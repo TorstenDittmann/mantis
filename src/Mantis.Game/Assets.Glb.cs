@@ -110,13 +110,14 @@ public sealed partial class Assets
         private static int Number(JsonElement obj, string key, int fallback = 0) =>
             obj.TryGetProperty(key, out var value) ? value.GetInt32() : fallback;
 
-        private JsonElement Scene(bool skinned)
+        private JsonElement Scene(bool skinned, bool textured = false)
         {
             if (root.GetProperty("asset").GetProperty("version").GetString() != "2.0")
                 throw new InvalidDataException("Expected glTF 2.0 metadata.");
             foreach (string name in new[] { "textures", "images", "skins", "animations", "extensionsRequired" })
             {
                 if (skinned && name is "skins" or "animations") continue;
+                if (textured && name is "textures" or "images") continue;
                 if (root.TryGetProperty(name, out var items) && items.GetArrayLength() != 0)
                     throw new InvalidDataException($"This GLB format cannot contain {name}.");
             }
@@ -127,7 +128,7 @@ public sealed partial class Assets
             if (_bufferSize <= 0 || _bufferSize > data.Length || data.Length - _bufferSize > 3)
                 throw new InvalidDataException("Invalid GLB buffer length.");
             foreach (var view in _views)
-                if (view.TryGetProperty("extensions", out _))
+                if (!textured && view.TryGetProperty("extensions", out _))
                     throw new InvalidDataException("Compressed or extended GLB buffer views are unsupported.");
             return root.GetProperty("scenes")[Number(root, "scene")];
         }
@@ -272,7 +273,8 @@ public sealed partial class Assets
                 "rotation" => dimensions == 4 && (floats || normalized && type is 5120 or 5121 or 5122 or 5123),
                 "indices" => dimensions == 1 && !normalized && type is 5121 or 5123 or 5125,
                 "COLOR_0" => dimensions is 3 or 4 && (floats || normalized && type is 5121 or 5123),
-                "TEXCOORD_0" => dimensions == 2 && (floats || normalized && type is 5121 or 5123),
+                "TEXCOORD_0" or "TEXCOORD_1" => dimensions == 2 && (floats || normalized && type is 5121 or 5123),
+                "TANGENT" => dimensions == 4 && floats,
                 _ => dimensions == 3 && floats
             };
             if (!valid || count <= 0 || expected != 0 && count != expected)

@@ -8,6 +8,14 @@ A C# game engine for developers and coding agents. Run a game on a CPU, inspect 
 
 The 32-second film runs automatically. Follow a courier over a bridge and through a crumbling barricade. The same simulation runs headlessly, with native SDL graphics or in a WebGL 2 browser. Inspect the [vault](https://brilliant-fire-b35b.yeet.page/?tick=450) or the [wall impact](https://brilliant-fire-b35b.yeet.page/?tick=785) at a fixed tick.
 
+## Step through a Blender doorway
+
+[![A blue oak door, stone arch and flowering vines](docs/threshold.jpg)](https://clever-wave-3434.yeet.page/)
+
+[Watch Threshold](https://clever-wave-3434.yeet.page/) · [Fountain garden](https://clever-wave-3434.yeet.page/?tick=480) · [Moving hinge](https://clever-wave-3434.yeet.page/?tick=800) · [Source and Blender generator](samples/Threshold)
+
+The 16-second film uses a [textured glTF scene](docs/gltf.md). The camera passes through the door and returns. The wood, glass and brass keep their original material assignments. The headless tests compare both Blender export formats and the open pose.
+
 ## Rotate the studio lights
 
 [![An articulated brass dragonfly with turquoise wings and mirrored eyes](docs/ornithopter.jpg)](https://bright-storm-726c.yeet.page/)

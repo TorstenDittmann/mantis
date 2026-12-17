@@ -54,6 +54,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - name: Install the optional image decoder for scene conversion
+        run: python3 -m pip install Pillow
       - name: Compare two isolated packages of this revision
         run: |
           python3 -B tests/reproducibility.py
@@ -64,6 +66,7 @@ jobs:
           python3 tools/reproduce_sdk.py --verify artifacts/rebuild/release artifacts/distribution/*.nupkg
           python3 tests/sdk-smoke.py artifacts/distribution
           python3 -B tests/environment-assets-smoke.py --package artifacts/distribution/*.nupkg
+          python3 -B tests/scene-assets-smoke.py --pillow --package artifacts/distribution/*.nupkg
       - name: Retain package inventory and checksums
         if: always()
         uses: actions/upload-artifact@v4

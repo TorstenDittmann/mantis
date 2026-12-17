@@ -1,0 +1,161 @@
+using System.Numerics;
+using System.Text.Json;
+using Mantis.Rendering;
+
+namespace Mantis.Game;
+
+public sealed partial class Assets
+{
+    private sealed partial class Glb
+    {
+        private sealed record Slot(string Name, PbrMaterial Factors, SurfaceMaps Maps)
+        {
+            public static Slot Default { get; } = new("default", new(Vector4.One, 1, 1), new());
+        }
+
+        private static bool UnitColor(Vector4 c) => c.X is >= 0 and <= 1 && c.Y is >= 0 and <= 1 &&
+            c.Z is >= 0 and <= 1 && c.W is >= 0 and <= 1;
+
+        private Slot[] SceneMaterials(SceneBudget budget)
+        {
+            var images = Table(root, "images");
+            var textures = Table(root, "textures");
+            var samplers = Table(root, "samplers");
+            if (images.Length > 4096 || textures.Length > 4096 || samplers.Length > 4096 || _materials.Length > 4096)
+                throw new InvalidDataException("Limit glTF images, textures, samplers and materials to 4096 each.");
+            var decoded = SceneImages(images, budget);
+            var settings = new (int S, int T, int Min, int Mag)[samplers.Length];
+            for (int i = 0; i < samplers.Length; i++)
+            {
+                var sampler = samplers[i];
+                int s = Number(sampler, "wrapS", 10497), t = Number(sampler, "wrapT", 10497);
+                int min = Number(sampler, "minFilter", 9987), mag = Number(sampler, "magFilter", 9729);
+                if (s is not (33071 or 33648 or 10497) || t is not (33071 or 33648 or 10497) ||
+                    min is not (9728 or 9729 or >= 9984 and <= 9987) || mag is not (9728 or 9729))
+                    throw new InvalidDataException($"Invalid glTF sampler {i}. Check wrap and filter constants.");
+                settings[i] = (s, t, min, mag);
+            }
+
+            var maps = new TextureMap[textures.Length];
+            for (int i = 0; i < textures.Length; i++)
+            {
+                var texture = textures[i];
+                int source = OptionalIndex(texture, "source", decoded.Length);
+                if (source < 0) throw new InvalidDataException($"Missing core glTF image source for texture {i}.");
+                int sampler = OptionalIndex(texture, "sampler", settings.Length);
+                if (sampler < 0) maps[i] = new TextureMap(decoded[source]);
+                else
+                {
+                    var spec = settings[sampler];
+                    maps[i] = new TextureMap(decoded[source], 0, spec.S, spec.T, spec.Min, spec.Mag);
+                }
+            }
+
+            var slots = new Slot[_materials.Length];
+            for (int i = 0; i < slots.Length; i++)
+            {
+                string name = Name(_materials[i], $"material-{i}");
+                try { slots[i] = SceneSlot(name, _materials[i], maps); }
+                catch (InvalidDataException e)
+                {
+                    throw new InvalidDataException($"glTF material {i} '{name}'. {e.Message}");
+                }
+            }
+            return slots;
+        }
+
+        private Atlas[] SceneImages(JsonElement[] images, SceneBudget budget)
+        {
+            // Several textures may use one image with different sampler or UV settings.
+            var cache = new Dictionary<(int, int, string), Atlas>();
+            var result = new Atlas[images.Length];
+            for (int i = 0; i < images.Length; i++)
+            {
+                var image = images[i];
+                if (image.TryGetProperty("uri", out _) || !image.TryGetProperty("bufferView", out _))
+                    throw new InvalidDataException($"glTF image {i} requires an embedded bufferView. Prepare external assets first.");
+                string? mime = image.TryGetProperty("mimeType", out var tag) ? tag.GetString() : null;
+                if (mime is not ("image/png" or "image/jpeg"))
+                    throw new InvalidDataException($"Unsupported MIME type '{mime}' for glTF image {i}. Expected PNG or JPEG.");
+                var view = _views[OptionalIndex(image, "bufferView", _views.Length)];
+                int offset = Number(view, "byteOffset"), length = Number(view, "byteLength");
+                if (Number(view, "buffer", -1) != 0 || view.TryGetProperty("byteStride", out _) ||
+                    offset < 0 || length <= 0 || offset > _bufferSize - length)
+                    throw new InvalidDataException($"Invalid glTF image {i} buffer range.");
+                var key = (offset, length, mime);
+                if (!cache.TryGetValue(key, out var atlas))
+                {
+                    if ((budget.EncodedBytes -= length) < 0)
+                        throw new InvalidDataException("Encoded glTF images exceed 128 MiB.");
+                    try { atlas = ReadSceneImage(data, offset, length, mime, budget); }
+                    catch (Exception e) when (e is InvalidDataException or IOException)
+                    {
+                        throw new InvalidDataException($"glTF image {i} ({mime}). {e.Message}");
+                    }
+                    cache.Add(key, atlas);
+                }
+                result[i] = atlas;
+            }
+            return result;
+        }
+
+        private static Slot SceneSlot(string name, JsonElement material, TextureMap[] textures)
+        {
+            static float Factor(JsonElement obj, string key, float fallback = 1, float max = 1, float min = 0)
+            {
+                if (!obj.TryGetProperty(key, out var value)) return fallback;
+                float n = value.GetSingle();
+                if (!float.IsFinite(n) || n < min || n > max)
+                    throw new InvalidDataException($"Invalid glTF {key}.");
+                return n;
+            }
+
+            TextureMap? Map(JsonElement obj, string key)
+            {
+                if (!obj.TryGetProperty(key, out var info)) return null;
+                int index = OptionalIndex(info, "index", textures.Length);
+                if (index < 0) throw new InvalidDataException($"Missing texture index in {key}.");
+                int uv = Number(info, "texCoord");
+                if (uv is not (0 or 1)) throw new InvalidDataException($"Unsupported texCoord {uv} in {key}.");
+                return uv == 0 ? textures[index] : textures[index] with { TexCoord = 1 };
+            }
+
+            Vector4 color = Vector4.One;
+            Vector3 emission = Vector3.Zero;
+            TextureMap? baseColor = null, metallicRoughness = null;
+            float metal = 1, roughness = 1;
+            if (material.TryGetProperty("pbrMetallicRoughness", out var pbr))
+            {
+                if (pbr.TryGetProperty("baseColorFactor", out var value))
+                {
+                    color = new Vector4(Values(value, 4));
+                    if (!UnitColor(color)) throw new InvalidDataException("Invalid glTF baseColorFactor.");
+                }
+                metal = Factor(pbr, "metallicFactor");
+                roughness = Factor(pbr, "roughnessFactor");
+                baseColor = Map(pbr, "baseColorTexture");
+                metallicRoughness = Map(pbr, "metallicRoughnessTexture");
+            }
+            if (material.TryGetProperty("emissiveFactor", out var emissive))
+            {
+                emission = new Vector3(Values(emissive, 3));
+                if (!UnitColor(new Vector4(emission, 1))) throw new InvalidDataException("Invalid glTF emissiveFactor.");
+            }
+            float scale = material.TryGetProperty("normalTexture", out var n) ? Factor(n, "scale", 1, float.MaxValue, float.MinValue) : 1;
+            float strength = material.TryGetProperty("occlusionTexture", out var o) ? Factor(o, "strength") : 1;
+            var mode = material.TryGetProperty("alphaMode", out var alpha) ? alpha.GetString() : "OPAQUE";
+            var opacity = mode switch
+            {
+                "OPAQUE" => AlphaMode.Opaque,
+                "MASK" => AlphaMode.Mask,
+                "BLEND" => AlphaMode.Blend,
+                _ => throw new InvalidDataException($"Unknown glTF alphaMode '{mode}'.")
+            };
+            var maps = new SurfaceMaps(baseColor, Map(material, "normalTexture"), metallicRoughness,
+                Map(material, "occlusionTexture"), Map(material, "emissiveTexture"), opacity,
+                Factor(material, "alphaCutoff", .5f, float.MaxValue),
+                material.TryGetProperty("doubleSided", out var both) && both.GetBoolean());
+            return new(name, new PbrMaterial(color, metal, roughness, emission, scale, strength), maps);
+        }
+    }
+}

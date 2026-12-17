@@ -103,4 +103,12 @@ with tempfile.TemporaryDirectory() as tmp:
     assert first["crank"] == half["crank"] != moving["crank"]
     assert first["camera"] == half["camera"] != moving["camera"]
     assert sum(e["kind"] == "revolution" for f in frames for e in f["events"]) == 8
-    print("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter and Ornithopter.")
+    trace = Path(tmp) / "threshold.json"
+    end = run("Threshold", "--verify", "--expect-complete", "--save", trace)
+    assert end["verified"] and end["succeeded"] and end["tick"] == 960
+    frames = json.loads(trace.read_text())["frames"]
+    assert frames[0]["state"] == frames[-1]["state"]
+    assert frames[0]["state"]["camera"]["z"] > 0 > frames[480]["state"]["camera"]["z"]
+    assert [(f["tick"], e["kind"]) for f in frames for e in f["events"]] == [
+        (219, "opened"), (888, "closed"), (960, "returned")]
+    print("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, Ornithopter and Threshold.")

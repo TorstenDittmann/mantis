@@ -1,0 +1,53 @@
+# Threshold
+
+[Watch the film](https://clever-wave-3434.yeet.page/) · [Doorway](https://clever-wave-3434.yeet.page/?tick=0) · [Fountain](https://clever-wave-3434.yeet.page/?tick=480) · [Brass handle](https://clever-wave-3434.yeet.page/?tick=800) · [Import guide](../../docs/gltf.md)
+
+[![Painted oak door under a limestone arch and flowering vines](../../docs/threshold.jpg)](https://clever-wave-3434.yeet.page/)
+
+The camera follows a 16-second path from the street into a fountain garden and back. The oak door swings around the hinge authored in Blender. The leaf, brass handle and straps move together. The arch and glass remain fixed. The film loops automatically without controls.
+
+## Reproduce the film
+
+Build once with `dotnet build -c Release`. From the repository root use the packaged `mantis` command or substitute `dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll`.
+
+```sh
+mantis check --project samples/Threshold
+mantis run --project samples/Threshold --verify --expect-complete --save threshold.json
+mantis inspect threshold.json door --tick 219
+mantis inspect threshold.json camera --tick 480
+mantis play --project samples/Threshold
+mantis export web --project samples/Threshold --out artifacts/threshold
+python3 -B tests/threshold-smoke.py artifacts/threshold
+```
+
+The first four commands work on a CPU without SDL or a window. The last check needs the [browser test dependencies](../../docs/testing.md). Use `python3 -B tests/threshold-smoke.py --url https://clever-wave-3434.yeet.page/` to compare the hosted film to the checkout. The door opens fully at tick 219, closes at 888 and the camera returns at 960.
+
+## Inspect the scene
+
+- [Game.cs](Game.cs) drives the camera and the imported hinge. `LeafPivot` rotates by −π/2 around local Y. Preserve the translation so that the pivot stays on the jamb.
+- [Daylight.cs](Daylight.cs) creates the light field. [Stonework.cs](Stonework.cs), [Planting.cs](Planting.cs) and [Fountain.cs](Fountain.cs) build the surroundings. The spray and water are procedural visual effects.
+- [courtyard.glb](Assets/courtyard.glb) contains ten nodes, six meshes, 13 unique primitives and eight materials. Three straps reference one mesh. The 17 submissions draw 19,623 triangles. The five 256 × 256 images include repeating wood on UV0 and a clamped linear roughness texture on UV1. The fanlight is double-sided blended glass.
+- The asset uses metres with +Y up and the front facing +Z. Closed bounds are (−1.750, 0, −0.318) to (1.750, 3.680, 0.252). The root sits on the floor at the wall center. The leaf clears the stone by 6 mm.
+
+## Rebuild and check the doorway
+
+The [Blender generator](Art/create_door.py) constructs the geometry and textures from scratch. It uses Blender's bundled Python and NumPy. Use Blender 4.3.2 with glTF I/O 4.3.47 for the byte comparison.
+
+```sh
+python3 -B tests/reimport-blender.py
+```
+
+This writes to a temporary directory. It rebuilds a binary GLB and an external glTF with one BIN and five PNGs. Blender independently reimports both versions. Mantis compares each against the [reviewed JSON](../../tests/courtyard-reference.json), including decoded RGBA hashes, UV bounds, material slots, transforms and the open door's bounds. The normal .NET suite uses the checked-in fixture and reference without launching Blender.
+
+To inspect or edit the source exports, copy the generator into a new working directory. It replaces its output files beside the script.
+
+```sh
+mkdir -p artifacts/door
+cp samples/Threshold/Art/create_door.py artifacts/door/
+OPENBLAS_NUM_THREADS=1 blender -b -t 2 --factory-startup --python-exit-code 1 -P artifacts/door/create_door.py
+OPENBLAS_NUM_THREADS=1 blender -b -t 2 --factory-startup --python-exit-code 1 -P tests/courtyard-reference.py -- artifacts/door
+```
+
+The optional CPU preview uses studio lights and a floor added after export. The images in this README come from Mantis. Inspect the new model before replacing a fixture or changing reference values.
+
+**Provenance.** The Mantis project created the geometry, textures, animation and generator for this demonstration. They ship under the repository's [MIT license](../../LICENSE). The sample has no external model, font or image dependencies.

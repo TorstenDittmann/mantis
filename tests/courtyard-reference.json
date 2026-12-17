@@ -1,0 +1,443 @@
+{
+  "bounds": [
+    [
+      -1.75,
+      0.0,
+      -0.318
+    ],
+    [
+      1.75,
+      3.68,
+      0.252
+    ]
+  ],
+  "drawTriangles": 19623,
+  "materials": {
+    "Aged brass": {
+      "alphaMode": "OPAQUE",
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": false,
+      "maps": {
+        "baseColor": {
+          "sha256": "ebf222f31e65183e5229f08b93e084ba43d5b8c01b866990151da2524658019e",
+          "uv": 0,
+          "wrap": 10497
+        }
+      },
+      "metallic": 0.87,
+      "roughness": 0.286
+    },
+    "Forged iron": {
+      "alphaMode": "OPAQUE",
+      "baseColor": [
+        0.049,
+        0.057,
+        0.061,
+        1.0
+      ],
+      "doubleSided": false,
+      "maps": {},
+      "metallic": 0.72,
+      "roughness": 0.43
+    },
+    "Limestone": {
+      "alphaMode": "OPAQUE",
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": false,
+      "maps": {
+        "baseColor": {
+          "sha256": "ffce71f2200b8173b718bb5d5978b3be88d7f916fc8a16221dbb0d2c36a4374d",
+          "uv": 0,
+          "wrap": 10497
+        }
+      },
+      "metallic": 0.0,
+      "roughness": 0.82
+    },
+    "Limewash": {
+      "alphaMode": "OPAQUE",
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": false,
+      "maps": {
+        "baseColor": {
+          "sha256": "3290eeeab7e0c1b7992ac53e38d636349013138b00c9f55f45592f9212b92527",
+          "uv": 0,
+          "wrap": 10497
+        }
+      },
+      "metallic": 0.0,
+      "roughness": 0.93
+    },
+    "Peacock blue oak": {
+      "alphaMode": "OPAQUE",
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": false,
+      "maps": {
+        "baseColor": {
+          "sha256": "2bc89681c8423865ad3f7a643edaf6608922f3bc9f9c4a4b4e1e69b41b9a972e",
+          "uv": 0,
+          "wrap": 10497
+        },
+        "metallicRoughness": {
+          "sha256": "d6a70d550e684b38963b6ecd2701bb8763b99ba1d457ef8ab09e503a5047fa28",
+          "uv": 1,
+          "wrap": 33071
+        }
+      },
+      "metallic": 0.0,
+      "roughness": 1
+    },
+    "Recessed teal": {
+      "alphaMode": "OPAQUE",
+      "baseColor": [
+        0.011,
+        0.052,
+        0.061,
+        1.0
+      ],
+      "doubleSided": false,
+      "maps": {},
+      "metallic": 0.0,
+      "roughness": 0.65
+    },
+    "Sand mortar": {
+      "alphaMode": "OPAQUE",
+      "baseColor": [
+        0.218,
+        0.16,
+        0.12,
+        1.0
+      ],
+      "doubleSided": false,
+      "maps": {},
+      "metallic": 0.0,
+      "roughness": 0.96
+    },
+    "Sea glass": {
+      "alphaMode": "BLEND",
+      "baseColor": [
+        0.11,
+        0.57,
+        0.62,
+        0.43
+      ],
+      "doubleSided": true,
+      "maps": {},
+      "metallic": 0.0,
+      "roughness": 0.13
+    }
+  },
+  "meshes": {
+    "Glazing": {
+      "slots": [
+        {
+          "material": "Sea glass",
+          "triangles": 55
+        }
+      ],
+      "uv": [
+        [
+          -0.611,
+          -1.991,
+          0.611,
+          -1.38
+        ]
+      ]
+    },
+    "Lockset": {
+      "slots": [
+        {
+          "material": "Aged brass",
+          "triangles": 3556
+        },
+        {
+          "material": "Forged iron",
+          "triangles": 268
+        }
+      ],
+      "uv": [
+        [
+          -0.564875,
+          -7.924542,
+          3.036842,
+          1.331579
+        ]
+      ]
+    },
+    "Masonry": {
+      "slots": [
+        {
+          "material": "Limewash",
+          "triangles": 216
+        },
+        {
+          "material": "Limestone",
+          "triangles": 4252
+        },
+        {
+          "material": "Sand mortar",
+          "triangles": 284
+        }
+      ],
+      "uv": [
+        [
+          -1.039175,
+          -2.547196,
+          3.793814,
+          2.804124
+        ]
+      ]
+    },
+    "Strap": {
+      "slots": [
+        {
+          "material": "Forged iron",
+          "triangles": 144
+        },
+        {
+          "material": "Aged brass",
+          "triangles": 592
+        }
+      ],
+      "uv": [
+        [
+          -0.131579,
+          0.605263,
+          1.394737,
+          1.394737
+        ]
+      ]
+    },
+    "Timber": {
+      "slots": [
+        {
+          "material": "Recessed teal",
+          "triangles": 476
+        },
+        {
+          "material": "Peacock blue oak",
+          "triangles": 1036
+        }
+      ],
+      "uv": [
+        [
+          -1.041379,
+          -2.896552,
+          3.896552,
+          1.788793
+        ],
+        [
+          0.042424,
+          0.07377,
+          0.957576,
+          0.982787
+        ]
+      ]
+    },
+    "Transom": {
+      "slots": [
+        {
+          "material": "Peacock blue oak",
+          "triangles": 1180
+        },
+        {
+          "material": "Recessed teal",
+          "triangles": 2680
+        },
+        {
+          "material": "Aged brass",
+          "triangles": 3412
+        }
+      ],
+      "uv": [
+        [
+          -3.4,
+          -14.926316,
+          12.33421,
+          4.605263
+        ],
+        [
+          -0.035606,
+          -0.265164,
+          1.035606,
+          0.985656
+        ]
+      ]
+    }
+  },
+  "nodes": {
+    "Casing": {
+      "mesh": "Transom",
+      "parent": "Courtyard",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "Courtyard": {
+      "mesh": null,
+      "parent": null,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "Door": {
+      "mesh": "Timber",
+      "parent": "LeafPivot",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "Fanlight": {
+      "mesh": "Glazing",
+      "parent": "Courtyard",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "Handle": {
+      "mesh": "Lockset",
+      "parent": "LeafPivot",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "HingeLower": {
+      "mesh": "Strap",
+      "parent": "LeafPivot",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "translation": [
+        0.0,
+        0.109,
+        0.0
+      ]
+    },
+    "HingeMiddle": {
+      "mesh": "Strap",
+      "parent": "LeafPivot",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "translation": [
+        0.0,
+        0.897,
+        0.0
+      ]
+    },
+    "HingeUpper": {
+      "mesh": "Strap",
+      "parent": "LeafPivot",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "translation": [
+        0.0,
+        2.147,
+        0.0
+      ]
+    },
+    "LeafPivot": {
+      "mesh": null,
+      "parent": "Courtyard",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "translation": [
+        -0.616,
+        0.04,
+        0.154
+      ]
+    },
+    "Surround": {
+      "mesh": "Masonry",
+      "parent": "Courtyard",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "openDoorBounds": [
+    [
+      -0.593,
+      0.042,
+      0.166
+    ],
+    [
+      -0.473,
+      2.26,
+      1.374
+    ]
+  ],
+  "triangles": 18151
+}

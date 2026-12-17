@@ -16,7 +16,7 @@ public readonly record struct PbrMaterial(Vector4 BaseColor, float Metallic, flo
     public PbrUniforms Uniforms => new(BaseColor, new(Emissive, NormalScale),
         new(Metallic, Roughness, OcclusionStrength, Region.HasValue ? 1 : 0), Region.GetValueOrDefault());
 
-    internal void Validate(Atlas atlas)
+    internal void Validate(Atlas atlas, bool mapped = false)
     {
         static bool Unit(float n) => n is >= 0 and <= 1;
         static bool PositiveOrZero(float n) => float.IsFinite(n) && n >= 0;
@@ -26,7 +26,8 @@ public readonly record struct PbrMaterial(Vector4 BaseColor, float Metallic, flo
         if (!Unit(Metallic)) throw new ArgumentOutOfRangeException(nameof(Metallic));
         if (!Unit(Roughness)) throw new ArgumentOutOfRangeException(nameof(Roughness));
         if (!Unit(OcclusionStrength)) throw new ArgumentOutOfRangeException(nameof(OcclusionStrength));
-        if (!PositiveOrZero(NormalScale)) throw new ArgumentOutOfRangeException(nameof(NormalScale));
+        if (!float.IsFinite(NormalScale) || !mapped && NormalScale < 0)
+            throw new ArgumentOutOfRangeException(nameof(NormalScale));
         if (!PositiveOrZero(Emissive.X) || !PositiveOrZero(Emissive.Y) || !PositiveOrZero(Emissive.Z))
             throw new ArgumentOutOfRangeException(nameof(Emissive));
         if (Region is not Vector4 rect) return;

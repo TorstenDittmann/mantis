@@ -11,7 +11,7 @@
 
 ## Import and optimization
 
-- [ ] `IMPORT-01` Support glTF 2.0 core materials, multiple meshes and material slots, texture sets, UV channels, samplers, embedded and external images. Reimport a Blender scene and compare transforms, scale, color, alpha and texture assignments with a reference viewer. Diagnose unsupported extensions.
+- [x] `IMPORT-01` Support glTF 2.0 core materials, multiple meshes and material slots, texture sets, UV channels, samplers, embedded and external images. Reimport a Blender scene and compare transforms, scale, color, alpha and texture assignments with a reference viewer. Diagnose unsupported extensions. [Scene API](../gltf.md), [Blender comparison](../../tests/reimport-blender.py), [CLI and MCP regression](../../tests/scene-assets-smoke.py) and [Threshold film](https://clever-wave-3434.yeet.page/)
 - [ ] `IMPORT-02` Prepare 2K, 4K and 8K texture sources with mipmaps, anisotropic filtering and target-specific GPU compression. Verify normal maps, alpha coverage and distant angled surfaces at each size. Report disk, download and GPU memory costs and supported fallback formats.
 - [ ] `IMPORT-03` Generate missing tangents, simplified meshes, LOD chains and collision shapes during offline preparation. Inspect a mirrored UV seam, compare silhouettes and verify collisions with headless ray tests.
 - [ ] `IMPORT-04` Import a licensed photogrammetry asset and preserve attribution through export. Split dense geometry into streamable units, prepare texture levels and compare a close-up against the source within documented detail and memory budgets.
