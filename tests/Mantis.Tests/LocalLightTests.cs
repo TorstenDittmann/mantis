@@ -6,6 +6,10 @@ using Xunit;
 
 namespace Mantis.Tests;
 
+[CollectionDefinition(nameof(LocalLightTests), DisableParallelization = true)]
+public sealed class LocalLightAllocationCollection { }
+
+[Collection(nameof(LocalLightTests))]
 public sealed class LocalLightTests
 {
     private static readonly LocalLight Point = LocalLight.Point(new(3, -2, 5), new(9, 8, 7), 14, shadows: true);
@@ -205,7 +209,16 @@ public sealed class LocalLightTests
     }
 
     [Fact]
-    public void RepeatedCullingValidationAndUniformUpdatesDoNotAllocate()
+    public async Task RepeatedCullingValidationAndUniformUpdatesDoNotAllocate()
+    {
+        // Keep test-runner work and continuations off the thread whose allocation counter we read.
+        var result = await Task.Factory.StartNew(MeasureDraws, CancellationToken.None,
+            TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        Assert.Equal(128 * (2 + 14), result.Total);
+        Assert.Equal(0, result.Bytes);
+    }
+
+    private static (int Total, long Bytes) MeasureDraws()
     {
         var scene = Lit(Point, Spot, Point, Spot);
         Batch batch = new(Geometry.Cube, [new(Matrix4x4.CreateTranslation(Point.Position), Vector4.One)]);
@@ -228,11 +241,11 @@ public sealed class LocalLightTests
             return total;
         }
 
-        Assert.Equal(128 * (2 + 14), Draw());
+        // Warm the same culling, validation and projection paths through tiered compilation.
+        for (int i = 0; i < 16; i++)
+            if (Draw() != 128 * (2 + 14)) throw new InvalidOperationException("Missing a batch or shadow face.");
         long start = GC.GetAllocatedBytesForCurrentThread();
         int actual = Draw();
-        long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
-        Assert.Equal(128 * (2 + 14), actual);
-        Assert.Equal(0, bytes);
+        return (actual, GC.GetAllocatedBytesForCurrentThread() - start);
     }
 }
