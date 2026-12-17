@@ -6,6 +6,8 @@ The checklists track current status. This log preserves what was verified at eac
 
 ## Current handoff
 
+**REL-07 · Release automation.** The [release workflow](../.github/workflows/release.yml) reuses the headless and visual checks. Manual runs and PRs changing release.yml rehearse the handoff. A new matching version tag publishes the tested ZIP and checksum to GitHub Releases. See the [release guide](releases.md). Local tests covered tag matching, stable and prerelease arguments, moved tags, duplicate releases and corruption. Repackaging the original beta rebuild reproduced the [recorded ZIP](beta-record.md) byte for byte. No public tag was created for this change. REL-07 still needs a real tagged candidate and rebuild evidence.
+
 **0.4.0-beta.1 developer kit.** The [beta checklist](beta.md) passed for the [recorded ZIP](beta-record.md) built from fd495ae. BETA-03 passed with a fresh coding agent using only the kit. It verified the change, took control at tick 15 and finished the game in 3D. Its cold check took 124 seconds with no progress messages on a busy worker. Consider progress notifications for long builds. Use DEV-09 for fixed-runner measurements. No public release or stable hardware qualification has been recorded. Keep all development in Mantis. No Man’s Village migration waits for production readiness.
 
 ## Developer beta 0.4.0-beta.1

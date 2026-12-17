@@ -13,7 +13,7 @@
 - [x] **BETA-04 · Upgrade and recover.** The [upgrade regression](../tests/sdk-upgrade.py) recovered an interrupted dev.20 upgrade, repaired damaged generated files, then restored the game from backup with the prior tool. All 211 states matched on each comparison. The [compatibility guide](beta-compatibility.md) covers project files, MCP, assets, recordings, saves and rollback.
 - [x] **BETA-05 · Make feedback reproducible.** Use the [worked example](beta-feedback.md) and [issue form](../.github/ISSUE_TEMPLATE/beta-bug.yml). Review diagnostics and any attachments before sharing. Traces may contain game and player data.
 
-Keep the kit unsigned and local until publication is approved. Hold distribution for any unresolved data loss, broken installation, replay corruption or blocker on the advertised path. Preserve the source revision and checksum with each report.
+Use the [release rehearsal](releases.md#rehearse-without-publishing) for testing. Push a matching tag only when publication is approved. Hold distribution for any unresolved data loss, broken installation, replay corruption or blocker on the advertised path. Preserve the source revision and checksum with each report.
 
 ## First session
 

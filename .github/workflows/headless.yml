@@ -1,6 +1,20 @@
 name: Headless
 
-on: [push, pull_request]
+on:
+  push:
+    branches: ['**']
+    tags-ignore: ['v*']
+  pull_request:
+  workflow_call:
+    inputs:
+      release-tag:
+        type: string
+        required: true
+    outputs:
+      kit-id:
+        value: ${{ jobs.sdk-rebuild.outputs.kit-id }}
+      kit-sha256:
+        value: ${{ jobs.sdk-rebuild.outputs.kit-sha256 }}
 
 permissions:
   contents: read
@@ -54,6 +68,9 @@ jobs:
         run: python3 tests/trace-soak.py
 
   sdk-rebuild:
+    outputs:
+      kit-id: ${{ steps.upload.outputs.artifact-id }}
+      kit-sha256: ${{ steps.kit.outputs.sha256 }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -64,8 +81,10 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Install the optional image decoder for scene conversion
-        run: python3 -m pip install Pillow
+      - name: Install image and workflow test dependencies
+        run: python3 -m pip install Pillow PyYAML
+      - name: Test tag checks and simulate GitHub publication
+        run: python3 -B tests/release.py
       - name: Compare two isolated packages of this revision
         run: |
           python3 -B tests/reproducibility.py
@@ -77,13 +96,29 @@ jobs:
           python3 tests/sdk-smoke.py artifacts/distribution
           python3 -B tests/environment-assets-smoke.py --package artifacts/distribution/*.nupkg
           python3 -B tests/scene-assets-smoke.py --pillow --package artifacts/distribution/*.nupkg
-      - name: Validate the beta kit and run a fresh installed MCP session through WebGL
+      - name: Validate the SDK kit and run a fresh installed MCP session through WebGL
+        id: kit
+        env:
+          RELEASE_TAG: ${{ inputs.release-tag }}
         run: |
-          python3 tools/beta_kit.py artifacts/rebuild artifacts/kits
+          tag="${RELEASE_TAG:-$(python3 -B tools/release_tag.py)}"
+          python3 -B tools/beta_kit.py artifacts/rebuild artifacts/kits --tag "$tag" --commit "$GITHUB_SHA"
           (cd artifacts/kits && sha256sum -c *.zip.sha256 && unzip -q *.zip)
           (cd artifacts/kits/Mantis-*/ && sha256sum -c SHA256SUMS)
           python3 -m pip install playwright
           CHROMIUM_PATH=$(command -v google-chrome) python3 -B tests/agent-iteration-smoke.py --package artifacts/kits/Mantis-*/packages/*.nupkg --out artifacts/beta-session
+          echo "sha256=$(sha256sum artifacts/kits/*.zip | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - name: Keep the tested ZIP for the release workflow
+        if: inputs.release-tag != ''
+        id: upload
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: mantis-sdk-${{ github.run_attempt }}
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            artifacts/kits/*.zip
+            artifacts/kits/*.zip.sha256
       - name: Retain package inventory and checksums
         if: always()
         uses: actions/upload-artifact@v4

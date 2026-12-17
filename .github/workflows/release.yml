@@ -1,0 +1,116 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  # Rehearse changes to the release workflow without publishing anything.
+  pull_request:
+    paths: ['.github/workflows/release.yml']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Dry run only. Expected version tag, for example v0.4.0-beta.1'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    if: github.event_name != 'push' || (github.event.created && !github.event.deleted && !github.event.forced)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Match the release tag to the checked-out SDK
+        id: version
+        env:
+          PROPOSED_TAG: ${{ inputs.tag }}
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            push) tag="$GITHUB_REF_NAME" ;;
+            workflow_dispatch) tag="$PROPOSED_TAG" ;;
+            pull_request) tag=$(python3 -B tools/release_tag.py) ;;
+            *) exit 1 ;;
+          esac
+          python3 -B tools/release_tag.py -- "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  headless:
+    needs: version
+    uses: ./.github/workflows/headless.yml
+    with:
+      release-tag: ${{ needs.version.outputs.tag }}
+
+  visuals:
+    needs: version
+    uses: ./.github/workflows/visuals.yml
+
+  # Review the exact files handed off between jobs on both dry runs and tags.
+  verify:
+    needs: [version, headless, visuals]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          artifact-ids: ${{ needs.headless.outputs.kit-id }}
+          merge-multiple: true
+      - name: Verify the tested archive and its checksum
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+          SHA256: ${{ needs.headless.outputs.kit-sha256 }}
+        run: |
+          zip="Mantis-${TAG#v}.zip"
+          [[ "$SHA256" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  %s\n' "$SHA256" "$zip" | cmp - "$zip.sha256"
+          sha256sum --check --strict "$zip.sha256"
+          printf 'Verified `%s` from `%s` with SHA-256 `%s`.\n' "$zip" "$GITHUB_SHA" "$SHA256" >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created && !github.event.deleted && !github.event.forced
+    needs: [version, headless, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: release-${{ github.ref }}
+    permissions:
+      contents: write
+    steps:
+      # This job has no checkout. It never runs code from the SDK or the artifact.
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          artifact-ids: ${{ needs.headless.outputs.kit-id }}
+          merge-multiple: true
+      - name: Create the GitHub Release with generated notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.version.outputs.tag }}
+          SHA256: ${{ needs.headless.outputs.kit-sha256 }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_NAME" = "$TAG"
+          zip="Mantis-${TAG#v}.zip"
+          printf '%s  %s\n' "$SHA256" "$zip" | cmp - "$zip.sha256"
+          sha256sum --check --strict "$zip.sha256"
+
+          # Resolve annotated and lightweight tags again after the test matrix.
+          target=$(gh api "repos/$GH_REPO/commits/tags/$TAG" --jq .sha)
+          if [[ "$target" != "$GITHUB_SHA" ]]; then
+            echo "The release tag moved during validation." >&2
+            exit 1
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "A release already exists for $TAG." >&2
+            exit 1
+          fi
+          flags=(--verify-tag --generate-notes --title "Mantis ${TAG#v}")
+          if [[ "$TAG" == *-* ]]; then
+            flags+=(--prerelease --latest=false)
+          fi
+          gh release create "$TAG" "${flags[@]}" "$zip" "$zip.sha256"

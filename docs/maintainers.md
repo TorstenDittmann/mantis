@@ -41,6 +41,10 @@ dotnet "$cli" compare "$work/before.json" "$work/after.json"
 
 Compare exits 0 for matching behavior, 1 for a difference, 2 for an invalid invocation or unreadable input. A difference is actionable evidence. Inspect the first changed input, state field or event and write a regression for the intended result. A verified run checks repeatability within one build. A comparison checks behavior across builds. Neither detects a value omitted from `State`.
 
+## SDK releases
+
+Use the [release guide](releases.md) to validate version tags, rehearse the build or publish a GitHub Release. For workflow changes run `python3 -B tests/release.py` on Linux with PyYAML and Bash. A new matching version tag can publish the SDK automatically.
+
 ## Developer beta
 
 [Beta checklist](beta.md) · [Packaged first session](beta-start.md) · [Compatibility](beta-compatibility.md)
