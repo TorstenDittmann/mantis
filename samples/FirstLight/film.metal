@@ -256,7 +256,53 @@ fragment half4 thickness(SprayVertex s [[stage_in]]){
  return half4(s.moments*(r*r));
 }
 
-kernel void marchSpray(constant Globals &g [[buffer(0)]],depth2d<float> dep [[texture(0)]],
+float3 airRay(float3 eye,float3 rd,float dist,float t,depth2d<float> sm,constant Globals& g,float jitter){
+ // Integrate light along the view ray, with shadows and height-dependent spray.
+ float3 origin=(g.shadow*float4(eye,1)).xyz,step=(g.shadow*float4(rd,0)).xyz;
+ float scatter=0,spray=0,air=0;
+ float lim=min(78.,dist);
+ for(int j=0;j<20;j++){
+  float d=lim*(float(j)+fract(jitter+float(j)*.618034))/20;
+  float3 w=eye+rd*d;
+  float l=vis(sm,origin+step*d);
+  float density=exp(-max(w.y,0.)*.201)*(.43+.8*noise(w.xz*.31+float2(t*.084,w.y*.28)));
+  if(w.y>-.65&&w.y<1.6&&w.z> -3.){
+   float ribbon=noise(w.xz*float2(.38,.72)+float2(-.28*t,.073*t));
+   float h=w.y-.47-.34*(ribbon-.5);
+   density+=3.63*exp(-h*h*9.)*smoothstep(.39,.88,ribbon)*smoothstep(-.44,1.,abs(w.x));
+  }
+  air+=density;
+  scatter+=density*l;
+  if(w.y<4.&&w.y>-.8&&w.z< -40){
+   float fogBank=noise(w.xz*.28+float2(-t*.24,0));
+   float elev=w.y-1.44-.62*fogBank;
+   spray+=.068*exp(-elev*elev)*smoothstep(.26,.76,fogBank);
+  }
+ }
+ return float3(air,scatter,spray);
+}
+float3 resolveAir(texture2d<half,access::read> layer,float2 uv,float2 res,float dist,
+ float3 eye,float3 rd,float t,depth2d<float> sm,constant Globals& g,float jitter){
+ float2 q=uv*res*.5-.5;
+ int2 origin=int2(floor(q));
+ int2 limit=int2(layer.get_width(),layer.get_height())-1;
+ float3 sum=0;float total=0;
+ float len=min(dist,78.);
+ for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){
+   int2 at=origin+int2(i,j);
+   float4 tap=float4(layer.read(uint2(clamp(at,int2(0),limit))));
+   float2 offset=float2(at)-q;
+   float range=1.-smoothstep(.016,.11,abs(tap.w-len)/max(1.,len));
+   float weight=range*max(0.,1.-.184*dot(offset,offset));
+   total+=weight;
+   sum+=weight*tap.xyz;
+ }
+ // Narrow silhouettes can be smaller than a coarse texel.
+ if(total<.1)return airRay(eye,rd,dist,t,sm,g,jitter);
+ return sum/total;
+}
+kernel void marchSpray(constant Globals &g [[buffer(0)]],depth2d<float> dep [[texture(0)]],depth2d<float> sm [[texture(1)]],
+ texture2d<half,access::write> airLayer [[texture(13)]],
  texture3d<half> source [[texture(8)]], texture3d<half> wind [[texture(9)]],
  texture2d<half> fluid [[texture(12)]], texture2d<half,access::write> dst [[texture(10)]],uint2 id [[thread_position_in_grid]]){
  float2 uv=(float2(id)+.5)/float2(dst.get_width(),dst.get_height());
@@ -264,6 +310,9 @@ kernel void marchSpray(constant Globals &g [[buffer(0)]],depth2d<float> dep [[te
  float len=length(ray);ray/=len;
  float2 water=float2(fluid.read(id*2+1).xy);
  if(water.x>.03)len=mix(len,min(len,water.y/water.x),1.-exp(-water.x*1.46));
+ float jitter=fract(52.9829189*fract(dot(float2(id),float2(.06711056,.00583715))));
+ float3 atmosphere=airRay(eye,ray,len,g.eye.w,sm,g,jitter);
+ airLayer.write(half4(half3(atmosphere),half(min(len,78.))),id);
  float3 a=(float3(-22,-36,-54)-eye)/ray,b=(float3(34,2,-18)-eye)/ray;
  float3 near=min(a,b),far=max(a,b);
  float start=max(0.,max(near.x,max(near.y,near.z)));
@@ -305,7 +354,15 @@ kernel void marchSpray(constant Globals &g [[buffer(0)]],depth2d<float> dep [[te
  }
  dst.write(half4(half3(glow),half(trans)),id);
 }
-kernel void light(constant Globals &g [[buffer(0)]],depth2d<float> dep [[texture(0)]],depth2d<float> sm [[texture(1)]],texture2d<half,access::read> norms [[texture(2)]],texture2d<half,access::read> tex [[texture(3)]],texture2d<half,access::write> outp [[texture(4)]],texture2d_array<half> atlas [[texture(6)]],texture2d<half> pano [[texture(7)]],texture3d<half> source [[texture(8)]],texture3d<half> wind [[texture(9)]],texture2d<half> fogLayer [[texture(10)]],texture2d<float> heights [[texture(11)]],texture2d<half> fluid [[texture(12)]],uint2 id [[thread_position_in_grid]]){
+// The additive buffer stores optical thickness and its first depth
+// moment. Hardware depth testing protects each parcel at its own pixel.
+// Test again at the receiving pixel before filtering across silhouettes.
+float4 visibleWater(texture2d<half> fluid, float2 uv, float receiver){
+ constexpr sampler linearClamp(coord::normalized,filter::linear,address::clamp_to_edge);
+ float4 m=float4(fluid.sample(linearClamp,uv));
+ return m.y<=receiver*m.x?m:float4(0.);
+}
+kernel void light(constant Globals &g [[buffer(0)]],texture2d<half,access::read> airLayer [[texture(13)]],depth2d<float> dep [[texture(0)]],depth2d<float> sm [[texture(1)]],texture2d<half,access::read> norms [[texture(2)]],texture2d<half,access::read> tex [[texture(3)]],texture2d<half,access::write> outp [[texture(4)]],texture2d_array<half> atlas [[texture(6)]],texture2d<half> pano [[texture(7)]],texture3d<half> source [[texture(8)]],texture3d<half> wind [[texture(9)]],texture2d<half> fogLayer [[texture(10)]],texture2d<float> heights [[texture(11)]],texture2d<half> fluid [[texture(12)]],uint2 id [[thread_position_in_grid]]){
  float2 res=float2(dep.get_width(),dep.get_height()),uv=(float2(id)+.5)/res;
  float z=dep.read(id);float3 p=unproject(uv,z,g),eye=g.eye.xyz,sun=g.sun.xyz;
  float3 rd=normalize(p-eye);float dist=distance(p,eye),warm=g.sun.w,t=g.eye.w;
@@ -731,20 +788,20 @@ kernel void light(constant Globals &g [[buffer(0)]],depth2d<float> dep [[texture
  }
  // Reconstruct optical thickness, surface slope, shading and transmission
  // from the overlapping parcels in front of the nearest opaque surface.
- constexpr sampler fluidSampler(coord::normalized,filter::linear,address::clamp_to_edge);
  float4 fine=float4(fluid.read(id));
- // Reconstruct the nearby volume with a narrow core and a wider halo of entrained air.
  float4 flux=fine;
  if(t>=17.){
   float2 d=float2(.0037,.0078);
-  float4 halo=float4(fluid.sample(fluidSampler,uv+d)+fluid.sample(fluidSampler,uv-d)
-     +fluid.sample(fluidSampler,uv+float2(-d.x,d.y))+fluid.sample(fluidSampler,uv+float2(d.x,-d.y)));
-  float4 mid=float4(fluid.sample(fluidSampler,uv+float2(0,d.y*.51))+fluid.sample(fluidSampler,uv-float2(0,d.y*.51))
-     +fluid.sample(fluidSampler,uv+float2(d.x*.65,0))+fluid.sample(fluidSampler,uv-float2(d.x*.65,0)));
+  float2 cross=float2(-d.x,d.y);
+  float2 h=float2(d.x*.65,0),v=float2(0,d.y*.51);
+  float4 halo=visibleWater(fluid,uv+d,dist)+visibleWater(fluid,uv-d,dist)
+     +visibleWater(fluid,uv+cross,dist)+visibleWater(fluid,uv-cross,dist);
+  float4 mid=visibleWater(fluid,uv+v,dist)+visibleWater(fluid,uv-v,dist)
+     +visibleWater(fluid,uv+h,dist)+visibleWater(fluid,uv-h,dist);
   flux=mix(fine,fine*.21+mid*.092+halo*.1055,smoothstep(17.,19.,t));
  }
  if(flux.x>.002){
-  float depth=flux.y/flux.x;
+  float depth=min(dist,flux.y/flux.x);
   float foam=saturate(flux.z/flux.x);
   float bright=flux.w/flux.x;
   float3 point=eye+depth*rd;
@@ -795,28 +852,11 @@ kernel void light(constant Globals &g [[buffer(0)]],depth2d<float> dep [[texture
   dist=mix(dist,depth,alpha);
   p=eye+rd*dist;
  }
- // Integrate light along the view ray, with shadows and height-dependent spray.
- float3 origin=(g.shadow*float4(eye,1)).xyz,step=(g.shadow*float4(rd,0)).xyz;
- float scatter=0,spray=0,air=0;
+ // Reconstruct the shafts independently from the material. A
+ // depth mismatch must never brighten an opaque foreground silhouette.
  float lim=min(78.,dist);
- for(int j=0;j<20;j++){
-  float d=lim*(float(j)+fract(jitter+float(j)*.618034))/20;
-  float3 w=eye+rd*d;
-  float l=vis(sm,origin+step*d);
-  float density=exp(-max(w.y,0.)*.201)*(.43+.8*noise(w.xz*.31+float2(t*.084,w.y*.28)));
-  if(w.y>-.65&&w.y<1.6&&w.z> -3.){
-   float ribbon=noise(w.xz*float2(.38,.72)+float2(-.28*t,.073*t));
-   float h=w.y-.47-.34*(ribbon-.5);
-   density+=3.63*exp(-h*h*9.)*smoothstep(.39,.88,ribbon)*smoothstep(-.44,1.,abs(w.x));
-  }
-  air+=density;
-  scatter+=density*l;
-  if(w.y<4.&&w.y>-.8&&w.z< -40){
-   float fogBank=noise(w.xz*.28+float2(-t*.24,0));
-   float elev=w.y-1.44-.62*fogBank;
-   spray+=.068*exp(-elev*elev)*smoothstep(.26,.76,fogBank);
-  }
- }
+ float3 atmosphere=resolveAir(airLayer,uv,res,dist,eye,rd,t,sm,g,jitter);
+ float air=atmosphere.x,scatter=atmosphere.y,spray=atmosphere.z;
  float forward=pow(saturate(dot(rd,sun)),5.);
  if(rd.y<0 && t>19)haze=mix(haze,float3(.041,.104,.179),smoothstep(0.,.59,-rd.y)*.81);
  float fog=1-exp(-air*lim/20*mix(.041,.007,warm));
@@ -826,8 +866,14 @@ kernel void light(constant Globals &g [[buffer(0)]],depth2d<float> dep [[texture
  color+=key*(.19+1.3*forward)*mix(1.,.42,smoothstep(0.,16.,-p.y))*scatter*lim/20*mix(.021,.005,warm);
  color=mix(color,mix(float3(.32,.51,.63),float3(.79,.714,.62),warm),1-exp(-spray*lim*.0086));
  constexpr sampler mistSampler(coord::normalized,filter::linear,address::clamp_to_edge);
- float4 foggy=float4(fogLayer.sample(mistSampler,uv));
- color=color*foggy.w+foggy.rgb;
+ // Half-resolution spray only exists inside the gorge. Check the
+ // full-resolution ray against its bounds before upsampling any mist.
+ float3 nearFog=(float3(-22,-36,-54)-eye)/rd,farFog=(float3(34,2,-18)-eye)/rd;
+ float3 entry=min(nearFog,farFog),exit=max(nearFog,farFog);
+ if(min(dist,min(exit.x,min(exit.y,exit.z)))>max(0.,max(entry.x,max(entry.y,entry.z)))){
+  float4 foggy=float4(fogLayer.sample(mistSampler,uv));
+  color=color*foggy.w+foggy.rgb;
+ }
  // Backlit pockets of drifting vapour between the camera and the falls.
  if(t>=20. && t<27. && dist>12.){
    float3 nearHaze=eye+rd*min(dist*.65,28.);
@@ -838,7 +884,36 @@ kernel void light(constant Globals &g [[buffer(0)]],depth2d<float> dep [[texture
  }
  outp.write(half4(half3(color),half(min(dist,300.))),id);
 }
-kernel void grade(constant Globals &g [[buffer(0)]],texture2d<half> hdr [[texture(4)]],texture2d<float,access::write> outp [[texture(5)]],uint2 id [[thread_position_in_grid]]){
+// Filter highlights at quarter resolution. Wide random taps across the
+// solar disc previously injected bright speckles into dark silhouettes.
+kernel void highlights(texture2d<half> hdr [[texture(4)]],
+ texture2d<half,access::write> outp [[texture(14)]],uint2 id [[thread_position_in_grid]]){
+ constexpr sampler sp(coord::pixel,filter::linear,address::clamp_to_edge);
+ float3 result=0;
+ for(int j=0;j<2;j++)for(int i=0;i<2;i++){
+  float2 uv=float2(id*4+uint2(i,j)*2+1);
+  float3 b=float3(hdr.sample(sp,uv).rgb);
+  result+=clamp(b-.56,0.,1.75);
+ }
+ outp.write(half4(half3(result*.25),1),id);
+}
+kernel void soften(texture2d<half> src [[texture(14)]],
+ texture2d<half,access::write> outp [[texture(15)]],constant float2 &axis [[buffer(1)]],
+ uint2 id [[thread_position_in_grid]]){
+ constexpr sampler sp(coord::pixel,filter::linear,address::clamp_to_edge);
+ float2 center=float2(id)+.5;
+ float3 sum=float3(src.read(id).rgb);
+ float weight=1.;
+ for(int i=0;i<6;i++){
+  float x=1.5+2.*i;
+  float w=2.*exp(-x*x*.029);
+  float2 offset=axis*x;
+  sum+=w*float3(src.sample(sp,center+offset).rgb+src.sample(sp,center-offset).rgb);
+  weight+=2.*w;
+ }
+ outp.write(half4(half3(sum/weight),1),id);
+}
+kernel void grade(constant Globals &g [[buffer(0)]],texture2d<half> bloom [[texture(14)]],texture2d<half,access::read> norms [[texture(2)]],texture2d<half> hdr [[texture(4)]],texture2d<float,access::write> outp [[texture(5)]],uint2 id [[thread_position_in_grid]]){
  constexpr sampler sp(coord::normalized,filter::linear,address::clamp_to_edge);
  float2 res=float2(outp.get_width(),outp.get_height()),uv=(float2(id)+.5)/res;
  float4 c=float4(hdr.sample(sp,uv));
@@ -851,22 +926,28 @@ kernel void grade(constant Globals &g [[buffer(0)]],texture2d<half> hdr [[textur
   float3 b=float3(hdr.sample(sp,uv+r).rgb)+float3(hdr.sample(sp,uv-r).rgb);
   float3 hood=(a+b)*.25;
   float w=.14+.44*smoothstep(.038,.32,length(hood-c.rgb));
+  // At the wide end of the crane move, the tips of individual hair
+  // ribbons may be narrower than a pixel. Resolve coverage locally.
+  if(c.w>4.&&norms.read(id).w==half(14))w=max(w,.84*smoothstep(4.,8.,c.w));
   col=mix(col,hood,w);
  }
  float rand=hash(float2(id));
- for(int i=0;i<16;i++){
+ if(coc>.38)for(int i=0;i<16;i++){
   float a=i*2.4+rand*6.28;
   float2 axis=float2(sin(a),cos(a))/res;
   float r=(i+rand)/16.;
-  if(coc>.38){
-   float4 other=float4(hdr.sample(sp,uv+axis*coc*sqrt(r)));
-   float w=smoothstep(.48,.94,other.a/c.w);
-   col+=w*other.rgb;weight+=w;
-  }
-  float3 b=float3(hdr.sample(sp,uv+axis*(1+res.y*.052*r*r)).rgb);
-  glow+=min(max(b-.56,0.),1.75);
+  float4 other=float4(hdr.sample(sp,uv+axis*coc*sqrt(r)));
+  float w=smoothstep(.48,.94,other.a/c.w);
+  col+=w*other.rgb;weight+=w;
  }
- col=col/weight+glow*(.014+.008*g.sun.w);
+ float2 tap=2.15/res;
+ glow=float3(bloom.sample(sp,uv).rgb);
+ float3 close=0;
+ for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+   float3 b=float3(hdr.sample(sp,uv+tap*float2(i,j)).rgb);
+   close+=clamp(b-.56,0.,1.75);
+ }
+ col=col/weight+mix(glow,close/9.,.24)*(.224+.128*g.sun.w);
  float4 sun=g.vp*float4(g.sun.xyz,0);
  float2 center=sun.xy/sun.w*float2(.5,-.5);
  if(sun.w>0)col+=amber*g.sun.w*.064*exp(-55*length((uv-.5+center*.69)*float2(2.38,1)));

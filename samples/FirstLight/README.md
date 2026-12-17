@@ -48,6 +48,8 @@ The water runs at 43.5% of the main clock. A full uninterrupted 35 m drop takes 
 
 Each rebound stores where its source crossed the lip and how long it took to reach the rock. A surge at the lip therefore drives a later burst of white water at impact. A pair of sine and cosine coefficients per pool vertex combines the delayed waves from nearby strikes, weighted by impact strength. Foam follows the rising crests. The spray volume stops at the water depth.
 
+The water filter checks each neighbouring sample against the opaque depth at the destination pixel. A full-resolution ray test keeps distant spray behind the knight. The light shafts use a depth-aware filter with a full-resolution fallback for thin silhouettes. To check the cape hem, boots and hands against the bright falls, press 4 and let the shot hold.
+
 The collision paths and mean impact field are computed once. This approximates steady discharge over fixed rocks. It does not solve pressure or conserve the volume in the pool. Overhangs share a top-down collision surface and small airborne drops can be visible when zoomed in.
 
 ## Verification

@@ -8,8 +8,8 @@ static id<MTLDevice> dev;
 static id<MTLCommandQueue> queue;
 static id<MTLTexture> depth,shadowMap,normalMap,info,hdr,outp;
 static id<MTLRenderPipelineState> geometry,cast,liquid;
-static id<MTLComputePipelineState> light,grade,fogPass,noisePass;
-static id<MTLTexture> field,turbulence,fogLayer,heights,fluid;
+static id<MTLComputePipelineState> light,grade,fogPass,noisePass,brightPass,blurPass;
+static id<MTLTexture> field,turbulence,fogLayer,heights,fluid,airLayer,bloom[2];
 static id<MTLDepthStencilState> depthTest,readOnly;
 static int W,H;
 #import "Host.h"
@@ -78,6 +78,10 @@ extern "C" void setup(int w,int h,int show){@autoreleasepool{
  blend.destinationRGBBlendFactor=blend.destinationAlphaBlendFactor=MTLBlendFactorOne;
  liquid=[dev newRenderPipelineStateWithDescriptor:p error:&err];if(!liquid)check(err);
  fogLayer=texture(half,(W+1)/2,(H+1)/2,rw);
+ airLayer=texture(half,(W+1)/2,(H+1)/2,rw);
+ for(auto& image:bloom)image=texture(half,(W+3)/4,(H+3)/4,rw);
+ brightPass=[dev newComputePipelineStateWithFunction:[lib newFunctionWithName:@"highlights"] error:&err];if(!brightPass)check(err);
+ blurPass=[dev newComputePipelineStateWithFunction:[lib newFunctionWithName:@"soften"] error:&err];if(!blurPass)check(err);
  fogPass=[dev newComputePipelineStateWithFunction:[lib newFunctionWithName:@"marchSpray"] error:&err];if(!fogPass)check(err);
  noisePass=[dev newComputePipelineStateWithFunction:[lib newFunctionWithName:@"bakeEddies"] error:&err];if(!noisePass)check(err);
  light=[dev newComputePipelineStateWithFunction:[lib newFunctionWithName:@"light"] error:&err];if(!light)check(err);
@@ -206,8 +210,28 @@ extern "C" void finish(void* data){@autoreleasepool{
   [r endEncoding];
  }
  for(int pass=-1;pass<2;pass++){
+  if(pass==1){
+   // Threshold once, then convolve horizontally and vertically.
+   for(int b=0;b<3;b++){
+    auto filter=[cm computeCommandEncoder];
+    [filter setComputePipelineState:b?blurPass:brightPass];
+    if(b==0){
+     [filter setTexture:hdr atIndex:4];
+     [filter setTexture:bloom[0] atIndex:14];
+    }else{
+     [filter setTexture:bloom[b-1] atIndex:14];
+     [filter setTexture:bloom[2-b] atIndex:15];
+     float2 axis=b==1?float2{1,0}:float2{0,1};
+     axis*=H/806.f;
+     [filter setBytes:&axis length:sizeof(axis) atIndex:1];
+    }
+    [filter dispatchThreads:MTLSizeMake(bloom[0].width,bloom[0].height,1) threadsPerThreadgroup:MTLSizeMake(16,8,1)];
+    [filter endEncoding];
+   }
+  }
   auto e=[cm computeCommandEncoder];[e setComputePipelineState:pass<0?fogPass:pass?grade:light];
-  [e setTexture:fluid atIndex:12];
+  if(pass==1)[e setTexture:bloom[0] atIndex:14];
+  [e setTexture:fluid atIndex:12];[e setTexture:airLayer atIndex:13];
   [e setTexture:field atIndex:8];[e setTexture:turbulence atIndex:9];[e setTexture:fogLayer atIndex:10];[e setTexture:heights atIndex:11];
   [e setBytes:globals length:sizeof(globals) atIndex:0];[e setTexture:depth atIndex:0];[e setTexture:shadowMap atIndex:1];[e setTexture:normalMap atIndex:2];[e setTexture:info atIndex:3];[e setTexture:hdr atIndex:4];[e setTexture:(surface?surface.texture:outp) atIndex:5];[e setTexture:materials atIndex:6];[e setTexture:forest atIndex:7];
   [e dispatchThreads:MTLSizeMake(pass<0?(W+1)/2:W,pass<0?(H+1)/2:H,1) threadsPerThreadgroup:MTLSizeMake(16,8,1)];[e endEncoding];
