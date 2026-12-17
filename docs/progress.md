@@ -8,7 +8,14 @@ The checklists track current status. This log preserves what was verified at eac
 
 **Next suggested task — GFX-03.** Keep the [material reference](materials.md#verify-the-shader) for the current RGBA8 target. Add an opt-in linear, floating-point world target, explicit exposure and tone mapping. Use a gray ramp, a bright window and a shadowed interior to catch clipping and double conversion. Compare HUD pixels and record the actual target format and any browser fallback. See [rendering criteria](roadmap/07-rendering.md#first-playable-courtyard).
 
-**Release status.** Development builds only. Fixed-runner timing, hardware qualification, deployed transport checks and candidate release evidence remain open. Keep all validation in Mantis. No external game migration is in progress.
+**Release status.** Development builds only. Fixed-runner timing, physical hardware qualification, candidate release evidence and the release audit remain open. Keep all validation in Mantis. No external game migration is in progress.
+
+## Managed multiplayer deployment
+
+The release checklist now has 46 of 52 checks verified. High-end 3D remains at four of 75.
+
+- **NET-06.** [PrivateRelay](../samples/PrivateRelay) deployed the authority and players in separate containers on an internal Docker network. Rejected credentials and malformed commands left zero accepted inputs and a zero score. The two-tick queue filled exactly, an over-budget session closed, and one pending input was discarded at disconnect. After rotation the retired leaf was denied and the new player scored one point. The [deployment regression](../tests/private-relay-smoke.py) uses a local Docker daemon and no published ports. The [loopback regression](../tests/secure-relay-smoke.py) also passed. This evidence covers managed clients on one private host.
+- **REL-07.** Both clean packages for [7f4fb3c](https://github.com/TorstenDittmann/mantis/commit/7f4fb3c7cd1a7a1cdb6751f06d3f3d32aad3e403) contained identical payloads. ZIP timestamps differed. The first package passed the isolated install, game edit, web and desktop export checks. All 14 [branch and PR jobs](https://github.com/TorstenDittmann/mantis/pull/3/checks) passed. No production tag was created.
 
 ## Development SDK 0.4.0-dev.7
 

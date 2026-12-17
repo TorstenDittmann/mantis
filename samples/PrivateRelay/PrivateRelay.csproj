@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Mantis.Transport/Mantis.Transport.csproj" />
+    <Compile Include="../SecureRelay/Certificates.cs" Link="Certificates.cs" />
+    <Compile Include="../SecureRelay/Probe.cs" Link="Probe.cs" />
+    <Compile Include="../SecureRelay/CounterCodec.cs" Link="CounterCodec.cs" />
+  </ItemGroup>
+</Project>
