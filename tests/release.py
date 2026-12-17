@@ -33,7 +33,7 @@ class ReleaseTests(unittest.TestCase):
         gh.write_text("""#!/bin/bash
 set -eu
 case "$1 $2" in
-    "api repos/owner/mantis/commits/tags/$TAG") echo "$TARGET" ;;
+    "api repos/owner/mantis/commits/refs/tags/$TAG") echo "$TARGET" ;;
     "release view") test "$EXISTS" = yes ;;
     "release create") shift 2; printf '%s\\n' "$@" > created ;;
     *) exit 2 ;;

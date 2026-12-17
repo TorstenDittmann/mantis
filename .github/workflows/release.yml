@@ -100,7 +100,7 @@ jobs:
           sha256sum --check --strict "$zip.sha256"
 
           # Resolve annotated and lightweight tags again after the test matrix.
-          target=$(gh api "repos/$GH_REPO/commits/tags/$TAG" --jq .sha)
+          target=$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)
           if [[ "$target" != "$GITHUB_SHA" ]]; then
             echo "The release tag moved during validation." >&2
             exit 1
