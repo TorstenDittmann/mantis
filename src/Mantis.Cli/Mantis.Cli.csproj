@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>mantis</AssemblyName>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>mantis</ToolCommandName>
+    <PackageId>Mantis.Cli.Local</PackageId>
+    <Version>0.1.0-dev.1</Version>
+    <Description>Run and compare headless Mantis simulations.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <EmbeddedResource Include="../../samples/Mantis.LockedGate/locked-gate.json" LogicalName="locked-gate.json" />
+    <ProjectReference Include="../../samples/Mantis.LockedGate/Mantis.LockedGate.csproj" />
+  </ItemGroup>
+</Project>
