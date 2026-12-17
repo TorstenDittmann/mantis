@@ -110,15 +110,26 @@ canvas.orbit:active { cursor: grabbing; }
     justify-content: center;
 }
 .notice.error { color: #ffc0b8; }
-.loader {
-    height: 15px;
-    width: 15px;
-    border: 2px solid var(--mint);
-    border-left-color: transparent;
-    border-radius: 50%;
-    animation: spin .85s linear infinite;
+body.loading, body.cinematic { display: block; overflow: hidden; }
+.loading main, .cinematic main { height: 100%; background: #0d1013; }
+.cinematic canvas { cursor: none; }
+.notice:not(.error) {
+    bottom: 50%;
+    border: none;
+    padding: 0;
+    background: none;
+    min-width: 0;
 }
-@keyframes spin { to { transform: rotate(360deg); } }
+.loader {
+    width: 96px;
+    height: 2px;
+    background: linear-gradient(90deg, #ffffff15 30%, #fff0cb 50%, #ffffff15 70%) 50% / 300%;
+    animation: loading 1.5s ease-in-out infinite;
+}
+@keyframes loading {
+    from { background-position: right; }
+    to { background-position: left; }
+}
 .camera { position: absolute; bottom: 16px; right: 3vw; }
 #left svg { transform: scaleX(-1); }
 footer {

@@ -28,6 +28,22 @@ internal static partial class Program
     public static string Title() => _session.Game.Title;
 
     [JSExport]
+    public static bool Cinematic() => _session.Game.Cinematic;
+
+    // Follow the replay without input or sound, carrying any excess steps into
+    // the next loop. Paused frame links use Seek and never wrap.
+    [JSExport]
+    public static int Animate(int ticks)
+    {
+        for (int i = 0; i < ticks; i++)
+        {
+            _session.Step();
+            if (_session.Game.IsComplete) _session.Seek(0);
+        }
+        return _session.Game.Tick;
+    }
+
+    [JSExport]
     public static string ActionLabel() => _session.Game.ActionLabel;
 
     [JSExport]

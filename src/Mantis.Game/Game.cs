@@ -18,6 +18,8 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
 {
     public int Seed { get; internal set; }
     public abstract string Title { get; }
+    /// <summary>Hosts play the simulation on a loop with no game controls or interface.</summary>
+    public virtual bool Cinematic => false;
     /// <summary>Override when completion can also mean defeat.</summary>
     public virtual bool Succeeded => IsComplete;
     public virtual string ActionLabel => "Use";

@@ -44,6 +44,9 @@ public sealed class AgentTests : IDisposable
         Assert.Equal("boolean", schemas["run"]["noBuild"]!["type"]!.GetValue<string>());
         Assert.Equal("string", schemas["run"]["expect"]!["type"]!.GetValue<string>());
         Assert.Empty(schemas["check"]!.AsObject());
+        Assert.Equal("integer", schemas["sequence"]["stride"]!["type"]!.GetValue<string>());
+        Assert.Null(schemas["sequence"]["out"]);
+        Call("sequence", new { tick = 0, until = 15, stride = 5 }, error: true, project: true);
         Assert.Empty(schemas["export_desktop"]!.AsObject());
         Assert.Null(schemas["inspect"]["objectId"]!["enum"]);
         Assert.All(schemas.Values, fields => Assert.Null(fields["project"]));

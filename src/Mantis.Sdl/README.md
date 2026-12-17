@@ -16,9 +16,15 @@ test -f "$VK_DRIVER_FILES"
 
 The offscreen host sets SDL's video driver itself. It runs without a window server. Look for `vulkan` and `llvmpipe` in the capture metadata. Measure hardware frame times in a separate run with `VK_DRIVER_FILES` unset. Headless simulation requires none of these graphics packages.
 
+## Lighting and shadows
+
+Set `Scene.Lighting` to opt into the lit pipeline. A depth pass draws shadow casters before the color pass. `Lighting.DirectionalShadow` returns the light matrix for a specified focus, sun direction and world-space span. Use `StaticGeometry.AppendVisible` after setting both matrices to cull static clusters independently per pass. Reuse instance arrays so the host can retain their buffers.
+
+The native color pass requests 4× MSAA for lit scenes on hardware. It tries 2× when needed and can fall back to single sampling. Software devices default to single sampling. Set `MANTIS_MSAA=1` to request multisampling on a software capture or `MANTIS_MSAA=0` to disable it. The 2048² depth map and basic textured pipeline stay single-sampled.
+
 ## Shaders
 
-The embedded SPIR-V and Metal sources are checked in. After editing `scene.vert` or `scene.frag`, run these commands from the repository root and commit the regenerated files alongside the GLSL.
+The native SPIR-V and Metal sources are checked in. The lighting and shadow shaders also generate the WebGL 2 module in `src/Mantis.Web/wwwroot/lighting.js`. Edit the GLSL sources in `Shaders/`, run these commands from the repository root and commit the regenerated files together.
 
 ```sh
 sudo apt install glslang-tools spirv-tools spirv-cross

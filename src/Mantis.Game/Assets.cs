@@ -97,10 +97,15 @@ public sealed partial class Assets
                 switch (section.Name)
                 {
                     case "meshes":
-                        string path = PathFor(value, id, ".obj");
+                        string path = PathFor(value, id, ".obj", ".glb", ".vox");
                         if (!meshFiles.TryGetValue(path, out var mesh))
                         {
-                            mesh = Decode(id, path, open, ReadObj);
+                            mesh = Path.GetExtension(path).ToLowerInvariant() switch
+                            {
+                                ".glb" => Decode(id, path, open, ReadGlb),
+                                ".vox" => Decode(id, path, open, ReadVox),
+                                _ => Decode(id, path, open, ReadObj)
+                            };
                             meshFiles.Add(path, mesh);
                         }
                         _models.Add(id, mesh);
@@ -126,12 +131,13 @@ public sealed partial class Assets
         }
     }
 
-    private static string PathFor(JsonElement value, string id, string suffix)
+    private static string PathFor(JsonElement value, string id, params string[] suffixes)
     {
         string? path = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
         if (string.IsNullOrWhiteSpace(path) || path.Contains('\\') || path.Contains(':') ||
-            path.Split('/').Any(part => part is "" or "." or "..") || !path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException($"Asset '{id}' needs a relative {suffix} path. Received '{path}'.");
+            path.Split('/').Any(part => part is "" or "." or "..") ||
+            !suffixes.Any(suffix => path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException($"Asset '{id}' needs a relative {string.Join(" or ", suffixes)} path. Received '{path}'.");
         return path;
     }
 

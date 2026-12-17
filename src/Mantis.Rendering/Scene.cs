@@ -13,6 +13,7 @@ public readonly record struct Instance(Matrix4x4 Model, Vector4 Color);
 /// <summary>Immutable geometry. Reuse a mesh across frames to upload it only once.</summary>
 public sealed class Mesh(Vertex[] vertices, uint[] indices)
 {
+    public Surface Surface { get; init; }
     public Vertex[] Vertices { get; } = vertices;
     public uint[] Indices { get; } = indices;
 }
@@ -25,12 +26,20 @@ public sealed class Atlas(int width, int height, byte[] pixels)
     public static Atlas White { get; } = new(1, 1, [255, 255, 255, 255]);
 }
 
+[Flags]
+public enum RenderPass { None = 0, Color = 1, Shadow = 2, Both = Color | Shadow }
+
 /// <summary>Set a fresh array when changing instance data. Hosts cache immutable arrays by identity.</summary>
-public readonly record struct Batch(Mesh Mesh, Instance[] Instances);
+public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
+{
+    public RenderPass Passes { get; init; } = RenderPass.Both;
+}
 
 /// <summary>One ordered draw list with an immutable RGBA8 nearest/clamped atlas.</summary>
 public sealed class Scene
 {
+    /// <summary>Opt in to a lit, shadow-mapped world. Null preserves the basic textured pipeline.</summary>
+    public Lighting? Lighting { get; set; }
     public Vector4 ClearColor { get; set; } = new(.045f, .065f, .13f, 1);
     public Matrix4x4 ViewProjection { get; set; } = Matrix4x4.Identity;
     public Atlas Texture { get; set; } = Atlas.White;

@@ -1,5 +1,3 @@
-import { createRenderer } from './webgl.js';
-
 const $ = selector => document.querySelector(selector);
 const canvas = $('canvas'), notice = $('#notice'), seek = $('#seek');
 const url = new URL(location.href), params = url.searchParams;
@@ -8,6 +6,7 @@ const inputs = ['none', 'north', 'east', 'south', 'west', 'use'];
 function fail(error) {
     console.error(error);
     $('.camera').hidden = $('footer').hidden = true;
+    notice.removeAttribute('aria-label');
     notice.textContent = error.message;
     notice.classList.add('error');
     notice.hidden = false;
@@ -33,6 +32,60 @@ async function readTrace() {
     const text = await response.text();
     if (!text) throw new Error('The pinned replay is empty.');
     return text;
+}
+
+// Films have no player controls. A pinned tick renders once, at full quality.
+// During playback adjust pixel cost to the display's recent frame cadence
+// without changing the 60 Hz simulation or the camera's field of view.
+function cinematic(game, anchor, paused, yaw, software) {
+    document.body.className = 'cinematic';
+    canvas.removeAttribute('tabindex');
+    canvas.setAttribute('aria-label', game.Title());
+    let tick = anchor ? game.Seek(anchor) : 0;
+    if (tick !== anchor) throw new Error(`Film ended at tick ${tick}, before requested tick ${anchor}.`);
+    const widths = [768, 960, 1280, 1600, 1920];
+    let level = paused ? widths.length - 1 : software ? 0 : widths.length - 2;
+    let previous = 0, remainder = 0, elapsed = 0, frames = 0;
+
+    function draw() {
+        const w = Math.max(canvas.clientWidth, 1), h = Math.max(canvas.clientHeight, 1);
+        const scale = Math.min(devicePixelRatio, widths[level] / Math.max(w, h));
+        const width = Math.max(1, Math.round(w * scale)), height = Math.max(1, Math.round(h * scale));
+        if (canvas.width !== width || canvas.height !== height) {
+            canvas.width = width;
+            canvas.height = height;
+        }
+        game.Draw(true, w / h, yaw);
+        document.body.dataset.tick = tick;
+    }
+
+    function frame(time) {
+        // Slow software rendering may present just a few frames per second.
+        // Advance every intervening tick, bounding catch-up after a tab sleeps.
+        const delta = previous ? Math.min(2000, time - previous) : 0;
+        previous = time;
+        elapsed += delta;
+        frames++;
+        if (elapsed >= 1000) {
+            const average = elapsed / frames;
+            if (average > 26) level = Math.max(0, level - (average > 65 ? 2 : 1));
+            else if (average < 19) level = Math.min(widths.length - 1, level + 1);
+            elapsed = frames = 0;
+        }
+        remainder += delta * .06;
+        const steps = Math.floor(remainder);
+        if (steps) {
+            remainder -= steps;
+            tick = game.Animate(steps);
+            draw();
+        }
+        requestAnimationFrame(frame);
+    }
+
+    draw();
+    notice.hidden = true;
+    if (paused) window.addEventListener('resize', draw);
+    else requestAnimationFrame(frame);
 }
 
 function setupAudio(runtime) {
@@ -96,9 +149,10 @@ function setupAudio(runtime) {
 }
 
 async function start() {
-    const [{ dotnet }, trace] = await Promise.all([import('./_framework/dotnet.js'), readTrace()]);
+    const [{ dotnet }, { createRenderer }, trace] = await Promise.all([
+        import('./_framework/dotnet.js'), import('./webgl.js'), readTrace()
+    ]);
     const runtime = await dotnet.create();
-    const stats = createRenderer(canvas, runtime);
     const config = runtime.getConfig();
     const { Mantis } = await runtime.getAssemblyExports(config.mainAssemblyName);
     const game = Mantis.Web.Program;
@@ -112,16 +166,33 @@ async function start() {
         document.body.dataset.seed = seed;
     }
 
-    const title = game.Title(), action = game.ActionLabel();
-    document.title = title + ' · Mantis';
+    const film = game.Cinematic?.() ?? false;
+    const paused = film && params.has('tick');
+    const stats = createRenderer(canvas, runtime, film, paused);
+    canvas.onwebglcontextlost = e => {
+        e.preventDefault();
+        fail(new Error('Graphics context lost. Refresh to resume.'));
+    };
+    const title = game.Title();
+    const anchor = number('tick', 0, 0, trace ? last : 36000);
+    const yaw = number('yaw', 0, -10000, 10000, false);
+    document.title = film ? title : title + ' · Mantis';
+    if (film) cinematic(game, anchor, paused, yaw, stats.software);
+    else play(game, runtime, trace, anchor, last, yaw, title);
+    document.body.dataset.ready = 'true';
+    performance.mark('mantis-ready');
+    console.info('Mantis', { trace: params.get('trace'), runtime: config.mainAssemblyName, stats });
+}
+
+function play(game, runtime, trace, anchor, last, yaw, title) {
+    const action = game.ActionLabel();
     $('h1').textContent = title;
     $('#action').textContent = action;
     $('[data-input=use]').textContent = action;
     canvas.setAttribute('aria-label', title + '. Move with the arrow keys. Space: ' + action + '.');
-    const anchor = number('tick', 0, 0, trace ? last : 36000);
     const stopSounds = game.Seed ? setupAudio(runtime) : null;
     const end = Math.max(last, anchor);
-    let is3D = params.get('view') !== '2d', yaw = number('yaw', 0, -10000, 10000, false);
+    let is3D = params.get('view') !== '2d';
     let tick = game.Seek(anchor), completed = game.Completed();
     const autoplay = params.get('replay') === '1';
     let live = !trace && !params.has('tick') && !autoplay, playing = live || autoplay, dirty = true;
@@ -232,8 +303,9 @@ async function start() {
     }
 
     if (tick !== anchor) throw new Error(`Replay ended at tick ${tick}, before requested tick ${anchor}.`);
+    document.body.classList.remove('loading');
     notice.hidden = true;
-    $('footer').hidden = false;
+    $('header').hidden = $('footer').hidden = false;
     $('#play').onclick = togglePlay;
     $('#restart').onclick = () => rewind(0, live && !trace, true);
     $('#flat').onclick = () => changeView(false);
@@ -258,10 +330,6 @@ async function start() {
         dirty = true;
     };
     canvas.onlostpointercapture = () => { drag = null; update(); };
-    canvas.onwebglcontextlost = e => {
-        e.preventDefault();
-        fail(new Error('Graphics context lost. Refresh to resume.'));
-    };
 
     const movement = {
         KeyW: 'north', KeyA: 'west', KeyS: 'south', KeyD: 'east', Space: 'use',
@@ -290,9 +358,6 @@ async function start() {
     new ResizeObserver(() => { dirty = true; }).observe(canvas);
     document.addEventListener('visibilitychange', () => { previous = 0; });
     update();
-    document.body.dataset.ready = 'true';
-    performance.mark('mantis-ready');
-    console.info('Mantis', { trace: params.get('trace'), runtime: config.mainAssemblyName, stats });
     requestAnimationFrame(frame);
 }
 

@@ -25,12 +25,13 @@ internal sealed partial class WebRenderer
         }
 
         int count = 0;
-        int capacity = scene.Batches.Count * 2;
+        int capacity = scene.Batches.Count * 4;
         if (_draws.Length < capacity)
             _draws = new int[capacity];
 
-        foreach (var (mesh, instances) in scene.Batches)
+        foreach (var batch in scene.Batches)
         {
+            var (mesh, instances) = batch;
             if (instances.Length == 0 || mesh.Indices.Length == 0)
                 continue;
 
@@ -48,12 +49,15 @@ internal sealed partial class WebRenderer
             }
             _draws[count++] = meshId;
             _draws[count++] = instanceId;
+            _draws[count++] = (int)mesh.Surface;
+            _draws[count++] = (int)batch.Passes;
         }
 
         var vp = scene.ViewProjection;
         var clear = scene.ClearColor;
+        var lighting = scene.Lighting.GetValueOrDefault();
         fixed (int* draws = _draws)
-            Submit((int)&vp, (int)&clear, (int)draws, count);
+            Submit((int)&vp, (int)&clear, (int)draws, count, scene.Lighting.HasValue ? (int)&lighting : 0);
 
         _meshes.EndFrame();
         _instances.EndFrame();
@@ -98,5 +102,5 @@ internal sealed partial class WebRenderer
     private static partial void SetInstances(int id, int data, int count);
 
     [JSImport("submit", "renderer")]
-    private static partial void Submit(int viewProjection, int clear, int draws, int count);
+    private static partial void Submit(int viewProjection, int clear, int draws, int count, int lighting);
 }

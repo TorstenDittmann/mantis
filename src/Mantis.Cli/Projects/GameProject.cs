@@ -109,7 +109,7 @@ internal sealed class GameProject
         {
             "benchmark" when args.Contains("--headless") => project.Invoke("headless", args, output, error),
             "run" or "check" => project.Invoke("headless", args, output, error),
-            "play" or "capture" or "benchmark" => project.Invoke("desktop", args, output, error),
+            "play" or "capture" or "sequence" or "benchmark" => project.Invoke("desktop", args, output, error),
             _ => throw new ArgumentException("Unknown project operation. See --help.")
         };
     }

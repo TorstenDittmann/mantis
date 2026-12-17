@@ -22,6 +22,7 @@ public static class Command
           mantis compare BEFORE.json AFTER.json
           mantis inspect TRACE OBJECT --tick N
           mantis play [locked-gate|breach] [--view 2d|3d] [--from TRACE]
+          mantis sequence --project DIR --out DIR [--tick N] [--until N] [--stride N] [--from TRACE]
           mantis capture [locked-gate|breach] --out FILE.png [--tick N] [--view 2d|3d] [--from TRACE]
           mantis benchmark [--actors 100|1000] [--full] [--baseline FILE]
           mantis benchmark locked-gate|breach|tiles [--frames N] [--scale 1..8] [--view 2d|3d]

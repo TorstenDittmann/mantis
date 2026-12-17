@@ -7,19 +7,82 @@ namespace Mantis.Sdl;
 
 public sealed partial class SdlHost
 {
-    private nint CreatePipeline()
+    private const int ShadowSize = 2048;
+    private nint _shadowMap, _shadowPipeline, _litPipeline, _multisampleColor, _multisampleDepth;
+
+    /// <summary>Request multisampling on lit color passes. Shadow maps and unlit scenes remain single-sampled.</summary>
+    public bool AntialiasLitScenes { get; init; }
+
+    // A software rasterizer may spend several times longer on multisampled frames.
+    private static bool DefaultMultisampling(string driver) =>
+        Environment.GetEnvironmentVariable("MANTIS_MSAA") switch
+        {
+            "1" => true,
+            "0" => false,
+            _ => !driver.Contains("llvmpipe", StringComparison.OrdinalIgnoreCase)
+                 && !driver.Contains("lavapipe", StringComparison.OrdinalIgnoreCase)
+                 && !driver.Contains("softpipe", StringComparison.OrdinalIgnoreCase)
+                 && !driver.Contains("SwiftShader", StringComparison.OrdinalIgnoreCase)
+        };
+
+    // The first lit frame creates the depth map and both programs. A 2D game
+    // with no Lighting never compiles them or allocates the shadow texture.
+    private void EnsureLighting()
     {
-        var vertex = Shader("vert", GPUShaderStage.Vertex);
+        if (_litPipeline != 0) return;
+        if (_shadowMap == 0)
+            _shadowMap = Texture(ShadowSize, ShadowSize, Depth,
+                GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler);
+        if (_shadowPipeline == 0) _shadowPipeline = CreatePipeline("shadow", 0, depthOnly: true);
+        if (AntialiasLitScenes)
+        {
+            if (TryMultisample(GPUSampleCount.SampleCount4)) return;
+            if (TryMultisample(GPUSampleCount.SampleCount2)) return;
+        }
+        _litPipeline = CreatePipeline("lit", 2);
+    }
+
+    private bool TryMultisample(GPUSampleCount samples)
+    {
+        if (!GPUTextureSupportsSampleCount(_device, Rgba, samples) ||
+            !GPUTextureSupportsSampleCount(_device, Depth, samples)) return false;
+        try
+        {
+            _multisampleColor = Texture(Width, Height, Rgba, GPUTextureUsageFlags.ColorTarget, samples);
+            _multisampleDepth = Texture(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget, samples);
+            _litPipeline = CreatePipeline("lit", 2, samples: samples);
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            // A supported format can still exceed memory at the requested resolution.
+            ReleaseMultisample();
+            return false;
+        }
+    }
+
+    private void ReleaseMultisample()
+    {
+        if (_multisampleDepth != 0) ReleaseGPUTexture(_device, _multisampleDepth);
+        if (_multisampleColor != 0) ReleaseGPUTexture(_device, _multisampleColor);
+        _multisampleDepth = _multisampleColor = 0;
+    }
+
+    private nint CreatePipeline(string program, uint samplers, bool depthOnly = false,
+        GPUSampleCount samples = GPUSampleCount.SampleCount1)
+    {
+        var vertex = Shader($"{program}.vert", GPUShaderStage.Vertex);
         nint fragment = 0;
         try
         {
-            fragment = Shader("frag", GPUShaderStage.Fragment);
+            fragment = Shader($"{program}.frag", GPUShaderStage.Fragment, samplers);
             var info = new GPUGraphicsPipelineCreateInfo
             {
                 VertexShader = vertex,
                 FragmentShader = fragment,
                 PrimitiveType = GPUPrimitiveType.TriangleList,
                 RasterizerState = new() { CullMode = GPUCullMode.None, EnableDepthClip = true },
+                MultisampleState = new() { SampleCount = samples },
                 DepthStencilState = new()
                 {
                     EnableDepthTest = true,
@@ -55,7 +118,8 @@ public sealed partial class SdlHost
                     AlphaBlendOp = GPUBlendOp.Add
                 }
             };
-            return Require(CreateGPUGraphicsPipeline(_device, info, buffers, attributes, [target]));
+            ReadOnlySpan<GPUColorTargetDescription> targets = depthOnly ? [] : [target];
+            return Require(CreateGPUGraphicsPipeline(_device, info, buffers, attributes, targets));
         }
         finally
         {
@@ -68,10 +132,10 @@ public sealed partial class SdlHost
         GPUVertexElementFormat format = GPUVertexElementFormat.Float4) =>
         new() { Location = location, BufferSlot = slot, Offset = offset, Format = format };
 
-    private nint Shader(string name, GPUShaderStage stage)
+    private nint Shader(string name, GPUShaderStage stage, uint samplers = 0)
     {
         bool metal = OperatingSystem.IsMacOS();
-        string resource = $"Mantis.Sdl.Shaders.scene.{name}.{(metal ? "metal" : "spv")}";
+        string resource = $"Mantis.Sdl.Shaders.{name}.{(metal ? "metal" : "spv")}";
         using var stream = typeof(SdlHost).Assembly.GetManifestResourceStream(resource)
             ?? throw new InvalidOperationException($"Missing shader {resource}");
         byte[] code = new byte[stream.Length + (metal ? 1 : 0)];
@@ -81,7 +145,7 @@ public sealed partial class SdlHost
             Stage = stage,
             Format = metal ? GPUShaderFormat.MSL : GPUShaderFormat.SPIRV,
             NumUniformBuffers = stage == GPUShaderStage.Vertex ? 1u : 0,
-            NumSamplers = stage == GPUShaderStage.Fragment ? 1u : 0
+            NumSamplers = samplers
         };
         return Require(CreateGPUShader(_device, info, code, metal ? "main0" : "main"));
     }

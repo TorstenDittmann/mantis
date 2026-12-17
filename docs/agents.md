@@ -39,7 +39,8 @@ cwd = "/path/to/mantis"
 3. Use the resulting ID as A. Call `inspect` with `{"runId":"A","objectId":"player","tick":102}` and `step` with `{"runId":"A","tick":102,"by":19}`. This reads the recorded interval from just after tick 102 through tick 121. The barricade changes from solid to breached.
 4. Call `capture` with `{"runId":"A","tick":178,"view":"3d"}` and `export_web` before editing if the report should include the old visuals. Record their capture and export IDs. A capture includes a PNG with `"includeImage":true`.
 5. Change the pulse radius in Game.cs. Run again, capture the same tick and export the new revision. Use `compare` on both run IDs and provide `beforeCaptureId`, `afterCaptureId`, `beforeWebId` and `webId` to `review` to pin the corresponding evidence. The web build verifies the supplied trace before playing it.
-6. Use `benchmark` with `{}` to measure the selected project's headless reference replay. This includes 51 measured trials after warmup. Trace serialization and host compilation are excluded from the timings.
+6. To inspect motion, call `sequence` with `{"runId":"A","tick":168,"until":188,"stride":5,"width":640,"height":360}`. The project host verifies the trace, then writes five numbered PNGs and a JSON receipt under `artifacts/agent/sequences/`. The result includes the directory, tick range and stride. Choose the interval and dimensions with care on a CPU renderer.
+7. Use `benchmark` with `{}` to measure the selected project's headless reference replay. This includes 51 measured trials after warmup. Trace serialization and host compilation are excluded from the timings.
 
 The `export_desktop` tool publishes the project for the local desktop platform. Keep its returned directory together with the included SDL libraries and licenses.
 

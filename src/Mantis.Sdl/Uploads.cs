@@ -10,17 +10,20 @@ public sealed partial class SdlHost
     private readonly Dictionary<Array, nint> _buffers = [];
     private readonly HashSet<Array> _visible = [];
     private readonly List<(Array Source, int Offset, int Size)> _pending = [];
+    private readonly List<(Array Source, nint Buffer)> _retired = [];
     private nint _atlas, _staging;
     private int _capacity;
     private Atlas? _texture;
 
-    private nint Texture(int width, int height, GPUTextureFormat format, GPUTextureUsageFlags usage) =>
+    private nint Texture(int width, int height, GPUTextureFormat format, GPUTextureUsageFlags usage,
+        GPUSampleCount samples = GPUSampleCount.SampleCount1) =>
         Require(CreateGPUTexture(_device, new GPUTextureCreateInfo
         {
             Width = (uint)width,
             Height = (uint)height,
             LayerCountOrDepth = 1,
             NumLevels = 1,
+            SampleCount = samples,
             Type = GPUTextureType.TextureType2D,
             Format = format,
             Usage = usage
@@ -50,11 +53,13 @@ public sealed partial class SdlHost
             Queue(mesh.Indices);
             Queue(instances);
         }
-        // A replaced chunk leaves the cache as soon as the scene stops using its arrays.
+        // Offer replaced geometry to this frame's uploads. Keep the search bounded
+        // even when a scene change retires thousands of unrelated chunks at once.
         foreach (var (array, handle) in _buffers)
         {
             if (_visible.Contains(array)) continue;
-            ReleaseGPUBuffer(_device, handle);
+            if (_pending.Count != 0 && _retired.Count < 64) _retired.Add((array, handle));
+            else ReleaseGPUBuffer(_device, handle);
             _buffers.Remove(array);
         }
         if (size == 0) return;
@@ -75,19 +80,21 @@ public sealed partial class SdlHost
                     Region(_atlas, atlas.Width, atlas.Height), false);
             foreach (var (source, offset, bytes) in _pending)
             {
-                var handle = Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo
-                {
-                    Size = (uint)bytes,
-                    Usage = source is uint[]? GPUBufferUsageFlags.Index : GPUBufferUsageFlags.Vertex
-                }));
+                var handle = TakeBuffer(source, bytes);
                 _buffers.Add(source, handle);
+                // Every replacement covers the entire buffer. Cycle its backing
+                // storage when an earlier frame still has this handle in flight.
                 UploadToGPUBuffer(pass, new GPUTransferBufferLocation { TransferBuffer = _staging, Offset = (uint)offset },
-                    new GPUBufferRegion { Buffer = handle, Size = (uint)bytes }, false);
+                    new GPUBufferRegion { Buffer = handle, Size = (uint)bytes }, true);
             }
             _texture = atlas;
             UploadedBytes = size;
         }
-        finally { EndGPUCopyPass(pass); }
+        finally
+        {
+            EndGPUCopyPass(pass);
+            ReleaseRetired();
+        }
 
         void Queue<T>(T[] data) where T : unmanaged
         {
@@ -96,6 +103,29 @@ public sealed partial class SdlHost
             _pending.Add((data, size, bytes));
             size = checked(size + bytes);
         }
+    }
+
+    private nint TakeBuffer(Array source, int bytes)
+    {
+        for (int i = 0; i < _retired.Count; i++)
+        {
+            var (old, handle) = _retired[i];
+            if (old.Length != source.Length || old.GetType() != source.GetType()) continue;
+            _retired[i] = _retired[^1];
+            _retired.RemoveAt(_retired.Count - 1);
+            return handle;
+        }
+        return Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo
+        {
+            Size = (uint)bytes,
+            Usage = source is uint[] ? GPUBufferUsageFlags.Index : GPUBufferUsageFlags.Vertex
+        }));
+    }
+
+    private void ReleaseRetired()
+    {
+        foreach (var (_, handle) in _retired) ReleaseGPUBuffer(_device, handle);
+        _retired.Clear();
     }
 
     // One mapped staging buffer per frame, cycled by SDL while earlier copies are in flight.
@@ -129,6 +159,7 @@ public sealed partial class SdlHost
 
     private void ReleaseUploads()
     {
+        ReleaseRetired();
         foreach (nint buffer in _buffers.Values) ReleaseGPUBuffer(_device, buffer);
         _buffers.Clear();
         _visible.Clear();
@@ -136,5 +167,7 @@ public sealed partial class SdlHost
         _texture = null;
         if (_staging != 0) ReleaseGPUTransferBuffer(_device, _staging);
         if (_atlas != 0) ReleaseGPUTexture(_device, _atlas);
+        _staging = _atlas = 0;
+        _capacity = 0;
     }
 }

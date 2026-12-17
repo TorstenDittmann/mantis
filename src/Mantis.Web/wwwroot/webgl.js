@@ -1,3 +1,5 @@
+import { litVertex, litFragment, shadowVertex, shadowFragment } from './lighting.js';
+
 const vertex = `#version 300 es
 layout(location = 0) in vec3 position;
 layout(location = 1) in vec3 normal;
@@ -32,37 +34,73 @@ void main() {
     if (pixel.a < .01) discard;
 }`;
 
-export function createRenderer(canvas, runtime) {
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false });
+export function createRenderer(canvas, runtime, cinematic = false, paused = false) {
+    const gl = canvas.getContext('webgl2', {
+        alpha: false, antialias: cinematic, powerPreference: cinematic ? 'high-performance' : 'default'
+    });
     if (!gl) throw new Error('WebGL 2 is unavailable. Enable graphics acceleration or use a browser with software rendering.');
+    const info = cinematic && gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '';
+    const software = /swiftshader|llvmpipe|softpipe|software/i.test(renderer);
 
-    const program = gl.createProgram();
-    function addShader(type, source) {
-        const shader = gl.createShader(type);
-        gl.shaderSource(shader, source);
-        gl.compileShader(shader);
-        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
-        gl.attachShader(program, shader);
-        gl.deleteShader(shader);
+    function pipeline(vs, fs) {
+        const program = gl.createProgram();
+        for (const [type, source] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+            const shader = gl.createShader(type);
+            gl.shaderSource(shader, source);
+            gl.compileShader(shader);
+            if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+            gl.attachShader(program, shader);
+            gl.deleteShader(shader);
+        }
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+        gl.useProgram(program);
+        const uniforms = { program };
+        for (const name of ['viewProjection', 'lightViewProjection', 'eyeTime', 'sunExposure', 'flash', 'haze', 'material'])
+            uniforms[name] = gl.getUniformLocation(program, name);
+        gl.uniform1i(gl.getUniformLocation(program, 'atlas'), 0);
+        gl.uniform1i(gl.getUniformLocation(program, 'shadowMap'), 1);
+        return uniforms;
     }
-    addShader(gl.VERTEX_SHADER, vertex);
-    addShader(gl.FRAGMENT_SHADER, fragment);
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
-    gl.useProgram(program);
-    const vp = gl.getUniformLocation(program, 'viewProjection');
+
+    function texture() {
+        const texture = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        return texture;
+    }
+
+    // Allocate programs and the depth-only target only for scenes with lights.
+    function shadows() {
+        const lowPower = software || matchMedia('(pointer: coarse)').matches;
+        const size = lowPower && !paused ? 1024 : 2048;
+        const framebuffer = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+        gl.activeTexture(gl.TEXTURE1);
+        const map = texture();
+        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, size, size);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, map, 0);
+        gl.drawBuffers([gl.NONE]);
+        gl.readBuffer(gl.NONE);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+            throw new Error('Cannot create the shadow map.');
+        gl.activeTexture(gl.TEXTURE0);
+        return { framebuffer, size, shadow: pipeline(shadowVertex, shadowFragment), lit: pipeline(litVertex, litFragment) };
+    }
+
+    let basic, light;
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.enable(gl.BLEND);
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    texture();
 
     const meshes = [], instances = [];
-    const stats = { drawCalls: 0, uploadedBytes: 0 };
+    const stats = { drawCalls: 0, uploadedBytes: 0, software };
     function setTexture(data, width, height) {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE,
             runtime.localHeapViewU8(), data >>> 0);
@@ -84,49 +122,91 @@ export function createRenderer(canvas, runtime) {
 
     function setMesh(id, vertices, byteLength, indices, count) {
         const mesh = meshes[id] ??= {
-            vao: gl.createVertexArray(),
             vertex: { buffer: gl.createBuffer() },
             index: { buffer: gl.createBuffer() }
         };
-        gl.bindVertexArray(mesh.vao);
+        gl.bindVertexArray(null);
         upload(gl.ARRAY_BUFFER, mesh.vertex, vertices, byteLength, gl.STATIC_DRAW);
         upload(gl.ELEMENT_ARRAY_BUFFER, mesh.index, indices, count * 4, gl.STATIC_DRAW);
         mesh.count = count;
+    }
+
+    function setInstances(id, data, count) {
+        const group = instances[id] ??= { buffer: gl.createBuffer(), vao: gl.createVertexArray() };
+        upload(gl.ARRAY_BUFFER, group, data, count * 80, gl.DYNAMIC_DRAW);
+        group.count = count;
+    }
+
+    // Hundreds of spatial batches can share a mesh. Keep a VAO per instance
+    // slot so both passes can reuse all attribute pointers on subsequent frames.
+    function bind(mesh, group) {
+        gl.bindVertexArray(group.vao);
+        if (group.mesh === mesh) return;
+        group.mesh = mesh;
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.index.buffer);
+        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vertex.buffer);
         // Vertex: XYZ, normal, RGBA, UV. Instance: 4x4 model matrix, RGBA.
         for (let i = 0; i < 9; i++) gl.enableVertexAttribArray(i);
         gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 48, 0);
         gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 48, 12);
         gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 48, 24);
         gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 48, 40);
-        for (let i = 4; i < 9; i++) gl.vertexAttribDivisor(i, 1);
+        gl.bindBuffer(gl.ARRAY_BUFFER, group.buffer);
+        for (let j = 0; j < 5; j++) {
+            gl.vertexAttribDivisor(j + 4, 1);
+            gl.vertexAttribPointer(j + 4, 4, gl.FLOAT, false, 80, j * 16);
+        }
     }
 
-    function setInstances(id, data, count) {
-        const group = instances[id] ??= { buffer: gl.createBuffer() };
-        upload(gl.ARRAY_BUFFER, group, data, count * 80, gl.DYNAMIC_DRAW);
-        group.count = count;
-    }
-
-    function submit(matrix, color, draws, count) {
+    function drawPass(shader, matrix, draws, count, lighting, shadowsOnly) {
         const data = runtime.localHeapViewF32(), ids = runtime.localHeapViewI32();
-        const p = color >>> 2, start = draws >>> 2;
+        const start = draws >>> 2;
+        gl.useProgram(shader.program);
+        // Column-major GLSL reads System.Numerics row vectors transposed.
+        gl.uniformMatrix4fv(shader.viewProjection, false, data, matrix >>> 2, 16);
+        if (lighting) {
+            const p = lighting >>> 2;
+            gl.uniformMatrix4fv(shader.lightViewProjection, false, data, p, 16);
+            gl.uniform4fv(shader.eyeTime, data, p + 16, 4);
+            gl.uniform4fv(shader.sunExposure, data, p + 20, 4);
+            gl.uniform4fv(shader.flash, data, p + 24, 4);
+            gl.uniform4fv(shader.haze, data, p + 28, 4);
+        }
+        const pass = shadowsOnly ? 2 : 1;
+        let material = -1;
+        for (let i = start; i < start + count; i += 4) {
+            if (!(ids[i + 3] & pass)) continue;
+            const surface = ids[i + 2];
+            // Water, smoke and sky receive light without casting a shadow.
+            if (shadowsOnly && (surface === 2 || surface === 5 || surface === 7)) continue;
+            if (lighting && material !== surface) {
+                gl.uniform4f(shader.material, surface, 0, 0, 0);
+                material = surface;
+            }
+            const mesh = meshes[ids[i]], group = instances[ids[i + 1]];
+            bind(mesh, group);
+            gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0, group.count);
+            stats.drawCalls++;
+        }
+    }
+
+    function submit(matrix, color, draws, count, lighting) {
+        stats.drawCalls = 0;
+        if (lighting) {
+            light ??= shadows();
+            gl.bindFramebuffer(gl.FRAMEBUFFER, light.framebuffer);
+            gl.viewport(0, 0, light.size, light.size);
+            gl.clear(gl.DEPTH_BUFFER_BIT);
+            drawPass(light.shadow, matrix, draws, count, lighting, true);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        } else {
+            basic ??= pipeline(vertex, fragment);
+        }
+        const data = runtime.localHeapViewF32(), p = color >>> 2;
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.clearColor(data[p], data[p + 1], data[p + 2], data[p + 3]);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-        // Column-major GLSL reads System.Numerics row vectors transposed.
-        gl.uniformMatrix4fv(vp, false, data, matrix >>> 2, 16);
-        for (let i = start; i < start + count; i += 2) {
-            const mesh = meshes[ids[i]], group = instances[ids[i + 1]];
-            gl.bindVertexArray(mesh.vao);
-            if (mesh.group !== group) {
-                gl.bindBuffer(gl.ARRAY_BUFFER, group.buffer);
-                for (let j = 0; j < 5; j++)
-                    gl.vertexAttribPointer(j + 4, 4, gl.FLOAT, false, 80, j * 16);
-                mesh.group = group;
-            }
-            gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0, group.count);
-        }
-        stats.drawCalls = count / 2;
+        drawPass(lighting ? light.lit : basic, matrix, draws, count, lighting, false);
     }
     runtime.setModuleImports('renderer', { setTexture, setMesh, setInstances, submit });
     return stats;

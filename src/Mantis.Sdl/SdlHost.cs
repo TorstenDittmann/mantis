@@ -1,6 +1,8 @@
+using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Runtime.CompilerServices;
 using Mantis.Rendering;
+using Surface = Mantis.Rendering.Surface;
 using static SDL3.SDL;
 
 namespace Mantis.Sdl;
@@ -40,6 +42,7 @@ public sealed partial class SdlHost : IDisposable
             string? name = GetStringProperty(GetGPUDeviceProperties(_device), "SDL.gpu.device.name", "unknown");
             int version = GetVersion();
             Driver = $"SDL {version / 1000000}.{version / 1000 % 1000}.{version % 1000} / {GetGPUDeviceDriver(_device)} / {name}";
+            AntialiasLitScenes = DefaultMultisampling(Driver);
 
             if (!offscreen)
             {
@@ -58,7 +61,7 @@ public sealed partial class SdlHost : IDisposable
                 AddressModeV = GPUSamplerAddressMode.ClampToEdge,
                 AddressModeW = GPUSamplerAddressMode.ClampToEdge
             }));
-            _pipeline = CreatePipeline();
+            _pipeline = CreatePipeline("scene", 1);
         }
         catch
         {
@@ -83,6 +86,7 @@ public sealed partial class SdlHost : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         UploadedBytes = DrawCalls = 0;
+        if (scene.Lighting.HasValue) EnsureLighting();
         if (pngPath is not null && _download == 0)
             _download = Transfer(checked(Width * Height * 4), GPUTransferBufferUsage.Download);
 
@@ -90,7 +94,8 @@ public sealed partial class SdlHost : IDisposable
         try
         {
             Upload(commands, scene);
-            Render(commands, scene);
+            if (scene.Lighting.HasValue) Render(commands, scene, shadow: true);
+            Render(commands, scene, shadow: false);
             if (pngPath is not null)
             {
                 var pass = Require(BeginGPUCopyPass(commands));
@@ -104,6 +109,8 @@ public sealed partial class SdlHost : IDisposable
         catch
         {
             CancelGPUCommandBuffer(commands);
+            // Nothing queued by this frame reached the device.
+            ReleaseUploads();
             throw;
         }
 
@@ -115,37 +122,78 @@ public sealed partial class SdlHost : IDisposable
             SaveImage(pngPath);
     }
 
-    private void Render(nint commands, Scene scene)
+    // Matches the shared std140 vertex block. Both passes use the same
+    // camera, sun, time and surface so animated geometry casts matching shadows.
+    [StructLayout(LayoutKind.Sequential)]
+    private struct LitUniforms
     {
+        public Matrix4x4 Camera;
+        public Lighting Lighting;
+        public Vector4 Material;
+    }
+
+    private static void Push<T>(nint commands, in T value) where T : unmanaged
+    {
+        var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(in value, 1));
+        PushGPUVertexUniformData(commands, 0, bytes, (uint)bytes.Length);
+    }
+
+    private void Render(nint commands, Scene scene, bool shadow)
+    {
+        bool lit = scene.Lighting.HasValue;
+        bool resolve = lit && !shadow && _multisampleColor != 0;
         var background = scene.ClearColor;
         ReadOnlySpan<GPUColorTargetInfo> colors = [new()
         {
-            Texture = _color, LoadOp = GPULoadOp.Clear, StoreOp = GPUStoreOp.Store,
+            Texture = resolve ? _multisampleColor : _color,
+            ResolveTexture = resolve ? _color : 0,
+            LoadOp = GPULoadOp.Clear,
+            StoreOp = resolve ? GPUStoreOp.Resolve : GPUStoreOp.Store,
             ClearColor = new FColor { R = background.X, G = background.Y, B = background.Z, A = background.W }
         }];
         var depth = new GPUDepthStencilTargetInfo
         {
-            Texture = _depth,
+            Texture = shadow ? _shadowMap : resolve ? _multisampleDepth : _depth,
             ClearDepth = 1,
             LoadOp = GPULoadOp.Clear,
-            StoreOp = GPUStoreOp.DontCare,
+            StoreOp = shadow ? GPUStoreOp.Store : GPUStoreOp.DontCare,
             StencilLoadOp = GPULoadOp.DontCare,
             StencilStoreOp = GPUStoreOp.DontCare
         };
-        var pass = Require(BeginGPURenderPass(commands, colors, 1, depth));
+        var pass = shadow
+            ? Require(BeginGPURenderPass(commands, nint.Zero, 0, depth))
+            : Require(BeginGPURenderPass(commands, colors, 1, depth));
         try
         {
-            BindGPUGraphicsPipeline(pass, _pipeline);
-            var camera = scene.ViewProjection;
-            var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(in camera, 1));
-            PushGPUVertexUniformData(commands, 0, bytes, (uint)bytes.Length);
-            ReadOnlySpan<GPUTextureSamplerBinding> textures = [new() { Texture = _atlas, Sampler = _sampler }];
-            BindGPUFragmentSamplers(pass, 0, textures, 1);
-            Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[2];
-            foreach (var (mesh, instances) in scene.Batches)
+            BindGPUGraphicsPipeline(pass, shadow ? _shadowPipeline : lit ? _litPipeline : _pipeline);
+            if (!shadow)
             {
+                ReadOnlySpan<GPUTextureSamplerBinding> textures =
+                [
+                    new() { Texture = _atlas, Sampler = _sampler },
+                    new() { Texture = _shadowMap, Sampler = _sampler }
+                ];
+                BindGPUFragmentSamplers(pass, 0, textures, lit ? 2u : 1u);
+            }
+            var uniforms = new LitUniforms { Camera = scene.ViewProjection, Lighting = scene.Lighting.GetValueOrDefault() };
+            if (!lit) Push(commands, uniforms.Camera);
+            Surface? previous = null;
+            Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[2];
+            var required = shadow ? RenderPass.Shadow : RenderPass.Color;
+            foreach (var batch in scene.Batches)
+            {
+                if ((batch.Passes & required) == 0) continue;
+                var (mesh, instances) = batch;
                 if (instances.Length == 0 || mesh.Indices.Length == 0)
                     continue;
+                if (shadow && mesh.Surface is Surface.Water or Surface.Smoke or Surface.Sky)
+                    continue;
+                if (lit && previous != mesh.Surface)
+                {
+                    uniforms.Material.X = (float)mesh.Surface;
+                    Push(commands, uniforms);
+                    previous = mesh.Surface;
+                }
                 bindings[0] = new() { Buffer = _buffers[mesh.Vertices] };
                 bindings[1] = new() { Buffer = _buffers[instances] };
                 BindGPUVertexBuffers(pass, 0, bindings, 2);
@@ -206,6 +254,10 @@ public sealed partial class SdlHost : IDisposable
             if (_claimed) ReleaseWindowFromGPUDevice(_device, _window);
             if (_download != 0) ReleaseGPUTransferBuffer(_device, _download);
             ReleaseUploads();
+            if (_litPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _litPipeline);
+            if (_shadowPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _shadowPipeline);
+            if (_shadowMap != 0) ReleaseGPUTexture(_device, _shadowMap);
+            ReleaseMultisample();
             if (_pipeline != 0) ReleaseGPUGraphicsPipeline(_device, _pipeline);
             if (_sampler != 0) ReleaseGPUSampler(_device, _sampler);
             if (_depth != 0) ReleaseGPUTexture(_device, _depth);

@@ -1,0 +1,280 @@
+using System.Buffers.Binary;
+using System.Numerics;
+using System.Text.Json;
+using Mantis.Rendering;
+
+namespace Mantis.Game;
+
+public sealed partial class Assets
+{
+    // One JSON chunk and one embedded BIN chunk. The same parser runs on desktop and WASM.
+    private static Mesh ReadGlb(Stream stream)
+    {
+        try
+        {
+            using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true);
+            if (reader.ReadUInt32() != 0x46546c67 || reader.ReadUInt32() != 2)
+                throw new InvalidDataException("Expected a binary glTF 2.0 file.");
+            int length = reader.ReadInt32();
+            int jsonSize = reader.ReadInt32();
+            if (length is < 28 or > 128 * 1024 * 1024 || jsonSize is <= 0 or > 8 * 1024 * 1024 ||
+                jsonSize > length - 28 || jsonSize % 4 != 0 || reader.ReadUInt32() != 0x4e4f534a)
+                throw new InvalidDataException("Invalid GLB length or JSON chunk.");
+            using var doc = JsonDocument.Parse(reader.ReadBytes(jsonSize), new JsonDocumentOptions { AllowDuplicateProperties = false });
+            int size = reader.ReadInt32();
+            if (size != length - jsonSize - 28 || size % 4 != 0 || reader.ReadUInt32() != 0x004e4942)
+                throw new InvalidDataException("Expected a single embedded GLB binary buffer.");
+            var data = reader.ReadBytes(size);
+            if (data.Length != size || stream.ReadByte() != -1)
+                throw new InvalidDataException("GLB file length differs from header.");
+            return new Glb(doc.RootElement, data).Flatten();
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException
+            or IndexOutOfRangeException or FormatException or OverflowException or EndOfStreamException)
+        {
+            throw new InvalidDataException($"Invalid GLB data. {e.Message}");
+        }
+    }
+
+    private sealed class Glb(JsonElement root, byte[] data)
+    {
+        private readonly List<Vertex> _vertices = [];
+        private readonly List<uint> _indices = [];
+        private readonly HashSet<int> _visited = [];
+        private readonly JsonElement[] _nodes = Table(root, "nodes");
+        private readonly JsonElement[] _meshes = Table(root, "meshes");
+        private readonly JsonElement[] _views = Table(root, "bufferViews");
+        private readonly JsonElement[] _accessors = Table(root, "accessors");
+        private readonly JsonElement[] _materials = Table(root, "materials");
+        private int _bufferSize;
+
+        private static JsonElement[] Table(JsonElement obj, string name)
+        {
+            if (!obj.TryGetProperty(name, out var items)) return [];
+            if (items.GetArrayLength() > 65536) throw new InvalidDataException($"Too many GLB {name}.");
+            return items.EnumerateArray().ToArray();
+        }
+
+        private static int Number(JsonElement obj, string key, int fallback = 0) =>
+            obj.TryGetProperty(key, out var value) ? value.GetInt32() : fallback;
+
+        public Mesh Flatten()
+        {
+            if (root.GetProperty("asset").GetProperty("version").GetString() != "2.0")
+                throw new InvalidDataException("Expected glTF 2.0 metadata.");
+            foreach (string name in new[] { "textures", "images", "skins", "animations", "extensionsRequired" })
+                if (root.TryGetProperty(name, out var items) && items.GetArrayLength() != 0)
+                    throw new InvalidDataException($"Static GLB files cannot contain {name}.");
+            var buffers = root.GetProperty("buffers");
+            if (buffers.GetArrayLength() != 1 || buffers[0].TryGetProperty("uri", out _))
+                throw new InvalidDataException("External GLB buffers are unsupported.");
+            _bufferSize = buffers[0].GetProperty("byteLength").GetInt32();
+            if (_bufferSize <= 0 || _bufferSize > data.Length || data.Length - _bufferSize > 3)
+                throw new InvalidDataException("Invalid GLB buffer length.");
+            foreach (var view in _views)
+                if (view.TryGetProperty("extensions", out _))
+                    throw new InvalidDataException("Compressed or extended GLB buffer views are unsupported.");
+            var scene = root.GetProperty("scenes")[Number(root, "scene")];
+            foreach (var child in scene.GetProperty("nodes").EnumerateArray())
+                Visit(child.GetInt32(), Matrix4x4.Identity, 0);
+            if (_indices.Count == 0)
+                throw new InvalidDataException("The default GLB scene contains no triangles.");
+            return new Mesh(_vertices.ToArray(), _indices.ToArray());
+        }
+
+        private void Visit(int index, Matrix4x4 parent, int depth)
+        {
+            if (depth >= 64 || !_visited.Add(index))
+                throw new InvalidDataException("GLB nodes form a cycle, repeat, or exceed 64 levels.");
+            var node = _nodes[index];
+            if (node.TryGetProperty("skin", out _) || node.TryGetProperty("extensions", out _))
+                throw new InvalidDataException("Skinned or extended GLB nodes are unsupported.");
+            var world = Local(node) * parent;
+            if (node.TryGetProperty("mesh", out var mesh))
+            {
+                if (!Matrix4x4.Invert(world, out var inverse))
+                    throw new InvalidDataException("GLB mesh transform is singular.");
+                var normal = Matrix4x4.Transpose(inverse);
+                foreach (var primitive in _meshes[mesh.GetInt32()].GetProperty("primitives").EnumerateArray())
+                    Append(primitive, world, normal);
+            }
+            if (node.TryGetProperty("children", out var children))
+                foreach (var child in children.EnumerateArray())
+                    Visit(child.GetInt32(), world, depth + 1);
+        }
+
+        private static float[] Values(JsonElement value, int count)
+        {
+            if (value.GetArrayLength() != count) throw new InvalidDataException("Wrong GLB vector size.");
+            var result = new float[count];
+            for (int i = 0; i < count; i++) result[i] = Finite(value[i].GetSingle());
+            return result;
+        }
+
+        private static Matrix4x4 Local(JsonElement node)
+        {
+            // Reading glTF's column-major array as rows transposes it for System.Numerics.
+            if (node.TryGetProperty("matrix", out var matrix))
+            {
+                var m = Values(matrix, 16);
+                if (m[3] != 0 || m[7] != 0 || m[11] != 0 || m[15] != 1)
+                    throw new InvalidDataException("Expected an affine GLB node transform.");
+                return new Matrix4x4(m[0], m[1], m[2], 0, m[4], m[5], m[6], 0,
+                    m[8], m[9], m[10], 0, m[12], m[13], m[14], 1);
+            }
+            var local = Matrix4x4.Identity;
+            if (node.TryGetProperty("scale", out var scale))
+            {
+                var v = Values(scale, 3);
+                local = Matrix4x4.CreateScale(v[0], v[1], v[2]);
+            }
+            if (node.TryGetProperty("rotation", out var rotation))
+            {
+                var q = Values(rotation, 4);
+                var orientation = new Quaternion(q[0], q[1], q[2], q[3]);
+                if (MathF.Abs(orientation.LengthSquared() - 1) > .001f)
+                    throw new InvalidDataException("Expected a unit quaternion in GLB node.");
+                local *= Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(orientation));
+            }
+            if (node.TryGetProperty("translation", out var translation))
+            {
+                var v = Values(translation, 3);
+                local.Translation = new(v[0], v[1], v[2]);
+            }
+            return local;
+        }
+
+        private Vector4 Tint(int index)
+        {
+            var material = _materials[index];
+            if (material.TryGetProperty("normalTexture", out _) || material.TryGetProperty("occlusionTexture", out _) ||
+                material.TryGetProperty("emissiveTexture", out _))
+                throw new InvalidDataException("GLB textures are unsupported.");
+            if (!material.TryGetProperty("pbrMetallicRoughness", out var pbr)) return Vector4.One;
+            if (pbr.TryGetProperty("baseColorTexture", out _) || pbr.TryGetProperty("metallicRoughnessTexture", out _))
+                throw new InvalidDataException("GLB textures are unsupported.");
+            if (!pbr.TryGetProperty("baseColorFactor", out var factor)) return Vector4.One;
+            var c = Values(factor, 4);
+            return new(c[0], c[1], c[2], c[3]);
+        }
+
+        private void Append(JsonElement primitive, Matrix4x4 world, Matrix4x4 normals)
+        {
+            var attributes = primitive.GetProperty("attributes");
+            if (Number(primitive, "mode", 4) != 4 || primitive.TryGetProperty("targets", out _) ||
+                primitive.TryGetProperty("extensions", out _) || attributes.TryGetProperty("JOINTS_0", out _) ||
+                attributes.TryGetProperty("WEIGHTS_0", out _))
+                throw new InvalidDataException("Only uncompressed, unskinned GLB triangles are supported.");
+            var position = Accessor(attributes.GetProperty("POSITION"), "POSITION");
+            Channel Optional(string field) => attributes.TryGetProperty(field, out var index)
+                ? Accessor(index, field, position.Count) : default;
+            var normal = Optional("NORMAL");
+            var uv = Optional("TEXCOORD_0");
+            var color = Optional("COLOR_0");
+            var tint = primitive.TryGetProperty("material", out var m) ? Tint(m.GetInt32()) : Vector4.One;
+            var indices = primitive.TryGetProperty("indices", out var ix) ? Accessor(ix, "indices") : default;
+            int count = indices.Count == 0 ? position.Count : indices.Count;
+            int start = _vertices.Count;
+            if (count % 3 != 0 || count > 3_000_000 - _indices.Count || position.Count > 1_000_000 - start)
+                throw new InvalidDataException("Invalid or excessive GLB triangle count.");
+            for (int i = 0; i < position.Count; i++)
+            {
+                var point = Vector3.Transform(position.Vector(i), world);
+                Finite(point.LengthSquared());
+                var n = normal.Count == 0 ? Vector3.Zero : Unit(Vector3.TransformNormal(normal.Vector(i), normals));
+                var tex = uv.Count == 0 ? Vector2.Zero : new Vector2(uv.Float(i, 0), uv.Float(i, 1));
+                var c = tint;
+                if (color.Count != 0)
+                    c *= new Vector4(color.Vector(i), color.Dimensions == 4 ? color.Float(i, 3) : 1);
+                _vertices.Add(new Vertex(point, n, new(Srgb(c.X), Srgb(c.Y), Srgb(c.Z), c.W), tex));
+            }
+
+            int Index(int offset)
+            {
+                uint n = indices.Count == 0 ? (uint)offset : indices.UInt(offset);
+                if (n >= position.Count) throw new InvalidDataException("GLB triangle index out of bounds.");
+                return start + (int)n;
+            }
+            bool mirrored = world.GetDeterminant() < 0;
+            for (int i = 0; i < count; i += 3)
+            {
+                int a = Index(i), b = Index(i + 1), c = Index(i + 2);
+                if (mirrored) (b, c) = (c, b);
+                _indices.Add((uint)a);
+                _indices.Add((uint)b);
+                _indices.Add((uint)c);
+                if (normal.Count != 0) continue;
+                var face = Vector3.Cross(_vertices[b].Position - _vertices[a].Position,
+                    _vertices[c].Position - _vertices[a].Position);
+                void Accumulate(int id) => _vertices[id] = _vertices[id] with { Normal = _vertices[id].Normal + face };
+                Accumulate(a);
+                Accumulate(b);
+                Accumulate(c);
+            }
+            if (normal.Count == 0)
+                for (int i = start; i < _vertices.Count; i++)
+                    _vertices[i] = _vertices[i] with { Normal = Unit(_vertices[i].Normal) };
+        }
+
+        private static Vector3 Unit(Vector3 v) => Finite(v.LengthSquared()) == 0 ? Vector3.Zero : Vector3.Normalize(v);
+        private static float Finite(float f) => float.IsFinite(f) ? f : throw new InvalidDataException("Non-finite GLB value.");
+        private static float Srgb(float c) => c == 1 ? 1 : c <= .0031308f ? 12.92f * c : 1.055f * MathF.Pow(c, 1 / 2.4f) - .055f;
+
+        private Channel Accessor(JsonElement index, string field, int expected = 0)
+        {
+            var accessor = _accessors[index.GetInt32()];
+            if (accessor.TryGetProperty("sparse", out _)) throw new InvalidDataException("Sparse GLB accessors are unsupported.");
+            int count = accessor.GetProperty("count").GetInt32();
+            int type = accessor.GetProperty("componentType").GetInt32();
+            bool normalized = accessor.TryGetProperty("normalized", out var norm) && norm.GetBoolean();
+            int dimensions = accessor.GetProperty("type").GetString() switch
+            {
+                "SCALAR" => 1, "VEC2" => 2, "VEC3" => 3, "VEC4" => 4, _ => 0
+            };
+            bool floats = type == 5126 && !normalized;
+            bool valid = field switch
+            {
+                "indices" => dimensions == 1 && !normalized && type is 5121 or 5123 or 5125,
+                "COLOR_0" => dimensions is 3 or 4 && (floats || normalized && type is 5121 or 5123),
+                "TEXCOORD_0" => dimensions == 2 && (floats || normalized && type is 5121 or 5123),
+                _ => dimensions == 3 && floats
+            };
+            if (!valid || count <= 0 || expected != 0 && count != expected)
+                throw new InvalidDataException($"Invalid GLB {field} format or count.");
+
+            var view = _views[accessor.GetProperty("bufferView").GetInt32()];
+            int component = type == 5121 ? 1 : type == 5123 ? 2 : 4;
+            int size = dimensions * component;
+            int stride = Number(view, "byteStride", size);
+            int baseOffset = Number(view, "byteOffset"), offset = Number(accessor, "byteOffset");
+            int length = view.GetProperty("byteLength").GetInt32();
+            if (view.GetProperty("buffer").GetInt32() != 0 || stride < size || stride > 252 || stride % component != 0 ||
+                baseOffset < 0 || offset < 0 || length <= 0 || baseOffset > _bufferSize - length ||
+                offset + (long)(count - 1) * stride + size > length)
+                throw new InvalidDataException($"GLB {field} buffer range is invalid.");
+            return new Channel(data, baseOffset + offset, count, stride, component, dimensions);
+        }
+
+        private readonly record struct Channel(byte[] Data, int Offset, int Count, int Stride, int Size, int Dimensions)
+        {
+            public uint UInt(int i)
+            {
+                var b = Data.AsSpan(Offset + i * Stride);
+                return Size switch { 1 => b[0], 2 => BinaryPrimitives.ReadUInt16LittleEndian(b), _ => BinaryPrimitives.ReadUInt32LittleEndian(b) };
+            }
+
+            public float Float(int i, int component)
+            {
+                var b = Data.AsSpan(Offset + i * Stride + component * Size);
+                return Size switch
+                {
+                    1 => b[0] / 255f,
+                    2 => BinaryPrimitives.ReadUInt16LittleEndian(b) / 65535f,
+                    _ => Finite(BinaryPrimitives.ReadSingleLittleEndian(b))
+                };
+            }
+
+            public Vector3 Vector(int i) => new(Float(i, 0), Float(i, 1), Float(i, 2));
+        }
+    }
+}

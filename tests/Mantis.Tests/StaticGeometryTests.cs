@@ -1,0 +1,108 @@
+using System.Numerics;
+using Mantis.Rendering;
+using Xunit;
+
+namespace Mantis.Tests;
+
+public class StaticGeometryTests
+{
+    private static Instance At(float x, float z = .5f) =>
+        new(Matrix4x4.CreateScale(.2f) * Matrix4x4.CreateTranslation(x, 0, z), Vector4.One);
+
+    private static Lighting Light(float x = 0) =>
+        new(Matrix4x4.CreateTranslation(-x, 0, 0), default, default, default, default);
+
+    [Fact]
+    public void IndependentTestsKeepOffscreenCastersAndRespectExplicitPasses()
+    {
+        var mesh = Geometry.Cube;
+        var source = new Batch(mesh, [At(0)]);
+        var (originalMesh, originalInstances) = source;
+        Assert.Same(mesh, originalMesh);
+        Assert.Equal(RenderPass.Both, source.Passes);
+        var geometry = new StaticGeometry([
+            source, new(mesh, [At(2)]), new(mesh, [At(1)]), new(mesh, [At(6)]),
+            new(mesh, [At(2)]) { Passes = RenderPass.Color },
+            new(mesh, [At(0)]) { Passes = RenderPass.Shadow }
+        ]);
+        var scene = new Scene { Lighting = Light(2) };
+        geometry.AppendVisible(scene);
+        Assert.Collection(scene.Batches,
+            b => Assert.Equal(RenderPass.Color, b.Passes),
+            b => Assert.Equal(RenderPass.Shadow, b.Passes),
+            b => Assert.Equal(RenderPass.Both, b.Passes));
+        Assert.Same(originalInstances, scene.Batches[0].Instances);
+        scene.Lighting = null;
+        scene.Batches.Clear();
+        geometry.AppendVisible(scene);
+        Assert.Equal(2, scene.Batches.Count);
+        Assert.All(scene.Batches, b => Assert.Equal(RenderPass.Color, b.Passes));
+    }
+
+    [Fact]
+    public void PartitionRetainsStableBuffersWithoutChangingSourceOrderOrAllocatingOnRedraw()
+    {
+        Instance[] instances = [At(20), At(0), At(21), At(.2f)];
+        var geometry = new StaticGeometry([new Batch(Geometry.Cube, instances)], clusterSize: 2);
+        Assert.Equal(2, geometry.ClusterCount);
+        Assert.Equal(At(20), instances[0]);
+        var scene = new Scene();
+        geometry.AppendVisible(scene);
+        var visible = Assert.Single(scene.Batches).Instances;
+        Assert.Equal(new[] { At(0), At(.2f) }, visible);
+        scene.Batches.Clear();
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        geometry.AppendVisible(scene);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - start;
+        Assert.Equal(0, allocated);
+        Assert.Same(visible, Assert.Single(scene.Batches).Instances);
+    }
+
+    [Fact]
+    public void BoundsIncludeOffCenterMeshAfterNonUniformScaleAndRotation()
+    {
+        var original = Geometry.Cube;
+        var translated = original.Vertices.Select(v => v with { Position = v.Position + new Vector3(2, 0, 0) }).ToArray();
+        var mesh = new Mesh(translated, original.Indices);
+        // World center is above the frustum at y=1.7, but the long side reaches down to y=0.7.
+        var model = Matrix4x4.CreateScale(-2, .15f, .1f) * Matrix4x4.CreateRotationZ(MathF.PI / 2)
+            * Matrix4x4.CreateTranslation(0, 5.7f, .5f);
+        var geometry = new StaticGeometry([new Batch(mesh, [new(model, Vector4.One)])]);
+        var scene = new Scene();
+        geometry.AppendVisible(scene);
+        Assert.Same(mesh, Assert.Single(scene.Batches).Mesh);
+    }
+
+    [Theory]
+    [InlineData(Surface.Water)]
+    [InlineData(Surface.Smoke)]
+    [InlineData(Surface.Sky)]
+    public void NonCastersNeverEnterTheShadowPass(Surface surface)
+    {
+        var mesh = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Surface = surface };
+        var scene = new Scene { Lighting = Light() };
+        new StaticGeometry([new(mesh, [At(0)])]).AppendVisible(scene);
+        Assert.Equal(RenderPass.Color, Assert.Single(scene.Batches).Passes);
+    }
+
+    [Fact]
+    public void WindPaddingCoversLeavesJustOutsideBothFrusta()
+    {
+        var cube = Geometry.Cube;
+        var leaf = new Mesh(cube.Vertices, cube.Indices) { Surface = Surface.Foliage };
+        var scene = new Scene { Lighting = Light() };
+        new StaticGeometry([new(cube, [At(1.16f)]), new(leaf, [At(1.16f)])]).AppendVisible(scene);
+        var visible = Assert.Single(scene.Batches);
+        Assert.Same(leaf, visible.Mesh);
+        Assert.Equal(RenderPass.Both, visible.Passes);
+    }
+
+    [Fact]
+    public void PerspectiveCullsBehindNearAndBeyondFarPlanes()
+    {
+        var scene = new Scene { ViewProjection = Matrix4x4.CreatePerspectiveFieldOfView(1, 1, 1, 10) };
+        var geometry = new StaticGeometry([new(Geometry.Cube, [At(0, 3), At(0, -.6f), At(0, -3), At(0, -12)])], 1);
+        geometry.AppendVisible(scene);
+        Assert.Equal(At(0, -3), Assert.Single(Assert.Single(scene.Batches).Instances));
+    }
+}

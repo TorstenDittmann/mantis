@@ -9,8 +9,8 @@ using MantisProject;
 try
 {
     if (args.Length == 0) args = ["play"];
-    if (args[0] is not ("play" or "capture" or "benchmark"))
-        throw new ArgumentException("Expected play, capture or benchmark.");
+    if (args[0] is not ("play" or "capture" or "sequence" or "benchmark"))
+        throw new ArgumentException("Expected play, capture, sequence or benchmark.");
     string mode = args[0];
     var options = new Dictionary<string, string>();
     for (int i = 1; i < args.Length; i += 2)
@@ -51,6 +51,15 @@ try
             throw new ArgumentException("Choose a new PNG path for --out.");
     }
 
+    int stride = 1, until = -1;
+    if (mode == "sequence")
+    {
+        path = Path.GetFullPath(Take("--out") ?? throw new ArgumentException("Expected --out DIR."));
+        if (Path.Exists(path)) throw new ArgumentException("Choose a new directory for --out.");
+        stride = Number("--stride", 1, 1, TraceData.MaxTick);
+        until = Number("--until", -1, 0, TraceData.MaxTick);
+    }
+
     string? from = Take("--from");
     if (from != null && options.ContainsKey("--seed"))
         throw new ArgumentException("--from already supplies the seed.");
@@ -60,6 +69,7 @@ try
         throw new ArgumentException($"Unsupported option '{options.First().Key}' for {mode}.");
 
     var game = new ProjectGame();
+    if (game.Cinematic) is3D = true;
     GameSession session;
     string? runId = null;
     if (from != null)
@@ -80,7 +90,35 @@ try
     using var host = new SdlHost(width, height, mode != "play", game.Title);
     using var audio = mode == "play" ? new SdlAudio(SoundClip.SampleRate) : null;
     void Draw(string? png = null) => host.Draw(game.Draw(is3D, (float)width / height, yaw), png);
-    bool follow = from != null || mode != "play";
+    bool follow = game.Cinematic || from != null || mode != "play";
+    if (mode == "sequence")
+    {
+        if (until < 0) until = session.LastTick;
+        if (until < tick || from != null && until > session.LastTick)
+            throw new ArgumentException("Expected --until at or after --tick and within the supplied trace.");
+        // Step every intervening tick in order, but only submit the requested frames.
+        // Keep the same host and GPU resource cache alive across the entire sequence.
+        Directory.CreateDirectory(path!);
+        int count = 0;
+        for (int target = tick; target <= until; target += stride)
+        {
+            while (game.Tick < target && session.Step()) { }
+            if (game.Tick != target) break;
+            string file = Path.Combine(path!, $"{count:D6}.png");
+            if (File.Exists(file)) throw new IOException($"Frame already exists at {file}.");
+            Draw(file);
+            count++;
+        }
+        string receipt = JsonSerializer.Serialize(new
+        {
+            scenario = game.Title, path, width, height, seed = game.Seed, runId, build = game.Build,
+            start = tick, last = tick + (count - 1) * stride, stride, frames = count,
+            ticksPerSecond = ProjectGame.TicksPerSecond, driver = host.Driver
+        });
+        File.WriteAllText(Path.Combine(path!, "sequence.json"), receipt + Environment.NewLine);
+        Console.WriteLine(receipt);
+        return 0;
+    }
     if (audio != null) Play(audio);
     object? measurements = mode == "benchmark" ? Measure() : null;
     var result = JsonSerializer.Serialize(new
@@ -105,6 +143,7 @@ try
         {
             foreach (string key in host.Poll())
             {
+                if (game.Cinematic && key is not ("escape" or "quit")) continue;
                 switch (key)
                 {
                     case "escape" or "quit": return;
@@ -139,8 +178,14 @@ try
             var now = timer.Elapsed;
             int steps = clock.Advance(now - previous);
             previous = now;
-            for (int i = 0; i < steps && !game.IsComplete; i++)
+            for (int i = 0; i < steps; i++)
             {
+                if (game.Cinematic && game.IsComplete && from == null)
+                {
+                    session.Seek(0);
+                    continue;
+                }
+                if (game.IsComplete) break;
                 if (follow && from != null && game.Tick >= session.LastTick) break;
                 pending.TryDequeue(out var action);
                 if (!session.Step(follow ? null : action)) break;
