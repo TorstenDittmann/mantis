@@ -22,6 +22,15 @@ public sealed partial class SdlHost : IDisposable
     public int Height { get; private set; }
     public string Driver { get; }
     public int DrawCalls { get; private set; }
+    /// <summary>Submitted triangles over all passes, including instances and the post triangle.</summary>
+    public long Triangles { get; private set; }
+
+    public readonly record struct StageStats(int DrawCalls, long Triangles);
+    private readonly StageStats[] _stats = new StageStats[(int)FrameStage.Hud + 1];
+
+    /// <summary>Actual submissions in the last draw. Inactive stages report zero.</summary>
+    public StageStats PassStats(FrameStage stage) => stage is >= FrameStage.Shadow and <= FrameStage.Hud
+        ? _stats[(int)stage] : throw new ArgumentOutOfRangeException(nameof(stage));
     /// <summary>Geometry, instance and atlas payload for the last draw, excluding camera uniforms.</summary>
     public int UploadedBytes { get; private set; }
 
@@ -63,8 +72,8 @@ public sealed partial class SdlHost : IDisposable
                 if (w > 0 && h > 0) (Width, Height) = (w, h);
             }
 
-            _color = Texture(Width, Height, Rgba, GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler);
-            _depth = Texture(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget);
+            _color = Target(Width, Height, Rgba, GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler);
+            _depth = Target(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget);
             _sampler = Require(CreateGPUSampler(_device, new GPUSamplerCreateInfo
             {
                 MinFilter = GPUFilter.Nearest,
@@ -91,7 +100,12 @@ public sealed partial class SdlHost : IDisposable
     public bool ProfileFrames { get; init; }
     public FrameTimings LastTimings { get; private set; }
     public readonly record struct FrameTimings(double SubmissionMs, double WaitMs, double UploadMs,
-        double? ShadowMs, double ColorMs, double? OverlayMs);
+        double? ShadowMs, double ColorMs, double? OverlayMs)
+    {
+        public double? TransparentMs { get; init; }
+        public double? PostProcessMs { get; init; }
+    }
+    public RenderPlan LastPlan { get; private set; } = RenderGraph.ForScene(new Scene());
     public bool LastFrameLit { get; private set; }
 
     public void Draw(Scene scene, string? pngPath = null)
@@ -99,10 +113,12 @@ public sealed partial class SdlHost : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         long start = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
         double upload = 0, color = 0;
-        double? shadow = null, overlay = null;
+        double? shadow = null, overlay = null, transparent = null, post = null;
         UploadedBytes = DrawCalls = 0;
-        LastFrameLit = scene.Lighting.HasValue;
-        if (scene.Lighting.HasValue) EnsureLighting();
+        Triangles = 0;
+        Array.Clear(_stats);
+        var plan = RenderGraph.ForScene(scene);
+        PrepareFrame(plan);
         if (pngPath is not null && _download == 0)
             _download = Transfer(checked(Width * Height * 4), GPUTransferBufferUsage.Download);
 
@@ -112,12 +128,37 @@ public sealed partial class SdlHost : IDisposable
             long before = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
             Upload(commands, scene);
             if (ProfileFrames) upload = Stopwatch.GetElapsedTime(before).TotalMilliseconds;
-            if (scene.Lighting.HasValue)
-                shadow = DrawPass(commands, scene, RenderPass.Shadow);
-            color = DrawPass(commands, scene, RenderPass.Color);
-            if (scene.Batches.Exists(static b => (b.Passes & RenderPass.Overlay) != 0 &&
-                b.Instances.Length != 0 && b.Mesh.Indices.Length != 0))
-                overlay = DrawPass(commands, scene, RenderPass.Overlay);
+            foreach (var stage in plan.Stages)
+            {
+                int calls = DrawCalls;
+                long triangles = Triangles;
+                long begin = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
+                switch (stage)
+                {
+                    case FrameStage.Shadow:
+                        Render(commands, scene, RenderPass.Shadow);
+                        shadow = Elapsed(begin);
+                        break;
+                    case FrameStage.Opaque:
+                        Render(commands, scene, RenderPass.Color, plan.Has(FrameStage.Transparent));
+                        color = Elapsed(begin);
+                        break;
+                    case FrameStage.Transparent:
+                        Render(commands, scene, RenderPass.Transparent);
+                        transparent = Elapsed(begin);
+                        break;
+                    case FrameStage.PostProcess:
+                        DrawPost(commands, scene.PostTint!.Value);
+                        post = Elapsed(begin);
+                        break;
+                    case FrameStage.Hud:
+                        Render(commands, scene, RenderPass.Overlay);
+                        overlay = Elapsed(begin);
+                        break;
+                    default: throw new InvalidOperationException($"Unsupported frame stage {stage}.");
+                }
+                _stats[(int)stage] = new(DrawCalls - calls, Triangles - triangles);
+            }
             if (pngPath is not null)
             {
                 var pass = Require(BeginGPUCopyPass(commands));
@@ -137,6 +178,8 @@ public sealed partial class SdlHost : IDisposable
         }
 
         Check(SubmitGPUCommandBuffer(commands));
+        LastPlan = plan;
+        LastFrameLit = plan.Has(FrameStage.Shadow);
         long submitted = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
         // A fence wait includes queueing and synchronization. It is not a GPU timer.
         bool wait = _window == 0 || pngPath is not null;
@@ -145,7 +188,8 @@ public sealed partial class SdlHost : IDisposable
         {
             double waitMs = wait ? Stopwatch.GetElapsedTime(submitted).TotalMilliseconds : 0;
             LastTimings = new(Stopwatch.GetElapsedTime(start, submitted).TotalMilliseconds,
-                waitMs, upload, shadow, color, overlay);
+                waitMs, upload, shadow, color, overlay)
+                { TransparentMs = transparent, PostProcessMs = post };
         }
         if (pngPath is not null)
             SaveImage(pngPath);
@@ -167,33 +211,32 @@ public sealed partial class SdlHost : IDisposable
         PushGPUVertexUniformData(commands, 0, bytes, (uint)bytes.Length);
     }
 
-    private double DrawPass(nint commands, Scene scene, RenderPass pass)
-    {
-        long before = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
-        Render(commands, scene, pass);
-        return ProfileFrames ? Stopwatch.GetElapsedTime(before).TotalMilliseconds : 0;
-    }
+    private double Elapsed(long start) => ProfileFrames ? Stopwatch.GetElapsedTime(start).TotalMilliseconds : 0;
 
-    private void Render(nint commands, Scene scene, RenderPass required)
+    private void Render(nint commands, Scene scene, RenderPass required, bool retainForAlpha = false)
     {
         bool shadow = required == RenderPass.Shadow, overlay = required == RenderPass.Overlay;
+        bool transparent = required == RenderPass.Transparent;
         bool lit = !overlay && scene.Lighting.HasValue;
-        bool resolve = lit && !shadow && _multisampleColor != 0;
+        bool multisample = lit && !shadow && _multisampleColor != 0;
+        // Keep all samples for depth testing and blending. Resolve only the final world pass.
+        bool resolve = multisample && !retainForAlpha;
+        var destination = !overlay && _postColor != 0 ? _postColor : _color;
         var background = scene.ClearColor;
         ReadOnlySpan<GPUColorTargetInfo> colors = [new()
         {
-            Texture = resolve ? _multisampleColor : _color,
-            ResolveTexture = resolve ? _color : 0,
-            LoadOp = overlay ? GPULoadOp.Load : GPULoadOp.Clear,
+            Texture = multisample ? _multisampleColor : destination,
+            ResolveTexture = resolve ? destination : 0,
+            LoadOp = overlay || transparent ? GPULoadOp.Load : GPULoadOp.Clear,
             StoreOp = resolve ? GPUStoreOp.Resolve : GPUStoreOp.Store,
             ClearColor = new FColor { R = background.X, G = background.Y, B = background.Z, A = background.W }
         }];
         var depth = new GPUDepthStencilTargetInfo
         {
-            Texture = shadow ? _shadowMap : resolve ? _multisampleDepth : _depth,
+            Texture = shadow ? _shadowMap : multisample ? _multisampleDepth : _depth,
             ClearDepth = 1,
-            LoadOp = GPULoadOp.Clear,
-            StoreOp = shadow ? GPUStoreOp.Store : GPUStoreOp.DontCare,
+            LoadOp = transparent ? GPULoadOp.Load : GPULoadOp.Clear,
+            StoreOp = shadow || retainForAlpha ? GPUStoreOp.Store : GPUStoreOp.DontCare,
             StencilLoadOp = GPULoadOp.DontCare,
             StencilStoreOp = GPUStoreOp.DontCare
         };
@@ -202,7 +245,13 @@ public sealed partial class SdlHost : IDisposable
             : Require(BeginGPURenderPass(commands, colors, 1, depth));
         try
         {
-            BindGPUGraphicsPipeline(pass, shadow ? _shadowPipeline : lit ? _litPipeline : _pipeline);
+            var pipeline = required switch
+            {
+                RenderPass.Shadow => _shadowPipeline,
+                RenderPass.Transparent => lit ? _litAlphaPipeline : _alphaPipeline,
+                _ => lit ? _litPipeline : _pipeline
+            };
+            BindGPUGraphicsPipeline(pass, pipeline);
             if (!shadow)
             {
                 ReadOnlySpan<GPUTextureSamplerBinding> textures =
@@ -237,6 +286,7 @@ public sealed partial class SdlHost : IDisposable
                     GPUIndexElementSize.IndexElementSize32Bit);
                 DrawGPUIndexedPrimitives(pass, (uint)mesh.Indices.Length, (uint)instances.Length, 0, 0, 0);
                 DrawCalls++;
+                Triangles += (long)(mesh.Indices.Length / 3) * instances.Length;
             }
         }
         finally { EndGPURenderPass(pass); }
@@ -291,14 +341,14 @@ public sealed partial class SdlHost : IDisposable
             if (_claimed) ReleaseWindowFromGPUDevice(_device, _window);
             if (_download != 0) ReleaseGPUTransferBuffer(_device, _download);
             ReleaseUploads();
-            if (_litPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _litPipeline);
-            if (_shadowPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _shadowPipeline);
-            if (_shadowMap != 0) ReleaseGPUTexture(_device, _shadowMap);
-            ReleaseMultisample();
+            ReleaseLighting();
+            ReleaseTarget(_postColor);
+            if (_postPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _postPipeline);
+            if (_alphaPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _alphaPipeline);
             if (_pipeline != 0) ReleaseGPUGraphicsPipeline(_device, _pipeline);
             if (_sampler != 0) ReleaseGPUSampler(_device, _sampler);
-            if (_depth != 0) ReleaseGPUTexture(_device, _depth);
-            if (_color != 0) ReleaseGPUTexture(_device, _color);
+            if (_depth != 0) ReleaseTarget(_depth);
+            if (_color != 0) ReleaseTarget(_color);
             DestroyGPUDevice(_device);
         }
         if (_window != 0) DestroyWindow(_window);

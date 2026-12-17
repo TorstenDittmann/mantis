@@ -47,7 +47,9 @@ public enum RenderPass
 {
     None = 0, Color = 1, Shadow = 2, Both = Color | Shadow,
     /// <summary>Draw after the world with an identity camera, fresh depth buffer and the basic shader.</summary>
-    Overlay = 4
+    Overlay = 4,
+    /// <summary>Alpha blend after opaque draws, testing existing depth without writing it. Submit back to front.</summary>
+    Transparent = 8
 }
 
 /// <summary>Set a fresh array when changing instance data. Hosts cache immutable arrays by identity.</summary>
@@ -61,6 +63,8 @@ public sealed class Scene
 {
     /// <summary>Opt in to a lit, shadow-mapped world. Null preserves the basic textured pipeline.</summary>
     public Lighting? Lighting { get; set; }
+    /// <summary>Optional full-screen RGB multiplier in [0,1]. Applied to the world before the HUD.</summary>
+    public Vector3? PostTint { get; set; }
     public Vector4 ClearColor { get; set; } = new(.045f, .065f, .13f, 1);
     public Matrix4x4 ViewProjection { get; set; } = Matrix4x4.Identity;
     public Atlas Texture { get; set; } = Atlas.White;

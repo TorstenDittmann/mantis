@@ -6,9 +6,18 @@ The checklists track current status. This log preserves what was verified at eac
 
 ## Current handoff
 
-**Next suggested task — GFX-01.** Start with a graph for [render passes and target lifetimes](roadmap/07-rendering.md#first-playable-courtyard). Use the [profiler](render-profiling.md) to compare the existing shadow, color and HUD draws against a graph-driven frame. Test missing inputs, cycles and resize on both hosts. Keep the unsupported passes open until they draw real frames.
+**Next suggested task — GFX-02.** Start with a [reference material grid](roadmap/07-rendering.md#first-playable-courtyard) for metal, wood and stone under two fixed sun directions. Keep the [current lighting path](../src/Mantis.Sdl/Shaders/lit.frag) available to existing games. Compare texture inputs with a trusted renderer and use [frame profiles](render-profiling.md#inspect-one-frame) to explain differences in draw counts and storage. Coordinate the material format with `IMPORT-01` before changing the importer.
 
 **Release status.** Development builds only. Fixed-runner timing, hardware qualification, deployed transport checks and candidate release evidence remain open. Keep all validation in Mantis. No external game migration is in progress.
+
+## Development SDK 0.4.0-dev.6
+
+The Linux Release build and 357 unit tests passed. Graphics checks used software Vulkan and Chromium WebGL 2. The release checklist remains at 45 of 52, and three of the 75 high-end 3D checks now have evidence.
+
+- **GFX-01.** The [render graph](render-graph.md) drives both backends. The [frame fixture](../tests/framegraph-smoke.py) checked seven pixel locations on 56 frames at 1× and 4× sampling, including resize, target release, transparent depth and a HUD unaffected by the world tint. The [scheduler tests](../tests/Mantis.Tests/RenderGraphTests.cs) cover all 16 scene combinations, missing inputs and cycles.
+- **PROD-01.** [Two nested door instances](../tests/Mantis.Tests/PrefabTests.cs) picked up one shared handle edit, preserved their local colors and retained the last working output after a cycle. [Prefab source files](prefabs.md) currently place static meshes and sprites.
+- **PROD-02.** [MCP profiling](../tests/commands-smoke.py) reproduced the recorded Outpost door opening at tick 69 with one measured frame and with three. SDL reports GPU times as unavailable. [WebGL timer tests](../tests/gpu-timer.mjs) cover delayed results and query cleanup.
+- **[Glasshouse](https://brilliant-wind-c995.yeet.page/).** The [control-free film](../samples/Glasshouse) closes its loop at tick 960. The [browser regression](../tests/glasshouse-smoke.py) checks two pinned frames and live playback against the CPU replay. At [tick 480](https://brilliant-wind-c995.yeet.page/?tick=480&quality=review&profile=1), the native 640 × 360 review frame submitted 17 draws and 334,929 triangles, including 147,968 shadow triangles and a single post-processing triangle.
 
 ## Development SDK 0.4.0-dev.5
 

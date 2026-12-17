@@ -10,7 +10,7 @@ The current [scene](../../src/Mantis.Rendering/Scene.cs) uses one atlas. The [li
 
 Start with a small set of reference objects and a single camera path. Develop these critical capabilities alongside [asset preparation and diagnostics](08-production.md). Keep each test reproducible with fixed light positions, exposure, time and material inputs.
 
-- [ ] `GFX-01` Describe passes and their resource dependencies in a render graph. Trace the shadow, opaque, transparent, post-processing and HUD passes. Catch missing inputs and cycles, and verify that resizing or disabling a pass releases unused targets.
+- [x] `GFX-01` Describe passes and their resource dependencies in a render graph. Trace the shadow, opaque, transparent, post-processing and HUD passes. Catch missing inputs and cycles, and verify that resizing or disabling a pass releases unused targets. [Render graph](../render-graph.md), [scheduler tests](../../tests/Mantis.Tests/RenderGraphTests.cs) and [SDL and WebGL pixel and lifetime checks](../../tests/framegraph-smoke.py)
 - [ ] `GFX-02` Render physically based materials with base color, metallic, roughness, tangent-space normals, ambient occlusion and emission. Capture a grid of metals, stone and wood under two light directions and compare with a trusted reference.
 - [ ] `GFX-03` Decode color textures from sRGB, keep data maps linear and light into a floating-point HDR target. Verify exposure, tone mapping, color grading and output conversion with a gray ramp, bright windows, dark interiors and an unchanged HUD.
 - [ ] `GFX-04` Place independently colored point and spot lights alongside the sun. Switch individual courtyard lanterns on and off, move a shadow caster between them and verify direct light, attenuation and shadow coverage.

@@ -27,9 +27,22 @@ VisibilityDecision lampDraw = lamps.AppendVisible(scene, camera.Eye, walls);
 VisibilityDecision signDraw = sign.AppendVisible(scene, camera.Eye, walls);
 ```
 
-- `Passes` reports the combined camera and light passes. `Distant` means the simpler mesh was submitted for color. `Occluded` indicates camera rejection by an opaque voxel wall. Pass no walls for frustum and distance selection alone.
+- `Passes` reports the combined camera and light passes. `Distant` means the simpler mesh was submitted for the camera. `Occluded` indicates camera rejection by an opaque voxel wall. Pass no walls for frustum and distance selection alone.
 - The distance is measured to the nearest point on the combined world bounds. At or beyond the switch distance the camera uses the simpler mesh. One nearby instance keeps the whole group detailed. Group instances by neighborhood to avoid oversized bounds.
-- Shadows always use the full mesh when the light frustum intersects the group. A nearby object can use one shared batch for both passes. A distant object can have a separate color and shadow batch. Explicit pass masks and noncasting surfaces still apply.
+- Shadows always use the full mesh when the light frustum intersects the group. A nearby object can use one shared batch for both passes. A distant object can have separate camera and shadow batches. Explicit pass masks and noncasting surfaces still apply.
+
+## Transparent camera draws
+
+Select `RenderPass.Transparent` explicitly for a transparent camera batch. The default `RenderPass.Both` still means `Color | Shadow`. Use `RenderPass.Transparent | RenderPass.Shadow` to request an independent shadow draw for a casting surface. Both culling helpers reject `Transparent` combined with `Color` or `Overlay` at construction.
+
+```csharp
+var panes = new Batch(glassMesh, windowInstances) { Passes = RenderPass.Transparent };
+var windows = new LodGroup(panes, simpleGlassMesh, switchDistance: 24);
+```
+
+`LodGroup` keeps the chosen camera pass when it switches meshes. A wall can hide the transparent draw while the original mesh still casts a shadow. Smoke and water remain noncasting surfaces. [StaticGeometry](../src/Mantis.Rendering/StaticGeometry.cs) splits transparent batches into contiguous ranges to preserve the submitted instance order. Supply overlapping transparent instances back to front. Neither helper sorts them by camera depth.
+
+Run `dotnet test tests/Mantis.Tests -c Release --filter FullyQualifiedName~TransparentCullingTests` to check [pass selection, ordering and wall edits](../tests/Mantis.Tests/TransparentCullingTests.cs).
 
 ## When a wall can hide an object
 

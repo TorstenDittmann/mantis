@@ -1,7 +1,7 @@
 // Exercise asynchronous EXT_disjoint_timer_query_webgl2 without a GPU.
 // Node 22+ loads the same ES modules shipped in the browser export.
 import assert from 'node:assert/strict';
-import { createProfiler } from '../src/Mantis.Web/wwwroot/webgl.js';
+import { createProfiler, createRenderer } from '../src/Mantis.Web/wwwroot/webgl.js';
 
 let scheduled = null;
 globalThis.requestAnimationFrame = callback => {
@@ -68,15 +68,27 @@ function fixture(available = true) {
     const meter = createProfiler(gl, 'Test', 'review', 1, output);
     const game = meter.instrument(Object.freeze({
         Seek(tick) { return tick; },
-        Draw(lit, hud, fail) {
+        Draw(lit, hud, fail, effects) {
             meter.beginSubmission();
+            meter.recordFrame({
+                targetCount: (lit ? 1 : 0) + (effects ? 2 : 0), atlasBytes: 4, geometryBytes: 0, uploadedBytes: 0
+            }, new Float32Array(16), 0, 320, 180, lit && { size: 1024 }, effects && { samples: 1 });
             if (lit) {
                 meter.beginPass('shadow', 1024);
                 meter.endPass();
             }
             meter.beginPass('color');
             if (fail) throw Error('draw failed');
+            meter.draw(6);
+            meter.draw(12);
             meter.endPass();
+            if (effects) {
+                meter.beginPass('transparent');
+                meter.endPass();
+                meter.beginPass('postProcess');
+                meter.draw(1);
+                meter.endPass();
+            }
             if (hud) {
                 meter.beginPass('overlay');
                 meter.endPass();
@@ -94,8 +106,12 @@ function fixture(available = true) {
     assert.equal(p.tick, 42);
     assert.equal(p.gpuStatus, 'unavailable');
     assert.deepEqual(p.quality, { preset: 'review', shadowSize: 0, samples: 1 });
+    assert.deepEqual(p.stages, ['opaque']);
+    assert.equal(p.targetCount, 0);
     assert.equal(p.passes.color.gpuMs, null);
     assert.equal(p.passes.shadow, null);
+    assert.equal(p.passes.transparent, null);
+    assert.equal(p.passes.postProcess, null);
     assert.equal(p.passes.overlay, null);
     for (const n of [p.simulationMs, p.sceneMs, p.submissionMs, p.passes.color.cpuMs])
         assert.ok(Number.isFinite(n) && n >= 0);
@@ -105,19 +121,31 @@ function fixture(available = true) {
 {
     const { game, live, output, gl } = fixture();
     game.Seek(12);
-    game.Draw(true, true);
+    game.Draw(true, true, false, true);
     const first = output.mantisProfile;
-    const [shadow, color, overlay] = live;
-    shadow.ready = color.ready = true;
+    assert.deepEqual(first.stages, ['shadow', 'opaque', 'transparent', 'postProcess', 'hud']);
+    assert.equal(first.targetCount, 3);
+    const [shadow, color, transparent, post, overlay] = live;
+    shadow.ready = color.ready = transparent.ready = overlay.ready = true;
     poll();
     assert.equal(first.gpuStatus, 'pending');
     assert.equal(first.passes.shadow.gpuMs, null, 'no partial publication');
-    overlay.ready = true;
+    post.ready = true;
+    post.value = 35000;
+    transparent.value = 65000;
     overlay.value = 4000;
     poll();
     assert.equal(first.gpuStatus, 'ready');
+    assert.equal(first.drawCalls, 3);
+    assert.equal(first.triangles, 19);
+    assert.equal(first.passes.color.drawCalls, 2);
+    assert.equal(first.passes.color.triangles, 18);
+    assert.equal(first.passes.shadow.drawCalls, 0);
+    assert.equal(first.passes.shadow.triangles, 0);
     assert.equal(first.quality.shadowSize, 1024);
     assert.equal(first.passes.shadow.gpuMs, 1.25);
+    assert.equal(first.passes.transparent.gpuMs, .065);
+    assert.equal(first.passes.postProcess.gpuMs, .035);
     assert.equal(first.passes.overlay.gpuMs, .004);
     assert.equal(live.size, 0);
     assert.equal(scheduled, null);
@@ -150,8 +178,8 @@ function fixture(available = true) {
 
 {
     const { game, gl, output, live, meter } = fixture();
-    for (let i = 0; i < 50; i++) game.Draw(true, true);
-    assert.equal(live.size, 24);
+    for (let i = 0; i < 50; i++) game.Draw(true, true, false, true);
+    assert.equal(live.size, 40);
     for (let i = 0; i < 180; i++) poll();
     assert.equal(live.size, 0);
     assert.equal(output.mantisProfile.gpuStatus, 'timeout');
@@ -185,4 +213,129 @@ function fixture(available = true) {
     assert.equal(scheduled, null);
 }
 
-console.log('Passed WebGL pass timing, delayed results, invalidation, bounded backlog and cleanup.');
+// Run the shipped submit path even if the test host lacks WebGL or MSAA.
+// Observe allocation/deletion rather than trusting the renderer's counters.
+{
+    globalThis.window = { addEventListener() {} };
+    const images = new Set(), buffers = new Set(), enabled = new Set(), calls = [];
+    let hooks, bound, program, write = true, rejectMultisample = false;
+    function allocate(set) {
+        const item = {};
+        set.add(item);
+        return item;
+    }
+    const gl = new Proxy({
+        drawingBufferWidth: 640, drawingBufferHeight: 360,
+        getExtension: () => null, isContextLost: () => false,
+        getParameter: key => key === 'SAMPLES' ? 4 : 'Mock',
+        getInternalformatParameter: (_, format) => format === 'RGBA8' ? [4, 2] : [2],
+        getShaderParameter: () => true, getProgramParameter: () => true,
+        createProgram: () => ({}), useProgram: value => program = value,
+        createTexture: () => allocate(images), deleteTexture: value => assert.ok(images.delete(value)),
+        createRenderbuffer: () => allocate(images), deleteRenderbuffer: value => assert.ok(images.delete(value)),
+        createFramebuffer: () => allocate(buffers), deleteFramebuffer: value => assert.ok(buffers.delete(value)),
+        bindFramebuffer: (target, value) => { if (target !== 'READ_FRAMEBUFFER') bound = value; },
+        renderbufferStorageMultisample(_, samples) {
+            assert.equal(samples, 2, 'expected common color and depth sample count');
+            bound.multisample = true;
+        },
+        checkFramebufferStatus: () => bound.multisample && rejectMultisample ? 'INCOMPLETE' : 'FRAMEBUFFER_COMPLETE',
+        depthMask: value => write = value,
+        enable: key => enabled.add(key), disable: key => enabled.delete(key),
+        drawElementsInstanced() {
+            assert.ok(enabled.has('DEPTH_TEST') && enabled.has('BLEND'));
+            calls.push({ bound, write, program });
+        },
+        blitFramebuffer() { calls.push('resolve'); },
+        drawArrays(mode, start, count) {
+            assert.equal(bound, null);
+            assert.deepEqual([mode, start, count], ['TRIANGLES', 0, 3]);
+            assert.ok(!enabled.has('DEPTH_TEST') && !enabled.has('BLEND'));
+            calls.push('post');
+        }
+    }, { get: (target, key) => target[key] ?? (/^[A-Z]/.test(key) ? key : () => {}) });
+    // Water requests both transparent and shadow but is skipped by the shadow shader.
+    const draws = new Int32Array([0, 0, 0, 0, 3, 0, 0, 0, 2, 10, 0, 0, 0, 0, 4]);
+    const floats = Float32Array.from({ length: 64 }, (_, i) => i / 8);
+    const runtime = {
+        localHeapViewI32: () => draws, localHeapViewF32: () => floats,
+        localHeapViewU8: () => new Uint8Array(256),
+        setModuleImports: (_, imports) => hooks = imports
+    };
+    const canvas = { getContext: () => gl, addEventListener() {} };
+    const stats = createRenderer(canvas, runtime, { quality: 'cinematic', profile: true });
+    const game = stats.instrument({
+        Draw(plan, light, tint, upload) {
+            calls.length = 0;
+            hooks.beginSubmission();
+            upload?.();
+            hooks.submit(128, 0, 0, draws.length, light, plan, tint);
+        }
+    });
+    function check(targetCount, framebuffers, samples, targetBytes) {
+        const profile = window.mantisProfile;
+        assert.equal(stats.targetCount, targetCount);
+        assert.equal(profile.targetCount, targetCount);
+        assert.equal(profile.quality.samples, samples);
+        assert.equal(profile.width, gl.drawingBufferWidth);
+        assert.equal(profile.height, gl.drawingBufferHeight);
+        assert.equal(profile.drawCalls, calls.filter(call => call !== 'resolve').length);
+        assert.equal(profile.geometryBytes, 192 + 24 + 240);
+        assert.equal(profile.textures.targetCount, targetCount);
+        assert.equal(profile.textures.targetBytes, targetBytes);
+        assert.equal(images.size, targetCount + 1, 'atlas plus live targets');
+        assert.equal(buffers.size, framebuffers);
+    }
+    game.Draw(0x54321, 4, 8, () => {
+        hooks.setTexture(0, 4, 3);
+        hooks.setVertices(0, 0, 192, false);
+        hooks.setIndices(0, 0, 6);
+        hooks.setInstances(0, 0, 3);
+    });
+    const shadowBytes = 2048 * 2048 * 4;
+    check(4, 3, 2, shadowBytes + 640 * 360 * 20);
+    const full = window.mantisProfile;
+    assert.equal(full.textures.atlasBytes, 48);
+    assert.equal(full.uploadedBytes, 48 + full.geometryBytes);
+    assert.equal(full.triangles, 25, '4 passes × 2 triangles × 3 instances plus 1 fullscreen triangle');
+    for (const [name, pass] of Object.entries(full.passes)) {
+        assert.equal(pass.drawCalls, 1);
+        assert.equal(pass.triangles, name === 'postProcess' ? 1 : 6);
+    }
+    const matrix = Array.from(floats.slice(32, 48));
+    floats.fill(0);
+    assert.deepEqual(full.viewProjection, matrix, 'matrix must not alias the WASM heap');
+    const [shadow, opaque, alpha, resolve, post, hud] = calls;
+    assert.deepEqual(window.mantisProfile.stages, ['shadow', 'opaque', 'transparent', 'postProcess', 'hud']);
+    assert.notEqual(shadow.bound, opaque.bound);
+    assert.ok(opaque.bound.multisample);
+    assert.equal(alpha.bound, opaque.bound);
+    assert.equal(alpha.program, opaque.program);
+    assert.ok(opaque.write && !alpha.write && hud.write);
+    assert.deepEqual([resolve, post, hud.bound], ['resolve', 'post', null]);
+    game.Draw(0x54321, 4, 8);
+    assert.equal(window.mantisProfile.uploadedBytes, 0);
+    assert.equal(window.mantisProfile.textures.atlasBytes, 48, 'atlas remains resident');
+    assert.equal(calls[1].bound, opaque.bound, 'reuse same-sized targets');
+    gl.drawingBufferWidth++;
+    rejectMultisample = true;
+    game.Draw(0x54321, 4, 8);
+    check(3, 2, 1, shadowBytes + 641 * 360 * 8);
+    assert.ok(!buffers.has(opaque.bound) && buffers.has(shadow.bound));
+    assert.ok(!calls.includes('resolve'));
+    game.Draw(0x5321, 4, 0);
+    check(1, 1, 4, shadowBytes);
+    assert.equal(calls[1].bound, null, 'draw directly when post is off');
+    game.Draw(0x2, 0, 0, () => {
+        hooks.setTexture(0, 2, 2);
+        hooks.setInstances(0, 0, 2); // Reuse capacity but upload only two instances.
+    });
+    check(0, 0, 4, 0);
+    assert.equal(window.mantisProfile.uploadedBytes, 16 + 160);
+    assert.equal(window.mantisProfile.textures.atlasBytes, 16);
+    assert.equal(window.mantisProfile.triangles, 4);
+    assert.equal(calls.length, 1, 'dispatch only the scheduled stages');
+    assert.deepEqual(window.mantisProfile.stages, ['opaque']);
+}
+
+console.log('Passed WebGL graph dispatch, target lifecycle, pass timing, invalidation and bounded backlog.');

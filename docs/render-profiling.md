@@ -11,7 +11,7 @@ Use the same game revision, seed, replay, view, resolution and quality when comp
 | `standard` | 2048 × 2048 | Off |
 | `cinematic` | 2048 × 2048 | Request multiple samples |
 
-These presets currently control shadows and multisampling. The [long-term rendering targets](roadmap.md#quality-tiers) include additional features. The native host tries 4 samples, then 2, then 1 for lit color passes. The browser chooses a sample count for the default framebuffer at context creation. Read `quality.samples` for the actual count. One sample means no multisampling. A frame without lighting reports `shadowSize: 0`. Browser render resolution can still adapt during playback. Use fixed tick links and record the canvas pixel dimensions for image comparisons.
+These presets currently control shadows and multisampling. The [long-term rendering targets](roadmap.md#quality-tiers) include additional features. The native host tries 4 samples, then 2, then 1 for lit color passes. The browser chooses a sample count for the default framebuffer at context creation. With [post-processing](render-graph.md) enabled, it requests a compatible sample count for both color and depth, falling back to one sample if needed. Read `quality.samples` for the actual count. One sample means no multisampling. A frame without lighting reports `shadowSize: 0`. Browser render resolution can still adapt during playback. Use fixed tick links and record the canvas pixel dimensions for image comparisons.
 
 Omitting the preset preserves the original defaults. Native auto uses a 2048 shadow map and considers the driver and `MANTIS_MSAA`. Browser auto uses a smaller map for low-power playback and requests antialiasing for films. Explicit presets override those choices. Game state, tick rate and recorded inputs are independent of quality.
 
@@ -39,10 +39,33 @@ The native benchmark reports the first frame separately, draws five more warmup 
 | `sceneMs` | Game draw code constructing the scene on the CPU |
 | `submissionMs` | CPU resource management, uploads, command recording and submission |
 | `uploadMs` | CPU preparation and recording of uploads within submission |
-| `passes.shadow`, `passes.color`, `passes.overlay` | `cpuMs` within submission averaged across the pass’s own `frames`. An absent pass is null. |
+| `passes.shadow`, `passes.color`, `passes.transparent`, `passes.postProcess`, `passes.overlay` | `cpuMs` within submission averaged across the pass’s own `frames`. An absent pass is null. |
 | `waitMs` | Time blocked waiting for the offscreen queue to become idle |
 
 The total frame includes the wait. Do not add pass times or upload time to submission time. SDL GPU exposes no portable pass timestamp queries. Each `gpuMs` is null, with `gpuStatus` and `gpuReason` explaining why. Queue waits include synchronization and cannot establish GPU execution time.
+
+## Inspect one frame
+
+For a frame at tick N greater than zero, start at N − 1 and request one measured frame. Use the actual returned tick if the game ended or the replay wrapped. A single measurement is useful for diagnosis. Use a longer run for percentiles.
+
+```sh
+dotnet "$cli" benchmark --project samples/Glasshouse --quality review --tick 479 --frames 1 --width 640 --height 360
+```
+
+In an MCP project session call `profile` with `{"tick":479,"frames":1,"width":640,"height":360,"quality":"review"}`. Inspect `measurements.lastFrame`. Longer runs keep the final frame and report averages separately. Serialization happens after timing stops. The native capture, sequence and benchmark receipts report the final draw’s `stages`, live `targetCount` and cumulative `targetReleases`.
+
+Compare the following fields in the native last frame and the browser’s `window.mantisProfile`.
+
+| Field | Meaning |
+| --- | --- |
+| `tick`, `width`, `height`, `viewProjection` | Replay position, actual pixel dimensions and 16 world-camera floats in System.Numerics order from M11 through M44. HUD draws use identity. |
+| `stages` and `passes` | The ordered [render plan](render-graph.md) and submitted work. `opaque` uses the existing `color` key, and `hud` uses `overlay`. |
+| `drawCalls`, `triangles` | Indexed triangle triples multiplied by instance count per submission, including repeated shadow draws. A full-screen post triangle adds one of each. Clears, resolves and blits do not count. These totals include geometry that fails depth tests. |
+| `uploadedBytes`, `geometryBytes` | This draw’s atlas and geometry payload, and currently owned geometry buffer capacity. Excludes uniforms and internal driver copies. |
+| `textures.atlasBytes` | The live RGBA8 texture payload. |
+| `textures.targetCount`, `textures.targetBytes` | Host-owned render attachments and estimated storage using four bytes per sample for color and depth, including multisample storage. WebGL D24 uses an estimated four-byte slot. Excludes the window swapchain, default WebGL framebuffer, driver padding and pending releases. |
+
+These sizes describe engine-owned resources. Physical residency and device-wide memory pressure require vendor tools. To inspect the initial plan without a graphics device, run `mantis check --project samples/Glasshouse` or call MCP `check` and read `renderGraph`.
 
 ## Browser
 
@@ -56,10 +79,11 @@ const report = await page.evaluate(() => window.mantisProfile);
 
 Each report represents one browser draw. `simulationMs` accumulates simulation and seek calls since the previous draw, including audio callbacks. A redraw can advance zero ticks or many. Initial configuration and trace verification are excluded. `sceneMs` ends at entry to the renderer. `submissionMs` covers buffer updates, shader setup and WebGL calls. Pass CPU times are nested inside submission. Browser clocks can round short durations to zero.
 
-With `EXT_disjoint_timer_query_webgl2`, the renderer reads completed GPU queries asynchronously. `window.mantisProfile` always identifies the latest CPU frame. During playback, use `window.mantisGpuProfile` for the most recent completed GPU measurement, or null if none exists. Match by `frame` and `tick` together. A paused view continues polling. Only `ready` denotes valid GPU durations. `pending` means results have yet to arrive. Missing support, disjoint clocks, invalid queries, context loss, page unloads, excessive backlog or timeout leave GPU durations null. At most eight frames retain queries. Omit `profile=1` for regular play.
+With `EXT_disjoint_timer_query_webgl2`, the renderer reads completed GPU queries asynchronously. `window.mantisProfile` always identifies the latest CPU frame. During playback, use `window.mantisGpuProfile` for the most recent completed GPU measurement, or null if none exists. Match by `frame` and `tick` together. A paused view continues polling. Only `ready` denotes valid GPU durations. `pending` means results have yet to arrive. Missing support, disjoint clocks, invalid queries, context loss, page unloads, excessive backlog or timeout leave GPU durations null. At most eight frames retain queries, for a maximum of 40 across the five stages. Omit `profile=1` for regular play.
 
 ## Regressions
 
+- [Five-stage fixture](../tests/framegraph-smoke.py) checks submitted work and attachment sizes on both backends, including instanced draws, a post triangle and pass removal.
 - [Native MCP](../tests/commands-smoke.py) checks the three presets, verifies the PNG receipt and compares a profiled run to a capture of the archived tick.
 - [Browser commands](../tests/command-web-smoke.py) verifies actual samples, pass reports and the same snapshot at tick 69 on each preset.
 - [Timer lifecycle](../tests/gpu-timer.mjs) exercises delayed GPU reports, invalidation and cleanup without requiring a GPU. Run `node tests/gpu-timer.mjs` on Node 22.7 or later.

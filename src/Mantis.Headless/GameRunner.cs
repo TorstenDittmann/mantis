@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Mantis.Core;
 using Mantis.Game;
+using Mantis.Rendering;
 using Project = Mantis.Game.Game;
 
 namespace Mantis.Headless;
@@ -24,6 +25,7 @@ public static class GameRunner
             {
                 var session = new GameSession(game);
                 var initial = session.Snapshot();
+                var renderGraph = new Dictionary<string, object>();
                 foreach (bool depth in new[] { false, true })
                 {
                     var scene = game.Draw(depth, 16f / 9f, 0);
@@ -31,10 +33,18 @@ public static class GameRunner
                         || scene.Batches.Any(b => b.Mesh.Indices.Length % 3 != 0
                             || b.Mesh.Indices.Any(i => i >= b.Mesh.Vertices.Length)))
                         throw new InvalidDataException("Invalid scene texture or mesh indices.");
+                    renderGraph[depth ? "3d" : "2d"] = RenderGraph.ForScene(scene).Nodes.ToArray().Select(node => new
+                    {
+                        stage = JsonNamingPolicy.CamelCase.ConvertName(node.Stage.ToString()),
+                        reads = Resources(node.Reads), writes = Resources(node.Writes)
+                    }).ToArray();
                     if (!JsonNode.DeepEquals(initial, session.Snapshot()))
                         throw new InvalidDataException("Draw changed the simulation at tick 0.");
                 }
-                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build,
+                static string[] Resources(FrameResource mask) => Enum.GetValues<FrameResource>()
+                    .Where(r => (mask & r) != 0)
+                    .Select(r => JsonNamingPolicy.CamelCase.ConvertName(r.ToString())).ToArray();
+                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph,
                     assets = assets.Metadata, replayTicks = session.LastTick, format = TraceData.FormatFor(game), objects = game.State.Select(p => p.Key) }));
                 return 0;
             }

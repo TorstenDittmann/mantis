@@ -11,38 +11,38 @@ public sealed partial class SdlHost
         Check(GetWindowSizeInPixels(_window, out int width, out int height));
         if (width <= 0 || height <= 0 || (width == Width && height == Height)) return;
 
-        nint color = Texture(width, height, Rgba, GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler);
+        nint color = Target(width, height, Rgba, GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler);
         nint depth;
-        try { depth = Texture(width, height, Depth, GPUTextureUsageFlags.DepthStencilTarget); }
+        try { depth = Target(width, height, Depth, GPUTextureUsageFlags.DepthStencilTarget); }
         catch
         {
-            ReleaseGPUTexture(_device, color);
+            ReleaseTarget(color);
             throw;
         }
         // SDL defers destruction until pending command buffers finish. The
         // shader programs, shadow map and geometry cache survive a resize.
-        ReleaseGPUTexture(_device, _color);
-        ReleaseGPUTexture(_device, _depth);
+        ReleaseTarget(_color);
+        ReleaseTarget(_depth);
+        ReleaseTarget(_postColor);
+        _postColor = 0;
         if (_download != 0) ReleaseGPUTransferBuffer(_device, _download);
         (_color, _depth, _download) = (color, depth, 0);
         (Width, Height) = (width, height);
         if (_multisampleColor == 0) return;
 
         var samples = LitSamples == 4 ? GPUSampleCount.SampleCount4 : GPUSampleCount.SampleCount2;
-        ReleaseGPUTexture(_device, _multisampleColor);
-        ReleaseGPUTexture(_device, _multisampleDepth);
+        ReleaseTarget(_multisampleColor);
+        ReleaseTarget(_multisampleDepth);
         _multisampleColor = _multisampleDepth = 0;
         try
         {
-            _multisampleColor = Texture(width, height, Rgba, GPUTextureUsageFlags.ColorTarget, samples);
-            _multisampleDepth = Texture(width, height, Depth, GPUTextureUsageFlags.DepthStencilTarget, samples);
+            _multisampleColor = Target(width, height, Rgba, GPUTextureUsageFlags.ColorTarget, samples);
+            _multisampleDepth = Target(width, height, Depth, GPUTextureUsageFlags.DepthStencilTarget, samples);
         }
         catch (InvalidOperationException)
         {
             // Re-negotiate a supported sample count on the next lit frame.
-            ReleaseMultisample();
-            ReleaseGPUGraphicsPipeline(_device, _litPipeline);
-            _litPipeline = 0;
+            ReleaseLighting();
         }
     }
 }

@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")"
 web=../../Mantis.Web/wwwroot/lighting.js
 echo '// Generated from Mantis.Sdl/Shaders by compile.sh. Edit the GLSL sources.' >"$web"
-for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag; do
+for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag post.vert post.frag; do
     source=$shader
     define=
     if [ "$shader" = shadow.vert ]; then
@@ -16,7 +16,7 @@ for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag; d
     spirv-cross "$shader.spv" --msl --msl-decoration-binding --output "$shader.metal"
     sed -i '${/^[[:space:]]*$/d;}' "$shader.metal"
     case "$shader" in
-        scene.*|shadow.vert) continue ;;
+        scene.*|post.*|shadow.vert) continue ;;
         lit.vert) name=litVertex ;;
         lit.frag) name=litFragment ;;
         shadow.frag) name=shadowFragment ;;

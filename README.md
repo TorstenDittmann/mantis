@@ -8,6 +8,14 @@ A C# game engine for developers and coding agents. Run a game on a CPU, inspect 
 
 The 32-second film runs automatically. Follow a courier over a bridge and through a crumbling barricade. The same simulation runs headlessly, with native SDL graphics or in a WebGL 2 browser. Inspect the [vault](https://brilliant-fire-b35b.yeet.page/?tick=450) or the [wall impact](https://brilliant-fire-b35b.yeet.page/?tick=785) at a fixed tick.
 
+## Watch Glasshouse
+
+[![Sunlight through iron arches over the botanical conservatory](docs/glasshouse.jpg)](https://brilliant-wind-c995.yeet.page/)
+
+[Watch Glasshouse](https://brilliant-wind-c995.yeet.page/) · [Inspect a frame](https://brilliant-wind-c995.yeet.page/?tick=480&quality=review&profile=1) · [Source and replay commands](samples/Glasshouse)
+
+The camera follows a tiled path to a rotating brass armillary sphere and back in 16 seconds. The [render graph](docs/render-graph.md) draws shadows, solid geometry and translucent glass, tints the world, then adds the viewfinder. Inspect the same five stages on a CPU with `mantis check --project samples/Glasshouse`. The [frame profiler](docs/render-profiling.md#inspect-one-frame) shows how many draws and triangles each stage submitted.
+
 ## Watch Pelagic
 
 [![An animated manta swimming above a coral garden](docs/pelagic.jpg)](https://quick-cat-48e8.yeet.page/)
@@ -61,7 +69,7 @@ dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll inspect first.json duck-1 -
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll mcp --project ../Tidepool
 ```
 
-The last command starts a local stdio server for coding agents. Use it from an MCP client. The [project guide](docs/projects.md) walks through editing the starter, checking a state change at a specific tick and sharing two playable revisions. See [asset preparation](docs/preparation.md), [runtime formats](docs/assets.md) and [skeletal animation](docs/animation.md) for sprites, materials, static meshes and rigged GLB models.
+The last command starts a local stdio server for coding agents. Use it from an MCP client. The [project guide](docs/projects.md) walks through editing the starter, checking a state change at a specific tick and sharing two playable revisions. See [asset preparation](docs/preparation.md), [nested prefabs](docs/prefabs.md), [runtime formats](docs/assets.md) and [skeletal animation](docs/animation.md) for sprites, materials, static meshes and rigged GLB models.
 
 ## Learn the replay workflow
 

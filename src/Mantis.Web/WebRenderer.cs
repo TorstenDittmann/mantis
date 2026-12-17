@@ -29,6 +29,7 @@ internal sealed partial class WebRenderer
     public unsafe void Render(Scene scene)
     {
         if (_profiling) BeginSubmission();
+        var plan = RenderGraph.ForScene(scene);
         if (_texture != scene.Texture)
         {
             var atlas = scene.Texture;
@@ -103,8 +104,10 @@ internal sealed partial class WebRenderer
         var vp = scene.ViewProjection;
         var clear = scene.ClearColor;
         var lighting = scene.Lighting.GetValueOrDefault();
+        var tint = scene.PostTint.GetValueOrDefault();
         fixed (int* draws = _draws)
-            Submit((int)&vp, (int)&clear, (int)draws, count, scene.Lighting.HasValue ? (int)&lighting : 0);
+            Submit((int)&vp, (int)&clear, (int)draws, count, scene.Lighting.HasValue ? (int)&lighting : 0,
+                plan.PackedStages, scene.PostTint.HasValue ? (int)&tint : 0);
 
         _vertices.EndFrame();
         _indices.EndFrame();
@@ -174,5 +177,6 @@ internal sealed partial class WebRenderer
         int groupIds, int groupCount);
 
     [JSImport("submit", "renderer")]
-    private static partial void Submit(int viewProjection, int clear, int draws, int count, int lighting);
+    private static partial void Submit(int viewProjection, int clear, int draws, int count,
+        int lighting, int stages, int tint);
 }

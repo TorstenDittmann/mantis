@@ -85,11 +85,12 @@ public sealed partial class Assets
 
         var rigFiles = new Dictionary<string, SkinnedModel>(StringComparer.Ordinal);
         var meshFiles = new Dictionary<string, Mesh>(StringComparer.Ordinal);
+        var prefabs = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var section in root.EnumerateObject())
         {
             if (section.Name == "atlas")
                 continue;
-            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs"))
+            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs"))
                 throw new InvalidDataException($"Unsupported asset section '{section.Name}'.");
             if (section.Value.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException($"Expected an object of stable IDs in '{section.Name}'.");
@@ -97,12 +98,17 @@ public sealed partial class Assets
             {
                 string id = entry.Name;
                 JsonElement value = entry.Value;
-                if (id.Length == 0 || !char.IsAsciiLetterOrDigit(id[0]) ||
-                    id.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('_' or '-' or '.')))
+                if (!ValidId(id))
                     throw new InvalidDataException($"Invalid ID '{id}' in '{section.Name}'.");
 
                 switch (section.Name)
                 {
+                    case "prefabs":
+                        if (prefabs.Count >= 4096) throw new InvalidDataException("More than 4096 prefabs.");
+                        string source = PathFor(value, id, ".json");
+                        prefabs.Add(id, source);
+                        _metadata.Add(new("prefab", id, source));
+                        break;
                     case "meshes":
                         string path = PathFor(value, id, ".obj", ".glb", ".vox");
                         if (!meshFiles.TryGetValue(path, out var mesh))
@@ -149,7 +155,12 @@ public sealed partial class Assets
                 }
             }
         }
+        // Resolve references only after all asset IDs are known.
+        if (prefabs.Count != 0) CompilePrefabs(prefabs, open);
     }
+
+    private static bool ValidId(string id) => id.Length > 0 && char.IsAsciiLetterOrDigit(id[0]) &&
+        id.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.');
 
     private static string PathFor(JsonElement value, string id, params string[] suffixes)
     {

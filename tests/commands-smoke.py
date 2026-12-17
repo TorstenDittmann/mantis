@@ -38,6 +38,7 @@ try:
     request(None, "notifications/initialized", {})
     info = tool(2, "check")
     assert info["format"] == "mantis.game/2" and info["replayTicks"] == 270, info
+    assert [node["stage"] for node in info["renderGraph"]["3d"]] == ["shadow", "opaque", "hud"], info
     run = tool(3, "run", segmented=True, verify=True, noBuild=True, expectComplete=True)
     assert run["verified"] and run["tick"] == 270 and run["state"]["extraction"]["complete"], run
     rid = run["runId"]
@@ -81,6 +82,25 @@ try:
         for name in ("shadow", "color", "overlay"):
             timing = m["passes"][name]
             assert timing["frames"] == 3 and timing["gpuMs"] is None and 0 <= timing["cpuMs"] <= m["submissionMs"], m
+        frame = m["lastFrame"]
+        assert frame["tick"] == profile["tick"] and frame["view"] == "3d" and len(frame["viewProjection"]) == 16, frame
+        assert frame["stages"] == profile["stages"] == ["shadow", "opaque", "hud"], frame
+        assert frame["width"] == 480 and frame["height"] == 270
+        assert frame["textures"]["targetCount"] == profile["targetCount"] == 3
+        assert frame["textures"]["targetBytes"] == 4 * (1024**2 + 2 * 480 * 270)
+        assert frame["textures"]["atlasBytes"] > 0 and frame["geometryBytes"] > 0
+        assert frame["gpuStatus"] == "unavailable" and 0 <= frame["uploadedBytes"] <= m["totalUploadBytes"]
+        assert all(frame[k] >= 0 for k in ("simulationMs", "sceneMs", "submissionMs", "waitMs", "uploadMs"))
+        assert frame["passes"]["transparent"] is frame["passes"]["postProcess"] is None
+        active = [v for v in frame["passes"].values() if v]
+        assert sum(p["triangles"] for p in active) == frame["triangles"] > 0
+        assert sum(p["drawCalls"] for p in active) == frame["drawCalls"] == m["drawCalls"] > 0
+        assert all(0 <= p["cpuMs"] <= frame["submissionMs"] and p["gpuMs"] is None for p in active)
+        single = tool(14, "profile", runId=rid, tick=68, frames=1, width=480, height=270, quality="review")
+        assert single["measurements"]["frames"] == 1 and single["tick"] == 69
+        exact = single["measurements"]["lastFrame"]
+        assert exact["viewProjection"] == frame["viewProjection"] and exact["triangles"] == frame["triangles"]
+        assert exact["submissionMs"] == single["measurements"]["submissionMs"]
         capture = tool(13, "capture", runId=rid, tick=69, quality="cinematic")
         quality = capture["quality"]
         assert quality["preset"] == "cinematic" and quality["shadowSize"] == 2048 and quality["samples"] in (1, 2, 4)
