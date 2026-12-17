@@ -6,18 +6,26 @@ namespace Mantis.Cli;
 
 internal sealed class ProjectTrace
 {
+    private readonly TraceArchive? _archive;
     private ProjectTrace(JsonObject data) => Data = data;
+    private ProjectTrace(TraceArchive archive)
+    {
+        _archive = archive;
+        Data = archive.Summary;
+    }
     public JsonObject Data { get; }
     public string Scenario => Data["scenario"]!.GetValue<string>();
     public string Build => Data["build"]!.GetValue<string>();
     public int Tick => Data["tick"]!.GetValue<int>();
     public int Seed => Data["seed"]!.GetValue<int>();
     public string RunId => Data["runId"]!.GetValue<string>();
-    public JsonObject Frame(int tick) => Data["frames"]![tick]!.AsObject();
-    public static ProjectTrace Read(string path) => new(TraceData.Parse(File.ReadAllText(path)));
+    public JsonObject Frame(int tick) => _archive?.Frame(tick) ?? Data["frames"]![tick]!.AsObject();
+    public static ProjectTrace Read(string path) => Directory.Exists(path)
+        ? new(new TraceArchive(path)) : new(TraceData.Parse(File.ReadAllText(path)));
 
     public static bool IsProject(string path)
     {
+        if (Directory.Exists(path)) return true;
         using var stream = File.OpenRead(path);
         using var json = JsonDocument.Parse(stream);
         return json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("format", out _);
@@ -31,9 +39,16 @@ internal sealed class ProjectTrace
         object? lastChange = null, lastRejection = null;
         for (int i = tick; i >= 0 && (lastChange == null || lastRejection == null); i--)
         {
+            if (_archive != null && (i == tick || (i + 1) % TraceArchive.SegmentTicks == 0)
+                && !_archive.MayContain(i, id, lastChange == null, lastRejection == null))
+            {
+                i -= i % TraceArchive.SegmentTicks;
+                continue;
+            }
             var current = Frame(i);
-            if (i > 0 && !JsonNode.DeepEquals(current["state"]![id], Frame(i - 1)["state"]![id]))
+            if (lastChange == null && i > 0 && !JsonNode.DeepEquals(current["state"]![id], Frame(i - 1)["state"]![id]))
                 lastChange ??= new { tick = i, previous = Frame(i - 1)["state"]![id] };
+            if (lastRejection != null) continue;
             foreach (var item in current["events"]!.AsArray().Reverse())
                 if (item!["objectId"]!.GetValue<string>() == id && item["reason"] != null)
                     lastRejection ??= new { tick = i, @event = item };

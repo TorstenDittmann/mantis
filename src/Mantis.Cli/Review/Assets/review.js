@@ -118,7 +118,12 @@ if (project) {
 function summary(frame) {
   if (!frame) return [];
   const s = frame.state;
-  if (project) return [frame.input, Object.keys(s).length, frame.events.length, frame.completed ? 'Complete' : 'Running'];
+  if (project) {
+    const input = typeof frame.input === 'string' ? frame.input :
+      Object.entries(frame.input).map(([key, value]) =>
+        key + ' ' + (Array.isArray(value) ? value.join(' + ') : value)).join(' · ') || 'Idle';
+    return [input, Object.keys(s).length, frame.events.length, frame.completed ? 'Complete' : 'Running'];
+  }
   const gate = s.gate === 'opening' ? 'opening → ' + s.opensAt : s.gate + (s.opensAt == null ? '' : ' @ ' + s.opensAt);
   return [frame.input, '(' + s.x + ', ' + s.y + ')', s.key, gate];
 }
@@ -128,6 +133,7 @@ const panels = runs.map(({run, trace, image, capture}, i) => {
   const preview = i ? web : beforeWeb;
   article.append(byId('panel').content.cloneNode(true));
   const get = selector => article.querySelector(selector);
+  article.classList.toggle('commands', run.format === 'mantis.game/2');
   get('.tag').textContent = i ? 'After' : 'Before';
   get('.delay').textContent = project ? 'Seed ' + run.seed : run.delay + '-tick delay';
   const labels = project ? ['Input', 'Objects', 'Events', 'Status'] : ['Input', 'Player', 'Key', 'Gate'];

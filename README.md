@@ -10,6 +10,20 @@ The 32-second film runs automatically. Follow a courier over a bridge and throug
 
 ## Play the examples
 
+[![Outpost, the mountain station and medical case](docs/outpost.jpg)](https://learned-wave-319a.yeet.page/)
+
+[Play Outpost](https://learned-wave-319a.yeet.page/) · [Watch the route](https://learned-wave-319a.yeet.page/?replay=1) · [Take over by the shutter](https://learned-wave-319a.yeet.page/?tick=60)
+
+[Outpost](samples/Outpost) is a first-person rescue mission at a mountain station. Open the shutter, cut through ice, collect medical supplies and jump the barrier to the helipad. [Record commands](docs/commands.md) to reproduce a single interaction or inspect a full hour of simulation.
+
+```sh
+dotnet build src/Mantis.Cli -c Release
+dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll run --project samples/Outpost --verify --expect-complete --segments outpost-run
+dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll inspect outpost-run player --tick 225
+```
+
+The game uses [editable voxels](docs/voxels.md), [spatial audio](docs/audio.md) and [HUD drawing](docs/ui.md). Projects can also opt into [checkpointed seeking](docs/checkpoints.md) and [versioned saves](docs/saves.md).
+
 ![Breakwater, rendered by Mantis on a CPU with SDL_GPU and Mesa Lavapipe](docs/breakwater.png)
 
 [Breakwater](samples/Breakwater) is a stealth raid in a lighthouse harbor. Evade patrols, breach a barricade, steal the intel and reach your extraction boat. [Starfall](samples/Starfall) is an arcade shooter with two waves of drones, power-ups and a boss fight. Each game is an independent C# project. Both support 2D and 3D cameras, headless replays, desktop play and static browser export.

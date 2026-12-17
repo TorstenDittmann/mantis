@@ -1,0 +1,58 @@
+# Outpost
+
+[Play in a browser](https://learned-wave-319a.yeet.page/) · [Watch the route](https://learned-wave-319a.yeet.page/?replay=1) · [Inspect the jump](https://learned-wave-319a.yeet.page/?tick=225)
+
+[![Outpost at tick 137](../../docs/outpost.jpg)](https://learned-wave-319a.yeet.page/?tick=137)
+
+Recover a medical case from a mountain station. Approach the shutter, face it and press **F** when the prompt appears. Walk through the gold case to collect it. Jump over the striped rail, then land in the blue helipad ring.
+
+| Controls | Action |
+| --- | --- |
+| WASD or arrows | Move relative to the camera |
+| Mouse | Look |
+| Shift | Sprint |
+| C or Ctrl | Crouch |
+| Q / E | Lean left / right |
+| F | Open the gate |
+| Space | Jump |
+| Right mouse | Zoom in |
+| Left mouse | Cut ice up to five metres away |
+
+From the repository root, run the built-in route on a CPU and save the trace. Use the last command to play in a native window.
+
+```sh
+dotnet build src/Mantis.Cli -c Release
+dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll run --project samples/Outpost --verify --expect-complete --save outpost.json
+dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll play --project samples/Outpost
+```
+
+## Inspect the route
+
+The replay advances at 60 ticks per second. The player starts at (0, 0, 9), looking along negative Z. The `player` state includes position in metres, yaw and pitch in radians, speed, eye height, lean, crouch, sprint and grounded status.
+
+| Tick | Expected observation |
+| --- | --- |
+| 60 | `door.inReach` is true. Take control and press F to open the gate early. |
+| 69 | `door.open` is true and the shutter starts to lift. |
+| 137 | The player turns and strafes toward the case. |
+| 189 | `supplies.collected` is true. |
+| 225 | `player.grounded` is false as the player jumps. |
+| 270 | `extraction.complete` is true. |
+
+## Try an alternate command
+
+Save this array as `chip.json`. The player aims down to the left and removes a voxel from the first drift, triggering a `chipped` event.
+
+```json
+[
+  {"tick":1,"input":{"lookX":-0.675,"lookY":-0.18,"absoluteLook":true,"pressed":["fire"]}}
+]
+```
+
+Run a one-tick regression test against the ice count.
+
+```sh
+dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll run --project samples/Outpost --replay chip.json --until 1 --verify --expect ice.removed=1
+```
+
+[Game.cs](Game.cs) defines the movement, collision checks, objectives, spatial audio and route. [Drifts.cs](Drifts.cs) uses one editable grid for collision, raycasts and visible geometry. The station, cutter and HUD are generated on the first draw. Headless runs skip the rendering work.

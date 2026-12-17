@@ -1,0 +1,135 @@
+using System.Text.Json.Nodes;
+using Mantis.Core;
+
+namespace Mantis.Game;
+
+/// <summary>Bit positions are shared by the platform input adapters. Recordings use named buttons.</summary>
+[Flags]
+public enum PlayerButtons
+{
+    None = 0, Jump = 1, Sprint = 2, Crouch = 4, Prone = 8, Aim = 16, Fire = 32,
+    Interact = 64, Reload = 128, Vault = 256, Use = 512, Pause = 1024, Inventory = 2048
+}
+
+/// <summary>
+/// Complete input for one tick. X is right, Y is forward, positive lean is right.
+/// Look is yaw right and pitch up in radians, usually relative to the previous tick.
+/// Pressed and Released can both contain a button tapped between ticks.
+/// </summary>
+public readonly record struct PlayerCommand(
+    double MoveX = 0, double MoveY = 0, double LookX = 0, double LookY = 0, double Lean = 0,
+    PlayerButtons Held = 0, PlayerButtons Pressed = 0, PlayerButtons Released = 0, bool AbsoluteLook = false)
+{
+    private static readonly string[] Names =
+        ["jump", "sprint", "crouch", "prone", "aim", "fire", "interact", "reload", "vault", "use", "pause", "inventory"];
+
+    public void Validate()
+    {
+        if (!double.IsFinite(MoveX) || !double.IsFinite(MoveY) || !double.IsFinite(Lean)
+            || Math.Abs(MoveX) > 1 || Math.Abs(MoveY) > 1 || Math.Abs(Lean) > 1)
+            throw new InvalidDataException("Move and lean axes must be finite values in [-1, 1].");
+        if (!double.IsFinite(LookX) || !double.IsFinite(LookY))
+            throw new InvalidDataException("Look angles must be finite.");
+        if ((uint)(Held | Pressed | Released) >= 1u << Names.Length)
+            throw new InvalidDataException("Unknown button bits in command.");
+    }
+
+    public JsonObject ToJson()
+    {
+        Validate();
+        var data = new JsonObject();
+        if (MoveX != 0) data["moveX"] = MoveX;
+        if (MoveY != 0) data["moveY"] = MoveY;
+        if (LookX != 0) data["lookX"] = LookX;
+        if (LookY != 0) data["lookY"] = LookY;
+        if (Lean != 0) data["lean"] = Lean;
+        if (AbsoluteLook) data["absoluteLook"] = true;
+        if (Held != 0) data["held"] = Buttons(Held);
+        if (Pressed != 0) data["pressed"] = Buttons(Pressed);
+        if (Released != 0) data["released"] = Buttons(Released);
+        return data;
+    }
+
+    private static JsonArray Buttons(PlayerButtons bits)
+    {
+        var result = new JsonArray();
+        for (int i = 0; i < Names.Length; i++)
+            if (((int)bits & 1 << i) != 0) result.Add((JsonNode)Names[i]);
+        return result;
+    }
+
+    /// <summary>Parse a replay input object. Omitted fields are neutral, never carried forward.</summary>
+    public static PlayerCommand Parse(JsonNode? node)
+    {
+        if (node is not JsonObject input) throw new InvalidDataException("Expected a command object.");
+        foreach (var pair in input)
+            if (pair.Key is not ("moveX" or "moveY" or "lookX" or "lookY" or "lean" or "held" or
+                "pressed" or "released" or "absoluteLook"))
+                throw new InvalidDataException($"Unknown command field '{pair.Key}'.");
+        double Axis(string key)
+        {
+            if (!input.TryGetPropertyValue(key, out var value)) return 0;
+            // Parsed JSON numbers and typed JsonValues created directly in C# have different backing types.
+            if (value is JsonValue scalar)
+            {
+                if (scalar.TryGetValue<double>(out var d)) return d;
+                if (scalar.TryGetValue<int>(out var n)) return n;
+                if (scalar.TryGetValue<float>(out var f)) return f;
+                if (scalar.TryGetValue<long>(out var l)) return l;
+                if (scalar.TryGetValue<decimal>(out var m)) return (double)m;
+            }
+            throw new InvalidDataException($"Invalid command axis '{key}'.");
+        }
+        PlayerButtons Flags(string key)
+        {
+            if (!input.TryGetPropertyValue(key, out var value)) return 0;
+            if (value is not JsonArray list || list.Count > Names.Length)
+                throw new InvalidDataException($"Expected a list of buttons for '{key}'.");
+            int bits = 0;
+            foreach (var item in list)
+            {
+                string name = TraceData.Required<string>(item, key);
+                int i = Array.IndexOf(Names, name);
+                if (i < 0 || (bits & 1 << i) != 0)
+                    throw new InvalidDataException($"Unknown or duplicate button '{name}' in '{key}'.");
+                bits |= 1 << i;
+            }
+            return (PlayerButtons)bits;
+        }
+        var command = new PlayerCommand(Axis("moveX"), Axis("moveY"), Axis("lookX"), Axis("lookY"),
+            Axis("lean"), Flags("held"), Flags("pressed"), Flags("released"),
+            input.TryGetPropertyValue("absoluteLook", out var mode) && TraceData.Required<bool>(mode, "absoluteLook"));
+        command.Validate();
+        return command;
+    }
+}
+
+/// <summary>Project game with simultaneous, continuous controls and explicit per-tick button edges.</summary>
+public abstract class CommandGame(int eventCapacity = 32) : Game(eventCapacity)
+{
+    public abstract Replay<PlayerCommand> CommandReplay { get; }
+    protected abstract void OnCommand(PlayerCommand command);
+
+    // Keep the six-action game contract intact for existing projects. Reuse its tick and event
+    // lifecycle, including idle Step(), without quantizing a command into a single legacy action.
+    public sealed override Replay<GameInput> Replay { get; } = new([]);
+
+    public bool StepCommand(PlayerCommand command)
+    {
+        command.Validate();
+        return StepValidated(command);
+    }
+
+    internal bool StepValidated(PlayerCommand command)
+    {
+        if (!BeginTick()) return false;
+        OnCommand(command);
+        return true;
+    }
+
+    protected sealed override void OnTick(GameInput input)
+    {
+        if (input != GameInput.None) throw new InvalidOperationException("Use StepCommand with a command game.");
+        OnCommand(default);
+    }
+}

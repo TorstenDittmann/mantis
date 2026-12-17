@@ -27,7 +27,12 @@ public sealed class Atlas(int width, int height, byte[] pixels)
 }
 
 [Flags]
-public enum RenderPass { None = 0, Color = 1, Shadow = 2, Both = Color | Shadow }
+public enum RenderPass
+{
+    None = 0, Color = 1, Shadow = 2, Both = Color | Shadow,
+    /// <summary>Draw after the world with an identity camera, fresh depth buffer and the basic shader.</summary>
+    Overlay = 4
+}
 
 /// <summary>Set a fresh array when changing instance data. Hosts cache immutable arrays by identity.</summary>
 public readonly record struct Batch(Mesh Mesh, Instance[] Instances)

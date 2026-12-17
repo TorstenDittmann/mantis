@@ -95,6 +95,8 @@ dl { display: grid; grid-template-columns: .85fr .9fr 1.1fr 1.65fr; gap: 8px; pa
 dd { padding-top: 4px; font: 14px/1.4 var(--code) }
 .changed, dl div:last-child dd { color: var(--accent) }
 .project dl { grid-template-columns: repeat(4, 1fr) }
+.project article.commands dl { grid-template-columns: repeat(3, minmax(0, 1fr)); overflow-wrap: anywhere }
+article.commands dl div:first-child { grid-column: 1 / -1 }
 #state { background: var(--panel); border: 1px solid #3b405b; border-radius: 16px; margin-top: 18px; overflow: hidden }
 #state .heading { flex-wrap: wrap; row-gap: 8px }
 #counts, #empty, #state label { color: var(--soft); font-size: 13px }

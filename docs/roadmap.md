@@ -1,40 +1,59 @@
-# What remains before a village port
+# Engine roadmap
 
-Mantis can run and inspect a deterministic C# game without a graphics device. The project hosts play the same game on SDL and WebGL. [The Crossing](../samples/Crossing) exercises continuous motion, a wall breach, animated meshes and a moving camera. Its street is built once and its route is scripted. A playable raid needs more.
+Mantis is in development. **A production-ready engine comes before any No Man’s Village migration.** Use original Mantis games, generated data and redistributable fixtures for all of the work below. Keep migration adapters, game-specific file formats, maps and server integration out of the readiness checks.
 
-## 1. Replay real player commands
+Mantis should let a developer or coding agent author a C# game, run and debug it on a CPU, and share a playable build without installing an editor. A release needs evidence across all six areas. Passing a demo or a single CI job covers only the cases that it exercises.
 
-The first milestone is a **headless movement comparison**. [Simulation](../src/Mantis.Core/Simulation.cs) accepts generic inputs. The [project API](../src/Mantis.Game/Game.cs), both input hosts and the recorded trace currently represent only one of six actions per tick. A player needs to move, aim, lean, crouch and interact simultaneously.
+## 1. Build and debug without a display
 
-- Add a versioned per-tick command with held buttons, pressed edges, analog movement and look deltas. Round-trip it through headless runs, MCP, desktop, the browser and trace takeover. Keep existing simple projects and traces working.
-- In a separate game-side adapter, load a real `.nmvw` map and drive the [existing C# simulation](https://github.com/TorstenDittmann/no-mans-village/blob/main/godot/sim/Session.cs) with its own movement, collision and prediction rules.
-- Run the [movement fixture](https://github.com/TorstenDittmann/no-mans-village/blob/main/godot/tests/MovementTests.cs) through both paths. Compare every sampled position against the fixture tolerance. On failure, return the first divergent tick, command and state fields.
-- Add checkpoints and streamed trace segments. [Project traces](../src/Mantis.Game/TraceData.cs) currently stop at 36,000 ticks, or ten minutes. [Seeking](../src/Mantis.Game/GameSession.cs) currently starts over from tick zero.
+**Working today.** The [project workflow](projects.md) creates independent games. [CLI and MCP](agents.md) clients can rebuild, check assets, compare traces, inspect fields, take over a replay and capture frames. [Player commands](commands.md) record simultaneous axes and button edges. Segmented recordings cover an hour at 60 Hz. Games can opt into [checkpoints](checkpoints.md).
 
-Keep the game-specific reader, rules and source assets in their own repository. Use a small public fixture to exercise the engine contract in CI.
+**Release checks still needed**
 
-## 2. Load a block of Saint-Roch
+- Test a long editing session with build failures, cancelled work, stale assets and concurrent agent requests. Errors should identify the affected file or tick and leave the last good artifacts available.
+- Measure cold and warm build, asset preparation and seek times on representative games. Track changes in CI. Give agents a fast way to re-run only the affected checks after edits.
+- Keep old input and trace fixtures. Test version upgrades and document compatibility for project files, CLI, MCP, saves and exported review links.
 
-Use the same cameras as the [Godot benchmark](https://github.com/TorstenDittmann/no-mans-village/blob/main/godot/README.md). Compare a street, a doorway, a distant view and a wall opening. Check both collision and line of sight before and after the change.
+## 2. Complete playable 2D and 3D games
 
-| Available now | What a full map needs |
-| --- | --- |
-| Static spatial batches, instancing and separate light and camera culling | Streaming regions, bounded GPU residency, distance-based detail and visibility through buildings |
-| A [chunk edit experiment](../samples/Mantis.Breach) and a scripted destructible wall | An editable world API that updates affected geometry, collision and queries together |
-| Swept boxes against static scenery, sliding, impulses and sleeping debris | Indexed spatial queries, ray casts, richer character contacts and moving-body interactions where games need them |
-| Static GLB, OBJ and single-model VOX, one prepared texture atlas | Repeatable material and texture preparation, streamed assets, skeletons, skinning, imported clips and animation blending |
-| Shared lighting shaders, shadows and native captures | Quality settings, profiling of expensive passes and tested frame budgets on real hardware |
+**Working today.** [Starfall](../samples/Starfall) exercises 2D play and alternate cameras. [Outpost](../samples/Outpost) exercises continuous first-person movement, simultaneous input, collision, editable terrain, pickups, a jump and extraction. SDL and WebGL share game code, [audio](audio.md) and [profile storage](saves.md) contracts.
 
-Measure simulation time separately from CPU submission, GPU work and download time. Compare Saint-Roch and the Dam on the same hardware, at the same view and quality. Record median, p95, worst breach frame, peak memory, uploaded bytes and loading time. Software rasterizers are useful for visual tests. They cannot establish hardware performance.
+**Release checks still needed**
 
-## 3. Complete one offline raid
+- Test changing control bindings, input device loss, pause, resizing, display scale, menus, text entry and restart across all hosts. Include keyboard-only and controller-only navigation.
+- Prove a complete game loop including win, defeat, interruption, resume and a profile upgrade in a shipped example. Verify that replay and capture never change a real profile.
+- Test physical controllers, sound devices, supported resolutions and browser input restrictions.
 
-Wire up mouse look, pointer capture, simultaneous movement, rebinding, gamepad input, first-person camera, HUD, text, menu navigation and spatial sound. Add versioned saves and test restarting with a persisted profile. Prove one complete raid from loading through extraction and reloading. Exercise an interrupted run, a failed raid and an agent-driven replay.
+## 3. Scale evolving worlds and physics
 
-The game owns AI, inventory, weapons and extraction rules. The engine owns input, timing, presentation, storage hooks and inspection. Let other games use these capabilities independently.
+**Working today.** The engine has swept box movement, sliding, sleeping debris, indexed [voxel queries and chunk streaming](voxels.md), local mesh updates, instancing and separate shadow and camera culling.
 
-## 4. Validate networking and releases
+**Release checks still needed**
 
-Run a new desktop client against the existing local Godot server first. Check commands, snapshots, reconciliation, loss, squad play and rejoining. Browser multiplayer would require a browser-compatible transport or a gateway to the current ENet server. Web review can stay local and offline throughout the port.
+- Drive a generated district through a long traversal with dense indoor and distant views. Revisit edited chunks after eviction. Check visibility, collision, persistence and memory limits through repeated edits, cancellation and loading failures.
+- Exercise moving platforms, slopes, steps, dynamic contacts and high-speed impacts in focused fixtures. Specify collision tolerances and verify repeat runs on each supported runtime.
+- Provide distance-based detail and visibility management. Measure peak CPU and GPU residency, uploads and frame stalls when moving between regions.
 
-Before a stable release, test native hardware on Linux, Windows and macOS, including Metal. Establish package versions, asset and trace compatibility, cold and warm build times, and benchmark budgets. Keep the agent workflow fast with cached builds, incremental asset preparation and quick replay seeks.
+## 4. Prepare and animate assets
+
+**Working today.** The [asset loader](assets.md) imports static GLB, OBJ, VOX and PNG. [The Crossing](../samples/Crossing) demonstrates lighting, shadows, a moving camera, original animation and licensed third-party scenery.
+
+**Release checks still needed**
+
+- Add repeatable texture and material preparation with caching, source diagnostics and dependency tracking. Test malformed files, explicit size limits, license metadata and missing dependencies.
+- Support skinned models, skeletons, animation clips and blending. Check known poses and bounds on the CPU and compare native and browser images.
+- Expose graphics quality settings and timings by pass. Capture fixed scenes on real devices and compare them with reviewed reference images.
+
+## 5. Verify multiplayer independently
+
+Start with a small Mantis-only simulation and a standalone headless authority. Exercise two clients, command ordering, prediction, reconciliation, loss, latency, disconnect and rejoin. Check that replayed inputs converge to the authoritative state. Bound queues and validate data from peers. Document transport, authentication and protocol version requirements before exposing any service. Keep local play and static browser review independent of a server.
+
+## 6. Qualify a release
+
+- Run the [test matrix](testing.md) from clean checkouts. Build and package on Linux, Windows and macOS. Check browser exports under a subpath. Smoke test installed packages without the engine repository.
+- Publish minimum hardware and supported browser versions. Run native Vulkan and Metal on physical hardware. Record frame time median, p95 and worst frame, peak memory, uploaded bytes, startup and download size at fixed quality. Set and enforce budgets against measured baselines. Software rendering checks correctness only.
+- Version packages, record third-party licenses and checksums, test installation and upgrades, and publish a release candidate with known limitations. Reproduce it from a tag. Resolve release-blocking failures before declaring a stable version.
+
+## After readiness
+
+Evaluate migration as a separate project once the release checks pass. No external game is required to build, test or release Mantis.

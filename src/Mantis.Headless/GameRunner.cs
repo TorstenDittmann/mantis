@@ -35,7 +35,7 @@ public static class GameRunner
                         throw new InvalidDataException("Draw changed the simulation at tick 0.");
                 }
                 output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build,
-                    assets = assets.Metadata, replayTicks = session.LastTick, objects = game.State.Select(p => p.Key) }));
+                    assets = assets.Metadata, replayTicks = session.LastTick, format = TraceData.FormatFor(game), objects = game.State.Select(p => p.Key) }));
                 return 0;
             }
             if (args.Length == 0 || args[0] != "run")
@@ -53,9 +53,10 @@ public static class GameRunner
     {
         int seed = 0;
         int? until = null;
-        string? stop = null, save = null;
+        string? stop = null, save = null, segments = null;
         Expectation? expectation = null;
         Replay<GameInput>? replay = null;
+        Replay<PlayerCommand>? commands = null;
         var flags = new HashSet<string>();
         for (int i = 1; i < args.Length; i++)
         {
@@ -69,27 +70,34 @@ public static class GameRunner
                 case "--expect": expectation = Expectation.Parse(Next()); break;
                 case "--seed": seed = Number(); break;
                 case "--until": until = Number(); break;
-                case "--replay": replay = ReadInputs(Next()); break;
+                case "--replay":
+                    (replay, commands) = ReadInputs(Next(), game is CommandGame);
+                    break;
                 case "--stop": stop = Next(); break;
                 case "--save": save = Next(); break;
+                case "--segments": segments = Next(); break;
                 case "--verify" or "--expect-complete" or "--trace" or "--json": break;
                 default: throw new ArgumentException($"Unknown project run option '{option}'.");
             }
         }
         bool trace = flags.Contains("--trace"), verify = flags.Contains("--verify");
         if (trace && flags.Contains("--json")) throw new ArgumentException("Choose either --json or --trace.");
-        var session = new GameSession(game, seed, replay);
+        var session = new GameSession(game, seed, replay, commands);
         int end = until ?? session.LastTick;
-        if (end is < 0 or > TraceData.MaxTick)
-            throw new ArgumentException($"Expected 0..{TraceData.MaxTick} ticks.");
+        if (segments != null && (trace || save != null))
+            throw new ArgumentException("Use --segments separately from --save and --trace.");
+        int maxTick = trace || save != null ? TraceData.MaxTick : TraceArchive.MaxTick;
+        if (end < 0 || end > maxTick)
+            throw new ArgumentException($"Expected 0..{maxTick} ticks. Use --segments DIR for long recordings.");
+        using var writer = segments != null ? new TraceWriter(segments) : null;
 
-        var second = verify ? new GameSession(create(), seed, replay) : null;
+        var second = verify ? new GameSession(create(), seed, replay, commands) : null;
         var frames = trace || save != null ? new JsonArray() : null;
         var recent = new Queue<(int Tick, GameEvent Event)>(16);
         bool stopped = false;
         while (true)
         {
-            var frame = frames != null || verify ? session.Snapshot() : null;
+            var frame = frames != null || verify || writer != null ? session.Snapshot() : null;
             if (second != null && !JsonNode.DeepEquals(frame, second.Snapshot()))
             {
                 output.WriteLine(new JsonObject
@@ -101,6 +109,7 @@ public static class GameRunner
                 return 1;
             }
             frames?.Add(frame);
+            writer?.Append(frame!);
             foreach (var item in game.Events)
             {
                 if (recent.Count == 16) recent.Dequeue();
@@ -116,7 +125,7 @@ public static class GameRunner
             history.Add(new JsonObject { ["tick"] = tick, ["event"] = TraceData.Event(item) });
         var summary = new JsonObject
         {
-            ["format"] = TraceData.Format, ["scenario"] = game.Title, ["runId"] = Guid.NewGuid().ToString("N"),
+            ["format"] = TraceData.FormatFor(game), ["scenario"] = game.Title, ["runId"] = Guid.NewGuid().ToString("N"),
             ["build"] = game.Build, ["seed"] = seed, ["ticksPerSecond"] = Project.TicksPerSecond,
             ["tick"] = game.Tick, ["completed"] = game.IsComplete, ["succeeded"] = game.Succeeded, ["state"] = game.State,
             ["verified"] = verify, ["recentEvents"] = history, ["frames"] = frames
@@ -130,11 +139,16 @@ public static class GameRunner
             summary["failure"] = mismatch;
             failure = $"Expectation failed for {expectation.ObjectId}.{expectation.Field} at tick {game.Tick}.";
         }
+        if (writer != null)
+        {
+            summary.Remove("frames");
+            writer.Publish(summary);
+        }
         if (save != null)
         {
             using var stream = new FileStream(save, FileMode.CreateNew, FileAccess.Write);
-            using var writer = new Utf8JsonWriter(stream);
-            summary.WriteTo(writer);
+            using var json = new Utf8JsonWriter(stream);
+            summary.WriteTo(json);
         }
         if (!trace) summary.Remove("frames");
         output.WriteLine(summary.ToJsonString());
@@ -167,19 +181,25 @@ public static class GameRunner
         }
     }
 
-    private static Replay<GameInput> ReadInputs(string path)
+    private static (Replay<GameInput>?, Replay<PlayerCommand>?) ReadInputs(string path, bool commandGame)
     {
-        if (JsonNode.Parse(File.ReadAllText(path), documentOptions: new() { AllowDuplicateProperties = false }) is not JsonArray array)
-            throw new InvalidDataException("Expected a JSON array of replay inputs.");
+        using var stream = File.OpenRead(path);
+        if (stream.Length > 64 * 1024 * 1024) throw new InvalidDataException("Replay exceeds 64 MiB.");
+        using var document = JsonDocument.Parse(stream, new() { AllowDuplicateProperties = false, MaxDepth = 6 });
+        var array = document.RootElement;
+        if (array.ValueKind != JsonValueKind.Array || array.GetArrayLength() > TraceArchive.MaxTick)
+            throw new InvalidDataException($"Expected a JSON array with at most {TraceArchive.MaxTick} inputs.");
         var inputs = new List<ScheduledInput<GameInput>>();
-        foreach (var node in array)
+        var commands = new List<ScheduledInput<PlayerCommand>>();
+        foreach (var element in array.EnumerateArray())
         {
-            if (node is not JsonObject item || item.Count != 2)
+            if (element.ValueKind != JsonValueKind.Object || JsonObject.Create(element) is not { } item || item.Count != 2)
                 throw new InvalidDataException("A replay entry needs tick and input.");
             int tick = TraceData.Required<int>(item["tick"], "tick");
-            if (tick > TraceData.MaxTick) throw new InvalidDataException($"Replay exceeds {TraceData.MaxTick} ticks.");
-            inputs.Add(new(tick, TraceData.Input(item["input"])));
+            if (tick > TraceArchive.MaxTick) throw new InvalidDataException($"Replay exceeds {TraceArchive.MaxTick} ticks.");
+            if (commandGame) commands.Add(new(tick, PlayerCommand.Parse(item["input"])));
+            else inputs.Add(new(tick, TraceData.Input(item["input"])));
         }
-        return new Replay<GameInput>(inputs.ToArray());
+        return commandGame ? (null, new(commands.ToArray())) : (new(inputs.ToArray()), null);
     }
 }

@@ -61,7 +61,13 @@ Give the agent this task.
 
 Substitute the actual IDs for A and B. The server stores traces, image receipts, standalone builds and review pages under `artifacts/agent/`. Run and capture identifiers are random. Review file names use hashes of their contents. Inputs may come from a workspace-relative JSON file. Path traversal and symlinked MCP paths are rejected.
 
-## Replay rules
+## Continuous movement and long runs
+
+The [command guide](commands.md) defines replay JSON for simultaneous actions. Start MCP with `--project samples/Outpost` from the engine root. Call `check` to see `format` and `replayTicks`. Use `run` with `{"segmented":true,"verify":true,"expectComplete":true}`. For the resulting run ID, `step` from tick 188 by 37. The case pickup and jump appear in order. The destination input reports jump and sprint together.
+
+The server writes archives to `artifacts/agent/runs/<runId>.segments/`. They support `inspect`, `step`, `compare`, `capture` and `sequence` to tick 216,000. For a standalone browser review use an ordinary run up to tick 36,000. Input files for projects may contain up to 64 MiB. The built-in puzzle accepts 4 MiB.
+
+## Puzzle replay rules
 
 Each input has a positive integer tick and exactly one action. Use `north`, `east`, `south`, `west`, `use` or `none`. Entries must be strictly increasing. Missing ticks simulate idle time. Here is a minimal success case with the default 15-tick delay.
 

@@ -165,11 +165,35 @@ kbd { color: var(--cream); padding: 2px 6px; border-radius: 5px; background: #ff
 .live #seek { display: none; }
 .live #switch { background: #252d52; color: var(--cream); }
 .live #switch:hover { background: #343d66; }
+body:not(.commands) .command-only, .commands .simple { display: none; }
+.commands canvas { cursor: crosshair; }
+.commands .hints { gap: 10px 18px; }
+#look-hint { color: var(--gold); }
+#bindings {
+    width: min(390px, 94vw);
+    padding: 20px;
+    color: var(--cream);
+    border: 1px solid var(--edge);
+    border-radius: 16px;
+    background: #101537;
+}
+#bindings::backdrop { background: #04051ebf; }
+#bindings form { display: flex; justify-content: space-between; align-items: center; }
+#bindings h2 { margin: 0; font-size: 20px; }
+#bindings button { color: var(--mint); border-color: var(--edge); }
+#bindings dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; font-size: 14px; }
+#bindings dt, #bindings p { color: var(--muted); }
+#bindings dd { margin: 0; text-align: right; }
+#bindings p { margin: 0; font-size: 13px; border-top: 1px solid var(--edge); padding-top: 12px; }
 @media (pointer: coarse), (max-width: 640px) {
     .live .touch { display: flex; justify-content: space-between; width: min(100%, 500px); }
     .touch [data-input=use] { max-width: 48%; overflow-wrap: anywhere; min-width: auto; height: 48px; }
     .pad { display: grid; grid-template-columns: repeat(3, 44px); gap: 3px; }
     .pad button { height: 44px; background: #ffffff10; border-color: var(--edge); }
+    .commands .touch button { touch-action: none; background: #252d52; }
+    .actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px; }
+    .actions button { padding: 0 7px; height: 44px; font-size: 13px; }
+    .commands .touch [data-command=KeyF] { background: var(--gold); color: var(--ink); }
     [data-input=north] { grid-column: 2; }
     [data-input=west] { grid-column: 1; }
     [data-input=west] svg { transform: rotate(-90deg); }
@@ -177,6 +201,11 @@ kbd { color: var(--cream); padding: 2px 6px; border-radius: 5px; background: #ff
     [data-input=east] svg { transform: rotate(90deg); }
     .hints { display: contents; }
     .hints span:not(#check) { display: none; }
+}
+@media (max-width: 399px) {
+    .commands .brand { display: none; }
+    .commands #switch svg { display: block; }
+    .commands #switch span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (max-width: 640px) {
     header { gap: 9px; padding: 9px 12px; }

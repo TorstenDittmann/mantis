@@ -16,9 +16,13 @@ The unit suite compares the locked-gate replay against an independent expected s
 ```sh
 python3 tests/project-smoke.py
 python3 tests/examples-smoke.py
+python3 tests/commands-smoke.py
+python3 tests/trace-soak.py
 ```
 
-The first test creates an independent project outside the engine tree, embeds a model, changes the rescue radius in C#, compares two traces and checks that a missing asset prevents export. The second replays both showcase games through their own headless executables. It checks the breach, guard stuns, extraction, power-ups, enemy waves and victory conditions. Both tests run without a display.
+The first test creates an independent project outside the engine tree, embeds a model, changes the rescue radius in C#, compares two traces and checks that a missing asset prevents export. The second replays the showcase games through their own headless executables. It checks the breach, guard stuns, extraction, power-ups, enemy waves and victory conditions. The command test records Outpost through MCP, checks a jump, compares a single file with an archive, and uses an alternate input to cut ice and trigger a rejection. The soak test generates 216,000 commands, verifies two runs and inspects both an active object and a quiet one near the end. It reports elapsed times and archive size. All four tests run without a display.
+
+Linux, macOS and Windows CI build the solution and run the unit tests. The macOS and Windows jobs also verify a headless Outpost run and package its desktop player. These jobs do not qualify hardware graphics drivers.
 
 ## Visual checks without hardware acceleration
 
@@ -27,6 +31,8 @@ Follow the [native smoke test setup](../tests/native-ci.md) for Mesa Lavapipe an
 ```sh
 python3 tests/native-smoke.py
 python3 tests/sequence-smoke.py
+python3 tests/commands-smoke.py --visual
+python3 tests/command-native-smoke.py
 ```
 
 The native check reads back both views, checks the key and gate regions and verifies a repeat capture and its receipt. It also plays the room using keyboard events in a private virtual display and measures the bytes uploaded during a wall breach.
@@ -40,11 +46,18 @@ python3 tests/web-smoke.py
 python3 tests/project-web-smoke.py
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Crossing --out artifacts/crossing
 python3 tests/crossing-smoke.py artifacts/crossing
+dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Outpost --out artifacts/outpost
+python3 tools/stage-web.py artifacts/outpost artifacts/outpost-site
+python3 tests/command-web-smoke.py artifacts/outpost-site
+python3 tests/profile-smoke.py
+python3 tests/geometry-smoke.py
 ```
 
 The first script runs the real MCP process. It creates a pair of traces, checks a pinned report with no web build, takes native captures and exports the playable room. A temporary loopback server serves the agent artifacts from a subpath. Chromium uses software WebGL to inspect tick 165, change camera, take over, reach the exit, play the standalone build and restart. The generated report lives in `artifacts/agent/reviews/locked-gate`. The smoke test updates the stable index and keeps prior pinned pages. A missing renderer or browser fails the check.
 
 The second script launches an MCP server bound to a generated game, exports it, checks both WebGL cameras, tests sound and takes over a verified replay in Chromium. It corrupts a previous idle tick to confirm the browser rejects incorrect replay data.
+
+The Outpost checks compare command traces, test takeover and exercise keyboard, mouse and virtual or simulated controller input. The profile and geometry tests use both native and web hosts. They test backup recovery after a corrupt save and buffer retirement after geometry changes.
 
 ## Performance
 

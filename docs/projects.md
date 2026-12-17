@@ -56,6 +56,8 @@ Web export produces a standalone site with .NET WebAssembly and WebGL 2. Serve t
 
 ## API
 
+For continuous movement, switch to [CommandGame](commands.md). [Outpost](../samples/Outpost) uses combined analog input, a fixed first-person camera, editable [voxel terrain](voxels.md) and [spatial sound](audio.md). Other optional engine features include [replay checkpoints](checkpoints.md), [profiles and saves](saves.md) and [HUD and menus](ui.md).
+
 The public entry point is `MantisProject.ProjectGame`, a class with a parameterless constructor inheriting `Mantis.Game.Game`. The host constructs and resets the game, reads its authored replay and advances it at 60 Hz.
 
 | Member | Responsibility |
@@ -65,7 +67,7 @@ The public entry point is `MantisProject.ProjectGame`, a class with a parameterl
 | `Emit(new GameEvent(kind, objectId, reason))` | Record an ordered event. Use stable IDs. A non-null reason identifies a rejected action. |
 | `State` | Return a new JSON object mapping IDs to their fields. Include everything an agent needs to diagnose a divergence. Keep state construction outside gameplay logic. |
 | `IsComplete` and `Succeeded` | Stop the game at a terminal state. Override Succeeded if losing is also terminal. |
-| `Replay` | Return a sparse sequence of strictly increasing ticks and actions. The runner supports up to 36,000 ticks. |
+| `Replay` | Return a sparse sequence of strictly increasing ticks and actions. The runner supports 36,000 ticks in a single file and 216,000 with `--segments DIR`. |
 | `Title` and `ActionLabel` | Name the game and its primary action in the player. |
 | `Draw(is3D, aspect, yaw)` | Construct a scene from the current state. Use radians for yaw. Avoid changing the world. |
 | `SoundFor(GameEvent)` | Optionally return a cached mono clip for a live event. Return null for silence. |
@@ -76,6 +78,14 @@ A scene contains a camera matrix, clear color, an optional RGBA atlas and ordere
 
 For sound, use `SoundClip.Sweep`, `SoundClip.Notes` or pass mono samples at 24 kHz to `new SoundClip(samples)`. Cache them outside the simulation. Desktop play uses SDL and browser play uses Web Audio after user interaction. Press M to mute. Headless runs, offscreen captures and verification do not require sound output.
 
+## Publish through a shared cache
+
+If a CDN caches files by path across deployments, stage a web export before upload. The helper writes a fresh directory with a root entry page and a content-specific path for the styles, JavaScript and WebAssembly runtime. Pinned tick and replay links stay at the root. Upload just the staged directory. Configure the host to revalidate `index.html` and serve `.wasm` as `application/wasm`.
+
+```sh
+python3 tools/stage-web.py artifacts/outpost artifacts/outpost-site
+```
+
 ## Current limits
 
-The project API exposes four directions and one action per tick. It is suited to discrete controls. Visual hosts share a single atlas per scene. Games with custom .NET dependencies must check their compatibility with the browser runtime and trimming. There is no automatic Godot import. Networking, arbitrary controller bindings, general collision physics, streaming large maps and public package distribution remain separate work.
+Visual hosts share a single texture atlas per scene. Check custom .NET dependencies for browser and trimming compatibility. The hosts provide fixed input bindings. Projects that stream voxel chunks must decide when to make a completed window visible and how to retain local edits. See the [roadmap](roadmap.md) for work on physics, networking and release qualification.

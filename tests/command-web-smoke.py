@@ -1,0 +1,150 @@
+"""Compare Outpost's headless command trace to a real browser, then take control."""
+from datetime import datetime, timedelta, timezone
+import functools
+import hashlib
+import http.server
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+CLI = ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll'
+
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def check(url, frames, report):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),
+                                    args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
+        page = browser.new_page(viewport={'width': 800, 'height': 540})
+        page.set_default_timeout(90000)
+        errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.goto(report)
+        expect(page.locator('#before dd.input')).to_contain_text('pressed jump')
+        expect(page.locator('#after dd.input')).to_contain_text('held jump + sprint')
+        assert not page.locator('dd.input.changed').count()
+        assert not page.evaluate("document.body.scrollWidth > innerWidth")
+        page.locator('#back').click()
+        expect(page.locator('#before dd.input')).to_have_text('moveY 1 · held sprint')
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        page.clock.install(time=start)
+        page.goto(url)
+        page.wait_for_selector('body[data-ready], #notice.error')
+        assert not page.locator('#notice.error').count(), page.locator('#notice').inner_text()
+        expect(page.locator('#check')).to_contain_text('Matches trace')
+        expect(page.locator('#depth')).to_be_hidden()
+        page.clock.pause_at(start + timedelta(hours=1))
+        page.evaluate("""async () => {
+            const runtime = getDotnetRuntime(0)
+            const { Mantis } = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName)
+            window.snapshot = () => JSON.parse(Mantis.Web.Program.Snapshot())
+        }""")
+
+        def snapshot(ms=0):
+            if ms:
+                page.clock.fast_forward(ms)
+            return page.evaluate('snapshot()')
+
+        # Inspect C# state and command edges, independently of rendering speed.
+        assert snapshot() == frames[68]
+        page.locator('#step').click()
+        assert snapshot() == frames[69]
+        page.locator('#seek').fill('60')
+        assert snapshot() == frames[60]
+        page.locator('#switch').click()
+        page.clock.fast_forward(17)  # First frame establishes the simulation clock.
+        for key in ('w', 'd', 'Shift', 'q'):
+            page.keyboard.down(key)
+        page.keyboard.press('f')
+        frame = snapshot(17)
+        assert frame['tick'] == 61 and frame['state']['door']['open'], frame
+        held = dict(moveX=1, moveY=1, lean=-1, held=['sprint'])
+        assert frame['input'] == dict(held, pressed=['sprint', 'interact'], released=['interact']), frame
+        frame = snapshot(100)
+        assert frame['tick'] == 67 and frame['input'] == held, frame
+        page.evaluate("window.dispatchEvent(new Event('blur'))")
+        assert snapshot(17)['input'] == {'released': ['sprint']}
+        for key in ('w', 'd', 'Shift', 'q'):
+            page.keyboard.up(key)
+        page.evaluate("window.dispatchEvent(new Event('focus'))")
+        assert snapshot(17)['input'] == {}
+
+        # A physical button can have several aliases. Its release occurs only once.
+        page.keyboard.down('Control')
+        page.keyboard.down('c')
+        page.keyboard.up('Control')
+        assert snapshot(17)['input'] == dict(held=['crouch'], pressed=['crouch'])
+        page.keyboard.up('c')
+        assert snapshot(17)['input'] == dict(released=['crouch'])
+
+        page.mouse.move(230, 170)
+        page.mouse.down()
+        page.mouse.down(button='right')
+        aimed = snapshot(17)
+        assert aimed['input']['held'] == ['aim', 'fire'], aimed
+        page.evaluate("""window.dispatchEvent(new MouseEvent('mousemove', {movementX: 30, movementY: -12}))""")
+        turned = snapshot(100)
+        assert turned['input'] == dict(held=['aim', 'fire']), turned
+        for axis, delta in [('yaw', .06), ('pitch', .024)]:
+            actual = turned['state']['player'][axis] - aimed['state']['player'][axis]
+            assert abs(actual - delta) < .0002, (axis, actual)
+        page.mouse.up(button='right')
+        page.mouse.up()
+        page.keyboard.press('Escape')
+        assert snapshot(17)['input'] == dict(released=['aim', 'fire'])
+        assert page.evaluate('document.pointerLockElement === null')
+
+        # Standard controller polling works in headless Chromium without hardware.
+        page.evaluate("""() => {
+            const buttons = Array.from({length: 16}, (_, i) => ({value: [0,5,7].includes(i) ? 1 : 0}))
+            window.pads = [{connected: true, mapping: 'standard', axes: [.59, -1, 1, .1], buttons}]
+            Object.defineProperty(navigator, 'getGamepads', {value: () => window.pads})
+        }""")
+        data = snapshot(17)['input']
+        assert abs(data.pop('moveX') - .5) < .00001
+        assert abs(data.pop('lookX') - .05) < .00001
+        assert data == dict(moveY=1, lean=1, held=['jump', 'fire'], pressed=['jump', 'fire']), data
+        page.evaluate('window.pads = []')
+        assert snapshot(17)['input'] == dict(released=['jump', 'fire'])
+        page.locator('#switch').press('Enter')
+        assert snapshot() == frames[0]
+        assert not errors, errors
+        browser.close()
+
+
+if __name__ == '__main__':
+    if not __debug__:
+        raise SystemExit('Run without Python optimization to enable assertions.')
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        shutil.copytree(sys.argv[1] if len(sys.argv) > 1 else ROOT / 'artifacts/outpost', root / 'play')
+        out = root / 'run.json'
+        subprocess.run(['dotnet', CLI, 'run', '--project', ROOT / 'samples/Outpost',
+                        '--verify', '--expect-complete', '--save', out],
+                       cwd=ROOT, stdout=subprocess.DEVNULL, check=True)
+        subprocess.run(['dotnet', CLI, 'review', out, out, '--tick', '225', '--out', root / 'review'],
+                       cwd=ROOT, stdout=subprocess.DEVNULL, check=True)
+        data = out.read_bytes()
+        name = hashlib.sha256(data).hexdigest() + '.json'
+        out.rename(root / name)
+        handler = functools.partial(QuietHandler, directory=temp)
+        with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as http:
+            threading.Thread(target=http.serve_forever, daemon=True).start()
+            try:
+                check(f'http://127.0.0.1:{http.server_port}/play/index.html?tick=68&trace=../{name}',
+                      json.loads(data)['frames'], f'http://127.0.0.1:{http.server_port}/review/index.html')
+            finally:
+                http.shutdown()
+    print('Passed browser command replay, seeking, takeover, key edges, look and gamepad checks.')

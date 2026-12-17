@@ -25,6 +25,34 @@ public abstract class Simulation<TInput, TState, TEvent>
     /// <summary>Ordered events from the last step. Copy before the next Step or Reset to retain them.</summary>
     public ReadOnlySpan<TEvent> Events => _events.AsSpan(0, _count);
 
+    /// <summary>
+    /// Save this simulation's tick number and ordered events. Capture the world's own
+    /// state separately. Event fields containing references must be immutable.
+    /// </summary>
+    public TimelineCheckpoint CaptureTimeline() => new(this);
+
+    public sealed class TimelineCheckpoint
+    {
+        private readonly Simulation<TInput, TState, TEvent> _source;
+        private readonly TEvent[] _events;
+        public int Tick { get; }
+
+        internal TimelineCheckpoint(Simulation<TInput, TState, TEvent> source)
+        {
+            _source = source;
+            Tick = source.Tick;
+            _events = source.Events.ToArray();
+        }
+
+        /// <summary>Restore the original simulation's timeline without running game callbacks.</summary>
+        public void Restore()
+        {
+            _source.Tick = Tick;
+            _events.CopyTo(_source._events, 0);
+            _source._count = _events.Length;
+        }
+    }
+
     public void Reset()
     {
         Tick = 0;
@@ -35,12 +63,19 @@ public abstract class Simulation<TInput, TState, TEvent>
     /// <summary>Advance with one input (default means idle). Returns false if already complete.</summary>
     public bool Step(TInput input = default)
     {
+        if (!BeginTick()) return false;
+        OnTick(input);
+        return true;
+    }
+
+    /// <summary>Begin an alternative typed step. Only apply its input if the tick advanced.</summary>
+    protected bool BeginTick()
+    {
         _count = 0;
         if (IsComplete)
             return false;
 
         Tick = checked(Tick + 1);
-        OnTick(input);
         return true;
     }
 

@@ -13,6 +13,28 @@ internal static partial class Program
 
     public static void Main() { }
 
+    [JSImport("read", "profiles")]
+    private static partial string? ReadProfile(string key);
+
+    [JSImport("write", "profiles")]
+    private static partial void WriteProfile(string key, string value);
+
+    [JSExport]
+    public static int ConfigureLive(int seed)
+    {
+        Mantis.Game.Game game = new ProjectGame();
+        if (!game.Cinematic && game is IProfileGame player)
+            player.Profile.OpenBrowser(ReadProfile, WriteProfile);
+        _session = new GameSession(game, seed);
+        return _session.LastTick;
+    }
+
+    [JSExport]
+    public static void CloseProfile()
+    {
+        if (_session.Game is IProfileGame player) player.Profile.Close();
+    }
+
     [JSExport]
     public static int Configure(int seed, string trace)
     {
@@ -29,6 +51,16 @@ internal static partial class Program
 
     [JSExport]
     public static bool Cinematic() => _session.Game.Cinematic;
+
+    [JSExport]
+    public static bool Commands() => _session.Game is CommandGame;
+
+    [JSExport]
+    public static bool SupportsViewSwitch() => _session.Game.SupportsViewSwitch;
+
+    // On-demand inspection for browser tests. Never serialize state in the game loop.
+    [JSExport]
+    public static string Snapshot() => _session.Snapshot().ToJsonString();
 
     // Follow the replay without input or sound, carrying any excess steps into
     // the next loop. Paused frame links use Seek and never wrap.
@@ -50,27 +82,53 @@ internal static partial class Program
     public static int Seek(int tick) => _session.Seek(tick);
 
     [JSExport]
-    public static unsafe int Advance(int ticks, int action)
+    public static int Advance(int ticks, int action)
     {
         for (int i = 0; i < ticks; i++)
         {
             if (!_session.Step(action < 0 ? null : (GameInput)action))
                 break;
-            // Only audible steps reach this path. Seek and trace verification stay silent.
-            foreach (var item in _session.Game.Events)
-            {
-                if (_session.Game.SoundFor(item) is not { } clip) continue;
-                fixed (float* samples = clip.Samples)
-                    Play((int)samples, clip.Samples.Length, SoundClip.SampleRate);
-            }
+            PlayEvents();
             if (action > 0)
                 action = (int)GameInput.None;
         }
         return _session.Game.Tick;
     }
 
+    [JSExport]
+    public static int AdvanceCommands(int ticks, double x, double y, double lean,
+        double mouseX, double mouseY, double stickX, double stickY, int held, int pressed, int released)
+    {
+        // Stick deflection applies each tick. Consume relative mouse movement
+        // and button edges once, even if the host is catching up several ticks.
+        var continuous = new PlayerCommand(x, y, stickX, stickY, lean, (PlayerButtons)held);
+        var first = continuous with
+        {
+            LookX = mouseX + stickX, LookY = mouseY + stickY,
+            Pressed = (PlayerButtons)pressed, Released = (PlayerButtons)released
+        };
+        for (int i = 0; i < ticks; i++)
+        {
+            if (!_session.StepCommand(i == 0 ? first : continuous)) break;
+            PlayEvents();
+        }
+        return _session.Game.Tick;
+    }
+
+    private static readonly AudioPlayer Effects = new(StartVoice, UpdateVoice);
+    private static void PlayEvents() => Effects.Advance(_session.Game);
+
+    private static unsafe bool StartVoice(int slot, float[] data, float left, float right)
+    {
+        fixed (float* samples = data)
+            return Play(slot, (int)samples, data.Length, SoundClip.SampleRate, left, right);
+    }
+
     [JSImport("play", "audio")]
-    private static partial void Play(int data, int length, int rate);
+    private static partial bool Play(int slot, int data, int length, int rate, float left, float right);
+
+    [JSImport("update", "audio")]
+    private static partial bool UpdateVoice(int slot, float left, float right);
 
     [JSExport]
     public static bool Completed() => _session.Game.IsComplete;

@@ -31,6 +31,14 @@ jobs:
         run: python tests/native-smoke.py
       - name: Check an MCP sequence across the village breach
         run: python tests/sequence-smoke.py
+      - name: Check archived command replay and native frames
+        run: python tests/commands-smoke.py --visual
+      - name: Exercise relative mouse input, keyboard, focus and virtual controllers
+        run: python tests/command-native-smoke.py
+      - name: Verify profile reload, backup recovery and replay isolation
+        run: python tests/profile-smoke.py
+      - name: Check geometry eviction on both rendering backends
+        run: python tests/geometry-smoke.py
       - name: Check MCP, pinned replay links and browser takeover
         run: python tests/web-smoke.py
       - name: Export a project and take over its recorded run
@@ -63,3 +71,8 @@ jobs:
         run: |
           dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Crossing --out artifacts/crossing
           CHROMIUM_PATH=$(command -v google-chrome) python tests/crossing-smoke.py artifacts/crossing
+      - name: Verify command replay and live takeover in WebGL
+        run: |
+          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Outpost --out artifacts/outpost
+          python tools/stage-web.py artifacts/outpost artifacts/outpost-site
+          CHROMIUM_PATH=$(command -v google-chrome) python tests/command-web-smoke.py artifacts/outpost-site

@@ -34,12 +34,12 @@ void main() {
     if (pixel.a < .01) discard;
 }`;
 
-export function createRenderer(canvas, runtime, cinematic = false, paused = false) {
+export function createRenderer(canvas, runtime, { cinematic, paused, commands }) {
     const gl = canvas.getContext('webgl2', {
         alpha: false, antialias: cinematic, powerPreference: cinematic ? 'high-performance' : 'default'
     });
     if (!gl) throw new Error('WebGL 2 is unavailable. Enable graphics acceleration or use a browser with software rendering.');
-    const info = cinematic && gl.getExtension('WEBGL_debug_renderer_info');
+    const info = (cinematic || commands) && gl.getExtension('WEBGL_debug_renderer_info');
     const renderer = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '';
     const software = /swiftshader|llvmpipe|softpipe|software/i.test(renderer);
 
@@ -100,7 +100,7 @@ export function createRenderer(canvas, runtime, cinematic = false, paused = fals
     texture();
 
     const meshes = [], instances = [];
-    const stats = { drawCalls: 0, uploadedBytes: 0, software };
+    const stats = { drawCalls: 0, uploadedBytes: 0, geometryBuffers: 0, geometryBytes: 0, vertexArrays: 0, software };
     function setTexture(data, width, height) {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE,
             runtime.localHeapViewU8(), data >>> 0);
@@ -111,19 +111,58 @@ export function createRenderer(canvas, runtime, cinematic = false, paused = fals
     // heap within each synchronous import, so growing the heap is safe.
     function upload(target, slot, src, bytes, mode) {
         gl.bindBuffer(target, slot.buffer);
-        if (slot.capacity >= bytes) {
+        if (slot.capacity >= bytes && slot.capacity <= 2 * bytes) {
             gl.bufferSubData(target, 0, runtime.localHeapViewU8(), src >>> 0, bytes);
         } else {
             gl.bufferData(target, runtime.localHeapViewU8(), mode, src >>> 0, bytes);
+            stats.geometryBytes += bytes - slot.capacity;
             slot.capacity = bytes;
         }
         stats.uploadedBytes += bytes;
     }
 
+    function newBuffer() {
+        stats.geometryBuffers++;
+        return { buffer: gl.createBuffer(), capacity: 0 };
+    }
+
+    function releaseBuffer(slot) {
+        gl.deleteBuffer(slot.buffer);
+        stats.geometryBuffers--;
+        stats.geometryBytes -= slot.capacity;
+    }
+
+    function releaseVao(group) {
+        if (!group.vao) return;
+        group.mesh.groups.delete(group);
+        gl.deleteVertexArray(group.vao);
+        group.mesh = group.vao = null;
+        stats.vertexArrays--;
+    }
+
+    // A VAO can keep a deleted mesh's buffers alive, including when its instance
+    // group survives but has no active pass this frame. Detach those references too.
+    function retire(meshIds, meshCount, groupIds, groupCount) {
+        gl.bindVertexArray(null);
+        const ids = runtime.localHeapViewI32();
+        for (let i = 0; i < groupCount; i++) {
+            const id = ids[(groupIds >>> 2) + i];
+            releaseVao(instances[id]);
+            releaseBuffer(instances[id]);
+            instances[id] = null;
+        }
+        for (let i = 0; i < meshCount; i++) {
+            const id = ids[(meshIds >>> 2) + i], mesh = meshes[id];
+            for (const group of mesh.groups) releaseVao(group);
+            releaseBuffer(mesh.vertex);
+            releaseBuffer(mesh.index);
+            meshes[id] = null;
+        }
+    }
+
     function setMesh(id, vertices, byteLength, indices, count) {
         const mesh = meshes[id] ??= {
-            vertex: { buffer: gl.createBuffer() },
-            index: { buffer: gl.createBuffer() }
+            vertex: newBuffer(), index: newBuffer(), groups: new Set()
         };
         gl.bindVertexArray(null);
         upload(gl.ARRAY_BUFFER, mesh.vertex, vertices, byteLength, gl.STATIC_DRAW);
@@ -132,7 +171,7 @@ export function createRenderer(canvas, runtime, cinematic = false, paused = fals
     }
 
     function setInstances(id, data, count) {
-        const group = instances[id] ??= { buffer: gl.createBuffer(), vao: gl.createVertexArray() };
+        const group = instances[id] ??= newBuffer();
         upload(gl.ARRAY_BUFFER, group, data, count * 80, gl.DYNAMIC_DRAW);
         group.count = count;
     }
@@ -140,9 +179,15 @@ export function createRenderer(canvas, runtime, cinematic = false, paused = fals
     // Hundreds of spatial batches can share a mesh. Keep a VAO per instance
     // slot so both passes can reuse all attribute pointers on subsequent frames.
     function bind(mesh, group) {
+        if (!group.vao) {
+            group.vao = gl.createVertexArray();
+            stats.vertexArrays++;
+        }
         gl.bindVertexArray(group.vao);
         if (group.mesh === mesh) return;
+        group.mesh?.groups.delete(group);
         group.mesh = mesh;
+        mesh.groups.add(group);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.index.buffer);
         gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vertex.buffer);
         // Vertex: XYZ, normal, RGBA, UV. Instance: 4x4 model matrix, RGBA.
@@ -158,12 +203,16 @@ export function createRenderer(canvas, runtime, cinematic = false, paused = fals
         }
     }
 
-    function drawPass(shader, matrix, draws, count, lighting, shadowsOnly) {
+    // Keep the bits in sync with Mantis.Rendering.RenderPass.
+    const COLOR = 1, SHADOW = 2, OVERLAY = 4;
+    const identity = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    function drawPass(shader, matrix, draws, count, lighting, pass) {
         const data = runtime.localHeapViewF32(), ids = runtime.localHeapViewI32();
         const start = draws >>> 2;
         gl.useProgram(shader.program);
         // Column-major GLSL reads System.Numerics row vectors transposed.
-        gl.uniformMatrix4fv(shader.viewProjection, false, data, matrix >>> 2, 16);
+        if (pass === OVERLAY) gl.uniformMatrix4fv(shader.viewProjection, false, identity);
+        else gl.uniformMatrix4fv(shader.viewProjection, false, data, matrix >>> 2, 16);
         if (lighting) {
             const p = lighting >>> 2;
             gl.uniformMatrix4fv(shader.lightViewProjection, false, data, p, 16);
@@ -172,13 +221,14 @@ export function createRenderer(canvas, runtime, cinematic = false, paused = fals
             gl.uniform4fv(shader.flash, data, p + 24, 4);
             gl.uniform4fv(shader.haze, data, p + 28, 4);
         }
-        const pass = shadowsOnly ? 2 : 1;
+        let hasOverlay = false;
         let material = -1;
         for (let i = start; i < start + count; i += 4) {
+            if (ids[i + 3] & OVERLAY) hasOverlay = true;
             if (!(ids[i + 3] & pass)) continue;
             const surface = ids[i + 2];
             // Water, smoke and sky receive light without casting a shadow.
-            if (shadowsOnly && (surface === 2 || surface === 5 || surface === 7)) continue;
+            if (pass === SHADOW && (surface === 2 || surface === 5 || surface === 7)) continue;
             if (lighting && material !== surface) {
                 gl.uniform4f(shader.material, surface, 0, 0, 0);
                 material = surface;
@@ -188,6 +238,7 @@ export function createRenderer(canvas, runtime, cinematic = false, paused = fals
             gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0, group.count);
             stats.drawCalls++;
         }
+        return hasOverlay;
     }
 
     function submit(matrix, color, draws, count, lighting) {
@@ -197,7 +248,7 @@ export function createRenderer(canvas, runtime, cinematic = false, paused = fals
             gl.bindFramebuffer(gl.FRAMEBUFFER, light.framebuffer);
             gl.viewport(0, 0, light.size, light.size);
             gl.clear(gl.DEPTH_BUFFER_BIT);
-            drawPass(light.shadow, matrix, draws, count, lighting, true);
+            drawPass(light.shadow, matrix, draws, count, lighting, SHADOW);
             gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         } else {
             basic ??= pipeline(vertex, fragment);
@@ -206,8 +257,12 @@ export function createRenderer(canvas, runtime, cinematic = false, paused = fals
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.clearColor(data[p], data[p + 1], data[p + 2], data[p + 3]);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-        drawPass(lighting ? light.lit : basic, matrix, draws, count, lighting, false);
+        if (drawPass(lighting ? light.lit : basic, matrix, draws, count, lighting, COLOR)) {
+            basic ??= pipeline(vertex, fragment);
+            gl.clear(gl.DEPTH_BUFFER_BIT);
+            drawPass(basic, matrix, draws, count, 0, OVERLAY);
+        }
     }
-    runtime.setModuleImports('renderer', { setTexture, setMesh, setInstances, submit });
+    runtime.setModuleImports('renderer', { setTexture, setMesh, setInstances, retire, submit });
     return stats;
 }

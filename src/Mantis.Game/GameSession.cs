@@ -4,28 +4,53 @@ using System.Text.Json.Nodes;
 namespace Mantis.Game;
 
 /// <summary>Shares replay, reset, seek and takeover behavior between every host.</summary>
-public sealed class GameSession
+public sealed partial class GameSession
 {
-    private readonly Replay<GameInput> _replay;
+    private readonly Replay<GameInput>? _replay;
+    private readonly Replay<PlayerCommand>? _commands;
     private int _next;
+    private bool _branched;
     public Game Game { get; }
     public int LastTick { get; private set; }
+    public GameInput LastInput { get; private set; }
+    public PlayerCommand LastCommand { get; private set; }
 
-    public GameSession(Game game, int seed = 0, Replay<GameInput>? replay = null)
+    public GameSession(Game game, int seed = 0, Replay<GameInput>? replay = null, Replay<PlayerCommand>? commands = null)
     {
         Game = game;
         game.Seed = seed;
         game.Reset();
-        _replay = replay ?? game.Replay;
-        LastTick = _replay.LastTick;
+        if (game is CommandGame commandGame)
+        {
+            if (replay != null) throw new ArgumentException("A command game requires command inputs.", nameof(replay));
+            _commands = commands ?? commandGame.CommandReplay;
+            foreach (ref readonly var entry in _commands.Inputs) entry.Input.Validate();
+            LastTick = _commands.LastTick;
+        }
+        else
+        {
+            if (commands != null) throw new ArgumentException("This game requires simple inputs.", nameof(commands));
+            _replay = replay ?? game.Replay;
+            LastTick = _replay.LastTick;
+        }
     }
+
+    partial void RestoreCheckpoint(int tick, ref bool restored);
+    partial void RememberCheckpoint();
 
     public int Seek(int tick)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(tick);
-        Game.Reset();
-        _next = 0;
-        LastInput = GameInput.None;
+        bool restored = false;
+        RestoreCheckpoint(tick, ref restored);
+        if (!restored)
+        {
+            Game.Reset();
+            _next = 0;
+            LastInput = GameInput.None;
+            LastCommand = default;
+        }
+        _branched = false;
         while (Game.Tick < tick && Step()) { }
         return Game.Tick;
     }
@@ -34,17 +59,48 @@ public sealed class GameSession
     public bool Step(GameInput? input = null)
     {
         if (Game.IsComplete) return false;
-        var inputs = _replay.Inputs;
+        if (_commands != null)
+        {
+            if (input is not (null or GameInput.None))
+                throw new InvalidOperationException("Use StepCommand with a command game.");
+            return AdvanceCommand(input.HasValue ? new PlayerCommand() : null);
+        }
+        _branched |= input.HasValue;
+        var inputs = _replay!.Inputs;
         if (_next < inputs.Length && inputs[_next].Tick == Game.Tick + 1)
         {
             input ??= inputs[_next].Input;
             _next++;
         }
         LastInput = input ?? GameInput.None;
-        return Game.Step(LastInput);
+        bool stepped = Game.Step(LastInput);
+        if (stepped && !_branched) RememberCheckpoint();
+        return stepped;
     }
 
-    public GameInput LastInput { get; private set; }
+    /// <summary>Replace exactly one replay tick with a live command, including an explicitly idle one.</summary>
+    public bool StepCommand(PlayerCommand command)
+    {
+        if (_commands == null) throw new InvalidOperationException("Use Step with a simple-input game.");
+        if (Game.IsComplete) return false;
+        command.Validate();
+        return AdvanceCommand(command);
+    }
+
+    private bool AdvanceCommand(PlayerCommand? command)
+    {
+        _branched |= command.HasValue;
+        var inputs = _commands!.Inputs;
+        if (_next < inputs.Length && inputs[_next].Tick == Game.Tick + 1)
+        {
+            command ??= inputs[_next].Input;
+            _next++;
+        }
+        LastCommand = command.GetValueOrDefault();
+        bool stepped = ((CommandGame)Game).StepValidated(LastCommand);
+        if (stepped && !_branched) RememberCheckpoint();
+        return stepped;
+    }
 
     public JsonObject Snapshot()
     {
@@ -54,7 +110,7 @@ public sealed class GameSession
         return new JsonObject
         {
             ["tick"] = Game.Tick,
-            ["input"] = TraceData.Name(LastInput),
+            ["input"] = _commands != null ? LastCommand.ToJson() : JsonValue.Create(TraceData.Name(LastInput)),
             ["state"] = Game.State,
             ["completed"] = Game.IsComplete,
             ["events"] = events
@@ -64,22 +120,40 @@ public sealed class GameSession
     public static GameSession Verify(Game game, string trace)
     {
         var data = TraceData.Parse(trace);
+        return VerifyFrames(game, data, tick => data["frames"]![tick]!.AsObject());
+    }
+
+    public static GameSession Verify(Game game, TraceArchive trace) => VerifyFrames(game, trace.Summary, trace.Frame);
+
+    private static GameSession VerifyFrames(Game game, JsonObject data, Func<int, JsonObject> frameAt)
+    {
         if (data["scenario"]!.GetValue<string>() != game.Title)
             throw new InvalidDataException($"Replay is for a different game. Expected '{game.Title}'.");
-        var frames = data["frames"]!.AsArray();
+        if (data["format"]!.GetValue<string>() != TraceData.FormatFor(game))
+            throw new InvalidDataException($"Wrong input format for '{game.Title}'.");
+        int last = data["tick"]!.GetValue<int>();
         var inputs = new List<ScheduledInput<GameInput>>();
-        for (int i = 1; i < frames.Count; i++)
+        var commands = new List<ScheduledInput<PlayerCommand>>();
+        for (int i = 1; i <= last; i++)
         {
-            var input = TraceData.Input(frames[i]!["input"]);
-            if (input != GameInput.None) inputs.Add(new(i, input));
+            var value = frameAt(i)["input"];
+            if (game is CommandGame)
+            {
+                var command = PlayerCommand.Parse(value);
+                if (command != default) commands.Add(new(i, command));
+            }
+            else
+            {
+                var input = TraceData.Input(value);
+                if (input != GameInput.None) inputs.Add(new(i, input));
+            }
         }
-        var session = new GameSession(game, data["seed"]!.GetValue<int>(), new(inputs.ToArray()))
+        var session = new GameSession(game, data["seed"]!.GetValue<int>(),
+            game is CommandGame ? null : new(inputs.ToArray()),
+            game is CommandGame ? new(commands.ToArray()) : null) { LastTick = last };
+        for (int i = 0; i <= last; i++)
         {
-            LastTick = frames.Count - 1
-        };
-        foreach (var frame in frames)
-        {
-            if (!JsonNode.DeepEquals(frame, session.Snapshot()))
+            if (!JsonNode.DeepEquals(frameAt(i), session.Snapshot()))
                 throw new InvalidDataException($"Replay disagrees with game state or events at tick {game.Tick}.");
             if (game.Tick < session.LastTick && !session.Step())
                 throw new InvalidDataException($"Replay continued after completion at tick {game.Tick}.");

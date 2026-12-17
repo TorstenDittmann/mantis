@@ -1,0 +1,179 @@
+using Mantis.Rendering;
+using System.Numerics;
+using Xunit;
+
+namespace Mantis.Tests;
+
+public class HudTests
+{
+    [Fact]
+    public void FontCoversPrintableAsciiAndAgreesWithMultilineMeasurement()
+    {
+        static List<(int X, int Y, int H)> Runs(string text)
+        {
+            var strokes = new List<(int, int, int)>();
+            PixelFont.Runs(text, (x, y, height) => strokes.Add((x, y, height)));
+            return strokes;
+        }
+
+        for (char c = '!'; c <= '~'; c++)
+        {
+            var strokes = Runs(c.ToString());
+            Assert.NotEmpty(strokes);
+            foreach (var (x, y, height) in strokes)
+            {
+                Assert.InRange(x, 0, 4);
+                Assert.InRange(y, 0, 6);
+                Assert.InRange(height, 1, 7 - y);
+            }
+        }
+        Assert.Equal(Runs("T-1"), Runs("t-1"));
+        Assert.Equal(Runs("?"), Runs("☃"));
+        Assert.Empty(Runs(" "));
+        Assert.Equal(Vector2.Zero, PixelFont.Measure(""));
+        Assert.Equal(new Vector2(22, 32), PixelFont.Measure("A\r\nXX", 2));
+        var lines = Runs("A\r\nXX");
+        Assert.Equal(10, lines.Max(p => p.X));
+        Assert.Equal(16, lines.Max(p => p.Y + p.H));
+    }
+
+    [Theory]
+    [InlineData(2, 360, 180)]
+    [InlineData(1, 320, 320)]
+    [InlineData(.5f, 320, 640)]
+    public void CanvasFillsTheViewportWithTopLeftCoordinatesAndSquarePixels(float aspect, float w, float h)
+    {
+        var hud = new Hud();
+        hud.Begin(aspect);
+        Assert.Equal(w, hud.Width);
+        Assert.Equal(h, hud.Height);
+        Assert.Equal(new Vector2(w / 2, h / 4), hud.Point(new(.5f, .25f)));
+        hud.Fill(new(-2, -2, w + 3, h + 9), Vector4.One);
+        hud.Fill(new(w, 0, 4, 4), Vector4.One);
+        hud.Fill(new(0, 0, 2, 2), Vector4.Zero);
+        var model = Assert.Single(Batch(hud).Instances).Model;
+        Assert.Equal(new Vector3(-1, 1, 0), Vector3.Transform(Vector3.Zero, model));
+        Assert.Equal(new Vector3(1, -1, 0), Vector3.Transform(new Vector3(1, 1, 0), model));
+    }
+
+    [Fact]
+    public void TextAnchorsEachLineIndependentlyAndUsesUniformScale()
+    {
+        var hud = new Hud(128, 128);
+        hud.Text(64, 3, "XX\nX", Vector4.One, 2, TextAlign.Center);
+        var lines = Batch(hud).Instances.Select(i => i.Model).ToArray();
+        Assert.Equal(53, (lines[0].M41 + 1) * 64);
+        Assert.Equal(59, (lines[^1].M41 + 1) * 64 - 8);
+        Assert.Equal(35, (1 - lines[^1].M42 - lines[^1].M22) * 64);
+        Assert.All(lines, m => Assert.Equal(2, m.M11 * 64));
+        hud.Begin(1);
+        hud.Text(80, 0, "H", Vector4.One, 2, TextAlign.Right);
+        var last = Batch(hud).Instances[^1].Model;
+        Assert.Equal(80, (last.M41 + last.M11 + 1) * 64);
+    }
+
+    [Fact]
+    public void OverlayIgnoresCameraAndReusesUnchangedDataWithoutMutatingPublishedFrames()
+    {
+        var uv = new Vector2(.5f, .125f);
+        var hud = new Hud(100, 100, uv);
+        var scene = new Scene { ViewProjection = default, Lighting = new Lighting() };
+        scene.Add(Geometry.Cube, Matrix4x4.Identity, Vector4.One);
+        hud.AppendTo(scene);
+        Assert.Single(scene.Batches);
+        hud.Meter(new(10, 20, 80, 4), .25f, Vector4.UnitW, Vector4.One);
+        hud.AppendTo(scene);
+        var first = scene.Batches[1];
+        Assert.Equal(RenderPass.Both, scene.Batches[0].Passes);
+        Assert.Equal(RenderPass.Overlay, first.Passes);
+        Assert.Equal(default, scene.ViewProjection);
+        Assert.All(first.Mesh.Vertices, v => { Assert.Equal(uv, v.UV); Assert.Equal(Vector3.Zero, v.Normal); });
+        Assert.Equal(2, first.Instances.Length);
+        Assert.Equal(.4f, first.Instances[1].Model.M11, 6);
+        hud.Begin(1);
+        hud.Meter(new(10, 20, 80, 4), .25f, Vector4.UnitW, Vector4.One);
+        var second = Batch(hud);
+        Assert.Same(first.Mesh, second.Mesh);
+        Assert.Same(first.Instances, second.Instances);
+        hud.Begin(1);
+        hud.Meter(new(10, 20, 80, 4), 3, Vector4.UnitW, Vector4.One);
+        var changed = Batch(hud);
+        Assert.NotSame(first.Instances, changed.Instances);
+        Assert.Equal(1.6f, changed.Instances[1].Model.M11, 6);
+        Assert.Equal(.4f, first.Instances[1].Model.M11, 6);
+        hud.Begin(1);
+        hud.Meter(new(10, 20, 80, 4), -1, Vector4.UnitW, Vector4.One);
+        Assert.Single(Batch(hud).Instances);
+    }
+
+    [Fact]
+    public void FocusWrapsSkipsDisabledRowsAndHandlesAnEmptyMenu()
+    {
+        var rows = new MenuItem[] { new("Start"), new("Load", false), new("Back") };
+        var menu = new Menu(rows);
+        rows[0] = new("Changed");
+        Assert.Equal("Start", menu[0].Label);
+        Assert.Equal(0, menu.Focus);
+        Assert.Null(menu.Handle(MenuAction.Previous));
+        Assert.Equal(2, menu.Handle(MenuAction.Confirm));
+        menu.Handle(MenuAction.Next);
+        Assert.Equal(0, menu.Focus);
+        Assert.False(menu.TryFocus(1));
+        Assert.False(menu.TryFocus(9));
+        menu.SetEnabled(0, false);
+        Assert.Equal(2, menu.Focus);
+        menu.SetEnabled(2, false);
+        Assert.Equal(-1, menu.Focus);
+        Assert.Null(menu.Handle(MenuAction.Confirm));
+        menu.SetEnabled(1, true);
+        Assert.Equal(1, menu.Focus);
+        Assert.Null(new Menu().Handle(MenuAction.Confirm));
+    }
+
+    [Fact]
+    public void PointerAndDrawAgreeOnFocusBoundsAndAutoFitLabels()
+    {
+        var menu = new Menu(new("A"), new("Disabled", false), new("A very long label"));
+        var bounds = new HudRect(5, 20, 70, 60);
+        Assert.False(menu.TryFocusAt(bounds, new(75, 45)));
+        Assert.False(menu.TryFocusAt(bounds, new(5, 80)));
+        Assert.False(menu.TryFocusAt(bounds, new(5, 40)));
+        Assert.True(menu.TryFocusAt(bounds, new(5, 60)));
+        Assert.Equal(2, menu.Focus);
+        var hud = new Hud(100, 100);
+        menu.Draw(hud, bounds, Vector4.UnitW, Vector4.One, new(.5f, .5f, .5f, 1), 3);
+        var instances = Batch(hud).Instances;
+        Assert.Equal(2, menu.Focus);
+        var focused = Assert.Single(instances, i => i.Color == Vector4.One);
+        Assert.Equal(60, (1 - focused.Model.M42) * 50, 4);
+        Assert.Equal(20, -focused.Model.M22 * 50, 4);
+        Assert.Contains(instances, i => i.Color.W == .4f);
+        Assert.All(instances, i =>
+        {
+            Assert.InRange((i.Model.M41 + 1) * 50, 4.999f, 75);
+            Assert.InRange((i.Model.M41 + i.Model.M11 + 1) * 50, 5, 75.001f);
+        });
+    }
+
+    [Fact]
+    public void InvalidDimensionsAndMalformedLabelsFailBeforeRendering()
+    {
+        var hud = new Hud();
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Hud(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Hud(whiteUv: new(float.NaN, 1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => hud.Begin(float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => hud.Begin(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => hud.Text(0, 0, "text", Vector4.One, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => hud.Fill(new(0, 0, -1, 2), Vector4.One));
+        Assert.Throws<ArgumentOutOfRangeException>(() => hud.Meter(default, float.NaN, default, default));
+        Assert.Throws<ArgumentException>(() => new Menu(new MenuItem("A\nB")));
+        Assert.Throws<ArgumentException>(() => new Menu(new MenuItem(" ")));
+    }
+
+    private static Batch Batch(Hud hud)
+    {
+        var scene = new Scene();
+        hud.AppendTo(scene);
+        return Assert.Single(scene.Batches);
+    }
+}

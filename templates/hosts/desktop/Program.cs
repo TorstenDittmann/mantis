@@ -56,28 +56,44 @@ try
     {
         path = Path.GetFullPath(Take("--out") ?? throw new ArgumentException("Expected --out DIR."));
         if (Path.Exists(path)) throw new ArgumentException("Choose a new directory for --out.");
-        stride = Number("--stride", 1, 1, TraceData.MaxTick);
-        until = Number("--until", -1, 0, TraceData.MaxTick);
+        stride = Number("--stride", 1, 1, TraceArchive.MaxTick);
+        until = Number("--until", -1, 0, TraceArchive.MaxTick);
     }
 
     string? from = Take("--from");
     if (from != null && options.ContainsKey("--seed"))
         throw new ArgumentException("--from already supplies the seed.");
     int seed = Number("--seed", 0, int.MinValue, int.MaxValue);
-    int tick = Number("--tick", -1, 0, TraceData.MaxTick);
+    int tick = Number("--tick", -1, 0, TraceArchive.MaxTick);
     if (options.Count != 0)
         throw new ArgumentException($"Unsupported option '{options.First().Key}' for {mode}.");
 
-    var game = new ProjectGame();
+    Mantis.Game.Game game = new ProjectGame();
     if (game.Cinematic) is3D = true;
+    if (mode == "play" && !game.Cinematic && from == null && tick < 0 && game is IProfileGame player)
+    {
+        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
+            Environment.SpecialFolderOption.Create);
+        if (string.IsNullOrEmpty(local)) throw new IOException("No local profile directory is available.");
+        player.Profile.OpenFiles(Path.Combine(local, "Mantis", "Profiles"));
+    }
     GameSession session;
     string? runId = null;
     if (from != null)
     {
-        string trace = File.ReadAllText(from);
-        session = GameSession.Verify(game, trace);
-        using var document = JsonDocument.Parse(trace);
-        runId = document.RootElement.GetProperty("runId").GetString();
+        if (Directory.Exists(from))
+        {
+            var archive = new TraceArchive(from);
+            session = GameSession.Verify(game, archive);
+            runId = archive.Summary["runId"]!.GetValue<string>();
+        }
+        else
+        {
+            string trace = File.ReadAllText(from);
+            session = GameSession.Verify(game, trace);
+            using var document = JsonDocument.Parse(trace);
+            runId = document.RootElement.GetProperty("runId").GetString();
+        }
         if (tick > session.LastTick)
             throw new ArgumentException($"Trace ends at tick {session.LastTick}.");
     }
@@ -88,7 +104,7 @@ try
         throw new ArgumentException($"Game ended at tick {game.Tick}, before requested tick {tick}.");
 
     using var host = new SdlHost(width, height, mode != "play", game.Title);
-    using var audio = mode == "play" ? new SdlAudio(SoundClip.SampleRate) : null;
+    using var audio = mode == "play" ? new SdlAudio(SoundClip.SampleRate, AudioPlayer.VoiceLimit) : null;
     void Draw(string? png = null) => host.Draw(game.Draw(is3D, (float)width / height, yaw), png);
     bool follow = game.Cinematic || from != null || mode != "play";
     if (mode == "sequence")
@@ -135,28 +151,44 @@ try
 
     void Play(SdlAudio sound)
     {
+        var effects = new AudioPlayer(sound.Start, sound.Update);
         var pending = new Queue<GameInput>();
+        var controls = !game.Cinematic && session.Game is CommandGame ? new LiveControls() : null;
         var clock = new FixedClock(ProjectGame.TicksPerSecond);
         var timer = Stopwatch.StartNew();
         var previous = timer.Elapsed;
         while (true)
         {
-            foreach (string key in host.Poll())
+            foreach (var input in host.PollInputs(controls != null))
             {
-                if (game.Cinematic && key is not ("escape" or "quit")) continue;
+                string key = input.Name;
+                if (input.Value != 0 && key is "escape" or "quit") return;
+                if (game.Cinematic) continue;
+                if (input.Value != 0 && key == "m")
+                {
+                    sound.ToggleMute();
+                    continue;
+                }
+                if (input.Value != 0 && (key == "p" || key == (controls == null ? "r" : "backspace")))
+                {
+                    sound.Stop();
+                    pending.Clear();
+                    controls?.Reset();
+                    if (key == "p" && game is IProfileGame profiled) profiled.Profile.Close();
+                    session.Seek(0);
+                    follow = key == "p";
+                    continue;
+                }
+                if (controls != null)
+                {
+                    if (controls.Handle(input)) follow = false;
+                    continue;
+                }
                 switch (key)
                 {
-                    case "escape" or "quit": return;
                     case "tab" or "v": is3D = !is3D; break;
                     case "q": yaw -= MathF.PI / 12; break;
                     case "e": yaw += MathF.PI / 12; break;
-                    case "m": sound.ToggleMute(); break;
-                    case "r" or "p":
-                        sound.Stop();
-                        pending.Clear();
-                        session.Seek(0);
-                        follow = key == "p";
-                        break;
                     default:
                         var action = key switch
                         {
@@ -187,11 +219,11 @@ try
                 }
                 if (game.IsComplete) break;
                 if (follow && from != null && game.Tick >= session.LastTick) break;
-                pending.TryDequeue(out var action);
-                if (!session.Step(follow ? null : action)) break;
-                foreach (var item in game.Events)
-                    if (game.SoundFor(item) is { } clip)
-                        sound.Play(clip.Samples);
+                bool advanced = follow ? session.Step()
+                    : controls != null ? session.StepCommand(controls.Consume())
+                    : session.Step(pending.TryDequeue(out var action) ? action : GameInput.None);
+                if (!advanced) break;
+                effects.Advance(game);
             }
             Draw();
         }
@@ -249,5 +281,101 @@ static void Capture(string path, string receipt, Action<string> draw)
     {
         File.Delete(temp);
         File.Delete(temp + ".json");
+    }
+}
+
+// Events can arrive between simulation ticks. Keep each physical source down
+// independently so releasing Ctrl while C is held doesn't release crouch.
+internal sealed class LiveControls
+{
+    private readonly HashSet<string> _down = [];
+    private PlayerButtons _held, _pressed, _released;
+    private double _mouseX, _mouseY, _leftX, _leftY, _rightX, _rightY;
+
+    private static PlayerButtons Button(string key) => key switch
+    {
+        "space" or "pad.South" => PlayerButtons.Jump,
+        "lshift" or "rshift" or "pad.LeftStick" => PlayerButtons.Sprint,
+        "c" or "lctrl" or "rctrl" or "pad.East" => PlayerButtons.Crouch,
+        "z" or "pad.RightStick" => PlayerButtons.Prone,
+        "mouse.right" or "pad.LeftTrigger" => PlayerButtons.Aim,
+        "mouse.left" or "pad.RightTrigger" => PlayerButtons.Fire,
+        "f" or "pad.North" => PlayerButtons.Interact,
+        "r" or "pad.West" => PlayerButtons.Reload,
+        "v" or "pad.DPadUp" => PlayerButtons.Vault,
+        "x" or "pad.DPadDown" => PlayerButtons.Use,
+        "pause" or "pad.Start" => PlayerButtons.Pause,
+        "tab" or "pad.Back" => PlayerButtons.Inventory,
+        _ => PlayerButtons.None
+    };
+
+    public void Reset()
+    {
+        _down.Clear();
+        _held = _pressed = _released = 0;
+        _mouseX = _mouseY = _leftX = _leftY = _rightX = _rightY = 0;
+    }
+
+    // Only intentional input takes over a replay. Releases, focus changes,
+    // device removal and stick drift inside the dead zone don't interrupt it.
+    public bool Handle(SdlInput input)
+    {
+        string key = input.Name;
+        double value = input.Value;
+        switch (key)
+        {
+            case "blur":
+                var released = _released | _held;
+                Reset();
+                _released = released;
+                return false;
+            case "disconnected":
+                _down.RemoveWhere(k => k.StartsWith("pad.", StringComparison.Ordinal));
+                _leftX = _leftY = _rightX = _rightY = 0;
+                ButtonsChanged();
+                return false;
+            case "motion":
+                _mouseX += value;
+                _mouseY += input.Y;
+                return value != 0 || input.Y != 0;
+            case "pad.LeftX": return (_leftX = Stick(value)) != 0;
+            case "pad.LeftY": return (_leftY = Stick(value)) != 0;
+            case "pad.RightX": return (_rightX = Stick(value)) != 0;
+            case "pad.RightY": return (_rightY = Stick(value)) != 0;
+        }
+        if (Button(key) == 0 && key is not ("w" or "a" or "s" or "d" or "up" or "left" or "down" or "right"
+            or "q" or "e" or "pad.LeftShoulder" or "pad.RightShoulder")) return false;
+        bool down = value >= .5;
+        if (down ? !_down.Add(key) : !_down.Remove(key)) return false;
+        ButtonsChanged();
+        return down;
+    }
+
+    private static double Stick(double value) => Math.CopySign(
+        Math.Clamp((Math.Abs(value) - .18) / .82, 0, 1), value);
+
+    private void ButtonsChanged()
+    {
+        PlayerButtons next = 0;
+        foreach (string key in _down) next |= Button(key);
+        _pressed |= next & ~_held;
+        _released |= _held & ~next;
+        _held = next;
+    }
+
+    private int Axis(string key, string alternate) => _down.Contains(key) || _down.Contains(alternate) ? 1 : 0;
+
+    public PlayerCommand Consume()
+    {
+        var command = new PlayerCommand(
+            Math.Clamp(Axis("d", "right") - Axis("a", "left") + _leftX, -1, 1),
+            Math.Clamp(Axis("w", "up") - Axis("s", "down") - _leftY, -1, 1),
+            .002 * _mouseX + .05 * _rightX, -.002 * _mouseY - .05 * _rightY,
+            Axis("e", "pad.RightShoulder") - Axis("q", "pad.LeftShoulder"),
+            _held, _pressed, _released);
+        // Continuous input survives all catch-up ticks. Motion and edges don't.
+        _mouseX = _mouseY = 0;
+        _pressed = _released = 0;
+        return command;
     }
 }

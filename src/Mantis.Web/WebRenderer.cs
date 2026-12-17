@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.JavaScript;
 using Mantis.Rendering;
 
@@ -29,6 +30,17 @@ internal sealed partial class WebRenderer
         if (_draws.Length < capacity)
             _draws = new int[capacity];
 
+        // Reserve all survivors before recycling slots. A new batch early in the draw
+        // order must never overwrite data still needed by a later draw.
+        foreach (var (mesh, instances) in scene.Batches)
+        {
+            if (instances.Length == 0 || mesh.Indices.Length == 0) continue;
+            _meshes.Keep(mesh);
+            _instances.Keep(instances);
+        }
+        _meshes.Recycle();
+        _instances.Recycle();
+
         foreach (var batch in scene.Batches)
         {
             var (mesh, instances) = batch;
@@ -53,6 +65,15 @@ internal sealed partial class WebRenderer
             _draws[count++] = (int)batch.Passes;
         }
 
+        var meshes = _meshes.Retired;
+        var groups = _instances.Retired;
+        if (!meshes.IsEmpty || !groups.IsEmpty)
+        {
+            fixed (int* meshIds = meshes)
+            fixed (int* groupIds = groups)
+                Retire((int)meshIds, meshes.Length, (int)groupIds, groups.Length);
+        }
+
         var vp = scene.ViewProjection;
         var clear = scene.ClearColor;
         var lighting = scene.Lighting.GetValueOrDefault();
@@ -63,31 +84,48 @@ internal sealed partial class WebRenderer
         _instances.EndFrame();
     }
 
-    // Reuse buffer slots when a batch disappears. Storage is bounded by the
-    // largest pair of consecutive frames, regardless of the length of a run.
+    // Reuse newly vacated slots first. Retire the GPU resources of any unused
+    // slots immediately, preserving only their integer IDs for future frames.
     private sealed class Slots<T> where T : class
     {
         private Dictionary<T, int> _previous = new(ReferenceEqualityComparer.Instance);
         private Dictionary<T, int> _current = new(ReferenceEqualityComparer.Instance);
-        private readonly Stack<int> _available = new();
+        private readonly List<int> _available = [];
+        private int _free;
         private int _next;
+
+        public void Keep(T data)
+        {
+            if (_previous.Remove(data, out int id)) _current.Add(data, id);
+        }
+
+        public void Recycle()
+        {
+            _free = _available.Count;
+            _available.AddRange(_previous.Values);
+            _previous.Clear();
+        }
+
+        public ReadOnlySpan<int> Retired => _free >= _available.Count
+            ? [] : CollectionsMarshal.AsSpan(_available)[_free..];
 
         public bool NeedsUpload(T data, out int id)
         {
             if (_current.TryGetValue(data, out id))
                 return false;
-            bool changed = !_previous.Remove(data, out id);
-            if (changed && !_available.TryPop(out id))
+            if (_available.Count == 0)
                 id = _next++;
+            else
+            {
+                id = _available[^1];
+                _available.RemoveAt(_available.Count - 1);
+            }
             _current.Add(data, id);
-            return changed;
+            return true;
         }
 
         public void EndFrame()
         {
-            foreach (var id in _previous.Values)
-                _available.Push(id);
-            _previous.Clear();
             (_current, _previous) = (_previous, _current);
         }
     }
@@ -100,6 +138,9 @@ internal sealed partial class WebRenderer
 
     [JSImport("setInstances", "renderer")]
     private static partial void SetInstances(int id, int data, int count);
+
+    [JSImport("retire", "renderer")]
+    private static partial void Retire(int meshIds, int meshCount, int groupIds, int groupCount);
 
     [JSImport("submit", "renderer")]
     private static partial void Submit(int viewProjection, int clear, int draws, int count, int lighting);

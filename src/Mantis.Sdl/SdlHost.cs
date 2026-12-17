@@ -72,14 +72,7 @@ public sealed partial class SdlHost : IDisposable
 
     public IEnumerable<string> Poll()
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        while (PollEvent(out var e))
-        {
-            if ((EventType)e.Type is EventType.Quit or EventType.WindowCloseRequested)
-                yield return "quit";
-            else if ((EventType)e.Type == EventType.KeyDown && !e.Key.Repeat)
-                yield return e.Key.Key.ToString().ToLowerInvariant();
-        }
+        foreach (var input in PollInputs(false)) yield return input.Name;
     }
 
     public void Draw(Scene scene, string? pngPath = null)
@@ -94,8 +87,10 @@ public sealed partial class SdlHost : IDisposable
         try
         {
             Upload(commands, scene);
-            if (scene.Lighting.HasValue) Render(commands, scene, shadow: true);
-            Render(commands, scene, shadow: false);
+            if (scene.Lighting.HasValue) Render(commands, scene, RenderPass.Shadow);
+            Render(commands, scene, RenderPass.Color);
+            if (scene.Batches.Exists(static b => (b.Passes & RenderPass.Overlay) != 0))
+                Render(commands, scene, RenderPass.Overlay);
             if (pngPath is not null)
             {
                 var pass = Require(BeginGPUCopyPass(commands));
@@ -138,16 +133,17 @@ public sealed partial class SdlHost : IDisposable
         PushGPUVertexUniformData(commands, 0, bytes, (uint)bytes.Length);
     }
 
-    private void Render(nint commands, Scene scene, bool shadow)
+    private void Render(nint commands, Scene scene, RenderPass required)
     {
-        bool lit = scene.Lighting.HasValue;
+        bool shadow = required == RenderPass.Shadow, overlay = required == RenderPass.Overlay;
+        bool lit = !overlay && scene.Lighting.HasValue;
         bool resolve = lit && !shadow && _multisampleColor != 0;
         var background = scene.ClearColor;
         ReadOnlySpan<GPUColorTargetInfo> colors = [new()
         {
             Texture = resolve ? _multisampleColor : _color,
             ResolveTexture = resolve ? _color : 0,
-            LoadOp = GPULoadOp.Clear,
+            LoadOp = overlay ? GPULoadOp.Load : GPULoadOp.Clear,
             StoreOp = resolve ? GPUStoreOp.Resolve : GPUStoreOp.Store,
             ClearColor = new FColor { R = background.X, G = background.Y, B = background.Z, A = background.W }
         }];
@@ -176,10 +172,9 @@ public sealed partial class SdlHost : IDisposable
                 BindGPUFragmentSamplers(pass, 0, textures, lit ? 2u : 1u);
             }
             var uniforms = new LitUniforms { Camera = scene.ViewProjection, Lighting = scene.Lighting.GetValueOrDefault() };
-            if (!lit) Push(commands, uniforms.Camera);
+            if (!lit) Push(commands, overlay ? Matrix4x4.Identity : uniforms.Camera);
             Surface? previous = null;
             Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[2];
-            var required = shadow ? RenderPass.Shadow : RenderPass.Color;
             foreach (var batch in scene.Batches)
             {
                 if ((batch.Passes & required) == 0) continue;
@@ -248,6 +243,7 @@ public sealed partial class SdlHost : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        ReleaseInput();
         if (_device != 0)
         {
             WaitForGPUIdle(_device);

@@ -16,6 +16,8 @@ internal sealed class AgentTools
         _tools = SchemaFor(project);
         if (project)
         {
+            _tools["run"].Fields["until"] = new("integer", "Last tick. Up to 36000 or 216000 with segmented recording.");
+            _tools["run"].Fields.Add("segmented", new("boolean", "Write an indexed directory for long runs. For native review and inspection only."));
             _tools["run"].Fields.Add("expect", new("string", "Expected field at the stop tick, e.g. mission.extracted=true."));
             _tools["run"].Fields.Add("noBuild", new("boolean", "Reuse the last headless build. Omit after any edits."));
             _tools["benchmark"] = new("Measure the selected project's headless replay and verify its final state.", new());
@@ -146,11 +148,12 @@ internal sealed class AgentTools
         var command = new List<string> { name };
         string id = Guid.NewGuid().ToString("N");
         string? pending = null;
+        bool segmented = project && name == "run" && args["segmented"]?.GetValue<bool>() == true;
         switch (name)
         {
             case "run":
                 pending = Artifact("runs", id, ".tmp");
-                command.AddRange(["--json", "--save", pending]);
+                command.AddRange(["--json", segmented ? "--segments" : "--save", pending]);
                 Option("until");
                 Option(project ? "seed" : "delay");
                 Option("stop");
@@ -224,13 +227,21 @@ internal sealed class AgentTools
             throw new ArgumentException(diagnostics.Length > 0 ? diagnostics : $"{name} failed.");
         var data = JsonNode.Parse(output.ToString())!.AsObject();
         if (pending is not null && data["runId"] is { } runId)
-            File.Move(pending, Artifact("runs", runId.ToString(), ".json"));
+        {
+            if (segmented) Directory.Move(pending, Artifact("runs", runId.ToString(), ".segments"));
+            else File.Move(pending, Artifact("runs", runId.ToString(), ".json"));
+        }
         if (name == "capture" && status == 0) data["captureId"] = id;
         if (name == "export_web" && status == 0) data["webId"] = id;
         if (diagnostics.Length > 0) data["diagnostics"] = diagnostics;
         return (data, status != 0 && name != "compare");
 
-        string Trace(string key) => Artifact("runs", args[key]!.ToString(), ".json");
+        string Trace(string key)
+        {
+            string run = args[key]!.ToString();
+            string file = Artifact("runs", run, ".json");
+            return project && !File.Exists(file) ? Artifact("runs", run, ".segments") : file;
+        }
 
         void Option(string key)
         {
@@ -261,8 +272,9 @@ internal sealed class AgentTools
         if (!relative.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || Path.IsPathRooted(relative))
             throw new ArgumentException("Expected a workspace-relative JSON input file.");
         string file = CheckedPath(relative.Split('/', '\\'));
-        if (new FileInfo(file).Length > 4 * 1024 * 1024)
-            throw new ArgumentException("Replay exceeds 4 MiB.");
+        int limit = project ? 64 : 4;
+        if (new FileInfo(file).Length > limit * 1024 * 1024)
+            throw new ArgumentException($"Replay exceeds {limit} MiB.");
         return file;
     }
 

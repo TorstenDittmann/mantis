@@ -89,11 +89,11 @@ function cinematic(game, anchor, paused, yaw, software) {
 }
 
 function setupAudio(runtime) {
-    const button = $('#mute'), voices = new Set();
+    const button = $('#mute'), voices = new Map();
     let context, muted = false;
 
     function stop() {
-        for (const source of voices) source.stop();
+        for (const voice of voices.values()) voice.source.stop();
         voices.clear();
     }
     function disable() {
@@ -108,22 +108,49 @@ function setupAudio(runtime) {
             if (context.state === 'suspended') context.resume().catch(disable);
         } catch { disable(); }
     }
-    function play(data, length, rate) {
-        if (!context || muted || document.hidden || !length || voices.size >= 16) return;
+    function play(slot, data, length, rate, left, right) {
+        if (!context || muted || document.hidden || !length) return false;
         try {
+            voices.get(slot)?.source.stop();
             const buffer = context.createBuffer(1, length, rate);
             // The PCM array is pinned only for this synchronous call.
             const start = data >>> 2;
             buffer.getChannelData(0).set(runtime.localHeapViewF32().subarray(start, start + length));
             const source = context.createBufferSource();
             source.buffer = buffer;
-            source.connect(context.destination);
-            source.onended = () => voices.delete(source);
+            // Both hosts use the same C# listener transform and gain law.
+            const l = context.createGain(), r = context.createGain();
+            l.gain.value = left;
+            r.gain.value = right;
+            const pair = context.createChannelMerger(2);
+            source.connect(l).connect(pair, 0, 0);
+            source.connect(r).connect(pair, 0, 1);
+            pair.connect(context.destination);
+            source.onended = () => {
+                // A replaced voice can finish after its successor starts.
+                if (voices.get(slot)?.source === source) voices.delete(slot);
+                source.disconnect();
+                l.disconnect();
+                r.disconnect();
+                pair.disconnect();
+            };
             source.start();
-            voices.add(source);
-        } catch { disable(); }
+            voices.set(slot, { source, l, r, left, right });
+            return true;
+        } catch { disable(); return false; }
     }
-    runtime.setModuleImports('audio', { play });
+    function update(slot, left, right) {
+        const voice = voices.get(slot);
+        if (!voice) return false;
+        if (voice.left !== left || voice.right !== right) {
+            voice.l.gain.setTargetAtTime(left, context.currentTime, .005);
+            voice.r.gain.setTargetAtTime(right, context.currentTime, .005);
+            voice.left = left;
+            voice.right = right;
+        }
+        return true;
+    }
+    runtime.setModuleImports('audio', { play, update });
     if (typeof AudioContext !== 'function') return;
 
     function toggle(event) {
@@ -158,7 +185,13 @@ async function start() {
     const game = Mantis.Web.Program;
     // Project games export their seed. The original room takes a gate delay.
     const setting = game.Seed ? number('seed', 0, -2147483648, 2147483647) : number('delay', 0, 1, 1000000);
-    const last = game.Configure(setting, trace ?? '');
+    const standalone = !trace && !params.has('tick') && params.get('replay') !== '1';
+    runtime.setModuleImports('profiles', {
+        read: key => localStorage.getItem(key),
+        write: (key, value) => localStorage.setItem(key, value)
+    });
+    const last = standalone && game.ConfigureLive
+        ? game.ConfigureLive(setting) : game.Configure(setting, trace ?? '');
     if (game.Seed) {
         const seed = game.Seed();
         if (params.has('seed') && seed !== setting)
@@ -168,7 +201,8 @@ async function start() {
 
     const film = game.Cinematic?.() ?? false;
     const paused = film && params.has('tick');
-    const stats = createRenderer(canvas, runtime, film, paused);
+    const commands = !film && !!game.Commands?.();
+    const stats = createRenderer(canvas, runtime, { cinematic: film, paused, commands });
     canvas.onwebglcontextlost = e => {
         e.preventDefault();
         fail(new Error('Graphics context lost. Refresh to resume.'));
@@ -178,14 +212,19 @@ async function start() {
     const yaw = number('yaw', 0, -10000, 10000, false);
     document.title = film ? title : title + ' · Mantis';
     if (film) cinematic(game, anchor, paused, yaw, stats.software);
-    else play(game, runtime, trace, anchor, last, yaw, title);
+    else {
+        const controls = commands ? await import('./commands.js') : null;
+        play(game, runtime, trace, anchor, last, yaw, title, controls);
+    }
     document.body.dataset.ready = 'true';
     performance.mark('mantis-ready');
     console.info('Mantis', { trace: params.get('trace'), runtime: config.mainAssemblyName, stats });
 }
 
-function play(game, runtime, trace, anchor, last, yaw, title) {
+function play(game, runtime, trace, anchor, last, yaw, title, controls) {
     const action = game.ActionLabel();
+    const switchable = game.SupportsViewSwitch?.() ?? true;
+    $('.views').hidden = !switchable;
     $('h1').textContent = title;
     $('#action').textContent = action;
     $('[data-input=use]').textContent = action;
@@ -200,16 +239,37 @@ function play(game, runtime, trace, anchor, last, yaw, title) {
     let previous = 0, remainder = 0, drag = null;
     const actions = [];
     seek.max = end;
+    const commands = controls?.bindCommands(canvas, game, {
+        active: () => live && playing,
+        playing: () => playing,
+        pause: togglePlay,
+        restart: () => rewind(0, true, true),
+        step, view: changeView,
+        activate() {
+            if (completed) return false;
+            if (!live || !playing) takeControl();
+            else if (document.activeElement !== canvas) canvas.focus({ preventScroll: true });
+            return true;
+        }
+    });
+    if (commands) {
+        document.body.classList.add('commands');
+        canvas.setAttribute('aria-label', title + '. WASD to move, click to look, Escape to release.');
+        $('#keys').hidden = $('#step').hidden = false;
+        $('#full').title = 'Fullscreen';
+    }
 
     function update() {
         dirty = true;
         completed = game.Completed();
         if (completed || (!live && tick === end)) playing = false;
         document.body.classList.toggle('live', live);
-        canvas.classList.toggle('orbit', is3D);
+        if (!playing) commands?.clear();
+        canvas.classList.toggle('orbit', is3D && !commands);
+        $('#step').disabled = completed || (!live && tick === end);
         $('#flat').setAttribute('aria-pressed', !is3D);
         $('#depth').setAttribute('aria-pressed', is3D);
-        $('.camera').hidden = $('#orbit-hint').hidden = !is3D;
+        $('.camera').hidden = $('#orbit-hint').hidden = !is3D || !!commands;
         $('#check').textContent = trace && !live ? '✓ Matches trace' : '';
         const text = playing ? 'Pause' : 'Play';
         $('#play').title = text;
@@ -227,7 +287,9 @@ function play(game, runtime, trace, anchor, last, yaw, title) {
     }
 
     function rewind(target, asPlayer, resume) {
+        commands?.clear(true);
         stopSounds?.();
+        if (!asPlayer) game.CloseProfile?.();
         live = asPlayer;
         playing = resume;
         actions.length = 0;
@@ -240,6 +302,14 @@ function play(game, runtime, trace, anchor, last, yaw, title) {
         if (completed || (!live && tick === end)) return rewind(0, live, true);
         playing = !playing;
         previous = 0;
+        update();
+    }
+
+    function step() {
+        if (completed || (!live && tick === end)) return;
+        playing = false;
+        previous = remainder = 0;
+        tick = live ? commands.advance(1) : game.Advance(1, -1);
         update();
     }
 
@@ -259,6 +329,7 @@ function play(game, runtime, trace, anchor, last, yaw, title) {
     }
 
     function changeView(value) {
+        if (!switchable) return;
         is3D = value;
         update();
     }
@@ -269,6 +340,7 @@ function play(game, runtime, trace, anchor, last, yaw, title) {
     }
 
     function frame(time) {
+        if (live && playing) commands?.poll();
         if (playing && previous) {
             // Fixed 60 Hz gameplay, independent of display refresh rate.
             remainder += Math.min(time - previous, 250) * .06;
@@ -280,7 +352,7 @@ function play(game, runtime, trace, anchor, last, yaw, title) {
                     tick = game.Advance(1, actions.shift());
                     steps--;
                 }
-                if (steps) tick = game.Advance(steps, live ? 0 : -1);
+                if (steps) tick = live && commands ? commands.advance(steps) : game.Advance(steps, live ? 0 : -1);
                 if (game.Completed() || (!live && tick === end)) update();
                 dirty = true;
             }
@@ -307,6 +379,7 @@ function play(game, runtime, trace, anchor, last, yaw, title) {
     notice.hidden = true;
     $('header').hidden = $('footer').hidden = false;
     $('#play').onclick = togglePlay;
+    if (commands) $('#step').onclick = step;
     $('#restart').onclick = () => rewind(0, live && !trace, true);
     $('#flat').onclick = () => changeView(false);
     $('#depth').onclick = () => changeView(true);
@@ -314,43 +387,47 @@ function play(game, runtime, trace, anchor, last, yaw, title) {
     $('#right').onclick = () => rotate(Math.PI / 6);
     $('#switch').onclick = () => live ? rewind(0, false, true) : takeControl();
     seek.oninput = () => rewind(Number(seek.value), false, false);
-    for (const button of document.querySelectorAll('[data-input]'))
-        button.onclick = () => act(button.dataset.input);
+    if (!commands) bindLegacy();
 
-    canvas.onpointerdown = e => {
-        canvas.focus();
-        if (!is3D) return;
-        drag = e.clientX;
-        canvas.setPointerCapture(e.pointerId);
-    };
-    canvas.onpointermove = e => {
-        if (drag === null) return;
-        yaw = (yaw + (e.clientX - drag) * .009) % (2 * Math.PI);
-        drag = e.clientX;
-        dirty = true;
-    };
-    canvas.onlostpointercapture = () => { drag = null; update(); };
+    function bindLegacy() {
+        for (const button of document.querySelectorAll('[data-input]'))
+            button.onclick = () => act(button.dataset.input);
 
-    const movement = {
-        KeyW: 'north', KeyA: 'west', KeyS: 'south', KeyD: 'east', Space: 'use',
-        ArrowUp: 'north', ArrowLeft: 'west', ArrowDown: 'south', ArrowRight: 'east'
-    };
-    document.addEventListener('keydown', event => {
-        if (event.altKey || event.metaKey || event.ctrlKey) return;
-        const key = event.code;
-        if (event.target === seek && key.startsWith('Arrow')) return;
-        if (key === 'Space' && event.target.closest('button')) return;
-        if (key in movement) {
-            if (!event.repeat) act(movement[key]);
-        } else if (key === 'KeyP') togglePlay();
-        else if (key === 'KeyR') rewind(0, live && !trace, true);
-        else if (key === 'Digit2' || key === 'Digit3') changeView(key === 'Digit3');
-        else if (key === 'KeyV') changeView(!is3D);
-        else if (key === 'KeyQ' || key === 'KeyE') rotate(key === 'KeyQ' ? -Math.PI / 6 : Math.PI / 6);
-        else if (key === 'KeyF') $('#full').click();
-        else return;
-        event.preventDefault();
-    });
+        canvas.onpointerdown = e => {
+            canvas.focus();
+            if (!is3D) return;
+            drag = e.clientX;
+            canvas.setPointerCapture(e.pointerId);
+        };
+        canvas.onpointermove = e => {
+            if (drag === null) return;
+            yaw = (yaw + (e.clientX - drag) * .009) % (2 * Math.PI);
+            drag = e.clientX;
+            dirty = true;
+        };
+        canvas.onlostpointercapture = () => { drag = null; update(); };
+
+        const movement = {
+            KeyW: 'north', KeyA: 'west', KeyS: 'south', KeyD: 'east', Space: 'use',
+            ArrowUp: 'north', ArrowLeft: 'west', ArrowDown: 'south', ArrowRight: 'east'
+        };
+        document.addEventListener('keydown', event => {
+            if (event.altKey || event.metaKey || event.ctrlKey) return;
+            const key = event.code;
+            if (event.target === seek && key.startsWith('Arrow')) return;
+            if (key === 'Space' && event.target.closest('button')) return;
+            if (key in movement) {
+                if (!event.repeat) act(movement[key]);
+            } else if (key === 'KeyP') togglePlay();
+            else if (key === 'KeyR') rewind(0, live && !trace, true);
+            else if (key === 'Digit2' || key === 'Digit3') changeView(key === 'Digit3');
+            else if (key === 'KeyV') changeView(!is3D);
+            else if (key === 'KeyQ' || key === 'KeyE') rotate(key === 'KeyQ' ? -Math.PI / 6 : Math.PI / 6);
+            else if (key === 'KeyF') $('#full').click();
+            else return;
+            event.preventDefault();
+        });
+    }
 
     $('#full').hidden = !document.fullscreenEnabled;
     $('#full').onclick = () => document.fullscreenElement ?

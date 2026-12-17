@@ -43,6 +43,8 @@ internal static class ReviewPage
         string[]? map = null;
         if (project)
         {
+            if (Directory.Exists(args[0]) || Directory.Exists(args[1]))
+                throw new ArgumentException("Web reviews embed complete JSON traces. Use inspect, step, compare or sequence for segmented recordings.");
             var a = ProjectTrace.Read(args[0]);
             var b = ProjectTrace.Read(args[1]);
             difference = ProjectTrace.Difference(a, b);
@@ -202,7 +204,7 @@ internal static class ReviewPage
         var runtime = Directory.EnumerateFiles(framework)
             .Where(file => Path.GetExtension(file) is ".js" or ".wasm" or ".json" or ".dat")
             .Select(file => "_framework/" + Path.GetFileName(file));
-        string[] notices = ["lighting.js", "MIT.txt", "DOTNET.txt", "THIRD-PARTY-NOTICES.txt"];
+        string[] notices = ["lighting.js", "commands.js", "MIT.txt", "DOTNET.txt", "THIRD-PARTY-NOTICES.txt"];
         var includedNotices = notices.Where(name => File.Exists(Path.Combine(folder, name)));
         foreach (string relative in entry.Concat(includedNotices).Concat(runtime.Order(StringComparer.Ordinal)))
         {

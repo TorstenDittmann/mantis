@@ -42,6 +42,7 @@ public sealed class AgentTests : IDisposable
         Assert.Equal("integer", schemas["run"]["seed"]!["type"]!.GetValue<string>());
         Assert.Null(schemas["run"]["delay"]);
         Assert.Equal("boolean", schemas["run"]["noBuild"]!["type"]!.GetValue<string>());
+        Assert.Equal("boolean", schemas["run"]["segmented"]!["type"]!.GetValue<string>());
         Assert.Equal("string", schemas["run"]["expect"]!["type"]!.GetValue<string>());
         Assert.Empty(schemas["check"]!.AsObject());
         Assert.Equal("integer", schemas["sequence"]["stride"]!["type"]!.GetValue<string>());
@@ -51,6 +52,7 @@ public sealed class AgentTests : IDisposable
         Assert.Null(schemas["inspect"]["objectId"]!["enum"]);
         Assert.All(schemas.Values, fields => Assert.Null(fields["project"]));
         Call("run", new { seed = 1 }, error: true);
+        Call("run", new { segmented = true }, error: true);
         Call("run", new { project = "other" }, error: true);
         Call("run", new { stop = "--project" }, error: true);
         Call("run", new { delay = 30 }, error: true, project: true);
@@ -100,6 +102,7 @@ public sealed class AgentTests : IDisposable
         Assert.Equal(0, Step.Execute(["--from", trace, "--tick", "0"], output, project: true));
         var report = JsonNode.Parse(output.ToString())!;
         Assert.Equal(73, report["seed"]!.GetValue<int>());
+        Assert.Equal("use", (string?)report["input"]);
         Assert.Equal(4, report["state"]!["wind chime"]!["pitch"]!.GetValue<int>());
         Assert.True(report["completed"]!.GetValue<bool>());
         Assert.Equal("rang", report["events"]![0]!["event"]!["kind"]!.GetValue<string>());

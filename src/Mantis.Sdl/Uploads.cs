@@ -15,6 +15,13 @@ public sealed partial class SdlHost
     private int _capacity;
     private Atlas? _texture;
 
+    /// <summary>Unique vertex, index and instance buffers held by the most recently drawn scene.</summary>
+    public int GeometryBuffers => _buffers.Count;
+    /// <summary>Requested GPU storage for those buffers. Excludes driver overhead and in-flight copies.</summary>
+    public long GeometryBytes { get; private set; }
+    /// <summary>Capacity of the reusable upload transfer buffer, in bytes.</summary>
+    public int StagingBytes => _capacity;
+
     private nint Texture(int width, int height, GPUTextureFormat format, GPUTextureUsageFlags usage,
         GPUSampleCount samples = GPUSampleCount.SampleCount1) =>
         Require(CreateGPUTexture(_device, new GPUTextureCreateInfo
@@ -45,6 +52,7 @@ public sealed partial class SdlHost
 
         _visible.Clear();
         _pending.Clear();
+        GeometryBytes = 0;
         foreach (var (mesh, instances) in scene.Batches)
         {
             if (instances.Length == 0 || mesh.Indices.Length == 0)
@@ -62,6 +70,10 @@ public sealed partial class SdlHost
             else ReleaseGPUBuffer(_device, handle);
             _buffers.Remove(array);
         }
+        // A one-off chunk load must not pin peak transfer storage for the rest of a session.
+        // Keep small buffers warm and use hysteresis for ordinary frame-to-frame variation.
+        if (_capacity > 4 * 1024 * 1024 && _capacity > 2L * size)
+            ReleaseStaging();
         if (size == 0) return;
 
         if (changed)
@@ -98,8 +110,10 @@ public sealed partial class SdlHost
 
         void Queue<T>(T[] data) where T : unmanaged
         {
-            if (!_visible.Add(data) || _buffers.ContainsKey(data)) return;
+            if (!_visible.Add(data)) return;
             int bytes = MemoryMarshal.AsBytes(data.AsSpan()).Length;
+            GeometryBytes += bytes;
+            if (_buffers.ContainsKey(data)) return;
             _pending.Add((data, size, bytes));
             size = checked(size + bytes);
         }
@@ -165,9 +179,16 @@ public sealed partial class SdlHost
         _visible.Clear();
         _pending.Clear();
         _texture = null;
-        if (_staging != 0) ReleaseGPUTransferBuffer(_device, _staging);
+        GeometryBytes = 0;
+        ReleaseStaging();
         if (_atlas != 0) ReleaseGPUTexture(_device, _atlas);
-        _staging = _atlas = 0;
+        _atlas = 0;
+    }
+
+    private void ReleaseStaging()
+    {
+        if (_staging != 0) ReleaseGPUTransferBuffer(_device, _staging);
+        _staging = 0;
         _capacity = 0;
     }
 }

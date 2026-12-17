@@ -43,6 +43,7 @@ internal static class Step
                 run.Seed,
                 fromTick,
                 tick,
+                input = frame["input"],
                 state = frame["state"],
                 completed = frame["completed"],
                 events
