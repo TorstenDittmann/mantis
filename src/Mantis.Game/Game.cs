@@ -36,7 +36,23 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     public virtual SpatialSound? SpatialSoundFor(GameEvent item) =>
         SoundFor(item) is { } clip ? new(clip) : null;
     public abstract Replay<GameInput> Replay { get; }
+    /// <summary>Draw the current tick. Captures, headless tools and paused hosts call this overload.</summary>
     public abstract Scene Draw(bool is3D, float aspect, float yaw);
+
+    /// <summary>
+    /// Whether <see cref="Draw(bool, float, float, float)"/> uses its blend. Hosts then draw every
+    /// display refresh instead of once per tick, so 120 Hz and faster displays show smooth motion.
+    /// </summary>
+    public virtual bool Interpolates => false;
+
+    /// <summary>
+    /// Draw part of the way from the previous tick to the current one. A blend of 0 shows the
+    /// previous tick's state and 1 shows the current tick, as the other overload does. The
+    /// simulation stays at 60 Hz. Keep the previous tick's presentation state, such as positions
+    /// or a camera, in OnReset and OnTick. Never change gameplay state here. Override together
+    /// with <see cref="Interpolates"/>.
+    /// </summary>
+    public virtual Scene Draw(bool is3D, float aspect, float yaw, float blend) => Draw(is3D, aspect, yaw);
 
     public string Build => $"{typeof(FixedClock).Module.ModuleVersionId:N}/{typeof(Game).Module.ModuleVersionId:N}/{GetType().Module.ModuleVersionId:N}";
 }
