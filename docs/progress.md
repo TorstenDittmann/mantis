@@ -6,6 +6,8 @@ The checklists track current status. This log preserves what was verified at eac
 
 ## Current handoff
 
+**REL-07 · [Published beta.2 and rebuild evidence](beta-2-record.md).** All 11 jobs passed on the annotated tag. Both release assets matched the tested workflow artifact. Two independent local packages differed only by ZIP timestamps. The normalized kit matched all 783,838 bytes of the published distribution. Hardware qualification and stable release review remain open.
+
 **0.4.0-beta.2.** This release updates the tool version and installation pins after the annotated-tag fix. The [original test record](beta-record.md) applies only to beta.1. For beta.2 use the ZIP and checksum from the same [GitHub prerelease](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.2).
 
 **REL-07 · Annotated tags.** For v0.4.0-beta.1 the GitHub commits API rejected the short tags/ path with HTTP 422. Checking the full refs/tags/ path resolved the expected merge commit bb0f7bf. The [release job](../.github/workflows/release.yml) and [simulation](../tests/release.py) now use the full reference. Never move the original tag to change its workflow.

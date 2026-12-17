@@ -12,10 +12,10 @@
 - [x] `REL-04` Serve content-specific web assets from a subpath and load a pinned game. [Staging tool](../../tools/stage-web.py) and [browser test](../../tests/command-web-smoke.py)
 - [x] `REL-05` Upgrade a project from a previous supported SDK in a clean directory. Verify the build, compatibility fixtures and recovery after an interrupted update. [Linux package upgrade](../../tests/sdk-upgrade.py), [repair and hint tests](../../tests/Mantis.Tests/InstalledSdkTests.cs) and [historical fixtures](../../tests/compatibility-smoke.py)
 - [ ] `REL-06` Document supported OS, browser, controller and hardware versions. Collect results on real Vulkan and Metal devices and verify the agreed frame, memory, startup and download budgets.
-- [ ] `REL-07` Produce a versioned release candidate with dependency notices, checksums and migration notes. Rebuild from its tag and explain or eliminate binary differences.
+- [x] `REL-07` Produce a versioned release candidate with dependency notices, checksums and migration notes. Rebuild from its tag and explain or eliminate binary differences. [Tagged beta.2 rebuild](../beta-2-record.md)
 - [ ] `REL-08` Audit the six [release checklists](../roadmap.md#release-decision) (01–06) against the candidate, close remaining release blockers, record limitations and publish the approved stable version.
 
-The [release workflow](../../.github/workflows/release.yml) implements the build and publication path for REL-07. Follow the [dry run and tagging guide](../releases.md). Keep REL-07 open until a tagged candidate is rebuilt and its results are recorded.
+The [release workflow](../../.github/workflows/release.yml) implements the build and publication path for REL-07. Follow the [dry run and tagging guide](../releases.md). Repeat the [candidate record](#candidate-record) for any stable release.
 
 ## Candidate record
 
