@@ -41,6 +41,24 @@ dotnet "$cli" compare "$work/before.json" "$work/after.json"
 
 Compare exits 0 for matching behavior, 1 for a difference, 2 for an invalid invocation or unreadable input. A difference is actionable evidence. Inspect the first changed input, state field or event and write a regression for the intended result. A verified run checks repeatability within one build. A comparison checks behavior across builds. Neither detects a value omitted from `State`.
 
+## Developer beta
+
+[Beta checklist](beta.md) · [Packaged first session](beta-start.md) · [Compatibility](beta-compatibility.md)
+
+Use Python 3.12, a full Git history including dev.20, .NET 10 and the [visual test dependencies](testing.md) for the complete trial. Run from the root on Linux with a fresh destination. The rebuild reads committed files from the named revision. Make changes before producing the candidate.
+
+```sh
+python3 tools/reproduce_sdk.py HEAD artifacts/beta-rebuild --emit-release
+python3 tools/beta_kit.py artifacts/beta-rebuild artifacts/kits
+(cd artifacts/kits && sha256sum -c *.zip.sha256 && unzip -q *.zip)
+(cd artifacts/kits/Mantis-*/ && sha256sum -c SHA256SUMS)
+python3 -B tests/sdk-smoke.py artifacts/beta-rebuild/release --web --desktop
+python3 -B tests/agent-iteration-smoke.py --package artifacts/kits/Mantis-*/packages/*.nupkg --out artifacts/beta-session
+python3 -B tests/sdk-upgrade.py artifacts/beta-rebuild/release --previous 0.4.0-dev.20
+```
+
+Set CHROMIUM_PATH if Playwright does not manage the browser. Keep the session report, review and independent tester feedback with the candidate record. The agent trial measures setup from the first doctor call through check and the first verified run. Its warm edit measurement covers the repaired run request. Use the separate [iteration benchmark](iteration.md) for comparable timings. Keep publishing and version tags separate from verification.
+
 ## Select tests by change
 
 Use the smallest relevant C# test while iterating, for example `dotnet test tests/Mantis.Tests -c Release --filter FullyQualifiedName~AssetRigTests`. Then use the Release solution commands in [AGENTS.md](../AGENTS.md). Python scripts use the built Release CLI. Run them from the root with Python 3.12 as in CI.

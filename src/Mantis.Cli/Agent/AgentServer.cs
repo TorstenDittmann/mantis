@@ -83,7 +83,7 @@ internal static class AgentServer
                     {
                         protocolVersion = version,
                         capabilities = new { tools = new { } },
-                        serverInfo = new { name = "mantis", version = typeof(AgentServer).Assembly.GetName().Version!.ToString() }
+                        serverInfo = new { name = "mantis", version = Command.PackageVersion }
                     });
                     break;
                 case "tools/list" or "tools/call" when version is null:

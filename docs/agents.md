@@ -2,6 +2,16 @@
 
 Use a trusted checkout. The development client can build and run the desktop and browser projects. The game executables and exported site do not start the server.
 
+## First session with the beta
+
+Start with the [installed tool](beta-start.md). New games contain a project-specific AGENTS.md. The MCP handshake returns the same exact package version as `mantis --version`, including prerelease labels. This version is independent of the negotiated protocol date.
+
+On a project server call `doctor` with `{}` before building. Read `ready`, `engine`, `project`, `targets` and `issues` in the `mantis.doctor/1` report. A setup failure returns `isError: true` and the JSON report in text content. Follow its issue actions, then retry. Restart the server after changing its environment. No paths or environment values are returned. This preflight never builds the project. For a missing Game.csproj use `mantis doctor --project DIR --json` before server launch.
+
+Allow time for the first `check`, `run` or `export_web` when setting your MCP client's tool timeout. The server can stay silent while .NET restores dependencies and compiles. The [independent trial](beta-record.md#independent-first-session) needed just over two minutes for its first check on a busy CPU. If a client times out, cancel the outstanding request before retrying.
+
+For agent-authored models you can export GLB from Sculta directly and put that file in Art. Use a GLB recipe for independent builds. Use the external Sculta adapter below only for automatic rebuilds from text.
+
 ## Start the server
 
 Build from the repository root with `dotnet build src/Mantis.Cli -c Release`. Point a local MCP client at the resulting DLL. For Codex, a configuration entry looks like this. Replace the example directory with the absolute checkout path.

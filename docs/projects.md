@@ -4,10 +4,12 @@ Install the .NET 10 SDK. Games can live in their own repositories. The Mantis to
 
 ## Install a packaged build
 
-Place the development package in an empty local directory named `packages`. From a working directory outside the Mantis checkout, install the tool and run a new game.
+Extract the [developer beta kit](beta-start.md) or place the exact Mantis package in a local directory named `packages`. From a working directory outside the Mantis checkout, install the tool and run a new game.
 
 ```sh
-dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-dev.15
+dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.1
+./tools/mantis --version
+./tools/mantis doctor --json
 ./tools/mantis new Tidepool
 ./tools/mantis run --project Tidepool --verify --expect-complete
 ./tools/mantis mcp --project Tidepool
@@ -18,6 +20,10 @@ Use `tools/mantis.exe` on Windows. The last command starts an MCP server on stan
 The tool copies its bundled source to a content-specific directory under the game's ignored `obj/mantis` folder. Each project builds its own copy. Deleting generated output is safe between builds. The next `mantis check` restores the SDK. The NuGet cache stays free of build output. An explicit `MANTIS_ROOT` selects a trusted checkout instead. Desktop and web exports still need their .NET runtime packs, and desktop builds restore SDL from NuGet.
 
 To create a package from source, run `dotnet pack src/Mantis.Cli -c Release -o artifacts/packages` in the engine repository. This is a local development package. It has no public feed dependency for Mantis itself.
+
+### Check setup
+
+`mantis doctor --json` checks SDK selection, template files and the current directory. Use `--project DIR` to select a project explicitly. `ready` covers headless prerequisites. `targets` lists the available host files. The probe runs `dotnet --version` in the launch directory. It does not build, run game code, test package restoration, launch a browser, verify a GPU or invoke a modeler. Use `mantis check` to validate a trusted game. Exit 0 means ready, 1 reports setup problems and 2 means invalid usage. See [feedback and diagnostics](beta-feedback.md).
 
 ## Develop against engine source
 

@@ -1,0 +1,28 @@
+# Working on this Mantis game
+
+Use the same Mantis version as the project owner. Run `mantis --version` and `mantis doctor --json` from this folder first. If Mantis is installed in a sibling tools directory use `../tools/mantis` or `../tools/mantis.exe`. Only run trusted project code.
+
+## Prove a gameplay change on a CPU
+
+1. Read `Game.cs` for simulation, inputs and replay. Read `Harbor.cs` for visuals. Keep logic at 60 ticks per second, independent of rendering and elapsed wall time.
+2. Use the configured MCP server or launch `mantis mcp --project .` through the client's stdio configuration. Use `doctor` and `check` with empty arguments. Keep the server running while editing files with your workspace tools.
+3. Call `run` with `{"seed":17,"verify":true,"expectComplete":true}`. Save the returned run ID. Call `inspect` with the run ID, an object ID and a tick. The unmodified starter finishes at tick 210.
+4. Edit the source. Rebuild with `run` using the same inputs. Omit `noBuild` after edits. A compiler error leaves the earlier run available. Fix the reported line and retry.
+5. Call `compare` with `before` and `after` run IDs. Inspect the first changed object at that tick in both runs. For a starter exercise, changing RescueRange from 1 to 2 moves the first successful rescue to tick 15.
+6. Use `export_web` for a browser review. Serve the returned directory over HTTP and open `?tick=15&view=2d`. Ask before sharing game content externally.
+
+## Without MCP
+
+Use fresh recording and export paths. Exit code 1 from compare means the recordings differ.
+
+```sh
+mantis check
+mantis run --seed 17 --verify --expect-complete --save before.json
+mantis inspect before.json duck-1 --tick 15
+# Edit the game here.
+mantis run --seed 17 --verify --expect-complete --save after.json
+mantis compare before.json after.json
+mantis export web --out artifacts/web
+```
+
+Keep game source, assets and editable recipes in version control. Leave generated SDK files under obj, Mantis.local.props and build outputs alone. Back up saves before changing their schema. Review traces for private game data before attaching them to bug reports.

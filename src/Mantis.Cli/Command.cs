@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
@@ -8,8 +9,14 @@ namespace Mantis.Cli;
 
 public static class Command
 {
+    // Preserve the prerelease suffix. AssemblyVersion drops it and build metadata can include a commit.
+    internal static readonly string PackageVersion = typeof(Command).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
+
     private const string Help = """
         Mantis · game development tools
+          mantis --version
+          mantis doctor [--project DIR] [--json]
           mantis new DIR [--title NAME]
           mantis prepare --project DIR [--target universal|web|desktop] [--check]
           mantis check --project DIR
@@ -83,6 +90,11 @@ public static class Command
     {
         try
         {
+            if (args is ["--version"])
+            {
+                output.WriteLine(PackageVersion);
+                return 0;
+            }
             if (GameProject.Dispatch(ref args, output, error, discover, token) is int code) return code;
             switch (args)
             {

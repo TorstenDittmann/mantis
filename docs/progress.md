@@ -6,9 +6,13 @@ The checklists track current status. This log preserves what was verified at eac
 
 ## Current handoff
 
-**Next suggested task — MAT-01.** Keep Sculta as the preferred authoring path for new hard-surface props. Use the same mesh for polished and patinated copper, drive a programmable surface from C# and compare material instances and overrides on both renderers. Continue [release qualification](roadmap/06-release.md) independently.
+**0.4.0-beta.1 developer kit.** The [beta checklist](beta.md) passed for the [recorded ZIP](beta-record.md) built from fd495ae. BETA-03 passed with a fresh coding agent using only the kit. It verified the change, took control at tick 15 and finished the game in 3D. Its cold check took 124 seconds with no progress messages on a busy worker. Consider progress notifications for long builds. Use DEV-09 for fixed-runner measurements. No public release or stable hardware qualification has been recorded. Keep all development in Mantis. No Man’s Village migration waits for production readiness.
 
-**Release status.** Development builds only. Fixed-runner timing, physical hardware qualification, candidate release evidence and the release audit remain open. Keep all validation in Mantis. No external game migration is in progress.
+## Developer beta 0.4.0-beta.1
+
+- BETA-01 and BETA-02 fix the dev.20 installation guide and unify version reporting. The [installed package test](../tests/sdk-smoke.py) passed on Debian 13 x64, .NET 10.0.405, with no display. The CLI and project MCP server diagnose a stale engine override without revealing the path. New projects include [agent instructions](../templates/game/AGENTS.md). Linux passed 639 Release tests with Pillow enabled.
+- BETA-03 passed the [automated first session](../tests/agent-iteration-smoke.py). In Tidepool, seed 17 completed at tick 210. The compiler reported CS0103 at Game.cs(32,37). The original recording stayed byte-identical. After repair the first difference was goal.rescued at tick 15. Chromium 156 with SwiftShader matched that tick and switched to live play offline.
+- BETA-04 compared 211 states after [dev.20 upgrade recovery and rollback](upgrades.md). Both comparisons were equal. Web and desktop exports retained their license notices. BETA-05 adds [known issues](beta-compatibility.md#known-issues) and a [report form](../.github/ISSUE_TEMPLATE/beta-bug.yml). Fixed-runner budgets, device testing, tagging and the [release audit](roadmap/06-release.md) remain open.
 
 ## Development SDK 0.4.0-dev.20
 

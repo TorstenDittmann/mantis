@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -6,10 +5,7 @@ namespace Mantis.Cli;
 
 internal sealed partial class AssetPrep
 {
-    // Build metadata may contain the checkout commit. The semantic package version is
-    // shared by a local build, its packed tool, and a rebuild outside the checkout.
-    private static readonly string ToolVersion = typeof(AssetPrep).Assembly
-        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
+    private static readonly string ToolVersion = Command.PackageVersion;
 
     private static (bool Check, string Target) Options(string[] options)
     {

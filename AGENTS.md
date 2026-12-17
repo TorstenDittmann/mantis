@@ -25,7 +25,7 @@ Outpost should finish at tick 270 with `verified`, `completed` and `succeeded` t
 
 ## Agent-authored 3D models
 
-Prefer [Sculta-Pipe](docs/sculta.md) for new procedural hard-surface props. Keep the text source and recipe under `Art/`. Run the pinned external compiler through `prepare`, then use `check` for part names and `audit` for camera geometry. [Astrolabe](samples/Astrolabe) demonstrates a named hierarchy, pivot animation, a repeatable CPU run and a WebGL review. Existing GLB, OBJ, VOX and rig workflows remain available. Ordinary engine builds and games with prepared assets need no modeler.
+Prefer [Sculta-Pipe](docs/sculta.md) for new procedural hard-surface props. Keep the text source and recipe under `Art/`. Export a GLB with the agent's modeling tools or opt into the pinned source adapter through `prepare`. Use `check` for part names and `audit` for camera geometry. [Astrolabe](samples/Astrolabe) demonstrates a named hierarchy, pivot animation, a repeatable CPU run and a WebGL review. Existing GLB, OBJ, VOX and rig workflows remain available. Ordinary engine builds and games with prepared assets need no modeler.
 
 ## Engineering rules
 

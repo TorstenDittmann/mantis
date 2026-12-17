@@ -1,0 +1,42 @@
+name: Beta bug report
+description: Report an install, simulation, MCP, rendering or export failure.
+title: "[Beta] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Keep reports minimal and reproducible. Remove private paths and game data.
+        Never attach credentials, personal saves or a full project by default.
+  - type: input
+    id: version
+    attributes:
+      label: Mantis version
+      description: Paste the output of mantis --version or the package filename if installation failed.
+    validations:
+      required: true
+  - type: textarea
+    id: system
+    attributes:
+      label: Environment and diagnostics
+      description: Run mantis doctor --json and review the result before pasting. Include OS, browser or GPU details if relevant.
+      render: text
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to reproduce
+      description: Give the smallest starter edit and exact command or MCP tool arguments. Specify the seed and first bad tick for replay problems.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include the exit code or isError, the first relevant diagnostic and whether the issue repeats. Attach a sanitized minimal recording only if useful.
+    validations:
+      required: true
