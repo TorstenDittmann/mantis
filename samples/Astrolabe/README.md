@@ -1,6 +1,8 @@
 # Astrolabe
 
-[Earlier film](https://genius-rain-1b0f.yeet.page/astrolabe-c4071149/index.html) · [Opening view](https://genius-rain-1b0f.yeet.page/astrolabe-c4071149/index.html?tick=0&quality=review) · [Solar close-up](https://genius-rain-1b0f.yeet.page/astrolabe-c4071149/index.html?tick=480&quality=review) · [Sculta workflow](../../docs/sculta.md)
+[![An armillary clock under the stars](../../docs/astrolabe.jpg)](https://quick-wave-4d16.yeet.page/astrolabe-019bbfbaebaa/index.html)
+
+[Watch the film](https://quick-wave-4d16.yeet.page/astrolabe-019bbfbaebaa/index.html) · [Opening view](https://quick-wave-4d16.yeet.page/astrolabe-019bbfbaebaa/index.html?tick=0&quality=review) · [Solar close-up](https://quick-wave-4d16.yeet.page/astrolabe-019bbfbaebaa/index.html?tick=480&quality=review) · [Sculta workflow](../../docs/sculta.md)
 
 A brass instrument turns against a star field for 16 seconds. The camera approaches the sun, follows the orbit and returns to its starting view. The film plays automatically.
 

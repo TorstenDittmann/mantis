@@ -1,6 +1,8 @@
 # The Locked Gate
 
-![The seed keeper and the moonwell](../../docs/locked-gate.png)
+[![The seed keeper and the moonwell](../../docs/locked-gate.png)](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/locked-gate/index.html?view=3d)
+
+[Play in 3D](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/locked-gate/index.html?view=3d) · [Play in 2D](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/locked-gate/index.html?view=2d)
 
 Find the gold key, return to the gate and wait for it to open. Move with WASD or the arrow keys, press Space to use the key and press V to switch views. The [replay walkthrough](../../docs/replay.md) changes the gate timing and shows how to pinpoint the first difference.
 

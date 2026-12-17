@@ -1,8 +1,10 @@
 # Pelagic
 
+[![A manta above the reef](../../docs/pelagic.jpg)](https://wise-sun-d2e7.yeet.page/pelagic-7dcfe1c9e2fa/index.html)
+
 Follow a reef manta through a sunlit coral garden. The camera tracks six wingbeats in one continuous, 24-second loop. There is no player input. All geometry, colors and motion are original to this sample.
 
-[Animation API](../../docs/animation.md) · [Sculta authoring](../../docs/sculta.md) · [Earlier web edition](https://quick-cat-48e8.yeet.page/)
+[Animation API](../../docs/animation.md) · [Sculta authoring](../../docs/sculta.md) · [Watch the film](https://wise-sun-d2e7.yeet.page/pelagic-7dcfe1c9e2fa/index.html)
 
 ## Watch the loop
 

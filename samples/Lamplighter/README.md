@@ -1,6 +1,8 @@
 # Lamplighter
 
-[Watch the film](https://fresh-star-6209.yeet.page/) · [Both sources](https://fresh-star-6209.yeet.page/?tick=0&quality=review&profile=1) · [Point only](https://fresh-star-6209.yeet.page/?tick=240) · [Spot only](https://fresh-star-6209.yeet.page/?tick=480) · [Moon only](https://fresh-star-6209.yeet.page/?tick=720) · [Lighting guide](../../docs/local-lights.md)
+[![An amber lantern and blue doorway](../../docs/lamplighter.jpg)](https://wise-moon-9793.yeet.page/lamplighter-9a90fe96a7e4/index.html)
+
+[Watch the film](https://wise-moon-9793.yeet.page/lamplighter-9a90fe96a7e4/index.html) · [Both sources](https://wise-moon-9793.yeet.page/lamplighter-9a90fe96a7e4/index.html?tick=0&quality=review&profile=1) · [Point only](https://wise-moon-9793.yeet.page/lamplighter-9a90fe96a7e4/index.html?tick=240) · [Spot only](https://wise-moon-9793.yeet.page/lamplighter-9a90fe96a7e4/index.html?tick=480) · [Moon only](https://wise-moon-9793.yeet.page/lamplighter-9a90fe96a7e4/index.html?tick=720) · [Lighting guide](../../docs/local-lights.md)
 
 A brass lantern swings across a village courtyard, sweeping the shadow of a pierced fountain railing over wet cobblestones. A second, cool light grazes the arched door on the right. Watch one slow camera move through four lighting conditions. The 16-second film needs no input.
 

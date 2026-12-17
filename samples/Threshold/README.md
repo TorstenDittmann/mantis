@@ -1,8 +1,8 @@
 # Threshold
 
-[Original hosted film](https://clever-wave-3434.yeet.page/) · [Doorway](https://clever-wave-3434.yeet.page/?tick=0) · [Fountain](https://clever-wave-3434.yeet.page/?tick=480) · [Brass handle](https://clever-wave-3434.yeet.page/?tick=800) · [Import guide](../../docs/gltf.md)
+[Watch the film](https://learned-dog-9eee.yeet.page/threshold-dae13d7343c2/index.html) · [Doorway](https://learned-dog-9eee.yeet.page/threshold-dae13d7343c2/index.html?tick=0) · [Fountain](https://learned-dog-9eee.yeet.page/threshold-dae13d7343c2/index.html?tick=480) · [Brass handle](https://learned-dog-9eee.yeet.page/threshold-dae13d7343c2/index.html?tick=800) · [Import guide](../../docs/gltf.md)
 
-[![Painted oak door under a limestone arch and flowering vines](../../docs/threshold.jpg)](https://clever-wave-3434.yeet.page/)
+[![Painted oak door under a limestone arch and flowering vines](../../docs/threshold.jpg)](https://learned-dog-9eee.yeet.page/threshold-dae13d7343c2/index.html)
 
 The camera follows a 16-second path from the street into a fountain garden and back. The oak door swings around the hinge authored in Blender. The leaf, brass handle, straps and new Sculta inlay move together. A bronze kingfisher crowns the fountain at tick 480. The arch and glass remain fixed. The film loops automatically without controls.
 
@@ -20,7 +20,7 @@ mantis export web --project samples/Threshold --out artifacts/threshold
 python3 -B tests/threshold-smoke.py artifacts/threshold
 ```
 
-The first four commands work on a CPU without SDL or a window. The last check needs the [browser test dependencies](../../docs/testing.md). The hosted film predates the Sculta artwork. Use the local export to review these models. The door opens fully at tick 219, closes at 888 and the camera returns at 960.
+The first four commands work on a CPU without SDL or a window. The last check needs the [browser test dependencies](../../docs/testing.md). The door opens fully at tick 219, closes at 888 and the camera returns at 960.
 
 ## Inspect the scene
 

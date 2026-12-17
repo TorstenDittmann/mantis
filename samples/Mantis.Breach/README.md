@@ -13,6 +13,8 @@ dotnet "$cli" capture breach --breached --out open.png
 dotnet "$cli" benchmark breach --scale 2 --frames 60
 ```
 
+![Sunward Keep after breaking the wall](../../docs/breach.png)
+
 ## Inspect a breach
 
 Construct a `BreachScene(scale)` with an integer from 1 through 8. Each step adds one ring of 18 m square forest chunks around the same gatehouse. The camera keeps a 66 m far plane. At larger scales more chunks fall outside the view and require no draw calls.

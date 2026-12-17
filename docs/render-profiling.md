@@ -75,7 +75,7 @@ These sizes describe engine-owned resources. Physical residency and device-wide 
 
 ## Browser
 
-Serve the [exported project](projects.md) over HTTP and open `?tick=68&quality=review&profile=1`, or [load the published Outpost build](https://knowledgeable-tree-2897.yeet.page/?tick=68&quality=review&profile=1). Step once to tick 69. A browser agent can wait for and inspect that frame with Playwright.
+Serve the [exported project](projects.md) over HTTP and open `?tick=68&quality=review&profile=1`, or [load the published Outpost build](https://brilliant-wind-f8de.yeet.page/outpost-973caa09d85c/index.html?tick=68&quality=review&profile=1). Step once to tick 69. A browser agent can wait for and inspect that frame with Playwright.
 
 ```js
 await page.waitForFunction(() =>

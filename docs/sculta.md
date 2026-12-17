@@ -22,6 +22,23 @@ On Windows use `$env:MANTIS_SCULTA = (Resolve-Path tools/sculta/node_modules/scu
 
 Sculta is licensed under [GPL-3.0-or-later](https://github.com/wrong-nebula/sculta/blob/main/LICENSE). The Mantis SDK and game exports do not bundle Sculta or its WASM. Keep source and asset credits in the project as appropriate for your artwork.
 
+## Edit a sample model
+
+Most visual samples ship original MIT-licensed Sculta programs in `Art/` with ready-to-use GLBs in `Assets/`. Play or run those samples with the standard SDK. For example, change the [keeper's scarf](../samples/Mantis.LockedGate.View/Art/keeper.sculta) or the [dragonfly's clockwork](../samples/Ornithopter/Art/automaton.sculta) and regenerate just that project with Python 3 and Node 24.
+
+```sh
+npm ci --prefix tools/sculta --ignore-scripts --no-audit --no-fund
+python3 tools/sample_models.py --project Mantis.LockedGate.View --write
+python3 tools/sample_models.py --project Ornithopter --write
+python3 tools/sample_models.py --check
+```
+
+The [sample tool](../tools/sample_models.py) runs the locked compiler in strict scene mode. Each source must have a matching filename in the sample's mesh or scene manifest. It compiles into temporary storage first. Without `--write`, any missing or different GLB fails the check and leaves the project untouched. CI runs the same byte comparison. Commit the source, manifest and changed GLB together.
+
+[Astrolabe](../samples/Astrolabe) uses the separate `Art/prepare.json` recipe above. Mantis validates the generated scene and its named pivots. Keep that sample's generated artifacts out of Git. Use the original workflows for the [Pelagic skeleton](../samples/Pelagic) and [Threshold doorway](../samples/Threshold), which exercise skinning and textured scene import alongside Sculta meshes.
+
+For visual review, use the [gallery](../README.md#study-a-scene) and the commands in each sample. Check a nearby frame as well as the hero pose. Run a headless replay before comparing frame profiles on the same host and quality setting.
+
 ## Author a prop
 
 Save `Art/dial.sculta` in a Mantis project. Use metres and Sculta's Z-up coordinates. The exported GLB uses Y up. A named group gives code an attachment or animation point.

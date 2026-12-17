@@ -1,6 +1,8 @@
 # Foundry
 
-[Earlier film](https://fresh-cat-7217.yeet.page/) · [First light](https://fresh-cat-7217.yeet.page/?tick=0) · [Second light](https://fresh-cat-7217.yeet.page/?tick=360) · [Material guide](../../docs/materials.md)
+[![Copper, marble and walnut on the nine-socket stand](../../docs/foundry.jpg)](https://intelligent-storm-d402.yeet.page/foundry-797683985be2/index.html)
+
+[Watch the film](https://intelligent-storm-d402.yeet.page/foundry-797683985be2/index.html) · [First light](https://intelligent-storm-d402.yeet.page/foundry-797683985be2/index.html?tick=0) · [Second light](https://intelligent-storm-d402.yeet.page/foundry-797683985be2/index.html?tick=360) · [Material guide](../../docs/materials.md)
 
 A 12-second study of nine material samples under one moving directional light. The camera and specimens stay fixed. Compare columns to see the highlight spread as roughness increases. The illuminated graduations around each mount indicate the roughness factor.
 

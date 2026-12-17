@@ -6,6 +6,10 @@ The checklists track current status. This log preserves what was verified at eac
 
 ## Current handoff
 
+**ART-01 through ART-07 · [Sample gallery](../README.md#play-the-samples).** The 14 visual samples now include 120 original Sculta sources. Thirteen samples load 119 checked-in GLBs. [Astrolabe](../samples/Astrolabe) prepares its named scene separately. Follow the [regeneration guide](sculta.md#edit-a-sample-model) and keep third-party credits, the Pelagic skeleton, the Threshold import fixtures and the original gameplay traces intact. The [visual workflow](../.github/workflows/visuals.yml) compares the checked-in GLBs with fresh compiler output.
+
+The Release suite passed 639 tests on Linux. Native software Vulkan captures covered all 14 samples, including the key pickup and single-chunk breach. The new [arcade](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/index.html) and [Crossing](https://clever-tree-13ae.yeet.page/crossing-f63246fdf301/index.html) links point to versioned WebGL builds. These captures are for visual review. ART-08 and the [showcase qualification checklist](roadmap/11-showcases.md) still need physical device evidence. The gallery changes follow the beta.2 tag.
+
 **REL-07 · [Published beta.2 and rebuild evidence](beta-2-record.md).** All 11 jobs passed on the annotated tag. Both release assets matched the tested workflow artifact. Two independent local packages differed only by ZIP timestamps. The normalized kit matched all 783,838 bytes of the published distribution. Hardware qualification and stable release review remain open.
 
 **0.4.0-beta.2.** This release updates the tool version and installation pins after the annotated-tag fix. The [original test record](beta-record.md) applies only to beta.1. For beta.2 use the ZIP and checksum from the same [GitHub prerelease](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.2).

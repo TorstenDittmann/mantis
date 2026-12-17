@@ -1,8 +1,10 @@
 # Clerestory
 
-[Original hosted film](https://stupid-cloud-0bf1.yeet.page/) · [Opening](https://stupid-cloud-0bf1.yeet.page/?tick=0) · [At the manuscript](https://stupid-cloud-0bf1.yeet.page/?tick=480&quality=review&profile=1) · [HDR pipeline](../../docs/hdr.md)
+[![The rose window and illuminated manuscript](../../docs/clerestory.jpg)](https://genius-cat-a829.yeet.page/clerestory-386063043b4e/index.html)
 
-Take a 16-second camera trip down a vaulted library aisle. As the camera approaches the open manuscript, a two-stop exposure change reveals the colors in the rose window. The camera and exposure return to their starting positions at tick 960. There are no controls or external assets. The hosted film predates the Sculta models. Run the local project to see the new artwork.
+[Watch the film](https://genius-cat-a829.yeet.page/clerestory-386063043b4e/index.html) · [Opening](https://genius-cat-a829.yeet.page/clerestory-386063043b4e/index.html?tick=0) · [At the manuscript](https://genius-cat-a829.yeet.page/clerestory-386063043b4e/index.html?tick=480&quality=review&profile=1) · [HDR pipeline](../../docs/hdr.md)
+
+Take a 16-second camera trip down a vaulted library aisle. As the camera approaches the open manuscript, a two-stop exposure change reveals the colors in the rose window. The camera and exposure return to their starting positions at tick 960. There are no controls or external assets.
 
 ## Run and inspect
 

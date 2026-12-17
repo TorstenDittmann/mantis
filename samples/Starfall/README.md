@@ -1,6 +1,8 @@
 # Starfall
 
-[Play Starfall](https://cool-dog-128c.yeet.page/?view=2d) · [Watch the replay](https://cool-dog-128c.yeet.page/?replay=1&view=3d) · [Inspect the boss fight](https://cool-dog-128c.yeet.page/?tick=1180&view=3d)
+[![The Crown and its first volley](../../docs/starfall.png)](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/starfall/index.html)
+
+[Play Starfall](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/starfall/index.html?view=2d) · [Watch the replay](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/starfall/index.html?replay=1&view=3d) · [Inspect the boss fight](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/starfall/index.html?tick=1180&view=3d)
 
 Clear two drone formations and destroy the Crown before it strips your last hull point. Your ship fires six times a second. Line up with the next target, dodge the pink diamonds and chase the green repair drops.
 
