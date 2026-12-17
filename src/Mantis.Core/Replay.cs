@@ -21,6 +21,7 @@ public sealed class Replay<TInput> where TInput : struct
         _inputs = inputs.ToArray();
     }
 
+    public ReadOnlySpan<ScheduledInput<TInput>> Inputs => _inputs;
     public int LastTick => _inputs.Length == 0 ? 0 : _inputs[^1].Tick;
 
     /// <summary>
@@ -28,7 +29,8 @@ public sealed class Replay<TInput> where TInput : struct
     /// The observer sees the initial state and every tick, including idle ticks.
     /// </summary>
     public void Play<TState, TEvent>(Simulation<TInput, TState, TEvent> world, int until,
-        Action<Simulation<TInput, TState, TEvent>, TInput>? observe = null)
+        Action<Simulation<TInput, TState, TEvent>, TInput>? observe = null,
+        Predicate<TEvent>? stopOn = null)
         where TState : struct
         where TEvent : struct
     {
@@ -43,6 +45,10 @@ public sealed class Replay<TInput> where TInput : struct
                 : default;
             world.Step(input);
             observe?.Invoke(world, input);
+            if (stopOn is not null)
+                foreach (var item in world.Events)
+                    if (stopOn(item))
+                        return;
         }
     }
 }
