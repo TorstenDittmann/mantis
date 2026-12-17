@@ -16,6 +16,14 @@ public readonly record struct PbrMaterial(Vector4 BaseColor, float Metallic, flo
     public PbrUniforms Uniforms => new(BaseColor, new(Emissive, NormalScale),
         new(Metallic, Roughness, OcclusionStrength, Region.HasValue ? 1 : 0), Region.GetValueOrDefault());
 
+    /// <summary>Check material factors for a mesh using independent surface maps.</summary>
+    public void ValidateMapped()
+    {
+        if (Region.HasValue)
+            throw new ArgumentException("Mapped materials cannot use a packed atlas region.", nameof(Region));
+        Validate(Atlas.White, mapped: true);
+    }
+
     internal void Validate(Atlas atlas, bool mapped = false)
     {
         static bool Unit(float n) => n is >= 0 and <= 1;

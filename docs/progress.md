@@ -6,9 +6,17 @@ The checklists track current status. This log preserves what was verified at eac
 
 ## Current handoff
 
-**Next suggested task — IMPORT-06.** Build a scriptable Blender reimport workflow. Keep named sockets, parent links, material overrides, rig identities and clips usable after editing a mesh. Diagnose a rename and a removal before replacing the previous export. Continue [release qualification](roadmap/06-release.md) independently.
+**Next suggested task — agent-authored models.** Prioritize Sculta-Pipe sources via CLI and MCP. Keep named parts and PBR factors available for game code. Verify single-part edits, diagnostics, headless verification and an exported demo. Keep external modeling tools optional. Continue [release qualification](roadmap/06-release.md) independently.
 
 **Release status.** Development builds only. Fixed-runner timing, physical hardware qualification, candidate release evidence and the release audit remain open. Keep all validation in Mantis. No external game migration is in progress.
+
+## Development SDK 0.4.0-dev.19
+
+IMPORT-06 passed with an optional Blender 4.3.2 script. The engine APIs also work with GLBs from other tools. [Named material overrides](reimport.md) share geometry and leave other instances unchanged. `FindBone` resolves a pose by name after a reimport.
+
+- The [railway signal](../tests/blender-reimport-smoke.py) changed the foot from 600 to 900 mm and the paddle from 150 to 225 mm. All 61 lamp positions agreed. Renamed bones, sockets and clips and missing parts produced diagnostics while preserving the working GLBs. SDL software Vulkan and WebGL both played the edited animation.
+- Linux passed 628 Release tests with Pillow enabled. The [standalone Python tests](../tests/reimport-smoke.py) run without Blender. The exporter handles named static scenes and single-mesh rigs separately.
+- A parallel CI run exposed intermittent allocations in the first diagonal collider query batch. The [allocation regression](../tests/Mantis.Tests/MeshColliderTests.cs) now runs in isolation and warms the same workload before measuring 1,000 queries. The zero-byte requirement stays in place.
 
 ## Development SDK 0.4.0-dev.18
 

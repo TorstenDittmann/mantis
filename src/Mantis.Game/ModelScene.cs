@@ -44,6 +44,46 @@ public sealed class ModelScene
         return found >= 0 ? found : throw new KeyNotFoundException($"Unknown scene node '{name}'.");
     }
 
+    /// <summary>
+    /// Override the factors of one named material on one active node. All primitives using that
+    /// slot retain their geometry buffers, samplers and alpha mode. Cache the result across frames.
+    /// </summary>
+    public ModelScene WithMaterial(string nodeName, string materialName, PbrMaterial material)
+    {
+        int node = FindNode(nodeName);
+        material.ValidateMapped();
+        int? slot = null;
+        var parts = Primitives.ToArray();
+        var rest = (Batch[])_rest.Clone();
+        for (int i = 0; i < parts.Length; i++)
+        {
+            var part = parts[i];
+            if (part.NodeIndex != node || part.MaterialName != materialName) continue;
+            if (slot.HasValue && slot != part.MaterialIndex)
+                throw new ArgumentException($"Ambiguous material '{materialName}' on node '{nodeName}'.", nameof(materialName));
+            slot = part.MaterialIndex;
+            var source = part.Mesh;
+            var mesh = new Mesh(source.Vertices, source.Indices)
+            {
+                Surface = source.Surface, Material = material, Maps = source.Maps, Uv1 = source.Uv1
+            };
+            parts[i] = part with { Mesh = mesh };
+            rest[i] = rest[i] with { Mesh = mesh };
+        }
+        if (!slot.HasValue) throw new KeyNotFoundException($"Unknown material '{materialName}' on node '{nodeName}'.");
+        return new ModelScene(this, parts, rest);
+    }
+
+    private ModelScene(ModelScene source, ModelPrimitive[] primitives, Batch[] rest)
+    {
+        Name = source.Name;
+        Nodes = source.Nodes;
+        Primitives = Array.AsReadOnly(primitives);
+        Diagnostics = source.Diagnostics;
+        _order = source._order;
+        _rest = rest;
+    }
+
     /// <summary>Create an independent pose for frequent placement or local transform changes.</summary>
     public ModelPose CreatePose() => new(this, _order, _rest);
 

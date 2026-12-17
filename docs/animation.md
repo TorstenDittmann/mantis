@@ -12,6 +12,8 @@ Place the file under `Assets/` and declare it in `Assets/manifest.json`. Use `ri
 
 Run `mantis check --project samples/Pelagic` from the engine root, or pass your own project. Inspect the rig's metadata for vertex and triangle counts, node count and clip durations in seconds. The manta has 15 nodes including the mesh, 14 joints, 7,978 vertices and 12,878 triangles. The loader sorts nodes parent first. A bone index in C# can differ from both the glTF node index and the joint palette index.
 
+Use `rig.FindBone("Port tip")` to resolve a unique pose node by name after a reload. See [reimport](reimport.md) for an animated socket example.
+
 ## Draw one pose
 
 In a generated game, use `Mantis.Game`, `Mantis.Rendering` and `System.Numerics`. Keep this field on `ProjectGame`.

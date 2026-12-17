@@ -12,6 +12,8 @@ Copy [courtyard.glb](../samples/Threshold/Assets/courtyard.glb) to a new project
 
 A direct GLB needs one embedded buffer and embedded static 8-bit RGB or RGBA PNGs. The `meshes` section still flattens an untextured GLB for earlier games. The [rig loader](animation.md) handles animated skeletons separately.
 
+For a named material override on one node, use [`ModelScene.WithMaterial`](reimport.md#keep-game-bindings-in-c). The original model and its other instances keep their factors.
+
 ## Prepare a folder from Blender
 
 When exporting glTF Separate, put the glTF, BIN and texture files together under `Art/`. Use the original directory structure. In a project with a generated manifest, put this recipe in `Art/prepare.json`.

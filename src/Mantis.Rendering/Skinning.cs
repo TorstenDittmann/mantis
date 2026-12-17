@@ -104,6 +104,19 @@ public sealed class SkinnedModel
         clip.Apply(pose, seconds, loop);
     }
 
+    /// <summary>Resolve a unique pose node by name, including sockets outside the joint palette.</summary>
+    public int FindBone(string name)
+    {
+        int found = -1;
+        for (int i = 0; i < _bones.Length; i++)
+        {
+            if (_bones[i].Name != name) continue;
+            if (found != -1) throw new ArgumentException($"Ambiguous bone '{name}'. Use a bone index.", nameof(name));
+            found = i;
+        }
+        return found >= 0 ? found : throw new KeyNotFoundException($"Unknown bone '{name}'.");
+    }
+
     public SkinPose CreatePose() => new(this);
 }
 
