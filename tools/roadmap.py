@@ -90,7 +90,7 @@ def refresh(root, write=False, check=False):
     table.append(f"| **Total** | **{total}** | **{len(ids) - total}** | |")
     updated = before + START + "\n\n" + "\n".join(table) + "\n\n" + END + after
     validate_links(root, index, updated)
-    for path in [root / "AGENTS.md", docs / "maintainers.md", docs / "progress.md", *files]:
+    for path in [root / "AGENTS.md", docs / "maintainers.md", docs / "progress.md", *sorted(docs.glob("beta*.md")), *files]:
         validate_links(root, path, path.read_text(encoding="utf-8"))
     if original != updated:
         if check:

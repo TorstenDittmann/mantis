@@ -20,7 +20,7 @@ internal sealed class GameProject
         _root = _installed ? InstalledSdk.Prepare(path) : source;
     }
 
-    private static string FindEngine(string path)
+    internal static string FindEngine(string path)
     {
         static bool Engine(string p) => File.Exists(Path.Combine(p, "Mantis.slnx")) &&
             Directory.Exists(Path.Combine(p, "templates", "hosts"));
@@ -68,6 +68,8 @@ internal sealed class GameProject
             File.Copy(Path.Combine(source, "Assets", "manifest.json"), Path.Combine(stage, "Assets", "manifest.json"));
             File.WriteAllText(Path.Combine(stage, ".gitignore"), "bin/\nobj/\nartifacts/\nMantis.local.props\n");
             File.Copy(Path.Combine(source, "README.md"), Path.Combine(stage, "README.md"));
+            if (File.Exists(Path.Combine(source, "AGENTS.md")))
+                File.Copy(Path.Combine(source, "AGENTS.md"), Path.Combine(stage, "AGENTS.md"));
             if (root == InstalledSdk.Source)
                 root = Path.Combine(dir.FullName, Path.GetRelativePath(stage, InstalledSdk.Prepare(stage)));
             InstalledSdk.Hint(root).Save(Path.Combine(stage, "Mantis.local.props"));
@@ -96,6 +98,12 @@ internal sealed class GameProject
         if (args is ["new", .. var options] && path == null) return New(options, output);
         if (args.Length == 0 || args[0] is "help" or "--help" or "-h" || args is ["run", "--help"]) return null;
         if (args[0] is "step" or "compare" or "inspect" or "review") return null;
+        if (args is ["doctor", ..])
+        {
+            if (args is not (["doctor"] or ["doctor", "--json"]))
+                throw new ArgumentException("Expected doctor [--project DIR] [--json].");
+            return Doctor.Execute(path, discover, args.Length == 2, output, token);
+        }
         if (path == null && discover && File.Exists("Game.csproj") && args[0] != "mcp") path = ".";
         if (args is ["prepare", .. var prepare])
             return AssetPrep.Execute(path ?? throw new ArgumentException("Expected prepare --project DIR."), prepare, output, token);
@@ -103,9 +111,10 @@ internal sealed class GameProject
         path = Path.GetFullPath(path);
         if (!File.Exists(Path.Combine(path, "Game.csproj")))
             throw new ArgumentException($"Expected Game.csproj in '{path}'.");
-        string source = FindEngine(path);
+        // A stale SDK selection should still allow the agent to call doctor.
         if (args is ["mcp"])
             return AgentServer.Serve(Console.In, output, error, path, project: true);
+        string source = FindEngine(path);
 
         // Keep SDK staging, builds and their consumers together. Do not hold a project lock
         // while waiting on stdin or reading an immutable recording.

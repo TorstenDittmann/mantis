@@ -6,6 +6,8 @@
 
 ## Where to start
 
+The [developer beta checklist](beta.md) focuses on the first session with an installed SDK and an agent. Its checklist is separate from the stable release and high-end 3D totals.
+
 Read the [latest handoff](progress.md), choose a checklist below and follow the [maintainer guide](maintainers.md). The first open item in each checklist is a suggested next step. Parallel work is possible across areas. The counts describe checks of different sizes, so they cannot estimate release dates or percent readiness.
 
 The first six checklists (01–06) define the release criteria. The next five (07–11) track high-end 3D development independently. The table reports the two subtotals separately and includes both in the final total.

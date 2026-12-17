@@ -8,6 +8,12 @@ A C# game engine for developers and coding agents. Run a game on a CPU, inspect 
 
 The 32-second film runs automatically. Follow a courier over a bridge and through a crumbling barricade. The same simulation runs headlessly, with native SDL graphics or in a WebGL 2 browser. Inspect the [vault](https://brilliant-fire-b35b.yeet.page/?tick=450) or the [wall impact](https://brilliant-fire-b35b.yeet.page/?tick=785) at a fixed tick.
 
+## Try the developer beta
+
+[Build the kit](docs/maintainers.md#developer-beta) · [Install 0.4.0-beta.1](docs/beta-start.md) · [Compatibility and rollback](docs/beta-compatibility.md) · [Report a problem](docs/beta-feedback.md)
+
+Run `mantis doctor --json` before building, then create a project with `mantis new Tidepool`. The generated AGENTS.md walks a coding agent through changing gameplay, comparing recordings and exporting a WebGL review. The [beta checklist](docs/beta.md) records the scope and release evidence.
+
 ## Build a model from text
 
 [Watch Astrolabe](https://genius-rain-1b0f.yeet.page/astrolabe-c4071149/index.html) · [Inspect the mechanism](https://genius-rain-1b0f.yeet.page/astrolabe-c4071149/index.html?tick=480&quality=review) · [Model source](samples/Astrolabe/Art/astrolabe.sculta) · [Agent workflow](docs/sculta.md)

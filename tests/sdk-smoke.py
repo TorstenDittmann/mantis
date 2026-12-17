@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "Mantis.Cli.Local"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("packages", type=Path, nargs="?", default=ROOT / "artifacts/packages")
-parser.add_argument("--version", default="0.4.0-dev.20")
+parser.add_argument("--version", default=ElementTree.parse(ROOT / "src/Mantis.Cli/Mantis.Cli.csproj").findtext(".//Version"))
 parser.add_argument("--web", action="store_true", help="also publish and check the WebAssembly bundle")
 parser.add_argument("--desktop", action="store_true", help="also publish and check the native bundle")
 options = parser.parse_args()
@@ -54,7 +54,47 @@ with tempfile.TemporaryDirectory(prefix="mantis-sdk-") as folder:
     def mantis(*args, cwd=project):
         return json.loads(execute(cwd, tool, *args))
 
+    assert execute(work, tool, "--version").strip() == options.version
+    report = mantis("doctor", "--json", cwd=work)
+    assert report["ready"] and report["version"] == options.version and report["engine"] == "package", report
+    assert report["project"]["selection"] == "none" and all(report["targets"].values()), report
+    assert report["dotnet"]["sdk"].startswith("10.") and report["format"] == "mantis.doctor/1", report
+    # A probe must leave even an invalid project entirely untouched and keep paths out of reports.
+    probe = work / "private-project-name"
+    probe.mkdir()
+    def diagnostic(code, **changes):
+        check = subprocess.run([tool, "doctor", "--json", "--project", probe], cwd=work,
+                               env={**env, **changes}, text=True, capture_output=True, timeout=60)
+        assert not check.stderr and check.returncode == 1, check
+        assert probe.name not in check.stdout and str(work) not in check.stdout
+        result = json.loads(check.stdout)
+        assert not result["ready"] and code in {i["code"] for i in result["issues"]}, result
+
+    diagnostic("project.missing")
+    (probe / "Game.csproj").write_text("not an MSBuild project")
+    stale = str(probe / "secret-checkout")
+    diagnostic("engine.override", MANTIS_ROOT=stale)
+    # The server must still start with a bad override so an agent can diagnose it.
+    packets = [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "doctor", "arguments": {}}},
+    ]
+    result = subprocess.run([tool, "mcp", "--project", probe], cwd=work, text=True, check=True,
+                            env={**env, "MANTIS_ROOT": stale}, input="".join(json.dumps(p) + "\n" for p in packets),
+                            capture_output=True, timeout=60)
+    assert not result.stderr and probe.name not in result.stdout and "secret-checkout" not in result.stdout
+    replies = {msg["id"]: msg["result"] for msg in map(json.loads, result.stdout.splitlines())}
+    assert replies[1]["serverInfo"]["version"] == options.version
+    assert replies[2]["isError"] and "structuredContent" not in replies[2]
+    issue = json.loads(replies[2]["content"][0]["text"])
+    assert not issue["ready"] and issue["issues"][0]["code"] == "engine.override", issue
+    # The app host can still start using DOTNET_ROOT while no SDK command is on PATH.
+    diagnostic("dotnet.missing", PATH=str(probe))
+    assert list(probe.iterdir()) == [probe / "Game.csproj"]
     created = mantis("new", project, cwd=work)
+    assert "mantis doctor" in (project / "AGENTS.md").read_text()
+    assert mantis("doctor", "--json")["project"] == {"selection": "current", "found": True}
     assert created["title"] == project.name, created
     props = ElementTree.parse(project / "Mantis.local.props")
     sdk = Path(props.findtext(".//MantisRoot")).resolve(strict=True)

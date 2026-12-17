@@ -55,7 +55,7 @@ jobs:
 
   sdk-rebuild:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
@@ -77,6 +77,13 @@ jobs:
           python3 tests/sdk-smoke.py artifacts/distribution
           python3 -B tests/environment-assets-smoke.py --package artifacts/distribution/*.nupkg
           python3 -B tests/scene-assets-smoke.py --pillow --package artifacts/distribution/*.nupkg
+      - name: Validate the beta kit and run a fresh installed MCP session through WebGL
+        run: |
+          python3 tools/beta_kit.py artifacts/rebuild artifacts/kits
+          (cd artifacts/kits && sha256sum -c *.zip.sha256 && unzip -q *.zip)
+          (cd artifacts/kits/Mantis-*/ && sha256sum -c SHA256SUMS)
+          python3 -m pip install playwright
+          CHROMIUM_PATH=$(command -v google-chrome) python3 -B tests/agent-iteration-smoke.py --package artifacts/kits/Mantis-*/packages/*.nupkg --out artifacts/beta-session
       - name: Retain package inventory and checksums
         if: always()
         uses: actions/upload-artifact@v4
@@ -85,6 +92,9 @@ jobs:
           path: |
             artifacts/rebuild/report.json
             artifacts/rebuild/SHA256SUMS
+            artifacts/beta-session/session.json
+            artifacts/beta-session/tick-15.png
+            artifacts/kits/*.sha256
           if-no-files-found: warn
 
   compatibility:
@@ -103,8 +113,10 @@ jobs:
       - run: dotnet pack src/Mantis.Cli -c Release -o artifacts/packages
       - name: Read historical games and recordings
         run: python3 tests/compatibility-smoke.py
-      - name: Interrupt and recover an installed SDK upgrade
-        run: python3 tests/sdk-upgrade.py artifacts/packages
+      - name: Interrupt, recover and roll back installed SDK upgrades
+        run: |
+          python3 tests/sdk-upgrade.py artifacts/packages
+          python3 tests/sdk-upgrade.py artifacts/packages --previous 0.4.0-dev.20
       - name: Exercise the loopback authority and reconnect two clients
         run: python3 tests/relay-smoke.py
       - name: Exercise mutual TLS, version checks, invalid input and capacity limits

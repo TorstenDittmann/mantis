@@ -54,6 +54,7 @@ internal sealed class AgentTools
                 ["height"] = new("integer", "Image height in pixels, 180 to 4096.")
             });
             _tools["export_desktop"] = new("Publish a self-contained game for this desktop platform.", new());
+            _tools["doctor"] = new("Check SDK, project and target prerequisites without a build. Reports omit paths and environment values.", new());
             _tools["check"] = new("Validate assets and both camera views. Return the initial render graph, HDR exposure, local lights, environment lighting, PBR material factors, atlas regions, independent images, UV channels and samplers, object IDs and replay length.", new());
             _tools["prepare"] = new("Pack the selected project's Art/prepare.json into Assets, including glTF, Sculta-Pipe sources, prepared mesh levels and HDR maps. New .sculta sources require a trusted external MANTIS_SCULTA compiler. Refuses edits to hand-authored files.", new()
             {
@@ -182,6 +183,9 @@ internal sealed class AgentTools
         bool segmented = project && name == "run" && args["segmented"]?.GetValue<bool>() == true;
         switch (name)
         {
+            case "doctor":
+                command.Add("--json");
+                break;
             case "prepare":
                 Option("target");
                 if (args["check"]?.GetValue<bool>() == true) command.Add("--check");

@@ -16,8 +16,10 @@ from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = 'Mantis.Cli.Local'
-PRIOR = 'dc6743cb51a855c8c7fc37b94e253d6f18d100b2'
-OLD = '0.4.0-dev.1'
+REVISIONS = {
+    '0.4.0-dev.1': 'dc6743cb51a855c8c7fc37b94e253d6f18d100b2',
+    '0.4.0-dev.20': '75004bda1d40828778046c709f7cbfa98d4a8638',
+}
 CURRENT = ElementTree.parse(ROOT / 'src/Mantis.Cli/Mantis.Cli.csproj').findtext('.//Version')
 
 
@@ -41,7 +43,7 @@ def interrupt(tool, project, env):
     marker.unlink()
 
 
-def exercise(work, candidate):
+def exercise(work, candidate, previous):
     assert ROOT not in work.parents, 'Choose a system temporary directory outside the checkout.'
     shutil.copyfile(ROOT / 'global.json', work / 'global.json')
     feed, tools, game = work / 'feed', work / 'tools', work / 'Duck Patrol'
@@ -60,21 +62,25 @@ def exercise(work, candidate):
             raise RuntimeError(f'{cmd} exited {result.returncode}\n{result.stdout}\n{result.stderr}')
         return result.stderr if expected else result.stdout
 
+    prior = REVISIONS[previous]
     # Pack the prior sources without changing the current worktree. Remove the
     # snapshot before creating the game so a checkout cannot mask packaging bugs.
     with tempfile.TemporaryDirectory(dir=work) as directory:
         old = Path(directory)
         archive = old / 'snapshot.tar'
-        execute('git', 'archive', '--format=tar', '-o', archive, PRIOR, cwd=ROOT)
+        execute('git', 'archive', '--format=tar', '-o', archive, prior, cwd=ROOT)
         with tarfile.open(archive) as snapshot:
             snapshot.extractall(old, filter='data')
         execute('dotnet', 'pack', 'src/Mantis.Cli', '-c', 'Release', '-m:1', '-o', feed, cwd=old)
 
-    def install(command, version):
-        execute('dotnet', 'tool', command, PACKAGE, '--tool-path', tools, '--source', feed, '--version', version)
+    def install(command, version, destination=tools):
+        # NuGet orders beta.1 before dev.* for the same numeric version.
+        flags = ['--allow-downgrade'] if command == 'update' else []
+        execute('dotnet', 'tool', command, PACKAGE, '--tool-path', destination, '--source', feed,
+                '--version', version, *flags)
 
     tool = tools / 'mantis'
-    install('install', OLD)
+    install('install', previous)
     execute(tool, 'new', game)
     props = game / 'Mantis.local.props'
     original_hint = props.read_bytes()
@@ -105,10 +111,13 @@ def exercise(work, candidate):
     original = mantis(*run, before)
     assert original['verified'] and original['succeeded'] and original['tick'] == 210, original
     saved = user_files()
-    print(f'Packed {PRIOR[:7]} and recorded the edited game under {OLD}.', flush=True)
+    print(f'Packed {prior[:7]} and recorded the edited game under {previous}.', flush=True)
+    backup = work / 'backup'
+    shutil.copytree(game, backup, ignore=shutil.ignore_patterns('bin', 'obj', 'Mantis.local.props'))
 
     shutil.copyfile(candidate, feed / candidate.name)
     install('update', CURRENT)
+    assert execute(tool, '--version').strip() == CURRENT
     interrupt(tool, game, env)
     assert props.read_bytes() == original_hint and user_files() == saved
     assert old_sdk.is_dir()
@@ -132,6 +141,14 @@ def exercise(work, candidate):
     assert mantis('compare', before, after) == {'equal': True, 'difference': None}
     assert user_files() == saved and old_sdk.is_dir()
     print(f'Upgraded to {CURRENT}. Recovered the interrupted build and matched all 211 historical frames.')
+    rollback = work / 'previous-tool'
+    install('install', previous, rollback)
+    restored = work / 'restored.json'
+    result = json.loads(execute(rollback / 'mantis', *run, restored, cwd=backup))
+    assert result['verified'] and result['tick'] == 210
+    assert mantis('compare', before, restored) == {'equal': True, 'difference': None}
+    assert user_files() == saved
+    print(f'Restored a backup with {previous}. All 211 replay states matched.')
 
 
 if __name__ == '__main__':
@@ -139,8 +156,10 @@ if __name__ == '__main__':
         raise SystemExit('Run on Linux with Python assertions enabled.')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('packages', type=Path, nargs='?', default=ROOT / 'artifacts/packages')
-    package = parser.parse_args().packages / f'{PACKAGE}.{CURRENT}.nupkg'
+    parser.add_argument('--previous', choices=REVISIONS, default='0.4.0-dev.1')
+    options = parser.parse_args()
+    package = options.packages / f'{PACKAGE}.{CURRENT}.nupkg'
     if not package.is_file():
         parser.error(f'Missing tool package {package}')
     with tempfile.TemporaryDirectory(prefix='mantis-upgrade-') as folder:
-        exercise(Path(folder).resolve(), package.resolve())
+        exercise(Path(folder).resolve(), package.resolve(), options.previous)

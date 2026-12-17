@@ -24,6 +24,7 @@ public sealed class AgentTests : IDisposable
             """);
         Assert.Equal(3, responses.Length);
         Assert.Equal("client", responses[0]["id"]!.GetValue<string>());
+        Assert.Equal(Command.PackageVersion, (string?)responses[0]["result"]!["serverInfo"]!["version"]);
         Assert.Equal("2025-06-18", responses[0]["result"]!["protocolVersion"]!.GetValue<string>());
         Assert.Empty(responses[1]["result"]!.AsObject());
         var tools = responses[2]["result"]!["tools"]!.AsArray();
@@ -45,6 +46,8 @@ public sealed class AgentTests : IDisposable
         Assert.Equal("boolean", schemas["run"]["segmented"]!["type"]!.GetValue<string>());
         Assert.Equal("string", schemas["run"]["expect"]!["type"]!.GetValue<string>());
         Assert.Empty(schemas["check"]!.AsObject());
+        Assert.Empty(schemas["doctor"]!.AsObject());
+        Call("doctor", new { project = "other" }, error: true, project: true);
         Assert.Equal(["height", "noBuild", "runId", "seed", "tick", "view", "width"],
             schemas["audit"]!.AsObject().Select(p => p.Key).Order());
         Call("audit", new { view = "ortho" }, error: true, project: true);
