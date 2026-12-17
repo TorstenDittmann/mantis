@@ -95,11 +95,18 @@ The public entry point is `MantisProject.ProjectGame`, a class with a parameterl
 | `Replay` | Return a sparse sequence of strictly increasing ticks and actions. The runner supports 36,000 ticks in a single file and 216,000 with `--segments DIR`. |
 | `Title` and `ActionLabel` | Name the game and its primary action in the player. |
 | `Draw(is3D, aspect, yaw)` | Construct a scene from the current state. Use radians for yaw. Avoid changing the world. |
+| `Interpolates` and `Draw(is3D, aspect, yaw, blend)` | Optional. Set `Interpolates` and draw `blend` of the way from the previous tick (0) to the current tick (1). Live hosts then present every display refresh, so 120 Hz and faster displays show smooth motion. See [smooth motion](#smooth-motion-on-fast-displays). |
 | `SoundFor(GameEvent)` | Optionally return a cached mono clip for a live event. Return null for silence. |
 
 Use arrays and typed fields for hot state. A plain run only asks for a final snapshot. Saving, comparing and verifying runs use full per-tick snapshots. Expose stable object fields for meaningful comparisons across builds. Hidden private state cannot be compared automatically.
 
 A scene contains a camera matrix, clear color, an optional RGBA atlas and ordered mesh batches. Reuse identical mesh and instance arrays for static content. For moving groups, use [a reusable model pose or dynamic instance buffer](gltf.md#reuse-a-pose-for-animation). Replace changed arrays when updating geometry or call `Mesh.MarkVerticesChanged()` after updating vertex data in place. [Skeletal poses](animation.md) do this automatically. See [asset preparation](preparation.md), [asset formats](assets.md), [Breakwater](../samples/Breakwater) and [Starfall](../samples/Starfall).
+
+### Smooth motion on fast displays
+
+Gameplay always advances at a fixed 60 Hz, so replays, recordings and network sessions stay deterministic. The renderer is not capped: desktop play presents at the display's refresh rate and browser play draws with `requestAnimationFrame`. By default a game draws whole ticks, so a 144 Hz display shows each tick about 2.4 times.
+
+To fill those frames, override `Interpolates` to return true and implement the four-argument `Draw`. The host passes the fraction of a tick elapsed since the last step. Keep the previous tick's presentation values, such as positions or the camera, in `OnReset` and `OnTick`, then blend them with `Vector3.Lerp` or `Quaternion.Slerp`. Interpolation shows the world up to one tick (16.7 ms) late. Paused, finished and pinned views, captures and headless tools draw with a blend of 1 or call the three-argument overload, so both must agree on the current tick. Never change gameplay state while drawing. [Astrolabe](../samples/Astrolabe) evaluates its camera track at a fractional tick.
 
 For sound, use `SoundClip.Sweep`, `SoundClip.Notes` or pass mono samples at 24 kHz to `new SoundClip(samples)`. Cache them outside the simulation. Desktop play uses SDL and browser play uses Web Audio after user interaction. Press M to mute. Headless runs, offscreen captures and verification do not require sound output.
 

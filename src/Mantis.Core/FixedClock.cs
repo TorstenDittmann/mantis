@@ -13,4 +13,11 @@ public sealed class FixedClock(int ticksPerSecond)
         _remainder = scaled % TimeSpan.TicksPerSecond;
         return checked((int)(scaled / TimeSpan.TicksPerSecond));
     }
+
+    /// <summary>
+    /// How far host time has moved past the last whole step, from 0 up to but excluding 1.
+    /// Pass it to <c>Game.Draw</c> so a display faster than the tick rate can show motion
+    /// between ticks. It never changes the simulation.
+    /// </summary>
+    public float Blend => (float)((double)_remainder / TimeSpan.TicksPerSecond);
 }

@@ -37,6 +37,7 @@ async function readTrace() {
 // Films have no player controls. A pinned tick renders once, at full quality.
 // During playback adjust pixel cost to the display's recent frame cadence
 // without changing the 60 Hz simulation or the camera's field of view.
+// An interpolating film draws every display refresh, blending between ticks.
 function cinematic(game, anchor, paused, yaw, software) {
     document.body.className = 'cinematic';
     canvas.removeAttribute('tabindex');
@@ -46,6 +47,7 @@ function cinematic(game, anchor, paused, yaw, software) {
     const widths = [768, 960, 1280, 1600, 1920];
     let level = paused ? widths.length - 1 : software ? 0 : widths.length - 2;
     let previous = 0, remainder = 0, elapsed = 0, frames = 0;
+    const smooth = !paused && (game.Interpolates?.() ?? false);
 
     function draw() {
         const w = Math.max(canvas.clientWidth, 1), h = Math.max(canvas.clientHeight, 1);
@@ -55,7 +57,7 @@ function cinematic(game, anchor, paused, yaw, software) {
             canvas.width = width;
             canvas.height = height;
         }
-        game.Draw(true, w / h, yaw);
+        game.Draw(true, w / h, yaw, smooth ? remainder : 1);
         document.body.dataset.tick = tick;
     }
 
@@ -77,8 +79,8 @@ function cinematic(game, anchor, paused, yaw, software) {
         if (steps) {
             remainder -= steps;
             tick = game.Animate(steps);
-            draw();
         }
+        if (steps || smooth) draw();
         requestAnimationFrame(frame);
     }
 
@@ -261,7 +263,7 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls) {
     let live = !trace && !params.has('tick') && !autoplay, playing = live || autoplay, dirty = true;
     params.delete('replay');
     let previous = 0, remainder = 0, drag = null;
-    const actions = [];
+    const actions = [], smooth = game.Interpolates?.() ?? false;
     seek.max = end;
     const commands = controls?.bindCommands(canvas, game, {
         active: () => live && playing,
@@ -388,6 +390,9 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls) {
             }
         }
         previous = time;
+        // Blend from the previous tick only while ticks are still arriving.
+        const moving = playing && !completed && (live || tick < end);
+        if (smooth && moving) dirty = true;
         if (dirty) {
             const scale = Math.min(2, devicePixelRatio, 2560 / canvas.clientWidth);
             const w = Math.max(1, Math.round(canvas.clientWidth * scale));
@@ -396,7 +401,7 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls) {
                 canvas.width = w;
                 canvas.height = h;
             }
-            game.Draw(is3D, w / h, yaw);
+            game.Draw(is3D, w / h, yaw, smooth && moving ? remainder : 1);
             $('#tick').textContent = 'Tick ' + tick;
             if (!live) seek.value = tick;
             dirty = false;

@@ -128,6 +128,13 @@ try
         (width, height) = (host.Width, host.Height);
         host.Draw(game.Draw(is3D, (float)width / height, yaw), png);
     }
+    // Live play presents every display refresh. Between ticks, an interpolating game draws
+    // partway from the previous tick so 120 Hz and faster displays show smooth motion.
+    void DrawBlended(float blend)
+    {
+        (width, height) = (host.Width, host.Height);
+        host.Draw(game.Draw(is3D, (float)width / height, yaw, blend));
+    }
     bool follow = game.Cinematic || from != null || mode != "play";
     if (mode == "sequence")
     {
@@ -239,6 +246,7 @@ try
             var now = timer.Elapsed;
             int steps = clock.Advance(now - previous);
             previous = now;
+            bool held = false;
             for (int i = 0; i < steps; i++)
             {
                 if (game.Cinematic && game.IsComplete && from == null)
@@ -251,7 +259,11 @@ try
                 bool advanced = follow ? session.Step()
                     : controls != null ? session.StepCommand(controls.Consume(editing))
                     : session.Step(pending.TryDequeue(out var action) ? action : GameInput.None);
-                if (!advanced) break;
+                if (!advanced)
+                {
+                    held = true;
+                    break;
+                }
                 if (controls != null && editing != Editing())
                 {
                     controls.Reset();
@@ -259,7 +271,10 @@ try
                 }
                 effects.Advance(game);
             }
-            Draw();
+            // A finished or exhausted run holds its last tick instead of blending toward it.
+            held |= game.IsComplete && !(game.Cinematic && from == null)
+                || follow && from != null && game.Tick >= session.LastTick;
+            DrawBlended(held ? 1 : clock.Blend);
         }
     }
 
