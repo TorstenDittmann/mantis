@@ -10,6 +10,13 @@ The checklists track current status. This log preserves what was verified at eac
 
 **Release status.** Development builds only. Fixed-runner timing, physical hardware qualification, candidate release evidence and the release audit remain open. Keep all validation in Mantis. No external game migration is in progress.
 
+## Release evidence tools
+
+These tools cover parts of ART-08, REL-06 and REL-07. The release checklist still has six open items.
+
+- The [desktop reference tool](hardware-references.md) captured Clerestory twice at tick 480 under software Vulkan. All 230,400 RGBA pixels matched exactly at 640 × 360. The tool recorded 7,880,704 attachment bytes for each frame and classified llvmpipe as software. The [four test groups](../tests/hardware-reference.py) cover differences, receipt consistency and the review record. Hardware review remains open.
+- Two clean [0.4.0-dev.8 builds](https://github.com/TorstenDittmann/mantis/commit/73f53f5a88c1daafefbfb6c0c4b30db8f8a71fe3) differed only in ZIP timestamps. [Normalizing the unsigned packages](reproducibility.md#produce-a-normalized-sdk-for-distribution) produced one SHA-256, `79160369c85e5365c832fabab64fe7ddb2731818ee8456c8ecaba7ecfac60cdf`. All [nine package comparison tests](../tests/reproducibility.py) passed. An approved candidate tag is still needed to repeat this for release.
+
 ## Development SDK 0.4.0-dev.8
 
 The Linux Release build and 379 tests passed. The release checklist remains at 46 of 52. Five of 75 high-end 3D checks have evidence.

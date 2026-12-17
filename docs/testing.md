@@ -98,6 +98,8 @@ python3 tests/pelagic-smoke.py
 python3 tests/physics-web-smoke.py
 ```
 
+To compare fixed SDL frames, see [hardware references](hardware-references.md). The software job also captures the standalone player twice and checks every RGBA value.
+
 The [HDR fixture](hdr.md#verify-the-result) checks exposure, linear blending, the tone curve, tint, transfer to sRGB, unchanged HUD pixels and an explicit WebGL fallback. [Clerestory](../samples/Clerestory) varies exposure through a 16-second camera loop.
 
 The [material probe](materials.md#verify-the-shader) checks two light directions over a grid of twenty material swatches on both backends. The [Foundry browser test](../tests/foundry-smoke.py) verifies the moving light against the same camera and material layout throughout a 720-tick replay.
