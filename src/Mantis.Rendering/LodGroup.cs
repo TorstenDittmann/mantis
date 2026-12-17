@@ -47,7 +47,7 @@ public sealed class LodGroup
             // A protected seam can leave fewer reductions than the recipe requested.
             if (i >= reductions.Length) continue;
             var mesh = reductions[i];
-            if (mesh.Surface != full.Mesh.Surface || mesh.Material != full.Mesh.Material)
+            if (mesh.Surface != full.Mesh.Surface || mesh.Material != full.Mesh.Material || mesh.Shading != full.Mesh.Shading)
                 throw new ArgumentException("Detail levels must share a surface and material.", nameof(reductions));
             _reductions[i] = (mesh, distances[i], mesh.VertexRevision);
         }

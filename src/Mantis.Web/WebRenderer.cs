@@ -27,6 +27,15 @@ internal sealed partial class WebRenderer
     private int[] _draws = [];
     private int[] _mapBindings = [];
     private PbrUniforms[] _pbr = [];
+    // Per packed draw: a surface program ID and four parameter vec4 values.
+    // Programs unused for EvictionFrames are deleted, so discarded shaders cannot accumulate.
+    private const int EvictionFrames = 300;
+    private readonly Dictionary<SurfaceShader, (int Id, long Frame)> _surfaceIds = [];
+    private readonly List<SurfaceShader> _staleSurfaces = [];
+    private long _frame;
+    private int _nextSurface;
+    private int[] _surfaceDraws = [];
+    private Vector4[] _surfaceParameters = [];
     private Atlas? _texture;
     private EnvironmentMap? _environment;
     private static bool _profiling;
@@ -68,6 +77,7 @@ internal sealed partial class WebRenderer
         int capacity = scene.Batches.Count * DrawStride;
         PbrUniforms[]? materials = null;
         int[]? maps = null;
+        int[]? surfaces = null;
         if (_draws.Length < capacity)
             _draws = new int[capacity];
 
@@ -133,7 +143,26 @@ internal sealed partial class WebRenderer
                 if (_pbr.Length < scene.Batches.Count) _pbr = new PbrUniforms[scene.Batches.Count];
                 materials = _pbr;
                 int draw = count / DrawStride;
-                if (mesh.Maps is { } textures)
+                if (mesh.Shading is { } shading)
+                {
+                    if (_surfaceDraws.Length < scene.Batches.Count)
+                    {
+                        _surfaceDraws = new int[scene.Batches.Count];
+                        _surfaceParameters = new Vector4[scene.Batches.Count * SurfaceShader.ParameterLimit];
+                    }
+                    surfaces = _surfaceDraws;
+                    if (!_surfaceIds.TryGetValue(shading.Shader, out var program))
+                    {
+                        program.Id = _nextSurface++;
+                        SetSurfaceShader(program.Id, shading.Shader.Glsl, shading.Shader.Name);
+                    }
+                    _surfaceIds[shading.Shader] = (program.Id, _frame);
+                    surfaces[draw] = program.Id;
+                    shading.Values.CopyTo(_surfaceParameters.AsSpan(draw * SurfaceShader.ParameterLimit));
+                    materials[draw] = material.Uniforms;
+                    surface = SurfaceShader.ShaderId;
+                }
+                else if (mesh.Maps is { } textures)
                 {
                     int length = scene.Batches.Count * MapStride;
                     if (_mapBindings.Length < length) _mapBindings = new int[length];
@@ -154,6 +183,16 @@ internal sealed partial class WebRenderer
             _draws[count++] = surface;
             _draws[count++] = (int)batch.Passes;
         }
+
+        _frame++;
+        foreach (var (shader, entry) in _surfaceIds)
+            if (_frame - entry.Frame > EvictionFrames) _staleSurfaces.Add(shader);
+        foreach (var shader in _staleSurfaces)
+        {
+            RetireSurfaceShader(_surfaceIds[shader].Id);
+            _surfaceIds.Remove(shader);
+        }
+        _staleSurfaces.Clear();
 
         var verticesToRetire = _vertices.Retired;
         var indicesToRetire = _indices.Retired;
@@ -185,12 +224,14 @@ internal sealed partial class WebRenderer
         fixed (int* draws = _draws)
         fixed (PbrUniforms* pbr = materials)
         fixed (int* bindings = maps)
+        fixed (int* programs = surfaces)
+        fixed (Vector4* parameters = _surfaceParameters)
         fixed (float* local = _localLights.Data)
         fixed (int* tiles = _localLights.Tiles)
             Submit((int)&vp, (int)&clear, (int)draws, count, scene.Lighting.HasValue ? (int)&lighting : 0,
                 plan.PackedStages, plan.Has(FrameStage.PostProcess) ? (int)&tint : 0, (int)pbr, exposure,
                 scene.LocalLights.Length == 0 && environment is null ? 0 : (int)local,
-                (int)tiles, _localLights.ShadowFaces, (int)bindings);
+                (int)tiles, _localLights.ShadowFaces, (int)bindings, (int)programs, surfaces == null ? 0 : (int)parameters);
 
         _vertices.EndFrame();
         _indices.EndFrame();
@@ -315,6 +356,12 @@ internal sealed partial class WebRenderer
     [JSImport("retireMaps", "renderer")]
     private static partial void RetireMaps(int uv, int uvCount, int images, int imageCount, int samplers, int samplerCount);
 
+    [JSImport("setSurfaceShader", "renderer")]
+    private static partial void SetSurfaceShader(int id, string source, string name);
+
+    [JSImport("retireSurfaceShader", "renderer")]
+    private static partial void RetireSurfaceShader(int id);
+
     [JSImport("retire", "renderer")]
     private static partial void Retire(int vertexIds, int vertexCount, int indexIds, int indexCount,
         int groupIds, int groupCount);
@@ -322,5 +369,5 @@ internal sealed partial class WebRenderer
     [JSImport("submit", "renderer")]
     private static partial void Submit(int viewProjection, int clear, int draws, int count,
         int lighting, int stages, int tint, int materials, float exposure, int local, int tiles, int localShadowFaces,
-        int mapBindings);
+        int mapBindings, int surfaces, int surfaceParameters);
 }

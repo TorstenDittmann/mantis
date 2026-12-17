@@ -61,7 +61,7 @@ public static class Geometry
         }
         return filtered == null ? source : new Mesh(vertices, filtered.ToArray())
         {
-            Surface = source.Surface, Material = source.Material, Maps = source.Maps, Uv1 = source.Uv1
+            Surface = source.Surface, Material = source.Material, Shading = source.Shading, Maps = source.Maps, Uv1 = source.Uv1
         };
     }
 

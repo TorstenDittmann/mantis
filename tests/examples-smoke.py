@@ -111,10 +111,17 @@ with tempfile.TemporaryDirectory() as tmp:
     assert frames[0]["state"]["camera"]["z"] > 0 > frames[480]["state"]["camera"]["z"]
     assert [(f["tick"], e["kind"]) for f in frames for e in f["events"]] == [
         (219, "opened"), (888, "closed"), (960, "returned")]
+    trace = Path(tmp) / "verdigris.json"
+    end = run("Verdigris", "--verify", "--expect-complete", "--save", trace)
+    assert end["verified"] and end["succeeded"] and end["tick"] == 720
+    frames = json.loads(trace.read_text())["frames"]
+    assert frames[0]["state"] == frames[-1]["state"] != frames[360]["state"]
+    assert [(f["tick"], e["kind"]) for f in frames for e in f["events"]] == [
+        (360, "reversed"), (720, "reversed")]
     # The generators for these films previously collapsed whole rows of triangles.
-    for name in ("Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold"):
+    for name in ("Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold", "Verdigris"):
         frame = subprocess.run([*CLI, "audit", "--project", ROOT / "samples" / name, "--no-build", "--tick", "60"],
                                capture_output=True, text=True, env=ENV, timeout=60, check=True)
         report = json.loads(frame.stdout)["audit"]
         assert not report["warnings"] and not report["incomplete"], (name, report["issues"])
-    print("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, Ornithopter and Threshold.")
+    print("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, Ornithopter, Threshold and Verdigris.")

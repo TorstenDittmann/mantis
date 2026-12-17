@@ -20,9 +20,19 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
     private static readonly ConditionalWeakTable<Vertex[], Version> Versions = new();
     private readonly Version _revision = Versions.GetValue(vertices, static _ => new Version());
 
+    private readonly PbrMaterial? _material;
+
     public Surface Surface { get; init; }
-    /// <summary>Optional physically based material for lit world geometry. Use with Surface.Standard.</summary>
-    public PbrMaterial? Material { get; init; }
+    /// <summary>
+    /// Optional physically based material for lit world geometry. Use with Surface.Standard.
+    /// With Shading set, this reports the shader material's factors.
+    /// </summary>
+    public PbrMaterial? Material { get => Shading?.Factors ?? _material; init => _material = value; }
+    /// <summary>
+    /// Optional project surface shader instance. It replaces Material for lighting. Wrap the same
+    /// vertex and index arrays in several meshes to draw different instances without copying geometry.
+    /// </summary>
+    public ShaderMaterial? Shading { get; init; }
     /// <summary>Optional independent samplers for a lit material. Requires Uv1, even when all maps use UV0.</summary>
     public SurfaceMaps? Maps { get; init; }
     /// <summary>Immutable secondary coordinates, indexed like Vertices. Share the array across draws.</summary>

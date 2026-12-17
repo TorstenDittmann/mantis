@@ -1,5 +1,5 @@
 import { litVertex, litFragment, shadowVertex, shadowFragment,
-    mappedVertex, mappedFragment, cutoutVertex, cutoutFragment } from './lighting.js';
+    mappedVertex, mappedFragment, cutoutVertex, cutoutFragment, customVertex, customFragment } from './lighting.js';
 
 const vertex = `#version 300 es
 layout(location = 0) in vec3 position;
@@ -78,7 +78,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
 
     const mapNames = ['baseMap', 'normalMap', 'metalRoughMap', 'occlusionMap', 'emissiveMap'];
     const mapUnits = [gl.TEXTURE5, gl.TEXTURE6, gl.TEXTURE7, gl.TEXTURE8, gl.TEXTURE9];
-    function pipeline(vs, fs) {
+    function pipeline(vs, fs, custom = false) {
         const program = gl.createProgram();
         for (const [type, source] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
             const shader = gl.createShader(type);
@@ -101,7 +101,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             for (let i = 0; i < (fs === cutoutFragment ? 1 : mapNames.length); i++)
                 gl.uniform1i(gl.getUniformLocation(program, mapNames[i]), 5 + i);
         }
-        if (fs === litFragment || fs === mappedFragment) {
+        if (custom) uniforms.surfaceParameters = gl.getUniformLocation(program, 'surfaceParameters[0]');
+        if (fs === litFragment || fs === mappedFragment || custom) {
             uniforms.localLights = gl.getUniformLocation(program, 'localLights[0]');
             uniforms.localMatrices = gl.getUniformLocation(program, 'localMatrices[0]');
             uniforms.localShadowMap = gl.getUniformLocation(program, 'localShadowMap');
@@ -560,12 +561,33 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         }
     }
 
+    // Prepared surface functions follow the engine template. Compile each on first use.
+    const surfacePrograms = [];
+    function setSurfaceShader(id, source, name) {
+        const old = surfacePrograms[id];
+        if (old?.program) gl.deleteProgram(old.program.program);
+        surfacePrograms[id] = { source, name, program: null };
+    }
+    function retireSurfaceShader(id) {
+        const entry = surfacePrograms[id];
+        if (entry?.program) gl.deleteProgram(entry.program.program);
+        delete surfacePrograms[id];
+    }
+    function surfaceProgram(id) {
+        const entry = surfacePrograms[id];
+        if (!entry) throw new Error(`Unknown surface shader ${id}.`);
+        try { entry.program ??= pipeline(customVertex, customFragment + '\n' + entry.source, true); }
+        catch (e) { throw new Error(`Surface shader '${entry.name}' failed to compile. ${e.message}`); }
+        return entry.program;
+    }
+
     function drawPass(standard, matrix, draws, count, lighting, pass, materials, maps,
-        local = 0, lightMatrix = lighting >>> 2) {
+        local = 0, lightMatrix = lighting >>> 2, surfaces = 0, parameters = 0) {
         const data = runtime.localHeapViewF32(), ids = runtime.localHeapViewI32();
         const start = draws >>> 2;
         const linear = stats.hdrStatus === 'active' ? 1 : 0;
-        let shader, material = -1, standardReady = false, mappedReady = false;
+        const ready = new Set();
+        let shader, material = -1;
         // WebRenderer sends vertex, index, instance, surface and pass for each draw.
         for (let i = start; i < start + count; i += 5) {
             if (!(ids[i + 4] & pass)) continue;
@@ -574,30 +596,34 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             if (pass === SHADOW && (surface === 2 || surface === 5 || surface === 7)) continue;
             // Keep submission order, including mixed transparent draws. Each
             // variant gets the camera and shadow projection once per pass.
-            const textured = surface === 9;
+            const textured = surface === 9, drawIndex = (i - start) / 5;
+            // Surface shaders replace the lit color program. Shadows use the shared depth program.
+            const custom = surface === 10 && lighting && pass !== SHADOW;
             let variant = standard;
             if (textured) {
                 variant = pass === SHADOW ? (cutout ??= pipeline(cutoutVertex, cutoutFragment))
                     : (mapped ??= pipeline(mappedVertex, mappedFragment));
+            } else if (custom) {
+                variant = surfaceProgram(ids[(surfaces >>> 2) + drawIndex]);
             }
             if (shader !== variant) {
                 shader = variant;
                 material = -1;
-                if (textured ? mappedReady : standardReady) gl.useProgram(shader.program);
+                if (ready.has(shader)) gl.useProgram(shader.program);
                 else {
                     prepareShader(shader, data, matrix, lighting, pass, local, lightMatrix);
-                    if (textured) mappedReady = true;
-                    else standardReady = true;
+                    ready.add(shader);
                 }
             }
+            if (custom) gl.uniform4fv(shader.surfaceParameters, data, (parameters >>> 2) + drawIndex * 16, 16);
             if (lighting && material !== surface) {
                 gl.uniform4f(shader.material, surface, linear, 0, 0);
                 material = surface;
             }
             // PBR draws share the surface selector but not their parameters. Read
             // 16 floats per packed draw, including slots skipped by this pass.
-            if (lighting && materials && (surface === 8 || textured)) {
-                const p = (materials >>> 2) + (i - start) / 5 * 16;
+            if (lighting && materials && (surface === 8 || textured || surface === 10)) {
+                const p = (materials >>> 2) + drawIndex * 16;
                 gl.uniform4fv(shader.pbrBase, data, p, 4);
                 gl.uniform4fv(shader.pbrEmissionNormal, data, p + 4, 4);
                 gl.uniform4fv(shader.pbrFactors, data, p + 8, 4);
@@ -605,7 +631,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             }
             let uv;
             if (textured) {
-                const binding = (maps >>> 2) + (i - start) / 5 * 11;
+                const binding = (maps >>> 2) + drawIndex * 11;
                 uv = uv1[ids[binding]];
                 bindMaps(ids, binding + 1, pass === SHADOW);
             }
@@ -650,7 +676,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     // RenderPlan.PackedStages is ordered low nibble first. Stage IDs are
     // distinct from the per-batch RenderPass bits used inside drawPass.
     function submit(matrix, color, draws, count, lighting, stages, tint, materials, exposure = 0,
-        local = 0, tiles = 0, localShadowFaces = 0, maps = 0) {
+        local = 0, tiles = 0, localShadowFaces = 0, maps = 0, surfaces = 0, parameters = 0) {
         frame++;
         stats.drawCalls = 0;
         const width = gl.drawingBufferWidth, height = gl.drawingBufferHeight;
@@ -687,12 +713,16 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                     gl.viewport(0, 0, width, height);
                     gl.clearColor(data[p], data[p + 1], data[p + 2], data[p + 3]);
                     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-                    drawPass(lighting ? lit : basic, matrix, draws, count, lighting, COLOR, materials, maps, local);
+                    drawPass(lighting ? lit : basic, matrix, draws, count, lighting, COLOR, materials, maps, local,
+                        lighting >>> 2, surfaces, parameters);
                     break;
                 case 3: // Preserve opaque depth and batch order, without writing depth.
                     meter?.beginPass('transparent');
                     gl.depthMask(false);
-                    try { drawPass(lighting ? lit : basic, matrix, draws, count, lighting, TRANSPARENT, materials, maps, local); }
+                    try {
+                        drawPass(lighting ? lit : basic, matrix, draws, count, lighting, TRANSPARENT, materials, maps, local,
+                            lighting >>> 2, surfaces, parameters);
+                    }
                     finally { gl.depthMask(true); }
                     break;
                 case 4:
@@ -712,7 +742,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     }
     runtime.setModuleImports('renderer', {
         setTexture, setEnvironment, setVertices, setIndices, setInstances, retire, submit,
-        setUv1, setMaterialTexture, setMaterialSampler, addMips, retireMaps,
+        setUv1, setMaterialTexture, setMaterialSampler, addMips, retireMaps, setSurfaceShader, retireSurfaceShader,
         beginSubmission: () => meter?.beginSubmission(stats.uploadedBytes)
     });
     return stats;
