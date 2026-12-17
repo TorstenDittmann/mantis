@@ -31,6 +31,8 @@ public sealed record AssetInfo(string Kind, string Id, string? Source = null,
     public IReadOnlyList<string>? NodeNames { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? MaterialNames { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Parameters { get; init; }
     public IReadOnlyDictionary<string, float>? Clips { get; init; }
 }
 
@@ -45,6 +47,7 @@ public sealed partial class Assets
     private readonly Dictionary<string, Vector4> _materials = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ModelScene> _scenes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, EnvironmentMap> _environments = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SurfaceShader> _surfaces = new(StringComparer.Ordinal);
     private readonly List<AssetInfo> _metadata = [];
 
     private Assets() { }
@@ -57,6 +60,8 @@ public sealed partial class Assets
     public Vector4 Material(string id) => Lookup(_materials, "material", id);
     public ModelScene Scene(string id) => Lookup(_scenes, "scene", id);
     public EnvironmentMap Environment(string id) => Lookup(_environments, "environment", id);
+    /// <summary>A prepared surface shader. Create material instances from it once and reuse them.</summary>
+    public SurfaceShader Surface(string id) => Lookup(_surfaces, "surface", id);
 
     private static T Lookup<T>(Dictionary<string, T> entries, string kind, string id) =>
         entries.TryGetValue(id, out var value) ? value : throw new InvalidDataException($"Unknown {kind} '{id}'.");
@@ -115,12 +120,13 @@ public sealed partial class Assets
         var sceneBudget = new SceneBudget();
         var sceneFiles = new Dictionary<string, ModelScene>(StringComparer.Ordinal);
         var environmentFiles = new Dictionary<string, EnvironmentMap>(StringComparer.Ordinal);
+        var surfaceFiles = new Dictionary<string, SurfaceShader>(StringComparer.Ordinal);
         var prefabs = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var section in root.EnumerateObject())
         {
             if (section.Name == "atlas")
                 continue;
-            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs" or "environments" or "scenes"))
+            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces"))
                 throw new InvalidDataException($"Unsupported asset section '{section.Name}'.");
             if (section.Value.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException($"Expected an object of stable IDs in '{section.Name}'.");
@@ -164,6 +170,16 @@ public sealed partial class Assets
                         }
                         _environments.Add(id, map);
                         _metadata.Add(new("environment", id, mapPath, Width: map.Width, Height: map.Height));
+                        break;
+                    case "surfaces":
+                        string surfacePath = PathFor(value, id, ".surface");
+                        if (!surfaceFiles.TryGetValue(surfacePath, out var shader))
+                        {
+                            shader = Decode(id, surfacePath, open, SurfaceShader.Load);
+                            surfaceFiles.Add(surfacePath, shader);
+                        }
+                        _surfaces.Add(id, shader);
+                        _metadata.Add(new("surface", id, surfacePath) { Parameters = [.. shader.Parameters] });
                         break;
                     case "prefabs":
                         if (prefabs.Count >= 4096) throw new InvalidDataException("More than 4096 prefabs.");

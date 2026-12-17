@@ -31,6 +31,8 @@ sudo apt install glslang-tools spirv-tools spirv-cross
 sh src/Mantis.Sdl/Shaders/compile.sh
 ```
 
+`lit.frag` is also the template for [project surface shaders](../../docs/surface-shaders.md). The script builds `custom.vert` and checks the template with an empty surface function for Vulkan and WebGL. The CLI embeds `lit.frag`, so a template edit changes the surface fingerprint. Run `mantis prepare` again for projects with surfaces, including [Verdigris](../../samples/Verdigris). When only the Metal translator differs from the committed output, keep the committed `.metal` files for unchanged SPIR-V.
+
 ## Third-party licenses
 
 [SDL3-CS](https://www.nuget.org/packages/SDL3-CS/3.4.20) and [SDL](https://github.com/libsdl-org/SDL/blob/release-3.4.20/LICENSE.txt) use the zlib license. Keep the package's `LICENSE` and `licenses/SDL/LICENSE.txt` with redistributions. [glslang](https://github.com/KhronosGroup/glslang), [SPIRV-Tools](https://github.com/KhronosGroup/SPIRV-Tools) and [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross) are build tools only.

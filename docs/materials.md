@@ -2,7 +2,7 @@
 
 [Foundry](../samples/Foundry) shows nine spheres under a moving sun. Each row uses one set of maps. Moving from left to right increases the roughness factor and broadens the highlights. The same C# material draws through SDL GPU and WebGL 2.
 
-For independent images, UV sets, filters, wrapping and alpha cutouts, use [surface maps](surface-maps.md).
+For independent images, UV sets, filters, wrapping and alpha cutouts, use [surface maps](surface-maps.md). To compute channels in a project GLSL function, with reusable instances and per-instance overrides, use [surface shaders](surface-shaders.md).
 
 ## Start with constant factors
 

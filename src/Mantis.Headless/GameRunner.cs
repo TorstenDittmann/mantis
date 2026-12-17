@@ -30,6 +30,7 @@ public static class GameRunner
                 var renderGraph = new Dictionary<string, object>();
                 var pbr = new Dictionary<string, object>();
                 var mappedMaterials = new Dictionary<string, object>();
+                var shaderMaterials = new Dictionary<string, object>();
                 var hdrExposure = new Dictionary<string, float?>();
                 var localLights = new Dictionary<string, object>();
                 var environment = new Dictionary<string, object?>();
@@ -46,7 +47,7 @@ public static class GameRunner
                         stage = JsonNamingPolicy.CamelCase.ConvertName(node.Stage.ToString()),
                         reads = Resources(node.Reads), writes = Resources(node.Writes)
                     }).ToArray();
-                    (pbr[view], mappedMaterials[view]) = Materials(scene);
+                    (pbr[view], mappedMaterials[view], shaderMaterials[view]) = Materials(scene);
                     hdrExposure[view] = scene.HdrExposure;
                     environment[view] = scene.Environment is { } env ? new
                     {
@@ -70,7 +71,7 @@ public static class GameRunner
                 static string[] Resources(FrameResource mask) => Enum.GetValues<FrameResource>()
                     .Where(r => (mask & r) != 0)
                     .Select(r => JsonNamingPolicy.CamelCase.ConvertName(r.ToString())).ToArray();
-                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, mappedMaterials, hdrExposure, localLights, environment,
+                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, mappedMaterials, shaderMaterials, hdrExposure, localLights, environment,
                     assets = assets.Metadata, replayTicks = session.LastTick, format = TraceData.FormatFor(game), objects = game.State.Select(p => p.Key) }));
                 return 0;
             }
@@ -194,10 +195,12 @@ public static class GameRunner
     }
 
     // Report unique factors in first-use order. Bound the response for procedurally generated scenes.
-    private static (object Factors, object Mapped) Materials(Scene scene)
+    private static (object Factors, object Mapped, object Shaded) Materials(Scene scene)
     {
         const int limit = 64;
         var seen = new Dictionary<PbrMaterial, int>();
+        var instances = new HashSet<ShaderMaterial>(ReferenceEqualityComparer.Instance);
+        var shaded = new List<object>();
         var maps = new HashSet<(int, SurfaceMaps)>();
         var images = new Dictionary<Atlas, int>();
         var materials = new List<object>();
@@ -210,6 +213,16 @@ public static class GameRunner
                 seen.Add(mat, index = seen.Count);
                 if (index < limit) materials.Add(Factors(mat));
             }
+            if (batch.Mesh.Shading is { } shading && instances.Add(shading) && instances.Count <= limit)
+                shaded.Add(new
+                {
+                    surface = shading.Shader.Name, factors = index,
+                    parameters = shading.Shader.Parameters.ToDictionary(n => n, n =>
+                    {
+                        var v = shading[n];
+                        return new[] { v.X, v.Y, v.Z, v.W };
+                    })
+                });
             if (batch.Mesh.Maps is not { } m || !maps.Add((index, m)) || maps.Count > limit) continue;
             mapped.Add(new
             {
@@ -221,7 +234,8 @@ public static class GameRunner
             });
         }
         return (new { count = seen.Count, materials, truncated = seen.Count > limit },
-            new { count = maps.Count, materials = mapped, truncated = maps.Count > limit });
+            new { count = maps.Count, materials = mapped, truncated = maps.Count > limit },
+            new { count = instances.Count, materials = shaded, truncated = instances.Count > limit });
 
         object? Slot(TextureMap? map, bool srgb)
         {

@@ -81,7 +81,10 @@ public sealed partial class SdlHost
                 Queue(mesh.Uv1!);
                 KeepMaps(maps, batch.Passes);
             }
+            else if (mesh.Shading is { } shading && scene.Lighting.HasValue)
+                KeepSurface(shading.Shader, batch.Passes);
         }
+        EvictSurfaces();
         PrepareImages(ref size);
         // Offer replaced geometry to this frame's uploads. Keep the search bounded
         // even when a scene change retires thousands of unrelated chunks at once.

@@ -319,7 +319,9 @@ public sealed partial class SdlHost : IDisposable
         if (!lit) Push(commands, overlay ? Matrix4x4.Identity : uniforms.Camera);
         Surface? previous = null;
         PbrMaterial? previousMaterial = null;
+        ShaderMaterial? previousShading = null;
         SurfaceMaps? previousMaps = null;
+        nint bound = pipeline;
         Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[3];
         foreach (var batch in scene.Batches)
         {
@@ -330,27 +332,35 @@ public sealed partial class SdlHost : IDisposable
             if (shadow && mesh.Surface is Surface.Water or Surface.Smoke or Surface.Sky)
                 continue;
             var maps = mesh.Maps;
+            // Surface shaders replace the lit color program. Their shadows use the shared depth program.
+            var shading = lit ? mesh.Shading : null;
+            nint wanted = maps != null ? required switch
+            {
+                RenderPass.Shadow => _cutoutPipeline,
+                RenderPass.Transparent => _mappedAlphaPipeline,
+                _ => _mappedPipeline
+            } : shading != null && !shadow ? _surfacePipelines[(shading.Shader, required == RenderPass.Transparent)].Handle : pipeline;
+            if (wanted != bound)
+            {
+                BindGPUGraphicsPipeline(pass, wanted);
+                bound = wanted;
+            }
             if (!ReferenceEquals(maps, previousMaps))
             {
-                if (maps == null || previousMaps == null)
-                    BindGPUGraphicsPipeline(pass, maps == null ? pipeline : required switch
-                    {
-                        RenderPass.Shadow => _cutoutPipeline,
-                        RenderPass.Transparent => _mappedAlphaPipeline,
-                        _ => _mappedPipeline
-                    });
                 if (!shadow || maps != null) BindMaterial(pass, maps, shadow);
                 previous = null;
                 previousMaps = maps;
             }
-            if (lit && (previous != mesh.Surface || previousMaterial != mesh.Material))
+            if (lit && (previous != mesh.Surface || previousMaterial != mesh.Material || previousShading != shading))
             {
-                uniforms.Material.X = maps != null ? SurfaceMaps.ShaderId :
+                uniforms.Material.X = maps != null ? SurfaceMaps.ShaderId : shading != null ? SurfaceShader.ShaderId :
                     mesh.Material.HasValue ? PbrMaterial.ShaderId : (float)mesh.Surface;
                 uniforms.Pbr = maps != null ? maps.Uniforms(mesh.Material!.Value) : mesh.Material?.Uniforms ?? default;
                 Push(commands, uniforms);
+                if (shading != null && !shadow) PushSurface(commands, shading);
                 previous = mesh.Surface;
                 previousMaterial = mesh.Material;
+                previousShading = shading;
             }
             bindings[0] = new() { Buffer = _buffers[mesh.Vertices].Handle };
             bindings[1] = new() { Buffer = _buffers[instances].Handle };
