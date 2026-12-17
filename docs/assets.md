@@ -56,6 +56,8 @@ The example uses `Mantis.Game` and `System.Numerics`. Treat shared mesh arrays a
 | `meshes` (.vox) | MagicaVoxel 150 with one SIZE, XYZI and RGBA chunk. Coordinates keep their original axes, centered on the size box. Index zero is empty. The loader removes internal faces and merges adjacent coplanar faces with matching palette indices. |
 | `materials` | RGBA multipliers written as `#RRGGBB` or `#RRGGBBAA`. Alpha defaults to 255. |
 
+For lit world draws, [pack a metallic-roughness atlas](materials.md) from matching RGBA8 images and assign `Mesh.Material`. This is an opt-in C# workflow. Static GLB loading still uses the subset listed above.
+
 OBJ texture coordinates use a bottom-left origin and the loader flips V for the atlas. Mantis samples the atlas with nearest filtering and clamped edges. Untextured geometry uses UV `(0, 0)`. Reserve a white pixel there when combining colored geometry and sprites. An omitted atlas defaults to a white pixel.
 
 ## Validate and inspect

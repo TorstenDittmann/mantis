@@ -1,55 +1,13 @@
 """Exercise every frame graph stage on SDL GPU and WebGL with live attachment accounting."""
-import functools
-import http.server
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
-import threading
 
 from PIL import Image
-from playwright.sync_api import sync_playwright
 
-ROOT = Path(__file__).resolve().parents[1]
-WEB = ROOT / 'src/Mantis.Web'
-
-
-class QuietHandler(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, *args):
-        pass
-
-
-def build(folder, web):
-    folder.mkdir()
-    shutil.copy(Path(__file__).with_name('framegraph-fixture.cs'), folder / 'Program.cs')
-    sdk = 'Microsoft.NET.Sdk.WebAssembly' if web else 'Microsoft.NET.Sdk'
-    refs = '''<ProjectReference Include="$(MantisRoot)/src/Mantis.Rendering/Mantis.Rendering.csproj" />
-    <Compile Include="$(MantisRoot)/src/Mantis.Web/WebRenderer.cs" Link="WebRenderer.cs" />''' if web else (
-        '<ProjectReference Include="$(MantisRoot)/src/Mantis.Sdl/Mantis.Sdl.csproj" />')
-    (folder / 'Probe.csproj').write_text(f'''<Project Sdk="{sdk}">
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <OutputType>Exe</OutputType>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <DefineConstants>{'WEB' if web else 'NATIVE'}</DefineConstants>
-    <InvariantGlobalization>true</InvariantGlobalization>
-    <WasmBuildNative>false</WasmBuildNative>
-    <UsingBrowserRuntimeWorkload>false</UsingBrowserRuntimeWorkload>
-    <WasmFingerprintDotnetJs>false</WasmFingerprintDotnetJs>
-    <CompressionEnabled>false</CompressionEnabled>
-  </PropertyGroup>
-  <ItemGroup>{refs}</ItemGroup>
-</Project>''')
-    env = dict(os.environ, XDG_RUNTIME_DIR=str(folder.parent))
-    # Resolve the pinned SDK from the repository, also when the runner has newer SDKs.
-    subprocess.run(['dotnet', 'publish', folder / 'Probe.csproj', '-c', 'Release', '-o', folder / 'dist',
-                    f'-p:MantisRoot={ROOT}', '-m:1', '--nologo', '--tl:off'], cwd=ROOT,
-                   check=True, env=env, timeout=240)
-
+from render_probe import build, webgl
 
 LIGHT, ALPHA, POST, HUD = 1, 2, 4, 8
 ALL = LIGHT | ALPHA | POST | HUD
@@ -160,30 +118,13 @@ def desktop(folder, quality):
 
 
 def browser(folder, captures):
-    site = folder / 'dist/wwwroot'
-    for name in ('webgl.js', 'lighting.js'):
-        shutil.copy(WEB / 'wwwroot' / name, site)
-    shutil.copy(Path(__file__).with_name('framegraph-probe.mjs'), site)
-    (site / 'index.html').write_text('<!doctype html><canvas></canvas>')
-    handler = functools.partial(QuietHandler, directory=site)
-    with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        try:
-            chromium = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),
-                                          args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
-            for quality in PRESETS:
-                page = chromium.new_page()
-                page.goto(f'http://127.0.0.1:{server.server_port}/')
-                args = dict(quality=quality, frames=[(w, h, f, points(w, h)) for w, h, f in CASES])
-                results = page.evaluate("async args => (await import('./framegraph-probe.mjs')).run(args)", args)
-                check(results, quality, native=False)
-                for i, (sdl, web) in enumerate(zip(captures[quality], results, strict=True)):
-                    for a, b in zip(sdl['pixels'], web['pixels']):
-                        assert max(abs(a[c] - b[c]) for c in range(3)) <= 3, (quality, i, a, b)
-                page.close()
-            chromium.close()
-        finally:
-            server.shutdown()
+    frames = [(w, h, f, points(w, h)) for w, h, f in CASES]
+    requests = {quality: dict(quality=quality, frames=frames) for quality in PRESETS}
+    for quality, results in webgl(folder, 'framegraph', requests).items():
+        check(results, quality, native=False)
+        for i, (sdl, web) in enumerate(zip(captures[quality], results, strict=True)):
+            for a, b in zip(sdl['pixels'], web['pixels']):
+                assert max(abs(a[c] - b[c]) for c in range(3)) <= 3, (quality, i, a, b)
 
 
 if __name__ == '__main__':
@@ -191,7 +132,7 @@ if __name__ == '__main__':
         raise SystemExit('Run without Python optimization to enable assertions.')
     with tempfile.TemporaryDirectory(prefix='mantis-framegraph-') as temp:
         root = Path(temp)
-        build(root / 'native', web=False)
+        build(root / 'native', 'framegraph', web=False)
         captures = {quality: desktop(root / 'native', quality) for quality in PRESETS}
-        build(root / 'browser', web=True)
+        build(root / 'browser', 'framegraph', web=True)
         browser(root / 'browser', captures)

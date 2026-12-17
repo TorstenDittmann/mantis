@@ -10,11 +10,13 @@ namespace Mantis.Web;
 /// </summary>
 internal sealed partial class WebRenderer
 {
+    private const int DrawStride = 5;
     private readonly Slots<Vertex[]> _vertices = new();
     private readonly List<ulong> _vertexRevisions = [];
     private readonly Slots<uint[]> _indices = new();
     private readonly Slots<Instance[]> _instances = new();
     private int[] _draws = [];
+    private PbrUniforms[] _pbr = [];
     private Atlas? _texture;
     private static bool _profiling;
 
@@ -39,7 +41,8 @@ internal sealed partial class WebRenderer
         }
 
         int count = 0;
-        int capacity = scene.Batches.Count * 5;
+        int capacity = scene.Batches.Count * DrawStride;
+        PbrUniforms[]? materials = null;
         if (_draws.Length < capacity)
             _draws = new int[capacity];
 
@@ -82,10 +85,20 @@ internal sealed partial class WebRenderer
                 fixed (Instance* data = instances)
                     SetInstances(instanceId, (int)data, instances.Length);
             }
+            int surface = (int)mesh.Surface;
+            if (mesh.Material is { } material)
+            {
+                // Keep the five-int draw format. Empty batches have already
+                // been skipped, so align uniforms to the packed draw index.
+                if (_pbr.Length < scene.Batches.Count) _pbr = new PbrUniforms[scene.Batches.Count];
+                materials = _pbr;
+                materials[count / DrawStride] = material.Uniforms;
+                surface = PbrMaterial.ShaderId;
+            }
             _draws[count++] = vertexId;
             _draws[count++] = indexId;
             _draws[count++] = instanceId;
-            _draws[count++] = (int)mesh.Surface;
+            _draws[count++] = surface;
             _draws[count++] = (int)batch.Passes;
         }
 
@@ -106,8 +119,9 @@ internal sealed partial class WebRenderer
         var lighting = scene.Lighting.GetValueOrDefault();
         var tint = scene.PostTint.GetValueOrDefault();
         fixed (int* draws = _draws)
+        fixed (PbrUniforms* pbr = materials)
             Submit((int)&vp, (int)&clear, (int)draws, count, scene.Lighting.HasValue ? (int)&lighting : 0,
-                plan.PackedStages, scene.PostTint.HasValue ? (int)&tint : 0);
+                plan.PackedStages, scene.PostTint.HasValue ? (int)&tint : 0, (int)pbr);
 
         _vertices.EndFrame();
         _indices.EndFrame();
@@ -178,5 +192,5 @@ internal sealed partial class WebRenderer
 
     [JSImport("submit", "renderer")]
     private static partial void Submit(int viewProjection, int clear, int draws, int count,
-        int lighting, int stages, int tint);
+        int lighting, int stages, int tint, int materials);
 }

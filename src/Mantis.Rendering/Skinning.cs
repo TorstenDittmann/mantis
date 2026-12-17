@@ -124,7 +124,8 @@ public sealed class SkinPose
         _other = new Bone[_local.Length];
         _world = new Matrix4x4[_local.Length];
         _palette = new Matrix4x4[model.Joints.Length];
-        Mesh = new Mesh(new Vertex[model.Mesh.Vertices.Length], model.Mesh.Indices) { Surface = model.Mesh.Surface };
+        Mesh = new Mesh(new Vertex[model.Mesh.Vertices.Length], model.Mesh.Indices)
+            { Surface = model.Mesh.Surface, Material = model.Mesh.Material };
         Bind();
     }
 

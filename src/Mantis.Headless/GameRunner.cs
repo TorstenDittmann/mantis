@@ -26,6 +26,7 @@ public static class GameRunner
                 var session = new GameSession(game);
                 var initial = session.Snapshot();
                 var renderGraph = new Dictionary<string, object>();
+                var pbr = new Dictionary<string, object>();
                 foreach (bool depth in new[] { false, true })
                 {
                     var scene = game.Draw(depth, 16f / 9f, 0);
@@ -33,18 +34,20 @@ public static class GameRunner
                         || scene.Batches.Any(b => b.Mesh.Indices.Length % 3 != 0
                             || b.Mesh.Indices.Any(i => i >= b.Mesh.Vertices.Length)))
                         throw new InvalidDataException("Invalid scene texture or mesh indices.");
-                    renderGraph[depth ? "3d" : "2d"] = RenderGraph.ForScene(scene).Nodes.ToArray().Select(node => new
+                    var view = depth ? "3d" : "2d";
+                    renderGraph[view] = RenderGraph.ForScene(scene).Nodes.ToArray().Select(node => new
                     {
                         stage = JsonNamingPolicy.CamelCase.ConvertName(node.Stage.ToString()),
                         reads = Resources(node.Reads), writes = Resources(node.Writes)
                     }).ToArray();
+                    pbr[view] = Materials(scene);
                     if (!JsonNode.DeepEquals(initial, session.Snapshot()))
                         throw new InvalidDataException("Draw changed the simulation at tick 0.");
                 }
                 static string[] Resources(FrameResource mask) => Enum.GetValues<FrameResource>()
                     .Where(r => (mask & r) != 0)
                     .Select(r => JsonNamingPolicy.CamelCase.ConvertName(r.ToString())).ToArray();
-                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph,
+                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr,
                     assets = assets.Metadata, replayTicks = session.LastTick, format = TraceData.FormatFor(game), objects = game.State.Select(p => p.Key) }));
                 return 0;
             }
@@ -165,6 +168,27 @@ public static class GameRunner
         if (failure == null) return 0;
         error.WriteLine(failure);
         return 1;
+    }
+
+    // Report unique factors in first-use order. Bound the response for procedurally generated scenes.
+    private static object Materials(Scene scene)
+    {
+        const int limit = 64;
+        var seen = new HashSet<PbrMaterial>();
+        var materials = new List<object>();
+        foreach (var batch in scene.Batches)
+        {
+            if (batch.Mesh.Material is not { } mat || !seen.Add(mat) || seen.Count > limit) continue;
+            var c = mat.BaseColor;
+            var e = mat.Emissive;
+            materials.Add(new
+            {
+                baseColor = new[] { c.X, c.Y, c.Z, c.W }, metallic = mat.Metallic, roughness = mat.Roughness,
+                emissive = new[] { e.X, e.Y, e.Z }, normalScale = mat.NormalScale, occlusionStrength = mat.OcclusionStrength,
+                region = mat.Region is { } r ? new[] { r.X, r.Y, r.Z, r.W } : null
+            });
+        }
+        return new { count = seen.Count, materials, truncated = seen.Count > limit };
     }
 
     private sealed record Expectation(string ObjectId, string Field, JsonNode? Expected)

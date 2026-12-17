@@ -6,9 +6,17 @@ The checklists track current status. This log preserves what was verified at eac
 
 ## Current handoff
 
-**Next suggested task — GFX-02.** Start with a [reference material grid](roadmap/07-rendering.md#first-playable-courtyard) for metal, wood and stone under two fixed sun directions. Keep the [current lighting path](../src/Mantis.Sdl/Shaders/lit.frag) available to existing games. Compare texture inputs with a trusted renderer and use [frame profiles](render-profiling.md#inspect-one-frame) to explain differences in draw counts and storage. Coordinate the material format with `IMPORT-01` before changing the importer.
+**Next suggested task — GFX-03.** Keep the [material reference](materials.md#verify-the-shader) for the current RGBA8 target. Add an opt-in linear, floating-point world target, explicit exposure and tone mapping. Use a gray ramp, a bright window and a shadowed interior to catch clipping and double conversion. Compare HUD pixels and record the actual target format and any browser fallback. See [rendering criteria](roadmap/07-rendering.md#first-playable-courtyard).
 
 **Release status.** Development builds only. Fixed-runner timing, hardware qualification, deployed transport checks and candidate release evidence remain open. Keep all validation in Mantis. No external game migration is in progress.
+
+## Development SDK 0.4.0-dev.7
+
+The Linux Release build and 367 tests passed. The release checklist remains at 45 of 52. Four of the 75 high-end 3D checks have evidence.
+
+- **GFX-02.** [Metallic-roughness materials](materials.md) support color, normal, occlusion, roughness, metallic and emission inputs. The [software rendering comparison](../tests/pbr-smoke.py) checked every RGB channel of 327,680 pixels across two lights and both backends. The maximum difference from the independent double-precision reference was 1/255. The [frame graph fixture](../tests/framegraph-smoke.py) passed again on all 56 frames. Apple hardware remains unqualified.
+- **[Foundry](https://fresh-cat-7217.yeet.page/).** The [browser check](../tests/foundry-smoke.py) verified a 720-tick replay, one fixed camera, light moving across nine specimens and the CPU material report. The native first and last frames were byte-identical. Copper has a stationary emissive fill. Environment lighting remains open.
+- **REL-07.** Two clean SDK builds of [3c9f46c](https://github.com/TorstenDittmann/mantis/commit/3c9f46c54c34233efb2f49affd0fbfaf14bf8255) had identical uncompressed content. Only ZIP timestamps differed. The installed development tool exported desktop and web builds with their notices. The [branch and pull request checks](https://github.com/TorstenDittmann/mantis/pull/2/checks) all passed. Candidate tagging and stable release approval remain open.
 
 ## Development SDK 0.4.0-dev.6
 

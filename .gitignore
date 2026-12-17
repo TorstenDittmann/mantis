@@ -2,6 +2,7 @@ bin/
 obj/
 artifacts/
 TestResults/
+__pycache__/
 .vs/
 .idea/
 *.user

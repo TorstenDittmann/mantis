@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "Mantis.Cli.Local"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("packages", type=Path, nargs="?", default=ROOT / "artifacts/packages")
-parser.add_argument("--version", default="0.4.0-dev.6")
+parser.add_argument("--version", default="0.4.0-dev.7")
 parser.add_argument("--web", action="store_true", help="also publish and check the WebAssembly bundle")
 parser.add_argument("--desktop", action="store_true", help="also publish and check the native bundle")
 options = parser.parse_args()
@@ -62,6 +62,7 @@ with tempfile.TemporaryDirectory(prefix="mantis-sdk-") as folder:
     game_ref = sdk / "src/Mantis.Game/Mantis.Game.csproj"
     assert game_ref.is_file(), game_ref
     for required in ("Mantis.Game/Prefab.cs", "Mantis.Game/Assets.Prefabs.cs",
+                     "Mantis.Rendering/PbrAtlas.cs", "Mantis.Rendering/PbrMaterial.cs",
                      "Mantis.Rendering/RenderGraph.cs", "Mantis.Sdl/FrameTargets.cs",
                      "Mantis.Sdl/Shaders/post.vert.spv", "Mantis.Sdl/Shaders/post.frag.spv",
                      "Mantis.Sdl/Shaders/post.vert.metal", "Mantis.Sdl/Shaders/post.frag.metal"):
@@ -95,6 +96,7 @@ with tempfile.TemporaryDirectory(prefix="mantis-sdk-") as folder:
     after = verify("after", True)
     assert game_ref.is_file(), game_ref
     for required in ("Mantis.Game/Prefab.cs", "Mantis.Game/Assets.Prefabs.cs",
+                     "Mantis.Rendering/PbrAtlas.cs", "Mantis.Rendering/PbrMaterial.cs",
                      "Mantis.Rendering/RenderGraph.cs", "Mantis.Sdl/FrameTargets.cs",
                      "Mantis.Sdl/Shaders/post.vert.spv", "Mantis.Sdl/Shaders/post.frag.spv",
                      "Mantis.Sdl/Shaders/post.vert.metal", "Mantis.Sdl/Shaders/post.frag.metal"):

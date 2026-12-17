@@ -82,7 +82,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
         gl.useProgram(program);
         const uniforms = { program };
-        for (const name of ['viewProjection', 'lightViewProjection', 'eyeTime', 'sunExposure', 'flash', 'haze', 'material'])
+        for (const name of ['viewProjection', 'lightViewProjection', 'eyeTime', 'sunExposure', 'flash', 'haze', 'material',
+            'pbrBase', 'pbrEmissionNormal', 'pbrFactors', 'pbrRegion'])
             uniforms[name] = gl.getUniformLocation(program, name);
         gl.uniform1i(gl.getUniformLocation(program, 'atlas'), 0);
         gl.uniform1i(gl.getUniformLocation(program, 'shadowMap'), 1);
@@ -337,7 +338,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     // Keep the bits in sync with Mantis.Rendering.RenderPass.
     const COLOR = 1, SHADOW = 2, OVERLAY = 4, TRANSPARENT = 8;
     const identity = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-    function drawPass(shader, matrix, draws, count, lighting, pass) {
+    function drawPass(shader, matrix, draws, count, lighting, pass, materials) {
         const data = runtime.localHeapViewF32(), ids = runtime.localHeapViewI32();
         const start = draws >>> 2;
         gl.useProgram(shader.program);
@@ -362,6 +363,15 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             if (lighting && material !== surface) {
                 gl.uniform4f(shader.material, surface, 0, 0, 0);
                 material = surface;
+            }
+            // Kind 8 shares the surface selector but not its parameters. Read
+            // 16 floats per packed draw, including slots skipped by this pass.
+            if (lighting && materials && surface === 8) {
+                const p = (materials >>> 2) + (i - start) / 5 * 16;
+                gl.uniform4fv(shader.pbrBase, data, p, 4);
+                gl.uniform4fv(shader.pbrEmissionNormal, data, p + 4, 4);
+                gl.uniform4fv(shader.pbrFactors, data, p + 8, 4);
+                gl.uniform4fv(shader.pbrRegion, data, p + 12, 4);
             }
             const vertex = vertices[ids[i]], index = indices[ids[i + 1]], group = instances[ids[i + 2]];
             bind(vertex, index, group);
@@ -401,7 +411,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
 
     // RenderPlan.PackedStages is ordered low nibble first. Stage IDs are
     // distinct from the per-batch RenderPass bits used inside drawPass.
-    function submit(matrix, color, draws, count, lighting, stages, tint) {
+    function submit(matrix, color, draws, count, lighting, stages, tint, materials) {
         stats.drawCalls = 0;
         const width = gl.drawingBufferWidth, height = gl.drawingBufferHeight;
         targets(lighting, tint, width, height);
@@ -415,7 +425,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                     gl.bindFramebuffer(gl.FRAMEBUFFER, light.framebuffer);
                     gl.viewport(0, 0, light.size, light.size);
                     gl.clear(gl.DEPTH_BUFFER_BIT);
-                    drawPass(shadow, matrix, draws, count, lighting, SHADOW);
+                    drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials);
                     break;
                 case 2: // Opaque, including the original color batches
                     if (lighting) lit ??= pipeline(litVertex, litFragment);
@@ -425,12 +435,12 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                     gl.viewport(0, 0, width, height);
                     gl.clearColor(data[p], data[p + 1], data[p + 2], data[p + 3]);
                     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-                    drawPass(lighting ? lit : basic, matrix, draws, count, lighting, COLOR);
+                    drawPass(lighting ? lit : basic, matrix, draws, count, lighting, COLOR, materials);
                     break;
                 case 3: // Preserve opaque depth and batch order, without writing depth.
                     meter?.beginPass('transparent');
                     gl.depthMask(false);
-                    try { drawPass(lighting ? lit : basic, matrix, draws, count, lighting, TRANSPARENT); }
+                    try { drawPass(lighting ? lit : basic, matrix, draws, count, lighting, TRANSPARENT, materials); }
                     finally { gl.depthMask(true); }
                     break;
                 case 4:

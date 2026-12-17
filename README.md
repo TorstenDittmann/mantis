@@ -8,6 +8,14 @@ A C# game engine for developers and coding agents. Run a game on a CPU, inspect 
 
 The 32-second film runs automatically. Follow a courier over a bridge and through a crumbling barricade. The same simulation runs headlessly, with native SDL graphics or in a WebGL 2 browser. Inspect the [vault](https://brilliant-fire-b35b.yeet.page/?tick=450) or the [wall impact](https://brilliant-fire-b35b.yeet.page/?tick=785) at a fixed tick.
 
+## Inspect the materials
+
+[![Brushed copper, veined marble and walnut under one moving light](docs/foundry.jpg)](https://fresh-cat-7217.yeet.page/)
+
+[Watch Foundry](https://fresh-cat-7217.yeet.page/) · [Light from the left](https://fresh-cat-7217.yeet.page/?tick=0) · [Light from the right](https://fresh-cat-7217.yeet.page/?tick=360) · [Sample source](samples/Foundry)
+
+These nine spheres use the same geometry. Each row has a different set of [metallic-roughness maps](docs/materials.md). The columns increase roughness from 0.20 to 0.80. Run `mantis check --project samples/Foundry` to inspect the material settings on a CPU.
+
 ## Watch Glasshouse
 
 [![Sunlight through iron arches over the botanical conservatory](docs/glasshouse.jpg)](https://brilliant-wind-c995.yeet.page/)

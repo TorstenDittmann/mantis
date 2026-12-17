@@ -22,6 +22,10 @@ VARY(7) flat in vec4 pointSource;
 VARY(8) flat in vec4 fog;
 VARY(9) flat in float kind;
 VARY(10) in vec3 screenPosition;
+VARY(11) flat in vec4 baseFactor;
+VARY(12) flat in vec4 emissionNormal;
+VARY(13) flat in vec4 metalRoughOcclusion;
+VARY(14) flat in vec4 mapRegion;
 layout(location=0) out vec4 pixel;
 
 float hash21(vec2 p) {
@@ -78,7 +82,93 @@ vec3 grade(vec3 c, vec2 ndc) {
     return c*(1.-.105*dot(ndc,ndc));
 }
 
+vec3 srgbToLinear(vec3 c) {
+    return mix(pow((c + .055) / 1.055, vec3(2.4)), c / 12.92, lessThanEqual(c, vec3(.04045)));
+}
+
+vec3 linearToSrgb(vec3 c) {
+    c = clamp(c, 0., 1.);
+    return mix(1.055 * pow(c, vec3(1. / 2.4)) - .055, 12.92 * c, lessThanEqual(c, vec3(.0031308)));
+}
+
+vec3 unitOr(vec3 v, vec3 fallback) {
+    float length2 = dot(v, v);
+    return length2 > 1e-20 ? v * inversesqrt(length2) : fallback;
+}
+
+vec3 mappedNormal(vec3 n, vec3 sampleRGB) {
+    vec3 dx = dFdx(world), dy = dFdy(world);
+    vec2 uvX = dFdx(coord), uvY = dFdy(coord);
+    float det = uvX.x * uvY.y - uvX.y * uvY.x;
+    if (det * det <= 1e-10 * dot(uvX, uvX) * dot(uvY, uvY)) return n;
+
+    // Positive U and positive V in world space. Only the sign of the reciprocal
+    // determinant matters after normalization. Preserve handedness at mirrored UVs.
+    vec3 du = (dx * uvY.y - dy * uvX.y) * sign(det);
+    vec3 dv = (dy * uvX.x - dx * uvY.x) * sign(det);
+    vec3 tangent = du - n * dot(n, du);
+    if (dot(tangent, tangent) <= 1e-10 * dot(du, du)) return n;
+    tangent = normalize(tangent);
+    vec3 bitangent = cross(n, tangent);
+    float handedness = dot(bitangent, dv);
+    if (handedness * handedness <= 1e-10 * dot(dv, dv)) return n;
+    vec3 local = 2. * sampleRGB - 1.;
+    local.xy *= emissionNormal.w;
+    return unitOr(tangent * local.x + bitangent * sign(handedness) * local.y + n * local.z, n);
+}
+
+// Metallic-roughness BRDF from the glTF Sample Viewer model. Perceptual roughness
+// maps to GGX alpha. The height-correlated Smith term already includes 1/(4 NoL NoV).
+vec3 directBrdf(vec3 base, float metallic, float roughness, vec3 n, vec3 v, vec3 l) {
+    const float pi = 3.141592653589793;
+    vec3 h = unitOr(v + l, n);
+    float nl = clamp(dot(n, l), 0., 1.);
+    float nv = clamp(dot(n, v), 0., 1.);
+    float nh = clamp(dot(n, h), 0., 1.);
+    float vh = clamp(dot(v, h), 0., 1.);
+    float alpha = roughness * roughness;
+    float a2 = alpha * alpha;
+    float f = (1. - nh * nh) + a2 * nh * nh;
+    float distribution = a2 / (pi * f * f);
+    float smith = nl * sqrt(nv * nv * (1. - a2) + a2) + nv * sqrt(nl * nl * (1. - a2) + a2);
+    float specular = smith > 0. ? distribution * (.5 / smith) : 0.;
+    float schlick = pow(1. - vh, 5.);
+    vec3 dielectric = mix(base / pi, vec3(specular), .04 + .96 * schlick);
+    vec3 metal = mix(base, vec3(1.), schlick) * specular;
+    return pi * nl * mix(dielectric, metal, metallic);
+}
+
+vec4 physicalColor() {
+    vec4 base = baseFactor * albedo;
+    vec3 emission = emissionNormal.rgb;
+    vec3 orm = vec3(1.);
+    vec3 n = unitOr(surfaceNormal, vec3(0., 1., 0.));
+    if (metalRoughOcclusion.w > .5) {
+        // One atlas region with four equal quadrants. Stay inside the edge texel centers.
+        vec2 tile = mapRegion.zw * .5;
+        vec2 edge = .5 / vec2(textureSize(atlas, 0));
+        vec2 uv = mapRegion.xy + clamp(coord * tile, edge, max(edge, tile - edge));
+        vec4 colorMap = texture(atlas, uv);
+        base *= vec4(srgbToLinear(colorMap.rgb), colorMap.a);
+        n = mappedNormal(n, texture(atlas, uv + vec2(tile.x, 0.)).rgb);
+        orm = texture(atlas, uv + vec2(0., tile.y)).rgb;
+        emission *= srgbToLinear(texture(atlas, uv + tile).rgb);
+    }
+    float metallic = clamp(metalRoughOcclusion.x * orm.b, 0., 1.);
+    float roughness = clamp(metalRoughOcclusion.y * orm.g, .045, 1.);
+    float ao = mix(1., orm.r, metalRoughOcclusion.z);
+    vec3 v = unitOr(camera.xyz - world, n);
+    vec3 l = unitOr(sun.xyz, vec3(0.));
+    vec3 direct = directBrdf(base.rgb, metallic, roughness, n, v, l) * visibility(shadowCoord);
+    vec3 ambient = .12 * base.rgb * (1. - metallic) * ao;
+    return vec4(linearToSrgb((direct + ambient + emission) * sun.w), base.a);
+}
+
 void main() {
+    if (kind == 8.) {
+        pixel = physicalColor();
+        return;
+    }
     vec3 path = world-camera.xyz;
     float dist = max(.001,length(path));
     vec3 ray = path/dist;

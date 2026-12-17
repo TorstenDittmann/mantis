@@ -62,6 +62,16 @@ public static class RenderGraph
         foreach (var batch in scene.Batches)
         {
             ValidateMask(batch.Passes);
+            if ((uint)batch.Mesh.Surface > (uint)Surface.Sky)
+                throw new ArgumentException($"Unknown surface {batch.Mesh.Surface}.");
+            if (batch.Mesh.Material is { } material)
+            {
+                if (batch.Mesh.Surface != Surface.Standard || (batch.Passes & RenderPass.Overlay) != 0)
+                    throw new ArgumentException("A PBR material requires standard world geometry.");
+                if (!scene.Lighting.HasValue && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
+                    throw new ArgumentException("A PBR world draw requires Scene.Lighting.");
+                material.Validate(scene.Texture);
+            }
             if (batch.Instances.Length == 0 || batch.Mesh.Indices.Length == 0) continue;
             if ((batch.Passes & RenderPass.Transparent) != 0) key |= Alpha;
             if ((batch.Passes & RenderPass.Overlay) != 0) key |= Hud;
