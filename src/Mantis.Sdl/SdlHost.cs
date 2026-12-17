@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Runtime.CompilerServices;
@@ -12,12 +13,13 @@ public sealed partial class SdlHost : IDisposable
 {
     private const GPUTextureFormat Rgba = GPUTextureFormat.R8G8B8A8Unorm;
     private const GPUTextureFormat Depth = GPUTextureFormat.D32Float;
-    private readonly nint _device, _window, _color, _depth, _sampler, _pipeline;
+    private readonly nint _device, _window, _sampler, _pipeline;
+    private nint _color, _depth;
     private bool _claimed, _disposed;
     private nint _download;
 
-    public int Width { get; }
-    public int Height { get; }
+    public int Width { get; private set; }
+    public int Height { get; private set; }
     public string Driver { get; }
     public int DrawCalls { get; private set; }
     /// <summary>Geometry, instance and atlas payload for the last draw, excluding camera uniforms.</summary>
@@ -26,7 +28,15 @@ public sealed partial class SdlHost : IDisposable
     public SdlHost(int width, int height, bool offscreen) : this(width, height, offscreen, "Mantis") { }
 
     public SdlHost(int width, int height, bool offscreen, string title)
+        : this(width, height, offscreen, title, "auto") { }
+
+    public static string ValidateQuality(string quality) =>
+        quality is "auto" or "review" or "standard" or "cinematic" ? quality :
+            throw new ArgumentException("--quality expects auto, review, standard or cinematic.");
+
+    public SdlHost(int width, int height, bool offscreen, string title, string quality)
     {
+        Quality = ValidateQuality(quality);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
         Width = width;
@@ -42,17 +52,19 @@ public sealed partial class SdlHost : IDisposable
             string? name = GetStringProperty(GetGPUDeviceProperties(_device), "SDL.gpu.device.name", "unknown");
             int version = GetVersion();
             Driver = $"SDL {version / 1000000}.{version / 1000 % 1000}.{version % 1000} / {GetGPUDeviceDriver(_device)} / {name}";
-            AntialiasLitScenes = DefaultMultisampling(Driver);
+            AntialiasLitScenes = quality == "auto" ? DefaultMultisampling(Driver) : quality == "cinematic";
 
             if (!offscreen)
             {
-                _window = Require(CreateWindow(title, width, height, 0));
+                _window = Require(CreateWindow(title, width, height, WindowFlags.Resizable | WindowFlags.HighPixelDensity));
                 Check(ClaimWindowForGPUDevice(_device, _window));
                 _claimed = true;
+                Check(GetWindowSizeInPixels(_window, out int w, out int h));
+                if (w > 0 && h > 0) (Width, Height) = (w, h);
             }
 
-            _color = Texture(width, height, Rgba, GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler);
-            _depth = Texture(width, height, Depth, GPUTextureUsageFlags.DepthStencilTarget);
+            _color = Texture(Width, Height, Rgba, GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler);
+            _depth = Texture(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget);
             _sampler = Require(CreateGPUSampler(_device, new GPUSamplerCreateInfo
             {
                 MinFilter = GPUFilter.Nearest,
@@ -75,10 +87,21 @@ public sealed partial class SdlHost : IDisposable
         foreach (var input in PollInputs(false)) yield return input.Name;
     }
 
+    /// <summary>Measure command recording and submission on the CPU, separate from the idle wait.</summary>
+    public bool ProfileFrames { get; init; }
+    public FrameTimings LastTimings { get; private set; }
+    public readonly record struct FrameTimings(double SubmissionMs, double WaitMs, double UploadMs,
+        double? ShadowMs, double ColorMs, double? OverlayMs);
+    public bool LastFrameLit { get; private set; }
+
     public void Draw(Scene scene, string? pngPath = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        long start = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
+        double upload = 0, color = 0;
+        double? shadow = null, overlay = null;
         UploadedBytes = DrawCalls = 0;
+        LastFrameLit = scene.Lighting.HasValue;
         if (scene.Lighting.HasValue) EnsureLighting();
         if (pngPath is not null && _download == 0)
             _download = Transfer(checked(Width * Height * 4), GPUTransferBufferUsage.Download);
@@ -86,11 +109,15 @@ public sealed partial class SdlHost : IDisposable
         nint commands = Require(AcquireGPUCommandBuffer(_device));
         try
         {
+            long before = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
             Upload(commands, scene);
-            if (scene.Lighting.HasValue) Render(commands, scene, RenderPass.Shadow);
-            Render(commands, scene, RenderPass.Color);
-            if (scene.Batches.Exists(static b => (b.Passes & RenderPass.Overlay) != 0))
-                Render(commands, scene, RenderPass.Overlay);
+            if (ProfileFrames) upload = Stopwatch.GetElapsedTime(before).TotalMilliseconds;
+            if (scene.Lighting.HasValue)
+                shadow = DrawPass(commands, scene, RenderPass.Shadow);
+            color = DrawPass(commands, scene, RenderPass.Color);
+            if (scene.Batches.Exists(static b => (b.Passes & RenderPass.Overlay) != 0 &&
+                b.Instances.Length != 0 && b.Mesh.Indices.Length != 0))
+                overlay = DrawPass(commands, scene, RenderPass.Overlay);
             if (pngPath is not null)
             {
                 var pass = Require(BeginGPUCopyPass(commands));
@@ -110,9 +137,16 @@ public sealed partial class SdlHost : IDisposable
         }
 
         Check(SubmitGPUCommandBuffer(commands));
-        // Offscreen runs have no swapchain to bound the queue. Include GPU execution in their timings.
-        if (_window == 0 || pngPath is not null)
-            Check(WaitForGPUIdle(_device));
+        long submitted = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
+        // A fence wait includes queueing and synchronization. It is not a GPU timer.
+        bool wait = _window == 0 || pngPath is not null;
+        if (wait) Check(WaitForGPUIdle(_device));
+        if (ProfileFrames)
+        {
+            double waitMs = wait ? Stopwatch.GetElapsedTime(submitted).TotalMilliseconds : 0;
+            LastTimings = new(Stopwatch.GetElapsedTime(start, submitted).TotalMilliseconds,
+                waitMs, upload, shadow, color, overlay);
+        }
         if (pngPath is not null)
             SaveImage(pngPath);
     }
@@ -131,6 +165,13 @@ public sealed partial class SdlHost : IDisposable
     {
         var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(in value, 1));
         PushGPUVertexUniformData(commands, 0, bytes, (uint)bytes.Length);
+    }
+
+    private double DrawPass(nint commands, Scene scene, RenderPass pass)
+    {
+        long before = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
+        Render(commands, scene, pass);
+        return ProfileFrames ? Stopwatch.GetElapsedTime(before).TotalMilliseconds : 0;
     }
 
     private void Render(nint commands, Scene scene, RenderPass required)

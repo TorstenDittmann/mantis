@@ -15,6 +15,7 @@
     <Project Path="src/Mantis.Desktop/Mantis.Desktop.csproj" />
     <Project Path="src/Mantis.Rendering/Mantis.Rendering.csproj" />
     <Project Path="src/Mantis.Sdl/Mantis.Sdl.csproj" />
+    <Project Path="src/Mantis.Transport/Mantis.Transport.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Mantis.Tests/Mantis.Tests.csproj" />

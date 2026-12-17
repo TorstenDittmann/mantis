@@ -18,9 +18,9 @@ A 14-joint manta glides over a reef in a continuous 24-second shot. The [animati
 
 ## Play the examples
 
-[![Outpost, the mountain station and medical case](docs/outpost.jpg)](https://learned-wave-319a.yeet.page/)
+[![Outpost, the mountain station and medical case](docs/outpost.jpg)](https://knowledgeable-tree-2897.yeet.page/)
 
-[Play Outpost](https://learned-wave-319a.yeet.page/) · [Watch the route](https://learned-wave-319a.yeet.page/?replay=1) · [Take over by the shutter](https://learned-wave-319a.yeet.page/?tick=60)
+[Play Outpost](https://knowledgeable-tree-2897.yeet.page/) · [Watch the route](https://knowledgeable-tree-2897.yeet.page/?replay=1) · [Take over by the shutter](https://knowledgeable-tree-2897.yeet.page/?tick=60)
 
 [Outpost](samples/Outpost) is a first-person rescue mission at a mountain station. Open the shutter, cut through ice, collect medical supplies and jump the barrier to the helipad. [Record commands](docs/commands.md) to reproduce a single interaction or inspect a full hour of simulation.
 
@@ -160,6 +160,12 @@ Serve the entire new directory over HTTP with `.wasm` served as `application/was
 - [Relay](samples/Relay) runs a headless authority and two clients on loopback. Run `python3 tests/relay-smoke.py` to restart a client, reject a stale command and compare replay hashes.
 - [Character traversal](docs/physics.md) covers moving platforms, steps, ramps and continuous box contacts. [Voxel persistence](docs/voxels.md#keep-edits-across-eviction) preserves edits outside a bounded streaming window.
 - [Compatibility](docs/compatibility.md), [SDK upgrades](docs/upgrades.md) and [headless edit timings](docs/iteration.md) cover existing games and changes to the toolchain.
+- [SecureRelay](docs/transport.md) checks optional mutual TLS authentication, protocol compatibility and session limits on loopback.
+- [Indoor visibility](docs/visibility.md) checks which models remain visible after editing a wall. Run [the world benchmark](docs/world-budgets.md) with software Vulkan to measure the cost of streaming and repairing walls.
+
+## Profile a rendered game
+
+Use `mantis benchmark --project samples/Outpost --quality review --tick 66 --frames 3` or the MCP `profile` tool. On a browser export, open [the same frame with profiling](https://knowledgeable-tree-2897.yeet.page/?tick=69&quality=review&profile=1) and inspect `window.mantisProfile`. The [profiling guide](docs/render-profiling.md) explains the CPU and GPU timing fields and which measurements each device supports.
 
 ## Continue engine development
 

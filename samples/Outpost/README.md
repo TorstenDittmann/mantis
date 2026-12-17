@@ -1,8 +1,8 @@
 # Outpost
 
-[Play in a browser](https://learned-wave-319a.yeet.page/) · [Watch the route](https://learned-wave-319a.yeet.page/?replay=1) · [Inspect the jump](https://learned-wave-319a.yeet.page/?tick=225)
+[Play in a browser](https://knowledgeable-tree-2897.yeet.page/) · [Watch the route](https://knowledgeable-tree-2897.yeet.page/?replay=1) · [Inspect the jump](https://knowledgeable-tree-2897.yeet.page/?tick=225)
 
-[![Outpost at tick 137](../../docs/outpost.jpg)](https://learned-wave-319a.yeet.page/?tick=137)
+[![Outpost at tick 137](../../docs/outpost.jpg)](https://knowledgeable-tree-2897.yeet.page/?tick=137)
 
 Recover a medical case from a mountain station. Approach the shutter, face it and press **F** when the prompt appears. Walk through the gold case to collect it. Jump over the striped rail, then land in the blue helipad ring.
 

@@ -2,6 +2,8 @@
 
 [`NetworkAuthority<TState>` and `NetworkPrediction<TState>`](../src/Mantis.Game/NetworkSession.cs) run the same deterministic game rules on a headless authority and a predicting client. They accept [player commands](../src/Mantis.Game/PlayerCommand.cs) and leave transport, authentication and world serialization to the project. Ordinary games, headless replays and static reviews need no server.
 
+For a native client and headless server, the optional [Mantis.Transport library](transport.md) provides a TCP transport with mutual TLS 1.3 and explicit slot grants. It includes a [loopback integration check](../tests/secure-relay-smoke.py). Keep the unauthenticated Relay sample restricted to loopback.
+
 ## Run a shared rule
 
 This example moves a marker by the combined input of two players. The first client predicts its own motion. The server also sees the other player's move, so its first snapshot corrects the prediction.

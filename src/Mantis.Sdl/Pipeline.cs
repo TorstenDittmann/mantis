@@ -7,7 +7,12 @@ namespace Mantis.Sdl;
 
 public sealed partial class SdlHost
 {
-    private const int ShadowSize = 2048;
+    /// <summary>Requested rendering preset. Auto retains the driver's existing defaults.</summary>
+    public string Quality { get; }
+    /// <summary>Shadow map edge length in pixels. Only allocated for lit scenes.</summary>
+    public int ShadowSize => Quality == "review" ? 1024 : 2048;
+    /// <summary>Actual sample count for lit color passes after device capability checks.</summary>
+    public int LitSamples { get; private set; } = 1;
     private nint _shadowMap, _shadowPipeline, _litPipeline, _multisampleColor, _multisampleDepth;
 
     /// <summary>Request multisampling on lit color passes. Shadow maps and unlit scenes remain single-sampled.</summary>
@@ -51,6 +56,7 @@ public sealed partial class SdlHost
             _multisampleColor = Texture(Width, Height, Rgba, GPUTextureUsageFlags.ColorTarget, samples);
             _multisampleDepth = Texture(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget, samples);
             _litPipeline = CreatePipeline("lit", 2, samples: samples);
+            LitSamples = samples == GPUSampleCount.SampleCount4 ? 4 : 2;
             return true;
         }
         catch (InvalidOperationException)
@@ -66,6 +72,7 @@ public sealed partial class SdlHost
         if (_multisampleDepth != 0) ReleaseGPUTexture(_device, _multisampleDepth);
         if (_multisampleColor != 0) ReleaseGPUTexture(_device, _multisampleColor);
         _multisampleDepth = _multisampleColor = 0;
+        LitSamples = 1;
     }
 
     private nint CreatePipeline(string program, uint samplers, bool depthOnly = false,

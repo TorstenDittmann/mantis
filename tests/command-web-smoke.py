@@ -23,6 +23,43 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+def check_profile(browser, url, frames):
+    page = browser.new_page(viewport={'width': 720, 'height': 480})
+    page.set_default_timeout(90000)
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    for preset, edge in (('review', 1024), ('standard', 2048), ('cinematic', 2048)):
+        page.goto(url + '&profile=1&quality=' + preset)
+        page.wait_for_selector('body[data-ready], #notice.error')
+        assert not page.locator('#notice.error').count(), page.locator('#notice').inner_text()
+        page.locator('#step').click()
+        page.wait_for_function("window.mantisProfile?.tick === 69 && mantisProfile.gpuStatus !== 'pending'")
+        data, gpu_frame, samples, state = page.evaluate("""async () => {
+            const runtime = getDotnetRuntime(0)
+            const { Mantis } = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName)
+            const gl = document.querySelector('canvas').getContext('webgl2')
+            if (gl.getError() !== gl.NO_ERROR) throw Error('WebGL profiling error')
+            return [mantisProfile, window.mantisGpuProfile?.frame, Math.max(1, gl.getParameter(gl.SAMPLES)),
+                    JSON.parse(Mantis.Web.Program.Snapshot())]
+        }""")
+        assert state == frames[69], state
+        assert preset == 'cinematic' or samples == 1
+        assert data['quality'] == dict(preset=preset, shadowSize=edge, samples=samples), data
+        assert data['driver'] and all(data[k] >= 0 for k in ('simulationMs', 'sceneMs', 'submissionMs')), data
+        status = data['gpuStatus']
+        assert status in ('ready', 'unavailable', 'disjoint'), data
+        for name in ('shadow', 'color', 'overlay'):
+            timing = data['passes'][name]
+            assert 0 <= timing['cpuMs'] <= data['submissionMs'], data
+            if status == 'ready':
+                assert timing['gpuMs'] >= 0 and gpu_frame == data['frame'], data
+            else:
+                assert timing['gpuMs'] is None, data
+        print(f"Verified WebGL {preset} at tick 69, {samples} sample(s), GPU timer {status}.")
+    assert not errors, errors
+    page.close()
+
+
 def check(url, frames, report):
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),
@@ -62,6 +99,7 @@ def check(url, frames, report):
 
         # Inspect C# state and command edges, independently of rendering speed.
         assert snapshot() == frames[68]
+        assert page.evaluate('window.mantisProfile === undefined')
         page.locator('#step').click()
         assert snapshot() == frames[69]
         page.locator('#seek').fill('60')
@@ -146,6 +184,7 @@ def check(url, frames, report):
         page.clock.pause_at(start + timedelta(hours=2))
         inspect()
         assert snapshot() == frames[68]
+        assert page.evaluate('window.mantisProfile === undefined')
         page.locator('#step').click()
         assert snapshot() == frames[69]
         page.locator('#switch').click()
@@ -168,6 +207,8 @@ def check(url, frames, report):
         expect(page.locator('[data-control=KeyW]')).to_be_visible()
         assert not page.evaluate("Object.keys(localStorage).some(k => k.startsWith('mantis.bindings.'))")
         assert not errors, errors
+        page.close()
+        check_profile(browser, url, frames)
         browser.close()
 
 

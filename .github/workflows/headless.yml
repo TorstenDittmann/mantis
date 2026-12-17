@@ -43,6 +43,32 @@ jobs:
       - name: Verify one simulated hour and inspect late ticks
         run: python3 tests/trace-soak.py
 
+  sdk-rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Compare two isolated packages of this revision
+        run: |
+          python3 -B tests/reproducibility.py
+          python3 tools/reproduce_sdk.py HEAD artifacts/rebuild
+          (cd artifacts/rebuild && sha256sum -c SHA256SUMS)
+      - name: Retain package inventory and checksums
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdk-rebuild
+          path: |
+            artifacts/rebuild/report.json
+            artifacts/rebuild/SHA256SUMS
+          if-no-files-found: warn
+
   compatibility:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -63,6 +89,8 @@ jobs:
         run: python3 tests/sdk-upgrade.py artifacts/packages
       - name: Exercise the loopback authority and reconnect two clients
         run: python3 tests/relay-smoke.py
+      - name: Exercise mutual TLS, version checks, invalid input and capacity limits
+        run: python3 tests/secure-relay-smoke.py
       - name: Verify interruption, replays and profile upgrade in Starfall
         run: python3 tests/game-loop-smoke.py
       - name: Check timing comparisons and collect informational workflow timings

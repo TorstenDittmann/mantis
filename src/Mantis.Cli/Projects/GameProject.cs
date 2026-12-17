@@ -161,7 +161,7 @@ internal sealed class GameProject
             Path.GetFileNameWithoutExtension(project) + ".dll");
         if (!File.Exists(dll)) throw new ArgumentException($"Build the {target} host before using --no-build.");
         // Only interrupt hosts with no side effects or request-local staging.
-        var result = Hosts.Launch([dll, .. args], token: target == "headless" ? token : default);
+        var result = Hosts.Launch([dll, .. args], token: target == "headless" || args[0] == "benchmark" ? token : default);
         if (result.Output.Length > 0) output.Write(result.Output);
         if (result.Error.Length > 0) error.Write(result.Error);
         return result.Exit is 0 or 1 ? result.Exit : 2;

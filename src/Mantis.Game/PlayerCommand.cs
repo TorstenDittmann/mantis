@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json.Nodes;
 using Mantis.Core;
 
@@ -20,11 +21,16 @@ public readonly record struct PlayerCommand(
     double MoveX = 0, double MoveY = 0, double LookX = 0, double LookY = 0, double Lean = 0,
     PlayerButtons Held = 0, PlayerButtons Pressed = 0, PlayerButtons Released = 0, bool AbsoluteLook = false)
 {
+    /// <summary>One committed Unicode scalar. NUL is idle, BS deletes, LF submits and ESC cancels.</summary>
+    public Rune Text { get; init; }
+
     private static readonly string[] Names =
         ["jump", "sprint", "crouch", "prone", "aim", "fire", "interact", "reload", "vault", "use", "pause", "inventory"];
 
     public void Validate()
     {
+        if (Text.Value != 0 && !TextInputQueue.Allowed(Text))
+            throw new InvalidDataException("Unsupported text input character.");
         if (!double.IsFinite(MoveX) || !double.IsFinite(MoveY) || !double.IsFinite(Lean)
             || Math.Abs(MoveX) > 1 || Math.Abs(MoveY) > 1 || Math.Abs(Lean) > 1)
             throw new InvalidDataException("Move and lean axes must be finite values in [-1, 1].");
@@ -38,6 +44,7 @@ public readonly record struct PlayerCommand(
     {
         Validate();
         var data = new JsonObject();
+        if (Text.Value != 0) data["text"] = Text.ToString();
         if (MoveX != 0) data["moveX"] = MoveX;
         if (MoveY != 0) data["moveY"] = MoveY;
         if (LookX != 0) data["lookX"] = LookX;
@@ -64,7 +71,7 @@ public readonly record struct PlayerCommand(
         if (node is not JsonObject input) throw new InvalidDataException("Expected a command object.");
         foreach (var pair in input)
             if (pair.Key is not ("moveX" or "moveY" or "lookX" or "lookY" or "lean" or "held" or
-                "pressed" or "released" or "absoluteLook"))
+                "pressed" or "released" or "absoluteLook" or "text"))
                 throw new InvalidDataException($"Unknown command field '{pair.Key}'.");
         double Axis(string key)
         {
@@ -96,9 +103,15 @@ public readonly record struct PlayerCommand(
             }
             return (PlayerButtons)bits;
         }
+        Rune text = default;
+        if (input.TryGetPropertyValue("text", out var character) &&
+            (character is not JsonValue letter || !letter.TryGetValue<string>(out string? s) ||
+                string.IsNullOrEmpty(s) || !Rune.TryGetRuneAt(s, 0, out text) || text.Value == 0 ||
+                s.Length != text.Utf16SequenceLength))
+            throw new InvalidDataException("Expected one text input character.");
         var command = new PlayerCommand(Axis("moveX"), Axis("moveY"), Axis("lookX"), Axis("lookY"),
             Axis("lean"), Flags("held"), Flags("pressed"), Flags("released"),
-            input.TryGetPropertyValue("absoluteLook", out var mode) && TraceData.Required<bool>(mode, "absoluteLook"));
+            input.TryGetPropertyValue("absoluteLook", out var mode) && TraceData.Required<bool>(mode, "absoluteLook")) { Text = text };
         command.Validate();
         return command;
     }
@@ -107,6 +120,8 @@ public readonly record struct PlayerCommand(
 /// <summary>Project game with simultaneous, continuous controls and explicit per-tick button edges.</summary>
 public abstract class CommandGame(int eventCapacity = 32) : Game(eventCapacity)
 {
+    /// <summary>Opt into single-line text input while editing. The live hosts suspend gameplay shortcuts.</summary>
+    public virtual bool WantsTextInput => false;
     /// <summary>Project defaults for live controls. Replay inputs are already logical commands.</summary>
     public virtual CommandBindings Bindings => CommandBindings.Default;
     /// <summary>Stable ID for per-player binding preferences. Override when games share a title.</summary>

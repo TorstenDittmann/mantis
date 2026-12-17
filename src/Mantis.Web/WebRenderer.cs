@@ -16,9 +16,19 @@ internal sealed partial class WebRenderer
     private readonly Slots<Instance[]> _instances = new();
     private int[] _draws = [];
     private Atlas? _texture;
+    private static bool _profiling;
+
+    // Both web hosts build the scene before entering Render. Mark the boundary
+    // on the same performance clock as the simulation and WebGL passes.
+    [JSExport]
+    public static void EnableProfiling() => _profiling = true;
+
+    [JSImport("beginSubmission", "renderer")]
+    private static partial void BeginSubmission();
 
     public unsafe void Render(Scene scene)
     {
+        if (_profiling) BeginSubmission();
         if (_texture != scene.Texture)
         {
             var atlas = scene.Texture;

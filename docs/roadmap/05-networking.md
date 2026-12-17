@@ -16,4 +16,4 @@
 
 ## Limits and next experiment
 
-[Relay](../../samples/Relay) uses a private test protocol on loopback. The test assigns endpoints locally. Its connection IDs distinguish sessions and carry no proof of identity. Keep it on loopback. For NET-06, choose a supported authenticated transport and establish a version handshake, admission policy, rate limits, rejection counters and negative integration cases before exposing a server. No external game integration is needed.
+[Relay](../../samples/Relay) uses a private test protocol on loopback. The test assigns endpoints locally. Its connection IDs distinguish sessions and carry no proof of identity. Keep it on loopback. The optional [mutual TLS transport](../transport.md) uses independent short-lived identities and a versioned handshake. [SecureRelay](../../tests/secure-relay-smoke.py) exercises it on loopback. NET-06 still needs deployment evidence, including rejection and recovery over an actual network with the intended certificate lifecycle. No external game integration is needed.

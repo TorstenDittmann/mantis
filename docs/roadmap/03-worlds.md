@@ -13,9 +13,9 @@
 - [x] `WORLD-05` Reuse stable arrays and release evicted geometry on both rendering backends. [Measured buffer lifecycle](../../tests/geometry-smoke.py)
 - [x] `WORLD-06` Traverse a generated district with a bounded window, edit a boundary, evict it, then return. Reapply saved changes and verify rays, collision, meshes and a replay hash across the round trip. [District replay](../../tests/Mantis.Tests/VoxelEditTests.cs)
 - [x] `WORLD-07` Add regression scenes for moving platforms, steps, slopes and moving-body contacts. Document contact tolerances and repeat high-speed cases on each supported runtime. [Contact rules](../physics.md), [C# cases](../../tests/Mantis.Tests/TraversalTests.cs) and [WebAssembly checks](../../tests/physics-web-smoke.py)
-- [ ] `WORLD-08` Select distance-based detail and indoor visibility without dropping visible casters. Compare indoor, doorway and distant views before and after a wall edit.
-- [ ] `WORLD-09` Measure long traversal and repeated edits at fixed quality. Report peak CPU memory, GPU resources, bytes uploaded, load latency and worst stalled frame against explicit budgets.
+- [x] `WORLD-08` Select distance-based detail and indoor visibility without dropping visible casters. Compare indoor, doorway and distant views before and after a wall edit. [Visibility checks](../../tests/Mantis.Tests/VisibilityTests.cs) and [draw-list results](../visibility.md)
+- [x] `WORLD-09` Measure long traversal and repeated edits at fixed quality. Report peak CPU memory, GPU resources, bytes uploaded, load latency and worst stalled frame against explicit budgets. [Floodwall benchmark](../../benchmarks/Mantis.WorldBench/Program.cs) and [strict results](../world-budgets.md#software-results)
 
-## Next experiment
+## Keep coverage current
 
-Use the [district replay](../../tests/Mantis.Tests/VoxelEditTests.cs) to move through a closed room, a door and a distant exterior. Record visibility for the camera and light before and after removing the wall. Keep editable geometry separate from any coarse representation. The loader treats missing chunks as air and retains edits only when [sparse persistence](../voxels.md#keep-edits-across-eviction) is enabled.
+Use the [traversal benchmark](../world-budgets.md) to compare geometry and staging limits as walls change. Verify uploads return to zero on a steady frame. Keep editable geometry separate from any coarse representation. The loader treats missing chunks as air and retains edits only when [sparse persistence](../voxels.md#keep-edits-across-eviction) is enabled.

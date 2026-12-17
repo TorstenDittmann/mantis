@@ -104,7 +104,32 @@ internal static partial class Program
     public static string ActionLabel() => _session.Game.ActionLabel;
 
     [JSExport]
-    public static int Seek(int tick) => _session.Seek(tick);
+    public static int Seek(int tick)
+    {
+        Text.Clear();
+        return _session.Seek(tick);
+    }
+
+    private static readonly TextInputQueue Text = new();
+
+    [JSExport]
+    public static bool WantsTextInput() => _session.Game is CommandGame { WantsTextInput: true, IsComplete: false };
+
+    [JSExport]
+    public static void InputText(string key, string value)
+    {
+        if (key == "clear") Text.Clear();
+        else if (WantsTextInput())
+        {
+            switch (key)
+            {
+                case "Backspace": Text.Backspace(); break;
+                case "Enter": Text.Submit(); break;
+                case "Escape": Text.Cancel(); break;
+                case "input": Text.Append(value); break;
+            }
+        }
+    }
 
     [JSExport]
     public static int Advance(int ticks, int action)
@@ -134,7 +159,9 @@ internal static partial class Program
         };
         for (int i = 0; i < ticks; i++)
         {
-            if (!_session.StepCommand(i == 0 ? first : continuous)) break;
+            var command = WantsTextInput() ? new PlayerCommand { Text = Text.Take() } : i == 0 ? first : continuous;
+            if (!_session.StepCommand(command)) break;
+            if (command.Text.Value != 0 && !WantsTextInput()) Text.Clear();
             PlayEvents();
         }
         return _session.Game.Tick;

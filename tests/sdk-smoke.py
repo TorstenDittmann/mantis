@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "Mantis.Cli.Local"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("packages", type=Path, nargs="?", default=ROOT / "artifacts/packages")
-parser.add_argument("--version", default="0.4.0-dev.4")
+parser.add_argument("--version", default="0.4.0-dev.5")
 parser.add_argument("--web", action="store_true", help="also publish and check the WebAssembly bundle")
 parser.add_argument("--desktop", action="store_true", help="also publish and check the native bundle")
 options = parser.parse_args()
@@ -61,12 +61,16 @@ with tempfile.TemporaryDirectory(prefix="mantis-sdk-") as folder:
     assert work in sdk.parents, f"Unexpected SDK location {sdk}"
     game_ref = sdk / "src/Mantis.Game/Mantis.Game.csproj"
     assert game_ref.is_file(), game_ref
+    # The server-side assembly ships as source and stays out of client dependency graphs.
+    transport = sdk / "src/Mantis.Transport"
+    assert (transport / "Mantis.Transport.csproj").is_file() and (transport / "TlsAuthority.cs").is_file()
     check = mantis("check")
     assert "duck-1" in check["objects"], check
     assets = json.loads((project / "obj/project.assets.json").read_text(encoding="utf-8-sig"))
     frameworks = assets["project"]["restore"]["frameworks"].values()
     references = {Path(path).resolve() for f in frameworks for path in f["projectReferences"]}
     assert game_ref in references, references
+    assert not any(transport in ref.parents for ref in references)
 
     def verify(name, rescued):
         trace = work / f"{name}.json"
@@ -85,6 +89,7 @@ with tempfile.TemporaryDirectory(prefix="mantis-sdk-") as folder:
     source.write_text(original.replace("RescueRange = 1", "RescueRange = 2"), encoding="utf-8")
     after = verify("after", True)
     assert game_ref.is_file(), game_ref
+    assert (transport / "TlsAuthority.cs").is_file()
     assert before != after, "The installed SDK reused the old game build"
     print(f"{PACKAGE} {options.version} verified both builds and the rescue change at tick 15.")
 
