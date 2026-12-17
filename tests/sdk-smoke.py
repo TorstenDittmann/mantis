@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "Mantis.Cli.Local"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("packages", type=Path, nargs="?", default=ROOT / "artifacts/packages")
-parser.add_argument("--version", default="0.4.0-dev.14")
+parser.add_argument("--version", default="0.4.0-dev.15")
 parser.add_argument("--web", action="store_true", help="also publish and check the WebAssembly bundle")
 parser.add_argument("--desktop", action="store_true", help="also publish and check the native bundle")
 options = parser.parse_args()

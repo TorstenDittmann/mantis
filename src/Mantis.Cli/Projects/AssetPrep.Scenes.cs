@@ -7,7 +7,7 @@ internal sealed partial class AssetPrep
 
     // A glTF file can name external buffers and images. Track them exactly like direct recipe inputs.
     private Dictionary<string, PackedScene> ReadSources(IEnumerable<string> paths,
-        SortedDictionary<string, string> licenses, SortedDictionary<string, string> scenes,
+        SortedDictionary<string, string> licenses, HashSet<string> inactive, SortedDictionary<string, string> scenes,
         Metadata? old, List<string> packed, CancellationToken token)
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -53,7 +53,7 @@ internal sealed partial class AssetPrep
         }
 
         foreach (string path in licenses.Keys)
-            if (!_inputs.ContainsKey(path)) throw Error($"License for unused source '{path}'.");
+            if (!_inputs.ContainsKey(path) && !inactive.Contains(path)) throw Error($"License for unused source '{path}'.");
         if (files.Count != 0)
         {
             // Cold loads visit views in file order. Cache hits visit sorted paths.

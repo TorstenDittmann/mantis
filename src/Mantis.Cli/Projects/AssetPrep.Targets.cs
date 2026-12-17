@@ -1,0 +1,116 @@
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Mantis.Cli;
+
+internal sealed partial class AssetPrep
+{
+    // Build metadata may contain the checkout commit. The semantic package version is
+    // shared by a local build, its packed tool, and a rebuild outside the checkout.
+    private static readonly string ToolVersion = typeof(AssetPrep).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
+
+    private static (bool Check, string Target) Options(string[] options)
+    {
+        bool check = false;
+        string? target = null;
+        for (int i = 0; i < options.Length; i++)
+        {
+            if (!check && options[i] == "--check") check = true;
+            else if (target == null && options[i] == "--target" && i + 1 < options.Length &&
+                     options[i + 1] is "universal" or "web" or "desktop")
+                target = options[++i];
+            else throw new ArgumentException("Expected prepare --project DIR [--target universal|web|desktop] [--check].");
+        }
+        return (check, target ?? "universal");
+    }
+
+    private static JsonElement SelectTarget(JsonElement recipe, string target, out HashSet<string> inactive)
+    {
+        inactive = new(StringComparer.Ordinal);
+        if (recipe.ValueKind != JsonValueKind.Object) throw Error("Expected a JSON object.");
+        if (!recipe.TryGetProperty("targets", out var variants)) return recipe;
+        if (variants.ValueKind != JsonValueKind.Object)
+            throw Error("Expected a targets object with web or desktop overrides.");
+        var effective = JsonObject.Create(recipe)!;
+        effective.Remove("targets");
+        foreach (var variant in variants.EnumerateObject())
+        {
+            if (variant.Name is not ("web" or "desktop") || variant.Value.ValueKind != JsonValueKind.Object)
+                throw Error($"Expected web or desktop settings in targets. Received '{variant.Name}'.");
+            foreach (var section in variant.Value.EnumerateObject())
+            {
+                bool selected = variant.Name == target;
+                if (section.Name == "padding")
+                {
+                    if (section.Value.ValueKind != JsonValueKind.Number || !section.Value.TryGetInt32(out int n)
+                        || n is < 0 or > 8) throw Error("Expected target padding from 0 to 8.");
+                    if (selected) effective["padding"] = n;
+                    continue;
+                }
+                if (section.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "prefabs" or
+                    "scenes" or "environments" or "licenses") || section.Value.ValueKind != JsonValueKind.Object)
+                    throw Error($"Invalid target setting 'targets.{variant.Name}.{section.Name}'.");
+                if (effective.ContainsKey(section.Name) && effective[section.Name] is not JsonObject)
+                    throw Error($"Expected an object in '{section.Name}'.");
+                if (selected) effective[section.Name] ??= new JsonObject();
+                foreach (var entry in section.Value.EnumerateObject())
+                {
+                    // Each value replaces one complete entry, including environment filter settings.
+                    var value = entry.Value;
+                    if (section.Name == "environments" && value.ValueKind == JsonValueKind.Object &&
+                        !value.TryGetProperty("source", out value))
+                        throw Error($"Missing source in targets.{variant.Name}.environments.{entry.Name}.");
+                    string text = Value($"targets.{variant.Name}.{section.Name}.{entry.Name}", value);
+                    if (section.Name is not ("materials" or "licenses"))
+                    {
+                        if (!selected) inactive.Add(text);
+                        else if (recipe.TryGetProperty(section.Name, out var defaults)
+                            && defaults.TryGetProperty(entry.Name, out var replaced))
+                        {
+                            if (replaced.ValueKind == JsonValueKind.Object &&
+                                replaced.TryGetProperty("source", out var source)) replaced = source;
+                            inactive.Add(Value($"{section.Name}.{entry.Name}", replaced));
+                        }
+                    }
+                    if (selected) effective[section.Name]![entry.Name] = JsonNode.Parse(entry.Value.GetRawText());
+                }
+            }
+        }
+        return JsonSerializer.SerializeToElement(effective);
+    }
+
+    private static object Changes(Dictionary<string, string>? previous, Dictionary<string, string> current)
+    {
+        bool Reused(string path) => previous?.GetValueOrDefault(path) == current[path];
+        return new
+        {
+            written = current.Keys.Where(p => !Reused(p)).Order(StringComparer.Ordinal),
+            reused = current.Keys.Where(Reused).Order(StringComparer.Ordinal),
+            removed = previous?.Keys.Where(p => !current.ContainsKey(p)).Order(StringComparer.Ordinal)
+                ?? Enumerable.Empty<string>()
+        };
+    }
+
+    // A target-specific manifest belongs to one platform. A portable project can ship the
+    // prepared pair on a machine without Art, as long as its output hashes still match.
+    internal static void CheckExport(string root, string target, CancellationToken token)
+    {
+        var prep = new AssetPrep(root);
+        prep.Recover(check: true);
+        bool recipe = File.Exists(SafePath(root, RecipePath));
+        if (!File.Exists(SafePath(prep._assets, Receipt)))
+        {
+            if (recipe || File.Exists(SafePath(prep._assets, Report)))
+                throw Error($"Missing asset preparation receipt. Run prepare --target {target} before exporting.");
+            return;
+        }
+        var prior = Previous(prep._assets) ?? throw Error("Missing prepared assets. Run prepare.");
+        var active = prior.Target ?? "universal";
+        if (active != "universal" && active != target)
+            throw Error($"Assets were prepared for {active}. Run prepare --target {target} before exporting.");
+        if (recipe && prep.Build(true, active, TextWriter.Null, token, prior) != 0)
+            throw Error($"Prepared assets are stale. Run prepare --target {active} before exporting.");
+    }
+}

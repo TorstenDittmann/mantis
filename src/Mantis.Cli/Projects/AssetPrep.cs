@@ -29,6 +29,8 @@ internal sealed partial class AssetPrep(string project)
     {
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public Dictionary<string, PackedScene>? Scenes { get; init; }
+        public string? ToolVersion { get; init; }
+        public string? Target { get; init; }
     }
 
     private readonly string _assets = SafePath(project, "Assets");
@@ -39,25 +41,24 @@ internal sealed partial class AssetPrep(string project)
 
     public static int Execute(string path, string[] options, TextWriter output, CancellationToken token = default)
     {
-        if (options is not ([] or ["--check"]))
-            throw new ArgumentException("Expected prepare --project DIR [--check].");
+        var (check, target) = Options(options);
         string root = Path.GetFullPath(path);
         if (!File.Exists(Path.Combine(root, "Game.csproj")))
             throw new ArgumentException($"Expected Game.csproj in '{root}'.");
-        bool check = options.Length == 1;
+        if (!check) SafePath(root, "obj/mantis/project.lock");
         using var lease = check ? null : ProjectLease.Acquire(root, token);
         var prep = new AssetPrep(root);
-        return prep.Build(check, output, token);
+        prep.Recover(check);
+        return prep.Build(check, target, output, token);
     }
 
-    private int Build(bool check, TextWriter output, CancellationToken token)
+    private int Build(bool check, string target, TextWriter output, CancellationToken token, Metadata? previous = null)
     {
         string recipe = SafePath(project, RecipePath);
         if (!File.Exists(recipe))
             throw new InvalidDataException($"Create {RecipePath} with sprite, mesh, rig, prefab, scene, environment or material IDs first.");
         using var doc = ReadRecipe(recipe);
-        var spec = doc.RootElement;
-        if (spec.ValueKind != JsonValueKind.Object) throw Error("Expected a JSON object.");
+        var spec = SelectTarget(doc.RootElement, target, out var inactive);
         foreach (var entry in spec.EnumerateObject())
             if (entry.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "prefabs" or "environments" or "scenes" or "padding" or "license" or "licenses"))
                 throw Error($"Unknown setting '{entry.Name}'.");
@@ -82,13 +83,14 @@ internal sealed partial class AssetPrep(string project)
         Paths(rigs, ".glb");
         Paths(prefabs, ".json");
         Paths(scenes, ".glb", ".gltf");
-        var old = Previous(_assets);
+        var old = previous ?? Previous(_assets);
+        var compatible = old?.ToolVersion == ToolVersion ? old : null;
         var packed = new List<string>();
         var sceneFiles = ReadSources(sprites.Values.Concat(meshes.Values).Concat(rigs.Values).Concat(prefabs.Values)
-            .Concat(environments.Values.Select(e => e.Source)), licenses, scenes, old, packed, token);
+            .Concat(environments.Values.Select(e => e.Source)), licenses, inactive, scenes, compatible, packed, token);
 
-        string key = Digest(Encode(new { Format, padding, sprites, materials, meshes, rigs, license, dependencies = _dependencies }));
-        // Preserve fingerprints for existing recipes and include ID-to-source mappings for compositions.
+        string key = Digest(Encode(new { Format, target, ToolVersion, padding, sprites, materials, meshes, rigs, license, dependencies = _dependencies }));
+        // Include the ID mapping and filter settings even when source bytes stay the same.
         if (prefabs.Count != 0) key = Digest(Encode(new { key, prefabs }));
         if (environments.Count != 0)
             key = Digest(Encode(new { key, EnvironmentFilter, environments }));
@@ -98,10 +100,11 @@ internal sealed partial class AssetPrep(string project)
         }));
         if (scenes.Count != 0)
             key = Digest(Encode(new { key, scenes, sceneFiles }));
-        bool cached = key == old?.Fingerprint;
-        bool reuse = sprites.Count > 0 && textureKey == old?.TextureKey;
+        bool cached = key == compatible?.Fingerprint && target == compatible.Target;
+        bool reuse = sprites.Count > 0 && textureKey == compatible?.TextureKey;
         Sheet? sheet = old?.Atlas;
         var bakes = new List<string>();
+        var files = old?.Files;
         if (!cached)
         {
             if (reuse) _outputs[Texture] = File.ReadAllBytes(Path.Combine(_assets, Texture));
@@ -129,7 +132,7 @@ internal sealed partial class AssetPrep(string project)
             }
 
             if (environments.Count > 0)
-                manifest.Add("environments", BakeEnvironments(environments, old, bakes, token));
+                manifest.Add("environments", BakeEnvironments(environments, compatible, bakes, token));
 
             _outputs[Manifest] = Encode(manifest);
             // Validate the exact bytes the game will load, including nested prefab references.
@@ -142,13 +145,10 @@ internal sealed partial class AssetPrep(string project)
                     message = message.Replace("Assets/" + name, "Art/" + source, StringComparison.Ordinal);
                 throw Error(message);
             }
-            // Newly packed scenes enter the dictionary before reused ones. Emit a stable receipt
-            // regardless of which files changed, retaining the legacy order for older recipes.
-            var outputs = _outputs.AsEnumerable();
-            if (scenes.Count > 0) outputs = outputs.OrderBy(f => f.Key, StringComparer.Ordinal);
-            var files = outputs.ToDictionary(f => f.Key, f => Digest(f.Value));
+            // Cache hits visit paths in a different order from cold builds.
+            files = _outputs.OrderBy(f => f.Key, StringComparer.Ordinal).ToDictionary(f => f.Key, f => Digest(f.Value));
             _outputs[Report] = Encode(new Metadata(Format, key, textureKey, sheet, license, _dependencies, files)
-                { Scenes = scenes.Count > 0 ? sceneFiles : null });
+                { Target = target, ToolVersion = ToolVersion, Scenes = scenes.Count > 0 ? sceneFiles : null });
             if (_outputs[Report].Length > 16 * MiB) throw Error("Generated metadata exceeds 16 MiB. Shorten IDs or credits.");
             _outputs[Receipt] = Encoding.ASCII.GetBytes(Digest(_outputs[Report]) + "\n");
             token.ThrowIfCancellationRequested();
@@ -158,6 +158,7 @@ internal sealed partial class AssetPrep(string project)
         output.WriteLine(JsonSerializer.Serialize(new
         {
             status = cached ? "current" : check ? "stale" : "prepared",
+            target, toolVersion = ToolVersion, outputs = Changes(old?.Files, files!),
             fingerprint = key, cached, atlasReused = reuse,
             manifest = "Assets/" + Manifest, metadata = "Assets/" + Report,
             atlas = sheet == null ? null : new { path = "Assets/" + Texture, sheet.Width, sheet.Height, padding },

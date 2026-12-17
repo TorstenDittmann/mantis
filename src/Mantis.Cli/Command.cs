@@ -11,7 +11,7 @@ public static class Command
     private const string Help = """
         Mantis · game development tools
           mantis new DIR [--title NAME]
-          mantis prepare --project DIR [--check]
+          mantis prepare --project DIR [--target universal|web|desktop] [--check]
           mantis check --project DIR
           mantis run --project DIR [--seed N] [--until TICK] [--stop EVENT] [--replay FILE]
                      [--verify] [--save PATH | --segments DIR] [--expect-complete] [--expect OBJECT.FIELD=JSON]
@@ -51,7 +51,7 @@ public static class Command
         --after-png FILE   Include a native capture of the newer run in a review.
         --save             Write the complete trace to a new file.
         --verify           Repeat and check every input, state and ordered event.
-        prepare            Pack Art/prepare.json into Assets/. --check returns 1 for stale outputs.
+        prepare            Pack assets for universal (default), web or desktop. --check returns 1 for stale outputs.
         --expect-complete  Fail if the exit is not reached.
         --json             Print state and the 16 most recent events as JSON.
         --trace            Include every tick in JSON. Redirect to a file for comparison.
