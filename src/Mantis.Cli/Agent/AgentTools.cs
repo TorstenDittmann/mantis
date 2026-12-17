@@ -55,7 +55,7 @@ internal sealed class AgentTools
             });
             _tools["export_desktop"] = new("Publish a self-contained game for this desktop platform.", new());
             _tools["check"] = new("Validate assets and both camera views. Return the initial render graph, HDR exposure, local lights, environment lighting, PBR material factors, atlas regions, independent images, UV channels and samplers, object IDs and replay length.", new());
-            _tools["prepare"] = new("Pack the selected project's Art/prepare.json into Assets, including glTF scenes, external images and offline HDR environment bakes. Refuses edits to hand-authored files.", new()
+            _tools["prepare"] = new("Pack the selected project's Art/prepare.json into Assets, including glTF, Sculta-Pipe sources, prepared mesh levels and HDR maps. New .sculta sources require a trusted external MANTIS_SCULTA compiler. Refuses edits to hand-authored files.", new()
             {
                 ["target"] = new("string", "Choose the asset variant. Defaults to universal.",
                     Choices: ["universal", "web", "desktop"]),

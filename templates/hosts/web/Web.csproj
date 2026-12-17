@@ -10,6 +10,8 @@
     <UsingBrowserRuntimeWorkload>false</UsingBrowserRuntimeWorkload>
     <WasmFingerprintDotnetJs>false</WasmFingerprintDotnetJs>
     <CompressionEnabled>false</CompressionEnabled>
+    <!-- Linked Webcil modules otherwise retain absolute paths to the builder's PDBs. -->
+    <TrimmerRemoveSymbols>true</TrimmerRemoveSymbols>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../Game.csproj" />

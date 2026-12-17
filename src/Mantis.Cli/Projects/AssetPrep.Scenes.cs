@@ -24,22 +24,24 @@ internal sealed partial class AssetPrep
             var prior = old?.Scenes?.GetValueOrDefault(path);
             // Only the root document can name dependencies. If it changed, discard the old list
             // before opening anything so a removed texture can be deleted in the same edit.
-            if (prior is { Format: SceneFormat } && Unchanged(path) && prior.Sources.Contains(path)
+            string format = IsSculta(path) ? ScultaFilter : SceneFormat;
+            if (prior?.Format == format && Unchanged(path) && prior.Sources.Contains(path)
                 && prior.Sources.All(Unchanged) && old!.Files.TryGetValue(prior.Output, out var digest)
                 && prior.Output == $"Prepared/{digest}.glb")
             {
                 scene = prior;
+                if (IsSculta(path)) _priorModels.TryAdd(_dependencies[path].Sha256, scene.Output);
             }
             else
             {
-                var sources = new HashSet<string>(StringComparer.Ordinal);
-                byte[] glb = GltfPack.Pack(path, name => { sources.Add(name); return Read(name); },
+                var sources = new HashSet<string>(StringComparer.Ordinal) { path };
+                byte[] glb = IsSculta(path) ? ModelBytes(path, token) : GltfPack.Pack(path, name => { sources.Add(name); return Read(name); },
                     (bytes, type) =>
                     {
                         token.ThrowIfCancellationRequested();
                         return GltfImages.Normalize(bytes, type);
                     });
-                scene = new(SceneFormat, sources.Order(StringComparer.Ordinal).ToArray(), $"Prepared/{Digest(glb)}.glb");
+                scene = new(format, sources.Order(StringComparer.Ordinal).ToArray(), $"Prepared/{Digest(glb)}.glb");
                 _outputs.TryAdd(scene.Output, glb);
                 packed.Add(path);
             }

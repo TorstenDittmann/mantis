@@ -27,6 +27,10 @@ public sealed record AssetInfo(string Kind, string Id, string? Source = null,
     public int Materials { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Diagnostics { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? NodeNames { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? MaterialNames { get; init; }
     public IReadOnlyDictionary<string, float>? Clips { get; init; }
 }
 
@@ -144,6 +148,10 @@ public sealed partial class Assets
                         {
                             Nodes = model.Nodes.Count(n => n.Active), Primitives = model.Primitives.Count,
                             Materials = model.Primitives.Select(p => p.MaterialIndex).Distinct().Count(),
+                            // Cap names in CLI and MCP responses. Counts above cover the complete scene.
+                            NodeNames = model.Nodes.Where(n => n.Active).Select(n => n.Name).Take(128).ToArray(),
+                            MaterialNames = model.Primitives.DistinctBy(p => p.MaterialIndex)
+                                .Select(p => p.MaterialName).Take(128).ToArray(),
                             Diagnostics = model.Diagnostics
                         });
                         break;
