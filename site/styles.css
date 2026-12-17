@@ -83,7 +83,7 @@ h3 { font-size: 1.05rem; letter-spacing: -0.01em; }
   pointer-events: none;
 }
 .hero-grid { position: relative; display: grid; grid-template-columns: 1fr 1.15fr; gap: 56px; align-items: center; }
-.hero h1 { font-size: clamp(2.4rem, 5.2vw, 4.1rem); font-weight: 700; letter-spacing: -0.035em; }
+.hero h1 { font-size: clamp(2.1rem, 4vw, 3.2rem); font-weight: 700; letter-spacing: -0.035em; }
 .lede { font-size: 1.14rem; color: var(--muted); margin: 22px 0 30px; max-width: 34em; }
 .cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
 .hosts { list-style: none; padding: 0; margin: 36px 0 0; display: flex; gap: 0; border-top: 1px solid var(--line); }
@@ -134,23 +134,6 @@ h3 { font-size: 1.05rem; letter-spacing: -0.01em; }
 @media (max-width: 960px) {
   .hero { padding-top: 48px; }
   .hero-grid { grid-template-columns: 1fr; gap: 40px; }
-}
-
-/* Strip */
-.strip { border-block: 1px solid var(--line); background: var(--bg-2); }
-.strip-grid { display: grid; grid-template-columns: repeat(4, 1fr); }
-.strip-grid > div { padding: 26px 22px; display: grid; gap: 6px; }
-.strip-grid > div + div { border-left: 1px solid var(--line); }
-.strip-grid b { font-size: 0.98rem; }
-.strip-grid span { color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
-@media (max-width: 860px) {
-  .strip-grid { grid-template-columns: 1fr 1fr; }
-  .strip-grid > div:nth-child(3) { border-left: 0; }
-  .strip-grid > div:nth-child(n+3) { border-top: 1px solid var(--line); }
-}
-@media (max-width: 520px) {
-  .strip-grid { grid-template-columns: 1fr; }
-  .strip-grid > div + div { border-left: 0; border-top: 1px solid var(--line); }
 }
 
 /* Sections */
@@ -220,12 +203,6 @@ h3 { font-size: 1.05rem; letter-spacing: -0.01em; }
 .agent-msg.bot { border: 1px solid rgb(196 232 90 / 0.3); background: rgb(196 232 90 / 0.04); }
 .who { font: 600 0.72rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim); }
 .agent-msg.bot .who { color: var(--accent); }
-.agent-calls { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 4px; }
-.agent-calls span {
-  font: 0.74rem var(--mono); color: var(--muted);
-  padding: 4px 8px; border-radius: 6px; border: 1px dashed var(--line-2);
-}
-.agent-calls span::before { content: "→ "; color: var(--accent); }
 @media (max-width: 900px) { .agents-grid { grid-template-columns: 1fr; gap: 40px; } }
 
 /* Gallery */
