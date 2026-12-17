@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en" data-games="{games}" data-selected="breakwater">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090e20">
+  <meta name="description" content="Play games made with Mantis in your browser, or watch a replay and take control.">
+  <title>Mantis Arcade</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2368edce' d='M2 5L14 13L12 24L4 17ZM30 5L18 13L20 24L28 17ZM16 17L18 26L16 29L14 26Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="arcade.css">
+  <script src="arcade.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="play-icon" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M5 4.5Q5 2 7 3l13 8q2 1 0 2L7 21q-2 1-2-1.5Z"/>
+    </symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="replay-icon" viewBox="0 0 24 24">
+      <path d="M3 10a9 9 0 1 1 1.5 7M3 4v6h6"/>
+      <path fill="currentColor" stroke="none" d="m10 8 6 4-6 4z"/>
+    </symbol>
+    <symbol id="lighthouse" viewBox="0 0 56 44">
+      <path fill="#19525c" d="M0 35h56v4H0zm21-23L0 4v8l21 2zm14 0 21-8v8l-21 2z"/>
+      <path fill="#55d7c1" d="M0 34h15v1H0zm42 0h9v1h-9zM6 38h22v1H6zm25 3h11v1H31zM0 7l22 5v1L0 9zm35 5 21-5v2l-21 4z"/>
+      <path fill="#2f3b59" d="M7 37v-3h5v-3h5v-2h21v2h5v3h6v3z"/>
+      <path fill="#8490a4" d="M12 32h6v-2h4v4H12zm24-2h6v2h4v2h-7v-2h-3z"/>
+      <path fill="#f26655" d="M21 11V8h4V6h2V3h2v3h3v2h3v3zm0 4h14v19H21z"/>
+      <path fill="#9d3848" d="M30 15h6v16h2v3h-8zM30 7h2v1h3v3h-5z"/>
+      <path fill="#fff1ce" d="M21 18h14v5H21zm-1 10h16v6H20z"/>
+      <path fill="#bcaca8" d="M30 18h5v5h-5zm0 10h6v6h-6z"/>
+      <path fill="#ffe477" d="M22 11h12v4H22z"/>
+      <path fill="#fff5c9" d="M24 10h5v6h-5z"/>
+      <path fill="#0f2941" d="M18 15h20v2H18zm8 4h3v3h-3zm0 11h4v5h-4z"/>
+    </symbol>
+    <symbol id="ship" viewBox="0 0 56 44">
+      <path fill="#554489" d="M2 19h4v1H2zm40-9h8v1h-8zM8 6h2v2H8zm37 32h2v2h-2zm-25 2h6v1h-6z"/>
+      <path fill="#e087ff" d="M44 3h1v5h-1zM42 5h5v1h-5zM7 25h1v5H7zM5 27h5v1H5z"/>
+      <path fill="#5a6bdc" d="M17 21h5v-5h12v5h5v5h4v6h-8v4H21v-4h-8v-6h4z"/>
+      <path fill="#ff665d" d="M25 32h6v9h-2v3h-2v-3h-2zM16 29h4v8h-4zm20 0h4v8h-4z"/>
+      <path fill="#ffe68d" d="M26 32h4v7h-4zm-9-3h2v6h-2zm20 0h2v6h-2z"/>
+      <path fill="#e7efff" d="M27 2h2v4h2v4h2v9h3v3h4v-6h2v8h3v6h-8v-2h-5v5h-8v-5h-5v2h-8v-6h3v-8h2v6h4v-3h3v-9h2V6h2z"/>
+      <path fill="#979be7" d="M28 5h1v1h2v4h2v12h3v2h5v3h-7v-2h-3v6h-3zM12 27h7v2h-7zm7-3h4v3h-4z"/>
+      <path fill="#333069" d="M25 13h6v9h-6z"/>
+      <path fill="#64f7ff" d="M26 13h4v7h-4z"/>
+      <path fill="#b571ff" d="M10 26h5v5h-5zm31 0h5v5h-5z"/>
+    </symbol>
+    <symbol id="key" viewBox="0 0 56 44">
+      <path fill="#ffe78e" d="M12 6h2v8h-2zM9 9h8v2H9zm27 24h2v6h-2zm-2 2h6v2h-6z"/>
+      <path fill="#fff6de" d="M7 22h2v2H7zm39 7h2v2h-2z"/>
+      <g transform="translate(28 22) rotate(-45)">
+        <path fill="#b46335" d="M-21-2H1v-5h4v-3h14v3h4V9h-4v3H5V9H1V5H-7v5h-5V5h-4v5h-5z"/>
+        <path fill="#ffbf50" d="M-21-3H1v-4h3v-4h14v3h4V6h-3v4H5V6H1V2H-7v5h-5V2h-4v5h-5z"/>
+        <path fill="#fff2ab" d="M-21-3H2v2h-23zM5-11h13v3H5zM1-7h3v4H1z"/>
+        <path fill="#9b4d31" d="M6-6h11V5H6z"/>
+        <path fill="#392c37" d="M7-4h10v9H7z"/>
+      </g>
+    </symbol>
+  </svg>
+  <header>
+    <div class="brand" aria-label="Mantis Arcade">
+      <svg viewBox="0 0 36 36" aria-hidden="true">
+        <path fill="currentColor" d="M2 7l14 9-3 12-9-8zm32 0-14 9 3 12 9-8ZM18 20l3 10-3 3-3-3Z"/>
+        <path d="m10 2 8 12 8-12" stroke="currentColor" stroke-width="2" fill="none"/>
+      </svg>
+      Mantis <span>Arcade</span>
+    </div>
+    <button class="help" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="5" width="21" height="14" rx="3"/>
+        <path d="M6 9h.3m3.7 0h.3m3.7 0h.3m3.7 0h.3M6 12h.3m3.7 0h.3m3.7 0h.3m3.7 0h.3M9 15h6"/></svg>
+      Controls
+    </button>
+  </header>
+  <main>
+    <section class="feature" aria-labelledby="title">
+      <div class="about">
+        <p class="genre"></p>
+        <h1 id="title" aria-live="polite"></h1>
+        <p id="objective"></p>
+        <div class="actions">
+          <a id="play"><svg aria-hidden="true"><use href="#play-icon"/></svg>Play now</a>
+          <a id="watch"><svg aria-hidden="true"><use href="#replay-icon"/></svg>Watch replay</a>
+        </div>
+      </div>
+      <div class="art">
+        <img id="cover" alt="" width="1280" height="720">
+      </div>
+    </section>
+    <section class="library" aria-labelledby="games">
+      <div class="label">
+        <h2 id="games">Game library</h2>
+        <div class="line"></div>
+        <button id="prev" aria-label="Previous game"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+        <button id="next" aria-label="Next game"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      </div>
+      <div id="choices" role="group" aria-label="Select a game"></div>
+    </section>
+    <div class="hints">
+      <span><kbd>WASD</kbd> Move</span>
+      <span><kbd>Space</kbd> <span class="action"></span></span>
+      <span><kbd>V</kbd> Switch view</span>
+      <span><kbd>R</kbd> Restart</span>
+    </div>
+    <noscript>Enable JavaScript to select and play the games.</noscript>
+  </main>
+  <dialog aria-labelledby="help-title" closedby="any">
+    <div class="label">
+      <h2 id="help-title">Controls</h2>
+      <button id="close" aria-label="Close controls" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+    </div>
+    <p id="tip"></p>
+    <dl>
+      <div><dt>Move</dt><dd><kbd>WASD</kbd> or arrow keys</dd></div>
+      <div><dt class="action"></dt><dd><kbd>Space</kbd></dd></div>
+      <div><dt>Switch 2D / 3D</dt><dd><kbd>V</kbd></dd></div>
+      <div><dt>Orbit in 3D</dt><dd><kbd>Q</kbd> <kbd>E</kbd> or drag</dd></div>
+      <div><dt>Pause</dt><dd><kbd>P</kbd></dd></div>
+      <div><dt>Restart</dt><dd><kbd>R</kbd></dd></div>
+    </dl>
+    <p>On a phone, use the on-screen controls. During a replay, choose <b>Take control</b> to start playing from that moment.</p>
+  </dialog>
+</body>
+</html>

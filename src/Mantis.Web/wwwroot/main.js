@@ -35,6 +35,66 @@ async function readTrace() {
     return text;
 }
 
+function setupAudio(runtime) {
+    const button = $('#mute'), voices = new Set();
+    let context, muted = false;
+
+    function stop() {
+        for (const source of voices) source.stop();
+        voices.clear();
+    }
+    function disable() {
+        button.hidden = true;
+        muted = true;
+        stop();
+    }
+    function unlock(event) {
+        if (!event.isTrusted || muted || button.hidden) return;
+        try {
+            context ??= new AudioContext();
+            if (context.state === 'suspended') context.resume().catch(disable);
+        } catch { disable(); }
+    }
+    function play(data, length, rate) {
+        if (!context || muted || document.hidden || !length || voices.size >= 16) return;
+        try {
+            const buffer = context.createBuffer(1, length, rate);
+            // The PCM array is pinned only for this synchronous call.
+            const start = data >>> 2;
+            buffer.getChannelData(0).set(runtime.localHeapViewF32().subarray(start, start + length));
+            const source = context.createBufferSource();
+            source.buffer = buffer;
+            source.connect(context.destination);
+            source.onended = () => voices.delete(source);
+            source.start();
+            voices.add(source);
+        } catch { disable(); }
+    }
+    runtime.setModuleImports('audio', { play });
+    if (typeof AudioContext !== 'function') return;
+
+    function toggle(event) {
+        muted = !muted;
+        button.setAttribute('aria-pressed', muted);
+        button.title = muted ? 'Unmute sound (M)' : 'Mute sound (M)';
+        $('#mute use').setAttribute('href', muted ? '#silent' : '#speaker');
+        if (muted) stop();
+        else unlock(event);
+    }
+    button.hidden = false;
+    button.onclick = toggle;
+    document.addEventListener('click', event => {
+        if (!button.contains(event.target)) unlock(event);
+    });
+    document.addEventListener('keydown', event => {
+        if (button.hidden || event.repeat || event.altKey || event.metaKey || event.ctrlKey) return;
+        if (event.code === 'KeyM') toggle(event);
+        else unlock(event);
+    });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+    return stop;
+}
+
 async function start() {
     const [{ dotnet }, trace] = await Promise.all([import('./_framework/dotnet.js'), readTrace()]);
     const runtime = await dotnet.create();
@@ -59,6 +119,7 @@ async function start() {
     $('[data-input=use]').textContent = action;
     canvas.setAttribute('aria-label', title + '. Move with the arrow keys. Space: ' + action + '.');
     const anchor = number('tick', 0, 0, trace ? last : 36000);
+    const stopSounds = game.Seed ? setupAudio(runtime) : null;
     const end = Math.max(last, anchor);
     let is3D = params.get('view') !== '2d', yaw = number('yaw', 0, -10000, 10000, false);
     let tick = game.Seek(anchor), completed = game.Completed();
@@ -95,6 +156,7 @@ async function start() {
     }
 
     function rewind(target, asPlayer, resume) {
+        stopSounds?.();
         live = asPlayer;
         playing = resume;
         actions.length = 0;

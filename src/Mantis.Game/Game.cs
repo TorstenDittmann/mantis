@@ -21,6 +21,8 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     /// <summary>Override when completion can also mean defeat.</summary>
     public virtual bool Succeeded => IsComplete;
     public virtual string ActionLabel => "Use";
+    /// <summary>Optional host-only sound feedback. Return cached clips to keep gameplay allocation-free.</summary>
+    public virtual SoundClip? SoundFor(GameEvent item) => null;
     public abstract Replay<GameInput> Replay { get; }
     public abstract Scene Draw(bool is3D, float aspect, float yaw);
 

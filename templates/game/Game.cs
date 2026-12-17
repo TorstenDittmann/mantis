@@ -13,6 +13,22 @@ public sealed class ProjectGame : Game
     public override string Title => "__TITLE__";
     public override string ActionLabel => "Rescue";
 
+    public override SoundClip? SoundFor(GameEvent item) => item.Kind switch
+    {
+        "rescued" when !IsComplete => Sounds.Chirp,
+        "completed" => Sounds.Fanfare,
+        "move-blocked" or "rescue-missed" => Sounds.Bump,
+        _ => null
+    };
+
+    // This class is initialized only by the audio hosts.
+    private static class Sounds
+    {
+        internal static readonly SoundClip Chirp = SoundClip.Sweep(160, 620, 1270);
+        internal static readonly SoundClip Bump = SoundClip.Sweep(120, 190, 65, .22f);
+        internal static readonly SoundClip Fanfare = SoundClip.Notes(110, 523, 659, 784, 1047);
+    }
+
     private const int RescueRange = 1;
     internal const int Width = 7, Height = 5;
     internal static readonly (int X, int Y)[] Ducks = [(1, 2), (4, 0), (6, 3)];

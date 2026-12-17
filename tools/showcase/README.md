@@ -1,0 +1,17 @@
+# Mantis Arcade
+
+The arcade bundles Breakwater, Starfall and The Locked Gate as independent browser games. It uses the screenshots in `docs/` and the same web exports as the CLI.
+
+From the repository root, use Python 3 and the .NET 10 SDK.
+
+```sh
+dotnet build src/Mantis.Cli -c Release
+python3 tools/showcase/build.py --out artifacts/showcase
+python3 -m http.server 8000 --bind 127.0.0.1 --directory artifacts/showcase
+```
+
+Open [Mantis Arcade](http://127.0.0.1:8000/) in a browser with WebGL 2. Use the arrow keys or the numbered game cards to choose a game. Browser Back returns to your selection.
+
+Choose a new output directory for each build. Add `--without-gate` to include only the two project games. Use `--cli PATH` to point to another build of `mantis.dll`.
+
+The generated directory is self-contained. Serve it over HTTP with the `.wasm` media type set to `application/wasm`. Relative links work under a subpath. For example, `index.html#starfall` selects Starfall and `starfall/index.html?replay=1` starts its replay.

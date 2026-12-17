@@ -1,0 +1,33 @@
+# Breakwater
+
+Sneak into a lighthouse harbor, steal a radio case and get back to your boat. The patrols accelerate when you take the case. Three hits end the raid.
+
+![Breakwater harbor at night](../../docs/breakwater.png)
+
+Run from the engine root with the [Mantis CLI](../../README.md#use-the-cli).
+
+```sh
+mantis play --project samples/Breakwater
+mantis run --project samples/Breakwater --verify --expect-complete --expect mission.extracted=true --save raid.json
+mantis inspect raid.json barricade --tick 102
+mantis step --from raid.json --tick 102 --by 19
+mantis capture --project samples/Breakwater --from raid.json --tick 127 --out breach.png
+mantis benchmark --project samples/Breakwater --headless
+mantis export web --project samples/Breakwater --out artifacts/harbor
+```
+
+## Play
+
+- Move one tile per key press with WASD or the arrow keys. The white diver starts at the cyan extraction pad. V switches between the overhead tactical view and the orbit camera. Q and E rotate the 3D camera.
+- Watch the red sight lines. A guard needs 35 consecutive ticks of sight to fire. Get behind cover, cross quickly or stun the guard. You have 80 ticks of protection after a hit.
+- Press Space beside the striped barricade to blast a shortcut. Near the yellow case, Space takes the intel. Return to the cyan pad to extract.
+- Elsewhere, Space pulses all guards within three steps, measured along the two grid axes. The stun lasts 135 ticks and the pulse recharges in 180 ticks. It works through cover.
+- R restarts. On desktop, P plays the authored route. In the browser, use **Watch replay**, then **Take control** to change the outcome.
+
+## How it works
+
+[Game.cs](Game.cs) runs four patrols, sight tests, timed damage and the objective at 60 Hz. The seed changes patrol timing. At seed 0 the scripted route hits the barricade at 102, breaches it at 121, stuns two guards at 178, takes the case at 387 and extracts with one heart at 729. Inspect the player, mission, barricade, sentry, warden, watchman or courier by name.
+
+[Environment.cs](Environment.cs) builds the harbor from the collision grid, an [OBJ mesh and color palette](Assets/manifest.json). [Actors.cs](Actors.cs) renders the patrols, sight lines, breach debris and HUD. The camera and effects never advance the simulation. [Audio.cs](Audio.cs) maps events to cached effects.
+
+For a regression exercise, reduce the pulse radius in Game.cs, rerun into a different trace and compare. Capture the old game **before** editing. A changed simulation will reject an incompatible trace when asked to play or render it.

@@ -1,0 +1,180 @@
+:root {
+  --ink: #080e1c;
+  --paper: #fff8ec;
+  --muted: #adb8d0;
+  --mint: #70f5cd;
+  --line: #ffffff20;
+  --accent: var(--mint);
+  --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font: 16px/1.45 system-ui, sans-serif;
+  color-scheme: dark;
+  background: var(--ink);
+  color: var(--paper);
+}
+:root[data-selected="starfall"], .starfall { --accent: #c3a0ff }
+:root[data-selected="locked-gate"], .locked-gate { --accent: #ffd183 }
+.breakwater { --accent: var(--mint) }
+* { box-sizing: border-box }
+body, h1, h2, p, dd { margin: 0 }
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse 57% 72% at 76% 27%, color-mix(in srgb, var(--accent) 9%, transparent), transparent),
+    linear-gradient(150deg, #11162e, transparent 58%);
+}
+header, main { width: min(90%, 1280px); margin-inline: auto }
+header, .label, .brand, .feature, .actions, button, a, .genre, .hints, .hints > span, dl div {
+  display: flex;
+  align-items: center;
+}
+header { padding-block: 24px; justify-content: space-between; border-bottom: 1px solid var(--line) }
+.brand { font-weight: 800; font-size: 25px; gap: 6px; letter-spacing: -.055em }
+.brand svg { margin-right: 5px; color: var(--mint); width: 35px; height: 35px }
+.brand span { color: var(--mint) }
+.symbols { position: absolute; width: 0; height: 0 }
+button, a {
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  text-decoration: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-weight: 650;
+  cursor: pointer;
+  justify-content: center;
+  touch-action: manipulation;
+  gap: 10px;
+  transition: transform .16s, border-color .16s, background-color .16s;
+}
+button:hover, #watch:hover { border-color: #ffffff65; background-color: #ffffff0d }
+button:active, a:active { transform: translateY(1px) }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px }
+button svg, a svg { width: 21px; height: 21px; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; fill: none }
+.help { padding: 10px 15px; font-size: 14px; font-weight: 550; color: #d8deec }
+.feature { margin-block: clamp(34px, 6.2vh, 76px); justify-content: space-between }
+.about { width: 39%; position: relative; z-index: 1 }
+.genre {
+  color: var(--accent);
+  font: 700 13px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .14em;
+  gap: 15px;
+}
+.genre::before {
+  content: "";
+  margin-left: 3px;
+  height: 14px;
+  width: 20px;
+  transform: skew(-26deg);
+  background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 8px);
+}
+h1 {
+  font-size: min(6vw, 86px);
+  letter-spacing: -.072em;
+  font-weight: 820;
+  line-height: .99;
+  margin: .23em 0 .29em -.04em;
+}
+[data-selected="locked-gate"] h1 { font-size: min(4.15vw, 59px) }
+#objective { color: #c0c8db; font-size: clamp(16px, 1.42vw, 20px); line-height: 1.55; max-width: 35ch; text-wrap: pretty }
+.actions { margin-top: clamp(24px, 4vh, 42px); gap: 12px }
+.actions a { padding: 0 clamp(14px, 1.8vw, 26px); height: 52px; letter-spacing: -.02em; white-space: nowrap }
+#play { background: var(--accent); color: #0a1620; border-color: transparent }
+#play:hover { background: color-mix(in srgb, var(--accent) 82%, white); transform: translateY(-2px) }
+#watch { border-color: #ffffff45 }
+.art {
+  width: 58%;
+  position: relative;
+  isolation: isolate;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, #192034);
+  border-radius: 20px;
+  padding: 7px;
+  background: linear-gradient(145deg, #232f46, #101626);
+  box-shadow: 0 22px 58px #02071477, inset 0 1px #ffffff12;
+}
+.art::before {
+  content: "";
+  position: absolute;
+  inset: -30px;
+  background: radial-gradient(#ffffffe3 .8px, transparent 1px) 0 0 / 15px 15px;
+  opacity: .18;
+  mask-image: linear-gradient(117deg, black, transparent 30%, transparent 70%, black);
+  z-index: -1;
+}
+.art img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 13px; background: #070b17 }
+.label { gap: 10px }
+.label .line { height: 1px; background: var(--line); flex: 1; margin-inline: 8px }
+h2 { font-size: 21px; letter-spacing: -.035em; font-weight: 680 }
+.label button { width: 37px; height: 37px; border-radius: 50% }
+.label svg { width: 18px; height: 18px }
+#prev svg { transform: rotate(180deg) }
+#choices { display: grid; gap: 16px; grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: 17px }
+#choices button {
+  padding: 17px clamp(12px, 1.4vw, 23px);
+  text-align: left;
+  justify-content: start;
+  gap: clamp(10px, 1.1vw, 18px);
+  min-width: 0;
+  border-radius: 15px;
+  background: radial-gradient(ellipse 45% 115% at 9% 74%, color-mix(in srgb, var(--accent) 10%, transparent), transparent), #121a2d;
+}
+#choices button:hover, #choices button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: radial-gradient(ellipse 85% 130% at 10% 55%, color-mix(in srgb, var(--accent) 18%, transparent), transparent), #121a2d;
+}
+#choices button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent) }
+#choices button:hover { transform: translateY(-2px) }
+#choices svg { flex: none; width: clamp(60px, 6.8vw, 100px); height: auto; aspect-ratio: 56/44; stroke: none; shape-rendering: crispEdges }
+#choices strong, #choices small { display: block }
+#choices strong { letter-spacing: -.035em; font-size: clamp(16px, 1.48vw, 21px); font-weight: 700 }
+#choices small { color: var(--muted); font-size: 14px; margin-top: 3px; font-weight: 450 }
+kbd { padding: 3px 7px; font: 600 12px var(--mono); border: 1px solid #ffffff30; background: #ffffff09; border-radius: 5px; color: #cfdaec }
+#choices kbd { margin-left: auto; color: var(--muted) }
+#choices [aria-pressed="true"] kbd { color: var(--accent); border-color: currentColor }
+.hints { padding: 28px 0 34px; gap: 28px; color: var(--muted); font-size: 14px }
+.hints > span { gap: 8px }
+dialog { width: min(92%, 460px); background: #121a2e; color: var(--paper); padding: 24px; border: 1px solid #384360; border-radius: 17px }
+dialog::backdrop { background-color: #050918cf; backdrop-filter: blur(6px) }
+dialog .label { justify-content: space-between }
+dialog p { color: #c0c8db; margin-top: 15px; font-size: 15px }
+dialog b { color: var(--accent) }
+dl div { justify-content: space-between; border-block-start: 1px solid var(--line); padding: 10px 0; font-size: 14px }
+dl div:last-child { border-block-end: 1px solid var(--line) }
+dd { color: var(--muted) }
+@media (max-width: 1060px) {
+  #choices kbd { display: none }
+  #choices { gap: 12px }
+  .actions { gap: 9px }
+  .actions a { font-size: 14px; padding-inline: 12px; gap: 7px; height: 48px }
+}
+@media (max-width: 870px) {
+  header, main { width: min(90%, 640px) }
+  header { padding-block: 16px }
+  .brand { font-size: 21px }
+  .brand svg { width: 30px; height: 30px; margin-right: 0 }
+  .feature { flex-direction: column-reverse; gap: 26px; align-items: stretch; margin-block: 24px 32px }
+  .art, .about { width: 100% }
+  .art { border-radius: 15px; padding: 5px }
+  .art img { border-radius: 10px }
+  .art::before { inset: -13px }
+  .genre { font-size: 11px }
+  h1, [data-selected="locked-gate"] h1 { font-size: clamp(37px, 9.8vw, 57px); margin-block: .26em }
+  #objective { max-width: 100%; font-size: 16px }
+  .actions { margin-top: 20px; gap: 12px }
+  .actions a { font-size: 15px; flex: 1; padding-inline: 8px }
+  .hints { display: none }
+  #choices { grid-auto-flow: row; margin-top: 13px; padding-bottom: 30px }
+  #choices button { padding: 10px 14px; gap: 16px }
+  #choices svg { width: 63px }
+  #choices kbd { display: inline }
+  #choices strong { font-size: 18px }
+  #choices small { margin-top: 0; font-size: 13px }
+}
+@media (max-width: 430px) {
+  .help { border: none; padding-inline: 3px; gap: 6px }
+  .actions a { font-size: 14px }
+  .actions { gap: 8px }
+  .actions svg { width: 18px; height: 18px }
+  #choices kbd { display: none }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }

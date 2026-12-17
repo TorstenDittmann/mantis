@@ -1,0 +1,14 @@
+{
+  "meshes": {
+    "lantern-cap": "lantern-cap.obj"
+  },
+  "materials": {
+    "beacon-roof": "#ed4743",
+    "lamp-roof": "#d97d40",
+    "deep-water": "#071830",
+    "shallows": "#0c5665",
+    "paving": "#52678b",
+    "lamp-pool": "#ffb045",
+    "searchlight": "#8bf8ff94"
+  }
+}

@@ -34,17 +34,27 @@ internal static partial class Program
     public static int Seek(int tick) => _session.Seek(tick);
 
     [JSExport]
-    public static int Advance(int ticks, int action)
+    public static unsafe int Advance(int ticks, int action)
     {
         for (int i = 0; i < ticks; i++)
         {
             if (!_session.Step(action < 0 ? null : (GameInput)action))
                 break;
+            // Only audible steps reach this path. Seek and trace verification stay silent.
+            foreach (var item in _session.Game.Events)
+            {
+                if (_session.Game.SoundFor(item) is not { } clip) continue;
+                fixed (float* samples = clip.Samples)
+                    Play((int)samples, clip.Samples.Length, SoundClip.SampleRate);
+            }
             if (action > 0)
                 action = (int)GameInput.None;
         }
         return _session.Game.Tick;
     }
+
+    [JSImport("play", "audio")]
+    private static partial void Play(int data, int length, int rate);
 
     [JSExport]
     public static bool Completed() => _session.Game.IsComplete;

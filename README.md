@@ -2,13 +2,42 @@
 
 A C# game engine for developers and coding agents. Run a game on a CPU, inspect a specific tick, and turn the run into a playable browser review. No editor or launcher is required.
 
+![Breakwater, rendered by Mantis on a CPU with SDL_GPU and Mesa Lavapipe](docs/breakwater.png)
+
+## Play the examples
+
+[Breakwater](samples/Breakwater) is a stealth raid in a lighthouse harbor. Evade patrols, breach a barricade, steal the intel and reach your extraction boat. [Starfall](samples/Starfall) is an arcade shooter with two waves of drones, power-ups and a boss fight. Each game is an independent C# project. Both support 2D and 3D cameras, headless replays, desktop play and static browser export.
+
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). From the engine root, try a CPU-only run, a native game or the full web arcade.
+
+```sh
+dotnet build src/Mantis.Cli -c Release
+dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll run --project samples/Breakwater --verify --expect-complete
+dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll play --project samples/Starfall
+python3 tools/showcase/build.py --out artifacts/arcade
+python3 -m http.server 8080 --bind 127.0.0.1 --directory artifacts/arcade
+```
+
+Open [the local arcade](http://127.0.0.1:8080/) to play or watch a replay. Use WASD or the arrow keys, Space for the primary action, V to switch views, R to restart and M to mute the two new games. The arcade also includes The Locked Gate, a short timing puzzle. Serve exported directories over HTTP with WebAssembly and WebGL 2 support.
+
+![Starfall, the second wave](docs/starfall.png)
+
+## Create a game
+
+```sh
+dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll new ../Tidepool
+dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll run --project ../Tidepool --verify --save first.json
+dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll inspect first.json duck-1 --tick 45
+dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll mcp --project ../Tidepool
+```
+
+The last command starts a local stdio server for coding agents. Use it from an MCP client. The [project guide](docs/projects.md) walks through editing the starter, checking a state change at a specific tick and sharing two playable revisions. See [asset formats](docs/assets.md) for PNG sprites, indexed OBJ meshes and named materials.
+
+## Learn the replay workflow
+
 ![The Locked Gate, rendered with SDL_GPU and Mesa Lavapipe](docs/locked-gate.png)
 
-The prototype includes a fixed-step simulation, native 2D and 3D rendering, WebGL 2 export, a CLI, and a local MCP server. **The Locked Gate** exercises the same game rules in all three hosts. **The Breach** tests a local edit in a larger native 3D scene. These are built-in samples. There is no general project importer or editor yet.
-
-## Play or test
-
-Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). From the repository root, run the headless test without a display, graphics driver, SDL or audio device.
+The Locked Gate is the default game when you run the CLI from the engine root. The headless test works without a display, graphics driver, SDL or audio device.
 
 ```sh
 dotnet run -c Release --project src/Mantis.Cli -- run --verify --expect-complete
@@ -97,7 +126,7 @@ Serve the entire new directory over HTTP with `.wasm` served as `application/was
 
 ## Build with an agent
 
-Start `mantis mcp` from a trusted checkout and connect an MCP client over stdio. The server exposes seven tools for simulation, inspection, comparison, capture, review, export and benchmarking. [Configuration and an end-to-end example](docs/agents.md) cover the protocol, trace format, file locations, build requirements and status codes.
+Use `mantis mcp --project samples/Breakwater` to target a game or `mantis mcp` for the built-in puzzle. Tools run scenarios, step through recordings, inspect objects, compare behavior, capture frames, build reviews, export games and benchmark replays. In project mode, `check` validates the game and lists object and asset IDs. [Configuration and an end-to-end example](docs/agents.md) cover the protocol, trace format, file locations, build requirements and status codes.
 
 ## Try a larger scene
 
@@ -112,6 +141,7 @@ Press **B** to break the wall. Its collision and visible blocks change together.
 
 ## Develop
 
+- [Mantis.Game](src/Mantis.Game) defines project games, host-independent sessions, assets, audio clips and trace verification. [Mantis.Headless](src/Mantis.Headless) runs the project on a CPU.
 - [Mantis.Core](src/Mantis.Core) owns tick pacing, replay and reusable event storage. [The sample game](samples/Mantis.LockedGate) defines movement, collision, timing and inventory.
 - [Mantis.Rendering](src/Mantis.Rendering) defines indexed meshes, transforms, batches and an RGBA atlas. [The room view](samples/Mantis.LockedGate.View) builds its pixel art and low-poly geometry in C#.
 - [Mantis.Sdl](src/Mantis.Sdl) submits native draw calls. [Mantis.Web](src/Mantis.Web) uses the same scene data through WebAssembly and a direct WebGL 2 adapter. The optional web project is published separately from the desktop solution.

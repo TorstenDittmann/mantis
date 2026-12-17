@@ -13,7 +13,7 @@ args = ["/path/to/mantis/src/Mantis.Cli/bin/Release/net10.0/mantis.dll", "mcp"]
 cwd = "/path/to/mantis"
 ```
 
-The transport is newline-delimited JSON-RPC over stdio. A client initializes the session and calls `tools/list` to obtain input schemas. The process listens on no network ports. Diagnostics go to stderr. Rebuild and restart the server after changing game code. The stored run IDs remain usable.
+The transport is newline-delimited JSON-RPC over stdio. A client initializes the session and calls `tools/list` to obtain input schemas. The process listens on no network ports. Diagnostics go to stderr. For the built-in puzzle, rebuild and restart the server after changing compiled game code. Stored run IDs remain usable.
 
 To install an optional project-local tool, run these commands once. This development package is built locally and the manifest is ignored by Git. Use the DLL while changing source frequently to avoid running a cached package.
 
@@ -22,6 +22,26 @@ dotnet pack src/Mantis.Cli -c Release -o artifacts/packages
 dotnet tool install --local --source artifacts/packages Mantis.Cli.Local --prerelease
 dotnet tool run mantis run --until 165 --json
 ```
+
+## Connect your own project
+
+Launch `mantis mcp --project /absolute/path/to/game`. The server is bound to this one trusted directory. Only the launch command chooses a project. Tool arguments cannot switch it. The server will build and execute code in that checkout, including any changes a coding agent makes. Use the following configuration for a working example.
+
+```toml
+[mcp_servers.breakwater]
+command = "dotnet"
+args = ["/path/to/mantis/src/Mantis.Cli/bin/Release/net10.0/mantis.dll", "mcp", "--project", "/path/to/mantis/samples/Breakwater"]
+cwd = "/path/to/mantis"
+```
+
+1. Call `check` with `{}` to validate embedded assets and draw both views on the CPU. Read the returned object IDs.
+2. Call `run` with `{"verify":true,"expectComplete":true,"expect":"mission.extracted=true","seed":0}`. Each run builds the headless host, so a change to Game.cs takes effect without restarting MCP. After a successful build, `"noBuild":true` reuses the last compiled version.
+3. Use the resulting ID as A. Call `inspect` with `{"runId":"A","objectId":"player","tick":102}` and `step` with `{"runId":"A","tick":102,"by":19}`. This reads the recorded interval from just after tick 102 through tick 121. The barricade changes from solid to breached.
+4. Call `capture` with `{"runId":"A","tick":178,"view":"3d"}` and `export_web` before editing if the report should include the old visuals. Record their capture and export IDs. A capture includes a PNG with `"includeImage":true`.
+5. Change the pulse radius in Game.cs. Run again, capture the same tick and export the new revision. Use `compare` on both run IDs and provide `beforeCaptureId`, `afterCaptureId`, `beforeWebId` and `webId` to `review` to pin the corresponding evidence. The web build verifies the supplied trace before playing it.
+6. Use `benchmark` with `{}` to measure the selected project's headless reference replay. This includes 51 measured trials after warmup. Trace serialization and host compilation are excluded from the timings.
+
+A project run supports the same named stop events and input arrays as the puzzle. It accepts a signed 32-bit `seed` and an optional `expect` string in the form `object.field=JSON`. A failed expectation returns an error containing the run ID, build, seed, tick, actual state and diagnostics. A failed field assertion also reports the expected value and whether the field was absent. Use `inspect`, `step`, `compare` and `review` to read the saved evidence without rerunning the source. `completed` marks a terminal state, while `succeeded` distinguishes success from defeat.
 
 ## Example investigation
 

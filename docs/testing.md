@@ -11,6 +11,15 @@ dotnet test -c Release --no-build
 
 The unit suite compares the locked-gate replay against an independent expected state at every tick. It exercises presentation clocks at 24, 30, 60, 90, 144 and 240 Hz, delayed opening, takeover, reset, invalid recordings, trace validation, MCP, immutable reviews and local geometry updates. The desktop and browser share the verification code in [GateTrace](../samples/Mantis.LockedGate/GateTrace.cs). It checks every recorded input, resulting state and ordered event before seeking. Comparisons can still inspect two historical recordings even when the current game no longer reproduces one.
 
+## Independent games
+
+```sh
+python3 tests/project-smoke.py
+python3 tests/examples-smoke.py
+```
+
+The first test creates an independent project outside the engine tree, embeds a model, changes the rescue radius in C#, compares two traces and checks that a missing asset prevents export. The second replays both showcase games through their own headless executables. It checks the breach, guard stuns, extraction, power-ups, enemy waves and victory conditions. Both tests run without a display.
+
 ## Visual checks without hardware acceleration
 
 Follow the [native smoke test setup](../tests/native-ci.md) for Mesa Lavapipe and Xvfb. Rebuild the complete solution before running visual tests so both the application and test are using the same revision.
@@ -24,12 +33,15 @@ The native check reads back both views, checks the key and gate regions and veri
 To check browser review, install Playwright in a Python environment. Provide a Chrome or Chromium executable via `CHROMIUM_PATH` or use `python3 -m playwright install chromium`. On a Linux system with several graphics adapters, explicitly choose Lavapipe as shown in [the graphics guide](../src/Mantis.Sdl/README.md).
 
 ```sh
-python3 -m pip install playwright
+python3 -m pip install playwright Pillow
 python3 -m playwright install chromium
 python3 tests/web-smoke.py
+python3 tests/project-web-smoke.py
 ```
 
-The script runs the real MCP process. It creates a pair of traces, checks a pinned report with no web build, takes native captures and exports the playable room. A temporary loopback server serves the agent artifacts from a subpath. Chromium uses software WebGL to inspect tick 165, change camera, take over, reach the exit, play the standalone build and restart. The generated report lives in `artifacts/agent/reviews/locked-gate`. The smoke test updates the stable index and keeps prior pinned pages. A missing renderer or browser fails the check.
+The first script runs the real MCP process. It creates a pair of traces, checks a pinned report with no web build, takes native captures and exports the playable room. A temporary loopback server serves the agent artifacts from a subpath. Chromium uses software WebGL to inspect tick 165, change camera, take over, reach the exit, play the standalone build and restart. The generated report lives in `artifacts/agent/reviews/locked-gate`. The smoke test updates the stable index and keeps prior pinned pages. A missing renderer or browser fails the check.
+
+The second script launches an MCP server bound to a generated game, exports it, checks both WebGL cameras, tests sound and takes over a verified replay in Chromium. It corrupts a previous idle tick to confirm the browser rejects incorrect replay data.
 
 ## Performance
 

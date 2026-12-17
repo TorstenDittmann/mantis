@@ -77,22 +77,24 @@ try
         throw new ArgumentException($"Game ended at tick {game.Tick}, before requested tick {tick}.");
 
     using var host = new SdlHost(width, height, mode != "play", game.Title);
+    using var audio = mode == "play" ? new SdlAudio(SoundClip.SampleRate) : null;
     void Draw(string? png = null) => host.Draw(game.Draw(is3D, (float)width / height, yaw), png);
     bool follow = from != null || mode != "play";
-    if (mode == "play") Play();
+    if (audio != null) Play(audio);
     object? measurements = mode == "benchmark" ? Measure() : null;
     var result = JsonSerializer.Serialize(new
     {
         scenario = game.Title, path, view = is3D ? "3d" : "2d", yaw, width, height,
         tick = game.Tick, state = game.State, completed = game.IsComplete, succeeded = game.Succeeded, seed = game.Seed,
         build = game.Build, runId, followingReplay = follow, driver = host.Driver,
-        rendererBuild = typeof(SdlHost).Module.ModuleVersionId, measurements
+        rendererBuild = typeof(SdlHost).Module.ModuleVersionId, measurements,
+        audio = audio == null ? null : new { driver = audio.Driver, muted = audio.Muted, clipsQueued = audio.ClipsQueued }
     });
     if (path != null) Capture(path, result, Draw);
     Console.WriteLine(result);
     return 0;
 
-    void Play()
+    void Play(SdlAudio sound)
     {
         var pending = new Queue<GameInput>();
         var clock = new FixedClock(ProjectGame.TicksPerSecond);
@@ -108,7 +110,9 @@ try
                     case "tab" or "v": is3D = !is3D; break;
                     case "q": yaw -= MathF.PI / 12; break;
                     case "e": yaw += MathF.PI / 12; break;
+                    case "m": sound.ToggleMute(); break;
                     case "r" or "p":
+                        sound.Stop();
                         pending.Clear();
                         session.Seek(0);
                         follow = key == "p";
@@ -138,7 +142,10 @@ try
             {
                 if (follow && from != null && game.Tick >= session.LastTick) break;
                 pending.TryDequeue(out var action);
-                session.Step(follow ? null : action);
+                if (!session.Step(follow ? null : action)) break;
+                foreach (var item in game.Events)
+                    if (game.SoundFor(item) is { } clip)
+                        sound.Play(clip.Samples);
             }
             Draw();
         }

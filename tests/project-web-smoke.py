@@ -71,12 +71,35 @@ def check(project, site, report, base):
         page.set_default_timeout(45000)
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
+        page.add_init_script("""window.played = []
+            window.contexts = 0
+            window.AudioContext = class extends AudioContext {
+                constructor(...args) { super(...args); contexts++ }
+            }
+            const start = AudioBufferSourceNode.prototype.start
+            AudioBufferSourceNode.prototype.start = function (...args) {
+                const data = this.buffer.getChannelData(0)
+                played.push(this.buffer.sampleRate === 24000 && data.some(x => x > 0))
+                return start.apply(this, args)
+            }""")
         page.goto(url(site) + 'index.html?seed=-11')
         page.wait_for_selector('body[data-ready]')
         expect(page.locator('body')).to_have_attribute('data-seed', '-11')
         expect(page.locator('h1')).to_have_text(project.name)
         expect(page.locator('#action')).to_have_text('Rescue')
         expect(page.locator('#mode')).to_have_text('Live')
+        page.keyboard.press('m')
+        expect(page.locator('#mute')).to_have_attribute('aria-pressed', 'true')
+        page.keyboard.press('Space')
+        tick = int(page.locator('#tick').text_content().split()[1])
+        page.wait_for_function("t => Number(document.querySelector('#tick').textContent.split(' ')[1]) > t", arg=tick)
+        assert page.evaluate('played.length === 0')
+        page.locator('#mute').click()
+        expect(page.locator('#mute')).to_have_attribute('aria-pressed', 'false')
+
+        page.goto(url(site) + 'index.html?tick=195&replay=1')
+        expect(page.locator('#mode')).to_have_text('Cleared', timeout=30000)
+        assert page.evaluate('contexts === 0 && played.length === 0'), 'Autoplay must be silent'
 
         page.goto(url(report) + report['pinned'])
         page.locator('#after .play').click()
@@ -94,6 +117,7 @@ def check(project, site, report, base):
         page.locator('#switch').click()
         page.keyboard.press('Space')
         expect(page.locator('#mode')).to_have_text('Cleared', timeout=20000)
+        assert page.evaluate('contexts === 1 && played.length > 0 && played.every(Boolean)'), 'Missing rescue sound'
 
         # Corrupt an idle frame well before the seek. The player must reject it.
         directory = Path(report['directory'])

@@ -1,0 +1,70 @@
+# Build your own game
+
+Mantis uses a .NET 10 checkout as its SDK during development. You can keep a game's code in its own repository. There is no package feed to configure. Only build trusted C# projects, since a build or run can execute arbitrary project code.
+
+## First five minutes
+
+From the Mantis root, build the command once. This shell function keeps working when you change directories.
+
+```sh
+export MANTIS_ROOT="$PWD"
+dotnet build src/Mantis.Cli -c Release
+mantis() { dotnet "$MANTIS_ROOT/src/Mantis.Cli/bin/Release/net10.0/mantis.dll" "$@"; }
+mantis new ../Tidepool --title "Duck Patrol"
+cd ../Tidepool
+mantis check
+mantis run --verify --expect-complete --expect goal.rescued=3 --save before.json
+mantis inspect before.json player --tick 15
+mantis step --from before.json --tick 15 --by 30
+mantis play
+```
+
+The starter is a small boat rescue. Move next to each duckling and press Space. Use V to change cameras. The reference replay wins at tick 210. Only the last command needs desktop graphics.
+
+- `Game.cs` defines the game. `Harbor.cs` builds its scene. Replace both to create a different game.
+- `Game.csproj` references the C# API and embeds the files in `Assets/`. The generated `Mantis.local.props` points your IDE at the current checkout. It is ignored by Git. After cloning a game elsewhere, set `MANTIS_ROOT` to the absolute path of a trusted engine checkout.
+- `mantis` recognizes Game.csproj in the working directory. From another directory use `mantis run --project /path/to/game`. Paths to replays, recordings and exports are relative to the caller. Use `mantis mcp --project /path/to/game` to opt a specific project into the agent server.
+- Generated entry points for headless, desktop and browser are under `obj/mantis/`. The CLI refreshes these files and builds the relevant host when needed. Edit the game source. Changes to generated host files are overwritten.
+
+## Review a real change
+
+In Game.cs, change `RescueRange` from 1 to 2. The first press of Space can now rescue the nearest duckling. The diff should be visible at tick 15.
+
+```sh
+mantis run --verify --save after.json
+mantis compare before.json after.json
+mantis capture --from after.json --tick 15 --out rescued.png
+mantis export web --out artifacts/current
+mantis review before.json after.json --tick 15 --after-png rescued.png --web artifacts/current --out artifacts/review
+python3 -m http.server 8080 --bind 127.0.0.1 --directory artifacts/review
+```
+
+Exit 1 from compare means behavior changed. The review index always names the latest comparison. Each pinned page carries immutable evidence. The report works without the capture or the web build. For two playable revisions, export the old game before editing and pass its directory as `--before-web`. The player checks the entire recorded state and event stream before you can take over. An incompatible replay stops with the first mismatching tick.
+
+For quick independent trials after a successful build, `mantis run --no-build` reuses that host. Omit this switch after editing. `mantis benchmark --headless` measures replay logic, checks the final snapshot after each trial and reports median and 95th percentile times. `mantis benchmark --frames 120 --view 3d` measures native frames. Neither result forecasts performance on other hardware.
+
+## API
+
+The public entry point is `MantisProject.ProjectGame`, a class with a parameterless constructor inheriting `Mantis.Game.Game`. The host constructs and resets the game, reads its authored replay and advances it at 60 Hz.
+
+| Member | Responsibility |
+| --- | --- |
+| `OnReset()` | Initialize all gameplay data, including clocks and random state. `Seed` is available here. |
+| `OnTick(GameInput)` | Apply one action and advance the simulation. The first tick is 1. An idle tick receives None. |
+| `Emit(new GameEvent(kind, objectId, reason))` | Record an ordered event. Use stable IDs. A non-null reason identifies a rejected action. |
+| `State` | Return a new JSON object mapping IDs to their fields. Include everything an agent needs to diagnose a divergence. Keep state construction outside gameplay logic. |
+| `IsComplete` and `Succeeded` | Stop the game at a terminal state. Override Succeeded if losing is also terminal. |
+| `Replay` | Return a sparse sequence of strictly increasing ticks and actions. The runner supports up to 36,000 ticks. |
+| `Title` and `ActionLabel` | Name the game and its primary action in the player. |
+| `Draw(is3D, aspect, yaw)` | Construct a scene from the current state. Use radians for yaw. Avoid changing the world. |
+| `SoundFor(GameEvent)` | Optionally return a cached mono clip for a live event. Return null for silence. |
+
+Use arrays and typed fields for hot state. A plain run only asks for a final snapshot. Saving, comparing and verifying runs use full per-tick snapshots. Expose stable object fields for meaningful comparisons across builds. Hidden private state cannot be compared automatically.
+
+A scene contains a camera matrix, clear color, an optional RGBA atlas and ordered mesh batches. Reuse identical mesh and instance arrays for static content. Replace changed arrays when updating geometry. See [asset formats](assets.md), [Breakwater](../samples/Breakwater) and [Starfall](../samples/Starfall).
+
+For sound, use `SoundClip.Sweep`, `SoundClip.Notes` or pass mono samples at 24 kHz to `new SoundClip(samples)`. Cache them outside the simulation. Desktop play uses SDL and browser play uses Web Audio after user interaction. Press M to mute. Headless runs, offscreen captures and verification do not require sound output.
+
+## Current limits
+
+The project API exposes four directions and one action per tick. It is suited to discrete controls. Visual hosts share a single atlas per scene. Games with custom .NET dependencies must check their compatibility with the browser runtime and trimming. There is no automatic Godot import. Networking, arbitrary controller bindings, general collision physics, streaming large maps and public package distribution remain separate work.
