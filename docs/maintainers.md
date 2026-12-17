@@ -17,7 +17,7 @@ Use this guide when changing the engine. For game authors, start with [projects]
 | Asset pipeline | [Prefabs](prefabs.md), [Preparation](../src/Mantis.Cli/Projects/AssetPrep.cs), [Assets](../src/Mantis.Game/Assets.cs), [GLB](../src/Mantis.Game/Assets.Glb.cs), [rigs](../src/Mantis.Game/Assets.Rig.cs) | Offline preparation, runtime manifest and resource validation |
 | Animation | [Skinning](../src/Mantis.Rendering/Skinning.cs), [clips](../src/Mantis.Rendering/MotionClip.cs), [Pelagic](../samples/Pelagic) | Pose sampling, blending, deformation, bounds |
 | World and physics | [Physics3D](../src/Mantis.Core/Physics3D.cs), [CharacterMotor](../src/Mantis.Core/CharacterMotor.cs), [traversal](../src/Mantis.Core/Traversal.cs), [world](../src/Mantis.Core/VoxelWorld.cs), [stream](../src/Mantis.Core/VoxelStream.cs) | Contacts, movement, mutable chunks and publication |
-| Multiplayer | [Commands](../src/Mantis.Game/NetworkCommand.cs), [sessions](../src/Mantis.Game/NetworkSession.cs) | Packet validation, authority, client prediction and reconciliation |
+| Multiplayer | [Deployment](../samples/PrivateRelay), [TLS](transport.md), [Commands](../src/Mantis.Game/NetworkCommand.cs), [sessions](../src/Mantis.Game/NetworkSession.cs) | Packet validation, authority, client prediction and reconciliation |
 
 ## Reproduce a tick before editing
 
@@ -59,6 +59,7 @@ Use the smallest relevant C# test while iterating, for example `dotnet test test
 | Metallic-roughness materials | [Material API](materials.md), `PbrMaterialTests`, `PbrAtlasTests`, `python3 tests/pbr-smoke.py` and the [Foundry sample](../samples/Foundry). Regenerate compiled shader assets with `sh src/Mantis.Sdl/Shaders/compile.sh`. |
 | Frame stages and target lifetime | [Pass documentation](render-graph.md), `python3 tests/framegraph-smoke.py` and the [Glasshouse browser check](testing.md#visual-checks-without-hardware-acceleration). Run the CPU tests in `RenderGraphTests` and `TransparentCullingTests` first. |
 | Render timing and visibility | [Profiler](render-profiling.md), `node tests/gpu-timer.mjs` on Node 24, `python3 tests/commands-smoke.py --visual`, the Outpost browser workflow and [indoor visibility](visibility.md) |
+| Transport, TLS identities or admission | Run `python3 tests/secure-relay-smoke.py` for loopback and `python3 -B tests/private-relay-smoke.py` on Linux with a local Docker engine for [certificate replacement and recovery](../samples/PrivateRelay). |
 | Performance | [World traversal](world-budgets.md), [headless edit loop](iteration.md) and [benchmark protocol](testing.md#performance). Record build, runtime, hardware, scene, resolution, sample count and warmup. Separate simulation, serialization and rendering. |
 | Roadmap, evidence or handoff | `python3 tools/roadmap.py --check` and `python3 -B tests/roadmap-smoke.py`. Review referenced tests and open the changed links. |
 

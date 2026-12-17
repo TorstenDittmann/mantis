@@ -8,6 +8,12 @@ Run `python3 tests/secure-relay-smoke.py` with the .NET 10 SDK on a host that su
 
 The test connects authorized clients and exercises a missing certificate, an unrelated issuer, a trusted but unregistered certificate, an occupied slot, a wrong server name, incompatible protocols and build IDs, a forged slot, non-finite motion, an oversized frame and an out-of-window tick. The authority checks zero accepted or queued input before stepping, then verifies that the first tick left the score unchanged. Two assigned players fill the input window and score four points. Duplicate commands score nothing. Separate listeners exercise admission, connection, request and timeout limits. This verifies local protocol behavior. It does not establish public deployment readiness or wide-area performance.
 
+## Check the private deployment
+
+[PrivateRelay](../samples/PrivateRelay) exercises the same library between separate authority and player containers on an internal Docker bridge. The [test](../tests/private-relay-smoke.py) provisions short-lived identities through each process’s own standard input. It replaces the server certificate and client grant together, rejects the retired leaf and verifies that a replacement player can score. It also checks the input window, per-slot rate limit, disconnect cleanup and recovery with a fresh connection ID. Run this test on Linux with Docker.
+
+The supported test configuration is a single-host private bridge with known participants and explicit grants. Capacity across physical hosts, Internet latency, public admission and account enrollment remain unqualified. Treat the fixture as a reproducible verification environment. Its local control pipe drives individual ticks for assertions.
+
 ## Host integration
 
 Choose an immutable value type for game state and implement [`IStateCodec<T>`](../src/Mantis.Transport/TransportPolicy.cs) for your game's snapshot format. The same codec can serve several connections concurrently. Return the number of bytes written, validate lengths and values on read, and avoid serializing private game state into a public snapshot. The server sends the full encoded state to each participant.

@@ -11,7 +11,7 @@ using Mantis.Transport;
 internal static class Probe
 {
     public static async Task Run(IPEndPoint endpoint, X509Certificate2 root, X509Certificate2? client,
-        TransportPolicy policy, string scenario)
+        TransportPolicy policy, string scenario, string serverName = "localhost")
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         var token = timeout.Token;
@@ -20,7 +20,7 @@ internal static class Probe
         using var tls = new SslStream(socket.GetStream());
         await tls.AuthenticateAsClientAsync(new()
         {
-            TargetHost = "localhost", AllowTlsResume = false, AllowRenegotiation = false,
+            TargetHost = serverName, AllowTlsResume = false, AllowRenegotiation = false,
             ApplicationProtocols = [new SslApplicationProtocol(scenario == "alpn" ? "other/1" : "mantis/1")],
             EnabledSslProtocols = SslProtocols.Tls13,
             ClientCertificates = client == null ? null : new X509CertificateCollection { client },

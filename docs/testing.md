@@ -28,6 +28,10 @@ python3 -B tests/reproducibility.py
 
 Read the [compatibility contracts](compatibility.md), [authority and prediction guide](network.md) and [Starfall replay instructions](../samples/Starfall). The [physics suite](physics.md) also runs against the .NET desktop runtimes in the unit test matrix.
 
+### Private network deployment
+
+The optional [PrivateRelay deployment](../samples/PrivateRelay) requires Linux, a local Docker daemon, .NET 10 and the pinned .NET runtime image. Use `python3 -B tests/private-relay-smoke.py`. It creates a temporary internal bridge with no published ports. The final JSON line contains the admission, queue, disconnect and certificate rotation results. Single-player tests and ordinary builds have no Docker dependency.
+
 ## Installed SDK
 
 ```sh

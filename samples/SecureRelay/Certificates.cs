@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
-// Loopback demonstration only. Nothing is written to disk or added to a system trust store.
+// Temporary test identities only. Nothing is installed into a system trust store.
 internal static class Certificates
 {
     public static X509Certificate2 Root(string name)
