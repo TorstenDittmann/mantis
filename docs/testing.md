@@ -26,6 +26,7 @@ Follow the [native smoke test setup](../tests/native-ci.md) for Mesa Lavapipe an
 
 ```sh
 python3 tests/native-smoke.py
+python3 tests/sequence-smoke.py
 ```
 
 The native check reads back both views, checks the key and gate regions and verifies a repeat capture and its receipt. It also plays the room using keyboard events in a private virtual display and measures the bytes uploaded during a wall breach.
@@ -37,6 +38,8 @@ python3 -m pip install playwright Pillow
 python3 -m playwright install chromium
 python3 tests/web-smoke.py
 python3 tests/project-web-smoke.py
+dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Crossing --out artifacts/crossing
+python3 tests/crossing-smoke.py artifacts/crossing
 ```
 
 The first script runs the real MCP process. It creates a pair of traces, checks a pinned report with no web build, takes native captures and exports the playable room. A temporary loopback server serves the agent artifacts from a subpath. Chromium uses software WebGL to inspect tick 165, change camera, take over, reach the exit, play the standalone build and restart. The generated report lives in `artifacts/agent/reviews/locked-gate`. The smoke test updates the stable index and keeps prior pinned pages. A missing renderer or browser fails the check.
@@ -85,3 +88,10 @@ A shared Linux VM running Lavapipe produced the following sample observations at
 | 8 | 23 / 289 | 75,794 | 53,040 B | 138 MiB |
 
 The hardware targets remain provisional. For native 1080p, check p95 at 8.33 ms and p99 at 16.67 ms. Use a physical GPU and record the adapter, driver and power settings. Track browser load times and frame pacing separately from desktop timings. The web exporter reports output bytes and publish time. The browser marks `mantis-ready` and the browser smoke test reports decoded resource bytes and elapsed time to readiness.
+
+
+## Cinematic regression checks
+
+The Crossing has three independent checks. `tests/examples-smoke.py` verifies the jump, landing, debris motion and final arrival in a headless trace. `tests/sequence-smoke.py` records through MCP and compares PNGs immediately before and after the flash. `tests/crossing-smoke.py` checks a pinned frame and autoplay, a canvas that fills the viewport, hidden controls, WebGL errors and WebAssembly response types. It accepts either a static export directory or its public URL.
+
+For timing, run `mantis benchmark --project samples/Crossing --headless` separately from `mantis benchmark --project samples/Crossing --frames 120`. The first measures 51 replays after warmup and excludes asset preflight, graphics and serialization. The second submits actual graphics work and waits on the offscreen device. Report the driver, viewport and sampling settings alongside the result.

@@ -1,0 +1,13 @@
+{
+  "atlas": "field-kit.png",
+  "meshes": {
+    "radio": "radio.glb",
+    "crate": "crate.glb",
+    "ammo": "ammo.glb",
+    "barrel": "barrel.glb",
+    "spitfire": "spitfire.vox",
+    "truck": "truck.glb",
+    "cart": "cart.glb",
+    "sandbags": "sandbags.glb"
+  }
+}

@@ -47,13 +47,18 @@ The example uses `Mantis.Game` and `System.Numerics`. Treat shared mesh arrays a
 | --- | --- |
 | `atlas` | One non-interlaced, 8-bit RGB or RGBA PNG, 1–4096 pixels on each axis. RGB becomes opaque RGBA. Convert indexed, grayscale or animated images to static RGBA before import. |
 | `sprites` | `[x, y, width, height]` in integer pixels from the top left of the atlas. A sprite is an unlit, centered unit square in XY. Scale its transform to the desired aspect ratio. |
-| `meshes` | OBJ positions (`v`), optional UVs (`vt`) and normals (`vn`), triangles and convex quads. Positive and relative indices are supported. Groups are flattened. Export normals for smooth surfaces. Missing normals use the triangle normal. Disable material library export and apply a tint in C#. |
+| `meshes` (.obj) | OBJ positions (`v`), optional UVs (`vt`) and normals (`vn`), triangles and convex quads. Positive and relative indices are supported. Groups are flattened. Export normals for smooth surfaces. Missing normals use the triangle normal. Disable material library export and apply a tint in C#. |
+| `meshes` (.glb) | Static binary glTF 2.0 with a single embedded buffer. The loader flattens the active scene, applies node transforms and accepts indexed or unindexed triangles. Normals, UV0, vertex colors and material base color are supported. Bake textures into the scene atlas and remap UV0 before export. Embedded images, external resources, required extensions, compression, morph targets, skins and clips are unsupported. |
+| `meshes` (.vox) | MagicaVoxel 150 with one SIZE, XYZI and RGBA chunk. Coordinates keep their original axes, centered on the size box. Index zero is empty. The loader removes internal faces and merges adjacent coplanar faces with matching palette indices. |
 | `materials` | RGBA multipliers written as `#RRGGBB` or `#RRGGBBAA`. Alpha defaults to 255. |
 
 OBJ texture coordinates use a bottom-left origin and the loader flips V for the atlas. Mantis samples the atlas with nearest filtering and clamped edges. Untextured geometry uses UV `(0, 0)`. Reserve a white pixel there when combining colored geometry and sprites. An omitted atlas defaults to a white pixel.
 
 ## Validate and inspect
 
-`Assets.Load` validates every declared asset, including unused ones. It rejects unsupported sections, missing files, duplicate properties, invalid sprite rectangles and malformed model or image data. Model errors include a line number. Lookups for unknown IDs fail when the code requests them. Exercise gameplay branches that choose IDs dynamically.
+`Assets.Load` validates every declared asset, including unused ones. It rejects unsupported sections, missing files, duplicate properties, invalid sprite rectangles and malformed model or image data. OBJ syntax errors include a line number. Lookups for unknown IDs fail when the code requests them. Exercise gameplay branches that choose IDs dynamically.
 
 `Assets.Metadata` exposes each asset's kind, stable ID, source and relevant details such as pixel bounds, triangle counts or tint. For in-memory tests, `Assets.Load(manifestStream, open)` accepts a callback that maps a relative path to a fresh stream or returns `null` for a missing asset. The loader closes each returned stream. The caller owns the manifest stream.
+
+
+See [The Crossing manifest](../samples/Crossing/Assets/manifest.json) for a mixed scene. Its [asset guide](../samples/Crossing/ASSETS.md) lists source files, dimensions, orientations and texture preparation. Use `mantis check --project samples/Crossing` to inspect IDs, vertex counts and triangle counts. An unsupported model fails preflight with its ID and source path.

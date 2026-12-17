@@ -26,5 +26,5 @@ jobs:
         run: dotnet run -c Release --no-build --project benchmarks/Mantis.Benchmarks -- --actors 100
       - name: Create and edit a game outside the engine
         run: python3 tests/project-smoke.py
-      - name: Verify both showcase game replays
+      - name: Verify all showcase replays
         run: python3 tests/examples-smoke.py

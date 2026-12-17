@@ -1,4 +1,4 @@
-"""Check both authored games using their real C# projects, with no graphics device."""
+"""Check the authored games using their real C# projects, with no graphics device."""
 import json
 import os
 from pathlib import Path
@@ -40,4 +40,18 @@ with tempfile.TemporaryDirectory() as tmp:
     assert events.count("wave-cleared") == 2 and events.count("boss-arrived") == 1
     assert "overdrive" in events and "pulse" in events and "victory" in events
     assert end["state"]["mission"]["kills"] == 19
-    print("Verified the harbor extraction and the Crown boss fight.")
+    trace = Path(tmp) / "crossing.json"
+    end = run("Crossing", "--verify", "--expect-complete", "--expect", "courier.arrived=true", "--save", trace)
+    assert end["verified"] and end["succeeded"] and end["tick"] == 1920
+    frames = json.loads(trace.read_text())["frames"]
+    assert [e["kind"] for f in frames for e in f["events"]] == [
+        "jumped", "vaulted", "breached", "crossed", "arrived"]
+    runner = frames[450]["state"]["courier"]
+    assert not runner["grounded"] and runner["y"] > 1 and abs(runner["z"] - 6) < .1
+    assert frames[481]["state"]["courier"]["grounded"]
+    assert not frames[779]["state"]["wall"]["open"]
+    assert frames[780]["state"]["wall"]["movingBlocks"] == 144
+    assert frames[820]["state"]["wall"]["fragmentY"] > 3
+    assert end["state"]["wall"]["movingBlocks"] == 0
+    assert end["state"]["wall"]["crossed"] and end["state"]["courier"]["z"] == -34
+    print("Verified the harbor extraction, Crown boss fight and village crossing.")

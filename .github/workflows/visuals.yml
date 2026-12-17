@@ -29,6 +29,8 @@ jobs:
       - run: dotnet build -c Release
       - name: Check rendered frames, wall edits and live keyboard play
         run: python tests/native-smoke.py
+      - name: Check an MCP sequence across the village breach
+        run: python tests/sequence-smoke.py
       - name: Check MCP, pinned replay links and browser takeover
         run: python tests/web-smoke.py
       - name: Export a project and take over its recorded run
@@ -57,3 +59,7 @@ jobs:
       - run: python tools/showcase/build.py --out artifacts/arcade
       - name: Play all three browser exports
         run: CHROMIUM_PATH=$(command -v google-chrome) python tests/arcade-smoke.py
+      - name: Verify the control-free WebGL film and a pinned frame
+        run: |
+          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Crossing --out artifacts/crossing
+          CHROMIUM_PATH=$(command -v google-chrome) python tests/crossing-smoke.py artifacts/crossing

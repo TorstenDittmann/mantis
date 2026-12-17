@@ -2,9 +2,15 @@
 
 A C# game engine for developers and coding agents. Run a game on a CPU, inspect a specific tick, and turn the run into a playable browser review. No editor or launcher is required.
 
-![Breakwater, rendered by Mantis on a CPU with SDL_GPU and Mesa Lavapipe](docs/breakwater.png)
+[![The Crossing, rendered by Mantis](docs/crossing.jpg)](https://brilliant-fire-b35b.yeet.page/)
+
+[Watch The Crossing](https://brilliant-fire-b35b.yeet.page/) · [Demo source and replay commands](samples/Crossing) · [Engine roadmap](docs/roadmap.md)
+
+The 32-second film runs automatically. Follow a courier over a bridge and through a crumbling barricade. The same simulation runs headlessly, with native SDL graphics or in a WebGL 2 browser. Inspect the [vault](https://brilliant-fire-b35b.yeet.page/?tick=450) or the [wall impact](https://brilliant-fire-b35b.yeet.page/?tick=785) at a fixed tick.
 
 ## Play the examples
+
+![Breakwater, rendered by Mantis on a CPU with SDL_GPU and Mesa Lavapipe](docs/breakwater.png)
 
 [Breakwater](samples/Breakwater) is a stealth raid in a lighthouse harbor. Evade patrols, breach a barricade, steal the intel and reach your extraction boat. [Starfall](samples/Starfall) is an arcade shooter with two waves of drones, power-ups and a boss fight. Each game is an independent C# project. Both support 2D and 3D cameras, headless replays, desktop play and static browser export.
 
@@ -31,7 +37,7 @@ dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll inspect first.json duck-1 -
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll mcp --project ../Tidepool
 ```
 
-The last command starts a local stdio server for coding agents. Use it from an MCP client. The [project guide](docs/projects.md) walks through editing the starter, checking a state change at a specific tick and sharing two playable revisions. See [asset formats](docs/assets.md) for PNG sprites, indexed OBJ meshes and named materials.
+The last command starts a local stdio server for coding agents. Use it from an MCP client. The [project guide](docs/projects.md) walks through editing the starter, checking a state change at a specific tick and sharing two playable revisions. See [asset formats](docs/assets.md) for PNG sprites, static GLB, VOX and OBJ meshes and named materials.
 
 ## Learn the replay workflow
 
@@ -142,8 +148,8 @@ Press **B** to break the wall. Its collision and visible blocks change together.
 ## Develop
 
 - [Mantis.Game](src/Mantis.Game) defines project games, host-independent sessions, assets, audio clips and trace verification. [Mantis.Headless](src/Mantis.Headless) runs the project on a CPU.
-- [Mantis.Core](src/Mantis.Core) owns tick pacing, replay and reusable event storage. [The sample game](samples/Mantis.LockedGate) defines movement, collision, timing and inventory.
-- [Mantis.Rendering](src/Mantis.Rendering) defines indexed meshes, transforms, batches and an RGBA atlas. [The room view](samples/Mantis.LockedGate.View) builds its pixel art and low-poly geometry in C#.
+- [Mantis.Core](src/Mantis.Core) owns tick pacing, replay, reusable event storage, swept collisions and character movement. [The sample game](samples/Mantis.LockedGate) defines movement, collision, timing and inventory.
+- [Mantis.Rendering](src/Mantis.Rendering) defines meshes, cameras, lighting, animation, culled static geometry and the scene atlas. [The room view](samples/Mantis.LockedGate.View) builds its pixel art and low-poly geometry in C#.
 - [Mantis.Sdl](src/Mantis.Sdl) submits native draw calls. [Mantis.Web](src/Mantis.Web) uses the same scene data through WebAssembly and a direct WebGL 2 adapter. The optional web project is published separately from the desktop solution.
 - [Testing and performance](docs/testing.md) covers correctness checks, visual tests and benchmark interpretation.
 
@@ -154,4 +160,4 @@ dotnet run -c Release --project benchmarks/Mantis.Benchmarks -- --actors 100
 
 ## License
 
-Mantis is [MIT licensed](LICENSE). The native host uses [SDL3-CS and SDL under the zlib license](src/Mantis.Sdl/README.md#third-party-licenses). The web build uses the [.NET runtime](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT). Preserve the applicable runtime and dependency notices when redistributing binaries.
+Mantis is [MIT licensed](LICENSE). [The Crossing models](samples/Crossing/ASSETS.md) are CC0. The native host uses [SDL3-CS and SDL under the zlib license](src/Mantis.Sdl/README.md#third-party-licenses). The web build uses the [.NET runtime](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT). Preserve the applicable runtime and dependency notices when redistributing binaries.
