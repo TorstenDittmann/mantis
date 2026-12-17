@@ -71,11 +71,11 @@ public static class Command
         })
     };
 
-    public static int Execute(string[] args, TextWriter output, TextWriter error, bool discover = true)
+    public static int Execute(string[] args, TextWriter output, TextWriter error, bool discover = true, CancellationToken token = default)
     {
         try
         {
-            if (GameProject.Dispatch(ref args, output, error, discover) is int code) return code;
+            if (GameProject.Dispatch(ref args, output, error, discover, token) is int code) return code;
             switch (args)
             {
                 case [] or ["--help"] or ["-h"] or ["help"] or ["run", "--help"]:

@@ -83,7 +83,7 @@ internal sealed class GameProject
         return 0;
     }
 
-    public static int? Dispatch(ref string[] args, TextWriter output, TextWriter error, bool discover)
+    public static int? Dispatch(ref string[] args, TextWriter output, TextWriter error, bool discover, CancellationToken token)
     {
         int index = Array.IndexOf(args, "--project");
         string? path = null;
@@ -100,22 +100,26 @@ internal sealed class GameProject
         if (args[0] is "step" or "compare" or "inspect" or "review") return null;
         if (path == null && discover && File.Exists("Game.csproj") && args[0] != "mcp") path = ".";
         if (args is ["prepare", .. var prepare])
-            return AssetPrep.Execute(path ?? throw new ArgumentException("Expected prepare --project DIR."), prepare, output);
+            return AssetPrep.Execute(path ?? throw new ArgumentException("Expected prepare --project DIR."), prepare, output, token);
         if (path == null) return null;
         var project = new GameProject(path);
         if (args is ["mcp"])
             return AgentServer.Serve(Console.In, output, error, project._path, project: true);
+
+        // Keep builds and their consumers together. Do not hold a project lock
+        // while waiting on stdin or reading an immutable recording.
+        using var lease = ProjectLease.Acquire(project._path, token);
         if (args is ["export", "web" or "desktop", "--out", var destination])
         {
-            int status = project.Invoke("headless", ["check"], TextWriter.Null, error);
+            int status = project.Invoke("headless", ["check"], TextWriter.Null, error, token);
             if (status != 0) return status;
-            return Hosts.Export(args[1], destination, output, project.Prepare(args[1]), project._root);
+            return Hosts.Export(args[1], destination, output, project.Prepare(args[1]), project._root, token);
         }
         return args[0] switch
         {
-            "benchmark" when args.Contains("--headless") => project.Invoke("headless", args, output, error),
-            "run" or "check" => project.Invoke("headless", args, output, error),
-            "play" or "capture" or "sequence" or "benchmark" => project.Invoke("desktop", args, output, error),
+            "benchmark" when args.Contains("--headless") => project.Invoke("headless", args, output, error, token),
+            "run" or "check" => project.Invoke("headless", args, output, error, token),
+            "play" or "capture" or "sequence" or "benchmark" => project.Invoke("desktop", args, output, error, token),
             _ => throw new ArgumentException("Unknown project operation. See --help.")
         };
     }
@@ -138,16 +142,18 @@ internal sealed class GameProject
         return project ?? throw new IOException($"Missing {target} host template.");
     }
 
-    private int Invoke(string target, string[] args, TextWriter output, TextWriter error)
+    private int Invoke(string target, string[] args, TextWriter output, TextWriter error, CancellationToken token)
     {
         string project = Prepare(target);
         int skip = Array.IndexOf(args, "--no-build");
         if (skip >= 0) args = [.. args[..skip], .. args[(skip + 1)..]];
-        else Hosts.Dotnet(["build", project, "-c", "Release", "--nologo", "-v:q", $"-p:MantisRoot={_root}"]);
+        else Hosts.Dotnet(["build", project, "-c", "Release", "--nologo", "-v:q", $"-p:MantisRoot={_root}"], token: token);
+        token.ThrowIfCancellationRequested();
         string dll = Path.Combine(Path.GetDirectoryName(project)!, "bin", "Release", "net10.0",
             Path.GetFileNameWithoutExtension(project) + ".dll");
         if (!File.Exists(dll)) throw new ArgumentException($"Build the {target} host before using --no-build.");
-        var result = Hosts.Launch([dll, .. args]);
+        // Only interrupt hosts with no side effects or request-local staging.
+        var result = Hosts.Launch([dll, .. args], token: target == "headless" ? token : default);
         if (result.Output.Length > 0) output.Write(result.Output);
         if (result.Error.Length > 0) error.Write(result.Error);
         return result.Exit is 0 or 1 ? result.Exit : 2;

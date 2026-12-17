@@ -139,7 +139,7 @@ internal sealed class AgentTools
         }
     });
 
-    public (JsonObject Data, bool IsError) Call(string name, JsonObject args)
+    public (JsonObject Data, bool IsError) Call(string name, JsonObject args, CancellationToken token = default)
     {
         var fields = _tools[name].Fields;
         foreach (var (key, value) in args)
@@ -151,6 +151,7 @@ internal sealed class AgentTools
 
         var command = new List<string> { name };
         string id = Guid.NewGuid().ToString("N");
+        using var staging = project && name == "run" ? new StagedRun(Artifact("runs", id, ".tmp")) : null;
         string? pending = null;
         bool segmented = project && name == "run" && args["segmented"]?.GetValue<bool>() == true;
         switch (name)
@@ -159,7 +160,7 @@ internal sealed class AgentTools
                 if (args["check"]?.GetValue<bool>() == true) command.Add("--check");
                 break;
             case "run":
-                pending = Artifact("runs", id, ".tmp");
+                pending = staging?.Destination ?? Artifact("runs", id, ".tmp");
                 command.AddRange(["--json", segmented ? "--segments" : "--save", pending]);
                 Option("until");
                 Option(project ? "seed" : "delay");
@@ -228,7 +229,8 @@ internal sealed class AgentTools
             command.AddRange(["--project", workspace]);
         using var output = new StringWriter();
         using var error = new StringWriter();
-        int status = Command.Execute(command.ToArray(), output, error, discover: false);
+        int status = Command.Execute(command.ToArray(), output, error, discover: false, token: token);
+        token.ThrowIfCancellationRequested();
         string diagnostics = error.ToString().Trim();
         if (status == 2 || output.GetStringBuilder().Length == 0)
             throw new ArgumentException(diagnostics.Length > 0 ? diagnostics : $"{name} failed.");
@@ -254,6 +256,18 @@ internal sealed class AgentTools
         {
             if (args[key] is { } value)
                 command.AddRange(["--" + key, value.ToString()]);
+        }
+    }
+
+    // A segmented recording writes its own temporary directory beside its
+    // destination. Enclose both so a killed game never leaves stray segments.
+    private sealed class StagedRun(string directory) : IDisposable
+    {
+        public string Destination { get; } = Path.Combine(Directory.CreateDirectory(directory).FullName, "trace");
+
+        public void Dispose()
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
         }
     }
 

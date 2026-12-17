@@ -33,15 +33,16 @@ internal sealed partial class AssetPrep(string project)
     private readonly Dictionary<string, byte[]> _outputs = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _sources = new(StringComparer.Ordinal);
 
-    public static int Execute(string path, string[] options, TextWriter output)
+    public static int Execute(string path, string[] options, TextWriter output, CancellationToken token = default)
     {
         if (options is not ([] or ["--check"]))
             throw new ArgumentException("Expected prepare --project DIR [--check].");
         string root = Path.GetFullPath(path);
         if (!File.Exists(Path.Combine(root, "Game.csproj")))
             throw new ArgumentException($"Expected Game.csproj in '{root}'.");
-        var prep = new AssetPrep(root);
         bool check = options.Length == 1;
+        using var lease = check ? null : ProjectLease.Acquire(root, token);
+        var prep = new AssetPrep(root);
         return prep.Build(check, output);
     }
 

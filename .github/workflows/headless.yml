@@ -32,6 +32,8 @@ jobs:
         run: python3 tests/project-smoke.py
       - name: Repair a broken game over the same MCP connection
         run: python3 tests/agent-iteration-smoke.py
+      - name: Cancel a build and race two agents on one project
+        run: python3 tests/agent-cancel-smoke.py
       - name: Verify all showcase replays
         run: python3 tests/examples-smoke.py
       - name: Exercise command recording through MCP

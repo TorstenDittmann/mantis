@@ -12,13 +12,13 @@ Read the [latest handoff](progress.md), choose a checklist below and follow the 
 
 | Area | Verified | Open | First open item |
 | --- | ---: | ---: | --- |
-| [Agent workflow and replay](roadmap/01-agent-workflow.md) | 7 | 3 | `DEV-08` |
+| [Agent workflow and replay](roadmap/01-agent-workflow.md) | 8 | 2 | `DEV-09` |
 | [Playable games and input](roadmap/02-gameplay.md) | 6 | 4 | `PLAY-07` |
 | [Worlds and physics](roadmap/03-worlds.md) | 5 | 4 | `WORLD-06` |
 | [Assets, animation and rendering](roadmap/04-assets.md) | 6 | 2 | `ART-07` |
 | [Multiplayer](roadmap/05-networking.md) | 4 | 3 | `NET-05` |
 | [Release qualification](roadmap/06-release.md) | 4 | 4 | `REL-05` |
-| **Total** | **32** | **20** | |
+| **Total** | **33** | **19** | |
 
 <!-- progress:end -->
 
@@ -28,7 +28,7 @@ Keep the checklists as the source of truth. For example, the agent workflow file
 
 ```md
 - [x] `DEV-07` Recover from a compiler error in one MCP session. [Regression](../../tests/agent-iteration-smoke.py)
-- [ ] `DEV-08` Cancel a build without leaving child processes or partial traces.
+- [ ] `DEV-09` Measure cold builds, warm edits, asset changes and late seeks.
 ```
 
 1. Keep each item on one line with a stable ID. Use `- [ ]` for open work and `- [x]` for demonstrated behavior. When work is partially complete, check only the demonstrated part and leave the remainder open. Keep existing IDs stable so old handoffs remain useful.

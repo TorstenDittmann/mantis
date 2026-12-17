@@ -131,7 +131,7 @@ internal static class Hosts
         return request;
     }
 
-    internal static int Export(string platform, string destination, TextWriter output, string project, string? root = null)
+    internal static int Export(string platform, string destination, TextWriter output, string project, string? root = null, CancellationToken token = default)
     {
         string target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination));
         if (Path.Exists(target))
@@ -148,13 +148,14 @@ internal static class Hosts
             string[] native = ["--self-contained", "true", "-p:PublishSingleFile=true", "-p:DebugType=None"];
             Dotnet(["publish", project, "-c", "Release", "-o", publish, "--nologo", "-v:q",
                 .. platform == "desktop" ? native : Array.Empty<string>(),
-                .. root == null ? Array.Empty<string>() : new[] { $"-p:MantisRoot={root}" }]);
+                .. root == null ? Array.Empty<string>() : new[] { $"-p:MantisRoot={root}" }], token: token);
             var source = new DirectoryInfo(platform == "web" ? Path.Combine(publish, "wwwroot") : publish);
             string entry = platform == "web" ? "index.html" : OperatingSystem.IsWindows() ? "Desktop.exe" : "Desktop";
             if (!File.Exists(Path.Combine(source.FullName, entry)))
                 throw new IOException($"Publish produced no {entry}.");
             var files = source.GetFiles("*", SearchOption.AllDirectories);
             long size = files.Sum(f => f.Length);
+            token.ThrowIfCancellationRequested();
             Directory.Move(source.FullName, target);
             output.WriteLine(JsonSerializer.Serialize(new
             {
@@ -176,15 +177,15 @@ internal static class Hosts
         return path;
     }
 
-    internal static string Dotnet(string[] args, string? input = null)
+    internal static string Dotnet(string[] args, string? input = null, CancellationToken token = default)
     {
-        var (status, result, messages) = Launch(args, input);
+        var (status, result, messages) = Launch(args, input, token);
         if (status != 0)
             throw new IOException($"Host failed ({status}). {messages} {result}".Trim());
         return result;
     }
 
-    internal static (int Exit, string Output, string Error) Launch(string[] args, string? input = null)
+    internal static (int Exit, string Output, string Error) Launch(string[] args, string? input = null, CancellationToken token = default)
     {
         var start = new ProcessStartInfo("dotnet")
         {
@@ -195,6 +196,14 @@ internal static class Hosts
         };
         foreach (var argument in args) start.ArgumentList.Add(argument);
         start.Environment["DOTNET_NOLOGO"] = "1";
+        token.ThrowIfCancellationRequested();
+        if (token.CanBeCanceled)
+        {
+            // Don't leave build nodes behind or kill a compiler shared with another session.
+            start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+            start.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
+            start.Environment["UseSharedCompilation"] = "false";
+        }
         using var process = new Process { StartInfo = start };
         try { process.Start(); }
         catch (System.ComponentModel.Win32Exception ex) { throw new IOException($"Could not start dotnet. {ex.Message}", ex); }
@@ -202,7 +211,20 @@ internal static class Hosts
         var stderr = process.StandardError.ReadToEndAsync();
         if (input is not null) process.StandardInput.Write(input);
         process.StandardInput.Close();
-        process.WaitForExit();
+        try
+        {
+            process.WaitForExitAsync(token).GetAwaiter().GetResult();
+        }
+        catch (OperationCanceledException)
+        {
+            // Reap the build and its workers before the next command acquires the project.
+            try { process.Kill(entireProcessTree: true); }
+            catch (InvalidOperationException) when (process.HasExited) { }
+            process.WaitForExit();
+            Task.WhenAll(stdout, stderr).GetAwaiter().GetResult();
+            throw;
+        }
+        token.ThrowIfCancellationRequested();
         string messages = stderr.GetAwaiter().GetResult();
         string result = stdout.GetAwaiter().GetResult();
         return (process.ExitCode, result, messages);

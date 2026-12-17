@@ -15,11 +15,15 @@ internal static class AgentServer
     {
         var tools = new AgentTools(Path.GetFullPath(workspace), project);
         string? version = null;
+        var writeLock = new object();
+        using var inbox = project ? new ProjectInbox() : null;
         while (input.ReadLine() is { } line)
         {
             try
             {
-                Dispatch(JsonNode.Parse(line, documentOptions: new() { AllowDuplicateProperties = false }));
+                var request = JsonNode.Parse(line, documentOptions: new() { AllowDuplicateProperties = false });
+                if (inbox == null) Dispatch(request, default);
+                else inbox.Submit(request, Dispatch, WriteError);
             }
             // Escaped strings are decoded lazily. An invalid surrogate can fail
             // while reading a field after the document itself parsed.
@@ -30,7 +34,16 @@ internal static class AgentServer
         }
         return 0;
 
-        void Dispatch(JsonNode? message)
+        void Dispatch(JsonNode? message, CancellationToken token)
+        {
+            try { Handle(message, token); }
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+            {
+                WriteError(null, -32700, "Parse error");
+            }
+        }
+
+        void Handle(JsonNode? message, CancellationToken token)
         {
             if (message is not JsonObject request ||
                 Text(request["jsonrpc"]) != "2.0" || Text(request["method"]) is not string method)
@@ -89,7 +102,8 @@ internal static class AgentServer
                     try
                     {
                         var args = parameters["arguments"] as JsonObject ?? [];
-                        var (data, isError) = tools.Call(name, args);
+                        var (data, isError) = tools.Call(name, args, token);
+                        token.ThrowIfCancellationRequested();
                         var content = new List<object> { new { type = "text", text = data.ToJsonString() } };
                         if (!isError && name == "capture" && args["includeImage"]?.GetValue<bool>() == true)
                         {
@@ -101,6 +115,7 @@ internal static class AgentServer
                         else
                             Reply(id, new { content, isError, structuredContent = data });
                     }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
                     catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException
                         or JsonException or InvalidOperationException)
                     {
@@ -127,8 +142,11 @@ internal static class AgentServer
 
         void Send(object packet)
         {
-            output.WriteLine(JsonSerializer.Serialize(packet));
-            output.Flush();
+            lock (writeLock)
+            {
+                output.WriteLine(JsonSerializer.Serialize(packet));
+                output.Flush();
+            }
         }
     }
 }

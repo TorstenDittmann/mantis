@@ -10,6 +10,7 @@ Use this guide when changing the engine. For game authors, start with [projects]
 | Project API | [Game](../src/Mantis.Game/Game.cs), [PlayerCommand](../src/Mantis.Game/PlayerCommand.cs), [GameSession](../src/Mantis.Game/GameSession.cs) | Reset, replay, live takeover, seeking and snapshots |
 | CPU runs | [GameRunner](../src/Mantis.Headless/GameRunner.cs), [TraceArchive](../src/Mantis.Game/TraceArchive.cs), [TraceWriter](../src/Mantis.Headless/TraceWriter.cs) | Verification, assertions, stop conditions, recordings |
 | Development tools | [Command](../src/Mantis.Cli/Command.cs), [GameProject](../src/Mantis.Cli/Projects/GameProject.cs), [AgentTools](../src/Mantis.Cli/Agent/AgentTools.cs) | CLI dispatch, trusted project builds, MCP schema and artifact paths |
+| Build coordination | [Project inbox](../src/Mantis.Cli/Agent/ProjectInbox.cs), [project lock](../src/Mantis.Cli/Projects/ProjectLease.cs), [child processes](../src/Mantis.Cli/Hosts.cs) | Request ordering and cancellation, shared output protection, process cleanup |
 | Publishing | [Hosts](../src/Mantis.Cli/Hosts.cs), [InstalledSdk](../src/Mantis.Cli/Projects/InstalledSdk.cs), [ReviewPage](../src/Mantis.Cli/Review/ReviewPage.cs) | Native and web bundles, SDK staging, pinned comparisons |
 | Game hosts | [Headless](../templates/hosts/headless/Program.cs), [desktop](../templates/hosts/desktop/Program.cs), [browser](../templates/hosts/web/Program.cs) | The launch code used for a game created with `mantis new` |
 | Rendering | [Scene](../src/Mantis.Rendering/Scene.cs), [SDL](../src/Mantis.Sdl/SdlHost.cs), [WebRenderer](../src/Mantis.Web/WebRenderer.cs), [WebGL](../src/Mantis.Web/wwwroot/webgl.js) | Shared draw lists, backend buffers, lighting, readback |
@@ -47,7 +48,7 @@ Use the smallest relevant C# test while iterating, for example `dotnet test test
 | If you change | Additional checks |
 | --- | --- |
 | CLI, project scaffolding, output formats | `python3 tests/project-smoke.py` and `python3 tests/examples-smoke.py` |
-| Agent tools, replay, checkpoints | `python3 tests/agent-iteration-smoke.py`, `python3 tests/commands-smoke.py` and `python3 tests/trace-soak.py`. Run `tests/sequence-smoke.py` for native sequence changes. |
+| Agent tools, replay, checkpoints | `python3 tests/agent-cancel-smoke.py` on Linux, `python3 tests/agent-iteration-smoke.py`, `python3 tests/commands-smoke.py` and `python3 tests/trace-soak.py`. Run `tests/sequence-smoke.py` for native sequence changes. |
 | SDK bundling or host templates | `dotnet pack src/Mantis.Cli -c Release --no-build -o artifacts/packages` then `python3 tests/sdk-smoke.py artifacts/packages --desktop --web`. For a version bump pass the matching `--version` and update the test default. |
 | Input, audio, saves or HUD | `python3 tests/command-native-smoke.py`, `python3 tests/profile-smoke.py` and the [browser workflow](testing.md#visual-checks-without-hardware-acceleration) |
 | Rendering, rigs or shaders | `python3 tests/geometry-smoke.py`, `python3 tests/pelagic-smoke.py`, `python3 tests/native-smoke.py`. Follow [shader regeneration](../src/Mantis.Sdl/README.md#shaders) for native shader edits. |

@@ -30,9 +30,10 @@ python3 tests/examples-smoke.py
 python3 tests/commands-smoke.py
 python3 tests/trace-soak.py
 python3 tests/agent-iteration-smoke.py
+python3 tests/agent-cancel-smoke.py  # Linux
 ```
 
-The first test creates an independent project outside the engine tree, embeds a model, changes the rescue radius in C#, compares two traces and checks that a missing asset prevents export. The second replays the showcase games through their own headless executables. It checks the breach, guard stuns, extraction, power-ups, enemy waves and victory conditions. The command test records Outpost through MCP, checks a jump, compares a single file with an archive, and uses an alternate input to cut ice and trigger a rejection. The soak test generates 216,000 commands, verifies two runs and inspects both an active object and a quiet one near the end. It reports elapsed times and archive size. The iteration test keeps a single MCP process open across a C# compile failure and a repaired game, then checks the previous trace. All five tests run without a display.
+The first test creates an independent project outside the engine tree, embeds a model, changes the rescue radius in C#, compares two traces and checks that a missing asset prevents export. The second replays the showcase games through their own headless executables. It checks the breach, guard stuns, extraction, power-ups, enemy waves and victory conditions. The command test records Outpost through MCP, checks a jump, compares a single file with an archive, and uses an alternate input to cut ice and trigger a rejection. The soak test generates 216,000 commands, verifies two runs and inspects both an active object and a quiet one near the end. It reports elapsed times and archive size. The iteration test keeps a single MCP process open across a C# compile failure and a repaired game, then checks the previous trace. The Linux cancellation test checks for surviving build processes in `/proc` and races two project-bound agents using different seeds. All six tests run without a display.
 
 Linux, macOS and Windows CI build the solution and run the unit tests. The macOS and Windows jobs also verify a headless Outpost run and package its desktop player. These jobs do not qualify hardware graphics drivers.
 

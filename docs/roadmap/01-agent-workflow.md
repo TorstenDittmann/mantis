@@ -13,10 +13,10 @@
 - [x] `DEV-05` Bound checkpoint memory, restore event order and keep live edits off the reference timeline. [Checkpoint tests](../../tests/Mantis.Tests/CheckpointTests.cs)
 - [x] `DEV-06` Compare two runs, pin immutable evidence and replay a selected frame in a browser. [Review tests](../../tests/Mantis.Tests/ProjectReviewTests.cs) and [browser check](../../tests/project-web-smoke.py)
 - [x] `DEV-07` Run a repeated edit, compile failure, repair and retry sequence over one MCP connection. Preserve the last successful trace and report the broken file and location. [Edit and retry](../../tests/agent-iteration-smoke.py)
-- [ ] `DEV-08` Cancel an in-flight build and race two requests against the same project. Confirm no orphan child process, partial publication or mixed run IDs.
+- [x] `DEV-08` On Linux, cancel an in-flight build and race two requests against the same project. Confirm no orphan child process, partial publication or mixed run IDs. [Two-agent test](../../tests/agent-cancel-smoke.py), [queue tests](../../tests/Mantis.Tests/ProjectInboxTests.cs) and [lock tests](../../tests/Mantis.Tests/ProjectLeaseTests.cs)
 - [ ] `DEV-09` Measure cold build, warm edit, asset change and late seek on agreed fixtures. Store comparable baseline data and enforce budgets on a stable runner.
 - [ ] `DEV-10` Exercise the supported historical trace and project formats from checked-in fixtures. Document version negotiation, upgrade and unsupported-version diagnostics.
 
 ## Next experiment
 
-Use the temporary project in [the edit test](../../tests/agent-iteration-smoke.py). First reproduce cancellation during a deliberately slow but bounded build. [AgentServer](../../src/Mantis.Cli/Agent/AgentServer.cs) currently dispatches calls synchronously. Verify a cancelled request releases its child processes and preserves earlier traces. Then use two MCP processes bound to the same temporary project to check that concurrent builds cannot mix artifacts. Include timeout cleanup in the test.
+Time project creation and first run in an empty directory, then edit the same C# constant as the [edit test](../../tests/agent-iteration-smoke.py). Measure a no-op build separately. Compare changed and cached [asset preparation](../preparation.md) and time a late inspection of the [one-hour archive](../../tests/trace-soak.py). Record machine, SDK, cache state, samples and percentiles. Keep noisy hosted-CI timings informational until a stable runner and budgets are available.

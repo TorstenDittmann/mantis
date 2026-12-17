@@ -48,6 +48,22 @@ If the project uses [asset preparation](preparation.md), call `prepare` with `{"
 
 For a failed project build, read the compiler code, file and position from `content[0].text` on the error result. Use the last successful run ID with `inspect` while repairing the source. Call `run` again without `noBuild` and use `compare` to locate the first changed tick. See the [edit and retry test](../tests/agent-iteration-smoke.py) for a complete stdio exchange.
 
+### Cancel a project build
+
+While a project `tools/call` request is pending, send the following notification over the same connection. Replace `42` with its JSON-RPC ID and keep the same type. The string `"42"` and the number `42` are different IDs.
+
+```json
+{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":42,"reason":"Source changed"}}
+```
+
+A project server reads cancellation notifications while it runs tools in order. It queues up to 64 messages behind the active operation. Use unique request IDs. A duplicate pending tool ID or a full queue produces an error. There is no acknowledgement for a cancellation notification. Stop waiting for the cancelled response. A subsequent `ping` on that connection will run after earlier work is processed.
+
+A cancelled build, publish or headless run stops its child process tree. Unpublished run files are discarded. Operations that have already committed may still leave a complete result. In-process preparation and native hosts that have already started may finish. Cancellation does not roll back writes or edit the game source.
+
+Two CLI or MCP processes targeting the same project serialize their builds and host runs. A waiter can cancel or time out after 180 seconds. The file `obj/mantis/project.lock` remains after the operating system releases the lock. Leave it in place. Use the previous run ID to inspect published evidence without rebuilding. The [Linux regression](../tests/agent-cancel-smoke.py) shows a complete exchange.
+
+### Project exports and runs
+
 The `export_desktop` tool publishes the project for the local desktop platform. Keep its returned directory together with the included SDL libraries and licenses.
 
 A project run supports the same named stop events and input arrays as the puzzle. It accepts a signed 32-bit `seed` and an optional `expect` string in the form `object.field=JSON`. A failed expectation returns an error containing the run ID, build, seed, tick, actual state and diagnostics. A failed field assertion also reports the expected value and whether the field was absent. Use `inspect`, `step`, `compare` and `review` to read the saved evidence without rerunning the source. `completed` marks a terminal state, while `succeeded` distinguishes success from defeat.
