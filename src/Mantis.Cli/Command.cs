@@ -9,14 +9,14 @@ namespace Mantis.Cli;
 public static class Command
 {
     private const string Help = """
-        Mantis · headless runner
+        Mantis · game development tools
           mantis run [locked-gate] [--until TICK] [--delay TICKS] [--replay FILE]
                      [--stop EVENT] [--save PATH] [--verify] [--expect-complete] [--json | --trace]
           mantis compare BEFORE.json AFTER.json
           mantis inspect TRACE OBJECT --tick N
           mantis play [locked-gate|breach] [--view 2d|3d] [--from TRACE]
           mantis capture [locked-gate|breach] --out FILE.png [--tick N] [--view 2d|3d] [--from TRACE]
-          mantis benchmark [--actors 100|1000] [--full]
+          mantis benchmark [--actors 100|1000] [--full] [--baseline FILE]
           mantis benchmark locked-gate|breach|tiles [--frames N] [--scale 1..8] [--view 2d|3d]
           mantis review BEFORE.json AFTER.json --out DIR [--tick N] [--view 2d|3d] [--web DIR]
           mantis export web --out DIR
@@ -26,6 +26,8 @@ public static class Command
         --until            Stop after this tick (0..36000). Defaults to the last input.
         --delay            Ticks between using the key and moving through the gate.
         --stop             Stop after the first matching event, e.g. gate-opened.
+        --before-png FILE  Include a native capture of the earlier run in a review.
+        --after-png FILE   Include a native capture of the newer run in a review.
         --save             Write the complete trace to a new file.
         --verify           Repeat and check every input, state and ordered event.
         --expect-complete  Fail if the exit is not reached.

@@ -98,6 +98,7 @@ internal static class Hosts
         }
 
         trace = null;
+        string? traceFile = null;
         ScheduledInput<GateInput>[]? inputs = null;
         int tick = 0, delay = GateGame.DefaultDelay;
         if (scene == Headless.Scenario)
@@ -106,8 +107,7 @@ internal static class Hosts
             {
                 trace = Command.ReadRun(path);
                 delay = trace.Delay;
-                inputs = trace.Frames!.Where(f => f.Input != GateInput.None)
-                    .Select(f => new ScheduledInput<GateInput>(f.Tick, f.Input)).ToArray();
+                traceFile = Path.GetFullPath(path);
             }
             else
             {
@@ -125,7 +125,7 @@ internal static class Hosts
             scene == "breach" ? Number("--scale", 1, 1, 8) : 1,
             scene == "breach" && mode != "benchmark" && Take("--breached") != null, yaw,
             mode == "benchmark" ? Number("--frames", 120, 3, 36000) : 0, actors,
-            png, inputs, trace?.Frames![tick].State);
+            png, inputs, trace?.Frames![tick].State, traceFile);
         if (options.Count != 0)
             throw new ArgumentException($"Unsupported option '{options.First().Key}' for {mode} {scene}.");
         return request;

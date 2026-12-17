@@ -108,7 +108,9 @@ def keyboard():
             # arrive during the same slow software-rendered frame.
             sp.run(keys + ['Down', 'Up', 'Tab', 'space'] + ['Right'] * 18, check=True, timeout=10)
             time.sleep(0.6)
-            sp.run(keys + ['Escape'], check=True, timeout=5)
+            # SDL destroys the window on key-down. A subsequent key-up can
+            # reach X11 after destruction on fast runners and produce BadWindow.
+            sp.run(['xdotool', 'keydown', '--window', window, 'Escape'], check=True, timeout=5)
             code = proc.wait(timeout=15)
             assert code == 0, code
             result = json.load(proc.stdout)

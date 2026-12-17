@@ -1,10 +1,10 @@
 using System.Text.Json;
 using Mantis.Core;
-using Mantis.LockedGate;
 
-namespace Mantis.Web;
+namespace Mantis.LockedGate;
 
-internal static class Trace
+/// <summary>Validate every recorded tick before seeking to a stored run in a visual host.</summary>
+public static class GateTrace
 {
     private static readonly Dictionary<string, GateInput> Inputs = Enum.GetValues<GateInput>()
         .ToDictionary(Name, value => value);

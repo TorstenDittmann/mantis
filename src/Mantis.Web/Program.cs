@@ -22,7 +22,7 @@ internal static partial class Program
             _session = new GateSession(delay == 0 ? GateGame.DefaultDelay : delay);
             return _session.LastTick;
         }
-        _session = Trace.Verify(trace, delay, out int last);
+        _session = GateTrace.Verify(trace, delay, out int last);
         return last;
     }
 

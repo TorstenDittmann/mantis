@@ -41,7 +41,9 @@ internal sealed class Desktop : IDisposable
     public Desktop(HostRequest request)
     {
         _options = request;
-        _session = new GateSession(request.Delay);
+        _session = request.TraceFile is { } path
+            ? GateTrace.Verify(File.ReadAllText(path), request.Delay, out _)
+            : new GateSession(request.Delay);
         _yaw = request.Yaw;
         _is3D = request.View == "3d";
         if (request.Inputs != null)
@@ -101,7 +103,7 @@ internal sealed class Desktop : IDisposable
             width = _host.Width,
             height = _host.Height,
             driver = _host.Driver,
-            rendererBuild = typeof(SdlHost).Module.ModuleVersionId,
+            rendererBuild = $"{typeof(SdlHost).Module.ModuleVersionId:N}/{typeof(GateView).Module.ModuleVersionId:N}",
             tick = _session.Game.Tick,
             state = _view == null ? (GateState?)null : _session.Game.State,
             breach = _breach == null ? null : new
@@ -138,7 +140,7 @@ internal sealed class Desktop : IDisposable
     private void Play()
     {
         var commands = new Queue<GateInput>();
-        bool followReplay = _options.Inputs != null;
+        bool followReplay = _options.Inputs != null || _options.TraceFile != null;
         var clock = new FixedClock(GateGame.TicksPerSecond);
         var timer = Stopwatch.StartNew();
         var previous = timer.Elapsed;
