@@ -38,7 +38,7 @@ public sealed class ProjectGame : Game
     };
 
     public override Scene Draw(bool is3D, float aspect, float yaw) =>
-        (_garden ??= new(Assets.Load(typeof(ProjectGame).Assembly).Scene("courtyard"))).Draw(_shot, aspect);
+        (_garden ??= new(Assets.Load(typeof(ProjectGame).Assembly))).Draw(_shot, aspect);
 }
 
 internal readonly record struct Shot(Vector3 Eye, Vector3 Aim, float Phase, float Angle)
@@ -76,22 +76,29 @@ internal sealed partial class Garden
         ]
     };
     private readonly ModelPose _entrance;
+    private readonly Mesh _inlay;
+    private readonly DynamicInstances _leaf = new(1);
+    private readonly Matrix4x4 _worldToHinge;
     private readonly int _hinge, _fixed;
     private readonly Matrix4x4 _closed;
     private readonly Random _rng = new(1286);
     private float Range(float low, float high) => float.Lerp(low, high, _rng.NextSingle());
 
-    public Garden(ModelScene entrance)
+    public Garden(Assets assets)
     {
+        var entrance = assets.Scene("courtyard");
         _entrance = entrance.CreatePose();
         _hinge = entrance.FindNode("LeafPivot");
         _closed = _entrance.GetLocal(_hinge);
         _scene.Environment = new(Daylight.Sky());
-        Surfaces();
+        Matrix4x4.Invert(_entrance.GetWorld(_hinge), out _worldToHinge);
+        _inlay = Glaze(assets.Mesh("filigree"), .58f, .29f);
+        Surfaces(assets.Mesh("amphora"));
         Paving();
-        Facade();
-        Arcade();
-        Fountain();
+        Place(Prop(assets.Mesh("archivolt"), .24f, .392f), Vector3.Zero, Vector3.One, 0xffffff);
+        Facade(assets.Mesh("lantern"), assets.Mesh("flowerbox"));
+        Arcade(assets.Mesh("colonnette"));
+        Fountain(assets.Mesh("basin"), assets.Mesh("kingfisher"));
         Planting();
         foreach (var part in _parts)
             _scene.Batches.Add(new(part.Mesh, part.Items.ToArray()) { Passes = part.Passes });
@@ -108,6 +115,9 @@ internal sealed partial class Garden
         // Rotate about the imported hinge in local space. Straps and lock follow the leaf.
         _entrance.SetLocal(_hinge, CreateRotationY(shot.Angle) * _closed);
         _entrance.AppendTo(_scene);
+        // The Sculta inlay uses closed doorway coordinates. Bind it to the imported joint.
+        _leaf[0] = new(_worldToHinge * _entrance.GetWorld(_hinge), Vector4.One);
+        _scene.Batches.Add(_leaf.Bind(_inlay, RenderPass.Both));
         Spray(shot.Phase);
         return _scene;
     }

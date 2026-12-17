@@ -6,7 +6,7 @@ from cinematic_smoke import exercise
 if __name__ == '__main__':
     stages = ['shadow', 'opaque', 'transparent', 'postProcess']
     info, frames, closed, moving, garden, returning = exercise('Threshold', 960, stages, (0, 160, 480, 800))
-    asset, = info['assets']
+    asset, = [item for item in info['assets'] if item['Id'] == 'courtyard']
     assert (asset['Kind'], asset['Id'], asset['Nodes'], asset['Primitives'], asset['Materials'],
             asset['Triangles'], asset['Diagnostics']) == ('scene', 'courtyard', 10, 17, 8, 18151, [])
     report = info['mappedMaterials']['3d']

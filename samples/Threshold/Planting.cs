@@ -28,6 +28,21 @@ internal sealed partial class Garden
             }
         }
 
+        public void Petal(Vector3 center, Vector3 direction, float radius, int tint)
+        {
+            var side = Vector3.Normalize(Vector3.Cross(direction, Y)) * radius;
+            var elbow = center + .53f * direction - .092f * radius * Y;
+            var tip = center + direction;
+            var normal = Vector3.Normalize(Y - direction * (.4f / radius));
+            uint k = (uint)_vertices.Count;
+            _vertices.Add(new(center, normal, Pigment(tint, .38f), default));
+            _vertices.Add(new(elbow - .44f * side, normal, Pigment(tint), default));
+            _vertices.Add(new(tip - .23f * side, normal, Pigment(tint, 1.55f), default));
+            _vertices.Add(new(tip + .23f * side, normal, Pigment(tint, 1.55f), default));
+            _vertices.Add(new(elbow + .44f * side, normal, Pigment(tint), default));
+            _indices.AddRange([k, k + 1, k + 2, k, k + 2, k + 3, k, k + 3, k + 4]);
+        }
+
         public Mesh Finish() => new(_vertices.ToArray(), _indices.ToArray())
         {
             Material = new(Vector4.One, 0, .817f, new(.006f, .01f, .003f))
@@ -43,8 +58,8 @@ internal sealed partial class Garden
         void Flower(Vector3 p, float r, int tint)
         {
             for (int k = 0; k < 6; k++)
-                bed.Add(p, (Around(k * Tau / 6) + Y * Range(.27f, .78f)) * r, .41f * r, -.06f * r, tint);
-            bed.Add(p, r * (.51f * Y + .21f * Z), .36f * r, 0, 0xffb01a);
+                bed.Petal(p, (Around(k * Tau / 6) + Y * Range(.24f, .64f)) * r, r, tint);
+            bed.Add(p, r * (.44f * Y + .18f * Z), .35f * r, 0, 0xffb01a);
         }
 
         void Bush(Vector3 p, float size, int tint)
@@ -65,11 +80,9 @@ internal sealed partial class Garden
 
         void Pot(Vector3 p, float h, int flower)
         {
-            Place(_pot, p, new(h), Red);
+            Place(_pot, p, new(h), 0xffffff);
             Place(_contact, p + .009f * Y, new(h * .3f), 0);
-            foreach (var (y, radius, color) in new[] { (.57f, .455f, Ivory), (.53f, .45f, Azure), (.942f, .47f, Ivory) })
-                Arc(_trim, p + h * y * Y, h * radius * Z, h * radius * X, .023f * h, color, 16);
-            Bush(p + h * .935f * Y, h * .92f, flower);
+            Bush(p + h * .96f * Y, h * .92f, flower);
         }
 
         void Trail(Vector3 p, int steps, int flower)
@@ -91,7 +104,16 @@ internal sealed partial class Garden
         {
             Pot(new(1.31f * s, 0, .484f), s < 0 ? .744f : .617f, petals[1 + s]);
             Pot(new(2.133f * s, 0, .31f), .45f, 0xb55aca);
-            Bush(new(s * 2.691f, 1.085f, .269f), .446f, petals[2]);
+            Bush(new(s * 2.691f, 1.258f, .269f), .446f, petals[2]);
+            foreach (int end in Signs)
+            {
+                var pos = new Vector3(s * 2.691f + .29f * end, 1.267f, .319f);
+                for (int i = 0; i < 17; i++)
+                    bed.Add(pos, Around(i * 1.921f) * .162f + (.1f + .1f * Sin(i)) * Y,
+                        .039f, .041f, greens[i % 6]);
+                for (int i = 0; i < 5; i++)
+                    bed.Petal(pos + .124f * Y, (Around(i * Tau / 5) + .35f * Y) * .069f, .069f, petals[0]);
+            }
             for (int j = 0; j < 10; j++)
             {
                 float z = -1.03f - j * .715f;

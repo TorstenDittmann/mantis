@@ -1,0 +1,22 @@
+# The Locked Gate
+
+![The seed keeper and the moonwell](../../docs/locked-gate.png)
+
+Find the gold key, return to the gate and wait for it to open. Move with WASD or the arrow keys, press Space to use the key and press V to switch views. The [replay walkthrough](../../docs/replay.md) changes the gate timing and shows how to pinpoint the first difference.
+
+The [simulation](../Mantis.LockedGate) owns the map, player position and gate schedule. [GateView](GateView.cs) feeds the same state to the pixel-art camera and the floating garden. [Diorama](Diorama.cs) groups the stationary geometry by mesh once. The player, key, lock and particles have their own transforms. The 2D view keeps its hand-drawn sprites.
+
+## Change the garden
+
+The eleven [Sculta sources](Art) and their [compiled meshes](Assets) are original Mantis art under the [MIT license](../../LICENSE). A tile spans one metre. The path surface is at height zero. Place the origin of a freestanding prop at its base so it can sit on any terrace. For the key, keep the origin at the center of its spin.
+
+From the engine checkout, [install the optional modeler](../../docs/sculta.md#edit-a-sample-model), edit a source and run the following commands.
+
+```sh
+python3 tools/sample_models.py --project Mantis.LockedGate.View --write
+dotnet build -c Release
+dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll capture locked-gate --view 3d --tick 0 --out garden.png
+python3 tests/native-smoke.py
+```
+
+The [native test](../../tests/native-smoke.py) checks pickup, the opening gate, repeated capture and keyboard play. It uses the [Linux software rendering setup](../../docs/testing.md#visual-checks-without-hardware-acceleration).

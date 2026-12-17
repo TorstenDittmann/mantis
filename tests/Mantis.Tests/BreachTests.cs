@@ -76,7 +76,8 @@ public class BreachTests
         Assert.InRange(ruins.VisibleChunks, 1, ruins.TotalChunks - 1);
         Assert.Equal(front.Sum(b => b.Instances.Length), ruins.VisibleInstances);
         Assert.True(ruins.VisibleInstances < ruins.TotalInstances);
-        Assert.All(front, b => Assert.Same(front[0].Mesh, b.Mesh));
+        // Every wall shares one stone mesh. The pair of towers shares a second mesh.
+        Assert.Equal(2, front.Select(batch => batch.Mesh).Distinct().Count());
         var back = ruins.Draw(Aspect, MathF.PI).Batches;
         Assert.NotEmpty(front.Except(back));
         Assert.Equal(front, ruins.Draw(Aspect, 0).Batches);

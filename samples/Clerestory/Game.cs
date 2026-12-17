@@ -57,7 +57,18 @@ internal sealed partial class Library
     private static readonly int[] Signs = [-1, 1];
     private static readonly Instance[] Unit = [new(Identity, Vector4.One)];
     private const float HalfWidth = 5.5f, Bay = 4.7f, Back = -Bay * 2;
-    private readonly Scene _scene = new();
+    private readonly Scene _scene = new()
+    {
+        // Warm light across the manuscript from the two standards, then
+        // a cooler wash from the rose and amber bounce above the tables.
+        LocalLights =
+        [
+            LocalLight.Point(new(-1.54f, 2.74f, -5.18f), new(4.9f, 2.64f, .92f), 4.8f),
+            LocalLight.Point(new(1.54f, 2.74f, -5.18f), new(4.9f, 2.64f, .92f), 4.8f),
+            LocalLight.Point(new(-1.12f, 6.84f, -5.08f), new(17.3f, 22.7f, 49.6f), 10.5f),
+            LocalLight.Point(new(.34f, 3.68f, 1.72f), new(12.7f, 6.88f, 3.96f), 7.4f)
+        ]
+    };
     private readonly Random _rng = new(1469);
     private readonly Matrix4x4 _shadow = Lighting.DirectionalShadow(new(0, 4, 0), Sun, 24);
     private float Range(float a, float b) => float.Lerp(a, b, _rng.NextSingle());
@@ -66,12 +77,26 @@ internal sealed partial class Library
     {
         var atlas = PbrAtlas.Pack(GlassColors(), FloorMaps(), HazeMaps(), Manuscript());
         _scene.Texture = atlas.Texture;
+        var assets = Assets.Load(typeof(ProjectGame).Assembly);
+        _lantern = new(assets.Mesh("lantern"), .52f, .308f);
+        _vault = new(assets.Mesh("vault"), .14f, .612f);
+        _lancet = new(assets.Mesh("lancet"), .31f, .523f);
+        _pier = new(assets.Mesh("pier"), .09f, .714f);
+        _balcony = new(assets.Mesh("gallery"), .155f, .57f);
+        _tracery = new(assets.Mesh("tracery"), .34f, .376f);
+        _pilaster = new(assets.Mesh("pilaster"), .13f, .51f);
+        _desk = new(assets.Mesh("readingTable"), .12f, .456f);
+        _binding = new(assets.Mesh("binding"), .09f, .512f);
+        _stand = new(assets.Mesh("standard"), .45f, .318f);
+        _dais = new(assets.Mesh("dais"), .166f, .459f);
+        _lectern = new(assets.Mesh("lectern"), .33f, .379f);
         Floor(atlas.Regions[1]);
         Nave();
         Rose();
         ReadingRoom();
         Lectern(atlas.Regions[3]);
-        foreach (var group in new[] { _stone, _wood, _brass, _iron, _round, _gilt })
+        foreach (var group in new[] { _stone, _wood, _brass, _iron, _lantern, _pier, _balcony, _vault, _lancet,
+                     _tracery, _pilaster, _desk, _binding, _stand, _dais, _lectern })
             _scene.Add(group.Mesh, group.Items.ToArray());
         var glass = new PbrMaterial(new(0, 0, 0, 1), 0, 1, new(12), Region: atlas.Regions[0]);
         _scene.Batches.Add(new(new(_panes.ToArray(), _indices.ToArray()) { Material = glass }, Unit)

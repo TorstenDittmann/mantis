@@ -1,0 +1,8 @@
+# Compact salt-tolerant succulents planted on covered cells.
+def leaf(s) = icosphere(1,subdiv=0) | scale(.19,.103,.125) | rot(0,-23,0) | radial(s,r=.147)
+def cluster(s) = s | rot(0,0,41) | move(.215,0,.052) | radial(4,r=0) | rot(0,0,45)
+Roots = icosphere(1,subdiv=1) | scale(.48,.48,.135) | mat("Forest",color=(.08,.24,.26))
+Leaves = cluster(leaf(5)) | mat("Jade",color=(.11,.48,.38))
+Hearts = cluster(leaf(4) | scale(.64,.64,.68) | move(0,0,.091)) | mat("Sage",color=(.33,.72,.52))
+Buds = icosphere(.051,subdiv=0) | move(.214,0,.247) | radial(3,r=0) | mat("Lemon",color=(.8,.99,.51))
+Ivy = icosphere(1,subdiv=0) | scale(.123,.115,.192) | move(.439,0,-.09) | radial(8,r=0) | mat("Ivy",color=(.129,.38,.315))

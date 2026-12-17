@@ -1,0 +1,13 @@
+# A pair of short retaining stakes and an identification board on the outward
+# sandbag stacks. The top remains below the 800 mm vault collision surface.
+units("mm")
+def wood(p) = p | mat("Oak",color=(0.43,0.27,0.15),roughness=0.83)
+def iron(p) = p | mat("Iron",color=(0.15,0.19,0.19),metallic=0.45)
+def paired(p) = p | mirror(x) | mirror(y)
+Stakes = wood(paired(box(82,102,729) | bevel(vertical,9) | move(349,376,354)))
+Caps = iron(paired(box(94,113,52,at=(349,376,698))))
+Ties = iron(paired(box(96,116,41,at=(349,376,166))))
+Boards = wood(box(981,43,206) | bevel(all,13) | move(0,447,444) | mirror(y))
+Strip = box(927,19,155,at=(0,-470,444)) | mirror(y) | color(0.93,0.82,0.60)
+Paint = box(124,12,148) | rot(0,29,0) | move(-367,-484,444) | array(5,(183,0,0)) | radial(2,r=0) | color(0.77,0.19,0.09)
+Bolts = iron(paired(cyl(13,18,segs=8,axis=y,at=(349,491,444))))

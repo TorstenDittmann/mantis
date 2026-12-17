@@ -1,0 +1,4 @@
+# A low-cost asymmetric cluster for repeated branch tips, hedges and distant trees.
+# Each crown supplies its own palette, scale and orientation when instanced.
+units("m")
+Leaves = icosphere(0.607,subdiv=0) | rot(17,28,-11) | scale(1,0.94,0.96) | color(1,1,1)

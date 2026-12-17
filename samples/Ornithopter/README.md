@@ -1,8 +1,8 @@
 # Ornithopter
 
-[Watch the film](https://bright-storm-726c.yeet.page/) · [First light](https://bright-storm-726c.yeet.page/?tick=0) · [Raised wings](https://bright-storm-726c.yeet.page/?tick=60) · [Rotated light](https://bright-storm-726c.yeet.page/?tick=480&quality=review&profile=1) · [Baking guide](../../docs/environment-lighting.md)
+[Earlier film](https://bright-storm-726c.yeet.page/) · [First light](https://bright-storm-726c.yeet.page/?tick=0) · [Raised wings](https://bright-storm-726c.yeet.page/?tick=60) · [Rotated light](https://bright-storm-726c.yeet.page/?tick=480&quality=review&profile=1) · [Baking guide](../../docs/environment-lighting.md)
 
-A clockwork dragonfly in a rotating HDR studio. Compare ticks **0 and 480** to see the softboxes move across the chrome eyes and brass ribs. The camera, wings and directional light match between those two frames. At tick 960 the studio returns to its starting angle and the 16-second loop closes. No controls or external assets are needed.
+A clockwork dragonfly in a rotating HDR studio. Compare ticks **0 and 480** to see the softboxes move across the chrome eyes and brass ribs. The camera, wings and directional light match between those two frames. At tick 960 the studio returns to its starting angle and the 16-second loop closes. The game loads the five GLBs in [Assets](Assets) and plays automatically.
 
 ## Run and inspect
 
@@ -21,6 +21,18 @@ The browser export accepts `?tick=480`. Headless replay tracks the crank, wing a
 
 ## How it works
 
-- [Game.cs](Game.cs) solves the wing angles from fixed-length connecting rods. The two 24-tooth [gears](Movement.cs) turn in opposite directions every 120 ticks. The hindwing pins are offset to stagger the strokes.
+- The [automaton](Art/automaton.sculta) carries six jointed legs, nine tapered tail segments and two chrome eyes. The [openwork dial](Art/dial.sculta) sits behind it.
+- [Game.cs](Game.cs) solves the wing angles from the fixed length of the [connecting rods](Art/rod.sculta). A pair of [24-tooth gears](Art/wheel.sculta) makes one revolution every 120 ticks. The offset pins on the rear gear stagger the strokes.
+- [Wings.cs](Wings.cs) builds the convex enamel panels and aligns each [wing jewel](Art/ocellus.sculta) with the middle rib. A thin-film approximation shifts the tint with viewing angle.
+- [Movement.cs](Movement.cs) binds the geometry once. Each frame updates the transforms of two gears, four rods and four wing ornaments in shared instance buffers.
 - [Softboxes.cs](Softboxes.cs) generates seven colored panels in a 256 × 128 linear HDR panorama. The first draw bakes it once with `EnvironmentMap.Bake`. Every subsequent frame rotates the same environment.
-- [Wings.cs](Wings.cs) gives polished and frosted enamel different roughness values. A three-wavelength approximation of a thin oxide layer shifts the tint with viewing angle. The reflected panels come from the environment.
+
+## Change the models
+
+The original Sculta-Pipe programs and their GLBs are MIT-licensed. For a model edit, [install the pinned compiler](../../docs/sculta.md#install-the-optional-compiler) and run the following from the repository root. Change `part` to the filename stem of any model under [Art](Art). If you change the rod length, match the distance between its bearing centers to `Drive.RodLength` in [Game.cs](Game.cs).
+
+```sh
+part=wheel
+node "$MANTIS_SCULTA" eval --strict --scene --json --out "samples/Ornithopter/Assets/$part.glb" "samples/Ornithopter/Art/$part.sculta"
+mantis audit --project samples/Ornithopter --tick 60
+```

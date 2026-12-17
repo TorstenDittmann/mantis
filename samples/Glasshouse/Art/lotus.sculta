@@ -1,0 +1,6 @@
+# Two tiers of pointed petals, with the inner whorl leaning in.
+units("mm")
+_leaf = extrude2d([(-61,0),(-6,-32),(27,-26),(81,0),(24,23),(-1,30)],-5,5)
+Sepals = _leaf | rot(0,-32,0) | radial(8,r=61) | move(0,0,43) | color(0.99,0.33,0.63)
+Petals = _leaf | rot(0,-61,0) | radial(7,r=41) | move(0,0,69) | color(1,0.81,0.76)
+Seed = cone(18,31,66,segs=8,at=(0,0,104)) | color(1,0.69,0.11)

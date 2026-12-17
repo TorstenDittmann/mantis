@@ -12,36 +12,7 @@ internal sealed partial class Reef
         p => new(1, 1, 1, Sqrt(p.Y) * Min(1,(1-p.Y)*4) * Pow(Max(0, 1 - Abs(p.X) / (1 - p.Y * .45f)), 1.6f)));
     private static readonly Mesh Dust = Grid(6, 6, (u, v) => new(2 * u - 1, v * 2 - 1, 0),
         p => new(1, 1, 1, Pow(Max(0, 1 - p.Length()), 1.7f)));
-    private static readonly Mesh Fish = Silverside();
     private readonly List<Instance> _moving = new(640);
-
-    private static Mesh Silverside()
-    {
-        var body = Grid(9, 7, (u, v) =>
-        {
-            float r = Pow(Max(0, Sin(u * PI)), .7f) * (.53f + u);
-            return new(u - .39f, .215f * Sin(v * Tau) * r, .117f * r * Cos(v * Tau));
-        }, p =>
-        {
-            if (p.X > .36f && p.X < .43f && p.Y > .025f && p.Y < .16f) return Color(0x213043);
-            float light = .84f + .26f * Sin(15 * p.Y) + .39f * Exp(-430 * p.Y * p.Y);
-            return new(light, light, light, 1);
-        });
-        List<Vertex> vertices = [.. body.Vertices];
-        List<uint> indices = [.. body.Indices];
-        void Fin(Vector3 a, Vector3 b, Vector3 c)
-        {
-            uint k = (uint)vertices.Count;
-            vertices.Add(new(a, default, Color(0xffc55b), default));
-            vertices.Add(new(b, default, Color(0xffffbb), default));
-            vertices.Add(new(c, default, Color(0xffcb6b), default));
-            indices.AddRange([k, k+1, k+2]);
-        }
-        Fin(new(-.28f, 0, 0), new(-.61f, .21f, .07f), new(-.51f, 0, .029f));
-        Fin(new(-.28f, 0, 0), new(-.61f, -.18f, .07f), new(-.51f, 0, .029f));
-        Fin(new(-.24f, .065f, 0), new(-.21f, .29f, 0), new(.21f, .154f, 0));
-        return new(vertices.ToArray(), indices.ToArray());
-    }
 
     private void Shoals(Scene scene, Shot shot)
     {
@@ -52,8 +23,8 @@ internal sealed partial class Reef
             float radius = j % 4 == 3 ? 4.8f : 12 + 3.14f * (j % 3);
             float heading = 2.399f * j + shot.Angle * side;
             float level = 3.05f + j * 3.32f % 6.12f + .45f * Cos(3 * shot.Angle + j);
-            var tint = Color((j % 3) switch { 0 => 0xffb644, 1 => 0xff7866, _ => 0x9cf9fa });
-            int count = 18 + j % 3 * 10;
+            var tint = Color((j % 3) switch { 0 => 0xffda75, 1 => 0xff9887, _ => 0xb5f9fa });
+            int count = 16 + j % 3 * 8;
             for (int i = 0; i < count; i++)
             {
                 float offset = i * .3713f % 1;
@@ -64,16 +35,17 @@ internal sealed partial class Reef
                 var p = new Vector3(r * Cos(a), level + w * Cos(t) + .24f * Sin(i * 1.17f), r * Sin(a));
                 if (!Geometry.Visible(p - Vector3.One, p + Vector3.One, scene.ViewProjection)) continue;
                 float dist = Vector3.Distance(shot.Eye, p);
-                float size = (.17f + .22f * (i * .219f % 1)) * Math.Clamp((dist - 2) / 2, 0, 1);
+                float size = (.205f + .271f * (i * .219f % 1)) * Math.Clamp((dist - 2) / 2, 0, 1);
                 float beat = Sin(shot.Angle * 45 + 3 * i);
                 float yaw = -a - side * PI / 2 + .147f * beat;
                 var model = CreateScale(size) * CreateFromYawPitchRoll(yaw, .27f * beat, .179f * Cos(t))
                     * CreateTranslation(p);
-                var color = Vector4.Lerp(tint, Color(0x126683), Math.Clamp((dist - 6) / 13, 0, 1));
+                var color = Vector4.Lerp(tint, Color(0x2897aa), Math.Clamp((dist - 6) / 13, 0, 1));
+                color *= new Vector4(1.46f, 1.49f, 1.56f, 1);
                 if (size > 0) _moving.Add(new(model, color));
             }
         }
-        if (_moving.Count > 0) scene.Add(Fish, _moving.ToArray());
+        if (_moving.Count > 0) scene.Add(_fish, _moving.ToArray());
     }
 
     private void Water(Scene scene, Shot shot)

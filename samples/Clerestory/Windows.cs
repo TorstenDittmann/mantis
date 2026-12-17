@@ -62,13 +62,9 @@ internal sealed partial class Library
     {
         var center = new Vector3(0, 6.84f, Back + .12f);
         Vector3 P(float r, float a) => center + r * (X * Cos(a) + Y * Sin(a));
-        foreach (float r in new[] { 3.49f, 3.21f, 2.94f, 2.63f, 2.36f, 1.1f, .79f, .38f })
-        {
-            bool wall = r > 3;
-            Arc(wall ? _stone : _iron, center + .04f * Z, X * r, Y * r, 96,
-                wall ? .29f : .077f, wall ? Ivory : Lead, depth: wall ? .42f : .067f);
-            if (r is > 3 or < .8f) Arc(_brass, center + .26f * Z, X * r, Y * r, 96, .04f, Gold);
-        }
+        Place(_tracery, center, light: 2.33f);
+        foreach (float r in new[] { 2.94f, 2.63f, 2.36f, 1.1f, .79f, .38f })
+            Arc(_iron, center + .04f * Z, X * r, Y * r, 96, .077f, Lead, depth: .067f);
         for (int i = 0; i < 16; i++)
         {
             float a = i * Tau / 16, b = (i + 1) * Tau / 16, mid = (a + b) / 2;
@@ -98,8 +94,6 @@ internal sealed partial class Library
                 Pane(P(2.63f, u), P(2.94f, u), P(2.94f, v), P(2.63f, v), k is 0 or 3 ? 4 : 6);
                 Beam(_iron, P(2.36f, u), P(2.94f, u), .04f, Lead);
             }
-            var jewel = P(3.33f, mid) + .27f * Z;
-            Block(_brass, jewel, new(.12f, .12f, .12f), Gold);
         }
         _glows.Add((center + .45f * Z, 4.25f));
     }
@@ -107,6 +101,7 @@ internal sealed partial class Library
     private void SideLight(Vector3 wall, int side)
     {
         var center = wall + 6.46f * Y;
+        Place(_lancet, center, -side * PI / 2, light: 2);
         var front = center - .16f * side * X;
         const float radius = 1.68f;
         Arc(_stone, front, radius * Z, radius * Y, 28, .23f, Ivory, PI, .34f);

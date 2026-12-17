@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Game;
 using Mantis.Rendering;
 using static System.Numerics.Matrix4x4;
 
@@ -6,7 +7,7 @@ namespace MantisProject;
 
 // Metres, Y up. Place individual buildings in their own coordinates, with the
 // door at z=0, the street at positive z and a ridge running along local X.
-internal sealed partial class Village
+internal sealed partial class Village(Assets models)
 {
     private const float Right = MathF.PI / 2;
     private const int Iron = 0x343638, Glass = 0x28363d, Oak = 0x5a3e33, Walnut = 0x79513c;

@@ -30,9 +30,11 @@ The headless commands require no display or graphics device. They validate the e
 | 423–481 | Jump, clearance above the barricade and ground contact |
 | 780 | The central collision volume opens and 144 fragments receive impulses |
 | 982 | The courier clears the opening |
-| 1092 | Side tracking shot past the utility truck |
+| 1092–1114 | The courier’s goggles, sleeve chevrons and pack beside the canvas-covered truck |
+| 1260 | The two-tier fountain and the fanlight above the church doors |
 | 1393 | Arrival at the square |
-| 1815 | A pair of aircraft cross above the rooftops |
+| 1815 | Close pass over the rooftops |
+| 1856 | Both aircraft flank the clock tower |
 
 For an offline recording, capture one frame every three ticks, then use FFmpeg at 20 fps. The interval is inclusive. Ending at 1919 avoids a duplicate loop boundary. The output directory must be new.
 
@@ -48,4 +50,4 @@ ffmpeg -framerate 20 -i artifacts/frames/%06d.png -c:v libx264 -crf 16 -pix_fmt 
 - [Game.cs](Game.cs) requests velocities and a jump from the character motor. It emits gameplay events independently of the camera.
 - [Presentation.cs](Presentation.cs) combines a retained static world with animated batches and a camera track. [Scout.cs](Scout.cs) uses a distance-based gait, two-bone IK and a hierarchy of rigid parts.
 - [Breach.cs](Breach.cs) removes the center of a barrier and launches fragments. Debris collides with static scenery. Debris pieces do not collide with each other.
-- The [asset guide](ASSETS.md) credits eight CC0 models and describes their preparation. Most architecture and the courier are procedural. This original village scene is separate from the planned No Man’s Village port.
+- The [asset guide](ASSETS.md) shows how to edit the 28 original [Sculta models](Art) and credits eight CC0 models. The game loads the prepared assets from the checkout. This original village scene is separate from the planned No Man’s Village port.

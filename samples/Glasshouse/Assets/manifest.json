@@ -1,1 +1,13 @@
-{}
+{
+  "meshes": {
+    "firefly": "firefly.glb",
+    "fret": "fret.glb",
+    "helios": "helios.glb",
+    "hibiscus": "hibiscus.glb",
+    "lotus": "lotus.glb",
+    "rosette": "rosette.glb",
+    "solarium": "solarium.glb",
+    "urn": "urn.glb",
+    "zodiac": "zodiac.glb"
+  }
+}

@@ -1,3 +1,5 @@
+using static System.Numerics.Matrix4x4;
+
 namespace MantisProject;
 
 internal sealed partial class Village
@@ -57,6 +59,7 @@ internal sealed partial class Village
             if (face == 0)
             {
                 Arch(0, .27f, 3.12f, 1.34f, .55f, Coal);
+                _s.Add(models.Mesh("fanlight"), CreateTranslation(0, 3.12f, .199f));
                 // Carved voussoirs repeat around the outer order of the arch.
                 for (int j = 0; j < 19; j++)
                 {
@@ -100,30 +103,12 @@ internal sealed partial class Village
                 for (int i = 0; i < 9; i++)
                     Wood(j * 1.02f, 7 + i * .31f, .158f, 1.25f, .15f, .21f, Tint(0x51443c), pitch: .38f);
             }
-            Clock();
+            _s.Add(models.Mesh("dial"), CreateTranslation(0, 14.91f, .14f));
             for (int i = -4; i <= 4; i++)
                 B(i * .64f, 18.15f, .24f, .28f, .58f, .52f, Limestone);
         }
 
-        // Slate spire steps taper to a gilt weather vane.
-        for (int i = 0; i < 29; i++)
-        {
-            float width = 6.89f * MathF.Pow(1 - i / 29f, 1.34f);
-            B(0, 18.85f + .299f * i, 0, width, .324f, width, Tint(slate, 6));
-        }
-        for (int x = -1; x <= 1; x += 2)
-            for (int z = -1; z <= 1; z += 2)
-            {
-                B(x * 2.97f, 18.84f, z * 2.97f, .69f, 1.8f, .69f, Chalk);
-                B(x * 2.97f, 19.83f, z * 2.97f, .91f, .23f, .91f, Limestone);
-                B(x * 2.97f, 20.29f, z * 2.97f, .4f, .84f, .4f, Chalk);
-            }
-        B(0, 28.08f, 0, .142f, 2.05f, .142f, Iron);
-        B(0, 27.47f, 0, .46f, .39f, .46f, Gold);
-        B(0, 28.38f, 0, 1.96f, .108f, .114f, Gold);
-        B(-.85f, 28.38f, 0, .39f, .49f, .091f, Gold);
-        B(.89f, 28.38f, 0, .32f, .32f, .11f, Gold, roll: .785f);
-        B(0, 29.12f, 0, .24f, .21f, .24f, Gold);
+        _s.Add(models.Mesh("steeple"), CreateTranslation(0, 18.65f, 0));
     }
 
     private void Arch(float x, float bottom, float spring, float radius, float trim, int color)
@@ -142,42 +127,17 @@ internal sealed partial class Village
         }
     }
 
-    private void Clock()
-    {
-        using var clock = At(0, 14.91f, .14f);
-        for (int i = 0; i < 12; i++)
-        {
-            using var hour = At(0, 0, 0, roll: i * MathF.Tau / 12);
-            B(0, 1.85f, .034f, 1.03f, .46f, .29f, Gold);
-            B(0, .912f, .148f, 1.06f, 1.92f, .11f, 0x253744);
-            B(0, 1.53f, .23f, i % 3 == 0 ? .19f : .094f, .39f, .09f, Cream);
-        }
-        _s.Beam(new(0, 0, .34f), new(-1.04f, .73f, .34f), .127f, .16f, Cream);
-        _s.Beam(new(0, 0, .39f), new(.58f, .71f, .39f), .18f, .17f, Cream);
-        B(0, 0, .446f, .35f, .34f, .16f, Gold);
-    }
-
     private void Fountain()
     {
         using var fountain = At(-2.6f, 0, -29);
+        _s.Add(models.Mesh("basin"), Identity);
+        // Retain the water shader and the four animated streams between the two pools.
         for (int i = 0; i < 12; i++)
         {
             using var sector = At(0, 0, 0, i * MathF.Tau / 12);
-            B(0, .084f, 1.73f, 1.02f, .217f, .55f, Tint(0x93846c));
-            B(0, .342f, 1.73f, .97f, .34f, .34f, Tint(Limestone));
-            B(0, .56f, 1.73f, 1.01f, .134f, .46f, Tint(Chalk));
-            B(0, .64f, 1.73f, .98f, .067f, .416f, Tint(Limestone));
             B(0, .31f, .812f, .83f, .37f, 1.63f, 0x57867b, mat: 2);
-            B(0, 1.64f, .57f, .38f, .15f, .24f, Tint(Limestone));
-            B(0, 1.51f, .34f, .294f, .17f, .42f, Tint(Chalk), pitch: -.36f);
+            B(0, 1.65f, .303f, .31f, .046f, .611f, 0x638979, mat: 2);
         }
-        B(0, .61f, 0, .96f, .25f, .96f, 0x978569);
-        B(0, .82f, 0, .76f, .27f, .76f, Chalk);
-        B(0, 1.15f, 0, .49f, .51f, .49f, Limestone);
-        B(0, 1.68f, 0, .94f, .121f, .94f, 0x638979, mat: 2);
-        B(0, 1.946f, 0, .25f, .5f, .25f, 0x587668);
-        B(0, 2.22f, 0, .375f, .33f, .375f, 0x5a7869, .78f);
-        B(0, 2.48f, 0, .16f, .24f, .16f, 0x73937e);
     }
 
     private void FountainSpray(float seconds)

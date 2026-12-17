@@ -13,7 +13,7 @@ internal static class Patterns
     private readonly record struct Texel(Vector3 Color, float Height, float Roughness, float AO);
 
     public static PbrAtlas Pack() => PbrAtlas.Pack(
-        Map((u, v) => Stone(u, v, 17)), Map((u, v) => Stone(v, u, 31)), Map(Oak), Map(Plaster), Map(Metal), Halo(), LeadedGlass());
+        Map((u, v) => Stone(u, v, 17)), Map((u, v) => Stone(v, u, 31)), Map(Oak), Map(Plaster), Map(Metal), Halo(), LeadedGlass(), Chimney());
 
     private static PbrMaps Map(Func<float, float, Texel> pattern)
     {
@@ -94,7 +94,7 @@ internal static class Patterns
     private static Texel Plaster(float u, float v)
     {
         float grain = Noise(u * 83, v * 83), mottled = Cloud(u * 7, v * 9);
-        return new(new(.54f + .081f * grain + .28f * mottled), .084f * grain + .27f * mottled, .86f, .87f);
+        return new(new(.58f + .042f * grain + .26f * mottled), .027f * grain + .11f * mottled, .86f, .87f);
     }
 
     private static Texel Metal(float u, float v)
@@ -115,6 +115,19 @@ internal static class Patterns
             float lead = Smooth(.007f, .023f, diamond) * Smooth(0, .039f, edge);
             float warmth = (.51f + .39f * v + .16f * Cloud(u * 5, v * 5)) * (.39f + .61f * lead);
             Write(light, i, new(warmth, warmth * warmth, warmth * .84f));
+        }
+        return new(Emissive: new(Size, Size, light));
+    }
+
+    private static PbrMaps Chimney()
+    {
+        byte[] light = new byte[Size * Size * 4];
+        for (int i = 0; i < Size * Size; i++)
+        {
+            float u = (i % Size + .5f) / Size, v = (i / Size + .5f) / Size;
+            float flame = Exp(-5 * Pow(v - .56f, 2) - 1.6f * Pow(u - .5f, 2));
+            float frost = .78f + .34f * Cloud(u * 13, v * 21);
+            Write(light, i, new Vector3(.59f + .4f * flame, .25f + .73f * flame, flame * flame) * frost);
         }
         return new(Emissive: new(Size, Size, light));
     }

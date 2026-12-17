@@ -12,9 +12,9 @@ public sealed partial class ProjectGame
     private sealed class Presentation
     {
         private readonly Assets _models = Assets.Load(typeof(ProjectGame).Assembly);
-        private readonly Village _village = new();
-        private readonly Landscape _landscape = new();
-        private readonly Scout _scout = new();
+        private readonly Village _village;
+        private readonly Landscape _landscape;
+        private readonly Scout _scout;
         private readonly Shapes _moving = new();
         private readonly StaticGeometry _world;
         private static readonly Vector3 Sun = Vector3.Normalize(new(.32f, .61f, -.91f));
@@ -22,6 +22,9 @@ public sealed partial class ProjectGame
 
         public Presentation()
         {
+            _scout = new Scout(_models);
+            _village = new Village(_models);
+            _landscape = new Landscape(_models);
             var s = new Shapes();
             _landscape.Build(s);
             _village.Build(s);
@@ -34,25 +37,31 @@ public sealed partial class ProjectGame
 
         private void Supplies(Shapes s)
         {
-            void Put(string id, float x, float y, float z, float yaw = 0) =>
-                s.Add(_models.Mesh(id), CreateRotationY(yaw) * CreateTranslation(x, y, z));
+            // The Sculta fittings share the corresponding imported mesh's origin and scale.
+            // All placements of a given fitting use one mesh in the static world.
+            void Put(string id, string fitting, float x, float y, float z, float yaw = 0)
+            {
+                var placement = CreateRotationY(yaw) * CreateTranslation(x, y, z);
+                s.Add(_models.Mesh(id), placement);
+                s.Add(_models.Mesh(fitting), placement);
+            }
 
             // A field post at the head of the bridge. The camera tracks past the operator's side.
-            Put("crate", -2.06f, 0, 34.41f, .25f);
-            Put("crate", -2.06f, .465f, 34.41f, .19f);
-            Put("radio", -1.86f, .93f, 34.36f, .24f);
-            Put("ammo", -2.35f, .93f, 34.47f, .13f);
-            Put("ammo", -2.46f, .93f, 34.49f, .19f);
-            Put("barrel", -2.92f, 0, 34, .57f);
-            Put("crate", -2.8f, 0, 5.34f, .12f);
-            Put("ammo", -2.51f, .465f, 5.26f, 1.67f);
-            Put("barrel", -3.47f, 0, 4.78f, -.26f);
-            Put("barrel", -3.29f, 0, 3.95f, .31f);
-            Put("crate", 3.09f, 0, -10.87f, -.38f);
-            Put("crate", 3.27f, 0, -11.57f, -1.23f);
-            Put("barrel", 3.47f, 0, -12.68f);
-            Put("truck", 2.84f, 0, -16.65f, -.031f);
-            Put("cart", 4.77f, 0, -32.86f, -.21f);
+            Put("crate", "corner-irons", -2.06f, 0, 34.41f, .25f);
+            Put("crate", "corner-irons", -2.06f, .465f, 34.41f, .19f);
+            Put("radio", "tuning", -1.86f, .93f, 34.36f, .24f);
+            Put("ammo", "case-straps", -2.35f, .93f, 34.47f, .13f);
+            Put("ammo", "case-straps", -2.46f, .93f, 34.49f, .19f);
+            Put("barrel", "cooperage", -2.92f, 0, 34, -.15f);
+            Put("crate", "corner-irons", -2.41f, 0, 5.1f, .12f);
+            Put("ammo", "case-straps", -2.12f, .465f, 5.02f, 1.67f);
+            Put("barrel", "cooperage", -3.47f, 0, 4.78f, -.26f);
+            Put("barrel", "cooperage", -3.29f, 0, 3.95f, .31f);
+            Put("crate", "corner-irons", 3.09f, 0, -10.87f, -.38f);
+            Put("crate", "corner-irons", 3.27f, 0, -11.57f, -1.23f);
+            Put("barrel", "cooperage", 3.47f, 0, -12.68f);
+            Put("truck", "transport", 2.84f, 0, -16.65f, -.031f);
+            Put("cart", "awning", 4.77f, 0, -32.86f, -.21f);
         }
 
         private void Flyover(Shapes s, float time)
@@ -67,13 +76,8 @@ public sealed partial class ProjectGame
                     - new Vector3(Sin(heading), -.065f, Cos(heading)) * (42 * elapsed);
                 s.Transform = CreateFromYawPitchRoll(heading, .067f, .27f * Sin(1.8f * elapsed) - .26f)
                     * CreateTranslation(position);
-                s.Add(_models.Mesh("spitfire"), CreateScale(.089f));
-                for (int blade = 0; blade < 3; blade++)
-                {
-                    float spin = time * 97 + blade * Tau / 3;
-                    s.Box(.74f * Sin(spin), -.3f + .74f * Cos(spin), -4.25f,
-                        .118f, 1.56f, .052f, 0x37352e, roll: -spin);
-                }
+                s.Add(_models.Mesh("kestrel"), Identity);
+                s.Add(_models.Mesh("airscrew"), CreateRotationZ(-time * 97) * CreateTranslation(0, 0, -4.25f));
                 s.Transform = Identity;
             }
         }
@@ -106,6 +110,9 @@ public sealed partial class ProjectGame
                     * CreateTranslation((i - 1.5f) * 1.78f + .07f * layer, .38f * layer, 6);
                 s.Add(_models.Mesh("sandbags"), model, i % 2 == 0 ? 0xf3eccd : 0xd4d8b8);
             }
+            // The warning boards brace both courses at the ends, clear of the courier's lane.
+            for (int side = -1; side <= 1; side += 2)
+                s.Add(_models.Mesh("barricade"), CreateTranslation(side * 2.67f, 0, 6));
         }
 
         public Scene Draw(ProjectGame g, float aspect)

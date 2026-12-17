@@ -88,7 +88,8 @@ def breach():
     result = host(Mode='benchmark', Scene='breach', Scale=2, Frames=6)
     scene, stats = result['breach'], result['measurements']
     assert scene['canCross'] and scene['rebuiltChunks'] == 1, scene
-    assert 0 < stats['drawCalls'] == scene['visibleChunks'] < scene['totalChunks'], scene
+    assert 0 < scene['visibleChunks'] < scene['totalChunks'], scene
+    assert stats['drawCalls'] == scene['visibleChunks'] + 1, stats  # One static gatehouse batch.
     assert 0 < scene['visibleInstances'] < scene['totalInstances'], scene
     assert 0 < stats['totalUploadBytes'] == stats['breachUploadBytes'] == scene['changedBytes'], stats
     assert stats['frames'] == 6 and stats['framesPerSecond'] > 0 and stats['breachMs'] > 0, stats

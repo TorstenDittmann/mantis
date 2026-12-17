@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Game;
 using Mantis.Rendering;
 using static System.MathF;
 using static System.Numerics.Matrix4x4;
@@ -7,16 +8,18 @@ namespace MantisProject;
 
 public sealed partial class ProjectGame
 {
-    // All art is generated from geometry on first draw. A replay can run without it.
+    // Build static batches and load models on first draw. A replay can run without them.
     private sealed partial class Station
     {
         private const int Ink = 0x152632, Black = 0x0f1922, Dark = 0x2a4050, Steel = 0x657c88;
-        private const int Orange = 0xe75826, Rust = 0x9a351e, Gold = 0xffb72b, Cyan = 0x43e9e4;
+        private const int Orange = 0xe75826, Gold = 0xffb72b, Cyan = 0x43e9e4;
         private const int Ivory = 0xf1ecd6, Ice = 0xc5e5ef, Snow = 0xe9f6fa, Glow = 0xfd9b39;
         private static readonly Mesh Lights = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Surface = Surface.Emissive };
         private static readonly Mesh Sky = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Surface = Surface.Sky };
         private static readonly Vector3 Sun = Vector3.Normalize(new(-.64f, .76f, -.86f));
         private readonly ProjectGame _game;
+        private readonly Assets _assets = Assets.Load(typeof(ProjectGame).Assembly);
+        private readonly Dictionary<Mesh, List<Instance>> _props = [];
         private readonly StaticGeometry _fixed;
         private readonly List<Instance> _blocks = [], _lights = [];
         private readonly Random _rng = new(461);
@@ -43,8 +46,22 @@ public sealed partial class ProjectGame
             (glow ? _lights : _blocks).Add(new(m * _local, Color(color)));
         }
 
+        private void Place(string name, Matrix4x4 pose)
+        {
+            var mesh = _assets.Mesh(name);
+            if (!_props.TryGetValue(mesh, out var group))
+                _props.Add(mesh, group = []);
+            group.Add(new(pose, Vector4.One));
+        }
+
         private void Submit(Scene scene, RenderPass passes = RenderPass.Both)
         {
+            foreach (var (mesh, instances) in _props)
+            {
+                if (instances.Count == 0) continue;
+                scene.Batches.Add(new(mesh, instances.ToArray()) { Passes = passes });
+                instances.Clear();
+            }
             if (_blocks.Count != 0) scene.Batches.Add(new(Geometry.Cube, _blocks.ToArray()) { Passes = passes });
             if (_lights.Count != 0) scene.Batches.Add(new(Lights, _lights.ToArray()) { Passes = passes });
             _blocks.Clear();
@@ -110,8 +127,8 @@ public sealed partial class ProjectGame
             {
                 Fence(4.08f * side, -1, -side * PI / 2, 25);
                 Portal(side);
-                Box(3.59f * side, .46f, RailZ, .646f, .96f, .6f, Orange);
-                Box(3.59f * side, .91f, RailZ, .532f, .14f, .511f, Glow, glow: true);
+                Place("bollard", CreateTranslation(3.59f * side, 0, RailZ));
+                Box(3.59f * side, 1.008f, RailZ, .435f, .118f, .435f, Glow, glow: true);
                 Box(.51f * side, .016f, RailZ + 1.29f, 1.128f, .02f, .138f, Ivory, -side * .51f);
             }
             Fence(0, 11.43f, PI, 8);
@@ -120,16 +137,14 @@ public sealed partial class ProjectGame
             for (int i = -11; i <= 11; i++)
                 Box(i * .309f, .294f, RailZ, .167f, .57f, .33f, Gold, roll: -.52f);
             Box(0, .599f, RailZ, 7.61f, .046f, .374f, Glow, glow: true);
-            foreach (var cargo in Cargo) Crate(cargo.Center, cargo.HalfSize);
-            Box(Pad.X, .021f, Pad.Z, 4.36f, .029f, 4.35f, Dark);
+            foreach (var cargo in Cargo)
+                Place("cargo", CreateScale(cargo.HalfSize) * CreateTranslation(cargo.Center));
+            Place("helipad", CreateTranslation(Pad.X, 0, Pad.Z));
             for (int j = 0; j < 28; j++)
             {
                 float a = j * Tau / 28;
                 Box(1.91f * Sin(a), .047f, Pad.Z + 1.91f * Cos(a), .43f, .017f, .085f, Cyan, a, glow: true);
             }
-            Box(0, .053f, Pad.Z, 1.37f, .016f, .322f, Ivory);
-            for (int i = -1; i <= 1; i += 2)
-                Box(i * .68f, .053f, Pad.Z, .372f, .021f, 2.03f, Ivory);
         }
 
         private void Fence(float x, float z, float yaw, int length)
@@ -152,26 +167,12 @@ public sealed partial class ProjectGame
         {
             _local = CreateTranslation(0, 0, GateZ);
             float x = side * 3.45f;
-            Box(x, 2.09f, 0, 3.71f, 4.23f, 1.34f, Dark);
-            Box(x, 3.21f, 0, 3.63f, 1.81f, 1.46f, Orange);
-            Box(x, 1.217f, 0, 3.53f, 2.31f, 1.49f, 0x2c4551);
-            Box(x, .3f, 0, 3.74f, .44f, 1.59f, Black);
-            Box(x, 4.279f, 0, 3.771f, .159f, 1.79f, Snow);
+            Place("bulkhead", CreateTranslation(x, 0, 0) * _local);
+            Place("console", CreateTranslation(side * 2.16f, 1.566f, .805f) * _local);
             Box(side * 1.76f, 1.62f, 0, .369f, 3.36f, 1.67f, Ink);
             Box(side * 1.68f, 1.635f, .868f, .053f, 2.816f, .066f, Cyan, glow: true);
-            Box(side * 2.16f, 1.57f, .834f, .528f, .834f, .18f, Black);
-            Box(side * 2.16f, 1.67f, .94f, .349f, .325f, .046f, 0x2094a1, glow: true);
-            for (int i = 0; i < 3; i++)
-                Box(side * 2.16f, 1.389f - i * .06f, .93f, .321f, .029f, .038f, Steel);
-            for (int j = 0; j < 7; j++)
-                Box(x, .77f + .165f * j, 0, 1.5f, .091f, 1.66f, Ink);
-            for (int i = -1; i <= 1; i += 2)
-            {
-                Box(x + i * .938f, 1.42f, 0, .122f, 2.597f, 1.69f, Steel);
-                Box(x + i * .938f, 3.86f, 0, .105f, .516f, 1.52f, Ivory);
-            }
-            for (int j = 0; j < 10; j++)
-                Box(side * (1.94f + j * .309f), 2.735f, 0, .108f, .369f, 1.56f, Rust);
+            Box(side * 2.16f, 1.675f, 1.012f, .28f, .022f, .009f, Cyan, glow: true);
+            Box(side * 2.16f, 1.748f, 1.012f, .137f, .033f, .009f, Cyan, glow: true);
             Box(x, 4.96f, 0, .106f, 1.56f, .105f, Black);
             Box(x, 5.8f, 0, .17f, .209f, .168f, 0xe74225, glow: true);
             if (side == 1)
@@ -181,23 +182,6 @@ public sealed partial class ProjectGame
                 Box(0, 3.093f, 0, 3.24f, .06f, 1.286f, 0x68e1dc, glow: true);
                 Label("OUTPOST", 0, 3.681f, .785f, .076f, Ivory);
             }
-            _local = Identity;
-        }
-
-        private void Crate(Vector3 center, Vector3 radius)
-        {
-            var r = radius;
-            _local = CreateTranslation(center);
-            Box(0, 0, 0, 2 * r.X, 2 * r.Y, 2 * r.Z, 0xb44b26);
-            Box(0, r.Y, 0, 2 * r.X, .101f, 2 * r.Z, Snow);
-            for (int i = -1; i <= 1; i += 2)
-            {
-                Box(r.X * i * .721f, 0, 0, .154f, 2 * r.Y + .122f, 2 * r.Z + .08f, Ink);
-                Box(0, r.Y * i * .723f, 0, 2 * r.X + .05f, .078f, 2 * r.Z + .046f, Rust);
-                Box(0, 0, r.Z * i, .718f, r.Y * 1.161f, .056f, Orange);
-            }
-            Box(0, 0, r.Z + .04f, .376f, .109f, .065f, Ivory);
-            Box(0, 0, r.Z + .04f, .109f, .377f, .065f, Ivory);
             _local = Identity;
         }
     }

@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using Mantis.Game;
 using Mantis.Rendering;
 
 namespace Mantis.Breach;
@@ -13,6 +14,9 @@ public sealed class BreachScene
     private readonly record struct Chunk(Vector3 Center, Instance[] Blocks);
 
     private readonly Scene _scene = new() { ClearColor = new(.62f, .84f, .91f, 1) };
+    private readonly Mesh _ashlar;
+    private readonly Mesh _gatehouse;
+    private readonly Instance[] _architecture = [new(Matrix4x4.Identity, new(1.24f, 1.21f, 1.18f, 1))];
     private readonly Chunk[] _chunks;
     private readonly int _center;
     private bool _breached;
@@ -24,7 +28,11 @@ public sealed class BreachScene
         int side = 2 * scale + 1;
         _chunks = new Chunk[side * side];
         _center = _chunks.Length / 2;
-        _scene.Batches.EnsureCapacity(_chunks.Length);
+        _scene.Batches.EnsureCapacity(_chunks.Length + 1);
+        var assets = Assets.Load(typeof(BreachScene).Assembly);
+        _ashlar = assets.Mesh("ashlar");
+        _gatehouse = assets.Mesh("gatehouse");
+        TotalInstances = _architecture.Length;
 
         int index = 0;
         for (int z = -scale; z <= scale; z++)
@@ -39,7 +47,7 @@ public sealed class BreachScene
 
     public int TotalChunks => _chunks.Length;
     public int TotalInstances { get; private set; }
-    public int VisibleChunks => _scene.Batches.Count;
+    public int VisibleChunks { get; private set; }
     public int VisibleInstances { get; private set; }
     public int RebuiltChunks { get; private set; }
 
@@ -78,12 +86,12 @@ public sealed class BreachScene
             throw new ArgumentOutOfRangeException(nameof(yaw));
 
         float angle = yaw + .16f;
-        var eye = new Vector3(13 * MathF.Sin(angle), 4.6f, 13 * MathF.Cos(angle));
-        var view = Matrix4x4.CreateLookAt(eye, new Vector3(0, 1.9f, 0), Vector3.UnitY);
-        var projection = Matrix4x4.CreatePerspectiveFieldOfView(.77f, aspect, .1f, 66);
+        var eye = new Vector3(14 * MathF.Sin(angle), 4.21f, 14 * MathF.Cos(angle));
+        var view = Matrix4x4.CreateLookAt(eye, new Vector3(0, 3.06f, 0), Vector3.UnitY);
+        var projection = Matrix4x4.CreatePerspectiveFieldOfView(.716f, aspect, .1f, 66);
         _scene.ViewProjection = view * projection;
         _scene.Batches.Clear();
-        VisibleInstances = 0;
+        VisibleChunks = VisibleInstances = 0;
         foreach (var chunk in _chunks)
         {
             const float half = Ruins.Size / 2f;
@@ -91,7 +99,13 @@ public sealed class BreachScene
             var max = chunk.Center + new Vector3(half, 10, half);
             if (!Geometry.Visible(min, max, _scene.ViewProjection))
                 continue;
-            _scene.Add(Geometry.Cube, chunk.Blocks);
+            VisibleChunks++;
+            if (chunk.Center == Vector3.Zero)
+            {
+                _scene.Add(_gatehouse, _architecture);
+                VisibleInstances += _architecture.Length;
+            }
+            _scene.Add(_ashlar, chunk.Blocks);
             VisibleInstances += chunk.Blocks.Length;
         }
         return _scene;

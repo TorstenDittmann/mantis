@@ -1,0 +1,10 @@
+# Two narrow webbing straps clear the latch, hinge and folding handle.
+units("mm")
+def straps(p) = p | move(0,-76,0) | array(2,(0,152,0))
+def ochre(p) = p | mat("Webbing",color=(0.79,0.6,0.28),roughness=0.92)
+def buckle(p) = p | mat("Brass",color=(0.91,0.66,0.27),metallic=0.6)
+Tapes = ochre(straps(box(8,17,152,at=(41,0,81)) | mirror(x)))
+Top = ochre(straps(box(90,17,11,at=(0,0,156))))
+Tabs = buckle(straps(box(6,24,28,at=(46,0,99)) | mirror(x)))
+Inserts = straps(box(5,15,14,at=(49,0,99)) | mirror(x)) | color(0.23,0.17,0.13)
+Tag = buckle(box(47,9,19,at=(0,-124,24)))

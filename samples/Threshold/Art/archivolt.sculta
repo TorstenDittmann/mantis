@@ -1,0 +1,21 @@
+# A turquoise hood mould, openwork in the leaded fan and paired tassels
+# above the jambs. Horizontal dimensions follow the imported stonework.
+units("m")
+def cream(m) = m | mat("Sandstone",color=(0.964,0.823,0.59))
+def brass(m) = m | mat("Gilt brass",color=(0.956,0.659,0.231))
+def blue(m) = m | mat("Sea blue",color=(0.027,0.333,0.393))
+def stand(m) = m | rot(90,0,0) | move(0,0,2.38)
+def arc(r,w,d) = extrude2d([((r+w)*cos(i*pi/48),(r+w)*sin(i*pi/48)) for i in range(49)] + [(r*cos(i*pi/48),r*sin(i*pi/48)) for i in range(48,-1,-1)],d-0.03,d)
+Band = blue(stand(arc(0.935,0.071,0.172)))
+Label = cream(stand(arc(1.003,0.04,0.195)))
+Inner = brass(stand(arc(0.933,0.014,0.18)))
+Outer = brass(stand(arc(0.997,0.014,0.183)))
+Stars = cream(stand([extrude2d([(0.948,0),(0.972,-0.039),(0.992,0),(0.972,0.039)],0.168,0.18) | rot(0,0,3+6*i) for i in range(30)]))
+# Eight lancets echo the brasswork on the timber panels.
+def lancet(r) = [(0.224+r,0),(0.377,-0.072+r),(0.524-r,0),(0.377,0.072-r)]
+Petals = brass(stand([extrude2d(lancet(0),0.093,0.106,holes=[lancet(0.013)]) | rot(0,0,11.25+22.5*i) for i in range(8)]))
+Drops = blue(stand([cyl(0.024,0.023,segs=8,at=(0.379,0.068,0.11)) | rot(0,0,11.25+22.5*i) for i in range(8)]))
+def pair(m) = m | move(-0.824,0,0) | array(2,(1.648,0,0))
+Inlay = blue(pair(box(0.057,0.03,1.944,at=(0,-0.168,1.234))))
+Trim = brass(pair(box(0.011,0.034,1.944,at=(-0.031,-0.171,1.234)) | array(2,(0.062,0,0))))
+Lozenges = cream(pair(extrude2d([(-0.027,0),(0,-0.067),(0.027,0),(0,0.067)],0.18,0.193) | rot(90,0,0) | move(0,0,0.397) | array(7,(0,0,0.28))))

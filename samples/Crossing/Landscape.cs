@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Game;
 using Mantis.Rendering;
 using static System.Numerics.Matrix4x4;
 using static System.MathF;
@@ -6,10 +7,10 @@ using static System.MathF;
 namespace MantisProject;
 
 // The stone crossing, limestone banks and Normandy bocage. Distances are in metres.
-internal sealed partial class Landscape
+internal sealed partial class Landscape(Assets models)
 {
     private const float Water = -1.4f;
-    private const int Leaf = 1, River = 2, Lamp = 3, Wet = 4, Wood = 6;
+    private const int Leaf = 1, River = 2, Wet = 4, Wood = 6;
     private readonly Random _rng = new(194406);
     private float Range(float lo, float hi) => float.Lerp(lo, hi, _rng.NextSingle());
     private float Offset(float amount) => Range(-amount, amount);
@@ -118,7 +119,8 @@ internal sealed partial class Landscape
                 float z = 19 + 7.65f * end;
                 s.Box(x, .47f, z, .69f, 1.06f, .85f, Pick(Limestone));
                 s.Box(x, .964f, z, .74f, .123f, .91f, Pick(Caps));
-                Lantern(s, x, z);
+                s.Add(models.Mesh("lampstand"), CreateTranslation(x, 1.026f, z));
+                s.Lantern(models.Mesh("lantern"), x, 2.676f, z);
             }
         }
 
@@ -154,38 +156,22 @@ internal sealed partial class Landscape
         }
     }
 
-    private static void Lantern(Shapes s, float x, float z)
-    {
-        const int metal = 0x293737, bronze = 0x64573b;
-        s.Box(x, 1.065f, z, .38f, .088f, .38f, metal);
-        s.Box(x, 1.21f, z, .2f, .27f, .2f, metal);
-        s.Box(x, 1.85f, z, .083f, 1.24f, .083f, metal);
-        foreach (float h in new[] { 1.33f, 1.45f, 2.28f, 2.37f })
-            s.Box(x, h, z, .143f, .048f, .143f, bronze);
-        s.Box(x, 2.45f, z, .29f, .09f, .29f, metal);
-        s.Box(x, 2.68f, z, .235f, .391f, .235f, 0xffc26d, material: Lamp);
-        for (int i = -1; i <= 1; i += 2)
-            for (int j = -1; j <= 1; j += 2)
-                s.Beam(new(x + i * .116f, 2.47f, z + j * .116f),
-                    new(x + i * .155f, 2.91f, z + j * .155f), .031f, .031f, metal);
-        s.Box(x, 2.898f, z, .41f, .065f, .41f, metal);
-        s.Box(x, 2.961f, z, .31f, .069f, .31f, metal);
-        s.Box(x, 3.028f, z, .195f, .08f, .195f, bronze);
-        s.Box(x, 3.12f, z, .067f, .14f, .067f, metal);
-    }
-
     private sealed class GeometryPatch
     {
         private readonly List<Vertex> _vertices = [];
         private readonly List<uint> _indices = [];
 
-        public void Block(Vector3 center, Vector3 size, int color)
+        public void Cluster(Mesh leaves, Vector3 center, Vector3 size, int color, float angle)
         {
             uint start = (uint)_vertices.Count;
             var tint = new Vector4((color >> 16) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f, 1);
-            foreach (var v in Geometry.Cube.Vertices)
-                _vertices.Add(v with { Position = center + v.Position * size, Color = tint });
-            foreach (uint i in Geometry.Cube.Indices) _indices.Add(start + i);
+            var turn = CreateRotationY(angle);
+            foreach (var v in leaves.Vertices)
+            {
+                var normal = Vector3.Normalize(Vector3.TransformNormal(v.Normal / size, turn));
+                _vertices.Add(v with { Position = center + Vector3.Transform(v.Position * size, turn), Normal = normal, Color = tint });
+            }
+            foreach (uint i in leaves.Indices) _indices.Add(start + i);
         }
 
         public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, int color)

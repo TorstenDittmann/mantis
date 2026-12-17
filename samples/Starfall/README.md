@@ -64,4 +64,8 @@ dotnet run -c Release --project src/Mantis.Cli -- export web --project samples/S
 python3 -m http.server 8080 --bind 127.0.0.1 --directory starfall-web
 ```
 
-The simulation and replay live in [Game.cs](Game.cs). [Models.cs](Models.cs) builds mirrored ship meshes. [Atlas.cs](Atlas.cs) paints the nebula, planet, glows and bitmap type. [View.cs](View.cs) draws the same flight through both cameras. [Audio.cs](Audio.cs) maps game events to synthesized sounds.
+The simulation and replay live in [Game.cs](Game.cs). [Models.cs](Models.cs) rotates the GLBs onto the flight plane and bakes cool shadows into the vertex colors once per ship. [Atlas.cs](Atlas.cs) paints the nebula, planet, glows and bitmap type. [View.cs](View.cs) draws the same flight through both cameras. [Audio.cs](Audio.cs) maps game events to synthesized sounds.
+
+## Fleet art
+
+The [Kestrel](Art/fighter.sculta), [raiders](Art/raider.sculta) and [Crown](Art/crown.sculta) are original Mantis models under the [MIT license](../../LICENSE). The engine loads the compiled [assets](Assets/manifest.json) directly. To edit a ship, follow the [Sculta guide](../../docs/sculta.md) and recompile its source. Keep the fighter's twin nozzles at X = ±15 and Y = −26 so the engine trails meet the hull. Inspect the drone formation at tick 441 and the Crown at tick 1175.

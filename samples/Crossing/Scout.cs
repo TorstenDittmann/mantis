@@ -1,10 +1,11 @@
 using System.Numerics;
+using Mantis.Game;
 using Mantis.Rendering;
 
 namespace MantisProject;
 
 /// <summary>A distance-driven gait. Poses are sampled directly, even after a seek or camera cut.</summary>
-internal sealed partial class Scout
+internal sealed partial class Scout(Assets models)
 {
     private const float Stride = 2.80f;
 
@@ -44,9 +45,9 @@ internal sealed partial class Scout
             -.041f * swing - .111f * duck);
 
         s.Transform = spine.Matrix * root;
-        Tunic(s);
+        s.Add(models.Mesh("jacket"), Matrix4x4.Identity);
         s.Transform = pelvis.Matrix * root;
-        Belt(s);
+        s.Add(models.Mesh("webbing"), Matrix4x4.Identity);
         s.Transform = gaze.Matrix * root;
         Portrait(s, seconds);
         for (int side = -1; side <= 1; side += 2)
@@ -60,14 +61,15 @@ internal sealed partial class Scout
         var pack = spine.Child(new(0, .264f - .015f * jostle, .217f),
             .044f * swing, .046f * jostle, .043f * swing);
         s.Transform = pack.Matrix * root;
-        Rucksack(s);
+        s.Add(models.Mesh("rucksack"), Matrix4x4.Identity);
         s.Transform = pack.Child(new(.035f, .045f, .17f), -.06f, .059f * jostle, -.48f + .02f * swing).Matrix * root;
-        Rifle(s);
+        s.Add(models.Mesh("sling"), Matrix4x4.Identity);
         Scarf(s, root, neck, run, seconds, swing, airborne);
         s.Transform = parent;
     }
 
-    private static void Leg(Shapes s, Matrix4x4 root, JointPose pelvis, int side,
+    // Each joint owns one flattened mesh, mirrored in local X on the left side.
+    private void Leg(Shapes s, Matrix4x4 root, JointPose pelvis, int side,
         float t, float run, float jump, float duck)
     {
         var hip = pelvis.Child(new(.091f * side, 0, 0)).Position;
@@ -80,12 +82,12 @@ internal sealed partial class Scout
         var goal = Vector3.Lerp(new(x, y, z), side > 0 ? new(.159f, .599f, -.344f) : new(-.136f, .436f, .513f), jump);
         var ik = TwoBonePose.Solve(hip, goal, new(side * (.10f + duck * .37f), 0, -1), .433f, .428f);
         s.Transform = Limb(hip, ik.Joint) * root;
-        Thigh(s, side);
+        s.Add(models.Mesh("thigh"), Matrix4x4.CreateScale(side, 1, 1));
         s.Transform = Limb(ik.Joint, ik.End) * root;
-        Calf(s, side);
+        s.Add(models.Mesh("gaiter"), Matrix4x4.CreateScale(side, 1, 1));
         s.Transform = Matrix4x4.CreateFromYawPitchRoll(-.075f * side, angle, 0)
             * Matrix4x4.CreateTranslation(ik.End) * root;
-        Boot(s);
+        s.Add(models.Mesh("boot"), Matrix4x4.Identity);
     }
 
     private static Matrix4x4 Limb(Vector3 start, Vector3 end)
@@ -94,7 +96,7 @@ internal sealed partial class Scout
         return Matrix4x4.CreateWorld(start, Vector3.Cross(up, Vector3.UnitX), up);
     }
 
-    private static void Arm(Shapes s, Matrix4x4 root, JointPose spine, int side,
+    private void Arm(Shapes s, Matrix4x4 root, JointPose spine, int side,
         float run, float swing, float jump, float duck, float breath)
     {
         float stride = -side * swing;
@@ -108,10 +110,10 @@ internal sealed partial class Scout
             float.Lerp(flex, side > 0 ? 1.31f : 1.97f, duck), -.13f * side);
         var hand = elbow.Child(new(0, -.263f, 0), -.094f * side, -.117f);
         s.Transform = shoulder.Matrix * root;
-        Sleeve(s, side);
+        s.Add(models.Mesh("sleeve"), Matrix4x4.CreateScale(side, 1, 1));
         s.Transform = elbow.Matrix * root;
-        Cuff(s, side);
+        s.Add(models.Mesh("forearm"), Matrix4x4.CreateScale(side, 1, 1));
         s.Transform = hand.Matrix * root;
-        Glove(s, side);
+        s.Add(models.Mesh("glove"), Matrix4x4.CreateScale(side, 1, 1));
     }
 }

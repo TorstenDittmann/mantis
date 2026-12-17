@@ -8,12 +8,12 @@ if __name__ == '__main__':
     info, frames, *views = exercise('Astrolabe', 960, ['shadow', 'opaque', 'postProcess'], ticks)
     model, = info['assets']
     assert model['Id'] == 'clock' and model['Kind'] == 'scene' and model['Diagnostics'] == []
-    assert (model['Nodes'], model['Primitives'], model['Materials'], model['Triangles']) == (65, 64, 8, 32088)
+    assert (model['Nodes'], model['Primitives'], model['Materials'], model['Triangles']) == (104, 103, 8, 74256)
     assert {'Carrier', 'Meridian', 'Earth', 'Mars'} <= set(model['NodeNames'])
     assert {'Gilt brass', 'Marine enamel', 'Solar gold'} <= set(model['MaterialNames'])
     for tick, view in zip(ticks, views):
         assert frames[tick]['state']['carrier']['degrees'] == (tick % 960) * .375
-        assert view.profile['passes']['color']['triangles'] >= 34964, view.profile
+        assert view.profile['passes']['color']['triangles'] >= 77420, view.profile
         assert view.profile['hdrStatus'] in ('active', 'fallback')
     for view in views[1:-1]:
         change = ImageChops.difference(views[0].image, view.image).convert('L')

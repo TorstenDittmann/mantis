@@ -1,10 +1,10 @@
 # Pelagic
 
-[Watch the film](https://quick-cat-48e8.yeet.page/) · [Inspect tick 120](https://quick-cat-48e8.yeet.page/?tick=120) · [Rig and clip API](../../docs/animation.md)
-
 Follow a reef manta through a sunlit coral garden. The camera tracks six wingbeats in one continuous, 24-second loop. There is no player input. All geometry, colors and motion are original to this sample.
 
-## Run and inspect
+[Animation API](../../docs/animation.md) · [Sculta authoring](../../docs/sculta.md) · [Earlier web edition](https://quick-cat-48e8.yeet.page/)
+
+## Watch the loop
 
 Build the local CLI with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll`.
 
@@ -27,10 +27,16 @@ A headless run records the manta's center, yaw, roll, animation phase in seconds
 | 600 | The camera follows the tail above the sand |
 | 1080 | The manta turns across the lens |
 
-## Change the motion
+## Work on the manta
 
 [Game.cs](Game.cs) derives the path and camera from the absolute simulation tick. The clips `glide` and `stroke` both last four seconds. [Reef.cs](Reef.cs) samples them at the same phase and blends joint rotations before skinning. Vary `Shot.Blend` between 0 and 1 to move from shallow to full strokes. The pose reuses its own vertex buffer and shares the rig's index buffer.
 
-The checked-in [binary glTF](Assets/manta.glb) has a 14-joint skeleton. Weighted fin roots, outer fins and tips carry a wave out from the shoulders. The cephalic lobes and five tail joints move independently. To revise the shape or keyframes, edit [manta.py](manta.py) and run `python3 samples/Pelagic/manta.py` from the repository root. The generator uses the Python standard library. Playing the sample requires only the embedded asset.
+The [rig](Assets/manta.glb) has 14 joints. Weighted fin roots, outer fins and tips carry a wave out from the shoulders. The cephalic lobes and five tail joints move independently. Edit [manta.py](manta.py) to change these surfaces, the markings or the keyframes. Run `python3 samples/Pelagic/manta.py` from the repository root to regenerate this GLB using the Python standard library.
 
-[Garden.cs](Garden.cs) instances corals, sponges and stones. [Patterns.cs](Patterns.cs) generates a small atlas and bakes contact shadows under the reef. [Current.cs](Current.cs) adds shoals, drifting plankton and translucent shafts of light. The manta's highlights are evaluated on its deformed surface in world space.
+The [eyes, jaw and dorsal fin](Art/crest.sculta) form a second mesh. It follows the `Disc` bone after the clips blend. The origin is the disc center, with the mouth facing negative Y in Sculta and positive Z in Mantis.
+
+## Work on the reef
+
+[Garden.cs](Garden.cs) places [staghorn coral](Art/staghorn.sculta), [fluted vases](Art/vase.sculta) and [pearl clams](Art/clam.sculta) among textured plate corals. Each species shares one mesh with light baked into its vertices. [Limestone stacks](Art/outcrop.sculta) line the outer reef. [Patterns.cs](Patterns.cs) generates the surface atlas and bakes contact shadows into the seabed. [Current.cs](Current.cs) adds shoals of [bannerfish](Art/bannerfish.sculta), drifting plankton and shafts of light.
+
+The Sculta sources in [Art](Art) each produce a GLB of the same name in [Assets](Assets). The sample embeds all of the prepared models, so playing it requires neither Sculta nor Python.

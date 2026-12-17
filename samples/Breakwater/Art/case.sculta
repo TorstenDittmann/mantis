@@ -1,0 +1,12 @@
+# Radio transmitter. The handle and clasps stay visible in plan view.
+def black(s) = s | mat("Black leather",color=(.16,.09,.16))
+def yellow(s) = s | mat("Safety yellow",color=(1,.79,.13))
+def brass(s) = s | mat("Brass",color=(.99,.53,.094),metallic=.61)
+def pair(s) = s | mirror(x)
+Body = yellow(box(.785,.507,.487) | bevel(all,.066))
+Bumpers = brass(pair(box(.111,.547,.52,at=(.339,0,0)) | bevel(all,.047)))
+Straps = black(pair(box(.067,.529,.524,at=(.233,0,0)) | bevel(all,.031)))
+Clasps = yellow(pair(box(.092,.168,.053,at=(.233,0,.266))))
+Handle = black(tube([(-.12,0,.23),(-.12,0,.345),(.12,0,.345),(.12,0,.23)],r=.043,segs=8))
+Latch = brass(box(.18,.56,.18))
+Key = black(cyl(.046,.586,segs=8,axis=y))

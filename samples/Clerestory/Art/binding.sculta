@@ -1,0 +1,11 @@
+# Binding fittings. The sample supplies the dyed leather under the gilding.
+units("m")
+def paper(m) = m | mat("Vellum",color=(0.971,0.798,0.546))
+def gold(m) = m | mat("Gold",color=(1,0.712,0.244),metallic=0.73)
+def oak(m) = m | mat("Brown calf",color=(0.352,0.109,0.054))
+Pages = paper(box(0.481,0.298,0.053) | bevel(vertical,0.011))
+Spine = oak(box(0.504,0.045,0.073,at=(0,-0.148,0)) | bevel(all,0.01))
+Ribs = gold(box(0.014,0.031,0.072,at=(-0.205,-0.159,0)) | array(4,(0.137,0,0)))
+Corners = gold(extrude2d([(0.165,-0.164),(0.257,-0.164),(0.257,-0.076)],0.037,0.044) | radial(2,r=0))
+Caps = gold(extrude2d([(-0.165,-0.164),(-0.257,-0.164),(-0.257,-0.076)],0.037,0.044) | radial(2,r=0))
+Stamp = gold(extrude2d([(-0.109,0),(0,-0.065),(0.109,0),(0,0.065)],0.037,0.043,holes=[[(-0.08,0),(0,-0.047),(0.08,0),(0,0.047)]]))

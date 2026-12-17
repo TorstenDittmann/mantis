@@ -3,7 +3,7 @@ using Mantis.Rendering;
 
 namespace Mantis.Breach;
 
-/// <summary>Build each patch of the landscape in world space from a single instanced cube.</summary>
+/// <summary>Build each patch of the landscape in world space from a single instanced cut stone.</summary>
 internal sealed class Ruins
 {
     internal const int Size = 18;
@@ -72,6 +72,9 @@ internal sealed class Ruins
 
     private void Tree(float x, float z, float size)
     {
+        // Keep the whole camera orbit clear of branches.
+        if (_origin != Vector3.Zero && (_origin + new Vector3(x, 0, z)).LengthSquared() < 17 * 17)
+            size *= .28f;
         Box(x, 0, z, 2 * size, .026f, 2 * size, 0x537a53);
         Box(x, 0, z, .42f * size, 2.2f * size, .42f * size, 0x855843);
         bool amber = _random.Next(6) == 0;
@@ -95,11 +98,9 @@ internal sealed class Ruins
             }
         foreach (int side in new[] { -1, 1 })
         {
-            Tower(side * 5);
-            Gate(side * 7);
-            Tree(side * 7.7f, 3.25f, .85f);
-            Tree(side * 3, -6.6f, 1.3f);
-            Tree(side * 4.3f, 5.9f, .53f);
+            // Contact patches beneath the cypress crowns.
+            Box(side * 5.92f, 0, 4.57f, 2.1f, .027f, 1.78f, 0x537a53, .6f);
+            Box(side * 1.82f, 0, -7.12f, 2.23f, .022f, 2.06f, 0x537a53);
             for (int i = 0; i < 28; i++)
             {
                 float x = side * Pick(1.6f, 6), z = Pick(.88f, 4.5f);
@@ -112,51 +113,9 @@ internal sealed class Ruins
         Masonry(breached);
     }
 
-    private void Tower(float x)
-    {
-        Box(x, 0, 0, 1.83f, .55f, 1.98f, 0x756d71);
-        for (int i = 0; i < 8; i++)
-            Box(x, .55f + i * .48f, 0, 1.52f, .48f, Pick(1.5f, 1.65f), i % 2 == 0 ? 0xbab0a5 : 0xd1c4ad);
-        Box(x, 4.39f, 0, 1.76f, .19f, 1.86f, 0x716568);
-        Box(x, 4.58f, 0, 1.92f, .34f, 1.96f, 0xe3d6b4);
-        for (int i = -1; i <= 1; i += 2)
-            for (int j = -1; j <= 1; j += 2)
-            {
-                Box(x + i * .65f, 4.92f, j * .65f, .61f, .58f, .61f, 0xc7bca3);
-                Box(x + i * .65f, 5.5f, j * .65f, .63f, .09f, .63f, 0x85a74f);
-            }
-
-        // Crimson pennant with a golden lozenge.
-        Box(x, 4, .94f, 1.36f, .11f, .13f, 0x714530);
-        Box(x, 1.79f, .94f, .94f, 2.23f, .05f, 0xcb3841);
-        for (int i = -2; i <= 2; i++)
-        {
-            Box(x + i * .18f, 1.37f + Math.Abs(i) * .16f, .94f, .18f, .43f, .04f, 0xcb3841);
-            Box(x, 2.64f + i * .14f, .98f, .72f - Math.Abs(i) * .25f, .145f, .035f, 0xffd665);
-        }
-        Box(x, 2.59f, 1, .23f, .23f, .035f, 0xad343a);
-    }
-
-    private void Gate(float x)
-    {
-        // Dark recessed oak doors with iron straps and stepped stone arches.
-        Box(x, 0, -.15f, 2.6f, 3, .46f, 0x3e3839);
-        for (int i = -3; i <= 3; i++)
-            Box(x + i * .31f, .05f, .11f, .28f, 2.7f, .13f, i % 2 == 0 ? 0x8c5636 : 0xaa693a);
-        for (int i = 0; i < 2; i++)
-        {
-            Box(x, .45f + 1.51f * i, .21f, 2.2f, .17f, .12f, 0x49434c);
-            float side = i == 0 ? -1 : 1;
-            Box(x + 1.42f * side, 0, 0, .67f, 3.37f, 1.14f, 0xbbb3a2);
-            Box(x + .92f * side, 2.25f, 0, .54f, .57f, 1.23f, 0xb7aa94);
-        }
-        Box(x, 2.79f, 0, 3.43f, .53f, 1.32f, 0xe2d2ae);
-        Box(x, 3.32f, 0, 3.5f, .16f, 1.36f, 0x88ab52);
-    }
-
     private void Masonry(bool breached)
     {
-        ReadOnlySpan<int> stones = [0xd9c9a7, 0xb3aca0, 0xc2b799, 0xe1d7b7, 0xb2ac9e, 0xaca39a];
+        ReadOnlySpan<int> stones = [0xf7dca7, 0xe2bc93, 0xeacf9b, 0xffe9b6, 0xe8ceae, 0xc9ac98];
         for (int y = 0; y < Wall.Rows; y++)
             for (int x = -Wall.Columns / 2; x <= Wall.Columns / 2; x++)
             {
@@ -166,23 +125,27 @@ internal sealed class Ruins
                 if (Wall.Solid(x, y, breached))
                     Box(x, y * Wall.Height, 0, 1, Wall.Height, depth, tint);
             }
-        for (int x = -4; x <= 4; x++)
-        {
-            Box(x, 3.6f, 0, 1, .16f, 1.34f, 0x756f66);
-            Box(x, 3.76f, 0, 1, .26f, 1.48f, 0xe6d4b1);
-            Box(x, 4.02f, 0, 1, Pick(.07f, .19f), 1.5f, 0x88b84e);
-            if (Math.Abs(x) >= 2)
-            {
-                for (int i = 0; i < 6; i++)
-                {
-                    float length = Pick(.23f, 1.32f);
-                    Box(x + i * .15f - .38f, 4.04f - length, .75f, .15f, length, .08f,
-                        i % 2 == 0 ? 0x678c40 : 0x98b649);
-                }
-            }
-        }
+
         if (!breached)
+        {
+            // An iron diamond marks the center stones that will fall away.
+            foreach (int sign in new[] { -1, 1 })
+            {
+                Bar(sign, 1);
+                Bar(sign, -1);
+            }
+
+            void Bar(int x, int y)
+            {
+                var model = Matrix4x4.CreateScale(.11f, 1.38f, .146f)
+                    * Matrix4x4.CreateRotationZ(x * y * MathF.PI / 4);
+                model.Translation = new(.46f * x, 1.38f + .46f * y, .607f);
+                _blocks.Add(new Instance(model, new(.28f, .32f, .39f, 1)));
+            }
+            Box(0, 1.07f, .63f, .57f, .61f, .16f, 0x36505b);
+            Box(0, 1.17f, .739f, .368f, .41f, .11f, 0xffc54a);
             return;
+        }
 
         // Keep rubble clear of the player's corridor.
         for (int i = 0; i < 38; i++)

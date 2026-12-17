@@ -1,1 +1,14 @@
-{}
+{
+  "meshes": {
+    "anemone": "anemone.glb",
+    "basin": "basin.glb",
+    "bench": "bench.glb",
+    "bridge": "bridge.glb",
+    "casement": "casement.glb",
+    "gallery": "gallery.glb",
+    "jardiniere": "jardiniere.glb",
+    "portal": "portal.glb",
+    "spring": "spring.glb",
+    "vesper": "vesper.glb"
+  }
+}

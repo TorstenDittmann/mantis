@@ -1,1 +1,9 @@
-{}
+{
+  "scenes": {
+    "automaton": "automaton.glb",
+    "dial": "dial.glb",
+    "ocellus": "ocellus.glb",
+    "wheel": "wheel.glb",
+    "rod": "rod.glb"
+  }
+}

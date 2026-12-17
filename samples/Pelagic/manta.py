@@ -1,4 +1,4 @@
-"""Generate Pelagic's original skinned reef manta. Python 3, standard library only."""
+"""Generate the skinned part of the Pelagic reef manta. See Art/crest.sculta for the rigid parts."""
 from math import cos, sin, pi, tau, sqrt, exp, radians
 from pathlib import Path
 from random import Random
@@ -70,8 +70,8 @@ def grid(rows, columns, sample):
                 start = index - columns - 2
                 indices.extend([start, index-1, index, start, index, start+1])
 
-blue, indigo = (25, 85, 137), (9, 27, 64)
-aqua, pearl, black = (65, 216, 232), (227, 255, 245), (5, 16, 39)
+blue, indigo = (22, 97, 159), (8, 18, 56)
+aqua, pearl = (65, 216, 232), (227, 255, 245)
 base = (body, body, 0)
 
 def rig(x):
@@ -107,25 +107,21 @@ def mantle(s, t):
     # Swept ivory shoulder patches, indigo saddle and a luminous trailing edge.
     ink = mix(indigo, blue, .4 + .34*sin(6*u + 5*v))
     if t <= .5:
-        stripe = exp(-((v - .16 - .065*sin(u*10))/.075)**2)
+        stripe = exp(-((v - .149 - .081*sin(u*11))/.068)**2)
         strength = smooth((u-.04)/.18) * (.15+.85*exp(-((u-.33)/.16)**2))
         ink = mix(ink, pearl, stripe*strength)
         ink = mix(ink, aqua, .77*exp(-((v-.85+.074*sin(6*u))/.046)**2)*smooth(3*u))
-        ink = mix(ink, blue, .34*exp(-((v-.50)/.23)**2))
+        # Pale shoulder crescents, a dark trailing band and twin sapphire stripes.
+        ink = mix(ink, indigo, .79*exp(-((v-.713-.079*cos(u*9))/.109)**2))
+        ink = mix(ink, aqua, .63*exp(-((v-.328-.082*sin(u*9))/.039)**2)*smooth(6*u))
+        ink = mix(ink, pearl, .68*exp(-((v-.072-.04*sin(u*8))/.026)**2)*smooth(9*u))
+        ink = mix(ink, (71, 148, 211), .67*exp(-((u-.053-.029*v)/.018)**2))
     else:
         ink = mix(ink, (184, 232, 232), .97*smooth(-sin(a)*2.8) * (1-.75*u**3))
     ink = mix(ink, aqua, .69*smooth(1-abs(sin(a))*7))
     return p, n, ink, rig(x)
 
-grid(84, 52, mantle)
-
-def sphere(center, size, color, skin=base, detail=8):
-    def sample(u, v):
-        a, b = (u-.5)*(pi-.002), v*tau
-        d = (sin(a), cos(a)*sin(b), cos(a)*cos(b))
-        p = tuple(x+r*i for x, r, i in zip(center, size, d))
-        return p, tuple(i/r for r, i in zip(size, d)), color, skin
-    grid(detail, detail+2, sample)
+grid(106, 72, mantle)
 
 def spot(x, a, radius, color):
     # Surface discs are attached to the same pairs of joints as the fin.
@@ -142,18 +138,19 @@ def spot(x, a, radius, color):
             indices.extend([k, k+i-1, k+i])
 
 for side in (-1, 1):
-    for i in range(26):
-        x = .47+i*.112
-        spot(side*x, 1.88 + .29*sin(x*2), .018+.018*sin(i*.21)**2, pearl)
+    # Paired rows taper from the body to each wingtip.
+    for i in range(29):
+        x = .31+i*.111
+        radius = .013+.033*sin((i+3)*.108)**2
+        a = 1.865 + .27*sin(x*1.86)
+        spot(side*x, a, radius, pearl)
+        spot(side*x, a+.19, radius*.57, aqua)
+    for i in range(13):
+        x = .157+i*.014
+        spot(side*x, .611+i*.146, .016+.014*sin(i*.417)**2, pearl)
     for i in range(85):
         spot(side*rng.uniform(.21, 3.26), rng.uniform(.58, 2.55),
              rng.uniform(.009, .036), mix(aqua, pearl, rng.random()))
-    # Dark eye sockets, amber iris and a tiny white catchlight.
-    sphere((.643*side, .10, 1.068), (.175, .142, .168), indigo)
-    sphere((.709*side, .11, 1.16), (.107, .097, .098), (241, 177, 81))
-    sphere((.738*side, .122, 1.193), (.085, .079, .074), black)
-    sphere((.764*side, .152, 1.248), (.024, .023, .022), pearl, detail=4)
-
     def lobe(u, v):
         # Cephalic fins roll inward at the outer end.
         a = tau*v
@@ -175,9 +172,6 @@ for side in (-1, 1):
             return (x, p[1]-.007, p[2]), n, blue, rig(x)
         grid(7, 1, gill)
 
-sphere((0, .025, 1.306), (.545, .148, .112), pearl, detail=12)
-sphere((0, .052, 1.335), (.525, .11, .112), black, detail=12)
-
 def whip(u, v):
     r = .077*(1-u)**2 + .012
     a = tau*v
@@ -185,14 +179,6 @@ def whip(u, v):
     return p, (cos(a), sin(a), 0), mix(blue, indigo, u), along([body]+tail, 3.41*u, [0, .35, 1, 1.7, 2.4, 3.2])
 
 grid(42, 6, whip)
-for side in (-1, 1):
-    def dorsal(u, v):
-        x = side*.074*(1-v)
-        z = -.66-.83*u-.18*v
-        y = -.01+(.23+.26*v)*sin(u*pi)**.75
-        return (x, y, z), (side,.13,0), mix(indigo, blue, v), base
-    grid(9, 1, dorsal)
-
 # Pack glTF accessors with four-byte aligned buffer views.
 def data(items, kind, code="f", bounds=False):
     while len(binary) % 4:

@@ -1,5 +1,13 @@
 {
   "rigs": {
     "manta": "manta.glb"
+  },
+  "meshes": {
+    "crest": "crest.glb",
+    "bannerfish": "bannerfish.glb",
+    "staghorn": "staghorn.glb",
+    "vase": "vase.glb",
+    "clam": "clam.glb",
+    "outcrop": "outcrop.glb"
   }
 }

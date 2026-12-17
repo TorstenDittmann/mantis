@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Rendering;
 using static System.MathF;
 
 namespace MantisProject;
@@ -15,13 +16,13 @@ internal sealed partial class Workshop
         return new(Reflection(635), Reflection(525), Reflection(450), 1);
     }
 
-    private static Part Wing(bool fore)
+    private static (Mesh[], Matrix4x4) Wing(bool fore)
     {
         var work = new Lathe();
         const int stations = 12, ribs = 6;
-        var cool = Dye(fore ? 0x148087 : 0x2e539b);
-        var pale = Dye(fore ? 0x8ae3da : 0x5fc1cc);
-        var edge = Dye(fore ? 0x2554a1 : 0x684891);
+        var cool = Dye(fore ? 0x064569 : 0x272668);
+        var pale = Dye(fore ? 0x63efde : 0x56bbec);
+        var edge = Dye(fore ? 0x1755a2 : 0x802c88);
 
         // The transverse veins alternate in inclination. Their shared parametric
         // paths also define the edges of the slightly convex cloisonné panels.
@@ -50,7 +51,7 @@ internal sealed partial class Workshop
                 var du = Panel(u + .001f, v) - Panel(u - .001f, v);
                 var dv = Panel(u, v + .001f) - Panel(u, v - .001f);
                 float distance = Abs((j + v) / 3 - 1);
-                float gleam = .48f + .32f * Cos((i + u) * .68f - j * .9f) + (frosted ? .18f : 0);
+                float gleam = .418f + .40f * Cos((i + u) * .68f - j * .9f) + (frosted ? .18f : 0);
                 var dye = Vector4.Lerp(Vector4.Lerp(cool, pale, gleam), edge, distance * distance);
                 return new(Panel(u, v), Vector3.Normalize(Vector3.Cross(du, dv)), amber ? Dye(0xff9445) : dye, default);
             });
@@ -74,6 +75,12 @@ internal sealed partial class Workshop
         work.Orb(Brass, Skin(stations, 3), new(.058f, .049f, .038f), Gold);
         work.Tube(Steel, Vector3.Zero, Skin(2, 3), .046f, Blue);
         work.Orb(Brass, Drive.Radius * X, new(.076f), Gold);
-        return work.Finish();
+        // Seat the jewel on the midrib, tangent to the local curve of the enamel.
+        const float station = 9.2f;
+        var span = Skin(station + .5f, 3) - Skin(station - .5f, 3);
+        var chord = Skin(station, 4) - Skin(station, 2);
+        var normal = Vector3.Normalize(Vector3.Cross(span, chord));
+        var setting = Matrix4x4.CreateWorld(Skin(station, 3) + .026f * normal, -normal, chord);
+        return (work.Finish(), setting);
     }
 }

@@ -1,9 +1,17 @@
 {
   "meshes": {
-    "lantern-cap": "lantern-cap.obj"
+    "lantern-cap": "lantern-cap.obj",
+    "beacon": "beacon.glb",
+    "case": "case.glb",
+    "derrick": "derrick.glb",
+    "diver": "diver.glb",
+    "lantern": "lantern.glb",
+    "planter": "planter.glb",
+    "shingles": "shingles.glb",
+    "skiff": "skiff.glb",
+    "warehouse": "warehouse.glb"
   },
   "materials": {
-    "beacon-roof": "#ed4743",
     "lamp-roof": "#d97d40",
     "deep-water": "#071830",
     "shallows": "#0c5665",

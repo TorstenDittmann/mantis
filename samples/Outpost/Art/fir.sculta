@@ -1,0 +1,10 @@
+# Alternating shelves of needles and powder. The trunk starts at the ledge.
+def pine(s) = s | mat("Blue spruce",color=(.079,.254,.274))
+def snow(s) = s | mat("Powder",color=(.877,.956,.994))
+Trunk = cyl(.109,1,segs=6,z0=0) | mat("Bark",color=(.29,.18,.153))
+Lower = pine(cone(.92,.125,1.28,segs=7,z0=.438))
+Drift = snow(cone(.852,.099,1.14,segs=7,z0=.619))
+Middle = pine(cone(.757,.06,1.21,segs=7,z0=1.129) | rot(0,0,21))
+Frost = snow(cone(.716,.082,1.162,segs=7,z0=1.264) | rot(0,0,21))
+Top = pine(cone(.531,.035,1.016,segs=7,z0=1.875))
+Spire = snow(cone(.492,.006,1.196,segs=7,z0=2.023))

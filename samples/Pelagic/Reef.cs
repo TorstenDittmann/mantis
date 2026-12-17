@@ -1,5 +1,4 @@
 using System.Numerics;
-using Mantis.Game;
 using Mantis.Rendering;
 using static System.MathF;
 using static System.Numerics.Matrix4x4;
@@ -8,7 +7,10 @@ namespace MantisProject;
 
 internal sealed partial class Reef
 {
-    private readonly SkinPose _ray = Assets.Load(typeof(ProjectGame).Assembly).Rig("manta").CreatePose();
+    private readonly SkinPose _ray;
+    private readonly int _disc;
+    private readonly Mesh _crest;
+    private readonly Mesh _fish;
     private readonly Random _rng = new(1007);
     private readonly Atlas _atlas = SurfacePatterns();
     private readonly Mesh _sky = Dome();
@@ -32,6 +34,8 @@ internal sealed partial class Reef
         _ray.Blend("glide", shot.Phase, "stroke", shot.Phase, shot.Blend);
         Sunlight(_ray.Mesh, model, shot);
         scene.Add(_ray.Mesh, model, Vector4.One);
+        // The eyes, jaw and dorsal fin share the disc's rigid transform.
+        scene.Add(_crest, _ray.BoneWorld(_disc) * model, new(1.12f, 1.19f, 1.28f, 1));
         Shoals(scene, shot);
         Water(scene, shot);
         return scene;
@@ -84,7 +88,7 @@ internal sealed partial class Reef
                 indices[index++] = n;
                 indices[index++] = n - 1;
             }
-        // Static parametric surfaces collapse at roots, caps and fish tips.
+        // Static parametric surfaces collapse at roots and caps.
         // The animated manta uses a separate skinned mesh.
         return Geometry.RemoveDegenerateTriangles(new(vertices, indices));
     }

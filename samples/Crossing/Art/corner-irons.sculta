@@ -1,0 +1,16 @@
+# Brass-reinforced corner shoes on a 1242 x 520 x 465 mm supply crate.
+# Leave both horizontal faces clear so cases stack flat.
+units("mm")
+def bronze(p) = p | mat("Bronze",color=(0.72,0.49,0.23),metallic=0.66)
+def iron(p) = p | mat("Iron",color=(0.24,0.27,0.24),metallic=0.4)
+def corners(p) = p | mirror(x) | mirror(y)
+def rows(p) = p | move(0,0,67) | array(2,(0,0,331))
+Shoes = iron(corners(rows(box(95,29,78,at=(550,229,0)))))
+Ends = iron(corners(rows(box(27,111,78,at=(600,188,0)))))
+Reinforcement = bronze(corners(rows(box(74,9,39,at=(552,246,0)))))
+Studs = bronze(corners(rows(cyl(11,12,axis=x,segs=6,at=(617,181,0)))))
+
+# Stencilled double arrow at both lifting ends, beneath the carrying handle.
+Plates = iron(box(21,201,112,at=(599,0,134)) | mirror(x))
+def mark(p) = p | rot(90,0,90) | move(0,-39,134) | array(2,(0,78,0)) | mirror(x)
+Arrows = mark(extrude2d([(-13,-40),(13,-40),(13,8),(35,8),(0,41),(-35,8),(-13,8)],607,615)) | color(0.93,0.82,0.58)

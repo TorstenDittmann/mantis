@@ -11,6 +11,11 @@ internal sealed partial class Landscape
     private static readonly int[] Grass = [0x849835, 0xa4b451, 0x919b3d, 0xc2bd64, 0x6a8130, 0x76932f];
     private static readonly int[] Bloom = [0xf23d22, 0xea4220, 0xc93220, 0xffcc46, 0xffeee1];
 
+    private void Clump(Shapes s, float x, float y, float z, float w, float h, float d, int tint, float angle)
+    {
+        s.Add(models.Mesh("leaves"), CreateScale(w, h, d) * CreateRotationY(angle) * CreateTranslation(x, y, z), tint, Leaf);
+    }
+
     private void Trees(Shapes s)
     {
         // Two reusable crowns with a dark core, warm new growth and a broken outline.
@@ -55,8 +60,8 @@ internal sealed partial class Landscape
                 if (pz is > 9 and < 30 || Abs(px) < 27 && pz is > -66 and < 61) continue;
                 float y = Ground(px, pz), h = Range(4.8f, 13), w = h * Range(.28f, .62f);
                 s.Box(px, y + h * .14f, pz, .48f, h * .65f, .53f, 0x51463b);
-                s.Box(px, y + h * .56f, pz, w, h * .48f, w, Pick(Forest), Offset(PI));
-                s.Box(px - .44f, y + h * .81f, pz, w * .72f, h * .32f, w * .71f, Pick(Forest), Offset(PI));
+                Clump(s, px, y + h * .56f, pz, w, h * .48f, w, Pick(Forest), Offset(PI));
+                Clump(s, px - .44f, y + h * .81f, pz, w * .72f, h * .32f, w * .71f, Pick(Forest), Offset(PI));
             }
         }
     }
@@ -64,7 +69,8 @@ internal sealed partial class Landscape
     private Mesh Crown(bool full)
     {
         var canopy = new GeometryPatch();
-        int[] tones = [0x405d31, 0x4e742c, 0x5f8732, 0x7a9b37, 0x8cad3c, 0xa4b947, 0xc0cc54];
+        var leaves = models.Mesh("leaves");
+        int[] tones = [0x355b3c, 0x426f39, 0x548939, 0x749841, 0x95ad42, 0xb4be50];
         int clusters = full ? 29 : 17;
         for (int i = 0; i < clusters; i++)
         {
@@ -74,15 +80,15 @@ internal sealed partial class Landscape
             float radius = Sqrt(1 - u) * Range(2.3f, 3.42f);
             Vector3 center = new(Cos(t) * radius, 4.38f + u * 4.15f + Offset(.39f), Sin(t) * radius);
             int shade = (int)(u * 4);
-            canopy.Block(center, new(width, width * .83f, width), tones[shade]);
-            // Thinner slabs at the edge of each branch catch light between larger blocks.
+            canopy.Cluster(leaves, center, new(width * 1.28f, width, width * 1.29f), tones[shade], t);
+            // Small shoots break the crown silhouette and catch the low sun.
             for (int j = 0; j < (full ? 7 : 3); j++)
             {
                 float phase = j * 2.39996f;
                 float size = Range(.41f, 1.23f);
                 Vector3 offset = new(Cos(phase) * width * .55f, Range(-.58f, .71f), Sin(phase) * width * .55f);
-                canopy.Block(center + offset, new(size, size * Range(.52f, 1.03f), size * .86f),
-                    tones[shade + (offset.Y > 0 ? 2 : 1)]);
+                canopy.Cluster(leaves, center + offset, new(size * 1.26f, size * Range(.65f, 1.17f), size * 1.16f),
+                    tones[shade + (offset.Y > 0 ? 2 : 1)], t + phase);
             }
         }
         return canopy.Finish();
@@ -122,9 +128,9 @@ internal sealed partial class Landscape
         {
             float radius = (1.25f - .072f * j) * Range(.78f, 1.16f);
             float offset = (j % 2 == 0 ? .25f : -.25f) * radius;
-            s.Box(x + offset, y + h * (.26f + .082f * j), z - offset,
+            Clump(s, x + offset, y + h * (.26f + .082f * j), z - offset,
                 1.86f * radius, h * .166f, 1.74f * radius, j >= 7 ? Pick(Pasture) : Pick(Forest),
-                phase + .7f * j, material: Leaf);
+                phase + .7f * j);
         }
     }
 
@@ -181,10 +187,10 @@ internal sealed partial class Landscape
                     float z = row switch { 0 => 29 + i * .66f, 1 => 27.95f, _ => 11.12f };
                     x *= side;
                     float h = Range(.62f, 1.48f);
-                    s.Box(x, h * .32f, z, 1.1f, h * .85f, 1.25f, Pick(Forest), Offset(.38f), material: Leaf);
+                    Clump(s, x, h * .32f, z, 1.37f, h * 1.06f, 1.36f, Pick(Forest), Offset(.38f));
                     for (int j = 0; j < 3; j++)
-                        s.Box(x + Offset(.48f), h * .78f, z + Offset(.46f), .54f, .49f, .59f,
-                            Pick(Pasture), Offset(.4f), material: Leaf);
+                        Clump(s, x + Offset(.48f), h * .78f, z + Offset(.46f), .66f, .58f, .7f,
+                            Pick(Pasture), Offset(.4f));
                 }
         }
     }

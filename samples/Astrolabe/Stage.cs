@@ -41,7 +41,9 @@ internal sealed class Stage
     public Scene Draw(CameraTrack shot, float aspect)
     {
         _scene.Batches.RemoveRange(_fixed, _scene.Batches.Count - _fixed);
-        var camera = new CameraPose(shot.Eye, shot.Aim, Min(1.66f, Max(.75f, 2 * Atan(.31f / aspect))));
+        // Keep the suspension eye in frame through the quarter turns.
+        float aperture = .75f + .035f * Sin(shot.Phase) * Sin(shot.Phase);
+        var camera = new CameraPose(shot.Eye, shot.Aim, Min(1.66f, Max(aperture, 2 * Atan(.31f / aspect))));
         _scene.ViewProjection = camera.ViewProjection(aspect, .04f, 38);
         _scene.Lighting = new(_shadow, new(shot.Eye, 0), new(Key, 1), default, default);
         _pose.SetLocal(_carrier, CreateRotationY(shot.Phase) * _pivot);

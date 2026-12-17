@@ -1,6 +1,7 @@
 using System.Numerics;
 using static System.MathF;
 using static System.Numerics.Vector3;
+using static System.Numerics.Matrix4x4;
 
 namespace MantisProject;
 
@@ -33,8 +34,7 @@ internal sealed partial class Conservatory
                 Bar(hook, basket with { Y = 6.28f }, .027f, Iron);
                 for (int k = 0; k < 3; k++)
                     Bar(basket + .33f * Radial(k * MathF.Tau / 3), hook, .019f, Bronze);
-                _round.Add(basket, new(.67f, .34f, .67f), Bronze);
-                _round.Add(basket + .13f * UnitY, new(.72f, .069f, .72f), Brass);
+                _urns.Add(basket, One, 0xffffff);
                 Rosette(basket + UnitY * .14f, .75f);
                 for (int k = 0; k < 6; k++)
                 {
@@ -125,6 +125,13 @@ internal sealed partial class Conservatory
         {
             var bloom = p + UnitY * (height + Range(-.24f, .22f)) + Radial(k * 2.4f) * .27f;
             Bar(p, bloom, .026f, 0x518229);
+            if (k != 0)
+            {
+                var face = CreateRotationX(.79f) * CreateRotationY(-Sign(p.X) * (.38f + k * .46f));
+                var size = .97f + .19f * Sin(p.Z + k);
+                _hibiscus.Items.Add(new(CreateScale(size) * face * CreateTranslation(bloom), Vector4.One));
+                continue;
+            }
             for (int j = 0; j < 7; j++)
             {
                 var petal = Radial(j * 2.4f) * (.26f - j * .025f) + UnitY * .19f;
@@ -137,8 +144,6 @@ internal sealed partial class Conservatory
     {
         float size = Range(.27f, .48f);
         _round.Add(p, new(size, .014f, size), 0x589448);
-        if (!flower) return;
-        for (int i = 0; i < 10; i++)
-            Blade(p, Radial(i * 2.4f) * .13f + UnitY * (.069f + .009f * i), .003f, .054f, 0xff9bbc, 2);
+        if (flower) _lotus.Add(p, new(1.14f), 0xffffff, p.Z);
     }
 }

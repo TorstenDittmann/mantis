@@ -1,0 +1,8 @@
+# Cut basalt with a celadon border and a compass rose.
+units("m")
+Base = box(.998,.998,.78,at=(0,0,-.45)) | mat("Ink",color=(.132,.147,.249))
+Lip = box(.988,.988,.102,at=(0,0,-.09)) | bevel(vertical,.081) | mat("Slate",color=(.31,.313,.473))
+Tile = box(.914,.914,.042,at=(0,0,-.021)) | bevel(vertical,.097) | mat("Glaze",color=(.401,.45,.577))
+Cornice = box(.166,.024,.009,rot=(0,0,45),at=(.362,-.362,.003)) | radial(4,r=0) | mat("Jade",color=(.369,.696,.628))
+Medallion = pipe(.139,.112,.011,segs=4,at=(0,0,.004)) | mat("Shadow",color=(.324,.359,.50))
+Star = cyl(.055,.011,segs=4,at=(0,0,.004)) | mat("Light",color=(.498,.538,.643))

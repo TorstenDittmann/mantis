@@ -1,0 +1,15 @@
+{
+  "meshes": {
+    "cherry": "cherry.glb",
+    "garden": "garden.glb",
+    "keeper": "keeper.glb",
+    "key": "key.glb",
+    "lantern": "lantern.glb",
+    "lock": "lock.glb",
+    "moonwell": "moonwell.glb",
+    "path": "path.glb",
+    "post": "post.glb",
+    "terrace": "terrace.glb",
+    "vine": "vine.glb"
+  }
+}

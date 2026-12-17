@@ -1,0 +1,6 @@
+# Three balanced blades rotate about the Y axis in the shot.
+units("mm")
+Blades = extrude2d([(132,-49),(571,-98),(1150,-111),(1417,-94),(1480,-47),(1450,28),(1101,95),(504,84),(139,62)],-28,28)
+  | radial(3,r=0) | rot(90,0,0) | mat("Graphite",color=(0.115,0.13,0.14))
+Tips = extrude2d([(1375,-95),(1451,-92),(1519,-42),(1511,6),(1444,40),(1375,47)],-31,31)
+  | radial(3,r=0) | rot(90,0,0) | mat("Safety yellow",color=(1,0.68,0.10))

@@ -1,0 +1,10 @@
+# The sun is made of rippled opalescent glass. A separate material lets this
+# shell emit light while the brass cage casts shadows.
+units("mm")
+def parallel(r,z) = torus(r,9,segs=40,rings=4) | move(0,0,z)
+def pair(p) = p | radial(2,r=0,axis=x) | rot(0,23,0)
+Sun = sphere(526,segs=44,rings=24) | smooth(angle=30) | color(1,0.723,0.235)
+Equator = pair(parallel(523,63)) | color(1,0.925,0.64)
+Haze = pair(parallel(451,273)) | color(1,0.89,0.531)
+Dawn = pair(parallel(415,324)) | color(1,0.919,0.69)
+Beads = pair(sphere(24,segs=8,rings=4) | radial(12,r=512) | move(0,0,133)) | color(1,0.96,0.742)

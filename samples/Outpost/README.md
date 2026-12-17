@@ -55,4 +55,10 @@ Run a one-tick regression test against the ice count.
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll run --project samples/Outpost --replay chip.json --until 1 --verify --expect ice.removed=1
 ```
 
-[Game.cs](Game.cs) defines the movement, collision checks, objectives, spatial audio and route. [Drifts.cs](Drifts.cs) uses one editable grid for collision, raycasts and visible geometry. The station, cutter and HUD are generated on the first draw. Headless runs skip the rendering work.
+[Game.cs](Game.cs) defines the movement, collision checks, objectives, spatial audio and route. [Drifts.cs](Drifts.cs) uses one editable grid for collision, raycasts and visible geometry. [Station.cs](Station.cs) batches static scenery on first draw. Headless runs skip the rendering work.
+
+## Station art
+
+The [Sculta sources](Art) and their compiled GLBs are original Mantis artwork under the [MIT license](../../LICENSE). Normal builds load the [checked-in meshes](Assets/manifest.json). Use the [Sculta guide](../../docs/sculta.md) to regenerate a model after an edit.
+
+[SceneDetails.cs](SceneDetails.cs) rotates the [gate fans](Art/fan.sculta) and [turbine blades](Art/rotor.sculta) around their local origins. The [cutter](Art/cutter.sculta) has a camera-relative pose and a dial that recharges over five ticks after firing. Inspect the gate at tick 0, the [rescue case](Art/medkit.sculta) at tick 137 and the [helipad](Art/helipad.sculta) at tick 234. The mission and collision checks still use the coordinates in Game.cs.
