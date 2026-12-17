@@ -10,6 +10,14 @@ The checklists track current status. This log preserves what was verified at eac
 
 **Release status.** Development builds only. Fixed-runner timing, physical hardware qualification, candidate release evidence and the release audit remain open. Keep all validation in Mantis. No external game migration is in progress.
 
+## Development SDK 0.4.0-dev.14
+
+The Linux Release build passed 531 tests with Pillow enabled. This update reduces allocations in animation and preserves the IMPORT-01 reference. It adds no new roadmap checkmarks.
+
+- [Reusable model poses](gltf.md#reuse-a-pose-for-animation) update changed subtrees and share one instance buffer across each node's material slots. The [21-frame regression](../tests/pose-smoke.py) matched at every RGB pixel on software Vulkan and WebGL. It measured 80 bytes per changed node, zero for unchanged draws and complete eviction on removal.
+- The [Threshold CPU benchmark](../benchmarks/Mantis.ThresholdBench/Program.cs) compared three warmed 960-tick runs at [391c1f6](https://github.com/TorstenDittmann/mantis/commit/391c1f60d2b94a5fad2b11b3fea2c90c2abacf9f) with three after reusing the pose, droplets, pollen and wave coefficients. Each run counted 38,400 world draws and 188,577,600 submitted triangles. Managed allocation on the game thread fell from 15,271,880 bytes to zero. The benchmark excludes graphics drivers and startup. Shared runner timings remain informational.
+- All 13 native 1280 × 720 frames matched the previous PNG files byte for byte. Reproduce the comparison using the [same capture command](../samples/Threshold#measure-an-animation-loop) in both revisions. The [live film](https://clever-wave-3434.yeet.page/) remains the dev.13 export.
+
 ## Development SDK 0.4.0-dev.13
 
 The Linux Release build passed 524 tests with optional Pillow coverage enabled. Release qualification stays at 46 of 52. Eight of 75 high-end checks have evidence.

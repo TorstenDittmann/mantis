@@ -75,16 +75,17 @@ internal sealed partial class Garden
             LocalLight.Point(new(-1.24f, 2.69f, -4.42f), new(6.91f, 5.49f, 3.54f), 5.14f)
         ]
     };
-    private readonly ModelScene _entrance;
+    private readonly ModelPose _entrance;
     private readonly int _hinge, _fixed;
-    private readonly Dictionary<int, Matrix4x4> _pose = [];
+    private readonly Matrix4x4 _closed;
     private readonly Random _rng = new(1286);
     private float Range(float low, float high) => float.Lerp(low, high, _rng.NextSingle());
 
     public Garden(ModelScene entrance)
     {
-        _entrance = entrance;
+        _entrance = entrance.CreatePose();
         _hinge = entrance.FindNode("LeafPivot");
+        _closed = _entrance.GetLocal(_hinge);
         _scene.Environment = new(Daylight.Sky());
         Surfaces();
         Paving();
@@ -104,14 +105,9 @@ internal sealed partial class Garden
         var camera = new CameraPose(shot.Eye, shot.Aim, Min(1.63f, Max(.866f, 2 * Atan(.63f / aspect))));
         _scene.ViewProjection = camera.ViewProjection(aspect, .04f, 54);
         _scene.Lighting = new(_shadow, new(shot.Eye, 0), new(Sun, 1), default, default);
-        if (shot.Angle == 0)
-            _entrance.AppendTo(_scene);
-        else
-        {
-            // Rotate about the imported hinge in local space. Straps and lock follow the leaf.
-            _pose[_hinge] = CreateRotationY(shot.Angle) * _entrance.Nodes[_hinge].Local;
-            _scene.Batches.AddRange(_entrance.Instantiate(localOverrides: _pose));
-        }
+        // Rotate about the imported hinge in local space. Straps and lock follow the leaf.
+        _entrance.SetLocal(_hinge, CreateRotationY(shot.Angle) * _closed);
+        _entrance.AppendTo(_scene);
         Spray(shot.Phase);
         return _scene;
     }

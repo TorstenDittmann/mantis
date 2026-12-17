@@ -6,7 +6,7 @@ using Mantis.Rendering;
 namespace Mantis.Web;
 
 /// <summary>
-/// Array identity controls residency and vertex revisions control in-place updates.
+/// Array identity controls residency and revisions control in-place updates.
 /// Pointers are pinned for one synchronous call, never kept by JS.
 /// </summary>
 internal sealed partial class WebRenderer
@@ -18,6 +18,7 @@ internal sealed partial class WebRenderer
     private readonly List<ulong> _vertexRevisions = [];
     private readonly Slots<uint[]> _indices = new();
     private readonly Slots<Instance[]> _instances = new();
+    private readonly List<ulong> _instanceRevisions = [];
     private readonly Slots<Vector2[]> _uv1 = new();
     private readonly Slots<ImageKey> _images = new();
     private readonly Slots<SamplerKey> _samplers = new();
@@ -116,8 +117,11 @@ internal sealed partial class WebRenderer
                     SetIndices(indexId, (int)indices, mesh.Indices.Length);
             }
 
-            if (_instances.NeedsUpload(instances, out int instanceId))
+            ulong revision = batch.InstanceRevision;
+            if (_instances.NeedsUpload(instances, out int instanceId) || _instanceRevisions[instanceId] != revision)
             {
+                if (instanceId == _instanceRevisions.Count) _instanceRevisions.Add(revision);
+                else _instanceRevisions[instanceId] = revision;
                 fixed (Instance* data = instances)
                     SetInstances(instanceId, (int)data, instances.Length);
             }

@@ -75,7 +75,7 @@ public sealed partial class SdlHost
                 continue;
             Queue(mesh.Vertices, mesh.VertexRevision);
             Queue(mesh.Indices);
-            Queue(instances);
+            Queue(instances, batch.InstanceRevision);
             if (mesh.Maps is { } maps)
             {
                 Queue(mesh.Uv1!);
