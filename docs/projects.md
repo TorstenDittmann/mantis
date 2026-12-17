@@ -1,8 +1,25 @@
 # Build your own game
 
-Mantis uses a .NET 10 checkout as its SDK during development. You can keep a game's code in its own repository. There is no package feed to configure. Only build trusted C# projects, since a build or run can execute arbitrary project code.
+Install the .NET 10 SDK. Games can live in their own repositories. The Mantis tool includes the project runtime and templates. Only build trusted C# projects, since a build or run can execute arbitrary project code.
 
-## First five minutes
+## Install a packaged build
+
+Place the development package in an empty local directory named `packages`. From a working directory outside the Mantis checkout, install the tool and run a new game.
+
+```sh
+dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-dev.1
+./tools/mantis new Tidepool
+./tools/mantis run --project Tidepool --verify --expect-complete
+./tools/mantis mcp --project Tidepool
+```
+
+Use `tools/mantis.exe` on Windows. The last command starts an MCP server on standard input and output. For the rest of this guide, put the tools directory on your PATH or use the full tool path.
+
+The tool copies its bundled source to a content-specific directory under the game's ignored `obj/mantis` folder. Each project builds its own copy. Deleting generated output is safe between builds. The next `mantis check` restores the SDK. The NuGet cache stays free of build output. An explicit `MANTIS_ROOT` selects a trusted checkout instead. Desktop and web exports still need their .NET runtime packs, and desktop builds restore SDL from NuGet.
+
+To create a package from source, run `dotnet pack src/Mantis.Cli -c Release -o artifacts/packages` in the engine repository. This is a local development package. It has no public feed dependency for Mantis itself.
+
+## Develop against engine source
 
 From the Mantis root, build the command once. This shell function keeps working when you change directories.
 
@@ -22,7 +39,7 @@ mantis play
 The starter is a small boat rescue. Move next to each duckling and press Space. Use V to change cameras. The reference replay wins at tick 210. Only the last command needs desktop graphics.
 
 - `Game.cs` defines the game. `Harbor.cs` builds its scene. Replace both to create a different game.
-- `Game.csproj` references the C# API and embeds the files in `Assets/`. The generated `Mantis.local.props` points your IDE at the current checkout. It is ignored by Git. After cloning a game elsewhere, set `MANTIS_ROOT` to the absolute path of a trusted engine checkout.
+- `Game.csproj` references the C# API and embeds the files in `Assets/`. The generated `Mantis.local.props` points your IDE to the initial SDK. It is ignored by Git. On another machine, use the installed tool or set `MANTIS_ROOT` to a trusted checkout.
 - `mantis` recognizes Game.csproj in the working directory. From another directory use `mantis run --project /path/to/game`. Paths to replays, recordings and exports are relative to the caller. Use `mantis mcp --project /path/to/game` to opt a specific project into the agent server.
 - Generated entry points for headless, desktop and browser are under `obj/mantis/`. The CLI refreshes these files and builds the relevant host when needed. Edit the game source. Changes to generated host files are overwritten.
 

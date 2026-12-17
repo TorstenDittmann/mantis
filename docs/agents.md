@@ -15,6 +15,8 @@ cwd = "/path/to/mantis"
 
 The transport is newline-delimited JSON-RPC over stdio. A client initializes the session and calls `tools/list` to obtain input schemas. The process listens on no network ports. Diagnostics go to stderr. For the built-in puzzle, rebuild and restart the server after changing compiled game code. Stored run IDs remain usable.
 
+The [packaged CLI](projects.md#install-a-packaged-build) can run project tools without an engine checkout. Set the MCP command to the absolute installed executable and set its arguments to `["mcp", "--project", "/absolute/path/to/game"]`.
+
 To install an optional project-local tool, run these commands once. This development package is built locally and the manifest is ignored by Git. Use the DLL while changing source frequently to avoid running a cached package.
 
 ```sh

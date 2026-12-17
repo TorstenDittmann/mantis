@@ -7,7 +7,8 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>mantis</ToolCommandName>
     <PackageId>Mantis.Cli.Local</PackageId>
-    <Version>0.3.0-dev.1</Version>
+    <Version>0.4.0-dev.1</Version>
+    <SdkFolder>tools/$(TargetFramework)/any/sdk</SdkFolder>
     <Description>Create, run, review and export Mantis games.</Description>
   </PropertyGroup>
   <ItemGroup>
@@ -18,5 +19,23 @@
     <EmbeddedResource Include="Review/Assets/*" LogicalName="%(Filename)%(Extension)" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
     <ProjectReference Include="../../samples/Mantis.LockedGate/Mantis.LockedGate.csproj" />
+  </ItemGroup>
+  <!-- Ship the project runtime and host templates without a source checkout,
+       examples, tests, build directories or any user's games. -->
+  <ItemGroup>
+    <None Include="../../LICENSE;../../Directory.Build.props" Pack="true" PackagePath="$(SdkFolder)/" />
+    <None Include="../../src/Mantis.Core/*.cs;../../src/Mantis.Core/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Core/" />
+    <None Include="../../src/Mantis.Game/*.cs;../../src/Mantis.Game/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Game/" />
+    <None Include="../../src/Mantis.Headless/*.cs;../../src/Mantis.Headless/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Headless/" />
+    <None Include="../../src/Mantis.Rendering/*.cs;../../src/Mantis.Rendering/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Rendering/" />
+    <None Include="../../src/Mantis.Sdl/*.cs;../../src/Mantis.Sdl/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Sdl/" />
+    <None Include="../../src/Mantis.Sdl/Shaders/*.spv;../../src/Mantis.Sdl/Shaders/*.metal" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Sdl/Shaders/" />
+    <None Include="../../src/Mantis.Web/WebRenderer.cs" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Web/" />
+    <None Include="../../src/Mantis.Web/wwwroot/*.css;../../src/Mantis.Web/wwwroot/*.js;../../src/Mantis.Web/wwwroot/index.html" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Web/wwwroot/" />
+    <None Include="../../templates/game/*.cs;../../templates/game/Game.csproj;../../templates/game/README.md" Pack="true" PackagePath="$(SdkFolder)/templates/game/" />
+    <None Include="../../templates/game/Assets/manifest.json" Pack="true" PackagePath="$(SdkFolder)/templates/game/Assets/" />
+    <None Include="../../templates/hosts/desktop/*.csproj;../../templates/hosts/desktop/*.cs" Pack="true" PackagePath="$(SdkFolder)/templates/hosts/desktop/" />
+    <None Include="../../templates/hosts/headless/*.csproj;../../templates/hosts/headless/*.cs" Pack="true" PackagePath="$(SdkFolder)/templates/hosts/headless/" />
+    <None Include="../../templates/hosts/web/*.csproj;../../templates/hosts/web/*.cs" Pack="true" PackagePath="$(SdkFolder)/templates/hosts/web/" />
   </ItemGroup>
 </Project>

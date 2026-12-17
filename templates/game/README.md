@@ -3,8 +3,9 @@
 Move with WASD or the arrow keys and press Space next to a duckling to rescue it.
 Use V to switch between 2D and 3D. The scripted route rescues all three in 210 ticks.
 
-Use a .NET 10 SDK and a trusted Mantis checkout. Set MANTIS_ROOT to its absolute
-path on another machine. Mantis.local.props is a local hint for your IDE.
+Use the .NET 10 SDK and the Mantis tool. The installed tool restores its engine
+under obj/mantis. Set MANTIS_ROOT to an absolute checkout path to develop against
+engine source. Mantis.local.props is a local hint for your IDE.
 With the Mantis CLI on your path, run these from this directory.
 
 ```sh

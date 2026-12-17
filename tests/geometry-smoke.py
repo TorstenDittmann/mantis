@@ -42,8 +42,10 @@ def build(folder, web):
   </PropertyGroup>
   <ItemGroup>{refs}</ItemGroup>
 </Project>''')
-    env = dict(os.environ, MantisRoot=str(ROOT), XDG_RUNTIME_DIR=str(folder.parent))
-    subprocess.run(['dotnet', 'publish', '-c', 'Release', '-o', 'dist'], cwd=folder,
+    env = dict(os.environ, XDG_RUNTIME_DIR=str(folder.parent))
+    # Resolve the pinned SDK from the repository, also when the runner has newer SDKs.
+    subprocess.run(['dotnet', 'publish', folder / 'Probe.csproj', '-c', 'Release', '-o', folder / 'dist',
+                    f'-p:MantisRoot={ROOT}', '--nologo', '--tl:off'], cwd=ROOT,
                    check=True, env=env, timeout=240)
     if not web:
         subprocess.run(['dotnet', 'dist/Probe.dll'], cwd=folder, check=True, env=env, timeout=90)

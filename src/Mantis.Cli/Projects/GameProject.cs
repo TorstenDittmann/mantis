@@ -17,7 +17,8 @@ internal sealed class GameProject
         _path = Path.GetFullPath(path);
         if (!File.Exists(Path.Combine(_path, "Game.csproj")))
             throw new ArgumentException($"Expected Game.csproj in '{_path}'.");
-        _root = FindEngine(_path);
+        string source = FindEngine(_path);
+        _root = source == InstalledSdk.Source ? InstalledSdk.Prepare(_path) : source;
     }
 
     private static string FindEngine(string path)
@@ -26,6 +27,7 @@ internal sealed class GameProject
             Directory.Exists(Path.Combine(p, "templates", "hosts"));
         if (Environment.GetEnvironmentVariable("MANTIS_ROOT") is { Length: > 0 } root)
             return Engine(root) ? Path.GetFullPath(root) : throw new ArgumentException("Invalid MANTIS_ROOT.");
+        if (Directory.Exists(InstalledSdk.Source)) return InstalledSdk.Source;
         foreach (string start in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory(), path })
             for (DirectoryInfo? dir = new(start); dir != null; dir = dir.Parent)
                 if (Engine(dir.FullName)) return dir.FullName;
@@ -67,6 +69,8 @@ internal sealed class GameProject
             File.Copy(Path.Combine(source, "Assets", "manifest.json"), Path.Combine(stage, "Assets", "manifest.json"));
             File.WriteAllText(Path.Combine(stage, ".gitignore"), "bin/\nobj/\nartifacts/\nMantis.local.props\n");
             File.Copy(Path.Combine(source, "README.md"), Path.Combine(stage, "README.md"));
+            if (root == InstalledSdk.Source)
+                root = Path.Combine(dir.FullName, Path.GetRelativePath(stage, InstalledSdk.Prepare(stage)));
             new XElement("Project", new XElement("PropertyGroup", new XElement("MantisRoot", root)))
                 .Save(Path.Combine(stage, "Mantis.local.props"));
             Directory.Move(stage, dir.FullName);

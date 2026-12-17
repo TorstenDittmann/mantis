@@ -11,6 +11,15 @@ dotnet test -c Release --no-build
 
 The unit suite compares the locked-gate replay against an independent expected state at every tick. It exercises presentation clocks at 24, 30, 60, 90, 144 and 240 Hz, delayed opening, takeover, reset, invalid recordings, trace validation, MCP, immutable reviews and local geometry updates. The desktop and browser share the verification code in [GateTrace](../samples/Mantis.LockedGate/GateTrace.cs). It checks every recorded input, resulting state and ordered event before seeking. Comparisons can still inspect two historical recordings even when the current game no longer reproduces one.
 
+## Installed SDK
+
+```sh
+dotnet pack src/Mantis.Cli -c Release --no-build -o artifacts/packages
+python3 tests/sdk-smoke.py artifacts/packages --desktop --web
+```
+
+The test installs the tool from an isolated local feed, removes the feed, creates and edits a game in a fresh directory, and checks which engine the game restored. The export flags also check entry points and license files. Omit both flags for the headless workflow.
+
 ## Independent games
 
 ```sh

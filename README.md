@@ -44,6 +44,8 @@ Open [the local arcade](http://127.0.0.1:8080/) to play or watch a replay. Use W
 
 ## Create a game
 
+The [development tool package](docs/projects.md#install-a-packaged-build) includes a project SDK for creating and exporting games outside this repository. If you have the engine checkout, run these commands directly.
+
 ```sh
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll new ../Tidepool
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll run --project ../Tidepool --verify --save first.json

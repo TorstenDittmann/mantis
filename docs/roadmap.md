@@ -50,7 +50,11 @@ Start with a small Mantis-only simulation and a standalone headless authority. E
 
 ## 6. Qualify a release
 
-- Run the [test matrix](testing.md) from clean checkouts. Build and package on Linux, Windows and macOS. Check browser exports under a subpath. Smoke test installed packages without the engine repository.
+**Working today.** The [development package](projects.md#install-a-packaged-build) bundles the project SDK. The installation test creates and edits a game outside the source checkout. Linux also tests both export targets from the installed tool.
+
+**Release checks still needed**
+
+- Run the [test matrix](testing.md) from clean checkouts. Build and package on Linux, Windows and macOS. Check browser exports under a subpath. Repeat package installation and upgrade tests on supported hardware without the engine repository.
 - Publish minimum hardware and supported browser versions. Run native Vulkan and Metal on physical hardware. Record frame time median, p95 and worst frame, peak memory, uploaded bytes, startup and download size at fixed quality. Set and enforce budgets against measured baselines. Software rendering checks correctness only.
 - Version packages, record third-party licenses and checksums, test installation and upgrades, and publish a release candidate with known limitations. Reproduce it from a tag. Resolve release-blocking failures before declaring a stable version.
 

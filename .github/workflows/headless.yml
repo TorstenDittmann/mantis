@@ -22,6 +22,8 @@ jobs:
           dotnet tool install --local --source artifacts/packages Mantis.Cli.Local --prerelease
           unset DISPLAY WAYLAND_DISPLAY
           dotnet tool run mantis run locked-gate --verify --expect-complete
+      - name: Install the tool outside the checkout and export a new game
+        run: python3 tests/sdk-smoke.py artifacts/packages --web --desktop
       - name: Check the tile workload
         run: dotnet run -c Release --no-build --project benchmarks/Mantis.Benchmarks -- --actors 100
       - name: Create and edit a game outside the engine
@@ -47,6 +49,13 @@ jobs:
           dotnet-version: '10.0.x'
       - run: dotnet build -c Release
       - run: dotnet test -c Release --no-build
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install the standalone development tool and edit a project
+        run: |
+          dotnet pack src/Mantis.Cli -c Release --no-build -o artifacts/packages
+          python tests/sdk-smoke.py artifacts/packages
       - name: Verify Outpost without a display
         run: dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll run --project samples/Outpost --verify --expect-complete
       - name: Package the native player
