@@ -6,6 +6,8 @@ The checklists track current status. This log preserves what was verified at eac
 
 ## Current handoff
 
+**0.4.0-beta.2.** This release updates the tool version and installation pins after the annotated-tag fix. The [original test record](beta-record.md) applies only to beta.1. For beta.2 use the ZIP and checksum from the same [GitHub prerelease](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.2).
+
 **REL-07 · Annotated tags.** For v0.4.0-beta.1 the GitHub commits API rejected the short tags/ path with HTTP 422. Checking the full refs/tags/ path resolved the expected merge commit bb0f7bf. The [release job](../.github/workflows/release.yml) and [simulation](../tests/release.py) now use the full reference. Never move the original tag to change its workflow.
 
 **REL-07 · Release automation.** The [release workflow](../.github/workflows/release.yml) reuses the headless and visual checks. Manual runs and PRs changing release.yml rehearse the handoff. A new matching version tag publishes the tested ZIP and checksum to GitHub Releases. See the [release guide](releases.md). Local tests covered tag matching, stable and prerelease arguments, moved tags, duplicate releases and corruption. Repackaging the original beta rebuild reproduced the [recorded ZIP](beta-record.md) byte for byte. No public tag was created for this change. REL-07 still needs a real tagged candidate and rebuild evidence.
