@@ -1,0 +1,133 @@
+using System.Text.Json;
+using Mantis.Game;
+using Mantis.Rendering;
+
+namespace Mantis.Cli;
+
+internal sealed partial class AssetPrep
+{
+    private const string MeshFilter = "mantis.mesh/1";
+    private sealed record MeshRecipe(float[] Lod, bool Collision);
+
+    private static SortedDictionary<string, string> ReadMeshes(JsonElement recipe, out Dictionary<string, MeshRecipe> settings)
+    {
+        var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        settings = new(StringComparer.Ordinal);
+        if (!recipe.TryGetProperty("meshes", out var section)) return files;
+        if (section.ValueKind != JsonValueKind.Object) throw Error("Expected an object in 'meshes'.");
+        foreach (var entry in section.EnumerateObject().OrderBy(e => e.Name, StringComparer.Ordinal))
+        {
+            var value = entry.Value;
+            string path = "meshes." + entry.Name;
+            if (value.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var key in value.EnumerateObject())
+                    if (key.Name is not ("source" or "lod" or "collision"))
+                        throw Error($"Unknown setting '{path}.{key.Name}'.");
+                bool collision = false;
+                if (value.TryGetProperty("collision", out var flag))
+                {
+                    if (flag.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                        throw Error($"Expected true or false for '{path}.collision'.");
+                    collision = flag.GetBoolean();
+                }
+                List<float> lod = [];
+                if (value.TryGetProperty("lod", out var array))
+                {
+                    if (array.ValueKind != JsonValueKind.Array || array.GetArrayLength() >= MeshDetailSet.MaxLevels)
+                        throw Error($"Expected up to {MeshDetailSet.MaxLevels - 1} ratios in '{path}.lod'.");
+                    foreach (var item in array.EnumerateArray())
+                    {
+                        if (item.ValueKind != JsonValueKind.Number || !item.TryGetSingle(out float ratio) ||
+                            !(ratio > 0 && ratio < (lod.Count == 0 ? 1 : lod[^1])))
+                            throw Error($"Expected strictly decreasing ratios between 0 and 1 in '{path}.lod'.");
+                        lod.Add(ratio);
+                    }
+                }
+                if (!value.TryGetProperty("source", out value)) throw Error($"Missing '{path}.source'.");
+                settings.Add(entry.Name, new(lod.ToArray(), collision));
+            }
+            files.Add(entry.Name, Value(path, value));
+        }
+        return files;
+    }
+
+    private Dictionary<string, string> BakeMeshes(SortedDictionary<string, string> meshes,
+        Dictionary<string, MeshRecipe> settings, Metadata? old, List<string> bakes, CancellationToken token)
+    {
+        var paths = new Dictionary<string, string>();
+        int remaining = MeshDetailSet.MaxBytes;
+        foreach (var (id, source) in meshes)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!settings.TryGetValue(id, out var recipe))
+            {
+                paths.Add(id, CopyFile(source));
+                continue;
+            }
+            string hash = Digest(Encode(new
+            {
+                MeshFilter, source = _dependencies[source].Sha256,
+                extension = Path.GetExtension(source).ToLowerInvariant(), recipe
+            }));
+            string name = $"Prepared/{hash}.mlod";
+            paths.Add(id, name);
+            if (_outputs.ContainsKey(name)) continue;
+            _sources.Add(name, source);
+            if (old?.Files.ContainsKey(name) == true)
+            {
+                _outputs[name] = ReadSmall(SafePath(_assets, name), remaining);
+            }
+            else
+            {
+                try
+                {
+                    // Use the same flat import path and validation as a raw asset.
+                    var single = new Dictionary<string, string> { [id] = source };
+                    using var manifest = new MemoryStream(Encode(new { meshes = single }), false);
+                    var model = Assets.Load(manifest, path => new MemoryStream(_inputs[path], false)).Mesh(id);
+                    var details = PrepareMesh(model, recipe, token);
+                    if (details.EncodedSize > remaining) throw new InvalidDataException("Prepared meshes exceed 128 MiB.");
+                    byte[] bytes = new byte[details.EncodedSize];
+                    using var output = new MemoryStream(bytes);
+                    details.Write(output);
+                    _outputs[name] = bytes;
+                    bakes.Add(id);
+                }
+                catch (Exception e) when (e is InvalidDataException or ArgumentException)
+                {
+                    throw Error($"Mesh '{id}' in Art/{source}. {e.Message.Replace("Assets/" + source, "Art/" + source, StringComparison.Ordinal)}");
+                }
+            }
+            remaining -= _outputs[name].Length;
+        }
+        return paths;
+    }
+
+    private static MeshDetailSet PrepareMesh(Mesh original, MeshRecipe recipe, CancellationToken token)
+    {
+        int triangles = original.Indices.Length / 3;
+        if (triangles is < 1 or > MeshReducer.MaxTriangles || original.Vertices.Length > MeshReducer.MaxVertices)
+            throw new InvalidDataException("Expected 1–250000 triangles and at most 750000 vertices.");
+        var collider = recipe.Collision ? MeshCollider.Build(original, token) : null;
+        var levels = new List<MeshLevel> { Frame(original) };
+        var current = original;
+        foreach (float ratio in recipe.Lod)
+        {
+            // Keep the unsplit topology between reductions. Tangent splits must never create
+            // extra open edges for the next pass or change the collider's triangle IDs.
+            int target = Math.Max(1, (int)MathF.Round(triangles * ratio));
+            var next = MeshReducer.Simplify(current, target, token);
+            if (next.Indices.Length >= current.Indices.Length) continue;
+            levels.Add(Frame(next));
+            current = next;
+        }
+        return new(levels, collider);
+
+        MeshLevel Frame(Mesh mesh)
+        {
+            var (framed, tangents) = MeshTangents.Generate(mesh, 0, token);
+            return new(framed, tangents);
+        }
+    }
+}

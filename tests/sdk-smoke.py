@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "Mantis.Cli.Local"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("packages", type=Path, nargs="?", default=ROOT / "artifacts/packages")
-parser.add_argument("--version", default="0.4.0-dev.17")
+parser.add_argument("--version", default="0.4.0-dev.18")
 parser.add_argument("--web", action="store_true", help="also publish and check the WebAssembly bundle")
 parser.add_argument("--desktop", action="store_true", help="also publish and check the native bundle")
 options = parser.parse_args()
@@ -64,6 +64,8 @@ with tempfile.TemporaryDirectory(prefix="mantis-sdk-") as folder:
     for required in ("Mantis.Game/Assets.cs", "Mantis.Game/Assets.Scene.cs",
                      "Mantis.Game/Assets.SceneMaterials.cs", "Mantis.Game/ModelScene.cs", "Mantis.Game/ModelPose.cs",
                      "Mantis.Rendering/DynamicInstances.cs", "Mantis.Rendering/SurfaceMaps.cs", "Mantis.Rendering/EnvironmentMap.cs", "Mantis.Rendering/LocalLight.cs", "Mantis.Game/Prefab.cs", "Mantis.Game/Assets.Prefabs.cs",
+                     "Mantis.Rendering/MeshDetailSet.cs", "Mantis.Rendering/MeshTangents.cs",
+                     "Mantis.Rendering/MeshCollider.cs", "Mantis.Rendering/LodGroup.cs",
                      "Mantis.Rendering/GeometryAudit.cs", "Mantis.Headless/GeometryCommand.cs",
                      "Mantis.Rendering/PbrAtlas.cs", "Mantis.Rendering/PbrMaterial.cs",
                      "Mantis.Rendering/RenderGraph.cs", "Mantis.Sdl/FrameTargets.cs", "Mantis.Sdl/MaterialImages.cs",
@@ -104,6 +106,8 @@ with tempfile.TemporaryDirectory(prefix="mantis-sdk-") as folder:
     for required in ("Mantis.Game/Assets.cs", "Mantis.Game/Assets.Scene.cs",
                      "Mantis.Game/Assets.SceneMaterials.cs", "Mantis.Game/ModelScene.cs", "Mantis.Game/ModelPose.cs",
                      "Mantis.Rendering/DynamicInstances.cs", "Mantis.Rendering/SurfaceMaps.cs", "Mantis.Rendering/EnvironmentMap.cs", "Mantis.Rendering/LocalLight.cs", "Mantis.Game/Prefab.cs", "Mantis.Game/Assets.Prefabs.cs",
+                     "Mantis.Rendering/MeshDetailSet.cs", "Mantis.Rendering/MeshTangents.cs",
+                     "Mantis.Rendering/MeshCollider.cs", "Mantis.Rendering/LodGroup.cs",
                      "Mantis.Rendering/GeometryAudit.cs", "Mantis.Headless/GeometryCommand.cs",
                      "Mantis.Rendering/PbrAtlas.cs", "Mantis.Rendering/PbrMaterial.cs",
                      "Mantis.Rendering/RenderGraph.cs", "Mantis.Sdl/FrameTargets.cs", "Mantis.Sdl/MaterialImages.cs",

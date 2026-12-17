@@ -69,7 +69,7 @@ internal sealed partial class AssetPrep(string project)
             throw Error("Expected integer padding from 0 to 8.");
         var sprites = Entries("sprites");
         var materials = Entries("materials");
-        var meshes = Entries("meshes");
+        var meshes = ReadMeshes(spec, out var settings);
         var rigs = Entries("rigs");
         var prefabs = Entries("prefabs");
         var scenes = Entries("scenes");
@@ -91,6 +91,7 @@ internal sealed partial class AssetPrep(string project)
 
         string key = Digest(Encode(new { Format, target, ToolVersion, padding, sprites, materials, meshes, rigs, license, dependencies = _dependencies }));
         // Include the ID mapping and filter settings even when source bytes stay the same.
+        if (settings.Count != 0) key = Digest(Encode(new { key, MeshFilter, settings }));
         if (prefabs.Count != 0) key = Digest(Encode(new { key, prefabs }));
         if (environments.Count != 0)
             key = Digest(Encode(new { key, EnvironmentFilter, environments }));
@@ -104,6 +105,7 @@ internal sealed partial class AssetPrep(string project)
         bool reuse = sprites.Count > 0 && textureKey == compatible?.TextureKey;
         Sheet? sheet = old?.Atlas;
         var bakes = new List<string>();
+        var meshesBaked = new List<string>();
         var files = old?.Files;
         if (!cached)
         {
@@ -117,7 +119,7 @@ internal sealed partial class AssetPrep(string project)
                 manifest.Add("sprites", sheet.Sprites.ToDictionary(s => s.Key, s => s.Value.Rect));
             }
             if (materials.Count > 0) manifest.Add("materials", materials);
-            if (meshes.Count > 0) manifest.Add("meshes", CopyFiles(meshes));
+            if (meshes.Count > 0) manifest.Add("meshes", BakeMeshes(meshes, settings, compatible, meshesBaked, token));
             if (rigs.Count > 0) manifest.Add("rigs", CopyFiles(rigs));
             if (prefabs.Count > 0) manifest.Add("prefabs", CopyFiles(prefabs));
             if (scenes.Count > 0)
@@ -162,7 +164,7 @@ internal sealed partial class AssetPrep(string project)
             fingerprint = key, cached, atlasReused = reuse,
             manifest = "Assets/" + Manifest, metadata = "Assets/" + Report,
             atlas = sheet == null ? null : new { path = "Assets/" + Texture, sheet.Width, sheet.Height, padding },
-            sprites = sprites.Count, materials = materials.Count, meshes = meshes.Count, rigs = rigs.Count, prefabs = prefabs.Count,
+            sprites = sprites.Count, materials = materials.Count, meshes = meshes.Count, meshesBaked, rigs = rigs.Count, prefabs = prefabs.Count,
             scenes = scenes.Count, scenesPacked = packed,
             environments = environments.Count, environmentsBaked = bakes,
             changed = _dependencies.Keys.Union(old?.Dependencies.Keys.AsEnumerable() ?? [])
@@ -204,12 +206,17 @@ internal sealed partial class AssetPrep(string project)
         var paths = new Dictionary<string, string>();
         foreach (var (id, path) in files)
         {
-            string name = $"Prepared/{_dependencies[path].Sha256}{Path.GetExtension(path).ToLowerInvariant()}";
-            _outputs[name] = _inputs[path];
-            _sources.TryAdd(name, path);
-            paths.Add(id, name);
+            paths.Add(id, CopyFile(path));
         }
         return paths;
+    }
+
+    private string CopyFile(string path)
+    {
+        string name = $"Prepared/{_dependencies[path].Sha256}{Path.GetExtension(path).ToLowerInvariant()}";
+        _outputs[name] = _inputs[path];
+        _sources.TryAdd(name, path);
+        return name;
     }
 
     private static InvalidDataException Error(string message) => new($"{RecipePath} — {message}");
