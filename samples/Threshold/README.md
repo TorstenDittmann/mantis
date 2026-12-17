@@ -1,10 +1,10 @@
 # Threshold
 
-[Watch the film](https://clever-wave-3434.yeet.page/) · [Doorway](https://clever-wave-3434.yeet.page/?tick=0) · [Fountain](https://clever-wave-3434.yeet.page/?tick=480) · [Brass handle](https://clever-wave-3434.yeet.page/?tick=800) · [Import guide](../../docs/gltf.md)
+[Watch the film](https://learned-dog-9eee.yeet.page/threshold-dae13d7343c2/index.html) · [Doorway](https://learned-dog-9eee.yeet.page/threshold-dae13d7343c2/index.html?tick=0) · [Fountain](https://learned-dog-9eee.yeet.page/threshold-dae13d7343c2/index.html?tick=480) · [Brass handle](https://learned-dog-9eee.yeet.page/threshold-dae13d7343c2/index.html?tick=800) · [Import guide](../../docs/gltf.md)
 
-[![Painted oak door under a limestone arch and flowering vines](../../docs/threshold.jpg)](https://clever-wave-3434.yeet.page/)
+[![Painted oak door under a limestone arch and flowering vines](../../docs/threshold.jpg)](https://learned-dog-9eee.yeet.page/threshold-dae13d7343c2/index.html)
 
-The camera follows a 16-second path from the street into a fountain garden and back. The oak door swings around the hinge authored in Blender. The leaf, brass handle and straps move together. The arch and glass remain fixed. The film loops automatically without controls.
+The camera follows a 16-second path from the street into a fountain garden and back. The oak door swings around the hinge authored in Blender. The leaf, brass handle, straps and new Sculta inlay move together. A bronze kingfisher crowns the fountain at tick 480. The arch and glass remain fixed. The film loops automatically without controls.
 
 ## Reproduce the film
 
@@ -20,7 +20,7 @@ mantis export web --project samples/Threshold --out artifacts/threshold
 python3 -B tests/threshold-smoke.py artifacts/threshold
 ```
 
-The first four commands work on a CPU without SDL or a window. The last check needs the [browser test dependencies](../../docs/testing.md). Use `python3 -B tests/threshold-smoke.py --url https://clever-wave-3434.yeet.page/` to compare the hosted film to the checkout. The door opens fully at tick 219, closes at 888 and the camera returns at 960.
+The first four commands work on a CPU without SDL or a window. The last check needs the [browser test dependencies](../../docs/testing.md). The door opens fully at tick 219, closes at 888 and the camera returns at 960.
 
 ## Inspect the scene
 
@@ -29,9 +29,23 @@ The first four commands work on a CPU without SDL or a window. The last check ne
 - [courtyard.glb](Assets/courtyard.glb) contains ten nodes, six meshes, 13 unique primitives and eight materials. Three straps reference one mesh. The 17 submissions draw 19,623 triangles. The five 256 × 256 images include repeating wood on UV0 and a clamped linear roughness texture on UV1. The fanlight is double-sided blended glass.
 - The asset uses metres with +Y up and the front facing +Z. Closed bounds are (−1.750, 0, −0.318) to (1.750, 3.680, 0.252). The root sits on the floor at the wall center. The leaf clears the stone by 6 mm.
 
+## Rebuild the Sculta models
+
+The eight [Sculta-Pipe sources](Art/) export to individual GLBs in [Assets](Assets/). The player uses the checked-in meshes directly. To change them, install the [pinned compiler](../../docs/sculta.md) and run the following from the repository root.
+
+```sh
+python3 tools/sample_models.py --project Threshold --write
+mantis check --project samples/Threshold
+mantis audit --project samples/Threshold --tick 480
+```
+
+- [Filigree](Art/filigree.sculta) uses closed-door coordinates. Each frame multiplies the inverse rest transform by the current hinge transform to place the inlay. The [hood mould and fanlight](Art/archivolt.sculta) stay fixed.
+- The [amphora](Art/amphora.sculta), [window trough](Art/flowerbox.sculta), [lantern](Art/lantern.sculta) and [colonnette](Art/colonnette.sculta) share geometry between repeated placements.
+- The [basin](Art/basin.sculta) has eight spouts spaced 45 degrees apart. Keep their angle, radius and height aligned with `Jet` in [Fountain.cs](Fountain.cs). The [kingfisher](Art/kingfisher.sculta) sits on the top cap at 1.55 m.
+
 ## Measure an animation loop
 
-The [pose API](../../docs/gltf.md#reuse-a-pose-for-animation) updates only the world matrices affected by a local change. The ten moving material slots use five instance buffers. The fountain retains its particle arrays, precomputes static wave coefficients and skips updates when drawing the same simulation tick twice.
+The [pose API](../../docs/gltf.md#reuse-a-pose-for-animation) updates only the world matrices affected by a local change. The ten moving material slots of the Blender doorway use five instance buffers. A sixth buffer carries the inlay. The fountain retains its particle arrays, precomputes static wave coefficients and skips updates when drawing the same simulation tick twice.
 
 ```sh
 dotnet run -c Release --project benchmarks/Mantis.ThresholdBench -- --check

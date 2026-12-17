@@ -20,12 +20,22 @@ internal sealed partial class Library
             bool border = u is > 1.21f and < 1.27f or > 1.07f and < 1.11f;
             int color = border ? Gold : u < 1.3f ? 0x80263c :
                 (int)(u / .78f) % 2 == (int)((z - Back) / .78f) % 2 ? 0x65727c : 0x43485b;
-            float diamond = Abs((z - Back) % 1.3f - .65f) + u;
-            if (diamond is > .57f and < .61f or > .95f and < .98f or < .135f) color = 0xc18852;
             if (u > 1.3f && (u % .78f < .018f || (z - Back) % .78f < .018f)) color = 0x272334;
             float baseDistance = Max(0, Max(u - 2.68f, z + 3.92f));
             float contact = 1 - .995f * Exp(-6.8f * baseDistance);
-            var c = Ink(color, contact * (.86f + .24f * random.NextSingle()));
+            var pigment = Ink(color);
+            if (u < 1.05f)
+            {
+                float v = Abs((z - Back) % 1.3f - .65f);
+                float diamond = u + v;
+                float distance = Min(Abs(diamond - .581f), Abs(diamond - .971f));
+                float star = Min(u + .25f * v, v + .25f * u);
+                float thread = Math.Clamp((.044f - distance) * 27, 0, 1);
+                if (diamond < .38f)
+                    thread = Max(thread, Math.Clamp((.151f - star) * 24, 0, 1));
+                pigment = Vector4.Lerp(pigment, Ink(0xda9855), thread);
+            }
+            var c = pigment * (contact * (.86f + .24f * random.NextSingle()));
             int index = j * width + i;
             Write(tile, index, new(c.X, c.Y, c.Z));
 

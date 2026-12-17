@@ -1,0 +1,3 @@
+# Common unit mesh for the instance benchmark. A narrow bevel catches the sun.
+units("m")
+Ashlar = box(1,1,1) | bevel(all,0.035) | mat("Lime",color=(1,1,1),roughness=0.93)

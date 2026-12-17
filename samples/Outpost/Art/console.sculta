@@ -1,0 +1,8 @@
+# A chamfered gate reader, just outboard of the illuminated rails.
+def iron(s) = s | mat("Powder coat",color=(.082,.156,.207))
+def steel(s) = s | mat("Alloy",color=(.59,.71,.754),metallic=.72)
+Casing = steel(box(.525,.248,.885) | bevel(all,.058))
+Gasket = iron(box(.475,.171,.812,at=(0,-.094,0)) | bevel(all,.053))
+Display = box(.381,.084,.364,at=(0,-.161,.124)) | bevel(all,.038) | mat("Glass",color=(.071,.413,.47))
+Keypads = steel(box(.076,.042,.049,at=(-.138,-.184,-.149)) | array(4,(.092,0,0)) | array(3,(0,0,-.079)))
+Hood = box(.542,.369,.089,at=(0,-.055,.419)) | bevel(all,.035) | mat("Orange",color=(1,.364,.114))

@@ -1,0 +1,22 @@
+# Field radio. Fit the loaded whip to the existing antenna at (-193,66,434).
+units("mm")
+def brass(p) = p | mat("Brass",color=(0.85,0.62,0.30),metallic=0.63)
+def steel(p) = p | mat("Gunmetal",color=(0.16,0.21,0.22),metallic=0.45)
+def aerial(p) = p | move(-193,66,0)
+Clamp = brass(aerial(cyl(13,39,segs=10,z0=409)))
+Insulator = aerial(cyl(17,75,segs=10,z0=438)) | color(0.86,0.79,0.63)
+Fins = steel(aerial(cyl(23,8,segs=10,z0=449) | array(4,(0,0,17))))
+Rod = steel(aerial(cone(8,4,492,segs=8,z0=510)))
+Sleeve = brass(aerial(cyl(11,32,segs=8,z0=506)))
+Tip = aerial(sphere(14,segs=8,rings=5,at=(0,0,998))) | color(0.89,0.27,0.11)
+
+# Closed-back headphones hang from a brass hook over the receiver.
+Hook = brass(box(61,29,33) | bevel(all,7) | move(92,48,192))
+Rest = steel(box(22,17,151,at=(92,51,257)))
+def hanging(p) = p | cut(box(201,110,80,at=(0,-56,0))) | rot(90,0,0) | move(92,46,254)
+Band = steel(hanging(pipe(85,73,31,segs=18)))
+Cushion = hanging(pipe(89,77,40,segs=18)) | color(0.40,0.24,0.15)
+Forks = steel(box(15,24,72,at=(17,46,233)) | array(2,(150,0,0)))
+Earcups = steel(cyl(43,38,segs=12,axis=x,at=(17,46,226)) | array(2,(150,0,0)))
+Trims = brass(cyl(36,44,segs=12,axis=x,at=(17,46,226)) | array(2,(150,0,0)))
+Leather = cyl(28,52,segs=12,axis=x,at=(17,46,226)) | array(2,(150,0,0)) | color(0.26,0.16,0.11)

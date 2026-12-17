@@ -1,1 +1,16 @@
-{}
+{
+  "meshes": {
+    "binding": "binding.glb",
+    "dais": "dais.glb",
+    "gallery": "gallery.glb",
+    "lancet": "lancet.glb",
+    "lantern": "lantern.glb",
+    "lectern": "lectern.glb",
+    "pier": "pier.glb",
+    "pilaster": "pilaster.glb",
+    "readingTable": "readingTable.glb",
+    "standard": "standard.glb",
+    "tracery": "tracery.glb",
+    "vault": "vault.glb"
+  }
+}

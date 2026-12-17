@@ -1,8 +1,23 @@
 # The breach
 
-This sample tests a local geometry edit in a growing 3D world. It uses original scenery made from one instanced cube. No external game assets are required.
+Break through Sunward Keep and follow one geometry edit from the collision grid to the GPU. Two towers, arched posterns and a sun medallion frame a wall of individually removable stones. Press `Space` or `B` in the desktop player to open it, then `R` to restore it.
 
-Construct a `BreachScene(scale)` with an integer from 1 through 8. Each step adds one ring of 18 m square forest chunks around the same central gatehouse. The camera keeps a 66 m far plane. At larger scales more chunks fall outside the view and require no draw calls.
+Run the built-in scene from a source checkout using the [local CLI](../../docs/maintainers.md).
+
+```sh
+dotnet build src/Mantis.Cli -c Release
+cli=src/Mantis.Cli/bin/Release/net10.0/mantis.dll
+dotnet "$cli" play breach
+dotnet "$cli" capture breach --out intact.png
+dotnet "$cli" capture breach --breached --out open.png
+dotnet "$cli" benchmark breach --scale 2 --frames 60
+```
+
+![Sunward Keep after breaking the wall](../../docs/breach.png)
+
+## Inspect a breach
+
+Construct a `BreachScene(scale)` with an integer from 1 through 8. Each step adds one ring of 18 m square forest chunks around the same gatehouse. The camera keeps a 66 m far plane. At larger scales more chunks fall outside the view and require no draw calls.
 
 | Scale | Grid | Total chunks |
 | ---: | ---: | ---: |
@@ -10,8 +25,12 @@ Construct a `BreachScene(scale)` with an integer from 1 through 8. Each step add
 | 2 | 5 × 5 | 25 |
 | 4 | 9 × 9 | 81 |
 
-`Draw(aspect, yaw)` returns a reusable scene with one batch per visible chunk. Yaw is a camera offset in radians. Submit the scene before the next draw, or copy the batch list to keep a record. `VisibleChunks` and `VisibleInstances` describe the last draw. `TotalChunks` and `TotalInstances` include the culled forest.
+`Draw(aspect, yaw)` returns a reusable scene. Each visible chunk gets a batch of blocks. The center chunk also draws the permanent architecture in one static batch. Yaw is a camera offset in radians. Submit the scene before the next draw, or copy the batch list to keep a record. `VisibleChunks` and `VisibleInstances` describe the last draw. `TotalChunks` and `TotalInstances` include the culled forest.
 
-`Breach()` opens the wall and replaces the central chunk's instance array. Every other chunk retains its array and all batches share the same mesh. Both the stone layout and the collision queries use the same occupancy rule. `IsBlocked(x, y)` samples the central wall in metres from its bottom center. `CanCross` checks the clearance for a 0.8 m wide, 1.8 m tall player. This sample models collision at the wall only.
+`Breach()` replaces only the central chunk's block array. Both the stone layout and collision use the [same occupancy rule](Wall.cs). `IsBlocked(x, y)` samples the central wall in metres from its bottom center. `CanCross` checks clearance for a 0.8 m wide, 1.8 m tall player. The sample models collision at the wall only.
 
-`RebuiltChunks` and `LastUploadBytes` describe the last edit. A second breach is a no-op and sets both counters to zero. The byte count covers the new instance payload. To measure actual GPU transfers, render once before the breach, apply the edit, then draw again without moving the camera. The native benchmark reports the transferred bytes separately.
+`RebuiltChunks` and `LastUploadBytes` describe the last edit. A second breach sets both counters to zero. The byte count covers the new instance payload. To measure GPU transfers, render once before the breach, apply the edit, then draw again without moving the camera. The native benchmark reports the transferred bytes separately.
+
+## Change the scenery
+
+The original [gatehouse](Art/gatehouse.sculta) and [beveled stone](Art/ashlar.sculta) use [Sculta-Pipe](../../docs/sculta.md). Their checked-in GLBs are embedded at build time. Replace the turrets, ivy or standards in the gatehouse model and keep its central opening clear. Edit [Ruins.cs](Ruins.cs) to change the block layout, embedded hardware and fallen stones. Both meshes remain resident across a breach.

@@ -1,1 +1,6 @@
-{}
+{
+  "scenes": {
+    "socket": "socket.glb",
+    "regulator": "regulator.glb"
+  }
+}

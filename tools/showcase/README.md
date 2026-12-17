@@ -1,5 +1,7 @@
 # Mantis Arcade
 
+[Play all three games](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/index.html)
+
 The arcade bundles Breakwater, Starfall and The Locked Gate as independent browser games. It uses the screenshots in `docs/` and the same web exports as the CLI.
 
 From the repository root, use Python 3 and the .NET 10 SDK.

@@ -57,6 +57,13 @@ internal sealed class Shapes
         group.Items.Add(new(model * Transform, color));
     }
 
+    // The glass stays on the emissive surface while the metalwork takes the sun shadow.
+    public void Lantern(Mesh frame, float x, float y, float z)
+    {
+        Box(x, y, z, .231f, .355f, .231f, 0xffbf63, material: (int)Surface.Emissive);
+        Add(frame, CreateTranslation(x, y, z));
+    }
+
     public void Clear()
     {
         foreach (var group in _groups.Values) group.Items.Clear();

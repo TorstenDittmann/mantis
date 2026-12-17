@@ -18,18 +18,35 @@ internal sealed partial class Library
             float border = Min(Min(i, 255 - i), Min(y, 255 - y));
             float gutter = Min(1, .5f + Abs(x - 256) / 58f);
             var ink = new Vector3(.96f, .91f, .78f) * gutter;
-            if (border is > 7 and < 11 or > 15 and < 17) ink = new(.68f, .23f, .007f);
+            if (border is > 6 and < 14) ink = new(.71f, .249f, .003f);
+            if (border is > 14 and < 20) ink = new(.012f, .053f, .175f);
+            if (border < 21 && (i + y + 1) % 17 < 5) ink = new(1, .51f, .013f);
             if (y is > 28 and < 228 && i is > 27 and < 228)
             {
-                int length = 213 + (y / 14 * 37 + x / 256 * 17) % 30;
-                if (y % 14 < 4 && i < length && (i + y / 14) % 31 > 3)
-                    ink = y < 42 ? new(.28f, .003f, .005f) : new(.021f, .01f, .009f);
+                int line = (y - 28) / 18;
+                int length = 186 + (line * 37 + x / 256 * 17) % 44;
+                int pen = (y - 28) % 18 + (i * 7 % 5) - 2;
+                if (pen is > 0 and < 7 && i < length && (i + line * 59) % 36 > 5)
+                    ink = line is 0 or 7 ? new(.34f, .003f, .005f) : new(.021f, .01f, .009f);
                 if (x < 79 && y < 94)
                 {
                     ink = new(.37f, .002f, .005f);
                     if (i is > 42 and < 48 or > 62 and < 68 || y < 36 || Abs(y - 56) < 3)
                         ink = new(1, .52f, .024f);
                 }
+            }
+            // A miniature of the rose on the facing page.
+            if (x >= 256 && i is > 39 and < 218 && y is > 44 and < 192)
+            {
+                float u = i - 128, v = (y - 118) * 1.16f;
+                float d = Sqrt(u * u + v * v);
+                float a = Atan2(v, u);
+                if (d < 81) ink = new(.639f, .209f, .003f);
+                if (d < 74) ink = new(.006f, .037f, .274f);
+                if (d < 58 && Cos(8 * a) < 0) ink = new(.39f, .005f, .009f);
+                if (d is > 58 and < 61 || d < 23 + 33 * Pow(Abs(Cos(a * 4)), 5))
+                    ink = new(1, .556f, .029f);
+                if (d is > 15 and < 19) ink = new(.324f, .041f, .004f);
             }
             Write(light, y * 512 + x, ink * (.86f + .14f * r.NextSingle()));
         }
@@ -39,18 +56,7 @@ internal sealed partial class Library
     private void Lectern(Vector4 region)
     {
         var desk = new Vector3(0, 1.81f, -5.75f);
-        Block(_round, desk - .53f * Y, new(.46f, 1.07f, .46f), Oak);
-        Block(_gilt, desk - .88f * Y, new(.78f, .18f, .78f), Gold);
-        Block(_gilt, desk - .27f * Y, new(.71f, .21f, .71f), Gold);
-        for (int i = -2; i <= 2; i++)
-        {
-            var offset = .23f * (X * Sin(i * .54f) + Z * Cos(i * .54f));
-            Block(_gilt, desk + offset - .58f * Y, new(.036f, .48f, .036f), Gold);
-        }
-        Block(_wood, desk, new(2.04f, .2f, 1.12f), Oak, 3);
-        Block(_brass, desk - .087f * Y, new(2.061f, .052f, 1.14f), Gold);
-        Block(_wood, desk + .245f * Y - .14f * Z, new(1.38f, .36f, .62f), Oak);
-        Block(_wood, desk + .402f * Y - .37f * Z, new(1.45f, .643f, .21f), Oak);
+        Place(_lectern, desk, light: 2.24f);
 
         var spine = desk + .233f * Y + .47f * Z;
         var slope = .69f * Y - .83f * Z;
@@ -76,6 +82,12 @@ internal sealed partial class Library
                 Beam(_brass, q - .11f * Y, p - .11f * Y, .027f, Gold, .12f);
             }
             Beam(_brass, spine + edge, spine + edge + slope, .047f, Gold);
+            // Raised leather spine and clasps hold each cover against the angled board.
+            var catchPoint = desk + .848f * side * X + .096f * Y + .47f * Z;
+            Beam(_brass, catchPoint, spine + edge - .055f * Y, .049f, Gold);
+            Beam(_wood, catchPoint, spine + .057f * side * X - .11f * Y, .062f, Oak);
+            Beam(_brass, catchPoint + .022f * Z, spine + .057f * side * X - .11f * Y + .022f * Z,
+                .031f, Gold);
             Beam(_wood, spine + edge - .06f * Y, spine + edge + slope - .06f * Y, .08f, Oak);
             foreach (var end in new[] { Vector3.Zero, slope })
             {
@@ -83,8 +95,6 @@ internal sealed partial class Library
                 Beam(_brass, spine + edge + end + .14f * inset, spine + .86f * edge + end, .064f, Gold);
             }
         }
-        Block(_wood, desk - .15f * Y + .59f * Z, new(.17f, .61f, .023f), 0xb62038, 2);
-        Block(_brass, desk - .402f * Y + .595f * Z, new(.18f, .031f, .028f), Gold);
         var book = new Mesh(leaves.ToArray(), triangles.ToArray())
         {
             Material = new(new(.12f, .064f, .01f, 1), 0, .88f, new(1.82f, 1.1f, .57f), Region: region)

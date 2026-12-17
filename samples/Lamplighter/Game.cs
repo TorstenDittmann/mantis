@@ -68,7 +68,7 @@ internal readonly record struct Shot(Vector3 Eye, Vector3 Lamp, float Swing, flo
         var lamp = Hook + new Vector3((float)(reach * Math.Cos(Bearing)), (float)(-Arm * Math.Cos(swing)),
             (float)(-reach * Math.Sin(Bearing)));
         var eye = new Vector3((float)(.3 + 1.28 * Math.Sin(a)), (float)(1.91 - .48 * Math.Cos(a)),
-            (float)(4.96 + .51 * Math.Cos(a)));
+            (float)(4.78 + .31 * Math.Cos(a)));
         float Fade(int start, int end)
         {
             float u = Math.Clamp((t - start) / (float)(end - start), 0, 1);
@@ -92,10 +92,29 @@ internal sealed partial class Square
     private float Range(float low, float high) => float.Lerp(low, high, _random.NextSingle());
     private readonly int _fixed;
 
+    // Approximate the moonlit sky between the rooftops and the warm shop windows.
+    // These reflections stay visible even when both local sources go out.
+    private static EnvironmentMap Night()
+    {
+        const int width = 128, height = 64;
+        Vector3[] sky = new Vector3[width * height];
+        for (int j = 0; j < height; j++)
+        for (int i = 0; i < width; i++)
+        {
+            var rgb = j < 21 ? new Vector3(.092f, .153f, .349f) : new(.015f, .022f, .049f);
+            if (j is > 19 and < 32 && i % 32 is > 1 and < 9)
+                rgb = new(.74f, .251f, .047f);
+            if (j is > 5 and < 31 && i is > 84 and < 90) rgb = new(.42f, .71f, 1.3f);
+            sky[j * width + i] = rgb;
+        }
+        return EnvironmentMap.Bake(width, height, sky, size: 16, samples: 32);
+    }
+
     public Square()
     {
         var atlas = Patterns.Pack();
         _scene.Texture = atlas.Texture;
+        _scene.Environment = new(Night());
         CreateSurfaces(atlas);
         Paving();
         Courtyard();
@@ -112,7 +131,7 @@ internal sealed partial class Square
 
     public Scene Draw(Shot shot, float aspect)
     {
-        var camera = new CameraPose(shot.Eye, new(-.09f, 1.18f, -.88f),
+        var camera = new CameraPose(shot.Eye, new(-.12f, 1.43f, -.72f),
             Min(1.65f, Max(.932f, 2 * Atan(.638f / aspect))));
         _scene.ViewProjection = camera.ViewProjection(aspect, .05f, 90);
         _scene.Lighting = new(_shadows, new(shot.Eye, 0), new(Moon, .7f), default, default);

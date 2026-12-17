@@ -1,0 +1,9 @@
+# White clay takes one of two roof tints. Offset joints on alternate courses.
+def tile(w) = box(.26,w,.089) | bevel(all,.024) | rot(0,28,0)
+def line(s,n) = s | array(n,(.347,0,-.184)) | mirror(x)
+_upper = line(tile(.334) | move(.117,0,1.212),3) | mat("Glaze",color=(1,.97,.92))
+_lower = line(tile(.334) | move(.29,0,1.12),3) | mat("Shadow",color=(.85,.84,.92))
+Upper = inst(_upper,at=[(0,-.85+i*.34,0) for i in range(6)])
+Lower = inst(_lower,at=[(0,-.68+i*.34,0) for i in range(5)])
+Halves = line(tile(.16) | move(.29,-.936,1.12),3) | mirror(y) | mat("End tiles",color=(.92,.92,1))
+Gutter = box(.076,2.06,.073,at=(1.045,0,.717)) | mirror(x) | mat("Gutter",color=(.27,.28,.4))

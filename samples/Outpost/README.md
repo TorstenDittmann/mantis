@@ -1,8 +1,8 @@
 # Outpost
 
-[Play in a browser](https://knowledgeable-tree-2897.yeet.page/) · [Watch the route](https://knowledgeable-tree-2897.yeet.page/?replay=1) · [Inspect the jump](https://knowledgeable-tree-2897.yeet.page/?tick=225)
+[Play in a browser](https://brilliant-wind-f8de.yeet.page/outpost-973caa09d85c/index.html) · [Watch the route](https://brilliant-wind-f8de.yeet.page/outpost-973caa09d85c/index.html?replay=1) · [Inspect the jump](https://brilliant-wind-f8de.yeet.page/outpost-973caa09d85c/index.html?tick=225)
 
-[![Outpost at tick 137](../../docs/outpost.jpg)](https://knowledgeable-tree-2897.yeet.page/?tick=137)
+[![Outpost at tick 137](../../docs/outpost.jpg)](https://brilliant-wind-f8de.yeet.page/outpost-973caa09d85c/index.html?tick=137)
 
 Recover a medical case from a mountain station. Approach the shutter, face it and press **F** when the prompt appears. Walk through the gold case to collect it. Jump over the striped rail, then land in the blue helipad ring.
 
@@ -55,4 +55,10 @@ Run a one-tick regression test against the ice count.
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll run --project samples/Outpost --replay chip.json --until 1 --verify --expect ice.removed=1
 ```
 
-[Game.cs](Game.cs) defines the movement, collision checks, objectives, spatial audio and route. [Drifts.cs](Drifts.cs) uses one editable grid for collision, raycasts and visible geometry. The station, cutter and HUD are generated on the first draw. Headless runs skip the rendering work.
+[Game.cs](Game.cs) defines the movement, collision checks, objectives, spatial audio and route. [Drifts.cs](Drifts.cs) uses one editable grid for collision, raycasts and visible geometry. [Station.cs](Station.cs) batches static scenery on first draw. Headless runs skip the rendering work.
+
+## Station art
+
+The [Sculta sources](Art) and their compiled GLBs are original Mantis artwork under the [MIT license](../../LICENSE). Normal builds load the [checked-in meshes](Assets/manifest.json). Use the [Sculta guide](../../docs/sculta.md) to regenerate a model after an edit.
+
+[SceneDetails.cs](SceneDetails.cs) rotates the [gate fans](Art/fan.sculta) and [turbine blades](Art/rotor.sculta) around their local origins. The [cutter](Art/cutter.sculta) has a camera-relative pose and a dial that recharges over five ticks after firing. Inspect the gate at tick 0, the [rescue case](Art/medkit.sculta) at tick 137 and the [helipad](Art/helipad.sculta) at tick 234. The mission and collision checks still use the coordinates in Game.cs.

@@ -38,15 +38,6 @@ internal sealed partial class Conservatory
             if (c != d) _indices.AddRange([i, i + 2, i + 3]);
         }
 
-        public void Append(Instance box)
-        {
-            uint first = (uint)_vertices.Count;
-            foreach (var v in Geometry.Cube.Vertices)
-                _vertices.Add(new(Transform(v.Position, box.Model), Normalize(TransformNormal(v.Normal, box.Model)),
-                    box.Color, default));
-            foreach (var index in Geometry.Cube.Indices) _indices.Add(first + index);
-        }
-
         public Mesh Finish(Surface surface = Surface.Standard)
         {
             var mesh = new Mesh(_vertices.ToArray(), _indices.ToArray()) { Surface = surface };

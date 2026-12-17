@@ -4,7 +4,6 @@ using Mantis.Core;
 using Mantis.Game;
 using Mantis.Rendering;
 using static System.MathF;
-using static System.Numerics.Matrix4x4;
 
 namespace MantisProject;
 
@@ -89,43 +88,29 @@ internal sealed partial class Workshop
     private readonly Matrix4x4 _shadow = Lighting.DirectionalShadow(Vector3.Zero, Sun, 9);
     private readonly EnvironmentMap _studio = Softboxes.Bake();
     private readonly Scene _scene = new() { HdrExposure = -.49f };
-    private readonly Part _wheel = Wheel();
-    private readonly Part _fore = Wing(true);
-    private readonly Part _hind = Wing(false);
-    private readonly Part _rod = ConnectingRod();
-    private readonly int _fixed;
+    private readonly WingPair _fore, _hind;
+    private readonly Assembly _wheels, _rods, _jewels;
 
     public Workshop()
     {
-        Case().Draw(_scene, Identity, RenderPass.Color);
-        Body().Draw(_scene, Identity);
-        _fixed = _scene.Batches.Count;
+        var assets = Assets.Load(typeof(ProjectGame).Assembly);
+        InstallCase(assets.Scene("dial"));
+        assets.Scene("automaton").AppendTo(_scene);
+        _wheels = new(_scene, assets.Scene("wheel"), 2);
+        _rods = new(_scene, assets.Scene("rod"), 4);
+        _jewels = new(_scene, assets.Scene("ocellus"), 4);
+        _fore = new(_scene, fore: true);
+        _hind = new(_scene, fore: false);
     }
 
     public Scene Draw(Pose pose, float aspect)
     {
-        _scene.Batches.RemoveRange(_fixed, _scene.Batches.Count - _fixed);
         var camera = new CameraPose(pose.Eye, Vector3.Zero, Min(1.65f, Max(.406f, 2 * Atan(.371f / aspect))));
         _scene.ViewProjection = camera.ViewProjection(aspect, .28f, 48);
         _scene.Lighting = new(_shadow, new(pose.Eye, 0), new(Sun, 1), default, default);
         _scene.Environment = new EnvironmentLighting(_studio, pose.Rotation, 1);
-        Move(pose.Front, _fore, pose.Eye);
-        Move(pose.Rear, _hind, pose.Eye);
+        Move(pose.Front, _fore, pose.Eye, crank: 0);
+        Move(pose.Rear, _hind, pose.Eye, crank: 1);
         return _scene;
-    }
-
-    private void Move(Drive drive, Part wing, Vector3 eye)
-    {
-        _wheel.Draw(_scene, CreateRotationZ(drive.Crank) * CreateTranslation(drive.Hub));
-        foreach (int side in Signs)
-        {
-            var model = CreateScale(side, 1, 1) * CreateRotationY(-side * drive.Fold) * CreateTranslation(drive.Hinge(side));
-            var middle = Vector3.Transform(X * 1.67f, model);
-            float incidence = Abs(Vector3.Dot(Vector3.Normalize(eye - middle), Vector3.TransformNormal(Z, model)));
-            wing.Draw(_scene, model, film: Film(incidence));
-            var pin = drive.Pin(side);
-            var link = drive.Link(side);
-            _rod.Draw(_scene, CreateWorld(pin, pin - link, Y));
-        }
     }
 }

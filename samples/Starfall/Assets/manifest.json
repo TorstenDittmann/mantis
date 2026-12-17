@@ -1,1 +1,7 @@
-{}
+{
+  "meshes": {
+    "fighter": "fighter.glb",
+    "raider": "raider.glb",
+    "crown": "crown.glb"
+  }
+}

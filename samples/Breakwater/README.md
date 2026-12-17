@@ -2,7 +2,9 @@
 
 Sneak into a lighthouse harbor, steal a radio case and get back to your boat. The patrols accelerate when you take the case. Three hits end the raid.
 
-![Breakwater harbor at night](../../docs/breakwater.png)
+[![Breakwater harbor at night](../../docs/breakwater.png)](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/breakwater/index.html?view=3d)
+
+[Play in the browser](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/breakwater/index.html?view=3d) · [Inspect the pulse](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/breakwater/index.html?view=3d&tick=193)
 
 Run from the engine root with the [Mantis CLI](../../README.md#use-the-cli).
 
@@ -28,6 +30,12 @@ mantis export web --project samples/Breakwater --out artifacts/harbor
 
 [Game.cs](Game.cs) runs four patrols, sight tests, timed damage and the objective at 60 Hz. The seed changes patrol timing. At seed 0 the scripted route hits the barricade at 102, breaches it at 121, stuns two guards at 178, takes the case at 387 and extracts with one heart at 729. Inspect the player, mission, barricade, sentry, warden, watchman or courier by name.
 
-[Environment.cs](Environment.cs) builds the harbor from the collision grid, an [OBJ mesh and color palette](Assets/manifest.json). [Actors.cs](Actors.cs) renders the patrols, sight lines, breach debris and HUD. The camera and effects never advance the simulation. [Audio.cs](Audio.cs) maps events to cached effects.
+[Environment.cs](Environment.cs) builds the harbor from the collision grid and a [palette of models and colors](Assets/manifest.json). [Actors.cs](Actors.cs) renders the patrols, sight lines, breach debris and HUD. The camera and effects never advance the simulation. [Audio.cs](Audio.cs) maps events to cached effects.
 
 For a regression exercise, reduce the pulse radius in Game.cs, rerun into a different trace and compare. Capture the old game **before** editing. A changed simulation will reject an incompatible trace when asked to play or render it.
+
+## Harbor art
+
+The [Sculta sources](Art) and their compiled GLBs are original Mantis artwork under the [MIT license](../../LICENSE). Follow the [Sculta guide](../../docs/sculta.md) to edit them. Normal builds use the checked-in GLBs. Each [quay lantern](Art/lantern.sculta) fits four brass ribs and a chimney over the original octagonal [OBJ roof](Assets/lantern-cap.obj). The lamp position sets the center of its glow on both the stone walls and the lower wooden docks.
+
+One tile spans one metre. Each [warehouse](Art/warehouse.sculta) and its [shingles](Art/shingles.sculta) cover a two-by-two block. The [diver](Art/diver.sculta) uses the same mesh for the player and patrols. Moving boots, gloves and visor lights remain separate so they can follow the stride and stun timers. Switch to the overhead camera to check the sight lines after changing a roof or helmet.

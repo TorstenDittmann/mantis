@@ -1,6 +1,8 @@
 # Starfall
 
-[Play Starfall](https://cool-dog-128c.yeet.page/?view=2d) · [Watch the replay](https://cool-dog-128c.yeet.page/?replay=1&view=3d) · [Inspect the boss fight](https://cool-dog-128c.yeet.page/?tick=1180&view=3d)
+[![The Crown and its first volley](../../docs/starfall.png)](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/starfall/index.html)
+
+[Play Starfall](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/starfall/index.html?view=2d) · [Watch the replay](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/starfall/index.html?replay=1&view=3d) · [Inspect the boss fight](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/starfall/index.html?tick=1180&view=3d)
 
 Clear two drone formations and destroy the Crown before it strips your last hull point. Your ship fires six times a second. Line up with the next target, dodge the pink diamonds and chase the green repair drops.
 
@@ -64,4 +66,8 @@ dotnet run -c Release --project src/Mantis.Cli -- export web --project samples/S
 python3 -m http.server 8080 --bind 127.0.0.1 --directory starfall-web
 ```
 
-The simulation and replay live in [Game.cs](Game.cs). [Models.cs](Models.cs) builds mirrored ship meshes. [Atlas.cs](Atlas.cs) paints the nebula, planet, glows and bitmap type. [View.cs](View.cs) draws the same flight through both cameras. [Audio.cs](Audio.cs) maps game events to synthesized sounds.
+The simulation and replay live in [Game.cs](Game.cs). [Models.cs](Models.cs) rotates the GLBs onto the flight plane and bakes cool shadows into the vertex colors once per ship. [Atlas.cs](Atlas.cs) paints the nebula, planet, glows and bitmap type. [View.cs](View.cs) draws the same flight through both cameras. [Audio.cs](Audio.cs) maps game events to synthesized sounds.
+
+## Fleet art
+
+The [Kestrel](Art/fighter.sculta), [raiders](Art/raider.sculta) and [Crown](Art/crown.sculta) are original Mantis models under the [MIT license](../../LICENSE). The engine loads the compiled [assets](Assets/manifest.json) directly. To edit a ship, follow the [Sculta guide](../../docs/sculta.md) and recompile its source. Keep the fighter's twin nozzles at X = ±15 and Y = −26 so the engine trails meet the hull. Inspect the drone formation at tick 441 and the Crown at tick 1175.

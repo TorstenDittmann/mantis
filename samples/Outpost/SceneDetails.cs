@@ -16,43 +16,28 @@ public sealed partial class ProjectGame
             Box(0, -13.7f, 0, 190, 2, 190, 0x90b0c0);
             for (int i = 0; i < 51; i++)
             {
-                float a = Tau * i / 51, distance = 63 + Jitter(17), h = 29 + Jitter(15);
+                float a = Tau * i / 51, distance = 82 + Jitter(16), h = 29 + Jitter(13);
                 float x = distance * Sin(a), z = distance * Cos(a);
-                float w = 19 + Jitter(7), slope = Jitter(.38f);
-                for (int j = 0; j < 11; j++)
-                {
-                    float r = w * (1 - j * .087f);
-                    float dx = Jitter(r * .13f);
-                    int color = j < 5 ? 0x607c94 : j < 8 ? 0x8faec0 : 0xf1f6ff;
-                    Box(x + j * slope + dx, -10 + j * h / 11, z, r, h / 9, r, color, a + .41f);
-                    if (j is > 2 and < 8)
-                        Box(x + j * slope + dx, -10 + j * h / 11 + h / 18, z, r, .74f, r, Ice, a + .41f);
-                }
+                float w = 34 + Jitter(12);
+                Place("peak", CreateScale(w, h, w) * CreateRotationY(a + Jitter(1.35f)) * CreateTranslation(x, -13, z));
             }
             for (int i = 0; i < 55; i++)
             {
                 float a = Tau * i / 55, distance = 15 + Jitter(4);
                 float x = distance * Sin(a) * 1.15f, z = distance * Cos(a) * 1.54f;
-                float h = 7 + Jitter(6);
+                float h = 9 + Jitter(4);
                 Box(x, -13 + h / 2, z, 5, h, 5, 0x395161, a);
                 Box(x, -13 + h, z, 5.07f, .67f, 5.08f, Snow, a);
                 for (int j = 0; j < 2; j++)
                 {
                     float dx = x + Jitter(1.6f), dz = z + Jitter(1.6f), size = 1.31f + Jitter(.53f);
-                    Box(dx, h - 12, dz, .27f, 1.96f, .29f, 0x563c33);
-                    for (int k = 0; k < 4; k++)
-                    {
-                        float r = size * (1.72f - k * .417f), y = h - 12 + size * .705f * k;
-                        Box(dx, y, dz, r, size * .865f, r, k == 3 ? Ice : 0x1a4a4e, a + k * .39f);
-                        Box(dx, y + .401f * size, dz, r, .184f, r, Snow, a + k * .39f);
-                    }
+                    Place("fir", CreateScale(size) * CreateRotationY(a) * CreateTranslation(dx, h - 12.81f, dz));
                 }
             }
 
             foreach (var t in Turbines)
             {
-                Box(t.X, t.Y - 8, t.Z, .41f, 16, .41f, Ivory);
-                Box(t.X, t.Y, t.Z - .7f, 1.11f, .83f, 2.06f, Ice);
+                Place("mast", CreateTranslation(t));
                 Box(t.X, t.Y + .51f, t.Z - 1.37f, .124f, .23f, .152f, 0xf03824, glow: true);
             }
             // Snowbound station towers on either side of the service bridge.
@@ -62,21 +47,9 @@ public sealed partial class ProjectGame
                 {
                     float x = side * (8.7f + Jitter(1.2f)), z = 7.44f - 10.2f * j + Jitter(2.1f);
                     float y = 2.51f + Jitter(1.74f);
-                    Box(x, -4, z, 4, 10, 4, Dark);
-                    Box(x, y - 1.75f, z, 4.62f, 3.5f, 4.52f, 0x8da2b0);
-                    Box(x, y - 1, z, 4.69f, .95f, 4.67f, Orange);
-                    Box(x, y + .19f, z, 5.14f, .42f, 5.06f, Ink);
-                    Box(x, y + .52f, z, 5.08f, .25f, 5.03f, Snow);
-                    for (int i = -2; i <= 2; i++)
-                    {
-                        Box(x, y - 1, z + i * .746f, 4.74f, .62f, .656f, Ink);
-                        Box(x, y - 1, z + i * .746f, 4.76f, .43f, .534f,
-                            i == 0 ? 0xb27135 : 0x385368, glow: i == 0);
-                        Box(x + i * .746f, y - 1, z, .65f, .621f, 4.76f, Dark);
-                    }
-                    Box(x, y + 1.86f, z, .13f, 3.69f, .13f, Black);
+                    Place("tower", CreateTranslation(x, y, z));
+                    Box(x, y - .995f, z, 4.905f, .52f, .546f, 0xbd7528, glow: true);
                     Box(x, y + 3.73f, z, .18f, .22f, .18f, 0xe53311, glow: true);
-                    Box(x, y + 2.53f, z, 1.65f, .16f, .14f, Steel);
                 }
             }
         }
@@ -98,15 +71,14 @@ public sealed partial class ProjectGame
             }
             if (height > .91f)
             {
-                Box(0, 1.271f, .224f, .71f, .671f, .139f, Ink);
-                Box(0, 1.271f, .304f, .517f, .483f, .034f, 0x26424a);
+                Place("lock", CreateTranslation(0, 1.271f, .248f) * _local);
+                int color = g._opened == 0 ? Glow : Cyan;
+                Box(0, 1.326f, .352f, .061f, .061f, .014f, color, roll: PI / 4, glow: true);
+                for (int i = -1; i <= 1; i += 2)
+                    Box(i * .067f, 1.259f, .352f, .2f, .061f, .014f, color, roll: -i * PI / 4, glow: true);
             }
             for (int i = -1; i <= 1; i += 2)
-            {
-                if (height > .91f)
-                    Box(i * .067f, 1.261f, .335f, .2f, .061f, .014f, g._opened == 0 ? Glow : Cyan, roll: -i * .75f, glow: true);
                 Box(i * 1.436f, height / 2, .196f, .196f, height, .092f, Dark);
-            }
             Box(0, .24f, .221f, 3.164f, .43f, .107f, Black);
             for (int k = -5; k <= 5; k++) Box(.268f * k, .239f, .288f, .144f, .403f, .039f, Gold, roll: -.55f);
             _local = Identity;
@@ -116,18 +88,16 @@ public sealed partial class ProjectGame
         {
             var g = _game;
             Shutter();
+            for (int side = -1; side <= 1; side += 2)
+                Place("fan", CreateRotationZ(side * Time * 2.2f) * CreateTranslation(side * 3.45f, 1.378f, GateZ + .718f));
             if (g._pickup == 0)
             {
                 _local = CreateRotationY(-.24f + .12f * Sin(Time * 2)) * CreateTranslation(Case + new Vector3(0, .057f * Sin(Time * 3), 0));
-                Box(0, 0, 0, 1.011f, .734f, .48f, Gold);
+                Place("medkit", _local);
+                Box(0, 0, 0, .398f, .121f, .556f, Ivory, glow: true);
+                Box(0, 0, 0, .121f, .4f, .556f, Ivory, glow: true);
                 for (int i = -1; i <= 1; i += 2)
-                {
-                    Box(i * .407f, 0, 0, .122f, .797f, .532f, Ink);
-                    Box(0, i * .29f, 0, .69f, .062f, .529f, 0xff862f, glow: true);
-                }
-                Box(0, .444f, 0, .41f, .165f, .131f, Dark);
-                Box(0, 0, 0, .409f, .108f, .536f, Ivory, glow: true);
-                Box(0, 0, 0, .117f, .409f, .536f, Ivory, glow: true);
+                    Box(0, i * .295f, 0, .574f, .036f, .497f, 0xff862f, glow: true);
                 _local = Identity;
             }
             else
@@ -139,16 +109,7 @@ public sealed partial class ProjectGame
                 }
             }
             foreach (var t in Turbines)
-            {
-                for (int i = 0; i < 3; i++)
-                {
-                    _local = CreateRotationZ(i * Tau / 3 + Time * .82f) * CreateTranslation(t);
-                    Box(0, 2.32f, .571f, .394f, 4.62f, .114f, Ivory);
-                    Box(0, 4.721f, .571f, .395f, .601f, .123f, Orange);
-                }
-                _local = Identity;
-                Box(t.X, t.Y, t.Z + .59f, .61f, .61f, .61f, Orange);
-            }
+                Place("rotor", CreateRotationZ(Time * .82f) * CreateTranslation(t + Vector3.UnitZ * .63f));
             for (int i = 0; i < 224; i++)
             {
                 float p = (i * .6172f + Time * .179f) % 1;
@@ -160,40 +121,37 @@ public sealed partial class ProjectGame
         private void Hands(Matrix4x4 camera, float aspect, float fov, float bob)
         {
             // The cutter sits in camera space, below the sight line. Aim draws it
-            // to the center. Its raised gauge and glove shift independently on a sprint.
+            // to the center. The pressure gauge responds to the same recoil as the tool.
             var g = _game;
             float kick = Max(0, 1 - (g.Tick - g._fired) / 5f);
             float frame = Tan(fov / 2);
-            float size = .069f * frame * Min(1, aspect + .18f);
+            float size = .064f * frame * Min(1, aspect + .18f);
             float sway = .021f * Sin(g._stride) * Min(1, g.Speed / 5);
             float dx = (Min(.647f, aspect * .451f) * (1 - g._zoom) + sway) * frame;
-            float dy = (-.604f - .138f * g._run + .189f * g._zoom + .052f * bob + .06f * kick) * frame;
+            float dy = (-.558f - .16f * g._run + .189f * g._zoom + .052f * bob + .06f * kick) * frame;
             _local = CreateScale(size) * CreateRotationX(.046f + kick * .12f - g._run * .159f)
                 * CreateRotationY(.165f + sway) * CreateTranslation(dx * .122f, dy * .122f, -.125f + kick * .009f) * camera;
             Box(.123f, -1.28f, .54f, .72f, .791f, 2.06f, Orange, pitch: .381f);
             Box(.123f, -.798f, .437f, .82f, .693f, .726f, Black);
             for (int i = 0; i < 4; i++)
                 Box(-.179f, -.529f - i * .124f, .271f, .505f, .137f, .53f, Dark);
-            Box(0, -.364f, .291f, .413f, .949f, .48f, Ink);
-            Box(0, .085f, 0, .897f, .781f, 1.993f, Black);
-            Box(0, .141f, -.231f, .93f, .755f, 1.26f, Orange);
-            Box(-.463f, .348f, -.006f, .048f, .16f, .521f, Rust);
-            for (int i = 0; i < 4; i++)
-                Box(-.49f, .349f, -.185f + i * .127f, .031f, .129f, .06f, Ink, pitch: .35f);
-            Box(-.468f, -.054f, -.503f, .024f, .105f, .308f, Ivory);
-            Box(-.468f, -.054f, -.503f, .024f, .298f, .103f, Ivory);
-            Box(0, .135f, -.793f, .957f, .789f, .104f, Gold);
-            Box(0, .245f, .863f, .757f, .719f, .463f, Steel);
-            Box(0, .235f, 1.112f, .613f, .479f, .069f, Ink);
+            Place("cutter", _local);
+            Box(0, .67f, -.136f, .106f, .033f, 1.118f, Cyan, glow: true);
+
+            // Analog recharge dial. Sweep up from amber to cyan over five ticks.
+            for (int i = -5; i <= 5; i++)
+            {
+                float angle = i * .384f;
+                Box(.198f * Sin(angle), .217f + .198f * Cos(angle), 1.186f,
+                    .02f, .049f, .011f, i <= -3 ? Glow : Cyan, roll: -angle, glow: true);
+            }
+            float needle = (1 - 2 * kick) * 1.9f;
+            Box(.094f * Sin(needle), .217f + .094f * Cos(needle), 1.193f, .017f, .157f, .01f,
+                Ivory, roll: -needle, glow: true);
             for (int i = 0; i < 5; i++)
-                Box(-.222f + .112f * i, .243f, 1.154f, .066f, .224f, .021f, i == 4 ? Glow : Cyan, glow: true);
-            Box(0, .489f, -.231f, .45f, .31f, 1.338f, Dark);
-            Box(0, .65f, -.231f, .138f, .048f, 1.143f, Cyan, glow: true);
-            Box(0, .057f, -1.47f, .624f, .631f, 1.051f, Ink);
-            for (int i = 0; i < 5; i++)
-                Box(0, .088f, -1.033f - i * .183f, .73f, .729f, .109f,
-                    i == 3 ? 0x2397ac : Steel, glow: i == 3);
-            if (kick > 0) Box(0, .08f, -2.051f, .553f * kick, .56f * kick, .74f, Cyan, glow: true);
+                Box((i - 2) * .04f, .104f, 1.186f, .026f, .038f, .011f,
+                    g.Tick - g._fired >= i ? Cyan : Ink, glow: true);
+            if (kick > 0) Box(0, .097f, -2.252f, .504f * kick, .51f * kick, .68f, Cyan, glow: true);
             _local = Identity;
         }
     }

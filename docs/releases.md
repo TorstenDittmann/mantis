@@ -16,6 +16,8 @@
 | `vX.Y.Z-rc.N` | `v0.4.0-rc.1` | Prerelease, excluded from Latest |
 | `vX.Y.Z` | `v0.4.0` | Published release with GitHub's default Latest selection |
 
+The [beta.2 record](beta-2-record.md) shows the first complete tag, publishing and independent rebuild cycle.
+
 ## Rehearse without publishing
 
 Once the workflow is on the default branch, select **Actions → Release → Run workflow**. Choose the branch and supply the expected tag. This tests the selected revision and needs no existing tag. A pull request changing release.yml also rehearses it against the test merge. Both paths skip the write job.

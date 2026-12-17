@@ -1,5 +1,6 @@
 using System.Numerics;
 using Mantis.Rendering;
+using Mantis.Game;
 using static System.MathF;
 using static System.Numerics.Matrix4x4;
 
@@ -13,8 +14,22 @@ internal sealed partial class Square
     private static readonly Mesh Brick = BoxMesh();
     private readonly List<Group> _groups = [];
     private Group _slab = null!, _paver = null!, _timber = null!, _wall = null!, _metal = null!, _iron = null!;
-    private Group _window = null!, _pot = null!, _casting = null!, _keystone = null!, _stud = null!;
-    private Vector4 _bloom;
+    private Group _window = null!, _pot = null!, _casement = null!, _keystone = null!;
+    private Vector4 _bloom, _chimney;
+
+    // Resolve assemblies at scene construction and batch repeated fittings by finish.
+    private static Mesh Model(string name, float metal, float roughness)
+    {
+        var mesh = Assets.Load(typeof(ProjectGame).Assembly).Mesh(name);
+        return new(mesh.Vertices, mesh.Indices) { Material = new(Vector4.One, metal, roughness) };
+    }
+
+    private Group Fitting(string name, float metal, float roughness, RenderPass passes = RenderPass.Color)
+    {
+        var group = new Group(Model(name, metal, roughness), passes);
+        _groups.Add(group);
+        return group;
+    }
 
     private sealed class Group(Mesh mesh, RenderPass passes)
     {
@@ -42,12 +57,12 @@ internal sealed partial class Square
         _wall = Register(Brick, Mineral(3));
         _metal = Register(Brick, new(Vector4.One, .67f, 1, new(.009f, .004f, .001f), Region: atlas.Regions[4]));
         _iron = Register(Brick, new(Vector4.One, .56f, .48f));
-        _window = Register(Brick, new(new(0, 0, 0, 1), 0, 1, new(1.29f, .487f, .097f), Region: atlas.Regions[6]));
-        _pot = Register(Turn(14, (0, -.5f), (.31f, -.5f), (.44f, .36f), (.5f, .37f), (.5f, .5f), (0, .5f)), Mineral(3));
-        _stud = Register(Turn(8, (0, -.5f), (.4f, -.31f), (.5f, 0), (.4f, .31f), (0, .5f)), _metal.Mesh.Material!.Value);
-        _casting = Register(Brick, new(Vector4.One, .47f, .71f), RenderPass.Both);
+        _window = Register(Brick, new(new(0, 0, 0, 1), 0, 1, new(.868f, .329f, .063f), Region: atlas.Regions[6]));
+        _pot = Fitting("jardiniere", .12f, .39f, RenderPass.Both);
+        _casement = Fitting("casement", .23f, .45f);
         _keystone = Register(Brick, Mineral(0), RenderPass.Both);
         _bloom = atlas.Regions[5];
+        _chimney = atlas.Regions[7];
     }
 
     private static Vector4 Ink(int color, float strength = 1)

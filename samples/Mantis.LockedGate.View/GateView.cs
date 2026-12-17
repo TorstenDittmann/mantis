@@ -10,10 +10,6 @@ public sealed class GateView
 {
     private readonly PixelArt _sprites = new();
     private readonly Scene _scene = new();
-    private readonly Mesh _island = Diorama.Island();
-    private readonly Mesh _player = Diorama.Player();
-    private readonly Mesh _gate = Diorama.Gate();
-    private readonly Mesh _key = Diorama.Key();
     private readonly Mesh _shadow;
 
     // Submit all glows and sparkles in two draws. A mesh with unchanged transforms
@@ -21,7 +17,6 @@ public sealed class GateView
     private readonly Dictionary<Mesh, Instance[]> _instances = [];
     private readonly List<Instance> _glows = new(6);
     private readonly List<Instance> _sparks = new(5);
-    private readonly Instance[] _static = [new(Identity, Vector4.One)];
     private Matrix4x4 _clipToWorld;
     private float _height, _width;
 
@@ -111,9 +106,9 @@ public sealed class GateView
 
     private void DrawWorld(GateState state, float yaw, float time, float barrier)
     {
-        _scene.Add(_island, _static);
+        Diorama.DrawIsland(_scene);
         if (state.Gate != GatePhase.Open)
-            Submit(_gate, [new(CreateScale(1, .28f + barrier * .72f, 1), Vector4.One)]);
+            Submit(Diorama.Gate, [new(CreateScale(1, .28f + barrier * .72f, 1), Vector4.One)]);
 
         var player = new Vector3(state.X - 3, 0, state.Y - 2);
         Instance playerShadow = new(CreateTranslation(player), Vector4.One);
@@ -123,12 +118,12 @@ public sealed class GateView
             Submit(_shadow, [playerShadow]);
         float bob = .025f * MathF.Sin(time * 4);
         var pose = CreateRotationX(-.25f, new Vector3(0, .56f, 0)) * CreateRotationY(yaw + .25f);
-        Submit(_player, [new(pose * CreateTranslation(player + new Vector3(0, .04f + bob, 0)), Vector4.One)]);
+        Submit(Diorama.Player, [new(pose * CreateTranslation(player + new Vector3(0, .04f + bob, 0)), Vector4.One)]);
         if (state.Key == KeyStatus.OnFloor)
         {
             float y = .47f + .05f * MathF.Sin(time * 3);
             var rotation = CreateRotationX(-.55f) * CreateRotationY(yaw + .3f * MathF.Sin(time));
-            Submit(_key, [new(rotation * CreateTranslation(-1, y, 1), Vector4.One)]);
+            Submit(Diorama.Key, [new(rotation * CreateTranslation(-1, y, 1), Vector4.One)]);
             Vector2 p = Project(-1, y, 1);
             Glow(p, .84f, .4f, 0xffbc31, time);
             Sprite(_sprites.Spark, p.X + 7, p.Y - 7, .1f, .92f, 0xfffdc8);
@@ -136,8 +131,8 @@ public sealed class GateView
 
         for (int side = -1; side <= 1; side += 2)
         {
-            Glow(Project(side * 3, .68f, 2), .62f, .32f, 0xff922c, time);
-            Glow(Project(side * 2, .9f, -2), .62f, .32f, 0xff922c, time);
+            Glow(Project(side * 3, .58f, 2), .62f, .32f, 0xff922c, time);
+            Glow(Project(side * 2, .77f, -2), .62f, .32f, 0xff922c, time);
         }
         Portal(Project(2, .58f, -.16f), time, state.Completed);
     }

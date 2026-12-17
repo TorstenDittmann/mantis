@@ -1,5 +1,6 @@
 using System.Numerics;
 using Mantis.Rendering;
+using static System.Numerics.Matrix4x4;
 
 namespace MantisProject;
 
@@ -28,13 +29,13 @@ internal sealed partial class Square
             }
         }
 
+        var flowers = Fitting("anemone", 0, .77f);
         int[] colors = [0x95a74f, 0x32745f, 0x446a37, 0x608447];
         foreach (var pos in new[] { new Vector3(1, 0, -2.61f), new(4.13f, 0, -2.31f), new(-2.35f, 0, -2.54f),
             new(-3.35f, 0, 1.11f), new(3.39f, 0, 1.27f), new(-4.21f, 0, -.75f) })
         {
             float size = Range(.59f, .83f);
-            Box(_pot, pos + .5f * size * Y, size * new Vector3(1, 1.06f, 1), 0xbd6342);
-            Arc(_metal, pos + .92f * size * Y, X * .5f * size, Z * .5f * size, .025f, Brass, 14);
+            Box(_pot, pos, new(size), 0xffffff);
             bool pink = pos.X < 0;
             var root = pos + size * Y;
             for (int j = 0; j < 76; j++)
@@ -46,12 +47,10 @@ internal sealed partial class Square
                 if (j % 4 != 0) continue;
                 var flower = root + Y * Range(.28f, .71f) + radial * Range(.11f, .49f);
                 Bar(_timber, root, flower, .011f, 0x506e29);
-                for (int k = 0; k < 7; k++)
-                {
-                    int tint = pink ? k < 4 ? 0xe62758 : 0xff7792 : k < 4 ? 0x7750b9 : 0xe9bfff;
-                    Leaf(flower, Radial(k * 2.4f) * (.106f - .009f * k) + Y * (.046f + .011f * k), .048f, .008f, tint);
-                }
-                Box(_stud, flower + .056f * Y, new(.047f), Brass);
+                int tint = pink ? j % 3 == 0 ? 0xffafb2 : 0xf34568 : j % 3 == 0 ? 0xe7bdff : 0x945dff;
+                var tilt = CreateRotationX(.58f + .41f * radial.X) * CreateRotationY(j * 2.4f);
+                var model = CreateScale(.92f + .25f * radial.Z) * tilt * CreateTranslation(flower);
+                flowers.Items.Add(new(model, Ink(tint)));
             }
         }
         for (int i = 0; i < 28; i++)

@@ -1,5 +1,15 @@
 {
   "scenes": {
     "courtyard": "courtyard.glb"
+  },
+  "meshes": {
+    "amphora": "amphora.glb",
+    "archivolt": "archivolt.glb",
+    "basin": "basin.glb",
+    "colonnette": "colonnette.glb",
+    "filigree": "filigree.glb",
+    "flowerbox": "flowerbox.glb",
+    "kingfisher": "kingfisher.glb",
+    "lantern": "lantern.glb"
   }
 }

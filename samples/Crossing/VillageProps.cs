@@ -1,3 +1,5 @@
+using static System.Numerics.Matrix4x4;
+
 namespace MantisProject;
 
 internal sealed partial class Village
@@ -123,19 +125,7 @@ internal sealed partial class Village
     {
         B(x, y + .14f, .21f, .149f, .53f, .14f, Iron);
         B(x, y + .35f, .416f, .074f, .087f, .616f, Iron);
-        Lantern(x, y, .653f);
-    }
-
-    private void Lantern(float x, float y, float z)
-    {
-        B(x, y, z, .232f, .358f, .232f, 0xffbf63, mat: 3);
-        B(x, y - .218f, z, .274f, .092f, .274f, Iron);
-        B(x, y + .19f, z, .384f, .086f, .384f, Iron);
-        B(x, y + .257f, z, .272f, .077f, .272f, Iron);
-        B(x, y + .338f, z, .125f, .153f, .125f, Iron);
-        for (int i = -1; i <= 1; i += 2)
-            for (int j = -1; j <= 1; j += 2)
-                B(x + i * .122f, y, z + j * .122f, .031f, .377f, .031f, Iron);
+        _s.Lantern(models.Mesh("lantern"), x, y, .653f);
     }
 
     private void StreetFurniture()
@@ -144,10 +134,8 @@ internal sealed partial class Village
         for (int side = -1; side <= 1; side += 2)
         {
             float x = side * 5.35f;
-            B(x, 1.49f, -24.8f, .129f, 3.16f, .129f, Iron);
-            B(x, .38f, -24.8f, .277f, .769f, .277f, Iron);
-            B(x, .117f, -24.8f, .459f, .26f, .459f, Iron);
-            Lantern(x, 3.24f, -24.8f);
+            _s.Add(models.Mesh("lampstand"), CreateScale(1, 2.071f, 1) * CreateTranslation(x, 0, -24.8f));
+            _s.Lantern(models.Mesh("lantern"), x, 3.24f, -24.8f);
         }
         // Folding stalls along the edges of the square.
         for (int i = -1; i <= 1; i += 2)

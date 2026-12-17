@@ -1,0 +1,43 @@
+# Rose window. The origin marks the center of the stained glass.
+units("m")
+def bronze(m) = m | mat("Bronze",color=(0.695,0.374,0.157),metallic=0.61)
+def gilt(m) = m | mat("Gilt",color=(1,0.796,0.416),metallic=0.55,roughness=0.33)
+def blue(m) = m | mat("Lapis",color=(0.137,0.196,0.347))
+def ivory(m) = m | mat("Ivory",color=(0.886,0.78,0.662))
+def iron(m) = m | mat("Wrought iron",color=(0.095,0.055,0.091))
+def ruby(m) = m | mat("Ruby",color=(0.921,0.104,0.151))
+def face(m) = m | rot(90,0,0)
+def bead(r,w) = torus(r,w,segs=80,rings=6)
+def circle(r,w,z) = face(pipe(r+w,r,0.072,segs=96) | move(0,0,z))
+def rays(m) = m | radial(16,r=0) | rot(0,0,11.25)
+def radialFace(m) = face(rays(m))
+
+# Coved moulding, dentils and quatrefoils at the ends of the sixteen rays.
+Surround = ivory(face(revolve([(2.955,-0.086),(3.624,-0.08),(3.624,0.065),(3.546,0.135),(3.571,0.227),(3.527,0.267),(3.057,0.267),(3.033,0.19),(2.955,0.098),(2.955,-0.086)],segs=96)))
+Recess = blue(circle(3.143,0.316,0.252))
+Outer = bronze(circle(3.564,0.056,0.184))
+Cap = gilt(face(bead(3.513,0.038) | move(0,0,0.271)))
+Sill = gilt(face(bead(3.099,0.034) | move(0,0,0.271)))
+Lining = bronze(circle(2.956,0.06,0.127))
+Dentils = ivory(face(box(0.187,0.086,0.106) | radial(64,r=3.289) | move(0,0,0.302)))
+def cartouche(m) = radialFace(m | move(3.294,0,0.36))
+Plaques = bronze(cartouche(cyl(0.214,0.12,segs=8)))
+Settings = gilt(cartouche(extrude2d([(-0.191,0),(-0.067,-0.061),(0,-0.237),(0.067,-0.061),(0.191,0),(0.067,0.061),(0,0.237),(-0.067,0.061)],0.054,0.094)))
+Gems = ruby(cartouche(sphere(0.081,segs=8,rings=5) | move(0,0,0.101)))
+
+# The crown terminates just inside the barrel vault.
+def spire(w,h) = [(0,-w),(h*0.48,-w*0.67),(h,0),(h*0.48,w*0.67),(0,w)]
+Crown = ivory(face(extrude2d(spire(0.23,0.471),0.077,0.229) | radial(16,r=3.582)))
+Mosaic = blue(face(extrude2d(spire(0.139,0.342),0.208,0.247) | radial(16,r=3.591)))
+Stone = gilt(face(cyl(0.055,0.085,segs=8) | radial(16,r=3.727) | move(0,0,0.271)))
+Quatrefoils = bronze(face(pipe(0.173,0.127,0.131,segs=16) | radial(32,r=3.61) | move(0,0,0.151) | rot(0,0,5.625)))
+
+# Lancet tracery, hinges and a star clasp over the leading.
+def lancet(w,d) = [(1.13+d,0),(1.82,-w),(2.088,-w*0.748),(2.35-d,0),(2.088,w*0.748),(1.82,w)]
+Windows = iron(radialFace(extrude2d(lancet(0.318,0),0.039,0.108,holes=[lancet(0.277,0.08)])))
+Eyes = gilt(radialFace(pipe(0.118,0.094,0.068,segs=16) | move(2.107,0,0.141)))
+Studs = bronze(face(cyl(0.075,0.106,segs=8) | radial(16,r=1.826) | move(0,0,0.123)))
+Star = gilt(face(extrude2d(spire(0.054,0.29),0.059,0.119) | radial(16,r=0.803)))
+Piping = gilt(circle(2.31,0.041,0.095))
+Sun = gilt(circle(0.32,0.058,0.15))
+Orbit = gilt(circle(0.751,0.06,0.15))

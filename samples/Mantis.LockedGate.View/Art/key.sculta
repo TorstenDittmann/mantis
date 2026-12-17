@@ -1,0 +1,13 @@
+# Constellation key. The handle is hollow around a suspended mint jewel.
+units("m")
+def honey(s) = s | mat("Honey",color=(1,.64,.085))
+def light(s) = s | mat("Sun",color=(1,.927,.50))
+def gem(s) = s | mat("Water",color=(.15,1,.84))
+def stand(s) = s | rot(90,-45,0)
+Shaft = honey(stand(cyl(.055,.52,segs=8,axis=x,at=(-.125,0,0))))
+Bit = light(stand(box(.084,.17,.082,at=[(-.343,-.059,0),(-.218,-.055,0)])))
+Bows = honey(stand(pipe(.204,.137,.094,segs=12,at=(.222,0,0))))
+Rim = light(stand(pipe(.184,.144,.022,segs=12,at=(.222,0,.053))))
+Collar = light(stand(cyl(.083,.043,axis=x,segs=10,at=(-.047,0,0))))
+Gems = light(stand(icosphere(.045,subdiv=0) | radial(4,r=.189) | move(.222,0,.042)))
+Star = gem(stand(extrude2d([(-.082,0),(0,-.112),(.082,0),(0,.112)],-.01,.05) | move(.222,0,0)))

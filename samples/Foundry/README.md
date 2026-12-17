@@ -1,6 +1,8 @@
 # Foundry
 
-[Watch the loop](https://fresh-cat-7217.yeet.page/) · [First light](https://fresh-cat-7217.yeet.page/?tick=0) · [Second light](https://fresh-cat-7217.yeet.page/?tick=360) · [Material guide](../../docs/materials.md)
+[![Copper, marble and walnut on the nine-socket stand](../../docs/foundry.jpg)](https://intelligent-storm-d402.yeet.page/foundry-797683985be2/index.html)
+
+[Watch the film](https://intelligent-storm-d402.yeet.page/foundry-797683985be2/index.html) · [First light](https://intelligent-storm-d402.yeet.page/foundry-797683985be2/index.html?tick=0) · [Second light](https://intelligent-storm-d402.yeet.page/foundry-797683985be2/index.html?tick=360) · [Material guide](../../docs/materials.md)
 
 A 12-second study of nine material samples under one moving directional light. The camera and specimens stay fixed. Compare columns to see the highlight spread as roughness increases. The illuminated graduations around each mount indicate the roughness factor.
 
@@ -31,4 +33,16 @@ Compare ticks 0 and 360 for light from the upper left and upper right. Tick 720 
 
 [Finishes.cs](Finishes.cs) generates 512 × 256 pixel maps from the local surface position. A finite difference of the relief field gives a tangent-space normal. Base color and emission are sRGB. Normals and the packed occlusion, roughness and metallic channels are linear. The copper emission map includes a stylized stationary studio fill. It stays fixed as the sun moves. The scene uses no environment lighting.
 
-[Game.cs](Game.cs) shares one sphere vertex and index buffer between the nine meshes. Each mesh selects a region of the same PBR atlas. [Stand.cs](Stand.cs) uses constant material factors for the machined sockets and backplate. At 640 × 360 the sphere centers project near x = 170, 320, 470 and y = 68, 180, 292, with a radius of about 44 pixels. The replay needs no controller input or external assets.
+[Game.cs](Game.cs) shares one sphere vertex and index buffer between the nine meshes. Each mesh selects a region of the same PBR atlas. At 640 × 360 the sphere centers project near x = 170, 320, 470 and y = 68, 180, 292, with a radius of about 44 pixels. The replay needs no controller input.
+
+## Instrument cabinet
+
+[Stand.cs](Stand.cs) places nine copies of one [Sculta-Pipe socket](Art/socket.sculta) behind the specimens, aligned with the camera rays. Each part draws all nine copies together. The amber arc fills 10, 23 or 40 of 50 graduations according to the column’s roughness. The two [side regulators](Art/regulator.sculta) include the pressure lines that run between the columns.
+
+The original models and the GLBs in [Assets](Assets) are MIT-licensed. The game uses those GLBs directly. To change a model, [install the pinned Sculta compiler](../../docs/sculta.md#install-the-optional-compiler) and run the following from the repository root, using `regulator` or `socket` as the part name.
+
+```sh
+part=socket
+node "$MANTIS_SCULTA" eval --strict --scene --json --out "samples/Foundry/Assets/$part.glb" "samples/Foundry/Art/$part.sculta"
+mantis audit --project samples/Foundry --tick 60
+```

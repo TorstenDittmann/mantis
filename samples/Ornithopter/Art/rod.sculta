@@ -1,0 +1,14 @@
+# A fixed-length rod from the eccentric to the rocker. The socket centers are 765 mm apart.
+units("m")
+def gold(shape) = shape | rot(90,0,0) | mat("Electrum", color=(1,0.765,0.343), metallic=0.87, roughness=0.206)
+def copper(shape) = shape | rot(90,0,0) | mat("Rose gold", color=(0.91,0.496,0.249), metallic=0.81, roughness=0.253)
+def chrome(shape) = shape | rot(90,0,0) | mat("Chrome", color=(0.81,0.92,1), metallic=1, roughness=0.084)
+def blue(shape) = shape | rot(90,0,0) | mat("Cobalt", color=(0.108,0.215,0.379), metallic=0.69, roughness=0.26)
+def teal(shape) = shape | rot(90,0,0) | mat("Aquamarine", color=(0.083,0.74,0.691), metallic=0.46, roughness=0.144)
+
+Shank = chrome(cyl(0.019,0.74,segs=12,z0=0.0125))
+Sleeve = gold(revolve([(0.026,0.096),(0.034,0.119),(0.034,0.166),(0.025,0.203),(0.025,0.562),(0.034,0.599),(0.034,0.646),(0.026,0.669)],segs=12))
+Collars = copper(cyl(0.037,0.028,segs=12,at=[(0,0,0.147),(0,0,0.618)]))
+Striping = blue(cyl(0.027,0.016,segs=12,at=[(0,0,0.216),(0,0,0.549)]))
+Sockets = gold(sphere(0.056,segs=14,rings=7,at=[(0,0,0),(0,0,0.765)]))
+Bearings = chrome(sphere(0.048,segs=14,rings=7,at=[(0,0,-0.023),(0,0,0.788)]))

@@ -8,7 +8,7 @@ namespace MantisProject;
 internal sealed partial class Garden
 {
     private const int Honey = 0xe3bf92, Ivory = 0xffe3be, Stone = 0xd5b595, Red = 0xb95a35,
-        Azure = 0x286b80, Copper = 0xcc8c42, Wood = 0x703d24, Iron = 0x27323c;
+        Azure = 0x286b80, Wood = 0x703d24, Iron = 0x27323c;
     private static readonly int[] Signs = [-1, 1];
     private static readonly Vector3 X = Vector3.UnitX, Y = Vector3.UnitY, Z = Vector3.UnitZ;
     private static readonly Instance[] Unit = [new(Identity, Vector4.One)];
@@ -30,7 +30,20 @@ internal sealed partial class Garden
         return part;
     }
 
-    private void Surfaces()
+    // Flat imports carry display colors. As in Pigment, approximate linear
+    // reflectance once and reuse the same buffer across all copies.
+    private static Mesh Glaze(Mesh source, float metal, float roughness) =>
+        new(source.Vertices.Select(v => v with { Color = v.Color * v.Color }).ToArray(), source.Indices)
+            { Material = new(Vector4.One, metal, roughness) };
+
+    private Part Prop(Mesh source, float metal, float roughness)
+    {
+        var part = new Part(Glaze(source, metal, roughness), RenderPass.Both);
+        _parts.Add(part);
+        return part;
+    }
+
+    private void Surfaces(Mesh amphora)
     {
         var maps = PbrAtlas.Pack(Daylight.Stone(true), Daylight.Stone(false));
         _scene.Texture = maps.Texture;
@@ -45,9 +58,7 @@ internal sealed partial class Garden
         _trim = Register(block, _limestone);
         _brass = Register(block, new(Vector4.One, .75f, .316f));
         _contact = Register(Contact(), new(new(0, 0, 0, 1), 0, 1), RenderPass.Transparent);
-        _pot = Register(Lathe(16, (.27f, 0), (.29f, .076f), (.263f, .13f), (.441f, .49f),
-            (.457f, .62f), (.407f, .75f), (.38f, .78f), (.38f, .88f), (.467f, .903f), (.466f, .987f),
-            (.38f, 1), (.36f, .85f), (0, .85f)), _limestone, RenderPass.Both);
+        _pot = Prop(amphora, .11f, .48f);
     }
 
     private static Vector4 Pigment(int color, float shade = 1)
@@ -147,10 +158,11 @@ internal sealed partial class Garden
         }
     }
 
-    private void Facade()
+    private void Facade(Mesh lantern, Mesh flowerbox)
     {
-        var cap = Register(Lathe(8, (.151f, .151f), (.154f, .168f), (.067f, .222f), (.032f, .233f),
-            (.033f, .25f), (.014f, .279f), (0, .284f)), new(Vector4.One, .68f, .315f));
+        var frame = Prop(lantern, .57f, .32f);
+        var trough = Prop(flowerbox, .15f, .4f);
+        var lens = Register(Geometry.Cube, new(Vector4.One, 0, .32f, new(2.6f, 1.2f, .16f)));
         foreach (int s in Signs)
         {
             Place(_ashlar, new(s * 3.75f, 1.84f, -.125f), new(4, 3.68f, .326f), 0xd59865);
@@ -159,23 +171,12 @@ internal sealed partial class Garden
                 Place(_trim, new(s * 1.8f, .207f + .406f * j, .17f), new(.268f, .395f, .03f), Ivory);
             Place(_trim, new(s * 3.75f, .125f, .08f), new(4, .25f, .13f), Stone);
             Place(_trim, new(s * 3.75f, 3.61f, .08f), new(4, .142f, .22f), Ivory);
-            Window(new(s * 2.691f, 1.021f, .055f), 1.08f);
-            // A scrolled iron wall bracket, with a brass and glass coach lamp.
+            var sill = new Vector3(s * 2.691f, 1.021f, .055f);
+            Window(sill, 1.08f);
+            Place(trough, sill, Vector3.One, 0xffffff);
             var lamp = new Vector3(s * 1.34f, 2.027f, .393f);
-            Place(_brass, lamp + .234f * Y - .177f * Z, new(.031f, .038f, .392f), Iron);
-            Arc(_brass, lamp + .234f * Y - .34f * Z, .25f * Z, -.27f * Y, .019f, Iron, 13, PI / 2);
-            Place(_ashlar, lamp, new(.165f, .247f, .165f), 0xffcd84);
-            Place(cap, lamp, Vector3.One, Iron, PI / 8);
-            Place(_brass, lamp + .097f * Y - .332f * Z, new(.098f, .394f, .047f), Iron);
-            foreach (int t in Signs)
-                Bar(_brass, lamp + new Vector3(.077f * t, .117f, .088f),
-                    lamp + new Vector3(-.077f * t, -.117f, .088f), .008f, Copper);
-            for (int i = 0; i < 4; i++)
-                Place(_brass, lamp + Around((i + .5f) * PI / 2) * .119f, new(.021f, .261f, .021f), Iron);
-            foreach (int t in Signs)
-                Place(_brass, lamp + .146f * Y * t, new(.227f, .047f, .227f), Copper);
-            Place(_brass, lamp - .192f * Y, new(.067f), Iron, PI / 4);
-            Place(_brass, lamp - .238f * Y, new(.041f), Copper, PI / 4);
+            Place(frame, lamp, Vector3.One, 0xffffff);
+            Place(lens, lamp, new(.203f, .303f, .21f), 0xffce79);
         }
         Place(_ashlar, new(0, 3.773f, -.16f), new(11.5f, .2f, .59f), Wood);
         var tile = Register(Lathe(10, (.114f, -.52f), (.097f, .52f)), _limestone);

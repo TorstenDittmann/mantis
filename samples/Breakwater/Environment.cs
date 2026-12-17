@@ -22,17 +22,16 @@ public sealed partial class ProjectGame
     private sealed class Quay
     {
         private const int Iron = 0x172436, Slate = 0x344364, Brass = 0xd99755;
-        private const int Cream = 0xffe4aa, Copper = 0xa6583d, Ruby = 0xe34546;
         private const float Water = -.61f;
         private readonly Random _rng = new(4281);
         private readonly Scene _scene = new();
         private readonly Assets _assets = Assets.Load(typeof(ProjectGame).Assembly);
-        private readonly List<Instance> _caps = [];
-        private readonly Instance[] _roofs;
+        private readonly Dictionary<string, List<Instance>> _props = [];
+        private readonly Batch[] _scenery;
         private readonly List<Instance> _boxes = [];
         private readonly Instance[] _fixed = [new(Identity, Vector4.One)];
         private readonly Instance[] _structures;
-        private readonly Surface _stone = new();
+        private readonly Surface _stone = new(), _glows = new();
         private readonly Mesh _base, _sea, _sweep, _halos;
 
         private static readonly (int X, int Z)[] Lamps = [(6, 1), (10, 1), (14, 4), (5, 5), (8, 6), (3, 8), (11, 8), (8, 10)];
@@ -50,11 +49,12 @@ public sealed partial class ProjectGame
                     if (Map[z][x] == '#')
                         Structure(x, z);
                 }
-            Lighthouse();
+            Place("beacon", CreateTranslation(8, 0, 0));
             Docks();
             _base = _stone.Build();
             _structures = _boxes.ToArray();
-            _roofs = _caps.ToArray();
+            _scenery = _props.Select(p => new Batch(_assets.Mesh(p.Key), p.Value.ToArray())).ToArray();
+            _props.Clear();
             _boxes.Clear();
             _boxes.TrimExcess();
 
@@ -74,11 +74,8 @@ public sealed partial class ProjectGame
                 Rgb(0xe5ffff, .68f), Rgb(0x9affff, 0));
             _sweep = beam.Build();
 
-            var glows = new Surface();
-            foreach (var (x, z) in Lamps)
-                glows.Halo(new(x, 1.32f, z), .99f, 0xff9428, .57f);
-            glows.Halo(new(8, 3.04f, 0), 1.85f, 0x4afffd, .68f);
-            _halos = glows.Build();
+            _glows.Halo(new(8, 3.04f, 0), 1.85f, 0x4afffd, .68f);
+            _halos = _glows.Build();
         }
 
         public Scene Draw(bool is3D, float aspect, float yaw, int tick)
@@ -93,7 +90,7 @@ public sealed partial class ProjectGame
             _scene.Batches.Clear();
             _scene.Add(_base, _fixed);
             _scene.Add(Geometry.Cube, _structures);
-            _scene.Add(_assets.Mesh("lantern-cap"), _roofs);
+            _scene.Batches.AddRange(_scenery);
             float time = tick / 60f;
             _scene.Add(_sea, CreateTranslation(.16f * MathF.Sin(time), 0, .035f * MathF.Cos(time)), Vector4.One);
             float angle = 1.28f * MathF.Cos(time * .57f);
@@ -238,104 +235,32 @@ public sealed partial class ProjectGame
             else if ((x, z) is (3, 9) or (5, 10) or (13, 9) or (11, 1))
                 Crate(x, .66f, z, .59f);
             else
-            {
-                for (int i = 0; i < 12; i++)
-                    Block(x + Rand(.35f), .675f + Rand(.036f), z + Rand(.34f),
-                        .19f + Rand(.08f), .13f, .21f, i % 3 == 0 ? 0x39967a : 0x216257, Rand(.8f));
-                Block(x + Rand(.27f), .79f, z + Rand(.32f), .089f, .075f, .091f, 0xa5e1a3);
-                for (int i = 0; i < 4; i++)
-                    Block(x + Rand(.38f), .57f, z + .5f, .097f, .4f + Rand(.18f), .075f, 0x1d6459);
-            }
+                Place("planter", CreateRotationY(Rand(2)) * CreateTranslation(x, .68f, z));
+        }
+
+        private void Place(string id, Matrix4x4 pose, Vector4? tint = null)
+        {
+            if (!_props.TryGetValue(id, out var instances))
+                _props.Add(id, instances = []);
+            instances.Add(new(pose, tint ?? Vector4.One));
         }
 
         private void Warehouse(float x, float z, bool red)
         {
-            int first = _boxes.Count;
-            Block(x, .39f, z, 1.89f, .8f, 1.89f, 0x59516a);
-            Block(x, .09f, z, 1.985f, .2f, 1.985f, Slate);
-            Block(x, .71f, z, 1.98f, .13f, 1.98f, 0x322535);
-            for (int side = -1; side <= 1; side += 2)
-            {
-                Block(x + side * .87f, .38f, z, .125f, .65f, 1.98f, 0x352a38);
-                // Sloped courses overlap. Their seams pick up the same directional light as the ridge.
-                for (int i = 0; i < 5; i++)
-                {
-                    int tint = (red, i % 2) switch
-                    {
-                        (true, 0) => 0x984f54,
-                        (true, _) => 0x8e4644,
-                        (false, 0) => 0x385276,
-                        _ => 0x3d5b7c
-                    };
-                    Block(x + side * (.1f + i * .2f), 1.17f - i * .097f, z, .25f, .085f, 2.02f, tint, 0, -side * .44f);
-                }
-                Block(x + side * .98f, .755f, z, .074f, .073f, 2.04f, 0x16263c);
-                Block(x, .9f, z + side * .93f, .97f, .31f, .08f, 0x3f3040);
-                for (int i = -1; i <= 1; i += 2)
-                {
-                    float wall = z + side * .959f;
-                    Block(x + i * .57f, .45f, wall, .37f, .38f, .05f, Iron);
-                    Block(x + i * .57f, .46f, wall + side * .03f, .28f, .287f, .05f, 0xffa94d);
-                    Block(x + i * .57f, .46f, wall + side * .057f, .035f, .325f, .02f, Iron);
-                    Block(x + i * .57f, .51f, wall + side * .059f, .31f, .03f, .022f, Iron);
-                    Block(x + i * .57f, .26f, wall, .43f, .06f, .14f, 0x574654);
-                    Block(x + side * .951f, .425f, z + .4f * i, .05f, .37f, .41f, Iron);
-                    Block(x + side * .98f, .42f, z + .4f * i, .032f, .27f, .31f, 0xffad4a);
-                }
-                Block(x, .31f, z + side * .96f, .4f, .62f, .071f, 0x271d2a);
-                Block(x, .61f, z + side * .96f, .5f, .062f, .15f, Brass);
-                Block(x, .88f, z + side * .976f, .165f, .13f, .05f, Cream);
-            }
-            Block(x, 1.24f, z, .12f, .13f, 2.07f, red ? 0xcc7361 : 0x5c7896);
-            Block(x - .38f, 1.18f, z - .46f, .27f, .53f, .29f, Slate);
-            Block(x - .38f, 1.43f, z - .46f, .34f, .09f, .36f, 0x8d7e85);
-            Block(x - .38f, 1.48f, z - .46f, .22f, .025f, .24f, Iron);
-            // A lit dormer on one roof face acts as a landmark in the top-down view.
-            Block(x + .49f, 1.02f, z + .27f, .38f, .14f, .41f, Iron, 0, -.44f);
-            Block(x + .49f, 1.08f, z + .27f, .28f, .09f, .31f, 0xffaa45, 0, -.44f);
-            Block(x + .49f, 1.125f, z + .27f, .28f, .012f, .042f, Iron, 0, -.44f);
-            // Keep the roofline below a guard standing one cell behind it.
-            var shrink = CreateScale(.97f, .79f, .97f, new Vector3(x, 0, z));
-            for (int i = first; i < _boxes.Count; i++)
-                _boxes[i] = _boxes[i] with { Model = _boxes[i].Model * shrink };
-        }
-
-        private void Lighthouse()
-        {
-            // Radius, color and height vary by section rather than scaling a single cone.
-            void Course(float bottom, float top, float low, float high, int color) =>
-                _stone.Course(8, 0, bottom, top, low, high, color);
-            Course(.6f, .86f, .79f, .68f, Slate);
-            for (int i = 0; i < 5; i++)
-                Course(.86f + .316f * i, 1.176f + .316f * i, .62f - .041f * i, .579f - .041f * i,
-                    i % 2 == 0 ? 0xe5dfcf : Ruby);
-            Course(2.4f, 2.53f, .55f, .73f, 0x1c2e46);
-            Course(2.53f, 2.585f, .74f, .74f, Brass);
-            Course(2.58f, 2.98f, .36f, .36f, 0x8efeff);
-            for (int i = 0; i < 8; i++)
-            {
-                float a = i * MathF.Tau / 8;
-                float dx = MathF.Cos(a), dz = MathF.Sin(a);
-                Block(8 + dx * .36f, 2.78f, dz * .36f, .05f, .41f, .05f, Iron);
-                Block(8 + dx * .68f, 2.7f, dz * .68f, .038f, .28f, .038f, Iron);
-                Block(8 + dx * .63f, 2.84f, dz * .63f, .038f, .036f, .54f, Iron, -a);
-            }
-            Course(2.97f, 3.03f, .54f, .54f, 0x21374d);
-            _caps.Add(new(CreateScale(.57f, .36f, .57f) * CreateTranslation(8, 3.03f, 0), _assets.Material("beacon-roof")));
-            Block(8, 3.55f, 0, .047f, .56f, .047f, Iron);
-            Block(8.2f, 3.71f, 0, .42f, .22f, .039f, 0xe82f45);
-            Block(8, 1.04f, .587f, .28f, .47f, .095f, 0x343449);
-            Block(8, 1.81f, .512f, .12f, .19f, .059f, Cream);
-            Block(8.5f, 1.81f, 0, .059f, .19f, .12f, 0xffaa61);
+            // A guard standing behind the roof must remain visible.
+            var pose = CreateScale(.933f, .79f, .933f) * CreateTranslation(x, 0, z);
+            Place("warehouse", pose);
+            Place("shingles", pose, Rgb(red ? 0xc6635c : 0x5086ac));
         }
 
         private void Lamp(float x, float y, float z)
         {
-            Block(x, y + .11f, z, .26f, .22f, .26f, Iron);
-            Block(x, y + .47f, z, .39f, .08f, .39f, 0x4d3844);
-            Block(x, y + .31f, z, .28f, .26f, .29f, 0xffdf74);
-            Block(x, y + .31f, z, .14f, .16f, .30f, 0xffffde);
-            _caps.Add(new(CreateScale(.24f, .164f, .24f) * CreateTranslation(x, y + .51f, z), _assets.Material("lamp-roof")));
+            Place("lantern", CreateTranslation(x, y, z));
+            // The OBJ cap fits between the eaves and the brass ribs of the Sculta model.
+            Place("lantern-cap", CreateScale(.279f, .17f, .279f) * CreateTranslation(x, y + .56f, z),
+                _assets.Material("lamp-roof"));
+            _glows.Halo(new(x, y + .335f, z), 1.12f, 0xff9428, .51f);
+            _glows.Halo(new(x, y + .35f, z), .46f, 0xffe18c, .72f);
         }
 
         private void Crate(float x, float y, float z, float size)
@@ -374,12 +299,8 @@ public sealed partial class ProjectGame
                 Crate(x + side, -.05f, z + .46f, .66f);
                 Crate(x + .42f, -.062f, z + .13f, .41f);
                 Lamp(x - side * .65f, -.07f, z + .52f);
-                Block(x, .8f, z - .35f, .27f, 1.9f, .31f, 0x2e2b40);
-                Block(x, 1.19f, z - .35f, .31f, .125f, .35f, Brass);
-                Block(x - .52f * side, 1.8f, z - .35f, 2.17f, .16f, .22f, 0x9e5b42, 0, -.32f * side);
-                Block(x - .46f * side, 1.51f, z - .35f, 1.34f, .11f, .13f, 0x784536, 0, -.81f * side);
-                Block(x - 1.44f * side, 1.55f, z - .35f, .034f, 1.06f, .035f, Iron);
-                Crate(x - 1.44f * side, .47f, z - .35f, .51f);
+                Place("derrick", CreateRotationY(side > 0 ? MathF.PI : 0) * CreateTranslation(x, 0, z - .35f));
+                Crate(x - 1.473f * side, .426f, z - .35f, .51f);
                 for (int i = 0; i < 20; i++)
                     _stone.Tile(x - .62f * side + Rand(.27f), Water + .03f, z + 1.06f + i * .072f,
                         .33f + Rand(.21f), .032f, Rgb(0xff9433, .49f - i / 48f));
@@ -397,26 +318,8 @@ public sealed partial class ProjectGame
 
         private void Skiff(float x, float z, int side)
         {
-            bool across = z > 12;
-            void Plank(float dx, float y, float dz, float w, float h, float d, int tint)
-            {
-                if (across) Block(x + dz, y, z + dx, d, h, w, tint);
-                else Block(x + dx, y, z + dz, w, h, d, tint);
-            }
-            Plank(0, Water + .034f, 0, .95f, .028f, 1.84f, 0x0a2132);
-            for (int i = -3; i <= 3; i++)
-            {
-                float width = .8f - .054f * i * i;
-                Plank(0, -.435f, i * .266f, width, .31f, .274f, i == 0 ? Ruby : 0x812f36);
-                Plank(0, -.24f, i * .266f, width + .013f, .087f, .27f, 0xe9b577);
-                Plank(0, -.19f, i * .266f, width - .125f, .037f, .268f, 0x4e3040);
-            }
-            Plank(0, -.14f, -.37f, .55f, .055f, .17f, Copper);
-            Plank(0, -.14f, .34f, .55f, .055f, .17f, Copper);
-            Plank(0, .44f, 0, .056f, 1.29f, .056f, 0x563942);
-            Plank(.18f * side, .98f, 0, .36f, .16f, .033f, Ruby);
-            Plank(0, .055f, -.36f, .16f, .22f, .16f, 0xffab41);
-            Plank(0, .18f, -.36f, .21f, .057f, .21f, Iron);
+            float yaw = z > 12 ? MathF.PI / 2 : side == 1 ? 0 : MathF.PI;
+            Place("skiff", CreateRotationY(yaw) * CreateTranslation(x, Water, z));
             for (int i = 0; i < 10; i++)
                 _stone.Tile(x + Rand(.23f), Water + .04f, z + 1.08f + i * .1f, .28f + Rand(.21f), .05f, Rgb(0xff9a31, .44f - .041f * i));
         }

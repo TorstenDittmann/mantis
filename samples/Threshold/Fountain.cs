@@ -7,17 +7,13 @@ namespace MantisProject;
 
 internal sealed partial class Garden
 {
-    private void Arcade()
+    private void Arcade(Mesh colonnette)
     {
-        var column = Register(Lathe(16, (.269f, 0), (.267f, .193f), (.207f, .234f), (.219f, .304f),
-            (.161f, .379f), (.132f, 1.739f), (.167f, 1.787f), (.168f, 1.841f), (.145f, 1.877f),
-            (.225f, 1.963f), (.225f, 2.032f)), _limestone, RenderPass.Both);
+        var column = Prop(colonnette, .035f, .72f);
         for (int i = -2; i < 2; i++)
         {
             var pos = new Vector3(2.5f * i + 1.25f, 0, -8.14f);
-            Place(column, pos, Vector3.One, Ivory);
-            Place(_ashlar, pos + 2.042f * Y, new(.512f, .144f, .529f), Honey);
-            Place(_trim, pos + 2.13f * Y, new(.55f, .062f, .547f), Ivory);
+            Place(column, pos, Vector3.One, 0xffffff);
             Place(_ashlar, pos + 2.895f * Y, new(.213f, 1.51f, .224f), Wood);
         }
         for (int i = -1; i <= 1; i++)
@@ -118,43 +114,11 @@ internal sealed partial class Garden
     private static Vector3 Jet(float a, float t) =>
         Well + Around(a) * (.451f + .419f * t) + Y * (1.203f + .34f * t - 1.176f * t * t);
 
-    private void Fountain()
+    private void Fountain(Mesh basin, Mesh bird)
     {
-        void Carve(int color, params (float, float)[] profile) =>
-            Place(Register(Lathe(48, profile), _limestone, RenderPass.Both), Well, Vector3.One, color);
-
-        Place(_contact, Well + .01f * Y, new(1.255f), 0);
-        Carve(0xe3ba91, (1.255f, 0), (1.25f, .084f), (1.18f, .117f), (1.155f, .197f),
-            (1.154f, .366f), (1.213f, .389f), (1.218f, .46f), (1.182f, .493f),
-            (1.069f, .493f), (1.034f, .459f), (1.03f, .131f));
-        Carve(Azure, (1.16f, .176f), (1.16f, .354f));
-        Carve(Honey, (.396f, .319f), (.38f, .492f), (.239f, .569f), (.166f, .643f),
-            (.19f, .735f), (.147f, .77f), (.101f, .902f), (.171f, .997f),
-            (.396f, 1.056f), (.489f, 1.159f), (.491f, 1.211f), (.426f, 1.227f), (0, 1.199f));
-        Carve(Azure, (.162f, 1.18f), (.116f, 1.283f), (.081f, 1.456f),
-            (.132f, 1.507f), (.137f, 1.546f), (0, 1.529f));
-        var bronze = Register(Lathe(24, (.043f, 1.49f), (.053f, 1.58f), (.127f, 1.672f),
-            (.119f, 1.731f), (0, 1.925f)), new(Vector4.One, .72f, .247f));
-        Place(bronze, Well, Vector3.One, Copper);
-        for (int k = 0; k < 14; k++)
-        {
-            float a = k * Tau / 14;
-            var d = Around(a);
-            Bar(_brass, Well + .118f * d + 1.691f * Y, Well + 1.914f * Y, .013f, 0xf9bf53);
-            Bar(_trim, Well + .348f * d + 1.035f * Y, Well + .479f * d + 1.155f * Y, .041f, Azure);
-            Place(_brass, Well + .176f * d + .699f * Y, new(.032f, .074f, .032f), Copper, a);
-        }
-        for (int k = 0; k < 56; k++)
-        {
-            float a = k * Tau / 56;
-            var p = Well + Around(a) * 1.162f + .263f * Y;
-            var model = CreateScale(.103f, .103f, .023f) * CreateRotationZ(PI / 4) *
-                CreateRotationY(a) * CreateTranslation(p);
-            _trim.Items.Add(new(model, Pigment(k % 2 == 0 ? Ivory : 0x36bbbe)));
-            Place(_brass, p + .014f * Around(a), new(.047f, .047f, .014f), Copper, a);
-        }
-        foreach (var (r, h) in new[] { (1.16f, .169f), (1.16f, .361f), (.493f, 1.186f), (.186f, .733f), (.368f, .495f), (.166f, .988f), (.138f, 1.511f), (.126f, 1.68f) })
-            Arc(_brass, Well + h * Y, X * r, Z * r, .023f, Copper, 56);
+        Place(_contact, Well + .01f * Y, new(1.27f), 0);
+        Place(Prop(basin, .13f, .389f), Well, Vector3.One, 0xffffff);
+        Place(Prop(bird, .57f, .238f), Well + 1.55f * Y, Vector3.One, 0xffffff, -.47f);
 
         var water = new PbrMaterial(Vector4.One, .48f, .119f, new(.004f, .029f, .041f));
         var spill = Register(Geometry.Cube, water);

@@ -116,6 +116,8 @@ jobs:
           python-version: '3.12'
       - run: dotnet build src/Mantis.Cli -c Release
       - run: npm ci --prefix tools/sculta --ignore-scripts --no-audit --no-fund
+      - name: Rebuild sample models and compare the checked-in GLBs
+        run: python -B tools/sample_models.py --check
       - name: Prepare edited Sculta-Pipe models with the CLI and MCP on a CPU
         run: |
           export MANTIS_SCULTA="$PWD/tools/sculta/node_modules/sculta-3d/bin/sculta.mjs"

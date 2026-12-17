@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Game;
 using Mantis.Rendering;
 using static System.Numerics.Matrix4x4;
 
@@ -11,7 +12,7 @@ public sealed partial class ProjectGame
     private void DrawActors(Scene scene, bool is3D, float aspect, float yaw) =>
         (_crew ??= new Crew(this)).Draw(scene, is3D, aspect);
 
-    // All moving parts share three batches. The headless game never creates these.
+    // Batch the helmets and suits independently of the stride and HUD.
     private sealed class Crew(ProjectGame game)
     {
         private const int Ink = 0x061529, Slate = 0x16324b, Ice = 0xebfcff, Cyan = 0x50fff1;
@@ -21,17 +22,20 @@ public sealed partial class ProjectGame
         private static readonly Mesh Quad = new(Array.ConvertAll<Vector3, Vertex>(
             [new(0, 0, 0), new(1, 0, 0), new(1, 1, 0), new(0, 1, 0)],
             v => new(v, Vector3.Zero, Vector4.One, Vector2.Zero)), [0, 1, 2, 0, 2, 3]);
+        private readonly Assets _assets = Assets.Load(typeof(ProjectGame).Assembly);
+        private readonly List<Instance> _suits = [];
         private readonly List<Instance> _models = [], _glow = [], _hud = [];
         private Matrix4x4 _local, _screen;
         private float Time => game.Tick / 60f;
 
         public void Draw(Scene scene, bool perspective, float aspect)
         {
+            _suits.Clear();
             _models.Clear();
             _glow.Clear();
             _hud.Clear();
             Barricade();
-            Objectives();
+            Objectives(scene);
             Pulse();
             foreach (var guard in game.Guards)
             {
@@ -43,6 +47,7 @@ public sealed partial class ProjectGame
             var player = Figure(game.X, game.Y, game.PreviousX, game.PreviousY, game.MovedAt,
                 game.Facing, true, false);
             Overlay(scene.ViewProjection, player, perspective, aspect);
+            scene.Add(_assets.Mesh("diver"), _suits.ToArray());
             scene.Add(Geometry.Cube, _models.ToArray());
             scene.Add(Glow, _glow.ToArray());
             scene.Add(Quad, _hud.ToArray());
@@ -84,7 +89,7 @@ public sealed partial class ProjectGame
             _local = CreateRotationY(-facing * MathF.PI / 2) * CreateTranslation(pos);
             int coat = hero ? 0x28d4d3 : stunned ? 0x747693 : 0xfa3842;
             int trim = hero ? Cyan : stunned ? 0xabcfff : Red;
-            int cap = hero ? game.Tick - game.HitTick < 10 ? Red : Ice : coat;
+            int cap = hero ? game.Tick - game.HitTick < 10 ? Red : Ice : stunned ? 0xa8b6ce : 0xff405e;
             Box(0, .061f, 0, .7f, .01f, .53f, Ink, glow: true, alpha: .56f);
             if (!stunned)
                 for (int i = -1; i <= 1; i += 2)
@@ -100,34 +105,19 @@ public sealed partial class ProjectGame
                 Box(.322f * i, .55f + bounce, -.02f - i * stride * .1f, .15f, .065f, .19f,
                     hero ? Orange : Gold);
             }
-            Box(0, .43f + bounce, 0, .47f, .4f, .37f, coat);
-            Box(0, .44f + bounce, .25f, .42f, .34f, .18f, hero && game.HasIntel ? Gold : Slate);
-            Box(0, .6f + bounce, .302f, .29f, .04f, .08f, trim, glow: true);
-            Box(0, .58f + bounce, -.02f, .5f, .12f, .46f, hero ? Orange : Ink);
+            _suits.Add(new(CreateTranslation(0, bounce, 0) * _local, Tint(cap)));
+            Box(0, .601f + bounce, .322f, .3f, .048f, .085f, hero && game.HasIntel ? Gold : trim, glow: true);
 
-            // Deep visor, reflective lens, oversized helmet with a top stripe.
-            float head = .91f + bounce;
-            Box(0, head, .015f, .57f, .44f, .51f, cap);
-            Box(0, head, -.03f, .62f, .33f, .41f, cap);
-            Box(0, head + .2f, .015f, .52f, .095f, .43f, cap);
-            Box(0, head + .25f, .015f, .115f, .025f, .41f, hero ? 0x079fbe : 0x85213e);
-            for (int i = -1; i <= 1; i += 2)
-            {
-                Box(i * .323f, head, .015f, .079f, .24f, .17f, Ink);
-                Box(i * .367f, head, .015f, .042f, .13f, .09f, trim, glow: true);
-            }
-            // Pitch the mask up so its glass remains visible from overhead.
+            // Independent visor lights show the guard state. The angle matches the bell in diver.sculta.
             var body = _local;
-            _local = CreateRotationX(.66f) * CreateTranslation(0, head + .065f, -.24f) * body;
-            Box(0, 0, 0, .568f, .376f, .155f, hero ? 0xffad31 : 0x771632);
-            Box(0, 0, -.083f, .51f, .29f, .074f, Ink);
+            _local = CreateRotationX(38 * MathF.PI / 180) * CreateTranslation(0, .974f + bounce, -.239f) * body;
             if (hero)
             {
                 for (int i = -1; i <= 1; i += 2)
-                    Box(.105f * i, .014f, -.13f, .083f, .14f, .022f, Cyan, glow: true);
-                Box(-.18f, .09f, -.13f, .05f, .035f, .024f, Ice, glow: true);
+                    Box(.105f * i, .014f, -.144f, .083f, .14f, .022f, Cyan, glow: true);
+                Box(-.18f, .09f, -.144f, .05f, .035f, .024f, Ice, glow: true);
             }
-            else Box(0, .018f, -.13f, .4f, .064f, .024f, stunned ? Cyan : 0xffae60, glow: true);
+            else Box(0, .018f, -.144f, .4f, .064f, .024f, stunned ? Cyan : 0xffae60, glow: true);
             _local = body;
             if (stunned)
                 for (int i = 0; i < 4; i++)
@@ -163,7 +153,7 @@ public sealed partial class ProjectGame
             Sparks(p, Orange);
         }
 
-        private void Objectives()
+        private void Objectives(Scene scene)
         {
             _local = CreateTranslation(StartX, 0, StartY);
             int beacon = game.HasIntel ? Gold : Cyan;
@@ -182,11 +172,7 @@ public sealed partial class ProjectGame
             }
             Box(0, .04f, 0, .96f, .02f, .96f, Gold, glow: true, alpha: .45f);
             float h = .36f + .07f * MathF.Sin(Time * 3);
-            Box(0, h, 0, .71f, .43f, .46f, Gold, glow: true);
-            for (int i = -1; i <= 1; i += 2)
-                Box(.235f * i, h, 0, .075f, .456f, .48f, 0x543430);
-            Box(0, h + .275f, 0, .28f, .12f, .085f, Ink);
-            Box(0, h, .235f, .19f, .16f, .04f, Ice, glow: true);
+            scene.Add(_assets.Mesh("case"), CreateTranslation(0, h, 0) * _local, new(1.32f, 1.24f, 1, 1));
         }
 
         private void Sparks(float p, int tint)

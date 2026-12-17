@@ -1,0 +1,19 @@
+# A half ellipse swept over each pair of piers. Keep the broad ribs behind
+# the gilt rosettes and inlay. The narrow fillet follows the inner curve.
+units("m")
+def brass(m) = m | mat("Gilt",color=(1,0.747,0.296))
+def stone(m) = m | mat("Limestone",color=(0.839,0.711,0.576))
+def lapis(m) = m | mat("Lapis",color=(0.109,0.161,0.314))
+def front(m) = m | rot(90,0,0)
+def arc(w) = [((5.45+w)*cos(i*pi/48),(3.77+w)*sin(i*pi/48)) for i in range(49)]
+def inner(w) = [((5.45+w)*cos(i*pi/48),(3.77+w)*sin(i*pi/48)) for i in range(48,-1,-1)]
+def rib(w,h,d) = front(extrude2d(arc(w)+inner(h),-d,d))
+Sandstone = stone(rib(0.206,-0.182,0.238))
+Piping = brass(rib(-0.171,-0.241,0.269))
+Band = lapis(rib(0.137,-0.107,0.257))
+Fillet = brass(rib(0.154,0.113,0.263))
+def atArc(m,i) = m | rot(0,0,i*5) | move(5.45*cos(i*pi/36),3.77*sin(i*pi/36),0)
+Stars = brass(front([atArc(extrude2d([(-0.113,0),(0,-0.174),(0.104,0),(0,0.174)],0.252,0.277),i) for i in range(1,36)]))
+Keystone = stone(front(extrude2d([(-0.144,3.381),(0.144,3.381),(0.272,4.029),(-0.272,4.029)],-0.301,0.301)))
+Seat = brass(front(cyl(0.191,0.072,at=(0,3.704,0.312),segs=12)))
+Gem = lapis(front(sphere(0.134,at=(0,3.704,0.334),segs=10,rings=6)))

@@ -1,0 +1,30 @@
+# Market cart. Leave the shafts and the view of the cargo open at the front.
+# The highest burlap sack comes to 1740 mm. Wheel centres are 643 mm high.
+units("mm")
+def linen(p) = p | mat("Flax",color=(0.97,0.87,0.68),roughness=0.96)
+def stripe(p) = p | mat("Marine",color=(0.12,0.43,0.42),roughness=0.93)
+def wood(p) = p | mat("Chestnut",color=(0.48,0.29,0.17))
+def bronze(p) = p | mat("Bronze",color=(0.79,0.52,0.22),metallic=0.6)
+def corners(p) = p | move(604,131,0) | array(2,(0,1658,0)) | mirror(x)
+Uprights = wood(corners(cyl(31,861,segs=8,z0=1241)))
+Sockets = bronze(corners(cyl(41,101,segs=8,z0=1291)))
+Beads = bronze(corners(cyl(39,59,segs=8,z0=2016)))
+Ribs = wood(box(46,2021,48,at=(720,967,2039)) | mirror(x))
+Ridge = wood(cyl(43,2052,segs=8,axis=y,at=(0,960,2317)))
+Trusses = wood(box(1518,55,63,at=(0,131,2060)) | array(2,(0,1658,0)))
+KingPosts = wood(box(58,56,237,at=(0,131,2193)) | array(2,(0,1658,0)))
+Braces = wood(box(352,44,36) | rot(0,-20,0) | move(516,131,2112) | array(2,(0,1658,0)) | mirror(x))
+
+# Alternate equal-width panels along the whole tilt.
+def panel(p) = p | rot(90,0,0) | move(0,174,0) | array(5,(0,400,0))
+def cloth() = panel(extrude2d([(-801,2037),(-431,2213),(0,2329),(431,2213),(801,2037),(801,2068),(431,2247),(0,2364),(-431,2247)],0,199))
+Light = linen(cloth())
+Dark = stripe(cloth() | move(0,200,0))
+def hem() = extrude2d([(-99,2051),(-99,1937),(-73,1892),(0,1872),(73,1892),(99,1937),(99,2051)],773,802) | rot(90,0,90) | move(0,75,0) | array(5,(0,400,0)) | mirror(x)
+LightValance = linen(hem())
+DarkValance = stripe(hem() | move(0,200,0))
+
+# Brass hubs seated against the wooden wheels.
+Flanges = bronze(cyl(94,53,axis=x,segs=12,at=(895,974,643)) | mirror(x))
+Caps = stripe(cyl(68,28,axis=x,segs=12,at=(931,974,643)) | mirror(x))
+Bosses = bronze(cyl(35,25,axis=x,segs=8,at=(949,974,643)) | mirror(x))

@@ -1,1 +1,18 @@
-{}
+{
+  "meshes": {
+    "bollard": "bollard.glb",
+    "bulkhead": "bulkhead.glb",
+    "cargo": "cargo.glb",
+    "console": "console.glb",
+    "cutter": "cutter.glb",
+    "fan": "fan.glb",
+    "fir": "fir.glb",
+    "helipad": "helipad.glb",
+    "lock": "lock.glb",
+    "mast": "mast.glb",
+    "medkit": "medkit.glb",
+    "peak": "peak.glb",
+    "rotor": "rotor.glb",
+    "tower": "tower.glb"
+  }
+}

@@ -14,7 +14,7 @@ internal sealed partial class Workshop
     private static readonly PbrMaterial Glaze = new(Vector4.One, .61f, .152f);
     private static readonly PbrMaterial Satin = new(Vector4.One, .38f, .54f);
     private static readonly PbrMaterial Velvet = new(Vector4.One, 0, .95f);
-    private const int Gold = 0xffb74e, Honey = 0xda7c38, Silver = 0xe1e8f0, Blue = 0x284668, Enamel = 0x138783;
+    private const int Gold = 0xffb74e, Honey = 0xda7c38, Silver = 0xe1e8f0, Blue = 0x284668;
 
     private static Vector4 Dye(int color)
     {
@@ -23,21 +23,6 @@ internal sealed partial class Workshop
     }
 
     private static Vector3 Polar(float a) => X * Cos(a) + Y * Sin(a);
-
-    // Parts share their immutable meshes between the left and right sides.
-    private sealed class Part(Mesh[] surfaces)
-    {
-        public void Draw(Scene scene, Matrix4x4 transform, RenderPass passes = RenderPass.Both, Vector4? film = null)
-        {
-            Instance[] solid = [new(transform, Vector4.One)];
-            Instance[] tinted = film.HasValue ? [new(transform, film.Value)] : solid;
-            foreach (var mesh in surfaces)
-            {
-                bool enamel = mesh.Material == Satin || mesh.Material == Glaze;
-                scene.Batches.Add(new(mesh, enamel ? tinted : solid) { Passes = passes });
-            }
-        }
-    }
 
     private sealed class Stock
     {
@@ -48,8 +33,8 @@ internal sealed partial class Workshop
     private sealed class Lathe
     {
         private readonly Dictionary<PbrMaterial, Stock> _stock = [];
-        public Part Finish() => new(_stock.Select(pair => new Mesh(pair.Value.Vertices.ToArray(),
-            pair.Value.Indices.ToArray()) { Material = pair.Key }).ToArray());
+        public Mesh[] Finish() => _stock.Select(pair => new Mesh(pair.Value.Vertices.ToArray(),
+            pair.Value.Indices.ToArray()) { Material = pair.Key }).ToArray();
 
         public void Grid(PbrMaterial material, int slices, int rows, Func<float, float, Vertex> vertex,
             bool poles = false)
@@ -91,32 +76,6 @@ internal sealed partial class Workshop
                 var n = x * Cos(u * Tau) + y * Sin(u * Tau);
                 return new(Vector3.Lerp(from, to, v) + radius * n, n, tint, default);
             });
-        }
-
-        public void Ring(PbrMaterial material, Vector3 center, Vector3 u, Vector3 v, float wire, int color,
-            int steps = 36, float start = 0, float end = Tau)
-        {
-            var tint = Dye(color);
-            var axis = Vector3.Normalize(Vector3.Cross(u, v));
-            Grid(material, steps, 8, (s, t) =>
-            {
-                float angle = float.Lerp(start, end, s);
-                var p = center + u * Cos(angle) + v * Sin(angle);
-                var radial = Vector3.Normalize(Vector3.Cross(v * Cos(angle) - u * Sin(angle), axis));
-                var n = radial * Cos(Tau * t) + axis * Sin(Tau * t);
-                return new(p + wire * n, n, tint, default);
-            });
-        }
-
-        public void Block(PbrMaterial material, Vector3 center, Vector3 size, float angle, int color)
-        {
-            var model = Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationZ(angle) * Matrix4x4.CreateTranslation(center);
-            if (!_stock.TryGetValue(material, out var mesh)) _stock[material] = mesh = new();
-            uint first = (uint)mesh.Vertices.Count;
-            foreach (var v in Geometry.Cube.Vertices)
-                mesh.Vertices.Add(new(Vector3.Transform(v.Position, model),
-                    Vector3.Normalize(Vector3.TransformNormal(v.Normal, model)), Dye(color), default));
-            foreach (uint index in Geometry.Cube.Indices) mesh.Indices.Add(first + index);
         }
     }
 }

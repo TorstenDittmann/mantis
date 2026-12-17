@@ -1,0 +1,8 @@
+# Central lock above the impact strip. Indicator chevron changes as the gate lifts.
+def iron(s) = s | mat("Graphite",color=(.122,.206,.254))
+def face(s) = s | rot(90,0,0)
+Flange = iron(box(.815,.122,.754) | bevel(all,.056))
+Casing = face(pipe(.354,.286,.152,segs=16)) | mat("Steel",color=(.592,.73,.786),metallic=.75)
+Bolts = iron(face(cyl(.026,.055,segs=6,at=(0,0,.083)) | radial(8,r=.316)))
+Rotor = face(cyl(.281,.169,segs=24)) | mat("Sodium yellow",color=(.98,.614,.056))
+Plate = iron(face(cyl(.246,.189,segs=24)))

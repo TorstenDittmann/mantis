@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <ProjectReference Include="../../src/Mantis.Core/Mantis.Core.csproj" />
+    <ProjectReference Include="../../src/Mantis.Game/Mantis.Game.csproj" />
+    <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" />
     <ProjectReference Include="../../src/Mantis.Rendering/Mantis.Rendering.csproj" />
   </ItemGroup>
 </Project>

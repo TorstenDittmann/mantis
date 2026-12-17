@@ -1,0 +1,9 @@
+# Overlapping, cupped petals. A pale throat and sprays of golden stamens.
+units("mm")
+def corolla(scale,h,turn) = sheet([[(9,-3,0),(12,0,4),(9,3,0)],[(84,-60,65),(103,0,39),(87,60,54)],[(146,-81,99),(173,0,89),(146,81,90)],[(186,-67,80),(217,0,106),(175,56,95)]],t=4)
+  | scale(scale,scale,1) | radial(5,r=0) | rot(0,0,turn) | move(0,0,h)
+Bloom = corolla(1,0,0) | color(1,0.15,0.29)
+Whorl = corolla(0.68,20,36) | color(1,0.305,0.225)
+Throat = cone(19,62,55,segs=8,at=(0,0,91)) | color(1,0.57,0.087)
+Pistil = cone(17,7,117,segs=6,at=(0,0,155)) | color(1,0.87,0.25)
+Anthers = icosphere(16,subdiv=0) | radial(4,r=15) | move(0,0,213) | color(1,0.96,0.42)

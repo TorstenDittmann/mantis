@@ -48,8 +48,8 @@ internal readonly record struct Shot(float Phase, Vector3 Eye, Vector3 Target, V
     {
         double a = tick % Length * (Math.Tau / Length);
         float c = (float)Math.Cos(a), s = (float)Math.Sin(a);
-        return new((float)a, new(.99f * s, 1.7f - .31f * c + .24f * c * s, 5.65f + 4.1f * c),
-            new(.39f * s, 2.8f + .22f * c, -5.3f), new(.915f + .085f * c, .96f, .90f - .10f * c));
+        return new((float)a, new(1.11f * s, 1.89f - .5f * c + .24f * c * s, 4.25f + 5.5f * c),
+            new(.27f * s, 2.76f + .26f * c, -6.6f), new(.915f + .085f * c, .96f, .90f - .10f * c));
     }
 }
 
@@ -64,6 +64,39 @@ internal sealed partial class Conservatory
     private readonly Random _random = new(1912);
     private float Range(float a, float b) => float.Lerp(a, b, _random.NextSingle());
 
+    // Flatten each multicolour Sculta assembly once. The cast and turned pieces
+    // share a finish, with the individual enamels baked into the vertex colours.
+    private static Mesh Fitting(string name, float metal, float roughness, Vector3 emission = default)
+    {
+        var mesh = Assets.Load(typeof(ProjectGame).Assembly).Mesh(name);
+        return new(mesh.Vertices, mesh.Indices) { Material = new(Vector4.One, metal, roughness, emission) };
+    }
+
+    private readonly Mesh _core = Fitting("helios", .21f, .19f, new(.71f, .23f, .028f));
+    private readonly Mesh _armillary = Fitting("zodiac", .65f, .25f);
+    private readonly Shapes _hibiscus = new(Fitting("hibiscus", 0, .78f));
+    private readonly Shapes _lotus = new(Fitting("lotus", 0, .68f));
+    private readonly Shapes _urns = new(Fitting("urn", .33f, .39f));
+    private readonly Shapes _tiles = new(Fitting("rosette", .18f, .34f));
+    private readonly Shapes _lamps = new(Fitting("firefly", .58f, .26f));
+    private readonly Shapes _frets = new(Fitting("fret", .44f, .34f));
+
+    // Long bright windows above a dark green reflecting pool.
+    private static EnvironmentMap Skylight()
+    {
+        const int width = 128, height = 64;
+        Vector3[] sky = new Vector3[width * height];
+        for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+        {
+            var color = y > 33 ? new Vector3(.14f, .23f, .19f) : new(.53f, .75f, .98f);
+            if (y < 24 && x % 16 < 10) color = new(1.31f, 1.6f, 1.73f);
+            if (y is > 9 and < 38 && x is > 80 and < 95) color = new(4.6f, 3.9f, 2.74f);
+            sky[y * width + x] = color;
+        }
+        return EnvironmentMap.Bake(width, height, sky, size: 16, samples: 32);
+    }
+
     public Conservatory()
     {
         _static.Add(new(new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Surface = Surface.Sky },
@@ -71,7 +104,20 @@ internal sealed partial class Conservatory
         BuildHall();
         Walkway();
         PlantBeds();
-        BuildInstrument();
+        _scene.Environment = new(Skylight(), Intensity: .37f);
+        _scene.LocalLights =
+        [
+            LocalLight.Point(Center, new(2.68f, 1.35f, .21f), 2.75f),
+            LocalLight.Point(new(1.6f, 4.7f, -3.5f), new(6.3f, 4.3f, 2.5f), 6.8f)
+        ];
+        _static.Add(new(Fitting("solarium", .56f, .32f),
+            [new(CreateTranslation(0, 0, Center.Z), Vector4.One)]));
+        _glows.Add((Center, 4.5f));
+        foreach (var fittings in new[] { _lamps, _urns, _tiles, _frets, _hibiscus, _lotus })
+        {
+            _static.Add(new(fittings.Mesh, fittings.Items.ToArray()) { Passes = RenderPass.Color });
+            fittings.Items.Clear();
+        }
         _static.Add(new(_cube.Mesh, _cube.Items.ToArray()));
         _static.Add(new(_round.Mesh, _round.Items.ToArray()));
         _static.Add(new(_bulb.Mesh, _bulb.Items.ToArray()) { Passes = RenderPass.Color });
@@ -92,7 +138,9 @@ internal sealed partial class Conservatory
         _scene.PostTint = shot.Tint;
         _scene.Batches.Clear();
         _scene.Batches.AddRange(_static);
-        _scene.Add(_armillary, CreateRotationY(a) * CreateTranslation(Center), Vector4.One);
+        Instance[] orbit = [new(CreateRotationY(a) * CreateTranslation(Center), Vector4.One)];
+        _scene.Batches.Add(new(_armillary, orbit));
+        _scene.Batches.Add(new(_core, orbit) { Passes = RenderPass.Color });
         DrawGlass(shot);
 
         // Constant ivory viewfinder. The overlay is added after the changing color wash.

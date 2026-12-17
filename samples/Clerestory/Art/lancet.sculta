@@ -1,0 +1,21 @@
+# Flanking windows. The fan spans 3.36 m between the stone piers.
+units("m")
+def brass(m) = m | mat("Gilt",color=(1,0.76,0.369))
+def ink(m) = m | mat("Iron",color=(0.116,0.089,0.098))
+def stone(m) = m | mat("Ivory",color=(0.764,0.62,0.483))
+def front(m) = m | rot(90,0,0)
+def arch(r,w) = extrude2d([((r+w)*cos(i*pi/32),(r+w)*sin(i*pi/32)) for i in range(33)] + [(r*cos(i*pi/32),r*sin(i*pi/32)) for i in range(32,-1,-1)],0.058,0.122)
+Lintel = brass(front(arch(1.44,0.059)))
+Sun = brass(front(arch(0.32,0.069)))
+def fan(m) = front([m | rot(0,0,15+30*i) for i in range(6)])
+def leaf(w) = [(0.45+w,0),(0.928,-0.2+w),(1.216,-0.133+w),(1.409-w,0),(1.216,0.133-w),(0.928,0.2-w)]
+Petals = brass(fan(extrude2d(leaf(0),0.067,0.132,holes=[leaf(0.053)])))
+Settings = ink(fan(cyl(0.115,0.08,at=(1.11,0,0.149),segs=8)))
+Pearls = brass(fan(cyl(0.065,0.028,at=(1.11,0,0.199),segs=8)))
+Crossbar = brass(box(3.384,0.194,0.059,at=(0,-0.086,0)))
+Dividers = stone(box(0.085,0.244,2.387,at=(-1.68,-0.094,-1.192)) | array(4,(1.12,0,0)))
+def panes(m) = front(m | move(-1.12,-1.24,0) | array(3,(1.12,0,0)))
+def almond(w) = [(0,1.202-w),(0.459-w,0.518),(0.459-w,-0.516),(0,-1.196+w),(w-0.459,-0.516),(w-0.459,0.518)]
+Lead = ink(panes(extrude2d(almond(0),0.036,0.107,holes=[almond(0.076)])))
+Bezel = brass(panes(pipe(0.269,0.223,0.081,segs=16) | move(0,0,0.104)))
+Stars = brass(panes(extrude2d([(-0.157,0),(-0.065,-0.058),(0,-0.157),(0.065,-0.058),(0.157,0),(0.065,0.058),(0,0.157),(-0.065,0.058)],0.077,0.134)))
