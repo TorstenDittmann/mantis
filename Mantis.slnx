@@ -3,11 +3,16 @@
     <Project Path="benchmarks/Mantis.Benchmarks/Mantis.Benchmarks.csproj" />
   </Folder>
   <Folder Name="/samples/">
+    <Project Path="samples/Mantis.Breach/Mantis.Breach.csproj" />
+    <Project Path="samples/Mantis.LockedGate.View/Mantis.LockedGate.View.csproj" />
     <Project Path="samples/Mantis.LockedGate/Mantis.LockedGate.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Mantis.Cli/Mantis.Cli.csproj" />
     <Project Path="src/Mantis.Core/Mantis.Core.csproj" />
+    <Project Path="src/Mantis.Desktop/Mantis.Desktop.csproj" />
+    <Project Path="src/Mantis.Rendering/Mantis.Rendering.csproj" />
+    <Project Path="src/Mantis.Sdl/Mantis.Sdl.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Mantis.Tests/Mantis.Tests.csproj" />

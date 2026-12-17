@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Mantis.Sdl/Mantis.Sdl.csproj" />
+    <ProjectReference Include="../../samples/Mantis.LockedGate.View/Mantis.LockedGate.View.csproj" />
+    <ProjectReference Include="../../samples/Mantis.Breach/Mantis.Breach.csproj" />
+    <Compile Include="../../benchmarks/Mantis.Benchmarks/TileWorld.cs" Link="TileWorld.cs" />
+  </ItemGroup>
+</Project>

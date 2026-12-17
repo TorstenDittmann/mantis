@@ -1,0 +1,140 @@
+using System.Runtime.InteropServices;
+using Mantis.Rendering;
+using Vertex = Mantis.Rendering.Vertex;
+using static SDL3.SDL;
+
+namespace Mantis.Sdl;
+
+public sealed partial class SdlHost
+{
+    private readonly Dictionary<Array, nint> _buffers = [];
+    private readonly HashSet<Array> _visible = [];
+    private readonly List<(Array Source, int Offset, int Size)> _pending = [];
+    private nint _atlas, _staging;
+    private int _capacity;
+    private Atlas? _texture;
+
+    private nint Texture(int width, int height, GPUTextureFormat format, GPUTextureUsageFlags usage) =>
+        Require(CreateGPUTexture(_device, new GPUTextureCreateInfo
+        {
+            Width = (uint)width,
+            Height = (uint)height,
+            LayerCountOrDepth = 1,
+            NumLevels = 1,
+            Type = GPUTextureType.TextureType2D,
+            Format = format,
+            Usage = usage
+        }));
+
+    private static GPUTextureRegion Region(nint texture, int width, int height) =>
+        new() { Texture = texture, W = (uint)width, H = (uint)height, D = 1 };
+
+    private nint Transfer(int bytes, GPUTransferBufferUsage usage) =>
+        Require(CreateGPUTransferBuffer(_device, new GPUTransferBufferCreateInfo { Size = (uint)bytes, Usage = usage }));
+
+    private void Upload(nint commands, Scene scene)
+    {
+        var atlas = scene.Texture;
+        bool changed = atlas != _texture;
+        int size = changed ? atlas.Pixels.Length : 0;
+        if (changed && (atlas.Width <= 0 || atlas.Height <= 0 || size != checked(atlas.Width * atlas.Height * 4)))
+            throw new ArgumentException("The atlas must contain one RGBA8 pixel per texel.");
+
+        _visible.Clear();
+        _pending.Clear();
+        foreach (var (mesh, instances) in scene.Batches)
+        {
+            if (instances.Length == 0 || mesh.Indices.Length == 0)
+                continue;
+            Queue(mesh.Vertices);
+            Queue(mesh.Indices);
+            Queue(instances);
+        }
+        // A replaced chunk leaves the cache as soon as the scene stops using its arrays.
+        foreach (var (array, handle) in _buffers)
+        {
+            if (_visible.Contains(array)) continue;
+            ReleaseGPUBuffer(_device, handle);
+            _buffers.Remove(array);
+        }
+        if (size == 0) return;
+
+        if (changed)
+        {
+            nint replacement = Texture(atlas.Width, atlas.Height, Rgba, GPUTextureUsageFlags.Sampler);
+            if (_atlas != 0) ReleaseGPUTexture(_device, _atlas);
+            _atlas = replacement;
+        }
+
+        Stage(changed ? atlas.Pixels : [], size);
+        var pass = Require(BeginGPUCopyPass(commands));
+        try
+        {
+            if (changed)
+                UploadToGPUTexture(pass, new GPUTextureTransferInfo { TransferBuffer = _staging },
+                    Region(_atlas, atlas.Width, atlas.Height), false);
+            foreach (var (source, offset, bytes) in _pending)
+            {
+                var handle = Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo
+                {
+                    Size = (uint)bytes,
+                    Usage = source is uint[]? GPUBufferUsageFlags.Index : GPUBufferUsageFlags.Vertex
+                }));
+                _buffers.Add(source, handle);
+                UploadToGPUBuffer(pass, new GPUTransferBufferLocation { TransferBuffer = _staging, Offset = (uint)offset },
+                    new GPUBufferRegion { Buffer = handle, Size = (uint)bytes }, false);
+            }
+            _texture = atlas;
+            UploadedBytes = size;
+        }
+        finally { EndGPUCopyPass(pass); }
+
+        void Queue<T>(T[] data) where T : unmanaged
+        {
+            if (!_visible.Add(data) || _buffers.ContainsKey(data)) return;
+            int bytes = MemoryMarshal.AsBytes(data.AsSpan()).Length;
+            _pending.Add((data, size, bytes));
+            size = checked(size + bytes);
+        }
+    }
+
+    // One mapped staging buffer per frame, cycled by SDL while earlier copies are in flight.
+    private unsafe void Stage(ReadOnlySpan<byte> pixels, int size)
+    {
+        if (_capacity < size)
+        {
+            nint larger = Transfer(size, GPUTransferBufferUsage.Upload);
+            if (_staging != 0) ReleaseGPUTransferBuffer(_device, _staging);
+            (_staging, _capacity) = (larger, size);
+        }
+        var mapped = Require(MapGPUTransferBuffer(_device, _staging, true));
+        try
+        {
+            var destination = new Span<byte>((void*)mapped, size);
+            pixels.CopyTo(destination);
+            foreach (var (array, offset, length) in _pending)
+            {
+                ReadOnlySpan<byte> source = array switch
+                {
+                    Vertex[] v => MemoryMarshal.AsBytes(v.AsSpan()),
+                    Instance[] i => MemoryMarshal.AsBytes(i.AsSpan()),
+                    uint[] indices => MemoryMarshal.AsBytes(indices.AsSpan()),
+                    _ => throw new InvalidOperationException("Unsupported vertex data.")
+                };
+                source.CopyTo(destination.Slice(offset, length));
+            }
+        }
+        finally { UnmapGPUTransferBuffer(_device, _staging); }
+    }
+
+    private void ReleaseUploads()
+    {
+        foreach (nint buffer in _buffers.Values) ReleaseGPUBuffer(_device, buffer);
+        _buffers.Clear();
+        _visible.Clear();
+        _pending.Clear();
+        _texture = null;
+        if (_staging != 0) ReleaseGPUTransferBuffer(_device, _staging);
+        if (_atlas != 0) ReleaseGPUTexture(_device, _atlas);
+    }
+}

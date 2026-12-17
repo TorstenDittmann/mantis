@@ -29,6 +29,9 @@ public sealed class TileWorld : Simulation<bool, TileState, int>
     private ref bool Solid(int x, int y) =>
         ref _chunks[y / ChunkSize * Across + x / ChunkSize][y % ChunkSize * ChunkSize + x % ChunkSize];
 
+    public ReadOnlySpan<(int X, int Y, int Heading)> Actors => _actors;
+    public bool IsSolid(int x, int y) => x >= 0 && x < Size && y >= 0 && y < Size && Solid(x, y);
+
     protected override void OnReset()
     {
         _collisions = 0;
