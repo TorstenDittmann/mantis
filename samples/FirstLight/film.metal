@@ -15,6 +15,15 @@ float noise(float2 p){
 float fb(float2 p){
  float sum=0,a=.51;for(int i=0;i<6;i++){sum+=a*noise(p);p=float2(1.68*p.x+1.23*p.y,1.68*p.y-1.23*p.x)+3.1;a*=.51;}return sum;
 }
+// Froude scaling for the apparent height of the gorge. Water, foam and
+// entrained air share a clock independent of the dolly, cloth and sunlight.
+constant float waterRate=.435;
+// Keep in sync with the propagation delays baked by Water.cs.
+constant float pulseFrequency=3.36,phasePerMetre=.43;
+float poolWave(Vertex v,float waterTime){
+ float a=waterTime*pulseFrequency;
+ return dot(float2(v.uv),float2(sin(a),-cos(a)));
+}
 float3 world(Vertex v,Inst i,int k,float t){
  float3 p=(i.m*float4(v.p,1)).xyz;
  if(k==4 && p.z< -9){
@@ -59,15 +68,18 @@ float3 world(Vertex v,Inst i,int k,float t){
   b.z+=3.7*sin(flight*.53+o.x*.07);
   p=o+b;
  }
+ if(k==19||k==6)t*=waterRate;
  if(k==19)p.y+=.052*sin(t*2.14+p.x*2+p.z*1.33)+.055*cos(p.z*2.4-t*2.6+p.x);
  if(k==6){
    float r=v.c.w,energy=v.c.z;
-   float broad=sin(3.92*r-6.24*t+1.17*sin(.84*p.z+.51*p.x));
+   float crest=poolWave(v,t);
+   float broad=sin(2.25*r-4.84*t+1.17*sin(.84*p.z+.51*p.x));
    float peak=sin(6.4*r-8.31*t+.68*p.x+.92*cos(p.z*2.));
    float chop=noise(p.xz*2.6-t*v.c.xy*1.83)-.5;
    p.y+=.061*sin(p.z*1.28+p.x-t*1.3)+.046*cos(2*p.x-1.5*t+.42*p.z);
-   p.y+=smoothstep(18.,7.,r)*(.118*broad+.057*peak)*smoothstep(.0,.51,r);
-   p.y+=energy*(.66*chop+.27*peak+.26*broad-.16);
+   p.y+=smoothstep(18.,7.,r)*(.178*broad+.086*peak)*smoothstep(.0,.51,r);
+   p.y+=energy*(.73*chop+.27*peak+.33*broad-.27);
+   p.y+=crest*(.31+.58*energy)*smoothstep(13.,2.,r);
  }
  return p;
 }
@@ -87,7 +99,10 @@ vertex Out vertexMain(INPUT){
    float3 tangent=float3(v.c.xyz);
    uv.zw=float2(atan2(tangent.z,tangent.x),tangent.y);
  }
- if(k==6)uv=float4(v.c);
+ if(k==6){
+   uv=float4(v.c);
+   uv.z=saturate(uv.z+(.18+.39*uv.z)*poolWave(v,t*waterRate)*smoothstep(12.,2.,uv.w));
+ }
  if(k==16||k==17)uv.xy=v.p.xy;
  if(k==3||k==20||k==22)uv.xy=float2(v.p.x,v.p.y);
  if(k==2){
@@ -185,24 +200,37 @@ vertex SprayVertex parcel(constant Globals &g [[buffer(0)]],device const Vertex 
  uint id [[vertex_id]],uint j [[instance_id]]){
  float4x4 s=ms[j].m;
  float life=max(.01,s[0].w);
- float t=g.eye.w;
+ float t=g.eye.w*waterRate;
  float a=fract(t/life+s[1].w);
  float age=a*life;
  float birth=t-age;
  float3 start=s[0].xyz,v=s[1].xyz;
  float size=s[2].x,mode=s[2].z;
- float3 field=float3(.083*s[2].w,.162*birth,.053*start.z);
+ // Sample the same upstream pressure wave for the fall, rebound and splash.
+ float4 inlet=ms[j].c;
+ float3 field=float3(.042*inlet.x,.156*(birth-inlet.w),.039*inlet.z);
  float3 surge=float3(wind.sample(repeatVolume,field,level(0)).xyz)-.5;
- float3 curl=float3(wind.sample(repeatVolume,field*3.19+.12*surge,level(0)).xyz)-.5;
- float3 impulse=(2.77*surge+.94*curl)*float3(.94,.67,1.48);
- float deflect=age*(1.-a*a)*(mode==0.?1.:.74);
+ float3 curl=float3(wind.sample(repeatVolume,field*3.67+.074*surge,level(0)).xyz)-.5;
+ float inletWave=sin(pulseFrequency*(birth-inlet.w)-phasePerMetre*inlet.x);
+ float pulse=smoothstep(-.32,.35,surge.z+.46*curl.x+.145*inletWave);
+ float3 impulse=(2.69*surge+1.05*curl)*float3(.91,.55,1.19);
+ // Deflection tapers at the receiver. An impact throws an expanding,
+ // aerated crown up and out, stronger as a surge reaches the ledge.
+ float gain=mode==0.?1.:.64;
+ float deflect=age*(1.-a*a)*gain;
+ // Keep ballistic gravity constant for the crown. Stronger pulses
+ // lift a larger mass past the lip and carry it farther from the jet.
+ if(mode==3.)v.xz*=.68+.52*pulse;
  float3 p=start+v*age+impulse*deflect;
  p.y-=4.905*age*age;
- v+=impulse*(1.-3.*a*a);
+ v+=impulse*(1.-3.*a*a)*gain;
  v.y-=9.81*age;
- float aeration=mode>0.?.97:smoothstep(.01,1.39,age+.58*surge.x+.29*curl.x);
- float radius=size*(.78+.19*aeration+.16*surge.y)*(mode>0.?.86:1.);
- float stretch=mode>1.?.015:mix(.032,.068,s[3].x);
+ float aeration=mode>0.?.99:smoothstep(.06,1.33,age+.42*surge.x+.19*curl.x);
+ // Integrate overlapping, compact volumes. Limit elongation even at
+ // terminal speed so the visible edge belongs to the whole jet.
+ float radius=size*(.72+.32*aeration+.17*pulse);
+ if(mode==3.)radius*=(.83+.25*pulse)-.33*a;
+ float stretch=mode>=2.?.009:mix(.014,.026,s[3].x);
  float4 clip=g.vp*float4(p,1);
  float4 velocity=g.vp*float4(v,0);
  float2 slope=velocity.xy-clip.xy*velocity.w/max(.1,clip.w);
@@ -213,18 +241,19 @@ vertex SprayVertex parcel(constant Globals &g [[buffer(0)]],device const Vertex 
  major=speed>.0001?major/speed:float2(0,1);
  float2 minor=float2(-major.y,major.x);
  float2 xy=vs[id].p.xy*2.;
- clip.xy+=f*(minor*radius*xy.x+major*(radius+speed*stretch)*xy.y);
- float charge=s[2].y*(.88+1.46*surge.z+.61*curl.x);
- if(mode==1.)charge*=1.22-.47*a;
- if(mode==2.)charge*=.63+.28*sin(6.4*start.x-8.5*birth);
- charge*=mix(.53,1.17,s[3].y)*smoothstep(.0,.044,life-age);
+ clip.xy+=f*(minor*radius*xy.x+major*(radius+min(radius*2.25,speed*stretch))*xy.y);
+ float charge=s[2].y*(.33+.46*pulse+.11*curl.x);
+ if(mode==1.)charge*=.71-.17*a;
+ if(mode==2.)charge*=.27;
+ if(mode==3.)charge*=(.095+1.65*pulse*pulse)*(1.-smoothstep(.53,.99,a)*.76);
+ charge*=mix(.61,1.03,s[3].y)*smoothstep(.0,.072,life-age);
  float depth=length(p-g.eye.xyz);
  float light=.56+.38*s[3].z+.63*surge.y+.35*curl.y;
  return {clip,xy,float4(1.,depth,aeration,light)*max(.0,charge)};
 }
 fragment half4 thickness(SprayVertex s [[stage_in]]){
  float r=saturate(1.-dot(s.offset,s.offset));
- return half4(s.moments*(r*r*r));
+ return half4(s.moments*(r*r));
 }
 
 kernel void marchSpray(constant Globals &g [[buffer(0)]],depth2d<float> dep [[texture(0)]],
@@ -240,7 +269,7 @@ kernel void marchSpray(constant Globals &g [[buffer(0)]],depth2d<float> dep [[te
  float start=max(0.,max(near.x,max(near.y,near.z)));
  float end=min(len,min(far.x,min(far.y,far.z)));
  if(end<=start){dst.write(half4(0,0,0,1),id);return;}
- float t=g.eye.w,dawn=g.sun.w;
+ float t=g.eye.w*waterRate,dawn=g.sun.w;
  float trans=1;float3 glow=0;
  float dt=(end-start)/38.;
  float3 key=mix(float3(.72,.83,1),float3(1.19,.79,.461),dawn);
@@ -252,7 +281,8 @@ kernel void marchSpray(constant Globals &g [[buffer(0)]],depth2d<float> dep [[te
   float3 pos=space(p);
   float4 s=float4(source.sample(bounded,pos));
   if(s.x+s.y+s.z<.002)continue;
-  float3 flow=p+float3(.82,-1.19,-.79)*t;
+  float3 flow=p+float3(.85,-1.49,-.96)*t;
+  flow.y-=s.y*1.31*sin(1.19*t-.62*p.x+.31*p.z);
   float3 eddy=float3(wind.sample(repeatVolume,flow*.036).xyz)-.5;
   float3 swirl=float3(wind.sample(repeatVolume,(flow+p*.11+2.54*eddy+float3(.23,-.46,.21)*t)*.124).xyz)-.5;
   float puff=smoothstep(-.26,.34,eddy.x+.51*swirl.y+.13*eddy.y);
@@ -260,13 +290,14 @@ kernel void marchSpray(constant Globals &g [[buffer(0)]],depth2d<float> dep [[te
   float flight=sqrt(max(.0,1.7-p.y)*.204);
   float3 streak=float3(p.x*.1,(flight-t)*.413,p.z*.069);
   float mist=float(wind.sample(repeatVolume,streak+.051*swirl).x);
-  float falling=s.x*(.011+.21*mist*mist)*smoothstep(.16,1.62,flight);
-  float impact=s.y*(.015+.28*puff*puff);
-  float drift=s.z*(.006+.16*billow*billow);
+  float falling=s.x*(.018+.29*mist*mist)*smoothstep(.26,1.62,flight);
+  float impact=s.y*(.029+.36*puff*puff);
+  float drift=s.z*(.004+.124*billow*billow);
   float density=falling+impact+drift;
   float window=smoothstep(.12,.75,.5+.33*sin(p.x*.42+p.y*.11+.16*p.z)+eddy.z*.34);
   float direct=exp(-3.22*s.w)*(.12+.48*window)*smoothstep(1.9,-3.,p.y);
-  float3 inscatter=skyLight*(.69+.42*swirl.y+.42*billow)+key*(.055+.94*direct)*(.67+.63*puff);
+  float3 inscatter=skyLight*(.57+.43*swirl.y+.54*billow)+key*(.043+.87*direct)*(.67+.63*puff);
+  inscatter+=float3(.085,.133,.15)*s.y*(.54+.73*puff);
   float absorb=1.-exp(-dt*density);
   glow+=trans*absorb*inscatter;
   trans*=1.-absorb;
@@ -455,13 +486,14 @@ kernel void light(constant Globals &g [[buffer(0)]],depth2d<float> dep [[texture
    occ*=(.18+.9*cavity)*pow(saturate(occlusion),1.74);
   }
   if(k==6||k==19){
+   float t=g.eye.w*waterRate;
    float2 q=p.xz;
    bool pool=k==6;
    float2 drift=pool?float2(.22,-.82):float2(-.37,-3.46);
    float2 a=q+t*drift;
    float boil=pool?m.z:0.;
    float radius=pool?m.w:0.;
-   float tide=sin(3.92*radius-6.24*t+1.17*sin(.84*p.z+.51*p.x));
+   float tide=sin(2.25*radius-4.84*t+1.17*sin(.84*p.z+.51*p.x));
    if(pool){
     float phase=fract(t*.391);
     a=q+t*float2(.09,-.31)-m.xy*sin(phase*6.283)*.28;
@@ -472,7 +504,7 @@ kernel void light(constant Globals &g [[buffer(0)]],depth2d<float> dep [[texture
    float2 capillary=float2(wind.sample(repeatVolume,float3(wave*float2(.46,.91)+drift*t*.38,t*.09)).xy)-.5;
    float3 normal=normalize(float3(.31*capillary.x+.18*eddies.x+.08*current.x,1,.42*capillary.y+.31*eddies.z+.12*current.z));
    if(pool){
-    float2 outflow=m.xy*(tide*.22+.17*boil);
+    float2 outflow=m.xy*(tide*.29+.26*boil);
     normal=normalize(normal+float3(outflow.x,0,outflow.y)+boil*(capillary.xyx+eddies));
    }
    float3 refl=reflect(rd,normal);
@@ -502,7 +534,7 @@ kernel void light(constant Globals &g [[buffer(0)]],depth2d<float> dep [[texture
     float churn=saturate(.57*plume.x+.69*plume.y+plume.z*.43+wash.z*.39+wash.y*.25+boil);
     float phase=fract(.44*t);
     float2 curl=float2(current.y,-current.x);
-    float2 flow=m.xy*3.64+curl*2.73+float2(-.39,.97);
+    float2 flow=m.xy*5.41+curl*3.17+float2(-.39,1.41);
     float2 baseUV=q+.49*eddies.xy+current.xy*1.3;
     float3 frothy=mix(float3(wind.sample(repeatVolume,float3((baseUV-flow*phase)*.153,t*.024)).xyz),
       float3(wind.sample(repeatVolume,float3((baseUV-flow*fract(phase+.5))*.153,t*.024)).xyz),
@@ -518,7 +550,7 @@ kernel void light(constant Globals &g [[buffer(0)]],depth2d<float> dep [[texture
     white=smoothstep(.29,.93,churn*(.76+.31*eddies.y)+.53*froth+bank*.67-.27);
     white+=network*(.042+.73*churn+bank*.54)*(.47+.73*froth);
     float roller=smoothstep(.53,1.24,tide+.64*frothy.y+.31*eddies.z);
-    white+=roller*(.19+.74*boil)*smoothstep(13.,4.,radius);
+    white+=roller*(.26+.87*boil)*smoothstep(13.,4.,radius);
     white+=smoothstep(.59,.85,froth+.27*current.z+.14*capillary.y)*(.26+.57*churn);
     float depth=saturate(.48+.39*current.y+.39*churn-.75*bank+.13*shallow);
     tint=mix(float3(.001,.016,.026),float3(.004,.135,.129),depth);
@@ -704,12 +736,12 @@ kernel void light(constant Globals &g [[buffer(0)]],depth2d<float> dep [[texture
  // Reconstruct the nearby volume with a narrow core and a wider halo of entrained air.
  float4 flux=fine;
  if(t>=17.){
-  float2 d=float2(1.65,2.84)/res;
+  float2 d=float2(.0037,.0078);
   float4 halo=float4(fluid.sample(fluidSampler,uv+d)+fluid.sample(fluidSampler,uv-d)
      +fluid.sample(fluidSampler,uv+float2(-d.x,d.y))+fluid.sample(fluidSampler,uv+float2(d.x,-d.y)));
   float4 mid=float4(fluid.sample(fluidSampler,uv+float2(0,d.y*.51))+fluid.sample(fluidSampler,uv-float2(0,d.y*.51))
      +fluid.sample(fluidSampler,uv+float2(d.x*.65,0))+fluid.sample(fluidSampler,uv-float2(d.x*.65,0)));
-  flux=mix(fine,fine*.36+mid*.089+halo*.071,smoothstep(17.,19.,t));
+  flux=mix(fine,fine*.21+mid*.092+halo*.1055,smoothstep(17.,19.,t));
  }
  if(flux.x>.002){
   float depth=flux.y/flux.x;
@@ -722,23 +754,43 @@ kernel void light(constant Globals &g [[buffer(0)]],depth2d<float> dep [[texture
   nearFlux.z=fluid.read(uint2(id.x,max(0.,id.y-1.))).x;
   nearFlux.w=fluid.read(uint2(id.x,min(res.y-1,id.y+1.))).x;
   float2 slope=(nearFlux.xz-nearFlux.yw)/(.44+flux.x);
-  float3 normal=normalize(float3(slope,1.));
-  float rim=pow(1.-normal.z,3.);
-  float scatterLight=dot(normal,normalize(float3(-.57,-.78,.35)));
-  float alpha=1.-exp(-.79*flux.x);
-  float3 wake=float3(wind.sample(repeatVolume,float3(point.x*.067,(sqrt(max(.0,1.6-point.y)*.204)-t)*.32,point.z*.081)).xyz)-.5;
-  float3 billow=float3(wind.sample(repeatVolume,float3(point.x*.24,(sqrt(max(.0,1.6-point.y)*.204)-t)*1.24,point.z*.22)+wake*.21).xyz)-.5;
+  // Carry the structure of the breakers downstream in flight-time
+  // coordinates. Foam at a strike instead follows a rising, rolling eddy.
+  float clock=t*waterRate;
   float3 cloud=float3(source.sample(bounded,space(point)).xyz);
-  float shadow=exp(-.13*flux.x-.36*cloud.x-.64*cloud.y);
-  float occlusion=.35+.68*shadow;
-  float high=smoothstep(-28.,2.,point.y);
-  float3 clear=float3(.012,.102,.104)+float3(.042,.139,.159)*(.5+.5*scatterLight);
-  bright+=.83*wake.x+.46*billow.y+.15*billow.z;
-  float3 bubbles=mix(float3(.261,.402,.503),float3(.58,.735,.806),high);
-  float3 flow=mix(clear,bubbles,saturate(.04+.84*foam+.63*(bright-.73)));
-  flow*=occlusion*(.39+.66*bright+.32*scatterLight);
-  flow+=key*warm*high*high*(.027+.16*shadow)*(.16+.83*foam);
-  flow+=float3(.46,.73,.87)*(rim*.18+.37*pow(saturate(scatterLight),13.));
+  float impact=smoothstep(.14,.89,cloud.y+.44*cloud.z);
+  float height=sqrt(max(.0,1.6-point.y)*.204);
+  float3 path=float3(point.x*.061,(height-clock)*.23,point.z*.045);
+  float3 wake=float3(wind.sample(repeatVolume,path).xyz)-.5;
+  float3 roll=float3(wind.sample(repeatVolume,point*.052+float3(.019,-.127,-.08)*clock).xyz)-.5;
+  wake=mix(wake,roll,impact);
+  float3 along=float3(point.x*.17,(height-clock)*.89,point.z*.065);
+  float3 tumble=point*.145+float3(.11,-.52,-.24)*clock;
+  float3 billow=float3(wind.sample(repeatVolume,along+wake*.23).xyz)-.5;
+  if(impact>0.)billow=mix(billow,float3(wind.sample(repeatVolume,tumble+wake*.23).xyz)-.5,impact);
+  float3 curl=float3(wind.sample(repeatVolume,along*3.51+wake*.72+billow*.26).xyz)-.5;
+  float3 froth=float3(wind.sample(repeatVolume,along*8.7+curl*.42+billow*.92).xyz)-.5;
+  if(impact>0.){
+   curl=mix(curl,float3(wind.sample(repeatVolume,tumble*3.51+wake*.72+billow*.26).xyz)-.5,impact);
+   froth=mix(froth,float3(wind.sample(repeatVolume,tumble*8.7+curl*.42+billow*.92).xyz)-.5,impact);
+  }
+  float detail=.43*wake.y+.74*billow.x+.52*curl.z+.26*froth.y;
+  float mass=flux.x*clamp(1.+detail*.99,.31,1.88);
+  // Reconstruct thin aerated spray from neighbourhood density. One
+  // isolated parcel has almost no opacity, dense columns block the sky.
+  float alpha=1.-exp(-mass*(.14+1.18*smoothstep(.12,1.13,mass)));
+  float3 normal=normalize(float3(slope*.72+billow.xy*.96+curl.xy*.87+froth.xy*.61,1.));
+  float scatterLight=dot(normal,normalize(float3(-.54,-.77,.39)));
+  float shadow=exp(-.098*mass-.52*cloud.x-.51*cloud.y);
+  float occlusion=.39+.62*shadow;
+  float high=smoothstep(-29.,3.,point.y);
+  float3 clear=float3(.007,.062,.071)+float3(.042,.135,.153)*(.5+.5*scatterLight);
+  bright+=.51*wake.x+.28*billow.y+.17*billow.z+.64*detail;
+  float3 bubbles=mix(float3(.194,.321,.421),float3(.51,.69,.782),high);
+  float3 flow=mix(clear,bubbles,saturate(.036+.91*foam+.56*(bright-.78)+.27*detail));
+  flow*=occlusion*(.37+.68*bright+.43*scatterLight);
+  flow+=key*warm*high*high*(.016+.16*shadow)*(.16+.83*foam);
+  flow+=float3(.51,.77,.91)*.37*pow(saturate(scatterLight),11.);
   color=mix(color,flow,alpha);
   dist=mix(dist,depth,alpha);
   p=eye+rd*dist;

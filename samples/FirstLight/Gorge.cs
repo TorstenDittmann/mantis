@@ -374,13 +374,13 @@ sealed partial class Film
         bed = Basin();
         Discharge(-3.81f, -2.48f, 3.8f, .33f, 2, 0);
         Discharge(-2.46f, 1.94f, 7.46f, 1.34f, 3, 0);
-        Discharge(2.16f, 2.89f, 4.93f, .71f, 4, 0);
-        Discharge(5.68f, 6.34f, 5.21f, 1.82f, 5, 0);
+        Discharge(2.01f, 3.48f, 6.63f, 1.89f, 4, 0);
+        Discharge(5.27f, 6.65f, 6.71f, -.63f, 5, 0);
         Discharge(6.77f, 12.73f, 10.31f, .96f, 6, 0);
         Discharge(12.68f, 16.24f, 8.17f, -.79f, 7, 0);
-        Discharge(16.47f, 17.02f, 5.91f, -.82f, 8, 0);
-        Discharge(17.63f, 18.02f, 4.64f, -.27f, 9, 0);
-        Discharge(21.78f, 23.56f, 5.76f, -1.18f, 10, 0);
+        Discharge(16.25f, 17.44f, 7.74f, 1.24f, 8, 0);
+        Discharge(17.52f, 18.47f, 6.42f, 1.81f, 9, 0);
+        Discharge(21.16f, 23.61f, 6.43f, -1.63f, 10, 0);
         Discharge(23.64f, 24.36f, 4.19f, -1.07f, 11, 0);
         Discharge(25.73f, 26.26f, 3.94f, -.94f, 12, 0);
         Add(Grid(72, 52, (u, v) =>

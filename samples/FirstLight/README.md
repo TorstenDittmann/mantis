@@ -44,7 +44,9 @@ The default internal resolution is 1920 × 806. The optional arguments lite and 
 
 Water.cs seeds streams along the river edge and traces their ballistic arcs against the rock heights in Basin.cs. A ledge redirects part of the stream downslope and throws smaller droplets into the air. The pool mesh stores a blend of the nearby strike directions, distances and strengths. Metal uses those values to displace the water and carry foam toward the banks.
 
-The moving water comes from a separate depth-tested pass. It projects each parcel along its velocity, accumulates thickness, distance, aeration and light, then shades the combined flow. Thin edges transmit the rock colour behind them. The spray volume stops at the water depth. Launch disturbances travel with the water and decay at the contact points.
+The water runs at 43.5% of the main clock. A full uninterrupted 35 m drop takes about 6.1 seconds on screen. Camera timing, walking, wind and lighting stay on the main clock. The Metal pass caps the length of each projected parcel and combines its depth, thickness, aeration and light with that of its neighbours. Sparse spray transmits the rock colour and dense jets become opaque.
+
+Each rebound stores where its source crossed the lip and how long it took to reach the rock. A surge at the lip therefore drives a later burst of white water at impact. A pair of sine and cosine coefficients per pool vertex combines the delayed waves from nearby strikes, weighted by impact strength. Foam follows the rising crests. The spray volume stops at the water depth.
 
 The collision paths and mean impact field are computed once. This approximates steady discharge over fixed rocks. It does not solve pressure or conserve the volume in the pool. Overhangs share a top-down collision surface and small airborne drops can be visible when zoomed in.
 
@@ -68,7 +70,7 @@ dotnet bin/Release/net10.0/FirstLight.dll bench
 dotnet bin/Release/net10.0/FirstLight.dll profile once
 ```
 
-- `water` checks finite trajectories, positive lifetimes and radii, splash return heights and pool impacts.
+- `water` checks finite trajectories, upstream travel times, splash return heights, impact power and the combined wave field.
 - `verify` includes the water check and runs the full timeline twice, inserting extra fractional draws into one run to test that sampling leaves the simulation unchanged. It compares camera matrices, armour transforms and cloth and hair samples once per second. It checks the depth clearance of every cape triangle on every tick and continues for five seconds past the former endpoint to verify that the camera holds while the cloth and hair move.
 - `contacts` tests separation between the convex hulls of selected armour parts throughout the sequence. Contacts.cs lists the pieces and bonded assemblies. It also checks that planted boots meet the trail and the scabbard stays above it. The test looks for a separating plane with a 0.45 mm margin. A failure means separation could not be proved. Cloth, mail, straps, decorative attachments and pieces within a bonded assembly can overlap at seams.
 - `motion` reports knee flexion, hair tip and hem travel relative to the chest. It separates the walking and stationary portions of the shot.
