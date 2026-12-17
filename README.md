@@ -8,6 +8,14 @@ A C# game engine for developers and coding agents. Run a game on a CPU, inspect 
 
 The 32-second film runs automatically. Follow a courier over a bridge and through a crumbling barricade. The same simulation runs headlessly, with native SDL graphics or in a WebGL 2 browser. Inspect the [vault](https://brilliant-fire-b35b.yeet.page/?tick=450) or the [wall impact](https://brilliant-fire-b35b.yeet.page/?tick=785) at a fixed tick.
 
+## Walk through Clerestory
+
+[![A stained-glass rose window above an illuminated manuscript in a vaulted library](docs/clerestory.jpg)](https://stupid-cloud-0bf1.yeet.page/)
+
+[Watch the 16-second loop](https://stupid-cloud-0bf1.yeet.page/) · [Approach the window](https://stupid-cloud-0bf1.yeet.page/?tick=480&quality=review&profile=1) · [Scene source](samples/Clerestory)
+
+The camera lowers exposure by two stops as it approaches the manuscript. The [HDR world pass](docs/hdr.md) preserves the colors of the bright panes. Run `mantis check --project samples/Clerestory` to inspect the requested exposure without a GPU.
+
 ## Inspect the materials
 
 [![Brushed copper, veined marble and walnut under one moving light](docs/foundry.jpg)](https://fresh-cat-7217.yeet.page/)

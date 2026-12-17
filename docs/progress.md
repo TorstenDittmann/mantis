@@ -6,9 +6,17 @@ The checklists track current status. This log preserves what was verified at eac
 
 ## Current handoff
 
-**Next suggested task — GFX-03.** Keep the [material reference](materials.md#verify-the-shader) for the current RGBA8 target. Add an opt-in linear, floating-point world target, explicit exposure and tone mapping. Use a gray ramp, a bright window and a shadowed interior to catch clipping and double conversion. Compare HUD pixels and record the actual target format and any browser fallback. See [rendering criteria](roadmap/07-rendering.md#first-playable-courtyard).
+**Next suggested task — GFX-04.** Add independent colored point and spot lights alongside the sun. Compare a moving caster under two lanterns, including the unlit frame after both lights switch off. Keep inactive scenes free of local shadow targets. Continue [hardware qualification](roadmap/06-release.md) independently.
 
 **Release status.** Development builds only. Fixed-runner timing, physical hardware qualification, candidate release evidence and the release audit remain open. Keep all validation in Mantis. No external game migration is in progress.
+
+## Development SDK 0.4.0-dev.8
+
+The Linux Release build and 379 tests passed. The release checklist remains at 46 of 52. Five of 75 high-end 3D checks have evidence.
+
+- **GFX-03.** [HDR rendering](hdr.md) keeps lit colors and transparency linear through the world pass. The [reference comparison](../tests/hdr-smoke.py) checked 40 frames at 320 × 192 on software Vulkan and WebGL. Both used RGBA16F at one and four samples. WebGL also ran with float extensions hidden. The largest error was 1/255. HUD bytes stayed identical through exposure changes. Native allocation fallback and physical GPUs still need device testing.
+- **[Clerestory](https://stupid-cloud-0bf1.yeet.page/).** The [film](../samples/Clerestory) returns to the same native image after 960 ticks. The [browser check](../tests/clerestory-smoke.py) verified the two-stop exposure change, color detail in the panes and dark shelves. MCP at tick 480 reported eight materials, 18 draws, 216,311 submitted triangles and 38,016 uploaded bytes in the 640 × 360 review profile. The lamp pools and colored light on the floor are painted into the emission map.
+- **NET-06.** All 14 [branch and PR jobs](https://github.com/TorstenDittmann/mantis/pull/4/checks) passed, including the managed private network deployment.
 
 ## Managed multiplayer deployment
 

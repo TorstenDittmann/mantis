@@ -118,7 +118,7 @@ public sealed partial class SdlHost : IDisposable
         Triangles = 0;
         Array.Clear(_stats);
         var plan = RenderGraph.ForScene(scene);
-        PrepareFrame(plan);
+        PrepareFrame(plan, scene.HdrExposure.HasValue);
         if (pngPath is not null && _download == 0)
             _download = Transfer(checked(Width * Height * 4), GPUTransferBufferUsage.Download);
 
@@ -148,7 +148,8 @@ public sealed partial class SdlHost : IDisposable
                         transparent = Elapsed(begin);
                         break;
                     case FrameStage.PostProcess:
-                        DrawPost(commands, scene.PostTint!.Value);
+                        DrawPost(commands, scene.PostTint ?? Vector3.One,
+                            _worldFormat == FloatColor ? MathF.Pow(2, scene.HdrExposure!.Value) : 0);
                         post = Elapsed(begin);
                         break;
                     case FrameStage.Hud:
@@ -263,6 +264,7 @@ public sealed partial class SdlHost : IDisposable
                 BindGPUFragmentSamplers(pass, 0, textures, lit ? 2u : 1u);
             }
             var uniforms = new LitUniforms { Camera = scene.ViewProjection, Lighting = scene.Lighting.GetValueOrDefault() };
+            uniforms.Material.Y = _worldFormat == FloatColor ? 1 : 0;
             if (!lit) Push(commands, overlay ? Matrix4x4.Identity : uniforms.Camera);
             Surface? previous = null;
             PbrMaterial? previousMaterial = null;

@@ -36,7 +36,7 @@ public sealed partial class SdlHost
         _multisampleColor = _multisampleDepth = 0;
         try
         {
-            _multisampleColor = Target(width, height, Rgba, GPUTextureUsageFlags.ColorTarget, samples);
+            _multisampleColor = Target(width, height, _worldFormat, GPUTextureUsageFlags.ColorTarget, samples);
             _multisampleDepth = Target(width, height, Depth, GPUTextureUsageFlags.DepthStencilTarget, samples);
         }
         catch (InvalidOperationException)

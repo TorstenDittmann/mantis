@@ -44,12 +44,19 @@ void main() {
 
 const postFragment = `#version 300 es
 precision highp float;
-uniform sampler2D sceneColor;
-uniform vec3 postTint;
+uniform highp sampler2D sceneColor;
+uniform vec4 postTint;
 out vec4 pixel;
 void main() {
     vec4 sampleColor = texelFetch(sceneColor, ivec2(gl_FragCoord.xy), 0);
-    pixel = vec4(sampleColor.rgb * postTint, sampleColor.a);
+    vec3 rgb = sampleColor.rgb * postTint.rgb;
+    if (postTint.w > 0.) {
+        vec3 x = max(sampleColor.rgb, 0.) * postTint.w;
+        vec3 mapped = clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.);
+        vec3 c = clamp(mapped * postTint.rgb, 0., 1.);
+        rgb = mix(1.055 * pow(c, vec3(1. / 2.4)) - .055, 12.92 * c, lessThanEqual(c, vec3(.0031308)));
+    }
+    pixel = vec4(rgb, sampleColor.a);
 }`;
 
 export function createRenderer(canvas, runtime, { cinematic, paused, commands, quality = 'auto', profile = false }) {
@@ -145,33 +152,32 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         }
     }
 
-    function worldTarget(width, height, samples) {
-        const target = { width, height, samples, framebuffer: framebuffer() };
-        function attach(format, attachment) {
-            const buffer = gl.createRenderbuffer();
+    function worldTarget(width, height, colorFormat, samples = worldSamples(colorFormat)) {
+        const target = { width, height, colorFormat, samples, framebuffer: framebuffer() };
+        function attach(name, format, attachment) {
+            const buffer = target[name] = gl.createRenderbuffer();
             if (!buffer) throw new Error('Cannot allocate a renderbuffer.');
             gl.bindRenderbuffer(gl.RENDERBUFFER, buffer);
             if (samples > 1) gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, width, height);
             else gl.renderbufferStorage(gl.RENDERBUFFER, format, width, height);
             gl.framebufferRenderbuffer(gl.FRAMEBUFFER, attachment, gl.RENDERBUFFER, buffer);
-            return buffer;
         }
         try {
             gl.activeTexture(gl.TEXTURE2);
             target.map = texture();
-            gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width, height);
+            gl.texStorage2D(gl.TEXTURE_2D, 1, colorFormat, width, height);
             gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target.map, 0);
             if (samples > 1) {
                 checkFramebuffer();
                 target.multisample = framebuffer();
-                target.color = attach(gl.RGBA8, gl.COLOR_ATTACHMENT0);
+                attach('color', colorFormat, gl.COLOR_ATTACHMENT0);
             }
-            target.depth = attach(gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT);
+            attach('depth', gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT);
             checkFramebuffer();
             return target;
         } catch (error) {
             release(target);
-            if (samples > 1 && !gl.isContextLost()) return worldTarget(width, height, 1);
+            if (samples > 1 && !gl.isContextLost()) return worldTarget(width, height, colorFormat, 1);
             throw error;
         } finally {
             gl.activeTexture(gl.TEXTURE0);
@@ -180,30 +186,56 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         }
     }
 
-    function worldSamples() {
+    function worldSamples(colorFormat) {
         if (screenSamples === 1) return 1;
         // Color and depth must agree. Unsupported counts may be rounded up by
         // the driver, so select an explicitly supported count for both formats.
         const counts = format => gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES) ?? [];
         const depth = counts(gl.DEPTH_COMPONENT24);
         let samples = 1;
-        for (const n of counts(gl.RGBA8))
+        for (const n of counts(colorFormat))
             if (n > samples && n <= screenSamples && depth.includes(n)) samples = n;
         return samples;
     }
 
+    let halfFloatColor;
+    function offscreen(width, height, hdr) {
+        if (!hdr) return worldTarget(width, height, gl.RGBA8);
+        halfFloatColor ??= !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+        let reason = 'No floating-point color buffer extension.';
+        if (halfFloatColor) {
+            try {
+                return worldTarget(width, height, gl.RGBA16F);
+            } catch (error) {
+                if (gl.isContextLost()) throw error;
+                reason = 'RGBA16F framebuffer unavailable: ' + error.message;
+            }
+        }
+        const target = worldTarget(width, height, gl.RGBA8);
+        target.hdrReason = reason;
+        return target;
+    }
+
     let basic, shadow, lit, post, light, world;
-    function targets(lighting, tint, width, height) {
+    function targets(lighting, tint, width, height, hdr) {
         if (light && !lighting) {
             release(light);
             light = null;
         }
-        if (world && (!tint || world.width !== width || world.height !== height)) {
+        if (world && (!tint || world.width !== width || world.height !== height || world.hdrRequested !== hdr)) {
             release(world);
             world = null;
         }
         if (lighting) light ??= shadows();
-        if (tint) world ??= worldTarget(width, height, worldSamples());
+        if (tint && !world) {
+            world = offscreen(width, height, hdr);
+            // Reuse a fallback target too. Only resizing or changing modes
+            // warrants another allocation attempt, never adjusting exposure.
+            world.hdrRequested = hdr;
+        }
+        stats.hdrReason = world?.hdrReason ?? null;
+        stats.hdrStatus = !hdr ? 'off' : stats.hdrReason ? 'fallback' : 'active';
+        stats.worldFormat = world?.colorFormat === gl.RGBA16F ? 'rgba16f' : 'rgba8';
         stats.targetCount = (light ? 1 : 0) + (world ? world.multisample ? 3 : 2 : 0);
     }
 
@@ -215,7 +247,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
 
     const vertices = [], indices = [], instances = [];
     const stats = { drawCalls: 0, uploadedBytes: 0, geometryBuffers: 0, geometryBytes: 0, atlasBytes: 0, vertexArrays: 0,
-        targetCount: 0, software };
+        targetCount: 0, software, hdrStatus: 'off', hdrReason: null, worldFormat: 'rgba8' };
     if (meter) {
         stats.instrument = meter.instrument;
         canvas.addEventListener('webglcontextlost', () => meter.discard('context-lost'));
@@ -341,6 +373,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     function drawPass(shader, matrix, draws, count, lighting, pass, materials) {
         const data = runtime.localHeapViewF32(), ids = runtime.localHeapViewI32();
         const start = draws >>> 2;
+        const linear = stats.hdrStatus === 'active' ? 1 : 0;
         gl.useProgram(shader.program);
         // Column-major GLSL reads System.Numerics row vectors transposed.
         if (pass === OVERLAY) gl.uniformMatrix4fv(shader.viewProjection, false, identity);
@@ -361,7 +394,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             // Water, smoke and sky receive light without casting a shadow.
             if (pass === SHADOW && (surface === 2 || surface === 5 || surface === 7)) continue;
             if (lighting && material !== surface) {
-                gl.uniform4f(shader.material, surface, 0, 0, 0);
+                gl.uniform4f(shader.material, surface, linear, 0, 0);
                 material = surface;
             }
             // Kind 8 shares the surface selector but not its parameters. Read
@@ -381,7 +414,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         }
     }
 
-    function postProcess(tint, width, height) {
+    function postProcess(tint, width, height, exposure) {
         if (!post) {
             post = pipeline(postVertex, postFragment);
             gl.uniform1i(gl.getUniformLocation(post.program, 'sceneColor'), 2);
@@ -399,7 +432,9 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         gl.disable(gl.BLEND);
         try {
             gl.useProgram(post.program);
-            gl.uniform3fv(post.tint, runtime.localHeapViewF32(), tint >>> 2, 3);
+            const data = runtime.localHeapViewF32(), offset = tint >>> 2;
+            gl.uniform4f(post.tint, data[offset], data[offset + 1], data[offset + 2],
+                stats.hdrStatus === 'active' ? exposure : 0);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
             stats.drawCalls++;
             meter?.draw(1);
@@ -411,10 +446,10 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
 
     // RenderPlan.PackedStages is ordered low nibble first. Stage IDs are
     // distinct from the per-batch RenderPass bits used inside drawPass.
-    function submit(matrix, color, draws, count, lighting, stages, tint, materials) {
+    function submit(matrix, color, draws, count, lighting, stages, tint, materials, exposure = 0) {
         stats.drawCalls = 0;
         const width = gl.drawingBufferWidth, height = gl.drawingBufferHeight;
-        targets(lighting, tint, width, height);
+        targets(lighting, tint, width, height, exposure > 0);
         const data = runtime.localHeapViewF32(), p = color >>> 2;
         meter?.recordFrame(stats, data, matrix, width, height, light, world);
         for (; stages; stages >>>= 4) {
@@ -444,7 +479,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                     finally { gl.depthMask(true); }
                     break;
                 case 4:
-                    postProcess(tint, width, height);
+                    postProcess(tint, width, height, exposure);
                     break;
                 case 5: // HUD with a fresh depth buffer
                     basic ??= pipeline(vertex, fragment);
@@ -538,10 +573,16 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
         data.geometryBytes = stats.geometryBytes;
         data.quality.samples = world?.samples ?? samples;
         data.targetCount = stats.targetCount;
+        data.hdrStatus = stats.hdrStatus;
+        data.hdrReason = stats.hdrReason;
+        data.worldFormat = stats.worldFormat;
         // Estimate D24 as a 4-byte storage slot like RGBA8. Exclude the default
         // framebuffer. MSAA uses a separate single-sample color resolve texture.
         let targetBytes = light ? 4 * light.size * light.size : 0;
-        if (world) targetBytes += width * height * (8 * world.samples + (world.multisample ? 4 : 0));
+        if (world) {
+            const colorBytes = stats.worldFormat === 'rgba16f' ? 8 : 4;
+            targetBytes += width * height * ((colorBytes + 4) * world.samples + (world.multisample ? colorBytes : 0));
+        }
         data.textures = { atlasBytes: stats.atlasBytes, targetBytes, targetCount: stats.targetCount };
     }
 

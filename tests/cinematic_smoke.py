@@ -69,6 +69,7 @@ def site(folder, url):
 class View(NamedTuple):
     image: Image.Image
     profile: dict
+    extensions: list[str]
 
 
 def browser_views(url, title, frames, stages):
@@ -102,19 +103,20 @@ def browser_views(url, title, frames, stages):
             if tick is None:
                 page.wait_for_function('''first => window.mantisProfile.frame > first.frame &&
                     window.mantisProfile.tick !== first.tick''', arg=page.evaluate('window.mantisProfile'))
-            snapshot, profile, shown = page.evaluate("""async () => {
+            snapshot, profile, shown, extensions = page.evaluate("""async () => {
                 const runtime = getDotnetRuntime(0)
                 const { Mantis } = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName)
                 const gl = document.querySelector('canvas').getContext('webgl2')
                 if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error('WebGL draw failed')
-                return [JSON.parse(Mantis.Web.Program.Snapshot()), window.mantisProfile, +document.body.dataset.tick]
+                return [JSON.parse(Mantis.Web.Program.Snapshot()), window.mantisProfile,
+                        +document.body.dataset.tick, gl.getSupportedExtensions()]
             }""")
             assert profile['stages'] == stages and profile['tick'] == shown, profile
             if tick is not None:
                 assert shown == tick and snapshot == frames[tick], (shown, snapshot, frames[tick])
                 image = Image.open(io.BytesIO(page.screenshot())).convert('RGB')
                 assert image.size == (640, 360)
-                return View(image, profile)
+                return View(image, profile, extensions)
             assert snapshot['tick'] == shown
 
         start, middle = visit(0), visit((len(frames) - 1) // 2)

@@ -67,6 +67,8 @@ public sealed class Scene
     public Lighting? Lighting { get; set; }
     /// <summary>Optional full-screen RGB multiplier in [0,1]. Applied to the world before the HUD.</summary>
     public Vector3? PostTint { get; set; }
+    /// <summary>Opt into a linear HDR world with exposure in stops [-12,12]. Null disables HDR, zero enables it.</summary>
+    public float? HdrExposure { get; set; }
     public Vector4 ClearColor { get; set; } = new(.045f, .065f, .13f, 1);
     public Matrix4x4 ViewProjection { get; set; } = Matrix4x4.Identity;
     public Atlas Texture { get; set; } = Atlas.White;

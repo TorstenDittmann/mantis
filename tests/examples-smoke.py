@@ -77,4 +77,12 @@ with tempfile.TemporaryDirectory() as tmp:
     assert frames[0]["state"] == frames[-1]["state"] != frames[360]["state"]
     assert [(f["tick"], e["kind"]) for f in frames for e in f["events"]] == [
         (360, "reversed"), (720, "reversed")]
-    print("Verified harbor extraction, Crown boss fight, village crossing, Pelagic, Glasshouse and Foundry loops.")
+    trace = Path(tmp) / "clerestory.json"
+    end = run("Clerestory", "--verify", "--expect-complete", "--save", trace)
+    assert end["verified"] and end["succeeded"] and end["tick"] == 960
+    frames = json.loads(trace.read_text())["frames"]
+    assert frames[0]["state"] == frames[-1]["state"] != frames[480]["state"]
+    assert [frames[t]["state"]["exposure"]["stops"] for t in (0, 480, 960)] == [.35, -1.65, .35]
+    assert [(f["tick"], e["kind"]) for f in frames for e in f["events"]] == [
+        (480, "dimmed"), (960, "returned")]
+    print("Verified harbor extraction, Crown boss fight, village crossing, Pelagic, Glasshouse, Foundry and Clerestory loops.")

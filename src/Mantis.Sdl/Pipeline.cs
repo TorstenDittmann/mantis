@@ -49,11 +49,11 @@ public sealed partial class SdlHost
 
     private bool TryMultisample(GPUSampleCount samples)
     {
-        if (!GPUTextureSupportsSampleCount(_device, Rgba, samples) ||
+        if (!GPUTextureSupportsSampleCount(_device, _worldFormat, samples) ||
             !GPUTextureSupportsSampleCount(_device, Depth, samples)) return false;
         try
         {
-            _multisampleColor = Target(Width, Height, Rgba, GPUTextureUsageFlags.ColorTarget, samples);
+            _multisampleColor = Target(Width, Height, _worldFormat, GPUTextureUsageFlags.ColorTarget, samples);
             _multisampleDepth = Target(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget, samples);
             _litPipeline = CreatePipeline("lit", 2, samples: samples);
             LitSamples = samples == GPUSampleCount.SampleCount4 ? 4 : 2;
@@ -113,7 +113,7 @@ public sealed partial class SdlHost
             ];
             var target = new GPUColorTargetDescription
             {
-                Format = Rgba,
+                Format = program == "lit" ? _worldFormat : Rgba,
                 BlendState = new()
                 {
                     EnableBlend = !post,

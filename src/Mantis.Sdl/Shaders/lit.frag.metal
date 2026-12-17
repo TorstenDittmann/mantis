@@ -21,7 +21,7 @@ struct main0_in
     float4 sun [[user(locn6), flat]];
     float4 pointSource [[user(locn7), flat]];
     float4 fog [[user(locn8), flat]];
-    float kind [[user(locn9), flat]];
+    float2 surfaceMode [[user(locn9), flat]];
     float3 screenPosition [[user(locn10)]];
     float4 baseFactor [[user(locn11), flat]];
     float4 emissionNormal [[user(locn12), flat]];
@@ -164,7 +164,7 @@ float3 linearToSrgb(thread float3& c)
 }
 
 static inline __attribute__((always_inline))
-float4 physicalColor(texture2d<float> shadowMap, sampler shadowMapSmplr, thread float4& camera, thread float4& sun, thread float3& world, thread float2& coord, thread float4& emissionNormal, thread float4& baseFactor, thread float4& albedo, thread float3& surfaceNormal, thread float4& metalRoughOcclusion, thread float4& mapRegion, texture2d<float> atlas, sampler atlasSmplr, thread float3& shadowCoord)
+float4 physicalColor(texture2d<float> shadowMap, sampler shadowMapSmplr, thread float4& camera, thread float4& sun, thread float3& world, thread float2& coord, thread float4& emissionNormal, thread float4& baseFactor, thread float4& albedo, thread float3& surfaceNormal, thread float4& metalRoughOcclusion, thread float4& mapRegion, texture2d<float> atlas, sampler atlasSmplr, thread float3& shadowCoord, thread float2& surfaceMode)
 {
     float4 base = baseFactor * albedo;
     float3 emission = emissionNormal.xyz;
@@ -205,9 +205,14 @@ float4 physicalColor(texture2d<float> shadowMap, sampler shadowMapSmplr, thread 
     float3 param_16 = shadowCoord;
     float3 direct = directBrdf(param_10, param_11, param_12, param_13, param_14, param_15) * visibility(param_16, shadowMap, shadowMapSmplr);
     float3 ambient = ((base.xyz * 0.119999997317790985107421875) * (1.0 - metallic)) * ao;
-    float3 param_17 = ((direct + ambient) + emission) * sun.w;
-    float3 _983 = linearToSrgb(param_17);
-    return float4(_983, base.w);
+    float3 radiance = ((direct + ambient) + emission) * sun.w;
+    if (surfaceMode.y > 0.5)
+    {
+        return float4(fast::clamp(radiance, float3(0.0), float3(65504.0)), base.w);
+    }
+    float3 param_17 = radiance;
+    float3 _1003 = linearToSrgb(param_17);
+    return float4(_1003, base.w);
 }
 
 static inline __attribute__((always_inline))
@@ -266,9 +271,10 @@ float3 grade(thread float3& c, thread const float2& ndc, thread float4& sun)
 fragment main0_out main0(main0_in in [[stage_in]], texture2d<float> atlas [[texture(0)]], texture2d<float> shadowMap [[texture(1)]], sampler atlasSmplr [[sampler(0)]], sampler shadowMapSmplr [[sampler(1)]])
 {
     main0_out out = {};
-    if (in.kind == 8.0)
+    float kind = in.surfaceMode.x;
+    if (kind == 8.0)
     {
-        out.pixel = physicalColor(shadowMap, shadowMapSmplr, in.camera, in.sun, in.world, in.coord, in.emissionNormal, in.baseFactor, in.albedo, in.surfaceNormal, in.metalRoughOcclusion, in.mapRegion, atlas, atlasSmplr, in.shadowCoord);
+        out.pixel = physicalColor(shadowMap, shadowMapSmplr, in.camera, in.sun, in.world, in.coord, in.emissionNormal, in.baseFactor, in.albedo, in.surfaceNormal, in.metalRoughOcclusion, in.mapRegion, atlas, atlasSmplr, in.shadowCoord, in.surfaceMode);
         return out;
     }
     float3 path = in.world - in.camera.xyz;
@@ -276,14 +282,14 @@ fragment main0_out main0(main0_in in [[stage_in]], texture2d<float> atlas [[text
     float3 ray = path / float3(dist);
     float light = fast::max(0.0, dot(ray, in.sun.xyz));
     float2 ndc = in.screenPosition.xy / float2(in.screenPosition.z);
-    if (in.kind == 7.0)
+    if (kind == 7.0)
     {
         float3 param = ray;
         float param_1 = light;
         float3 param_2 = sky(param, param_1, in.fog, in.camera);
         float2 param_3 = ndc;
-        float3 _1044 = grade(param_2, param_3, in.sun);
-        out.pixel = float4(_1044, 1.0);
+        float3 _1066 = grade(param_2, param_3, in.sun);
+        out.pixel = float4(_1066, 1.0);
         return out;
     }
     float4 base = in.albedo * atlas.sample(atlasSmplr, in.coord);
@@ -303,7 +309,7 @@ fragment main0_out main0(main0_in in [[stage_in]], texture2d<float> atlas [[text
     float flashDist = length(in.world - in.pointSource.xyz);
     float heat = in.pointSource.w / (1.0 + ((flashDist * flashDist) * 0.10999999940395355224609375));
     float3 c;
-    if (in.kind == 2.0)
+    if (kind == 2.0)
     {
         float2 p = in.world.xz;
         float2 param_7 = (p * float2(1.89999997615814208984375, 9.0)) + float2(time * 0.550000011920928955078125, time * 0.87000000476837158203125);
@@ -318,19 +324,19 @@ fragment main0_out main0(main0_in in [[stage_in]], texture2d<float> atlas [[text
     }
     else
     {
-        if (in.kind == 3.0)
+        if (kind == 3.0)
         {
             c = (rgb * 1.62999999523162841796875) + float3(0.070000000298023223876953125, 0.0439999997615814208984375, 0.008000000379979610443115234375);
         }
         else
         {
-            if (in.kind == 5.0)
+            if (kind == 5.0)
             {
                 c = (rgb * (0.7599999904632568359375 + (0.23999999463558197021484375 * shadow))) + ((float3(1.0, 0.72500002384185791015625, 0.3860000073909759521484375) * heat) * 0.930000007152557373046875);
             }
             else
             {
-                if (in.kind == 6.0)
+                if (kind == 6.0)
                 {
                     float2 param_8 = plane * float2(3.0, 29.0);
                     local += (0.12999999523162841796875 * (_noise2(param_8) - 0.5));
@@ -338,24 +344,24 @@ fragment main0_out main0(main0_in in [[stage_in]], texture2d<float> atlas [[text
                 float3 ambient = mix(float3(0.3499999940395355224609375, 0.300000011920928955078125, 0.3400000035762786865234375), float3(0.670000016689300537109375, 0.773999989032745361328125, 0.9240000247955322265625), float3(0.5 + (0.5 * n.y)));
                 ambient *= (0.839999973773956298828125 + (0.1599999964237213134765625 * smoothstep(0.0, 1.2999999523162841796875, in.world.y)));
                 float3 direct = float3(1.03999996185302734375, 0.660000026226043701171875, 0.31400001049041748046875) * daylight;
-                if (in.kind == 1.0)
+                if (kind == 1.0)
                 {
                     direct += (float3(0.3499999940395355224609375, 0.2537499964237213134765625, 0.13510000705718994140625) * powr(light, 3.5));
                     ambient *= float3(0.939999997615814208984375, 1.03999996185302734375, 0.89999997615814208984375);
                 }
                 ambient += ((float3(0.122000001370906829833984375, 0.114000000059604644775390625, 0.105999998748302459716796875) * fast::max(dot(-ray, n), 0.0)) * (1.0 - smoothstep(1.0, 8.0, dist)));
                 c = (rgb * (ambient + (direct * shadow))) * local;
-                bool _1365 = in.kind == 4.0;
-                bool _1372;
-                if (_1365)
+                bool _1387 = kind == 4.0;
+                bool _1394;
+                if (_1387)
                 {
-                    _1372 = n.y > 0.800000011920928955078125;
+                    _1394 = n.y > 0.800000011920928955078125;
                 }
                 else
                 {
-                    _1372 = _1365;
+                    _1394 = _1387;
                 }
-                if (_1372)
+                if (_1394)
                 {
                     float2 param_9 = in.world.xz * 0.540000021457672119140625;
                     float wet = smoothstep(0.310000002384185791015625, 0.63999998569488525390625, _noise2(param_9) + (mottling * 0.1599999964237213134765625));
@@ -375,7 +381,7 @@ fragment main0_out main0(main0_in in [[stage_in]], texture2d<float> atlas [[text
     c += ((float3(1.0, 0.72500002384185791015625, 0.3860000073909759521484375) * ((0.4199999868869781494140625 * powr(light, 38.0)) + (0.2899999916553497314453125 * powr(light, 7.0)))) * (air + 0.054999999701976776123046875));
     float3 param_10 = c;
     float2 param_11 = ndc;
-    float3 _1517 = grade(param_10, param_11, in.sun);
-    out.pixel = float4(_1517, base.w);
+    float3 _1539 = grade(param_10, param_11, in.sun);
+    out.pixel = float4(_1539, base.w);
     return out;
 }

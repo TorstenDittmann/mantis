@@ -45,7 +45,7 @@ VARY(5) flat out vec4 camera;
 VARY(6) flat out vec4 sun;
 VARY(7) flat out vec4 pointSource;
 VARY(8) flat out vec4 fog;
-VARY(9) flat out float kind;
+VARY(9) flat out vec2 surfaceMode;
 VARY(10) out vec3 screenPosition;
 VARY(11) flat out vec4 baseFactor;
 VARY(12) flat out vec4 emissionNormal;
@@ -76,7 +76,7 @@ void main() {
     surfaceNormal = n;
     albedo = color * tint;
     coord = uv;
-    kind = material.x;
+    surfaceMode = material.xy;
     camera = eyeTime;
     sun = sunExposure;
     pointSource = flash;

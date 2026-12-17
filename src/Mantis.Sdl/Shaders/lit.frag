@@ -20,7 +20,7 @@ VARY(5) flat in vec4 camera;
 VARY(6) flat in vec4 sun;
 VARY(7) flat in vec4 pointSource;
 VARY(8) flat in vec4 fog;
-VARY(9) flat in float kind;
+VARY(9) flat in vec2 surfaceMode;
 VARY(10) in vec3 screenPosition;
 VARY(11) flat in vec4 baseFactor;
 VARY(12) flat in vec4 emissionNormal;
@@ -161,10 +161,14 @@ vec4 physicalColor() {
     vec3 l = unitOr(sun.xyz, vec3(0.));
     vec3 direct = directBrdf(base.rgb, metallic, roughness, n, v, l) * visibility(shadowCoord);
     vec3 ambient = .12 * base.rgb * (1. - metallic) * ao;
-    return vec4(linearToSrgb((direct + ambient + emission) * sun.w), base.a);
+    vec3 radiance = (direct + ambient + emission) * sun.w;
+    // Keep highlights in linear light through the FP16 world pass. Post handles display encoding.
+    if (surfaceMode.y > .5) return vec4(clamp(radiance, 0., 65504.), base.a);
+    return vec4(linearToSrgb(radiance), base.a);
 }
 
 void main() {
+    float kind = surfaceMode.x;
     if (kind == 8.) {
         pixel = physicalColor();
         return;
