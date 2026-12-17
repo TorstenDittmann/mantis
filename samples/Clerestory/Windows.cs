@@ -52,8 +52,10 @@ internal sealed partial class Library
         Point(a, u, .03f);
         Point(b, u + .117f, .03f);
         Point(c, u + .117f, .97f);
+        _indices.AddRange([n, n + 1, n + 2]);
+        if (d == a) return; // The inner ring is a fan of triangular panes.
         Point(d, u, .97f);
-        _indices.AddRange([n, n + 1, n + 2, n, n + 2, n + 3]);
+        _indices.AddRange([n, n + 2, n + 3]);
     }
 
     private void Rose()

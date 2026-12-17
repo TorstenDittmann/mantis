@@ -1,6 +1,6 @@
 # Profile a project frame
 
-Use the same game revision, seed, replay, view, resolution and quality when comparing two runs. Check the tick and game state before comparing timings. The [headless benchmark](iteration.md) remains available on a machine without graphics. Rendering requires SDL GPU or WebGL 2. Software rendering is useful for finding missing passes and stale frames. Hardware qualification needs device measurements.
+Use the same game revision, seed, replay, view, resolution and quality when comparing two runs. Check the tick and game state before comparing timings. On a machine without graphics use the [headless benchmark](iteration.md) for build and replay timings or the [geometry audit](geometry-audit.md) for per-draw triangle counts and static mesh diagnostics. Rendering requires SDL GPU or WebGL 2. Software rendering is useful for finding missing passes and stale frames. Hardware qualification needs device measurements.
 
 ## Choose quality
 

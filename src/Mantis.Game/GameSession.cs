@@ -125,6 +125,20 @@ public sealed partial class GameSession
 
     public static GameSession Verify(Game game, TraceArchive trace) => VerifyFrames(game, trace.Summary, trace.Frame);
 
+    /// <summary>Verify a saved trace or segmented directory, returning its ID from the same parsed data.</summary>
+    public static GameSession VerifyRecording(Game game, string path, out string runId)
+    {
+        if (Directory.Exists(path))
+        {
+            var archive = new TraceArchive(path);
+            runId = TraceData.Required<string>(archive.Summary["runId"], "runId");
+            return Verify(game, archive);
+        }
+        var data = TraceData.Parse(File.ReadAllText(path));
+        runId = TraceData.Required<string>(data["runId"], "runId");
+        return VerifyFrames(game, data, tick => data["frames"]![tick]!.AsObject());
+    }
+
     private static GameSession VerifyFrames(Game game, JsonObject data, Func<int, JsonObject> frameAt)
     {
         if (data["scenario"]!.GetValue<string>() != game.Title)

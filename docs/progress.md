@@ -6,9 +6,17 @@ The checklists track current status. This log preserves what was verified at eac
 
 ## Current handoff
 
-**Next suggested task — EDIT-04.** Inspect a replay frame on the CPU and report the draws with the highest count of subpixel triangles. Simplify one flagged draw. Compare the replay, geometry footprint and pixels at the same tick on both visual hosts. Continue [release qualification](roadmap/06-release.md) independently.
+**Next suggested task — IMPORT-03.** Use [the geometry audit](geometry-audit.md) to choose a dense draw in Threshold. Generate a lower-detail mesh offline, preserve material and UV seams, compare silhouettes at several distances and verify collision queries. The cleanup helper only removes zero-area faces. Tangents, general simplification, LOD chains and collision generation remain open. Continue [release qualification](roadmap/06-release.md) independently.
 
 **Release status.** Development builds only. Fixed-runner timing, physical hardware qualification, candidate release evidence and the release audit remain open. Keep all validation in Mantis. No external game migration is in progress.
+
+## Development SDK 0.4.0-dev.16
+
+The Linux Release build passed 575 tests with Pillow enabled. Release qualification stays at 46 of 52. Ten of 75 high-end checks have evidence.
+
+- **EDIT-04.** [CLI and MCP](../tests/audit-agent-smoke.py) inspected the same saved frames, including segmented recordings. A bad index, missing texture, invalid normal, incomplete scan, simulation mutation and edited trace each produced a diagnostic. [Signal Box](../tests/audit-smoke.py) changed one flat tile from 32,768 triangles to two. Both software Vulkan and WebGL measured 33,796 → 1,030 triangles and 1,336,944 → 12,080 geometry bytes for the full frame. All 121 snapshots matched. Each renderer preserved its own tick 60 RGB image exactly.
+- **Sample cleanup.** At tick 60 the [example regression](../tests/examples-smoke.py) checks for new geometry warnings. At 1280 × 720, Lamplighter, Foundry, Clerestory and Pelagic matched the old images exactly on software Vulkan. Glasshouse saved 32,992 triangles and changed two pixels by one color level. Ornithopter eliminated 3,544 triangles at the poles. Nine frames from tick 0 through 960 at stride 120 changed at most 13 pixels each by at most one level. The public films retain their original builds.
+- **Tooling.** [Asset targets](https://github.com/TorstenDittmann/mantis/pull/14/checks) passed all 14 CI jobs. Two clean builds of ecb648c produced equal dev.15 SDK payloads and the same unsigned package after normalizing ZIP timestamps.
 
 ## Development SDK 0.4.0-dev.15
 

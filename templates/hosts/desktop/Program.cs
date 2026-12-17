@@ -88,19 +88,7 @@ try
     string? runId = null;
     if (from != null)
     {
-        if (Directory.Exists(from))
-        {
-            var archive = new TraceArchive(from);
-            session = GameSession.Verify(game, archive);
-            runId = archive.Summary["runId"]!.GetValue<string>();
-        }
-        else
-        {
-            string trace = File.ReadAllText(from);
-            session = GameSession.Verify(game, trace);
-            using var document = JsonDocument.Parse(trace);
-            runId = document.RootElement.GetProperty("runId").GetString();
-        }
+        session = GameSession.VerifyRecording(game, from, out runId);
         if (tick > session.LastTick)
             throw new ArgumentException($"Trace ends at tick {session.LastTick}.");
     }
