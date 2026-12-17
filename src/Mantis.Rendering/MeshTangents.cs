@@ -123,7 +123,7 @@ public static class MeshTangents
         }
         var mesh = vertices == source.Vertices ? source : new Mesh(vertices, indices)
         {
-            Surface = source.Surface, Material = source.Material, Maps = source.Maps, Uv1 = uv1
+            Surface = source.Surface, Material = source.Material, Shading = source.Shading, Maps = source.Maps, Uv1 = uv1
         };
         return (mesh, frames);
     }

@@ -138,7 +138,7 @@ public sealed class SkinPose
         _world = new Matrix4x4[_local.Length];
         _palette = new Matrix4x4[model.Joints.Length];
         Mesh = new Mesh(new Vertex[model.Mesh.Vertices.Length], model.Mesh.Indices)
-            { Surface = model.Mesh.Surface, Material = model.Mesh.Material };
+            { Surface = model.Mesh.Surface, Material = model.Mesh.Material, Shading = model.Mesh.Shading };
         Bind();
     }
 

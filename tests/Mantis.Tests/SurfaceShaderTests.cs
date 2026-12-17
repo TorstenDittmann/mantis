@@ -1,0 +1,131 @@
+using System.Numerics;
+using System.Text;
+using Mantis.Cli;
+using Mantis.Game;
+using Mantis.Rendering;
+using Xunit;
+
+namespace Mantis.Tests;
+
+public sealed class SurfaceShaderTests
+{
+    // A minimal valid header. These tests never create a device.
+    private static readonly byte[] Spirv = [0x03, 0x02, 0x23, 0x07, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0];
+    private static readonly PbrMaterial Copper = new(new(.955f, .637f, .538f, 1), 1, .3f);
+    private static readonly Instance[] One = [new(Matrix4x4.Identity, Vector4.One)];
+
+    private static SurfaceShader Shader(params string[] names) => new("copper", names,
+        names.Select((_, i) => new Vector4(i + 1, 0, 0, 0)).ToArray(), Spirv, "fragment main0", "void surface(inout Surface s, SurfaceInput i) {}");
+
+    [Fact]
+    public void MaterialInstancesShareTheProgramAndNeverMutateEachOther()
+    {
+        var shader = Shader("patina", "grain");
+        var polished = shader.CreateMaterial(Copper);
+        var weathered = polished.With("patina", 1);
+        Assert.Equal(new Vector4(1, 0, 0, 0), polished["patina"]);
+        Assert.Equal(new Vector4(1, 0, 0, 0), weathered["patina"]);
+        var flecked = weathered.With("grain", new Vector4(3, .4f, 0, 0));
+        Assert.Equal(new Vector4(2, 0, 0, 0), weathered["grain"]);
+        Assert.Equal(new Vector4(3, .4f, 0, 0), flecked["grain"]);
+        Assert.Same(shader, flecked.Shader);
+        Assert.Equal(SurfaceShader.ParameterLimit, polished.Values.Length);
+        Assert.Equal(Vector4.Zero, polished.Values[3]);
+        Assert.Equal(Copper with { Roughness = .5f }, polished.With(Copper with { Roughness = .5f }).Factors);
+        Assert.Throws<KeyNotFoundException>(() => polished.With("Patina", 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => polished.With("patina", float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => shader.CreateMaterial(Copper with { Roughness = 2 }));
+    }
+
+    [Fact]
+    public void MeshesWrappingOneArrayKeepTheirOwnInstances()
+    {
+        var shader = Shader("patina");
+        var source = Geometry.Cube;
+        var bare = new Mesh(source.Vertices, source.Indices) { Shading = shader.CreateMaterial(Copper) };
+        var green = new Mesh(source.Vertices, source.Indices) { Shading = bare.Shading!.With("patina", 1) };
+        Assert.Same(bare.Vertices, green.Vertices);
+        // Code that reads Material sees the starting factors of the shaded mesh.
+        Assert.Equal(Copper, bare.Material);
+        var copy = Geometry.RemoveDegenerateTriangles(new Mesh(source.Vertices, [0, 0, 1, .. source.Indices])
+            { Shading = green.Shading });
+        Assert.Same(green.Shading, copy.Shading);
+    }
+
+    [Fact]
+    public void RenderGraphTreatsShadedMeshesAsLitPbr()
+    {
+        var shaded = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Shading = Shader().CreateMaterial(Copper) };
+        var scene = new Scene { Lighting = new Lighting(), HdrExposure = 0 };
+        scene.Add(shaded, One);
+        RenderGraph.ForScene(scene);
+
+        scene.Lighting = null;
+        scene.HdrExposure = null;
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
+
+        var maps = new Scene { Lighting = new Lighting() };
+        maps.Add(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices)
+        {
+            Shading = shaded.Shading, Maps = new SurfaceMaps(), Uv1 = new Vector2[Geometry.Cube.Vertices.Length]
+        }, One);
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(maps));
+    }
+
+    [Fact]
+    public void ConstructorRejectsMalformedPreparedCode()
+    {
+        var defaults = new[] { Vector4.Zero };
+        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", ["a"], defaults, [1, 2, 3, 4], "m", "g"));
+        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", ["Upper"], defaults, Spirv, "m", "g"));
+        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", ["mantisTint"], defaults, Spirv, "m", "g"));
+        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", ["a", "a"], [Vector4.Zero, Vector4.Zero], Spirv, "m", "g"));
+        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", ["a"], [], Spirv, "m", "g"));
+        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", ["a", "b", "c", "d", "e"],
+            new Vector4[5], Spirv, "m", "g"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SurfaceShader("x", ["a"],
+            [new Vector4(float.PositiveInfinity)], Spirv, "m", "g"));
+    }
+
+    [Fact]
+    public void PreparedFilesRoundTripAndLoadThroughTheManifest()
+    {
+        var shader = Shader("patina", "grain");
+        using var file = new MemoryStream();
+        shader.Save(file);
+        var bytes = file.ToArray();
+        using var manifest = new MemoryStream("""{"surfaces":{"copper":"Prepared/a.surface","brass":"Prepared/a.surface"}}"""u8.ToArray());
+        var assets = Assets.Load(manifest, _ => new MemoryStream(bytes));
+        var loaded = assets.Surface("copper");
+        Assert.Same(loaded, assets.Surface("brass"));
+        Assert.Equal(shader.Parameters, loaded.Parameters);
+        Assert.Equal(new Vector4(2, 0, 0, 0), loaded.Default("grain"));
+        Assert.Equal(shader.Spirv.ToArray(), loaded.Spirv.ToArray());
+        Assert.Equal(shader.Msl, loaded.Msl);
+        Assert.Equal(shader.Glsl, loaded.Glsl);
+        Assert.Equal(["patina", "grain"], assets.Metadata.Single(a => a.Id == "copper").Parameters);
+
+        using var broken = new MemoryStream("""{"surfaces":{"copper":"Prepared/b.surface"}}"""u8.ToArray());
+        var error = Assert.Throws<InvalidDataException>(() =>
+            Assets.Load(broken, _ => new MemoryStream("""{"format":"other"}"""u8.ToArray())));
+        Assert.Contains("Asset 'copper'", error.Message);
+    }
+
+    [Fact]
+    public void SourceChecksRunBeforeAnyCompiler()
+    {
+        const string ok = "void surface(inout Surface s, SurfaceInput i) { s.metallic = 0.; }\n";
+        Assert.Equal(ok, ShaderTools.ValidateSource([.. Encoding.UTF8.Preamble, .. Encoding.ASCII.GetBytes(ok)], "a.glsl"));
+        Assert.Equal(ok, ShaderTools.ValidateSource(Encoding.ASCII.GetBytes(ok.Replace("\n", "\r\n")), "a.glsl"));
+        foreach (string bad in new[] { "", "#version 450\n" + ok, "  #  extension GL_X : enable\n" + ok,
+                     "#include \"x\"\n" + ok, ok + "#line 4\n", "void main() {}", ok + "// caf\u00e9" })
+            Assert.Throws<InvalidDataException>(() => ShaderTools.ValidateSource(Encoding.UTF8.GetBytes(bad), "a.glsl"));
+        Assert.Throws<InvalidDataException>(() => ShaderTools.ValidateSource(new byte[ShaderTools.MaxSourceBytes + 1], "a.glsl"));
+
+        string body = ShaderTools.Body("void surface(inout Surface s, SurfaceInput i) {}", ["patina", "grain"]);
+        Assert.StartsWith("#define patina surfaceParameters[0]\n#define grain surfaceParameters[1]\n#line 1 1\n", body);
+        Assert.EndsWith("{}\n", body);
+        Assert.Contains("camera", ShaderTools.ReservedNames);
+        Assert.DoesNotContain("glow", ShaderTools.ReservedNames);
+    }
+}

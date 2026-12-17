@@ -1,0 +1,12 @@
+{
+  "surfaces": {
+    "copper": {
+      "source": "copper.glsl",
+      "parameters": {
+        "patina": [0],
+        "grain": [3.2, 0.3]
+      }
+    }
+  },
+  "license": "Original surface function by the Mantis authors, MIT"
+}

@@ -76,13 +76,15 @@ public sealed partial class SdlHost
     }
 
     private nint CreatePipeline(string program, uint samplers, bool depthOnly = false,
-        GPUSampleCount samples = GPUSampleCount.SampleCount1, bool transparent = false, bool post = false)
+        GPUSampleCount samples = GPUSampleCount.SampleCount1, bool transparent = false, bool post = false,
+        SurfaceShader? surface = null)
     {
         var vertex = Shader($"{program}.vert", GPUShaderStage.Vertex);
         nint fragment = 0;
         try
         {
-            fragment = Shader($"{program}.frag", GPUShaderStage.Fragment, samplers);
+            fragment = surface == null ? Shader($"{program}.frag", GPUShaderStage.Fragment, samplers)
+                : SurfaceFragment(surface, samplers);
             bool mapped = program is "mapped" or "cutout";
             var info = new GPUGraphicsPipelineCreateInfo
             {
@@ -123,7 +125,7 @@ public sealed partial class SdlHost
             }
             var target = new GPUColorTargetDescription
             {
-                Format = program is "lit" or "mapped" ? _worldFormat : Rgba,
+                Format = program is "lit" or "mapped" or "custom" ? _worldFormat : Rgba,
                 BlendState = new()
                 {
                     EnableBlend = !post,
@@ -157,11 +159,30 @@ public sealed partial class SdlHost
             ?? throw new InvalidOperationException($"Missing shader {resource}");
         byte[] code = new byte[stream.Length + (metal ? 1 : 0)];
         stream.ReadExactly(code.AsSpan(0, (int)stream.Length));
+        return Shader(code, stage, samplers,
+            stage == GPUShaderStage.Vertex || name is "lit.frag" or "mapped.frag" ? 1u : 0);
+    }
+
+    // A prepared surface reads the local lights and its own parameter block.
+    private nint SurfaceFragment(SurfaceShader surface, uint samplers)
+    {
+        byte[] code = OperatingSystem.IsMacOS()
+            ? [.. System.Text.Encoding.UTF8.GetBytes(surface.Msl), 0] : surface.Spirv.ToArray();
+        try { return Shader(code, GPUShaderStage.Fragment, samplers, 2); }
+        catch (InvalidOperationException e)
+        {
+            throw new InvalidOperationException($"Surface shader '{surface.Name}' failed to load. {e.Message}", e);
+        }
+    }
+
+    private nint Shader(byte[] code, GPUShaderStage stage, uint samplers, uint uniformBuffers)
+    {
+        bool metal = OperatingSystem.IsMacOS();
         var info = new GPUShaderCreateInfo
         {
             Stage = stage,
             Format = metal ? GPUShaderFormat.MSL : GPUShaderFormat.SPIRV,
-            NumUniformBuffers = stage == GPUShaderStage.Vertex || name is "lit.frag" or "mapped.frag" ? 1u : 0,
+            NumUniformBuffers = uniformBuffers,
             NumSamplers = samplers
         };
         return Require(CreateGPUShader(_device, info, code, metal ? "main0" : "main"));

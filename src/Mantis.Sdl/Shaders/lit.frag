@@ -82,6 +82,35 @@ VARY(14) flat in vec4 mapRegion;
 #endif
 layout(location=0) out vec4 pixel;
 
+#ifdef CUSTOM
+// A prepared surface function follows this template. Parameters come from the
+// material instance. The flash varying carries the raw instance color instead.
+#ifdef WEB
+uniform vec4 surfaceParameters[4];
+#else
+layout(set=3, binding=1, std140) uniform SurfaceParameters { vec4 surfaceParameters[4]; };
+#endif
+struct SurfaceInput {
+    vec3 position;
+    vec3 normal;
+    vec3 view;
+    vec2 uv;
+    vec4 color;
+    vec4 instance;
+    float time;
+};
+struct Surface {
+    vec3 baseColor;
+    float alpha;
+    vec3 normal;
+    float metallic;
+    float roughness;
+    float occlusion;
+    vec3 emissive;
+};
+void surface(inout Surface s, SurfaceInput i);
+#endif
+
 float hash21(vec2 p) {
     vec3 a = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973));
     a += dot(a, a.yzx + 33.33);
@@ -317,9 +346,24 @@ vec4 physicalColor() {
         emission *= srgbToLinear(texture(atlas, uv + tile).rgb);
     }
 #endif
+#ifdef CUSTOM
+    // Start from the factors and maps, then let the project rewrite any channel.
+    Surface s = Surface(base.rgb, base.a, n, clamp(metalRoughOcclusion.x * orm.b, 0., 1.),
+        clamp(metalRoughOcclusion.y * orm.g, 0., 1.), mix(1., orm.r, metalRoughOcclusion.z), emission);
+    vec3 geometric = unitOr(surfaceNormal, vec3(0., 1., 0.));
+    surface(s, SurfaceInput(world, geometric, unitOr(camera.xyz - world, geometric), coord, albedo,
+        pointSource, camera.w));
+    base = vec4(clamp(s.baseColor, 0., 1.), clamp(s.alpha, 0., 1.));
+    n = unitOr(s.normal, n);
+    emission = max(s.emissive, vec3(0.));
+    float metallic = clamp(s.metallic, 0., 1.);
+    float roughness = clamp(s.roughness, .045, 1.);
+    float ao = clamp(s.occlusion, 0., 1.);
+#else
     float metallic = clamp(metalRoughOcclusion.x * orm.b, 0., 1.);
     float roughness = clamp(metalRoughOcclusion.y * orm.g, .045, 1.);
     float ao = mix(1., orm.r, metalRoughOcclusion.z);
+#endif
     vec3 v = unitOr(camera.xyz - world, n);
     vec3 l = unitOr(sun.xyz, vec3(0.));
     vec3 direct = directBrdf(base.rgb, metallic, roughness, n, v, l) * visibility(shadowCoord);
@@ -358,7 +402,7 @@ vec4 physicalColor() {
 }
 
 void main() {
-#ifdef MAPPED
+#if defined(MAPPED) || defined(CUSTOM)
     pixel = physicalColor();
 #else
     float kind = surfaceMode.x;

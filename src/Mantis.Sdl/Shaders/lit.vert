@@ -105,14 +105,22 @@ void main() {
 #endif
     world = p;
     surfaceNormal = n;
-#ifndef MAPPED
+#ifdef CUSTOM
+    // Surface functions receive the instance color separately as a parameter.
+    albedo = color;
+    coord = uv;
+#elif !defined(MAPPED)
     albedo = color * tint;
     coord = uv;
 #endif
     surfaceMode = material.xy;
     camera = eyeTime;
     sun = sunExposure;
+#ifdef CUSTOM
+    pointSource = tint;
+#else
     pointSource = flash;
+#endif
     fog = haze;
     screenPosition = gl_Position.xyw;
 #ifndef MAPPED

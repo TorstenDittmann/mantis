@@ -5,20 +5,21 @@ cd "$(dirname "$0")"
 web=../../Mantis.Web/wwwroot/lighting.js
 echo '// Generated from Mantis.Sdl/Shaders by compile.sh. Edit the GLSL sources.' >"$web"
 for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag post.vert post.frag \
-              mapped.vert mapped.frag cutout.vert cutout.frag; do
+              mapped.vert mapped.frag cutout.vert cutout.frag custom.vert; do
     source=$shader
     define=
     case "$shader" in
         shadow.vert) source=lit.vert; define=-DSHADOW ;;
         mapped.*) source=lit.${shader#*.}; define=-DMAPPED ;;
         cutout.*) source=lit.${shader#*.}; define="-DMAPPED -DSHADOW" ;;
+        custom.vert) source=lit.vert; define=-DCUSTOM ;;
     esac
     glslangValidator -V $define "$source" -o "$shader.spv"
     spirv-val "$shader.spv"
     spirv-cross "$shader.spv" --msl --msl-decoration-binding --output "$shader.metal"
     sed -i '${/^[[:space:]]*$/d;}' "$shader.metal"
     case "$shader" in
-        scene.*|post.*|shadow.vert|mapped.*|cutout.*) continue ;;
+        scene.*|post.*|shadow.vert|mapped.*|cutout.*|custom.*) continue ;;
         lit.vert) name=litVertex ;;
         lit.frag) name=litFragment ;;
         shadow.frag) name=shadowFragment ;;
@@ -33,4 +34,14 @@ export const mappedVertex = litVertex.replace("#define WEB", "#define WEB\n#defi
 export const mappedFragment = litFragment.replace("#define WEB", "#define WEB\n#define MAPPED");
 export const cutoutVertex = mappedVertex.replace("#define MAPPED", "#define MAPPED\n#define SHADOW");
 export const cutoutFragment = mappedFragment.replace("#define MAPPED", "#define MAPPED\n#define SHADOW");
+// Prepared surface functions follow this template. See docs/surface-shaders.md.
+export const customVertex = litVertex.replace("#define WEB", "#define WEB\n#define CUSTOM");
+export const customFragment = litFragment.replace("#define WEB", "#define WEB\n#define CUSTOM");
 JS
+# Check the template with an empty surface function on both targets.
+check=$(mktemp -d)
+trap 'rm -rf "$check"' EXIT
+{ sed -n 1p lit.frag; echo '#define CUSTOM'; tail -n +2 lit.frag; echo 'void surface(inout Surface s, SurfaceInput i) {}'; } >"$check/custom.frag"
+glslangValidator -V "$check/custom.frag" -o "$check/custom.spv" >/dev/null
+{ echo '#version 300 es'; echo '#define WEB'; echo '#define CUSTOM'; tail -n +2 lit.frag; echo 'void surface(inout Surface s, SurfaceInput i) {}'; } >"$check/web.frag"
+glslangValidator "$check/web.frag" >/dev/null

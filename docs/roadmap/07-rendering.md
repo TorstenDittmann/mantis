@@ -18,7 +18,7 @@ Start with a small set of reference objects and a single camera path. Develop th
 
 ## Materials, lighting and shadows
 
-- [ ] `MAT-01` Let a project define programmable surface shaders, reusable material instances and per-instance overrides. Put patinated copper and polished copper on the same mesh without changing engine shader source or duplicating geometry.
+- [x] `MAT-01` Let a project define programmable surface shaders, reusable material instances and per-instance overrides. Put patinated copper and polished copper on the same mesh without changing engine shader source or duplicating geometry. [Surface shaders](../surface-shaders.md), [SDL and WebGL pixel reference](../../tests/surface-smoke.py), [instance tests](../../tests/Mantis.Tests/SurfaceShaderTests.cs) and [Verdigris](../../samples/Verdigris) with its [browser check](../../tests/verdigris-smoke.py)
 - [ ] `MAT-02` Render masked leaves, layered transparency, glass and refraction in front of opaque and moving geometry. Check ordering, depth and shadow cutouts while crossing a window.
 - [ ] `MAT-03` Project decals for grime, damage, footprints and wet patches. Check seams on corners, surface attachment, fade and eviction, including removal of the underlying wall.
 - [ ] `LIT-01` Stabilize cascaded sun shadows across camera movement. Test soft edges, contact shadows, local shadow budgets, thin geometry and transitions between cascades at noon and sunset.
