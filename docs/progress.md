@@ -10,6 +10,10 @@ The checklists track current status. This log preserves what was verified at eac
 
 **Release status.** Development builds only. Hardware qualification, compatibility and candidate release evidence remain open. Keep all validation in Mantis. No external game migration is in progress.
 
+## High-end 3D roadmap
+
+The [high-end 3D plan](roadmap.md#high-end-3d) adds 75 open checks across five tracks. Release criteria remain in checklists 01–06. Start the graphics work with the [courtyard doorway](roadmap/11-showcases.md#the-courtyard) and capture one material under two sun directions for `GFX-02`. All quality targets await hardware measurements. The roadmap totals and local links passed `python3 tools/roadmap.py --check`.
+
 ## Project coordination in 0.4.0-dev.3
 
 **DEV-08.** Project MCP sessions accept [cancellation notifications](agents.md#cancel-a-project-build). Builds for the same game now share a lock. Each run has its own staging directory. On Linux, `python3 tests/agent-cancel-smoke.py` cancelled a real compile, checked the process group for surviving workers and verified that the previous recording stayed intact. Two agents then completed 211-frame traces for seeds 31 and 47 with no mixed frames or partial files. All 254 Release tests passed locally. The child-process probe uses Linux `/proc`. Native hosts already running may finish after cancellation.

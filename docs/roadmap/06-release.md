@@ -13,7 +13,7 @@
 - [ ] `REL-05` Upgrade a project from a previous supported SDK in a clean directory. Verify the build, compatibility fixtures and recovery after an interrupted update.
 - [ ] `REL-06` Document supported OS, browser, controller and hardware versions. Collect results on real Vulkan and Metal devices and verify the agreed frame, memory, startup and download budgets.
 - [ ] `REL-07` Produce a versioned release candidate with dependency notices, checksums and migration notes. Rebuild from its tag and explain or eliminate binary differences.
-- [ ] `REL-08` Audit the six checklists against the candidate, close remaining release blockers, record limitations and publish the approved stable version.
+- [ ] `REL-08` Audit the six [release checklists](../roadmap.md#release-decision) (01–06) against the candidate, close remaining release blockers, record limitations and publish the approved stable version.
 
 ## Candidate record
 
