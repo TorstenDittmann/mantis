@@ -1,0 +1,16 @@
+[
+  {"tick": 1, "input": "use"},
+  {"tick": 2, "input": "west"},
+  {"tick": 3, "input": "use"},
+  {"tick": 4, "input": "east"},
+  {"tick": 5, "input": "north"},
+  {"tick": 6, "input": "north"},
+  {"tick": 7, "input": "use"},
+  {"tick": 8, "input": "east"},
+  {"tick": 9, "input": "east"},
+  {"tick": 10, "input": "south"},
+  {"tick": 11, "input": "south"},
+  {"tick": 12, "input": "east"},
+  {"tick": 13, "input": "south"},
+  {"tick": 14, "input": "use"}
+]

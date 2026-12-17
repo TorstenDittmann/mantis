@@ -43,13 +43,17 @@ public sealed partial class VoxelWorld
 {
     private readonly Dictionary<VoxelChunk, byte[]> _chunks = [];
 
-    public VoxelWorld(float cellSize = 1, int capacity = 256)
+    /// <summary>A positive edit capacity keeps that many changed cells across chunk eviction.</summary>
+    public VoxelWorld(float cellSize = 1, int capacity = 256, int editCapacity = 0)
     {
         if (!float.IsFinite(cellSize) || cellSize <= 0)
             throw new ArgumentOutOfRangeException(nameof(cellSize));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
+        ArgumentOutOfRangeException.ThrowIfNegative(editCapacity);
         CellSize = cellSize;
         Capacity = capacity;
+        EditCapacity = editCapacity;
+        if (editCapacity > 0) _edits = [];
     }
 
     public float CellSize { get; }
@@ -78,12 +82,14 @@ public sealed partial class VoxelWorld
         return new(checked((int)MathF.Floor(p.X)), checked((int)MathF.Floor(p.Y)), checked((int)MathF.Floor(p.Z)));
     }
 
-    /// <summary>Set one cell, creating a resident chunk if needed. Returns false for an unchanged value.</summary>
+    /// <summary>Persistent worlds require a loaded base chunk. Otherwise a solid creates a chunk if needed.</summary>
     public bool Set(int x, int y, int z, byte material)
     {
         var chunk = VoxelChunk.FromCell(x, y, z);
         if (!_chunks.TryGetValue(chunk, out var cells))
         {
+            if (_edits != null)
+                throw new InvalidOperationException("Load the base chunk before editing a persistent voxel world.");
             if (material == 0) return false;
             CheckCapacity();
             _chunks.Add(chunk, cells = new byte[VoxelChunk.Volume]);
@@ -91,6 +97,7 @@ public sealed partial class VoxelWorld
         int offset = VoxelChunk.Index(x, y, z);
         byte previous = cells[offset];
         if (previous == material) return false;
+        if (_edits != null) RecordEdit(chunk, offset, previous, material);
         cells[offset] = material;
         Changed?.Invoke(chunk);
         if (Changed is not null && (previous == 0 || material == 0))
@@ -107,16 +114,24 @@ public sealed partial class VoxelWorld
         return true;
     }
 
-    /// <summary>Copy a complete chunk. Empty chunks remain resident until explicitly unloaded.</summary>
+    /// <summary>Copy a complete base chunk and apply any saved changes. Empty chunks remain resident.</summary>
     public bool Load(VoxelChunk chunk, ReadOnlySpan<byte> cells)
     {
         chunk.Validate();
         if (cells.Length != VoxelChunk.Volume)
             throw new ArgumentException("Expected exactly one chunk of cell data.", nameof(cells));
-        var old = Cells(chunk);
-        if (old.SequenceEqual(cells)) return false;
-        if (old.IsEmpty) CheckCapacity();
+        if (_edits == null && Cells(chunk).SequenceEqual(cells)) return false;
         var next = cells.ToArray();
+        ApplyEdits(chunk, next);
+        return Publish(chunk, next);
+    }
+
+    // Only called with validated, private buffers owned by this world or staged by VoxelStream.
+    internal bool Publish(VoxelChunk chunk, byte[] next)
+    {
+        var old = Cells(chunk);
+        if (old.SequenceEqual(next)) return false;
+        if (old.IsEmpty) CheckCapacity();
         _chunks[chunk] = next;
         Invalidate(chunk, old, next);
         return true;

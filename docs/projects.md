@@ -7,7 +7,7 @@ Install the .NET 10 SDK. Games can live in their own repositories. The Mantis to
 Place the development package in an empty local directory named `packages`. From a working directory outside the Mantis checkout, install the tool and run a new game.
 
 ```sh
-dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-dev.3
+dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-dev.4
 ./tools/mantis new Tidepool
 ./tools/mantis run --project Tidepool --verify --expect-complete
 ./tools/mantis mcp --project Tidepool
@@ -39,7 +39,7 @@ mantis play
 The starter is a small boat rescue. Move next to each duckling and press Space. Use V to change cameras. The reference replay wins at tick 210. Only the last command needs desktop graphics.
 
 - `Game.cs` defines the game. `Harbor.cs` builds its scene. Replace both to create a different game.
-- `Game.csproj` references the C# API and embeds the files in `Assets/`. The generated `Mantis.local.props` points your IDE to the initial SDK. It is ignored by Git. On another machine, use the installed tool or set `MANTIS_ROOT` to a trusted checkout.
+- `Game.csproj` references the C# API and embeds the files in `Assets/`. The generated `Mantis.local.props` points your IDE to the selected SDK. Successful builds with the installed tool refresh unmodified generated hints after an [SDK upgrade](upgrades.md). It is ignored by Git. On another machine, use the installed tool or set `MANTIS_ROOT` to a trusted checkout.
 - `mantis` recognizes Game.csproj in the working directory. From another directory use `mantis run --project /path/to/game`. Paths to replays, recordings and exports are relative to the caller. Use `mantis mcp --project /path/to/game` to opt a specific project into the agent server.
 - Generated entry points for headless, desktop and browser are under `obj/mantis/`. The CLI refreshes these files and builds the relevant host when needed. Edit the game source. Changes to generated host files are overwritten.
 
@@ -105,4 +105,4 @@ python3 tools/stage-web.py artifacts/outpost artifacts/outpost-site
 
 ## Current limits
 
-Visual hosts share a single texture atlas per scene. Check custom .NET dependencies for browser and trimming compatibility. The hosts provide fixed input bindings. Projects that stream voxel chunks must decide when to make a completed window visible and how to retain local edits. The [multiplayer API](network.md) provides authority, input validation and prediction for projects that implement transport and snapshots. See the [roadmap](roadmap.md) for open work on physics, networking and release qualification.
+Visual hosts share a single texture atlas per scene. Check custom .NET dependencies for browser and trimming compatibility. Command games support [remappable bindings](bindings.md). Projects that stream voxel chunks must decide when to make a completed window visible and how to retain local edits. The [multiplayer API](network.md) provides authority, input validation and prediction for projects that implement transport and snapshots. See the [roadmap](roadmap.md) for open work on physics, networking and release qualification.

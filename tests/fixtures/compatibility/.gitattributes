@@ -1,0 +1,2 @@
+# Segment hashes are over the exact bytes produced by the historical writer.
+segments/*.json -text

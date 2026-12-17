@@ -21,7 +21,7 @@ if (world.Raycast(new(-1, .125f, 4.125f), Vector3.UnitX, 2, out var hit))
 }
 ```
 
-`Set` returns true only for an actual change. Placing a solid in a missing chunk creates it. Empty chunks stay resident until `Unload`. `Load(key, data)` copies a complete chunk. `Cells(key)` borrows its read-only storage until the next mutation and returns an empty span for a missing chunk. Loading beyond `Capacity` throws. Missing cells count as air, so games should keep a margin around the player or pause movement while the next window loads.
+`Set` returns true only for an actual change. By default, placing a solid in a missing chunk creates it. [Persistent grids](#keep-edits-across-eviction) require loading the source chunk first. Empty chunks stay resident until `Unload`. `Load(key, data)` copies a complete chunk. `Cells(key)` borrows its read-only storage until the next mutation and returns an empty span for a missing chunk. Loading beyond `Capacity` throws. Missing cells count as air, so games should keep a margin around the player or pause movement while the next window loads.
 
 ## Query the same data
 
@@ -86,7 +86,34 @@ bool applied = stream.TryApply();
 
 `TryApply` publishes the latest successful window once. Call it from the simulation thread, even if I/O completed elsewhere. It returns false for pending, canceled, failed or already consumed requests. If a retained chunk was manually unloaded during the read, request the window again. If a missing chunk was created locally meanwhile, its current contents win. A failed or stale read cannot evict the current window. `Cancel()` discards pending work and `Dispose()` ends the stream.
 
-Resident chunks are bounded by capacity. Budget separately for staged bytes, temporary meshing memory and host GPU buffers. Eviction discards edits. Persist game-owned changes before eviction if they should survive a round trip. For deterministic replays, preload required regions or record when each completed window is applied. I/O completion time alone cannot determine a simulation tick.
+Resident chunks are bounded by capacity. Budget separately for staged bytes, temporary meshing memory and host GPU buffers. For deterministic replays, preload required regions or record when each completed window is applied. I/O completion time alone cannot determine a simulation tick.
+
+## Keep edits across eviction
+
+By default, unloading a chunk discards its edits. Set a positive `editCapacity` to keep changes independently of the resident window. The example removes a block at the edge of a negative chunk, unloads it and restores the change in a new world.
+
+```csharp
+var west = new VoxelChunk(-1, 0, 0);
+var source = new byte[VoxelChunk.Volume];
+source[VoxelChunk.Index(-1, 2, 2)] = 7;
+var map = new VoxelWorld(capacity: 9, editCapacity: 4096);
+map.Load(west, source);
+map.Set(-1, 2, 2, 0);
+map.Unload(west);
+byte[] saved = map.CaptureEdits();
+
+var resumed = new VoxelWorld(capacity: 9, editCapacity: 4096);
+resumed.RestoreEdits(saved);
+resumed.Load(west, source); // The cell is now air. The source still contains 7.
+resumed.Set(-1, 2, 2, 7);   // Returning to the source value releases the edit slot.
+```
+
+- Load the unmodified generator or file data first. With tracking enabled, `Set` on a missing chunk throws. `EditCount` counts distinct changed cells, including air replacements and evicted chunks. Recoloring a changed cell reuses its slot. Exceeding `EditCapacity` throws before modifying the world.
+- `CaptureEdits()` returns a detached, deterministic snapshot. The versioned little-endian format uses 8 header bytes and 14 bytes per change. Entries are ordered by chunk Z, Y, X and then local X-fastest offset. Store the world seed, generator version, cell size, current window and publication tick alongside these bytes. A game can use `Convert.ToBase64String` to store them in a checksummed save slot.
+- `RestoreEdits(bytes)` replaces the entire edit set on the world owner thread. It refreshes affected resident cells and invalidates meshes immediately. It leaves the window in place. A fresh world can restore before requesting any chunks.
+- Each changed cell records its original material. A mismatched source raises `InvalidDataException` during restore for residents or on the next load for absent chunks. `VoxelStream.TryApply()` overlays the latest edits on staged data and checks for conflicts before eviction. A rejected or cancelled request leaves the previous window and its edits intact.
+
+The [district replay test](../tests/Mantis.Tests/VoxelEditTests.cs) runs a 3 × 3 window across eight shifts. It compares a continuous run with one that restores a snapshot after reads finish in reverse order. The test checks the seam with a ray, a swept box and both neighboring meshes, then compares SHA-256 hashes over publication ticks, edits, resident cells and mesh sizes.
 
 ## GPU residency
 

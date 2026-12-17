@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices.JavaScript;
 using Mantis.Game;
+using System.Text.Json.Nodes;
 using MantisProject;
 
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("browser")]
@@ -54,6 +55,30 @@ internal static partial class Program
 
     [JSExport]
     public static bool Commands() => _session.Game is CommandGame;
+
+    [JSExport]
+    public static string CommandOptions()
+    {
+        var game = (CommandGame)_session.Game;
+        var buttons = new JsonObject();
+        foreach (var button in Enum.GetValues<PlayerButtons>()) buttons[button.ToString()] = (int)button;
+        var choices = new JsonArray();
+        foreach (string code in CommandBindings.Codes) choices.Add((JsonNode)code);
+        return new JsonObject
+        {
+            ["storage"] = CommandBindings.StorageKey(game.BindingId),
+            ["defaults"] = game.Bindings.ToJson(),
+            ["buttons"] = buttons,
+            ["choices"] = choices
+        }.ToJsonString();
+    }
+
+    [JSExport]
+    public static string ChangeBindings(string current, string from, string to, bool swap)
+    {
+        var bindings = CommandBindings.Parse(current);
+        return (from.Length == 0 ? bindings : bindings.Remap(from, to, swap)).ToJson();
+    }
 
     [JSExport]
     public static bool SupportsViewSwitch() => _session.Game.SupportsViewSwitch;

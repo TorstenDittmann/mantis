@@ -107,6 +107,10 @@ public readonly record struct PlayerCommand(
 /// <summary>Project game with simultaneous, continuous controls and explicit per-tick button edges.</summary>
 public abstract class CommandGame(int eventCapacity = 32) : Game(eventCapacity)
 {
+    /// <summary>Project defaults for live controls. Replay inputs are already logical commands.</summary>
+    public virtual CommandBindings Bindings => CommandBindings.Default;
+    /// <summary>Stable ID for per-player binding preferences. Override when games share a title.</summary>
+    public virtual string BindingId => Title;
     public abstract Replay<PlayerCommand> CommandReplay { get; }
     protected abstract void OnCommand(PlayerCommand command);
 

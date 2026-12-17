@@ -12,9 +12,9 @@
 - [x] `PLAY-04` Draw a camera-independent HUD and navigate a menu with disabled items and pointer hit testing. [HUD tests](../../tests/Mantis.Tests/HudTests.cs)
 - [x] `PLAY-05` Verify stereo positioning, distance attenuation, bounded voices and mixer controls. [Audio tests](../../tests/Mantis.Tests/SpatialAudioTests.cs)
 - [x] `PLAY-06` Migrate saves, recover a corrupt primary copy and isolate live data from replay. [Save tests](../../tests/Mantis.Tests/SaveTests.cs) and [host restarts](../../tests/profile-smoke.py)
-- [ ] `PLAY-07` Remap keys and controller actions in a project, persist the bindings and handle conflicts. Prove old command recordings still produce the same outcomes.
+- [x] `PLAY-07` Remap keys and controller actions in a project, persist the bindings and handle conflicts. Prove old command recordings still produce the same outcomes. [Binding rules](../bindings.md), [unit tests](../../tests/Mantis.Tests/BindingTests.cs), [native](../../tests/command-native-smoke.py) and [browser](../../tests/command-web-smoke.py) regressions.
 - [ ] `PLAY-08` Exercise pause, restart, text entry, resizing, display scaling and keyboard-only and controller-only menus through both hosts. Test device loss during a held action.
-- [ ] `PLAY-09` Ship an original sample with win, defeat, interruption, resume and a profile upgrade. Verify an agent can replay every outcome without writing a live save.
+- [x] `PLAY-09` Ship an original sample with win, defeat, interruption, resume and a profile upgrade. Verify an agent can replay every outcome without writing a live save. [Starfall](../../samples/Starfall) and [game loop regression](../../tests/game-loop-smoke.py)
 - [ ] `PLAY-10` Record results on physical controllers, sound devices and supported screen sizes and browsers, including blocked pointer capture and audio activation.
 
 ## What to preserve

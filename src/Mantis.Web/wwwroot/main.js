@@ -254,7 +254,7 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls) {
     });
     if (commands) {
         document.body.classList.add('commands');
-        canvas.setAttribute('aria-label', title + '. WASD to move, click to look, Escape to release.');
+        canvas.setAttribute('aria-label', title + '. Click to look, Escape to release. Open Controls for bindings.');
         $('#keys').hidden = $('#step').hidden = false;
         $('#full').title = 'Fullscreen';
     }

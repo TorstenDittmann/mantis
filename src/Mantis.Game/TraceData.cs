@@ -33,12 +33,14 @@ public static class TraceData
 
     public static JsonObject Parse(string trace)
     {
-        if (JsonNode.Parse(trace, documentOptions: new() { AllowDuplicateProperties = false }) is not JsonObject data
-            || data["frames"] is not JsonArray frames || frames.Count is < 1 or > MaxTick + 1
+        if (JsonNode.Parse(trace, documentOptions: new() { AllowDuplicateProperties = false }) is not JsonObject data)
+            throw new InvalidDataException("Expected a recording object.");
+        // Check the format before assuming a future writer still uses today's frame layout.
+        ValidateHeader(data);
+        if (data["frames"] is not JsonArray frames || frames.Count is < 1 or > MaxTick + 1
             || Required<int>(data["tick"], "tick") != frames.Count - 1)
             throw new InvalidDataException($"Expected a complete {Format} or {CommandFormat} recording.");
 
-        ValidateHeader(data);
         for (int tick = 0; tick < frames.Count; tick++)
             ValidateFrame(data, frames[tick], tick);
         return data;
@@ -46,10 +48,14 @@ public static class TraceData
 
     internal static void ValidateHeader(JsonObject data)
     {
-        if (Required<string>(data["format"], "format") is not (Format or CommandFormat)
-            || Required<int>(data["ticksPerSecond"], "ticksPerSecond") != Game.TicksPerSecond
-            || !Guid.TryParseExact(Required<string>(data["runId"], "runId"), "N", out _))
-            throw new InvalidDataException("Invalid trace header.");
+        string format = Required<string>(data["format"], "format");
+        if (format is not (Format or CommandFormat))
+            throw new InvalidDataException($"Unsupported trace format '{format}'. Expected {Format} or {CommandFormat}.");
+        int rate = Required<int>(data["ticksPerSecond"], "ticksPerSecond");
+        if (rate != Game.TicksPerSecond)
+            throw new InvalidDataException($"Unsupported trace tick rate {rate}. Expected {Game.TicksPerSecond}.");
+        if (!Guid.TryParseExact(Required<string>(data["runId"], "runId"), "N", out _))
+            throw new InvalidDataException("Invalid trace runId.");
         Required<int>(data["seed"], "seed");
         Required<string>(data["scenario"], "scenario");
         Required<string>(data["build"], "build");

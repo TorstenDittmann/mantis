@@ -1,0 +1,4 @@
+[
+  {"tick": 1, "input": {"moveX": 0.375, "moveY": -1, "lookX": 0.00012, "lean": -0.34, "held": ["aim"], "pressed": ["fire", "interact"], "released": ["interact"]}},
+  {"tick": 3, "input": {"lookX": 1.5, "lookY": 0.42, "absoluteLook": true, "pressed": ["jump"], "released": ["aim"]}}
+]

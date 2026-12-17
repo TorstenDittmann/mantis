@@ -30,7 +30,7 @@ dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll run --project samples/Outpo
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll inspect outpost-run player --tick 225
 ```
 
-The game uses [editable voxels](docs/voxels.md), [spatial audio](docs/audio.md) and [HUD drawing](docs/ui.md). Projects can also opt into [checkpointed seeking](docs/checkpoints.md) and [versioned saves](docs/saves.md).
+Use [remappable controls](docs/bindings.md) in a local build. The game uses [editable voxels](docs/voxels.md), [spatial audio](docs/audio.md) and [HUD drawing](docs/ui.md). Projects can also opt into [checkpointed seeking](docs/checkpoints.md) and [versioned saves](docs/saves.md).
 
 ![Breakwater, rendered by Mantis on a CPU with SDL_GPU and Mesa Lavapipe](docs/breakwater.png)
 
@@ -154,11 +154,18 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory artifacts/standalone
 
 Serve the entire new directory over HTTP with `.wasm` served as `application/wasm`. The site can live under a subpath. It needs WebAssembly and WebGL 2, and contains no MCP server. Open `/?tick=164&view=2d` to start at the instant before the crossing. Omit the query for live play.
 
+## Test features headlessly
+
+- [Starfall](samples/Starfall) exercises victory, defeat, docking, resume and a saved profile upgrade. Run `python3 tests/game-loop-smoke.py` with the Release CLI.
+- [Relay](samples/Relay) runs a headless authority and two clients on loopback. Run `python3 tests/relay-smoke.py` to restart a client, reject a stale command and compare replay hashes.
+- [Character traversal](docs/physics.md) covers moving platforms, steps, ramps and continuous box contacts. [Voxel persistence](docs/voxels.md#keep-edits-across-eviction) preserves edits outside a bounded streaming window.
+- [Compatibility](docs/compatibility.md), [SDK upgrades](docs/upgrades.md) and [headless edit timings](docs/iteration.md) cover existing games and changes to the toolchain.
+
 ## Continue engine development
 
 Start with [AGENTS.md](AGENTS.md) and the [latest handoff](docs/progress.md). Choose an open task in the [roadmap](docs/roadmap.md). The [maintainer guide](docs/maintainers.md) maps each subsystem to source files, reproduction commands and tests.
 
-[Agent workflow](docs/roadmap/01-agent-workflow.md) · [Playable games](docs/roadmap/02-gameplay.md) · [Worlds and physics](docs/roadmap/03-worlds.md) · [Art and rendering](docs/roadmap/04-assets.md) · [Multiplayer](docs/roadmap/05-networking.md) · [Release checks](docs/roadmap/06-release.md)
+[Agent workflow](docs/roadmap/01-agent-workflow.md) · [Playable games](docs/roadmap/02-gameplay.md) · [Worlds and physics](docs/roadmap/03-worlds.md) · [Art and rendering](docs/roadmap/04-assets.md) · [Multiplayer](docs/roadmap/05-networking.md) · [Release checks](docs/roadmap/06-release.md) · [High-end 3D plan](docs/roadmap.md#high-end-3d)
 
 ## Build with an agent
 

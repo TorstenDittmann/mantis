@@ -45,8 +45,10 @@ public sealed class ProjectGame : CommandGame
             throw new InvalidOperationException("Mouse capture is off.");
         switch (mode)
         {
-            case "controls": Controls(_phase++); break;
-            case "pad": Controller(_phase++); break;
+            case "remapped": Controls(_phase++, true); break;
+            case "controls": Controls(_phase++, false); break;
+            case "rebound-pad": Controller(_phase++, Scancode.J); break;
+            case "pad": Controller(_phase++, Scancode.Space); break;
             case "replay":
                 switch (_phase++)
                 {
@@ -67,13 +69,15 @@ public sealed class ProjectGame : CommandGame
         return _scene;
     }
 
-    private static void Controls(int phase)
+    private static void Controls(int phase, bool remapped)
     {
+        Scancode forward = remapped ? Scancode.I : Scancode.W;
+        Scancode reload = remapped ? Scancode.J : Scancode.R;
         switch (phase)
         {
             case 0:
-                foreach (var key in new[] { Scancode.W, Scancode.Right, Scancode.Q, Scancode.LShift, Scancode.C,
-                         Scancode.LCtrl, Scancode.R, Scancode.F, Scancode.X, Scancode.V, Scancode.Tab, Scancode.Z })
+                foreach (var key in new[] { forward, Scancode.Right, Scancode.Q, Scancode.LShift, Scancode.C,
+                         Scancode.LCtrl, reload, Scancode.F, Scancode.X, Scancode.V, Scancode.Tab, Scancode.Z })
                     Key(key);
                 Key(Scancode.Space);
                 Key(Scancode.Space, false);
@@ -84,7 +88,8 @@ public sealed class ProjectGame : CommandGame
                 break;
             case 1:
                 Key(Scancode.LCtrl, false); // C is still held
-                Key(Scancode.W, false);
+                Key(forward, false);
+                if (remapped) Key(Scancode.W); // The old position must now be inert.
                 break;
             case 2:
                 Send(new() { Type = (uint)EventType.WindowFocusLost });
@@ -95,7 +100,7 @@ public sealed class ProjectGame : CommandGame
         }
     }
 
-    private void Controller(int phase)
+    private void Controller(int phase, Scancode keyboardAlias)
     {
         switch (phase)
         {
@@ -122,12 +127,12 @@ public sealed class ProjectGame : CommandGame
                              GamepadButton.RightShoulder, GamepadButton.LeftStick })
                     SetJoystickVirtualButton(_stick, (int)b, true);
                 break;
-            case 2: Key(Scancode.Space); break;
+            case 2: Key(keyboardAlias); break;
             case 3:
                 CloseJoystick(_stick);
                 DetachVirtualJoystick(_device);
                 break;
-            case 4: Key(Scancode.Space, false); break;
+            case 4: Key(keyboardAlias, false); break;
             case 5: Key(Scancode.Escape); break;
         }
     }

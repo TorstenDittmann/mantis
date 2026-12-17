@@ -71,6 +71,7 @@ def check(project, site, report, base):
         page.set_default_timeout(45000)
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
+        page.on('websocket', lambda ws: errors.append(f'Unexpected game connection {ws.url}'))
         page.add_init_script("""window.played = []
             window.contexts = 0
             window.AudioContext = class extends AudioContext {
@@ -114,11 +115,15 @@ def check(project, site, report, base):
         expect(page.locator('#flat')).to_have_attribute('aria-pressed', 'true')
         expect(page.locator('#tick')).to_have_text('Tick 195')
         assert canvas.screenshot() != scene
+        # Take over and finish after the static files have loaded, with no server available.
+        page.context.set_offline(True)
+        assert page.evaluate('!navigator.onLine')
         page.locator('#switch').click()
         page.keyboard.press('Space')
         expect(page.locator('#mode')).to_have_text('Cleared', timeout=20000)
         assert page.evaluate('contexts === 1 && played.length > 0 && played.every(Boolean)'), 'Missing rescue sound'
 
+        page.context.set_offline(False)
         # Corrupt an idle frame well before the seek. The player must reject it.
         directory = Path(report['directory'])
         recorded = json.loads((directory / report['after']).read_text())
@@ -146,4 +151,4 @@ if __name__ == '__main__':
                 check(project, site, report, f'http://127.0.0.1:{http.server_port}/')
             finally:
                 http.shutdown()
-    print('Passed generated game export, seeded replay, render, takeover and desync checks.')
+    print('Passed generated game export, seeded replay, render, offline takeover and desync checks.')

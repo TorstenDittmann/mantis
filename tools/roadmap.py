@@ -46,7 +46,13 @@ def refresh(root, write=False, check=False):
     table = ["| Area | Verified | Open | First open item |", "| --- | ---: | ---: | --- |"]
     ids = set()
     total = 0
+    areas = set()
     for path in files:
+        prefix = re.match(r"([0-9]{2})-", path.name)
+        if not prefix or int(prefix[1]) in areas:
+            raise ValueError(f"{path.name} needs a unique two-digit area number")
+        area = int(prefix[1])
+        areas.add(area)
         contents = path.read_text(encoding="utf-8")
         title, _, _ = contents.partition("\n")
         if not title.startswith("# ") or not title[2:].strip():
@@ -75,6 +81,12 @@ def refresh(root, write=False, check=False):
         total += done
         next_item = f"`{pending[0]}`" if pending else "—"
         table.append(f"| [{title[2:]}](roadmap/{path.name}) | {done} | {len(pending)} | {next_item} |")
+        if area == 6:
+            release = (total, len(ids) - total)
+            table.append(f"| **Release criteria** | **{release[0]}** | **{release[1]}** | |")
+    if not set(range(1, 12)).issubset(areas) or 0 in areas:
+        raise ValueError("Expected release areas 01–06 and high-end 3D areas 07–11")
+    table.append(f"| **High-end 3D** | **{total - release[0]}** | **{len(ids) - total - release[1]}** | |")
     table.append(f"| **Total** | **{total}** | **{len(ids) - total}** | |")
     updated = before + START + "\n\n" + "\n".join(table) + "\n\n" + END + after
     validate_links(root, index, updated)

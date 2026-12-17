@@ -69,18 +69,18 @@ public sealed partial class ProjectGame
 
     private void Starfield(float w, float h)
     {
-        if (_skySeed != Seed)
+        if (_skySeed != _flightSeed)
         {
-            var rng = new Random(Seed);
+            var rng = new Random(_flightSeed);
             for (int i = 0; i < _stars.Length; i++)
                 _stars[i] = new(rng.NextSingle(), rng.NextSingle(), rng.NextSingle());
-            _skySeed = Seed;
+            _skySeed = _flightSeed;
         }
         Billboard(Sky.Background, 0, 0, .9998f, w, h, Vector4.One);
         foreach (var s in _stars)
         {
             float x = (s.X - .5f) * w;
-            float y = (.5f - (s.Y + Tick * (.00045f + s.Z * s.Z * .003f)) % 1) * h;
+            float y = (.5f - (s.Y + _flightTick * (.00045f + s.Z * s.Z * .003f)) % 1) * h;
             float size = .7f + 1.2f * s.Z;
             Billboard(Sky.Solid, x, y, .998f, size, size + 5 * MathF.Pow(s.Z, 9), Ink(0xb9defe, .21f + .58f * s.Z));
             if (s.Z < .945f) continue;
@@ -105,7 +105,7 @@ public sealed partial class ProjectGame
                 Beam(x, -231 + j * 43, -9, 1.5f, 12, Cyan, lane == _lane ? .24f : .085f);
         }
 
-        float t = Tick * .06f;
+        float t = _flightTick * .06f;
         for (int i = 0; i < _ships.Length; i++)
         {
             ref var ship = ref _ships[i];
@@ -121,25 +121,25 @@ public sealed partial class ProjectGame
             }
             var model = CreateRotationY(MathF.Sin(t + i * .6f) * (boss ? .07f : .18f)) * CreateTranslation(x, y, 0);
             var tint = i >= 7 ? Ink(0xdd85ff) : Vector4.One;
-            Add(boss ? Crown : Raider, model, ship.Flash > Tick ? tint * 1.8f : tint);
+            Add(boss ? Crown : Raider, model, ship.Flash > _flightTick ? tint * 1.8f : tint);
         }
 
-        float phase = (Tick - _pulse) / 41f;
+        float phase = (_flightTick - _pulse) / 41f;
         if (phase < 1) Orbit(_x, _y, 2, phase * 482 + 10, 72, t, Cyan, 1 - phase);
         if (_hull == 0) return;
         for (int side = -1; side <= 1; side += 2)
         {
-            int engine = Tick < _double ? Amber : Cyan;
+            int engine = _wins > 0 || _flightTick < _double ? Amber : Cyan;
             float x = _x + side * 15, y = _y - 26;
             Halo(x, y - 8, -6, 87, 160, engine);
             Halo(x, y - 6, -4, 17, 74 + 11 * MathF.Sin(t * 3), White);
             Beam(x, y - 4, 0, 6, 12, White, .9f);
         }
-        if (_shield > Tick)
-            Orbit(_x, _y, -8, 55, 26, t * .55f, Tick - _hit < 36 ? Pink : Cyan);
+        if (_shield > _flightTick)
+            Orbit(_x, _y, -8, 55, 26, t * .55f, _flightTick - _hit < 36 ? Pink : Cyan);
         Halo(_x, _y, -25, 167, 167, Cyan, .58f);
         Add(Fighter, CreateRotationY(_bank * .047f) * CreateRotationZ(_bank * -.014f) *
-            CreateTranslation(_x, _y, 0), Tick - _hit < 7 ? Ink(Pink) : Vector4.One);
+            CreateTranslation(_x, _y, 0), _flightTick - _hit < 7 ? Ink(Pink) : Vector4.One);
     }
 
     private void Orbit(float x, float y, float z, float r, int n, float angle, int color, float alpha = 1)
@@ -157,14 +157,14 @@ public sealed partial class ProjectGame
         {
             var crown = _ships[0];
             Halo(crown.X, crown.Y, 34, 146, 146, Amber, .54f);
-            Orbit(crown.X, crown.Y, 37, 44, 14, Tick * .009f, Amber);
+            Orbit(crown.X, crown.Y, 37, 44, 14, _flightTick * .009f, Amber);
         }
         foreach (var bolt in _bolts)
         {
             float x = bolt.X, y = bolt.Y;
             if (bolt.Dy > 0)
             {
-                int color = Tick < _double ? Amber : Cyan;
+                int color = _flightTick < _double ? Amber : Cyan;
                 Halo(x, y, 1, 42, 98, color);
                 Beam(x, y, 4, 5, 25, color);
                 Beam(x, y + 1, 5, 2, 18, White);
@@ -180,13 +180,13 @@ public sealed partial class ProjectGame
         foreach (var (x, y) in _shards)
         {
             Halo(x, y, 14, 104, 104, 0x21ffa4);
-            Orbit(x, y, 22, 19, 8, Tick * .064f, 0x54ffb8);
+            Orbit(x, y, 22, 19, 8, _flightTick * .064f, 0x54ffb8);
             Beam(x, y, 23, 18, 5, 0xaaffd9);
             Beam(x, y, 23, 5, 18, 0xaaffd9);
         }
         foreach (var burst in _sparks)
         {
-            float age = (Tick - burst.Born) / 32f;
+            float age = (_flightTick - burst.Born) / 32f;
             int color = burst.Friendly ? Pink : Amber;
             Halo(burst.X, burst.Y, 40, 169, 169, color, 1 - age);
             for (int j = 0; j < 9; j++)
@@ -232,19 +232,31 @@ public sealed partial class ProjectGame
 
         Label("HULL", left + 23, -top + 1, 2, White);
         for (int j = 0; j < Hull; j++)
-            Strip(left + 78 + j * 21, -top + 1, 15, 19, j < _hull ? (Tick - _hit < 25 ? Pink : Cyan) : 0x343451, 1, .23f);
+            Strip(left + 78 + j * 21, -top + 1, 15, 19, j < _hull ? (_flightTick - _hit < 25 ? Pink : Cyan) : 0x343451, 1, .23f);
         Label("PULSE", -left - 158, -top + 1, 2, White);
-        int charge = Math.Min(Cooldown, Tick - _pulse);
+        int charge = Math.Min(Cooldown, _flightTick - _pulse);
         for (int j = 0; j < 12; j++)
             Strip(-left - 107 + j * 9, -top + 1, 6.5f, 17, (j + 1) * Cooldown <= charge * 12 ? Amber : 0x53415a, 1, .21f);
-        if (IsComplete)
+        if (_docked)
+        {
+            Strip(0, 0, w, h, 0x090a24, .71f, depth: .017f);
+            Label("DOCKED", 0, 57, 6, Cyan, .18f);
+            Label(_saved ? "FLIGHT SAVED" : Profile.Enabled ? "SAVE FAILED / KEEP OPEN" : "SESSION ONLY",
+                0, 4, 2.4f, _saved ? White : Amber);
+            Label("SPACE RESUME   /   UP NEW FLIGHT", 0, -51, 2.4f, White);
+        }
+        else if (IsComplete)
         {
             Strip(0, 0, w, h, 0x090a24, .61f, depth: .017f);
             Label(_won ? "SECTOR CLEAR" : "SIGNAL LOST", 0, 18, 6, _won ? Cyan : Pink, .18f);
-            Label($"SCORE {_score:D7}", 0, -37, 2.5f, White);
+            Label($"SCORE {_score:D7}   /   BEST {_best:D7}", 0, -37, 2.5f, White);
+            if (Profile.Enabled && !_saved) Label("SAVE FAILED", 0, -83, 2.2f, Pink);
+            else if (_won) Label(_wins == 1 ? "ACE RANK UNLOCKED" : $"ACE   /   {_wins} WINS", 0, -83, 2.2f, Amber);
         }
         else if (_nextWave != 0) Label("WAVE CLEAR", 0, 35, 4, Cyan, .18f);
-        else if (Tick < _double)
-            Label(Tick - _pickup < 40 ? "POWER UP" : "OVERDRIVE", 0, -top + 1, 2, 0x5cffb6);
+        else if (_flightTick < _double)
+            Label(_flightTick - _pickup < 40 ? "POWER UP" : "OVERDRIVE", 0, -top + 1, 2, 0x5cffb6);
+        else if (_deck == 0)
+            Label("DOWN TO DOCK", 0, -top + 1, 1.8f, 0x9abced);
     }
 }

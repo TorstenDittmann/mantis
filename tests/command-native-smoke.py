@@ -13,7 +13,7 @@ CLI = ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll'
 
 def run(*args, probe=None):
     command = ['dotnet', *args]
-    env = dict(os.environ, MANTIS_ROOT=str(ROOT), XDG_RUNTIME_DIR=str(work))
+    env = dict(os.environ, MANTIS_ROOT=str(ROOT), XDG_RUNTIME_DIR=str(work), XDG_DATA_HOME=str(work / 'data'))
     env.pop('MANTIS_PROBE', None)
     if probe:
         env.update(SDL_VIDEO_DRIVER='x11', SDL_AUDIO_DRIVER='dummy', MANTIS_PROBE=probe)
@@ -37,17 +37,17 @@ def check_controls(rows):
     assert rows[-1] == {}, rows[-1]
 
 
-def check_pad(rows):
+def check_pad(rows, action='jump'):
     active = [row for row in rows if 'moveX' in row]
-    expected = {'jump', 'sprint', 'aim', 'fire', 'pause', 'inventory'}
+    expected = {action, 'sprint', 'aim', 'fire', 'pause', 'inventory'}
     assert len(active) >= 2 and set(active[0]['pressed']) == expected, rows
     for row in active:
         assert math.isclose(row['moveX'], (16384 / 32767 - .18) / .82), row
         assert row['moveY'] == 1 and row['lean'] == 1 and math.isclose(row['lookX'], .05), row
         assert math.isclose(row['lookY'], .05 * (.5 - .18) / .82), row
     assert sum('pressed' in row for row in rows) == 1, rows
-    assert any(row.get('held') == ['jump'] and 'moveX' not in row for row in rows), rows
-    assert [set(row['released']) for row in rows if 'released' in row] == [expected - {'jump'}, {'jump'}], rows
+    assert any(row.get('held') == [action] and 'moveX' not in row for row in rows), rows
+    assert [set(row['released']) for row in rows if 'released' in row] == [expected - {action}, {action}], rows
     assert rows[-1] == {}, rows[-1]
 
 
@@ -89,3 +89,20 @@ with tempfile.TemporaryDirectory(prefix='mantis-command-') as tmp:
         else:
             assert len(rows) >= 12 and all(row == {} for row in rows), rows
         print(f'Passed native command input ({mode})', flush=True)
+
+    # Install keyboard and controller remaps, then launch new processes. The
+    # pre-existing recording includes a logical reload at tick 8.
+    changed = run(host, 'play', *args, '--bind', 'KeyW=KeyI,KeyR=KeyJ',
+                  '--swap', 'PadSouth=PadWest', probe='remapped')
+    check_controls(changed['state']['probe']['samples'][12:])
+    check_pad(run(host, 'play', *args, probe='rebound-pad')['state']['probe']['samples'][12:], 'reload')
+    assert run(host, 'play', *args, probe='replay')['state'] == trace['state']
+    # If one change conflicts, don't persist earlier edits from the same request.
+    rejected = subprocess.run(['dotnet', host, 'play', '--bind', 'KeyJ=KeyH,Space=KeyF'], cwd=work,
+                              env=dict(os.environ, XDG_DATA_HOME=str(work / 'data')),
+                              capture_output=True, text=True, timeout=20)
+    assert rejected.returncode == 2 and 'already controls Interact' in rejected.stderr, rejected
+    check_controls(run(host, 'play', *args, probe='remapped')['state']['probe']['samples'][12:])
+    check_controls(run(host, 'play', *args, '--bind', 'reset', probe='controls')['state']['probe']['samples'][12:])
+    check_pad(run(host, 'play', *args, probe='pad')['state']['probe']['samples'][12:])
+    print('Passed persistent SDL command bindings, conflict rollback and historical replay.')

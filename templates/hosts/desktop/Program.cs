@@ -65,10 +65,12 @@ try
         throw new ArgumentException("--from already supplies the seed.");
     int seed = Number("--seed", 0, int.MinValue, int.MaxValue);
     int tick = Number("--tick", -1, 0, TraceArchive.MaxTick);
+    Mantis.Game.Game game = new ProjectGame();
+    bool commands = mode == "play" && !game.Cinematic && game is CommandGame;
+    string? bind = commands ? Take("--bind") : null, swap = commands ? Take("--swap") : null;
     if (options.Count != 0)
         throw new ArgumentException($"Unsupported option '{options.First().Key}' for {mode}.");
 
-    Mantis.Game.Game game = new ProjectGame();
     if (game.Cinematic) is3D = true;
     if (mode == "play" && !game.Cinematic && from == null && tick < 0 && game is IProfileGame player)
     {
@@ -103,6 +105,8 @@ try
     if (session.Seek(tick) != tick)
         throw new ArgumentException($"Game ended at tick {game.Tick}, before requested tick {tick}.");
 
+    var controls = commands && game is CommandGame project
+        ? new LiveControls(LocalBindings.Load(project, bind, swap)) : null;
     using var host = new SdlHost(width, height, mode != "play", game.Title);
     using var audio = mode == "play" ? new SdlAudio(SoundClip.SampleRate, AudioPlayer.VoiceLimit) : null;
     void Draw(string? png = null) => host.Draw(game.Draw(is3D, (float)width / height, yaw), png);
@@ -153,7 +157,6 @@ try
     {
         var effects = new AudioPlayer(sound.Start, sound.Update);
         var pending = new Queue<GameInput>();
-        var controls = !game.Cinematic && session.Game is CommandGame ? new LiveControls() : null;
         var clock = new FixedClock(ProjectGame.TicksPerSecond);
         var timer = Stopwatch.StartNew();
         var previous = timer.Elapsed;
@@ -292,26 +295,31 @@ internal sealed class LiveControls
     private PlayerButtons _held, _pressed, _released;
     private double _mouseX, _mouseY, _leftX, _leftY, _rightX, _rightY;
 
-    private static PlayerButtons Button(string key) => key switch
+    private readonly Dictionary<string, (string Action, PlayerButtons Button)> _controls;
+    private readonly HashSet<string> _directions = [];
+
+    public LiveControls(CommandBindings bindings)
     {
-        "space" or "pad.South" => PlayerButtons.Jump,
-        "lshift" or "rshift" or "pad.LeftStick" => PlayerButtons.Sprint,
-        "c" or "lctrl" or "rctrl" or "pad.East" => PlayerButtons.Crouch,
-        "z" or "pad.RightStick" => PlayerButtons.Prone,
-        "mouse.right" or "pad.LeftTrigger" => PlayerButtons.Aim,
-        "mouse.left" or "pad.RightTrigger" => PlayerButtons.Fire,
-        "f" or "pad.North" => PlayerButtons.Interact,
-        "r" or "pad.West" => PlayerButtons.Reload,
-        "v" or "pad.DPadUp" => PlayerButtons.Vault,
-        "x" or "pad.DPadDown" => PlayerButtons.Use,
-        "pause" or "pad.Start" => PlayerButtons.Pause,
-        "tab" or "pad.Back" => PlayerButtons.Inventory,
-        _ => PlayerButtons.None
+        _controls = bindings.Map.ToDictionary(entry => SdlName(entry.Key), entry =>
+            (entry.Value, Enum.TryParse<PlayerButtons>(entry.Value, out var button) ? button : PlayerButtons.None));
+    }
+
+    // SDL scancodes and browser physical key names describe the same positions.
+    private static string SdlName(string code) => code switch
+    {
+        "ShiftLeft" => "lshift", "ShiftRight" => "rshift",
+        "ControlLeft" => "lctrl", "ControlRight" => "rctrl",
+        "Mouse0" => "mouse.left", "Mouse2" => "mouse.right",
+        _ when code.StartsWith("Key", StringComparison.Ordinal) => code[3..].ToLowerInvariant(),
+        _ when code.StartsWith("Arrow", StringComparison.Ordinal) => code[5..].ToLowerInvariant(),
+        _ when CommandBindings.IsPad(code) => "pad." + code[3..],
+        _ => code.ToLowerInvariant()
     };
 
     public void Reset()
     {
         _down.Clear();
+        _directions.Clear();
         _held = _pressed = _released = 0;
         _mouseX = _mouseY = _leftX = _leftY = _rightX = _rightY = 0;
     }
@@ -343,8 +351,7 @@ internal sealed class LiveControls
             case "pad.RightX": return (_rightX = Stick(value)) != 0;
             case "pad.RightY": return (_rightY = Stick(value)) != 0;
         }
-        if (Button(key) == 0 && key is not ("w" or "a" or "s" or "d" or "up" or "left" or "down" or "right"
-            or "q" or "e" or "pad.LeftShoulder" or "pad.RightShoulder")) return false;
+        if (!_controls.ContainsKey(key)) return false;
         bool down = value >= .5;
         if (down ? !_down.Add(key) : !_down.Remove(key)) return false;
         ButtonsChanged();
@@ -357,21 +364,27 @@ internal sealed class LiveControls
     private void ButtonsChanged()
     {
         PlayerButtons next = 0;
-        foreach (string key in _down) next |= Button(key);
+        _directions.Clear();
+        foreach (string key in _down)
+        {
+            var (action, button) = _controls[key];
+            if (button == 0) _directions.Add(action);
+            else next |= button;
+        }
         _pressed |= next & ~_held;
         _released |= _held & ~next;
         _held = next;
     }
 
-    private int Axis(string key, string alternate) => _down.Contains(key) || _down.Contains(alternate) ? 1 : 0;
+    private int Axis(string action) => _directions.Contains(action) ? 1 : 0;
 
     public PlayerCommand Consume()
     {
         var command = new PlayerCommand(
-            Math.Clamp(Axis("d", "right") - Axis("a", "left") + _leftX, -1, 1),
-            Math.Clamp(Axis("w", "up") - Axis("s", "down") - _leftY, -1, 1),
+            Math.Clamp(Axis("Right") - Axis("Left") + _leftX, -1, 1),
+            Math.Clamp(Axis("Forward") - Axis("Backward") - _leftY, -1, 1),
             .002 * _mouseX + .05 * _rightX, -.002 * _mouseY - .05 * _rightY,
-            Axis("e", "pad.RightShoulder") - Axis("q", "pad.LeftShoulder"),
+            Axis("LeanRight") - Axis("LeanLeft"),
             _held, _pressed, _released);
         // Continuous input survives all catch-up ticks. Motion and edges don't.
         _mouseX = _mouseY = 0;

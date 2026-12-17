@@ -15,8 +15,8 @@
 - [x] `DEV-07` Run a repeated edit, compile failure, repair and retry sequence over one MCP connection. Preserve the last successful trace and report the broken file and location. [Edit and retry](../../tests/agent-iteration-smoke.py)
 - [x] `DEV-08` On Linux, cancel an in-flight build and race two requests against the same project. Confirm no orphan child process, partial publication or mixed run IDs. [Two-agent test](../../tests/agent-cancel-smoke.py), [queue tests](../../tests/Mantis.Tests/ProjectInboxTests.cs) and [lock tests](../../tests/Mantis.Tests/ProjectLeaseTests.cs)
 - [ ] `DEV-09` Measure cold build, warm edit, asset change and late seek on agreed fixtures. Store comparable baseline data and enforce budgets on a stable runner.
-- [ ] `DEV-10` Exercise the supported historical trace and project formats from checked-in fixtures. Document version negotiation, upgrade and unsupported-version diagnostics.
+- [x] `DEV-10` Exercise the supported historical trace and project formats from checked-in fixtures. Document version negotiation, upgrade and unsupported-version diagnostics. [Compatibility guide](../compatibility.md) and [fixture replay](../../tests/compatibility-smoke.py)
 
 ## Next experiment
 
-Time project creation and first run in an empty directory, then edit the same C# constant as the [edit test](../../tests/agent-iteration-smoke.py). Measure a no-op build separately. Compare changed and cached [asset preparation](../preparation.md) and time a late inspection of the [one-hour archive](../../tests/trace-soak.py). Record machine, SDK, cache state, samples and percentiles. Keep noisy hosted-CI timings informational until a stable runner and budgets are available.
+[The workflow benchmark](../iteration.md) measures first builds and warm edits in Duck Patrol, compares changed and cached asset preparation and inspects a quiet object at tick 215,999. The [budget tests](../../tests/iteration-budget.py) reject mismatched baselines and excessive noise. DEV-09 remains open until a stable runner produces a repeatable baseline and can enforce it. Keep shared CI timings informational.

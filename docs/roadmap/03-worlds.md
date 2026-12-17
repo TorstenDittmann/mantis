@@ -11,11 +11,11 @@
 - [x] `WORLD-03` Bound concurrent reads and reject failed, cancelled and superseded chunk windows. [Stream tests](../../tests/Mantis.Tests/VoxelStreamTests.cs)
 - [x] `WORLD-04` Cache local meshes and cull camera and light passes independently. [Voxel geometry](../../tests/Mantis.Tests/VoxelGeometryTests.cs) and [static batches](../../tests/Mantis.Tests/StaticGeometryTests.cs)
 - [x] `WORLD-05` Reuse stable arrays and release evicted geometry on both rendering backends. [Measured buffer lifecycle](../../tests/geometry-smoke.py)
-- [ ] `WORLD-06` Traverse a generated district with a bounded window, edit a boundary, evict it, then return. Reapply saved changes and verify rays, collision, meshes and a replay hash across the round trip.
-- [ ] `WORLD-07` Add regression scenes for moving platforms, steps, slopes and moving-body contacts. Document contact tolerances and repeat high-speed cases on each supported runtime.
+- [x] `WORLD-06` Traverse a generated district with a bounded window, edit a boundary, evict it, then return. Reapply saved changes and verify rays, collision, meshes and a replay hash across the round trip. [District replay](../../tests/Mantis.Tests/VoxelEditTests.cs)
+- [x] `WORLD-07` Add regression scenes for moving platforms, steps, slopes and moving-body contacts. Document contact tolerances and repeat high-speed cases on each supported runtime. [Contact rules](../physics.md), [C# cases](../../tests/Mantis.Tests/TraversalTests.cs) and [WebAssembly checks](../../tests/physics-web-smoke.py)
 - [ ] `WORLD-08` Select distance-based detail and indoor visibility without dropping visible casters. Compare indoor, doorway and distant views before and after a wall edit.
 - [ ] `WORLD-09` Measure long traversal and repeated edits at fixed quality. Report peak CPU memory, GPU resources, bytes uploaded, load latency and worst stalled frame against explicit budgets.
 
 ## Next experiment
 
-Use [VoxelStream](../../src/Mantis.Core/VoxelStream.cs) with a deterministic source that can finish reads out of order. Record the chosen publication tick. The current loader treats missing chunks as air and eviction discards unsaved edits. Persist deltas outside the resident set. Check edits after a cancelled load as well as a successful one.
+Use the [district replay](../../tests/Mantis.Tests/VoxelEditTests.cs) to move through a closed room, a door and a distant exterior. Record visibility for the camera and light before and after removing the wall. Keep editable geometry separate from any coarse representation. The loader treats missing chunks as air and retains edits only when [sparse persistence](../voxels.md#keep-edits-across-eviction) is enabled.

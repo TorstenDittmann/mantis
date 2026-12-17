@@ -11,14 +11,13 @@ internal sealed class GameProject
 {
     private readonly string _path;
     private readonly string _root;
+    private readonly bool _installed;
 
-    private GameProject(string path)
+    private GameProject(string path, string source)
     {
-        _path = Path.GetFullPath(path);
-        if (!File.Exists(Path.Combine(_path, "Game.csproj")))
-            throw new ArgumentException($"Expected Game.csproj in '{_path}'.");
-        string source = FindEngine(_path);
-        _root = source == InstalledSdk.Source ? InstalledSdk.Prepare(_path) : source;
+        _path = path;
+        _installed = source == InstalledSdk.Source;
+        _root = _installed ? InstalledSdk.Prepare(path) : source;
     }
 
     private static string FindEngine(string path)
@@ -71,8 +70,7 @@ internal sealed class GameProject
             File.Copy(Path.Combine(source, "README.md"), Path.Combine(stage, "README.md"));
             if (root == InstalledSdk.Source)
                 root = Path.Combine(dir.FullName, Path.GetRelativePath(stage, InstalledSdk.Prepare(stage)));
-            new XElement("Project", new XElement("PropertyGroup", new XElement("MantisRoot", root)))
-                .Save(Path.Combine(stage, "Mantis.local.props"));
+            InstalledSdk.Hint(root).Save(Path.Combine(stage, "Mantis.local.props"));
             Directory.Move(stage, dir.FullName);
         }
         finally
@@ -102,13 +100,17 @@ internal sealed class GameProject
         if (args is ["prepare", .. var prepare])
             return AssetPrep.Execute(path ?? throw new ArgumentException("Expected prepare --project DIR."), prepare, output, token);
         if (path == null) return null;
-        var project = new GameProject(path);
+        path = Path.GetFullPath(path);
+        if (!File.Exists(Path.Combine(path, "Game.csproj")))
+            throw new ArgumentException($"Expected Game.csproj in '{path}'.");
+        string source = FindEngine(path);
         if (args is ["mcp"])
-            return AgentServer.Serve(Console.In, output, error, project._path, project: true);
+            return AgentServer.Serve(Console.In, output, error, path, project: true);
 
-        // Keep builds and their consumers together. Do not hold a project lock
+        // Keep SDK staging, builds and their consumers together. Do not hold a project lock
         // while waiting on stdin or reading an immutable recording.
-        using var lease = ProjectLease.Acquire(project._path, token);
+        using var lease = ProjectLease.Acquire(path, token);
+        var project = new GameProject(path, source);
         if (args is ["export", "web" or "desktop", "--out", var destination])
         {
             int status = project.Invoke("headless", ["check"], TextWriter.Null, error, token);
@@ -128,7 +130,9 @@ internal sealed class GameProject
     // native and WebAssembly dependencies. Stable paths allow incremental builds.
     private string Prepare(string target)
     {
-        string folder = Path.Combine(_path, "obj", "mantis", target);
+        // An installed tool must never satisfy --no-build with an older SDK's host.
+        string name = _installed ? $"{target}-{Path.GetFileName(_root)}" : target;
+        string folder = Path.Combine(_path, "obj", "mantis", name);
         Directory.CreateDirectory(folder);
         string? project = null;
         foreach (string file in Directory.GetFiles(Path.Combine(_root, "templates", "hosts", target)))
@@ -147,7 +151,11 @@ internal sealed class GameProject
         string project = Prepare(target);
         int skip = Array.IndexOf(args, "--no-build");
         if (skip >= 0) args = [.. args[..skip], .. args[(skip + 1)..]];
-        else Hosts.Dotnet(["build", project, "-c", "Release", "--nologo", "-v:q", $"-p:MantisRoot={_root}"], token: token);
+        else
+        {
+            Hosts.Dotnet(["build", project, "-c", "Release", "--nologo", "-v:q", $"-p:MantisRoot={_root}"], token: token);
+            if (_installed) InstalledSdk.RefreshHint(_path, _root);
+        }
         token.ThrowIfCancellationRequested();
         string dll = Path.Combine(Path.GetDirectoryName(project)!, "bin", "Release", "net10.0",
             Path.GetFileNameWithoutExtension(project) + ".dll");

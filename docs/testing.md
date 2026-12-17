@@ -13,6 +13,19 @@ dotnet test -c Release --no-build
 
 The unit suite compares the locked-gate replay against an independent expected state at every tick. It exercises presentation clocks at 24, 30, 60, 90, 144 and 240 Hz, delayed opening, takeover, reset, invalid recordings, trace validation, MCP, immutable reviews and local geometry updates. The desktop and browser share the verification code in [GateTrace](../samples/Mantis.LockedGate/GateTrace.cs). It checks every recorded input, resulting state and ordered event before seeking. Comparisons can still inspect two historical recordings even when the current game no longer reproduces one.
 
+### Additional headless checks
+
+Run the following from a Release build. The historical projects compile in temporary directories. Relay starts short-lived processes on loopback. The game-loop test isolates live saves from the MCP session.
+
+```sh
+python3 tests/compatibility-smoke.py
+python3 tests/relay-smoke.py
+python3 tests/game-loop-smoke.py
+python3 -B tests/iteration-budget.py
+```
+
+Read the [compatibility contracts](compatibility.md), [authority and prediction guide](network.md) and [Starfall replay instructions](../samples/Starfall). The [physics suite](physics.md) also runs against the .NET desktop runtimes in the unit test matrix.
+
 ## Installed SDK
 
 ```sh
@@ -20,7 +33,7 @@ dotnet pack src/Mantis.Cli -c Release --no-build -o artifacts/packages
 python3 tests/sdk-smoke.py artifacts/packages --desktop --web
 ```
 
-The test installs the tool from an isolated local feed, removes the feed, creates and edits a game in a fresh directory, and checks which engine the game restored. The export flags also check entry points and license files. Omit both flags for the headless workflow.
+The test installs the tool from an isolated local feed, removes the feed, creates and edits a game in a fresh directory, and checks which engine the game restored. The export flags also check entry points and license files. Omit both flags for the headless workflow. To exercise an older package and interrupted build on Linux, follow the [upgrade procedure](upgrades.md) and run `python3 tests/sdk-upgrade.py artifacts/packages` from a Git clone that includes the previous revision.
 
 ## Independent games
 
@@ -65,19 +78,24 @@ python3 tests/command-web-smoke.py artifacts/outpost-site
 python3 tests/profile-smoke.py
 python3 tests/geometry-smoke.py
 python3 tests/pelagic-smoke.py
+python3 tests/physics-web-smoke.py
 ```
 
 The Pelagic test verifies a 1,440-tick loop and compares three poses rendered in software Vulkan and WebGL. It checks a rewind and a cold capture to detect stale vertices. Use the [animation guide](animation.md) to reproduce individual poses.
 
 The first script runs the real MCP process. It creates a pair of traces, checks a pinned report with no web build, takes native captures and exports the playable room. A temporary loopback server serves the agent artifacts from a subpath. Chromium uses software WebGL to inspect tick 165, change camera, take over, reach the exit, play the standalone build and restart. The generated report lives in `artifacts/agent/reviews/locked-gate`. The smoke test updates the stable index and keeps prior pinned pages. A missing renderer or browser fails the check.
 
-The second script launches an MCP server bound to a generated game, exports it, checks both WebGL cameras, tests sound and takes over a verified replay in Chromium. It corrupts a previous idle tick to confirm the browser rejects incorrect replay data.
+The second script launches an MCP server bound to a generated game, exports it, checks both WebGL cameras, tests sound and takes over a verified replay in Chromium with the browser offline after loading. It corrupts a previous idle tick to confirm the browser rejects incorrect replay data.
 
 The Outpost checks compare command traces, test takeover and exercise keyboard, mouse and virtual or simulated controller input. The profile and geometry tests use both native and web hosts. They test backup recovery after a corrupt save and buffer retirement after geometry changes.
 
 ## Performance
 
 Use Release mode. The [CLI setup](../README.md#use-the-cli) defines the `mantis` shell function used below.
+
+### Editing games
+
+Use [the iteration benchmark](iteration.md) to measure project creation, the first build, a no-op rebuild, a warm C# edit, asset preparation and inspection late in an hour-long recording. Compare runner-compatible reports independently of the simulation timings below.
 
 ### Simulation
 

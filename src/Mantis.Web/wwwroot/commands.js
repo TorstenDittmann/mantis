@@ -1,37 +1,31 @@
-// Bit assignments match Mantis.Game.PlayerButtons. Bindings are physical codes,
-// so the same key positions work with non-US layouts.
-const buttons = {
-    Space: 1, ShiftLeft: 2, ShiftRight: 2, KeyC: 4, ControlLeft: 4, ControlRight: 4,
-    KeyZ: 8, Mouse2: 16, Mouse0: 32, KeyF: 64, KeyR: 128, KeyV: 256, KeyX: 512,
-    Pause: 1024, Tab: 2048
-};
-const movement = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ', 'KeyE',
-    'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
-const direction = { north: 'KeyW', south: 'KeyS', west: 'KeyA', east: 'KeyD' };
-// Standard gamepad order. The two shoulder buttons contribute to lean.
-const padKeys = ['Space', 'KeyC', 'KeyR', 'KeyF', null, null, 'Mouse2', 'Mouse0',
-    'Tab', 'Pause', 'ShiftLeft', 'KeyZ', 'KeyV', 'KeyX'];
+// Standard gamepad order. Codes identify positions, independent of printed labels.
+const padKeys = ['PadSouth', 'PadEast', 'PadWest', 'PadNorth', 'PadLeftShoulder', 'PadRightShoulder',
+    'PadLeftTrigger', 'PadRightTrigger', 'PadBack', 'PadStart', 'PadLeftStick', 'PadRightStick',
+    'PadDPadUp', 'PadDPadDown', 'PadDPadLeft', 'PadDPadRight'];
+const direction = { north: 'Forward', south: 'Backward', west: 'Left', east: 'Right' };
 const clamp = v => Math.max(-1, Math.min(1, v));
 const stick = v => clamp(Math.sign(v) * Math.max(0, Math.abs(v) - .18) / .82);
 
 export function bindCommands(canvas, game, host) {
-    const keys = new Set(), touches = new Map(), down = new Set();
+    const keys = new Set(), touches = new Map(), padDown = new Set(), down = new Set();
+    const { buttons, current, render } = settings(game);
     const hint = document.querySelector('#look-hint');
     const help = document.querySelector('#bindings');
     let gamepads = !!navigator.getGamepads;
     let held = 0, pressed = 0, released = 0;
     let mouseX = 0, mouseY = 0, drag = null;
-    let padBits = 0, x = 0, y = 0, yaw = 0, pitch = 0, lean = 0;
+    let x = 0, y = 0, yaw = 0, pitch = 0;
     let focused = document.hasFocus(), requesting = false, resume = false;
 
     // Merge sources before detecting edges. Releasing one of two bindings for
     // crouch must not release the logical button while the other is still down.
     function merge() {
         down.clear();
-        for (const code of keys) down.add(code);
-        for (const code of touches.values()) down.add(code);
-        let next = padBits;
-        for (const code of down) next |= buttons[code] ?? 0;
+        for (const code of keys) down.add(current[code]);
+        for (const code of padDown) down.add(current[code]);
+        for (const action of touches.values()) down.add(action);
+        let next = 0;
+        for (const action of down) next |= buttons[action] ?? 0;
         pressed |= next & ~held;
         released |= held & ~next;
         held = next;
@@ -41,7 +35,8 @@ export function bindCommands(canvas, game, host) {
         keys.clear();
         touches.clear();
         drag = null;
-        mouseX = mouseY = padBits = x = y = yaw = pitch = lean = 0;
+        padDown.clear();
+        mouseX = mouseY = x = y = yaw = pitch = 0;
         merge();
         pressed = 0;
         if (reset) released = 0;
@@ -55,26 +50,25 @@ export function bindCommands(canvas, game, host) {
             try { pad = navigator.getGamepads().find(p => p?.connected && p.mapping === 'standard'); }
             catch { gamepads = false; }
         }
-        if (!pad && !(padBits || x || y || yaw || pitch || lean)) return;
+        if (!pad && !(padDown.size || x || y || yaw || pitch)) return;
         const axis = i => stick(pad?.axes[i] ?? 0);
         const active = i => (pad?.buttons[i]?.value ?? 0) >= .5;
         x = axis(0);
         y = -axis(1);
         yaw = .05 * axis(2);
         pitch = -.05 * axis(3);
-        lean = Number(active(5)) - Number(active(4));
-        padBits = 0;
+        padDown.clear();
         for (let i = 0; i < padKeys.length; i++)
-            if (padKeys[i] && active(i)) padBits |= buttons[padKeys[i]];
+            if (active(i) && current[padKeys[i]]) padDown.add(padKeys[i]);
         merge();
     }
 
-    const key = (a, b) => Number(down.has(a) || down.has(b));
+    const key = action => Number(down.has(action));
     function advance(ticks) {
         const tick = game.AdvanceCommands(ticks,
-            clamp(x + key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft')),
-            clamp(y + key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown')),
-            clamp(lean + key('KeyE') - key('KeyQ')),
+            clamp(x + key('Right') - key('Left')),
+            clamp(y + key('Forward') - key('Backward')),
+            key('LeanRight') - key('LeanLeft'),
             mouseX, mouseY, yaw, pitch, held, pressed, released);
         pressed = released = mouseX = mouseY = 0;
         return tick;
@@ -92,7 +86,7 @@ export function bindCommands(canvas, game, host) {
         if (e.target.closest('button') && code === 'Space') return;
         if (e.target.matches('input') && code.startsWith('Arrow')) return;
         if (code === 'Tab' && e.target !== canvas) return;
-        if (code in buttons || movement.has(code)) {
+        if (current[code]) {
             if (!e.repeat && host.activate()) {
                 keys.add(code);
                 merge();
@@ -132,7 +126,7 @@ export function bindCommands(canvas, game, host) {
     canvas.onmousedown = e => {
         if ((e.button !== 0 && e.button !== 2) || !host.activate()) return;
         e.preventDefault();
-        keys.add('Mouse' + e.button);
+        if (current['Mouse' + e.button]) keys.add('Mouse' + e.button);
         merge();
         if (locked() || requesting) return;
         if (!canvas.requestPointerLock) return denied();
@@ -142,7 +136,8 @@ export function bindCommands(canvas, game, host) {
     };
     window.addEventListener('mouseup', e => { if (keys.delete('Mouse' + e.button)) merge(); });
     window.addEventListener('mousemove', e => {
-        if (locked() || keys.has('Mouse0') || keys.has('Mouse2')) look(e.movementX, e.movementY);
+        if (locked() || ((e.buttons & 3) && e.target === canvas) || keys.has('Mouse0') || keys.has('Mouse2'))
+            look(e.movementX, e.movementY);
     });
 
     // Touch look is independent of the held movement pad and action buttons.
@@ -172,8 +167,108 @@ export function bindCommands(canvas, game, host) {
     document.querySelector('#keys').onclick = () => {
         resume = host.playing();
         if (resume) host.pause();
+        clear();
+        render();
         help.showModal();
     };
     help.onclose = () => { if (resume) host.pause(); };
     return { clear, poll, advance };
+}
+
+function settings(game) {
+    const { storage, defaults, choices, buttons } = JSON.parse(game.CommandOptions());
+    const get = id => document.getElementById(id);
+    const list = get('binding-list'), message = get('binding-message');
+    const current = Object.create(null);
+    const isPad = code => code.startsWith('Pad');
+    const names = {
+        ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
+        ControlLeft: 'L Ctrl', ControlRight: 'R Ctrl', ShiftLeft: 'L Shift', ShiftRight: 'R Shift',
+        Mouse0: 'L click', Mouse2: 'R click', PadSouth: 'South / A', PadEast: 'East / B',
+        PadWest: 'West / X', PadNorth: 'North / Y', PadLeftShoulder: 'LB', PadRightShoulder: 'RB',
+        PadLeftTrigger: 'LT', PadRightTrigger: 'RT'
+    };
+    const label = code => names[code] ?? code.replace(/^(Pad|Key)/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
+    let controller = false, saved = defaults;
+
+    function status(text, pending = false) {
+        message.textContent = text || 'Scroll for more actions.';
+        get('swap').hidden = get('cancel-swap').hidden = !pending;
+        get('reset-bindings').hidden = pending;
+    }
+
+    function apply(data) {
+        saved = data;
+        for (const code in current) delete current[code];
+        Object.assign(current, JSON.parse(data));
+        const key = action => label(Object.keys(current).find(code => !isPad(code) && current[code] === action));
+        get('jump-key').textContent = key('Jump');
+        get('interact-key').textContent = key('Interact');
+        if (get('bindings').open) render();
+    }
+
+    function commit(data) {
+        apply(data);
+        try {
+            if (data === defaults) localStorage.removeItem(storage);
+            else localStorage.setItem(storage, data);
+            status(data === defaults ? 'Project controls restored.' : 'Saved on this device.');
+        } catch { status('Storage unavailable. Changes apply to this session only.'); }
+    }
+
+    function edit(select, from) {
+        const to = select.value;
+        if (from === to) return;
+        select.value = from;
+        const change = swap => {
+            commit(game.ChangeBindings(saved, from, to, swap));
+            list.querySelector('[data-control="' + to + '"]').focus();
+        };
+        if (!current[to]) return change(false);
+        status(label(to) + ' controls ' + label(current[to]) + '. Swap with ' + label(from) + '?', true);
+        get('swap').onclick = () => change(true);
+        get('cancel-swap').onclick = () => { status(''); select.focus(); };
+        get('swap').focus();
+    }
+
+    function render() {
+        get('keyboard').setAttribute('aria-pressed', !controller);
+        get('controller-tab').setAttribute('aria-pressed', controller);
+        list.replaceChildren();
+        const rows = new Map();
+        for (const [code, action] of Object.entries(current)) {
+            if (isPad(code) !== controller) continue;
+            if (!rows.has(action)) {
+                const row = document.createElement('div');
+                const name = document.createElement('span');
+                name.textContent = label(action);
+                row.append(name);
+                list.append(row);
+                rows.set(action, row);
+            }
+            const row = rows.get(action);
+            const select = document.createElement('select');
+            select.dataset.control = code;
+            select.setAttribute('aria-label', label(action) + ' binding ' + row.childElementCount);
+            for (const choice of choices)
+                if (isPad(choice) === controller) select.add(new Option(label(choice), choice));
+            select.value = code;
+            select.onchange = () => edit(select, code);
+            row.append(select);
+        }
+    }
+
+    get('keyboard').onclick = () => { controller = false; status(''); render(); };
+    get('controller-tab').onclick = () => { controller = true; status(''); render(); };
+    get('reset-bindings').onclick = () => commit(defaults);
+    get('bindings').addEventListener('close', () => status(''));
+    status('');
+    try {
+        const data = localStorage.getItem(storage);
+        apply(data === null ? defaults : game.ChangeBindings(data, '', '', false));
+    } catch {
+        apply(defaults);
+        status('Could not read saved controls. Using project defaults.');
+    }
+    return { current, buttons, render };
 }

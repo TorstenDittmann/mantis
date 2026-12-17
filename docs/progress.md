@@ -6,7 +6,7 @@ The checklists track current status. This log preserves what was verified at eac
 
 ## Current handoff
 
-**Next suggested task — DEV-09.** Measure the edit loop, starting with cold project builds and warm C# edits. Separate those measurements from simulation time. The [agent workflow checklist](roadmap/01-agent-workflow.md) defines the expected evidence. Independent options include the [world round trip](roadmap/03-worlds.md) and [separate multiplayer processes](roadmap/05-networking.md).
+**Next suggested task — ART-07.** Record render quality settings, CPU submission time and available GPU timings on the same scene in SDL and WebGL. Keep unavailable metrics explicit. See the [graphics checklist](roadmap/04-assets.md). Independent work can continue on [indoor visibility](roadmap/03-worlds.md) and [transport security](roadmap/05-networking.md).
 
 **Release status.** Development builds only. Hardware qualification, compatibility and candidate release evidence remain open. Keep all validation in Mantis. No external game migration is in progress.
 
@@ -14,7 +14,20 @@ The checklists track current status. This log preserves what was verified at eac
 
 The [high-end 3D plan](roadmap.md#high-end-3d) adds 75 open checks across five tracks. Release criteria remain in checklists 01–06. Start the graphics work with the [courtyard doorway](roadmap/11-showcases.md#the-courtyard) and capture one material under two sun directions for `GFX-02`. All quality targets await hardware measurements. The roadmap totals and local links passed `python3 tools/roadmap.py --check`.
 
+## Development SDK 0.4.0-dev.4
+
+The local Release build and all 286 tests passed. The new controller regressions used virtual devices. Qualification on physical hardware remains open.
+
+- **DEV-09 and DEV-10.** [Historical fixtures](compatibility.md) cover the original gate, both project input formats, segment archives, MCP negotiation and unsupported-version diagnostics. `python3 tests/compatibility-smoke.py` rebuilt old game sources unchanged. The [edit-loop benchmark](iteration.md) validates each timed result. A dedicated repeatable performance baseline remains open.
+- **PLAY-07 and PLAY-09.** [Remapping](bindings.md) covers conflicting assignments, persistent changes and resets. Native and browser command tests replayed the same original trace. `python3 tests/game-loop-smoke.py` verified Starfall victory at 1290, defeat at 1834 and resumed victory at 1350, plus a cold profile upgrade without modifying live saves.
+- **WORLD-06 and WORLD-07.** The [district traversal](../tests/Mantis.Tests/VoxelEditTests.cs) restored boundary edits and reproduced the same hash with reversed load order. [Contact tests](physics.md#verify-a-change) cover stairs, moving boxes, elevator reversals, ramp boundaries and headroom. The Chromium export matched the CPU recording on all 61 snapshots.
+- **NET-05.** `python3 tests/relay-smoke.py` restarted one client, rejected an old command and matched the final hash in both clients, the authority, a C# replay and an independent Python implementation. [Relay](../samples/Relay) remains local to the machine.
+- **NET-07.** The [50-minute stress test](../tests/Mantis.Tests/NetworkSoakTests.cs) survived 17 rejoins and over a million rejected commands. Both queues drained and replay matched the authority. `python3 tests/project-web-smoke.py` loaded the static export, switched Chromium offline and finished a recorded rescue under live control without a multiplayer server.
+- **REL-05.** `python3 tests/sdk-upgrade.py artifacts/packages` upgraded a Linux game from 0.4.0-dev.1. A forced first-build interruption preserved the prior SDK hint. The next run refused a stale host, repaired a damaged generated file, and matched all 211 frames. The [upgrade guide](upgrades.md) covers replay comparison and recovery.
+
 ## Project coordination in 0.4.0-dev.3
+
+[e12aeb1](https://github.com/TorstenDittmann/mantis/commit/e12aeb163ca4106daeab462c42e41e2e1a4af220) · [Headless and packaging](https://github.com/TorstenDittmann/mantis/actions/runs/50098871294) · [Rendering](https://github.com/TorstenDittmann/mantis/actions/runs/50098871210) · All five jobs passed.
 
 **DEV-08.** Project MCP sessions accept [cancellation notifications](agents.md#cancel-a-project-build). Builds for the same game now share a lock. Each run has its own staging directory. On Linux, `python3 tests/agent-cancel-smoke.py` cancelled a real compile, checked the process group for surviving workers and verified that the previous recording stayed intact. Two agents then completed 211-frame traces for seeds 31 and 47 with no mixed frames or partial files. All 254 Release tests passed locally. The child-process probe uses Linux `/proc`. Native hosts already running may finish after cancellation.
 

@@ -106,10 +106,15 @@ public sealed class VoxelStream : IDisposable
         foreach (var (chunk, data) in window)
             if (data is null && !_world.Contains(chunk)) return false;
 
+        // Reads stage private base bytes only. Apply the latest edits on the owner thread,
+        // validating the entire window before an incompatible source can evict any residents.
+        if (_world.EditCount != 0)
+            foreach (var (chunk, data) in window)
+                if (data is not null && !_world.Contains(chunk)) _world.ApplyEdits(chunk, data);
         foreach (var chunk in _world.Chunks.Where(k => !window.ContainsKey(k)).ToArray())
             _world.Unload(chunk);
         foreach (var (chunk, data) in window)
-            if (data is not null && !_world.Contains(chunk)) _world.Load(chunk, data);
+            if (data is not null && !_world.Contains(chunk)) _world.Publish(chunk, data);
         return true;
     }
 

@@ -170,7 +170,8 @@ body:not(.commands) .command-only, .commands .simple { display: none; }
 .commands .hints { gap: 10px 18px; }
 #look-hint { color: var(--gold); }
 #bindings {
-    width: min(390px, 94vw);
+    width: min(510px, 94vw);
+    max-height: 93dvh;
     padding: 20px;
     color: var(--cream);
     border: 1px solid var(--edge);
@@ -181,10 +182,39 @@ body:not(.commands) .command-only, .commands .simple { display: none; }
 #bindings form { display: flex; justify-content: space-between; align-items: center; }
 #bindings h2 { margin: 0; font-size: 20px; }
 #bindings button { color: var(--mint); border-color: var(--edge); }
-#bindings dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; font-size: 14px; }
-#bindings dt, #bindings p { color: var(--muted); }
-#bindings dd { margin: 0; text-align: right; }
-#bindings p { margin: 0; font-size: 13px; border-top: 1px solid var(--edge); padding-top: 12px; }
+#bindings .devices, #edit-binding, #binding-list > div { display: flex; align-items: center; gap: 6px; }
+#bindings .devices { margin: 12px 0; }
+#bindings .devices button { flex: 1 0 auto; color: var(--muted); }
+#bindings .devices [aria-pressed=true] { background: #63f5cd20; color: var(--mint); }
+#binding-list {
+    max-height: 44dvh;
+    max-height: calc(round(down, 44dvh, 43px) + 4px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 2px;
+}
+#binding-list > div { min-height: 43px; font-size: 14px; border-bottom: 1px solid var(--edge); }
+#binding-list span, #binding-message { flex: 1; }
+#binding-list select {
+    background: #1c2546;
+    color: var(--cream);
+    font: inherit;
+    border: 1px solid var(--edge);
+    border-radius: 6px;
+    padding: 5px;
+    width: 102px;
+    max-width: 24%;
+}
+#binding-list select:only-of-type { width: 144px; max-width: 49%; }
+#edit-binding { margin: 12px 0; color: var(--gold); }
+#binding-message, #bindings p { font-size: 13px; }
+#bindings p { color: var(--muted); margin: 0; border-top: 1px solid var(--edge); padding-top: 12px; }
+@media (max-width: 440px) {
+    #bindings { padding: 12px; }
+    #bindings button { font-size: 13px; padding: 0 6px; }
+    #binding-list > div { font-size: 12px; gap: 3px; }
+    #binding-list select { padding: 5px 0; max-width: 25%; }
+}
 @media (pointer: coarse), (max-width: 640px) {
     .live .touch { display: flex; justify-content: space-between; width: min(100%, 500px); }
     .touch [data-input=use] { max-width: 48%; overflow-wrap: anywhere; min-width: auto; height: 48px; }
@@ -193,7 +223,7 @@ body:not(.commands) .command-only, .commands .simple { display: none; }
     .commands .touch button { touch-action: none; background: #252d52; }
     .actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px; }
     .actions button { padding: 0 7px; height: 44px; font-size: 13px; }
-    .commands .touch [data-command=KeyF] { background: var(--gold); color: var(--ink); }
+    .commands .touch [data-command=Interact] { background: var(--gold); color: var(--ink); }
     [data-input=north] { grid-column: 2; }
     [data-input=west] { grid-column: 1; }
     [data-input=west] svg { transform: rotate(-90deg); }

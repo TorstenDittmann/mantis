@@ -8,24 +8,26 @@
 
 Read the [latest handoff](progress.md), choose a checklist below and follow the [maintainer guide](maintainers.md). The first open item in each checklist is a suggested next step. Parallel work is possible across areas. The counts describe checks of different sizes, so they cannot estimate release dates or percent readiness.
 
-The first six checklists (01–06) define the release criteria. The next five (07–11) track high-end 3D development independently. The total includes both scopes.
+The first six checklists (01–06) define the release criteria. The next five (07–11) track high-end 3D development independently. The table reports the two subtotals separately and includes both in the final total.
 
 <!-- progress:start -->
 
 | Area | Verified | Open | First open item |
 | --- | ---: | ---: | --- |
-| [Agent workflow and replay](roadmap/01-agent-workflow.md) | 8 | 2 | `DEV-09` |
-| [Playable games and input](roadmap/02-gameplay.md) | 6 | 4 | `PLAY-07` |
-| [Worlds and physics](roadmap/03-worlds.md) | 5 | 4 | `WORLD-06` |
+| [Agent workflow and replay](roadmap/01-agent-workflow.md) | 9 | 1 | `DEV-09` |
+| [Playable games and input](roadmap/02-gameplay.md) | 8 | 2 | `PLAY-08` |
+| [Worlds and physics](roadmap/03-worlds.md) | 7 | 2 | `WORLD-08` |
 | [Assets, animation and rendering](roadmap/04-assets.md) | 6 | 2 | `ART-07` |
-| [Multiplayer](roadmap/05-networking.md) | 4 | 3 | `NET-05` |
-| [Release qualification](roadmap/06-release.md) | 4 | 4 | `REL-05` |
+| [Multiplayer](roadmap/05-networking.md) | 6 | 1 | `NET-06` |
+| [Release qualification](roadmap/06-release.md) | 5 | 3 | `REL-06` |
+| **Release criteria** | **41** | **11** | |
 | [High-end 3D rendering](roadmap/07-rendering.md) | 0 | 24 | `GFX-01` |
 | [3D asset production and agent tools](roadmap/08-production.md) | 0 | 13 | `PROD-01` |
 | [Environments and visual effects](roadmap/09-environments.md) | 0 | 12 | `ENV-01` |
 | [Characters, physics and gameplay systems](roadmap/10-characters.md) | 0 | 19 | `ANIM-01` |
 | [Playable 3D showcases](roadmap/11-showcases.md) | 0 | 7 | `SHOW-01` |
-| **Total** | **33** | **94** | |
+| **High-end 3D** | **0** | **75** | |
+| **Total** | **41** | **86** | |
 
 <!-- progress:end -->
 
@@ -55,7 +57,7 @@ Keep CPU-only simulation independent of all three profiles. A browser preview ca
 
 ## How to update a checklist
 
-Keep the checklists as the source of truth. For example, the agent workflow file contains entries in this form.
+Keep the checklists as the source of truth. Give each area file a unique two-digit number followed by a hyphen. For example, the agent workflow file contains entries in this form.
 
 ```md
 - [x] `DEV-07` Recover from a compiler error in one MCP session. [Regression](../../tests/agent-iteration-smoke.py)

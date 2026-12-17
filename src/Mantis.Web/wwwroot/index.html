@@ -57,8 +57,8 @@
       <span class="simple"><kbd>Space</kbd><span id="action"></span></span>
       <span class="simple"><kbd>V</kbd> Switch view</span>
       <span id="orbit-hint"><kbd>Drag</kbd> Orbit</span>
-      <span class="command-only"><kbd>Space</kbd> Jump</span>
-      <span class="command-only"><kbd>F</kbd> Interact</span>
+      <span class="command-only"><kbd id="jump-key">Space</kbd> Jump</span>
+      <span class="command-only"><kbd id="interact-key">F</kbd> Interact</span>
       <span class="command-only"><kbd>P</kbd> Pause</span>
       <span class="command-only"><kbd>.</kbd> Step</span>
       <span class="command-only"><kbd>Backspace</kbd> Restart</span>
@@ -74,10 +74,10 @@
       </div>
       <button class="simple" data-input="use">Use</button>
       <div class="command-only actions">
-        <button data-command="Mouse2">Aim</button>
-        <button data-command="Mouse0">Fire</button>
-        <button data-command="Space">Jump</button>
-        <button data-command="KeyF">Interact</button>
+        <button data-command="Aim">Aim</button>
+        <button data-command="Fire">Fire</button>
+        <button data-command="Jump">Jump</button>
+        <button data-command="Interact">Interact</button>
       </div>
     </div>
     <div class="transport">
@@ -92,21 +92,18 @@
   </footer>
   <dialog id="bindings" aria-labelledby="controls-title">
     <form method="dialog"><h2 id="controls-title">Controls</h2><button autofocus>Done</button></form>
-    <dl>
-      <dt>Move</dt><dd>WASD or arrows</dd>
-      <dt>Look</dt><dd>Click and move the mouse</dd>
-      <dt>Release cursor</dt><dd>Esc</dd>
-      <dt>Aim / Fire</dt><dd>Right / Left mouse</dd>
-      <dt>Lean</dt><dd>Q / E</dd>
-      <dt>Sprint / Jump</dt><dd>Shift / Space</dd>
-      <dt>Crouch / Prone</dt><dd>C or Ctrl / Z</dd>
-      <dt>Interact / Use</dt><dd>F / X</dd>
-      <dt>Reload / Vault</dt><dd>R / V</dd>
-      <dt>Inventory</dt><dd>Tab in game</dd>
-      <dt>Pause / Step</dt><dd>P / Period</dd>
-      <dt>Restart live</dt><dd>Backspace</dd>
-    </dl>
-    <p>On a controller, use the sticks to move and look, the triggers to aim and fire, and the shoulder buttons to lean.</p>
+    <div class="devices" role="group" aria-label="Input device">
+      <button id="keyboard" aria-pressed="true">Keyboard &amp; mouse</button>
+      <button id="controller-tab" aria-pressed="false">Controller</button>
+    </div>
+    <div id="binding-list"></div>
+    <div id="edit-binding">
+      <span role="status" id="binding-message"></span>
+      <button id="swap" hidden>Swap</button>
+      <button id="cancel-swap" hidden>Cancel</button>
+      <button id="reset-bindings">Reset all</button>
+    </div>
+    <p>Move the mouse or right stick to look. Use the left stick to move. Esc releases the cursor. P pauses playback, period steps one tick and Backspace restarts live play.</p>
   </dialog>
   <script type="module" src="./main.js"></script>
 </body>

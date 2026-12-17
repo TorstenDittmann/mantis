@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Mantis.Core;
 
 /// <summary>A Y-up, swept box character. Positions are at the feet. All speeds are in world units per second.</summary>
-public sealed class CharacterMotor
+public sealed partial class CharacterMotor
 {
     public Vector3 Feet { get; private set; }
     public Vector3 Velocity { get; private set; }
@@ -26,23 +26,31 @@ public sealed class CharacterMotor
     public PhysicsContact Step(Vector2 targetVelocity, ReadOnlySpan<PhysicsBox> solids, float jumpSpeed = 0,
         float acceleration = 16, float gravity = 9.81f, float seconds = Physics3D.TickSeconds)
     {
-        if (!float.IsFinite(acceleration) || acceleration < 0) throw new ArgumentOutOfRangeException(nameof(acceleration));
-        if (!float.IsFinite(gravity) || gravity < 0) throw new ArgumentOutOfRangeException(nameof(gravity));
-        if (!float.IsFinite(jumpSpeed) || jumpSpeed < 0) throw new ArgumentOutOfRangeException(nameof(jumpSpeed));
-        var horizontal = new Vector2(Velocity.X, Velocity.Z);
-        var change = targetVelocity - horizontal;
-        float limit = acceleration * seconds;
-        if (change.LengthSquared() > limit * limit)
-            change = Vector2.Normalize(change) * limit;
-        horizontal += change;
-        float up = Grounded && jumpSpeed > 0 ? jumpSpeed : Velocity.Y;
-        var velocity = new Vector3(horizontal.X, up - gravity * seconds, horizontal.Y);
+        var velocity = Accelerate(targetVelocity, acceleration, gravity, jumpSpeed, seconds);
         var offset = Vector3.UnitY * HalfSize.Y;
         var center = Feet + offset;
         var contact = Physics3D.Move(ref center, ref velocity, HalfSize, solids, seconds);
         Feet = center - offset;
         Velocity = velocity;
         Grounded = contact.Grounded;
+        _carrier = default;
         return contact;
+    }
+
+    private Vector3 Accelerate(Vector2 targetVelocity, float acceleration, float gravity, float jumpSpeed, float seconds)
+    {
+        if (!float.IsFinite(seconds) || seconds <= 0) throw new ArgumentOutOfRangeException(nameof(seconds));
+        if (!float.IsFinite(acceleration) || acceleration < 0) throw new ArgumentOutOfRangeException(nameof(acceleration));
+        if (!float.IsFinite(gravity) || gravity < 0) throw new ArgumentOutOfRangeException(nameof(gravity));
+        if (!float.IsFinite(jumpSpeed) || jumpSpeed < 0) throw new ArgumentOutOfRangeException(nameof(jumpSpeed));
+        var relative = Velocity - _carrier;
+        var horizontal = new Vector2(relative.X, relative.Z);
+        var change = targetVelocity - horizontal;
+        float limit = acceleration * seconds;
+        if (change.LengthSquared() > limit * limit)
+            change = Vector2.Normalize(change) * limit;
+        horizontal += change;
+        float up = Grounded && jumpSpeed > 0 ? jumpSpeed : relative.Y;
+        return new Vector3(horizontal.X, up - gravity * seconds, horizontal.Y);
     }
 }

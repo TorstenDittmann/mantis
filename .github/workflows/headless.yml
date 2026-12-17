@@ -12,7 +12,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Validate roadmap totals, evidence and handoff
-        run: python3 tools/roadmap.py --check
+        run: |
+          python3 tools/roadmap.py --check
+          python3 -B tests/roadmap-smoke.py
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
@@ -40,6 +42,33 @@ jobs:
         run: python3 tests/commands-smoke.py
       - name: Verify one simulated hour and inspect late ticks
         run: python3 tests/trace-soak.py
+
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: dotnet pack src/Mantis.Cli -c Release -o artifacts/packages
+      - name: Read historical games and recordings
+        run: python3 tests/compatibility-smoke.py
+      - name: Interrupt and recover an installed SDK upgrade
+        run: python3 tests/sdk-upgrade.py artifacts/packages
+      - name: Exercise the loopback authority and reconnect two clients
+        run: python3 tests/relay-smoke.py
+      - name: Verify interruption, replays and profile upgrade in Starfall
+        run: python3 tests/game-loop-smoke.py
+      - name: Check timing comparisons and collect informational workflow timings
+        run: |
+          python3 -B tests/iteration-budget.py
+          python3 benchmarks/iteration.py --trials 1
 
   desktop:
     strategy:

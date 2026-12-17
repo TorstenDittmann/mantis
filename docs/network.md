@@ -39,6 +39,10 @@ Use an immutable value type for `TState`. Struct copies still share nested array
 5. Return full snapshots periodically. `Reconcile` ignores old, duplicate or mismatched snapshots. A newer snapshot finalizes every tick through its timestamp, including any lost commands. Prediction resumes from the corrected state by replaying pending local commands. When the server has advanced beyond the client's history, the client moves directly to that snapshot.
 6. Call `Leave` on disconnect or timeout. Pending commands for that slot are cleared. After authenticating a returning player, join the reserved slot again and create a fresh prediction from a full snapshot. The project owns player identity and what remains in the world while disconnected.
 
+## Offline gameplay
+
+A project only uses networking when it opts into these APIs. [The static export test](../tests/project-web-smoke.py) loads a recorded game, takes Chromium offline, switches to live input and completes the rescue. It also fails on an unexpected WebSocket connection. This covers gameplay after the site has loaded. A first visit still needs access to the static files.
+
 ## Limits and transport contract
 
 - Each room supports 1–64 slots and a window of 1–256 ticks per slot, default 32. The server accepts only ticks in `(Tick, Tick + Window]`. A full prediction window makes `TryPredict` return false until the next snapshot. Invalid input also returns false. No command is silently evicted. Rotate sessions before exhausting 32-bit positive ticks.
@@ -49,3 +53,27 @@ Use an immutable value type for `TState`. Struct copies still share nested array
 ## Verify locally
 
 Run `dotnet test tests/Mantis.Tests -c Release --filter FullyQualifiedName~NetworkSessionTests`. The [tests](../tests/Mantis.Tests/NetworkSessionTests.cs) use two winches pulling a shared sled. A deterministic 120-tick run delays and drops commands and snapshots, resends recent inputs, disconnects one client and rejoins it. Both clients must converge to the same state as a replay of accepted inputs. A separate UDP test binds ephemeral ports to IPv4 loopback only, sends both clients' commands and returns a game-specific snapshot. These are local correctness checks. Deployment security, wide-area performance and browser transport require separate testing.
+
+## Restart a client in a separate process
+
+Run `python3 tests/relay-smoke.py` at the repository root with Python 3 and the .NET 10 SDK. It builds [Relay](../samples/Relay), starts an authority on an ephemeral TCP port bound to `127.0.0.1`, then starts two clients. The clients predict four ticks ahead. The authority exchanges fixed-size commands and versioned snapshots in lockstep so scheduling differences between machines cannot change the test. It advances 180 simulation ticks without waiting for a display or wall clock.
+
+The east client exits at tick 48. The authority clears its connection, applies neutral input for twelve ticks and accepts a replacement process at tick 60. The replacement delivers a delayed packet for tick 61 from the old process. The tick is valid but its connection has expired, so the authority must return `WrongPeer` and still accept the new player's command.
+
+The [smoke test](../tests/relay-smoke.py) checks each accepted command and compares SHA-256 hashes from the authority, both active clients, a separate C# replay and an independent Python implementation of the sled rules. The hash covers the final tick, position, speed and both work totals as little-endian 32-bit integers. Editing the first recorded command must change the replay hash. The test uses a temporary log and shuts down the processes even on failure.
+
+To inspect the exchange manually, build `samples/Relay` in Release and run `dotnet samples/Relay/bin/Release/net10.0/Relay.dll authority accepted.jsonl` with a fresh output path. In two other terminals launch the same assembly with `client PORT 0` and `client PORT 1` using the printed port. Restart the second client with `client PORT 1 PACKET` using the base64 `inFlight` value it printed. Each wait allows 45 seconds. Once complete, run the assembly with `replay accepted.jsonl`. The loopback harness trusts local participants. Keep it off public interfaces.
+
+## Diagnose loss and overload
+
+Read `authority.Stats` and `prediction.Stats` on the simulation thread. These return value snapshots. Sample counts periodically and subtract consecutive totals for interval rates. The authority's counters span the room lifetime. A fresh prediction starts new counters on rejoin.
+
+| Signal | What to check |
+| --- | --- |
+| `Accepted`, `Queued`, `PeakQueued`, `Capacity` | Compare backlog to the fixed number of input slots. Future commands cleared by disconnect count toward `DiscardedOnLeave`. |
+| `Missing`, `Late`, `TooEarly` | Each missing connected player-tick applies neutral input. Frequent late arrivals suggest too little lead. A high early count suggests clock drift or excessive lead. |
+| `Duplicate`, `WrongPeer`, `Invalid`, `Rejected` | Redundant sends cause duplicates. Investigate old connections and malformed input separately. `SubmitPacket` counts wire decode failures as invalid. Packets discarded before submission need transport counters. |
+| `Pending`, `PeakPending`, `Capacity`, `Blocked`, `Invalid` | Prediction stops at capacity. When blocked counts rise, check snapshot delivery before increasing the window. Invalid local commands consume no history. |
+| `AppliedSnapshots`, `IgnoredSnapshots`, `ReplayedTicks` | Inspect duplicate or stale snapshots and measure how much local simulation is repeated during reconciliation. |
+
+Run `dotnet test tests/Mantis.Tests -c Release --filter FullyQualifiedName~NetworkSoakTests --logger "console;verbosity=detailed"` to print the counters. The [long simulation](../tests/Mantis.Tests/NetworkSoakTests.cs) advances 180,000 ticks, or 50 simulated minutes. It drops commands, retries a subset before deadline, withholds snapshots for 36 ticks every five simulated seconds and injects bursts of malformed, stale and out-of-window input. It tests 17 disconnects and rejoins. Both clients must converge with the accepted-input replay. It measures managed allocations on the simulation thread after warmup, accounting for fresh prediction instances separately. Network sockets, transport buffers and full process memory are outside this measurement.

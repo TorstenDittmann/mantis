@@ -1,6 +1,6 @@
 # Release qualification
 
-[Roadmap](../roadmap.md) · [Test instructions](../testing.md) · [Installed SDK](../projects.md#install-a-packaged-build)
+[Roadmap](../roadmap.md) · [Test instructions](../testing.md) · [Installed SDK](../projects.md#install-a-packaged-build) · [Upgrade procedure](../upgrades.md)
 
 **Goal.** Another developer can reproduce a candidate, install and upgrade it, and verify its performance and compatibility on the supported platforms.
 
@@ -10,7 +10,7 @@
 - [x] `REL-02` Install a local development tool outside the checkout, create and edit a game, restore a missing SDK and verify exports and license files. [Installed SDK test](../../tests/sdk-smoke.py)
 - [x] `REL-03` Exercise software Vulkan, WebGL, pinned review links and browser takeover on CI. [Visual matrix](../../.github/workflows/visuals.yml)
 - [x] `REL-04` Serve content-specific web assets from a subpath and load a pinned game. [Staging tool](../../tools/stage-web.py) and [browser test](../../tests/command-web-smoke.py)
-- [ ] `REL-05` Upgrade a project from a previous supported SDK in a clean directory. Verify the build, compatibility fixtures and recovery after an interrupted update.
+- [x] `REL-05` Upgrade a project from a previous supported SDK in a clean directory. Verify the build, compatibility fixtures and recovery after an interrupted update. [Linux package upgrade](../../tests/sdk-upgrade.py), [repair and hint tests](../../tests/Mantis.Tests/InstalledSdkTests.cs) and [historical fixtures](../../tests/compatibility-smoke.py)
 - [ ] `REL-06` Document supported OS, browser, controller and hardware versions. Collect results on real Vulkan and Metal devices and verify the agreed frame, memory, startup and download budgets.
 - [ ] `REL-07` Produce a versioned release candidate with dependency notices, checksums and migration notes. Rebuild from its tag and explain or eliminate binary differences.
 - [ ] `REL-08` Audit the six [release checklists](../roadmap.md#release-decision) (01–06) against the candidate, close remaining release blockers, record limitations and publish the approved stable version.

@@ -27,8 +27,10 @@ public sealed class TraceArchive
     {
         _directory = Path.GetFullPath(directory);
         var root = ReadJson(Read(FileName)) as JsonObject ?? throw new InvalidDataException("Missing archive manifest.");
-        if (TraceData.Required<string>(root["layout"], "layout") != Layout || root["summary"] is not JsonObject summary
-            || root["sha256"] is not JsonArray hashes)
+        string layout = TraceData.Required<string>(root["layout"], "layout");
+        if (layout != Layout)
+            throw new InvalidDataException($"Unsupported archive layout '{layout}'. Expected {Layout}.");
+        if (root["summary"] is not JsonObject summary || root["sha256"] is not JsonArray hashes)
             throw new InvalidDataException("Invalid archive manifest.");
         TraceData.ValidateHeader(summary);
         _last = TraceData.Required<int>(summary["tick"], "tick");

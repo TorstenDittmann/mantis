@@ -16,7 +16,7 @@ Use this guide when changing the engine. For game authors, start with [projects]
 | Rendering | [Scene](../src/Mantis.Rendering/Scene.cs), [SDL](../src/Mantis.Sdl/SdlHost.cs), [WebRenderer](../src/Mantis.Web/WebRenderer.cs), [WebGL](../src/Mantis.Web/wwwroot/webgl.js) | Shared draw lists, backend buffers, lighting, readback |
 | Asset pipeline | [Preparation](../src/Mantis.Cli/Projects/AssetPrep.cs), [Assets](../src/Mantis.Game/Assets.cs), [GLB](../src/Mantis.Game/Assets.Glb.cs), [rigs](../src/Mantis.Game/Assets.Rig.cs) | Offline preparation, runtime manifest and resource validation |
 | Animation | [Skinning](../src/Mantis.Rendering/Skinning.cs), [clips](../src/Mantis.Rendering/MotionClip.cs), [Pelagic](../samples/Pelagic) | Pose sampling, blending, deformation, bounds |
-| World and physics | [Physics3D](../src/Mantis.Core/Physics3D.cs), [CharacterMotor](../src/Mantis.Core/CharacterMotor.cs), [world](../src/Mantis.Core/VoxelWorld.cs), [stream](../src/Mantis.Core/VoxelStream.cs) | Contacts, movement, mutable chunks and publication |
+| World and physics | [Physics3D](../src/Mantis.Core/Physics3D.cs), [CharacterMotor](../src/Mantis.Core/CharacterMotor.cs), [traversal](../src/Mantis.Core/Traversal.cs), [world](../src/Mantis.Core/VoxelWorld.cs), [stream](../src/Mantis.Core/VoxelStream.cs) | Contacts, movement, mutable chunks and publication |
 | Multiplayer | [Commands](../src/Mantis.Game/NetworkCommand.cs), [sessions](../src/Mantis.Game/NetworkSession.cs) | Packet validation, authority, client prediction and reconciliation |
 
 ## Reproduce a tick before editing
@@ -48,13 +48,16 @@ Use the smallest relevant C# test while iterating, for example `dotnet test test
 | If you change | Additional checks |
 | --- | --- |
 | CLI, project scaffolding, output formats | `python3 tests/project-smoke.py` and `python3 tests/examples-smoke.py` |
+| Older traces and generated projects | `python3 tests/compatibility-smoke.py` and the [source and trace matrix](compatibility.md) |
+| Physics, traversal or streaming | [Contact regressions](physics.md#verify-a-change), `python3 tests/physics-web-smoke.py` and [district replay](../tests/Mantis.Tests/VoxelEditTests.cs) |
+| Network protocol and sessions | `python3 tests/relay-smoke.py`, [loss and overload test](../tests/Mantis.Tests/NetworkSoakTests.cs) and `python3 tests/project-web-smoke.py` for offline takeover |
 | Agent tools, replay, checkpoints | `python3 tests/agent-cancel-smoke.py` on Linux, `python3 tests/agent-iteration-smoke.py`, `python3 tests/commands-smoke.py` and `python3 tests/trace-soak.py`. Run `tests/sequence-smoke.py` for native sequence changes. |
-| SDK bundling or host templates | `dotnet pack src/Mantis.Cli -c Release --no-build -o artifacts/packages` then `python3 tests/sdk-smoke.py artifacts/packages --desktop --web`. For a version bump pass the matching `--version` and update the test default. |
-| Input, audio, saves or HUD | `python3 tests/command-native-smoke.py`, `python3 tests/profile-smoke.py` and the [browser workflow](testing.md#visual-checks-without-hardware-acceleration) |
+| SDK bundling or host templates | `dotnet pack src/Mantis.Cli -c Release --no-build -o artifacts/packages` then `python3 tests/sdk-smoke.py artifacts/packages --desktop --web`. For a version bump pass the matching `--version` and update the test default. [Upgrade coverage](upgrades.md) uses `python3 tests/sdk-upgrade.py artifacts/packages` with Git history available. |
+| Input, audio, saves or HUD | `python3 tests/command-native-smoke.py`, `python3 tests/profile-smoke.py`, `python3 tests/game-loop-smoke.py` and the [browser workflow](testing.md#visual-checks-without-hardware-acceleration) |
 | Rendering, rigs or shaders | `python3 tests/geometry-smoke.py`, `python3 tests/pelagic-smoke.py`, `python3 tests/native-smoke.py`. Follow [shader regeneration](../src/Mantis.Sdl/README.md#shaders) for native shader edits. |
 | Browser or review links | `python3 tests/web-smoke.py` and `python3 tests/project-web-smoke.py`. Check a pinned tick and take over an actual exported run. |
 | Performance | [Benchmark protocol](testing.md#performance). Record build, runtime, hardware, scene, resolution, sample count and warmup. Separate simulation, serialization and rendering. |
-| Roadmap, evidence or handoff | `python3 tools/roadmap.py --check`. Review referenced tests and open the changed links. |
+| Roadmap, evidence or handoff | `python3 tools/roadmap.py --check` and `python3 -B tests/roadmap-smoke.py`. Review referenced tests and open the changed links. |
 
 The [headless workflow](../.github/workflows/headless.yml) and [visual workflow](../.github/workflows/visuals.yml) contain the platform matrix, dependencies and command order. Native captures on Linux use Vulkan. A CPU-only renderer needs [Mesa Lavapipe](../tests/native-ci.md). Interactive SDL tests use a virtual X display. Browser tests use Playwright with Chromium and software WebGL. Use a dedicated build directory for each export. A static web export needs HTTP with the correct WebAssembly MIME type.
 

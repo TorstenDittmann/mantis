@@ -6,7 +6,7 @@ using Mantis.Rendering;
 namespace MantisProject;
 
 /// <summary>Integer coordinates, 60 Hz, seven flight lanes. Rendering never advances the simulation.</summary>
-public sealed partial class ProjectGame : Game
+public sealed partial class ProjectGame : Game, IProfileGame
 {
     public override string Title => "Starfall";
     public override string ActionLabel => "Pulse";
@@ -35,8 +35,12 @@ public sealed partial class ProjectGame : Game
 
     private static readonly string[] Callsigns = Enumerable.Range(1, 11).Select(i => $"drone-{i}").ToArray();
 
-    protected override void OnReset()
+    private void Launch(int seed)
     {
+        _flightSeed = seed;
+        _flightTick = 0;
+        _docked = false;
+        _inputs.Clear();
         _x = _deck = _lane = _bank = _score = _combo = _kills = _nextWave = _entered = _shield = _double = 0;
         _lastKill = _pulse = _hit = _pickup = -1000;
         _hull = Hull;
@@ -51,7 +55,7 @@ public sealed partial class ProjectGame : Game
     private void Spawn(int wave)
     {
         _wave = wave;
-        _entered = Tick;
+        _entered = _flightTick;
         _nextWave = 0;
         Array.Clear(_ships);
         _left = wave switch { 1 => 7, 2 => 11, _ => 1 };
@@ -64,42 +68,43 @@ public sealed partial class ProjectGame : Game
                 int y = i >= 7 ? 202 : wave == 1 ? 78 + Math.Abs(lane) * 43 : 67 + i % 2 * 54;
                 _ships[i] = new Enemy(Callsigns[i], lane, y, wave == 1 ? 3 : i < 7 ? 4 : 2);
             }
-        if (Tick != 0) Emit(new(wave == 3 ? "boss-arrived" : "wave-started", "mission"));
+        if (_flightTick != 0) FlightEvent(new(wave == 3 ? "boss-arrived" : "wave-started", "mission"));
     }
 
-    protected override void OnTick(GameInput input)
+    private void Fly(GameInput input)
     {
-        if (_nextWave == Tick) Spawn(_wave + 1);
+        _flightTick++;
+        if (_nextWave == _flightTick) Spawn(_wave + 1);
         switch (input)
         {
             case GameInput.West: _lane = Math.Max(-3, _lane - 1); break;
             case GameInput.East: _lane = Math.Min(3, _lane + 1); break;
             case GameInput.North: _deck = Math.Min(2, _deck + 1); break;
             case GameInput.South: _deck = Math.Max(0, _deck - 1); break;
-            case GameInput.Use when Tick - _pulse >= Cooldown:
-                _pulse = Tick;
-                _shield = Math.Max(_shield, Tick + 47);
+            case GameInput.Use when _flightTick - _pulse >= Cooldown:
+                _pulse = _flightTick;
+                _shield = Math.Max(_shield, _flightTick + 47);
                 _bolts.RemoveAll(static b => b.Dy < 0);
-                Emit(new("pulse", "player"));
+                FlightEvent(new("pulse", "player"));
                 break;
-            case GameInput.Use: Emit(new("pulse-rejected", "player", "charging")); break;
+            case GameInput.Use: FlightEvent(new("pulse-rejected", "player", "charging")); break;
         }
 
         _bank = Math.Clamp(_lane * Lane - _x, -11, 11);
         _x += _bank;
         _y += Math.Clamp(-218 + _deck * 62 - _y, -8, 8);
-        if (Tick % 10 == 1)
+        if (_flightTick % 10 == 1)
         {
-            if (Tick < _double)
+            if (_flightTick < _double)
             {
                 _bolts.Add(new(_x - 12, _y + 28, 0, 15));
                 _bolts.Add(new(_x + 12, _y + 28, 0, 15));
             }
             else _bolts.Add(new(_x, _y + 28, 0, 15));
         }
-        if (Tick - _lastKill > 115) _combo = 0;
+        if (_flightTick - _lastKill > 115) _combo = 0;
         for (int i = _sparks.Count - 1; i >= 0; i--)
-            if (Tick - _sparks[i].Born >= 32) _sparks.RemoveAt(i);
+            if (_flightTick - _sparks[i].Born >= 32) _sparks.RemoveAt(i);
         Attack();
         ResolveShots();
         if (!IsComplete) Collect();
@@ -110,8 +115,8 @@ public sealed partial class ProjectGame : Game
 
     private void Attack()
     {
-        int t = Tick - _entered;
-        int phase = (int)((uint)Seed % 107);
+        int t = _flightTick - _entered;
+        int phase = (int)((uint)_flightSeed % 107);
         for (int i = 0; i < _ships.Length; ++i)
         {
             ref Enemy ship = ref _ships[i];
@@ -159,10 +164,10 @@ public sealed partial class ProjectGame : Game
                     ref Enemy target = ref _ships[j];
                     if (target.HP == 0 || Math.Abs(target.X - x) > (_wave == 3 ? 69 : 36)
                         || Math.Abs(target.Y - y) > (_wave == 3 ? 36 : 23)) continue;
-                    target.Flash = Tick + 4;
-                    _sparks.Add(new(x, y, Tick, false));
+                    target.Flash = _flightTick + 4;
+                    _sparks.Add(new(x, y, _flightTick, false));
                     if (--target.HP == 0) Destroy(target);
-                    else Emit(new("hit", target.Id));
+                    else FlightEvent(new("hit", target.Id));
                     spent = true;
                     break;
                 }
@@ -170,16 +175,16 @@ public sealed partial class ProjectGame : Game
             else if (Math.Abs(_x - x) <= 14 && Math.Abs(_y - y) <= 17)
             {
                 spent = true;
-                if (Tick >= _shield)
+                if (_flightTick >= _shield)
                 {
-                    _hit = Tick;
-                    _shield = Tick + 74;
+                    _hit = _flightTick;
+                    _shield = _flightTick + 74;
                     _combo = 0;
-                    _sparks.Add(new(_x, _y, Tick, true));
-                    Emit(new("damaged", "player"));
+                    _sparks.Add(new(_x, _y, _flightTick, true));
+                    FlightEvent(new("damaged", "player"));
                     if (--_hull == 0)
                     {
-                        Emit(new("defeat", "mission"));
+                        FlightEvent(new("defeat", "mission"));
                         return;
                     }
                 }
@@ -193,20 +198,20 @@ public sealed partial class ProjectGame : Game
     private void Destroy(Enemy ship)
     {
         _combo = Math.Min(9, _combo + 1);
-        _lastKill = Tick;
+        _lastKill = _flightTick;
         _score += _wave == 3 ? 5000 : _combo * 100;
-        Emit(new("destroyed", ship.Id));
+        FlightEvent(new("destroyed", ship.Id));
         if (++_kills % 3 == 2) _shards.Add((ship.X, ship.Y));
         if (--_left != 0) return;
         if (_wave == 3)
         {
             _won = true;
-            Emit(new("victory", "mission"));
+            FlightEvent(new("victory", "mission"));
         }
         else
         {
-            _nextWave = Tick + 60;
-            Emit(new("wave-cleared", "mission"));
+            _nextWave = _flightTick + 60;
+            FlightEvent(new("wave-cleared", "mission"));
         }
     }
 
@@ -219,10 +224,10 @@ public sealed partial class ProjectGame : Game
             if (Math.Abs(x - _x) <= 44 && Math.Abs(y - _y) <= 32)
             {
                 _hull = Math.Min(Hull, _hull + 1);
-                _double = Tick + 190;
-                _pickup = Tick;
+                _double = _flightTick + 190;
+                _pickup = _flightTick;
                 _score += 250;
-                Emit(new("overdrive", "player"));
+                FlightEvent(new("overdrive", "player"));
                 _shards.RemoveAt(i);
             }
             else if (y < -310) _shards.RemoveAt(i);
@@ -241,14 +246,20 @@ public sealed partial class ProjectGame : Game
             foreach (var shard in _shards) { Mix(shard.X); Mix(shard.Y); }
             var objects = new JsonObject
             {
+                ["profile"] = new JsonObject
+                {
+                    ["best"] = _best, ["wins"] = _wins, ["rank"] = _wins > 0 ? "ace" : "pilot",
+                    ["enabled"] = Profile.Enabled, ["saved"] = _saved
+                },
                 ["player"] = new JsonObject
                 {
                     ["x"] = _x, ["y"] = _y, ["hull"] = _hull, ["lane"] = _lane, ["deck"] = _deck,
-                    ["pulseCooldown"] = Math.Max(0, _pulse + Cooldown - Tick),
-                    ["shield"] = Math.Max(0, _shield - Tick), ["double"] = Math.Max(0, _double - Tick)
+                    ["pulseCooldown"] = Math.Max(0, _pulse + Cooldown - _flightTick),
+                    ["shield"] = Math.Max(0, _shield - _flightTick), ["double"] = Math.Max(0, _double - _flightTick)
                 },
                 ["mission"] = new JsonObject
                 {
+                    ["flightTick"] = _flightTick, ["seed"] = _flightSeed, ["docked"] = _docked,
                     ["wave"] = _wave, ["remaining"] = _left, ["score"] = _score, ["combo"] = _combo,
                     ["kills"] = _kills, ["victory"] = _won, ["shots"] = _bolts.Count, ["drops"] = _shards.Count,
                     ["projectileHash"] = hash

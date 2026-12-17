@@ -10,6 +10,17 @@ public readonly record struct NetworkSnapshot<TState>(NetworkPeer Peer, int Slot
 
 public enum CommandReceipt { Accepted, WrongPeer, Late, TooEarly, Invalid, Duplicate }
 
+/// <summary>Cumulative per-room receipts and queue occupancy. Missing counts connected player-ticks only.</summary>
+public readonly record struct NetworkAuthorityStats(long Accepted, long WrongPeer, long Late, long TooEarly,
+    long Invalid, long Duplicate, long Missing, long DiscardedOnLeave, int Queued, int PeakQueued, int Capacity)
+{
+    public long Rejected => WrongPeer + Late + TooEarly + Invalid + Duplicate;
+}
+
+/// <summary>Cumulative per-connection recovery work and outstanding input history.</summary>
+public readonly record struct NetworkPredictionStats(int Pending, int PeakPending, int Capacity,
+    long Blocked, long Invalid, long AppliedSnapshots, long IgnoredSnapshots, long ReplayedTicks);
+
 public static class NetworkLimits
 {
     public const int MaxSlots = 64;
@@ -29,12 +40,16 @@ public sealed class NetworkAuthority<TState> where TState : struct
     private readonly Guid[] _peers;
     private readonly NetworkCommand[] _queue;
     private readonly PlayerCommand[] _inputs;
+    private int _queued, _peak;
+    private long _accepted, _wrongPeer, _late, _early, _invalid, _duplicates, _missing, _discarded;
     public int Slots => _peers.Length;
     public int Window { get; }
     public int Tick { get; private set; }
     public TState State { get; private set; }
     public ulong MissingMask { get; private set; }
     public ReadOnlySpan<PlayerCommand> LastInputs => _inputs;
+    public NetworkAuthorityStats Stats => new(_accepted, _wrongPeer, _late, _early, _invalid,
+        _duplicates, _missing, _discarded, _queued, _peak, _queue.Length);
 
     public NetworkAuthority(TState initial, int slots, NetworkStep<TState> step, int window = 32)
     {
@@ -60,20 +75,33 @@ public sealed class NetworkAuthority<TState> where TState : struct
     {
         if (!Active(peer)) return false;
         _peers[peer.Slot] = Guid.Empty;
-        Array.Clear(_queue, peer.Slot * Window, Window);
+        var entries = _queue.AsSpan(peer.Slot * Window, Window);
+        foreach (ref readonly var entry in entries)
+            if (entry.Tick > Tick) { _queued--; _discarded++; }
+        entries.Clear();
         return true;
+    }
+
+    /// <summary>Count malformed wire commands as invalid. The transport still owns sender authentication.</summary>
+    public CommandReceipt SubmitPacket(NetworkPeer sender, ReadOnlySpan<byte> packet)
+    {
+        if (NetworkCommand.TryRead(packet, out var command)) return Submit(sender, command);
+        _invalid++;
+        return CommandReceipt.Invalid;
     }
 
     /// <summary>Supply the sender from a trusted transport binding, independently of command.Peer.</summary>
     public CommandReceipt Submit(NetworkPeer sender, in NetworkCommand command)
     {
-        if (!Active(sender) || command.Peer != sender) return CommandReceipt.WrongPeer;
-        if (command.Tick <= Tick) return CommandReceipt.Late;
-        if (command.Tick - Tick > Window) return CommandReceipt.TooEarly;
-        if (!NetworkCommand.Valid(command.Input)) return CommandReceipt.Invalid;
+        if (!Active(sender) || command.Peer != sender) { _wrongPeer++; return CommandReceipt.WrongPeer; }
+        if (command.Tick <= Tick) { _late++; return CommandReceipt.Late; }
+        if (command.Tick - Tick > Window) { _early++; return CommandReceipt.TooEarly; }
+        if (!NetworkCommand.Valid(command.Input)) { _invalid++; return CommandReceipt.Invalid; }
         ref var slot = ref _queue[sender.Slot * Window + command.Tick % Window];
-        if (slot.Tick == command.Tick) return CommandReceipt.Duplicate;
+        if (slot.Tick == command.Tick) { _duplicates++; return CommandReceipt.Duplicate; }
         slot = command;
+        _accepted++;
+        _peak = Math.Max(_peak, ++_queued);
         return CommandReceipt.Accepted;
     }
 
@@ -82,13 +110,17 @@ public sealed class NetworkAuthority<TState> where TState : struct
     {
         int next = checked(Tick + 1);
         ulong missing = 0;
+        int consumed = 0;
         for (int i = 0; i < Slots; i++)
         {
             ref var queued = ref _queue[i * Window + next % Window];
             _inputs[i] = queued.Tick == next ? queued.Input : default;
-            if (queued.Tick != next && _peers[i] != Guid.Empty) missing |= 1UL << i;
+            if (queued.Tick == next) consumed++;
+            else if (_peers[i] != Guid.Empty) missing |= 1UL << i;
         }
         State = _step(State, next, _inputs);
+        _queued -= consumed;
+        _missing += System.Numerics.BitOperations.PopCount(missing);
         Tick = next;
         MissingMask = missing;
     }
@@ -106,10 +138,14 @@ public sealed class NetworkPrediction<TState> where TState : struct
     private readonly NetworkStep<TState> _step;
     private readonly PlayerCommand[] _pending;
     private readonly PlayerCommand[] _inputs;
+    private int _peak;
+    private long _blocked, _invalid, _applied, _ignored, _replayed;
     public NetworkPeer Peer { get; }
     public int Tick { get; private set; }
     public int ConfirmedTick { get; private set; }
     public int PendingCount => Tick - ConfirmedTick;
+    public NetworkPredictionStats Stats => new(PendingCount, _peak, _pending.Length, _blocked, _invalid,
+        _applied, _ignored, _replayed);
     public TState State { get; private set; }
 
     public NetworkPrediction(NetworkSnapshot<TState> initial, NetworkStep<TState> step)
@@ -129,12 +165,14 @@ public sealed class NetworkPrediction<TState> where TState : struct
     public bool TryPredict(PlayerCommand input, out NetworkCommand command)
     {
         command = default;
-        if (PendingCount == _pending.Length || Tick == int.MaxValue || !NetworkCommand.Valid(input)) return false;
+        if (!NetworkCommand.Valid(input)) { _invalid++; return false; }
+        if (PendingCount == _pending.Length || Tick == int.MaxValue) { _blocked++; return false; }
         int next = Tick + 1;
         _inputs[Peer.Slot] = input;
         State = _step(State, next, _inputs);
         _pending[next % _pending.Length] = input;
         Tick = next;
+        _peak = Math.Max(_peak, PendingCount);
         command = new(Peer, next, input);
         return true;
     }
@@ -155,7 +193,11 @@ public sealed class NetworkPrediction<TState> where TState : struct
     public bool Reconcile(in NetworkSnapshot<TState> snapshot)
     {
         if (snapshot.Peer != Peer || snapshot.Tick <= ConfirmedTick ||
-            snapshot.Slots != _inputs.Length || snapshot.Window != _pending.Length) return false;
+            snapshot.Slots != _inputs.Length || snapshot.Window != _pending.Length)
+        {
+            _ignored++;
+            return false;
+        }
         var state = snapshot.State;
         for (int tick = snapshot.Tick; tick < Tick;)
         {
@@ -163,6 +205,8 @@ public sealed class NetworkPrediction<TState> where TState : struct
             _inputs[Peer.Slot] = _pending[tick % _pending.Length];
             state = _step(state, tick, _inputs);
         }
+        _applied++;
+        _replayed += Math.Max(0, Tick - snapshot.Tick);
         State = state;
         ConfirmedTick = snapshot.Tick;
         Tick = Math.Max(Tick, ConfirmedTick);

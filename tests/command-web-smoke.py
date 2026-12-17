@@ -46,11 +46,14 @@ def check(url, frames, report):
         expect(page.locator('#check')).to_contain_text('Matches trace')
         expect(page.locator('#depth')).to_be_hidden()
         page.clock.pause_at(start + timedelta(hours=1))
-        page.evaluate("""async () => {
-            const runtime = getDotnetRuntime(0)
-            const { Mantis } = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName)
-            window.snapshot = () => JSON.parse(Mantis.Web.Program.Snapshot())
-        }""")
+        def inspect():
+            page.evaluate("""async () => {
+                const runtime = getDotnetRuntime(0)
+                const { Mantis } = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName)
+                window.snapshot = () => JSON.parse(Mantis.Web.Program.Snapshot())
+            }""")
+
+        inspect()
 
         def snapshot(ms=0):
             if ms:
@@ -120,6 +123,50 @@ def check(url, frames, report):
         assert snapshot(17)['input'] == dict(released=['jump', 'fire'])
         page.locator('#switch').press('Enter')
         assert snapshot() == frames[0]
+        # Mirror the native key and controller remaps. Reject a collision until
+        # the player explicitly confirms the exchange.
+        page.locator('#keys').click()
+        page.locator('[data-control=KeyW]').select_option('KeyI')
+        page.locator('[data-control=KeyR]').select_option('KeyJ')
+        page.locator('[data-control=Space]').select_option('KeyF')
+        expect(page.locator('#binding-message')).to_contain_text('controls Interact')
+        page.locator('#cancel-swap').click()
+        expect(page.locator('[data-control=Space]')).to_have_value('Space')
+        page.locator('#controller-tab').click()
+        page.locator('[data-control=PadSouth]').select_option('PadWest')
+        page.locator('#swap').click()
+        expect(page.locator('#binding-message')).to_contain_text('Saved')
+        page.locator('#bindings form button').click()
+
+        # Give .NET's startup timers real time again during navigation.
+        page.clock.resume()
+        page.goto(url)
+        page.wait_for_selector('body[data-ready], #notice.error')
+        assert not page.locator('#notice.error').count(), page.locator('#notice').inner_text()
+        page.clock.pause_at(start + timedelta(hours=2))
+        inspect()
+        assert snapshot() == frames[68]
+        page.locator('#step').click()
+        assert snapshot() == frames[69]
+        page.locator('#switch').click()
+        page.clock.fast_forward(17)
+        page.keyboard.down('w')
+        page.keyboard.press('r')
+        assert snapshot(17)['input'] == {}
+        page.keyboard.up('w')
+        page.keyboard.down('i')
+        page.keyboard.down('j')
+        assert snapshot(17)['input'] == dict(moveY=1, held=['reload'], pressed=['reload'])
+        page.evaluate("""Object.defineProperty(navigator, 'getGamepads', {value: () =>
+            [{connected: true, mapping: 'standard', axes: [], buttons: [{value: 1}]}]})""")
+        page.keyboard.up('i')
+        snapshot(17)
+        page.keyboard.up('j')
+        assert snapshot(17)['input'] == dict(held=['reload'])
+        page.locator('#keys').click()
+        page.locator('#reset-bindings').click()
+        expect(page.locator('[data-control=KeyW]')).to_be_visible()
+        assert not page.evaluate("Object.keys(localStorage).some(k => k.startsWith('mantis.bindings.'))")
         assert not errors, errors
         browser.close()
 
@@ -147,4 +194,4 @@ if __name__ == '__main__':
                       json.loads(data)['frames'], f'http://127.0.0.1:{http.server_port}/review/index.html')
             finally:
                 http.shutdown()
-    print('Passed browser command replay, seeking, takeover, key edges, look and gamepad checks.')
+    print('Passed browser command replay, seeking, takeover, key edges, look, gamepad and persistent binding checks.')

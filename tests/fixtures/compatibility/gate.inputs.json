@@ -1,0 +1,10 @@
+[
+  {"tick": 1, "input": "use"},
+  {"tick": 2, "input": "east"},
+  {"tick": 3, "input": "south"},
+  {"tick": 4, "input": "north"},
+  {"tick": 5, "input": "use"},
+  {"tick": 6, "input": "east"},
+  {"tick": 7, "input": "east"},
+  {"tick": 8, "input": "east"}
+]
