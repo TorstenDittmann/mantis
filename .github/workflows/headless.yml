@@ -38,6 +38,8 @@ jobs:
         run: python3 tests/project-smoke.py
       - name: Audit replay frames and diagnose broken assets without a GPU
         run: python3 -B tests/audit-agent-smoke.py
+      - name: Check offline mesh preparation, ray queries and triangle budgets
+        run: python3 -B tests/mesh-details-smoke.py
       - name: Repair a broken game over the same MCP connection
         run: python3 tests/agent-iteration-smoke.py
       - name: Cancel a build and race two agents on one project

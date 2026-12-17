@@ -59,9 +59,9 @@ internal sealed partial class AssetPrep
                 {
                     // Each value replaces one complete entry, including environment filter settings.
                     var value = entry.Value;
-                    if (section.Name == "environments" && value.ValueKind == JsonValueKind.Object &&
+                    if ((section.Name is "environments" or "meshes") && value.ValueKind == JsonValueKind.Object &&
                         !value.TryGetProperty("source", out value))
-                        throw Error($"Missing source in targets.{variant.Name}.environments.{entry.Name}.");
+                        throw Error($"Missing source in targets.{variant.Name}.{section.Name}.{entry.Name}.");
                     string text = Value($"targets.{variant.Name}.{section.Name}.{entry.Name}", value);
                     if (section.Name is not ("materials" or "licenses"))
                     {

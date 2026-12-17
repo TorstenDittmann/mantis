@@ -8,10 +8,16 @@ using Mantis.Rendering;
 
 namespace Mantis.Game;
 
+public sealed record MeshLevelInfo(int Vertices, int Triangles, int Tangents);
+
 /// <summary>Small, inspectable asset descriptors. Pixel rectangles use a top-left origin.</summary>
 public sealed record AssetInfo(string Kind, string Id, string? Source = null,
     int X = 0, int Y = 0, int Width = 0, int Height = 0, int Vertices = 0, int Triangles = 0, string? Tint = null)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<MeshLevelInfo>? Levels { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int CollisionTriangles { get; init; }
     public int Bones { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int Nodes { get; init; }
@@ -29,6 +35,7 @@ public sealed partial class Assets
 {
     private static readonly ConditionalWeakTable<Assembly, Assets> Cache = new();
     private readonly Dictionary<string, SkinnedModel> _rigs = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, MeshDetailSet> _details = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Mesh> _models = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Mesh> _sprites = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Vector4> _materials = new(StringComparer.Ordinal);
@@ -40,6 +47,7 @@ public sealed partial class Assets
     public Atlas Atlas { get; private set; } = Atlas.White;
     public IReadOnlyList<AssetInfo> Metadata => _metadata;
     public SkinnedModel Rig(string id) => Lookup(_rigs, "rig", id);
+    public MeshDetailSet Details(string id) => Lookup(_details, "prepared mesh", id);
     public Mesh Mesh(string id) => Lookup(_models, "mesh", id);
     public Mesh Sprite(string id) => Lookup(_sprites, "sprite", id);
     public Vector4 Material(string id) => Lookup(_materials, "material", id);
@@ -97,6 +105,8 @@ public sealed partial class Assets
         }
 
         var rigFiles = new Dictionary<string, SkinnedModel>(StringComparer.Ordinal);
+        var detailFiles = new Dictionary<string, MeshDetailSet>(StringComparer.Ordinal);
+        int detailBudget = MeshDetailSet.MaxBytes;
         var meshFiles = new Dictionary<string, Mesh>(StringComparer.Ordinal);
         var sceneBudget = new SceneBudget();
         var sceneFiles = new Dictionary<string, ModelScene>(StringComparer.Ordinal);
@@ -154,8 +164,21 @@ public sealed partial class Assets
                         _metadata.Add(new("prefab", id, source));
                         break;
                     case "meshes":
-                        string path = PathFor(value, id, ".obj", ".glb", ".vox");
-                        if (!meshFiles.TryGetValue(path, out var mesh))
+                        string path = PathFor(value, id, ".obj", ".glb", ".vox", ".mlod");
+                        MeshDetailSet? details = null;
+                        Mesh? mesh;
+                        if (path.EndsWith(".mlod", StringComparison.OrdinalIgnoreCase))
+                        {
+                            if (!detailFiles.TryGetValue(path, out details))
+                            {
+                                details = Decode(id, path, open, s => MeshDetailSet.Read(s, detailBudget));
+                                detailBudget -= details.EncodedSize;
+                                detailFiles.Add(path, details);
+                            }
+                            _details.Add(id, details);
+                            mesh = details.Levels[0].Mesh;
+                        }
+                        else if (!meshFiles.TryGetValue(path, out mesh))
                         {
                             mesh = Path.GetExtension(path).ToLowerInvariant() switch
                             {
@@ -166,7 +189,12 @@ public sealed partial class Assets
                             meshFiles.Add(path, mesh);
                         }
                         _models.Add(id, mesh);
-                        _metadata.Add(new("mesh", id, path, Vertices: mesh.Vertices.Length, Triangles: mesh.Indices.Length / 3));
+                        _metadata.Add(new("mesh", id, path, Vertices: mesh.Vertices.Length, Triangles: mesh.Indices.Length / 3)
+                        {
+                            Levels = details?.Levels.Select(l => new MeshLevelInfo(l.Mesh.Vertices.Length,
+                                l.Mesh.Indices.Length / 3, l.Tangents.Length)).ToArray(),
+                            CollisionTriangles = details?.Collider?.TriangleCount ?? 0
+                        });
                         break;
                     case "rigs":
                         string file = PathFor(value, id, ".glb");

@@ -6,9 +6,17 @@ The checklists track current status. This log preserves what was verified at eac
 
 ## Current handoff
 
-**Next suggested task — IMPORT-03.** Use [the geometry audit](geometry-audit.md) to choose a dense draw in Threshold. Generate a lower-detail mesh offline, preserve material and UV seams, compare silhouettes at several distances and verify collision queries. The cleanup helper only removes zero-area faces. Tangents, general simplification, LOD chains and collision generation remain open. Continue [release qualification](roadmap/06-release.md) independently.
+**Next suggested task — IMPORT-06.** Build a scriptable Blender reimport workflow. Keep named sockets, parent links, material overrides, rig identities and clips usable after editing a mesh. Diagnose a rename and a removal before replacing the previous export. Continue [release qualification](roadmap/06-release.md) independently.
 
 **Release status.** Development builds only. Fixed-runner timing, physical hardware qualification, candidate release evidence and the release audit remain open. Keep all validation in Mantis. No external game migration is in progress.
+
+## Development SDK 0.4.0-dev.18
+
+IMPORT-03 passed on Linux with 624 Release tests including the optional Pillow cases. [Prepared static meshes](mesh-details.md) support signed tangent frames, conservative reductions and an optional full-resolution ray collider. Existing mesh paths still load directly.
+
+- The [turned vessel comparison](../tests/mesh-details-smoke.py) submitted 9,216, 4,608 and 1,844 camera triangles. At the distant camera the count below one pixel fell from 3,333 to 191. Across two cameras and three levels, SDL software Vulkan and Chromium WebGL matched all six silhouette masks at 640 × 360. The largest change from the full silhouette was 15 of 6,207 pixels (0.242%). All 121 replay samples hit original triangle 4,655. These checks establish correctness on software renderers.
+- Real assets can reduce less. A trial on Crossing's voxel aircraft retained every triangle because of protected seams. Check the levels actually produced. The [preparation tests](../tests/Mantis.Tests/MeshPreparationTests.cs) compare every corner of the aircraft and crate at full resolution and exercise mirrored UVs, failure recovery, variant selection and cache reuse.
+- The feature applies to static single-UV meshes. The mapped GPU shaders still derive frames from screen-space gradients. Building proxies for distant groups, measuring transition cost and streaming levels remain open under SCALE-02 and SCALE-03.
 
 ## Development SDK 0.4.0-dev.17
 
