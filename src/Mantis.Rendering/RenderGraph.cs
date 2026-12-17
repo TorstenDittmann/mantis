@@ -59,6 +59,14 @@ public static class RenderGraph
         if (scene.LocalLights.Length != 0 && !scene.Lighting.HasValue)
             throw new ArgumentException("Local lights require Scene.Lighting.");
         foreach (ref readonly var light in scene.LocalLights.AsSpan()) light.Validate();
+        if (scene.Environment is { } env)
+        {
+            if (!scene.Lighting.HasValue)
+                throw new ArgumentException("Environment lighting requires Scene.Lighting.");
+            ArgumentNullException.ThrowIfNull(env.Map);
+            if (!float.IsFinite(env.Rotation) || !float.IsFinite(env.Intensity) || env.Intensity < 0)
+                throw new ArgumentException("Expected finite environment rotation and nonnegative intensity.");
+        }
         bool hdr = scene.HdrExposure.HasValue;
         if (hdr)
         {

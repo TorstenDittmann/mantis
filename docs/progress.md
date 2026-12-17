@@ -6,9 +6,17 @@ The checklists track current status. This log preserves what was verified at eac
 
 ## Current handoff
 
-**Next suggested task — GFX-05.** Rotate a high-dynamic-range environment past bright metal and matte ceramics. Keep geometry and camera fixed to separate highlight motion from object motion. Check that rotation reuses GPU storage. Continue [release qualification](roadmap/06-release.md) independently.
+**Next suggested task — prepare lighting assets.** Add Radiance HDR import to [asset preparation](preparation.md) and exercise checked, cached and failed bakes from the CLI and MCP. Follow with IMPORT-01 for the courtyard door, geometry, material slots and texture assignments. Continue [hardware qualification](roadmap/06-release.md) independently.
 
 **Release status.** Development builds only. Fixed-runner timing, physical hardware qualification, candidate release evidence and the release audit remain open. Keep all validation in Mantis. No external game migration is in progress.
+
+## Development SDK 0.4.0-dev.10
+
+The Linux Release build and 399 tests passed. The release checklist remains at 46 of 52. Seven of 75 high-end 3D checks have evidence.
+
+- **GFX-05.** [Environment lighting](environment-lighting.md) uses an HDR atlas for diffuse and roughness-dependent specular response. The [studio probe](../tests/environment-smoke.py) checked ten frames per renderer with at most 1/255 RGB difference. The chrome highlight moved 41.5 pixels. Its half-peak area at center was 254 pixels compared with 791 on satin metal. Rotating and dimming the 259,584-byte map did not upload it again.
+- **[Ornithopter](https://bright-storm-726c.yeet.page/).** [Camera, crank and wings](../tests/ornithopter-smoke.py) match at ticks 0 and 480, with the light field rotated by π radians. Initial and final desktop images were byte-identical. The reflections use a procedural panorama. The enamel tint is an approximation.
+- **Test isolation.** One Linux job measured 7,752 bytes in the local-light test during parallel execution. [The revised probe](../tests/Mantis.Tests/LocalLightTests.cs) warms all paths, uses a dedicated thread and keeps the zero-byte limit. The 389-test suite on that revision passed three consecutive runs in an isolated tree.
 
 ## Development SDK 0.4.0-dev.9
 

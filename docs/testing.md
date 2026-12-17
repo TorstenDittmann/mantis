@@ -86,6 +86,9 @@ python3 tests/playability-smoke.py  # Linux with Xvfb, xauth and xrdb
 python3 tests/profile-smoke.py
 python3 tests/geometry-smoke.py
 python3 tests/framegraph-smoke.py
+python3 -B tests/environment-smoke.py
+dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Ornithopter --out artifacts/ornithopter
+python3 -B tests/ornithopter-smoke.py artifacts/ornithopter
 python3 -B tests/local-lights-smoke.py
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Lamplighter --out artifacts/lamplighter
 python3 -B tests/lamplighter-smoke.py artifacts/lamplighter

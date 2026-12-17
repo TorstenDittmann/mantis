@@ -7,6 +7,7 @@ precision highp sampler2D;
 uniform sampler2D atlas;
 uniform sampler2D shadowMap;
 uniform sampler2D localShadowMap;
+uniform sampler2D environmentMap;
 uniform vec4 localLights[17];
 uniform mat4 localMatrices[24];
 #else
@@ -14,6 +15,7 @@ uniform mat4 localMatrices[24];
 layout(set=2, binding=0) uniform sampler2D atlas;
 layout(set=2, binding=1) uniform sampler2D shadowMap;
 layout(set=2, binding=2) uniform sampler2D localShadowMap;
+layout(set=2, binding=3) uniform sampler2D environmentMap;
 layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 localLights[17];
     mat4 localMatrices[24];
@@ -190,6 +192,53 @@ vec3 directBrdf(vec3 base, float metallic, float roughness, vec3 n, vec3 v, vec3
     return pi * nl * mix(dielectric, metal, metallic);
 }
 
+// The HDR atlas has six face columns and eight rows. In tile units, [0,1]
+// spans the inner image edges. Bilinear taps at those edges blend with the
+// one-pixel gutter baked from the neighboring face (clamped for the BRDF LUT).
+vec2 innerTile(vec2 uv, float pitch) {
+    return (1. + uv * (pitch - 2.)) / pitch;
+}
+
+vec2 environmentFace(vec3 direction, float pitch) {
+    // Inverse Y rotation takes a world direction into the environment frame.
+    float c = localLights[0].z, s = localLights[0].w;
+    vec3 d = vec3(c * direction.x - s * direction.z, direction.y,
+                  s * direction.x + c * direction.z);
+    int face = pointFace(d);
+    vec2 st;
+    if (face < 2) st = vec2(face == 0 ? -d.z : d.z, -d.y) / abs(d.x);
+    else if (face < 4) st = vec2(d.x, face == 2 ? d.z : -d.z) / abs(d.y);
+    else st = vec2(face == 4 ? d.x : -d.x, -d.y) / abs(d.z);
+    return vec2(float(face), 0.) + innerTile(.5 * st + .5, pitch);
+}
+
+vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n, vec3 v) {
+    float intensity = localLights[0].y;
+    if (intensity < 0.) return .12 * base * (1. - metallic) * ao;
+    if (intensity == 0.) return vec3(0.);
+
+    const vec2 grid = vec2(6., 8.);
+    float pitch = float(textureSize(environmentMap, 0).x) / grid.x;
+    vec2 diffuse = environmentFace(n, pitch);
+    vec3 irradianceOverPi = textureLod(environmentMap, (diffuse + vec2(0., 6.)) / grid, 0.).rgb;
+
+    // Rows 0..5 are GGX prefilters at equal perceptual roughness intervals.
+    vec2 reflection = environmentFace(reflect(-v, n), pitch);
+    float row = roughness * 5.;
+    vec2 lo = reflection + vec2(0., floor(row));
+    vec2 hi = reflection + vec2(0., ceil(row));
+    vec3 prefiltered = mix(textureLod(environmentMap, lo / grid, 0.).rgb,
+                           textureLod(environmentMap, hi / grid, 0.).rgb, fract(row));
+
+    // Split sum: F = F0 * A + B from the (NdotV, roughness) LUT.
+    // F weights the reflection, leaving (1 - F) for dielectric diffuse.
+    vec2 lut = innerTile(vec2(clamp(dot(n, v), 0., 1.), roughness), pitch);
+    vec2 ab = textureLod(environmentMap, (lut + vec2(0., 7.)) / grid, 0.).rg;
+    vec3 f0 = mix(vec3(.04), base, metallic);
+    vec3 f = f0 * ab.x + ab.y;
+    return ao * intensity * (prefiltered * f + irradianceOverPi * base * (1. - metallic) * (1. - f));
+}
+
 vec4 physicalColor() {
     vec4 base = baseFactor * albedo;
     vec3 emission = emissionNormal.rgb;
@@ -239,7 +288,7 @@ vec4 physicalColor() {
         direct += directBrdf(base.rgb, metallic, roughness, n, v, toward)
                   * intensity.rgb * (attenuation / 3.141592653589793);
     }
-    vec3 ambient = .12 * base.rgb * (1. - metallic) * ao;
+    vec3 ambient = indirectLight(base.rgb, metallic, roughness, ao, n, v);
     vec3 radiance = (direct + ambient + emission) * sun.w;
     // Keep highlights in linear light through the FP16 world pass. Post handles display encoding.
     if (surfaceMode.y > .5) return vec4(clamp(radiance, 0., 65504.), base.a);

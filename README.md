@@ -8,6 +8,14 @@ A C# game engine for developers and coding agents. Run a game on a CPU, inspect 
 
 The 32-second film runs automatically. Follow a courier over a bridge and through a crumbling barricade. The same simulation runs headlessly, with native SDL graphics or in a WebGL 2 browser. Inspect the [vault](https://brilliant-fire-b35b.yeet.page/?tick=450) or the [wall impact](https://brilliant-fire-b35b.yeet.page/?tick=785) at a fixed tick.
 
+## Rotate the studio lights
+
+[![An articulated brass dragonfly with turquoise wings and mirrored eyes](docs/ornithopter.jpg)](https://bright-storm-726c.yeet.page/)
+
+[Watch Ornithopter](https://bright-storm-726c.yeet.page/) · [Starting light](https://bright-storm-726c.yeet.page/?tick=0) · [Half a turn](https://bright-storm-726c.yeet.page/?tick=480) · [Source](samples/Ornithopter)
+
+The crank, wings and camera line up twice during the 16-second loop. Compare those two frames to see [environment lighting](docs/environment-lighting.md) move across the metalwork.
+
 ## Follow a swinging lantern
 
 [![A brass lantern above an iron railing casts a moving shadow across the courtyard](docs/lamplighter.jpg)](https://fresh-star-6209.yeet.page/)

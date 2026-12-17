@@ -60,11 +60,16 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     public RenderPass Passes { get; init; } = RenderPass.Both;
 }
 
+/// <summary>Indirect illumination of PBR materials from a prepared radiance map. Rotation is in radians about Y.</summary>
+public readonly record struct EnvironmentLighting(EnvironmentMap Map, float Rotation = 0, float Intensity = 1);
+
 /// <summary>One ordered draw list with an immutable RGBA8 nearest/clamped atlas.</summary>
 public sealed class Scene
 {
     /// <summary>Opt in to a lit, shadow-mapped world. Null preserves the basic textured pipeline.</summary>
     public Lighting? Lighting { get; set; }
+    /// <summary>Optional diffuse and specular illumination. A null environment retains constant ambient light.</summary>
+    public EnvironmentLighting? Environment { get; set; }
     /// <summary>Up to four local sources for PBR materials. Assign before selecting visible clusters.</summary>
     public LocalLight[] LocalLights { get; set; } = [];
 

@@ -29,6 +29,7 @@ public static class GameRunner
                 var pbr = new Dictionary<string, object>();
                 var hdrExposure = new Dictionary<string, float?>();
                 var localLights = new Dictionary<string, object>();
+                var environment = new Dictionary<string, object?>();
                 foreach (bool depth in new[] { false, true })
                 {
                     var scene = game.Draw(depth, 16f / 9f, 0);
@@ -44,6 +45,12 @@ public static class GameRunner
                     }).ToArray();
                     pbr[view] = Materials(scene);
                     hdrExposure[view] = scene.HdrExposure;
+                    environment[view] = scene.Environment is { } env ? new
+                    {
+                        size = env.Map.Size, width = env.Map.Width, height = env.Map.Height,
+                        bytes = env.Map.Pixels.LongLength * sizeof(ushort),
+                        rotation = env.Rotation, intensity = env.Intensity
+                    } : null;
                     localLights[view] = scene.LocalLights.Select(l => new
                     {
                         kind = l.IsSpot ? "spot" : "point",
@@ -60,7 +67,7 @@ public static class GameRunner
                 static string[] Resources(FrameResource mask) => Enum.GetValues<FrameResource>()
                     .Where(r => (mask & r) != 0)
                     .Select(r => JsonNamingPolicy.CamelCase.ConvertName(r.ToString())).ToArray();
-                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, hdrExposure, localLights,
+                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, hdrExposure, localLights, environment,
                     assets = assets.Metadata, replayTicks = session.LastTick, format = TraceData.FormatFor(game), objects = game.State.Select(p => p.Key) }));
                 return 0;
             }
