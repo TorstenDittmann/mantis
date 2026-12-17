@@ -34,7 +34,7 @@ Use [remappable controls](docs/bindings.md) in a local build. The game uses [edi
 
 ![Breakwater, rendered by Mantis on a CPU with SDL_GPU and Mesa Lavapipe](docs/breakwater.png)
 
-[Breakwater](samples/Breakwater) is a stealth raid in a lighthouse harbor. Evade patrols, breach a barricade, steal the intel and reach your extraction boat. [Starfall](samples/Starfall) is an arcade shooter with two waves of drones, power-ups and a boss fight. Each game is an independent C# project. Both support 2D and 3D cameras, headless replays, desktop play and static browser export.
+[Breakwater](samples/Breakwater) is a stealth raid in a lighthouse harbor. Evade patrols, breach a barricade, steal the intel and reach your extraction boat. [Starfall](samples/Starfall) is an arcade shooter with two waves of drones, power-ups and a boss fight. [Play in the browser](https://cool-dog-128c.yeet.page/?view=2d) or [inspect the victory frame](https://cool-dog-128c.yeet.page/?tick=1290&view=3d). Each game is an independent C# project. Both support 2D and 3D cameras, headless replays, desktop play and static browser export.
 
 Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). From the engine root, try a CPU-only run, a native game or the full web arcade.
 

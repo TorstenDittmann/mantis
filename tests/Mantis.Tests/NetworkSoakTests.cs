@@ -4,6 +4,11 @@ using Xunit.Abstractions;
 
 namespace Mantis.Tests;
 
+// Isolate the allocation probe from concurrent tests and their process-wide collections.
+[CollectionDefinition(nameof(NetworkSoakTests), DisableParallelization = true)]
+public sealed class NetworkAllocationCollection { }
+
+[Collection(nameof(NetworkSoakTests))]
 public sealed class NetworkSoakTests(ITestOutputHelper output)
 {
     private const int Window = 12, Ticks = 50 * 60 * 60, RejoinEvery = 10_000, Gap = 12;
@@ -26,8 +31,9 @@ public sealed class NetworkSoakTests(ITestOutputHelper output)
         // before reading steady-state allocations, including the stale-peer rejection path.
         var result = await Task.Factory.StartNew(static () =>
         {
-            var warmup = Run(RejoinEvery + 2_000);
-            if (warmup.Rejoins != 1) throw new InvalidOperationException("Warmup did not exercise a rejoin.");
+            // Include the complete workload so the runtime can promote frequently called methods.
+            var warmup = Run(Ticks);
+            if (warmup.Rejoins != 17) throw new InvalidOperationException("Warmup missed a rejoin.");
             return Run(Ticks);
         }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         var server = result.Room;
