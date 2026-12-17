@@ -1,6 +1,6 @@
 # Working on Mantis
 
-Mantis is an open-source C# game engine for developers and coding agents. The same gameplay code runs headlessly at 60 Hz, on SDL3 and in a WebGL 2 browser. Changes should preserve the CPU-only workflow. The engine has no required editor.
+Mantis is an open-source C# game engine for developers and coding agents. The same gameplay code runs headlessly at a fixed 60 Hz tick, on SDL3 and in a WebGL 2 browser. Rendering follows the display's refresh rate, and games can [interpolate between ticks](docs/projects.md#smooth-motion-on-fast-displays). Changes should preserve the CPU-only workflow. The engine has no required editor.
 
 ## Start here
 
