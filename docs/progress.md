@@ -6,9 +6,17 @@ The checklists track current status. This log preserves what was verified at eac
 
 ## Current handoff
 
-**Next suggested task — prepare lighting assets.** Add Radiance HDR import to [asset preparation](preparation.md) and exercise checked, cached and failed bakes from the CLI and MCP. Follow with IMPORT-01 for the courtyard door, geometry, material slots and texture assignments. Continue [hardware qualification](roadmap/06-release.md) independently.
+**Next suggested task — IMPORT-01.** Keep the existing flat GLB loader for older games. Add a scene path for multiple nodes and material slots. Compare the same Blender doorway as embedded GLB and external glTF, then inspect UV selection, samplers and alpha in both renderers. Continue [release qualification](roadmap/06-release.md) independently.
 
 **Release status.** Development builds only. Fixed-runner timing, physical hardware qualification, candidate release evidence and the release audit remain open. Keep all validation in Mantis. No external game migration is in progress.
+
+## Development SDK 0.4.0-dev.11
+
+The Linux Release build and 443 tests passed. The following work contributes to IMPORT-05. The general dependency and recovery check remains open.
+
+- The [Radiance importer](preparation.md#bake-a-lighting-panorama) prepares reusable, versioned environment maps on a CPU. [CLI and MCP](../tests/environment-assets-smoke.py) tested the local checkout and an installed package. A bad edit preserved the previous output. Correcting it changed the embedded lighting value from 2 to 3 and the rebuilt game replayed 210 ticks successfully.
+- A real 1024 × 512 [Studio Small 09](https://polyhaven.com/a/studio_small_09) source by Sergej Majboroda ([CC0](https://polyhaven.com/license)) produced a 443,944-byte file at size 32 and 128 samples. The next preparation reused the map. The source file stays outside the repository.
+- All 14 checks passed for [local lighting](https://github.com/TorstenDittmann/mantis/pull/7/checks) and again for [environment lighting](https://github.com/TorstenDittmann/mantis/pull/8/checks). Hardware validation remains open.
 
 ## Development SDK 0.4.0-dev.10
 

@@ -30,8 +30,13 @@ public sealed class EnvironmentMap
     /// three quarters across and +Y is up. Input channels must be in the range [0, 65504].
     /// </summary>
     public static EnvironmentMap Bake(int width, int height, ReadOnlySpan<Vector3> radiance,
-        int size = 32, int samples = 128)
+        int size = 32, int samples = 128) => Bake(width, height, radiance, size, samples, default);
+
+    /// <summary>Prepare the same map offline with cooperative cancellation between rows.</summary>
+    public static EnvironmentMap Bake(int width, int height, ReadOnlySpan<Vector3> radiance,
+        int size, int samples, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         if (size is < 1 or > MaxSize) throw new ArgumentOutOfRangeException(nameof(size));
         if (samples is < 1 or > 4096) throw new ArgumentOutOfRangeException(nameof(samples));
         if (width <= 0 || height <= 0 || (long)width * height != radiance.Length)
@@ -65,6 +70,7 @@ public sealed class EnvironmentMap
                 for (int y = -1; y <= size; y++)
                     for (int x = -1; x <= size; x++)
                     {
+                        if (x == -1) token.ThrowIfCancellationRequested();
                         // Project the gutter past the edge of the face, into the neighboring directions.
                         var n = Direction(face, (2 * x + 1f) / size - 1, (2 * y + 1f) / size - 1);
                         Vector3 rgb;
@@ -85,7 +91,7 @@ public sealed class EnvironmentMap
                         map.Store(face, row, x, y, rgb);
                     }
         }
-        map.IntegrateBrdf(sequence, kernel);
+        map.IntegrateBrdf(sequence, kernel, token);
         return map;
     }
 
@@ -136,12 +142,13 @@ public sealed class EnvironmentMap
         return new(sample.X * sin, sample.Y * sin, MathF.Sqrt(cos2));
     }
 
-    private void IntegrateBrdf(Vector3[] sequence, Vector3[] halfVectors)
+    private void IntegrateBrdf(Vector3[] sequence, Vector3[] halfVectors, CancellationToken token)
     {
         // Split Schlick Fresnel into F0 * A + B. Use the lit shader's height-correlated
         // Smith visibility and divide by the GGX half-vector sampling PDF.
         for (int y = -1; y <= Size; y++)
         {
+            token.ThrowIfCancellationRequested();
             float roughness = (Math.Clamp(y, 0, Size - 1) + .5f) / Size;
             float a2 = roughness * roughness * roughness * roughness;
             for (int i = 0; i < sequence.Length; i++) halfVectors[i] = Ggx(sequence[i], roughness);

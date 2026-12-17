@@ -48,6 +48,7 @@ The example uses `Mantis.Game` and `System.Numerics`. Treat shared mesh arrays a
 | Entry | Supported data |
 | --- | --- |
 | `atlas` | One non-interlaced, 8-bit RGB or RGBA PNG, 1–4096 pixels on each axis. RGB becomes opaque RGBA. Convert indexed, grayscale or animated images to static RGBA before import. |
+| [`environments`](preparation.md#bake-a-lighting-panorama) (.mibl) | A prepared lighting map for a PBR scene. Read `assets.Environment(id)` and share the map across draws. |
 | [`prefabs`](prefabs.md) (.json) | Static mesh and sprite compositions, including nested references with transforms and local material overrides. Inspect leaf IDs through `assets.Prefab(id).Parts`. |
 | `sprites` | `[x, y, width, height]` in integer pixels from the top left of the atlas. A sprite is an unlit, centered unit square in XY. Scale its transform to the desired aspect ratio. |
 | `meshes` (.obj) | OBJ positions (`v`), optional UVs (`vt`) and normals (`vn`), triangles and convex quads. Positive and relative indices are supported. Groups are flattened. Export normals for smooth surfaces. Missing normals use the triangle normal. Disable material library export and apply a tint in C#. |

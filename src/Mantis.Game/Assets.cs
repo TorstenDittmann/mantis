@@ -23,6 +23,7 @@ public sealed partial class Assets
     private readonly Dictionary<string, Mesh> _models = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Mesh> _sprites = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Vector4> _materials = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, EnvironmentMap> _environments = new(StringComparer.Ordinal);
     private readonly List<AssetInfo> _metadata = [];
 
     private Assets() { }
@@ -32,6 +33,7 @@ public sealed partial class Assets
     public Mesh Mesh(string id) => Lookup(_models, "mesh", id);
     public Mesh Sprite(string id) => Lookup(_sprites, "sprite", id);
     public Vector4 Material(string id) => Lookup(_materials, "material", id);
+    public EnvironmentMap Environment(string id) => Lookup(_environments, "environment", id);
 
     private static T Lookup<T>(Dictionary<string, T> entries, string kind, string id) =>
         entries.TryGetValue(id, out var value) ? value : throw new InvalidDataException($"Unknown {kind} '{id}'.");
@@ -85,12 +87,13 @@ public sealed partial class Assets
 
         var rigFiles = new Dictionary<string, SkinnedModel>(StringComparer.Ordinal);
         var meshFiles = new Dictionary<string, Mesh>(StringComparer.Ordinal);
+        var environmentFiles = new Dictionary<string, EnvironmentMap>(StringComparer.Ordinal);
         var prefabs = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var section in root.EnumerateObject())
         {
             if (section.Name == "atlas")
                 continue;
-            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs"))
+            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs" or "environments"))
                 throw new InvalidDataException($"Unsupported asset section '{section.Name}'.");
             if (section.Value.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException($"Expected an object of stable IDs in '{section.Name}'.");
@@ -103,6 +106,16 @@ public sealed partial class Assets
 
                 switch (section.Name)
                 {
+                    case "environments":
+                        string mapPath = PathFor(value, id, ".mibl");
+                        if (!environmentFiles.TryGetValue(mapPath, out var map))
+                        {
+                            map = Decode(id, mapPath, open, EnvironmentMap.Load);
+                            environmentFiles.Add(mapPath, map);
+                        }
+                        _environments.Add(id, map);
+                        _metadata.Add(new("environment", id, mapPath, Width: map.Width, Height: map.Height));
+                        break;
                     case "prefabs":
                         if (prefabs.Count >= 4096) throw new InvalidDataException("More than 4096 prefabs.");
                         string source = PathFor(value, id, ".json");

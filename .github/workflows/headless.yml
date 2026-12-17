@@ -63,6 +63,7 @@ jobs:
           cp artifacts/rebuild/release/*.nupkg artifacts/distribution/
           python3 tools/reproduce_sdk.py --verify artifacts/rebuild/release artifacts/distribution/*.nupkg
           python3 tests/sdk-smoke.py artifacts/distribution
+          python3 -B tests/environment-assets-smoke.py --package artifacts/distribution/*.nupkg
       - name: Retain package inventory and checksums
         if: always()
         uses: actions/upload-artifact@v4
