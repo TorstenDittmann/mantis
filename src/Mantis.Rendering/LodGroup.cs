@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Mantis.Rendering;
 
-/// <summary>Submitted passes, whether color used the distant mesh, and whether a voxel wall hid color.</summary>
+/// <summary>Submitted passes, whether the camera used the distant mesh, and whether a wall hid the camera draw.</summary>
 public readonly record struct VisibilityDecision(RenderPass Passes, bool Distant, bool Occluded);
 
 /// <summary>
@@ -20,8 +20,9 @@ public sealed class LodGroup
 
     public LodGroup(Batch full, Mesh? distant = null, float switchDistance = 0)
     {
+        RenderGraph.ValidateMask(full.Passes);
         if (full.Mesh == null || full.Instances is not { Length: > 0 } ||
-            full.Mesh.Surface == Surface.Sky || (full.Passes & ~RenderPass.Both) != 0)
+            full.Mesh.Surface == Surface.Sky || (full.Passes & RenderPass.Overlay) != 0)
             throw new ArgumentException("Expected a world mesh and at least one instance.", nameof(full));
         if (distant != null && distant.Surface != full.Mesh.Surface)
             throw new ArgumentException("Detail levels must share a surface.", nameof(distant));
@@ -84,17 +85,18 @@ public sealed class LodGroup
         if (!Finite(eye)) throw new ArgumentOutOfRangeException(nameof(eye));
         if (_full.Mesh.VertexRevision != _fullRevision || (_distant?.VertexRevision ?? 0) != _distantRevision)
             throw new InvalidOperationException("Rebuild the detail group after changing its vertices.");
-        bool color = (_full.Passes & RenderPass.Color) != 0 && Geometry.Visible(Min, Max, scene.ViewProjection);
-        bool occluded = color && walls != null && walls.Occludes(scene, eye, Min, Max);
+        var cameraPass = _full.Passes & (RenderPass.Color | RenderPass.Transparent);
+        bool visible = cameraPass != RenderPass.None && Geometry.Visible(Min, Max, scene.ViewProjection);
+        bool occluded = visible && walls != null && walls.Occludes(scene, eye, Min, Max);
+        if (!visible || occluded) cameraPass = RenderPass.None;
         bool shadow = (_full.Passes & RenderPass.Shadow) != 0 &&
             _full.Mesh.Surface is not (Surface.Water or Surface.Smoke) &&
             scene.Lighting is Lighting light && Geometry.Visible(Min, Max, light.LightViewProjection);
-        var passes = shadow ? RenderPass.Shadow : RenderPass.None;
-        if (color && !occluded) passes |= RenderPass.Color;
-        bool distant = (passes & RenderPass.Color) != 0 && _distant != null &&
+        var passes = shadow ? cameraPass | RenderPass.Shadow : cameraPass;
+        bool distant = cameraPass != RenderPass.None && _distant != null &&
             Vector3.Distance(eye, Vector3.Clamp(eye, Min, Max)) >= _switchDistance;
         if (distant)
-            scene.Batches.Add(new Batch(_distant!, _full.Instances) { Passes = RenderPass.Color });
+            scene.Batches.Add(new Batch(_distant!, _full.Instances) { Passes = cameraPass });
         var fullPasses = distant ? passes & RenderPass.Shadow : passes;
         if (fullPasses != RenderPass.None) scene.Batches.Add(_full with { Passes = fullPasses });
         return new(passes, distant, occluded);

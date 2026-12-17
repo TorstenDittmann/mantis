@@ -50,12 +50,12 @@ internal sealed partial class AssetPrep(string project)
     {
         string recipe = SafePath(project, RecipePath);
         if (!File.Exists(recipe))
-            throw new InvalidDataException($"Create {RecipePath} with sprite, mesh, rig or material IDs first.");
+            throw new InvalidDataException($"Create {RecipePath} with sprite, mesh, rig, prefab or material IDs first.");
         using var doc = ReadRecipe(recipe);
         var spec = doc.RootElement;
         if (spec.ValueKind != JsonValueKind.Object) throw Error("Expected a JSON object.");
         foreach (var entry in spec.EnumerateObject())
-            if (entry.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "padding" or "license" or "licenses"))
+            if (entry.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "prefabs" or "padding" or "license" or "licenses"))
                 throw Error($"Unknown setting '{entry.Name}'.");
 
         int padding = 1;
@@ -66,16 +66,20 @@ internal sealed partial class AssetPrep(string project)
         var materials = Entries("materials");
         var meshes = Entries("meshes");
         var rigs = Entries("rigs");
+        var prefabs = Entries("prefabs");
         var licenses = Entries("licenses");
         string? license = spec.TryGetProperty("license", out var text) ? Value("license", text) : null;
-        int count = sprites.Count + materials.Count + meshes.Count + rigs.Count;
+        int count = sprites.Count + materials.Count + meshes.Count + rigs.Count + prefabs.Count;
         if (count is < 1 or > 4096) throw Error("Declare 1 to 4096 assets.");
         Paths(sprites, ".png");
         Paths(meshes, ".obj", ".glb", ".vox");
         Paths(rigs, ".glb");
-        ReadSources(sprites.Values.Concat(meshes.Values).Concat(rigs.Values), licenses);
+        Paths(prefabs, ".json");
+        ReadSources(sprites.Values.Concat(meshes.Values).Concat(rigs.Values).Concat(prefabs.Values), licenses);
 
         string key = Digest(Encode(new { Format, padding, sprites, materials, meshes, rigs, license, dependencies = _dependencies }));
+        // Preserve fingerprints for existing recipes and include ID-to-source mappings for compositions.
+        if (prefabs.Count != 0) key = Digest(Encode(new { key, prefabs }));
         string textureKey = Digest(Encode(new
         {
             Format, padding, sprites, sources = sprites.Values.Select(path => _dependencies[path].Sha256)
@@ -96,11 +100,12 @@ internal sealed partial class AssetPrep(string project)
                 manifest.Add("sprites", sheet.Sprites.ToDictionary(s => s.Key, s => s.Value.Rect));
             }
             if (materials.Count > 0) manifest.Add("materials", materials);
-            if (meshes.Count > 0) manifest.Add("meshes", CopyModels(meshes));
-            if (rigs.Count > 0) manifest.Add("rigs", CopyModels(rigs));
+            if (meshes.Count > 0) manifest.Add("meshes", CopyFiles(meshes));
+            if (rigs.Count > 0) manifest.Add("rigs", CopyFiles(rigs));
+            if (prefabs.Count > 0) manifest.Add("prefabs", CopyFiles(prefabs));
 
             _outputs[Manifest] = Encode(manifest);
-            // Validate the exact bytes the game will load, including copied meshes and rigs.
+            // Validate the exact bytes the game will load, including nested prefab references.
             using var stream = new MemoryStream(_outputs[Manifest], writable: false);
             try { Assets.Load(stream, name => _outputs.TryGetValue(name, out var data) ? new MemoryStream(data, false) : null); }
             catch (InvalidDataException e)
@@ -123,7 +128,7 @@ internal sealed partial class AssetPrep(string project)
             fingerprint = key, cached, atlasReused = reuse,
             manifest = "Assets/" + Manifest, metadata = "Assets/" + Report,
             atlas = sheet == null ? null : new { path = "Assets/" + Texture, sheet.Width, sheet.Height, padding },
-            sprites = sprites.Count, materials = materials.Count, meshes = meshes.Count, rigs = rigs.Count,
+            sprites = sprites.Count, materials = materials.Count, meshes = meshes.Count, rigs = rigs.Count, prefabs = prefabs.Count,
             changed = _dependencies.Keys.Union(old?.Dependencies.Keys.AsEnumerable() ?? [])
                 .Where(p => _dependencies.GetValueOrDefault(p) != old?.Dependencies.GetValueOrDefault(p)).Order(StringComparer.Ordinal),
             missingLicenses = _dependencies.Where(d => license == null && d.Value.License == null).Select(d => d.Key)
@@ -176,10 +181,10 @@ internal sealed partial class AssetPrep(string project)
             if (!_inputs.ContainsKey(path)) throw Error($"License for unused source '{path}'.");
     }
 
-    private Dictionary<string, string> CopyModels(SortedDictionary<string, string> models)
+    private Dictionary<string, string> CopyFiles(SortedDictionary<string, string> files)
     {
         var paths = new Dictionary<string, string>();
-        foreach (var (id, path) in models)
+        foreach (var (id, path) in files)
         {
             string name = $"Prepared/{_dependencies[path].Sha256}{Path.GetExtension(path).ToLowerInvariant()}";
             _outputs[name] = _inputs[path];

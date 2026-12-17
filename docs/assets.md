@@ -48,6 +48,7 @@ The example uses `Mantis.Game` and `System.Numerics`. Treat shared mesh arrays a
 | Entry | Supported data |
 | --- | --- |
 | `atlas` | One non-interlaced, 8-bit RGB or RGBA PNG, 1–4096 pixels on each axis. RGB becomes opaque RGBA. Convert indexed, grayscale or animated images to static RGBA before import. |
+| [`prefabs`](prefabs.md) (.json) | Static mesh and sprite compositions, including nested references with transforms and local material overrides. Inspect leaf IDs through `assets.Prefab(id).Parts`. |
 | `sprites` | `[x, y, width, height]` in integer pixels from the top left of the atlas. A sprite is an unlit, centered unit square in XY. Scale its transform to the desired aspect ratio. |
 | `meshes` (.obj) | OBJ positions (`v`), optional UVs (`vt`) and normals (`vn`), triangles and convex quads. Positive and relative indices are supported. Groups are flattened. Export normals for smooth surfaces. Missing normals use the triangle normal. Disable material library export and apply a tint in C#. |
 | `meshes` (.glb) | Static binary glTF 2.0 with a single embedded buffer. The loader flattens the active scene, applies node transforms and accepts indexed or unindexed triangles. Normals, UV0, vertex colors and material base color are supported. Bake textures into the scene atlas and remap UV0 before export. Embedded images, external resources, required extensions, compression, morph targets, skins and clips are unsupported. |

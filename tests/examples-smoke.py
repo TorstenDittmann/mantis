@@ -63,4 +63,11 @@ with tempfile.TemporaryDirectory() as tmp:
     assert frames[120]["state"]["manta"]["phase"] == 2
     assert [(f["tick"], e["kind"]) for f in frames for e in f["events"]] == [
         *[(t, "wingbeat") for t in range(240, 1441, 240)], (1440, "returned")]
-    print("Verified harbor extraction, Crown boss fight, village crossing and Pelagic loop.")
+    trace = Path(tmp) / "glasshouse.json"
+    end = run("Glasshouse", "--verify", "--expect-complete", "--save", trace)
+    assert end["verified"] and end["succeeded"] and end["tick"] == 960
+    frames = json.loads(trace.read_text())["frames"]
+    assert frames[0]["state"] == frames[-1]["state"] != frames[480]["state"]
+    assert [(f["tick"], e["kind"]) for f in frames for e in f["events"]] == [
+        (480, "approached"), (960, "returned")]
+    print("Verified harbor extraction, Crown boss fight, village crossing, Pelagic and Glasshouse loops.")

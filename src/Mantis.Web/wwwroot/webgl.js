@@ -34,6 +34,24 @@ void main() {
     if (pixel.a < .01) discard;
 }`;
 
+// A single triangle covers the viewport. Both framebuffers use WebGL's
+// bottom-left pixel origin, so there is no UV interpolation or vertical flip.
+const postVertex = `#version 300 es
+void main() {
+    vec2 corner = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+    gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+const postFragment = `#version 300 es
+precision highp float;
+uniform sampler2D sceneColor;
+uniform vec3 postTint;
+out vec4 pixel;
+void main() {
+    vec4 sampleColor = texelFetch(sceneColor, ivec2(gl_FragCoord.xy), 0);
+    pixel = vec4(sampleColor.rgb * postTint, sampleColor.a);
+}`;
+
 export function createRenderer(canvas, runtime, { cinematic, paused, commands, quality = 'auto', profile = false }) {
     if (!['auto', 'review', 'standard', 'cinematic'].includes(quality))
         throw new Error('Invalid quality. Expected auto, review, standard or cinematic.');
@@ -46,8 +64,9 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     const renderer = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '';
     // Profiling must not change the automatic quality of a simple game.
     const software = !!(cinematic || commands) && /swiftshader|llvmpipe|softpipe|software/i.test(renderer);
+    const screenSamples = Math.max(1, gl.getParameter(gl.SAMPLES));
     const meter = profile ? createProfiler(gl, renderer || gl.getParameter(gl.RENDERER) || 'WebGL 2',
-        quality, Math.max(1, gl.getParameter(gl.SAMPLES))) : null;
+        quality, screenSamples) : null;
 
     function pipeline(vs, fs) {
         const program = gl.createProgram();
@@ -72,6 +91,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
 
     function texture() {
         const texture = gl.createTexture();
+        if (!texture) throw new Error('Cannot allocate a texture.');
         gl.bindTexture(gl.TEXTURE_2D, texture);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
@@ -80,25 +100,112 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         return texture;
     }
 
-    // Allocate programs and the depth-only target only for scenes with lights.
+    // The atlas stays on unit 0, shadow depth on 1 and resolved world color on 2.
+    // Keep compiled programs across toggles but release unused image storage.
+    function release(target) {
+        if (target.multisample) gl.deleteFramebuffer(target.multisample);
+        if (target.framebuffer) gl.deleteFramebuffer(target.framebuffer);
+        if (target.color) gl.deleteRenderbuffer(target.color);
+        if (target.depth) gl.deleteRenderbuffer(target.depth);
+        if (target.map) gl.deleteTexture(target.map);
+    }
+
+    function framebuffer() {
+        const buffer = gl.createFramebuffer();
+        if (!buffer) throw new Error('Cannot allocate a framebuffer.');
+        gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+        return buffer;
+    }
+
+    function checkFramebuffer() {
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+            throw new Error('Incomplete WebGL render target.');
+    }
+
     function shadows() {
         const lowPower = quality === 'auto' && !paused && (software || matchMedia('(pointer: coarse)').matches);
         const size = quality === 'review' || lowPower ? 1024 : 2048;
-        const framebuffer = gl.createFramebuffer();
-        gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-        gl.activeTexture(gl.TEXTURE1);
-        const map = texture();
-        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, size, size);
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, map, 0);
-        gl.drawBuffers([gl.NONE]);
-        gl.readBuffer(gl.NONE);
-        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
-            throw new Error('Cannot create the shadow map.');
-        gl.activeTexture(gl.TEXTURE0);
-        return { framebuffer, size, shadow: pipeline(shadowVertex, shadowFragment), lit: pipeline(litVertex, litFragment) };
+        const target = { size, framebuffer: framebuffer() };
+        try {
+            gl.activeTexture(gl.TEXTURE1);
+            target.map = texture();
+            gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, size, size);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, target.map, 0);
+            gl.drawBuffers([gl.NONE]);
+            gl.readBuffer(gl.NONE);
+            checkFramebuffer();
+            return target;
+        } catch (error) {
+            release(target);
+            throw error;
+        } finally {
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        }
     }
 
-    let basic, light;
+    function worldTarget(width, height, samples) {
+        const target = { width, height, samples, framebuffer: framebuffer() };
+        function attach(format, attachment) {
+            const buffer = gl.createRenderbuffer();
+            if (!buffer) throw new Error('Cannot allocate a renderbuffer.');
+            gl.bindRenderbuffer(gl.RENDERBUFFER, buffer);
+            if (samples > 1) gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, width, height);
+            else gl.renderbufferStorage(gl.RENDERBUFFER, format, width, height);
+            gl.framebufferRenderbuffer(gl.FRAMEBUFFER, attachment, gl.RENDERBUFFER, buffer);
+            return buffer;
+        }
+        try {
+            gl.activeTexture(gl.TEXTURE2);
+            target.map = texture();
+            gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width, height);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target.map, 0);
+            if (samples > 1) {
+                checkFramebuffer();
+                target.multisample = framebuffer();
+                target.color = attach(gl.RGBA8, gl.COLOR_ATTACHMENT0);
+            }
+            target.depth = attach(gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT);
+            checkFramebuffer();
+            return target;
+        } catch (error) {
+            release(target);
+            if (samples > 1 && !gl.isContextLost()) return worldTarget(width, height, 1);
+            throw error;
+        } finally {
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        }
+    }
+
+    function worldSamples() {
+        if (screenSamples === 1) return 1;
+        // Color and depth must agree. Unsupported counts may be rounded up by
+        // the driver, so select an explicitly supported count for both formats.
+        const counts = format => gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES) ?? [];
+        const depth = counts(gl.DEPTH_COMPONENT24);
+        let samples = 1;
+        for (const n of counts(gl.RGBA8))
+            if (n > samples && n <= screenSamples && depth.includes(n)) samples = n;
+        return samples;
+    }
+
+    let basic, shadow, lit, post, light, world;
+    function targets(lighting, tint, width, height) {
+        if (light && !lighting) {
+            release(light);
+            light = null;
+        }
+        if (world && (!tint || world.width !== width || world.height !== height)) {
+            release(world);
+            world = null;
+        }
+        if (lighting) light ??= shadows();
+        if (tint) world ??= worldTarget(width, height, worldSamples());
+        stats.targetCount = (light ? 1 : 0) + (world ? world.multisample ? 3 : 2 : 0);
+    }
+
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.enable(gl.BLEND);
@@ -106,7 +213,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     texture();
 
     const vertices = [], indices = [], instances = [];
-    const stats = { drawCalls: 0, uploadedBytes: 0, geometryBuffers: 0, geometryBytes: 0, vertexArrays: 0, software };
+    const stats = { drawCalls: 0, uploadedBytes: 0, geometryBuffers: 0, geometryBytes: 0, atlasBytes: 0, vertexArrays: 0,
+        targetCount: 0, software };
     if (meter) {
         stats.instrument = meter.instrument;
         canvas.addEventListener('webglcontextlost', () => meter.discard('context-lost'));
@@ -115,7 +223,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     function setTexture(data, width, height) {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE,
             runtime.localHeapViewU8(), data >>> 0);
-        stats.uploadedBytes += width * height * 4;
+        stats.atlasBytes = width * height * 4;
+        stats.uploadedBytes += stats.atlasBytes;
     }
 
     // .NET owns the source data. WebGL copies directly from the current wasm
@@ -226,7 +335,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     }
 
     // Keep the bits in sync with Mantis.Rendering.RenderPass.
-    const COLOR = 1, SHADOW = 2, OVERLAY = 4;
+    const COLOR = 1, SHADOW = 2, OVERLAY = 4, TRANSPARENT = 8;
     const identity = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
     function drawPass(shader, matrix, draws, count, lighting, pass) {
         const data = runtime.localHeapViewF32(), ids = runtime.localHeapViewI32();
@@ -243,11 +352,9 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             gl.uniform4fv(shader.flash, data, p + 24, 4);
             gl.uniform4fv(shader.haze, data, p + 28, 4);
         }
-        let hasOverlay = false;
         let material = -1;
         // WebRenderer sends vertex, index, instance, surface and pass for each draw.
         for (let i = start; i < start + count; i += 5) {
-            if (ids[i + 4] & OVERLAY) hasOverlay = true;
             if (!(ids[i + 4] & pass)) continue;
             const surface = ids[i + 3];
             // Water, smoke and sky receive light without casting a shadow.
@@ -260,41 +367,90 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             bind(vertex, index, group);
             gl.drawElementsInstanced(gl.TRIANGLES, index.count, gl.UNSIGNED_INT, 0, group.count);
             stats.drawCalls++;
+            meter?.draw(Math.floor(index.count / 3) * group.count);
         }
-        return hasOverlay;
     }
 
-    function submit(matrix, color, draws, count, lighting) {
-        stats.drawCalls = 0;
-        if (lighting) {
-            light ??= shadows();
-            meter?.beginPass('shadow', light.size);
-            gl.bindFramebuffer(gl.FRAMEBUFFER, light.framebuffer);
-            gl.viewport(0, 0, light.size, light.size);
-            gl.clear(gl.DEPTH_BUFFER_BIT);
-            drawPass(light.shadow, matrix, draws, count, lighting, SHADOW);
-            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-            meter?.endPass();
-        } else {
-            basic ??= pipeline(vertex, fragment);
+    function postProcess(tint, width, height) {
+        if (!post) {
+            post = pipeline(postVertex, postFragment);
+            gl.uniform1i(gl.getUniformLocation(post.program, 'sceneColor'), 2);
+            post.tint = gl.getUniformLocation(post.program, 'postTint');
         }
+        meter?.beginPass('postProcess');
+        if (world.multisample) {
+            gl.bindFramebuffer(gl.READ_FRAMEBUFFER, world.multisample);
+            gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, world.framebuffer);
+            gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.bindVertexArray(null);
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.BLEND);
+        try {
+            gl.useProgram(post.program);
+            gl.uniform3fv(post.tint, runtime.localHeapViewF32(), tint >>> 2, 3);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+            stats.drawCalls++;
+            meter?.draw(1);
+        } finally {
+            gl.enable(gl.BLEND);
+            gl.enable(gl.DEPTH_TEST);
+        }
+    }
+
+    // RenderPlan.PackedStages is ordered low nibble first. Stage IDs are
+    // distinct from the per-batch RenderPass bits used inside drawPass.
+    function submit(matrix, color, draws, count, lighting, stages, tint) {
+        stats.drawCalls = 0;
+        const width = gl.drawingBufferWidth, height = gl.drawingBufferHeight;
+        targets(lighting, tint, width, height);
         const data = runtime.localHeapViewF32(), p = color >>> 2;
-        meter?.beginPass('color');
-        gl.viewport(0, 0, canvas.width, canvas.height);
-        gl.clearColor(data[p], data[p + 1], data[p + 2], data[p + 3]);
-        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-        const overlay = drawPass(lighting ? light.lit : basic, matrix, draws, count, lighting, COLOR);
-        meter?.endPass();
-        if (overlay) {
-            basic ??= pipeline(vertex, fragment);
-            meter?.beginPass('overlay');
-            gl.clear(gl.DEPTH_BUFFER_BIT);
-            drawPass(basic, matrix, draws, count, 0, OVERLAY);
+        meter?.recordFrame(stats, data, matrix, width, height, light, world);
+        for (; stages; stages >>>= 4) {
+            switch (stages & 15) {
+                case 1: // Shadow
+                    shadow ??= pipeline(shadowVertex, shadowFragment);
+                    meter?.beginPass('shadow', light.size);
+                    gl.bindFramebuffer(gl.FRAMEBUFFER, light.framebuffer);
+                    gl.viewport(0, 0, light.size, light.size);
+                    gl.clear(gl.DEPTH_BUFFER_BIT);
+                    drawPass(shadow, matrix, draws, count, lighting, SHADOW);
+                    break;
+                case 2: // Opaque, including the original color batches
+                    if (lighting) lit ??= pipeline(litVertex, litFragment);
+                    else basic ??= pipeline(vertex, fragment);
+                    meter?.beginPass('color');
+                    gl.bindFramebuffer(gl.FRAMEBUFFER, world ? world.multisample ?? world.framebuffer : null);
+                    gl.viewport(0, 0, width, height);
+                    gl.clearColor(data[p], data[p + 1], data[p + 2], data[p + 3]);
+                    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+                    drawPass(lighting ? lit : basic, matrix, draws, count, lighting, COLOR);
+                    break;
+                case 3: // Preserve opaque depth and batch order, without writing depth.
+                    meter?.beginPass('transparent');
+                    gl.depthMask(false);
+                    try { drawPass(lighting ? lit : basic, matrix, draws, count, lighting, TRANSPARENT); }
+                    finally { gl.depthMask(true); }
+                    break;
+                case 4:
+                    postProcess(tint, width, height);
+                    break;
+                case 5: // HUD with a fresh depth buffer
+                    basic ??= pipeline(vertex, fragment);
+                    meter?.beginPass('overlay');
+                    gl.clear(gl.DEPTH_BUFFER_BIT);
+                    drawPass(basic, matrix, draws, count, 0, OVERLAY);
+                    break;
+                default:
+                    throw new Error('Unknown render stage.');
+            }
             meter?.endPass();
         }
     }
     runtime.setModuleImports('renderer', {
-        setTexture, setVertices, setIndices, setInstances, retire, submit, beginSubmission: () => meter?.beginSubmission()
+        setTexture, setVertices, setIndices, setInstances, retire, submit,
+        beginSubmission: () => meter?.beginSubmission(stats.uploadedBytes)
     });
     return stats;
 }
@@ -354,16 +510,36 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
         schedule(); // Paused games may never submit another frame.
     }
 
-    function beginSubmission() {
+    function beginSubmission(uploadedBytes = 0) {
         if (!current) return;
         submission = performance.now();
         current.data.sceneMs = submission - drawing;
+        current.uploadStart = uploadedBytes;
+    }
+
+    function recordFrame(stats, heap, matrix, width, height, light, world) {
+        if (!current) return;
+        const data = current.data, offset = matrix >>> 2;
+        data.width = width;
+        data.height = height;
+        // Snapshot before the synchronous WebRenderer call unpins the matrix.
+        data.viewProjection = Array.from(heap.subarray(offset, offset + 16));
+        data.uploadedBytes = stats.uploadedBytes - current.uploadStart;
+        data.geometryBytes = stats.geometryBytes;
+        data.quality.samples = world?.samples ?? samples;
+        data.targetCount = stats.targetCount;
+        // Estimate D24 as a 4-byte storage slot like RGBA8. Exclude the default
+        // framebuffer. MSAA uses a separate single-sample color resolve texture.
+        let targetBytes = light ? 4 * light.size * light.size : 0;
+        if (world) targetBytes += width * height * (8 * world.samples + (world.multisample ? 4 : 0));
+        data.textures = { atlasBytes: stats.atlasBytes, targetBytes, targetCount: stats.targetCount };
     }
 
     function beginPass(name, shadowSize) {
         if (!current) return;
+        current.data.stages.push(name === 'color' ? 'opaque' : name === 'overlay' ? 'hud' : name);
         if (name === 'shadow') current.data.quality.shadowSize = shadowSize;
-        pass = current.data.passes[name] = { cpuMs: 0, gpuMs: null };
+        pass = current.data.passes[name] = { cpuMs: 0, gpuMs: null, drawCalls: 0, triangles: 0 };
         if (current.data.gpuStatus === 'pending') {
             const query = gl.createQuery();
             if (query) {
@@ -374,10 +550,18 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
         passStart = performance.now();
     }
 
+    function draw(triangles) {
+        if (!pass) return;
+        pass.drawCalls++;
+        pass.triangles += triangles;
+    }
+
     function endPass() {
         if (!current) return;
         pass.cpuMs = performance.now() - passStart;
         if (current.data.gpuStatus === 'pending') gl.endQuery(ext.TIME_ELAPSED_EXT);
+        current.data.drawCalls += pass.drawCalls;
+        current.data.triangles += pass.triangles;
         pass = null;
     }
 
@@ -395,16 +579,17 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
             } });
         }
         Object.defineProperty(game, 'Draw', { value(...args) {
-            // Bound outstanding work to eight frames (at most 24 queries).
+            // Bound outstanding work to eight frames (at most 40 queries).
             if (pending.length === 8) release(pending.shift(), 'backlog');
             const data = {
                 frame: ++serial, tick, quality: { preset, shadowSize: 0, samples }, driver,
                 simulationMs, sceneMs: null, submissionMs: null,
-                passes: { shadow: null, color: null, overlay: null },
+                targetCount: 0, stages: [], drawCalls: 0, triangles: 0,
+                passes: { shadow: null, color: null, transparent: null, postProcess: null, overlay: null },
                 gpuStatus: ext ? 'pending' : 'unavailable'
             };
             simulationMs = 0;
-            current = { data, queries: [], polls: 0 };
+            current = { data, queries: [], polls: 0, uploadStart: 0 };
             drawing = performance.now();
             try {
                 host.Draw(...args);
@@ -424,5 +609,5 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
         return game;
     }
 
-    return { instrument, beginSubmission, beginPass, endPass, discard };
+    return { instrument, beginSubmission, recordFrame, beginPass, draw, endPass, discard };
 }

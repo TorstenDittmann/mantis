@@ -4,6 +4,7 @@ using System.Text.Json;
 using Mantis.Core;
 using Mantis.Game;
 using Mantis.Sdl;
+using Mantis.Rendering;
 using MantisProject;
 
 try
@@ -43,7 +44,7 @@ try
     string quality = SdlHost.ValidateQuality(Take("--quality") ?? "auto");
     int width = Number("--width", 1280, 320, 4096);
     int height = Number("--height", 720, 180, 4096);
-    int frames = mode == "benchmark" ? Number("--frames", 120, 3, 36_000) : 0;
+    int frames = mode == "benchmark" ? Number("--frames", 120, 1, 36_000) : 0;
     string? path = null;
     if (mode == "capture")
     {
@@ -115,7 +116,14 @@ try
     {
         ProfileFrames = mode == "benchmark"
     };
-    int litFrames = 0;
+    int litFrames = 0, lastLitSamples = 1;
+    void RecordLitFrame()
+    {
+        litFrames++;
+        lastLitSamples = host.LitSamples;
+    }
+    string[] Stages() => host.LastPlan.Stages.ToArray()
+        .Select(stage => JsonNamingPolicy.CamelCase.ConvertName(stage.ToString())).ToArray();
     object Settings()
     {
         bool lit = mode is "sequence" or "benchmark" ? litFrames > 0 : host.LastFrameLit;
@@ -123,7 +131,7 @@ try
         {
             preset = host.Quality,
             shadowSize = lit ? host.ShadowSize : 0,
-            samples = lit ? host.LitSamples : 1
+            samples = litFrames > 0 ? lastLitSamples : host.LitSamples
         };
     }
     using var audio = mode == "play" ? new SdlAudio(SoundClip.SampleRate, AudioPlayer.VoiceLimit) : null;
@@ -149,14 +157,15 @@ try
             string file = Path.Combine(path!, $"{count:D6}.png");
             if (File.Exists(file)) throw new IOException($"Frame already exists at {file}.");
             Draw(file);
-            if (host.LastFrameLit) litFrames++;
+            if (host.LastFrameLit) RecordLitFrame();
             count++;
         }
         string receipt = JsonSerializer.Serialize(new
         {
             scenario = game.Title, path, width, height, seed = game.Seed, runId, build = game.Build,
             start = tick, last = tick + (count - 1) * stride, stride, frames = count, litFrames,
-            ticksPerSecond = ProjectGame.TicksPerSecond, driver = host.Driver, quality = Settings()
+            ticksPerSecond = ProjectGame.TicksPerSecond, driver = host.Driver, quality = Settings(),
+            stages = Stages(), targetCount = host.TargetCount, targetReleases = host.TargetReleases
         });
         File.WriteAllText(Path.Combine(path!, "sequence.json"), receipt + Environment.NewLine);
         output.WriteLine(receipt);
@@ -169,6 +178,7 @@ try
         scenario = game.Title, path, view = is3D ? "3d" : "2d", yaw, width, height,
         tick = game.Tick, state = game.State, completed = game.IsComplete, succeeded = game.Succeeded, seed = game.Seed,
         build = game.Build, runId, followingReplay = follow, driver = host.Driver,
+        stages = Stages(), targetCount = host.TargetCount, targetReleases = host.TargetReleases,
         rendererBuild = typeof(SdlHost).Module.ModuleVersionId, quality = Settings(), measurements,
         audio = audio == null ? null : new { driver = audio.Driver, muted = audio.Muted, clipsQueued = audio.ClipsQueued }
     });
@@ -270,8 +280,10 @@ try
         for (int i = 0; i < 5; i++) Draw();
         long totalUploadBytes = 0;
         double simulation = 0, sceneTime = 0, submission = 0, wait = 0, upload = 0;
-        double shadow = 0, color = 0, overlay = 0;
-        int overlays = 0;
+        double shadow = 0, color = 0, overlay = 0, transparent = 0, post = 0;
+        int overlays = 0, alphaFrames = 0, postFrames = 0;
+        double lastSimulation = 0, lastScene = 0;
+        System.Numerics.Matrix4x4 camera = default;
         start = Stopwatch.GetTimestamp();
         for (int i = 0; i < frames; i++)
         {
@@ -283,14 +295,19 @@ try
             long drawn = Stopwatch.GetTimestamp();
             host.Draw(scene);
             ms[i] = Stopwatch.GetElapsedTime(before).TotalMilliseconds;
-            simulation += Stopwatch.GetElapsedTime(before, stepped).TotalMilliseconds;
-            sceneTime += Stopwatch.GetElapsedTime(stepped, drawn).TotalMilliseconds;
+            lastSimulation = Stopwatch.GetElapsedTime(before, stepped).TotalMilliseconds;
+            lastScene = Stopwatch.GetElapsedTime(stepped, drawn).TotalMilliseconds;
+            camera = scene.ViewProjection;
+            simulation += lastSimulation;
+            sceneTime += lastScene;
             var profile = host.LastTimings;
             submission += profile.SubmissionMs;
             wait += profile.WaitMs;
             upload += profile.UploadMs;
-            if (profile.ShadowMs is double s) { shadow += s; litFrames++; }
+            if (profile.ShadowMs is double s) { shadow += s; RecordLitFrame(); }
             color += profile.ColorMs;
+            if (profile.TransparentMs is double a) { transparent += a; alphaFrames++; }
+            if (profile.PostProcessMs is double p) { post += p; postFrames++; }
             if (profile.OverlayMs is double o) { overlay += o; overlays++; }
             totalUploadBytes += host.UploadedBytes;
         }
@@ -300,9 +317,37 @@ try
         // Count only frames that submitted each pass. Keep absence distinct from zero cost.
         static object? Pass(double total, int count) => count == 0 ? null :
             new { frames = count, cpuMs = total / count, gpuMs = (double?)null };
+        // Keep one exact frame for correlation with a capture. Serialize outside the timed loop.
+        object? Stage(FrameStage stage, double? ms)
+        {
+            if (!ms.HasValue) return null;
+            var counts = host.PassStats(stage);
+            return new { cpuMs = ms, gpuMs = (double?)null, drawCalls = counts.DrawCalls, triangles = counts.Triangles };
+        }
+        var last = host.LastTimings;
+        var lastFrame = new
+        {
+            tick = game.Tick, width, height, view = is3D ? "3d" : "2d", yaw,
+            viewProjection = new[]
+            {
+                camera.M11, camera.M12, camera.M13, camera.M14, camera.M21, camera.M22, camera.M23, camera.M24,
+                camera.M31, camera.M32, camera.M33, camera.M34, camera.M41, camera.M42, camera.M43, camera.M44
+            },
+            simulationMs = lastSimulation, sceneMs = lastScene, submissionMs = last.SubmissionMs,
+            waitMs = last.WaitMs, uploadMs = last.UploadMs, uploadedBytes = host.UploadedBytes,
+            geometryBytes = host.GeometryBytes, drawCalls = host.DrawCalls, triangles = host.Triangles,
+            textures = new { atlasBytes = host.AtlasBytes, targetBytes = host.TargetBytes, targetCount = host.TargetCount },
+            stages = Stages(), gpuStatus = "unavailable",
+            passes = new
+            {
+                shadow = Stage(FrameStage.Shadow, last.ShadowMs), color = Stage(FrameStage.Opaque, last.ColorMs),
+                transparent = Stage(FrameStage.Transparent, last.TransparentMs),
+                postProcess = Stage(FrameStage.PostProcess, last.PostProcessMs), overlay = Stage(FrameStage.Hud, last.OverlayMs)
+            }
+        };
         return new
         {
-            frames, litFrames, framesPerSecond = frames / seconds, firstFrameMs,
+            lastFrame, frames, litFrames, framesPerSecond = frames / seconds, firstFrameMs,
             medianMs = (ms[(frames - 1) / 2] + ms[frames / 2]) * .5,
             peakWorkingSetBytes = process.PeakWorkingSet64,
             p95Ms = ms[(int)Math.Ceiling(frames * .95) - 1],
@@ -313,7 +358,9 @@ try
             gpuStatus = "unavailable", gpuReason = "SDL GPU has no portable pass timestamp queries.",
             passes = new
             {
-                shadow = Pass(shadow, litFrames), color = Pass(color, frames), overlay = Pass(overlay, overlays)
+                shadow = Pass(shadow, litFrames), color = Pass(color, frames),
+                transparent = Pass(transparent, alphaFrames), postProcess = Pass(post, postFrames),
+                overlay = Pass(overlay, overlays)
             }
         };
     }

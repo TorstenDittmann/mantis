@@ -22,11 +22,11 @@ internal sealed class AgentTools
             _tools["run"].Fields.Add("noBuild", new("boolean", "Reuse the last headless build. Omit after any edits."));
             _tools["benchmark"] = new("Measure the selected project's headless replay and verify its final state.", new());
             _tools["capture"].Fields.Add("quality", Quality);
-            _tools["profile"] = new("Measure simulation, scene creation and SDL render passes offscreen. Requires a Vulkan or Metal device.", new()
+            _tools["profile"] = new("Profile simulation and SDL rendering offscreen. measurements.lastFrame gives tick, camera, per-pass timings and counts, textures and uploads. Requires a Vulkan or Metal device.", new()
             {
                 ["runId"] = RunId with { Required = false },
                 ["tick"] = Tick,
-                ["frames"] = new("integer", "Measured frames after warmup, 3 to 36000."),
+                ["frames"] = new("integer", "Measured frames after warmup, 1 to 36000. For a single tick N > 0, set tick to N - 1 and frames to 1."),
                 ["view"] = View,
                 ["quality"] = Quality,
                 ["width"] = new("integer", "Frame width in pixels, 320 to 4096."),
@@ -44,7 +44,7 @@ internal sealed class AgentTools
                 ["height"] = new("integer", "Image height in pixels, 180 to 4096.")
             });
             _tools["export_desktop"] = new("Publish a self-contained game for this desktop platform.", new());
-            _tools["check"] = new("Validate game assets and both camera views. Return object IDs and replay length.", new());
+            _tools["check"] = new("Validate assets and both camera views. Return the initial render graph, object IDs and replay length.", new());
             _tools["prepare"] = new("Pack the selected project's Art/prepare.json into Assets. Refuses edits to hand-authored files.", new()
             {
                 ["check"] = new("boolean", "Check for stale prepared assets without writing. Returns an error for stale outputs.")

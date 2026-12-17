@@ -46,6 +46,12 @@ def check_profile(browser, url, frames):
         assert preset == 'cinematic' or samples == 1
         assert data['quality'] == dict(preset=preset, shadowSize=edge, samples=samples), data
         assert data['driver'] and all(data[k] >= 0 for k in ('simulationMs', 'sceneMs', 'submissionMs')), data
+        assert data['stages'] == ['shadow', 'opaque', 'hud'] and len(data['viewProjection']) == 16
+        assert data['textures']['targetBytes'] == 4 * edge**2 and data['textures']['atlasBytes'] > 0
+        assert data['geometryBytes'] > 0 and data['uploadedBytes'] >= 0
+        active = [v for v in data['passes'].values() if v]
+        assert sum(p['triangles'] for p in active) == data['triangles'] > 0
+        assert sum(p['drawCalls'] for p in active) == data['drawCalls'] > 0
         status = data['gpuStatus']
         assert status in ('ready', 'unavailable', 'disjoint'), data
         for name in ('shadow', 'color', 'overlay'):

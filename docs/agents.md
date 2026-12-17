@@ -36,14 +36,14 @@ args = ["/path/to/mantis/src/Mantis.Cli/bin/Release/net10.0/mantis.dll", "mcp", 
 cwd = "/path/to/mantis"
 ```
 
-1. Call `check` with `{}` to validate embedded assets and draw both views on the CPU. Read the returned object IDs.
+1. Call `check` with `{}` to validate embedded assets and draw both views on the CPU. Read the returned object IDs. Inspect `renderGraph["3d"]` and `renderGraph["2d"]` for the [stage order and dependencies](render-graph.md) at tick zero.
 2. Call `run` with `{"verify":true,"expectComplete":true,"expect":"mission.extracted=true","seed":0}`. Each run builds the headless host, so a change to Game.cs takes effect without restarting MCP. After a successful build, `"noBuild":true` reuses the last compiled version.
 3. Use the resulting ID as A. Call `inspect` with `{"runId":"A","objectId":"player","tick":102}` and `step` with `{"runId":"A","tick":102,"by":19}`. This reads the recorded interval from just after tick 102 through tick 121. The barricade changes from solid to breached.
 4. Call `capture` with `{"runId":"A","tick":178,"view":"3d"}` and `export_web` before editing if the report should include the old visuals. Record their capture and export IDs. A capture includes a PNG with `"includeImage":true`.
 5. Change the pulse radius in Game.cs. Run again, capture the same tick and export the new revision. Use `compare` on both run IDs and provide `beforeCaptureId`, `afterCaptureId`, `beforeWebId` and `webId` to `review` to pin the corresponding evidence. The web build verifies the supplied trace before playing it.
 6. To inspect motion, call `sequence` with `{"runId":"A","tick":168,"until":188,"stride":5,"width":640,"height":360}`. The project host verifies the trace, then writes five numbered PNGs and a JSON receipt under `artifacts/agent/sequences/`. The result includes the directory, tick range and stride. Choose the interval and dimensions with care on a CPU renderer.
 7. Use `benchmark` with `{}` to measure the selected project's headless reference replay. This includes 51 measured trials after warmup. Trace serialization and host compilation are excluded from the timings.
-8. For [render timings](render-profiling.md), call `profile` with `{"runId":"A","tick":168,"quality":"review","width":640,"height":360,"frames":12}`. Omit `runId` to follow the default replay. This requires SDL GPU with a Vulkan or Metal device. Software Vulkan works for inspection. `capture` and `sequence` accept the same quality names.
+8. For [render timings](render-profiling.md), call `profile` with `{"runId":"A","tick":168,"quality":"review","width":640,"height":360,"frames":12}`. Omit `runId` to follow the default replay. This requires SDL GPU with a Vulkan or Metal device. Software Vulkan works for inspection. To inspect tick 69, send `{"tick":68,"frames":1,"quality":"review"}`. Read `measurements.lastFrame` for the actual tick, camera matrix, per-pass counts, uploads and texture sizes. Check `gpuStatus` before using any GPU durations. `capture` and `sequence` accept the same quality names.
 
 If the project uses [asset preparation](preparation.md), call `prepare` with `{"check":true}` to check for stale outputs without writing. Call `prepare` with `{}` to pack changes from `Art/prepare.json`. Follow with `check` to rebuild and verify the embedded files. Omit preparation for hand-written manifests.
 

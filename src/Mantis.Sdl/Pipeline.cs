@@ -36,7 +36,7 @@ public sealed partial class SdlHost
     {
         if (_litPipeline != 0) return;
         if (_shadowMap == 0)
-            _shadowMap = Texture(ShadowSize, ShadowSize, Depth,
+            _shadowMap = Target(ShadowSize, ShadowSize, Depth,
                 GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler);
         if (_shadowPipeline == 0) _shadowPipeline = CreatePipeline("shadow", 0, depthOnly: true);
         if (AntialiasLitScenes)
@@ -53,8 +53,8 @@ public sealed partial class SdlHost
             !GPUTextureSupportsSampleCount(_device, Depth, samples)) return false;
         try
         {
-            _multisampleColor = Texture(Width, Height, Rgba, GPUTextureUsageFlags.ColorTarget, samples);
-            _multisampleDepth = Texture(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget, samples);
+            _multisampleColor = Target(Width, Height, Rgba, GPUTextureUsageFlags.ColorTarget, samples);
+            _multisampleDepth = Target(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget, samples);
             _litPipeline = CreatePipeline("lit", 2, samples: samples);
             LitSamples = samples == GPUSampleCount.SampleCount4 ? 4 : 2;
             return true;
@@ -69,14 +69,14 @@ public sealed partial class SdlHost
 
     private void ReleaseMultisample()
     {
-        if (_multisampleDepth != 0) ReleaseGPUTexture(_device, _multisampleDepth);
-        if (_multisampleColor != 0) ReleaseGPUTexture(_device, _multisampleColor);
+        if (_multisampleDepth != 0) ReleaseTarget(_multisampleDepth);
+        if (_multisampleColor != 0) ReleaseTarget(_multisampleColor);
         _multisampleDepth = _multisampleColor = 0;
         LitSamples = 1;
     }
 
     private nint CreatePipeline(string program, uint samplers, bool depthOnly = false,
-        GPUSampleCount samples = GPUSampleCount.SampleCount1)
+        GPUSampleCount samples = GPUSampleCount.SampleCount1, bool transparent = false, bool post = false)
     {
         var vertex = Shader($"{program}.vert", GPUShaderStage.Vertex);
         nint fragment = 0;
@@ -92,18 +92,18 @@ public sealed partial class SdlHost
                 MultisampleState = new() { SampleCount = samples },
                 DepthStencilState = new()
                 {
-                    EnableDepthTest = true,
-                    EnableDepthWrite = true,
+                    EnableDepthTest = !post,
+                    EnableDepthWrite = !post && !transparent,
                     CompareOp = GPUCompareOp.LessOrEqual
                 },
-                TargetInfo = new() { HasDepthStencilTarget = true, DepthStencilFormat = Depth }
+                TargetInfo = new() { HasDepthStencilTarget = !post, DepthStencilFormat = post ? default : Depth }
             };
-            GPUVertexBufferDescription[] buffers =
+            GPUVertexBufferDescription[] buffers = post ? [] :
             [
                 new() { Slot = 0, Pitch = (uint)Unsafe.SizeOf<Vertex>(), InputRate = GPUVertexInputRate.Vertex },
                 new() { Slot = 1, Pitch = (uint)Unsafe.SizeOf<Instance>(), InputRate = GPUVertexInputRate.Instance }
             ];
-            GPUVertexAttribute[] attributes =
+            GPUVertexAttribute[] attributes = post ? [] :
             [
                 Attribute(0, 0, 0, GPUVertexElementFormat.Float3),
                 Attribute(1, 0, 12, GPUVertexElementFormat.Float3),
@@ -116,7 +116,7 @@ public sealed partial class SdlHost
                 Format = Rgba,
                 BlendState = new()
                 {
-                    EnableBlend = true,
+                    EnableBlend = !post,
                     SrcColorBlendFactor = GPUBlendFactor.SrcAlpha,
                     DstColorBlendFactor = GPUBlendFactor.OneMinusSrcAlpha,
                     SrcAlphaBlendFactor = GPUBlendFactor.One,

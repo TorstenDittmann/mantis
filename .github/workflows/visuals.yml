@@ -48,6 +48,8 @@ jobs:
           dotnet benchmarks/Mantis.WorldBench/bin/Release/net10.0/Mantis.WorldBench.dll --smoke
       - name: Check geometry eviction on both rendering backends
         run: python tests/geometry-smoke.py
+      - name: Check render graph output, resizing and attachment release
+        run: python tests/framegraph-smoke.py
       - name: Compare skeletal animation across Vulkan and WebGL
         run: python tests/pelagic-smoke.py
       - name: Repeat fast moving contacts in WebAssembly
@@ -89,6 +91,10 @@ jobs:
         run: |
           dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Crossing --out artifacts/crossing
           CHROMIUM_PATH=$(command -v google-chrome) python tests/crossing-smoke.py artifacts/crossing
+      - name: Verify the Glasshouse film and profile its five passes
+        run: |
+          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Glasshouse --out artifacts/glasshouse
+          CHROMIUM_PATH=$(command -v google-chrome) python tests/glasshouse-smoke.py artifacts/glasshouse
       - name: Verify command replay and live takeover in WebGL
         run: |
           dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Outpost --out artifacts/outpost

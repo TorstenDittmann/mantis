@@ -81,9 +81,14 @@ node tests/gpu-timer.mjs  # Node 24
 python3 tests/playability-smoke.py  # Linux with Xvfb, xauth and xrdb
 python3 tests/profile-smoke.py
 python3 tests/geometry-smoke.py
+python3 tests/framegraph-smoke.py
+dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Glasshouse --out artifacts/glasshouse
+python3 tests/glasshouse-smoke.py artifacts/glasshouse
 python3 tests/pelagic-smoke.py
 python3 tests/physics-web-smoke.py
 ```
+
+The [frame graph fixture](../tests/framegraph-fixture.cs) compares pixels, draw and triangle counts, depth, blending, tint and attachment lifetimes across resizes and feature changes on both hosts. The [Glasshouse test](../tests/glasshouse-smoke.py) checks a 960-tick CPU replay, pinned frames, the untinted viewfinder and WebGL playback. Pass `--url https://…/` in place of a directory to verify a published build.
 
 The Pelagic test verifies a 1,440-tick loop and compares three poses rendered in software Vulkan and WebGL. It checks a rewind and a cold capture to detect stale vertices. Use the [animation guide](animation.md) to reproduce individual poses.
 

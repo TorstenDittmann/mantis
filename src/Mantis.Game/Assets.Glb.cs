@@ -39,6 +39,55 @@ public sealed partial class Assets
         }
     }
 
+    // Prefab files use the same transform convention as glTF nodes.
+    private static float[] Values(JsonElement value, int count)
+    {
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != count)
+            throw new InvalidDataException($"Expected a vector of {count} numbers.");
+        var result = new float[count];
+        int i = 0;
+        foreach (var item in value.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Number || !item.TryGetSingle(out float v) || !float.IsFinite(v))
+                throw new InvalidDataException("Expected a finite number.");
+            result[i++] = v;
+        }
+        return result;
+    }
+
+    private static Matrix4x4 Local(JsonElement node)
+    {
+        // Reading glTF's column-major array as rows transposes it for System.Numerics.
+        if (node.TryGetProperty("matrix", out var matrix))
+        {
+            var m = Values(matrix, 16);
+            if (m[3] != 0 || m[7] != 0 || m[11] != 0 || m[15] != 1)
+                throw new InvalidDataException("Expected an affine node transform.");
+            return new Matrix4x4(m[0], m[1], m[2], 0, m[4], m[5], m[6], 0,
+                m[8], m[9], m[10], 0, m[12], m[13], m[14], 1);
+        }
+        var local = Matrix4x4.Identity;
+        if (node.TryGetProperty("scale", out var scale))
+        {
+            var v = Values(scale, 3);
+            local = Matrix4x4.CreateScale(v[0], v[1], v[2]);
+        }
+        if (node.TryGetProperty("rotation", out var rotation))
+        {
+            var q = Values(rotation, 4);
+            var orientation = new Quaternion(q[0], q[1], q[2], q[3]);
+            if (MathF.Abs(orientation.LengthSquared() - 1) > .001f)
+                throw new InvalidDataException("Expected a unit quaternion in node.");
+            local *= Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(orientation));
+        }
+        if (node.TryGetProperty("translation", out var translation))
+        {
+            var v = Values(translation, 3);
+            local.Translation = new(v[0], v[1], v[2]);
+        }
+        return local;
+    }
+
     private sealed partial class Glb(JsonElement root, byte[] data)
     {
         private readonly List<Vertex> _vertices = [];
@@ -112,47 +161,6 @@ public sealed partial class Assets
             if (node.TryGetProperty("children", out var children))
                 foreach (var child in children.EnumerateArray())
                     Visit(child.GetInt32(), world, depth + 1);
-        }
-
-        private static float[] Values(JsonElement value, int count)
-        {
-            if (value.GetArrayLength() != count) throw new InvalidDataException("Wrong GLB vector size.");
-            var result = new float[count];
-            for (int i = 0; i < count; i++) result[i] = Finite(value[i].GetSingle());
-            return result;
-        }
-
-        private static Matrix4x4 Local(JsonElement node)
-        {
-            // Reading glTF's column-major array as rows transposes it for System.Numerics.
-            if (node.TryGetProperty("matrix", out var matrix))
-            {
-                var m = Values(matrix, 16);
-                if (m[3] != 0 || m[7] != 0 || m[11] != 0 || m[15] != 1)
-                    throw new InvalidDataException("Expected an affine GLB node transform.");
-                return new Matrix4x4(m[0], m[1], m[2], 0, m[4], m[5], m[6], 0,
-                    m[8], m[9], m[10], 0, m[12], m[13], m[14], 1);
-            }
-            var local = Matrix4x4.Identity;
-            if (node.TryGetProperty("scale", out var scale))
-            {
-                var v = Values(scale, 3);
-                local = Matrix4x4.CreateScale(v[0], v[1], v[2]);
-            }
-            if (node.TryGetProperty("rotation", out var rotation))
-            {
-                var q = Values(rotation, 4);
-                var orientation = new Quaternion(q[0], q[1], q[2], q[3]);
-                if (MathF.Abs(orientation.LengthSquared() - 1) > .001f)
-                    throw new InvalidDataException("Expected a unit quaternion in GLB node.");
-                local *= Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(orientation));
-            }
-            if (node.TryGetProperty("translation", out var translation))
-            {
-                var v = Values(translation, 3);
-                local.Translation = new(v[0], v[1], v[2]);
-            }
-            return local;
         }
 
         private Vector4 Tint(int index)

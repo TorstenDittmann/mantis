@@ -18,6 +18,7 @@ public sealed class StaticGeometry
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(clusterSize);
         foreach (var batch in batches)
         {
+            RenderGraph.ValidateMask(batch.Passes);
             if (batch.Passes == RenderPass.None || batch.Instances.Length == 0 || batch.Mesh.Vertices.Length == 0)
                 continue;
             var min = new Vector3(float.PositiveInfinity);
@@ -60,8 +61,8 @@ public sealed class StaticGeometry
         if (items.Length > limit)
         {
             int middle = items.Length / 2;
-            // Preserve the author's ordering for blended smoke.
-            if (batch.Mesh.Surface != Surface.Smoke)
+            // Blended draws need the author's instance order, even when split across clusters.
+            if (batch.Mesh.Surface != Surface.Smoke && (batch.Passes & RenderPass.Transparent) == 0)
             {
                 var extent = max - min;
                 int axis = extent.X >= extent.Y && extent.X >= extent.Z ? 0 : extent.Y >= extent.Z ? 1 : 2;
@@ -104,10 +105,11 @@ public sealed class StaticGeometry
         {
             var batch = cluster.Batch;
             var surface = batch.Mesh.Surface;
+            var cameraPass = batch.Passes & (RenderPass.Color | RenderPass.Transparent);
             RenderPass passes = RenderPass.None;
-            if ((batch.Passes & RenderPass.Color) != 0 &&
+            if (cameraPass != RenderPass.None &&
                 Geometry.Visible(cluster.Min, cluster.Max, surface == Surface.Sky ? sky : camera))
-                passes |= RenderPass.Color;
+                passes |= cameraPass;
             if ((batch.Passes & RenderPass.Shadow) != 0 &&
                 surface is not (Surface.Water or Surface.Smoke or Surface.Sky) &&
                 scene.Lighting is Lighting light && Geometry.Visible(cluster.Min, cluster.Max, light.LightViewProjection))

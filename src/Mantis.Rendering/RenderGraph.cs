@@ -1,0 +1,154 @@
+namespace Mantis.Rendering;
+
+/// <summary>Stable IDs shared with the WebGL command decoder. Each consumes one nibble.</summary>
+public enum FrameStage { Shadow = 1, Opaque, Transparent, PostProcess, Hud }
+
+/// <summary>Logical versions of frame data. Successive color versions can share an attachment.</summary>
+[Flags]
+public enum FrameResource
+{
+    None = 0, Geometry = 1, Atlas = 2, ShadowDepth = 4, WorldDepth = 8,
+    OpaqueColor = 16, TransparentColor = 32, GradedColor = 64, HudColor = 128
+}
+
+public readonly record struct RenderNode(FrameStage Stage, FrameResource Reads, FrameResource Writes);
+
+/// <summary>Immutable, ordered view of a compiled frame. Reuse across sizes and camera changes.</summary>
+public sealed class RenderPlan
+{
+    private readonly FrameStage[] _stages;
+    private readonly RenderNode[] _nodes;
+    private readonly int _mask;
+
+    internal RenderPlan(RenderNode[] ordered)
+    {
+        _nodes = ordered;
+        _stages = new FrameStage[ordered.Length];
+        for (int i = 0; i < ordered.Length; i++)
+        {
+            var stage = _stages[i] = ordered[i].Stage;
+            _mask |= 1 << (int)stage;
+            PackedStages |= (int)stage << (4 * i);
+        }
+    }
+
+    public ReadOnlySpan<RenderNode> Nodes => _nodes;
+    public ReadOnlySpan<FrameStage> Stages => _stages;
+    /// <summary>Four bits per pass, first stage in the low bits, zero terminator.</summary>
+    public int PackedStages { get; }
+    public bool Has(FrameStage stage) => stage is >= FrameStage.Shadow and <= FrameStage.Hud
+        && (_mask & (1 << (int)stage)) != 0;
+}
+
+/// <summary>Schedules GPU passes and exposes their dependencies to CPU-only tools.</summary>
+public static class RenderGraph
+{
+    private const FrameResource Imports = FrameResource.Geometry | FrameResource.Atlas;
+    private const FrameResource Outputs = FrameResource.ShadowDepth | FrameResource.WorldDepth |
+        FrameResource.OpaqueColor | FrameResource.TransparentColor | FrameResource.GradedColor | FrameResource.HudColor;
+    private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8;
+    private static readonly RenderPlan[] Plans = Enumerable.Range(0, 16).Select(Build).ToArray();
+
+    public static RenderPlan ForScene(Scene scene)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        int key = scene.Lighting.HasValue ? Lit : 0;
+        if (scene.PostTint is { } tint)
+        {
+            if (!(tint.X is >= 0 and <= 1 && tint.Y is >= 0 and <= 1 && tint.Z is >= 0 and <= 1))
+                throw new ArgumentOutOfRangeException(nameof(scene.PostTint), "Expected finite RGB values in [0, 1].");
+            key |= Post;
+        }
+        foreach (var batch in scene.Batches)
+        {
+            ValidateMask(batch.Passes);
+            if (batch.Instances.Length == 0 || batch.Mesh.Indices.Length == 0) continue;
+            if ((batch.Passes & RenderPass.Transparent) != 0) key |= Alpha;
+            if ((batch.Passes & RenderPass.Overlay) != 0) key |= Hud;
+        }
+        return Plans[key];
+    }
+
+    internal static void ValidateMask(RenderPass mask)
+    {
+        if ((mask & ~(RenderPass.Both | RenderPass.Overlay | RenderPass.Transparent)) != 0 ||
+            (mask & RenderPass.Transparent) != 0 && (mask & (RenderPass.Color | RenderPass.Overlay)) != 0)
+            throw new ArgumentException($"Invalid render passes {mask}. Transparent can only combine with Shadow.");
+    }
+
+    private static RenderPlan Build(int key)
+    {
+        var nodes = new List<RenderNode>(5);
+        var world = Imports;
+        if ((key & Lit) != 0)
+        {
+            nodes.Add(new(FrameStage.Shadow, Imports, FrameResource.ShadowDepth));
+            world |= FrameResource.ShadowDepth;
+        }
+        var color = FrameResource.OpaqueColor;
+        nodes.Add(new(FrameStage.Opaque, world, color | FrameResource.WorldDepth));
+        if ((key & Alpha) != 0)
+        {
+            nodes.Add(new(FrameStage.Transparent, world | color | FrameResource.WorldDepth, FrameResource.TransparentColor));
+            color = FrameResource.TransparentColor;
+        }
+        if ((key & Post) != 0)
+        {
+            nodes.Add(new(FrameStage.PostProcess, color, FrameResource.GradedColor));
+            color = FrameResource.GradedColor;
+        }
+        if ((key & Hud) != 0)
+            nodes.Add(new(FrameStage.Hud, Imports | color, FrameResource.HudColor));
+        return Compile(nodes.ToArray());
+    }
+
+    /// <summary>Validate single producers and schedule ready passes in declaration order.</summary>
+    public static RenderPlan Compile(params RenderNode[] nodes)
+    {
+        ArgumentNullException.ThrowIfNull(nodes);
+        if (nodes.Length is 0 or > 5) throw new ArgumentException("Expected one to five render passes.");
+        int declared = 0;
+        var available = Imports;
+        var produced = FrameResource.None;
+        foreach (var node in nodes)
+        {
+            if (node.Stage is < FrameStage.Shadow or > FrameStage.Hud)
+                throw new ArgumentException($"Unknown frame stage {node.Stage}.");
+            int bit = 1 << (int)node.Stage;
+            if ((declared & bit) != 0) throw new ArgumentException($"Duplicate stage {node.Stage}.");
+            declared |= bit;
+            if ((node.Reads & ~(Imports | Outputs)) != 0 || node.Writes == 0 || (node.Writes & ~Outputs) != 0)
+                throw new ArgumentException($"Invalid resources for {node.Stage}.");
+            if ((node.Writes & produced) != 0)
+                throw new ArgumentException($"Duplicate producer for {node.Writes & produced}.");
+            produced |= node.Writes;
+        }
+        foreach (var node in nodes)
+        {
+            var missing = node.Reads & ~(Imports | produced);
+            if (missing != 0) throw new ArgumentException($"Missing inputs for {node.Stage}: {missing}.");
+        }
+
+        var ordered = new RenderNode[nodes.Length];
+        for (int i = 0; i < ordered.Length; i++)
+        {
+            int selected = -1;
+            for (int j = 0; j < nodes.Length; j++)
+            {
+                if ((declared & (1 << (int)nodes[j].Stage)) == 0 || (nodes[j].Reads & ~available) != 0)
+                    continue;
+                selected = j;
+                break;
+            }
+            if (selected < 0)
+            {
+                var blocked = nodes.First(n => (n.Writes & ~available) != 0);
+                throw new ArgumentException($"Dependency cycle at {blocked.Stage} waiting for {blocked.Reads & ~available}.");
+            }
+            var next = ordered[i] = nodes[selected];
+            available |= next.Writes;
+            declared &= ~(1 << (int)next.Stage);
+        }
+        return new RenderPlan(ordered);
+    }
+}

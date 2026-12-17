@@ -1,0 +1,79 @@
+# Plan a frame
+
+Both SDL GPU and WebGL 2 use [`RenderGraph.ForScene(scene)`](../src/Mantis.Rendering/RenderGraph.cs) to choose the order of work. You can inspect the same plan in a headless test without creating a window or GPU device.
+
+## Draw translucent layers and tint the world
+
+This example takes a white quad in the XY plane at local Z = 0. The identity camera puts depth 0 nearest and 1 farthest. The HUD uses its own identity camera.
+
+```csharp
+using System.Numerics;
+using Mantis.Rendering;
+
+static Scene Layers(Mesh quad)
+{
+    var scene = new Scene { PostTint = new Vector3(.8f, .9f, 1f) };
+    Instance Layer(float z, Vector4 color) =>
+        new(Matrix4x4.CreateTranslation(0, 0, z), color);
+
+    scene.Add(quad, [Layer(.9f, new(0, 0, 1, 1))]);
+    scene.Batches.Add(new Batch(quad, [
+        Layer(.6f, new(1, 0, 0, .5f)), // Farther, over the blue background.
+        Layer(.3f, new(0, 1, 0, .5f))  // Nearer, over the red layer.
+    ]) { Passes = RenderPass.Transparent });
+    scene.Batches.Add(new Batch(quad, [
+        new(Matrix4x4.CreateScale(.1f), new(1, 1, 0, 1))
+    ]) { Passes = RenderPass.Overlay });
+    return scene;
+}
+```
+
+The resulting stages are `Opaque → Transparent → PostProcess → Hud`. The yellow HUD keeps its original color. Set `scene.PostTint = null` to remove the full-screen pass. Even `Vector3.One` enables it. Each RGB multiplier must be finite and in [0, 1]. The shader preserves alpha.
+
+Submit transparent batches **back to front**, including instances within each batch. Both renderers preserve submission order within a pass. Transparent fragments test against the opaque depth buffer, blend over the existing color and leave depth unchanged. Setting alpha alone keeps a default batch in the depth-writing pass. If the camera moves, update the order as needed. Reuse unchanged instance arrays and provide a new array whenever data or order changes, since hosts cache uploads by array identity.
+
+## Select stages
+
+[`Batch.Passes`](../src/Mantis.Rendering/Scene.cs) is a flag mask. The default `Both` is `Color | Shadow`. Use `None` to skip drawing, `Overlay` for HUD-only geometry or `Transparent | Shadow` for a translucent shadow caster. `Transparent` cannot combine with `Color` or `Overlay`. Unknown bits and invalid combinations throw even on an empty batch. A drawable batch needs both instances and mesh indices.
+
+| Stage | When scheduled | Reads | Writes |
+| --- | --- | --- | --- |
+| `Shadow` | `scene.Lighting` is set, even with no casters | Geometry and atlas | `ShadowDepth` |
+| `Opaque` | Always, including a clear-only frame | Geometry and atlas, plus `ShadowDepth` when lit | `OpaqueColor`, `WorldDepth` |
+| `Transparent` | A drawable batch has `Transparent` | Opaque inputs plus `OpaqueColor` and `WorldDepth` | `TransparentColor` |
+| `PostProcess` | `scene.PostTint` is set | Latest world color | `GradedColor` |
+| `Hud` | A drawable batch has `Overlay` | Geometry, atlas and latest color | `HudColor` |
+
+`Shadow` draws only batches flagged `Shadow` and skips water, smoke and sky. `Opaque` clears the world color and depth and draws batches flagged `Color`. `Hud` clears depth, keeps color and uses the basic shader after any tint.
+
+## Inspect dependencies
+
+`ForScene` validates the current scene on each call and selects one of 16 cached immutable plans. Camera motion, viewport changes and changing one valid tint to another reuse the same plan when the active stages stay the same. Use `plan.Has(FrameStage.Transparent)` to check a stage. `plan.Stages` and `plan.Nodes` expose read-only spans in execution order. The WebGL bridge uses `PackedStages` with the first stage in the low four bits, so all five stages encode as `0x54321`. These stage IDs are separate from the batch flags.
+
+For CPU tools, `RenderGraph.Compile(params RenderNode[] nodes)` schedules one to five declarations of the form `new RenderNode(stage, reads, writes)`. The resource masks use `FrameResource`. Only `Geometry` and `Atlas` are external inputs. Every other read must have a single producer. Each stage may appear once and must write at least one known output. Invalid masks, duplicate producers, missing inputs and cycles raise `ArgumentException`. The scheduler selects the first ready node in declaration order and leaves the caller's array intact. Compiling a plan does not install custom GPU passes. The hosts execute the built-in scene plan.
+
+## Track attachment lifetimes
+
+The named colors describe successive versions of the image. Transparent drawing blends in place and the HUD loads the final color. Neither stage needs its own color allocation.
+
+| Attachment | [SDL GPU](../src/Mantis.Sdl/FrameTargets.cs) | [WebGL 2](../src/Mantis.Web/wwwroot/webgl.js) |
+| --- | --- | --- |
+| Base color and depth | Two host-owned targets for the viewport | Canvas framebuffer, excluded from target counts |
+| Shadow | One fixed-size depth map while lit | One fixed-size depth map while lit |
+| Post-processing | One additional sampleable world color while tint is enabled | World color texture and depth renderbuffer while tint is enabled |
+| Multisampling | Extra color and depth pair for multisampled lit frames | With tint, one extra multisample color renderbuffer and multisampled world depth. Without tint the canvas handles sampling. |
+
+Multisampled world draws retain samples through the final world pass. When tint is enabled, the renderer resolves to a sampleable texture before applying the tint. The hosts reuse compatible attachments across draws, replace viewport-sized storage on resize and retain the fixed-size shadow map across resizes. Disabling lighting or tint releases the corresponding targets on the next draw. SDL releases remaining targets on disposal.
+
+## Diagnose and verify
+
+- **SDL** exposes `SdlHost.LastPlan`, `TargetCount` and cumulative `TargetReleases`. The latter counts release requests because the driver may still be executing submitted work. Enable `ProfileFrames` for CPU timings in `LastTimings`. Optional stage timings are null when absent.
+- **WebGL** exposes `window.mantisProfile.stages` and `targetCount` with `?profile=1`. The `passes` timing keys are `shadow`, `color`, `transparent`, `postProcess` and `overlay`. The `color` and `overlay` keys correspond to `Opaque` and `Hud`. See [frame profiling](render-profiling.md) for GPU timing availability.
+
+Run the CPU tests from the repository root for dependency failures, ordering, all 16 plan variants, steady-state allocations and culling.
+
+```sh
+dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~RenderGraphTests|FullyQualifiedName~TransparentCullingTests'
+```
+
+On Linux, run `python3 tests/framegraph-smoke.py` with the .NET 10 SDK and WebAssembly runtime packs, Xvfb, a Vulkan driver, Pillow and Playwright with Chromium. The [probe](../tests/framegraph-smoke.py) toggles stages, repeats frames and resizes at review and cinematic quality. It checks pass order, live attachments and releases, opaque occlusion, alpha blending, image orientation and untinted HUD pixels on both backends. The browser presents an opaque canvas, so cross-backend pixel comparisons use RGB.
