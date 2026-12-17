@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "Mantis.Cli.Local"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("packages", type=Path, nargs="?", default=ROOT / "artifacts/packages")
-parser.add_argument("--version", default="0.4.0-dev.19")
+parser.add_argument("--version", default="0.4.0-dev.20")
 parser.add_argument("--web", action="store_true", help="also publish and check the WebAssembly bundle")
 parser.add_argument("--desktop", action="store_true", help="also publish and check the native bundle")
 options = parser.parse_args()
@@ -131,7 +131,10 @@ with tempfile.TemporaryDirectory(prefix="mantis-sdk-") as folder:
         assert output.samefile(bundle["directory"]) and bundle["bytes"] > 0, bundle
         if target == "web":
             entry, notices, license_file = "index.html", output, "MIT.txt"
-            assert any((output / "_framework").glob("*.wasm")), bundle
+            modules = list((output / "_framework").glob("*.wasm"))
+            assert modules, bundle
+            for module in modules:
+                assert str(work).encode() not in module.read_bytes(), f"Build path exposed in {module.name}"
         else:
             entry = "Desktop.exe" if os.name == "nt" else "Desktop"
             notices, license_file = output / "licenses", "Mantis.txt"

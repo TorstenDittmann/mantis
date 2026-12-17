@@ -60,9 +60,20 @@ internal sealed partial class AssetPrep
         foreach (var (id, source) in meshes)
         {
             token.ThrowIfCancellationRequested();
-            if (!settings.TryGetValue(id, out var recipe))
+            bool generated = IsSculta(source);
+            if (!settings.TryGetValue(id, out var recipe) && !generated)
             {
                 paths.Add(id, CopyFile(source));
+                continue;
+            }
+            if (recipe == null)
+            {
+                // A raw mesh can share its GLB with a named scene. Only the runtime import differs.
+                byte[] glb = ModelBytes(source, token);
+                string output = $"Prepared/{Digest(glb)}.glb";
+                _outputs.TryAdd(output, glb);
+                _sources.TryAdd(output, source);
+                paths.Add(id, output);
                 continue;
             }
             string hash = Digest(Encode(new
@@ -70,6 +81,7 @@ internal sealed partial class AssetPrep
                 MeshFilter, source = _dependencies[source].Sha256,
                 extension = Path.GetExtension(source).ToLowerInvariant(), recipe
             }));
+            if (generated) hash = Digest(Encode(new { hash, ScultaFilter }));
             string name = $"Prepared/{hash}.mlod";
             paths.Add(id, name);
             if (_outputs.ContainsKey(name)) continue;
@@ -83,9 +95,11 @@ internal sealed partial class AssetPrep
                 try
                 {
                     // Use the same flat import path and validation as a raw asset.
-                    var single = new Dictionary<string, string> { [id] = source };
+                    string path = generated ? "model.glb" : source;
+                    var single = new Dictionary<string, string> { [id] = path };
                     using var manifest = new MemoryStream(Encode(new { meshes = single }), false);
-                    var model = Assets.Load(manifest, path => new MemoryStream(_inputs[path], false)).Mesh(id);
+                    var bytesIn = ModelBytes(source, token);
+                    var model = Assets.Load(manifest, _ => new MemoryStream(bytesIn, false)).Mesh(id);
                     var details = PrepareMesh(model, recipe, token);
                     if (details.EncodedSize > remaining) throw new InvalidDataException("Prepared meshes exceed 128 MiB.");
                     byte[] bytes = new byte[details.EncodedSize];

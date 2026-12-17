@@ -6,9 +6,17 @@ The checklists track current status. This log preserves what was verified at eac
 
 ## Current handoff
 
-**Next suggested task — agent-authored models.** Prioritize Sculta-Pipe sources via CLI and MCP. Keep named parts and PBR factors available for game code. Verify single-part edits, diagnostics, headless verification and an exported demo. Keep external modeling tools optional. Continue [release qualification](roadmap/06-release.md) independently.
+**Next suggested task — MAT-01.** Keep Sculta as the preferred authoring path for new hard-surface props. Use the same mesh for polished and patinated copper, drive a programmable surface from C# and compare material instances and overrides on both renderers. Continue [release qualification](roadmap/06-release.md) independently.
 
 **Release status.** Development builds only. Fixed-runner timing, physical hardware qualification, candidate release evidence and the release audit remain open. Keep all validation in Mantis. No external game migration is in progress.
+
+## Development SDK 0.4.0-dev.20
+
+[Sculta-Pipe](sculta.md) is now a direct optional input for `scenes` and `meshes`. The authoring workflow extends IMPORT-03 and IMPORT-05. The roadmap counts are unchanged. Mantis and the game player remain independent of the external compiler.
+
+- [Astrolabe](https://genius-rain-1b0f.yeet.page/astrolabe-c4071149/index.html) is a 16-second loop built from an [original text model](../samples/Astrolabe/Art/astrolabe.sculta). The 65 nodes and eight material slots survive preparation. The rotating group is named `Carrier`. The [CLI and MCP test](../tests/sculta-smoke.py) edits one source, checks cache reuse, reduces a flat mesh, validates collision and rolls back failed imports. Linux passed 636 Release tests with Pillow enabled.
+- At 1280 × 720 the opening and closing software Vulkan frames were byte-identical. The [WebGL test](../tests/astrolabe-smoke.py) checked ticks 0, 240, 480, 720 and 960 against CPU state. The exported player used 6,512,809 bytes in 29 files without the modeler. Web publishing removes linked debug symbols to avoid shipping build-machine paths.
+- A root-path deployment returned six stale script or style files. Use a fresh versioned path for the whole static bundle, then compare all files and verify playback. All 29 files at the linked address matched the local export. [PR #18](https://github.com/TorstenDittmann/mantis/pull/18) and [PR #19](https://github.com/TorstenDittmann/mantis/pull/19) passed all 14 jobs each.
 
 ## Development SDK 0.4.0-dev.19
 

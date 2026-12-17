@@ -8,6 +8,12 @@ A C# game engine for developers and coding agents. Run a game on a CPU, inspect 
 
 The 32-second film runs automatically. Follow a courier over a bridge and through a crumbling barricade. The same simulation runs headlessly, with native SDL graphics or in a WebGL 2 browser. Inspect the [vault](https://brilliant-fire-b35b.yeet.page/?tick=450) or the [wall impact](https://brilliant-fire-b35b.yeet.page/?tick=785) at a fixed tick.
 
+## Build a model from text
+
+[Watch Astrolabe](https://genius-rain-1b0f.yeet.page/astrolabe-c4071149/index.html) · [Inspect the mechanism](https://genius-rain-1b0f.yeet.page/astrolabe-c4071149/index.html?tick=480&quality=review) · [Model source](samples/Astrolabe/Art/astrolabe.sculta) · [Agent workflow](docs/sculta.md)
+
+Edit a Sculta-Pipe program and call `prepare` through the CLI or MCP. Mantis keeps the names, pivots and materials available in C#. The [sample](samples/Astrolabe) rotates one named assembly across a 960-tick replay. Its browser export needs no modeling software.
+
 ## Step through a Blender doorway
 
 [![A blue oak door, stone arch and flowering vines](docs/threshold.jpg)](https://clever-wave-3434.yeet.page/)

@@ -56,6 +56,7 @@ The following example includes a static mesh, a skinned model and license notes.
 
 - `sprites` maps stable IDs to individual PNGs. Two IDs referencing the same path share one rectangle.
 - `materials` maps IDs to `#RRGGBB` or `#RRGGBBAA` tint multipliers.
+- [Sculta-Pipe](sculta.md) programs can appear in `scenes` and `meshes`. Mantis compiles these sources into GLBs with the configured external compiler before loading the result. Read `scultaVersion` and `scultaCompiled` in the report.
 - `meshes` accepts OBJ, static GLB and VOX. `rigs` accepts skinned GLB. String paths copy model bytes unchanged and preflight them with the runtime loader. Use a [mesh object](mesh-details.md) such as `{"source":"urn.obj","lod":[0.5,0.2],"collision":true}` to bake tangents, detail levels and a ray collider offline. Materials embedded in an external library, texture references and automatic UV rewriting are outside this step.
 - [`scenes`](gltf.md) packs static glTF or GLB files with their buffers and images. See `scenesPacked` in the report and `scenes` in the metadata for the outputs and their dependencies.
 - [`prefabs`](prefabs.md) maps stable IDs to JSON files that place meshes, sprites and other prefabs. References can override materials by part path. The same preflight runs when preparing the recipe and loading the manifest.

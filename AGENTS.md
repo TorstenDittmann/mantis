@@ -23,6 +23,10 @@ python3 tools/roadmap.py --check
 
 Outpost should finish at tick 270 with `verified`, `completed` and `succeeded` true. If working on a machine without Python, the .NET commands still work. To iterate on simulation only, build `src/Mantis.Cli` in Release and run a project. Use the full solution for the unit suite.
 
+## Agent-authored 3D models
+
+Prefer [Sculta-Pipe](docs/sculta.md) for new procedural hard-surface props. Keep the text source and recipe under `Art/`. Run the pinned external compiler through `prepare`, then use `check` for part names and `audit` for camera geometry. [Astrolabe](samples/Astrolabe) demonstrates a named hierarchy, pivot animation, a repeatable CPU run and a WebGL review. Existing GLB, OBJ, VOX and rig workflows remain available. Ordinary engine builds and games with prepared assets need no modeler.
+
 ## Engineering rules
 
 - Change the source in `src/` or `templates/`. Generated projects under `obj/mantis/`, packages, local SDK copies and review outputs get replaced. Keep generated builds out of Git.

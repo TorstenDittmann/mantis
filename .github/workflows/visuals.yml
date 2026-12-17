@@ -95,6 +95,33 @@ jobs:
           python -B tools/hardware_reference.py compare artifacts/ref-a artifacts/ref-b \
             --diagnostic 0 0 0 0 --out artifacts/ref-diff
 
+  sculta:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: dotnet build src/Mantis.Cli -c Release
+      - run: npm ci --prefix tools/sculta --ignore-scripts --no-audit --no-fund
+      - name: Prepare edited Sculta-Pipe models with the CLI and MCP on a CPU
+        run: |
+          export MANTIS_SCULTA="$PWD/tools/sculta/node_modules/sculta-3d/bin/sculta.mjs"
+          python -B tests/sculta-smoke.py
+          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll prepare --project samples/Astrolabe
+      - name: Export without the external modeler and check the animated pivot
+        run: |
+          python -m pip install Pillow playwright
+          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Astrolabe --out artifacts/astrolabe
+          CHROMIUM_PATH=$(command -v google-chrome) python -B tests/astrolabe-smoke.py artifacts/astrolabe
+
   arcade:
     runs-on: ubuntu-24.04
     timeout-minutes: 12

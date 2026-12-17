@@ -79,10 +79,10 @@ internal sealed partial class AssetPrep(string project)
         int count = sprites.Count + materials.Count + meshes.Count + rigs.Count + prefabs.Count + environments.Count + scenes.Count;
         if (count is < 1 or > 4096) throw Error("Declare 1 to 4096 assets.");
         Paths(sprites, ".png");
-        Paths(meshes, ".obj", ".glb", ".vox");
+        Paths(meshes, ".obj", ".glb", ".vox", ".sculta");
         Paths(rigs, ".glb");
         Paths(prefabs, ".json");
-        Paths(scenes, ".glb", ".gltf");
+        Paths(scenes, ".glb", ".gltf", ".sculta");
         var old = previous ?? Previous(_assets);
         var compatible = old?.ToolVersion == ToolVersion ? old : null;
         var packed = new List<string>();
@@ -91,6 +91,8 @@ internal sealed partial class AssetPrep(string project)
 
         string key = Digest(Encode(new { Format, target, ToolVersion, padding, sprites, materials, meshes, rigs, license, dependencies = _dependencies }));
         // Include the ID mapping and filter settings even when source bytes stay the same.
+        bool sculta = meshes.Values.Any(IsSculta) || scenes.Values.Any(IsSculta);
+        if (sculta) key = Digest(Encode(new { key, ScultaFilter }));
         if (settings.Count != 0) key = Digest(Encode(new { key, MeshFilter, settings }));
         if (prefabs.Count != 0) key = Digest(Encode(new { key, prefabs }));
         if (environments.Count != 0)
@@ -166,6 +168,7 @@ internal sealed partial class AssetPrep(string project)
             atlas = sheet == null ? null : new { path = "Assets/" + Texture, sheet.Width, sheet.Height, padding },
             sprites = sprites.Count, materials = materials.Count, meshes = meshes.Count, meshesBaked, rigs = rigs.Count, prefabs = prefabs.Count,
             scenes = scenes.Count, scenesPacked = packed,
+            scultaVersion = sculta ? Sculta.RequiredVersion : null, scultaCompiled = _scultaCompiled,
             environments = environments.Count, environmentsBaked = bakes,
             changed = _dependencies.Keys.Union(old?.Dependencies.Keys.AsEnumerable() ?? [])
                 .Where(p => _dependencies.GetValueOrDefault(p) != old?.Dependencies.GetValueOrDefault(p)).Order(StringComparer.Ordinal),
