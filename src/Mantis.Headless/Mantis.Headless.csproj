@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Mantis.Game/Mantis.Game.csproj" />
+  </ItemGroup>
+</Project>

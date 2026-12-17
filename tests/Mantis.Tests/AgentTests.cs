@@ -27,9 +27,75 @@ public sealed class AgentTests : IDisposable
         Assert.Equal("2025-06-18", responses[0]["result"]!["protocolVersion"]!.GetValue<string>());
         Assert.Empty(responses[1]["result"]!.AsObject());
         var tools = responses[2]["result"]!["tools"]!.AsArray();
-        Assert.Equal(["benchmark", "capture", "compare", "export_web", "inspect", "review", "run"],
+        Assert.Equal(["benchmark", "capture", "compare", "export_web", "inspect", "review", "run", "step"],
             tools.Select(tool => tool!["name"]!.GetValue<string>()).Order());
         Assert.All(tools, tool => Assert.False(tool!["inputSchema"]!["additionalProperties"]!.GetValue<bool>()));
+    }
+
+    [Fact]
+    public void OnlyTheLauncherChoosesTheProjectAndItsSchemas()
+    {
+        const string list = """{"jsonrpc":"2.0","id":1,"method":"tools/list"}""";
+        var tools = Exchange(true, Init, list)[1]["result"]!["tools"]!.AsArray();
+        var schemas = tools.ToDictionary(t => t!["name"]!.GetValue<string>(),
+            t => t!["inputSchema"]!["properties"]!);
+        Assert.Equal("integer", schemas["run"]["seed"]!["type"]!.GetValue<string>());
+        Assert.Null(schemas["run"]["delay"]);
+        Assert.Null(schemas["inspect"]["objectId"]!["enum"]);
+        Assert.All(schemas.Values, fields => Assert.Null(fields["project"]));
+        Call("run", new { seed = 1 }, error: true);
+        Call("run", new { project = "other" }, error: true);
+        Call("run", new { stop = "--project" }, error: true);
+        Call("run", new { delay = 30 }, error: true, project: true);
+        Call("run", new { project = "other" }, error: true, project: true);
+    }
+
+    [Fact]
+    public void StepReadsOnlyTheRequestedIntervalOfTheOriginalTrace()
+    {
+        string runId = Call("run", new { })["runId"]!.GetValue<string>();
+        var advanced = Call("step", new { runId, tick = 150, by = 15 });
+        Assert.Equal(150, advanced["fromTick"]!.GetValue<int>());
+        Assert.Equal(165, advanced["tick"]!.GetValue<int>());
+        Assert.Equal(3, advanced["state"]!["x"]!.GetValue<int>());
+        Assert.False(advanced["completed"]!.GetValue<bool>());
+        Assert.Equal(["move-blocked", "gate-opened", "moved"],
+            advanced["events"]!.AsArray().Select(item => item!["event"]!["kind"]!.GetValue<string>()));
+        var single = Call("step", new { runId, tick = 164 });
+        Assert.Equal(165, single["tick"]!.GetValue<int>());
+        Assert.Equal(2, single["events"]!.AsArray().Count);
+        var end = Call("step", new { runId, tick = 224, by = int.MaxValue });
+        Assert.Equal(225, end["tick"]!.GetValue<int>());
+        Assert.True(end["completed"]!.GetValue<bool>());
+        Assert.Empty(Call("step", new { runId, tick = 225 })["events"]!.AsArray());
+        Call("step", new { runId, tick = 226 }, error: true);
+        Call("step", new { runId, tick = 0, by = 0 }, error: true);
+        Assert.Single(Directory.EnumerateFiles(_workspace.FullName, "*.json", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public void StepPreservesCustomGameStateAndSeedWithoutTheGameSource()
+    {
+        string trace = Path.Combine(_workspace.FullName, "custom.json");
+        File.WriteAllText(trace, """
+            {
+              "format":"mantis.game/1", "scenario":"Bell", "build":"first", "ticksPerSecond":60,
+              "runId":"00000000000000000000000000000001", "seed":73, "tick":1,
+              "completed":true, "state":{"wind chime":{"pitch":4}}, "verified":false, "recentEvents":[],
+              "frames":[
+                {"tick":0, "input":"none", "state":{"wind chime":{"pitch":0}}, "completed":false, "events":[]},
+                {"tick":1, "input":"use", "state":{"wind chime":{"pitch":4}}, "completed":true,
+                  "events":[{"objectId":"wind chime","kind":"rang","reason":null}]}
+              ]
+            }
+            """);
+        using var output = new StringWriter();
+        Assert.Equal(0, Step.Execute(["--from", trace, "--tick", "0"], output, project: true));
+        var report = JsonNode.Parse(output.ToString())!;
+        Assert.Equal(73, report["seed"]!.GetValue<int>());
+        Assert.Equal(4, report["state"]!["wind chime"]!["pitch"]!.GetValue<int>());
+        Assert.True(report["completed"]!.GetValue<bool>());
+        Assert.Equal("rang", report["events"]![0]!["event"]!["kind"]!.GetValue<string>());
     }
 
     [Fact]
@@ -112,7 +178,7 @@ public sealed class AgentTests : IDisposable
         Assert.Empty(destination.EnumerateFileSystemInfos());
     }
 
-    private JsonNode Call(string name, object arguments, bool error = false)
+    private JsonNode Call(string name, object arguments, bool error = false, bool project = false)
     {
         var call = JsonSerializer.Serialize(new
         {
@@ -121,7 +187,7 @@ public sealed class AgentTests : IDisposable
             method = "tools/call",
             @params = new { name, arguments }
         });
-        var response = Exchange(Init, call)[1];
+        var response = Exchange(project, Init, call)[1];
         Assert.Null(response["error"]);
         var result = response["result"]!;
         Assert.Equal(error, result["isError"]!.GetValue<bool>());
@@ -131,12 +197,14 @@ public sealed class AgentTests : IDisposable
         return content;
     }
 
-    private JsonNode[] Exchange(params string[] lines)
+    private JsonNode[] Exchange(params string[] lines) => Exchange(false, lines);
+
+    private JsonNode[] Exchange(bool project, params string[] lines)
     {
         using var input = new StringReader(string.Join('\n', lines));
         using var output = new StringWriter();
         using var error = new StringWriter();
-        Assert.Equal(0, AgentServer.Serve(input, output, error, _workspace.FullName));
+        Assert.Equal(0, AgentServer.Serve(input, output, error, _workspace.FullName, project));
         Assert.Empty(error.ToString());
         return output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(line => JsonNode.Parse(line)!).ToArray();

@@ -131,19 +131,20 @@ internal static class Hosts
         return request;
     }
 
-    private static int ExportWeb(string destination, TextWriter output)
+    internal static int ExportWeb(string destination, TextWriter output, string? host = null, string? root = null)
     {
         string target = Path.GetFullPath(destination);
         if (Directory.Exists(target) || File.Exists(target))
             throw new ArgumentException("Choose a new output directory for the web bundle.");
-        string project = Project("Mantis.Web");
+        string project = host ?? Project("Mantis.Web");
         var timer = Stopwatch.StartNew();
         // A private staging directory prevents failed builds from leaving a partial site.
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         var stage = Directory.CreateTempSubdirectory("mantis-web-");
         try
         {
-            Dotnet(["publish", project, "-c", "Release", "-o", stage.FullName, "--nologo", "-v:q"]);
+            Dotnet(["publish", project, "-c", "Release", "-o", stage.FullName, "--nologo", "-v:q",
+                .. root == null ? Array.Empty<string>() : new[] { $"-p:MantisRoot={root}" }]);
             var source = new DirectoryInfo(Path.Combine(stage.FullName, "wwwroot"));
             if (!File.Exists(Path.Combine(source.FullName, "index.html")))
                 throw new IOException("Web publish produced no index.html.");
@@ -178,7 +179,15 @@ internal static class Hosts
         return path;
     }
 
-    private static string Dotnet(string[] args, string? input = null)
+    internal static string Dotnet(string[] args, string? input = null)
+    {
+        var (status, result, messages) = Launch(args, input);
+        if (status != 0)
+            throw new IOException($"Host failed ({status}). {messages} {result}".Trim());
+        return result;
+    }
+
+    internal static (int Exit, string Output, string Error) Launch(string[] args, string? input = null)
     {
         var start = new ProcessStartInfo("dotnet")
         {
@@ -199,8 +208,6 @@ internal static class Hosts
         process.WaitForExit();
         string messages = stderr.GetAwaiter().GetResult();
         string result = stdout.GetAwaiter().GetResult();
-        if (process.ExitCode != 0)
-            throw new IOException($"Host failed ({process.ExitCode}). {messages} {result}".Trim());
-        return result;
+        return (process.ExitCode, result, messages);
     }
 }

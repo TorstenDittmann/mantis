@@ -1,0 +1,58 @@
+using System.Runtime.InteropServices.JavaScript;
+using Mantis.Game;
+using MantisProject;
+
+[assembly: System.Runtime.Versioning.SupportedOSPlatform("browser")]
+
+namespace Mantis.Web;
+
+internal static partial class Program
+{
+    private static readonly WebRenderer Renderer = new();
+    private static GameSession _session = null!;
+
+    public static void Main() { }
+
+    [JSExport]
+    public static int Configure(int seed, string trace)
+    {
+        var game = new ProjectGame();
+        _session = trace.Length == 0 ? new GameSession(game, seed) : GameSession.Verify(game, trace);
+        return _session.LastTick;
+    }
+
+    [JSExport]
+    public static int Seed() => _session.Game.Seed;
+
+    [JSExport]
+    public static string Title() => _session.Game.Title;
+
+    [JSExport]
+    public static string ActionLabel() => _session.Game.ActionLabel;
+
+    [JSExport]
+    public static int Seek(int tick) => _session.Seek(tick);
+
+    [JSExport]
+    public static int Advance(int ticks, int action)
+    {
+        for (int i = 0; i < ticks; i++)
+        {
+            if (!_session.Step(action < 0 ? null : (GameInput)action))
+                break;
+            if (action > 0)
+                action = (int)GameInput.None;
+        }
+        return _session.Game.Tick;
+    }
+
+    [JSExport]
+    public static bool Completed() => _session.Game.IsComplete;
+
+    [JSExport]
+    public static bool Succeeded() => _session.Game.Succeeded;
+
+    [JSExport]
+    public static void Draw(bool is3D, double aspect, double yaw) =>
+        Renderer.Render(_session.Game.Draw(is3D, (float)aspect, (float)yaw));
+}

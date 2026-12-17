@@ -11,9 +11,9 @@ internal static class AgentServer
     public static int Serve(TextReader input, TextWriter output, TextWriter error) =>
         Serve(input, output, error, Directory.GetCurrentDirectory());
 
-    internal static int Serve(TextReader input, TextWriter output, TextWriter error, string workspace)
+    internal static int Serve(TextReader input, TextWriter output, TextWriter error, string workspace, bool project = false)
     {
-        var tools = new AgentTools(workspace);
+        var tools = new AgentTools(Path.GetFullPath(workspace), project);
         string? version = null;
         while (input.ReadLine() is { } line)
         {
@@ -77,10 +77,10 @@ internal static class AgentServer
                     WriteError(id, -32002, "Initialize Mantis first");
                     break;
                 case "tools/list":
-                    Reply(id, new { tools = AgentTools.Descriptions });
+                    Reply(id, new { tools = tools.Descriptions });
                     break;
                 case "tools/call":
-                    if (Text(parameters?["name"]) is not string name || !AgentTools.HasTool(name)
+                    if (Text(parameters?["name"]) is not string name || !tools.HasTool(name)
                         || parameters!["arguments"] is not (null or JsonObject))
                     {
                         WriteError(id, -32602, "Expected a known tool name and object arguments");

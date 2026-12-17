@@ -6,7 +6,6 @@ namespace Mantis.Core;
 /// </summary>
 public abstract class Simulation<TInput, TState, TEvent>
     where TInput : struct
-    where TState : struct
     where TEvent : struct
 {
     public const int TicksPerSecond = 60;

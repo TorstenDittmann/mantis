@@ -1,0 +1,95 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Mantis.Game;
+
+namespace Mantis.Cli;
+
+internal sealed class ProjectTrace
+{
+    private ProjectTrace(JsonObject data) => Data = data;
+    public JsonObject Data { get; }
+    public string Scenario => Data["scenario"]!.GetValue<string>();
+    public string Build => Data["build"]!.GetValue<string>();
+    public int Tick => Data["tick"]!.GetValue<int>();
+    public int Seed => Data["seed"]!.GetValue<int>();
+    public string RunId => Data["runId"]!.GetValue<string>();
+    public JsonObject Frame(int tick) => Data["frames"]![tick]!.AsObject();
+    public static ProjectTrace Read(string path) => new(TraceData.Parse(File.ReadAllText(path)));
+
+    public static bool IsProject(string path)
+    {
+        using var stream = File.OpenRead(path);
+        using var json = JsonDocument.Parse(stream);
+        return json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("format", out _);
+    }
+
+    public int Inspect(string id, int tick, TextWriter output)
+    {
+        if (tick > Tick) throw new ArgumentException($"Trace ends at tick {Tick}.");
+        var frame = Frame(tick);
+        var fields = frame["state"]![id] ?? throw new ArgumentException($"No object '{id}' at tick {tick}.");
+        object? lastChange = null, lastRejection = null;
+        for (int i = tick; i >= 0 && (lastChange == null || lastRejection == null); i--)
+        {
+            var current = Frame(i);
+            if (i > 0 && !JsonNode.DeepEquals(current["state"]![id], Frame(i - 1)["state"]![id]))
+                lastChange ??= new { tick = i, previous = Frame(i - 1)["state"]![id] };
+            foreach (var item in current["events"]!.AsArray().Reverse())
+                if (item!["objectId"]!.GetValue<string>() == id && item["reason"] != null)
+                    lastRejection ??= new { tick = i, @event = item };
+        }
+
+        output.WriteLine(JsonSerializer.Serialize(new
+        {
+            RunId, Scenario, Build, Seed, objectId = id, tick, fields, lastChange, lastRejection,
+            input = frame["input"], events = frame["events"]
+        }, Command.Json));
+        return 0;
+    }
+
+    public static JsonObject? Difference(ProjectTrace left, ProjectTrace right)
+    {
+        if (left.Scenario != right.Scenario)
+            throw new ArgumentException("Choose two runs of the same project.");
+        int end = Math.Min(left.Tick, right.Tick);
+        for (int tick = 0; tick <= end; tick++)
+        {
+            var a = left.Frame(tick);
+            var b = right.Frame(tick);
+            if (!JsonNode.DeepEquals(a["input"], b["input"]))
+                return Diff(tick, "player", "input", a["input"], b["input"]);
+            var before = a["state"]!.AsObject();
+            var after = b["state"]!.AsObject();
+            if (!JsonNode.DeepEquals(before, after))
+            {
+                foreach (string id in Keys(before, after))
+                {
+                    if (before[id] is not JsonObject x || after[id] is not JsonObject y)
+                        return Diff(tick, id, "object", before[id], after[id]);
+                    foreach (string key in Keys(x, y))
+                        if (x.ContainsKey(key) != y.ContainsKey(key) || !JsonNode.DeepEquals(x[key], y[key]))
+                            return Diff(tick, id, key, x[key], y[key]);
+                }
+            }
+            if (!JsonNode.DeepEquals(a["completed"], b["completed"]))
+                return Diff(tick, "world", "completed", a["completed"], b["completed"]);
+            var l = a["events"]!.AsArray();
+            var r = b["events"]!.AsArray();
+            for (int i = 0; i < Math.Max(l.Count, r.Count); i++)
+            {
+                var x = i < l.Count ? l[i] : null;
+                var y = i < r.Count ? r[i] : null;
+                if (!JsonNode.DeepEquals(x, y))
+                    return Diff(tick, (x ?? y)!["objectId"]!.GetValue<string>(), $"events[{i}]", x, y);
+            }
+        }
+        return left.Tick == right.Tick ? null : Diff(end + 1, "world", "lastTick", left.Tick, right.Tick);
+
+        static IEnumerable<string> Keys(JsonObject a, JsonObject b) => a.Select(p => p.Key).Union(b.Select(p => p.Key));
+        static JsonObject Diff(int tick, string id, string field, JsonNode? expected, JsonNode? actual) => new()
+        {
+            ["tick"] = tick, ["objectId"] = id, ["field"] = field,
+            ["expected"] = expected?.DeepClone(), ["actual"] = actual?.DeepClone()
+        };
+    }
+}

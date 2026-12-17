@@ -10,6 +10,13 @@ public static class Command
 {
     private const string Help = """
         Mantis · game development tools
+          mantis new DIR [--title NAME]
+          mantis check --project DIR
+          mantis run --project DIR [--seed N] [--until TICK] [--stop EVENT] [--replay FILE]
+                     [--verify] [--save PATH] [--expect-complete] [--expect OBJECT.FIELD=JSON]
+                     [--json | --trace] [--no-build]
+          mantis benchmark --project DIR --headless
+          mantis step --from TRACE --tick N [--by M]
           mantis run [locked-gate] [--until TICK] [--delay TICKS] [--replay FILE]
                      [--stop EVENT] [--save PATH] [--verify] [--expect-complete] [--json | --trace]
           mantis compare BEFORE.json AFTER.json
@@ -20,7 +27,11 @@ public static class Command
           mantis benchmark locked-gate|breach|tiles [--frames N] [--scale 1..8] [--view 2d|3d]
           mantis review BEFORE.json AFTER.json --out DIR [--tick N] [--view 2d|3d] [--web DIR]
           mantis export web --out DIR
-          mantis mcp
+          mantis mcp [--project DIR]
+
+        Use --project DIR with play, capture, benchmark and export web for custom games.
+        The CLI recognizes Game.csproj in the current directory. MCP requires explicit opt-in.
+        Only build projects you trust. Trace commands work without project source.
 
         Replay the built-in inputs or a JSON array of {"tick":30,"input":"use"} entries.
         --until            Stop after this tick (0..36000). Defaults to the last input.
@@ -54,10 +65,11 @@ public static class Command
         })
     };
 
-    public static int Execute(string[] args, TextWriter output, TextWriter error)
+    public static int Execute(string[] args, TextWriter output, TextWriter error, bool discover = true)
     {
         try
         {
+            if (GameProject.Dispatch(ref args, output, error, discover) is int code) return code;
             switch (args)
             {
                 case [] or ["--help"] or ["-h"] or ["help"] or ["run", "--help"]:
@@ -67,21 +79,34 @@ public static class Command
                     return Run(options, output, error);
                 case ["mcp"]:
                     return AgentServer.Serve(Console.In, output, error);
+                case ["step", .. var step]:
+                    int from = Array.IndexOf(step, "--from");
+                    return Step.Execute(step, output, from >= 0 && from + 1 < step.Length && ProjectTrace.IsProject(step[from + 1]));
                 case ["review", .. var review]:
+                    if (review.Length >= 2 && ProjectTrace.IsProject(review[0]))
+                        return ReviewPage.ExecuteProject(review, output);
                     return ReviewPage.Execute(review, output);
                 case ["benchmark", .. var bench] when bench.Length == 0 || bench[0].StartsWith("--", StringComparison.Ordinal):
                     return Mantis.Benchmarks.TileBenchmark.Execute(bench, output, error);
                 case ["capture" or "play" or "benchmark" or "export", ..]:
                     return Hosts.Execute(args, output);
                 case ["inspect", var file, var id, "--tick", var tick]:
+                    if (ProjectTrace.IsProject(file))
+                        return ProjectTrace.Read(file).Inspect(id, Number(tick, 0, Headless.MaxTick, "--tick"), output);
                     return Inspector.Inspect(ReadRun(file), id, Number(tick, 0, Headless.MaxTick, "--tick"), output);
                 case ["compare", var before, var after]:
+                    if (ProjectTrace.IsProject(before))
+                    {
+                        var change = ProjectTrace.Difference(ProjectTrace.Read(before), ProjectTrace.Read(after));
+                        output.WriteLine(JsonSerializer.Serialize(new { equal = change == null, difference = change }));
+                        return change == null ? 0 : 1;
+                    }
                     return Compare(ReadRun(before).Frames!, ReadRun(after).Frames!, output);
                 default:
                     throw new ArgumentException("Invalid command or arguments. See --help.");
             }
         }
-        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException or JsonException or InvalidDataException or System.Xml.XmlException)
         {
             error.WriteLine($"mantis: {e.Message}");
             return 2;

@@ -42,13 +42,29 @@ async function start() {
     const config = runtime.getConfig();
     const { Mantis } = await runtime.getAssemblyExports(config.mainAssemblyName);
     const game = Mantis.Web.Program;
-    const delay = number('delay', 0, 1, 1000000);
-    const last = game.Configure(delay, trace ?? '');
+    // Project games export their seed. The original room takes a gate delay.
+    const setting = game.Seed ? number('seed', 0, -2147483648, 2147483647) : number('delay', 0, 1, 1000000);
+    const last = game.Configure(setting, trace ?? '');
+    if (game.Seed) {
+        const seed = game.Seed();
+        if (params.has('seed') && seed !== setting)
+            throw new Error('The requested seed differs from the pinned replay.');
+        document.body.dataset.seed = seed;
+    }
+
+    const title = game.Title(), action = game.ActionLabel();
+    document.title = title + ' · Mantis';
+    $('h1').textContent = title;
+    $('#action').textContent = action;
+    $('[data-input=use]').textContent = action;
+    canvas.setAttribute('aria-label', title + '. Move with the arrow keys. Space: ' + action + '.');
     const anchor = number('tick', 0, 0, trace ? last : 36000);
     const end = Math.max(last, anchor);
     let is3D = params.get('view') !== '2d', yaw = number('yaw', 0, -10000, 10000, false);
     let tick = game.Seek(anchor), completed = game.Completed();
-    let live = !trace && !params.has('tick'), playing = live, dirty = true;
+    const autoplay = params.get('replay') === '1';
+    let live = !trace && !params.has('tick') && !autoplay, playing = live || autoplay, dirty = true;
+    params.delete('replay');
     let previous = 0, remainder = 0, drag = null;
     const actions = [];
     seek.max = end;
@@ -69,7 +85,8 @@ async function start() {
         $('#play use').setAttribute('href', playing ? '#bars' : '#triangle');
         $('#switch span').textContent = live ? 'Watch replay' : 'Take control';
         $('#switch use').setAttribute('href', live ? '#triangle' : '#controller');
-        $('#mode').textContent = completed ? 'Cleared' : live ? 'Live' : 'Replay';
+        const outcome = completed && game.Succeeded && !game.Succeeded() ? 'Defeat' : 'Cleared';
+        $('#mode').textContent = completed ? outcome : live ? 'Live' : 'Replay';
 
         params.set('view', is3D ? '3d' : '2d');
         params.set('yaw', yaw.toFixed(4));
@@ -94,6 +111,7 @@ async function start() {
     }
 
     function takeControl() {
+        canvas.focus({ preventScroll: true });
         if (completed) return rewind(0, true, true);
         live = playing = true;
         previous = 0;

@@ -1,0 +1,125 @@
+"""Take a newly generated project from MCP to a static browser under a subpath."""
+import functools
+import hashlib
+import http.server
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import threading
+
+from PIL import Image
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+CLI = ['dotnet', ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll']
+
+
+def export(project):
+    subprocess.run([*CLI, 'new', project], check=True, cwd=ROOT)
+    with subprocess.Popen(
+        [*CLI, 'mcp', '--project', project], cwd=ROOT, stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE, text=True, encoding='utf-8'
+    ) as server:
+        sequence = 0
+
+        def rpc(method, params, notify=False):
+            nonlocal sequence
+            packet = dict(jsonrpc='2.0', method=method, params=params)
+            if not notify:
+                sequence += 1
+                packet['id'] = sequence
+            print(json.dumps(packet), file=server.stdin, flush=True)
+            if not notify:
+                reply = json.loads(server.stdout.readline())
+                assert reply.get('id') == sequence and 'result' in reply, reply
+                return reply['result']
+
+        def call(name, **args):
+            result = rpc('tools/call', dict(name=name, arguments=args))
+            assert not result.get('isError'), result
+            return result['structuredContent']
+
+        rpc('initialize', dict(protocolVersion='2025-11-25', capabilities={},
+                               clientInfo=dict(name='project-browser-test', version='1')))
+        rpc('notifications/initialized', {}, True)
+        before = call('run', seed=4, verify=True, expectComplete=True)
+        after = call('run', seed=45, verify=True, expectComplete=True)
+        site = call('export_web')
+        report = call('review', before=before['runId'], after=after['runId'],
+                      tick=195, view='3d', webId=site['webId'])
+        server.stdin.close()
+        assert server.wait(timeout=30) == 0
+        return site, report
+
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def check(project, site, report, base):
+    def url(bundle):
+        return base + Path(bundle['directory']).relative_to(project).as_posix() + '/'
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),
+                                    args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
+        page = browser.new_page(viewport={'width': 980, 'height': 680})
+        page.set_default_timeout(45000)
+        errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.goto(url(site) + 'index.html?seed=-11')
+        page.wait_for_selector('body[data-ready]')
+        expect(page.locator('body')).to_have_attribute('data-seed', '-11')
+        expect(page.locator('h1')).to_have_text(project.name)
+        expect(page.locator('#action')).to_have_text('Rescue')
+        expect(page.locator('#mode')).to_have_text('Live')
+
+        page.goto(url(report) + report['pinned'])
+        page.locator('#after .play').click()
+        page.wait_for_selector('body[data-ready]')
+        expect(page.locator('body')).to_have_attribute('data-seed', '45')
+        expect(page.locator('#check')).to_contain_text('Matches trace')
+        expect(page.locator('#tick')).to_have_text('Tick 195')
+        canvas = page.locator('canvas')
+        scene = canvas.screenshot()
+        assert Image.open(io.BytesIO(scene)).getcolors(16) is None, 'Missing rendered scene'
+        page.keyboard.press('v')
+        expect(page.locator('#flat')).to_have_attribute('aria-pressed', 'true')
+        expect(page.locator('#tick')).to_have_text('Tick 195')
+        assert canvas.screenshot() != scene
+        page.locator('#switch').click()
+        page.keyboard.press('Space')
+        expect(page.locator('#mode')).to_have_text('Cleared', timeout=20000)
+
+        # Corrupt an idle frame well before the seek. The player must reject it.
+        directory = Path(report['directory'])
+        recorded = json.loads((directory / report['after']).read_text())
+        recorded['frames'][7]['state']['player']['x'] += 1
+        data = json.dumps(recorded).encode()
+        name = hashlib.sha256(data).hexdigest() + '.json'
+        (directory / name).write_bytes(data)
+        page.goto(url(report) + report['web'] + 'index.html?tick=195&trace=../' + name)
+        expect(page.locator('#notice.error')).to_contain_text('tick 7', timeout=30000)
+        expect(page.locator('#switch')).to_be_hidden()
+        assert not errors, errors
+        browser.close()
+
+
+if __name__ == '__main__':
+    if not __debug__:
+        raise SystemExit('Run without Python optimization to enable assertions.')
+    with tempfile.TemporaryDirectory() as temp:
+        project = Path(temp) / 'SeaTrial'
+        site, report = export(project)
+        handler = functools.partial(QuietHandler, directory=str(project))
+        with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as http:
+            threading.Thread(target=http.serve_forever, daemon=True).start()
+            try:
+                check(project, site, report, f'http://127.0.0.1:{http.server_port}/')
+            finally:
+                http.shutdown()
+    print('Passed generated game export, seeded replay, render, takeover and desync checks.')

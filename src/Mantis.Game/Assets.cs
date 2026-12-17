@@ -1,0 +1,165 @@
+using System.Globalization;
+using System.Numerics;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using Mantis.Rendering;
+
+namespace Mantis.Game;
+
+/// <summary>Small, inspectable asset descriptors. Pixel rectangles use a top-left origin.</summary>
+public sealed record AssetInfo(string Kind, string Id, string? Source = null,
+    int X = 0, int Y = 0, int Width = 0, int Height = 0, int Vertices = 0, int Triangles = 0, string? Tint = null);
+
+/// <summary>Validated game assets. Meshes and atlas pixels are shared across draws and sessions.</summary>
+public sealed partial class Assets
+{
+    private static readonly ConditionalWeakTable<Assembly, Assets> Cache = new();
+    private readonly Dictionary<string, Mesh> _models = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Mesh> _sprites = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Vector4> _materials = new(StringComparer.Ordinal);
+    private readonly List<AssetInfo> _metadata = [];
+
+    private Assets() { }
+    public Atlas Atlas { get; private set; } = Atlas.White;
+    public IReadOnlyList<AssetInfo> Metadata => _metadata;
+    public Mesh Mesh(string id) => Lookup(_models, "mesh", id);
+    public Mesh Sprite(string id) => Lookup(_sprites, "sprite", id);
+    public Vector4 Material(string id) => Lookup(_materials, "material", id);
+
+    private static T Lookup<T>(Dictionary<string, T> entries, string kind, string id) =>
+        entries.TryGetValue(id, out var value) ? value : throw new InvalidDataException($"Unknown {kind} '{id}'.");
+
+    /// <summary>Preflight every resource named by Assets/manifest.json, once per assembly.</summary>
+    public static Assets Load(Assembly assembly) => Cache.GetValue(assembly, static source =>
+    {
+        var resources = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string name in source.GetManifestResourceNames())
+        {
+            string path = name.Replace('\\', '/');
+            if (path.StartsWith("Assets/", StringComparison.Ordinal) && !resources.TryAdd(path[7..], name))
+                throw new InvalidDataException($"Duplicate game resource '{path}'.");
+        }
+        Stream? Open(string path) =>
+            resources.TryGetValue(path, out string? name) ? source.GetManifestResourceStream(name) : null;
+        using var manifest = Open("manifest.json") ?? throw new InvalidDataException("Missing Assets/manifest.json.");
+        return Load(manifest, Open);
+    });
+
+    /// <summary>
+    /// The caller owns the manifest. The loader disposes streams returned by open,
+    /// which receives paths relative to the manifest's directory.
+    /// </summary>
+    public static Assets Load(Stream manifest, Func<string, Stream?> open)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(manifest, new JsonDocumentOptions { AllowDuplicateProperties = false });
+            var assets = new Assets();
+            assets.ReadManifest(doc.RootElement, open);
+            return assets;
+        }
+        catch (JsonException e)
+        {
+            throw new InvalidDataException($"Invalid Assets/manifest.json. {e.Message}");
+        }
+    }
+
+    private void ReadManifest(JsonElement root, Func<string, Stream?> open)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Assets/manifest.json must contain an object.");
+        string? atlasPath = null;
+        if (root.TryGetProperty("atlas", out var texture))
+        {
+            atlasPath = PathFor(texture, "atlas", ".png");
+            Atlas = Decode("atlas", atlasPath, open, ReadPng);
+            _metadata.Add(new("atlas", "atlas", atlasPath, Width: Atlas.Width, Height: Atlas.Height));
+        }
+
+        var meshFiles = new Dictionary<string, Mesh>(StringComparer.Ordinal);
+        foreach (var section in root.EnumerateObject())
+        {
+            if (section.Name == "atlas")
+                continue;
+            if (section.Name is not ("meshes" or "sprites" or "materials"))
+                throw new InvalidDataException($"Unsupported asset section '{section.Name}'.");
+            if (section.Value.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException($"Expected an object of stable IDs in '{section.Name}'.");
+            foreach (var entry in section.Value.EnumerateObject())
+            {
+                string id = entry.Name;
+                JsonElement value = entry.Value;
+                if (id.Length == 0 || !char.IsAsciiLetterOrDigit(id[0]) ||
+                    id.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('_' or '-' or '.')))
+                    throw new InvalidDataException($"Invalid ID '{id}' in '{section.Name}'.");
+
+                switch (section.Name)
+                {
+                    case "meshes":
+                        string path = PathFor(value, id, ".obj");
+                        if (!meshFiles.TryGetValue(path, out var mesh))
+                        {
+                            mesh = Decode(id, path, open, ReadObj);
+                            meshFiles.Add(path, mesh);
+                        }
+                        _models.Add(id, mesh);
+                        _metadata.Add(new("mesh", id, path, Vertices: mesh.Vertices.Length, Triangles: mesh.Indices.Length / 3));
+                        break;
+                    case "sprites":
+                        if (atlasPath == null)
+                            throw new InvalidDataException($"Sprite '{id}' requires an atlas.");
+                        AddSprite(id, value, atlasPath);
+                        break;
+                    case "materials":
+                        string? hex = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+                        if (hex is not { Length: 7 or 9 } || hex[0] != '#' ||
+                            !uint.TryParse(hex.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint tint))
+                            throw new InvalidDataException($"Material '{id}' needs #RRGGBB or #RRGGBBAA.");
+                        if (hex.Length == 7)
+                            tint = (tint << 8) | 255;
+                        _materials.Add(id, new Vector4(tint >> 24, tint >> 16 & 255, tint >> 8 & 255, tint & 255) / 255);
+                        _metadata.Add(new("material", id, Tint: hex));
+                        break;
+                }
+            }
+        }
+    }
+
+    private static string PathFor(JsonElement value, string id, string suffix)
+    {
+        string? path = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        if (string.IsNullOrWhiteSpace(path) || path.Contains('\\') || path.Contains(':') ||
+            path.Split('/').Any(part => part is "" or "." or "..") || !path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException($"Asset '{id}' needs a relative {suffix} path. Received '{path}'.");
+        return path;
+    }
+
+    private static T Decode<T>(string id, string path, Func<string, Stream?> open, Func<Stream, T> read)
+    {
+        try
+        {
+            using var stream = open(path) ?? throw new InvalidDataException("Resource is missing.");
+            return read(stream);
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException)
+        {
+            // The project host reports the base exception, including during static initialization.
+            throw new InvalidDataException($"Asset '{id}' (Assets/{path}) failed to load. {e.Message}");
+        }
+    }
+
+    private void AddSprite(string id, JsonElement value, string atlasPath)
+    {
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != 4 ||
+            value.EnumerateArray().Any(v => v.ValueKind != JsonValueKind.Number || !v.TryGetInt32(out _)))
+            throw new InvalidDataException($"Sprite '{id}' needs [x, y, width, height] in whole pixels.");
+        int x = value[0].GetInt32(), y = value[1].GetInt32(), w = value[2].GetInt32(), h = value[3].GetInt32();
+        if (x < 0 || y < 0 || w <= 0 || h <= 0 || x > Atlas.Width - w || y > Atlas.Height - h)
+            throw new InvalidDataException($"Sprite '{id}' lies outside '{atlasPath}' or has empty dimensions.");
+        Vertex Corner(int u, int v) => new(new(u - .5f, .5f - v, 0), Vector3.Zero, Vector4.One,
+            new((x + u * w) / (float)Atlas.Width, (y + v * h) / (float)Atlas.Height));
+        _sprites.Add(id, new Mesh([Corner(0, 0), Corner(0, 1), Corner(1, 1), Corner(1, 0)], [0, 1, 2, 0, 2, 3]));
+        _metadata.Add(new("sprite", id, atlasPath, x, y, w, h, 4, 2));
+    }
+}

@@ -44,8 +44,8 @@ button:not(:disabled):hover, a:hover { color: white }
 #pin, .views, .trace { margin-left: auto }
 button svg, a svg { display: block; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linejoin: round; stroke-linecap: round }
 .title { margin: 24px 0 18px; gap: 22px; flex-wrap: wrap }
-h1 { font-size: clamp(26px, 3.25vw, 40px); letter-spacing: -.05em; line-height: 1.2 }
-#first { color: var(--soft); font-size: 13px; gap: 10px; text-align: left; flex-wrap: wrap }
+h1 { font-size: clamp(26px, 3.25vw, 40px); letter-spacing: -.05em; line-height: 1.2; overflow-wrap: anywhere }
+#first { color: var(--soft); font-size: 13px; gap: 10px; text-align: left; flex-wrap: wrap; overflow-wrap: anywhere }
 #first b { color: var(--gold); font-weight: 600 }
 #first span { font: 13px var(--code); color: var(--paper) }
 #first:not(:disabled):hover b { text-decoration: underline }
@@ -93,7 +93,27 @@ article { --accent: var(--mint); min-width: 0; border: 1px solid #3b405b; backgr
 .mode { overflow-wrap: anywhere }
 dl { display: grid; grid-template-columns: .85fr .9fr 1.1fr 1.65fr; gap: 8px; padding: 16px 18px }
 dd { padding-top: 4px; font: 14px/1.4 var(--code) }
-.changed, .gate { color: var(--accent) }
+.changed, dl div:last-child dd { color: var(--accent) }
+.project dl { grid-template-columns: repeat(4, 1fr) }
+#state { background: var(--panel); border: 1px solid #3b405b; border-radius: 16px; margin-top: 18px; overflow: hidden }
+#state .heading { flex-wrap: wrap; row-gap: 8px }
+#counts, #empty, #state label { color: var(--soft); font-size: 13px }
+#counts { margin-right: auto }
+#state label { cursor: pointer; display: flex; align-items: center; gap: 4px }
+#changes { accent-color: var(--mint) }
+#filter { background: var(--ink); color: var(--paper); padding: 7px 10px; border: 1px solid #454c68; border-radius: 7px; font: 13px system-ui, sans-serif }
+#filter::placeholder { color: var(--soft) }
+.fields { max-height: 380px; overflow: auto }
+table { width: 100%; table-layout: fixed; border-spacing: 0; font: 13px/1.45 var(--code); text-align: left }
+th, td { padding: 9px 18px; overflow-wrap: anywhere; border-top: 1px solid var(--line); vertical-align: top }
+th { font-weight: 400; color: var(--soft) }
+thead th { position: sticky; top: 0; background: #111528; font: 600 11px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .12em }
+thead th:first-child { width: 38% }
+tr.changed { background: #ffffff05 }
+tr.changed th { color: var(--paper) }
+tr.changed td:nth-child(2), thead th:nth-child(2) { color: var(--mint) }
+tr.changed td:last-child, thead th:last-child { color: var(--gold) }
+#empty { margin: 20px; text-align: center }
 .log { margin: 0 18px; padding: 14px 0; gap: 16px; border-top: 1px solid var(--line); align-items: baseline; flex: 1 }
 ol { padding: 0; font: 13px/1.6 var(--code); overflow-wrap: anywhere }
 li { flex-wrap: wrap; gap: 0 9px }
@@ -115,13 +135,15 @@ footer { color: var(--soft); font-size: 13px; justify-content: space-between; ga
 @media (max-width: 890px) {
   .title { gap: 12px }
   #first { width: 100%; order: 1 }
-  dl { grid-template-columns: 1fr 1fr }
+  dl, .project dl { grid-template-columns: 1fr 1fr }
   .caption { min-height: 46px }
 }
 @media (max-width: 670px) {
   .wrap { width: 92% }
   .sub { display: none }
   .runs { grid-template-columns: 1fr; gap: 14px }
+  th, td { padding-inline: 9px }
+  #filter { min-width: 0; width: 46%; flex: 1 }
   .transport { flex-wrap: wrap; gap: 0; justify-content: space-between; padding: 4px 10px }
   .seek { flex: 0 0 100%; order: 1 }
   .caption { min-height: 0 }

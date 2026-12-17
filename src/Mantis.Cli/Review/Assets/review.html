@@ -4,7 +4,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%237ce6c6' d='M2 5L14 13L12 24L4 17ZM30 5L18 13L20 24L28 17ZM16 17L18 26L16 29L14 26Z'/%3E%3C/svg%3E">
-  <title>Locked gate · Mantis replay review</title>
+  <title>Mantis replay review</title>
   <style>/* STYLE */</style>
 </head>
 <body>
@@ -20,7 +20,7 @@
   </div></header>
   <main class="wrap">
     <section class="title">
-      <h1>Locked gate</h1>
+      <h1 id="scenario"></h1>
       <button id="first"></button>
       <div class="views" role="group" aria-label="Camera view">
         <button id="view2d">2D</button>
@@ -54,6 +54,21 @@
       <article id="before"></article>
       <article id="after"></article>
     </section>
+    <section id="state" aria-label="Object state" hidden>
+      <div class="heading">
+        <strong>Object state</strong>
+        <span id="counts"></span>
+        <label><input type="checkbox" id="changes"> Changes only</label>
+        <input type="search" id="filter" placeholder="Filter fields" aria-label="Filter fields">
+      </div>
+      <div class="fields">
+        <table>
+          <thead><tr><th scope="col">Field</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+          <tbody id="values"></tbody>
+        </table>
+        <p id="empty" hidden>No matching fields at this tick.</p>
+      </div>
+    </section>
     <footer>
       <span id="availability"></span>
       <span id="clock"></span>
@@ -73,12 +88,7 @@
       <span class="ended" hidden></span>
     </div>
     <div class="caption"><span class="mode"></span><span class="build"></span></div>
-    <dl>
-      <div><dt>Input</dt><dd class="input"></dd></div>
-      <div><dt>Player</dt><dd class="position"></dd></div>
-      <div><dt>Key</dt><dd class="key"></dd></div>
-      <div><dt>Gate</dt><dd class="gate"></dd></div>
-    </dl>
+    <dl></dl>
     <section class="log">
       <h2>Events</h2>
       <ol></ol>

@@ -1,0 +1,149 @@
+using System.Text.Json;
+using System.Xml.Linq;
+
+namespace Mantis.Cli;
+
+/// <summary>
+/// Project source is user code. Build only for explicit commands in trusted projects.
+/// Comparison, stepping, inspection and static reviews need neither a build nor source.
+/// </summary>
+internal sealed class GameProject
+{
+    private readonly string _path;
+    private readonly string _root;
+
+    private GameProject(string path)
+    {
+        _path = Path.GetFullPath(path);
+        if (!File.Exists(Path.Combine(_path, "Game.csproj")))
+            throw new ArgumentException($"Expected Game.csproj in '{_path}'.");
+        _root = FindEngine(_path);
+    }
+
+    private static string FindEngine(string path)
+    {
+        static bool Engine(string p) => File.Exists(Path.Combine(p, "Mantis.slnx")) &&
+            Directory.Exists(Path.Combine(p, "templates", "hosts"));
+        if (Environment.GetEnvironmentVariable("MANTIS_ROOT") is { Length: > 0 } root)
+            return Engine(root) ? Path.GetFullPath(root) : throw new ArgumentException("Invalid MANTIS_ROOT.");
+        foreach (string start in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory(), path })
+            for (DirectoryInfo? dir = new(start); dir != null; dir = dir.Parent)
+                if (Engine(dir.FullName)) return dir.FullName;
+        string hint = Path.Combine(path, "Mantis.local.props");
+        if (File.Exists(hint))
+        {
+            var local = XDocument.Load(hint).Descendants("MantisRoot").FirstOrDefault()?.Value;
+            if (local != null && Engine(local)) return Path.GetFullPath(local);
+        }
+        throw new ArgumentException("Set MANTIS_ROOT to the path of your Mantis checkout.");
+    }
+
+    public static int New(string[] options, TextWriter output)
+    {
+        if (options is not ([_] or [_, "--title", _]))
+            throw new ArgumentException("Expected new DIR [--title NAME].");
+        var dir = new DirectoryInfo(options[0]);
+        if (dir.Exists || File.Exists(dir.FullName))
+            throw new ArgumentException("Choose a new project directory.");
+        string title = options.Length == 3 ? options[2] : dir.Name;
+        if (string.IsNullOrWhiteSpace(title) || title.Length > 80 || title.Any(char.IsControl))
+            throw new ArgumentException("Expected a project title of 1 to 80 printable characters.");
+        var root = FindEngine(dir.FullName);
+        var source = Path.Combine(root, "templates", "game");
+        // JSON escaping also gives a valid C# double-quoted string literal.
+        string entry = File.ReadAllText(Path.Combine(source, "Game.cs"))
+            .Replace("\"__TITLE__\"", JsonSerializer.Serialize(title), StringComparison.Ordinal);
+        dir.Parent!.Create();
+        string stage = Path.Combine(dir.Parent.FullName, Path.GetRandomFileName());
+        Directory.CreateDirectory(stage);
+        try
+        {
+            foreach (var file in Directory.GetFiles(source, "*.cs"))
+                if (Path.GetFileName(file) != "Game.cs")
+                    File.Copy(file, Path.Combine(stage, Path.GetFileName(file)));
+            File.WriteAllText(Path.Combine(stage, "Game.cs"), entry);
+            File.Copy(Path.Combine(source, "Game.csproj"), Path.Combine(stage, "Game.csproj"));
+            Directory.CreateDirectory(Path.Combine(stage, "Assets"));
+            File.Copy(Path.Combine(source, "Assets", "manifest.json"), Path.Combine(stage, "Assets", "manifest.json"));
+            File.WriteAllText(Path.Combine(stage, ".gitignore"), "bin/\nobj/\nartifacts/\nMantis.local.props\n");
+            File.Copy(Path.Combine(source, "README.md"), Path.Combine(stage, "README.md"));
+            new XElement("Project", new XElement("PropertyGroup", new XElement("MantisRoot", root)))
+                .Save(Path.Combine(stage, "Mantis.local.props"));
+            Directory.Move(stage, dir.FullName);
+        }
+        finally
+        {
+            if (Directory.Exists(stage)) Directory.Delete(stage, true);
+        }
+        output.WriteLine(JsonSerializer.Serialize(new { title, directory = dir.FullName, entry = "Game.cs" }));
+        return 0;
+    }
+
+    public static int? Dispatch(ref string[] args, TextWriter output, TextWriter error, bool discover)
+    {
+        int index = Array.IndexOf(args, "--project");
+        string? path = null;
+        if (index >= 0)
+        {
+            if (index + 1 == args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal)
+                || Array.LastIndexOf(args, "--project") != index)
+                throw new ArgumentException("Supply --project DIR once.");
+            path = args[index + 1];
+            args = [.. args[..index], .. args[(index + 2)..]];
+        }
+        if (args is ["new", .. var options] && path == null) return New(options, output);
+        if (args.Length == 0 || args[0] is "help" or "--help" or "-h" || args is ["run", "--help"]) return null;
+        if (args[0] is "step" or "compare" or "inspect" or "review") return null;
+        if (path == null && discover && File.Exists("Game.csproj") && args[0] != "mcp") path = ".";
+        if (path == null) return null;
+        var project = new GameProject(path);
+        if (args is ["mcp"])
+            return AgentServer.Serve(Console.In, output, error, project._path, project: true);
+        if (args is ["export", "web", "--out", var destination])
+        {
+            int status = project.Invoke("headless", ["check"], TextWriter.Null, error);
+            if (status != 0) return status;
+            return Hosts.ExportWeb(destination, output, project.Prepare("web"), project._root);
+        }
+        return args[0] switch
+        {
+            "benchmark" when args.Contains("--headless") => project.Invoke("headless", args, output, error),
+            "run" or "check" => project.Invoke("headless", args, output, error),
+            "play" or "capture" or "benchmark" => project.Invoke("desktop", args, output, error),
+            _ => throw new ArgumentException("Unknown project operation. See --help.")
+        };
+    }
+
+    // A separate, disposable host directory per target keeps game projects free of
+    // native and WebAssembly dependencies. Stable paths allow incremental builds.
+    private string Prepare(string target)
+    {
+        string folder = Path.Combine(_path, "obj", "mantis", target);
+        Directory.CreateDirectory(folder);
+        string? project = null;
+        foreach (string file in Directory.GetFiles(Path.Combine(_root, "templates", "hosts", target)))
+        {
+            if (Path.GetExtension(file) is not (".csproj" or ".cs")) continue;
+            string dest = Path.Combine(folder, Path.GetFileName(file));
+            if (!File.Exists(dest) || File.ReadAllText(dest) != File.ReadAllText(file))
+                File.Copy(file, dest, overwrite: true);
+            if (file.EndsWith(".csproj", StringComparison.Ordinal)) project = dest;
+        }
+        return project ?? throw new IOException($"Missing {target} host template.");
+    }
+
+    private int Invoke(string target, string[] args, TextWriter output, TextWriter error)
+    {
+        string project = Prepare(target);
+        int skip = Array.IndexOf(args, "--no-build");
+        if (skip >= 0) args = [.. args[..skip], .. args[(skip + 1)..]];
+        else Hosts.Dotnet(["build", project, "-c", "Release", "--nologo", "-v:q", $"-p:MantisRoot={_root}"]);
+        string dll = Path.Combine(Path.GetDirectoryName(project)!, "bin", "Release", "net10.0",
+            Path.GetFileNameWithoutExtension(project) + ".dll");
+        if (!File.Exists(dll)) throw new ArgumentException($"Build the {target} host before using --no-build.");
+        var result = Hosts.Launch([dll, .. args]);
+        if (result.Output.Length > 0) output.Write(result.Output);
+        if (result.Error.Length > 0) error.Write(result.Error);
+        return result.Exit is 0 or 1 ? result.Exit : 2;
+    }
+}

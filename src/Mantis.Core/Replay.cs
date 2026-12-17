@@ -31,7 +31,6 @@ public sealed class Replay<TInput> where TInput : struct
     public void Play<TState, TEvent>(Simulation<TInput, TState, TEvent> world, int until,
         Action<Simulation<TInput, TState, TEvent>, TInput>? observe = null,
         Predicate<TEvent>? stopOn = null)
-        where TState : struct
         where TEvent : struct
     {
         ArgumentOutOfRangeException.ThrowIfNegative(until);

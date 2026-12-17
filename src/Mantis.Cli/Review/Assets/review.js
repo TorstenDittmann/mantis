@@ -1,7 +1,15 @@
 'use strict';
 const byId = id => document.getElementById(id);
-const { runs, difference, map, web, yaw, tick: initialTick, view: initialView } =
-  JSON.parse(byId('data').textContent);
+const { runs, difference, map, web, beforeWeb, yaw, tick: initialTick, view: initialView } =
+  JSON.parse(byId('data').textContent, (_, value, context) =>
+    typeof value === 'number' && !Number.isSafeInteger(value) && context?.source && /^-?\d+$/.test(context.source)
+      ? BigInt(context.source) : value);
+const project = !map;
+const title = project ? runs[0].run.scenario : 'Locked gate';
+byId('scenario').textContent = title;
+document.title = title + ' · Mantis replay review';
+document.body.classList.toggle('project', project);
+document.querySelector('.views').hidden = project && !web && !beforeWeb && !runs.some(item => item.image);
 const query = new URLSearchParams(location.search);
 const last = Math.max(...runs.map(({run}) => run.tick));
 const first = byId('first');
@@ -45,7 +53,12 @@ document.addEventListener('keydown', e => {
 
 if (difference) {
   const {tick, objectId, field, expected, actual} = difference;
-  const brief = value => value?.kind ?? value ?? '—';
+  const brief = value => {
+    const display = field.startsWith('events[') && value?.kind ?
+      [value.kind, value.reason].filter(Boolean).join(' · ') :
+      JSON.stringify(value, (_, n) => typeof n === 'bigint' ? String(n) : n);
+    return !display ? '—' : display.length > 48 ? display.slice(0, 45) + '…' : display;
+  };
   first.append(text('b', 'First change · tick ' + tick),
     text('span', objectId + '.' + field + '   ' + brief(expected) + ' → ' + brief(actual)));
   first.title = 'Jump to the first difference';
@@ -55,12 +68,77 @@ if (difference) {
   first.disabled = true;
 }
 
+// Use an unambiguous path for each leaf. A key named "a.b" is distinct from the child b of a.
+function flatten(state) {
+  const leaves = new Map();
+  function visit(value, path) {
+    const entries = value && typeof value === 'object' ? Object.entries(value) : [];
+    if (!entries.length) {
+      if (path) leaves.set(path, typeof value === 'bigint' ? String(value) : JSON.stringify(value));
+      return;
+    }
+    for (const [key, child] of entries) {
+      const suffix = Array.isArray(value) ? '[' + key + ']' :
+        /^[a-zA-Z_$][\w$]*$/.test(key) ? (path ? '.' : '') + key : '[' + JSON.stringify(key) + ']';
+      visit(child, path + suffix);
+    }
+  }
+  visit(state, '');
+  return leaves;
+}
+
+function inspectState() {
+  const [before, after] = runs.map(({run}) => flatten(run.frames[tick]?.state));
+  const fields = new Set([...before.keys(), ...after.keys()]);
+  const needle = byId('filter').value.toLowerCase();
+  const onlyChanges = byId('changes').checked;
+  const rows = document.createDocumentFragment();
+  let changed = 0;
+  for (const path of fields) {
+    const a = before.get(path), b = after.get(path);
+    if (a !== b) changed++;
+    if ((onlyChanges && a === b) || !path.toLowerCase().includes(needle)) continue;
+    const row = document.createElement('tr');
+    row.classList.toggle('changed', a !== b);
+    const name = text('th', path);
+    name.scope = 'row';
+    row.append(name, text('td', a ?? '—'), text('td', b ?? '—'));
+    rows.append(row);
+  }
+  byId('counts').textContent = changed + ' of ' + fields.size + ' changed';
+  byId('empty').hidden = rows.childElementCount > 0;
+  byId('values').replaceChildren(rows);
+}
+
+if (project) {
+  byId('state').hidden = false;
+  byId('filter').oninput = byId('changes').onchange = inspectState;
+}
+
+function summary(frame) {
+  if (!frame) return [];
+  const s = frame.state;
+  if (project) return [frame.input, Object.keys(s).length, frame.events.length, frame.completed ? 'Complete' : 'Running'];
+  const gate = s.gate === 'opening' ? 'opening → ' + s.opensAt : s.gate + (s.opensAt == null ? '' : ' @ ' + s.opensAt);
+  return [frame.input, '(' + s.x + ', ' + s.y + ')', s.key, gate];
+}
+
 const panels = runs.map(({run, trace, image, capture}, i) => {
   const article = byId(i ? 'after' : 'before');
+  const preview = i ? web : beforeWeb;
   article.append(byId('panel').content.cloneNode(true));
   const get = selector => article.querySelector(selector);
   get('.tag').textContent = i ? 'After' : 'Before';
-  get('.delay').textContent = run.delay + '-tick delay';
+  get('.delay').textContent = project ? 'Seed ' + run.seed : run.delay + '-tick delay';
+  const labels = project ? ['Input', 'Objects', 'Events', 'Status'] : ['Input', 'Player', 'Key', 'Gate'];
+  const details = labels.map(label => {
+    const row = document.createElement('div');
+    const value = document.createElement('dd');
+    value.className = label.toLowerCase();
+    row.append(text('dt', label), value);
+    get('dl').append(row);
+    return value;
+  });
   const build = 'Build ' + run.build.split('/').map(id => id.slice(0, 7)).join('/');
   get('.build').title = run.build;
   get('.trace').href = trace;
@@ -70,41 +148,40 @@ const panels = runs.map(({run, trace, image, capture}, i) => {
     const frame = run.frames[tick];
     const other = runs[1-i].run.frames[tick];
     const showCapture = !!image && tick === initialTick && view === initialView;
+    const captureTick = runs.some(item => item.image) && tick === initialTick && view === initialView;
+    get('.scene').hidden = project && !captureTick;
     get('.native').hidden = !showCapture;
-    get('canvas').hidden = !frame || showCapture;
-    get('.ended').hidden = !!frame;
-    get('.ended').textContent = 'Trace ends at tick ' + run.tick;
-    get('.mode').textContent = !frame ? 'No frame' : showCapture ? 'Native · ' + capture.driver :
-      'State diagram · ' + view.toUpperCase();
+    get('canvas').hidden = project || !frame || showCapture;
+    get('.ended').hidden = !!frame && (!project || showCapture);
+    const ended = 'Trace ends at tick ' + run.tick;
+    get('.ended').textContent = frame ? 'No capture for this run' : ended;
+    get('.mode').textContent = !frame ? ended : showCapture ? 'Native · ' + capture.driver :
+      project ? 'Run ' + run.runId.slice(0, 8) : 'State diagram · ' + view.toUpperCase();
     get('.build').textContent = build + (showCapture && capture.rendererBuild ? ' · Renderer ' + capture.rendererBuild.slice(0, 7) : '');
     get('.mode').title = showCapture && capture.rendererBuild ? 'Renderer ' + capture.rendererBuild : '';
-    if (frame && !showCapture) diagram(get('canvas'), frame.state);
+    if (!project && frame && !showCapture) diagram(get('canvas'), frame.state);
 
-    const s = frame?.state;
-    const otherState = other?.state;
-    function show(cls, value, changed) {
-      const field = get('.' + cls);
-      field.textContent = value ?? '—';
-      field.classList.toggle('changed', !!other && changed);
-    }
-    show('input', frame?.input, frame?.input !== other?.input);
-    show('position', s && '(' + s.x + ', ' + s.y + ')', s?.x !== otherState?.x || s?.y !== otherState?.y);
-    show('key', s?.key, s?.key !== otherState?.key);
-    show('gate', s && (s.gate === 'opening' ? 'opening → ' + s.opensAt : s.gate + (s.opensAt == null ? '' : ' @ ' + s.opensAt)),
-      s?.gate !== otherState?.gate || s?.opensAt !== otherState?.opensAt);
+    const here = summary(frame), there = summary(other);
+    details.forEach((field, index) => {
+      field.textContent = here[index] ?? '—';
+      field.classList.toggle('changed', !!other && here[index] !== there[index]);
+    });
     const log = get('ol');
     log.replaceChildren();
-    for (const e of frame?.events ?? []) {
+    for (const [index, e] of (frame?.events ?? []).entries()) {
       const row = text('li', e.kind);
       row.append(text('span', e.objectId + (e.reason ? ' · ' + e.reason : '')));
+      const peer = other?.events[index];
+      row.classList.toggle('changed', e.kind !== peer?.kind || e.objectId !== peer?.objectId || e.reason !== peer?.reason);
       log.append(row);
     }
     if (!log.childElementCount) log.append(text('li', frame ? 'No events' : '—'));
-    get('.play').hidden = !web || !frame || location.protocol === 'file:';
-    if (web && frame) {
-      const link = new URLSearchParams({trace: '../' + trace, tick, view, delay: run.delay});
+    get('.play').hidden = !preview || !frame || location.protocol === 'file:';
+    if (preview && frame) {
+      const link = new URLSearchParams({trace: '../' + trace, tick, view});
+      if (!project) link.set('delay', run.delay);
       if (yaw || query.has('yaw')) link.set('yaw', query.get('yaw') ?? yaw);
-      get('.play').href = web + 'index.html?' + link;
+      get('.play').href = preview + 'index.html?' + link;
       get('.play span').textContent = 'Play ' + article.id + ' at tick ' + tick;
     }
   };
@@ -121,6 +198,7 @@ function seek(requested) {
   for (const mode of ['2d','3d']) byId('view' + mode).setAttribute('aria-pressed', mode === view);
   byId('clock').textContent = 'Tick ' + tick + ' / ' + last + '  ·  ' + (tick / 60).toFixed(3) + ' s';
   for (const paint of panels) paint();
+  if (project) inspectState();
   query.set('tick', tick);
   query.set('view', view);
   byId('pin').href = document.documentElement.dataset.pin + '?' + query;
@@ -128,7 +206,7 @@ function seek(requested) {
 }
 
 const availability = byId('availability');
-availability.textContent = !web ? 'Replay only · No web build attached.' : location.protocol === 'file:' ?
+availability.textContent = !web && !beforeWeb ? 'Replay only · No web build attached.' : location.protocol === 'file:' ?
   'Serve this folder over HTTP to play the web build.' : 'Web preview · Gameplay is checked against the selected trace.';
 if (runs.some(run => run.image)) {
   const jump = text('button', 'Native capture · tick ' + initialTick + ' · ' + initialView.toUpperCase());

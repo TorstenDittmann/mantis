@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Mantis.Core/Mantis.Core.csproj" />
+    <ProjectReference Include="../Mantis.Rendering/Mantis.Rendering.csproj" />
+  </ItemGroup>
+</Project>

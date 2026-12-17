@@ -27,6 +27,12 @@ internal static partial class Program
     }
 
     [JSExport]
+    public static string Title() => "The Locked Gate";
+
+    [JSExport]
+    public static string ActionLabel() => "Use gate";
+
+    [JSExport]
     public static int Seek(int tick)
     {
         _session.Seek(tick);

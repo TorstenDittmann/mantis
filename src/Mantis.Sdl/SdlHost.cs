@@ -21,7 +21,9 @@ public sealed partial class SdlHost : IDisposable
     /// <summary>Geometry, instance and atlas payload for the last draw, excluding camera uniforms.</summary>
     public int UploadedBytes { get; private set; }
 
-    public SdlHost(int width, int height, bool offscreen)
+    public SdlHost(int width, int height, bool offscreen) : this(width, height, offscreen, "Mantis") { }
+
+    public SdlHost(int width, int height, bool offscreen, string title)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
@@ -41,7 +43,7 @@ public sealed partial class SdlHost : IDisposable
 
             if (!offscreen)
             {
-                _window = Require(CreateWindow("Mantis", width, height, 0));
+                _window = Require(CreateWindow(title, width, height, 0));
                 Check(ClaimWindowForGPUDevice(_device, _window));
                 _claimed = true;
             }

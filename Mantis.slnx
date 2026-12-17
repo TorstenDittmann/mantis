@@ -8,6 +8,8 @@
     <Project Path="samples/Mantis.LockedGate/Mantis.LockedGate.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/Mantis.Game/Mantis.Game.csproj" />
+    <Project Path="src/Mantis.Headless/Mantis.Headless.csproj" />
     <Project Path="src/Mantis.Cli/Mantis.Cli.csproj" />
     <Project Path="src/Mantis.Core/Mantis.Core.csproj" />
     <Project Path="src/Mantis.Desktop/Mantis.Desktop.csproj" />

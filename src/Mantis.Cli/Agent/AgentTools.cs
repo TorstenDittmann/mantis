@@ -3,8 +3,26 @@ using System.Text.Json.Nodes;
 
 namespace Mantis.Cli;
 
-internal sealed class AgentTools(string workspace)
+internal sealed class AgentTools
 {
+    private readonly string workspace;
+    private readonly bool project;
+    private readonly Dictionary<string, Tool> _tools;
+
+    public AgentTools(string workspace, bool project)
+    {
+        this.workspace = workspace;
+        this.project = project;
+        _tools = SchemaFor(project);
+        if (project)
+        {
+            _tools["run"].Fields.Add("expect", new("string", "Expected field at the stop tick, e.g. mission.extracted=true."));
+            _tools["run"].Fields.Add("noBuild", new("boolean", "Reuse the last headless build. Omit after any edits."));
+            _tools["benchmark"] = new("Measure the selected project's headless replay and verify its final state.", new());
+            _tools["check"] = new("Validate game assets and both camera views. Return object IDs and replay length.", new());
+        }
+    }
+
     private sealed record Field(string Type, string Description, bool Required = false, object[]? Choices = null)
     {
         public object Schema => Choices is null
@@ -32,21 +50,31 @@ internal sealed class AgentTools(string workspace)
     private static readonly Field Tick = new("integer", "Simulation tick, including tick zero.");
     private static readonly Field View = new("string", "Camera view.", Choices: ["2d", "3d"]);
 
-    private static readonly Dictionary<string, Tool> Tools = new()
+    private static Dictionary<string, Tool> SchemaFor(bool project) => new()
     {
-        ["run"] = new("Run the locked gate headlessly. Save a trace and return its runId and a compact summary.", new()
+        ["run"] = new(project
+            ? "Run the selected game headlessly. Save a trace and return its runId and a compact summary."
+            : "Run the locked gate headlessly. Save a trace and return its runId and a compact summary.", new()
         {
             ["until"] = new("integer", "Last tick to simulate, 0 to 36000. Defaults to the last input."),
-            ["delay"] = new("integer", "Ticks until the gate opens after consuming the key."),
-            ["stop"] = new("string", "Stop on this event kind, for example gate-opened."),
+            [project ? "seed" : "delay"] = new("integer", project
+                ? "Random seed for the game simulation."
+                : "Ticks until the gate opens after consuming the key."),
+            ["stop"] = new("string", "Stop after the first event of this kind."),
             ["replay"] = new("string", "Workspace-relative JSON input file. Defaults to the built-in inputs."),
             ["verify"] = new("boolean", "Check every tick against a repeat run."),
-            ["expectComplete"] = new("boolean", "Fail if the player does not reach the exit.")
+            ["expectComplete"] = new("boolean", "Fail if the game does not complete.")
+        }),
+        ["step"] = new("Read a saved trace from the given tick and return the new state and intervening events.", new()
+        {
+            ["runId"] = RunId,
+            ["tick"] = Tick with { Required = true },
+            ["by"] = new("integer", "Positive ticks to advance, up to the end of the trace. Defaults to one.")
         }),
         ["inspect"] = new("Inspect a recorded object and its recent events at a specific tick.", new()
         {
             ["runId"] = RunId,
-            ["objectId"] = new("string", "Object to inspect.", true, ["player", "gate", "key", "exit", "wall"]),
+            ["objectId"] = new("string", "Object to inspect.", true, project ? null : ["player", "gate", "key", "exit", "wall"]),
             ["tick"] = Tick with { Required = true }
         }),
         ["compare"] = new("Find the first changed input, state or ordered event in two saved runs.", new()
@@ -69,6 +97,7 @@ internal sealed class AgentTools(string workspace)
             ["view"] = View,
             ["beforeCaptureId"] = new("string", "Matching captureId from the before run."),
             ["afterCaptureId"] = new("string", "Matching captureId from the after run."),
+            ["beforeWebId"] = new("string", "Optional separate export for the earlier build."),
             ["webId"] = new("string", "Export identifier from export_web.")
         }),
         ["export_web"] = new("Build a standalone playable web bundle from the local checkout and return its webId.", new()),
@@ -78,9 +107,9 @@ internal sealed class AgentTools(string workspace)
         })
     };
 
-    public static bool HasTool(string name) => Tools.ContainsKey(name);
+    public bool HasTool(string name) => _tools.ContainsKey(name);
 
-    public static IEnumerable<object> Descriptions => Tools.Select(t => new
+    public IEnumerable<object> Descriptions => _tools.Select(t => new
     {
         name = t.Key,
         description = t.Value.Description,
@@ -95,7 +124,7 @@ internal sealed class AgentTools(string workspace)
 
     public (JsonObject Data, bool IsError) Call(string name, JsonObject args)
     {
-        var fields = Tools[name].Fields;
+        var fields = _tools[name].Fields;
         foreach (var (key, value) in args)
             if (!fields.TryGetValue(key, out var field) || !field.Accepts(value))
                 throw new ArgumentException($"Invalid argument '{key}' for {name}.");
@@ -112,12 +141,19 @@ internal sealed class AgentTools(string workspace)
                 pending = Artifact("runs", id, ".tmp");
                 command.AddRange(["--json", "--save", pending]);
                 Option("until");
-                Option("delay");
+                Option(project ? "seed" : "delay");
                 Option("stop");
+                Option("expect");
+                if (args["noBuild"]?.GetValue<bool>() == true) command.Add("--no-build");
                 if (args["replay"] is { } replay)
                     command.AddRange(["--replay", ReplayFile(replay.ToString())]);
                 if (args["verify"]?.GetValue<bool>() == true) command.Add("--verify");
                 if (args["expectComplete"]?.GetValue<bool>() == true) command.Add("--expect-complete");
+                break;
+            case "step":
+                command.AddRange(["--from", Trace("runId")]);
+                Option("tick");
+                Option("by");
                 break;
             case "inspect":
                 command.AddRange([Trace("runId"), args["objectId"]!.ToString()]);
@@ -128,13 +164,15 @@ internal sealed class AgentTools(string workspace)
                 command.AddRange([Trace("before"), Trace("after")]);
                 if (name == "compare")
                     break;
-                command.AddRange(["--out", CheckedPath("artifacts", "agent", "reviews", "locked-gate")]);
+                command.AddRange(["--out", CheckedPath("artifacts", "agent", "reviews", project ? "game" : "locked-gate")]);
                 Option("tick");
                 Option("view");
                 if (args["beforeCaptureId"] is { } before)
                     command.AddRange(["--before-png", Capture(before.ToString())]);
                 if (args["afterCaptureId"] is { } after)
                     command.AddRange(["--after-png", Capture(after.ToString())]);
+                if (args["beforeWebId"] is { } earlierWeb)
+                    command.AddRange(["--before-web", Artifact("web", earlierWeb.ToString())]);
                 if (args["webId"] is { } web)
                     command.AddRange(["--web", Artifact("web", web.ToString())]);
                 break;
@@ -147,13 +185,17 @@ internal sealed class AgentTools(string workspace)
                 command = ["export", "web", "--out", Artifact("web", id)];
                 break;
             case "benchmark":
-                Option("actors");
+                if (project) command.Add("--headless");
+                else Option("actors");
                 break;
         }
 
+        // Only the process launching this server can choose which game code to build and run.
+        if (project)
+            command.AddRange(["--project", workspace]);
         using var output = new StringWriter();
         using var error = new StringWriter();
-        int status = Command.Execute(command.ToArray(), output, error);
+        int status = Command.Execute(command.ToArray(), output, error, discover: false);
         string diagnostics = error.ToString().Trim();
         if (status == 2 || output.GetStringBuilder().Length == 0)
             throw new ArgumentException(diagnostics.Length > 0 ? diagnostics : $"{name} failed.");
