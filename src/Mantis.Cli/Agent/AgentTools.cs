@@ -47,6 +47,8 @@ internal sealed class AgentTools
             _tools["check"] = new("Validate assets and both camera views. Return the initial render graph, HDR exposure, local lights, environment lighting, PBR material factors, atlas regions, independent images, UV channels and samplers, object IDs and replay length.", new());
             _tools["prepare"] = new("Pack the selected project's Art/prepare.json into Assets, including glTF scenes, external images and offline HDR environment bakes. Refuses edits to hand-authored files.", new()
             {
+                ["target"] = new("string", "Choose the asset variant. Defaults to universal.",
+                    Choices: ["universal", "web", "desktop"]),
                 ["check"] = new("boolean", "Check for stale prepared assets without writing. Returns an error for stale outputs.")
             });
         }
@@ -171,6 +173,7 @@ internal sealed class AgentTools
         switch (name)
         {
             case "prepare":
+                Option("target");
                 if (args["check"]?.GetValue<bool>() == true) command.Add("--check");
                 break;
             case "run":

@@ -28,6 +28,8 @@ jobs:
           dotnet tool run mantis run locked-gate --verify --expect-complete
       - name: Install the tool outside the checkout and export a new game
         run: python3 tests/sdk-smoke.py artifacts/packages --web --desktop
+      - name: Stop and recover asset publication after each file move
+        run: python3 -B tests/prepare-recovery-smoke.py
       - name: Check managed allocations over a full warm Threshold loop
         run: dotnet run -c Release --project benchmarks/Mantis.ThresholdBench -- --check
       - name: Check the tile workload

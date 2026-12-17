@@ -6,9 +6,17 @@ The checklists track current status. This log preserves what was verified at eac
 
 ## Current handoff
 
-**Next suggested task — IMPORT-05.** The scene cache now records external dependencies. Make the full preparation cache aware of target and tool changes. Interrupt publication between the manifest and directory moves and verify recovery in a new process. Use [Threshold](../samples/Threshold) to check the same hinge pose and image bindings after rebuilding. Continue [release qualification](roadmap/06-release.md) independently.
+**Next suggested task — EDIT-04.** Inspect a replay frame on the CPU and report the draws with the highest count of subpixel triangles. Simplify one flagged draw. Compare the replay, geometry footprint and pixels at the same tick on both visual hosts. Continue [release qualification](roadmap/06-release.md) independently.
 
 **Release status.** Development builds only. Fixed-runner timing, physical hardware qualification, candidate release evidence and the release audit remain open. Keep all validation in Mantis. No external game migration is in progress.
+
+## Development SDK 0.4.0-dev.15
+
+The Linux Release build passed 548 tests with Pillow enabled. Release qualification stays at 46 of 52. Nine of 75 high-end checks have evidence.
+
+- **IMPORT-05.** [Target selection](preparation.md#select-assets-for-an-export) works through the CLI and MCP. The [export regression](../tests/asset-targets-smoke.py) rejected stale or mismatched assets, detached the source project and verified both replays. The 640 × 360 WebGL and software Vulkan frames each contained 115,200 pixels of the selected variant and 115,200 matching shared pixels. The unused model and source art were absent from each bundle.
+- The [process interruption regression](../tests/prepare-recovery-smoke.py) stopped publication at 15 points and interrupted four rollbacks. Recovery retained a complete generation and refused modified transactions. This covers process exits on Linux. Power loss remains untested.
+- [Scene import](https://github.com/TorstenDittmann/mantis/pull/12/checks) and [pose reuse](https://github.com/TorstenDittmann/mantis/pull/13/checks) each passed all 14 CI jobs. Two clean dev.13 builds produced the same normalized unsigned package. An isolated installation passed CLI, MCP, desktop, web and scene import checks.
 
 ## Development SDK 0.4.0-dev.14
 

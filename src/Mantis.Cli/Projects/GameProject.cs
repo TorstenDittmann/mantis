@@ -113,6 +113,7 @@ internal sealed class GameProject
         var project = new GameProject(path, source);
         if (args is ["export", "web" or "desktop", "--out", var destination])
         {
+            AssetPrep.CheckExport(path, args[1], token);
             int status = project.Invoke("headless", ["check"], TextWriter.Null, error, token);
             if (status != 0) return status;
             return Hosts.Export(args[1], destination, output, project.Prepare(args[1]), project._root, token);

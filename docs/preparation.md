@@ -101,15 +101,59 @@ The [decoder](../src/Mantis.Cli/Projects/Radiance.cs) reads flat RGBE and per-ch
 
 The first atlas pixel is opaque white for models that sample UV `(0, 0)`. Sprite coordinates use a top-left origin. In the metadata, `atlas.sprites.coin.rect` is `[x, y, width, height]` and `atlas.sprites.coin.uv` is `[u0, v0, u1, v1]`. To convert an existing normalized texture coordinate into atlas space, interpolate each component between its corresponding bounds. The same two bounds are available at runtime as the UVs of vertices 0 and 2 of `_assets.Sprite("coin")`. Recompute any baked model coordinates when the layout changes.
 
+## Select assets for an export
+
+A game can use the same IDs across platforms while shipping smaller images, meshes and environment maps to the browser. Leave out `--target` for a universal build. A universal build uses only the base recipe and can be exported to either host.
+
+```json
+{
+  "sprites": { "portrait": "portrait.png", "star": "star.png" },
+  "scenes": { "door": "door.glb", "steps": "steps.glb" },
+  "environments": { "sky": { "source": "sky.hdr", "size": 64 } },
+  "targets": {
+    "web": {
+      "sprites": { "portrait": "portrait-small.png" },
+      "scenes": { "door": "door-low.glb" },
+      "environments": { "sky": { "source": "sky.hdr", "size": 16 } }
+    }
+  }
+}
+```
+
+The `web` and `desktop` sections overlay the base recipe by ID. An override replaces one complete entry, including any omitted environment settings that revert to their defaults. Unmentioned entries such as `star` and `steps` are inherited. You can override `padding` and individual entries in `sprites`, `scenes`, `meshes`, `rigs`, `materials`, `prefabs`, `environments` and `licenses`. Use target-specific license entries for loose files referenced only by that variant.
+
+```sh
+mantis prepare --project MyGame --target web
+mantis prepare --project MyGame --target web --check
+mantis export web --project MyGame --out dist-web
+mantis prepare --project MyGame --target desktop
+mantis export desktop --project MyGame --out dist-desktop
+```
+
+There is one active manifest. Switching targets replaces the prepared files, so finish one export before preparing another. Headless checks use the same active set as a visual host. Export verifies the managed receipt, rejects the wrong target and checks for changed inputs if the recipe is present. A project distributed without the source recipe can use its intact prepared files. Hand-authored manifest projects need no preparation. Keep source art in `Art/` because the default project embeds everything under `Assets/`.
+
 ## Repeat builds and automation
 
-The CLI hashes source bytes and the canonical recipe, ignoring file timestamps, JSON whitespace and object key order. A matching fingerprint and intact output hashes skip rebuilding. Changes to materials, credits or model bytes reuse the atlas. Changes to sprite IDs, paths, PNGs or padding rebuild it. Packing sorts unique paths by descending height and width with an ordinal filename tie-breaker, then tries power-of-two shelf widths and trims empty columns. The PNG carries no timestamps. Use the same tool and .NET runtime version for byte-level reproducibility.
+The CLI hashes the semantic tool version, active target, source bytes and effective recipe, ignoring file timestamps, JSON whitespace and object key order. A matching fingerprint and intact output hashes skip rebuilding. Changes to materials, credits or model bytes reuse the atlas. Changes to sprite IDs, paths, PNGs or padding rebuild it. Packing sorts unique paths by descending height and width with an ordinal filename tie-breaker, then tries power-of-two shelf widths and trims empty columns. The PNG carries no timestamps. Use the same tool and .NET runtime version for byte-level reproducibility.
 
 `mantis prepare --check` exits 0 for current outputs, 1 for missing or stale preparation, and 2 for invalid inputs or conflicting edits. JSON reports include `status`, `cached`, `atlasReused`, `fingerprint` and the metadata path. `changed` lists added, removed or modified file dependencies. A recipe-only change can produce an empty file list.
+
+Read `toolVersion` and `target` to identify the cache entry. `outputs.written`, `outputs.reused` and `outputs.removed` compare file paths and SHA-256 digests against the previous generation. Paths are relative to `Assets/` and include the runtime manifest. They exclude the receipt and metadata. With `--check` the comparison is a prediction. Reused means identical output bytes, even when a changed tool regenerated the data. Use `scenesPacked`, `atlasReused` and `environmentsBaked` to see which conversions ran. A tool version change invalidates the conversion cache. Reprepare an older recipe once after upgrading. For byte comparisons keep the same .NET runtime and optional Pillow version.
 
 A project MCP server started with `mantis mcp --project DIR` exposes `prepare`. Send `{}` to prepare or `{"check":true}` to check without writing. Stale output during a check is a tool error with a JSON report. The server uses the project selected at startup.
 
 Preparation accepts a missing manifest or the starter `{}` on the first build. Subsequent writes require intact generated files. Before adopting this workflow, move a hand-authored manifest and any existing `Assets/Prepared` directory to a safe place. If a generated file was edited or removed, preserve the remaining pair elsewhere, apply your edits to the sources and rerun `prepare`. Other files in `Assets/` are left alone. When committing outputs, keep Git from changing their bytes on checkout, including line endings in JSON, OBJ and SHA-256 files.
+
+## Recover an interrupted publication
+
+Preparation stages the new files on the project's filesystem and verifies their hashes. The previous manifest and prepared directory remain recoverable until the new manifest is installed. A process exit can leave a journal in `.mantis-prepare/`. This directory may contain the only complete copy of the previous generation.
+
+1. Leave `.mantis-prepare/` and `Assets/` together. A read-only check reports the interruption and exits 2.
+2. Run `prepare` again with the intended target and without `--check`. Under the project lock the CLI verifies both generations. It restores an unfinished update or retains the committed pair. This happens before reading the recipe, even if that recipe now has errors.
+3. If hashes or directory contents disagree, preserve both directories for inspection. The CLI refuses to replace unknown files or follow symbolic links. Once recovery succeeds, verify with `prepare --check` using the same target.
+4. A process stopped before activation or after retirement may leave a separate `.mantis-prepare-<guid>/` directory. The engine ignores these. Once no prepare process is running and the active generation passes verification, inspect the leftover folder before moving it aside.
+
+The [interruption test](../tests/prepare-recovery-smoke.py) kills the process after individual moves, including during recovery. It covers process interruption. It does not establish durability during a filesystem failure or power loss. The [export test](../tests/asset-targets-smoke.py) detaches the source directory and compares the packaged images and replay state on both platforms.
 
 ## Limits
 
