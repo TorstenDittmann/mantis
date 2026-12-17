@@ -6,7 +6,7 @@ The checklists track current status. This log preserves what was verified at eac
 
 ## Current handoff
 
-**0.4.0-beta.1 developer kit.** Follow the [beta checklist](beta.md) and [rebuild instructions](maintainers.md#developer-beta). BETA-03 still needs an independent first session using only the kit. Preserve its checksum, record any missing steps and keep the [feedback example](beta-feedback.md) up to date. No public release or stable hardware qualification has been recorded. Keep all development in Mantis. No Man’s Village migration waits for production readiness.
+**0.4.0-beta.1 developer kit.** The [beta checklist](beta.md) passed for the [recorded ZIP](beta-record.md) built from fd495ae. BETA-03 passed with a fresh coding agent using only the kit. It verified the change, took control at tick 15 and finished the game in 3D. Its cold check took 124 seconds with no progress messages on a busy worker. Consider progress notifications for long builds. Use DEV-09 for fixed-runner measurements. No public release or stable hardware qualification has been recorded. Keep all development in Mantis. No Man’s Village migration waits for production readiness.
 
 ## Developer beta 0.4.0-beta.1
 
