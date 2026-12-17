@@ -4,7 +4,7 @@
 
 **Goal.** A material authored once looks convincing in sunlight, rain and a dim interior. A player can move continuously between those conditions without distracting flicker, missing shadows or stalls.
 
-The current [scene](../../src/Mantis.Rendering/Scene.cs) uses one atlas. The [lighting model](../../src/Mantis.Rendering/Lighting.cs) exposes a sun and a flash. [Local lights](../local-lights.md) add point and spot sources for PBR meshes. The [lit shader](../../src/Mantis.Sdl/Shaders/lit.frag) handles specific surfaces such as wet streets. Keep existing games working as the new path grows. Use `ART-07` and `ART-08` for timing and reference captures.
+The [scene](../../src/Mantis.Rendering/Scene.cs) supports a shared atlas and [independent surface maps](../surface-maps.md). The [lighting model](../../src/Mantis.Rendering/Lighting.cs) exposes a sun and a flash. [Local lights](../local-lights.md) add point and spot sources for PBR meshes. The [lit shader](../../src/Mantis.Sdl/Shaders/lit.frag) handles specific surfaces such as wet streets. Keep existing games working as the new path grows. Use `ART-07` and `ART-08` for timing and reference captures.
 
 ## First playable courtyard
 

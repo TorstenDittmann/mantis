@@ -219,6 +219,8 @@ function checkRenderer(colorExtension) {
     globalThis.window = { addEventListener() {} };
     const images = new Set(), buffers = new Set(), enabled = new Set(), calls = [];
     const pbr = [], locals = [];
+    const textures = [], filters = [], samplers = new Set(), vaos = new Set();
+    let vao;
     let viewport, lightMatrix, unit, localUnit, localCount;
     let environmentUnit, header, environment, uploadError = 0;
     let halves = new Uint16Array(1024);
@@ -239,6 +241,7 @@ function checkRenderer(colorExtension) {
         createProgram: () => ({}), useProgram: value => program = value,
         getUniformLocation: (_, name) => name,
         uniform1i(name, value) {
+            program[name] = value;
             if (name === 'localShadowMap') localUnit = value;
             if (name === 'environmentMap') environmentUnit = value;
         },
@@ -261,6 +264,13 @@ function checkRenderer(colorExtension) {
             if (name === 'localMatrices[0]') locals.push([name, start, count]);
         },
         createTexture: () => allocate(images), deleteTexture: value => assert.ok(images.delete(value)),
+        createSampler: () => allocate(samplers), deleteSampler: value => assert.ok(samplers.delete(value)),
+        samplerParameteri(sampler, key, value) { sampler[key] = value; },
+        bindSampler(index, sampler) { filters[index] = sampler; },
+        generateMipmap() { textures[unit].mips = true; },
+        createVertexArray: () => allocate(vaos), deleteVertexArray: value => assert.ok(vaos.delete(value)),
+        bindVertexArray(value) { vao = value; },
+        vertexAttribPointer(index, ...args) { if (index === 9) vao.uv1 = args; },
         createRenderbuffer: () => allocate(images), deleteRenderbuffer: value => assert.ok(images.delete(value)),
         createFramebuffer: () => allocate(buffers), deleteFramebuffer: value => assert.ok(buffers.delete(value)),
         bindFramebuffer(target, value) {
@@ -269,12 +279,17 @@ function checkRenderer(colorExtension) {
         },
         activeTexture(value) { unit = value; },
         bindTexture(_, handle) {
+            textures[unit] = handle;
             if (unit === 'TEXTURE4') environment = handle;
         },
         texParameteri(_, name, value) {
             if (unit === 'TEXTURE4') environment[name] = value;
         },
         texImage2D(_, level, format, w, h, border, channels, type, data, offset) {
+            if (format === 'SRGB8_ALPHA8' || format === 'RGBA8') {
+                assert.equal(type, 'UNSIGNED_BYTE');
+                textures[unit].upload = [format, w, h, offset];
+            }
             if (format !== 'RGBA16F') return;
             assert.deepEqual([unit, level, border, channels, type], ['TEXTURE4', 0, 0, 'RGBA', 'HALF_FLOAT']);
             assert.equal(data, halves, 'use the current heap view after memory growth');
@@ -301,7 +316,7 @@ function checkRenderer(colorExtension) {
         drawElementsInstanced() {
             assert.ok(enabled.has('DEPTH_TEST') && enabled.has('BLEND'));
             calls.push({ bound, write, program, surface, linear, viewport, lightMatrix, localUnit, localCount,
-                environmentUnit, header });
+                environmentUnit, header, maps: { ...textures }, filters: filters.slice(), uv1: vao.uv1 });
         },
         blitFramebuffer() {
             assert.equal(read.format, bound.format, 'resolve texture and multisample color should match');
@@ -345,6 +360,7 @@ function checkRenderer(colorExtension) {
         assert.equal(profile.textures.targetBytes, targetBytes);
         assert.equal(stats.environmentBytes, environmentBytes);
         assert.equal(profile.textures.environmentBytes, environmentBytes);
+        assert.equal(profile.textures.materialBytes, 0);
         assert.equal(images.size, targetCount + (environmentBytes ? 2 : 1), 'atlas, optional environment and targets');
         assert.equal(buffers.size, framebuffers);
     }
@@ -518,6 +534,72 @@ function checkRenderer(colorExtension) {
     assert.ok(!images.has(first));
     assert.deepEqual(environment.upload, [18, 24, 29, 0x4000]);
     assert.deepEqual(calls[1].header, [1, .5, -1, 0]);
+
+    // Interleave legacy and mapped draws, including a cutout caster in the
+    // sun and local shadow passes and a second mapped primitive in alpha.
+    draws = new Int32Array(128);
+    draws.set([0, 0, 0, 8, 3, 0, 0, 0, 9, 3, 0, 0, 0, 8, 8, 0, 0, 0, 9, 8]);
+    draws.set([0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 1], 32 + 11);
+    draws.set([0, 0, 1, -1, 0, -1, 0, -1, 0, -1, 0], 32 + 33);
+    const mappedGame = stats.instrument({ Draw(upload) {
+        calls.length = 0;
+        hooks.beginSubmission();
+        upload?.();
+        hooks.submit(128, 0, 0, 20, 4, 0x321, 0, 256, 0, 512, 400, 1, 128);
+    } });
+    mappedGame.Draw(() => {
+        hooks.setUv1(0, 96, 32);
+        hooks.setMaterialTexture(0, 12, 5, 3, true, true);
+        hooks.setMaterialTexture(1, 12, 5, 3, false, false);
+        hooks.setMaterialSampler(0, 10497, 33648, 9987, 9729);
+        hooks.setMaterialSampler(1, 33071, 10497, 9728, 9728);
+    });
+    const profile = window.mantisProfile;
+    assert.equal(profile.geometryBytes, 192 + 24 + 240 + 32);
+    assert.equal(profile.uploadedBytes, 32 + 2 * 60);
+    assert.equal(profile.textures.materialBytes, 60 + 8 + 4 + 60, 'NPOT mip chain 5x3, 2x1, 1x1');
+    assert.equal(profile.textures.targetBytes, shadowBytes + 24 * tileSize ** 2 * 4);
+    assert.equal(profile.triangles, 32);
+    assert.deepEqual(calls.map(c => c.surface), [8, 9, 8, 9, 8, 9, 8, 9]);
+    const depth = calls[1], color = calls[5], blend = calls[7];
+    assert.equal(depth.program, calls[3].program);
+    assert.notEqual(depth.program, color.program);
+    assert.notEqual(color.program, calls[4].program);
+    assert.equal(color.program, blend.program);
+    assert.equal(depth.program.baseMap, 5);
+    assert.equal(depth.program.normalMap, undefined);
+    assert.deepEqual(['baseMap', 'normalMap', 'metalRoughMap', 'occlusionMap', 'emissiveMap'].map(k => color.program[k]),
+        [5, 6, 7, 8, 9]);
+    assert.equal(color.program.environmentMap, 4);
+    assert.equal(color.program.localShadowMap, 3);
+    assert.ok(color.write && !blend.write);
+    assert.deepEqual(depth.uv1, [2, 'FLOAT', false, 8, 0]);
+    assert.deepEqual(color.uv1, depth.uv1);
+    assert.equal(calls[4].uv1, undefined);
+    assert.equal(depth.maps.TEXTURE5, color.maps.TEXTURE5);
+    assert.equal(color.maps.TEXTURE9, color.maps.TEXTURE5);
+    assert.deepEqual(color.maps.TEXTURE5.upload, ['SRGB8_ALPHA8', 5, 3, 12]);
+    assert.deepEqual(color.maps.TEXTURE6.upload, ['RGBA8', 5, 3, 12]);
+    assert.ok(color.maps.TEXTURE5.mips && !color.maps.TEXTURE6.mips);
+    assert.equal(color.filters[9], blend.filters[5]);
+    assert.equal(blend.filters[9], null, 'clear stale sampler on an absent map');
+    assert.deepEqual(color.filters[5], { TEXTURE_WRAP_S: 10497, TEXTURE_WRAP_T: 33648,
+        TEXTURE_MIN_FILTER: 9987, TEXTURE_MAG_FILTER: 9729 });
+    mappedGame.Draw(() => hooks.addMips(1));
+    assert.equal(window.mantisProfile.uploadedBytes, 0);
+    assert.equal(window.mantisProfile.textures.materialBytes, 144);
+    mappedGame.Draw(() => {
+        hooks.setMaterialTexture(0, 44, 2, 2, true, true);
+        hooks.setMaterialSampler(0, 10497, 33071, 9985, 9728);
+    });
+    assert.ok(!images.has(color.maps.TEXTURE5) && !samplers.has(color.filters[5]));
+    assert.equal(window.mantisProfile.uploadedBytes, 16);
+    assert.equal(window.mantisProfile.textures.materialBytes, 72 + 16 + 4);
+    draws.set([0, 1], 120);
+    hooks.retireMaps(480, 1, 480, 2, 480, 2);
+    assert.equal(vaos.size, 0, 'retire any VAO still referencing UV1');
+    assert.equal(samplers.size, 0);
+    draws = new Int32Array([0, 0, 0, 8, 3, 0, 0, 0, 8, 8]);
     sky.Draw(null, () => hooks.setEnvironment(0, 0, 0));
     check(1, 1, 4, shadowBytes);
     assert.ok(!images.has(environment));
@@ -577,4 +659,4 @@ function checkRenderer(colorExtension) {
 checkRenderer('EXT_color_buffer_float');
 checkRenderer('EXT_color_buffer_half_float');
 checkRenderer(null);
-console.log('Passed WebGL graph dispatch, local shadows, environment maps, HDR fallback, target lifecycle, pass timing, invalidation and bounded backlog.');
+console.log('Passed WebGL graph dispatch, mapped PBR, local shadows, environment maps, HDR fallback, target lifecycle, pass timing, invalidation and bounded backlog.');

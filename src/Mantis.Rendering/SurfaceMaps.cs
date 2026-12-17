@@ -1,0 +1,59 @@
+using System.Numerics;
+namespace Mantis.Rendering;
+
+/// <summary>Opacity treatment for a textured world primitive.</summary>
+public enum AlphaMode { Opaque, Mask, Blend }
+
+/// <summary>glTF and OpenGL sampler constants. The default is linear repeat with mip filtering.</summary>
+public sealed record TextureMap(Atlas Image, int TexCoord = 0, int WrapS = 10497, int WrapT = 10497,
+    int MinFilter = 9987, int MagFilter = 9729);
+
+/// <summary>Independent images and samplers for a PBR mesh. Base color and emissive RGB are sRGB.</summary>
+public sealed record SurfaceMaps(TextureMap? BaseColor = null, TextureMap? Normal = null,
+    TextureMap? MetallicRoughness = null, TextureMap? Occlusion = null, TextureMap? Emissive = null,
+    AlphaMode Alpha = AlphaMode.Opaque, float Cutoff = .5f, bool DoubleSided = false)
+{
+    public const int ShaderId = 9;
+    public TextureMap? this[int index] => index switch
+    {
+        0 => BaseColor, 1 => Normal, 2 => MetallicRoughness, 3 => Occlusion, 4 => Emissive,
+        _ => throw new ArgumentOutOfRangeException(nameof(index))
+    };
+
+    internal void Validate(Batch batch, Scene scene)
+    {
+        if (!scene.Lighting.HasValue || batch.Mesh.Material is not { Region: null })
+            throw new ArgumentException("Surface maps require a lit PBR material without a packed atlas region.");
+        if (batch.Mesh.Uv1?.Length != batch.Mesh.Vertices.Length)
+            throw new ArgumentException("Mapped vertices require one secondary UV pair each.");
+        if ((uint)Alpha > (uint)AlphaMode.Blend || !float.IsFinite(Cutoff) || Cutoff < 0)
+            throw new ArgumentException("Invalid material alpha mode or cutoff.");
+        if (batch.Passes != RenderPass.None && (Alpha == AlphaMode.Blend
+                ? batch.Passes != RenderPass.Transparent
+                : (batch.Passes & RenderPass.Transparent) != 0))
+            throw new ArgumentException("Only blended mapped materials use the transparent pass and they cannot cast shadows.");
+        for (int i = 0; i < 5; i++)
+        {
+            if (this[i] is not { } map) continue;
+            if (map.TexCoord is not (0 or 1) || map.WrapS is not (33071 or 33648 or 10497)
+                || map.WrapT is not (33071 or 33648 or 10497) || map.MagFilter is not (9728 or 9729)
+                || map.MinFilter is not (9728 or 9729 or >= 9984 and <= 9987))
+                throw new ArgumentException($"Unsupported texture coordinate or sampler on map {i}.");
+            if (map.Image is not { Width: > 0 and <= 8192, Height: > 0 and <= 8192 } image
+                || image.Pixels?.LongLength != image.Width * image.Height * 4L)
+                throw new ArgumentException($"Expected a complete RGBA8 image on map {i}.");
+        }
+    }
+
+    public PbrUniforms Uniforms(PbrMaterial factors)
+    {
+        int mask = 0, secondary = 0;
+        for (int i = 0; i < 5; i++)
+        {
+            if (this[i] is not { } map) continue;
+            mask |= 1 << i;
+            secondary |= map.TexCoord << i;
+        }
+        return factors.Uniforms with { Region = new Vector4(mask, secondary, Cutoff, (int)Alpha + (DoubleSided ? 4 : 0)) };
+    }
+}

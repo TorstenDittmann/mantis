@@ -35,9 +35,18 @@ layout(location=2) in vec4 color;
 layout(location=3) in vec2 uv;
 layout(location=4) in mat4 model;
 layout(location=8) in vec4 tint;
-#ifndef SHADOW
+#ifdef MAPPED
+layout(location=9) in vec2 uv1;
+// The cutout and color passes share these inputs, including instance alpha.
+VARY(0) out vec4 albedo;
+VARY(1) out vec4 coord;
+VARY(11) flat out vec4 baseFactor;
+VARY(14) flat out vec4 mapRegion;
+#elif !defined(SHADOW)
 VARY(0) out vec4 albedo;
 VARY(1) out vec2 coord;
+#endif
+#ifndef SHADOW
 VARY(2) out vec3 world;
 VARY(3) out vec3 surfaceNormal;
 VARY(4) out vec3 shadowCoord;
@@ -47,45 +56,76 @@ VARY(7) flat out vec4 pointSource;
 VARY(8) flat out vec4 fog;
 VARY(9) flat out vec2 surfaceMode;
 VARY(10) out vec3 screenPosition;
+#ifndef MAPPED
 VARY(11) flat out vec4 baseFactor;
+#endif
 VARY(12) flat out vec4 emissionNormal;
 VARY(13) flat out vec4 metalRoughOcclusion;
+#ifndef MAPPED
 VARY(14) flat out vec4 mapRegion;
+#endif
 #endif
 
 void main() {
     vec3 p = (model * vec4(position, 1.)).xyz;
+#ifdef MAPPED
+    albedo = color * tint;
+    coord = vec4(uv, uv1);
+    baseFactor = pbrBase;
+    mapRegion = pbrRegion;
+    // Carry reversed winding per instance, above the material's three flag bits.
+    float orientation = determinant(mat3(model));
+    if (orientation < 0.) mapRegion.w += 8.;
+#else
     // Give leaves and meadow grasses the same moving silhouette in both passes.
     if (material.x == 1.) {
         float wave = sin(eyeTime.w * 1.85 + dot(p.xz, vec2(.83,.47)) + p.y*.61);
         p.xz += vec2(.085,.046) * wave * clamp(p.y*.18+.16, 0., 1.);
     }
+#endif
 #ifdef SHADOW
     gl_Position = lightViewProjection * vec4(p, 1.);
 #else
     gl_Position = viewProjection * vec4(p, 1.);
+#ifndef MAPPED
     if (material.x == 7.) gl_Position.z = gl_Position.w;
+#endif
     vec3 n = vec3(0.,1.,0.);
+#ifdef MAPPED
+    // Composing nonuniform node scales with rotations can shear the basis.
+    if (orientation != 0. && dot(normal, normal) > .0001)
+        n = normalize(transpose(inverse(mat3(model))) * normal);
+#else
     // Inverse-transpose of an orthogonal basis with independent axis scales.
     if (dot(normal,normal) > .0001) {
         mat3 m = mat3(model);
         vec3 lengths = vec3(dot(m[0],m[0]), dot(m[1],m[1]), dot(m[2],m[2]));
         n = normalize(m * (normal / max(lengths,vec3(.0000001))));
     }
+#endif
     world = p;
     surfaceNormal = n;
+#ifndef MAPPED
     albedo = color * tint;
     coord = uv;
+#endif
     surfaceMode = material.xy;
     camera = eyeTime;
     sun = sunExposure;
     pointSource = flash;
     fog = haze;
     screenPosition = gl_Position.xyw;
+#ifndef MAPPED
     baseFactor = pbrBase;
+#endif
     emissionNormal = pbrEmissionNormal;
     metalRoughOcclusion = pbrFactors;
+#ifdef MAPPED
+    // Bias toward the sun on either side of a thin double-sided surface.
+    if (dot(n, sunExposure.xyz) < 0.) n = -n;
+#else
     mapRegion = pbrRegion;
+#endif
     shadowCoord = (lightViewProjection * vec4(p + n*.022, 1.)).xyz;
     shadowCoord.xy = shadowCoord.xy * .5 + .5;
 #ifndef WEB

@@ -37,9 +37,18 @@ layout(location=2) in vec4 color;
 layout(location=3) in vec2 uv;
 layout(location=4) in mat4 model;
 layout(location=8) in vec4 tint;
-#ifndef SHADOW
+#ifdef MAPPED
+layout(location=9) in vec2 uv1;
+// The cutout and color passes share these inputs, including instance alpha.
+VARY(0) out vec4 albedo;
+VARY(1) out vec4 coord;
+VARY(11) flat out vec4 baseFactor;
+VARY(14) flat out vec4 mapRegion;
+#elif !defined(SHADOW)
 VARY(0) out vec4 albedo;
 VARY(1) out vec2 coord;
+#endif
+#ifndef SHADOW
 VARY(2) out vec3 world;
 VARY(3) out vec3 surfaceNormal;
 VARY(4) out vec3 shadowCoord;
@@ -49,45 +58,76 @@ VARY(7) flat out vec4 pointSource;
 VARY(8) flat out vec4 fog;
 VARY(9) flat out vec2 surfaceMode;
 VARY(10) out vec3 screenPosition;
+#ifndef MAPPED
 VARY(11) flat out vec4 baseFactor;
+#endif
 VARY(12) flat out vec4 emissionNormal;
 VARY(13) flat out vec4 metalRoughOcclusion;
+#ifndef MAPPED
 VARY(14) flat out vec4 mapRegion;
+#endif
 #endif
 
 void main() {
     vec3 p = (model * vec4(position, 1.)).xyz;
+#ifdef MAPPED
+    albedo = color * tint;
+    coord = vec4(uv, uv1);
+    baseFactor = pbrBase;
+    mapRegion = pbrRegion;
+    // Carry reversed winding per instance, above the material's three flag bits.
+    float orientation = determinant(mat3(model));
+    if (orientation < 0.) mapRegion.w += 8.;
+#else
     // Give leaves and meadow grasses the same moving silhouette in both passes.
     if (material.x == 1.) {
         float wave = sin(eyeTime.w * 1.85 + dot(p.xz, vec2(.83,.47)) + p.y*.61);
         p.xz += vec2(.085,.046) * wave * clamp(p.y*.18+.16, 0., 1.);
     }
+#endif
 #ifdef SHADOW
     gl_Position = lightViewProjection * vec4(p, 1.);
 #else
     gl_Position = viewProjection * vec4(p, 1.);
+#ifndef MAPPED
     if (material.x == 7.) gl_Position.z = gl_Position.w;
+#endif
     vec3 n = vec3(0.,1.,0.);
+#ifdef MAPPED
+    // Composing nonuniform node scales with rotations can shear the basis.
+    if (orientation != 0. && dot(normal, normal) > .0001)
+        n = normalize(transpose(inverse(mat3(model))) * normal);
+#else
     // Inverse-transpose of an orthogonal basis with independent axis scales.
     if (dot(normal,normal) > .0001) {
         mat3 m = mat3(model);
         vec3 lengths = vec3(dot(m[0],m[0]), dot(m[1],m[1]), dot(m[2],m[2]));
         n = normalize(m * (normal / max(lengths,vec3(.0000001))));
     }
+#endif
     world = p;
     surfaceNormal = n;
+#ifndef MAPPED
     albedo = color * tint;
     coord = uv;
+#endif
     surfaceMode = material.xy;
     camera = eyeTime;
     sun = sunExposure;
     pointSource = flash;
     fog = haze;
     screenPosition = gl_Position.xyw;
+#ifndef MAPPED
     baseFactor = pbrBase;
+#endif
     emissionNormal = pbrEmissionNormal;
     metalRoughOcclusion = pbrFactors;
+#ifdef MAPPED
+    // Bias toward the sun on either side of a thin double-sided surface.
+    if (dot(n, sunExposure.xyz) < 0.) n = -n;
+#else
     mapRegion = pbrRegion;
+#endif
     shadowCoord = (lightViewProjection * vec4(p + n*.022, 1.)).xyz;
     shadowCoord.xy = shadowCoord.xy * .5 + .5;
 #ifndef WEB
@@ -106,25 +146,65 @@ precision highp float;
 precision highp int;
 precision highp sampler2D;
 #define VARY(n)
-uniform sampler2D atlas;
-uniform sampler2D shadowMap;
-uniform sampler2D localShadowMap;
-uniform sampler2D environmentMap;
+#define SAMPLER(n)
+#else
+#define VARY(n) layout(location=n)
+#define SAMPLER(n) layout(set=2, binding=n)
+#endif
+
+#ifdef MAPPED
+SAMPLER(0) uniform sampler2D baseMap;
+VARY(0) in vec4 albedo;
+VARY(1) in vec4 coord;
+VARY(11) flat in vec4 baseFactor;
+VARY(14) flat in vec4 mapRegion;
+
+// X selects present maps. Y selects UV1 independently for each map.
+const int BASE = 1, NORMAL = 2, METAL_ROUGH = 4, OCCLUSION = 8, EMISSIVE = 16;
+bool hasMap(int bit) { return (int(mapRegion.x) & bit) != 0; }
+vec2 mapUV(int bit) { return (int(mapRegion.y) & bit) != 0 ? coord.zw : coord.xy; }
+
+// Both passes use the same coverage. The shader handles winding because a
+// single draw can contain instances with either sign of the model determinant.
+bool backFace() { return gl_FrontFacing == ((int(mapRegion.w) & 8) != 0); }
+vec4 mappedBase() {
+    vec4 base = baseFactor * albedo;
+    if (hasMap(BASE)) base *= texture(baseMap, mapUV(BASE));
+    int flags = int(mapRegion.w), mode = flags & 3;
+    if ((flags & 4) == 0 && backFace()) discard;
+    if (mode == 1 && base.a < mapRegion.z) discard;
+    if (mode != 2) base.a = 1.;
+    return base;
+}
+#else
+SAMPLER(0) uniform sampler2D atlas;
+#endif
+
+#ifdef SHADOW
+void main() { mappedBase(); }
+#else
+SAMPLER(1) uniform sampler2D shadowMap;
+SAMPLER(2) uniform sampler2D localShadowMap;
+SAMPLER(3) uniform sampler2D environmentMap;
+#ifdef MAPPED
+SAMPLER(4) uniform sampler2D normalMap;
+SAMPLER(5) uniform sampler2D metalRoughMap;
+SAMPLER(6) uniform sampler2D occlusionMap;
+SAMPLER(7) uniform sampler2D emissiveMap;
+#endif
+#ifdef WEB
 uniform vec4 localLights[17];
 uniform mat4 localMatrices[24];
 #else
-#define VARY(n) layout(location=n)
-layout(set=2, binding=0) uniform sampler2D atlas;
-layout(set=2, binding=1) uniform sampler2D shadowMap;
-layout(set=2, binding=2) uniform sampler2D localShadowMap;
-layout(set=2, binding=3) uniform sampler2D environmentMap;
 layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 localLights[17];
     mat4 localMatrices[24];
 };
 #endif
+#ifndef MAPPED
 VARY(0) in vec4 albedo;
 VARY(1) in vec2 coord;
+#endif
 VARY(2) in vec3 world;
 VARY(3) in vec3 surfaceNormal;
 VARY(4) in vec3 shadowCoord;
@@ -134,10 +214,14 @@ VARY(7) flat in vec4 pointSource;
 VARY(8) flat in vec4 fog;
 VARY(9) flat in vec2 surfaceMode;
 VARY(10) in vec3 screenPosition;
+#ifndef MAPPED
 VARY(11) flat in vec4 baseFactor;
+#endif
 VARY(12) flat in vec4 emissionNormal;
 VARY(13) flat in vec4 metalRoughOcclusion;
+#ifndef MAPPED
 VARY(14) flat in vec4 mapRegion;
+#endif
 layout(location=0) out vec4 pixel;
 
 float hash21(vec2 p) {
@@ -254,7 +338,12 @@ float localVisibility(int slot, bool spot, vec3 position, vec3 l, float distance
 
 vec3 mappedNormal(vec3 n, vec3 sampleRGB) {
     vec3 dx = dFdx(world), dy = dFdy(world);
+#ifdef MAPPED
+    vec2 normalUV = mapUV(NORMAL);
+    vec2 uvX = dFdx(normalUV), uvY = dFdy(normalUV);
+#else
     vec2 uvX = dFdx(coord), uvY = dFdy(coord);
+#endif
     float det = uvX.x * uvY.y - uvX.y * uvY.x;
     if (det * det <= 1e-10 * dot(uvX, uvX) * dot(uvY, uvY)) return n;
 
@@ -342,10 +431,22 @@ vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n,
 }
 
 vec4 physicalColor() {
+#ifndef MAPPED
     vec4 base = baseFactor * albedo;
+#endif
     vec3 emission = emissionNormal.rgb;
     vec3 orm = vec3(1.);
     vec3 n = unitOr(surfaceNormal, vec3(0., 1., 0.));
+#ifdef MAPPED
+    // Hardware decodes sRGB for base and emissive. Derive the tangent frame
+    // and sample all maps before applying the alpha test at cutout edges.
+    if (hasMap(NORMAL)) n = mappedNormal(n, texture(normalMap, mapUV(NORMAL)).rgb);
+    if (hasMap(METAL_ROUGH)) orm.gb = texture(metalRoughMap, mapUV(METAL_ROUGH)).gb;
+    if (hasMap(OCCLUSION)) orm.r = texture(occlusionMap, mapUV(OCCLUSION)).r;
+    if (hasMap(EMISSIVE)) emission *= texture(emissiveMap, mapUV(EMISSIVE)).rgb;
+    vec4 base = mappedBase();
+    if (backFace()) n = -n;
+#else
     if (metalRoughOcclusion.w > .5) {
         // One atlas region with four equal quadrants. Stay inside the edge texel centers.
         vec2 tile = mapRegion.zw * .5;
@@ -357,6 +458,7 @@ vec4 physicalColor() {
         orm = texture(atlas, uv + vec2(0., tile.y)).rgb;
         emission *= srgbToLinear(texture(atlas, uv + tile).rgb);
     }
+#endif
     float metallic = clamp(metalRoughOcclusion.x * orm.b, 0., 1.);
     float roughness = clamp(metalRoughOcclusion.y * orm.g, .045, 1.);
     float ao = mix(1., orm.r, metalRoughOcclusion.z);
@@ -398,6 +500,9 @@ vec4 physicalColor() {
 }
 
 void main() {
+#ifdef MAPPED
+    pixel = physicalColor();
+#else
     float kind = surfaceMode.x;
     if (kind == 8.) {
         pixel = physicalColor();
@@ -468,7 +573,9 @@ void main() {
     c = mix(c,airColor,air);
     c += gold*(.42*pow(light,38.)+.29*pow(light,7.))*(air+.055);
     pixel = vec4(grade(c,ndc),base.a);
+#endif
 }
+#endif
 `;
 export const shadowFragment = `#version 300 es
 #define WEB
@@ -478,3 +585,7 @@ precision highp float;
 void main() { }
 `;
 export const shadowVertex = litVertex.replace("#define WEB", "#define WEB\n#define SHADOW");
+export const mappedVertex = litVertex.replace("#define WEB", "#define WEB\n#define MAPPED");
+export const mappedFragment = litFragment.replace("#define WEB", "#define WEB\n#define MAPPED");
+export const cutoutVertex = mappedVertex.replace("#define MAPPED", "#define MAPPED\n#define SHADOW");
+export const cutoutFragment = mappedFragment.replace("#define MAPPED", "#define MAPPED\n#define SHADOW");

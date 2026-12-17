@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace Mantis.Rendering;
 
 /// <summary>
-/// Linear material factors for a lit metallic-roughness draw. A null Region uses constants.
+/// Linear material factors for a lit metallic-roughness draw. A null Region uses factors and optional Mesh.Maps.
 /// Otherwise XY is the UV origin and ZW the size of all four packed maps in the scene atlas.
 /// </summary>
 public readonly record struct PbrMaterial(Vector4 BaseColor, float Metallic, float Roughness,

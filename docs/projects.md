@@ -7,7 +7,7 @@ Install the .NET 10 SDK. Games can live in their own repositories. The Mantis to
 Place the development package in an empty local directory named `packages`. From a working directory outside the Mantis checkout, install the tool and run a new game.
 
 ```sh
-dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-dev.11
+dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-dev.12
 ./tools/mantis new Tidepool
 ./tools/mantis run --project Tidepool --verify --expect-complete
 ./tools/mantis mcp --project Tidepool

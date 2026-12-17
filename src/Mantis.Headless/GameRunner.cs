@@ -27,6 +27,7 @@ public static class GameRunner
                 var initial = session.Snapshot();
                 var renderGraph = new Dictionary<string, object>();
                 var pbr = new Dictionary<string, object>();
+                var mappedMaterials = new Dictionary<string, object>();
                 var hdrExposure = new Dictionary<string, float?>();
                 var localLights = new Dictionary<string, object>();
                 var environment = new Dictionary<string, object?>();
@@ -43,7 +44,7 @@ public static class GameRunner
                         stage = JsonNamingPolicy.CamelCase.ConvertName(node.Stage.ToString()),
                         reads = Resources(node.Reads), writes = Resources(node.Writes)
                     }).ToArray();
-                    pbr[view] = Materials(scene);
+                    (pbr[view], mappedMaterials[view]) = Materials(scene);
                     hdrExposure[view] = scene.HdrExposure;
                     environment[view] = scene.Environment is { } env ? new
                     {
@@ -67,7 +68,7 @@ public static class GameRunner
                 static string[] Resources(FrameResource mask) => Enum.GetValues<FrameResource>()
                     .Where(r => (mask & r) != 0)
                     .Select(r => JsonNamingPolicy.CamelCase.ConvertName(r.ToString())).ToArray();
-                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, hdrExposure, localLights, environment,
+                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, mappedMaterials, hdrExposure, localLights, environment,
                     assets = assets.Metadata, replayTicks = session.LastTick, format = TraceData.FormatFor(game), objects = game.State.Select(p => p.Key) }));
                 return 0;
             }
@@ -191,24 +192,57 @@ public static class GameRunner
     }
 
     // Report unique factors in first-use order. Bound the response for procedurally generated scenes.
-    private static object Materials(Scene scene)
+    private static (object Factors, object Mapped) Materials(Scene scene)
     {
         const int limit = 64;
-        var seen = new HashSet<PbrMaterial>();
+        var seen = new Dictionary<PbrMaterial, int>();
+        var maps = new HashSet<(int, SurfaceMaps)>();
+        var images = new Dictionary<Atlas, int>();
         var materials = new List<object>();
+        var mapped = new List<object>();
         foreach (var batch in scene.Batches)
         {
-            if (batch.Mesh.Material is not { } mat || !seen.Add(mat) || seen.Count > limit) continue;
+            if (batch.Mesh.Material is not { } mat) continue;
+            if (!seen.TryGetValue(mat, out int index))
+            {
+                seen.Add(mat, index = seen.Count);
+                if (index < limit) materials.Add(Factors(mat));
+            }
+            if (batch.Mesh.Maps is not { } m || !maps.Add((index, m)) || maps.Count > limit) continue;
+            mapped.Add(new
+            {
+                // Inline the factors in case earlier unmapped draws exhausted the first list.
+                factors = Factors(mat), alpha = m.Alpha.ToString().ToLowerInvariant(),
+                cutoff = m.Cutoff, doubleSided = m.DoubleSided, baseColor = Slot(m.BaseColor, true),
+                normal = Slot(m.Normal, false), metallicRoughness = Slot(m.MetallicRoughness, false),
+                occlusion = Slot(m.Occlusion, false), emissive = Slot(m.Emissive, true)
+            });
+        }
+        return (new { count = seen.Count, materials, truncated = seen.Count > limit },
+            new { count = maps.Count, materials = mapped, truncated = maps.Count > limit });
+
+        object? Slot(TextureMap? map, bool srgb)
+        {
+            if (map == null) return null;
+            if (!images.TryGetValue(map.Image, out int image)) images.Add(map.Image, image = images.Count);
+            return new
+            {
+                image, width = map.Image.Width, height = map.Image.Height, srgb, texCoord = map.TexCoord,
+                wrapS = map.WrapS, wrapT = map.WrapT, minFilter = map.MinFilter, magFilter = map.MagFilter
+            };
+        }
+
+        static object Factors(PbrMaterial mat)
+        {
             var c = mat.BaseColor;
             var e = mat.Emissive;
-            materials.Add(new
+            return new
             {
                 baseColor = new[] { c.X, c.Y, c.Z, c.W }, metallic = mat.Metallic, roughness = mat.Roughness,
                 emissive = new[] { e.X, e.Y, e.Z }, normalScale = mat.NormalScale, occlusionStrength = mat.OcclusionStrength,
                 region = mat.Region is { } r ? new[] { r.X, r.Y, r.Z, r.W } : null
-            });
+            };
         }
-        return new { count = seen.Count, materials, truncated = seen.Count > limit };
     }
 
     private sealed record Expectation(string ObjectId, string Field, JsonNode? Expected)

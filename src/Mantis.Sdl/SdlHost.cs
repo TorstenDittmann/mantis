@@ -274,7 +274,7 @@ public sealed partial class SdlHost : IDisposable
                     PushGPUFragmentUniformData(commands, 0, bytes, (uint)bytes.Length);
                 }
             }
-            DrawBatches(commands, pass, scene, required);
+            DrawBatches(commands, pass, scene, required, pipeline);
         }
         finally { EndGPURenderPass(pass); }
     }
@@ -289,10 +289,11 @@ public sealed partial class SdlHost : IDisposable
         var pass = Require(BeginGPURenderPass(commands, nint.Zero, 0, depth));
         try
         {
-            BindGPUGraphicsPipeline(pass, _shadowPipeline);
             // One clear for the entire atlas. A spotlight uses the first tile of its row.
             for (int i = 0; i < LocalShadowFaces; i++)
             {
+                // A previous face may have ended with a mapped cutout.
+                BindGPUGraphicsPipeline(pass, _shadowPipeline);
                 int tile = _localLights.Tiles[i];
                 SetGPUViewport(pass, new GPUViewport
                 {
@@ -300,13 +301,13 @@ public sealed partial class SdlHost : IDisposable
                     Y = tile / LocalLightBuffer.Columns * TileSize,
                     W = TileSize, H = TileSize, MinDepth = 0, MaxDepth = 1
                 });
-                DrawBatches(commands, pass, scene, RenderPass.Shadow, tile);
+                DrawBatches(commands, pass, scene, RenderPass.Shadow, _shadowPipeline, tile);
             }
         }
         finally { EndGPURenderPass(pass); }
     }
 
-    private void DrawBatches(nint commands, nint pass, Scene scene, RenderPass required, int tile = -1)
+    private void DrawBatches(nint commands, nint pass, Scene scene, RenderPass required, nint pipeline, int tile = -1)
     {
         var uniforms = new LitUniforms { Camera = scene.ViewProjection, Lighting = scene.Lighting.GetValueOrDefault() };
         bool shadow = required == RenderPass.Shadow;
@@ -318,7 +319,8 @@ public sealed partial class SdlHost : IDisposable
         if (!lit) Push(commands, overlay ? Matrix4x4.Identity : uniforms.Camera);
         Surface? previous = null;
         PbrMaterial? previousMaterial = null;
-        Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[2];
+        SurfaceMaps? previousMaps = null;
+        Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[3];
         foreach (var batch in scene.Batches)
         {
             if ((batch.Passes & required) == 0) continue;
@@ -327,17 +329,33 @@ public sealed partial class SdlHost : IDisposable
                 continue;
             if (shadow && mesh.Surface is Surface.Water or Surface.Smoke or Surface.Sky)
                 continue;
+            var maps = mesh.Maps;
+            if (!ReferenceEquals(maps, previousMaps))
+            {
+                if (maps == null || previousMaps == null)
+                    BindGPUGraphicsPipeline(pass, maps == null ? pipeline : required switch
+                    {
+                        RenderPass.Shadow => _cutoutPipeline,
+                        RenderPass.Transparent => _mappedAlphaPipeline,
+                        _ => _mappedPipeline
+                    });
+                if (!shadow || maps != null) BindMaterial(pass, maps, shadow);
+                previous = null;
+                previousMaps = maps;
+            }
             if (lit && (previous != mesh.Surface || previousMaterial != mesh.Material))
             {
-                uniforms.Material.X = mesh.Material.HasValue ? PbrMaterial.ShaderId : (float)mesh.Surface;
-                uniforms.Pbr = mesh.Material?.Uniforms ?? default;
+                uniforms.Material.X = maps != null ? SurfaceMaps.ShaderId :
+                    mesh.Material.HasValue ? PbrMaterial.ShaderId : (float)mesh.Surface;
+                uniforms.Pbr = maps != null ? maps.Uniforms(mesh.Material!.Value) : mesh.Material?.Uniforms ?? default;
                 Push(commands, uniforms);
                 previous = mesh.Surface;
                 previousMaterial = mesh.Material;
             }
             bindings[0] = new() { Buffer = _buffers[mesh.Vertices].Handle };
             bindings[1] = new() { Buffer = _buffers[instances].Handle };
-            BindGPUVertexBuffers(pass, 0, bindings, 2);
+            if (maps != null) bindings[2] = new() { Buffer = _buffers[mesh.Uv1!].Handle };
+            BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 3u : 2u);
             BindGPUIndexBuffer(pass, new GPUBufferBinding { Buffer = _buffers[mesh.Indices].Handle },
                 GPUIndexElementSize.IndexElementSize32Bit);
             DrawGPUIndexedPrimitives(pass, (uint)mesh.Indices.Length, (uint)instances.Length, 0, 0, 0);
