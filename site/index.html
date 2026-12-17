@@ -3,170 +3,224 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>mantis: a game engine for the agentic era</title>
-<meta name="description" content="Mantis is an open-source C# game engine built for coding agents. There is no editor. Your agent writes the game, runs it without a screen and checks the result.">
-<meta property="og:title" content="mantis: a game engine for the agentic era">
-<meta property="og:description" content="Build games with your coding agent. Open-source C#, no editor.">
+<title>Mantis: a game engine for the agentic era</title>
+<meta name="description" content="Mantis is an open-source C# game engine. Run a game on a CPU, inspect a tick, compare two runs and export a browser review.">
+<meta property="og:title" content="Mantis game engine">
+<meta property="og:description" content="An open-source C# game engine for developers and coding agents.">
 <meta property="og:image" content="images/crossing.webp">
-<meta name="theme-color" content="#0b0c0c">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0c0c'/%3E%3Cpath d='M9 23V10l7 7 7-7v13' stroke='%2393c95a' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="theme-color" content="#0c0d0b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 5 9v14l11 6 11-6V9z' fill='%23c4e85a'/%3E%3Cpath d='M16 9v14M10 12l6 4 6-4' stroke='%230c0d0b' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
-<header class="container nav">
-  <a class="wordmark" href="#top">mantis</a>
-  <nav aria-label="Primary">
-    <a href="#samples">Samples</a>
-    <a href="https://github.com/TorstenDittmann/mantis/blob/main/docs/beta-start.md">Quickstart</a>
-    <a href="https://github.com/TorstenDittmann/mantis/tree/main/docs">Docs</a>
-    <a class="strong" href="https://github.com/TorstenDittmann/mantis">GitHub</a>
-  </nav>
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top" aria-label="Mantis home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 5 9v14l11 6 11-6V9z" fill="currentColor"/><path d="M16 9v14M10 12l6 4 6-4" stroke="#0c0d0b" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>
+      Mantis
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#agents">Agents</a>
+      <a href="#showcase">Samples</a>
+      <a href="#features">Features</a>
+      <a href="#start">Get started</a>
+    </nav>
+    <a class="btn btn-ghost btn-sm" href="https://github.com/TorstenDittmann/mantis">GitHub</a>
+  </div>
 </header>
 
 <main id="top">
 
-  <section class="container hero">
-    <div class="intro">
-      <p class="kicker">Game engine for the agentic era</p>
-      <h1>Build games with your coding agent.</h1>
-      <p>An open-source C# engine with no editor. Your agent writes the game, runs it without a screen and checks what happened.</p>
-      <div class="actions">
-        <a class="button" href="https://github.com/TorstenDittmann/mantis/blob/main/docs/beta-start.md">Get started</a>
-        <a class="quiet" href="https://github.com/TorstenDittmann/mantis/tree/main/docs">Read the docs</a>
-        <a class="quiet" href="https://github.com/TorstenDittmann/mantis">GitHub</a>
+  <!-- Hero -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="dot"></span>Game engine for the agentic era</p>
+        <h1>Build games with your coding agent.</h1>
+        <p class="lede">An open-source C# engine with no editor. Your agent writes the game, runs it without a screen and checks what happened.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#start">Try the beta</a>
+          <a class="btn btn-ghost" href="https://brilliant-fire-b35b.yeet.page/">Watch The Crossing</a>
+        </div>
       </div>
-    </div>
-    <div class="code" aria-label="Game.cs from a new Mantis project">
-      <div class="code-title">Tidepool/Game.cs</div>
-<pre><code><span class="k">public sealed class</span> <span class="t">ProjectGame</span> : <span class="t">Game</span>
-{
-    <span class="k">private const int</span> RescueRange = <span class="n">1</span>;
 
-    <span class="k">protected override void</span> <span class="f">OnTick</span>(<span class="t">GameInput</span> input)
-    {
-        <span class="k">if</span> (input != <span class="t">GameInput</span>.Use) <span class="k">return</span>;
-        <span class="k">for</span> (<span class="k">int</span> i = <span class="n">0</span>; i &lt; Ducks.Length; i++)
-        {
-            <span class="k">if</span> (_saved[i] || <span class="f">Distance</span>(i) &gt; RescueRange)
-                <span class="k">continue</span>;
-            _saved[i] = <span class="k">true</span>;
-            <span class="f">Emit</span>(<span class="k">new</span>(<span class="s">"rescued"</span>, <span class="s">$"duck-{i + 1}"</span>));
-            <span class="k">return</span>;
-        }
-    }
-}</code></pre>
+      <figure class="hero-viewer" data-viewer>
+        <div class="viewer-frame">
+          <img src="images/crossing.webp" width="1280" height="720" alt="The Crossing: a courier crosses a stone bridge toward a crumbling barricade, rendered by Mantis">
+          <div class="viewer-hud">
+            <span class="hud-chip">the-crossing</span>
+            <span class="hud-chip mono" data-tick-label>tick 0450</span>
+          </div>
+        </div>
+        <div class="scrubber" role="group" aria-label="Open The Crossing at a fixed tick">
+          <div class="scrub-track"><div class="scrub-fill" data-fill></div></div>
+          <div class="scrub-marks">
+            <a href="https://brilliant-fire-b35b.yeet.page/?tick=0" data-tick="0" style="--x:0%">0<small>start</small></a>
+            <a href="https://brilliant-fire-b35b.yeet.page/?tick=450" data-tick="450" style="--x:23.4%" class="is-active">450<small>vault</small></a>
+            <a href="https://brilliant-fire-b35b.yeet.page/?tick=785" data-tick="785" style="--x:40.9%">785<small>wall impact</small></a>
+            <a href="https://brilliant-fire-b35b.yeet.page/?tick=1919" data-tick="1919" style="--x:100%">1919<small>end</small></a>
+          </div>
+        </div>
+        <figcaption>The Crossing, made with Mantis.</figcaption>
+      </figure>
     </div>
   </section>
 
-  <section class="container step">
-    <div class="intro">
-      <h2>Built for agents</h2>
-      <p>Mantis ships an MCP server. Claude Code, Cursor or Codex can build the game, run it, look at any moment of a run and compare two versions.</p>
-      <a class="quiet" href="https://github.com/TorstenDittmann/mantis/blob/main/docs/agents.md">AI assistants →</a>
-    </div>
-    <div class="illo chat" data-reveal role="img" aria-label="An agent changes the rescue range, runs the game twice and compares the runs">
-      <div class="r ask">the rescue range feels too short</div>
-      <div class="r row"><span class="dot"></span><b>run</b> tidepool<span class="pill">read</span></div>
-      <div class="r row"><span class="dot"></span><b>edit</b> Game.cs<span class="pill on">write</span></div>
-      <div class="r row"><span class="dot"></span><b>run</b> tidepool<span class="pill">read</span></div>
-      <div class="r row"><span class="dot"></span><b>compare</b> both runs<span class="pill">read</span></div>
-      <div class="r answer">Set RescueRange to 2.<br><em>The first difference is an extra rescue at tick 15.</em></div>
-      <div class="r foot">mantis mcp · bound to one project</div>
-    </div>
-  </section>
-
-  <section class="container step flip">
-    <div class="intro">
-      <h2>One game, three places</h2>
-      <p>The same code runs without a screen, as a desktop app and in the browser. Your agent tests on a plain CPU, with no GPU or display.</p>
-      <a class="quiet" href="https://github.com/TorstenDittmann/mantis/blob/main/docs/projects.md">Projects →</a>
-    </div>
-    <div class="illo hosts" data-reveal role="img" aria-label="One game project runs headless, on desktop and in the browser">
-      <div class="r box src"><span class="label">Tidepool</span>Game.cs</div>
-      <svg class="r lines" viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true"><path d="M150 0V22M50 44V22H250V44M150 22V44" fill="none" stroke="#2c3032" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/></svg>
-      <div class="r targets">
-        <div class="box"><span class="label">headless</span>CPU</div>
-        <div class="box"><span class="label">desktop</span>Vulkan, Metal</div>
-        <div class="box"><span class="label">browser</span>WebGL 2</div>
+  <!-- Agents -->
+  <section id="agents" class="section section-alt">
+    <div class="wrap agents-grid">
+      <div>
+        <h2>Built for agents</h2>
+        <p>Mantis ships an MCP server. Claude Code, Cursor or Codex can build the game, run it, look at any moment of a run and compare two versions.</p>
+        <p>A game is a folder of C# and asset files. Every new project includes an AGENTS.md that tells your agent how to work on it.</p>
+      </div>
+      <div class="agent-card">
+        <div class="agent-msg user">
+          <span class="who">You</span>
+          <p>The rescue range feels too short.</p>
+        </div>
+        <div class="agent-calls" aria-label="Tool calls"><span>run</span><span>edit Game.cs</span><span>run</span><span>compare</span></div>
+        <div class="agent-msg bot">
+          <span class="who">Agent</span>
+          <p>Set <code>RescueRange</code> to 2 and ran both versions. The first difference is an extra rescue at tick 15.</p>
+        </div>
       </div>
     </div>
   </section>
 
-  <section class="container step">
-    <div class="intro">
-      <h2>Every run is a replay</h2>
-      <p>Runs are recorded tick by tick. Play one back and you get the same result. Compare two and Mantis names the first tick where they differ.</p>
-      <a class="quiet" href="https://github.com/TorstenDittmann/mantis/blob/main/docs/commands.md">Replays →</a>
-    </div>
-    <div class="illo replay" data-reveal role="img" aria-label="Two runs match until tick 150, where the gate opens later in the second run">
-      <div class="r track"><span class="label">before</span><div class="bar"><i style="left:0;width:100%"></i></div><span class="end">exit at 225</span></div>
-      <div class="r track"><span class="label">after</span><div class="bar"><i style="left:0;width:66.7%"></i><i class="diff" style="left:66.7%;width:33.3%"></i></div><span class="end warn">blocked</span></div>
-      <div class="r marker"><span>first difference · tick 150</span></div>
-      <div class="r diffbox">gate.opensAt <s>165</s> → <b>180</b></div>
+  <!-- Showcase -->
+  <section id="showcase" class="section">
+    <div class="wrap">
+      <div class="section-head">
+                <h2>Made with Mantis</h2>
+        <p>Every sample runs in your browser.</p>
+      </div>
+
+      <div class="gallery">
+        <article class="card card-wide">
+          <a class="card-media" href="https://knowledgeable-tree-2897.yeet.page/"><img src="images/outpost.webp" width="1280" height="720" loading="lazy" alt="Outpost: a mountain rescue station with a medical case"></a>
+          <div class="card-body">
+            <h3>Outpost <span class="tag">playable</span></h3>
+            <p>A first-person rescue at a mountain station. Open the shutter, cut through the ice, collect the medical supplies and jump the barrier to the helipad.</p>
+            <p class="links"><a href="https://knowledgeable-tree-2897.yeet.page/">Play</a><a href="https://knowledgeable-tree-2897.yeet.page/?replay=1">Watch the route</a><a href="https://knowledgeable-tree-2897.yeet.page/?tick=60">Take over by the shutter</a></p>
+          </div>
+        </article>
+        <article class="card">
+          <a class="card-media" href="https://clever-wave-3434.yeet.page/"><img src="images/threshold.webp" width="1280" height="720" loading="lazy" alt="Threshold: a blue oak door under a stone arch with flowering vines"></a>
+          <div class="card-body">
+            <h3>Threshold</h3>
+            <p>Step through a blue oak door into a fountain garden.</p>
+            <p class="links"><a href="https://clever-wave-3434.yeet.page/">Watch</a><a href="https://clever-wave-3434.yeet.page/?tick=800">Moving hinge</a></p>
+          </div>
+        </article>
+        <article class="card">
+          <a class="card-media" href="https://quick-cat-48e8.yeet.page/"><img src="images/pelagic.webp" width="1280" height="720" loading="lazy" alt="Pelagic: an animated manta ray swimming above a coral garden"></a>
+          <div class="card-body">
+            <h3>Pelagic</h3>
+            <p>A manta swims over a coral reef.</p>
+            <p class="links"><a href="https://quick-cat-48e8.yeet.page/">Watch</a><a href="https://quick-cat-48e8.yeet.page/?tick=120">Downstroke</a></p>
+          </div>
+        </article>
+        <article class="card">
+          <a class="card-media" href="https://stupid-cloud-0bf1.yeet.page/"><img src="images/clerestory.webp" width="1280" height="720" loading="lazy" alt="Clerestory: a stained-glass rose window above an illuminated manuscript"></a>
+          <div class="card-body">
+            <h3>Clerestory</h3>
+            <p>A vaulted library under a stained-glass rose window.</p>
+            <p class="links"><a href="https://stupid-cloud-0bf1.yeet.page/">Watch</a><a href="https://stupid-cloud-0bf1.yeet.page/?tick=480&amp;quality=review&amp;profile=1">Approach the window</a></p>
+          </div>
+        </article>
+        <article class="card">
+          <a class="card-media" href="https://fresh-star-6209.yeet.page/"><img src="images/lamplighter.webp" width="1280" height="720" loading="lazy" alt="Lamplighter: a brass lantern casting a moving shadow across a courtyard"></a>
+          <div class="card-body">
+            <h3>Lamplighter</h3>
+            <p>A lantern swings above a courtyard fountain.</p>
+            <p class="links"><a href="https://fresh-star-6209.yeet.page/?tick=240">Amber</a><a href="https://fresh-star-6209.yeet.page/?tick=720">Moonlight</a></p>
+          </div>
+        </article>
+        <article class="card">
+          <a class="card-media" href="https://brilliant-wind-c995.yeet.page/"><img src="images/glasshouse.webp" width="1280" height="720" loading="lazy" alt="Glasshouse: sunlight through iron arches in a botanical conservatory"></a>
+          <div class="card-body">
+            <h3>Glasshouse</h3>
+            <p>A walk through a glass conservatory to a brass armillary sphere.</p>
+            <p class="links"><a href="https://brilliant-wind-c995.yeet.page/">Watch</a><a href="https://brilliant-wind-c995.yeet.page/?tick=480&amp;quality=review&amp;profile=1">The armillary</a></p>
+          </div>
+        </article>
+        <article class="card">
+          <a class="card-media" href="https://bright-storm-726c.yeet.page/"><img src="images/ornithopter.webp" width="1280" height="720" loading="lazy" alt="Ornithopter: an articulated brass dragonfly with turquoise wings"></a>
+          <div class="card-body">
+            <h3>Ornithopter</h3>
+            <p>A brass dragonfly under turning studio lights.</p>
+            <p class="links"><a href="https://bright-storm-726c.yeet.page/">Watch</a><a href="https://bright-storm-726c.yeet.page/?tick=480">Half a turn</a></p>
+          </div>
+        </article>
+        <article class="card card-wide card-flip">
+          <a class="card-media" href="https://cool-dog-128c.yeet.page/?view=2d"><img src="images/starfall.webp" width="1280" height="720" loading="lazy" alt="Starfall: an arcade shooter's second wave of drones"></a>
+          <div class="card-body">
+            <h3>Starfall <span class="tag">playable</span></h3>
+            <p>An arcade shooter with two waves of drones, power-ups and a boss. Press V to switch between 2D and 3D.</p>
+            <p class="links"><a href="https://cool-dog-128c.yeet.page/?view=2d">Play</a><a href="https://cool-dog-128c.yeet.page/?tick=1290&amp;view=3d">Victory frame</a></p>
+          </div>
+        </article>
+      </div>
     </div>
   </section>
 
-  <section class="container step flip">
-    <div class="intro">
-      <h2>No editor</h2>
-      <p>A game is a folder of C# and asset files. Every new project includes an AGENTS.md that tells your agent how to work on it.</p>
-      <a class="quiet" href="https://github.com/TorstenDittmann/mantis/blob/main/docs/projects.md">Project guide →</a>
-    </div>
-    <div class="illo tree" data-reveal role="img" aria-label="Files in a new Mantis project">
-      <div class="r cmd">$ mantis new Tidepool</div>
-      <div class="r file dir">Tidepool/</div>
-      <div class="r file hl">AGENTS.md<span>for your agent</span></div>
-      <div class="r file">Game.cs<span>gameplay</span></div>
-      <div class="r file">Harbor.cs<span>scene</span></div>
-      <div class="r file">Assets/manifest.json</div>
-      <div class="r file">Game.csproj</div>
-    </div>
-  </section>
-
-  <section class="container step">
-    <div class="intro">
-      <h2>Share it as a web page</h2>
-      <p>Export a game as a static site. Anyone with the link can play it, or open it at the moment you want to show.</p>
-      <a class="quiet" href="https://cool-dog-128c.yeet.page/?view=2d">Play Starfall →</a>
-    </div>
-    <div class="illo browser" data-reveal role="img" aria-label="Starfall running in a browser">
-      <div class="r chrome"><span></span><span></span><span></span><em>cool-dog-128c.yeet.page/?tick=1290</em></div>
-      <img class="r" src="images/starfall.webp" width="1280" height="720" loading="lazy" alt="">
+  <!-- Features -->
+  <section id="features" class="section section-alt">
+    <div class="wrap">
+      <div class="section-head">
+                <h2>Features</h2>
+      </div>
+      <div class="features">
+        <div class="feature"><h3>Runs without a screen</h3><p>Your agent tests on a plain CPU. No GPU or display needed.</p></div>
+        <div class="feature"><h3>Desktop and browser</h3><p>The same game runs as a desktop app and as a web page.</p></div>
+        <div class="feature"><h3>Every run is a replay</h3><p>Play a run back and get the same result. Compare two and see the first tick where they differ.</p></div>
+        <div class="feature"><h3>Share a link</h3><p>Export a game as a static site. Anyone with the link can play it.</p></div>
+        <div class="feature"><h3>2D and 3D</h3><p>Lighting, shadows, animated characters and models from Blender.</p></div>
+        <div class="feature"><h3>Open source</h3><p>MIT licensed and written in C#.</p></div>
+      </div>
     </div>
   </section>
 
-  <section id="samples" class="container samples">
-    <div class="intro">
-      <h2>Made with Mantis</h2>
-      <p>Every sample runs in your browser.</p>
+  <!-- Get started -->
+  <section id="start" class="section">
+    <div class="wrap start-grid">
+      <div>
+                <h2>Get started</h2>
+        <p>Install the beta with the <a href="https://dotnet.microsoft.com/download/dotnet/10.0">.NET 10 SDK</a>, run <code>mantis new</code> and point your agent at the folder.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/TorstenDittmann/mantis/blob/main/docs/beta-start.md">Install guide</a>
+          <a class="btn btn-ghost" href="https://github.com/TorstenDittmann/mantis/blob/main/docs/projects.md">Project guide</a>
+        </div>
+        <p class="fine"><a href="https://github.com/TorstenDittmann/mantis/blob/main/docs/beta-record.md">Tested build and SHA-256</a> · <a href="https://github.com/TorstenDittmann/mantis/blob/main/docs/beta-compatibility.md">Compatibility and rollback</a> · <a href="https://github.com/TorstenDittmann/mantis/blob/main/docs/beta-feedback.md">Report a problem</a></p>
+      </div>
+      <div class="terminal">
+        <div class="term-bar"><span></span><span></span><span></span><em>beta kit</em><button class="copy" type="button" data-copy="start-code">Copy</button></div>
+<pre><code id="start-code"><span class="p">$</span> dotnet tool install Mantis.Cli.Local --tool-path ./tools \
+    --source ./packages --version 0.4.0-beta.1
+<span class="p">$</span> ./tools/mantis new Tidepool
+<span class="p">$</span> ./tools/mantis mcp --project Tidepool</code></pre>
+      </div>
     </div>
-    <div class="grid">
-      <a class="sample" href="https://brilliant-fire-b35b.yeet.page/"><img src="images/crossing.webp" width="1280" height="720" loading="lazy" alt=""><b>The Crossing</b><span>A courier crosses a bridge and breaks through a barricade.</span></a>
-      <a class="sample" href="https://knowledgeable-tree-2897.yeet.page/"><img src="images/outpost.webp" width="1280" height="720" loading="lazy" alt=""><b>Outpost</b><span>A first-person rescue at a mountain station.</span></a>
-      <a class="sample" href="https://fresh-star-6209.yeet.page/"><img src="images/lamplighter.webp" width="1280" height="720" loading="lazy" alt=""><b>Lamplighter</b><span>A lantern swings above a courtyard at night.</span></a>
-      <a class="sample" href="https://clever-wave-3434.yeet.page/"><img src="images/threshold.webp" width="1280" height="720" loading="lazy" alt=""><b>Threshold</b><span>Through a blue oak door into a garden.</span></a>
-      <a class="sample" href="https://quick-cat-48e8.yeet.page/"><img src="images/pelagic.webp" width="1280" height="720" loading="lazy" alt=""><b>Pelagic</b><span>A manta swims over a coral reef.</span></a>
-      <a class="sample" href="https://stupid-cloud-0bf1.yeet.page/"><img src="images/clerestory.webp" width="1280" height="720" loading="lazy" alt=""><b>Clerestory</b><span>A library under a stained-glass window.</span></a>
-    </div>
-  </section>
-
-  <section class="container closing">
-    <h2>Get started</h2>
-    <p>Install the beta, run <code>mantis new</code> and point your agent at the folder.</p>
-    <div class="actions">
-      <a class="button" href="https://github.com/TorstenDittmann/mantis/blob/main/docs/beta-start.md">Install the beta</a>
-      <a class="quiet" href="https://github.com/TorstenDittmann/mantis/blob/main/docs/agents.md">Connect an agent →</a>
-    </div>
-    <p class="note">Mantis is in developer beta.</p>
   </section>
 
 </main>
 
-<footer class="container footer">
-  <a href="https://github.com/TorstenDittmann/mantis">github.com/TorstenDittmann/mantis</a>
-  <span>MIT license</span>
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 5 9v14l11 6 11-6V9z" fill="currentColor"/><path d="M16 9v14M10 12l6 4 6-4" stroke="#0c0d0b" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>
+      Mantis
+    </div>
+    <p>MIT license.</p>
+    <nav aria-label="Footer">
+      <a href="https://github.com/TorstenDittmann/mantis">GitHub</a>
+      <a href="https://github.com/TorstenDittmann/mantis/blob/main/docs/roadmap.md">Roadmap</a>
+      <a href="https://github.com/TorstenDittmann/mantis/blob/main/docs/agents.md">MCP guide</a>
+      <a href="https://github.com/TorstenDittmann/mantis/blob/main/LICENSE">License</a>
+    </nav>
+  </div>
 </footer>
 
 <script src="main.js" defer></script>
