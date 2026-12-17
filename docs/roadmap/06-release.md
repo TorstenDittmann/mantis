@@ -15,6 +15,8 @@
 - [ ] `REL-07` Produce a versioned release candidate with dependency notices, checksums and migration notes. Rebuild from its tag and explain or eliminate binary differences.
 - [ ] `REL-08` Audit the six [release checklists](../roadmap.md#release-decision) (01–06) against the candidate, close remaining release blockers, record limitations and publish the approved stable version.
 
+The [release workflow](../../.github/workflows/release.yml) implements the build and publication path for REL-07. Follow the [dry run and tagging guide](../releases.md). Keep REL-07 open until a tagged candidate is rebuilt and its results are recorded.
+
 ## Candidate record
 
 First [rebuild the same revision twice](../reproducibility.md) to compare the original packages and verify notices. Use `--emit-release` to normalize the unsigned SDK, then verify the bytes of the distribution copy with `--verify`. For [fixed desktop captures](../hardware-references.md), keep the device and review records with each reference. For a candidate, add a Markdown record to the repository and link it from the [handoff](../progress.md). Include the commit, package versions and hashes, clean installation and upgrade commands, CI links and outstanding issues. Record each hardware test with OS, driver, adapter, resolution, quality, workload, sample count, median, p95, worst frame, memory, uploads, startup time and download bytes. Explicitly identify unavailable measurements. Software rendering does not establish a minimum device specification.

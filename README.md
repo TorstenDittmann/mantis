@@ -10,7 +10,7 @@ The 32-second film runs automatically. Follow a courier over a bridge and throug
 
 ## Try the developer beta
 
-[Tested build and SHA-256](docs/beta-record.md) · [Build the kit](docs/maintainers.md#developer-beta) · [Install 0.4.0-beta.1](docs/beta-start.md) · [Compatibility and rollback](docs/beta-compatibility.md) · [Report a problem](docs/beta-feedback.md)
+[GitHub Releases](https://github.com/TorstenDittmann/mantis/releases) · [Tested build and SHA-256](docs/beta-record.md) · [Build the kit](docs/maintainers.md#developer-beta) · [Install 0.4.0-beta.1](docs/beta-start.md) · [Compatibility and rollback](docs/beta-compatibility.md) · [Report a problem](docs/beta-feedback.md)
 
 Run `mantis doctor --json` before building, then create a project with `mantis new Tidepool`. The generated AGENTS.md walks a coding agent through changing gameplay, comparing recordings and exporting a WebGL review. The [beta checklist](docs/beta.md) records the scope and release evidence.
 

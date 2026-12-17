@@ -1,0 +1,43 @@
+# Publishing the Mantis SDK
+
+[Release workflow](../.github/workflows/release.yml) · [GitHub Releases](https://github.com/TorstenDittmann/mantis/releases) · [Qualification checklist](roadmap/06-release.md)
+
+**Pushing a new version tag publishes a public release after all checks pass.** A manual dry run tests the same candidate without creating a GitHub Release. Workflow logs and artifacts have the repository's usual visibility. The workflow never pushes to NuGet.
+
+## Prepare a version
+
+1. Review the commit to ship. Use a commit that includes the release workflow. Restrict tag creation and changes to trusted maintainers using a GitHub ruleset for `v*`.
+2. Set the [tool version](../src/Mantis.Cli/Mantis.Cli.csproj) and update the [kit guide](beta-start.md), [upgrade instructions](beta-compatibility.md), [feedback example](beta-feedback.md) and [project guide](projects.md) for this version. Check the versioned download name, install command, compatibility claims and migration steps. Update the scope and known issues before moving to a stable release.
+3. Run `python3 -B tools/release_tag.py` from the checkout to print the expected tag. Pass a candidate tag as the argument to validate it. A tag must exactly match the tool version with a leading lowercase v. Numeric fields use no leading zeros.
+
+| Tag form | Example | GitHub result |
+| --- | --- | --- |
+| `vX.Y.Z-beta.N` | `v0.4.0-beta.1` | Prerelease, excluded from Latest |
+| `vX.Y.Z-rc.N` | `v0.4.0-rc.1` | Prerelease, excluded from Latest |
+| `vX.Y.Z` | `v0.4.0` | Published release with GitHub's default Latest selection |
+
+## Rehearse without publishing
+
+Once the workflow is on the default branch, select **Actions → Release → Run workflow**. Choose the branch and supply the expected tag. This tests the selected revision and needs no existing tag. A pull request changing release.yml also rehearses it against the test merge. Both paths skip the write job.
+
+- The [headless workflow](../.github/workflows/headless.yml) checks Linux, Windows, macOS, upgrade recovery and historical compatibility. It [rebuilds the SDK twice](reproducibility.md), verifies notices, assembles the ZIP and runs a clean MCP session and browser takeover from the extracted kit.
+- The [visual workflow](../.github/workflows/visuals.yml) runs the same rendering, native and WebGL checks used for development.
+- Open the Release run and download the `mantis-sdk-<attempt>` artifact. Extract the outer Actions archive. The inner ZIP and its SHA-256 file are the release assets. Check the digest against the job summary. The source identity is part of the package, so a merge commit or another SDK patch can produce different hashes.
+
+For a local check, use Python 3.12 with PyYAML and Bash on Linux. Run `python3 -B tests/release.py` and `python3 -B tests/reproducibility.py`. The release tests run the actual verification and publishing shell steps against a simulated GitHub CLI. Follow the [kit build instructions](maintainers.md#developer-beta) for a complete local rebuild.
+
+## Publish
+
+Only run these commands for an approved release from a clean checkout of the intended commit. The final command triggers publication. Check the [release criteria](roadmap.md#release-decision) before selecting a stable version.
+
+```sh
+tag=$(python3 -B tools/release_tag.py) &&
+git tag -a "$tag" -m "Mantis $tag" HEAD &&
+git push origin "refs/tags/$tag"
+```
+
+After both workflows succeed, the release job downloads the tested artifact by ID and checks its SHA-256 again. It verifies the remote tag still resolves to the tested commit and refuses to overwrite an existing release. GitHub generates notes and attaches `Mantis-<version>.zip` and `Mantis-<version>.zip.sha256`. The ZIP includes the normalized .NET tool, installation and compatibility guides, license, notice inventory, source commit and internal checksums. The kits are unsigned.
+
+## Recover from a failure
+
+A failed check prevents publication. For transient infrastructure failures, rerun the workflow for the original tag. For a code fix, prepare a new version and tag. Inspect GitHub Releases for a draft if an upload was interrupted. Check its tag, commit and both assets before deciding how to recover. A moved tag, deleted tag, branch push or manual rehearsal cannot replace a published version. Record the release URL, exact commit, SDK version and digest in the [candidate record](roadmap/06-release.md#candidate-record).
