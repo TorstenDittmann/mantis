@@ -98,24 +98,27 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             uniforms.localLights = gl.getUniformLocation(program, 'localLights[0]');
             uniforms.localMatrices = gl.getUniformLocation(program, 'localMatrices[0]');
             uniforms.localShadowMap = gl.getUniformLocation(program, 'localShadowMap');
+            uniforms.environmentMap = gl.getUniformLocation(program, 'environmentMap');
             gl.uniform1i(uniforms.localShadowMap, 1);
-            uniforms.hasLocalLights = false;
+            gl.uniform1i(uniforms.environmentMap, 0);
+            gl.uniform4f(uniforms.localLights, 0, -1, 0, 0);
+            uniforms.hasLightingHeader = false;
         }
         return uniforms;
     }
 
-    function texture() {
+    function texture(filter = gl.NEAREST) {
         const texture = gl.createTexture();
         if (!texture) throw new Error('Cannot allocate a texture.');
         gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         return texture;
     }
 
-    // The atlas stays on unit 0, sun depth on 1, resolved color on 2 and local depth on 3.
+    // Unit 0 holds the atlas, 1 sun depth, 2 resolved color, 3 local depth and 4 the environment.
     // Keep compiled programs across toggles but release unused image storage.
     function release(target) {
         if (target.multisample) gl.deleteFramebuffer(target.multisample);
@@ -229,7 +232,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         return target;
     }
 
-    let basic, shadow, lit, post, light, localAtlas, world;
+    let basic, shadow, lit, post, light, localAtlas, world, environment;
     function targets(lighting, tint, width, height, hdr, localShadowFaces) {
         if (light && !lighting) {
             release(light);
@@ -265,7 +268,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     texture();
 
     const vertices = [], indices = [], instances = [];
-    const stats = { drawCalls: 0, uploadedBytes: 0, geometryBuffers: 0, geometryBytes: 0, atlasBytes: 0, vertexArrays: 0,
+    const stats = { drawCalls: 0, uploadedBytes: 0, geometryBuffers: 0, geometryBytes: 0,
+        atlasBytes: 0, environmentBytes: 0, vertexArrays: 0,
         targetCount: 0, localShadowFaces: 0, software, hdrStatus: 'off', hdrReason: null, worldFormat: 'rgba8' };
     if (meter) {
         stats.instrument = meter.instrument;
@@ -277,6 +281,32 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             runtime.localHeapViewU8(), data >>> 0);
         stats.atlasBytes = width * height * 4;
         stats.uploadedBytes += stats.atlasBytes;
+    }
+
+    function setEnvironment(data, width, height) {
+        let next = null;
+        if (data) {
+            gl.activeTexture(gl.TEXTURE4);
+            try {
+                next = texture(gl.LINEAR);
+                // The source pointer is in bytes, the WebGL offset in half-float elements.
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, width, height, 0, gl.RGBA, gl.HALF_FLOAT,
+                    runtime.localHeapViewU16(), data >>> 1);
+                const error = gl.getError();
+                if (error !== gl.NO_ERROR) throw Error('Environment upload failed: WebGL ' + error);
+            } catch (error) {
+                // Match the managed identity cache, which changes only after a successful upload.
+                if (next) gl.deleteTexture(next);
+                gl.bindTexture(gl.TEXTURE_2D, environment ?? null);
+                throw error;
+            } finally {
+                gl.activeTexture(gl.TEXTURE0);
+            }
+        }
+        if (environment) gl.deleteTexture(environment);
+        environment = next;
+        stats.environmentBytes = environment ? width * height * 8 : 0;
+        stats.uploadedBytes += stats.environmentBytes;
     }
 
     // .NET owns the source data. WebGL copies directly from the current wasm
@@ -404,13 +434,14 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             gl.uniform4fv(shader.sunExposure, data, p + 20, 4);
             gl.uniform4fv(shader.flash, data, p + 24, 4);
             gl.uniform4fv(shader.haze, data, p + 28, 4);
-            // The transparent pass reuses this program. Upload once per frame,
-            // resetting just the count when the last local light disappears.
-            if (pass === COLOR && (local || shader.hasLocalLights)) {
-                shader.hasLocalLights = !!local;
+            // Opaque and transparent draws share the lighting header. Negative
+            // intensity means no environment. Zero is a valid dark environment.
+            if (pass === COLOR && (local || shader.hasLightingHeader)) {
+                shader.hasLightingHeader = !!local;
                 gl.uniform1i(shader.localShadowMap, localAtlas ? 3 : 1);
+                gl.uniform1i(shader.environmentMap, environment ? 4 : 0);
                 if (local) gl.uniform4fv(shader.localLights, data, local >>> 2, MATRIX_OFFSET);
-                else gl.uniform4f(shader.localLights, 0, 0, 0, 0);
+                else gl.uniform4f(shader.localLights, 0, -1, 0, 0);
                 if (localAtlas) gl.uniformMatrix4fv(shader.localMatrices, false, data,
                     (local >>> 2) + MATRIX_OFFSET, FACES * SLOTS * 16);
             }
@@ -536,7 +567,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         }
     }
     runtime.setModuleImports('renderer', {
-        setTexture, setVertices, setIndices, setInstances, retire, submit,
+        setTexture, setEnvironment, setVertices, setIndices, setInstances, retire, submit,
         beginSubmission: () => meter?.beginSubmission(stats.uploadedBytes)
     });
     return stats;
@@ -627,7 +658,8 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
             const colorBytes = stats.worldFormat === 'rgba16f' ? 8 : 4;
             targetBytes += width * height * ((colorBytes + 4) * world.samples + (world.multisample ? colorBytes : 0));
         }
-        data.textures = { atlasBytes: stats.atlasBytes, targetBytes, targetCount: stats.targetCount };
+        data.textures = { atlasBytes: stats.atlasBytes, environmentBytes: stats.environmentBytes ?? 0,
+            targetBytes, targetCount: stats.targetCount };
     }
 
     function beginPass(name, shadowSize) {

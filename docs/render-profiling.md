@@ -62,6 +62,7 @@ Compare the following fields in the native last frame and the browser’s `windo
 | `stages` and `passes` | The ordered [render plan](render-graph.md) and submitted work. `opaque` uses the existing `color` key, and `hud` uses `overlay`. |
 | `drawCalls`, `triangles` | Indexed triangle triples multiplied by instance count per submission, including repeated shadow draws. A full-screen post triangle adds one of each. Clears, resolves and blits do not count. These totals include geometry that fails depth tests. |
 | `uploadedBytes`, `geometryBytes` | This draw’s atlas and geometry payload, and currently owned geometry buffer capacity. Excludes uniforms and internal driver copies. |
+| `textures.environmentBytes` | The live [environment atlas](environment-lighting.md) in RGBA16F bytes. Zero when no map is bound. |
 | `textures.atlasBytes` | The live RGBA8 texture payload. |
 | `textures.targetCount`, `textures.targetBytes` | Host-owned render attachments and estimated storage using eight bytes per sample for RGBA16F and four for RGBA8 and depth, including multisample storage. WebGL D24 uses an estimated four-byte slot. Excludes the window swapchain, default WebGL framebuffer, driver padding and pending releases. |
 

@@ -63,6 +63,13 @@ public sealed class LocalLightBuffer
         var lights = scene.LocalLights;
         ShadowFaces = 0;
         Data[0] = lights.Length;
+        // The spare header components control IBL. Zero intensity removes ambient light.
+        if (scene.Environment is { } env)
+        {
+            Data[1] = env.Intensity;
+            (Data[3], Data[2]) = MathF.SinCos(env.Rotation);
+        }
+        else Data[1] = -1;
         var fields = MemoryMarshal.Cast<float, Vector4>(Data.AsSpan(4, MatrixOffset - 4));
         var matrices = MemoryMarshal.Cast<float, Matrix4x4>(Data.AsSpan(MatrixOffset));
         for (int i = 0; i < lights.Length; i++)

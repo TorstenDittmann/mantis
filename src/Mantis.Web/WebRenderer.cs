@@ -20,6 +20,7 @@ internal sealed partial class WebRenderer
     private int[] _draws = [];
     private PbrUniforms[] _pbr = [];
     private Atlas? _texture;
+    private EnvironmentMap? _environment;
     private static bool _profiling;
 
     // Both web hosts build the scene before entering Render. Mark the boundary
@@ -41,6 +42,18 @@ internal sealed partial class WebRenderer
             fixed (byte* pixels = atlas.Pixels)
                 SetTexture((int)pixels, atlas.Width, atlas.Height);
             _texture = atlas;
+        }
+        // The map is immutable. Rotation and intensity only change the lighting header.
+        var environment = scene.Environment?.Map;
+        if (!ReferenceEquals(environment, _environment))
+        {
+            if (environment is null) SetEnvironment(0, 0, 0);
+            else
+            {
+                fixed (Half* pixels = environment.Pixels)
+                    SetEnvironment((int)pixels, environment.Width, environment.Height);
+            }
+            _environment = environment;
         }
 
         int count = 0;
@@ -128,7 +141,8 @@ internal sealed partial class WebRenderer
         fixed (int* tiles = _localLights.Tiles)
             Submit((int)&vp, (int)&clear, (int)draws, count, scene.Lighting.HasValue ? (int)&lighting : 0,
                 plan.PackedStages, plan.Has(FrameStage.PostProcess) ? (int)&tint : 0, (int)pbr, exposure,
-                scene.LocalLights.Length == 0 ? 0 : (int)local, (int)tiles, _localLights.ShadowFaces);
+                scene.LocalLights.Length == 0 && environment is null ? 0 : (int)local,
+                (int)tiles, _localLights.ShadowFaces);
 
         _vertices.EndFrame();
         _indices.EndFrame();
@@ -183,6 +197,9 @@ internal sealed partial class WebRenderer
 
     [JSImport("setTexture", "renderer")]
     private static partial void SetTexture(int pixels, int width, int height);
+
+    [JSImport("setEnvironment", "renderer")]
+    private static partial void SetEnvironment(int pixels, int width, int height);
 
     [JSImport("setVertices", "renderer")]
     private static partial void SetVertices(int id, int data, int bytes, bool dynamicVertices);

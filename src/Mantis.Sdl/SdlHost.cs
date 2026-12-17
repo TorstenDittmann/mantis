@@ -263,9 +263,11 @@ public sealed partial class SdlHost : IDisposable
                 [
                     new() { Texture = _atlas, Sampler = _sampler },
                     new() { Texture = _shadowMap, Sampler = _sampler },
-                    new() { Texture = _localAtlas == 0 ? _shadowMap : _localAtlas, Sampler = _sampler }
+                    new() { Texture = _localAtlas == 0 ? _shadowMap : _localAtlas, Sampler = _sampler },
+                    new() { Texture = _environment == 0 ? _atlas : _environment,
+                        Sampler = _environment == 0 ? _sampler : _environmentSampler }
                 ];
-                BindGPUFragmentSamplers(pass, 0, textures, lit ? 3u : 1u);
+                BindGPUFragmentSamplers(pass, 0, textures, lit ? 4u : 1u);
                 if (lit)
                 {
                     var bytes = MemoryMarshal.AsBytes(_localLights.Data.AsSpan());

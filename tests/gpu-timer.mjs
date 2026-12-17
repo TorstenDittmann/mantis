@@ -220,6 +220,8 @@ function checkRenderer(colorExtension) {
     const images = new Set(), buffers = new Set(), enabled = new Set(), calls = [];
     const pbr = [], locals = [];
     let viewport, lightMatrix, unit, localUnit, localCount;
+    let environmentUnit, header, environment, uploadError = 0;
+    let halves = new Uint16Array(1024);
     let hooks, bound, program, surface, write = true, rejectMultisample = false;
     let linear, postTint, read, rejectFloat = false, floatSamples = [2];
     function allocate(set) {
@@ -230,6 +232,7 @@ function checkRenderer(colorExtension) {
     const gl = new Proxy({
         drawingBufferWidth: 640, drawingBufferHeight: 360,
         getExtension: key => key === colorExtension ? {} : null, isContextLost: () => false,
+        NO_ERROR: 0, getError() { const code = uploadError; uploadError = 0; return code; },
         getParameter: key => key === 'SAMPLES' ? 4 : 'Mock',
         getInternalformatParameter: (_, format) => format === 'RGBA16F' ? floatSamples : format === 'RGBA8' ? [4, 2] : [2],
         getShaderParameter: () => true, getProgramParameter: () => true,
@@ -237,16 +240,18 @@ function checkRenderer(colorExtension) {
         getUniformLocation: (_, name) => name,
         uniform1i(name, value) {
             if (name === 'localShadowMap') localUnit = value;
+            if (name === 'environmentMap') environmentUnit = value;
         },
         uniform4f(name, x, y, z, w) {
             if (name === 'material') { surface = x; linear = y; }
             if (name === 'postTint') postTint = [x, y, z, w];
-            if (name === 'localLights[0]') localCount = x;
+            if (name === 'localLights[0]') { localCount = x; header = [x, y, z, w]; }
         },
         uniform4fv(name, data, start, count) {
             if (name.startsWith('pbr')) pbr.push([name, ...data.subarray(start, start + count)]);
             if (name === 'localLights[0]') {
                 localCount = data[start];
+                header = [...data.subarray(start, start + 4)];
                 locals.push([name, start, count]);
             }
         },
@@ -263,6 +268,18 @@ function checkRenderer(colorExtension) {
             else bound = value;
         },
         activeTexture(value) { unit = value; },
+        bindTexture(_, handle) {
+            if (unit === 'TEXTURE4') environment = handle;
+        },
+        texParameteri(_, name, value) {
+            if (unit === 'TEXTURE4') environment[name] = value;
+        },
+        texImage2D(_, level, format, w, h, border, channels, type, data, offset) {
+            if (format !== 'RGBA16F') return;
+            assert.deepEqual([unit, level, border, channels, type], ['TEXTURE4', 0, 0, 'RGBA', 'HALF_FLOAT']);
+            assert.equal(data, halves, 'use the current heap view after memory growth');
+            environment.upload = [w, h, offset, data[offset]];
+        },
         texStorage2D(_, levels, format, width, height) {
             bound.format = format;
             bound.storage = [unit, width, height];
@@ -283,7 +300,8 @@ function checkRenderer(colorExtension) {
         clear() { if (bound) bound.clears = (bound.clears ?? 0) + 1; },
         drawElementsInstanced() {
             assert.ok(enabled.has('DEPTH_TEST') && enabled.has('BLEND'));
-            calls.push({ bound, write, program, surface, linear, viewport, lightMatrix, localUnit, localCount });
+            calls.push({ bound, write, program, surface, linear, viewport, lightMatrix, localUnit, localCount,
+                environmentUnit, header });
         },
         blitFramebuffer() {
             assert.equal(read.format, bound.format, 'resolve texture and multisample color should match');
@@ -301,7 +319,7 @@ function checkRenderer(colorExtension) {
     const floats = Float32Array.from({ length: 128 + 452 }, (_, i) => i / 8);
     const runtime = {
         localHeapViewI32: () => draws, localHeapViewF32: () => floats,
-        localHeapViewU8: () => new Uint8Array(256),
+        localHeapViewU8: () => new Uint8Array(256), localHeapViewU16: () => halves,
         setModuleImports: (_, imports) => hooks = imports
     };
     const canvas = { getContext: () => gl, addEventListener() {} };
@@ -314,7 +332,7 @@ function checkRenderer(colorExtension) {
             hooks.submit(128, 0, 0, draws.length, light, plan, tint, 0);
         }
     });
-    function check(targetCount, framebuffers, samples, targetBytes) {
+    function check(targetCount, framebuffers, samples, targetBytes, environmentBytes = 0) {
         const profile = window.mantisProfile;
         assert.equal(stats.targetCount, targetCount);
         assert.equal(profile.targetCount, targetCount);
@@ -325,7 +343,9 @@ function checkRenderer(colorExtension) {
         assert.equal(profile.geometryBytes, 192 + 24 + 240);
         assert.equal(profile.textures.targetCount, targetCount);
         assert.equal(profile.textures.targetBytes, targetBytes);
-        assert.equal(images.size, targetCount + 1, 'atlas plus live targets');
+        assert.equal(stats.environmentBytes, environmentBytes);
+        assert.equal(profile.textures.environmentBytes, environmentBytes);
+        assert.equal(images.size, targetCount + (environmentBytes ? 2 : 1), 'atlas, optional environment and targets');
         assert.equal(buffers.size, framebuffers);
     }
     game.Draw(0x54321, 4, 8, () => {
@@ -337,6 +357,8 @@ function checkRenderer(colorExtension) {
     const shadowBytes = 2048 * 2048 * 4;
     check(4, 3, 2, shadowBytes + 640 * 360 * 20);
     const full = window.mantisProfile;
+    assert.deepEqual(calls[1].header, [0, -1, 0, 0], 'legacy lighting must start with no environment');
+    assert.equal(calls[1].environmentUnit, 0);
     assert.equal(full.textures.atlasBytes, 48);
     assert.equal(full.uploadedBytes, 48 + full.geometryBytes);
     assert.equal(full.triangles, 25, '4 passes × 2 triangles × 3 instances plus 1 fullscreen triangle');
@@ -408,7 +430,7 @@ function checkRenderer(colorExtension) {
     draws = new Int32Array([0, 0, 0, 8, 3, 0, 0, 0, 8, 8, ...tiles]);
     const lights = stats.instrument({ Draw(count, faces) {
         calls.length = locals.length = 0;
-        floats[128] = count;
+        floats.set([count, -1, 0, 0], 128);
         hooks.beginSubmission();
         hooks.submit(128, 0, 0, 10, 4, 0x321, 0, 256, 0, count ? 128 * 4 : 0, 10 * 4, faces);
     } });
@@ -456,6 +478,52 @@ function checkRenderer(colorExtension) {
     assert.equal(calls[1].localCount, 1);
     lights.Draw(0, 0);
     assert.equal(calls[1].localCount, 0, 'clear stale uniforms when all local lights are removed');
+
+    // An environment needs the lighting header even without any local lights.
+    // Rotate and dim the same map, replace it, then disable it while keeping the sun.
+    const sky = stats.instrument({ Draw(values, upload) {
+        calls.length = 0;
+        hooks.beginSubmission();
+        upload?.();
+        if (values) floats.set(values, 128);
+        hooks.submit(128, 0, 0, 10, 4, 0x321, 0, 256, 0, values ? 128 * 4 : 0);
+    } });
+    halves[14] = 0x3c00;
+    sky.Draw([0, 2, 1, 0], () => hooks.setEnvironment(28, 12, 16));
+    check(1, 1, 4, shadowBytes, 12 * 16 * 8);
+    assert.equal(window.mantisProfile.uploadedBytes, 12 * 16 * 8);
+    assert.equal(unit, 'TEXTURE0');
+    const first = environment;
+    assert.deepEqual(first.upload, [12, 16, 14, 0x3c00]);
+    assert.deepEqual([first.TEXTURE_MIN_FILTER, first.TEXTURE_MAG_FILTER], ['LINEAR', 'LINEAR']);
+    assert.deepEqual([first.TEXTURE_WRAP_S, first.TEXTURE_WRAP_T], ['CLAMP_TO_EDGE', 'CLAMP_TO_EDGE']);
+    for (const world of calls.slice(1)) {
+        assert.equal(world.environmentUnit, 4);
+        assert.deepEqual(world.header, [0, 2, 1, 0]);
+    }
+    sky.Draw([0, 0, 0, 1]);
+    assert.deepEqual(calls[1].header, [0, 0, 0, 1], 'zero intensity does not disable the environment');
+    assert.equal(environment, first);
+    assert.equal(window.mantisProfile.uploadedBytes, 0);
+    halves = new Uint16Array(4096);
+    halves[29] = 0x4000;
+    uploadError = 0x0505;
+    assert.throws(() => hooks.setEnvironment(58, 18, 24), /Environment upload failed/);
+    assert.equal(environment, first, 'failed swap must leave the previous texture bound');
+    assert.equal(unit, 'TEXTURE0');
+    check(1, 1, 4, shadowBytes, 12 * 16 * 8);
+    sky.Draw([1, .5, -1, 0], () => hooks.setEnvironment(58, 18, 24));
+    check(1, 1, 4, shadowBytes, 18 * 24 * 8);
+    assert.equal(window.mantisProfile.uploadedBytes, 18 * 24 * 8);
+    assert.ok(!images.has(first));
+    assert.deepEqual(environment.upload, [18, 24, 29, 0x4000]);
+    assert.deepEqual(calls[1].header, [1, .5, -1, 0]);
+    sky.Draw(null, () => hooks.setEnvironment(0, 0, 0));
+    check(1, 1, 4, shadowBytes);
+    assert.ok(!images.has(environment));
+    assert.equal(window.mantisProfile.uploadedBytes, 0);
+    assert.equal(calls[1].environmentUnit, 0);
+    assert.deepEqual(calls[1].header, [0, -1, 0, 0]);
 
     draws = new Int32Array([0, 0, 0, 8, 3]);
     floats.set([.25, .5, 1], 2);
@@ -509,4 +577,4 @@ function checkRenderer(colorExtension) {
 checkRenderer('EXT_color_buffer_float');
 checkRenderer('EXT_color_buffer_half_float');
 checkRenderer(null);
-console.log('Passed WebGL graph dispatch, local shadows, HDR fallback, target lifecycle, pass timing, invalidation and bounded backlog.');
+console.log('Passed WebGL graph dispatch, local shadows, environment maps, HDR fallback, target lifecycle, pass timing, invalidation and bounded backlog.');

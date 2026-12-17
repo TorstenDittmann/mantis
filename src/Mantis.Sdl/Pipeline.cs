@@ -44,7 +44,7 @@ public sealed partial class SdlHost
             if (TryMultisample(GPUSampleCount.SampleCount4)) return;
             if (TryMultisample(GPUSampleCount.SampleCount2)) return;
         }
-        _litPipeline = CreatePipeline("lit", 3);
+        _litPipeline = CreatePipeline("lit", 4);
     }
 
     private bool TryMultisample(GPUSampleCount samples)
@@ -55,7 +55,7 @@ public sealed partial class SdlHost
         {
             _multisampleColor = Target(Width, Height, _worldFormat, GPUTextureUsageFlags.ColorTarget, samples);
             _multisampleDepth = Target(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget, samples);
-            _litPipeline = CreatePipeline("lit", 3, samples: samples);
+            _litPipeline = CreatePipeline("lit", 4, samples: samples);
             LitSamples = samples == GPUSampleCount.SampleCount4 ? 4 : 2;
             return true;
         }

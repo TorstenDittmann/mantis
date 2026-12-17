@@ -14,6 +14,11 @@ public sealed partial class SdlHost
     private nint _atlas, _staging;
     private int _capacity;
     private Atlas? _texture;
+    private EnvironmentMap? _environmentMap;
+    private nint _environment, _environmentSampler;
+
+    /// <summary>Size of the uploaded RGBA16F environment, excluding driver padding.</summary>
+    public long EnvironmentBytes => (_environmentMap?.Pixels.LongLength ?? 0) * sizeof(ushort);
 
     /// <summary>Unique vertex, index and instance buffers held by the most recently drawn scene.</summary>
     public int GeometryBuffers => _buffers.Count;
@@ -50,6 +55,13 @@ public sealed partial class SdlHost
         if (changed && (atlas.Width <= 0 || atlas.Height <= 0 || size != checked(atlas.Width * atlas.Height * 4)))
             throw new ArgumentException("The atlas must contain one RGBA8 pixel per texel.");
 
+        var map = scene.Environment?.Map;
+        bool uploadMap = map != null && map != _environmentMap;
+        if (map == null && _environment != 0) ReleaseEnvironment();
+        // Place half-float texels before the RGBA8 atlas to keep the copy offset aligned.
+        int mapBytes = uploadMap ? checked(map!.Pixels.Length * sizeof(ushort)) : 0;
+        size = checked(size + mapBytes);
+
         _visible.Clear();
         _pending.Clear();
         GeometryBytes = 0;
@@ -83,12 +95,30 @@ public sealed partial class SdlHost
             _atlas = replacement;
         }
 
-        Stage(changed ? atlas.Pixels : [], size);
+        if (uploadMap)
+        {
+            if (_environmentSampler == 0)
+                _environmentSampler = Require(CreateGPUSampler(_device, new GPUSamplerCreateInfo
+                {
+                    MinFilter = GPUFilter.Linear, MagFilter = GPUFilter.Linear,
+                    AddressModeU = GPUSamplerAddressMode.ClampToEdge,
+                    AddressModeV = GPUSamplerAddressMode.ClampToEdge,
+                    AddressModeW = GPUSamplerAddressMode.ClampToEdge
+                }));
+            nint replacement = Texture(map!.Width, map.Height, FloatColor, GPUTextureUsageFlags.Sampler);
+            if (_environment != 0) ReleaseGPUTexture(_device, _environment);
+            _environment = replacement;
+        }
+
+        Stage(changed ? atlas.Pixels : [], uploadMap ? MemoryMarshal.AsBytes(map!.Pixels.AsSpan()) : [], size);
         var pass = Require(BeginGPUCopyPass(commands));
         try
         {
-            if (changed)
+            if (uploadMap)
                 UploadToGPUTexture(pass, new GPUTextureTransferInfo { TransferBuffer = _staging },
+                    Region(_environment, map!.Width, map.Height), false);
+            if (changed)
+                UploadToGPUTexture(pass, new GPUTextureTransferInfo { TransferBuffer = _staging, Offset = (uint)mapBytes },
                     Region(_atlas, atlas.Width, atlas.Height), false);
             foreach (var (source, offset, bytes, existing, revision) in _pending)
             {
@@ -99,6 +129,7 @@ public sealed partial class SdlHost
                 UploadToGPUBuffer(pass, new GPUTransferBufferLocation { TransferBuffer = _staging, Offset = (uint)offset },
                     new GPUBufferRegion { Buffer = handle, Size = (uint)bytes }, true);
             }
+            _environmentMap = map;
             _texture = atlas;
             UploadedBytes = size;
         }
@@ -143,7 +174,7 @@ public sealed partial class SdlHost
     }
 
     // One mapped staging buffer per frame, cycled by SDL while earlier copies are in flight.
-    private unsafe void Stage(ReadOnlySpan<byte> pixels, int size)
+    private unsafe void Stage(ReadOnlySpan<byte> pixels, ReadOnlySpan<byte> environment, int size)
     {
         if (_capacity < size)
         {
@@ -155,7 +186,8 @@ public sealed partial class SdlHost
         try
         {
             var destination = new Span<byte>((void*)mapped, size);
-            pixels.CopyTo(destination);
+            environment.CopyTo(destination);
+            pixels.CopyTo(destination[environment.Length..]);
             foreach (var (array, offset, length, _, _) in _pending)
             {
                 ReadOnlySpan<byte> source = array switch
@@ -171,8 +203,17 @@ public sealed partial class SdlHost
         finally { UnmapGPUTransferBuffer(_device, _staging); }
     }
 
+    private void ReleaseEnvironment()
+    {
+        if (_environment != 0) ReleaseGPUTexture(_device, _environment);
+        if (_environmentSampler != 0) ReleaseGPUSampler(_device, _environmentSampler);
+        _environment = _environmentSampler = 0;
+        _environmentMap = null;
+    }
+
     private void ReleaseUploads()
     {
+        ReleaseEnvironment();
         ReleaseRetired();
         foreach (var buffer in _buffers.Values) ReleaseGPUBuffer(_device, buffer.Handle);
         _buffers.Clear();

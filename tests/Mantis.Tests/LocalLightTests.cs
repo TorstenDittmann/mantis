@@ -81,7 +81,7 @@ public sealed class LocalLightTests
         buffer.Update(scene);
         Assert.Equal(68 + 24 * 16, buffer.Data.Length);
         var fields = MemoryMarshal.Cast<float, Vector4>(buffer.Data.AsSpan(0, 68));
-        Assert.Equal(new Vector4(4, 0, 0, 0), fields[0]);
+        Assert.Equal(new Vector4(4, -1, 0, 0), fields[0]);
         Assert.Equal(new Vector4(3, -2, 5, 14), fields[1]);
         Assert.Equal(new Vector4(9, 8, 7, 0), fields[2]);
         Assert.Equal(Vector4.Zero, fields[3]);

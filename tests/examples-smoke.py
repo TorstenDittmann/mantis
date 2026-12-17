@@ -94,4 +94,13 @@ with tempfile.TemporaryDirectory() as tmp:
         (1, 1), (1, 0), (0, 1), (0, 0), (1, 1)]
     assert frames[0]["state"]["lamp"]["x"] != frames[96]["state"]["lamp"]["x"]
     assert frames[0]["state"]["lamp"] == frames[192]["state"]["lamp"]
-    print("Verified harbor extraction, Crown boss fight, village crossing, Pelagic, Glasshouse, Foundry, Clerestory and Lamplighter.")
+    trace = Path(tmp) / "ornithopter.json"
+    end = run("Ornithopter", "--verify", "--expect-complete", "--save", trace)
+    assert end["verified"] and end["succeeded"] and end["tick"] == 960
+    frames = json.loads(trace.read_text())["frames"]
+    first, moving, half, last = [frames[i]["state"] for i in (0, 60, 480, 960)]
+    assert first == last and first["studio"] != half["studio"]
+    assert first["crank"] == half["crank"] != moving["crank"]
+    assert first["camera"] == half["camera"] != moving["camera"]
+    assert sum(e["kind"] == "revolution" for f in frames for e in f["events"]) == 8
+    print("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter and Ornithopter.")

@@ -162,7 +162,7 @@ public sealed partial class SdlHost
                     2 => GPUSampleCount.SampleCount2,
                     _ => GPUSampleCount.SampleCount1
                 };
-                _litAlphaPipeline = CreatePipeline("lit", 3, samples: samples, transparent: true);
+                _litAlphaPipeline = CreatePipeline("lit", 4, samples: samples, transparent: true);
             }
             if (!lit && _alphaPipeline == 0)
                 _alphaPipeline = CreatePipeline("scene", 1, transparent: true);
