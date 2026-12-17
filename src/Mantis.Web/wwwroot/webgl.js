@@ -34,14 +34,20 @@ void main() {
     if (pixel.a < .01) discard;
 }`;
 
-export function createRenderer(canvas, runtime, { cinematic, paused, commands }) {
+export function createRenderer(canvas, runtime, { cinematic, paused, commands, quality = 'auto', profile = false }) {
+    if (!['auto', 'review', 'standard', 'cinematic'].includes(quality))
+        throw new Error('Invalid quality. Expected auto, review, standard or cinematic.');
     const gl = canvas.getContext('webgl2', {
-        alpha: false, antialias: cinematic, powerPreference: cinematic ? 'high-performance' : 'default'
+        alpha: false, antialias: quality === 'auto' ? cinematic : quality === 'cinematic',
+        powerPreference: cinematic ? 'high-performance' : 'default'
     });
     if (!gl) throw new Error('WebGL 2 is unavailable. Enable graphics acceleration or use a browser with software rendering.');
-    const info = (cinematic || commands) && gl.getExtension('WEBGL_debug_renderer_info');
+    const info = (cinematic || commands || profile) && gl.getExtension('WEBGL_debug_renderer_info');
     const renderer = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '';
-    const software = /swiftshader|llvmpipe|softpipe|software/i.test(renderer);
+    // Profiling must not change the automatic quality of a simple game.
+    const software = !!(cinematic || commands) && /swiftshader|llvmpipe|softpipe|software/i.test(renderer);
+    const meter = profile ? createProfiler(gl, renderer || gl.getParameter(gl.RENDERER) || 'WebGL 2',
+        quality, Math.max(1, gl.getParameter(gl.SAMPLES))) : null;
 
     function pipeline(vs, fs) {
         const program = gl.createProgram();
@@ -76,8 +82,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands })
 
     // Allocate programs and the depth-only target only for scenes with lights.
     function shadows() {
-        const lowPower = software || matchMedia('(pointer: coarse)').matches;
-        const size = lowPower && !paused ? 1024 : 2048;
+        const lowPower = quality === 'auto' && !paused && (software || matchMedia('(pointer: coarse)').matches);
+        const size = quality === 'review' || lowPower ? 1024 : 2048;
         const framebuffer = gl.createFramebuffer();
         gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
         gl.activeTexture(gl.TEXTURE1);
@@ -101,6 +107,11 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands })
 
     const vertices = [], indices = [], instances = [];
     const stats = { drawCalls: 0, uploadedBytes: 0, geometryBuffers: 0, geometryBytes: 0, vertexArrays: 0, software };
+    if (meter) {
+        stats.instrument = meter.instrument;
+        canvas.addEventListener('webglcontextlost', () => meter.discard('context-lost'));
+        window.addEventListener('pagehide', () => meter.discard('page-hidden'));
+    }
     function setTexture(data, width, height) {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE,
             runtime.localHeapViewU8(), data >>> 0);
@@ -257,24 +268,161 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands })
         stats.drawCalls = 0;
         if (lighting) {
             light ??= shadows();
+            meter?.beginPass('shadow', light.size);
             gl.bindFramebuffer(gl.FRAMEBUFFER, light.framebuffer);
             gl.viewport(0, 0, light.size, light.size);
             gl.clear(gl.DEPTH_BUFFER_BIT);
             drawPass(light.shadow, matrix, draws, count, lighting, SHADOW);
             gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+            meter?.endPass();
         } else {
             basic ??= pipeline(vertex, fragment);
         }
         const data = runtime.localHeapViewF32(), p = color >>> 2;
+        meter?.beginPass('color');
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.clearColor(data[p], data[p + 1], data[p + 2], data[p + 3]);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-        if (drawPass(lighting ? light.lit : basic, matrix, draws, count, lighting, COLOR)) {
+        const overlay = drawPass(lighting ? light.lit : basic, matrix, draws, count, lighting, COLOR);
+        meter?.endPass();
+        if (overlay) {
             basic ??= pipeline(vertex, fragment);
+            meter?.beginPass('overlay');
             gl.clear(gl.DEPTH_BUFFER_BIT);
             drawPass(basic, matrix, draws, count, 0, OVERLAY);
+            meter?.endPass();
         }
     }
-    runtime.setModuleImports('renderer', { setTexture, setVertices, setIndices, setInstances, retire, submit });
+    runtime.setModuleImports('renderer', {
+        setTexture, setVertices, setIndices, setInstances, retire, submit, beginSubmission: () => meter?.beginSubmission()
+    });
     return stats;
+}
+
+// One measurement owns all queries for its frame. Never attach delayed GPU
+// results to a newer CPU frame, even if a paused view redraws the same tick.
+export function createProfiler(gl, driver, preset, samples, output = window) {
+    const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    const pending = [];
+    let pollId = null, serial = 0, tick = 0, simulationMs = 0;
+    let current, pass, passStart, drawing, submission;
+    output.mantisGpuProfile = null;
+
+    function release(frame, status) {
+        frame.data.gpuStatus = status;
+        for (const { query } of frame.queries) gl.deleteQuery(query);
+    }
+
+    function discard(status) {
+        if (pollId !== null) cancelAnimationFrame(pollId);
+        pollId = null;
+        for (const frame of pending) release(frame, status);
+        pending.length = 0;
+        output.mantisGpuProfile = null;
+    }
+
+    function schedule() {
+        if (pollId === null && pending.length) pollId = requestAnimationFrame(poll);
+    }
+
+    function poll() {
+        pollId = null;
+        if (gl.isContextLost()) return discard('context-lost');
+        // Checking availability never waits for completion. A disjoint event
+        // invalidates every outstanding interval, including any just completed.
+        for (const frame of pending)
+            frame.ready = frame.queries.every(({ query }) => gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE));
+        if (gl.getParameter(ext.GPU_DISJOINT_EXT)) return discard('disjoint');
+        for (let i = pending.length - 1; i >= 0; i--) {
+            const frame = pending[i];
+            if (!frame.ready && ++frame.polls < 180) continue;
+            pending.splice(i, 1);
+            if (!frame.ready) {
+                release(frame, 'timeout');
+                continue;
+            }
+            const ns = frame.queries.map(({ query }) => gl.getQueryParameter(query, gl.QUERY_RESULT));
+            if (ns.some(n => !Number.isFinite(n) || n < 0)) {
+                release(frame, 'invalid');
+                continue;
+            }
+            frame.queries.forEach(({ pass }, j) => { pass.gpuMs = ns[j] / 1e6; });
+            release(frame, 'ready');
+            if (!output.mantisGpuProfile || output.mantisGpuProfile.frame < frame.data.frame)
+                output.mantisGpuProfile = frame.data;
+        }
+        schedule(); // Paused games may never submit another frame.
+    }
+
+    function beginSubmission() {
+        if (!current) return;
+        submission = performance.now();
+        current.data.sceneMs = submission - drawing;
+    }
+
+    function beginPass(name, shadowSize) {
+        if (!current) return;
+        if (name === 'shadow') current.data.quality.shadowSize = shadowSize;
+        pass = current.data.passes[name] = { cpuMs: 0, gpuMs: null };
+        if (current.data.gpuStatus === 'pending') {
+            const query = gl.createQuery();
+            if (query) {
+                current.queries.push({ pass, query });
+                gl.beginQuery(ext.TIME_ELAPSED_EXT, query);
+            } else current.data.gpuStatus = 'invalid';
+        }
+        passStart = performance.now();
+    }
+
+    function endPass() {
+        if (!current) return;
+        pass.cpuMs = performance.now() - passStart;
+        if (current.data.gpuStatus === 'pending') gl.endQuery(ext.TIME_ELAPSED_EXT);
+        pass = null;
+    }
+
+    function instrument(host) {
+        // The .NET exports are read-only. Decorate only the simulation entry
+        // points and Draw. Do not charge startup or trace validation to a tick.
+        const game = Object.create(host);
+        for (const name of ['Seek', 'Advance', 'AdvanceCommands', 'Animate']) {
+            if (!host[name]) continue;
+            Object.defineProperty(game, name, { value(...args) {
+                const start = performance.now();
+                tick = host[name](...args);
+                simulationMs += performance.now() - start;
+                return tick;
+            } });
+        }
+        Object.defineProperty(game, 'Draw', { value(...args) {
+            // Bound outstanding work to eight frames (at most 24 queries).
+            if (pending.length === 8) release(pending.shift(), 'backlog');
+            const data = {
+                frame: ++serial, tick, quality: { preset, shadowSize: 0, samples }, driver,
+                simulationMs, sceneMs: null, submissionMs: null,
+                passes: { shadow: null, color: null, overlay: null },
+                gpuStatus: ext ? 'pending' : 'unavailable'
+            };
+            simulationMs = 0;
+            current = { data, queries: [], polls: 0 };
+            drawing = performance.now();
+            try {
+                host.Draw(...args);
+                data.submissionMs = performance.now() - submission;
+                if (data.gpuStatus === 'pending') pending.push(current);
+                else release(current, data.gpuStatus);
+                output.mantisProfile = data;
+            } catch (error) {
+                if (pass) endPass();
+                release(current, 'invalid');
+                throw error;
+            } finally {
+                current = null;
+            }
+            schedule();
+        } });
+        return game;
+    }
+
+    return { instrument, beginSubmission, beginPass, endPass, discard };
 }

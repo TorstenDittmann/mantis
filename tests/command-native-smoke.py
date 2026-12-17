@@ -102,6 +102,10 @@ with tempfile.TemporaryDirectory(prefix='mantis-command-') as tmp:
                               env=dict(os.environ, XDG_DATA_HOME=str(work / 'data')),
                               capture_output=True, text=True, timeout=20)
     assert rejected.returncode == 2 and 'already controls Interact' in rejected.stderr, rejected
+    invalid = subprocess.run(['dotnet', host, 'play', '--bind', 'reset', '--quality', 'typo'], cwd=work,
+                             env=dict(os.environ, XDG_DATA_HOME=str(work / 'data')),
+                             capture_output=True, text=True, timeout=20)
+    assert invalid.returncode == 2 and '--quality expects' in invalid.stderr, invalid
     check_controls(run(host, 'play', *args, probe='remapped')['state']['probe']['samples'][12:])
     check_controls(run(host, 'play', *args, '--bind', 'reset', probe='controls')['state']['probe']['samples'][12:])
     check_pad(run(host, 'play', *args, probe='pad')['state']['probe']['samples'][12:])

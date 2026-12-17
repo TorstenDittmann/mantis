@@ -64,10 +64,29 @@ try:
         change = tool(10, "compare", before=rid, after=alternate["runId"])["difference"]
         assert change["tick"] == 1 and change["field"] == "input", change
     if "--visual" in sys.argv:
-        frames = tool(11, "sequence", runId=rid, tick=224, until=226, stride=1, width=480, height=270)
+        frames = tool(11, "sequence", runId=rid, tick=224, until=226, stride=1, width=480, height=270,
+                      quality="standard")
+        assert frames["quality"] == dict(preset="standard", shadowSize=2048, samples=1) and frames["litFrames"] == 3
         pngs = sorted(Path(frames["path"]).glob("*.png"))
         assert len(pngs) == 3 and all(p.stat().st_size > 1000 for p in pngs), frames
         assert pngs[0].read_bytes() != pngs[-1].read_bytes()
+        profile = tool(12, "profile", runId=rid, tick=66, frames=3, width=480, height=270, quality="review")
+        assert profile["quality"] == dict(preset="review", shadowSize=1024, samples=1), profile
+        assert profile["tick"] == 69 and profile["state"]["door"]["open"], profile
+        m = profile["measurements"]
+        assert m["frames"] == m["litFrames"] == 3 and m["gpuStatus"] == "unavailable" and m["gpuReason"], m
+        assert 0 <= m["medianMs"] <= m["p95Ms"] <= m["worstMs"] and m["peakWorkingSetBytes"] > 0, m
+        assert all(m[k] >= 0 for k in ("simulationMs", "sceneMs", "submissionMs", "waitMs", "uploadMs")), m
+        assert m["simulationMs"] + m["sceneMs"] + m["submissionMs"] + m["waitMs"] <= m["worstMs"] + 1e-5
+        for name in ("shadow", "color", "overlay"):
+            timing = m["passes"][name]
+            assert timing["frames"] == 3 and timing["gpuMs"] is None and 0 <= timing["cpuMs"] <= m["submissionMs"], m
+        capture = tool(13, "capture", runId=rid, tick=69, quality="cinematic")
+        quality = capture["quality"]
+        assert quality["preset"] == "cinematic" and quality["shadowSize"] == 2048 and quality["samples"] in (1, 2, 4)
+        assert capture["state"] == profile["state"] and capture["runId"] == profile["runId"] == rid
+        assert json.loads(Path(capture["path"] + ".json").read_text())["quality"] == quality
+        print("Verified native review, standard and cinematic quality, pass times and replay identity.")
     print("Verified Outpost movement, interaction, voxel edits and archived MCP traces.")
 finally:
     server.stdin.close()

@@ -182,7 +182,7 @@ async function start() {
     const runtime = await dotnet.create();
     const config = runtime.getConfig();
     const { Mantis } = await runtime.getAssemblyExports(config.mainAssemblyName);
-    const game = Mantis.Web.Program;
+    let game = Mantis.Web.Program;
     // Project games export their seed. The original room takes a gate delay.
     const setting = game.Seed ? number('seed', 0, -2147483648, 2147483647) : number('delay', 0, 1, 1000000);
     const standalone = !trace && !params.has('tick') && params.get('replay') !== '1';
@@ -202,7 +202,13 @@ async function start() {
     const film = game.Cinematic?.() ?? false;
     const paused = film && params.has('tick');
     const commands = !film && !!game.Commands?.();
-    const stats = createRenderer(canvas, runtime, { cinematic: film, paused, commands });
+    const profile = params.get('profile') === '1';
+    const quality = params.get('quality') ?? 'auto';
+    const stats = createRenderer(canvas, runtime, { cinematic: film, paused, commands, quality, profile });
+    if (profile) {
+        Mantis.Web.WebRenderer.EnableProfiling();
+        game = stats.instrument(game);
+    }
     canvas.onwebglcontextlost = e => {
         e.preventDefault();
         fail(new Error('Graphics context lost. Refresh to resume.'));
@@ -265,6 +271,7 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls) {
         if (completed || (!live && tick === end)) playing = false;
         document.body.classList.toggle('live', live);
         if (!playing) commands?.clear();
+        commands?.syncText();
         canvas.classList.toggle('orbit', is3D && !commands);
         $('#step').disabled = completed || (!live && tick === end);
         $('#flat').setAttribute('aria-pressed', !is3D);
@@ -339,7 +346,12 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls) {
         update();
     }
 
+    let pixelRatio = devicePixelRatio;
     function frame(time) {
+        if (devicePixelRatio !== pixelRatio) {
+            pixelRatio = devicePixelRatio;
+            dirty = true;
+        }
         if (live && playing) commands?.poll();
         if (playing && previous) {
             // Fixed 60 Hz gameplay, independent of display refresh rate.

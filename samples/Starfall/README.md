@@ -1,5 +1,7 @@
 # Starfall
 
+[Play Starfall](https://cool-dog-128c.yeet.page/?view=2d) · [Watch the replay](https://cool-dog-128c.yeet.page/?replay=1&view=3d) · [Inspect the boss fight](https://cool-dog-128c.yeet.page/?tick=1180&view=3d)
+
 Clear two drone formations and destroy the Crown before it strips your last hull point. Your ship fires six times a second. Line up with the next target, dodge the pink diamonds and chase the green repair drops.
 
 From the Mantis repository root, run with the .NET 10 SDK and a working SDL GPU driver.

@@ -17,6 +17,7 @@ public readonly record struct NetworkCommand(NetworkPeer Peer, int Tick, PlayerC
     // Version 1 fixes the button mask independently of future local controls. Comparisons
     // reject NaN and infinities without throwing on malformed datagrams.
     internal static bool Valid(PlayerCommand input) =>
+        input.Text.Value == 0 && // No text channel in the fixed-size v1 packet.
         (uint)(input.Held | input.Pressed | input.Released) <= 0xfff &&
         Math.Abs(input.MoveX) <= 1 && Math.Abs(input.MoveY) <= 1 && Math.Abs(input.Lean) <= 1 &&
         Math.Abs(input.LookX) <= Math.Tau && Math.Abs(input.LookY) <= Math.Tau;

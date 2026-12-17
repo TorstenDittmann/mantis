@@ -40,6 +40,7 @@ try
     if (Take("--yaw") is { } angle &&
         (!float.TryParse(angle, NumberStyles.Float, CultureInfo.InvariantCulture, out yaw) || !float.IsFinite(yaw)))
         throw new ArgumentException("--yaw expects a finite angle in radians.");
+    string quality = SdlHost.ValidateQuality(Take("--quality") ?? "auto");
     int width = Number("--width", 1280, 320, 4096);
     int height = Number("--height", 720, 180, 4096);
     int frames = mode == "benchmark" ? Number("--frames", 120, 3, 36_000) : 0;
@@ -65,6 +66,9 @@ try
         throw new ArgumentException("--from already supplies the seed.");
     int seed = Number("--seed", 0, int.MinValue, int.MaxValue);
     int tick = Number("--tick", -1, 0, TraceArchive.MaxTick);
+    // Game code can log during construction, simulation or rendering. Reserve stdout for the receipt.
+    var output = Console.Out;
+    Console.SetOut(Console.Error);
     Mantis.Game.Game game = new ProjectGame();
     bool commands = mode == "play" && !game.Cinematic && game is CommandGame;
     string? bind = commands ? Take("--bind") : null, swap = commands ? Take("--swap") : null;
@@ -107,9 +111,27 @@ try
 
     var controls = commands && game is CommandGame project
         ? new LiveControls(LocalBindings.Load(project, bind, swap)) : null;
-    using var host = new SdlHost(width, height, mode != "play", game.Title);
+    using var host = new SdlHost(width, height, mode != "play", game.Title, quality)
+    {
+        ProfileFrames = mode == "benchmark"
+    };
+    int litFrames = 0;
+    object Settings()
+    {
+        bool lit = mode is "sequence" or "benchmark" ? litFrames > 0 : host.LastFrameLit;
+        return new
+        {
+            preset = host.Quality,
+            shadowSize = lit ? host.ShadowSize : 0,
+            samples = lit ? host.LitSamples : 1
+        };
+    }
     using var audio = mode == "play" ? new SdlAudio(SoundClip.SampleRate, AudioPlayer.VoiceLimit) : null;
-    void Draw(string? png = null) => host.Draw(game.Draw(is3D, (float)width / height, yaw), png);
+    void Draw(string? png = null)
+    {
+        (width, height) = (host.Width, host.Height);
+        host.Draw(game.Draw(is3D, (float)width / height, yaw), png);
+    }
     bool follow = game.Cinematic || from != null || mode != "play";
     if (mode == "sequence")
     {
@@ -127,30 +149,30 @@ try
             string file = Path.Combine(path!, $"{count:D6}.png");
             if (File.Exists(file)) throw new IOException($"Frame already exists at {file}.");
             Draw(file);
+            if (host.LastFrameLit) litFrames++;
             count++;
         }
         string receipt = JsonSerializer.Serialize(new
         {
             scenario = game.Title, path, width, height, seed = game.Seed, runId, build = game.Build,
-            start = tick, last = tick + (count - 1) * stride, stride, frames = count,
-            ticksPerSecond = ProjectGame.TicksPerSecond, driver = host.Driver
+            start = tick, last = tick + (count - 1) * stride, stride, frames = count, litFrames,
+            ticksPerSecond = ProjectGame.TicksPerSecond, driver = host.Driver, quality = Settings()
         });
         File.WriteAllText(Path.Combine(path!, "sequence.json"), receipt + Environment.NewLine);
-        Console.WriteLine(receipt);
+        output.WriteLine(receipt);
         return 0;
     }
     if (audio != null) Play(audio);
     object? measurements = mode == "benchmark" ? Measure() : null;
-    var result = JsonSerializer.Serialize(new
+    string Receipt() => JsonSerializer.Serialize(new
     {
         scenario = game.Title, path, view = is3D ? "3d" : "2d", yaw, width, height,
         tick = game.Tick, state = game.State, completed = game.IsComplete, succeeded = game.Succeeded, seed = game.Seed,
         build = game.Build, runId, followingReplay = follow, driver = host.Driver,
-        rendererBuild = typeof(SdlHost).Module.ModuleVersionId, measurements,
+        rendererBuild = typeof(SdlHost).Module.ModuleVersionId, quality = Settings(), measurements,
         audio = audio == null ? null : new { driver = audio.Driver, muted = audio.Muted, clipsQueued = audio.ClipsQueued }
     });
-    if (path != null) Capture(path, result, Draw);
-    Console.WriteLine(result);
+    output.WriteLine(path == null ? Receipt() : Capture(path, Receipt, Draw));
     return 0;
 
     void Play(SdlAudio sound)
@@ -160,9 +182,11 @@ try
         var clock = new FixedClock(ProjectGame.TicksPerSecond);
         var timer = Stopwatch.StartNew();
         var previous = timer.Elapsed;
+        bool Editing() => !follow && game is CommandGame { WantsTextInput: true, IsComplete: false };
+        bool editing = Editing();
         while (true)
         {
-            foreach (var input in host.PollInputs(controls != null))
+            foreach (var input in host.PollInputs(controls != null, editing))
             {
                 string key = input.Name;
                 if (input.Value != 0 && key is "escape" or "quit") return;
@@ -223,9 +247,14 @@ try
                 if (game.IsComplete) break;
                 if (follow && from != null && game.Tick >= session.LastTick) break;
                 bool advanced = follow ? session.Step()
-                    : controls != null ? session.StepCommand(controls.Consume())
+                    : controls != null ? session.StepCommand(controls.Consume(editing))
                     : session.Step(pending.TryDequeue(out var action) ? action : GameInput.None);
                 if (!advanced) break;
+                if (controls != null && editing != Editing())
+                {
+                    controls.Reset();
+                    editing = !editing;
+                }
                 effects.Advance(game);
             }
             Draw();
@@ -240,24 +269,52 @@ try
         double firstFrameMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         for (int i = 0; i < 5; i++) Draw();
         long totalUploadBytes = 0;
+        double simulation = 0, sceneTime = 0, submission = 0, wait = 0, upload = 0;
+        double shadow = 0, color = 0, overlay = 0;
+        int overlays = 0;
         start = Stopwatch.GetTimestamp();
         for (int i = 0; i < frames; i++)
         {
             long before = Stopwatch.GetTimestamp();
             if ((from != null && game.Tick >= session.LastTick) || !session.Step())
                 session.Seek(tick);
-            Draw();
+            long stepped = Stopwatch.GetTimestamp();
+            var scene = game.Draw(is3D, (float)width / height, yaw);
+            long drawn = Stopwatch.GetTimestamp();
+            host.Draw(scene);
             ms[i] = Stopwatch.GetElapsedTime(before).TotalMilliseconds;
+            simulation += Stopwatch.GetElapsedTime(before, stepped).TotalMilliseconds;
+            sceneTime += Stopwatch.GetElapsedTime(stepped, drawn).TotalMilliseconds;
+            var profile = host.LastTimings;
+            submission += profile.SubmissionMs;
+            wait += profile.WaitMs;
+            upload += profile.UploadMs;
+            if (profile.ShadowMs is double s) { shadow += s; litFrames++; }
+            color += profile.ColorMs;
+            if (profile.OverlayMs is double o) { overlay += o; overlays++; }
             totalUploadBytes += host.UploadedBytes;
         }
         double seconds = Stopwatch.GetElapsedTime(start).TotalSeconds;
+        using var process = Process.GetCurrentProcess();
         Array.Sort(ms);
+        // Count only frames that submitted each pass. Keep absence distinct from zero cost.
+        static object? Pass(double total, int count) => count == 0 ? null :
+            new { frames = count, cpuMs = total / count, gpuMs = (double?)null };
         return new
         {
-            frames, framesPerSecond = frames / seconds, firstFrameMs,
+            frames, litFrames, framesPerSecond = frames / seconds, firstFrameMs,
+            medianMs = (ms[(frames - 1) / 2] + ms[frames / 2]) * .5,
+            peakWorkingSetBytes = process.PeakWorkingSet64,
             p95Ms = ms[(int)Math.Ceiling(frames * .95) - 1],
             p99Ms = ms[(int)Math.Ceiling(frames * .99) - 1],
-            worstMs = ms[^1], drawCalls = host.DrawCalls, totalUploadBytes
+            worstMs = ms[^1], drawCalls = host.DrawCalls, totalUploadBytes,
+            simulationMs = simulation / frames, sceneMs = sceneTime / frames,
+            submissionMs = submission / frames, waitMs = wait / frames, uploadMs = upload / frames,
+            gpuStatus = "unavailable", gpuReason = "SDL GPU has no portable pass timestamp queries.",
+            passes = new
+            {
+                shadow = Pass(shadow, litFrames), color = Pass(color, frames), overlay = Pass(overlay, overlays)
+            }
         };
     }
 }
@@ -267,7 +324,7 @@ catch (Exception ex)
     return 2;
 }
 
-static void Capture(string path, string receipt, Action<string> draw)
+static string Capture(string path, Func<string> describe, Action<string> draw)
 {
     string directory = Path.GetDirectoryName(path)!;
     Directory.CreateDirectory(directory);
@@ -275,10 +332,12 @@ static void Capture(string path, string receipt, Action<string> draw)
     try
     {
         draw(temp);
+        string receipt = describe();
         File.WriteAllText(temp + ".json", receipt + Environment.NewLine);
         File.Move(temp, path);
         try { File.Move(temp + ".json", path + ".json"); }
         catch { File.Delete(path); throw; }
+        return receipt;
     }
     finally
     {
@@ -292,6 +351,7 @@ static void Capture(string path, string receipt, Action<string> draw)
 internal sealed class LiveControls
 {
     private readonly HashSet<string> _down = [];
+    private readonly TextInputQueue _text = new();
     private PlayerButtons _held, _pressed, _released;
     private double _mouseX, _mouseY, _leftX, _leftY, _rightX, _rightY;
 
@@ -319,6 +379,7 @@ internal sealed class LiveControls
     public void Reset()
     {
         _down.Clear();
+        _text.Clear();
         _directions.Clear();
         _held = _pressed = _released = 0;
         _mouseX = _mouseY = _leftX = _leftY = _rightX = _rightY = 0;
@@ -332,6 +393,10 @@ internal sealed class LiveControls
         double value = input.Value;
         switch (key)
         {
+            case "text": _text.Append(input.Text!); return true;
+            case "text.backspace": _text.Backspace(); return true;
+            case "text.submit": _text.Submit(); return true;
+            case "text.cancel": _text.Cancel(); return true;
             case "blur":
                 var released = _released | _held;
                 Reset();
@@ -378,8 +443,9 @@ internal sealed class LiveControls
 
     private int Axis(string action) => _directions.Contains(action) ? 1 : 0;
 
-    public PlayerCommand Consume()
+    public PlayerCommand Consume(bool editing)
     {
+        if (editing) return new() { Text = _text.Take() };
         var command = new PlayerCommand(
             Math.Clamp(Axis("Right") - Axis("Left") + _leftX, -1, 1),
             Math.Clamp(Axis("Forward") - Axis("Backward") - _leftY, -1, 1),

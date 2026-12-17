@@ -11,6 +11,14 @@ export function bindCommands(canvas, game, host) {
     const { buttons, current, render } = settings(game);
     const hint = document.querySelector('#look-hint');
     const help = document.querySelector('#bindings');
+    const editor = document.createElement('input');
+    editor.id = 'text-entry';
+    editor.hidden = true;
+    editor.autocomplete = 'off';
+    editor.spellcheck = false;
+    editor.setAttribute('aria-label', 'Game text entry');
+    editor.setAttribute('autocapitalize', 'off');
+    canvas.parentElement.append(editor);
     let gamepads = !!navigator.getGamepads;
     let held = 0, pressed = 0, released = 0;
     let mouseX = 0, mouseY = 0, drag = null;
@@ -43,7 +51,34 @@ export function bindCommands(canvas, game, host) {
         if (document.pointerLockElement === canvas) document.exitPointerLock();
     }
 
+    // Use a real editable target for keyboard layouts, paste and IME. The
+    // game renders the line. Only committed characters reach the tick queue.
+    function syncText() {
+        const editing = host.active() && game.WantsTextInput();
+        if (editing === !editor.hidden) return;
+        clear(true);
+        game.InputText('clear', '');
+        editor.value = '';
+        editor.hidden = !editing;
+        if (editing) editor.focus({ preventScroll: true });
+        else if (host.active()) canvas.focus({ preventScroll: true });
+    }
+
+    function commitText() {
+        if (editor.value && !editor.hidden) game.InputText('input', editor.value);
+        editor.value = '';
+    }
+    editor.oninput = e => { if (!e.isComposing) commitText(); };
+    editor.oncompositionend = commitText;
+    editor.onkeydown = e => {
+        e.stopPropagation();
+        if (e.isComposing || !['Backspace', 'Enter', 'Escape'].includes(e.key)) return;
+        e.preventDefault();
+        if (!e.repeat || e.key === 'Backspace') game.InputText(e.key, '');
+    };
+
     function poll() {
+        if (!editor.hidden) return;
         let pad;
         if (focused && !document.hidden && gamepads) {
             // The embedding page may disallow the gamepad API.
@@ -71,11 +106,12 @@ export function bindCommands(canvas, game, host) {
             key('LeanRight') - key('LeanLeft'),
             mouseX, mouseY, yaw, pitch, held, pressed, released);
         pressed = released = mouseX = mouseY = 0;
+        syncText();
         return tick;
     }
 
     document.addEventListener('keydown', e => {
-        if (help.open || e.altKey || e.metaKey) return;
+        if (help.open || !editor.hidden || e.altKey || e.metaKey) return;
         const code = e.code;
         if (code === 'Escape') {
             clear();
@@ -101,7 +137,11 @@ export function bindCommands(canvas, game, host) {
         e.preventDefault();
     });
     document.addEventListener('keyup', e => { if (keys.delete(e.code)) merge(); });
-    window.addEventListener('blur', () => { focused = false; clear(); });
+    window.addEventListener('blur', () => {
+        focused = false;
+        clear();
+        if (!editor.hidden) game.InputText('clear', '');
+    });
     window.addEventListener('focus', () => { focused = true; });
     document.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
 
@@ -124,6 +164,11 @@ export function bindCommands(canvas, game, host) {
     });
     canvas.oncontextmenu = e => e.preventDefault();
     canvas.onmousedown = e => {
+        if (!editor.hidden) {
+            e.preventDefault();
+            editor.focus({ preventScroll: true });
+            return;
+        }
         if ((e.button !== 0 && e.button !== 2) || !host.activate()) return;
         e.preventDefault();
         if (current['Mouse' + e.button]) keys.add('Mouse' + e.button);
@@ -143,6 +188,7 @@ export function bindCommands(canvas, game, host) {
     // Touch look is independent of the held movement pad and action buttons.
     canvas.onpointerdown = e => {
         if (e.pointerType !== 'touch' || drag || !host.activate()) return;
+        if (!editor.hidden) return editor.focus({ preventScroll: true });
         e.preventDefault();
         drag = e;
         canvas.setPointerCapture(e.pointerId);
@@ -155,7 +201,7 @@ export function bindCommands(canvas, game, host) {
     canvas.onlostpointercapture = e => { if (drag?.pointerId === e.pointerId) drag = null; };
     for (const button of document.querySelectorAll('.touch button')) {
         button.onpointerdown = e => {
-            if (!host.activate()) return;
+            if (!editor.hidden || !host.activate()) return;
             e.preventDefault();
             button.setPointerCapture(e.pointerId);
             touches.set(e.pointerId, button.dataset.command || direction[button.dataset.input]);
@@ -172,7 +218,7 @@ export function bindCommands(canvas, game, host) {
         help.showModal();
     };
     help.onclose = () => { if (resume) host.pause(); };
-    return { clear, poll, advance };
+    return { clear, poll, advance, syncText };
 }
 
 function settings(game) {

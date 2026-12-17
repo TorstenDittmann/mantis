@@ -43,6 +43,7 @@ cwd = "/path/to/mantis"
 5. Change the pulse radius in Game.cs. Run again, capture the same tick and export the new revision. Use `compare` on both run IDs and provide `beforeCaptureId`, `afterCaptureId`, `beforeWebId` and `webId` to `review` to pin the corresponding evidence. The web build verifies the supplied trace before playing it.
 6. To inspect motion, call `sequence` with `{"runId":"A","tick":168,"until":188,"stride":5,"width":640,"height":360}`. The project host verifies the trace, then writes five numbered PNGs and a JSON receipt under `artifacts/agent/sequences/`. The result includes the directory, tick range and stride. Choose the interval and dimensions with care on a CPU renderer.
 7. Use `benchmark` with `{}` to measure the selected project's headless reference replay. This includes 51 measured trials after warmup. Trace serialization and host compilation are excluded from the timings.
+8. For [render timings](render-profiling.md), call `profile` with `{"runId":"A","tick":168,"quality":"review","width":640,"height":360,"frames":12}`. Omit `runId` to follow the default replay. This requires SDL GPU with a Vulkan or Metal device. Software Vulkan works for inspection. `capture` and `sequence` accept the same quality names.
 
 If the project uses [asset preparation](preparation.md), call `prepare` with `{"check":true}` to check for stale outputs without writing. Call `prepare` with `{}` to pack changes from `Art/prepare.json`. Follow with `check` to rebuild and verify the embedded files. Omit preparation for hand-written manifests.
 

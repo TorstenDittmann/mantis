@@ -34,6 +34,8 @@ Reset both fields in `OnReset`. Include them in the `player` object of your `Sta
 
 Omitted fields and unscheduled ticks are neutral. Use finite numbers, a Boolean for `absoluteLook`, and lists of unique lower-case button names. The names are `jump`, `sprint`, `crouch`, `prone`, `aim`, `fire`, `interact`, `reload`, `vault`, `use`, `pause` and `inventory`. Input bindings are in [the SDL template](../templates/hosts/desktop/Program.cs) and [the browser adapter](../src/Mantis.Web/wwwroot/commands.js).
 
+A command can also contain `"text":"Å"`. A [line editor](playability.md) accepts one Unicode scalar per tick, including the dedicated Backspace, submit and cancel commands. A committed string spans multiple ticks. Ordinary inputs omit this field. A replay stores submitted characters in plain text, so keep credentials and private messages out of game input. The version 1 network packet rejects commands containing text.
+
 `GameSession.Step()` follows the replay. `StepCommand(input)` overrides exactly one tick. During live play, pass a command on every tick including an empty command for idle time. `Seek(tick)` returns to the authored timeline. [Checkpoints](checkpoints.md) can reduce simulation work for repeated seeks.
 
 ## Reproduce an interaction

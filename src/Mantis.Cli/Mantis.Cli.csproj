@@ -7,7 +7,7 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>mantis</ToolCommandName>
     <PackageId>Mantis.Cli.Local</PackageId>
-    <Version>0.4.0-dev.4</Version>
+    <Version>0.4.0-dev.5</Version>
     <SdkFolder>tools/$(TargetFramework)/any/sdk</SdkFolder>
     <Description>Create, run, review and export Mantis games.</Description>
   </PropertyGroup>
@@ -26,6 +26,7 @@
     <None Include="../../LICENSE;../../Directory.Build.props" Pack="true" PackagePath="$(SdkFolder)/" />
     <None Include="../../src/Mantis.Core/*.cs;../../src/Mantis.Core/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Core/" />
     <None Include="../../src/Mantis.Game/*.cs;../../src/Mantis.Game/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Game/" />
+    <None Include="../../src/Mantis.Transport/*.cs;../../src/Mantis.Transport/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Transport/" />
     <None Include="../../src/Mantis.Headless/*.cs;../../src/Mantis.Headless/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Headless/" />
     <None Include="../../src/Mantis.Rendering/*.cs;../../src/Mantis.Rendering/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Rendering/" />
     <None Include="../../src/Mantis.Sdl/*.cs;../../src/Mantis.Sdl/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Sdl/" />

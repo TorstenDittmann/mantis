@@ -21,12 +21,24 @@ internal sealed class AgentTools
             _tools["run"].Fields.Add("expect", new("string", "Expected field at the stop tick, e.g. mission.extracted=true."));
             _tools["run"].Fields.Add("noBuild", new("boolean", "Reuse the last headless build. Omit after any edits."));
             _tools["benchmark"] = new("Measure the selected project's headless replay and verify its final state.", new());
+            _tools["capture"].Fields.Add("quality", Quality);
+            _tools["profile"] = new("Measure simulation, scene creation and SDL render passes offscreen. Requires a Vulkan or Metal device.", new()
+            {
+                ["runId"] = RunId with { Required = false },
+                ["tick"] = Tick,
+                ["frames"] = new("integer", "Measured frames after warmup, 3 to 36000."),
+                ["view"] = View,
+                ["quality"] = Quality,
+                ["width"] = new("integer", "Frame width in pixels, 320 to 4096."),
+                ["height"] = new("integer", "Frame height in pixels, 180 to 4096.")
+            });
             _tools["sequence"] = new("Render a range of saved ticks into numbered PNGs in one native session.", new()
             {
                 ["runId"] = RunId,
                 ["tick"] = Tick with { Required = true },
                 ["until"] = new("integer", "Inclusive last tick in the trace.", true),
                 ["stride"] = new("integer", "Ticks between frames, at least one.", true),
+                ["quality"] = Quality,
                 ["view"] = View,
                 ["width"] = new("integer", "Image width in pixels, 320 to 4096."),
                 ["height"] = new("integer", "Image height in pixels, 180 to 4096.")
@@ -65,6 +77,8 @@ internal sealed class AgentTools
 
     private static readonly Field RunId = new("string", "Identifier from a previous run.", true);
     private static readonly Field Tick = new("integer", "Simulation tick, including tick zero.");
+    private static readonly Field Quality = new("string", "Graphics preset. Defaults to auto.",
+        Choices: ["auto", "review", "standard", "cinematic"]);
     private static readonly Field View = new("string", "Camera view.", Choices: ["2d", "3d"]);
 
     private static Dictionary<string, Tool> SchemaFor(bool project) => new()
@@ -198,17 +212,29 @@ internal sealed class AgentTools
                 if (args["webId"] is { } web)
                     command.AddRange(["--web", Artifact("web", web.ToString())]);
                 break;
+            case "profile":
             case "sequence":
-                command.AddRange(["--from", Trace("runId"), "--out", Artifact("sequences", id)]);
+                if (name == "profile")
+                {
+                    command = ["benchmark"];
+                    if (args["runId"] != null) command.AddRange(["--from", Trace("runId")]);
+                    Option("frames");
+                }
+                else
+                {
+                    command.AddRange(["--from", Trace("runId"), "--out", Artifact("sequences", id)]);
+                    Option("until");
+                    Option("stride");
+                }
                 Option("tick");
-                Option("until");
-                Option("stride");
+                Option("quality");
                 Option("view");
                 Option("width");
                 Option("height");
                 break;
             case "capture":
                 command.AddRange(["--from", Trace("runId"), "--out", Capture(id)]);
+                Option("quality");
                 Option("tick");
                 Option("view");
                 break;

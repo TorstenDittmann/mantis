@@ -6,9 +6,23 @@ The checklists track current status. This log preserves what was verified at eac
 
 ## Current handoff
 
-**Next suggested task — ART-07.** Record render quality settings, CPU submission time and available GPU timings on the same scene in SDL and WebGL. Keep unavailable metrics explicit. See the [graphics checklist](roadmap/04-assets.md). Independent work can continue on [indoor visibility](roadmap/03-worlds.md) and [transport security](roadmap/05-networking.md).
+**Next suggested task — GFX-01.** Start with a graph for [render passes and target lifetimes](roadmap/07-rendering.md#first-playable-courtyard). Use the [profiler](render-profiling.md) to compare the existing shadow, color and HUD draws against a graph-driven frame. Test missing inputs, cycles and resize on both hosts. Keep the unsupported passes open until they draw real frames.
 
-**Release status.** Development builds only. Hardware qualification, compatibility and candidate release evidence remain open. Keep all validation in Mantis. No external game migration is in progress.
+**Release status.** Development builds only. Fixed-runner timing, hardware qualification, deployed transport checks and candidate release evidence remain open. Keep all validation in Mantis. No external game migration is in progress.
+
+## Development SDK 0.4.0-dev.5
+
+The Release build and 311 unit tests passed on Linux. The local tool package includes the optional transport source. Command game recordings retain the existing format when no text is entered.
+
+- **ART-07.** [Render profiles](render-profiling.md) expose simulation, scene, submission and pass timings through MCP, the desktop benchmark and browser exports. Both hosts opened the Outpost door at tick 69. Software WebGL returned timer results at one sample for review and standard and four for cinematic. SDL keeps queue waits separate and labels hardware timestamps unavailable.
+- **PLAY-08.** The [Harbor watch regression](../tests/playability-smoke.py) exercised keyboard-only and controller-only menus, pause, restart, a Unicode name, resize and controller loss while firing. The Linux run used Xvfb and virtual controllers. The browser used Chromium with software WebGL at device scale 2. Physical devices remain under PLAY-10.
+- **WORLD-08.** The [three visibility probes](visibility.md) saw 0, 0 and 2 groups before a wall edit and 1, 2 and 3 afterwards. All three full-detail casters remained in the light draw list. Tests cover a narrow opening, transparent cells, negative coordinates, near clipping and evicted chunks.
+- **WORLD-09.** Both [Floodwall routes](world-budgets.md#software-results) passed resource and timing limits in strict mode after concurrent builds stopped. The 3,072 m run recorded 12,513 cell writes. Steady frames uploaded zero bytes. Recheck the timing under an isolated software renderer when changing streaming or GPU buffers.
+- **PLAY-09.** The [published Starfall build](https://cool-dog-128c.yeet.page/?view=2d) restored the exact docked flight state after a reload and resumed on Space. The [recorded win](https://cool-dog-128c.yeet.page/?view=3d&tick=1290) remained isolated from the live save.
+- **NET-07.** A [macOS run](https://github.com/TorstenDittmann/mantis/actions/runs/50108668485/job/154499426430) reported 7,136 unexpected bytes while the same revision passed on another macOS runner. A first-rejoin warmup on a dedicated worker passed three focused Linux runs, but the same 7,136 bytes appeared on [Linux in the full suite](https://github.com/TorstenDittmann/mantis/actions/runs/50109348510/job/154501810863). The [soak test](../tests/Mantis.Tests/NetworkSoakTests.cs) now runs in isolation with a full 180,000-tick warmup and an equally long measured run. Two full Linux suites each passed all 311 tests and recorded zero steady-state allocations. The zero-allocation assertion is unchanged.
+- **NET-06.** The optional [TLS transport](transport.md) runs independently of the browser and game assemblies. No unauthorized or invalid request entered the authority queue during the loopback test. Four accepted commands scored four points. Verify deployment, certificate rotation and reconnection under realistic network conditions before closing NET-06.
+- **REL-07.** [Rebuild checks](reproducibility.md) on revision [981c81a](https://github.com/TorstenDittmann/mantis/commit/981c81a8a9befdd28fc8d1e8923c9539eda58eea) found the same 112 uncompressed files in two isolated packages. Only ZIP timestamps differed. This SDK also removes the platform-specific benchmark executable from the tool package. The [dev.5 rebuild](https://github.com/TorstenDittmann/mantis/commit/000dd571868d8617f23a1016f484046f12c9e248) reproduced all 120 files with only ZIP timestamp differences. Repeat from a candidate tag before qualification.
+- **DEV-09.** Five measured trials on that revision gave medians of 36.13 s for a new game build and replay, 11.29 s with no changes, 22.62 s after a C# edit and 437 ms for late inspection. The shared worker exceeded the variability limit for cached asset preparation. Keep these observations out of fixed-runner baseline comparisons.
 
 ## High-end 3D roadmap
 

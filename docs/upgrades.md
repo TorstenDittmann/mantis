@@ -9,7 +9,7 @@ Stop local MCP servers and players using the project. Save your edits in version
 ```sh
 unset MANTIS_ROOT
 ./tools/mantis run --project Tidepool --seed 17 --verify --expect-complete --save before.json
-dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-dev.4
+dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-dev.5
 ./tools/mantis check --project Tidepool
 ./tools/mantis run --project Tidepool --seed 17 --verify --expect-complete --save after.json
 ./tools/mantis compare before.json after.json

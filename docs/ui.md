@@ -2,6 +2,8 @@
 
 Use [Hud](../src/Mantis.Rendering/Hud.cs) to draw text, gauges and panels over either a 2D or 3D scene. SDL and WebGL render the same geometry. Headless runs can navigate a [Menu](../src/Mantis.Rendering/Menu.cs) without drawing anything.
 
+For an editable name field and a pause menu, see [live play and text input](playability.md). It covers keyboard, controller, scaled windows and the boundary between gameplay and host shortcuts.
+
 ## Draw a HUD
 
 Keep a HUD instance in the view and call this helper from `Draw` after building the scene. The example uses `Mantis.Rendering` and `System.Numerics`.

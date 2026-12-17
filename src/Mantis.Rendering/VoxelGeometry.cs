@@ -7,7 +7,7 @@ namespace Mantis.Rendering;
 /// Lazily mesh solid cells into exposed, same-material rectangles. Meshes and instance arrays
 /// retain their identities across frames until a change to the chunk or its shared faces.
 /// </summary>
-public sealed class VoxelGeometry : IDisposable
+public sealed partial class VoxelGeometry : IDisposable
 {
     private readonly VoxelWorld _world;
     private readonly Func<byte, Vector4> _color;

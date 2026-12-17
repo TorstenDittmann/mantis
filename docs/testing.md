@@ -20,8 +20,10 @@ Run the following from a Release build. The historical projects compile in tempo
 ```sh
 python3 tests/compatibility-smoke.py
 python3 tests/relay-smoke.py
+python3 tests/secure-relay-smoke.py
 python3 tests/game-loop-smoke.py
 python3 -B tests/iteration-budget.py
+python3 -B tests/reproducibility.py
 ```
 
 Read the [compatibility contracts](compatibility.md), [authority and prediction guide](network.md) and [Starfall replay instructions](../samples/Starfall). The [physics suite](physics.md) also runs against the .NET desktop runtimes in the unit test matrix.
@@ -75,6 +77,8 @@ python3 tests/crossing-smoke.py artifacts/crossing
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Outpost --out artifacts/outpost
 python3 tools/stage-web.py artifacts/outpost artifacts/outpost-site
 python3 tests/command-web-smoke.py artifacts/outpost-site
+node tests/gpu-timer.mjs  # Node 24
+python3 tests/playability-smoke.py  # Linux with Xvfb, xauth and xrdb
 python3 tests/profile-smoke.py
 python3 tests/geometry-smoke.py
 python3 tests/pelagic-smoke.py
@@ -133,6 +137,8 @@ A shared Linux VM running Lavapipe produced the following sample observations at
 | 2 | 13 / 25 | 6,875 | 53,040 B | 114 MiB |
 | 4 | 23 / 81 | 21,521 | 53,040 B | 128 MiB |
 | 8 | 23 / 289 | 75,794 | 53,040 B | 138 MiB |
+
+For projects, see [render profiling](render-profiling.md) for named presets, native pass means and browser timer availability. The [world benchmark](world-budgets.md) tracks streaming and repeated edits separately.
 
 The hardware targets remain provisional. For native 1080p, check p95 at 8.33 ms and p99 at 16.67 ms. Use a physical GPU and record the adapter, driver and power settings. Track browser load times and frame pacing separately from desktop timings. The web exporter reports output bytes and publish time. The browser marks `mantis-ready` and the browser smoke test reports decoded resource bytes and elapsed time to readiness.
 
