@@ -2,9 +2,11 @@
 
 [Roadmap](roadmap.md) · [Handoff](progress.md) · [Project guide](projects.md) · [MCP guide](agents.md)
 
-**0.4.0-beta.1 developer kit.** Build a C# game outside the engine checkout, debug it on a CPU and export a playable WebGL 2 review. Start with the [kit guide](beta-start.md) or [build the kit](maintainers.md#developer-beta). Linux x64 with .NET 10 is the primary target. Read the [platform limits](beta-compatibility.md) before testing other systems.
+**0.4.0-beta.2 developer kit.** Build a C# game outside the engine checkout, debug it on a CPU and export a playable WebGL 2 review. Start with the [kit guide](beta-start.md) or [build the kit](maintainers.md#developer-beta). Linux x64 with .NET 10 is the primary target. Read the [platform limits](beta-compatibility.md) before testing other systems.
 
 ## Acceptance checklist
+
+The results below are for the [beta.1 trial](beta-record.md). Beta.2 carries the annotated-tag publication fix. Check the matching release for the download and SHA-256.
 
 - [x] **BETA-01 · Install and identify the SDK.** The [kit builder](../tools/beta_kit.py) bundles the tool, checksum inventory, MIT license, notices and MCP setup. The [installation regression](../tests/sdk-smoke.py) uses an empty tool cache. The CLI and MCP handshake both returned 0.4.0-beta.1. Two clean builds differed only in ZIP dates and matched after normalization.
 - [x] **BETA-02 · Diagnose setup without running game code.** [Doctor](projects.md#check-setup) inspects host files, .NET selection and project presence. [Tests](../tests/sdk-smoke.py) cover a healthy CPU-only machine, a missing SDK on PATH, an absent project and a stale MANTIS_ROOT through CLI and MCP. Reports omit paths.
