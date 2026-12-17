@@ -6,6 +6,10 @@ using Xunit;
 
 namespace Mantis.Tests;
 
+[CollectionDefinition(nameof(MeshColliderTests), DisableParallelization = true)]
+public sealed class MeshColliderAllocationCollection { }
+
+[Collection(nameof(MeshColliderTests))]
 public sealed class MeshColliderTests
 {
     private static Vertex VertexAt(Vector3 position) => new(position, default, default, default);
@@ -117,13 +121,21 @@ public sealed class MeshColliderTests
             Assert.Equal(hit.Position, inside.Position);
             Assert.Equal(normal, inside.Normal);
         }
+        // Warm the diagonal traversal itself, including both children and shared-edge ties.
+        Assert.Equal(1000, CastBatch(collider));
         long before = GC.GetAllocatedBytesForCurrentThread();
-        int hits = 0;
-        for (int i = 0; i < 1_000; i++)
-            if (collider.Raycast(Vector3.One, -Vector3.One, 10, out _)) hits++;
+        int hits = CastBatch(collider);
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         Assert.Equal(1000, hits);
         Assert.Equal(0, bytes);
+
+        static int CastBatch(MeshCollider shape)
+        {
+            int hits = 0;
+            for (int i = 0; i < 1_000; i++)
+                if (shape.Raycast(Vector3.One, -Vector3.One, 10, out _)) hits++;
+            return hits;
+        }
     }
 
     [Fact]
