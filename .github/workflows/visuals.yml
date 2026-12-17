@@ -69,6 +69,17 @@ jobs:
           test -s artifacts/native-frame.png
           test -s artifacts/standalone-desktop/licenses/DOTNET.txt
           test -s artifacts/standalone-desktop/licenses/SDL.txt
+      - name: Compare two captures from the standalone player on software Vulkan
+        run: |
+          python -B tests/hardware-reference.py
+          for id in a b; do
+            python -B tools/hardware_reference.py capture artifacts/standalone-desktop/Desktop \
+              --revision "$(git rev-parse HEAD)" --os "$(uname -smr)" \
+              --driver-version "$(dpkg-query -W mesa-vulkan-drivers)" \
+              --quality review --width 640 --height 360 --tick 121 --frames 1 --out "artifacts/ref-$id"
+          done
+          python -B tools/hardware_reference.py compare artifacts/ref-a artifacts/ref-b \
+            --diagnostic 0 0 0 0 --out artifacts/ref-diff
 
   arcade:
     runs-on: ubuntu-24.04

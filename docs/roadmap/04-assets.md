@@ -17,7 +17,7 @@
 
 ## Compare a capture
 
-Use [render profiles](../render-profiling.md) to pin the preset and report actual samples and shadow resolution. Keep software verification separate from reviewed hardware captures. For ART-08, record adapter, OS, driver, output size, tick, gameplay state, exposure and an explicit tolerance alongside each reference.
+Collect [desktop reference bundles](../hardware-references.md) with a device record, tolerance and review hash. Use [render profiles](../render-profiling.md) to pin the preset and report actual samples and shadow resolution. Keep software verification separate from reviewed hardware captures. For ART-08, record adapter, OS, driver, output size, tick, gameplay state, exposure and an explicit tolerance alongside each reference.
 
 ## What to preserve
 
