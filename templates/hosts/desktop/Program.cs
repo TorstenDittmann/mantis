@@ -166,6 +166,7 @@ try
             start = tick, last = tick + (count - 1) * stride, stride, frames = count, litFrames,
             ticksPerSecond = ProjectGame.TicksPerSecond, driver = host.Driver, quality = Settings(),
             worldFormat = host.WorldFormat, hdrStatus = host.HdrStatus, hdrReason = host.HdrReason,
+            localShadowFaces = host.LocalShadowFaces,
             stages = Stages(), targetCount = host.TargetCount, targetReleases = host.TargetReleases
         });
         File.WriteAllText(Path.Combine(path!, "sequence.json"), receipt + Environment.NewLine);
@@ -181,6 +182,7 @@ try
         build = game.Build, runId, followingReplay = follow, driver = host.Driver,
         stages = Stages(), targetCount = host.TargetCount, targetReleases = host.TargetReleases,
         worldFormat = host.WorldFormat, hdrStatus = host.HdrStatus, hdrReason = host.HdrReason,
+        localShadowFaces = host.LocalShadowFaces,
         rendererBuild = typeof(SdlHost).Module.ModuleVersionId, quality = Settings(), measurements,
         audio = audio == null ? null : new { driver = audio.Driver, muted = audio.Muted, clipsQueued = audio.ClipsQueued }
     });
@@ -340,6 +342,7 @@ try
             geometryBytes = host.GeometryBytes, drawCalls = host.DrawCalls, triangles = host.Triangles,
             textures = new { atlasBytes = host.AtlasBytes, targetBytes = host.TargetBytes, targetCount = host.TargetCount },
             worldFormat = host.WorldFormat, hdrStatus = host.HdrStatus, hdrReason = host.HdrReason,
+            localShadowFaces = host.LocalShadowFaces,
             stages = Stages(), gpuStatus = "unavailable",
             passes = new
             {

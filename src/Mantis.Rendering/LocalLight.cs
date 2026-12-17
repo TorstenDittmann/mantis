@@ -1,0 +1,95 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+
+namespace Mantis.Rendering;
+
+/// <summary>A finite point or spot source for PBR surfaces. Intensity is linear RGB at unit distance.</summary>
+public readonly record struct LocalLight
+{
+    public const int Limit = 4;
+    public Vector3 Position { get; init; }
+    public Vector3 Intensity { get; init; }
+    public float Range { get; init; }
+    public bool Shadows { get; init; }
+    public bool IsSpot { get; private init; }
+    public Vector3 Direction { get; init; }
+    public float InnerAngle { get; init; }
+    public float OuterAngle { get; init; }
+
+    public static LocalLight Point(Vector3 position, Vector3 intensity, float range, bool shadows = false) =>
+        new() { Position = position, Intensity = intensity, Range = range, Shadows = shadows };
+
+    /// <summary>Cone half angles in radians, measured from the light's outward direction.</summary>
+    public static LocalLight Spot(Vector3 position, Vector3 intensity, float range,
+        Vector3 direction, float innerAngle, float outerAngle, bool shadows = false) =>
+        Point(position, intensity, range, shadows) with
+        {
+            IsSpot = true, Direction = direction, InnerAngle = innerAngle, OuterAngle = outerAngle
+        };
+
+    internal bool Casts => Shadows && Intensity != Vector3.Zero;
+
+    internal void Validate()
+    {
+        if (!float.IsFinite(Position.LengthSquared()) || !float.IsFinite(Intensity.LengthSquared()) ||
+            Intensity.X < 0 || Intensity.Y < 0 || Intensity.Z < 0)
+            throw new ArgumentException("Expected a finite local light position and nonnegative RGB intensity.");
+        if (!float.IsFinite(Range) || Range < .01f)
+            throw new ArgumentOutOfRangeException(nameof(Range), "Expected a finite light range of at least 0.01.");
+        if (!IsSpot) return;
+        if (!float.IsFinite(Direction.LengthSquared()) || Direction.LengthSquared() < 1e-8f)
+            throw new ArgumentException("Expected a finite nonzero spot direction.");
+        if (!(0 <= InnerAngle && InnerAngle < OuterAngle && OuterAngle < MathF.PI / 2 &&
+            MathF.Cos(InnerAngle) > MathF.Cos(OuterAngle)))
+            throw new ArgumentException("Expected distinct spot cones with 0 <= inner < outer < pi/2 radians.");
+    }
+}
+
+/// <summary>Reusable uniform data shared by native and browser hosts. Update after validating a scene.</summary>
+public sealed class LocalLightBuffer
+{
+    public const int Columns = 6;
+    public const int Rows = LocalLight.Limit;
+    private const int MatrixOffset = 4 * (1 + 4 * Rows);
+    // The std140 layout in lit.frag has one header, four vec4s per light, then six matrices per light.
+    public float[] Data { get; } = new float[MatrixOffset + Columns * Rows * 16];
+    public int[] Tiles { get; } = new int[Columns * Rows];
+    public int ShadowFaces { get; private set; }
+
+    public Matrix4x4 Matrix(int tile) => MemoryMarshal.Cast<float, Matrix4x4>(Data.AsSpan(MatrixOffset))[tile];
+
+    public void Update(Scene scene)
+    {
+        var lights = scene.LocalLights;
+        ShadowFaces = 0;
+        Data[0] = lights.Length;
+        var fields = MemoryMarshal.Cast<float, Vector4>(Data.AsSpan(4, MatrixOffset - 4));
+        var matrices = MemoryMarshal.Cast<float, Matrix4x4>(Data.AsSpan(MatrixOffset));
+        for (int i = 0; i < lights.Length; i++)
+        {
+            ref readonly var light = ref lights[i];
+            var axis = light.IsSpot ? Vector3.Normalize(light.Direction) : Vector3.Zero;
+            fields[4 * i] = new(light.Position, light.Range);
+            fields[4 * i + 1] = new(light.Intensity, light.IsSpot ? 1 : 0);
+            fields[4 * i + 2] = new(axis, light.IsSpot ? MathF.Cos(light.OuterAngle) : 0);
+            fields[4 * i + 3] = new(light.IsSpot ? MathF.Cos(light.InnerAngle) : 0, light.Casts ? 1 : 0, 0, 0);
+            if (!light.Casts) continue;
+
+            float fov = light.IsSpot ? light.OuterAngle * 2 : MathF.PI / 2;
+            var projection = Matrix4x4.CreatePerspectiveFieldOfView(fov, 1, MathF.Min(.02f, light.Range * .005f), light.Range);
+            for (int face = 0; face < (light.IsSpot ? 1 : Columns); face++)
+            {
+                var forward = light.IsSpot ? axis : face switch
+                {
+                    0 => Vector3.UnitX, 1 => -Vector3.UnitX,
+                    2 => Vector3.UnitY, 3 => -Vector3.UnitY,
+                    4 => Vector3.UnitZ, _ => -Vector3.UnitZ
+                };
+                var up = MathF.Abs(forward.Y) > .99f ? Vector3.UnitZ : Vector3.UnitY;
+                int tile = i * Columns + face;
+                Tiles[ShadowFaces++] = tile;
+                matrices[tile] = Matrix4x4.CreateLookTo(light.Position, forward, up) * projection;
+            }
+        }
+    }
+}

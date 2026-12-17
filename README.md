@@ -8,6 +8,14 @@ A C# game engine for developers and coding agents. Run a game on a CPU, inspect 
 
 The 32-second film runs automatically. Follow a courier over a bridge and through a crumbling barricade. The same simulation runs headlessly, with native SDL graphics or in a WebGL 2 browser. Inspect the [vault](https://brilliant-fire-b35b.yeet.page/?tick=450) or the [wall impact](https://brilliant-fire-b35b.yeet.page/?tick=785) at a fixed tick.
 
+## Follow a swinging lantern
+
+[![A brass lantern above an iron railing casts a moving shadow across the courtyard](docs/lamplighter.jpg)](https://fresh-star-6209.yeet.page/)
+
+[Watch Lamplighter](https://fresh-star-6209.yeet.page/) · [Amber light](https://fresh-star-6209.yeet.page/?tick=240) · [Blue light](https://fresh-star-6209.yeet.page/?tick=480) · [Moonlight](https://fresh-star-6209.yeet.page/?tick=720) · [Source](samples/Lamplighter)
+
+A lantern swings on a chain above a fountain. Look for the shadow of the ironwork moving across the paving as the point light passes. A spotlight lights the blue door. The [local lighting guide](docs/local-lights.md) explains how to inspect each source and its shadow cost.
+
 ## Walk through Clerestory
 
 [![A stained-glass rose window above an illuminated manuscript in a vaulted library](docs/clerestory.jpg)](https://stupid-cloud-0bf1.yeet.page/)

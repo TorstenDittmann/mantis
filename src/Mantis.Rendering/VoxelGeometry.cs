@@ -77,7 +77,7 @@ public sealed partial class VoxelGeometry : IDisposable
             var min = Origin(chunk);
             var max = min + size;
             var passes = Geometry.Visible(min, max, scene.ViewProjection) ? RenderPass.Color : RenderPass.None;
-            if (scene.Lighting is Lighting light && Geometry.Visible(min, max, light.LightViewProjection))
+            if (scene.VisibleToLight(min, max))
                 passes |= RenderPass.Shadow;
             if (passes != RenderPass.None && Get(chunk) is Batch batch)
                 scene.Batches.Add(batch with { Passes = passes });

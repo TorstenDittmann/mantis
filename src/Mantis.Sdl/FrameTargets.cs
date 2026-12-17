@@ -14,6 +14,26 @@ public sealed partial class SdlHost
     public string HdrStatus { get; private set; } = "off";
     public string? HdrReason { get; private set; }
 
+    private readonly LocalLightBuffer _localLights = new();
+    private nint _localAtlas;
+    private int TileSize => ShadowSize / 8;
+    /// <summary>Point lights use six shadow faces, spotlights one, disabled sources none.</summary>
+    public int LocalShadowFaces => _localLights.ShadowFaces;
+
+    private void PrepareLocalShadows()
+    {
+        if (LocalShadowFaces == 0)
+        {
+            ReleaseTarget(_localAtlas);
+            _localAtlas = 0;
+        }
+        else if (_localAtlas == 0)
+        {
+            _localAtlas = Target(TileSize * LocalLightBuffer.Columns, TileSize * LocalLightBuffer.Rows,
+                Depth, GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler);
+        }
+    }
+
     private nint _postColor, _postPipeline, _alphaPipeline, _litAlphaPipeline;
 
     /// <summary>Live render attachments owned by the host, excluding the atlas and swapchain.</summary>
@@ -33,7 +53,8 @@ public sealed partial class SdlHost
             long colorBytes = _worldFormat == FloatColor ? 8 : 4;
             long bytesPerPixel = (_color != 0 ? 4 : 0) + (_depth != 0 ? 4 : 0) + (_postColor != 0 ? colorBytes : 0)
                 + (_multisampleColor != 0 ? LitSamples * colorBytes : 0) + (_multisampleDepth != 0 ? LitSamples * 4 : 0);
-            return pixels * bytesPerPixel + (_shadowMap != 0 ? 4L * ShadowSize * ShadowSize : 0);
+            return pixels * bytesPerPixel + (_shadowMap != 0 ? 4L * ShadowSize * ShadowSize : 0)
+                + (_localAtlas != 0 ? 4L * TileSize * TileSize * LocalLightBuffer.Columns * LocalLightBuffer.Rows : 0);
         }
     }
 
@@ -65,6 +86,8 @@ public sealed partial class SdlHost
     {
         ReleaseLitColor();
         if (_shadowPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _shadowPipeline);
+        ReleaseTarget(_localAtlas);
+        _localAtlas = 0;
         ReleaseTarget(_shadowMap);
         _shadowPipeline = _shadowMap = 0;
     }
@@ -139,7 +162,7 @@ public sealed partial class SdlHost
                     2 => GPUSampleCount.SampleCount2,
                     _ => GPUSampleCount.SampleCount1
                 };
-                _litAlphaPipeline = CreatePipeline("lit", 2, samples: samples, transparent: true);
+                _litAlphaPipeline = CreatePipeline("lit", 3, samples: samples, transparent: true);
             }
             if (!lit && _alphaPipeline == 0)
                 _alphaPipeline = CreatePipeline("scene", 1, transparent: true);

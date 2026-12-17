@@ -16,6 +16,7 @@ internal sealed partial class WebRenderer
     private readonly List<ulong> _vertexRevisions = [];
     private readonly Slots<uint[]> _indices = new();
     private readonly Slots<Instance[]> _instances = new();
+    private readonly LocalLightBuffer _localLights = new();
     private int[] _draws = [];
     private PbrUniforms[] _pbr = [];
     private Atlas? _texture;
@@ -33,6 +34,7 @@ internal sealed partial class WebRenderer
     {
         if (_profiling) BeginSubmission();
         var plan = RenderGraph.ForScene(scene);
+        _localLights.Update(scene);
         if (_texture != scene.Texture)
         {
             var atlas = scene.Texture;
@@ -122,8 +124,11 @@ internal sealed partial class WebRenderer
         float exposure = scene.HdrExposure is { } stops ? MathF.Pow(2, stops) : 0;
         fixed (int* draws = _draws)
         fixed (PbrUniforms* pbr = materials)
+        fixed (float* local = _localLights.Data)
+        fixed (int* tiles = _localLights.Tiles)
             Submit((int)&vp, (int)&clear, (int)draws, count, scene.Lighting.HasValue ? (int)&lighting : 0,
-                plan.PackedStages, plan.Has(FrameStage.PostProcess) ? (int)&tint : 0, (int)pbr, exposure);
+                plan.PackedStages, plan.Has(FrameStage.PostProcess) ? (int)&tint : 0, (int)pbr, exposure,
+                scene.LocalLights.Length == 0 ? 0 : (int)local, (int)tiles, _localLights.ShadowFaces);
 
         _vertices.EndFrame();
         _indices.EndFrame();
@@ -194,5 +199,5 @@ internal sealed partial class WebRenderer
 
     [JSImport("submit", "renderer")]
     private static partial void Submit(int viewProjection, int clear, int draws, int count,
-        int lighting, int stages, int tint, int materials, float exposure);
+        int lighting, int stages, int tint, int materials, float exposure, int local, int tiles, int localShadowFaces);
 }

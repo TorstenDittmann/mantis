@@ -108,10 +108,18 @@ precision highp sampler2D;
 #define VARY(n)
 uniform sampler2D atlas;
 uniform sampler2D shadowMap;
+uniform sampler2D localShadowMap;
+uniform vec4 localLights[17];
+uniform mat4 localMatrices[24];
 #else
 #define VARY(n) layout(location=n)
 layout(set=2, binding=0) uniform sampler2D atlas;
 layout(set=2, binding=1) uniform sampler2D shadowMap;
+layout(set=2, binding=2) uniform sampler2D localShadowMap;
+layout(set=3, binding=0, std140) uniform LocalLighting {
+    vec4 localLights[17];
+    mat4 localMatrices[24];
+};
 #endif
 VARY(0) in vec4 albedo;
 VARY(1) in vec2 coord;
@@ -198,6 +206,50 @@ vec3 unitOr(vec3 v, vec3 fallback) {
     return length2 > 1e-20 ? v * inversesqrt(length2) : fallback;
 }
 
+// Each light owns one atlas row. Point lights use +X, -X, +Y, -Y, +Z, -Z.
+int pointFace(vec3 ray) {
+    vec3 a = abs(ray);
+    if (a.x >= a.y && a.x >= a.z) return ray.x >= 0. ? 0 : 1;
+    if (a.y >= a.z) return ray.y >= 0. ? 2 : 3;
+    return ray.z >= 0. ? 4 : 5;
+}
+
+float localVisibility(int slot, bool spot, vec3 position, vec3 l, float distanceToLight, float outerCos) {
+    vec2 size = vec2(textureSize(localShadowMap, 0));
+    vec2 tile = size / vec2(6., 4.);
+    // Bias in world units proportional to a projected texel. A constant depth
+    // offset can detach shadows far from the light under perspective projection.
+    float footprint = 2. * distanceToLight / tile.x;
+    if (spot) footprint *= min(1., sqrt(max(0., 1. - outerCos * outerCos)) / max(.001, outerCos));
+    vec3 normal = unitOr(surfaceNormal, vec3(0., 1., 0.));
+    float nl = dot(normal, l);
+    if (nl < 0.) normal = -normal;
+    vec3 receiver = world + footprint * (normal * sqrt(max(0., 1. - nl * nl)) + .125 * l);
+    int face = spot ? 0 : pointFace(receiver - position);
+    vec4 clip = localMatrices[6 * slot + face] * vec4(receiver, 1.);
+    if (clip.w <= 0.) return 1.;
+    vec3 p = clip.xyz / clip.w;
+    if (p.z < 0. || p.z > 1. || any(greaterThan(abs(p.xy), vec2(1.00001)))) return 1.;
+    vec2 uv = .5 * p.xy + .5;
+#ifndef WEB
+    uv.y = 1. - uv.y;
+#endif
+    // Bilinear PCF on four nearest depth taps. Clamp each tap to this face
+    // before adding the tile origin so adjacent lights cannot leak across edges.
+    vec2 texel = uv * tile - .5;
+    vec2 first = floor(texel) + .5;
+    vec2 origin = tile * vec2(float(face), float(slot));
+    vec2 lo = (origin + clamp(first, vec2(.5), tile - .5)) / size;
+    vec2 hi = (origin + clamp(first + 1., vec2(.5), tile - .5)) / size;
+    vec2 f = fract(texel);
+    float z = p.z - .0000005;
+    float a = step(z, textureLod(localShadowMap, lo, 0.).r);
+    float b = step(z, textureLod(localShadowMap, vec2(hi.x, lo.y), 0.).r);
+    float c = step(z, textureLod(localShadowMap, vec2(lo.x, hi.y), 0.).r);
+    float d = step(z, textureLod(localShadowMap, hi, 0.).r);
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
 vec3 mappedNormal(vec3 n, vec3 sampleRGB) {
     vec3 dx = dFdx(world), dy = dFdy(world);
     vec2 uvX = dFdx(coord), uvY = dFdy(coord);
@@ -262,6 +314,33 @@ vec4 physicalColor() {
     vec3 v = unitOr(camera.xyz - world, n);
     vec3 l = unitOr(sun.xyz, vec3(0.));
     vec3 direct = directBrdf(base.rgb, metallic, roughness, n, v, l) * visibility(shadowCoord);
+    int count = clamp(int(localLights[0].x), 0, 4);
+    for (int i = 0; i < count; i++) {
+        int offset = 1 + 4 * i;
+        vec4 source = localLights[offset];
+        vec4 intensity = localLights[offset + 1];
+        if (!any(greaterThan(intensity.rgb, vec3(0.)))) continue;
+        vec3 delta = source.xyz - world;
+        float d2 = dot(delta, delta), r2 = source.w * source.w;
+        if (d2 <= 1e-20 || d2 >= r2) continue;
+        vec3 toward = delta * inversesqrt(d2);
+        if (dot(n, toward) <= 0.) continue;
+        float ratio = d2 / r2;
+        float cutoff = max(0., 1. - ratio * ratio);
+        float attenuation = cutoff * cutoff / max(d2, .0001);
+        bool spot = intensity.w > .5;
+        vec4 cone = localLights[offset + 2];
+        vec4 settings = localLights[offset + 3];
+        if (spot) {
+            float angle = dot(cone.xyz, -toward);
+            if (angle <= cone.w) continue;
+            if (settings.x > cone.w) attenuation *= smoothstep(cone.w, settings.x, angle);
+        }
+        if (settings.y > .5) attenuation *= localVisibility(i, spot, source.xyz, toward, sqrt(d2), cone.w);
+        // directBrdf includes the sun's pi radiance. Local intensity is in linear units.
+        direct += directBrdf(base.rgb, metallic, roughness, n, v, toward)
+                  * intensity.rgb * (attenuation / 3.141592653589793);
+    }
     vec3 ambient = .12 * base.rgb * (1. - metallic) * ao;
     vec3 radiance = (direct + ambient + emission) * sun.w;
     // Keep highlights in linear light through the FP16 world pass. Post handles display encoding.

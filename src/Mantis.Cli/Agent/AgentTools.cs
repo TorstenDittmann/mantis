@@ -44,7 +44,7 @@ internal sealed class AgentTools
                 ["height"] = new("integer", "Image height in pixels, 180 to 4096.")
             });
             _tools["export_desktop"] = new("Publish a self-contained game for this desktop platform.", new());
-            _tools["check"] = new("Validate assets and both camera views. Return the initial render graph, HDR exposure, PBR material factors and atlas regions, object IDs and replay length.", new());
+            _tools["check"] = new("Validate assets and both camera views. Return the initial render graph, HDR exposure, local lights, PBR material factors and atlas regions, object IDs and replay length.", new());
             _tools["prepare"] = new("Pack the selected project's Art/prepare.json into Assets. Refuses edits to hand-authored files.", new()
             {
                 ["check"] = new("boolean", "Check for stale prepared assets without writing. Returns an error for stale outputs.")

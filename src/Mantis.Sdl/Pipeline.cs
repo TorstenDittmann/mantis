@@ -44,7 +44,7 @@ public sealed partial class SdlHost
             if (TryMultisample(GPUSampleCount.SampleCount4)) return;
             if (TryMultisample(GPUSampleCount.SampleCount2)) return;
         }
-        _litPipeline = CreatePipeline("lit", 2);
+        _litPipeline = CreatePipeline("lit", 3);
     }
 
     private bool TryMultisample(GPUSampleCount samples)
@@ -55,7 +55,7 @@ public sealed partial class SdlHost
         {
             _multisampleColor = Target(Width, Height, _worldFormat, GPUTextureUsageFlags.ColorTarget, samples);
             _multisampleDepth = Target(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget, samples);
-            _litPipeline = CreatePipeline("lit", 2, samples: samples);
+            _litPipeline = CreatePipeline("lit", 3, samples: samples);
             LitSamples = samples == GPUSampleCount.SampleCount4 ? 4 : 2;
             return true;
         }
@@ -151,7 +151,7 @@ public sealed partial class SdlHost
         {
             Stage = stage,
             Format = metal ? GPUShaderFormat.MSL : GPUShaderFormat.SPIRV,
-            NumUniformBuffers = stage == GPUShaderStage.Vertex ? 1u : 0,
+            NumUniformBuffers = stage == GPUShaderStage.Vertex || name == "lit.frag" ? 1u : 0,
             NumSamplers = samplers
         };
         return Require(CreateGPUShader(_device, info, code, metal ? "main0" : "main"));

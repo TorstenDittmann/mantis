@@ -72,7 +72,7 @@ class View(NamedTuple):
     extensions: list[str]
 
 
-def browser_views(url, title, frames, stages):
+def browser_views(url, title, frames, stages, ticks=None):
     errors, wasm = [], []
 
     def response(r):
@@ -119,14 +119,14 @@ def browser_views(url, title, frames, stages):
                 return View(image, profile, extensions)
             assert snapshot['tick'] == shown
 
-        start, middle = visit(0), visit((len(frames) - 1) // 2)
+        views = tuple(visit(tick) for tick in ticks or (0, (len(frames) - 1) // 2))
         visit()
         assert not errors, errors
         browser.close()
-        return start, middle
+        return views
 
 
-def exercise(title, period, stages):
+def exercise(title, period, stages, ticks=None):
     if not __debug__:
         raise SystemExit('Run without Python optimization to enable assertions.')
     parser = argparse.ArgumentParser(description=f'Compare {title} CPU replay and render graph to a WebGL export.')
@@ -136,5 +136,5 @@ def exercise(title, period, stages):
     args = parser.parse_args()
     with site(args.folder, args.url) as base:
         info, frames = cpu_reference(title, period, stages)
-        start, middle = browser_views(base, title, frames, stages)
-    return info, frames, start, middle
+        views = browser_views(base, title, frames, stages, ticks)
+    return info, frames, *views

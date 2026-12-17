@@ -4,7 +4,7 @@
 
 **Goal.** A material authored once looks convincing in sunlight, rain and a dim interior. A player can move continuously between those conditions without distracting flicker, missing shadows or stalls.
 
-The current [scene](../../src/Mantis.Rendering/Scene.cs) uses one atlas. The [lighting model](../../src/Mantis.Rendering/Lighting.cs) exposes a sun and a flash. The [lit shader](../../src/Mantis.Sdl/Shaders/lit.frag) handles specific surfaces such as wet streets. Keep existing games working as the new path grows. Use `ART-07` and `ART-08` for timing and reference captures.
+The current [scene](../../src/Mantis.Rendering/Scene.cs) uses one atlas. The [lighting model](../../src/Mantis.Rendering/Lighting.cs) exposes a sun and a flash. [Local lights](../local-lights.md) add point and spot sources for PBR meshes. The [lit shader](../../src/Mantis.Sdl/Shaders/lit.frag) handles specific surfaces such as wet streets. Keep existing games working as the new path grows. Use `ART-07` and `ART-08` for timing and reference captures.
 
 ## First playable courtyard
 
@@ -13,7 +13,7 @@ Start with a small set of reference objects and a single camera path. Develop th
 - [x] `GFX-01` Describe passes and their resource dependencies in a render graph. Trace the shadow, opaque, transparent, post-processing and HUD passes. Catch missing inputs and cycles, and verify that resizing or disabling a pass releases unused targets. [Render graph](../render-graph.md), [scheduler tests](../../tests/Mantis.Tests/RenderGraphTests.cs) and [SDL and WebGL pixel and lifetime checks](../../tests/framegraph-smoke.py)
 - [x] `GFX-02` Render physically based materials with base color, metallic, roughness, tangent-space normals, ambient occlusion and emission. Capture a grid of metals, stone and wood under two light directions and compare with a trusted reference. [Material API and reference](../materials.md#verify-the-shader), [per-pixel comparison](../../tests/pbr-smoke.py) and [Foundry](../../samples/Foundry)
 - [x] `GFX-03` Decode color textures from sRGB, keep data maps linear and light into a floating-point HDR target. Verify exposure, tone mapping, color grading and output conversion with a gray ramp, bright windows, dark interiors and an unchanged HUD. [Color pipeline](../hdr.md), [cross-host comparison](../../tests/hdr-smoke.py) and [Clerestory](../../samples/Clerestory)
-- [ ] `GFX-04` Place independently colored point and spot lights alongside the sun. Switch individual courtyard lanterns on and off, move a shadow caster between them and verify direct light, attenuation and shadow coverage.
+- [x] `GFX-04` Place independently colored point and spot lights alongside the sun. Switch individual courtyard lanterns on and off, move a shadow caster between them and verify direct light, attenuation and shadow coverage. [Light API](../local-lights.md), [cross-host pixel checks](../../tests/local-lights-smoke.py), [caster selection tests](../../tests/Mantis.Tests/LocalLightTests.cs) and [Lamplighter](../../samples/Lamplighter)
 - [ ] `GFX-05` Use HDR environments for diffuse and roughness-dependent specular image-based lighting. Rotate the environment around a chrome ball and a matte statue. Verify that highlights move and rough surfaces blur reflections.
 
 ## Materials, lighting and shadows
