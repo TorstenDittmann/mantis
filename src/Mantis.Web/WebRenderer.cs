@@ -75,7 +75,7 @@ internal sealed partial class WebRenderer
         foreach (var batch in scene.Batches)
         {
             var (mesh, instances) = batch;
-            if (batch.Passes == RenderPass.None || instances.Length == 0 || mesh.Indices.Length == 0) continue;
+            if (instances.Length == 0 || mesh.Indices.Length == 0) continue;
             _vertices.Keep(mesh.Vertices);
             _indices.Keep(mesh.Indices);
             _instances.Keep(instances);
@@ -98,7 +98,7 @@ internal sealed partial class WebRenderer
         foreach (var batch in scene.Batches)
         {
             var (mesh, instances) = batch;
-            if (batch.Passes == RenderPass.None || instances.Length == 0 || mesh.Indices.Length == 0)
+            if (instances.Length == 0 || mesh.Indices.Length == 0)
                 continue;
 
             // Poses can share one index buffer while independently changing their vertices.

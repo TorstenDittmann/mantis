@@ -71,7 +71,7 @@ public sealed partial class SdlHost
         foreach (var batch in scene.Batches)
         {
             var (mesh, instances) = batch;
-            if (batch.Passes == RenderPass.None || instances.Length == 0 || mesh.Indices.Length == 0)
+            if (instances.Length == 0 || mesh.Indices.Length == 0)
                 continue;
             Queue(mesh.Vertices, mesh.VertexRevision);
             Queue(mesh.Indices);
