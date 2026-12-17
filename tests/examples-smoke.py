@@ -70,4 +70,11 @@ with tempfile.TemporaryDirectory() as tmp:
     assert frames[0]["state"] == frames[-1]["state"] != frames[480]["state"]
     assert [(f["tick"], e["kind"]) for f in frames for e in f["events"]] == [
         (480, "approached"), (960, "returned")]
-    print("Verified harbor extraction, Crown boss fight, village crossing, Pelagic and Glasshouse loops.")
+    trace = Path(tmp) / "foundry.json"
+    end = run("Foundry", "--verify", "--expect-complete", "--save", trace)
+    assert end["verified"] and end["succeeded"] and end["tick"] == 720
+    frames = json.loads(trace.read_text())["frames"]
+    assert frames[0]["state"] == frames[-1]["state"] != frames[360]["state"]
+    assert [(f["tick"], e["kind"]) for f in frames for e in f["events"]] == [
+        (360, "reversed"), (720, "reversed")]
+    print("Verified harbor extraction, Crown boss fight, village crossing, Pelagic, Glasshouse and Foundry loops.")

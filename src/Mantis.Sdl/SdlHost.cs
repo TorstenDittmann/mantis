@@ -203,6 +203,7 @@ public sealed partial class SdlHost : IDisposable
         public Matrix4x4 Camera;
         public Lighting Lighting;
         public Vector4 Material;
+        public PbrUniforms Pbr;
     }
 
     private static void Push<T>(nint commands, in T value) where T : unmanaged
@@ -264,6 +265,7 @@ public sealed partial class SdlHost : IDisposable
             var uniforms = new LitUniforms { Camera = scene.ViewProjection, Lighting = scene.Lighting.GetValueOrDefault() };
             if (!lit) Push(commands, overlay ? Matrix4x4.Identity : uniforms.Camera);
             Surface? previous = null;
+            PbrMaterial? previousMaterial = null;
             Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[2];
             foreach (var batch in scene.Batches)
             {
@@ -273,11 +275,13 @@ public sealed partial class SdlHost : IDisposable
                     continue;
                 if (shadow && mesh.Surface is Surface.Water or Surface.Smoke or Surface.Sky)
                     continue;
-                if (lit && previous != mesh.Surface)
+                if (lit && (previous != mesh.Surface || previousMaterial != mesh.Material))
                 {
-                    uniforms.Material.X = (float)mesh.Surface;
+                    uniforms.Material.X = mesh.Material.HasValue ? PbrMaterial.ShaderId : (float)mesh.Surface;
+                    uniforms.Pbr = mesh.Material?.Uniforms ?? default;
                     Push(commands, uniforms);
                     previous = mesh.Surface;
+                    previousMaterial = mesh.Material;
                 }
                 bindings[0] = new() { Buffer = _buffers[mesh.Vertices].Handle };
                 bindings[1] = new() { Buffer = _buffers[instances].Handle };

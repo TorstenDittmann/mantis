@@ -24,8 +24,8 @@ public sealed class LodGroup
         if (full.Mesh == null || full.Instances is not { Length: > 0 } ||
             full.Mesh.Surface == Surface.Sky || (full.Passes & RenderPass.Overlay) != 0)
             throw new ArgumentException("Expected a world mesh and at least one instance.", nameof(full));
-        if (distant != null && distant.Surface != full.Mesh.Surface)
-            throw new ArgumentException("Detail levels must share a surface.", nameof(distant));
+        if (distant != null && (distant.Surface != full.Mesh.Surface || distant.Material != full.Mesh.Material))
+            throw new ArgumentException("Detail levels must share a surface and material.", nameof(distant));
         if (!float.IsFinite(switchDistance) || (distant == null ? switchDistance != 0 : switchDistance <= 0))
             throw new ArgumentOutOfRangeException(nameof(switchDistance));
         _full = full;

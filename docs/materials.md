@@ -1,0 +1,85 @@
+# Metallic-roughness materials
+
+[Foundry](../samples/Foundry) shows nine spheres under a moving sun. Each row uses one set of maps. Moving from left to right increases the roughness factor and broadens the highlights. The same C# material draws through SDL GPU and WebGL 2.
+
+## Start with constant factors
+
+Use a mesh with outward normals. The factors below describe copper in linear RGB. The new mesh shares the source arrays, so the renderer can reuse their GPU buffers. Put this setup in initialization code and reuse the scene.
+
+```csharp
+using System.Numerics;
+using Mantis.Rendering;
+
+var source = Geometry.Cube;
+var copper = new Mesh(source.Vertices, source.Indices)
+{
+    Material = new PbrMaterial(new(.96f, .59f, .43f, 1), Metallic: 1, Roughness: .34f)
+};
+var eye = new Vector3(2, 1, 3);
+var sun = Vector3.Normalize(new Vector3(-.45f, .72f, .88f));
+var scene = new Scene
+{
+    ViewProjection = new CameraPose(eye, Vector3.Zero, .8f).ViewProjection(16f / 9, .1f, 32),
+    Lighting = new Lighting(Lighting.DirectionalShadow(Vector3.Zero, sun, 8),
+        new(eye, 0), new(sun, 1), default, default)
+};
+scene.Add(copper, Matrix4x4.Identity, Vector4.One);
+```
+
+A material requires a lit world draw. Leave `Mesh.Surface` at its default `Standard`. The existing surface effects and HUD use separate shaders or branches. Omit `Material` to keep their original behavior. The [render graph](render-graph.md) rejects incompatible combinations before recording GPU commands.
+
+## Add maps
+
+Create matching RGBA8 [atlas images](../src/Mantis.Rendering/Scene.cs) for one material, with rows ordered from the top. Use a mesh with local UVs in [0, 1]. The built-in cube uses a constant UV, so use an authored mesh for visible patterns. [Foundry’s generator](../samples/Foundry/Finishes.cs) shows how to create the images procedurally.
+
+```csharp
+static Mesh Textured(Scene scene, Mesh source, Atlas color, Atlas normal, Atlas orm, Atlas emission)
+{
+    var packed = PbrAtlas.Pack(new PbrMaps(color, normal, orm, emission));
+    scene.Texture = packed.Texture;
+    return new Mesh(source.Vertices, source.Indices)
+    {
+        Material = new PbrMaterial(Vector4.One, Metallic: 1, Roughness: 1,
+            Emissive: Vector3.One, Region: packed.Regions[0])
+    };
+}
+```
+
+For multiple materials, pass all map sets to one `PbrAtlas.Pack` call. The scene has one texture. Use `packed.Regions[i]` for set i. Pack once and reuse the texture. If you change the layout, update every affected region and any other UVs addressing that texture.
+
+| Input | Stored values | Interpretation |
+| --- | --- | --- |
+| `BaseColor` | sRGB RGB, linear alpha | Decoded RGB and alpha multiply the linear material factor, vertex color and instance tint. |
+| `Normal` | Linear OpenGL tangent-space XYZ | Red and green control the tangent and bitangent offsets. `NormalScale` scales both. A degenerate tangent basis falls back to the interpolated world normal. |
+| `Orm` | Linear occlusion, roughness, metallic in R, G, B | Occlusion affects ambient light. Roughness and metallic multiply their scalar factors. |
+| `Emissive` | sRGB RGB | Decoded RGB multiplies the linear emission factor. That factor defaults to zero. |
+
+Each set needs at least one image. Missing maps are white except for the neutral normal, encoded as (128, 128, 255). A null region uses the factors directly. `BaseColor`, `Metallic`, `Roughness` and `OcclusionStrength` require finite values in [0, 1]. Emission and normal scale accept finite nonnegative values. Use [transparent batches](render-graph.md#draw-translucent-layers-and-tint-the-world) for non-depth-writing alpha blending.
+
+The [packer](../src/Mantis.Rendering/PbrAtlas.cs) puts base and normal above ORM and emission in a 2 × 2 block. A region stores the normalized top-left corner in XY and the full block size in ZW. The shader clamps local UVs to the centers of the outermost texels in each quadrant. The packer preserves a white texel at (0, 0), uses nearest sampling, and limits the atlas to 8192 pixels per side and the packing budget to 256 MiB. Device limits may be lower.
+
+## Inspect without graphics
+
+```sh
+dotnet build src/Mantis.Cli -c Release
+dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll check --project samples/Foundry
+```
+
+In a project MCP session call `check` with `{}`. Look at `pbr["3d"]` or `pbr["2d"]`. Each view reports a distinct material count and the first 64 sets of factors and regions in draw-list order, before sampling, instancing and vertex tint. `truncated` indicates more entries. Compare the [frame profiler](render-profiling.md#inspect-one-frame) to see the actual draw counts, texture storage and uploads.
+
+## Lighting model and limits
+
+The [shader](../src/Mantis.Sdl/Shaders/lit.frag) uses a white directional source with radiance π, Lambertian diffuse, GGX microfacets, height-correlated Smith visibility and Schlick Fresnel. Dielectrics start at 4% reflectance. Conductors use the base color. Perceptual roughness has a floor of 0.045 for numerical stability. The shader reconstructs the tangent basis from position and UV derivatives, including mirrored UVs. It supports the directional shadow map and a constant diffuse ambient term of 0.12 attenuated by occlusion and the nonmetal fraction.
+
+Linear lighting plus emission is multiplied by `SunExposure.W`, clamped and converted to sRGB for the existing RGBA8 target. The optional world tint acts on those encoded values. This material path omits the legacy flash, haze and vignette. HDR targets, image-based lighting, texture filtering beyond nearest sampling, glTF map import and artist-authored tangent frames remain separate work. Foundry uses an emissive fill on the copper to keep dark regions visible.
+
+## Verify the shader
+
+```sh
+dotnet test -c Release --filter 'FullyQualifiedName~Pbr'
+python3 -B tests/pbr-smoke.py --out artifacts/material-grid
+```
+
+Use a new output directory and the [visual test dependencies](testing.md#visual-checks-without-hardware-acceleration). The [regression](../tests/pbr-smoke.py) compares 20 swatches against an independent double-precision implementation of the [Khronos visibility and distribution functions](https://github.com/KhronosGroup/glTF-Sample-Renderer/blob/82d229b66428194190e5d8d99c406c4651cdd4c5/source/Renderer/shaders/brdf.glsl#L74-L99) and [direct light composition](https://github.com/KhronosGroup/glTF-Sample-Renderer/blob/82d229b66428194190e5d8d99c406c4651cdd4c5/source/Renderer/shaders/pbr.frag#L503-L643). The reference samples source maps directly and evaluates the Smith term via masking functions. It includes Mantis’s ambient term, exposure and sRGB encoding. The test excludes shadows to isolate material response.
+
+Both hosts render 256 × 320 pixels under each of two light directions. The comparison covers every RGB channel, including mirrored UVs, constant UVs, adjacent materials, atlas edges and normal fallbacks. A difference above 2/255 fails with the swatch name and pixel coordinates. The command preserves two reference images and four host captures. The separate [Foundry test](../tests/foundry-smoke.py) checks highlight movement on curved geometry and a matching headless replay.

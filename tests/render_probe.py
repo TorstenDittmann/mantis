@@ -1,0 +1,72 @@
+"""Build a standalone C# rendering fixture and run its browser probe on a private server."""
+import functools
+import http.server
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import threading
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+WEB = ROOT / 'src/Mantis.Web'
+
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def build(folder, name, web):
+    folder.mkdir()
+    shutil.copy(Path(__file__).with_name(f'{name}-fixture.cs'), folder / 'Program.cs')
+    sdk = 'Microsoft.NET.Sdk.WebAssembly' if web else 'Microsoft.NET.Sdk'
+    refs = '''<ProjectReference Include="$(MantisRoot)/src/Mantis.Rendering/Mantis.Rendering.csproj" />
+    <Compile Include="$(MantisRoot)/src/Mantis.Web/WebRenderer.cs" Link="WebRenderer.cs" />''' if web else (
+        '<ProjectReference Include="$(MantisRoot)/src/Mantis.Sdl/Mantis.Sdl.csproj" />')
+    (folder / 'Probe.csproj').write_text(f'''<Project Sdk="{sdk}">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefineConstants>{'WEB' if web else 'NATIVE'}</DefineConstants>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <WasmBuildNative>false</WasmBuildNative>
+    <UsingBrowserRuntimeWorkload>false</UsingBrowserRuntimeWorkload>
+    <WasmFingerprintDotnetJs>false</WasmFingerprintDotnetJs>
+    <CompressionEnabled>false</CompressionEnabled>
+  </PropertyGroup>
+  <ItemGroup>{refs}</ItemGroup>
+</Project>''')
+    env = dict(os.environ, XDG_RUNTIME_DIR=str(folder.parent))
+    # Resolve the pinned SDK from the repository, also when the runner has newer SDKs.
+    subprocess.run(['dotnet', 'publish', folder / 'Probe.csproj', '-c', 'Release', '-o', folder / 'dist',
+                    f'-p:MantisRoot={ROOT}', '-m:1', '--nologo', '--tl:off'], cwd=ROOT,
+                   check=True, env=env, timeout=240)
+
+
+def webgl(folder, name, requests):
+    site = folder / 'dist/wwwroot'
+    for script in ('webgl.js', 'lighting.js'):
+        shutil.copy(WEB / 'wwwroot' / script, site)
+    shutil.copy(Path(__file__).with_name(f'{name}-probe.mjs'), site / 'probe.mjs')
+    (site / 'index.html').write_text('<!doctype html><canvas></canvas>')
+    handler = functools.partial(QuietHandler, directory=site)
+    with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            chromium = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),
+                                          args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
+            results = {}
+            for key, args in requests.items():
+                page = chromium.new_page()
+                page.goto(f'http://127.0.0.1:{server.server_port}/')
+                results[key] = page.evaluate("async args => (await import('./probe.mjs')).run(args)", args)
+                page.close()
+            chromium.close()
+            return results
+        finally:
+            server.shutdown()

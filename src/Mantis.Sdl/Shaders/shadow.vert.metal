@@ -12,6 +12,10 @@ struct Camera
     float4 flash;
     float4 haze;
     float4 material;
+    float4 pbrBase;
+    float4 pbrEmissionNormal;
+    float4 pbrFactors;
+    float4 pbrRegion;
 };
 
 struct main0_out

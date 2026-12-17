@@ -9,6 +9,10 @@ uniform vec4 sunExposure;
 uniform vec4 flash;
 uniform vec4 haze;
 uniform vec4 material;
+uniform vec4 pbrBase;
+uniform vec4 pbrEmissionNormal;
+uniform vec4 pbrFactors;
+uniform vec4 pbrRegion;
 #else
 #define VARY(n) layout(location=n)
 layout(set=1, binding=0, std140) uniform Camera {
@@ -19,6 +23,10 @@ layout(set=1, binding=0, std140) uniform Camera {
     vec4 flash;
     vec4 haze;
     vec4 material;
+    vec4 pbrBase;
+    vec4 pbrEmissionNormal;
+    vec4 pbrFactors;
+    vec4 pbrRegion;
 };
 #endif
 layout(location=0) in vec3 position;
@@ -39,6 +47,10 @@ VARY(7) flat out vec4 pointSource;
 VARY(8) flat out vec4 fog;
 VARY(9) flat out float kind;
 VARY(10) out vec3 screenPosition;
+VARY(11) flat out vec4 baseFactor;
+VARY(12) flat out vec4 emissionNormal;
+VARY(13) flat out vec4 metalRoughOcclusion;
+VARY(14) flat out vec4 mapRegion;
 #endif
 
 void main() {
@@ -70,6 +82,10 @@ void main() {
     pointSource = flash;
     fog = haze;
     screenPosition = gl_Position.xyw;
+    baseFactor = pbrBase;
+    emissionNormal = pbrEmissionNormal;
+    metalRoughOcclusion = pbrFactors;
+    mapRegion = pbrRegion;
     shadowCoord = (lightViewProjection * vec4(p + n*.022, 1.)).xyz;
     shadowCoord.xy = shadowCoord.xy * .5 + .5;
 #ifndef WEB

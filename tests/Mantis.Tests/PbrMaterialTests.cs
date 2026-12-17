@@ -1,0 +1,99 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using Mantis.Rendering;
+using Xunit;
+
+namespace Mantis.Tests;
+
+public sealed class PbrMaterialTests
+{
+    private static readonly PbrMaterial Copper = new(new(.9f, .45f, .3f, 1), 1, .2f);
+    private static readonly Instance[] Objects = [new(Matrix4x4.Identity, Vector4.One)];
+    private static Mesh Box(PbrMaterial material, Surface surface = Surface.Standard) =>
+        new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = material, Surface = surface };
+
+    private static Scene Build(PbrMaterial material, RenderPass pass = RenderPass.Both)
+    {
+        var scene = new Scene { Lighting = new Lighting() };
+        scene.Batches.Add(new(Box(material), Objects) { Passes = pass });
+        return scene;
+    }
+
+    [Fact]
+    public void BrowserAndNativeUniformsPackFourContiguousVec4s()
+    {
+        var material = Copper with
+        {
+            Emissive = new(.1f, .2f, .3f), NormalScale = .4f, OcclusionStrength = .5f,
+            Region = new(.25f, .5f, .75f, .5f)
+        };
+        var uniforms = material.Uniforms;
+        var words = MemoryMarshal.Cast<PbrUniforms, float>(new[] { uniforms }.AsSpan());
+        Assert.Equal(new float[] { .9f, .45f, .3f, 1, .1f, .2f, .3f, .4f, 1, .2f, .5f, 1, .25f, .5f, .75f, .5f },
+            words.ToArray());
+        Assert.Equal(0, Copper.Uniforms.Factors.W);
+        Assert.Equal(Vector4.Zero, Copper.Uniforms.Region);
+        Assert.False(Enum.IsDefined((Surface)PbrMaterial.ShaderId));
+    }
+
+    [Fact]
+    public void RejectInvalidFactorsAndRegionsBeforeOpeningADevice()
+    {
+        PbrMaterial[] invalid =
+        [
+            Copper with { BaseColor = new(1, -1, 1, 1) }, Copper with { BaseColor = new(float.NaN) },
+            Copper with { Metallic = 1.01f }, Copper with { Roughness = float.NaN },
+            Copper with { NormalScale = -1 }, Copper with { Emissive = new(float.PositiveInfinity) },
+            Copper with { OcclusionStrength = -.5f }, Copper with { Region = new(float.NaN) },
+            Copper with { Region = new(0, 0, .25f, 1) }, // Odd texel width.
+            Copper with { Region = new(.01f, 0, .5f, 1) }, // Partial texel.
+            Copper with { Region = new(.75f, 0, .5f, 1) } // Out of bounds.
+        ];
+        foreach (var material in invalid)
+        {
+            var scene = Build(material);
+            scene.Texture = new(4, 4, new byte[64]);
+            Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(scene));
+        }
+    }
+
+    [Fact]
+    public void MaterialNeedsLitWorldAndCannotBeSpoofedByLegacySurface()
+    {
+        var scene = Build(Copper);
+        scene.Lighting = null;
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
+        scene = Build(Copper, RenderPass.Overlay);
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
+        scene = Build(Copper);
+        scene.Batches.Add(new(Box(Copper, Surface.Water), Objects));
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
+        scene.Batches.Clear();
+        scene.Add(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Surface = (Surface)8 }, Objects);
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
+    }
+
+    [Fact]
+    public void PackedMapsFitNonPowerOfTwoSizesAndPreserveTransparentPass()
+    {
+        var packed = PbrAtlas.Pack(new PbrMaps(BaseColor: new Atlas(3, 5, new byte[60])),
+            new PbrMaps(Orm: new Atlas(7, 11, new byte[308])));
+        foreach (var region in packed.Regions)
+        {
+            var scene = Build(Copper with { Region = region }, RenderPass.Transparent);
+            scene.Texture = packed.Texture;
+            Assert.True(RenderGraph.ForScene(scene).Has(FrameStage.Transparent));
+            scene.Texture = Atlas.White;
+            Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(scene));
+        }
+    }
+
+    [Fact]
+    public void ChangingLevelOfDetailCannotSilentlyChangeMaterials()
+    {
+        Batch full = new(Box(Copper), Objects);
+        _ = new LodGroup(full, Box(Copper), 5);
+        Assert.Throws<ArgumentException>(() => new LodGroup(full, Box(Copper with { Metallic = 0 }), 5));
+        Assert.Throws<ArgumentException>(() => new LodGroup(full, Geometry.Cube, 5));
+    }
+}

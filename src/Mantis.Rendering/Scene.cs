@@ -21,6 +21,8 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
     private readonly Version _revision = Versions.GetValue(vertices, static _ => new Version());
 
     public Surface Surface { get; init; }
+    /// <summary>Optional physically based material for lit world geometry. Use with Surface.Standard.</summary>
+    public PbrMaterial? Material { get; init; }
     public Vertex[] Vertices { get; } = vertices;
     public uint[] Indices { get; } = indices;
 

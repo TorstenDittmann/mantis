@@ -1,0 +1,52 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+
+namespace Mantis.Rendering;
+
+/// <summary>
+/// Linear material factors for a lit metallic-roughness draw. A null Region uses constants.
+/// Otherwise XY is the UV origin and ZW the size of all four packed maps in the scene atlas.
+/// </summary>
+public readonly record struct PbrMaterial(Vector4 BaseColor, float Metallic, float Roughness,
+    Vector3 Emissive = default, float NormalScale = 1, float OcclusionStrength = 1, Vector4? Region = null)
+{
+    // Separate from Surface, so legacy batches cannot opt in without valid factors.
+    public const int ShaderId = 8;
+
+    public PbrUniforms Uniforms => new(BaseColor, new(Emissive, NormalScale),
+        new(Metallic, Roughness, OcclusionStrength, Region.HasValue ? 1 : 0), Region.GetValueOrDefault());
+
+    internal void Validate(Atlas atlas)
+    {
+        static bool Unit(float n) => n is >= 0 and <= 1;
+        static bool PositiveOrZero(float n) => float.IsFinite(n) && n >= 0;
+
+        if (!Unit(BaseColor.X) || !Unit(BaseColor.Y) || !Unit(BaseColor.Z) || !Unit(BaseColor.W))
+            throw new ArgumentOutOfRangeException(nameof(BaseColor), "Expected finite linear RGBA in [0, 1].");
+        if (!Unit(Metallic)) throw new ArgumentOutOfRangeException(nameof(Metallic));
+        if (!Unit(Roughness)) throw new ArgumentOutOfRangeException(nameof(Roughness));
+        if (!Unit(OcclusionStrength)) throw new ArgumentOutOfRangeException(nameof(OcclusionStrength));
+        if (!PositiveOrZero(NormalScale)) throw new ArgumentOutOfRangeException(nameof(NormalScale));
+        if (!PositiveOrZero(Emissive.X) || !PositiveOrZero(Emissive.Y) || !PositiveOrZero(Emissive.Z))
+            throw new ArgumentOutOfRangeException(nameof(Emissive));
+        if (Region is not Vector4 rect) return;
+
+        // Test the projected boundaries in texels. Rounding allows the normalized
+        // representation of non-power-of-two atlas sizes to round-trip.
+        static bool Fits(float start, float extent, int length)
+        {
+            if (!Unit(start) || !Unit(extent) || length < 2) return false;
+            float x = start * length, size = extent * length;
+            float origin = MathF.Round(x), width = MathF.Round(size);
+            return MathF.Abs(x - origin) < .002f && MathF.Abs(size - width) < .002f &&
+                width >= 2 && width % 2 == 0 && origin + width <= length;
+        }
+        if (!Fits(rect.X, rect.Z, atlas.Width) || !Fits(rect.Y, rect.W, atlas.Height))
+            throw new ArgumentOutOfRangeException(nameof(Region),
+                "Expected four equal, texel-aligned maps within the scene atlas.");
+    }
+}
+
+/// <summary>Four vec4 values in the shared SDL std140 and WebGL draw layout.</summary>
+[StructLayout(LayoutKind.Sequential)]
+public readonly record struct PbrUniforms(Vector4 BaseColor, Vector4 EmissionNormal, Vector4 Factors, Vector4 Region);

@@ -218,7 +218,8 @@ function fixture(available = true) {
 {
     globalThis.window = { addEventListener() {} };
     const images = new Set(), buffers = new Set(), enabled = new Set(), calls = [];
-    let hooks, bound, program, write = true, rejectMultisample = false;
+    const pbr = [];
+    let hooks, bound, program, surface, write = true, rejectMultisample = false;
     function allocate(set) {
         const item = {};
         set.add(item);
@@ -231,6 +232,11 @@ function fixture(available = true) {
         getInternalformatParameter: (_, format) => format === 'RGBA8' ? [4, 2] : [2],
         getShaderParameter: () => true, getProgramParameter: () => true,
         createProgram: () => ({}), useProgram: value => program = value,
+        getUniformLocation: (_, name) => name,
+        uniform4f(name, kind) { if (name === 'material') surface = kind; },
+        uniform4fv(name, data, start, count) {
+            if (name.startsWith('pbr')) pbr.push([name, ...data.subarray(start, start + count)]);
+        },
         createTexture: () => allocate(images), deleteTexture: value => assert.ok(images.delete(value)),
         createRenderbuffer: () => allocate(images), deleteRenderbuffer: value => assert.ok(images.delete(value)),
         createFramebuffer: () => allocate(buffers), deleteFramebuffer: value => assert.ok(buffers.delete(value)),
@@ -244,7 +250,7 @@ function fixture(available = true) {
         enable: key => enabled.add(key), disable: key => enabled.delete(key),
         drawElementsInstanced() {
             assert.ok(enabled.has('DEPTH_TEST') && enabled.has('BLEND'));
-            calls.push({ bound, write, program });
+            calls.push({ bound, write, program, surface });
         },
         blitFramebuffer() { calls.push('resolve'); },
         drawArrays(mode, start, count) {
@@ -255,8 +261,8 @@ function fixture(available = true) {
         }
     }, { get: (target, key) => target[key] ?? (/^[A-Z]/.test(key) ? key : () => {}) });
     // Water requests both transparent and shadow but is skipped by the shadow shader.
-    const draws = new Int32Array([0, 0, 0, 0, 3, 0, 0, 0, 2, 10, 0, 0, 0, 0, 4]);
-    const floats = Float32Array.from({ length: 64 }, (_, i) => i / 8);
+    let draws = new Int32Array([0, 0, 0, 0, 3, 0, 0, 0, 2, 10, 0, 0, 0, 0, 4]);
+    const floats = Float32Array.from({ length: 128 }, (_, i) => i / 8);
     const runtime = {
         localHeapViewI32: () => draws, localHeapViewF32: () => floats,
         localHeapViewU8: () => new Uint8Array(256),
@@ -269,7 +275,7 @@ function fixture(available = true) {
             calls.length = 0;
             hooks.beginSubmission();
             upload?.();
-            hooks.submit(128, 0, 0, draws.length, light, plan, tint);
+            hooks.submit(128, 0, 0, draws.length, light, plan, tint, 0);
         }
     });
     function check(targetCount, framebuffers, samples, targetBytes) {
@@ -336,6 +342,27 @@ function fixture(available = true) {
     assert.equal(window.mantisProfile.triangles, 4);
     assert.equal(calls.length, 1, 'dispatch only the scheduled stages');
     assert.deepEqual(window.mantisProfile.stages, ['opaque']);
+    assert.deepEqual(pbr, [], 'legacy frames never read material uniforms');
+
+    // Nonzero header and material pointers. Slot 0 is a conventional surface,
+    // slots 1 and 2 have different PBR values and slot 3 is transparent only.
+    draws = new Int32Array([99, 0, 0, 0, 1, 3, 0, 0, 0, 8, 3, 0, 0, 0, 8, 3, 0, 0, 0, 8, 8]);
+    for (let i = 64; i < floats.length; i++) floats[i] = i;
+    calls.length = 0;
+    stats.instrument({ Draw() {
+        hooks.beginSubmission();
+        hooks.submit(128, 0, 4, 20, 4, 0x321, 0, 256);
+    } }).Draw();
+    assert.deepEqual(calls.map(call => call.surface), [1, 8, 8, 1, 8, 8, 8]);
+    const expected = [];
+    for (let offset of [80, 96, 80, 96, 112]) {
+        for (const name of ['pbrBase', 'pbrEmissionNormal', 'pbrFactors', 'pbrRegion']) {
+            expected.push([name, offset, offset + 1, offset + 2, offset + 3]);
+            offset += 4;
+        }
+    }
+    assert.deepEqual(pbr, expected, 'rebind each material in shadow, opaque and transparent passes');
+    assert.equal(window.mantisProfile.uploadedBytes, 0, 'uniforms are not geometry or atlas uploads');
 }
 
 console.log('Passed WebGL graph dispatch, target lifecycle, pass timing, invalidation and bounded backlog.');
