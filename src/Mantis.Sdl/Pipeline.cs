@@ -83,12 +83,17 @@ public sealed partial class SdlHost
         try
         {
             fragment = Shader($"{program}.frag", GPUShaderStage.Fragment, samplers);
+            bool mapped = program is "mapped" or "cutout";
             var info = new GPUGraphicsPipelineCreateInfo
             {
                 VertexShader = vertex,
                 FragmentShader = fragment,
                 PrimitiveType = GPUPrimitiveType.TriangleList,
-                RasterizerState = new() { CullMode = GPUCullMode.None, EnableDepthClip = true },
+                RasterizerState = new()
+                {
+                    CullMode = GPUCullMode.None, EnableDepthClip = true,
+                    FrontFace = mapped ? GPUFrontFace.CounterClockwise : default
+                },
                 MultisampleState = new() { SampleCount = samples },
                 DepthStencilState = new()
                 {
@@ -111,9 +116,14 @@ public sealed partial class SdlHost
                 Attribute(4, 1, 0), Attribute(5, 1, 16), Attribute(6, 1, 32), Attribute(7, 1, 48),
                 Attribute(8, 1, 64)
             ];
+            if (mapped)
+            {
+                buffers = [.. buffers, new() { Slot = 2, Pitch = 8, InputRate = GPUVertexInputRate.Vertex }];
+                attributes = [.. attributes, Attribute(9, 2, 0, GPUVertexElementFormat.Float2)];
+            }
             var target = new GPUColorTargetDescription
             {
-                Format = program == "lit" ? _worldFormat : Rgba,
+                Format = program is "lit" or "mapped" ? _worldFormat : Rgba,
                 BlendState = new()
                 {
                     EnableBlend = !post,
@@ -151,7 +161,7 @@ public sealed partial class SdlHost
         {
             Stage = stage,
             Format = metal ? GPUShaderFormat.MSL : GPUShaderFormat.SPIRV,
-            NumUniformBuffers = stage == GPUShaderStage.Vertex || name == "lit.frag" ? 1u : 0,
+            NumUniformBuffers = stage == GPUShaderStage.Vertex || name is "lit.frag" or "mapped.frag" ? 1u : 0,
             NumSamplers = samplers
         };
         return Require(CreateGPUShader(_device, info, code, metal ? "main0" : "main"));

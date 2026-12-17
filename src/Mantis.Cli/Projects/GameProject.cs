@@ -113,6 +113,7 @@ internal sealed class GameProject
         var project = new GameProject(path, source);
         if (args is ["export", "web" or "desktop", "--out", var destination])
         {
+            AssetPrep.CheckExport(path, args[1], token);
             int status = project.Invoke("headless", ["check"], TextWriter.Null, error, token);
             if (status != 0) return status;
             return Hosts.Export(args[1], destination, output, project.Prepare(args[1]), project._root, token);
@@ -120,7 +121,7 @@ internal sealed class GameProject
         return args[0] switch
         {
             "benchmark" when args.Contains("--headless") => project.Invoke("headless", args, output, error, token),
-            "run" or "check" => project.Invoke("headless", args, output, error, token),
+            "run" or "check" or "audit" => project.Invoke("headless", args, output, error, token),
             "play" or "capture" or "sequence" or "benchmark" => project.Invoke("desktop", args, output, error, token),
             _ => throw new ArgumentException("Unknown project operation. See --help.")
         };

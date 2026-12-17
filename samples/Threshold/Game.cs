@@ -1,0 +1,114 @@
+using System.Numerics;
+using System.Text.Json.Nodes;
+using Mantis.Core;
+using Mantis.Game;
+using Mantis.Rendering;
+using static System.MathF;
+using static System.Numerics.Matrix4x4;
+
+namespace MantisProject;
+
+public sealed class ProjectGame : Game
+{
+    private Shot _shot;
+    private Garden? _garden;
+
+    public override string Title => "Threshold";
+    public override bool Cinematic => true;
+    public override bool SupportsViewSwitch => false;
+    public override bool IsComplete => Tick >= Shot.Length;
+    public override Replay<GameInput> Replay { get; } = new([new(Shot.Length, GameInput.None)]);
+
+    protected override void OnReset() => _shot = Shot.At(0);
+    protected override void OnTick(GameInput input)
+    {
+        _shot = Shot.At(Tick);
+        if (Tick == Shot.FullOpen) Emit(new("opened", "door"));
+        if (Tick == Shot.Length - Shot.Start) Emit(new("closed", "door"));
+        if (IsComplete) Emit(new("returned", "camera"));
+    }
+
+    public override JsonObject State => new()
+    {
+        ["door"] = new JsonObject { ["angle"] = Round(_shot.Angle, 4) },
+        ["camera"] = new JsonObject
+        {
+            ["x"] = Round(_shot.Eye.X, 3), ["y"] = Round(_shot.Eye.Y, 3), ["z"] = Round(_shot.Eye.Z, 3)
+        }
+    };
+
+    public override Scene Draw(bool is3D, float aspect, float yaw) =>
+        (_garden ??= new(Assets.Load(typeof(ProjectGame).Assembly).Scene("courtyard"))).Draw(_shot, aspect);
+}
+
+internal readonly record struct Shot(Vector3 Eye, Vector3 Aim, float Phase, float Angle)
+{
+    public const int Length = 960, Start = 72, FullOpen = 219;
+
+    public static Shot At(int tick)
+    {
+        int t = tick % Length;
+        double phase = t * (Math.Tau / Length);
+        double u = .5 - .5 * Math.Cos(phase);
+        double z = 4.44 - 6.68 * u;
+        // Narrow the horizontal orbit at the jamb, traversing the actual opening.
+        double x = .05 + (.26 + .78 * Math.Sin(phase)) * z * z / (1.58 + z * z);
+        double y = 1.59 - .284 * u + .114 * Math.Sin(2 * phase);
+        var eye = new Vector3((float)x, (float)y, (float)z);
+        var aim = new Vector3(0, (float)(1.645 - .501 * u), (float)(-.21 - 5.64 * u));
+        double a = Math.Clamp((Math.Min(t, Length - t) - Start) / (double)(FullOpen - Start), 0, 1);
+        return new(eye, aim, (float)phase, (float)(-.5 * Math.PI * a * a * (3 - 2 * a)));
+    }
+}
+
+internal sealed partial class Garden
+{
+    private static readonly Vector3 Well = new(0, 0, -5.85f);
+    private static readonly Vector3 Sun = Vector3.Normalize(new(-.63f, 1, .715f));
+    private readonly Matrix4x4 _shadow = Lighting.DirectionalShadow(new(0, 1.39f, -3.9f), Sun, 14);
+    private readonly Scene _scene = new()
+    {
+        ClearColor = new(.29f, .636f, 1, 1), HdrExposure = -.21f,
+        LocalLights =
+        [
+            LocalLight.Point(new(1.28f, 1.89f, 1.37f), new(3.56f, 2.21f, 1.17f), 3.95f),
+            LocalLight.Point(new(-1.24f, 2.69f, -4.42f), new(6.91f, 5.49f, 3.54f), 5.14f)
+        ]
+    };
+    private readonly ModelPose _entrance;
+    private readonly int _hinge, _fixed;
+    private readonly Matrix4x4 _closed;
+    private readonly Random _rng = new(1286);
+    private float Range(float low, float high) => float.Lerp(low, high, _rng.NextSingle());
+
+    public Garden(ModelScene entrance)
+    {
+        _entrance = entrance.CreatePose();
+        _hinge = entrance.FindNode("LeafPivot");
+        _closed = _entrance.GetLocal(_hinge);
+        _scene.Environment = new(Daylight.Sky());
+        Surfaces();
+        Paving();
+        Facade();
+        Arcade();
+        Fountain();
+        Planting();
+        foreach (var part in _parts)
+            _scene.Batches.Add(new(part.Mesh, part.Items.ToArray()) { Passes = part.Passes });
+        _parts.Clear();
+        _fixed = _scene.Batches.Count;
+    }
+
+    public Scene Draw(Shot shot, float aspect)
+    {
+        _scene.Batches.RemoveRange(_fixed, _scene.Batches.Count - _fixed);
+        var camera = new CameraPose(shot.Eye, shot.Aim, Min(1.63f, Max(.866f, 2 * Atan(.63f / aspect))));
+        _scene.ViewProjection = camera.ViewProjection(aspect, .04f, 54);
+        _scene.Lighting = new(_shadow, new(shot.Eye, 0), new(Sun, 1), default, default);
+        // Rotate about the imported hinge in local space. Straps and lock follow the leaf.
+        _entrance.SetLocal(_hinge, CreateRotationY(shot.Angle) * _closed);
+        _entrance.AppendTo(_scene);
+        Spray(shot.Phase);
+        return _scene;
+    }
+}

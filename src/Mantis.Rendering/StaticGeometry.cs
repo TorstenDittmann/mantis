@@ -19,6 +19,8 @@ public sealed class StaticGeometry
         foreach (var batch in batches)
         {
             RenderGraph.ValidateMask(batch.Passes);
+            if (batch.InstanceRevision != 0)
+                throw new ArgumentException("Static geometry requires immutable instances.", nameof(batches));
             if (batch.Passes == RenderPass.None || batch.Instances.Length == 0 || batch.Mesh.Vertices.Length == 0)
                 continue;
             var min = new Vector3(float.PositiveInfinity);

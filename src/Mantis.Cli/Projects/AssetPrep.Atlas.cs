@@ -95,7 +95,7 @@ internal sealed partial class AssetPrep
     }
 
     // RGBA8, top to bottom, one zlib stream. No platform encoders, timestamps or source metadata.
-    private static byte[] Png(int width, int height, byte[] rgba)
+    internal static byte[] Png(int width, int height, byte[] rgba)
     {
         using var output = new MemoryStream();
         output.Write([137, 80, 78, 71, 13, 10, 26, 10]);

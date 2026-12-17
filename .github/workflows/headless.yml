@@ -28,10 +28,16 @@ jobs:
           dotnet tool run mantis run locked-gate --verify --expect-complete
       - name: Install the tool outside the checkout and export a new game
         run: python3 tests/sdk-smoke.py artifacts/packages --web --desktop
+      - name: Stop and recover asset publication after each file move
+        run: python3 -B tests/prepare-recovery-smoke.py
+      - name: Check managed allocations over a full warm Threshold loop
+        run: dotnet run -c Release --project benchmarks/Mantis.ThresholdBench -- --check
       - name: Check the tile workload
         run: dotnet run -c Release --no-build --project benchmarks/Mantis.Benchmarks -- --actors 100
       - name: Create and edit a game outside the engine
         run: python3 tests/project-smoke.py
+      - name: Audit replay frames and diagnose broken assets without a GPU
+        run: python3 -B tests/audit-agent-smoke.py
       - name: Repair a broken game over the same MCP connection
         run: python3 tests/agent-iteration-smoke.py
       - name: Cancel a build and race two agents on one project
@@ -54,6 +60,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - name: Install the optional image decoder for scene conversion
+        run: python3 -m pip install Pillow
       - name: Compare two isolated packages of this revision
         run: |
           python3 -B tests/reproducibility.py
@@ -63,6 +71,8 @@ jobs:
           cp artifacts/rebuild/release/*.nupkg artifacts/distribution/
           python3 tools/reproduce_sdk.py --verify artifacts/rebuild/release artifacts/distribution/*.nupkg
           python3 tests/sdk-smoke.py artifacts/distribution
+          python3 -B tests/environment-assets-smoke.py --package artifacts/distribution/*.nupkg
+          python3 -B tests/scene-assets-smoke.py --pillow --package artifacts/distribution/*.nupkg
       - name: Retain package inventory and checksums
         if: always()
         uses: actions/upload-artifact@v4

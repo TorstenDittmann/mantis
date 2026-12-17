@@ -18,13 +18,15 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def build(folder, name, web):
+def build(folder, name, web, game=False):
     folder.mkdir()
     shutil.copy(Path(__file__).with_name(f'{name}-fixture.cs'), folder / 'Program.cs')
     sdk = 'Microsoft.NET.Sdk.WebAssembly' if web else 'Microsoft.NET.Sdk'
     refs = '''<ProjectReference Include="$(MantisRoot)/src/Mantis.Rendering/Mantis.Rendering.csproj" />
     <Compile Include="$(MantisRoot)/src/Mantis.Web/WebRenderer.cs" Link="WebRenderer.cs" />''' if web else (
         '<ProjectReference Include="$(MantisRoot)/src/Mantis.Sdl/Mantis.Sdl.csproj" />')
+    if game:
+        refs += '<ProjectReference Include="$(MantisRoot)/src/Mantis.Game/Mantis.Game.csproj" />'
     (folder / 'Probe.csproj').write_text(f'''<Project Sdk="{sdk}">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>

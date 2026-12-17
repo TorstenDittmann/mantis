@@ -11,11 +11,11 @@
 
 ## Import and optimization
 
-- [ ] `IMPORT-01` Support glTF 2.0 core materials, multiple meshes and material slots, texture sets, UV channels, samplers, embedded and external images. Reimport a Blender scene and compare transforms, scale, color, alpha and texture assignments with a reference viewer. Diagnose unsupported extensions.
+- [x] `IMPORT-01` Support glTF 2.0 core materials, multiple meshes and material slots, texture sets, UV channels, samplers, embedded and external images. Reimport a Blender scene and compare transforms, scale, color, alpha and texture assignments with a reference viewer. Diagnose unsupported extensions. [Scene API](../gltf.md), [Blender comparison](../../tests/reimport-blender.py), [CLI and MCP regression](../../tests/scene-assets-smoke.py) and [Threshold film](https://clever-wave-3434.yeet.page/)
 - [ ] `IMPORT-02` Prepare 2K, 4K and 8K texture sources with mipmaps, anisotropic filtering and target-specific GPU compression. Verify normal maps, alpha coverage and distant angled surfaces at each size. Report disk, download and GPU memory costs and supported fallback formats.
 - [ ] `IMPORT-03` Generate missing tangents, simplified meshes, LOD chains and collision shapes during offline preparation. Inspect a mirrored UV seam, compare silhouettes and verify collisions with headless ray tests.
 - [ ] `IMPORT-04` Import a licensed photogrammetry asset and preserve attribution through export. Split dense geometry into streamable units, prepare texture levels and compare a close-up against the source within documented detail and memory budgets.
-- [ ] `IMPORT-05` Track dependencies by content, settings, tool version and target. Change one source texture and show precisely which outputs rebuild. Verify cache reuse, reproducible clean builds, interrupted build recovery and packaging of referenced assets.
+- [x] `IMPORT-05` Track dependencies by content, settings, tool version and target. Change one source texture and show precisely which outputs rebuild. Verify cache reuse, reproducible clean builds, interrupted build recovery and packaging of referenced assets. [Target selection and recovery](../preparation.md#select-assets-for-an-export), [cache and version tests](../../tests/Mantis.Tests/AssetTargetTests.cs), [abrupt exit test](../../tests/prepare-recovery-smoke.py), [scene dependency test](../../tests/scene-assets-smoke.py) and [detached export comparison](../../tests/asset-targets-smoke.py)
 - [ ] `IMPORT-06` Provide a repeatable Blender export and reimport workflow usable from a script. Preserve sockets, hierarchy, material overrides, rig identities and clip names through a mesh edit. Report renamed or removed references.
 
 ## Review and debugging
@@ -23,7 +23,7 @@
 - [ ] `EDIT-01` Hot reload textures, models, materials and shaders in a running game. Preserve camera, tick and selection through a successful update. A compile error must identify the source line and keep the last good version visible until repair.
 - [ ] `EDIT-02` Offer interactive material previews, camera bookmarks and browser scene inspection. Pick a rendered object, retrieve its ID, source asset, material and visibility decision, then compare pinned before and after views at the same tick.
 - [ ] `EDIT-03` Capture albedo, normals, roughness, depth, object IDs, direct and indirect lighting, reflections, shadows, motion vectors and overdraw. Verify a known faulty asset can be traced from a pixel to a specific input file and draw.
-- [ ] `EDIT-04` Detect missing textures, broken geometry, invalid normals and excess detail during preflight. Rank optimization suggestions by measured cost. Recheck image quality, replay results and resource use after applying a suggested fix.
+- [x] `EDIT-04` Detect missing textures, broken geometry, invalid normals and excess detail during preflight. Rank optimization suggestions by measured cost. Recheck image quality, replay results and resource use after applying a suggested fix. [CPU geometry audit](../geometry-audit.md), [projection and ranking tests](../../tests/Mantis.Tests/GeometryAuditTests.cs), [CLI and MCP failures](../../tests/audit-agent-smoke.py) and [Signal Box image, replay and memory comparison](../../tests/audit-smoke.py)
 - [ ] `EDIT-05` Automate visual and performance regression detection on the [showcase routes](11-showcases.md). Introduce a missing shadow and an expensive pass separately. Identify the first affected frame or pass and preserve the comparison and hardware record.
 
 ## Proposed command workflow

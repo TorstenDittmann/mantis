@@ -6,9 +6,66 @@ The checklists track current status. This log preserves what was verified at eac
 
 ## Current handoff
 
-**Next suggested task — prepare lighting assets.** Add Radiance HDR import to [asset preparation](preparation.md) and exercise checked, cached and failed bakes from the CLI and MCP. Follow with IMPORT-01 for the courtyard door, geometry, material slots and texture assignments. Continue [hardware qualification](roadmap/06-release.md) independently.
+**Next suggested task — IMPORT-03.** Use [the geometry audit](geometry-audit.md) to choose a dense draw in Threshold. Generate a lower-detail mesh offline, preserve material and UV seams, compare silhouettes at several distances and verify collision queries. The cleanup helper only removes zero-area faces. Tangents, general simplification, LOD chains and collision generation remain open. Continue [release qualification](roadmap/06-release.md) independently.
 
 **Release status.** Development builds only. Fixed-runner timing, physical hardware qualification, candidate release evidence and the release audit remain open. Keep all validation in Mantis. No external game migration is in progress.
+
+## Development SDK 0.4.0-dev.17
+
+The Linux Release build passed 575 tests with Pillow enabled. This update contributes to PLAY-10. The physical checks remain open.
+
+- The [embedded Outpost test](../tests/command-web-smoke.py) used a Chromium frame with pointer lock and gamepad access denied. It took over a saved replay at tick 68, dragged to aim, released fire outside the frame and returned to the original replay. The [device checklist](playability.md#check-a-physical-device) covers the remaining physical observations.
+- [Duck Patrol](../tests/project-web-smoke.py) finished silently with a pending audio request. After a simulated permission rejection and explicit retry, only the fresh event played. The regression also checks silent autoplay, offline takeover, mute and rejection of a corrupt trace.
+- The [dev.16 audit](https://github.com/TorstenDittmann/mantis/pull/15) passed the local ten-game replay suite. Two independent builds of ea8fc7f produced equal SDK payloads. Only ZIP timestamps differed before normalization.
+
+## Development SDK 0.4.0-dev.16
+
+The Linux Release build passed 575 tests with Pillow enabled. Release qualification stays at 46 of 52. Ten of 75 high-end checks have evidence.
+
+- **EDIT-04.** [CLI and MCP](../tests/audit-agent-smoke.py) inspected the same saved frames, including segmented recordings. A bad index, missing texture, invalid normal, incomplete scan, simulation mutation and edited trace each produced a diagnostic. [Signal Box](../tests/audit-smoke.py) changed one flat tile from 32,768 triangles to two. Both software Vulkan and WebGL measured 33,796 → 1,030 triangles and 1,336,944 → 12,080 geometry bytes for the full frame. All 121 snapshots matched. Each renderer preserved its own tick 60 RGB image exactly.
+- **Sample cleanup.** At tick 60 the [example regression](../tests/examples-smoke.py) checks for new geometry warnings. At 1280 × 720, Lamplighter, Foundry, Clerestory and Pelagic matched the old images exactly on software Vulkan. Glasshouse saved 32,992 triangles and changed two pixels by one color level. Ornithopter eliminated 3,544 triangles at the poles. Nine frames from tick 0 through 960 at stride 120 changed at most 13 pixels each by at most one level. The public films retain their original builds.
+- **Tooling.** [Asset targets](https://github.com/TorstenDittmann/mantis/pull/14/checks) passed all 14 CI jobs. Two clean builds of ecb648c produced equal dev.15 SDK payloads and the same unsigned package after normalizing ZIP timestamps.
+
+## Development SDK 0.4.0-dev.15
+
+The Linux Release build passed 548 tests with Pillow enabled. Release qualification stays at 46 of 52. Nine of 75 high-end checks have evidence.
+
+- **IMPORT-05.** [Target selection](preparation.md#select-assets-for-an-export) works through the CLI and MCP. The [export regression](../tests/asset-targets-smoke.py) rejected stale or mismatched assets, detached the source project and verified both replays. The 640 × 360 WebGL and software Vulkan frames each contained 115,200 pixels of the selected variant and 115,200 matching shared pixels. The unused model and source art were absent from each bundle.
+- The [process interruption regression](../tests/prepare-recovery-smoke.py) stopped publication at 15 points and interrupted four rollbacks. Recovery retained a complete generation and refused modified transactions. This covers process exits on Linux. Power loss remains untested.
+- [Scene import](https://github.com/TorstenDittmann/mantis/pull/12/checks) and [pose reuse](https://github.com/TorstenDittmann/mantis/pull/13/checks) each passed all 14 CI jobs. Two clean dev.13 builds produced the same normalized unsigned package. An isolated installation passed CLI, MCP, desktop, web and scene import checks.
+
+## Development SDK 0.4.0-dev.14
+
+The Linux Release build passed 531 tests with Pillow enabled. This update reduces allocations in animation and preserves the IMPORT-01 reference. It adds no new roadmap checkmarks.
+
+- [Reusable model poses](gltf.md#reuse-a-pose-for-animation) update changed subtrees and share one instance buffer across each node's material slots. The [21-frame regression](../tests/pose-smoke.py) matched at every RGB pixel on software Vulkan and WebGL. It measured 80 bytes per changed node, zero for unchanged draws and complete eviction on removal.
+- The [Threshold CPU benchmark](../benchmarks/Mantis.ThresholdBench/Program.cs) compared three warmed 960-tick runs at [391c1f6](https://github.com/TorstenDittmann/mantis/commit/391c1f60d2b94a5fad2b11b3fea2c90c2abacf9f) with three after reusing the pose, droplets, pollen and wave coefficients. Each run counted 38,400 world draws and 188,577,600 submitted triangles. Managed allocation on the game thread fell from 15,271,880 bytes to zero. The benchmark excludes graphics drivers and startup. Shared runner timings remain informational.
+- All 13 native 1280 × 720 frames matched the previous PNG files byte for byte. Reproduce the comparison using the [same capture command](../samples/Threshold#measure-an-animation-loop) in both revisions. The [live film](https://clever-wave-3434.yeet.page/) remains the dev.13 export.
+
+## Development SDK 0.4.0-dev.13
+
+The Linux Release build passed 524 tests with optional Pillow coverage enabled. Release qualification stays at 46 of 52. Eight of 75 high-end checks have evidence.
+
+- **IMPORT-01.** [Mantis and Blender](../tests/reimport-blender.py) read the same original scene from both GLB and loose glTF. The [reference](../tests/courtyard-reference.json) checks 10 nodes, 13 unique primitive slots, eight materials, two UV sets, five decoded texture hashes and closed and open bounds. The [import guide](gltf.md) covers limits, source layout and using the hinge.
+- **[Threshold](https://clever-wave-3434.yeet.page/).** Thirteen native 1280 × 720 frames spanned ticks 0 through 960 in 80-tick increments. The endpoints matched byte for byte. The [browser regression](../tests/threshold-smoke.py) compares ticks 0, 160, 480 and 800 to the CPU trace and checks five resident mip chains. The demonstration covers the doorway. SHOW-01 still needs a playable route and physical hardware evidence.
+- **IMPORT-05.** The [preparation test](../tests/scene-assets-smoke.py) covered cached and invalid inputs through CLI and MCP, first without Python in the engine path, then with JPEG and indexed PNG conversion. Sorting the receipt by output name fixed a difference between clean and incremental builds after a single texture changed.
+- **Renderer follow-up.** A hidden batch still owns its instance storage until removed. Skipping upload bookkeeping for hidden batches broke the [geometry regression](../tests/geometry-smoke.py). Restoring that behavior passed all 14 [mapped material checks](https://github.com/TorstenDittmann/mantis/pull/11/checks).
+
+## Development SDK 0.4.0-dev.12
+
+The Linux Release build passed 459 tests and the [MCP command regression](../tests/commands-smoke.py). The material work contributes to IMPORT-01 and MAT-02. Both remain open.
+
+- [Independent material textures](surface-maps.md) support two UV channels, per-map samplers, alpha masks, blended surfaces and two-sided lighting. CLI and MCP report the bindings. Runtime profiles count live texture storage including mip levels.
+- [Thirteen software Vulkan and WebGL frame pairs](../tests/mapped-smoke.py) matched at every RGB pixel. The mixed shadow test covers all six faces of a local point light. Removing the per-face pipeline reset produced (183, 62, 62) instead of the expected shadow (62, 62, 62). Material storage returned to zero after eviction. Metal shaders were generated. A physical Metal run is still required.
+- The [panorama importer](https://github.com/TorstenDittmann/mantis/pull/10/checks) passed all 14 jobs. Two isolated builds of 1fd6746 produced the same unsigned package after timestamp normalization.
+
+## Development SDK 0.4.0-dev.11
+
+The Linux Release build and 443 tests passed. The following work contributes to IMPORT-05. The general dependency and recovery check remains open.
+
+- The [Radiance importer](preparation.md#bake-a-lighting-panorama) prepares reusable, versioned environment maps on a CPU. [CLI and MCP](../tests/environment-assets-smoke.py) tested the local checkout and an installed package. A bad edit preserved the previous output. Correcting it changed the embedded lighting value from 2 to 3 and the rebuilt game replayed 210 ticks successfully.
+- A real 1024 × 512 [Studio Small 09](https://polyhaven.com/a/studio_small_09) source by Sergej Majboroda ([CC0](https://polyhaven.com/license)) produced a 443,944-byte file at size 32 and 128 samples. The next preparation reused the map. The source file stays outside the repository.
+- All 14 checks passed for [local lighting](https://github.com/TorstenDittmann/mantis/pull/7/checks) and again for [environment lighting](https://github.com/TorstenDittmann/mantis/pull/8/checks). Hardware validation remains open.
 
 ## Development SDK 0.4.0-dev.10
 

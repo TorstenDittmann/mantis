@@ -74,8 +74,17 @@ def check(project, site, report, base):
         page.on('websocket', lambda ws: errors.append(f'Unexpected game connection {ws.url}'))
         page.add_init_script("""window.played = []
             window.contexts = 0
+            window.attempts = 0
             window.AudioContext = class extends AudioContext {
-                constructor(...args) { super(...args); contexts++ }
+                constructor(...args) { super(...args); contexts++; window.audio = this }
+                get state() { return window.blockSound ? 'suspended' : super.state }
+                resume() {
+                    if (!window.blockSound) return super.resume()
+                    attempts++
+                    return new Promise((resolve, reject) => {
+                        window.denySound = () => reject(new DOMException('Tap to allow', 'NotAllowedError'))
+                    })
+                }
             }
             const start = AudioBufferSourceNode.prototype.start
             AudioBufferSourceNode.prototype.start = function (...args) {
@@ -97,6 +106,31 @@ def check(project, site, report, base):
         assert page.evaluate('played.length === 0')
         page.locator('#mute').click()
         expect(page.locator('#mute')).to_have_attribute('aria-pressed', 'false')
+
+        # A pending Web Audio request must not queue old sounds. Keep the real
+        # Web Audio graph and control when the simulated permission decision arrives.
+        page.goto(url(site) + 'index.html?tick=195')
+        page.wait_for_selector('body[data-ready]')
+        page.evaluate('window.blockSound = true')
+        page.locator('#switch').click()
+        page.keyboard.press('Space')
+        expect(page.locator('#mode')).to_have_text('Cleared', timeout=20000)
+        assert page.evaluate('contexts === 1 && attempts === 1 && !played.length')
+        page.evaluate('denySound()')
+        mute = page.locator('#mute')
+        expect(mute).to_have_attribute('aria-pressed', 'true')
+        expect(mute).to_have_attribute('aria-label', 'Retry sound')
+        page.evaluate('window.blockSound = false')
+        mute.click()
+        page.wait_for_function('audio.state === "running"')
+        expect(mute).to_have_attribute('aria-pressed', 'false')
+        assert page.evaluate('!played.length')
+        # Reset and miss the first rescue. Only this new effect should start.
+        page.locator('#restart').click()
+        page.locator('canvas').focus()
+        page.keyboard.press('Space')
+        page.wait_for_function('played.length > 0')
+        assert page.evaluate('contexts === 1 && played.length === 1 && played[0]')
 
         page.goto(url(site) + 'index.html?tick=195&replay=1')
         expect(page.locator('#mode')).to_have_text('Cleared', timeout=30000)

@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Mantis.Rendering;
 
 namespace Mantis.Game;
@@ -12,6 +13,14 @@ public sealed record AssetInfo(string Kind, string Id, string? Source = null,
     int X = 0, int Y = 0, int Width = 0, int Height = 0, int Vertices = 0, int Triangles = 0, string? Tint = null)
 {
     public int Bones { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Nodes { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Primitives { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Materials { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Diagnostics { get; init; }
     public IReadOnlyDictionary<string, float>? Clips { get; init; }
 }
 
@@ -23,6 +32,8 @@ public sealed partial class Assets
     private readonly Dictionary<string, Mesh> _models = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Mesh> _sprites = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Vector4> _materials = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ModelScene> _scenes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, EnvironmentMap> _environments = new(StringComparer.Ordinal);
     private readonly List<AssetInfo> _metadata = [];
 
     private Assets() { }
@@ -32,6 +43,8 @@ public sealed partial class Assets
     public Mesh Mesh(string id) => Lookup(_models, "mesh", id);
     public Mesh Sprite(string id) => Lookup(_sprites, "sprite", id);
     public Vector4 Material(string id) => Lookup(_materials, "material", id);
+    public ModelScene Scene(string id) => Lookup(_scenes, "scene", id);
+    public EnvironmentMap Environment(string id) => Lookup(_environments, "environment", id);
 
     private static T Lookup<T>(Dictionary<string, T> entries, string kind, string id) =>
         entries.TryGetValue(id, out var value) ? value : throw new InvalidDataException($"Unknown {kind} '{id}'.");
@@ -85,12 +98,15 @@ public sealed partial class Assets
 
         var rigFiles = new Dictionary<string, SkinnedModel>(StringComparer.Ordinal);
         var meshFiles = new Dictionary<string, Mesh>(StringComparer.Ordinal);
+        var sceneBudget = new SceneBudget();
+        var sceneFiles = new Dictionary<string, ModelScene>(StringComparer.Ordinal);
+        var environmentFiles = new Dictionary<string, EnvironmentMap>(StringComparer.Ordinal);
         var prefabs = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var section in root.EnumerateObject())
         {
             if (section.Name == "atlas")
                 continue;
-            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs"))
+            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs" or "environments" or "scenes"))
                 throw new InvalidDataException($"Unsupported asset section '{section.Name}'.");
             if (section.Value.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException($"Expected an object of stable IDs in '{section.Name}'.");
@@ -103,6 +119,34 @@ public sealed partial class Assets
 
                 switch (section.Name)
                 {
+                    case "scenes":
+                        string scenePath = PathFor(value, id, ".glb");
+                        if (!sceneFiles.TryGetValue(scenePath, out var model))
+                        {
+                            model = Decode(id, scenePath, open, stream => ReadScene(stream, sceneBudget));
+                            sceneFiles.Add(scenePath, model);
+                        }
+                        _scenes.Add(id, model);
+                        var unique = model.Primitives.Select(p => p.Mesh).Distinct().ToArray();
+                        _metadata.Add(new("scene", id, scenePath,
+                            Vertices: unique.Sum(m => m.Vertices.Length),
+                            Triangles: unique.Sum(m => m.Indices.Length / 3))
+                        {
+                            Nodes = model.Nodes.Count(n => n.Active), Primitives = model.Primitives.Count,
+                            Materials = model.Primitives.Select(p => p.MaterialIndex).Distinct().Count(),
+                            Diagnostics = model.Diagnostics
+                        });
+                        break;
+                    case "environments":
+                        string mapPath = PathFor(value, id, ".mibl");
+                        if (!environmentFiles.TryGetValue(mapPath, out var map))
+                        {
+                            map = Decode(id, mapPath, open, EnvironmentMap.Load);
+                            environmentFiles.Add(mapPath, map);
+                        }
+                        _environments.Add(id, map);
+                        _metadata.Add(new("environment", id, mapPath, Width: map.Width, Height: map.Height));
+                        break;
                     case "prefabs":
                         if (prefabs.Count >= 4096) throw new InvalidDataException("More than 4096 prefabs.");
                         string source = PathFor(value, id, ".json");

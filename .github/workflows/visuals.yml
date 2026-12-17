@@ -58,6 +58,10 @@ jobs:
         run: python -B tests/local-lights-smoke.py
       - name: Check image-based lighting across polished, rough and matte surfaces
         run: python -B tests/environment-smoke.py
+      - name: Compare independent samplers, UV channels, alpha coverage and image retirement
+        run: python -B tests/mapped-smoke.py
+      - name: Compare live pose revisions and shared instance uploads
+        run: python -B tests/pose-smoke.py
       - name: Compare skeletal animation across Vulkan and WebGL
         run: python tests/pelagic-smoke.py
       - name: Repeat fast moving contacts in WebAssembly
@@ -66,6 +70,10 @@ jobs:
         run: python tests/web-smoke.py
       - name: Export a project and take over its recorded run
         run: python tests/project-web-smoke.py
+      - name: Load selected assets from detached desktop and web bundles
+        run: python -B tests/asset-targets-smoke.py
+      - name: Compare image quality and resource cost after simplifying a flagged draw
+        run: python -B tests/audit-smoke.py --native --web
       - name: Check the self-contained desktop player
         run: |
           dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export desktop --project samples/Breakwater --out artifacts/standalone-desktop
@@ -130,6 +138,10 @@ jobs:
         run: |
           dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Ornithopter --out artifacts/ornithopter
           CHROMIUM_PATH=$(command -v google-chrome) python -B tests/ornithopter-smoke.py artifacts/ornithopter
+      - name: Walk through an imported Blender doorway and compare four poses
+        run: |
+          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Threshold --out artifacts/threshold
+          CHROMIUM_PATH=$(command -v google-chrome) python -B tests/threshold-smoke.py artifacts/threshold
       - name: Verify command replay and live takeover in WebGL
         run: |
           dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Outpost --out artifacts/outpost

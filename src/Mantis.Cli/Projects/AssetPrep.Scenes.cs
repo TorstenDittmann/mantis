@@ -1,0 +1,86 @@
+namespace Mantis.Cli;
+
+internal sealed partial class AssetPrep
+{
+    private const string SceneFormat = "mantis.gltf/1";
+    private sealed record PackedScene(string Format, string[] Sources, string Output);
+
+    // A glTF file can name external buffers and images. Track them exactly like direct recipe inputs.
+    private Dictionary<string, PackedScene> ReadSources(IEnumerable<string> paths,
+        SortedDictionary<string, string> licenses, HashSet<string> inactive, SortedDictionary<string, string> scenes,
+        Metadata? old, List<string> packed, CancellationToken token)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var files = new Dictionary<string, PackedScene>(StringComparer.Ordinal);
+        int remaining = 128 * MiB;
+        long outputBytes = 0;
+        var outputs = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string path in paths.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
+            Read(path);
+        foreach (string path in scenes.Values.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
+        {
+            Read(path);
+            PackedScene scene;
+            var prior = old?.Scenes?.GetValueOrDefault(path);
+            // Only the root document can name dependencies. If it changed, discard the old list
+            // before opening anything so a removed texture can be deleted in the same edit.
+            if (prior is { Format: SceneFormat } && Unchanged(path) && prior.Sources.Contains(path)
+                && prior.Sources.All(Unchanged) && old!.Files.TryGetValue(prior.Output, out var digest)
+                && prior.Output == $"Prepared/{digest}.glb")
+            {
+                scene = prior;
+            }
+            else
+            {
+                var sources = new HashSet<string>(StringComparer.Ordinal);
+                byte[] glb = GltfPack.Pack(path, name => { sources.Add(name); return Read(name); },
+                    (bytes, type) =>
+                    {
+                        token.ThrowIfCancellationRequested();
+                        return GltfImages.Normalize(bytes, type);
+                    });
+                scene = new(SceneFormat, sources.Order(StringComparer.Ordinal).ToArray(), $"Prepared/{Digest(glb)}.glb");
+                _outputs.TryAdd(scene.Output, glb);
+                packed.Add(path);
+            }
+            if (outputs.Add(scene.Output))
+            {
+                outputBytes += _outputs.TryGetValue(scene.Output, out var data)
+                    ? data.Length : new FileInfo(SafePath(_assets, scene.Output)).Length;
+                if (outputBytes > 128 * MiB) throw Error("Packed glTF scenes exceed 128 MiB.");
+            }
+            files.Add(path, scene);
+        }
+
+        foreach (string path in licenses.Keys)
+            if (!_inputs.ContainsKey(path) && !inactive.Contains(path)) throw Error($"License for unused source '{path}'.");
+        if (files.Count != 0)
+        {
+            // Cold loads visit views in file order. Cache hits visit sorted paths.
+            var sorted = _dependencies.OrderBy(pair => pair.Key, StringComparer.Ordinal).ToArray();
+            _dependencies.Clear();
+            foreach (var pair in sorted) _dependencies.Add(pair.Key, pair.Value);
+        }
+        return files;
+
+        bool Unchanged(string name)
+        {
+            Read(name);
+            return old!.Dependencies.GetValueOrDefault(name)?.Sha256 == _dependencies[name].Sha256;
+        }
+
+        byte[] Read(string path)
+        {
+            token.ThrowIfCancellationRequested();
+            if (_inputs.TryGetValue(path, out var input)) return input;
+            if (!names.Add(path)) throw Error($"Case collision for source '{path}'.");
+            string file = SafePath(project, "Art/" + path);
+            if (!File.Exists(file)) throw Error($"Missing source 'Art/{path}'. Check filename case.");
+            byte[] data = ReadSmall(file, remaining);
+            remaining -= data.Length;
+            _inputs.Add(path, data);
+            _dependencies.Add(path, new(Digest(data), data.Length, licenses.GetValueOrDefault(path)));
+            return data;
+        }
+    }
+}

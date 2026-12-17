@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "Mantis.Cli.Local"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("packages", type=Path, nargs="?", default=ROOT / "artifacts/packages")
-parser.add_argument("--version", default="0.4.0-dev.10")
+parser.add_argument("--version", default="0.4.0-dev.17")
 parser.add_argument("--web", action="store_true", help="also publish and check the WebAssembly bundle")
 parser.add_argument("--desktop", action="store_true", help="also publish and check the native bundle")
 options = parser.parse_args()
@@ -61,9 +61,13 @@ with tempfile.TemporaryDirectory(prefix="mantis-sdk-") as folder:
     assert work in sdk.parents, f"Unexpected SDK location {sdk}"
     game_ref = sdk / "src/Mantis.Game/Mantis.Game.csproj"
     assert game_ref.is_file(), game_ref
-    for required in ("Mantis.Rendering/EnvironmentMap.cs", "Mantis.Rendering/LocalLight.cs", "Mantis.Game/Prefab.cs", "Mantis.Game/Assets.Prefabs.cs",
+    for required in ("Mantis.Game/Assets.cs", "Mantis.Game/Assets.Scene.cs",
+                     "Mantis.Game/Assets.SceneMaterials.cs", "Mantis.Game/ModelScene.cs", "Mantis.Game/ModelPose.cs",
+                     "Mantis.Rendering/DynamicInstances.cs", "Mantis.Rendering/SurfaceMaps.cs", "Mantis.Rendering/EnvironmentMap.cs", "Mantis.Rendering/LocalLight.cs", "Mantis.Game/Prefab.cs", "Mantis.Game/Assets.Prefabs.cs",
+                     "Mantis.Rendering/GeometryAudit.cs", "Mantis.Headless/GeometryCommand.cs",
                      "Mantis.Rendering/PbrAtlas.cs", "Mantis.Rendering/PbrMaterial.cs",
-                     "Mantis.Rendering/RenderGraph.cs", "Mantis.Sdl/FrameTargets.cs",
+                     "Mantis.Rendering/RenderGraph.cs", "Mantis.Sdl/FrameTargets.cs", "Mantis.Sdl/MaterialImages.cs",
+                     "Mantis.Sdl/Shaders/mapped.frag.spv", "Mantis.Sdl/Shaders/cutout.frag.metal",
                      "Mantis.Sdl/Shaders/post.vert.spv", "Mantis.Sdl/Shaders/post.frag.spv",
                      "Mantis.Sdl/Shaders/post.vert.metal", "Mantis.Sdl/Shaders/post.frag.metal"):
         assert (sdk / "src" / required).is_file(), required
@@ -72,6 +76,8 @@ with tempfile.TemporaryDirectory(prefix="mantis-sdk-") as folder:
     assert (transport / "Mantis.Transport.csproj").is_file() and (transport / "TlsAuthority.cs").is_file()
     check = mantis("check")
     assert "duck-1" in check["objects"], check
+    report = mantis("audit", "--no-build", "--view", "3d", "--tick", "15")
+    assert report["tick"] == 15 and report["audit"]["triangles"] > 0 and not report["audit"]["errors"], report
     assets = json.loads((project / "obj/project.assets.json").read_text(encoding="utf-8-sig"))
     frameworks = assets["project"]["restore"]["frameworks"].values()
     references = {Path(path).resolve() for f in frameworks for path in f["projectReferences"]}
@@ -95,9 +101,13 @@ with tempfile.TemporaryDirectory(prefix="mantis-sdk-") as folder:
     source.write_text(original.replace("RescueRange = 1", "RescueRange = 2"), encoding="utf-8")
     after = verify("after", True)
     assert game_ref.is_file(), game_ref
-    for required in ("Mantis.Rendering/EnvironmentMap.cs", "Mantis.Rendering/LocalLight.cs", "Mantis.Game/Prefab.cs", "Mantis.Game/Assets.Prefabs.cs",
+    for required in ("Mantis.Game/Assets.cs", "Mantis.Game/Assets.Scene.cs",
+                     "Mantis.Game/Assets.SceneMaterials.cs", "Mantis.Game/ModelScene.cs", "Mantis.Game/ModelPose.cs",
+                     "Mantis.Rendering/DynamicInstances.cs", "Mantis.Rendering/SurfaceMaps.cs", "Mantis.Rendering/EnvironmentMap.cs", "Mantis.Rendering/LocalLight.cs", "Mantis.Game/Prefab.cs", "Mantis.Game/Assets.Prefabs.cs",
+                     "Mantis.Rendering/GeometryAudit.cs", "Mantis.Headless/GeometryCommand.cs",
                      "Mantis.Rendering/PbrAtlas.cs", "Mantis.Rendering/PbrMaterial.cs",
-                     "Mantis.Rendering/RenderGraph.cs", "Mantis.Sdl/FrameTargets.cs",
+                     "Mantis.Rendering/RenderGraph.cs", "Mantis.Sdl/FrameTargets.cs", "Mantis.Sdl/MaterialImages.cs",
+                     "Mantis.Sdl/Shaders/mapped.frag.spv", "Mantis.Sdl/Shaders/cutout.frag.metal",
                      "Mantis.Sdl/Shaders/post.vert.spv", "Mantis.Sdl/Shaders/post.frag.spv",
                      "Mantis.Sdl/Shaders/post.vert.metal", "Mantis.Sdl/Shaders/post.frag.metal"):
         assert (sdk / "src" / required).is_file(), required

@@ -118,8 +118,12 @@ internal sealed partial class Conservatory
             float u = ((int)pane.Tile & 1) * .5f + .002f;
             float v = ((int)pane.Tile / 2) * .5f + .002f;
             var data = _glass.Vertices.AsSpan(i * 4, 4);
-            data[0] = new(pane.A, UnitY, pane.Color, new(u, v));
-            data[1] = new(pane.B, UnitY, pane.Color, new(u + .496f, v));
+            // A fanlight wedge has one corner at the hub. Split its left edge
+            // so both triangles use the same fixed index layout as sorted quads.
+            bool wedge = pane.A == pane.B;
+            data[0] = new(wedge ? (pane.A + pane.D) * .5f : pane.A, UnitY, pane.Color,
+                new(u, wedge ? v + .248f : v));
+            data[1] = new(pane.B, UnitY, pane.Color, new(wedge ? u : u + .496f, v));
             data[2] = new(pane.C, UnitY, pane.Color, new(u + .496f, v + .496f));
             data[3] = new(pane.D, UnitY, pane.Color, new(u, v + .496f));
         }

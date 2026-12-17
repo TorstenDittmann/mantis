@@ -2,6 +2,8 @@
 
 [Foundry](../samples/Foundry) shows nine spheres under a moving sun. Each row uses one set of maps. Moving from left to right increases the roughness factor and broadens the highlights. The same C# material draws through SDL GPU and WebGL 2.
 
+For independent images, UV sets, filters, wrapping and alpha cutouts, use [surface maps](surface-maps.md).
+
 ## Start with constant factors
 
 Use a mesh with outward normals. The factors below describe copper in linear RGB. The new mesh shares the source arrays, so the renderer can reuse their GPU buffers. Put this setup in initialization code and reuse the scene.

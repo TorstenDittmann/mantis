@@ -23,6 +23,10 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
     public Surface Surface { get; init; }
     /// <summary>Optional physically based material for lit world geometry. Use with Surface.Standard.</summary>
     public PbrMaterial? Material { get; init; }
+    /// <summary>Optional independent samplers for a lit material. Requires Uv1, even when all maps use UV0.</summary>
+    public SurfaceMaps? Maps { get; init; }
+    /// <summary>Immutable secondary coordinates, indexed like Vertices. Share the array across draws.</summary>
+    public Vector2[]? Uv1 { get; init; }
     public Vertex[] Vertices { get; } = vertices;
     public uint[] Indices { get; } = indices;
 
@@ -54,10 +58,12 @@ public enum RenderPass
     Transparent = 8
 }
 
-/// <summary>Set a fresh array when changing instance data. Hosts cache immutable arrays by identity.</summary>
+/// <summary>Arrays are immutable by default. For frequent changes use DynamicInstances.Bind.</summary>
 public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
 {
     public RenderPass Passes { get; init; } = RenderPass.Both;
+    /// <summary>Zero for immutable arrays. Dynamic arrays share their revision across all batches.</summary>
+    public ulong InstanceRevision => DynamicInstances.RevisionOf(Instances);
 }
 
 /// <summary>Indirect illumination of PBR materials from a prepared radiance map. Rotation is in radians about Y.</summary>

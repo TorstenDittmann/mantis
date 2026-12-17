@@ -33,7 +33,7 @@ Load the assets once in your game class. The loader caches a successful load for
 private readonly Assets _assets = Assets.Load(typeof(ProjectGame).Assembly);
 ```
 
-Use the same atlas for every batch in a scene. For example, with a camera and scene already set up in `Draw`, select the graphic and add one instance.
+Sprites and legacy mesh batches share a scene atlas. [glTF scenes](gltf.md) carry their own material textures. For example, with a camera and scene already set up in `Draw`, select the graphic and add one instance.
 
 ```csharp
 scene.Texture = _assets.Atlas;
@@ -48,6 +48,8 @@ The example uses `Mantis.Game` and `System.Numerics`. Treat shared mesh arrays a
 | Entry | Supported data |
 | --- | --- |
 | `atlas` | One non-interlaced, 8-bit RGB or RGBA PNG, 1–4096 pixels on each axis. RGB becomes opaque RGBA. Convert indexed, grayscale or animated images to static RGBA before import. |
+| [`scenes`](gltf.md) (.glb) | Static glTF scenes with hierarchy, independent textures, samplers and multiple materials. Prepare external images before loading. |
+| [`environments`](preparation.md#bake-a-lighting-panorama) (.mibl) | A prepared lighting map for a PBR scene. Read `assets.Environment(id)` and share the map across draws. |
 | [`prefabs`](prefabs.md) (.json) | Static mesh and sprite compositions, including nested references with transforms and local material overrides. Inspect leaf IDs through `assets.Prefab(id).Parts`. |
 | `sprites` | `[x, y, width, height]` in integer pixels from the top left of the atlas. A sprite is an unlit, centered unit square in XY. Scale its transform to the desired aspect ratio. |
 | `meshes` (.obj) | OBJ positions (`v`), optional UVs (`vt`) and normals (`vn`), triangles and convex quads. Positive and relative indices are supported. Groups are flattened. Export normals for smooth surfaces. Missing normals use the triangle normal. Disable material library export and apply a tint in C#. |
@@ -56,7 +58,7 @@ The example uses `Mantis.Game` and `System.Numerics`. Treat shared mesh arrays a
 | `meshes` (.vox) | MagicaVoxel 150 with one SIZE, XYZI and RGBA chunk. Coordinates keep their original axes, centered on the size box. Index zero is empty. The loader removes internal faces and merges adjacent coplanar faces with matching palette indices. |
 | `materials` | RGBA multipliers written as `#RRGGBB` or `#RRGGBBAA`. Alpha defaults to 255. |
 
-For lit world draws, [pack a metallic-roughness atlas](materials.md) from matching RGBA8 images and assign `Mesh.Material`. This is an opt-in C# workflow. Static GLB loading still uses the subset listed above.
+For lit world draws, [pack a metallic-roughness atlas](materials.md) from matching RGBA8 images and assign `Mesh.Material`. This is an opt-in C# workflow. Use the `scenes` section for textured GLBs. The `meshes` section keeps its original flattening behavior.
 
 OBJ texture coordinates use a bottom-left origin and the loader flips V for the atlas. Mantis samples the atlas with nearest filtering and clamped edges. Untextured geometry uses UV `(0, 0)`. Reserve a white pixel there when combining colored geometry and sprites. An omitted atlas defaults to a white pixel.
 

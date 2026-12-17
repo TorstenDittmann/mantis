@@ -45,6 +45,10 @@ public sealed class AgentTests : IDisposable
         Assert.Equal("boolean", schemas["run"]["segmented"]!["type"]!.GetValue<string>());
         Assert.Equal("string", schemas["run"]["expect"]!["type"]!.GetValue<string>());
         Assert.Empty(schemas["check"]!.AsObject());
+        Assert.Equal(["height", "noBuild", "runId", "seed", "tick", "view", "width"],
+            schemas["audit"]!.AsObject().Select(p => p.Key).Order());
+        Call("audit", new { view = "ortho" }, error: true, project: true);
+        Call("audit", new { from = "/tmp/trace" }, error: true, project: true);
         Assert.Equal("integer", schemas["sequence"]["stride"]!["type"]!.GetValue<string>());
         Assert.Null(schemas["sequence"]["out"]);
         foreach (string name in new[] { "profile", "sequence", "capture" })

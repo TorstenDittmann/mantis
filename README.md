@@ -8,6 +8,14 @@ A C# game engine for developers and coding agents. Run a game on a CPU, inspect 
 
 The 32-second film runs automatically. Follow a courier over a bridge and through a crumbling barricade. The same simulation runs headlessly, with native SDL graphics or in a WebGL 2 browser. Inspect the [vault](https://brilliant-fire-b35b.yeet.page/?tick=450) or the [wall impact](https://brilliant-fire-b35b.yeet.page/?tick=785) at a fixed tick.
 
+## Step through a Blender doorway
+
+[![A blue oak door, stone arch and flowering vines](docs/threshold.jpg)](https://clever-wave-3434.yeet.page/)
+
+[Watch Threshold](https://clever-wave-3434.yeet.page/) · [Fountain garden](https://clever-wave-3434.yeet.page/?tick=480) · [Moving hinge](https://clever-wave-3434.yeet.page/?tick=800) · [Source and Blender generator](samples/Threshold)
+
+The 16-second film uses a [textured glTF scene](docs/gltf.md). The camera passes through the door and returns. The wood, glass and brass keep their original material assignments. The headless tests compare both Blender export formats and the open pose.
+
 ## Rotate the studio lights
 
 [![An articulated brass dragonfly with turquoise wings and mirrored eyes](docs/ornithopter.jpg)](https://bright-storm-726c.yeet.page/)
@@ -98,6 +106,7 @@ The [development tool package](docs/projects.md#install-a-packaged-build) includ
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll new ../Tidepool
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll run --project ../Tidepool --verify --save first.json
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll inspect first.json duck-1 --tick 45
+dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll audit --project ../Tidepool --from first.json --tick 45 --no-build
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll mcp --project ../Tidepool
 ```
 
@@ -202,6 +211,10 @@ Serve the entire new directory over HTTP with `.wasm` served as `application/was
 - [Compatibility](docs/compatibility.md), [SDK upgrades](docs/upgrades.md) and [headless edit timings](docs/iteration.md) cover existing games and changes to the toolchain.
 - [SecureRelay](docs/transport.md) checks optional mutual TLS authentication, protocol compatibility and session limits on loopback.
 - [Indoor visibility](docs/visibility.md) checks which models remain visible after editing a wall. Run [the world benchmark](docs/world-budgets.md) with software Vulkan to measure the cost of streaming and repairing walls.
+
+## Find costly geometry on a CPU
+
+Run `mantis audit --project samples/Threshold --tick 60 --width 1280 --height 720` or call the project MCP tool `audit`. Read `audit.issues` for broken geometry and textures, then `audit.candidates` for batches with many subpixel triangles. The [audit guide](docs/geometry-audit.md) shows how to verify a change against the original replay, image and memory use. For separate browser and desktop models, use [asset variants](docs/preparation.md#select-assets-for-an-export).
 
 ## Profile a rendered game
 

@@ -88,19 +88,7 @@ try
     string? runId = null;
     if (from != null)
     {
-        if (Directory.Exists(from))
-        {
-            var archive = new TraceArchive(from);
-            session = GameSession.Verify(game, archive);
-            runId = archive.Summary["runId"]!.GetValue<string>();
-        }
-        else
-        {
-            string trace = File.ReadAllText(from);
-            session = GameSession.Verify(game, trace);
-            using var document = JsonDocument.Parse(trace);
-            runId = document.RootElement.GetProperty("runId").GetString();
-        }
+        session = GameSession.VerifyRecording(game, from, out runId);
         if (tick > session.LastTick)
             throw new ArgumentException($"Trace ends at tick {session.LastTick}.");
     }
@@ -341,7 +329,7 @@ try
             waitMs = last.WaitMs, uploadMs = last.UploadMs, uploadedBytes = host.UploadedBytes,
             geometryBytes = host.GeometryBytes, drawCalls = host.DrawCalls, triangles = host.Triangles,
             textures = new { atlasBytes = host.AtlasBytes, environmentBytes = host.EnvironmentBytes,
-                targetBytes = host.TargetBytes, targetCount = host.TargetCount },
+                materialBytes = host.MaterialBytes, targetBytes = host.TargetBytes, targetCount = host.TargetCount },
             worldFormat = host.WorldFormat, hdrStatus = host.HdrStatus, hdrReason = host.HdrReason,
             localShadowFaces = host.LocalShadowFaces,
             stages = Stages(), gpuStatus = "unavailable",

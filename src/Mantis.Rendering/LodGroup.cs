@@ -21,6 +21,8 @@ public sealed class LodGroup
     public LodGroup(Batch full, Mesh? distant = null, float switchDistance = 0)
     {
         RenderGraph.ValidateMask(full.Passes);
+        if (full.InstanceRevision != 0)
+            throw new ArgumentException("LOD groups require immutable instances.", nameof(full));
         if (full.Mesh == null || full.Instances is not { Length: > 0 } ||
             full.Mesh.Surface == Surface.Sky || (full.Passes & RenderPass.Overlay) != 0)
             throw new ArgumentException("Expected a world mesh and at least one instance.", nameof(full));

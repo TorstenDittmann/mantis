@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from urllib.parse import urljoin
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -66,6 +67,72 @@ def check_profile(browser, url, frames):
     page.close()
 
 
+def inspect(page):
+    page.evaluate("""async () => {
+        const runtime = getDotnetRuntime(0)
+        const { Mantis } = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName)
+        window.snapshot = () => JSON.parse(Mantis.Web.Program.Snapshot())
+    }""")
+
+
+def check_restricted_embed(browser, url, frames):
+    # Embed the real export with no allow-pointer-lock token and deny controller access.
+    # Keep the same origin for loading the runtime, the trace and the game's bindings.
+    page = browser.new_page(viewport={'width': 800, 'height': 540})
+    page.set_default_timeout(90000)
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    page.clock.install(time=start)
+    page.goto(urljoin(url, '/'))
+    page.set_content(f"""<iframe width="640" height="400" sandbox="allow-scripts allow-same-origin"
+                                 allow="gamepad 'none'" src="{url}&quality=review"></iframe>""")
+    game = page.frames[-1]
+    game.wait_for_selector('body[data-ready], #notice.error')
+    assert not game.locator('#notice.error').count(), game.locator('#notice').inner_text()
+    expect(game.locator('#check')).to_contain_text('Matches trace')
+    page.clock.pause_at(start + timedelta(hours=1))
+    inspect(game)
+    assert game.evaluate("""() => {
+        try { navigator.getGamepads() }
+        catch (error) { return error.name === 'SecurityError' }
+        return false
+    }""")
+
+    def snapshot():
+        page.clock.fast_forward(17)
+        return game.evaluate('snapshot()')
+
+    assert game.evaluate('snapshot()') == frames[68]
+    box = game.locator('canvas').bounding_box()
+    x, y = int(box['x'] + box['width'] / 2), int(box['y'] + box['height'] / 2)
+    page.mouse.move(x, y)
+    page.mouse.down()
+    expect(game.locator('#look-hint')).to_have_text('Drag to look')
+    expect(game.locator('#mode')).to_have_text('Live')
+    assert game.evaluate('document.pointerLockElement === null')
+    page.clock.fast_forward(17)  # First frame establishes the simulation clock.
+    aimed = snapshot()
+    assert aimed['tick'] == 69 and aimed['input'] == dict(held=['fire'], pressed=['fire']), aimed
+    page.mouse.move(x + 30, y - 12)
+    turned = snapshot()
+    assert turned['input'] == dict(held=['fire'], lookX=.06, lookY=.024), turned
+    for axis, delta in [('yaw', .06), ('pitch', .024)]:
+        actual = turned['state']['player'][axis] - aimed['state']['player'][axis]
+        assert abs(actual - delta) < .0002, (axis, actual)
+    # Release outside the iframe. Hovering back must neither fire nor turn.
+    page.mouse.move(760, 500)
+    page.mouse.up()
+    assert snapshot()['input']['released'] == ['fire']
+    page.mouse.move(x, y)
+    assert snapshot()['input'] == {}
+    game.locator('#switch').press('Enter')
+    assert game.evaluate('snapshot()') == frames[0]
+    expect(game.locator('#check')).to_contain_text('Matches trace')
+    assert not errors, errors
+    page.close()
+
+
 def check(url, frames, report):
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),
@@ -89,14 +156,7 @@ def check(url, frames, report):
         expect(page.locator('#check')).to_contain_text('Matches trace')
         expect(page.locator('#depth')).to_be_hidden()
         page.clock.pause_at(start + timedelta(hours=1))
-        def inspect():
-            page.evaluate("""async () => {
-                const runtime = getDotnetRuntime(0)
-                const { Mantis } = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName)
-                window.snapshot = () => JSON.parse(Mantis.Web.Program.Snapshot())
-            }""")
-
-        inspect()
+        inspect(page)
 
         def snapshot(ms=0):
             if ms:
@@ -188,7 +248,7 @@ def check(url, frames, report):
         page.wait_for_selector('body[data-ready], #notice.error')
         assert not page.locator('#notice.error').count(), page.locator('#notice').inner_text()
         page.clock.pause_at(start + timedelta(hours=2))
-        inspect()
+        inspect(page)
         assert snapshot() == frames[68]
         assert page.evaluate('window.mantisProfile === undefined')
         page.locator('#step').click()
@@ -215,6 +275,7 @@ def check(url, frames, report):
         assert not errors, errors
         page.close()
         check_profile(browser, url, frames)
+        check_restricted_embed(browser, url, frames)
         browser.close()
 
 
@@ -241,4 +302,4 @@ if __name__ == '__main__':
                       json.loads(data)['frames'], f'http://127.0.0.1:{http.server_port}/review/index.html')
             finally:
                 http.shutdown()
-    print('Passed browser command replay, seeking, takeover, key edges, look, gamepad and persistent binding checks.')
+    print('Passed browser command replay, seeking, takeover, key edges, look, gamepad, persistent bindings and restricted embed checks.')

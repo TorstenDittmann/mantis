@@ -113,7 +113,10 @@ internal sealed partial class Studio
                 foreach (var point in new[] { a, b })
                     vertices.Add(new(dir * point.Radius + point.Z * Vector3.UnitZ, n,
                         new(new Vector3(point.Brightness), 1), default));
-                if (k != 0) indices.AddRange([i - 2, i - 1, i, i, i - 1, i + 1]);
+                if (k == 0) continue;
+                // A rim on the axis contributes one triangle per sector.
+                if (a.Radius != 0) indices.AddRange([i - 2, i - 1, i]);
+                if (b.Radius != 0) indices.AddRange([i, i - 1, i + 1]);
             }
         }
         return new(vertices.ToArray(), indices.ToArray()) { Material = Graphite };

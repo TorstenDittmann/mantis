@@ -62,3 +62,29 @@ SDL windows are resizable and request high pixel density. The host updates its r
 After a Release build, run `python3 tests/playability-smoke.py` in the [Linux graphics test environment](maintainers.md#select-tests-by-change). Include `xrdb` from `x11-xserver-utils`, Xvfb, a Vulkan driver, Playwright, Pillow and Chromium. Set `CHROMIUM_PATH` for a system Chromium installation.
 
 The test verifies a CPU text recording in both players, then drives each host with keyboard and virtual controller events. It checks single-use menu input, typed shortcut letters, Unicode correction, restart and disconnect while firing. Native checks use X11 at 96 and 144 DPI and switch between landscape, square and portrait targets. Chromium uses a 2× device pixel ratio and measures a rendered square after two viewport changes. These are software and virtual device checks. Physical displays, controllers and mobile keyboards still need qualification.
+
+## Check an embedded player
+
+Use the [visual setup and export commands](testing.md#visual-checks-without-hardware-acceleration) to create a fresh Outpost build. The command test hosts the game under a subpath with a pinned trace. Its second player runs inside a 640 × 400 frame that lacks permission to lock the pointer or read a gamepad.
+
+```sh
+python3 -B tests/command-web-smoke.py artifacts/outpost-site
+python3 -B tests/project-web-smoke.py
+```
+
+The first test checks a real Chromium denial. It starts at tick 68, takes control, drags to look, releases fire outside the frame and switches back to replay. When the browser denies the gamepad API, keyboard and mouse input should remain available. For mouse control, look for **Drag to look** after clicking the canvas. The second test creates a new game, controls the response to a [Web Audio request](audio.md) and checks silent autoplay, retry and offline play.
+
+## Check a physical device
+
+Use the same revision and seed for each pair of desktop and browser observations. Save a separate row per host, device and screen configuration. Attach the replay, build checksum and any relevant [frame record](hardware-references.md). Include the OS build, browser version, controller model and connection, audio output and channel count, display resolution, drawable pixels, scaling factor, input method and embed restrictions. Omit personal identifiers such as device serial numbers.
+
+| Exercise | Expected observation | Observed result and evidence |
+| --- | --- | --- |
+| Open Outpost at tick 68 and take control | Matches the recorded view before takeover. The first live input advances at tick 69. | Pending |
+| Move and aim, hold fire, disconnect the controller, then reconnect at neutral | No uncommanded movement, firing or repeated release. Keyboard input still works. | Pending |
+| Deny pointer lock in an embed, then drag and release outside the player | Drag changes view. Re-entering with the button released neither fires nor turns. | Pending |
+| Start Duck Patrol with sound blocked and complete a rescue | Gameplay continues without sound. An activation rejection offers a retry. | Pending |
+| Allow sound, retry, start another rescue, then toggle mute | Only new effects sound. Mute silences both channels. Check both speakers and headphones when available. | Pending |
+| Resize, change display scale and return from background | Canvas fills the available area, the HUD remains legible and held inputs clear. | Pending |
+
+Record an unsupported or untested configuration explicitly. An automated permission test covers fallback behavior. Only a person listening to the output and using the hardware can confirm the physical checks in [PLAY-10](roadmap/02-gameplay.md).

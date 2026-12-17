@@ -1,6 +1,6 @@
 # Profile a project frame
 
-Use the same game revision, seed, replay, view, resolution and quality when comparing two runs. Check the tick and game state before comparing timings. The [headless benchmark](iteration.md) remains available on a machine without graphics. Rendering requires SDL GPU or WebGL 2. Software rendering is useful for finding missing passes and stale frames. Hardware qualification needs device measurements.
+Use the same game revision, seed, replay, view, resolution and quality when comparing two runs. Check the tick and game state before comparing timings. On a machine without graphics use the [headless benchmark](iteration.md) for build and replay timings or the [geometry audit](geometry-audit.md) for per-draw triangle counts and static mesh diagnostics. Rendering requires SDL GPU or WebGL 2. Software rendering is useful for finding missing passes and stale frames. Hardware qualification needs device measurements.
 
 ## Choose quality
 
@@ -63,7 +63,8 @@ Compare the following fields in the native last frame and the browser’s `windo
 | `drawCalls`, `triangles` | Indexed triangle triples multiplied by instance count per submission, including repeated shadow draws. A full-screen post triangle adds one of each. Clears, resolves and blits do not count. These totals include geometry that fails depth tests. |
 | `uploadedBytes`, `geometryBytes` | This draw’s atlas and geometry payload, and currently owned geometry buffer capacity. Excludes uniforms and internal driver copies. |
 | `textures.environmentBytes` | The live [environment atlas](environment-lighting.md) in RGBA16F bytes. Zero when no map is bound. |
-| `textures.atlasBytes` | The live RGBA8 texture payload. |
+| `textures.atlasBytes` | The live RGBA8 scene atlas. |
+| `textures.materialBytes` | [Independent material textures](surface-maps.md), including resident mip levels. Color and data bindings use separate storage. |
 | `textures.targetCount`, `textures.targetBytes` | Host-owned render attachments and estimated storage using eight bytes per sample for RGBA16F and four for RGBA8 and depth, including multisample storage. WebGL D24 uses an estimated four-byte slot. Excludes the window swapchain, default WebGL framebuffer, driver padding and pending releases. |
 
 Read `localShadowFaces` for the additional [point and spot light projections](local-lights.md#budget-shadows). Shadow pass timings and draws include them. The local depth atlas contributes to target memory only while at least one such face is active.

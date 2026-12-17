@@ -90,7 +90,7 @@ function cinematic(game, anchor, paused, yaw, software) {
 
 function setupAudio(runtime) {
     const button = $('#mute'), voices = new Map();
-    let context, muted = false;
+    let context, muted = false, resuming = false;
 
     function stop() {
         for (const voice of voices.values()) voice.source.stop();
@@ -101,15 +101,37 @@ function setupAudio(runtime) {
         muted = true;
         stop();
     }
-    function unlock(event) {
-        if (!event.isTrusted || muted || button.hidden) return;
+    function setMuted(value, blocked = false) {
+        muted = value;
+        button.setAttribute('aria-pressed', muted);
+        button.title = blocked ? 'Sound blocked. Retry sound (M)' : muted ? 'Unmute sound (M)' : 'Mute sound (M)';
+        button.setAttribute('aria-label', blocked ? 'Retry sound' : 'Mute sound');
+        $('#mute use').setAttribute('href', muted ? '#silent' : '#speaker');
+        if (muted) stop();
+    }
+    async function unlock(event) {
+        if (!event.isTrusted || muted || resuming || button.hidden) return;
         try {
-            context ??= new AudioContext();
-            if (context.state === 'suspended') context.resume().catch(disable);
-        } catch { disable(); }
+            if (!context || context.state === 'closed') {
+                context = new AudioContext();
+                context.addEventListener('statechange', () => {
+                    if (context.state !== 'running') stop();
+                });
+            }
+            // Some embedded browsers keep this promise pending until activation.
+            // One attempt is enough. Never queue sounds against a stopped clock.
+            if (context.state !== 'running') {
+                resuming = true;
+                await context.resume();
+            }
+        } catch (error) {
+            if (error?.name === 'NotAllowedError' || error?.name === 'SecurityError') {
+                if (!muted) setMuted(true, true);
+            } else disable();
+        } finally { resuming = false; }
     }
     function play(slot, data, length, rate, left, right) {
-        if (!context || muted || document.hidden || !length) return false;
+        if (context?.state !== 'running' || muted || document.hidden || !length) return false;
         try {
             voices.get(slot)?.source.stop();
             const buffer = context.createBuffer(1, length, rate);
@@ -154,12 +176,8 @@ function setupAudio(runtime) {
     if (typeof AudioContext !== 'function') return;
 
     function toggle(event) {
-        muted = !muted;
-        button.setAttribute('aria-pressed', muted);
-        button.title = muted ? 'Unmute sound (M)' : 'Mute sound (M)';
-        $('#mute use').setAttribute('href', muted ? '#silent' : '#speaker');
-        if (muted) stop();
-        else unlock(event);
+        setMuted(!muted);
+        if (!muted) unlock(event);
     }
     button.hidden = false;
     button.onclick = toggle;

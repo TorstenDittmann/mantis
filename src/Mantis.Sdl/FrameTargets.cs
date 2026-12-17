@@ -79,6 +79,9 @@ public sealed partial class SdlHost
         if (_litPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _litPipeline);
         if (_litAlphaPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _litAlphaPipeline);
         _litPipeline = _litAlphaPipeline = 0;
+        if (_mappedPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _mappedPipeline);
+        if (_mappedAlphaPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _mappedAlphaPipeline);
+        _mappedPipeline = _mappedAlphaPipeline = 0;
         ReleaseMultisample();
     }
 
@@ -86,6 +89,8 @@ public sealed partial class SdlHost
     {
         ReleaseLitColor();
         if (_shadowPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _shadowPipeline);
+        if (_cutoutPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _cutoutPipeline);
+        _cutoutPipeline = 0;
         ReleaseTarget(_localAtlas);
         _localAtlas = 0;
         ReleaseTarget(_shadowMap);

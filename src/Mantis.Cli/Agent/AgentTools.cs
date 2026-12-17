@@ -21,6 +21,16 @@ internal sealed class AgentTools
             _tools["run"].Fields.Add("expect", new("string", "Expected field at the stop tick, e.g. mission.extracted=true."));
             _tools["run"].Fields.Add("noBuild", new("boolean", "Reuse the last headless build. Omit after any edits."));
             _tools["benchmark"] = new("Measure the selected project's headless replay and verify its final state.", new());
+            _tools["audit"] = new("Inspect one frame without a GPU. Report geometry and texture errors and rank dense world draws by subpixel triangle count. Defaults to tick 0 at 1280 by 720.", new()
+            {
+                ["runId"] = RunId with { Required = false },
+                ["tick"] = Tick,
+                ["seed"] = _tools["run"].Fields["seed"],
+                ["view"] = View,
+                ["width"] = new("integer", "Frame width in pixels, 320 to 4096."),
+                ["height"] = new("integer", "Frame height in pixels, 180 to 4096."),
+                ["noBuild"] = _tools["run"].Fields["noBuild"]
+            });
             _tools["capture"].Fields.Add("quality", Quality);
             _tools["profile"] = new("Profile simulation and SDL rendering offscreen. measurements.lastFrame gives tick, camera, per-pass timings and counts, textures and uploads. Requires a Vulkan or Metal device.", new()
             {
@@ -44,9 +54,11 @@ internal sealed class AgentTools
                 ["height"] = new("integer", "Image height in pixels, 180 to 4096.")
             });
             _tools["export_desktop"] = new("Publish a self-contained game for this desktop platform.", new());
-            _tools["check"] = new("Validate assets and both camera views. Return the initial render graph, HDR exposure, local lights, environment lighting, PBR material factors and atlas regions, object IDs and replay length.", new());
-            _tools["prepare"] = new("Pack the selected project's Art/prepare.json into Assets. Refuses edits to hand-authored files.", new()
+            _tools["check"] = new("Validate assets and both camera views. Return the initial render graph, HDR exposure, local lights, environment lighting, PBR material factors, atlas regions, independent images, UV channels and samplers, object IDs and replay length.", new());
+            _tools["prepare"] = new("Pack the selected project's Art/prepare.json into Assets, including glTF scenes, external images and offline HDR environment bakes. Refuses edits to hand-authored files.", new()
             {
+                ["target"] = new("string", "Choose the asset variant. Defaults to universal.",
+                    Choices: ["universal", "web", "desktop"]),
                 ["check"] = new("boolean", "Check for stale prepared assets without writing. Returns an error for stale outputs.")
             });
         }
@@ -171,6 +183,7 @@ internal sealed class AgentTools
         switch (name)
         {
             case "prepare":
+                Option("target");
                 if (args["check"]?.GetValue<bool>() == true) command.Add("--check");
                 break;
             case "run":
@@ -211,6 +224,15 @@ internal sealed class AgentTools
                     command.AddRange(["--before-web", Artifact("web", earlierWeb.ToString())]);
                 if (args["webId"] is { } web)
                     command.AddRange(["--web", Artifact("web", web.ToString())]);
+                break;
+            case "audit":
+                if (args["runId"] != null) command.AddRange(["--from", Trace("runId")]);
+                Option("seed");
+                Option("tick");
+                Option("view");
+                Option("width");
+                Option("height");
+                if (args["noBuild"]?.GetValue<bool>() == true) command.Add("--no-build");
                 break;
             case "profile":
             case "sequence":

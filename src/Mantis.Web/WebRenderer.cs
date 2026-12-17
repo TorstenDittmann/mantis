@@ -6,18 +6,26 @@ using Mantis.Rendering;
 namespace Mantis.Web;
 
 /// <summary>
-/// Array identity controls residency and vertex revisions control in-place updates.
+/// Array identity controls residency and revisions control in-place updates.
 /// Pointers are pinned for one synchronous call, never kept by JS.
 /// </summary>
 internal sealed partial class WebRenderer
 {
-    private const int DrawStride = 5;
+    private const int DrawStride = 5, MapStride = 11;
+    private readonly record struct ImageKey(Atlas Image, bool Srgb);
+    private readonly record struct SamplerKey(int S, int T, int Min, int Mag);
     private readonly Slots<Vertex[]> _vertices = new();
     private readonly List<ulong> _vertexRevisions = [];
     private readonly Slots<uint[]> _indices = new();
     private readonly Slots<Instance[]> _instances = new();
+    private readonly List<ulong> _instanceRevisions = [];
+    private readonly Slots<Vector2[]> _uv1 = new();
+    private readonly Slots<ImageKey> _images = new();
+    private readonly Slots<SamplerKey> _samplers = new();
+    private readonly List<bool> _mipped = [];
     private readonly LocalLightBuffer _localLights = new();
     private int[] _draws = [];
+    private int[] _mapBindings = [];
     private PbrUniforms[] _pbr = [];
     private Atlas? _texture;
     private EnvironmentMap? _environment;
@@ -59,21 +67,34 @@ internal sealed partial class WebRenderer
         int count = 0;
         int capacity = scene.Batches.Count * DrawStride;
         PbrUniforms[]? materials = null;
+        int[]? maps = null;
         if (_draws.Length < capacity)
             _draws = new int[capacity];
 
         // Reserve all survivors before recycling slots. A new batch early in the draw
         // order must never overwrite data still needed by a later draw.
-        foreach (var (mesh, instances) in scene.Batches)
+        foreach (var batch in scene.Batches)
         {
+            var (mesh, instances) = batch;
             if (instances.Length == 0 || mesh.Indices.Length == 0) continue;
             _vertices.Keep(mesh.Vertices);
             _indices.Keep(mesh.Indices);
             _instances.Keep(instances);
+            if (mesh.Maps is not { } textures) continue;
+            _uv1.Keep(mesh.Uv1!);
+            for (int i = 0; i < 5; i++)
+                if (textures[i] is { } map)
+                {
+                    _images.Keep(new(map.Image, i is 0 or 4));
+                    _samplers.Keep(new(map.WrapS, map.WrapT, map.MinFilter, map.MagFilter));
+                }
         }
         _vertices.Recycle();
         _indices.Recycle();
         _instances.Recycle();
+        _uv1.Recycle();
+        _images.Recycle();
+        _samplers.Recycle();
 
         foreach (var batch in scene.Batches)
         {
@@ -96,8 +117,11 @@ internal sealed partial class WebRenderer
                     SetIndices(indexId, (int)indices, mesh.Indices.Length);
             }
 
-            if (_instances.NeedsUpload(instances, out int instanceId))
+            ulong revision = batch.InstanceRevision;
+            if (_instances.NeedsUpload(instances, out int instanceId) || _instanceRevisions[instanceId] != revision)
             {
+                if (instanceId == _instanceRevisions.Count) _instanceRevisions.Add(revision);
+                else _instanceRevisions[instanceId] = revision;
                 fixed (Instance* data = instances)
                     SetInstances(instanceId, (int)data, instances.Length);
             }
@@ -108,8 +132,21 @@ internal sealed partial class WebRenderer
                 // been skipped, so align uniforms to the packed draw index.
                 if (_pbr.Length < scene.Batches.Count) _pbr = new PbrUniforms[scene.Batches.Count];
                 materials = _pbr;
-                materials[count / DrawStride] = material.Uniforms;
-                surface = PbrMaterial.ShaderId;
+                int draw = count / DrawStride;
+                if (mesh.Maps is { } textures)
+                {
+                    int length = scene.Batches.Count * MapStride;
+                    if (_mapBindings.Length < length) _mapBindings = new int[length];
+                    maps = _mapBindings;
+                    BindMaps(draw * MapStride, mesh.Uv1!, textures);
+                    materials[draw] = textures.Uniforms(material);
+                    surface = SurfaceMaps.ShaderId;
+                }
+                else
+                {
+                    materials[draw] = material.Uniforms;
+                    surface = PbrMaterial.ShaderId;
+                }
             }
             _draws[count++] = vertexId;
             _draws[count++] = indexId;
@@ -129,6 +166,16 @@ internal sealed partial class WebRenderer
                 Retire((int)vertexIds, verticesToRetire.Length, (int)indexIds, indicesToRetire.Length,
                     (int)groupIds, groups.Length);
         }
+        var uv = _uv1.Retired;
+        var images = _images.Retired;
+        var samplers = _samplers.Retired;
+        if (!uv.IsEmpty || !images.IsEmpty || !samplers.IsEmpty)
+        {
+            fixed (int* coordinates = uv)
+            fixed (int* pixels = images)
+            fixed (int* filters = samplers)
+                RetireMaps((int)coordinates, uv.Length, (int)pixels, images.Length, (int)filters, samplers.Length);
+        }
 
         var vp = scene.ViewProjection;
         var clear = scene.ClearColor;
@@ -137,24 +184,67 @@ internal sealed partial class WebRenderer
         float exposure = scene.HdrExposure is { } stops ? MathF.Pow(2, stops) : 0;
         fixed (int* draws = _draws)
         fixed (PbrUniforms* pbr = materials)
+        fixed (int* bindings = maps)
         fixed (float* local = _localLights.Data)
         fixed (int* tiles = _localLights.Tiles)
             Submit((int)&vp, (int)&clear, (int)draws, count, scene.Lighting.HasValue ? (int)&lighting : 0,
                 plan.PackedStages, plan.Has(FrameStage.PostProcess) ? (int)&tint : 0, (int)pbr, exposure,
                 scene.LocalLights.Length == 0 && environment is null ? 0 : (int)local,
-                (int)tiles, _localLights.ShadowFaces);
+                (int)tiles, _localLights.ShadowFaces, (int)bindings);
 
         _vertices.EndFrame();
         _indices.EndFrame();
         _instances.EndFrame();
+        _uv1.EndFrame();
+        _images.EndFrame();
+        _samplers.EndFrame();
+    }
+
+    // Per mapped draw: UV1 slot, then five image/sampler slot pairs. The same
+    // pixels can have independent color and data interpretations and samplers.
+    private unsafe void BindMaps(int offset, Vector2[] uv, SurfaceMaps maps)
+    {
+        if (_uv1.NeedsUpload(uv, out int uvId))
+        {
+            fixed (Vector2* data = uv)
+                SetUv1(uvId, (int)data, uv.Length * sizeof(Vector2));
+        }
+        _mapBindings[offset++] = uvId;
+        for (int i = 0; i < 5; i++, offset += 2)
+        {
+            if (maps[i] is not { } map)
+            {
+                _mapBindings[offset] = -1;
+                continue;
+            }
+            bool srgb = i is 0 or 4, mip = map.MinFilter >= 9984;
+            var image = map.Image;
+            if (_images.NeedsUpload(new(image, srgb), out int id))
+            {
+                fixed (byte* pixels = image.Pixels)
+                    SetMaterialTexture(id, (int)pixels, image.Width, image.Height, srgb, mip);
+                if (id == _mipped.Count) _mipped.Add(mip);
+                else _mipped[id] = mip;
+            }
+            else if (mip && !_mipped[id])
+            {
+                AddMips(id);
+                _mipped[id] = true;
+            }
+            if (_samplers.NeedsUpload(new(map.WrapS, map.WrapT, map.MinFilter, map.MagFilter), out int sampler))
+                SetMaterialSampler(sampler, map.WrapS, map.WrapT, map.MinFilter, map.MagFilter);
+            _mapBindings[offset] = id;
+            _mapBindings[offset + 1] = sampler;
+        }
     }
 
     // Reuse newly vacated slots first. Retire the GPU resources of any unused
     // slots immediately, preserving only their integer IDs for future frames.
-    private sealed class Slots<T> where T : class
+    // Arrays compare by identity. Image and sampler keys also include immutable settings.
+    private sealed class Slots<T> where T : notnull
     {
-        private Dictionary<T, int> _previous = new(ReferenceEqualityComparer.Instance);
-        private Dictionary<T, int> _current = new(ReferenceEqualityComparer.Instance);
+        private Dictionary<T, int> _previous = new();
+        private Dictionary<T, int> _current = new();
         private readonly List<int> _available = [];
         private int _free;
         private int _next;
@@ -210,11 +300,27 @@ internal sealed partial class WebRenderer
     [JSImport("setInstances", "renderer")]
     private static partial void SetInstances(int id, int data, int count);
 
+    [JSImport("setUv1", "renderer")]
+    private static partial void SetUv1(int id, int data, int bytes);
+
+    [JSImport("setMaterialTexture", "renderer")]
+    private static partial void SetMaterialTexture(int id, int pixels, int width, int height, bool srgb, bool mip);
+
+    [JSImport("addMips", "renderer")]
+    private static partial void AddMips(int id);
+
+    [JSImport("setMaterialSampler", "renderer")]
+    private static partial void SetMaterialSampler(int id, int wrapS, int wrapT, int min, int mag);
+
+    [JSImport("retireMaps", "renderer")]
+    private static partial void RetireMaps(int uv, int uvCount, int images, int imageCount, int samplers, int samplerCount);
+
     [JSImport("retire", "renderer")]
     private static partial void Retire(int vertexIds, int vertexCount, int indexIds, int indexCount,
         int groupIds, int groupCount);
 
     [JSImport("submit", "renderer")]
     private static partial void Submit(int viewProjection, int clear, int draws, int count,
-        int lighting, int stages, int tint, int materials, float exposure, int local, int tiles, int localShadowFaces);
+        int lighting, int stages, int tint, int materials, float exposure, int local, int tiles, int localShadowFaces,
+        int mapBindings);
 }

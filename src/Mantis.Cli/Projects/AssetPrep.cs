@@ -25,7 +25,13 @@ internal sealed partial class AssetPrep(string project)
     private sealed record Sprite(string Source, int[] Rect, float[] Uv);
     private sealed record Sheet(int Width, int Height, int Padding, Dictionary<string, Sprite> Sprites);
     private sealed record Metadata(string Format, string Fingerprint, string TextureKey, Sheet? Atlas, string? License,
-        Dictionary<string, Dependency> Dependencies, Dictionary<string, string> Files);
+        Dictionary<string, Dependency> Dependencies, Dictionary<string, string> Files)
+    {
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, PackedScene>? Scenes { get; init; }
+        public string? ToolVersion { get; init; }
+        public string? Target { get; init; }
+    }
 
     private readonly string _assets = SafePath(project, "Assets");
     private readonly Dictionary<string, byte[]> _inputs = new(StringComparer.Ordinal);
@@ -35,27 +41,26 @@ internal sealed partial class AssetPrep(string project)
 
     public static int Execute(string path, string[] options, TextWriter output, CancellationToken token = default)
     {
-        if (options is not ([] or ["--check"]))
-            throw new ArgumentException("Expected prepare --project DIR [--check].");
+        var (check, target) = Options(options);
         string root = Path.GetFullPath(path);
         if (!File.Exists(Path.Combine(root, "Game.csproj")))
             throw new ArgumentException($"Expected Game.csproj in '{root}'.");
-        bool check = options.Length == 1;
+        if (!check) SafePath(root, "obj/mantis/project.lock");
         using var lease = check ? null : ProjectLease.Acquire(root, token);
         var prep = new AssetPrep(root);
-        return prep.Build(check, output);
+        prep.Recover(check);
+        return prep.Build(check, target, output, token);
     }
 
-    private int Build(bool check, TextWriter output)
+    private int Build(bool check, string target, TextWriter output, CancellationToken token, Metadata? previous = null)
     {
         string recipe = SafePath(project, RecipePath);
         if (!File.Exists(recipe))
-            throw new InvalidDataException($"Create {RecipePath} with sprite, mesh, rig, prefab or material IDs first.");
+            throw new InvalidDataException($"Create {RecipePath} with sprite, mesh, rig, prefab, scene, environment or material IDs first.");
         using var doc = ReadRecipe(recipe);
-        var spec = doc.RootElement;
-        if (spec.ValueKind != JsonValueKind.Object) throw Error("Expected a JSON object.");
+        var spec = SelectTarget(doc.RootElement, target, out var inactive);
         foreach (var entry in spec.EnumerateObject())
-            if (entry.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "prefabs" or "padding" or "license" or "licenses"))
+            if (entry.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "prefabs" or "environments" or "scenes" or "padding" or "license" or "licenses"))
                 throw Error($"Unknown setting '{entry.Name}'.");
 
         int padding = 1;
@@ -67,27 +72,39 @@ internal sealed partial class AssetPrep(string project)
         var meshes = Entries("meshes");
         var rigs = Entries("rigs");
         var prefabs = Entries("prefabs");
+        var scenes = Entries("scenes");
+        var environments = ReadEnvironments(spec);
         var licenses = Entries("licenses");
         string? license = spec.TryGetProperty("license", out var text) ? Value("license", text) : null;
-        int count = sprites.Count + materials.Count + meshes.Count + rigs.Count + prefabs.Count;
+        int count = sprites.Count + materials.Count + meshes.Count + rigs.Count + prefabs.Count + environments.Count + scenes.Count;
         if (count is < 1 or > 4096) throw Error("Declare 1 to 4096 assets.");
         Paths(sprites, ".png");
         Paths(meshes, ".obj", ".glb", ".vox");
         Paths(rigs, ".glb");
         Paths(prefabs, ".json");
-        ReadSources(sprites.Values.Concat(meshes.Values).Concat(rigs.Values).Concat(prefabs.Values), licenses);
+        Paths(scenes, ".glb", ".gltf");
+        var old = previous ?? Previous(_assets);
+        var compatible = old?.ToolVersion == ToolVersion ? old : null;
+        var packed = new List<string>();
+        var sceneFiles = ReadSources(sprites.Values.Concat(meshes.Values).Concat(rigs.Values).Concat(prefabs.Values)
+            .Concat(environments.Values.Select(e => e.Source)), licenses, inactive, scenes, compatible, packed, token);
 
-        string key = Digest(Encode(new { Format, padding, sprites, materials, meshes, rigs, license, dependencies = _dependencies }));
-        // Preserve fingerprints for existing recipes and include ID-to-source mappings for compositions.
+        string key = Digest(Encode(new { Format, target, ToolVersion, padding, sprites, materials, meshes, rigs, license, dependencies = _dependencies }));
+        // Include the ID mapping and filter settings even when source bytes stay the same.
         if (prefabs.Count != 0) key = Digest(Encode(new { key, prefabs }));
+        if (environments.Count != 0)
+            key = Digest(Encode(new { key, EnvironmentFilter, environments }));
         string textureKey = Digest(Encode(new
         {
             Format, padding, sprites, sources = sprites.Values.Select(path => _dependencies[path].Sha256)
         }));
-        var old = Previous(_assets);
-        bool cached = key == old?.Fingerprint;
-        bool reuse = sprites.Count > 0 && textureKey == old?.TextureKey;
+        if (scenes.Count != 0)
+            key = Digest(Encode(new { key, scenes, sceneFiles }));
+        bool cached = key == compatible?.Fingerprint && target == compatible.Target;
+        bool reuse = sprites.Count > 0 && textureKey == compatible?.TextureKey;
         Sheet? sheet = old?.Atlas;
+        var bakes = new List<string>();
+        var files = old?.Files;
         if (!cached)
         {
             if (reuse) _outputs[Texture] = File.ReadAllBytes(Path.Combine(_assets, Texture));
@@ -103,6 +120,19 @@ internal sealed partial class AssetPrep(string project)
             if (meshes.Count > 0) manifest.Add("meshes", CopyFiles(meshes));
             if (rigs.Count > 0) manifest.Add("rigs", CopyFiles(rigs));
             if (prefabs.Count > 0) manifest.Add("prefabs", CopyFiles(prefabs));
+            if (scenes.Count > 0)
+            {
+                foreach (var (source, scene) in sceneFiles)
+                {
+                    if (!_outputs.ContainsKey(scene.Output))
+                        _outputs[scene.Output] = ReadSmall(SafePath(_assets, scene.Output), 128 * MiB);
+                    _sources.TryAdd(scene.Output, source);
+                }
+                manifest.Add("scenes", scenes.ToDictionary(kv => kv.Key, kv => sceneFiles[kv.Value].Output));
+            }
+
+            if (environments.Count > 0)
+                manifest.Add("environments", BakeEnvironments(environments, compatible, bakes, token));
 
             _outputs[Manifest] = Encode(manifest);
             // Validate the exact bytes the game will load, including nested prefab references.
@@ -115,20 +145,26 @@ internal sealed partial class AssetPrep(string project)
                     message = message.Replace("Assets/" + name, "Art/" + source, StringComparison.Ordinal);
                 throw Error(message);
             }
-            var files = _outputs.ToDictionary(f => f.Key, f => Digest(f.Value));
-            _outputs[Report] = Encode(new Metadata(Format, key, textureKey, sheet, license, _dependencies, files));
+            // Cache hits visit paths in a different order from cold builds.
+            files = _outputs.OrderBy(f => f.Key, StringComparer.Ordinal).ToDictionary(f => f.Key, f => Digest(f.Value));
+            _outputs[Report] = Encode(new Metadata(Format, key, textureKey, sheet, license, _dependencies, files)
+                { Target = target, ToolVersion = ToolVersion, Scenes = scenes.Count > 0 ? sceneFiles : null });
             if (_outputs[Report].Length > 16 * MiB) throw Error("Generated metadata exceeds 16 MiB. Shorten IDs or credits.");
             _outputs[Receipt] = Encoding.ASCII.GetBytes(Digest(_outputs[Report]) + "\n");
+            token.ThrowIfCancellationRequested();
             if (!check) Publish(old);
         }
 
         output.WriteLine(JsonSerializer.Serialize(new
         {
             status = cached ? "current" : check ? "stale" : "prepared",
+            target, toolVersion = ToolVersion, outputs = Changes(old?.Files, files!),
             fingerprint = key, cached, atlasReused = reuse,
             manifest = "Assets/" + Manifest, metadata = "Assets/" + Report,
             atlas = sheet == null ? null : new { path = "Assets/" + Texture, sheet.Width, sheet.Height, padding },
             sprites = sprites.Count, materials = materials.Count, meshes = meshes.Count, rigs = rigs.Count, prefabs = prefabs.Count,
+            scenes = scenes.Count, scenesPacked = packed,
+            environments = environments.Count, environmentsBaked = bakes,
             changed = _dependencies.Keys.Union(old?.Dependencies.Keys.AsEnumerable() ?? [])
                 .Where(p => _dependencies.GetValueOrDefault(p) != old?.Dependencies.GetValueOrDefault(p)).Order(StringComparer.Ordinal),
             missingLicenses = _dependencies.Where(d => license == null && d.Value.License == null).Select(d => d.Key)
@@ -161,24 +197,6 @@ internal sealed partial class AssetPrep(string project)
         foreach (var (id, path) in entries)
             if (!allowed.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase))
                 throw Error($"Asset '{id}' needs {string.Join(" or ", allowed)}. Received '{path}'.");
-    }
-
-    private void ReadSources(IEnumerable<string> paths, SortedDictionary<string, string> licenses)
-    {
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        int remaining = 128 * MiB;
-        foreach (string path in paths.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
-        {
-            if (!names.Add(path)) throw Error($"Case collision for source '{path}'.");
-            string file = SafePath(project, "Art/" + path);
-            if (!File.Exists(file)) throw Error($"Missing source 'Art/{path}'. Check filename case.");
-            byte[] data = ReadSmall(file, remaining);
-            remaining -= data.Length;
-            _inputs.Add(path, data);
-            _dependencies.Add(path, new(Digest(data), data.Length, licenses.GetValueOrDefault(path)));
-        }
-        foreach (string path in licenses.Keys)
-            if (!_inputs.ContainsKey(path)) throw Error($"License for unused source '{path}'.");
     }
 
     private Dictionary<string, string> CopyFiles(SortedDictionary<string, string> files)

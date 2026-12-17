@@ -33,7 +33,9 @@ internal sealed partial class Conservatory
             _vertices.Add(new(b, normal, low, default));
             _vertices.Add(new(c, normal, high, default));
             _vertices.Add(new(d, normal, high, default));
-            _indices.AddRange([i, i + 1, i + 2, i, i + 2, i + 3]);
+            // A cylinder cap or tapered leaf collapses one edge of the quad.
+            if (a != b) _indices.AddRange([i, i + 1, i + 2]);
+            if (c != d) _indices.AddRange([i, i + 2, i + 3]);
         }
 
         public void Append(Instance box)
