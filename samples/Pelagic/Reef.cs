@@ -84,7 +84,9 @@ internal sealed partial class Reef
                 indices[index++] = n;
                 indices[index++] = n - 1;
             }
-        return new(vertices, indices);
+        // Static parametric surfaces collapse at roots, caps and fish tips.
+        // The animated manta uses a separate skinned mesh.
+        return Geometry.RemoveDegenerateTriangles(new(vertices, indices));
     }
 
     private static Mesh Dome() => Grid(110, 64, (u, v) =>

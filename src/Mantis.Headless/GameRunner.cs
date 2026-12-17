@@ -21,6 +21,8 @@ public static class GameRunner
             var assets = Assets.Load(game.GetType().Assembly);
             if (args is ["benchmark", "--headless"])
                 return ReplayBenchmark.Run(game, output);
+            if (args is ["audit", .. var options])
+                return GeometryCommand.Run(options, game, output);
             if (args is ["check"])
             {
                 var session = new GameSession(game);
@@ -73,7 +75,7 @@ public static class GameRunner
                 return 0;
             }
             if (args.Length == 0 || args[0] != "run")
-                throw new ArgumentException("Expected check, benchmark --headless, or run [options].");
+                throw new ArgumentException("Expected check, audit, benchmark --headless, or run [options].");
             return Run(args, game, create, output, Console.Error);
         }
         catch (Exception ex)

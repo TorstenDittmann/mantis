@@ -51,7 +51,8 @@ internal sealed partial class Workshop
         public Part Finish() => new(_stock.Select(pair => new Mesh(pair.Value.Vertices.ToArray(),
             pair.Value.Indices.ToArray()) { Material = pair.Key }).ToArray());
 
-        public void Grid(PbrMaterial material, int slices, int rows, Func<float, float, Vertex> vertex)
+        public void Grid(PbrMaterial material, int slices, int rows, Func<float, float, Vertex> vertex,
+            bool poles = false)
         {
             if (!_stock.TryGetValue(material, out var mesh)) _stock[material] = mesh = new();
             uint stride = (uint)slices + 1;
@@ -61,7 +62,10 @@ internal sealed partial class Workshop
                 uint n = (uint)mesh.Vertices.Count;
                 mesh.Vertices.Add(vertex(i / (float)slices, j / (float)rows));
                 if (i == 0 || j == 0) continue;
-                mesh.Indices.AddRange([n - stride - 1, n - stride, n, n - stride - 1, n, n - 1]);
+                // The first and last rows of a sphere shrink to a point. Emit fans at
+                // those poles so the second triangle in each cell never collapses.
+                if (!poles || j != 1) mesh.Indices.AddRange([n - stride - 1, n - stride, n]);
+                if (!poles || j != rows) mesh.Indices.AddRange([n - stride - 1, n, n - 1]);
             }
         }
 
@@ -71,9 +75,9 @@ internal sealed partial class Workshop
             Grid(material, detail, detail / 2, (u, v) =>
             {
                 float latitude = (v - .5f) * PI;
-                var n = Polar(u * Tau) * Cos(latitude) + Z * Sin(latitude);
+                var n = v == 0 ? -Z : v == 1 ? Z : Polar(u * Tau) * Cos(latitude) + Z * Sin(latitude);
                 return new(center + n * radii, Vector3.Normalize(n / radii), tint, default);
-            });
+            }, poles: true);
         }
 
         public void Tube(PbrMaterial material, Vector3 from, Vector3 to, float radius, int color, int sides = 9)

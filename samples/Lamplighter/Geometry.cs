@@ -113,7 +113,10 @@ internal sealed partial class Square
                 float span = Math.Clamp(Abs(b.H - a.H) * sides / (Tau * Max(.1f, Max(a.R, b.R))), .17f, 1);
                 vertices.Add(new(dir * a.R + a.H * Y, n, Vector4.One, new(i % 2, .5f + .5f * span)));
                 vertices.Add(new(dir * b.R + b.H * Y, n, Vector4.One, new(i % 2, .5f - .5f * span)));
-                if (i != 0) indices.AddRange([k - 2, k, k + 1, k - 2, k + 1, k - 1]);
+                if (i == 0) continue;
+                // End caps and pointed studs need just one triangle per sector.
+                if (a.R != 0) indices.AddRange([k - 2, k, k + 1]);
+                if (b.R != 0) indices.AddRange([k - 2, k + 1, k - 1]);
             }
         }
         return new(vertices.ToArray(), indices.ToArray());

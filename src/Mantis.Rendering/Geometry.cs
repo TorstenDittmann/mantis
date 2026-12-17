@@ -26,6 +26,61 @@ public static class Geometry
         return mask == 0;
     }
 
+    /// <summary>
+    /// Drop zero-area faces from a static mesh. Returns the source if no faces were removed.
+    /// Vertices, material and texture coordinates are shared. Never use this for posed or
+    /// shader-deformed meshes where an initially collapsed face may open during animation.
+    /// </summary>
+    public static Mesh RemoveDegenerateTriangles(Mesh source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var vertices = source.Vertices;
+        var indices = source.Indices;
+        if (indices.Length % 3 != 0)
+            throw new ArgumentException("Expected three indices per triangle.", nameof(source));
+        List<uint>? filtered = null;
+        for (int i = 0; i < indices.Length; i += 3)
+        {
+            uint a = indices[i], b = indices[i + 1], c = indices[i + 2];
+            if (a >= vertices.Length || b >= vertices.Length || c >= vertices.Length)
+                throw new ArgumentException($"Invalid index in triangle {i / 3}.", nameof(source));
+            if (Degenerate(vertices[a].Position, vertices[b].Position, vertices[c].Position))
+            {
+                if (filtered == null)
+                {
+                    filtered = new(indices.Length);
+                    filtered.AddRange(indices.AsSpan(0, i));
+                }
+            }
+            else if (filtered != null)
+            {
+                filtered.Add(a);
+                filtered.Add(b);
+                filtered.Add(c);
+            }
+        }
+        return filtered == null ? source : new Mesh(vertices, filtered.ToArray())
+        {
+            Surface = source.Surface, Material = source.Material, Maps = source.Maps, Uv1 = source.Uv1
+        };
+    }
+
+    // Test in double precision without a scale-dependent epsilon. Very small but nonzero
+    // faces in object space can still occupy many pixels after the instance transform.
+    internal static bool Degenerate(Vector3 p, Vector3 q, Vector3 r)
+    {
+        // A single origin can hide a short edge at extreme scales. Retain the face if
+        // another corner exposes any nonzero area.
+        return Flat(p, q, r) && Flat(q, r, p) && Flat(r, p, q);
+
+        static bool Flat(Vector3 a, Vector3 b, Vector3 c)
+        {
+            double x = (double)b.X - a.X, y = (double)b.Y - a.Y, z = (double)b.Z - a.Z;
+            double u = (double)c.X - a.X, v = (double)c.Y - a.Y, w = (double)c.Z - a.Z;
+            return y * w == z * v && z * u == x * w && x * v == y * u;
+        }
+    }
+
     private static Mesh MakeCube()
     {
         List<Vertex> vertices = [];

@@ -73,6 +73,8 @@ Web export produces a standalone site with .NET WebAssembly and WebGL 2. Serve t
 
 ## API
 
+Use [`mantis audit --project Tidepool --tick 15`](geometry-audit.md) to inspect geometry, diagnose bad normals or find draws with excessive detail without a GPU.
+
 For continuous movement, switch to [CommandGame](commands.md). [Outpost](../samples/Outpost) uses combined analog input, a fixed first-person camera, editable [voxel terrain](voxels.md) and [spatial sound](audio.md). Other optional engine features include [replay checkpoints](checkpoints.md), [profiles and saves](saves.md) and [HUD and menus](ui.md).
 
 The public entry point is `MantisProject.ProjectGame`, a class with a parameterless constructor inheriting `Mantis.Game.Game`. The host constructs and resets the game, reads its authored replay and advances it at 60 Hz.
