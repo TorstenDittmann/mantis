@@ -61,7 +61,7 @@ const panels = runs.map(({run, trace, image, capture}, i) => {
   const get = selector => article.querySelector(selector);
   get('.tag').textContent = i ? 'After' : 'Before';
   get('.delay').textContent = run.delay + '-tick delay';
-  get('.build').textContent = 'Build ' + run.build.split('/').map(id => id.slice(0, 7)).join('/');
+  const build = 'Build ' + run.build.split('/').map(id => id.slice(0, 7)).join('/');
   get('.build').title = run.build;
   get('.trace').href = trace;
   if (image) get('.native').href = get('img').src = image;
@@ -76,6 +76,7 @@ const panels = runs.map(({run, trace, image, capture}, i) => {
     get('.ended').textContent = 'Trace ends at tick ' + run.tick;
     get('.mode').textContent = !frame ? 'No frame' : showCapture ? 'Native · ' + capture.driver :
       'State diagram · ' + view.toUpperCase();
+    get('.build').textContent = build + (showCapture && capture.rendererBuild ? ' · Renderer ' + capture.rendererBuild.slice(0, 7) : '');
     get('.mode').title = showCapture && capture.rendererBuild ? 'Renderer ' + capture.rendererBuild : '';
     if (frame && !showCapture) diagram(get('canvas'), frame.state);
 
@@ -89,7 +90,7 @@ const panels = runs.map(({run, trace, image, capture}, i) => {
     show('input', frame?.input, frame?.input !== other?.input);
     show('position', s && '(' + s.x + ', ' + s.y + ')', s?.x !== otherState?.x || s?.y !== otherState?.y);
     show('key', s?.key, s?.key !== otherState?.key);
-    show('gate', s && (s.gate === 'opening' ? 'opens at ' + s.opensAt : s.gate + (s.opensAt == null ? '' : ' @ ' + s.opensAt)),
+    show('gate', s && (s.gate === 'opening' ? 'opening → ' + s.opensAt : s.gate + (s.opensAt == null ? '' : ' @ ' + s.opensAt)),
       s?.gate !== otherState?.gate || s?.opensAt !== otherState?.opensAt);
     const log = get('ol');
     log.replaceChildren();

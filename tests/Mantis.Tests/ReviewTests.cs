@@ -89,6 +89,28 @@ public class ReviewTests : IDisposable
     }
 
     [Fact]
+    public void EmbeddedTraceCannotInjectMarkupIntoTheReport()
+    {
+        var trace = JsonNode.Parse(File.ReadAllText(PathTo("15.json")))!;
+        trace["frames"]![30]!["events"]![0]!["reason"] = "</script><script>alert(1)</script>";
+        File.WriteAllText(PathTo("15.json"), trace.ToJsonString());
+        Export();
+        string html = File.ReadAllText(PathTo("report/index.html"));
+        Assert.DoesNotContain("<script>alert(1)", html);
+        Assert.Contains(@"\u003Cscript\u003Ealert(1)", html);
+    }
+
+    [Fact]
+    public void PreservesAnEditedReviewIndex()
+    {
+        Export();
+        string index = PathTo("report/index.html");
+        File.AppendAllText(index, "<!-- local changes -->");
+        Assert.Equal(2, Command.Execute(Args(), TextWriter.Null, TextWriter.Null));
+        Assert.EndsWith("<!-- local changes -->", File.ReadAllText(index));
+    }
+
+    [Fact]
     public void ValidatesCaptureAgainstTheSelectedRunAndCamera()
     {
         var before = Command.ReadRun(PathTo("15.json"));
@@ -97,8 +119,15 @@ public class ReviewTests : IDisposable
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="));
         var metadata = new
         {
-            before.Build, before.Delay, before.RunId, tick = 165, view = "2d", driver = "SDL / llvmpipe",
-            state = before.Frames![165].State, width = 1, height = 1
+            before.Build,
+            before.Delay,
+            before.RunId,
+            tick = 165,
+            view = "2d",
+            driver = "SDL / llvmpipe",
+            state = before.Frames![165].State,
+            width = 1,
+            height = 1
         };
         File.WriteAllText(path + ".json", System.Text.Json.JsonSerializer.Serialize(metadata, Command.Json));
         Assert.Equal(2, Command.Execute(Args("--after-png", path), TextWriter.Null, TextWriter.Null));

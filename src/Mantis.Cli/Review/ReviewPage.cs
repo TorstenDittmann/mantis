@@ -49,16 +49,9 @@ internal static class ReviewPage
 
         string directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination));
         string index = Path.Combine(directory, "index.html");
-        if (Directory.Exists(directory))
-        {
-            RejectLink(directory);
-            if (Directory.EnumerateFileSystemEntries(directory).Any())
-            {
-                RejectLink(index);
-                if (!File.Exists(index) || !File.ReadAllText(index).StartsWith(Marker, StringComparison.Ordinal))
-                    throw new IOException("Choose an empty directory or a previous Mantis review for --out.");
-            }
-        }
+        RejectLink(directory);
+        if (Directory.Exists(directory) && Directory.EnumerateFileSystemEntries(directory).Any())
+            ValidateIndex(index);
 
         var files = new Dictionary<string, byte[]>();
         string Add(byte[] data, string extension)
@@ -78,7 +71,12 @@ internal static class ReviewPage
         // Embed the traces for offline use. The default JSON encoder escapes HTML, including </script>.
         string data = JsonSerializer.Serialize(new
         {
-            tick, view, yaw, map, web, difference,
+            tick,
+            view,
+            yaw,
+            map,
+            web,
+            difference,
             runs = new[]
             {
                 new { trace = before, run = left, capture = first, image = first != null ? AddPng("--before-png") : null },
@@ -105,8 +103,15 @@ internal static class ReviewPage
         string query = $"?tick={tick}&view={view}";
         output.WriteLine(JsonSerializer.Serialize(new
         {
-            directory, url = "index.html" + query, pinned = page + query,
-            tick, view, before, after, web, difference
+            directory,
+            url = "index.html" + query,
+            pinned = page + query,
+            tick,
+            view,
+            before,
+            after,
+            web,
+            difference
         }, Command.Json));
         return 0;
 
@@ -154,7 +159,9 @@ internal static class ReviewPage
         string[] entry = ["index.html", "main.js", "webgl.js", "style.css"];
         var assets = new Dictionary<string, byte[]>();
         var manifest = new StringBuilder();
-        var runtime = Directory.EnumerateFiles(framework).Select(file => "_framework/" + Path.GetFileName(file));
+        var runtime = Directory.EnumerateFiles(framework)
+            .Where(file => Path.GetExtension(file) is ".js" or ".wasm" or ".json" or ".dat")
+            .Select(file => "_framework/" + Path.GetFileName(file));
         foreach (string relative in entry.Concat(runtime.Order(StringComparer.Ordinal)))
         {
             string source = Path.Combine(folder, relative);
@@ -175,6 +182,27 @@ internal static class ReviewPage
     {
         if (new FileInfo(path).LinkTarget != null)
             throw new IOException($"Refusing symbolic link '{path}'.");
+    }
+
+    private static void ValidateIndex(string index)
+    {
+        // The previous index must still be an exact copy of its pinned page.
+        RejectLink(index);
+        string html = File.Exists(index) ? File.ReadAllText(index) : "";
+        const string prefix = "data-pin=\"";
+        int start = html.IndexOf(prefix, StringComparison.Ordinal);
+        if (html.StartsWith(Marker, StringComparison.Ordinal) && start >= 0 && html.Length >= start + prefix.Length + 64)
+        {
+            string id = html.Substring(start + prefix.Length, 64);
+            if (id.All(char.IsAsciiHexDigit))
+            {
+                string pinned = Path.Combine(Path.GetDirectoryName(index)!, id + ".html");
+                RejectLink(pinned);
+                if (File.Exists(pinned) && File.ReadAllText(pinned) == html)
+                    return;
+            }
+        }
+        throw new IOException("Choose an empty directory or an unmodified Mantis review for --out.");
     }
 
     private static void WriteImmutable(string directory, string relative, byte[] bytes)

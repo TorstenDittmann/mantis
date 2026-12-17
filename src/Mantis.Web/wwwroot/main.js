@@ -30,7 +30,9 @@ async function readTrace() {
         throw new Error('Expected a local review trace.');
     const response = await fetch(path, { mode: 'same-origin', redirect: 'error' });
     if (!response.ok) throw new Error('The pinned replay is unavailable.');
-    return await response.text();
+    const text = await response.text();
+    if (!text) throw new Error('The pinned replay is empty.');
+    return text;
 }
 
 async function start() {
