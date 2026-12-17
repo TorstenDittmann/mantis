@@ -62,6 +62,30 @@ The following example includes a static mesh, a skinned model and license notes.
 
 All input paths are relative to `Art/`. Use forward slashes, ASCII letters, numbers, underscores, periods, spaces and hyphens. Match filename case. Absolute paths, path traversal, symbolic links and case collisions are rejected. Keep private sources outside `Assets/`. Generated games embed the entire `Assets/` tree, including metadata and license notes, for both desktop and browser exports.
 
+## Bake a lighting panorama
+
+Put a Radiance RGBE panorama such as `studio.hdr` in `Art/`. Add an `environments` object to the recipe. Each ID can name a file or specify the face size and sample count.
+
+```json
+{
+  "environments": {
+    "studio": "studio.hdr",
+    "preview": { "source": "studio.hdr", "size": 16, "samples": 32 }
+  }
+}
+```
+
+The short form uses size 32 and 128 samples. Supported sizes are 1–256 and sample counts 1–4096. Record credits alongside the other sources. Run `mantis prepare` on a CPU and rebuild the game. Load the checked map once through the same asset collection as your other resources.
+
+```csharp
+var map = _assets.Environment("studio");
+scene.Environment = new EnvironmentLighting(map, Rotation: .25f, Intensity: 1f);
+```
+
+Use a lit PBR scene. See [environment lighting](environment-lighting.md) for orientation and shading. The source stays in `Art/`. The game embeds only the resulting `.mibl` and metadata. The output name depends on the source SHA-256, filter version, size and sample count. Identical inputs share one output even across aliases. Changing an unrelated sprite, another environment or a credit reuses matching maps. The result includes the ID count in `environments` and the first ID for each newly calculated map in `environmentsBaked`. A stale `--check` can perform a bake in memory but never publishes files.
+
+The [decoder](../src/Mantis.Cli/Projects/Radiance.cs) reads flat RGBE and per-channel run-length encoding, including both axis orders and all axis directions. It normalizes pixel order to top-down rows. It leaves gamma and exposure metadata unapplied. Convert XYZE and old-style RGBE repeat markers first. The header limit is 16 KiB. Each dimension is limited to 16,384 pixels with up to 8,388,608 pixels total. Values outside the finite nonnegative half-float range are rejected. Unique prepared environment files must fit in 128 MiB.
+
 ## Find the output
 
 | File | Contents |
@@ -69,6 +93,7 @@ All input paths are relative to `Art/`. Use forward slashes, ASCII letters, numb
 | `Assets/manifest.json` | Runtime IDs, sprite rectangles, material tints and model resource paths |
 | `Assets/Prepared/atlas.png` | RGBA8 atlas when the recipe includes sprites |
 | `Assets/Prepared/<sha256>.<ext>` | Byte-for-byte copies of declared models, rigs and prefab compositions |
+| `Assets/Prepared/<filter-key>.mibl` | Versioned environment map and checksum, one per distinct source and filter combination |
 | `Assets/Prepared/metadata.json` | Source hashes, byte counts, credits, atlas dimensions, UVs, output digests and build fingerprint |
 | `Assets/Prepared/metadata.sha256` | Integrity check for the generated metadata |
 

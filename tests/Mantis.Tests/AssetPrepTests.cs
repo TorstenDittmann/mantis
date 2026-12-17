@@ -49,6 +49,77 @@ public sealed class AssetPrepTests : IDisposable
     private JsonNode Metadata() => JsonNode.Parse(File.ReadAllText(FileAt("Assets/Prepared/metadata.json")))!;
 
     [Fact]
+    public void BakesAreReusedByContentsAndSettingsAcrossRecipeEdits()
+    {
+        var hdr = "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n"u8.ToArray();
+        File.WriteAllBytes(FileAt("Art/lamp.hdr"), [.. hdr, 224, 187, 49, 131]);
+        File.Copy(FileAt("Art/lamp.hdr"), FileAt("Art/other.hdr"));
+        const string recipe = """
+            {"environments":{
+               "alias":{"source":"lamp.hdr","size":4,"samples":8},
+               "loft":{"source":"other.hdr","size":4,"samples":8},
+               "sky":{"source":"lamp.hdr","size":8,"samples":8}},
+             "licenses":{"lamp.hdr":"test lighting"}}
+            """;
+        File.WriteAllText(FileAt("Art/prepare.json"), recipe);
+        Assert.Contains("stale", CommandResult(1, "--check"));
+        Assert.False(Directory.Exists(FileAt("Assets/Prepared")));
+        var prepared = Prepare();
+        Assert.Equal(3, (int)prepared["environments"]!);
+        Assert.Equal(2, prepared["environmentsBaked"]!.AsArray().Count);
+        Assert.Equal("test lighting", (string?)Metadata()["dependencies"]!["lamp.hdr"]!["license"]);
+        var manifest = File.ReadAllText(FileAt("Assets/manifest.json"));
+        var files = JsonNode.Parse(manifest)!["environments"]!;
+        string alias = (string)files["alias"]!;
+        Assert.EndsWith(".mibl", alias);
+        Assert.Equal(alias, (string?)files["loft"]);
+        Assert.NotEqual(alias, (string?)files["sky"]);
+        var original = File.ReadAllBytes(FileAt("Assets/" + alias));
+        Assert.True((bool)Prepare()["cached"]!);
+
+        File.WriteAllBytes(FileAt("Art/other.hdr"), [.. hdr, 122, 66, 12, 129]);
+        var edited = Prepare();
+        Assert.Equal("loft", (string?)Assert.Single(edited["environmentsBaked"]!.AsArray()));
+        Assert.Equal(original, File.ReadAllBytes(FileAt("Assets/" + alias)));
+        File.WriteAllText(FileAt("Art/prepare.json"), recipe.Replace("\"size\":8", "\"size\":12"));
+        Assert.Equal("sky", (string?)Assert.Single(Prepare()["environmentsBaked"]!.AsArray()));
+
+        string working = File.ReadAllText(FileAt("Assets/manifest.json"));
+        File.WriteAllBytes(FileAt("Art/other.hdr"), [0, 1, 2]);
+        Assert.Contains("Art/other.hdr", CommandResult(2));
+        Assert.Equal(working, File.ReadAllText(FileAt("Assets/manifest.json")));
+        Assert.Equal(original, File.ReadAllBytes(FileAt("Assets/" + alias)));
+    }
+
+    [Theory]
+    [InlineData("{\"source\":\"x.hdr\",\"size\":0}", "size")]
+    [InlineData("{\"source\":\"x.hdr\",\"samples\":4097}", "samples")]
+    [InlineData("{\"source\":\"x.hdr\",\"power\":1}", "power")]
+    [InlineData("{}", "source")]
+    [InlineData("\"x.png\"", ".hdr")]
+    public void InvalidEnvironmentRecipesAreRejectedBeforeReadingSources(string entry, string expected)
+    {
+        File.WriteAllText(FileAt("Art/prepare.json"), "{\"environments\":{\"studio\":" + entry + "}}");
+        Assert.Contains(expected, CommandResult(2));
+        Assert.False(Directory.Exists(FileAt("Assets/Prepared")));
+    }
+
+    [Fact]
+    public void CancelledEnvironmentPreparationLeavesTheLastReceiptIntact()
+    {
+        Prepare();
+        string before = File.ReadAllText(FileAt("Assets/Prepared/metadata.sha256"));
+        File.WriteAllBytes(FileAt("Art/light.hdr"),
+            [.. "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n"u8, 96, 188, 29, 130]);
+        File.WriteAllText(FileAt("Art/prepare.json"), """{"environments":{"light":"light.hdr"}}""");
+        var token = new CancellationToken(true);
+        Assert.Throws<OperationCanceledException>(() => AssetPrep.Execute(_dir.FullName, ["--check"], TextWriter.Null, token));
+        Assert.Throws<OperationCanceledException>(() =>
+            Mantis.Rendering.EnvironmentMap.Bake(1, 1, [Vector3.One], 32, 128, token));
+        Assert.Equal(before, File.ReadAllText(FileAt("Assets/Prepared/metadata.sha256")));
+    }
+
+    [Fact]
     public void PackedAtlasMatchesRuntimeIncludingCornersAlphaAndAliasedSprites()
     {
         Assert.Contains("stale", CommandResult(1, "--check"));

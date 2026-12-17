@@ -2,6 +2,8 @@
 
 The [Ornithopter film](../samples/Ornithopter) puts bright panels and dark gaps around the camera. As this environment turns, the chrome eyes show individual panels, the brass wings reflect wider bands of light and the dark dial picks up a soft fill. The camera and mechanism return to exactly the same pose at ticks 0 and 480.
 
+For Radiance `.hdr` files, [bake with the CLI](preparation.md#bake-a-lighting-panorama). Use the following API for an array of linear RGB values.
+
 ## Bake once
 
 A panorama is an equirectangular array of linear RGB radiance, with rows starting at the top. A value of 4 is four times as bright as 1. An ordinary image encoded for display needs sRGB decoding first. [The sample](../samples/Ornithopter/Softboxes.cs) generates floating-point values directly.
