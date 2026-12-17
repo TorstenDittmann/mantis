@@ -7,7 +7,7 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>mantis</ToolCommandName>
     <PackageId>Mantis.Cli.Local</PackageId>
-    <Version>0.2.0-dev.1</Version>
+    <Version>0.2.0-dev.2</Version>
     <Description>Run and compare headless Mantis simulations.</Description>
   </PropertyGroup>
   <ItemGroup>

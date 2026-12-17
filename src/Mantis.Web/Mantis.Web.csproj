@@ -11,4 +11,13 @@
   <ItemGroup>
     <ProjectReference Include="../../samples/Mantis.LockedGate.View/Mantis.LockedGate.View.csproj" />
   </ItemGroup>
+  <Target Name="PublishNotices" AfterTargets="Publish">
+    <Copy SourceFiles="../../LICENSE" DestinationFiles="$(PublishDir)/wwwroot/MIT.txt" />
+    <Copy SourceFiles="%(ResolvedRuntimePack.PackageDirectory)/LICENSE.TXT"
+          DestinationFiles="$(PublishDir)/wwwroot/DOTNET.txt"
+          Condition="'%(ResolvedRuntimePack.RuntimeIdentifier)' == 'browser-wasm'" />
+    <Copy SourceFiles="%(ResolvedRuntimePack.PackageDirectory)/THIRD-PARTY-NOTICES.TXT"
+          DestinationFiles="$(PublishDir)/wwwroot/THIRD-PARTY-NOTICES.txt"
+          Condition="'%(ResolvedRuntimePack.RuntimeIdentifier)' == 'browser-wasm'" />
+  </Target>
 </Project>

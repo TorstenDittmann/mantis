@@ -66,8 +66,8 @@ internal sealed class Ruins
     private void Grove()
     {
         for (int z = -6; z <= 6; z += 4)
-        for (int x = -6; x <= 6; x += 4)
-            Tree(x + Pick(-1, 1), z + Pick(-1, 1), Pick(.6f, 1.8f));
+            for (int x = -6; x <= 6; x += 4)
+                Tree(x + Pick(-1, 1), z + Pick(-1, 1), Pick(.6f, 1.8f));
     }
 
     private void Tree(float x, float z, float size)
@@ -86,13 +86,13 @@ internal sealed class Ruins
         // A winding stone lane through the breach, with the gatehouse shadow across it.
         Box(.28f, 0, -.27f, 17.3f, .02f, 2.9f, 0x44624d);
         for (int i = -13; i <= 13; i++)
-        for (int j = -1; j <= 1; j++)
-        {
-            float z = i * .65f;
-            float x = .78f * j + .62f * MathF.Sin(z * .34f);
-            Box(x, 0, z, Pick(.68f, .78f), Pick(.03f, .064f), .61f,
-                i is >= -2 and <= 1 ? 0x787664 : i % 3 == 0 ? 0xbba981 : 0xd8c79d);
-        }
+            for (int j = -1; j <= 1; j++)
+            {
+                float z = i * .65f;
+                float x = .78f * j + .62f * MathF.Sin(z * .34f);
+                Box(x, 0, z, Pick(.68f, .78f), Pick(.03f, .064f), .61f,
+                    i is >= -2 and <= 1 ? 0x787664 : i % 3 == 0 ? 0xbba981 : 0xd8c79d);
+            }
         foreach (int side in new[] { -1, 1 })
         {
             Tower(side * 5);
@@ -120,11 +120,11 @@ internal sealed class Ruins
         Box(x, 4.39f, 0, 1.76f, .19f, 1.86f, 0x716568);
         Box(x, 4.58f, 0, 1.92f, .34f, 1.96f, 0xe3d6b4);
         for (int i = -1; i <= 1; i += 2)
-        for (int j = -1; j <= 1; j += 2)
-        {
-            Box(x + i * .65f, 4.92f, j * .65f, .61f, .58f, .61f, 0xc7bca3);
-            Box(x + i * .65f, 5.5f, j * .65f, .63f, .09f, .63f, 0x85a74f);
-        }
+            for (int j = -1; j <= 1; j += 2)
+            {
+                Box(x + i * .65f, 4.92f, j * .65f, .61f, .58f, .61f, 0xc7bca3);
+                Box(x + i * .65f, 5.5f, j * .65f, .63f, .09f, .63f, 0x85a74f);
+            }
 
         // Crimson pennant with a golden lozenge.
         Box(x, 4, .94f, 1.36f, .11f, .13f, 0x714530);
@@ -158,14 +158,14 @@ internal sealed class Ruins
     {
         ReadOnlySpan<int> stones = [0xd9c9a7, 0xb3aca0, 0xc2b799, 0xe1d7b7, 0xb2ac9e, 0xaca39a];
         for (int y = 0; y < Wall.Rows; y++)
-        for (int x = -Wall.Columns / 2; x <= Wall.Columns / 2; x++)
-        {
-            // Consume the same random sequence for broken stones so adjacent stones never change.
-            float depth = Pick(.91f, 1.13f);
-            int tint = stones[_random.Next(stones.Length)];
-            if (Wall.Solid(x, y, breached))
-                Box(x, y * Wall.Height, 0, 1, Wall.Height, depth, tint);
-        }
+            for (int x = -Wall.Columns / 2; x <= Wall.Columns / 2; x++)
+            {
+                // Consume the same random sequence for broken stones so adjacent stones never change.
+                float depth = Pick(.91f, 1.13f);
+                int tint = stones[_random.Next(stones.Length)];
+                if (Wall.Solid(x, y, breached))
+                    Box(x, y * Wall.Height, 0, 1, Wall.Height, depth, tint);
+            }
         for (int x = -4; x <= 4; x++)
         {
             Box(x, 3.6f, 0, 1, .16f, 1.34f, 0x756f66);

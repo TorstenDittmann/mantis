@@ -30,13 +30,13 @@ public class BreachTests
                 .Where(b => b.Model.Translation.Z == 0 && b.Model.M11 == 1 && b.Model.M22 == .45f)
                 .ToArray();
             for (int row = 0; row < 8; row++)
-            for (int x = -4; x <= 4; x++)
-            {
-                float y = (row + .5f) * .45f;
-                bool rendered = blocks.Any(b =>
-                    b.Model.Translation.X == x && Math.Abs(b.Model.Translation.Y - y) < .001f);
-                Assert.Equal(rendered, ruins.IsBlocked(x, y));
-            }
+                for (int x = -4; x <= 4; x++)
+                {
+                    float y = (row + .5f) * .45f;
+                    bool rendered = blocks.Any(b =>
+                        b.Model.Translation.X == x && Math.Abs(b.Model.Translation.Y - y) < .001f);
+                    Assert.Equal(rendered, ruins.IsBlocked(x, y));
+                }
         }
     }
 

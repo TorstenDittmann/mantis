@@ -28,13 +28,13 @@ public sealed class BreachScene
 
         int index = 0;
         for (int z = -scale; z <= scale; z++)
-        for (int x = -scale; x <= scale; x++)
-        {
-            var blocks = Ruins.Build(x, z, false);
-            var center = new Vector3(x * Ruins.Size, 0, z * Ruins.Size);
-            _chunks[index++] = new Chunk(center, blocks);
-            TotalInstances += blocks.Length;
-        }
+            for (int x = -scale; x <= scale; x++)
+            {
+                var blocks = Ruins.Build(x, z, false);
+                var center = new Vector3(x * Ruins.Size, 0, z * Ruins.Size);
+                _chunks[index++] = new Chunk(center, blocks);
+                TotalInstances += blocks.Length;
+            }
     }
 
     public int TotalChunks => _chunks.Length;

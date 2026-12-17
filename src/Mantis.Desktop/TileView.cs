@@ -36,17 +36,17 @@ internal sealed class TileView
 
             var obstacles = new List<Instance>();
             for (int y = top; y < top + Side; y++)
-            for (int x = left; x < left + Side; x++)
-            {
-                if (!_world.IsSolid(x, y))
-                    continue;
-                float wave = .5f + .5f * MathF.Sin(x * .12f + MathF.Cos(y * .11f) * 2 + y * .08f);
-                float height = .45f + 1.28f * wave;
-                var model = Matrix4x4.CreateScale(.91f, height, .91f);
-                model.Translation = new Vector3(x + .5f, height / 2, y + .5f);
-                var color = Vector4.Lerp(new Vector4(.26f, .32f, .65f, 1), new Vector4(.17f, .88f, .8f, 1), wave);
-                obstacles.Add(new Instance(model, color));
-            }
+                for (int x = left; x < left + Side; x++)
+                {
+                    if (!_world.IsSolid(x, y))
+                        continue;
+                    float wave = .5f + .5f * MathF.Sin(x * .12f + MathF.Cos(y * .11f) * 2 + y * .08f);
+                    float height = .45f + 1.28f * wave;
+                    var model = Matrix4x4.CreateScale(.91f, height, .91f);
+                    model.Translation = new Vector3(x + .5f, height / 2, y + .5f);
+                    var color = Vector4.Lerp(new Vector4(.26f, .32f, .65f, 1), new Vector4(.17f, .88f, .8f, 1), wave);
+                    obstacles.Add(new Instance(model, color));
+                }
             _chunks[i] = new Chunk(new Vector3(left, 0, top), new Vector3(left + Side, 2, top + Side),
                 obstacles.ToArray());
         }
@@ -104,15 +104,15 @@ internal sealed class TileView
         const int size = Side * 8;
         byte[] pixels = new byte[size * size * 4];
         for (int y = 0; y < size; y++)
-        for (int x = 0; x < size; x++)
-        {
-            int offset = (y * size + x) * 4;
-            int light = x == 0 || y == 0 ? 21 : x % 8 == 0 || y % 8 == 0 ? 8 : 0;
-            pixels[offset] = (byte)(11 + light);
-            pixels[offset + 1] = (byte)(18 + light);
-            pixels[offset + 2] = (byte)(36 + light);
-            pixels[offset + 3] = 255;
-        }
+            for (int x = 0; x < size; x++)
+            {
+                int offset = (y * size + x) * 4;
+                int light = x == 0 || y == 0 ? 21 : x % 8 == 0 || y % 8 == 0 ? 8 : 0;
+                pixels[offset] = (byte)(11 + light);
+                pixels[offset + 1] = (byte)(18 + light);
+                pixels[offset + 2] = (byte)(36 + light);
+                pixels[offset + 3] = 255;
+            }
         pixels.AsSpan(0, 4).Fill(255);
         return new Atlas(size, size, pixels);
     }

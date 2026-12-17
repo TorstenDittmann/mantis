@@ -62,6 +62,9 @@ def create_review():
         site = call('export_web')
         report = call('review', **pair, tick=165, webId=site['webId'],
                       beforeCaptureId=shots[0]['captureId'], afterCaptureId=shots[1]['captureId'])
+        for directory in [Path(site['directory']), Path(report['directory']) / report['web']]:
+            for notice in ('MIT.txt', 'DOTNET.txt', 'THIRD-PARTY-NOTICES.txt'):
+                assert (directory / notice).is_file(), notice
         server.stdin.close()
         assert server.wait(timeout=20) == 0
         return report, offline, site
@@ -118,10 +121,13 @@ def check_pages(base, report, offline, site):
         expect(page.locator('#mode')).to_have_text('Live')
         for key in ['s', 'w', 'Space']:
             page.keyboard.press(key)
-        page.wait_for_timeout(1000)
-        for _ in range(6):
+        # Wait for the queued use action and enough simulation ticks to clear
+        # the gate even when the software renderer presents only a few frames.
+        start_tick = int(page.locator('#tick').text_content().split()[1])
+        page.wait_for_function("t => Number(document.querySelector('#tick').textContent.split(' ')[1]) >= t",
+                               arg=start_tick + 20)
+        for _ in range(3):
             page.keyboard.press('d')
-            page.wait_for_timeout(150)
         expect(page.locator('#mode')).to_have_text('Cleared', timeout=30000)
         page.keyboard.press('r')
         expect(page.locator('#mode')).to_have_text('Live')
@@ -130,6 +136,8 @@ def check_pages(base, report, offline, site):
 
 
 if __name__ == '__main__':
+    if not __debug__:
+        raise SystemExit('Run without Python optimization to enable assertions.')
     review, pinned, export = create_review()
     handler = functools.partial(QuietHandler, directory=str(ARTIFACTS))
     with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as http:

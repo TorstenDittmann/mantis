@@ -1,13 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <SdlVersion>3.4.20</SdlVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Mantis.Rendering/Mantis.Rendering.csproj" />
-    <PackageReference Include="SDL3-CS" Version="3.4.20" />
-    <PackageReference Include="SDL3-CS.Linux" Version="3.4.20" />
-    <PackageReference Include="SDL3-CS.Windows" Version="3.4.20" />
-    <PackageReference Include="SDL3-CS.MacOS" Version="3.4.20" />
+    <PackageReference Include="SDL3-CS" Version="$(SdlVersion)" />
+    <PackageReference Include="SDL3-CS.Linux" Version="$(SdlVersion)" />
+    <PackageReference Include="SDL3-CS.Windows" Version="$(SdlVersion)" />
+    <PackageReference Include="SDL3-CS.MacOS" Version="$(SdlVersion)" />
+    <None Include="$(NuGetPackageRoot)/sdl3-cs/$(SdlVersion)/LICENSE" Link="licenses/SDL3-CS.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(NuGetPackageRoot)/sdl3-cs.linux/$(SdlVersion)/licenses/SDL/LICENSE.txt" Link="licenses/SDL.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../LICENSE" Link="licenses/Mantis.txt" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="Shaders/*.spv;Shaders/*.metal" />
   </ItemGroup>
 </Project>

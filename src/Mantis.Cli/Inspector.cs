@@ -38,8 +38,16 @@ internal static class Inspector
 
         output.WriteLine(JsonSerializer.Serialize(new
         {
-            trace.RunId, trace.Scenario, trace.Build, objectId = id, tick, fields, lastChange, lastRejection,
-            frame.Input, frame.Events
+            trace.RunId,
+            trace.Scenario,
+            trace.Build,
+            objectId = id,
+            tick,
+            fields,
+            lastChange,
+            lastRejection,
+            frame.Input,
+            frame.Events
         }, Command.Json));
         return 0;
     }

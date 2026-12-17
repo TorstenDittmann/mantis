@@ -1,0 +1,75 @@
+# Testing Mantis
+
+## Correctness
+
+Build from the repository root with the .NET 10 SDK. The core simulation has no native dependencies. Building only the CLI works without the optional visual projects.
+
+```sh
+dotnet build -c Release
+dotnet test -c Release --no-build
+```
+
+The unit suite compares the locked-gate replay against an independent expected state at every tick. It exercises presentation clocks at 24, 30, 60, 90, 144 and 240 Hz, delayed opening, takeover, reset, invalid recordings, trace validation, MCP, immutable reviews and local geometry updates. The desktop and browser share the verification code in [GateTrace](../samples/Mantis.LockedGate/GateTrace.cs). It checks every recorded input, resulting state and ordered event before seeking. Comparisons can still inspect two historical recordings even when the current game no longer reproduces one.
+
+## Visual checks without hardware acceleration
+
+Follow the [native smoke test setup](../tests/native-ci.md) for Mesa Lavapipe and Xvfb. Rebuild the complete solution before running visual tests so both the application and test are using the same revision.
+
+```sh
+python3 tests/native-smoke.py
+```
+
+The native check reads back both views, checks the key and gate regions and verifies a repeat capture and its receipt. It also plays the room using keyboard events in a private virtual display and measures the bytes uploaded during a wall breach.
+
+To check browser review, install Playwright in a Python environment. Provide a Chrome or Chromium executable via `CHROMIUM_PATH` or use `python3 -m playwright install chromium`. On a Linux system with several graphics adapters, explicitly choose Lavapipe as shown in [the graphics guide](../src/Mantis.Sdl/README.md).
+
+```sh
+python3 -m pip install playwright
+python3 -m playwright install chromium
+python3 tests/web-smoke.py
+```
+
+The script runs the real MCP process. It creates a pair of traces, checks a pinned report with no web build, takes native captures and exports the playable room. A temporary loopback server serves the agent artifacts from a subpath. Chromium uses software WebGL to inspect tick 165, change camera, take over, reach the exit, play the standalone build and restart. The generated report lives in `artifacts/agent/reviews/locked-gate`. The smoke test updates the stable index and keeps prior pinned pages. A missing renderer or browser fails the check.
+
+## Performance
+
+Use Release mode. The [CLI setup](../README.md#use-the-cli) defines the `mantis` shell function used below.
+
+### Simulation
+
+```sh
+mantis benchmark --actors 100
+mantis benchmark --actors 1000
+```
+
+The benchmark seeds 10,000 solid tiles across 16 × 16 chunks and moves point actors against the grid. Actors wrap at world edges and ignore each other. A separate 3,600-tick pass checks the ordered collision counts and final positions and headings against known hashes. Quick mode warms up for 0.1 seconds and measures three 0.1-second runs. It is useful for checking that the benchmark works. Shared machines can easily show more than 5% run-to-run variance.
+
+Use a dedicated runner with fixed affinity, power settings and runtime for performance decisions. On Linux, replace CPU 0 in these examples with an available core. Each full run warms up for ten seconds and measures five one-minute trials.
+
+```sh
+taskset -c 0 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll benchmark --full > baseline.json
+taskset -c 0 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll benchmark --full --baseline baseline.json > candidate.json
+```
+
+Use the same actor count and timing mode in both commands. Baselines require compatible runner details, runtime, configuration and correctness data. A drop in median ticks per second above 5%, or a result below 6,000 ticks per second with 100 actors, exits 1 when comparing. Invalid or incompatible baselines exit 2. Rerun both revisions on the same runner before drawing conclusions. The histogram uses 10 ns bins capped at 1 ms. Allocation counts cover the simulation thread in the timed loop.
+
+### Rendering
+
+```sh
+mantis benchmark locked-gate --view 2d --frames 240
+mantis benchmark tiles --actors 100 --view 3d --width 1920 --height 1080 --frames 600
+mantis benchmark breach --scale 4 --frames 120
+```
+
+Repeat the tiles measurement with `--actors 1000` and each camera. The desktop benchmark renders offscreen, waits for device completion and reports the first frame separately, then warms another five frames before sampling. The result includes p95 and p99 frame times, draw calls, uploaded bytes, peak working set, driver and build. The scene time includes simulation and draw-list preparation. The breach occurs midway through the measured frames, with a fixed camera for checking the isolated upload.
+
+A shared Linux VM running Lavapipe produced the following sample observations at 800 × 450 over 12 frames per scale. They demonstrate how the visible set and size of the edit change as the scene grows. Absolute timings include software rendering and VM scheduling.
+
+| Scale | Visible / total chunks | Total instances after breach | Edit upload | Peak process memory |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 7 / 9 | 2,735 | 53,040 B | 110 MiB |
+| 2 | 13 / 25 | 6,875 | 53,040 B | 114 MiB |
+| 4 | 23 / 81 | 21,521 | 53,040 B | 128 MiB |
+| 8 | 23 / 289 | 75,794 | 53,040 B | 138 MiB |
+
+The hardware targets remain provisional. For native 1080p, check p95 at 8.33 ms and p99 at 16.67 ms. Use a physical GPU and record the adapter, driver and power settings. Track browser load times and frame pacing separately from desktop timings. The web exporter reports output bytes and publish time. The browser marks `mantis-ready` and the browser smoke test reports decoded resource bytes and elapsed time to readiness.
