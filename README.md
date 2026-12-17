@@ -4,9 +4,17 @@ A C# game engine for developers and coding agents. Run a game on a CPU, inspect 
 
 [![The Crossing, rendered by Mantis](docs/crossing.jpg)](https://brilliant-fire-b35b.yeet.page/)
 
-[Watch The Crossing](https://brilliant-fire-b35b.yeet.page/) · [Demo source and replay commands](samples/Crossing) · [Engine roadmap](docs/roadmap.md)
+[Watch The Crossing](https://brilliant-fire-b35b.yeet.page/) · [Demo source and replay commands](samples/Crossing) · [Engine roadmap](docs/roadmap.md) · [Latest handoff](docs/progress.md)
 
 The 32-second film runs automatically. Follow a courier over a bridge and through a crumbling barricade. The same simulation runs headlessly, with native SDL graphics or in a WebGL 2 browser. Inspect the [vault](https://brilliant-fire-b35b.yeet.page/?tick=450) or the [wall impact](https://brilliant-fire-b35b.yeet.page/?tick=785) at a fixed tick.
+
+## Watch Pelagic
+
+[![An animated manta swimming above a coral garden](docs/pelagic.jpg)](https://quick-cat-48e8.yeet.page/)
+
+[Watch the film](https://quick-cat-48e8.yeet.page/) · [Inspect the downstroke](https://quick-cat-48e8.yeet.page/?tick=120) · [Source and replay instructions](samples/Pelagic)
+
+A 14-joint manta glides over a reef in a continuous 24-second shot. The [animation system](docs/animation.md) blends two clips on the CPU. Headless replay, SDL and WebGL follow the same camera path and six wingbeats.
 
 ## Play the examples
 
@@ -53,7 +61,7 @@ dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll inspect first.json duck-1 -
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll mcp --project ../Tidepool
 ```
 
-The last command starts a local stdio server for coding agents. Use it from an MCP client. The [project guide](docs/projects.md) walks through editing the starter, checking a state change at a specific tick and sharing two playable revisions. See [asset formats](docs/assets.md) for PNG sprites, static GLB, VOX and OBJ meshes and named materials.
+The last command starts a local stdio server for coding agents. Use it from an MCP client. The [project guide](docs/projects.md) walks through editing the starter, checking a state change at a specific tick and sharing two playable revisions. See [asset preparation](docs/preparation.md), [runtime formats](docs/assets.md) and [skeletal animation](docs/animation.md) for sprites, materials, static meshes and rigged GLB models.
 
 ## Learn the replay workflow
 
@@ -146,6 +154,12 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory artifacts/standalone
 
 Serve the entire new directory over HTTP with `.wasm` served as `application/wasm`. The site can live under a subpath. It needs WebAssembly and WebGL 2, and contains no MCP server. Open `/?tick=164&view=2d` to start at the instant before the crossing. Omit the query for live play.
 
+## Continue engine development
+
+Start with [AGENTS.md](AGENTS.md) and the [latest handoff](docs/progress.md). Choose an open task in the [roadmap](docs/roadmap.md). The [maintainer guide](docs/maintainers.md) maps each subsystem to source files, reproduction commands and tests.
+
+[Agent workflow](docs/roadmap/01-agent-workflow.md) · [Playable games](docs/roadmap/02-gameplay.md) · [Worlds and physics](docs/roadmap/03-worlds.md) · [Art and rendering](docs/roadmap/04-assets.md) · [Multiplayer](docs/roadmap/05-networking.md) · [Release checks](docs/roadmap/06-release.md)
+
 ## Build with an agent
 
 Use `mantis mcp --project samples/Breakwater` to target a game or `mantis mcp` for the built-in puzzle. Tools run scenarios, step through recordings, inspect objects, compare behavior, capture frames, build reviews, export games and benchmark replays. In project mode, `check` validates the game and lists object and asset IDs. [Configuration and an end-to-end example](docs/agents.md) cover the protocol, trace format, file locations, build requirements and status codes.
@@ -163,7 +177,7 @@ Press **B** to break the wall. Its collision and visible blocks change together.
 
 ## Develop
 
-- [Mantis.Game](src/Mantis.Game) defines project games, host-independent sessions, assets, audio clips and trace verification. [Mantis.Headless](src/Mantis.Headless) runs the project on a CPU.
+- [Mantis.Game](src/Mantis.Game) defines project games, host-independent sessions, assets, audio clips, [multiplayer prediction](docs/network.md) and trace verification. [Mantis.Headless](src/Mantis.Headless) runs the project on a CPU.
 - [Mantis.Core](src/Mantis.Core) owns tick pacing, replay, reusable event storage, swept collisions and character movement. [The sample game](samples/Mantis.LockedGate) defines movement, collision, timing and inventory.
 - [Mantis.Rendering](src/Mantis.Rendering) defines meshes, cameras, lighting, animation, culled static geometry and the scene atlas. [The room view](samples/Mantis.LockedGate.View) builds its pixel art and low-poly geometry in C#.
 - [Mantis.Sdl](src/Mantis.Sdl) submits native draw calls. [Mantis.Web](src/Mantis.Web) uses the same scene data through WebAssembly and a direct WebGL 2 adapter. The optional web project is published separately from the desktop solution.

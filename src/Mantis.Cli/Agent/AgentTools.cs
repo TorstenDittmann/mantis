@@ -33,6 +33,10 @@ internal sealed class AgentTools
             });
             _tools["export_desktop"] = new("Publish a self-contained game for this desktop platform.", new());
             _tools["check"] = new("Validate game assets and both camera views. Return object IDs and replay length.", new());
+            _tools["prepare"] = new("Pack the selected project's Art/prepare.json into Assets. Refuses edits to hand-authored files.", new()
+            {
+                ["check"] = new("boolean", "Check for stale prepared assets without writing. Returns an error for stale outputs.")
+            });
         }
     }
 
@@ -151,6 +155,9 @@ internal sealed class AgentTools
         bool segmented = project && name == "run" && args["segmented"]?.GetValue<bool>() == true;
         switch (name)
         {
+            case "prepare":
+                if (args["check"]?.GetValue<bool>() == true) command.Add("--check");
+                break;
             case "run":
                 pending = Artifact("runs", id, ".tmp");
                 command.AddRange(["--json", segmented ? "--segments" : "--save", pending]);

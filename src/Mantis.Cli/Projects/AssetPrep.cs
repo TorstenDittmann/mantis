@@ -1,0 +1,221 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Mantis.Game;
+
+namespace Mantis.Cli;
+
+/// <summary>Build the runtime manifest and its dependencies without executing project code.</summary>
+internal sealed partial class AssetPrep(string project)
+{
+    private const string Format = "mantis.prepare/1", RecipePath = "Art/prepare.json";
+    private const string Manifest = "manifest.json", Texture = "Prepared/atlas.png";
+    private const string Report = "Prepared/metadata.json", Receipt = "Prepared/metadata.sha256";
+    private const int MiB = 1024 * 1024;
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = true,
+        AllowDuplicateProperties = false,
+        RespectRequiredConstructorParameters = true,
+        RespectNullableAnnotations = true
+    };
+
+    private sealed record Dependency(string Sha256, int Bytes, string? License);
+    private sealed record Sprite(string Source, int[] Rect, float[] Uv);
+    private sealed record Sheet(int Width, int Height, int Padding, Dictionary<string, Sprite> Sprites);
+    private sealed record Metadata(string Format, string Fingerprint, string TextureKey, Sheet? Atlas, string? License,
+        Dictionary<string, Dependency> Dependencies, Dictionary<string, string> Files);
+
+    private readonly string _assets = SafePath(project, "Assets");
+    private readonly Dictionary<string, byte[]> _inputs = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Dependency> _dependencies = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, byte[]> _outputs = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _sources = new(StringComparer.Ordinal);
+
+    public static int Execute(string path, string[] options, TextWriter output)
+    {
+        if (options is not ([] or ["--check"]))
+            throw new ArgumentException("Expected prepare --project DIR [--check].");
+        string root = Path.GetFullPath(path);
+        if (!File.Exists(Path.Combine(root, "Game.csproj")))
+            throw new ArgumentException($"Expected Game.csproj in '{root}'.");
+        var prep = new AssetPrep(root);
+        bool check = options.Length == 1;
+        return prep.Build(check, output);
+    }
+
+    private int Build(bool check, TextWriter output)
+    {
+        string recipe = SafePath(project, RecipePath);
+        if (!File.Exists(recipe))
+            throw new InvalidDataException($"Create {RecipePath} with sprite, mesh, rig or material IDs first.");
+        using var doc = ReadRecipe(recipe);
+        var spec = doc.RootElement;
+        if (spec.ValueKind != JsonValueKind.Object) throw Error("Expected a JSON object.");
+        foreach (var entry in spec.EnumerateObject())
+            if (entry.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "padding" or "license" or "licenses"))
+                throw Error($"Unknown setting '{entry.Name}'.");
+
+        int padding = 1;
+        if (spec.TryGetProperty("padding", out var pad) && (pad.ValueKind != JsonValueKind.Number ||
+            !pad.TryGetInt32(out padding) || padding is < 0 or > 8))
+            throw Error("Expected integer padding from 0 to 8.");
+        var sprites = Entries("sprites");
+        var materials = Entries("materials");
+        var meshes = Entries("meshes");
+        var rigs = Entries("rigs");
+        var licenses = Entries("licenses");
+        string? license = spec.TryGetProperty("license", out var text) ? Value("license", text) : null;
+        int count = sprites.Count + materials.Count + meshes.Count + rigs.Count;
+        if (count is < 1 or > 4096) throw Error("Declare 1 to 4096 assets.");
+        Paths(sprites, ".png");
+        Paths(meshes, ".obj", ".glb", ".vox");
+        Paths(rigs, ".glb");
+        ReadSources(sprites.Values.Concat(meshes.Values).Concat(rigs.Values), licenses);
+
+        string key = Digest(Encode(new { Format, padding, sprites, materials, meshes, rigs, license, dependencies = _dependencies }));
+        string textureKey = Digest(Encode(new
+        {
+            Format, padding, sprites, sources = sprites.Values.Select(path => _dependencies[path].Sha256)
+        }));
+        var old = Previous(_assets);
+        bool cached = key == old?.Fingerprint;
+        bool reuse = sprites.Count > 0 && textureKey == old?.TextureKey;
+        Sheet? sheet = old?.Atlas;
+        if (!cached)
+        {
+            if (reuse) _outputs[Texture] = File.ReadAllBytes(Path.Combine(_assets, Texture));
+            else sheet = sprites.Count > 0 ? Pack(sprites, padding) : null;
+
+            var manifest = new Dictionary<string, object>();
+            if (sheet != null)
+            {
+                manifest.Add("atlas", Texture);
+                manifest.Add("sprites", sheet.Sprites.ToDictionary(s => s.Key, s => s.Value.Rect));
+            }
+            if (materials.Count > 0) manifest.Add("materials", materials);
+            if (meshes.Count > 0) manifest.Add("meshes", CopyModels(meshes));
+            if (rigs.Count > 0) manifest.Add("rigs", CopyModels(rigs));
+
+            _outputs[Manifest] = Encode(manifest);
+            // Validate the exact bytes the game will load, including copied meshes and rigs.
+            using var stream = new MemoryStream(_outputs[Manifest], writable: false);
+            try { Assets.Load(stream, name => _outputs.TryGetValue(name, out var data) ? new MemoryStream(data, false) : null); }
+            catch (InvalidDataException e)
+            {
+                string message = e.Message;
+                foreach (var (name, source) in _sources)
+                    message = message.Replace("Assets/" + name, "Art/" + source, StringComparison.Ordinal);
+                throw Error(message);
+            }
+            var files = _outputs.ToDictionary(f => f.Key, f => Digest(f.Value));
+            _outputs[Report] = Encode(new Metadata(Format, key, textureKey, sheet, license, _dependencies, files));
+            if (_outputs[Report].Length > 16 * MiB) throw Error("Generated metadata exceeds 16 MiB. Shorten IDs or credits.");
+            _outputs[Receipt] = Encoding.ASCII.GetBytes(Digest(_outputs[Report]) + "\n");
+            if (!check) Publish(old);
+        }
+
+        output.WriteLine(JsonSerializer.Serialize(new
+        {
+            status = cached ? "current" : check ? "stale" : "prepared",
+            fingerprint = key, cached, atlasReused = reuse,
+            manifest = "Assets/" + Manifest, metadata = "Assets/" + Report,
+            atlas = sheet == null ? null : new { path = "Assets/" + Texture, sheet.Width, sheet.Height, padding },
+            sprites = sprites.Count, materials = materials.Count, meshes = meshes.Count, rigs = rigs.Count,
+            changed = _dependencies.Keys.Union(old?.Dependencies.Keys.AsEnumerable() ?? [])
+                .Where(p => _dependencies.GetValueOrDefault(p) != old?.Dependencies.GetValueOrDefault(p)).Order(StringComparer.Ordinal),
+            missingLicenses = _dependencies.Where(d => license == null && d.Value.License == null).Select(d => d.Key)
+        }, Command.Json));
+        return check && !cached ? 1 : 0;
+
+        SortedDictionary<string, string> Entries(string section)
+        {
+            var entries = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            if (!spec.TryGetProperty(section, out var value)) return entries;
+            if (value.ValueKind != JsonValueKind.Object) throw Error($"Expected an object in '{section}'.");
+            foreach (var entry in value.EnumerateObject())
+                entries.Add(entry.Name, Value($"{section}.{entry.Name}", entry.Value));
+            return entries;
+        }
+    }
+
+    private static JsonDocument ReadRecipe(string path)
+    {
+        try { return JsonDocument.Parse(ReadSmall(path, MiB), new JsonDocumentOptions { AllowDuplicateProperties = false }); }
+        catch (JsonException e) { throw Error(e.Message); }
+    }
+
+    private static string Value(string key, JsonElement element) =>
+        element.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(element.GetString())
+            ? element.GetString()! : throw Error($"Expected a nonempty string for '{key}'.");
+
+    private static void Paths(SortedDictionary<string, string> entries, params string[] allowed)
+    {
+        foreach (var (id, path) in entries)
+            if (!allowed.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase))
+                throw Error($"Asset '{id}' needs {string.Join(" or ", allowed)}. Received '{path}'.");
+    }
+
+    private void ReadSources(IEnumerable<string> paths, SortedDictionary<string, string> licenses)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int remaining = 128 * MiB;
+        foreach (string path in paths.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
+        {
+            if (!names.Add(path)) throw Error($"Case collision for source '{path}'.");
+            string file = SafePath(project, "Art/" + path);
+            if (!File.Exists(file)) throw Error($"Missing source 'Art/{path}'. Check filename case.");
+            byte[] data = ReadSmall(file, remaining);
+            remaining -= data.Length;
+            _inputs.Add(path, data);
+            _dependencies.Add(path, new(Digest(data), data.Length, licenses.GetValueOrDefault(path)));
+        }
+        foreach (string path in licenses.Keys)
+            if (!_inputs.ContainsKey(path)) throw Error($"License for unused source '{path}'.");
+    }
+
+    private Dictionary<string, string> CopyModels(SortedDictionary<string, string> models)
+    {
+        var paths = new Dictionary<string, string>();
+        foreach (var (id, path) in models)
+        {
+            string name = $"Prepared/{_dependencies[path].Sha256}{Path.GetExtension(path).ToLowerInvariant()}";
+            _outputs[name] = _inputs[path];
+            _sources.TryAdd(name, path);
+            paths.Add(id, name);
+        }
+        return paths;
+    }
+
+    private static InvalidDataException Error(string message) => new($"{RecipePath} — {message}");
+
+    private static byte[] ReadSmall(string file, int limit)
+    {
+        using var stream = File.OpenRead(file);
+        if (stream.Length > limit)
+            throw new InvalidDataException($"Size budget exceeded at '{file}'. Limit the recipe to 1 MiB and source files to 128 MiB total.");
+        byte[] data = new byte[(int)stream.Length];
+        stream.ReadExactly(data);
+        return data;
+    }
+
+    private static string SafePath(string root, string path)
+    {
+        foreach (string part in path.Split('/'))
+        {
+            if (part is "" or "." or ".." || part.EndsWith('.') || part.EndsWith(' ') ||
+                part.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('_' or '-' or '.' or ' ')))
+                throw Error($"Use a relative path with portable names and forward slashes. Received '{path}'.");
+            root = Path.Combine(root, part);
+            if (new FileInfo(root).LinkTarget != null)
+                throw Error($"Symbolic links are not allowed in '{path}'.");
+        }
+        return root;
+    }
+
+    private static string Digest(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    private static byte[] Encode(object value) =>
+        Encoding.UTF8.GetBytes(JsonSerializer.Serialize(value, Json).Replace("\r\n", "\n", StringComparison.Ordinal) + "\n");
+}

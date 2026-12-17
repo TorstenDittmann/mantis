@@ -7,7 +7,7 @@ Install the .NET 10 SDK. Games can live in their own repositories. The Mantis to
 Place the development package in an empty local directory named `packages`. From a working directory outside the Mantis checkout, install the tool and run a new game.
 
 ```sh
-dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-dev.1
+dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-dev.2
 ./tools/mantis new Tidepool
 ./tools/mantis run --project Tidepool --verify --expect-complete
 ./tools/mantis mcp --project Tidepool
@@ -91,7 +91,7 @@ The public entry point is `MantisProject.ProjectGame`, a class with a parameterl
 
 Use arrays and typed fields for hot state. A plain run only asks for a final snapshot. Saving, comparing and verifying runs use full per-tick snapshots. Expose stable object fields for meaningful comparisons across builds. Hidden private state cannot be compared automatically.
 
-A scene contains a camera matrix, clear color, an optional RGBA atlas and ordered mesh batches. Reuse identical mesh and instance arrays for static content. Replace changed arrays when updating geometry. See [asset formats](assets.md), [Breakwater](../samples/Breakwater) and [Starfall](../samples/Starfall).
+A scene contains a camera matrix, clear color, an optional RGBA atlas and ordered mesh batches. Reuse identical mesh and instance arrays for static content. Replace changed arrays when updating geometry or call `Mesh.MarkVerticesChanged()` after updating vertex data in place. [Skeletal poses](animation.md) do this automatically. See [asset preparation](preparation.md), [asset formats](assets.md), [Breakwater](../samples/Breakwater) and [Starfall](../samples/Starfall).
 
 For sound, use `SoundClip.Sweep`, `SoundClip.Notes` or pass mono samples at 24 kHz to `new SoundClip(samples)`. Cache them outside the simulation. Desktop play uses SDL and browser play uses Web Audio after user interaction. Press M to mute. Headless runs, offscreen captures and verification do not require sound output.
 
@@ -105,4 +105,4 @@ python3 tools/stage-web.py artifacts/outpost artifacts/outpost-site
 
 ## Current limits
 
-Visual hosts share a single texture atlas per scene. Check custom .NET dependencies for browser and trimming compatibility. The hosts provide fixed input bindings. Projects that stream voxel chunks must decide when to make a completed window visible and how to retain local edits. See the [roadmap](roadmap.md) for work on physics, networking and release qualification.
+Visual hosts share a single texture atlas per scene. Check custom .NET dependencies for browser and trimming compatibility. The hosts provide fixed input bindings. Projects that stream voxel chunks must decide when to make a completed window visible and how to retain local edits. The [multiplayer API](network.md) provides authority, input validation and prediction for projects that implement transport and snapshots. See the [roadmap](roadmap.md) for open work on physics, networking and release qualification.

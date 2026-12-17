@@ -11,6 +11,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
+      - name: Validate roadmap totals, evidence and handoff
+        run: python3 tools/roadmap.py --check
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
@@ -28,6 +30,8 @@ jobs:
         run: dotnet run -c Release --no-build --project benchmarks/Mantis.Benchmarks -- --actors 100
       - name: Create and edit a game outside the engine
         run: python3 tests/project-smoke.py
+      - name: Repair a broken game over the same MCP connection
+        run: python3 tests/agent-iteration-smoke.py
       - name: Verify all showcase replays
         run: python3 tests/examples-smoke.py
       - name: Exercise command recording through MCP

@@ -1,0 +1,123 @@
+using System.Numerics;
+using Mantis.Game;
+using Mantis.Rendering;
+using static System.MathF;
+using static System.Numerics.Matrix4x4;
+
+namespace MantisProject;
+
+internal sealed partial class Reef
+{
+    private readonly SkinPose _ray = Assets.Load(typeof(ProjectGame).Assembly).Rig("manta").CreatePose();
+    private readonly Random _rng = new(1007);
+    private readonly Atlas _atlas = SurfacePatterns();
+    private readonly Mesh _sky = Dome();
+    private readonly Mesh _floor = Floor();
+    private static readonly Vector3 Sun = Vector3.Normalize(new(-.88f, 1, -.26f));
+
+    private float Range(float low, float high) => float.Lerp(low, high, _rng.NextSingle());
+    private static Vector4 Color(int rgb, float alpha = 1) =>
+        new((rgb >> 16) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, alpha);
+
+    public Scene Draw(Shot shot, float aspect)
+    {
+        float angle = shot.Angle;
+        var model = CreateFromYawPitchRoll(shot.Yaw, shot.Pitch, shot.Roll) * CreateTranslation(shot.Center);
+        var camera = new CameraPose(shot.Eye, shot.Center + new Vector3(0, .14f, 0),
+            Max(.76f, 2 * Atan(.53f / aspect)), .044f * Sin(angle * 2 + .4f));
+        var scene = new Scene { Texture = _atlas, ViewProjection = camera.ViewProjection(aspect, .06f, 155) };
+        scene.Add(_sky, CreateTranslation(shot.Eye), Vector4.One);
+        scene.Add(_floor, Identity, Vector4.One);
+        foreach (var colony in _garden.Values) colony.Draw(scene, shot.Eye);
+        _ray.Blend("glide", shot.Phase, "stroke", shot.Phase, shot.Blend);
+        Sunlight(_ray.Mesh, model, shot);
+        scene.Add(_ray.Mesh, model, Vector4.One);
+        Shoals(scene, shot);
+        Water(scene, shot);
+        return scene;
+    }
+
+    // A refracted highlight moves over the deformed surface in world space.
+    private static void Sunlight(Mesh mesh, Matrix4x4 model, Shot shot)
+    {
+        foreach (ref var v in mesh.Vertices.AsSpan())
+        {
+            var p = Vector3.Transform(v.Position, model);
+            var n = Vector3.TransformNormal(v.Normal, model);
+            var eye = Vector3.Normalize(shot.Eye - p);
+            float rim = 1 - Abs(Vector3.Dot(n, eye));
+            rim *= rim;
+            float light = Max(0, Vector3.Dot(n, Sun));
+            float caustic = Ripple(p.X + p.Y * .61f, p.Z + p.Y * .43f, shot.Angle);
+            var color = v.Color * (.66f + light * .43f) +
+                new Vector4(.41f, .89f, .96f, 0) * (rim * rim * .61f + caustic * light * .38f);
+            v = v with { Color = color with { W = 1 }, Normal = Vector3.Zero };
+        }
+        mesh.MarkVerticesChanged();
+    }
+
+    private static float Ripple(float x, float z, float time)
+    {
+        float u = x * 2.3f + .64f * Sin(z * 3.14f + time * 2);
+        float v = z * 2.6f + .73f * Sin(x * 2.61f - time * 3);
+        float a = Sin(u + time * 3) + Sin(v + time * 5) + .73f * Cos(u - v + time * 2);
+        return 1 / (1 + 34 * a * a);
+    }
+
+    private static Mesh Grid(int width, int height, Func<float, float, Vector3> xyz, Func<Vector3, Vector4> tint, Func<float,float,Vector2>? uv = null)
+    {
+        var vertices = new Vertex[(width + 1) * (height + 1)];
+        var indices = new uint[width * height * 6];
+        int index = 0;
+        for (int i = 0; i <= height; i++)
+            for (int j = 0; j <= width; j++)
+            {
+                Vector3 p = xyz(j / (float)width, i / (float)height);
+                uint n = (uint)(i * (width + 1) + j);
+                vertices[n] = new(p, default, tint(p), uv?.Invoke(j / (float)width, i / (float)height) ?? default);
+                if (i == 0 || j == 0) continue;
+                uint a = n - (uint)width - 2;
+                indices[index++] = a;
+                indices[index++] = a + 1;
+                indices[index++] = n;
+                indices[index++] = a;
+                indices[index++] = n;
+                indices[index++] = n - 1;
+            }
+        return new(vertices, indices);
+    }
+
+    private static Mesh Dome() => Grid(110, 64, (u, v) =>
+    {
+        float y = (v - .5f) * PI;
+        return 115 * new Vector3(Cos(y) * Cos(u * Tau), Sin(y), Cos(y) * Sin(u * Tau));
+    }, p =>
+    {
+        Vector3 d = p / 115;
+        float t = Math.Clamp((d.Y + .36f) * .938f, 0, 1);
+        float sun = Max(0, Vector3.Dot(d, Sun));
+        float ripple = Ripple(p.X * .018f, p.Z * .007f, 0);
+        return Vector4.Lerp(Color(0x012350), Color(0x17d5d4), t)
+            + new Vector4(.81f, 1, .87f, 0) * (Pow(sun, 9) * .81f + t * t * ripple * .085f);
+    });
+
+    private static float Bed(float x, float z) =>
+        -.55f + .34f * Sin(x * .41f) + .31f * Cos(z * .58f + x * .16f) + .052f * Sin(x * 2.5f + z * 1.71f);
+
+    private static Mesh Floor() => Grid(188, 188, (u, v) =>
+    {
+        float x = (u - .5f) * 54, z = (v - .5f) * 54;
+        return new(x, Bed(x, z), z);
+    }, p =>
+    {
+        float beam = .91f + .31f * Sin(.58f * p.X - .39f * p.Z) + .17f * Sin(p.Z * .81f);
+        float edge = Math.Clamp((25 - p.Length()) / 11, 0, 1);
+        float lighting = (.47f + .25f * Ripple(p.X, p.Z, 0)) * beam;
+        return Vector4.Lerp(Color(0x041536), Color(0x0b4169) + new Vector4(.36f, .81f, .75f, 0) * lighting, edge);
+    }, (u,v) =>
+    {
+        // Mirror every other tile to avoid an atlas seam.
+        static float Tile(float t) => Abs(t*6 % 2 - 1);
+        return new(.003f + .494f * Tile(u), .006f + .988f * Tile(v));
+    });
+}

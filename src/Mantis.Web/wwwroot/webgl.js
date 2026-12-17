@@ -99,7 +99,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands })
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     texture();
 
-    const meshes = [], instances = [];
+    const vertices = [], indices = [], instances = [];
     const stats = { drawCalls: 0, uploadedBytes: 0, geometryBuffers: 0, geometryBytes: 0, vertexArrays: 0, software };
     function setTexture(data, width, height) {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE,
@@ -134,15 +134,16 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands })
 
     function releaseVao(group) {
         if (!group.vao) return;
-        group.mesh.groups.delete(group);
+        group.vertex.groups.delete(group);
+        group.index.groups.delete(group);
         gl.deleteVertexArray(group.vao);
-        group.mesh = group.vao = null;
+        group.vertex = group.index = group.vao = null;
         stats.vertexArrays--;
     }
 
     // A VAO can keep a deleted mesh's buffers alive, including when its instance
     // group survives but has no active pass this frame. Detach those references too.
-    function retire(meshIds, meshCount, groupIds, groupCount) {
+    function retire(vertexIds, vertexCount, indexIds, indexCount, groupIds, groupCount) {
         gl.bindVertexArray(null);
         const ids = runtime.localHeapViewI32();
         for (let i = 0; i < groupCount; i++) {
@@ -151,23 +152,30 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands })
             releaseBuffer(instances[id]);
             instances[id] = null;
         }
-        for (let i = 0; i < meshCount; i++) {
-            const id = ids[(meshIds >>> 2) + i], mesh = meshes[id];
-            for (const group of mesh.groups) releaseVao(group);
-            releaseBuffer(mesh.vertex);
-            releaseBuffer(mesh.index);
-            meshes[id] = null;
+        retireSlots(vertices, vertexIds, vertexCount);
+        retireSlots(indices, indexIds, indexCount);
+
+        function retireSlots(slots, pointer, count) {
+            for (let i = 0; i < count; i++) {
+                const id = ids[(pointer >>> 2) + i], slot = slots[id];
+                for (const group of slot.groups) releaseVao(group);
+                releaseBuffer(slot);
+                slots[id] = null;
+            }
         }
     }
 
-    function setMesh(id, vertices, byteLength, indices, count) {
-        const mesh = meshes[id] ??= {
-            vertex: newBuffer(), index: newBuffer(), groups: new Set()
-        };
+    function setVertices(id, data, bytes, dynamic) {
+        const vertex = vertices[id] ??= { ...newBuffer(), groups: new Set() };
+        upload(gl.ARRAY_BUFFER, vertex, data, bytes, dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
+    }
+
+    function setIndices(id, data, count) {
+        const index = indices[id] ??= { ...newBuffer(), groups: new Set() };
+        // ELEMENT_ARRAY_BUFFER is VAO state. Do not edit a previous draw's bindings.
         gl.bindVertexArray(null);
-        upload(gl.ARRAY_BUFFER, mesh.vertex, vertices, byteLength, gl.STATIC_DRAW);
-        upload(gl.ELEMENT_ARRAY_BUFFER, mesh.index, indices, count * 4, gl.STATIC_DRAW);
-        mesh.count = count;
+        upload(gl.ELEMENT_ARRAY_BUFFER, index, data, count * 4, gl.STATIC_DRAW);
+        index.count = count;
     }
 
     function setInstances(id, data, count) {
@@ -178,18 +186,21 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands })
 
     // Hundreds of spatial batches can share a mesh. Keep a VAO per instance
     // slot so both passes can reuse all attribute pointers on subsequent frames.
-    function bind(mesh, group) {
+    function bind(vertex, index, group) {
         if (!group.vao) {
             group.vao = gl.createVertexArray();
             stats.vertexArrays++;
         }
         gl.bindVertexArray(group.vao);
-        if (group.mesh === mesh) return;
-        group.mesh?.groups.delete(group);
-        group.mesh = mesh;
-        mesh.groups.add(group);
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.index.buffer);
-        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vertex.buffer);
+        if (group.vertex === vertex && group.index === index) return;
+        group.vertex?.groups.delete(group);
+        group.index?.groups.delete(group);
+        group.vertex = vertex;
+        group.index = index;
+        vertex.groups.add(group);
+        index.groups.add(group);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index.buffer);
+        gl.bindBuffer(gl.ARRAY_BUFFER, vertex.buffer);
         // Vertex: XYZ, normal, RGBA, UV. Instance: 4x4 model matrix, RGBA.
         for (let i = 0; i < 9; i++) gl.enableVertexAttribArray(i);
         gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 48, 0);
@@ -223,19 +234,20 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands })
         }
         let hasOverlay = false;
         let material = -1;
-        for (let i = start; i < start + count; i += 4) {
-            if (ids[i + 3] & OVERLAY) hasOverlay = true;
-            if (!(ids[i + 3] & pass)) continue;
-            const surface = ids[i + 2];
+        // WebRenderer sends vertex, index, instance, surface and pass for each draw.
+        for (let i = start; i < start + count; i += 5) {
+            if (ids[i + 4] & OVERLAY) hasOverlay = true;
+            if (!(ids[i + 4] & pass)) continue;
+            const surface = ids[i + 3];
             // Water, smoke and sky receive light without casting a shadow.
             if (pass === SHADOW && (surface === 2 || surface === 5 || surface === 7)) continue;
             if (lighting && material !== surface) {
                 gl.uniform4f(shader.material, surface, 0, 0, 0);
                 material = surface;
             }
-            const mesh = meshes[ids[i]], group = instances[ids[i + 1]];
-            bind(mesh, group);
-            gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0, group.count);
+            const vertex = vertices[ids[i]], index = indices[ids[i + 1]], group = instances[ids[i + 2]];
+            bind(vertex, index, group);
+            gl.drawElementsInstanced(gl.TRIANGLES, index.count, gl.UNSIGNED_INT, 0, group.count);
             stats.drawCalls++;
         }
         return hasOverlay;
@@ -263,6 +275,6 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands })
             drawPass(basic, matrix, draws, count, 0, OVERLAY);
         }
     }
-    runtime.setModuleImports('renderer', { setTexture, setMesh, setInstances, retire, submit });
+    runtime.setModuleImports('renderer', { setTexture, setVertices, setIndices, setInstances, retire, submit });
     return stats;
 }

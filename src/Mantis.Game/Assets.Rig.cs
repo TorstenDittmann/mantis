@@ -1,0 +1,206 @@
+using System.Numerics;
+using System.Text.Json;
+using Mantis.Rendering;
+
+namespace Mantis.Game;
+
+public sealed partial class Assets
+{
+    private sealed partial class Glb
+    {
+        // Build parent-first poses. glTF's node indices and joint palette order are independent.
+        public SkinnedModel Skin()
+        {
+            var scene = Scene(skinned: true);
+            var skins = Table(root, "skins");
+            if (skins.Length != 1 || _nodes.Length is 0 or > 1024)
+                throw new InvalidDataException("Expected one GLB skin and up to 1024 nodes.");
+            var skin = skins[0];
+            var bones = new List<Bone>(_nodes.Length);
+            var nodeMap = new Dictionary<int, int>();
+            int meshIndex = -1;
+            foreach (var child in scene.GetProperty("nodes").EnumerateArray())
+                VisitBone(child.GetInt32(), -1, 0);
+            if (meshIndex < 0)
+                throw new InvalidDataException("No skinned mesh in the default GLB scene.");
+
+            int BoneIndex(JsonElement value) => nodeMap.TryGetValue(value.GetInt32(), out int index)
+                ? index : throw new InvalidDataException("Skin or animation references a node outside the active scene.");
+
+            var entries = skin.GetProperty("joints");
+            int count = entries.GetArrayLength();
+            if (count is 0 or > 256)
+                throw new InvalidDataException("Expected a GLB palette of 1–256 joints.");
+            var joints = entries.EnumerateArray().Select(BoneIndex).ToArray();
+            int ancestor = skin.TryGetProperty("skeleton", out var skeleton) ? BoneIndex(skeleton) : -1;
+            int commonRoot = -1;
+            foreach (int joint in joints)
+            {
+                int current = joint;
+                while (current != ancestor && bones[current].Parent >= 0) current = bones[current].Parent;
+                if (ancestor >= 0 && current != ancestor || commonRoot >= 0 && current != commonRoot)
+                    throw new InvalidDataException("GLB skin joints must share their skeleton root.");
+                commonRoot = current;
+            }
+
+            var inverse = new Matrix4x4[count];
+            if (skin.TryGetProperty("inverseBindMatrices", out var ibm))
+            {
+                var matrices = Accessor(ibm, "inverseBindMatrices");
+                if (matrices.Count < count)
+                    throw new InvalidDataException("Missing GLB inverse bind matrices for one or more joints.");
+                for (int i = 0; i < count; i++)
+                {
+                    float M(int j) => matrices.Float(i, j);
+                    // glTF columns become System.Numerics rows.
+                    inverse[i] = new(M(0), M(1), M(2), M(3), M(4), M(5), M(6), M(7),
+                        M(8), M(9), M(10), M(11), M(12), M(13), M(14), M(15));
+                    if (!Matrix4x4.Invert(inverse[i], out _))
+                        throw new InvalidDataException("Singular GLB inverse bind matrix.");
+                }
+            }
+            else Array.Fill(inverse, Matrix4x4.Identity);
+
+            // glTF skinned positions transform through the joints. Applying the mesh node's
+            // world transform here as well would move vertices twice under a common parent.
+            List<SkinWeights> weights = [];
+            foreach (var primitive in _meshes[meshIndex].GetProperty("primitives").EnumerateArray())
+                Append(primitive, Matrix4x4.Identity, Matrix4x4.Identity, weights, count);
+            if (_indices.Count == 0) throw new InvalidDataException("The GLB skin has no triangles.");
+            return new SkinnedModel(new Mesh(_vertices.ToArray(), _indices.ToArray()),
+                bones.ToArray(), joints, inverse, weights.ToArray(), Animations(nodeMap));
+
+            void VisitBone(int id, int parent, int depth)
+            {
+                int index = bones.Count;
+                if (depth >= 64 || !nodeMap.TryAdd(id, index))
+                    throw new InvalidDataException("GLB nodes form a cycle, repeat, or exceed 64 levels.");
+                var node = _nodes[id];
+                if (node.TryGetProperty("extensions", out _) || node.TryGetProperty("weights", out _))
+                    throw new InvalidDataException("Extended or morphing rig nodes are unsupported.");
+                if (node.TryGetProperty("mesh", out var mesh))
+                {
+                    if (meshIndex >= 0 || Number(node, "skin", -1) != 0 || mesh.GetInt32() < 0)
+                        throw new InvalidDataException("Expected a single skinned mesh node in the default GLB scene.");
+                    meshIndex = mesh.GetInt32();
+                }
+                else if (node.TryGetProperty("skin", out _))
+                    throw new InvalidDataException("A GLB skin requires a mesh node.");
+                bones.Add(RestBone(node, id, parent));
+                if (node.TryGetProperty("children", out var children))
+                    foreach (var child in children.EnumerateArray()) VisitBone(child.GetInt32(), index, depth + 1);
+            }
+        }
+
+        private static Bone RestBone(JsonElement node, int id, int parent)
+        {
+            var name = Name(node, $"node-{id}");
+            if (node.TryGetProperty("matrix", out _))
+            {
+                if (node.TryGetProperty("translation", out _) || node.TryGetProperty("rotation", out _) ||
+                    node.TryGetProperty("scale", out _))
+                    throw new InvalidDataException("A GLB node cannot combine a matrix and TRS components.");
+                var matrix = Local(node);
+                if (!Matrix4x4.Decompose(matrix, out var scale, out var orientation, out var translation))
+                    throw new InvalidDataException("Could not decompose the GLB joint transform.");
+                return new(name, parent, translation, orientation, scale);
+            }
+            // Preserve the author's signed scale axes when a rotation or scale channel is present.
+            Vector3 Vector(string key, Vector3 fallback) => node.TryGetProperty(key, out var values)
+                ? new Vector3(Values(values, 3)) : fallback;
+            var rotation = Quaternion.Identity;
+            if (node.TryGetProperty("rotation", out var q))
+            {
+                rotation = new Vector4(Values(q, 4)).AsQuaternion();
+                if (MathF.Abs(rotation.LengthSquared() - 1) > .001f)
+                    throw new InvalidDataException("Expected a unit quaternion in GLB bone.");
+                rotation = Quaternion.Normalize(rotation);
+            }
+            return new(name, parent, Vector("translation", Vector3.Zero), rotation, Vector("scale", Vector3.One));
+        }
+
+        private static string Name(JsonElement obj, string fallback)
+        {
+            if (!obj.TryGetProperty("name", out var property)) return fallback;
+            string? name = property.GetString();
+            return string.IsNullOrWhiteSpace(name) ? fallback : name;
+        }
+
+        private static SkinWeights Weights(Channel joints, Channel weights, int count, int i)
+        {
+            int Joint(int n)
+            {
+                int joint = (int)joints.UInt(i, n);
+                return joint < count ? joint : throw new InvalidDataException($"Joint index out of range at vertex {i}.");
+            }
+            var w = new Vector4(weights.Vector(i), weights.Float(i, 3));
+            if (w.X < 0 || w.Y < 0 || w.Z < 0 || w.W < 0 || MathF.Abs(w.X + w.Y + w.Z + w.W - 1) > .01f)
+                throw new InvalidDataException($"Invalid GLB skin weights at vertex {i}.");
+            return new(Joint(0), Joint(1), Joint(2), Joint(3), w);
+        }
+
+        private MotionClip[] Animations(Dictionary<int, int> nodeMap)
+        {
+            var animations = Table(root, "animations");
+            if (animations.Length > 256) throw new InvalidDataException("More than 256 GLB clips.");
+            var clips = new MotionClip[animations.Length];
+            // Accessors can be reused by many samplers. Bound the total expanded data as well as the input file.
+            int remainingTracks = 16384, remainingValues = 1_000_000;
+            for (int i = 0; i < animations.Length; i++)
+            {
+                var animation = animations[i];
+                string name = Name(animation, $"clip-{i}");
+                var samplers = Table(animation, "samplers");
+                var channels = Table(animation, "channels");
+                remainingTracks -= channels.Length;
+                if (channels.Length == 0 || remainingTracks < 0)
+                    throw new InvalidDataException($"Empty or excessive GLB animation channels in '{name}'.");
+                var tracks = new BoneTrack[channels.Length];
+                for (int j = 0; j < channels.Length; j++)
+                {
+                    var channel = channels[j];
+                    var target = channel.GetProperty("target");
+                    int node = target.GetProperty("node").GetInt32();
+                    if (!nodeMap.TryGetValue(node, out var bone) || _nodes[node].TryGetProperty("matrix", out _))
+                        throw new InvalidDataException($"Clip '{name}' must target TRS nodes in the active scene.");
+                    string path = target.GetProperty("path").GetString() ?? "";
+                    var property = path switch
+                    {
+                        "translation" => TrackPath.Translation, "rotation" => TrackPath.Rotation, "scale" => TrackPath.Scale,
+                        _ => throw new InvalidDataException($"Unsupported GLB channel '{path}' in clip '{name}'.")
+                    };
+                    var sampler = samplers[channel.GetProperty("sampler").GetInt32()];
+                    var method = sampler.TryGetProperty("interpolation", out var kind) ? kind.GetString() : "LINEAR";
+                    var interpolation = method switch
+                    {
+                        "STEP" => Interpolation.Step, "LINEAR" => Interpolation.Linear, "CUBICSPLINE" => Interpolation.CubicSpline,
+                        _ => throw new InvalidDataException($"Unsupported GLB interpolation '{method}' in clip '{name}'.")
+                    };
+                    var input = Accessor(sampler.GetProperty("input"), "time");
+                    int stride = interpolation == Interpolation.CubicSpline ? 3 : 1;
+                    int total = checked(input.Count * stride);
+                    if (total > remainingValues)
+                        throw new InvalidDataException("More than one million expanded GLB animation values.");
+                    remainingValues -= total;
+                    var output = Accessor(sampler.GetProperty("output"), path, total);
+                    // Rounding four normalized bytes can shift the quaternion length by
+                    // one quantization step. BoneTrack normalizes the decoded keys.
+                    float tolerance = output.Size == 1 ? (output.Signed ? .016f : .008f) : .001f;
+                    float[] times = new float[input.Count];
+                    for (int k = 0; k < times.Length; k++) times[k] = input.Float(k, 0);
+                    Vector4[] values = new Vector4[total];
+                    for (int k = 0; k < total; k++)
+                    {
+                        values[k] = new(output.Vector(k), property == TrackPath.Rotation ? output.Float(k, 3) : 0);
+                        if (property == TrackPath.Rotation && (stride == 1 || k % 3 == 1)
+                            && MathF.Abs(values[k].LengthSquared() - 1) > tolerance)
+                            throw new InvalidDataException($"Invalid quaternion in clip '{name}', key {k / stride}.");
+                    }
+                    tracks[j] = new(bone, property, interpolation, times, values);
+                }
+                clips[i] = new(name, tracks);
+            }
+            return clips;
+        }
+    }
+}

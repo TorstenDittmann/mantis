@@ -1,5 +1,7 @@
 # Testing Mantis
 
+Use the [maintainer guide](maintainers.md#select-tests-by-change) to choose additional checks. To validate checklist IDs, evidence links and totals in the [roadmap](roadmap.md), run `python3 tools/roadmap.py --check` with Python 3.10 or newer.
+
 ## Correctness
 
 Build from the repository root with the .NET 10 SDK. The core simulation has no native dependencies. Building only the CLI works without the optional visual projects.
@@ -27,9 +29,10 @@ python3 tests/project-smoke.py
 python3 tests/examples-smoke.py
 python3 tests/commands-smoke.py
 python3 tests/trace-soak.py
+python3 tests/agent-iteration-smoke.py
 ```
 
-The first test creates an independent project outside the engine tree, embeds a model, changes the rescue radius in C#, compares two traces and checks that a missing asset prevents export. The second replays the showcase games through their own headless executables. It checks the breach, guard stuns, extraction, power-ups, enemy waves and victory conditions. The command test records Outpost through MCP, checks a jump, compares a single file with an archive, and uses an alternate input to cut ice and trigger a rejection. The soak test generates 216,000 commands, verifies two runs and inspects both an active object and a quiet one near the end. It reports elapsed times and archive size. All four tests run without a display.
+The first test creates an independent project outside the engine tree, embeds a model, changes the rescue radius in C#, compares two traces and checks that a missing asset prevents export. The second replays the showcase games through their own headless executables. It checks the breach, guard stuns, extraction, power-ups, enemy waves and victory conditions. The command test records Outpost through MCP, checks a jump, compares a single file with an archive, and uses an alternate input to cut ice and trigger a rejection. The soak test generates 216,000 commands, verifies two runs and inspects both an active object and a quiet one near the end. It reports elapsed times and archive size. The iteration test keeps a single MCP process open across a C# compile failure and a repaired game, then checks the previous trace. All five tests run without a display.
 
 Linux, macOS and Windows CI build the solution and run the unit tests. The macOS and Windows jobs also verify a headless Outpost run and package its desktop player. These jobs do not qualify hardware graphics drivers.
 
@@ -60,7 +63,10 @@ python3 tools/stage-web.py artifacts/outpost artifacts/outpost-site
 python3 tests/command-web-smoke.py artifacts/outpost-site
 python3 tests/profile-smoke.py
 python3 tests/geometry-smoke.py
+python3 tests/pelagic-smoke.py
 ```
+
+The Pelagic test verifies a 1,440-tick loop and compares three poses rendered in software Vulkan and WebGL. It checks a rewind and a cold capture to detect stale vertices. Use the [animation guide](animation.md) to reproduce individual poses.
 
 The first script runs the real MCP process. It creates a pair of traces, checks a pinned report with no web build, takes native captures and exports the playable room. A temporary loopback server serves the agent artifacts from a subpath. Chromium uses software WebGL to inspect tick 165, change camera, take over, reach the exit, play the standalone build and restart. The generated report lives in `artifacts/agent/reviews/locked-gate`. The smoke test updates the stable index and keeps prior pinned pages. A missing renderer or browser fails the check.
 

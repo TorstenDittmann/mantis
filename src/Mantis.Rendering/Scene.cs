@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Mantis.Rendering;
@@ -10,12 +11,27 @@ public readonly record struct Vertex(Vector3 Position, Vector3 Normal, Vector4 C
 [StructLayout(LayoutKind.Sequential)]
 public readonly record struct Instance(Matrix4x4 Model, Vector4 Color);
 
-/// <summary>Immutable geometry. Reuse a mesh across frames to upload it only once.</summary>
+/// <summary>Reusable geometry with immutable indices and optional in-place vertex updates.</summary>
 public sealed class Mesh(Vertex[] vertices, uint[] indices)
 {
+    // A surface variant can wrap the same vertices. Revision ownership follows the
+    // buffer, and the weak key lets the last mesh release its storage normally.
+    private sealed class Version { public ulong Value; }
+    private static readonly ConditionalWeakTable<Vertex[], Version> Versions = new();
+    private readonly Version _revision = Versions.GetValue(vertices, static _ => new Version());
+
     public Surface Surface { get; init; }
     public Vertex[] Vertices { get; } = vertices;
     public uint[] Indices { get; } = indices;
+
+    /// <summary>Changes are shared by all meshes wrapping the same vertex array.</summary>
+    public ulong VertexRevision => _revision.Value;
+
+    /// <summary>
+    /// Call after modifying Vertices, before submitting the scene. Multiple updates between draws
+    /// require just one upload. Use a new mesh to change topology or resize either array.
+    /// </summary>
+    public void MarkVerticesChanged() => _revision.Value++;
 }
 
 public sealed class Atlas(int width, int height, byte[] pixels)

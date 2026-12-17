@@ -1,0 +1,195 @@
+using System.Numerics;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Mantis.Game;
+using Xunit;
+
+namespace Mantis.Tests;
+
+public class AssetRigTests
+{
+    // Node order is deliberately different from traversal order. The palette starts
+    // with the child and the mesh has a transform that must not move skinned vertices.
+    private const string Source = """
+        {
+          "asset":{"version":"2.0"}, "scenes":[{"nodes":[2,1]}],
+          "nodes":[{"name":"tip","translation":[1,0,0]},
+                   {"mesh":0,"skin":0,"translation":[100,0,0]},
+                   {"name":"root","children":[0]}],
+          "skins":[{"joints":[0,2],"skeleton":2,"inverseBindMatrices":3}],
+          "meshes":[{"primitives":[{"attributes":{"POSITION":0,"JOINTS_0":1,"WEIGHTS_0":2}}]}],
+          "animations":[
+            {"name":"reach","samplers":[{"input":4,"output":5},{"input":4,"output":6,"interpolation":"STEP"}],
+             "channels":[{"sampler":0,"target":{"node":0,"path":"translation"}},
+                         {"sampler":1,"target":{"node":2,"path":"scale"}}]},
+            {"name":"turn","samplers":[{"input":4,"output":7,"interpolation":"CUBICSPLINE"}],
+             "channels":[{"sampler":0,"target":{"node":0,"path":"rotation"}}]}]
+        }
+        """;
+
+    private static Assets Import(Action<JsonObject>? mutate = null, string section = "rigs", bool wide = false,
+        int rotation = 5126, bool extraBind = false)
+    {
+        var root = JsonNode.Parse(Source)!.AsObject();
+        using var binary = new MemoryStream();
+        using var w = new BinaryWriter(binary);
+        var views = new JsonArray();
+        var accessors = new JsonArray();
+        void Add(int count, string type, Action write, int component = 5126, bool normalized = false)
+        {
+            int start = (int)binary.Position;
+            write();
+            accessors.Add(JsonSerializer.SerializeToNode(new { bufferView = views.Count, count, componentType = component, type, normalized }));
+            views.Add(JsonSerializer.SerializeToNode(new { buffer = 0, byteOffset = start, byteLength = (int)binary.Position - start }));
+        }
+        void Floats(params float[] values) { foreach (float value in values) w.Write(value); }
+        Add(3, "VEC3", () => Floats(1,0,0, 2,0,0, 1,1,0));
+        Add(3, "VEC4", () =>
+        {
+            for (int i = 0; i < 3; i++)
+                if (wide) w.Write(65536UL); else w.Write(256u);
+        }, wide ? 5123 : 5121);
+        if (wide)
+            Add(3, "VEC4", () => Floats(1,0,0,0, .5f,.5f,0,0, 0,1,0,0));
+        else
+            Add(3, "VEC4", () => w.Write(new byte[] {255,0,0,0, 128,127,0,0, 0,255,0,0}), 5121, true);
+        Add(extraBind ? 3 : 2, "MAT4", () =>
+        {
+            foreach (int offset in extraBind ? new[] { -1, 0, 7 } : new[] { -1, 0 }) Floats(1,0,0,0, 0,1,0,0, 0,0,1,0, offset,0,0,1);
+        });
+        Add(2, "SCALAR", () => Floats(0,1));
+        Add(2, "VEC3", () => Floats(1,0,0, 3,0,0));
+        Add(2, "VEC3", () => Floats(1,1,1, 1,2,1));
+        Add(6, "VEC4", () =>
+        {
+            // Opposite turn for signed formats also detects unsigned decoding.
+            float z = rotation is 5120 or 5122 ? -.70710677f : .70710677f;
+            foreach (float v in new float[] { 0,0,0,0, 0,0,0,1, 0,0,0,0, 0,0,0,0, 0,0,z,.70710677f, 0,0,0,0 })
+                switch (rotation)
+                {
+                    case 5120: w.Write((sbyte)MathF.Round(v * 127)); break;
+                    case 5121: w.Write((byte)MathF.Round(v * 255)); break;
+                    case 5122: w.Write((short)MathF.Round(v * 32767)); break;
+                    case 5123: w.Write((ushort)MathF.Round(v * 65535)); break;
+                    default: w.Write(v); break;
+                }
+        }, rotation, rotation != 5126);
+        root["buffers"] = JsonSerializer.SerializeToNode(new[] { new { byteLength = binary.Length } });
+        root["bufferViews"] = views;
+        root["accessors"] = accessors;
+        mutate?.Invoke(root);
+        byte[] json = Encoding.UTF8.GetBytes(root.ToJsonString());
+        int padded = (json.Length + 3) & ~3;
+        var stream = new MemoryStream();
+        using var glb = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
+        glb.Write(0x46546c67);
+        glb.Write(2);
+        glb.Write(28 + padded + (int)binary.Length);
+        glb.Write(padded);
+        glb.Write(0x4e4f534a);
+        glb.Write(json);
+        for (int i = json.Length; i < padded; i++) glb.Write((byte)32);
+        glb.Write((int)binary.Length);
+        glb.Write(0x004e4942);
+        glb.Write(binary.ToArray());
+        stream.Position = 0;
+        using var manifest = new MemoryStream(Encoding.UTF8.GetBytes(
+            "{\"" + section + "\":{\"arm\":\"robot.glb\",\"alias\":\"robot.glb\"}}"));
+        return Assets.Load(manifest, _ => stream);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BindsByPaletteAndAnimatesParentChildAndMixedWeights(bool wide)
+    {
+        var assets = Import(wide: wide);
+        var model = assets.Rig("arm");
+        Assert.Same(model, assets.Rig("alias"));
+        Assert.Equal(0, model.Bones[1].Parent);
+        Assert.Equal("tip", model.Bones[1].Name);
+        Assert.Equal(3, assets.Metadata[0].Bones);
+        Assert.Equal(1f, assets.Metadata[0].Clips!["turn"]);
+        var pose = model.CreatePose();
+        Assert.Equal(Vector3.UnitX, pose.Min);
+        Assert.Equal(new Vector3(2, 1, 0), pose.Max);
+        Assert.Equal(Vector3.UnitZ, pose.Mesh.Vertices[0].Normal);
+        pose.Sample("reach", .5f);
+        Assert.Equal(new Vector3(2, 0, 0), pose.Mesh.Vertices[0].Position);
+        Assert.Equal(2 + (wide ? .5f : 128 / 255f), pose.Max.X, 5);
+        Assert.Equal(new Vector3(1, 1, 0), pose.Mesh.Vertices[2].Position);
+        pose.Sample("reach", 1, loop: false);
+        Assert.Equal(new Vector3(1, 2, 0), pose.Mesh.Vertices[2].Position);
+        pose.Sample("turn", .5f);
+        Assert.Equal(MathF.Sqrt(.5f) * (wide ? .5f : 128 / 255f), pose.Mesh.Vertices[1].Position.Y, 5);
+        pose.Blend("reach", .5f, "turn", 0f, .25f);
+        Assert.Equal(1.75f, pose.Mesh.Vertices[0].Position.X, 5);
+        Assert.Equal(Vector3.UnitX, model.Mesh.Vertices[0].Position);
+    }
+
+    [Theory]
+    [InlineData(5120, -1)]
+    [InlineData(5121, 1)]
+    [InlineData(5122, -1)]
+    [InlineData(5123, 1)]
+    public void NormalizedQuaternionKeysTurnInTheExpectedDirection(int type, int sign)
+    {
+        var pose = Import(rotation: type).Rig("arm").CreatePose();
+        pose.Sample("turn", 1, loop: false);
+        Assert.Equal(sign * 128 / 255f, pose.Mesh.Vertices[1].Position.Y, 5);
+        Assert.Throws<InvalidDataException>(() =>
+            Import(d => d["accessors"]![7]!["normalized"] = false, rotation: type));
+    }
+
+    [Fact]
+    public void ExtraMatricesAfterTheJointPaletteAreIgnored()
+    {
+        var pose = Import(extraBind: true).Rig("arm").CreatePose();
+        Assert.Equal(Vector3.UnitX, pose.Min);
+        Assert.Equal(new Vector3(2, 1, 0), pose.Max);
+    }
+
+    [Fact]
+    public void OptionalInverseBindsAreIdentityAndUnnamedClipsGetStableNames()
+    {
+        var rig = Import(doc =>
+        {
+            doc["skins"]![0]!.AsObject().Remove("inverseBindMatrices");
+            doc["animations"]![0]!.AsObject().Remove("name");
+        }).Rig("arm");
+        Assert.Equal("clip-0", rig.Clips[0].Name);
+        Assert.Equal(2f, rig.CreatePose().Mesh.Vertices[0].Position.X);
+    }
+
+    [Fact]
+    public void InvalidRigErrorsIncludeSourceAndId()
+    {
+        Action<JsonObject>[] invalid =
+        [
+            d => d["nodes"]![2]!["children"]![0] = 2,
+            d => d["nodes"]![1]!["skin"] = 1,
+            d => d["skins"]![0]!["joints"]![1] = 0,
+            d => d["skins"]![0]!["skeleton"] = 1,
+            d => d["meshes"]![0]!["primitives"]![0]!["attributes"]!["JOINTS_1"] = 1,
+            d => d["meshes"]![0]!["primitives"]![0]!["attributes"]!.AsObject().Remove("WEIGHTS_0"),
+            d => d["accessors"]![1]!["normalized"] = true,
+            d => d["accessors"]![2]!["normalized"] = false,
+            d => d["accessors"]![3]!["type"] = "VEC4",
+            d => d["accessors"]![3]!["count"] = 1,
+            d => d["accessors"]![7]!["count"] = 2,
+            d => d["bufferViews"]![4]!["byteOffset"] = 1,
+            d => d["animations"]![1]!["name"] = "reach",
+            d => d["animations"]![1]!["channels"]![0]!["target"]!["path"] = "weights",
+            d => d["animations"]![1]!["samplers"]![0]!["interpolation"] = "FAKE",
+            d => d["animations"]![0]!["samplers"]![0]!["input"] = 99999,
+            d => d["animations"]![0]!["channels"]![0]!["target"]!["node"] = 99
+        ];
+        foreach (var mutate in invalid)
+        {
+            var error = Assert.Throws<InvalidDataException>(() => Import(mutate));
+            Assert.Contains("Asset 'arm' (Assets/robot.glb)", error.Message);
+        }
+        Assert.Throws<InvalidDataException>(() => Import(section: "meshes"));
+    }
+}

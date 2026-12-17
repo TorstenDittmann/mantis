@@ -2,6 +2,8 @@
 
 Put the files your game ships in `Assets/` beside `Game.csproj`. The generated project embeds that directory in the game assembly. Desktop, WebAssembly and headless sessions use the same loader. A deployed build includes **every file** matched by the resource glob, even if the manifest never mentions it. Keep private source files and working copies outside this directory.
 
+Choose one source of truth. Either maintain the manifest directly or use [asset preparation](preparation.md) to generate it from source files in `Art/`. The same runtime loader validates both workflows.
+
 ## Declare the assets
 
 Use `Assets/manifest.json` to give files stable IDs. A project with no assets can use `{}`. This example needs a PNG at least 64 pixels wide and 32 high, plus a model in `Assets/models/`.
@@ -49,6 +51,7 @@ The example uses `Mantis.Game` and `System.Numerics`. Treat shared mesh arrays a
 | `sprites` | `[x, y, width, height]` in integer pixels from the top left of the atlas. A sprite is an unlit, centered unit square in XY. Scale its transform to the desired aspect ratio. |
 | `meshes` (.obj) | OBJ positions (`v`), optional UVs (`vt`) and normals (`vn`), triangles and convex quads. Positive and relative indices are supported. Groups are flattened. Export normals for smooth surfaces. Missing normals use the triangle normal. Disable material library export and apply a tint in C#. |
 | `meshes` (.glb) | Static binary glTF 2.0 with a single embedded buffer. The loader flattens the active scene, applies node transforms and accepts indexed or unindexed triangles. Normals, UV0, vertex colors and material base color are supported. Bake textures into the scene atlas and remap UV0 before export. Embedded images, external resources, required extensions, compression, morph targets, skins and clips are unsupported. |
+| `rigs` (.glb) | One skinned mesh, one joint palette, up to four influences per vertex and named clips. See [skeletal animation](animation.md) for bind transforms, export limits and blending. |
 | `meshes` (.vox) | MagicaVoxel 150 with one SIZE, XYZI and RGBA chunk. Coordinates keep their original axes, centered on the size box. Index zero is empty. The loader removes internal faces and merges adjacent coplanar faces with matching palette indices. |
 | `materials` | RGBA multipliers written as `#RRGGBB` or `#RRGGBBAA`. Alpha defaults to 255. |
 

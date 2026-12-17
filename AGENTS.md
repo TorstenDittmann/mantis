@@ -1,0 +1,38 @@
+# Working on Mantis
+
+Mantis is an open-source C# game engine for developers and coding agents. The same gameplay code runs headlessly at 60 Hz, on SDL3 and in a WebGL 2 browser. Changes should preserve the CPU-only workflow. The engine has no required editor.
+
+## Start here
+
+1. Read the current request and inspect `git status --short --branch` and `git log -5 --oneline`. Preserve changes from the user and other agents. Check the diff before touching a shared file.
+2. Read the [progress log](docs/progress.md) for the last handoff. Use the [roadmap](docs/roadmap.md) to find the matching checklist. When continuing independently, pick one open item with a testable outcome. Mention its ID in the handoff.
+3. Use the [maintainer guide](docs/maintainers.md) to find the implementation, relevant tests and reproduction steps. [MCP usage](docs/agents.md) is for agents operating games through the engine.
+4. **Keep development in Mantis.** No Man’s Village migration waits until Mantis is production-ready. Use original examples and synthetic fixtures. Do not use another game's maps, server or repository as a test dependency.
+
+## First run
+
+Use the repository root and a .NET 10 SDK compatible with [global.json](global.json). The CPU path needs no display, GPU, SDL installation or browser. The first restore needs NuGet access or a populated package cache.
+
+```sh
+dotnet --version
+dotnet build -c Release
+dotnet test -c Release --no-build
+dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll run --project samples/Outpost --verify --expect-complete
+python3 tools/roadmap.py --check
+```
+
+Outpost should finish at tick 270 with `verified`, `completed` and `succeeded` true. If working on a machine without Python, the .NET commands still work. To iterate on simulation only, build `src/Mantis.Cli` in Release and run a project. Use the full solution for the unit suite.
+
+## Engineering rules
+
+- Change the source in `src/` or `templates/`. Generated projects under `obj/mantis/`, packages, local SDK copies and review outputs get replaced. Keep generated builds out of Git.
+- Gameplay belongs in reset and tick methods. Use seeded state, explicit inputs and ordered events. Draw, audio, wall clocks, network arrival times and local profiles must not silently change a replay. Keep legacy inputs and traces readable.
+- A CLI or MCP change usually touches argument parsing, the project dispatcher, MCP schema, a test and the [agent guide](docs/agents.md). Keep machine-readable stdout clean. Only build and run trusted game projects.
+- A rendering change needs coverage on SDL and WebGL. Test the actual browser export. A normal solution build skips WebAssembly and independent game projects. A software renderer can establish correctness but cannot qualify hardware performance.
+- Keep the installed SDK usable. Check [the package file list](src/Mantis.Cli/Mantis.Cli.csproj) when adding a module, nested directory, shader or host file. Preserve license notices and record the source and license of redistributed assets.
+
+## Finish the change
+
+- Run the focused regression, the Release suite and the relevant [integration checks](docs/maintainers.md#select-tests-by-change). Record failures and untested platforms explicitly.
+- Update the matching checklist. Check a box only after its stated behavior passes and link the evidence. Add a concise handoff to the top of the [progress log](docs/progress.md) for a material milestone. Run `python3 tools/roadmap.py --write` after changing checkboxes and `python3 tools/roadmap.py --check` to validate the result.
+- Review `git diff --check`, `git diff --cached --check` and `git status --short`. Keep local paths, credentials, generated exports and unrelated changes out of commits. Follow the current task's authorization for commits, pushes and publication.

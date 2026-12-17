@@ -9,12 +9,17 @@ namespace Mantis.Game;
 
 /// <summary>Small, inspectable asset descriptors. Pixel rectangles use a top-left origin.</summary>
 public sealed record AssetInfo(string Kind, string Id, string? Source = null,
-    int X = 0, int Y = 0, int Width = 0, int Height = 0, int Vertices = 0, int Triangles = 0, string? Tint = null);
+    int X = 0, int Y = 0, int Width = 0, int Height = 0, int Vertices = 0, int Triangles = 0, string? Tint = null)
+{
+    public int Bones { get; init; }
+    public IReadOnlyDictionary<string, float>? Clips { get; init; }
+}
 
 /// <summary>Validated game assets. Meshes and atlas pixels are shared across draws and sessions.</summary>
 public sealed partial class Assets
 {
     private static readonly ConditionalWeakTable<Assembly, Assets> Cache = new();
+    private readonly Dictionary<string, SkinnedModel> _rigs = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Mesh> _models = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Mesh> _sprites = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Vector4> _materials = new(StringComparer.Ordinal);
@@ -23,6 +28,7 @@ public sealed partial class Assets
     private Assets() { }
     public Atlas Atlas { get; private set; } = Atlas.White;
     public IReadOnlyList<AssetInfo> Metadata => _metadata;
+    public SkinnedModel Rig(string id) => Lookup(_rigs, "rig", id);
     public Mesh Mesh(string id) => Lookup(_models, "mesh", id);
     public Mesh Sprite(string id) => Lookup(_sprites, "sprite", id);
     public Vector4 Material(string id) => Lookup(_materials, "material", id);
@@ -77,12 +83,13 @@ public sealed partial class Assets
             _metadata.Add(new("atlas", "atlas", atlasPath, Width: Atlas.Width, Height: Atlas.Height));
         }
 
+        var rigFiles = new Dictionary<string, SkinnedModel>(StringComparer.Ordinal);
         var meshFiles = new Dictionary<string, Mesh>(StringComparer.Ordinal);
         foreach (var section in root.EnumerateObject())
         {
             if (section.Name == "atlas")
                 continue;
-            if (section.Name is not ("meshes" or "sprites" or "materials"))
+            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs"))
                 throw new InvalidDataException($"Unsupported asset section '{section.Name}'.");
             if (section.Value.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException($"Expected an object of stable IDs in '{section.Name}'.");
@@ -110,6 +117,19 @@ public sealed partial class Assets
                         }
                         _models.Add(id, mesh);
                         _metadata.Add(new("mesh", id, path, Vertices: mesh.Vertices.Length, Triangles: mesh.Indices.Length / 3));
+                        break;
+                    case "rigs":
+                        string file = PathFor(value, id, ".glb");
+                        if (!rigFiles.TryGetValue(file, out var rig))
+                        {
+                            rig = Decode(id, file, open, ReadRig);
+                            rigFiles.Add(file, rig);
+                        }
+                        _rigs.Add(id, rig);
+                        _metadata.Add(new("rig", id, file, Vertices: rig.Mesh.Vertices.Length, Triangles: rig.Mesh.Indices.Length / 3)
+                        {
+                            Bones = rig.Bones.Count, Clips = rig.Clips.ToDictionary(c => c.Name, c => c.Duration)
+                        });
                         break;
                     case "sprites":
                         if (atlasPath == null)

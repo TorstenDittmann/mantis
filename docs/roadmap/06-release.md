@@ -1,0 +1,20 @@
+# Release qualification
+
+[Roadmap](../roadmap.md) · [Test instructions](../testing.md) · [Installed SDK](../projects.md#install-a-packaged-build)
+
+**Goal.** Another developer can reproduce a candidate, install and upgrade it, and verify its performance and compatibility on the supported platforms.
+
+## Checklist
+
+- [x] `REL-01` Build and run unit tests on Linux, Windows and macOS. Package native players on each platform. [Headless and packaging matrix](../../.github/workflows/headless.yml)
+- [x] `REL-02` Install a local development tool outside the checkout, create and edit a game, restore a missing SDK and verify exports and license files. [Installed SDK test](../../tests/sdk-smoke.py)
+- [x] `REL-03` Exercise software Vulkan, WebGL, pinned review links and browser takeover on CI. [Visual matrix](../../.github/workflows/visuals.yml)
+- [x] `REL-04` Serve content-specific web assets from a subpath and load a pinned game. [Staging tool](../../tools/stage-web.py) and [browser test](../../tests/command-web-smoke.py)
+- [ ] `REL-05` Upgrade a project from a previous supported SDK in a clean directory. Verify the build, compatibility fixtures and recovery after an interrupted update.
+- [ ] `REL-06` Document supported OS, browser, controller and hardware versions. Collect results on real Vulkan and Metal devices and verify the agreed frame, memory, startup and download budgets.
+- [ ] `REL-07` Produce a versioned release candidate with dependency notices, checksums and migration notes. Rebuild from its tag and explain or eliminate binary differences.
+- [ ] `REL-08` Audit the six checklists against the candidate, close remaining release blockers, record limitations and publish the approved stable version.
+
+## Candidate record
+
+For a candidate, add a Markdown record to the repository and link it from the [handoff](../progress.md). Include the commit, package versions and hashes, clean installation and upgrade commands, CI links and outstanding issues. Record each hardware test with OS, driver, adapter, resolution, quality, workload, sample count, median, p95, worst frame, memory, uploads, startup time and download bytes. Explicitly identify unavailable measurements. Software rendering does not establish a minimum device specification.

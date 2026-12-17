@@ -5,12 +5,14 @@ using Mantis.Rendering;
 namespace Mantis.Web;
 
 /// <summary>
-/// Mesh, instance and texture data are immutable. Send them to WebGL only when
-/// changed. All pointers are pinned for one synchronous call, never kept by JS.
+/// Array identity controls residency and vertex revisions control in-place updates.
+/// Pointers are pinned for one synchronous call, never kept by JS.
 /// </summary>
 internal sealed partial class WebRenderer
 {
-    private readonly Slots<Mesh> _meshes = new();
+    private readonly Slots<Vertex[]> _vertices = new();
+    private readonly List<ulong> _vertexRevisions = [];
+    private readonly Slots<uint[]> _indices = new();
     private readonly Slots<Instance[]> _instances = new();
     private int[] _draws = [];
     private Atlas? _texture;
@@ -26,7 +28,7 @@ internal sealed partial class WebRenderer
         }
 
         int count = 0;
-        int capacity = scene.Batches.Count * 4;
+        int capacity = scene.Batches.Count * 5;
         if (_draws.Length < capacity)
             _draws = new int[capacity];
 
@@ -35,10 +37,12 @@ internal sealed partial class WebRenderer
         foreach (var (mesh, instances) in scene.Batches)
         {
             if (instances.Length == 0 || mesh.Indices.Length == 0) continue;
-            _meshes.Keep(mesh);
+            _vertices.Keep(mesh.Vertices);
+            _indices.Keep(mesh.Indices);
             _instances.Keep(instances);
         }
-        _meshes.Recycle();
+        _vertices.Recycle();
+        _indices.Recycle();
         _instances.Recycle();
 
         foreach (var batch in scene.Batches)
@@ -47,11 +51,19 @@ internal sealed partial class WebRenderer
             if (instances.Length == 0 || mesh.Indices.Length == 0)
                 continue;
 
-            if (_meshes.NeedsUpload(mesh, out int meshId))
+            // Poses can share one index buffer while independently changing their vertices.
+            if (_vertices.NeedsUpload(mesh.Vertices, out int vertexId) ||
+                _vertexRevisions[vertexId] != mesh.VertexRevision)
             {
+                if (vertexId == _vertexRevisions.Count) _vertexRevisions.Add(mesh.VertexRevision);
+                else _vertexRevisions[vertexId] = mesh.VertexRevision;
                 fixed (Vertex* vertices = mesh.Vertices)
+                    SetVertices(vertexId, (int)vertices, mesh.Vertices.Length * sizeof(Vertex), mesh.VertexRevision != 0);
+            }
+            if (_indices.NeedsUpload(mesh.Indices, out int indexId))
+            {
                 fixed (uint* indices = mesh.Indices)
-                    SetMesh(meshId, (int)vertices, mesh.Vertices.Length * sizeof(Vertex), (int)indices, mesh.Indices.Length);
+                    SetIndices(indexId, (int)indices, mesh.Indices.Length);
             }
 
             if (_instances.NeedsUpload(instances, out int instanceId))
@@ -59,19 +71,23 @@ internal sealed partial class WebRenderer
                 fixed (Instance* data = instances)
                     SetInstances(instanceId, (int)data, instances.Length);
             }
-            _draws[count++] = meshId;
+            _draws[count++] = vertexId;
+            _draws[count++] = indexId;
             _draws[count++] = instanceId;
             _draws[count++] = (int)mesh.Surface;
             _draws[count++] = (int)batch.Passes;
         }
 
-        var meshes = _meshes.Retired;
+        var verticesToRetire = _vertices.Retired;
+        var indicesToRetire = _indices.Retired;
         var groups = _instances.Retired;
-        if (!meshes.IsEmpty || !groups.IsEmpty)
+        if (!verticesToRetire.IsEmpty || !indicesToRetire.IsEmpty || !groups.IsEmpty)
         {
-            fixed (int* meshIds = meshes)
+            fixed (int* vertexIds = verticesToRetire)
+            fixed (int* indexIds = indicesToRetire)
             fixed (int* groupIds = groups)
-                Retire((int)meshIds, meshes.Length, (int)groupIds, groups.Length);
+                Retire((int)vertexIds, verticesToRetire.Length, (int)indexIds, indicesToRetire.Length,
+                    (int)groupIds, groups.Length);
         }
 
         var vp = scene.ViewProjection;
@@ -80,7 +96,8 @@ internal sealed partial class WebRenderer
         fixed (int* draws = _draws)
             Submit((int)&vp, (int)&clear, (int)draws, count, scene.Lighting.HasValue ? (int)&lighting : 0);
 
-        _meshes.EndFrame();
+        _vertices.EndFrame();
+        _indices.EndFrame();
         _instances.EndFrame();
     }
 
@@ -133,14 +150,18 @@ internal sealed partial class WebRenderer
     [JSImport("setTexture", "renderer")]
     private static partial void SetTexture(int pixels, int width, int height);
 
-    [JSImport("setMesh", "renderer")]
-    private static partial void SetMesh(int id, int vertices, int bytes, int indices, int count);
+    [JSImport("setVertices", "renderer")]
+    private static partial void SetVertices(int id, int data, int bytes, bool dynamicVertices);
+
+    [JSImport("setIndices", "renderer")]
+    private static partial void SetIndices(int id, int data, int count);
 
     [JSImport("setInstances", "renderer")]
     private static partial void SetInstances(int id, int data, int count);
 
     [JSImport("retire", "renderer")]
-    private static partial void Retire(int meshIds, int meshCount, int groupIds, int groupCount);
+    private static partial void Retire(int vertexIds, int vertexCount, int indexIds, int indexCount,
+        int groupIds, int groupCount);
 
     [JSImport("submit", "renderer")]
     private static partial void Submit(int viewProjection, int clear, int draws, int count, int lighting);

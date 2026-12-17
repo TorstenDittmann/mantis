@@ -54,4 +54,13 @@ with tempfile.TemporaryDirectory() as tmp:
     assert frames[820]["state"]["wall"]["fragmentY"] > 3
     assert end["state"]["wall"]["movingBlocks"] == 0
     assert end["state"]["wall"]["crossed"] and end["state"]["courier"]["z"] == -34
-    print("Verified the harbor extraction, Crown boss fight and village crossing.")
+
+    trace = Path(tmp) / "pelagic.json"
+    end = run("Pelagic", "--verify", "--expect-complete", "--save", trace)
+    assert end["verified"] and end["succeeded"] and end["tick"] == 1440
+    frames = json.loads(trace.read_text())["frames"]
+    assert frames[0]["state"] == frames[-1]["state"]
+    assert frames[120]["state"]["manta"]["phase"] == 2
+    assert [(f["tick"], e["kind"]) for f in frames for e in f["events"]] == [
+        *[(t, "wingbeat") for t in range(240, 1441, 240)], (1440, "returned")]
+    print("Verified harbor extraction, Crown boss fight, village crossing and Pelagic loop.")

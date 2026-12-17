@@ -1,4 +1,4 @@
-"""Draw the same shrinking and sliding voxel window on SDL GPU and .NET WebAssembly."""
+"""Check streamed geometry and in-place vertex edits on SDL GPU and .NET WebAssembly."""
 import functools
 import http.server
 import os
@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import threading
 
+from PIL import Image
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,11 +46,18 @@ def build(folder, web):
     env = dict(os.environ, XDG_RUNTIME_DIR=str(folder.parent))
     # Resolve the pinned SDK from the repository, also when the runner has newer SDKs.
     subprocess.run(['dotnet', 'publish', folder / 'Probe.csproj', '-c', 'Release', '-o', folder / 'dist',
-                    f'-p:MantisRoot={ROOT}', '--nologo', '--tl:off'], cwd=ROOT,
+                    f'-p:MantisRoot={ROOT}', '-m:1', '--nologo', '--tl:off'], cwd=ROOT,
                    check=True, env=env, timeout=240)
     if not web:
         subprocess.run(['dotnet', 'dist/Probe.dll'], cwd=folder, check=True, env=env, timeout=90)
-        print('Passed SDL streamed geometry', flush=True)
+        images = list(folder.glob('*.png'))
+        assert len(images) == 7, images
+        for path in images:
+            _, left, right = path.stem.split('-')
+            with Image.open(path) as png:
+                actual = [bytes(png.getpixel((x, 40))[:3]).hex() for x in (32, 96)]
+                assert actual == [left, right], (path.name, actual)
+        print('Passed SDL geometry streaming and vertex updates', flush=True)
         return
     site = folder / 'dist/wwwroot'
     for name in ('webgl.js', 'lighting.js'):
@@ -76,13 +84,29 @@ for (const kind of ['Buffer', 'VertexArray']) {
         };
     }
 }
-runtime.setModuleImports('probe', {check(frame, count, bytes, uploaded, arrays) {
+let transferred = 0;
+for (const name of ['bufferData', 'bufferSubData']) {
+    const original = gl[name].bind(gl);
+    gl[name] = (...args) => {
+        transferred += args[4];
+        return original(...args);
+    };
+}
+function pixel(x) {
+    const rgba = new Uint8Array(4);
+    gl.readPixels(x, 40, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+    return rgba[0] << 16 | rgba[1] << 8 | rgba[2];
+}
+runtime.setModuleImports('probe', {check(frame, count, bytes, uploaded, arrays, left, right) {
+    if (left >= 0 && (pixel(32) !== left || pixel(96) !== right))
+        throw Error(JSON.stringify({frame, left, right, actual: [pixel(32), pixel(96)]}));
     if (buffers !== count || stats.geometryBuffers !== buffers || vaos !== arrays || stats.vertexArrays !== vaos ||
         stats.geometryBytes < bytes || stats.geometryBytes > bytes * 2 || uploaded !== stats.uploadedBytes ||
+        transferred !== uploaded - (frame === 0 ? 4 : 0) ||
         gl.getError() !== gl.NO_ERROR) {
-        throw Error(JSON.stringify({frame, buffers, count, bytes, uploaded, vaos, arrays, stats}));
+        throw Error(JSON.stringify({frame, buffers, count, bytes, uploaded, transferred, vaos, arrays, stats}));
     }
-    stats.uploadedBytes = 0;
+    stats.uploadedBytes = transferred = 0;
 }});
 Mantis.Probe.Program.Run();
 window.passed = true;
@@ -103,7 +127,7 @@ window.passed = true;
                 page.wait_for_function('window.passed || window.failure', timeout=60000)
                 assert page.evaluate('window.passed'), page.evaluate('window.failure')
                 browser.close()
-                print('Passed WebGL streamed geometry')
+                print('Passed WebGL geometry streaming and vertex updates')
         finally:
             server.shutdown()
 

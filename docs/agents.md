@@ -44,6 +44,10 @@ cwd = "/path/to/mantis"
 6. To inspect motion, call `sequence` with `{"runId":"A","tick":168,"until":188,"stride":5,"width":640,"height":360}`. The project host verifies the trace, then writes five numbered PNGs and a JSON receipt under `artifacts/agent/sequences/`. The result includes the directory, tick range and stride. Choose the interval and dimensions with care on a CPU renderer.
 7. Use `benchmark` with `{}` to measure the selected project's headless reference replay. This includes 51 measured trials after warmup. Trace serialization and host compilation are excluded from the timings.
 
+If the project uses [asset preparation](preparation.md), call `prepare` with `{"check":true}` to check for stale outputs without writing. Call `prepare` with `{}` to pack changes from `Art/prepare.json`. Follow with `check` to rebuild and verify the embedded files. Omit preparation for hand-written manifests.
+
+For a failed project build, read the compiler code, file and position from `content[0].text` on the error result. Use the last successful run ID with `inspect` while repairing the source. Call `run` again without `noBuild` and use `compare` to locate the first changed tick. See the [edit and retry test](../tests/agent-iteration-smoke.py) for a complete stdio exchange.
+
 The `export_desktop` tool publishes the project for the local desktop platform. Keep its returned directory together with the included SDL libraries and licenses.
 
 A project run supports the same named stop events and input arrays as the puzzle. It accepts a signed 32-bit `seed` and an optional `expect` string in the form `object.field=JSON`. A failed expectation returns an error containing the run ID, build, seed, tick, actual state and diagnostics. A failed field assertion also reports the expected value and whether the field was absent. Use `inspect`, `step`, `compare` and `review` to read the saved evidence without rerunning the source. `completed` marks a terminal state, while `succeeded` distinguishes success from defeat.

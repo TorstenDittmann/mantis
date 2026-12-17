@@ -7,9 +7,9 @@ namespace Mantis.Sdl;
 
 public sealed partial class SdlHost
 {
-    private readonly Dictionary<Array, nint> _buffers = [];
+    private readonly Dictionary<Array, (nint Handle, ulong Revision)> _buffers = [];
     private readonly HashSet<Array> _visible = [];
-    private readonly List<(Array Source, int Offset, int Size)> _pending = [];
+    private readonly List<(Array Source, int Offset, int Size, nint Existing, ulong Revision)> _pending = [];
     private readonly List<(Array Source, nint Buffer)> _retired = [];
     private nint _atlas, _staging;
     private int _capacity;
@@ -57,17 +57,17 @@ public sealed partial class SdlHost
         {
             if (instances.Length == 0 || mesh.Indices.Length == 0)
                 continue;
-            Queue(mesh.Vertices);
+            Queue(mesh.Vertices, mesh.VertexRevision);
             Queue(mesh.Indices);
             Queue(instances);
         }
         // Offer replaced geometry to this frame's uploads. Keep the search bounded
         // even when a scene change retires thousands of unrelated chunks at once.
-        foreach (var (array, handle) in _buffers)
+        foreach (var (array, buffer) in _buffers)
         {
             if (_visible.Contains(array)) continue;
-            if (_pending.Count != 0 && _retired.Count < 64) _retired.Add((array, handle));
-            else ReleaseGPUBuffer(_device, handle);
+            if (_pending.Count != 0 && _retired.Count < 64) _retired.Add((array, buffer.Handle));
+            else ReleaseGPUBuffer(_device, buffer.Handle);
             _buffers.Remove(array);
         }
         // A one-off chunk load must not pin peak transfer storage for the rest of a session.
@@ -90,10 +90,10 @@ public sealed partial class SdlHost
             if (changed)
                 UploadToGPUTexture(pass, new GPUTextureTransferInfo { TransferBuffer = _staging },
                     Region(_atlas, atlas.Width, atlas.Height), false);
-            foreach (var (source, offset, bytes) in _pending)
+            foreach (var (source, offset, bytes, existing, revision) in _pending)
             {
-                var handle = TakeBuffer(source, bytes);
-                _buffers.Add(source, handle);
+                var handle = existing != 0 ? existing : TakeBuffer(source, bytes);
+                _buffers[source] = (handle, revision);
                 // Every replacement covers the entire buffer. Cycle its backing
                 // storage when an earlier frame still has this handle in flight.
                 UploadToGPUBuffer(pass, new GPUTransferBufferLocation { TransferBuffer = _staging, Offset = (uint)offset },
@@ -108,13 +108,13 @@ public sealed partial class SdlHost
             ReleaseRetired();
         }
 
-        void Queue<T>(T[] data) where T : unmanaged
+        void Queue<T>(T[] data, ulong revision = 0) where T : unmanaged
         {
             if (!_visible.Add(data)) return;
             int bytes = MemoryMarshal.AsBytes(data.AsSpan()).Length;
             GeometryBytes += bytes;
-            if (_buffers.ContainsKey(data)) return;
-            _pending.Add((data, size, bytes));
+            if (_buffers.TryGetValue(data, out var buffer) && buffer.Revision == revision) return;
+            _pending.Add((data, size, bytes, buffer.Handle, revision));
             size = checked(size + bytes);
         }
     }
@@ -156,7 +156,7 @@ public sealed partial class SdlHost
         {
             var destination = new Span<byte>((void*)mapped, size);
             pixels.CopyTo(destination);
-            foreach (var (array, offset, length) in _pending)
+            foreach (var (array, offset, length, _, _) in _pending)
             {
                 ReadOnlySpan<byte> source = array switch
                 {
@@ -174,7 +174,7 @@ public sealed partial class SdlHost
     private void ReleaseUploads()
     {
         ReleaseRetired();
-        foreach (nint buffer in _buffers.Values) ReleaseGPUBuffer(_device, buffer);
+        foreach (var buffer in _buffers.Values) ReleaseGPUBuffer(_device, buffer.Handle);
         _buffers.Clear();
         _visible.Clear();
         _pending.Clear();

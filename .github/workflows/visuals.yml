@@ -39,6 +39,8 @@ jobs:
         run: python tests/profile-smoke.py
       - name: Check geometry eviction on both rendering backends
         run: python tests/geometry-smoke.py
+      - name: Compare skeletal animation across Vulkan and WebGL
+        run: python tests/pelagic-smoke.py
       - name: Check MCP, pinned replay links and browser takeover
         run: python tests/web-smoke.py
       - name: Export a project and take over its recorded run

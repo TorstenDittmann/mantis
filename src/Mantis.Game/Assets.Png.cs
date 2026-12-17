@@ -7,7 +7,8 @@ namespace Mantis.Game;
 
 public sealed partial class Assets
 {
-    private static Atlas ReadPng(Stream stream)
+    /// <summary>Read a static 8-bit RGB or RGBA PNG. The caller retains ownership of the stream.</summary>
+    public static Atlas ReadPng(Stream stream)
     {
         Span<byte> header = stackalloc byte[8];
         stream.ReadExactly(header);

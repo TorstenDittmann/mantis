@@ -92,11 +92,13 @@ Resident chunks are bounded by capacity. Budget separately for staged bytes, tem
 
 Submit the current frame's batches, clearing an existing scene before repopulating it. Both hosts retain unchanged geometry across consecutive frames. Buffers for absent geometry are recycled or released during the next draw. An empty scene releases all geometry buffers. A chunk culled from both passes can require a new upload when it becomes visible again.
 
+The cache follows array identity. Voxel edits can change topology, so the voxel mesher replaces the affected arrays. For a mesh with fixed topology, update its vertex array in place and call `mesh.MarkVerticesChanged()` before submitting the scene. Meshes wrapping the same array share its `VertexRevision`. Repeated edits between draws require one vertex upload. Indices and instance arrays stay immutable and can be shared across poses. Use separate vertex arrays for independently animated meshes and keep their bounds current.
+
 | Host | Geometry after a draw | Other retained storage |
 | --- | --- | --- |
 | SDL GPU | One exact-size buffer per distinct vertex, index or instance array | Upload staging is bounded by the larger of 4 MiB and twice the frame's upload payload. |
-| WebGL 2 | Two buffers per distinct mesh and one per distinct instance array. Each buffer's capacity is at most twice its current payload. | At most one vertex array object per distinct instance array. Vacated slots retain reusable integer IDs. |
+| WebGL 2 | One buffer per distinct vertex, index or instance array. Each buffer's capacity is at most twice its current payload. | At most one vertex array object per distinct instance array. Vacated slots retain reusable integer IDs. |
 
 `SdlHost.GeometryBuffers`, `GeometryBytes` and `StagingBytes` expose requested storage. The WebGL renderer reports `geometryBuffers`, `geometryBytes` and `vertexArrays` on its stats object. These figures exclude textures, render targets, allocator overhead and copies still in flight. Set world capacity and view distance for the expected worst visible scene. No fixed GPU memory ceiling is imposed on an active draw list.
 
-Run `python tests/geometry-smoke.py` with the [native test dependencies](../tests/native-ci.md), Playwright and Chromium. The same fixture exercises a dense voxel load, a stable frame, downsizing, eviction, overlapping windows and an empty scene in both hosts.
+Run `python tests/geometry-smoke.py` with the [native test dependencies](../tests/native-ci.md), Pillow, Playwright and Chromium. The same fixture exercises a dense voxel load, a stable frame, downsizing, eviction, overlapping windows and an empty scene in both hosts. It also checks rendered pixels and upload sizes after in-place vertex changes, buffer resizing and index replacement.

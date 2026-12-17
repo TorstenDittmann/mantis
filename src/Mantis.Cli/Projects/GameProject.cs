@@ -99,6 +99,8 @@ internal sealed class GameProject
         if (args.Length == 0 || args[0] is "help" or "--help" or "-h" || args is ["run", "--help"]) return null;
         if (args[0] is "step" or "compare" or "inspect" or "review") return null;
         if (path == null && discover && File.Exists("Game.csproj") && args[0] != "mcp") path = ".";
+        if (args is ["prepare", .. var prepare])
+            return AssetPrep.Execute(path ?? throw new ArgumentException("Expected prepare --project DIR."), prepare, output);
         if (path == null) return null;
         var project = new GameProject(path);
         if (args is ["mcp"])

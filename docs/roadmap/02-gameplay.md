@@ -1,0 +1,22 @@
+# Playable games and input
+
+[Roadmap](../roadmap.md) · [HUDs](../ui.md) · [Sound](../audio.md) · [Profiles](../saves.md)
+
+**Goal.** The same game supports a complete session through native and browser hosts, with accessible controls and recoverable local progress.
+
+## Checklist
+
+- [x] `PLAY-01` Complete a 2D shooter and a 3D objective route deterministically. [Starfall and Breakwater replays](../../tests/examples-smoke.py)
+- [x] `PLAY-02` Recover supplies, jump and extract at tick 270. Inspect a rejected interaction and cut ice through recorded commands. [Outpost regression](../../tests/commands-smoke.py)
+- [x] `PLAY-03` Exercise simultaneous key presses, mouse input, simulated controller input, focus loss and takeover. [SDL test](../../tests/command-native-smoke.py) and [browser test](../../tests/command-web-smoke.py)
+- [x] `PLAY-04` Draw a camera-independent HUD and navigate a menu with disabled items and pointer hit testing. [HUD tests](../../tests/Mantis.Tests/HudTests.cs)
+- [x] `PLAY-05` Verify stereo positioning, distance attenuation, bounded voices and mixer controls. [Audio tests](../../tests/Mantis.Tests/SpatialAudioTests.cs)
+- [x] `PLAY-06` Migrate saves, recover a corrupt primary copy and isolate live data from replay. [Save tests](../../tests/Mantis.Tests/SaveTests.cs) and [host restarts](../../tests/profile-smoke.py)
+- [ ] `PLAY-07` Remap keys and controller actions in a project, persist the bindings and handle conflicts. Prove old command recordings still produce the same outcomes.
+- [ ] `PLAY-08` Exercise pause, restart, text entry, resizing, display scaling and keyboard-only and controller-only menus through both hosts. Test device loss during a held action.
+- [ ] `PLAY-09` Ship an original sample with win, defeat, interruption, resume and a profile upgrade. Verify an agent can replay every outcome without writing a live save.
+- [ ] `PLAY-10` Record results on physical controllers, sound devices and supported screen sizes and browsers, including blocked pointer capture and audio activation.
+
+## What to preserve
+
+Map devices to logical commands at the host boundary. The simulation consumes recorded commands. Keep edge events single-use across catch-up ticks. Use [the SDL input adapter](../../src/Mantis.Sdl/Inputs.cs) and [browser input adapter](../../src/Mantis.Web/wwwroot/commands.js) to reproduce a binding conflict.

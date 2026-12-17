@@ -1,0 +1,174 @@
+using System.Numerics;
+using System.Text.Json.Nodes;
+using Mantis.Cli;
+using Mantis.Game;
+using Xunit;
+
+namespace Mantis.Tests;
+
+public sealed class AssetPrepTests : IDisposable
+{
+    // The RGB and RGBA fixtures from AssetTests.
+    private const string Rgb = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAABUlEQVR4nGNgEEBjomEAAAAKSURBVFaz9IkHAAKgAR4O7cnFAAAAAElFTkSuQmCC";
+    private const string Rgba = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAAFCAYAAABvsz2cAAAABUlEQVR4nGNgEEBjomEAAAAhSURBVFaz9IkvamVUtfCO8wECJlUoYPYKiU23BAIWmAgA1ZQI6/erilwAAAAASUVORK5CYII=";
+    private const string Spec = """
+        {
+          "sprites":{"b":"tall.png","a":"tiny.png","copy":"tiny.png"},
+          "meshes":{"ship":"boat.obj"}, "materials":{"red":"#ff0000"},
+          "license":"Original art", "licenses":{"boat.obj":"Artist credit"}
+        }
+        """;
+
+    private readonly DirectoryInfo _dir = Directory.CreateTempSubdirectory("mantis-prepare-");
+    private string FileAt(string path) => Path.Combine(_dir.FullName, path);
+
+    public AssetPrepTests()
+    {
+        _dir.CreateSubdirectory("Art");
+        _dir.CreateSubdirectory("Assets");
+        File.WriteAllText(FileAt("Game.csproj"), "<Project/>");
+        File.WriteAllText(FileAt("Assets/manifest.json"), "{}\n");
+        File.WriteAllText(FileAt("Art/prepare.json"), Spec);
+        File.WriteAllText(FileAt("Art/boat.obj"), "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3");
+        File.WriteAllBytes(FileAt("Art/tall.png"), Convert.FromBase64String(Rgba));
+        File.WriteAllBytes(FileAt("Art/tiny.png"), Convert.FromBase64String(Rgb));
+    }
+
+    public void Dispose() => _dir.Delete(recursive: true);
+
+    private string CommandResult(int expected, params string[] args)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        int code = Command.Execute(["prepare", "--project", _dir.FullName, .. args], output, error);
+        Assert.True(expected == code, $"Expected exit {expected}, got {code}. {error} {output}");
+        return code == 2 ? error.ToString() : output.ToString();
+    }
+
+    private JsonNode Prepare() => JsonNode.Parse(CommandResult(0))!;
+    private JsonNode Metadata() => JsonNode.Parse(File.ReadAllText(FileAt("Assets/Prepared/metadata.json")))!;
+
+    [Fact]
+    public void PackedAtlasMatchesRuntimeIncludingCornersAlphaAndAliasedSprites()
+    {
+        Assert.Contains("stale", CommandResult(1, "--check"));
+        Assert.False(Directory.Exists(FileAt("Assets/Prepared")));
+        var result = Prepare();
+        Assert.False((bool)result["cached"]!);
+        using var stream = File.OpenRead(FileAt("Assets/manifest.json"));
+        var assets = Assets.Load(stream, name => File.OpenRead(FileAt("Assets/" + name)));
+        Assert.Equal(3, assets.Mesh("ship").Indices.Length);
+        Assert.Equal(new Vector4(1, 0, 0, 1), assets.Material("red"));
+        var meta = Metadata();
+        Assert.Equal("Original art", (string?)meta["license"]);
+        Assert.Equal("Artist credit", (string?)meta["dependencies"]!["boat.obj"]!["license"]);
+        Assert.True(JsonNode.DeepEquals(meta["atlas"]!["sprites"]!["a"], meta["atlas"]!["sprites"]!["copy"]));
+        var atlas = assets.Atlas;
+        Assert.Equal([255, 255, 255, 255], atlas.Pixels[..4]);
+        foreach (var (id, name) in new[] { ("a", "tiny.png"), ("b", "tall.png") })
+        {
+            using var original = File.OpenRead(FileAt("Art/" + name));
+            var image = Assets.ReadPng(original);
+            var bounds = assets.Metadata.Single(m => m.Id == id);
+            var uv = meta["atlas"]!["sprites"]![id]!["uv"]!;
+            Assert.Equal(new Vector2((float)uv[0]!, (float)uv[1]!), assets.Sprite(id).Vertices[0].UV);
+            Assert.Equal(new Vector2((float)uv[2]!, (float)uv[3]!), assets.Sprite(id).Vertices[2].UV);
+            for (int y = -1; y <= image.Height; y++)
+                for (int x = -1; x <= image.Width; x++)
+                {
+                    int src = 4 * (Math.Clamp(y, 0, image.Height - 1) * image.Width + Math.Clamp(x, 0, image.Width - 1));
+                    int dst = 4 * ((bounds.Y + y) * atlas.Width + bounds.X + x);
+                    Assert.Equal(image.Pixels[src..(src + 4)], atlas.Pixels[dst..(dst + 4)]);
+                }
+        }
+    }
+
+    [Fact]
+    public void CacheUsesContentAndReusesTexturesForOtherEdits()
+    {
+        string recipe = FileAt("Art/prepare.json"), atlas = FileAt("Assets/Prepared/atlas.png");
+        var first = Prepare();
+        var receipt = Metadata();
+        var png = File.ReadAllBytes(atlas);
+        File.WriteAllText(recipe, Spec.Replace("\"b\":\"tall.png\",\"a\":\"tiny.png\"", "\"a\":\"tiny.png\",\"b\":\"tall.png\""));
+        Assert.True((bool)Prepare()["cached"]!);
+        Assert.Contains("current", CommandResult(0, "--check"));
+
+        File.WriteAllText(recipe, Spec.Replace("#ff0000", "#00ff00"));
+        Assert.Contains("stale", CommandResult(1, "--check"));
+        Assert.True(JsonNode.DeepEquals(receipt, Metadata()));
+        var recolor = Prepare();
+        Assert.True((bool)recolor["atlasReused"]!);
+        Assert.Equal(png, File.ReadAllBytes(atlas));
+        File.WriteAllText(recipe, Spec);
+        Assert.Equal((string?)first["fingerprint"], (string?)Prepare()["fingerprint"]);
+        Assert.True(JsonNode.DeepEquals(receipt, Metadata()));
+
+        File.WriteAllBytes(FileAt("Art/tiny.png"), Convert.FromBase64String(Rgba));
+        var updated = Prepare();
+        Assert.False((bool)updated["atlasReused"]!);
+        Assert.Equal("tiny.png", (string?)Assert.Single(updated["changed"]!.AsArray()));
+        Assert.NotEqual(png, File.ReadAllBytes(atlas));
+        File.WriteAllBytes(FileAt("Art/tiny.png"), Convert.FromBase64String(Rgb));
+        Prepare();
+        Assert.Equal(png, File.ReadAllBytes(atlas));
+        Assert.True(JsonNode.DeepEquals(receipt, Metadata()));
+    }
+
+    [Theory]
+    [InlineData("Assets/manifest.json")]
+    [InlineData("Assets/Prepared/atlas.png")]
+    [InlineData("Assets/Prepared/metadata.json")]
+    [InlineData("Assets/Prepared/my-file.txt")]
+    public void AHandEditAlwaysSurvives(string file)
+    {
+        Prepare();
+        File.WriteAllText(FileAt(file), "keep me");
+        Assert.Contains("Refusing", CommandResult(2));
+        Assert.Equal("keep me", File.ReadAllText(FileAt(file)));
+    }
+
+    [Fact]
+    public void ExistingManualManifestAndBadRecipesLeaveTheProjectUntouched()
+    {
+        string manifest = FileAt("Assets/manifest.json");
+        File.WriteAllText(manifest, """{"materials":{"original":"#445566"}}""");
+        Assert.Contains("Refusing", CommandResult(2));
+        Assert.Contains("original", File.ReadAllText(manifest));
+        Assert.False(Directory.Exists(FileAt("Assets/Prepared")));
+        File.WriteAllText(manifest, "{}");
+        Prepare();
+        string previous = File.ReadAllText(manifest);
+        File.WriteAllText(FileAt("Art/prepare.json"), Spec.Replace("tiny.png", "../tiny.png"));
+        Assert.Contains("relative path", CommandResult(2));
+        File.WriteAllText(FileAt("Art/prepare.json"), Spec.Replace("#ff0000", "#XX"));
+        Assert.Contains("red", CommandResult(2));
+        File.WriteAllText(FileAt("Art/prepare.json"), Spec);
+        File.WriteAllText(FileAt("Art/boat.obj"), "bad input");
+        string error = CommandResult(2);
+        Assert.Contains("OBJ line 1", error);
+        Assert.Contains("Art/boat.obj", error);
+        File.WriteAllText(FileAt("Art/tiny.png"), "bad PNG");
+        Assert.Contains("tiny.png", CommandResult(2));
+        Assert.Equal(previous, File.ReadAllText(manifest));
+    }
+
+    [Fact]
+    public void ProjectMcpUsesOnlyTheSelectedDirectoryAndRejectsLinks()
+    {
+        var tools = new AgentTools(_dir.FullName, project: true);
+        Assert.False(new AgentTools(_dir.FullName, project: false).HasTool("prepare"));
+        Assert.Throws<ArgumentException>(() => tools.Call("prepare", new() { ["out"] = "other" }));
+        Assert.True(tools.Call("prepare", new() { ["check"] = true }).IsError);
+        Assert.False(tools.Call("prepare", new()).IsError);
+        Assert.Equal("current", (string?)tools.Call("prepare", new() { ["check"] = true }).Data["status"]);
+        if (OperatingSystem.IsWindows()) return;
+        File.CreateSymbolicLink(FileAt("Art/link.png"), FileAt("Art/tiny.png"));
+        File.WriteAllText(FileAt("Art/prepare.json"), Spec.Replace("tiny.png", "link.png"));
+        Assert.Contains("Symbolic links", CommandResult(2));
+        File.WriteAllText(FileAt("Art/prepare.json"), Spec);
+        Directory.Move(FileAt("Assets"), FileAt("backed-up"));
+        Directory.CreateSymbolicLink(FileAt("Assets"), FileAt("backed-up"));
+        Assert.Contains("Symbolic links", CommandResult(2));
+    }
+}

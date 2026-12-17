@@ -1,0 +1,81 @@
+# Maintainer guide
+
+Use this guide when changing the engine. For game authors, start with [projects](projects.md). For MCP client setup, use [agents](agents.md). For the current plan, read the [roadmap](roadmap.md) and [handoff](progress.md).
+
+## Find the owning code
+
+| Area | First files to read | Responsibility |
+| --- | --- | --- |
+| Simulation | [Simulation](../src/Mantis.Core/Simulation.cs), [FixedClock](../src/Mantis.Core/FixedClock.cs), [Replay](../src/Mantis.Core/Replay.cs) | Tick and event lifecycle, pacing, ordered inputs |
+| Project API | [Game](../src/Mantis.Game/Game.cs), [PlayerCommand](../src/Mantis.Game/PlayerCommand.cs), [GameSession](../src/Mantis.Game/GameSession.cs) | Reset, replay, live takeover, seeking and snapshots |
+| CPU runs | [GameRunner](../src/Mantis.Headless/GameRunner.cs), [TraceArchive](../src/Mantis.Game/TraceArchive.cs), [TraceWriter](../src/Mantis.Headless/TraceWriter.cs) | Verification, assertions, stop conditions, recordings |
+| Development tools | [Command](../src/Mantis.Cli/Command.cs), [GameProject](../src/Mantis.Cli/Projects/GameProject.cs), [AgentTools](../src/Mantis.Cli/Agent/AgentTools.cs) | CLI dispatch, trusted project builds, MCP schema and artifact paths |
+| Publishing | [Hosts](../src/Mantis.Cli/Hosts.cs), [InstalledSdk](../src/Mantis.Cli/Projects/InstalledSdk.cs), [ReviewPage](../src/Mantis.Cli/Review/ReviewPage.cs) | Native and web bundles, SDK staging, pinned comparisons |
+| Game hosts | [Headless](../templates/hosts/headless/Program.cs), [desktop](../templates/hosts/desktop/Program.cs), [browser](../templates/hosts/web/Program.cs) | The launch code used for a game created with `mantis new` |
+| Rendering | [Scene](../src/Mantis.Rendering/Scene.cs), [SDL](../src/Mantis.Sdl/SdlHost.cs), [WebRenderer](../src/Mantis.Web/WebRenderer.cs), [WebGL](../src/Mantis.Web/wwwroot/webgl.js) | Shared draw lists, backend buffers, lighting, readback |
+| Asset pipeline | [Preparation](../src/Mantis.Cli/Projects/AssetPrep.cs), [Assets](../src/Mantis.Game/Assets.cs), [GLB](../src/Mantis.Game/Assets.Glb.cs), [rigs](../src/Mantis.Game/Assets.Rig.cs) | Offline preparation, runtime manifest and resource validation |
+| Animation | [Skinning](../src/Mantis.Rendering/Skinning.cs), [clips](../src/Mantis.Rendering/MotionClip.cs), [Pelagic](../samples/Pelagic) | Pose sampling, blending, deformation, bounds |
+| World and physics | [Physics3D](../src/Mantis.Core/Physics3D.cs), [CharacterMotor](../src/Mantis.Core/CharacterMotor.cs), [world](../src/Mantis.Core/VoxelWorld.cs), [stream](../src/Mantis.Core/VoxelStream.cs) | Contacts, movement, mutable chunks and publication |
+| Multiplayer | [Commands](../src/Mantis.Game/NetworkCommand.cs), [sessions](../src/Mantis.Game/NetworkSession.cs) | Packet validation, authority, client prediction and reconciliation |
+
+## Reproduce a tick before editing
+
+From the root in a POSIX shell with Python 3 and .NET 10, run this after the [initial build](../AGENTS.md#first-run). All commands in this walkthrough are CPU-only. For PowerShell, set `$cli = "src/Mantis.Cli/bin/Release/net10.0/mantis.dll"` and `$work = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))).FullName`.
+
+```sh
+cli=src/Mantis.Cli/bin/Release/net10.0/mantis.dll
+work=$(mktemp -d)
+dotnet "$cli" run --project samples/Outpost --verify --expect-complete --save "$work/before.json"
+dotnet "$cli" inspect "$work/before.json" door --tick 69
+dotnet "$cli" step --from "$work/before.json" --tick 188 --by 37
+```
+
+Expect `fields.open=true` and `input.pressed=["interact"]` at tick 69. The step returns `collected` at 189 and `jumped` at 225 with `state.player.grounded=false`. Keep the same project, seed, inputs and tick range after your edit. Rebuild the CLI when changing engine code. If editing the default replay itself, supply the same standalone input array via `--replay FILE` to both runs. The output of `--save` is a full trace.
+
+```sh
+dotnet build src/Mantis.Cli -c Release
+dotnet "$cli" run --project samples/Outpost --verify --expect-complete --save "$work/after.json"
+dotnet "$cli" compare "$work/before.json" "$work/after.json"
+```
+
+Compare exits 0 for matching behavior, 1 for a difference, 2 for an invalid invocation or unreadable input. A difference is actionable evidence. Inspect the first changed input, state field or event and write a regression for the intended result. A verified run checks repeatability within one build. A comparison checks behavior across builds. Neither detects a value omitted from `State`.
+
+## Select tests by change
+
+Use the smallest relevant C# test while iterating, for example `dotnet test tests/Mantis.Tests -c Release --filter FullyQualifiedName~AssetRigTests`. Then use the Release solution commands in [AGENTS.md](../AGENTS.md). Python scripts use the built Release CLI. Run them from the root with Python 3.12 as in CI.
+
+| If you change | Additional checks |
+| --- | --- |
+| CLI, project scaffolding, output formats | `python3 tests/project-smoke.py` and `python3 tests/examples-smoke.py` |
+| Agent tools, replay, checkpoints | `python3 tests/agent-iteration-smoke.py`, `python3 tests/commands-smoke.py` and `python3 tests/trace-soak.py`. Run `tests/sequence-smoke.py` for native sequence changes. |
+| SDK bundling or host templates | `dotnet pack src/Mantis.Cli -c Release --no-build -o artifacts/packages` then `python3 tests/sdk-smoke.py artifacts/packages --desktop --web`. For a version bump pass the matching `--version` and update the test default. |
+| Input, audio, saves or HUD | `python3 tests/command-native-smoke.py`, `python3 tests/profile-smoke.py` and the [browser workflow](testing.md#visual-checks-without-hardware-acceleration) |
+| Rendering, rigs or shaders | `python3 tests/geometry-smoke.py`, `python3 tests/pelagic-smoke.py`, `python3 tests/native-smoke.py`. Follow [shader regeneration](../src/Mantis.Sdl/README.md#shaders) for native shader edits. |
+| Browser or review links | `python3 tests/web-smoke.py` and `python3 tests/project-web-smoke.py`. Check a pinned tick and take over an actual exported run. |
+| Performance | [Benchmark protocol](testing.md#performance). Record build, runtime, hardware, scene, resolution, sample count and warmup. Separate simulation, serialization and rendering. |
+| Roadmap, evidence or handoff | `python3 tools/roadmap.py --check`. Review referenced tests and open the changed links. |
+
+The [headless workflow](../.github/workflows/headless.yml) and [visual workflow](../.github/workflows/visuals.yml) contain the platform matrix, dependencies and command order. Native captures on Linux use Vulkan. A CPU-only renderer needs [Mesa Lavapipe](../tests/native-ci.md). Interactive SDL tests use a virtual X display. Browser tests use Playwright with Chromium and software WebGL. Use a dedicated build directory for each export. A static web export needs HTTP with the correct WebAssembly MIME type.
+
+## Preserve the contracts
+
+- Keep gameplay in the fixed tick. The session sets the seed before reset. Tick 0 is initial state. Apply a press edge once even when a host catches up multiple ticks. Read [command semantics](commands.md) before editing either adapter.
+- Keep state and event ordering explicit. A profile may affect standalone live play. A trace, pinned link, capture or headless check must stay isolated from local saves. A [checkpoint](checkpoints.md) also needs private state that is absent from debug JSON.
+- Keep project code out of the MCP process. The launcher chooses a trusted game directory. The CLI creates an isolated host under its `obj/mantis` directory and runs a child process. Rebuild after changes. A long-running server needs restarting after its own code changes. Never parse human logging as protocol output.
+- `Game.csproj` embeds every file under `Assets/`. Put private or intermediate inputs elsewhere. Reuse unmodified arrays between frames. Mark updated vertex data once before submission. Poses must own distinct mutable vertex data.
+- Keep compile-time dependencies one-way. Core does not know about hosts. The rendering library describes scenes. Game can reference Core and Rendering. The CLI, which also ships as a tool, must still build without a graphics device.
+
+## Diagnose common failures
+
+| Symptom | Check |
+| --- | --- |
+| An edit appears ignored | Omit `--no-build` and check `MANTIS_ROOT`, the local props file and which CLI binary is on PATH. The build ID covers Core, Game and the project assembly. CLI and renderer edits can leave it unchanged. |
+| A web-only compile or trim failure | Build the actual game with `export web`. The web adapter is outside the solution. Use APIs compatible with trimming. |
+| A capture fails on a headless worker | First run the same game with `--verify`. Check the Vulkan manifest and driver separately. The CPU-only run can still validate logic. |
+| A replay disagrees at one tick | Inspect that tick and the previous one. Check seed, event order, edge consumption, floating-point input and any state changed during draw. |
+| A review URL loads a stale runtime | Check file hashes, MIME types and relative paths. Use [versioned asset staging](projects.md#publish-through-a-shared-cache) on shared caches. |
+| A stale generated SDK persists | Run the installed-package smoke test in a clean temporary project. Compare the packaged source paths against [the pack list](../src/Mantis.Cli/Mantis.Cli.csproj). |
+
+## Hand off
+
+Record what changed, the command and result, any unresolved failures, and the next smallest verifiable step. Cite checklist IDs and permanent source paths. Keep temporary output and machine-specific directories out of the handoff. A later agent should be able to reproduce the behavior from a clean checkout.

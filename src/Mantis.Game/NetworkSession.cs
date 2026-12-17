@@ -1,0 +1,171 @@
+namespace Mantis.Game;
+
+/// <summary>Run one deterministic 60 Hz tick. States must be immutable, including nested references.</summary>
+public delegate TState NetworkStep<TState>(TState state, int tick, ReadOnlySpan<PlayerCommand> inputs)
+    where TState : struct;
+
+/// <summary>Full state after Tick. All input through that tick is final, including missing commands.</summary>
+public readonly record struct NetworkSnapshot<TState>(NetworkPeer Peer, int Slots, int Window, int Tick, TState State)
+    where TState : struct;
+
+public enum CommandReceipt { Accepted, WrongPeer, Late, TooEarly, Invalid, Duplicate }
+
+public static class NetworkLimits
+{
+    public const int MaxSlots = 64;
+    public const int MaxWindow = 256;
+
+    internal static void Check(int slots, int window)
+    {
+        if (slots is < 1 or > MaxSlots) throw new ArgumentOutOfRangeException(nameof(slots));
+        if (window is < 1 or > MaxWindow) throw new ArgumentOutOfRangeException(nameof(window));
+    }
+}
+
+/// <summary>Single-threaded authority. The host decides when to accept messages and advance the clock.</summary>
+public sealed class NetworkAuthority<TState> where TState : struct
+{
+    private readonly NetworkStep<TState> _step;
+    private readonly Guid[] _peers;
+    private readonly NetworkCommand[] _queue;
+    private readonly PlayerCommand[] _inputs;
+    public int Slots => _peers.Length;
+    public int Window { get; }
+    public int Tick { get; private set; }
+    public TState State { get; private set; }
+    public ulong MissingMask { get; private set; }
+    public ReadOnlySpan<PlayerCommand> LastInputs => _inputs;
+
+    public NetworkAuthority(TState initial, int slots, NetworkStep<TState> step, int window = 32)
+    {
+        NetworkLimits.Check(slots, window);
+        _step = step ?? throw new ArgumentNullException(nameof(step));
+        State = initial;
+        Window = window;
+        _peers = new Guid[slots];
+        _queue = new NetworkCommand[slots * window];
+        _inputs = new PlayerCommand[slots];
+    }
+
+    public NetworkPeer Join(int slot)
+    {
+        if ((uint)slot >= Slots) throw new ArgumentOutOfRangeException(nameof(slot));
+        if (_peers[slot] != Guid.Empty) throw new InvalidOperationException($"Slot {slot} is occupied.");
+        return new(slot, _peers[slot] = Guid.NewGuid());
+    }
+
+    private bool Active(NetworkPeer peer) => peer.Valid(Slots) && _peers[peer.Slot] == peer.Connection;
+
+    public bool Leave(NetworkPeer peer)
+    {
+        if (!Active(peer)) return false;
+        _peers[peer.Slot] = Guid.Empty;
+        Array.Clear(_queue, peer.Slot * Window, Window);
+        return true;
+    }
+
+    /// <summary>Supply the sender from a trusted transport binding, independently of command.Peer.</summary>
+    public CommandReceipt Submit(NetworkPeer sender, in NetworkCommand command)
+    {
+        if (!Active(sender) || command.Peer != sender) return CommandReceipt.WrongPeer;
+        if (command.Tick <= Tick) return CommandReceipt.Late;
+        if (command.Tick - Tick > Window) return CommandReceipt.TooEarly;
+        if (!NetworkCommand.Valid(command.Input)) return CommandReceipt.Invalid;
+        ref var slot = ref _queue[sender.Slot * Window + command.Tick % Window];
+        if (slot.Tick == command.Tick) return CommandReceipt.Duplicate;
+        slot = command;
+        return CommandReceipt.Accepted;
+    }
+
+    /// <summary>First accepted command wins. Missing and disconnected slots are neutral, in fixed slot order.</summary>
+    public void Step()
+    {
+        int next = checked(Tick + 1);
+        ulong missing = 0;
+        for (int i = 0; i < Slots; i++)
+        {
+            ref var queued = ref _queue[i * Window + next % Window];
+            _inputs[i] = queued.Tick == next ? queued.Input : default;
+            if (queued.Tick != next && _peers[i] != Guid.Empty) missing |= 1UL << i;
+        }
+        State = _step(State, next, _inputs);
+        Tick = next;
+        MissingMask = missing;
+    }
+
+    public NetworkSnapshot<TState> Snapshot(NetworkPeer peer)
+    {
+        if (!Active(peer)) throw new InvalidOperationException("Peer is disconnected.");
+        return new(peer, Slots, Window, Tick, State);
+    }
+}
+
+/// <summary>Predict local inputs immediately. On each newer snapshot restore the world and replay unconfirmed ticks.</summary>
+public sealed class NetworkPrediction<TState> where TState : struct
+{
+    private readonly NetworkStep<TState> _step;
+    private readonly PlayerCommand[] _pending;
+    private readonly PlayerCommand[] _inputs;
+    public NetworkPeer Peer { get; }
+    public int Tick { get; private set; }
+    public int ConfirmedTick { get; private set; }
+    public int PendingCount => Tick - ConfirmedTick;
+    public TState State { get; private set; }
+
+    public NetworkPrediction(NetworkSnapshot<TState> initial, NetworkStep<TState> step)
+    {
+        NetworkLimits.Check(initial.Slots, initial.Window);
+        if (!initial.Peer.Valid(initial.Slots) || initial.Tick < 0)
+            throw new ArgumentException("Invalid initial snapshot.", nameof(initial));
+        _step = step ?? throw new ArgumentNullException(nameof(step));
+        _inputs = new PlayerCommand[initial.Slots];
+        _pending = new PlayerCommand[initial.Window];
+        Peer = initial.Peer;
+        State = initial.State;
+        Tick = ConfirmedTick = initial.Tick;
+    }
+
+    /// <summary>False means backpressure or an invalid command. No tick or history entry was consumed.</summary>
+    public bool TryPredict(PlayerCommand input, out NetworkCommand command)
+    {
+        command = default;
+        if (PendingCount == _pending.Length || Tick == int.MaxValue || !NetworkCommand.Valid(input)) return false;
+        int next = Tick + 1;
+        _inputs[Peer.Slot] = input;
+        State = _step(State, next, _inputs);
+        _pending[next % _pending.Length] = input;
+        Tick = next;
+        command = new(Peer, next, input);
+        return true;
+    }
+
+    /// <summary>Copy the newest pending commands in ascending tick order for redundant sends.</summary>
+    public int CopyPending(Span<NetworkCommand> destination)
+    {
+        int count = Math.Min(destination.Length, PendingCount);
+        for (int i = 0; i < count; i++)
+        {
+            int tick = Tick - count + 1 + i;
+            destination[i] = new(Peer, tick, _pending[tick % _pending.Length]);
+        }
+        return count;
+    }
+
+    /// <summary>Accept only trusted snapshots from this connection. A server ahead of prediction snaps forward.</summary>
+    public bool Reconcile(in NetworkSnapshot<TState> snapshot)
+    {
+        if (snapshot.Peer != Peer || snapshot.Tick <= ConfirmedTick ||
+            snapshot.Slots != _inputs.Length || snapshot.Window != _pending.Length) return false;
+        var state = snapshot.State;
+        for (int tick = snapshot.Tick; tick < Tick;)
+        {
+            tick++;
+            _inputs[Peer.Slot] = _pending[tick % _pending.Length];
+            state = _step(state, tick, _inputs);
+        }
+        State = state;
+        ConfirmedTick = snapshot.Tick;
+        Tick = Math.Max(Tick, ConfirmedTick);
+        return true;
+    }
+}

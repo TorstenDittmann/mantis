@@ -8,7 +8,10 @@ namespace Mantis.Game;
 public sealed partial class Assets
 {
     // One JSON chunk and one embedded BIN chunk. The same parser runs on desktop and WASM.
-    private static Mesh ReadGlb(Stream stream)
+    private static Mesh ReadGlb(Stream stream) => ReadContainer(stream, static glb => glb.Flatten());
+    private static SkinnedModel ReadRig(Stream stream) => ReadContainer(stream, static glb => glb.Skin());
+
+    private static T ReadContainer<T>(Stream stream, Func<Glb, T> import)
     {
         try
         {
@@ -27,16 +30,16 @@ public sealed partial class Assets
             var data = reader.ReadBytes(size);
             if (data.Length != size || stream.ReadByte() != -1)
                 throw new InvalidDataException("GLB file length differs from header.");
-            return new Glb(doc.RootElement, data).Flatten();
+            return import(new Glb(doc.RootElement, data));
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException
-            or IndexOutOfRangeException or FormatException or OverflowException or EndOfStreamException)
+            or IndexOutOfRangeException or FormatException or OverflowException or EndOfStreamException or ArgumentException)
         {
             throw new InvalidDataException($"Invalid GLB data. {e.Message}");
         }
     }
 
-    private sealed class Glb(JsonElement root, byte[] data)
+    private sealed partial class Glb(JsonElement root, byte[] data)
     {
         private readonly List<Vertex> _vertices = [];
         private readonly List<uint> _indices = [];
@@ -58,13 +61,16 @@ public sealed partial class Assets
         private static int Number(JsonElement obj, string key, int fallback = 0) =>
             obj.TryGetProperty(key, out var value) ? value.GetInt32() : fallback;
 
-        public Mesh Flatten()
+        private JsonElement Scene(bool skinned)
         {
             if (root.GetProperty("asset").GetProperty("version").GetString() != "2.0")
                 throw new InvalidDataException("Expected glTF 2.0 metadata.");
             foreach (string name in new[] { "textures", "images", "skins", "animations", "extensionsRequired" })
+            {
+                if (skinned && name is "skins" or "animations") continue;
                 if (root.TryGetProperty(name, out var items) && items.GetArrayLength() != 0)
-                    throw new InvalidDataException($"Static GLB files cannot contain {name}.");
+                    throw new InvalidDataException($"This GLB format cannot contain {name}.");
+            }
             var buffers = root.GetProperty("buffers");
             if (buffers.GetArrayLength() != 1 || buffers[0].TryGetProperty("uri", out _))
                 throw new InvalidDataException("External GLB buffers are unsupported.");
@@ -74,7 +80,12 @@ public sealed partial class Assets
             foreach (var view in _views)
                 if (view.TryGetProperty("extensions", out _))
                     throw new InvalidDataException("Compressed or extended GLB buffer views are unsupported.");
-            var scene = root.GetProperty("scenes")[Number(root, "scene")];
+            return root.GetProperty("scenes")[Number(root, "scene")];
+        }
+
+        public Mesh Flatten()
+        {
+            var scene = Scene(skinned: false);
             foreach (var child in scene.GetProperty("nodes").EnumerateArray())
                 Visit(child.GetInt32(), Matrix4x4.Identity, 0);
             if (_indices.Count == 0)
@@ -158,19 +169,30 @@ public sealed partial class Assets
             return new(c[0], c[1], c[2], c[3]);
         }
 
-        private void Append(JsonElement primitive, Matrix4x4 world, Matrix4x4 normals)
+        private void Append(JsonElement primitive, Matrix4x4 world, Matrix4x4 normals,
+            List<SkinWeights>? weights = null, int paletteSize = 0)
         {
             var attributes = primitive.GetProperty("attributes");
             if (Number(primitive, "mode", 4) != 4 || primitive.TryGetProperty("targets", out _) ||
-                primitive.TryGetProperty("extensions", out _) || attributes.TryGetProperty("JOINTS_0", out _) ||
-                attributes.TryGetProperty("WEIGHTS_0", out _))
-                throw new InvalidDataException("Only uncompressed, unskinned GLB triangles are supported.");
+                primitive.TryGetProperty("extensions", out _))
+                throw new InvalidDataException("Expected uncompressed GLB triangles without morph targets.");
+            foreach (var attribute in attributes.EnumerateObject())
+            {
+                if (!attribute.Name.StartsWith("JOINTS_", StringComparison.Ordinal) &&
+                    !attribute.Name.StartsWith("WEIGHTS_", StringComparison.Ordinal)) continue;
+                if (weights == null || attribute.Name is not ("JOINTS_0" or "WEIGHTS_0"))
+                    throw new InvalidDataException("Use rigs for a skinned model with up to four weights per vertex.");
+            }
             var position = Accessor(attributes.GetProperty("POSITION"), "POSITION");
             Channel Optional(string field) => attributes.TryGetProperty(field, out var index)
                 ? Accessor(index, field, position.Count) : default;
             var normal = Optional("NORMAL");
             var uv = Optional("TEXCOORD_0");
             var color = Optional("COLOR_0");
+            var joints = Optional("JOINTS_0");
+            var influence = Optional("WEIGHTS_0");
+            if (weights != null && (joints.Count == 0 || influence.Count == 0))
+                throw new InvalidDataException("Each skinned primitive requires JOINTS_0 and WEIGHTS_0.");
             var tint = primitive.TryGetProperty("material", out var m) ? Tint(m.GetInt32()) : Vector4.One;
             var indices = primitive.TryGetProperty("indices", out var ix) ? Accessor(ix, "indices") : default;
             int count = indices.Count == 0 ? position.Count : indices.Count;
@@ -179,6 +201,7 @@ public sealed partial class Assets
                 throw new InvalidDataException("Invalid or excessive GLB triangle count.");
             for (int i = 0; i < position.Count; i++)
             {
+                if (weights != null) weights.Add(Weights(joints, influence, paletteSize, i));
                 var point = Vector3.Transform(position.Vector(i), world);
                 Finite(point.LengthSquared());
                 var n = normal.Count == 0 ? Vector3.Zero : Unit(Vector3.TransformNormal(normal.Vector(i), normals));
@@ -229,11 +252,16 @@ public sealed partial class Assets
             bool normalized = accessor.TryGetProperty("normalized", out var norm) && norm.GetBoolean();
             int dimensions = accessor.GetProperty("type").GetString() switch
             {
-                "SCALAR" => 1, "VEC2" => 2, "VEC3" => 3, "VEC4" => 4, _ => 0
+                "SCALAR" => 1, "VEC2" => 2, "VEC3" => 3, "VEC4" => 4, "MAT4" => 16, _ => 0
             };
             bool floats = type == 5126 && !normalized;
             bool valid = field switch
             {
+                "inverseBindMatrices" => dimensions == 16 && floats,
+                "JOINTS_0" => dimensions == 4 && !normalized && type is 5121 or 5123,
+                "WEIGHTS_0" => dimensions == 4 && (floats || normalized && type is 5121 or 5123),
+                "time" => dimensions == 1 && floats,
+                "rotation" => dimensions == 4 && (floats || normalized && type is 5120 or 5121 or 5122 or 5123),
                 "indices" => dimensions == 1 && !normalized && type is 5121 or 5123 or 5125,
                 "COLOR_0" => dimensions is 3 or 4 && (floats || normalized && type is 5121 or 5123),
                 "TEXCOORD_0" => dimensions == 2 && (floats || normalized && type is 5121 or 5123),
@@ -243,23 +271,25 @@ public sealed partial class Assets
                 throw new InvalidDataException($"Invalid GLB {field} format or count.");
 
             var view = _views[accessor.GetProperty("bufferView").GetInt32()];
-            int component = type == 5121 ? 1 : type == 5123 ? 2 : 4;
+            int component = type is 5120 or 5121 ? 1 : type is 5122 or 5123 ? 2 : 4;
             int size = dimensions * component;
             int stride = Number(view, "byteStride", size);
             int baseOffset = Number(view, "byteOffset"), offset = Number(accessor, "byteOffset");
             int length = view.GetProperty("byteLength").GetInt32();
             if (view.GetProperty("buffer").GetInt32() != 0 || stride < size || stride > 252 || stride % component != 0 ||
                 baseOffset < 0 || offset < 0 || length <= 0 || baseOffset > _bufferSize - length ||
+                baseOffset % component != 0 || offset % component != 0 ||
+                view.TryGetProperty("byteStride", out _) && (stride < 4 || stride % 4 != 0) ||
                 offset + (long)(count - 1) * stride + size > length)
                 throw new InvalidDataException($"GLB {field} buffer range is invalid.");
-            return new Channel(data, baseOffset + offset, count, stride, component, dimensions);
+            return new Channel(data, baseOffset + offset, count, stride, component, dimensions, type is 5120 or 5122);
         }
 
-        private readonly record struct Channel(byte[] Data, int Offset, int Count, int Stride, int Size, int Dimensions)
+        private readonly record struct Channel(byte[] Data, int Offset, int Count, int Stride, int Size, int Dimensions, bool Signed)
         {
-            public uint UInt(int i)
+            public uint UInt(int i, int component = 0)
             {
-                var b = Data.AsSpan(Offset + i * Stride);
+                var b = Data.AsSpan(Offset + i * Stride + component * Size);
                 return Size switch { 1 => b[0], 2 => BinaryPrimitives.ReadUInt16LittleEndian(b), _ => BinaryPrimitives.ReadUInt32LittleEndian(b) };
             }
 
@@ -268,6 +298,8 @@ public sealed partial class Assets
                 var b = Data.AsSpan(Offset + i * Stride + component * Size);
                 return Size switch
                 {
+                    1 when Signed => MathF.Max(-1, unchecked((sbyte)b[0]) / 127f),
+                    2 when Signed => MathF.Max(-1, BinaryPrimitives.ReadInt16LittleEndian(b) / 32767f),
                     1 => b[0] / 255f,
                     2 => BinaryPrimitives.ReadUInt16LittleEndian(b) / 65535f,
                     _ => Finite(BinaryPrimitives.ReadSingleLittleEndian(b))

@@ -189,10 +189,10 @@ public sealed partial class SdlHost : IDisposable
                     Push(commands, uniforms);
                     previous = mesh.Surface;
                 }
-                bindings[0] = new() { Buffer = _buffers[mesh.Vertices] };
-                bindings[1] = new() { Buffer = _buffers[instances] };
+                bindings[0] = new() { Buffer = _buffers[mesh.Vertices].Handle };
+                bindings[1] = new() { Buffer = _buffers[instances].Handle };
                 BindGPUVertexBuffers(pass, 0, bindings, 2);
-                BindGPUIndexBuffer(pass, new GPUBufferBinding { Buffer = _buffers[mesh.Indices] },
+                BindGPUIndexBuffer(pass, new GPUBufferBinding { Buffer = _buffers[mesh.Indices].Handle },
                     GPUIndexElementSize.IndexElementSize32Bit);
                 DrawGPUIndexedPrimitives(pass, (uint)mesh.Indices.Length, (uint)instances.Length, 0, 0, 0);
                 DrawCalls++;

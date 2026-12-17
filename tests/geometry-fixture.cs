@@ -22,7 +22,7 @@ internal static partial class Program
 
 #if WEB
     [JSImport("check", "probe")]
-    private static partial void Check(int frame, int buffers, int bytes, int uploaded, int vaos);
+    private static partial void Check(int frame, int buffers, int bytes, int uploaded, int vaos, int left, int right);
 
     [JSExport]
 #endif
@@ -47,7 +47,7 @@ internal static partial class Program
         world.Load(b, dense);
 
         int frame = 0;
-        HashSet<Array> previous = [];
+        Dictionary<Array, ulong> previous = [];
         var scene = new Scene();
         geometry.Append(scene);
         Draw(); // Two checkerboards together exceed the 4 MiB staging threshold.
@@ -78,14 +78,58 @@ internal static partial class Program
         }
         Draw();
 
-        void Draw()
+        // Two poses share indices. A surface variant of the first pose also shares its vertices.
+        uint[] triangle = [0, 1, 2];
+        var leftPose = Pose(-.5f, new(1, 0, 0, 1));
+        var rightPose = Pose(.5f, new(0, 1, 0, 1));
+        var variant = new Mesh(leftPose.Vertices, triangle) { Surface = Surface.Wood };
+        Instance[] leftGroup = [new(Matrix4x4.Identity, Vector4.One)];
+        Instance[] rightGroup = [new(Matrix4x4.Identity, Vector4.One)];
+        scene.Add(leftPose, leftGroup);
+        scene.Add(variant, leftGroup);
+        scene.Add(rightPose, rightGroup);
+        const int red = 0xff0000, green = 0x00ff00, blue = 0x0000ff;
+        if (leftPose.VertexRevision != 0) throw new Exception("New vertices must start at revision zero.");
+        Draw(red, green);
+        for (int i = 0; i < leftPose.Vertices.Length; i++)
+            leftPose.Vertices[i] = leftPose.Vertices[i] with { Color = new(0, 0, 1, 1) };
+        variant.MarkVerticesChanged();
+        leftPose.MarkVerticesChanged();
+        if (leftPose.VertexRevision != 2 || variant.VertexRevision != 2 || rightPose.VertexRevision != 0)
+            throw new Exception("Revisions must follow the shared vertex array.");
+        Draw(blue, green); // One vertex upload, despite two revisions and three draws.
+        Draw(blue, green); // A stable pose costs no upload.
+        scene.Batches.RemoveAt(1);
+        var larger = new Vertex[64];
+        leftPose.Vertices.CopyTo(larger, 0);
+        scene.Batches[0] = new(new Mesh(larger, triangle), leftGroup);
+        Draw(blue, green); // Grow the vertex slot and retain the shared topology.
+        scene.Batches[0] = new(variant, leftGroup);
+        Draw(blue, green); // Shrink the same slot.
+        scene.Batches[0] = new(new Mesh(variant.Vertices, [1, 2, 0]), leftGroup);
+        Draw(blue, green); // New indices only.
+        scene.Batches.Clear();
+        Draw();
+        scene.Add(rightPose, rightGroup);
+        scene.Add(leftPose, leftGroup);
+        Draw(blue, green); // Reuse formerly empty slots in reverse draw order.
+        scene.Batches.Clear();
+        Draw();
+
+        Mesh Pose(float x, Vector4 color) => new([
+            new(new(x - .4f, -.75f, .5f), default, color, default),
+            new(new(x + .4f, -.75f, .5f), default, color, default),
+            new(new(x, .75f, .5f), default, color, default)
+        ], triangle);
+
+        void Draw(int left = -1, int right = -1)
         {
             int bytes = 0, uploaded = frame == 0 ? 4 : 0;
-            HashSet<Array> current = [];
+            Dictionary<Array, ulong> current = [];
             HashSet<Instance[]> active = [];
             foreach (var batch in scene.Batches)
             {
-                Add(batch.Mesh.Vertices, 48);
+                Add(batch.Mesh.Vertices, 48, batch.Mesh.VertexRevision);
                 Add(batch.Mesh.Indices, 4);
                 Add(batch.Instances, 80);
                 if (batch.Passes != RenderPass.None) active.Add(batch.Instances);
@@ -93,9 +137,9 @@ internal static partial class Program
             if (frame == 0 && bytes <= 4 * 1024 * 1024) throw new Exception("Expected large upload.");
 #if WEB
             renderer.Render(scene);
-            Check(frame, current.Count, bytes, uploaded, active.Count);
+            Check(frame, current.Count, bytes, uploaded, active.Count, left, right);
 #else
-            host.Draw(scene);
+            host.Draw(scene, left < 0 ? null : $"{frame}-{left:x6}-{right:x6}.png");
             if (host.GeometryBuffers != current.Count || host.GeometryBytes != bytes || host.UploadedBytes != uploaded ||
                 host.StagingBytes > Math.Max(4 * 1024 * 1024, uploaded * 2))
                 throw new Exception($"Frame {frame}, {host.GeometryBuffers} buffers, {host.GeometryBytes} bytes, " +
@@ -104,11 +148,12 @@ internal static partial class Program
             previous = current;
             frame++;
 
-            void Add(Array data, int stride)
+            void Add(Array data, int stride, ulong revision = 0)
             {
-                if (!current.Add(data)) return;
+                if (!current.TryAdd(data, revision)) return;
                 bytes += data.Length * stride;
-                if (!previous.Contains(data)) uploaded += data.Length * stride;
+                if (!previous.TryGetValue(data, out var old) || old != revision)
+                    uploaded += data.Length * stride;
             }
         }
     }
