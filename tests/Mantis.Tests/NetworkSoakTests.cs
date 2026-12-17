@@ -20,10 +20,16 @@ public sealed class NetworkSoakTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void FiftyMinutesOfLossOverloadAndRejoinsKeepMemoryAndQueuesBounded()
+    public async Task FiftyMinutesOfLossOverloadAndRejoinsKeepMemoryAndQueuesBounded()
     {
-        Run(1200); // Warm the input codec, fixed-step rules and snapshot path.
-        var result = Run(Ticks);
+        // Keep startup and measurement on one dedicated thread. Exercise a leave and rejoin
+        // before reading steady-state allocations, including the stale-peer rejection path.
+        var result = await Task.Factory.StartNew(static () =>
+        {
+            var warmup = Run(RejoinEvery + 2_000);
+            if (warmup.Rejoins != 1) throw new InvalidOperationException("Warmup did not exercise a rejoin.");
+            return Run(Ticks);
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         var server = result.Room;
         var client = result.West;
         output.WriteLine(result.ToString());
