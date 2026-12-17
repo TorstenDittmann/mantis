@@ -86,6 +86,7 @@ public static class RenderGraph
             ValidateMask(batch.Passes);
             if ((uint)batch.Mesh.Surface > (uint)Surface.Sky)
                 throw new ArgumentException($"Unknown surface {batch.Mesh.Surface}.");
+            batch.Mesh.Maps?.Validate(batch, scene);
             if (batch.Mesh.Material is { } material)
             {
                 if (batch.Mesh.Surface != Surface.Standard || (batch.Passes & RenderPass.Overlay) != 0)

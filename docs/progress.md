@@ -10,6 +10,14 @@ The checklists track current status. This log preserves what was verified at eac
 
 **Release status.** Development builds only. Fixed-runner timing, physical hardware qualification, candidate release evidence and the release audit remain open. Keep all validation in Mantis. No external game migration is in progress.
 
+## Development SDK 0.4.0-dev.12
+
+The Linux Release build passed 459 tests and the [MCP command regression](../tests/commands-smoke.py). The material work contributes to IMPORT-01 and MAT-02. Both remain open.
+
+- [Independent material textures](surface-maps.md) support two UV channels, per-map samplers, alpha masks, blended surfaces and two-sided lighting. CLI and MCP report the bindings. Runtime profiles count live texture storage including mip levels.
+- [Thirteen software Vulkan and WebGL frame pairs](../tests/mapped-smoke.py) matched at every RGB pixel. The mixed shadow test covers all six faces of a local point light. Removing the per-face pipeline reset produced (183, 62, 62) instead of the expected shadow (62, 62, 62). Material storage returned to zero after eviction. Metal shaders were generated. A physical Metal run is still required.
+- The [panorama importer](https://github.com/TorstenDittmann/mantis/pull/10/checks) passed all 14 jobs. Two isolated builds of 1fd6746 produced the same unsigned package after timestamp normalization.
+
 ## Development SDK 0.4.0-dev.11
 
 The Linux Release build and 443 tests passed. The following work contributes to IMPORT-05. The general dependency and recovery check remains open.

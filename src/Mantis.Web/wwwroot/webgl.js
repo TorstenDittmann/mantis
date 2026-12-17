@@ -1,4 +1,5 @@
-import { litVertex, litFragment, shadowVertex, shadowFragment } from './lighting.js';
+import { litVertex, litFragment, shadowVertex, shadowFragment,
+    mappedVertex, mappedFragment, cutoutVertex, cutoutFragment } from './lighting.js';
 
 const vertex = `#version 300 es
 layout(location = 0) in vec3 position;
@@ -75,6 +76,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     const meter = profile ? createProfiler(gl, renderer || gl.getParameter(gl.RENDERER) || 'WebGL 2',
         quality, screenSamples) : null;
 
+    const mapNames = ['baseMap', 'normalMap', 'metalRoughMap', 'occlusionMap', 'emissiveMap'];
+    const mapUnits = [gl.TEXTURE5, gl.TEXTURE6, gl.TEXTURE7, gl.TEXTURE8, gl.TEXTURE9];
     function pipeline(vs, fs) {
         const program = gl.createProgram();
         for (const [type, source] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
@@ -94,7 +97,11 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             uniforms[name] = gl.getUniformLocation(program, name);
         gl.uniform1i(gl.getUniformLocation(program, 'atlas'), 0);
         gl.uniform1i(gl.getUniformLocation(program, 'shadowMap'), 1);
-        if (fs === litFragment) {
+        if (fs === mappedFragment || fs === cutoutFragment) {
+            for (let i = 0; i < (fs === cutoutFragment ? 1 : mapNames.length); i++)
+                gl.uniform1i(gl.getUniformLocation(program, mapNames[i]), 5 + i);
+        }
+        if (fs === litFragment || fs === mappedFragment) {
             uniforms.localLights = gl.getUniformLocation(program, 'localLights[0]');
             uniforms.localMatrices = gl.getUniformLocation(program, 'localMatrices[0]');
             uniforms.localShadowMap = gl.getUniformLocation(program, 'localShadowMap');
@@ -232,7 +239,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         return target;
     }
 
-    let basic, shadow, lit, post, light, localAtlas, world, environment;
+    let basic, shadow, lit, mapped, cutout, post, light, localAtlas, world, environment;
     function targets(lighting, tint, width, height, hdr, localShadowFaces) {
         if (light && !lighting) {
             release(light);
@@ -265,11 +272,12 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     gl.depthFunc(gl.LEQUAL);
     gl.enable(gl.BLEND);
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    texture();
+    const atlas = texture();
 
     const vertices = [], indices = [], instances = [];
+    const uv1 = [], images = [], samplers = [];
     const stats = { drawCalls: 0, uploadedBytes: 0, geometryBuffers: 0, geometryBytes: 0,
-        atlasBytes: 0, environmentBytes: 0, vertexArrays: 0,
+        atlasBytes: 0, environmentBytes: 0, materialBytes: 0, vertexArrays: 0,
         targetCount: 0, localShadowFaces: 0, software, hdrStatus: 'off', hdrReason: null, worldFormat: 'rgba8' };
     if (meter) {
         stats.instrument = meter.instrument;
@@ -309,6 +317,82 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         stats.uploadedBytes += stats.environmentBytes;
     }
 
+    function releaseImage(id) {
+        const image = images[id];
+        if (!image) return;
+        gl.deleteTexture(image.handle);
+        stats.materialBytes -= image.bytes;
+        images[id] = null;
+    }
+
+    function setMaterialTexture(id, data, width, height, srgb, mip) {
+        gl.activeTexture(gl.TEXTURE5);
+        let handle;
+        try {
+            handle = texture();
+            gl.texImage2D(gl.TEXTURE_2D, 0, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, width, height,
+                0, gl.RGBA, gl.UNSIGNED_BYTE, runtime.localHeapViewU8(), data >>> 0);
+            if (gl.getError() !== gl.NO_ERROR) throw Error('Material image upload failed.');
+        } catch (error) {
+            if (handle) gl.deleteTexture(handle);
+            throw error;
+        } finally {
+            gl.activeTexture(gl.TEXTURE0);
+        }
+        releaseImage(id);
+        const bytes = width * height * 4;
+        images[id] = { handle, width, height, bytes };
+        stats.materialBytes += bytes;
+        stats.uploadedBytes += bytes;
+        if (mip) addMips(id);
+    }
+
+    // A newly visible sampler can require mipmaps on an already resident image.
+    // GPU-generated levels consume storage, but do not cross the WASM boundary.
+    function addMips(id) {
+        const image = images[id];
+        gl.activeTexture(gl.TEXTURE5);
+        try {
+            gl.bindTexture(gl.TEXTURE_2D, image.handle);
+            gl.generateMipmap(gl.TEXTURE_2D);
+            if (gl.getError() !== gl.NO_ERROR) throw Error('Material mip generation failed.');
+        } finally {
+            gl.activeTexture(gl.TEXTURE0);
+        }
+        let { width, height } = image;
+        while (width > 1 || height > 1) {
+            width = Math.max(1, width >> 1);
+            height = Math.max(1, height >> 1);
+            const bytes = width * height * 4;
+            image.bytes += bytes;
+            stats.materialBytes += bytes;
+        }
+    }
+
+    function setMaterialSampler(id, wrapS, wrapT, min, mag) {
+        const sampler = gl.createSampler();
+        if (!sampler) throw Error('Cannot allocate a material sampler.');
+        gl.samplerParameteri(sampler, gl.TEXTURE_WRAP_S, wrapS);
+        gl.samplerParameteri(sampler, gl.TEXTURE_WRAP_T, wrapT);
+        gl.samplerParameteri(sampler, gl.TEXTURE_MIN_FILTER, min);
+        gl.samplerParameteri(sampler, gl.TEXTURE_MAG_FILTER, mag);
+        if (samplers[id]) gl.deleteSampler(samplers[id]);
+        samplers[id] = sampler;
+    }
+
+    function bindMaps(ids, offset, depth) {
+        // A missing map uses a complete texture with its own non-mip filter.
+        // The presence mask in the material decides which values to sample.
+        for (let i = 0; i < (depth ? 1 : mapUnits.length); i++) {
+            const image = ids[offset++];
+            const sampler = ids[offset++];
+            gl.activeTexture(mapUnits[i]);
+            gl.bindTexture(gl.TEXTURE_2D, image < 0 ? atlas : images[image].handle);
+            gl.bindSampler(5 + i, image < 0 ? null : samplers[sampler]);
+        }
+        gl.activeTexture(gl.TEXTURE0);
+    }
+
     // .NET owns the source data. WebGL copies directly from the current wasm
     // heap within each synchronous import, so growing the heap is safe.
     function upload(target, slot, src, bytes, mode) {
@@ -338,8 +422,10 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         if (!group.vao) return;
         group.vertex.groups.delete(group);
         group.index.groups.delete(group);
+        group.uv?.groups.delete(group);
         gl.deleteVertexArray(group.vao);
         group.vertex = group.index = group.vao = null;
+        group.uv = undefined;
         stats.vertexArrays--;
     }
 
@@ -354,16 +440,28 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             releaseBuffer(instances[id]);
             instances[id] = null;
         }
-        retireSlots(vertices, vertexIds, vertexCount);
-        retireSlots(indices, indexIds, indexCount);
+        retireSlots(vertices, ids, vertexIds, vertexCount);
+        retireSlots(indices, ids, indexIds, indexCount);
+    }
 
-        function retireSlots(slots, pointer, count) {
-            for (let i = 0; i < count; i++) {
-                const id = ids[(pointer >>> 2) + i], slot = slots[id];
-                for (const group of slot.groups) releaseVao(group);
-                releaseBuffer(slot);
-                slots[id] = null;
-            }
+    function retireSlots(slots, ids, pointer, count) {
+        for (let i = 0; i < count; i++) {
+            const id = ids[(pointer >>> 2) + i], slot = slots[id];
+            for (const group of slot.groups) releaseVao(group);
+            releaseBuffer(slot);
+            slots[id] = null;
+        }
+    }
+
+    function retireMaps(uvIds, uvCount, imageIds, imageCount, samplerIds, samplerCount) {
+        gl.bindVertexArray(null);
+        const ids = runtime.localHeapViewI32();
+        retireSlots(uv1, ids, uvIds, uvCount);
+        for (let i = 0; i < imageCount; i++) releaseImage(ids[(imageIds >>> 2) + i]);
+        for (let i = 0; i < samplerCount; i++) {
+            const id = ids[(samplerIds >>> 2) + i];
+            gl.deleteSampler(samplers[id]);
+            samplers[id] = null;
         }
     }
 
@@ -386,19 +484,28 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         group.count = count;
     }
 
+    function setUv1(id, data, bytes) {
+        const uv = uv1[id] ??= { ...newBuffer(), groups: new Set() };
+        upload(gl.ARRAY_BUFFER, uv, data, bytes, gl.STATIC_DRAW);
+    }
+
     // Hundreds of spatial batches can share a mesh. Keep a VAO per instance
     // slot so both passes can reuse all attribute pointers on subsequent frames.
-    function bind(vertex, index, group) {
+    function bind(vertex, index, group, uv) {
+        // Disabling an attribute alone retains the buffer through its VAO.
+        if (group.uv && !uv) releaseVao(group);
         if (!group.vao) {
             group.vao = gl.createVertexArray();
             stats.vertexArrays++;
         }
         gl.bindVertexArray(group.vao);
-        if (group.vertex === vertex && group.index === index) return;
+        if (group.vertex === vertex && group.index === index && group.uv === uv) return;
         group.vertex?.groups.delete(group);
         group.index?.groups.delete(group);
+        group.uv?.groups.delete(group);
         group.vertex = vertex;
         group.index = index;
+        group.uv = uv;
         vertex.groups.add(group);
         index.groups.add(group);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index.buffer);
@@ -414,15 +521,19 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             gl.vertexAttribDivisor(j + 4, 1);
             gl.vertexAttribPointer(j + 4, 4, gl.FLOAT, false, 80, j * 16);
         }
+        if (uv) {
+            uv.groups.add(group);
+            gl.bindBuffer(gl.ARRAY_BUFFER, uv.buffer);
+            gl.enableVertexAttribArray(9);
+            gl.vertexAttribPointer(9, 2, gl.FLOAT, false, 8, 0);
+        }
     }
 
     // Keep the bits in sync with Mantis.Rendering.RenderPass.
     const COLOR = 1, SHADOW = 2, OVERLAY = 4, TRANSPARENT = 8;
     const identity = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-    function drawPass(shader, matrix, draws, count, lighting, pass, materials, local = 0, lightMatrix = lighting >>> 2) {
-        const data = runtime.localHeapViewF32(), ids = runtime.localHeapViewI32();
-        const start = draws >>> 2;
-        const linear = stats.hdrStatus === 'active' ? 1 : 0;
+    let frame = 0;
+    function prepareShader(shader, data, matrix, lighting, pass, local, lightMatrix) {
         gl.useProgram(shader.program);
         // Column-major GLSL reads System.Numerics row vectors transposed.
         if (pass === OVERLAY) gl.uniformMatrix4fv(shader.viewProjection, false, identity);
@@ -436,7 +547,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             gl.uniform4fv(shader.haze, data, p + 28, 4);
             // Opaque and transparent draws share the lighting header. Negative
             // intensity means no environment. Zero is a valid dark environment.
-            if (pass === COLOR && (local || shader.hasLightingHeader)) {
+            if (pass !== SHADOW && shader.headerFrame !== frame && (local || shader.hasLightingHeader)) {
+                shader.headerFrame = frame;
                 shader.hasLightingHeader = !!local;
                 gl.uniform1i(shader.localShadowMap, localAtlas ? 3 : 1);
                 gl.uniform1i(shader.environmentMap, environment ? 4 : 0);
@@ -446,28 +558,59 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                     (local >>> 2) + MATRIX_OFFSET, FACES * SLOTS * 16);
             }
         }
-        let material = -1;
+    }
+
+    function drawPass(standard, matrix, draws, count, lighting, pass, materials, maps,
+        local = 0, lightMatrix = lighting >>> 2) {
+        const data = runtime.localHeapViewF32(), ids = runtime.localHeapViewI32();
+        const start = draws >>> 2;
+        const linear = stats.hdrStatus === 'active' ? 1 : 0;
+        let shader, material = -1, standardReady = false, mappedReady = false;
         // WebRenderer sends vertex, index, instance, surface and pass for each draw.
         for (let i = start; i < start + count; i += 5) {
             if (!(ids[i + 4] & pass)) continue;
             const surface = ids[i + 3];
             // Water, smoke and sky receive light without casting a shadow.
             if (pass === SHADOW && (surface === 2 || surface === 5 || surface === 7)) continue;
+            // Keep submission order, including mixed transparent draws. Each
+            // variant gets the camera and shadow projection once per pass.
+            const textured = surface === 9;
+            let variant = standard;
+            if (textured) {
+                variant = pass === SHADOW ? (cutout ??= pipeline(cutoutVertex, cutoutFragment))
+                    : (mapped ??= pipeline(mappedVertex, mappedFragment));
+            }
+            if (shader !== variant) {
+                shader = variant;
+                material = -1;
+                if (textured ? mappedReady : standardReady) gl.useProgram(shader.program);
+                else {
+                    prepareShader(shader, data, matrix, lighting, pass, local, lightMatrix);
+                    if (textured) mappedReady = true;
+                    else standardReady = true;
+                }
+            }
             if (lighting && material !== surface) {
                 gl.uniform4f(shader.material, surface, linear, 0, 0);
                 material = surface;
             }
-            // Kind 8 shares the surface selector but not its parameters. Read
+            // PBR draws share the surface selector but not their parameters. Read
             // 16 floats per packed draw, including slots skipped by this pass.
-            if (lighting && materials && surface === 8) {
+            if (lighting && materials && (surface === 8 || textured)) {
                 const p = (materials >>> 2) + (i - start) / 5 * 16;
                 gl.uniform4fv(shader.pbrBase, data, p, 4);
                 gl.uniform4fv(shader.pbrEmissionNormal, data, p + 4, 4);
                 gl.uniform4fv(shader.pbrFactors, data, p + 8, 4);
                 gl.uniform4fv(shader.pbrRegion, data, p + 12, 4);
             }
+            let uv;
+            if (textured) {
+                const binding = (maps >>> 2) + (i - start) / 5 * 11;
+                uv = uv1[ids[binding]];
+                bindMaps(ids, binding + 1, pass === SHADOW);
+            }
             const vertex = vertices[ids[i]], index = indices[ids[i + 1]], group = instances[ids[i + 2]];
-            bind(vertex, index, group);
+            bind(vertex, index, group, uv);
             gl.drawElementsInstanced(gl.TRIANGLES, index.count, gl.UNSIGNED_INT, 0, group.count);
             stats.drawCalls++;
             meter?.draw(Math.floor(index.count / 3) * group.count);
@@ -507,7 +650,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     // RenderPlan.PackedStages is ordered low nibble first. Stage IDs are
     // distinct from the per-batch RenderPass bits used inside drawPass.
     function submit(matrix, color, draws, count, lighting, stages, tint, materials, exposure = 0,
-        local = 0, tiles = 0, localShadowFaces = 0) {
+        local = 0, tiles = 0, localShadowFaces = 0, maps = 0) {
+        frame++;
         stats.drawCalls = 0;
         const width = gl.drawingBufferWidth, height = gl.drawingBufferHeight;
         targets(lighting, tint, width, height, exposure > 0, localShadowFaces);
@@ -521,7 +665,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                     gl.bindFramebuffer(gl.FRAMEBUFFER, light.framebuffer);
                     gl.viewport(0, 0, light.size, light.size);
                     gl.clear(gl.DEPTH_BUFFER_BIT);
-                    drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials);
+                    drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials, maps);
                     if (localAtlas) {
                         // Clear the atlas once. WebGL places slot zero in the bottom row.
                         gl.bindFramebuffer(gl.FRAMEBUFFER, localAtlas.framebuffer);
@@ -530,7 +674,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                         for (let i = 0; i < localShadowFaces; i++) {
                             const tile = ids[(tiles >>> 2) + i];
                             gl.viewport((tile % FACES) * size, Math.floor(tile / FACES) * size, size, size);
-                            drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials, 0,
+                            drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials, maps, 0,
                                 (local >>> 2) + MATRIX_OFFSET + tile * 16);
                         }
                     }
@@ -543,12 +687,12 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                     gl.viewport(0, 0, width, height);
                     gl.clearColor(data[p], data[p + 1], data[p + 2], data[p + 3]);
                     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-                    drawPass(lighting ? lit : basic, matrix, draws, count, lighting, COLOR, materials, local);
+                    drawPass(lighting ? lit : basic, matrix, draws, count, lighting, COLOR, materials, maps, local);
                     break;
                 case 3: // Preserve opaque depth and batch order, without writing depth.
                     meter?.beginPass('transparent');
                     gl.depthMask(false);
-                    try { drawPass(lighting ? lit : basic, matrix, draws, count, lighting, TRANSPARENT, materials); }
+                    try { drawPass(lighting ? lit : basic, matrix, draws, count, lighting, TRANSPARENT, materials, maps, local); }
                     finally { gl.depthMask(true); }
                     break;
                 case 4:
@@ -558,7 +702,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                     basic ??= pipeline(vertex, fragment);
                     meter?.beginPass('overlay');
                     gl.clear(gl.DEPTH_BUFFER_BIT);
-                    drawPass(basic, matrix, draws, count, 0, OVERLAY);
+                    drawPass(basic, matrix, draws, count, 0, OVERLAY, 0, 0);
                     break;
                 default:
                     throw new Error('Unknown render stage.');
@@ -568,6 +712,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     }
     runtime.setModuleImports('renderer', {
         setTexture, setEnvironment, setVertices, setIndices, setInstances, retire, submit,
+        setUv1, setMaterialTexture, setMaterialSampler, addMips, retireMaps,
         beginSubmission: () => meter?.beginSubmission(stats.uploadedBytes)
     });
     return stats;
@@ -659,7 +804,7 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
             targetBytes += width * height * ((colorBytes + 4) * world.samples + (world.multisample ? colorBytes : 0));
         }
         data.textures = { atlasBytes: stats.atlasBytes, environmentBytes: stats.environmentBytes ?? 0,
-            targetBytes, targetCount: stats.targetCount };
+            materialBytes: stats.materialBytes ?? 0, targetBytes, targetCount: stats.targetCount };
     }
 
     function beginPass(name, shadowSize) {

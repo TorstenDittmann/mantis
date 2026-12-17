@@ -64,15 +64,25 @@ public sealed partial class SdlHost
 
         _visible.Clear();
         _pending.Clear();
+        _neededImages.Clear();
+        _neededSamplers.Clear();
+        _newImages.Clear();
         GeometryBytes = 0;
-        foreach (var (mesh, instances) in scene.Batches)
+        foreach (var batch in scene.Batches)
         {
+            var (mesh, instances) = batch;
             if (instances.Length == 0 || mesh.Indices.Length == 0)
                 continue;
             Queue(mesh.Vertices, mesh.VertexRevision);
             Queue(mesh.Indices);
             Queue(instances);
+            if (mesh.Maps is { } maps)
+            {
+                Queue(mesh.Uv1!);
+                KeepMaps(maps, batch.Passes);
+            }
         }
+        PrepareImages(ref size);
         // Offer replaced geometry to this frame's uploads. Keep the search bounded
         // even when a scene change retires thousands of unrelated chunks at once.
         foreach (var (array, buffer) in _buffers)
@@ -129,6 +139,9 @@ public sealed partial class SdlHost
                 UploadToGPUBuffer(pass, new GPUTransferBufferLocation { TransferBuffer = _staging, Offset = (uint)offset },
                     new GPUBufferRegion { Buffer = handle, Size = (uint)bytes }, true);
             }
+            foreach (var (key, offset) in _newImages)
+                UploadToGPUTexture(pass, new GPUTextureTransferInfo { TransferBuffer = _staging, Offset = (uint)offset },
+                    Region(_images[key].Handle, key.Image.Width, key.Image.Height), false);
             _environmentMap = map;
             _texture = atlas;
             UploadedBytes = size;
@@ -138,6 +151,9 @@ public sealed partial class SdlHost
             EndGPUCopyPass(pass);
             ReleaseRetired();
         }
+
+        foreach (var (key, _) in _newImages)
+            if (_images[key].Levels > 1) GenerateMipmapsForGPUTexture(commands, _images[key].Handle);
 
         void Queue<T>(T[] data, ulong revision = 0) where T : unmanaged
         {
@@ -186,12 +202,15 @@ public sealed partial class SdlHost
         try
         {
             var destination = new Span<byte>((void*)mapped, size);
+            foreach (var (key, offset) in _newImages)
+                key.Image.Pixels.AsSpan().CopyTo(destination[offset..]);
             environment.CopyTo(destination);
             pixels.CopyTo(destination[environment.Length..]);
             foreach (var (array, offset, length, _, _) in _pending)
             {
                 ReadOnlySpan<byte> source = array switch
                 {
+                    System.Numerics.Vector2[] uv => MemoryMarshal.AsBytes(uv.AsSpan()),
                     Vertex[] v => MemoryMarshal.AsBytes(v.AsSpan()),
                     Instance[] i => MemoryMarshal.AsBytes(i.AsSpan()),
                     uint[] indices => MemoryMarshal.AsBytes(indices.AsSpan()),
@@ -213,6 +232,7 @@ public sealed partial class SdlHost
 
     private void ReleaseUploads()
     {
+        ReleaseMaterialImages();
         ReleaseEnvironment();
         ReleaseRetired();
         foreach (var buffer in _buffers.Values) ReleaseGPUBuffer(_device, buffer.Handle);

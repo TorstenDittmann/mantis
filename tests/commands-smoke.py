@@ -39,6 +39,7 @@ try:
     info = tool(2, "check")
     assert info["format"] == "mantis.game/2" and info["replayTicks"] == 270, info
     assert info["hdrExposure"] == {"2d": None, "3d": None}
+    assert info["mappedMaterials"]["3d"] == {"count": 0, "materials": [], "truncated": False}
     assert info["pbr"]["3d"] == {"count": 0, "materials": [], "truncated": False}
     assert [node["stage"] for node in info["renderGraph"]["3d"]] == ["shadow", "opaque", "hud"], info
     run = tool(3, "run", segmented=True, verify=True, noBuild=True, expectComplete=True)

@@ -23,6 +23,10 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
     public Surface Surface { get; init; }
     /// <summary>Optional physically based material for lit world geometry. Use with Surface.Standard.</summary>
     public PbrMaterial? Material { get; init; }
+    /// <summary>Optional independent samplers for a lit material. Requires Uv1, even when all maps use UV0.</summary>
+    public SurfaceMaps? Maps { get; init; }
+    /// <summary>Immutable secondary coordinates, indexed like Vertices. Share the array across draws.</summary>
+    public Vector2[]? Uv1 { get; init; }
     public Vertex[] Vertices { get; } = vertices;
     public uint[] Indices { get; } = indices;
 

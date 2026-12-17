@@ -58,6 +58,8 @@ jobs:
         run: python -B tests/local-lights-smoke.py
       - name: Check image-based lighting across polished, rough and matte surfaces
         run: python -B tests/environment-smoke.py
+      - name: Compare independent samplers, UV channels, alpha coverage and image retirement
+        run: python -B tests/mapped-smoke.py
       - name: Compare skeletal animation across Vulkan and WebGL
         run: python tests/pelagic-smoke.py
       - name: Repeat fast moving contacts in WebAssembly
