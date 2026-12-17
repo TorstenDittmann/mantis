@@ -1,0 +1,93 @@
+<html lang="en" data-pin="{pinned}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Locked gate · Mantis replay review</title>
+  <style>/* STYLE */</style>
+</head>
+<body>
+  <header><div class="wrap top">
+    <svg class="mark" width="32" height="32" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+      <path d="M2 5L14 13L12 24L4 17ZM30 5L18 13L20 24L28 17ZM16 17L18 26L16 29L14 26Z"/>
+    </svg>
+    <strong>Mantis</strong><span class="sub">Replay review</span>
+    <a id="pin" class="button" title="Open an immutable copy of this comparison">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 2 6 6m-5-5-6 5-4 1 8 8 1-4 5-6M7 13l-5 5"/></svg>
+      Pinned link
+    </a>
+  </div></header>
+  <main class="wrap">
+    <section class="title">
+      <h1>Locked gate</h1>
+      <button id="first"></button>
+      <div class="views" role="group" aria-label="Camera view">
+        <button id="view2d">2D</button>
+        <button id="view3d">3D</button>
+      </div>
+    </section>
+    <section class="transport" aria-label="Timeline">
+      <div class="counter">
+        <button id="back" title="Previous tick (Left arrow)" aria-label="Previous tick">
+          <svg viewBox="0 0 20 20"><path d="m12 4-6 6 6 6"/></svg>
+        </button>
+        <label>Tick <input id="tick" type="number" min="0" value="0" aria-label="Tick number"></label>
+        <button id="forward" title="Next tick (Right arrow)" aria-label="Next tick">
+          <svg viewBox="0 0 20 20"><path d="m8 4 6 6-6 6"/></svg>
+        </button>
+      </div>
+      <div class="seek">
+        <input id="scrub" type="range" min="0" value="0" aria-label="Scrub both replays">
+        <div id="markers"></div>
+      </div>
+      <div class="jump">
+        <button id="prev" title="Previous event" aria-label="Previous event">
+          <svg viewBox="0 0 20 20"><path d="M4 4v12m12-12-8 6 8 6z"/></svg>
+        </button>
+        <button id="next" title="Next event" aria-label="Next event">
+          <svg viewBox="0 0 20 20"><path d="M16 4v12M4 4l8 6-8 6z"/></svg>
+        </button>
+      </div>
+    </section>
+    <section class="runs" aria-label="Comparison">
+      <article id="before"></article>
+      <article id="after"></article>
+    </section>
+    <footer>
+      <span id="availability"></span>
+      <span id="clock"></span>
+    </footer>
+  </main>
+  <template id="panel">
+    <div class="heading">
+      <span class="tag"></span>
+      <strong class="delay"></strong>
+      <a class="trace" title="Open this pinned JSON trace">Trace
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11"/></svg>
+      </a>
+    </div>
+    <div class="scene">
+      <canvas width="1280" height="720" aria-label="State diagram"></canvas>
+      <a class="native" target="_blank" rel="noopener" hidden><img alt="Native capture"></a>
+      <span class="ended" hidden></span>
+    </div>
+    <div class="caption"><span class="mode"></span><span class="build"></span></div>
+    <dl>
+      <div><dt>Input</dt><dd class="input"></dd></div>
+      <div><dt>Player</dt><dd class="position"></dd></div>
+      <div><dt>Key</dt><dd class="key"></dd></div>
+      <div><dt>Gate</dt><dd class="gate"></dd></div>
+    </dl>
+    <section class="log">
+      <h2>Events</h2>
+      <ol></ol>
+    </section>
+    <a class="button play" hidden>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3v14l12-7z" fill="currentColor"/></svg>
+      <span></span>
+    </a>
+  </template>
+  <script id="data" type="application/json">/* DATA */</script>
+  <script>/* SCRIPT */</script>
+</body>
+</html>

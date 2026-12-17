@@ -7,12 +7,15 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>mantis</ToolCommandName>
     <PackageId>Mantis.Cli.Local</PackageId>
-    <Version>0.1.0-dev.1</Version>
+    <Version>0.2.0-dev.1</Version>
     <Description>Run and compare headless Mantis simulations.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Mantis.Desktop/HostRequest.cs" Link="HostRequest.cs" />
+    <ProjectReference Include="../../benchmarks/Mantis.Benchmarks/Mantis.Benchmarks.csproj" />
+    <InternalsVisibleTo Include="Mantis.Tests" />
+    <EmbeddedResource Include="Review/Assets/*" LogicalName="%(Filename)%(Extension)" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
-    <EmbeddedResource Include="../../samples/Mantis.LockedGate/locked-gate.json" LogicalName="locked-gate.json" />
     <ProjectReference Include="../../samples/Mantis.LockedGate/Mantis.LockedGate.csproj" />
   </ItemGroup>
 </Project>

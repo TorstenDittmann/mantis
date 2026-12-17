@@ -1,0 +1,144 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Mantis.Cli;
+using Xunit;
+
+namespace Mantis.Tests;
+
+public sealed class AgentTests : IDisposable
+{
+    private readonly DirectoryInfo _workspace = Directory.CreateTempSubdirectory("mantis-agent-");
+    public void Dispose() => _workspace.Delete(recursive: true);
+
+    private const string Init = """
+        {"jsonrpc":"2.0","id":"client","method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}
+        """;
+
+    [Fact]
+    public void HandshakeAndDiscoveryKeepStdoutFramedAndIgnoreNotifications()
+    {
+        var responses = Exchange(Init, """
+            {"jsonrpc":"2.0","method":"notifications/initialized"}
+            {"jsonrpc":"2.0","id":0,"method":"ping"}
+            {"jsonrpc":"2.0","id":1,"method":"tools/list"}
+            """);
+        Assert.Equal(3, responses.Length);
+        Assert.Equal("client", responses[0]["id"]!.GetValue<string>());
+        Assert.Equal("2025-06-18", responses[0]["result"]!["protocolVersion"]!.GetValue<string>());
+        Assert.Empty(responses[1]["result"]!.AsObject());
+        var tools = responses[2]["result"]!["tools"]!.AsArray();
+        Assert.Equal(["benchmark", "capture", "compare", "export_web", "inspect", "review", "run"],
+            tools.Select(tool => tool!["name"]!.GetValue<string>()).Order());
+        Assert.All(tools, tool => Assert.False(tool!["inputSchema"]!["additionalProperties"]!.GetValue<bool>()));
+    }
+
+    [Fact]
+    public void MalformedRequestsDoNotStopTheServer()
+    {
+        var responses = Exchange("{", """
+            []
+            {"jsonrpc":"2.0","id":"\ud800","method":"ping"}
+            {"jsonrpc":"2.0","id":1.5,"method":"ping"}
+            {"jsonrpc":"2.0","id":0,"method":"tools/list"}
+            """, Init, """
+            {"jsonrpc":"2.0","id":2,"method":"bogus"}
+            {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"shell"}}
+            {"jsonrpc":"2.0","id":4,"method":"ping"}
+            """);
+        Assert.Equal([-32700, -32600, -32700, -32600, -32002, null, -32601, -32602, null],
+            responses.Select(result => result["error"]?["code"]?.GetValue<int>()));
+        Assert.Equal(4, responses[^1]["id"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public void UnmetExpectationReturnsAnInspectableTrace()
+    {
+        var failure = Call("run", new { delay = 30, expectComplete = true }, error: true);
+        var report = JsonNode.Parse(failure["content"]![0]!["text"]!.GetValue<string>())!;
+        string runId = report["runId"]!.GetValue<string>();
+        Assert.Contains("expected completion", report["diagnostics"]!.GetValue<string>());
+        var inspection = Call("inspect", new { runId, objectId = "gate", tick = 165 });
+        Assert.Equal("opening", inspection["lastRejection"]!["event"]!["reason"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void SavedRunsSurviveServerRestartAndSupportInspectionAndComparison()
+    {
+        var normal = Call("run", new { verify = true });
+        Assert.Equal(225, normal["tick"]!.GetValue<int>());
+        Assert.True(normal["verified"]!.GetValue<bool>());
+        Assert.Null(normal["frames"]);
+        string before = normal["runId"]!.GetValue<string>();
+        string after = Call("run", new { delay = 30 })["runId"]!.GetValue<string>();
+        Assert.NotEqual(before, after);
+        var inspection = Call("inspect", new { runId = after, objectId = "gate", tick = 165 });
+        Assert.Equal(165, inspection["tick"]!.GetValue<int>());
+        var comparison = Call("compare", new { before, after });
+        Assert.Equal(150, comparison["difference"]!["tick"]!.GetValue<int>());
+        Assert.Equal("opensAt", comparison["difference"]!["field"]!.GetValue<string>());
+        var review = Call("review", new { before, after, tick = 165, view = "3d" });
+        Assert.Equal("index.html?tick=165&view=3d", review["url"]!.GetValue<string>());
+        Assert.True(File.Exists(Path.Combine(review["directory"]!.GetValue<string>(), "index.html")));
+    }
+
+    [Fact]
+    public void SupportsWorkspaceReplayAndStoppingOnAnEvent()
+    {
+        File.WriteAllText(Path.Combine(_workspace.FullName, "moves.json"),
+            """[{"tick":5,"input":"south"},{"tick":7,"input":"north"}]""");
+        var data = Call("run", new { replay = "moves.json", stop = "key-collected", until = 10 });
+        Assert.Equal(5, data["tick"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public void InvalidArgumentsAndEscapingPathsAreToolErrors()
+    {
+        Call("run", new { save = "should-not-exist" }, error: true);
+        Call("run", new { until = "10" }, error: true);
+        Call("run", new { replay = "../outside.json" }, error: true);
+        Call("run", new { replay = Path.Combine(_workspace.FullName, "moves.json") }, error: true);
+        Call("review", new { before = "../file", after = "../file" }, error: true);
+        Call("capture", new { tick = 3 }, error: true);
+        Assert.False(File.Exists(Path.Combine(_workspace.FullName, "should-not-exist")));
+    }
+
+    [Fact]
+    public void ArtifactDirectoryCannotPointThroughASymlink()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var destination = _workspace.CreateSubdirectory("destination");
+        Directory.CreateSymbolicLink(Path.Combine(_workspace.FullName, "artifacts"), destination.FullName);
+        Call("run", new { }, error: true);
+        Assert.Empty(destination.EnumerateFileSystemInfos());
+    }
+
+    private JsonNode Call(string name, object arguments, bool error = false)
+    {
+        var call = JsonSerializer.Serialize(new
+        {
+            jsonrpc = "2.0",
+            id = 1,
+            method = "tools/call",
+            @params = new { name, arguments }
+        });
+        var response = Exchange(Init, call)[1];
+        Assert.Null(response["error"]);
+        var result = response["result"]!;
+        Assert.Equal(error, result["isError"]!.GetValue<bool>());
+        if (error) return result;
+        var content = result["structuredContent"]!;
+        Assert.True(JsonNode.DeepEquals(content, JsonNode.Parse(result["content"]![0]!["text"]!.GetValue<string>())));
+        return content;
+    }
+
+    private JsonNode[] Exchange(params string[] lines)
+    {
+        using var input = new StringReader(string.Join('\n', lines));
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        Assert.Equal(0, AgentServer.Serve(input, output, error, _workspace.FullName));
+        Assert.Empty(error.ToString());
+        return output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => JsonNode.Parse(line)!).ToArray();
+    }
+}

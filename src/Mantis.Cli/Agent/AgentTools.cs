@@ -1,0 +1,218 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Mantis.Cli;
+
+internal sealed class AgentTools(string workspace)
+{
+    private sealed record Field(string Type, string Description, bool Required = false, object[]? Choices = null)
+    {
+        public object Schema => Choices is null
+            ? new { type = Type, description = Description }
+            : new { type = Type, description = Description, @enum = Choices };
+
+        public bool Accepts(JsonNode? value)
+        {
+            if (value is not JsonValue item)
+                return false;
+            return Type switch
+            {
+                "string" => item.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text)
+                    && !text.StartsWith("--", StringComparison.Ordinal) && (Choices is null || Choices.Contains(text)),
+                "integer" => item.TryGetValue<int>(out int number) && (Choices is null || Choices.Contains(number)),
+                "boolean" => item.TryGetValue<bool>(out _),
+                _ => false
+            };
+        }
+    }
+
+    private sealed record Tool(string Description, Dictionary<string, Field> Fields);
+
+    private static readonly Field RunId = new("string", "Identifier from a previous run.", true);
+    private static readonly Field Tick = new("integer", "Simulation tick, including tick zero.");
+    private static readonly Field View = new("string", "Camera view.", Choices: ["2d", "3d"]);
+
+    private static readonly Dictionary<string, Tool> Tools = new()
+    {
+        ["run"] = new("Run the locked gate headlessly. Save a trace and return its runId and a compact summary.", new()
+        {
+            ["until"] = new("integer", "Last tick to simulate, 0 to 36000. Defaults to the last input."),
+            ["delay"] = new("integer", "Ticks until the gate opens after consuming the key."),
+            ["stop"] = new("string", "Stop on this event kind, for example gate-opened."),
+            ["replay"] = new("string", "Workspace-relative JSON input file. Defaults to the built-in inputs."),
+            ["verify"] = new("boolean", "Check every tick against a repeat run."),
+            ["expectComplete"] = new("boolean", "Fail if the player does not reach the exit.")
+        }),
+        ["inspect"] = new("Inspect a recorded object and its recent events at a specific tick.", new()
+        {
+            ["runId"] = RunId,
+            ["objectId"] = new("string", "Object to inspect.", true, ["player", "gate", "key", "exit", "wall"]),
+            ["tick"] = Tick with { Required = true }
+        }),
+        ["compare"] = new("Find the first changed input, state or ordered event in two saved runs.", new()
+        {
+            ["before"] = RunId,
+            ["after"] = RunId
+        }),
+        ["capture"] = new("Render a saved tick to PNG with the native host. Returns a captureId for review.", new()
+        {
+            ["runId"] = RunId,
+            ["tick"] = Tick with { Required = true },
+            ["view"] = View,
+            ["includeImage"] = new("boolean", "Also include the PNG as MCP image content.")
+        }),
+        ["review"] = new("Write a static comparison report, optionally including captures and a playable web build.", new()
+        {
+            ["before"] = RunId,
+            ["after"] = RunId,
+            ["tick"] = Tick,
+            ["view"] = View,
+            ["beforeCaptureId"] = new("string", "Matching captureId from the before run."),
+            ["afterCaptureId"] = new("string", "Matching captureId from the after run."),
+            ["webId"] = new("string", "Export identifier from export_web.")
+        }),
+        ["export_web"] = new("Build a standalone playable web bundle from the local checkout and return its webId.", new()),
+        ["benchmark"] = new("Run the quick headless tile collision benchmark in the checkout.", new()
+        {
+            ["actors"] = new("integer", "Moving actor count.", Choices: [100, 1000])
+        })
+    };
+
+    public static bool HasTool(string name) => Tools.ContainsKey(name);
+
+    public static IEnumerable<object> Descriptions => Tools.Select(t => new
+    {
+        name = t.Key,
+        description = t.Value.Description,
+        inputSchema = new
+        {
+            type = "object",
+            properties = t.Value.Fields.ToDictionary(p => p.Key, p => p.Value.Schema),
+            required = t.Value.Fields.Where(p => p.Value.Required).Select(p => p.Key),
+            additionalProperties = false
+        }
+    });
+
+    public (JsonObject Data, bool IsError) Call(string name, JsonObject args)
+    {
+        var fields = Tools[name].Fields;
+        foreach (var (key, value) in args)
+            if (!fields.TryGetValue(key, out var field) || !field.Accepts(value))
+                throw new ArgumentException($"Invalid argument '{key}' for {name}.");
+        foreach (var (key, field) in fields)
+            if (field.Required && !args.ContainsKey(key))
+                throw new ArgumentException($"Missing argument '{key}' for {name}.");
+
+        var command = new List<string> { name };
+        string id = Guid.NewGuid().ToString("N");
+        string? pending = null;
+        switch (name)
+        {
+            case "run":
+                pending = Artifact("runs", id, ".tmp");
+                command.AddRange(["--json", "--save", pending]);
+                Option("until");
+                Option("delay");
+                Option("stop");
+                if (args["replay"] is { } replay)
+                    command.AddRange(["--replay", ReplayFile(replay.ToString())]);
+                if (args["verify"]?.GetValue<bool>() == true) command.Add("--verify");
+                if (args["expectComplete"]?.GetValue<bool>() == true) command.Add("--expect-complete");
+                break;
+            case "inspect":
+                command.AddRange([Trace("runId"), args["objectId"]!.ToString()]);
+                Option("tick");
+                break;
+            case "compare":
+            case "review":
+                command.AddRange([Trace("before"), Trace("after")]);
+                if (name == "compare")
+                    break;
+                command.AddRange(["--out", CheckedPath("artifacts", "agent", "reviews", "locked-gate")]);
+                Option("tick");
+                Option("view");
+                if (args["beforeCaptureId"] is { } before)
+                    command.AddRange(["--before-png", Capture(before.ToString())]);
+                if (args["afterCaptureId"] is { } after)
+                    command.AddRange(["--after-png", Capture(after.ToString())]);
+                if (args["webId"] is { } web)
+                    command.AddRange(["--web", Artifact("web", web.ToString())]);
+                break;
+            case "capture":
+                command.AddRange(["--from", Trace("runId"), "--out", Capture(id)]);
+                Option("tick");
+                Option("view");
+                break;
+            case "export_web":
+                command = ["export", "web", "--out", Artifact("web", id)];
+                break;
+            case "benchmark":
+                Option("actors");
+                break;
+        }
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        int status = Command.Execute(command.ToArray(), output, error);
+        string diagnostics = error.ToString().Trim();
+        if (status == 2 || output.GetStringBuilder().Length == 0)
+            throw new ArgumentException(diagnostics.Length > 0 ? diagnostics : $"{name} failed.");
+        var data = JsonNode.Parse(output.ToString())!.AsObject();
+        if (pending is not null && data["runId"] is { } runId)
+            File.Move(pending, Artifact("runs", runId.ToString(), ".json"));
+        if (name == "capture" && status == 0) data["captureId"] = id;
+        if (name == "export_web" && status == 0) data["webId"] = id;
+        if (diagnostics.Length > 0) data["diagnostics"] = diagnostics;
+        return (data, status != 0 && name != "compare");
+
+        string Trace(string key) => Artifact("runs", args[key]!.ToString(), ".json");
+
+        void Option(string key)
+        {
+            if (args[key] is { } value)
+                command.AddRange(["--" + key, value.ToString()]);
+        }
+    }
+
+    public string CaptureImage(string id) => Convert.ToBase64String(File.ReadAllBytes(Capture(id)));
+
+    private string Capture(string id)
+    {
+        Artifact("captures", id, ".png.json");
+        return Artifact("captures", id, ".png");
+    }
+
+    private string Artifact(string group, string id, string suffix = "")
+    {
+        if (!Guid.TryParseExact(id, "N", out var parsed) || id != parsed.ToString("N"))
+            throw new ArgumentException($"Invalid identifier for {group}.");
+        string file = CheckedPath("artifacts", "agent", group, id + suffix);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        return file;
+    }
+
+    private string ReplayFile(string relative)
+    {
+        if (!relative.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || Path.IsPathRooted(relative))
+            throw new ArgumentException("Expected a workspace-relative JSON input file.");
+        string file = CheckedPath(relative.Split('/', '\\'));
+        if (new FileInfo(file).Length > 4 * 1024 * 1024)
+            throw new ArgumentException("Replay exceeds 4 MiB.");
+        return file;
+    }
+
+    private string CheckedPath(params string[] components)
+    {
+        string path = workspace;
+        foreach (string part in components)
+        {
+            if (part == ".") continue;
+            if (part is "" or ".." || part.Contains(':') || Path.IsPathRooted(part))
+                throw new ArgumentException("Paths must stay within the workspace.");
+            path = Path.Combine(path, part);
+            if (new FileInfo(path).LinkTarget is not null)
+                throw new ArgumentException("Symbolic links are not allowed in MCP paths.");
+        }
+        return path;
+    }
+}

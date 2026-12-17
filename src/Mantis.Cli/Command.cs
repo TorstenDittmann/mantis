@@ -11,12 +11,22 @@ public static class Command
     private const string Help = """
         Mantis · headless runner
           mantis run [locked-gate] [--until TICK] [--delay TICKS] [--replay FILE]
-                     [--verify] [--expect-complete] [--json | --trace]
+                     [--stop EVENT] [--save PATH] [--verify] [--expect-complete] [--json | --trace]
           mantis compare BEFORE.json AFTER.json
+          mantis inspect TRACE OBJECT --tick N
+          mantis play [locked-gate|breach] [--view 2d|3d] [--from TRACE]
+          mantis capture [locked-gate|breach] --out FILE.png [--tick N] [--view 2d|3d] [--from TRACE]
+          mantis benchmark [--actors 100|1000] [--full]
+          mantis benchmark locked-gate|breach|tiles [--frames N] [--scale 1..8] [--view 2d|3d]
+          mantis review BEFORE.json AFTER.json --out DIR [--tick N] [--view 2d|3d] [--web DIR]
+          mantis export web --out DIR
+          mantis mcp
 
         Replay the built-in inputs or a JSON array of {"tick":30,"input":"use"} entries.
         --until            Stop after this tick (0..36000). Defaults to the last input.
         --delay            Ticks between using the key and moving through the gate.
+        --stop             Stop after the first matching event, e.g. gate-opened.
+        --save             Write the complete trace to a new file.
         --verify           Repeat and check every input, state and ordered event.
         --expect-complete  Fail if the exit is not reached.
         --json             Print state and the 16 most recent events as JSON.
@@ -24,7 +34,7 @@ public static class Command
         compare            Print the first difference as JSON. Exit 1 if different.
         """;
 
-    private static readonly JsonSerializerOptions Json = new()
+    internal static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         Converters = { new EnumNameConverter<GateInput>(), new EnumNameConverter<GatePhase>(), new EnumNameConverter<KeyStatus>() },
@@ -53,13 +63,23 @@ public static class Command
                     return 0;
                 case ["run", .. var options]:
                     return Run(options, output, error);
+                case ["mcp"]:
+                    return AgentServer.Serve(Console.In, output, error);
+                case ["review", .. var review]:
+                    return ReviewPage.Execute(review, output);
+                case ["benchmark", .. var bench] when bench.Length == 0 || bench[0].StartsWith("--", StringComparison.Ordinal):
+                    return Mantis.Benchmarks.TileBenchmark.Execute(bench, output, error);
+                case ["capture" or "play" or "benchmark" or "export", ..]:
+                    return Hosts.Execute(args, output);
+                case ["inspect", var file, var id, "--tick", var tick]:
+                    return Inspector.Inspect(ReadRun(file), id, Number(tick, 0, Headless.MaxTick, "--tick"), output);
                 case ["compare", var before, var after]:
-                    return Compare(ReadTrace(before), ReadTrace(after), output);
+                    return Compare(ReadRun(before).Frames!, ReadRun(after).Frames!, output);
                 default:
-                    throw new ArgumentException("Expected 'run' or 'compare BEFORE.json AFTER.json'. See --help.");
+                    throw new ArgumentException("Invalid command or arguments. See --help.");
             }
         }
-        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {
             error.WriteLine($"mantis: {e.Message}");
             return 2;
@@ -70,7 +90,7 @@ public static class Command
     {
         int delay = GateGame.DefaultDelay;
         int? until = null;
-        string? path = null;
+        string? path = null, save = null, stop = null;
         bool json = false, trace = false, verify = false, expectComplete = false;
         var seen = new HashSet<string>();
         for (int i = args.FirstOrDefault() == Headless.Scenario ? 1 : 0; i < args.Length; i++)
@@ -81,6 +101,8 @@ public static class Command
 
             switch (option)
             {
+                case "--stop": stop = Next(); break;
+                case "--save": save = Next(); break;
                 case "--json": json = true; break;
                 case "--trace": trace = true; break;
                 case "--verify": verify = true; break;
@@ -100,10 +122,10 @@ public static class Command
 
         var replay = ReadReplay(path);
         int end = until ?? replay.LastTick;
-        var result = Headless.Run(replay, delay, end, trace || verify);
+        var result = Headless.Run(replay, delay, end, trace || verify || save is not null, stop);
         if (verify)
         {
-            var repeat = Headless.Run(replay, delay, end, record: true);
+            var repeat = Headless.Run(replay, delay, end, record: true, stop);
             if (Comparison.FirstDifference(result.Frames!, repeat.Frames!) is { } difference)
             {
                 output.WriteLine(JsonSerializer.Serialize(new { verified = false, difference }, Json));
@@ -111,10 +133,23 @@ public static class Command
             }
         }
 
+        result = result with { Verified = verify };
+        if (save is not null)
+        {
+            using var stream = new FileStream(save, FileMode.CreateNew, FileAccess.Write);
+            JsonSerializer.Serialize(stream, result, Json);
+        }
+
         if (json || trace)
-            output.WriteLine(JsonSerializer.Serialize(result with { Verified = verify, Frames = trace ? result.Frames : null }, Json));
+            output.WriteLine(JsonSerializer.Serialize(result with { Frames = trace ? result.Frames : null }, Json));
         else
             Print(result, verify, output);
+
+        if (stop is not null && !result.RecentEvents.Any(e => e.Tick == result.Tick && e.Event.Kind == stop))
+        {
+            error.WriteLine($"mantis: event '{stop}' did not occur by tick {result.Tick}.");
+            return 1;
+        }
 
         if (expectComplete && !result.State.Completed)
         {
@@ -128,11 +163,10 @@ public static class Command
         int.TryParse(value, out int n) && n >= min && n <= max
             ? n : throw new ArgumentException($"{option} expects an integer from {min} to {max}.");
 
-    private static Replay<GateInput> ReadReplay(string? path)
+    internal static Replay<GateInput> ReadReplay(string? path)
     {
-        using var stream = path is null
-            ? typeof(Command).Assembly.GetManifestResourceStream("locked-gate.json")!
-            : File.OpenRead(path);
+        if (path is null) return GateSession.Reference;
+        using var stream = File.OpenRead(path);
         var inputs = JsonSerializer.Deserialize<ScheduledInput<GateInput>[]>(stream, Json)
             ?? throw new JsonException("Expected a JSON array of inputs.");
         var replay = new Replay<GateInput>(inputs);
@@ -141,14 +175,14 @@ public static class Command
         return replay;
     }
 
-    private static Frame[] ReadTrace(string path)
+    internal static RunResult ReadRun(string path)
     {
         using var stream = File.OpenRead(path);
         var run = JsonSerializer.Deserialize<RunResult>(stream, Json);
         if (run is not
             {
                 Scenario: Headless.Scenario, TicksPerSecond: GateGame.TicksPerSecond,
-                Tick: >= 0 and <= Headless.MaxTick, Frames: { Length: > 0 } frames
+                Tick: >= 0 and <= Headless.MaxTick, Delay: >= 1 and <= 1_000_000, Frames: { Length: > 0 } frames
             }
             || frames.Length - 1 != run.Tick || frames[^1].State != run.State)
             throw new JsonException($"Expected a complete locked-gate --trace in '{path}'.");
@@ -156,7 +190,7 @@ public static class Command
         for (int i = 0; i < frames.Length; i++)
             if (frames[i].Tick != i)
                 throw new JsonException($"Missing or out-of-order tick {i} in '{path}'.");
-        return frames;
+        return run;
     }
 
     private static int Compare(Frame[] before, Frame[] after, TextWriter output)

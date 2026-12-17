@@ -1,0 +1,218 @@
+import { createRenderer } from './webgl.js';
+
+const $ = selector => document.querySelector(selector);
+const canvas = $('canvas'), notice = $('#notice'), seek = $('#seek');
+const url = new URL(location.href), params = url.searchParams;
+const inputs = ['none', 'north', 'east', 'south', 'west', 'use'];
+
+function fail(error) {
+    console.error(error);
+    $('.camera').hidden = $('footer').hidden = true;
+    notice.textContent = error.message;
+    notice.classList.add('error');
+    notice.hidden = false;
+}
+
+function number(name, fallback, min, max, integer = true) {
+    if (!params.has(name)) return fallback;
+    const n = Number(params.get(name));
+    if (!Number.isFinite(n) || n < min || n > max || (integer && !Number.isInteger(n)))
+        throw new Error(`Invalid ${name} in the preview link.`);
+    return n;
+}
+
+async function readTrace() {
+    if (!params.has('trace')) return null;
+
+    // Review exports pin traces beside the play directory by content hash.
+    const path = params.get('trace');
+    if (!/^\.\.\/[0-9a-f]{64}\.json$/.test(path))
+        throw new Error('Expected a local review trace.');
+    const response = await fetch(path, { mode: 'same-origin', redirect: 'error' });
+    if (!response.ok) throw new Error('The pinned replay is unavailable.');
+    return await response.text();
+}
+
+async function start() {
+    const [{ dotnet }, trace] = await Promise.all([import('./_framework/dotnet.js'), readTrace()]);
+    const runtime = await dotnet.create();
+    const stats = createRenderer(canvas, runtime);
+    const config = runtime.getConfig();
+    const { Mantis } = await runtime.getAssemblyExports(config.mainAssemblyName);
+    const game = Mantis.Web.Program;
+    const delay = number('delay', 0, 1, 1000000);
+    const last = game.Configure(delay, trace ?? '');
+    const anchor = number('tick', 0, 0, trace ? last : 36000);
+    const end = Math.max(last, anchor);
+    let is3D = params.get('view') !== '2d', yaw = number('yaw', 0, -10000, 10000, false);
+    let tick = game.Seek(anchor), completed = game.Completed();
+    let live = !trace && !params.has('tick'), playing = live, dirty = true;
+    let previous = 0, remainder = 0, drag = null;
+    const actions = [];
+    seek.max = end;
+
+    function update() {
+        dirty = true;
+        completed = game.Completed();
+        if (completed || (!live && tick === end)) playing = false;
+        document.body.classList.toggle('live', live);
+        canvas.classList.toggle('orbit', is3D);
+        $('#flat').setAttribute('aria-pressed', !is3D);
+        $('#depth').setAttribute('aria-pressed', is3D);
+        $('.camera').hidden = $('#orbit-hint').hidden = !is3D;
+        $('#check').textContent = trace && !live ? '✓ Matches trace' : '';
+        const text = playing ? 'Pause' : 'Play';
+        $('#play').title = text;
+        $('#play').setAttribute('aria-label', text);
+        $('#play use').setAttribute('href', playing ? '#bars' : '#triangle');
+        $('#switch span').textContent = live ? 'Watch replay' : 'Take control';
+        $('#switch use').setAttribute('href', live ? '#triangle' : '#controller');
+        $('#mode').textContent = completed ? 'Cleared' : live ? 'Live' : 'Replay';
+
+        params.set('view', is3D ? '3d' : '2d');
+        params.set('yaw', yaw.toFixed(4));
+        if (!live) params.set('tick', tick);
+        history.replaceState(null, '', url);
+    }
+
+    function rewind(target, asPlayer, resume) {
+        live = asPlayer;
+        playing = resume;
+        actions.length = 0;
+        tick = game.Seek(target);
+        previous = remainder = 0;
+        update();
+    }
+
+    function togglePlay() {
+        if (completed || (!live && tick === end)) return rewind(0, live, true);
+        playing = !playing;
+        previous = 0;
+        update();
+    }
+
+    function takeControl() {
+        if (completed) return rewind(0, true, true);
+        live = playing = true;
+        previous = 0;
+        update();
+    }
+
+    function act(input) {
+        if (completed) return;
+        if (!live || !playing) takeControl();
+        canvas.focus({ preventScroll: true });
+        if (actions.length < 12) actions.push(inputs.indexOf(input));
+    }
+
+    function changeView(value) {
+        is3D = value;
+        update();
+    }
+    function rotate(amount) {
+        if (!is3D) return;
+        yaw = (yaw + amount) % (2 * Math.PI);
+        update();
+    }
+
+    function frame(time) {
+        if (playing && previous) {
+            // Fixed 60 Hz gameplay, independent of display refresh rate.
+            remainder += Math.min(time - previous, 250) * .06;
+            let steps = Math.floor(remainder);
+            remainder -= steps;
+            if (!live) steps = Math.min(steps, end - tick);
+            if (steps > 0) {
+                while (actions.length && steps > 0) {
+                    tick = game.Advance(1, actions.shift());
+                    steps--;
+                }
+                if (steps) tick = game.Advance(steps, live ? 0 : -1);
+                if (game.Completed() || (!live && tick === end)) update();
+                dirty = true;
+            }
+        }
+        previous = time;
+        if (dirty) {
+            const scale = Math.min(2, devicePixelRatio, 2560 / canvas.clientWidth);
+            const w = Math.max(1, Math.round(canvas.clientWidth * scale));
+            const h = Math.max(1, Math.round(canvas.clientHeight * scale));
+            if (canvas.width !== w || canvas.height !== h) {
+                canvas.width = w;
+                canvas.height = h;
+            }
+            game.Draw(is3D, w / h, yaw);
+            $('#tick').textContent = 'Tick ' + tick;
+            if (!live) seek.value = tick;
+            dirty = false;
+        }
+        requestAnimationFrame(frame);
+    }
+
+    if (tick !== anchor) throw new Error(`Replay ended at tick ${tick}, before requested tick ${anchor}.`);
+    notice.hidden = true;
+    $('footer').hidden = false;
+    $('#play').onclick = togglePlay;
+    $('#restart').onclick = () => rewind(0, live && !trace, true);
+    $('#flat').onclick = () => changeView(false);
+    $('#depth').onclick = () => changeView(true);
+    $('#left').onclick = () => rotate(-Math.PI / 6);
+    $('#right').onclick = () => rotate(Math.PI / 6);
+    $('#switch').onclick = () => live ? rewind(0, false, true) : takeControl();
+    seek.oninput = () => rewind(Number(seek.value), false, false);
+    for (const button of document.querySelectorAll('[data-input]'))
+        button.onclick = () => act(button.dataset.input);
+
+    canvas.onpointerdown = e => {
+        canvas.focus();
+        if (!is3D) return;
+        drag = e.clientX;
+        canvas.setPointerCapture(e.pointerId);
+    };
+    canvas.onpointermove = e => {
+        if (drag === null) return;
+        yaw = (yaw + (e.clientX - drag) * .009) % (2 * Math.PI);
+        drag = e.clientX;
+        dirty = true;
+    };
+    canvas.onlostpointercapture = () => { drag = null; update(); };
+    canvas.onwebglcontextlost = e => {
+        e.preventDefault();
+        fail(new Error('Graphics context lost. Refresh to resume.'));
+    };
+
+    const movement = {
+        KeyW: 'north', KeyA: 'west', KeyS: 'south', KeyD: 'east', Space: 'use',
+        ArrowUp: 'north', ArrowLeft: 'west', ArrowDown: 'south', ArrowRight: 'east'
+    };
+    document.addEventListener('keydown', event => {
+        if (event.altKey || event.metaKey || event.ctrlKey) return;
+        const key = event.code;
+        if (event.target === seek && key.startsWith('Arrow')) return;
+        if (key === 'Space' && event.target.closest('button')) return;
+        if (key in movement) {
+            if (!event.repeat) act(movement[key]);
+        } else if (key === 'KeyP') togglePlay();
+        else if (key === 'KeyR') rewind(0, live && !trace, true);
+        else if (key === 'Digit2' || key === 'Digit3') changeView(key === 'Digit3');
+        else if (key === 'KeyV') changeView(!is3D);
+        else if (key === 'KeyQ' || key === 'KeyE') rotate(key === 'KeyQ' ? -Math.PI / 6 : Math.PI / 6);
+        else if (key === 'KeyF') $('#full').click();
+        else return;
+        event.preventDefault();
+    });
+
+    $('#full').hidden = !document.fullscreenEnabled;
+    $('#full').onclick = () => document.fullscreenElement ?
+        document.exitFullscreen() : document.documentElement.requestFullscreen();
+    new ResizeObserver(() => { dirty = true; }).observe(canvas);
+    document.addEventListener('visibilitychange', () => { previous = 0; });
+    update();
+    document.body.dataset.ready = 'true';
+    performance.mark('mantis-ready');
+    console.info('Mantis', { trace: params.get('trace'), runtime: config.mainAssemblyName, stats });
+    requestAnimationFrame(frame);
+}
+
+window.addEventListener('error', e => fail(e.error || new Error(e.message)));
+start().catch(fail);

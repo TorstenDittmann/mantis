@@ -1,0 +1,134 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Mantis.Cli;
+
+/// <summary>Development tools only. No sockets, process-global session, or game host dependency.</summary>
+internal static class AgentServer
+{
+    private const string CurrentVersion = "2025-11-25";
+
+    public static int Serve(TextReader input, TextWriter output, TextWriter error) =>
+        Serve(input, output, error, Directory.GetCurrentDirectory());
+
+    internal static int Serve(TextReader input, TextWriter output, TextWriter error, string workspace)
+    {
+        var tools = new AgentTools(workspace);
+        string? version = null;
+        while (input.ReadLine() is { } line)
+        {
+            try
+            {
+                Dispatch(JsonNode.Parse(line, documentOptions: new() { AllowDuplicateProperties = false }));
+            }
+            // Escaped strings are decoded lazily. An invalid surrogate can fail
+            // while reading a field after the document itself parsed.
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+            {
+                WriteError(null, -32700, "Parse error");
+            }
+        }
+        return 0;
+
+        void Dispatch(JsonNode? message)
+        {
+            if (message is not JsonObject request ||
+                Text(request["jsonrpc"]) != "2.0" || Text(request["method"]) is not string method)
+            {
+                WriteError(null, -32600, "Invalid Request");
+                return;
+            }
+            // Notifications (including notifications/initialized) never get a reply.
+            if (!request.TryGetPropertyValue("id", out var id))
+                return;
+            if (id is not JsonValue value || (Text(value) is null && !value.TryGetValue<long>(out _)))
+            {
+                WriteError(null, -32600, "Expected a string or integer request ID");
+                return;
+            }
+            if (request["params"] is not (null or JsonObject))
+            {
+                WriteError(id, -32602, "Expected an object for params");
+                return;
+            }
+
+            var parameters = request["params"] as JsonObject;
+            switch (method)
+            {
+                case "ping":
+                    Reply(id, new { });
+                    break;
+                case "initialize":
+                    if (Text(parameters?["protocolVersion"]) is not string requested)
+                    {
+                        WriteError(id, -32602, "Missing protocolVersion");
+                        break;
+                    }
+                    version = requested is "2024-11-05" or "2025-03-26" or "2025-06-18"
+                        ? requested : CurrentVersion;
+                    Reply(id, new
+                    {
+                        protocolVersion = version,
+                        capabilities = new { tools = new { } },
+                        serverInfo = new { name = "mantis", version = typeof(AgentServer).Assembly.GetName().Version!.ToString() }
+                    });
+                    break;
+                case "tools/list" or "tools/call" when version is null:
+                    WriteError(id, -32002, "Initialize Mantis first");
+                    break;
+                case "tools/list":
+                    Reply(id, new { tools = AgentTools.Descriptions });
+                    break;
+                case "tools/call":
+                    if (Text(parameters?["name"]) is not string name || !AgentTools.HasTool(name)
+                        || parameters!["arguments"] is not (null or JsonObject))
+                    {
+                        WriteError(id, -32602, "Expected a known tool name and object arguments");
+                        break;
+                    }
+                    try
+                    {
+                        var args = parameters["arguments"] as JsonObject ?? [];
+                        var (data, isError) = tools.Call(name, args);
+                        var content = new List<object> { new { type = "text", text = data.ToJsonString() } };
+                        if (!isError && name == "capture" && args["includeImage"]?.GetValue<bool>() == true)
+                        {
+                            string png = tools.CaptureImage(data["captureId"]!.GetValue<string>());
+                            content.Add(new { type = "image", mimeType = "image/png", data = png });
+                        }
+                        if (version is "2024-11-05" or "2025-03-26" || isError)
+                            Reply(id, new { content, isError });
+                        else
+                            Reply(id, new { content, isError, structuredContent = data });
+                    }
+                    catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException
+                        or JsonException or InvalidOperationException)
+                    {
+                        Reply(id, new { content = new[] { new { type = "text", text = ex.Message } }, isError = true });
+                    }
+                    catch (Exception ex)
+                    {
+                        error.WriteLine($"Mantis tool {name} failed: {ex}");
+                        WriteError(id, -32603, "Internal error");
+                    }
+                    break;
+                default:
+                    WriteError(id, -32601, "Method not found");
+                    break;
+            }
+        }
+        static string? Text(JsonNode? node) =>
+            node?.GetValueKind() == JsonValueKind.String ? node.GetValue<string>() : null;
+
+        void Reply(JsonNode id, object result) => Send(new { jsonrpc = "2.0", id, result });
+
+        void WriteError(JsonNode? id, int code, string message) =>
+            Send(new { jsonrpc = "2.0", id, error = new { code, message } });
+
+        void Send(object packet)
+        {
+            output.WriteLine(JsonSerializer.Serialize(packet));
+            output.Flush();
+        }
+    }
+}
