@@ -7,7 +7,7 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>mantis</ToolCommandName>
     <PackageId>Mantis.Cli.Local</PackageId>
-    <Version>0.4.0-dev.18</Version>
+    <Version>0.4.0-dev.19</Version>
     <SdkFolder>tools/$(TargetFramework)/any/sdk</SdkFolder>
     <Description>Create, run, review and export Mantis games.</Description>
   </PropertyGroup>
@@ -23,6 +23,7 @@
   <!-- Ship the project runtime and host templates without a source checkout,
        examples, tests, build directories or any user's games. -->
   <ItemGroup>
+    <None Include="../../tools/mantis_blender.py;../../tools/mantis_reimport.py" Pack="true" PackagePath="$(SdkFolder)/tools/" />
     <None Include="../../LICENSE;../../Directory.Build.props" Pack="true" PackagePath="$(SdkFolder)/" />
     <None Include="../../src/Mantis.Core/*.cs;../../src/Mantis.Core/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Core/" />
     <None Include="../../src/Mantis.Game/*.cs;../../src/Mantis.Game/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Game/" />
