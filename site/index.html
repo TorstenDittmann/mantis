@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mantis · A C# game engine for developers and coding agents</title>
+<meta name="description" content="Mantis is an open-source C# game engine. Run a game on a CPU, inspect any tick, compare two runs and turn the result into a playable browser review. No editor required.">
+<meta property="og:title" content="Mantis game engine">
+<meta property="og:description" content="Run a game on a CPU, inspect any tick and ship a playable browser review. Built for developers and coding agents.">
+<meta property="og:image" content="images/crossing.webp">
+<meta name="theme-color" content="#0c0d0b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 5 9v14l11 6 11-6V9z' fill='%23c4e85a'/%3E%3Cpath d='M16 9v14M10 12l6 4 6-4' stroke='%230c0d0b' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top" aria-label="Mantis home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 5 9v14l11 6 11-6V9z" fill="currentColor"/><path d="M16 9v14M10 12l6 4 6-4" stroke="#0c0d0b" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>
+      Mantis
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#workflow">Workflow</a>
+      <a href="#agents">Agents</a>
+      <a href="#showcase">Showcase</a>
+      <a href="#features">Engine</a>
+      <a href="#start">Get started</a>
+    </nav>
+    <a class="btn btn-ghost btn-sm" href="https://github.com/TorstenDittmann/mantis">GitHub</a>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="dot"></span>0.4.0-beta.1 developer beta</p>
+        <h1>The game engine you can debug at tick&nbsp;785.</h1>
+        <p class="lede">Mantis is an open-source C# engine for developers and coding agents. Run a game on a CPU, inspect any tick, compare two runs and turn the result into a playable browser review. No editor or launcher required.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#start">Try the beta</a>
+          <a class="btn btn-ghost" href="https://brilliant-fire-b35b.yeet.page/">Watch The Crossing</a>
+        </div>
+        <ul class="hosts" aria-label="Runs on">
+          <li><strong>Headless</strong><span>CPU only, 60 Hz</span></li>
+          <li><strong>SDL3</strong><span>Vulkan · Metal</span></li>
+          <li><strong>WebGL 2</strong><span>WebAssembly</span></li>
+        </ul>
+      </div>
+
+      <figure class="hero-viewer" data-viewer>
+        <div class="viewer-frame">
+          <img src="images/crossing.webp" width="1280" height="720" alt="The Crossing: a courier crosses a stone bridge toward a crumbling barricade, rendered by Mantis">
+          <div class="viewer-hud">
+            <span class="hud-chip">the-crossing</span>
+            <span class="hud-chip mono" data-tick-label>tick 0450</span>
+          </div>
+        </div>
+        <div class="scrubber" role="group" aria-label="Open The Crossing at a fixed tick">
+          <div class="scrub-track"><div class="scrub-fill" data-fill></div></div>
+          <div class="scrub-marks">
+            <a href="https://brilliant-fire-b35b.yeet.page/?tick=0" data-tick="0" style="--x:0%">0<small>start</small></a>
+            <a href="https://brilliant-fire-b35b.yeet.page/?tick=450" data-tick="450" style="--x:23.4%" class="is-active">450<small>vault</small></a>
+            <a href="https://brilliant-fire-b35b.yeet.page/?tick=785" data-tick="785" style="--x:40.9%">785<small>wall impact</small></a>
+            <a href="https://brilliant-fire-b35b.yeet.page/?tick=1919" data-tick="1919" style="--x:100%">1919<small>end</small></a>
+          </div>
+        </div>
+        <figcaption>Every marker opens the live WebGL build at that exact tick. The same simulation runs headlessly and natively.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- Proof strip -->
+  <section class="strip" aria-label="Highlights">
+    <div class="wrap strip-grid">
+      <div><b>One simulation</b><span>The same C# tick code drives the CPU, SDL3 and WebGL 2 hosts.</span></div>
+      <div><b>Deterministic replays</b><span>Seeded state, explicit inputs and ordered events, checked every run.</span></div>
+      <div><b>No GPU needed</b><span>Run, inspect, compare and review on a CPU-only machine.</span></div>
+      <div><b>MCP built in</b><span><code>mantis mcp</code> gives coding agents the whole loop.</span></div>
+    </div>
+  </section>
+
+  <!-- Workflow -->
+  <section id="workflow" class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">The replay workflow</p>
+        <h2>Find the exact tick where a change matters.</h2>
+        <p>Record a run, change one number and record again. Mantis points at the first state field that differs, then builds a review you can open in a browser and take control of.</p>
+      </div>
+
+      <div class="workflow">
+        <ol class="steps" role="tablist" aria-label="Workflow steps">
+          <li><button role="tab" aria-selected="true" aria-controls="step-run" id="tab-run" data-step="run"><span class="step-n">01</span><span class="step-t">Run</span><span class="step-d">Record a verified replay without a display.</span></button></li>
+          <li><button role="tab" aria-selected="false" aria-controls="step-inspect" id="tab-inspect" data-step="inspect" tabindex="-1"><span class="step-n">02</span><span class="step-t">Inspect</span><span class="step-d">Read any object at any tick.</span></button></li>
+          <li><button role="tab" aria-selected="false" aria-controls="step-compare" id="tab-compare" data-step="compare" tabindex="-1"><span class="step-n">03</span><span class="step-t">Compare</span><span class="step-d">Locate the first difference between two runs.</span></button></li>
+          <li><button role="tab" aria-selected="false" aria-controls="step-review" id="tab-review" data-step="review" tabindex="-1"><span class="step-n">04</span><span class="step-t">Review</span><span class="step-d">Ship a playable, pinned browser comparison.</span></button></li>
+        </ol>
+
+        <div class="terminal">
+          <div class="term-bar"><span></span><span></span><span></span><em>~/mantis</em></div>
+<pre role="tabpanel" id="step-run" aria-labelledby="tab-run"><code><span class="p">$</span> mantis run --save before.json --verify --expect-complete
+<span class="c"># verified twice, reaches the exit at tick 225</span>
+<span class="p">$</span> mantis run --save after.json --delay 30
+<span class="c"># same inputs, slower gate: one step short of the exit</span></code></pre>
+<pre role="tabpanel" id="step-inspect" aria-labelledby="tab-inspect" hidden><code><span class="p">$</span> mantis inspect after.json gate --tick 165
+<span class="c"># the gate's state, opening tick and the rejected move</span>
+<span class="p">$</span> mantis inspect after.json player --tick 165
+<span class="c"># the player, blocked one tile short of the crossing</span></code></pre>
+<pre role="tabpanel" id="step-compare" aria-labelledby="tab-compare" hidden><code><span class="p">$</span> mantis compare before.json after.json
+<span class="o">{"equal":false,"difference":{"tick":150,"objectId":"gate",
+ "field":"opensAt","expected":165,"actual":180}}</span>
+<span class="c"># exit 1: the schedule changes at 150, the player feels it at 165</span></code></pre>
+<pre role="tabpanel" id="step-review" aria-labelledby="tab-review" hidden><code><span class="p">$</span> mantis capture --from after.json --tick 165 --out after.png
+<span class="p">$</span> mantis export web --out artifacts/game
+<span class="p">$</span> mantis review before.json after.json --tick 165 \
+    --web artifacts/game --out artifacts/review
+<span class="c"># open index.html?tick=165 and press "Play after"</span></code></pre>
+        </div>
+      </div>
+
+      <figure class="review-shot">
+        <img src="images/review.webp" width="1200" height="818" loading="lazy" alt="A pinned Mantis review comparing two runs of The Locked Gate at tick 165">
+        <figcaption>A pinned review verifies every recorded state against the current build before it lets you play.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- Agents -->
+  <section id="agents" class="section section-alt">
+    <div class="wrap agents-grid">
+      <div>
+        <p class="eyebrow">Built for coding agents</p>
+        <h2>Your agent edits the code. Mantis shows it what changed.</h2>
+        <p>Start <code>mantis mcp --project ./Tidepool</code> and connect any MCP client over stdio. The server builds and runs the game, steps through recordings, captures frames, audits geometry and exports reviews. It listens on no network ports.</p>
+        <p>Every new project ships an <code>AGENTS.md</code> that walks an agent through changing gameplay, comparing recordings and exporting a WebGL review.</p>
+        <ul class="tools" aria-label="MCP tools">
+          <li>check</li><li>run</li><li>inspect</li><li>step</li><li>compare</li><li>capture</li><li>sequence</li><li>review</li><li>export_web</li><li>audit</li><li>profile</li><li>prepare</li><li>benchmark</li>
+        </ul>
+      </div>
+      <div class="agent-card">
+        <div class="agent-msg user">
+          <span class="who">You</span>
+          <p>Read AGENTS.md in Tidepool. Run with seed 17 and verification enabled. Change RescueRange from 1 to 2, run again and explain the first difference. Export a browser review for tick 15.</p>
+        </div>
+        <div class="agent-calls" aria-label="Tool calls">
+          <span>check</span><span>run seed=17</span><span>inspect duck-1 @15</span><span>run</span><span>compare</span><span>export_web</span><span>review</span>
+        </div>
+        <div class="agent-msg bot">
+          <span class="who">Agent</span>
+          <p>Both runs finish at tick 210. The first difference is at tick 15: the larger <code>RescueRange</code> adds one more rescue. The pinned review is ready at <code>artifacts/review/index.html?tick=15</code>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Showcase -->
+  <section id="showcase" class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">Showcase</p>
+        <h2>Open any sample at any tick.</h2>
+        <p>Each sample is an independent C# project with a headless replay, a native build and a static browser export. Click through to the live WebGL build.</p>
+      </div>
+
+      <div class="gallery">
+        <article class="card card-wide">
+          <a class="card-media" href="https://knowledgeable-tree-2897.yeet.page/"><img src="images/outpost.webp" width="1280" height="720" loading="lazy" alt="Outpost: a mountain rescue station with a medical case"></a>
+          <div class="card-body">
+            <h3>Outpost <span class="tag">playable</span></h3>
+            <p>A first-person rescue at a mountain station. Open the shutter, cut through editable voxel ice and jump the barrier to the helipad.</p>
+            <p class="links"><a href="https://knowledgeable-tree-2897.yeet.page/">Play</a><a href="https://knowledgeable-tree-2897.yeet.page/?replay=1">Watch the route</a><a href="https://knowledgeable-tree-2897.yeet.page/?tick=60">Take over at tick 60</a></p>
+          </div>
+        </article>
+        <article class="card">
+          <a class="card-media" href="https://clever-wave-3434.yeet.page/"><img src="images/threshold.webp" width="1280" height="720" loading="lazy" alt="Threshold: a blue oak door under a stone arch with flowering vines"></a>
+          <div class="card-body">
+            <h3>Threshold</h3>
+            <p>A textured glTF scene from Blender that keeps every material assignment.</p>
+            <p class="links"><a href="https://clever-wave-3434.yeet.page/">Watch</a><a href="https://clever-wave-3434.yeet.page/?tick=800">Moving hinge</a></p>
+          </div>
+        </article>
+        <article class="card">
+          <a class="card-media" href="https://quick-cat-48e8.yeet.page/"><img src="images/pelagic.webp" width="1280" height="720" loading="lazy" alt="Pelagic: an animated manta ray swimming above a coral garden"></a>
+          <div class="card-body">
+            <h3>Pelagic</h3>
+            <p>A 14-joint manta blends two animation clips on the CPU in one 24-second shot.</p>
+            <p class="links"><a href="https://quick-cat-48e8.yeet.page/">Watch</a><a href="https://quick-cat-48e8.yeet.page/?tick=120">Downstroke</a></p>
+          </div>
+        </article>
+        <article class="card">
+          <a class="card-media" href="https://stupid-cloud-0bf1.yeet.page/"><img src="images/clerestory.webp" width="1280" height="720" loading="lazy" alt="Clerestory: a stained-glass rose window above an illuminated manuscript"></a>
+          <div class="card-body">
+            <h3>Clerestory</h3>
+            <p>An HDR world pass keeps the bright panes in color as exposure drops two stops.</p>
+            <p class="links"><a href="https://stupid-cloud-0bf1.yeet.page/">Watch</a><a href="https://stupid-cloud-0bf1.yeet.page/?tick=480&amp;quality=review&amp;profile=1">Profile a frame</a></p>
+          </div>
+        </article>
+        <article class="card">
+          <a class="card-media" href="https://fresh-star-6209.yeet.page/"><img src="images/lamplighter.webp" width="1280" height="720" loading="lazy" alt="Lamplighter: a brass lantern casting a moving shadow across a courtyard"></a>
+          <div class="card-body">
+            <h3>Lamplighter</h3>
+            <p>A swinging point light throws the railing's shadow across the paving.</p>
+            <p class="links"><a href="https://fresh-star-6209.yeet.page/?tick=240">Amber</a><a href="https://fresh-star-6209.yeet.page/?tick=720">Moonlight</a></p>
+          </div>
+        </article>
+        <article class="card">
+          <a class="card-media" href="https://brilliant-wind-c995.yeet.page/"><img src="images/glasshouse.webp" width="1280" height="720" loading="lazy" alt="Glasshouse: sunlight through iron arches in a botanical conservatory"></a>
+          <div class="card-body">
+            <h3>Glasshouse</h3>
+            <p>A render graph draws shadows, solids and translucent glass in five inspectable stages.</p>
+            <p class="links"><a href="https://brilliant-wind-c995.yeet.page/">Watch</a><a href="https://brilliant-wind-c995.yeet.page/?tick=480&amp;quality=review&amp;profile=1">Inspect a frame</a></p>
+          </div>
+        </article>
+        <article class="card">
+          <a class="card-media" href="https://bright-storm-726c.yeet.page/"><img src="images/ornithopter.webp" width="1280" height="720" loading="lazy" alt="Ornithopter: an articulated brass dragonfly with turquoise wings"></a>
+          <div class="card-body">
+            <h3>Ornithopter</h3>
+            <p>Studio environment lighting rotates across brass and enamel in a 16-second loop.</p>
+            <p class="links"><a href="https://bright-storm-726c.yeet.page/">Watch</a><a href="https://bright-storm-726c.yeet.page/?tick=480">Half a turn</a></p>
+          </div>
+        </article>
+        <article class="card card-wide card-flip">
+          <a class="card-media" href="https://cool-dog-128c.yeet.page/?view=2d"><img src="images/starfall.webp" width="1280" height="720" loading="lazy" alt="Starfall: an arcade shooter's second wave of drones"></a>
+          <div class="card-body">
+            <h3>Starfall <span class="tag">playable</span></h3>
+            <p>An arcade shooter with two waves, power-ups and a boss. Switch between 2D and 3D mid-run.</p>
+            <p class="links"><a href="https://cool-dog-128c.yeet.page/?view=2d">Play</a><a href="https://cool-dog-128c.yeet.page/?tick=1290&amp;view=3d">Victory frame</a></p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section id="features" class="section section-alt">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">Inside the engine</p>
+        <h2>Everything a game needs, testable without a screen.</h2>
+      </div>
+      <div class="features">
+        <div class="feature"><h3>Render graph</h3><p>Shadows, solids, translucency, tint and overlay as ordered stages you can list on a CPU.</p></div>
+        <div class="feature"><h3>PBR and HDR</h3><p>Metallic-roughness maps, environment lighting, local lights with shadows and exposure in stops.</p></div>
+        <div class="feature"><h3>glTF and Sculta-Pipe</h3><p>Import Blender scenes, or have an agent write a text model with named parts and pivots.</p></div>
+        <div class="feature"><h3>Skeletal animation</h3><p>Rigged GLB models and clip blending on the CPU, identical across every host.</p></div>
+        <div class="feature"><h3>Voxels and physics</h3><p>Editable voxel worlds, swept collisions, character movement, platforms, steps and ramps.</p></div>
+        <div class="feature"><h3>Multiplayer</h3><p>A headless authority with predicted clients and optional mutual TLS, testable on loopback.</p></div>
+        <div class="feature"><h3>Audio and HUD</h3><p>Spatial audio, HUD drawing and remappable controls that never change a replay.</p></div>
+        <div class="feature"><h3>Saves and seeking</h3><p>Versioned saves and checkpointed seeking through an hour of simulation.</p></div>
+        <div class="feature"><h3>Profiling and audits</h3><p>Per-pass draw and triangle counts, CPU and GPU timings, and a subpixel geometry audit.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Get started -->
+  <section id="start" class="section">
+    <div class="wrap start-grid">
+      <div>
+        <p class="eyebrow">Get started</p>
+        <h2>Make your first game in five commands.</h2>
+        <p>Install the <a href="https://dotnet.microsoft.com/download/dotnet/10.0">.NET 10 SDK</a>, extract the beta kit and check its SHA-256. Then create a project and run its verified replay. The CPU path needs no display, GPU, SDL or browser.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/TorstenDittmann/mantis/blob/main/docs/beta-start.md">Install 0.4.0-beta.1</a>
+          <a class="btn btn-ghost" href="https://github.com/TorstenDittmann/mantis/blob/main/docs/projects.md">Read the project guide</a>
+        </div>
+        <p class="fine"><a href="https://github.com/TorstenDittmann/mantis/blob/main/docs/beta-record.md">Tested build and SHA-256</a> · <a href="https://github.com/TorstenDittmann/mantis/blob/main/docs/beta-compatibility.md">Compatibility and rollback</a> · <a href="https://github.com/TorstenDittmann/mantis/blob/main/docs/beta-feedback.md">Report a problem</a></p>
+      </div>
+      <div class="terminal">
+        <div class="term-bar"><span></span><span></span><span></span><em>beta kit</em><button class="copy" type="button" data-copy="start-code">Copy</button></div>
+<pre><code id="start-code"><span class="p">$</span> dotnet tool install Mantis.Cli.Local --tool-path ./tools \
+    --source ./packages --version 0.4.0-beta.1
+<span class="p">$</span> ./tools/mantis doctor --json
+<span class="p">$</span> ./tools/mantis new Tidepool
+<span class="p">$</span> ./tools/mantis run --project Tidepool --verify --save first.json
+<span class="p">$</span> ./tools/mantis mcp --project Tidepool</code></pre>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 5 9v14l11 6 11-6V9z" fill="currentColor"/><path d="M16 9v14M10 12l6 4 6-4" stroke="#0c0d0b" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>
+      Mantis
+    </div>
+    <p>MIT licensed. Samples' third-party assets keep their own licenses.</p>
+    <nav aria-label="Footer">
+      <a href="https://github.com/TorstenDittmann/mantis">GitHub</a>
+      <a href="https://github.com/TorstenDittmann/mantis/blob/main/docs/roadmap.md">Roadmap</a>
+      <a href="https://github.com/TorstenDittmann/mantis/blob/main/docs/agents.md">MCP guide</a>
+      <a href="https://github.com/TorstenDittmann/mantis/blob/main/LICENSE">License</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="main.js" defer></script>
+</body>
+</html>
