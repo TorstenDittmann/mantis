@@ -22,6 +22,9 @@ public static class Command
           mantis check --project DIR
           mantis audit --project DIR [--from TRACE | --seed N] [--tick N] [--view 2d|3d]
                        [--width N] [--height N] [--no-build]
+          mantis pick --project DIR [--from TRACE | --seed N] [--tick N] [--view 2d|3d] [--yaw R]
+                      [--width N] [--height N] [--bookmark NAME] (--x X --y Y | --map FILE) [--no-build]
+          mantis bookmark --project DIR [NAME --tick N [--view 2d|3d] [--yaw R] [--width N --height N] | NAME --delete]
           mantis run --project DIR [--seed N] [--until TICK] [--stop EVENT] [--replay FILE]
                      [--verify] [--save PATH | --segments DIR] [--expect-complete] [--expect OBJECT.FIELD=JSON]
                      [--json | --trace] [--no-build]
@@ -40,6 +43,7 @@ public static class Command
           mantis benchmark [--actors 100|1000] [--full] [--baseline FILE]
           mantis benchmark locked-gate|breach|tiles [--frames N] [--scale 1..8] [--view 2d|3d]
           mantis review BEFORE.json AFTER.json --out DIR [--tick N] [--view 2d|3d] [--web DIR]
+                        [--before-pick FILE --after-pick FILE] [--project DIR]
           mantis export web --out DIR
           mantis export desktop --project DIR --out DIR
           mantis mcp [--project DIR]
@@ -61,6 +65,10 @@ public static class Command
         --save             Write the complete trace to a new file.
         --verify           Repeat and check every input, state and ordered event.
         audit              Inspect geometry and textures without a GPU. Invalid or incomplete scans return 1.
+        pick               Report the object, source asset, material and visibility at a pixel without a GPU.
+                           --map writes every pixel for review --before-pick and --after-pick.
+        bookmark           List, save or delete named cameras in the project's cameras.json.
+        --bookmark NAME    Use a saved camera with pick, audit or capture.
         prepare            Pack assets for universal (default), web or desktop. --check returns 1 for stale outputs.
         --expect-complete  Fail if the exit is not reached.
         --json             Print state and the 16 most recent events as JSON.

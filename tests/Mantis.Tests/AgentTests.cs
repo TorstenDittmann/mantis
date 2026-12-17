@@ -48,8 +48,18 @@ public sealed class AgentTests : IDisposable
         Assert.Empty(schemas["check"]!.AsObject());
         Assert.Empty(schemas["doctor"]!.AsObject());
         Call("doctor", new { project = "other" }, error: true, project: true);
-        Assert.Equal(["height", "noBuild", "runId", "seed", "tick", "view", "width"],
+        Assert.Equal(["bookmark", "height", "noBuild", "runId", "seed", "tick", "view", "width"],
             schemas["audit"]!.AsObject().Select(p => p.Key).Order());
+        Assert.Equal(["bookmark", "height", "map", "noBuild", "runId", "seed", "tick", "view", "width", "x", "y", "yaw"],
+            schemas["pick"]!.AsObject().Select(p => p.Key).Order());
+        Assert.Equal("number", schemas["pick"]["yaw"]!["type"]!.GetValue<string>());
+        Assert.Equal(["delete", "height", "name", "tick", "view", "width", "yaw"],
+            schemas["bookmark"]!.AsObject().Select(p => p.Key).Order());
+        Assert.NotNull(schemas["review"]["beforePickId"]);
+        Call("pick", new { x = 1, y = 1, map = true }, error: true, project: true);
+        Call("pick", new { yaw = "left" }, error: true, project: true);
+        Call("review", new { before = "a", after = "b", beforePickId = "../x" }, error: true, project: true);
+        Call("bookmark", new { tick = 3 }, error: true, project: true);
         Call("audit", new { view = "ortho" }, error: true, project: true);
         Call("audit", new { from = "/tmp/trace" }, error: true, project: true);
         Assert.Equal("integer", schemas["sequence"]["stride"]!["type"]!.GetValue<string>());

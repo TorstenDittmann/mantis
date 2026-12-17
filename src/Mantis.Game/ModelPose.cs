@@ -90,6 +90,25 @@ public sealed class ModelPose
         foreach (int index in _order) SetLocal(index, _model.Nodes[index].Local);
     }
 
+    /// <summary>
+    /// Report a node and its descendants under one object ID when picked, such as a key of Game.State.
+    /// Draws default to their node names. Pass null to restore them.
+    /// </summary>
+    public void Label(int index, string? objectId)
+    {
+        ValidateNode(index);
+        if (objectId != null) ArgumentException.ThrowIfNullOrWhiteSpace(objectId);
+        Visit(index);
+
+        void Visit(int node)
+        {
+            for (int j = 0; j < _batches.Length; j++)
+                if (_model.Primitives[j].NodeIndex == node)
+                    _batches[j] = _batches[j] with { Id = objectId ?? _model.Nodes[node].Name };
+            foreach (int child in _model.Nodes[node].Children) Visit(child);
+        }
+    }
+
     /// <summary>Append live batches in authored order. Reuse the scene list to avoid capacity growth.</summary>
     public void AppendTo(Scene scene)
     {
@@ -135,7 +154,7 @@ public sealed class ModelPose
             draw.Buffer[0] = new Instance(world, Vector4.One);
             if (draw.Bound) continue;
             for (int j = draw.First; j < _batches.Length && _model.Primitives[j].NodeIndex == index; j++)
-                _batches[j] = draw.Buffer.Bind(_batches[j].Mesh, _batches[j].Passes);
+                _batches[j] = draw.Buffer.Bind(_batches[j].Mesh, _batches[j].Passes) with { Id = _batches[j].Id };
             draw.Bound = true;
         }
         for (int i = 0; i < _editCount; i++) _dirty[_edits[i]] = false;
