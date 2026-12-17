@@ -44,6 +44,9 @@ public sealed class ModelScene
         return found >= 0 ? found : throw new KeyNotFoundException($"Unknown scene node '{name}'.");
     }
 
+    /// <summary>Create an independent pose for frequent placement or local transform changes.</summary>
+    public ModelPose CreatePose() => new(this, _order, _rest);
+
     /// <summary>Append the original pose using cached instance arrays, without per-frame allocation.</summary>
     public void AppendTo(Scene scene)
     {

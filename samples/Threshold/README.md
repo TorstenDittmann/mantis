@@ -29,6 +29,22 @@ The first four commands work on a CPU without SDL or a window. The last check ne
 - [courtyard.glb](Assets/courtyard.glb) contains ten nodes, six meshes, 13 unique primitives and eight materials. Three straps reference one mesh. The 17 submissions draw 19,623 triangles. The five 256 × 256 images include repeating wood on UV0 and a clamped linear roughness texture on UV1. The fanlight is double-sided blended glass.
 - The asset uses metres with +Y up and the front facing +Z. Closed bounds are (−1.750, 0, −0.318) to (1.750, 3.680, 0.252). The root sits on the floor at the wall center. The leaf clears the stone by 6 mm.
 
+## Measure an animation loop
+
+The [pose API](../../docs/gltf.md#reuse-a-pose-for-animation) updates only the world matrices affected by a local change. The ten moving material slots use five instance buffers. The fountain retains its particle arrays, precomputes static wave coefficients and skips updates when drawing the same simulation tick twice.
+
+```sh
+dotnet run -c Release --project benchmarks/Mantis.ThresholdBench -- --check
+```
+
+The [benchmark](../../benchmarks/Mantis.ThresholdBench/Program.cs) warms two loops, then measures 960 steps, draws and render graph validations on the CPU. The check requires zero managed bytes allocated on that thread during the measured loop. Asset loading, debug snapshots, serialization, GPU upload and presentation fall outside this interval. Timing values are informational on shared runners.
+
+For a visual comparison run the following in each checkout with the same SDL driver and quality settings. Select a fresh directory each time. Compare corresponding PNGs by hash. The sidecar also records the build and destination so it differs across runs.
+
+```sh
+mantis sequence --project samples/Threshold --tick 0 --until 960 --stride 80 --width 1280 --height 720 --out artifacts/threshold-frames
+```
+
 ## Rebuild and check the doorway
 
 The [Blender generator](Art/create_door.py) constructs the geometry and textures from scratch. It uses Blender's bundled Python and NumPy. Use Blender 4.3.2 with glTF I/O 4.3.47 for the byte comparison.

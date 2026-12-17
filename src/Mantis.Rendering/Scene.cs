@@ -58,10 +58,12 @@ public enum RenderPass
     Transparent = 8
 }
 
-/// <summary>Set a fresh array when changing instance data. Hosts cache immutable arrays by identity.</summary>
+/// <summary>Arrays are immutable by default. For frequent changes use DynamicInstances.Bind.</summary>
 public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
 {
     public RenderPass Passes { get; init; } = RenderPass.Both;
+    /// <summary>Zero for immutable arrays. Dynamic arrays share their revision across all batches.</summary>
+    public ulong InstanceRevision => DynamicInstances.RevisionOf(Instances);
 }
 
 /// <summary>Indirect illumination of PBR materials from a prepared radiance map. Rotation is in radians about Y.</summary>

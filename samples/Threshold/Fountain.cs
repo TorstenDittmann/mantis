@@ -106,7 +106,15 @@ internal sealed partial class Garden
 
     private const int Sectors = 80, Rings = 22, Spouts = 8;
     private Mesh _pool = null!, _bead = null!, _mote = null!;
-    private readonly Vector3[] _pollen = new Vector3[84];
+    private const int PollenCount = 84;
+    private readonly Vector3[] _pollen = new Vector3[PollenCount];
+    private readonly DynamicInstances _drops = new(Spouts * 12), _flecks = new(PollenCount);
+    private float _lastPhase = float.NaN;
+
+    // Positions on the fountain floor, angular directions and distance to each jet stay fixed.
+    private readonly record struct Wave(Vector3 Ground, Vector3 Radial, Vector3 Tangent, float Distance,
+        float Decay, float RadialPhase, float Offset, float CrossPhase, float LateralPhase);
+    private readonly Wave[] _waves = new Wave[(Rings + 1) * Sectors];
     private static Vector3 Jet(float a, float t) =>
         Well + Around(a) * (.451f + .419f * t) + Y * (1.203f + .34f * t - 1.176f * t * t);
 
@@ -162,7 +170,17 @@ internal sealed partial class Garden
             uint j = (k + 1) % Sectors == 0 ? k + 1 - Sectors : k + 1;
             indices.AddRange([k, k + Sectors, j, j, k + Sectors, j + Sectors]);
         }
-        _pool = new(new Vertex[(Rings + 1) * Sectors], indices.ToArray()) { Material = water };
+        for (int i = 0; i < _waves.Length; i++)
+        {
+            float a = Tau * (i % Sectors) / Sectors;
+            float r = .298f + .744f * (i / Sectors) / Rings;
+            float arc = (a % (Tau / Spouts) - PI / Spouts) * r;
+            float distance = Sqrt(arc * arc + (r - .87f) * (r - .87f));
+            var radial = Around(a);
+            _waves[i] = new(Well + r * radial, .317f * radial, .193f * Around(a + PI / 2),
+                distance * 65, Exp(-8 * distance), r * 61, Sin(a * Spouts), r * 23 + 17 * a, r * 22);
+        }
+        _pool = new(new Vertex[_waves.Length], indices.ToArray()) { Material = water };
         _scene.Batches.Add(new(_pool, Unit) { Passes = RenderPass.Color });
         var sphere = Lathe(6, (0, -1), (.883f, -.427f), (1, .197f), (.697f, .822f), (0, 1));
         _bead = new(sphere.Vertices, sphere.Indices) { Material = new(Vector4.One, .32f, .16f, new(.58f, .95f, 1)) };
@@ -172,39 +190,44 @@ internal sealed partial class Garden
 
     private void Spray(float phase)
     {
+        if (_lastPhase != phase)
+        {
+            UpdateWater(phase);
+            _lastPhase = phase;
+        }
+        _scene.Batches.Add(_drops.Bind(_bead, RenderPass.Color));
+        _scene.Batches.Add(_flecks.Bind(_mote, RenderPass.Color));
+    }
+
+    private void UpdateWater(float phase)
+    {
         for (int i = 0; i < _pool.Vertices.Length; i++)
         {
+            ref readonly var wave = ref _waves[i];
+            float ring = Sin(wave.Distance - 34 * phase) * wave.Decay;
+            float ripple = ring * 2 + .53f * Cos(wave.RadialPhase - phase * 23 + wave.Offset) +
+                .48f * Sin(wave.CrossPhase + phase * 9);
             float a = Tau * (i % Sectors) / Sectors;
-            float r = .298f + .744f * (i / Sectors) / Rings;
-            float arc = (a % (Tau / Spouts) - PI / Spouts) * r;
-            float distance = Sqrt(arc * arc + (r - .87f) * (r - .87f));
-            float ring = Sin(distance * 65 - 34 * phase) * Exp(-8 * distance);
-            float ripple = ring * 2 + .53f * Cos(r * 61 - phase * 23 + Sin(a * Spouts)) +
-                .48f * Sin(r * 23 + 17 * a + phase * 9);
-            float lateral = Sin(r * 22 - phase * 14 - a * 12);
-            var n = Vector3.Normalize(Y + .317f * Around(a) * ripple + .193f * Around(a + PI / 2) * lateral);
-            var p = Well + r * Around(a) + (.414f + .009f * ripple) * Y;
+            float lateral = Sin(wave.LateralPhase - phase * 14 - a * 12);
+            var n = Vector3.Normalize(Y + wave.Radial * ripple + wave.Tangent * lateral);
+            var p = wave.Ground + (.414f + .009f * ripple) * Y;
             _pool.Vertices[i] = new(p, n, Pigment(0x138690, Max(.24f, 1 + .34f * ripple + 1.8f * ring)), default);
         }
         _pool.MarkVerticesChanged();
-        var drops = new Instance[Spouts * 12];
-        for (int i = 0; i < drops.Length; i++)
+        for (int i = 0; i < _drops.Count; i++)
         {
             float a = (i / 12 + .5f) * Tau / Spouts;
             float t = phase * 23 / Tau + i * .617f;
             t -= Floor(t);
             var point = i % 12 < 5 ? Jet(a, t) : Jet(a, 1) + Around(i * 7) * .156f * t + Y * t * (1 - t) * .56f;
             float r = .001f + .011f * Sin(t * PI);
-            drops[i] = new(CreateScale(r, 1.61f * r, r) * CreateTranslation(point), Vector4.One);
+            _drops[i] = new(CreateScale(r, 1.61f * r, r) * CreateTranslation(point), Vector4.One);
         }
-        _scene.Batches.Add(new(_bead, drops) { Passes = RenderPass.Color });
-        var flecks = new Instance[_pollen.Length];
-        for (int i = 0; i < flecks.Length; i++)
+        for (int i = 0; i < _flecks.Count; i++)
         {
             float t = phase + i * 7.23f;
             var p = _pollen[i] + .226f * Around(t) + .142f * Y * Sin(2 * t + i);
-            flecks[i] = new(CreateScale(.0036f + .0023f * Sin(t * 7)) * CreateTranslation(p), Vector4.One);
+            _flecks[i] = new(CreateScale(.0036f + .0023f * Sin(t * 7)) * CreateTranslation(p), Vector4.One);
         }
-        _scene.Batches.Add(new(_mote, flecks) { Passes = RenderPass.Color });
     }
 }

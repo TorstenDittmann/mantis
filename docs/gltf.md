@@ -62,6 +62,43 @@ Pass `placement` to position the entire hierarchy. Cache the resulting batches u
 
 `FindNode` requires a unique active name. Use node indices for duplicate names. Nodes keep file order, including inactive nodes. Active primitives follow the authored hierarchy. Repeated mesh references reuse geometry. A `ModelPrimitive` links a node and material slot to its mesh. Blended surfaces draw after opaque geometry. Order overlapping transparent primitives back to front.
 
+## Reuse a pose for animation
+
+Create one pose per independently moving copy. Resolve names once. A local transform replaces
+the imported matrix, so multiply the animation by the authored transform to preserve the pivot.
+
+```csharp
+var pose = model.CreatePose();
+int hinge = model.FindNode("LeafPivot");
+var closed = pose.GetLocal(hinge);
+
+void DrawDoor(Scene scene, Matrix4x4 placement, float angleRadians)
+{
+    pose.SetPlacement(placement);
+    pose.SetLocal(hinge, Matrix4x4.CreateRotationY(angleRadians) * closed);
+    pose.AppendTo(scene);
+}
+```
+
+Clear or reuse the scene's draw list each frame. `SetLocal` and `SetPlacement` queue edits.
+`AppendTo` and `GetWorld` apply pending edits once, including affected descendants. A
+singular or nonfinite composed transform fails before any updated instance is published.
+Use `Reset` to restore authored local transforms and identity placement.
+
+Pose creation reserves storage for transforms and one instance buffer per drawable node.
+Unmoved nodes share the model's original arrays. Once a node moves its material slots share
+one private buffer. The renderers upload that buffer when its revision changes or it
+returns to residency. Pose updates and appends require no managed allocations after
+the scene list has sufficient capacity.
+
+Batches submitted by a pose are live. Render them before the next `AppendTo` or `GetWorld`
+on the same pose. Use `model.Instantiate` for retained snapshots, static geometry and
+LOD bounds. Ordinary instance arrays stay immutable. For manually animated batches,
+construct a `DynamicInstances` buffer, call `Bind(mesh)` and edit through its indexer
+between frames. Never write directly to `Batch.Instances`.
+
+For particle groups with a fixed count, allocate one `DynamicInstances(count)` up front. Fill the entries before the first draw. The [fountain](../samples/Threshold/Fountain.cs) reuses two such buffers. A live array cannot supply bounds for `StaticGeometry` or `LodGroup` because the next edit could invalidate those bounds.
+
 ## Inspect a scene on a CPU
 
 CLI and project MCP expose the same `prepare` and `check` operations. For the supplied film, run `mantis check --project samples/Threshold` or start `mantis mcp --project samples/Threshold` and call `check` with `{}`.
