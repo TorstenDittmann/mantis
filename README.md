@@ -106,6 +106,7 @@ The [development tool package](docs/projects.md#install-a-packaged-build) includ
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll new ../Tidepool
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll run --project ../Tidepool --verify --save first.json
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll inspect first.json duck-1 --tick 45
+dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll audit --project ../Tidepool --from first.json --tick 45 --no-build
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll mcp --project ../Tidepool
 ```
 
@@ -210,6 +211,10 @@ Serve the entire new directory over HTTP with `.wasm` served as `application/was
 - [Compatibility](docs/compatibility.md), [SDK upgrades](docs/upgrades.md) and [headless edit timings](docs/iteration.md) cover existing games and changes to the toolchain.
 - [SecureRelay](docs/transport.md) checks optional mutual TLS authentication, protocol compatibility and session limits on loopback.
 - [Indoor visibility](docs/visibility.md) checks which models remain visible after editing a wall. Run [the world benchmark](docs/world-budgets.md) with software Vulkan to measure the cost of streaming and repairing walls.
+
+## Find costly geometry on a CPU
+
+Run `mantis audit --project samples/Threshold --tick 60 --width 1280 --height 720` or call the project MCP tool `audit`. Read `audit.issues` for broken geometry and textures, then `audit.candidates` for batches with many subpixel triangles. The [audit guide](docs/geometry-audit.md) shows how to verify a change against the original replay, image and memory use. For separate browser and desktop models, use [asset variants](docs/preparation.md#select-assets-for-an-export).
 
 ## Profile a rendered game
 

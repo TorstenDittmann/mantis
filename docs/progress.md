@@ -10,6 +10,14 @@ The checklists track current status. This log preserves what was verified at eac
 
 **Release status.** Development builds only. Fixed-runner timing, physical hardware qualification, candidate release evidence and the release audit remain open. Keep all validation in Mantis. No external game migration is in progress.
 
+## Development SDK 0.4.0-dev.17
+
+The Linux Release build passed 575 tests with Pillow enabled. This update contributes to PLAY-10. The physical checks remain open.
+
+- The [embedded Outpost test](../tests/command-web-smoke.py) used a Chromium frame with pointer lock and gamepad access denied. It took over a saved replay at tick 68, dragged to aim, released fire outside the frame and returned to the original replay. The [device checklist](playability.md#check-a-physical-device) covers the remaining physical observations.
+- [Duck Patrol](../tests/project-web-smoke.py) finished silently with a pending audio request. After a simulated permission rejection and explicit retry, only the fresh event played. The regression also checks silent autoplay, offline takeover, mute and rejection of a corrupt trace.
+- The [dev.16 audit](https://github.com/TorstenDittmann/mantis/pull/15) passed the local ten-game replay suite. Two independent builds of ea8fc7f produced equal SDK payloads. Only ZIP timestamps differed before normalization.
+
 ## Development SDK 0.4.0-dev.16
 
 The Linux Release build passed 575 tests with Pillow enabled. Release qualification stays at 46 of 52. Ten of 75 high-end checks have evidence.

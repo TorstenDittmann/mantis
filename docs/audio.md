@@ -2,6 +2,10 @@
 
 The interactive desktop and browser hosts play event sounds. Existing `SoundFor` overrides keep working and play at equal volume in both channels. Headless runs, replay verification and seeking skip playback. In a browser, click or press a key to enable Web Audio. Press M to mute or unmute.
 
+A browser can delay or deny audio while an embedded game is running. The player ignores one-shot effects until the audio clock is running. It stops existing voices when the clock is suspended. A permission denial leaves the game running silently. Choose **Retry sound** or press **M** after allowing audio. New events can play immediately after activation. Events from the silent interval are discarded.
+
+The [browser regression](../tests/project-web-smoke.py) holds a resume request open, completes a rescue, rejects the request, then allows a second attempt. It checks the actual audio graph for a fresh sound after restart. The permission decision is simulated. Follow the [device check](playability.md#check-a-physical-device) to verify what reaches speakers or headphones.
+
 ## Put a sound in the world
 
 Cache a [SoundClip](../src/Mantis.Game/SoundClip.cs) and override `Listener` and `SpatialSoundFor` on your game. This example assumes a player looking down negative Z at yaw zero, with positive yaw turning right. All positions and distances use the game's own units.
