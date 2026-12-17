@@ -6,7 +6,7 @@ The checklists track current status. This log preserves what was verified at eac
 
 ## Current handoff
 
-**ART-01 through ART-07 · [Sample gallery](../README.md#play-the-samples).** The 14 visual samples now include 120 original Sculta sources. Thirteen samples load 119 checked-in GLBs. [Astrolabe](../samples/Astrolabe) prepares its named scene separately. Follow the [regeneration guide](sculta.md#edit-a-sample-model) and keep third-party credits, the Pelagic skeleton, the Threshold import fixtures and the original gameplay traces intact. The [visual workflow](../.github/workflows/visuals.yml) compares the checked-in GLBs with fresh compiler output.
+**ART-01 through ART-07 · [Sample gallery](../README.md#study-a-scene).** The 14 visual samples now include 120 original Sculta sources. Thirteen samples load 119 checked-in GLBs. [Astrolabe](../samples/Astrolabe) prepares its named scene separately. Follow the [regeneration guide](sculta.md#edit-a-sample-model) and keep third-party credits, the Pelagic skeleton, the Threshold import fixtures and the original gameplay traces intact. The [visual workflow](../.github/workflows/visuals.yml) compares the checked-in GLBs with fresh compiler output.
 
 The Release suite passed 639 tests on Linux. Native software Vulkan captures covered all 14 samples, including the key pickup and single-chunk breach. The new [arcade](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/index.html) and [Crossing](https://clever-tree-13ae.yeet.page/crossing-f63246fdf301/index.html) links point to versioned WebGL builds. These captures are for visual review. ART-08 and the [showcase qualification checklist](roadmap/11-showcases.md) still need physical device evidence. The gallery changes follow the beta.2 tag.
 
