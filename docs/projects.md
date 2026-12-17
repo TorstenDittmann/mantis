@@ -43,6 +43,17 @@ Exit 1 from compare means behavior changed. The review index always names the la
 
 For quick independent trials after a successful build, `mantis run --no-build` reuses that host. Omit this switch after editing. `mantis benchmark --headless` measures replay logic, checks the final snapshot after each trial and reports median and 95th percentile times. `mantis benchmark --frames 120 --view 3d` measures native frames. Neither result forecasts performance on other hardware.
 
+## Ship a build
+
+```sh
+mantis export desktop --out artifacts/desktop
+mantis export web --out artifacts/site
+```
+
+Desktop export targets the operating system and architecture running the CLI. It produces a self-contained .NET executable called Desktop (Desktop.exe on Windows), SDL libraries and the required notices. Keep the directory together. No SDK or engine checkout is required to play. Distribution signing and installers are up to the game author. A compatible graphics driver is still required.
+
+Web export produces a standalone site with .NET WebAssembly and WebGL 2. Serve the folder over HTTP. Add `?replay=1` to watch the reference run or `?tick=45&view=2d` to inspect the first rescue. Each export needs a new output path. Both targets validate embedded assets and the initial draw lists before publishing.
+
 ## API
 
 The public entry point is `MantisProject.ProjectGame`, a class with a parameterless constructor inheriting `Mantis.Game.Game`. The host constructs and resets the game, reads its authored replay and advances it at 60 Hz.

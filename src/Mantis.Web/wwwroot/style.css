@@ -17,6 +17,7 @@ body {
     height: 100vh;
     height: 100dvh;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(230px, 1fr) auto;
 }
 .symbols { position: absolute; }
@@ -122,6 +123,7 @@ canvas.orbit:active { cursor: grabbing; }
 #left svg { transform: scaleX(-1); }
 footer {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     row-gap: 12px;
     background: linear-gradient(#101537, var(--ink));
@@ -178,6 +180,10 @@ kbd { color: var(--cream); padding: 2px 6px; border-radius: 5px; background: #ff
     .live #tick { flex: 1; text-align: center; }
     #switch { min-width: 0; padding: 0 10px; font-size: 13px; }
     #tick { font-size: 12px; margin: 0 2px; }
+}
+@media (max-width: 359px) {
+    #switch { padding: 0 6px; font-size: 12px; }
+    #tick { font-size: 11px; }
 }
 @media (max-height: 540px) {
     header { padding-block: 4px; }

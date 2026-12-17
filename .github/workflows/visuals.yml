@@ -33,3 +33,27 @@ jobs:
         run: python tests/web-smoke.py
       - name: Export a project and take over its recorded run
         run: python tests/project-web-smoke.py
+      - name: Check the self-contained desktop player
+        run: |
+          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export desktop --project samples/Breakwater --out artifacts/standalone-desktop
+          artifacts/standalone-desktop/Desktop capture --tick 121 --out artifacts/native-frame.png
+          test -s artifacts/native-frame.png
+          test -s artifacts/standalone-desktop/licenses/DOTNET.txt
+          test -s artifacts/standalone-desktop/licenses/SDL.txt
+
+  arcade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install Pillow playwright
+      - run: dotnet build src/Mantis.Cli -c Release
+      - run: python tools/showcase/build.py --out artifacts/arcade
+      - name: Play all three browser exports
+        run: CHROMIUM_PATH=$(command -v google-chrome) python tests/arcade-smoke.py

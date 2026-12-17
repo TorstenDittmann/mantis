@@ -41,6 +41,8 @@ cwd = "/path/to/mantis"
 5. Change the pulse radius in Game.cs. Run again, capture the same tick and export the new revision. Use `compare` on both run IDs and provide `beforeCaptureId`, `afterCaptureId`, `beforeWebId` and `webId` to `review` to pin the corresponding evidence. The web build verifies the supplied trace before playing it.
 6. Use `benchmark` with `{}` to measure the selected project's headless reference replay. This includes 51 measured trials after warmup. Trace serialization and host compilation are excluded from the timings.
 
+The `export_desktop` tool publishes the project for the local desktop platform. Keep its returned directory together with the included SDL libraries and licenses.
+
 A project run supports the same named stop events and input arrays as the puzzle. It accepts a signed 32-bit `seed` and an optional `expect` string in the form `object.field=JSON`. A failed expectation returns an error containing the run ID, build, seed, tick, actual state and diagnostics. A failed field assertion also reports the expected value and whether the field was absent. Use `inspect`, `step`, `compare` and `review` to read the saved evidence without rerunning the source. `completed` marks a terminal state, while `succeeded` distinguishes success from defeat.
 
 ## Example investigation

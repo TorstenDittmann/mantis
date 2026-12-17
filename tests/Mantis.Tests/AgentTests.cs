@@ -41,6 +41,10 @@ public sealed class AgentTests : IDisposable
             t => t!["inputSchema"]!["properties"]!);
         Assert.Equal("integer", schemas["run"]["seed"]!["type"]!.GetValue<string>());
         Assert.Null(schemas["run"]["delay"]);
+        Assert.Equal("boolean", schemas["run"]["noBuild"]!["type"]!.GetValue<string>());
+        Assert.Equal("string", schemas["run"]["expect"]!["type"]!.GetValue<string>());
+        Assert.Empty(schemas["check"]!.AsObject());
+        Assert.Empty(schemas["export_desktop"]!.AsObject());
         Assert.Null(schemas["inspect"]["objectId"]!["enum"]);
         Assert.All(schemas.Values, fields => Assert.Null(fields["project"]));
         Call("run", new { seed = 1 }, error: true);

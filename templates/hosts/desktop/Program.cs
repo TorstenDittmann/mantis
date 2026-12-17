@@ -8,7 +8,8 @@ using MantisProject;
 
 try
 {
-    if (args.Length == 0 || args[0] is not ("play" or "capture" or "benchmark"))
+    if (args.Length == 0) args = ["play"];
+    if (args[0] is not ("play" or "capture" or "benchmark"))
         throw new ArgumentException("Expected play, capture or benchmark.");
     string mode = args[0];
     var options = new Dictionary<string, string>();

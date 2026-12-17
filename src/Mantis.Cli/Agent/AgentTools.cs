@@ -19,6 +19,7 @@ internal sealed class AgentTools
             _tools["run"].Fields.Add("expect", new("string", "Expected field at the stop tick, e.g. mission.extracted=true."));
             _tools["run"].Fields.Add("noBuild", new("boolean", "Reuse the last headless build. Omit after any edits."));
             _tools["benchmark"] = new("Measure the selected project's headless replay and verify its final state.", new());
+            _tools["export_desktop"] = new("Publish a self-contained game for this desktop platform.", new());
             _tools["check"] = new("Validate game assets and both camera views. Return object IDs and replay length.", new());
         }
     }
@@ -180,6 +181,9 @@ internal sealed class AgentTools
                 command.AddRange(["--from", Trace("runId"), "--out", Capture(id)]);
                 Option("tick");
                 Option("view");
+                break;
+            case "export_desktop":
+                command = ["export", "desktop", "--out", Artifact("desktop", id)];
                 break;
             case "export_web":
                 command = ["export", "web", "--out", Artifact("web", id)];

@@ -16,7 +16,7 @@ internal static class Hosts
         {
             if (args is not ["export", "web", "--out", var destination])
                 throw new ArgumentException("Expected export web --out DIR.");
-            return ExportWeb(destination, output);
+            return Export("web", destination, output, Project("Mantis.Web"));
         }
 
         var request = Parse(args, out var trace);
@@ -131,42 +131,39 @@ internal static class Hosts
         return request;
     }
 
-    internal static int ExportWeb(string destination, TextWriter output, string? host = null, string? root = null)
+    internal static int Export(string platform, string destination, TextWriter output, string project, string? root = null)
     {
-        string target = Path.GetFullPath(destination);
-        if (Directory.Exists(target) || File.Exists(target))
-            throw new ArgumentException("Choose a new output directory for the web bundle.");
-        string project = host ?? Project("Mantis.Web");
+        string target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination));
+        if (Path.Exists(target))
+            throw new ArgumentException($"Choose a new output directory for the {platform} bundle.");
         var timer = Stopwatch.StartNew();
-        // A private staging directory prevents failed builds from leaving a partial site.
-        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        var stage = Directory.CreateTempSubdirectory("mantis-web-");
+        // Stage beside the target. Only a complete verified directory becomes visible to the caller.
+        string parent = Path.GetDirectoryName(target) ?? throw new ArgumentException("Choose an output directory.");
+        Directory.CreateDirectory(parent);
+        string stage = Path.Combine(parent, $".mantis-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(stage);
         try
         {
-            Dotnet(["publish", project, "-c", "Release", "-o", stage.FullName, "--nologo", "-v:q",
+            string publish = Path.Combine(stage, "publish");
+            string[] native = ["--self-contained", "true", "-p:PublishSingleFile=true", "-p:DebugType=None"];
+            Dotnet(["publish", project, "-c", "Release", "-o", publish, "--nologo", "-v:q",
+                .. platform == "desktop" ? native : Array.Empty<string>(),
                 .. root == null ? Array.Empty<string>() : new[] { $"-p:MantisRoot={root}" }]);
-            var source = new DirectoryInfo(Path.Combine(stage.FullName, "wwwroot"));
-            if (!File.Exists(Path.Combine(source.FullName, "index.html")))
-                throw new IOException("Web publish produced no index.html.");
+            var source = new DirectoryInfo(platform == "web" ? Path.Combine(publish, "wwwroot") : publish);
+            string entry = platform == "web" ? "index.html" : OperatingSystem.IsWindows() ? "Desktop.exe" : "Desktop";
+            if (!File.Exists(Path.Combine(source.FullName, entry)))
+                throw new IOException($"Publish produced no {entry}.");
             var files = source.GetFiles("*", SearchOption.AllDirectories);
-            foreach (var file in files)
-            {
-                string path = Path.Combine(target, Path.GetRelativePath(source.FullName, file.FullName));
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                file.CopyTo(path);
-            }
+            long size = files.Sum(f => f.Length);
+            Directory.Move(source.FullName, target);
             output.WriteLine(JsonSerializer.Serialize(new
             {
-                directory = target,
-                entry = "index.html",
-                files = files.Length,
-                bytes = files.Sum(f => f.Length),
-                elapsedMs = timer.ElapsedMilliseconds
+                directory = target, entry, files = files.Length, bytes = size, elapsedMs = timer.ElapsedMilliseconds
             }));
         }
         finally
         {
-            stage.Delete(recursive: true);
+            Directory.Delete(stage, recursive: true);
         }
         return 0;
     }

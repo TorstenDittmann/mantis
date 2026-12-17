@@ -27,6 +27,7 @@ public static class Command
           mantis benchmark locked-gate|breach|tiles [--frames N] [--scale 1..8] [--view 2d|3d]
           mantis review BEFORE.json AFTER.json --out DIR [--tick N] [--view 2d|3d] [--web DIR]
           mantis export web --out DIR
+          mantis export desktop --project DIR --out DIR
           mantis mcp [--project DIR]
 
         Use --project DIR with play, capture, benchmark and export web for custom games.

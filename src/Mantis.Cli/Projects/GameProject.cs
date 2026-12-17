@@ -99,11 +99,11 @@ internal sealed class GameProject
         var project = new GameProject(path);
         if (args is ["mcp"])
             return AgentServer.Serve(Console.In, output, error, project._path, project: true);
-        if (args is ["export", "web", "--out", var destination])
+        if (args is ["export", "web" or "desktop", "--out", var destination])
         {
             int status = project.Invoke("headless", ["check"], TextWriter.Null, error);
             if (status != 0) return status;
-            return Hosts.ExportWeb(destination, output, project.Prepare("web"), project._root);
+            return Hosts.Export(args[1], destination, output, project.Prepare(args[1]), project._root);
         }
         return args[0] switch
         {
