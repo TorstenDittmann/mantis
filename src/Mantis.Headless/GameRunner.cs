@@ -27,6 +27,7 @@ public static class GameRunner
                 var initial = session.Snapshot();
                 var renderGraph = new Dictionary<string, object>();
                 var pbr = new Dictionary<string, object>();
+                var hdrExposure = new Dictionary<string, float?>();
                 foreach (bool depth in new[] { false, true })
                 {
                     var scene = game.Draw(depth, 16f / 9f, 0);
@@ -41,13 +42,14 @@ public static class GameRunner
                         reads = Resources(node.Reads), writes = Resources(node.Writes)
                     }).ToArray();
                     pbr[view] = Materials(scene);
+                    hdrExposure[view] = scene.HdrExposure;
                     if (!JsonNode.DeepEquals(initial, session.Snapshot()))
                         throw new InvalidDataException("Draw changed the simulation at tick 0.");
                 }
                 static string[] Resources(FrameResource mask) => Enum.GetValues<FrameResource>()
                     .Where(r => (mask & r) != 0)
                     .Select(r => JsonNamingPolicy.CamelCase.ConvertName(r.ToString())).ToArray();
-                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr,
+                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, hdrExposure,
                     assets = assets.Metadata, replayTicks = session.LastTick, format = TraceData.FormatFor(game), objects = game.State.Select(p => p.Key) }));
                 return 0;
             }

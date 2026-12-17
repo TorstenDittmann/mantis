@@ -53,6 +53,14 @@ public static class RenderGraph
     {
         ArgumentNullException.ThrowIfNull(scene);
         int key = scene.Lighting.HasValue ? Lit : 0;
+        bool hdr = scene.HdrExposure.HasValue;
+        if (hdr)
+        {
+            if (scene.HdrExposure is not (>= -12 and <= 12))
+                throw new ArgumentOutOfRangeException(nameof(scene.HdrExposure), "Expected exposure in [-12, 12] stops.");
+            if (!scene.Lighting.HasValue) throw new ArgumentException("HDR requires Scene.Lighting.");
+            key |= Post;
+        }
         if (scene.PostTint is { } tint)
         {
             if (!(tint.X is >= 0 and <= 1 && tint.Y is >= 0 and <= 1 && tint.Z is >= 0 and <= 1))
@@ -73,6 +81,9 @@ public static class RenderGraph
                 material.Validate(scene.Texture);
             }
             if (batch.Instances.Length == 0 || batch.Mesh.Indices.Length == 0) continue;
+            if (hdr && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 &&
+                !batch.Mesh.Material.HasValue)
+                throw new ArgumentException("HDR world draws require PBR materials. Legacy surfaces output display colors.");
             if ((batch.Passes & RenderPass.Transparent) != 0) key |= Alpha;
             if ((batch.Passes & RenderPass.Overlay) != 0) key |= Hud;
         }

@@ -38,6 +38,7 @@ try:
     request(None, "notifications/initialized", {})
     info = tool(2, "check")
     assert info["format"] == "mantis.game/2" and info["replayTicks"] == 270, info
+    assert info["hdrExposure"] == {"2d": None, "3d": None}
     assert info["pbr"]["3d"] == {"count": 0, "materials": [], "truncated": False}
     assert [node["stage"] for node in info["renderGraph"]["3d"]] == ["shadow", "opaque", "hud"], info
     run = tool(3, "run", segmented=True, verify=True, noBuild=True, expectComplete=True)
@@ -90,6 +91,7 @@ try:
         assert frame["textures"]["targetCount"] == profile["targetCount"] == 3
         assert frame["textures"]["targetBytes"] == 4 * (1024**2 + 2 * 480 * 270)
         assert frame["textures"]["atlasBytes"] > 0 and frame["geometryBytes"] > 0
+        assert frame["hdrStatus"] == "off" and frame["hdrReason"] is None and frame["worldFormat"] == "rgba8"
         assert frame["gpuStatus"] == "unavailable" and 0 <= frame["uploadedBytes"] <= m["totalUploadBytes"]
         assert all(frame[k] >= 0 for k in ("simulationMs", "sceneMs", "submissionMs", "waitMs", "uploadMs"))
         assert frame["passes"]["transparent"] is frame["passes"]["postProcess"] is None

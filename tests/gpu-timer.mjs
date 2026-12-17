@@ -215,11 +215,12 @@ function fixture(available = true) {
 
 // Run the shipped submit path even if the test host lacks WebGL or MSAA.
 // Observe allocation/deletion rather than trusting the renderer's counters.
-{
+function checkRenderer(colorExtension) {
     globalThis.window = { addEventListener() {} };
     const images = new Set(), buffers = new Set(), enabled = new Set(), calls = [];
     const pbr = [];
     let hooks, bound, program, surface, write = true, rejectMultisample = false;
+    let linear, postTint, read, rejectFloat = false, floatSamples = [2];
     function allocate(set) {
         const item = {};
         set.add(item);
@@ -227,32 +228,47 @@ function fixture(available = true) {
     }
     const gl = new Proxy({
         drawingBufferWidth: 640, drawingBufferHeight: 360,
-        getExtension: () => null, isContextLost: () => false,
+        getExtension: key => key === colorExtension ? {} : null, isContextLost: () => false,
         getParameter: key => key === 'SAMPLES' ? 4 : 'Mock',
-        getInternalformatParameter: (_, format) => format === 'RGBA8' ? [4, 2] : [2],
+        getInternalformatParameter: (_, format) => format === 'RGBA16F' ? floatSamples : format === 'RGBA8' ? [4, 2] : [2],
         getShaderParameter: () => true, getProgramParameter: () => true,
         createProgram: () => ({}), useProgram: value => program = value,
         getUniformLocation: (_, name) => name,
-        uniform4f(name, kind) { if (name === 'material') surface = kind; },
+        uniform4f(name, x, y, z, w) {
+            if (name === 'material') { surface = x; linear = y; }
+            if (name === 'postTint') postTint = [x, y, z, w];
+        },
         uniform4fv(name, data, start, count) {
             if (name.startsWith('pbr')) pbr.push([name, ...data.subarray(start, start + count)]);
         },
         createTexture: () => allocate(images), deleteTexture: value => assert.ok(images.delete(value)),
         createRenderbuffer: () => allocate(images), deleteRenderbuffer: value => assert.ok(images.delete(value)),
         createFramebuffer: () => allocate(buffers), deleteFramebuffer: value => assert.ok(buffers.delete(value)),
-        bindFramebuffer: (target, value) => { if (target !== 'READ_FRAMEBUFFER') bound = value; },
-        renderbufferStorageMultisample(_, samples) {
+        bindFramebuffer(target, value) {
+            if (target === 'READ_FRAMEBUFFER') read = value;
+            else bound = value;
+        },
+        texStorage2D(_, levels, format) { bound.format = format; },
+        renderbufferStorageMultisample(_, samples, format) {
             assert.equal(samples, 2, 'expected common color and depth sample count');
             bound.multisample = true;
+            if (format !== 'DEPTH_COMPONENT24') bound.format = format;
         },
-        checkFramebufferStatus: () => bound.multisample && rejectMultisample ? 'INCOMPLETE' : 'FRAMEBUFFER_COMPLETE',
+        checkFramebufferStatus() {
+            if ((bound.multisample && rejectMultisample) || (bound.format === 'RGBA16F' && rejectFloat))
+                return 'INCOMPLETE';
+            return 'FRAMEBUFFER_COMPLETE';
+        },
         depthMask: value => write = value,
         enable: key => enabled.add(key), disable: key => enabled.delete(key),
         drawElementsInstanced() {
             assert.ok(enabled.has('DEPTH_TEST') && enabled.has('BLEND'));
-            calls.push({ bound, write, program, surface });
+            calls.push({ bound, write, program, surface, linear });
         },
-        blitFramebuffer() { calls.push('resolve'); },
+        blitFramebuffer() {
+            assert.equal(read.format, bound.format, 'resolve texture and multisample color should match');
+            calls.push('resolve');
+        },
         drawArrays(mode, start, count) {
             assert.equal(bound, null);
             assert.deepEqual([mode, start, count], ['TRIANGLES', 0, 3]);
@@ -363,6 +379,57 @@ function fixture(available = true) {
     }
     assert.deepEqual(pbr, expected, 'rebind each material in shadow, opaque and transparent passes');
     assert.equal(window.mantisProfile.uploadedBytes, 0, 'uniforms are not geometry or atlas uploads');
+
+    draws = new Int32Array([0, 0, 0, 8, 3]);
+    floats.set([.25, .5, 1], 2);
+    rejectMultisample = false;
+    const hdr = stats.instrument({ Draw(exposure) {
+        calls.length = 0;
+        hooks.beginSubmission();
+        hooks.submit(128, 0, 0, 5, 4, 0x421, 8, 256, exposure);
+    } });
+    function render(exposure, expectedStatus, samples, bytesPerPixel) {
+        hdr.Draw(exposure);
+        const active = expectedStatus === 'active';
+        const format = active ? 'rgba16f' : 'rgba8';
+        check(samples > 1 ? 4 : 3, samples > 1 ? 3 : 2, samples,
+            shadowBytes + gl.drawingBufferWidth * gl.drawingBufferHeight * bytesPerPixel);
+        for (const data of [stats, window.mantisProfile]) {
+            assert.equal(data.hdrStatus, expectedStatus);
+            assert.equal(data.worldFormat, format);
+            if (expectedStatus === 'fallback') assert.ok(data.hdrReason);
+            else assert.equal(data.hdrReason, null);
+        }
+        assert.equal(calls[1].bound.format, format.toUpperCase());
+        assert.equal(calls[1].linear, active ? 1 : 0);
+        assert.deepEqual(postTint, [.25, .5, 1, active ? exposure : 0]);
+        return calls[1].bound;
+    }
+    if (!colorExtension) {
+        const fallback = render(1, 'fallback', 2, 20);
+        assert.match(stats.hdrReason, /extension/);
+        assert.equal(render(4, 'fallback', 2, 20), fallback);
+        return;
+    }
+    const half = render(1, 'active', 2, 32); // Zero exposure stops gives a multiplier of one.
+    assert.equal(render(4, 'active', 2, 32), half, 'changing exposure must reuse targets');
+    const ldr = render(0, 'off', 2, 20);
+    assert.ok(!buffers.has(half));
+    floatSamples = []; // Depth and RGBA8 still support 2x, but RGBA16F does not.
+    render(.5, 'active', 1, 12);
+    assert.ok(!buffers.has(ldr));
+    rejectFloat = true;
+    gl.drawingBufferHeight++;
+    const fallback = render(2, 'fallback', 2, 20);
+    assert.match(stats.hdrReason, /RGBA16F/);
+    assert.equal(render(1, 'fallback', 2, 20), fallback);
+    rejectFloat = false;
+    gl.drawingBufferHeight++;
+    render(1, 'active', 1, 12);
+    assert.ok(!buffers.has(fallback));
 }
 
-console.log('Passed WebGL graph dispatch, target lifecycle, pass timing, invalidation and bounded backlog.');
+checkRenderer('EXT_color_buffer_float');
+checkRenderer('EXT_color_buffer_half_float');
+checkRenderer(null);
+console.log('Passed WebGL graph dispatch, HDR fallback, target lifecycle, pass timing, invalidation and bounded backlog.');

@@ -41,7 +41,7 @@ Submit transparent batches **back to front**, including instances within each ba
 | `Shadow` | `scene.Lighting` is set, even with no casters | Geometry and atlas | `ShadowDepth` |
 | `Opaque` | Always, including a clear-only frame | Geometry and atlas, plus `ShadowDepth` when lit | `OpaqueColor`, `WorldDepth` |
 | `Transparent` | A drawable batch has `Transparent` | Opaque inputs plus `OpaqueColor` and `WorldDepth` | `TransparentColor` |
-| `PostProcess` | `scene.PostTint` is set | Latest world color | `GradedColor` |
+| `PostProcess` | `scene.PostTint` or [`scene.HdrExposure`](hdr.md) is set | Latest world color | `GradedColor` |
 | `Hud` | A drawable batch has `Overlay` | Geometry, atlas and latest color | `HudColor` |
 
 `Shadow` draws only batches flagged `Shadow` and skips water, smoke and sky. `Opaque` clears the world color and depth and draws batches flagged `Color`. `Hud` clears depth, keeps color and uses the basic shader after any tint.
@@ -63,7 +63,7 @@ The named colors describe successive versions of the image. Transparent drawing 
 | Post-processing | One additional sampleable world color while tint is enabled | World color texture and depth renderbuffer while tint is enabled |
 | Multisampling | Extra color and depth pair for multisampled lit frames | With tint, one extra multisample color renderbuffer and multisampled world depth. Without tint the canvas handles sampling. |
 
-Multisampled world draws retain samples through the final world pass. When tint is enabled, the renderer resolves to a sampleable texture before applying the tint. The hosts reuse compatible attachments across draws, replace viewport-sized storage on resize and retain the fixed-size shadow map across resizes. Disabling lighting or tint releases the corresponding targets on the next draw. SDL releases remaining targets on disposal.
+Multisampled world draws retain samples through the final world pass. Post-processing resolves to a sampleable texture first. The world uses RGBA8 by default and RGBA16F when HDR is active. Exposure changes reuse the same attachments. The hosts reuse compatible attachments across draws, replace viewport-sized storage on resize and retain the fixed-size shadow map across resizes. Disabling lighting releases the shadow map on the next draw. Clearing both tint and exposure releases the post-processing target. SDL releases remaining targets on disposal.
 
 ## Diagnose and verify
 

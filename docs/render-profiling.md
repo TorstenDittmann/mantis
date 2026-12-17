@@ -63,7 +63,9 @@ Compare the following fields in the native last frame and the browser’s `windo
 | `drawCalls`, `triangles` | Indexed triangle triples multiplied by instance count per submission, including repeated shadow draws. A full-screen post triangle adds one of each. Clears, resolves and blits do not count. These totals include geometry that fails depth tests. |
 | `uploadedBytes`, `geometryBytes` | This draw’s atlas and geometry payload, and currently owned geometry buffer capacity. Excludes uniforms and internal driver copies. |
 | `textures.atlasBytes` | The live RGBA8 texture payload. |
-| `textures.targetCount`, `textures.targetBytes` | Host-owned render attachments and estimated storage using four bytes per sample for color and depth, including multisample storage. WebGL D24 uses an estimated four-byte slot. Excludes the window swapchain, default WebGL framebuffer, driver padding and pending releases. |
+| `textures.targetCount`, `textures.targetBytes` | Host-owned render attachments and estimated storage using eight bytes per sample for RGBA16F and four for RGBA8 and depth, including multisample storage. WebGL D24 uses an estimated four-byte slot. Excludes the window swapchain, default WebGL framebuffer, driver padding and pending releases. |
+
+Read `worldFormat`, `hdrStatus` and `hdrReason` on the last frame for the actual [HDR path](hdr.md). A fallback frame uses RGBA8 and ignores the exposure request.
 
 These sizes describe engine-owned resources. Physical residency and device-wide memory pressure require vendor tools. To inspect the initial plan without a graphics device, run `mantis check --project samples/Glasshouse` or call MCP `check` and read `renderGraph`.
 

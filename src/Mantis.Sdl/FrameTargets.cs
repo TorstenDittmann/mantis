@@ -6,6 +6,14 @@ namespace Mantis.Sdl;
 
 public sealed partial class SdlHost
 {
+    private const GPUTextureFormat FloatColor = GPUTextureFormat.R16G16B16A16Float;
+    private const GPUTextureUsageFlags SampledColor = GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler;
+    private GPUTextureFormat _worldFormat = Rgba;
+
+    public string WorldFormat => _worldFormat == FloatColor ? "rgba16f" : "rgba8";
+    public string HdrStatus { get; private set; } = "off";
+    public string? HdrReason { get; private set; }
+
     private nint _postColor, _postPipeline, _alphaPipeline, _litAlphaPipeline;
 
     /// <summary>Live render attachments owned by the host, excluding the atlas and swapchain.</summary>
@@ -15,16 +23,17 @@ public sealed partial class SdlHost
 
     /// <summary>RGBA8 atlas payload. Excludes any internal driver copies.</summary>
     public long AtlasBytes => _texture?.Pixels.LongLength ?? 0;
-    /// <summary>Logical size of currently owned RGBA8 and D32 attachments, excluding padding.</summary>
+    /// <summary>Logical size of live RGBA8, RGBA16F and D32 attachments, excluding padding.</summary>
     public long TargetBytes
     {
         get
         {
             if (TargetCount == 0) return 0;
             long pixels = (long)Width * Height;
-            long samples = (_color != 0 ? 1 : 0) + (_depth != 0 ? 1 : 0) + (_postColor != 0 ? 1 : 0)
-                + (_multisampleColor != 0 ? LitSamples : 0) + (_multisampleDepth != 0 ? LitSamples : 0);
-            return 4 * (pixels * samples + (_shadowMap != 0 ? (long)ShadowSize * ShadowSize : 0));
+            long colorBytes = _worldFormat == FloatColor ? 8 : 4;
+            long bytesPerPixel = (_color != 0 ? 4 : 0) + (_depth != 0 ? 4 : 0) + (_postColor != 0 ? colorBytes : 0)
+                + (_multisampleColor != 0 ? LitSamples * colorBytes : 0) + (_multisampleDepth != 0 ? LitSamples * 4 : 0);
+            return pixels * bytesPerPixel + (_shadowMap != 0 ? 4L * ShadowSize * ShadowSize : 0);
         }
     }
 
@@ -44,18 +53,78 @@ public sealed partial class SdlHost
         TargetReleases++;
     }
 
-    private void ReleaseLighting()
+    private void ReleaseLitColor()
     {
         if (_litPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _litPipeline);
         if (_litAlphaPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _litAlphaPipeline);
-        if (_shadowPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _shadowPipeline);
-        ReleaseTarget(_shadowMap);
-        _litPipeline = _litAlphaPipeline = _shadowPipeline = _shadowMap = 0;
+        _litPipeline = _litAlphaPipeline = 0;
         ReleaseMultisample();
     }
 
-    private void PrepareFrame(RenderPlan plan)
+    private void ReleaseLighting()
     {
+        ReleaseLitColor();
+        if (_shadowPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _shadowPipeline);
+        ReleaseTarget(_shadowMap);
+        _shadowPipeline = _shadowMap = 0;
+    }
+
+    private void SetWorldFormat(GPUTextureFormat format)
+    {
+        if (_worldFormat == format) return;
+        // The fixed shadow pass and the final RGBA8 presentation surface are independent.
+        ReleaseLitColor();
+        ReleaseTarget(_postColor);
+        _postColor = 0;
+        _worldFormat = format;
+    }
+
+    private void PrepareFrame(RenderPlan plan, bool hdr)
+    {
+        if (!hdr)
+        {
+            HdrStatus = "off";
+            HdrReason = null;
+            SetWorldFormat(Rgba);
+        }
+        else if (HdrStatus == "off" || _postColor == 0)
+        {
+            // Retry a failed allocation on resize or explicit re-enable, never on every frame.
+            if (GPUTextureSupportsFormat(_device, FloatColor, GPUTextureType.TextureType2D, SampledColor))
+            {
+                SetWorldFormat(FloatColor);
+                HdrStatus = "active";
+                HdrReason = null;
+            }
+            else
+            {
+                HdrStatus = "fallback";
+                HdrReason = "The device cannot render to a sampled RGBA16F texture.";
+                SetWorldFormat(Rgba);
+            }
+        }
+
+        if (plan.Has(FrameStage.PostProcess))
+        {
+            if (_postPipeline == 0) _postPipeline = CreatePipeline("post", 1, post: true);
+            if (_postColor == 0)
+            {
+                try { _postColor = Target(Width, Height, _worldFormat, SampledColor); }
+                catch (InvalidOperationException error) when (_worldFormat == FloatColor)
+                {
+                    HdrStatus = "fallback";
+                    HdrReason = error.Message;
+                    SetWorldFormat(Rgba);
+                    _postColor = Target(Width, Height, Rgba, SampledColor);
+                }
+            }
+        }
+        else if (_postColor != 0)
+        {
+            ReleaseTarget(_postColor);
+            _postColor = 0;
+        }
+
         bool lit = plan.Has(FrameStage.Shadow);
         if (lit) EnsureLighting();
         else if (_shadowMap != 0) ReleaseLighting();
@@ -75,21 +144,9 @@ public sealed partial class SdlHost
             if (!lit && _alphaPipeline == 0)
                 _alphaPipeline = CreatePipeline("scene", 1, transparent: true);
         }
-
-        if (plan.Has(FrameStage.PostProcess))
-        {
-            if (_postPipeline == 0) _postPipeline = CreatePipeline("post", 1, post: true);
-            if (_postColor == 0)
-                _postColor = Target(Width, Height, Rgba, GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler);
-        }
-        else if (_postColor != 0)
-        {
-            ReleaseTarget(_postColor);
-            _postColor = 0;
-        }
     }
 
-    private void DrawPost(nint commands, Vector3 tint)
+    private void DrawPost(nint commands, Vector3 tint, float exposure)
     {
         ReadOnlySpan<GPUColorTargetInfo> colors = [new()
         {
@@ -101,7 +158,7 @@ public sealed partial class SdlHost
             BindGPUGraphicsPipeline(pass, _postPipeline);
             ReadOnlySpan<GPUTextureSamplerBinding> textures = [new() { Texture = _postColor, Sampler = _sampler }];
             BindGPUFragmentSamplers(pass, 0, textures, 1);
-            Push(commands, new Vector4(tint, 1));
+            Push(commands, new Vector4(tint, exposure));
             DrawGPUPrimitives(pass, 3, 1, 0, 0);
             DrawCalls++;
             Triangles++;

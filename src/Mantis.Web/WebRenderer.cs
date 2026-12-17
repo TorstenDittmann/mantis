@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.JavaScript;
 using Mantis.Rendering;
@@ -117,11 +118,12 @@ internal sealed partial class WebRenderer
         var vp = scene.ViewProjection;
         var clear = scene.ClearColor;
         var lighting = scene.Lighting.GetValueOrDefault();
-        var tint = scene.PostTint.GetValueOrDefault();
+        var tint = scene.PostTint ?? Vector3.One;
+        float exposure = scene.HdrExposure is { } stops ? MathF.Pow(2, stops) : 0;
         fixed (int* draws = _draws)
         fixed (PbrUniforms* pbr = materials)
             Submit((int)&vp, (int)&clear, (int)draws, count, scene.Lighting.HasValue ? (int)&lighting : 0,
-                plan.PackedStages, scene.PostTint.HasValue ? (int)&tint : 0, (int)pbr);
+                plan.PackedStages, plan.Has(FrameStage.PostProcess) ? (int)&tint : 0, (int)pbr, exposure);
 
         _vertices.EndFrame();
         _indices.EndFrame();
@@ -192,5 +194,5 @@ internal sealed partial class WebRenderer
 
     [JSImport("submit", "renderer")]
     private static partial void Submit(int viewProjection, int clear, int draws, int count,
-        int lighting, int stages, int tint, int materials);
+        int lighting, int stages, int tint, int materials, float exposure);
 }

@@ -86,6 +86,9 @@ python3 tests/playability-smoke.py  # Linux with Xvfb, xauth and xrdb
 python3 tests/profile-smoke.py
 python3 tests/geometry-smoke.py
 python3 tests/framegraph-smoke.py
+python3 tests/hdr-smoke.py
+dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Clerestory --out artifacts/clerestory
+python3 tests/clerestory-smoke.py artifacts/clerestory
 python3 tests/pbr-smoke.py
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Foundry --out artifacts/foundry
 python3 tests/foundry-smoke.py artifacts/foundry
@@ -94,6 +97,8 @@ python3 tests/glasshouse-smoke.py artifacts/glasshouse
 python3 tests/pelagic-smoke.py
 python3 tests/physics-web-smoke.py
 ```
+
+The [HDR fixture](hdr.md#verify-the-result) checks exposure, linear blending, the tone curve, tint, transfer to sRGB, unchanged HUD pixels and an explicit WebGL fallback. [Clerestory](../samples/Clerestory) varies exposure through a 16-second camera loop.
 
 The [material probe](materials.md#verify-the-shader) checks two light directions over a grid of twenty material swatches on both backends. The [Foundry browser test](../tests/foundry-smoke.py) verifies the moving light against the same camera and material layout throughout a 720-tick replay.
 
