@@ -13,6 +13,8 @@ Build a small photorealistic European courtyard first. Start with one doorway, a
 3. Record the same route in daylight, at sunset and in rain. Check the wet stone at grazing angles, rain under cover, lamp reflections and distant edges in motion. Retain a dry reference for the same camera and tick.
 4. Aim first for native 1080p at 60 FPS on the agreed mid-range GPU, with p95 frame time at or below 16.67 ms. Pin quality and render scale, report cold stalls separately and publish the actual measurements. This intermediate target precedes the broader Standard target.
 
+The [Threshold film](../../samples/Threshold) demonstrates the first doorway and a repeatable path through its arch. The playable square, weather changes and hardware measurements remain open.
+
 ## Showcase checklist
 
 - [ ] `SHOW-01` **The Courtyard.** Complete the playable route above in all three conditions. Archive reviewed images, movement sequences, independent headless verification and hardware results against the first target.

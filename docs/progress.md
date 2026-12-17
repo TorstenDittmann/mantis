@@ -6,9 +6,18 @@ The checklists track current status. This log preserves what was verified at eac
 
 ## Current handoff
 
-**Next suggested task — IMPORT-01.** Keep the existing flat GLB loader for older games. Add a scene path for multiple nodes and material slots. Compare the same Blender doorway as embedded GLB and external glTF, then inspect UV selection, samplers and alpha in both renderers. Continue [release qualification](roadmap/06-release.md) independently.
+**Next suggested task — IMPORT-05.** The scene cache now records external dependencies. Make the full preparation cache aware of target and tool changes. Interrupt publication between the manifest and directory moves and verify recovery in a new process. Use [Threshold](../samples/Threshold) to check the same hinge pose and image bindings after rebuilding. Continue [release qualification](roadmap/06-release.md) independently.
 
 **Release status.** Development builds only. Fixed-runner timing, physical hardware qualification, candidate release evidence and the release audit remain open. Keep all validation in Mantis. No external game migration is in progress.
+
+## Development SDK 0.4.0-dev.13
+
+The Linux Release build passed 524 tests with optional Pillow coverage enabled. Release qualification stays at 46 of 52. Eight of 75 high-end checks have evidence.
+
+- **IMPORT-01.** [Mantis and Blender](../tests/reimport-blender.py) read the same original scene from both GLB and loose glTF. The [reference](../tests/courtyard-reference.json) checks 10 nodes, 13 unique primitive slots, eight materials, two UV sets, five decoded texture hashes and closed and open bounds. The [import guide](gltf.md) covers limits, source layout and using the hinge.
+- **[Threshold](https://clever-wave-3434.yeet.page/).** Thirteen native 1280 × 720 frames spanned ticks 0 through 960 in 80-tick increments. The endpoints matched byte for byte. The [browser regression](../tests/threshold-smoke.py) compares ticks 0, 160, 480 and 800 to the CPU trace and checks five resident mip chains. The demonstration covers the doorway. SHOW-01 still needs a playable route and physical hardware evidence.
+- **IMPORT-05.** The [preparation test](../tests/scene-assets-smoke.py) covered cached and invalid inputs through CLI and MCP, first without Python in the engine path, then with JPEG and indexed PNG conversion. Sorting the receipt by output name fixed a difference between clean and incremental builds after a single texture changed.
+- **Renderer follow-up.** A hidden batch still owns its instance storage until removed. Skipping upload bookkeeping for hidden batches broke the [geometry regression](../tests/geometry-smoke.py). Restoring that behavior passed all 14 [mapped material checks](https://github.com/TorstenDittmann/mantis/pull/11/checks).
 
 ## Development SDK 0.4.0-dev.12
 

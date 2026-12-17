@@ -93,7 +93,7 @@ public static class RenderGraph
                     throw new ArgumentException("A PBR material requires standard world geometry.");
                 if (!scene.Lighting.HasValue && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
                     throw new ArgumentException("A PBR world draw requires Scene.Lighting.");
-                material.Validate(scene.Texture);
+                material.Validate(scene.Texture, batch.Mesh.Maps != null);
             }
             if (batch.Instances.Length == 0 || batch.Mesh.Indices.Length == 0) continue;
             if (hdr && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 &&

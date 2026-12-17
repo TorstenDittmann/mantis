@@ -132,6 +132,10 @@ jobs:
         run: |
           dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Ornithopter --out artifacts/ornithopter
           CHROMIUM_PATH=$(command -v google-chrome) python -B tests/ornithopter-smoke.py artifacts/ornithopter
+      - name: Walk through an imported Blender doorway and compare four poses
+        run: |
+          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Threshold --out artifacts/threshold
+          CHROMIUM_PATH=$(command -v google-chrome) python -B tests/threshold-smoke.py artifacts/threshold
       - name: Verify command replay and live takeover in WebGL
         run: |
           dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Outpost --out artifacts/outpost

@@ -1,0 +1,97 @@
+using System.Buffers.Binary;
+using Mantis.Cli;
+using Mantis.Game;
+using Xunit;
+
+namespace Mantis.Tests;
+
+public sealed class GltfImageTests
+{
+    // Two-pixel test strips, no external files.
+    private const string Rgb = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGNkYmFjYGACAABIABCGuvxYAAAAAElFTkSuQmCC";
+    private const string Rgba = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGNkYmHjYGBg+g8AAY0BF+z7U/0AAAAASUVORK5CYII=";
+    private const string Palette = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABAQMAAADO7O3JAAAABlBMVEUEBQYLDA0NLPclAAAAAnRSTlP/AOW3MEoAAAAKSURBVHicY3AAAABCAEEpN/TvAAAAAElFTkSuQmCC";
+    private const string Gray16 = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABEAAAAACB2fwVAAAADUlEQVR4nGNgaGhgAAAChQEBn+wepwAAAABJRU5ErkJggg==";
+    private const string ColorKey = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAABnRSTlMAAgAEAAb6DFkYAAAAD0lEQVR4nGNkYmFjYGACAABIABCGuvxYAAAAAElFTkSuQmCC";
+    private const string Animation = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAACGFjVEwAAAACAAAAAPONk3AAAAAaZmNUTAAAAAAAAAACAAAAAQAAAAAAAAAAAAAAAQAAyBxwKAAAABFJREFUeJxjZGJh42BgYPoPAAGNARfs+1P9AAAAGmZjVEwAAAABAAAAAgAAAAEAAAAAAAAAAAAAAAEAAFNvmvwAAAAVZmRBVAAAAAJ4nGP8z8Dwn4GBgQEADQUCAA3d+qwAAAAASUVORK5CYII=";
+    private const string Jpeg = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAIBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAv/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AT//Z";
+
+    [Theory]
+    [InlineData(Rgb)]
+    [InlineData(Rgba)]
+    public void KeepsSupportedPngBytes(string source)
+    {
+        var bytes = Convert.FromBase64String(source);
+        Assert.Same(bytes, GltfImages.Normalize(bytes, "image/png"));
+        bytes[^1] ^= 1;
+        Assert.Throws<InvalidDataException>(() => GltfImages.Normalize(bytes, "image/png"));
+    }
+
+    [Theory]
+    [InlineData(Rgb, "image/jpeg")]
+    [InlineData(Jpeg, "image/png")]
+    [InlineData(Jpeg, "image/webp")]
+    [InlineData("", "image/jpeg")]
+    [InlineData(Animation, "image/png")]
+    public void RejectsInvalidFormatsAndAnimationBeforeConversion(string source, string mime)
+    {
+        var bytes = Convert.FromBase64String(source);
+        var error = Assert.Throws<InvalidDataException>(() => GltfImages.Normalize(bytes, mime));
+        Assert.DoesNotContain("Pillow", error.Message);
+    }
+
+    [Fact]
+    public void BoundsNonBaselinePngBeforeConversion()
+    {
+        var bytes = Convert.FromBase64String(Palette);
+        BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(20), 4097);
+        var error = Assert.Throws<InvalidDataException>(() => GltfImages.Normalize(bytes, "image/png"));
+        Assert.Contains("4096", error.Message);
+    }
+
+    [Fact]
+    public void RejectsLossySixteenBitRgbKeyBeforeReducingTheColorChannels()
+    {
+        var bytes = Convert.FromBase64String(ColorKey);
+        bytes[24] = 16;
+        var error = Assert.Throws<InvalidDataException>(() => GltfImages.Normalize(bytes, "image/png"));
+        Assert.Contains("RGBA", error.Message);
+    }
+
+    private sealed class PillowFactAttribute : FactAttribute
+    {
+        public PillowFactAttribute()
+        {
+            if (Environment.GetEnvironmentVariable("MANTIS_TEST_PILLOW") != "1")
+                Skip = "Set MANTIS_TEST_PILLOW=1 to exercise optional Python 3 and Pillow conversion.";
+        }
+    }
+
+    [PillowFact]
+    public void ConvertsOfflineToOneBoundedRgbaFrame()
+    {
+        Check(Jpeg, "image/jpeg", [130, 130, 130, 255, 130, 130, 130, 255]);
+        Check(Palette, "image/png", [4, 5, 6, 255, 11, 12, 13, 0]);
+        Check(Gray16, "image/png", [0, 0, 0, 255, 128, 128, 128, 255]);
+        Check(ColorKey, "image/png", [2, 4, 6, 0, 2, 4, 8, 255]);
+        Assert.Throws<InvalidDataException>(() => GltfImages.Normalize([255, 216, 255], "image/jpeg"));
+        var wide = Convert.FromBase64String(Jpeg);
+        int frame = wide.AsSpan().IndexOf((ReadOnlySpan<byte>)[255, 192]);
+        BinaryPrimitives.WriteUInt16BigEndian(wide.AsSpan(frame + 7), 4097);
+        Assert.Throws<InvalidDataException>(() => GltfImages.Normalize(wide, "image/jpeg"));
+        var bad = Convert.FromBase64String(Palette);
+        bad[^13] ^= 1; // IDAT CRC
+        Assert.Throws<InvalidDataException>(() => GltfImages.Normalize(bad, "image/png"));
+
+        static void Check(string source, string mime, byte[] expected)
+        {
+            var bytes = GltfImages.Normalize(Convert.FromBase64String(source), mime);
+            Assert.Equal(8, bytes[24]);
+            Assert.Equal(6, bytes[25]);
+            using var stream = new MemoryStream(bytes, false);
+            var decoded = Assets.ReadPng(stream);
+            Assert.Equal((2, 1), (decoded.Width, decoded.Height));
+            Assert.Equal(expected, decoded.Pixels);
+        }
+    }
+}

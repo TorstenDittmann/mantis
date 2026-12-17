@@ -57,6 +57,7 @@ The following example includes a static mesh, a skinned model and license notes.
 - `sprites` maps stable IDs to individual PNGs. Two IDs referencing the same path share one rectangle.
 - `materials` maps IDs to `#RRGGBB` or `#RRGGBBAA` tint multipliers.
 - `meshes` accepts OBJ, static GLB and VOX. `rigs` accepts skinned GLB. The command copies model bytes unchanged and preflights them with the runtime loader. Materials embedded in an external library, texture references and automatic UV rewriting are outside this step.
+- [`scenes`](gltf.md) packs static glTF or GLB files with their buffers and images. See `scenesPacked` in the report and `scenes` in the metadata for the outputs and their dependencies.
 - [`prefabs`](prefabs.md) maps stable IDs to JSON files that place meshes, sprites and other prefabs. References can override materials by part path. The same preflight runs when preparing the recipe and loading the manifest.
 - `license` supplies default credits. Each `licenses` entry overrides the default for one exact input path. The command reports missing credits in `missingLicenses`. It cannot determine ownership or grant rights. Keep any required license texts and attribution visible as their terms require.
 
@@ -93,6 +94,7 @@ The [decoder](../src/Mantis.Cli/Projects/Radiance.cs) reads flat RGBE and per-ch
 | `Assets/manifest.json` | Runtime IDs, sprite rectangles, material tints and model resource paths |
 | `Assets/Prepared/atlas.png` | RGBA8 atlas when the recipe includes sprites |
 | `Assets/Prepared/<sha256>.<ext>` | Byte-for-byte copies of declared models, rigs and prefab compositions |
+| `Assets/Prepared/<sha256>.glb` | Self-contained glTF scene with embedded PNG images when using `scenes` |
 | `Assets/Prepared/<filter-key>.mibl` | Versioned environment map and checksum, one per distinct source and filter combination |
 | `Assets/Prepared/metadata.json` | Source hashes, byte counts, credits, atlas dimensions, UVs, output digests and build fingerprint |
 | `Assets/Prepared/metadata.sha256` | Integrity check for the generated metadata |
