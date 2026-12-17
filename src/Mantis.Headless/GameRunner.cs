@@ -28,6 +28,7 @@ public static class GameRunner
                 var renderGraph = new Dictionary<string, object>();
                 var pbr = new Dictionary<string, object>();
                 var hdrExposure = new Dictionary<string, float?>();
+                var localLights = new Dictionary<string, object>();
                 foreach (bool depth in new[] { false, true })
                 {
                     var scene = game.Draw(depth, 16f / 9f, 0);
@@ -43,13 +44,23 @@ public static class GameRunner
                     }).ToArray();
                     pbr[view] = Materials(scene);
                     hdrExposure[view] = scene.HdrExposure;
+                    localLights[view] = scene.LocalLights.Select(l => new
+                    {
+                        kind = l.IsSpot ? "spot" : "point",
+                        position = new[] { l.Position.X, l.Position.Y, l.Position.Z },
+                        intensity = new[] { l.Intensity.X, l.Intensity.Y, l.Intensity.Z },
+                        range = l.Range, shadows = l.Shadows,
+                        direction = l.IsSpot ? new[] { l.Direction.X, l.Direction.Y, l.Direction.Z } : null,
+                        innerAngle = l.IsSpot ? l.InnerAngle : (float?)null,
+                        outerAngle = l.IsSpot ? l.OuterAngle : (float?)null
+                    }).ToArray();
                     if (!JsonNode.DeepEquals(initial, session.Snapshot()))
                         throw new InvalidDataException("Draw changed the simulation at tick 0.");
                 }
                 static string[] Resources(FrameResource mask) => Enum.GetValues<FrameResource>()
                     .Where(r => (mask & r) != 0)
                     .Select(r => JsonNamingPolicy.CamelCase.ConvertName(r.ToString())).ToArray();
-                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, hdrExposure,
+                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, hdrExposure, localLights,
                     assets = assets.Metadata, replayTicks = session.LastTick, format = TraceData.FormatFor(game), objects = game.State.Select(p => p.Key) }));
                 return 0;
             }

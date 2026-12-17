@@ -91,7 +91,7 @@ public sealed class LodGroup
         if (!visible || occluded) cameraPass = RenderPass.None;
         bool shadow = (_full.Passes & RenderPass.Shadow) != 0 &&
             _full.Mesh.Surface is not (Surface.Water or Surface.Smoke) &&
-            scene.Lighting is Lighting light && Geometry.Visible(Min, Max, light.LightViewProjection);
+            scene.VisibleToLight(Min, Max);
         var passes = shadow ? cameraPass | RenderPass.Shadow : cameraPass;
         bool distant = cameraPass != RenderPass.None && _distant != null &&
             Vector3.Distance(eye, Vector3.Clamp(eye, Min, Max)) >= _switchDistance;

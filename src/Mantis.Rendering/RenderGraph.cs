@@ -53,6 +53,12 @@ public static class RenderGraph
     {
         ArgumentNullException.ThrowIfNull(scene);
         int key = scene.Lighting.HasValue ? Lit : 0;
+        ArgumentNullException.ThrowIfNull(scene.LocalLights);
+        if (scene.LocalLights.Length > LocalLight.Limit)
+            throw new ArgumentException($"A scene accepts at most {LocalLight.Limit} local lights.");
+        if (scene.LocalLights.Length != 0 && !scene.Lighting.HasValue)
+            throw new ArgumentException("Local lights require Scene.Lighting.");
+        foreach (ref readonly var light in scene.LocalLights.AsSpan()) light.Validate();
         bool hdr = scene.HdrExposure.HasValue;
         if (hdr)
         {

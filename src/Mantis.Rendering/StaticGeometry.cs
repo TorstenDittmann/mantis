@@ -112,7 +112,7 @@ public sealed class StaticGeometry
                 passes |= cameraPass;
             if ((batch.Passes & RenderPass.Shadow) != 0 &&
                 surface is not (Surface.Water or Surface.Smoke or Surface.Sky) &&
-                scene.Lighting is Lighting light && Geometry.Visible(cluster.Min, cluster.Max, light.LightViewProjection))
+                scene.VisibleToLight(cluster.Min, cluster.Max))
                 passes |= RenderPass.Shadow;
             if (passes != RenderPass.None)
                 scene.Batches.Add(batch with { Passes = passes });

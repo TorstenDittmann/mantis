@@ -85,4 +85,13 @@ with tempfile.TemporaryDirectory() as tmp:
     assert [frames[t]["state"]["exposure"]["stops"] for t in (0, 480, 960)] == [.35, -1.65, .35]
     assert [(f["tick"], e["kind"]) for f in frames for e in f["events"]] == [
         (480, "dimmed"), (960, "returned")]
-    print("Verified harbor extraction, Crown boss fight, village crossing, Pelagic, Glasshouse, Foundry and Clerestory loops.")
+    trace = Path(tmp) / "lamplighter.json"
+    end = run("Lamplighter", "--verify", "--expect-complete", "--save", trace)
+    assert end["verified"] and end["succeeded"] and end["tick"] == 960
+    frames = json.loads(trace.read_text())["frames"]
+    assert frames[0]["state"] == frames[-1]["state"] != frames[480]["state"]
+    assert [(f["state"]["lamp"]["power"], f["state"]["arch"]["power"]) for f in frames[::240]] == [
+        (1, 1), (1, 0), (0, 1), (0, 0), (1, 1)]
+    assert frames[0]["state"]["lamp"]["x"] != frames[96]["state"]["lamp"]["x"]
+    assert frames[0]["state"]["lamp"] == frames[192]["state"]["lamp"]
+    print("Verified harbor extraction, Crown boss fight, village crossing, Pelagic, Glasshouse, Foundry, Clerestory and Lamplighter.")

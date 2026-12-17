@@ -218,7 +218,8 @@ function fixture(available = true) {
 function checkRenderer(colorExtension) {
     globalThis.window = { addEventListener() {} };
     const images = new Set(), buffers = new Set(), enabled = new Set(), calls = [];
-    const pbr = [];
+    const pbr = [], locals = [];
+    let viewport, lightMatrix, unit, localUnit, localCount;
     let hooks, bound, program, surface, write = true, rejectMultisample = false;
     let linear, postTint, read, rejectFloat = false, floatSamples = [2];
     function allocate(set) {
@@ -234,12 +235,25 @@ function checkRenderer(colorExtension) {
         getShaderParameter: () => true, getProgramParameter: () => true,
         createProgram: () => ({}), useProgram: value => program = value,
         getUniformLocation: (_, name) => name,
+        uniform1i(name, value) {
+            if (name === 'localShadowMap') localUnit = value;
+        },
         uniform4f(name, x, y, z, w) {
             if (name === 'material') { surface = x; linear = y; }
             if (name === 'postTint') postTint = [x, y, z, w];
+            if (name === 'localLights[0]') localCount = x;
         },
         uniform4fv(name, data, start, count) {
             if (name.startsWith('pbr')) pbr.push([name, ...data.subarray(start, start + count)]);
+            if (name === 'localLights[0]') {
+                localCount = data[start];
+                locals.push([name, start, count]);
+            }
+        },
+        uniformMatrix4fv(name, transpose, data, start, count) {
+            assert.equal(transpose, false);
+            if (name === 'lightViewProjection') lightMatrix = start;
+            if (name === 'localMatrices[0]') locals.push([name, start, count]);
         },
         createTexture: () => allocate(images), deleteTexture: value => assert.ok(images.delete(value)),
         createRenderbuffer: () => allocate(images), deleteRenderbuffer: value => assert.ok(images.delete(value)),
@@ -248,7 +262,11 @@ function checkRenderer(colorExtension) {
             if (target === 'READ_FRAMEBUFFER') read = value;
             else bound = value;
         },
-        texStorage2D(_, levels, format) { bound.format = format; },
+        activeTexture(value) { unit = value; },
+        texStorage2D(_, levels, format, width, height) {
+            bound.format = format;
+            bound.storage = [unit, width, height];
+        },
         renderbufferStorageMultisample(_, samples, format) {
             assert.equal(samples, 2, 'expected common color and depth sample count');
             bound.multisample = true;
@@ -261,9 +279,11 @@ function checkRenderer(colorExtension) {
         },
         depthMask: value => write = value,
         enable: key => enabled.add(key), disable: key => enabled.delete(key),
+        viewport(...box) { viewport = box; },
+        clear() { if (bound) bound.clears = (bound.clears ?? 0) + 1; },
         drawElementsInstanced() {
             assert.ok(enabled.has('DEPTH_TEST') && enabled.has('BLEND'));
-            calls.push({ bound, write, program, surface, linear });
+            calls.push({ bound, write, program, surface, linear, viewport, lightMatrix, localUnit, localCount });
         },
         blitFramebuffer() {
             assert.equal(read.format, bound.format, 'resolve texture and multisample color should match');
@@ -278,7 +298,7 @@ function checkRenderer(colorExtension) {
     }, { get: (target, key) => target[key] ?? (/^[A-Z]/.test(key) ? key : () => {}) });
     // Water requests both transparent and shadow but is skipped by the shadow shader.
     let draws = new Int32Array([0, 0, 0, 0, 3, 0, 0, 0, 2, 10, 0, 0, 0, 0, 4]);
-    const floats = Float32Array.from({ length: 128 }, (_, i) => i / 8);
+    const floats = Float32Array.from({ length: 128 + 452 }, (_, i) => i / 8);
     const runtime = {
         localHeapViewI32: () => draws, localHeapViewF32: () => floats,
         localHeapViewU8: () => new Uint8Array(256),
@@ -380,6 +400,63 @@ function checkRenderer(colorExtension) {
     assert.deepEqual(pbr, expected, 'rebind each material in shadow, opaque and transparent passes');
     assert.equal(window.mantisProfile.uploadedBytes, 0, 'uniforms are not geometry or atlas uploads');
 
+    // Two PBR batches, followed by a sparse face list in the same mock heap.
+    // Point in slot 1, spot in slot 3. Matrix offsets must use tile IDs, not loop indices.
+    assert.equal(window.mantisProfile.localShadowFaces, 0);
+    assert.deepEqual(locals, []);
+    const tiles = [6, 7, 8, 9, 10, 11, 18];
+    draws = new Int32Array([0, 0, 0, 8, 3, 0, 0, 0, 8, 8, ...tiles]);
+    const lights = stats.instrument({ Draw(count, faces) {
+        calls.length = locals.length = 0;
+        floats[128] = count;
+        hooks.beginSubmission();
+        hooks.submit(128, 0, 0, 10, 4, 0x321, 0, 256, 0, count ? 128 * 4 : 0, 10 * 4, faces);
+    } });
+    lights.Draw(4, tiles.length);
+    const tileSize = 2048 / 8;
+    check(2, 2, 4, shadowBytes + 24 * tileSize ** 2 * 4);
+    const atlas = calls[1].bound;
+    assert.deepEqual(atlas.storage, ['TEXTURE3', 6 * tileSize, 4 * tileSize]);
+    assert.equal(atlas.format, 'DEPTH_COMPONENT24');
+    assert.equal(atlas.clears, 1);
+    const lit = window.mantisProfile;
+    assert.equal(lit.localShadowFaces, 7);
+    assert.equal(stats.localShadowFaces, 7);
+    assert.deepEqual(lit.stages, ['shadow', 'opaque', 'transparent']);
+    assert.equal(lit.passes.shadow.drawCalls, 8);
+    assert.equal(lit.passes.shadow.triangles, 32);
+    assert.equal(lit.triangles, 40);
+    assert.equal(lit.uploadedBytes, 0);
+    assert.deepEqual(locals, [['localLights[0]', 128, 68], ['localMatrices[0]', 196, 384]]);
+    for (const [i, tile] of tiles.entries()) {
+        const face = calls[1 + i];
+        assert.equal(face.bound, atlas);
+        assert.equal(face.program, calls[0].program);
+        assert.equal(face.lightMatrix, 196 + tile * 16);
+        assert.deepEqual(face.viewport, [tile % 6 * tileSize, Math.floor(tile / 6) * tileSize, tileSize, tileSize]);
+    }
+    for (const world of calls.slice(8)) {
+        assert.equal(world.lightMatrix, 1, 'restore sun matrix for receiving geometry');
+        assert.equal(world.localUnit, 3);
+        assert.equal(world.localCount, 4);
+        assert.deepEqual(world.viewport, [0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight]);
+    }
+    draws[10] = 0;
+    lights.Draw(1, 1);
+    assert.equal(calls[1].bound, atlas, 'reuse atlas for a single spotlight');
+    assert.equal(atlas.clears, 2);
+    assert.equal(window.mantisProfile.passes.shadow.drawCalls, 2);
+    lights.Draw(1, 0);
+    check(1, 1, 4, shadowBytes);
+    assert.ok(!buffers.has(atlas));
+    assert.equal(window.mantisProfile.localShadowFaces, 0);
+    assert.equal(window.mantisProfile.passes.shadow.drawCalls, 1);
+    assert.deepEqual(locals, [['localLights[0]', 128, 68]]);
+    assert.equal(calls[1].localUnit, 1, 'sample valid depth after atlas release');
+    assert.equal(calls[1].localCount, 1);
+    lights.Draw(0, 0);
+    assert.equal(calls[1].localCount, 0, 'clear stale uniforms when all local lights are removed');
+
     draws = new Int32Array([0, 0, 0, 8, 3]);
     floats.set([.25, .5, 1], 2);
     rejectMultisample = false;
@@ -432,4 +509,4 @@ function checkRenderer(colorExtension) {
 checkRenderer('EXT_color_buffer_float');
 checkRenderer('EXT_color_buffer_half_float');
 checkRenderer(null);
-console.log('Passed WebGL graph dispatch, HDR fallback, target lifecycle, pass timing, invalidation and bounded backlog.');
+console.log('Passed WebGL graph dispatch, local shadows, HDR fallback, target lifecycle, pass timing, invalidation and bounded backlog.');

@@ -94,6 +94,13 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             uniforms[name] = gl.getUniformLocation(program, name);
         gl.uniform1i(gl.getUniformLocation(program, 'atlas'), 0);
         gl.uniform1i(gl.getUniformLocation(program, 'shadowMap'), 1);
+        if (fs === litFragment) {
+            uniforms.localLights = gl.getUniformLocation(program, 'localLights[0]');
+            uniforms.localMatrices = gl.getUniformLocation(program, 'localMatrices[0]');
+            uniforms.localShadowMap = gl.getUniformLocation(program, 'localShadowMap');
+            gl.uniform1i(uniforms.localShadowMap, 1);
+            uniforms.hasLocalLights = false;
+        }
         return uniforms;
     }
 
@@ -108,7 +115,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         return texture;
     }
 
-    // The atlas stays on unit 0, shadow depth on 1 and resolved world color on 2.
+    // The atlas stays on unit 0, sun depth on 1, resolved color on 2 and local depth on 3.
     // Keep compiled programs across toggles but release unused image storage.
     function release(target) {
         if (target.multisample) gl.deleteFramebuffer(target.multisample);
@@ -130,14 +137,20 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             throw new Error('Incomplete WebGL render target.');
     }
 
-    function shadows() {
+    function shadowSize() {
         const lowPower = quality === 'auto' && !paused && (software || matchMedia('(pointer: coarse)').matches);
-        const size = quality === 'review' || lowPower ? 1024 : 2048;
-        const target = { size, framebuffer: framebuffer() };
+        return quality === 'review' || lowPower ? 1024 : 2048;
+    }
+
+    // Match LocalLightBuffer. Four light slots each reserve six face matrices.
+    const FACES = 6, SLOTS = 4, MATRIX_OFFSET = 17 * 4;
+    function shadows(size, local = false) {
+        const width = local ? size * FACES : size, height = local ? size * SLOTS : size;
+        const target = { size, width, height, framebuffer: framebuffer() };
         try {
-            gl.activeTexture(gl.TEXTURE1);
+            gl.activeTexture(local ? gl.TEXTURE3 : gl.TEXTURE1);
             target.map = texture();
-            gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, size, size);
+            gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, width, height);
             gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, target.map, 0);
             gl.drawBuffers([gl.NONE]);
             gl.readBuffer(gl.NONE);
@@ -216,17 +229,22 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         return target;
     }
 
-    let basic, shadow, lit, post, light, world;
-    function targets(lighting, tint, width, height, hdr) {
+    let basic, shadow, lit, post, light, localAtlas, world;
+    function targets(lighting, tint, width, height, hdr, localShadowFaces) {
         if (light && !lighting) {
             release(light);
             light = null;
+        }
+        if (localAtlas && !localShadowFaces) {
+            release(localAtlas);
+            localAtlas = null;
         }
         if (world && (!tint || world.width !== width || world.height !== height || world.hdrRequested !== hdr)) {
             release(world);
             world = null;
         }
-        if (lighting) light ??= shadows();
+        if (lighting) light ??= shadows(shadowSize());
+        if (localShadowFaces) localAtlas ??= shadows(light.size / 8, true);
         if (tint && !world) {
             world = offscreen(width, height, hdr);
             // Reuse a fallback target too. Only resizing or changing modes
@@ -236,7 +254,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         stats.hdrReason = world?.hdrReason ?? null;
         stats.hdrStatus = !hdr ? 'off' : stats.hdrReason ? 'fallback' : 'active';
         stats.worldFormat = world?.colorFormat === gl.RGBA16F ? 'rgba16f' : 'rgba8';
-        stats.targetCount = (light ? 1 : 0) + (world ? world.multisample ? 3 : 2 : 0);
+        stats.localShadowFaces = localShadowFaces;
+        stats.targetCount = (light ? 1 : 0) + (localAtlas ? 1 : 0) + (world ? world.multisample ? 3 : 2 : 0);
     }
 
     gl.enable(gl.DEPTH_TEST);
@@ -247,7 +266,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
 
     const vertices = [], indices = [], instances = [];
     const stats = { drawCalls: 0, uploadedBytes: 0, geometryBuffers: 0, geometryBytes: 0, atlasBytes: 0, vertexArrays: 0,
-        targetCount: 0, software, hdrStatus: 'off', hdrReason: null, worldFormat: 'rgba8' };
+        targetCount: 0, localShadowFaces: 0, software, hdrStatus: 'off', hdrReason: null, worldFormat: 'rgba8' };
     if (meter) {
         stats.instrument = meter.instrument;
         canvas.addEventListener('webglcontextlost', () => meter.discard('context-lost'));
@@ -370,7 +389,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     // Keep the bits in sync with Mantis.Rendering.RenderPass.
     const COLOR = 1, SHADOW = 2, OVERLAY = 4, TRANSPARENT = 8;
     const identity = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-    function drawPass(shader, matrix, draws, count, lighting, pass, materials) {
+    function drawPass(shader, matrix, draws, count, lighting, pass, materials, local = 0, lightMatrix = lighting >>> 2) {
         const data = runtime.localHeapViewF32(), ids = runtime.localHeapViewI32();
         const start = draws >>> 2;
         const linear = stats.hdrStatus === 'active' ? 1 : 0;
@@ -380,11 +399,21 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         else gl.uniformMatrix4fv(shader.viewProjection, false, data, matrix >>> 2, 16);
         if (lighting) {
             const p = lighting >>> 2;
-            gl.uniformMatrix4fv(shader.lightViewProjection, false, data, p, 16);
+            gl.uniformMatrix4fv(shader.lightViewProjection, false, data, lightMatrix, 16);
             gl.uniform4fv(shader.eyeTime, data, p + 16, 4);
             gl.uniform4fv(shader.sunExposure, data, p + 20, 4);
             gl.uniform4fv(shader.flash, data, p + 24, 4);
             gl.uniform4fv(shader.haze, data, p + 28, 4);
+            // The transparent pass reuses this program. Upload once per frame,
+            // resetting just the count when the last local light disappears.
+            if (pass === COLOR && (local || shader.hasLocalLights)) {
+                shader.hasLocalLights = !!local;
+                gl.uniform1i(shader.localShadowMap, localAtlas ? 3 : 1);
+                if (local) gl.uniform4fv(shader.localLights, data, local >>> 2, MATRIX_OFFSET);
+                else gl.uniform4f(shader.localLights, 0, 0, 0, 0);
+                if (localAtlas) gl.uniformMatrix4fv(shader.localMatrices, false, data,
+                    (local >>> 2) + MATRIX_OFFSET, FACES * SLOTS * 16);
+            }
         }
         let material = -1;
         // WebRenderer sends vertex, index, instance, surface and pass for each draw.
@@ -446,12 +475,13 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
 
     // RenderPlan.PackedStages is ordered low nibble first. Stage IDs are
     // distinct from the per-batch RenderPass bits used inside drawPass.
-    function submit(matrix, color, draws, count, lighting, stages, tint, materials, exposure = 0) {
+    function submit(matrix, color, draws, count, lighting, stages, tint, materials, exposure = 0,
+        local = 0, tiles = 0, localShadowFaces = 0) {
         stats.drawCalls = 0;
         const width = gl.drawingBufferWidth, height = gl.drawingBufferHeight;
-        targets(lighting, tint, width, height, exposure > 0);
+        targets(lighting, tint, width, height, exposure > 0, localShadowFaces);
         const data = runtime.localHeapViewF32(), p = color >>> 2;
-        meter?.recordFrame(stats, data, matrix, width, height, light, world);
+        meter?.recordFrame(stats, data, matrix, width, height, light, world, localAtlas);
         for (; stages; stages >>>= 4) {
             switch (stages & 15) {
                 case 1: // Shadow
@@ -461,6 +491,18 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                     gl.viewport(0, 0, light.size, light.size);
                     gl.clear(gl.DEPTH_BUFFER_BIT);
                     drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials);
+                    if (localAtlas) {
+                        // Clear the atlas once. WebGL places slot zero in the bottom row.
+                        gl.bindFramebuffer(gl.FRAMEBUFFER, localAtlas.framebuffer);
+                        gl.clear(gl.DEPTH_BUFFER_BIT);
+                        const ids = runtime.localHeapViewI32(), size = localAtlas.size;
+                        for (let i = 0; i < localShadowFaces; i++) {
+                            const tile = ids[(tiles >>> 2) + i];
+                            gl.viewport((tile % FACES) * size, Math.floor(tile / FACES) * size, size, size);
+                            drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials, 0,
+                                (local >>> 2) + MATRIX_OFFSET + tile * 16);
+                        }
+                    }
                     break;
                 case 2: // Opaque, including the original color batches
                     if (lighting) lit ??= pipeline(litVertex, litFragment);
@@ -470,7 +512,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                     gl.viewport(0, 0, width, height);
                     gl.clearColor(data[p], data[p + 1], data[p + 2], data[p + 3]);
                     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-                    drawPass(lighting ? lit : basic, matrix, draws, count, lighting, COLOR, materials);
+                    drawPass(lighting ? lit : basic, matrix, draws, count, lighting, COLOR, materials, local);
                     break;
                 case 3: // Preserve opaque depth and batch order, without writing depth.
                     meter?.beginPass('transparent');
@@ -562,7 +604,7 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
         current.uploadStart = uploadedBytes;
     }
 
-    function recordFrame(stats, heap, matrix, width, height, light, world) {
+    function recordFrame(stats, heap, matrix, width, height, light, world, localAtlas) {
         if (!current) return;
         const data = current.data, offset = matrix >>> 2;
         data.width = width;
@@ -573,12 +615,14 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
         data.geometryBytes = stats.geometryBytes;
         data.quality.samples = world?.samples ?? samples;
         data.targetCount = stats.targetCount;
+        data.localShadowFaces = stats.localShadowFaces ?? 0;
         data.hdrStatus = stats.hdrStatus;
         data.hdrReason = stats.hdrReason;
         data.worldFormat = stats.worldFormat;
         // Estimate D24 as a 4-byte storage slot like RGBA8. Exclude the default
         // framebuffer. MSAA uses a separate single-sample color resolve texture.
         let targetBytes = light ? 4 * light.size * light.size : 0;
+        if (localAtlas) targetBytes += 4 * localAtlas.width * localAtlas.height;
         if (world) {
             const colorBytes = stats.worldFormat === 'rgba16f' ? 8 : 4;
             targetBytes += width * height * ((colorBytes + 4) * world.samples + (world.multisample ? colorBytes : 0));

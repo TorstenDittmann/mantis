@@ -65,6 +65,22 @@ public sealed class Scene
 {
     /// <summary>Opt in to a lit, shadow-mapped world. Null preserves the basic textured pipeline.</summary>
     public Lighting? Lighting { get; set; }
+    /// <summary>Up to four local sources for PBR materials. Assign before selecting visible clusters.</summary>
+    public LocalLight[] LocalLights { get; set; } = [];
+
+    internal bool VisibleToLight(Vector3 min, Vector3 max)
+    {
+        if (Lighting is not Lighting sun) return false;
+        if (Geometry.Visible(min, max, sun.LightViewProjection)) return true;
+        // A caster outside the sun's projection can still block a nearby point or spot source.
+        foreach (ref readonly var light in LocalLights.AsSpan())
+        {
+            if (!light.Casts) continue;
+            var closest = Vector3.Clamp(light.Position, min, max);
+            if (Vector3.DistanceSquared(closest, light.Position) <= light.Range * light.Range) return true;
+        }
+        return false;
+    }
     /// <summary>Optional full-screen RGB multiplier in [0,1]. Applied to the world before the HUD.</summary>
     public Vector3? PostTint { get; set; }
     /// <summary>Opt into a linear HDR world with exposure in stops [-12,12]. Null disables HDR, zero enables it.</summary>

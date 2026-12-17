@@ -6,9 +6,17 @@ The checklists track current status. This log preserves what was verified at eac
 
 ## Current handoff
 
-**Next suggested task — GFX-04.** Add independent colored point and spot lights alongside the sun. Compare a moving caster under two lanterns, including the unlit frame after both lights switch off. Keep inactive scenes free of local shadow targets. Continue [hardware qualification](roadmap/06-release.md) independently.
+**Next suggested task — GFX-05.** Rotate a high-dynamic-range environment past bright metal and matte ceramics. Keep geometry and camera fixed to separate highlight motion from object motion. Check that rotation reuses GPU storage. Continue [release qualification](roadmap/06-release.md) independently.
 
 **Release status.** Development builds only. Fixed-runner timing, physical hardware qualification, candidate release evidence and the release audit remain open. Keep all validation in Mantis. No external game migration is in progress.
+
+## Development SDK 0.4.0-dev.9
+
+The Linux Release build and 389 tests passed. The release checklist remains at 46 of 52. Six of 75 high-end 3D checks have evidence.
+
+- **GFX-04.** [Point and spot lights](local-lights.md) share a depth atlas. [Sixteen 193 × 129 frame pairs](../tests/local-lights-smoke.py) matched exactly between software Vulkan and WebGL. All 192 analytical probes per renderer agreed to the nearest RGB level. Both hosts released the atlas twice. The GPU still submits the full caster list per face. Tiled culling and larger light budgets remain open.
+- **[Lamplighter](https://fresh-star-6209.yeet.page/).** The [browser test](../tests/lamplighter-smoke.py) compared four lighting combinations with CPU snapshots at ticks 0, 240, 480 and 720. It measured seven, six, one and zero local shadow faces. The 960-tick native loop closed on the same pixels.
+- **Release evidence.** The normalized dev.8 tool passed isolated install, game edit, web and desktop export. All 14 checks passed for each of [HDR](https://github.com/TorstenDittmann/mantis/pull/5/checks) and [reproducibility tools](https://github.com/TorstenDittmann/mantis/pull/6/checks). The reference check on Linux CI still uses software Vulkan.
 
 ## Release evidence tools
 
