@@ -30,7 +30,7 @@ struct main0_out
     float4 sun [[user(locn6)]];
     float4 pointSource [[user(locn7)]];
     float4 fog [[user(locn8)]];
-    float2 surfaceMode [[user(locn9)]];
+    float4 surfaceMode [[user(locn9)]];
     float4 screenPosition [[user(locn10)]];
     float4 baseFactor [[user(locn11)]];
     float4 emissionNormal [[user(locn12)]];
@@ -86,12 +86,12 @@ vertex main0_out main0(main0_in in [[stage_in]], constant Camera& _27 [[buffer(0
     out.surfaceNormal = n;
     out.albedo = in.color * in.tint;
     out.coord = in.uv;
-    out.surfaceMode = _27.material.xy;
+    out.surfaceMode = _27.material;
     out.camera = _27.eyeTime;
     out.sun = _27.sunExposure;
     out.pointSource = _27.flash;
     out.fog = _27.haze;
-    out.screenPosition = float4(out.gl_Position.xyw, _27.material.z);
+    out.screenPosition = float4(out.gl_Position.xyw, _27.pbrTransmission.w);
     out.baseFactor = _27.pbrBase;
     out.emissionNormal = _27.pbrEmissionNormal;
     out.metalRoughOcclusion = _27.pbrFactors;

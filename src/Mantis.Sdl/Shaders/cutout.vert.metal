@@ -69,6 +69,7 @@ vertex main0_out main0(main0_in in [[stage_in]], constant Camera& _30 [[buffer(0
     {
         out.mapRegion.w += 8.0;
     }
+    out.mapRegion.w += ((64.0 * _30.material.w) + (1024.0 * _30.material.z));
     out.gl_Position = _30.lightViewProjection * float4(p, 1.0);
     return out;
 }

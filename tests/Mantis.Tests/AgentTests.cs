@@ -67,6 +67,8 @@ public sealed class AgentTests : IDisposable
         foreach (string name in new[] { "profile", "sequence", "capture" })
             Assert.Equal(["auto", "review", "standard", "cinematic"],
                 schemas[name]["quality"]!["enum"]!.AsArray().Select(q => q!.GetValue<string>()));
+        Assert.Equal(Mantis.Rendering.RenderDebug.Passes, schemas["capture"]["pass"]!["enum"]!.AsArray().Select(q => q!.GetValue<string>()));
+        Assert.Equal("integer", schemas["capture"]["x"]!["type"]!.GetValue<string>());
         Assert.Equal("integer", schemas["profile"]["frames"]!["type"]!.GetValue<string>());
         Call("profile", new { quality = "ultra" }, error: true, project: true);
         Call("sequence", new { tick = 0, until = 15, stride = 5 }, error: true, project: true);

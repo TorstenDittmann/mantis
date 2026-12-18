@@ -57,12 +57,9 @@ VARY(5) flat out vec4 camera;
 VARY(6) flat out vec4 sun;
 VARY(7) flat out vec4 pointSource;
 VARY(8) flat out vec4 fog;
-#ifdef MAPPED
-// Mapped programs append the index of refraction and thickness to the selector.
+// The selector and linear output flag. Mapped programs append the index of refraction and thickness,
+// others the draw index and debug view of a debug capture.
 VARY(9) flat out vec4 surfaceMode;
-#else
-VARY(9) flat out vec2 surfaceMode;
-#endif
 // Clip x, y and w, then the soft distance of a transparent draw (Batch.SoftDistance).
 VARY(10) out vec4 screenPosition;
 #ifndef MAPPED
@@ -87,6 +84,8 @@ void main() {
     // Carry reversed winding per instance, above the material's three flag bits.
     float orientation = determinant(mat3(model));
     if (orientation < 0.) mapRegion.w += 8.;
+    // A debug capture adds its view above the six flag bits and the draw index above that.
+    mapRegion.w += 64. * material.w + 1024. * material.z;
 #else
     // Give leaves and meadow grasses the same moving silhouette in both passes.
     if (material.x == 1.) {
@@ -127,7 +126,7 @@ void main() {
 #ifdef MAPPED
     surfaceMode = vec4(material.xy, pbrTransmission.yz);
 #else
-    surfaceMode = material.xy;
+    surfaceMode = material;
 #endif
     camera = eyeTime;
     sun = sunExposure;
@@ -139,7 +138,8 @@ void main() {
     pointSource = flash;
 #endif
     fog = haze;
-    screenPosition = vec4(gl_Position.xyw, material.z);
+    // The fourth transmission component is free in every program and carries the soft distance.
+    screenPosition = vec4(gl_Position.xyw, pbrTransmission.w);
 #ifndef MAPPED
     baseFactor = pbrBase;
 #endif

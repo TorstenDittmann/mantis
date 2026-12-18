@@ -78,7 +78,8 @@ unsafe class Render
         System.IO.Directory.SetCurrentDirectory(AppContext.BaseDirectory);
         if (!File.Exists("film.metal")) Directory.SetCurrentDirectory("../../..");
         bool capture = args.Contains("still") || args.Contains("preview"), bench = args.Contains("bench"), live = !capture && !bench;
-        int w = args.Contains("lite") ? 1280 : args.Contains("ultra") ? 2560 : 1920, h = (int)Math.Round(w * .42 / 2) * 2;
+        bool uhd = capture && args.Length > 1 && args[1] == "--uhd";
+        int w = uhd ? 3840 : args.Contains("lite") ? 1280 : args.Contains("ultra") ? 2560 : 1920, h = (int)Math.Round(w * .42 / 2) * 2;
         var film = new Film(); film.Reset(); var ids = new Dictionary<Mesh, int>();
         setup(w, h, live ? 1 : 0);
         fixed (byte* data = film.BakeSpray()) fixed (float* heights = film.Basin()) loadSpray(data, Film.VX, Film.VY, Film.VZ, heights, Film.MapWidth);
@@ -100,7 +101,7 @@ unsafe class Render
         if (capture)
         {
             var data = new byte[w * h * 4]; using var output = Console.OpenStandardOutput();
-            foreach (var sample in args.Skip(1))
+            foreach (var sample in args.Skip(uhd ? 2 : 1))
             {
                 var fields = sample.Split(',');
                 int t = int.Parse(fields[0]);

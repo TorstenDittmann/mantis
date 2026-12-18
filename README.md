@@ -79,9 +79,9 @@ The run finishes at tick 1920. Try the [replay walkthrough](docs/replay.md) to f
 | --- | --- |
 | Simulation | [Physics](docs/physics.md) · [Voxel worlds](docs/voxels.md) · [Command recordings](docs/commands.md) · [Networking](docs/network.md) |
 | Presentation | [Assets](docs/assets.md) · [Animation](docs/animation.md) · [Rendering](docs/render-graph.md) · [Camera views](docs/camera-views.md) · [Audio](docs/audio.md) · [UI](docs/ui.md) |
-| Inspection | [Object picking and camera bookmarks](docs/picking.md) · [Hot reload](docs/hot-reload.md) · [Replay review](docs/replay.md#review-a-change) |
+| Inspection | [Object picking and camera bookmarks](docs/picking.md) · [Debug captures](docs/render-debug.md) · [Hot reload](docs/hot-reload.md) · [Replay review](docs/replay.md#review-a-change) |
 | Performance | [CPU geometry audits](docs/geometry-audit.md) · [Frame profiling](docs/render-profiling.md) · [World budgets](docs/world-budgets.md) |
 | Developer beta | [Compatibility and rollback](docs/beta-compatibility.md) · [Report a problem](docs/beta-feedback.md) · [Release process](docs/releases.md) |
-| Contributing | [Agent instructions](AGENTS.md) · [Maintainer guide](docs/maintainers.md) · [Tests](docs/testing.md) · [Current handoff](docs/progress.md) |
+| Contributing | [Agent instructions](AGENTS.md) · [Maintainer guide](docs/maintainers.md) · [Tests](docs/testing.md) · [Handoffs](docs/progress/README.md) |
 
 Mantis and its original sample art use the [MIT license](LICENSE). The Crossing also uses [CC0 models](samples/Crossing/ASSETS.md). Preserve the [SDL notices](src/Mantis.Sdl/README.md#third-party-licenses) and [.NET runtime notices](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT) when redistributing builds.

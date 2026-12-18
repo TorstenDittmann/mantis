@@ -58,7 +58,7 @@ public sealed partial class SdlHost : IDisposable
         Height = height;
         try
         {
-            if (offscreen)
+            if (offscreen && !OperatingSystem.IsWindows())
                 Check(SetHintWithPriority("SDL_VIDEO_DRIVER", "offscreen", HintPriority.Override));
             Check(Init(InitFlags.Video));
             var metal = OperatingSystem.IsMacOS();
@@ -129,6 +129,13 @@ public sealed partial class SdlHost : IDisposable
         Triangles = 0;
         Array.Clear(_stats);
         Array.Clear(_cascadeStats);
+        RenderDebug.Saved? debug = _debug != DebugView.None ? RenderDebug.Apply(scene, _debug) : null;
+        try { DrawScene(scene, pngPath, start); }
+        finally { debug?.Restore(scene); }
+    }
+
+    private void DrawScene(Scene scene, string? pngPath, long start)
+    {
         var plan = RenderGraph.ForScene(scene);
         // Every pass of a temporal frame, the CPU cascade fit and light clusters included, sees the jittered camera.
         var unjittered = BeginTemporal(plan, scene);
@@ -161,7 +168,9 @@ public sealed partial class SdlHost : IDisposable
         _localLights.Update(scene, _refractionColor != 0);
         PrepareLocalShadows();
         PrepareViews(scene);
-        if (pngPath is not null && _download == 0)
+        bool download = pngPath is not null || KeepPixels;
+        if (!download) Pixels = null;
+        if (download && _download == 0)
             _download = Transfer(checked(Width * Height * 4), GPUTransferBufferUsage.Download);
 
         nint commands = Require(AcquireGPUCommandBuffer(_device));
@@ -224,14 +233,15 @@ public sealed partial class SdlHost : IDisposable
                         break;
                     }
                     case FrameStage.Hud:
-                        Render(commands, scene, RenderPass.Overlay);
+                        // Debug captures inspect the world only.
+                        if (_debug == DebugView.None) Render(commands, scene, RenderPass.Overlay);
                         overlay = Elapsed(begin);
                         break;
                     default: throw new InvalidOperationException($"Unsupported frame stage {stage}.");
                 }
                 _stats[(int)stage] = new(DrawCalls - calls, Triangles - triangles);
             }
-            if (pngPath is not null)
+            if (download && !DebugMotion)
             {
                 var pass = Require(BeginGPUCopyPass(commands));
                 DownloadFromGPUTexture(pass, Region(_color, Width, Height),
@@ -255,7 +265,7 @@ public sealed partial class SdlHost : IDisposable
         LastFrameLit = plan.Has(FrameStage.Shadow);
         long submitted = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
         // A fence wait includes queueing and synchronization. It is not a GPU timer.
-        bool wait = _window == 0 || pngPath is not null || motionCapture;
+        bool wait = _window == 0 || download || motionCapture;
         if (wait) Check(WaitForGPUIdle(_device));
         if (ProfileFrames)
         {
@@ -267,9 +277,10 @@ public sealed partial class SdlHost : IDisposable
                     AtmosphereMs = atmosphere, MotionMs = motion
                 };
         }
-        if (pngPath is not null)
+        if (download && !DebugMotion)
             SaveImage(pngPath);
         if (motionCapture) ReadMotion();
+        if (download && DebugMotion) SaveMotion(pngPath);
     }
 
     // Matches the shared std140 vertex block. Both passes use the same
@@ -438,14 +449,21 @@ public sealed partial class SdlHost : IDisposable
         SurfaceMaps? previousMaps = null;
         nint bound = pipeline;
         Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[3];
+        // Debug captures name each draw of the main camera's color passes.
+        bool debug = _debug != DebugView.None && lit && !shadow && !camera && active == null;
+        if (debug) uniforms.Material.W = (float)_debug;
+        if (debug && scene.Batches.Count > RenderDebug.MaxDraws + 1)
+            throw new InvalidOperationException($"Debug captures support at most {RenderDebug.MaxDraws + 1} draws.");
         // With an atmosphere or soft transparent draws the camera depth holds every opaque surface,
         // so fog stops at the ground and mist fades where it meets a prop.
         bool fogDepth = camera && RenderGraph.DepthCoversOpaque(scene);
         // Soft edges read the main camera's depth, so camera views draw them hard.
         bool softPass = required == RenderPass.Transparent && _activeView == null;
         float previousSoft = 0;
+        int index = -1;
         foreach (var batch in scene.Batches)
         {
+            index++;
             if (fogDepth ? (batch.Passes & RenderPass.Color) == 0
                 : (batch.Passes & required) == 0 || camera && (batch.Passes & RenderPass.Color) == 0) continue;
             var (mesh, instances) = batch;
@@ -479,15 +497,17 @@ public sealed partial class SdlHost : IDisposable
                 previousMaps = maps;
             }
             float soft = softPass ? batch.SoftDistance : 0;
-            if (lit && (previous != mesh.Surface || previousMaterial != mesh.Material || previousShading != shading ||
+            if (lit && (debug || previous != mesh.Surface || previousMaterial != mesh.Material || previousShading != shading ||
                 previousSoft != soft))
             {
-                uniforms.Material.Z = soft;
+                uniforms.Material.Z = debug ? index : 0;
                 uniforms.Material.X = maps != null ? shading != null ? SurfaceShader.MappedShaderId : SurfaceMaps.ShaderId
                     : shading != null ? SurfaceShader.ShaderId : mesh.Material.HasValue ? PbrMaterial.ShaderId : (float)mesh.Surface;
                 // Shadow cutouts of a shaded mesh also leave out the instance color.
                 uniforms.Pbr = maps != null ? maps.Uniforms(mesh.Material!.Value, lit && mesh.Shading != null)
                     : mesh.Material?.Uniforms ?? default;
+                // The free fourth transmission component carries the soft distance to every lit program.
+                uniforms.Pbr = uniforms.Pbr with { Transmission = uniforms.Pbr.Transmission with { W = soft } };
                 Push(commands, uniforms);
                 if (shading != null && !shadow) PushSurface(commands, shading);
                 previous = mesh.Surface;
@@ -520,11 +540,13 @@ public sealed partial class SdlHost : IDisposable
         });
     }
 
-    private void SaveImage(string path)
+    private void SaveImage(string? path)
     {
         nint pixels = Require(MapGPUTransferBuffer(_device, _download, false));
         try
         {
+            if (KeepPixels) Pixels = CopyDownload(pixels);
+            if (path is null) return;
             var format = GetPixelFormatFromGPUTextureFormat(Rgba);
             nint surface = Require(CreateSurfaceFrom(Width, Height, format, pixels, Width * 4));
             try { Check(SavePNG(surface, path)); }

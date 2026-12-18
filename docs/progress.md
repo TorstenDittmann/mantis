@@ -2,9 +2,17 @@
 
 [Roadmap and checklists](roadmap.md) · [Contributor instructions](../AGENTS.md) · [Test selection](maintainers.md#select-tests-by-change)
 
-The checklists track current status. This log preserves what was verified at each milestone. Add new entries at the top and keep earlier results tied to the revision or fixture tested.
+The checklists track current status. Handoffs record what was verified at each milestone, tied to the revision or fixture tested.
 
-## Current handoff
+**New handoffs go in [docs/progress/](progress/README.md), one file per entry named `YYYY-MM-DD-topic.md`.** Do not add entries to this page. Each branch adds its own file, so parallel branches no longer conflict here. The newest handoffs are the last files in that folder. This page keeps the earlier log, newest first.
+
+## Handoffs before December 18, 2026
+
+**[Mantis website](../website/README.md).** The landing page uses portrait and landscape crops from a 3840-wide First Light capture. Nine feature clips play on demand. The showcase links to four separate scene pages. See the website guide for capture, export and browser tests. The generated players and hero videos stay outside Git.
+
+**EDIT-03 · [Render debug captures](render-debug.md).** `mantis capture --pass NAME` draws one debug channel instead of the final frame: `albedo`, `normals`, `roughness`, `depth`, `ids`, `direct`, `indirect`, `reflections`, `shadows`, `motion` or `overdraw`. `RenderDebug.Apply` turns off HDR, bloom, lens, atmosphere, TAA and the HUD for that frame and restores the scene afterwards, and both hosts draw single-sampled. The lit template reads the view from the draw's material uniform, so non-mapped draws need no new uniform and mapped draws pack it into the map region. Object IDs encode the batch index as a stable color, depth is a log scale to 1,024 m, overdraw adds 4/255 per fragment and motion encodes the motion vectors in pixels. The capture receipt gains `debug`: a legend of every drawn batch with its ID color, stage, material and source asset file, part and material. `--x X --y Y` adds the pixel's channel value, distance and the draw that covers it, so a broken pixel leads to `Assets/...` and the draw index in one command. The agent `capture` tool takes `pass`, `x` and `y`. The lit template changed, so Verdigris was prepared again.
+
+The Release suite passed 780 tests on Linux with new [debug tests](../tests/Mantis.Tests/RenderDebugTests.cs). The [debug test](../tests/debug-smoke.py) drew a fixture with a wall, a mapped panel turned 30°, stacked and hidden cards, a blended pane, a moving tile, a shadow-only caster and a legacy quad. Every pass matched an analytic reference within 0.5/255 on SDL software Vulkan (Lavapipe) and Chromium WebGL (SwiftShader), with IDs, overdraw, motion and shadows exact. SDL and WebGL matched all 13 captures, and the normal frame was identical before and after the debug passes. The test then created a project with a sound and a faulty OBJ panel whose normals are reversed, found an away-facing pixel in the normals pass and traced it with `--pass normals --x --y` to draw 1 in `Assets/models/faulty.obj`, which `pick` confirmed. The surface, framegraph, PBR, glass, temporal, mapped, views, HDR, cascades, weather and Verdigris checks passed. Metal shaders were regenerated and not run on Apple hardware, hardware GPUs were not run, and the web player does not expose debug passes yet.
 
 **SKY-02 · [Rain, snow and wet surfaces](weather.md).** `Scene.Weather` darkens and glosses wet physical surfaces, fills puddles on level ground with rain rings, lays snow on upward faces and adds lightning from the sky. Up to eight `WeatherShelter` boxes keep the space below them dry along the slanted path of rain or snow, and `Weather.Cover` gives gameplay the same answer. With an atmosphere, rain streaks and snowflakes fall on four world-locked layers around the eye, stop at the camera depth and under shelters, and haze the air. `WeatherTimeline` blends seeded keys of rain, snow, storm, wind, gusts, temperature and sun, and integrates open and sheltered wetness, puddles and snow one tick at a time with checkpoints, so seeks match an uninterrupted run. Lightning strikes are drawn per 60-tick window, and thunder arrives at the speed of sound with the same strike number. The lit and fog templates gained a 20-vector weather block, so Verdigris was prepared again.
 
@@ -309,4 +317,4 @@ The development tool bundled the SDK, host templates and required runtime source
 
 ## Handoff format
 
-Use a short entry containing the affected checklist IDs, the change and why it matters, a reproducible verification command and its result, any remaining failures and the next action. Link a commit or CI run when available. For hardware claims, link the [candidate record](roadmap/06-release.md#candidate-record). Never mark a missing external result as passed.
+See the [handoff guide](progress/README.md#handoff-format).
