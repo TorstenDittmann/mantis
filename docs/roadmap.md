@@ -8,7 +8,7 @@
 
 The [developer beta checklist](beta.md) focuses on the first session with an installed SDK and an agent. Its checklist is separate from the stable release and high-end 3D totals.
 
-Read the [latest handoff](progress.md), choose a checklist below and follow the [maintainer guide](maintainers.md). The first open item in each checklist is a suggested next step. Parallel work is possible across areas. The counts describe checks of different sizes, so they cannot estimate release dates or percent readiness.
+Read the [latest handoffs](progress/README.md), choose a checklist below and follow the [maintainer guide](maintainers.md). The first open item in each checklist is a suggested next step. Parallel work is possible across areas. The counts describe checks of different sizes, so they cannot estimate release dates or percent readiness.
 
 The first six checklists (01–06) define the release criteria. The next five (07–11) track high-end 3D development independently. The table reports the two subtotals separately and includes both in the final total.
 
@@ -68,7 +68,7 @@ Keep the checklists as the source of truth. Give each area file a unique two-dig
 
 1. Keep each item on one line with a stable ID. Use `- [ ]` for open work and `- [x]` for demonstrated behavior. When work is partially complete, check only the demonstrated part and leave the remainder open. Keep existing IDs stable so old handoffs remain useful.
 2. Link each completed item to a regression test, reproducible benchmark or reviewable result. For open work, state what another agent should observe when it passes. Put blockers and the next experiment below the checklist.
-3. Record significant work in [progress.md](progress.md). Use `python3 tools/roadmap.py --write` from the root to refresh this table and `python3 tools/roadmap.py --check` to catch stale totals, malformed items, missing evidence links and missing local files. The tool never changes a checkbox.
+3. Record significant work as a new handoff file in [progress/](progress/README.md). Use `python3 tools/roadmap.py --write` from the root to refresh this table and `python3 tools/roadmap.py --check` to catch stale totals, malformed items, missing evidence links and missing local files. The tool never changes a checkbox.
 4. A regression reopens its item. Note the failing command and preserve the earlier evidence in the log. A green build alone cannot qualify untested devices.
 
 ## Release decision

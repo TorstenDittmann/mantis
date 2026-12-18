@@ -9,6 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 START, END = "<!-- progress:start -->", "<!-- progress:end -->"
 ITEM = re.compile(r"- \[([ x])\] `([A-Z]+-[0-9]{2,})` (\S.*)")
 LINK = re.compile(r"\[[^\]\n]+\]\(([^)]+)\)")
+# One file per handoff, so parallel branches add files instead of editing the same lines.
+HANDOFF = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.md")
 
 
 def prose(markdown):
@@ -91,6 +93,10 @@ def refresh(root, write=False, check=False):
     updated = before + START + "\n\n" + "\n".join(table) + "\n\n" + END + after
     validate_links(root, index, updated)
     for path in [root / "AGENTS.md", docs / "maintainers.md", docs / "progress.md", *sorted(docs.glob("beta*.md")), *files]:
+        validate_links(root, path, path.read_text(encoding="utf-8"))
+    for path in sorted((docs / "progress").glob("*")):
+        if path.name != "README.md" and not HANDOFF.fullmatch(path.name):
+            raise ValueError(f"docs/progress/{path.name} needs a YYYY-MM-DD-topic.md handoff name")
         validate_links(root, path, path.read_text(encoding="utf-8"))
     if original != updated:
         if check:

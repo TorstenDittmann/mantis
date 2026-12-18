@@ -5,7 +5,7 @@ Mantis is an open-source C# game engine for developers and coding agents. The sa
 ## Start here
 
 1. Read the current request and inspect `git status --short --branch` and `git log -5 --oneline`. Preserve changes from the user and other agents. Check the diff before touching a shared file.
-2. Read the [progress log](docs/progress.md) for the last handoff. Use the [roadmap](docs/roadmap.md) to find the matching checklist. When continuing independently, pick one open item with a testable outcome. Mention its ID in the handoff.
+2. Read the newest files in [docs/progress/](docs/progress/README.md) for the last handoffs (`ls docs/progress | tail`). Older ones are in the [progress log](docs/progress.md). Use the [roadmap](docs/roadmap.md) to find the matching checklist. When continuing independently, pick one open item with a testable outcome. Mention its ID in the handoff.
 3. Use the [maintainer guide](docs/maintainers.md) to find the implementation, relevant tests and reproduction steps. [MCP usage](docs/agents.md) is for agents operating games through the engine.
 4. **Keep development in Mantis.** No Man’s Village migration waits until Mantis is production-ready. Use original examples and synthetic fixtures. Do not use another game's maps, server or repository as a test dependency.
 
@@ -38,5 +38,5 @@ Prefer [Sculta-Pipe](docs/sculta.md) for new procedural hard-surface props. Keep
 ## Finish the change
 
 - Run the focused regression, the Release suite and the relevant [integration checks](docs/maintainers.md#select-tests-by-change). Record failures and untested platforms explicitly.
-- Update the matching checklist. Check a box only after its stated behavior passes and link the evidence. Add a concise handoff to the top of the [progress log](docs/progress.md) for a material milestone. Run `python3 tools/roadmap.py --write` after changing checkboxes and `python3 tools/roadmap.py --check` to validate the result.
+- Update the matching checklist. Check a box only after its stated behavior passes and link the evidence. For a material milestone, add a concise handoff as a new file in [docs/progress/](docs/progress/README.md) named `YYYY-MM-DD-topic.md`. Never edit [progress.md](docs/progress.md) for this, because parallel branches conflict there. Run `python3 tools/roadmap.py --write` after changing checkboxes and `python3 tools/roadmap.py --check` to validate the result.
 - Review `git diff --check`, `git diff --cached --check` and `git status --short`. Keep local paths, credentials, generated exports and unrelated changes out of commits. Follow the current task's authorization for commits, pushes and publication.
