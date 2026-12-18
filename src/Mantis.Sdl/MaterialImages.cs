@@ -131,8 +131,10 @@ public sealed partial class SdlHost
                 Sampler = _environment == 0 ? _sampler : _environmentSampler },
             LightData,
             Binding(maps?.Normal, false), Binding(maps?.MetallicRoughness, false),
-            Binding(maps?.Occlusion, false), Binding(maps?.Emissive, true)
+            Binding(maps?.Occlusion, false), Binding(maps?.Emissive, true), SceneDepthBinding
         ];
+        // The scene depth follows the material maps in the mapped program, and the light data otherwise.
+        if (!shadow && maps == null) bindings = [bindings[0], bindings[1], bindings[2], bindings[3], bindings[4], bindings[9]];
         BindGPUFragmentSamplers(pass, 0, bindings, shadow ? 1u : maps == null ? LitSamplers : MappedSamplers);
     }
 

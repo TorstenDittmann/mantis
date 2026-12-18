@@ -107,7 +107,13 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             uniforms.localMatrices = gl.getUniformLocation(program, 'localMatrices[0]');
             uniforms.localShadowMap = gl.getUniformLocation(program, 'localShadowMap');
             uniforms.environmentMap = gl.getUniformLocation(program, 'environmentMap');
+            for (const name of ['cascadeMatrices[0]', 'cameraInverse', 'cameraViewProjection', 'cascadeSplits',
+                'cascadeTexels', 'cascadeDepths', 'cascadeView', 'cascadeSettings'])
+                uniforms[name.replace('[0]', '')] = gl.getUniformLocation(program, name);
             gl.uniform1i(gl.getUniformLocation(program, 'localLightData'), 10);
+            // Unit 11 holds the camera depth for contact shadows. Unit 1 stands in when absent.
+            uniforms.sceneDepth = gl.getUniformLocation(program, 'sceneDepth');
+            gl.uniform1i(uniforms.sceneDepth, 1);
             gl.uniform1i(uniforms.localShadowMap, 1);
             gl.uniform1i(uniforms.environmentMap, 0);
             gl.uniform4f(uniforms.localLights, 0, -1, 0, 0);
@@ -128,7 +134,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     }
 
     // Unit 0 holds the atlas, 1 sun depth, 2 resolved color, 3 local depth and 4 the environment.
-    // Units 5 to 9 hold material maps and 10 the local light records and clusters.
+    // Units 5 to 9 hold material maps, 10 the local light records and clusters, and 11 the camera
+    // depth for contact shadows.
     // Keep compiled programs across toggles but release unused image storage.
     function release(target) {
         if (target.multisample) gl.deleteFramebuffer(target.multisample);
@@ -157,11 +164,11 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
 
     // Match LocalLightBuffer. Four shadow slots each reserve six face matrices after three header vectors.
     const FACES = 6, SLOTS = 4, MATRIX_OFFSET = 3 * 4, LIGHT_TEXELS = 256;
-    function shadows(size, local = false) {
-        const width = local ? size * FACES : size, height = local ? size * SLOTS : size;
+    function shadows(size, local = false, width = local ? size * FACES : size, height = local ? size * SLOTS : size,
+        unit = local ? gl.TEXTURE3 : gl.TEXTURE1) {
         const target = { size, width, height, framebuffer: framebuffer() };
         try {
-            gl.activeTexture(local ? gl.TEXTURE3 : gl.TEXTURE1);
+            gl.activeTexture(unit);
             target.map = texture();
             gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, width, height);
             gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, target.map, 0);
@@ -242,11 +249,20 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         return target;
     }
 
-    let basic, shadow, lit, mapped, cutout, post, light, localAtlas, world, environment;
-    function targets(lighting, tint, width, height, hdr, localShadowFaces) {
-        if (light && !lighting) {
+    let basic, shadow, lit, mapped, cutout, post, light, localAtlas, world, environment, sceneDepth;
+    // Match CascadeBuffer: four cascade matrices, the camera inverse and view-projection, then five vectors.
+    const CASCADE_VECTORS = 96;
+    function targets(lighting, tint, width, height, hdr, localShadowFaces, cascadeCount, cascadeResolution, depthPass) {
+        // Cascades share one atlas with a tile per cascade. Changing the count replaces it.
+        const lightWidth = cascadeCount ? cascadeCount * cascadeResolution : shadowSize();
+        const lightHeight = cascadeCount ? cascadeResolution : lightWidth;
+        if (light && (!lighting || light.width !== lightWidth || light.height !== lightHeight)) {
             release(light);
             light = null;
+        }
+        if (sceneDepth && (!depthPass || sceneDepth.width !== width || sceneDepth.height !== height)) {
+            release(sceneDepth);
+            sceneDepth = null;
         }
         if (localAtlas && !localShadowFaces) {
             release(localAtlas);
@@ -256,8 +272,10 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             release(world);
             world = null;
         }
-        if (lighting) light ??= shadows(shadowSize());
-        if (localShadowFaces) localAtlas ??= shadows(light.size / 8, true);
+        if (lighting) light ??= shadows(lightHeight, false, lightWidth, lightHeight);
+        // Local tiles follow the square map size even when cascades replace it.
+        if (localShadowFaces) localAtlas ??= shadows(shadowSize() / 8, true);
+        if (depthPass) sceneDepth ??= shadows(height, false, width, height, gl.TEXTURE11);
         if (tint && !world) {
             world = offscreen(width, height, hdr);
             // Reuse a fallback target too. Only resizing or changing modes
@@ -268,7 +286,9 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         stats.hdrStatus = !hdr ? 'off' : stats.hdrReason ? 'fallback' : 'active';
         stats.worldFormat = world?.colorFormat === gl.RGBA16F ? 'rgba16f' : 'rgba8';
         stats.localShadowFaces = localShadowFaces;
-        stats.targetCount = (light ? 1 : 0) + (localAtlas ? 1 : 0) + (world ? world.multisample ? 3 : 2 : 0);
+        stats.shadowCascades = cascadeCount;
+        stats.targetCount = (light ? 1 : 0) + (localAtlas ? 1 : 0) + (sceneDepth ? 1 : 0)
+            + (world ? world.multisample ? 3 : 2 : 0);
     }
 
     gl.enable(gl.DEPTH_TEST);
@@ -281,7 +301,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     const uv1 = [], images = [], samplers = [];
     const stats = { drawCalls: 0, uploadedBytes: 0, geometryBuffers: 0, geometryBytes: 0,
         atlasBytes: 0, environmentBytes: 0, materialBytes: 0, vertexArrays: 0,
-        targetCount: 0, localShadowFaces: 0, software, hdrStatus: 'off', hdrReason: null, worldFormat: 'rgba8' };
+        targetCount: 0, localShadowFaces: 0, localShadowsDropped: 0, shadowCascades: 0, software, hdrStatus: 'off', hdrReason: null, worldFormat: 'rgba8' };
     if (meter) {
         stats.instrument = meter.instrument;
         canvas.addEventListener('webglcontextlost', () => meter.discard('context-lost'));
@@ -558,7 +578,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     const COLOR = 1, SHADOW = 2, OVERLAY = 4, TRANSPARENT = 8;
     const identity = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
     let frame = 0;
-    function prepareShader(shader, data, matrix, lighting, pass, local, lightMatrix) {
+    function prepareShader(shader, data, matrix, lighting, pass, local, lightMatrix, cascades = 0) {
         gl.useProgram(shader.program);
         // Column-major GLSL reads System.Numerics row vectors transposed.
         if (pass === OVERLAY) gl.uniformMatrix4fv(shader.viewProjection, false, identity);
@@ -581,6 +601,23 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                 else gl.uniform4f(shader.localLights, 0, -1, 0, 0);
                 if (localAtlas) gl.uniformMatrix4fv(shader.localMatrices, false, data,
                     (local >>> 2) + MATRIX_OFFSET, FACES * SLOTS * 16);
+            }
+            if (pass !== SHADOW && shader.cascadeView && shader.cascadeFrame !== frame && (cascades || shader.hasCascades)) {
+                shader.cascadeFrame = frame;
+                shader.hasCascades = !!cascades;
+                if (cascades) {
+                    const c = cascades >>> 2;
+                    gl.uniformMatrix4fv(shader.cascadeMatrices, false, data, c, 64);
+                    gl.uniformMatrix4fv(shader.cameraInverse, false, data, c + 64, 16);
+                    gl.uniformMatrix4fv(shader.cameraViewProjection, false, data, c + 80, 16);
+                    const v = c + CASCADE_VECTORS;
+                    gl.uniform4fv(shader.cascadeSplits, data, v, 4);
+                    gl.uniform4fv(shader.cascadeTexels, data, v + 4, 4);
+                    gl.uniform4fv(shader.cascadeDepths, data, v + 8, 4);
+                    gl.uniform4fv(shader.cascadeView, data, v + 12, 4);
+                    gl.uniform4fv(shader.cascadeSettings, data, v + 16, 4);
+                } else gl.uniform4f(shader.cascadeView, 0, 0, 0, 0);
+                gl.uniform1i(shader.sceneDepth, sceneDepth ? 11 : 1);
             }
         }
     }
@@ -605,8 +642,9 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         return entry.program;
     }
 
+    // A camera depth pass draws the shadow casters of the color pass with the shadow programs.
     function drawPass(standard, matrix, draws, count, lighting, pass, materials, maps,
-        local = 0, lightMatrix = lighting >>> 2, surfaces = 0, parameters = 0) {
+        local = 0, lightMatrix = lighting >>> 2, surfaces = 0, parameters = 0, cascades = 0, camera = false) {
         const data = runtime.localHeapViewF32(), ids = runtime.localHeapViewI32();
         const start = draws >>> 2;
         const linear = stats.hdrStatus === 'active' ? 1 : 0;
@@ -614,7 +652,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         let shader, material = -1;
         // WebRenderer sends vertex, index, instance, surface and pass for each draw.
         for (let i = start; i < start + count; i += 5) {
-            if (!(ids[i + 4] & pass)) continue;
+            if (!(ids[i + 4] & pass) || camera && !(ids[i + 4] & COLOR)) continue;
             const surface = ids[i + 3];
             // Water, smoke and sky receive light without casting a shadow.
             if (pass === SHADOW && (surface === 2 || surface === 5 || surface === 7)) continue;
@@ -635,7 +673,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                 material = -1;
                 if (ready.has(shader)) gl.useProgram(shader.program);
                 else {
-                    prepareShader(shader, data, matrix, lighting, pass, local, lightMatrix);
+                    prepareShader(shader, data, matrix, lighting, pass, local, lightMatrix, cascades);
                     ready.add(shader);
                 }
             }
@@ -700,22 +738,32 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     // RenderPlan.PackedStages is ordered low nibble first. Stage IDs are
     // distinct from the per-batch RenderPass bits used inside drawPass.
     function submit(matrix, color, draws, count, lighting, stages, tint, materials, exposure = 0,
-        local = 0, tiles = 0, localShadowFaces = 0, maps = 0, surfaces = 0, parameters = 0) {
+        local = 0, tiles = 0, localShadowFaces = 0, maps = 0, surfaces = 0, parameters = 0,
+        cascades = 0, cascadeCount = 0, cascadeResolution = 0, localShadowsDropped = 0) {
         frame++;
         stats.drawCalls = 0;
+        stats.localShadowsDropped = localShadowsDropped;
         const width = gl.drawingBufferWidth, height = gl.drawingBufferHeight;
-        targets(lighting, tint, width, height, exposure > 0, localShadowFaces);
+        let depthPass = false;
+        for (let s = stages; s; s >>>= 4) depthPass ||= (s & 15) === 6;
+        targets(lighting, tint, width, height, exposure > 0, localShadowFaces, cascadeCount, cascadeResolution, depthPass);
         const data = runtime.localHeapViewF32(), p = color >>> 2;
-        meter?.recordFrame(stats, data, matrix, width, height, light, world, localAtlas);
+        meter?.recordFrame(stats, data, matrix, width, height, light, world, localAtlas, sceneDepth);
         for (; stages; stages >>>= 4) {
             switch (stages & 15) {
                 case 1: // Shadow
                     shadow ??= pipeline(shadowVertex, shadowFragment);
                     meter?.beginPass('shadow', light.size);
                     gl.bindFramebuffer(gl.FRAMEBUFFER, light.framebuffer);
-                    gl.viewport(0, 0, light.size, light.size);
+                    gl.viewport(0, 0, light.width, light.height);
                     gl.clear(gl.DEPTH_BUFFER_BIT);
-                    drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials, maps);
+                    if (!cascadeCount) drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials, maps);
+                    for (let i = 0; i < cascadeCount; i++) {
+                        meter?.beginCascade();
+                        gl.viewport(i * cascadeResolution, 0, cascadeResolution, cascadeResolution);
+                        drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials, maps, 0, (cascades >>> 2) + i * 16);
+                        meter?.endCascade();
+                    }
                     if (localAtlas) {
                         // Clear the atlas once. WebGL places slot zero in the bottom row.
                         gl.bindFramebuffer(gl.FRAMEBUFFER, localAtlas.framebuffer);
@@ -738,14 +786,14 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                     gl.clearColor(data[p], data[p + 1], data[p + 2], data[p + 3]);
                     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
                     drawPass(lighting ? lit : basic, matrix, draws, count, lighting, COLOR, materials, maps, local,
-                        lighting >>> 2, surfaces, parameters);
+                        lighting >>> 2, surfaces, parameters, cascades);
                     break;
                 case 3: // Preserve opaque depth and batch order, without writing depth.
                     meter?.beginPass('transparent');
                     gl.depthMask(false);
                     try {
                         drawPass(lighting ? lit : basic, matrix, draws, count, lighting, TRANSPARENT, materials, maps, local,
-                            lighting >>> 2, surfaces, parameters);
+                            lighting >>> 2, surfaces, parameters, cascades);
                     }
                     finally { gl.depthMask(true); }
                     break;
@@ -757,6 +805,15 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                     meter?.beginPass('overlay');
                     gl.clear(gl.DEPTH_BUFFER_BIT);
                     drawPass(basic, matrix, draws, count, 0, OVERLAY, 0, 0);
+                    break;
+                case 6: // Camera depth of shadow casters for contact shadows
+                    shadow ??= pipeline(shadowVertex, shadowFragment);
+                    meter?.beginPass('depth');
+                    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneDepth.framebuffer);
+                    gl.viewport(0, 0, width, height);
+                    gl.clear(gl.DEPTH_BUFFER_BIT);
+                    drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials, maps, 0, matrix >>> 2,
+                        0, 0, 0, true);
                     break;
                 default:
                     throw new Error('Unknown render stage.');
@@ -834,7 +891,7 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
         current.uploadStart = uploadedBytes;
     }
 
-    function recordFrame(stats, heap, matrix, width, height, light, world, localAtlas) {
+    function recordFrame(stats, heap, matrix, width, height, light, world, localAtlas, sceneDepth) {
         if (!current) return;
         const data = current.data, offset = matrix >>> 2;
         data.width = width;
@@ -846,13 +903,16 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
         data.quality.samples = world?.samples ?? samples;
         data.targetCount = stats.targetCount;
         data.localShadowFaces = stats.localShadowFaces ?? 0;
+        data.localShadowsDropped = stats.localShadowsDropped ?? 0;
+        data.shadowCascades = stats.shadowCascades ?? 0;
         data.hdrStatus = stats.hdrStatus;
         data.hdrReason = stats.hdrReason;
         data.worldFormat = stats.worldFormat;
         // Estimate D24 as a 4-byte storage slot like RGBA8. Exclude the default
         // framebuffer. MSAA uses a separate single-sample color resolve texture.
-        let targetBytes = light ? 4 * light.size * light.size : 0;
+        let targetBytes = light ? 4 * light.width * light.height : 0;
         if (localAtlas) targetBytes += 4 * localAtlas.width * localAtlas.height;
+        if (sceneDepth) targetBytes += 4 * sceneDepth.width * sceneDepth.height;
         if (world) {
             const colorBytes = stats.worldFormat === 'rgba16f' ? 8 : 4;
             targetBytes += width * height * ((colorBytes + 4) * world.samples + (world.multisample ? colorBytes : 0));
@@ -874,6 +934,19 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
             } else current.data.gpuStatus = 'invalid';
         }
         passStart = performance.now();
+    }
+
+    // Per-cascade submissions inside the shadow pass, in atlas order.
+    let cascadeStart;
+    function beginCascade() {
+        if (!pass) return;
+        pass.cascades ??= [];
+        cascadeStart = { drawCalls: pass.drawCalls, triangles: pass.triangles };
+    }
+    function endCascade() {
+        if (!pass) return;
+        pass.cascades.push({ drawCalls: pass.drawCalls - cascadeStart.drawCalls,
+            triangles: pass.triangles - cascadeStart.triangles });
     }
 
     function draw(triangles) {
@@ -935,5 +1008,5 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
         return game;
     }
 
-    return { instrument, beginSubmission, recordFrame, beginPass, draw, endPass, discard };
+    return { instrument, beginSubmission, recordFrame, beginPass, beginCascade, endCascade, draw, endPass, discard };
 }

@@ -99,7 +99,7 @@ public sealed partial class SdlHost
             long colorBytes = _worldFormat == FloatColor ? 8 : 4;
             long bytesPerPixel = (_color != 0 ? 4 : 0) + (_depth != 0 ? 4 : 0) + (_postColor != 0 ? colorBytes : 0)
                 + (_multisampleColor != 0 ? LitSamples * colorBytes : 0) + (_multisampleDepth != 0 ? LitSamples * 4 : 0);
-            return pixels * bytesPerPixel + (_shadowMap != 0 ? 4L * ShadowSize * ShadowSize : 0)
+            return pixels * bytesPerPixel + SunTargetBytes
                 + (_localAtlas != 0 ? 4L * TileSize * TileSize * LocalLightBuffer.Columns * LocalLightBuffer.Rows : 0);
         }
     }
@@ -143,6 +143,7 @@ public sealed partial class SdlHost
         ReleaseLightData();
         ReleaseTarget(_shadowMap);
         _shadowPipeline = _shadowMap = 0;
+        ReleaseCascadeTargets();
     }
 
     private void SetWorldFormat(GPUTextureFormat format)

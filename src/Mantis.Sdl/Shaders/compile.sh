@@ -17,7 +17,7 @@ for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag po
     glslangValidator -V $define "$source" -o "$shader.spv"
     spirv-val "$shader.spv"
     spirv-cross "$shader.spv" --msl --msl-decoration-binding --output "$shader.metal"
-    sed -i '${/^[[:space:]]*$/d;}' "$shader.metal"
+    sed -i -e 's/[[:space:]]*$//' -e '${/^$/d;}' "$shader.metal"
     case "$shader" in
         scene.*|post.*|shadow.vert|mapped.*|cutout.*|custom.*) continue ;;
         lit.vert) name=litVertex ;;

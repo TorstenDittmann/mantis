@@ -161,7 +161,8 @@ try
             start = tick, last = tick + (count - 1) * stride, stride, frames = count, litFrames,
             ticksPerSecond = ProjectGame.TicksPerSecond, driver = host.Driver, quality = Settings(),
             worldFormat = host.WorldFormat, hdrStatus = host.HdrStatus, hdrReason = host.HdrReason,
-            localShadowFaces = host.LocalShadowFaces,
+            localShadowFaces = host.LocalShadowFaces, localShadowsDropped = host.LocalShadowsDropped,
+            shadowCascades = host.ShadowCascades,
             stages = Stages(), targetCount = host.TargetCount, targetReleases = host.TargetReleases
         });
         File.WriteAllText(Path.Combine(path!, "sequence.json"), receipt + Environment.NewLine);
@@ -177,7 +178,8 @@ try
         build = game.Build, runId, followingReplay = follow, driver = host.Driver,
         stages = Stages(), targetCount = host.TargetCount, targetReleases = host.TargetReleases,
         worldFormat = host.WorldFormat, hdrStatus = host.HdrStatus, hdrReason = host.HdrReason,
-        localShadowFaces = host.LocalShadowFaces,
+        localShadowFaces = host.LocalShadowFaces, localShadowsDropped = host.LocalShadowsDropped,
+        shadowCascades = host.ShadowCascades,
         rendererBuild = typeof(SdlHost).Module.ModuleVersionId, quality = Settings(), measurements,
         audio = audio == null ? null : new { driver = audio.Driver, muted = audio.Muted, clipsQueued = audio.ClipsQueued, loopsStarted = audio.LoopsStarted }
     });
@@ -290,8 +292,8 @@ try
         for (int i = 0; i < 5; i++) Draw();
         long totalUploadBytes = 0;
         double simulation = 0, sceneTime = 0, submission = 0, wait = 0, upload = 0;
-        double shadow = 0, color = 0, overlay = 0, transparent = 0, post = 0;
-        int overlays = 0, alphaFrames = 0, postFrames = 0;
+        double shadow = 0, color = 0, overlay = 0, transparent = 0, post = 0, depth = 0;
+        int overlays = 0, alphaFrames = 0, postFrames = 0, depthFrames = 0;
         double lastSimulation = 0, lastScene = 0;
         System.Numerics.Matrix4x4 camera = default;
         start = Stopwatch.GetTimestamp();
@@ -318,6 +320,7 @@ try
             color += profile.ColorMs;
             if (profile.TransparentMs is double a) { transparent += a; alphaFrames++; }
             if (profile.PostProcessMs is double p) { post += p; postFrames++; }
+            if (profile.DepthMs is double d) { depth += d; depthFrames++; }
             if (profile.OverlayMs is double o) { overlay += o; overlays++; }
             totalUploadBytes += host.UploadedBytes;
         }
@@ -332,7 +335,12 @@ try
         {
             if (!ms.HasValue) return null;
             var counts = host.PassStats(stage);
-            return new { cpuMs = ms, gpuMs = (double?)null, drawCalls = counts.DrawCalls, triangles = counts.Triangles };
+            // Sun cascades in atlas order. Local light faces are in the shadow totals only.
+            var cascades = stage == FrameStage.Shadow && host.ShadowCascades > 0
+                ? Enumerable.Range(0, host.ShadowCascades).Select(i => host.CascadeStats(i))
+                    .Select(c => new { drawCalls = c.DrawCalls, triangles = c.Triangles }).ToArray() : null;
+            return new { cpuMs = ms, gpuMs = (double?)null, drawCalls = counts.DrawCalls, triangles = counts.Triangles,
+                cascades };
         }
         var last = host.LastTimings;
         var lastFrame = new
@@ -349,13 +357,15 @@ try
             textures = new { atlasBytes = host.AtlasBytes, environmentBytes = host.EnvironmentBytes,
                 materialBytes = host.MaterialBytes, targetBytes = host.TargetBytes, targetCount = host.TargetCount },
             worldFormat = host.WorldFormat, hdrStatus = host.HdrStatus, hdrReason = host.HdrReason,
-            localShadowFaces = host.LocalShadowFaces,
+            localShadowFaces = host.LocalShadowFaces, localShadowsDropped = host.LocalShadowsDropped,
+            shadowCascades = host.ShadowCascades,
             stages = Stages(), gpuStatus = "unavailable",
             passes = new
             {
                 shadow = Stage(FrameStage.Shadow, last.ShadowMs), color = Stage(FrameStage.Opaque, last.ColorMs),
                 transparent = Stage(FrameStage.Transparent, last.TransparentMs),
-                postProcess = Stage(FrameStage.PostProcess, last.PostProcessMs), overlay = Stage(FrameStage.Hud, last.OverlayMs)
+                postProcess = Stage(FrameStage.PostProcess, last.PostProcessMs), overlay = Stage(FrameStage.Hud, last.OverlayMs),
+                depth = Stage(FrameStage.Depth, last.DepthMs)
             }
         };
         return new
@@ -373,7 +383,7 @@ try
             {
                 shadow = Pass(shadow, litFrames), color = Pass(color, frames),
                 transparent = Pass(transparent, alphaFrames), postProcess = Pass(post, postFrames),
-                overlay = Pass(overlay, overlays)
+                overlay = Pass(overlay, overlays), depth = Pass(depth, depthFrames)
             }
         };
     }
