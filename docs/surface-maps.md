@@ -1,6 +1,6 @@
 # Independent material textures
 
-Use [PBR factors](materials.md) for a uniform surface. If the base color and roughness use different images, UVs or sampling modes, bind them to the same mesh with [SurfaceMaps](../src/Mantis.Rendering/SurfaceMaps.cs). The SDL and WebGL hosts use the same shader source and shadow coverage rules.
+Use [PBR factors](materials.md) for a uniform surface. If the base color and roughness use different images, UVs or sampling modes, bind them to the same mesh with [SurfaceMaps](../src/Mantis.Rendering/SurfaceMaps.cs). The SDL and WebGL hosts use the same shader source and shadow coverage rules. For seeded 4K detail that is baked at build time instead of committed, see [finishes](finishes.md).
 
 ## Paint a mesh
 

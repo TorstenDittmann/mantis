@@ -37,7 +37,7 @@ python3 tools/sample_models.py --project Glasshouse --write
 
 ## Trace the five passes
 
-For this version of the scene, the native 640 × 360 review frame at tick 480 submits 26 draws and 387,123 triangles including shadows. The transparent geometry fits in one draw. Use `measurements.lastFrame.passes` to see the breakdown. The browser exposes this data under `window.mantisProfile` with `?profile=1`.
+For this version of the scene, the native 640 × 360 review frame at tick 480 submits 26 draws and 1,626,891 triangles including shadows. The transparent geometry fits in one draw. Use `measurements.lastFrame.passes` to see the breakdown. The browser exposes this data under `window.mantisProfile` with `?profile=1`.
 
 | Stage | What to look for |
 | --- | --- |

@@ -28,6 +28,6 @@ mantis export web --project samples/Astrolabe --out artifacts/astrolabe
 python3 -B tests/astrolabe-smoke.py artifacts/astrolabe
 ```
 
-The first four checks need no display. Expect 104 scene nodes, eight materials and a 180° carrier rotation at tick 480. The imported asset has 74,256 unique triangles. The 103 primitive placements submit 77,420 triangles before the surrounding stage. The [WebGL check](../../tests/astrolabe-smoke.py) needs the [visual test dependencies](../../docs/testing.md). It compares five poses and the closing frame against the start.
+The first four checks need no display. Expect 104 scene nodes, eight materials and a 180° carrier rotation at tick 480. The imported asset has 238,344 unique triangles. The color pass submits about 266,000 triangles at tick 0, including the surrounding stage. The [WebGL check](../../tests/astrolabe-smoke.py) needs the [visual test dependencies](../../docs/testing.md). It compares five poses and the closing frame against the start.
 
 The model and game code are original MIT-licensed Mantis sample assets. [Sculta](https://github.com/wrong-nebula/sculta) is an optional external GPL-3.0-or-later compiler used to generate the GLB. The browser plays the prepared scene without the compiler.
