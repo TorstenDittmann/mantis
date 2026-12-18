@@ -35,6 +35,7 @@ internal sealed partial class WebRenderer
     private readonly LocalLightBuffer _localLights = new();
     private readonly CascadeBuffer _cascades = new();
     private readonly AtmosphereBuffer _atmosphere = new();
+    private readonly WeatherBuffer _weather = new();
     private int[] _draws = [];
     private int[] _mapBindings = [];
     private PbrUniforms[] _pbr = [];
@@ -151,6 +152,7 @@ internal sealed partial class WebRenderer
         _localLights.Update(scene, refraction);
         _cascades.Update(scene);
         _atmosphere.Update(scene);
+        _weather.Update(scene);
         if (_texture != scene.Texture)
         {
             var atlas = scene.Texture;
@@ -405,6 +407,7 @@ internal sealed partial class WebRenderer
         fixed (float* mainTexels = _localLights.Texels)
         fixed (float* cascades = _cascades.Data)
         fixed (float* atmosphere = _atmosphere.Data)
+        fixed (float* weather = _weather.Data)
         fixed (float* screenData = _screens)
         fixed (float* temporalData = _temporalData)
         fixed (int* previousInstances = _previousInstances)
@@ -418,7 +421,7 @@ internal sealed partial class WebRenderer
                 _localLights.ShadowsDropped, (int)&lens, (int)views, scene.Views.Count, (int)viewLights, (int)mainTexels,
                 _localLights.TextureRows, refraction ? 1 : 0, _atmosphere.Active ? (int)atmosphere : 0, scene.Bloom.HasValue ? (int)&bloom : 0,
                 screens ? (int)screenData : 0, temporal ? (int)temporalData : 0, (int)previousInstances,
-                _debug != DebugView.None ? (int)debugDraws : 0);
+                _weather.Active ? (int)weather : 0, _debug != DebugView.None ? (int)debugDraws : 0);
 
         _feeds.EndFrame();
         _vertices.EndFrame();
@@ -687,5 +690,5 @@ internal sealed partial class WebRenderer
         int lighting, [JSMarshalAs<JSType.Number>] long stages, int tint, int materials, float exposure, int local, int tiles, int localShadowFaces,
         int mapBindings, int surfaces, int surfaceParameters, int cascades, int cascadeCount, int cascadeResolution,
         int localShadowsDropped, int lens, int views, int viewCount, int viewLights, int mainTexels, int mainRows,
-        int refraction, int atmosphere, int bloom, int screens, int temporal, int previousInstances, int debug);
+        int refraction, int atmosphere, int bloom, int screens, int temporal, int previousInstances, int weather, int debug);
 }
