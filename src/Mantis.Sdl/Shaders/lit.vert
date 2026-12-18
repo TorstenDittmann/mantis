@@ -63,7 +63,8 @@ VARY(9) flat out vec4 surfaceMode;
 #else
 VARY(9) flat out vec2 surfaceMode;
 #endif
-VARY(10) out vec3 screenPosition;
+// Clip x, y and w, then the soft distance of a transparent draw (Batch.SoftDistance).
+VARY(10) out vec4 screenPosition;
 #ifndef MAPPED
 VARY(11) flat out vec4 baseFactor;
 #endif
@@ -138,7 +139,7 @@ void main() {
     pointSource = flash;
 #endif
     fog = haze;
-    screenPosition = gl_Position.xyw;
+    screenPosition = vec4(gl_Position.xyw, material.z);
 #ifndef MAPPED
     baseFactor = pbrBase;
 #endif

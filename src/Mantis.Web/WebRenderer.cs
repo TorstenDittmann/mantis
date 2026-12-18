@@ -12,6 +12,8 @@ namespace Mantis.Web;
 internal sealed partial class WebRenderer
 {
     private const int DrawStride = 5, MapStride = 11;
+    // Pass flags use the low four bits of a packed draw. webgl.js reads the soft distance above them.
+    private const int SoftShift = 8;
     private readonly record struct ImageKey(Atlas Image, bool Srgb);
     private readonly record struct SamplerKey(int S, int T, int Min, int Mag, int Anisotropy);
     private readonly Slots<Vertex[]> _vertices = new();
@@ -201,6 +203,8 @@ internal sealed partial class WebRenderer
         PackViews(scene);
         if (temporal && _previousInstances.Length < scene.Batches.Count) _previousInstances = new int[scene.Batches.Count];
 
+        // Soft edges reconstruct positions from the camera depth with the cascade block's matrices.
+        bool softDraws = false;
         for (int batchIndex = 0; batchIndex < scene.Batches.Count; batchIndex++)
         {
             var batch = scene.Batches[batchIndex];
@@ -296,7 +300,10 @@ internal sealed partial class WebRenderer
             _draws[count++] = indexId;
             _draws[count++] = instanceId;
             _draws[count++] = surface;
-            _draws[count++] = (int)batch.Passes;
+            // Soft transparent draws carry their distance in millimeters above the pass bits.
+            int soft = (int)MathF.Round(batch.SoftDistance * 1000);
+            if (soft > 0) softDraws = true;
+            _draws[count++] = (int)batch.Passes | soft << SoftShift;
         }
 
         _frame++;
@@ -387,7 +394,7 @@ internal sealed partial class WebRenderer
                 scene.LocalLights.Length == 0 && environment is null && !refraction ? 0 : (int)local,
                 (int)tiles, _localLights.ShadowFaces, (int)bindings, (int)programs, surfaces == null ? 0 : (int)parameters,
                 // Refraction projects with the camera matrices that follow the cascades.
-                _cascades.Count == 0 && !refraction ? 0 : (int)cascades, _cascades.Count, _cascades.Resolution,
+                _cascades.Count == 0 && !refraction && !softDraws ? 0 : (int)cascades, _cascades.Count, _cascades.Resolution,
                 _localLights.ShadowsDropped, (int)&lens, (int)views, scene.Views.Count, (int)viewLights, (int)mainTexels,
                 _localLights.TextureRows, refraction ? 1 : 0, _atmosphere.Active ? (int)atmosphere : 0, scene.Bloom.HasValue ? (int)&bloom : 0,
                 screens ? (int)screenData : 0, temporal ? (int)temporalData : 0, (int)previousInstances,

@@ -438,10 +438,14 @@ public sealed partial class SdlHost : IDisposable
         SurfaceMaps? previousMaps = null;
         nint bound = pipeline;
         Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[3];
+        // With an atmosphere or soft transparent draws the camera depth holds every opaque surface,
+        // so fog stops at the ground and mist fades where it meets a prop.
+        bool fogDepth = camera && RenderGraph.DepthCoversOpaque(scene);
+        // Soft edges read the main camera's depth, so camera views draw them hard.
+        bool softPass = required == RenderPass.Transparent && _activeView == null;
+        float previousSoft = 0;
         foreach (var batch in scene.Batches)
         {
-            // With an atmosphere the camera depth holds every opaque surface, so fog stops at the ground.
-            bool fogDepth = camera && scene.Atmosphere != null;
             if (fogDepth ? (batch.Passes & RenderPass.Color) == 0
                 : (batch.Passes & required) == 0 || camera && (batch.Passes & RenderPass.Color) == 0) continue;
             var (mesh, instances) = batch;
@@ -474,8 +478,11 @@ public sealed partial class SdlHost : IDisposable
                 previous = null;
                 previousMaps = maps;
             }
-            if (lit && (previous != mesh.Surface || previousMaterial != mesh.Material || previousShading != shading))
+            float soft = softPass ? batch.SoftDistance : 0;
+            if (lit && (previous != mesh.Surface || previousMaterial != mesh.Material || previousShading != shading ||
+                previousSoft != soft))
             {
+                uniforms.Material.Z = soft;
                 uniforms.Material.X = maps != null ? shading != null ? SurfaceShader.MappedShaderId : SurfaceMaps.ShaderId
                     : shading != null ? SurfaceShader.ShaderId : mesh.Material.HasValue ? PbrMaterial.ShaderId : (float)mesh.Surface;
                 // Shadow cutouts of a shaded mesh also leave out the instance color.
@@ -486,6 +493,7 @@ public sealed partial class SdlHost : IDisposable
                 previous = mesh.Surface;
                 previousMaterial = mesh.Material;
                 previousShading = shading;
+                previousSoft = soft;
             }
             bindings[0] = new() { Buffer = _buffers[mesh.Vertices].Handle };
             bindings[1] = new() { Buffer = _buffers[instances].Handle };

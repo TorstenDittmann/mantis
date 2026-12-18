@@ -87,6 +87,8 @@ jobs:
         run: python -B tests/mapped-smoke.py
       - name: Compare refraction, layered glass, sorting and shadow cutouts through a window
         run: python -B tests/glass-smoke.py
+      - name: Compare soft transparent edges against the camera depth with a reference on Vulkan and WebGL
+        run: python -B tests/soft-smoke.py
       - name: Compare live pose revisions and shared instance uploads
         run: python -B tests/pose-smoke.py
       - name: Compare skeletal animation across Vulkan and WebGL
