@@ -52,8 +52,11 @@ scene.Views.Add(view with { Lens = new Lens(4, .5f, .3f) }); // CCTV look on one
 | `PixelSize` | 0 to 64 | Shows one source pixel per square block, counted from the top left. 0 and 1 disable it. |
 | `Scanlines` | 0 to 1 | Darkens every other row of blocks by this fraction. |
 | `Vignette` | 0 to 1 | Darkens toward the corners. The corners lose this fraction. |
+| `Rows` | 0 to 4320 | Number of block rows across the output height, such as 360. Replaces `PixelSize`, and the block size can be fractional. See [rows](screen-shaders.md#size-pixels-by-rows). |
+| `Screen` | effect or null | A [project screen function](screen-shaders.md) that runs after the built-in effects. |
+| `Time` | finite | Seconds passed to the screen function. |
 
-The lens runs in the post-processing pass after HDR tone mapping and the tint, in display space. Setting `scene.Lens` enables that pass even without a tint or HDR. The HUD is drawn afterwards and keeps its pixels.
+The lens runs in the post-processing pass after HDR tone mapping and the tint, in display space. Setting `scene.Lens` enables that pass even without a tint or HDR. The HUD is drawn afterwards and keeps its pixels. For colour grading, dither, fringing, grain or any other per-pixel effect, write a [screen function](screen-shaders.md).
 
 ## Diagnose and verify
 

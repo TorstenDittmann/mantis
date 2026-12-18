@@ -198,6 +198,9 @@ internal static partial class Program
     public static bool Interpolates() => _session.Game.Interpolates;
 
     [JSExport]
-    public static void Draw(bool is3D, double aspect, double yaw, double blend) =>
+    public static void Draw(bool is3D, double aspect, double yaw, double blend)
+    {
+        _session.Game.Output = new(Renderer.OutputWidth, Renderer.OutputHeight);
         Renderer.Render(_session.Game.Draw(is3D, (float)aspect, (float)yaw, (float)Math.Clamp(blend, 0, 1)));
+    }
 }

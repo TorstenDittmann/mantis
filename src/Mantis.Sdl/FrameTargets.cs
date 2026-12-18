@@ -243,8 +243,10 @@ public sealed partial class SdlHost
         _worldFormat == FloatColor && scene.HdrExposure is { } stops ? MathF.Pow(2, stops) : 0;
 
     private void DrawPost(nint commands, nint source, nint destination, nint pipeline, PostUniforms uniforms,
-        nint bloom = 0)
+        nint bloom = 0, Lens? lens = null, bool view = false)
     {
+        var effect = lens?.Screen;
+        if (effect != null) pipeline = ScreenPipeline(effect.Shader, view);
         ReadOnlySpan<GPUColorTargetInfo> colors = [new()
         {
             Texture = destination, LoadOp = GPULoadOp.DontCare, StoreOp = GPUStoreOp.Store
@@ -261,6 +263,7 @@ public sealed partial class SdlHost
             ];
             BindGPUFragmentSamplers(pass, 0, textures, 2);
             Push(commands, uniforms);
+            if (effect != null) PushScreen(commands, effect, lens!.Value.Time);
             DrawGPUPrimitives(pass, 3, 1, 0, 0);
             DrawCalls++;
             Triangles++;

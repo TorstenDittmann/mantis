@@ -132,6 +132,7 @@ try
     void Draw(string? png = null)
     {
         (width, height) = (host.Width, host.Height);
+        game.Output = new(width, height);
         host.Draw(game.Draw(is3D, (float)width / height, yaw), png);
     }
     // Live play presents every display refresh. Between ticks, an interpolating game draws
@@ -139,6 +140,7 @@ try
     void DrawBlended(float blend)
     {
         (width, height) = (host.Width, host.Height);
+        game.Output = new(width, height);
         host.Draw(game.Draw(is3D, (float)width / height, yaw, blend));
     }
     bool follow = game.Cinematic || from != null || mode != "play";
@@ -315,6 +317,7 @@ try
             if ((from != null && game.Tick >= session.LastTick) || !session.Step())
                 session.Seek(tick);
             long stepped = Stopwatch.GetTimestamp();
+            game.Output = new(width, height);
             var scene = game.Draw(is3D, (float)width / height, yaw);
             long drawn = Stopwatch.GetTimestamp();
             host.Draw(scene);

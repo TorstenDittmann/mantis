@@ -62,6 +62,7 @@ internal sealed class FrameRequest
             throw new ArgumentException($"Game ended at tick {game.Tick}, before requested tick {Tick}.");
 
         Frame = session.Snapshot();
+        game.Output = new(Width, Height);
         Scene = game.Draw(View == "3d", (float)Width / Height, Yaw);
         if (!JsonNode.DeepEquals(Frame, session.Snapshot()))
             throw new InvalidDataException($"Draw changed the simulation at tick {Tick}.");

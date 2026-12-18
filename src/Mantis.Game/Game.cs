@@ -9,6 +9,9 @@ public enum GameInput { None, North, East, South, West, Use }
 
 public readonly record struct GameEvent(string Kind, string ObjectId, string? Reason = null);
 
+/// <summary>Size in pixels of the image a host draws into, such as a window or browser canvas.</summary>
+public readonly record struct OutputSize(int Width, int Height);
+
 /// <summary>
 /// The project entry point. A session assigns Seed before OnReset. Keep game rules in
 /// OnTick and OnReset, drawing in Draw, and expose a fresh map of stable object IDs
@@ -42,6 +45,12 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     /// </summary>
     public virtual void Loops(AudioLoops loops) { }
     public abstract Replay<GameInput> Replay { get; }
+    /// <summary>
+    /// Pixel size of the window, canvas or capture the next Draw fills. Hosts set it before each
+    /// Draw. It is zero in tools that draw without an image. Use it for presentation only, such
+    /// as HUD layout. Ticks must not read it, since a replay must not depend on the window.
+    /// </summary>
+    public OutputSize Output { get; set; }
     /// <summary>Draw the current tick. Captures, headless tools and paused hosts call this overload.</summary>
     public abstract Scene Draw(bool is3D, float aspect, float yaw);
 

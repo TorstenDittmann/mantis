@@ -1,6 +1,6 @@
 # Program a material surface
 
-[Verdigris sample](../samples/Verdigris) · [Metallic-roughness materials](materials.md) · [Prepare assets](preparation.md) · [Agent workflow](agents.md)
+[Verdigris sample](../samples/Verdigris) · [Metallic-roughness materials](materials.md) · [Screen functions](screen-shaders.md) · [Prepare assets](preparation.md) · [Agent workflow](agents.md)
 
 A surface shader is a short GLSL function in your project. It receives the starting material values for each pixel and returns modified ones. Mantis lights the result with the same BRDF, shadows, local lights and environment as every other PBR draw. You do not edit engine shader source.
 
