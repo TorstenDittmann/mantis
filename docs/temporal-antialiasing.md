@@ -1,0 +1,67 @@
+# Temporal anti-aliasing
+
+[Render graph](render-graph.md) · [Color pipeline](hdr.md) · [Testing](testing.md)
+
+Temporal anti-aliasing (TAA) smooths edges that multisampling cannot reach: railings and wires thinner than a pixel, masked foliage and shader-made detail. Each frame moves the camera by a different sub-pixel offset. A motion pass records where every pixel was in the previous frame, and the resolve blends the new frame with that reprojected history.
+
+## Turn it on
+
+```csharp
+var scene = new Scene
+{
+    Lighting = new Lighting(),
+    Temporal = new TemporalAntialiasing(), // Feedback 0.9
+};
+```
+
+TAA requires `Scene.Lighting`. `Feedback` is the history weight, from 0 to `TemporalAntialiasing.MaxFeedback` (0.98). Higher values smooth more and take longer to settle after motion. The main camera uses TAA. [Camera views](camera-views.md) do not.
+
+Draw the scene as usual. These sources of motion get correct motion vectors without extra code:
+
+- The camera, from `Scene.ViewProjection` of this frame and the previous one.
+- Rigid bodies whose instance array changes in place, such as `DynamicInstances` or a game that writes new transforms into the same array. The host keeps the previous upload for one frame.
+- Rigid bodies whose instance array is replaced by a new array of the same length for the same mesh at the same batch position. The replaced array becomes the previous transforms.
+- Animated meshes that rewrite their vertices and call `Mesh.MarkVerticesChanged()`, including [skinned meshes](animation.md).
+- Foliage sway from `Surface.Foliage`, using the previous `Lighting.EyeTime.W`.
+
+## Reset the history
+
+A history reset draws one frame without jitter or blending, exactly as it looks without TAA, and starts again. Hosts reset automatically on the first frame, a resize, a change between HDR and RGBA8 storage, a failed frame and when TAA is turned back on. Two cases need the game or host:
+
+- **Camera cuts.** Increase `Scene.CameraShot` when the camera jumps to a new shot. A teleport or a scripted cut otherwise blends the old view into the new one until motion clipping removes it.
+- **Replay seeks.** Call `SdlHost.ResetHistory()` or `WebRenderer.ResetHistory()` after `GameSession.Seek`. The desktop and web host templates already do this.
+
+`SdlHost.TemporalResets` and `TemporalResetReason` report the count and the last reason: `start`, `resize`, `format`, `cut`, `request`, `settings` or `failure`. The same values come from `WebRenderer.TemporalResets` and `TemporalResetReason`.
+
+## How it is drawn
+
+The render graph adds a `Motion` stage (ID 9) after the opaque and atmosphere stages. It writes the `MotionVectors` resource, which the post-process stage reads.
+
+1. The host shifts `Scene.ViewProjection` by the frame's jitter for every pass, including shadows, clusters and views, and restores the unjittered camera after the frame. Offsets follow the Halton (2, 3) sequence over eight frames. A multisampled world uses half the offset, since the samples already cover each pixel.
+2. The motion pass draws every batch flagged `Color`, except smoke, into an RGBA16F target with its own depth. It stores the change in normalized device coordinates since the previous frame, without jitter, the window depth and a coverage flag. Mapped alpha cutouts discard the same texels as the lit pass. Sky pixels store camera rotation only.
+3. The resolve runs at the start of post-processing, before bloom and the tone curve. It takes the motion of the nearest surface in a 3 × 3 neighborhood, samples the history with a five-tap Catmull-Rom filter, clips it to the variance of the current neighborhood in YCoCg and blends with luminance weights. Pixels whose neighborhood is still keep half of their unclipped history, so features thinner than a pixel survive. Motion nearby, in this frame or around the history's position in the previous frame, clips fully, so moving objects leave no trail and newly revealed surfaces take the new color at once.
+
+Transparent batches have no motion of their own. They use the motion of the surface behind them, so fast glass or particles can smear. Water and surface functions that move vertices in the shader are not tracked.
+
+## Check the status
+
+`SdlHost.TemporalStatus` and the WebGL profile `temporalStatus` read `off`, `active` or `fallback`. Fallback means the motion or history targets could not be allocated, and the frame was drawn without TAA. `SdlHost.TemporalFrame` counts frames since the last reset and `TemporalJitter` gives the current offset in pixels. `mantis check` reports `temporal["3d"]` with the feedback and camera shot, or null. Native benchmark receipts include `temporalStatus` and `temporalResets`.
+
+## Cost
+
+The motion pass draws the opaque geometry once more with a small shader. The resolve reads about 50 texels per pixel. Memory per pixel is two RGBA16F motion targets, a 32-bit depth and two history targets in the world format: 36 bytes with HDR and 28 bytes without. A 1920 × 1080 HDR frame adds about 75 MB. `SdlHost.TargetBytes` and the profile's `textures.targetBytes` include it. Hardware timings are not measured yet.
+
+## Verify
+
+```sh
+python3 -B tests/temporal-smoke.py
+```
+
+The [temporal test](../tests/temporal-smoke.py) draws a [fixture](../tests/temporal-fixture.cs) of sub-pixel railings, slanted bars, masked foliage, a moving box, replaced instance arrays and a deforming mesh on SDL and WebGL at review and cinematic quality. It checks:
+
+- Motion vectors against a CPU projection at camera, rigid, replaced-array, cutout and deformed-vertex probes.
+- Railing and foliage error against a 4 × 4 supersampled reference after 24 still frames, and frame-to-frame flicker against plain jitter.
+- A box sweeping across a wall: the wall behind the box in every frame against the plain wall, so trails and newly revealed surfaces show.
+- Camera cuts, replay seeks, resizes and turning TAA off and on: the reset frame must equal the same frame drawn without TAA, and the reported reason must match. A camera jump without a new shot must differ.
+
+[`TemporalTests`](../tests/Mantis.Tests/TemporalTests.cs) cover jitter, history resets, replaced arrays and render graph plans. Metal shaders are generated with SPIRV-Cross and have not been run on Apple hardware.

@@ -41,14 +41,7 @@ public sealed partial class SdlHost
         if (levels == _bloomLevels) return;
         ReleaseBloom();
         _bloomPipeline = _bloomPipeline != 0 ? _bloomPipeline : CreatePipeline("bloom", 2, post: true, format: FloatColor);
-        _linearSampler = _linearSampler != 0 ? _linearSampler : Require(CreateGPUSampler(_device, new GPUSamplerCreateInfo
-        {
-            MinFilter = GPUFilter.Linear,
-            MagFilter = GPUFilter.Linear,
-            AddressModeU = GPUSamplerAddressMode.ClampToEdge,
-            AddressModeV = GPUSamplerAddressMode.ClampToEdge,
-            AddressModeW = GPUSamplerAddressMode.ClampToEdge
-        }));
+        _linearSampler = _linearSampler != 0 ? _linearSampler : LinearSampler();
         try
         {
             for (int i = 0; i < levels; i++)
@@ -87,11 +80,11 @@ public sealed partial class SdlHost
 
     // Prefilter the world into level zero, halve it down the chain, then blend each level back
     // into the next larger one. Returns the half-resolution result, or zero without targets.
-    private nint DrawBloom(nint commands, Bloom bloom, float exposure)
+    private nint DrawBloom(nint commands, nint world, Bloom bloom, float exposure)
     {
         if (_bloomLevels == 0 || exposure <= 0) return 0;
         var parameters = bloom.Uniforms;
-        BloomStep(commands, _postColor, _postColor, _bloomDown[0], new(parameters, new(0, exposure, 0, 0)));
+        BloomStep(commands, world, world, _bloomDown[0], new(parameters, new(0, exposure, 0, 0)));
         for (int i = 1; i < _bloomLevels; i++)
             BloomStep(commands, _bloomDown[i - 1], _bloomDown[i - 1], _bloomDown[i], new(parameters, new(1, 0, 0, 0)));
         nint smaller = _bloomDown[_bloomLevels - 1];

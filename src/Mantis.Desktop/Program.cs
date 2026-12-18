@@ -158,6 +158,7 @@ internal sealed class Desktop : IDisposable
                     case "r" or "p":
                         commands.Clear();
                         _session.Seek(0);
+                        _host.ResetHistory();
                         followReplay = key == "p";
                         if (_breach != null) _breach = new BreachScene(_options.Scale);
                         break;
@@ -219,7 +220,10 @@ internal sealed class Desktop : IDisposable
                 if (i == split) _breach.Breach();
             }
             else if (!_session.Step())
+            {
                 _session.Seek(0);
+                _host.ResetHistory();
+            }
 
             Scene scene = DrawList();
             cpu[i] = Stopwatch.GetElapsedTime(then).TotalMilliseconds;
