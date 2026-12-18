@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);FIRST_LIGHT_WEB</DefineConstants>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RunAOTCompilation>true</RunAOTCompilation>
+    <WasmBuildNative>true</WasmBuildNative>
+    <WasmStripILAfterAOT>true</WasmStripILAfterAOT>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <WasmFingerprintDotnetJs>false</WasmFingerprintDotnetJs>
+    <TrimmerRemoveSymbols>true</TrimmerRemoveSymbols>
+    <CompressionEnabled>false</CompressionEnabled>
+    <WasmEnableSIMD>true</WasmEnableSIMD>
+    <EmccExtraCFlags>-ffile-prefix-map=$(DOTNET_ROOT)=/dotnet</EmccExtraCFlags>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Film.cs;../../Knight.cs;../../Collision.cs" />
+    <ProjectReference Include="../../../../src/Mantis.Game/Mantis.Game.csproj" />
+    <EmbeddedResource Include="../obj/rig.dat" LogicalName="rig.dat" />
+  </ItemGroup>
+</Project>

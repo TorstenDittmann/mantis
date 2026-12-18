@@ -2,14 +2,14 @@
 
 **A headless-first C# game engine for people and coding agents.** Run a game at 60 ticks per simulated second, ask what changed at a specific tick, then take control in a browser. The same game code runs on a CPU, on SDL3 and in WebGL 2. No editor required.
 
-[Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.3) · [Get started](docs/beta-start.md) · [Connect an agent](docs/agents.md) · [Play the arcade](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/index.html) · [Roadmap](docs/roadmap.md)
+[Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.4) · [Get started](docs/beta-start.md) · [Connect an agent](docs/agents.md) · [Play the arcade](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/index.html) · [Roadmap](docs/roadmap.md)
 
 ## Build your first game
 
-Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), download the [0.4.0-beta.3 ZIP and checksum](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.3), then [verify and extract the kit](docs/beta-start.md#install-the-local-tool). Run these commands in the extracted directory.
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), download the [0.4.0-beta.4 ZIP and checksum](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.4), then [verify and extract the kit](docs/beta-start.md#install-the-local-tool). Run these commands in the extracted directory.
 
 ```sh
-dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.3
+dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.4
 ./tools/mantis new Tidepool
 ./tools/mantis doctor --project Tidepool --json
 ./tools/mantis run --project Tidepool --seed 17 --verify --expect-complete --save before.json

@@ -53,6 +53,7 @@ struct Camera
     float4 pbrEmissionNormal;
     float4 pbrFactors;
     float4 pbrRegion;
+    float4 pbrTransmission;
 };
 
 struct main0_out
@@ -66,7 +67,7 @@ struct main0_out
     float4 sun [[user(locn6)]];
     float4 pointSource [[user(locn7)]];
     float4 fog [[user(locn8)]];
-    float2 surfaceMode [[user(locn9)]];
+    float4 surfaceMode [[user(locn9)]];
     float3 screenPosition [[user(locn10)]];
     float4 baseFactor [[user(locn11)]];
     float4 emissionNormal [[user(locn12)]];
@@ -135,32 +136,33 @@ vertex main0_out main0(main0_in in [[stage_in]], constant Camera& _30 [[buffer(0
     }
     out.world = p;
     out.surfaceNormal = n;
-    out.surfaceMode = _30.material.xy;
+    out.surfaceMode = float4(_30.material.xy, _30.pbrTransmission.yz);
     out.camera = _30.eyeTime;
     out.sun = _30.sunExposure;
-    float4 _166;
+    float4 _174;
     if (shaded)
     {
-        _166 = in.tint;
+        _174 = in.tint;
     }
     else
     {
-        _166 = _30.flash;
+        _174 = _30.flash;
     }
-    out.pointSource = _166;
+    out.pointSource = _174;
     out.fog = _30.haze;
     out.screenPosition = out.gl_Position.xyw;
     out.emissionNormal = _30.pbrEmissionNormal;
     out.metalRoughOcclusion = _30.pbrFactors;
+    out.metalRoughOcclusion.w = _30.pbrTransmission.x;
     if (dot(n, _30.sunExposure.xyz) < 0.0)
     {
         n = -n;
     }
     out.shadowCoord = (_30.lightViewProjection * float4(p + (n * 0.02199999988079071044921875), 1.0)).xyz;
-    float3 _216 = out.shadowCoord;
-    float2 _221 = (_216.xy * 0.5) + float2(0.5);
-    out.shadowCoord.x = _221.x;
-    out.shadowCoord.y = _221.y;
+    float3 _228 = out.shadowCoord;
+    float2 _233 = (_228.xy * 0.5) + float2(0.5);
+    out.shadowCoord.x = _233.x;
+    out.shadowCoord.y = _233.y;
     out.shadowCoord.y = 1.0 - out.shadowCoord.y;
     return out;
 }

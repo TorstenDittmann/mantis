@@ -26,7 +26,7 @@ The first four commands work on a CPU without SDL or a window. The last check ne
 
 - [Game.cs](Game.cs) drives the camera and the imported hinge. `LeafPivot` rotates by −π/2 around local Y. Preserve the translation so that the pivot stays on the jamb.
 - [Daylight.cs](Daylight.cs) creates the light field. [Stonework.cs](Stonework.cs), [Planting.cs](Planting.cs) and [Fountain.cs](Fountain.cs) build the surroundings. The spray and water are procedural visual effects.
-- [courtyard.glb](Assets/courtyard.glb) contains ten nodes, six meshes, 13 unique primitives and eight materials. Three straps reference one mesh. The 17 submissions draw 19,623 triangles. The five 256 × 256 images include repeating wood on UV0 and a clamped linear roughness texture on UV1. The fanlight is double-sided blended glass.
+- [courtyard.glb](Assets/courtyard.glb) contains ten nodes, six meshes, 13 unique primitives and eight materials. Three straps reference one mesh. The 17 submissions draw 19,623 triangles. The five 256 × 256 images include repeating wood on UV0 and a clamped linear roughness texture on UV1. The fanlight is double-sided blended glass. [Game.cs](Game.cs) adds [refraction](../../docs/surface-maps.md#refract-through-glass), so the garden bends behind it.
 - The asset uses metres with +Y up and the front facing +Z. Closed bounds are (−1.750, 0, −0.318) to (1.750, 3.680, 0.252). The root sits on the floor at the wall center. The leaf clears the stone by 6 mm.
 
 ## Rebuild the Sculta models

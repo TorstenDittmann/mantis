@@ -1,6 +1,6 @@
 # First Light
 
-First Light is a silent real-time Mantis scene for Apple Silicon. The camera settles on the sunrise after about 33 seconds. Water, mist, hair, cloth and foliage keep moving while the camera holds. Press R to replay. The app includes the .NET runtime and loads the texture maps locally. All surfaces and motion are rendered by Metal at runtime.
+First Light is a silent real-time Mantis scene for Apple Silicon and [WebGL 2 browsers](Web/). The camera settles on the sunrise after about 33 seconds. Water, mist, hair, cloth and foliage keep moving while the camera holds. Press R to replay. The native app includes the .NET runtime, loads the texture maps locally and renders with Metal. The [browser build](Web/#build-on-macos) uses WebAssembly AOT and WebGL 2.
 
 ## Controls
 

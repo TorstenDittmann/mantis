@@ -431,8 +431,8 @@ function checkRenderer(colorExtension) {
     } }).Draw();
     assert.deepEqual(calls.map(call => call.surface), [1, 8, 8, 1, 8, 8, 8]);
     const expected = [];
-    for (let offset of [80, 96, 80, 96, 112]) {
-        for (const name of ['pbrBase', 'pbrEmissionNormal', 'pbrFactors', 'pbrRegion']) {
+    for (let offset of [84, 104, 84, 104, 124]) {
+        for (const name of ['pbrBase', 'pbrEmissionNormal', 'pbrFactors', 'pbrRegion', 'pbrTransmission']) {
             expected.push([name, offset, offset + 1, offset + 2, offset + 3]);
             offset += 4;
         }

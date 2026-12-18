@@ -91,6 +91,9 @@ public sealed partial class SdlHost
     }
 
     private nint _postColor, _postPipeline, _alphaPipeline, _litAlphaPipeline;
+    // Single-sample copy of the opaque world for transmissive materials, in the world format.
+    private nint _refractionColor;
+    private (int Width, int Height, GPUTextureFormat Format) _refractionShape;
 
     /// <summary>Live render attachments owned by the host, excluding the atlas and swapchain.</summary>
     public int TargetCount { get; private set; }
@@ -108,6 +111,7 @@ public sealed partial class SdlHost
             long pixels = (long)Width * Height;
             long colorBytes = _worldFormat == FloatColor ? 8 : 4;
             long bytesPerPixel = (_color != 0 ? 4 : 0) + (_depth != 0 ? 4 : 0) + (_postColor != 0 ? colorBytes : 0)
+                + (_refractionColor != 0 ? colorBytes : 0)
                 + (_multisampleColor != 0 ? LitSamples * colorBytes : 0) + (_multisampleDepth != 0 ? LitSamples * 4 : 0);
             return pixels * bytesPerPixel + ViewBytes + SunTargetBytes + BloomBytes
                 + (_localAtlas != 0 ? 4L * TileSize * TileSize * LocalLightBuffer.Columns * LocalLightBuffer.Rows : 0);
@@ -213,6 +217,17 @@ public sealed partial class SdlHost
             _postColor = 0;
         }
 
+        bool refract = plan.Produces(FrameResource.RefractionColor);
+        if (_refractionColor != 0 && (!refract || _refractionShape != (Width, Height, _worldFormat)))
+        {
+            ReleaseTarget(_refractionColor);
+            _refractionColor = 0;
+        }
+        if (refract && _refractionColor == 0)
+        {
+            _refractionColor = Target(Width, Height, _worldFormat, SampledColor);
+            _refractionShape = (Width, Height, _worldFormat);
+        }
         PrepareBloom(plan.Has(FrameStage.PostProcess) ? scene.Bloom : null);
 
         bool lit = plan.Has(FrameStage.Shadow);

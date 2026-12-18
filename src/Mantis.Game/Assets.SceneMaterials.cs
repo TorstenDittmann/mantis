@@ -161,10 +161,28 @@ public sealed partial class Assets
                 "BLEND" => AlphaMode.Blend,
                 _ => throw new InvalidDataException($"Unknown glTF alphaMode '{mode}'.")
             };
+            // KHR_materials_transmission, KHR_materials_ior and the thickness of KHR_materials_volume.
+            float transmission = 0, ior = 1.5f, thickness = 0;
+            if (material.TryGetProperty("extensions", out var extensions) && extensions.ValueKind == JsonValueKind.Object)
+            {
+                if (extensions.TryGetProperty("KHR_materials_transmission", out var transmits))
+                    transmission = Factor(transmits, "transmissionFactor", 0);
+                if (extensions.TryGetProperty("KHR_materials_ior", out var refractive))
+                {
+                    ior = Factor(refractive, "ior", 1.5f, float.MaxValue);
+                    // glTF allows zero for full reflection and values above the engine range.
+                    if (ior is not (>= 1 and <= 3)) ior = ior == 0 ? 1 : Math.Clamp(ior, 1, 3);
+                }
+                if (extensions.TryGetProperty("KHR_materials_volume", out var volume))
+                    thickness = Factor(volume, "thicknessFactor", 0, float.MaxValue);
+            }
             var maps = new SurfaceMaps(baseColor, Map(material, "normalTexture"), metallicRoughness,
                 Map(material, "occlusionTexture"), Map(material, "emissiveTexture"), opacity,
                 Factor(material, "alphaCutoff", .5f, float.MaxValue),
-                material.TryGetProperty("doubleSided", out var both) && both.GetBoolean());
+                material.TryGetProperty("doubleSided", out var both) && both.GetBoolean())
+            {
+                Transmission = transmission, Ior = ior, Thickness = thickness
+            };
             return new(name, new PbrMaterial(color, metal, roughness, emission, scale, strength), maps);
         }
     }
