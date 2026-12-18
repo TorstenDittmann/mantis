@@ -44,7 +44,7 @@ public sealed partial class SdlHost
             if (TryMultisample(GPUSampleCount.SampleCount4)) return;
             if (TryMultisample(GPUSampleCount.SampleCount2)) return;
         }
-        _litPipeline = CreatePipeline("lit", 4);
+        _litPipeline = CreatePipeline("lit", LitSamplers);
     }
 
     private bool TryMultisample(GPUSampleCount samples)
@@ -55,7 +55,7 @@ public sealed partial class SdlHost
         {
             _multisampleColor = Target(Width, Height, _worldFormat, GPUTextureUsageFlags.ColorTarget, samples);
             _multisampleDepth = Target(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget, samples);
-            _litPipeline = CreatePipeline("lit", 4, samples: samples);
+            _litPipeline = CreatePipeline("lit", LitSamplers, samples: samples);
             LitSamples = samples == GPUSampleCount.SampleCount4 ? 4 : 2;
             return true;
         }
@@ -74,6 +74,9 @@ public sealed partial class SdlHost
         _multisampleDepth = _multisampleColor = 0;
         LitSamples = 1;
     }
+
+    // Atlas, sun depth, local depth, environment and light data. Mapped materials add four maps.
+    private const uint LitSamplers = 5, MappedSamplers = 9;
 
     private nint CreatePipeline(string program, uint samplers, bool depthOnly = false,
         GPUSampleCount samples = GPUSampleCount.SampleCount1, bool transparent = false, bool post = false,

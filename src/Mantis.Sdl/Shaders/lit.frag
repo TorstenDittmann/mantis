@@ -44,18 +44,21 @@ void main() { mappedBase(); }
 SAMPLER(1) uniform sampler2D shadowMap;
 SAMPLER(2) uniform sampler2D localShadowMap;
 SAMPLER(3) uniform sampler2D environmentMap;
+// RGBA32F light records, cluster ranges and light indices. See LocalLightBuffer.
+SAMPLER(4) uniform sampler2D localLightData;
 #ifdef MAPPED
-SAMPLER(4) uniform sampler2D normalMap;
-SAMPLER(5) uniform sampler2D metalRoughMap;
-SAMPLER(6) uniform sampler2D occlusionMap;
-SAMPLER(7) uniform sampler2D emissiveMap;
+SAMPLER(5) uniform sampler2D normalMap;
+SAMPLER(6) uniform sampler2D metalRoughMap;
+SAMPLER(7) uniform sampler2D occlusionMap;
+SAMPLER(8) uniform sampler2D emissiveMap;
 #endif
+// [0] light count and environment, [1] cluster grid and range start, [2] slice scale and index start.
 #ifdef WEB
-uniform vec4 localLights[17];
+uniform vec4 localLights[3];
 uniform mat4 localMatrices[24];
 #else
 layout(set=3, binding=0, std140) uniform LocalLighting {
-    vec4 localLights[17];
+    vec4 localLights[3];
     mat4 localMatrices[24];
 };
 #endif
@@ -179,12 +182,16 @@ vec3 unitOr(vec3 v, vec3 fallback) {
     return length2 > 1e-20 ? v * inversesqrt(length2) : fallback;
 }
 
-// Each light owns one atlas row. Point lights use +X, -X, +Y, -Y, +Z, -Z.
+// Each shadow slot owns one atlas row. Point lights use +X, -X, +Y, -Y, +Z, -Z.
 int pointFace(vec3 ray) {
     vec3 a = abs(ray);
     if (a.x >= a.y && a.x >= a.z) return ray.x >= 0. ? 0 : 1;
     if (a.y >= a.z) return ray.y >= 0. ? 2 : 3;
     return ray.z >= 0. ? 4 : 5;
+}
+
+vec4 lightTexel(int index) {
+    return texelFetch(localLightData, ivec2(index & 255, index >> 8), 0);
 }
 
 float localVisibility(int slot, bool spot, vec3 position, vec3 l, float distanceToLight, float outerCos) {
@@ -375,11 +382,29 @@ vec4 physicalColor() {
     vec3 v = unitOr(camera.xyz - world, n);
     vec3 l = unitOr(sun.xyz, vec3(0.));
     vec3 direct = directBrdf(base.rgb, metallic, roughness, n, v, l) * visibility(shadowCoord);
-    int count = clamp(int(localLights[0].x), 0, 4);
-    for (int i = 0; i < count; i++) {
-        int offset = 1 + 4 * i;
-        vec4 source = localLights[offset];
-        vec4 intensity = localLights[offset + 1];
+    // Clustered forward shading. The host lists the lights that can reach each
+    // screen tile and distance slice, so the loop visits only nearby sources.
+    int first = 0, count = 0;
+    if (localLights[0].x > .5) {
+        vec4 grid = localLights[1], slices = localLights[2];
+        vec2 ndc = screenPosition.xy / screenPosition.z;
+        ivec2 tile = ivec2(clamp(floor((.5 * ndc + .5) * grid.xy), vec2(0.), grid.xy - 1.));
+        float range = length(world - camera.xyz);
+        int slice = range <= slices.x ? 0 : int(floor(log(range / slices.x) * slices.y));
+        if (slice < int(grid.z)) {
+            int cluster = (slice * int(grid.y) + tile.y) * int(grid.x) + tile.x;
+            vec4 ranges = lightTexel(int(grid.w) + cluster / 2);
+            vec2 entry = (cluster & 1) == 0 ? ranges.xy : ranges.zw;
+            first = int(entry.x);
+            count = int(entry.y);
+        }
+    }
+    for (int k = 0; k < count; k++) {
+        int item = first + k;
+        int i = int(lightTexel(int(localLights[2].z) + item / 4)[item & 3]);
+        int offset = 4 * i;
+        vec4 source = lightTexel(offset);
+        vec4 intensity = lightTexel(offset + 1);
         if (!any(greaterThan(intensity.rgb, vec3(0.)))) continue;
         vec3 delta = source.xyz - world;
         float d2 = dot(delta, delta), r2 = source.w * source.w;
@@ -390,14 +415,14 @@ vec4 physicalColor() {
         float cutoff = max(0., 1. - ratio * ratio);
         float attenuation = cutoff * cutoff / max(d2, .0001);
         bool spot = intensity.w > .5;
-        vec4 cone = localLights[offset + 2];
-        vec4 settings = localLights[offset + 3];
+        vec4 cone = lightTexel(offset + 2);
+        vec4 settings = lightTexel(offset + 3);
         if (spot) {
             float angle = dot(cone.xyz, -toward);
             if (angle <= cone.w) continue;
             if (settings.x > cone.w) attenuation *= smoothstep(cone.w, settings.x, angle);
         }
-        if (settings.y > .5) attenuation *= localVisibility(i, spot, source.xyz, toward, sqrt(d2), cone.w);
+        if (settings.y > .5) attenuation *= localVisibility(int(settings.y) - 1, spot, source.xyz, toward, sqrt(d2), cone.w);
         // directBrdf includes the sun's pi radiance. Local intensity is in linear units.
         direct += directBrdf(base.rgb, metallic, roughness, n, v, toward)
                   * intensity.rgb * (attenuation / 3.141592653589793);

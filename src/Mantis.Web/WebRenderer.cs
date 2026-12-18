@@ -221,6 +221,8 @@ internal sealed partial class WebRenderer
         var lighting = scene.Lighting.GetValueOrDefault();
         var tint = scene.PostTint ?? Vector3.One;
         float exposure = scene.HdrExposure is { } stops ? MathF.Pow(2, stops) : 0;
+        fixed (float* texels = _localLights.Texels)
+            SetLocalLights((int)texels, _localLights.TextureRows);
         fixed (int* draws = _draws)
         fixed (PbrUniforms* pbr = materials)
         fixed (int* bindings = maps)
@@ -353,6 +355,9 @@ internal sealed partial class WebRenderer
 
     [JSImport("setTexture", "renderer")]
     private static partial void SetTexture(int pixels, int width, int height);
+
+    [JSImport("setLocalLights", "renderer")]
+    private static partial void SetLocalLights(int texels, int rows);
 
     [JSImport("setEnvironment", "renderer")]
     private static partial void SetEnvironment(int pixels, int width, int height);
