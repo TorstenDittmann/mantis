@@ -85,9 +85,24 @@ public static class RenderGraph
         FrameResource.RefractionColor | FrameResource.MotionVectors;
     // Motion turns on the motion stage for temporal anti-aliasing or motion blur. Focus adds the
     // camera depth prepass for depth of field.
-    private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8, Contact = 16, Views = 32, Fog = 64, Refract = 128,
+    private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8, CameraDepth = 16, Views = 32, Fog = 64, Refract = 128,
         Motion = 256, Focus = 512;
     private static readonly RenderPlan[] Plans = Enumerable.Range(0, 1024).Select(Build).ToArray();
+
+    /// <summary>
+    /// True when the camera depth prepass holds every opaque surface rather than only shadow casters:
+    /// with an atmosphere, so fog stops at the ground, with depth of field, so the focus blur sees every
+    /// surface, or with a drawable soft transparent batch.
+    /// </summary>
+    public static bool DepthCoversOpaque(Scene scene)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        if (scene.Atmosphere != null || scene.DepthOfField != null) return true;
+        foreach (var batch in scene.Batches)
+            if (batch.SoftDistance > 0 && (batch.Passes & RenderPass.Transparent) != 0 &&
+                batch.Instances.Length != 0 && batch.Mesh.Indices.Length != 0) return true;
+        return false;
+    }
 
     public static RenderPlan ForScene(Scene scene)
     {
@@ -110,7 +125,7 @@ public static class RenderGraph
         {
             if (!scene.Lighting.HasValue) throw new ArgumentException("Sun shadows require Scene.Lighting.");
             cascades.Validate();
-            if (cascades.ContactLength > 0) key |= Contact;
+            if (cascades.ContactLength > 0) key |= CameraDepth;
         }
         ArgumentNullException.ThrowIfNull(scene.Texture);
         if (scene.Texture.Feed != null)
@@ -219,7 +234,19 @@ public static class RenderGraph
                     throw new ArgumentException($"Surface '{shading.Shader.Name}' was prepared before surface " +
                         "shaders could read SurfaceMaps. Run mantis prepare with the current SDK.");
             }
+            if (batch.SoftDistance != 0)
+            {
+                if (!(batch.SoftDistance is > 0 and <= Batch.MaxSoftDistance))
+                    throw new ArgumentOutOfRangeException(nameof(batch.SoftDistance),
+                        $"Expected a soft distance in (0, {Batch.MaxSoftDistance}] world units.");
+                if ((batch.Passes & RenderPass.Transparent) == 0)
+                    throw new ArgumentException("A soft distance requires RenderPass.Transparent.");
+                if (!scene.Lighting.HasValue)
+                    throw new ArgumentException("A soft transparent draw requires Scene.Lighting.");
+            }
             if (batch.Instances.Length == 0 || batch.Mesh.Indices.Length == 0) continue;
+            // Soft edges compare against the camera depth of every opaque surface.
+            if (batch.SoftDistance > 0) key |= CameraDepth;
             if (hdr && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 &&
                 !batch.Mesh.Material.HasValue)
                 throw new ArgumentException("HDR world draws require PBR materials. Legacy surfaces output display colors.");
@@ -255,7 +282,7 @@ public static class RenderGraph
             nodes.Add(new(FrameStage.Views, world, FrameResource.ViewColor));
             world |= FrameResource.ViewColor;
         }
-        if ((key & (Contact | Fog | Focus)) != 0)
+        if ((key & (CameraDepth | Fog | Focus)) != 0)
         {
             nodes.Add(new(FrameStage.Depth, Imports, FrameResource.SceneDepth));
             world |= FrameResource.SceneDepth;

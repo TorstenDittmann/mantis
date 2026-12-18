@@ -60,7 +60,8 @@ VARY(8) flat out vec4 fog;
 // The selector and linear output flag. Mapped programs append the index of refraction and thickness,
 // others the draw index and debug view of a debug capture.
 VARY(9) flat out vec4 surfaceMode;
-VARY(10) out vec3 screenPosition;
+// Clip x, y and w, then the soft distance of a transparent draw (Batch.SoftDistance).
+VARY(10) out vec4 screenPosition;
 #ifndef MAPPED
 VARY(11) flat out vec4 baseFactor;
 #endif
@@ -137,7 +138,8 @@ void main() {
     pointSource = flash;
 #endif
     fog = haze;
-    screenPosition = gl_Position.xyw;
+    // The fourth transmission component is free in every program and carries the soft distance.
+    screenPosition = vec4(gl_Position.xyw, pbrTransmission.w);
 #ifndef MAPPED
     baseFactor = pbrBase;
 #endif

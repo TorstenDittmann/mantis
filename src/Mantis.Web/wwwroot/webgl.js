@@ -1242,7 +1242,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     }
 
     // Keep the bits in sync with Mantis.Rendering.RenderPass.
-    const COLOR = 1, SHADOW = 2, OVERLAY = 4, TRANSPARENT = 8;
+    const COLOR = 1, SHADOW = 2, OVERLAY = 4, TRANSPARENT = 8, SOFT_SHIFT = 8;
     const identity = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
     let frame = 0;
     function prepareShader(shader, data, matrix, lighting, pass, local, lightMatrix, cascades = 0) {
@@ -1428,6 +1428,9 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                 gl.uniform4f(shader.material, surface, linear, 0, 0);
                 material = surface;
             }
+            // The free fourth transmission component carries the soft distance. Soft transparent draws carry
+            // millimeters above the pass bits and read the main camera depth, so camera views draw them hard.
+            const soft = pass === TRANSPARENT && exclude < 0 ? (ids[i + 4] >>> SOFT_SHIFT) / 1000 : 0;
             // PBR draws share the surface selector but not their parameters. Read
             // 20 floats per packed draw, including slots skipped by this pass.
             if (lighting && materials && (surface === 8 || textured || surface === 10)) {
@@ -1437,6 +1440,12 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                 gl.uniform4fv(shader.pbrFactors, data, p + 8, 4);
                 gl.uniform4fv(shader.pbrRegion, data, p + 12, 4);
                 gl.uniform4fv(shader.pbrTransmission, data, p + 16, 4);
+                // Packed materials leave the fourth component zero.
+                if (soft) gl.uniform4f(shader.pbrTransmission, data[p + 16], data[p + 17], data[p + 18], soft);
+                shader.softness = soft;
+            } else if (lighting && (shader.softness ?? 0) !== soft) {
+                gl.uniform4f(shader.pbrTransmission, 0, 0, 0, soft);
+                shader.softness = soft;
             }
             let uv;
             if (textured) {
@@ -1450,6 +1459,14 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             stats.drawCalls++;
             meter?.draw(Math.floor(index.count / 3) * group.count);
         }
+    }
+
+    // Matches RenderGraph.DepthCoversOpaque: soft transparent draws need every opaque surface in the camera depth.
+    function softDraws(draws, count) {
+        const ids = runtime.localHeapViewI32(), start = draws >>> 2;
+        for (let i = start; i < start + count; i += 5)
+            if ((ids[i + 4] & TRANSPARENT) && ids[i + 4] >>> SOFT_SHIFT) return true;
+        return false;
     }
 
     function samplesFeed(ids, offset, feed) {
@@ -1744,7 +1761,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                         gl.viewport(0, 0, width, height);
                         gl.clear(gl.DEPTH_BUFFER_BIT);
                         drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials, maps, 0, matrix >>> 2,
-                            0, 0, 0, true, -1, !!fogData || focusDepth);
+                            0, 0, 0, true, -1, !!fogData || focusDepth || softDraws(draws, count));
                         break;
                     case 7: // Views, after the shared shadow maps and before the world samples them
                         meter?.beginPass('views');

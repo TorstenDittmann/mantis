@@ -469,13 +469,17 @@ public sealed partial class SdlHost : IDisposable
         if (debug) uniforms.Material.W = (float)_debug;
         if (debug && scene.Batches.Count > RenderDebug.MaxDraws + 1)
             throw new InvalidOperationException($"Debug captures support at most {RenderDebug.MaxDraws + 1} draws.");
+        // With an atmosphere, depth of field or soft transparent draws the camera depth holds every
+        // opaque surface, so fog stops at the ground, the focus blur sees every surface and mist fades
+        // where it meets a prop.
+        bool fogDepth = camera && RenderGraph.DepthCoversOpaque(scene);
+        // Soft edges read the main camera's depth, so camera views draw them hard.
+        bool softPass = required == RenderPass.Transparent && _activeView == null;
+        float previousSoft = 0;
         int index = -1;
         foreach (var batch in scene.Batches)
         {
             index++;
-            // With an atmosphere or depth of field the camera depth holds every opaque surface, so fog
-            // stops at the ground and the focus blur sees every surface.
-            bool fogDepth = camera && (scene.Atmosphere != null || scene.DepthOfField != null);
             if (fogDepth ? (batch.Passes & RenderPass.Color) == 0
                 : (batch.Passes & required) == 0 || camera && (batch.Passes & RenderPass.Color) == 0) continue;
             var (mesh, instances) = batch;
@@ -508,7 +512,9 @@ public sealed partial class SdlHost : IDisposable
                 previous = null;
                 previousMaps = maps;
             }
-            if (lit && (debug || previous != mesh.Surface || previousMaterial != mesh.Material || previousShading != shading))
+            float soft = softPass ? batch.SoftDistance : 0;
+            if (lit && (debug || previous != mesh.Surface || previousMaterial != mesh.Material || previousShading != shading ||
+                previousSoft != soft))
             {
                 uniforms.Material.Z = debug ? index : 0;
                 uniforms.Material.X = maps != null ? shading != null ? SurfaceShader.MappedShaderId : SurfaceMaps.ShaderId
@@ -516,11 +522,14 @@ public sealed partial class SdlHost : IDisposable
                 // Shadow cutouts of a shaded mesh also leave out the instance color.
                 uniforms.Pbr = maps != null ? maps.Uniforms(mesh.Material!.Value, lit && mesh.Shading != null)
                     : mesh.Material?.Uniforms ?? default;
+                // The free fourth transmission component carries the soft distance to every lit program.
+                uniforms.Pbr = uniforms.Pbr with { Transmission = uniforms.Pbr.Transmission with { W = soft } };
                 Push(commands, uniforms);
                 if (shading != null && !shadow) PushSurface(commands, shading);
                 previous = mesh.Surface;
                 previousMaterial = mesh.Material;
                 previousShading = shading;
+                previousSoft = soft;
             }
             bindings[0] = new() { Buffer = _buffers[mesh.Vertices].Handle };
             bindings[1] = new() { Buffer = _buffers[instances].Handle };
