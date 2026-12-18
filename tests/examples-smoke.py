@@ -126,10 +126,19 @@ with tempfile.TemporaryDirectory() as tmp:
     assert frames[0]["state"] == frames[-1]["state"] and frames[240]["state"]["sun"] == "noon"
     assert frames[720]["state"] == dict(frames[240]["state"], sun="sunset")
     assert [(f["tick"], e["objectId"]) for f in frames for e in f["events"]] == [(480, "sunset"), (960, "noon")]
+    trace = Path(tmp) / "gaslight.json"
+    end = run("Gaslight", "--verify", "--expect-complete", "--save", trace)
+    assert end["verified"] and end["succeeded"] and end["tick"] == 1200
+    frames = json.loads(trace.read_text())["frames"]
+    # The dark garland moves one step every half second.
+    assert [frames[t]["state"]["darkGarland"] for t in (0, 30, 60, 300)] == [0, 9, 8, 0]
+    assert frames[0]["state"]["camera"]["z"] > 0 > frames[600]["state"]["camera"]["z"]
+    assert [(f["tick"], e["kind"]) for f in frames for e in f["events"]] == [(600, "crane"), (900, "overview")]
     # The generators for these films previously collapsed whole rows of triangles.
-    for name in ("Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold", "Verdigris", "Meridian"):
+    for name in ("Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold", "Verdigris",
+                 "Meridian", "Gaslight"):
         frame = subprocess.run([*CLI, "audit", "--project", ROOT / "samples" / name, "--no-build", "--tick", "60"],
                                capture_output=True, text=True, env=ENV, timeout=60, check=True)
         report = json.loads(frame.stdout)["audit"]
         assert not report["warnings"] and not report["incomplete"], (name, report["issues"])
-    print("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, Ornithopter, Threshold, Verdigris and Meridian.")
+    print("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, Ornithopter, Threshold, Verdigris, Meridian and Gaslight.")

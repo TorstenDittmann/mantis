@@ -249,6 +249,8 @@ internal sealed partial class WebRenderer
         var bloom = scene.Bloom.GetValueOrDefault().Uniforms;
         fixed (float* texels = _localLights.Texels)
             SetLocalLights((int)texels, _localLights.TextureRows);
+        SetLocalLightStats(_localLights.Lights, _localLights.VisibleLights, _localLights.Assignments,
+            _localLights.PeakClusterLights, _localLights.Overflow, _localLights.BuildMs);
         fixed (int* draws = _draws)
         fixed (PbrUniforms* pbr = materials)
         fixed (int* bindings = maps)
@@ -447,6 +449,10 @@ internal sealed partial class WebRenderer
 
     [JSImport("setLocalLights", "renderer")]
     private static partial void SetLocalLights(int texels, int rows);
+
+    [JSImport("setLocalLightStats", "renderer")]
+    private static partial void SetLocalLightStats(int count, int visible, int assignments, int peak, int overflow,
+        double buildMs);
 
     [JSImport("setEnvironment", "renderer")]
     private static partial void SetEnvironment(int pixels, int width, int height);
