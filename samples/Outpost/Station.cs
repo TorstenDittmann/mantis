@@ -46,9 +46,31 @@ public sealed partial class ProjectGame
             (glow ? _lights : _blocks).Add(new(m * _local, Color(color)));
         }
 
+        // Hand-scale Sculta props get a lit PBR material and a seeded 4K finish when the build baked them
+        // (see Art/finishes.json). Display colors become linear pigment for the PBR path.
+        private static readonly Dictionary<string, (string Finish, float Tile, float Metal, float Roughness)> Dressing = new()
+        {
+            ["bollard"] = ("cast", .4f, 0, .6f), ["cargo"] = ("cast", 1f, 0, .65f), ["console"] = ("brushed", .5f, 0, .55f),
+            ["cutter"] = ("cast", .3f, 0, .5f), ["fan"] = ("brushed", .5f, 0, .5f), ["lock"] = ("cast", .4f, 0, .5f),
+            ["medkit"] = ("plaster", .4f, 0, .6f), ["rotor"] = ("brushed", .8f, 0, .5f)
+        };
+
+        private readonly Dictionary<string, Mesh> _dressed = [];
+
+        private Mesh Dressed(string name)
+        {
+            if (_dressed.TryGetValue(name, out var done)) return done;
+            var source = _assets.Mesh(name);
+            var mesh = source;
+            if (Dressing.TryGetValue(name, out var d) && Finishes.Find(typeof(ProjectGame).Assembly, d.Finish) is { } maps)
+                mesh = Finishes.Apply(new Mesh(source.Vertices.Select(v => v with { Color = v.Color * v.Color }).ToArray(), source.Indices)
+                    { Material = new PbrMaterial(Vector4.One, d.Metal, d.Roughness) }, maps, d.Tile);
+            return _dressed[name] = mesh;
+        }
+
         private void Place(string name, Matrix4x4 pose)
         {
-            var mesh = _assets.Mesh(name);
+            var mesh = Dressed(name);
             if (!_props.TryGetValue(mesh, out var group))
                 _props.Add(mesh, group = []);
             group.Add(new(pose, Vector4.One));
