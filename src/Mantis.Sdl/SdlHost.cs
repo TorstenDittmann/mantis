@@ -58,7 +58,7 @@ public sealed partial class SdlHost : IDisposable
         Height = height;
         try
         {
-            if (offscreen)
+            if (offscreen && !OperatingSystem.IsWindows())
                 Check(SetHintWithPriority("SDL_VIDEO_DRIVER", "offscreen", HintPriority.Override));
             Check(Init(InitFlags.Video));
             var metal = OperatingSystem.IsMacOS();
