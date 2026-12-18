@@ -35,9 +35,7 @@ public sealed partial class SdlHost
     private void EnsureLighting()
     {
         if (_litPipeline != 0) return;
-        if (_shadowMap == 0)
-            _shadowMap = Target(ShadowSize, ShadowSize, Depth,
-                GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler);
+        if (_shadowMap == 0) AllocateSunMap();
         if (_shadowPipeline == 0) _shadowPipeline = CreatePipeline("shadow", 0, depthOnly: true);
         if (AntialiasLitScenes)
         {
@@ -75,8 +73,9 @@ public sealed partial class SdlHost
         LitSamples = 1;
     }
 
-    // Atlas, sun depth, local depth, environment and light data. Mapped materials add four maps.
-    private const uint LitSamplers = 5, MappedSamplers = 9;
+    // Atlas, sun depth, local depth, environment, light data and scene depth.
+    // Mapped materials insert four maps before the scene depth.
+    private const uint LitSamplers = 6, MappedSamplers = 10;
 
     private nint CreatePipeline(string program, uint samplers, bool depthOnly = false,
         GPUSampleCount samples = GPUSampleCount.SampleCount1, bool transparent = false, bool post = false,

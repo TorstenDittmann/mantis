@@ -54,9 +54,9 @@ These scenes play automatically. Select an image to watch the loop or follow a s
 | **[Astrolabe](https://quick-wave-4d16.yeet.page/astrolabe-019bbfbaebaa/index.html)** | **[Foundry](https://intelligent-storm-d402.yeet.page/foundry-797683985be2/index.html)** | **[Breach](samples/Mantis.Breach)** |
 | [![A gilded clockwork solar system](docs/astrolabe.jpg)](https://quick-wave-4d16.yeet.page/astrolabe-019bbfbaebaa/index.html) | [![Nine metal, marble and wood samples](docs/foundry.jpg)](https://intelligent-storm-d402.yeet.page/foundry-797683985be2/index.html) | [![A breach in a fortified gatehouse](docs/breach.png)](samples/Mantis.Breach) |
 | [Turn a named assembly](samples/Astrolabe) | [Compare surface roughness](samples/Foundry) | [Edit one chunk on desktop](samples/Mantis.Breach) |
-| **[Verdigris](samples/Verdigris)** | | |
-| [![Polished and weathered copper urns from one surface shader](docs/verdigris.jpg)](samples/Verdigris) | | |
-| [Program a copper patina](docs/surface-shaders.md) | | |
+| **[Verdigris](samples/Verdigris)** | **[Meridian](samples/Meridian)** | |
+| [![Polished and weathered copper urns from one surface shader](docs/verdigris.jpg)](samples/Verdigris) | [![Pergola slats cast striped noon shadows in a sundial yard](docs/meridian.jpg)](samples/Meridian) | |
+| [Program a copper patina](docs/surface-shaders.md) | [Stabilize sun shadows](docs/sun-shadows.md) | |
 
 The [courier](samples/Crossing/Art/courier.sculta), [mechanical wings](samples/Ornithopter/Art) and [astronomical clock](samples/Astrolabe/Art/astrolabe.sculta) start as text. Agents can edit [Sculta](docs/sculta.md) source and export GLBs. The player runs without modeling software.
 

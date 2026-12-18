@@ -201,15 +201,36 @@ SAMPLER(5) uniform sampler2D normalMap;
 SAMPLER(6) uniform sampler2D metalRoughMap;
 SAMPLER(7) uniform sampler2D occlusionMap;
 SAMPLER(8) uniform sampler2D emissiveMap;
+// Camera depth of shadow casters for contact shadows. Follows the material maps.
+SAMPLER(9) uniform sampler2D sceneDepth;
+#else
+SAMPLER(5) uniform sampler2D sceneDepth;
 #endif
 // [0] light count and environment, [1] cluster grid and range start, [2] slice scale and index start.
 #ifdef WEB
 uniform vec4 localLights[3];
 uniform mat4 localMatrices[24];
+uniform mat4 cascadeMatrices[4];
+uniform mat4 cameraInverse;
+uniform mat4 cameraViewProjection;
+uniform vec4 cascadeSplits;
+uniform vec4 cascadeTexels;
+uniform vec4 cascadeDepths;
+uniform vec4 cascadeView;
+uniform vec4 cascadeSettings;
 #else
+// Matches LocalLightBuffer followed by CascadeBuffer. Cascade fields are zero without SunShadows.
 layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 localLights[3];
     mat4 localMatrices[24];
+    mat4 cascadeMatrices[4];
+    mat4 cameraInverse;
+    mat4 cameraViewProjection;
+    vec4 cascadeSplits;
+    vec4 cascadeTexels;
+    vec4 cascadeDepths;
+    vec4 cascadeView;
+    vec4 cascadeSettings;
 };
 #endif
 #ifndef MAPPED
@@ -288,6 +309,103 @@ float visibility(vec3 p) {
     v += step(z,texture(shadowMap,p.xy+a).r) + step(z,texture(shadowMap,p.xy-a).r);
     v += step(z,texture(shadowMap,p.xy+b).r) + step(z,texture(shadowMap,p.xy-b).r);
     return mix(1.,v*.2,fade);
+}
+
+// Cascaded sun shadows. The atlas holds one square tile per cascade from left to right.
+// Twelve fixed Poisson taps keep the pattern locked to shadow texels, so a texel-snapped
+// map produces the same penumbra while the camera moves.
+const vec2 poisson[12] = vec2[12](
+    vec2(-.326,-.406), vec2(-.840,-.074), vec2(-.696,.457), vec2(-.203,.621),
+    vec2(.962,-.195), vec2(.473,-.480), vec2(.519,.767), vec2(.185,-.893),
+    vec2(.507,.064), vec2(.896,.412), vec2(-.322,-.933), vec2(-.792,-.598));
+
+// The receiver's world-space screen derivatives give its depth slope in each map. Each tap
+// compares against the receiver plane at its own offset, so wide filters on tilted or grazing
+// surfaces do not self-shadow, and no large bias detaches shadows from thin casters.
+float cascadeVisibility(int i, vec3 p, vec3 n, vec3 dpdx, vec3 dpdy) {
+    float texel = cascadeTexels[i];
+    float count = cascadeView.w;
+    float size = float(textureSize(shadowMap, 0).y);
+    float radius = max(cascadeSettings.y / (texel * size), 1.5 / size);
+    mat4 m = cascadeMatrices[i];
+    vec4 c = m * vec4(p + n * (1.4 * texel), 1.);
+    vec3 ex = (m * vec4(dpdx, 0.)).xyz, ey = (m * vec4(dpdy, 0.)).xyz;
+    vec2 ux = .5 * ex.xy, uy = .5 * ey.xy;
+    vec2 uv = c.xy * .5 + .5;
+#ifndef WEB
+    uv.y = 1. - uv.y;
+    ux.y = -ux.y;
+    uy.y = -uy.y;
+#endif
+    float det = ux.x * uy.y - ux.y * uy.x;
+    vec2 slope = abs(det) > 1e-14 ? vec2(ex.z * uy.y - ey.z * ux.y, ey.z * ux.x - ex.z * uy.x) / det : vec2(0.);
+    // Limit the plane to four filter radii of depth in world units at grazing angles.
+    float limit = 4. * radius * texel * size / cascadeDepths[i];
+    float z = c.z - .6 * texel / cascadeDepths[i] - min(length(slope) / size, limit);
+    vec2 lo = vec2(.5 / size), hi = vec2(1.) - lo;
+    float v = 0.;
+    for (int k = 0; k < 12; k++) {
+        vec2 offset = poisson[k] * radius;
+        vec2 q = clamp(uv + offset, lo, hi);
+        float plane = z + clamp(dot(slope, offset), -limit, limit);
+        v += step(plane, textureLod(shadowMap, vec2((float(i) + q.x) / count, q.y), 0.).r);
+    }
+    return v / 12.;
+}
+
+float cascadedVisibility(vec3 p, vec3 n, vec3 dpdx, vec3 dpdy) {
+    float depth = dot(p - camera.xyz, cascadeView.xyz);
+    int count = int(cascadeView.w);
+    float previous = cascadeSettings.w;
+    for (int i = 0; i < 4; i++) {
+        if (i >= count) break;
+        float split = cascadeSplits[i];
+        if (depth <= split) {
+            float v = cascadeVisibility(i, p, n, dpdx, dpdy);
+            float band = (split - previous) * cascadeSettings.x;
+            float f = band > 0. ? smoothstep(split - band, split, depth) : 0.;
+            if (f > 0.) v = mix(v, i + 1 < count ? cascadeVisibility(i + 1, p, n, dpdx, dpdy) : 1., f);
+            return v;
+        }
+        previous = split;
+    }
+    return 1.;
+}
+
+// March toward the sun through the camera depth of shadow casters. This restores the
+// occlusion that depth and normal biases remove where objects touch other surfaces.
+float contactShadow(vec3 p, vec3 n, vec3 l) {
+    float reach = cascadeSettings.z;
+    if (reach <= 0. || dot(n, l) <= 0.) return 1.;
+    vec3 start = p + n * (.02 * reach);
+    for (int k = 1; k <= 8; k++) {
+        vec3 q = start + l * (reach * float(k) / 8.);
+        vec4 clip = cameraViewProjection * vec4(q, 1.);
+        if (clip.w <= 0.) break;
+        vec3 ndc = clip.xyz / clip.w;
+        if (any(greaterThan(abs(ndc.xy), vec2(1.))) || ndc.z < 0. || ndc.z > 1.) break;
+        vec2 uv = ndc.xy * .5 + .5;
+#ifndef WEB
+        uv.y = 1. - uv.y;
+#endif
+        float d = textureLod(sceneDepth, uv, 0.).r;
+        if (d >= ndc.z) continue;
+        vec4 hit = cameraInverse * vec4(ndc.xy, d, 1.);
+        hit.xyz /= hit.w;
+        // Accept occluders in front of the ray by less than the ray's length.
+        float gap = distance(camera.xyz, q) - distance(camera.xyz, hit.xyz);
+        if (gap > .01 * reach && gap < reach) return float(k - 1) / 8.;
+    }
+    return 1.;
+}
+
+// Take the derivatives before any alpha test discards a pixel of the quad.
+float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy) {
+    if (cascadeView.w < .5) return visibility(shadowCoord);
+    vec3 l = normalize(sun.xyz);
+    // Bias toward the sun on either side of a thin double-sided surface.
+    vec3 b = dot(n, l) < 0. ? -n : n;
+    return cascadedVisibility(world, b, dpdx, dpdy) * contactShadow(world, b, l);
 }
 
 const vec3 gold = vec3(1.,.725,.386);
@@ -481,6 +599,7 @@ vec4 physicalColor() {
     vec3 emission = emissionNormal.rgb;
     vec3 orm = vec3(1.);
     vec3 n = unitOr(surfaceNormal, vec3(0., 1., 0.));
+    vec3 dpdx = dFdx(world), dpdy = dFdy(world);
 #ifdef MAPPED
     // Hardware decodes sRGB for base and emissive. Derive the tangent frame
     // and sample all maps before applying the alpha test at cutout edges.
@@ -531,7 +650,7 @@ vec4 physicalColor() {
 #endif
     vec3 v = unitOr(camera.xyz - world, n);
     vec3 l = unitOr(sun.xyz, vec3(0.));
-    vec3 direct = directBrdf(base.rgb, metallic, roughness, n, v, l) * visibility(shadowCoord);
+    vec3 direct = directBrdf(base.rgb, metallic, roughness, n, v, l) * sunVisibility(unitOr(surfaceNormal, n), dpdx, dpdy);
     // Clustered forward shading. The host lists the lights that can reach each
     // screen tile and distance slice, so the loop visits only nearby sources.
     int first = 0, count = 0;
@@ -606,7 +725,7 @@ void main() {
     vec3 n = normalize(surfaceNormal);
     vec3 h = normalize(sun.xyz-ray);
     vec3 rgb = base.rgb;
-    float shadow = visibility(shadowCoord);
+    float shadow = sunVisibility(n, dFdx(world), dFdy(world));
     float daylight = max(0.,dot(n,sun.xyz));
     float time = camera.w;
     vec2 plane = world.xz + vec2(.371,1.033)*world.y;

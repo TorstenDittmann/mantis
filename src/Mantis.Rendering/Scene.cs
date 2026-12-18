@@ -143,11 +143,38 @@ public sealed class Scene
     public EnvironmentLighting? Environment { get; set; }
     /// <summary>Up to 1024 local sources for PBR materials, four of them shadowed. Assign before selecting visible clusters.</summary>
     public LocalLight[] LocalLights { get; set; } = [];
+    /// <summary>
+    /// Opt into cascaded sun shadows fitted to ViewProjection. Null keeps the single map in
+    /// Lighting.LightViewProjection. Assign the camera and lighting before selecting visible clusters.
+    /// </summary>
+    public SunShadows? SunShadows { get; set; }
+    /// <summary>
+    /// Most local shadow projections per frame: six per point light, one per spotlight. Lights nearest the
+    /// eye keep their shadows first. Others still light the scene unshadowed. See LocalShadowsDropped.
+    /// </summary>
+    public int LocalShadowBudget { get; set; } = LocalLight.ShadowLimit * LocalLightBuffer.Columns;
+
+    private readonly ShadowCascade[] _fitted = new ShadowCascade[SunShadows.MaxCascades];
+    private (Matrix4x4, Lighting, SunShadows) _fitKey;
+    private int _fitCount;
 
     internal bool VisibleToLight(Vector3 min, Vector3 max)
     {
         if (Lighting is not Lighting sun) return false;
-        if (Geometry.Visible(min, max, sun.LightViewProjection)) return true;
+        if (SunShadows is { } settings)
+        {
+            // Clusters share one fit per camera, lighting and settings.
+            var key = (ViewProjection, sun, settings);
+            if (_fitCount == 0 || !_fitKey.Equals(key))
+            {
+                _fitKey = key;
+                _fitCount = SunCascades.Fit(ViewProjection, new(sun.EyeTime.X, sun.EyeTime.Y, sun.EyeTime.Z),
+                    new(sun.SunExposure.X, sun.SunExposure.Y, sun.SunExposure.Z), settings, _fitted);
+            }
+            for (int i = 0; i < _fitCount; i++)
+                if (Geometry.Visible(min, max, _fitted[i].ViewProjection)) return true;
+        }
+        else if (Geometry.Visible(min, max, sun.LightViewProjection)) return true;
         // A caster outside the sun's projection can still block a nearby point or spot source.
         foreach (ref readonly var light in LocalLights.AsSpan())
         {

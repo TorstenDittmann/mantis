@@ -41,7 +41,7 @@ Keep ranges tight. Per-pixel work grows with how many ranges overlap there, not 
 
 ## Budget shadows
 
-The existing shadow stage draws the sun once. Each enabled, shadowed spotlight adds one projection. A point light adds six. The hosts clear a single depth atlas and draw the caster list into each active tile. The shader samples four depths, clamping at tile edges. This first implementation submits the same caster batches for every active projection. Keep small decorative meshes and noncasting surfaces on `RenderPass.Color` to limit that cost.
+The existing shadow stage draws the sun once. Each enabled, shadowed spotlight adds one projection. A point light adds six. The hosts clear a single depth atlas and draw the caster list into each active tile. The shader samples four depths, clamping at tile edges. This first implementation submits the same caster batches for every active projection. Keep small decorative meshes and noncasting surfaces on `RenderPass.Color` to limit that cost. Set `Scene.LocalShadowBudget` to cap the projections per frame. Lights nearest the eye keep their shadows first. See [the budget rules](sun-shadows.md#budget-local-shadows).
 
 | Quality | Tile edge | Atlas storage when active |
 | --- | ---: | ---: |
