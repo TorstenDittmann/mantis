@@ -1,0 +1,86 @@
+# Fog, light shafts and clouds
+
+[Render plan](render-graph.md) · [Sun shadows](sun-shadows.md) · [Local lights](local-lights.md) · [HDR](hdr.md) · [Doorway test](../tests/atmosphere-smoke.py)
+
+Sunlight through a doorway lights a beam of fog on the far side of the wall. Fog in the wall's shadow is lit only by the sky. `Scene.Atmosphere` adds this light to a lit scene. It also adds local smoke, glows around lanterns, and a moving cloud layer that shadows the ground and the fog.
+
+[![Fog lit by the sun through a doorway, under moving cloud shadows](atmosphere.jpg)](../tests/atmosphere-fixture.cs)
+
+## Add fog to a scene
+
+Start with a lit scene and its camera. Cascaded [sun shadows](sun-shadows.md) are optional. The fog uses the cascades when they are set, and the single map in `Lighting.LightViewProjection` otherwise.
+
+```csharp
+scene.Atmosphere = new Atmosphere
+{
+    Density = .06f, Height = 0, Falloff = .2f,
+    Anisotropy = .5f, Ambient = new(.02f, .02f, .025f), Distance = 40,
+    Volumes = [new FogVolume(new(-2, 1.2f, 3), 1.4f, 1.5f, new(.6f, .6f, .6f)) { Drift = new(0, .4f, .1f) }],
+    Clouds = new CloudLayer { Coverage = .5f, Base = 120, Thickness = 60, Wind = new(6, 2) }
+};
+```
+
+Set `Lighting.Haze.W` to zero when you use the atmosphere. Otherwise surfaces receive the old haze as well as the fog.
+
+| Setting | Default | Effect |
+| --- | ---: | --- |
+| `Density` | 0.02 | Extinction per world unit at `Height`. Zero leaves only the volumes and clouds. |
+| `Height` | 0 | Height with full density. Fog below it keeps that density. |
+| `Falloff` | 0.12 | Exponential density falloff per unit above `Height`. Zero gives uniform fog. |
+| `Albedo` | (0.9, 0.92, 0.95) | Share of extinguished light that is scattered, per channel. |
+| `Anisotropy` | 0.55 | Henyey-Greenstein asymmetry in [-0.9, 0.9]. Positive values brighten fog when the camera looks toward a light. |
+| `SunIntensity` | 1 | Scale for scattered sunlight. Zero removes light shafts. |
+| `Ambient` | (0.05, 0.06, 0.075) | Unshadowed linear sky light scattered in every direction. |
+| `LocalLights` | 1 | Scale for scattered point and spot lights. |
+| `Distance` | 80 | Longest marched path. Surfaces and sky beyond it get the fog of this distance. |
+| `Steps` | 0 | Samples per pixel. Zero uses the quality tier: 12 for review, 24 for standard and auto, 48 for cinematic. |
+| `Volumes` | none | Up to eight spheres of smoke. Density fades to zero at the radius. Billows move with `Drift` in units per second. |
+| `Clouds` | null | A cloud slab between `Base` and `Base + Thickness`, moved by `Wind` in units per second. |
+
+`CloudLayer.Coverage` is the covered share of the sky. `FeatureSize` is the width of the largest cloud cells. `Density` is the extinction inside a cloud, and `Shadow` scales how much the clouds dim direct sunlight, from 0 to 1. Cloud shadows reach every lit surface, including camera views and [surface shaders](surface-shaders.md), even where no fog is visible.
+
+All motion follows `Lighting.EyeTime.W`. Pass the tick's game time, not a wall clock, and a seek shows the same clouds and smoke.
+
+## How it is drawn
+
+The plan adds two stages. The camera depth prepass (`Depth`) runs before the world, and `Atmosphere` runs after transparent draws and before post-processing. One full-screen triangle marches each view ray from the eye to the prepass depth or to `Distance`. Each sample adds the fog, the volumes, sunlight from the shadow map, cloud transmittance, sky light and the local lights listed in the pixel's light cluster. Light scattered over a step is integrated against that step's extinction. The pass blends `world × transmittance + scattered light` over the world.
+
+A screen-locked dither offsets the first sample of each pixel. A still camera sees the same offsets every frame, so fog does not flicker. Neighboring pixels cover the gaps between steps, which leaves fine grain at 12 steps instead of bands.
+
+Sky pixels beyond the fog also march the cloud slab with half the steps. Clouds fade out near the horizon.
+
+An HDR world adds linear light before exposure and grading. An 8-bit world holds display colors, so the fog blends as a display color, like the old haze. Its strength is one minus the transmittance.
+
+## Limits
+
+- The fog stops at the camera depth prepass. With an atmosphere that pass draws every batch flagged `Color`, except smoke and sky surfaces, so those batches also cast [contact shadows](sun-shadows.md#contact-shadows) while the atmosphere is on.
+- Transparent surfaces receive fog for the opaque surface behind them.
+- Local lights scatter without their shadow maps. Spotlight cones are respected.
+- Camera views do not draw the atmosphere. Their surfaces still receive cloud shadows.
+- The cloud layer is a slab of 2D noise with a height profile. It has no 3D cloud shapes, and sunlight inside a cloud uses a single estimate of the cover above each sample.
+- Native Metal shaders were generated but not run on Apple hardware.
+
+## Cost
+
+Each sample takes one shadow map tap. Clouds add three noise lookups, a volume adds two and a local light adds one record read. The march runs at full resolution.
+
+Median frame times at 1280 × 720 for the [doorway](../tests/atmosphere-fixture.cs) on llvmpipe 20.1 (SDL software Vulkan, review quality, cascades):
+
+| Steps | Frame | Atmosphere |
+| ---: | ---: | ---: |
+| none | 43 ms | 0 |
+| 12 | 110 ms | +67 ms |
+| 24 | 149 ms | +106 ms |
+| 48 | 292 ms | +249 ms |
+
+Clouds at 48 steps measured 296 ms. A smoke volume with a lantern doubled the 48-step frame to 589 ms. These are software renderer times. They show the relative cost of each tier, not hardware performance. The browser profile reports the pass as `passes.atmosphere`, and SDL reports it as `AtmosphereMs`. Read `atmosphereSteps` in a browser profile or `SdlHost.AtmosphereSteps` for the step count in use.
+
+## Verify
+
+`AtmosphereTests` cover the plan, validation and the uniform layout. The [doorway test](../tests/atmosphere-smoke.py) renders a wall with a sunlit doorway on SDL and WebGL. It integrates the same fog for every pixel in Python, with 600 samples and analytic occlusion by the wall, and composes it over the host's own fog-free frame. It compares 4 × 4 blocks at 12, 24 and 48 steps, without sunlight and with the single map. It then checks the shafts, cloud shadows and their motion, exact repeats, smoke, a lantern, HDR and SDL against WebGL, and prints the median frame time for each tier.
+
+```sh
+python3 -B tests/atmosphere-smoke.py --out artifacts/atmosphere
+```
+
+It needs the .NET SDK with the WebAssembly packs, a Vulkan driver, NumPy, Pillow and Playwright with Chromium.

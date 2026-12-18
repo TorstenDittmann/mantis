@@ -79,7 +79,7 @@ public sealed partial class SdlHost
 
     private nint CreatePipeline(string program, uint samplers, bool depthOnly = false,
         GPUSampleCount samples = GPUSampleCount.SampleCount1, bool transparent = false, bool post = false,
-        SurfaceShader? surface = null, GPUTextureFormat? format = null)
+        SurfaceShader? surface = null, GPUTextureFormat? format = null, bool fog = false)
     {
         var vertex = Shader($"{program}.vert", GPUShaderStage.Vertex);
         nint fragment = 0;
@@ -128,13 +128,14 @@ public sealed partial class SdlHost
             var target = new GPUColorTargetDescription
             {
                 Format = format ?? (program is "lit" or "mapped" or "custom" ? _worldFormat : Rgba),
+                // Fog adds scattered light and keeps alpha times the transmittance of the world behind it.
                 BlendState = new()
                 {
-                    EnableBlend = !post,
-                    SrcColorBlendFactor = GPUBlendFactor.SrcAlpha,
-                    DstColorBlendFactor = GPUBlendFactor.OneMinusSrcAlpha,
-                    SrcAlphaBlendFactor = GPUBlendFactor.One,
-                    DstAlphaBlendFactor = GPUBlendFactor.OneMinusSrcAlpha,
+                    EnableBlend = !post || fog,
+                    SrcColorBlendFactor = fog ? GPUBlendFactor.One : GPUBlendFactor.SrcAlpha,
+                    DstColorBlendFactor = fog ? GPUBlendFactor.SrcAlpha : GPUBlendFactor.OneMinusSrcAlpha,
+                    SrcAlphaBlendFactor = fog ? GPUBlendFactor.Zero : GPUBlendFactor.One,
+                    DstAlphaBlendFactor = fog ? GPUBlendFactor.One : GPUBlendFactor.OneMinusSrcAlpha,
                     ColorBlendOp = GPUBlendOp.Add,
                     AlphaBlendOp = GPUBlendOp.Add
                 }
@@ -161,8 +162,14 @@ public sealed partial class SdlHost
             ?? throw new InvalidOperationException($"Missing shader {resource}");
         byte[] code = new byte[stream.Length + (metal ? 1 : 0)];
         stream.ReadExactly(code.AsSpan(0, (int)stream.Length));
-        return Shader(code, stage, samplers,
-            stage == GPUShaderStage.Vertex || name is "lit.frag" or "mapped.frag" ? 1u : 0);
+        uint uniforms = name switch
+        {
+            "fog.vert" => 0,
+            "fog.frag" => 2,
+            "lit.frag" or "mapped.frag" => 1,
+            _ => stage == GPUShaderStage.Vertex ? 1u : 0
+        };
+        return Shader(code, stage, samplers, uniforms);
     }
 
     // A prepared surface reads the local lights and its own parameter block.

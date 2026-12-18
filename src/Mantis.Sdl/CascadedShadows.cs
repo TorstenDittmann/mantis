@@ -9,8 +9,8 @@ public sealed partial class SdlHost
 {
     private readonly CascadeBuffer _cascades = new();
     private readonly StageStats[] _cascadeStats = new StageStats[SunShadows.MaxCascades];
-    // Local lights followed by the cascades, pushed as one fragment uniform block.
-    private readonly float[] _fragmentData = new float[LocalLightBuffer.Floats + CascadeBuffer.Floats];
+    // Local lights followed by the cascades and the clouds, pushed as one fragment uniform block.
+    private readonly float[] _fragmentData = new float[LocalLightBuffer.Floats + CascadeBuffer.Floats + 8];
     private nint _sceneDepth;
     private int _shadowWidth, _shadowHeight;
 
@@ -61,6 +61,7 @@ public sealed partial class SdlHost
     {
         (view?.Lights ?? _localLights).Data.CopyTo(_fragmentData, 0);
         (view?.Cascades ?? _cascades.Data).CopyTo(_fragmentData, LocalLightBuffer.Floats);
+        _atmosphere.Clouds.CopyTo(_fragmentData.AsSpan(LocalLightBuffer.Floats + CascadeBuffer.Floats));
         return MemoryMarshal.AsBytes(_fragmentData.AsSpan());
     }
 

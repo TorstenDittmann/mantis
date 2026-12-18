@@ -134,6 +134,7 @@ public sealed partial class SdlHost
         if (_mappedAlphaPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _mappedAlphaPipeline);
         _mappedPipeline = _mappedAlphaPipeline = 0;
         ReleaseSurfaces();
+        ReleaseAtmosphere();
         ReleaseMultisample();
     }
 

@@ -68,8 +68,11 @@ uniform vec4 cascadeTexels;
 uniform vec4 cascadeDepths;
 uniform vec4 cascadeView;
 uniform vec4 cascadeSettings;
+uniform vec4 cloudLayer;
+uniform vec4 cloudMotion;
 #else
-// Matches LocalLightBuffer followed by CascadeBuffer. Cascade fields are zero without SunShadows.
+// Matches LocalLightBuffer, CascadeBuffer and the clouds of AtmosphereBuffer. Cascade fields are
+// zero without SunShadows and cloud fields zero without Atmosphere.Clouds.
 layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 localLights[3];
     mat4 localMatrices[24];
@@ -81,6 +84,8 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 cascadeDepths;
     vec4 cascadeView;
     vec4 cascadeSettings;
+    vec4 cloudLayer;
+    vec4 cloudMotion;
 };
 #endif
 #ifndef MAPPED
@@ -249,13 +254,28 @@ float contactShadow(vec3 p, vec3 n, vec3 l) {
     return 1.;
 }
 
+// Shared with fog.frag: cloud cover over the ground plane and the sun's transmittance through it.
+float cloudCover(vec2 xz, float time, vec4 layer, vec4 motion) {
+    vec2 p = (xz - motion.xy * time) / motion.z;
+    float n = .5 * noise2(p) + .3 * noise2(p * 2.03 + 7.1) + .2 * noise2(p * 4.11 + 2.3);
+    return smoothstep(1. - layer.z - .12, 1. - layer.z + .12, n);
+}
+float cloudShadow(vec3 p, vec3 l, float time, vec4 layer, vec4 motion) {
+    if (layer.y <= 0. || motion.w <= 0. || l.y <= .01) return 1.;
+    float t = (layer.x + .5 * layer.y - p.y) / l.y;
+    if (t <= 0.) return 1.;
+    float depth = cloudCover(p.xz + l.xz * t, time, layer, motion) * layer.w * layer.y * .6 / l.y;
+    return mix(1., exp(-depth), motion.w);
+}
+
 // Take the derivatives before any alpha test discards a pixel of the quad.
 float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy) {
-    if (cascadeView.w < .5) return visibility(shadowCoord);
+    float clouds = cloudShadow(world, normalize(sun.xyz), camera.w, cloudLayer, cloudMotion);
+    if (cascadeView.w < .5) return visibility(shadowCoord) * clouds;
     vec3 l = normalize(sun.xyz);
     // Bias toward the sun on either side of a thin double-sided surface.
     vec3 b = dot(n, l) < 0. ? -n : n;
-    return cascadedVisibility(world, b, dpdx, dpdy) * contactShadow(world, b, l);
+    return cascadedVisibility(world, b, dpdx, dpdy) * contactShadow(world, b, l) * clouds;
 }
 
 const vec3 gold = vec3(1.,.725,.386);
