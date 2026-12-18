@@ -18,9 +18,15 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def build(folder, name, web, game=False):
+SOFTWARE_WEBGL = ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
+
+
+def build(folder, name, web, game=False, sources=()):
+    """Compile the fixture with any extra C# files, such as shared sample code, relative to the repository."""
     folder.mkdir()
     shutil.copy(Path(__file__).with_name(f'{name}-fixture.cs'), folder / 'Program.cs')
+    for source in sources:
+        shutil.copy(ROOT / source, folder / Path(source).name)
     sdk = 'Microsoft.NET.Sdk.WebAssembly' if web else 'Microsoft.NET.Sdk'
     refs = '''<ProjectReference Include="$(MantisRoot)/src/Mantis.Rendering/Mantis.Rendering.csproj" />
     <Compile Include="$(MantisRoot)/src/Mantis.Web/WebRenderer.cs" Link="WebRenderer.cs" />''' if web else (
@@ -50,7 +56,7 @@ def build(folder, name, web, game=False):
                    check=True, env=env, timeout=240)
 
 
-def webgl(folder, name, requests):
+def webgl(folder, name, requests, args=SOFTWARE_WEBGL):
     site = folder / 'dist/wwwroot'
     for script in ('webgl.js', 'lighting.js'):
         shutil.copy(WEB / 'wwwroot' / script, site)
@@ -61,7 +67,7 @@ def webgl(folder, name, requests):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             chromium = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),
-                                          args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
+                                          args=list(args))
             results = {}
             for key, args in requests.items():
                 page = chromium.new_page()

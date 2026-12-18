@@ -262,6 +262,87 @@ public sealed class LocalLightTests
         Assert.Contains(0, LightsAt(buffer, center, viewProjection, eye));
     }
 
+    [Fact]
+    public void ClustersReportTheLongestListAndNoOverflowWhenEverythingFits()
+    {
+        var scene = Corridor(64, out _, out _);
+        var buffer = new LocalLightBuffer();
+        buffer.Update(scene);
+        Assert.Equal(64, buffer.Lights);
+        Assert.Equal(0, buffer.Overflow);
+        Assert.Equal(Lists(buffer).Max(list => list.Length), buffer.PeakClusterLights);
+        Assert.True(buffer.BuildMs >= 0);
+    }
+
+    [Fact]
+    public void WideLightsTruncateEveryListToOneLengthAndKeepTheLowestIndices()
+    {
+        // 1,024 lamps whose ranges cover the whole view: about 3.5 million light-cluster pairs.
+        var eye = new Vector3(0, 18, 20);
+        var lights = new LocalLight[LocalLight.Limit];
+        for (int i = 0; i < lights.Length; i++)
+            lights[i] = LocalLight.Point(new(i % 32 - 15.5f, 3, i / 32 - 22f), new(.03f, .024f, .018f), 60);
+        var scene = new Scene
+        {
+            Lighting = new Lighting(Matrix4x4.Identity, new Vector4(eye, 0), default, default, default),
+            ViewProjection = Matrix4x4.CreateLookAt(eye, new(0, 0, -6), Vector3.UnitY) *
+                Matrix4x4.CreatePerspectiveFieldOfView(1, 16 / 9f, .1f, 200),
+            LocalLights = lights
+        };
+        var buffer = new LocalLightBuffer();
+        buffer.Update(scene);
+        Assert.InRange(buffer.TextureRows, 1, LocalLightBuffer.MaxTextureRows);
+        Assert.Equal(LocalLight.Limit, buffer.PeakClusterLights);
+        Assert.True(buffer.Overflow > 1_000_000, $"Only {buffer.Overflow} pairs overflowed.");
+        var lists = Lists(buffer);
+        int longest = lists.Max(list => list.Length);
+        Assert.InRange(longest, 1, LocalLight.Limit - 1);
+        long total = 0;
+        foreach (var list in lists)
+        {
+            total += list.Length;
+            Assert.Equal(list.Order(), list);
+        }
+        Assert.Equal(buffer.Assignments, total);
+        // The kept pairs fill almost all of the rows the texture may use.
+        int indexStart = (int)Header(buffer, 2).Z;
+        Assert.True(4L * (LocalLightBuffer.MaxTextureRows * LocalLightBuffer.TextureWidth - indexStart) - total
+            < lists.Count(list => list.Length == longest));
+
+        // Lamps around the eye whose ranges reach past everything are listed in every cluster,
+        // so each truncated list must be the lowest indices.
+        for (int i = 0; i < lights.Length; i++)
+            lights[i] = lights[i] with { Position = eye + new Vector3(i % 4, i / 256, i / 4 % 64) * .01f, Range = 300 };
+        buffer.Update(scene);
+        lists = Lists(buffer);
+        Assert.True(buffer.Overflow > 0);
+        Assert.All(lists, list => Assert.Equal(Enumerable.Range(0, list.Length), list));
+        Assert.Equal(lists[0].Length, lists.Max(list => list.Length));
+
+        // Narrow ranges fit again on the next update.
+        for (int i = 0; i < lights.Length; i++)
+            lights[i] = LocalLight.Point(new(i % 32 - 15.5f, 3, i / 32 - 22f), new(.03f, .024f, .018f), 1.5f);
+        buffer.Update(scene);
+        Assert.Equal(0, buffer.Overflow);
+    }
+
+    private static List<int[]> Lists(LocalLightBuffer buffer)
+    {
+        var texels = MemoryMarshal.Cast<float, Vector4>(buffer.Texels.AsSpan());
+        int start = (int)Header(buffer, 1).W, indexStart = (int)Header(buffer, 2).Z;
+        var lists = new List<int[]>();
+        for (int c = 0; c < LocalLightBuffer.Clusters; c++)
+        {
+            var ranges = texels[start + c / 2];
+            var (first, count) = c % 2 == 0 ? (ranges.X, ranges.Y) : (ranges.Z, ranges.W);
+            var items = new int[(int)count];
+            for (int k = 0; k < items.Length; k++)
+                items[k] = (int)texels[indexStart + ((int)first + k) / 4][((int)first + k) % 4];
+            lists.Add(items);
+        }
+        return lists;
+    }
+
     private static void AssertCentered(Matrix4x4 matrix, Vector3 point)
     {
         var clip = Vector4.Transform(new Vector4(point, 1), matrix);
