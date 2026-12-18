@@ -170,16 +170,17 @@ internal static partial class Program
     private static readonly AudioPlayer Effects = new(StartVoice, UpdateVoice, StopVoice);
     private static void PlayEvents() => Effects.Advance(_session.Game);
 
-    private static unsafe bool StartVoice(int slot, float[] data, bool loop, VoiceMix mix)
+    private static unsafe bool StartVoice(int slot, float[] data, bool loop, VoiceMix mix, int offset)
     {
         fixed (float* samples = data)
-            return Play(slot, (int)samples, data.Length, SoundClip.SampleRate, loop, mix.Left, mix.Right, mix.Pitch);
+            return Play(slot, (int)samples, data.Length, SoundClip.SampleRate, loop, mix.Left, mix.Right, mix.Pitch, offset);
     }
 
     private static bool UpdateVoice(int slot, VoiceMix mix) => Update(slot, mix.Left, mix.Right, mix.Pitch);
 
     [JSImport("play", "audio")]
-    private static partial bool Play(int slot, int data, int length, int rate, bool loop, float left, float right, float pitch);
+    private static partial bool Play(int slot, int data, int length, int rate, bool loop, float left, float right,
+        float pitch, int offset);
 
     [JSImport("update", "audio")]
     private static partial bool Update(int slot, float left, float right, float pitch);

@@ -197,7 +197,7 @@ try
     void Play(SdlAudio sound)
     {
         var effects = new AudioPlayer(
-            (slot, samples, loop, mix) => sound.Start(slot, samples, loop, mix.Left, mix.Right, mix.Pitch),
+            (slot, samples, loop, mix, offset) => sound.Start(slot, samples, loop, mix.Left, mix.Right, mix.Pitch, offset),
             (slot, mix) => sound.Update(slot, mix.Left, mix.Right, mix.Pitch), sound.Stop);
         var pending = new Queue<GameInput>();
         var clock = new FixedClock(ProjectGame.TicksPerSecond);
