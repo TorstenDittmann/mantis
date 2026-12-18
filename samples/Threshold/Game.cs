@@ -90,6 +90,8 @@ internal sealed partial class Garden
         _entrance = entrance.CreatePose();
         _hinge = entrance.FindNode("LeafPivot");
         _closed = _entrance.GetLocal(_hinge);
+        // Report the leaf, its hardware and the inlay as the door in State when picked.
+        _entrance.Label(_hinge, "door");
         _scene.Environment = new(Daylight.Sky());
         Matrix4x4.Invert(_entrance.GetWorld(_hinge), out _worldToHinge);
         _inlay = Glaze(assets.Mesh("filigree"), .58f, .29f);
@@ -117,7 +119,7 @@ internal sealed partial class Garden
         _entrance.AppendTo(_scene);
         // The Sculta inlay uses closed doorway coordinates. Bind it to the imported joint.
         _leaf[0] = new(_worldToHinge * _entrance.GetWorld(_hinge), Vector4.One);
-        _scene.Batches.Add(_leaf.Bind(_inlay, RenderPass.Both));
+        _scene.Batches.Add(_leaf.Bind(_inlay, RenderPass.Both) with { Id = "door" });
         Spray(shot.Phase);
         return _scene;
     }

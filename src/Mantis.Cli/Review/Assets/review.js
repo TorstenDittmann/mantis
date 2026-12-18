@@ -205,11 +205,283 @@ function seek(requested) {
   byId('clock').textContent = 'Tick ' + tick + ' / ' + last + '  ·  ' + (tick / 60).toFixed(3) + ' s';
   for (const paint of panels) paint();
   if (project) inspectState();
+  inspector?.();
   query.set('tick', tick);
   query.set('view', view);
   byId('pin').href = document.documentElement.dataset.pin + '?' + query;
   if (location.protocol !== 'file:') history.replaceState(null, '', '?' + query);
 }
+
+// Scene inspector. Each pick map comes from `mantis pick --map` for the same build, run and tick,
+// so a lookup here returns the layers a CLI or MCP pick reports for that pixel.
+const inspector = (() => {
+  const section = byId('inspect');
+  const cameras = JSON.parse(byId('data').textContent).cameras ?? [];
+  const maps = [null, null];
+  const waiting = {};
+  window.mantisPick = (hash, data) => { for (const done of waiting[hash] ?? []) done(data); };
+  const ready = Promise.all(runs.map(({pick}, i) => !pick ? null : new Promise((resolve, reject) => {
+    const hash = pick.replace(/\.pick\.js$/, '');
+    (waiting[hash] ??= []).push(data => resolve(maps[i] = decode(data)));
+    const script = document.createElement('script');
+    script.src = pick;
+    script.onerror = () => reject(new Error('Missing pick map ' + pick));
+    document.head.append(script);
+  })));
+  let selected = /^\d+,\d+$/.test(query.get('pick') ?? '') ? query.get('pick').split(',').map(Number) : null;
+
+  function decode(data) {
+    const pixels = new Int32Array(data.width * data.height);
+    for (let i = 0, at = 0; i < data.pixels.length; i += 2) {
+      pixels.fill(data.pixels[i], at, at + data.pixels[i + 1]);
+      at += data.pixels[i + 1];
+    }
+    return {...data, pixels};
+  }
+
+  // The same shape as the hit, layers and truncated fields of a CLI or MCP pick.
+  function lookup(run, x, y) {
+    const map = maps[run];
+    if (!map || x < 0 || y < 0 || x >= map.width || y >= map.height) return null;
+    const index = map.pixels[y * map.width + x];
+    if (index < 0) return {hit: null, layers: [], truncated: false};
+    const signature = map.signatures[index];
+    const layers = signature.layers.map(([object, decision]) => ({...map.objects[object], decision}));
+    const hit = layers.find(l => l.decision === 'visible' || l.decision === 'blended') ?? null;
+    return {hit, layers, truncated: signature.truncated};
+  }
+  window.mantisInspect = lookup;
+
+  if (!runs.some(item => item.pick) && !cameras.length) return null;
+  section.hidden = false;
+  const frames = [...section.querySelectorAll('.pick')];
+  const colors = new Map();
+  function color(id) {
+    if (!colors.has(id)) {
+      let h = 2166136261;
+      for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+      const hue = (h >>> 0) % 360;
+      colors.set(id, [hue, 45 + (h >>> 9) % 30, 38 + (h >>> 17) % 22]);
+    }
+    return colors.get(id);
+  }
+  function rgb([h, s, l]) {
+    s /= 100; l /= 100;
+    const f = n => { const k = (n + h / 30) % 12; return 255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))); };
+    return [f(0), f(8), f(4)];
+  }
+
+  const images = runs.map(({image}) => {
+    if (!image) return null;
+    const img = new Image();
+    img.src = image;
+    img.onload = () => paint();
+    return img;
+  });
+
+  function paint() {
+    frames.forEach((frame, i) => {
+      const map = maps[i];
+      const canvas = frame.querySelector('canvas');
+      frame.hidden = !runs[i].pick;
+      if (!map) return;
+      canvas.width = map.width;
+      canvas.height = map.height;
+      const ctx = canvas.getContext('2d');
+      const here = map.tick === tick && map.view === view;
+      if (here && images[i]?.complete && images[i].naturalWidth) {
+        ctx.drawImage(images[i], 0, 0, map.width, map.height);
+      } else {
+        // An object ID view: one color per object, darker for the surfaces behind a blended one.
+        const pixels = ctx.createImageData(map.width, map.height);
+        const shades = map.signatures.map(s => {
+          const front = s.layers.find(([, d]) => d === 'visible' || d === 'blended');
+          if (!front) return [17, 19, 39];
+          const c = rgb(color(map.objects[front[0]].objectId));
+          return front[1] === 'blended' ? c.map(v => v * .6 + 40) : c;
+        });
+        for (let p = 0; p < map.pixels.length; p++) {
+          const c = map.pixels[p] < 0 ? [17, 19, 39] : shades[map.pixels[p]];
+          pixels.data.set([c[0], c[1], c[2], here ? 255 : 90], p * 4);
+        }
+        ctx.putImageData(pixels, 0, 0);
+      }
+      if (selected && here) {
+        const [x, y] = selected;
+        ctx.strokeStyle = '#0d1020';
+        ctx.lineWidth = Math.max(3, map.width / 160);
+        for (const [stroke, width] of [['#0d1020', ctx.lineWidth], [i ? '#ffc370' : '#7ce6c6', ctx.lineWidth / 2.5]]) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = width;
+          const r = map.width / 64;
+          ctx.beginPath();
+          ctx.arc(x + .5, y + .5, r, 0, 2 * Math.PI);
+          ctx.moveTo(x + .5 - 2 * r, y + .5); ctx.lineTo(x + .5 - r, y + .5);
+          ctx.moveTo(x + .5 + r, y + .5); ctx.lineTo(x + .5 + 2 * r, y + .5);
+          ctx.moveTo(x + .5, y + .5 - 2 * r); ctx.lineTo(x + .5, y + .5 - r);
+          ctx.moveTo(x + .5, y + .5 + r); ctx.lineTo(x + .5, y + .5 + 2 * r);
+          ctx.stroke();
+        }
+      }
+    });
+  }
+
+  const format = v => Array.isArray(v) ? '[' + v.map(n => typeof n === 'number' ? +n.toFixed(3) : n).join(', ') + ']' :
+    typeof v === 'number' ? String(+v.toFixed(3)) : v ?? '—';
+  function rows(layer) {
+    if (!layer) return [];
+    const {source, material: m} = layer;
+    const list = [
+      ['Stage', layer.stage],
+      ['Source', source ? [source.file ?? source.asset, source.part].filter(Boolean).join(' · ') : 'Generated geometry'],
+      ['Material', [m.name, m.kind, m.surface !== 'standard' ? m.surface : null].filter(Boolean).join(' · ')],
+      ['Base color', format(m.baseColor)],
+      ['Metal / rough', format(m.metallic) + ' / ' + format(m.roughness)],
+    ];
+    if (m.emissive.some(Boolean)) list.push(['Emissive', format(m.emissive)]);
+    if (m.tint.some(v => v !== 1)) list.push(['Tint', format(m.tint)]);
+    if (m.shader) list.push(['Shader', m.shader]);
+    for (const [name, value] of Object.entries(m.parameters ?? {})) list.push([name, format(value)]);
+    if (m.alphaMode) list.push(['Alpha', m.alphaMode + (m.doubleSided ? ' · double-sided' : '')]);
+    return list;
+  }
+
+  // A sphere and a flat swatch from the material factors. Surface functions are not evaluated here.
+  function preview(canvas, swatch, m) {
+    const size = canvas.width = canvas.height = 96;
+    const ctx = canvas.getContext('2d');
+    const pixels = ctx.createImageData(size, size);
+    const base = [0, 1, 2].map(c => m.baseColor[c] * m.tint[c]);
+    const rough = Math.max(.045, m.roughness), a2 = rough ** 4;
+    const light = [-.45, .6, .66], len = Math.hypot(...light);
+    const L = light.map(v => v / len);
+    const H = [L[0], L[1], L[2] + 1].map((v, _, h) => v / Math.hypot(...h));
+    const encode = v => 255 * Math.min(1, Math.max(0, v / (1 + v))) ** (1 / 2.2) * 1.08;
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const nx = (x + .5) / size * 2.2 - 1.1, ny = 1.1 - (y + .5) / size * 2.2, r2 = nx * nx + ny * ny;
+      if (r2 > 1) continue;
+      const n = [nx, ny, Math.sqrt(1 - r2)];
+      const nl = Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[2]);
+      const nh = Math.max(0, n[0] * H[0] + n[1] * H[1] + n[2] * H[2]), nv = Math.max(1e-3, n[2]);
+      const d = nh * nh * (a2 - 1) + 1, D = a2 / (Math.PI * d * d);
+      const k = (rough + 1) ** 2 / 8, G = nl / (nl * (1 - k) + k) * nv / (nv * (1 - k) + k);
+      const color = base.map((b, c) => {
+        const f0 = .04 * (1 - m.metallic) + b * m.metallic;
+        const vh = Math.max(0, L[0] * H[0] + L[1] * H[1] + (L[2]) * H[2]);
+        const F = f0 + (1 - f0) * (1 - vh) ** 5;
+        const diffuse = (1 - m.metallic) * b / Math.PI;
+        const specular = D * G * F / (4 * nl * nv + 1e-4);
+        const ambient = .18 * (diffuse * Math.PI * (1 - m.metallic) + f0 * (1 - rough * .5));
+        return (diffuse + specular) * nl * 3.2 + ambient + m.emissive[c];
+      });
+      pixels.data.set([...color.map(encode), 255], (y * size + x) * 4);
+    }
+    ctx.putImageData(pixels, 0, 0);
+    swatch.style.background = 'rgb(' + base.map(v => 255 * Math.min(1, v) ** (1 / 2.2)).join(',') + ')';
+  }
+
+  function describe(i) {
+    const box = frames[i].querySelector('.result');
+    box.replaceChildren();
+    if (!maps[i]) return;
+    if (!selected) return box.append(text('p', 'Click either view to pick the same pixel in both runs.'));
+    const [x, y] = selected;
+    const here = lookup(i, x, y), there = lookup(1 - i, x, y);
+    const hit = here?.hit;
+    if (!hit) {
+      const empty = text('p', 'Pixel ' + x + ', ' + y + ' shows the clear color.');
+      empty.className = 'empty';
+      return box.append(empty);
+    }
+    const title = text('h3', hit.objectId);
+    title.append(text('small', 'draw ' + hit.draw + ' · instance ' + hit.instance + ' · pixel ' + x + ', ' + y));
+    const tagline = text('span', hit.decision);
+    tagline.className = 'decision';
+    const other = new Map(rows(there?.hit));
+    const list = document.createElement('dl');
+    if (there?.hit?.objectId !== hit.objectId) title.classList.add('changed');
+    for (const [label, value] of rows(hit)) {
+      const row = document.createElement('div');
+      row.style.display = 'contents';
+      const dd = text('dd', value);
+      if (there && other.get(label) !== value) dd.classList.add('changed');
+      row.append(text('dt', label), dd);
+      list.append(row);
+    }
+    const material = document.createElement('div');
+    material.className = 'material';
+    const sphere = document.createElement('canvas'), swatch = document.createElement('div');
+    swatch.className = 'swatch';
+    preview(sphere, swatch, hit.material);
+    const note = text('p', hit.material.kind === 'surface' ? 'Preview from factors. The surface function runs only on the GPU.' :
+      hit.material.kind === 'mapped' ? 'Preview from factors. Texture maps are not sampled.' : 'Preview from material factors.');
+    material.append(sphere, swatch, note);
+    const layers = document.createElement('ol');
+    layers.className = 'layers';
+    for (const layer of here.layers) {
+      const item = document.createElement('li');
+      item.append(text('b', layer.objectId), ' · ' + layer.decision + (layer.source ? ' · ' + (layer.source.part ?? layer.source.asset) : ''));
+      layers.append(item);
+    }
+    if (here.truncated) layers.append(text('li', 'More surfaces cross this pixel.'));
+    box.append(title, tagline, material, list, text('h2', 'Along the ray'), layers);
+  }
+
+  function choose(event, i) {
+    const map = maps[i];
+    if (!map || map.tick !== tick || map.view !== view) return;
+    const canvas = event.currentTarget;
+    const rect = canvas.getBoundingClientRect();
+    const x = Math.min(map.width - 1, Math.floor((event.clientX - rect.left) / rect.width * map.width));
+    const y = Math.min(map.height - 1, Math.floor((event.clientY - rect.top) / rect.height * map.height));
+    select(x, y);
+  }
+
+  function select(x, y) {
+    selected = [x, y];
+    query.set('pick', x + ',' + y);
+    byId('pin').href = document.documentElement.dataset.pin + '?' + query;
+    if (location.protocol !== 'file:') history.replaceState(null, '', '?' + query);
+    refresh();
+  }
+  window.mantisSelect = select;
+  frames.forEach((frame, i) => frame.querySelector('canvas').onclick = event => choose(event, i));
+
+  const list = byId('cameras');
+  const buttons = cameras.map(camera => {
+    const button = text('button', camera.name);
+    button.title = 'Tick ' + camera.tick + ' · ' + camera.view.toUpperCase() + (camera.yaw ? ' · yaw ' + camera.yaw : '') +
+      (camera.width ? ' · ' + camera.width + '×' + camera.height : '');
+    button.onclick = () => { view = camera.view; seek(camera.tick); };
+    list.append(button);
+    return [button, camera];
+  });
+  const name = byId('camera-name');
+  const command = () => {
+    const size = maps.find(Boolean);
+    return 'mantis bookmark --project . ' + (name.value.trim() || 'review') + ' --tick ' + tick + ' --view ' + view +
+      (yaw ? ' --yaw ' + yaw : '') + (size ? ' --width ' + size.width + ' --height ' + size.height : '');
+  };
+  name.oninput = () => byId('camera-command').textContent = command();
+  byId('camera-copy').onclick = () => navigator.clipboard?.writeText(command()).catch(() => {});
+
+  function refresh() {
+    const map = maps.find(Boolean);
+    const here = map && map.tick === tick && map.view === view;
+    byId('pick-hint').textContent = !runs.some(item => item.pick) ? 'No pick maps attached.' :
+      !map ? 'Loading pick maps…' : here ? 'Click a view to pick. Both runs use the same pixel.' :
+      'Pick maps cover tick ' + map.tick + ' · ' + map.view.toUpperCase() + '.';
+    for (const [button, camera] of buttons) button.setAttribute('aria-pressed', camera.tick === tick && camera.view === view);
+    byId('camera-command').textContent = command();
+    paint();
+    for (let i = 0; i < 2; i++) {
+      if (here) describe(i);
+      else frames[i].querySelector('.result').replaceChildren();
+    }
+  }
+  ready.then(refresh, error => byId('pick-hint').textContent = error.message);
+  return refresh;
+})();
 
 const availability = byId('availability');
 availability.textContent = !web && !beforeWeb ? 'Replay only · No web build attached.' : location.protocol === 'file:' ?

@@ -106,6 +106,35 @@ article.commands dl div:first-child { grid-column: 1 / -1 }
 #filter { background: var(--ink); color: var(--paper); padding: 7px 10px; border: 1px solid #454c68; border-radius: 7px; font: 13px system-ui, sans-serif }
 #filter::placeholder { color: var(--soft) }
 .fields { max-height: 380px; overflow: auto }
+#inspect { background: var(--panel); border: 1px solid #3b405b; border-radius: 16px; margin-top: 18px; overflow: hidden }
+#inspect .heading { flex-wrap: wrap; row-gap: 8px }
+#pick-hint { color: var(--soft); font-size: 13px; margin-right: auto }
+#cameras { display: flex; flex-wrap: wrap; gap: 6px }
+#cameras button { border: 1px solid #454c68; border-radius: 999px; padding: 3px 10px; font: 12px var(--code); color: var(--soft) }
+#cameras button[aria-pressed="true"] { color: var(--ink); background: var(--mint); border-color: var(--mint) }
+.picks { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 0 18px 16px }
+.pick { --accent: var(--mint); min-width: 0; display: flex; flex-direction: column; gap: 8px }
+.pick[data-run="1"] { --accent: var(--gold) }
+.frame { position: relative; background: #111327; border-radius: 10px; overflow: hidden; line-height: 0 }
+.frame canvas { width: 100%; height: auto; cursor: crosshair; image-rendering: pixelated }
+.result { font: 13px/1.5 var(--code); overflow-wrap: anywhere }
+.result .empty { color: var(--soft); font-family: system-ui, sans-serif }
+.result h3 { margin: 0 0 4px; font: 600 16px system-ui, sans-serif; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap }
+.result h3 small { font: 12px var(--code); color: var(--soft) }
+.decision { color: var(--accent); font: 600 11px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .12em }
+.result dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; padding: 6px 0 }
+.result dt { padding-top: 2px }
+.result dd { padding: 0; font-size: 13px }
+.material { display: flex; gap: 12px; align-items: center; margin: 4px 0 }
+.material canvas { width: 72px; height: 72px; border-radius: 8px; background: #0b0d1a }
+.material .swatch { width: 28px; height: 72px; border-radius: 6px; border: 1px solid var(--line) }
+.material p { margin: 0; color: var(--soft); font-size: 12px }
+.layers { padding: 0 0 0 18px; margin: 4px 0 0; color: var(--soft) }
+.layers li { display: list-item }
+.layers b { color: var(--paper); font-weight: 400 }
+.bookmark { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 18px; border-top: 1px solid var(--line); color: var(--soft); font-size: 13px }
+.bookmark input { background: var(--ink); color: var(--paper); padding: 5px 8px; border: 1px solid #454c68; border-radius: 6px; font: 13px var(--code); width: 14ch }
+.bookmark code { font: 12px var(--code); color: var(--paper); flex: 1; overflow-wrap: anywhere }
 table { width: 100%; table-layout: fixed; border-spacing: 0; font: 13px/1.45 var(--code); text-align: left }
 th, td { padding: 9px 18px; overflow-wrap: anywhere; border-top: 1px solid var(--line); vertical-align: top }
 th { font-weight: 400; color: var(--soft) }
@@ -143,7 +172,7 @@ footer { color: var(--soft); font-size: 13px; justify-content: space-between; ga
 @media (max-width: 670px) {
   .wrap { width: 92% }
   .sub { display: none }
-  .runs { grid-template-columns: 1fr; gap: 14px }
+  .runs, .picks { grid-template-columns: 1fr; gap: 14px }
   th, td { padding-inline: 9px }
   #filter { min-width: 0; width: 46%; flex: 1 }
   .transport { flex-wrap: wrap; gap: 0; justify-content: space-between; padding: 4px 10px }
