@@ -34,7 +34,7 @@ Finish IDs use up to 32 lowercase letters, digits and hyphens. Each finish produ
 | Target | Size | Encodings | Five finishes |
 | --- | --- | --- | --- |
 | `desktop` | `size`, default 4,096 | BC7 and BC5 | About 335 MB |
-| `web` | At most 2,048 | BC and ASTC | About 160 MB |
+| `web` | At most 1,024 | BC and ASTC | About 42 MB |
 
 `mantis play`, `capture`, `sequence` and `benchmark` bake the desktop maps when they are missing or stale. `mantis export web` and `export desktop` bake for their target. The first 4K bake of five finishes takes about a minute on four cores. Later builds reuse the files until the recipe, target or engine filter changes. Override the defaults for one target with a `"web"` or `"desktop"` object holding `size` and `formats`. To bake by hand, run:
 
@@ -62,4 +62,4 @@ var clock = assets.Scene("clock").WithFinish(_ => (Finishes.Find(assembly, "bras
 
 Instances share the projected UVs, so a scaled instance also scales its texture. Use finishes for models, not for unit cubes stretched into walls.
 
-The [unit tests](../tests/Mantis.Tests/FinishTests.cs) cover target defaults, recipe validation, deterministic and seamless tiles for every pattern, and the projection. The Glasshouse, Clerestory, Lamplighter, Foundry, Ornithopter and Astrolabe web smoke tests export with 2K finishes and render them in WebGL.
+The [unit tests](../tests/Mantis.Tests/FinishTests.cs) cover target defaults, recipe validation, deterministic and seamless tiles for every pattern, and the projection. The Glasshouse, Clerestory, Lamplighter, Foundry, Ornithopter and Astrolabe web smoke tests export with 1K finishes and render them in WebGL. The web size keeps a whole scene under the 100 MB request limit of common static hosts such as yeet.page.

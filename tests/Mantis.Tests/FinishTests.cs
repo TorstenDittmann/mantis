@@ -19,7 +19,7 @@ public sealed class FinishTests
         Assert.Equal(4096, desktop.Size);
         Assert.Equal(["bc"], desktop.Formats);
         var web = Mantis.Cli.Finishes.Read(Recipe, "web");
-        Assert.Equal(2048, web.Size);
+        Assert.Equal(1024, web.Size);
         Assert.Equal(["bc", "astc"], web.Formats);
         Assert.Equal(512, Mantis.Cli.Finishes.Read(Recipe, "web", 512).Size);
         var custom = Mantis.Cli.Finishes.Read("""{ "finishes": { "a": { "pattern": "stone" } }, "web": { "size": 1024, "formats": ["etc2"] } }""", "web");

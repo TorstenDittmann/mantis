@@ -98,8 +98,8 @@ internal static class Finishes
     private static string[] Outputs(string id) => [$"{id}.color.mtex", $"{id}.normal.mtex", $"{id}.orm.mtex"];
 
     /// <summary>
-    /// Desktop builds default to 4K BC7/BC5. Web exports default to 2K with BC and ASTC so pages stay
-    /// loadable on desktop and mobile browsers. A "web" or "desktop" object overrides size and formats.
+    /// Desktop builds default to 4K BC7/BC5. Web exports default to 1K with BC and ASTC so pages stay
+    /// loadable on desktop and mobile browsers and fit common 100 MB upload limits. A "web" or "desktop" object overrides size and formats.
     /// </summary>
     internal static Settings Read(string json, string target = "desktop", int? size = null)
     {
@@ -111,7 +111,7 @@ internal static class Finishes
                 throw new ArgumentException($"Unknown setting '{p.Name}' in Art/{Recipe}.");
         int edge = spec.TryGetProperty("size", out var s) && s.TryGetInt32(out int n) ? n : 4096;
         string[] formats = target == "web" ? ["bc", "astc"] : ["bc"];
-        if (target == "web") edge = Math.Min(edge, 2048);
+        if (target == "web") edge = Math.Min(edge, 1024);
         if (spec.TryGetProperty(target, out var variant))
         {
             foreach (var p in variant.EnumerateObject())
