@@ -21,6 +21,11 @@ public sealed partial class SdlHost
     /// <summary>Lights inside the view and their light-cluster pairs in the most recent frame.</summary>
     public int VisibleLocalLights => _localLights.VisibleLights;
     public int LocalLightAssignments => _localLights.Assignments;
+    /// <summary>The longest cluster list, pairs dropped to fit the light texture, and CPU time to build the clusters.</summary>
+    public int PeakClusterLights => _localLights.PeakClusterLights;
+    public int LocalLightOverflow => _localLights.Overflow;
+    public double LocalLightBuildMs => _localLights.BuildMs;
+    public int LocalLightCount => _localLights.Lights;
     /// <summary>Light records and cluster lists copied this frame. Not part of <see cref="UploadedBytes"/>.</summary>
     public int LocalLightBytes { get; private set; }
     private int TileSize => ShadowSize / 8;

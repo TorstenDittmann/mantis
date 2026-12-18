@@ -477,6 +477,11 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         stats.localLightBytes = rows * LIGHT_TEXELS * 16;
     }
 
+    // Cluster counters for the main camera, read by the profiler.
+    function setLocalLightStats(count, visible, assignments, peakPerCluster, overflow, buildMs) {
+        stats.localLights = { count, visible, assignments, peakPerCluster, overflow, buildMs };
+    }
+
     function setEnvironment(data, width, height) {
         let next = null;
         if (data) {
@@ -1269,7 +1274,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         }
     }
     runtime.setModuleImports('renderer', {
-        setTexture, setEnvironment, setLocalLights, setVertices, setIndices, setInstances, retire, submit,
+        setTexture, setEnvironment, setLocalLights, setLocalLightStats, setVertices, setIndices, setInstances, retire, submit,
         setUv1, setMaterialTexture, setMaterialSampler, addMips, retireMaps, setSurfaceShader, retireSurfaceShader,
         setScreenShader, retireScreenShader,
         canvasWidth: () => gl.drawingBufferWidth, canvasHeight: () => gl.drawingBufferHeight,
@@ -1356,6 +1361,8 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
         data.localShadowFaces = stats.localShadowFaces ?? 0;
         data.localShadowsDropped = stats.localShadowsDropped ?? 0;
         data.shadowCascades = stats.shadowCascades ?? 0;
+        const lights = stats.localLights;
+        data.localLights = lights ? { ...lights, bytes: stats.localLightBytes ?? 0 } : null;
         data.atmosphereSteps = stats.atmosphereSteps ?? 0;
         data.hdrStatus = stats.hdrStatus;
         data.hdrReason = stats.hdrReason;
