@@ -129,15 +129,14 @@ internal sealed class GameProject
         // while waiting on stdin or reading an immutable recording.
         using var lease = ProjectLease.Acquire(path, token);
         var project = new GameProject(path, source);
-        bool aot = args is ["export", "web", "--out", _, "--aot"];
-        if (aot) args = args[..^1];
+        bool? aot = Hosts.AotOption(ref args);
         if (args is ["export", "web" or "desktop", "--out", var destination])
         {
             AssetPrep.CheckExport(path, args[1], token);
             Finishes.Ensure(path, args[1], token);
             int status = project.Invoke("headless", ["check"], TextWriter.Null, error, token);
             if (status != 0) return status;
-            return Hosts.Export(args[1], destination, output, project.Prepare(args[1]), project._root, token, aot);
+            return Hosts.Export(args[1], destination, output, project.Prepare(args[1]), project._root, token, aot, error);
         }
         if (args[0] is "play" or "capture" or "sequence" || (args[0] == "benchmark" && !args.Contains("--headless")))
             Finishes.Ensure(path, "desktop", token);
