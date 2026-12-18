@@ -49,10 +49,12 @@ SUNS = [(.45, .72, .88, .93), (-.64, -.42, .92, 1.21)]
 EYE = (0, 0, 2.65)
 # Each light is a sun with exposure, an eye and the haze color and extinction.
 # Haze starts 3 units from the eye, so the hazy lights view the grid from farther away.
-# The last one looks toward the sun to cover the in-scattered glow.
+# The third one looks toward the sun to cover the in-scattered glow. The last
+# has no sun, so its dark haze keeps its own color instead of the sky blue.
 LIGHTS = [dict(Sun=sun, Eye=EYE, Haze=(0, 0, 0, 0)) for sun in SUNS] + [
     dict(Sun=SUNS[0], Eye=(.3, -.2, 4.9), Haze=(.91, .835, .69, .41)),
     dict(Sun=(-.18, .31, -.93, 1.08), Eye=(-.25, .35, 5.6), Haze=(.62, .71, .83, .27)),
+    dict(Sun=(0, 0, 0, 1.15), Eye=(.2, .1, 5.3), Haze=(.07, .045, .1, .38)),
 ]
 GOLD = (1, .725, .386)
 VERTEX, INSTANCE = (.93, .82, .97, 1), (.88, 1, .78, 1)
@@ -71,6 +73,11 @@ def grid():
 def normalize(x, y, z):
     length = hypot(x, y, z)
     return x/length, y/length, z/length
+
+
+def direction(v):
+    """A unit sun direction, or zero for a scene without a sun."""
+    return normalize(*v) if any(v) else (0, 0, 0)
 
 
 def dot(a, b):
@@ -115,16 +122,18 @@ def haze(rgb, light, eye, world):
     color, density = light['Haze'][:3], light['Haze'][3]
     if density <= 0:
         return rgb
-    sun = normalize(*light['Sun'][:3])
+    sun = direction(light['Sun'][:3])
     path = [w - e for w, e in zip(world, eye)]
     dist = hypot(*path)
     toward = max(0, sum(p*s for p, s in zip(path, sun))/dist)
     height = .86 + .14*max(0, min(1, 1 - world[1]*.05))
     air = 1 - exp(-density*max(0, dist - 3)*height)
     glow = .42*toward**38 + .29*toward**7
+    # Without a sun the haze keeps its color. With one, it turns sky blue away from the sun.
+    away = .74*(1 - toward**4) if any(sun) else 0
     out = []
     for c, sky, fog, g in zip(rgb, (.53, .645, .728), color, GOLD):
-        far = sky + (fog - sky)*(.26 + .74*toward**4) + g*glow
+        far = fog + (sky - fog)*away + g*glow
         out.append(c + (linear(255*far) - c)*air)
     return out
 
@@ -141,7 +150,7 @@ def reference(light):
     terms. The pi in the GGX distribution and Lambertian cancels the sun.
     """
     eye = light['Eye']
-    sun, exposure = normalize(*light['Sun'][:3]), light['Sun'][3]
+    sun, exposure = direction(light['Sun'][:3]), light['Sun'][3]
     image = Image.new('RGB', (WIDTH, HEIGHT))
     pixels = image.load()
     for y in range(HEIGHT):
