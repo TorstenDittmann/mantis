@@ -110,6 +110,8 @@ internal sealed class GameProject
         if (path == null && discover && File.Exists("Game.csproj") && args[0] != "mcp") path = ".";
         if (args is ["prepare", .. var prepare])
             return AssetPrep.Execute(path ?? throw new ArgumentException("Expected prepare --project DIR."), prepare, output, token);
+        if (args is ["finishes", .. var finishes])
+            return Finishes.Execute(path ?? throw new ArgumentException("Expected finishes --project DIR."), finishes, output, token);
         if (path == null) return null;
         path = Path.GetFullPath(path);
         if (!File.Exists(Path.Combine(path, "Game.csproj")))

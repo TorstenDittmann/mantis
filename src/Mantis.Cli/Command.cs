@@ -19,6 +19,7 @@ public static class Command
           mantis doctor [--project DIR] [--json]
           mantis new DIR [--title NAME]
           mantis prepare --project DIR [--target universal|web|desktop] [--check]
+          mantis finishes --project DIR [--size N] [--check]
           mantis check --project DIR
           mantis audit --project DIR [--from TRACE | --seed N] [--tick N] [--view 2d|3d]
                        [--width N] [--height N] [--no-build]
@@ -72,6 +73,7 @@ public static class Command
                            --map writes every pixel for review --before-pick and --after-pick.
         bookmark           List, save or delete named cameras in the project's cameras.json.
         --bookmark NAME    Use a saved camera with pick, audit or capture.
+        finishes           Bake the seeded 4K detail maps in Art/finishes.json into Assets/Finishes.
         prepare            Pack assets for universal (default), web or desktop. --check returns 1 for stale outputs.
         --expect-complete  Fail if the exit is not reached.
         --json             Print state and the 16 most recent events as JSON.
