@@ -31,7 +31,7 @@ public static class Command
                      [--json | --trace] [--no-build]
           mantis benchmark --project DIR --headless
           mantis benchmark --project DIR [--frames N] [--quality auto|review|standard|cinematic]
-          mantis capture --project DIR --out FILE.png [--tick N] [--quality PRESET]
+          mantis capture --project DIR --out FILE.png [--tick N] [--quality PRESET] [--pass NAME] [--x X --y Y]
           mantis step --from TRACE --tick N [--by M]
           mantis run [locked-gate] [--until TICK] [--delay TICKS] [--replay FILE]
                      [--stop EVENT] [--save PATH] [--verify] [--expect-complete] [--json | --trace]
