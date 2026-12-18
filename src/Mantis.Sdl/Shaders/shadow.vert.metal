@@ -16,6 +16,7 @@ struct Camera
     float4 pbrEmissionNormal;
     float4 pbrFactors;
     float4 pbrRegion;
+    float4 pbrTransmission;
 };
 
 struct main0_out

@@ -13,6 +13,8 @@ if __name__ == '__main__':
     assert report == info['mappedMaterials']['2d'] and report['count'] == 8 and not report['truncated']
     glass, = [m for m in report['materials'] if m['alpha'] == 'blend']
     assert glass['doubleSided'] and abs(glass['factors']['baseColor'][3] - .43) < .0001
+    # The sample makes the imported fanlight refract the garden behind it.
+    assert (glass['transmission'], glass['ior'], glass['thickness']) == (.85, 1.52, .03), glass
     door, = [m for m in report['materials'] if m['metallicRoughness']]
     assert (door['baseColor']['texCoord'], door['baseColor']['wrapS'], door['baseColor']['srgb']) == (0, 10497, True)
     varnish = door['metallicRoughness']

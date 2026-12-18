@@ -26,7 +26,9 @@ public enum FrameResource
     /// <summary>Render textures written by camera views and sampled by world materials.</summary>
     ViewColor = 512,
     /// <summary>World color after the atmosphere pass scattered and attenuated it.</summary>
-    FoggedColor = 1024
+    FoggedColor = 1024,
+    /// <summary>Single-sample copy of the opaque world that transmissive materials sample behind them.</summary>
+    RefractionColor = 2048
 }
 
 public readonly record struct RenderNode(FrameStage Stage, FrameResource Reads, FrameResource Writes);
@@ -56,6 +58,13 @@ public sealed class RenderPlan
     public int PackedStages { get; }
     public bool Has(FrameStage stage) => stage is >= FrameStage.Shadow and <= RenderGraph.LastStage
         && (_mask & (1 << (int)stage)) != 0;
+    /// <summary>True when a stage of the plan writes the resource.</summary>
+    public bool Produces(FrameResource resource)
+    {
+        foreach (var node in _nodes)
+            if ((node.Writes & resource) != 0) return true;
+        return false;
+    }
 }
 
 /// <summary>Schedules GPU passes and exposes their dependencies to CPU-only tools.</summary>
@@ -65,9 +74,10 @@ public static class RenderGraph
     private const FrameResource Imports = FrameResource.Geometry | FrameResource.Atlas;
     private const FrameResource Outputs = FrameResource.ShadowDepth | FrameResource.WorldDepth |
         FrameResource.OpaqueColor | FrameResource.TransparentColor | FrameResource.GradedColor | FrameResource.HudColor |
-        FrameResource.SceneDepth | FrameResource.ViewColor | FrameResource.FoggedColor;
-    private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8, Contact = 16, Views = 32, Fog = 64;
-    private static readonly RenderPlan[] Plans = Enumerable.Range(0, 128).Select(Build).ToArray();
+        FrameResource.SceneDepth | FrameResource.ViewColor | FrameResource.FoggedColor |
+        FrameResource.RefractionColor;
+    private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8, Contact = 16, Views = 32, Fog = 64, Refract = 128;
+    private static readonly RenderPlan[] Plans = Enumerable.Range(0, 256).Select(Build).ToArray();
 
     public static RenderPlan ForScene(Scene scene)
     {
@@ -170,7 +180,12 @@ public static class RenderGraph
             if (hdr && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 &&
                 !batch.Mesh.Material.HasValue)
                 throw new ArgumentException("HDR world draws require PBR materials. Legacy surfaces output display colors.");
-            if ((batch.Passes & RenderPass.Transparent) != 0) key |= Alpha;
+            if ((batch.Passes & RenderPass.Transparent) != 0)
+            {
+                key |= Alpha;
+                // Refraction samples a copy of the offscreen world, which the post pass presents.
+                if (batch.Mesh.Maps is { Transmits: true }) key |= Refract | Post;
+            }
             if ((batch.Passes & RenderPass.Overlay) != 0) key |= Hud;
         }
         return Plans[key];
@@ -203,10 +218,12 @@ public static class RenderGraph
             world |= FrameResource.SceneDepth;
         }
         var color = FrameResource.OpaqueColor;
-        nodes.Add(new(FrameStage.Opaque, world, color | FrameResource.WorldDepth));
+        // Plans without transparent draws never copy the opaque world.
+        var copy = (key & (Refract | Alpha)) == (Refract | Alpha) ? FrameResource.RefractionColor : FrameResource.None;
+        nodes.Add(new(FrameStage.Opaque, world, color | FrameResource.WorldDepth | copy));
         if ((key & Alpha) != 0)
         {
-            nodes.Add(new(FrameStage.Transparent, world | color | FrameResource.WorldDepth, FrameResource.TransparentColor));
+            nodes.Add(new(FrameStage.Transparent, world | color | FrameResource.WorldDepth | copy, FrameResource.TransparentColor));
             color = FrameResource.TransparentColor;
         }
         if ((key & Fog) != 0)

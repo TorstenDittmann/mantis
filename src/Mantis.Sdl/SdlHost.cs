@@ -135,7 +135,7 @@ public sealed partial class SdlHost : IDisposable
         PrepareFrame(plan, scene, scene.HdrExposure.HasValue);
         PrepareAtmosphere(scene);
         if (plan.Has(FrameStage.Shadow)) PrepareSunMap(plan);
-        _localLights.Update(scene);
+        _localLights.Update(scene, _refractionColor != 0);
         PrepareLocalShadows();
         PrepareViews(scene);
         if (pngPath is not null && _download == 0)
@@ -173,7 +173,7 @@ public sealed partial class SdlHost : IDisposable
                         depthPass = Elapsed(begin);
                         break;
                     case FrameStage.Opaque:
-                        Render(commands, scene, RenderPass.Color, plan.Has(FrameStage.Transparent));
+                        Render(commands, scene, RenderPass.Color, plan.Has(FrameStage.Transparent), _refractionColor != 0);
                         color = Elapsed(begin);
                         break;
                     case FrameStage.Transparent:
@@ -270,7 +270,10 @@ public sealed partial class SdlHost : IDisposable
 
     private double Elapsed(long start) => ProfileFrames ? Stopwatch.GetElapsedTime(start).TotalMilliseconds : 0;
 
-    private void Render(nint commands, Scene scene, RenderPass required, bool retainForAlpha = false)
+    private bool _sampleRefraction;
+
+    // Copying keeps a single-sample image of the opaque world for transmissive materials.
+    private void Render(nint commands, Scene scene, RenderPass required, bool retainForAlpha = false, bool copy = false)
     {
         bool shadow = required == RenderPass.Shadow, overlay = required == RenderPass.Overlay;
         bool transparent = required == RenderPass.Transparent;
@@ -281,13 +284,15 @@ public sealed partial class SdlHost : IDisposable
         // Keep all samples for depth testing and blending. Resolve only the final world pass.
         bool resolve = multisample && !retainForAlpha;
         var destination = view != null ? view.Color : !overlay && _postColor != 0 ? _postColor : _color;
+        // Multisampled worlds resolve into the copy and keep their samples for the transparent pass.
+        bool resolveCopy = copy && view == null && multisample;
         var background = view != null ? _activeCamera!.ClearColor ?? scene.ClearColor : scene.ClearColor;
         ReadOnlySpan<GPUColorTargetInfo> colors = [new()
         {
             Texture = multisample ? sampled : destination,
-            ResolveTexture = resolve ? destination : 0,
+            ResolveTexture = resolve ? destination : resolveCopy ? _refractionColor : 0,
             LoadOp = overlay || transparent ? GPULoadOp.Load : GPULoadOp.Clear,
-            StoreOp = resolve ? GPUStoreOp.Resolve : GPUStoreOp.Store,
+            StoreOp = resolve ? GPUStoreOp.Resolve : resolveCopy ? GPUStoreOp.ResolveAndStore : GPUStoreOp.Store,
             ClearColor = new FColor { R = background.X, G = background.Y, B = background.Z, A = background.W }
         }];
         var depth = new GPUDepthStencilTargetInfo
@@ -331,9 +336,23 @@ public sealed partial class SdlHost : IDisposable
                     PushGPUFragmentUniformData(commands, 0, bytes, (uint)bytes.Length);
                 }
             }
+            // Only the main transparent pass reads the copy. The opaque pass may be writing it.
+            _sampleRefraction = transparent && view == null && _refractionColor != 0;
             DrawBatches(commands, pass, scene, required, pipeline);
         }
-        finally { EndGPURenderPass(pass); }
+        finally
+        {
+            EndGPURenderPass(pass);
+            _sampleRefraction = false;
+        }
+        if (copy && view == null && !multisample)
+        {
+            var copier = Require(BeginGPUCopyPass(commands));
+            var source = new GPUTextureLocation { Texture = destination };
+            var target = new GPUTextureLocation { Texture = _refractionColor };
+            CopyGPUTextureToTexture(copier, source, target, (uint)Width, (uint)Height, 1, false);
+            EndGPUCopyPass(copier);
+        }
     }
 
     private void DrawLocalShadows(nint commands, Scene scene)
@@ -500,6 +519,7 @@ public sealed partial class SdlHost : IDisposable
             ReleaseUploads();
             ReleaseLighting();
             ReleaseTarget(_postColor);
+            ReleaseTarget(_refractionColor);
             ReleaseBloom(pipeline: true);
             ReleaseViews();
             ReleaseScreens();

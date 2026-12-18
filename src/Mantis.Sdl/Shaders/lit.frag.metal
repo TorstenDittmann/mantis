@@ -764,13 +764,14 @@ float4 physicalColor(texture2d<float> shadowMap, sampler shadowMapSmplr, constan
     float metallic = fast::clamp(metalRoughOcclusion.x * orm.z, 0.0, 1.0);
     float roughness = fast::clamp(metalRoughOcclusion.y * orm.y, 0.04500000178813934326171875, 1.0);
     float ao = mix(1.0, orm.x, metalRoughOcclusion.z);
+    float3 shadedBase = base.xyz;
     float3 param_6 = camera.xyz - world;
     float3 param_7 = n;
     float3 v = unitOr(param_6, param_7);
     float3 param_8 = sun.xyz;
     float3 param_9 = float3(0.0);
     float3 l = unitOr(param_8, param_9);
-    float3 param_10 = base.xyz;
+    float3 param_10 = shadedBase;
     float param_11 = metallic;
     float param_12 = roughness;
     float3 param_13 = n;
@@ -791,31 +792,31 @@ float4 physicalColor(texture2d<float> shadowMap, sampler shadowMapSmplr, constan
         float2 ndc = screenPosition.xy / float2(screenPosition.z);
         int2 tile_1 = int2(fast::clamp(floor(((ndc * 0.5) + float2(0.5)) * grid.xy), float2(0.0), grid.xy - float2(1.0)));
         float range = length(world - camera.xyz);
-        int _2520;
+        int _2522;
         if (range <= slices.x)
         {
-            _2520 = 0;
+            _2522 = 0;
         }
         else
         {
-            _2520 = int(floor(log(range / slices.x) * slices.y));
+            _2522 = int(floor(log(range / slices.x) * slices.y));
         }
-        int slice = _2520;
+        int slice = _2522;
         if (slice < int(grid.z))
         {
             int cluster = (((slice * int(grid.y)) + tile_1.y) * int(grid.x)) + tile_1.x;
             int param_21 = int(grid.w) + (cluster / 2);
             float4 ranges = lightTexel(param_21, localLightData, localLightDataSmplr);
-            float2 _2571;
+            float2 _2573;
             if ((cluster & 1) == 0)
             {
-                _2571 = ranges.xy;
+                _2573 = ranges.xy;
             }
             else
             {
-                _2571 = ranges.zw;
+                _2573 = ranges.zw;
             }
-            float2 entry = _2571;
+            float2 entry = _2573;
             first = int(entry.x);
             count = int(entry.y);
         }
@@ -876,7 +877,7 @@ float4 physicalColor(texture2d<float> shadowMap, sampler shadowMapSmplr, constan
             float param_32 = cone.w;
             attenuation *= localVisibility(param_27, param_28, param_29, param_30, param_31, param_32, v_364, world, localShadowMap, localShadowMapSmplr, surfaceNormal);
         }
-        float3 param_33 = base.xyz;
+        float3 param_33 = shadedBase;
         float param_34 = metallic;
         float param_35 = roughness;
         float3 param_36 = n;
@@ -884,7 +885,7 @@ float4 physicalColor(texture2d<float> shadowMap, sampler shadowMapSmplr, constan
         float3 param_38 = toward;
         direct += ((directBrdf(param_33, param_34, param_35, param_36, param_37, param_38) * intensity.xyz) * (attenuation / 3.1415927410125732421875));
     }
-    float3 param_39 = base.xyz;
+    float3 param_39 = shadedBase;
     float param_40 = metallic;
     float param_41 = roughness;
     float param_42 = ao;

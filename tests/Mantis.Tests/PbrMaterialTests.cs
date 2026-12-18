@@ -20,7 +20,7 @@ public sealed class PbrMaterialTests
     }
 
     [Fact]
-    public void BrowserAndNativeUniformsPackFourContiguousVec4s()
+    public void BrowserAndNativeUniformsPackFiveContiguousVec4s()
     {
         var material = Copper with
         {
@@ -29,7 +29,8 @@ public sealed class PbrMaterialTests
         };
         var uniforms = material.Uniforms;
         var words = MemoryMarshal.Cast<PbrUniforms, float>(new[] { uniforms }.AsSpan());
-        Assert.Equal(new float[] { .9f, .45f, .3f, 1, .1f, .2f, .3f, .4f, 1, .2f, .5f, 1, .25f, .5f, .75f, .5f },
+        // The fifth vector carries mapped transmission and stays zero for factor materials.
+        Assert.Equal(new float[] { .9f, .45f, .3f, 1, .1f, .2f, .3f, .4f, 1, .2f, .5f, 1, .25f, .5f, .75f, .5f, 0, 0, 0, 0 },
             words.ToArray());
         Assert.Equal(0, Copper.Uniforms.Factors.W);
         Assert.Equal(Vector4.Zero, Copper.Uniforms.Region);

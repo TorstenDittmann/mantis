@@ -108,6 +108,24 @@ internal sealed partial class Garden
         _fixed = _scene.Batches.Count;
     }
 
+    // The fanlight bends the garden behind it. An exporter's KHR_materials_transmission,
+    // KHR_materials_ior and KHR_materials_volume would carry the same values. Wrap the
+    // imported buffers once, so the pose keeps reusing them.
+    private Mesh? _glass, _glassSource;
+    private Mesh Refractive(Mesh source)
+    {
+        if (!ReferenceEquals(source, _glassSource))
+        {
+            _glassSource = source;
+            _glass = new Mesh(source.Vertices, source.Indices)
+            {
+                Material = source.Material, Uv1 = source.Uv1,
+                Maps = source.Maps! with { Transmission = .85f, Ior = 1.52f, Thickness = .03f }
+            };
+        }
+        return _glass!;
+    }
+
     public Scene Draw(Shot shot, float aspect)
     {
         _scene.Batches.RemoveRange(_fixed, _scene.Batches.Count - _fixed);
@@ -116,7 +134,11 @@ internal sealed partial class Garden
         _scene.Lighting = new(_shadow, new(shot.Eye, 0), new(Sun, 1), default, default);
         // Rotate about the imported hinge in local space. Straps and lock follow the leaf.
         _entrance.SetLocal(_hinge, CreateRotationY(shot.Angle) * _closed);
+        int first = _scene.Batches.Count;
         _entrance.AppendTo(_scene);
+        for (int i = first; i < _scene.Batches.Count; i++)
+            if (_scene.Batches[i].Mesh.Maps is { Alpha: AlphaMode.Blend })
+                _scene.Batches[i] = _scene.Batches[i] with { Mesh = Refractive(_scene.Batches[i].Mesh) };
         // The Sculta inlay uses closed doorway coordinates. Bind it to the imported joint.
         _leaf[0] = new(_worldToHinge * _entrance.GetWorld(_hinge), Vector4.One);
         _scene.Batches.Add(_leaf.Bind(_inlay, RenderPass.Both) with { Id = "door" });

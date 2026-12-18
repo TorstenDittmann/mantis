@@ -235,7 +235,8 @@ public static class GameRunner
             {
                 // Inline the factors in case earlier unmapped draws exhausted the first list.
                 factors = Factors(mat), alpha = m.Alpha.ToString().ToLowerInvariant(),
-                cutoff = m.Cutoff, doubleSided = m.DoubleSided, baseColor = Slot(m.BaseColor, true),
+                cutoff = m.Cutoff, doubleSided = m.DoubleSided, transmission = m.Transmission, ior = m.Ior,
+                thickness = m.Thickness, baseColor = Slot(m.BaseColor, true),
                 normal = Slot(m.Normal, false), metallicRoughness = Slot(m.MetallicRoughness, false),
                 occlusion = Slot(m.Occlusion, false), emissive = Slot(m.Emissive, true)
             });

@@ -185,7 +185,9 @@ public sealed partial class SdlHost
                 Sampler = _environment == 0 ? _sampler : _environmentSampler },
             LightData,
             Binding(maps?.Normal, false), Binding(maps?.MetallicRoughness, false),
-            Binding(maps?.Occlusion, false), Binding(maps?.Emissive, true), SceneDepthBinding
+            Binding(maps?.Occlusion, false), Binding(maps?.Emissive, true), SceneDepthBinding,
+            // Camera views and opaque frames have no copy. The shader then ignores transmission.
+            new() { Texture = _sampleRefraction ? _refractionColor : _atlas, Sampler = _sampler }
         ];
         // The scene depth follows the material maps in the mapped program, and the light data otherwise.
         if (!shadow && maps == null) bindings = [bindings[0], bindings[1], bindings[2], bindings[3], bindings[4], bindings[9]];
