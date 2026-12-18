@@ -35,6 +35,12 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     /// <summary>Override to place an event at a world position. Legacy clips play centered.</summary>
     public virtual SpatialSound? SpatialSoundFor(GameEvent item) =>
         SoundFor(item) is { } clip ? new(clip) : null;
+    /// <summary>
+    /// Add the looping sounds that should be audible after the current tick, such as ambient beds
+    /// or machine hums. Hosts call this after each playback tick. Derive every value from game
+    /// state, never change it here, and vary Volume and Pitch across ticks to fade or bend a loop.
+    /// </summary>
+    public virtual void Loops(AudioLoops loops) { }
     public abstract Replay<GameInput> Replay { get; }
     /// <summary>Draw the current tick. Captures, headless tools and paused hosts call this overload.</summary>
     public abstract Scene Draw(bool is3D, float aspect, float yaw);
