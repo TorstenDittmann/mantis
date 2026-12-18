@@ -56,10 +56,11 @@ public sealed partial class SdlHost
     }
     private int _sceneWidth, _sceneHeight;
 
-    private ReadOnlySpan<byte> FragmentUniforms()
+    // A camera view brings its own light clusters and shifted cascade splits.
+    private ReadOnlySpan<byte> FragmentUniforms(ViewTarget? view = null)
     {
-        _localLights.Data.CopyTo(_fragmentData, 0);
-        _cascades.Data.CopyTo(_fragmentData, LocalLightBuffer.Floats);
+        (view?.Lights ?? _localLights).Data.CopyTo(_fragmentData, 0);
+        (view?.Cascades ?? _cascades.Data).CopyTo(_fragmentData, LocalLightBuffer.Floats);
         return MemoryMarshal.AsBytes(_fragmentData.AsSpan());
     }
 

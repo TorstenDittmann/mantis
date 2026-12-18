@@ -22,6 +22,15 @@ internal sealed partial class WebRenderer
     private readonly Slots<Vector2[]> _uv1 = new();
     private readonly Slots<ImageKey> _images = new();
     private readonly Slots<SamplerKey> _samplers = new();
+    private readonly Slots<RenderTexture> _feeds = new();
+    // Per view: lighting with the view's eye (32 floats), camera (16), clear color, tint,
+    // lens, the render texture slot, width and height, then three ints locating the view's
+    // light header, cluster texels and row count in _viewLightData, then the offset of
+    // its cascades with splits shifted to its eye. Matches renderViews in webgl.js.
+    private const int ViewStride = 68;
+    private readonly float[] _views = new float[CameraView.Limit * ViewStride];
+    private readonly LocalLightBuffer[] _viewLights = new LocalLightBuffer[CameraView.Limit];
+    private float[] _viewLightData = [];
     private readonly List<bool> _mipped = [];
     private readonly LocalLightBuffer _localLights = new();
     private readonly CascadeBuffer _cascades = new();
@@ -85,6 +94,7 @@ internal sealed partial class WebRenderer
 
         // Reserve all survivors before recycling slots. A new batch early in the draw
         // order must never overwrite data still needed by a later draw.
+        foreach (var view in scene.Views) _feeds.Keep(view.Target);
         foreach (var batch in scene.Batches)
         {
             var (mesh, instances) = batch;
@@ -97,7 +107,8 @@ internal sealed partial class WebRenderer
             for (int i = 0; i < 5; i++)
                 if (textures[i] is { } map)
                 {
-                    _images.Keep(new(map.Image, i is 0 or 4));
+                    if (map.Image.Feed is { } feed) _feeds.Keep(feed);
+                    else _images.Keep(new(map.Image, i is 0 or 4));
                     _samplers.Keep(new(map.WrapS, map.WrapT, map.MinFilter, map.MagFilter, map.Anisotropy));
                 }
         }
@@ -107,6 +118,15 @@ internal sealed partial class WebRenderer
         _uv1.Recycle();
         _images.Recycle();
         _samplers.Recycle();
+        _feeds.Recycle();
+        // Release first. A replacement may take a slot ID that was retired this frame.
+        var feeds = _feeds.Retired;
+        if (!feeds.IsEmpty)
+        {
+            fixed (int* ids = feeds)
+                RetireRenderTextures((int)ids, feeds.Length);
+        }
+        PackViews(scene);
 
         foreach (var batch in scene.Batches)
         {
@@ -222,6 +242,7 @@ internal sealed partial class WebRenderer
         var clear = scene.ClearColor;
         var lighting = scene.Lighting.GetValueOrDefault();
         var tint = scene.PostTint ?? Vector3.One;
+        var lens = (scene.Lens ?? new()).Uniforms;
         float exposure = scene.HdrExposure is { } stops ? MathF.Pow(2, stops) : 0;
         fixed (float* texels = _localLights.Texels)
             SetLocalLights((int)texels, _localLights.TextureRows);
@@ -232,13 +253,18 @@ internal sealed partial class WebRenderer
         fixed (Vector4* parameters = _surfaceParameters)
         fixed (float* local = _localLights.Data)
         fixed (int* tiles = _localLights.Tiles)
+        fixed (float* views = _views)
+        fixed (float* viewLights = _viewLightData)
+        fixed (float* mainTexels = _localLights.Texels)
         fixed (float* cascades = _cascades.Data)
             Submit((int)&vp, (int)&clear, (int)draws, count, scene.Lighting.HasValue ? (int)&lighting : 0,
                 plan.PackedStages, plan.Has(FrameStage.PostProcess) ? (int)&tint : 0, (int)pbr, exposure,
                 scene.LocalLights.Length == 0 && environment is null ? 0 : (int)local,
                 (int)tiles, _localLights.ShadowFaces, (int)bindings, (int)programs, surfaces == null ? 0 : (int)parameters,
-                _cascades.Count == 0 ? 0 : (int)cascades, _cascades.Count, _cascades.Resolution, _localLights.ShadowsDropped);
+                _cascades.Count == 0 ? 0 : (int)cascades, _cascades.Count, _cascades.Resolution, _localLights.ShadowsDropped,
+                (int)&lens, (int)views, scene.Views.Count, (int)viewLights, (int)mainTexels, _localLights.TextureRows);
 
+        _feeds.EndFrame();
         _vertices.EndFrame();
         _indices.EndFrame();
         _instances.EndFrame();
@@ -266,6 +292,15 @@ internal sealed partial class WebRenderer
             }
             bool srgb = i is 0 or 4, mip = map.MinFilter >= 9984;
             var image = map.Image;
+            if (_samplers.NeedsUpload(new(map.WrapS, map.WrapT, map.MinFilter, map.MagFilter, map.Anisotropy), out int filter))
+                SetMaterialSampler(filter, map.WrapS, map.WrapT, map.MinFilter, map.MagFilter, map.Anisotropy);
+            if (image.Feed is { } feed)
+            {
+                // Negative IDs below -1 name render textures. They have one level and no upload.
+                _mapBindings[offset] = -2 - Feed(feed);
+                _mapBindings[offset + 1] = filter;
+                continue;
+            }
             if (_images.NeedsUpload(new(image, srgb), out int id))
             {
                 if (image.Prepared is { } prepared)
@@ -289,10 +324,55 @@ internal sealed partial class WebRenderer
                 AddMips(id);
                 _mipped[id] = true;
             }
-            if (_samplers.NeedsUpload(new(map.WrapS, map.WrapT, map.MinFilter, map.MagFilter, map.Anisotropy), out int sampler))
-                SetMaterialSampler(sampler, map.WrapS, map.WrapT, map.MinFilter, map.MagFilter, map.Anisotropy);
             _mapBindings[offset] = id;
-            _mapBindings[offset + 1] = sampler;
+            _mapBindings[offset + 1] = filter;
+        }
+    }
+
+    private int Feed(RenderTexture texture)
+    {
+        if (_feeds.NeedsUpload(texture, out int id)) SetRenderTexture(id, texture.Width, texture.Height);
+        return id;
+    }
+
+    private void PackViews(Scene scene)
+    {
+        var lighting = scene.Lighting.GetValueOrDefault();
+        int used = 0;
+        for (int i = 0; i < scene.Views.Count; i++)
+        {
+            var view = scene.Views[i];
+            var data = _views.AsSpan(i * ViewStride, ViewStride);
+            var light = view.LightingFor(lighting);
+            MemoryMarshal.Write(MemoryMarshal.AsBytes(data[..32]), in light);
+            var camera = view.ViewProjection;
+            MemoryMarshal.Write(MemoryMarshal.AsBytes(data[32..48]), in camera);
+            var clear = view.ClearColor ?? scene.ClearColor;
+            var tint = new Vector4(view.Tint ?? Vector3.One, 0);
+            var lens = (view.Lens ?? new()).Uniforms;
+            MemoryMarshal.Write(MemoryMarshal.AsBytes(data[48..52]), in clear);
+            MemoryMarshal.Write(MemoryMarshal.AsBytes(data[52..56]), in tint);
+            MemoryMarshal.Write(MemoryMarshal.AsBytes(data[56..60]), in lens);
+            data[60] = Feed(view.Target);
+            data[61] = view.Target.Width;
+            data[62] = view.Target.Height;
+
+            // The clusters follow each camera.
+            var lights = _viewLights[i] ??= new LocalLightBuffer();
+            lights.Update(scene, view.ViewProjection, view.Eye);
+            int texels = lights.TextureRows * LocalLightBuffer.TextureWidth * 4;
+            int needed = used + lights.Data.Length + texels + CascadeBuffer.Floats;
+            if (_viewLightData.Length < needed) Array.Resize(ref _viewLightData, Math.Max(needed, 2 * _viewLightData.Length));
+            lights.Data.CopyTo(_viewLightData, used);
+            lights.Texels.AsSpan(0, texels).CopyTo(_viewLightData.AsSpan(used + lights.Data.Length));
+            data[64] = BitConverter.Int32BitsToSingle(used);
+            data[65] = BitConverter.Int32BitsToSingle(used + lights.Data.Length);
+            data[66] = BitConverter.Int32BitsToSingle(lights.TextureRows);
+            int cascades = used + lights.Data.Length + texels;
+            _cascades.CopyForView(_viewLightData.AsSpan(cascades, CascadeBuffer.Floats),
+                new Vector3(lighting.EyeTime.X, lighting.EyeTime.Y, lighting.EyeTime.Z), view.Eye);
+            data[67] = BitConverter.Int32BitsToSingle(cascades);
+            used = needed;
         }
     }
 
@@ -402,6 +482,12 @@ internal sealed partial class WebRenderer
     [JSImport("retireSurfaceShader", "renderer")]
     private static partial void RetireSurfaceShader(int id);
 
+    [JSImport("setRenderTexture", "renderer")]
+    private static partial void SetRenderTexture(int id, int width, int height);
+
+    [JSImport("retireRenderTextures", "renderer")]
+    private static partial void RetireRenderTextures(int ids, int count);
+
     [JSImport("retire", "renderer")]
     private static partial void Retire(int vertexIds, int vertexCount, int indexIds, int indexCount,
         int groupIds, int groupCount);
@@ -410,5 +496,5 @@ internal sealed partial class WebRenderer
     private static partial void Submit(int viewProjection, int clear, int draws, int count,
         int lighting, int stages, int tint, int materials, float exposure, int local, int tiles, int localShadowFaces,
         int mapBindings, int surfaces, int surfaceParameters, int cascades, int cascadeCount, int cascadeResolution,
-        int localShadowsDropped);
+        int localShadowsDropped, int lens, int views, int viewCount, int viewLights, int mainTexels, int mainRows);
 }

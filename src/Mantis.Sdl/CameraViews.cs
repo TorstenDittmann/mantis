@@ -1,0 +1,193 @@
+using System.Numerics;
+using Mantis.Rendering;
+using static SDL3.SDL;
+
+namespace Mantis.Sdl;
+
+public sealed partial class SdlHost
+{
+    // Writes store linear values as sRGB bytes. Materials then decode them like any color image.
+    private const GPUTextureFormat SrgbColor = GPUTextureFormat.R8G8B8A8UnormSRGB;
+
+    /// <summary>One render texture: its sampled image plus world attachments at its own size.</summary>
+    private sealed class ViewTarget
+    {
+        public nint Image, Color, Depth, MultisampleColor, MultisampleDepth;
+        // Local light clusters for this camera.
+        public readonly LocalLightBuffer Lights = new();
+        public nint LightData, LightTransfer;
+        public int LightRows;
+        public readonly float[] Cascades = new float[CascadeBuffer.Floats];
+        public GPUTextureFormat Format;
+        public int Samples;
+        public bool Cleared;
+    }
+
+    private readonly Dictionary<RenderTexture, ViewTarget> _views = [];
+    private readonly HashSet<RenderTexture> _neededViews = [];
+    private readonly List<RenderTexture> _staleViews = [];
+    private nint _lensPipeline;
+    private ViewTarget? _activeView;
+    private CameraView? _activeCamera;
+
+    /// <summary>Render textures resident on the GPU. Each one drawn by a view also holds world attachments.</summary>
+    public int RenderTextures => _views.Count;
+
+    private long ViewBytes
+    {
+        get
+        {
+            long total = 0;
+            foreach (var (texture, target) in _views)
+            {
+                long pixels = (long)texture.Width * texture.Height;
+                long color = target.Format == FloatColor ? 8 : 4;
+                total += pixels * 4;
+                if (target.Color != 0) total += pixels * (color + 4);
+                if (target.MultisampleColor != 0) total += pixels * target.Samples * (color + 4);
+            }
+            return total;
+        }
+    }
+
+    internal static bool Samples(SurfaceMaps maps, RenderTexture texture)
+    {
+        for (int i = 0; i < 5; i++)
+            if (ReferenceEquals(maps[i]?.Image.Feed, texture)) return true;
+        return false;
+    }
+
+    // Keep every render texture that a view draws or a material samples this frame.
+    // Call after PrepareFrame, which settles the world format and sample count.
+    private void PrepareViews(Scene scene)
+    {
+        _neededViews.Clear();
+        foreach (var view in scene.Views) _neededViews.Add(view.Target);
+        foreach (var batch in scene.Batches)
+        {
+            if (batch.Mesh.Maps is not { } maps || batch.Instances.Length == 0 || batch.Mesh.Indices.Length == 0)
+                continue;
+            for (int i = 0; i < 5; i++)
+                if (maps[i]?.Image.Feed is { } feed) _neededViews.Add(feed);
+        }
+        foreach (var texture in _views.Keys)
+            if (!_neededViews.Contains(texture)) _staleViews.Add(texture);
+        foreach (var texture in _staleViews)
+        {
+            ReleaseView(_views[texture]);
+            _views.Remove(texture);
+        }
+        _staleViews.Clear();
+
+        foreach (var texture in _neededViews)
+        {
+            if (!_views.TryGetValue(texture, out var target))
+            {
+                target = new ViewTarget
+                {
+                    Image = Target(texture.Width, texture.Height, SrgbColor,
+                        GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler)
+                };
+                _views.Add(texture, target);
+            }
+        }
+        if (scene.Views.Count == 0) return;
+
+        if (_lensPipeline == 0) _lensPipeline = CreatePipeline("post", 1, post: true, format: SrgbColor);
+        foreach (var view in scene.Views)
+        {
+            var target = _views[view.Target];
+            if (target.Color != 0 && target.Format == _worldFormat && target.Samples == LitSamples) continue;
+            ReleaseWorld(target);
+            int width = view.Target.Width, height = view.Target.Height;
+            target.Format = _worldFormat;
+            target.Samples = LitSamples;
+            target.Color = Target(width, height, _worldFormat, SampledColor);
+            target.Depth = Target(width, height, Depth, GPUTextureUsageFlags.DepthStencilTarget);
+            if (LitSamples > 1)
+            {
+                var samples = LitSamples == 4 ? GPUSampleCount.SampleCount4 : GPUSampleCount.SampleCount2;
+                target.MultisampleColor = Target(width, height, _worldFormat, GPUTextureUsageFlags.ColorTarget, samples);
+                target.MultisampleDepth = Target(width, height, Depth, GPUTextureUsageFlags.DepthStencilTarget, samples);
+            }
+        }
+    }
+
+    // The clusters depend on the camera, so each view lists its own lights per tile and slice.
+    private void UploadViewLights(nint commands, Scene scene)
+    {
+        foreach (var view in scene.Views)
+        {
+            var target = _views[view.Target];
+            target.Lights.Update(scene, view.ViewProjection, view.Eye);
+            var sun = scene.Lighting.GetValueOrDefault().EyeTime;
+            _cascades.CopyForView(target.Cascades, new Vector3(sun.X, sun.Y, sun.Z), view.Eye);
+            LocalLightBytes += UploadLights(commands, target.Lights, ref target.LightData, ref target.LightTransfer,
+                ref target.LightRows);
+        }
+    }
+
+    // A new texture has undefined contents. Show black until a view draws it.
+    private void ClearNewViewImages(nint commands)
+    {
+        foreach (var target in _views.Values)
+        {
+            if (target.Cleared) continue;
+            ReadOnlySpan<GPUColorTargetInfo> colors = [new()
+            {
+                Texture = target.Image, LoadOp = GPULoadOp.Clear, StoreOp = GPUStoreOp.Store,
+                ClearColor = new FColor { A = 1 }
+            }];
+            EndGPURenderPass(Require(BeginGPURenderPass(commands, colors, 1, nint.Zero)));
+            target.Cleared = true;
+        }
+    }
+
+    private void DrawViews(nint commands, Scene scene, bool transparent)
+    {
+        float exposure = Exposure(scene);
+        try
+        {
+            foreach (var view in scene.Views)
+            {
+                var target = _activeView = _views[view.Target];
+                _activeCamera = view;
+                Render(commands, scene, RenderPass.Color, transparent);
+                if (transparent) Render(commands, scene, RenderPass.Transparent);
+                var lens = (view.Lens ?? new()).Uniforms with { W = 1 };
+                DrawPost(commands, target.Color, target.Image, _lensPipeline,
+                    new(new(view.Tint ?? Vector3.One, exposure), lens));
+            }
+        }
+        finally
+        {
+            _activeView = null;
+            _activeCamera = null;
+        }
+    }
+
+    private void ReleaseWorld(ViewTarget target)
+    {
+        ReleaseTarget(target.Color);
+        ReleaseTarget(target.Depth);
+        ReleaseTarget(target.MultisampleColor);
+        ReleaseTarget(target.MultisampleDepth);
+        target.Color = target.Depth = target.MultisampleColor = target.MultisampleDepth = 0;
+    }
+
+    private void ReleaseView(ViewTarget target)
+    {
+        ReleaseWorld(target);
+        ReleaseLightData(ref target.LightData, ref target.LightTransfer, ref target.LightRows);
+        ReleaseTarget(target.Image);
+        target.Image = 0;
+    }
+
+    private void ReleaseViews()
+    {
+        foreach (var target in _views.Values) ReleaseView(target);
+        _views.Clear();
+        if (_lensPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _lensPipeline);
+        _lensPipeline = 0;
+    }
+}

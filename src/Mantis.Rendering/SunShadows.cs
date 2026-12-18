@@ -203,4 +203,20 @@ public sealed class CascadeBuffer
             // The near plane positions the first transition band like a previous split.
             (settings.Transition, settings.Softness, settings.ContactLength, MathF.Max(_cascades[0].Near, .01f));
     }
+
+    /// <summary>
+    /// Copy the cascades for a camera view at <paramref name="viewEye"/>. The shaders measure depth
+    /// from the drawing camera's eye along the main camera's forward axis, so the splits shift to
+    /// select the same cascade for each world point. Points beyond the main camera's cascades stay
+    /// unshadowed. Views have no depth prepass, so contact shadows are off.
+    /// </summary>
+    public void CopyForView(Span<float> destination, Vector3 mainEye, Vector3 viewEye)
+    {
+        Data.CopyTo(destination);
+        if (Count == 0) return;
+        float shift = Vector3.Dot(viewEye - mainEye, new Vector3(Data[108], Data[109], Data[110]));
+        for (int i = 0; i < Count; i++) destination[96 + i] -= shift;
+        destination[115] -= shift;
+        destination[114] = 0;
+    }
 }

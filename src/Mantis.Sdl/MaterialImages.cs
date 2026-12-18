@@ -44,6 +44,8 @@ public sealed partial class SdlHost
         {
             if (maps[slot] is not { } map) continue;
             _neededSamplers.Add(new SamplerKey(map));
+            // PrepareViews owns render textures. They have one level and no upload.
+            if (map.Image.Feed != null) continue;
             var key = new ImageKey(map.Image, slot is 0 or 4);
             if (map.MinFilter >= 9984) _neededImages[key] = true;
             else _neededImages.TryAdd(key, false);
@@ -168,7 +170,7 @@ public sealed partial class SdlHost
         ? new() { Texture = _atlas, Sampler = _sampler }
         : new()
         {
-            Texture = _images[new(map.Image, srgb)].Handle,
+            Texture = map.Image.Feed is { } feed ? _views[feed].Image : _images[new(map.Image, srgb)].Handle,
             Sampler = _samplers[new SamplerKey(map)]
         };
 

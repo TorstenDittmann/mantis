@@ -17,7 +17,7 @@ public sealed partial class SdlHost
 
     private readonly LocalLightBuffer _localLights = new();
     private nint _localAtlas, _lightData, _lightTransfer;
-    private int _lightDataRows, _lightTransferBytes;
+    private int _lightDataRows;
     /// <summary>Lights inside the view and their light-cluster pairs in the most recent frame.</summary>
     public int VisibleLocalLights => _localLights.VisibleLights;
     public int LocalLightAssignments => _localLights.Assignments;
@@ -42,42 +42,47 @@ public sealed partial class SdlHost
     }
 
     // Copy this frame's light records and cluster lists into a nearest-sampled RGBA32F texture.
-    private unsafe void UploadLocalLights(nint commands)
+    private void UploadLocalLights(nint commands) =>
+        LocalLightBytes = UploadLights(commands, _localLights, ref _lightData, ref _lightTransfer, ref _lightDataRows);
+
+    // Camera views keep their own copy, since the clusters follow each camera.
+    private unsafe int UploadLights(nint commands, LocalLightBuffer lights, ref nint texture, ref nint transfer,
+        ref int capacity)
     {
-        int rows = _localLights.TextureRows;
-        LocalLightBytes = 0;
-        if (rows == 0) return;
+        int rows = lights.TextureRows;
+        if (rows == 0) return 0;
         const int rowBytes = LocalLightBuffer.TextureWidth * 16;
-        if (rows > _lightDataRows)
+        if (rows > capacity)
         {
-            ReleaseLightData();
-            _lightDataRows = (rows + 15) / 16 * 16;
-            _lightData = Texture(LocalLightBuffer.TextureWidth, _lightDataRows,
+            ReleaseLightData(ref texture, ref transfer, ref capacity);
+            capacity = (rows + 15) / 16 * 16;
+            texture = Texture(LocalLightBuffer.TextureWidth, capacity,
                 GPUTextureFormat.R32G32B32A32Float, GPUTextureUsageFlags.Sampler);
-            _lightTransferBytes = _lightDataRows * rowBytes;
-            _lightTransfer = Transfer(_lightTransferBytes, GPUTransferBufferUsage.Upload);
+            transfer = Transfer(capacity * rowBytes, GPUTransferBufferUsage.Upload);
         }
         int bytes = rows * rowBytes;
-        var mapped = Require(MapGPUTransferBuffer(_device, _lightTransfer, true));
+        var mapped = Require(MapGPUTransferBuffer(_device, transfer, true));
         try
         {
-            MemoryMarshal.AsBytes(_localLights.Texels.AsSpan()).Slice(0, bytes).CopyTo(new Span<byte>((void*)mapped, bytes));
+            MemoryMarshal.AsBytes(lights.Texels.AsSpan()).Slice(0, bytes).CopyTo(new Span<byte>((void*)mapped, bytes));
         }
-        finally { UnmapGPUTransferBuffer(_device, _lightTransfer); }
+        finally { UnmapGPUTransferBuffer(_device, transfer); }
         var pass = Require(BeginGPUCopyPass(commands));
         // Shaders read only the rows written this frame, so cycling may discard the rest.
-        UploadToGPUTexture(pass, new GPUTextureTransferInfo { TransferBuffer = _lightTransfer },
-            Region(_lightData, LocalLightBuffer.TextureWidth, rows), true);
+        UploadToGPUTexture(pass, new GPUTextureTransferInfo { TransferBuffer = transfer },
+            Region(texture, LocalLightBuffer.TextureWidth, rows), true);
         EndGPUCopyPass(pass);
-        LocalLightBytes = bytes;
+        return bytes;
     }
 
-    private void ReleaseLightData()
+    private void ReleaseLightData() => ReleaseLightData(ref _lightData, ref _lightTransfer, ref _lightDataRows);
+
+    private void ReleaseLightData(ref nint texture, ref nint transfer, ref int capacity)
     {
-        if (_lightData != 0) ReleaseGPUTexture(_device, _lightData);
-        if (_lightTransfer != 0) ReleaseGPUTransferBuffer(_device, _lightTransfer);
-        _lightData = _lightTransfer = 0;
-        _lightDataRows = _lightTransferBytes = 0;
+        if (texture != 0) ReleaseGPUTexture(_device, texture);
+        if (transfer != 0) ReleaseGPUTransferBuffer(_device, transfer);
+        texture = transfer = 0;
+        capacity = 0;
     }
 
     private nint _postColor, _postPipeline, _alphaPipeline, _litAlphaPipeline;
@@ -99,7 +104,7 @@ public sealed partial class SdlHost
             long colorBytes = _worldFormat == FloatColor ? 8 : 4;
             long bytesPerPixel = (_color != 0 ? 4 : 0) + (_depth != 0 ? 4 : 0) + (_postColor != 0 ? colorBytes : 0)
                 + (_multisampleColor != 0 ? LitSamples * colorBytes : 0) + (_multisampleDepth != 0 ? LitSamples * 4 : 0);
-            return pixels * bytesPerPixel + SunTargetBytes
+            return pixels * bytesPerPixel + ViewBytes + SunTargetBytes
                 + (_localAtlas != 0 ? 4L * TileSize * TileSize * LocalLightBuffer.Columns * LocalLightBuffer.Rows : 0);
         }
     }
@@ -223,19 +228,25 @@ public sealed partial class SdlHost
         }
     }
 
-    private void DrawPost(nint commands, Vector3 tint, float exposure)
+    // Matches the post vertex block: tint and exposure, then the lens and linear output flag.
+    private readonly record struct PostUniforms(Vector4 Grade, Vector4 Lens);
+
+    private float Exposure(Scene scene) =>
+        _worldFormat == FloatColor && scene.HdrExposure is { } stops ? MathF.Pow(2, stops) : 0;
+
+    private void DrawPost(nint commands, nint source, nint destination, nint pipeline, PostUniforms uniforms)
     {
         ReadOnlySpan<GPUColorTargetInfo> colors = [new()
         {
-            Texture = _color, LoadOp = GPULoadOp.DontCare, StoreOp = GPUStoreOp.Store
+            Texture = destination, LoadOp = GPULoadOp.DontCare, StoreOp = GPUStoreOp.Store
         }];
         var pass = Require(BeginGPURenderPass(commands, colors, 1, nint.Zero));
         try
         {
-            BindGPUGraphicsPipeline(pass, _postPipeline);
-            ReadOnlySpan<GPUTextureSamplerBinding> textures = [new() { Texture = _postColor, Sampler = _sampler }];
+            BindGPUGraphicsPipeline(pass, pipeline);
+            ReadOnlySpan<GPUTextureSamplerBinding> textures = [new() { Texture = source, Sampler = _sampler }];
             BindGPUFragmentSamplers(pass, 0, textures, 1);
-            Push(commands, new Vector4(tint, exposure));
+            Push(commands, uniforms);
             DrawGPUPrimitives(pass, 3, 1, 0, 0);
             DrawCalls++;
             Triangles++;

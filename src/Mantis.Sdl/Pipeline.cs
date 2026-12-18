@@ -79,7 +79,7 @@ public sealed partial class SdlHost
 
     private nint CreatePipeline(string program, uint samplers, bool depthOnly = false,
         GPUSampleCount samples = GPUSampleCount.SampleCount1, bool transparent = false, bool post = false,
-        SurfaceShader? surface = null)
+        SurfaceShader? surface = null, GPUTextureFormat? format = null)
     {
         var vertex = Shader($"{program}.vert", GPUShaderStage.Vertex);
         nint fragment = 0;
@@ -127,7 +127,7 @@ public sealed partial class SdlHost
             }
             var target = new GPUColorTargetDescription
             {
-                Format = program is "lit" or "mapped" or "custom" ? _worldFormat : Rgba,
+                Format = format ?? (program is "lit" or "mapped" or "custom" ? _worldFormat : Rgba),
                 BlendState = new()
                 {
                     EnableBlend = !post,
