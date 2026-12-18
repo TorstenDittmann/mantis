@@ -442,6 +442,19 @@ vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n,
     return ao * intensity * (prefiltered * f + irradianceOverPi * base * (1. - metallic) * (1. - f));
 }
 
+// Legacy extinction and in-scattering, so physical and legacy surfaces fade
+// together. Haze stores display colors, so decode them before blending light.
+vec3 applyHaze(vec3 c) {
+    if (fog.w <= 0.) return c;
+    vec3 path = world - camera.xyz;
+    float dist = length(path);
+    float light = max(0., dot(path / max(dist, .001), sun.xyz));
+    float air = 1. - exp(-fog.w * max(0., dist - 3.) * (.86 + .14 * clamp(1. - world.y * .05, 0., 1.)));
+    vec3 airColor = mix(vec3(.53,.645,.728), fog.rgb, .26 + .74 * pow(light, 4.));
+    airColor += gold * (.42 * pow(light, 38.) + .29 * pow(light, 7.));
+    return mix(c, srgbToLinear(airColor), air);
+}
+
 vec4 physicalColor() {
 #ifndef MAPPED
     vec4 base = baseFactor * albedo;
@@ -539,7 +552,7 @@ vec4 physicalColor() {
                   * intensity.rgb * (attenuation / 3.141592653589793);
     }
     vec3 ambient = indirectLight(base.rgb, metallic, roughness, ao, n, v);
-    vec3 radiance = (direct + ambient + emission) * sun.w;
+    vec3 radiance = applyHaze(direct + ambient + emission) * sun.w;
     // Keep highlights in linear light through the FP16 world pass. Post handles display encoding.
     if (surfaceMode.y > .5) return vec4(clamp(radiance, 0., 65504.), base.a);
     return vec4(linearToSrgb(radiance), base.a);
