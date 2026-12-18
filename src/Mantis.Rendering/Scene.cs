@@ -202,6 +202,8 @@ public sealed class Scene
     public List<CameraView> Views { get; } = [];
     /// <summary>Opt into a linear HDR world with exposure in stops [-12,12]. Null disables HDR, zero enables it.</summary>
     public float? HdrExposure { get; set; }
+    /// <summary>Optional glow around highlights brighter than a threshold. Requires HdrExposure. See docs/hdr.md#bloom.</summary>
+    public Bloom? Bloom { get; set; }
     public Vector4 ClearColor { get; set; } = new(.045f, .065f, .13f, 1);
     public Matrix4x4 ViewProjection { get; set; } = Matrix4x4.Identity;
     public Atlas Texture { get; set; } = Atlas.White;

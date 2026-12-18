@@ -132,7 +132,7 @@ public sealed partial class SdlHost : IDisposable
         Array.Clear(_cascadeStats);
         var plan = RenderGraph.ForScene(scene);
         _cascades.Update(scene);
-        PrepareFrame(plan, scene.HdrExposure.HasValue);
+        PrepareFrame(plan, scene, scene.HdrExposure.HasValue);
         PrepareAtmosphere(scene);
         if (plan.Has(FrameStage.Shadow)) PrepareSunMap(plan);
         _localLights.Update(scene);
@@ -185,10 +185,15 @@ public sealed partial class SdlHost : IDisposable
                         atmosphere = Elapsed(begin);
                         break;
                     case FrameStage.PostProcess:
+                    {
+                        float exposure = Exposure(scene);
+                        nint glow = scene.Bloom is { } bloom ? DrawBloom(commands, bloom, exposure) : 0;
                         DrawPost(commands, _postColor, _color, _postPipeline, new(
-                            new(scene.PostTint ?? Vector3.One, Exposure(scene)), (scene.Lens ?? new()).Uniforms));
+                            new(scene.PostTint ?? Vector3.One, exposure), (scene.Lens ?? new()).Uniforms,
+                            new(glow != 0 ? scene.Bloom!.Value.Intensity : 0, 0, 0, 0)), glow);
                         post = Elapsed(begin);
                         break;
+                    }
                     case FrameStage.Hud:
                         Render(commands, scene, RenderPass.Overlay);
                         overlay = Elapsed(begin);
@@ -491,6 +496,7 @@ public sealed partial class SdlHost : IDisposable
             ReleaseUploads();
             ReleaseLighting();
             ReleaseTarget(_postColor);
+            ReleaseBloom(pipeline: true);
             ReleaseViews();
             if (_postPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _postPipeline);
             if (_alphaPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _alphaPipeline);

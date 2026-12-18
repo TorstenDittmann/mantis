@@ -30,6 +30,29 @@ display = linearToSrgb(mapped * tint)
 
 The default tint is white. Post-processing preserves alpha. The HUD draws last on the standard display target. The internal HDR buffer still produces an SDR image for a screenshot, browser or desktop window. This path uses manual exposure and does not negotiate an HDR display mode.
 
+## Bloom
+
+Set `Scene.Bloom` to make bright light spill past its edges. Emissive strips, LEDs and lamps then glow into the surrounding dark, the way Godot's glow treats anything above an HDR threshold of one.
+
+```csharp
+scene.HdrExposure = 0;
+scene.Bloom = new Bloom();                                  // Threshold 1, intensity 0.8.
+scene.Bloom = new Bloom(Threshold: 1.5f, Intensity: 1.2f);  // Only the hottest sources, brighter.
+```
+
+| Setting | Default | Range | Effect |
+| --- | --- | --- | --- |
+| `Threshold` | 1 | 0–64 | Exposed linear brightness where glow starts. The brightest channel of a pixel is compared. |
+| `Intensity` | 0.8 | 0–16 | Multiplier on the glow added to the world. |
+| `Scatter` | 0.7 | 0–1 | Small values keep a tight halo. One spreads light across the frame. |
+| `Softness` | 0.5 | 0–1 | Width of the fade-in below the threshold, as a fraction of it. Zero cuts hard at the threshold. |
+
+Bloom requires `HdrExposure`, since an RGBA8 world never exceeds one. The threshold applies after exposure, so a source at radiance 4 stops glowing at −2 stops. To make a material glow, give it an emission above the threshold, for example `Emissive: new Vector3(6, 1.2f, .4f)` for a red strip.
+
+The glow runs inside the post-process stage, on the main camera only. It first thresholds the resolved world into a half-resolution RGBA16F target. Then it halves that target up to seven times, while each level stays at least two pixels tall, with a 13-tap filter. On the way back up, each level blends a 3 × 3 tent of the smaller level with its own image, weighted by `Scatter`. The half-resolution result is added to the exposed world before the tone curve, so glow saturates like any other light. With a `Lens` pixel size above one, each block repeats the glow at its center along with the world.
+
+The chain uses `2 × levels − 1` targets, counted in `TargetCount` and `TargetBytes`. At 1920 × 1080 that is 13 targets and about 11 MB. Both hosts report the level count as `BloomLevels` on SDL and `bloomLevels` in the WebGL profile. If HDR falls back to RGBA8, bloom turns off and reports zero levels. Camera views do not bloom yet.
+
 ## Check the actual format
 
 `mantis check --project samples/Clerestory` reports the requested exposure under `hdrExposure["3d"]` and the planned passes under `renderGraph["3d"]`. This works without a graphics device. For the selected device, inspect the desktop capture receipt, [MCP profile](agents.md) under `measurements.lastFrame` or `window.mantisProfile` with `?profile=1`.
@@ -50,6 +73,9 @@ Run the [visual test setup](testing.md#visual-checks-without-hardware-accelerati
 dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~HdrTests'
 node tests/gpu-timer.mjs
 python3 -B tests/hdr-smoke.py --out artifacts/hdr-grid
+python3 -B tests/bloom-smoke.py --out artifacts/bloom-grid
 ```
 
 The [numeric reference](../tests/hdr-smoke.py) checks every pixel of a 320 × 192 interior with a gray ramp, bright panes, translucent glass and a HUD. The allowed maximum error is two levels out of 255 per channel. The HUD must remain byte-identical across exposure changes. The Linux software tests cover single and multisample rendering, toggling HDR, and a WebGL context with both float color extensions hidden. These checks verify the rendering math independently of physical device qualification.
+
+The [bloom test](../tests/bloom-smoke.py) runs the same filter chain in double precision with NumPy and compares every pixel of seven frames on both hosts, at review and 4x cinematic quality. It covers the defaults, zero intensity, lower exposure, a hard and wide setting, a pixelated lens, and turning bloom off and on. The glow must reach past a lamp strip and an LED but not lift a panel below the soft knee.
