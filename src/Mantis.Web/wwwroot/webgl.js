@@ -1,6 +1,6 @@
 import { litVertex, litFragment, shadowVertex, shadowFragment,
-    mappedVertex, mappedFragment, cutoutVertex, cutoutFragment, customVertex, customFragment,
-    fogVertex, fogFragment } from './lighting.js';
+    mappedVertex, mappedFragment, cutoutVertex, cutoutFragment, customVertex, customFragment, mappedCustomFragment,
+    fogVertex, fogFragment, postFragment, screenFragment } from './lighting.js';
 
 const vertex = `#version 300 es
 layout(location = 0) in vec3 position;
@@ -44,38 +44,58 @@ void main() {
     gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
-// Lens: pixel size, scanline and vignette amounts, then 1 for a view texture. A view
-// texture stores linear values in sRGB storage, top row first like an uploaded image.
-const postFragment = `#version 300 es
+// postFragment and screenFragment come from Mantis.Sdl/Shaders/post.frag. The lens holds
+// the pixel size (negative for a row count), scanline and vignette amounts, then 1 for a
+// view texture, which stores linear values in sRGB storage, top row first like an image.
+
+// Mirrors Mantis.Sdl/Shaders/bloom.frag. Step: 0 prefilters the world, 1 halves a level,
+// 2 upsamples onto a larger one, then exposure and the destination size in pixels.
+const bloomFragment = `#version 300 es
 precision highp float;
-uniform highp sampler2D sceneColor;
-uniform vec4 postTint;
-uniform vec4 postLens;
+uniform highp sampler2D bloomSource;
+uniform highp sampler2D bloomDetail;
+uniform vec4 bloomParameters;
+uniform vec4 bloomStep;
 out vec4 pixel;
+
+vec3 downsample(vec2 uv) {
+    vec2 t = 1. / vec2(textureSize(bloomSource, 0));
+    vec3 center = texture(bloomSource, uv).rgb;
+    vec3 inner = texture(bloomSource, uv + t * vec2(-1., -1.)).rgb + texture(bloomSource, uv + t * vec2(1., -1.)).rgb
+               + texture(bloomSource, uv + t * vec2(-1., 1.)).rgb + texture(bloomSource, uv + t * vec2(1., 1.)).rgb;
+    vec3 corners = texture(bloomSource, uv + t * vec2(-2., -2.)).rgb + texture(bloomSource, uv + t * vec2(2., -2.)).rgb
+                 + texture(bloomSource, uv + t * vec2(-2., 2.)).rgb + texture(bloomSource, uv + t * vec2(2., 2.)).rgb;
+    vec3 edges = texture(bloomSource, uv + t * vec2(0., -2.)).rgb + texture(bloomSource, uv + t * vec2(-2., 0.)).rgb
+               + texture(bloomSource, uv + t * vec2(2., 0.)).rgb + texture(bloomSource, uv + t * vec2(0., 2.)).rgb;
+    return center * .125 + inner * .125 + corners * .03125 + edges * .0625;
+}
+
+vec3 upsample(vec2 uv) {
+    vec2 t = 1. / vec2(textureSize(bloomSource, 0));
+    vec3 sum = texture(bloomSource, uv).rgb * 4.;
+    sum += (texture(bloomSource, uv + vec2(t.x, 0.)).rgb + texture(bloomSource, uv - vec2(t.x, 0.)).rgb
+          + texture(bloomSource, uv + vec2(0., t.y)).rgb + texture(bloomSource, uv - vec2(0., t.y)).rgb) * 2.;
+    sum += texture(bloomSource, uv + t).rgb + texture(bloomSource, uv - t).rgb
+         + texture(bloomSource, uv + vec2(t.x, -t.y)).rgb + texture(bloomSource, uv + vec2(-t.x, t.y)).rgb;
+    return sum / 16.;
+}
+
 void main() {
-    ivec2 size = textureSize(sceneColor, 0);
-    bool view = postLens.w > 0.;
-    ivec2 frag = ivec2(gl_FragCoord.xy);
-    // Count rows from the top, like the SDL pass.
-    ivec2 position = ivec2(frag.x, view ? frag.y : size.y - 1 - frag.y);
-    int block = max(int(postLens.x), 1);
-    ivec2 source = min(position / block * block + block / 2, size - 1);
-    vec4 sampleColor = texelFetch(sceneColor, ivec2(source.x, size.y - 1 - source.y), 0);
-    vec3 rgb = sampleColor.rgb * postTint.rgb;
-    if (postTint.w > 0.) {
-        vec3 x = max(sampleColor.rgb, 0.) * postTint.w;
-        vec3 mapped = clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.);
-        vec3 c = clamp(mapped * postTint.rgb, 0., 1.);
-        rgb = mix(1.055 * pow(c, vec3(1. / 2.4)) - .055, 12.92 * c, lessThanEqual(c, vec3(.0031308)));
+    vec2 uv = gl_FragCoord.xy / bloomStep.zw;
+    vec3 rgb;
+    if (bloomStep.x < .5) {
+        rgb = min(max(downsample(uv), vec3(0.)) * bloomStep.y, vec3(256.));
+        float brightness = max(rgb.r, max(rgb.g, rgb.b));
+        float knee = bloomParameters.y;
+        float soft = clamp(brightness - bloomParameters.x + knee, 0., 2. * knee);
+        soft = soft * soft / (4. * knee + 1e-5);
+        rgb *= max(soft, brightness - bloomParameters.x) / max(brightness, 1e-5);
+    } else if (bloomStep.x < 1.5) {
+        rgb = downsample(uv);
+    } else {
+        rgb = mix(texture(bloomDetail, uv).rgb, upsample(uv), mix(.05, .95, bloomParameters.z));
     }
-    if (((position.y / block) & 1) == 1) rgb *= 1. - postLens.y;
-    vec2 offset = (vec2(position) + .5) / vec2(size) - .5;
-    rgb *= 1. - postLens.z * min(2. * dot(offset, offset), 1.);
-    if (view) {
-        vec3 c = clamp(rgb, 0., 1.);
-        rgb = mix(pow((c + .055) / 1.055, vec3(2.4)), c / 12.92, lessThanEqual(c, vec3(.04045)));
-    }
-    pixel = vec4(rgb, sampleColor.a);
+    pixel = vec4(rgb, 1.);
 }`;
 
 export function createRenderer(canvas, runtime, { cinematic, paused, commands, quality = 'auto', profile = false }) {
@@ -96,7 +116,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
 
     const mapNames = ['baseMap', 'normalMap', 'metalRoughMap', 'occlusionMap', 'emissiveMap'];
     const mapUnits = [gl.TEXTURE5, gl.TEXTURE6, gl.TEXTURE7, gl.TEXTURE8, gl.TEXTURE9];
-    function pipeline(vs, fs, custom = false) {
+    function pipeline(vs, fs, custom = false, mappedCustom = false) {
         const program = gl.createProgram();
         for (const [type, source] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
             const shader = gl.createShader(type);
@@ -115,11 +135,11 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             uniforms[name] = gl.getUniformLocation(program, name);
         gl.uniform1i(gl.getUniformLocation(program, 'atlas'), 0);
         gl.uniform1i(gl.getUniformLocation(program, 'shadowMap'), 1);
-        if (fs === mappedFragment || fs === cutoutFragment) {
+        if (fs === mappedFragment || fs === cutoutFragment || mappedCustom) {
             for (let i = 0; i < (fs === cutoutFragment ? 1 : mapNames.length); i++)
                 gl.uniform1i(gl.getUniformLocation(program, mapNames[i]), 5 + i);
-            // Unit 12 holds the opaque copy for transmissive materials. The atlas stands in.
-            if (fs === mappedFragment) gl.uniform1i(gl.getUniformLocation(program, 'refractionColor'), 12);
+            // Unit 14 holds the opaque copy for transmissive materials. The atlas stands in.
+            if (fs === mappedFragment || mappedCustom) gl.uniform1i(gl.getUniformLocation(program, 'refractionColor'), 14);
         }
         if (custom) uniforms.surfaceParameters = gl.getUniformLocation(program, 'surfaceParameters[0]');
         if (fs === litFragment || fs === mappedFragment || custom) {
@@ -270,12 +290,114 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     }
 
     let basic, shadow, lit, mapped, cutout, post, light, localAtlas, world, environment, sceneDepth, refraction;
+    // Bloom levels match Mantis.Rendering.Bloom: level i is the canvas size shifted right by i + 1.
+    const BLOOM_LEVELS = 7, BLOOM_SOURCE = 12, BLOOM_DETAIL = 13;
+    let bloomProgram, bloomSampler, bloomTargets = null;
+    function bloomLevels(width, height) {
+        let levels = 1;
+        while (levels < BLOOM_LEVELS && Math.min(width >> (levels + 1), height >> (levels + 1)) >= 2) levels++;
+        return levels;
+    }
+
+    function releaseBloom() {
+        if (!bloomTargets) return;
+        for (const target of [...bloomTargets.down, ...bloomTargets.up]) {
+            gl.deleteFramebuffer(target.framebuffer);
+            gl.deleteTexture(target.map);
+        }
+        bloomTargets = null;
+    }
+
+    // Allocate the halving and upsample chains in RGBA16F. Bloom only runs while HDR is active.
+    function prepareBloom(active, width, height) {
+        if (!active) return releaseBloom();
+        if (bloomTargets && bloomTargets.width === width && bloomTargets.height === height) return;
+        releaseBloom();
+        const levels = bloomLevels(width, height);
+        const chain = { width, height, down: [], up: [], bytes: 0 };
+        function level(w, h) {
+            const target = { width: w, height: h, framebuffer: null, map: texture(gl.LINEAR) };
+            chain.bytes += 8 * w * h;
+            gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, w, h);
+            target.framebuffer = framebuffer();
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target.map, 0);
+            return target;
+        }
+        gl.activeTexture(gl.TEXTURE0 + BLOOM_SOURCE);
+        bloomTargets = chain;
+        try {
+            for (let i = 0; i < levels; i++) {
+                const w = Math.max(1, width >> (i + 1)), h = Math.max(1, height >> (i + 1));
+                chain.down.push(level(w, h));
+                checkFramebuffer();
+                if (i < levels - 1) {
+                    chain.up.push(level(w, h));
+                    checkFramebuffer();
+                }
+            }
+        } catch (error) {
+            // Glow is optional. Draw the frame without it.
+            if (gl.isContextLost()) throw error;
+            releaseBloom();
+        } finally {
+            gl.activeTexture(gl.TEXTURE0);
+        }
+    }
+
+    // Threshold the resolved world into level zero, halve it down the chain, then blend each
+    // level into the next larger one. Returns the half-resolution result.
+    function drawBloom(parameters, exposure) {
+        if (!bloomTargets || exposure <= 0) return null;
+        if (!bloomProgram) {
+            bloomProgram = pipeline(postVertex, bloomFragment);
+            gl.uniform1i(gl.getUniformLocation(bloomProgram.program, 'bloomSource'), BLOOM_SOURCE);
+            gl.uniform1i(gl.getUniformLocation(bloomProgram.program, 'bloomDetail'), BLOOM_DETAIL);
+            bloomProgram.parameters = gl.getUniformLocation(bloomProgram.program, 'bloomParameters');
+            bloomProgram.step = gl.getUniformLocation(bloomProgram.program, 'bloomStep');
+            bloomSampler = gl.createSampler();
+            for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+                [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]])
+                gl.samplerParameteri(bloomSampler, name, value);
+            gl.bindSampler(BLOOM_SOURCE, bloomSampler);
+            gl.bindSampler(BLOOM_DETAIL, bloomSampler);
+        }
+        gl.useProgram(bloomProgram.program);
+        gl.uniform4fv(bloomProgram.parameters, parameters);
+        const { down, up } = bloomTargets;
+        function step(kind, source, detail, destination) {
+            gl.bindFramebuffer(gl.FRAMEBUFFER, destination.framebuffer);
+            gl.viewport(0, 0, destination.width, destination.height);
+            gl.activeTexture(gl.TEXTURE0 + BLOOM_SOURCE);
+            gl.bindTexture(gl.TEXTURE_2D, source.map);
+            gl.activeTexture(gl.TEXTURE0 + BLOOM_DETAIL);
+            gl.bindTexture(gl.TEXTURE_2D, detail ? detail.map : null);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.uniform4f(bloomProgram.step, kind, exposure, destination.width, destination.height);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+            stats.drawCalls++;
+            meter?.draw(1);
+        }
+        step(0, world, null, down[0]);
+        for (let i = 1; i < down.length; i++) step(1, down[i - 1], null, down[i]);
+        let smaller = down[down.length - 1];
+        for (let i = down.length - 2; i >= 0; i--) {
+            step(2, smaller, down[i], up[i]);
+            smaller = up[i];
+        }
+        // Leave only the result bound, on the unit the post pass reads.
+        gl.activeTexture(gl.TEXTURE0 + BLOOM_DETAIL);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.activeTexture(gl.TEXTURE0 + BLOOM_SOURCE);
+        gl.bindTexture(gl.TEXTURE_2D, smaller.map);
+        gl.activeTexture(gl.TEXTURE0);
+        return smaller;
+    }
 
     // A single-sample copy of the opaque world in its color format, sampled by transmissive materials.
     function refractionTarget(width, height, colorFormat) {
         const target = { width, height, colorFormat, framebuffer: framebuffer() };
         try {
-            gl.activeTexture(gl.TEXTURE12);
+            gl.activeTexture(gl.TEXTURE14);
             target.map = texture();
             gl.texStorage2D(gl.TEXTURE_2D, 1, colorFormat, width, height);
             gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target.map, 0);
@@ -296,10 +418,11 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, refraction.framebuffer);
         gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
         gl.bindFramebuffer(gl.FRAMEBUFFER, world.multisample ?? world.framebuffer);
-        gl.activeTexture(gl.TEXTURE12);
+        gl.activeTexture(gl.TEXTURE14);
         gl.bindTexture(gl.TEXTURE_2D, refraction.map);
         gl.activeTexture(gl.TEXTURE0);
     }
+
     // Match CascadeBuffer: four cascade matrices, the camera inverse and view-projection, then five vectors.
     const CASCADE_VECTORS = 96;
     function targets(lighting, tint, width, height, hdr, localShadowFaces, cascadeCount, cascadeResolution, depthPass,
@@ -341,7 +464,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         }
         if (refract && world) refraction ??= refractionTarget(width, height, world.colorFormat);
         // Frames without a copy bind the atlas, so the unit never feeds back into a target.
-        gl.activeTexture(gl.TEXTURE12);
+        gl.activeTexture(gl.TEXTURE14);
         gl.bindTexture(gl.TEXTURE_2D, atlas);
         gl.activeTexture(gl.TEXTURE0);
         stats.hdrReason = world?.hdrReason ?? null;
@@ -397,6 +520,11 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         }
         // Reported apart from geometry and texture uploads, which stay zero on unchanged frames.
         stats.localLightBytes = rows * LIGHT_TEXELS * 16;
+    }
+
+    // Cluster counters for the main camera, read by the profiler.
+    function setLocalLightStats(count, visible, assignments, peakPerCluster, overflow, buildMs) {
+        stats.localLights = { count, visible, assignments, peakPerCluster, overflow, buildMs };
     }
 
     function setEnvironment(data, width, height) {
@@ -845,19 +973,25 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     function setSurfaceShader(id, source, name) {
         const old = surfacePrograms[id];
         if (old?.program) gl.deleteProgram(old.program.program);
-        surfacePrograms[id] = { source, name, program: null };
+        if (old?.mapped) gl.deleteProgram(old.mapped.program);
+        surfacePrograms[id] = { source, name, program: null, mapped: null };
     }
     function retireSurfaceShader(id) {
         const entry = surfacePrograms[id];
         if (entry?.program) gl.deleteProgram(entry.program.program);
+        if (entry?.mapped) gl.deleteProgram(entry.mapped.program);
         delete surfacePrograms[id];
     }
-    function surfaceProgram(id) {
+    // A mesh with surface maps uses the mapped vertex stage and starts the function from its samples.
+    function surfaceProgram(id, withMaps) {
         const entry = surfacePrograms[id];
         if (!entry) throw new Error(`Unknown surface shader ${id}.`);
-        try { entry.program ??= pipeline(customVertex, customFragment + '\n' + entry.source, true); }
+        try {
+            if (withMaps) entry.mapped ??= pipeline(mappedVertex, mappedCustomFragment + '\n' + entry.source, true, true);
+            else entry.program ??= pipeline(customVertex, customFragment + '\n' + entry.source, true);
+        }
         catch (e) { throw new Error(`Surface shader '${entry.name}' failed to compile. ${e.message}`); }
-        return entry.program;
+        return withMaps ? entry.mapped : entry.program;
     }
 
     // A camera depth pass draws the shadow casters of the color pass with the shadow programs.
@@ -878,17 +1012,17 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             if (pass === SHADOW && (surface === 5 || surface === 7 || surface === 2 && !fogDepth)) continue;
             // Keep submission order, including mixed transparent draws. Each
             // variant gets the camera and shadow projection once per pass.
-            const textured = surface === 9, drawIndex = (i - start) / 5;
+            const textured = surface === 9 || surface === 11, drawIndex = (i - start) / 5;
             // A view never samples the texture it is drawing.
             if (textured && exclude >= 0 && samplesFeed(ids, (maps >>> 2) + drawIndex * 11 + 1, exclude)) continue;
             // Surface shaders replace the lit color program. Shadows use the shared depth program.
-            const custom = surface === 10 && lighting && pass !== SHADOW;
+            const custom = (surface === 10 || surface === 11) && lighting && pass !== SHADOW;
             let variant = standard;
-            if (textured) {
+            if (custom) {
+                variant = surfaceProgram(ids[(surfaces >>> 2) + drawIndex], textured);
+            } else if (textured) {
                 variant = pass === SHADOW ? (cutout ??= pipeline(cutoutVertex, cutoutFragment))
                     : (mapped ??= pipeline(mappedVertex, mappedFragment));
-            } else if (custom) {
-                variant = surfaceProgram(ids[(surfaces >>> 2) + drawIndex]);
             }
             if (shader !== variant) {
                 shader = variant;
@@ -934,33 +1068,76 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         return false;
     }
 
+    // Prepared screen functions follow the engine's post template. Compile each on first use.
+    const screenPrograms = [];
+    function setScreenShader(id, source, name) {
+        const old = screenPrograms[id];
+        if (old?.program) gl.deleteProgram(old.program.program);
+        screenPrograms[id] = { source, name, program: null };
+    }
+    function retireScreenShader(id) {
+        const entry = screenPrograms[id];
+        if (entry?.program) gl.deleteProgram(entry.program.program);
+        delete screenPrograms[id];
+    }
+    function postProgram(fragmentSource) {
+        const program = pipeline(postVertex, fragmentSource);
+        gl.uniform1i(gl.getUniformLocation(program.program, 'sceneColor'), 2);
+        program.tint = gl.getUniformLocation(program.program, 'postTint');
+        program.lens = gl.getUniformLocation(program.program, 'postLens');
+        program.glow = gl.getUniformLocation(program.program, 'postGlow');
+        gl.uniform1i(gl.getUniformLocation(program.program, 'bloomColor'), BLOOM_SOURCE);
+        program.parameters = gl.getUniformLocation(program.program, 'screenParameters[0]');
+        program.frame = gl.getUniformLocation(program.program, 'screenFrame');
+        return program;
+    }
+    function screenProgram(id) {
+        const entry = screenPrograms[id];
+        if (!entry) throw new Error(`Unknown screen shader ${id}.`);
+        try { entry.program ??= postProgram(screenFragment + '\n' + entry.source); }
+        catch (e) { throw new Error(`Screen shader '${entry.name}' failed to compile. ${e.message}`); }
+        return entry.program;
+    }
+
     // Grade the source target into the canvas or a view texture. The lens holds four floats.
-    function postProcess(tint, width, height, exposure, lens, source = world, destination = null) {
-        if (!post) {
-            post = pipeline(postVertex, postFragment);
-            gl.uniform1i(gl.getUniformLocation(post.program, 'sceneColor'), 2);
-            post.tint = gl.getUniformLocation(post.program, 'postTint');
-            post.lens = gl.getUniformLocation(post.program, 'postLens');
-        }
+    // A screen slot holds a program ID or -1, Lens.Time, two unused floats and eight vec4 parameters.
+    const SCREEN_FLOATS = 36;
+    function postProcess(tint, width, height, exposure, lens, source = world, destination = null, bloom = null,
+        screen = 0) {
+        post ??= postProgram(postFragment);
+        const data = runtime.localHeapViewF32(), s = screen >>> 2;
+        const program = screen && data[s] >= 0 ? screenProgram(data[s]) : post;
         if (source.multisample) {
             gl.bindFramebuffer(gl.READ_FRAMEBUFFER, source.multisample);
             gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, source.framebuffer);
             gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
         }
-        gl.bindFramebuffer(gl.FRAMEBUFFER, destination);
-        gl.viewport(0, 0, width, height);
         gl.bindVertexArray(null);
         gl.disable(gl.DEPTH_TEST);
         gl.disable(gl.BLEND);
+        const active = stats.hdrStatus === 'active';
+        const glow = bloom && active ? drawBloom(bloom, exposure) : null;
+        if (!glow && bloomTargets) {
+            // Never leave a chain texture where a later pass could write it.
+            gl.activeTexture(gl.TEXTURE0 + BLOOM_SOURCE);
+            gl.bindTexture(gl.TEXTURE_2D, null);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, destination);
+        gl.viewport(0, 0, width, height);
         gl.activeTexture(gl.TEXTURE2);
         gl.bindTexture(gl.TEXTURE_2D, source.map);
         gl.activeTexture(gl.TEXTURE0);
         try {
-            gl.useProgram(post.program);
-            const data = runtime.localHeapViewF32(), offset = tint >>> 2;
-            gl.uniform4f(post.tint, data[offset], data[offset + 1], data[offset + 2],
+            gl.useProgram(program.program);
+            const offset = tint >>> 2;
+            gl.uniform4f(program.tint, data[offset], data[offset + 1], data[offset + 2],
                 stats.hdrStatus === 'active' ? exposure : 0);
-            gl.uniform4f(post.lens, ...lens);
+            gl.uniform4f(program.lens, ...lens);
+            gl.uniform1f(program.glow, glow ? bloom[3] : 0);
+            if (program !== post) {
+                gl.uniform4fv(program.parameters, data, s + 4, 32);
+                gl.uniform4f(program.frame, data[s + 1], 0, 0, 0);
+            }
             gl.drawArrays(gl.TRIANGLES, 0, 3);
             stats.drawCalls++;
             meter?.draw(1);
@@ -978,7 +1155,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     // of the view's light header and cluster texels in viewLights, their row count, and
     // the offset of the view's cascades, whose splits follow the view's eye.
     function renderViews(views, viewCount, alpha, draws, count, materials, maps, local, surfaces, parameters, exposure,
-        viewLights, mainTexels, mainRows, cascades) {
+        viewLights, mainTexels, mainRows, cascades, screens = 0) {
         lit ??= pipeline(litVertex, litFragment);
         for (let v = 0; v < viewCount; v++) {
             const base = views + v * VIEW_BYTES, data = runtime.localHeapViewF32(), p = base >>> 2;
@@ -1003,7 +1180,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                 } finally { gl.depthMask(true); }
             }
             postProcess(base + 208, width, height, exposure,
-                [data[p + 56], data[p + 57], data[p + 58], 1], feed.world, feed.framebuffer);
+                [data[p + 56], data[p + 57], data[p + 58], 1], feed.world, feed.framebuffer,
+                null, screens && screens + (v + 1) * SCREEN_FLOATS * 4);
         }
         setLocalLights(mainTexels, mainRows);
         frame++;
@@ -1033,7 +1211,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     function submit(matrix, color, draws, count, lighting, stages, tint, materials, exposure = 0,
         local = 0, tiles = 0, localShadowFaces = 0, maps = 0, surfaces = 0, parameters = 0,
         cascades = 0, cascadeCount = 0, cascadeResolution = 0, localShadowsDropped = 0,
-        lens = 0, views = 0, viewCount = 0, viewLights = 0, mainTexels = 0, mainRows = 0, refract = 0, fogBuffer = 0) {
+        lens = 0, views = 0, viewCount = 0, viewLights = 0, mainTexels = 0, mainRows = 0, refract = 0, fogBuffer = 0, bloom = 0,
+        screens = 0) {
         frame++;
         fogData = fogBuffer;
         stats.atmosphereSteps = 0;
@@ -1048,6 +1227,10 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         targets(lighting, tint, width, height, exposure > 0, localShadowFaces, cascadeCount, cascadeResolution, depthPass,
             !!refract);
         prepareViews(views, viewCount);
+        prepareBloom(!!bloom && !!tint && stats.hdrStatus === 'active', width, height);
+        if (bloomTargets) stats.targetCount += bloomTargets.down.length + bloomTargets.up.length;
+        stats.bloomLevels = bloomTargets ? bloomTargets.down.length : 0;
+        stats.bloomBytes = bloomTargets ? bloomTargets.bytes : 0;
         const data = runtime.localHeapViewF32(), p = color >>> 2;
         if (fogData) {
             // Fill in the step count for this quality unless the scene chose one, like SdlHost.
@@ -1109,7 +1292,9 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                 case 4: {
                     meter?.beginPass('postProcess');
                     const l = lens >>> 2;
-                    postProcess(tint, width, height, exposure, lens ? [data[l], data[l + 1], data[l + 2], 0] : [1, 0, 0, 0]);
+                    const b = bloom >>> 2;
+                    postProcess(tint, width, height, exposure, lens ? [data[l], data[l + 1], data[l + 2], 0] : [1, 0, 0, 0],
+                        world, null, bloom ? data.slice(b, b + 4) : null, screens);
                     break;
                 }
                 case 5: // HUD with a fresh depth buffer
@@ -1130,7 +1315,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                 case 7: // Views, after the shared shadow maps and before the world samples them
                     meter?.beginPass('views');
                     renderViews(views, viewCount, alpha, draws, count, materials, maps, local, surfaces, parameters, exposure,
-                        viewLights, mainTexels, mainRows, cascades);
+                        viewLights, mainTexels, mainRows, cascades, screens);
                     break;
                 case 8: // Atmosphere over the world, after transparent draws and before grading
                     meter?.beginPass('atmosphere');
@@ -1143,8 +1328,10 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         }
     }
     runtime.setModuleImports('renderer', {
-        setTexture, setEnvironment, setLocalLights, setVertices, setIndices, setInstances, retire, submit,
+        setTexture, setEnvironment, setLocalLights, setLocalLightStats, setVertices, setIndices, setInstances, retire, submit,
         setUv1, setMaterialTexture, setMaterialSampler, addMips, retireMaps, setSurfaceShader, retireSurfaceShader,
+        setScreenShader, retireScreenShader,
+        canvasWidth: () => gl.drawingBufferWidth, canvasHeight: () => gl.drawingBufferHeight,
         textureFormats, setPreparedTexture,
         setRenderTexture, retireRenderTextures,
         beginSubmission: () => meter?.beginSubmission(stats.uploadedBytes)
@@ -1228,16 +1415,20 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
         data.localShadowFaces = stats.localShadowFaces ?? 0;
         data.localShadowsDropped = stats.localShadowsDropped ?? 0;
         data.shadowCascades = stats.shadowCascades ?? 0;
+        const lights = stats.localLights;
+        data.localLights = lights ? { ...lights, bytes: stats.localLightBytes ?? 0 } : null;
         data.atmosphereSteps = stats.atmosphereSteps ?? 0;
         data.hdrStatus = stats.hdrStatus;
         data.hdrReason = stats.hdrReason;
         data.worldFormat = stats.worldFormat;
+        data.bloomLevels = stats.bloomLevels ?? 0;
         // Estimate D24 as a 4-byte storage slot like RGBA8. Exclude the default
         // framebuffer. MSAA uses a separate single-sample color resolve texture.
         let targetBytes = light ? 4 * light.width * light.height : 0;
         if (localAtlas) targetBytes += 4 * localAtlas.width * localAtlas.height;
         if (sceneDepth) targetBytes += 4 * sceneDepth.width * sceneDepth.height;
         if (refraction) targetBytes += (refraction.colorFormat === gl.RGBA16F ? 8 : 4) * refraction.width * refraction.height;
+        targetBytes += stats.bloomBytes ?? 0;
         if (world) {
             const colorBytes = stats.worldFormat === 'rgba16f' ? 8 : 4;
             targetBytes += width * height * ((colorBytes + 4) * world.samples + (world.multisample ? colorBytes : 0));

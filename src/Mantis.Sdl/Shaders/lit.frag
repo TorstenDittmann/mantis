@@ -131,6 +131,7 @@ struct SurfaceInput {
     vec3 normal;
     vec3 view;
     vec2 uv;
+    vec2 uv1;
     vec4 color;
     vec4 instance;
     float time;
@@ -569,7 +570,12 @@ vec4 physicalColor() {
     Surface s = Surface(base.rgb, base.a, n, clamp(metalRoughOcclusion.x * orm.b, 0., 1.),
         clamp(metalRoughOcclusion.y * orm.g, 0., 1.), mix(1., orm.r, metalRoughOcclusion.z), emission);
     vec3 geometric = unitOr(surfaceNormal, vec3(0., 1., 0.));
-    surface(s, SurfaceInput(world, geometric, unitOr(camera.xyz - world, geometric), coord, albedo,
+#ifdef MAPPED
+    vec2 uv0 = coord.xy, uv1 = coord.zw;
+#else
+    vec2 uv0 = coord, uv1 = coord;
+#endif
+    surface(s, SurfaceInput(world, geometric, unitOr(camera.xyz - world, geometric), uv0, uv1, albedo,
         pointSource, camera.w));
     base = vec4(clamp(s.baseColor, 0., 1.), clamp(s.alpha, 0., 1.));
     n = unitOr(s.normal, n);

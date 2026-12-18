@@ -41,6 +41,7 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
     /// <summary>
     /// Optional project surface shader instance. It replaces Material for lighting. Wrap the same
     /// vertex and index arrays in several meshes to draw different instances without copying geometry.
+    /// With Maps set, the function starts from the sampled maps.
     /// </summary>
     public ShaderMaterial? Shading { get; init; }
     /// <summary>Optional independent samplers for a lit material. Requires Uv1, even when all maps use UV0.</summary>
@@ -205,6 +206,8 @@ public sealed class Scene
     public List<CameraView> Views { get; } = [];
     /// <summary>Opt into a linear HDR world with exposure in stops [-12,12]. Null disables HDR, zero enables it.</summary>
     public float? HdrExposure { get; set; }
+    /// <summary>Optional glow around highlights brighter than a threshold. Requires HdrExposure. See docs/hdr.md#bloom.</summary>
+    public Bloom? Bloom { get; set; }
     public Vector4 ClearColor { get; set; } = new(.045f, .065f, .13f, 1);
     public Matrix4x4 ViewProjection { get; set; } = Matrix4x4.Identity;
     public Atlas Texture { get; set; } = Atlas.White;

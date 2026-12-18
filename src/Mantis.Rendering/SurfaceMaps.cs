@@ -37,6 +37,8 @@ public sealed record SurfaceMaps(TextureMap? BaseColor = null, TextureMap? Norma
     public const int ShaderId = 9;
     /// <summary>Material flag in Region.W: the normal map stores tangent X and Y and the shader rebuilds Z.</summary>
     public const int TwoChannelNormal = 16;
+    /// <summary>Material flag in Region.W: a surface shader reads Instance.Color, so it does not tint.</summary>
+    public const int ShadedInstance = 32;
     public TextureMap? this[int index] => index switch
     {
         0 => BaseColor, 1 => Normal, 2 => MetallicRoughness, 3 => Occlusion, 4 => Emissive,
@@ -72,7 +74,9 @@ public sealed record SurfaceMaps(TextureMap? BaseColor = null, TextureMap? Norma
         }
     }
 
-    public PbrUniforms Uniforms(PbrMaterial factors)
+    /// <param name="factors">The mesh's material factors.</param>
+    /// <param name="shaded">True when a surface shader draws the mesh and receives the instance color.</param>
+    public PbrUniforms Uniforms(PbrMaterial factors, bool shaded = false)
     {
         int mask = 0, secondary = 0;
         for (int i = 0; i < 5; i++)
@@ -82,7 +86,8 @@ public sealed record SurfaceMaps(TextureMap? BaseColor = null, TextureMap? Norma
             secondary |= map.TexCoord << i;
         }
         int flags = (int)Alpha + (DoubleSided ? 4 : 0)
-            + (Normal?.Image.Prepared?.Role == TextureRole.Normal ? TwoChannelNormal : 0);
+            + (Normal?.Image.Prepared?.Role == TextureRole.Normal ? TwoChannelNormal : 0)
+            + (shaded ? ShadedInstance : 0);
         return factors.Uniforms with
         {
             Region = new Vector4(mask, secondary, Cutoff, flags),

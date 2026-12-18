@@ -6,26 +6,28 @@ namespace Mantis.Sdl;
 
 public sealed partial class SdlHost
 {
-    // One opaque and one blended program per prepared surface. Shadows use the shared depth program.
+    // One opaque and one blended program per prepared surface, and per vertex layout: meshes with
+    // SurfaceMaps use the mapped vertex stage and fragment variant. Shadows use the shared depth
+    // program, or the cutout program with maps.
     // A program stays resident until it goes unused for EvictionFrames, the world format or
     // sample count changes, or the host closes. Brief culling never forces a recompile.
     private const int EvictionFrames = 300;
-    private readonly Dictionary<(SurfaceShader Shader, bool Transparent), (nint Handle, long Frame)> _surfacePipelines = [];
-    private readonly List<(SurfaceShader, bool)> _staleSurfaces = [];
+    private readonly Dictionary<(SurfaceShader Shader, bool Transparent, bool Mapped), (nint Handle, long Frame)> _surfacePipelines = [];
+    private readonly List<(SurfaceShader, bool, bool)> _staleSurfaces = [];
     private long _surfaceFrame;
 
     /// <summary>Compiled surface shader programs currently resident.</summary>
     public int SurfacePipelines => _surfacePipelines.Count;
 
     // Called during uploads, after the frame negotiated its color format and sample count.
-    private void KeepSurface(SurfaceShader shader, RenderPass passes)
+    private void KeepSurface(SurfaceShader shader, RenderPass passes, bool mapped)
     {
         if ((passes & RenderPass.Color) != 0) Ensure(false);
         if ((passes & RenderPass.Transparent) != 0) Ensure(true);
 
         void Ensure(bool transparent)
         {
-            var key = (shader, transparent);
+            var key = (shader, transparent, mapped);
             if (_surfacePipelines.TryGetValue(key, out var entry))
             {
                 _surfacePipelines[key] = entry with { Frame = _surfaceFrame };
@@ -37,8 +39,8 @@ public sealed partial class SdlHost
                 2 => GPUSampleCount.SampleCount2,
                 _ => GPUSampleCount.SampleCount1
             };
-            _surfacePipelines.Add(key, (CreatePipeline("custom", LitSamplers, samples: samples, transparent: transparent,
-                surface: shader), _surfaceFrame));
+            _surfacePipelines.Add(key, (CreatePipeline(mapped ? "mapped" : "custom", mapped ? MappedSamplers : LitSamplers,
+                samples: samples, transparent: transparent, surface: shader), _surfaceFrame));
         }
     }
 
@@ -54,6 +56,7 @@ public sealed partial class SdlHost
             _surfacePipelines.Remove(key);
         }
         _staleSurfaces.Clear();
+        EvictScreens();
     }
 
     private void ReleaseSurfaces()

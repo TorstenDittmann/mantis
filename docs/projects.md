@@ -97,6 +97,7 @@ The public entry point is `MantisProject.ProjectGame`, a class with a parameterl
 | `Replay` | Return a sparse sequence of strictly increasing ticks and actions. The runner supports 36,000 ticks in a single file and 216,000 with `--segments DIR`. |
 | `Title` and `ActionLabel` | Name the game and its primary action in the player. |
 | `Draw(is3D, aspect, yaw)` | Construct a scene from the current state. Use radians for yaw. Avoid changing the world. |
+| `Output` | Read-only in practice. Hosts set the pixel size of the window, canvas or capture before each `Draw`. Use it for layout, never in `OnTick`. A [lens](screen-shaders.md#size-pixels-by-rows) can size its pixels in rows without it. |
 | `Interpolates` and `Draw(is3D, aspect, yaw, blend)` | Optional. Set `Interpolates` and draw `blend` of the way from the previous tick (0) to the current tick (1). Live hosts then present every display refresh, so 120 Hz and faster displays show smooth motion. See [smooth motion](#smooth-motion-on-fast-displays). |
 | `SoundFor(GameEvent)` | Optionally return a cached mono clip for a live event. Return null for silence. |
 

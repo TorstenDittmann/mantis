@@ -90,9 +90,12 @@ python3 -B tests/environment-smoke.py
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Ornithopter --out artifacts/ornithopter
 python3 -B tests/ornithopter-smoke.py artifacts/ornithopter
 python3 -B tests/local-lights-smoke.py
+python3 -B tests/many-lights-smoke.py
+python3 -B tests/light-route-smoke.py
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Lamplighter --out artifacts/lamplighter
 python3 -B tests/lamplighter-smoke.py artifacts/lamplighter
 python3 tests/hdr-smoke.py
+python3 -B tests/bloom-smoke.py
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Clerestory --out artifacts/clerestory
 python3 tests/clerestory-smoke.py artifacts/clerestory
 python3 tests/pbr-smoke.py

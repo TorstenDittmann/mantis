@@ -41,7 +41,7 @@ struct main0_in
     float2 uv1 [[attribute(9)]];
 };
 
-vertex main0_out main0(main0_in in [[stage_in]], constant Camera& _48 [[buffer(0)]])
+vertex main0_out main0(main0_in in [[stage_in]], constant Camera& _30 [[buffer(0)]])
 {
     main0_out out = {};
     float4x4 model = {};
@@ -50,15 +50,25 @@ vertex main0_out main0(main0_in in [[stage_in]], constant Camera& _48 [[buffer(0
     model[2] = in.model_2;
     model[3] = in.model_3;
     float3 p = (model * float4(in.position, 1.0)).xyz;
-    out.albedo = in.color * in.tint;
+    bool shaded = (int(_30.pbrRegion.w) & 32) != 0;
+    float4 _47;
+    if (shaded)
+    {
+        _47 = in.color;
+    }
+    else
+    {
+        _47 = in.color * in.tint;
+    }
+    out.albedo = _47;
     out.coord = float4(in.uv, in.uv1);
-    out.baseFactor = _48.pbrBase;
-    out.mapRegion = _48.pbrRegion;
+    out.baseFactor = _30.pbrBase;
+    out.mapRegion = _30.pbrRegion;
     float orientation = determinant(float3x3(model[0].xyz, model[1].xyz, model[2].xyz));
     if (orientation < 0.0)
     {
         out.mapRegion.w += 8.0;
     }
-    out.gl_Position = _48.lightViewProjection * float4(p, 1.0);
+    out.gl_Position = _30.lightViewProjection * float4(p, 1.0);
     return out;
 }

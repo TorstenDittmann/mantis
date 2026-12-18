@@ -93,7 +93,7 @@ public sealed partial class SdlHost
         }
         if (scene.Views.Count == 0) return;
 
-        if (_lensPipeline == 0) _lensPipeline = CreatePipeline("post", 1, post: true, format: SrgbColor);
+        if (_lensPipeline == 0) _lensPipeline = CreatePipeline("post", 2, post: true, format: SrgbColor);
         foreach (var view in scene.Views)
         {
             var target = _views[view.Target];
@@ -156,7 +156,7 @@ public sealed partial class SdlHost
                 if (transparent) Render(commands, scene, RenderPass.Transparent);
                 var lens = (view.Lens ?? new()).Uniforms with { W = 1 };
                 DrawPost(commands, target.Color, target.Image, _lensPipeline,
-                    new(new(view.Tint ?? Vector3.One, exposure), lens));
+                    new(new(view.Tint ?? Vector3.One, exposure), lens), lens: view.Lens, view: true);
             }
         }
         finally

@@ -132,7 +132,7 @@ public sealed partial class SdlHost : IDisposable
         Array.Clear(_cascadeStats);
         var plan = RenderGraph.ForScene(scene);
         _cascades.Update(scene);
-        PrepareFrame(plan, scene.HdrExposure.HasValue);
+        PrepareFrame(plan, scene, scene.HdrExposure.HasValue);
         PrepareAtmosphere(scene);
         if (plan.Has(FrameStage.Shadow)) PrepareSunMap(plan);
         _localLights.Update(scene, _refractionColor != 0);
@@ -185,10 +185,15 @@ public sealed partial class SdlHost : IDisposable
                         atmosphere = Elapsed(begin);
                         break;
                     case FrameStage.PostProcess:
+                    {
+                        float exposure = Exposure(scene);
+                        nint glow = scene.Bloom is { } bloom ? DrawBloom(commands, bloom, exposure) : 0;
                         DrawPost(commands, _postColor, _color, _postPipeline, new(
-                            new(scene.PostTint ?? Vector3.One, Exposure(scene)), (scene.Lens ?? new()).Uniforms));
+                            new(scene.PostTint ?? Vector3.One, exposure), (scene.Lens ?? new()).Uniforms,
+                            new(glow != 0 ? scene.Bloom!.Value.Intensity : 0, 0, 0, 0)), glow, scene.Lens);
                         post = Elapsed(begin);
                         break;
+                    }
                     case FrameStage.Hud:
                         Render(commands, scene, RenderPass.Overlay);
                         overlay = Elapsed(begin);
@@ -419,12 +424,14 @@ public sealed partial class SdlHost : IDisposable
             if (active != null && maps != null && Samples(maps, active.Target)) continue;
             // Surface shaders replace the lit color program. Their shadows use the shared depth program.
             var shading = lit ? mesh.Shading : null;
-            nint wanted = maps != null ? required switch
-            {
-                RenderPass.Shadow => _cutoutPipeline,
-                RenderPass.Transparent => _mappedAlphaPipeline,
-                _ => _mappedPipeline
-            } : shading != null && !shadow ? _surfacePipelines[(shading.Shader, required == RenderPass.Transparent)].Handle : pipeline;
+            nint wanted = shading != null && !shadow
+                ? _surfacePipelines[(shading.Shader, required == RenderPass.Transparent, maps != null)].Handle
+                : maps != null ? required switch
+                {
+                    RenderPass.Shadow => _cutoutPipeline,
+                    RenderPass.Transparent => _mappedAlphaPipeline,
+                    _ => _mappedPipeline
+                } : pipeline;
             if (wanted != bound)
             {
                 BindGPUGraphicsPipeline(pass, wanted);
@@ -438,9 +445,11 @@ public sealed partial class SdlHost : IDisposable
             }
             if (lit && (previous != mesh.Surface || previousMaterial != mesh.Material || previousShading != shading))
             {
-                uniforms.Material.X = maps != null ? SurfaceMaps.ShaderId : shading != null ? SurfaceShader.ShaderId :
-                    mesh.Material.HasValue ? PbrMaterial.ShaderId : (float)mesh.Surface;
-                uniforms.Pbr = maps != null ? maps.Uniforms(mesh.Material!.Value) : mesh.Material?.Uniforms ?? default;
+                uniforms.Material.X = maps != null ? shading != null ? SurfaceShader.MappedShaderId : SurfaceMaps.ShaderId
+                    : shading != null ? SurfaceShader.ShaderId : mesh.Material.HasValue ? PbrMaterial.ShaderId : (float)mesh.Surface;
+                // Shadow cutouts of a shaded mesh also leave out the instance color.
+                uniforms.Pbr = maps != null ? maps.Uniforms(mesh.Material!.Value, lit && mesh.Shading != null)
+                    : mesh.Material?.Uniforms ?? default;
                 Push(commands, uniforms);
                 if (shading != null && !shadow) PushSurface(commands, shading);
                 previous = mesh.Surface;
@@ -511,7 +520,9 @@ public sealed partial class SdlHost : IDisposable
             ReleaseLighting();
             ReleaseTarget(_postColor);
             ReleaseTarget(_refractionColor);
+            ReleaseBloom(pipeline: true);
             ReleaseViews();
+            ReleaseScreens();
             if (_postPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _postPipeline);
             if (_alphaPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _alphaPipeline);
             if (_pipeline != 0) ReleaseGPUGraphicsPipeline(_device, _pipeline);

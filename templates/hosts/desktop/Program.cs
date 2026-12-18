@@ -132,6 +132,7 @@ try
     void Draw(string? png = null)
     {
         (width, height) = (host.Width, host.Height);
+        game.Output = new(width, height);
         host.Draw(game.Draw(is3D, (float)width / height, yaw), png);
     }
     // Live play presents every display refresh. Between ticks, an interpolating game draws
@@ -139,6 +140,7 @@ try
     void DrawBlended(float blend)
     {
         (width, height) = (host.Width, host.Height);
+        game.Output = new(width, height);
         host.Draw(game.Draw(is3D, (float)width / height, yaw, blend));
     }
     bool follow = game.Cinematic || from != null || mode != "play";
@@ -303,6 +305,9 @@ try
         double simulation = 0, sceneTime = 0, submission = 0, wait = 0, upload = 0;
         double shadow = 0, color = 0, overlay = 0, transparent = 0, post = 0, depth = 0, fog = 0;
         int overlays = 0, alphaFrames = 0, postFrames = 0, depthFrames = 0, fogFrames = 0;
+        // Light clusters across the measured frames: build time, the busiest frame and overflow.
+        double clusterMs = 0;
+        int mostVisible = 0, mostAssignments = 0, longestList = 0, overflowFrames = 0;
         double lastSimulation = 0, lastScene = 0;
         System.Numerics.Matrix4x4 camera = default;
         start = Stopwatch.GetTimestamp();
@@ -312,6 +317,7 @@ try
             if ((from != null && game.Tick >= session.LastTick) || !session.Step())
                 session.Seek(tick);
             long stepped = Stopwatch.GetTimestamp();
+            game.Output = new(width, height);
             var scene = game.Draw(is3D, (float)width / height, yaw);
             long drawn = Stopwatch.GetTimestamp();
             host.Draw(scene);
@@ -333,6 +339,11 @@ try
             if (profile.AtmosphereMs is double f) { fog += f; fogFrames++; }
             if (profile.OverlayMs is double o) { overlay += o; overlays++; }
             totalUploadBytes += host.UploadedBytes;
+            clusterMs += host.LocalLightBuildMs;
+            mostVisible = Math.Max(mostVisible, host.VisibleLocalLights);
+            mostAssignments = Math.Max(mostAssignments, host.LocalLightAssignments);
+            longestList = Math.Max(longestList, host.PeakClusterLights);
+            if (host.LocalLightOverflow > 0) overflowFrames++;
         }
         double seconds = Stopwatch.GetElapsedTime(start).TotalSeconds;
         using var process = Process.GetCurrentProcess();
@@ -369,6 +380,12 @@ try
             worldFormat = host.WorldFormat, hdrStatus = host.HdrStatus, hdrReason = host.HdrReason,
             localShadowFaces = host.LocalShadowFaces, localShadowsDropped = host.LocalShadowsDropped,
             shadowCascades = host.ShadowCascades,
+            localLights = new
+            {
+                count = host.LocalLightCount, visible = host.VisibleLocalLights, assignments = host.LocalLightAssignments,
+                peakPerCluster = host.PeakClusterLights, overflow = host.LocalLightOverflow,
+                bytes = host.LocalLightBytes, buildMs = host.LocalLightBuildMs
+            },
             stages = Stages(), gpuStatus = "unavailable",
             passes = new
             {
@@ -390,6 +407,11 @@ try
             simulationMs = simulation / frames, sceneMs = sceneTime / frames,
             submissionMs = submission / frames, waitMs = wait / frames, uploadMs = upload / frames,
             gpuStatus = "unavailable", gpuReason = "SDL GPU has no portable pass timestamp queries.",
+            localLights = new
+            {
+                buildMs = clusterMs / frames, visible = mostVisible, assignments = mostAssignments,
+                peakPerCluster = longestList, overflowFrames
+            },
             passes = new
             {
                 shadow = Pass(shadow, litFrames), color = Pass(color, frames),

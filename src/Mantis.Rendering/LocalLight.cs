@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.InteropServices;
 
@@ -62,6 +63,11 @@ public sealed class LocalLightBuffer
     public const int TilesX = 16, TilesY = 9, Slices = 24;
     public const int Clusters = TilesX * TilesY * Slices;
     public const int TextureWidth = 256;
+    /// <summary>
+    /// Texture rows the cluster lists may fill. WebGL 2 guarantees 2,048 texels per side, so 524,288 texels
+    /// hold the records, ranges and about two million light-cluster pairs. Lists past that are truncated.
+    /// </summary>
+    public const int MaxTextureRows = 2048;
     private const int MatrixOffset = 4 * 3;
     // The std140 block in lit.frag has three header vectors, then six matrices per shadow slot.
     public const int Floats = MatrixOffset + Columns * Rows * 16;
@@ -73,18 +79,32 @@ public sealed class LocalLightBuffer
     /// <summary>RGBA32F texel data. Only the first <see cref="TextureRows"/> rows are meaningful.</summary>
     public float[] Texels { get; private set; } = [];
     public int TextureRows { get; private set; }
+    /// <summary>Sources in the scene, lit or not, at the last update.</summary>
+    public int Lights { get; private set; }
     /// <summary>Lights inside the view with nonzero intensity.</summary>
     public int VisibleLights { get; private set; }
     /// <summary>Light and cluster pairs. Their sum bounds the per-pixel shading work.</summary>
     public int Assignments { get; private set; }
+    /// <summary>The longest list in one cluster before any truncation: the worst per-pixel light loop.</summary>
+    public int PeakClusterLights { get; private set; }
+    /// <summary>
+    /// Light-cluster pairs dropped to fit <see cref="MaxTextureRows"/>. Every list is cut to the same length,
+    /// keeping its lowest light indices, so nonzero values mean some pixels miss light.
+    /// </summary>
+    public int Overflow { get; private set; }
+    /// <summary>CPU milliseconds spent in the last <see cref="Update(Scene, Matrix4x4, Vector3)"/>.</summary>
+    public double BuildMs { get; private set; }
 
     private readonly int[] _counts = new int[Clusters];
     private readonly int[] _first = new int[Clusters];
+    private readonly int[] _ends = new int[Clusters];
     private (int X0, int X1, int Y0, int Y1, int S0, int S1)[] _bounds = [];
     // Per tile: the unit axis of the cone through its corner rays, and the cone's half angle.
     private readonly Vector3[] _corners = new Vector3[(TilesX + 1) * (TilesY + 1)];
-    private readonly (Vector3 Axis, float Angle)[] _cones = new (Vector3, float)[TilesX * TilesY];
-    private float[] _reach = [];
+    private readonly (Vector3 Axis, float Angle, float Cos, float Sin)[] _cones =
+        new (Vector3, float, float, float)[TilesX * TilesY];
+    // Per light and slice: the reach plus a margin, with its cosine and sine, so tile tests need no arc cosine.
+    private float[] _reach = [], _reachCos = [], _reachSin = [];
     private readonly bool[] _granted = new bool[LocalLight.Limit];
 
     // Rank casters by the distance from the eye to their range, then by index, and admit
@@ -148,11 +168,18 @@ public sealed class LocalLightBuffer
     /// <summary>Build the clusters for another camera, such as a <see cref="CameraView"/>.</summary>
     public void Update(Scene scene, Matrix4x4 viewProjection, Vector3 eye)
     {
+        long start = Stopwatch.GetTimestamp();
+        try { Build(scene, viewProjection, eye); }
+        finally { BuildMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds; }
+    }
+
+    private void Build(Scene scene, Matrix4x4 viewProjection, Vector3 eye)
+    {
         var lights = scene.LocalLights;
         ShadowFaces = ShadowsDropped = 0;
         Grant(scene);
         Array.Clear(Data, 0, MatrixOffset);
-        Data[0] = lights.Length;
+        Data[0] = Lights = lights.Length;
         // The spare header components control IBL. Zero intensity removes ambient light.
         if (scene.Environment is { } env)
         {
@@ -160,7 +187,7 @@ public sealed class LocalLightBuffer
             (Data[3], Data[2]) = MathF.SinCos(env.Rotation);
         }
         else Data[1] = -1;
-        VisibleLights = Assignments = TextureRows = 0;
+        VisibleLights = Assignments = TextureRows = PeakClusterLights = Overflow = 0;
         if (lights.Length == 0) return;
 
         int headerStart = 4 * lights.Length, indexStart = headerStart + Clusters / 2;
@@ -218,7 +245,12 @@ public sealed class LocalLightBuffer
 
         Array.Clear(_counts);
         if (_bounds.Length < lights.Length) _bounds = new (int, int, int, int, int, int)[LocalLight.Limit];
-        if (_reach.Length < lights.Length * Slices) _reach = new float[LocalLight.Limit * Slices];
+        if (_reach.Length < lights.Length * Slices)
+        {
+            _reach = new float[LocalLight.Limit * Slices];
+            _reachCos = new float[LocalLight.Limit * Slices];
+            _reachSin = new float[LocalLight.Limit * Slices];
+        }
         bool cones = Cones(viewProjection, eye);
         for (int i = 0; i < lights.Length; i++)
         {
@@ -234,19 +266,30 @@ public sealed class LocalLightBuffer
             int y0 = Tile(min.Y, TilesY), y1 = Tile(max.Y, TilesY);
             _bounds[i] = (x0, x1, y0, y1, s0, s1);
             VisibleLights++;
+            var direction = distance > 0 ? (light.Position - eye) / distance : Vector3.Zero;
             for (int s = s0; s <= s1; s++)
             {
-                _reach[i * Slices + s] = cones ? Reach(distance, light.Range, s, near, scale) : MathF.PI;
+                int at = i * Slices + s;
+                float reach = cones && distance > 0 ? Reach(distance, light.Range, s, near, scale) : MathF.PI;
+                // Widen by two milliradians so CPU and GPU rounding cannot drop a boundary pixel.
+                _reach[at] = reach >= MathF.PI ? MathF.PI : reach + 2e-3f;
+                (_reachSin[at], _reachCos[at]) = MathF.SinCos(_reach[at]);
                 for (int y = y0; y <= y1; y++)
                 for (int x = x0; x <= x1; x++)
-                    if (Covers(light.Position - eye, distance, _reach[i * Slices + s], x, y))
+                    if (Covers(direction, at, x, y))
                         _counts[(s * TilesY + y) * TilesX + x]++;
             }
         }
+        int limit = Limit(indexStart);
         for (int c = 0; c < Clusters; c++)
         {
+            PeakClusterLights = Math.Max(PeakClusterLights, _counts[c]);
+            int kept = Math.Min(_counts[c], limit);
+            Overflow += _counts[c] - kept;
             _first[c] = Assignments;
-            Assignments += _counts[c];
+            _ends[c] = Assignments + kept;
+            Assignments += kept;
+            _counts[c] = kept;
         }
         Reserve(indexStart + (Assignments + 3) / 4);
         var ranges = Texels.AsSpan(4 * headerStart, 2 * Clusters);
@@ -263,12 +306,39 @@ public sealed class LocalLightBuffer
             var (x0, x1, y0, y1, s0, s1) = _bounds[i];
             var offset = lights[i].Position - eye;
             float distance = offset.Length();
+            var direction = distance > 0 ? offset / distance : Vector3.Zero;
             for (int s = s0; s <= s1; s++)
             for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
-                if (Covers(offset, distance, _reach[i * Slices + s], x, y))
-                    indices[_counts[(s * TilesY + y) * TilesX + x]++] = i;
+            {
+                int c = (s * TilesY + y) * TilesX + x;
+                if (_counts[c] < _ends[c] && Covers(direction, i * Slices + s, x, y))
+                    indices[_counts[c]++] = i;
+            }
         }
+    }
+
+    // The longest list every cluster may keep so that all of them fit MaxTextureRows.
+    private int Limit(int indexStart)
+    {
+        long capacity = 4L * (MaxTextureRows * TextureWidth - indexStart), total = 0;
+        int peak = 0;
+        foreach (int count in _counts)
+        {
+            total += count;
+            peak = Math.Max(peak, count);
+        }
+        if (total <= capacity) return peak;
+        int low = 0, high = peak;
+        while (low < high)
+        {
+            int middle = (low + high + 1) / 2;
+            long sum = 0;
+            foreach (int count in _counts) sum += Math.Min(count, middle);
+            if (sum <= capacity) low = middle;
+            else high = middle - 1;
+        }
+        return low;
     }
 
     // Build a cone per screen tile when every tile corner ray starts at the eye.
@@ -305,7 +375,8 @@ public sealed class LocalLightBuffer
                 MathF.Min(Vector3.Dot(axis, d), Vector3.Dot(axis, e)));
             // Caps under 90 degrees are convex, so containing the corners contains the tile.
             if (cos <= .05f) return false;
-            _cones[y * TilesX + x] = (axis, MathF.Acos(Math.Clamp(cos, -1, 1)));
+            float angle = MathF.Acos(Math.Clamp(cos, -1, 1));
+            _cones[y * TilesX + x] = (axis, angle, MathF.Cos(angle), MathF.Sin(angle));
         }
         return true;
     }
@@ -326,12 +397,15 @@ public sealed class LocalLightBuffer
         return MathF.Acos(Math.Clamp(cos, -1, 1));
     }
 
-    private bool Covers(Vector3 offset, float distance, float reach, int x, int y)
+    // The angle between the light's direction and the tile's axis is at most the tile's half angle plus the
+    // light's reach. Compare cosines: cos(between) >= cos(angle + reach) while angle + reach stays under pi.
+    private bool Covers(Vector3 direction, int at, int x, int y)
     {
-        if (reach >= MathF.PI || distance <= 0) return true;
-        var (axis, angle) = _cones[y * TilesX + x];
-        float between = MathF.Acos(Math.Clamp(Vector3.Dot(axis, offset / distance), -1, 1));
-        return between - angle <= reach + 2e-3f;
+        float reach = _reach[at];
+        if (reach >= MathF.PI) return true;
+        var (axis, angle, cos, sin) = _cones[y * TilesX + x];
+        if (angle + reach >= MathF.PI) return true;
+        return Vector3.Dot(axis, direction) >= cos * _reachCos[at] - sin * _reachSin[at];
     }
 
     private void Reserve(int texels)

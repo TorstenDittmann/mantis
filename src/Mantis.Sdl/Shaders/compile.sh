@@ -5,7 +5,8 @@ cd "$(dirname "$0")"
 web=../../Mantis.Web/wwwroot/lighting.js
 echo '// Generated from Mantis.Sdl/Shaders by compile.sh. Edit the GLSL sources.' >"$web"
 for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag post.vert post.frag \
-              mapped.vert mapped.frag cutout.vert cutout.frag custom.vert fog.vert fog.frag; do
+              mapped.vert mapped.frag cutout.vert cutout.frag custom.vert fog.vert fog.frag \
+              bloom.vert bloom.frag; do
     source=$shader
     define=
     case "$shader" in
@@ -13,18 +14,20 @@ for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag po
         mapped.*) source=lit.${shader#*.}; define=-DMAPPED ;;
         cutout.*) source=lit.${shader#*.}; define="-DMAPPED -DSHADOW" ;;
         custom.vert) source=lit.vert; define=-DCUSTOM ;;
+        bloom.vert) source=post.vert ;;
     esac
     glslangValidator -V $define "$source" -o "$shader.spv"
     spirv-val "$shader.spv"
     spirv-cross "$shader.spv" --msl --msl-decoration-binding --output "$shader.metal"
     sed -i -e 's/[[:space:]]*$//' -e '${/^$/d;}' "$shader.metal"
     case "$shader" in
-        scene.*|post.*|shadow.vert|mapped.*|cutout.*|custom.*) continue ;;
+        scene.*|post.vert|shadow.vert|mapped.*|cutout.*|custom.*|bloom.*) continue ;;
         lit.vert) name=litVertex ;;
         lit.frag) name=litFragment ;;
         shadow.frag) name=shadowFragment ;;
         fog.vert) name=fogVertex ;;
         fog.frag) name=fogFragment ;;
+        post.frag) name=postFragment ;;
     esac
     printf 'export const %s = `#version 300 es\n#define WEB\n' "$name" >>"$web"
     tail -n +2 "$source" >>"$web"
@@ -39,6 +42,10 @@ export const cutoutFragment = mappedFragment.replace("#define MAPPED", "#define 
 // Prepared surface functions follow this template. See docs/surface-shaders.md.
 export const customVertex = litVertex.replace("#define WEB", "#define WEB\n#define CUSTOM");
 export const customFragment = litFragment.replace("#define WEB", "#define WEB\n#define CUSTOM");
+// A surface function on a mesh with SurfaceMaps starts from the sampled maps.
+export const mappedCustomFragment = mappedFragment.replace("#define MAPPED", "#define MAPPED\n#define CUSTOM");
+// Prepared screen functions follow this template. See docs/screen-shaders.md.
+export const screenFragment = postFragment.replace("#define WEB", "#define WEB\n#define CUSTOM");
 JS
 # Check the template with an empty surface function on both targets.
 check=$(mktemp -d)
@@ -47,3 +54,11 @@ trap 'rm -rf "$check"' EXIT
 glslangValidator -V "$check/custom.frag" -o "$check/custom.spv" >/dev/null
 { echo '#version 300 es'; echo '#define WEB'; echo '#define CUSTOM'; tail -n +2 lit.frag; echo 'void surface(inout Surface s, SurfaceInput i) {}'; } >"$check/web.frag"
 glslangValidator "$check/web.frag" >/dev/null
+{ sed -n 1p lit.frag; echo '#define MAPPED'; echo '#define CUSTOM'; tail -n +2 lit.frag; echo 'void surface(inout Surface s, SurfaceInput i) {}'; } >"$check/mapped.frag"
+glslangValidator -V "$check/mapped.frag" -o "$check/mapped.spv" >/dev/null
+{ echo '#version 300 es'; echo '#define WEB'; echo '#define MAPPED'; echo '#define CUSTOM'; tail -n +2 lit.frag; echo 'void surface(inout Surface s, SurfaceInput i) {}'; } >"$check/web-mapped.frag"
+glslangValidator "$check/web-mapped.frag" >/dev/null
+{ sed -n 1p post.frag; echo '#define CUSTOM'; tail -n +2 post.frag; echo 'void screen(inout vec3 color, ScreenInput i) {}'; } >"$check/screen.frag"
+glslangValidator -V "$check/screen.frag" -o "$check/screen.spv" >/dev/null
+{ echo '#version 300 es'; echo '#define WEB'; echo '#define CUSTOM'; tail -n +2 post.frag; echo 'void screen(inout vec3 color, ScreenInput i) {}'; } >"$check/screen-web.frag"
+glslangValidator "$check/screen-web.frag" >/dev/null

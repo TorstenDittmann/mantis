@@ -148,6 +148,11 @@ public static class RenderGraph
             if (!scene.Lighting.HasValue) throw new ArgumentException("HDR requires Scene.Lighting.");
             key |= Post;
         }
+        if (scene.Bloom is { } bloom)
+        {
+            if (!hdr) throw new ArgumentException("Bloom requires Scene.HdrExposure.");
+            bloom.Validate();
+        }
         if (scene.PostTint is { } tint)
         {
             if (!(tint.X is >= 0 and <= 1 && tint.Y is >= 0 and <= 1 && tint.Z is >= 0 and <= 1))
@@ -167,8 +172,9 @@ public static class RenderGraph
                 if (!scene.Lighting.HasValue && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
                     throw new ArgumentException("A PBR world draw requires Scene.Lighting.");
                 material.Validate(scene.Texture, batch.Mesh.Maps != null);
-                if (batch.Mesh.Shading != null && batch.Mesh.Maps != null)
-                    throw new ArgumentException("A surface shader uses Material factors or a packed region, not SurfaceMaps.");
+                if (batch.Mesh is { Shading: { } shading, Maps: not null } && !shading.Shader.HasMappedVariant)
+                    throw new ArgumentException($"Surface '{shading.Shader.Name}' was prepared before surface " +
+                        "shaders could read SurfaceMaps. Run mantis prepare with the current SDK.");
             }
             if (batch.Instances.Length == 0 || batch.Mesh.Indices.Length == 0) continue;
             if (hdr && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 &&

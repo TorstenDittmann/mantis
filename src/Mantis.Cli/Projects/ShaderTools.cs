@@ -7,8 +7,51 @@ using System.Text.RegularExpressions;
 namespace Mantis.Cli;
 
 /// <summary>
-/// Optional offline compilers for project surface functions. glslangValidator checks the
-/// Vulkan and WebGL forms and emits SPIR-V. SPIRV-Cross translates the module to Metal.
+/// A kind of project function and the engine template it completes.
+/// </summary>
+internal sealed class ShaderKind
+{
+    private readonly Lazy<string> _template;
+    private readonly Lazy<IReadOnlySet<string>> _reserved;
+
+    private ShaderKind(string name, string resource, string array, string signature, Regex function)
+    {
+        Name = name;
+        Array = array;
+        Signature = signature;
+        Function = function;
+        _template = new(() =>
+        {
+            using var stream = typeof(ShaderTools).Assembly.GetManifestResourceStream(resource)
+                ?? throw new InvalidOperationException($"Missing {name} template.");
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            return reader.ReadToEnd().Replace("\r\n", "\n", StringComparison.Ordinal);
+        });
+        // Identifiers the template declares. A parameter macro with one of these names
+        // would silently rewrite engine code that follows in the WebGL program.
+        _reserved = new(() => new HashSet<string>(ShaderTools.Identifiers(_template.Value), StringComparer.Ordinal));
+    }
+
+    /// <summary>Lit material functions: void surface(inout Surface s, SurfaceInput i).</summary>
+    internal static ShaderKind Surface { get; } = new("surface", "surface-template.frag", "surfaceParameters",
+        "void surface(inout Surface s, SurfaceInput i)", ShaderTools.SurfaceFunction());
+    /// <summary>Post-process functions: void screen(inout vec3 color, ScreenInput i).</summary>
+    internal static ShaderKind Screen { get; } = new("screen", "screen-template.frag", "screenParameters",
+        "void screen(inout vec3 color, ScreenInput i)", ShaderTools.ScreenFunction());
+
+    internal string Name { get; }
+    internal string Array { get; }
+    internal string Signature { get; }
+    internal Regex Function { get; }
+    internal string Template => _template.Value;
+    /// <summary>Digest of the engine template. A template change recompiles every function of this kind.</summary>
+    internal string TemplateDigest => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(_template.Value)));
+    internal IReadOnlySet<string> ReservedNames => _reserved.Value;
+}
+
+/// <summary>
+/// Optional offline compilers for project surface and screen functions. glslangValidator checks
+/// the Vulkan and WebGL forms and emits SPIR-V. SPIRV-Cross translates the module to Metal.
 /// Only the prepared file crosses into the game.
 /// </summary>
 internal sealed partial class ShaderTools
@@ -16,13 +59,6 @@ internal sealed partial class ShaderTools
     internal const int MaxSourceBytes = 64 * 1024;
     private const string Setup = "Install glslang (glslangValidator) and SPIRV-Cross (spirv-cross), or set " +
         "MANTIS_GLSLANG and MANTIS_SPIRV_CROSS to absolute paths outside the game project.";
-    private static readonly Lazy<string> TemplateSource = new(() =>
-    {
-        using var stream = typeof(ShaderTools).Assembly.GetManifestResourceStream("surface-template.frag")
-            ?? throw new InvalidOperationException("Missing surface template.");
-        using var reader = new StreamReader(stream, Encoding.UTF8);
-        return reader.ReadToEnd().Replace("\r\n", "\n", StringComparison.Ordinal);
-    });
 
     private readonly string _glslang, _crossCompiler;
 
@@ -32,13 +68,13 @@ internal sealed partial class ShaderTools
     /// <summary>Both tool versions, recorded in the preparation report.</summary>
     internal string Version { get; }
 
-    /// <summary>Digest of the engine template. A template change recompiles every surface.</summary>
-    internal static string TemplateDigest => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(TemplateSource.Value)));
+    /// <summary>Digest of the surface template. A template change recompiles every surface.</summary>
+    internal static string TemplateDigest => ShaderKind.Surface.TemplateDigest;
 
-    // Identifiers the template declares. A parameter macro with one of these names
-    // would silently rewrite engine code that follows in the WebGL program.
-    internal static IReadOnlySet<string> ReservedNames { get; } = new HashSet<string>(
-        Identifier().Matches(Comment().Replace(TemplateSource.Value, " ")).Select(m => m.Value), StringComparer.Ordinal);
+    internal static IReadOnlySet<string> ReservedNames => ShaderKind.Surface.ReservedNames;
+
+    internal static IEnumerable<string> Identifiers(string template) =>
+        Identifier().Matches(Comment().Replace(template, " ")).Select(m => m.Value);
 
     internal static ShaderTools Resolve(CancellationToken token, string project)
     {
@@ -56,7 +92,9 @@ internal sealed partial class ShaderTools
     }
 
     /// <summary>Check the source text without starting a compiler.</summary>
-    internal static string ValidateSource(byte[] source, string path)
+    internal static string ValidateSource(byte[] source, string path) => ValidateSource(source, path, ShaderKind.Surface);
+
+    internal static string ValidateSource(byte[] source, string path, ShaderKind kind)
     {
         if (source.Length is 0 or > MaxSourceBytes)
             throw new InvalidDataException($"Art/{path} must be nonempty GLSL of at most 64 KiB.");
@@ -71,46 +109,73 @@ internal sealed partial class ShaderTools
         if (directive.Success)
             throw new InvalidDataException(
                 $"Art/{path} line {Line(text, directive.Index)}: remove '#{directive.Groups[1].Value}'. The engine template sets it.");
-        if (!SurfaceFunction().IsMatch(text))
-            throw new InvalidDataException(
-                $"Art/{path} must define 'void surface(inout Surface s, SurfaceInput i)'.");
+        if (!kind.Function.IsMatch(text))
+            throw new InvalidDataException($"Art/{path} must define '{kind.Signature}'.");
         return text.Replace("\r\n", "\n", StringComparison.Ordinal);
     }
 
     /// <summary>Text appended to the template: parameter macros, then the source at line 1 of file 1.</summary>
-    internal static string Body(string source, IReadOnlyList<string> parameters)
+    internal static string Body(string source, IReadOnlyList<string> parameters) => Body(source, parameters, ShaderKind.Surface);
+
+    internal static string Body(string source, IReadOnlyList<string> parameters, ShaderKind kind)
     {
         var text = new StringBuilder();
         for (int i = 0; i < parameters.Count; i++)
-            text.Append($"#define {parameters[i]} surfaceParameters[{i}]\n");
+            text.Append($"#define {parameters[i]} {kind.Array}[{i}]\n");
         return text.Append("#line 1 1\n").Append(source).Append(source.EndsWith('\n') ? "" : "\n").ToString();
     }
 
     /// <summary>Compile the SPIR-V and Metal forms and validate the WebGL form.</summary>
-    internal (byte[] Spirv, string Msl) Compile(string body, string path, CancellationToken token)
+    /// <summary>
+    /// Compile a surface function's SPIR-V and Metal forms and validate its WebGL form, once for
+    /// factor and packed materials and once for meshes with SurfaceMaps.
+    /// </summary>
+    internal (byte[] Spirv, string Msl, byte[] MappedSpirv, string MappedMsl) Compile(string body, string path,
+        CancellationToken token)
     {
         var folder = Directory.CreateTempSubdirectory("mantis-surface-");
         try
         {
-            string template = TemplateSource.Value;
-            int split = template.IndexOf('\n') + 1;
-            string native = template[..split] + "#define CUSTOM\n" + template[split..] + "\n" + body;
-            string web = "#version 300 es\n#define WEB\n#define CUSTOM\n" + template[split..] + "\n" + body;
-            File.WriteAllText(Path.Combine(folder.FullName, "native.frag"), native);
-            File.WriteAllText(Path.Combine(folder.FullName, "web.frag"), web);
-
-            Check("Vulkan", Run(_glslang, ["-V", "native.frag", "-o", "surface.spv"], folder.FullName, token, 60));
-            Check("WebGL 2", Run(_glslang, ["web.frag"], folder.FullName, token, 60));
-            var (code, _, errors) = Run(_crossCompiler,
-                ["surface.spv", "--msl", "--msl-decoration-binding", "--output", "surface.metal"], folder.FullName, token, 60);
-            if (code != 0) throw new InvalidDataException($"SPIRV-Cross could not translate Art/{path} to Metal. {Trim(errors)}");
-            var spirv = new FileInfo(Path.Combine(folder.FullName, "surface.spv"));
-            var metal = new FileInfo(Path.Combine(folder.FullName, "surface.metal"));
-            if (!spirv.Exists || !metal.Exists || spirv.Length > 2 * 1024 * 1024 || metal.Length > 2 * 1024 * 1024)
-                throw new InvalidDataException($"Expected compiled surface outputs of at most 2 MiB for Art/{path}.");
-            return (File.ReadAllBytes(spirv.FullName), File.ReadAllText(metal.FullName).TrimEnd() + "\n");
+            var (spirv, msl) = Variant(folder.FullName, ShaderKind.Surface, "", "", body, path, token);
+            var (mappedSpirv, mappedMsl) = Variant(folder.FullName, ShaderKind.Surface, "#define MAPPED\n",
+                " with surface maps", body, path, token);
+            return (spirv, msl, mappedSpirv, mappedMsl);
         }
         finally { folder.Delete(true); }
+    }
+
+    /// <summary>Compile the SPIR-V and Metal forms of a function of another kind and validate its WebGL form.</summary>
+    internal (byte[] Spirv, string Msl) Compile(string body, string path, ShaderKind kind, CancellationToken token)
+    {
+        var folder = Directory.CreateTempSubdirectory($"mantis-{kind.Name}-");
+        try { return Variant(folder.FullName, kind, "", "", body, path, token); }
+        finally { folder.Delete(true); }
+    }
+
+    private (byte[] Spirv, string Msl) Variant(string folder, ShaderKind kind, string defines, string label,
+        string body, string path, CancellationToken token)
+    {
+        {
+            string template = kind.Template;
+            int split = template.IndexOf('\n') + 1;
+            string native = template[..split] + defines + "#define CUSTOM\n" + template[split..] + "\n" + body;
+            string web = "#version 300 es\n#define WEB\n" + defines + "#define CUSTOM\n" + template[split..] + "\n" + body;
+            File.WriteAllText(Path.Combine(folder, "native.frag"), native);
+            File.WriteAllText(Path.Combine(folder, "web.frag"), web);
+            File.Delete(Path.Combine(folder, "surface.spv"));
+            File.Delete(Path.Combine(folder, "surface.metal"));
+
+            Check("Vulkan" + label, Run(_glslang, ["-V", "native.frag", "-o", "surface.spv"], folder, token, 60));
+            Check("WebGL 2" + label, Run(_glslang, ["web.frag"], folder, token, 60));
+            var (code, _, errors) = Run(_crossCompiler,
+                ["surface.spv", "--msl", "--msl-decoration-binding", "--output", "surface.metal"], folder, token, 60);
+            if (code != 0) throw new InvalidDataException($"SPIRV-Cross could not translate Art/{path} to Metal{label}. {Trim(errors)}");
+            var spirv = new FileInfo(Path.Combine(folder, "surface.spv"));
+            var metal = new FileInfo(Path.Combine(folder, "surface.metal"));
+            if (!spirv.Exists || !metal.Exists || spirv.Length > 2 * 1024 * 1024 || metal.Length > 2 * 1024 * 1024)
+                throw new InvalidDataException($"Expected compiled {kind.Name} outputs of at most 2 MiB for Art/{path}.");
+            return (File.ReadAllBytes(spirv.FullName), File.ReadAllText(metal.FullName).TrimEnd() + "\n");
+        }
 
         void Check(string target, (int Code, string Output, string Errors) result)
         {
@@ -192,5 +257,7 @@ internal sealed partial class ShaderTools
     [GeneratedRegex(@"^[ \t]*#[ \t]*(version|extension|include|line|pragma)\b", RegexOptions.Multiline)]
     private static partial Regex Directive();
     [GeneratedRegex(@"\bvoid\s+surface\s*\(\s*inout\s+Surface\s+\w+\s*,\s*(in\s+)?SurfaceInput\s+\w+\s*\)")]
-    private static partial Regex SurfaceFunction();
+    internal static partial Regex SurfaceFunction();
+    [GeneratedRegex(@"\bvoid\s+screen\s*\(\s*inout\s+vec3\s+\w+\s*,\s*(in\s+)?ScreenInput\s+\w+\s*\)")]
+    internal static partial Regex ScreenFunction();
 }

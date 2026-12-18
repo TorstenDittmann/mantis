@@ -25,6 +25,8 @@ scene.Views.Add(CameraView.Look(feed, new CameraPose(cctvEye, cctvTarget, .9f))
 
 `RenderTexture.Image` is an `Atlas` that stands for the GPU image. Pass it to any `TextureMap`, normally the `Emissive` or `BaseColor` slot. Those slots decode sRGB, which matches the stored display colors. The usual sampler settings apply. A mip filter samples the single level. CPU tools and headless runs see opaque black pixels of the right size.
 
+To recolor a feed, for example grey with a green tint, give the monitor a [surface shader](surface-shaders.md#read-surface-maps) as well. The function receives the sampled feed in `s.emissive` or `s.baseColor`.
+
 ## How a view draws
 
 - A `CameraView` draws the scene's own batches, lighting, local lights, environment and shadow maps with its own camera. The shadow maps are rendered once per frame and shared.
@@ -50,8 +52,11 @@ scene.Views.Add(view with { Lens = new Lens(4, .5f, .3f) }); // CCTV look on one
 | `PixelSize` | 0 to 64 | Shows one source pixel per square block, counted from the top left. 0 and 1 disable it. |
 | `Scanlines` | 0 to 1 | Darkens every other row of blocks by this fraction. |
 | `Vignette` | 0 to 1 | Darkens toward the corners. The corners lose this fraction. |
+| `Rows` | 0 to 4320 | Number of block rows across the output height, such as 360. Replaces `PixelSize`, and the block size can be fractional. See [rows](screen-shaders.md#size-pixels-by-rows). |
+| `Screen` | effect or null | A [project screen function](screen-shaders.md) that runs after the built-in effects. |
+| `Time` | finite | Seconds passed to the screen function. |
 
-The lens runs in the post-processing pass after HDR tone mapping and the tint, in display space. Setting `scene.Lens` enables that pass even without a tint or HDR. The HUD is drawn afterwards and keeps its pixels.
+The lens runs in the post-processing pass after HDR tone mapping and the tint, in display space. Setting `scene.Lens` enables that pass even without a tint or HDR. The HUD is drawn afterwards and keeps its pixels. For colour grading, dither, fringing, grain or any other per-pixel effect, write a [screen function](screen-shaders.md).
 
 ## Diagnose and verify
 

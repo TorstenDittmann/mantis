@@ -77,7 +77,9 @@ VARY(14) flat out vec4 mapRegion;
 void main() {
     vec3 p = (model * vec4(position, 1.)).xyz;
 #ifdef MAPPED
-    albedo = color * tint;
+    // Flag 32: a surface shader reads the instance color as a parameter, so it does not tint.
+    bool shaded = (int(pbrRegion.w) & 32) != 0;
+    albedo = shaded ? color : color * tint;
     coord = vec4(uv, uv1);
     baseFactor = pbrBase;
     mapRegion = pbrRegion;
@@ -130,6 +132,8 @@ void main() {
     sun = sunExposure;
 #ifdef CUSTOM
     pointSource = tint;
+#elif defined(MAPPED)
+    pointSource = shaded ? tint : flash;
 #else
     pointSource = flash;
 #endif

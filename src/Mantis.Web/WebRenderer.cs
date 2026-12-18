@@ -47,6 +47,13 @@ internal sealed partial class WebRenderer
     private int _nextSurface;
     private int[] _surfaceDraws = [];
     private Vector4[] _surfaceParameters = [];
+    // Per screen pass, the main lens first and then each view: a screen program ID or -1, Lens.Time,
+    // two unused floats, then eight parameter vec4 values. Matches screenSlot in webgl.js.
+    private const int ScreenStride = 4 + 4 * ScreenShader.ParameterLimit;
+    private readonly float[] _screens = new float[(CameraView.Limit + 1) * ScreenStride];
+    private readonly Dictionary<ScreenShader, (int Id, long Frame)> _screenIds = [];
+    private readonly List<ScreenShader> _staleScreens = [];
+    private int _nextScreen;
     private Atlas? _texture;
     private EnvironmentMap? _environment;
     private static bool _profiling;
@@ -55,6 +62,16 @@ internal sealed partial class WebRenderer
     // on the same performance clock as the simulation and WebGL passes.
     [JSExport]
     public static void EnableProfiling() => _profiling = true;
+
+    /// <summary>Canvas drawing buffer size in pixels. Hosts resize the canvas before drawing.</summary>
+    public int OutputWidth => CanvasWidth();
+    public int OutputHeight => CanvasHeight();
+
+    [JSImport("canvasWidth", "renderer")]
+    private static partial int CanvasWidth();
+
+    [JSImport("canvasHeight", "renderer")]
+    private static partial int CanvasHeight();
 
     [JSImport("beginSubmission", "renderer")]
     private static partial void BeginSubmission();
@@ -184,8 +201,21 @@ internal sealed partial class WebRenderer
                     _surfaceIds[shading.Shader] = (program.Id, _frame);
                     surfaces[draw] = program.Id;
                     shading.Values.CopyTo(_surfaceParameters.AsSpan(draw * SurfaceShader.ParameterLimit));
-                    materials[draw] = material.Uniforms;
-                    surface = SurfaceShader.ShaderId;
+                    if (mesh.Maps is { } shadedMaps)
+                    {
+                        // The function starts from the sampled maps. Shadows use the cutout program.
+                        int length = scene.Batches.Count * MapStride;
+                        if (_mapBindings.Length < length) _mapBindings = new int[length];
+                        maps = _mapBindings;
+                        BindMaps(draw * MapStride, mesh.Uv1!, shadedMaps);
+                        materials[draw] = shadedMaps.Uniforms(material, shaded: true);
+                        surface = SurfaceShader.MappedShaderId;
+                    }
+                    else
+                    {
+                        materials[draw] = material.Uniforms;
+                        surface = SurfaceShader.ShaderId;
+                    }
                 }
                 else if (mesh.Maps is { } textures)
                 {
@@ -218,6 +248,16 @@ internal sealed partial class WebRenderer
             _surfaceIds.Remove(shader);
         }
         _staleSurfaces.Clear();
+        bool screens = PackScreen(0, scene.Lens);
+        for (int i = 0; i < scene.Views.Count; i++) screens |= PackScreen(i + 1, scene.Views[i].Lens);
+        foreach (var (shader, entry) in _screenIds)
+            if (_frame - entry.Frame > EvictionFrames) _staleScreens.Add(shader);
+        foreach (var shader in _staleScreens)
+        {
+            RetireScreenShader(_screenIds[shader].Id);
+            _screenIds.Remove(shader);
+        }
+        _staleScreens.Clear();
 
         var verticesToRetire = _vertices.Retired;
         var indicesToRetire = _indices.Retired;
@@ -247,8 +287,11 @@ internal sealed partial class WebRenderer
         var tint = scene.PostTint ?? Vector3.One;
         var lens = (scene.Lens ?? new()).Uniforms;
         float exposure = scene.HdrExposure is { } stops ? MathF.Pow(2, stops) : 0;
+        var bloom = scene.Bloom.GetValueOrDefault().Uniforms;
         fixed (float* texels = _localLights.Texels)
             SetLocalLights((int)texels, _localLights.TextureRows);
+        SetLocalLightStats(_localLights.Lights, _localLights.VisibleLights, _localLights.Assignments,
+            _localLights.PeakClusterLights, _localLights.Overflow, _localLights.BuildMs);
         fixed (int* draws = _draws)
         fixed (PbrUniforms* pbr = materials)
         fixed (int* bindings = maps)
@@ -261,6 +304,7 @@ internal sealed partial class WebRenderer
         fixed (float* mainTexels = _localLights.Texels)
         fixed (float* cascades = _cascades.Data)
         fixed (float* atmosphere = _atmosphere.Data)
+        fixed (float* screenData = _screens)
             Submit((int)&vp, (int)&clear, (int)draws, count, scene.Lighting.HasValue ? (int)&lighting : 0,
                 plan.PackedStages, plan.Has(FrameStage.PostProcess) ? (int)&tint : 0, (int)pbr, exposure,
                 scene.LocalLights.Length == 0 && environment is null && !refraction ? 0 : (int)local,
@@ -268,7 +312,8 @@ internal sealed partial class WebRenderer
                 // Refraction projects with the camera matrices that follow the cascades.
                 _cascades.Count == 0 && !refraction ? 0 : (int)cascades, _cascades.Count, _cascades.Resolution,
                 _localLights.ShadowsDropped, (int)&lens, (int)views, scene.Views.Count, (int)viewLights, (int)mainTexels,
-                _localLights.TextureRows, refraction ? 1 : 0, _atmosphere.Active ? (int)atmosphere : 0);
+                _localLights.TextureRows, refraction ? 1 : 0, _atmosphere.Active ? (int)atmosphere : 0, scene.Bloom.HasValue ? (int)&bloom : 0,
+                screens ? (int)screenData : 0);
 
         _feeds.EndFrame();
         _vertices.EndFrame();
@@ -339,6 +384,27 @@ internal sealed partial class WebRenderer
     {
         if (_feeds.NeedsUpload(texture, out int id)) SetRenderTexture(id, texture.Width, texture.Height);
         return id;
+    }
+
+    // Returns whether this pass runs a project screen function.
+    private bool PackScreen(int slot, Lens? lens)
+    {
+        var data = _screens.AsSpan(slot * ScreenStride, ScreenStride);
+        if (lens?.Screen is not { } effect)
+        {
+            data[0] = -1;
+            return false;
+        }
+        if (!_screenIds.TryGetValue(effect.Shader, out var program))
+        {
+            program.Id = _nextScreen++;
+            SetScreenShader(program.Id, effect.Shader.Glsl, effect.Shader.Name);
+        }
+        _screenIds[effect.Shader] = (program.Id, _frame);
+        data[0] = program.Id;
+        data[1] = lens.Value.Time;
+        effect.Values.CopyTo(MemoryMarshal.Cast<float, Vector4>(data[4..]));
+        return true;
     }
 
     private void PackViews(Scene scene)
@@ -449,6 +515,10 @@ internal sealed partial class WebRenderer
     [JSImport("setLocalLights", "renderer")]
     private static partial void SetLocalLights(int texels, int rows);
 
+    [JSImport("setLocalLightStats", "renderer")]
+    private static partial void SetLocalLightStats(int count, int visible, int assignments, int peak, int overflow,
+        double buildMs);
+
     [JSImport("setEnvironment", "renderer")]
     private static partial void SetEnvironment(int pixels, int width, int height);
 
@@ -488,6 +558,12 @@ internal sealed partial class WebRenderer
     [JSImport("retireSurfaceShader", "renderer")]
     private static partial void RetireSurfaceShader(int id);
 
+    [JSImport("setScreenShader", "renderer")]
+    private static partial void SetScreenShader(int id, string source, string name);
+
+    [JSImport("retireScreenShader", "renderer")]
+    private static partial void RetireScreenShader(int id);
+
     [JSImport("setRenderTexture", "renderer")]
     private static partial void SetRenderTexture(int id, int width, int height);
 
@@ -503,5 +579,5 @@ internal sealed partial class WebRenderer
         int lighting, int stages, int tint, int materials, float exposure, int local, int tiles, int localShadowFaces,
         int mapBindings, int surfaces, int surfaceParameters, int cascades, int cascadeCount, int cascadeResolution,
         int localShadowsDropped, int lens, int views, int viewCount, int viewLights, int mainTexels, int mainRows,
-int refraction, int atmosphere);
+        int refraction, int atmosphere, int bloom, int screens);
 }
