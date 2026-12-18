@@ -63,6 +63,8 @@ jobs:
         run: python -B tests/hdr-smoke.py
       - name: Compare point and spot shadow coverage and local lighting across Vulkan and WebGL
         run: python -B tests/local-lights-smoke.py
+      - name: Compare cascaded sun shadows, shimmer, contact shadows and shadow budgets across Vulkan and WebGL
+        run: python -B tests/cascades-smoke.py
       - name: Check image-based lighting across polished, rough and matte surfaces
         run: python -B tests/environment-smoke.py
       - name: Compare independent samplers, UV channels, alpha coverage and image retirement
