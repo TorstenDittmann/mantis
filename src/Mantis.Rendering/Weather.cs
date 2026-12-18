@@ -1,0 +1,140 @@
+using System.Numerics;
+
+namespace Mantis.Rendering;
+
+/// <summary>
+/// Rain, snow, wet surfaces, puddles, snow cover and lightning for a lit scene. Assign to
+/// <see cref="Scene.Weather"/>, usually from <see cref="WeatherTimeline.Render"/> for the current tick.
+/// Surface terms change physical materials (PBR, surface maps and surface shaders). Falling rain and
+/// snow draw in the atmosphere stage and need <see cref="Scene.Atmosphere"/>. See docs/weather.md.
+/// </summary>
+public sealed record Weather
+{
+    public const int MaxShelters = 8;
+
+    /// <summary>Falling rain in [0, 1]. Drives streaks, haze and ripples in puddles.</summary>
+    public float Rain { get; init; }
+    /// <summary>Falling snow in [0, 1]. Drives flakes and haze.</summary>
+    public float Snow { get; init; }
+    /// <summary>Surface water in open air in [0, 1]: darker porous bases and smoother, glossier surfaces.</summary>
+    public float Wetness { get; init; }
+    /// <summary>Standing water in open air in [0, 1]. Puddles cover flat ground and grow with the level.</summary>
+    public float Puddles { get; init; }
+    /// <summary>Snow lying on upward faces in open air in [0, 1].</summary>
+    public float SnowCover { get; init; }
+    /// <summary>Surface water under a shelter in [0, 1]. Wind blows some rain under cover.</summary>
+    public float ShelteredWetness { get; init; }
+    /// <summary>Snow lying on upward faces under a shelter in [0, 1].</summary>
+    public float ShelteredSnow { get; init; }
+    /// <summary>Horizontal wind in world units per second on X and Z. Precipitation slants with it.</summary>
+    public Vector2 Wind { get; init; }
+    /// <summary>Linear lightning flash added to every physical surface and to falling rain. Zero for none.</summary>
+    public float Lightning { get; init; }
+    /// <summary>Linear color of the lightning flash.</summary>
+    public Vector3 LightningColor { get; init; } = new(.75f, .82f, 1);
+    /// <summary>Width in world units of the puddle pattern's largest cells.</summary>
+    public float PuddleSize { get; init; } = 2.5f;
+    /// <summary>
+    /// Boxes that keep precipitation off the space below them, such as roofs and arches. A point is
+    /// sheltered when the slanted path rain takes to reach it passes through a box's footprint above it.
+    /// </summary>
+    public WeatherShelter[] Shelters { get; init; } = [];
+
+    /// <summary>Speed of falling rain and snow, in world units per second, which sets their slant in wind.</summary>
+    public float FallSpeed => Rain + Snow <= 0 ? RainSpeed : (RainSpeed * Rain + SnowSpeed * Snow) / (Rain + Snow);
+    public const float RainSpeed = 9, SnowSpeed = 1.4f;
+
+    /// <summary>
+    /// How sheltered a point is, from 0 in open air to 1 under cover, with the soft edge the shaders use.
+    /// Gameplay can use it to decide whether a character stays dry.
+    /// </summary>
+    public float Cover(Vector3 point)
+    {
+        float cover = 0, fall = FallSpeed;
+        foreach (var shelter in Shelters) cover = MathF.Max(cover, shelter.Cover(point, Wind / fall));
+        return cover;
+    }
+
+    internal void Validate()
+    {
+        static bool Unit(float v) => v is >= 0 and <= 1;
+        if (!Unit(Rain) || !Unit(Snow) || !Unit(Wetness) || !Unit(Puddles) || !Unit(SnowCover) ||
+            !Unit(ShelteredWetness) || !Unit(ShelteredSnow))
+            throw new ArgumentOutOfRangeException(nameof(Rain), "Expected rain, snow, wetness, puddles and snow cover in [0, 1].");
+        if (!float.IsFinite(Wind.X) || !float.IsFinite(Wind.Y) || Wind.Length() > 100)
+            throw new ArgumentOutOfRangeException(nameof(Wind), "Expected a finite wind up to 100 units per second.");
+        if (!(Lightning is >= 0 and <= 1000))
+            throw new ArgumentOutOfRangeException(nameof(Lightning), "Expected a lightning flash in [0, 1000].");
+        var c = LightningColor;
+        if (!float.IsFinite(c.X) || !float.IsFinite(c.Y) || !float.IsFinite(c.Z) || c.X < 0 || c.Y < 0 || c.Z < 0)
+            throw new ArgumentOutOfRangeException(nameof(LightningColor), "Expected a finite nonnegative color.");
+        if (!(PuddleSize is > 0 and <= 10000))
+            throw new ArgumentOutOfRangeException(nameof(PuddleSize), "Expected a positive puddle size.");
+        ArgumentNullException.ThrowIfNull(Shelters);
+        if (Shelters.Length > MaxShelters)
+            throw new ArgumentException($"Weather accepts at most {MaxShelters} shelters.", nameof(Shelters));
+        foreach (var s in Shelters)
+            if (!float.IsFinite(s.Min.X + s.Min.Y + s.Min.Z + s.Max.X + s.Max.Y + s.Max.Z) ||
+                s.Max.X <= s.Min.X || s.Max.Y < s.Min.Y || s.Max.Z <= s.Min.Z)
+                throw new ArgumentException("Expected finite shelters with positive width and depth.", nameof(Shelters));
+    }
+}
+
+/// <summary>An axis-aligned box that keeps rain and snow off what lies below it.</summary>
+public readonly record struct WeatherShelter(Vector3 Min, Vector3 Max)
+{
+    /// <summary>Soft edge in world units at the footprint, widening with the height above the point.</summary>
+    public const float Edge = .08f, Spread = .03f;
+
+    /// <summary>Cover in [0, 1]. Slant is the horizontal travel of a drop per unit it falls.</summary>
+    public float Cover(Vector3 point, Vector2 slant)
+    {
+        float h = Min.Y - point.Y;
+        if (h < 0) return 0;
+        // Follow the drop back up to the underside of the box.
+        float x = point.X - slant.X * h, z = point.Z - slant.Y * h;
+        float inside = MathF.Min(MathF.Min(x - Min.X, Max.X - x), MathF.Min(z - Min.Z, Max.Z - z));
+        float edge = Edge + Spread * h;
+        return SmoothStep(-edge, edge, inside);
+    }
+
+    internal static float SmoothStep(float a, float b, float x)
+    {
+        float t = Math.Clamp((x - a) / (b - a), 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+}
+
+/// <summary>
+/// Shared native and browser uniform data for weather, std140 like the lit and fog shaders: surface
+/// terms in open air and rain, sheltered terms with the flash and shelter count, wind with snow and
+/// the puddle size, the flash color with the fall speed, then two vectors per shelter.
+/// </summary>
+public sealed class WeatherBuffer
+{
+    public const int Vectors = 4 + 2 * Weather.MaxShelters;
+    public const int Floats = 4 * Vectors;
+    public float[] Data { get; } = new float[Floats];
+    /// <summary>True when the last update found Scene.Weather on a lit scene.</summary>
+    public bool Active { get; private set; }
+
+    public void Update(Scene scene)
+    {
+        Array.Clear(Data);
+        Active = false;
+        if (scene.Weather is not { } w || scene.Lighting is null) return;
+        Active = true;
+        Write(0, new(w.Wetness, w.Puddles, w.SnowCover, w.Rain));
+        Write(4, new(w.ShelteredWetness, w.ShelteredSnow, w.Lightning, w.Shelters.Length));
+        Write(8, new(w.Wind.X, w.Wind.Y, w.Snow, w.PuddleSize));
+        Write(12, new(w.LightningColor, w.FallSpeed));
+        for (int i = 0; i < w.Shelters.Length; i++)
+        {
+            Write(16 + 8 * i, new(w.Shelters[i].Min, 0));
+            Write(20 + 8 * i, new(w.Shelters[i].Max, 0));
+        }
+    }
+
+    private void Write(int offset, Vector4 v) =>
+        (Data[offset], Data[offset + 1], Data[offset + 2], Data[offset + 3]) = (v.X, v.Y, v.Z, v.W);
+}

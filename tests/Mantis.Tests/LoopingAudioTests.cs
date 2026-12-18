@@ -256,13 +256,13 @@ public sealed class LoopingAudioTests
         public AudioPlayer Player() => new((slot, samples, loop, mix) =>
         {
             if (Dropped) return false;
-            Log.Add($"start {slot} {(loop ? "loop" : "once")} {mix.Left:F3} {mix.Right:F3} {mix.Pitch:F3}");
+            Log.Add(FormattableString.Invariant($"start {slot} {(loop ? "loop" : "once")} {mix.Left:F3} {mix.Right:F3} {mix.Pitch:F3}"));
             _playing.Add(slot);
             return true;
         }, (slot, mix) =>
         {
             if (Dropped || !_playing.Contains(slot)) return false;
-            Log.Add($"update {slot} {mix.Left:F3} {mix.Right:F3} {mix.Pitch:F3}");
+            Log.Add(FormattableString.Invariant($"update {slot} {mix.Left:F3} {mix.Right:F3} {mix.Pitch:F3}"));
             return true;
         }, slot =>
         {

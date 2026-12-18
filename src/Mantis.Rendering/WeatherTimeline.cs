@@ -1,0 +1,286 @@
+using System.Numerics;
+
+namespace Mantis.Rendering;
+
+/// <summary>
+/// Conditions from a tick on: falling rain and snow in [0, 1], thunderstorm strength in [0, 1], mean
+/// wind in units per second, gust strength in [0, 1], air temperature in degrees Celsius and the share
+/// of direct sun that reaches the ground for drying and melting. A timeline blends linearly from one
+/// key to the next, so a key a minute after another makes a one-minute transition.
+/// </summary>
+public readonly record struct WeatherKey(int Tick)
+{
+    public float Rain { get; init; }
+    public float Snow { get; init; }
+    public float Storm { get; init; }
+    public Vector2 Wind { get; init; }
+    public float Gusts { get; init; }
+    public float Temperature { get; init; } = 12;
+    public float Sun { get; init; } = 1;
+}
+
+/// <summary>Conditions at one tick after blending keys and adding the seeded gusts.</summary>
+public readonly record struct WeatherConditions(float Rain, float Snow, float Storm, Vector2 Wind, float Temperature,
+    float Sun);
+
+/// <summary>
+/// Water and snow on surfaces at one tick, each in [0, 1]: open-air wetness, puddles and snow, and the
+/// wetness and snow under a shelter, which only wind-driven precipitation reaches.
+/// </summary>
+public readonly record struct WeatherSurfaces(float Wetness, float Puddles, float Snow, float ShelteredWetness,
+    float ShelteredSnow);
+
+public enum WeatherEventKind { Lightning, Thunder }
+
+/// <summary>
+/// A lightning strike or the arrival of its thunder. Strike numbers the strike, and its thunder carries
+/// the same number. Direction is the unit vector from the listener toward the strike, Distance is in
+/// world units (taken as meters) and Strength in (0, 1] falls with distance.
+/// </summary>
+public readonly record struct WeatherEvent(int Tick, WeatherEventKind Kind, long Strike, Vector3 Direction,
+    float Distance, float Strength);
+
+/// <summary>
+/// How quickly surfaces respond, in seconds of steady full-strength weather: wetting in rain, drying in
+/// full sun at 12 degrees, puddles filling on soaked ground and draining, snow settling and melting at
+/// 5 degrees. Shelter is the share of rain or snow a 10 unit/s wind drives under cover.
+/// </summary>
+public sealed record WeatherRates
+{
+    public float WetSeconds { get; init; } = 20;
+    public float DrySeconds { get; init; } = 240;
+    public float PuddleSeconds { get; init; } = 90;
+    public float DrainSeconds { get; init; } = 900;
+    public float SnowSeconds { get; init; } = 150;
+    public float MeltSeconds { get; init; } = 300;
+    public float Shelter { get; init; } = .3f;
+
+    internal void Validate()
+    {
+        foreach (var s in new[] { WetSeconds, DrySeconds, PuddleSeconds, DrainSeconds, SnowSeconds, MeltSeconds })
+            if (!(s is > 0 and <= 1e7f))
+                throw new ArgumentOutOfRangeException(nameof(WetSeconds), "Expected rates in (0, 1e7] seconds.");
+        if (!(Shelter is >= 0 and <= 1))
+            throw new ArgumentOutOfRangeException(nameof(Shelter), "Expected a shelter share in [0, 1].");
+    }
+}
+
+/// <summary>
+/// A seeded, seekable weather schedule for a fixed 60 Hz simulation. Conditions, gusts and lightning
+/// are pure functions of the seed and tick. Surface water and snow integrate tick by tick from tick
+/// zero, with cached checkpoints, so a seek and an uninterrupted run report the same state. Gameplay
+/// reads it in Tick, plays thunder on its event tick and passes <see cref="Render"/> to the scene.
+/// </summary>
+public sealed class WeatherTimeline
+{
+    public const int TicksPerSecond = 60;
+    /// <summary>Lightning is drawn once per window of this many ticks.</summary>
+    public const int StrikeWindow = 60;
+    /// <summary>Speed of sound in world units per second, which delays thunder after its flash.</summary>
+    public const float SoundSpeed = 343;
+    public const float NearestStrike = 300, FarthestStrike = 5000;
+    /// <summary>Most strikes per second in a full thunderstorm.</summary>
+    public const float StrikeRate = .15f;
+    /// <summary>Ticks that a flash flickers after its strike.</summary>
+    public const int FlashTicks = 24;
+    private const int Checkpoint = 600;
+    private static readonly int ThunderTicks = (int)MathF.Ceiling(FarthestStrike / SoundSpeed * TicksPerSecond);
+    private const float Dt = 1f / TicksPerSecond;
+
+    private readonly WeatherKey[] _keys;
+    private readonly List<WeatherSurfaces> _checkpoints = [default];
+    private readonly uint _seed;
+
+    public WeatherTimeline(int seed, WeatherRates? rates, params WeatherKey[] keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        if (keys.Length == 0) throw new ArgumentException("Expected at least one weather key.", nameof(keys));
+        for (int i = 0; i < keys.Length; i++)
+        {
+            var k = keys[i];
+            if (k.Tick < 0 || i > 0 && k.Tick <= keys[i - 1].Tick)
+                throw new ArgumentException("Expected keys at nonnegative, increasing ticks.", nameof(keys));
+            if (!(k.Rain is >= 0 and <= 1) || !(k.Snow is >= 0 and <= 1) || !(k.Storm is >= 0 and <= 1) ||
+                !(k.Gusts is >= 0 and <= 1) || !(k.Sun is >= 0 and <= 1))
+                throw new ArgumentOutOfRangeException(nameof(keys), "Expected rain, snow, storm, gusts and sun in [0, 1].");
+            if (!float.IsFinite(k.Wind.X) || !float.IsFinite(k.Wind.Y) || k.Wind.Length() > 60 ||
+                !(k.Temperature is >= -60 and <= 60))
+                throw new ArgumentOutOfRangeException(nameof(keys), "Expected wind up to 60 and a temperature in [-60, 60].");
+        }
+        Rates = rates ?? new WeatherRates();
+        Rates.Validate();
+        _keys = keys.ToArray();
+        _seed = (uint)seed;
+        Seed = seed;
+    }
+
+    public WeatherTimeline(int seed, params WeatherKey[] keys) : this(seed, null, keys) { }
+
+    public int Seed { get; }
+    public WeatherRates Rates { get; }
+    public ReadOnlySpan<WeatherKey> Keys => _keys;
+
+    /// <summary>Blended conditions with the seeded gust on top of the mean wind.</summary>
+    public WeatherConditions Conditions(int tick)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(tick);
+        var (a, b, t) = Span(tick);
+        var wind = Vector2.Lerp(a.Wind, b.Wind, t);
+        float gusts = Lerp(a.Gusts, b.Gusts, t);
+        // Smooth value noise over two-second cells, from calm (0.5x) to strong gusts (1.5x).
+        float g = tick / (2f * TicksPerSecond);
+        int cell = (int)MathF.Floor(g);
+        float f = g - cell;
+        f = f * f * (3 - 2 * f);
+        float n = Lerp(Hash(0x67u, (uint)cell), Hash(0x67u, (uint)(cell + 1)), f);
+        wind *= 1 + gusts * (n - .5f);
+        return new(Lerp(a.Rain, b.Rain, t), Lerp(a.Snow, b.Snow, t), Lerp(a.Storm, b.Storm, t), wind,
+            Lerp(a.Temperature, b.Temperature, t), Lerp(a.Sun, b.Sun, t));
+    }
+
+    /// <summary>Surface water and snow after the given tick's step.</summary>
+    public WeatherSurfaces Surfaces(int tick)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(tick);
+        int index = Math.Min(tick / Checkpoint, _checkpoints.Count - 1);
+        var state = _checkpoints[index];
+        for (int t = index * Checkpoint; t < tick; t++)
+        {
+            state = Step(state, Conditions(t));
+            if ((t + 1) % Checkpoint == 0 && (t + 1) / Checkpoint == _checkpoints.Count) _checkpoints.Add(state);
+        }
+        return state;
+    }
+
+    /// <summary>One fixed step of the surface model under the given conditions.</summary>
+    public WeatherSurfaces Step(WeatherSurfaces s, WeatherConditions c)
+    {
+        var r = Rates;
+        float wind = c.Wind.Length();
+        float warm = MathF.Max(c.Temperature, 0);
+        // Evaporation grows with sun, wind and warmth. Cold air dries slowly. Falling rain stops it.
+        float evaporation = (.25f + .75f * c.Sun) * (1 + .05f * wind) * (c.Temperature > 0 ? 1 + .03f * warm : .4f)
+            / r.DrySeconds * (1 - c.Rain);
+        float shade = .25f * (1 + .05f * wind) * (c.Temperature > 0 ? 1 + .03f * warm : .4f) / r.DrySeconds * (1 - c.Rain);
+        float driven = r.Shelter * MathF.Min(wind / 10, 1);
+        // Snow settles below 1 degree and melts above 0. Sun and rain speed melting in open air.
+        float settle = c.Temperature < 1 ? c.Snow / r.SnowSeconds : 0;
+        float melt = c.Temperature > 0 ? (.2f * warm + .6f * c.Sun + 1.5f * c.Rain) / r.MeltSeconds : 0;
+        float coveredMelt = c.Temperature > 0 ? .2f * warm / r.MeltSeconds : 0;
+
+        float snow = Clamp(s.Snow + Dt * (settle - melt * (s.Snow > 0 ? 1 : 0)));
+        float meltWater = s.Snow > 0 ? MathF.Min(melt * Dt, s.Snow) : 0;
+        float wetness = Clamp(s.Wetness + Dt * c.Rain * (1 - s.Wetness) / r.WetSeconds + 4 * meltWater * (1 - s.Wetness)
+            - Dt * evaporation * s.Wetness);
+        float soaked = Smooth(.7f, 1, wetness);
+        float puddles = Clamp(s.Puddles + Dt * c.Rain * soaked / r.PuddleSeconds + 2 * meltWater
+            - Dt * (.25f + .75f * c.Sun) * (1 - c.Rain) * (c.Temperature > 0 ? 1 : .3f) / r.DrainSeconds);
+
+        float coveredSnow = Clamp(s.ShelteredSnow + Dt * (settle * driven - coveredMelt * (s.ShelteredSnow > 0 ? 1 : 0)));
+        float coveredMeltWater = s.ShelteredSnow > 0 ? MathF.Min(coveredMelt * Dt, s.ShelteredSnow) : 0;
+        float coveredWet = Clamp(s.ShelteredWetness + Dt * c.Rain * driven * (1 - s.ShelteredWetness) / r.WetSeconds
+            + 4 * coveredMeltWater * (1 - s.ShelteredWetness) - Dt * shade * s.ShelteredWetness);
+        return new(wetness, puddles, snow, coveredWet, coveredSnow);
+    }
+
+    /// <summary>Lightning strikes and thunder arrivals in the ticks (from, to], in tick order.</summary>
+    public void Events(int from, int to, List<WeatherEvent> output)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        if (to <= from) return;
+        int start = output.Count;
+        long first = Math.Max(0, (from - ThunderTicks) / StrikeWindow - 1), last = to / StrikeWindow;
+        for (long w = first; w <= last; w++)
+        {
+            if (Strike(w) is not { } strike) continue;
+            if (strike.Tick > from && strike.Tick <= to) output.Add(strike);
+            var thunder = strike with
+            {
+                Tick = strike.Tick + (int)MathF.Round(strike.Distance / SoundSpeed * TicksPerSecond),
+                Kind = WeatherEventKind.Thunder
+            };
+            if (thunder.Tick > from && thunder.Tick <= to) output.Add(thunder);
+        }
+        output.Sort(start, output.Count - start, Comparer<WeatherEvent>.Create(static (a, b) =>
+            a.Tick != b.Tick ? a.Tick.CompareTo(b.Tick) : a.Strike != b.Strike ? a.Strike.CompareTo(b.Strike) : a.Kind.CompareTo(b.Kind)));
+    }
+
+    /// <summary>Events on exactly one tick.</summary>
+    public List<WeatherEvent> Events(int tick)
+    {
+        var list = new List<WeatherEvent>();
+        Events(tick - 1, tick, list);
+        return list;
+    }
+
+    /// <summary>The strike drawn for one window, if any. Thunderstorm strength at the window's start sets the odds.</summary>
+    public WeatherEvent? Strike(long window)
+    {
+        if (window < 0) return null;
+        int start = (int)Math.Min(window * StrikeWindow, int.MaxValue - StrikeWindow);
+        float storm = Conditions(start).Storm;
+        uint w = (uint)window;
+        if (storm <= 0 || Hash(1, w) >= storm * StrikeRate * StrikeWindow / TicksPerSecond) return null;
+        int tick = start + (int)(Hash(2, w) * StrikeWindow);
+        float distance = NearestStrike + (FarthestStrike - NearestStrike) * Hash(3, w) * Hash(3, w);
+        float azimuth = 2 * MathF.PI * Hash(4, w), elevation = .15f + .5f * Hash(5, w);
+        var direction = Vector3.Normalize(new(MathF.Cos(azimuth), elevation, MathF.Sin(azimuth)));
+        float strength = (.6f + .4f * Hash(6, w)) / (1 + distance / 1500);
+        return new(tick, WeatherEventKind.Lightning, window, direction, distance, strength);
+    }
+
+    /// <summary>Linear flash brightness at a tick: each strike flickers in three pulses over FlashTicks.</summary>
+    public float Flash(int tick)
+    {
+        float sum = 0;
+        for (long w = Math.Max(0, (tick - FlashTicks) / StrikeWindow - 1); w <= tick / StrikeWindow; w++)
+        {
+            if (Strike(w) is not { } s) continue;
+            int d = tick - s.Tick;
+            if (d < 0 || d >= FlashTicks) continue;
+            float pulses = MathF.Exp(-d / 1.5f) + (d >= 5 ? .7f * MathF.Exp(-(d - 5) / 2f) : 0)
+                + (d >= 11 ? .45f * MathF.Exp(-(d - 11) / 3f) : 0);
+            sum += 1.5f * s.Strength * pulses;
+        }
+        return sum;
+    }
+
+    /// <summary>Scene weather for a tick: falling precipitation, surface state, wind and flash.</summary>
+    public Weather Render(int tick, WeatherShelter[]? shelters = null)
+    {
+        var c = Conditions(tick);
+        var s = Surfaces(tick);
+        return new Weather
+        {
+            Rain = c.Rain, Snow = c.Snow, Wind = c.Wind, Lightning = Flash(tick),
+            Wetness = s.Wetness, Puddles = s.Puddles, SnowCover = s.Snow,
+            ShelteredWetness = s.ShelteredWetness, ShelteredSnow = s.ShelteredSnow,
+            Shelters = shelters ?? []
+        };
+    }
+
+    private (WeatherKey A, WeatherKey B, float T) Span(int tick)
+    {
+        if (tick <= _keys[0].Tick) return (_keys[0], _keys[0], 0);
+        for (int i = 1; i < _keys.Length; i++)
+            if (tick < _keys[i].Tick)
+                return (_keys[i - 1], _keys[i], (float)(tick - _keys[i - 1].Tick) / (_keys[i].Tick - _keys[i - 1].Tick));
+        return (_keys[^1], _keys[^1], 0);
+    }
+
+    // A 32-bit integer hash of the seed, a stream and a counter, mapped to [0, 1).
+    private float Hash(uint stream, uint n)
+    {
+        uint h = _seed * 0x9E3779B1u ^ stream * 0x85EBCA77u ^ n * 0xC2B2AE3Du;
+        h ^= h >> 16;
+        h *= 0x7FEB352Du;
+        h ^= h >> 15;
+        h *= 0x846CA68Bu;
+        h ^= h >> 16;
+        return (h >> 8) / 16777216f;
+    }
+
+    private static float Lerp(float a, float b, float t) => a + (b - a) * t;
+    private static float Clamp(float v) => Math.Clamp(v, 0, 1);
+    private static float Smooth(float a, float b, float x) => WeatherShelter.SmoothStep(a, b, x);
+}
