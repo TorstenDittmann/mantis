@@ -86,31 +86,43 @@ internal sealed partial class ShaderTools
         return text.Append("#line 1 1\n").Append(source).Append(source.EndsWith('\n') ? "" : "\n").ToString();
     }
 
-    /// <summary>Compile the SPIR-V and Metal forms and validate the WebGL form.</summary>
-    internal (byte[] Spirv, string Msl) Compile(string body, string path, CancellationToken token)
+    /// <summary>
+    /// Compile the SPIR-V and Metal forms and validate the WebGL form, once for factor and packed
+    /// materials and once for meshes with SurfaceMaps.
+    /// </summary>
+    internal (byte[] Spirv, string Msl, byte[] MappedSpirv, string MappedMsl) Compile(string body, string path, CancellationToken token)
     {
         var folder = Directory.CreateTempSubdirectory("mantis-surface-");
         try
         {
+            var (spirv, msl) = Variant("", "");
+            var (mappedSpirv, mappedMsl) = Variant("#define MAPPED\n", " with surface maps");
+            return (spirv, msl, mappedSpirv, mappedMsl);
+        }
+        finally { folder.Delete(true); }
+
+        (byte[], string) Variant(string defines, string label)
+        {
             string template = TemplateSource.Value;
             int split = template.IndexOf('\n') + 1;
-            string native = template[..split] + "#define CUSTOM\n" + template[split..] + "\n" + body;
-            string web = "#version 300 es\n#define WEB\n#define CUSTOM\n" + template[split..] + "\n" + body;
+            string native = template[..split] + defines + "#define CUSTOM\n" + template[split..] + "\n" + body;
+            string web = "#version 300 es\n#define WEB\n" + defines + "#define CUSTOM\n" + template[split..] + "\n" + body;
             File.WriteAllText(Path.Combine(folder.FullName, "native.frag"), native);
             File.WriteAllText(Path.Combine(folder.FullName, "web.frag"), web);
+            File.Delete(Path.Combine(folder.FullName, "surface.spv"));
+            File.Delete(Path.Combine(folder.FullName, "surface.metal"));
 
-            Check("Vulkan", Run(_glslang, ["-V", "native.frag", "-o", "surface.spv"], folder.FullName, token, 60));
-            Check("WebGL 2", Run(_glslang, ["web.frag"], folder.FullName, token, 60));
+            Check("Vulkan" + label, Run(_glslang, ["-V", "native.frag", "-o", "surface.spv"], folder.FullName, token, 60));
+            Check("WebGL 2" + label, Run(_glslang, ["web.frag"], folder.FullName, token, 60));
             var (code, _, errors) = Run(_crossCompiler,
                 ["surface.spv", "--msl", "--msl-decoration-binding", "--output", "surface.metal"], folder.FullName, token, 60);
-            if (code != 0) throw new InvalidDataException($"SPIRV-Cross could not translate Art/{path} to Metal. {Trim(errors)}");
+            if (code != 0) throw new InvalidDataException($"SPIRV-Cross could not translate Art/{path} to Metal{label}. {Trim(errors)}");
             var spirv = new FileInfo(Path.Combine(folder.FullName, "surface.spv"));
             var metal = new FileInfo(Path.Combine(folder.FullName, "surface.metal"));
             if (!spirv.Exists || !metal.Exists || spirv.Length > 2 * 1024 * 1024 || metal.Length > 2 * 1024 * 1024)
                 throw new InvalidDataException($"Expected compiled surface outputs of at most 2 MiB for Art/{path}.");
             return (File.ReadAllBytes(spirv.FullName), File.ReadAllText(metal.FullName).TrimEnd() + "\n");
         }
-        finally { folder.Delete(true); }
 
         void Check(string target, (int Code, string Output, string Errors) result)
         {

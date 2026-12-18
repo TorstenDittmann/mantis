@@ -41,6 +41,8 @@ export const cutoutFragment = mappedFragment.replace("#define MAPPED", "#define 
 // Prepared surface functions follow this template. See docs/surface-shaders.md.
 export const customVertex = litVertex.replace("#define WEB", "#define WEB\n#define CUSTOM");
 export const customFragment = litFragment.replace("#define WEB", "#define WEB\n#define CUSTOM");
+// A surface function on a mesh with SurfaceMaps starts from the sampled maps.
+export const mappedCustomFragment = mappedFragment.replace("#define MAPPED", "#define MAPPED\n#define CUSTOM");
 JS
 # Check the template with an empty surface function on both targets.
 check=$(mktemp -d)
@@ -49,3 +51,7 @@ trap 'rm -rf "$check"' EXIT
 glslangValidator -V "$check/custom.frag" -o "$check/custom.spv" >/dev/null
 { echo '#version 300 es'; echo '#define WEB'; echo '#define CUSTOM'; tail -n +2 lit.frag; echo 'void surface(inout Surface s, SurfaceInput i) {}'; } >"$check/web.frag"
 glslangValidator "$check/web.frag" >/dev/null
+{ sed -n 1p lit.frag; echo '#define MAPPED'; echo '#define CUSTOM'; tail -n +2 lit.frag; echo 'void surface(inout Surface s, SurfaceInput i) {}'; } >"$check/mapped.frag"
+glslangValidator -V "$check/mapped.frag" -o "$check/mapped.spv" >/dev/null
+{ echo '#version 300 es'; echo '#define WEB'; echo '#define MAPPED'; echo '#define CUSTOM'; tail -n +2 lit.frag; echo 'void surface(inout Surface s, SurfaceInput i) {}'; } >"$check/web-mapped.frag"
+glslangValidator "$check/web-mapped.frag" >/dev/null

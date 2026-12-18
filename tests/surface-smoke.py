@@ -43,6 +43,11 @@ ROWS = [
          Parameters={'glow': [.3, .12, .04, 0], 'finish': [.05, .35, 0, 0]}),
     dict(Base=(.56, .57, .58), Metal=1, Rough=.5, Glow=(0, 0, 0),
          Parameters={'coat': [1, .77, .34, .6], 'glow': [0, .1, .2, 0]}),
+    # Surface maps fill the starting values: the top and bottom base texels on the left half and
+    # an emissive texel everywhere. Instance colors still reach the function, not the base color.
+    dict(Base=(.9, .8, 1), Metal=0, Rough=.6, Glow=(.4, .2, .1),
+         Parameters={'glow': [.05, .1, 0, 0]},
+         BaseMap=[200, 120, 40, 255, 30, 90, 180, 255], EmissiveMap=[128, 64, 255, 255]),
 ]
 COLUMNS, CELL = len(INSTANCES), 64
 WIDTH, HEIGHT = COLUMNS * CELL, len(ROWS) * CELL
@@ -76,6 +81,7 @@ def prepare(root):
     surface = folder / 'Assets' / manifest['surfaces']['test']
     data = json.loads(surface.read_text())
     assert data['format'] == 'mantis.surface/1' and [p['name'] for p in data['parameters']] == list(PARAMETERS)
+    assert data['mappedSpirv'] and 'main0' in data['mappedMsl'], sorted(data)
     assert data['parameters'][1]['default'] == [.3, 1, 0, 0], data['parameters']
 
     # A verified unchanged preparation needs no compiler, also when a check runs.
@@ -112,18 +118,28 @@ def grid(surface):
                            Parameters={k: (v + [0] * 4)[:4] for k, v in row['Parameters'].items()}) for row in ROWS])
 
 
+def linear(byte):
+    c = byte / 255
+    return c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4
+
+
 def channels(row, instance, u, v):
     values = {k: (v + [0] * 4)[:4] for k, v in PARAMETERS.items()}
     values.update({k: (v + [0] * 4)[:4] for k, v in row['Parameters'].items()})
     coat, finish, glow = values['coat'], values['finish'], values['glow']
     base = [b * t for b, t in zip(row['Base'], pbr.VERTEX)]
+    emission = list(row['Glow'])
+    if 'BaseMap' in row:
+        texel = row['BaseMap'][:3] if v < .5 else row['BaseMap'][4:7]
+        base = [b * linear(c) for b, c in zip(base, texel)]
+        emission = [e * linear(c) for e, c in zip(emission, row['EmissiveMap'][:3])]
     metal, rough = row['Metal'], row['Rough']
     if u >= .5:
         base = [c * i for c, i in zip(coat[:3], instance)]
         metal = coat[3]
     if v >= .5:
         rough = finish[0]
-    emission = [g + w * instance[3] for g, w in zip(row['Glow'], glow[:3])]
+    emission = [g + w * instance[3] for g, w in zip(emission, glow[:3])]
     clamp = lambda x: max(0, min(1, x))
     return [clamp(b) for b in base], emission, clamp(metal), max(.045, clamp(rough)), clamp(finish[1])
 
@@ -184,8 +200,8 @@ def check(root, out):
     result = subprocess.run(['dotnet', 'dist/Probe.dll', str(WIDTH), str(HEIGHT), str(len(pbr.SUNS))], cwd=native,
                             input=json.dumps(data).encode(), check=True, capture_output=True,
                             env=dict(os.environ, XDG_RUNTIME_DIR=str(root)), timeout=90)
-    # Four material instances share one compiled program and one quad.
-    assert json.loads(result.stdout.decode().strip().splitlines()[-1]) == {'surfacePipelines': 1}, result.stdout
+    # Five material instances share one quad. The mapped row needs the second program variant.
+    assert json.loads(result.stdout.decode().strip().splitlines()[-1]) == {'surfacePipelines': 2}, result.stdout
     for i, target in enumerate(expected):
         with Image.open(native / f'{i}.png') as capture:
             if out:

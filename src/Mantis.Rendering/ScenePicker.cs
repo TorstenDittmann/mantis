@@ -171,16 +171,17 @@ public static class ScenePicker
         if (!lit || mesh.Material is not PbrMaterial factors)
             return new("basic", mesh.Source?.Material, surface, Four(Vector4.One), 0, 1, [0, 0, 0], Four(tint));
         float[] emissive = [Round(factors.Emissive.X), Round(factors.Emissive.Y), Round(factors.Emissive.Z)];
+        var maps = mesh.Maps;
+        string alpha = maps?.Alpha.ToString() ?? "Opaque";
         if (mesh.Shading is { } shading)
         {
             var parameters = new Dictionary<string, float[]>(StringComparer.Ordinal);
             for (int i = 0; i < shading.Shader.Parameters.Count; i++)
                 parameters[shading.Shader.Parameters[i]] = Four(shading.Values[i]);
             return new("surface", mesh.Source?.Material, surface, Four(factors.BaseColor), Round(factors.Metallic),
-                Round(factors.Roughness), emissive, Four(tint), shading.Shader.Name, parameters);
+                Round(factors.Roughness), emissive, Four(tint), shading.Shader.Name, parameters,
+                maps != null ? char.ToLowerInvariant(alpha[0]) + alpha[1..] : null, maps?.DoubleSided);
         }
-        var maps = mesh.Maps;
-        string alpha = maps?.Alpha.ToString() ?? "Opaque";
         return new(maps != null ? "mapped" : "pbr", mesh.Source?.Material, surface, Four(factors.BaseColor),
             Round(factors.Metallic), Round(factors.Roughness), emissive, Four(tint),
             AlphaMode: maps != null ? char.ToLowerInvariant(alpha[0]) + alpha[1..] : null, DoubleSided: maps?.DoubleSided);
@@ -284,6 +285,8 @@ public static class ScenePicker
             var maps = shaded && mesh.Material.HasValue ? mesh.Maps : null;
             bool cull = maps is { DoubleSided: false };
             bool mask = maps is { Alpha: AlphaMode.Mask };
+            // A surface shader receives the instance color as a parameter. It does not scale coverage.
+            bool shadedTint = maps != null && mesh.Shading != null;
             // Overlays and unlit worlds use the basic shader, which discards texels below 1% alpha.
             bool discard = !shaded && stage != SkyStage;
             for (int instance = 0; instance < batch.Instances.Length; instance++)
@@ -321,7 +324,7 @@ public static class ScenePicker
                         else if (mask || discard)
                         {
                             float alpha = Alpha(mesh, vertices[ia], vertices[ib], vertices[ic], ia, ib, ic,
-                                (float)u, (float)v, item.Color, maps, discard);
+                                (float)u, (float)v, shadedTint ? Vector4.One : item.Color, maps, discard);
                             if (mask && alpha < maps!.Cutoff) kind = AlphaMask;
                             else if (discard && alpha < .01f) kind = AlphaDiscard;
                         }

@@ -15,7 +15,11 @@ public sealed class SurfaceShaderTests
     private static readonly Instance[] One = [new(Matrix4x4.Identity, Vector4.One)];
 
     private static SurfaceShader Shader(params string[] names) => new("copper", names,
-        names.Select((_, i) => new Vector4(i + 1, 0, 0, 0)).ToArray(), Spirv, "fragment main0", "void surface(inout Surface s, SurfaceInput i) {}");
+        names.Select((_, i) => new Vector4(i + 1, 0, 0, 0)).ToArray(), Spirv, "fragment main0", "void surface(inout Surface s, SurfaceInput i) {}",
+        Spirv, "fragment mapped main0");
+
+    // A file prepared before surface functions could read SurfaceMaps.
+    private static SurfaceShader Unmapped() => new("old", [], [], Spirv, "fragment main0", "void surface(inout Surface s, SurfaceInput i) {}");
 
     [Fact]
     public void MaterialInstancesShareTheProgramAndNeverMutateEachOther()
@@ -64,12 +68,40 @@ public sealed class SurfaceShaderTests
         scene.HdrExposure = null;
         Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
 
-        var maps = new Scene { Lighting = new Lighting() };
-        maps.Add(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices)
+    }
+
+    [Fact]
+    public void ShadedMeshesCanSampleSurfaceMaps()
+    {
+        var feed = new RenderTexture(16, 8);
+        var monitor = new SurfaceMaps(Emissive: new TextureMap(feed.Image), Alpha: AlphaMode.Mask);
+        var uv1 = new Vector2[Geometry.Cube.Vertices.Length];
+        var scene = new Scene { Lighting = new Lighting() };
+        scene.Add(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices)
         {
-            Shading = shaded.Shading, Maps = new SurfaceMaps(), Uv1 = new Vector2[Geometry.Cube.Vertices.Length]
+            Shading = Shader("tint").CreateMaterial(Copper), Maps = monitor, Uv1 = uv1
         }, One);
-        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(maps));
+        scene.Views.Add(CameraView.Look(feed, new CameraPose(new(0, 0, 5), Vector3.Zero, .9f)));
+        RenderGraph.ForScene(scene);
+
+        // The shader receives Instance.Color, so the mapped program leaves it out of the base color.
+        Assert.Equal(1, (int)monitor.Uniforms(Copper).Region.W);
+        Assert.Equal(1 + SurfaceMaps.ShadedInstance, (int)monitor.Uniforms(Copper, shaded: true).Region.W);
+
+        var old = new Scene { Lighting = new Lighting() };
+        old.Add(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices)
+        {
+            Shading = Unmapped().CreateMaterial(Copper), Maps = new SurfaceMaps(), Uv1 = uv1
+        }, One);
+        Assert.Contains("mantis prepare", Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(old)).Message);
+
+        // Surface maps still need factors without a packed atlas region.
+        var packed = new Scene { Lighting = new Lighting() };
+        packed.Add(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices)
+        {
+            Shading = Shader().CreateMaterial(Copper with { Region = new(0, 0, 1, 1) }), Maps = new SurfaceMaps(), Uv1 = uv1
+        }, One);
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(packed));
     }
 
     [Fact]
@@ -85,6 +117,9 @@ public sealed class SurfaceShaderTests
             new Vector4[5], Spirv, "m", "g"));
         Assert.Throws<ArgumentOutOfRangeException>(() => new SurfaceShader("x", ["a"],
             [new Vector4(float.PositiveInfinity)], Spirv, "m", "g"));
+        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", [], [], Spirv, "m", "g", Spirv));
+        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", [], [], Spirv, "m", "g", null, "mm"));
+        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", [], [], Spirv, "m", "g", [1, 2, 3, 4], "mm"));
     }
 
     [Fact]
@@ -103,6 +138,14 @@ public sealed class SurfaceShaderTests
         Assert.Equal(shader.Spirv.ToArray(), loaded.Spirv.ToArray());
         Assert.Equal(shader.Msl, loaded.Msl);
         Assert.Equal(shader.Glsl, loaded.Glsl);
+        Assert.True(loaded.HasMappedVariant);
+        Assert.Equal(shader.MappedSpirv.ToArray(), loaded.MappedSpirv.ToArray());
+        Assert.Equal(shader.MappedMsl, loaded.MappedMsl);
+
+        // Files prepared before the mapped variant still load and draw without maps.
+        using var legacy = new MemoryStream();
+        Unmapped().Save(legacy);
+        Assert.False(SurfaceShader.Load(new MemoryStream(legacy.ToArray())).HasMappedVariant);
         Assert.Equal(["patina", "grain"], assets.Metadata.Single(a => a.Id == "copper").Parameters);
 
         using var broken = new MemoryStream("""{"surfaces":{"copper":"Prepared/b.surface"}}"""u8.ToArray());

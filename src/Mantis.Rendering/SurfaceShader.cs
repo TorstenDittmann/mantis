@@ -15,10 +15,13 @@ public sealed class SurfaceShader
     public const int ParameterLimit = 4;
     // Draw selector after PbrMaterial (8) and SurfaceMaps (9).
     public const int ShaderId = 10;
+    /// <summary>Draw selector for a surface shader on a mesh that also has SurfaceMaps.</summary>
+    public const int MappedShaderId = 11;
 
     private readonly Vector4[] _defaults;
     private readonly string[] _names;
     private readonly byte[] _spirv;
+    private readonly byte[]? _mappedSpirv;
 
     /// <summary>Wrap prepared code. Games load it through Assets.Surface rather than calling this.</summary>
     /// <param name="name">Asset ID used in diagnostics.</param>
@@ -27,8 +30,10 @@ public sealed class SurfaceShader
     /// <param name="spirv">Vulkan fragment module for the engine's custom vertex stage.</param>
     /// <param name="msl">Metal fragment source with entry point main0.</param>
     /// <param name="glsl">Surface function and parameter macros appended to the WebGL template.</param>
+    /// <param name="mappedSpirv">Optional Vulkan module compiled with MAPPED, for meshes with SurfaceMaps.</param>
+    /// <param name="mappedMsl">Metal source of the mapped module. Give both mapped forms or neither.</param>
     public SurfaceShader(string name, IReadOnlyList<string> parameters, IReadOnlyList<Vector4> defaults,
-        byte[] spirv, string msl, string glsl)
+        byte[] spirv, string msl, string glsl, byte[]? mappedSpirv = null, string? mappedMsl = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(parameters);
@@ -47,9 +52,13 @@ public sealed class SurfaceShader
                     throw new ArgumentException($"Duplicate surface parameter '{parameters[i]}'.", nameof(parameters));
             Finite(defaults[i], nameof(defaults));
         }
-        // SPIR-V starts with the magic number and holds 32-bit words.
-        if (spirv.Length < 20 || spirv.Length % 4 != 0 || BitConverter.ToUInt32(spirv) != 0x07230203)
+        if (!IsSpirv(spirv))
             throw new ArgumentException("Expected a SPIR-V module.", nameof(spirv));
+        if ((mappedSpirv == null) != (mappedMsl == null))
+            throw new ArgumentException("Give both mapped forms or neither.", nameof(mappedSpirv));
+        if (mappedSpirv != null && !IsSpirv(mappedSpirv))
+            throw new ArgumentException("Expected a SPIR-V module.", nameof(mappedSpirv));
+        if (mappedMsl != null) ArgumentException.ThrowIfNullOrWhiteSpace(mappedMsl);
         Name = name;
         _names = [.. parameters];
         Parameters = Array.AsReadOnly(_names);
@@ -57,13 +66,26 @@ public sealed class SurfaceShader
         _spirv = [.. spirv];
         Msl = msl;
         Glsl = glsl;
+        _mappedSpirv = mappedSpirv == null ? null : [.. mappedSpirv];
+        MappedMsl = mappedMsl;
     }
+
+    // SPIR-V starts with the magic number and holds 32-bit words.
+    private static bool IsSpirv(byte[] code) =>
+        code.Length >= 20 && code.Length % 4 == 0 && BitConverter.ToUInt32(code) == 0x07230203;
 
     public string Name { get; }
     public IReadOnlyList<string> Parameters { get; }
     public ReadOnlySpan<byte> Spirv => _spirv;
     public string Msl { get; }
     public string Glsl { get; }
+    /// <summary>
+    /// True when the native forms include the variant that starts from SurfaceMaps samples.
+    /// WebGL builds that variant from Glsl. Files prepared before this variant existed lack it.
+    /// </summary>
+    public bool HasMappedVariant => _mappedSpirv != null;
+    public ReadOnlySpan<byte> MappedSpirv => _mappedSpirv;
+    public string? MappedMsl { get; }
 
     /// <summary>The value a new material instance assigns to a parameter.</summary>
     public Vector4 Default(string parameter) => _defaults[IndexOf(parameter)];
@@ -109,6 +131,11 @@ public sealed class SurfaceShader
         json.WriteString("glsl", Glsl);
         json.WriteString("msl", Msl);
         json.WriteBase64String("spirv", _spirv);
+        if (_mappedSpirv != null)
+        {
+            json.WriteString("mappedMsl", MappedMsl);
+            json.WriteBase64String("mappedSpirv", _mappedSpirv);
+        }
         json.WriteEndObject();
         json.Flush();
         output.WriteByte((byte)'\n');
@@ -140,8 +167,10 @@ public sealed class SurfaceShader
                 if (values.GetArrayLength() != 4) throw new InvalidDataException("Expected four default values.");
                 defaults.Add(new Vector4(values[0].GetSingle(), values[1].GetSingle(), values[2].GetSingle(), values[3].GetSingle()));
             }
+            bool mapped = root.TryGetProperty("mappedSpirv", out var mappedSpirv);
             return new SurfaceShader(Text(root, "name"), names, defaults, root.GetProperty("spirv").GetBytesFromBase64(),
-                Text(root, "msl"), Text(root, "glsl"));
+                Text(root, "msl"), Text(root, "glsl"), mapped ? mappedSpirv.GetBytesFromBase64() : null,
+                mapped || root.TryGetProperty("mappedMsl", out _) ? Text(root, "mappedMsl") : null);
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or FormatException or ArgumentException or InvalidOperationException)
         {

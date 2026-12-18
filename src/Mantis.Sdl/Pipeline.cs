@@ -86,7 +86,7 @@ public sealed partial class SdlHost
         try
         {
             fragment = surface == null ? Shader($"{program}.frag", GPUShaderStage.Fragment, samplers)
-                : SurfaceFragment(surface, samplers);
+                : SurfaceFragment(surface, samplers, program == "mapped");
             bool mapped = program is "mapped" or "cutout";
             var info = new GPUGraphicsPipelineCreateInfo
             {
@@ -173,10 +173,11 @@ public sealed partial class SdlHost
     }
 
     // A prepared surface reads the local lights and its own parameter block.
-    private nint SurfaceFragment(SurfaceShader surface, uint samplers)
+    private nint SurfaceFragment(SurfaceShader surface, uint samplers, bool mapped)
     {
         byte[] code = OperatingSystem.IsMacOS()
-            ? [.. System.Text.Encoding.UTF8.GetBytes(surface.Msl), 0] : surface.Spirv.ToArray();
+            ? [.. System.Text.Encoding.UTF8.GetBytes(mapped ? surface.MappedMsl! : surface.Msl), 0]
+            : (mapped ? surface.MappedSpirv : surface.Spirv).ToArray();
         try { return Shader(code, GPUShaderStage.Fragment, samplers, 2); }
         catch (InvalidOperationException e)
         {

@@ -89,7 +89,7 @@ struct main0_in
     float2 uv1 [[attribute(9)]];
 };
 
-vertex main0_out main0(main0_in in [[stage_in]], constant Camera& _48 [[buffer(0)]])
+vertex main0_out main0(main0_in in [[stage_in]], constant Camera& _30 [[buffer(0)]])
 {
     main0_out out = {};
     float4x4 model = {};
@@ -98,50 +98,69 @@ vertex main0_out main0(main0_in in [[stage_in]], constant Camera& _48 [[buffer(0
     model[2] = in.model_2;
     model[3] = in.model_3;
     float3 p = (model * float4(in.position, 1.0)).xyz;
-    out.albedo = in.color * in.tint;
+    bool shaded = (int(_30.pbrRegion.w) & 32) != 0;
+    float4 _47;
+    if (shaded)
+    {
+        _47 = in.color;
+    }
+    else
+    {
+        _47 = in.color * in.tint;
+    }
+    out.albedo = _47;
     out.coord = float4(in.uv, in.uv1);
-    out.baseFactor = _48.pbrBase;
-    out.mapRegion = _48.pbrRegion;
+    out.baseFactor = _30.pbrBase;
+    out.mapRegion = _30.pbrRegion;
     float orientation = determinant(float3x3(model[0].xyz, model[1].xyz, model[2].xyz));
     if (orientation < 0.0)
     {
         out.mapRegion.w += 8.0;
     }
-    out.gl_Position = _48.viewProjection * float4(p, 1.0);
+    out.gl_Position = _30.viewProjection * float4(p, 1.0);
     float3 n = float3(0.0, 1.0, 0.0);
-    bool _103 = orientation != 0.0;
-    bool _112;
-    if (_103)
+    bool _120 = orientation != 0.0;
+    bool _129;
+    if (_120)
     {
-        _112 = dot(in.normal, in.normal) > 9.9999997473787516355514526367188e-05;
+        _129 = dot(in.normal, in.normal) > 9.9999997473787516355514526367188e-05;
     }
     else
     {
-        _112 = _103;
+        _129 = _120;
     }
-    if (_112)
+    if (_129)
     {
         n = fast::normalize(transpose(spvInverse3x3(float3x3(model[0].xyz, model[1].xyz, model[2].xyz))) * in.normal);
     }
     out.world = p;
     out.surfaceNormal = n;
-    out.surfaceMode = _48.material.xy;
-    out.camera = _48.eyeTime;
-    out.sun = _48.sunExposure;
-    out.pointSource = _48.flash;
-    out.fog = _48.haze;
+    out.surfaceMode = _30.material.xy;
+    out.camera = _30.eyeTime;
+    out.sun = _30.sunExposure;
+    float4 _166;
+    if (shaded)
+    {
+        _166 = in.tint;
+    }
+    else
+    {
+        _166 = _30.flash;
+    }
+    out.pointSource = _166;
+    out.fog = _30.haze;
     out.screenPosition = out.gl_Position.xyw;
-    out.emissionNormal = _48.pbrEmissionNormal;
-    out.metalRoughOcclusion = _48.pbrFactors;
-    if (dot(n, _48.sunExposure.xyz) < 0.0)
+    out.emissionNormal = _30.pbrEmissionNormal;
+    out.metalRoughOcclusion = _30.pbrFactors;
+    if (dot(n, _30.sunExposure.xyz) < 0.0)
     {
         n = -n;
     }
-    out.shadowCoord = (_48.lightViewProjection * float4(p + (n * 0.02199999988079071044921875), 1.0)).xyz;
-    float3 _192 = out.shadowCoord;
-    float2 _197 = (_192.xy * 0.5) + float2(0.5);
-    out.shadowCoord.x = _197.x;
-    out.shadowCoord.y = _197.y;
+    out.shadowCoord = (_30.lightViewProjection * float4(p + (n * 0.02199999988079071044921875), 1.0)).xyz;
+    float3 _216 = out.shadowCoord;
+    float2 _221 = (_216.xy * 0.5) + float2(0.5);
+    out.shadowCoord.x = _221.x;
+    out.shadowCoord.y = _221.y;
     out.shadowCoord.y = 1.0 - out.shadowCoord.y;
     return out;
 }
