@@ -10,14 +10,14 @@ namespace Mantis.Cli;
 /// <summary>Development hosts are built on demand. Plain runs and trace inspection have no SDL or WASM dependencies.</summary>
 internal static class Hosts
 {
-    public static int Execute(string[] args, TextWriter output)
+    public static int Execute(string[] args, TextWriter output, TextWriter? error = null)
     {
         if (args[0] == "export")
         {
-            bool aot = args is [.., "--aot"];
-            if ((aot ? args[..^1] : args) is not ["export", "web", "--out", var destination])
-                throw new ArgumentException("Expected export web --out DIR [--aot].");
-            return Export("web", destination, output, Project("Mantis.Web"), aot: aot);
+            bool? aot = AotOption(ref args);
+            if (args is not ["export", "web", "--out", var destination])
+                throw new ArgumentException("Expected export web --out DIR [--aot|--no-aot].");
+            return Export("web", destination, output, Project("Mantis.Web"), aot: aot, error: error);
         }
 
         var request = Parse(args, out var trace);
@@ -133,11 +133,25 @@ internal static class Hosts
     }
 
     /// <summary>
-    /// Publish a web or desktop bundle. A web build with <paramref name="aot"/> compiles the game and engine
-    /// to WebAssembly ahead of time instead of interpreting IL, which needs the wasm-tools workload.
+    /// Remove a trailing --aot or --no-aot from a web export. Null keeps the default: compile ahead of time
+    /// when the wasm-tools workload is installed and interpret IL otherwise.
+    /// </summary>
+    internal static bool? AotOption(ref string[] args)
+    {
+        if (args is not ["export", "web", .., "--aot" or "--no-aot"]) return null;
+        bool aot = args[^1] == "--aot";
+        args = args[..^1];
+        return aot;
+    }
+
+    /// <summary>
+    /// Publish a web or desktop bundle. Web builds compile the game and engine to WebAssembly ahead of time
+    /// by default, which needs the wasm-tools workload. Without the workload the default falls back to the
+    /// IL interpreter with a note on <paramref name="error"/>. <paramref name="aot"/> true requires AOT and
+    /// false always interprets.
     /// </summary>
     internal static int Export(string platform, string destination, TextWriter output, string project, string? root = null,
-        CancellationToken token = default, bool aot = false)
+        CancellationToken token = default, bool? aot = null, TextWriter? error = null)
     {
         string target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination));
         if (Path.Exists(target))
@@ -152,12 +166,25 @@ internal static class Hosts
         {
             string publish = Path.Combine(stage, "publish");
             string[] native = ["--self-contained", "true", "-p:PublishSingleFile=true", "-p:DebugType=None"];
-            string[] compiled = ["-p:RunAOTCompilation=true", "-p:WasmBuildNative=true", "-p:UsingBrowserRuntimeWorkload=true"];
-            if (aot && platform != "web") throw new ArgumentException("--aot applies to web exports.");
-            Dotnet(["publish", project, "-c", "Release", "-o", publish, "--nologo", "-v:q",
+            if (aot != null && platform != "web") throw new ArgumentException("--aot and --no-aot apply to web exports.");
+            bool compiled = platform == "web" && aot != false;
+            string[] Publish(bool ahead) => ["publish", project, "-c", "Release", "-o", publish, "--nologo", "-v:q",
                 .. platform == "desktop" ? native : Array.Empty<string>(),
-                .. aot ? compiled : Array.Empty<string>(),
-                .. root == null ? Array.Empty<string>() : new[] { $"-p:MantisRoot={root}" }], token: token);
+                .. ahead ? WebAot : Array.Empty<string>(),
+                .. root == null ? Array.Empty<string>() : new[] { $"-p:MantisRoot={root}" }];
+            var (status, result, messages) = Launch(Publish(compiled), token: token);
+            if (status != 0 && compiled && aot == null && MissingWasmTools(result + messages))
+            {
+                // Keep the CPU-only workflow working on machines without the workload.
+                error?.WriteLine("The wasm-tools workload is not installed, so this web export interprets IL. " +
+                    "Run 'dotnet workload install wasm-tools' for a faster ahead-of-time build, or pass --no-aot to skip this check.");
+                compiled = false;
+                (status, result, messages) = Launch(Publish(false), token: token);
+            }
+            if (status != 0 && compiled && MissingWasmTools(result + messages))
+                throw new ArgumentException("--aot needs the wasm-tools workload. Run 'dotnet workload install wasm-tools' or pass --no-aot.");
+            if (status != 0)
+                throw new IOException($"Host failed ({status}). {messages} {result}".Trim());
             var source = new DirectoryInfo(platform == "web" ? Path.Combine(publish, "wwwroot") : publish);
             string entry = platform == "web" ? "index.html" : OperatingSystem.IsWindows() ? "Desktop.exe" : "Desktop";
             if (!File.Exists(Path.Combine(source.FullName, entry)))
@@ -168,8 +195,9 @@ internal static class Hosts
             Directory.Move(source.FullName, target);
             output.WriteLine(JsonSerializer.Serialize(new
             {
-                directory = target, entry, files = files.Length, bytes = size, elapsedMs = timer.ElapsedMilliseconds
-            }));
+                directory = target, entry, files = files.Length, bytes = size, elapsedMs = timer.ElapsedMilliseconds,
+                aot = platform == "web" ? compiled : (bool?)null
+            }, ExportJson));
         }
         finally
         {
@@ -177,6 +205,18 @@ internal static class Hosts
         }
         return 0;
     }
+
+    // AOT relinks the runtime with the compiled game and strips the IL bodies it replaced (the SDK default).
+    // Measured on Outpost and Glasshouse, -O3 bitcode and link flags were no faster than the SDK's -O2.
+    private static readonly string[] WebAot =
+        ["-p:RunAOTCompilation=true", "-p:WasmBuildNative=true", "-p:UsingBrowserRuntimeWorkload=true"];
+
+    private static readonly JsonSerializerOptions ExportJson =
+        new() { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
+
+    // NETSDK1147 names the workloads a project needs. Only a missing wasm-tools workload falls back.
+    internal static bool MissingWasmTools(string log) =>
+        log.Contains("NETSDK1147", StringComparison.Ordinal) && log.Contains("wasm-tools", StringComparison.Ordinal);
 
     private static string Project(string name)
     {

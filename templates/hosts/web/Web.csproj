@@ -12,6 +12,16 @@
     <CompressionEnabled>false</CompressionEnabled>
     <!-- Linked Webcil modules otherwise retain absolute paths to the builder's PDBs. -->
     <TrimmerRemoveSymbols>true</TrimmerRemoveSymbols>
+    <!-- Games keep their own clocks. Skip the time zone database and lookup code. -->
+    <InvariantTimezone>true</InvariantTimezone>
+  </PropertyGroup>
+  <!-- mantis export web compiles ahead of time by default. AOT strips IL from the linked assemblies, so keep
+       its build apart or a later interpreted export reuses them and fails at startup. Keep the builder's SDK path
+       out of the native module. -->
+  <PropertyGroup Condition="'$(RunAOTCompilation)' == 'true'">
+    <IntermediateOutputPath>$(BaseIntermediateOutputPath)$(Configuration)/aot/</IntermediateOutputPath>
+    <OutputPath>bin/$(Configuration)/aot/</OutputPath>
+    <EmccExtraCFlags>$(EmccExtraCFlags) -ffile-prefix-map=$([MSBuild]::EnsureTrailingSlash($(NetCoreRoot)))=/dotnet/</EmccExtraCFlags>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../Game.csproj" />
