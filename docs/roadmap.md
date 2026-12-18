@@ -24,12 +24,12 @@ The first six checklists (01–06) define the release criteria. The next five (0
 | [Release qualification](roadmap/06-release.md) | 6 | 2 | `REL-06` |
 | **Release criteria** | **47** | **5** | |
 | [High-end 3D rendering](roadmap/07-rendering.md) | 6 | 18 | `MAT-02` |
-| [3D asset production and agent tools](roadmap/08-production.md) | 7 | 6 | `IMPORT-02` |
+| [3D asset production and agent tools](roadmap/08-production.md) | 8 | 5 | `IMPORT-04` |
 | [Environments and visual effects](roadmap/09-environments.md) | 0 | 12 | `ENV-01` |
 | [Characters, physics and gameplay systems](roadmap/10-characters.md) | 0 | 19 | `ANIM-01` |
 | [Playable 3D showcases](roadmap/11-showcases.md) | 0 | 7 | `SHOW-01` |
-| **High-end 3D** | **13** | **62** | |
-| **Total** | **60** | **67** | |
+| **High-end 3D** | **14** | **61** | |
+| **Total** | **61** | **66** | |
 
 <!-- progress:end -->
 

@@ -370,13 +370,71 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         }
     }
 
-    function setMaterialSampler(id, wrapS, wrapT, min, mag) {
+    // Prepared encodings in Mantis.Rendering.TextureFormat order. Bit i is set when the browser
+    // can sample format i. RGBA8 is always available as the decoded fallback.
+    const bptc = gl.getExtension('EXT_texture_compression_bptc');
+    const rgtc = gl.getExtension('EXT_texture_compression_rgtc');
+    const astc = gl.getExtension('WEBGL_compressed_texture_astc');
+    const etc = gl.getExtension('WEBGL_compressed_texture_etc');
+    const anisotropic = gl.getExtension('EXT_texture_filter_anisotropic');
+    const maxAnisotropy = anisotropic ? gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 1;
+    const compressed = [null,
+        bptc && [bptc.COMPRESSED_RGBA_BPTC_UNORM_EXT, bptc.COMPRESSED_SRGB_ALPHA_BPTC_UNORM_EXT],
+        rgtc && [rgtc.COMPRESSED_RED_GREEN_RGTC2_EXT, null],
+        astc && [astc.COMPRESSED_RGBA_ASTC_4x4_KHR, astc.COMPRESSED_SRGB8_ALPHA8_ASTC_4x4_KHR],
+        etc && [etc.COMPRESSED_RGBA8_ETC2_EAC, etc.COMPRESSED_SRGB8_ALPHA8_ETC2_EAC],
+        etc && [etc.COMPRESSED_RG11_EAC, null]];
+    stats.textureFormats = ['rgba8', 'bc7', 'bc5', 'astc4x4', 'etc2-rgba8', 'eac-rg11'].filter((_, i) => i === 0 || compressed[i]);
+    stats.maxAnisotropy = maxAnisotropy;
+    function textureFormats() {
+        return compressed.reduce((mask, entry, i) => entry || i === 0 ? mask | 1 << i : mask, 0);
+    }
+
+    // One complete prepared chain, every level from the base to 1x1, in a single heap range.
+    function setPreparedTexture(id, format, srgb, data, bytes, width, height) {
+        gl.activeTexture(gl.TEXTURE5);
+        let handle;
+        try {
+            handle = texture();
+            let offset = data >>> 0, total = 0;
+            for (let level = 0, w = width, h = height; ; level++) {
+                const size = format === 0 ? w * h * 4 : Math.ceil(w / 4) * Math.ceil(h / 4) * 16;
+                if (format === 0)
+                    gl.texImage2D(gl.TEXTURE_2D, level, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, w, h, 0, gl.RGBA,
+                        gl.UNSIGNED_BYTE, runtime.localHeapViewU8(), offset);
+                else
+                    gl.compressedTexImage2D(gl.TEXTURE_2D, level, compressed[format][srgb ? 1 : 0], w, h, 0,
+                        runtime.localHeapViewU8(), offset, size);
+                offset += size;
+                total += size;
+                if (w === 1 && h === 1) break;
+                w = Math.max(1, w >> 1);
+                h = Math.max(1, h >> 1);
+            }
+            if (total !== bytes) throw Error('Prepared texture size mismatch.');
+            if (gl.getError() !== gl.NO_ERROR) throw Error('Prepared texture upload failed.');
+        } catch (error) {
+            if (handle) gl.deleteTexture(handle);
+            throw error;
+        } finally {
+            gl.activeTexture(gl.TEXTURE0);
+        }
+        releaseImage(id);
+        images[id] = { handle, width, height, bytes };
+        stats.materialBytes += bytes;
+        stats.uploadedBytes += bytes;
+    }
+
+    function setMaterialSampler(id, wrapS, wrapT, min, mag, anisotropy) {
         const sampler = gl.createSampler();
         if (!sampler) throw Error('Cannot allocate a material sampler.');
         gl.samplerParameteri(sampler, gl.TEXTURE_WRAP_S, wrapS);
         gl.samplerParameteri(sampler, gl.TEXTURE_WRAP_T, wrapT);
         gl.samplerParameteri(sampler, gl.TEXTURE_MIN_FILTER, min);
         gl.samplerParameteri(sampler, gl.TEXTURE_MAG_FILTER, mag);
+        if (anisotropic && anisotropy > 1 && (min === gl.LINEAR_MIPMAP_LINEAR || min === gl.LINEAR_MIPMAP_NEAREST)
+            && mag === gl.LINEAR)
+            gl.samplerParameterf(sampler, anisotropic.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(anisotropy, maxAnisotropy));
         if (samplers[id]) gl.deleteSampler(samplers[id]);
         samplers[id] = sampler;
     }
@@ -743,6 +801,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     runtime.setModuleImports('renderer', {
         setTexture, setEnvironment, setVertices, setIndices, setInstances, retire, submit,
         setUv1, setMaterialTexture, setMaterialSampler, addMips, retireMaps, setSurfaceShader, retireSurfaceShader,
+        textureFormats, setPreparedTexture,
         beginSubmission: () => meter?.beginSubmission(stats.uploadedBytes)
     });
     return stats;

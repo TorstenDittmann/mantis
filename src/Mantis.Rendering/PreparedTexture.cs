@@ -1,0 +1,184 @@
+using System.Buffers.Binary;
+using System.Numerics;
+
+namespace Mantis.Rendering;
+
+/// <summary>GPU block encodings in a prepared texture. Rgba8 is the uncompressed layout.</summary>
+public enum TextureFormat : byte { Rgba8 = 0, Bc7 = 1, Bc5 = 2, Astc4x4 = 3, Etc2Rgba = 4, EacRg = 5 }
+
+/// <summary>How preparation filtered the mip chain. Normal maps store tangent X and Y only.</summary>
+public enum TextureRole : byte { Color = 0, Data = 1, Normal = 2 }
+
+/// <summary>One complete mip chain in a single encoding. Level data is stored back to back.</summary>
+public sealed class TextureChain
+{
+    private readonly int[] _offsets;
+
+    public TextureChain(TextureFormat format, int width, int height, byte[] data)
+    {
+        if (!Enum.IsDefined(format)) throw new ArgumentOutOfRangeException(nameof(format));
+        int levels = PreparedTexture.LevelCount(width, height);
+        _offsets = new int[levels + 1];
+        long offset = 0;
+        for (int level = 0; level < levels; level++)
+        {
+            _offsets[level] = (int)offset;
+            offset += PreparedTexture.LevelBytes(format, Math.Max(1, width >> level), Math.Max(1, height >> level));
+            if (offset > int.MaxValue) throw new ArgumentException("Texture chain exceeds 2 GiB.");
+        }
+        _offsets[levels] = (int)offset;
+        if (data.LongLength != offset) throw new ArgumentException($"Expected {offset} bytes for a {format} chain.");
+        Format = format;
+        Width = width;
+        Height = height;
+        Data = data;
+    }
+
+    public TextureFormat Format { get; }
+    public int Width { get; }
+    public int Height { get; }
+    public int Levels => _offsets.Length - 1;
+    /// <summary>Every level from largest to 1 × 1. Treat as immutable.</summary>
+    public byte[] Data { get; }
+    public int Offset(int level) => _offsets[level];
+    public int Length(int level) => _offsets[level + 1] - _offsets[level];
+    public ReadOnlySpan<byte> Level(int level) => Data.AsSpan(_offsets[level], Length(level));
+}
+
+/// <summary>
+/// An offline-prepared image with a complete mip chain in one or more GPU encodings, ordered by
+/// preference. Hosts upload the first encoding the device supports. Otherwise they decode the
+/// first encoding on the CPU and upload RGBA8, so every prepared image has an uncompressed fallback.
+/// </summary>
+public sealed class PreparedTexture
+{
+    public const int MaxSize = 8192, MaxChains = 4;
+    private const uint Magic = 0x5845544d; // "MTEX"
+    private const ushort Version = 1;
+    private TextureChain? _fallback;
+
+    public PreparedTexture(int width, int height, TextureRole role, int anisotropy, IReadOnlyList<TextureChain> chains)
+    {
+        if (width is < 1 or > MaxSize || height is < 1 or > MaxSize)
+            throw new ArgumentOutOfRangeException(nameof(width), $"Expected dimensions from 1 to {MaxSize}.");
+        if (!Enum.IsDefined(role)) throw new ArgumentOutOfRangeException(nameof(role));
+        if (anisotropy is < 1 or > 16) throw new ArgumentOutOfRangeException(nameof(anisotropy));
+        if (chains.Count is < 1 or > MaxChains || chains.Any(c => c.Width != width || c.Height != height)
+            || chains.DistinctBy(c => c.Format).Count() != chains.Count)
+            throw new ArgumentException("Expected one to four distinct chains matching the texture size.");
+        if (role != TextureRole.Normal && chains.Any(c => c.Format is TextureFormat.Bc5 or TextureFormat.EacRg))
+            throw new ArgumentException("Two-channel encodings are only valid for normal maps.");
+        Width = width;
+        Height = height;
+        Role = role;
+        Anisotropy = anisotropy;
+        Chains = chains.ToArray();
+    }
+
+    public int Width { get; }
+    public int Height { get; }
+    public int Levels => Chains[0].Levels;
+    public TextureRole Role { get; }
+    /// <summary>Requested maximum anisotropy for mip-filtered samplers, 1 to 16.</summary>
+    public int Anisotropy { get; }
+    public IReadOnlyList<TextureChain> Chains { get; }
+
+    /// <summary>The RGBA8 chain a host uploads when it supports none of the prepared encodings.</summary>
+    public TextureChain Fallback => _fallback ??=
+        Chains.FirstOrDefault(c => c.Format == TextureFormat.Rgba8) ?? Decode(Chains[0]);
+
+    public static int LevelCount(int width, int height) => 1 + BitOperations.Log2((uint)Math.Max(width, height));
+
+    public static int LevelBytes(TextureFormat format, int width, int height) => format == TextureFormat.Rgba8
+        ? checked(width * height * 4)
+        : checked((width + 3) / 4 * ((height + 3) / 4) * BlockBytes(format));
+
+    public static long ChainBytes(TextureFormat format, int width, int height)
+    {
+        long total = 0;
+        for (int level = 0; level < LevelCount(width, height); level++)
+            total += LevelBytes(format, Math.Max(1, width >> level), Math.Max(1, height >> level));
+        return total;
+    }
+
+    private static int BlockBytes(TextureFormat format) => format switch
+    {
+        TextureFormat.Bc7 or TextureFormat.Bc5 or TextureFormat.Astc4x4 or TextureFormat.Etc2Rgba or TextureFormat.EacRg => 16,
+        _ => throw new ArgumentOutOfRangeException(nameof(format))
+    };
+
+    private static TextureChain Decode(TextureChain chain)
+    {
+        var data = new byte[ChainBytes(TextureFormat.Rgba8, chain.Width, chain.Height)];
+        int at = 0;
+        for (int level = 0; level < chain.Levels; level++)
+        {
+            int w = Math.Max(1, chain.Width >> level), h = Math.Max(1, chain.Height >> level);
+            TextureCodecs.Decode(chain.Format, chain.Level(level), w, h, data.AsSpan(at, w * h * 4));
+            at += w * h * 4;
+        }
+        return new TextureChain(TextureFormat.Rgba8, chain.Width, chain.Height, data);
+    }
+
+    public void Save(Stream destination)
+    {
+        Span<byte> header = stackalloc byte[20];
+        BinaryPrimitives.WriteUInt32LittleEndian(header, Magic);
+        BinaryPrimitives.WriteUInt16LittleEndian(header[4..], Version);
+        header[6] = (byte)Role;
+        header[7] = (byte)Anisotropy;
+        BinaryPrimitives.WriteInt32LittleEndian(header[8..], Width);
+        BinaryPrimitives.WriteInt32LittleEndian(header[12..], Height);
+        header[16] = (byte)Levels;
+        header[17] = (byte)Chains.Count;
+        destination.Write(header);
+        Span<byte> entry = stackalloc byte[8];
+        foreach (var chain in Chains)
+        {
+            entry.Clear();
+            entry[0] = (byte)chain.Format;
+            BinaryPrimitives.WriteInt32LittleEndian(entry[4..], chain.Data.Length);
+            destination.Write(entry);
+        }
+        foreach (var chain in Chains) destination.Write(chain.Data);
+    }
+
+    /// <summary>Read a prepared texture. The budget limits the total encoded bytes accepted.</summary>
+    public static PreparedTexture Load(Stream source, long budget = 1L << 30)
+    {
+        Span<byte> header = stackalloc byte[20];
+        source.ReadExactly(header);
+        if (BinaryPrimitives.ReadUInt32LittleEndian(header) != Magic || BinaryPrimitives.ReadUInt16LittleEndian(header[4..]) != Version)
+            throw new InvalidDataException("Expected a version 1 Mantis texture.");
+        int width = BinaryPrimitives.ReadInt32LittleEndian(header[8..]);
+        int height = BinaryPrimitives.ReadInt32LittleEndian(header[12..]);
+        int count = header[17];
+        if (header[6] > (byte)TextureRole.Normal || header[7] is < 1 or > 16 || width is < 1 or > MaxSize
+            || height is < 1 or > MaxSize || header[16] != LevelCount(width, height) || count is < 1 or > MaxChains
+            || header[18] != 0 || header[19] != 0)
+            throw new InvalidDataException("Invalid Mantis texture header.");
+        var formats = new (TextureFormat Format, int Bytes)[count];
+        Span<byte> entry = stackalloc byte[8];
+        for (int i = 0; i < count; i++)
+        {
+            source.ReadExactly(entry);
+            var format = (TextureFormat)entry[0];
+            int bytes = BinaryPrimitives.ReadInt32LittleEndian(entry[4..]);
+            if (!Enum.IsDefined(format) || entry[1] != 0 || entry[2] != 0 || entry[3] != 0
+                || bytes != ChainBytes(format, width, height))
+                throw new InvalidDataException("Invalid Mantis texture chain.");
+            if ((budget -= bytes) < 0) throw new InvalidDataException("Prepared textures exceed their size budget.");
+            formats[i] = (format, bytes);
+        }
+        var chains = new TextureChain[count];
+        for (int i = 0; i < count; i++)
+        {
+            var data = new byte[formats[i].Bytes];
+            source.ReadExactly(data);
+            chains[i] = new TextureChain(formats[i].Format, width, height, data);
+        }
+        if (source.ReadByte() != -1) throw new InvalidDataException("Unexpected data after the Mantis texture.");
+        try { return new PreparedTexture(width, height, (TextureRole)header[6], header[7], chains); }
+        catch (ArgumentException e) { throw new InvalidDataException(e.Message, e); }
+    }
+}

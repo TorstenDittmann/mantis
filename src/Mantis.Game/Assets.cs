@@ -10,6 +10,16 @@ namespace Mantis.Game;
 
 public sealed record MeshLevelInfo(int Vertices, int Triangles, int Tangents);
 
+/// <summary>One prepared texture. FallbackBytes is the RGBA8 chain a host keeps without any listed encoding.</summary>
+public sealed record TextureInfo(string Path, string Role, int Width, int Height, int Levels, int Anisotropy,
+    IReadOnlyDictionary<string, long> Formats, long FallbackBytes)
+{
+    internal static TextureInfo From(string path, PreparedTexture texture) => new(path, texture.Role.ToString().ToLowerInvariant(),
+        texture.Width, texture.Height, texture.Levels, texture.Anisotropy,
+        texture.Chains.ToDictionary(c => c.Format.ToString().ToLowerInvariant(), c => (long)c.Data.Length),
+        PreparedTexture.ChainBytes(TextureFormat.Rgba8, texture.Width, texture.Height));
+}
+
 /// <summary>Small, inspectable asset descriptors. Pixel rectangles use a top-left origin.</summary>
 public sealed record AssetInfo(string Kind, string Id, string? Source = null,
     int X = 0, int Y = 0, int Width = 0, int Height = 0, int Vertices = 0, int Triangles = 0, string? Tint = null)
@@ -34,6 +44,8 @@ public sealed record AssetInfo(string Kind, string Id, string? Source = null,
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Parameters { get; init; }
     public IReadOnlyDictionary<string, float>? Clips { get; init; }
+    /// <summary>Prepared textures of a scene with the bytes of each encoding. Hosts keep one encoding resident.</summary>
+    public IReadOnlyList<TextureInfo>? Textures { get; init; }
 }
 
 /// <summary>Validated game assets. Meshes and atlas pixels are shared across draws and sessions.</summary>
@@ -119,6 +131,7 @@ public sealed partial class Assets
         var meshFiles = new Dictionary<string, Mesh>(StringComparer.Ordinal);
         var sceneBudget = new SceneBudget();
         var sceneFiles = new Dictionary<string, ModelScene>(StringComparer.Ordinal);
+        var sceneTextures = new Dictionary<string, (string Path, PreparedTexture Texture)[]>(StringComparer.Ordinal);
         var environmentFiles = new Dictionary<string, EnvironmentMap>(StringComparer.Ordinal);
         var surfaceFiles = new Dictionary<string, SurfaceShader>(StringComparer.Ordinal);
         var prefabs = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -143,8 +156,14 @@ public sealed partial class Assets
                         string scenePath = PathFor(value, id, ".glb");
                         if (!sceneFiles.TryGetValue(scenePath, out var model))
                         {
+                            // Prepared textures sit beside the GLB and are shared by every scene that names them.
+                            string folder = scenePath[..(scenePath.LastIndexOf('/') + 1)];
+                            sceneBudget.Open = name => open(folder + name);
+                            sceneBudget.Used.Clear();
                             model = Decode(id, scenePath, open, stream => ReadScene(stream, sceneBudget));
                             sceneFiles.Add(scenePath, model);
+                            sceneTextures.Add(scenePath, sceneBudget.Used.Select(name => (folder + name,
+                                sceneBudget.Textures[name].Prepared!)).ToArray());
                         }
                         _scenes.Add(id, model);
                         var unique = model.Primitives.Select(p => p.Mesh).Distinct().ToArray();
@@ -158,7 +177,9 @@ public sealed partial class Assets
                             NodeNames = model.Nodes.Where(n => n.Active).Select(n => n.Name).Take(128).ToArray(),
                             MaterialNames = model.Primitives.DistinctBy(p => p.MaterialIndex)
                                 .Select(p => p.MaterialName).Take(128).ToArray(),
-                            Diagnostics = model.Diagnostics
+                            Diagnostics = model.Diagnostics,
+                            Textures = sceneTextures[scenePath].Length == 0 ? null : sceneTextures[scenePath]
+                                .Select(t => TextureInfo.From(t.Path, t.Texture)).ToArray()
                         });
                         break;
                     case "environments":

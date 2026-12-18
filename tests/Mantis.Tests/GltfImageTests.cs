@@ -44,9 +44,9 @@ public sealed class GltfImageTests
     public void BoundsNonBaselinePngBeforeConversion()
     {
         var bytes = Convert.FromBase64String(Palette);
-        BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(20), 4097);
+        BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(20), 8193);
         var error = Assert.Throws<InvalidDataException>(() => GltfImages.Normalize(bytes, "image/png"));
-        Assert.Contains("4096", error.Message);
+        Assert.Contains("8192", error.Message);
     }
 
     [Fact]

@@ -8,8 +8,13 @@ namespace Mantis.Game;
 public sealed partial class Assets
 {
     /// <summary>Read a static 8-bit RGB or RGBA PNG. The caller retains ownership of the stream.</summary>
-    public static Atlas ReadPng(Stream stream)
+    public static Atlas ReadPng(Stream stream) => ReadPng(stream, 4096);
+
+    /// <summary>Read a PNG up to maxSize pixels on each side, at most 8192 for offline texture preparation.</summary>
+    public static Atlas ReadPng(Stream stream, int maxSize)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxSize, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(maxSize, PreparedTexture.MaxSize);
         Span<byte> header = stackalloc byte[8];
         stream.ReadExactly(header);
         if (header[0] != 137 || !header[1..].SequenceEqual("PNG\r\n\x1a\n"u8))
@@ -23,8 +28,8 @@ public sealed partial class Assets
             stream.ReadExactly(header);
             int size = BinaryPrimitives.ReadInt32BigEndian(header);
             string kind = Encoding.ASCII.GetString(header[4..]);
-            if (size < 0 || size > 128 * 1024 * 1024 - compressed.Length)
-                throw new InvalidDataException("PNG data exceeds 128 MiB.");
+            if (size < 0 || size > (maxSize > 4096 ? 256 : 128) * 1024 * 1024 - compressed.Length)
+                throw new InvalidDataException("PNG data exceeds its size limit.");
             // Read the image chunks directly into the zlib input to avoid a second copy of a large atlas.
             int start = (int)compressed.Length;
             if (kind == "IDAT")
@@ -45,8 +50,8 @@ public sealed partial class Assets
                         throw new InvalidDataException("Expected a non-interlaced, 8-bit RGB or RGBA PNG.");
                     width = BinaryPrimitives.ReadInt32BigEndian(data);
                     height = BinaryPrimitives.ReadInt32BigEndian(data[4..]);
-                    if (width is < 1 or > 4096 || height is < 1 or > 4096)
-                        throw new InvalidDataException("PNG dimensions must be between 1 and 4096 pixels.");
+                    if (width < 1 || width > maxSize || height < 1 || height > maxSize)
+                        throw new InvalidDataException($"PNG dimensions must be between 1 and {maxSize} pixels.");
                     channels = data[9] == 6 ? 4 : 3;
                     break;
                 case "IDAT":

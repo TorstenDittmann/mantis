@@ -8,11 +8,12 @@ public sealed partial class SdlHost
 {
     // The same pixels can represent sRGB color in one slot and linear data in another.
     private readonly record struct ImageKey(Atlas Image, bool Srgb);
-    private readonly record struct SamplerKey(int S, int T, int Min, int Mag)
+    private readonly record struct SamplerKey(int S, int T, int Min, int Mag, int Anisotropy)
     {
-        public SamplerKey(TextureMap map) : this(map.WrapS, map.WrapT, map.MinFilter, map.MagFilter) { }
+        public SamplerKey(TextureMap map) : this(map.WrapS, map.WrapT, map.MinFilter, map.MagFilter, map.Anisotropy) { }
     }
-    private readonly record struct ImageTexture(nint Handle, int Levels, long Bytes);
+    // Chain is the uploaded prepared encoding, or null for runtime pixels with GPU-generated mips.
+    private readonly record struct ImageTexture(nint Handle, int Levels, long Bytes, TextureChain? Chain);
     private readonly Dictionary<ImageKey, ImageTexture> _images = [];
     private readonly Dictionary<SamplerKey, nint> _samplers = [];
     private readonly Dictionary<ImageKey, bool> _neededImages = [];
@@ -71,6 +72,26 @@ public sealed partial class SdlHost
         foreach (var (key, mip) in _neededImages)
         {
             var image = key.Image;
+            if (image.Prepared is { } prepared)
+            {
+                // Prepared images arrive with every level. Upload once whatever the sampler needs.
+                if (!_images.TryGetValue(key, out var resident))
+                {
+                    var (chain, format) = ChooseEncoding(prepared, key.Srgb);
+                    var handle = Require(CreateGPUTexture(_device, new GPUTextureCreateInfo
+                    {
+                        Width = (uint)image.Width, Height = (uint)image.Height,
+                        Type = GPUTextureType.TextureType2D, NumLevels = (uint)chain.Levels, LayerCountOrDepth = 1,
+                        Format = format, SampleCount = GPUSampleCount.SampleCount1, Usage = GPUTextureUsageFlags.Sampler
+                    }));
+                    _images[key] = resident = new(handle, chain.Levels, chain.Data.Length, chain);
+                    size = checked((size + 15) & ~15);
+                    _newImages.Add((key, size));
+                    size = checked(size + chain.Data.Length);
+                }
+                MaterialBytes += resident.Bytes;
+                continue;
+            }
             int levels = mip ? 1 + BitOperations.Log2((uint)Math.Max(image.Width, image.Height)) : 1;
             if (!_images.TryGetValue(key, out var texture) || texture.Levels < levels)
             {
@@ -86,12 +107,40 @@ public sealed partial class SdlHost
                 for (int level = 0; level < levels; level++)
                     bytes += 4L * Math.Max(1, image.Width >> level) * Math.Max(1, image.Height >> level);
                 if (texture.Handle != 0) ReleaseGPUTexture(_device, texture.Handle);
-                _images[key] = texture = new(handle, levels, bytes);
+                _images[key] = texture = new(handle, levels, bytes, null);
+                size = checked((size + 15) & ~15);
                 _newImages.Add((key, size));
                 size = checked(size + image.Pixels.Length);
             }
             MaterialBytes += texture.Bytes;
         }
+    }
+
+    /// <summary>Encoding of prepared material images on this device: BC, ASTC or RGBA8 when neither is supported.</summary>
+    public string? PreparedEncoding { get; private set; }
+
+    // The first prepared encoding the device samples, otherwise the CPU-decoded RGBA8 chain.
+    // Block-compressed textures need whole blocks at the base level.
+    private (TextureChain, GPUTextureFormat) ChooseEncoding(PreparedTexture prepared, bool srgb)
+    {
+        foreach (var chain in prepared.Chains)
+        {
+            GPUTextureFormat? format = chain.Format switch
+            {
+                TextureFormat.Bc7 => srgb ? GPUTextureFormat.BC7RGBAUnormSRGB : GPUTextureFormat.BC7RGBAUnorm,
+                TextureFormat.Bc5 when !srgb => GPUTextureFormat.BC5RGUnorm,
+                TextureFormat.Astc4x4 => srgb ? GPUTextureFormat.ASTC4X4UnormSRGB : GPUTextureFormat.ASTC4X4Unorm,
+                TextureFormat.Rgba8 => srgb ? GPUTextureFormat.R8G8B8A8UnormSRGB : Rgba,
+                _ => null
+            };
+            if (format is not { } supported || (chain.Format != TextureFormat.Rgba8 && (prepared.Width % 4 != 0 || prepared.Height % 4 != 0))
+                || !GPUTextureSupportsFormat(_device, supported, GPUTextureType.TextureType2D, GPUTextureUsageFlags.Sampler))
+                continue;
+            PreparedEncoding = chain.Format.ToString().ToLowerInvariant();
+            return (chain, supported);
+        }
+        PreparedEncoding = "rgba8";
+        return (prepared.Fallback, srgb ? GPUTextureFormat.R8G8B8A8UnormSRGB : Rgba);
     }
 
     private nint CreateSampler(SamplerKey key)
@@ -108,7 +157,10 @@ public sealed partial class SdlHost
             MagFilter = key.Mag == 9729 ? GPUFilter.Linear : GPUFilter.Nearest,
             MinFilter = key.Min is 9729 or 9985 or 9987 ? GPUFilter.Linear : GPUFilter.Nearest,
             MipmapMode = key.Min >= 9986 ? GPUSamplerMipmapMode.Linear : GPUSamplerMipmapMode.Nearest,
-            MinLod = 0, MaxLod = key.Min >= 9984 ? 32 : 0
+            MinLod = 0, MaxLod = key.Min >= 9984 ? 32 : 0,
+            // Anisotropy applies to linear mip filtering. The device clamps the maximum.
+            EnableAnisotropy = key.Anisotropy > 1 && key.Min is 9985 or 9987 && key.Mag == 9729,
+            MaxAnisotropy = key.Anisotropy
         }));
     }
 

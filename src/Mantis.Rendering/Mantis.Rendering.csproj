@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="mantis" />
+    <InternalsVisibleTo Include="Mantis.Tests" />
     <ProjectReference Include="../Mantis.Core/Mantis.Core.csproj" />
   </ItemGroup>
 </Project>

@@ -143,8 +143,24 @@ public sealed partial class SdlHost
                     new GPUBufferRegion { Buffer = handle, Size = (uint)bytes }, true);
             }
             foreach (var (key, offset) in _newImages)
-                UploadToGPUTexture(pass, new GPUTextureTransferInfo { TransferBuffer = _staging, Offset = (uint)offset },
-                    Region(_images[key].Handle, key.Image.Width, key.Image.Height), false);
+            {
+                var texture = _images[key];
+                if (texture.Chain is not { } chain)
+                {
+                    UploadToGPUTexture(pass, new GPUTextureTransferInfo { TransferBuffer = _staging, Offset = (uint)offset },
+                        Region(texture.Handle, key.Image.Width, key.Image.Height), false);
+                    continue;
+                }
+                for (int level = 0; level < chain.Levels; level++)
+                {
+                    var region = Region(texture.Handle, Math.Max(1, chain.Width >> level), Math.Max(1, chain.Height >> level));
+                    region.MipLevel = (uint)level;
+                    UploadToGPUTexture(pass, new GPUTextureTransferInfo
+                    {
+                        TransferBuffer = _staging, Offset = (uint)(offset + chain.Offset(level))
+                    }, region, false);
+                }
+            }
             _environmentMap = map;
             _texture = atlas;
             UploadedBytes = size;
@@ -155,8 +171,9 @@ public sealed partial class SdlHost
             ReleaseRetired();
         }
 
+        // Prepared images already carry their filtered levels. Only runtime pixels need generated mips.
         foreach (var (key, _) in _newImages)
-            if (_images[key].Levels > 1) GenerateMipmapsForGPUTexture(commands, _images[key].Handle);
+            if (_images[key] is { Chain: null, Levels: > 1 } generated) GenerateMipmapsForGPUTexture(commands, generated.Handle);
 
         void Queue<T>(T[] data, ulong revision = 0) where T : unmanaged
         {
@@ -206,7 +223,7 @@ public sealed partial class SdlHost
         {
             var destination = new Span<byte>((void*)mapped, size);
             foreach (var (key, offset) in _newImages)
-                key.Image.Pixels.AsSpan().CopyTo(destination[offset..]);
+                (_images[key].Chain?.Data ?? key.Image.Pixels).AsSpan().CopyTo(destination[offset..]);
             environment.CopyTo(destination);
             pixels.CopyTo(destination[environment.Length..]);
             foreach (var (array, offset, length, _, _) in _pending)

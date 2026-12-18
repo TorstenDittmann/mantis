@@ -6,6 +6,9 @@ namespace Mantis.Game;
 
 public sealed partial class Assets
 {
+    /// <summary>glTF MIME type of a prepared Mantis texture referenced beside a GLB.</summary>
+    public const string PreparedMime = "image/vnd.mantis.texture";
+
     private sealed partial class Glb
     {
         private sealed record Slot(string Name, PbrMaterial Factors, SurfaceMaps Maps)
@@ -43,12 +46,10 @@ public sealed partial class Assets
                 int source = OptionalIndex(texture, "source", decoded.Length);
                 if (source < 0) throw new InvalidDataException($"Missing core glTF image source for texture {i}.");
                 int sampler = OptionalIndex(texture, "sampler", settings.Length);
-                if (sampler < 0) maps[i] = new TextureMap(decoded[source]);
-                else
-                {
-                    var spec = settings[sampler];
-                    maps[i] = new TextureMap(decoded[source], 0, spec.S, spec.T, spec.Min, spec.Mag);
-                }
+                var spec = sampler < 0 ? (S: 10497, T: 10497, Min: 9987, Mag: 9729) : settings[sampler];
+                // Prepared textures carry the anisotropy chosen in the recipe for mip-filtered samplers.
+                int anisotropy = decoded[source].Prepared is { } prepared && spec.Min >= 9984 ? prepared.Anisotropy : 1;
+                maps[i] = new TextureMap(decoded[source], 0, spec.S, spec.T, spec.Min, spec.Mag, anisotropy);
             }
 
             var slots = new Slot[_materials.Length];
@@ -72,9 +73,18 @@ public sealed partial class Assets
             for (int i = 0; i < images.Length; i++)
             {
                 var image = images[i];
+                string? mime = image.TryGetProperty("mimeType", out var tag) ? tag.GetString() : null;
+                if (mime == PreparedMime && image.TryGetProperty("uri", out var uri) && !image.TryGetProperty("bufferView", out _))
+                {
+                    try { result[i] = ReadPreparedImage(uri.GetString() ?? "", budget); }
+                    catch (Exception e) when (e is InvalidDataException or IOException or ArgumentException)
+                    {
+                        throw new InvalidDataException($"glTF image {i} (prepared texture). {e.Message}");
+                    }
+                    continue;
+                }
                 if (image.TryGetProperty("uri", out _) || !image.TryGetProperty("bufferView", out _))
                     throw new InvalidDataException($"glTF image {i} requires an embedded bufferView. Prepare external assets first.");
-                string? mime = image.TryGetProperty("mimeType", out var tag) ? tag.GetString() : null;
                 if (mime is not ("image/png" or "image/jpeg"))
                     throw new InvalidDataException($"Unsupported MIME type '{mime}' for glTF image {i}. Expected PNG or JPEG.");
                 var view = _views[OptionalIndex(image, "bufferView", _views.Length)];

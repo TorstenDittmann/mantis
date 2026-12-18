@@ -89,6 +89,56 @@ Use a lit PBR scene. See [environment lighting](environment-lighting.md) for ori
 
 The [decoder](../src/Mantis.Cli/Projects/Radiance.cs) reads flat RGBE and per-channel run-length encoding, including both axis orders and all axis directions. It normalizes pixel order to top-down rows. It leaves gamma and exposure metadata unapplied. Convert XYZE and old-style RGBE repeat markers first. The header limit is 16 KiB. Each dimension is limited to 16,384 pixels with up to 8,388,608 pixels total. Values outside the finite nonnegative half-float range are rejected. Unique prepared environment files must fit in 128 MiB.
 
+## Prepare large textures
+
+Add a `textures` section to prepare the images of every `scenes` entry offline. Without it, scenes keep embedded PNGs up to 4,096 pixels and hosts build mipmaps at load time.
+
+```json
+{
+  "scenes": { "hall": "hall.glb" },
+  "textures": { "formats": ["bc"], "anisotropy": 8 },
+  "targets": {
+    "web": { "textures": { "formats": ["astc", "bc"], "anisotropy": 4, "maxSize": 4096 } }
+  }
+}
+```
+
+Each image becomes an `Assets/Prepared/<sha256>.mtex` file beside the scene GLB. The file holds the full mip chain once per listed format, in order of preference. The GLB refers to it by name with the `image/vnd.mantis.texture` MIME type. Hosts upload the first format the GPU supports. Otherwise they decode the first chain on the CPU and upload RGBA8 levels. They never generate mipmaps for a prepared image.
+
+| Setting | Choices | Default |
+| --- | --- | --- |
+| `formats` | One to four of `bc`, `astc`, `etc2` and `rgba8` | `["bc", "astc"]` for `web`, `["bc"]` otherwise |
+| `anisotropy` | 1–16 samples for trilinear and linear-mipmap samplers | 8 |
+| `maxSize` | Power of two from 1 to 8,192. Larger sources halve until they fit | 8,192 |
+
+| Family | Color and data maps | Normal maps | Hosts |
+| --- | --- | --- | --- |
+| `bc` | BC7, 1 byte per texel | BC5 RG, 1 byte per texel | Desktop GPUs; WebGL with `EXT_texture_compression_bptc` and `_rgtc` |
+| `astc` | ASTC 4x4, 1 byte per texel | ASTC 4x4 | Mobile and Apple GPUs, WebGL with `WEBGL_compressed_texture_astc` |
+| `etc2` | ETC2 RGBA8 with EAC alpha, 1 byte per texel | EAC RG11, 1 byte per texel | WebGL with `WEBGL_compressed_texture_etc`. SDL has no ETC2 path and uses the RGBA8 fallback |
+| `rgba8` | Uncompressed, 4 bytes per texel | Uncompressed | Every host |
+
+Preparation reads the material that uses each image to pick its role. Base color and emissive maps filter in linear light and stay sRGB. Each mask material's base color keeps its alpha-test coverage at every level, so cutout foliage and fences do not thin out at a distance. Normal maps store X and Y only. Every level is renormalized and the shader rebuilds Z. Other maps filter as linear data. An image shared by a normal map and another slot is treated as data. The first mask cutoff applies to a shared color image. Hosts upload block formats only when the full-size image is divisible by four on both sides. Other images use the RGBA8 fallback.
+
+The report's `textures` object lists `count`, newly `encoded` files, `diskBytes`, `downloadBytes`, `fallbackGpuBytes` and `formats` with stored and resident bytes per encoding. `items` holds the same values per file, with the source size and role. Download bytes estimate a server's deflate compression. GPU bytes count every level of one encoding without alignment or driver overhead. The metadata keeps the same values under `textures`. `mantis check` shows each map's anisotropy and prepared role, levels and formats under `mappedMaterials`.
+
+The texture settings, source digest, role, cutoff and encoder version name each file. Unchanged images reuse their files across runs, scenes and targets. Changing a setting encodes again. On four CPU cores the test prepared its 2K, 4K and 8K sets of three maps in about one minute for BC and two minutes for BC plus ASTC.
+
+The [texture test](../tests/textures-smoke.py) measured three 2K, 4K and 8K maps: color, normal and cutout.
+
+| Maps | Formats in the files | Disk MB | Download MB | Resident GPU MB | RGBA8 fallback GPU MB |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 3 × 2K | BC (desktop default) | 16.8 | 4.5 | 16.8 | 67.1 |
+| 3 × 4K | BC | 67.1 | 17.8 | 67.1 | 268.4 |
+| 3 × 8K | BC | 268.4 | 69.7 | 268.4 | 1,073.7 |
+| 3 × 2K | ASTC and BC (web default) | 33.6 | 8.9 | 16.8 | 67.1 |
+| 3 × 4K | ASTC and BC | 134.2 | 34.9 | 67.1 | 268.4 |
+| 3 × 8K | ASTC and BC | 536.9 | 136.6 | 268.4 | 1,073.7 |
+| 3 × 2K | RGBA8 and ETC2 | 83.9 | 17.1 | 16.8 with ETC2, 67.1 without | 67.1 |
+| 3 × 4K | RGBA8 and ETC2 | 335.5 | 66.1 | 67.1 with ETC2, 268.4 without | 268.4 |
+
+A host keeps one chain resident, so extra formats only cost disk and download. The download column assumes the web server compresses the files. Keep 8K maps for desktop targets. A browser needs a download over 100 MB and a GPU with BC or ASTC support for one 8K set, so use `maxSize` 2048 or 4096 in the `web` target.
+
 ## Find the output
 
 | File | Contents |
@@ -97,6 +147,7 @@ The [decoder](../src/Mantis.Cli/Projects/Radiance.cs) reads flat RGBE and per-ch
 | `Assets/Prepared/atlas.png` | RGBA8 atlas when the recipe includes sprites |
 | `Assets/Prepared/<sha256>.<ext>` | Byte-for-byte copies of declared models, rigs and prefab compositions |
 | `Assets/Prepared/<sha256>.glb` | Self-contained glTF scene with embedded PNG images when using `scenes` |
+| `Assets/Prepared/<sha256>.mtex` | Prepared texture with mip chains per GPU format when using `textures` |
 | `Assets/Prepared/<filter-key>.mibl` | Versioned environment map and checksum, one per distinct source and filter combination |
 | `Assets/Prepared/metadata.json` | Source hashes, byte counts, credits, atlas dimensions, UVs, output digests and build fingerprint |
 | `Assets/Prepared/metadata.sha256` | Integrity check for the generated metadata |
@@ -122,7 +173,7 @@ A game can use the same IDs across platforms while shipping smaller images, mesh
 }
 ```
 
-The `web` and `desktop` sections overlay the base recipe by ID. An override replaces one complete entry, including any omitted environment settings that revert to their defaults. Unmentioned entries such as `star` and `steps` are inherited. You can override `padding` and individual entries in `sprites`, `scenes`, `meshes`, `rigs`, `materials`, `prefabs`, `environments` and `licenses`. Use target-specific license entries for loose files referenced only by that variant.
+The `web` and `desktop` sections overlay the base recipe by ID. An override replaces one complete entry, including any omitted environment settings that revert to their defaults. Unmentioned entries such as `star` and `steps` are inherited. You can override `padding`, the whole `textures` object and individual entries in `sprites`, `scenes`, `meshes`, `rigs`, `materials`, `prefabs`, `environments` and `licenses`. Use target-specific license entries for loose files referenced only by that variant.
 
 ```sh
 mantis prepare --project MyGame --target web
@@ -159,4 +210,4 @@ The [interruption test](../tests/prepare-recovery-smoke.py) kills the process af
 
 ## Limits
 
-The recipe supports 1–4,096 asset IDs total, up to 1 MiB of UTF-8 JSON and 128 MiB of distinct source data. Generated metadata is limited to 16 MiB. Export static, non-interlaced RGB or RGBA PNGs with 8 bits per channel. One atlas must fit within 4,096 × 4,096 pixels including the reserved top row and 0–8 pixels of extruded edge padding per side. The default padding is one pixel. The packer never scales, rotates or crops source images. If no shelf layout fits, reduce the sprite dimensions, padding or count.
+The recipe supports 1–4,096 asset IDs total, up to 1 MiB of UTF-8 JSON and 1 GiB of distinct source data. Generated metadata is limited to 16 MiB. Packed scene images may reach 4,096 × 4,096 pixels, or 8,192 × 8,192 with a `textures` section. One prepared texture may hold 1 GiB and all prepared textures 2 GiB. Export static, non-interlaced RGB or RGBA PNGs with 8 bits per channel. One atlas must fit within 4,096 × 4,096 pixels including the reserved top row and 0–8 pixels of extruded edge padding per side. The default padding is one pixel. The packer never scales, rotates or crops source images. If no shelf layout fits, reduce the sprite dimensions, padding or count.

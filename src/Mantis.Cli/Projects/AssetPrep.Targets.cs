@@ -38,6 +38,14 @@ internal sealed partial class AssetPrep
             foreach (var section in variant.Value.EnumerateObject())
             {
                 bool selected = variant.Name == target;
+                if (section.Name == "textures")
+                {
+                    // One complete textures object replaces the base settings for this target.
+                    if (section.Value.ValueKind != JsonValueKind.Object)
+                        throw Error($"Expected an object in 'targets.{variant.Name}.textures'.");
+                    if (selected) effective["textures"] = JsonNode.Parse(section.Value.GetRawText());
+                    continue;
+                }
                 if (section.Name == "padding")
                 {
                     if (section.Value.ValueKind != JsonValueKind.Number || !section.Value.TryGetInt32(out int n)
