@@ -1,10 +1,60 @@
 #version 450
+// Grade the world into the screen or a view texture. WebGL builds this program from the same
+// source. A project screen function follows the template when CUSTOM is defined.
+#ifdef WEB
+precision highp float;
+precision highp int;
+uniform highp sampler2D sceneColor;
+uniform vec4 postTint;
+uniform vec4 postLens;
+#define colorScale postTint
+#define lens postLens
+#else
 layout(set = 2, binding = 0) uniform sampler2D sceneColor;
 layout(location = 0) flat in vec4 colorScale;
 layout(location = 1) in vec2 texCoord;
-// Pixel size, scanline and vignette amounts, then 1 to write linear values to an sRGB view texture.
+// Pixel size (negative for a row count), scanline and vignette amounts, then 1 to write
+// linear values to an sRGB view texture.
 layout(location = 2) flat in vec4 lens;
+#endif
 layout(location = 0) out vec4 pixel;
+
+#ifdef CUSTOM
+// Parameters come from the ScreenEffect. screenFrame holds Lens.Time.
+#ifdef WEB
+uniform vec4 screenParameters[8];
+uniform vec4 screenFrame;
+#else
+layout(set = 3, binding = 0, std140) uniform ScreenParameters { vec4 screenParameters[8]; vec4 screenFrame; };
+#endif
+struct ScreenInput {
+    vec2 uv;
+    vec2 pixel;
+    vec2 size;
+    vec2 block;
+    float blockSize;
+    float time;
+};
+void screen(inout vec3 color, ScreenInput i);
+#endif
+
+float hash21(vec2 p) {
+    vec3 a = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973));
+    a += dot(a, a.yzx + 33.33);
+    return fract((a.x + a.y) * a.z);
+}
+float noise2(vec2 p) {
+    vec2 q = floor(p), f = fract(p);
+    f = f*f*(3.-2.*f);
+    return mix(mix(hash21(q),hash21(q+vec2(1,0)),f.x),
+               mix(hash21(q+vec2(0,1)),hash21(q+vec2(1,1)),f.x),f.y);
+}
+// Ordered dither threshold in [0, 1) for a 4x4 Bayer matrix.
+float bayer4(vec2 p) {
+    ivec2 q = ivec2(mod(floor(p), 4.));
+    int b = ((q.x ^ q.y) & 1) * 8 + (q.y & 1) * 4 + (((q.x ^ q.y) >> 1) & 1) * 2 + ((q.y >> 1) & 1);
+    return (float(b) + .5) / 16.;
+}
 
 vec3 linearToSrgb(vec3 c) {
     c = clamp(c, 0., 1.);
@@ -16,24 +66,60 @@ vec3 srgbToLinear(vec3 c) {
     return mix(pow((c + .055) / 1.055, vec3(2.4)), c / 12.92, lessThanEqual(c, vec3(.04045)));
 }
 
-void main() {
-    // Source and target share a size. Count pixels from the top left, like the WebGL pass.
-    ivec2 size = textureSize(sceneColor, 0);
-    ivec2 position = min(ivec2(texCoord * vec2(size)), size - 1);
-    int block = max(int(lens.x), 1);
-    ivec2 source = min(position / block * block + block / 2, size - 1);
-    vec4 original = texelFetch(sceneColor, source, 0);
-    vec3 rgb;
+// Read the world at a pixel counted from the top left.
+vec4 mantisTexel(ivec2 p) {
+#ifdef WEB
+    // WebGL framebuffers start at the bottom row.
+    return texelFetch(sceneColor, ivec2(p.x, textureSize(sceneColor, 0).y - 1 - p.y), 0);
+#else
+    return texelFetch(sceneColor, p, 0);
+#endif
+}
+
+// Exposure multiplier, fitted ACES curve, linear tint, then one display transfer.
+vec3 mantisGrade(vec3 original) {
     if (colorScale.w > 0.) {
-        // Exposure multiplier, fitted ACES curve, linear tint, then one display transfer.
-        vec3 x = max(original.rgb, vec3(0.)) * colorScale.w;
+        vec3 x = max(original, vec3(0.)) * colorScale.w;
         vec3 mapped = clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.);
-        rgb = linearToSrgb(mapped * colorScale.rgb);
-    } else {
-        rgb = original.rgb * colorScale.rgb;
+        return linearToSrgb(mapped * colorScale.rgb);
     }
-    if (((position.y / block) & 1) == 1) rgb *= 1. - lens.y;
+    return original * colorScale.rgb;
+}
+
+// Graded display color of the world at uv, counted from the top left. Nearest texel.
+vec3 screenColor(vec2 uv) {
+    ivec2 size = textureSize(sceneColor, 0);
+    return mantisGrade(mantisTexel(clamp(ivec2(floor(uv * vec2(size))), ivec2(0), size - 1)).rgb);
+}
+
+void main() {
+    // Source and target share a size. Count pixels from the top left on every backend.
+    ivec2 size = textureSize(sceneColor, 0);
+#ifdef WEB
+    // A view texture stores its top row first, like an uploaded image. The canvas starts at the bottom.
+    ivec2 frag = ivec2(gl_FragCoord.xy);
+    ivec2 position = ivec2(frag.x, lens.w > 0. ? frag.y : size.y - 1 - frag.y);
+#else
+    ivec2 position = min(ivec2(texCoord * vec2(size)), size - 1);
+#endif
+    float blockSize = lens.x < 0. ? max(float(size.y) / -lens.x, 1.) : max(lens.x, 1.);
+    // Pixel centers never land on a block edge, so a fractional block size has no rounding ties.
+    vec2 block = floor((vec2(position) + .5) / blockSize);
+    ivec2 source = min(ivec2((block + .5) * blockSize), size - 1);
+    vec4 original = mantisTexel(source);
+    vec3 rgb = mantisGrade(original.rgb);
+    if ((int(block.y) & 1) == 1) rgb *= 1. - lens.y;
     vec2 offset = (vec2(position) + .5) / vec2(size) - .5;
     rgb *= 1. - lens.z * min(2. * dot(offset, offset), 1.);
+#ifdef CUSTOM
+    ScreenInput i;
+    i.uv = (vec2(source) + .5) / vec2(size);
+    i.pixel = vec2(position) + .5;
+    i.size = vec2(size);
+    i.block = block;
+    i.blockSize = blockSize;
+    i.time = screenFrame.x;
+    screen(rgb, i);
+#endif
     pixel = vec4(lens.w > 0. ? srgbToLinear(rgb) : rgb, original.a);
 }

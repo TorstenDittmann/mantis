@@ -186,7 +186,7 @@ public sealed partial class SdlHost : IDisposable
                         break;
                     case FrameStage.PostProcess:
                         DrawPost(commands, _postColor, _color, _postPipeline, new(
-                            new(scene.PostTint ?? Vector3.One, Exposure(scene)), (scene.Lens ?? new()).Uniforms));
+                            new(scene.PostTint ?? Vector3.One, Exposure(scene)), (scene.Lens ?? new()).Uniforms), scene.Lens);
                         post = Elapsed(begin);
                         break;
                     case FrameStage.Hud:
@@ -492,6 +492,7 @@ public sealed partial class SdlHost : IDisposable
             ReleaseLighting();
             ReleaseTarget(_postColor);
             ReleaseViews();
+            ReleaseScreens();
             if (_postPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _postPipeline);
             if (_alphaPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _alphaPipeline);
             if (_pipeline != 0) ReleaseGPUGraphicsPipeline(_device, _pipeline);

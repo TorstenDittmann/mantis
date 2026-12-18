@@ -79,13 +79,14 @@ public sealed partial class SdlHost
 
     private nint CreatePipeline(string program, uint samplers, bool depthOnly = false,
         GPUSampleCount samples = GPUSampleCount.SampleCount1, bool transparent = false, bool post = false,
-        SurfaceShader? surface = null, GPUTextureFormat? format = null, bool fog = false)
+        SurfaceShader? surface = null, GPUTextureFormat? format = null, bool fog = false, ScreenShader? screen = null)
     {
         var vertex = Shader($"{program}.vert", GPUShaderStage.Vertex);
         nint fragment = 0;
         try
         {
-            fragment = surface == null ? Shader($"{program}.frag", GPUShaderStage.Fragment, samplers)
+            fragment = screen != null ? ScreenFragment(screen)
+                : surface == null ? Shader($"{program}.frag", GPUShaderStage.Fragment, samplers)
                 : SurfaceFragment(surface, samplers);
             bool mapped = program is "mapped" or "cutout";
             var info = new GPUGraphicsPipelineCreateInfo

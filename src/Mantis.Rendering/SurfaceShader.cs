@@ -1,6 +1,4 @@
 using System.Numerics;
-using System.Text;
-using System.Text.Json;
 
 namespace Mantis.Rendering;
 
@@ -30,26 +28,7 @@ public sealed class SurfaceShader
     public SurfaceShader(string name, IReadOnlyList<string> parameters, IReadOnlyList<Vector4> defaults,
         byte[] spirv, string msl, string glsl)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        ArgumentNullException.ThrowIfNull(parameters);
-        ArgumentNullException.ThrowIfNull(defaults);
-        ArgumentNullException.ThrowIfNull(spirv);
-        ArgumentException.ThrowIfNullOrWhiteSpace(msl);
-        ArgumentException.ThrowIfNullOrWhiteSpace(glsl);
-        if (parameters.Count > ParameterLimit || defaults.Count != parameters.Count)
-            throw new ArgumentException($"Expected at most {ParameterLimit} parameters, each with one default.");
-        for (int i = 0; i < parameters.Count; i++)
-        {
-            if (!IsName(parameters[i]))
-                throw new ArgumentException($"Invalid surface parameter name '{parameters[i]}'.", nameof(parameters));
-            for (int j = 0; j < i; j++)
-                if (parameters[i] == parameters[j])
-                    throw new ArgumentException($"Duplicate surface parameter '{parameters[i]}'.", nameof(parameters));
-            Finite(defaults[i], nameof(defaults));
-        }
-        // SPIR-V starts with the magic number and holds 32-bit words.
-        if (spirv.Length < 20 || spirv.Length % 4 != 0 || BitConverter.ToUInt32(spirv) != 0x07230203)
-            throw new ArgumentException("Expected a SPIR-V module.", nameof(spirv));
+        PreparedProgram.Validate("surface", ParameterLimit, name, parameters, defaults, spirv, msl, glsl);
         Name = name;
         _names = [.. parameters];
         Parameters = Array.AsReadOnly(_names);
@@ -85,71 +64,16 @@ public sealed class SurfaceShader
 
     /// <summary>Format tag of a prepared surface file.</summary>
     public const string Format = "mantis.surface/1";
-    private const int MaxFileBytes = 4 * 1024 * 1024;
 
     /// <summary>Write the prepared JSON form read by <see cref="Load"/>.</summary>
-    public void Save(Stream output)
-    {
-        using var json = new Utf8JsonWriter(output, new JsonWriterOptions { Indented = true });
-        json.WriteStartObject();
-        json.WriteString("format", Format);
-        json.WriteString("name", Name);
-        json.WriteStartArray("parameters");
-        for (int i = 0; i < _names.Length; i++)
-        {
-            json.WriteStartObject();
-            json.WriteString("name", _names[i]);
-            json.WriteStartArray("default");
-            var d = _defaults[i];
-            foreach (float v in (ReadOnlySpan<float>)[d.X, d.Y, d.Z, d.W]) json.WriteNumberValue(v);
-            json.WriteEndArray();
-            json.WriteEndObject();
-        }
-        json.WriteEndArray();
-        json.WriteString("glsl", Glsl);
-        json.WriteString("msl", Msl);
-        json.WriteBase64String("spirv", _spirv);
-        json.WriteEndObject();
-        json.Flush();
-        output.WriteByte((byte)'\n');
-    }
+    public void Save(Stream output) => PreparedProgram.Save(output, Format, Name, _names, _defaults, _spirv, Msl, Glsl);
 
     /// <summary>Read a prepared surface. Throws InvalidDataException for a malformed file.</summary>
     public static SurfaceShader Load(Stream input)
     {
-        using var buffer = new MemoryStream();
-        var chunk = new byte[81920];
-        int count;
-        while ((count = input.Read(chunk)) > 0)
-        {
-            if (buffer.Length + count > MaxFileBytes) throw new InvalidDataException("Prepared surface exceeds 4 MiB.");
-            buffer.Write(chunk, 0, count);
-        }
-        try
-        {
-            using var doc = JsonDocument.Parse(buffer.ToArray(), new JsonDocumentOptions { AllowDuplicateProperties = false });
-            var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || Text(root, "format") != Format)
-                throw new InvalidDataException($"Expected a {Format} file.");
-            var names = new List<string>();
-            var defaults = new List<Vector4>();
-            foreach (var parameter in root.GetProperty("parameters").EnumerateArray())
-            {
-                names.Add(Text(parameter, "name"));
-                var values = parameter.GetProperty("default");
-                if (values.GetArrayLength() != 4) throw new InvalidDataException("Expected four default values.");
-                defaults.Add(new Vector4(values[0].GetSingle(), values[1].GetSingle(), values[2].GetSingle(), values[3].GetSingle()));
-            }
-            return new SurfaceShader(Text(root, "name"), names, defaults, root.GetProperty("spirv").GetBytesFromBase64(),
-                Text(root, "msl"), Text(root, "glsl"));
-        }
-        catch (Exception e) when (e is JsonException or KeyNotFoundException or FormatException or ArgumentException or InvalidOperationException)
-        {
-            throw new InvalidDataException("Invalid prepared surface. " + e.Message, e);
-        }
-
-        static string Text(JsonElement element, string name) =>
-            element.GetProperty(name).GetString() ?? throw new InvalidDataException($"Expected string '{name}'.");
+        var (name, names, defaults, spirv, msl, glsl) = PreparedProgram.Read(input, Format, "surface");
+        try { return new SurfaceShader(name, names, defaults, spirv, msl, glsl); }
+        catch (ArgumentException e) { throw new InvalidDataException("Invalid prepared surface. " + e.Message, e); }
     }
 
     /// <summary>Lowercase-first ASCII letters and digits. GLSL reserves gl_ and Mantis reserves the mantis prefix.</summary>
@@ -158,11 +82,7 @@ public sealed class SurfaceShader
         name.All(c => char.IsAsciiLetterOrDigit(c)) &&
         !name.StartsWith("mantis", StringComparison.Ordinal);
 
-    internal static void Finite(Vector4 value, string argument)
-    {
-        if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || !float.IsFinite(value.Z) || !float.IsFinite(value.W))
-            throw new ArgumentOutOfRangeException(argument, "Expected finite surface parameters.");
-    }
+    internal static void Finite(Vector4 value, string argument) => PreparedProgram.Finite(value, argument, "surface");
 }
 
 /// <summary>

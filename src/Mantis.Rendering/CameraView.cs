@@ -41,15 +41,39 @@ public sealed class RenderTexture
 public readonly record struct Lens(int PixelSize = 1, float Scanlines = 0, float Vignette = 0)
 {
     public const int MaxPixelSize = 64;
+    public const int MaxRows = 4320;
 
-    public Vector4 Uniforms => new(Math.Max(1, PixelSize), Scanlines, Vignette, 0);
+    /// <summary>
+    /// Number of block rows across the output height, such as 360. It overrides PixelSize, so
+    /// leave PixelSize at zero or one. Blocks are output height / Rows pixels and need not be a
+    /// whole number of pixels. Zero uses PixelSize.
+    /// </summary>
+    public int Rows { get; init; }
+
+    /// <summary>Optional project screen function. It runs on every output pixel after the built-in effects.</summary>
+    public ScreenEffect? Screen { get; init; }
+
+    /// <summary>Seconds passed to the screen function as <c>i.time</c>, for grain or flicker.</summary>
+    public float Time { get; init; }
+
+    /// <summary>Block size, or a negative row count, then the scanline and vignette amounts.</summary>
+    public Vector4 Uniforms => new(Rows > 0 ? -Rows : Math.Max(1, PixelSize), Scanlines, Vignette, 0);
+
+    /// <summary>Pixels per block on an output of the given height, as the hosts compute it.</summary>
+    public float BlockSize(int height) => Rows > 0 ? Math.Max(1f, (float)height / Rows) : Math.Max(1, PixelSize);
 
     internal void Validate()
     {
         if (PixelSize is < 0 or > MaxPixelSize)
             throw new ArgumentOutOfRangeException(nameof(PixelSize), $"Expected a pixel size from 0 to {MaxPixelSize}.");
+        if (Rows is < 0 or > MaxRows)
+            throw new ArgumentOutOfRangeException(nameof(Rows), $"Expected a row count from 0 to {MaxRows}.");
+        if (Rows > 0 && PixelSize > 1)
+            throw new ArgumentException("Set either PixelSize or Rows on a lens, not both.");
         if (Scanlines is not (>= 0 and <= 1) || Vignette is not (>= 0 and <= 1))
             throw new ArgumentOutOfRangeException(nameof(Scanlines), "Expected scanline and vignette amounts in [0, 1].");
+        if (!float.IsFinite(Time))
+            throw new ArgumentOutOfRangeException(nameof(Time), "Expected a finite lens time.");
     }
 }
 
@@ -67,7 +91,7 @@ public sealed record CameraView(RenderTexture Target, Matrix4x4 ViewProjection, 
     public Vector4? ClearColor { get; init; }
     /// <summary>RGB multiplier in [0, 1]. The scene's PostTint does not apply to views.</summary>
     public Vector3? Tint { get; init; }
-    /// <summary>Optional effect such as a pixelated or scanlined lens.</summary>
+    /// <summary>Optional effect such as a pixelated or scanlined lens, or a project screen function.</summary>
     public Lens? Lens { get; init; }
 
     /// <summary>Point a perspective camera with the target's aspect ratio.</summary>

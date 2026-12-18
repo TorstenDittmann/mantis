@@ -19,6 +19,7 @@
     <EmbeddedResource Include="Review/Assets/*" LogicalName="%(Filename)%(Extension)" />
     <!-- Prepared surface functions compile against the engine's lit template. -->
     <EmbeddedResource Include="../Mantis.Sdl/Shaders/lit.frag" LogicalName="surface-template.frag" />
+    <EmbeddedResource Include="../Mantis.Sdl/Shaders/post.frag" LogicalName="screen-template.frag" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
     <ProjectReference Include="../../samples/Mantis.LockedGate/Mantis.LockedGate.csproj" />
   </ItemGroup>

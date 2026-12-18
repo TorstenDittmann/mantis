@@ -70,11 +70,11 @@ internal sealed partial class AssetPrep(string project)
     {
         string recipe = SafePath(project, RecipePath);
         if (!File.Exists(recipe))
-            throw new InvalidDataException($"Create {RecipePath} with sprite, mesh, rig, prefab, scene, environment, surface or material IDs first.");
+            throw new InvalidDataException($"Create {RecipePath} with sprite, mesh, rig, prefab, scene, environment, surface, screen or material IDs first.");
         using var doc = ReadRecipe(recipe);
         var spec = SelectTarget(doc.RootElement, target, out var inactive);
         foreach (var entry in spec.EnumerateObject())
-            if (entry.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "textures" or "padding" or "license" or "licenses"))
+            if (entry.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "screens" or "textures" or "padding" or "license" or "licenses"))
                 throw Error($"Unknown setting '{entry.Name}'.");
 
         int padding = 1;
@@ -89,11 +89,12 @@ internal sealed partial class AssetPrep(string project)
         var scenes = Entries("scenes");
         var environments = ReadEnvironments(spec);
         var surfaces = ReadSurfaces(spec);
+        var screens = ReadScreens(spec);
         var licenses = Entries("licenses");
         var textures = ReadTextures(spec, target);
         string? license = spec.TryGetProperty("license", out var text) ? Value("license", text) : null;
         int count = sprites.Count + materials.Count + meshes.Count + rigs.Count + prefabs.Count + environments.Count + scenes.Count
-            + surfaces.Count;
+            + surfaces.Count + screens.Count;
         if (count is < 1 or > 4096) throw Error("Declare 1 to 4096 assets.");
         Paths(sprites, ".png");
         Paths(meshes, ".obj", ".glb", ".vox", ".sculta");
@@ -104,7 +105,7 @@ internal sealed partial class AssetPrep(string project)
         var compatible = old?.ToolVersion == ToolVersion ? old : null;
         var packed = new List<string>();
         var sceneFiles = ReadSources(sprites.Values.Concat(meshes.Values).Concat(rigs.Values).Concat(prefabs.Values)
-            .Concat(environments.Values.Select(e => e.Source)).Concat(surfaces.Values.Select(s => s.Source)), licenses, inactive, scenes, textures, compatible, packed, token);
+            .Concat(environments.Values.Select(e => e.Source)).Concat(surfaces.Values.Select(s => s.Source)).Concat(screens.Values.Select(s => s.Source)), licenses, inactive, scenes, textures, compatible, packed, token);
 
         string key = Digest(Encode(new { Format, target, ToolVersion, padding, sprites, materials, meshes, rigs, license, dependencies = _dependencies }));
         // Include the ID mapping and filter settings even when source bytes stay the same.
@@ -116,6 +117,8 @@ internal sealed partial class AssetPrep(string project)
             key = Digest(Encode(new { key, EnvironmentFilter, environments }));
         if (surfaces.Count != 0)
             key = Digest(Encode(new { key, SurfaceFilter, template = ShaderTools.TemplateDigest, surfaces }));
+        if (screens.Count != 0)
+            key = Digest(Encode(new { key, ScreenFilter, template = ShaderKind.Screen.TemplateDigest, screens }));
         string textureKey = Digest(Encode(new
         {
             Format, padding, sprites, sources = sprites.Values.Select(path => _dependencies[path].Sha256)
@@ -165,6 +168,8 @@ internal sealed partial class AssetPrep(string project)
                 manifest.Add("environments", BakeEnvironments(environments, compatible, bakes, token));
             if (surfaces.Count > 0)
                 manifest.Add("surfaces", BakeSurfaces(surfaces, compatible, token));
+            if (screens.Count > 0)
+                manifest.Add("screens", BakeScreens(screens, compatible, token));
 
             _outputs[Manifest] = Encode(manifest);
             // Validate the exact bytes the game will load, including nested prefab references.
@@ -202,7 +207,8 @@ internal sealed partial class AssetPrep(string project)
             scenes = scenes.Count, scenesPacked = packed,
             scultaVersion = sculta ? Sculta.RequiredVersion : null, scultaCompiled = _scultaCompiled,
             environments = environments.Count, environmentsBaked = bakes,
-            surfaces = surfaces.Count, surfacesCompiled = _surfacesCompiled, shaderTools = _shaderTools?.Version,
+            surfaces = surfaces.Count, surfacesCompiled = _surfacesCompiled,
+            screens = screens.Count, screensCompiled = _screensCompiled, shaderTools = _shaderTools?.Version,
             textures = TextureReport(cached ? old?.Textures : _textureCosts),
             changed = _dependencies.Keys.Union(old?.Dependencies.Keys.AsEnumerable() ?? [])
                 .Where(p => _dependencies.GetValueOrDefault(p) != old?.Dependencies.GetValueOrDefault(p)).Order(StringComparer.Ordinal),

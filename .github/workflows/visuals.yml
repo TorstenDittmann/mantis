@@ -59,6 +59,8 @@ jobs:
         run: python tests/pbr-smoke.py
       - name: Prepare a surface shader and compare it with the scalar reference on Vulkan and WebGL
         run: python -B tests/surface-smoke.py
+      - name: Prepare a screen function and compare view, main screen and row lenses with a reference on Vulkan and WebGL
+        run: python -B tests/screen-smoke.py
       - name: Hot reload a texture, model, material and shader in a running game, then repair a shader error
         run: python -B tests/hot-reload-smoke.py
       - name: Check HDR exposure, tone mapping, display conversion and the HUD

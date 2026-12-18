@@ -1,0 +1,70 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using Mantis.Rendering;
+using static SDL3.SDL;
+
+namespace Mantis.Sdl;
+
+public sealed partial class SdlHost
+{
+    // One program per prepared screen function and output: the RGBA8 screen or an sRGB view
+    // texture. Programs unused for EvictionFrames are released, like surface programs.
+    private readonly Dictionary<(ScreenShader Shader, bool View), (nint Handle, long Frame)> _screenPipelines = [];
+    private readonly List<(ScreenShader, bool)> _staleScreens = [];
+    // Eight parameters, then Lens.Time. Reused so a frame allocates nothing.
+    private readonly Vector4[] _screenUniforms = new Vector4[ScreenShader.ParameterLimit + 1];
+
+    /// <summary>Compiled screen function programs currently resident.</summary>
+    public int ScreenPipelines => _screenPipelines.Count;
+
+    private nint ScreenPipeline(ScreenShader shader, bool view)
+    {
+        var key = (shader, view);
+        if (_screenPipelines.TryGetValue(key, out var entry))
+        {
+            _screenPipelines[key] = entry with { Frame = _surfaceFrame };
+            return entry.Handle;
+        }
+        nint handle = CreatePipeline("post", 1, post: true, format: view ? SrgbColor : null, screen: shader);
+        _screenPipelines.Add(key, (handle, _surfaceFrame));
+        return handle;
+    }
+
+    private void EvictScreens()
+    {
+        foreach (var (key, entry) in _screenPipelines)
+            if (_surfaceFrame - entry.Frame > EvictionFrames) _staleScreens.Add(key);
+        foreach (var key in _staleScreens)
+        {
+            ReleaseGPUGraphicsPipeline(_device, _screenPipelines[key].Handle);
+            _screenPipelines.Remove(key);
+        }
+        _staleScreens.Clear();
+    }
+
+    private void ReleaseScreens()
+    {
+        foreach (var entry in _screenPipelines.Values) ReleaseGPUGraphicsPipeline(_device, entry.Handle);
+        _screenPipelines.Clear();
+    }
+
+    private void PushScreen(nint commands, ScreenEffect effect, float time)
+    {
+        effect.Values.CopyTo(_screenUniforms);
+        _screenUniforms[ScreenShader.ParameterLimit] = new(time, 0, 0, 0);
+        var bytes = MemoryMarshal.AsBytes(_screenUniforms.AsSpan());
+        PushGPUFragmentUniformData(commands, 0, bytes, (uint)bytes.Length);
+    }
+
+    // A prepared screen function samples the world and reads its own parameter block.
+    private nint ScreenFragment(ScreenShader screen)
+    {
+        byte[] code = OperatingSystem.IsMacOS()
+            ? [.. System.Text.Encoding.UTF8.GetBytes(screen.Msl), 0] : screen.Spirv.ToArray();
+        try { return Shader(code, GPUShaderStage.Fragment, 1, 1); }
+        catch (InvalidOperationException e)
+        {
+            throw new InvalidOperationException($"Screen shader '{screen.Name}' failed to load. {e.Message}", e);
+        }
+    }
+}

@@ -19,12 +19,13 @@ for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag po
     spirv-cross "$shader.spv" --msl --msl-decoration-binding --output "$shader.metal"
     sed -i -e 's/[[:space:]]*$//' -e '${/^$/d;}' "$shader.metal"
     case "$shader" in
-        scene.*|post.*|shadow.vert|mapped.*|cutout.*|custom.*) continue ;;
+        scene.*|post.vert|shadow.vert|mapped.*|cutout.*|custom.*) continue ;;
         lit.vert) name=litVertex ;;
         lit.frag) name=litFragment ;;
         shadow.frag) name=shadowFragment ;;
         fog.vert) name=fogVertex ;;
         fog.frag) name=fogFragment ;;
+        post.frag) name=postFragment ;;
     esac
     printf 'export const %s = `#version 300 es\n#define WEB\n' "$name" >>"$web"
     tail -n +2 "$source" >>"$web"
@@ -39,6 +40,8 @@ export const cutoutFragment = mappedFragment.replace("#define MAPPED", "#define 
 // Prepared surface functions follow this template. See docs/surface-shaders.md.
 export const customVertex = litVertex.replace("#define WEB", "#define WEB\n#define CUSTOM");
 export const customFragment = litFragment.replace("#define WEB", "#define WEB\n#define CUSTOM");
+// Prepared screen functions follow this template. See docs/screen-shaders.md.
+export const screenFragment = postFragment.replace("#define WEB", "#define WEB\n#define CUSTOM");
 JS
 # Check the template with an empty surface function on both targets.
 check=$(mktemp -d)
@@ -47,3 +50,7 @@ trap 'rm -rf "$check"' EXIT
 glslangValidator -V "$check/custom.frag" -o "$check/custom.spv" >/dev/null
 { echo '#version 300 es'; echo '#define WEB'; echo '#define CUSTOM'; tail -n +2 lit.frag; echo 'void surface(inout Surface s, SurfaceInput i) {}'; } >"$check/web.frag"
 glslangValidator "$check/web.frag" >/dev/null
+{ sed -n 1p post.frag; echo '#define CUSTOM'; tail -n +2 post.frag; echo 'void screen(inout vec3 color, ScreenInput i) {}'; } >"$check/screen.frag"
+glslangValidator -V "$check/screen.frag" -o "$check/screen.spv" >/dev/null
+{ echo '#version 300 es'; echo '#define WEB'; echo '#define CUSTOM'; tail -n +2 post.frag; echo 'void screen(inout vec3 color, ScreenInput i) {}'; } >"$check/screen-web.frag"
+glslangValidator "$check/screen-web.frag" >/dev/null

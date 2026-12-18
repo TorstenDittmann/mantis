@@ -54,6 +54,7 @@ public sealed partial class SdlHost
             _surfacePipelines.Remove(key);
         }
         _staleSurfaces.Clear();
+        EvictScreens();
     }
 
     private void ReleaseSurfaces()

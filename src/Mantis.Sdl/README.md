@@ -31,7 +31,7 @@ sudo apt install glslang-tools spirv-tools spirv-cross
 sh src/Mantis.Sdl/Shaders/compile.sh
 ```
 
-`lit.frag` is also the template for [project surface shaders](../../docs/surface-shaders.md). The script builds `custom.vert` and checks the template with an empty surface function for Vulkan and WebGL. The CLI embeds `lit.frag`, so a template edit changes the surface fingerprint. Run `mantis prepare` again for projects with surfaces, including [Verdigris](../../samples/Verdigris). When only the Metal translator differs from the committed output, keep the committed `.metal` files for unchanged SPIR-V.
+`post.frag` is the template for [project screen functions](../../docs/screen-shaders.md) and the source of the WebGL post program in `lighting.js`. `lit.frag` is also the template for [project surface shaders](../../docs/surface-shaders.md). The script builds `custom.vert` and checks the template with an empty surface function for Vulkan and WebGL. The CLI embeds `lit.frag`, so a template edit changes the surface fingerprint. Run `mantis prepare` again for projects with surfaces, including [Verdigris](../../samples/Verdigris). When only the Metal translator differs from the committed output, keep the committed `.metal` files for unchanged SPIR-V.
 
 ## Third-party licenses
 
