@@ -233,6 +233,18 @@ public sealed partial class ProjectGame : CommandGame
         _ => base.SpatialSoundFor(item)
     };
 
+    // Wind outside gives way to the hangar's hum as the shutter opens. The pad's fan idles low
+    // and spins up once the supply case is collected. Volume and pitch follow tick state only.
+    public override void Loops(AudioLoops loops)
+    {
+        var (outside, inside) = AudioMixer.CrossFade(Slide);
+        if (outside > 0) loops.Add("wind", new(Sounds.Wind, Volume: .6f * outside, Group: AudioGroup.Ambience));
+        if (inside > 0) loops.Add("hangar", new(Sounds.Hangar, Volume: .7f * inside, Group: AudioGroup.Ambience));
+        float spin = _pickup == 0 ? 0 : Math.Min(1, (Tick - _pickup) / 45f);
+        loops.Add("fan", new(Sounds.Fan, Pad + new Vector3(0, 1, 0), Volume: .6f + .4f * spin,
+            ReferenceDistance: 2, MaxDistance: 30, Group: AudioGroup.Ambience, Pitch: .6f + .4f * spin));
+    }
+
     public override SoundClip? SoundFor(GameEvent item) => item.Kind switch
     {
         "opened" => Sounds.Door, "collected" => Sounds.Supply, "extracted" => Sounds.Success,
@@ -246,6 +258,9 @@ public sealed partial class ProjectGame : CommandGame
         public static readonly SoundClip Success = SoundClip.Notes(125, 440, 660, 880, 1320);
         public static readonly SoundClip Foot = SoundClip.Sweep(143, 127, 62, .75f);
         public static readonly SoundClip Chip = SoundClip.Sweep(82, 1020, 90, .42f);
+        public static readonly SoundClip Wind = SoundClip.Hum(1500, 38, noise: .85f, volume: .12f);
+        public static readonly SoundClip Hangar = SoundClip.Hum(1000, 60, noise: .2f, volume: .08f);
+        public static readonly SoundClip Fan = SoundClip.Hum(500, 118, noise: .3f, volume: .12f);
     }
 
     private Station? _station;
