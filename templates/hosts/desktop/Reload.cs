@@ -68,7 +68,7 @@ internal sealed class Reloader(string signal, string? captures, string? profiles
             var result = session.Reload(fresh, game =>
             {
                 game.Output = new(host.Width, host.Height);
-                return game.Draw(is3D, aspect, yaw);
+                game.Draw(is3D, aspect, yaw);
             });
             adopt(session.Game);
             return new Outcome
