@@ -40,7 +40,7 @@ public sealed partial class SdlHost
         int levels = Bloom.Levels(Width, Height);
         if (levels == _bloomLevels) return;
         ReleaseBloom();
-        _bloomPipeline = _bloomPipeline != 0 ? _bloomPipeline : CreatePipeline("bloom", 2, post: true, format: FloatColor);
+        _bloomPipeline = _bloomPipeline != 0 ? _bloomPipeline : CreatePipeline("bloom", 3, post: true, format: FloatColor);
         _linearSampler = _linearSampler != 0 ? _linearSampler : LinearSampler();
         try
         {
@@ -80,11 +80,13 @@ public sealed partial class SdlHost
 
     // Prefilter the world into level zero, halve it down the chain, then blend each level back
     // into the next larger one. Returns the half-resolution result, or zero without targets.
-    private nint DrawBloom(nint commands, nint world, Bloom bloom, float exposure)
+    // A nonzero exposure map multiplies the prefilter by the automatic exposure.
+    private nint DrawBloom(nint commands, nint world, Bloom bloom, float exposure, nint exposureMap = 0)
     {
         if (_bloomLevels == 0 || exposure <= 0) return 0;
         var parameters = bloom.Uniforms;
-        BloomStep(commands, world, world, _bloomDown[0], new(parameters, new(0, exposure, 0, 0)));
+        BloomStep(commands, world, world, _bloomDown[0], new(parameters, new(0, exposure, exposureMap != 0 ? 1 : 0, 0)),
+            exposureMap);
         for (int i = 1; i < _bloomLevels; i++)
             BloomStep(commands, _bloomDown[i - 1], _bloomDown[i - 1], _bloomDown[i], new(parameters, new(1, 0, 0, 0)));
         nint smaller = _bloomDown[_bloomLevels - 1];
@@ -96,7 +98,8 @@ public sealed partial class SdlHost
         return smaller;
     }
 
-    private void BloomStep(nint commands, nint source, nint detail, nint destination, PostUniforms uniforms)
+    private void BloomStep(nint commands, nint source, nint detail, nint destination, PostUniforms uniforms,
+        nint exposureMap = 0)
     {
         ReadOnlySpan<GPUColorTargetInfo> colors = [new()
         {
@@ -109,9 +112,10 @@ public sealed partial class SdlHost
             ReadOnlySpan<GPUTextureSamplerBinding> textures =
             [
                 new() { Texture = source, Sampler = _linearSampler },
-                new() { Texture = detail, Sampler = _linearSampler }
+                new() { Texture = detail, Sampler = _linearSampler },
+                new() { Texture = exposureMap != 0 ? exposureMap : detail, Sampler = _sampler }
             ];
-            BindGPUFragmentSamplers(pass, 0, textures, 2);
+            BindGPUFragmentSamplers(pass, 0, textures, 3);
             Push(commands, uniforms);
             DrawGPUPrimitives(pass, 3, 1, 0, 0);
             DrawCalls++;

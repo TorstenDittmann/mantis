@@ -214,6 +214,17 @@ public sealed class Scene
     /// </summary>
     public TemporalAntialiasing? Temporal { get; set; }
     /// <summary>
+    /// Optional automatic exposure. HdrExposure then adds compensation in stops to the metered
+    /// value. Requires HdrExposure. See docs/post-effects.md#automatic-exposure.
+    /// </summary>
+    public AutoExposure? AutoExposure { get; set; }
+    /// <summary>Optional white balance, contrast, saturation, lift, gamma and gain. Requires HdrExposure.</summary>
+    public ColorGrading? Grading { get; set; }
+    /// <summary>Optional focus blur by view depth. Requires HdrExposure. See docs/post-effects.md#depth-of-field.</summary>
+    public DepthOfField? DepthOfField { get; set; }
+    /// <summary>Optional blur along screen motion. Requires HdrExposure. See docs/post-effects.md#motion-blur.</summary>
+    public MotionBlur? MotionBlur { get; set; }
+    /// <summary>
     /// Change this number on a camera cut, such as a new shot in a cinematic. Temporal
     /// anti-aliasing then starts a new history instead of blending with the previous view.
     /// Derive it from game state so a replay resets at the same ticks.

@@ -16,7 +16,8 @@ public sealed partial class SdlHost
     private readonly nint[] _history = new nint[2];
     private (int Width, int Height, GPUTextureFormat Format) _historyShape;
     private int _historyIndex;
-    private bool _freshHistory, _motionActive;
+    // Motion vectors run for temporal anti-aliasing or motion blur. Only anti-aliasing keeps a history.
+    private bool _freshHistory, _motionActive, _temporalActive;
     // Contents of vertex and instance buffers before this frame's upload replaced them in place.
     private readonly Dictionary<Array, nint> _previousBuffers = [];
     private readonly HashSet<Array> _changedThisFrame = [];
@@ -24,18 +25,23 @@ public sealed partial class SdlHost
     /// <summary>Temporal anti-aliasing state: off, active, or fallback when the targets could not be allocated.</summary>
     public string TemporalStatus { get; private set; } = "off";
     /// <summary>Frames blended since the last history reset. Zero on a reset frame and when TAA is off.</summary>
-    public int TemporalFrame => _motionActive ? _temporal.Frame : 0;
+    public int TemporalFrame => _temporalActive ? _temporal.Frame : 0;
     /// <summary>History resets since the host started, and the reason for the most recent one.</summary>
     public int TemporalResets => _temporal.Resets;
     public string? TemporalResetReason => _temporal.LastReason;
     /// <summary>The last frame's sample offset from the pixel center, in pixels.</summary>
-    public Vector2 TemporalJitter => _motionActive ? _temporal.Jitter : Vector2.Zero;
+    public Vector2 TemporalJitter => _temporalActive ? _temporal.Jitter : Vector2.Zero;
 
     /// <summary>
-    /// Start a new temporal history on the next frame, for example after a replay seek. Camera cuts
-    /// use <see cref="Scene.CameraShot"/> instead. Resizes reset the history automatically.
+    /// Start a new temporal history and jump automatic exposure to its metered value on the next
+    /// frame, for example after a replay seek. Camera cuts use <see cref="Scene.CameraShot"/>
+    /// instead. Resizes reset the history automatically.
     /// </summary>
-    public void ResetHistory() => _temporal.Invalidate();
+    public void ResetHistory()
+    {
+        _temporal.Invalidate();
+        _exposureHistory.Invalidate();
+    }
 
     /// <summary>Download each frame's motion vectors into <see cref="MotionVectors"/>. For tests. Waits for the GPU.</summary>
     public bool CaptureMotion { get; set; }
@@ -89,6 +95,7 @@ public sealed partial class SdlHost
     private Matrix4x4? BeginTemporal(RenderPlan plan, Scene scene)
     {
         _motionActive = plan.Has(FrameStage.Motion);
+        _temporalActive = _motionActive && scene.Temporal.HasValue;
         if (!_motionActive)
         {
             _temporal.Stop();
@@ -97,8 +104,9 @@ public sealed partial class SdlHost
         }
         var unjittered = scene.ViewProjection;
         // Multisampling already covers the pixel. Narrower jitter keeps edges from spreading over two pixels.
+        // Motion blur alone does not jitter.
         scene.ViewProjection = _temporal.Begin(scene, Width, Height, scene.HdrExposure.HasValue ? 1 : 0,
-            AntialiasLitScenes && LitSamples > 1 ? .5f : 1);
+            !_temporalActive ? 0 : AntialiasLitScenes && LitSamples > 1 ? .5f : 1);
         return unjittered;
     }
 
@@ -107,7 +115,7 @@ public sealed partial class SdlHost
         if (!_motionActive) return;
         var shape = (Width, Height, _worldFormat);
         _freshHistory = false;
-        if (_motion != 0 && _historyShape == shape) return;
+        if (_motion != 0 && _historyShape == shape && (_history[0] != 0) == _temporalActive) return;
         ReleaseTemporal(pipelines: false);
         try
         {
@@ -119,17 +127,20 @@ public sealed partial class SdlHost
             _motion = Target(Width, Height, FloatColor, SampledColor);
             _previousMotion = Target(Width, Height, FloatColor, SampledColor);
             _motionDepth = Target(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget);
-            _history[0] = Target(Width, Height, _worldFormat, SampledColor);
-            _history[1] = Target(Width, Height, _worldFormat, SampledColor);
+            if (_temporalActive)
+            {
+                _history[0] = Target(Width, Height, _worldFormat, SampledColor);
+                _history[1] = Target(Width, Height, _worldFormat, SampledColor);
+            }
             _historyShape = shape;
             _freshHistory = true;
-            TemporalStatus = "active";
+            TemporalStatus = _temporalActive ? "active" : "off";
         }
         catch (InvalidOperationException)
         {
             // Anti-aliasing is optional. Draw the frame without it rather than failing.
             ReleaseTemporal(pipelines: false);
-            TemporalStatus = "fallback";
+            TemporalStatus = _temporalActive ? "fallback" : "off";
         }
     }
 
@@ -347,7 +358,7 @@ public sealed partial class SdlHost
     // Blend the resolved world with the reprojected history. Returns the image the post pass grades.
     private nint ResolveTemporal(nint commands, Scene scene, float exposure)
     {
-        if (_motion == 0 || _postColor == 0) return _postColor;
+        if (_motion == 0 || _postColor == 0 || _history[0] == 0) return _postColor;
         nint previous = _history[_historyIndex], next = _history[_historyIndex ^ 1];
         _historyIndex ^= 1;
         bool reset = _temporal.Reset || _freshHistory;

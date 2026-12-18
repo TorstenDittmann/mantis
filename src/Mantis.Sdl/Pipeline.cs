@@ -167,6 +167,7 @@ public sealed partial class SdlHost
         {
             "fog.vert" => 0,
             "fog.frag" => 2,
+            "effects.frag" => 1,
             "lit.frag" or "mapped.frag" => 1,
             _ => stage == GPUShaderStage.Vertex ? 1u : 0
         };

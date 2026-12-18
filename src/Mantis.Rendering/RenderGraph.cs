@@ -14,8 +14,8 @@ public enum FrameStage
     /// <summary>Volumetric fog, smoke, light shafts and clouds over the world. Runs after transparent draws.</summary>
     Atmosphere,
     /// <summary>
-    /// Screen-space motion of opaque surfaces since the previous frame, for temporal anti-aliasing.
-    /// Runs after the world. The post-process stage blends the history.
+    /// Screen-space motion of opaque surfaces since the previous frame, for temporal anti-aliasing
+    /// and motion blur. Runs after the world. The post-process stage reads it.
     /// </summary>
     Motion
 }
@@ -83,9 +83,11 @@ public static class RenderGraph
         FrameResource.OpaqueColor | FrameResource.TransparentColor | FrameResource.GradedColor | FrameResource.HudColor |
         FrameResource.SceneDepth | FrameResource.ViewColor | FrameResource.FoggedColor |
         FrameResource.RefractionColor | FrameResource.MotionVectors;
+    // Motion turns on the motion stage for temporal anti-aliasing or motion blur. Focus adds the
+    // camera depth prepass for depth of field.
     private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8, Contact = 16, Views = 32, Fog = 64, Refract = 128,
-        Temporal = 256;
-    private static readonly RenderPlan[] Plans = Enumerable.Range(0, 512).Select(Build).ToArray();
+        Motion = 256, Focus = 512;
+    private static readonly RenderPlan[] Plans = Enumerable.Range(0, 1024).Select(Build).ToArray();
 
     public static RenderPlan ForScene(Scene scene)
     {
@@ -165,7 +167,29 @@ public static class RenderGraph
         {
             if (!scene.Lighting.HasValue) throw new ArgumentException("Temporal anti-aliasing requires Scene.Lighting.");
             temporal.Validate();
-            key |= Temporal | Post;
+            key |= Motion | Post;
+        }
+        if (scene.AutoExposure is { } auto)
+        {
+            if (!hdr) throw new ArgumentException("Automatic exposure requires Scene.HdrExposure.");
+            auto.Validate();
+        }
+        if (scene.Grading is { } grading)
+        {
+            if (!hdr) throw new ArgumentException("Color grading requires Scene.HdrExposure.");
+            grading.Validate();
+        }
+        if (scene.DepthOfField is { } focus)
+        {
+            if (!hdr) throw new ArgumentException("Depth of field requires Scene.HdrExposure.");
+            focus.Validate();
+            key |= Focus;
+        }
+        if (scene.MotionBlur is { } blur)
+        {
+            if (!hdr) throw new ArgumentException("Motion blur requires Scene.HdrExposure.");
+            blur.Validate();
+            key |= Motion;
         }
         if (scene.PostTint is { } tint)
         {
@@ -226,7 +250,7 @@ public static class RenderGraph
             nodes.Add(new(FrameStage.Views, world, FrameResource.ViewColor));
             world |= FrameResource.ViewColor;
         }
-        if ((key & (Contact | Fog)) != 0)
+        if ((key & (Contact | Fog | Focus)) != 0)
         {
             nodes.Add(new(FrameStage.Depth, Imports, FrameResource.SceneDepth));
             world |= FrameResource.SceneDepth;
@@ -246,14 +270,16 @@ public static class RenderGraph
             color = FrameResource.FoggedColor;
         }
         var motion = FrameResource.None;
-        if ((key & Temporal) != 0)
+        if ((key & Motion) != 0)
         {
             nodes.Add(new(FrameStage.Motion, Imports, FrameResource.MotionVectors));
             motion = FrameResource.MotionVectors;
         }
         if ((key & Post) != 0)
         {
-            nodes.Add(new(FrameStage.PostProcess, color | motion, FrameResource.GradedColor));
+            // Depth of field reads the camera depth prepass.
+            var depth = (key & Focus) != 0 ? FrameResource.SceneDepth : FrameResource.None;
+            nodes.Add(new(FrameStage.PostProcess, color | motion | depth, FrameResource.GradedColor));
             color = FrameResource.GradedColor;
         }
         if ((key & Hud) != 0)

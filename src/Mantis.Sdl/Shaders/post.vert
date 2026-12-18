@@ -1,9 +1,10 @@
 #version 450
-layout(set = 1, binding = 0) uniform Post { vec4 tint; vec4 lens; vec4 glow; };
+layout(set = 1, binding = 0) uniform Post { vec4 tint; vec4 lens; vec4 glow; vec4 grade[4]; };
 layout(location = 0) flat out vec4 colorScale;
 layout(location = 1) out vec2 texCoord;
 layout(location = 2) flat out vec4 lensParameters;
 layout(location = 3) flat out vec4 glowParameters;
+layout(location = 4) flat out vec4 gradeParameters[4];
 
 void main() {
     // One oversized triangle. UV (0, 0) is the top left in SDL's Y-up clip space.
@@ -12,4 +13,5 @@ void main() {
     colorScale = tint;
     lensParameters = lens;
     glowParameters = glow;
+    for (int i = 0; i < 4; i++) gradeParameters[i] = grade[i];
 }
