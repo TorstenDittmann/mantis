@@ -25,7 +25,7 @@ public sealed partial class SdlHost
             _screenPipelines[key] = entry with { Frame = _surfaceFrame };
             return entry.Handle;
         }
-        nint handle = CreatePipeline("post", 1, post: true, format: view ? SrgbColor : null, screen: shader);
+        nint handle = CreatePipeline("post", 2, post: true, format: view ? SrgbColor : null, screen: shader);
         _screenPipelines.Add(key, (handle, _surfaceFrame));
         return handle;
     }
@@ -56,12 +56,12 @@ public sealed partial class SdlHost
         PushGPUFragmentUniformData(commands, 0, bytes, (uint)bytes.Length);
     }
 
-    // A prepared screen function samples the world and reads its own parameter block.
+    // A prepared screen function samples the world and the bloom chain and reads its own parameter block.
     private nint ScreenFragment(ScreenShader screen)
     {
         byte[] code = OperatingSystem.IsMacOS()
             ? [.. System.Text.Encoding.UTF8.GetBytes(screen.Msl), 0] : screen.Spirv.ToArray();
-        try { return Shader(code, GPUShaderStage.Fragment, 1, 1); }
+        try { return Shader(code, GPUShaderStage.Fragment, 2, 1); }
         catch (InvalidOperationException e)
         {
             throw new InvalidOperationException($"Screen shader '{screen.Name}' failed to load. {e.Message}", e);

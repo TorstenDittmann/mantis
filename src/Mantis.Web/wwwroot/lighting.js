@@ -839,15 +839,23 @@ precision highp int;
 uniform highp sampler2D sceneColor;
 uniform vec4 postTint;
 uniform vec4 postLens;
+uniform highp sampler2D bloomColor;
+uniform float postGlow;
 #define colorScale postTint
 #define lens postLens
+#define glowAmount postGlow
 #else
 layout(set = 2, binding = 0) uniform sampler2D sceneColor;
+// Half-resolution glow in exposed linear light. Read only when the bloom intensity is positive.
+layout(set = 2, binding = 1) uniform sampler2D bloomColor;
 layout(location = 0) flat in vec4 colorScale;
 layout(location = 1) in vec2 texCoord;
 // Pixel size (negative for a row count), scanline and vignette amounts, then 1 to write
 // linear values to an sRGB view texture.
 layout(location = 2) flat in vec4 lens;
+// Bloom intensity.
+layout(location = 3) flat in vec4 glow;
+#define glowAmount glow.x
 #endif
 layout(location = 0) out vec4 pixel;
 
@@ -908,10 +916,20 @@ vec4 mantisTexel(ivec2 p) {
 #endif
 }
 
-// Exposure multiplier, fitted ACES curve, linear tint, then one display transfer.
-vec3 mantisGrade(vec3 original) {
+// Glow at uv, counted from the top left.
+vec3 mantisBloom(vec2 uv) {
+#ifdef WEB
+    uv.y = 1. - uv.y;
+#endif
+    return texture(bloomColor, uv).rgb;
+}
+
+// Exposure multiplier, bloom, fitted ACES curve, linear tint, then one display transfer.
+// uv locates the pixel for bloom, counted from the top left.
+vec3 mantisGrade(vec3 original, vec2 uv) {
     if (colorScale.w > 0.) {
         vec3 x = max(original, vec3(0.)) * colorScale.w;
+        if (glowAmount > 0.) x += mantisBloom(uv) * glowAmount;
         vec3 mapped = clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.);
         return linearToSrgb(mapped * colorScale.rgb);
     }
@@ -921,7 +939,8 @@ vec3 mantisGrade(vec3 original) {
 // Graded display color of the world at uv, counted from the top left. Nearest texel.
 vec3 screenColor(vec2 uv) {
     ivec2 size = textureSize(sceneColor, 0);
-    return mantisGrade(mantisTexel(clamp(ivec2(floor(uv * vec2(size))), ivec2(0), size - 1)).rgb);
+    ivec2 p = clamp(ivec2(floor(uv * vec2(size))), ivec2(0), size - 1);
+    return mantisGrade(mantisTexel(p).rgb, (vec2(p) + .5) / vec2(size));
 }
 
 void main() {
@@ -939,7 +958,8 @@ void main() {
     vec2 block = floor((vec2(position) + .5) / blockSize);
     ivec2 source = min(ivec2((block + .5) * blockSize), size - 1);
     vec4 original = mantisTexel(source);
-    vec3 rgb = mantisGrade(original.rgb);
+    // Glow follows the lens blocks, so pixelated frames bloom in whole blocks.
+    vec3 rgb = mantisGrade(original.rgb, (vec2(source) + .5) / vec2(size));
     if ((int(block.y) & 1) == 1) rgb *= 1. - lens.y;
     vec2 offset = (vec2(position) + .5) / vec2(size) - .5;
     rgb *= 1. - lens.z * min(2. * dot(offset, offset), 1.);

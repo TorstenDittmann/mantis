@@ -25,6 +25,7 @@ public sealed partial class SdlHost
         ReleaseTarget(_depth);
         ReleaseTarget(_postColor);
         _postColor = 0;
+        ReleaseBloom();
         if (_download != 0) ReleaseGPUTransferBuffer(_device, _download);
         (_color, _depth, _download) = (color, depth, 0);
         (Width, Height) = (width, height);

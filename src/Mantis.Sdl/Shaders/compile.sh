@@ -5,7 +5,8 @@ cd "$(dirname "$0")"
 web=../../Mantis.Web/wwwroot/lighting.js
 echo '// Generated from Mantis.Sdl/Shaders by compile.sh. Edit the GLSL sources.' >"$web"
 for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag post.vert post.frag \
-              mapped.vert mapped.frag cutout.vert cutout.frag custom.vert fog.vert fog.frag; do
+              mapped.vert mapped.frag cutout.vert cutout.frag custom.vert fog.vert fog.frag \
+              bloom.vert bloom.frag; do
     source=$shader
     define=
     case "$shader" in
@@ -13,13 +14,14 @@ for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag po
         mapped.*) source=lit.${shader#*.}; define=-DMAPPED ;;
         cutout.*) source=lit.${shader#*.}; define="-DMAPPED -DSHADOW" ;;
         custom.vert) source=lit.vert; define=-DCUSTOM ;;
+        bloom.vert) source=post.vert ;;
     esac
     glslangValidator -V $define "$source" -o "$shader.spv"
     spirv-val "$shader.spv"
     spirv-cross "$shader.spv" --msl --msl-decoration-binding --output "$shader.metal"
     sed -i -e 's/[[:space:]]*$//' -e '${/^$/d;}' "$shader.metal"
     case "$shader" in
-        scene.*|post.vert|shadow.vert|mapped.*|cutout.*|custom.*) continue ;;
+        scene.*|post.vert|shadow.vert|mapped.*|cutout.*|custom.*|bloom.*) continue ;;
         lit.vert) name=litVertex ;;
         lit.frag) name=litFragment ;;
         shadow.frag) name=shadowFragment ;;

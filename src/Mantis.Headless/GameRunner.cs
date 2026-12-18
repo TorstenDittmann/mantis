@@ -34,6 +34,7 @@ public static class GameRunner
                 var mappedMaterials = new Dictionary<string, object>();
                 var shaderMaterials = new Dictionary<string, object>();
                 var hdrExposure = new Dictionary<string, float?>();
+                var bloom = new Dictionary<string, object?>();
                 var localLights = new Dictionary<string, object>();
                 var environment = new Dictionary<string, object?>();
                 foreach (bool depth in new[] { false, true })
@@ -51,6 +52,10 @@ public static class GameRunner
                     }).ToArray();
                     (pbr[view], mappedMaterials[view], shaderMaterials[view]) = Materials(scene);
                     hdrExposure[view] = scene.HdrExposure;
+                    bloom[view] = scene.Bloom is { } glow ? new
+                    {
+                        threshold = glow.Threshold, intensity = glow.Intensity, scatter = glow.Scatter, softness = glow.Softness
+                    } : null;
                     environment[view] = scene.Environment is { } env ? new
                     {
                         size = env.Map.Size, width = env.Map.Width, height = env.Map.Height,
@@ -73,7 +78,7 @@ public static class GameRunner
                 static string[] Resources(FrameResource mask) => Enum.GetValues<FrameResource>()
                     .Where(r => (mask & r) != 0)
                     .Select(r => JsonNamingPolicy.CamelCase.ConvertName(r.ToString())).ToArray();
-                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, mappedMaterials, shaderMaterials, hdrExposure, localLights, environment,
+                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, mappedMaterials, shaderMaterials, hdrExposure, bloom, localLights, environment,
                     assets = assets.Metadata, replayTicks = session.LastTick, format = TraceData.FormatFor(game), objects = game.State.Select(p => p.Key) }));
                 return 0;
             }
