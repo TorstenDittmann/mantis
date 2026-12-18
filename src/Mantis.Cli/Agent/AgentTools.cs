@@ -31,6 +31,34 @@ internal sealed class AgentTools
                 ["height"] = new("integer", "Frame height in pixels, 180 to 4096."),
                 ["noBuild"] = _tools["run"].Fields["noBuild"]
             });
+            _tools["pick"] = new("Pick one pixel on the CPU without a GPU. Return the visible object ID, source asset, material, visibility decision and the surfaces behind it. With map, store a whole-frame pick map for review and return its pickId. Pixels count from the top left.", new()
+            {
+                ["runId"] = RunId with { Required = false },
+                ["tick"] = Tick,
+                ["seed"] = _tools["run"].Fields["seed"],
+                ["view"] = View,
+                ["yaw"] = new("number", "Camera yaw in radians for games with an orbit camera."),
+                ["width"] = new("integer", "Frame width in pixels, 320 to 4096."),
+                ["height"] = new("integer", "Frame height in pixels, 180 to 4096."),
+                ["x"] = new("integer", "Pixel column from the left. Required unless map is true."),
+                ["y"] = new("integer", "Pixel row from the top. Required unless map is true."),
+                ["map"] = new("boolean", "Store every pixel of the frame, up to 1280 by 720, for a review page."),
+                ["bookmark"] = new("string", "Use a named camera from cameras.json for tick, view, yaw and size."),
+                ["noBuild"] = _tools["run"].Fields["noBuild"]
+            });
+            _tools["bookmark"] = new("List, save or delete named camera bookmarks in the project's cameras.json. Omit name to list. A bookmark stores tick, view, yaw and an optional frame size.", new()
+            {
+                ["name"] = new("string", "Bookmark name: letters, digits, '-', '_' or '.'."),
+                ["tick"] = Tick,
+                ["view"] = View,
+                ["yaw"] = new("number", "Camera yaw in radians."),
+                ["width"] = new("integer", "Frame width in pixels, 320 to 4096."),
+                ["height"] = new("integer", "Frame height in pixels, 180 to 4096."),
+                ["delete"] = new("boolean", "Delete the named bookmark.")
+            });
+            _tools["review"].Fields.Add("beforePickId", new("string", "pickId of a pick map from the before run at the review tick."));
+            _tools["review"].Fields.Add("afterPickId", new("string", "pickId of a pick map from the after run at the review tick."));
+            _tools["audit"].Fields.Add("bookmark", _tools["pick"].Fields["bookmark"]);
             _tools["capture"].Fields.Add("quality", Quality);
             _tools["profile"] = new("Profile simulation and SDL rendering offscreen. measurements.lastFrame gives tick, camera, per-pass timings and counts, textures and uploads. Requires a Vulkan or Metal device.", new()
             {
@@ -81,6 +109,7 @@ internal sealed class AgentTools
                     && !text.StartsWith("--", StringComparison.Ordinal) && (Choices is null || Choices.Contains(text)),
                 "integer" => item.TryGetValue<int>(out int number) && (Choices is null || Choices.Contains(number)),
                 "boolean" => item.TryGetValue<bool>(out _),
+                "number" => item.TryGetValue<double>(out double real) && double.IsFinite(real),
                 _ => false
             };
         }
@@ -228,9 +257,45 @@ internal sealed class AgentTools
                     command.AddRange(["--before-web", Artifact("web", earlierWeb.ToString())]);
                 if (args["webId"] is { } web)
                     command.AddRange(["--web", Artifact("web", web.ToString())]);
+                if (args["beforePickId"] is { } beforePick)
+                    command.AddRange(["--before-pick", Artifact("picks", beforePick.ToString(), ".json")]);
+                if (args["afterPickId"] is { } afterPick)
+                    command.AddRange(["--after-pick", Artifact("picks", afterPick.ToString(), ".json")]);
+                break;
+            case "pick":
+                if (args["runId"] != null) command.AddRange(["--from", Trace("runId")]);
+                Option("seed");
+                Option("tick");
+                Option("view");
+                Option("yaw");
+                Option("width");
+                Option("height");
+                Option("bookmark");
+                if (args["map"]?.GetValue<bool>() == true)
+                {
+                    if (args["x"] != null || args["y"] != null) throw new ArgumentException("Use map without x and y.");
+                    command.AddRange(["--map", Artifact("picks", id, ".json")]);
+                }
+                else
+                {
+                    Option("x");
+                    Option("y");
+                }
+                if (args["noBuild"]?.GetValue<bool>() == true) command.Add("--no-build");
+                break;
+            case "bookmark":
+                if (args["name"] is { } bookmarkName) command.Add(bookmarkName.ToString());
+                else if (args.Count != 0) throw new ArgumentException("Give a bookmark name to save or delete.");
+                if (args["delete"]?.GetValue<bool>() == true) command.Add("--delete");
+                Option("tick");
+                Option("view");
+                Option("yaw");
+                Option("width");
+                Option("height");
                 break;
             case "audit":
                 if (args["runId"] != null) command.AddRange(["--from", Trace("runId")]);
+                Option("bookmark");
                 Option("seed");
                 Option("tick");
                 Option("view");
@@ -294,6 +359,11 @@ internal sealed class AgentTools
         }
         if (name == "capture" && status == 0) data["captureId"] = id;
         if (name == "export_web" && status == 0) data["webId"] = id;
+        if (name == "pick" && status == 0 && data["map"] != null)
+        {
+            data.Remove("map");
+            data["pickId"] = id;
+        }
         if (diagnostics.Length > 0) data["diagnostics"] = diagnostics;
         return (data, status != 0 && name != "compare");
 

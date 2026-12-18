@@ -19,7 +19,7 @@ Use the [MCP server](agents.md) bound to the same project. Call `run` with `{"ve
 
 - Omit `--no-build` or `noBuild` after any change. For prepared assets run [prepare](preparation.md) first and use `check` to confirm embedded materials and bindings.
 - A saved trace or segmented directory supplies the seed and inputs. Mantis verifies the entire recording before seeking, including ticks after the requested frame. Without a recording it follows the authored inputs using `--seed` or zero.
-- Defaults are tick 0, view `3d`, yaw 0, width 1280 and height 720. Use `--view 2d` for a flat camera. Cinematics use 3D. The CLI accepts widths from 320 to 4096 and heights from 180 to 4096.
+- Defaults are tick 0, view `3d`, yaw 0, width 1280 and height 720. `--yaw` sets an orbit camera in radians. `--bookmark NAME` reads all four camera values from a [project bookmark](picking.md#bookmark-a-camera). Use `--view 2d` for a flat camera. Cinematics use 3D. The CLI accepts widths from 320 to 4096 and heights from 180 to 4096.
 - To inspect a draw list from C#, call [GeometryAudit.Inspect(scene, width, height)](../src/Mantis.Rendering/GeometryAudit.cs) on demand. Build the scene at the matching aspect ratio. Keep the scan outside the normal frame loop.
 
 ## Interpret the result

@@ -11,6 +11,12 @@ public readonly record struct Vertex(Vector3 Position, Vector3 Normal, Vector4 C
 [StructLayout(LayoutKind.Sequential)]
 public readonly record struct Instance(Matrix4x4 Model, Vector4 Color);
 
+/// <summary>
+/// Where a mesh came from, for inspection. Asset is the manifest ID. Part names a glTF mesh and
+/// Material its material slot, when the source has them.
+/// </summary>
+public sealed record MeshSource(string Asset, string? Part = null, string? Material = null);
+
 /// <summary>Reusable geometry with immutable indices and optional in-place vertex updates.</summary>
 public sealed class Mesh(Vertex[] vertices, uint[] indices)
 {
@@ -19,6 +25,10 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
     private sealed class Version { public ulong Value; }
     private static readonly ConditionalWeakTable<Vertex[], Version> Versions = new();
     private readonly Version _revision = Versions.GetValue(vertices, static _ => new Version());
+
+    // Provenance follows the buffers, so a material variant or a recolored copy of an asset's
+    // vertices still reports its source. Keys are weak and never keep geometry alive.
+    private static readonly ConditionalWeakTable<object, MeshSource> Sources = new();
 
     private readonly PbrMaterial? _material;
 
@@ -39,6 +49,25 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
     public Vector2[]? Uv1 { get; init; }
     public Vertex[] Vertices { get; } = vertices;
     public uint[] Indices { get; } = indices;
+
+    /// <summary>
+    /// The asset this geometry came from, or null for generated geometry. Meshes that wrap the same
+    /// vertex array, or copy vertices but keep the index array, report the same source.
+    /// </summary>
+    public MeshSource? Source =>
+        Sources.TryGetValue(Vertices, out var source) || Sources.TryGetValue(Indices, out source) ? source : null;
+
+    /// <summary>
+    /// Record where this mesh's buffers came from. The first description of a buffer is kept, so
+    /// shared geometry keeps the asset that loaded it. Asset loaders call this. Games rarely need to.
+    /// </summary>
+    public void Describe(MeshSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentException.ThrowIfNullOrWhiteSpace(source.Asset);
+        Sources.TryAdd(Vertices, source);
+        Sources.TryAdd(Indices, source);
+    }
 
     /// <summary>Changes are shared by all meshes wrapping the same vertex array.</summary>
     public ulong VertexRevision => _revision.Value;
@@ -72,6 +101,11 @@ public enum RenderPass
 public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
 {
     public RenderPass Passes { get; init; } = RenderPass.Both;
+    /// <summary>
+    /// Optional object ID reported by picking, ideally a key of Game.State. Renderers ignore it.
+    /// Imported scenes default to the node name.
+    /// </summary>
+    public string? Id { get; init; }
     /// <summary>Zero for immutable arrays. Dynamic arrays share their revision across all batches.</summary>
     public ulong InstanceRevision => DynamicInstances.RevisionOf(Instances);
 }
