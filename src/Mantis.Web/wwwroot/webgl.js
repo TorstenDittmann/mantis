@@ -1,6 +1,6 @@
 import { litVertex, litFragment, shadowVertex, shadowFragment,
     mappedVertex, mappedFragment, cutoutVertex, cutoutFragment, customVertex, customFragment, mappedCustomFragment,
-    fogVertex, fogFragment } from './lighting.js';
+    fogVertex, fogFragment, postFragment, screenFragment } from './lighting.js';
 
 const vertex = `#version 300 es
 layout(location = 0) in vec3 position;
@@ -44,44 +44,9 @@ void main() {
     gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
-// Lens: pixel size, scanline and vignette amounts, then 1 for a view texture. A view
-// texture stores linear values in sRGB storage, top row first like an uploaded image.
-const postFragment = `#version 300 es
-precision highp float;
-uniform highp sampler2D sceneColor;
-uniform highp sampler2D bloomColor;
-uniform vec4 postTint;
-uniform vec4 postLens;
-uniform float postGlow;
-out vec4 pixel;
-void main() {
-    ivec2 size = textureSize(sceneColor, 0);
-    bool view = postLens.w > 0.;
-    ivec2 frag = ivec2(gl_FragCoord.xy);
-    // Count rows from the top, like the SDL pass.
-    ivec2 position = ivec2(frag.x, view ? frag.y : size.y - 1 - frag.y);
-    int block = max(int(postLens.x), 1);
-    ivec2 source = min(position / block * block + block / 2, size - 1);
-    vec4 sampleColor = texelFetch(sceneColor, ivec2(source.x, size.y - 1 - source.y), 0);
-    vec3 rgb = sampleColor.rgb * postTint.rgb;
-    if (postTint.w > 0.) {
-        vec3 x = max(sampleColor.rgb, 0.) * postTint.w;
-        // Glow follows the lens blocks, like the SDL pass.
-        if (postGlow > 0.)
-            x += texture(bloomColor, (vec2(source.x, size.y - 1 - source.y) + .5) / vec2(size)).rgb * postGlow;
-        vec3 mapped = clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.);
-        vec3 c = clamp(mapped * postTint.rgb, 0., 1.);
-        rgb = mix(1.055 * pow(c, vec3(1. / 2.4)) - .055, 12.92 * c, lessThanEqual(c, vec3(.0031308)));
-    }
-    if (((position.y / block) & 1) == 1) rgb *= 1. - postLens.y;
-    vec2 offset = (vec2(position) + .5) / vec2(size) - .5;
-    rgb *= 1. - postLens.z * min(2. * dot(offset, offset), 1.);
-    if (view) {
-        vec3 c = clamp(rgb, 0., 1.);
-        rgb = mix(pow((c + .055) / 1.055, vec3(2.4)), c / 12.92, lessThanEqual(c, vec3(.04045)));
-    }
-    pixel = vec4(rgb, sampleColor.a);
-}`;
+// postFragment and screenFragment come from Mantis.Sdl/Shaders/post.frag. The lens holds
+// the pixel size (negative for a row count), scanline and vignette amounts, then 1 for a
+// view texture, which stores linear values in sRGB storage, top row first like an image.
 
 // Mirrors Mantis.Sdl/Shaders/bloom.frag. Step: 0 prefilters the world, 1 halves a level,
 // 2 upsamples onto a larger one, then exposure and the destination size in pixels.
@@ -1057,16 +1022,45 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         return false;
     }
 
+    // Prepared screen functions follow the engine's post template. Compile each on first use.
+    const screenPrograms = [];
+    function setScreenShader(id, source, name) {
+        const old = screenPrograms[id];
+        if (old?.program) gl.deleteProgram(old.program.program);
+        screenPrograms[id] = { source, name, program: null };
+    }
+    function retireScreenShader(id) {
+        const entry = screenPrograms[id];
+        if (entry?.program) gl.deleteProgram(entry.program.program);
+        delete screenPrograms[id];
+    }
+    function postProgram(fragmentSource) {
+        const program = pipeline(postVertex, fragmentSource);
+        gl.uniform1i(gl.getUniformLocation(program.program, 'sceneColor'), 2);
+        program.tint = gl.getUniformLocation(program.program, 'postTint');
+        program.lens = gl.getUniformLocation(program.program, 'postLens');
+        program.glow = gl.getUniformLocation(program.program, 'postGlow');
+        gl.uniform1i(gl.getUniformLocation(program.program, 'bloomColor'), BLOOM_SOURCE);
+        program.parameters = gl.getUniformLocation(program.program, 'screenParameters[0]');
+        program.frame = gl.getUniformLocation(program.program, 'screenFrame');
+        return program;
+    }
+    function screenProgram(id) {
+        const entry = screenPrograms[id];
+        if (!entry) throw new Error(`Unknown screen shader ${id}.`);
+        try { entry.program ??= postProgram(screenFragment + '\n' + entry.source); }
+        catch (e) { throw new Error(`Screen shader '${entry.name}' failed to compile. ${e.message}`); }
+        return entry.program;
+    }
+
     // Grade the source target into the canvas or a view texture. The lens holds four floats.
-    function postProcess(tint, width, height, exposure, lens, source = world, destination = null, bloom = null) {
-        if (!post) {
-            post = pipeline(postVertex, postFragment);
-            gl.uniform1i(gl.getUniformLocation(post.program, 'sceneColor'), 2);
-            gl.uniform1i(gl.getUniformLocation(post.program, 'bloomColor'), BLOOM_SOURCE);
-            post.tint = gl.getUniformLocation(post.program, 'postTint');
-            post.lens = gl.getUniformLocation(post.program, 'postLens');
-            post.glow = gl.getUniformLocation(post.program, 'postGlow');
-        }
+    // A screen slot holds a program ID or -1, Lens.Time, two unused floats and eight vec4 parameters.
+    const SCREEN_FLOATS = 36;
+    function postProcess(tint, width, height, exposure, lens, source = world, destination = null, bloom = null,
+        screen = 0) {
+        post ??= postProgram(postFragment);
+        const data = runtime.localHeapViewF32(), s = screen >>> 2;
+        const program = screen && data[s] >= 0 ? screenProgram(data[s]) : post;
         if (source.multisample) {
             gl.bindFramebuffer(gl.READ_FRAMEBUFFER, source.multisample);
             gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, source.framebuffer);
@@ -1088,12 +1082,16 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         gl.bindTexture(gl.TEXTURE_2D, source.map);
         gl.activeTexture(gl.TEXTURE0);
         try {
-            gl.useProgram(post.program);
-            const data = runtime.localHeapViewF32(), offset = tint >>> 2;
-            gl.uniform4f(post.tint, data[offset], data[offset + 1], data[offset + 2],
+            gl.useProgram(program.program);
+            const offset = tint >>> 2;
+            gl.uniform4f(program.tint, data[offset], data[offset + 1], data[offset + 2],
                 stats.hdrStatus === 'active' ? exposure : 0);
-            gl.uniform4f(post.lens, ...lens);
-            gl.uniform1f(post.glow, glow ? bloom[3] : 0);
+            gl.uniform4f(program.lens, ...lens);
+            gl.uniform1f(program.glow, glow ? bloom[3] : 0);
+            if (program !== post) {
+                gl.uniform4fv(program.parameters, data, s + 4, 32);
+                gl.uniform4f(program.frame, data[s + 1], 0, 0, 0);
+            }
             gl.drawArrays(gl.TRIANGLES, 0, 3);
             stats.drawCalls++;
             meter?.draw(1);
@@ -1111,7 +1109,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     // of the view's light header and cluster texels in viewLights, their row count, and
     // the offset of the view's cascades, whose splits follow the view's eye.
     function renderViews(views, viewCount, alpha, draws, count, materials, maps, local, surfaces, parameters, exposure,
-        viewLights, mainTexels, mainRows, cascades) {
+        viewLights, mainTexels, mainRows, cascades, screens = 0) {
         lit ??= pipeline(litVertex, litFragment);
         for (let v = 0; v < viewCount; v++) {
             const base = views + v * VIEW_BYTES, data = runtime.localHeapViewF32(), p = base >>> 2;
@@ -1136,7 +1134,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                 } finally { gl.depthMask(true); }
             }
             postProcess(base + 208, width, height, exposure,
-                [data[p + 56], data[p + 57], data[p + 58], 1], feed.world, feed.framebuffer);
+                [data[p + 56], data[p + 57], data[p + 58], 1], feed.world, feed.framebuffer,
+                null, screens && screens + (v + 1) * SCREEN_FLOATS * 4);
         }
         setLocalLights(mainTexels, mainRows);
         frame++;
@@ -1166,7 +1165,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     function submit(matrix, color, draws, count, lighting, stages, tint, materials, exposure = 0,
         local = 0, tiles = 0, localShadowFaces = 0, maps = 0, surfaces = 0, parameters = 0,
         cascades = 0, cascadeCount = 0, cascadeResolution = 0, localShadowsDropped = 0,
-        lens = 0, views = 0, viewCount = 0, viewLights = 0, mainTexels = 0, mainRows = 0, fogBuffer = 0, bloom = 0) {
+        lens = 0, views = 0, viewCount = 0, viewLights = 0, mainTexels = 0, mainRows = 0, fogBuffer = 0, bloom = 0,
+        screens = 0) {
         frame++;
         fogData = fogBuffer;
         stats.atmosphereSteps = 0;
@@ -1246,7 +1246,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                     const l = lens >>> 2;
                     const b = bloom >>> 2;
                     postProcess(tint, width, height, exposure, lens ? [data[l], data[l + 1], data[l + 2], 0] : [1, 0, 0, 0],
-                        world, null, bloom ? data.slice(b, b + 4) : null);
+                        world, null, bloom ? data.slice(b, b + 4) : null, screens);
                     break;
                 }
                 case 5: // HUD with a fresh depth buffer
@@ -1267,7 +1267,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                 case 7: // Views, after the shared shadow maps and before the world samples them
                     meter?.beginPass('views');
                     renderViews(views, viewCount, alpha, draws, count, materials, maps, local, surfaces, parameters, exposure,
-                        viewLights, mainTexels, mainRows, cascades);
+                        viewLights, mainTexels, mainRows, cascades, screens);
                     break;
                 case 8: // Atmosphere over the world, after transparent draws and before grading
                     meter?.beginPass('atmosphere');
@@ -1282,6 +1282,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     runtime.setModuleImports('renderer', {
         setTexture, setEnvironment, setLocalLights, setLocalLightStats, setVertices, setIndices, setInstances, retire, submit,
         setUv1, setMaterialTexture, setMaterialSampler, addMips, retireMaps, setSurfaceShader, retireSurfaceShader,
+        setScreenShader, retireScreenShader,
+        canvasWidth: () => gl.drawingBufferWidth, canvasHeight: () => gl.drawingBufferHeight,
         textureFormats, setPreparedTexture,
         setRenderTexture, retireRenderTextures,
         beginSubmission: () => meter?.beginSubmission(stats.uploadedBytes)

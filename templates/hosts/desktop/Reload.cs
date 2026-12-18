@@ -65,7 +65,11 @@ internal sealed class Reloader(string signal, string? captures, string? profiles
                 next.Profile.OpenFiles(profiles!);
             }
             var (is3D, aspect, yaw) = view();
-            var result = session.Reload(fresh, game => game.Draw(is3D, aspect, yaw));
+            var result = session.Reload(fresh, game =>
+            {
+                game.Output = new(host.Width, host.Height);
+                game.Draw(is3D, aspect, yaw);
+            });
             adopt(session.Game);
             return new Outcome
             {
@@ -122,6 +126,7 @@ internal sealed class Reloader(string signal, string? captures, string? profiles
     private void Draw(string? capture, float blend)
     {
         var (is3D, aspect, yaw) = view();
+        session.Game.Output = new(host.Width, host.Height);
         host.Draw(session.Game.Draw(is3D, aspect, yaw, blend), capture);
     }
 

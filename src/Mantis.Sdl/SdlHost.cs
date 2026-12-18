@@ -190,7 +190,7 @@ public sealed partial class SdlHost : IDisposable
                         nint glow = scene.Bloom is { } bloom ? DrawBloom(commands, bloom, exposure) : 0;
                         DrawPost(commands, _postColor, _color, _postPipeline, new(
                             new(scene.PostTint ?? Vector3.One, exposure), (scene.Lens ?? new()).Uniforms,
-                            new(glow != 0 ? scene.Bloom!.Value.Intensity : 0, 0, 0, 0)), glow);
+                            new(glow != 0 ? scene.Bloom!.Value.Intensity : 0, 0, 0, 0)), glow, scene.Lens);
                         post = Elapsed(begin);
                         break;
                     }
@@ -502,6 +502,7 @@ public sealed partial class SdlHost : IDisposable
             ReleaseTarget(_postColor);
             ReleaseBloom(pipeline: true);
             ReleaseViews();
+            ReleaseScreens();
             if (_postPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _postPipeline);
             if (_alphaPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _alphaPipeline);
             if (_pipeline != 0) ReleaseGPUGraphicsPipeline(_device, _pipeline);

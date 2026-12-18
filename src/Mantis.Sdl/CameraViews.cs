@@ -156,7 +156,7 @@ public sealed partial class SdlHost
                 if (transparent) Render(commands, scene, RenderPass.Transparent);
                 var lens = (view.Lens ?? new()).Uniforms with { W = 1 };
                 DrawPost(commands, target.Color, target.Image, _lensPipeline,
-                    new(new(view.Tint ?? Vector3.One, exposure), lens));
+                    new(new(view.Tint ?? Vector3.One, exposure), lens), lens: view.Lens, view: true);
             }
         }
         finally
