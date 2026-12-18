@@ -1307,9 +1307,11 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                 gl.uniform4fv(shader.pbrEmissionNormal, data, p + 4, 4);
                 gl.uniform4fv(shader.pbrFactors, data, p + 8, 4);
                 gl.uniform4fv(shader.pbrRegion, data, p + 12, 4);
-                gl.uniform4f(shader.pbrTransmission, data[p + 16], data[p + 17], data[p + 18], soft);
-                shader.softness = -1;
-            } else if (lighting && shader.softness !== soft) {
+                gl.uniform4fv(shader.pbrTransmission, data, p + 16, 4);
+                // Packed materials leave the fourth component zero.
+                if (soft) gl.uniform4f(shader.pbrTransmission, data[p + 16], data[p + 17], data[p + 18], soft);
+                shader.softness = soft;
+            } else if (lighting && (shader.softness ?? 0) !== soft) {
                 gl.uniform4f(shader.pbrTransmission, 0, 0, 0, soft);
                 shader.softness = soft;
             }
