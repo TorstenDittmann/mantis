@@ -132,6 +132,9 @@ public sealed partial class SdlHost : IDisposable
             long before = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
             Upload(commands, scene);
             ClearNewViewImages(commands);
+            if (plan.Has(FrameStage.Shadow)) UploadLocalLights(commands);
+            else LocalLightBytes = 0;
+            UploadViewLights(commands, scene);
             if (ProfileFrames) upload = Stopwatch.GetElapsedTime(before).TotalMilliseconds;
             foreach (var stage in plan.Stages)
             {
@@ -223,6 +226,16 @@ public sealed partial class SdlHost : IDisposable
         PushGPUVertexUniformData(commands, 0, bytes, (uint)bytes.Length);
     }
 
+    // Frames without local lights never read it. Bind a valid texture regardless.
+    private GPUTextureSamplerBinding LightData
+    {
+        get
+        {
+            var texture = _activeView != null ? _activeView.LightData : _lightData;
+            return new() { Texture = texture == 0 ? _atlas : texture, Sampler = _sampler };
+        }
+    }
+
     private double Elapsed(long start) => ProfileFrames ? Stopwatch.GetElapsedTime(start).TotalMilliseconds : 0;
 
     private void Render(nint commands, Scene scene, RenderPass required, bool retainForAlpha = false)
@@ -275,12 +288,13 @@ public sealed partial class SdlHost : IDisposable
                     new() { Texture = _shadowMap, Sampler = _sampler },
                     new() { Texture = _localAtlas == 0 ? _shadowMap : _localAtlas, Sampler = _sampler },
                     new() { Texture = _environment == 0 ? _atlas : _environment,
-                        Sampler = _environment == 0 ? _sampler : _environmentSampler }
+                        Sampler = _environment == 0 ? _sampler : _environmentSampler },
+                    LightData
                 ];
-                BindGPUFragmentSamplers(pass, 0, textures, lit ? 4u : 1u);
+                BindGPUFragmentSamplers(pass, 0, textures, lit ? LitSamplers : 1u);
                 if (lit)
                 {
-                    var bytes = MemoryMarshal.AsBytes(_localLights.Data.AsSpan());
+                    var bytes = MemoryMarshal.AsBytes((view?.Lights ?? _localLights).Data.AsSpan());
                     PushGPUFragmentUniformData(commands, 0, bytes, (uint)bytes.Length);
                 }
             }

@@ -16,7 +16,7 @@ namespace Mantis.Probe;
 internal static partial class Program
 {
     private const int Nearest = 9728;
-    private const int Plain = 0, Lensed = 1, Keep = 2, MainLens = 3, Self = 4, Empty = 5, Hdr = 6;
+    private const int Plain = 0, Lensed = 1, Keep = 2, MainLens = 3, Self = 4, Empty = 5, Hdr = 6, Lit = 7;
     private static readonly RenderTexture Feed = new(64, 64);
     private static readonly byte[][] Quadrants = [[200, 40, 30], [30, 180, 60], [40, 70, 210], [230, 170, 40]];
     private static readonly Vector3 Source = new(20, 0, 0);
@@ -41,12 +41,12 @@ internal static partial class Program
         return new(new Atlas(size, size, pixels), MinFilter: Nearest, MagFilter: Nearest);
     }
 
-    private static Batch Card(Vector3 center, float size, TextureMap emission)
+    private static Batch Card(Vector3 center, float size, TextureMap emission, float albedo = 0)
     {
         Vertex Corner(float u, float v) => new(new(u - .5f, .5f - v, 0), Vector3.UnitZ, Vector4.One, new(u, v));
         var mesh = new Mesh([Corner(0, 1), Corner(1, 1), Corner(1, 0), Corner(0, 0)], [0, 1, 2, 0, 2, 3])
         {
-            Material = new PbrMaterial(new(0, 0, 0, 1), 0, 1, Vector3.One),
+            Material = new PbrMaterial(new(albedo, albedo, albedo, 1), 0, 1, Vector3.One),
             Maps = new SurfaceMaps(Emissive: emission),
             Uv1 = [new(0, 0), new(1, 0), new(1, 1), new(0, 1)]
         };
@@ -60,7 +60,8 @@ internal static partial class Program
 
     private static readonly Batch Monitor = Card(new(-1, 0, 0), 2, new(Feed.Image, MinFilter: Nearest, MagFilter: Nearest));
     private static readonly Batch Subject = Card(Source, 2, Checker);
-    private static readonly Scene[] Scenes = Enumerable.Range(0, 7).Select(Build).ToArray();
+    private static readonly Batch Diffuse = Card(Source, 2, Checker, .5f);
+    private static readonly Scene[] Scenes = Enumerable.Range(0, 8).Select(Build).ToArray();
 
     // Grazing sunlight leaves flat cards lit only by emission. The monitor is 64x64 pixels at (32, 16).
     private static Scene Build(int mode)
@@ -74,13 +75,18 @@ internal static partial class Program
         };
         if (mode == Empty) return scene;
         scene.Batches.Add(Monitor);
-        scene.Batches.Add(Subject);
+        scene.Batches.Add(mode == Lit ? Diffuse : Subject);
         var camera = new CameraView(Feed, Look(Source + 8 * Vector3.UnitZ, 2, 2), Source + 8 * Vector3.UnitZ);
         switch (mode)
         {
             case Hdr:
                 // The view and the world both tone map. The monitor shows the graded feed as emission.
                 scene.HdrExposure = 0;
+                scene.Views.Add(camera);
+                break;
+            case Lit:
+                // Outside the main camera, so only the view's own clusters can list this light.
+                scene.LocalLights = [LocalLight.Point(Source + Vector3.UnitZ, new(6, 0, 0), 3)];
                 scene.Views.Add(camera);
                 break;
             case Plain:

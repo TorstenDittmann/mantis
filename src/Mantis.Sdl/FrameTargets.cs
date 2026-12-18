@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Mantis.Rendering;
 using static SDL3.SDL;
 
@@ -15,7 +16,13 @@ public sealed partial class SdlHost
     public string? HdrReason { get; private set; }
 
     private readonly LocalLightBuffer _localLights = new();
-    private nint _localAtlas;
+    private nint _localAtlas, _lightData, _lightTransfer;
+    private int _lightDataRows;
+    /// <summary>Lights inside the view and their light-cluster pairs in the most recent frame.</summary>
+    public int VisibleLocalLights => _localLights.VisibleLights;
+    public int LocalLightAssignments => _localLights.Assignments;
+    /// <summary>Light records and cluster lists copied this frame. Not part of <see cref="UploadedBytes"/>.</summary>
+    public int LocalLightBytes { get; private set; }
     private int TileSize => ShadowSize / 8;
     /// <summary>Point lights use six shadow faces, spotlights one, disabled sources none.</summary>
     public int LocalShadowFaces => _localLights.ShadowFaces;
@@ -32,6 +39,50 @@ public sealed partial class SdlHost
             _localAtlas = Target(TileSize * LocalLightBuffer.Columns, TileSize * LocalLightBuffer.Rows,
                 Depth, GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler);
         }
+    }
+
+    // Copy this frame's light records and cluster lists into a nearest-sampled RGBA32F texture.
+    private void UploadLocalLights(nint commands) =>
+        LocalLightBytes = UploadLights(commands, _localLights, ref _lightData, ref _lightTransfer, ref _lightDataRows);
+
+    // Camera views keep their own copy, since the clusters follow each camera.
+    private unsafe int UploadLights(nint commands, LocalLightBuffer lights, ref nint texture, ref nint transfer,
+        ref int capacity)
+    {
+        int rows = lights.TextureRows;
+        if (rows == 0) return 0;
+        const int rowBytes = LocalLightBuffer.TextureWidth * 16;
+        if (rows > capacity)
+        {
+            ReleaseLightData(ref texture, ref transfer, ref capacity);
+            capacity = (rows + 15) / 16 * 16;
+            texture = Texture(LocalLightBuffer.TextureWidth, capacity,
+                GPUTextureFormat.R32G32B32A32Float, GPUTextureUsageFlags.Sampler);
+            transfer = Transfer(capacity * rowBytes, GPUTransferBufferUsage.Upload);
+        }
+        int bytes = rows * rowBytes;
+        var mapped = Require(MapGPUTransferBuffer(_device, transfer, true));
+        try
+        {
+            MemoryMarshal.AsBytes(lights.Texels.AsSpan()).Slice(0, bytes).CopyTo(new Span<byte>((void*)mapped, bytes));
+        }
+        finally { UnmapGPUTransferBuffer(_device, transfer); }
+        var pass = Require(BeginGPUCopyPass(commands));
+        // Shaders read only the rows written this frame, so cycling may discard the rest.
+        UploadToGPUTexture(pass, new GPUTextureTransferInfo { TransferBuffer = transfer },
+            Region(texture, LocalLightBuffer.TextureWidth, rows), true);
+        EndGPUCopyPass(pass);
+        return bytes;
+    }
+
+    private void ReleaseLightData() => ReleaseLightData(ref _lightData, ref _lightTransfer, ref _lightDataRows);
+
+    private void ReleaseLightData(ref nint texture, ref nint transfer, ref int capacity)
+    {
+        if (texture != 0) ReleaseGPUTexture(_device, texture);
+        if (transfer != 0) ReleaseGPUTransferBuffer(_device, transfer);
+        texture = transfer = 0;
+        capacity = 0;
     }
 
     private nint _postColor, _postPipeline, _alphaPipeline, _litAlphaPipeline;
@@ -94,6 +145,7 @@ public sealed partial class SdlHost
         _cutoutPipeline = 0;
         ReleaseTarget(_localAtlas);
         _localAtlas = 0;
+        ReleaseLightData();
         ReleaseTarget(_shadowMap);
         _shadowPipeline = _shadowMap = 0;
     }
@@ -168,7 +220,7 @@ public sealed partial class SdlHost
                     2 => GPUSampleCount.SampleCount2,
                     _ => GPUSampleCount.SampleCount1
                 };
-                _litAlphaPipeline = CreatePipeline("lit", 4, samples: samples, transparent: true);
+                _litAlphaPipeline = CreatePipeline("lit", LitSamplers, samples: samples, transparent: true);
             }
             if (!lit && _alphaPipeline == 0)
                 _alphaPipeline = CreatePipeline("scene", 1, transparent: true);

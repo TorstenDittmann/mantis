@@ -467,12 +467,12 @@ function checkRenderer(colorExtension) {
     assert.equal(lit.passes.shadow.triangles, 32);
     assert.equal(lit.triangles, 40);
     assert.equal(lit.uploadedBytes, 0);
-    assert.deepEqual(locals, [['localLights[0]', 128, 68], ['localMatrices[0]', 196, 384]]);
+    assert.deepEqual(locals, [['localLights[0]', 128, 12], ['localMatrices[0]', 140, 384]]);
     for (const [i, tile] of tiles.entries()) {
         const face = calls[1 + i];
         assert.equal(face.bound, atlas);
         assert.equal(face.program, calls[0].program);
-        assert.equal(face.lightMatrix, 196 + tile * 16);
+        assert.equal(face.lightMatrix, 140 + tile * 16);
         assert.deepEqual(face.viewport, [tile % 6 * tileSize, Math.floor(tile / 6) * tileSize, tileSize, tileSize]);
     }
     for (const world of calls.slice(8)) {
@@ -491,7 +491,7 @@ function checkRenderer(colorExtension) {
     assert.ok(!buffers.has(atlas));
     assert.equal(window.mantisProfile.localShadowFaces, 0);
     assert.equal(window.mantisProfile.passes.shadow.drawCalls, 1);
-    assert.deepEqual(locals, [['localLights[0]', 128, 68]]);
+    assert.deepEqual(locals, [['localLights[0]', 128, 12]]);
     assert.equal(calls[1].localUnit, 1, 'sample valid depth after atlas release');
     assert.equal(calls[1].localCount, 1);
     lights.Draw(0, 0);

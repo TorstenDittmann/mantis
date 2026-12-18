@@ -24,9 +24,12 @@ internal sealed partial class WebRenderer
     private readonly Slots<SamplerKey> _samplers = new();
     private readonly Slots<RenderTexture> _feeds = new();
     // Per view: lighting with the view's eye (32 floats), camera (16), clear color, tint,
-    // lens, then the render texture slot, width and height. Matches renderView in webgl.js.
-    private const int ViewStride = 64;
+    // lens, the render texture slot, width and height, then three ints locating the view's
+    // light header and cluster texels in _viewLightData. Matches renderViews in webgl.js.
+    private const int ViewStride = 68;
     private readonly float[] _views = new float[CameraView.Limit * ViewStride];
+    private readonly LocalLightBuffer[] _viewLights = new LocalLightBuffer[CameraView.Limit];
+    private float[] _viewLightData = [];
     private readonly List<bool> _mipped = [];
     private readonly LocalLightBuffer _localLights = new();
     private int[] _draws = [];
@@ -238,6 +241,8 @@ internal sealed partial class WebRenderer
         var tint = scene.PostTint ?? Vector3.One;
         var lens = (scene.Lens ?? new()).Uniforms;
         float exposure = scene.HdrExposure is { } stops ? MathF.Pow(2, stops) : 0;
+        fixed (float* texels = _localLights.Texels)
+            SetLocalLights((int)texels, _localLights.TextureRows);
         fixed (int* draws = _draws)
         fixed (PbrUniforms* pbr = materials)
         fixed (int* bindings = maps)
@@ -246,11 +251,13 @@ internal sealed partial class WebRenderer
         fixed (float* local = _localLights.Data)
         fixed (int* tiles = _localLights.Tiles)
         fixed (float* views = _views)
+        fixed (float* viewLights = _viewLightData)
+        fixed (float* mainTexels = _localLights.Texels)
             Submit((int)&vp, (int)&clear, (int)draws, count, scene.Lighting.HasValue ? (int)&lighting : 0,
                 plan.PackedStages, plan.Has(FrameStage.PostProcess) ? (int)&tint : 0, (int)pbr, exposure,
                 scene.LocalLights.Length == 0 && environment is null ? 0 : (int)local,
                 (int)tiles, _localLights.ShadowFaces, (int)bindings, (int)programs, surfaces == null ? 0 : (int)parameters,
-                (int)&lens, (int)views, scene.Views.Count);
+                (int)&lens, (int)views, scene.Views.Count, (int)viewLights, (int)mainTexels, _localLights.TextureRows);
 
         _feeds.EndFrame();
         _vertices.EndFrame();
@@ -315,6 +322,7 @@ internal sealed partial class WebRenderer
     private void PackViews(Scene scene)
     {
         var lighting = scene.Lighting.GetValueOrDefault();
+        int used = 0;
         for (int i = 0; i < scene.Views.Count; i++)
         {
             var view = scene.Views[i];
@@ -332,6 +340,19 @@ internal sealed partial class WebRenderer
             data[60] = Feed(view.Target);
             data[61] = view.Target.Width;
             data[62] = view.Target.Height;
+
+            // The clusters follow each camera.
+            var lights = _viewLights[i] ??= new LocalLightBuffer();
+            lights.Update(scene, view.ViewProjection, view.Eye);
+            int texels = lights.TextureRows * LocalLightBuffer.TextureWidth * 4;
+            int needed = used + lights.Data.Length + texels;
+            if (_viewLightData.Length < needed) Array.Resize(ref _viewLightData, Math.Max(needed, 2 * _viewLightData.Length));
+            lights.Data.CopyTo(_viewLightData, used);
+            lights.Texels.AsSpan(0, texels).CopyTo(_viewLightData.AsSpan(used + lights.Data.Length));
+            data[64] = BitConverter.Int32BitsToSingle(used);
+            data[65] = BitConverter.Int32BitsToSingle(used + lights.Data.Length);
+            data[66] = BitConverter.Int32BitsToSingle(lights.TextureRows);
+            used = needed;
         }
     }
 
@@ -385,6 +406,9 @@ internal sealed partial class WebRenderer
     [JSImport("setTexture", "renderer")]
     private static partial void SetTexture(int pixels, int width, int height);
 
+    [JSImport("setLocalLights", "renderer")]
+    private static partial void SetLocalLights(int texels, int rows);
+
     [JSImport("setEnvironment", "renderer")]
     private static partial void SetEnvironment(int pixels, int width, int height);
 
@@ -431,5 +455,6 @@ internal sealed partial class WebRenderer
     [JSImport("submit", "renderer")]
     private static partial void Submit(int viewProjection, int clear, int draws, int count,
         int lighting, int stages, int tint, int materials, float exposure, int local, int tiles, int localShadowFaces,
-        int mapBindings, int surfaces, int surfaceParameters, int lens, int views, int viewCount);
+        int mapBindings, int surfaces, int surfaceParameters, int lens, int views, int viewCount,
+        int viewLights, int mainTexels, int mainRows);
 }

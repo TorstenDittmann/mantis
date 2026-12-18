@@ -122,7 +122,7 @@ public sealed class Scene
     public Lighting? Lighting { get; set; }
     /// <summary>Optional diffuse and specular illumination. A null environment retains constant ambient light.</summary>
     public EnvironmentLighting? Environment { get; set; }
-    /// <summary>Up to four local sources for PBR materials. Assign before selecting visible clusters.</summary>
+    /// <summary>Up to 1024 local sources for PBR materials, four of them shadowed. Assign before selecting visible clusters.</summary>
     public LocalLight[] LocalLights { get; set; } = [];
 
     internal bool VisibleToLight(Vector3 min, Vector3 max)

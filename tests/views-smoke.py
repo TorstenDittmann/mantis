@@ -13,8 +13,8 @@ from PIL import Image, ImageChops
 from render_probe import build, webgl
 
 
-PLAIN, LENSED, KEEP, MAIN_LENS, SELF, EMPTY, HDR = range(7)
-FRAMES = (PLAIN, PLAIN, LENSED, KEEP, MAIN_LENS, SELF, EMPTY, HDR, HDR, PLAIN)
+PLAIN, LENSED, KEEP, MAIN_LENS, SELF, EMPTY, HDR, LIT = range(8)
+FRAMES = (PLAIN, PLAIN, LENSED, KEEP, MAIN_LENS, SELF, EMPTY, HDR, HDR, LIT, PLAIN)
 QUADRANTS = [(200, 40, 30), (30, 180, 60), (40, 70, 210), (230, 170, 40)]
 BLUE, MAGENTA = (0, 0, 255), (255, 0, 255)
 LEFT, TOP, SIZE = 32, 16, 64
@@ -97,7 +97,14 @@ def check(folder, results, out, host, quality):
             assert stages.index('shadow') < stages.index('views') < stages.index('opaque'), (host, i, stages)
             # The checkered card and the lens pass. Each view skips the monitor that samples it.
             assert data['views'] == 2, (host, i, data)
-        pixels(rgb, mode, host)
+        if mode == LIT:
+            # A red point light in front of the card reaches the view through its own clusters.
+            # The card has a diffuse base here, so only red rises, most near the center.
+            center = rgb.getpixel((LEFT + 29, TOP + 34))  # A dark blue cell next to the light.
+            plain = expected(LEFT + 29, TOP + 34, PLAIN)
+            assert center[0] - plain[0] > center[1] - plain[1] + 30, (host, center, plain)
+        else:
+            pixels(rgb, mode, host)
         if mode in shots:
             assert shots[mode].tobytes() == rgb.tobytes(), (host, i, 'repeat changed')
         shots[mode] = rgb

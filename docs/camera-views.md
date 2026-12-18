@@ -28,6 +28,7 @@ scene.Views.Add(CameraView.Look(feed, new CameraPose(cctvEye, cctvTarget, .9f))
 ## How a view draws
 
 - A `CameraView` draws the scene's own batches, lighting, local lights, environment and shadow maps with its own camera. The shadow maps are rendered once per frame and shared.
+- Each view builds its own [local light](local-lights.md) clusters from its camera, so lamps that the main camera cannot see still light the view.
 - `Eye` sets the position used for specular light and haze. `CameraView.Look` fills it from a `CameraPose` and matches the target's aspect ratio. With the primary constructor, pass any `ViewProjection` and its eye.
 - Views skip HUD overlays. A view also skips every draw whose maps sample its own target, so a camera that sees its own monitor shows the clear color there.
 - `ClearColor` defaults to the scene's. `Tint` is the view's own RGB multiplier. The scene's `PostTint` and `Lens` apply only to the main camera. HDR exposure applies to the world and to every view.

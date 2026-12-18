@@ -13,6 +13,10 @@ public sealed partial class SdlHost
     private sealed class ViewTarget
     {
         public nint Image, Color, Depth, MultisampleColor, MultisampleDepth;
+        // Local light clusters for this camera.
+        public readonly LocalLightBuffer Lights = new();
+        public nint LightData, LightTransfer;
+        public int LightRows;
         public GPUTextureFormat Format;
         public int Samples;
         public bool Cleared;
@@ -108,6 +112,18 @@ public sealed partial class SdlHost
         }
     }
 
+    // The clusters depend on the camera, so each view lists its own lights per tile and slice.
+    private void UploadViewLights(nint commands, Scene scene)
+    {
+        foreach (var view in scene.Views)
+        {
+            var target = _views[view.Target];
+            target.Lights.Update(scene, view.ViewProjection, view.Eye);
+            LocalLightBytes += UploadLights(commands, target.Lights, ref target.LightData, ref target.LightTransfer,
+                ref target.LightRows);
+        }
+    }
+
     // A new texture has undefined contents. Show black until a view draws it.
     private void ClearNewViewImages(nint commands)
     {
@@ -159,6 +175,7 @@ public sealed partial class SdlHost
     private void ReleaseView(ViewTarget target)
     {
         ReleaseWorld(target);
+        ReleaseLightData(ref target.LightData, ref target.LightTransfer, ref target.LightRows);
         ReleaseTarget(target.Image);
         target.Image = 0;
     }
