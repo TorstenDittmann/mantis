@@ -121,7 +121,7 @@ public sealed partial class SdlHost
             var target = _views[view.Target];
             target.Lights.Update(scene, view.ViewProjection, view.Eye);
             var sun = scene.Lighting.GetValueOrDefault().EyeTime;
-            _cascades.CopyForView(target.Cascades, new Vector3(sun.X, sun.Y, sun.Z), view.Eye);
+            _cascades.CopyForView(target.Cascades, new Vector3(sun.X, sun.Y, sun.Z), view.Eye, view.ViewProjection);
             LocalLightBytes += UploadLights(commands, target.Lights, ref target.LightData, ref target.LightTransfer,
                 ref target.LightRows);
         }

@@ -62,7 +62,8 @@ internal sealed partial class WebRenderer
     {
         if (_profiling) BeginSubmission();
         var plan = RenderGraph.ForScene(scene);
-        _localLights.Update(scene);
+        bool refraction = plan.Produces(FrameResource.RefractionColor);
+        _localLights.Update(scene, refraction);
         _cascades.Update(scene);
         if (_texture != scene.Texture)
         {
@@ -259,10 +260,12 @@ internal sealed partial class WebRenderer
         fixed (float* cascades = _cascades.Data)
             Submit((int)&vp, (int)&clear, (int)draws, count, scene.Lighting.HasValue ? (int)&lighting : 0,
                 plan.PackedStages, plan.Has(FrameStage.PostProcess) ? (int)&tint : 0, (int)pbr, exposure,
-                scene.LocalLights.Length == 0 && environment is null ? 0 : (int)local,
+                scene.LocalLights.Length == 0 && environment is null && !refraction ? 0 : (int)local,
                 (int)tiles, _localLights.ShadowFaces, (int)bindings, (int)programs, surfaces == null ? 0 : (int)parameters,
-                _cascades.Count == 0 ? 0 : (int)cascades, _cascades.Count, _cascades.Resolution, _localLights.ShadowsDropped,
-                (int)&lens, (int)views, scene.Views.Count, (int)viewLights, (int)mainTexels, _localLights.TextureRows);
+                // Refraction projects with the camera matrices that follow the cascades.
+                _cascades.Count == 0 && !refraction ? 0 : (int)cascades, _cascades.Count, _cascades.Resolution,
+                _localLights.ShadowsDropped, (int)&lens, (int)views, scene.Views.Count, (int)viewLights, (int)mainTexels,
+                _localLights.TextureRows, refraction ? 1 : 0);
 
         _feeds.EndFrame();
         _vertices.EndFrame();
@@ -370,7 +373,7 @@ internal sealed partial class WebRenderer
             data[66] = BitConverter.Int32BitsToSingle(lights.TextureRows);
             int cascades = used + lights.Data.Length + texels;
             _cascades.CopyForView(_viewLightData.AsSpan(cascades, CascadeBuffer.Floats),
-                new Vector3(lighting.EyeTime.X, lighting.EyeTime.Y, lighting.EyeTime.Z), view.Eye);
+                new Vector3(lighting.EyeTime.X, lighting.EyeTime.Y, lighting.EyeTime.Z), view.Eye, view.ViewProjection);
             data[67] = BitConverter.Int32BitsToSingle(cascades);
             used = needed;
         }
@@ -496,5 +499,6 @@ internal sealed partial class WebRenderer
     private static partial void Submit(int viewProjection, int clear, int draws, int count,
         int lighting, int stages, int tint, int materials, float exposure, int local, int tiles, int localShadowFaces,
         int mapBindings, int surfaces, int surfaceParameters, int cascades, int cascadeCount, int cascadeResolution,
-        int localShadowsDropped, int lens, int views, int viewCount, int viewLights, int mainTexels, int mainRows);
+        int localShadowsDropped, int lens, int views, int viewCount, int viewLights, int mainTexels, int mainRows,
+        int refraction);
 }

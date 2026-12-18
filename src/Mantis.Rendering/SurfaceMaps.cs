@@ -16,6 +16,24 @@ public sealed record SurfaceMaps(TextureMap? BaseColor = null, TextureMap? Norma
     TextureMap? MetallicRoughness = null, TextureMap? Occlusion = null, TextureMap? Emissive = null,
     AlphaMode Alpha = AlphaMode.Opaque, float Cutoff = .5f, bool DoubleSided = false)
 {
+    /// <summary>
+    /// Fraction of the dielectric diffuse light replaced by the opaque scene behind the surface, tinted by the
+    /// base color, as in glTF KHR_materials_transmission. Zero keeps ordinary shading. A positive value
+    /// requires <see cref="RenderPass.Transparent"/>.
+    /// </summary>
+    public float Transmission { get; init; }
+    /// <summary>Index of refraction in [1, 3]. Bends the transmitted view ray when <see cref="Thickness"/> is positive.</summary>
+    public float Ior { get; init; } = 1.5f;
+    /// <summary>
+    /// Distance in world units that a refracted ray travels inside the material before the shader samples the
+    /// scene behind it. Zero describes a thin wall: transmitted light passes straight through.
+    /// </summary>
+    public float Thickness { get; init; }
+    /// <summary>True when the material samples the opaque scene behind it.</summary>
+    public bool Transmits => Transmission > 0;
+    /// <summary>True when the material draws in the transparent pass: blended or transmissive.</summary>
+    public bool Translucent => Alpha == AlphaMode.Blend || Transmission > 0;
+
     public const int ShaderId = 9;
     /// <summary>Material flag in Region.W: the normal map stores tangent X and Y and the shader rebuilds Z.</summary>
     public const int TwoChannelNormal = 16;
@@ -33,10 +51,12 @@ public sealed record SurfaceMaps(TextureMap? BaseColor = null, TextureMap? Norma
             throw new ArgumentException("Mapped vertices require one secondary UV pair each.");
         if ((uint)Alpha > (uint)AlphaMode.Blend || !float.IsFinite(Cutoff) || Cutoff < 0)
             throw new ArgumentException("Invalid material alpha mode or cutoff.");
-        if (batch.Passes != RenderPass.None && (Alpha == AlphaMode.Blend
+        if (!(Transmission is >= 0 and <= 1) || !(Ior is >= 1 and <= 3) || !float.IsFinite(Thickness) || Thickness < 0)
+            throw new ArgumentException("Expected transmission in [0, 1], an index of refraction in [1, 3] and a finite nonnegative thickness.");
+        if (batch.Passes != RenderPass.None && (Translucent
                 ? batch.Passes != RenderPass.Transparent
                 : (batch.Passes & RenderPass.Transparent) != 0))
-            throw new ArgumentException("Only blended mapped materials use the transparent pass and they cannot cast shadows.");
+            throw new ArgumentException("Only blended or transmissive mapped materials use the transparent pass and they cannot cast shadows.");
         for (int i = 0; i < 5; i++)
         {
             if (this[i] is not { } map) continue;
@@ -63,6 +83,10 @@ public sealed record SurfaceMaps(TextureMap? BaseColor = null, TextureMap? Norma
         }
         int flags = (int)Alpha + (DoubleSided ? 4 : 0)
             + (Normal?.Image.Prepared?.Role == TextureRole.Normal ? TwoChannelNormal : 0);
-        return factors.Uniforms with { Region = new Vector4(mask, secondary, Cutoff, flags) };
+        return factors.Uniforms with
+        {
+            Region = new Vector4(mask, secondary, Cutoff, flags),
+            Transmission = Transmits ? new Vector4(Transmission, Ior, Thickness, 0) : default
+        };
     }
 }

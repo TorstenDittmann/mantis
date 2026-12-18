@@ -129,8 +129,21 @@ public sealed class LocalLightBuffer
 
     public Matrix4x4 Matrix(int tile) => MemoryMarshal.Cast<float, Matrix4x4>(Data.AsSpan(MatrixOffset))[tile];
 
-    public void Update(Scene scene) => Update(scene, scene.ViewProjection,
-        scene.Lighting is { } sun ? new Vector3(sun.EyeTime.X, sun.EyeTime.Y, sun.EyeTime.Z) : Vector3.Zero);
+    public void Update(Scene scene) => Update(scene, false);
+
+    /// <summary>
+    /// Build the main camera's clusters. <paramref name="refraction"/> tells mapped materials that the frame
+    /// holds a copy of the opaque world, as in <see cref="FrameResource.RefractionColor"/>.
+    /// </summary>
+    public void Update(Scene scene, bool refraction)
+    {
+        Update(scene, scene.ViewProjection,
+            scene.Lighting is { } sun ? new Vector3(sun.EyeTime.X, sun.EyeTime.Y, sun.EyeTime.Z) : Vector3.Zero);
+        Data[RefractionFlag] = refraction ? 1 : 0;
+    }
+
+    // The last component of the third header vector. Camera views draw without an opaque copy.
+    private const int RefractionFlag = 11;
 
     /// <summary>Build the clusters for another camera, such as a <see cref="CameraView"/>.</summary>
     public void Update(Scene scene, Matrix4x4 viewProjection, Vector3 eye)

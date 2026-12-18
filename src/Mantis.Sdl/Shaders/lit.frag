@@ -53,6 +53,8 @@ SAMPLER(7) uniform sampler2D occlusionMap;
 SAMPLER(8) uniform sampler2D emissiveMap;
 // Camera depth of shadow casters for contact shadows. Follows the material maps.
 SAMPLER(9) uniform sampler2D sceneDepth;
+// Resolved copy of the opaque world for transmissive materials. A stand-in when absent.
+SAMPLER(10) uniform sampler2D refractionColor;
 #else
 SAMPLER(5) uniform sampler2D sceneDepth;
 #endif
@@ -94,7 +96,12 @@ VARY(5) flat in vec4 camera;
 VARY(6) flat in vec4 sun;
 VARY(7) flat in vec4 pointSource;
 VARY(8) flat in vec4 fog;
+#ifdef MAPPED
+// Selector and linear output flag, then the index of refraction and thickness.
+VARY(9) flat in vec4 surfaceMode;
+#else
 VARY(9) flat in vec2 surfaceMode;
+#endif
 VARY(10) in vec3 screenPosition;
 #ifndef MAPPED
 VARY(11) flat in vec4 baseFactor;
@@ -455,6 +462,42 @@ vec3 applyHaze(vec3 c) {
     return mix(c, srgbToLinear(airColor), air);
 }
 
+#ifdef MAPPED
+// The opaque world behind a transmissive surface, decoded to linear light after exposure.
+// The view ray bends at the entry face and leaves after the material's thickness. The
+// shader samples the copy where that exitClip point projects, so a thin wall leaves the image
+// in place. Rough surfaces average a wider footprint. Glass drawn earlier in the
+// transparent pass is not part of the copy.
+vec3 transmittedLight(vec3 n, vec3 v, float roughness) {
+    vec2 size = vec2(textureSize(refractionColor, 0));
+    vec2 uv = gl_FragCoord.xy / size;
+    if (surfaceMode.w > 0.) {
+        vec3 ray = refract(-v, n, 1. / max(surfaceMode.z, 1.));
+        vec4 entry = cameraViewProjection * vec4(world, 1.);
+        vec4 exitClip = cameraViewProjection * vec4(world + ray * surfaceMode.w, 1.);
+        if (entry.w > 0. && exitClip.w > 0.) {
+            vec2 screenShift = .5 * (exitClip.xy / exitClip.w - entry.xy / entry.w);
+#ifndef WEB
+            screenShift.y = -screenShift.y;
+#endif
+            uv += screenShift;
+        }
+    }
+    vec2 limit = 1. - .5 / size;
+    vec3 c = texture(refractionColor, clamp(uv, .5 / size, limit)).rgb;
+    float blurTexels = roughness * roughness * .02 * size.y;
+    if (blurTexels >= 1.) {
+        vec2 step = blurTexels / size;
+        c += texture(refractionColor, clamp(uv + vec2(step.x, step.y), .5 / size, limit)).rgb;
+        c += texture(refractionColor, clamp(uv + vec2(-step.x, step.y), .5 / size, limit)).rgb;
+        c += texture(refractionColor, clamp(uv + vec2(step.x, -step.y), .5 / size, limit)).rgb;
+        c += texture(refractionColor, clamp(uv - step, .5 / size, limit)).rgb;
+        c *= .2;
+    }
+    return surfaceMode.y > .5 ? c : srgbToLinear(c);
+}
+#endif
+
 vec4 physicalColor() {
 #ifndef MAPPED
     vec4 base = baseFactor * albedo;
@@ -511,9 +554,16 @@ vec4 physicalColor() {
     float roughness = clamp(metalRoughOcclusion.y * orm.g, .045, 1.);
     float ao = mix(1., orm.r, metalRoughOcclusion.z);
 #endif
+#ifdef MAPPED
+    // Transmission replaces the dielectric diffuse term. The host flags frames with an opaque copy.
+    float transmittedFraction = localLights[2].w > .5 ? clamp(metalRoughOcclusion.w, 0., 1.) * (1. - metallic) : 0.;
+    vec3 shadedBase = base.rgb * (1. - transmittedFraction);
+#else
+    vec3 shadedBase = base.rgb;
+#endif
     vec3 v = unitOr(camera.xyz - world, n);
     vec3 l = unitOr(sun.xyz, vec3(0.));
-    vec3 direct = directBrdf(base.rgb, metallic, roughness, n, v, l) * sunVisibility(unitOr(surfaceNormal, n), dpdx, dpdy);
+    vec3 direct = directBrdf(shadedBase, metallic, roughness, n, v, l) * sunVisibility(unitOr(surfaceNormal, n), dpdx, dpdy);
     // Clustered forward shading. The host lists the lights that can reach each
     // screen tile and distance slice, so the loop visits only nearby sources.
     int first = 0, count = 0;
@@ -556,11 +606,18 @@ vec4 physicalColor() {
         }
         if (settings.y > .5) attenuation *= localVisibility(int(settings.y) - 1, spot, source.xyz, toward, sqrt(d2), cone.w);
         // directBrdf includes the sun's pi radiance. Local intensity is in linear units.
-        direct += directBrdf(base.rgb, metallic, roughness, n, v, toward)
+        direct += directBrdf(shadedBase, metallic, roughness, n, v, toward)
                   * intensity.rgb * (attenuation / 3.141592653589793);
     }
-    vec3 ambient = indirectLight(base.rgb, metallic, roughness, ao, n, v);
+    vec3 ambient = indirectLight(shadedBase, metallic, roughness, ao, n, v);
     vec3 radiance = applyHaze(direct + ambient + emission) * sun.w;
+#ifdef MAPPED
+    if (transmittedFraction > 0.) {
+        // Light fresnelLoss at the surface does not pass through it.
+        float fresnelLoss = .04 + .96 * pow(1. - clamp(dot(n, v), 0., 1.), 5.);
+        radiance += transmittedLight(n, v, roughness) * base.rgb * (transmittedFraction * (1. - fresnelLoss));
+    }
+#endif
     // Keep highlights in linear light through the FP16 world pass. Post handles display encoding.
     if (surfaceMode.y > .5) return vec4(clamp(radiance, 0., 65504.), base.a);
     return vec4(linearToSrgb(radiance), base.a);

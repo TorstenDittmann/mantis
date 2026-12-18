@@ -154,10 +154,12 @@ public sealed class SunShadowTests
         Assert.Equal(.07f, buffer.Data[113]);
         Assert.Equal(.2f, buffer.Data[114]);
 
+        // Without cascades only the camera matrices remain, for refraction.
         scene.SunShadows = null;
         buffer.Update(scene);
         Assert.Equal(0, buffer.Count);
-        Assert.All(buffer.Data, value => Assert.Equal(0, value));
+        Assert.Equal(scene.ViewProjection, buffer.Matrix(5));
+        Assert.All(buffer.Data[..64].Concat(buffer.Data[96..]), value => Assert.Equal(0, value));
     }
 
     [Fact]

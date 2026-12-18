@@ -41,22 +41,22 @@ Submit transparent batches **back to front**, including instances within each ba
 | `Shadow` | `scene.Lighting` is set, even with no casters | Geometry and atlas | `ShadowDepth` |
 | `Views` | `scene.Views` has a [camera view](camera-views.md) | Geometry, atlas and `ShadowDepth` | `ViewColor` |
 | `Depth` | [`scene.SunShadows`](sun-shadows.md) has a positive `ContactLength` | Geometry and atlas | `SceneDepth` |
-| `Opaque` | Always, including a clear-only frame | Geometry and atlas, plus `ShadowDepth` when lit, `SceneDepth` with contact shadows and `ViewColor` with views | `OpaqueColor`, `WorldDepth` |
-| `Transparent` | A drawable batch has `Transparent` | Opaque inputs plus `OpaqueColor` and `WorldDepth` | `TransparentColor` |
-| `PostProcess` | `scene.PostTint`, [`scene.HdrExposure`](hdr.md) or `scene.Lens` is set | Latest world color | `GradedColor` |
+| `Opaque` | Always, including a clear-only frame | Geometry and atlas, plus `ShadowDepth` when lit, `SceneDepth` with contact shadows and `ViewColor` with views | `OpaqueColor`, `WorldDepth`, and `RefractionColor` when a drawable transparent batch is [transmissive](surface-maps.md#refract-through-glass) |
+| `Transparent` | A drawable batch has `Transparent` | Opaque inputs plus `OpaqueColor` and `WorldDepth`, and `RefractionColor` with transmissive glass | `TransparentColor` |
+| `PostProcess` | `scene.PostTint`, [`scene.HdrExposure`](hdr.md) or `scene.Lens` is set, or a drawable batch is transmissive | Latest world color | `GradedColor` |
 | `Hud` | A drawable batch has `Overlay` | Geometry, atlas and latest color | `HudColor` |
 
 `Shadow` draws only batches flagged `Shadow` and skips water, smoke and sky. With cascades it draws the casters once per cascade tile. `Depth` draws batches flagged `Both` from the camera with the same depth programs. `Opaque` clears the world color and depth and draws batches flagged `Color`. `Hud` clears depth, keeps color and uses the basic shader after any tint.
 
 ## Inspect dependencies
 
-`ForScene` validates the current scene on each call and selects one of 64 cached immutable plans. Camera motion, viewport changes and changing one valid tint to another reuse the same plan when the active stages stay the same. Use `plan.Has(FrameStage.Transparent)` to check a stage. `plan.Stages` and `plan.Nodes` expose read-only spans in execution order. The WebGL bridge uses `PackedStages` with the first stage in the low four bits, so the five original stages encode as `0x54321`. `Depth` has ID 6 and `Views` has ID 7. Both run between `Shadow` and `Opaque`, views first, so all seven encode as `0x5432671`. These stage IDs are separate from the batch flags.
+`ForScene` validates the current scene on each call and selects one of 128 cached immutable plans. Camera motion, viewport changes and changing one valid tint to another reuse the same plan when the active stages stay the same. Use `plan.Has(FrameStage.Transparent)` to check a stage and `plan.Produces(FrameResource.RefractionColor)` to check a resource. `plan.Stages` and `plan.Nodes` expose read-only spans in execution order. The WebGL bridge uses `PackedStages` with the first stage in the low four bits, so the five original stages encode as `0x54321`. `Depth` has ID 6 and `Views` has ID 7. Both run between `Shadow` and `Opaque`, views first, so all seven encode as `0x5432671`. These stage IDs are separate from the batch flags.
 
 For CPU tools, `RenderGraph.Compile(params RenderNode[] nodes)` schedules one to seven declarations of the form `new RenderNode(stage, reads, writes)`. The resource masks use `FrameResource`. Only `Geometry` and `Atlas` are external inputs. Every other read must have a single producer. Each stage may appear once and must write at least one known output. Invalid masks, duplicate producers, missing inputs and cycles raise `ArgumentException`. The scheduler selects the first ready node in declaration order and leaves the caller's array intact. Compiling a plan does not install custom GPU passes. The hosts execute the built-in scene plan.
 
 ## Track attachment lifetimes
 
-The named colors describe successive versions of the image. Transparent drawing blends in place and the HUD loads the final color. Neither stage needs its own color allocation.
+The named colors describe successive versions of the image. Transparent drawing blends in place and the HUD loads the final color. Neither stage needs its own color allocation. `RefractionColor` is the exception: a single-sample copy in the world format. A multisampled opaque pass resolves into it and keeps its samples for blending. Otherwise the host copies the finished opaque color. The copy is released when the last transmissive batch leaves the frame.
 
 | Attachment | [SDL GPU](../src/Mantis.Sdl/FrameTargets.cs) | [WebGL 2](../src/Mantis.Web/wwwroot/webgl.js) |
 | --- | --- | --- |

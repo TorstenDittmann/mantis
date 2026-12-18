@@ -159,12 +159,17 @@ public sealed partial class Assets
             }
         }
 
+        // Material extensions read by SceneSlot. Their textures and volume attenuation are not used.
+        private static readonly string[] SupportedExtensions =
+            ["KHR_materials_ior", "KHR_materials_transmission", "KHR_materials_volume"];
+
         private string[] ExtensionDiagnostics()
         {
             var names = new SortedSet<string>(StringComparer.Ordinal);
             foreach (var extension in Table(root, "extensionsUsed"))
                 Add(extension.GetString());
             Scan(root);
+            names.ExceptWith(SupportedExtensions);
             return names.Select(name => $"Ignored optional glTF extension '{name}'. Using core properties.").ToArray();
 
             void Add(string? name)

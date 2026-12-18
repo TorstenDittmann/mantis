@@ -13,6 +13,7 @@ uniform vec4 pbrBase;
 uniform vec4 pbrEmissionNormal;
 uniform vec4 pbrFactors;
 uniform vec4 pbrRegion;
+uniform vec4 pbrTransmission;
 #else
 #define VARY(n) layout(location=n)
 layout(set=1, binding=0, std140) uniform Camera {
@@ -27,6 +28,8 @@ layout(set=1, binding=0, std140) uniform Camera {
     vec4 pbrEmissionNormal;
     vec4 pbrFactors;
     vec4 pbrRegion;
+    // Mapped transmission fraction, index of refraction and thickness.
+    vec4 pbrTransmission;
 };
 #endif
 layout(location=0) in vec3 position;
@@ -54,7 +57,12 @@ VARY(5) flat out vec4 camera;
 VARY(6) flat out vec4 sun;
 VARY(7) flat out vec4 pointSource;
 VARY(8) flat out vec4 fog;
+#ifdef MAPPED
+// Mapped programs append the index of refraction and thickness to the selector.
+VARY(9) flat out vec4 surfaceMode;
+#else
 VARY(9) flat out vec2 surfaceMode;
+#endif
 VARY(10) out vec3 screenPosition;
 #ifndef MAPPED
 VARY(11) flat out vec4 baseFactor;
@@ -113,7 +121,11 @@ void main() {
     albedo = color * tint;
     coord = uv;
 #endif
+#ifdef MAPPED
+    surfaceMode = vec4(material.xy, pbrTransmission.yz);
+#else
     surfaceMode = material.xy;
+#endif
     camera = eyeTime;
     sun = sunExposure;
 #ifdef CUSTOM
@@ -129,6 +141,8 @@ void main() {
     emissionNormal = pbrEmissionNormal;
     metalRoughOcclusion = pbrFactors;
 #ifdef MAPPED
+    // Mapped materials have no packed region, so its flag carries the transmission fraction.
+    metalRoughOcclusion.w = pbrTransmission.x;
     // Bias toward the sun on either side of a thin double-sided surface.
     if (dot(n, sunExposure.xyz) < 0.) n = -n;
 #else

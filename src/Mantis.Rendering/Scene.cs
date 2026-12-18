@@ -116,7 +116,10 @@ public enum RenderPass
     None = 0, Color = 1, Shadow = 2, Both = Color | Shadow,
     /// <summary>Draw after the world with an identity camera, fresh depth buffer and the basic shader.</summary>
     Overlay = 4,
-    /// <summary>Alpha blend after opaque draws, testing existing depth without writing it. Submit back to front.</summary>
+    /// <summary>
+    /// Alpha blend after opaque draws, testing existing depth without writing it. Submit back to front,
+    /// for example with <see cref="Scene.SortTransparent"/>.
+    /// </summary>
     Transparent = 8
 }
 
@@ -203,4 +206,9 @@ public sealed class Scene
     public List<Batch> Batches { get; } = [];
     public void Add(Mesh mesh, Instance[] instances) => Batches.Add(new(mesh, instances));
     public void Add(Mesh mesh, Matrix4x4 model, Vector4 color) => Add(mesh, [new Instance(model, color)]);
+    /// <summary>
+    /// Reorder the transparent batches from the farthest to the nearest eye without moving other batches.
+    /// See <see cref="TransparentOrder.Sort"/>. Returns true when the order changed.
+    /// </summary>
+    public bool SortTransparent(Vector3 eye) => TransparentOrder.Sort(Batches, eye);
 }

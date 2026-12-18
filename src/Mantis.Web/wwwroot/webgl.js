@@ -110,13 +110,15 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         gl.useProgram(program);
         const uniforms = { program };
         for (const name of ['viewProjection', 'lightViewProjection', 'eyeTime', 'sunExposure', 'flash', 'haze', 'material',
-            'pbrBase', 'pbrEmissionNormal', 'pbrFactors', 'pbrRegion'])
+            'pbrBase', 'pbrEmissionNormal', 'pbrFactors', 'pbrRegion', 'pbrTransmission'])
             uniforms[name] = gl.getUniformLocation(program, name);
         gl.uniform1i(gl.getUniformLocation(program, 'atlas'), 0);
         gl.uniform1i(gl.getUniformLocation(program, 'shadowMap'), 1);
         if (fs === mappedFragment || fs === cutoutFragment) {
             for (let i = 0; i < (fs === cutoutFragment ? 1 : mapNames.length); i++)
                 gl.uniform1i(gl.getUniformLocation(program, mapNames[i]), 5 + i);
+            // Unit 12 holds the opaque copy for transmissive materials. The atlas stands in.
+            if (fs === mappedFragment) gl.uniform1i(gl.getUniformLocation(program, 'refractionColor'), 12);
         }
         if (custom) uniforms.surfaceParameters = gl.getUniformLocation(program, 'surfaceParameters[0]');
         if (fs === litFragment || fs === mappedFragment || custom) {
@@ -266,10 +268,41 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         return target;
     }
 
-    let basic, shadow, lit, mapped, cutout, post, light, localAtlas, world, environment, sceneDepth;
+    let basic, shadow, lit, mapped, cutout, post, light, localAtlas, world, environment, sceneDepth, refraction;
+
+    // A single-sample copy of the opaque world in its color format, sampled by transmissive materials.
+    function refractionTarget(width, height, colorFormat) {
+        const target = { width, height, colorFormat, framebuffer: framebuffer() };
+        try {
+            gl.activeTexture(gl.TEXTURE12);
+            target.map = texture();
+            gl.texStorage2D(gl.TEXTURE_2D, 1, colorFormat, width, height);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target.map, 0);
+            checkFramebuffer();
+            return target;
+        } catch (error) {
+            release(target);
+            throw error;
+        } finally {
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        }
+    }
+
+    // Resolve the opaque world into the copy, then keep drawing the transparent pass into the world.
+    function copyOpaque(width, height) {
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, world.multisample ?? world.framebuffer);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, refraction.framebuffer);
+        gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, world.multisample ?? world.framebuffer);
+        gl.activeTexture(gl.TEXTURE12);
+        gl.bindTexture(gl.TEXTURE_2D, refraction.map);
+        gl.activeTexture(gl.TEXTURE0);
+    }
     // Match CascadeBuffer: four cascade matrices, the camera inverse and view-projection, then five vectors.
     const CASCADE_VECTORS = 96;
-    function targets(lighting, tint, width, height, hdr, localShadowFaces, cascadeCount, cascadeResolution, depthPass) {
+    function targets(lighting, tint, width, height, hdr, localShadowFaces, cascadeCount, cascadeResolution, depthPass,
+        refract) {
         // Cascades share one atlas with a tile per cascade. Changing the count replaces it.
         const lightWidth = cascadeCount ? cascadeCount * cascadeResolution : shadowSize();
         const lightHeight = cascadeCount ? cascadeResolution : lightWidth;
@@ -299,12 +332,23 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             // warrants another allocation attempt, never adjusting exposure.
             world.hdrRequested = hdr;
         }
+        // Refraction implies the post stage, so the world target exists.
+        if (refraction && (!refract || !world || refraction.width !== width || refraction.height !== height
+            || refraction.colorFormat !== world.colorFormat)) {
+            release(refraction);
+            refraction = null;
+        }
+        if (refract && world) refraction ??= refractionTarget(width, height, world.colorFormat);
+        // Frames without a copy bind the atlas, so the unit never feeds back into a target.
+        gl.activeTexture(gl.TEXTURE12);
+        gl.bindTexture(gl.TEXTURE_2D, atlas);
+        gl.activeTexture(gl.TEXTURE0);
         stats.hdrReason = world?.hdrReason ?? null;
         stats.hdrStatus = !hdr ? 'off' : stats.hdrReason ? 'fallback' : 'active';
         stats.worldFormat = world?.colorFormat === gl.RGBA16F ? 'rgba16f' : 'rgba8';
         stats.localShadowFaces = localShadowFaces;
         stats.shadowCascades = cascadeCount;
-        stats.targetCount = (light ? 1 : 0) + (localAtlas ? 1 : 0) + (sceneDepth ? 1 : 0)
+        stats.targetCount = (light ? 1 : 0) + (localAtlas ? 1 : 0) + (sceneDepth ? 1 : 0) + (refraction ? 1 : 0)
             + (world ? world.multisample ? 3 : 2 : 0);
     }
 
@@ -806,13 +850,14 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                 material = surface;
             }
             // PBR draws share the surface selector but not their parameters. Read
-            // 16 floats per packed draw, including slots skipped by this pass.
+            // 20 floats per packed draw, including slots skipped by this pass.
             if (lighting && materials && (surface === 8 || textured || surface === 10)) {
-                const p = (materials >>> 2) + drawIndex * 16;
+                const p = (materials >>> 2) + drawIndex * 20;
                 gl.uniform4fv(shader.pbrBase, data, p, 4);
                 gl.uniform4fv(shader.pbrEmissionNormal, data, p + 4, 4);
                 gl.uniform4fv(shader.pbrFactors, data, p + 8, 4);
                 gl.uniform4fv(shader.pbrRegion, data, p + 12, 4);
+                gl.uniform4fv(shader.pbrTransmission, data, p + 16, 4);
             }
             let uv;
             if (textured) {
@@ -933,7 +978,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     function submit(matrix, color, draws, count, lighting, stages, tint, materials, exposure = 0,
         local = 0, tiles = 0, localShadowFaces = 0, maps = 0, surfaces = 0, parameters = 0,
         cascades = 0, cascadeCount = 0, cascadeResolution = 0, localShadowsDropped = 0,
-        lens = 0, views = 0, viewCount = 0, viewLights = 0, mainTexels = 0, mainRows = 0) {
+        lens = 0, views = 0, viewCount = 0, viewLights = 0, mainTexels = 0, mainRows = 0, refract = 0) {
         frame++;
         stats.drawCalls = 0;
         stats.localShadowsDropped = localShadowsDropped;
@@ -943,10 +988,11 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             depthPass ||= (s & 15) === 6;
             alpha ||= (s & 15) === 3;
         }
-        targets(lighting, tint, width, height, exposure > 0, localShadowFaces, cascadeCount, cascadeResolution, depthPass);
+        targets(lighting, tint, width, height, exposure > 0, localShadowFaces, cascadeCount, cascadeResolution, depthPass,
+            !!refract);
         prepareViews(views, viewCount);
         const data = runtime.localHeapViewF32(), p = color >>> 2;
-        meter?.recordFrame(stats, data, matrix, width, height, light, world, localAtlas, sceneDepth);
+        meter?.recordFrame(stats, data, matrix, width, height, light, world, localAtlas, sceneDepth, refraction);
         for (; stages; stages >>>= 4) {
             switch (stages & 15) {
                 case 1: // Shadow
@@ -985,6 +1031,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
                     drawPass(lighting ? lit : basic, matrix, draws, count, lighting, COLOR, materials, maps, local,
                         lighting >>> 2, surfaces, parameters, cascades);
+                    if (refraction) copyOpaque(width, height);
                     break;
                 case 3: // Preserve opaque depth and batch order, without writing depth.
                     meter?.beginPass('transparent');
@@ -1099,7 +1146,7 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
         current.uploadStart = uploadedBytes;
     }
 
-    function recordFrame(stats, heap, matrix, width, height, light, world, localAtlas, sceneDepth) {
+    function recordFrame(stats, heap, matrix, width, height, light, world, localAtlas, sceneDepth, refraction) {
         if (!current) return;
         const data = current.data, offset = matrix >>> 2;
         data.width = width;
@@ -1121,6 +1168,7 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
         let targetBytes = light ? 4 * light.width * light.height : 0;
         if (localAtlas) targetBytes += 4 * localAtlas.width * localAtlas.height;
         if (sceneDepth) targetBytes += 4 * sceneDepth.width * sceneDepth.height;
+        if (refraction) targetBytes += (refraction.colorFormat === gl.RGBA16F ? 8 : 4) * refraction.width * refraction.height;
         if (world) {
             const colorBytes = stats.worldFormat === 'rgba16f' ? 8 : 4;
             targetBytes += width * height * ((colorBytes + 4) * world.samples + (world.multisample ? colorBytes : 0));

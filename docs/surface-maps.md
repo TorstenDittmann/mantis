@@ -63,13 +63,36 @@ Prepared images use the same samplers as other maps. Each slot in the `mappedMat
 
 - `AlphaMode.Opaque` ignores alpha for coverage. Use the default `RenderPass.Both` to cast shadows.
 - `AlphaMode.Mask` discards fragments whose combined alpha falls below `Cutoff` (default 0.5). The same test runs for directional, point and spot shadows.
-- `AlphaMode.Blend` requires `RenderPass.Transparent`. Submit glass back to front. The depth test uses existing opaque geometry. Blended primitives leave depth unchanged and cast no shadows. Glass here uses alpha blending without refraction.
+- `AlphaMode.Blend` requires `RenderPass.Transparent`. The depth test uses existing opaque geometry. Blended primitives leave depth unchanged and cast no shadows.
 - Set `DoubleSided` for a sheet visible from either side. Mirrored instances preserve the authored front face. Use `RenderPass.None` to hide a batch.
+
+## Refract through glass
+
+`Transmission` lets the opaque scene behind a surface show through it, tinted by the base color. It replaces the dielectric diffuse light, as in glTF [KHR_materials_transmission](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_materials_transmission). Specular reflection and emission remain. A positive `Thickness` bends the view ray at the surface with `Ior` and samples the scene where the ray leaves after that distance in world units. Zero thickness is a thin wall, and the scene behind stays in place. Roughness above about 0.3 softens the image.
+
+```csharp
+var pane = new SurfaceMaps(Alpha: AlphaMode.Blend, DoubleSided: true) { Transmission = .85f, Ior = 1.52f, Thickness = .03f };
+var glass = new Mesh(quad.Vertices, quad.Indices)
+{
+    Material = new PbrMaterial(new(.11f, .57f, .62f, .43f), Metallic: 0, Roughness: .1f),
+    Maps = pane, Uv1 = new Vector2[quad.Vertices.Length]
+};
+scene.Batches.Add(new(glass, [new(model, Vector4.One)]) { Passes = RenderPass.Transparent });
+```
+
+A transmissive material requires `RenderPass.Transparent` with any alpha mode. Alpha still controls coverage. In the example, 43% of each pixel shows the refracted and tinted scene with reflections. The rest blends with the layers already drawn. With `AlphaMode.Opaque`, transmission and reflection cover the whole surface.
+
+The [render graph](render-graph.md) copies the opaque world once after the opaque pass and adds the post-processing pass that presents it. Transmissive panes sample only that copy. Layers drawn earlier in the transparent pass, including other glass, appear only through the uncovered fraction. [Camera views](camera-views.md) draw these materials without transmission. Imported glTF materials read `transmissionFactor`, `ior` and the volume `thicknessFactor`. Transmission and thickness textures, and volume attenuation, are ignored.
+
+## Order layers
+
+Call `scene.SortTransparent(eye)` after building the frame. It reorders transparent batches from the farthest to the nearest and leaves every other batch in place. Each batch sorts by the mean world position of its instances' bounding-box centers. Ties keep submission order. Sort once per frame. Within a batch, instances draw in array order. Split crossing or interlocking panes into separate batches. The [TransparentOrder](../src/Mantis.Rendering/TransparentOrder.cs) helper sorts any batch list without allocating.
 
 ## Inspect a frame
 
-Run `mantis check --project DIR` or call MCP `check`. Read `mappedMaterials["3d"]` or `mappedMaterials["2d"]` for distinct factor and image combinations in first-use order. The list includes up to 64 entries and a full count. Check `truncated` before relying on absence. Within each view, matching image numbers mean the same Atlas object. IDs can change with draw order. The report includes color space, size, coordinate set and filter settings. It contains no raw pixels.
+Run `mantis check --project DIR` or call MCP `check`. Read `mappedMaterials["3d"]` or `mappedMaterials["2d"]` for distinct factor and image combinations in first-use order. The list includes up to 64 entries and a full count. Check `truncated` before relying on absence. Within each view, matching image numbers mean the same Atlas object. IDs can change with draw order. The report includes color space, size, coordinate set, filter settings, `transmission`, `ior` and `thickness`. It contains no raw pixels.
 
 [Profiles](render-profiling.md) report `measurements.lastFrame.textures.materialBytes`, including generated or prepared mip levels at their compressed size. A mip sampler upgrades storage when first used. Hosts retain the chain until the image leaves the draw list. The estimate excludes alignment, staging, in-flight retirements and driver overhead.
-
 Run `python3 -B tests/mapped-smoke.py --out artifacts/mapped-proof` after following the [visual test setup](testing.md). The [fixture](../tests/mapped-fixture.cs) checks colors against reference calculations as well as backend agreement. It also switches material types, changes a sampler on shared geometry, and verifies that retired textures release their storage. Run `python3 -B tests/textures-smoke.py --out artifacts/textures-proof` for prepared 2K, 4K and 8K normal maps, cutouts and a grazing floor in every encoding.
+
+Run `python3 -B tests/glass-smoke.py --out artifacts/glass-proof` to look through a window from both sides. The [fixture](../tests/glass-fixture.cs) places a thin tinted pane, a thick slab turned 30 degrees and blended layers in front of striped paint. A card moves behind the glass and another hides part of it. Each checked pixel must match a scalar reference within 3/255 on SDL and WebGL, with and without multisampling. The reference repeats the refraction, the transmission tint, the blending order after sorting from either side, and the shadows of a masked leaf, a frame and a pane that casts none.

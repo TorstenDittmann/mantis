@@ -56,7 +56,7 @@ For multiple materials, pass all map sets to one `PbrAtlas.Pack` call. The scene
 | `Orm` | Linear occlusion, roughness, metallic in R, G, B | Occlusion affects ambient light. Roughness and metallic multiply their scalar factors. |
 | `Emissive` | sRGB RGB | Decoded RGB multiplies the linear emission factor. That factor defaults to zero. |
 
-Each set needs at least one image. Missing maps are white except for the neutral normal, encoded as (128, 128, 255). A null region uses the factors directly. `BaseColor`, `Metallic`, `Roughness` and `OcclusionStrength` require finite values in [0, 1]. Emission and normal scale accept finite nonnegative values. Use [transparent batches](render-graph.md#draw-translucent-layers-and-tint-the-world) for non-depth-writing alpha blending.
+Each set needs at least one image. Missing maps are white except for the neutral normal, encoded as (128, 128, 255). A null region uses the factors directly. `BaseColor`, `Metallic`, `Roughness` and `OcclusionStrength` require finite values in [0, 1]. Emission and normal scale accept finite nonnegative values. Use [transparent batches](render-graph.md#draw-translucent-layers-and-tint-the-world) for non-depth-writing alpha blending. [Surface maps](surface-maps.md#refract-through-glass) add refractive glass.
 
 The [packer](../src/Mantis.Rendering/PbrAtlas.cs) puts base and normal above ORM and emission in a 2 × 2 block. A region stores the normalized top-left corner in XY and the full block size in ZW. The shader clamps local UVs to the centers of the outermost texels in each quadrant. The packer preserves a white texel at (0, 0), uses nearest sampling, and limits the atlas to 8192 pixels per side and the packing budget to 256 MiB. Device limits may be lower.
 

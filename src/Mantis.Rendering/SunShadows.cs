@@ -179,13 +179,18 @@ public sealed class CascadeBuffer
         Array.Clear(Data);
         Count = Resolution = 0;
         Contact = false;
-        if (scene.SunShadows is not { } settings || scene.Lighting is not { } sun) return;
+        if (scene.Lighting is not { } sun) return;
+        // Refraction projects through the camera, also without cascades.
+        var matrices = MemoryMarshal.Cast<float, Matrix4x4>(Data.AsSpan());
+        Matrix4x4.Invert(scene.ViewProjection, out var inverse);
+        matrices[4] = inverse;
+        matrices[5] = scene.ViewProjection;
+        if (scene.SunShadows is not { } settings) return;
         var eye = new Vector3(sun.EyeTime.X, sun.EyeTime.Y, sun.EyeTime.Z);
         var toSun = new Vector3(sun.SunExposure.X, sun.SunExposure.Y, sun.SunExposure.Z);
         Count = SunCascades.Fit(scene.ViewProjection, eye, toSun, settings, _cascades);
         Resolution = settings.Resolution;
         Contact = settings.ContactLength > 0;
-        var matrices = MemoryMarshal.Cast<float, Matrix4x4>(Data.AsSpan());
         for (int i = 0; i < Count; i++)
         {
             ref readonly var c = ref _cascades[i];
@@ -194,9 +199,6 @@ public sealed class CascadeBuffer
             Data[100 + i] = c.Texel;
             Data[104 + i] = c.DepthRange;
         }
-        Matrix4x4.Invert(scene.ViewProjection, out var inverse);
-        matrices[4] = inverse;
-        matrices[5] = scene.ViewProjection;
         var forward = SunCascades.Forward(scene.ViewProjection);
         (Data[108], Data[109], Data[110], Data[111]) = (forward.X, forward.Y, forward.Z, Count);
         (Data[112], Data[113], Data[114], Data[115]) =
@@ -210,9 +212,19 @@ public sealed class CascadeBuffer
     /// select the same cascade for each world point. Points beyond the main camera's cascades stay
     /// unshadowed. Views have no depth prepass, so contact shadows are off.
     /// </summary>
-    public void CopyForView(Span<float> destination, Vector3 mainEye, Vector3 viewEye)
+    public void CopyForView(Span<float> destination, Vector3 mainEye, Vector3 viewEye) =>
+        CopyForView(destination, mainEye, viewEye, null);
+
+    /// <summary>As above, replacing the camera matrices with the view's own projection.</summary>
+    public void CopyForView(Span<float> destination, Vector3 mainEye, Vector3 viewEye, Matrix4x4? viewProjection)
     {
         Data.CopyTo(destination);
+        if (viewProjection is { } camera && Matrix4x4.Invert(camera, out var inverse))
+        {
+            var matrices = MemoryMarshal.Cast<float, Matrix4x4>(destination);
+            matrices[4] = inverse;
+            matrices[5] = camera;
+        }
         if (Count == 0) return;
         float shift = Vector3.Dot(viewEye - mainEye, new Vector3(Data[108], Data[109], Data[110]));
         for (int i = 0; i < Count; i++) destination[96 + i] -= shift;
