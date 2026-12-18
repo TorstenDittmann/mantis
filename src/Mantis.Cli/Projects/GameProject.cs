@@ -132,10 +132,13 @@ internal sealed class GameProject
         if (args is ["export", "web" or "desktop", "--out", var destination])
         {
             AssetPrep.CheckExport(path, args[1], token);
+            Finishes.Ensure(path, args[1], token);
             int status = project.Invoke("headless", ["check"], TextWriter.Null, error, token);
             if (status != 0) return status;
             return Hosts.Export(args[1], destination, output, project.Prepare(args[1]), project._root, token);
         }
+        if (args[0] is "play" or "capture" or "sequence" || (args[0] == "benchmark" && !args.Contains("--headless")))
+            Finishes.Ensure(path, "desktop", token);
         if (args[0] == "play" && args.Contains("--watch"))
             return project.Watch([.. args.Where(a => a != "--watch")], output, error, token);
         return args[0] switch

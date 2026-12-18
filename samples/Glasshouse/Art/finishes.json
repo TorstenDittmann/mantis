@@ -1,9 +1,8 @@
 {
   "size": 4096,
-  "formats": ["bc", "astc"],
   "finishes": {
-    "brass": { "pattern": "hammered", "seed": 3, "scale": 1, "relief": 1.4, "wear": 0.9 },
-    "cast": { "pattern": "cast", "seed": 5, "relief": 1.4, "wear": 0.9 },
+    "brass": { "pattern": "hammered", "seed": 3, "scale": 1, "relief": 0.9, "wear": 0.8 },
+    "cast": { "pattern": "cast", "seed": 5, "relief": 0.9, "wear": 0.8 },
     "glaze": { "pattern": "glaze", "seed": 7, "relief": 0.5, "wear": 0.6 },
     "leaf": { "pattern": "leaf", "seed": 2, "relief": 0.7, "wear": 0.3 },
     "stone": { "pattern": "stone", "seed": 9, "relief": 2, "wear": 1 }

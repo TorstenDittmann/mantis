@@ -21,30 +21,39 @@ internal static class Finishes
     internal sealed record Finish(string Pattern, int Seed, float Scale, float Relief, float Wear);
     internal sealed record Settings(int Size, string[] Formats, int Anisotropy, SortedDictionary<string, Finish> Items);
 
+    /// <summary>Bake stale finishes for a build target before a host or export embeds Assets/. No recipe, no work.</summary>
+    public static void Ensure(string project, string target, CancellationToken token)
+    {
+        if (File.Exists(Path.Combine(project, "Art", Recipe)))
+            Execute(project, ["--target", target == "web" ? "web" : "desktop"], TextWriter.Null, token);
+    }
+
     public static int Execute(string project, string[] args, TextWriter output, CancellationToken token)
     {
         bool check = false;
         int? size = null;
+        string target = "desktop";
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i] == "--check") check = true;
+            else if (args[i] == "--target" && i + 1 < args.Length && args[i + 1] is "desktop" or "web") target = args[++i];
             else if (args[i] == "--size" && i + 1 < args.Length && int.TryParse(args[++i], out int s) && int.IsPow2(s) && s is >= 64 and <= 8192)
                 size = s;
-            else throw new ArgumentException($"Unexpected finishes option '{args[i]}'. Use [--size 64..8192] [--check].");
+            else throw new ArgumentException($"Unexpected finishes option '{args[i]}'. Use [--target desktop|web] [--size 64..8192] [--check].");
         }
         string root = Path.GetFullPath(project);
         string recipe = Path.Combine(root, "Art", Recipe);
         if (!File.Exists(recipe)) throw new ArgumentException($"Missing Art/{Recipe} in '{root}'.");
-        var settings = Read(File.ReadAllText(recipe), size);
+        var settings = Read(File.ReadAllText(recipe), target, size);
         string folder = Path.Combine(root, "Assets", Folder);
         string key = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
-            JsonSerializer.Serialize(new { Filter, settings.Size, settings.Formats, settings.Anisotropy, settings.Items }))));
+            JsonSerializer.Serialize(new { Filter, target, settings.Size, settings.Formats, settings.Anisotropy, settings.Items }))));
         string stampPath = Path.Combine(folder, Stamp);
         bool fresh = File.Exists(stampPath) && File.ReadAllText(stampPath).Contains(key, StringComparison.Ordinal)
             && settings.Items.Keys.All(id => Outputs(id).All(f => File.Exists(Path.Combine(folder, f))));
         if (check || fresh)
         {
-            output.WriteLine(JsonSerializer.Serialize(new { fresh, finishes = settings.Items.Count, size = settings.Size }));
+            output.WriteLine(JsonSerializer.Serialize(new { fresh, target, finishes = settings.Items.Count, size = settings.Size }));
             return fresh ? 0 : 1;
         }
         Directory.CreateDirectory(folder);
@@ -77,10 +86,10 @@ internal static class Finishes
                 bytes += new FileInfo(file).Length;
             }
         }
-        File.WriteAllText(stampPath, JsonSerializer.Serialize(new { key, Filter, settings.Size, finishes = settings.Items.Keys }));
+        File.WriteAllText(stampPath, JsonSerializer.Serialize(new { key, Filter, target, settings.Size, finishes = settings.Items.Keys }));
         output.WriteLine(JsonSerializer.Serialize(new
         {
-            fresh = false, finishes = settings.Items.Count, size = settings.Size, bytes,
+            fresh = false, target, finishes = settings.Items.Count, size = settings.Size, bytes,
             seconds = Math.Round((DateTime.UtcNow - started).TotalSeconds, 1)
         }));
         return 0;
@@ -88,18 +97,30 @@ internal static class Finishes
 
     private static string[] Outputs(string id) => [$"{id}.color.mtex", $"{id}.normal.mtex", $"{id}.orm.mtex"];
 
-    internal static Settings Read(string json, int? size = null)
+    /// <summary>
+    /// Desktop builds default to 4K BC7/BC5. Web exports default to 2K with BC and ASTC so pages stay
+    /// loadable on desktop and mobile browsers. A "web" or "desktop" object overrides size and formats.
+    /// </summary>
+    internal static Settings Read(string json, string target = "desktop", int? size = null)
     {
         using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { AllowDuplicateProperties = false });
         var spec = doc.RootElement;
         if (spec.ValueKind != JsonValueKind.Object) throw new ArgumentException($"Art/{Recipe} must contain an object.");
         foreach (var p in spec.EnumerateObject())
-            if (p.Name is not ("size" or "formats" or "anisotropy" or "finishes" or "license"))
+            if (p.Name is not ("size" or "anisotropy" or "finishes" or "license" or "web" or "desktop"))
                 throw new ArgumentException($"Unknown setting '{p.Name}' in Art/{Recipe}.");
-        int edge = size ?? (spec.TryGetProperty("size", out var s) && s.TryGetInt32(out int n) ? n : 4096);
+        int edge = spec.TryGetProperty("size", out var s) && s.TryGetInt32(out int n) ? n : 4096;
+        string[] formats = target == "web" ? ["bc", "astc"] : ["bc"];
+        if (target == "web") edge = Math.Min(edge, 2048);
+        if (spec.TryGetProperty(target, out var variant))
+        {
+            foreach (var p in variant.EnumerateObject())
+                if (p.Name is not ("size" or "formats")) throw new ArgumentException($"Unknown setting '{target}.{p.Name}'.");
+            if (variant.TryGetProperty("size", out var vs)) edge = vs.GetInt32();
+            if (variant.TryGetProperty("formats", out var f)) formats = f.EnumerateArray().Select(x => x.GetString() ?? "").ToArray();
+        }
+        edge = size ?? edge;
         if (!int.IsPow2(edge) || edge is < 64 or > 8192) throw new ArgumentException("Expected a power-of-two 'size' from 64 to 8192.");
-        string[] formats = spec.TryGetProperty("formats", out var f)
-            ? f.EnumerateArray().Select(x => x.GetString() ?? "").ToArray() : ["bc", "astc"];
         if (formats.Length is < 1 or > 4 || formats.Any(x => !Families.Contains(x)) || formats.Distinct().Count() != formats.Length)
             throw new ArgumentException("Expected 'formats' to list one to four of bc, astc, etc2 and rgba8.");
         int anisotropy = spec.TryGetProperty("anisotropy", out var a) && a.TryGetInt32(out int an) ? an : 8;

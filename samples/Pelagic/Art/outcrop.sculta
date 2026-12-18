@@ -1,6 +1,6 @@
 # Eroded limestone in the outer reef. Roots extend below the sand.
 units("m")
-def karst(p) = revolve(p,segs=7)
+def karst(p) = revolve(p,segs=24)
 Foot = karst([(0,-1),(0.96,-1),(1,0.04),(0.732,0.279),(0.524,0.594),(0,0.625)])
   | mat("Deep blue",color=(0.142,0.238,0.536))
 Shelf = karst([(0,0.314),(0.622,0.318),(0.731,0.521),(0.693,0.632),(0.316,0.677),(0,0.679)])
