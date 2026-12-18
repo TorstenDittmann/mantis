@@ -5,7 +5,8 @@ namespace Mantis.Rendering;
 
 /// <summary>
 /// Back-to-front order for blended and transmissive draws. Opaque, shadow-only and HUD batches keep
-/// their positions. The transparent batches trade places among the positions they already occupy.
+/// their positions, and so do projected decals. The other transparent batches trade places among the
+/// positions they already occupy.
 /// </summary>
 public static class TransparentOrder
 {
@@ -26,7 +27,8 @@ public static class TransparentOrder
         Span<int> slots = total <= 512 ? stackalloc int[total] : new int[total];
         int count = 0;
         for (int i = 0; i < total; i++)
-            if ((batches[i].Passes & RenderPass.Transparent) != 0 && batches[i].Instances.Length != 0)
+            if ((batches[i].Passes & RenderPass.Transparent) != 0 && batches[i].Instances.Length != 0
+                && !DecalProjector.IsDecal(batches[i].Mesh))
                 slots[count++] = i;
         if (count < 2) return false;
         slots = slots[..count];
