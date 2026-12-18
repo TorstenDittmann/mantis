@@ -44,4 +44,39 @@ public sealed class SoundClip
         if (frequencies.Length is < 1 or > 32) throw new ArgumentOutOfRangeException(nameof(frequencies));
         return new(frequencies.SelectMany(hz => Sweep(millisecondsPerNote, hz, hz).Samples).ToArray());
     }
+
+    /// <summary>
+    /// Build a seamless loop: a tone with two overtones plus optional filtered noise, such as a fan,
+    /// a generator or a rain bed. The tone is rounded to whole cycles so the end meets the start.
+    /// </summary>
+    public static SoundClip Hum(int milliseconds, float hz, float noise = 0, float volume = .18f)
+    {
+        if (milliseconds is < 20 or > 10_000) throw new ArgumentOutOfRangeException(nameof(milliseconds));
+        if (!(hz is >= 0 and < SampleRate / 6)) throw new ArgumentOutOfRangeException(nameof(hz));
+        if (!(noise is >= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(noise));
+        if (!(volume is >= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(volume));
+
+        int length = milliseconds * (SampleRate / 1000), blend = length / 8;
+        var hiss = new float[length + blend];
+        var random = new Random(23);
+        float filtered = 0;
+        for (int i = 0; i < hiss.Length; i++)
+            hiss[i] = filtered = .8f * filtered + .2f * (2 * random.NextSingle() - 1);
+        // Fold the noise that runs past the end into the start, so the wrap is continuous.
+        for (int i = 0; i < blend; i++)
+        {
+            float t = (float)i / blend;
+            hiss[i] = t * hiss[i] + (1 - t) * hiss[length + i];
+        }
+
+        float cycles = MathF.Round(hz * length / SampleRate);
+        var samples = new float[length];
+        for (int i = 0; i < length; i++)
+        {
+            float phase = MathF.Tau * cycles * i / length;
+            float tone = (MathF.Sin(phase) + .35f * MathF.Sin(2 * phase) + .15f * MathF.Sin(3 * phase)) / 1.5f;
+            samples[i] = Math.Clamp(volume * ((1 - noise) * tone + noise * 2.5f * hiss[i]), -1, 1);
+        }
+        return new(samples);
+    }
 }

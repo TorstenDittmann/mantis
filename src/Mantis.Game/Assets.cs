@@ -166,6 +166,8 @@ public sealed partial class Assets
                                 sceneBudget.Textures[name].Prepared!)).ToArray());
                         }
                         _scenes.Add(id, model);
+                        foreach (var part in model.Primitives)
+                            part.Mesh.Describe(new(id, part.MeshName, part.MaterialName));
                         var unique = model.Primitives.Select(p => p.Mesh).Distinct().ToArray();
                         _metadata.Add(new("scene", id, scenePath,
                             Vertices: unique.Sum(m => m.Vertices.Length),
@@ -234,6 +236,9 @@ public sealed partial class Assets
                             meshFiles.Add(path, mesh);
                         }
                         _models.Add(id, mesh);
+                        if (details != null)
+                            foreach (var level in details.Levels) level.Mesh.Describe(new(id));
+                        else mesh.Describe(new(id));
                         _metadata.Add(new("mesh", id, path, Vertices: mesh.Vertices.Length, Triangles: mesh.Indices.Length / 3)
                         {
                             Levels = details?.Levels.Select(l => new MeshLevelInfo(l.Mesh.Vertices.Length,
@@ -249,6 +254,7 @@ public sealed partial class Assets
                             rigFiles.Add(file, rig);
                         }
                         _rigs.Add(id, rig);
+                        rig.Mesh.Describe(new(id));
                         _metadata.Add(new("rig", id, file, Vertices: rig.Mesh.Vertices.Length, Triangles: rig.Mesh.Indices.Length / 3)
                         {
                             Bones = rig.Bones.Count, Clips = rig.Clips.ToDictionary(c => c.Name, c => c.Duration)
@@ -313,7 +319,9 @@ public sealed partial class Assets
             throw new InvalidDataException($"Sprite '{id}' lies outside '{atlasPath}' or has empty dimensions.");
         Vertex Corner(int u, int v) => new(new(u - .5f, .5f - v, 0), Vector3.Zero, Vector4.One,
             new((x + u * w) / (float)Atlas.Width, (y + v * h) / (float)Atlas.Height));
-        _sprites.Add(id, new Mesh([Corner(0, 0), Corner(0, 1), Corner(1, 1), Corner(1, 0)], [0, 1, 2, 0, 2, 3]));
+        var sprite = new Mesh([Corner(0, 0), Corner(0, 1), Corner(1, 1), Corner(1, 0)], [0, 1, 2, 0, 2, 3]);
+        sprite.Describe(new(id));
+        _sprites.Add(id, sprite);
         _metadata.Add(new("sprite", id, atlasPath, x, y, w, h, 4, 2));
     }
 }
