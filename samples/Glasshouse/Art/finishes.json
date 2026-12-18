@@ -1,7 +1,7 @@
 {
   "size": 4096,
   "finishes": {
-    "brass": { "pattern": "hammered", "seed": 3, "scale": 1, "relief": 0.9, "wear": 0.8 },
+    "brass": { "pattern": "hammered", "seed": 3, "scale": 2.5, "relief": 0.45, "wear": 0.5 },
     "cast": { "pattern": "cast", "seed": 5, "relief": 0.9, "wear": 0.8 },
     "glaze": { "pattern": "glaze", "seed": 7, "relief": 0.5, "wear": 0.6 },
     "leaf": { "pattern": "leaf", "seed": 2, "relief": 0.7, "wear": 0.3 },
