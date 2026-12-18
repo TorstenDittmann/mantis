@@ -101,12 +101,9 @@ VARY(5) flat in vec4 camera;
 VARY(6) flat in vec4 sun;
 VARY(7) flat in vec4 pointSource;
 VARY(8) flat in vec4 fog;
-#ifdef MAPPED
-// Selector and linear output flag, then the index of refraction and thickness.
+// Selector and linear output flag, then the index of refraction and thickness for mapped programs,
+// or the draw index and debug view of a debug capture for others.
 VARY(9) flat in vec4 surfaceMode;
-#else
-VARY(9) flat in vec2 surfaceMode;
-#endif
 VARY(10) in vec3 screenPosition;
 #ifndef MAPPED
 VARY(11) flat in vec4 baseFactor;
@@ -376,6 +373,47 @@ float localVisibility(int slot, bool spot, vec3 position, vec3 l, float distance
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
+// Debug captures replace the shaded color with one channel. Values match Mantis.Rendering.DebugView.
+// Mapped programs carry the view and draw index above the material flags. See docs/render-debug.md.
+const int DEBUG_ALBEDO = 1, DEBUG_NORMALS = 2, DEBUG_ROUGHNESS = 3, DEBUG_DEPTH = 4, DEBUG_IDS = 5,
+    DEBUG_DIRECT = 6, DEBUG_INDIRECT = 7, DEBUG_REFLECTIONS = 8, DEBUG_SHADOWS = 9;
+int debugView() {
+#ifdef MAPPED
+    return (int(mapRegion.w) >> 6) & 15;
+#else
+    return int(surfaceMode.w);
+#endif
+}
+
+int debugDraw() {
+#ifdef MAPPED
+    return int(mapRegion.w) >> 10;
+#else
+    return int(surfaceMode.z);
+#endif
+}
+
+// Each channel is written to an RGBA8 target, so the stored bytes are exact. Lighting terms are
+// linear and leave in sRGB. Overdraw adds four steps per fragment through additive blending.
+vec4 debugPixel(int view, vec3 base, vec3 n, float roughness, vec3 direct, vec3 indirect, vec3 reflection,
+    float shadow) {
+    vec3 c = vec3(0.);
+    if (view == DEBUG_ALBEDO) c = linearToSrgb(base);
+    else if (view == DEBUG_NORMALS) c = clamp(.5 * n + .5, 0., 1.);
+    else if (view == DEBUG_ROUGHNESS) c = vec3(roughness);
+    else if (view == DEBUG_DEPTH) c = vec3(clamp(1. - log2(1. + distance(world, camera.xyz)) / log2(1025.), 0., 1.));
+    else if (view == DEBUG_IDS) {
+        uint id = uint(debugDraw() + 1) * 0x9E3779u & 0xFFFFFFu;
+        c = vec3(float(id >> 16), float((id >> 8) & 255u), float(id & 255u)) / 255.;
+    }
+    else if (view == DEBUG_DIRECT) c = linearToSrgb(direct);
+    else if (view == DEBUG_INDIRECT) c = linearToSrgb(indirect);
+    else if (view == DEBUG_REFLECTIONS) c = linearToSrgb(reflection);
+    else if (view == DEBUG_SHADOWS) c = vec3(shadow);
+    else return vec4(vec3(4. / 255.), 0.);
+    return vec4(c, 1.);
+}
+
 vec3 mappedNormal(vec3 n, vec3 sampleRGB) {
     vec3 dx = dFdx(world), dy = dFdy(world);
 #ifdef MAPPED
@@ -443,8 +481,9 @@ vec2 environmentFace(vec3 direction, float pitch) {
     return vec2(float(face), 0.) + innerTile(.5 * st + .5, pitch);
 }
 
-vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n, vec3 v) {
+vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n, vec3 v, out vec3 reflection) {
     float intensity = localLights[0].y;
+    reflection = vec3(0.);
     if (intensity < 0.) return .12 * base * (1. - metallic) * ao;
     if (intensity == 0.) return vec3(0.);
 
@@ -454,10 +493,10 @@ vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n,
     vec3 irradianceOverPi = textureLod(environmentMap, (diffuse + vec2(0., 6.)) / grid, 0.).rgb;
 
     // Rows 0..5 are GGX prefilters at equal perceptual roughness intervals.
-    vec2 reflection = environmentFace(reflect(-v, n), pitch);
+    vec2 mirror = environmentFace(reflect(-v, n), pitch);
     float row = roughness * 5.;
-    vec2 lo = reflection + vec2(0., floor(row));
-    vec2 hi = reflection + vec2(0., ceil(row));
+    vec2 lo = mirror + vec2(0., floor(row));
+    vec2 hi = mirror + vec2(0., ceil(row));
     vec3 prefiltered = mix(textureLod(environmentMap, lo / grid, 0.).rgb,
                            textureLod(environmentMap, hi / grid, 0.).rgb, fract(row));
 
@@ -467,7 +506,8 @@ vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n,
     vec2 ab = textureLod(environmentMap, (lut + vec2(0., 7.)) / grid, 0.).rg;
     vec3 f0 = mix(vec3(.04), base, metallic);
     vec3 f = f0 * ab.x + ab.y;
-    return ao * intensity * (prefiltered * f + irradianceOverPi * base * (1. - metallic) * (1. - f));
+    reflection = ao * intensity * prefiltered * f;
+    return reflection + ao * intensity * irradianceOverPi * base * (1. - metallic) * (1. - f);
 }
 
 // Haze color along a view ray. With a sun, it shades from a sky blue away from
@@ -597,7 +637,8 @@ vec4 physicalColor() {
 #endif
     vec3 v = unitOr(camera.xyz - world, n);
     vec3 l = unitOr(sun.xyz, vec3(0.));
-    vec3 direct = directBrdf(shadedBase, metallic, roughness, n, v, l) * sunVisibility(unitOr(surfaceNormal, n), dpdx, dpdy);
+    float shadow = sunVisibility(unitOr(surfaceNormal, n), dpdx, dpdy);
+    vec3 direct = directBrdf(shadedBase, metallic, roughness, n, v, l) * shadow;
     // Clustered forward shading. The host lists the lights that can reach each
     // screen tile and distance slice, so the loop visits only nearby sources.
     int first = 0, count = 0;
@@ -643,7 +684,12 @@ vec4 physicalColor() {
         direct += directBrdf(shadedBase, metallic, roughness, n, v, toward)
                   * intensity.rgb * (attenuation / 3.141592653589793);
     }
-    vec3 ambient = indirectLight(shadedBase, metallic, roughness, ao, n, v);
+    vec3 reflection;
+    vec3 ambient = indirectLight(shadedBase, metallic, roughness, ao, n, v, reflection);
+    int view = debugView();
+    if (view != 0)
+        return debugPixel(view, base.rgb, n, roughness, direct * sun.w, (ambient - reflection) * sun.w,
+            reflection * sun.w, shadow);
     vec3 radiance = applyHaze(direct + ambient + emission) * sun.w;
 #ifdef MAPPED
     if (transmittedFraction > 0.) {
@@ -671,8 +717,12 @@ void main() {
     vec3 ray = path/dist;
     float light = max(0.,dot(ray,sun.xyz));
     vec2 ndc = screenPosition.xy/screenPosition.z;
+    int view = debugView();
     if (kind == 7.) {
-        pixel = vec4(grade(sky(ray,light),ndc),1.);
+        // The sky has no surface to inspect. It still names its draw and counts as overdraw.
+        pixel = view == 0 ? vec4(grade(sky(ray,light),ndc),1.)
+            : view == DEBUG_IDS || view > DEBUG_SHADOWS ? debugPixel(view, vec3(0.), vec3(0.), 1., vec3(0.), vec3(0.), vec3(0.), 1.)
+            : vec4(0., 0., 0., 1.);
         return;
     }
     vec4 base = albedo * texture(atlas,coord);
@@ -681,6 +731,14 @@ void main() {
     vec3 rgb = base.rgb;
     float shadow = sunVisibility(n, dFdx(world), dFdy(world));
     float daylight = max(0.,dot(n,sun.xyz));
+    if (view != 0) {
+        // Legacy surfaces shade in display space. Report their base color, the sun and sky terms of the
+        // default surface and no reflections.
+        vec3 skyTerm = mix(vec3(.35,.30,.34),vec3(.67,.774,.924),.5+.5*n.y);
+        pixel = debugPixel(view, srgbToLinear(rgb), n, 1., srgbToLinear(clamp(rgb * vec3(1.04,.66,.314) * daylight * shadow, 0., 1.)),
+            srgbToLinear(clamp(rgb * skyTerm, 0., 1.)), vec3(0.), shadow);
+        return;
+    }
     float time = camera.w;
     vec2 plane = world.xz + vec2(.371,1.033)*world.y;
     float detail = hash21(floor(plane*24.))-.5;
