@@ -76,13 +76,14 @@ public sealed partial class SdlHost
             Queue(mesh.Vertices, mesh.VertexRevision);
             Queue(mesh.Indices);
             Queue(instances, batch.InstanceRevision);
+            bool shaded = mesh.Shading != null && scene.Lighting.HasValue;
             if (mesh.Maps is { } maps)
             {
                 Queue(mesh.Uv1!);
-                KeepMaps(maps, batch.Passes);
+                // A surface shader replaces the mapped color programs. Shadows still use the cutout program.
+                KeepMaps(maps, shaded ? batch.Passes & RenderPass.Shadow : batch.Passes);
             }
-            else if (mesh.Shading is { } shading && scene.Lighting.HasValue)
-                KeepSurface(shading.Shader, batch.Passes);
+            if (shaded) KeepSurface(mesh.Shading!.Shader, batch.Passes, mesh.Maps != null);
         }
         EvictSurfaces();
         PrepareImages(ref size);

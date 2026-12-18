@@ -157,8 +157,9 @@ public static class RenderGraph
                 if (!scene.Lighting.HasValue && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
                     throw new ArgumentException("A PBR world draw requires Scene.Lighting.");
                 material.Validate(scene.Texture, batch.Mesh.Maps != null);
-                if (batch.Mesh.Shading != null && batch.Mesh.Maps != null)
-                    throw new ArgumentException("A surface shader uses Material factors or a packed region, not SurfaceMaps.");
+                if (batch.Mesh is { Shading: { } shading, Maps: not null } && !shading.Shader.HasMappedVariant)
+                    throw new ArgumentException($"Surface '{shading.Shader.Name}' was prepared before surface " +
+                        "shaders could read SurfaceMaps. Run mantis prepare with the current SDK.");
             }
             if (batch.Instances.Length == 0 || batch.Mesh.Indices.Length == 0) continue;
             if (hdr && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 &&

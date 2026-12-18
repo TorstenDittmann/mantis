@@ -88,10 +88,10 @@ internal sealed partial class AssetPrep
             _shaderTools ??= ShaderTools.Resolve(token, project);
             var names = recipe.Parameters.Select(p => p.Name).ToArray();
             string body = ShaderTools.Body(text, names);
-            var (spirv, msl) = _shaderTools.Compile(body, recipe.Source, token);
+            var (spirv, msl, mappedSpirv, mappedMsl) = _shaderTools.Compile(body, recipe.Source, token);
             var shader = new SurfaceShader(id, names,
                 recipe.Parameters.Select(p => new Vector4(p.Default[0], p.Default[1], p.Default[2], p.Default[3])).ToArray(),
-                spirv, msl, body);
+                spirv, msl, body, mappedSpirv, mappedMsl);
             using var output = new MemoryStream();
             shader.Save(output);
             _outputs[name] = output.ToArray();
