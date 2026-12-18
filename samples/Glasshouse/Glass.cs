@@ -8,11 +8,13 @@ namespace MantisProject;
 internal sealed partial class Conservatory
 {
     private enum Tile { Glass, Glow, Shaft, Mist }
+    private const int MistBanks = 6;
     private readonly record struct Pane(Vector3 A, Vector3 B, Vector3 C, Vector3 D, Vector4 Color, Tile Tile);
     private readonly List<Pane> _panes = [];
     private readonly List<(Vector3 Position, float Size)> _glows = [];
     private readonly Vector3[] _pollen = new Vector3[132];
-    private Mesh _glass = null!;
+    // Three meshes share one sorted vertex array: the glass shell, the soft mist and shafts, then glows.
+    private readonly Mesh[] _layers = new Mesh[3];
     private int _fixed;
     private float[] _depths = [];
     private int[] _order = [];
@@ -59,7 +61,7 @@ internal sealed partial class Conservatory
             _pollen[i] = new(Range(-4, 4), Range(.57f, 5.2f), Range(-9, 9));
 
         _fixed = _panes.Count;
-        int count = _fixed + _glows.Count + _pollen.Length + 6;
+        int count = _fixed + _glows.Count + _pollen.Length + MistBanks;
         _depths = new float[count];
         _order = new int[count];
         uint[] indices = new uint[count * 6];
@@ -71,8 +73,17 @@ internal sealed partial class Conservatory
             indices[6 * i + 2] = indices[6 * i + 4] = n + 2;
             indices[6 * i + 5] = n + 3;
         }
-        _glass = new(new Vertex[count * 4], indices) { Surface = Surface.Smoke };
+        // Layer sizes stay fixed: the panes and shafts above, then six mist banks and the glows.
+        var vertices = new Vertex[count * 4];
+        int glass = _panes.Count(p => p.Tile == Tile.Glass), soft = _fixed - glass + MistBanks;
+        _layers[0] = new(vertices, indices[..(glass * 6)]) { Surface = Surface.Smoke };
+        _layers[1] = new(vertices, indices[(glass * 6)..((glass + soft) * 6)]) { Surface = Surface.Smoke };
+        _layers[2] = new(vertices, indices[((glass + soft) * 6)..]) { Surface = Surface.Smoke };
     }
+
+    // The camera stays inside the convex shell, so its glass is behind everything else that blends.
+    // Mist and light shafts fade over 60 cm where they cut through the path, beds and stands.
+    private static int Layer(Tile tile) => tile switch { Tile.Glass => 0, Tile.Shaft or Tile.Mist => 1, _ => 2 };
 
     private void DrawGlass(Shot shot)
     {
@@ -95,7 +106,7 @@ internal sealed partial class Conservatory
             var p = _pollen[i] + new Vector3(.58f * Sin(a), .37f * Cos(a), .5f * Cos(a));
             Glow(p, .047f + .022f * Sin(2 * a), Rgb(0xffef8b, .7f + .29f * Cos(3 * a)));
         }
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < MistBanks; i++)
         {
             var p = new Vector3(Signs[i % 2] * 2.4f + Sin(shot.Phase + i), .25f, -8 + 2.4f * i);
             var x = right * 5;
@@ -103,12 +114,13 @@ internal sealed partial class Conservatory
             _panes.Add(new(p - x - y, p + x - y, p + x + y, p - x + y, Rgb(0xbee5cd, .24f), Tile.Mist));
         }
 
-        // Depth test against the path and foliage. Submit farthest centers first, without
-        // letting a near pane write depth over a distant glow. Reuse the same GPU buffers.
+        // Depth test against the path and foliage. Submit farthest centers first within each layer,
+        // without letting a near pane write depth over a distant glow. Reuse the same GPU buffers.
         for (int i = 0; i < _panes.Count; i++)
         {
             var pane = _panes[i];
-            _depths[i] = -Dot((pane.A + pane.B + pane.C + pane.D) * .25f - shot.Eye, forward);
+            _depths[i] = -Dot((pane.A + pane.B + pane.C + pane.D) * .25f - shot.Eye, forward)
+                + 1e4f * (Layer(pane.Tile) - 2);
             _order[i] = i;
         }
         Array.Sort(_depths, _order);
@@ -117,7 +129,7 @@ internal sealed partial class Conservatory
             var pane = _panes[_order[i]];
             float u = ((int)pane.Tile & 1) * .5f + .002f;
             float v = ((int)pane.Tile / 2) * .5f + .002f;
-            var data = _glass.Vertices.AsSpan(i * 4, 4);
+            var data = _layers[0].Vertices.AsSpan(i * 4, 4);
             // A fanlight wedge has one corner at the hub. Split its left edge
             // so both triangles use the same fixed index layout as sorted quads.
             bool wedge = pane.A == pane.B;
@@ -127,7 +139,9 @@ internal sealed partial class Conservatory
             data[2] = new(pane.C, UnitY, pane.Color, new(u + .496f, v + .496f));
             data[3] = new(pane.D, UnitY, pane.Color, new(u, v + .496f));
         }
-        _glass.MarkVerticesChanged();
-        _scene.Batches.Add(new(_glass, IdentityInstance) { Passes = RenderPass.Transparent });
+        _layers[0].MarkVerticesChanged();
+        _scene.Batches.Add(new(_layers[0], IdentityInstance) { Passes = RenderPass.Transparent });
+        _scene.Batches.Add(new(_layers[1], IdentityInstance) { Passes = RenderPass.Transparent, SoftDistance = .6f });
+        _scene.Batches.Add(new(_layers[2], IdentityInstance) { Passes = RenderPass.Transparent });
     }
 }

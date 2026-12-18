@@ -129,6 +129,14 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
 {
     public RenderPass Passes { get; init; } = RenderPass.Both;
     /// <summary>
+    /// Soft edge of a transparent draw in world units, zero for a hard edge. Alpha fades out over this
+    /// distance in front of opaque geometry, so mist, smoke and light shafts do not show a seam where
+    /// they cut through the ground or a prop. Requires RenderPass.Transparent and Scene.Lighting, at most
+    /// <see cref="MaxSoftDistance"/>. The camera depth prepass runs while any drawable batch sets it.
+    /// </summary>
+    public float SoftDistance { get; init; }
+    public const float MaxSoftDistance = 1000;
+    /// <summary>
     /// Optional object ID reported by picking, ideally a key of Game.State. Renderers ignore it.
     /// Imported scenes default to the node name.
     /// </summary>
