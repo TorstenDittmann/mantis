@@ -18,10 +18,20 @@ internal sealed partial class Square
     private Vector4 _bloom, _chimney;
 
     // Resolve assemblies at scene construction and batch repeated fittings by finish.
+    // A build that ran `mantis finishes` adds a seeded 4K detail finish per model; see Art/finishes.json.
+    private static readonly Dictionary<string, (string Finish, float Tile)> Dressing = new()
+    {
+        ["anemone"] = ("leaf", .15f), ["jardiniere"] = ("glaze", .5f), ["casement"] = ("grain", .6f),
+        ["vesper"] = ("brass", .4f), ["basin"] = ("stone", .9f), ["gallery"] = ("cast", .6f),
+        ["spring"] = ("stone", .6f), ["bridge"] = ("stone", 1.2f), ["bench"] = ("grain", .6f), ["portal"] = ("grain", .9f)
+    };
+
     private static Mesh Model(string name, float metal, float roughness)
     {
-        var mesh = Assets.Load(typeof(ProjectGame).Assembly).Mesh(name);
-        return new(mesh.Vertices, mesh.Indices) { Material = new(Vector4.One, metal, roughness) };
+        var assembly = typeof(ProjectGame).Assembly;
+        var mesh = Assets.Load(assembly).Mesh(name);
+        var plain = new Mesh(mesh.Vertices, mesh.Indices) { Material = new(Vector4.One, metal, roughness) };
+        return Dressing.TryGetValue(name, out var d) ? Finishes.Apply(plain, Finishes.Find(assembly, d.Finish), d.Tile) : plain;
     }
 
     private Group Fitting(string name, float metal, float roughness, RenderPass passes = RenderPass.Color)

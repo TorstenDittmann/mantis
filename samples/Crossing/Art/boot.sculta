@@ -1,7 +1,7 @@
 # The gait rotates about the ankle with contact 84 mm below the origin.
 units("mm")
 def leather(p) = p | mat("Cordovan",color=(0.42,0.21,0.13))
-Upper = leather(revolve([(58,-51),(61,8),(54,46),(56,79)],segs=12) | scale(1,1.1,1))
+Upper = leather(revolve([(58,-51),(61,8),(54,46),(56,79)],segs=36) | scale(1,1.1,1))
 Toe = leather(box(132,251,83) | bevel(all,32) | move(0,61,-30))
 Cap = box(134,122,66) | bevel(all,26) | move(0,133,-36) | color(0.31,0.17,0.12)
 Heel = box(116,88,23) | bevel(vertical,15) | move(0,-26,-72) | color(0.19,0.13,0.12)

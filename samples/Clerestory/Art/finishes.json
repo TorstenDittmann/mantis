@@ -1,0 +1,11 @@
+{
+  "size": 4096,
+  "finishes": {
+    "brass": { "pattern": "hammered", "seed": 11, "relief": 0.8, "wear": 0.7 },
+    "cast": { "pattern": "cast", "seed": 12, "relief": 0.8, "wear": 0.7 },
+    "grain": { "pattern": "grain", "seed": 13, "relief": 0.7, "wear": 0.6 },
+    "plaster": { "pattern": "plaster", "seed": 14, "relief": 0.8, "wear": 0.6 },
+    "stone": { "pattern": "stone", "seed": 15, "relief": 1.2, "wear": 0.8 }
+  },
+  "license": "Original procedural finishes by the project authors, MIT"
+}

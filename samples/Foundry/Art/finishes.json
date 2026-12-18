@@ -1,0 +1,18 @@
+{
+  "size": 4096,
+  "finishes": {
+    "brushed": {
+      "pattern": "brushed",
+      "seed": 61,
+      "relief": 0.6,
+      "wear": 0.5
+    },
+    "cast": {
+      "pattern": "cast",
+      "seed": 62,
+      "relief": 0.8,
+      "wear": 0.7
+    }
+  },
+  "license": "Original procedural finishes by the project authors, MIT"
+}

@@ -1,3 +1,4 @@
+using static MantisProject.Finishing;
 using System.Numerics;
 using System.Text.Json.Nodes;
 using Mantis.Core;
@@ -41,7 +42,7 @@ public sealed class ProjectGame : Game
         Draw(CameraTrack.At(Math.Max(0, Tick - 1 + (double)blend)), aspect);
 
     private Scene Draw(CameraTrack shot, float aspect) =>
-        (_stage ??= new(Assets.Load(typeof(ProjectGame).Assembly).Scene("clock"))).Draw(shot, aspect);
+        (_stage ??= new(Dress(Assets.Load(typeof(ProjectGame).Assembly).Scene("clock"), "brass", .4f))).Draw(shot, aspect);
 }
 
 internal readonly record struct CameraTrack(Vector3 Eye, Vector3 Aim, float Phase)

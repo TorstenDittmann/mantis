@@ -104,7 +104,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         throw new Error('Invalid quality. Expected auto, review, standard or cinematic.');
     const gl = canvas.getContext('webgl2', {
         alpha: false, antialias: quality === 'auto' ? cinematic : quality === 'cinematic',
-        powerPreference: cinematic ? 'high-performance' : 'default'
+        // Ask for the discrete GPU on dual-GPU laptops; every Mantis scene is a 3D or effects-heavy draw.
+        powerPreference: 'high-performance'
     });
     if (!gl) throw new Error('WebGL 2 is unavailable. Enable graphics acceleration or use a browser with software rendering.');
     const info = (cinematic || commands || profile) && gl.getExtension('WEBGL_debug_renderer_info');

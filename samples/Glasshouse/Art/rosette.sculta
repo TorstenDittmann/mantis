@@ -1,8 +1,8 @@
 # Ceramic inlay pressed into each alternate flagstone. Positive Y is down the hall.
 units("mm")
 Tile = box(372,372,6) | bevel(vertical,34) | color(0.095,0.26,0.249)
-Outer = pipe(177,166,7,segs=8) | move(0,0,1) | color(0.94,0.71,0.28)
-Inner = pipe(111,101,7,segs=8) | move(0,0,1) | color(0.16,0.65,0.59)
+Outer = pipe(177,166,7,segs=24) | move(0,0,1) | color(0.94,0.71,0.28)
+Inner = pipe(111,101,7,segs=24) | move(0,0,1) | color(0.16,0.65,0.59)
 Rays = extrude2d([(-61,0),(-12,-23),(69,0),(-12,23)],3.8,6) | radial(8,r=88) | color(1,0.85,0.53)
-Floret = cyl(25,4,segs=8,z0=3) | color(0.89,0.48,0.14)
+Floret = cyl(25,4,segs=24,z0=3) | color(0.89,0.48,0.14)
 Corners = box(30,30,5) | rot(0,0,45) | radial(4,r=200) | rot(0,0,45) | move(0,0,3) | color(0.27,0.71,0.66)

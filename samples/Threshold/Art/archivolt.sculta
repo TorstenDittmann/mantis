@@ -14,7 +14,7 @@ Stars = cream(stand([extrude2d([(0.948,0),(0.972,-0.039),(0.992,0),(0.972,0.039)
 # Eight lancets echo the brasswork on the timber panels.
 def lancet(r) = [(0.224+r,0),(0.377,-0.072+r),(0.524-r,0),(0.377,0.072-r)]
 Petals = brass(stand([extrude2d(lancet(0),0.093,0.106,holes=[lancet(0.013)]) | rot(0,0,11.25+22.5*i) for i in range(8)]))
-Drops = blue(stand([cyl(0.024,0.023,segs=8,at=(0.379,0.068,0.11)) | rot(0,0,11.25+22.5*i) for i in range(8)]))
+Drops = blue(stand([cyl(0.024,0.023,segs=24,at=(0.379,0.068,0.11)) | rot(0,0,11.25+22.5*i) for i in range(8)]))
 def pair(m) = m | move(-0.824,0,0) | array(2,(1.648,0,0))
 Inlay = blue(pair(box(0.057,0.03,1.944,at=(0,-0.168,1.234))))
 Trim = brass(pair(box(0.011,0.034,1.944,at=(-0.031,-0.171,1.234)) | array(2,(0.062,0,0))))

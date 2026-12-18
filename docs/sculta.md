@@ -33,7 +33,7 @@ python3 tools/sample_models.py --project Ornithopter --write
 python3 tools/sample_models.py --check
 ```
 
-The [sample tool](../tools/sample_models.py) runs the locked compiler in strict scene mode. Each source must have a matching filename in the sample's mesh or scene manifest. It compiles into temporary storage first. Without `--write`, any missing or different GLB fails the check and leaves the project untouched. CI runs the same byte comparison. Commit the source, manifest and changed GLB together.
+The [sample tool](../tools/sample_models.py) runs the locked compiler in strict scene mode. Each source must have a matching filename in the sample's mesh or scene manifest. It compiles into temporary storage first. Without `--write`, any missing or different GLB fails the check and leaves the project untouched. CI runs the same byte comparison. Commit the source, manifest and changed GLB together. For surface detail beyond vertex colors, give the model a seeded [4K finish](finishes.md).
 
 [Astrolabe](../samples/Astrolabe) uses the separate `Art/prepare.json` recipe above. Mantis validates the generated scene and its named pivots. Keep that sample's generated artifacts out of Git. Use the original workflows for the [Pelagic skeleton](../samples/Pelagic) and [Threshold doorway](../samples/Threshold), which exercise skinning and textured scene import alongside Sculta meshes.
 

@@ -77,7 +77,7 @@ mantis export web --out artifacts/site
 
 Desktop export targets the operating system and architecture running the CLI. It produces a self-contained .NET executable called Desktop (Desktop.exe on Windows), SDL libraries and the required notices. Keep the directory together. No SDK or engine checkout is required to play. Distribution signing and installers are up to the game author. A compatible graphics driver is still required.
 
-Web export produces a standalone site with .NET WebAssembly and WebGL 2. Serve the folder over HTTP. Add `?replay=1` to watch the reference run or `?tick=45&view=2d` to inspect the first rescue. Each export needs a new output path. Both targets validate embedded assets and the initial draw lists before publishing.
+Web export produces a standalone site with .NET WebAssembly and WebGL 2. Serve the folder over HTTP. Add `?replay=1` to watch the reference run or `?tick=45&view=2d` to inspect the first rescue. Each export needs a new output path. Add `--aot` (`mantis export web --out artifacts/site --aot`) to compile the game ahead of time to WebAssembly. It runs faster in the browser, but needs `dotnet workload install wasm-tools` and takes a few minutes. The page asks the browser for its high-performance GPU on laptops with two. Both targets validate embedded assets and the initial draw lists before publishing.
 
 ## API
 

@@ -14,9 +14,10 @@ internal static class Hosts
     {
         if (args[0] == "export")
         {
-            if (args is not ["export", "web", "--out", var destination])
-                throw new ArgumentException("Expected export web --out DIR.");
-            return Export("web", destination, output, Project("Mantis.Web"));
+            bool aot = args is [.., "--aot"];
+            if ((aot ? args[..^1] : args) is not ["export", "web", "--out", var destination])
+                throw new ArgumentException("Expected export web --out DIR [--aot].");
+            return Export("web", destination, output, Project("Mantis.Web"), aot: aot);
         }
 
         var request = Parse(args, out var trace);
@@ -131,7 +132,12 @@ internal static class Hosts
         return request;
     }
 
-    internal static int Export(string platform, string destination, TextWriter output, string project, string? root = null, CancellationToken token = default)
+    /// <summary>
+    /// Publish a web or desktop bundle. A web build with <paramref name="aot"/> compiles the game and engine
+    /// to WebAssembly ahead of time instead of interpreting IL, which needs the wasm-tools workload.
+    /// </summary>
+    internal static int Export(string platform, string destination, TextWriter output, string project, string? root = null,
+        CancellationToken token = default, bool aot = false)
     {
         string target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination));
         if (Path.Exists(target))
@@ -146,8 +152,11 @@ internal static class Hosts
         {
             string publish = Path.Combine(stage, "publish");
             string[] native = ["--self-contained", "true", "-p:PublishSingleFile=true", "-p:DebugType=None"];
+            string[] compiled = ["-p:RunAOTCompilation=true", "-p:WasmBuildNative=true", "-p:UsingBrowserRuntimeWorkload=true"];
+            if (aot && platform != "web") throw new ArgumentException("--aot applies to web exports.");
             Dotnet(["publish", project, "-c", "Release", "-o", publish, "--nologo", "-v:q",
                 .. platform == "desktop" ? native : Array.Empty<string>(),
+                .. aot ? compiled : Array.Empty<string>(),
                 .. root == null ? Array.Empty<string>() : new[] { $"-p:MantisRoot={root}" }], token: token);
             var source = new DirectoryInfo(platform == "web" ? Path.Combine(publish, "wwwroot") : publish);
             string entry = platform == "web" ? "index.html" : OperatingSystem.IsWindows() ? "Desktop.exe" : "Desktop";

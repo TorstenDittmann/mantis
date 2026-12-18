@@ -74,6 +74,32 @@ public sealed class ModelScene
         return new ModelScene(this, parts, rest);
     }
 
+    /// <summary>
+    /// Give lit primitives a detail finish from <see cref="Finishes"/>. The callback returns the maps and the
+    /// tile size in mesh units, or null maps to keep a primitive unchanged. Primitives that already carry
+    /// their own maps or no PBR material are skipped. Cache the result across frames.
+    /// </summary>
+    public ModelScene WithFinish(Func<ModelPrimitive, (SurfaceMaps? Maps, float Tile)> choose)
+    {
+        ArgumentNullException.ThrowIfNull(choose);
+        var parts = Primitives.ToArray();
+        var rest = (Batch[])_rest.Clone();
+        var done = new Dictionary<Mesh, Mesh>(ReferenceEqualityComparer.Instance);
+        for (int i = 0; i < parts.Length; i++)
+        {
+            var source = parts[i].Mesh;
+            var own = source.Maps;
+            if (own is { BaseColor: not null } or { Normal: not null } or { MetallicRoughness: not null } or { Occlusion: not null }
+                or { Emissive: not null } || source.Material is not { Region: null } || source.Shading != null) continue;
+            var (maps, tile) = choose(parts[i]);
+            if (maps == null) continue;
+            if (!done.TryGetValue(source, out var mesh)) done[source] = mesh = Finishes.Apply(source, maps, tile);
+            parts[i] = parts[i] with { Mesh = mesh };
+            if (ReferenceEquals(rest[i].Mesh, source)) rest[i] = rest[i] with { Mesh = mesh };
+        }
+        return new ModelScene(this, parts, rest);
+    }
+
     private ModelScene(ModelScene source, ModelPrimitive[] primitives, Batch[] rest)
     {
         Name = source.Name;

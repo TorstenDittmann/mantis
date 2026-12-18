@@ -1,8 +1,8 @@
 # Foundry
 
-[![Copper, marble and walnut on the nine-socket stand](../../docs/foundry.jpg)](https://intelligent-storm-d402.yeet.page/foundry-797683985be2/index.html)
+[![Copper, marble and walnut on the nine-socket stand](../../docs/foundry.jpg)](https://brilliant-storm-6f8d.yeet.page/foundry-73ba5aa9/index.html)
 
-[Watch the film](https://intelligent-storm-d402.yeet.page/foundry-797683985be2/index.html) · [First light](https://intelligent-storm-d402.yeet.page/foundry-797683985be2/index.html?tick=0) · [Second light](https://intelligent-storm-d402.yeet.page/foundry-797683985be2/index.html?tick=360) · [Material guide](../../docs/materials.md)
+[Watch the film](https://brilliant-storm-6f8d.yeet.page/foundry-73ba5aa9/index.html) · [First light](https://brilliant-storm-6f8d.yeet.page/foundry-73ba5aa9/index.html?tick=0) · [Second light](https://brilliant-storm-6f8d.yeet.page/foundry-73ba5aa9/index.html?tick=360) · [Material guide](../../docs/materials.md)
 
 A 12-second study of nine material samples under one moving directional light. The camera and specimens stay fixed. Compare columns to see the highlight spread as roughness increases. The illuminated graduations around each mount indicate the roughness factor.
 
