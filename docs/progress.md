@@ -2,9 +2,11 @@
 
 [Roadmap and checklists](roadmap.md) · [Contributor instructions](../AGENTS.md) · [Test selection](maintainers.md#select-tests-by-change)
 
-The checklists track current status. This log preserves what was verified at each milestone. Add new entries at the top and keep earlier results tied to the revision or fixture tested.
+The checklists track current status. Handoffs record what was verified at each milestone, tied to the revision or fixture tested.
 
-## Current handoff
+**New handoffs go in [docs/progress/](progress/README.md), one file per entry named `YYYY-MM-DD-topic.md`.** Do not add entries to this page. Each branch adds its own file, so parallel branches no longer conflict here. The newest handoffs are the last files in that folder. This page keeps the earlier log, newest first.
+
+## Handoffs before December 18, 2026
 
 **[Mantis website](../website/README.md).** The landing page uses portrait and landscape crops from a 3840-wide First Light capture. Nine feature clips play on demand. The showcase links to four separate scene pages. See the website guide for capture, export and browser tests. The generated players and hero videos stay outside Git.
 
@@ -311,4 +313,4 @@ The development tool bundled the SDK, host templates and required runtime source
 
 ## Handoff format
 
-Use a short entry containing the affected checklist IDs, the change and why it matters, a reproducible verification command and its result, any remaining failures and the next action. Link a commit or CI run when available. For hardware claims, link the [candidate record](roadmap/06-release.md#candidate-record). Never mark a missing external result as passed.
+See the [handoff guide](progress/README.md#handoff-format).
