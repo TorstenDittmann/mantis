@@ -60,6 +60,8 @@ These scenes play automatically. Select an image to watch the loop or follow a s
 
 The [courier](samples/Crossing/Art/courier.sculta), [mechanical wings](samples/Ornithopter/Art) and [astronomical clock](samples/Astrolabe/Art/astrolabe.sculta) start as text. Agents can edit [Sculta](docs/sculta.md) source and export GLBs. The player runs without modeling software.
 
+[First Light](samples/FirstLight) is a standalone Apple Silicon example. Follow an armoured wanderer to a waterfall, then press **6** to inspect the spray where the current hits the ledges. The [CPU checks](samples/FirstLight#verification) run without Metal.
+
 ## Use the CLI
 
 From a source checkout, build once and define a local shell function. These commands verify the entire village route and inspect the courier as the wall breaks.

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TieredCompilation>false</TieredCompilation>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Mantis.Game/Mantis.Game.csproj" />
+    <EmbeddedResource Include="Assets/*" LogicalName="%(Identity)" />
+  </ItemGroup>
+</Project>
