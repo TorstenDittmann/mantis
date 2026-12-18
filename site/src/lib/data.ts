@@ -15,7 +15,7 @@ export type Demo = {
 };
 
 /** First Light is filled in once its browser build is hosted. */
-export const FIRST_LIGHT_URL = '';
+export const FIRST_LIGHT_URL = 'https://cool-storm-df7e.yeet.page/index.html';
 
 export const demos: Record<string, Demo> = {
 	firstlight: {
