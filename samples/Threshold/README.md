@@ -1,8 +1,8 @@
 # Threshold
 
-[Watch the film](https://learned-dog-9eee.yeet.page/threshold-dae13d7343c2/index.html) · [Doorway](https://learned-dog-9eee.yeet.page/threshold-dae13d7343c2/index.html?tick=0) · [Fountain](https://learned-dog-9eee.yeet.page/threshold-dae13d7343c2/index.html?tick=480) · [Brass handle](https://learned-dog-9eee.yeet.page/threshold-dae13d7343c2/index.html?tick=800) · [Import guide](../../docs/gltf.md)
+[Watch the film](https://knowledgeable-bird-1d88.yeet.page/threshold-73ba5aa9/index.html) · [Doorway](https://knowledgeable-bird-1d88.yeet.page/threshold-73ba5aa9/index.html?tick=0) · [Fountain](https://knowledgeable-bird-1d88.yeet.page/threshold-73ba5aa9/index.html?tick=480) · [Brass handle](https://knowledgeable-bird-1d88.yeet.page/threshold-73ba5aa9/index.html?tick=800) · [Import guide](../../docs/gltf.md)
 
-[![Painted oak door under a limestone arch and flowering vines](../../docs/threshold.jpg)](https://learned-dog-9eee.yeet.page/threshold-dae13d7343c2/index.html)
+[![Painted oak door under a limestone arch and flowering vines](../../docs/threshold.jpg)](https://knowledgeable-bird-1d88.yeet.page/threshold-73ba5aa9/index.html)
 
 The camera follows a 16-second path from the street into a fountain garden and back. The oak door swings around the hinge authored in Blender. The leaf, brass handle, straps and new Sculta inlay move together. A bronze kingfisher crowns the fountain at tick 480. The arch and glass remain fixed. The film loops automatically without controls.
 

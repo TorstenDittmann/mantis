@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Game;
 using Mantis.Rendering;
 using static System.MathF;
 using static System.Numerics.Matrix4x4;
@@ -32,13 +33,15 @@ internal sealed partial class Garden
 
     // Flat imports carry display colors. As in Pigment, approximate linear
     // reflectance once and reuse the same buffer across all copies.
-    private static Mesh Glaze(Mesh source, float metal, float roughness) =>
-        new(source.Vertices.Select(v => v with { Color = v.Color * v.Color }).ToArray(), source.Indices)
-            { Material = new(Vector4.One, metal, roughness) };
+    // A build that ran `mantis finishes` adds a seeded 4K detail finish; see Art/finishes.json.
+    private static Mesh Glaze(Mesh source, float metal, float roughness, string? finish = null, float tile = .5f) =>
+        Finishes.Apply(new(source.Vertices.Select(v => v with { Color = v.Color * v.Color }).ToArray(), source.Indices)
+            { Material = new(Vector4.One, metal, roughness) },
+            finish == null ? null : Finishes.Find(typeof(ProjectGame).Assembly, finish), tile);
 
-    private Part Prop(Mesh source, float metal, float roughness)
+    private Part Prop(Mesh source, float metal, float roughness, string? finish = null, float tile = .5f)
     {
-        var part = new Part(Glaze(source, metal, roughness), RenderPass.Both);
+        var part = new Part(Glaze(source, metal, roughness, finish, tile), RenderPass.Both);
         _parts.Add(part);
         return part;
     }
@@ -58,7 +61,7 @@ internal sealed partial class Garden
         _trim = Register(block, _limestone);
         _brass = Register(block, new(Vector4.One, .75f, .316f));
         _contact = Register(Contact(), new(new(0, 0, 0, 1), 0, 1), RenderPass.Transparent);
-        _pot = Prop(amphora, .11f, .48f);
+        _pot = Prop(amphora, .11f, .48f, "glaze", .5f);
     }
 
     private static Vector4 Pigment(int color, float shade = 1)
@@ -160,8 +163,8 @@ internal sealed partial class Garden
 
     private void Facade(Mesh lantern, Mesh flowerbox)
     {
-        var frame = Prop(lantern, .57f, .32f);
-        var trough = Prop(flowerbox, .15f, .4f);
+        var frame = Prop(lantern, .57f, .32f, "brass", .4f);
+        var trough = Prop(flowerbox, .15f, .4f, "grain", .5f);
         var lens = Register(Geometry.Cube, new(Vector4.One, 0, .32f, new(2.6f, 1.2f, .16f)));
         foreach (int s in Signs)
         {

@@ -9,7 +9,7 @@ internal sealed partial class Garden
 {
     private void Arcade(Mesh colonnette)
     {
-        var column = Prop(colonnette, .035f, .72f);
+        var column = Prop(colonnette, .035f, .72f, "stone", .8f);
         for (int i = -2; i < 2; i++)
         {
             var pos = new Vector3(2.5f * i + 1.25f, 0, -8.14f);
@@ -117,8 +117,8 @@ internal sealed partial class Garden
     private void Fountain(Mesh basin, Mesh bird)
     {
         Place(_contact, Well + .01f * Y, new(1.27f), 0);
-        Place(Prop(basin, .13f, .389f), Well, Vector3.One, 0xffffff);
-        Place(Prop(bird, .57f, .238f), Well + 1.55f * Y, Vector3.One, 0xffffff, -.47f);
+        Place(Prop(basin, .13f, .389f, "stone", .9f), Well, Vector3.One, 0xffffff);
+        Place(Prop(bird, .57f, .238f, "cast", .3f), Well + 1.55f * Y, Vector3.One, 0xffffff, -.47f);
 
         var water = new PbrMaterial(Vector4.One, .48f, .119f, new(.004f, .029f, .041f));
         var spill = Register(Geometry.Cube, water);

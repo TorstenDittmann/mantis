@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Game;
 using Mantis.Rendering;
 using static System.MathF;
 using static System.Numerics.Matrix4x4;
@@ -7,17 +8,19 @@ namespace MantisProject;
 
 internal sealed partial class Library
 {
-    private sealed class Group(PbrMaterial material, Mesh? source = null)
+    private sealed class Group(PbrMaterial material, Mesh? source = null, string? finish = null, float tile = .5f)
     {
-        public Mesh Mesh { get; } = new((source ?? Geometry.Cube).Vertices, (source ?? Geometry.Cube).Indices)
-            { Material = material };
+        // A build that ran `mantis finishes` adds a seeded 4K detail finish to the carved and cast models.
+        public Mesh Mesh { get; } = Finishes.Apply(
+            new((source ?? Geometry.Cube).Vertices, (source ?? Geometry.Cube).Indices) { Material = material },
+            finish == null ? null : Finishes.Find(typeof(ProjectGame).Assembly, finish), tile);
         public List<Instance> Items { get; } = [];
 
         // Like Ink, convert the flat mesh's display colors to linear pigment.
         // The model is shared by every placement across every frame.
-        public Group(Mesh source, float metal, float roughness) :
+        public Group(Mesh source, float metal, float roughness, string? finish = null, float tile = .5f) :
             this(new PbrMaterial(Vector4.One, metal, roughness),
-                new Mesh(source.Vertices.Select(v => v with { Color = v.Color * v.Color }).ToArray(), source.Indices))
+                new Mesh(source.Vertices.Select(v => v with { Color = v.Color * v.Color }).ToArray(), source.Indices), finish, tile)
         {
         }
     }

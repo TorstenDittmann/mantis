@@ -110,6 +110,8 @@ internal sealed class GameProject
         if (path == null && discover && File.Exists("Game.csproj") && args[0] != "mcp") path = ".";
         if (args is ["prepare", .. var prepare])
             return AssetPrep.Execute(path ?? throw new ArgumentException("Expected prepare --project DIR."), prepare, output, token);
+        if (args is ["finishes", .. var finishes])
+            return Finishes.Execute(path ?? throw new ArgumentException("Expected finishes --project DIR."), finishes, output, token);
         if (path == null) return null;
         path = Path.GetFullPath(path);
         if (!File.Exists(Path.Combine(path, "Game.csproj")))
@@ -127,13 +129,18 @@ internal sealed class GameProject
         // while waiting on stdin or reading an immutable recording.
         using var lease = ProjectLease.Acquire(path, token);
         var project = new GameProject(path, source);
+        bool aot = args is ["export", "web", "--out", _, "--aot"];
+        if (aot) args = args[..^1];
         if (args is ["export", "web" or "desktop", "--out", var destination])
         {
             AssetPrep.CheckExport(path, args[1], token);
+            Finishes.Ensure(path, args[1], token);
             int status = project.Invoke("headless", ["check"], TextWriter.Null, error, token);
             if (status != 0) return status;
-            return Hosts.Export(args[1], destination, output, project.Prepare(args[1]), project._root, token);
+            return Hosts.Export(args[1], destination, output, project.Prepare(args[1]), project._root, token, aot);
         }
+        if (args[0] is "play" or "capture" or "sequence" || (args[0] == "benchmark" && !args.Contains("--headless")))
+            Finishes.Ensure(path, "desktop", token);
         if (args[0] == "play" && args.Contains("--watch"))
             return project.Watch([.. args.Where(a => a != "--watch")], output, error, token);
         return args[0] switch

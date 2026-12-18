@@ -16,6 +16,43 @@ internal sealed class Shapes
 
     public Matrix4x4 Transform { get; set; } = Identity;
 
+    // Sculta models that get a lit PBR material and a seeded 4K finish when the build baked them
+    // (see Art/finishes.json). Display colors become linear pigment, as in Clerestory.
+    private static readonly Dictionary<string, (string Finish, float Tile, float Metal, float Roughness)> Dressing = new()
+    {
+        ["airscrew"] = ("grain", .4f, 0, .55f), ["awning"] = ("plaster", .8f, 0, .85f), ["barricade"] = ("grain", .6f, 0, .8f),
+        ["basin"] = ("stone", 1.2f, 0, .8f), ["boot"] = ("leather", .25f, 0, .7f), ["case-straps"] = ("leather", .3f, 0, .7f),
+        ["cooperage"] = ("grain", .6f, 0, .75f), ["corner-irons"] = ("cast", .3f, .7f, .45f), ["courier"] = ("leather", .3f, 0, .7f),
+        ["dial"] = ("cast", .8f, .5f, .4f), ["fanlight"] = ("cast", .6f, .5f, .45f), ["forearm"] = ("cloth", .2f, 0, .85f),
+        ["gaiter"] = ("cloth", .2f, 0, .85f), ["glove"] = ("leather", .15f, 0, .65f), ["jacket"] = ("cloth", .25f, 0, .85f),
+        ["kestrel"] = ("brushed", .6f, .6f, .4f), ["lampstand"] = ("cast", .5f, .6f, .45f), ["lantern"] = ("cast", .3f, .6f, .4f),
+        ["rucksack"] = ("cloth", .3f, 0, .85f), ["scarf"] = ("cloth", .2f, 0, .9f), ["sleeve"] = ("cloth", .2f, 0, .85f),
+        ["sling"] = ("leather", .25f, 0, .7f), ["steeple"] = ("stone", 1.5f, 0, .8f), ["thigh"] = ("cloth", .25f, 0, .85f),
+        ["transport"] = ("brushed", .8f, .5f, .5f), ["tuning"] = ("cast", .3f, .6f, .45f), ["webbing"] = ("cloth", .2f, 0, .85f)
+    };
+
+    private static Dictionary<Mesh, Mesh>? _dressed;
+
+    private static Mesh Dress(Mesh mesh)
+    {
+        if (_dressed == null)
+        {
+            var assembly = typeof(ProjectGame).Assembly;
+            var assets = Mantis.Game.Assets.Load(assembly);
+            _dressed = new(ReferenceEqualityComparer.Instance);
+            foreach (var (id, d) in Dressing)
+            {
+                var maps = Mantis.Game.Finishes.Find(assembly, d.Finish);
+                if (maps == null) continue;
+                var source = assets.Mesh(id);
+                var lit = new Mesh(source.Vertices.Select(v => v with { Color = v.Color * v.Color }).ToArray(), source.Indices)
+                    { Material = new PbrMaterial(Vector4.One, d.Metal, d.Roughness) };
+                _dressed[source] = Mantis.Game.Finishes.Apply(lit, maps, d.Tile);
+            }
+        }
+        return _dressed.GetValueOrDefault(mesh, mesh);
+    }
+
     public void Box(float x, float y, float z, float width, float height, float depth, int rgb,
         float yaw = 0, float pitch = 0, float roll = 0, int material = 0, float alpha = 1)
     {
@@ -49,11 +86,13 @@ internal sealed class Shapes
         var key = (mesh, surface);
         if (!_groups.TryGetValue(key, out var group))
         {
-            group = new Group(mesh.Surface == surface ? mesh :
+            var dressed = surface == Surface.Standard ? Dress(mesh) : mesh;
+            group = new Group(!ReferenceEquals(dressed, mesh) ? dressed : mesh.Surface == surface ? mesh :
                 new Mesh(mesh.Vertices, mesh.Indices) { Surface = surface });
             _groups.Add(key, group);
         }
         Vector4 color = new((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, alpha);
+        if (group.Mesh.Material != null) color = new(color.X * color.X, color.Y * color.Y, color.Z * color.Z, alpha);
         group.Items.Add(new(model * Transform, color));
     }
 
