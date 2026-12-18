@@ -1,7 +1,7 @@
 # Circular spandrel motif with two Gothic leaves. The local X axis runs along a rib.
 units("mm")
 def front(part) = part | rot(90,0,0)
-Roundel = front(pipe(177,147,54,segs=12)) | color(0.13,0.31,0.29)
+Roundel = front(pipe(177,147,54,segs=36)) | color(0.13,0.31,0.29)
 _leaves = extrude2d([(-56,0),(60,-58),(142,0),(60,58)],-18,18,holes=[[(1,0),(60,31),(105,0),(60,-31)]])
 Palmettes = front(_leaves | radial(2,r=185)) | color(0.12,0.26,0.26)
 Buttons = front(cyl(33,64,segs=6) | radial(2,r=154)) | color(0.98,0.67,0.26)

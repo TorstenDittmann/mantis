@@ -1,8 +1,8 @@
 # Ornithopter
 
-[![A clockwork dragonfly with enamel wings](../../docs/ornithopter.jpg)](https://bright-fish-669f.yeet.page/ornithopter-78bce282c524/index.html)
+[![A clockwork dragonfly with enamel wings](../../docs/ornithopter.jpg)](https://bright-storm-a8c9.yeet.page/ornithopter-73ba5aa9/index.html)
 
-[Watch the film](https://bright-fish-669f.yeet.page/ornithopter-78bce282c524/index.html) · [First light](https://bright-fish-669f.yeet.page/ornithopter-78bce282c524/index.html?tick=0) · [Raised wings](https://bright-fish-669f.yeet.page/ornithopter-78bce282c524/index.html?tick=60) · [Rotated light](https://bright-fish-669f.yeet.page/ornithopter-78bce282c524/index.html?tick=480&quality=review&profile=1) · [Baking guide](../../docs/environment-lighting.md)
+[Watch the film](https://bright-storm-a8c9.yeet.page/ornithopter-73ba5aa9/index.html) · [First light](https://bright-storm-a8c9.yeet.page/ornithopter-73ba5aa9/index.html?tick=0) · [Raised wings](https://bright-storm-a8c9.yeet.page/ornithopter-73ba5aa9/index.html?tick=60) · [Rotated light](https://bright-storm-a8c9.yeet.page/ornithopter-73ba5aa9/index.html?tick=480&quality=review&profile=1) · [Baking guide](../../docs/environment-lighting.md)
 
 A clockwork dragonfly in a rotating HDR studio. Compare ticks **0 and 480** to see the softboxes move across the chrome eyes and brass ribs. The camera, wings and directional light match between those two frames. At tick 960 the studio returns to its starting angle and the 16-second loop closes. The game loads the five GLBs in [Assets](Assets) and plays automatically.
 

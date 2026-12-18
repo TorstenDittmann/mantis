@@ -1,0 +1,12 @@
+{
+  "size": 4096,
+  "finishes": {
+    "brass": {
+      "pattern": "hammered",
+      "seed": 51,
+      "relief": 0.7,
+      "wear": 0.6
+    }
+  },
+  "license": "Original procedural finishes by the project authors, MIT"
+}

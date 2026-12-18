@@ -1,8 +1,8 @@
 # Clerestory
 
-[![The rose window and illuminated manuscript](../../docs/clerestory.jpg)](https://genius-cat-a829.yeet.page/clerestory-386063043b4e/index.html)
+[![The rose window and illuminated manuscript](../../docs/clerestory.jpg)](https://warm-sun-b5f8.yeet.page/clerestory-73ba5aa9/index.html)
 
-[Watch the film](https://genius-cat-a829.yeet.page/clerestory-386063043b4e/index.html) · [Opening](https://genius-cat-a829.yeet.page/clerestory-386063043b4e/index.html?tick=0) · [At the manuscript](https://genius-cat-a829.yeet.page/clerestory-386063043b4e/index.html?tick=480&quality=review&profile=1) · [HDR pipeline](../../docs/hdr.md)
+[Watch the film](https://warm-sun-b5f8.yeet.page/clerestory-73ba5aa9/index.html) · [Opening](https://warm-sun-b5f8.yeet.page/clerestory-73ba5aa9/index.html?tick=0) · [At the manuscript](https://warm-sun-b5f8.yeet.page/clerestory-73ba5aa9/index.html?tick=480&quality=review&profile=1) · [HDR pipeline](../../docs/hdr.md)
 
 Take a 16-second camera trip down a vaulted library aisle. As the camera approaches the open manuscript, a two-stop exposure change reveals the colors in the rose window. The camera and exposure return to their starting positions at tick 960. There are no controls or external assets.
 

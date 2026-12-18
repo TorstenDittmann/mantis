@@ -66,20 +66,23 @@ internal sealed partial class Conservatory
 
     // Flatten each multicolour Sculta assembly once. The cast and turned pieces
     // share a finish, with the individual enamels baked into the vertex colours.
-    private static Mesh Fitting(string name, float metal, float roughness, Vector3 emission = default)
+    // A build that ran `mantis finishes` adds a seeded 4K detail finish; otherwise the plain factors draw.
+    private static Mesh Fitting(string name, float metal, float roughness, Vector3 emission = default,
+        string? finish = null, float tile = .3f)
     {
         var mesh = Assets.Load(typeof(ProjectGame).Assembly).Mesh(name);
-        return new(mesh.Vertices, mesh.Indices) { Material = new(Vector4.One, metal, roughness, emission) };
+        var plain = new Mesh(mesh.Vertices, mesh.Indices) { Material = new(Vector4.One, metal, roughness, emission) };
+        return finish == null ? plain : Finishes.Apply(plain, Finishes.Find(typeof(ProjectGame).Assembly, finish), tile);
     }
 
-    private readonly Mesh _core = Fitting("helios", .21f, .19f, new(.71f, .23f, .028f));
-    private readonly Mesh _armillary = Fitting("zodiac", .65f, .25f);
-    private readonly Shapes _hibiscus = new(Fitting("hibiscus", 0, .78f));
-    private readonly Shapes _lotus = new(Fitting("lotus", 0, .68f));
-    private readonly Shapes _urns = new(Fitting("urn", .33f, .39f));
-    private readonly Shapes _tiles = new(Fitting("rosette", .18f, .34f));
-    private readonly Shapes _lamps = new(Fitting("firefly", .58f, .26f));
-    private readonly Shapes _frets = new(Fitting("fret", .44f, .34f));
+    private readonly Mesh _core = Fitting("helios", .21f, .19f, new(.71f, .23f, .028f), "glaze", 1f);
+    private readonly Mesh _armillary = Fitting("zodiac", .65f, .25f, finish: "brass", tile: 1.1f);
+    private readonly Shapes _hibiscus = new(Fitting("hibiscus", 0, .78f, finish: "leaf", tile: .12f));
+    private readonly Shapes _lotus = new(Fitting("lotus", 0, .68f, finish: "leaf", tile: .08f));
+    private readonly Shapes _urns = new(Fitting("urn", .33f, .39f, finish: "glaze", tile: .3f));
+    private readonly Shapes _tiles = new(Fitting("rosette", .18f, .34f, finish: "stone", tile: .8f));
+    private readonly Shapes _lamps = new(Fitting("firefly", .58f, .26f, finish: "cast", tile: .2f));
+    private readonly Shapes _frets = new(Fitting("fret", .44f, .34f, finish: "cast", tile: .25f));
 
     // Long bright windows above a dark green reflecting pool.
     private static EnvironmentMap Skylight()
@@ -110,7 +113,7 @@ internal sealed partial class Conservatory
             LocalLight.Point(Center, new(2.68f, 1.35f, .21f), 2.75f),
             LocalLight.Point(new(1.6f, 4.7f, -3.5f), new(6.3f, 4.3f, 2.5f), 6.8f)
         ];
-        _static.Add(new(Fitting("solarium", .56f, .32f),
+        _static.Add(new(Fitting("solarium", .56f, .32f, finish: "brass", tile: 1.4f),
             [new(CreateTranslation(0, 0, Center.Z), Vector4.One)]));
         _glows.Add((Center, 4.5f));
         foreach (var fittings in new[] { _lamps, _urns, _tiles, _frets, _hibiscus, _lotus })

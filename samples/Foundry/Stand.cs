@@ -1,3 +1,4 @@
+using static MantisProject.Finishing;
 using System.Numerics;
 using Mantis.Game;
 using Mantis.Rendering;
@@ -18,7 +19,7 @@ internal sealed partial class Studio
         _scene.Add(back, CreateScale(46, 35, .1f) * CreateTranslation(0, 0, -1.53f), Vector4.One);
         // The pressure gauges face each other on the edges of the cabinet.
         var rail = CreateTranslation(0, 0, -1);
-        Install(assets.Scene("regulator"), [rail, CreateRotationZ(PI) * rail]);
+        Install(Dress(assets.Scene("regulator"), "brushed", .3f), [rail, CreateRotationZ(PI) * rail]);
 
         // Project socket centers onto the same rays as the samples, one unit behind them.
         float setback = (Eye.Z + 1) / Eye.Z;
@@ -38,7 +39,7 @@ internal sealed partial class Studio
                 arc.Add(new(mark, Vector4.One));
             }
         }
-        Install(assets.Scene("socket"), sockets);
+        Install(Dress(assets.Scene("socket"), "cast", .3f), sockets);
         Marks(lit, new(new(.94f, .56f, .132f, 1), .28f, .54f, new(1, .48f, .095f)));
         Marks(unlit, new(new(.079f, .115f, .134f, 1), .51f, .44f, new(.019f, .024f, .032f)));
 

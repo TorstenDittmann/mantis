@@ -1,10 +1,10 @@
 # Knot and gathered folds at the neck. Two tails start behind the left shoulder.
 units("mm")
-Cloth = revolve([(86,-57),(112,-32),(122,6),(108,33)],segs=12)
+Cloth = revolve([(86,-57),(112,-32),(122,6),(108,33)],segs=36)
   | scale(1,0.92,1) | rot(5,8,0) | color(0.78,0.15,0.065)
-Edge = revolve([(114,-8),(123,3),(111,24)],segs=12)
+Edge = revolve([(114,-8),(123,3),(111,24)],segs=36)
   | rot(-8,-6,0) | move(0,0,16) | color(0.99,0.34,0.12)
-Hem = revolve([(93,-27),(111,-22),(122,2)],segs=12)
+Hem = revolve([(93,-27),(111,-22),(122,2)],segs=36)
   | rot(-14,11,0) | move(0,0,-26) | color(0.61,0.1,0.06)
 Knot = box(105,89,98) | bevel(all,26) | rot(14,16,8) | move(-92,-81,18)
   | color(0.95,0.26,0.09)

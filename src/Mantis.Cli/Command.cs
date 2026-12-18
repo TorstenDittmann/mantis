@@ -19,6 +19,7 @@ public static class Command
           mantis doctor [--project DIR] [--json]
           mantis new DIR [--title NAME]
           mantis prepare --project DIR [--target universal|web|desktop] [--check]
+          mantis finishes --project DIR [--target desktop|web] [--size N] [--check]
           mantis check --project DIR
           mantis audit --project DIR [--from TRACE | --seed N] [--tick N] [--view 2d|3d]
                        [--width N] [--height N] [--no-build]
@@ -45,7 +46,7 @@ public static class Command
           mantis benchmark locked-gate|breach|tiles [--frames N] [--scale 1..8] [--view 2d|3d]
           mantis review BEFORE.json AFTER.json --out DIR [--tick N] [--view 2d|3d] [--web DIR]
                         [--before-pick FILE --after-pick FILE] [--project DIR]
-          mantis export web --out DIR
+          mantis export web --out DIR [--aot]
           mantis export desktop --project DIR --out DIR
           mantis mcp [--project DIR]
 
@@ -72,6 +73,8 @@ public static class Command
                            --map writes every pixel for review --before-pick and --after-pick.
         bookmark           List, save or delete named cameras in the project's cameras.json.
         --bookmark NAME    Use a saved camera with pick, audit or capture.
+        finishes           Bake Art/finishes.json detail maps: 4K BC for desktop, 1K BC+ASTC for web.
+                           Play, capture and export run it automatically when stale.
         prepare            Pack assets for universal (default), web or desktop. --check returns 1 for stale outputs.
         --expect-complete  Fail if the exit is not reached.
         --json             Print state and the 16 most recent events as JSON.
