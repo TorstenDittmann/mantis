@@ -22,6 +22,11 @@ internal sealed partial class WebRenderer
     private readonly Slots<Vector2[]> _uv1 = new();
     private readonly Slots<ImageKey> _images = new();
     private readonly Slots<SamplerKey> _samplers = new();
+    private readonly Slots<RenderTexture> _feeds = new();
+    // Per view: lighting with the view's eye (32 floats), camera (16), clear color, tint,
+    // lens, then the render texture slot, width and height. Matches renderView in webgl.js.
+    private const int ViewStride = 64;
+    private readonly float[] _views = new float[CameraView.Limit * ViewStride];
     private readonly List<bool> _mipped = [];
     private readonly LocalLightBuffer _localLights = new();
     private int[] _draws = [];
@@ -83,6 +88,7 @@ internal sealed partial class WebRenderer
 
         // Reserve all survivors before recycling slots. A new batch early in the draw
         // order must never overwrite data still needed by a later draw.
+        foreach (var view in scene.Views) _feeds.Keep(view.Target);
         foreach (var batch in scene.Batches)
         {
             var (mesh, instances) = batch;
@@ -95,7 +101,8 @@ internal sealed partial class WebRenderer
             for (int i = 0; i < 5; i++)
                 if (textures[i] is { } map)
                 {
-                    _images.Keep(new(map.Image, i is 0 or 4));
+                    if (map.Image.Feed is { } feed) _feeds.Keep(feed);
+                    else _images.Keep(new(map.Image, i is 0 or 4));
                     _samplers.Keep(new(map.WrapS, map.WrapT, map.MinFilter, map.MagFilter));
                 }
         }
@@ -105,6 +112,15 @@ internal sealed partial class WebRenderer
         _uv1.Recycle();
         _images.Recycle();
         _samplers.Recycle();
+        _feeds.Recycle();
+        // Release first. A replacement may take a slot ID that was retired this frame.
+        var feeds = _feeds.Retired;
+        if (!feeds.IsEmpty)
+        {
+            fixed (int* ids = feeds)
+                RetireRenderTextures((int)ids, feeds.Length);
+        }
+        PackViews(scene);
 
         foreach (var batch in scene.Batches)
         {
@@ -220,6 +236,7 @@ internal sealed partial class WebRenderer
         var clear = scene.ClearColor;
         var lighting = scene.Lighting.GetValueOrDefault();
         var tint = scene.PostTint ?? Vector3.One;
+        var lens = (scene.Lens ?? new()).Uniforms;
         float exposure = scene.HdrExposure is { } stops ? MathF.Pow(2, stops) : 0;
         fixed (int* draws = _draws)
         fixed (PbrUniforms* pbr = materials)
@@ -228,11 +245,14 @@ internal sealed partial class WebRenderer
         fixed (Vector4* parameters = _surfaceParameters)
         fixed (float* local = _localLights.Data)
         fixed (int* tiles = _localLights.Tiles)
+        fixed (float* views = _views)
             Submit((int)&vp, (int)&clear, (int)draws, count, scene.Lighting.HasValue ? (int)&lighting : 0,
                 plan.PackedStages, plan.Has(FrameStage.PostProcess) ? (int)&tint : 0, (int)pbr, exposure,
                 scene.LocalLights.Length == 0 && environment is null ? 0 : (int)local,
-                (int)tiles, _localLights.ShadowFaces, (int)bindings, (int)programs, surfaces == null ? 0 : (int)parameters);
+                (int)tiles, _localLights.ShadowFaces, (int)bindings, (int)programs, surfaces == null ? 0 : (int)parameters,
+                (int)&lens, (int)views, scene.Views.Count);
 
+        _feeds.EndFrame();
         _vertices.EndFrame();
         _indices.EndFrame();
         _instances.EndFrame();
@@ -260,6 +280,15 @@ internal sealed partial class WebRenderer
             }
             bool srgb = i is 0 or 4, mip = map.MinFilter >= 9984;
             var image = map.Image;
+            if (_samplers.NeedsUpload(new(map.WrapS, map.WrapT, map.MinFilter, map.MagFilter), out int filter))
+                SetMaterialSampler(filter, map.WrapS, map.WrapT, map.MinFilter, map.MagFilter);
+            if (image.Feed is { } feed)
+            {
+                // Negative IDs below -1 name render textures. They have one level and no upload.
+                _mapBindings[offset] = -2 - Feed(feed);
+                _mapBindings[offset + 1] = filter;
+                continue;
+            }
             if (_images.NeedsUpload(new(image, srgb), out int id))
             {
                 fixed (byte* pixels = image.Pixels)
@@ -272,10 +301,37 @@ internal sealed partial class WebRenderer
                 AddMips(id);
                 _mipped[id] = true;
             }
-            if (_samplers.NeedsUpload(new(map.WrapS, map.WrapT, map.MinFilter, map.MagFilter), out int sampler))
-                SetMaterialSampler(sampler, map.WrapS, map.WrapT, map.MinFilter, map.MagFilter);
             _mapBindings[offset] = id;
-            _mapBindings[offset + 1] = sampler;
+            _mapBindings[offset + 1] = filter;
+        }
+    }
+
+    private int Feed(RenderTexture texture)
+    {
+        if (_feeds.NeedsUpload(texture, out int id)) SetRenderTexture(id, texture.Width, texture.Height);
+        return id;
+    }
+
+    private void PackViews(Scene scene)
+    {
+        var lighting = scene.Lighting.GetValueOrDefault();
+        for (int i = 0; i < scene.Views.Count; i++)
+        {
+            var view = scene.Views[i];
+            var data = _views.AsSpan(i * ViewStride, ViewStride);
+            var light = view.LightingFor(lighting);
+            MemoryMarshal.Write(MemoryMarshal.AsBytes(data[..32]), in light);
+            var camera = view.ViewProjection;
+            MemoryMarshal.Write(MemoryMarshal.AsBytes(data[32..48]), in camera);
+            var clear = view.ClearColor ?? scene.ClearColor;
+            var tint = new Vector4(view.Tint ?? Vector3.One, 0);
+            var lens = (view.Lens ?? new()).Uniforms;
+            MemoryMarshal.Write(MemoryMarshal.AsBytes(data[48..52]), in clear);
+            MemoryMarshal.Write(MemoryMarshal.AsBytes(data[52..56]), in tint);
+            MemoryMarshal.Write(MemoryMarshal.AsBytes(data[56..60]), in lens);
+            data[60] = Feed(view.Target);
+            data[61] = view.Target.Width;
+            data[62] = view.Target.Height;
         }
     }
 
@@ -362,6 +418,12 @@ internal sealed partial class WebRenderer
     [JSImport("retireSurfaceShader", "renderer")]
     private static partial void RetireSurfaceShader(int id);
 
+    [JSImport("setRenderTexture", "renderer")]
+    private static partial void SetRenderTexture(int id, int width, int height);
+
+    [JSImport("retireRenderTextures", "renderer")]
+    private static partial void RetireRenderTextures(int ids, int count);
+
     [JSImport("retire", "renderer")]
     private static partial void Retire(int vertexIds, int vertexCount, int indexIds, int indexCount,
         int groupIds, int groupCount);
@@ -369,5 +431,5 @@ internal sealed partial class WebRenderer
     [JSImport("submit", "renderer")]
     private static partial void Submit(int viewProjection, int clear, int draws, int count,
         int lighting, int stages, int tint, int materials, float exposure, int local, int tiles, int localShadowFaces,
-        int mapBindings, int surfaces, int surfaceParameters);
+        int mapBindings, int surfaces, int surfaceParameters, int lens, int views, int viewCount);
 }

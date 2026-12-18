@@ -53,7 +53,7 @@ public sealed partial class SdlHost
             long colorBytes = _worldFormat == FloatColor ? 8 : 4;
             long bytesPerPixel = (_color != 0 ? 4 : 0) + (_depth != 0 ? 4 : 0) + (_postColor != 0 ? colorBytes : 0)
                 + (_multisampleColor != 0 ? LitSamples * colorBytes : 0) + (_multisampleDepth != 0 ? LitSamples * 4 : 0);
-            return pixels * bytesPerPixel + (_shadowMap != 0 ? 4L * ShadowSize * ShadowSize : 0)
+            return pixels * bytesPerPixel + ViewBytes + (_shadowMap != 0 ? 4L * ShadowSize * ShadowSize : 0)
                 + (_localAtlas != 0 ? 4L * TileSize * TileSize * LocalLightBuffer.Columns * LocalLightBuffer.Rows : 0);
         }
     }
@@ -175,19 +175,25 @@ public sealed partial class SdlHost
         }
     }
 
-    private void DrawPost(nint commands, Vector3 tint, float exposure)
+    // Matches the post vertex block: tint and exposure, then the lens and linear output flag.
+    private readonly record struct PostUniforms(Vector4 Grade, Vector4 Lens);
+
+    private float Exposure(Scene scene) =>
+        _worldFormat == FloatColor && scene.HdrExposure is { } stops ? MathF.Pow(2, stops) : 0;
+
+    private void DrawPost(nint commands, nint source, nint destination, nint pipeline, PostUniforms uniforms)
     {
         ReadOnlySpan<GPUColorTargetInfo> colors = [new()
         {
-            Texture = _color, LoadOp = GPULoadOp.DontCare, StoreOp = GPUStoreOp.Store
+            Texture = destination, LoadOp = GPULoadOp.DontCare, StoreOp = GPUStoreOp.Store
         }];
         var pass = Require(BeginGPURenderPass(commands, colors, 1, nint.Zero));
         try
         {
-            BindGPUGraphicsPipeline(pass, _postPipeline);
-            ReadOnlySpan<GPUTextureSamplerBinding> textures = [new() { Texture = _postColor, Sampler = _sampler }];
+            BindGPUGraphicsPipeline(pass, pipeline);
+            ReadOnlySpan<GPUTextureSamplerBinding> textures = [new() { Texture = source, Sampler = _sampler }];
             BindGPUFragmentSamplers(pass, 0, textures, 1);
-            Push(commands, new Vector4(tint, exposure));
+            Push(commands, uniforms);
             DrawGPUPrimitives(pass, 3, 1, 0, 0);
             DrawCalls++;
             Triangles++;

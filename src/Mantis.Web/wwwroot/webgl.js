@@ -43,19 +43,36 @@ void main() {
     gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
+// Lens: pixel size, scanline and vignette amounts, then 1 for a view texture. A view
+// texture stores linear values in sRGB storage, top row first like an uploaded image.
 const postFragment = `#version 300 es
 precision highp float;
 uniform highp sampler2D sceneColor;
 uniform vec4 postTint;
+uniform vec4 postLens;
 out vec4 pixel;
 void main() {
-    vec4 sampleColor = texelFetch(sceneColor, ivec2(gl_FragCoord.xy), 0);
+    ivec2 size = textureSize(sceneColor, 0);
+    bool view = postLens.w > 0.;
+    ivec2 frag = ivec2(gl_FragCoord.xy);
+    // Count rows from the top, like the SDL pass.
+    ivec2 position = ivec2(frag.x, view ? frag.y : size.y - 1 - frag.y);
+    int block = max(int(postLens.x), 1);
+    ivec2 source = min(position / block * block + block / 2, size - 1);
+    vec4 sampleColor = texelFetch(sceneColor, ivec2(source.x, size.y - 1 - source.y), 0);
     vec3 rgb = sampleColor.rgb * postTint.rgb;
     if (postTint.w > 0.) {
         vec3 x = max(sampleColor.rgb, 0.) * postTint.w;
         vec3 mapped = clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.);
         vec3 c = clamp(mapped * postTint.rgb, 0., 1.);
         rgb = mix(1.055 * pow(c, vec3(1. / 2.4)) - .055, 12.92 * c, lessThanEqual(c, vec3(.0031308)));
+    }
+    if (((position.y / block) & 1) == 1) rgb *= 1. - postLens.y;
+    vec2 offset = (vec2(position) + .5) / vec2(size) - .5;
+    rgb *= 1. - postLens.z * min(2. * dot(offset, offset), 1.);
+    if (view) {
+        vec3 c = clamp(rgb, 0., 1.);
+        rgb = mix(pow((c + .055) / 1.055, vec3(2.4)), c / 12.92, lessThanEqual(c, vec3(.04045)));
     }
     pixel = vec4(rgb, sampleColor.a);
 }`;
@@ -279,7 +296,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     const uv1 = [], images = [], samplers = [];
     const stats = { drawCalls: 0, uploadedBytes: 0, geometryBuffers: 0, geometryBytes: 0,
         atlasBytes: 0, environmentBytes: 0, materialBytes: 0, vertexArrays: 0,
-        targetCount: 0, localShadowFaces: 0, software, hdrStatus: 'off', hdrReason: null, worldFormat: 'rgba8' };
+        targetCount: 0, localShadowFaces: 0, software, hdrStatus: 'off', hdrReason: null, worldFormat: 'rgba8',
+        renderTextures: 0, viewBytes: 0 };
     if (meter) {
         stats.instrument = meter.instrument;
         canvas.addEventListener('webglcontextlost', () => meter.discard('context-lost'));
@@ -381,6 +399,51 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         samplers[id] = sampler;
     }
 
+    // Render textures drawn by camera views. Each slot keeps an sRGB image with its
+    // framebuffer and, once a view draws it, world attachments at the texture's size.
+    const feeds = [];
+    function setRenderTexture(id, width, height) {
+        releaseFeed(id);
+        const feed = { width, height, bytes: width * height * 4, world: null, framebuffer: framebuffer() };
+        try {
+            gl.activeTexture(gl.TEXTURE5);
+            feed.image = texture();
+            // One level. A mip filter still samples it as complete.
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 0);
+            gl.texStorage2D(gl.TEXTURE_2D, 1, gl.SRGB8_ALPHA8, width, height);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, feed.image, 0);
+            checkFramebuffer();
+            gl.clearColor(0, 0, 0, 1);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+        } catch (error) {
+            if (feed.image) gl.deleteTexture(feed.image);
+            gl.deleteFramebuffer(feed.framebuffer);
+            throw error;
+        } finally {
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        }
+        feeds[id] = feed;
+        stats.renderTextures++;
+        stats.viewBytes += feed.bytes;
+    }
+
+    function releaseFeed(id) {
+        const feed = feeds[id];
+        if (!feed) return;
+        if (feed.world) release(feed.world);
+        gl.deleteFramebuffer(feed.framebuffer);
+        gl.deleteTexture(feed.image);
+        stats.renderTextures--;
+        stats.viewBytes -= feed.bytes;
+        feeds[id] = null;
+    }
+
+    function retireRenderTextures(ids, count) {
+        const heap = runtime.localHeapViewI32();
+        for (let i = 0; i < count; i++) releaseFeed(heap[(ids >>> 2) + i]);
+    }
+
     function bindMaps(ids, offset, depth) {
         // A missing map uses a complete texture with its own non-mip filter.
         // The presence mask in the material decides which values to sample.
@@ -388,8 +451,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             const image = ids[offset++];
             const sampler = ids[offset++];
             gl.activeTexture(mapUnits[i]);
-            gl.bindTexture(gl.TEXTURE_2D, image < 0 ? atlas : images[image].handle);
-            gl.bindSampler(5 + i, image < 0 ? null : samplers[sampler]);
+            gl.bindTexture(gl.TEXTURE_2D, image === -1 ? atlas : image < -1 ? feeds[-2 - image].image : images[image].handle);
+            gl.bindSampler(5 + i, image === -1 ? null : samplers[sampler]);
         }
         gl.activeTexture(gl.TEXTURE0);
     }
@@ -582,7 +645,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     }
 
     function drawPass(standard, matrix, draws, count, lighting, pass, materials, maps,
-        local = 0, lightMatrix = lighting >>> 2, surfaces = 0, parameters = 0) {
+        local = 0, lightMatrix = lighting >>> 2, surfaces = 0, parameters = 0, exclude = -1) {
         const data = runtime.localHeapViewF32(), ids = runtime.localHeapViewI32();
         const start = draws >>> 2;
         const linear = stats.hdrStatus === 'active' ? 1 : 0;
@@ -597,6 +660,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             // Keep submission order, including mixed transparent draws. Each
             // variant gets the camera and shadow projection once per pass.
             const textured = surface === 9, drawIndex = (i - start) / 5;
+            // A view never samples the texture it is drawing.
+            if (textured && exclude >= 0 && samplesFeed(ids, (maps >>> 2) + drawIndex * 11 + 1, exclude)) continue;
             // Surface shaders replace the lit color program. Shadows use the shared depth program.
             const custom = surface === 10 && lighting && pass !== SHADOW;
             let variant = standard;
@@ -643,27 +708,39 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         }
     }
 
-    function postProcess(tint, width, height, exposure) {
+    function samplesFeed(ids, offset, feed) {
+        for (let j = 0; j < 5; j++)
+            if (ids[offset + 2 * j] === -2 - feed) return true;
+        return false;
+    }
+
+    // Grade the source target into the canvas or a view texture. The lens holds four floats.
+    function postProcess(tint, width, height, exposure, lens, source = world, destination = null) {
         if (!post) {
             post = pipeline(postVertex, postFragment);
             gl.uniform1i(gl.getUniformLocation(post.program, 'sceneColor'), 2);
             post.tint = gl.getUniformLocation(post.program, 'postTint');
+            post.lens = gl.getUniformLocation(post.program, 'postLens');
         }
-        meter?.beginPass('postProcess');
-        if (world.multisample) {
-            gl.bindFramebuffer(gl.READ_FRAMEBUFFER, world.multisample);
-            gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, world.framebuffer);
+        if (source.multisample) {
+            gl.bindFramebuffer(gl.READ_FRAMEBUFFER, source.multisample);
+            gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, source.framebuffer);
             gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
         }
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, destination);
+        gl.viewport(0, 0, width, height);
         gl.bindVertexArray(null);
         gl.disable(gl.DEPTH_TEST);
         gl.disable(gl.BLEND);
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, source.map);
+        gl.activeTexture(gl.TEXTURE0);
         try {
             gl.useProgram(post.program);
             const data = runtime.localHeapViewF32(), offset = tint >>> 2;
             gl.uniform4f(post.tint, data[offset], data[offset + 1], data[offset + 2],
                 stats.hdrStatus === 'active' ? exposure : 0);
+            gl.uniform4f(post.lens, ...lens);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
             stats.drawCalls++;
             meter?.draw(1);
@@ -675,13 +752,63 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
 
     // RenderPlan.PackedStages is ordered low nibble first. Stage IDs are
     // distinct from the per-batch RenderPass bits used inside drawPass.
+    // Draw each camera view's world at its texture size, then grade it into the texture.
+    // WebRenderer packs 64 floats per view: lighting with the view's eye, camera, clear
+    // color, tint, lens, then the render texture slot, width and height.
+    function renderViews(views, viewCount, alpha, draws, count, materials, maps, local, surfaces, parameters, exposure) {
+        lit ??= pipeline(litVertex, litFragment);
+        for (let v = 0; v < viewCount; v++) {
+            const base = views + v * 256, data = runtime.localHeapViewF32(), p = base >>> 2;
+            const id = data[p + 60], width = data[p + 61], height = data[p + 62], feed = feeds[id];
+            const camera = base + 128;
+            gl.bindFramebuffer(gl.FRAMEBUFFER, feed.world.multisample ?? feed.world.framebuffer);
+            gl.viewport(0, 0, width, height);
+            gl.clearColor(data[p + 48], data[p + 49], data[p + 50], data[p + 51]);
+            gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+            drawPass(lit, camera, draws, count, base, COLOR, materials, maps, local, p, surfaces, parameters, id);
+            if (alpha) {
+                gl.depthMask(false);
+                try {
+                    drawPass(lit, camera, draws, count, base, TRANSPARENT, materials, maps, local, p,
+                        surfaces, parameters, id);
+                } finally { gl.depthMask(true); }
+            }
+            postProcess(base + 208, width, height, exposure,
+                [data[p + 56], data[p + 57], data[p + 58], 1], feed.world, feed.framebuffer);
+        }
+    }
+
+    // Allocate world attachments before the frame is recorded. Keep them across frames
+    // until the HDR mode changes or the texture retires.
+    function prepareViews(views, viewCount) {
+        const hdr = stats.hdrStatus === 'active', data = runtime.localHeapViewF32();
+        for (let v = 0; v < viewCount; v++) {
+            const p = (views >>> 2) + v * 64, feed = feeds[data[p + 60]];
+            if (feed.world && feed.world.hdrRequested !== hdr) {
+                release(feed.world);
+                feed.world = null;
+            }
+            if (!feed.world) {
+                feed.world = offscreen(data[p + 61], data[p + 62], hdr);
+                feed.world.hdrRequested = hdr;
+            }
+        }
+        let count = 0;
+        for (const feed of feeds) if (feed) count += 1 + (feed.world ? feed.world.multisample ? 3 : 2 : 0);
+        stats.targetCount += count;
+    }
+
     function submit(matrix, color, draws, count, lighting, stages, tint, materials, exposure = 0,
-        local = 0, tiles = 0, localShadowFaces = 0, maps = 0, surfaces = 0, parameters = 0) {
+        local = 0, tiles = 0, localShadowFaces = 0, maps = 0, surfaces = 0, parameters = 0,
+        lens = 0, views = 0, viewCount = 0) {
         frame++;
         stats.drawCalls = 0;
         const width = gl.drawingBufferWidth, height = gl.drawingBufferHeight;
         targets(lighting, tint, width, height, exposure > 0, localShadowFaces);
+        prepareViews(views, viewCount);
         const data = runtime.localHeapViewF32(), p = color >>> 2;
+        let alpha = false;
+        for (let s = stages; s; s >>>= 4) alpha ||= (s & 15) === 3;
         meter?.recordFrame(stats, data, matrix, width, height, light, world, localAtlas);
         for (; stages; stages >>>= 4) {
             switch (stages & 15) {
@@ -725,14 +852,21 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                     }
                     finally { gl.depthMask(true); }
                     break;
-                case 4:
-                    postProcess(tint, width, height, exposure);
+                case 4: {
+                    meter?.beginPass('postProcess');
+                    const l = lens >>> 2;
+                    postProcess(tint, width, height, exposure, lens ? [data[l], data[l + 1], data[l + 2], 0] : [1, 0, 0, 0]);
                     break;
+                }
                 case 5: // HUD with a fresh depth buffer
                     basic ??= pipeline(vertex, fragment);
                     meter?.beginPass('overlay');
                     gl.clear(gl.DEPTH_BUFFER_BIT);
                     drawPass(basic, matrix, draws, count, 0, OVERLAY, 0, 0);
+                    break;
+                case 6: // Views, after the shared shadow maps and before the world samples them
+                    meter?.beginPass('views');
+                    renderViews(views, viewCount, alpha, draws, count, materials, maps, local, surfaces, parameters, exposure);
                     break;
                 default:
                     throw new Error('Unknown render stage.');
@@ -743,6 +877,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     runtime.setModuleImports('renderer', {
         setTexture, setEnvironment, setVertices, setIndices, setInstances, retire, submit,
         setUv1, setMaterialTexture, setMaterialSampler, addMips, retireMaps, setSurfaceShader, retireSurfaceShader,
+        setRenderTexture, retireRenderTextures,
         beginSubmission: () => meter?.beginSubmission(stats.uploadedBytes)
     });
     return stats;
@@ -834,7 +969,8 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
             targetBytes += width * height * ((colorBytes + 4) * world.samples + (world.multisample ? colorBytes : 0));
         }
         data.textures = { atlasBytes: stats.atlasBytes, environmentBytes: stats.environmentBytes ?? 0,
-            materialBytes: stats.materialBytes ?? 0, targetBytes, targetCount: stats.targetCount };
+            materialBytes: stats.materialBytes ?? 0, targetBytes, targetCount: stats.targetCount,
+            renderTextures: stats.renderTextures ?? 0, renderTextureBytes: stats.viewBytes ?? 0 };
     }
 
     function beginPass(name, shadowSize) {
@@ -887,7 +1023,7 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
                 frame: ++serial, tick, quality: { preset, shadowSize: 0, samples }, driver,
                 simulationMs, sceneMs: null, submissionMs: null,
                 targetCount: 0, stages: [], drawCalls: 0, triangles: 0,
-                passes: { shadow: null, color: null, transparent: null, postProcess: null, overlay: null },
+                passes: { shadow: null, views: null, color: null, transparent: null, postProcess: null, overlay: null },
                 gpuStatus: ext ? 'pending' : 'unavailable'
             };
             simulationMs = 0;

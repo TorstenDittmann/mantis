@@ -55,6 +55,8 @@ public sealed class Atlas(int width, int height, byte[] pixels)
     public int Width { get; } = width;
     public int Height { get; } = height;
     public byte[] Pixels { get; } = pixels;
+    /// <summary>The render texture this image stands for. Hosts bind its GPU image instead of these pixels.</summary>
+    public RenderTexture? Feed { get; internal init; }
     public static Atlas White { get; } = new(1, 1, [255, 255, 255, 255]);
 }
 
@@ -104,6 +106,13 @@ public sealed class Scene
     }
     /// <summary>Optional full-screen RGB multiplier in [0,1]. Applied to the world before the HUD.</summary>
     public Vector3? PostTint { get; set; }
+    /// <summary>Optional full-screen effect such as pixelation. Applied after the tint, before the HUD.</summary>
+    public Lens? Lens { get; set; }
+    /// <summary>
+    /// Secondary cameras drawn before the main camera, at most <see cref="CameraView.Limit"/>.
+    /// They require Scene.Lighting. Each target may appear once per frame.
+    /// </summary>
+    public List<CameraView> Views { get; } = [];
     /// <summary>Opt into a linear HDR world with exposure in stops [-12,12]. Null disables HDR, zero enables it.</summary>
     public float? HdrExposure { get; set; }
     public Vector4 ClearColor { get; set; } = new(.045f, .065f, .13f, 1);

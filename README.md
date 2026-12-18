@@ -78,7 +78,7 @@ The run finishes at tick 1920. Try the [replay walkthrough](docs/replay.md) to f
 | Work on | Guides |
 | --- | --- |
 | Simulation | [Physics](docs/physics.md) · [Voxel worlds](docs/voxels.md) · [Command recordings](docs/commands.md) · [Networking](docs/network.md) |
-| Presentation | [Assets](docs/assets.md) · [Animation](docs/animation.md) · [Rendering](docs/render-graph.md) · [Audio](docs/audio.md) · [UI](docs/ui.md) |
+| Presentation | [Assets](docs/assets.md) · [Animation](docs/animation.md) · [Rendering](docs/render-graph.md) · [Camera views](docs/camera-views.md) · [Audio](docs/audio.md) · [UI](docs/ui.md) |
 | Performance | [CPU geometry audits](docs/geometry-audit.md) · [Frame profiling](docs/render-profiling.md) · [World budgets](docs/world-budgets.md) |
 | Developer beta | [Compatibility and rollback](docs/beta-compatibility.md) · [Report a problem](docs/beta-feedback.md) · [Release process](docs/releases.md) |
 | Contributing | [Agent instructions](AGENTS.md) · [Maintainer guide](docs/maintainers.md) · [Tests](docs/testing.md) · [Current handoff](docs/progress.md) |

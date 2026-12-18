@@ -69,8 +69,9 @@ public sealed class RenderGraphTests
         Reject(new RenderNode(Stage.Opaque, Resource.Geometry, Resource.Atlas));
         Reject(new RenderNode((Stage)0, External, Resource.OpaqueColor));
         Reject(new RenderNode((Stage)99, External, Resource.OpaqueColor));
-        Reject(new RenderNode(Stage.Opaque, (Resource)256, Resource.OpaqueColor));
-        Reject(new RenderNode(Stage.Opaque, External, (Resource)256));
+        Reject(new RenderNode(Stage.Opaque, (Resource)512, Resource.OpaqueColor));
+        Reject(new RenderNode(Stage.Opaque, External, (Resource)512));
+        Reject(new RenderNode((Stage)7, External, Resource.OpaqueColor));
     }
 
     private static Batch MakeBatch(RenderPass passes) =>

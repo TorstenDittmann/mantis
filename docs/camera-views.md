@@ -1,0 +1,60 @@
+# Camera views and lenses
+
+A scene can draw extra cameras into textures before the main camera. Use them for a CCTV feed on an in-room monitor, a mirror, a scope or a picture-in-picture view. A full-screen `Lens` adds pixelation, scanlines and a vignette to the main camera or to any view. SDL GPU and WebGL 2 render both features the same way.
+
+## Show a camera on a monitor
+
+```csharp
+using System.Numerics;
+using Mantis.Rendering;
+
+var feed = new RenderTexture(256, 144);           // Create once and keep it.
+var monitor = new Mesh(screenVertices, screenIndices)
+{
+    Material = new PbrMaterial(new(0, 0, 0, 1), 0, 1, Vector3.One), // Black base, full emission.
+    Maps = new SurfaceMaps(Emissive: new TextureMap(feed.Image)),
+    Uv1 = screenUv1
+};
+
+// In Draw:
+scene.Lighting = lighting;                         // Views need a lit scene.
+scene.Add(monitor, monitorModel, Vector4.One);
+scene.Views.Add(CameraView.Look(feed, new CameraPose(cctvEye, cctvTarget, .9f))
+    with { Lens = new Lens(PixelSize: 3, Scanlines: .3f, Vignette: .4f) });
+```
+
+`RenderTexture.Image` is an `Atlas` that stands for the GPU image. Pass it to any `TextureMap`, normally the `Emissive` or `BaseColor` slot. Those slots decode sRGB, which matches the stored display colors. The usual sampler settings apply. A mip filter samples the single level. CPU tools and headless runs see opaque black pixels of the right size.
+
+## How a view draws
+
+- A `CameraView` draws the scene's own batches, lighting, local lights, environment and shadow maps with its own camera. The shadow maps are rendered once per frame and shared.
+- `Eye` sets the position used for specular light and haze. `CameraView.Look` fills it from a `CameraPose` and matches the target's aspect ratio. With the primary constructor, pass any `ViewProjection` and its eye.
+- Views skip HUD overlays. A view also skips every draw whose maps sample its own target, so a camera that sees its own monitor shows the clear color there.
+- `ClearColor` defaults to the scene's. `Tint` is the view's own RGB multiplier. The scene's `PostTint` and `Lens` apply only to the main camera. HDR exposure applies to the world and to every view.
+- A view sees what the scene submits. If you cull batches against the main camera, include the batches the view needs too.
+- A texture keeps its last image while no view draws it. Draw an expensive camera every few frames by adding its view only on those frames. A texture that a material samples before any view has drawn it is black.
+- Each target may appear once per frame. A scene accepts up to `CameraView.Limit` (8) views. Every view redraws the world at the texture's size, so keep feeds small. `RenderTexture.MaxSize` is 2048.
+
+The [render graph](render-graph.md) schedules a `Views` stage after `Shadow` and before `Opaque`. It writes `ViewColor`, which the world then reads.
+
+## Apply a lens
+
+```csharp
+scene.Lens = new Lens(PixelSize: 6);                       // Chunky pixels on the main camera.
+scene.Views.Add(view with { Lens = new Lens(4, .5f, .3f) }); // CCTV look on one view.
+```
+
+| Field | Range | Effect |
+| --- | --- | --- |
+| `PixelSize` | 0 to 64 | Shows one source pixel per square block, counted from the top left. 0 and 1 disable it. |
+| `Scanlines` | 0 to 1 | Darkens every other row of blocks by this fraction. |
+| `Vignette` | 0 to 1 | Darkens toward the corners. The corners lose this fraction. |
+
+The lens runs in the post-processing pass after HDR tone mapping and the tint, in display space. Setting `scene.Lens` enables that pass even without a tint or HDR. The HUD is drawn afterwards and keeps its pixels.
+
+## Diagnose and verify
+
+- SDL reports `SdlHost.RenderTextures`, includes view attachments in `TargetCount` and `TargetBytes`, and times the stage in `LastTimings.ViewsMs` and `PassStats(FrameStage.Views)`.
+- WebGL reports `mantisProfile.passes.views` and `mantisProfile.textures.renderTextures` with `?profile=1`.
+
+`CameraViewTests` covers planning, validation and allocation-free planning. On Linux, `python3 -B tests/views-smoke.py` builds a fixture for both backends. It checks a 64x64 monitor pixel by pixel at review and multisampled cinematic quality: orientation, view and main lenses, a kept image, the self-view skip, release and reallocation, and HDR grading. It requires the same tools as the other [render probes](render-graph.md#diagnose-and-verify).
