@@ -65,6 +65,8 @@ For [agent-authored Sculta models](sculta.md), set `MANTIS_SCULTA` on the projec
 
 For [surface shaders](surface-shaders.md), the project server needs glslang and SPIRV-Cross on `PATH`, or `MANTIS_GLSLANG` and `MANTIS_SPIRV_CROSS` set before launch. Edit the `.glsl` file in `Art/`, call `prepare` and read `surfacesCompiled`. A compile error names `Art/file.glsl:LINE` and keeps the last good assets. Then call `check` and read `shaderMaterials["3d"]` before comparing the same tick with `run`. An unchanged recipe needs neither compiler.
 
+MCP does not watch files. When a person is playing with `mantis play --watch`, an agent can edit `Art/` instead of calling `prepare`. Read the [hot reload](hot-reload.md) JSON lines for `reloaded` or `rejected` and the error line. Add `--reload-captures DIR` to see the first frame after each outcome without the window.
+
 For [prepared static meshes](mesh-details.md), read `meshesBaked` to see which IDs triggered conversion. In the next `check`, compare each mesh's `Levels` and `CollisionTriangles` with the expected budgets. Protected edges can limit reductions. Use `audit` at the same tick and camera to confirm the actual camera triangle count. Verify a gameplay ray on either side of each detail switch.
 
 For a failed project build, read the compiler code, file and position from `content[0].text` on the error result. Use the last successful run ID with `inspect` while repairing the source. Call `run` again without `noBuild` and use `compare` to locate the first changed tick. See the [edit and retry test](../tests/agent-iteration-smoke.py) for a complete stdio exchange.

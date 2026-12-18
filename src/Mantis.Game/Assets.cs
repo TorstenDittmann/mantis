@@ -95,6 +95,34 @@ public sealed partial class Assets
     });
 
     /// <summary>
+    /// Load manifest.json and the files it names from a directory, such as a project's Assets
+    /// folder while it is being edited. Throws <see cref="InvalidDataException"/> naming the asset.
+    /// </summary>
+    public static Assets LoadDirectory(string directory)
+    {
+        string root = Path.GetFullPath(directory);
+        Stream? Open(string path)
+        {
+            string file = Path.Combine(root, path);
+            return File.Exists(file) ? File.OpenRead(file) : null;
+        }
+        using var manifest = Open("manifest.json") ?? throw new InvalidDataException($"Missing manifest.json in '{root}'.");
+        return Load(manifest, Open);
+    }
+
+    /// <summary>
+    /// Make <see cref="Load(Assembly)"/> return these assets for the assembly from now on. Hot reload
+    /// installs a new version, rebuilds the game and reinstalls the previous version if that fails.
+    /// Objects the game cached from the earlier version keep their old data.
+    /// </summary>
+    public static void Replace(Assembly assembly, Assets assets)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+        ArgumentNullException.ThrowIfNull(assets);
+        Cache.AddOrUpdate(assembly, assets);
+    }
+
+    /// <summary>
     /// The caller owns the manifest. The loader disposes streams returned by open,
     /// which receives paths relative to the manifest's directory.
     /// </summary>

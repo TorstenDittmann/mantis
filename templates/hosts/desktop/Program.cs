@@ -70,6 +70,9 @@ try
     // Game code can log during construction, simulation or rendering. Reserve stdout for the receipt.
     var output = Console.Out;
     Console.SetOut(Console.Error);
+    // The CLI's watch mode prepares edited assets and names them in this file. See docs/hot-reload.md.
+    string? reloadSignal = mode == "play" ? Take("--reload") : null;
+    string? reloadCaptures = reloadSignal != null ? Take("--reload-captures") : null;
     Mantis.Game.Game game = new ProjectGame();
     bool commands = mode == "play" && !game.Cinematic && game is CommandGame;
     string? bind = commands ? Take("--bind") : null, swap = commands ? Take("--swap") : null;
@@ -77,12 +80,14 @@ try
         throw new ArgumentException($"Unsupported option '{options.First().Key}' for {mode}.");
 
     if (game.Cinematic) is3D = true;
+    string? profiles = null;
     if (mode == "play" && !game.Cinematic && from == null && tick < 0 && game is IProfileGame player)
     {
         string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
             Environment.SpecialFolderOption.Create);
         if (string.IsNullOrEmpty(local)) throw new IOException("No local profile directory is available.");
-        player.Profile.OpenFiles(Path.Combine(local, "Mantis", "Profiles"));
+        profiles = Path.Combine(local, "Mantis", "Profiles");
+        player.Profile.OpenFiles(profiles);
     }
     GameSession session;
     string? runId = null;
@@ -93,6 +98,7 @@ try
             throw new ArgumentException($"Trace ends at tick {session.LastTick}.");
     }
     else session = new GameSession(game, seed);
+    if (reloadSignal != null) session.KeepInputHistory();
 
     if (tick < 0) tick = mode == "capture" && from != null ? session.LastTick : 0;
     if (session.Seek(tick) != tick)
@@ -193,6 +199,8 @@ try
             (slot, mix) => sound.Update(slot, mix.Left, mix.Right, mix.Pitch), sound.Stop);
         var pending = new Queue<GameInput>();
         var clock = new FixedClock(ProjectGame.TicksPerSecond);
+        var reloader = reloadSignal == null ? null : new Reloader(reloadSignal, reloadCaptures, profiles, session, host, output,
+            () => (is3D, (float)host.Width / host.Height, yaw), fresh => game = fresh, game.Title);
         var timer = Stopwatch.StartNew();
         var previous = timer.Elapsed;
         bool Editing() => !follow && game is CommandGame { WantsTextInput: true, IsComplete: false };
@@ -279,7 +287,8 @@ try
             held |= game.IsComplete && !(game.Cinematic && from == null)
                 || follow && from != null && game.Tick >= session.LastTick;
             if (held) sound.HoldLoops();
-            DrawBlended(held ? 1 : clock.Blend);
+            if (reloader?.Poll(timer.Elapsed) is { } outcome) reloader.Present(outcome, held ? 1 : clock.Blend);
+            else DrawBlended(held ? 1 : clock.Blend);
         }
     }
 
