@@ -13,7 +13,7 @@ Build a small photorealistic European courtyard first. Start with one doorway, a
 3. Record the same route in daylight, at sunset and in rain. Check the wet stone at grazing angles, rain under cover, lamp reflections and distant edges in motion. Retain a dry reference for the same camera and tick.
 4. Aim first for native 1080p at 60 FPS on the agreed mid-range GPU, with p95 frame time at or below 16.67 ms. Pin quality and render scale, report cold stalls separately and publish the actual measurements. This intermediate target precedes the broader Standard target.
 
-The [Threshold film](../../samples/Threshold) demonstrates the first doorway and a repeatable path through its arch. [Fog and light shafts](../atmosphere.md) are available for step 2 and are verified at a [test doorway](../../tests/atmosphere-smoke.py). The playable square, weather changes and hardware measurements remain open.
+The [Threshold film](../../samples/Threshold) demonstrates the first doorway and a repeatable path through its arch. [Fog and light shafts](../atmosphere.md) are available for step 2 and are verified at a [test doorway](../../tests/atmosphere-smoke.py). [Rain, snow and wet surfaces](../weather.md) are available for step 3 and are verified in a [test yard](../../tests/weather-smoke.py). The playable square, the recorded rain route and hardware measurements remain open.
 
 ## Showcase checklist
 
