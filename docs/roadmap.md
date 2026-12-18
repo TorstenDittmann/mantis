@@ -28,8 +28,8 @@ The first six checklists (01–06) define the release criteria. The next five (0
 | [Environments and visual effects](roadmap/09-environments.md) | 2 | 10 | `ENV-01` |
 | [Characters, physics and gameplay systems](roadmap/10-characters.md) | 0 | 19 | `ANIM-01` |
 | [Playable 3D showcases](roadmap/11-showcases.md) | 0 | 7 | `SHOW-01` |
-| **High-end 3D** | **21** | **54** | |
-| **Total** | **69** | **59** | |
+| **High-end 3D** | **22** | **53** | |
+| **Total** | **70** | **58** | |
 
 <!-- progress:end -->
 
