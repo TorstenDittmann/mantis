@@ -76,6 +76,76 @@ public sealed class LoopingAudioTests
     }
 
     [Fact]
+    public void LoopsStartAtTheirOffsetAndKeepItAcrossRestarts()
+    {
+        // Two cycles of 1.5 seconds wrap to 0.5 seconds of a one-second clip.
+        var music = new SoundClip(new float[SoundClip.SampleRate]);
+        var game = new Layers(music, 2.5f);
+        var starts = new List<(int Slot, bool Loop, int Offset)>();
+        bool dropped = false;
+        var player = new AudioPlayer((slot, samples, loop, mix, offset) =>
+        {
+            if (dropped) return false;
+            starts.Add((slot, loop, offset));
+            return true;
+        }, (slot, mix) => !dropped, slot => { });
+
+        game.Step();
+        player.Advance(game);
+        game.Step();
+        player.Advance(game);
+        dropped = true;
+        game.Step();
+        player.Advance(game);
+        dropped = false;
+        game.Step();
+        player.Advance(game);
+
+        int half = SoundClip.SampleRate / 2;
+        Assert.Equal([(16, true, half), (0, false, half), (16, true, half), (0, false, half)],
+            starts.Where(start => start.Slot == 16 || start.Slot == 0).Take(4));
+        Assert.Equal(1f, music.Duration);
+    }
+
+    [Fact]
+    public void OneShotsPastTheirEndStaySilentAndOffsetsAreValidated()
+    {
+        var clip = new SoundClip(new float[240]);
+        Assert.Equal(120, AudioMixer.StartSample(new(clip) { StartOffset = .005f }, false));
+        Assert.Null(AudioMixer.StartSample(new(clip) { StartOffset = .01f }, false));
+        Assert.Equal(0, AudioMixer.StartSample(new(clip) { StartOffset = .01f }, true));
+        Assert.Equal(0, AudioMixer.StartSample(new(clip), false));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartSample(new(clip) { StartOffset = -1 }, true));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioMixer.StartSample(new(clip) { StartOffset = float.NaN }, false));
+    }
+
+    [Fact]
+    public void HostsWithoutOffsetsStartAtTheTop()
+    {
+        var game = new Layers(new SoundClip(new float[SoundClip.SampleRate]), .5f);
+        int starts = 0;
+        var player = new AudioPlayer((slot, samples, loop, mix) => { starts++; return true; }, (_, _) => true, _ => { });
+        game.Step();
+        player.Advance(game);
+        Assert.Equal(2, starts);
+    }
+
+    [Fact]
+    public void TheNativeMixerReadsFromTheStartOffset()
+    {
+        var voices = new SdlAudio.Voice[1];
+        voices[0] = new SdlAudio.Voice
+        {
+            Samples = [.1f, .2f, .3f, .4f], Position = 3, Loop = true, Left = 1, Right = 1,
+            TargetLeft = 1, TargetRight = 1, Pitch = 1, TargetPitch = 1
+        };
+        var output = new float[6];
+        SdlAudio.MixInto(voices, output);
+        Assert.Equal([.4f, .4f, .1f, .1f, .2f, .2f], output);
+    }
+
+    [Fact]
     public void OlderHostsKeepOneShotsAndIgnoreLoops()
     {
         var game = new Ward();
@@ -199,6 +269,22 @@ public sealed class LoopingAudioTests
             Log.Add($"stop {slot}");
             _playing.Remove(slot);
         });
+    }
+
+    /// <summary>A music layer that joins at an offset and a sting that plays from the same point.</summary>
+    private sealed class Layers(SoundClip music, float offset) : Game.Game
+    {
+        public override string Title => "Layers";
+        public override bool IsComplete => false;
+        public override JsonObject State => new() { ["tick"] = Tick };
+        public override Replay<GameInput> Replay { get; } = new([]);
+        public override Scene Draw(bool is3D, float aspect, float yaw) => new();
+        protected override void OnReset() { }
+        protected override void OnTick(GameInput input) => Emit(new("sting", "music"));
+        public override SpatialSound? SpatialSoundFor(GameEvent item) =>
+            new SpatialSound(music) { StartOffset = offset % music.Duration };
+        public override void Loops(AudioLoops loops) =>
+            loops.Add("music", new(music, Group: AudioGroup.Music) { StartOffset = offset });
     }
 
     /// <summary>Rain cross-fades to wind over ticks 1 to 4 while a fan winds down.</summary>
