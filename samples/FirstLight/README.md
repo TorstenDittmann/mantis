@@ -18,7 +18,7 @@ mantis export desktop --project samples/FirstLight --out artifacts/first-light
 mantis export web --project samples/FirstLight --out artifacts/first-light-web
 ```
 
-The film plays without input. In a served web export, add `?tick=806` to hold the knight, `?tick=1380` for the falls or `?tick=1860` for the sunrise. The replay ends at tick 2160, but the scene keeps running at the overlook. `mantis export web --aot` compiles the cape and hair solvers ahead of time, which helps slower machines keep 60 ticks per second. It needs the wasm-tools workload.
+The film plays without input. In a served web export, add `?tick=806` to hold the knight, `?tick=1380` for the falls or `?tick=1860` for the sunrise. The replay ends at tick 2160, but the scene keeps running at the overlook. With the wasm-tools workload installed, `mantis export web` compiles the cape and hair solvers ahead of time, which makes seeking and slower machines much faster. Without it the export falls back to the interpreter.
 
 ## CPU checks
 
