@@ -53,6 +53,10 @@ The glow runs inside the post-process stage, on the main camera only. It first t
 
 The chain uses `2 × levels − 1` targets, counted in `TargetCount` and `TargetBytes`. At 1920 × 1080 that is 13 targets and about 11 MB. Both hosts report the level count as `BloomLevels` on SDL and `bloomLevels` in the WebGL profile. If HDR falls back to RGBA8, bloom turns off and reports zero levels. Camera views do not bloom yet.
 
+## Temporal anti-aliasing
+
+[Temporal anti-aliasing](temporal-antialiasing.md) resolves in the world format before bloom and the tone curve. Bright pixels are weighted down while blending, so a lamp edge does not leave a halo of history. Switching between HDR and RGBA8 storage resets the history.
+
 ## Check the actual format
 
 `mantis check --project samples/Clerestory` reports the requested exposure under `hdrExposure["3d"]` and the planned passes under `renderGraph["3d"]`. This works without a graphics device. For the selected device, inspect the desktop capture receipt, [MCP profile](agents.md) under `measurements.lastFrame` or `window.mantisProfile` with `?profile=1`.

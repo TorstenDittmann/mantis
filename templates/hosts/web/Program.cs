@@ -95,7 +95,11 @@ internal static partial class Program
         for (int i = 0; i < ticks; i++)
         {
             _session.Step();
-            if (_session.Game.IsComplete) _session.Seek(0);
+            if (_session.Game.IsComplete)
+            {
+                _session.Seek(0);
+                Renderer.ResetHistory();
+            }
         }
         return _session.Game.Tick;
     }
@@ -107,6 +111,8 @@ internal static partial class Program
     public static int Seek(int tick)
     {
         Text.Clear();
+        // A seek jumps the camera and objects. Start the anti-aliasing history again.
+        Renderer.ResetHistory();
         return _session.Seek(tick);
     }
 

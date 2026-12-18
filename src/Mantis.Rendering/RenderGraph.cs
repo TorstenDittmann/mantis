@@ -12,7 +12,12 @@ public enum FrameStage
     /// <summary>Camera views drawn into render textures. Runs after the shadow maps, before the world.</summary>
     Views,
     /// <summary>Volumetric fog, smoke, light shafts and clouds over the world. Runs after transparent draws.</summary>
-    Atmosphere
+    Atmosphere,
+    /// <summary>
+    /// Screen-space motion of opaque surfaces since the previous frame, for temporal anti-aliasing.
+    /// Runs after the world. The post-process stage blends the history.
+    /// </summary>
+    Motion
 }
 
 /// <summary>Logical versions of frame data. Successive color versions can share an attachment.</summary>
@@ -28,7 +33,9 @@ public enum FrameResource
     /// <summary>World color after the atmosphere pass scattered and attenuated it.</summary>
     FoggedColor = 1024,
     /// <summary>Single-sample copy of the opaque world that transmissive materials sample behind them.</summary>
-    RefractionColor = 2048
+    RefractionColor = 2048,
+    /// <summary>Per-pixel motion since the previous frame and depth of the nearest opaque surface.</summary>
+    MotionVectors = 4096
 }
 
 public readonly record struct RenderNode(FrameStage Stage, FrameResource Reads, FrameResource Writes);
@@ -48,14 +55,14 @@ public sealed class RenderPlan
         {
             var stage = _stages[i] = ordered[i].Stage;
             _mask |= 1 << (int)stage;
-            PackedStages |= (int)stage << (4 * i);
+            PackedStages |= (long)stage << (4 * i);
         }
     }
 
     public ReadOnlySpan<RenderNode> Nodes => _nodes;
     public ReadOnlySpan<FrameStage> Stages => _stages;
     /// <summary>Four bits per pass, first stage in the low bits, zero terminator.</summary>
-    public int PackedStages { get; }
+    public long PackedStages { get; }
     public bool Has(FrameStage stage) => stage is >= FrameStage.Shadow and <= RenderGraph.LastStage
         && (_mask & (1 << (int)stage)) != 0;
     /// <summary>True when a stage of the plan writes the resource.</summary>
@@ -70,14 +77,15 @@ public sealed class RenderPlan
 /// <summary>Schedules GPU passes and exposes their dependencies to CPU-only tools.</summary>
 public static class RenderGraph
 {
-    public const FrameStage LastStage = FrameStage.Atmosphere;
+    public const FrameStage LastStage = FrameStage.Motion;
     private const FrameResource Imports = FrameResource.Geometry | FrameResource.Atlas;
     private const FrameResource Outputs = FrameResource.ShadowDepth | FrameResource.WorldDepth |
         FrameResource.OpaqueColor | FrameResource.TransparentColor | FrameResource.GradedColor | FrameResource.HudColor |
         FrameResource.SceneDepth | FrameResource.ViewColor | FrameResource.FoggedColor |
-        FrameResource.RefractionColor;
-    private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8, Contact = 16, Views = 32, Fog = 64, Refract = 128;
-    private static readonly RenderPlan[] Plans = Enumerable.Range(0, 256).Select(Build).ToArray();
+        FrameResource.RefractionColor | FrameResource.MotionVectors;
+    private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8, Contact = 16, Views = 32, Fog = 64, Refract = 128,
+        Temporal = 256;
+    private static readonly RenderPlan[] Plans = Enumerable.Range(0, 512).Select(Build).ToArray();
 
     public static RenderPlan ForScene(Scene scene)
     {
@@ -153,6 +161,12 @@ public static class RenderGraph
             if (!hdr) throw new ArgumentException("Bloom requires Scene.HdrExposure.");
             bloom.Validate();
         }
+        if (scene.Temporal is { } temporal)
+        {
+            if (!scene.Lighting.HasValue) throw new ArgumentException("Temporal anti-aliasing requires Scene.Lighting.");
+            temporal.Validate();
+            key |= Temporal | Post;
+        }
         if (scene.PostTint is { } tint)
         {
             if (!(tint.X is >= 0 and <= 1 && tint.Y is >= 0 and <= 1 && tint.Z is >= 0 and <= 1))
@@ -200,7 +214,7 @@ public static class RenderGraph
 
     private static RenderPlan Build(int key)
     {
-        var nodes = new List<RenderNode>(8);
+        var nodes = new List<RenderNode>(9);
         var world = Imports;
         if ((key & Lit) != 0)
         {
@@ -231,9 +245,15 @@ public static class RenderGraph
             nodes.Add(new(FrameStage.Atmosphere, world | color, FrameResource.FoggedColor));
             color = FrameResource.FoggedColor;
         }
+        var motion = FrameResource.None;
+        if ((key & Temporal) != 0)
+        {
+            nodes.Add(new(FrameStage.Motion, Imports, FrameResource.MotionVectors));
+            motion = FrameResource.MotionVectors;
+        }
         if ((key & Post) != 0)
         {
-            nodes.Add(new(FrameStage.PostProcess, color, FrameResource.GradedColor));
+            nodes.Add(new(FrameStage.PostProcess, color | motion, FrameResource.GradedColor));
             color = FrameResource.GradedColor;
         }
         if ((key & Hud) != 0)

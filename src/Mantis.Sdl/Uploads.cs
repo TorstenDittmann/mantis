@@ -67,6 +67,7 @@ public sealed partial class SdlHost
         _neededImages.Clear();
         _neededSamplers.Clear();
         _newImages.Clear();
+        _changedThisFrame.Clear();
         GeometryBytes = 0;
         foreach (var batch in scene.Batches)
         {
@@ -85,6 +86,13 @@ public sealed partial class SdlHost
             }
             if (shaded) KeepSurface(mesh.Shading!.Shader, batch.Passes, mesh.Maps != null);
         }
+        // An instance array the game replaced stays resident for one more frame as the previous transforms.
+        if (_motionActive)
+        {
+            var replaced = _temporal.ReplacedInstances;
+            for (int i = 0; i < replaced.Count; i++)
+                if (replaced[i] is { } old && _buffers.TryGetValue(old, out var kept)) Queue(old, kept.Revision);
+        }
         EvictSurfaces();
         PrepareImages(ref size);
         // Offer replaced geometry to this frame's uploads. Keep the search bounded
@@ -96,6 +104,7 @@ public sealed partial class SdlHost
             else ReleaseGPUBuffer(_device, buffer.Handle);
             _buffers.Remove(array);
         }
+        EndPreviousBuffers();
         // A one-off chunk load must not pin peak transfer storage for the rest of a session.
         // Keep small buffers warm and use hysteresis for ordinary frame-to-frame variation.
         if (_capacity > 4 * 1024 * 1024 && _capacity > 2L * size)
@@ -138,6 +147,7 @@ public sealed partial class SdlHost
             {
                 var handle = existing != 0 ? existing : TakeBuffer(source, bytes);
                 _buffers[source] = (handle, revision);
+                KeepPrevious(pass, source, existing, bytes);
                 // Every replacement covers the entire buffer. Cycle its backing
                 // storage when an earlier frame still has this handle in flight.
                 UploadToGPUBuffer(pass, new GPUTransferBufferLocation { TransferBuffer = _staging, Offset = (uint)offset },

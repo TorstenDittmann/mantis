@@ -115,6 +115,8 @@ public sealed partial class SdlHost : IDisposable
         public double? ViewsMs { get; init; }
         /// <summary>The volumetric atmosphere pass, null when absent.</summary>
         public double? AtmosphereMs { get; init; }
+        /// <summary>The motion vector pass of temporal anti-aliasing, null when absent. The resolve counts as post-processing.</summary>
+        public double? MotionMs { get; init; }
     }
     public RenderPlan LastPlan { get; private set; } = RenderGraph.ForScene(new Scene());
     public bool LastFrameLit { get; private set; }
@@ -123,16 +125,37 @@ public sealed partial class SdlHost : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         long start = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
-        double upload = 0, color = 0;
-        double? shadow = null, overlay = null, transparent = null, post = null, depthPass = null, views = null,
-            atmosphere = null;
         UploadedBytes = DrawCalls = 0;
         Triangles = 0;
         Array.Clear(_stats);
         Array.Clear(_cascadeStats);
         var plan = RenderGraph.ForScene(scene);
+        // Every pass of a temporal frame, the CPU cascade fit and light clusters included, sees the jittered camera.
+        var unjittered = BeginTemporal(plan, scene);
+        bool submittedFrame = false;
+        try
+        {
+            DrawPlan(scene, plan, pngPath, start);
+            submittedFrame = true;
+        }
+        finally
+        {
+            if (unjittered is { } camera)
+            {
+                scene.ViewProjection = camera;
+                _temporal.End(submittedFrame);
+            }
+        }
+    }
+
+    private void DrawPlan(Scene scene, RenderPlan plan, string? pngPath, long start)
+    {
+        double upload = 0, color = 0;
+        double? shadow = null, overlay = null, transparent = null, post = null, depthPass = null, views = null,
+            atmosphere = null, motion = null;
         _cascades.Update(scene);
         PrepareFrame(plan, scene, scene.HdrExposure.HasValue);
+        PrepareTemporal();
         PrepareAtmosphere(scene);
         if (plan.Has(FrameStage.Shadow)) PrepareSunMap(plan);
         _localLights.Update(scene, _refractionColor != 0);
@@ -142,6 +165,7 @@ public sealed partial class SdlHost : IDisposable
             _download = Transfer(checked(Width * Height * 4), GPUTransferBufferUsage.Download);
 
         nint commands = Require(AcquireGPUCommandBuffer(_device));
+        bool motionCapture = false;
         try
         {
             long before = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
@@ -184,11 +208,16 @@ public sealed partial class SdlHost : IDisposable
                         DrawAtmosphere(commands);
                         atmosphere = Elapsed(begin);
                         break;
+                    case FrameStage.Motion:
+                        DrawMotion(commands, scene);
+                        motion = Elapsed(begin);
+                        break;
                     case FrameStage.PostProcess:
                     {
                         float exposure = Exposure(scene);
-                        nint glow = scene.Bloom is { } bloom ? DrawBloom(commands, bloom, exposure) : 0;
-                        DrawPost(commands, _postColor, _color, _postPipeline, new(
+                        nint world = _motionActive ? ResolveTemporal(commands, scene, exposure) : _postColor;
+                        nint glow = scene.Bloom is { } bloom ? DrawBloom(commands, world, bloom, exposure) : 0;
+                        DrawPost(commands, world, _color, _postPipeline, new(
                             new(scene.PostTint ?? Vector3.One, exposure), (scene.Lens ?? new()).Uniforms,
                             new(glow != 0 ? scene.Bloom!.Value.Intensity : 0, 0, 0, 0)), glow, scene.Lens);
                         post = Elapsed(begin);
@@ -209,6 +238,7 @@ public sealed partial class SdlHost : IDisposable
                     new GPUTextureTransferInfo { TransferBuffer = _download });
                 EndGPUCopyPass(pass);
             }
+            motionCapture = DownloadMotion(commands);
             if (_window != 0)
                 Present(commands);
         }
@@ -225,7 +255,7 @@ public sealed partial class SdlHost : IDisposable
         LastFrameLit = plan.Has(FrameStage.Shadow);
         long submitted = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
         // A fence wait includes queueing and synchronization. It is not a GPU timer.
-        bool wait = _window == 0 || pngPath is not null;
+        bool wait = _window == 0 || pngPath is not null || motionCapture;
         if (wait) Check(WaitForGPUIdle(_device));
         if (ProfileFrames)
         {
@@ -234,11 +264,12 @@ public sealed partial class SdlHost : IDisposable
                 waitMs, upload, shadow, color, overlay)
                 {
                     TransparentMs = transparent, PostProcessMs = post, DepthMs = depthPass, ViewsMs = views,
-                    AtmosphereMs = atmosphere
+                    AtmosphereMs = atmosphere, MotionMs = motion
                 };
         }
         if (pngPath is not null)
             SaveImage(pngPath);
+        if (motionCapture) ReadMotion();
     }
 
     // Matches the shared std140 vertex block. Both passes use the same
@@ -520,6 +551,8 @@ public sealed partial class SdlHost : IDisposable
             ReleaseLighting();
             ReleaseTarget(_postColor);
             ReleaseTarget(_refractionColor);
+            _motionActive = false;
+            ReleaseTemporal(pipelines: true);
             ReleaseBloom(pipeline: true);
             ReleaseViews();
             ReleaseScreens();

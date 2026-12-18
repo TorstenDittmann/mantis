@@ -169,6 +169,7 @@ try
             start = tick, last = tick + (count - 1) * stride, stride, frames = count, litFrames,
             ticksPerSecond = ProjectGame.TicksPerSecond, driver = host.Driver, quality = Settings(),
             worldFormat = host.WorldFormat, hdrStatus = host.HdrStatus, hdrReason = host.HdrReason,
+            temporalStatus = host.TemporalStatus, temporalResets = host.TemporalResets,
             localShadowFaces = host.LocalShadowFaces, localShadowsDropped = host.LocalShadowsDropped,
             shadowCascades = host.ShadowCascades,
             stages = Stages(), targetCount = host.TargetCount, targetReleases = host.TargetReleases
@@ -226,6 +227,7 @@ try
                     controls?.Reset();
                     if (key == "p" && game is IProfileGame profiled) profiled.Profile.Close();
                     session.Seek(0);
+                    host.ResetHistory();
                     follow = key == "p";
                     continue;
                 }
@@ -266,6 +268,7 @@ try
                 if (game.Cinematic && game.IsComplete && from == null)
                 {
                     session.Seek(0);
+                    host.ResetHistory();
                     continue;
                 }
                 if (game.IsComplete) break;
@@ -315,7 +318,10 @@ try
         {
             long before = Stopwatch.GetTimestamp();
             if ((from != null && game.Tick >= session.LastTick) || !session.Step())
+            {
                 session.Seek(tick);
+                host.ResetHistory();
+            }
             long stepped = Stopwatch.GetTimestamp();
             game.Output = new(width, height);
             var scene = game.Draw(is3D, (float)width / height, yaw);
@@ -378,6 +384,7 @@ try
             textures = new { atlasBytes = host.AtlasBytes, environmentBytes = host.EnvironmentBytes,
                 materialBytes = host.MaterialBytes, targetBytes = host.TargetBytes, targetCount = host.TargetCount },
             worldFormat = host.WorldFormat, hdrStatus = host.HdrStatus, hdrReason = host.HdrReason,
+            temporalStatus = host.TemporalStatus, temporalResets = host.TemporalResets,
             localShadowFaces = host.LocalShadowFaces, localShadowsDropped = host.LocalShadowsDropped,
             shadowCascades = host.ShadowCascades,
             localLights = new

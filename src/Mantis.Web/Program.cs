@@ -36,6 +36,7 @@ internal static partial class Program
     public static int Seek(int tick)
     {
         _session.Seek(tick);
+        Renderer.ResetHistory();
         return _session.Game.Tick;
     }
 
