@@ -129,6 +129,8 @@ public sealed partial class SdlHost : IDisposable
         {
             long before = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
             Upload(commands, scene);
+            if (plan.Has(FrameStage.Shadow)) UploadLocalLights(commands);
+            else LocalLightBytes = 0;
             if (ProfileFrames) upload = Stopwatch.GetElapsedTime(before).TotalMilliseconds;
             foreach (var stage in plan.Stages)
             {
@@ -216,6 +218,10 @@ public sealed partial class SdlHost : IDisposable
         PushGPUVertexUniformData(commands, 0, bytes, (uint)bytes.Length);
     }
 
+    // Frames without local lights never read it. Bind a valid texture regardless.
+    private GPUTextureSamplerBinding LightData =>
+        new() { Texture = _lightData == 0 ? _atlas : _lightData, Sampler = _sampler };
+
     private double Elapsed(long start) => ProfileFrames ? Stopwatch.GetElapsedTime(start).TotalMilliseconds : 0;
 
     private void Render(nint commands, Scene scene, RenderPass required, bool retainForAlpha = false)
@@ -265,9 +271,10 @@ public sealed partial class SdlHost : IDisposable
                     new() { Texture = _shadowMap, Sampler = _sampler },
                     new() { Texture = _localAtlas == 0 ? _shadowMap : _localAtlas, Sampler = _sampler },
                     new() { Texture = _environment == 0 ? _atlas : _environment,
-                        Sampler = _environment == 0 ? _sampler : _environmentSampler }
+                        Sampler = _environment == 0 ? _sampler : _environmentSampler },
+                    LightData
                 ];
-                BindGPUFragmentSamplers(pass, 0, textures, lit ? 4u : 1u);
+                BindGPUFragmentSamplers(pass, 0, textures, lit ? LitSamplers : 1u);
                 if (lit)
                 {
                     var bytes = MemoryMarshal.AsBytes(_localLights.Data.AsSpan());

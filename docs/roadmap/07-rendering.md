@@ -22,7 +22,7 @@ Start with a small set of reference objects and a single camera path. Develop th
 - [ ] `MAT-02` Render masked leaves, layered transparency, glass and refraction in front of opaque and moving geometry. Check ordering, depth and shadow cutouts while crossing a window.
 - [ ] `MAT-03` Project decals for grime, damage, footprints and wet patches. Check seams on corners, surface attachment, fade and eviction, including removal of the underlying wall.
 - [ ] `LIT-01` Stabilize cascaded sun shadows across camera movement. Test soft edges, contact shadows, local shadow budgets, thin geometry and transitions between cascades at noon and sunset.
-- [ ] `LIT-02` Cull local lights by tile or cluster. Run a route past hundreds of visible lights, compare sampled pixels with an uncapped reference and report GPU time, memory, shadow updates and any overflow.
+- [ ] `LIT-02` Cull local lights by tile or cluster. Run a route past hundreds of visible lights, compare sampled pixels with an uncapped reference and report GPU time, memory, shadow updates and any overflow. Clustered culling for up to 1,024 lights is in place and a 117-lamp hall matches the analytic sum on SDL and WebGL. A hardware route and GPU timings remain.
 - [ ] `LIT-03` Bake indirect light into lightmaps for static surfaces and irradiance probes for movable objects. Walk a character from direct sunlight into a colored room. Check light leaks, bounce color, seams and reproducible incremental rebakes.
 - [ ] `LIT-04` Update indirect illumination in changing environments. Breach and restore a wall, measure the delay before the room brightens and darkens, and inspect stale probe data, light leaks and frame cost.
 
