@@ -4,6 +4,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Mantis.Tests" />
     <ProjectReference Include="../Mantis.Rendering/Mantis.Rendering.csproj" />
     <PackageReference Include="SDL3-CS" Version="$(SdlVersion)" />
     <PackageReference Include="SDL3-CS.Linux" Version="$(SdlVersion)" />
