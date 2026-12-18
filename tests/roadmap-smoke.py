@@ -20,6 +20,11 @@ class RoadmapTests(unittest.TestCase):
         self.index.write_text(f'Introduction\n{START}\nold\n{END}\nConclusion\n')
         for file in (self.root / 'AGENTS.md', docs / 'maintainers.md', docs / 'progress.md'):
             file.write_text('# Guide\n')
+        self.handoffs = docs / 'progress'
+        self.handoffs.mkdir()
+        (self.handoffs / 'README.md').write_text('# Handoffs\n')
+        self.handoff = self.handoffs / '2026-12-18-test-01.md'
+        self.handoff.write_text('**TEST-01.** See [the guide](../progress.md#guide).\n')
         self.first = areas / '01-test.md'
         for i in range(1, 12):
             (areas / f'{i:02}-test.md').write_text(
@@ -52,6 +57,20 @@ class RoadmapTests(unittest.TestCase):
                 self.first.write_text(good.replace(old, new))
                 refresh(self.root, write=True)
         self.assertIn('\nold\n', self.index.read_text())
+
+    def test_handoff_names_and_links(self):
+        refresh(self.root, write=True)
+        self.handoff.write_text('[gone](../missing.md)\n')
+        with self.assertRaisesRegex(ValueError, 'missing target'):
+            refresh(self.root, check=True)
+        self.handoff.unlink()
+        for name in ('TEST-01.md', '2026-12-18_Test.md', '18-12-2026-test.md'):
+            with self.subTest(name=name):
+                bad = self.handoffs / name
+                bad.write_text('# Handoff\n')
+                with self.assertRaisesRegex(ValueError, 'handoff name'):
+                    refresh(self.root, check=True)
+                bad.unlink()
 
     def test_omitted_release_area_fails_even_during_refresh(self):
         self.first.unlink()

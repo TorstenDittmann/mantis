@@ -30,7 +30,7 @@ struct main0_out
     float4 sun [[user(locn6)]];
     float4 pointSource [[user(locn7)]];
     float4 fog [[user(locn8)]];
-    float2 surfaceMode [[user(locn9)]];
+    float4 surfaceMode [[user(locn9)]];
     float3 screenPosition [[user(locn10)]];
     float4 baseFactor [[user(locn11)]];
     float4 emissionNormal [[user(locn12)]];
@@ -86,7 +86,7 @@ vertex main0_out main0(main0_in in [[stage_in]], constant Camera& _27 [[buffer(0
     out.surfaceNormal = n;
     out.albedo = in.color * in.tint;
     out.coord = in.uv;
-    out.surfaceMode = _27.material.xy;
+    out.surfaceMode = _27.material;
     out.camera = _27.eyeTime;
     out.sun = _27.sunExposure;
     out.pointSource = _27.flash;
@@ -97,10 +97,10 @@ vertex main0_out main0(main0_in in [[stage_in]], constant Camera& _27 [[buffer(0
     out.metalRoughOcclusion = _27.pbrFactors;
     out.mapRegion = _27.pbrRegion;
     out.shadowCoord = (_27.lightViewProjection * float4(p + (n * 0.02199999988079071044921875), 1.0)).xyz;
-    float3 _229 = out.shadowCoord;
-    float2 _234 = (_229.xy * 0.5) + float2(0.5);
-    out.shadowCoord.x = _234.x;
-    out.shadowCoord.y = _234.y;
+    float3 _228 = out.shadowCoord;
+    float2 _233 = (_228.xy * 0.5) + float2(0.5);
+    out.shadowCoord.x = _233.x;
+    out.shadowCoord.y = _233.y;
     out.shadowCoord.y = 1.0 - out.shadowCoord.y;
     return out;
 }

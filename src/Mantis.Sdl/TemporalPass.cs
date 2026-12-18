@@ -54,7 +54,7 @@ public sealed partial class SdlHost
 
     private bool DownloadMotion(nint commands)
     {
-        if (!CaptureMotion || _motion == 0)
+        if (!CaptureMotion && !DebugMotion || _motion == 0)
         {
             MotionVectors = null;
             return false;

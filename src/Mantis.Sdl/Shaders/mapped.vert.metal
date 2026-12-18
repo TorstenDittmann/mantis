@@ -118,19 +118,20 @@ vertex main0_out main0(main0_in in [[stage_in]], constant Camera& _30 [[buffer(0
     {
         out.mapRegion.w += 8.0;
     }
+    out.mapRegion.w += ((64.0 * _30.material.w) + (1024.0 * _30.material.z));
     out.gl_Position = _30.viewProjection * float4(p, 1.0);
     float3 n = float3(0.0, 1.0, 0.0);
-    bool _120 = orientation != 0.0;
-    bool _129;
-    if (_120)
+    bool _135 = orientation != 0.0;
+    bool _144;
+    if (_135)
     {
-        _129 = dot(in.normal, in.normal) > 9.9999997473787516355514526367188e-05;
+        _144 = dot(in.normal, in.normal) > 9.9999997473787516355514526367188e-05;
     }
     else
     {
-        _129 = _120;
+        _144 = _135;
     }
-    if (_129)
+    if (_144)
     {
         n = fast::normalize(transpose(spvInverse3x3(float3x3(model[0].xyz, model[1].xyz, model[2].xyz))) * in.normal);
     }
@@ -139,16 +140,16 @@ vertex main0_out main0(main0_in in [[stage_in]], constant Camera& _30 [[buffer(0
     out.surfaceMode = float4(_30.material.xy, _30.pbrTransmission.yz);
     out.camera = _30.eyeTime;
     out.sun = _30.sunExposure;
-    float4 _174;
+    float4 _188;
     if (shaded)
     {
-        _174 = in.tint;
+        _188 = in.tint;
     }
     else
     {
-        _174 = _30.flash;
+        _188 = _30.flash;
     }
-    out.pointSource = _174;
+    out.pointSource = _188;
     out.fog = _30.haze;
     out.screenPosition = out.gl_Position.xyw;
     out.emissionNormal = _30.pbrEmissionNormal;
@@ -159,10 +160,10 @@ vertex main0_out main0(main0_in in [[stage_in]], constant Camera& _30 [[buffer(0
         n = -n;
     }
     out.shadowCoord = (_30.lightViewProjection * float4(p + (n * 0.02199999988079071044921875), 1.0)).xyz;
-    float3 _228 = out.shadowCoord;
-    float2 _233 = (_228.xy * 0.5) + float2(0.5);
-    out.shadowCoord.x = _233.x;
-    out.shadowCoord.y = _233.y;
+    float3 _242 = out.shadowCoord;
+    float2 _247 = (_242.xy * 0.5) + float2(0.5);
+    out.shadowCoord.x = _247.x;
+    out.shadowCoord.y = _247.y;
     out.shadowCoord.y = 1.0 - out.shadowCoord.y;
     return out;
 }

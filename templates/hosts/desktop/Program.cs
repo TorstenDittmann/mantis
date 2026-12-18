@@ -46,6 +46,11 @@ try
     int height = Number("--height", 720, 180, 4096);
     int frames = mode == "benchmark" ? Number("--frames", 120, 1, 36_000) : 0;
     string? path = null;
+    // A debug pass draws one channel of the lit world, such as normals or object IDs. See docs/render-debug.md.
+    var debug = mode == "capture" && Take("--pass") is { } pass ? RenderDebug.Parse(pass) : DebugView.None;
+    int pixelX = mode == "capture" ? Number("--x", -1, 0, 4095) : -1;
+    int pixelY = mode == "capture" ? Number("--y", -1, 0, 4095) : -1;
+    if ((pixelX < 0) != (pixelY < 0)) throw new ArgumentException("Use --x and --y together.");
     if (mode == "capture")
     {
         path = Path.GetFullPath(Take("--out") ?? throw new ArgumentException("Expected --out FILE.png."));
@@ -101,15 +106,19 @@ try
     if (reloadSignal != null) session.KeepInputHistory();
 
     if (tick < 0) tick = mode == "capture" && from != null ? session.LastTick : 0;
-    if (session.Seek(tick) != tick)
+    // Motion compares two frames, so draw the previous tick first.
+    int first = debug == DebugView.Motion && tick > 0 ? tick - 1 : tick;
+    if (session.Seek(first) != first)
         throw new ArgumentException($"Game ended at tick {game.Tick}, before requested tick {tick}.");
 
     var controls = commands && game is CommandGame project
         ? new LiveControls(LocalBindings.Load(project, bind, swap)) : null;
     using var host = new SdlHost(width, height, mode != "play", game.Title, quality)
     {
-        ProfileFrames = mode == "benchmark"
+        ProfileFrames = mode == "benchmark", Debug = debug, KeepPixels = pixelX >= 0
     };
+    if (pixelX >= width || pixelY >= height)
+        throw new ArgumentException($"--x and --y must lie inside the {width} by {height} frame.");
     int litFrames = 0, lastLitSamples = 1;
     void RecordLitFrame()
     {
@@ -129,11 +138,68 @@ try
         };
     }
     using var audio = mode == "play" ? new SdlAudio(SoundClip.SampleRate, AudioPlayer.SlotCount) : null;
+    Scene? drawn = null;
     void Draw(string? png = null)
     {
         (width, height) = (host.Width, host.Height);
         game.Output = new(width, height);
-        host.Draw(game.Draw(is3D, (float)width / height, yaw), png);
+        if (first < tick && game.Tick == first)
+        {
+            host.Draw(game.Draw(is3D, (float)width / height, yaw));
+            if (session.Seek(tick) != tick)
+                throw new ArgumentException($"Game ended at tick {game.Tick}, before requested tick {tick}.");
+        }
+        drawn = game.Draw(is3D, (float)width / height, yaw);
+        host.Draw(drawn, png);
+    }
+    // The draw table of an object ID capture and the draw under the requested pixel.
+    object? Inspection()
+    {
+        if (debug == DebugView.None && pixelX < 0 || drawn is null) return null;
+        var assets = Assets.Load(game.GetType().Assembly);
+        var files = assets.Metadata.Where(a => a.Source != null).GroupBy(a => a.Id)
+            .ToDictionary(g => g.Key, g => "Assets/" + g.First().Source, StringComparer.Ordinal);
+        object Entry(int index)
+        {
+            var o = ScenePicker.DescribeDraw(drawn, index);
+            var (r, g, b) = RenderDebug.DrawColor(index);
+            return new
+            {
+                draw = index, color = $"#{r:x2}{g:x2}{b:x2}", objectId = o.ObjectId, stage = o.Stage,
+                source = o.Source is { } source ? new
+                {
+                    asset = source.Asset, file = files.GetValueOrDefault(source.Asset), part = source.Part,
+                    material = source.Material
+                } : null,
+                material = o.Material.Name, kind = o.Material.Kind
+            };
+        }
+        bool ids = debug == DebugView.ObjectIds;
+        var draws = ids ? Enumerable.Range(0, drawn.Batches.Count)
+            .Where(i => drawn.Batches[i].Instances.Length > 0 && drawn.Batches[i].Mesh.Indices.Length > 0)
+            .Select(Entry).ToArray() : null;
+        object? pixel = null;
+        if (pixelX >= 0)
+        {
+            int at = (pixelY * width + pixelX) * 4;
+            var value = host.Pixels![at..(at + 4)];
+            // Other passes name the draw from a second, object ID frame of the same tick.
+            var names = value;
+            if (!ids)
+            {
+                host.Debug = DebugView.ObjectIds;
+                names = host.Read(drawn)[at..(at + 4)];
+                host.Debug = debug;
+            }
+            int index = RenderDebug.DrawOf(names[0], names[1], names[2]);
+            pixel = new
+            {
+                x = pixelX, y = pixelY, rgba = value.Select(v => (int)v).ToArray(),
+                distance = debug == DebugView.Depth && value[0] > 0 ? MathF.Round(RenderDebug.Distance(value[0]), 3) : (float?)null,
+                hit = index >= 0 && index < drawn.Batches.Count ? Entry(index) : null
+            };
+        }
+        return new { pass = debug == DebugView.None ? null : RenderDebug.Name(debug), draws, pixel };
     }
     // Live play presents every display refresh. Between ticks, an interpolating game draws
     // partway from the previous tick so 120 Hz and faster displays show smooth motion.
@@ -191,7 +257,7 @@ try
         worldFormat = host.WorldFormat, hdrStatus = host.HdrStatus, hdrReason = host.HdrReason,
         localShadowFaces = host.LocalShadowFaces, localShadowsDropped = host.LocalShadowsDropped,
         shadowCascades = host.ShadowCascades,
-        rendererBuild = typeof(SdlHost).Module.ModuleVersionId, quality = Settings(), measurements,
+        rendererBuild = typeof(SdlHost).Module.ModuleVersionId, quality = Settings(), measurements, debug = Inspection(),
         audio = audio == null ? null : new { driver = audio.Driver, muted = audio.Muted, clipsQueued = audio.ClipsQueued, loopsStarted = audio.LoopsStarted }
     });
     output.WriteLine(path == null ? Receipt() : Capture(path, Receipt, Draw));

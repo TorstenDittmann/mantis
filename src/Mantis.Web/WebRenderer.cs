@@ -91,6 +91,20 @@ internal sealed partial class WebRenderer
         _reflections.Invalidate();
     }
 
+    private DebugView _debug;
+    // The debug view, then the Scene.Batches index of each packed draw. Matches drawPass in webgl.js.
+    private int[] _debugDraws = [];
+
+    /// <summary>
+    /// Draw one channel of the lit world instead of the shaded frame, as SdlHost.Debug does. See
+    /// docs/render-debug.md.
+    /// </summary>
+    public DebugView Debug
+    {
+        get => _debug;
+        set => _debug = Enum.IsDefined(value) ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    }
+
     // Both web hosts build the scene before entering Render. Mark the boundary
     // on the same performance clock as the simulation and WebGL passes.
     [JSExport]
@@ -115,6 +129,13 @@ internal sealed partial class WebRenderer
     public void Render(Scene scene)
     {
         if (_profiling) BeginSubmission();
+        RenderDebug.Saved? debug = _debug != DebugView.None ? RenderDebug.Apply(scene, _debug) : null;
+        try { RenderScene(scene); }
+        finally { debug?.Restore(scene); }
+    }
+
+    private void RenderScene(Scene scene)
+    {
         var plan = RenderGraph.ForScene(scene);
         if (!plan.Has(FrameStage.Motion))
         {
@@ -174,6 +195,13 @@ internal sealed partial class WebRenderer
         int[]? surfaces = null;
         if (_draws.Length < capacity)
             _draws = new int[capacity];
+        if (_debug != DebugView.None)
+        {
+            if (scene.Batches.Count > RenderDebug.MaxDraws + 1)
+                throw new InvalidOperationException($"Debug captures support at most {RenderDebug.MaxDraws + 1} draws.");
+            if (_debugDraws.Length <= scene.Batches.Count) _debugDraws = new int[scene.Batches.Count + 1];
+            _debugDraws[0] = (int)_debug;
+        }
 
         // Reserve all survivors before recycling slots. A new batch early in the draw
         // order must never overwrite data still needed by a later draw.
@@ -307,6 +335,7 @@ internal sealed partial class WebRenderer
                     surface = PbrMaterial.ShaderId;
                 }
             }
+            if (_debug != DebugView.None) _debugDraws[1 + count / DrawStride] = batchIndex;
             _draws[count++] = vertexId;
             _draws[count++] = indexId;
             _draws[count++] = instanceId;
@@ -400,6 +429,7 @@ internal sealed partial class WebRenderer
         fixed (float* screenData = _screens)
         fixed (float* temporalData = _temporalData)
         fixed (int* previousInstances = _previousInstances)
+        fixed (int* debugDraws = _debugDraws)
         fixed (float* reflections = _reflectionData)
         {
             bool drawn = false;
@@ -414,7 +444,8 @@ internal sealed partial class WebRenderer
                 _localLights.ShadowsDropped, (int)&lens, (int)views, scene.Views.Count, (int)viewLights, (int)mainTexels,
                 _localLights.TextureRows, refraction ? 1 : 0, _atmosphere.Active ? (int)atmosphere : 0, scene.Bloom.HasValue ? (int)&bloom : 0,
                 screens ? (int)screenData : 0, temporal ? (int)temporalData : 0, (int)previousInstances,
-                _weather.Active ? (int)weather : 0, scene.Lighting.HasValue ? (int)reflections : 0);
+                _weather.Active ? (int)weather : 0, _debug != DebugView.None ? (int)debugDraws : 0,
+                scene.Lighting.HasValue ? (int)reflections : 0);
                 drawn = true;
             }
             finally { _reflections.End(drawn); }
@@ -687,5 +718,6 @@ internal sealed partial class WebRenderer
         int lighting, [JSMarshalAs<JSType.Number>] long stages, int tint, int materials, float exposure, int local, int tiles, int localShadowFaces,
         int mapBindings, int surfaces, int surfaceParameters, int cascades, int cascadeCount, int cascadeResolution,
         int localShadowsDropped, int lens, int views, int viewCount, int viewLights, int mainTexels, int mainRows,
-        int refraction, int atmosphere, int bloom, int screens, int temporal, int previousInstances, int weather, int reflections);
+        int refraction, int atmosphere, int bloom, int screens, int temporal, int previousInstances, int weather, int debug,
+        int reflections);
 }

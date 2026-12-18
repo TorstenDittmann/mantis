@@ -136,6 +136,23 @@ public static class ScenePicker
         return new(width, height, table, [.. signatures], pixels);
     }
 
+    /// <summary>
+    /// Describe a draw of the scene as a pick would, for example the draw an object ID capture names.
+    /// Sky surfaces report the sky stage and overlays the overlay stage.
+    /// </summary>
+    public static PickObject DescribeDraw(Scene scene, int draw, int instance = 0)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        ArgumentOutOfRangeException.ThrowIfNegative(draw);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(draw, scene.Batches.Count);
+        var batch = scene.Batches[draw];
+        ArgumentOutOfRangeException.ThrowIfNegative(instance);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(instance, batch.Instances.Length);
+        int stage = (batch.Passes & RenderPass.Overlay) != 0 ? OverlayStage
+            : batch.Mesh.Surface == Surface.Sky ? SkyStage : WorldStage;
+        return Describe(scene, draw, instance, stage, []);
+    }
+
     internal static PickLayer? Front(PickLayer[] layers) =>
         layers.FirstOrDefault(l => l.Decision is "visible" or "blended");
 
