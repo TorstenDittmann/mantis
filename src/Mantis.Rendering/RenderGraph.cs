@@ -135,6 +135,11 @@ public static class RenderGraph
             atmosphere.Validate();
             key |= Fog;
         }
+        if (scene.Weather is { } weather)
+        {
+            if (!scene.Lighting.HasValue) throw new ArgumentException("Weather requires Scene.Lighting.");
+            weather.Validate();
+        }
         if (scene.Lens is { } lens)
         {
             lens.Validate();
