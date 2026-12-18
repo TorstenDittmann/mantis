@@ -1,11 +1,16 @@
 namespace Mantis.Rendering;
 
-/// <summary>Stable IDs shared with the WebGL command decoder. Each consumes one nibble.</summary>
+/// <summary>
+/// Stable IDs shared with the WebGL command decoder. Each consumes one nibble. New stages take
+/// the next ID so older IDs stay unchanged. Execution order comes from the plan, not the ID.
+/// </summary>
 public enum FrameStage
 {
     Shadow = 1, Opaque, Transparent, PostProcess, Hud,
     /// <summary>Camera depth of shadow casters for contact shadows. Runs before the opaque pass.</summary>
-    Depth
+    Depth,
+    /// <summary>Camera views drawn into render textures. Runs after the shadow maps, before the world.</summary>
+    Views
 }
 
 /// <summary>Logical versions of frame data. Successive color versions can share an attachment.</summary>
@@ -15,7 +20,9 @@ public enum FrameResource
     None = 0, Geometry = 1, Atlas = 2, ShadowDepth = 4, WorldDepth = 8,
     OpaqueColor = 16, TransparentColor = 32, GradedColor = 64, HudColor = 128,
     /// <summary>Sampled camera depth from the prepass, separate from the attachment the world pass writes.</summary>
-    SceneDepth = 256
+    SceneDepth = 256,
+    /// <summary>Render textures written by camera views and sampled by world materials.</summary>
+    ViewColor = 512
 }
 
 public readonly record struct RenderNode(FrameStage Stage, FrameResource Reads, FrameResource Writes);
@@ -50,13 +57,13 @@ public sealed class RenderPlan
 /// <summary>Schedules GPU passes and exposes their dependencies to CPU-only tools.</summary>
 public static class RenderGraph
 {
-    public const FrameStage LastStage = FrameStage.Depth;
+    public const FrameStage LastStage = FrameStage.Views;
     private const FrameResource Imports = FrameResource.Geometry | FrameResource.Atlas;
     private const FrameResource Outputs = FrameResource.ShadowDepth | FrameResource.WorldDepth |
         FrameResource.OpaqueColor | FrameResource.TransparentColor | FrameResource.GradedColor | FrameResource.HudColor |
-        FrameResource.SceneDepth;
-    private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8, Contact = 16;
-    private static readonly RenderPlan[] Plans = Enumerable.Range(0, 32).Select(Build).ToArray();
+        FrameResource.SceneDepth | FrameResource.ViewColor;
+    private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8, Contact = 16, Views = 32;
+    private static readonly RenderPlan[] Plans = Enumerable.Range(0, 64).Select(Build).ToArray();
 
     public static RenderPlan ForScene(Scene scene)
     {
@@ -80,6 +87,30 @@ public static class RenderGraph
             if (!scene.Lighting.HasValue) throw new ArgumentException("Sun shadows require Scene.Lighting.");
             cascades.Validate();
             if (cascades.ContactLength > 0) key |= Contact;
+        }
+        ArgumentNullException.ThrowIfNull(scene.Texture);
+        if (scene.Texture.Feed != null)
+            throw new ArgumentException("A render texture cannot be the scene atlas. Sample it through SurfaceMaps.");
+        var views = scene.Views;
+        if (views.Count != 0)
+        {
+            if (!scene.Lighting.HasValue) throw new ArgumentException("Camera views require Scene.Lighting.");
+            if (views.Count > CameraView.Limit)
+                throw new ArgumentException($"A scene accepts at most {CameraView.Limit} camera views.");
+            for (int i = 0; i < views.Count; i++)
+            {
+                ArgumentNullException.ThrowIfNull(views[i]);
+                views[i].Validate();
+                for (int j = 0; j < i; j++)
+                    if (ReferenceEquals(views[j].Target, views[i].Target))
+                        throw new ArgumentException("Each render texture may be the target of one view per frame.");
+            }
+            key |= Views;
+        }
+        if (scene.Lens is { } lens)
+        {
+            lens.Validate();
+            key |= Post;
         }
         if (scene.Environment is { } env)
         {
@@ -138,12 +169,17 @@ public static class RenderGraph
 
     private static RenderPlan Build(int key)
     {
-        var nodes = new List<RenderNode>(5);
+        var nodes = new List<RenderNode>(7);
         var world = Imports;
         if ((key & Lit) != 0)
         {
             nodes.Add(new(FrameStage.Shadow, Imports, FrameResource.ShadowDepth));
             world |= FrameResource.ShadowDepth;
+        }
+        if ((key & Views) != 0)
+        {
+            nodes.Add(new(FrameStage.Views, world, FrameResource.ViewColor));
+            world |= FrameResource.ViewColor;
         }
         if ((key & Contact) != 0)
         {

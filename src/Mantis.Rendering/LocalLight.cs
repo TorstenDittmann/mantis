@@ -129,7 +129,11 @@ public sealed class LocalLightBuffer
 
     public Matrix4x4 Matrix(int tile) => MemoryMarshal.Cast<float, Matrix4x4>(Data.AsSpan(MatrixOffset))[tile];
 
-    public void Update(Scene scene)
+    public void Update(Scene scene) => Update(scene, scene.ViewProjection,
+        scene.Lighting is { } sun ? new Vector3(sun.EyeTime.X, sun.EyeTime.Y, sun.EyeTime.Z) : Vector3.Zero);
+
+    /// <summary>Build the clusters for another camera, such as a <see cref="CameraView"/>.</summary>
+    public void Update(Scene scene, Matrix4x4 viewProjection, Vector3 eye)
     {
         var lights = scene.LocalLights;
         ShadowFaces = ShadowsDropped = 0;
@@ -180,7 +184,6 @@ public sealed class LocalLightBuffer
             }
         }
 
-        var eye = scene.Lighting is { } sun ? new Vector3(sun.EyeTime.X, sun.EyeTime.Y, sun.EyeTime.Z) : Vector3.Zero;
         float far = 0;
         foreach (ref readonly var light in lights.AsSpan())
             if (light.Intensity != Vector3.Zero)
@@ -203,7 +206,6 @@ public sealed class LocalLightBuffer
         Array.Clear(_counts);
         if (_bounds.Length < lights.Length) _bounds = new (int, int, int, int, int, int)[LocalLight.Limit];
         if (_reach.Length < lights.Length * Slices) _reach = new float[LocalLight.Limit * Slices];
-        var viewProjection = scene.ViewProjection;
         bool cones = Cones(viewProjection, eye);
         for (int i = 0; i < lights.Length; i++)
         {

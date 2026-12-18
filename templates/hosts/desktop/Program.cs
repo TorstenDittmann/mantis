@@ -365,7 +365,7 @@ try
                 shadow = Stage(FrameStage.Shadow, last.ShadowMs), color = Stage(FrameStage.Opaque, last.ColorMs),
                 transparent = Stage(FrameStage.Transparent, last.TransparentMs),
                 postProcess = Stage(FrameStage.PostProcess, last.PostProcessMs), overlay = Stage(FrameStage.Hud, last.OverlayMs),
-                depth = Stage(FrameStage.Depth, last.DepthMs)
+                depth = Stage(FrameStage.Depth, last.DepthMs), views = Stage(FrameStage.Views, last.ViewsMs)
             }
         };
         return new

@@ -106,6 +106,7 @@ public sealed partial class SdlHost : IDisposable
         public double? PostProcessMs { get; init; }
         /// <summary>The camera depth prepass for contact shadows, null when absent.</summary>
         public double? DepthMs { get; init; }
+        public double? ViewsMs { get; init; }
     }
     public RenderPlan LastPlan { get; private set; } = RenderGraph.ForScene(new Scene());
     public bool LastFrameLit { get; private set; }
@@ -115,7 +116,7 @@ public sealed partial class SdlHost : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         long start = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
         double upload = 0, color = 0;
-        double? shadow = null, overlay = null, transparent = null, post = null, depthPass = null;
+        double? shadow = null, overlay = null, transparent = null, post = null, depthPass = null, views = null;
         UploadedBytes = DrawCalls = 0;
         Triangles = 0;
         Array.Clear(_stats);
@@ -126,6 +127,7 @@ public sealed partial class SdlHost : IDisposable
         if (plan.Has(FrameStage.Shadow)) PrepareSunMap(plan);
         _localLights.Update(scene);
         PrepareLocalShadows();
+        PrepareViews(scene);
         if (pngPath is not null && _download == 0)
             _download = Transfer(checked(Width * Height * 4), GPUTransferBufferUsage.Download);
 
@@ -134,8 +136,10 @@ public sealed partial class SdlHost : IDisposable
         {
             long before = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
             Upload(commands, scene);
+            ClearNewViewImages(commands);
             if (plan.Has(FrameStage.Shadow)) UploadLocalLights(commands);
             else LocalLightBytes = 0;
+            UploadViewLights(commands, scene);
             if (ProfileFrames) upload = Stopwatch.GetElapsedTime(before).TotalMilliseconds;
             foreach (var stage in plan.Stages)
             {
@@ -150,6 +154,10 @@ public sealed partial class SdlHost : IDisposable
                         if (_localAtlas != 0) DrawLocalShadows(commands, scene);
                         shadow = Elapsed(begin);
                         break;
+                    case FrameStage.Views:
+                        DrawViews(commands, scene, plan.Has(FrameStage.Transparent));
+                        views = Elapsed(begin);
+                        break;
                     case FrameStage.Depth:
                         DrawSceneDepth(commands, scene);
                         depthPass = Elapsed(begin);
@@ -163,8 +171,8 @@ public sealed partial class SdlHost : IDisposable
                         transparent = Elapsed(begin);
                         break;
                     case FrameStage.PostProcess:
-                        DrawPost(commands, scene.PostTint ?? Vector3.One,
-                            _worldFormat == FloatColor ? MathF.Pow(2, scene.HdrExposure!.Value) : 0);
+                        DrawPost(commands, _postColor, _color, _postPipeline, new(
+                            new(scene.PostTint ?? Vector3.One, Exposure(scene)), (scene.Lens ?? new()).Uniforms));
                         post = Elapsed(begin);
                         break;
                     case FrameStage.Hud:
@@ -205,7 +213,7 @@ public sealed partial class SdlHost : IDisposable
             double waitMs = wait ? Stopwatch.GetElapsedTime(submitted).TotalMilliseconds : 0;
             LastTimings = new(Stopwatch.GetElapsedTime(start, submitted).TotalMilliseconds,
                 waitMs, upload, shadow, color, overlay)
-                { TransparentMs = transparent, PostProcessMs = post, DepthMs = depthPass };
+                { TransparentMs = transparent, PostProcessMs = post, DepthMs = depthPass, ViewsMs = views };
         }
         if (pngPath is not null)
             SaveImage(pngPath);
@@ -229,8 +237,14 @@ public sealed partial class SdlHost : IDisposable
     }
 
     // Frames without local lights never read it. Bind a valid texture regardless.
-    private GPUTextureSamplerBinding LightData =>
-        new() { Texture = _lightData == 0 ? _atlas : _lightData, Sampler = _sampler };
+    private GPUTextureSamplerBinding LightData
+    {
+        get
+        {
+            var texture = _activeView != null ? _activeView.LightData : _lightData;
+            return new() { Texture = texture == 0 ? _atlas : texture, Sampler = _sampler };
+        }
+    }
 
     private double Elapsed(long start) => ProfileFrames ? Stopwatch.GetElapsedTime(start).TotalMilliseconds : 0;
 
@@ -239,14 +253,16 @@ public sealed partial class SdlHost : IDisposable
         bool shadow = required == RenderPass.Shadow, overlay = required == RenderPass.Overlay;
         bool transparent = required == RenderPass.Transparent;
         bool lit = !overlay && scene.Lighting.HasValue;
-        bool multisample = lit && !shadow && _multisampleColor != 0;
+        var view = shadow ? null : _activeView;
+        var sampled = view != null ? view.MultisampleColor : _multisampleColor;
+        bool multisample = lit && !shadow && sampled != 0;
         // Keep all samples for depth testing and blending. Resolve only the final world pass.
         bool resolve = multisample && !retainForAlpha;
-        var destination = !overlay && _postColor != 0 ? _postColor : _color;
-        var background = scene.ClearColor;
+        var destination = view != null ? view.Color : !overlay && _postColor != 0 ? _postColor : _color;
+        var background = view != null ? _activeCamera!.ClearColor ?? scene.ClearColor : scene.ClearColor;
         ReadOnlySpan<GPUColorTargetInfo> colors = [new()
         {
-            Texture = multisample ? _multisampleColor : destination,
+            Texture = multisample ? sampled : destination,
             ResolveTexture = resolve ? destination : 0,
             LoadOp = overlay || transparent ? GPULoadOp.Load : GPULoadOp.Clear,
             StoreOp = resolve ? GPUStoreOp.Resolve : GPUStoreOp.Store,
@@ -254,7 +270,8 @@ public sealed partial class SdlHost : IDisposable
         }];
         var depth = new GPUDepthStencilTargetInfo
         {
-            Texture = shadow ? _shadowMap : multisample ? _multisampleDepth : _depth,
+            Texture = shadow ? _shadowMap : view != null ? multisample ? view.MultisampleDepth : view.Depth
+                : multisample ? _multisampleDepth : _depth,
             ClearDepth = 1,
             LoadOp = transparent ? GPULoadOp.Load : GPULoadOp.Clear,
             StoreOp = shadow || retainForAlpha ? GPUStoreOp.Store : GPUStoreOp.DontCare,
@@ -288,7 +305,7 @@ public sealed partial class SdlHost : IDisposable
                 BindGPUFragmentSamplers(pass, 0, textures, lit ? LitSamplers : 1u);
                 if (lit)
                 {
-                    var bytes = FragmentUniforms();
+                    var bytes = FragmentUniforms(view);
                     PushGPUFragmentUniformData(commands, 0, bytes, (uint)bytes.Length);
                 }
             }
@@ -330,7 +347,12 @@ public sealed partial class SdlHost : IDisposable
     private void DrawBatches(nint commands, nint pass, Scene scene, RenderPass required, nint pipeline,
         Matrix4x4? light = null, bool camera = false)
     {
-        var uniforms = new LitUniforms { Camera = scene.ViewProjection, Lighting = scene.Lighting.GetValueOrDefault() };
+        var active = required == RenderPass.Shadow ? null : _activeCamera;
+        var uniforms = new LitUniforms
+        {
+            Camera = active?.ViewProjection ?? scene.ViewProjection,
+            Lighting = active?.LightingFor(scene.Lighting.GetValueOrDefault()) ?? scene.Lighting.GetValueOrDefault()
+        };
         bool shadow = required == RenderPass.Shadow;
         bool overlay = required == RenderPass.Overlay;
         bool lit = !overlay && scene.Lighting.HasValue;
@@ -353,6 +375,8 @@ public sealed partial class SdlHost : IDisposable
             if (shadow && mesh.Surface is Surface.Water or Surface.Smoke or Surface.Sky)
                 continue;
             var maps = mesh.Maps;
+            // A view never samples the texture it is drawing.
+            if (active != null && maps != null && Samples(maps, active.Target)) continue;
             // Surface shaders replace the lit color program. Their shadows use the shared depth program.
             var shading = lit ? mesh.Shading : null;
             nint wanted = maps != null ? required switch
@@ -446,6 +470,7 @@ public sealed partial class SdlHost : IDisposable
             ReleaseUploads();
             ReleaseLighting();
             ReleaseTarget(_postColor);
+            ReleaseViews();
             if (_postPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _postPipeline);
             if (_alphaPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _alphaPipeline);
             if (_pipeline != 0) ReleaseGPUGraphicsPipeline(_device, _pipeline);
