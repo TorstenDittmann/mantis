@@ -36,7 +36,7 @@ SDL's Vulkan backend chose the discrete GPU without any configuration. Every SDL
 | `dotnet test -c Release --no-build` | 764 passed, 2 failed, 1 skipped (767), 7.6 s |
 | `mantis run --project samples/Outpost --verify --expect-complete` | Tick 270, `verified`, `completed` and `succeeded` true |
 
-The two failures are `LoopingAudioTests.TheSameTicksSendTheSameCommandsAndASeekResumesFromState` and `LoopingAudioTests.BedsCrossFadeAndTheFanSagsWithoutRestarting`. The user's regional format uses a decimal comma, so the tests produced `1,000` where they expect `1.000`. With `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` all 12 `LoopingAudioTests` pass. The defect is in the locale-dependent formatting in the tests or the audio command log, not in the GPU path.
+The two failures are `LoopingAudioTests.TheSameTicksSendTheSameCommandsAndASeekResumesFromState` and `LoopingAudioTests.BedsCrossFadeAndTheFanSagsWithoutRestarting`. The user's regional format uses a decimal comma, so the tests produced `1,000` where they expect `1.000`. With `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` all 12 `LoopingAudioTests` pass. The defect is in the locale-dependent formatting in the tests or the audio command log, not in the GPU path. The test log now formats with the invariant culture, so these tests no longer depend on the regional format.
 
 ## ART-08 / REL-06: Outpost desktop reference
 
@@ -141,5 +141,5 @@ Every MAD is below 2% of its median. No baseline comparison or budget was applie
 
 - Merge the Windows offscreen fix in `fef9d35` or an equivalent before any Windows hardware evidence can come from main.
 - Investigate the two-pixel local-lights parity failure on NVIDIA Vulkan.
-- Make the looping-audio test output culture-invariant.
+- Made the looping-audio test output culture-invariant (fixed in this pull request).
 - Give `framegraph-smoke.py` a non-Linux path that skips `xvfb-run`, and offer a hardware switch for the browser in the other smoke tests.
