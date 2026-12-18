@@ -72,9 +72,10 @@ uniform vec4 cascadeView;
 uniform vec4 cascadeSettings;
 uniform vec4 cloudLayer;
 uniform vec4 cloudMotion;
+uniform vec4 weatherData[20];
 #else
-// Matches LocalLightBuffer, CascadeBuffer and the clouds of AtmosphereBuffer. Cascade fields are
-// zero without SunShadows and cloud fields zero without Atmosphere.Clouds.
+// Matches LocalLightBuffer, CascadeBuffer, the clouds of AtmosphereBuffer and WeatherBuffer. Cascade
+// fields are zero without SunShadows, cloud fields without Atmosphere.Clouds and weather without Weather.
 layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 localLights[3];
     mat4 localMatrices[24];
@@ -88,6 +89,7 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 cascadeSettings;
     vec4 cloudLayer;
     vec4 cloudMotion;
+    vec4 weatherData[20];
 };
 #endif
 #ifndef MAPPED
@@ -284,6 +286,99 @@ float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy) {
     // Bias toward the sun on either side of a thin double-sided surface.
     vec3 b = dot(n, l) < 0. ? -n : n;
     return cascadedVisibility(world, b, dpdx, dpdy) * contactShadow(world, b, l) * clouds;
+}
+
+// Weather, shared with fog.frag: open wetness, puddles, open snow and rain; sheltered wetness,
+// sheltered snow, lightning and shelter count; wind, falling snow and puddle size; flash color and
+// fall speed; then the corners of each shelter box.
+#define WEATHER_OPEN weatherData[0]
+#define WEATHER_COVER weatherData[1]
+#define WEATHER_WIND weatherData[2]
+#define WEATHER_FLASH weatherData[3]
+
+// From 0 in open air to 1 below a shelter. Follow the slanted path of a drop up to each box.
+float shelterCover(vec3 p) {
+    int count = int(WEATHER_COVER.w);
+    vec2 slant = WEATHER_WIND.xy / max(WEATHER_FLASH.w, .001);
+    float cover = 0.;
+    for (int i = 0; i < 8; i++) {
+        if (i >= count) break;
+        vec3 lo = weatherData[4 + 2 * i].xyz, hi = weatherData[5 + 2 * i].xyz;
+        float h = lo.y - p.y;
+        if (h < 0.) continue;
+        vec2 q = p.xz - slant * h;
+        float inside = min(min(q.x - lo.x, hi.x - q.x), min(q.y - lo.z, hi.z - q.y));
+        float edge = .08 + .03 * h;
+        cover = max(cover, smoothstep(-edge, edge, inside));
+    }
+    return cover;
+}
+
+// Expanding rings from raindrops on standing water: one drop per cell per second, at a seeded
+// place and time. Returns the horizontal slope of the water surface.
+vec2 ripples(vec2 xz, float time) {
+    vec2 slope = vec2(0.);
+    for (int layer = 0; layer < 2; layer++) {
+        vec2 p = xz * 3.1 + vec2(float(layer) * 17.3, float(layer) * 7.9);
+        vec2 cell = floor(p);
+        float seed = hash21(cell + float(layer) * 31.);
+        vec2 center = cell + .25 + .5 * vec2(seed, hash21(cell + 5.7));
+        float age = fract(time * 1.1 + seed * 7.3);
+        vec2 d = p - center;
+        float r = length(d);
+        float ring = r - age * .45;
+        float wave = sin(ring * 42.) * exp(-ring * ring * 160.) * (1. - age);
+        slope += r > 1e-4 ? d / r * wave : vec2(0.);
+    }
+    return slope * .5;
+}
+
+// Wet surfaces darken porous bases, gain gloss and pool into puddles on flat ground. Snow
+// settles on upward faces. Lightning arrives as a flash of light from the sky.
+void applyWeather(inout vec3 base, inout float metallic, inout float roughness, inout float ao, inout vec3 n,
+                  vec3 geometric) {
+    float cover = shelterCover(world);
+    float wet = mix(WEATHER_OPEN.x, WEATHER_COVER.x, cover);
+    float snow = mix(WEATHER_OPEN.z, WEATHER_COVER.y, cover);
+    float puddles = WEATHER_OPEN.y * (1. - cover);
+    float rain = WEATHER_OPEN.w * (1. - cover);
+    float up = clamp(geometric.y, 0., 1.);
+    vec2 xz = world.xz / max(WEATHER_WIND.w, .001);
+    float pattern = .62 * noise2(xz) + .26 * noise2(xz * 2.7 + 3.1) + .12 * noise2(xz * 7.3 + 1.7);
+    if (wet > 0.) {
+        // Walls collect less water than the ground. Porous dielectrics darken, all surfaces gloss.
+        float w = wet * (.45 + .55 * up) * (.85 + .3 * pattern);
+        w = clamp(w, 0., 1.);
+        base *= 1. - .5 * w * (1. - metallic);
+        roughness = mix(roughness, min(roughness, .12), w);
+    }
+    if (puddles > 0. && up > .9) {
+        // Fill the lowest parts of the noise first. The edge stays soft so puddles grow smoothly.
+        float water = smoothstep(1. - puddles - .04, 1. - puddles + .04, 1. - pattern) * smoothstep(.9, .97, up);
+        base *= 1. - .35 * water * (1. - metallic);
+        metallic = mix(metallic, 0., water);
+        roughness = mix(roughness, .02, water);
+        ao = mix(ao, 1., water);
+        vec2 slope = rain > 0. ? rain * ripples(world.xz, camera.w) : vec2(0.);
+        n = normalize(mix(n, normalize(vec3(-slope.x, 1., -slope.y)), water));
+    }
+    if (snow > 0.) {
+        float lying = smoothstep(.35, .8, up) * smoothstep(1. - snow - .1, 1. - snow + .1, 1. - .5 * pattern
+            - .5 * noise2(world.xz * 9.1));
+        base = mix(base, vec3(.88, .9, .93), lying);
+        metallic = mix(metallic, 0., lying);
+        roughness = mix(roughness, .7, lying);
+        ao = mix(ao, 1., lying);
+        n = normalize(mix(n, geometric, lying));
+    }
+}
+
+// Lightning lights everything from the sky, more on upward faces. Shelters block most of it.
+vec3 lightningLight(vec3 base, float metallic, float ao, vec3 n) {
+    float flash = WEATHER_COVER.z;
+    if (flash <= 0.) return vec3(0.);
+    float open = 1. - .75 * shelterCover(world);
+    return flash * open * WEATHER_FLASH.rgb * base * (1. - metallic) * ao * (.35 + .65 * max(n.y, 0.));
 }
 
 const vec3 gold = vec3(1.,.725,.386);
@@ -588,6 +683,11 @@ vec4 physicalColor() {
     float roughness = clamp(metalRoughOcclusion.y * orm.g, .045, 1.);
     float ao = mix(1., orm.r, metalRoughOcclusion.z);
 #endif
+    if (WEATHER_COVER.w > 0. || dot(WEATHER_OPEN, WEATHER_OPEN) + WEATHER_COVER.x + WEATHER_COVER.y > 0.) {
+        vec3 b = base.rgb;
+        applyWeather(b, metallic, roughness, ao, n, unitOr(surfaceNormal, vec3(0., 1., 0.)));
+        base.rgb = b;
+    }
 #ifdef MAPPED
     // Transmission replaces the dielectric diffuse term. The host flags frames with an opaque copy.
     float transmittedFraction = localLights[2].w > .5 ? clamp(metalRoughOcclusion.w, 0., 1.) * (1. - metallic) : 0.;
@@ -643,7 +743,7 @@ vec4 physicalColor() {
         direct += directBrdf(shadedBase, metallic, roughness, n, v, toward)
                   * intensity.rgb * (attenuation / 3.141592653589793);
     }
-    vec3 ambient = indirectLight(shadedBase, metallic, roughness, ao, n, v);
+    vec3 ambient = indirectLight(shadedBase, metallic, roughness, ao, n, v) + lightningLight(shadedBase, metallic, ao, n);
     vec3 radiance = applyHaze(direct + ambient + emission) * sun.w;
 #ifdef MAPPED
     if (transmittedFraction > 0.) {
