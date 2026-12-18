@@ -88,6 +88,8 @@ Open [the review at tick 165](http://127.0.0.1:8080/index.html?tick=165&view=3d)
 
 ![A pinned comparison showing the crossing and blocked move at tick 165](review.png)
 
+Project reviews can also include [pick maps](picking.md#compare-before-and-after-in-a-review). Click either view to compare the object, source asset, material and visibility at the same pixel in both runs.
+
 ### Export just the game
 
 ```sh
