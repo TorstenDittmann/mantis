@@ -39,18 +39,19 @@ Submit transparent batches **back to front**, including instances within each ba
 | Stage | When scheduled | Reads | Writes |
 | --- | --- | --- | --- |
 | `Shadow` | `scene.Lighting` is set, even with no casters | Geometry and atlas | `ShadowDepth` |
-| `Opaque` | Always, including a clear-only frame | Geometry and atlas, plus `ShadowDepth` when lit | `OpaqueColor`, `WorldDepth` |
+| `Depth` | [`scene.SunShadows`](sun-shadows.md) has a positive `ContactLength` | Geometry and atlas | `SceneDepth` |
+| `Opaque` | Always, including a clear-only frame | Geometry and atlas, plus `ShadowDepth` when lit and `SceneDepth` with contact shadows | `OpaqueColor`, `WorldDepth` |
 | `Transparent` | A drawable batch has `Transparent` | Opaque inputs plus `OpaqueColor` and `WorldDepth` | `TransparentColor` |
 | `PostProcess` | `scene.PostTint` or [`scene.HdrExposure`](hdr.md) is set | Latest world color | `GradedColor` |
 | `Hud` | A drawable batch has `Overlay` | Geometry, atlas and latest color | `HudColor` |
 
-`Shadow` draws only batches flagged `Shadow` and skips water, smoke and sky. `Opaque` clears the world color and depth and draws batches flagged `Color`. `Hud` clears depth, keeps color and uses the basic shader after any tint.
+`Shadow` draws only batches flagged `Shadow` and skips water, smoke and sky. With cascades it draws the casters once per cascade tile. `Depth` draws batches flagged `Both` from the camera with the same depth programs. `Opaque` clears the world color and depth and draws batches flagged `Color`. `Hud` clears depth, keeps color and uses the basic shader after any tint.
 
 ## Inspect dependencies
 
-`ForScene` validates the current scene on each call and selects one of 16 cached immutable plans. Camera motion, viewport changes and changing one valid tint to another reuse the same plan when the active stages stay the same. Use `plan.Has(FrameStage.Transparent)` to check a stage. `plan.Stages` and `plan.Nodes` expose read-only spans in execution order. The WebGL bridge uses `PackedStages` with the first stage in the low four bits, so all five stages encode as `0x54321`. These stage IDs are separate from the batch flags.
+`ForScene` validates the current scene on each call and selects one of 32 cached immutable plans. Camera motion, viewport changes and changing one valid tint to another reuse the same plan when the active stages stay the same. Use `plan.Has(FrameStage.Transparent)` to check a stage. `plan.Stages` and `plan.Nodes` expose read-only spans in execution order. The WebGL bridge uses `PackedStages` with the first stage in the low four bits, so the five original stages encode as `0x54321`. `Depth` has ID 6 and runs between `Shadow` and `Opaque`. These stage IDs are separate from the batch flags.
 
-For CPU tools, `RenderGraph.Compile(params RenderNode[] nodes)` schedules one to five declarations of the form `new RenderNode(stage, reads, writes)`. The resource masks use `FrameResource`. Only `Geometry` and `Atlas` are external inputs. Every other read must have a single producer. Each stage may appear once and must write at least one known output. Invalid masks, duplicate producers, missing inputs and cycles raise `ArgumentException`. The scheduler selects the first ready node in declaration order and leaves the caller's array intact. Compiling a plan does not install custom GPU passes. The hosts execute the built-in scene plan.
+For CPU tools, `RenderGraph.Compile(params RenderNode[] nodes)` schedules one to six declarations of the form `new RenderNode(stage, reads, writes)`. The resource masks use `FrameResource`. Only `Geometry` and `Atlas` are external inputs. Every other read must have a single producer. Each stage may appear once and must write at least one known output. Invalid masks, duplicate producers, missing inputs and cycles raise `ArgumentException`. The scheduler selects the first ready node in declaration order and leaves the caller's array intact. Compiling a plan does not install custom GPU passes. The hosts execute the built-in scene plan.
 
 ## Track attachment lifetimes
 

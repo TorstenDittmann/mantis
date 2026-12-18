@@ -26,10 +26,10 @@ public sealed partial class SdlHost : IDisposable
     public long Triangles { get; private set; }
 
     public readonly record struct StageStats(int DrawCalls, long Triangles);
-    private readonly StageStats[] _stats = new StageStats[(int)FrameStage.Hud + 1];
+    private readonly StageStats[] _stats = new StageStats[(int)RenderGraph.LastStage + 1];
 
     /// <summary>Actual submissions in the last draw. Inactive stages report zero.</summary>
-    public StageStats PassStats(FrameStage stage) => stage is >= FrameStage.Shadow and <= FrameStage.Hud
+    public StageStats PassStats(FrameStage stage) => stage is >= FrameStage.Shadow and <= RenderGraph.LastStage
         ? _stats[(int)stage] : throw new ArgumentOutOfRangeException(nameof(stage));
     /// <summary>Geometry, instance and atlas payload for the last draw, excluding camera uniforms.</summary>
     public int UploadedBytes { get; private set; }
@@ -104,6 +104,8 @@ public sealed partial class SdlHost : IDisposable
     {
         public double? TransparentMs { get; init; }
         public double? PostProcessMs { get; init; }
+        /// <summary>The camera depth prepass for contact shadows, null when absent.</summary>
+        public double? DepthMs { get; init; }
     }
     public RenderPlan LastPlan { get; private set; } = RenderGraph.ForScene(new Scene());
     public bool LastFrameLit { get; private set; }
@@ -113,12 +115,15 @@ public sealed partial class SdlHost : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         long start = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
         double upload = 0, color = 0;
-        double? shadow = null, overlay = null, transparent = null, post = null;
+        double? shadow = null, overlay = null, transparent = null, post = null, depthPass = null;
         UploadedBytes = DrawCalls = 0;
         Triangles = 0;
         Array.Clear(_stats);
+        Array.Clear(_cascadeStats);
         var plan = RenderGraph.ForScene(scene);
+        _cascades.Update(scene);
         PrepareFrame(plan, scene.HdrExposure.HasValue);
+        if (plan.Has(FrameStage.Shadow)) PrepareSunMap(plan);
         _localLights.Update(scene);
         PrepareLocalShadows();
         if (pngPath is not null && _download == 0)
@@ -138,9 +143,14 @@ public sealed partial class SdlHost : IDisposable
                 switch (stage)
                 {
                     case FrameStage.Shadow:
-                        Render(commands, scene, RenderPass.Shadow);
+                        if (_cascades.Count > 0) DrawCascades(commands, scene);
+                        else Render(commands, scene, RenderPass.Shadow);
                         if (_localAtlas != 0) DrawLocalShadows(commands, scene);
                         shadow = Elapsed(begin);
+                        break;
+                    case FrameStage.Depth:
+                        DrawSceneDepth(commands, scene);
+                        depthPass = Elapsed(begin);
                         break;
                     case FrameStage.Opaque:
                         Render(commands, scene, RenderPass.Color, plan.Has(FrameStage.Transparent));
@@ -193,7 +203,7 @@ public sealed partial class SdlHost : IDisposable
             double waitMs = wait ? Stopwatch.GetElapsedTime(submitted).TotalMilliseconds : 0;
             LastTimings = new(Stopwatch.GetElapsedTime(start, submitted).TotalMilliseconds,
                 waitMs, upload, shadow, color, overlay)
-                { TransparentMs = transparent, PostProcessMs = post };
+                { TransparentMs = transparent, PostProcessMs = post, DepthMs = depthPass };
         }
         if (pngPath is not null)
             SaveImage(pngPath);
@@ -265,12 +275,13 @@ public sealed partial class SdlHost : IDisposable
                     new() { Texture = _shadowMap, Sampler = _sampler },
                     new() { Texture = _localAtlas == 0 ? _shadowMap : _localAtlas, Sampler = _sampler },
                     new() { Texture = _environment == 0 ? _atlas : _environment,
-                        Sampler = _environment == 0 ? _sampler : _environmentSampler }
+                        Sampler = _environment == 0 ? _sampler : _environmentSampler },
+                    SceneDepthBinding
                 ];
-                BindGPUFragmentSamplers(pass, 0, textures, lit ? 4u : 1u);
+                BindGPUFragmentSamplers(pass, 0, textures, lit ? 5u : 1u);
                 if (lit)
                 {
-                    var bytes = MemoryMarshal.AsBytes(_localLights.Data.AsSpan());
+                    var bytes = FragmentUniforms();
                     PushGPUFragmentUniformData(commands, 0, bytes, (uint)bytes.Length);
                 }
             }
@@ -301,20 +312,23 @@ public sealed partial class SdlHost : IDisposable
                     Y = tile / LocalLightBuffer.Columns * TileSize,
                     W = TileSize, H = TileSize, MinDepth = 0, MaxDepth = 1
                 });
-                DrawBatches(commands, pass, scene, RenderPass.Shadow, _shadowPipeline, tile);
+                DrawBatches(commands, pass, scene, RenderPass.Shadow, _shadowPipeline, _localLights.Matrix(tile));
             }
         }
         finally { EndGPURenderPass(pass); }
     }
 
-    private void DrawBatches(nint commands, nint pass, Scene scene, RenderPass required, nint pipeline, int tile = -1)
+    // A light matrix replaces the sun projection for local faces and cascades. The camera
+    // depth prepass draws the casters visible in the color pass with the camera matrix.
+    private void DrawBatches(nint commands, nint pass, Scene scene, RenderPass required, nint pipeline,
+        Matrix4x4? light = null, bool camera = false)
     {
         var uniforms = new LitUniforms { Camera = scene.ViewProjection, Lighting = scene.Lighting.GetValueOrDefault() };
         bool shadow = required == RenderPass.Shadow;
         bool overlay = required == RenderPass.Overlay;
         bool lit = !overlay && scene.Lighting.HasValue;
-        if (tile >= 0)
-            uniforms.Lighting = uniforms.Lighting with { LightViewProjection = _localLights.Matrix(tile) };
+        if (light is { } projection)
+            uniforms.Lighting = uniforms.Lighting with { LightViewProjection = projection };
         uniforms.Material.Y = _worldFormat == FloatColor ? 1 : 0;
         if (!lit) Push(commands, overlay ? Matrix4x4.Identity : uniforms.Camera);
         Surface? previous = null;
@@ -325,7 +339,7 @@ public sealed partial class SdlHost : IDisposable
         Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[3];
         foreach (var batch in scene.Batches)
         {
-            if ((batch.Passes & required) == 0) continue;
+            if ((batch.Passes & required) == 0 || camera && (batch.Passes & RenderPass.Color) == 0) continue;
             var (mesh, instances) = batch;
             if (instances.Length == 0 || mesh.Indices.Length == 0)
                 continue;

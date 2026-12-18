@@ -24,6 +24,7 @@ internal sealed partial class WebRenderer
     private readonly Slots<SamplerKey> _samplers = new();
     private readonly List<bool> _mipped = [];
     private readonly LocalLightBuffer _localLights = new();
+    private readonly CascadeBuffer _cascades = new();
     private int[] _draws = [];
     private int[] _mapBindings = [];
     private PbrUniforms[] _pbr = [];
@@ -53,6 +54,7 @@ internal sealed partial class WebRenderer
         if (_profiling) BeginSubmission();
         var plan = RenderGraph.ForScene(scene);
         _localLights.Update(scene);
+        _cascades.Update(scene);
         if (_texture != scene.Texture)
         {
             var atlas = scene.Texture;
@@ -228,10 +230,12 @@ internal sealed partial class WebRenderer
         fixed (Vector4* parameters = _surfaceParameters)
         fixed (float* local = _localLights.Data)
         fixed (int* tiles = _localLights.Tiles)
+        fixed (float* cascades = _cascades.Data)
             Submit((int)&vp, (int)&clear, (int)draws, count, scene.Lighting.HasValue ? (int)&lighting : 0,
                 plan.PackedStages, plan.Has(FrameStage.PostProcess) ? (int)&tint : 0, (int)pbr, exposure,
                 scene.LocalLights.Length == 0 && environment is null ? 0 : (int)local,
-                (int)tiles, _localLights.ShadowFaces, (int)bindings, (int)programs, surfaces == null ? 0 : (int)parameters);
+                (int)tiles, _localLights.ShadowFaces, (int)bindings, (int)programs, surfaces == null ? 0 : (int)parameters,
+                _cascades.Count == 0 ? 0 : (int)cascades, _cascades.Count, _cascades.Resolution, _localLights.ShadowsDropped);
 
         _vertices.EndFrame();
         _indices.EndFrame();
@@ -369,5 +373,6 @@ internal sealed partial class WebRenderer
     [JSImport("submit", "renderer")]
     private static partial void Submit(int viewProjection, int clear, int draws, int count,
         int lighting, int stages, int tint, int materials, float exposure, int local, int tiles, int localShadowFaces,
-        int mapBindings, int surfaces, int surfaceParameters);
+        int mapBindings, int surfaces, int surfaceParameters, int cascades, int cascadeCount, int cascadeResolution,
+        int localShadowsDropped);
 }

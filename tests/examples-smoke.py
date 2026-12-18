@@ -118,10 +118,18 @@ with tempfile.TemporaryDirectory() as tmp:
     assert frames[0]["state"] == frames[-1]["state"] != frames[360]["state"]
     assert [(f["tick"], e["kind"]) for f in frames for e in f["events"]] == [
         (360, "reversed"), (720, "reversed")]
+    trace = Path(tmp) / "meridian.json"
+    end = run("Meridian", "--verify", "--expect-complete", "--save", trace)
+    assert end["verified"] and end["succeeded"] and end["tick"] == 960
+    frames = json.loads(trace.read_text())["frames"]
+    # The second walk repeats the camera path under the sunset light.
+    assert frames[0]["state"] == frames[-1]["state"] and frames[240]["state"]["sun"] == "noon"
+    assert frames[720]["state"] == dict(frames[240]["state"], sun="sunset")
+    assert [(f["tick"], e["objectId"]) for f in frames for e in f["events"]] == [(480, "sunset"), (960, "noon")]
     # The generators for these films previously collapsed whole rows of triangles.
-    for name in ("Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold", "Verdigris"):
+    for name in ("Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold", "Verdigris", "Meridian"):
         frame = subprocess.run([*CLI, "audit", "--project", ROOT / "samples" / name, "--no-build", "--tick", "60"],
                                capture_output=True, text=True, env=ENV, timeout=60, check=True)
         report = json.loads(frame.stdout)["audit"]
         assert not report["warnings"] and not report["incomplete"], (name, report["issues"])
-    print("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, Ornithopter, Threshold and Verdigris.")
+    print("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, Ornithopter, Threshold, Verdigris and Meridian.")

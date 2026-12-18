@@ -45,9 +45,10 @@ export async function run({quality, frames}) {
         if (profile.width !== width || profile.height !== height)
             throw Error('Profile did not follow canvas size');
         const counts = {};
-        for (const name of ['shadow', 'color', 'transparent', 'postProcess', 'overlay']) {
+        // The depth prepass key appears only on frames that run it.
+        for (const name of ['shadow', 'color', 'transparent', 'postProcess', 'overlay', 'depth']) {
             const stage = ({ color: 'opaque', overlay: 'hud' })[name] ?? name;
-            if (stages.includes(stage) ? !(passes[name]?.cpuMs >= 0) : passes[name] !== null)
+            if (stages.includes(stage) ? !(passes[name]?.cpuMs >= 0) : (passes[name] ?? null) !== null)
                 throw Error(JSON.stringify({ stages, passes }));
             counts[stage.toLowerCase()] = passes[name] ? [passes[name].drawCalls, passes[name].triangles] : [0, 0];
         }

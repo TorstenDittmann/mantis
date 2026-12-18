@@ -52,16 +52,55 @@ public sealed class LocalLightBuffer
     public const int Rows = LocalLight.Limit;
     private const int MatrixOffset = 4 * (1 + 4 * Rows);
     // The std140 layout in lit.frag has one header, four vec4s per light, then six matrices per light.
-    public float[] Data { get; } = new float[MatrixOffset + Columns * Rows * 16];
+    public const int Floats = MatrixOffset + Columns * Rows * 16;
+    public float[] Data { get; } = new float[Floats];
     public int[] Tiles { get; } = new int[Columns * Rows];
     public int ShadowFaces { get; private set; }
+    /// <summary>Shadowed lights that did not fit Scene.LocalShadowBudget in the last update.</summary>
+    public int ShadowsDropped { get; private set; }
+    private readonly bool[] _granted = new bool[Rows];
+
+    // Rank casters by the distance from the eye to their range, then by index, and admit
+    // each one whose faces still fit. A point light costs six projections, a spotlight one.
+    private void Grant(Scene scene)
+    {
+        var lights = scene.LocalLights;
+        Array.Clear(_granted);
+        if (scene.LocalShadowBudget < 0)
+            throw new ArgumentOutOfRangeException(nameof(scene.LocalShadowBudget), "Expected a nonnegative shadow budget.");
+        Span<int> order = stackalloc int[Rows];
+        Span<float> distance = stackalloc float[Rows];
+        int casters = 0;
+        var sun = scene.Lighting.GetValueOrDefault();
+        var eye = new Vector3(sun.EyeTime.X, sun.EyeTime.Y, sun.EyeTime.Z);
+        for (int i = 0; i < lights.Length; i++)
+        {
+            if (!lights[i].Casts) continue;
+            distance[i] = MathF.Max(0, Vector3.Distance(eye, lights[i].Position) - lights[i].Range);
+            int at = casters++;
+            while (at > 0 && distance[order[at - 1]] > distance[i]) order[at] = order[--at];
+            order[at] = i;
+        }
+        int budget = scene.LocalShadowBudget;
+        foreach (int i in order[..casters])
+        {
+            int faces = lights[i].IsSpot ? 1 : Columns;
+            if (faces <= budget)
+            {
+                _granted[i] = true;
+                budget -= faces;
+            }
+            else ShadowsDropped++;
+        }
+    }
 
     public Matrix4x4 Matrix(int tile) => MemoryMarshal.Cast<float, Matrix4x4>(Data.AsSpan(MatrixOffset))[tile];
 
     public void Update(Scene scene)
     {
         var lights = scene.LocalLights;
-        ShadowFaces = 0;
+        ShadowFaces = ShadowsDropped = 0;
+        Grant(scene);
         Data[0] = lights.Length;
         // The spare header components control IBL. Zero intensity removes ambient light.
         if (scene.Environment is { } env)
@@ -79,8 +118,8 @@ public sealed class LocalLightBuffer
             fields[4 * i] = new(light.Position, light.Range);
             fields[4 * i + 1] = new(light.Intensity, light.IsSpot ? 1 : 0);
             fields[4 * i + 2] = new(axis, light.IsSpot ? MathF.Cos(light.OuterAngle) : 0);
-            fields[4 * i + 3] = new(light.IsSpot ? MathF.Cos(light.InnerAngle) : 0, light.Casts ? 1 : 0, 0, 0);
-            if (!light.Casts) continue;
+            fields[4 * i + 3] = new(light.IsSpot ? MathF.Cos(light.InnerAngle) : 0, _granted[i] ? 1 : 0, 0, 0);
+            if (!_granted[i]) continue;
 
             float fov = light.IsSpot ? light.OuterAngle * 2 : MathF.PI / 2;
             var projection = Matrix4x4.CreatePerspectiveFieldOfView(fov, 1, MathF.Min(.02f, light.Range * .005f), light.Range);

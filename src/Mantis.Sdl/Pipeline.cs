@@ -35,16 +35,14 @@ public sealed partial class SdlHost
     private void EnsureLighting()
     {
         if (_litPipeline != 0) return;
-        if (_shadowMap == 0)
-            _shadowMap = Target(ShadowSize, ShadowSize, Depth,
-                GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler);
+        if (_shadowMap == 0) AllocateSunMap();
         if (_shadowPipeline == 0) _shadowPipeline = CreatePipeline("shadow", 0, depthOnly: true);
         if (AntialiasLitScenes)
         {
             if (TryMultisample(GPUSampleCount.SampleCount4)) return;
             if (TryMultisample(GPUSampleCount.SampleCount2)) return;
         }
-        _litPipeline = CreatePipeline("lit", 4);
+        _litPipeline = CreatePipeline("lit", 5);
     }
 
     private bool TryMultisample(GPUSampleCount samples)
@@ -55,7 +53,7 @@ public sealed partial class SdlHost
         {
             _multisampleColor = Target(Width, Height, _worldFormat, GPUTextureUsageFlags.ColorTarget, samples);
             _multisampleDepth = Target(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget, samples);
-            _litPipeline = CreatePipeline("lit", 4, samples: samples);
+            _litPipeline = CreatePipeline("lit", 5, samples: samples);
             LitSamples = samples == GPUSampleCount.SampleCount4 ? 4 : 2;
             return true;
         }
