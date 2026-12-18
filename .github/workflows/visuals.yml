@@ -63,6 +63,10 @@ jobs:
         run: python -B tests/hdr-smoke.py
       - name: Compare point and spot shadow coverage and local lighting across Vulkan and WebGL
         run: python -B tests/local-lights-smoke.py
+      - name: Match 117 clustered lamps with the analytic sum
+        run: python -B tests/many-lights-smoke.py
+      - name: Walk the Gaslight route past hundreds of lamps and compare with an uncapped sum
+        run: python -B tests/light-route-smoke.py
       - name: Compare cascaded sun shadows, shimmer, contact shadows and shadow budgets across Vulkan and WebGL
         run: python -B tests/cascades-smoke.py
       - name: Check image-based lighting across polished, rough and matte surfaces

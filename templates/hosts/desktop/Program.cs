@@ -294,6 +294,9 @@ try
         double simulation = 0, sceneTime = 0, submission = 0, wait = 0, upload = 0;
         double shadow = 0, color = 0, overlay = 0, transparent = 0, post = 0, depth = 0;
         int overlays = 0, alphaFrames = 0, postFrames = 0, depthFrames = 0;
+        // Light clusters across the measured frames: build time, the busiest frame and overflow.
+        double clusterMs = 0;
+        int mostVisible = 0, mostAssignments = 0, longestList = 0, overflowFrames = 0;
         double lastSimulation = 0, lastScene = 0;
         System.Numerics.Matrix4x4 camera = default;
         start = Stopwatch.GetTimestamp();
@@ -323,6 +326,11 @@ try
             if (profile.DepthMs is double d) { depth += d; depthFrames++; }
             if (profile.OverlayMs is double o) { overlay += o; overlays++; }
             totalUploadBytes += host.UploadedBytes;
+            clusterMs += host.LocalLightBuildMs;
+            mostVisible = Math.Max(mostVisible, host.VisibleLocalLights);
+            mostAssignments = Math.Max(mostAssignments, host.LocalLightAssignments);
+            longestList = Math.Max(longestList, host.PeakClusterLights);
+            if (host.LocalLightOverflow > 0) overflowFrames++;
         }
         double seconds = Stopwatch.GetElapsedTime(start).TotalSeconds;
         using var process = Process.GetCurrentProcess();
@@ -359,6 +367,12 @@ try
             worldFormat = host.WorldFormat, hdrStatus = host.HdrStatus, hdrReason = host.HdrReason,
             localShadowFaces = host.LocalShadowFaces, localShadowsDropped = host.LocalShadowsDropped,
             shadowCascades = host.ShadowCascades,
+            localLights = new
+            {
+                count = host.LocalLightCount, visible = host.VisibleLocalLights, assignments = host.LocalLightAssignments,
+                peakPerCluster = host.PeakClusterLights, overflow = host.LocalLightOverflow,
+                bytes = host.LocalLightBytes, buildMs = host.LocalLightBuildMs
+            },
             stages = Stages(), gpuStatus = "unavailable",
             passes = new
             {
@@ -379,6 +393,11 @@ try
             simulationMs = simulation / frames, sceneMs = sceneTime / frames,
             submissionMs = submission / frames, waitMs = wait / frames, uploadMs = upload / frames,
             gpuStatus = "unavailable", gpuReason = "SDL GPU has no portable pass timestamp queries.",
+            localLights = new
+            {
+                buildMs = clusterMs / frames, visible = mostVisible, assignments = mostAssignments,
+                peakPerCluster = longestList, overflowFrames
+            },
             passes = new
             {
                 shadow = Pass(shadow, litFrames), color = Pass(color, frames),

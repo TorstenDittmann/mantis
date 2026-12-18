@@ -69,6 +69,8 @@ Compare the following fields in the native last frame and the browser’s `windo
 
 Read `localShadowFaces` for the additional [point and spot light projections](local-lights.md#budget-shadows) and `localShadowsDropped` for shadowed lights over `Scene.LocalShadowBudget`. Shadow pass timings and draws include the local faces. With [cascaded sun shadows](sun-shadows.md), `shadowCascades` is the active count and `passes.shadow.cascades` lists `drawCalls` and `triangles` for each cascade in atlas order. `passes.depth` reports the contact shadow prepass, and its stage name is `depth`. The browser adds that key only when the stage runs. The local depth atlas contributes to target memory only while at least one such face is active.
 
+`localLights` reports the [light clusters](local-lights.md#light-many-lamps) of the frame: `count`, `visible`, `assignments`, `peakPerCluster`, `overflow`, uploaded `bytes` and the CPU `buildMs`, which submission time includes. It is null in the browser before the first lit frame. The native benchmark also summarizes the measured frames in `measurements.localLights` with the mean `buildMs`, the largest `visible`, `assignments` and `peakPerCluster`, and `overflowFrames`.
+
 Read `worldFormat`, `hdrStatus` and `hdrReason` on the last frame for the actual [HDR path](hdr.md). A fallback frame uses RGBA8 and ignores the exposure request.
 
 These sizes describe engine-owned resources. Physical residency and device-wide memory pressure require vendor tools. To inspect the initial plan without a graphics device, run `mantis check --project samples/Glasshouse` or call MCP `check` and read `renderGraph`.
