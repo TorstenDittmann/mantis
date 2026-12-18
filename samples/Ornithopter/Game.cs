@@ -1,3 +1,4 @@
+using static MantisProject.Finishing;
 using System.Numerics;
 using System.Text.Json.Nodes;
 using Mantis.Core;
@@ -94,10 +95,10 @@ internal sealed partial class Workshop
     public Workshop()
     {
         var assets = Assets.Load(typeof(ProjectGame).Assembly);
-        InstallCase(assets.Scene("dial"));
-        assets.Scene("automaton").AppendTo(_scene);
-        _wheels = new(_scene, assets.Scene("wheel"), 2);
-        _rods = new(_scene, assets.Scene("rod"), 4);
+        InstallCase(Dress(assets.Scene("dial"), "brass", .5f));
+        Dress(assets.Scene("automaton"), "brass", .25f).AppendTo(_scene);
+        _wheels = new(_scene, Dress(assets.Scene("wheel"), "cast", .15f), 2);
+        _rods = new(_scene, Dress(assets.Scene("rod"), "brushed", .2f), 4);
         _jewels = new(_scene, assets.Scene("ocellus"), 4);
         _fore = new(_scene, fore: true);
         _hind = new(_scene, fore: false);

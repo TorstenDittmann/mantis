@@ -78,7 +78,8 @@ public static class Finishes
         }
         return new Mesh(vertices.ToArray(), indices)
         {
-            Material = source.Material, Surface = source.Surface, Maps = maps with { DoubleSided = source.Maps?.DoubleSided ?? false },
+            Material = source.Material, Surface = source.Surface, Maps = source.Maps is { } own
+                ? maps with { Alpha = own.Alpha, Cutoff = own.Cutoff, DoubleSided = own.DoubleSided } : maps,
             Uv1 = uv1.ToArray()
         };
     }

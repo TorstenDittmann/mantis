@@ -94,10 +94,10 @@ internal sealed partial class Garden
         _entrance.Label(_hinge, "door");
         _scene.Environment = new(Daylight.Sky());
         Matrix4x4.Invert(_entrance.GetWorld(_hinge), out _worldToHinge);
-        _inlay = Glaze(assets.Mesh("filigree"), .58f, .29f);
+        _inlay = Glaze(assets.Mesh("filigree"), .58f, .29f, "brass", .3f);
         Surfaces(assets.Mesh("amphora"));
         Paving();
-        Place(Prop(assets.Mesh("archivolt"), .24f, .392f), Vector3.Zero, Vector3.One, 0xffffff);
+        Place(Prop(assets.Mesh("archivolt"), .24f, .392f, "stone", 1f), Vector3.Zero, Vector3.One, 0xffffff);
         Facade(assets.Mesh("lantern"), assets.Mesh("flowerbox"));
         Arcade(assets.Mesh("colonnette"));
         Fountain(assets.Mesh("basin"), assets.Mesh("kingfisher"));
