@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <MantisRoot Condition="'$(MantisRoot)' == ''">$(MSBuildThisFileDirectory)../..</MantisRoot>
+  </PropertyGroup>
+  <Import Project="Mantis.local.props" Condition="'$(MantisRoot)' == '' and Exists('Mantis.local.props')" />
+  <ItemGroup>
+    <Compile Remove="Checks/**" />
+    <ProjectReference Include="$(MantisRoot)/src/Mantis.Game/Mantis.Game.csproj" />
+    <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" />
+  </ItemGroup>
+</Project>

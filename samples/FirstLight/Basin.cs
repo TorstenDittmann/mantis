@@ -1,4 +1,4 @@
-sealed partial class Film
+partial class Film
 {
     // Ortho depth of the actual cliffs, scree and ledges seen from above.
     // This also provides offscreen geometry for the pool reflection rays.

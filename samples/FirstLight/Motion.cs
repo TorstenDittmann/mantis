@@ -1,4 +1,4 @@
-sealed partial class Film
+partial class Film
 {
     Vector2 kneeAngles;
     // Measure in chest space, so camera and character travel don't count as cloth movement.

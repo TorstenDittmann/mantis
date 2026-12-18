@@ -1,11 +1,11 @@
-sealed partial class Film
+partial class Film
 {
-    // One instance per parcel. The Metal pass integrates projected thickness
-    // after depth testing against the opaque gorge. No fall surface is drawn.
+    // One instance per parcel. Wind.cs moves each kept parcel along its arc
+    // and draws it as a soft disc. No fall surface is drawn.
     readonly List<Instance> water = [];
     readonly Random sprayRandom = new(9593);
     readonly List<(Vector3 point, float power, float phase)> strikes = [];
-    // Phase constants match the inlet oscillation in film.metal (radians).
+    // Phase constants match the inlet oscillation in Wind.cs and water.glsl (radians).
     const float PulseFrequency = 3.36f, PhasePerMetre = .43f, WaveSpeed = 2.15f;
     readonly Random crownRandom = new(1927);
     float[] bed = [];

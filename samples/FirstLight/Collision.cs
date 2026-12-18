@@ -1,19 +1,14 @@
-sealed partial class Film
+partial class Film
 {
     // A conservative depth buffer in the chest frame. Every source triangle
     // belongs to one box, including the thin trim and the end of the scabbard.
     record struct Hull(Vector3 C, Vector3 E);
-#if FIRST_LIGHT_WEB
-    readonly Hull[][] shell;
-#else
     readonly Dictionary<Mesh, Hull[]> shell = new();
-#endif
     const int NX = 78, NY = 111;
     readonly float[] limit = new float[NX * NY], bias = new float[NX * NY];
     readonly float[] required = new float[W * N];
     static int CellX(float x) => Math.Clamp((int)(x * 50 + 39), 0, NX - 1);
     static int CellY(float y) => Math.Clamp((int)(y * 50 + 6), 0, NY - 1);
-#if !FIRST_LIGHT_WEB
     void Fit(Mesh mesh)
     {
         Dictionary<(int, int, int), (Vector3, Vector3)> regions = new();
@@ -32,9 +27,6 @@ sealed partial class Film
         shell[mesh] = regions.Values.Select(r => new Hull((r.Item1 + r.Item2) * .5f, (r.Item2 - r.Item1) * .5f)).ToArray();
     }
     void Stamp(Mesh mesh, Matrix4x4 m)
-#else
-    void Stamp(int mesh, Matrix4x4 m)
-#endif
     {
         var abs = m;
         abs.M11 = Abs(m.M11); abs.M12 = Abs(m.M12); abs.M13 = Abs(m.M13);
@@ -54,11 +46,7 @@ sealed partial class Film
     {
         Array.Clear(limit);
         Matrix4x4.Invert(chest, out var inverse);
-#if FIRST_LIGHT_WEB
-        for (int i = 0; i < shell.Length; i++) if (shell[i].Length > 0) Stamp(i, bones[i] * inverse);
-#else
         for (int i = 0; i < parts.Length; i++) if (!parts[i].MeshName.StartsWith("redcowl", StringComparison.Ordinal)) Stamp(parts[i].Mesh, bones[i] * inverse);
-#endif
         // Extend contact outward smoothly so the fabric bends around protrusions.
         Array.Copy(limit, bias, limit.Length);
         for (int j = 0; j < NY; j++)
