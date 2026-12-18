@@ -136,7 +136,7 @@ public sealed class ModelScene
                     ? _rest[i].Instances : [new Instance(world, Vector4.One)];
             }
             var pass = part.Mesh.Maps!.Alpha == AlphaMode.Blend ? RenderPass.Transparent : RenderPass.Both;
-            result[i] = new Batch(part.Mesh, instances) { Passes = pass };
+            result[i] = new Batch(part.Mesh, instances) { Passes = pass, Id = Nodes[part.NodeIndex].Name };
         }
         return result;
     }

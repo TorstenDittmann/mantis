@@ -54,6 +54,30 @@
       <article id="before"></article>
       <article id="after"></article>
     </section>
+    <section id="inspect" aria-label="Scene inspector" hidden>
+      <div class="heading">
+        <strong>Inspect</strong>
+        <span id="pick-hint"></span>
+        <div id="cameras" role="group" aria-label="Camera bookmarks"></div>
+      </div>
+      <div class="picks">
+        <div class="pick" data-run="0">
+          <span class="tag">Before</span>
+          <div class="frame"><canvas aria-label="Before frame. Click to pick an object."></canvas></div>
+          <div class="result"></div>
+        </div>
+        <div class="pick" data-run="1">
+          <span class="tag">After</span>
+          <div class="frame"><canvas aria-label="After frame. Click to pick an object."></canvas></div>
+          <div class="result"></div>
+        </div>
+      </div>
+      <div class="bookmark">
+        <label>Save this camera as <input id="camera-name" value="review" spellcheck="false" aria-label="Bookmark name"></label>
+        <code id="camera-command"></code>
+        <button id="camera-copy" class="button">Copy command</button>
+      </div>
+    </section>
     <section id="state" aria-label="Object state" hidden>
       <div class="heading">
         <strong>Object state</strong>
