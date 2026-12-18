@@ -55,6 +55,21 @@ public override void Loops(AudioLoops loops)
 
 Read game state in `Loops` and never change it. A loop is a function of the current tick, so replays, seeks and restarts play the same loops at the same volume and pitch, and the [same replay sends the same commands](../tests/Mantis.Tests/LoopingAudioTests.cs). The position within a loop's cycle is not part of that contract. Loops are silent while playback holds a tick, such as when paused, stepping or finished. The next played tick starts them again. Muting stops loops too. They return on the first tick after the sound comes back.
 
+## Start partway through a clip
+
+Set `StartOffset` to the seconds into the clip where a voice begins. Layered music that always starts from the top lines up the same way every run. A start point picked once from the seeded random state varies the layers and keeps replays identical.
+
+```csharp
+private float _padStart;
+
+protected override void OnReset() => _padStart = new Random(Seed).NextSingle() * Pad.Duration;
+
+public override void Loops(AudioLoops loops) =>
+    loops.Add("pad", new(Pad, Group: AudioGroup.Music) { StartOffset = _padStart });
+```
+
+The offset is in clip time, so `Pitch` does not move it. A loop wraps it into one cycle and applies it each time its voice starts, including after a mute or a hold. Changing it while the loop plays has no effect until the loop restarts. A one-shot uses the same offset and stays silent when it would start past its end. `SoundClip.Duration` gives the clip length in seconds. A negative or non-finite offset throws. Hosts built with the older `StartVoice` callback ignore the offset and start every voice at the top.
+
 ## Bend pitch
 
 `Pitch` sets the playback rate of any sound, one-shot or loop, from 1/8 to 8. A value of 2 plays an octave higher and twice as fast, and 0.5 an octave lower and half as fast. A one-shot keeps the pitch of the event that started it. Hosts resample with linear interpolation.
@@ -78,6 +93,6 @@ Playback supports up to 16 simultaneous one-shot voices, plus up to 16 loops. Si
 
 ## Implement a host
 
-Call `AudioPlayer.Advance(game)` on the player instance once after each successful playback tick. Its start callback receives a slot, immutable mono samples at 24 kHz, whether the voice loops, and a `VoiceMix` with left and right gains and the pitch. Its update callback receives the slot and a new mix. Return false if playback failed or the slot has finished. A loop that reports false starts again on the same tick, which recovers loops after a mute or a cleared device. The stop callback fades a loop out and frees its slot. One-shots use slots 0 to 15 and loops slots 16 to 31, so give the host `AudioPlayer.SlotCount` voices. A host built with the older two-callback constructor keeps its one-shots, ignores pitch and plays no loops.
+Call `AudioPlayer.Advance(game)` on the player instance once after each successful playback tick. Its start callback receives a slot, immutable mono samples at 24 kHz, whether the voice loops, a `VoiceMix` with left and right gains and the pitch, and the first sample to play. That offset is always inside the clip. A callback without the offset parameter keeps working and starts at the top. Its update callback receives the slot and a new mix. Return false if playback failed or the slot has finished. A loop that reports false starts again on the same tick, which recovers loops after a mute or a cleared device. The stop callback fades a loop out and frees its slot. One-shots use slots 0 to 15 and loops slots 16 to 31, so give the host `AudioPlayer.SlotCount` voices. A host built with the older two-callback constructor keeps its one-shots, ignores pitch and plays no loops.
 
 The [SDL host](../src/Mantis.Sdl/SdlAudio.cs) mixes to stereo in the audio callback, ramps gain and pitch across each block and lets SDL resample for the device. Call `HoldLoops` while playback holds a tick. The [browser host](../src/Mantis.Web/wwwroot/main.js) feeds two gain nodes and a stereo channel merger and smooths `playbackRate` with the gains. The [browser regression](../tests/loops-web-smoke.py) plays the Outpost replay twice and checks the cross-fade, the fan's rise, the release when the replay ends and identical commands across runs.

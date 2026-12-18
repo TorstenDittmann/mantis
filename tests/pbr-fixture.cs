@@ -37,7 +37,7 @@ internal static partial class Program
         {
             Texture = atlas.Texture,
             Lighting = new Lighting(Matrix4x4.CreateTranslation(4, 0, 0), new(new Vector3(light.Eye), 0),
-                new(Vector3.Normalize(new Vector3(sun)), sun[3]), default, new(light.Haze))
+                new(Sun(new Vector3(sun)), sun[3]), default, new(light.Haze))
         };
         for (int i = 0; i < grid.Swatches.Length; i++)
         {
@@ -58,6 +58,10 @@ internal static partial class Program
         }
         return scene;
     }
+
+    // A zero direction is a scene without a sun.
+    private static Vector3 Sun(Vector3 direction) =>
+        direction == Vector3.Zero ? direction : Vector3.Normalize(direction);
 
 #if WEB
     private static readonly WebRenderer Renderer = new();
