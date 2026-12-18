@@ -89,6 +89,8 @@ jobs:
         run: python -B tests/glass-smoke.py
       - name: Check projected decals across a corner, fades, eviction and wall removal
         run: python -B tests/decals-smoke.py
+      - name: Compare soft transparent edges against the camera depth with a reference on Vulkan and WebGL
+        run: python -B tests/soft-smoke.py
       - name: Compare every debug capture pass with a reference and trace reversed normals to their OBJ file
         run: python -B tests/debug-smoke.py
       - name: Compare live pose revisions and shared instance uploads

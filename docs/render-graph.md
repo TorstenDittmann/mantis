@@ -32,6 +32,18 @@ The resulting stages are `Opaque → Transparent → PostProcess → Hud`. The y
 
 Submit transparent batches **back to front**, including instances within each batch. Both renderers preserve submission order within a pass. Transparent fragments test against the opaque depth buffer, blend over the existing color and leave depth unchanged. Setting alpha alone keeps a default batch in the depth-writing pass. If the camera moves, update the order as needed. Reuse unchanged instance arrays and provide a new array whenever data or order changes, since hosts cache uploads by array identity.
 
+## Soften transparent edges
+
+A large blended quad shows a hard line where it cuts through the ground or a prop, because each pixel is either in front of the opaque depth or rejected. Set `Batch.SoftDistance` to fade the batch's alpha over that many world units in front of the nearest opaque surface. This is the usual soft-particle or proximity fade for mist, smoke, dust and light shafts.
+
+```csharp
+scene.Batches.Add(new Batch(mist, instances) { Passes = RenderPass.Transparent, SoftDistance = .6f });
+```
+
+The fade follows a smoothstep of the gap along each pixel's view ray, so it works with perspective and orthographic cameras. It multiplies the final alpha of legacy surfaces, PBR materials, surface maps and surface shaders alike. The distance must be in (0, 1000] world units on a `Transparent` batch in a scene with `Lighting`. A drawable soft batch schedules the `Depth` stage, which then draws every batch flagged `Color` except smoke and sky, as it does for an atmosphere. [Camera views](camera-views.md) draw soft batches with hard edges. Keep glass and other surfaces that should meet their frames sharply in a separate batch without a soft distance. [Glasshouse](../samples/Glasshouse) splits its sorted alpha quads into a hard glass shell, soft mist and shafts, then glows.
+
+The [pixel test](../tests/soft-smoke.py) draws a glowing sheet that leans back into an emissive wall. It compares every pixel of soft, hard and perspective frames with an analytic reference on SDL and WebGL, with and without multisampling, and checks that the camera depth target is released with the last soft draw. Run it from the repository root after a Release build with `python3 -B tests/soft-smoke.py --out artifacts/soft-review`.
+
 ## Select stages
 
 [`Batch.Passes`](../src/Mantis.Rendering/Scene.cs) is a flag mask. The default `Both` is `Color | Shadow`. Use `None` to skip drawing, `Overlay` for HUD-only geometry or `Transparent | Shadow` for a translucent shadow caster. `Transparent` cannot combine with `Color` or `Overlay`. Unknown bits and invalid combinations throw even on an empty batch. A drawable batch needs both instances and mesh indices.
@@ -40,7 +52,7 @@ Submit transparent batches **back to front**, including instances within each ba
 | --- | --- | --- | --- |
 | `Shadow` | `scene.Lighting` is set, even with no casters | Geometry and atlas | `ShadowDepth` |
 | `Views` | `scene.Views` has a [camera view](camera-views.md) | Geometry, atlas and `ShadowDepth` | `ViewColor` |
-| `Depth` | [`scene.SunShadows`](sun-shadows.md) has a positive `ContactLength`, or [`scene.Atmosphere`](atmosphere.md) is set | Geometry and atlas | `SceneDepth` |
+| `Depth` | [`scene.SunShadows`](sun-shadows.md) has a positive `ContactLength`, [`scene.Atmosphere`](atmosphere.md) is set, or a drawable batch has a [`SoftDistance`](#soften-transparent-edges) | Geometry and atlas | `SceneDepth` |
 | `Opaque` | Always, including a clear-only frame | Geometry and atlas, plus `ShadowDepth` when lit, `SceneDepth` with contact shadows and `ViewColor` with views | `OpaqueColor`, `WorldDepth`, and `RefractionColor` when a drawable transparent batch is [transmissive](surface-maps.md#refract-through-glass) |
 | `Transparent` | A drawable batch has `Transparent` | Opaque inputs plus `OpaqueColor` and `WorldDepth`, and `RefractionColor` with transmissive glass | `TransparentColor` |
 | `Atmosphere` | [`scene.Atmosphere`](atmosphere.md) is set | Opaque inputs, `SceneDepth` and the latest world color | `FoggedColor` |
@@ -48,7 +60,7 @@ Submit transparent batches **back to front**, including instances within each ba
 | `PostProcess` | `scene.PostTint`, [`scene.HdrExposure`](hdr.md), `scene.Lens` or `scene.Temporal` is set, or a drawable batch is transmissive | Latest world color, and `MotionVectors` with TAA | `GradedColor` |
 | `Hud` | A drawable batch has `Overlay` | Geometry, atlas and latest color | `HudColor` |
 
-`Shadow` draws only batches flagged `Shadow` and skips water, smoke and sky. With cascades it draws the casters once per cascade tile. `Depth` draws batches flagged `Both` from the camera with the same depth programs. With an atmosphere it draws every batch flagged `Color` except smoke and sky, so fog stops at the ground even when the ground casts no shadow. `Atmosphere` blends one full-screen triangle over the resolved world. `Motion` draws every batch flagged `Color` except smoke into its own motion target and depth, and post-processing resolves the [temporal history](temporal-antialiasing.md) before bloom. `Opaque` clears the world color and depth and draws batches flagged `Color`. `Hud` clears depth, keeps color and uses the basic shader after any tint.
+`Shadow` draws only batches flagged `Shadow` and skips water, smoke and sky. With cascades it draws the casters once per cascade tile. `Depth` draws batches flagged `Both` from the camera with the same depth programs. With an atmosphere or a soft transparent batch it draws every batch flagged `Color` except smoke and sky, so fog stops at the ground even when the ground casts no shadow. `RenderGraph.DepthCoversOpaque(scene)` reports which content the hosts draw. `Atmosphere` blends one full-screen triangle over the resolved world. `Motion` draws every batch flagged `Color` except smoke into its own motion target and depth, and post-processing resolves the [temporal history](temporal-antialiasing.md) before bloom. `Opaque` clears the world color and depth and draws batches flagged `Color`. `Hud` clears depth, keeps color and uses the basic shader after any tint.
 
 ## Inspect dependencies
 

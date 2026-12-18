@@ -62,7 +62,8 @@ VARY(8) flat out vec4 fog;
 // The selector and linear output flag. Mapped programs append the index of refraction and thickness,
 // others the draw index and debug view of a debug capture.
 VARY(9) flat out vec4 surfaceMode;
-VARY(10) out vec3 screenPosition;
+// Clip x, y and w, then the soft distance of a transparent draw (Batch.SoftDistance).
+VARY(10) out vec4 screenPosition;
 #ifndef MAPPED
 VARY(11) flat out vec4 baseFactor;
 #endif
@@ -139,7 +140,8 @@ void main() {
     pointSource = flash;
 #endif
     fog = haze;
-    screenPosition = gl_Position.xyw;
+    // The fourth transmission component is free in every program and carries the soft distance.
+    screenPosition = vec4(gl_Position.xyw, pbrTransmission.w);
 #ifndef MAPPED
     baseFactor = pbrBase;
 #endif
@@ -273,7 +275,8 @@ VARY(8) flat in vec4 fog;
 // Selector and linear output flag, then the index of refraction and thickness for mapped programs,
 // or the draw index and debug view of a debug capture for others.
 VARY(9) flat in vec4 surfaceMode;
-VARY(10) in vec3 screenPosition;
+// Clip x, y and w, then the soft distance of a transparent draw.
+VARY(10) in vec4 screenPosition;
 #ifndef MAPPED
 VARY(11) flat in vec4 baseFactor;
 #endif
@@ -426,6 +429,26 @@ float contactShadow(vec3 p, vec3 n, vec3 l) {
         if (gap > .01 * reach && gap < reach) return float(k - 1) / 8.;
     }
     return 1.;
+}
+
+// Fade a soft transparent draw where it approaches the opaque surface behind it. The camera depth
+// prepass holds every opaque surface while any batch sets a soft distance.
+float softEdge() {
+    float reach = screenPosition.w;
+    if (reach <= 0.) return 1.;
+    vec2 ndc = screenPosition.xy / screenPosition.z;
+    vec2 uv = ndc * .5 + .5;
+#ifndef WEB
+    uv.y = 1. - uv.y;
+#endif
+    float d = textureLod(sceneDepth, uv, 0.).r;
+    if (d >= 1.) return 1.;
+    vec4 hit = cameraInverse * vec4(ndc, d, 1.);
+    hit.xyz /= hit.w;
+    // Both points lie on this pixel's view ray, perspective or orthographic.
+    vec3 behind = hit.xyz - world;
+    float gap = dot(behind, world - camera.xyz) > 0. ? length(behind) : 0.;
+    return smoothstep(0., reach, gap);
 }
 
 // Shared with fog.frag: cloud cover over the ground plane and the sun's transmittance through it.
@@ -976,10 +999,13 @@ vec4 physicalColor() {
 void main() {
 #if defined(MAPPED) || defined(CUSTOM)
     pixel = physicalColor();
+    // Debug captures report the surface itself, without the soft fade.
+    if (debugView() == 0) pixel.a *= softEdge();
 #else
     float kind = surfaceMode.x;
     if (kind == 8.) {
         pixel = physicalColor();
+        if (debugView() == 0) pixel.a *= softEdge();
         return;
     }
     vec3 path = world-camera.xyz;
@@ -1058,7 +1084,7 @@ void main() {
     vec3 airColor = hazeColor(light);
     c = mix(c,airColor,air);
     c += gold*(.42*pow(light,38.)+.29*pow(light,7.))*(air+.055);
-    pixel = vec4(grade(c,ndc),base.a);
+    pixel = vec4(grade(c,ndc),base.a*softEdge());
 #endif
 }
 #endif
