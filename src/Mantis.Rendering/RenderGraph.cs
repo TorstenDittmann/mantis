@@ -138,6 +138,11 @@ public static class RenderGraph
             if (!scene.Lighting.HasValue) throw new ArgumentException("HDR requires Scene.Lighting.");
             key |= Post;
         }
+        if (scene.Bloom is { } bloom)
+        {
+            if (!hdr) throw new ArgumentException("Bloom requires Scene.HdrExposure.");
+            bloom.Validate();
+        }
         if (scene.PostTint is { } tint)
         {
             if (!(tint.X is >= 0 and <= 1 && tint.Y is >= 0 and <= 1 && tint.Z is >= 0 and <= 1))

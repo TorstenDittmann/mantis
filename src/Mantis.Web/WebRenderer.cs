@@ -259,6 +259,7 @@ internal sealed partial class WebRenderer
         var tint = scene.PostTint ?? Vector3.One;
         var lens = (scene.Lens ?? new()).Uniforms;
         float exposure = scene.HdrExposure is { } stops ? MathF.Pow(2, stops) : 0;
+        var bloom = scene.Bloom.GetValueOrDefault().Uniforms;
         fixed (float* texels = _localLights.Texels)
             SetLocalLights((int)texels, _localLights.TextureRows);
         fixed (int* draws = _draws)
@@ -279,7 +280,7 @@ internal sealed partial class WebRenderer
                 (int)tiles, _localLights.ShadowFaces, (int)bindings, (int)programs, surfaces == null ? 0 : (int)parameters,
                 _cascades.Count == 0 ? 0 : (int)cascades, _cascades.Count, _cascades.Resolution, _localLights.ShadowsDropped,
                 (int)&lens, (int)views, scene.Views.Count, (int)viewLights, (int)mainTexels, _localLights.TextureRows,
-                _atmosphere.Active ? (int)atmosphere : 0);
+                _atmosphere.Active ? (int)atmosphere : 0, scene.Bloom.HasValue ? (int)&bloom : 0);
 
         _feeds.EndFrame();
         _vertices.EndFrame();
@@ -514,5 +515,5 @@ internal sealed partial class WebRenderer
         int lighting, int stages, int tint, int materials, float exposure, int local, int tiles, int localShadowFaces,
         int mapBindings, int surfaces, int surfaceParameters, int cascades, int cascadeCount, int cascadeResolution,
         int localShadowsDropped, int lens, int views, int viewCount, int viewLights, int mainTexels, int mainRows,
-        int atmosphere);
+        int atmosphere, int bloom);
 }
