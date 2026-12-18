@@ -122,7 +122,7 @@ try
             samples = litFrames > 0 ? lastLitSamples : host.LitSamples
         };
     }
-    using var audio = mode == "play" ? new SdlAudio(SoundClip.SampleRate, AudioPlayer.VoiceLimit) : null;
+    using var audio = mode == "play" ? new SdlAudio(SoundClip.SampleRate, AudioPlayer.SlotCount) : null;
     void Draw(string? png = null)
     {
         (width, height) = (host.Width, host.Height);
@@ -179,14 +179,16 @@ try
         worldFormat = host.WorldFormat, hdrStatus = host.HdrStatus, hdrReason = host.HdrReason,
         localShadowFaces = host.LocalShadowFaces,
         rendererBuild = typeof(SdlHost).Module.ModuleVersionId, quality = Settings(), measurements,
-        audio = audio == null ? null : new { driver = audio.Driver, muted = audio.Muted, clipsQueued = audio.ClipsQueued }
+        audio = audio == null ? null : new { driver = audio.Driver, muted = audio.Muted, clipsQueued = audio.ClipsQueued, loopsStarted = audio.LoopsStarted }
     });
     output.WriteLine(path == null ? Receipt() : Capture(path, Receipt, Draw));
     return 0;
 
     void Play(SdlAudio sound)
     {
-        var effects = new AudioPlayer(sound.Start, sound.Update);
+        var effects = new AudioPlayer(
+            (slot, samples, loop, mix) => sound.Start(slot, samples, loop, mix.Left, mix.Right, mix.Pitch),
+            (slot, mix) => sound.Update(slot, mix.Left, mix.Right, mix.Pitch), sound.Stop);
         var pending = new Queue<GameInput>();
         var clock = new FixedClock(ProjectGame.TicksPerSecond);
         var timer = Stopwatch.StartNew();
@@ -274,6 +276,7 @@ try
             // A finished or exhausted run holds its last tick instead of blending toward it.
             held |= game.IsComplete && !(game.Cinematic && from == null)
                 || follow && from != null && game.Tick >= session.LastTick;
+            if (held) sound.HoldLoops();
             DrawBlended(held ? 1 : clock.Blend);
         }
     }

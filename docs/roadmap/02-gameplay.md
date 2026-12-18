@@ -16,6 +16,7 @@
 - [x] `PLAY-08` Exercise pause, restart, text entry, resizing, display scaling and keyboard-only and controller-only menus through both hosts. Test device loss during a held action. [Host checks](../../tests/playability-smoke.py), [input tests](../../tests/Mantis.Tests/TextInputQueueTests.cs) and [guide](../playability.md)
 - [x] `PLAY-09` Ship an original sample with win, defeat, interruption, resume and a profile upgrade. Verify an agent can replay every outcome without writing a live save. [Starfall](../../samples/Starfall) and [game loop regression](../../tests/game-loop-smoke.py)
 - [ ] `PLAY-10` Record results on physical controllers, sound devices and supported screen sizes and browsers, including blocked pointer capture and audio activation. [Device procedure](../playability.md#check-a-physical-device), [restricted iframe test](../../tests/command-web-smoke.py) and [audio activation test](../../tests/project-web-smoke.py). Physical results are outstanding.
+- [x] `PLAY-11` Loop ambient beds and machine sounds, cross-fade them, bend their pitch and stop them through both hosts. The same replay must send the same audio commands. [Loop tests](../../tests/Mantis.Tests/LoopingAudioTests.cs) and [browser regression](../../tests/loops-web-smoke.py)
 
 ## What to preserve
 
