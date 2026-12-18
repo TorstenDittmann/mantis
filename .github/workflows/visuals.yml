@@ -77,6 +77,8 @@ jobs:
         run: python -B tests/cascades-smoke.py
       - name: Compare fog, light shafts and cloud shadows at a sunlit doorway with a reference on Vulkan and WebGL
         run: python -B tests/atmosphere-smoke.py --repeats 3
+      - name: Compare wet ground, shelters, puddles, snow, lightning and falling rain on Vulkan and WebGL
+        run: python -B tests/weather-smoke.py
       - name: Check image-based lighting across polished, rough and matte surfaces
         run: python -B tests/environment-smoke.py
       - name: Compare independent samplers, UV channels, alpha coverage and image retirement

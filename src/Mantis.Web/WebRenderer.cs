@@ -35,6 +35,7 @@ internal sealed partial class WebRenderer
     private readonly LocalLightBuffer _localLights = new();
     private readonly CascadeBuffer _cascades = new();
     private readonly AtmosphereBuffer _atmosphere = new();
+    private readonly WeatherBuffer _weather = new();
     private int[] _draws = [];
     private int[] _mapBindings = [];
     private PbrUniforms[] _pbr = [];
@@ -84,6 +85,7 @@ internal sealed partial class WebRenderer
         _localLights.Update(scene, refraction);
         _cascades.Update(scene);
         _atmosphere.Update(scene);
+        _weather.Update(scene);
         if (_texture != scene.Texture)
         {
             var atlas = scene.Texture;
@@ -304,6 +306,7 @@ internal sealed partial class WebRenderer
         fixed (float* mainTexels = _localLights.Texels)
         fixed (float* cascades = _cascades.Data)
         fixed (float* atmosphere = _atmosphere.Data)
+        fixed (float* weather = _weather.Data)
         fixed (float* screenData = _screens)
             Submit((int)&vp, (int)&clear, (int)draws, count, scene.Lighting.HasValue ? (int)&lighting : 0,
                 plan.PackedStages, plan.Has(FrameStage.PostProcess) ? (int)&tint : 0, (int)pbr, exposure,
@@ -313,7 +316,7 @@ internal sealed partial class WebRenderer
                 _cascades.Count == 0 && !refraction ? 0 : (int)cascades, _cascades.Count, _cascades.Resolution,
                 _localLights.ShadowsDropped, (int)&lens, (int)views, scene.Views.Count, (int)viewLights, (int)mainTexels,
                 _localLights.TextureRows, refraction ? 1 : 0, _atmosphere.Active ? (int)atmosphere : 0, scene.Bloom.HasValue ? (int)&bloom : 0,
-                screens ? (int)screenData : 0);
+                screens ? (int)screenData : 0, _weather.Active ? (int)weather : 0);
 
         _feeds.EndFrame();
         _vertices.EndFrame();
@@ -579,5 +582,5 @@ internal sealed partial class WebRenderer
         int lighting, int stages, int tint, int materials, float exposure, int local, int tiles, int localShadowFaces,
         int mapBindings, int surfaces, int surfaceParameters, int cascades, int cascadeCount, int cascadeResolution,
         int localShadowsDropped, int lens, int views, int viewCount, int viewLights, int mainTexels, int mainRows,
-        int refraction, int atmosphere, int bloom, int screens);
+        int refraction, int atmosphere, int bloom, int screens, int weather);
 }

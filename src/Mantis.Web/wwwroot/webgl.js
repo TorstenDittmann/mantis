@@ -148,7 +148,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             uniforms.localShadowMap = gl.getUniformLocation(program, 'localShadowMap');
             uniforms.environmentMap = gl.getUniformLocation(program, 'environmentMap');
             for (const name of ['cascadeMatrices[0]', 'cameraInverse', 'cameraViewProjection', 'cascadeSplits',
-                'cascadeTexels', 'cascadeDepths', 'cascadeView', 'cascadeSettings', 'cloudLayer', 'cloudMotion'])
+                'cascadeTexels', 'cascadeDepths', 'cascadeView', 'cascadeSettings', 'cloudLayer', 'cloudMotion', 'weatherData[0]'])
                 uniforms[name.replace('[0]', '')] = gl.getUniformLocation(program, name);
             gl.uniform1i(gl.getUniformLocation(program, 'localLightData'), 10);
             // Unit 11 holds the camera depth for contact shadows. Unit 1 stands in when absent.
@@ -921,8 +921,18 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                     gl.uniform4fv(shader.cloudMotion, data, (fogData >>> 2) + FOG_CLOUDS + 4, 4);
                 } else gl.uniform4f(shader.cloudLayer, 0, 0, 0, 0);
             }
+            // Weather follows Scene.Weather. Zeros leave surfaces dry and clear.
+            if (pass !== SHADOW && shader.weatherData && shader.weatherFrame !== frame) {
+                shader.weatherFrame = frame;
+                if (weatherData) gl.uniform4fv(shader.weatherData, data, weatherData >>> 2, WEATHER_FLOATS);
+                else gl.uniform4fv(shader.weatherData, NO_WEATHER);
+            }
         }
     }
+
+    // Match WeatherBuffer: four vectors, then two per shelter.
+    const WEATHER_FLOATS = 80, NO_WEATHER = new Float32Array(WEATHER_FLOATS);
+    let weatherData = 0;
 
     // Match AtmosphereBuffer: two matrices, then 32 vectors. The host fills in its step count.
     const FOG_CLOUDS = 56, FOG_STEPS = 50, FOG_LINEAR = 51;
@@ -935,7 +945,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             gl.uniform1i(at('shadowMap'), 1);
             gl.uniform1i(at('localLightData'), 10);
             for (const name of ['localLights[0]', 'cascadeMatrices[0]', 'cascadeSplits', 'cascadeTexels',
-                'cascadeDepths', 'cascadeView', 'fogMatrices[0]', 'fogData[0]'])
+                'cascadeDepths', 'cascadeView', 'fogMatrices[0]', 'fogData[0]', 'weatherData[0]'])
                 fog[name.replace('[0]', '')] = at(name);
         }
         const data = runtime.localHeapViewF32(), f = fogData >>> 2;
@@ -952,6 +962,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         } else gl.uniform4f(fog.cascadeView, 0, 0, 0, 0);
         gl.uniformMatrix4fv(fog.fogMatrices, false, data, f, 32);
         gl.uniform4fv(fog.fogData, data, f + 32, 128);
+        if (weatherData) gl.uniform4fv(fog.weatherData, data, weatherData >>> 2, WEATHER_FLOATS);
+        else gl.uniform4fv(fog.weatherData, NO_WEATHER);
         gl.bindFramebuffer(gl.FRAMEBUFFER, world ? world.multisample ?? world.framebuffer : null);
         gl.viewport(0, 0, width, height);
         gl.bindVertexArray(null);
@@ -1212,9 +1224,10 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         local = 0, tiles = 0, localShadowFaces = 0, maps = 0, surfaces = 0, parameters = 0,
         cascades = 0, cascadeCount = 0, cascadeResolution = 0, localShadowsDropped = 0,
         lens = 0, views = 0, viewCount = 0, viewLights = 0, mainTexels = 0, mainRows = 0, refract = 0, fogBuffer = 0, bloom = 0,
-        screens = 0) {
+        screens = 0, weather = 0) {
         frame++;
         fogData = fogBuffer;
+        weatherData = weather;
         stats.atmosphereSteps = 0;
         stats.drawCalls = 0;
         stats.localShadowsDropped = localShadowsDropped;

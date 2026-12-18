@@ -195,6 +195,11 @@ public sealed class Scene
     /// camera depth prepass. Requires Lighting. Camera views do not draw it. See docs/atmosphere.md.
     /// </summary>
     public Atmosphere? Atmosphere { get; set; }
+    /// <summary>
+    /// Optional rain, snow, wet surfaces, puddles, snow cover and lightning. Requires Lighting. Surface
+    /// terms apply to physical materials. Falling precipitation draws with the Atmosphere. See docs/weather.md.
+    /// </summary>
+    public Weather? Weather { get; set; }
     /// <summary>Optional full-screen RGB multiplier in [0,1]. Applied to the world before the HUD.</summary>
     public Vector3? PostTint { get; set; }
     /// <summary>Optional full-screen effect such as pixelation. Applied after the tint, before the HUD.</summary>
