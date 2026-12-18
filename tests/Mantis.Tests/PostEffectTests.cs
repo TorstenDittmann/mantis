@@ -9,6 +9,27 @@ public sealed class PostEffectTests
     private static Scene Hdr() => new() { Lighting = new Lighting(), HdrExposure = 0 };
 
     [Fact]
+    public void DebugCapturesSetTheEffectsAsideAndRestoreThem()
+    {
+        var scene = Hdr();
+        scene.AutoExposure = new AutoExposure();
+        scene.Grading = new ColorGrading(Temperature: .2f);
+        scene.DepthOfField = new DepthOfField(4);
+        scene.MotionBlur = new MotionBlur();
+        var saved = RenderDebug.Apply(scene, DebugView.Motion);
+        Assert.Null(scene.AutoExposure);
+        Assert.Null(scene.Grading);
+        Assert.Null(scene.DepthOfField);
+        Assert.Null(scene.MotionBlur);
+        RenderGraph.ForScene(scene);
+        saved.Restore(scene);
+        Assert.Equal(new AutoExposure(), scene.AutoExposure);
+        Assert.Equal(.2f, scene.Grading!.Value.Temperature);
+        Assert.Equal(4, scene.DepthOfField!.Value.FocusDistance);
+        Assert.Equal(new MotionBlur(), scene.MotionBlur);
+    }
+
+    [Fact]
     public void EffectsRequireHdrAndValidateTheirSettings()
     {
         Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(new Scene { Lighting = new Lighting(), AutoExposure = new AutoExposure() }));

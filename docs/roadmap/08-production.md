@@ -22,7 +22,7 @@
 
 - [x] `EDIT-01` Hot reload textures, models, materials and shaders in a running game. Preserve camera, tick and selection through a successful update. A compile error must identify the source line and keep the last good version visible until repair. [Hot reload](../hot-reload.md), [state transfer and publication tests](../../tests/Mantis.Tests/HotReloadTests.cs) and [live SDL edit, error and repair test](../../tests/hot-reload-smoke.py)
 - [x] `EDIT-02` Offer interactive material previews, camera bookmarks and browser scene inspection. Pick a rendered object, retrieve its ID, source asset, material and visibility decision, then compare pinned before and after views at the same tick. [Picking and bookmarks](../picking.md), [decision and pick map parity tests](../../tests/Mantis.Tests/ScenePickerTests.cs) and [Threshold CLI, MCP and browser comparison](../../tests/pick-smoke.py)
-- [ ] `EDIT-03` Capture albedo, normals, roughness, depth, object IDs, direct and indirect lighting, reflections, shadows, motion vectors and overdraw. Verify a known faulty asset can be traced from a pixel to a specific input file and draw.
+- [x] `EDIT-03` Capture albedo, normals, roughness, depth, object IDs, direct and indirect lighting, reflections, shadows, motion vectors and overdraw. Verify a known faulty asset can be traced from a pixel to a specific input file and draw. [Debug captures](../render-debug.md), [encoding tests](../../tests/Mantis.Tests/RenderDebugTests.cs) and [SDL and WebGL comparison with a reversed-normal trace](../../tests/debug-smoke.py)
 - [x] `EDIT-04` Detect missing textures, broken geometry, invalid normals and excess detail during preflight. Rank optimization suggestions by measured cost. Recheck image quality, replay results and resource use after applying a suggested fix. [CPU geometry audit](../geometry-audit.md), [projection and ranking tests](../../tests/Mantis.Tests/GeometryAuditTests.cs), [CLI and MCP failures](../../tests/audit-agent-smoke.py) and [Signal Box image, replay and memory comparison](../../tests/audit-smoke.py)
 - [ ] `EDIT-05` Automate visual and performance regression detection on the [showcase routes](11-showcases.md). Introduce a missing shadow and an expensive pass separately. Identify the first affected frame or pass and preserve the comparison and hardware record.
 
@@ -37,7 +37,7 @@ mantis inspect materials
 mantis generate-lods
 mantis bake lighting
 mantis capture --material-preview weathered-brick
-mantis capture --pass indirect-lighting
+mantis capture --pass indirect
 mantis inspect visibility
 mantis profile gpu
 ```

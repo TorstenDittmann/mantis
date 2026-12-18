@@ -37,7 +37,7 @@ public sealed partial class SdlHost
         if (_litPipeline != 0) return;
         if (_shadowMap == 0) AllocateSunMap();
         if (_shadowPipeline == 0) _shadowPipeline = CreatePipeline("shadow", 0, depthOnly: true);
-        if (AntialiasLitScenes)
+        if (AntialiasLitScenes && _debug == DebugView.None)
         {
             if (TryMultisample(GPUSampleCount.SampleCount4)) return;
             if (TryMultisample(GPUSampleCount.SampleCount2)) return;
@@ -130,7 +130,8 @@ public sealed partial class SdlHost
             {
                 Format = format ?? (program is "lit" or "mapped" or "custom" ? _worldFormat : Rgba),
                 // Fog adds scattered light and keeps alpha times the transmittance of the world behind it.
-                BlendState = new()
+                BlendState = _debug == DebugView.Overdraw && !post && program is "lit" or "mapped" or "custom"
+                    ? DebugBlend() : new()
                 {
                     EnableBlend = !post || fog,
                     SrcColorBlendFactor = fog ? GPUBlendFactor.One : GPUBlendFactor.SrcAlpha,

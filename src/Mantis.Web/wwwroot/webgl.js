@@ -279,7 +279,9 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     }
 
     let halfFloatColor;
-    function offscreen(width, height, hdr) {
+    // Debug captures need exact bytes, so their world is single-sampled.
+    function offscreen(width, height, hdr, debug = false) {
+        if (debug) return worldTarget(width, height, gl.RGBA8, 1);
         if (!hdr) return worldTarget(width, height, gl.RGBA8);
         halfFloatColor ??= !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
         let reason = 'No floating-point color buffer extension.';
@@ -408,6 +410,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     // world format. Units 13, 15 and 12 hold the history and this frame's and the previous frame's
     // motion while the resolve runs. Motion targets swap each frame.
     const HISTORY_UNIT = 13, MOTION_UNIT = 15, PREVIOUS_MOTION_UNIT = 12;
+    // Debug views match Mantis.Rendering.DebugView. Unit 16 briefly binds the world for a motion capture.
+    const DEBUG_MOTION = 10, DEBUG_OVERDRAW = 11, MOTION_STEPS = 8, DEBUG_UNIT = 16;
     let temporal = null, motionProgram, mappedMotionProgram, temporalProgram, temporalSampler;
     function releaseTemporal() {
         if (!temporal) return;
@@ -767,7 +771,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     // Match CascadeBuffer: four cascade matrices, the camera inverse and view-projection, then five vectors.
     const CASCADE_VECTORS = 96;
     function targets(lighting, tint, width, height, hdr, localShadowFaces, cascadeCount, cascadeResolution, depthPass,
-        refract) {
+        refract, debug = false) {
         // Cascades share one atlas with a tile per cascade. Changing the count replaces it.
         const lightWidth = cascadeCount ? cascadeCount * cascadeResolution : shadowSize();
         const lightHeight = cascadeCount ? cascadeResolution : lightWidth;
@@ -783,7 +787,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             release(localAtlas);
             localAtlas = null;
         }
-        if (world && (!tint || world.width !== width || world.height !== height || world.hdrRequested !== hdr)) {
+        if (world && (!tint || world.width !== width || world.height !== height || world.hdrRequested !== hdr
+            || world.debug !== debug)) {
             release(world);
             world = null;
         }
@@ -792,7 +797,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         if (localShadowFaces) localAtlas ??= shadows(shadowSize() / 8, true);
         if (depthPass) sceneDepth ??= shadows(height, false, width, height, gl.TEXTURE11);
         if (tint && !world) {
-            world = offscreen(width, height, hdr);
+            world = offscreen(width, height, hdr, debug);
+            world.debug = debug;
             // Reuse a fallback target too. Only resizing or changing modes
             // warrants another allocation attempt, never adjusting exposure.
             world.hdrRequested = hdr;
@@ -1376,8 +1382,10 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     // A camera depth pass draws the shadow casters of the color pass with the shadow programs.
     function drawPass(standard, matrix, draws, count, lighting, pass, materials, maps,
         local = 0, lightMatrix = lighting >>> 2, surfaces = 0, parameters = 0, cascades = 0, camera = false, exclude = -1,
-        fogDepth = false) {
+        fogDepth = false, debug = 0) {
         const data = runtime.localHeapViewF32(), ids = runtime.localHeapViewI32();
+        // A debug capture sends its view, then the Scene.Batches index of each packed draw.
+        const view = debug ? ids[debug >>> 2] : 0;
         const start = draws >>> 2;
         const linear = stats.hdrStatus === 'active' ? 1 : 0;
         const ready = new Set();
@@ -1413,7 +1421,10 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                 }
             }
             if (custom) gl.uniform4fv(shader.surfaceParameters, data, (parameters >>> 2) + drawIndex * 16, 16);
-            if (lighting && material !== surface) {
+            if (view) {
+                gl.uniform4f(shader.material, surface, linear, ids[(debug >>> 2) + 1 + drawIndex], view);
+                material = -1;
+            } else if (lighting && material !== surface) {
                 gl.uniform4f(shader.material, surface, linear, 0, 0);
                 material = surface;
             }
@@ -1612,7 +1623,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         local = 0, tiles = 0, localShadowFaces = 0, maps = 0, surfaces = 0, parameters = 0,
         cascades = 0, cascadeCount = 0, cascadeResolution = 0, localShadowsDropped = 0,
         lens = 0, views = 0, viewCount = 0, viewLights = 0, mainTexels = 0, mainRows = 0, refract = 0, fogBuffer = 0, bloom = 0,
-        screens = 0, temporalBlock = 0, previousIds = 0, weather = 0, effectBlock = 0) {
+        screens = 0, temporalBlock = 0, previousIds = 0, weather = 0, debug = 0, effectBlock = 0) {
         frame++;
         submissions++;
         fogData = fogBuffer;
@@ -1625,125 +1636,157 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         const order = [];
         for (let s = stages; s > 0; s = Math.floor(s / 16)) order.push(s % 16);
         const depthPass = order.includes(6) || order.includes(8), alpha = order.includes(3);
+        const view = debug ? runtime.localHeapViewI32()[debug >>> 2] : 0;
         // Depth of field needs every opaque surface in the camera depth, like the atmosphere.
         const focusDepth = !!effectBlock && runtime.localHeapViewF32()[(effectBlock >>> 2) + 27] > .5;
         targets(lighting, tint, width, height, exposure > 0, localShadowFaces, cascadeCount, cascadeResolution, depthPass,
-            !!refract);
-        prepareViews(views, viewCount);
-        prepareBloom(!!bloom && !!tint && stats.hdrStatus === 'active', width, height);
-        const antialias = !!temporalBlock && runtime.localHeapViewF32()[(temporalBlock >>> 2) + 38] > .5;
-        const motion = prepareTemporal(!!temporalBlock && !!world, width, height, world?.colorFormat, antialias);
-        if (!motion) temporalBlock = 0;
-        stats.temporalStatus = !antialias ? 'off' : motion ? 'active' : 'fallback';
-        stats.temporalBytes = temporal ? temporal.bytes : 0;
-        if (temporal) stats.targetCount += 1 + temporal.motions.length + temporal.history.length;
-        prepareEffects(effectBlock, width, height, sceneDepth, motion);
-        stats.effects = [];
-        stats.effectBytes = effects ? effects.bytes : 0;
-        if (effects) stats.targetCount += effects.targets.length;
-        const reset = !!temporalBlock && runtime.localHeapViewF32()[(temporalBlock >>> 2) + 37] > .5;
-        if (bloomTargets) stats.targetCount += bloomTargets.down.length + bloomTargets.up.length;
-        stats.bloomLevels = bloomTargets ? bloomTargets.down.length : 0;
-        stats.bloomBytes = bloomTargets ? bloomTargets.bytes : 0;
-        const data = runtime.localHeapViewF32(), p = color >>> 2;
-        if (fogData) {
-            // Fill in the step count for this quality unless the scene chose one, like SdlHost.
-            const f = fogData >>> 2;
-            if (!data[f + FOG_STEPS]) data[f + FOG_STEPS] = quality === 'review' ? 12 : quality === 'cinematic' ? 48 : 24;
-            data[f + FOG_LINEAR] = stats.hdrStatus === 'active' ? 1 : 0;
-            stats.atmosphereSteps = data[f + FOG_STEPS];
-        }
-        meter?.recordFrame(stats, data, matrix, width, height, light, world, localAtlas, sceneDepth, refraction);
-        for (const stage of order) {
-            switch (stage) {
-                case 1: // Shadow
-                    shadow ??= pipeline(shadowVertex, shadowFragment);
-                    meter?.beginPass('shadow', light.size);
-                    gl.bindFramebuffer(gl.FRAMEBUFFER, light.framebuffer);
-                    gl.viewport(0, 0, light.width, light.height);
-                    gl.clear(gl.DEPTH_BUFFER_BIT);
-                    if (!cascadeCount) drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials, maps);
-                    for (let i = 0; i < cascadeCount; i++) {
-                        meter?.beginCascade();
-                        gl.viewport(i * cascadeResolution, 0, cascadeResolution, cascadeResolution);
-                        drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials, maps, 0, (cascades >>> 2) + i * 16);
-                        meter?.endCascade();
-                    }
-                    if (localAtlas) {
-                        // Clear the atlas once. WebGL places slot zero in the bottom row.
-                        gl.bindFramebuffer(gl.FRAMEBUFFER, localAtlas.framebuffer);
-                        gl.clear(gl.DEPTH_BUFFER_BIT);
-                        const ids = runtime.localHeapViewI32(), size = localAtlas.size;
-                        for (let i = 0; i < localShadowFaces; i++) {
-                            const tile = ids[(tiles >>> 2) + i];
-                            gl.viewport((tile % FACES) * size, Math.floor(tile / FACES) * size, size, size);
-                            drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials, maps, 0,
-                                (local >>> 2) + MATRIX_OFFSET + tile * 16);
-                        }
-                    }
-                    break;
-                case 2: // Opaque, including the original color batches
-                    if (lighting) lit ??= pipeline(litVertex, litFragment);
-                    else basic ??= pipeline(vertex, fragment);
-                    meter?.beginPass('color');
-                    gl.bindFramebuffer(gl.FRAMEBUFFER, world ? world.multisample ?? world.framebuffer : null);
-                    gl.viewport(0, 0, width, height);
-                    gl.clearColor(data[p], data[p + 1], data[p + 2], data[p + 3]);
-                    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-                    drawPass(lighting ? lit : basic, matrix, draws, count, lighting, COLOR, materials, maps, local,
-                        lighting >>> 2, surfaces, parameters, cascades);
-                    if (refraction) copyOpaque(width, height);
-                    break;
-                case 3: // Preserve opaque depth and batch order, without writing depth.
-                    meter?.beginPass('transparent');
-                    gl.depthMask(false);
-                    try {
-                        drawPass(lighting ? lit : basic, matrix, draws, count, lighting, TRANSPARENT, materials, maps, local,
-                            lighting >>> 2, surfaces, parameters, cascades);
-                    }
-                    finally { gl.depthMask(true); }
-                    break;
-                case 4: {
-                    meter?.beginPass('postProcess');
-                    const l = lens >>> 2;
-                    const b = bloom >>> 2;
-                    postProcess(tint, width, height, exposure, lens ? [data[l], data[l + 1], data[l + 2], 0] : [1, 0, 0, 0],
-                        world, null, bloom ? data.slice(b, b + 4) : null, screens, temporalBlock, reset, effectBlock);
-                    break;
-                }
-                case 5: // HUD with a fresh depth buffer
-                    basic ??= pipeline(vertex, fragment);
-                    meter?.beginPass('overlay');
-                    gl.clear(gl.DEPTH_BUFFER_BIT);
-                    drawPass(basic, matrix, draws, count, 0, OVERLAY, 0, 0);
-                    break;
-                case 6: // Camera depth of shadow casters for contact shadows, or of all opaque surfaces for fog
-                    shadow ??= pipeline(shadowVertex, shadowFragment);
-                    meter?.beginPass('depth');
-                    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneDepth.framebuffer);
-                    gl.viewport(0, 0, width, height);
-                    gl.clear(gl.DEPTH_BUFFER_BIT);
-                    drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials, maps, 0, matrix >>> 2,
-                        0, 0, 0, true, -1, !!fogData || focusDepth);
-                    break;
-                case 7: // Views, after the shared shadow maps and before the world samples them
-                    meter?.beginPass('views');
-                    renderViews(views, viewCount, alpha, draws, count, materials, maps, local, surfaces, parameters, exposure,
-                        viewLights, mainTexels, mainRows, cascades, screens);
-                    break;
-                case 8: // Atmosphere over the world, after transparent draws and before grading
-                    meter?.beginPass('atmosphere');
-                    atmosphere(width, height, local, cascades);
-                    break;
-                case 9: // Motion vectors for temporal anti-aliasing. The post stage blends the history.
-                    meter?.beginPass('motion');
-                    if (temporalBlock) drawMotion(draws, count, materials, maps, temporalBlock, previousIds);
-                    break;
-                default:
-                    throw new Error('Unknown render stage.');
+            !!refract, !!view);
+        // Overdraw adds one step per fragment that passes the depth test. Alpha keeps the cleared value.
+        if (view === DEBUG_OVERDRAW) gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
+        try {
+            prepareViews(views, viewCount);
+            prepareBloom(!!bloom && !!tint && stats.hdrStatus === 'active', width, height);
+            const antialias = !!temporalBlock && runtime.localHeapViewF32()[(temporalBlock >>> 2) + 38] > .5;
+            const motion = prepareTemporal(!!temporalBlock && !!world, width, height, world?.colorFormat, antialias);
+            if (!motion) temporalBlock = 0;
+            stats.temporalStatus = !antialias ? 'off' : motion ? 'active' : 'fallback';
+            stats.temporalBytes = temporal ? temporal.bytes : 0;
+            if (temporal) stats.targetCount += 1 + temporal.motions.length + temporal.history.length;
+            prepareEffects(effectBlock, width, height, sceneDepth, motion);
+            stats.effects = [];
+            stats.effectBytes = effects ? effects.bytes : 0;
+            if (effects) stats.targetCount += effects.targets.length;
+            const reset = !!temporalBlock && runtime.localHeapViewF32()[(temporalBlock >>> 2) + 37] > .5;
+            if (bloomTargets) stats.targetCount += bloomTargets.down.length + bloomTargets.up.length;
+            stats.bloomLevels = bloomTargets ? bloomTargets.down.length : 0;
+            stats.bloomBytes = bloomTargets ? bloomTargets.bytes : 0;
+            const data = runtime.localHeapViewF32(), p = color >>> 2;
+            if (fogData) {
+                // Fill in the step count for this quality unless the scene chose one, like SdlHost.
+                const f = fogData >>> 2;
+                if (!data[f + FOG_STEPS]) data[f + FOG_STEPS] = quality === 'review' ? 12 : quality === 'cinematic' ? 48 : 24;
+                data[f + FOG_LINEAR] = stats.hdrStatus === 'active' ? 1 : 0;
+                stats.atmosphereSteps = data[f + FOG_STEPS];
             }
-            meter?.endPass();
+            meter?.recordFrame(stats, data, matrix, width, height, light, world, localAtlas, sceneDepth, refraction);
+            for (const stage of order) {
+                switch (stage) {
+                    case 1: // Shadow
+                        shadow ??= pipeline(shadowVertex, shadowFragment);
+                        meter?.beginPass('shadow', light.size);
+                        gl.bindFramebuffer(gl.FRAMEBUFFER, light.framebuffer);
+                        gl.viewport(0, 0, light.width, light.height);
+                        gl.clear(gl.DEPTH_BUFFER_BIT);
+                        if (!cascadeCount) drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials, maps);
+                        for (let i = 0; i < cascadeCount; i++) {
+                            meter?.beginCascade();
+                            gl.viewport(i * cascadeResolution, 0, cascadeResolution, cascadeResolution);
+                            drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials, maps, 0, (cascades >>> 2) + i * 16);
+                            meter?.endCascade();
+                        }
+                        if (localAtlas) {
+                            // Clear the atlas once. WebGL places slot zero in the bottom row.
+                            gl.bindFramebuffer(gl.FRAMEBUFFER, localAtlas.framebuffer);
+                            gl.clear(gl.DEPTH_BUFFER_BIT);
+                            const ids = runtime.localHeapViewI32(), size = localAtlas.size;
+                            for (let i = 0; i < localShadowFaces; i++) {
+                                const tile = ids[(tiles >>> 2) + i];
+                                gl.viewport((tile % FACES) * size, Math.floor(tile / FACES) * size, size, size);
+                                drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials, maps, 0,
+                                    (local >>> 2) + MATRIX_OFFSET + tile * 16);
+                            }
+                        }
+                        break;
+                    case 2: // Opaque, including the original color batches
+                        if (lighting) lit ??= pipeline(litVertex, litFragment);
+                        else basic ??= pipeline(vertex, fragment);
+                        meter?.beginPass('color');
+                        gl.bindFramebuffer(gl.FRAMEBUFFER, world ? world.multisample ?? world.framebuffer : null);
+                        gl.viewport(0, 0, width, height);
+                        gl.clearColor(data[p], data[p + 1], data[p + 2], data[p + 3]);
+                        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+                        drawPass(lighting ? lit : basic, matrix, draws, count, lighting, COLOR, materials, maps, local,
+                            lighting >>> 2, surfaces, parameters, cascades, false, -1, false, debug);
+                        if (refraction) copyOpaque(width, height);
+                        break;
+                    case 3: // Preserve opaque depth and batch order, without writing depth.
+                        meter?.beginPass('transparent');
+                        gl.depthMask(false);
+                        try {
+                            drawPass(lighting ? lit : basic, matrix, draws, count, lighting, TRANSPARENT, materials, maps, local,
+                                lighting >>> 2, surfaces, parameters, cascades, false, -1, false, debug);
+                        }
+                        finally { gl.depthMask(true); }
+                        break;
+                    case 4: {
+                        meter?.beginPass('postProcess');
+                        if (view === DEBUG_OVERDRAW) gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+                        const l = lens >>> 2;
+                        const b = bloom >>> 2;
+                        // A motion capture shows the encoded vectors instead of resolving the history.
+                        if (view === DEBUG_MOTION) showMotion(width, height);
+                        postProcess(tint, width, height, exposure, lens ? [data[l], data[l + 1], data[l + 2], 0] : [1, 0, 0, 0],
+                            world, null, bloom ? data.slice(b, b + 4) : null, screens,
+                            view === DEBUG_MOTION ? 0 : temporalBlock, reset, effectBlock);
+                        break;
+                    }
+                    case 5: // HUD with a fresh depth buffer. Debug captures inspect the world only.
+                        if (view) break;
+                        basic ??= pipeline(vertex, fragment);
+                        meter?.beginPass('overlay');
+                        gl.clear(gl.DEPTH_BUFFER_BIT);
+                        drawPass(basic, matrix, draws, count, 0, OVERLAY, 0, 0);
+                        break;
+                    case 6: // Camera depth of shadow casters for contact shadows, or of all opaque surfaces for fog
+                        shadow ??= pipeline(shadowVertex, shadowFragment);
+                        meter?.beginPass('depth');
+                        gl.bindFramebuffer(gl.FRAMEBUFFER, sceneDepth.framebuffer);
+                        gl.viewport(0, 0, width, height);
+                        gl.clear(gl.DEPTH_BUFFER_BIT);
+                        drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials, maps, 0, matrix >>> 2,
+                            0, 0, 0, true, -1, !!fogData || focusDepth);
+                        break;
+                    case 7: // Views, after the shared shadow maps and before the world samples them
+                        meter?.beginPass('views');
+                        renderViews(views, viewCount, alpha, draws, count, materials, maps, local, surfaces, parameters, exposure,
+                            viewLights, mainTexels, mainRows, cascades, screens);
+                        break;
+                    case 8: // Atmosphere over the world, after transparent draws and before grading
+                        meter?.beginPass('atmosphere');
+                        atmosphere(width, height, local, cascades);
+                        break;
+                    case 9: // Motion vectors for temporal anti-aliasing. The post stage blends the history.
+                        meter?.beginPass('motion');
+                        if (temporalBlock) drawMotion(draws, count, materials, maps, temporalBlock, previousIds);
+                        break;
+                    default:
+                        throw new Error('Unknown render stage.');
+                }
+                meter?.endPass();
+            }
+        } finally {
+            if (view === DEBUG_OVERDRAW) gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         }
+    }
+
+    // Replace the single-sample debug world with this frame's motion vectors, encoded like
+    // RenderDebug.EncodeMotion. Both images keep WebGL's bottom row first.
+    function showMotion(width, height) {
+        const motion = readMotion(), pixels = new Uint8Array(width * height * 4);
+        const step = value => Math.min(255, Math.max(0, Math.round(value)));
+        if (motion && temporal.width === width && temporal.height === height) {
+            for (let i = 0; i < pixels.length; i += 4) {
+                pixels[i] = step(128 + motion[i] * width * .5 * MOTION_STEPS);
+                pixels[i + 1] = step(128 - motion[i + 1] * height * .5 * MOTION_STEPS);
+                pixels[i + 2] = step(motion[i + 3] * 255);
+                pixels[i + 3] = 255;
+            }
+        }
+        gl.activeTexture(gl.TEXTURE0 + DEBUG_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, world.map);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.activeTexture(gl.TEXTURE0);
     }
     runtime.setModuleImports('renderer', {
         setTexture, setEnvironment, setLocalLights, setLocalLightStats, setVertices, setIndices, setInstances, retire, submit,

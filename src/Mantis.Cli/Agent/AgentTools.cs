@@ -60,6 +60,11 @@ internal sealed class AgentTools
             _tools["review"].Fields.Add("afterPickId", new("string", "pickId of a pick map from the after run at the review tick."));
             _tools["audit"].Fields.Add("bookmark", _tools["pick"].Fields["bookmark"]);
             _tools["capture"].Fields.Add("quality", Quality);
+            _tools["capture"].Fields.Add("pass", new("string",
+                "Draw one debug channel of the lit world instead of the frame. ids lists every draw with its color and source file.",
+                Choices: [.. Mantis.Rendering.RenderDebug.Passes]));
+            _tools["capture"].Fields.Add("x", new("integer", "With y, report the pixel's value and the draw and source file under it."));
+            _tools["capture"].Fields.Add("y", new("integer", "Pixel row from the top. Use with x."));
             _tools["profile"] = new("Profile simulation and SDL rendering offscreen. measurements.lastFrame gives tick, camera, per-pass timings and counts, textures and uploads. Requires a Vulkan or Metal device.", new()
             {
                 ["runId"] = RunId with { Required = false },
@@ -326,6 +331,9 @@ internal sealed class AgentTools
             case "capture":
                 command.AddRange(["--from", Trace("runId"), "--out", Capture(id)]);
                 Option("quality");
+                Option("pass");
+                Option("x");
+                Option("y");
                 Option("tick");
                 Option("view");
                 break;
