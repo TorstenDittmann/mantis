@@ -1,9 +1,13 @@
 #version 450
 layout(set = 2, binding = 0) uniform sampler2D sceneColor;
+// Half-resolution glow in exposed linear light. Read only when glow.x is positive.
+layout(set = 2, binding = 1) uniform sampler2D bloomColor;
 layout(location = 0) flat in vec4 colorScale;
 layout(location = 1) in vec2 texCoord;
 // Pixel size, scanline and vignette amounts, then 1 to write linear values to an sRGB view texture.
 layout(location = 2) flat in vec4 lens;
+// Bloom intensity.
+layout(location = 3) flat in vec4 glow;
 layout(location = 0) out vec4 pixel;
 
 vec3 linearToSrgb(vec3 c) {
@@ -27,6 +31,8 @@ void main() {
     if (colorScale.w > 0.) {
         // Exposure multiplier, fitted ACES curve, linear tint, then one display transfer.
         vec3 x = max(original.rgb, vec3(0.)) * colorScale.w;
+        // Glow follows the lens blocks, so pixelated frames bloom in whole blocks.
+        if (glow.x > 0.) x += texture(bloomColor, (vec2(source) + .5) / vec2(size)).rgb * glow.x;
         vec3 mapped = clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.);
         rgb = linearToSrgb(mapped * colorScale.rgb);
     } else {

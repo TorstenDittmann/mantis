@@ -128,4 +128,55 @@ public sealed class HdrTests
         scene.HdrExposure = null;
         Assert.Same(plan, RenderGraph.ForScene(scene));
     }
+
+    [Fact]
+    public void BloomRequiresHdrAndKeepsThePostPlan()
+    {
+        var scene = new Scene { Lighting = new Lighting(), Bloom = new Bloom() };
+        scene.Add(Pbr, Instances);
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
+        scene.HdrExposure = 0;
+        var plan = RenderGraph.ForScene(scene);
+        scene.Bloom = null;
+        Assert.Same(RenderGraph.ForScene(scene), plan);
+        Assert.Equal(FrameStage.PostProcess, plan.Stages[^1]);
+    }
+
+    [Theory]
+    [InlineData(-.1f, .8f, .7f, .5f)]
+    [InlineData(float.NaN, .8f, .7f, .5f)]
+    [InlineData(65f, .8f, .7f, .5f)]
+    [InlineData(1f, -1f, .7f, .5f)]
+    [InlineData(1f, 17f, .7f, .5f)]
+    [InlineData(1f, .8f, 1.1f, .5f)]
+    [InlineData(1f, .8f, .7f, float.PositiveInfinity)]
+    public void InvalidBloomSettingsAreRejected(float threshold, float intensity, float scatter, float softness)
+    {
+        var scene = new Scene { Lighting = new Lighting(), HdrExposure = 0 };
+        scene.Add(Pbr, Instances);
+        scene.Bloom = new Bloom(threshold, intensity, scatter, softness);
+        Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(scene));
+    }
+
+    [Fact]
+    public void BloomDefaultsMatchAGodotStyleThresholdOfOne()
+    {
+        var bloom = new Bloom();
+        Assert.Equal(new Vector4(1, .5f, .7f, .8f), bloom.Uniforms);
+    }
+
+    [Theory]
+    [InlineData(1920, 1080, 7)]
+    [InlineData(640, 360, 7)]
+    [InlineData(256, 144, 6)]
+    [InlineData(8, 8, 2)]
+    [InlineData(3, 3, 1)]
+    [InlineData(1, 1, 1)]
+    public void BloomLevelsStopBeforeALevelNarrowerThanTwoPixels(int width, int height, int levels)
+    {
+        Assert.Equal(levels, Bloom.Levels(width, height));
+        var (w, h) = Bloom.LevelSize(width, height, levels - 1);
+        Assert.True(levels == 1 || Math.Min(w, h) >= 2);
+        Assert.Equal((Math.Max(1, width / 2), Math.Max(1, height / 2)), Bloom.LevelSize(width, height, 0));
+    }
 }
