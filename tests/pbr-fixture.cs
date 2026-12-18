@@ -14,7 +14,8 @@ namespace Mantis.Probe;
 
 internal sealed record Swatch(float[] Base, float Metal, float Rough, float[] Glow, float Scale, float Occlusion,
     int Block, float[] Uv, bool ZeroNormal);
-internal sealed record Grid(int Columns, float[] Eye, float[][] Suns, float[] VertexTint, float[] InstanceTint,
+internal sealed record Light(float[] Sun, float[] Eye, float[] Haze);
+internal sealed record Grid(int Columns, Light[] Lights, float[] VertexTint, float[] InstanceTint,
     byte[][][] Maps, Swatch[] Swatches);
 
 [JsonSerializable(typeof(Grid))]
@@ -27,15 +28,16 @@ internal static partial class Program
     private static Scene Build(string input, int index)
     {
         var grid = JsonSerializer.Deserialize(input, FixtureJson.Default.Grid)!;
-        var sun = grid.Suns[index];
+        var light = grid.Lights[index];
+        var sun = light.Sun;
         int rows = grid.Swatches.Length / grid.Columns;
         var atlas = PbrAtlas.Pack(grid.Maps.Select(maps => new PbrMaps(
             new(2, 2, maps[0]), new(2, 2, maps[1]), new(2, 2, maps[2]), new(2, 2, maps[3]))).ToArray());
         var scene = new Scene
         {
             Texture = atlas.Texture,
-            Lighting = new Lighting(Matrix4x4.CreateTranslation(4, 0, 0), new(new Vector3(grid.Eye), 0),
-                new(Vector3.Normalize(new Vector3(sun)), sun[3]), default, default)
+            Lighting = new Lighting(Matrix4x4.CreateTranslation(4, 0, 0), new(new Vector3(light.Eye), 0),
+                new(Vector3.Normalize(new Vector3(sun)), sun[3]), default, new(light.Haze))
         };
         for (int i = 0; i < grid.Swatches.Length; i++)
         {
