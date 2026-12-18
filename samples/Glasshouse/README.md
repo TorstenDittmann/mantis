@@ -1,8 +1,8 @@
 # Glasshouse
 
-[![An armillary sphere beneath an iron and glass roof](../../docs/glasshouse.jpg)](https://brilliant-fish-bffc.yeet.page/glasshouse-83a713e3236c/index.html)
+[![An armillary sphere beneath an iron and glass roof](../../docs/glasshouse.jpg)](https://brilliant-fish-5a44.yeet.page/glasshouse-73ba5aa9/index.html)
 
-[Watch the loop](https://brilliant-fish-bffc.yeet.page/glasshouse-83a713e3236c/index.html) · [Inspect tick 480](https://brilliant-fish-bffc.yeet.page/glasshouse-83a713e3236c/index.html?tick=480&profile=1&quality=review) · [Frame profiler](../../docs/render-profiling.md#inspect-one-frame)
+[Watch the loop](https://brilliant-fish-5a44.yeet.page/glasshouse-73ba5aa9/index.html) · [Inspect tick 480](https://brilliant-fish-5a44.yeet.page/glasshouse-73ba5aa9/index.html?tick=480&profile=1&quality=review) · [Frame profiler](../../docs/render-profiling.md#inspect-one-frame)
 
 Follow a brass armillary sphere through a tropical conservatory. The camera glides above a mosaic path, passes the warm lamps and returns to its starting point after 16 seconds. The film plays without input. Watch the enamel belt turn in front of the glowing sun as the color grade cools.
 

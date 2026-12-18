@@ -2,9 +2,9 @@
 
 Sneak into a lighthouse harbor, steal a radio case and get back to your boat. The patrols accelerate when you take the case. Three hits end the raid.
 
-[![Breakwater harbor at night](../../docs/breakwater.png)](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/breakwater/index.html?view=3d)
+[![Breakwater harbor at night](../../docs/breakwater.png)](https://learned-wave-d548.yeet.page/breakwater-73ba5aa9/index.html?view=3d)
 
-[Play in the browser](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/breakwater/index.html?view=3d) · [Inspect the pulse](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/breakwater/index.html?view=3d&tick=193)
+[Play in the browser](https://learned-wave-d548.yeet.page/breakwater-73ba5aa9/index.html?view=3d) · [Inspect the pulse](https://learned-wave-d548.yeet.page/breakwater-73ba5aa9/index.html?view=3d&tick=193)
 
 Run from the engine root with the [Mantis CLI](../../README.md#use-the-cli).
 
