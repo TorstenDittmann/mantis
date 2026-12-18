@@ -164,7 +164,7 @@ public sealed class GltfPackTests
                 var error = Assert.Throws<InvalidDataException>(() => GltfPack.NeedsConversion(animation));
                 Assert.Contains("Animated", error.Message);
             }
-            BinaryPrimitives.WriteInt32BigEndian(input.AsSpan(16), 4097);
+            BinaryPrimitives.WriteInt32BigEndian(input.AsSpan(16), 8193);
             Assert.Throws<InvalidDataException>(() => GltfPack.NeedsConversion(input));
         }
     }

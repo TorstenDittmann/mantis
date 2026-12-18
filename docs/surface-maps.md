@@ -36,7 +36,7 @@ Each vertex requires a secondary coordinate pair. Use a zero-filled array of the
 | Occlusion | Linear red | Blend the ambient term using occlusion strength |
 | Emissive | sRGB color | Multiply by linear emission |
 
-Color textures decode to linear RGB before filtering. A shared pixel array can serve multiple roles. Reuse one Atlas object across the slots. Binding it for both color and data requires two textures. Normals use a derivative tangent frame reconstructed from the selected UVs. Authored tangent streams, anisotropy and compressed formats are outside this path.
+Color textures decode to linear RGB before filtering. A shared pixel array can serve multiple roles. Reuse one Atlas object across the slots. Binding it for both color and data requires two textures. Normals use a derivative tangent frame reconstructed from the selected UVs. Authored tangent streams are outside this path.
 
 Each slot independently chooses UV0 or UV1 and the glTF sampler values below.
 
@@ -45,6 +45,19 @@ Each slot independently chooses UV0 or UV1 and the glTF sampler values below.
 | WrapS and WrapT | Clamp to edge 33071, mirrored repeat 33648, repeat 10497 | 10497 |
 | MagFilter | Nearest 9728, linear 9729 | 9729 |
 | MinFilter | Nearest 9728, linear 9729, nearest or linear within the nearest mip 9984 or 9985, nearest or linear across two mips 9986 or 9987 | 9987 |
+| Anisotropy | 1–16 samples along the steepest direction. Applies with MinFilter 9985 or 9987 and linear MagFilter | 1 |
+
+## Use prepared textures
+
+Hosts build mip levels from an `Atlas` with pixels when it first needs a mip sampler. For large images, build `new Atlas(PreparedTexture.Load(stream))` from a `.mtex` file instead. [Preparation](preparation.md#prepare-large-textures) writes these files for glTF scenes, and `Assets.ReadScene` loads them with the scene. A prepared image carries its own levels in up to four GPU formats. SDL picks BC7, BC5 or ASTC 4x4 when the GPU supports them. WebGL also accepts ETC2 and EAC through their extensions. Without a supported format, the host decodes the first chain on the CPU once and uploads RGBA8 levels. `Pixels` decodes the first level on first use for CPU code.
+
+| Role | Slots | Stored channels |
+| --- | --- | --- |
+| Color | BaseColor and Emissive | sRGB color, alpha with mask coverage kept per level |
+| Data | MetallicRoughness and Occlusion | Linear RGBA |
+| Normal | Normal only | Linear X and Y. The shader rebuilds Z from the unit length |
+
+Prepared images use the same samplers as other maps. Each slot in the `mappedMaterials` report of `mantis check` shows `anisotropy` and, for a prepared image, its role, level count and formats.
 
 ## Set opacity and shadows
 
@@ -57,6 +70,6 @@ Each slot independently chooses UV0 or UV1 and the glTF sampler values below.
 
 Run `mantis check --project DIR` or call MCP `check`. Read `mappedMaterials["3d"]` or `mappedMaterials["2d"]` for distinct factor and image combinations in first-use order. The list includes up to 64 entries and a full count. Check `truncated` before relying on absence. Within each view, matching image numbers mean the same Atlas object. IDs can change with draw order. The report includes color space, size, coordinate set and filter settings. It contains no raw pixels.
 
-[Profiles](render-profiling.md) report `measurements.lastFrame.textures.materialBytes`, including generated mip levels. A mip sampler upgrades storage when first used. Hosts retain the chain until the image leaves the draw list. The estimate excludes alignment, staging, in-flight retirements and driver overhead.
+[Profiles](render-profiling.md) report `measurements.lastFrame.textures.materialBytes`, including generated or prepared mip levels at their compressed size. A mip sampler upgrades storage when first used. Hosts retain the chain until the image leaves the draw list. The estimate excludes alignment, staging, in-flight retirements and driver overhead.
 
-Run `python3 -B tests/mapped-smoke.py --out artifacts/mapped-proof` after following the [visual test setup](testing.md). The [fixture](../tests/mapped-fixture.cs) checks colors against reference calculations as well as backend agreement. It also switches material types, changes a sampler on shared geometry, and verifies that retired textures release their storage.
+Run `python3 -B tests/mapped-smoke.py --out artifacts/mapped-proof` after following the [visual test setup](testing.md). The [fixture](../tests/mapped-fixture.cs) checks colors against reference calculations as well as backend agreement. It also switches material types, changes a sampler on shared geometry, and verifies that retired textures release their storage. Run `python3 -B tests/textures-smoke.py --out artifacts/textures-proof` for prepared 2K, 4K and 8K normal maps, cutouts and a grazing floor in every encoding.

@@ -3,16 +3,22 @@ namespace Mantis.Cli;
 internal sealed partial class AssetPrep
 {
     private const string SceneFormat = "mantis.gltf/1";
-    private sealed record PackedScene(string Format, string[] Sources, string Output);
+    private sealed record PackedScene(string Format, string[] Sources, string Output)
+    {
+        /// <summary>Prepared texture files the GLB references, relative to Assets.</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string[]? Textures { get; init; }
+    }
 
     // A glTF file can name external buffers and images. Track them exactly like direct recipe inputs.
     private Dictionary<string, PackedScene> ReadSources(IEnumerable<string> paths,
         SortedDictionary<string, string> licenses, HashSet<string> inactive, SortedDictionary<string, string> scenes,
-        Metadata? old, List<string> packed, CancellationToken token)
+        TextureSettings? textures, Metadata? old, List<string> packed, CancellationToken token)
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var files = new Dictionary<string, PackedScene>(StringComparer.Ordinal);
-        int remaining = 128 * MiB;
+        // Texture sources can reach 8192 pixels on a side, so the source budget covers several large PNGs.
+        int remaining = 1024 * MiB;
         long outputBytes = 0;
         var outputs = new HashSet<string>(StringComparer.Ordinal);
         foreach (string path in paths.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
@@ -25,9 +31,12 @@ internal sealed partial class AssetPrep
             // Only the root document can name dependencies. If it changed, discard the old list
             // before opening anything so a removed texture can be deleted in the same edit.
             string format = IsSculta(path) ? ScultaFilter : SceneFormat;
+            // Texture settings change every packed scene, including its prepared texture names.
+            if (textures != null) format += $";{TextureFilter};{Digest(Encode(textures))}";
             if (prior?.Format == format && Unchanged(path) && prior.Sources.Contains(path)
                 && prior.Sources.All(Unchanged) && old!.Files.TryGetValue(prior.Output, out var digest)
-                && prior.Output == $"Prepared/{digest}.glb")
+                && prior.Output == $"Prepared/{digest}.glb" && (prior.Textures ?? []).All(t =>
+                    old.Files.ContainsKey(t) && old.Textures?.ContainsKey(t) == true))
             {
                 scene = prior;
                 if (IsSculta(path)) _priorModels.TryAdd(_dependencies[path].Sha256, scene.Output);
@@ -35,13 +44,23 @@ internal sealed partial class AssetPrep
             else
             {
                 var sources = new HashSet<string>(StringComparer.Ordinal) { path };
+                var prepared = new SortedSet<string>(StringComparer.Ordinal);
+                Func<byte[], GltfPack.ImageUse, string>? prepare = textures == null ? null : (png, use) =>
+                {
+                    string file = PrepareTexture(path, png, use, textures, old, token);
+                    prepared.Add("Prepared/" + file);
+                    return file;
+                };
                 byte[] glb = IsSculta(path) ? ModelBytes(path, token) : GltfPack.Pack(path, name => { sources.Add(name); return Read(name); },
                     (bytes, type) =>
                     {
                         token.ThrowIfCancellationRequested();
                         return GltfImages.Normalize(bytes, type);
-                    });
-                scene = new(format, sources.Order(StringComparer.Ordinal).ToArray(), $"Prepared/{Digest(glb)}.glb");
+                    }, prepare);
+                scene = new(format, sources.Order(StringComparer.Ordinal).ToArray(), $"Prepared/{Digest(glb)}.glb")
+                {
+                    Textures = prepared.Count > 0 ? [.. prepared] : null
+                };
                 _outputs.TryAdd(scene.Output, glb);
                 packed.Add(path);
             }

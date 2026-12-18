@@ -616,7 +616,15 @@ vec4 physicalColor() {
 #ifdef MAPPED
     // Hardware decodes sRGB for base and emissive. Derive the tangent frame
     // and sample all maps before applying the alpha test at cutout edges.
-    if (hasMap(NORMAL)) n = mappedNormal(n, texture(normalMap, mapUV(NORMAL)).rgb);
+    if (hasMap(NORMAL)) {
+        vec3 encoded = texture(normalMap, mapUV(NORMAL)).rgb;
+        // Prepared normal maps store tangent X and Y. Rebuild Z on the unit hemisphere.
+        if ((int(mapRegion.w) & 16) != 0) {
+            vec2 xy = 2. * encoded.xy - 1.;
+            encoded.z = .5 + .5 * sqrt(max(0., 1. - dot(xy, xy)));
+        }
+        n = mappedNormal(n, encoded);
+    }
     if (hasMap(METAL_ROUGH)) orm.gb = texture(metalRoughMap, mapUV(METAL_ROUGH)).gb;
     if (hasMap(OCCLUSION)) orm.r = texture(occlusionMap, mapUV(OCCLUSION)).r;
     if (hasMap(EMISSIVE)) emission *= texture(emissiveMap, mapUV(EMISSIVE)).rgb;

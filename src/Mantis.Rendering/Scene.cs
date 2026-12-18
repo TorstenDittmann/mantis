@@ -79,11 +79,32 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
     public void MarkVerticesChanged() => _revision.Value++;
 }
 
-public sealed class Atlas(int width, int height, byte[] pixels)
+public sealed class Atlas
 {
-    public int Width { get; } = width;
-    public int Height { get; } = height;
-    public byte[] Pixels { get; } = pixels;
+    private byte[]? _pixels;
+
+    public Atlas(int width, int height, byte[] pixels)
+    {
+        Width = width;
+        Height = height;
+        _pixels = pixels;
+    }
+
+    /// <summary>
+    /// An offline-prepared image with its own mip chain and GPU encodings. Pixels decodes the
+    /// first level on first use. Hosts upload the prepared levels instead of generating mipmaps.
+    /// </summary>
+    public Atlas(PreparedTexture prepared)
+    {
+        Prepared = prepared;
+        Width = prepared.Width;
+        Height = prepared.Height;
+    }
+
+    public int Width { get; }
+    public int Height { get; }
+    public byte[] Pixels => Prepared is null ? _pixels! : _pixels ??= Prepared.Fallback.Level(0).ToArray();
+    public PreparedTexture? Prepared { get; }
     /// <summary>The render texture this image stands for. Hosts bind its GPU image instead of these pixels.</summary>
     public RenderTexture? Feed { get; internal init; }
     public static Atlas White { get; } = new(1, 1, [255, 255, 255, 255]);

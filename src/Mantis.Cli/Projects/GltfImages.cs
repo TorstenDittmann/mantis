@@ -63,7 +63,7 @@ internal static class GltfImages
         catch (IOException e)
         {
             if (python.WaitForExit(1000) && python.ExitCode == 2) throw new InvalidDataException(Missing, e);
-            throw new InvalidDataException("Expected a valid single-frame JPEG or PNG up to 4096 × 4096 pixels.", e);
+            throw new InvalidDataException("Expected a valid single-frame JPEG or PNG up to 8192 × 8192 pixels.", e);
         }
         finally
         {
@@ -83,8 +83,8 @@ internal static class GltfImages
         await output.ReadExactlyAsync(header).ConfigureAwait(false);
         int width = BinaryPrimitives.ReadInt32BigEndian(header);
         int height = BinaryPrimitives.ReadInt32BigEndian(header.AsSpan(4));
-        if (width is < 1 or > 4096 || height is < 1 or > 4096)
-            throw new InvalidDataException("Image dimensions must be between 1 and 4096 pixels.");
+        if (width is < 1 or > 8192 || height is < 1 or > 8192)
+            throw new InvalidDataException("Image dimensions must be between 1 and 8192 pixels.");
         var rgba = new byte[width * height * 4];
         await output.ReadExactlyAsync(rgba).ConfigureAwait(false);
         if (await output.ReadAsync(header).ConfigureAwait(false) != 0)
@@ -102,13 +102,13 @@ internal static class GltfImages
             from PIL import Image
         except ImportError:
             sys.exit(2)
-        Image.MAX_IMAGE_PIXELS = 4096 * 4096
+        Image.MAX_IMAGE_PIXELS = 8192 * 8192
         fmt = 'PNG' if raw.startswith(b'\x89') else 'JPEG'
         def open_image():
             return Image.open(io.BytesIO(raw), formats=[fmt])
         image = open_image()
         w, h = image.size
-        if image.format != fmt or getattr(image, 'n_frames', 1) != 1 or not (1 <= w <= 4096 and 1 <= h <= 4096):
+        if image.format != fmt or getattr(image, 'n_frames', 1) != 1 or not (1 <= w <= 8192 and 1 <= h <= 8192):
             sys.exit(3)
         if fmt == 'PNG':
             # Pillow's verify() stops just before the IEND checksum.

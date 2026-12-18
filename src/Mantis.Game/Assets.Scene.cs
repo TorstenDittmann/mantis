@@ -14,6 +14,17 @@ public sealed partial class Assets
         return ReadScene(glb, new SceneBudget());
     }
 
+    /// <summary>
+    /// Read a prepared scene whose images are Mantis textures stored beside the GLB.
+    /// The caller owns the GLB stream. The loader disposes streams returned by openSibling.
+    /// </summary>
+    public static ModelScene ReadScene(Stream glb, Func<string, Stream?> openSibling)
+    {
+        ArgumentNullException.ThrowIfNull(glb);
+        ArgumentNullException.ThrowIfNull(openSibling);
+        return ReadScene(glb, new SceneBudget { Open = openSibling });
+    }
+
     // Charge once per distinct scene file, including every referenced slot.
     private static ModelScene ReadScene(Stream glb, SceneBudget budget) =>
         ReadContainer(glb, file => file.ImportScene(budget));
@@ -23,6 +34,28 @@ public sealed partial class Assets
         public int Vertices = 1_000_000, Indices = 3_000_000;
         public int Nodes = 65536, Draws = 65536;
         public int EncodedBytes = 128 * 1024 * 1024, PixelBytes = 128 * 1024 * 1024;
+        public long TextureBytes = 2L << 30;
+        /// <summary>Resolves prepared texture names relative to the GLB. Null for self-contained scenes.</summary>
+        public Func<string, Stream?>? Open;
+        public readonly Dictionary<string, Atlas> Textures = new(StringComparer.Ordinal);
+        public readonly List<string> Used = [];
+    }
+
+    // Names come from the GLB, so accept only the content-addressed form that preparation writes.
+    private static Atlas ReadPreparedImage(string uri, SceneBudget budget)
+    {
+        if (budget.Open == null)
+            throw new InvalidDataException("Load prepared textures through the asset manifest or a sibling resolver.");
+        if (uri.Length != 69 || !uri.EndsWith(".mtex", StringComparison.Ordinal) || !uri[..64].All(char.IsAsciiHexDigitLower))
+            throw new InvalidDataException($"Invalid prepared texture name '{uri}'.");
+        if (!budget.Used.Contains(uri)) budget.Used.Add(uri);
+        if (budget.Textures.TryGetValue(uri, out var cached)) return cached;
+        using var stream = budget.Open(uri) ?? throw new InvalidDataException($"Missing prepared texture '{uri}'.");
+        var texture = PreparedTexture.Load(stream, budget.TextureBytes);
+        budget.TextureBytes -= texture.Chains.Sum(c => (long)c.Data.Length);
+        var atlas = new Atlas(texture);
+        budget.Textures.Add(uri, atlas);
+        return atlas;
     }
 
     private static Atlas ReadSceneImage(byte[] data, int offset, int length, string mimeType, SceneBudget budget)

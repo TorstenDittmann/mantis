@@ -13,7 +13,7 @@ internal sealed partial class WebRenderer
 {
     private const int DrawStride = 5, MapStride = 11;
     private readonly record struct ImageKey(Atlas Image, bool Srgb);
-    private readonly record struct SamplerKey(int S, int T, int Min, int Mag);
+    private readonly record struct SamplerKey(int S, int T, int Min, int Mag, int Anisotropy);
     private readonly Slots<Vertex[]> _vertices = new();
     private readonly List<ulong> _vertexRevisions = [];
     private readonly Slots<uint[]> _indices = new();
@@ -109,7 +109,7 @@ internal sealed partial class WebRenderer
                 {
                     if (map.Image.Feed is { } feed) _feeds.Keep(feed);
                     else _images.Keep(new(map.Image, i is 0 or 4));
-                    _samplers.Keep(new(map.WrapS, map.WrapT, map.MinFilter, map.MagFilter));
+                    _samplers.Keep(new(map.WrapS, map.WrapT, map.MinFilter, map.MagFilter, map.Anisotropy));
                 }
         }
         _vertices.Recycle();
@@ -292,8 +292,8 @@ internal sealed partial class WebRenderer
             }
             bool srgb = i is 0 or 4, mip = map.MinFilter >= 9984;
             var image = map.Image;
-            if (_samplers.NeedsUpload(new(map.WrapS, map.WrapT, map.MinFilter, map.MagFilter), out int filter))
-                SetMaterialSampler(filter, map.WrapS, map.WrapT, map.MinFilter, map.MagFilter);
+            if (_samplers.NeedsUpload(new(map.WrapS, map.WrapT, map.MinFilter, map.MagFilter, map.Anisotropy), out int filter))
+                SetMaterialSampler(filter, map.WrapS, map.WrapT, map.MinFilter, map.MagFilter, map.Anisotropy);
             if (image.Feed is { } feed)
             {
                 // Negative IDs below -1 name render textures. They have one level and no upload.
@@ -303,8 +303,19 @@ internal sealed partial class WebRenderer
             }
             if (_images.NeedsUpload(new(image, srgb), out int id))
             {
-                fixed (byte* pixels = image.Pixels)
-                    SetMaterialTexture(id, (int)pixels, image.Width, image.Height, srgb, mip);
+                if (image.Prepared is { } prepared)
+                {
+                    // Prepared images carry every level, so a later mip sampler needs no generation.
+                    var chain = Choose(prepared, srgb);
+                    fixed (byte* data = chain.Data)
+                        SetPreparedTexture(id, (int)chain.Format, srgb, (int)data, chain.Data.Length, chain.Width, chain.Height);
+                    mip = true;
+                }
+                else
+                {
+                    fixed (byte* pixels = image.Pixels)
+                        SetMaterialTexture(id, (int)pixels, image.Width, image.Height, srgb, mip);
+                }
                 if (id == _mipped.Count) _mipped.Add(mip);
                 else _mipped[id] = mip;
             }
@@ -363,6 +374,20 @@ internal sealed partial class WebRenderer
             data[67] = BitConverter.Int32BitsToSingle(cascades);
             used = needed;
         }
+    }
+
+    // The first prepared encoding the browser samples, otherwise the CPU-decoded RGBA8 chain.
+    // Block-compressed uploads need whole blocks at the base level.
+    private int _textureFormats = -1;
+
+    private TextureChain Choose(PreparedTexture prepared, bool srgb)
+    {
+        if (_textureFormats < 0) _textureFormats = TextureFormats();
+        foreach (var chain in prepared.Chains)
+            if ((_textureFormats >> (int)chain.Format & 1) != 0 && !(srgb && chain.Format is TextureFormat.Bc5 or TextureFormat.EacRg)
+                && (chain.Format == TextureFormat.Rgba8 || prepared.Width % 4 == 0 && prepared.Height % 4 == 0))
+                return chain;
+        return prepared.Fallback;
     }
 
     // Reuse newly vacated slots first. Retire the GPU resources of any unused
@@ -440,7 +465,13 @@ internal sealed partial class WebRenderer
     private static partial void AddMips(int id);
 
     [JSImport("setMaterialSampler", "renderer")]
-    private static partial void SetMaterialSampler(int id, int wrapS, int wrapT, int min, int mag);
+    private static partial void SetMaterialSampler(int id, int wrapS, int wrapT, int min, int mag, int anisotropy);
+
+    [JSImport("textureFormats", "renderer")]
+    private static partial int TextureFormats();
+
+    [JSImport("setPreparedTexture", "renderer")]
+    private static partial void SetPreparedTexture(int id, int format, bool srgb, int data, int bytes, int width, int height);
 
     [JSImport("retireMaps", "renderer")]
     private static partial void RetireMaps(int uv, int uvCount, int images, int imageCount, int samplers, int samplerCount);

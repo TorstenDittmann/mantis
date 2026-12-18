@@ -29,6 +29,8 @@ internal sealed partial class AssetPrep(string project)
     {
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public Dictionary<string, PackedScene>? Scenes { get; init; }
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, TextureCost>? Textures { get; init; }
         public string? ToolVersion { get; init; }
         public string? Target { get; init; }
     }
@@ -60,7 +62,7 @@ internal sealed partial class AssetPrep(string project)
         using var doc = ReadRecipe(recipe);
         var spec = SelectTarget(doc.RootElement, target, out var inactive);
         foreach (var entry in spec.EnumerateObject())
-            if (entry.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "padding" or "license" or "licenses"))
+            if (entry.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "textures" or "padding" or "license" or "licenses"))
                 throw Error($"Unknown setting '{entry.Name}'.");
 
         int padding = 1;
@@ -76,6 +78,7 @@ internal sealed partial class AssetPrep(string project)
         var environments = ReadEnvironments(spec);
         var surfaces = ReadSurfaces(spec);
         var licenses = Entries("licenses");
+        var textures = ReadTextures(spec, target);
         string? license = spec.TryGetProperty("license", out var text) ? Value("license", text) : null;
         int count = sprites.Count + materials.Count + meshes.Count + rigs.Count + prefabs.Count + environments.Count + scenes.Count
             + surfaces.Count;
@@ -89,7 +92,7 @@ internal sealed partial class AssetPrep(string project)
         var compatible = old?.ToolVersion == ToolVersion ? old : null;
         var packed = new List<string>();
         var sceneFiles = ReadSources(sprites.Values.Concat(meshes.Values).Concat(rigs.Values).Concat(prefabs.Values)
-            .Concat(environments.Values.Select(e => e.Source)).Concat(surfaces.Values.Select(s => s.Source)), licenses, inactive, scenes, compatible, packed, token);
+            .Concat(environments.Values.Select(e => e.Source)).Concat(surfaces.Values.Select(s => s.Source)), licenses, inactive, scenes, textures, compatible, packed, token);
 
         string key = Digest(Encode(new { Format, target, ToolVersion, padding, sprites, materials, meshes, rigs, license, dependencies = _dependencies }));
         // Include the ID mapping and filter settings even when source bytes stay the same.
@@ -135,6 +138,13 @@ internal sealed partial class AssetPrep(string project)
                     if (!_outputs.ContainsKey(scene.Output))
                         _outputs[scene.Output] = ReadSmall(SafePath(_assets, scene.Output), 128 * MiB);
                     _sources.TryAdd(scene.Output, source);
+                    foreach (string texture in scene.Textures ?? [])
+                    {
+                        if (!_outputs.ContainsKey(texture)) _outputs[texture] = ReadTexture(texture);
+                        _sources.TryAdd(texture, source);
+                        // Freshly encoded textures already have costs. Reused ones keep their recorded costs.
+                        if (!_textureCosts.ContainsKey(texture)) _textureCosts[texture] = compatible!.Textures![texture];
+                    }
                 }
                 manifest.Add("scenes", scenes.ToDictionary(kv => kv.Key, kv => sceneFiles[kv.Value].Output));
             }
@@ -158,7 +168,11 @@ internal sealed partial class AssetPrep(string project)
             // Cache hits visit paths in a different order from cold builds.
             files = _outputs.OrderBy(f => f.Key, StringComparer.Ordinal).ToDictionary(f => f.Key, f => Digest(f.Value));
             _outputs[Report] = Encode(new Metadata(Format, key, textureKey, sheet, license, _dependencies, files)
-                { Target = target, ToolVersion = ToolVersion, Scenes = scenes.Count > 0 ? sceneFiles : null });
+                            {
+                Target = target, ToolVersion = ToolVersion, Scenes = scenes.Count > 0 ? sceneFiles : null,
+                Textures = _textureCosts.Count > 0
+                    ? _textureCosts.OrderBy(c => c.Key, StringComparer.Ordinal).ToDictionary(c => c.Key, c => c.Value) : null
+            });
             if (_outputs[Report].Length > 16 * MiB) throw Error("Generated metadata exceeds 16 MiB. Shorten IDs or credits.");
             _outputs[Receipt] = Encoding.ASCII.GetBytes(Digest(_outputs[Report]) + "\n");
             token.ThrowIfCancellationRequested();
@@ -177,6 +191,7 @@ internal sealed partial class AssetPrep(string project)
             scultaVersion = sculta ? Sculta.RequiredVersion : null, scultaCompiled = _scultaCompiled,
             environments = environments.Count, environmentsBaked = bakes,
             surfaces = surfaces.Count, surfacesCompiled = _surfacesCompiled, shaderTools = _shaderTools?.Version,
+            textures = TextureReport(cached ? old?.Textures : _textureCosts),
             changed = _dependencies.Keys.Union(old?.Dependencies.Keys.AsEnumerable() ?? [])
                 .Where(p => _dependencies.GetValueOrDefault(p) != old?.Dependencies.GetValueOrDefault(p)).Order(StringComparer.Ordinal),
             missingLicenses = _dependencies.Where(d => license == null && d.Value.License == null).Select(d => d.Key)
@@ -235,7 +250,7 @@ internal sealed partial class AssetPrep(string project)
     {
         using var stream = File.OpenRead(file);
         if (stream.Length > limit)
-            throw new InvalidDataException($"Size budget exceeded at '{file}'. Limit the recipe to 1 MiB and source files to 128 MiB total.");
+            throw new InvalidDataException($"Size budget exceeded at '{file}'. Limit the recipe to 1 MiB and source files to 1 GiB total.");
         byte[] data = new byte[(int)stream.Length];
         stream.ReadExactly(data);
         return data;

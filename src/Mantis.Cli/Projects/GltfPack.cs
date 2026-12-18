@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Mantis.Game;
+using Mantis.Rendering;
 
 namespace Mantis.Cli;
 
@@ -9,11 +10,20 @@ namespace Mantis.Cli;
 internal static class GltfPack
 {
     private const int MaxBytes = 128 * 1024 * 1024, MaxJson = 8 * 1024 * 1024, MaxEntries = 65536;
+    // External sources of one glTF file. Prepared textures leave the GLB, so only its output keeps MaxBytes.
+    private const int SourceBytes = 512 * 1024 * 1024;
     private const uint Glb = 0x46546c67, Json = 0x4e4f534a, Bin = 0x004e4942;
+    /// <summary>MIME type of a prepared texture file stored beside the GLB.</summary>
+    public const string PreparedMime = Assets.PreparedMime;
+    private const int PngLimit = 4096;
 
-    // The optional transcoder receives the encoded bytes and source MIME type.
+    /// <summary>How materials sample an image. Cutoff is set for alpha-tested base color.</summary>
+    internal readonly record struct ImageUse(TextureRole Role, float? Cutoff, string Name = "");
+
+    // The optional transcoder receives the encoded bytes and source MIME type. The optional
+    // preparer receives each distinct normalized PNG and its use, and returns a sibling file name.
     public static byte[] Pack(string relativeSource, Func<string, byte[]> read,
-        Func<byte[], string, byte[]>? normalizeImage = null)
+        Func<byte[], string, byte[]>? normalizeImage = null, Func<byte[], ImageUse, string>? prepareImage = null)
     {
         try
         {
@@ -51,7 +61,11 @@ internal static class GltfPack
             var images = Table(root, "images");
             foreach (var item in Table(root, "textures")) Index(Object(item), "source", images.Count);
             CheckAccessors(Table(root, "accessors"), images, views.Count);
-            PackImages(images, views, payloads, resources, normalizeImage);
+            // Remember external file names before packing replaces each URI with a bufferView.
+            var sources = images.Select(i => i?["uri"]?.GetValue<string>() is { } uri && !uri.StartsWith("data:",
+                StringComparison.OrdinalIgnoreCase) ? uri : null).ToArray();
+            var packed = PackImages(images, views, payloads, resources, normalizeImage, prepareImage != null);
+            if (prepareImage != null) PrepareImages(root, images, views, payloads, packed, sources, prepareImage);
             return Write(root, views, payloads);
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentException or FormatException
@@ -175,13 +189,13 @@ internal static class GltfPack
     private sealed class Resources(string folder, Func<string, byte[]> read)
     {
         private readonly Dictionary<string, byte[]> _files = new(StringComparer.Ordinal);
-        private int _remaining = MaxBytes;
+        private int _remaining = SourceBytes;
 
         public byte[] File(string path)
         {
             if (_files.TryGetValue(path, out var bytes)) return bytes;
             bytes = read(path) ?? throw new InvalidDataException($"Missing resource Art/{path}.");
-            if (bytes.Length > _remaining) throw new InvalidDataException("glTF sources exceed 128 MiB.");
+            if (bytes.Length > _remaining) throw new InvalidDataException("glTF sources exceed 512 MiB.");
             _remaining -= bytes.Length;
             _files.Add(path, bytes);
             return bytes;
@@ -229,10 +243,14 @@ internal static class GltfPack
         return buffers;
     }
 
-    private static void PackImages(JsonArray images, JsonArray views, List<ReadOnlyMemory<byte>> payloads,
-        Resources resources, Func<byte[], string, byte[]>? normalize)
+    // Returns the bufferView of each image. Prepared images are decoded later by the preparer,
+    // which applies its own budget, so only runtime PNGs count against the decoded limit.
+    private static int[] PackImages(JsonArray images, JsonArray views, List<ReadOnlyMemory<byte>> payloads,
+        Resources resources, Func<byte[], string, byte[]>? normalize, bool prepared)
     {
         int existing = views.Count, encodedBudget = MaxBytes, decodedBudget = MaxBytes;
+        var result = new int[images.Count];
+        int position = 0;
         var seen = new Dictionary<string, (int View, string Mime)>(StringComparer.Ordinal);
         foreach (var item in images)
         {
@@ -278,10 +296,15 @@ internal static class GltfPack
                     if (NeedsConversion(bytes))
                         throw new InvalidDataException("Expected a converted 8-bit RGB or RGBA PNG.");
                 }
-                if ((encodedBudget -= bytes.Length) < 0)
+                if (!prepared && (encodedBudget -= bytes.Length) < 0)
                     throw new InvalidDataException("Packed glTF images exceed 128 MiB.");
+                if (!prepared && Math.Max(BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(16)),
+                        BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(20))) > PngLimit)
+                    throw new InvalidDataException(
+                        $"Images larger than {PngLimit} pixels need the textures section of prepare.json.");
                 using var stream = new MemoryStream(bytes, false);
-                if ((decodedBudget -= Assets.ReadPng(stream).Pixels.Length) < 0)
+                var decoded = Assets.ReadPng(stream, PreparedTexture.MaxSize);
+                if (!prepared && (decodedBudget -= decoded.Pixels.Length) < 0)
                     throw new InvalidDataException("Decoded glTF images exceed 128 MiB.");
                 if (external)
                 {
@@ -299,6 +322,94 @@ internal static class GltfPack
             image.Remove("uri");
             image["bufferView"] = packed.View;
             image["mimeType"] = "image/png";
+            result[position++] = packed.View;
+        }
+        return result;
+    }
+
+    // Materials decide how an image is filtered. Mixed normal and other uses fall back to plain data.
+    private static ImageUse[] Uses(JsonObject root, int count)
+    {
+        var textures = Table(root, "textures");
+        var roles = new TextureRole?[count];
+        var cutoffs = new float?[count];
+        foreach (var item in Table(root, "materials"))
+        {
+            var material = Object(item);
+            bool mask = material["alphaMode"]?.GetValue<string>() == "MASK";
+            float cutoff = material.ContainsKey("alphaCutoff") ? material["alphaCutoff"]!.GetValue<float>() : .5f;
+            var pbr = material["pbrMetallicRoughness"] as JsonObject;
+            Use(pbr?["baseColorTexture"], TextureRole.Color, mask ? cutoff : null);
+            Use(pbr?["metallicRoughnessTexture"], TextureRole.Data, null);
+            Use(material["normalTexture"], TextureRole.Normal, null);
+            Use(material["occlusionTexture"], TextureRole.Data, null);
+            Use(material["emissiveTexture"], TextureRole.Color, null);
+        }
+        return Enumerable.Range(0, count).Select(i => new ImageUse(roles[i] ?? TextureRole.Data, cutoffs[i])).ToArray();
+
+        void Use(JsonNode? info, TextureRole role, float? cutoff)
+        {
+            if (info is not JsonObject reference || !reference.ContainsKey("index")) return;
+            int image = Index(Object(textures[Index(reference, "index", textures.Count)]), "source", count);
+            roles[image] = roles[image] switch
+            {
+                null => role,
+                var current when current == role => role,
+                TextureRole.Normal => TextureRole.Data,
+                _ when role == TextureRole.Normal => TextureRole.Data,
+                _ => TextureRole.Color
+            };
+            if (cutoff != null) cutoffs[image] ??= cutoff;
+        }
+    }
+
+    // Replace each embedded PNG by a prepared sibling file, then drop the PNG bytes from the BIN.
+    private static void PrepareImages(JsonObject root, JsonArray images, JsonArray views, List<ReadOnlyMemory<byte>> payloads,
+        int[] packed, string?[] sources, Func<byte[], ImageUse, string> prepare)
+    {
+        var uses = Uses(root, images.Count);
+        var names = new Dictionary<int, string>();
+        foreach (int view in packed.Distinct().Order())
+        {
+            var merged = Enumerable.Range(0, packed.Length).Where(i => packed[i] == view).Select(i => uses[i]).ToArray();
+            var roles = merged.Select(u => u.Role).Distinct().ToArray();
+            var role = roles.Length == 1 ? roles[0] : roles.Contains(TextureRole.Normal) ? TextureRole.Data : TextureRole.Color;
+            var cutoff = role == TextureRole.Color ? merged.Select(u => u.Cutoff).FirstOrDefault(c => c != null) : null;
+            // Name the first image entry by its source file or glTF name for cost reports.
+            var first = Object(images[Array.IndexOf(packed, view)]);
+            string label = sources[Array.IndexOf(packed, view)] ?? first["name"]?.GetValue<string>() ?? $"image {Array.IndexOf(packed, view)}";
+            names.Add(view, prepare(payloads[view].ToArray(), new ImageUse(role, cutoff, label)));
+        }
+        for (int i = 0; i < images.Count; i++)
+        {
+            var image = Object(images[i]);
+            image.Remove("bufferView");
+            image["uri"] = names[packed[i]];
+            image["mimeType"] = PreparedMime;
+        }
+        // Renumber the remaining views. Only accessors can still reference them.
+        var removed = names.Keys.ToHashSet();
+        var map = new int[views.Count];
+        for (int i = 0, next = 0; i < map.Length; i++) map[i] = removed.Contains(i) ? -1 : next++;
+        foreach (int view in removed.OrderDescending())
+        {
+            views.RemoveAt(view);
+            payloads.RemoveAt(view);
+        }
+        foreach (var item in Table(root, "accessors"))
+        {
+            var accessor = Object(item);
+            Remap(accessor);
+            if (accessor["sparse"] is JsonObject sparse)
+            {
+                Remap(Object(sparse["indices"]));
+                Remap(Object(sparse["values"]));
+            }
+        }
+
+        void Remap(JsonObject entry)
+        {
+            if (entry.ContainsKey("bufferView")) entry["bufferView"] = map[Number(entry, "bufferView")];
         }
     }
 
@@ -312,9 +423,9 @@ internal static class GltfPack
         if (!IsPng(data) || data.Length < 33 || BinaryPrimitives.ReadInt32BigEndian(data[8..]) != 13 ||
             !data.Slice(12, 4).SequenceEqual("IHDR"u8))
             throw new InvalidDataException("Missing PNG header.");
-        if (BinaryPrimitives.ReadInt32BigEndian(data[16..]) is < 1 or > 4096 ||
-            BinaryPrimitives.ReadInt32BigEndian(data[20..]) is < 1 or > 4096)
-            throw new InvalidDataException("PNG dimensions must be between 1 and 4096 pixels.");
+        if (BinaryPrimitives.ReadInt32BigEndian(data[16..]) is < 1 or > PreparedTexture.MaxSize ||
+            BinaryPrimitives.ReadInt32BigEndian(data[20..]) is < 1 or > PreparedTexture.MaxSize)
+            throw new InvalidDataException("PNG dimensions must be between 1 and 8192 pixels.");
         bool convert = data[24] != 8 || data[25] is not (2 or 6) || data[28] != 0;
         bool pixels = false;
         for (int offset = 8; offset <= data.Length - 12;)

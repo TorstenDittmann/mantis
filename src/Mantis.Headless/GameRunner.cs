@@ -246,7 +246,14 @@ public static class GameRunner
             return new
             {
                 image, width = map.Image.Width, height = map.Image.Height, srgb, texCoord = map.TexCoord,
-                wrapS = map.WrapS, wrapT = map.WrapT, minFilter = map.MinFilter, magFilter = map.MagFilter
+                wrapS = map.WrapS, wrapT = map.WrapT, minFilter = map.MinFilter, magFilter = map.MagFilter,
+                anisotropy = map.Anisotropy,
+                // Prepared images list their encodings in host preference order. Others generate mips at upload.
+                prepared = map.Image.Prepared is { } p ? new
+                {
+                    role = p.Role.ToString().ToLowerInvariant(), levels = p.Levels,
+                    formats = p.Chains.Select(c => c.Format.ToString().ToLowerInvariant())
+                } : null
             };
         }
 
