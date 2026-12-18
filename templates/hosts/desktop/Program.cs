@@ -292,8 +292,8 @@ try
         for (int i = 0; i < 5; i++) Draw();
         long totalUploadBytes = 0;
         double simulation = 0, sceneTime = 0, submission = 0, wait = 0, upload = 0;
-        double shadow = 0, color = 0, overlay = 0, transparent = 0, post = 0, depth = 0;
-        int overlays = 0, alphaFrames = 0, postFrames = 0, depthFrames = 0;
+        double shadow = 0, color = 0, overlay = 0, transparent = 0, post = 0, depth = 0, fog = 0;
+        int overlays = 0, alphaFrames = 0, postFrames = 0, depthFrames = 0, fogFrames = 0;
         double lastSimulation = 0, lastScene = 0;
         System.Numerics.Matrix4x4 camera = default;
         start = Stopwatch.GetTimestamp();
@@ -321,6 +321,7 @@ try
             if (profile.TransparentMs is double a) { transparent += a; alphaFrames++; }
             if (profile.PostProcessMs is double p) { post += p; postFrames++; }
             if (profile.DepthMs is double d) { depth += d; depthFrames++; }
+            if (profile.AtmosphereMs is double f) { fog += f; fogFrames++; }
             if (profile.OverlayMs is double o) { overlay += o; overlays++; }
             totalUploadBytes += host.UploadedBytes;
         }
@@ -365,7 +366,8 @@ try
                 shadow = Stage(FrameStage.Shadow, last.ShadowMs), color = Stage(FrameStage.Opaque, last.ColorMs),
                 transparent = Stage(FrameStage.Transparent, last.TransparentMs),
                 postProcess = Stage(FrameStage.PostProcess, last.PostProcessMs), overlay = Stage(FrameStage.Hud, last.OverlayMs),
-                depth = Stage(FrameStage.Depth, last.DepthMs), views = Stage(FrameStage.Views, last.ViewsMs)
+                depth = Stage(FrameStage.Depth, last.DepthMs), views = Stage(FrameStage.Views, last.ViewsMs),
+                atmosphere = Stage(FrameStage.Atmosphere, last.AtmosphereMs)
             }
         };
         return new
@@ -383,7 +385,8 @@ try
             {
                 shadow = Pass(shadow, litFrames), color = Pass(color, frames),
                 transparent = Pass(transparent, alphaFrames), postProcess = Pass(post, postFrames),
-                overlay = Pass(overlay, overlays), depth = Pass(depth, depthFrames)
+                overlay = Pass(overlay, overlays), depth = Pass(depth, depthFrames),
+                atmosphere = Pass(fog, fogFrames)
             }
         };
     }

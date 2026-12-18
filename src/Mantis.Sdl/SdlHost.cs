@@ -107,6 +107,8 @@ public sealed partial class SdlHost : IDisposable
         /// <summary>The camera depth prepass for contact shadows, null when absent.</summary>
         public double? DepthMs { get; init; }
         public double? ViewsMs { get; init; }
+        /// <summary>The volumetric atmosphere pass, null when absent.</summary>
+        public double? AtmosphereMs { get; init; }
     }
     public RenderPlan LastPlan { get; private set; } = RenderGraph.ForScene(new Scene());
     public bool LastFrameLit { get; private set; }
@@ -116,7 +118,8 @@ public sealed partial class SdlHost : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         long start = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
         double upload = 0, color = 0;
-        double? shadow = null, overlay = null, transparent = null, post = null, depthPass = null, views = null;
+        double? shadow = null, overlay = null, transparent = null, post = null, depthPass = null, views = null,
+            atmosphere = null;
         UploadedBytes = DrawCalls = 0;
         Triangles = 0;
         Array.Clear(_stats);
@@ -124,6 +127,7 @@ public sealed partial class SdlHost : IDisposable
         var plan = RenderGraph.ForScene(scene);
         _cascades.Update(scene);
         PrepareFrame(plan, scene.HdrExposure.HasValue);
+        PrepareAtmosphere(scene);
         if (plan.Has(FrameStage.Shadow)) PrepareSunMap(plan);
         _localLights.Update(scene);
         PrepareLocalShadows();
@@ -170,6 +174,10 @@ public sealed partial class SdlHost : IDisposable
                         Render(commands, scene, RenderPass.Transparent);
                         transparent = Elapsed(begin);
                         break;
+                    case FrameStage.Atmosphere:
+                        DrawAtmosphere(commands);
+                        atmosphere = Elapsed(begin);
+                        break;
                     case FrameStage.PostProcess:
                         DrawPost(commands, _postColor, _color, _postPipeline, new(
                             new(scene.PostTint ?? Vector3.One, Exposure(scene)), (scene.Lens ?? new()).Uniforms));
@@ -213,7 +221,10 @@ public sealed partial class SdlHost : IDisposable
             double waitMs = wait ? Stopwatch.GetElapsedTime(submitted).TotalMilliseconds : 0;
             LastTimings = new(Stopwatch.GetElapsedTime(start, submitted).TotalMilliseconds,
                 waitMs, upload, shadow, color, overlay)
-                { TransparentMs = transparent, PostProcessMs = post, DepthMs = depthPass, ViewsMs = views };
+                {
+                    TransparentMs = transparent, PostProcessMs = post, DepthMs = depthPass, ViewsMs = views,
+                    AtmosphereMs = atmosphere
+                };
         }
         if (pngPath is not null)
             SaveImage(pngPath);
@@ -368,11 +379,15 @@ public sealed partial class SdlHost : IDisposable
         Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[3];
         foreach (var batch in scene.Batches)
         {
-            if ((batch.Passes & required) == 0 || camera && (batch.Passes & RenderPass.Color) == 0) continue;
+            // With an atmosphere the camera depth holds every opaque surface, so fog stops at the ground.
+            bool fogDepth = camera && scene.Atmosphere != null;
+            if (fogDepth ? (batch.Passes & RenderPass.Color) == 0
+                : (batch.Passes & required) == 0 || camera && (batch.Passes & RenderPass.Color) == 0) continue;
             var (mesh, instances) = batch;
             if (instances.Length == 0 || mesh.Indices.Length == 0)
                 continue;
-            if (shadow && mesh.Surface is Surface.Water or Surface.Smoke or Surface.Sky)
+            if (shadow && (fogDepth ? mesh.Surface is Surface.Smoke or Surface.Sky
+                    : mesh.Surface is Surface.Water or Surface.Smoke or Surface.Sky))
                 continue;
             var maps = mesh.Maps;
             // A view never samples the texture it is drawing.

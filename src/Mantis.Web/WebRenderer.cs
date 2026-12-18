@@ -34,6 +34,7 @@ internal sealed partial class WebRenderer
     private readonly List<bool> _mipped = [];
     private readonly LocalLightBuffer _localLights = new();
     private readonly CascadeBuffer _cascades = new();
+    private readonly AtmosphereBuffer _atmosphere = new();
     private int[] _draws = [];
     private int[] _mapBindings = [];
     private PbrUniforms[] _pbr = [];
@@ -64,6 +65,7 @@ internal sealed partial class WebRenderer
         var plan = RenderGraph.ForScene(scene);
         _localLights.Update(scene);
         _cascades.Update(scene);
+        _atmosphere.Update(scene);
         if (_texture != scene.Texture)
         {
             var atlas = scene.Texture;
@@ -257,12 +259,14 @@ internal sealed partial class WebRenderer
         fixed (float* viewLights = _viewLightData)
         fixed (float* mainTexels = _localLights.Texels)
         fixed (float* cascades = _cascades.Data)
+        fixed (float* atmosphere = _atmosphere.Data)
             Submit((int)&vp, (int)&clear, (int)draws, count, scene.Lighting.HasValue ? (int)&lighting : 0,
                 plan.PackedStages, plan.Has(FrameStage.PostProcess) ? (int)&tint : 0, (int)pbr, exposure,
                 scene.LocalLights.Length == 0 && environment is null ? 0 : (int)local,
                 (int)tiles, _localLights.ShadowFaces, (int)bindings, (int)programs, surfaces == null ? 0 : (int)parameters,
                 _cascades.Count == 0 ? 0 : (int)cascades, _cascades.Count, _cascades.Resolution, _localLights.ShadowsDropped,
-                (int)&lens, (int)views, scene.Views.Count, (int)viewLights, (int)mainTexels, _localLights.TextureRows);
+                (int)&lens, (int)views, scene.Views.Count, (int)viewLights, (int)mainTexels, _localLights.TextureRows,
+                _atmosphere.Active ? (int)atmosphere : 0);
 
         _feeds.EndFrame();
         _vertices.EndFrame();
@@ -496,5 +500,6 @@ internal sealed partial class WebRenderer
     private static partial void Submit(int viewProjection, int clear, int draws, int count,
         int lighting, int stages, int tint, int materials, float exposure, int local, int tiles, int localShadowFaces,
         int mapBindings, int surfaces, int surfaceParameters, int cascades, int cascadeCount, int cascadeResolution,
-        int localShadowsDropped, int lens, int views, int viewCount, int viewLights, int mainTexels, int mainRows);
+        int localShadowsDropped, int lens, int views, int viewCount, int viewLights, int mainTexels, int mainRows,
+        int atmosphere);
 }
