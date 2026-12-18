@@ -51,6 +51,17 @@ public abstract class Simulation<TInput, TState, TEvent>
             _events.CopyTo(_source._events, 0);
             _source._count = _events.Length;
         }
+
+        /// <summary>Give another instance of the same world this tick number and these events.</summary>
+        public void RestoreTo(Simulation<TInput, TState, TEvent> target)
+        {
+            ArgumentNullException.ThrowIfNull(target);
+            if (_events.Length > target._events.Length)
+                throw new InvalidOperationException("The target simulation has a smaller event capacity.");
+            target.Tick = Tick;
+            _events.CopyTo(target._events, 0);
+            target._count = _events.Length;
+        }
     }
 
     public void Reset()

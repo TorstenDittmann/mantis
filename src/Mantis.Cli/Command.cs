@@ -37,6 +37,7 @@ public static class Command
           mantis compare BEFORE AFTER
           mantis inspect TRACE OBJECT --tick N
           mantis play --project DIR [--bind OLD=NEW,...|reset] [--swap FIRST=SECOND,...]
+                      [--watch [--reload-captures DIR]]
           mantis play [locked-gate|breach] [--view 2d|3d] [--from TRACE]
           mantis sequence --project DIR --out DIR [--tick N] [--until N] [--stride N] [--from TRACE]
           mantis capture [locked-gate|breach] --out FILE.png [--tick N] [--view 2d|3d] [--from TRACE]
@@ -55,6 +56,8 @@ public static class Command
         Replay the built-in inputs or a JSON array of {"tick":30,"input":"use"} entries.
         --bind             Move a command game control, e.g. KeyW=KeyI. Use reset to restore defaults.
         --swap             Exchange two assigned controls, e.g. PadSouth=PadWest.
+        --watch            Prepare edits to Art/ and Assets/ and reload them at the running tick.
+                           Prints one JSON line per reload. Failed edits keep the last good version.
         --until            Stop after this tick. Defaults to the last input.
         --segments DIR     Save project frames in indexed segments up to tick 216000.
                            Single-file --save and --trace support up to tick 36000.

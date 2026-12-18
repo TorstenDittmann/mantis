@@ -10,7 +10,7 @@ public sealed partial class GameSession
     private readonly Replay<PlayerCommand>? _commands;
     private int _next;
     private bool _branched;
-    public Game Game { get; }
+    public Game Game { get; private set; }
     public int LastTick { get; private set; }
     public GameInput LastInput { get; private set; }
     public PlayerCommand LastCommand { get; private set; }
@@ -37,6 +37,8 @@ public sealed partial class GameSession
 
     partial void RestoreCheckpoint(int tick, ref bool restored);
     partial void RememberCheckpoint();
+    partial void RestartHistory();
+    partial void RecordInput();
 
     public int Seek(int tick)
     {
@@ -51,6 +53,7 @@ public sealed partial class GameSession
             LastCommand = default;
         }
         _branched = false;
+        RestartHistory();
         while (Game.Tick < tick && Step()) { }
         return Game.Tick;
     }
@@ -74,6 +77,7 @@ public sealed partial class GameSession
         }
         LastInput = input ?? GameInput.None;
         bool stepped = Game.Step(LastInput);
+        if (stepped) RecordInput();
         if (stepped && !_branched) RememberCheckpoint();
         return stepped;
     }
@@ -98,21 +102,24 @@ public sealed partial class GameSession
         }
         LastCommand = command.GetValueOrDefault();
         bool stepped = ((CommandGame)Game).StepValidated(LastCommand);
+        if (stepped) RecordInput();
         if (stepped && !_branched) RememberCheckpoint();
         return stepped;
     }
 
-    public JsonObject Snapshot()
+    public JsonObject Snapshot() => Snapshot(Game);
+
+    private JsonObject Snapshot(Game game)
     {
         var events = new JsonArray();
-        foreach (var item in Game.Events)
+        foreach (var item in game.Events)
             events.Add((JsonNode)TraceData.Event(item));
         return new JsonObject
         {
-            ["tick"] = Game.Tick,
+            ["tick"] = game.Tick,
             ["input"] = _commands != null ? LastCommand.ToJson() : JsonValue.Create(TraceData.Name(LastInput)),
-            ["state"] = Game.State,
-            ["completed"] = Game.IsComplete,
+            ["state"] = game.State,
+            ["completed"] = game.IsComplete,
             ["events"] = events
         };
     }
