@@ -65,6 +65,11 @@ public static class RenderGraph
         ArgumentNullException.ThrowIfNull(scene.LocalLights);
         if (scene.LocalLights.Length > LocalLight.Limit)
             throw new ArgumentException($"A scene accepts at most {LocalLight.Limit} local lights.");
+        int shadows = 0;
+        foreach (ref readonly var light in scene.LocalLights.AsSpan())
+            if (light.Shadows) shadows++;
+        if (shadows > LocalLight.ShadowLimit)
+            throw new ArgumentException($"At most {LocalLight.ShadowLimit} local lights can request shadows.");
         if (scene.LocalLights.Length != 0 && !scene.Lighting.HasValue)
             throw new ArgumentException("Local lights require Scene.Lighting.");
         foreach (ref readonly var light in scene.LocalLights.AsSpan()) light.Validate();

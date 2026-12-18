@@ -178,8 +178,8 @@ public sealed class SunShadowTests
         var buffer = new LocalLightBuffer();
         foreach (var (budget, faces, dropped, granted) in new[]
         {
-            (24, 13, 0, new[] { 1f, 1, 1, 0 }), (7, 7, 1, new[] { 0f, 1, 1, 0 }),
-            (6, 1, 2, new[] { 0f, 0, 1, 0 }), (0, 0, 3, new[] { 0f, 0, 0, 0 })
+            (24, 13, 0, new[] { 1f, 2, 3, 0 }), (7, 7, 1, new[] { 0f, 2, 3, 0 }),
+            (6, 1, 2, new[] { 0f, 0, 3, 0 }), (0, 0, 3, new[] { 0f, 0, 0, 0 })
         })
         {
             scene.LocalShadowBudget = budget;
@@ -187,8 +187,9 @@ public sealed class SunShadowTests
             buffer.Update(scene);
             Assert.Equal(faces, buffer.ShadowFaces);
             Assert.Equal(dropped, buffer.ShadowsDropped);
-            // The shadow flag in each light's settings follows the grant.
-            Assert.Equal(granted, Enumerable.Range(0, 4).Select(i => buffer.Data[4 + 16 * i + 13]).ToArray());
+            // Each light's settings hold its shadow slot plus one when granted and zero otherwise.
+            // Slots follow the requests, so a dropped light never moves another light's row.
+            Assert.Equal(granted, Enumerable.Range(0, 4).Select(i => buffer.Texels[16 * i + 13]).ToArray());
         }
         scene.LocalShadowBudget = -1;
         Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(scene));

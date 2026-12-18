@@ -110,7 +110,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             for (const name of ['cascadeMatrices[0]', 'cameraInverse', 'cameraViewProjection', 'cascadeSplits',
                 'cascadeTexels', 'cascadeDepths', 'cascadeView', 'cascadeSettings'])
                 uniforms[name.replace('[0]', '')] = gl.getUniformLocation(program, name);
-            // Unit 10 holds the camera depth for contact shadows. Unit 1 stands in when absent.
+            gl.uniform1i(gl.getUniformLocation(program, 'localLightData'), 10);
+            // Unit 11 holds the camera depth for contact shadows. Unit 1 stands in when absent.
             uniforms.sceneDepth = gl.getUniformLocation(program, 'sceneDepth');
             gl.uniform1i(uniforms.sceneDepth, 1);
             gl.uniform1i(uniforms.localShadowMap, 1);
@@ -132,8 +133,9 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         return texture;
     }
 
-    // Unit 0 holds the atlas, 1 sun depth, 2 resolved color, 3 local depth, 4 the environment,
-    // 5 to 9 material maps and 10 the camera depth for contact shadows.
+    // Unit 0 holds the atlas, 1 sun depth, 2 resolved color, 3 local depth and 4 the environment.
+    // Units 5 to 9 hold material maps, 10 the local light records and clusters, and 11 the camera
+    // depth for contact shadows.
     // Keep compiled programs across toggles but release unused image storage.
     function release(target) {
         if (target.multisample) gl.deleteFramebuffer(target.multisample);
@@ -160,8 +162,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         return quality === 'review' || lowPower ? 1024 : 2048;
     }
 
-    // Match LocalLightBuffer. Four light slots each reserve six face matrices.
-    const FACES = 6, SLOTS = 4, MATRIX_OFFSET = 17 * 4;
+    // Match LocalLightBuffer. Four shadow slots each reserve six face matrices after three header vectors.
+    const FACES = 6, SLOTS = 4, MATRIX_OFFSET = 3 * 4, LIGHT_TEXELS = 256;
     function shadows(size, local = false, width = local ? size * FACES : size, height = local ? size * SLOTS : size,
         unit = local ? gl.TEXTURE3 : gl.TEXTURE1) {
         const target = { size, width, height, framebuffer: framebuffer() };
@@ -273,7 +275,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         if (lighting) light ??= shadows(lightHeight, false, lightWidth, lightHeight);
         // Local tiles follow the square map size even when cascades replace it.
         if (localShadowFaces) localAtlas ??= shadows(shadowSize() / 8, true);
-        if (depthPass) sceneDepth ??= shadows(height, false, width, height, gl.TEXTURE10);
+        if (depthPass) sceneDepth ??= shadows(height, false, width, height, gl.TEXTURE11);
         if (tint && !world) {
             world = offscreen(width, height, hdr);
             // Reuse a fallback target too. Only resizing or changing modes
@@ -310,6 +312,28 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             runtime.localHeapViewU8(), data >>> 0);
         stats.atlasBytes = width * height * 4;
         stats.uploadedBytes += stats.atlasBytes;
+    }
+
+    // RGBA32F light records and cluster lists. Shaders read texels with texelFetch only.
+    let lightData = null, lightRows = 0;
+    function setLocalLights(data, rows) {
+        stats.localLightBytes = 0;
+        if (!rows) return;
+        gl.activeTexture(gl.TEXTURE10);
+        try {
+            if (rows > lightRows) {
+                if (lightData) gl.deleteTexture(lightData);
+                lightRows = Math.ceil(rows / 16) * 16;
+                lightData = texture();
+                gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, LIGHT_TEXELS, lightRows);
+            }
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, LIGHT_TEXELS, rows, gl.RGBA, gl.FLOAT,
+                runtime.localHeapViewF32(), data >>> 2);
+        } finally {
+            gl.activeTexture(gl.TEXTURE0);
+        }
+        // Reported apart from geometry and texture uploads, which stay zero on unchanged frames.
+        stats.localLightBytes = rows * LIGHT_TEXELS * 16;
     }
 
     function setEnvironment(data, width, height) {
@@ -593,7 +617,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                     gl.uniform4fv(shader.cascadeView, data, v + 12, 4);
                     gl.uniform4fv(shader.cascadeSettings, data, v + 16, 4);
                 } else gl.uniform4f(shader.cascadeView, 0, 0, 0, 0);
-                gl.uniform1i(shader.sceneDepth, sceneDepth ? 10 : 1);
+                gl.uniform1i(shader.sceneDepth, sceneDepth ? 11 : 1);
             }
         }
     }
@@ -798,7 +822,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         }
     }
     runtime.setModuleImports('renderer', {
-        setTexture, setEnvironment, setVertices, setIndices, setInstances, retire, submit,
+        setTexture, setEnvironment, setLocalLights, setVertices, setIndices, setInstances, retire, submit,
         setUv1, setMaterialTexture, setMaterialSampler, addMips, retireMaps, setSurfaceShader, retireSurfaceShader,
         beginSubmission: () => meter?.beginSubmission(stats.uploadedBytes)
     });

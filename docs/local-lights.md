@@ -25,7 +25,13 @@ scene.LocalLights[0] = scene.LocalLights[0] with { Position = newPosition };
 scene.LocalLights[1] = scene.LocalLights[1] with { Intensity = Vector3.Zero };
 ```
 
-The second line switches off the spotlight without changing the point light's slot. To free the slot, remove it from the array. Up to four slots are available, including disabled lights. Shadows default to off. An empty array is the default. Only PBR surfaces receive local lighting. The legacy flash and non-PBR surface effects keep their existing behavior.
+The second line switches off the spotlight without changing any shadow slot. A scene accepts up to 1,024 local lights. At most four of them may request shadows, including disabled ones, and each such request keeps its atlas row in array order. Shadows default to off. An empty array is the default. Only PBR surfaces receive local lighting. The legacy flash and non-PBR surface effects keep their existing behavior.
+
+## Light many lamps
+
+Every lamp, strip segment and sign can be its own `LocalLight`. Each frame the host sorts the lights into a clustered grid: 16 × 9 screen tiles times 24 distance slices from the eye, spaced exponentially out to the farthest lit point. A pixel only evaluates the lights listed for its cluster, so a hall of a hundred small lamps costs a few lights per pixel rather than a hundred. Lights with zero intensity or outside the view are skipped. With a perspective camera the host also trims each light to the tile cones its sphere can reach. The light records and cluster lists travel to the GPU as one RGBA32F texture, 256 texels wide, uploaded every lit frame on SDL and WebGL.
+
+Keep ranges tight. Per-pixel work grows with how many ranges overlap there, not with the scene total. `SdlHost.VisibleLocalLights` and `SdlHost.LocalLightAssignments` report the visible lights and light-cluster pairs of the last frame. Model a strip as a row of short-range point lights. Only the first four shadow requests get shadows, so give them to the sources that matter most.
 
 ## Choose intensity, range and cone
 
@@ -52,6 +58,7 @@ Run `mantis check --project samples/Lamplighter` or call MCP `check` with `{}`. 
 dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~LocalLightTests'
 node tests/gpu-timer.mjs
 python3 -B tests/local-lights-smoke.py --out artifacts/courtyard-probe
+python3 -B tests/many-lights-smoke.py --out artifacts/hall-probe
 ```
 
-Use the [visual test dependencies](testing.md#visual-checks-without-hardware-acceleration) and an unused output directory. The [fixture](../tests/local-lights-fixture.cs) moves a caster through two point lights and a tilted spot. The [reference](../tests/local-lights-smoke.py) checks twelve floor positions over sixteen frames per backend. It tests penumbra, falloff, shadow occlusion and atlas release. A difference above three levels per channel from the analytic prediction or two levels between host images fails the test.
+Use the [visual test dependencies](testing.md#visual-checks-without-hardware-acceleration) and an unused output directory. The [fixture](../tests/local-lights-fixture.cs) moves a caster through two point lights and a tilted spot. The [reference](../tests/local-lights-smoke.py) checks twelve floor positions over sixteen frames per backend. It tests penumbra, falloff, shadow occlusion and atlas release. A difference above three levels per channel from the analytic prediction or two levels between host images fails the test. The [hall fixture](../tests/many-lights-fixture.cs) lays out 117 lamps on a grid and checks 21 floor probes against the summed analytic prediction, with every third lamp dimmed, in perspective, and with four shadowed sources among the lamps.

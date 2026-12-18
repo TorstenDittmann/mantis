@@ -23,7 +23,7 @@ public sealed class LocalLightTests
     };
 
     [Fact]
-    public void LocalLightsRequireLightingAndFitFourRowsOfSixShadowFaces()
+    public void LocalLightsRequireLightingAndFitFourShadowRowsOfSixFaces()
     {
         var scene = new Scene();
         Assert.Empty(scene.LocalLights);
@@ -38,6 +38,11 @@ public sealed class LocalLightTests
         Assert.Equal(24, buffer.ShadowFaces);
         Assert.Equal(Enumerable.Range(0, 24), buffer.Tiles);
         scene.LocalLights = [Point, Point, Point, Point, Point];
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
+        // Unshadowed sources only need a light record.
+        scene.LocalLights = [.. Enumerable.Repeat(Point, 4), .. Enumerable.Repeat(Point with { Shadows = false }, LocalLight.Limit - 4)];
+        Assert.Same(sun, RenderGraph.ForScene(scene));
+        scene.LocalLights = [.. scene.LocalLights, Point with { Shadows = false }];
         Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
         scene.LocalLights = null!;
         Assert.Throws<ArgumentNullException>(() => RenderGraph.ForScene(scene));
@@ -74,38 +79,187 @@ public sealed class LocalLightTests
     }
 
     [Fact]
-    public void UniformsUseOneHeaderFourVectorsPerLightAndFixedMatrixSlots()
+    public void RecordsUseFourTexelsPerLightAndShadowSlotsFollowShadowRequests()
     {
         var scene = Lit(Point, Spot with { Shadows = false }, Spot, Point with { Intensity = Vector3.Zero });
         var buffer = new LocalLightBuffer();
         buffer.Update(scene);
-        Assert.Equal(68 + 24 * 16, buffer.Data.Length);
-        var fields = MemoryMarshal.Cast<float, Vector4>(buffer.Data.AsSpan(0, 68));
-        Assert.Equal(new Vector4(4, -1, 0, 0), fields[0]);
-        Assert.Equal(new Vector4(3, -2, 5, 14), fields[1]);
-        Assert.Equal(new Vector4(9, 8, 7, 0), fields[2]);
-        Assert.Equal(Vector4.Zero, fields[3]);
-        Assert.Equal(new Vector4(0, 1, 0, 0), fields[4]);
-        Assert.Equal(0f, fields[8].Y);
-        Assert.Equal(new Vector4(-4, 5, 6, 18), fields[9]);
-        Assert.Equal(new Vector4(1, 2, 3, 1), fields[10]);
-        Assert.Equal(new Vector4(0, -1, 0, MathF.Cos(.6f)), fields[11]);
-        Assert.Equal(new Vector4(MathF.Cos(.2f), 1, 0, 0), fields[12]);
-        Assert.Equal(0f, fields[16].Y);
-        Assert.Equal(new[] { 0, 1, 2, 3, 4, 5, 12 }, buffer.Tiles[..buffer.ShadowFaces]);
-        var matrices = MemoryMarshal.Cast<float, Matrix4x4>(buffer.Data.AsSpan(68));
-        Assert.Equal(buffer.Matrix(12), matrices[12]);
-        AssertCentered(matrices[12], Spot.Position - 3 * Vector3.UnitY);
+        Assert.Equal(12 + 24 * 16, buffer.Data.Length);
+        Assert.Equal(new Vector4(4, -1, 0, 0), Header(buffer, 0));
+        Assert.Equal(new Vector4(LocalLightBuffer.TilesX, LocalLightBuffer.TilesY, LocalLightBuffer.Slices, 16),
+            Header(buffer, 1));
+        Assert.Equal(16 + LocalLightBuffer.Clusters / 2, Header(buffer, 2).Z);
+        var fields = MemoryMarshal.Cast<float, Vector4>(buffer.Texels.AsSpan());
+        Assert.Equal(new Vector4(3, -2, 5, 14), fields[0]);
+        Assert.Equal(new Vector4(9, 8, 7, 0), fields[1]);
+        Assert.Equal(Vector4.Zero, fields[2]);
+        Assert.Equal(new Vector4(0, 1, 0, 0), fields[3]);
+        Assert.Equal(0f, fields[7].Y);
+        Assert.Equal(new Vector4(-4, 5, 6, 18), fields[8]);
+        Assert.Equal(new Vector4(1, 2, 3, 1), fields[9]);
+        Assert.Equal(new Vector4(0, -1, 0, MathF.Cos(.6f)), fields[10]);
+        // The second shadow request takes slot 1. A dimmed source keeps slot 2 but draws nothing.
+        Assert.Equal(new Vector4(MathF.Cos(.2f), 2, 0, 0), fields[11]);
+        Assert.Equal(0f, fields[15].Y);
+        Assert.Equal(new[] { 0, 1, 2, 3, 4, 5, 6 }, buffer.Tiles[..buffer.ShadowFaces]);
+        var matrices = MemoryMarshal.Cast<float, Matrix4x4>(buffer.Data.AsSpan(12));
+        Assert.Equal(buffer.Matrix(6), matrices[6]);
+        AssertCentered(matrices[6], Spot.Position - 3 * Vector3.UnitY);
 
         scene.LocalLights = [];
         buffer.Update(scene);
         Assert.Equal(0f, buffer.Data[0]);
         Assert.Equal(0, buffer.ShadowFaces);
+        Assert.Equal(0, buffer.TextureRows);
         scene.LocalLights = [Spot];
         buffer.Update(scene);
         Assert.Equal(1f, buffer.Data[0]);
         Assert.Equal(new[] { 0 }, buffer.Tiles[..buffer.ShadowFaces]);
         AssertCentered(buffer.Matrix(0), Spot.Position - 3 * Vector3.UnitY);
+    }
+
+    private static Vector4 Header(LocalLightBuffer buffer, int index) =>
+        MemoryMarshal.Cast<float, Vector4>(buffer.Data.AsSpan(0, 12))[index];
+
+    // A row of lamps along a corridor, seen by a perspective camera.
+    private static Scene Corridor(int count, out Matrix4x4 viewProjection, out Vector3 eye)
+    {
+        eye = new Vector3(0, 1.6f, 4);
+        viewProjection = Matrix4x4.CreateLookAt(eye, new Vector3(0, 1, -20), Vector3.UnitY) *
+            Matrix4x4.CreatePerspectiveFieldOfView(1.1f, 16 / 9f, .1f, 200);
+        var lights = new LocalLight[count];
+        for (int i = 0; i < count; i++)
+        {
+            var position = new Vector3(i % 2 == 0 ? -2.5f : 2.5f, 2.8f, 2 - 1.5f * (i / 2));
+            lights[i] = i % 3 == 2
+                ? LocalLight.Spot(position, new(4, 3, 2), 3.5f, -Vector3.UnitY, .3f, .7f)
+                : LocalLight.Point(position, new(4, 3, 2), 3);
+        }
+        return new Scene
+        {
+            Lighting = new Lighting(Matrix4x4.Identity, new Vector4(eye, 0), default, default, default),
+            ViewProjection = viewProjection,
+            LocalLights = lights
+        };
+    }
+
+    // Mirror of the cluster lookup in lit.frag.
+    private static List<int> LightsAt(LocalLightBuffer buffer, Vector3 world, Matrix4x4 viewProjection, Vector3 eye)
+    {
+        var found = new List<int>();
+        var texels = MemoryMarshal.Cast<float, Vector4>(buffer.Texels.AsSpan());
+        var grid = Header(buffer, 1);
+        var slices = Header(buffer, 2);
+        var clip = Vector4.Transform(new Vector4(world, 1), viewProjection);
+        var ndc = new Vector2(clip.X, clip.Y) / clip.W;
+        int x = (int)Math.Clamp(MathF.Floor((.5f * ndc.X + .5f) * grid.X), 0, grid.X - 1);
+        int y = (int)Math.Clamp(MathF.Floor((.5f * ndc.Y + .5f) * grid.Y), 0, grid.Y - 1);
+        float range = Vector3.Distance(world, eye);
+        int slice = range <= slices.X ? 0 : (int)MathF.Floor(MathF.Log(range / slices.X) * slices.Y);
+        if (slice >= (int)grid.Z) return found;
+        int cluster = (slice * (int)grid.Y + y) * (int)grid.X + x;
+        var ranges = texels[(int)grid.W + cluster / 2];
+        var (first, count) = cluster % 2 == 0 ? (ranges.X, ranges.Y) : (ranges.Z, ranges.W);
+        for (int k = 0; k < count; k++)
+        {
+            int item = (int)first + k;
+            var packed = texels[(int)slices.Z + item / 4];
+            found.Add((int)packed[item % 4]);
+        }
+        return found;
+    }
+
+    [Fact]
+    public void ClustersListEveryLightThatReachesAVisiblePointAndSkipDistantOnes()
+    {
+        var scene = Corridor(64, out var viewProjection, out var eye);
+        RenderGraph.ForScene(scene);
+        var buffer = new LocalLightBuffer();
+        buffer.Update(scene);
+        Assert.Equal(64f, buffer.Data[0]);
+        Assert.InRange(buffer.VisibleLights, 40, 64);
+        Matrix4x4.Invert(viewProjection, out var inverse);
+        int pixels = 0, listed = 0, truth = 0;
+        // Cast one ray per pixel of a 160x90 view into a corridor 8 m wide and 4 m high.
+        for (int py = 0; py < 90; py++)
+        for (int px = 0; px < 160; px++)
+        {
+            var ndc = new Vector2((px + .5f) / 80 - 1, (py + .5f) / 45 - 1);
+            var far = Vector4.Transform(new Vector4(ndc, 1, 1), inverse);
+            var ray = Vector3.Normalize(new Vector3(far.X, far.Y, far.Z) / far.W - eye);
+            float hit = float.MaxValue;
+            if (ray.X != 0) hit = MathF.Min(hit, ((ray.X > 0 ? 4 : -4) - eye.X) / ray.X);
+            if (ray.Y != 0) hit = MathF.Min(hit, ((ray.Y > 0 ? 4 : 0) - eye.Y) / ray.Y);
+            if (hit > 150) continue;
+            var world = eye + ray * hit;
+            var found = LightsAt(buffer, world, viewProjection, eye).ToHashSet();
+            pixels++;
+            listed += found.Count;
+            for (int i = 0; i < scene.LocalLights.Length; i++)
+                if (Vector3.Distance(world, scene.LocalLights[i].Position) < scene.LocalLights[i].Range)
+                {
+                    truth++;
+                    Assert.Contains(i, found);
+                }
+        }
+        Assert.True(pixels > 10000);
+        // Each pixel visits a handful of sources, not all 64.
+        Assert.InRange(listed / (double)pixels, truth / (double)pixels, 3 * truth / (double)pixels);
+    }
+
+    [Fact]
+    public void ClustersNeverMissALightAtRandomVisiblePoints()
+    {
+        var scene = Corridor(64, out var viewProjection, out var eye);
+        var buffer = new LocalLightBuffer();
+        buffer.Update(scene);
+        var random = new Random(7);
+        int visible = 0;
+        for (int sample = 0; sample < 20000; sample++)
+        {
+            var world = new Vector3(random.NextSingle() * 8 - 4, random.NextSingle() * 4, 4 - random.NextSingle() * 52);
+            var clip = Vector4.Transform(new Vector4(world, 1), viewProjection);
+            if (clip.W <= 0 || MathF.Abs(clip.X) > clip.W || MathF.Abs(clip.Y) > clip.W || clip.Z < 0 || clip.Z > clip.W)
+                continue;
+            visible++;
+            var found = LightsAt(buffer, world, viewProjection, eye);
+            for (int i = 0; i < scene.LocalLights.Length; i++)
+                if (Vector3.Distance(world, scene.LocalLights[i].Position) < scene.LocalLights[i].Range)
+                    Assert.Contains(i, found);
+        }
+        Assert.True(visible > 5000, $"Only {visible} samples were visible.");
+    }
+
+    [Fact]
+    public void ClustersSkipDimmedAndOffscreenLightsAndKeepAscendingOrder()
+    {
+        var scene = Corridor(6, out var viewProjection, out var eye);
+        scene.LocalLights[1] = scene.LocalLights[1] with { Intensity = Vector3.Zero };
+        // Behind the camera and out of range of everything it sees.
+        scene.LocalLights[5] = scene.LocalLights[5] with { Position = new(0, 1.6f, 30) };
+        var buffer = new LocalLightBuffer();
+        buffer.Update(scene);
+        Assert.Equal(4, buffer.VisibleLights);
+        var all = new List<int>();
+        var texels = MemoryMarshal.Cast<float, Vector4>(buffer.Texels.AsSpan());
+        int start = (int)Header(buffer, 1).W, indexStart = (int)Header(buffer, 2).Z;
+        for (int c = 0; c < LocalLightBuffer.Clusters; c++)
+        {
+            var ranges = texels[start + c / 2];
+            var (first, count) = c % 2 == 0 ? (ranges.X, ranges.Y) : (ranges.Z, ranges.W);
+            var items = new int[(int)count];
+            for (int k = 0; k < items.Length; k++)
+                items[k] = (int)texels[indexStart + ((int)first + k) / 4][((int)first + k) % 4];
+            Assert.Equal(items.Order(), items);
+            all.AddRange(items);
+        }
+        Assert.Equal(buffer.Assignments, all.Count);
+        Assert.Equal(new[] { 0, 2, 3, 4 }, all.Distinct().Order());
+        // A light that encloses the eye covers every tile of its slices.
+        scene.LocalLights[0] = scene.LocalLights[0] with { Position = eye, Range = 2 };
+        buffer.Update(scene);
+        var center = eye + new Vector3(0, 0, -1);
+        Assert.Contains(0, LightsAt(buffer, center, viewProjection, eye));
     }
 
     private static void AssertCentered(Matrix4x4 matrix, Vector3 point)
@@ -221,6 +375,8 @@ public sealed class LocalLightTests
     private static (int Total, long Bytes) MeasureDraws()
     {
         var scene = Lit(Point, Spot, Point, Spot);
+        scene.ViewProjection = Matrix4x4.CreateLookAt(new(0, 0, 20), Vector3.Zero, Vector3.UnitY) *
+            Matrix4x4.CreatePerspectiveFieldOfView(1, 1, .1f, 100);
         Batch batch = new(Geometry.Cube, [new(Matrix4x4.CreateTranslation(Point.Position), Vector4.One)]);
         var geometry = new StaticGeometry([batch]);
         var lod = new LodGroup(batch);

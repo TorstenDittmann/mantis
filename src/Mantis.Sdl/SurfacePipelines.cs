@@ -37,7 +37,7 @@ public sealed partial class SdlHost
                 2 => GPUSampleCount.SampleCount2,
                 _ => GPUSampleCount.SampleCount1
             };
-            _surfacePipelines.Add(key, (CreatePipeline("custom", 5, samples: samples, transparent: transparent,
+            _surfacePipelines.Add(key, (CreatePipeline("custom", LitSamplers, samples: samples, transparent: transparent,
                 surface: shader), _surfaceFrame));
         }
     }

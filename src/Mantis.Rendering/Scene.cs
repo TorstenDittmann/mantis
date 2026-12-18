@@ -120,7 +120,7 @@ public sealed class Scene
     public Lighting? Lighting { get; set; }
     /// <summary>Optional diffuse and specular illumination. A null environment retains constant ambient light.</summary>
     public EnvironmentLighting? Environment { get; set; }
-    /// <summary>Up to four local sources for PBR materials. Assign before selecting visible clusters.</summary>
+    /// <summary>Up to 1024 local sources for PBR materials, four of them shadowed. Assign before selecting visible clusters.</summary>
     public LocalLight[] LocalLights { get; set; } = [];
     /// <summary>
     /// Opt into cascaded sun shadows fitted to ViewProjection. Null keeps the single map in
@@ -131,7 +131,7 @@ public sealed class Scene
     /// Most local shadow projections per frame: six per point light, one per spotlight. Lights nearest the
     /// eye keep their shadows first. Others still light the scene unshadowed. See LocalShadowsDropped.
     /// </summary>
-    public int LocalShadowBudget { get; set; } = LocalLight.Limit * LocalLightBuffer.Columns;
+    public int LocalShadowBudget { get; set; } = LocalLight.ShadowLimit * LocalLightBuffer.Columns;
 
     private readonly ShadowCascade[] _fitted = new ShadowCascade[SunShadows.MaxCascades];
     private (Matrix4x4, Lighting, SunShadows) _fitKey;
