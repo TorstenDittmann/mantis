@@ -3,7 +3,7 @@ import argparse
 import base64
 import io
 import json
-from math import copysign, hypot, sqrt
+from math import copysign, exp, hypot, sqrt
 import os
 from pathlib import Path
 import subprocess
@@ -47,6 +47,14 @@ MAPS = [[
 MAPS.append([list(reversed(texels)) for texels in MAPS[0]])
 SUNS = [(.45, .72, .88, .93), (-.64, -.42, .92, 1.21)]
 EYE = (0, 0, 2.65)
+# Each light is a sun with exposure, an eye and the haze color and extinction.
+# Haze starts 3 units from the eye, so the hazy lights view the grid from farther away.
+# The last one looks toward the sun to cover the in-scattered glow.
+LIGHTS = [dict(Sun=sun, Eye=EYE, Haze=(0, 0, 0, 0)) for sun in SUNS] + [
+    dict(Sun=SUNS[0], Eye=(.3, -.2, 4.9), Haze=(.91, .835, .69, .41)),
+    dict(Sun=(-.18, .31, -.93, 1.08), Eye=(-.25, .35, 5.6), Haze=(.62, .71, .83, .27)),
+]
+GOLD = (1, .725, .386)
 VERTEX, INSTANCE = (.93, .82, .97, 1), (.88, 1, .78, 1)
 COLUMNS, CELL = 4, 64
 WIDTH, HEIGHT = COLUMNS * CELL, len(SWATCHES) // COLUMNS * CELL
@@ -56,7 +64,7 @@ def grid():
     def encode(texels):
         rgba = bytes(v for pixel in texels for v in (*pixel, 255))
         return base64.b64encode(rgba).decode('ascii')
-    return dict(Columns=COLUMNS, Eye=EYE, Suns=SUNS, VertexTint=VERTEX, InstanceTint=INSTANCE,
+    return dict(Columns=COLUMNS, Lights=LIGHTS, VertexTint=VERTEX, InstanceTint=INSTANCE,
                 Maps=[[encode(m) for m in block] for block in MAPS], Swatches=SWATCHES)
 
 
@@ -102,7 +110,26 @@ def material(tile, u, v):
     return base, glow, metal, max(.045, rough), ao, n
 
 
-def reference(sun):
+def haze(rgb, light, eye, world):
+    """Blend linear radiance toward the decoded haze color, like the legacy shader."""
+    color, density = light['Haze'][:3], light['Haze'][3]
+    if density <= 0:
+        return rgb
+    sun = normalize(*light['Sun'][:3])
+    path = [w - e for w, e in zip(world, eye)]
+    dist = hypot(*path)
+    toward = max(0, sum(p*s for p, s in zip(path, sun))/dist)
+    height = .86 + .14*max(0, min(1, 1 - world[1]*.05))
+    air = 1 - exp(-density*max(0, dist - 3)*height)
+    glow = .42*toward**38 + .29*toward**7
+    out = []
+    for c, sky, fog, g in zip(rgb, (.53, .645, .728), color, GOLD):
+        far = sky + (fog - sky)*(.26 + .74*toward**4) + g*glow
+        out.append(c + (linear(255*far) - c)*air)
+    return out
+
+
+def reference(light):
     """Double-precision metallic-roughness BRDF, with white radiance pi.
 
     Khronos glTF Sample Renderer at 82d229b66428194190e5d8d99c406c4651cdd4c5
@@ -113,7 +140,8 @@ def reference(sun):
     Evaluate the height-correlated Smith masking function via the two lambda
     terms. The pi in the GGX distribution and Lambertian cancels the sun.
     """
-    light, exposure = normalize(*sun[:3]), sun[3]
+    eye = light['Eye']
+    sun, exposure = normalize(*light['Sun'][:3]), light['Sun'][3]
     image = Image.new('RGB', (WIDTH, HEIGHT))
     pixels = image.load()
     for y in range(HEIGHT):
@@ -121,9 +149,10 @@ def reference(sun):
             swatch = SWATCHES[(y//CELL)*COLUMNS + x//CELL]
             u, v = (x % CELL + .5)/CELL, (y % CELL + .5)/CELL
             base, glow, metal, rough, ao, n = material(swatch, u, v)
-            view = normalize(EYE[0] + 1 - (2*x+1)/WIDTH, EYE[1] - 1 + (2*y+1)/HEIGHT, EYE[2] - .4)
-            half = normalize(*(l+e for l, e in zip(light, view)))
-            nl, nv, nh, vh = dot(n, light), dot(n, view), dot(n, half), dot(view, half)
+            world = (-1 + (2*x+1)/WIDTH, 1 - (2*y+1)/HEIGHT, .4)
+            view = normalize(*(e - w for e, w in zip(eye, world)))
+            half = normalize(*(l+e for l, e in zip(sun, view)))
+            nl, nv, nh, vh = dot(n, sun), dot(n, view), dot(n, half), dot(view, half)
             assert nv > 0
             specular = 0
             if nl > 0:
@@ -135,14 +164,14 @@ def reference(sun):
                 specular = distribution * smith/(4*nv*nl)
             grazing = (1-vh)**5
             f0 = .04 + .96*grazing
-            rgb = []
+            radiance = []
             for b, e in zip(base, glow):
                 dielectric = (1-f0)*b + f0*specular
                 conductor = (b + (1-b)*grazing)*specular
                 direct = nl*((1-metal)*dielectric + metal*conductor)
                 ambient = .12*b*(1-metal)*ao
-                rgb.append(srgb((direct + ambient + e)*exposure))
-            pixels[x, y] = tuple(rgb)
+                radiance.append(direct + ambient + e)
+            pixels[x, y] = tuple(srgb(c*exposure) for c in haze(radiance, light, eye, world))
     return image
 
 
@@ -163,11 +192,11 @@ def check(root, out):
     native, browser = root / 'native', root / 'browser'
     data = grid()
     build(native, 'pbr', web=False)
-    subprocess.run(['dotnet', 'dist/Probe.dll', str(WIDTH), str(HEIGHT), str(len(SUNS))], cwd=native,
+    subprocess.run(['dotnet', 'dist/Probe.dll', str(WIDTH), str(HEIGHT), str(len(LIGHTS))], cwd=native,
                    input=json.dumps(data).encode(), check=True, env=dict(os.environ, XDG_RUNTIME_DIR=str(root)), timeout=90)
     expected = []
-    for i, sun in enumerate(SUNS):
-        expected.append(reference(sun))
+    for i, light in enumerate(LIGHTS):
+        expected.append(reference(light))
         with Image.open(native / f'{i}.png') as capture:
             if out:
                 capture.save(out / f'sdl-{i}.png')
