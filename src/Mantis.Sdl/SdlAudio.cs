@@ -135,9 +135,15 @@ public sealed class SdlAudio(int sampleRate, int voiceLimit = 16) : IDisposable
         Start(slot, samples, false, left, right, 1);
 
     /// <summary>Start an immutable mono buffer, once or looping, with stereo gains and a playback rate.</summary>
-    public bool Start(int slot, float[] samples, bool loop, float left, float right, float pitch)
+    public bool Start(int slot, float[] samples, bool loop, float left, float right, float pitch) =>
+        Start(slot, samples, loop, left, right, pitch, 0);
+
+    /// <summary>Start a voice at a sample offset, such as a music layer that joins mid-phrase.</summary>
+    public bool Start(int slot, float[] samples, bool loop, float left, float right, float pitch, int offset)
     {
         CheckPitch(pitch);
+        if ((uint)offset >= (uint)samples.Length && samples.Length > 0)
+            throw new ArgumentOutOfRangeException(nameof(offset), "Expected an offset inside the clip.");
         if (Muted || samples.Length == 0 || (uint)slot >= (uint)_voices.Length) return false;
         if (!_attempted) Open();
         if (_stream == 0 || !LockAudioStream(_stream)) return false;
@@ -145,7 +151,7 @@ public sealed class SdlAudio(int sampleRate, int voiceLimit = 16) : IDisposable
         {
             _voices[slot] = new Voice
             {
-                Samples = samples, Loop = loop, Left = left, Right = right,
+                Samples = samples, Position = offset, Loop = loop, Left = left, Right = right,
                 TargetLeft = left, TargetRight = right, Pitch = pitch, TargetPitch = pitch
             };
             ClipsQueued++;

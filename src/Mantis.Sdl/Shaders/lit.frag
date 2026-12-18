@@ -462,6 +462,14 @@ vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n,
     return ao * intensity * (prefiltered * f + irradianceOverPi * base * (1. - metallic) * (1. - f));
 }
 
+// Haze color along a view ray. With a sun, it shades from a sky blue away from
+// the sun to the haze color toward it. A zero sun direction means no sun, so the
+// haze keeps its own color, such as a dark indoor or night fog.
+vec3 hazeColor(float light) {
+    float away = dot(sun.xyz, sun.xyz) > 1e-20 ? .74 * (1. - pow(light, 4.)) : 0.;
+    return mix(fog.rgb, vec3(.53,.645,.728), away);
+}
+
 // Legacy extinction and in-scattering, so physical and legacy surfaces fade
 // together. Haze stores display colors, so decode them before blending light.
 vec3 applyHaze(vec3 c) {
@@ -470,7 +478,7 @@ vec3 applyHaze(vec3 c) {
     float dist = length(path);
     float light = max(0., dot(path / max(dist, .001), sun.xyz));
     float air = 1. - exp(-fog.w * max(0., dist - 3.) * (.86 + .14 * clamp(1. - world.y * .05, 0., 1.)));
-    vec3 airColor = mix(vec3(.53,.645,.728), fog.rgb, .26 + .74 * pow(light, 4.));
+    vec3 airColor = hazeColor(light);
     airColor += gold * (.42 * pow(light, 38.) + .29 * pow(light, 7.));
     return mix(c, srgbToLinear(airColor), air);
 }
@@ -656,7 +664,7 @@ void main() {
         c += vec3(.26,.146,.07)*shadow*pow(max(1.-abs(dot(ray,n)),0.),3.)*light;
     }
     float air = 1.-exp(-fog.w*max(0.,dist-3.)*(.86+.14*clamp(1.-world.y*.05,.0,1.)));
-    vec3 airColor = mix(vec3(.53,.645,.728),fog.rgb,.26+.74*pow(light,4.));
+    vec3 airColor = hazeColor(light);
     c = mix(c,airColor,air);
     c += gold*(.42*pow(light,38.)+.29*pow(light,7.))*(air+.055);
     pixel = vec4(grade(c,ndc),base.a);
