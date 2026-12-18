@@ -7,6 +7,7 @@ namespace Mantis.Sdl;
 public sealed partial class SdlHost
 {
     private readonly AtmosphereBuffer _atmosphere = new();
+    private readonly WeatherBuffer _weather = new();
     private nint _fogPipeline;
     // Camera depth, the sun's depth map and the local light records.
     private const uint FogSamplers = 3;
@@ -18,6 +19,7 @@ public sealed partial class SdlHost
     {
         _atmosphere.Update(scene);
         _atmosphere.Configure(Quality, _worldFormat == FloatColor);
+        _weather.Update(scene);
     }
 
     // One full-screen triangle blended over the resolved world: dst * transmittance + scattered light.

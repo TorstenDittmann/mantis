@@ -9,10 +9,10 @@ public sealed partial class SdlHost
 {
     private readonly CascadeBuffer _cascades = new();
     private readonly StageStats[] _cascadeStats = new StageStats[SunShadows.MaxCascades];
-    // Local lights followed by the cascades and the clouds, pushed as one fragment uniform block.
+    // Local lights followed by the cascades, the clouds and the weather, pushed as one fragment uniform block.
     // Reflection data follows them, see ReflectionBuffer.
     private readonly float[] _fragmentData = new float[LocalLightBuffer.Floats + CascadeBuffer.Floats + 8
-        + ReflectionBuffer.Floats];
+        + WeatherBuffer.Floats + ReflectionBuffer.Floats];
     private nint _sceneDepth;
     private int _shadowWidth, _shadowHeight;
 
@@ -65,10 +65,11 @@ public sealed partial class SdlHost
         (view?.Lights ?? _localLights).Data.CopyTo(_fragmentData, 0);
         (view?.Cascades ?? _cascades.Data).CopyTo(_fragmentData, LocalLightBuffer.Floats);
         _atmosphere.Clouds.CopyTo(_fragmentData.AsSpan(LocalLightBuffer.Floats + CascadeBuffer.Floats));
+        _weather.Data.CopyTo(_fragmentData, LocalLightBuffer.Floats + CascadeBuffer.Floats + 8);
         bool main = view == null && _reflectionHistory != 0;
         _reflections.SetPass(view == null && _occlusion != 0 && pass == RenderPass.Color,
             main && pass is RenderPass.Color or RenderPass.Transparent);
-        _reflections.Data.CopyTo(_fragmentData, LocalLightBuffer.Floats + CascadeBuffer.Floats + 8);
+        _reflections.Data.CopyTo(_fragmentData, LocalLightBuffer.Floats + CascadeBuffer.Floats + 8 + WeatherBuffer.Floats);
         return MemoryMarshal.AsBytes(_fragmentData.AsSpan());
     }
 
