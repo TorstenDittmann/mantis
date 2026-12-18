@@ -67,7 +67,7 @@ Compare the following fields in the native last frame and the browser’s `windo
 | `textures.materialBytes` | [Independent material textures](surface-maps.md), including resident mip levels. Color and data bindings use separate storage. |
 | `textures.targetCount`, `textures.targetBytes` | Host-owned render attachments and estimated storage using eight bytes per sample for RGBA16F and four for RGBA8 and depth, including multisample storage. WebGL D24 uses an estimated four-byte slot. Excludes the window swapchain, default WebGL framebuffer, driver padding and pending releases. |
 
-Read `localShadowFaces` for the additional [point and spot light projections](local-lights.md#budget-shadows). Shadow pass timings and draws include them. The local depth atlas contributes to target memory only while at least one such face is active.
+Read `localShadowFaces` for the additional [point and spot light projections](local-lights.md#budget-shadows) and `localShadowsDropped` for shadowed lights over `Scene.LocalShadowBudget`. Shadow pass timings and draws include the local faces. With [cascaded sun shadows](sun-shadows.md), `shadowCascades` is the active count and `passes.shadow.cascades` lists `drawCalls` and `triangles` for each cascade in atlas order. `passes.depth` reports the contact shadow prepass, and its stage name is `depth`. The browser adds that key only when the stage runs. The local depth atlas contributes to target memory only while at least one such face is active.
 
 Read `worldFormat`, `hdrStatus` and `hdrReason` on the last frame for the actual [HDR path](hdr.md). A fallback frame uses RGBA8 and ignores the exposure request.
 

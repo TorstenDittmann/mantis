@@ -28,7 +28,7 @@ public sealed class CameraViewTests
         scene.Views.Add(CameraView.Look(Feed, new CameraPose(new(0, 2, 5), Vector3.Zero, 1)));
         var plan = RenderGraph.ForScene(scene);
         Assert.Equal(new[] { FrameStage.Shadow, FrameStage.Views, FrameStage.Opaque }, plan.Stages.ToArray());
-        Assert.Equal(0x261, plan.PackedStages);
+        Assert.Equal(0x271, plan.PackedStages);
         var views = plan.Nodes[1];
         Assert.Equal(FrameResource.ViewColor, views.Writes);
         Assert.True(views.Reads.HasFlag(FrameResource.ShadowDepth));
@@ -42,7 +42,7 @@ public sealed class CameraViewTests
             { Passes = RenderPass.Transparent });
         scene.Batches.Add(new Batch(Geometry.Cube, [new Instance(Matrix4x4.Identity, Vector4.One)])
             { Passes = RenderPass.Overlay });
-        Assert.Equal(0x543261, RenderGraph.ForScene(scene).PackedStages);
+        Assert.Equal(0x543271, RenderGraph.ForScene(scene).PackedStages);
     }
 
     [Fact]

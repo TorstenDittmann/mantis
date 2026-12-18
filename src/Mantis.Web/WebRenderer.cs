@@ -25,13 +25,15 @@ internal sealed partial class WebRenderer
     private readonly Slots<RenderTexture> _feeds = new();
     // Per view: lighting with the view's eye (32 floats), camera (16), clear color, tint,
     // lens, the render texture slot, width and height, then three ints locating the view's
-    // light header and cluster texels in _viewLightData. Matches renderViews in webgl.js.
+    // light header, cluster texels and row count in _viewLightData, then the offset of
+    // its cascades with splits shifted to its eye. Matches renderViews in webgl.js.
     private const int ViewStride = 68;
     private readonly float[] _views = new float[CameraView.Limit * ViewStride];
     private readonly LocalLightBuffer[] _viewLights = new LocalLightBuffer[CameraView.Limit];
     private float[] _viewLightData = [];
     private readonly List<bool> _mipped = [];
     private readonly LocalLightBuffer _localLights = new();
+    private readonly CascadeBuffer _cascades = new();
     private int[] _draws = [];
     private int[] _mapBindings = [];
     private PbrUniforms[] _pbr = [];
@@ -61,6 +63,7 @@ internal sealed partial class WebRenderer
         if (_profiling) BeginSubmission();
         var plan = RenderGraph.ForScene(scene);
         _localLights.Update(scene);
+        _cascades.Update(scene);
         if (_texture != scene.Texture)
         {
             var atlas = scene.Texture;
@@ -253,10 +256,12 @@ internal sealed partial class WebRenderer
         fixed (float* views = _views)
         fixed (float* viewLights = _viewLightData)
         fixed (float* mainTexels = _localLights.Texels)
+        fixed (float* cascades = _cascades.Data)
             Submit((int)&vp, (int)&clear, (int)draws, count, scene.Lighting.HasValue ? (int)&lighting : 0,
                 plan.PackedStages, plan.Has(FrameStage.PostProcess) ? (int)&tint : 0, (int)pbr, exposure,
                 scene.LocalLights.Length == 0 && environment is null ? 0 : (int)local,
                 (int)tiles, _localLights.ShadowFaces, (int)bindings, (int)programs, surfaces == null ? 0 : (int)parameters,
+                _cascades.Count == 0 ? 0 : (int)cascades, _cascades.Count, _cascades.Resolution, _localLights.ShadowsDropped,
                 (int)&lens, (int)views, scene.Views.Count, (int)viewLights, (int)mainTexels, _localLights.TextureRows);
 
         _feeds.EndFrame();
@@ -345,13 +350,17 @@ internal sealed partial class WebRenderer
             var lights = _viewLights[i] ??= new LocalLightBuffer();
             lights.Update(scene, view.ViewProjection, view.Eye);
             int texels = lights.TextureRows * LocalLightBuffer.TextureWidth * 4;
-            int needed = used + lights.Data.Length + texels;
+            int needed = used + lights.Data.Length + texels + CascadeBuffer.Floats;
             if (_viewLightData.Length < needed) Array.Resize(ref _viewLightData, Math.Max(needed, 2 * _viewLightData.Length));
             lights.Data.CopyTo(_viewLightData, used);
             lights.Texels.AsSpan(0, texels).CopyTo(_viewLightData.AsSpan(used + lights.Data.Length));
             data[64] = BitConverter.Int32BitsToSingle(used);
             data[65] = BitConverter.Int32BitsToSingle(used + lights.Data.Length);
             data[66] = BitConverter.Int32BitsToSingle(lights.TextureRows);
+            int cascades = used + lights.Data.Length + texels;
+            _cascades.CopyForView(_viewLightData.AsSpan(cascades, CascadeBuffer.Floats),
+                new Vector3(lighting.EyeTime.X, lighting.EyeTime.Y, lighting.EyeTime.Z), view.Eye);
+            data[67] = BitConverter.Int32BitsToSingle(cascades);
             used = needed;
         }
     }
@@ -455,6 +464,6 @@ internal sealed partial class WebRenderer
     [JSImport("submit", "renderer")]
     private static partial void Submit(int viewProjection, int clear, int draws, int count,
         int lighting, int stages, int tint, int materials, float exposure, int local, int tiles, int localShadowFaces,
-        int mapBindings, int surfaces, int surfaceParameters, int lens, int views, int viewCount,
-        int viewLights, int mainTexels, int mainRows);
+        int mapBindings, int surfaces, int surfaceParameters, int cascades, int cascadeCount, int cascadeResolution,
+        int localShadowsDropped, int lens, int views, int viewCount, int viewLights, int mainTexels, int mainRows);
 }

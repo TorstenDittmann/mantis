@@ -1,10 +1,17 @@
 namespace Mantis.Rendering;
 
 /// <summary>
-/// Stable IDs shared with the WebGL command decoder. Each consumes one nibble. Views runs
-/// between Shadow and Opaque. Its ID is last to keep the older IDs unchanged.
+/// Stable IDs shared with the WebGL command decoder. Each consumes one nibble. New stages take
+/// the next ID so older IDs stay unchanged. Execution order comes from the plan, not the ID.
 /// </summary>
-public enum FrameStage { Shadow = 1, Opaque, Transparent, PostProcess, Hud, Views }
+public enum FrameStage
+{
+    Shadow = 1, Opaque, Transparent, PostProcess, Hud,
+    /// <summary>Camera depth of shadow casters for contact shadows. Runs before the opaque pass.</summary>
+    Depth,
+    /// <summary>Camera views drawn into render textures. Runs after the shadow maps, before the world.</summary>
+    Views
+}
 
 /// <summary>Logical versions of frame data. Successive color versions can share an attachment.</summary>
 [Flags]
@@ -12,8 +19,10 @@ public enum FrameResource
 {
     None = 0, Geometry = 1, Atlas = 2, ShadowDepth = 4, WorldDepth = 8,
     OpaqueColor = 16, TransparentColor = 32, GradedColor = 64, HudColor = 128,
+    /// <summary>Sampled camera depth from the prepass, separate from the attachment the world pass writes.</summary>
+    SceneDepth = 256,
     /// <summary>Render textures written by camera views and sampled by world materials.</summary>
-    ViewColor = 256
+    ViewColor = 512
 }
 
 public readonly record struct RenderNode(FrameStage Stage, FrameResource Reads, FrameResource Writes);
@@ -41,19 +50,20 @@ public sealed class RenderPlan
     public ReadOnlySpan<FrameStage> Stages => _stages;
     /// <summary>Four bits per pass, first stage in the low bits, zero terminator.</summary>
     public int PackedStages { get; }
-    public bool Has(FrameStage stage) => stage is >= FrameStage.Shadow and <= FrameStage.Views
+    public bool Has(FrameStage stage) => stage is >= FrameStage.Shadow and <= RenderGraph.LastStage
         && (_mask & (1 << (int)stage)) != 0;
 }
 
 /// <summary>Schedules GPU passes and exposes their dependencies to CPU-only tools.</summary>
 public static class RenderGraph
 {
+    public const FrameStage LastStage = FrameStage.Views;
     private const FrameResource Imports = FrameResource.Geometry | FrameResource.Atlas;
     private const FrameResource Outputs = FrameResource.ShadowDepth | FrameResource.WorldDepth |
         FrameResource.OpaqueColor | FrameResource.TransparentColor | FrameResource.GradedColor | FrameResource.HudColor |
-        FrameResource.ViewColor;
-    private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8, Views = 16;
-    private static readonly RenderPlan[] Plans = Enumerable.Range(0, 32).Select(Build).ToArray();
+        FrameResource.SceneDepth | FrameResource.ViewColor;
+    private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8, Contact = 16, Views = 32;
+    private static readonly RenderPlan[] Plans = Enumerable.Range(0, 64).Select(Build).ToArray();
 
     public static RenderPlan ForScene(Scene scene)
     {
@@ -70,6 +80,14 @@ public static class RenderGraph
         if (scene.LocalLights.Length != 0 && !scene.Lighting.HasValue)
             throw new ArgumentException("Local lights require Scene.Lighting.");
         foreach (ref readonly var light in scene.LocalLights.AsSpan()) light.Validate();
+        if (scene.LocalShadowBudget < 0)
+            throw new ArgumentOutOfRangeException(nameof(scene.LocalShadowBudget), "Expected a nonnegative shadow budget.");
+        if (scene.SunShadows is { } cascades)
+        {
+            if (!scene.Lighting.HasValue) throw new ArgumentException("Sun shadows require Scene.Lighting.");
+            cascades.Validate();
+            if (cascades.ContactLength > 0) key |= Contact;
+        }
         ArgumentNullException.ThrowIfNull(scene.Texture);
         if (scene.Texture.Feed != null)
             throw new ArgumentException("A render texture cannot be the scene atlas. Sample it through SurfaceMaps.");
@@ -151,7 +169,7 @@ public static class RenderGraph
 
     private static RenderPlan Build(int key)
     {
-        var nodes = new List<RenderNode>(6);
+        var nodes = new List<RenderNode>(7);
         var world = Imports;
         if ((key & Lit) != 0)
         {
@@ -162,6 +180,11 @@ public static class RenderGraph
         {
             nodes.Add(new(FrameStage.Views, world, FrameResource.ViewColor));
             world |= FrameResource.ViewColor;
+        }
+        if ((key & Contact) != 0)
+        {
+            nodes.Add(new(FrameStage.Depth, Imports, FrameResource.SceneDepth));
+            world |= FrameResource.SceneDepth;
         }
         var color = FrameResource.OpaqueColor;
         nodes.Add(new(FrameStage.Opaque, world, color | FrameResource.WorldDepth));
@@ -184,13 +207,13 @@ public static class RenderGraph
     public static RenderPlan Compile(params RenderNode[] nodes)
     {
         ArgumentNullException.ThrowIfNull(nodes);
-        if (nodes.Length is 0 or > 6) throw new ArgumentException("Expected one to six render passes.");
+        if (nodes.Length is 0 or > (int)LastStage) throw new ArgumentException($"Expected one to {(int)LastStage} render passes.");
         int declared = 0;
         var available = Imports;
         var produced = FrameResource.None;
         foreach (var node in nodes)
         {
-            if (node.Stage is < FrameStage.Shadow or > FrameStage.Views)
+            if (node.Stage is < FrameStage.Shadow or > LastStage)
                 throw new ArgumentException($"Unknown frame stage {node.Stage}.");
             int bit = 1 << (int)node.Stage;
             if ((declared & bit) != 0) throw new ArgumentException($"Duplicate stage {node.Stage}.");

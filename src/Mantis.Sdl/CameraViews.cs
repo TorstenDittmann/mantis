@@ -17,6 +17,7 @@ public sealed partial class SdlHost
         public readonly LocalLightBuffer Lights = new();
         public nint LightData, LightTransfer;
         public int LightRows;
+        public readonly float[] Cascades = new float[CascadeBuffer.Floats];
         public GPUTextureFormat Format;
         public int Samples;
         public bool Cleared;
@@ -119,6 +120,8 @@ public sealed partial class SdlHost
         {
             var target = _views[view.Target];
             target.Lights.Update(scene, view.ViewProjection, view.Eye);
+            var sun = scene.Lighting.GetValueOrDefault().EyeTime;
+            _cascades.CopyForView(target.Cascades, new Vector3(sun.X, sun.Y, sun.Z), view.Eye);
             LocalLightBytes += UploadLights(commands, target.Lights, ref target.LightData, ref target.LightTransfer,
                 ref target.LightRows);
         }
