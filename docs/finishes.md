@@ -21,7 +21,7 @@ Glasshouse, Clerestory, Lamplighter, Threshold, Ornithopter, Foundry and Astrola
 
 | Setting | Meaning | Default |
 | --- | --- | --- |
-| `pattern` | `hammered`, `cast`, `brushed`, `glaze`, `stone`, `grain`, `leaf` or `plaster` | Required |
+| `pattern` | `hammered`, `cast`, `brushed`, `glaze`, `stone`, `grain`, `leaf`, `plaster`, `leather` or `cloth` | Required |
 | `seed` | Whole number. The same recipe always bakes the same pixels | 1 |
 | `scale` | Feature density, 0.25–8 | 1 |
 | `relief` | Normal map strength, 0–4 | 1 |

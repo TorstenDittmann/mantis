@@ -15,7 +15,7 @@ internal static class Finishes
     // Bump when a pattern, the map layout or encoding changes. Every output name depends on it.
     private const string Filter = "mantis.finish/1";
     private const string Recipe = "finishes.json", Folder = "Finishes", Stamp = "stamp.json";
-    internal static readonly string[] Patterns = ["hammered", "cast", "brushed", "glaze", "stone", "grain", "leaf", "plaster"];
+    internal static readonly string[] Patterns = ["hammered", "cast", "brushed", "glaze", "stone", "grain", "leaf", "plaster", "leather", "cloth"];
     private static readonly string[] Families = ["bc", "astc", "etc2", "rgba8"];
 
     internal sealed record Finish(string Pattern, int Seed, float Scale, float Relief, float Wear);
@@ -240,6 +240,30 @@ internal static class Finishes
                         h = midrib * .6f + veins * .35f + cells * .2f;
                         t = .82f + .18f * cloud + .14f * (midrib + veins * .6f);
                         r = .6f + .3f * (1 - cells);
+                        break;
+                    }
+                    case "leather":
+                    {
+                        var (f1, f2) = Worley(u, v, Cells(110), seed + 29);
+                        float pebble = Math.Clamp((f2 - f1) * 3, 0, 1);
+                        float crease = 1 - Math.Clamp(MathF.Abs(Fbm(u, v, Cells(5), 4, seed + 37) - .5f) * 40, 0, 1);
+                        h = pebble * .5f - crease * .6f + grain * .1f;
+                        t = .82f + .12f * cloud + .06f * pebble - .2f * crease * finish.Wear;
+                        r = .75f + .2f * (1 - pebble) + .3f * cloud * finish.Wear;
+                        break;
+                    }
+                    case "cloth":
+                    {
+                        // Plain weave: warp threads rise where weft threads dip, alternating every thread.
+                        int threads = Cells(160);
+                        float wu = u * threads, wv = v * threads;
+                        bool over = (((int)MathF.Floor(wu) + (int)MathF.Floor(wv)) & 1) == 0;
+                        float across = MathF.Sin(Wrap(wv) * MathF.PI), along = MathF.Sin(Wrap(wu) * MathF.PI);
+                        float thread = over ? across : along;
+                        float fuzz = Fbm(u, v, Cells(256), 2, seed + 43);
+                        h = thread * .7f + fuzz * .15f;
+                        t = .8f + .12f * thread + .1f * cloud - .08f * fuzz * finish.Wear;
+                        r = 1.05f + .1f * fuzz;
                         break;
                     }
                     default: // plaster
