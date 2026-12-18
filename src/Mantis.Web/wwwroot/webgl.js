@@ -1,5 +1,5 @@
 import { litVertex, litFragment, shadowVertex, shadowFragment,
-    mappedVertex, mappedFragment, cutoutVertex, cutoutFragment, customVertex, customFragment,
+    mappedVertex, mappedFragment, cutoutVertex, cutoutFragment, customVertex, customFragment, mappedCustomFragment,
     fogVertex, fogFragment, postFragment, screenFragment } from './lighting.js';
 
 const vertex = `#version 300 es
@@ -116,7 +116,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
 
     const mapNames = ['baseMap', 'normalMap', 'metalRoughMap', 'occlusionMap', 'emissiveMap'];
     const mapUnits = [gl.TEXTURE5, gl.TEXTURE6, gl.TEXTURE7, gl.TEXTURE8, gl.TEXTURE9];
-    function pipeline(vs, fs, custom = false) {
+    function pipeline(vs, fs, custom = false, mappedCustom = false) {
         const program = gl.createProgram();
         for (const [type, source] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
             const shader = gl.createShader(type);
@@ -135,7 +135,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             uniforms[name] = gl.getUniformLocation(program, name);
         gl.uniform1i(gl.getUniformLocation(program, 'atlas'), 0);
         gl.uniform1i(gl.getUniformLocation(program, 'shadowMap'), 1);
-        if (fs === mappedFragment || fs === cutoutFragment) {
+        if (fs === mappedFragment || fs === cutoutFragment || mappedCustom) {
             for (let i = 0; i < (fs === cutoutFragment ? 1 : mapNames.length); i++)
                 gl.uniform1i(gl.getUniformLocation(program, mapNames[i]), 5 + i);
         }
@@ -928,19 +928,25 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     function setSurfaceShader(id, source, name) {
         const old = surfacePrograms[id];
         if (old?.program) gl.deleteProgram(old.program.program);
-        surfacePrograms[id] = { source, name, program: null };
+        if (old?.mapped) gl.deleteProgram(old.mapped.program);
+        surfacePrograms[id] = { source, name, program: null, mapped: null };
     }
     function retireSurfaceShader(id) {
         const entry = surfacePrograms[id];
         if (entry?.program) gl.deleteProgram(entry.program.program);
+        if (entry?.mapped) gl.deleteProgram(entry.mapped.program);
         delete surfacePrograms[id];
     }
-    function surfaceProgram(id) {
+    // A mesh with surface maps uses the mapped vertex stage and starts the function from its samples.
+    function surfaceProgram(id, withMaps) {
         const entry = surfacePrograms[id];
         if (!entry) throw new Error(`Unknown surface shader ${id}.`);
-        try { entry.program ??= pipeline(customVertex, customFragment + '\n' + entry.source, true); }
+        try {
+            if (withMaps) entry.mapped ??= pipeline(mappedVertex, mappedCustomFragment + '\n' + entry.source, true, true);
+            else entry.program ??= pipeline(customVertex, customFragment + '\n' + entry.source, true);
+        }
         catch (e) { throw new Error(`Surface shader '${entry.name}' failed to compile. ${e.message}`); }
-        return entry.program;
+        return withMaps ? entry.mapped : entry.program;
     }
 
     // A camera depth pass draws the shadow casters of the color pass with the shadow programs.
@@ -961,17 +967,17 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             if (pass === SHADOW && (surface === 5 || surface === 7 || surface === 2 && !fogDepth)) continue;
             // Keep submission order, including mixed transparent draws. Each
             // variant gets the camera and shadow projection once per pass.
-            const textured = surface === 9, drawIndex = (i - start) / 5;
+            const textured = surface === 9 || surface === 11, drawIndex = (i - start) / 5;
             // A view never samples the texture it is drawing.
             if (textured && exclude >= 0 && samplesFeed(ids, (maps >>> 2) + drawIndex * 11 + 1, exclude)) continue;
             // Surface shaders replace the lit color program. Shadows use the shared depth program.
-            const custom = surface === 10 && lighting && pass !== SHADOW;
+            const custom = (surface === 10 || surface === 11) && lighting && pass !== SHADOW;
             let variant = standard;
-            if (textured) {
+            if (custom) {
+                variant = surfaceProgram(ids[(surfaces >>> 2) + drawIndex], textured);
+            } else if (textured) {
                 variant = pass === SHADOW ? (cutout ??= pipeline(cutoutVertex, cutoutFragment))
                     : (mapped ??= pipeline(mappedVertex, mappedFragment));
-            } else if (custom) {
-                variant = surfaceProgram(ids[(surfaces >>> 2) + drawIndex]);
             }
             if (shader !== variant) {
                 shader = variant;

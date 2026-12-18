@@ -405,12 +405,14 @@ public sealed partial class SdlHost : IDisposable
             if (active != null && maps != null && Samples(maps, active.Target)) continue;
             // Surface shaders replace the lit color program. Their shadows use the shared depth program.
             var shading = lit ? mesh.Shading : null;
-            nint wanted = maps != null ? required switch
-            {
-                RenderPass.Shadow => _cutoutPipeline,
-                RenderPass.Transparent => _mappedAlphaPipeline,
-                _ => _mappedPipeline
-            } : shading != null && !shadow ? _surfacePipelines[(shading.Shader, required == RenderPass.Transparent)].Handle : pipeline;
+            nint wanted = shading != null && !shadow
+                ? _surfacePipelines[(shading.Shader, required == RenderPass.Transparent, maps != null)].Handle
+                : maps != null ? required switch
+                {
+                    RenderPass.Shadow => _cutoutPipeline,
+                    RenderPass.Transparent => _mappedAlphaPipeline,
+                    _ => _mappedPipeline
+                } : pipeline;
             if (wanted != bound)
             {
                 BindGPUGraphicsPipeline(pass, wanted);
@@ -424,9 +426,11 @@ public sealed partial class SdlHost : IDisposable
             }
             if (lit && (previous != mesh.Surface || previousMaterial != mesh.Material || previousShading != shading))
             {
-                uniforms.Material.X = maps != null ? SurfaceMaps.ShaderId : shading != null ? SurfaceShader.ShaderId :
-                    mesh.Material.HasValue ? PbrMaterial.ShaderId : (float)mesh.Surface;
-                uniforms.Pbr = maps != null ? maps.Uniforms(mesh.Material!.Value) : mesh.Material?.Uniforms ?? default;
+                uniforms.Material.X = maps != null ? shading != null ? SurfaceShader.MappedShaderId : SurfaceMaps.ShaderId
+                    : shading != null ? SurfaceShader.ShaderId : mesh.Material.HasValue ? PbrMaterial.ShaderId : (float)mesh.Surface;
+                // Shadow cutouts of a shaded mesh also leave out the instance color.
+                uniforms.Pbr = maps != null ? maps.Uniforms(mesh.Material!.Value, lit && mesh.Shading != null)
+                    : mesh.Material?.Uniforms ?? default;
                 Push(commands, uniforms);
                 if (shading != null && !shadow) PushSurface(commands, shading);
                 previous = mesh.Surface;

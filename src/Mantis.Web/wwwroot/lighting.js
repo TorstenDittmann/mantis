@@ -71,7 +71,9 @@ VARY(14) flat out vec4 mapRegion;
 void main() {
     vec3 p = (model * vec4(position, 1.)).xyz;
 #ifdef MAPPED
-    albedo = color * tint;
+    // Flag 32: a surface shader reads the instance color as a parameter, so it does not tint.
+    bool shaded = (int(pbrRegion.w) & 32) != 0;
+    albedo = shaded ? color : color * tint;
     coord = vec4(uv, uv1);
     baseFactor = pbrBase;
     mapRegion = pbrRegion;
@@ -120,6 +122,8 @@ void main() {
     sun = sunExposure;
 #ifdef CUSTOM
     pointSource = tint;
+#elif defined(MAPPED)
+    pointSource = shaded ? tint : flash;
 #else
     pointSource = flash;
 #endif
@@ -274,6 +278,7 @@ struct SurfaceInput {
     vec3 normal;
     vec3 view;
     vec2 uv;
+    vec2 uv1;
     vec4 color;
     vec4 instance;
     float time;
@@ -676,7 +681,12 @@ vec4 physicalColor() {
     Surface s = Surface(base.rgb, base.a, n, clamp(metalRoughOcclusion.x * orm.b, 0., 1.),
         clamp(metalRoughOcclusion.y * orm.g, 0., 1.), mix(1., orm.r, metalRoughOcclusion.z), emission);
     vec3 geometric = unitOr(surfaceNormal, vec3(0., 1., 0.));
-    surface(s, SurfaceInput(world, geometric, unitOr(camera.xyz - world, geometric), coord, albedo,
+#ifdef MAPPED
+    vec2 uv0 = coord.xy, uv1 = coord.zw;
+#else
+    vec2 uv0 = coord, uv1 = coord;
+#endif
+    surface(s, SurfaceInput(world, geometric, unitOr(camera.xyz - world, geometric), uv0, uv1, albedo,
         pointSource, camera.w));
     base = vec4(clamp(s.baseColor, 0., 1.), clamp(s.alpha, 0., 1.));
     n = unitOr(s.normal, n);
@@ -1277,5 +1287,7 @@ export const cutoutFragment = mappedFragment.replace("#define MAPPED", "#define 
 // Prepared surface functions follow this template. See docs/surface-shaders.md.
 export const customVertex = litVertex.replace("#define WEB", "#define WEB\n#define CUSTOM");
 export const customFragment = litFragment.replace("#define WEB", "#define WEB\n#define CUSTOM");
+// A surface function on a mesh with SurfaceMaps starts from the sampled maps.
+export const mappedCustomFragment = mappedFragment.replace("#define MAPPED", "#define MAPPED\n#define CUSTOM");
 // Prepared screen functions follow this template. See docs/screen-shaders.md.
 export const screenFragment = postFragment.replace("#define WEB", "#define WEB\n#define CUSTOM");

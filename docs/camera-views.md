@@ -25,6 +25,8 @@ scene.Views.Add(CameraView.Look(feed, new CameraPose(cctvEye, cctvTarget, .9f))
 
 `RenderTexture.Image` is an `Atlas` that stands for the GPU image. Pass it to any `TextureMap`, normally the `Emissive` or `BaseColor` slot. Those slots decode sRGB, which matches the stored display colors. The usual sampler settings apply. A mip filter samples the single level. CPU tools and headless runs see opaque black pixels of the right size.
 
+To recolor a feed, for example grey with a green tint, give the monitor a [surface shader](surface-shaders.md#read-surface-maps) as well. The function receives the sampled feed in `s.emissive` or `s.baseColor`.
+
 ## How a view draws
 
 - A `CameraView` draws the scene's own batches, lighting, local lights, environment and shadow maps with its own camera. The shadow maps are rendered once per frame and shared.

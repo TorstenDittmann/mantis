@@ -200,8 +200,21 @@ internal sealed partial class WebRenderer
                     _surfaceIds[shading.Shader] = (program.Id, _frame);
                     surfaces[draw] = program.Id;
                     shading.Values.CopyTo(_surfaceParameters.AsSpan(draw * SurfaceShader.ParameterLimit));
-                    materials[draw] = material.Uniforms;
-                    surface = SurfaceShader.ShaderId;
+                    if (mesh.Maps is { } shadedMaps)
+                    {
+                        // The function starts from the sampled maps. Shadows use the cutout program.
+                        int length = scene.Batches.Count * MapStride;
+                        if (_mapBindings.Length < length) _mapBindings = new int[length];
+                        maps = _mapBindings;
+                        BindMaps(draw * MapStride, mesh.Uv1!, shadedMaps);
+                        materials[draw] = shadedMaps.Uniforms(material, shaded: true);
+                        surface = SurfaceShader.MappedShaderId;
+                    }
+                    else
+                    {
+                        materials[draw] = material.Uniforms;
+                        surface = SurfaceShader.ShaderId;
+                    }
                 }
                 else if (mesh.Maps is { } textures)
                 {

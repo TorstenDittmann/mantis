@@ -41,6 +41,7 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
     /// <summary>
     /// Optional project surface shader instance. It replaces Material for lighting. Wrap the same
     /// vertex and index arrays in several meshes to draw different instances without copying geometry.
+    /// With Maps set, the function starts from the sampled maps.
     /// </summary>
     public ShaderMaterial? Shading { get; init; }
     /// <summary>Optional independent samplers for a lit material. Requires Uv1, even when all maps use UV0.</summary>

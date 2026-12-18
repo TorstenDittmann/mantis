@@ -12,8 +12,9 @@ using Mantis.Sdl;
 
 namespace Mantis.Probe;
 
+// Mapped rows add nearest-filtered RGBA8 base and emissive maps: two rows of base texels and one emissive texel.
 internal sealed record Swatch(float[] Base, float Metal, float Rough, float[] Glow, Dictionary<string, float[]> Parameters,
-    float[][] Instances);
+    float[][] Instances, int[]? BaseMap = null, int[]? EmissiveMap = null);
 internal sealed record Grid(int Columns, float[] Eye, float[][] Suns, float[] VertexTint, string Surface, Swatch[] Rows);
 
 [JsonSerializable(typeof(Grid))]
@@ -38,6 +39,7 @@ internal static partial class Program
             new(new(1, -1, 0), Vector3.UnitZ, color, new(1, 1)), new(new(1, 0, 0), Vector3.UnitZ, color, new(1, 0))
         ];
         uint[] indices = [0, 1, 2, 0, 2, 3];
+        Vector2[] uv1 = [.. quad.Select(v => v.UV)];
         var scene = new Scene
         {
             Lighting = new Lighting(Matrix4x4.CreateTranslation(4, 0, 0), new(new Vector3(grid.Eye), 0),
@@ -55,7 +57,22 @@ internal static partial class Program
                 Matrix4x4.CreateScale(2f / grid.Columns, 2f / rows, 1) *
                 Matrix4x4.CreateTranslation(2f * column / grid.Columns - 1, 1 - 2f * row / rows, .4f),
                 new(c[0], c[1], c[2], c[3]))).ToArray();
-            scene.Batches.Add(new(new Mesh(quad, indices) { Shading = material }, instances) { Passes = RenderPass.Color });
+            var mesh = new Mesh(quad, indices) { Shading = material };
+            if (tile.BaseMap is { } basePixels)
+            {
+                // The function starts from these samples. Map 0 uses UV1 and the emissive map UV0.
+                mesh = new Mesh(quad, indices)
+                {
+                    Shading = material, Uv1 = uv1,
+                    Maps = new SurfaceMaps(
+                        BaseColor: new TextureMap(new Atlas(1, 2, [.. basePixels.Select(b => (byte)b)]), 1,
+                            33071, 33071, 9728, 9728),
+                        Emissive: new TextureMap(new Atlas(1, 1, [.. tile.EmissiveMap!.Select(b => (byte)b)]), 0,
+                            33071, 33071, 9728, 9728),
+                        DoubleSided: true)
+                };
+            }
+            scene.Batches.Add(new(mesh, instances) { Passes = RenderPass.Color });
         }
         return scene;
     }
