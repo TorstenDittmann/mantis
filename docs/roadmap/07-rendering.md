@@ -31,7 +31,7 @@ Start with image-based lighting, then ambient occlusion, baked lightmaps and pro
 ## Image quality in motion
 
 - [x] `GFX-06` Write motion vectors for the camera, rigid bodies and animated meshes. Verify temporal anti-aliasing on railings and foliage, then test ghosting, newly revealed surfaces and history resets on camera cuts, resizes and replay seeks. [Temporal anti-aliasing](../temporal-antialiasing.md), [jitter and history tests](../../tests/Mantis.Tests/TemporalTests.cs) and [SDL and WebGL motion, railing, foliage, trail and reset checks](../../tests/temporal-smoke.py)
-- [ ] `GFX-07` Combine screen-space ambient occlusion, reflection probes and screen-space reflections. Pan past wet stone and windows. Check contact detail, offscreen fallback, disocclusion and probe transitions.
+- [x] `GFX-07` Combine screen-space ambient occlusion, reflection probes and screen-space reflections. Pan past wet stone and windows. Check contact detail, offscreen fallback, disocclusion and probe transitions. [Ambient occlusion and reflections](../reflections.md), [plan, probe and history tests](../../tests/Mantis.Tests/ReflectionTests.cs) and [SDL and WebGL contact, mirror, fallback, disocclusion, probe blend and pan checks](../../tests/reflections-smoke.py)
 - [ ] `POST-01` Expose bloom, automatic and manual exposure, color grading, depth of field and motion blur as independently adjustable effects. Record a focus pull and an indoor transition with per-effect timings. Keep menus and HUD sharp.
 - [ ] `POST-02` Add dynamic resolution with a configurable frame budget and scale limits. Cross an expensive view twice and record scale, response time, image stability and recovery at fixed output resolution.
 

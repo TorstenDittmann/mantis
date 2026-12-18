@@ -35,7 +35,11 @@ public sealed partial class SdlHost
     /// Start a new temporal history on the next frame, for example after a replay seek. Camera cuts
     /// use <see cref="Scene.CameraShot"/> instead. Resizes reset the history automatically.
     /// </summary>
-    public void ResetHistory() => _temporal.Invalidate();
+    public void ResetHistory()
+    {
+        _temporal.Invalidate();
+        _reflections.Invalidate();
+    }
 
     /// <summary>Download each frame's motion vectors into <see cref="MotionVectors"/>. For tests. Waits for the GPU.</summary>
     public bool CaptureMotion { get; set; }

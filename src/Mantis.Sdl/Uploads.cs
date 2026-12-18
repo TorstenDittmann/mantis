@@ -14,7 +14,7 @@ public sealed partial class SdlHost
     private nint _atlas, _staging;
     private int _capacity;
     private Atlas? _texture;
-    private EnvironmentMap? _environmentMap;
+    private EnvironmentAtlas? _environmentMap;
     private nint _environment, _environmentSampler;
 
     /// <summary>Size of the uploaded RGBA16F environment, excluding driver padding.</summary>
@@ -55,7 +55,7 @@ public sealed partial class SdlHost
         if (changed && (atlas.Width <= 0 || atlas.Height <= 0 || size != checked(atlas.Width * atlas.Height * 4)))
             throw new ArgumentException("The atlas must contain one RGBA8 pixel per texel.");
 
-        var map = scene.Environment?.Map;
+        var map = _reflections.Atlas(scene);
         bool uploadMap = map != null && map != _environmentMap;
         if (map == null && _environment != 0) ReleaseEnvironment();
         // Place half-float texels before the RGBA8 atlas to keep the copy offset aligned.

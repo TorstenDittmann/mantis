@@ -17,7 +17,12 @@ public enum FrameStage
     /// Screen-space motion of opaque surfaces since the previous frame, for temporal anti-aliasing.
     /// Runs after the world. The post-process stage blends the history.
     /// </summary>
-    Motion
+    Motion,
+    /// <summary>
+    /// Screen-space ambient occlusion from the camera depth prepass, blurred and sampled by the
+    /// opaque pass. Runs after the depth prepass, before the world.
+    /// </summary>
+    Occlusion
 }
 
 /// <summary>Logical versions of frame data. Successive color versions can share an attachment.</summary>
@@ -35,7 +40,9 @@ public enum FrameResource
     /// <summary>Single-sample copy of the opaque world that transmissive materials sample behind them.</summary>
     RefractionColor = 2048,
     /// <summary>Per-pixel motion since the previous frame and depth of the nearest opaque surface.</summary>
-    MotionVectors = 4096
+    MotionVectors = 4096,
+    /// <summary>Blurred ambient occlusion of the main camera, one value per pixel.</summary>
+    AmbientOcclusion = 8192
 }
 
 public readonly record struct RenderNode(FrameStage Stage, FrameResource Reads, FrameResource Writes);
@@ -77,15 +84,15 @@ public sealed class RenderPlan
 /// <summary>Schedules GPU passes and exposes their dependencies to CPU-only tools.</summary>
 public static class RenderGraph
 {
-    public const FrameStage LastStage = FrameStage.Motion;
+    public const FrameStage LastStage = FrameStage.Occlusion;
     private const FrameResource Imports = FrameResource.Geometry | FrameResource.Atlas;
     private const FrameResource Outputs = FrameResource.ShadowDepth | FrameResource.WorldDepth |
         FrameResource.OpaqueColor | FrameResource.TransparentColor | FrameResource.GradedColor | FrameResource.HudColor |
         FrameResource.SceneDepth | FrameResource.ViewColor | FrameResource.FoggedColor |
-        FrameResource.RefractionColor | FrameResource.MotionVectors;
+        FrameResource.RefractionColor | FrameResource.MotionVectors | FrameResource.AmbientOcclusion;
     private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8, Contact = 16, Views = 32, Fog = 64, Refract = 128,
-        Temporal = 256;
-    private static readonly RenderPlan[] Plans = Enumerable.Range(0, 512).Select(Build).ToArray();
+        Temporal = 256, Occlusion = 512, Reflect = 1024;
+    private static readonly RenderPlan[] Plans = Enumerable.Range(0, 2048).Select(Build).ToArray();
 
     public static RenderPlan ForScene(Scene scene)
     {
@@ -167,6 +174,32 @@ public static class RenderGraph
             temporal.Validate();
             key |= Temporal | Post;
         }
+        if (scene.AmbientOcclusion is { } ao)
+        {
+            if (!scene.Lighting.HasValue) throw new ArgumentException("Ambient occlusion requires Scene.Lighting.");
+            ao.Validate();
+            key |= Occlusion;
+        }
+        if (scene.Reflections is { } ssr)
+        {
+            if (!scene.Lighting.HasValue) throw new ArgumentException("Screen-space reflections require Scene.Lighting.");
+            ssr.Validate();
+            // The post-process stage keeps the world of each frame for the next frame's reflections.
+            key |= Reflect | Post;
+        }
+        ArgumentNullException.ThrowIfNull(scene.ReflectionProbes);
+        if (scene.ReflectionProbes.Count != 0)
+        {
+            if (scene.Environment is not { } environment)
+                throw new ArgumentException("Reflection probes require Scene.Environment.");
+            if (scene.ReflectionProbes.Count > ReflectionProbe.Limit)
+                throw new ArgumentException($"A scene accepts at most {ReflectionProbe.Limit} reflection probes.");
+            foreach (var probe in scene.ReflectionProbes)
+            {
+                ArgumentNullException.ThrowIfNull(probe);
+                probe.Validate(environment.Map);
+            }
+        }
         if (scene.PostTint is { } tint)
         {
             if (!(tint.X is >= 0 and <= 1 && tint.Y is >= 0 and <= 1 && tint.Z is >= 0 and <= 1))
@@ -214,7 +247,7 @@ public static class RenderGraph
 
     private static RenderPlan Build(int key)
     {
-        var nodes = new List<RenderNode>(9);
+        var nodes = new List<RenderNode>(10);
         var world = Imports;
         if ((key & Lit) != 0)
         {
@@ -226,15 +259,22 @@ public static class RenderGraph
             nodes.Add(new(FrameStage.Views, world, FrameResource.ViewColor));
             world |= FrameResource.ViewColor;
         }
-        if ((key & (Contact | Fog)) != 0)
+        if ((key & (Contact | Fog | Occlusion | Reflect)) != 0)
         {
             nodes.Add(new(FrameStage.Depth, Imports, FrameResource.SceneDepth));
             world |= FrameResource.SceneDepth;
         }
+        // Only the opaque pass darkens indirect light. Glass and views keep their own ambient term.
+        var occlusion = FrameResource.None;
+        if ((key & Occlusion) != 0)
+        {
+            nodes.Add(new(FrameStage.Occlusion, FrameResource.SceneDepth, FrameResource.AmbientOcclusion));
+            occlusion = FrameResource.AmbientOcclusion;
+        }
         var color = FrameResource.OpaqueColor;
         // Plans without transparent draws never copy the opaque world.
         var copy = (key & (Refract | Alpha)) == (Refract | Alpha) ? FrameResource.RefractionColor : FrameResource.None;
-        nodes.Add(new(FrameStage.Opaque, world, color | FrameResource.WorldDepth | copy));
+        nodes.Add(new(FrameStage.Opaque, world | occlusion, color | FrameResource.WorldDepth | copy));
         if ((key & Alpha) != 0)
         {
             nodes.Add(new(FrameStage.Transparent, world | color | FrameResource.WorldDepth | copy, FrameResource.TransparentColor));

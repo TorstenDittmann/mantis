@@ -97,6 +97,7 @@ python3 -B tests/lamplighter-smoke.py artifacts/lamplighter
 python3 tests/hdr-smoke.py
 python3 -B tests/bloom-smoke.py
 python3 -B tests/temporal-smoke.py
+python3 -B tests/reflections-smoke.py
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Clerestory --out artifacts/clerestory
 python3 tests/clerestory-smoke.py artifacts/clerestory
 python3 tests/pbr-smoke.py

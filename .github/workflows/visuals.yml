@@ -69,6 +69,8 @@ jobs:
         run: python -B tests/bloom-smoke.py
       - name: Check TAA motion vectors, railings, foliage, ghosting and history resets on Vulkan and WebGL
         run: python -B tests/temporal-smoke.py
+      - name: Check ambient occlusion, reflection probes, screen reflections, fallback and disocclusion on Vulkan and WebGL
+        run: python -B tests/reflections-smoke.py
       - name: Compare point and spot shadow coverage and local lighting across Vulkan and WebGL
         run: python -B tests/local-lights-smoke.py
       - name: Match 117 clustered lamps with the analytic sum

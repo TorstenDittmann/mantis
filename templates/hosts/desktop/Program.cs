@@ -170,6 +170,8 @@ try
             ticksPerSecond = ProjectGame.TicksPerSecond, driver = host.Driver, quality = Settings(),
             worldFormat = host.WorldFormat, hdrStatus = host.HdrStatus, hdrReason = host.HdrReason,
             temporalStatus = host.TemporalStatus, temporalResets = host.TemporalResets,
+            occlusionStatus = host.OcclusionStatus, reflectionStatus = host.ReflectionStatus,
+            reflectionResets = host.ReflectionResets,
             localShadowFaces = host.LocalShadowFaces, localShadowsDropped = host.LocalShadowsDropped,
             shadowCascades = host.ShadowCascades,
             stages = Stages(), targetCount = host.TargetCount, targetReleases = host.TargetReleases
@@ -385,6 +387,8 @@ try
                 materialBytes = host.MaterialBytes, targetBytes = host.TargetBytes, targetCount = host.TargetCount },
             worldFormat = host.WorldFormat, hdrStatus = host.HdrStatus, hdrReason = host.HdrReason,
             temporalStatus = host.TemporalStatus, temporalResets = host.TemporalResets,
+            occlusionStatus = host.OcclusionStatus, reflectionStatus = host.ReflectionStatus,
+            reflectionResets = host.ReflectionResets,
             localShadowFaces = host.LocalShadowFaces, localShadowsDropped = host.LocalShadowsDropped,
             shadowCascades = host.ShadowCascades,
             localLights = new
