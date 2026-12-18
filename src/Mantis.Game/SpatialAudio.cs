@@ -15,6 +15,14 @@ public readonly record struct SpatialSound(SoundClip Clip, Vector3? Position = n
     float ReferenceDistance = 1, float MaxDistance = 50, AudioGroup Group = AudioGroup.Effects, float Pitch = 1)
 {
     public const float MinPitch = .125f, MaxPitch = 8;
+
+    /// <summary>
+    /// Seconds into the clip where a voice starts, measured at the clip's own rate. A loop wraps the
+    /// offset into its cycle and applies it whenever its voice starts or restarts. A one-shot that
+    /// starts past its end stays silent. Derive it from game state, such as a seeded random value
+    /// chosen on reset, so replays send the same commands.
+    /// </summary>
+    public float StartOffset { get; init; }
 }
 
 /// <summary>Stereo gains and playback rate for one host voice.</summary>
@@ -87,6 +95,22 @@ public sealed class AudioMixer
         sound.Pitch is >= SpatialSound.MinPitch and <= SpatialSound.MaxPitch ? sound.Pitch
         : throw new ArgumentOutOfRangeException(nameof(sound), "Pitch must be between 1/8 and 8.");
 
+    /// <summary>
+    /// The first sample a voice plays for <see cref="SpatialSound.StartOffset"/>, wrapped into a loop's
+    /// cycle. Returns null for a one-shot that would start past its end.
+    /// </summary>
+    public static int? StartSample(SpatialSound sound, bool loop)
+    {
+        ArgumentNullException.ThrowIfNull(sound.Clip);
+        float seconds = sound.StartOffset;
+        if (!(float.IsFinite(seconds) && seconds >= 0))
+            throw new ArgumentOutOfRangeException(nameof(sound), "Start offset must be finite and not negative.");
+        int length = sound.Clip.Samples.Length;
+        double sample = Math.Round((double)seconds * SoundClip.SampleRate);
+        if (loop) return (int)(sample % length);
+        return sample < length ? (int)sample : null;
+    }
+
     /// <summary>Stereo gains and validated pitch for a sound.</summary>
     public VoiceMix Mix(SpatialSound sound, AudioListener listener)
     {
@@ -135,9 +159,11 @@ public sealed class AudioPlayer
     public delegate bool Start(int slot, float[] samples, float left, float right);
     public delegate bool Update(int slot, float left, float right);
     public delegate bool StartVoice(int slot, float[] samples, bool loop, VoiceMix mix);
+    /// <summary>Start a voice at sample offset, which is always less than the sample count.</summary>
+    public delegate bool StartVoiceAt(int slot, float[] samples, bool loop, VoiceMix mix, int offset);
     public delegate bool UpdateVoice(int slot, VoiceMix mix);
     public delegate void StopVoice(int slot);
-    private readonly StartVoice _start;
+    private readonly StartVoiceAt _start;
     private readonly UpdateVoice _update;
     private readonly StopVoice _stop;
     private readonly Voice[] _voices = new Voice[VoiceLimit];
@@ -155,7 +181,12 @@ public sealed class AudioPlayer
         slot => update(slot, 0, 0))
     { }
 
-    public AudioPlayer(StartVoice start, UpdateVoice update, StopVoice stop)
+    /// <summary>A host without start offsets. Every voice starts at the top of its clip.</summary>
+    public AudioPlayer(StartVoice start, UpdateVoice update, StopVoice stop) :
+        this((slot, samples, loop, mix, _) => start(slot, samples, loop, mix), update, stop)
+    { }
+
+    public AudioPlayer(StartVoiceAt start, UpdateVoice update, StopVoice stop)
     {
         _start = start;
         _update = update;
@@ -181,12 +212,12 @@ public sealed class AudioPlayer
             if (game.SpatialSoundFor(item) is not { } sound) continue;
             var mix = game.Audio.Mix(sound, listener);
             float level = mix.Left * mix.Left + mix.Right * mix.Right;
-            if (level == 0) continue;
+            if (level == 0 || AudioMixer.StartSample(sound, false) is not { } offset) continue;
             int slot = AvailableVoice();
             ref var voice = ref _voices[slot];
             // A distant effect should not interrupt a louder one.
             if (voice.Level > level) continue;
-            voice = _start(slot, sound.Clip.Samples, false, mix) ? new(sound, level, ++_serial) : default;
+            voice = _start(slot, sound.Clip.Samples, false, mix, offset) ? new(sound, level, ++_serial) : default;
         }
     }
 
@@ -213,6 +244,7 @@ public sealed class AudioPlayer
         {
             var (key, sound) = _wanted[n];
             var mix = game.Audio.Mix(sound, listener);
+            int offset = AudioMixer.StartSample(sound, true)!.Value;
             int index = LoopSlot(key, released);
             ref var loop = ref _loops[index];
             int slot = VoiceLimit + index;
@@ -227,7 +259,7 @@ public sealed class AudioPlayer
             // An active loop keeps its phase even while silent. A muted or interrupted host
             // reports false, and the loop restarts once the host can play again.
             if (loop.Playing && _update(slot, mix)) continue;
-            loop.Playing = (mix.Left > 0 || mix.Right > 0) && _start(slot, sound.Clip.Samples, true, mix);
+            loop.Playing = (mix.Left > 0 || mix.Right > 0) && _start(slot, sound.Clip.Samples, true, mix, offset);
         }
     }
 

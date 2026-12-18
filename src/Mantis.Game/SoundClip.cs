@@ -5,6 +5,8 @@ public sealed class SoundClip
 {
     public const int SampleRate = 24_000;
     public float[] Samples { get; }
+    /// <summary>Length in seconds, for example to pick a random <see cref="SpatialSound.StartOffset"/>.</summary>
+    public float Duration => (float)Samples.Length / SampleRate;
 
     public SoundClip(ReadOnlySpan<float> samples)
     {

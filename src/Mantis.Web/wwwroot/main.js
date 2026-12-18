@@ -132,7 +132,7 @@ function setupAudio(runtime) {
             } else disable();
         } finally { resuming = false; }
     }
-    function play(slot, data, length, rate, loop, left, right, pitch) {
+    function play(slot, data, length, rate, loop, left, right, pitch, offset = 0) {
         if (context?.state !== 'running' || muted || document.hidden || !length) return false;
         try {
             voices.get(slot)?.source.stop();
@@ -160,7 +160,8 @@ function setupAudio(runtime) {
                 r.disconnect();
                 pair.disconnect();
             };
-            source.start();
+            // The offset is in clip time, so pitch does not change where the voice begins.
+            source.start(0, offset / rate);
             voices.set(slot, { source, l, r, left, right, pitch, loop });
             return true;
         } catch { disable(); return false; }
