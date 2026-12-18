@@ -5,6 +5,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="Web/**/*.cs" />
     <ProjectReference Include="../../src/Mantis.Game/Mantis.Game.csproj" />
     <EmbeddedResource Include="Assets/*" LogicalName="%(Identity)" />
   </ItemGroup>

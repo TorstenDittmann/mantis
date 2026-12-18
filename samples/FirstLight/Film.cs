@@ -140,22 +140,26 @@ sealed partial class Film : Game
     public Vector3 orbit;
     public bool boots, waterfall;
     public Scene scene = new();
+#if !FIRST_LIGHT_WEB
     public Dictionary<Mesh, int> kinds = new();
     List<Batch> place = new();
     Assets assets = Assets.Load(typeof(Film).Assembly);
     Random rand = new(191);
     float R(float a = 0, float b = 1) => float.Lerp(a, b, rand.NextSingle());
     static Vector4 C(float r, float g, float b) => new(r, g, b, 1);
-    static Vector3 radial(float a) => V(Sin(a), 0, Cos(a));
     static Instance one = new(Identity, Vector4.One);
     void Add(Mesh m, int kind, Instance[] instances)
     {
         kinds[m] = kind; place.Add(new(m, instances));
     }
     public Film() { BuildForest(); Hero(); }
+#endif
+    static Vector3 radial(float a) => V(Sin(a), 0, Cos(a));
     public override Scene Draw(bool is3D, float aspect, float yaw)
     {
+#if !FIRST_LIGHT_WEB
         scene.Batches.Clear(); scene.Batches.AddRange(place);
+#endif
         Vector3 from = eye;
         if (orbit != Vector3.Zero)
         {

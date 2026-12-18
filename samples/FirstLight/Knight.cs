@@ -2,14 +2,19 @@ sealed partial class Film
 {
     const int W = 49, N = 46, Guides = 112, Fibres = 6, Strands = Guides * Fibres, Steps = 24;
     Vector3[] cloth = new Vector3[W * N + Guides * Steps], old = new Vector3[W * N + Guides * Steps];
-    Mesh cape, hair;
+    Mesh cape;
+#if !FIRST_LIGHT_WEB
+    Mesh hair;
     ModelScene knight;
     ModelPrimitive[] parts;
+#endif
     Matrix4x4[] bones;
     Matrix4x4 chest;
     enum Joint { Chest, Head, Belt, Sword, Arm, Wrist, Palm, Fingers, Thigh, Kneecap, Shin, Boot }
     record struct Binding(Joint Joint, int Side);
     Binding[] bindings = [];
+    Vector2[] outsole;
+#if !FIRST_LIGHT_WEB
     readonly List<(Mesh mesh, int index)> armour = [];
     static Binding Bind(string n)
     {
@@ -46,7 +51,6 @@ sealed partial class Film
             kinds[merged] = g.Key.kind; armour.Add((merged, g.First()));
         }
     }
-    Vector2[] outsole;
     // Surface identifiers for the non-metallic parts share the same animated batch.
     static int Lining(string n) =>
         n.Contains("mail") ? 1 :
@@ -118,6 +122,7 @@ sealed partial class Film
         hair = new(new Vertex[Strands * Steps * 2], Enumerable.Range(0, Strands).SelectMany(j => strip.Indices.Select(i => i + (uint)(j * Steps * 2))).ToArray());
         kinds[hair] = 14;
     }
+#endif
     static Vector3 Anchor(int x)
     {
         float u = x / (W - 1f) - .5f;
@@ -322,7 +327,7 @@ sealed partial class Film
         var sword = CreateRotationX(0.564f + .012f * Sin(phase - .65f) * weight + .007f * breath, V(.206f, .975f, -.021f)) * CreateRotationZ(0.183f, V(.206f, .975f, -.021f)) * CreateTranslation(0.055f, -0.045f, -0.086f) * root;
         var right = Leg(1, bob, lateral, basePose, rPlant);
         var left = Leg(-1, bob, lateral, basePose, lPlant);
-        for (int i = 0; i < parts.Length; i++)
+        for (int i = 0; i < bindings.Length; i++)
         {
             var (joint, s) = bindings[i];
             float a = phase + (s < 0 ? PI : 0), swing = Sin(a - .33f) * weight;
@@ -418,6 +423,7 @@ sealed partial class Film
         var cap = CreateRotationX(-.52f * bend, Y * .49f) * thigh;
         return (thigh, shin, target.Boot, cap);
     }
+#if !FIRST_LIGHT_WEB
     void Pose()
     {
         foreach (var (mesh, i) in armour) scene.Add(mesh, bones[i], Vector4.One);
@@ -443,4 +449,5 @@ sealed partial class Film
         cape.MarkVerticesChanged(); hair.MarkVerticesChanged();
         scene.Add(cape, Identity, Vector4.One); scene.Add(hair, Identity, Vector4.One);
     }
+#endif
 }

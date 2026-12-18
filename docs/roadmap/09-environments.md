@@ -19,7 +19,7 @@
 
 ## Water
 
-[First Light](../../samples/FirstLight#water-and-spray) demonstrates rock deflection, breaking waves and foam at a plunge pool on Metal. The sample uses fixed terrain and a steady current. The shared engine, underwater and interactive checks below remain open.
+[First Light](../../samples/FirstLight#water-and-spray) demonstrates rock deflection, breaking waves and foam at a plunge pool on Metal and [WebGL 2](../../samples/FirstLight/Web/). The sample uses fixed terrain and a steady current. The shared engine, underwater and interactive checks below remain open.
 
 - [ ] `ENV-03` Render rivers and oceans with current, waves, reflection, refraction and shoreline foam. Cross the waterline and inspect underwater visibility, caustics and shore intersections at low and high tide.
 - [ ] `WATER-01` Couple buoyancy and interactive ripples to a shared water surface. Compare a floating crate, a moving boat and a splash across frame rates. Verify the same gameplay trajectory in a headless run.
