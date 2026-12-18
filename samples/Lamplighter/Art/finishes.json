@@ -1,5 +1,6 @@
 {
   "size": 4096,
+  "web": { "size": 512 },
   "finishes": {
     "brass": { "pattern": "hammered", "seed": 21, "relief": 0.8, "wear": 0.7 },
     "cast": { "pattern": "cast", "seed": 22, "relief": 0.9, "wear": 0.8 },
