@@ -54,6 +54,18 @@ internal sealed partial class AssetPrep(string project)
         return prep.Build(check, target, output, token);
     }
 
+    /// <summary>
+    /// Prepare edited sources for watch mode. The caller already holds the project lease.
+    /// Keeps the target of the last preparation and leaves the previous outputs on failure.
+    /// </summary>
+    internal static void Refresh(string root, CancellationToken token)
+    {
+        var prep = new AssetPrep(Path.GetFullPath(root));
+        prep.Recover(check: false);
+        string target = Previous(prep._assets)?.Target ?? "universal";
+        prep.Build(false, target, TextWriter.Null, token);
+    }
+
     private int Build(bool check, string target, TextWriter output, CancellationToken token, Metadata? previous = null)
     {
         string recipe = SafePath(project, RecipePath);
