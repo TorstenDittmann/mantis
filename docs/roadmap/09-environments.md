@@ -14,7 +14,7 @@
 ## Atmosphere and weather
 
 - [ ] `ENV-02` Drive a physically based sky, atmospheric scattering, sun, moon and day-night cycle from explicit time and weather inputs. Capture dawn, noon, dusk and night and compare sky, lighting, exposure and shadow direction after a seek.
-- [ ] `SKY-01` Render moving volumetric clouds and cloud shadows, illuminated fog, smoke and light shafts. Cross a sunlit doorway in fog and verify occlusion, temporal stability and cost at each quality tier.
+- [x] `SKY-01` Render moving volumetric clouds and cloud shadows, illuminated fog, smoke and light shafts. Cross a sunlit doorway in fog and verify occlusion, temporal stability and cost at each quality tier. [Atmosphere guide](../atmosphere.md), [unit tests](../../tests/Mantis.Tests/AtmosphereTests.cs) and [SDL and WebGL doorway reference, motion and tier costs](../../tests/atmosphere-smoke.py). Costs were measured on software renderers only.
 - [ ] `SKY-02` Transition through rain, thunderstorms, lightning and snow. Verify surface wetness, puddles, snow accumulation and drying or melting under cover and in open air. Check replay timing against wind and sound events.
 
 ## Water

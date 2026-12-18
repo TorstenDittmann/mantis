@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 web=../../Mantis.Web/wwwroot/lighting.js
 echo '// Generated from Mantis.Sdl/Shaders by compile.sh. Edit the GLSL sources.' >"$web"
 for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag post.vert post.frag \
-              mapped.vert mapped.frag cutout.vert cutout.frag custom.vert; do
+              mapped.vert mapped.frag cutout.vert cutout.frag custom.vert fog.vert fog.frag; do
     source=$shader
     define=
     case "$shader" in
@@ -23,6 +23,8 @@ for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag po
         lit.vert) name=litVertex ;;
         lit.frag) name=litFragment ;;
         shadow.frag) name=shadowFragment ;;
+        fog.vert) name=fogVertex ;;
+        fog.frag) name=fogFragment ;;
     esac
     printf 'export const %s = `#version 300 es\n#define WEB\n' "$name" >>"$web"
     tail -n +2 "$source" >>"$web"
