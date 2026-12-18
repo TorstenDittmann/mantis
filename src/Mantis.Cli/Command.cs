@@ -46,7 +46,7 @@ public static class Command
           mantis benchmark locked-gate|breach|tiles [--frames N] [--scale 1..8] [--view 2d|3d]
           mantis review BEFORE.json AFTER.json --out DIR [--tick N] [--view 2d|3d] [--web DIR]
                         [--before-pick FILE --after-pick FILE] [--project DIR]
-          mantis export web --out DIR [--aot]
+          mantis export web --out DIR [--aot|--no-aot]
           mantis export desktop --project DIR --out DIR
           mantis mcp [--project DIR]
 
@@ -129,7 +129,7 @@ public static class Command
                 case ["benchmark", .. var bench] when bench.Length == 0 || bench[0].StartsWith("--", StringComparison.Ordinal):
                     return Mantis.Benchmarks.TileBenchmark.Execute(bench, output, error);
                 case ["capture" or "play" or "benchmark" or "export", ..]:
-                    return Hosts.Execute(args, output);
+                    return Hosts.Execute(args, output, error);
                 case ["inspect", var file, var id, "--tick", var tick]:
                     if (ProjectTrace.IsProject(file))
                         return ProjectTrace.Read(file).Inspect(id, Number(tick, 0, Mantis.Game.TraceArchive.MaxTick, "--tick"), output);
