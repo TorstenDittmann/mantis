@@ -189,6 +189,11 @@ public sealed class Scene
         }
         return false;
     }
+    /// <summary>
+    /// Optional volumetric fog, smoke, light shafts and clouds, marched after the world through the
+    /// camera depth prepass. Requires Lighting. Camera views do not draw it. See docs/atmosphere.md.
+    /// </summary>
+    public Atmosphere? Atmosphere { get; set; }
     /// <summary>Optional full-screen RGB multiplier in [0,1]. Applied to the world before the HUD.</summary>
     public Vector3? PostTint { get; set; }
     /// <summary>Optional full-screen effect such as pixelation. Applied after the tint, before the HUD.</summary>

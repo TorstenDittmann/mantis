@@ -10,7 +10,9 @@ public enum FrameStage
     /// <summary>Camera depth of shadow casters for contact shadows. Runs before the opaque pass.</summary>
     Depth,
     /// <summary>Camera views drawn into render textures. Runs after the shadow maps, before the world.</summary>
-    Views
+    Views,
+    /// <summary>Volumetric fog, smoke, light shafts and clouds over the world. Runs after transparent draws.</summary>
+    Atmosphere
 }
 
 /// <summary>Logical versions of frame data. Successive color versions can share an attachment.</summary>
@@ -23,8 +25,10 @@ public enum FrameResource
     SceneDepth = 256,
     /// <summary>Render textures written by camera views and sampled by world materials.</summary>
     ViewColor = 512,
+    /// <summary>World color after the atmosphere pass scattered and attenuated it.</summary>
+    FoggedColor = 1024,
     /// <summary>Single-sample copy of the opaque world that transmissive materials sample behind them.</summary>
-    RefractionColor = 1024
+    RefractionColor = 2048
 }
 
 public readonly record struct RenderNode(FrameStage Stage, FrameResource Reads, FrameResource Writes);
@@ -66,13 +70,14 @@ public sealed class RenderPlan
 /// <summary>Schedules GPU passes and exposes their dependencies to CPU-only tools.</summary>
 public static class RenderGraph
 {
-    public const FrameStage LastStage = FrameStage.Views;
+    public const FrameStage LastStage = FrameStage.Atmosphere;
     private const FrameResource Imports = FrameResource.Geometry | FrameResource.Atlas;
     private const FrameResource Outputs = FrameResource.ShadowDepth | FrameResource.WorldDepth |
         FrameResource.OpaqueColor | FrameResource.TransparentColor | FrameResource.GradedColor | FrameResource.HudColor |
-        FrameResource.SceneDepth | FrameResource.ViewColor | FrameResource.RefractionColor;
-    private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8, Contact = 16, Views = 32, Refract = 64;
-    private static readonly RenderPlan[] Plans = Enumerable.Range(0, 128).Select(Build).ToArray();
+        FrameResource.SceneDepth | FrameResource.ViewColor | FrameResource.FoggedColor |
+        FrameResource.RefractionColor;
+    private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8, Contact = 16, Views = 32, Fog = 64, Refract = 128;
+    private static readonly RenderPlan[] Plans = Enumerable.Range(0, 256).Select(Build).ToArray();
 
     public static RenderPlan ForScene(Scene scene)
     {
@@ -115,6 +120,12 @@ public static class RenderGraph
                         throw new ArgumentException("Each render texture may be the target of one view per frame.");
             }
             key |= Views;
+        }
+        if (scene.Atmosphere is { } atmosphere)
+        {
+            if (!scene.Lighting.HasValue) throw new ArgumentException("An atmosphere requires Scene.Lighting.");
+            atmosphere.Validate();
+            key |= Fog;
         }
         if (scene.Lens is { } lens)
         {
@@ -183,7 +194,7 @@ public static class RenderGraph
 
     private static RenderPlan Build(int key)
     {
-        var nodes = new List<RenderNode>(7);
+        var nodes = new List<RenderNode>(8);
         var world = Imports;
         if ((key & Lit) != 0)
         {
@@ -195,7 +206,7 @@ public static class RenderGraph
             nodes.Add(new(FrameStage.Views, world, FrameResource.ViewColor));
             world |= FrameResource.ViewColor;
         }
-        if ((key & Contact) != 0)
+        if ((key & (Contact | Fog)) != 0)
         {
             nodes.Add(new(FrameStage.Depth, Imports, FrameResource.SceneDepth));
             world |= FrameResource.SceneDepth;
@@ -208,6 +219,11 @@ public static class RenderGraph
         {
             nodes.Add(new(FrameStage.Transparent, world | color | FrameResource.WorldDepth | copy, FrameResource.TransparentColor));
             color = FrameResource.TransparentColor;
+        }
+        if ((key & Fog) != 0)
+        {
+            nodes.Add(new(FrameStage.Atmosphere, world | color, FrameResource.FoggedColor));
+            color = FrameResource.FoggedColor;
         }
         if ((key & Post) != 0)
         {

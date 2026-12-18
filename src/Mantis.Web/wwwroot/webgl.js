@@ -1,5 +1,6 @@
 import { litVertex, litFragment, shadowVertex, shadowFragment,
-    mappedVertex, mappedFragment, cutoutVertex, cutoutFragment, customVertex, customFragment } from './lighting.js';
+    mappedVertex, mappedFragment, cutoutVertex, cutoutFragment, customVertex, customFragment,
+    fogVertex, fogFragment } from './lighting.js';
 
 const vertex = `#version 300 es
 layout(location = 0) in vec3 position;
@@ -127,7 +128,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             uniforms.localShadowMap = gl.getUniformLocation(program, 'localShadowMap');
             uniforms.environmentMap = gl.getUniformLocation(program, 'environmentMap');
             for (const name of ['cascadeMatrices[0]', 'cameraInverse', 'cameraViewProjection', 'cascadeSplits',
-                'cascadeTexels', 'cascadeDepths', 'cascadeView', 'cascadeSettings'])
+                'cascadeTexels', 'cascadeDepths', 'cascadeView', 'cascadeSettings', 'cloudLayer', 'cloudMotion'])
                 uniforms[name.replace('[0]', '')] = gl.getUniformLocation(program, name);
             gl.uniform1i(gl.getUniformLocation(program, 'localLightData'), 10);
             // Unit 11 holds the camera depth for contact shadows. Unit 1 stands in when absent.
@@ -363,7 +364,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     const stats = { drawCalls: 0, uploadedBytes: 0, geometryBuffers: 0, geometryBytes: 0,
         atlasBytes: 0, environmentBytes: 0, materialBytes: 0, vertexArrays: 0,
         targetCount: 0, localShadowFaces: 0, localShadowsDropped: 0, shadowCascades: 0, software, hdrStatus: 'off', hdrReason: null, worldFormat: 'rgba8',
-        renderTextures: 0, viewBytes: 0 };
+        renderTextures: 0, viewBytes: 0, atmosphereSteps: 0 };
     if (meter) {
         stats.instrument = meter.instrument;
         canvas.addEventListener('webglcontextlost', () => meter.discard('context-lost'));
@@ -784,6 +785,58 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                 } else gl.uniform4f(shader.cascadeView, 0, 0, 0, 0);
                 gl.uniform1i(shader.sceneDepth, sceneDepth ? 11 : 1);
             }
+            // Cloud shadows follow the atmosphere. Zero thickness turns them off.
+            if (pass !== SHADOW && shader.cloudLayer && shader.cloudFrame !== frame) {
+                shader.cloudFrame = frame;
+                if (fogData) {
+                    gl.uniform4fv(shader.cloudLayer, data, (fogData >>> 2) + FOG_CLOUDS, 4);
+                    gl.uniform4fv(shader.cloudMotion, data, (fogData >>> 2) + FOG_CLOUDS + 4, 4);
+                } else gl.uniform4f(shader.cloudLayer, 0, 0, 0, 0);
+            }
+        }
+    }
+
+    // Match AtmosphereBuffer: two matrices, then 32 vectors. The host fills in its step count.
+    const FOG_CLOUDS = 56, FOG_STEPS = 50, FOG_LINEAR = 51;
+    let fogData = 0, fog;
+    function atmosphere(width, height, local, cascades) {
+        if (!fog) {
+            fog = pipeline(fogVertex, fogFragment);
+            const at = name => gl.getUniformLocation(fog.program, name);
+            gl.uniform1i(at('sceneDepth'), 11);
+            gl.uniform1i(at('shadowMap'), 1);
+            gl.uniform1i(at('localLightData'), 10);
+            for (const name of ['localLights[0]', 'cascadeMatrices[0]', 'cascadeSplits', 'cascadeTexels',
+                'cascadeDepths', 'cascadeView', 'fogMatrices[0]', 'fogData[0]'])
+                fog[name.replace('[0]', '')] = at(name);
+        }
+        const data = runtime.localHeapViewF32(), f = fogData >>> 2;
+        gl.useProgram(fog.program);
+        if (local) gl.uniform4fv(fog.localLights, data, local >>> 2, MATRIX_OFFSET);
+        else gl.uniform4f(fog.localLights, 0, -1, 0, 0);
+        if (cascades) {
+            const c = cascades >>> 2, v = c + CASCADE_VECTORS;
+            gl.uniformMatrix4fv(fog.cascadeMatrices, false, data, c, 64);
+            gl.uniform4fv(fog.cascadeSplits, data, v, 4);
+            gl.uniform4fv(fog.cascadeTexels, data, v + 4, 4);
+            gl.uniform4fv(fog.cascadeDepths, data, v + 8, 4);
+            gl.uniform4fv(fog.cascadeView, data, v + 12, 4);
+        } else gl.uniform4f(fog.cascadeView, 0, 0, 0, 0);
+        gl.uniformMatrix4fv(fog.fogMatrices, false, data, f, 32);
+        gl.uniform4fv(fog.fogData, data, f + 32, 128);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, world ? world.multisample ?? world.framebuffer : null);
+        gl.viewport(0, 0, width, height);
+        gl.bindVertexArray(null);
+        gl.disable(gl.DEPTH_TEST);
+        // Scattered light plus the world times the transmittance. Alpha stays.
+        gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.ONE);
+        try {
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+            stats.drawCalls++;
+            meter?.draw(1);
+        } finally {
+            gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+            gl.enable(gl.DEPTH_TEST);
         }
     }
 
@@ -809,7 +862,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
 
     // A camera depth pass draws the shadow casters of the color pass with the shadow programs.
     function drawPass(standard, matrix, draws, count, lighting, pass, materials, maps,
-        local = 0, lightMatrix = lighting >>> 2, surfaces = 0, parameters = 0, cascades = 0, camera = false, exclude = -1) {
+        local = 0, lightMatrix = lighting >>> 2, surfaces = 0, parameters = 0, cascades = 0, camera = false, exclude = -1,
+        fogDepth = false) {
         const data = runtime.localHeapViewF32(), ids = runtime.localHeapViewI32();
         const start = draws >>> 2;
         const linear = stats.hdrStatus === 'active' ? 1 : 0;
@@ -817,10 +871,11 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         let shader, material = -1;
         // WebRenderer sends vertex, index, instance, surface and pass for each draw.
         for (let i = start; i < start + count; i += 5) {
-            if (!(ids[i + 4] & pass) || camera && !(ids[i + 4] & COLOR)) continue;
+            // With an atmosphere the camera depth holds every opaque surface, so fog stops at the ground.
+            if (fogDepth ? !(ids[i + 4] & COLOR) : !(ids[i + 4] & pass) || camera && !(ids[i + 4] & COLOR)) continue;
             const surface = ids[i + 3];
             // Water, smoke and sky receive light without casting a shadow.
-            if (pass === SHADOW && (surface === 2 || surface === 5 || surface === 7)) continue;
+            if (pass === SHADOW && (surface === 5 || surface === 7 || surface === 2 && !fogDepth)) continue;
             // Keep submission order, including mixed transparent draws. Each
             // variant gets the camera and shadow projection once per pass.
             const textured = surface === 9, drawIndex = (i - start) / 5;
@@ -978,20 +1033,29 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     function submit(matrix, color, draws, count, lighting, stages, tint, materials, exposure = 0,
         local = 0, tiles = 0, localShadowFaces = 0, maps = 0, surfaces = 0, parameters = 0,
         cascades = 0, cascadeCount = 0, cascadeResolution = 0, localShadowsDropped = 0,
-        lens = 0, views = 0, viewCount = 0, viewLights = 0, mainTexels = 0, mainRows = 0, refract = 0) {
+        lens = 0, views = 0, viewCount = 0, viewLights = 0, mainTexels = 0, mainRows = 0, refract = 0, fogBuffer = 0) {
         frame++;
+        fogData = fogBuffer;
+        stats.atmosphereSteps = 0;
         stats.drawCalls = 0;
         stats.localShadowsDropped = localShadowsDropped;
         const width = gl.drawingBufferWidth, height = gl.drawingBufferHeight;
         let depthPass = false, alpha = false;
         for (let s = stages; s; s >>>= 4) {
-            depthPass ||= (s & 15) === 6;
+            depthPass ||= (s & 15) === 6 || (s & 15) === 8;
             alpha ||= (s & 15) === 3;
         }
         targets(lighting, tint, width, height, exposure > 0, localShadowFaces, cascadeCount, cascadeResolution, depthPass,
             !!refract);
         prepareViews(views, viewCount);
         const data = runtime.localHeapViewF32(), p = color >>> 2;
+        if (fogData) {
+            // Fill in the step count for this quality unless the scene chose one, like SdlHost.
+            const f = fogData >>> 2;
+            if (!data[f + FOG_STEPS]) data[f + FOG_STEPS] = quality === 'review' ? 12 : quality === 'cinematic' ? 48 : 24;
+            data[f + FOG_LINEAR] = stats.hdrStatus === 'active' ? 1 : 0;
+            stats.atmosphereSteps = data[f + FOG_STEPS];
+        }
         meter?.recordFrame(stats, data, matrix, width, height, light, world, localAtlas, sceneDepth, refraction);
         for (; stages; stages >>>= 4) {
             switch (stages & 15) {
@@ -1054,19 +1118,23 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                     gl.clear(gl.DEPTH_BUFFER_BIT);
                     drawPass(basic, matrix, draws, count, 0, OVERLAY, 0, 0);
                     break;
-                case 6: // Camera depth of shadow casters for contact shadows
+                case 6: // Camera depth of shadow casters for contact shadows, or of all opaque surfaces for fog
                     shadow ??= pipeline(shadowVertex, shadowFragment);
                     meter?.beginPass('depth');
                     gl.bindFramebuffer(gl.FRAMEBUFFER, sceneDepth.framebuffer);
                     gl.viewport(0, 0, width, height);
                     gl.clear(gl.DEPTH_BUFFER_BIT);
                     drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials, maps, 0, matrix >>> 2,
-                        0, 0, 0, true);
+                        0, 0, 0, true, -1, !!fogData);
                     break;
                 case 7: // Views, after the shared shadow maps and before the world samples them
                     meter?.beginPass('views');
                     renderViews(views, viewCount, alpha, draws, count, materials, maps, local, surfaces, parameters, exposure,
                         viewLights, mainTexels, mainRows, cascades);
+                    break;
+                case 8: // Atmosphere over the world, after transparent draws and before grading
+                    meter?.beginPass('atmosphere');
+                    atmosphere(width, height, local, cascades);
                     break;
                 default:
                     throw new Error('Unknown render stage.');
@@ -1160,6 +1228,7 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
         data.localShadowFaces = stats.localShadowFaces ?? 0;
         data.localShadowsDropped = stats.localShadowsDropped ?? 0;
         data.shadowCascades = stats.shadowCascades ?? 0;
+        data.atmosphereSteps = stats.atmosphereSteps ?? 0;
         data.hdrStatus = stats.hdrStatus;
         data.hdrReason = stats.hdrReason;
         data.worldFormat = stats.worldFormat;
