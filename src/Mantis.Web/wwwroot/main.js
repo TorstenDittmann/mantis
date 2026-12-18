@@ -132,7 +132,7 @@ function setupAudio(runtime) {
             } else disable();
         } finally { resuming = false; }
     }
-    function play(slot, data, length, rate, left, right) {
+    function play(slot, data, length, rate, loop, left, right, pitch) {
         if (context?.state !== 'running' || muted || document.hidden || !length) return false;
         try {
             voices.get(slot)?.source.stop();
@@ -142,6 +142,8 @@ function setupAudio(runtime) {
             buffer.getChannelData(0).set(runtime.localHeapViewF32().subarray(start, start + length));
             const source = context.createBufferSource();
             source.buffer = buffer;
+            source.loop = loop;
+            source.playbackRate.value = pitch;
             // Both hosts use the same C# listener transform and gain law.
             const l = context.createGain(), r = context.createGain();
             l.gain.value = left;
@@ -159,23 +161,43 @@ function setupAudio(runtime) {
                 pair.disconnect();
             };
             source.start();
-            voices.set(slot, { source, l, r, left, right });
+            voices.set(slot, { source, l, r, left, right, pitch, loop });
             return true;
         } catch { disable(); return false; }
     }
-    function update(slot, left, right) {
+    function update(slot, left, right, pitch) {
         const voice = voices.get(slot);
         if (!voice) return false;
+        const now = context.currentTime;
+        // Ramp toward each tick's values, so fades and pitch sags stay smooth between ticks.
         if (voice.left !== left || voice.right !== right) {
-            voice.l.gain.setTargetAtTime(left, context.currentTime, .005);
-            voice.r.gain.setTargetAtTime(right, context.currentTime, .005);
+            voice.l.gain.setTargetAtTime(left, now, .005);
+            voice.r.gain.setTargetAtTime(right, now, .005);
             voice.left = left;
             voice.right = right;
         }
+        if (voice.pitch !== pitch) {
+            voice.source.playbackRate.setTargetAtTime(pitch, now, .005);
+            voice.pitch = pitch;
+        }
         return true;
     }
-    runtime.setModuleImports('audio', { play, update });
-    if (typeof AudioContext !== 'function') return;
+    // Loops follow the ticks. Silence them while playback holds, and the next tick restarts them.
+    function holdLoops() {
+        for (const [slot, voice] of voices) if (voice.loop) release(slot);
+    }
+    function release(slot) {
+        const voice = voices.get(slot);
+        if (!voice) return;
+        voices.delete(slot);
+        // Fade out instead of cutting a loop mid-cycle.
+        const now = context.currentTime;
+        voice.l.gain.setTargetAtTime(0, now, .01);
+        voice.r.gain.setTargetAtTime(0, now, .01);
+        try { voice.source.stop(now + .06); } catch { voice.source.stop(); }
+    }
+    runtime.setModuleImports('audio', { play, update, stop: release });
+    if (typeof AudioContext !== 'function') return null;
 
     function toggle(event) {
         setMuted(!muted);
@@ -192,7 +214,7 @@ function setupAudio(runtime) {
         else unlock(event);
     });
     document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
-    return stop;
+    return { stop, hold: holdLoops };
 }
 
 async function start() {
@@ -255,7 +277,7 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls) {
     $('#action').textContent = action;
     $('[data-input=use]').textContent = action;
     canvas.setAttribute('aria-label', title + '. Move with the arrow keys. Space: ' + action + '.');
-    const stopSounds = game.Seed ? setupAudio(runtime) : null;
+    const sounds = game.Seed ? setupAudio(runtime) : null;
     const end = Math.max(last, anchor);
     let is3D = params.get('view') !== '2d';
     let tick = game.Seek(anchor), completed = game.Completed();
@@ -289,6 +311,7 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls) {
         dirty = true;
         completed = game.Completed();
         if (completed || (!live && tick === end)) playing = false;
+        if (!playing) sounds?.hold();
         document.body.classList.toggle('live', live);
         if (!playing) commands?.clear();
         commands?.syncText();
@@ -315,7 +338,7 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls) {
 
     function rewind(target, asPlayer, resume) {
         commands?.clear(true);
-        stopSounds?.();
+        sounds?.stop();
         if (!asPlayer) game.CloseProfile?.();
         live = asPlayer;
         playing = resume;

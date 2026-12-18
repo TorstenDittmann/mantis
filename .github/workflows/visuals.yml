@@ -79,6 +79,8 @@ jobs:
         run: python tests/web-smoke.py
       - name: Export a project and take over its recorded run
         run: python tests/project-web-smoke.py
+      - name: Cross-fade and bend looping sounds in the browser
+        run: python -B tests/loops-web-smoke.py
       - name: Load selected assets from detached desktop and web bundles
         run: python -B tests/asset-targets-smoke.py
       - name: Compare image quality and resource cost after simplifying a flagged draw

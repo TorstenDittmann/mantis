@@ -5,6 +5,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Mantis.Headless/Mantis.Headless.csproj" />
     <ProjectReference Include="../../src/Mantis.Game/Mantis.Game.csproj" />
+    <ProjectReference Include="../../src/Mantis.Sdl/Mantis.Sdl.csproj" />
     <ProjectReference Include="../../samples/Mantis.Breach/Mantis.Breach.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
