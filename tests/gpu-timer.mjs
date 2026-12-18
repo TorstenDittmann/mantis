@@ -378,7 +378,9 @@ function checkRenderer(colorExtension) {
     assert.equal(full.textures.atlasBytes, 48);
     assert.equal(full.uploadedBytes, 48 + full.geometryBytes);
     assert.equal(full.triangles, 25, '4 passes × 2 triangles × 3 instances plus 1 fullscreen triangle');
+    assert.equal(full.passes.views, null, 'no camera views in this frame');
     for (const [name, pass] of Object.entries(full.passes)) {
+        if (name === 'views') continue;
         assert.equal(pass.drawCalls, 1);
         assert.equal(pass.triangles, name === 'postProcess' ? 1 : 6);
     }
