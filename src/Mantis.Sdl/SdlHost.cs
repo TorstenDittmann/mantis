@@ -36,6 +36,12 @@ public sealed partial class SdlHost : IDisposable
 
     public SdlHost(int width, int height, bool offscreen) : this(width, height, offscreen, "Mantis") { }
 
+    /// <summary>Change the window caption, for example to report a failed hot reload. Offscreen hosts ignore it.</summary>
+    public void SetTitle(string title)
+    {
+        if (_window != 0) SetWindowTitle(_window, title);
+    }
+
     public SdlHost(int width, int height, bool offscreen, string title)
         : this(width, height, offscreen, title, "auto") { }
 

@@ -134,6 +134,8 @@ internal sealed class GameProject
             if (status != 0) return status;
             return Hosts.Export(args[1], destination, output, project.Prepare(args[1]), project._root, token);
         }
+        if (args[0] == "play" && args.Contains("--watch"))
+            return project.Watch([.. args.Where(a => a != "--watch")], output, error, token);
         return args[0] switch
         {
             "benchmark" when args.Contains("--headless") => project.Invoke("headless", args, output, error, token),
@@ -163,7 +165,7 @@ internal sealed class GameProject
         return project ?? throw new IOException($"Missing {target} host template.");
     }
 
-    private int Invoke(string target, string[] args, TextWriter output, TextWriter error, CancellationToken token)
+    private string Build(string target, ref string[] args, CancellationToken token)
     {
         string project = Prepare(target);
         int skip = Array.IndexOf(args, "--no-build");
@@ -177,6 +179,54 @@ internal sealed class GameProject
         string dll = Path.Combine(Path.GetDirectoryName(project)!, "bin", "Release", "net10.0",
             Path.GetFileNameWithoutExtension(project) + ".dll");
         if (!File.Exists(dll)) throw new ArgumentException($"Build the {target} host before using --no-build.");
+        return dll;
+    }
+
+    /// <summary>
+    /// Play with hot reload. The host streams one JSON line per reload outcome, then its usual receipt.
+    /// Edits to Art/ and Assets/ are prepared here while this command holds the project lease.
+    /// </summary>
+    private int Watch(string[] args, TextWriter output, TextWriter error, CancellationToken token)
+    {
+        int captures = Array.IndexOf(args, "--reload-captures");
+        if (captures >= 0 && captures + 1 < args.Length)
+            args[captures + 1] = Path.GetFullPath(args[captures + 1]);
+        string dll = Build("desktop", ref args, token);
+        var watch = new AssetWatch(_path);
+        var start = new System.Diagnostics.ProcessStartInfo("dotnet")
+        {
+            RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false
+        };
+        foreach (var argument in (string[])[dll, .. args, "--reload", watch.SignalPath]) start.ArgumentList.Add(argument);
+        start.Environment["DOTNET_NOLOGO"] = "1";
+        using var host = new System.Diagnostics.Process { StartInfo = start };
+        var gate = new object();
+        host.OutputDataReceived += (_, line) => { if (line.Data != null) lock (gate) { output.WriteLine(line.Data); output.Flush(); } };
+        host.ErrorDataReceived += (_, line) => { if (line.Data != null) lock (gate) { error.WriteLine(line.Data); error.Flush(); } };
+        try { host.Start(); }
+        catch (System.ComponentModel.Win32Exception ex) { throw new IOException($"Could not start dotnet. {ex.Message}", ex); }
+        host.BeginOutputReadLine();
+        host.BeginErrorReadLine();
+        try
+        {
+            watch.Run(host, token);
+        }
+        finally
+        {
+            if (!host.HasExited)
+            {
+                try { host.Kill(entireProcessTree: true); }
+                catch (InvalidOperationException) when (host.HasExited) { }
+            }
+            host.WaitForExit();
+        }
+        token.ThrowIfCancellationRequested();
+        return host.ExitCode is 0 or 1 ? host.ExitCode : 2;
+    }
+
+    private int Invoke(string target, string[] args, TextWriter output, TextWriter error, CancellationToken token)
+    {
+        string dll = Build(target, ref args, token);
         // Only interrupt hosts with no side effects or request-local staging.
         var result = Hosts.Launch([dll, .. args], token: target == "headless" || args[0] == "benchmark" ? token : default);
         if (result.Output.Length > 0) output.Write(result.Output);
