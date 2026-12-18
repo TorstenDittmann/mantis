@@ -69,9 +69,9 @@ public sealed class RenderGraphTests
         Reject(new RenderNode(Stage.Opaque, Resource.Geometry, Resource.Atlas));
         Reject(new RenderNode((Stage)0, External, Resource.OpaqueColor));
         Reject(new RenderNode((Stage)99, External, Resource.OpaqueColor));
-        Reject(new RenderNode(Stage.Opaque, (Resource)4096, Resource.OpaqueColor));
-        Reject(new RenderNode(Stage.Opaque, External, (Resource)4096));
-        Reject(new RenderNode((Stage)9, External, Resource.OpaqueColor));
+        Reject(new RenderNode(Stage.Opaque, (Resource)8192, Resource.OpaqueColor));
+        Reject(new RenderNode(Stage.Opaque, External, (Resource)8192));
+        Reject(new RenderNode((Stage)10, External, Resource.OpaqueColor));
     }
 
     private static Batch MakeBatch(RenderPass passes) =>
@@ -213,7 +213,7 @@ public sealed class RenderGraphTests
                 foreach (var scene in scenes)
                 {
                     var plan = RenderGraph.ForScene(scene);
-                    sum += plan.PackedStages + plan.Stages.Length + plan.Nodes.Length + (plan.Has(Stage.Hud) ? 1 : 0);
+                    sum += (int)plan.PackedStages + plan.Stages.Length + plan.Nodes.Length + (plan.Has(Stage.Hud) ? 1 : 0);
                 }
             return sum;
         }

@@ -1,6 +1,7 @@
 import { litVertex, litFragment, shadowVertex, shadowFragment,
     mappedVertex, mappedFragment, cutoutVertex, cutoutFragment, customVertex, customFragment, mappedCustomFragment,
-    fogVertex, fogFragment, postFragment, screenFragment } from './lighting.js';
+    fogVertex, fogFragment, postFragment, screenFragment,
+    motionVertex, motionFragment, mappedMotionVertex, mappedMotionFragment, temporalFragment } from './lighting.js';
 
 const vertex = `#version 300 es
 layout(location = 0) in vec3 position;
@@ -347,7 +348,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
 
     // Threshold the resolved world into level zero, halve it down the chain, then blend each
     // level into the next larger one. Returns the half-resolution result.
-    function drawBloom(parameters, exposure) {
+    function drawBloom(parameters, exposure, source = world) {
         if (!bloomTargets || exposure <= 0) return null;
         if (!bloomProgram) {
             bloomProgram = pipeline(postVertex, bloomFragment);
@@ -378,7 +379,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             stats.drawCalls++;
             meter?.draw(1);
         }
-        step(0, world, null, down[0]);
+        step(0, source, null, down[0]);
         for (let i = 1; i < down.length; i++) step(1, down[i - 1], null, down[i]);
         let smaller = down[down.length - 1];
         for (let i = down.length - 2; i >= 0; i--) {
@@ -392,6 +393,214 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         gl.bindTexture(gl.TEXTURE_2D, smaller.map);
         gl.activeTexture(gl.TEXTURE0);
         return smaller;
+    }
+
+    // Temporal anti-aliasing keeps motion vectors with their own depth and two history images in the
+    // world format. Units 13, 15 and 12 hold the history and this frame's and the previous frame's
+    // motion while the resolve runs. Motion targets swap each frame.
+    const HISTORY_UNIT = 13, MOTION_UNIT = 15, PREVIOUS_MOTION_UNIT = 12;
+    let temporal = null, motionProgram, mappedMotionProgram, temporalProgram, temporalSampler;
+    function releaseTemporal() {
+        if (!temporal) return;
+        for (const m of temporal.motions) {
+            gl.deleteFramebuffer(m.framebuffer);
+            gl.deleteTexture(m.map);
+        }
+        gl.deleteRenderbuffer(temporal.depth);
+        for (const h of temporal.history) {
+            gl.deleteFramebuffer(h.framebuffer);
+            gl.deleteTexture(h.map);
+        }
+        temporal = null;
+    }
+
+    // Returns false when the browser cannot render motion vectors to a half-float target.
+    function prepareTemporal(active, width, height, colorFormat) {
+        if (!active) {
+            releaseTemporal();
+            return false;
+        }
+        if (temporal && temporal.width === width && temporal.height === height && temporal.colorFormat === colorFormat)
+            return true;
+        releaseTemporal();
+        halfFloatColor ??= !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+        if (!halfFloatColor) return false;
+        const target = { width, height, colorFormat, history: [], motions: [], index: 0, fresh: true,
+            bytes: width * height * (2 * 8 + 4 + 2 * (colorFormat === gl.RGBA16F ? 8 : 4)) };
+        gl.activeTexture(gl.TEXTURE0 + MOTION_UNIT);
+        try {
+            target.depth = gl.createRenderbuffer();
+            gl.bindRenderbuffer(gl.RENDERBUFFER, target.depth);
+            gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, width, height);
+            for (let i = 0; i < 2; i++) {
+                const motion = { framebuffer: framebuffer(), map: texture() };
+                target.motions.push(motion);
+                gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, width, height);
+                gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, motion.map, 0);
+                gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, target.depth);
+                checkFramebuffer();
+            }
+            for (let i = 0; i < 2; i++) {
+                const history = { framebuffer: framebuffer(), map: texture(gl.LINEAR) };
+                target.history.push(history);
+                gl.texStorage2D(gl.TEXTURE_2D, 1, colorFormat, width, height);
+                gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, history.map, 0);
+                checkFramebuffer();
+            }
+            temporal = target;
+            return true;
+        } catch (error) {
+            if (gl.isContextLost()) throw error;
+            temporal = target;
+            releaseTemporal();
+            return false;
+        } finally {
+            gl.bindTexture(gl.TEXTURE_2D, null);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        }
+    }
+
+    function motionPipeline(vs, fs) {
+        const program = pipeline(vs, fs);
+        for (const name of ['previousViewProjection', 'jitterTime'])
+            program[name] = gl.getUniformLocation(program.program, name);
+        gl.uniform1i(gl.getUniformLocation(program.program, 'baseMap'), 5);
+        return program;
+    }
+
+    // Opaque surfaces of the main camera with their previous positions. The temporal block holds this
+    // frame's and the previous unjittered camera, the jitter, both times, the feedback and a reset flag.
+    // previousIds holds, per packed draw, an instance slot that held the previous transforms, or -1.
+    function drawMotion(draws, count, materials, maps, block, previousIds) {
+        motionProgram ??= motionPipeline(motionVertex, motionFragment);
+        mappedMotionProgram ??= motionPipeline(mappedMotionVertex, mappedMotionFragment);
+        const data = runtime.localHeapViewF32(), ids = runtime.localHeapViewI32();
+        const t = block >>> 2, start = draws >>> 2;
+        // Keep the previous frame's vectors for the resolve.
+        temporal.motions.reverse();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, temporal.motions[0].framebuffer);
+        gl.viewport(0, 0, temporal.width, temporal.height);
+        gl.clearColor(0, 0, 1, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.disable(gl.BLEND);
+        // A scratch vertex array per pass, so cached draw state never holds a previous buffer.
+        const vao = gl.createVertexArray();
+        gl.bindVertexArray(vao);
+        for (let i = 0; i < 15; i++) gl.enableVertexAttribArray(i);
+        for (const j of [4, 5, 6, 7, 8, 10, 11, 12, 13]) gl.vertexAttribDivisor(j, 1);
+        const ready = new Set();
+        let shader = null;
+        try {
+            for (let i = start; i < start + count; i += 5) {
+                const surface = ids[i + 3], drawIndex = (i - start) / 5;
+                if (!(ids[i + 4] & COLOR) || surface === 5) continue;
+                const textured = surface === 9 || surface === 11;
+                const variant = textured ? mappedMotionProgram : motionProgram;
+                if (shader !== variant) {
+                    shader = variant;
+                    gl.useProgram(shader.program);
+                    if (!ready.has(shader)) {
+                        ready.add(shader);
+                        gl.uniformMatrix4fv(shader.viewProjection, false, data, t, 16);
+                        gl.uniformMatrix4fv(shader.previousViewProjection, false, data, t + 16, 16);
+                        gl.uniform4fv(shader.jitterTime, data, t + 32, 4);
+                    }
+                }
+                gl.uniform4f(shader.material, textured ? 9 : surface, textured ? 1 : 0, 0, 0);
+                if (textured) {
+                    const p = (materials >>> 2) + drawIndex * 20, binding = (maps >>> 2) + drawIndex * 11;
+                    gl.uniform4fv(shader.pbrBase, data, p, 4);
+                    gl.uniform4fv(shader.pbrRegion, data, p + 12, 4);
+                    bindMaps(ids, binding + 1, true);
+                    gl.bindBuffer(gl.ARRAY_BUFFER, uv1[ids[binding]].buffer);
+                    gl.enableVertexAttribArray(14);
+                    gl.vertexAttribPointer(14, 2, gl.FLOAT, false, 8, 0);
+                } else gl.disableVertexAttribArray(14);
+                const vertex = vertices[ids[i]], index = indices[ids[i + 1]], group = instances[ids[i + 2]];
+                const replaced = ids[(previousIds >>> 2) + drawIndex];
+                gl.bindBuffer(gl.ARRAY_BUFFER, vertex.buffer);
+                gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 48, 0);
+                gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 48, 12);
+                gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 48, 24);
+                gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 48, 40);
+                gl.bindBuffer(gl.ARRAY_BUFFER, previousBuffer(vertex));
+                gl.vertexAttribPointer(9, 3, gl.FLOAT, false, 48, 0);
+                gl.bindBuffer(gl.ARRAY_BUFFER, group.buffer);
+                for (let j = 0; j < 5; j++) gl.vertexAttribPointer(j + 4, 4, gl.FLOAT, false, 80, j * 16);
+                gl.bindBuffer(gl.ARRAY_BUFFER, replaced >= 0 ? instances[replaced].buffer : previousBuffer(group));
+                for (let j = 0; j < 4; j++) gl.vertexAttribPointer(j + 10, 4, gl.FLOAT, false, 80, j * 16);
+                gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index.buffer);
+                gl.drawElementsInstanced(gl.TRIANGLES, index.count, gl.UNSIGNED_INT, 0, group.count);
+                stats.drawCalls++;
+                meter?.draw(Math.floor(index.count / 3) * group.count);
+            }
+        } finally {
+            gl.bindVertexArray(null);
+            gl.deleteVertexArray(vao);
+            gl.bindBuffer(gl.ARRAY_BUFFER, null);
+            gl.enable(gl.BLEND);
+        }
+    }
+
+    // Blend the resolved world with the reprojected history into the other history image.
+    // Returns the image to grade.
+    function resolveTemporal(source, width, height, exposure, block, reset) {
+        if (!temporalProgram) {
+            temporalProgram = pipeline(postVertex, temporalFragment);
+            gl.uniform1i(gl.getUniformLocation(temporalProgram.program, 'sceneColor'), 2);
+            gl.uniform1i(gl.getUniformLocation(temporalProgram.program, 'historyColor'), HISTORY_UNIT);
+            gl.uniform1i(gl.getUniformLocation(temporalProgram.program, 'motionVectors'), MOTION_UNIT);
+            gl.uniform1i(gl.getUniformLocation(temporalProgram.program, 'previousMotion'), PREVIOUS_MOTION_UNIT);
+            temporalProgram.blend = gl.getUniformLocation(temporalProgram.program, 'temporalBlend');
+            temporalSampler = gl.createSampler();
+            for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+                [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]])
+                gl.samplerParameteri(temporalSampler, name, value);
+        }
+        const previous = temporal.history[temporal.index], next = temporal.history[temporal.index ^ 1];
+        temporal.index ^= 1;
+        const data = runtime.localHeapViewF32(), t = block >>> 2;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, next.framebuffer);
+        gl.viewport(0, 0, width, height);
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, source.map);
+        gl.activeTexture(gl.TEXTURE0 + HISTORY_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, previous.map);
+        gl.bindSampler(HISTORY_UNIT, temporalSampler);
+        gl.activeTexture(gl.TEXTURE0 + MOTION_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, temporal.motions[0].map);
+        gl.activeTexture(gl.TEXTURE0 + PREVIOUS_MOTION_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, temporal.motions[1].map);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.useProgram(temporalProgram.program);
+        gl.uniform4f(temporalProgram.blend, data[t + 36], stats.hdrStatus === 'active' && exposure > 0 ? exposure : 1,
+            reset || temporal.fresh ? 1 : 0, 0);
+        temporal.fresh = false;
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        stats.drawCalls++;
+        meter?.draw(1);
+        // Leave neither image where a later pass could write it.
+        gl.activeTexture(gl.TEXTURE0 + HISTORY_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.bindSampler(HISTORY_UNIT, null);
+        gl.activeTexture(gl.TEXTURE0 + MOTION_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.activeTexture(gl.TEXTURE0 + PREVIOUS_MOTION_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.activeTexture(gl.TEXTURE0);
+        return { map: next.map, framebuffer: next.framebuffer, width, height };
+    }
+
+    // Motion vectors of the last frame as RGBA floats, bottom row first. For tests.
+    function readMotion() {
+        if (!temporal) return null;
+        const pixels = new Float32Array(temporal.width * temporal.height * 4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, temporal.motions[0].framebuffer);
+        gl.readPixels(0, 0, temporal.width, temporal.height, gl.RGBA, gl.FLOAT, pixels);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        return pixels;
     }
 
     // A single-sample copy of the opaque world in its color format, sampled by transmissive materials.
@@ -485,7 +694,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
 
     const vertices = [], indices = [], instances = [];
     const uv1 = [], images = [], samplers = [];
-    const stats = { drawCalls: 0, uploadedBytes: 0, geometryBuffers: 0, geometryBytes: 0,
+    const stats = { readMotion: () => readMotion(), temporalStatus: 'off', temporalBytes: 0, drawCalls: 0, uploadedBytes: 0, geometryBuffers: 0, geometryBytes: 0,
         atlasBytes: 0, environmentBytes: 0, materialBytes: 0, vertexArrays: 0,
         targetCount: 0, localShadowFaces: 0, localShadowsDropped: 0, shadowCascades: 0, software, hdrStatus: 'off', hdrReason: null, worldFormat: 'rgba8',
         renderTextures: 0, viewBytes: 0, atmosphereSteps: 0 };
@@ -735,7 +944,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
 
     // .NET owns the source data. WebGL copies directly from the current wasm
     // heap within each synchronous import, so growing the heap is safe.
-    function upload(target, slot, src, bytes, mode) {
+    function upload(target, slot, src, bytes, mode, previous = false) {
+        if (previous && slot.capacity > 0) keepPrevious(slot);
         gl.bindBuffer(target, slot.buffer);
         if (slot.capacity >= bytes && slot.capacity <= 2 * bytes) {
             gl.bufferSubData(target, 0, runtime.localHeapViewU8(), src >>> 0, bytes);
@@ -747,12 +957,36 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         stats.uploadedBytes += bytes;
     }
 
+    // With temporal anti-aliasing, copy a vertex or instance buffer aside before an update replaces it.
+    // The motion pass of the next submission reads the copy as the previous positions.
+    let submissions = 0;
+    function keepPrevious(slot) {
+        if (!slot.previous) {
+            slot.previous = gl.createBuffer();
+            slot.previousCapacity = 0;
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, slot.previous);
+        if (slot.previousCapacity !== slot.capacity) {
+            gl.bufferData(gl.ARRAY_BUFFER, slot.capacity, gl.DYNAMIC_COPY);
+            slot.previousCapacity = slot.capacity;
+        }
+        gl.bindBuffer(gl.COPY_READ_BUFFER, slot.buffer);
+        gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.ARRAY_BUFFER, 0, 0, slot.capacity);
+        gl.bindBuffer(gl.COPY_READ_BUFFER, null);
+        slot.previousSubmission = submissions + 1;
+    }
+
+    function previousBuffer(slot) {
+        return slot.previous && slot.previousSubmission === submissions ? slot.previous : slot.buffer;
+    }
+
     function newBuffer() {
         stats.geometryBuffers++;
         return { buffer: gl.createBuffer(), capacity: 0 };
     }
 
     function releaseBuffer(slot) {
+        if (slot.previous) gl.deleteBuffer(slot.previous);
         gl.deleteBuffer(slot.buffer);
         stats.geometryBuffers--;
         stats.geometryBytes -= slot.capacity;
@@ -805,9 +1039,9 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         }
     }
 
-    function setVertices(id, data, bytes, dynamic) {
+    function setVertices(id, data, bytes, dynamic, previous = false) {
         const vertex = vertices[id] ??= { ...newBuffer(), groups: new Set() };
-        upload(gl.ARRAY_BUFFER, vertex, data, bytes, dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
+        upload(gl.ARRAY_BUFFER, vertex, data, bytes, dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW, previous);
     }
 
     function setIndices(id, data, count) {
@@ -818,9 +1052,9 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         index.count = count;
     }
 
-    function setInstances(id, data, count) {
+    function setInstances(id, data, count, previous = false) {
         const group = instances[id] ??= newBuffer();
-        upload(gl.ARRAY_BUFFER, group, data, count * 80, gl.DYNAMIC_DRAW);
+        upload(gl.ARRAY_BUFFER, group, data, count * 80, gl.DYNAMIC_DRAW, previous);
         group.count = count;
     }
 
@@ -1116,7 +1350,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     // A screen slot holds a program ID or -1, Lens.Time, two unused floats and eight vec4 parameters.
     const SCREEN_FLOATS = 36;
     function postProcess(tint, width, height, exposure, lens, source = world, destination = null, bloom = null,
-        screen = 0) {
+        screen = 0, temporalBlock = 0, reset = false) {
         post ??= postProgram(postFragment);
         const data = runtime.localHeapViewF32(), s = screen >>> 2;
         const program = screen && data[s] >= 0 ? screenProgram(data[s]) : post;
@@ -1128,8 +1362,9 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         gl.bindVertexArray(null);
         gl.disable(gl.DEPTH_TEST);
         gl.disable(gl.BLEND);
+        if (temporalBlock && temporal) source = resolveTemporal(source, width, height, exposure, temporalBlock, reset);
         const active = stats.hdrStatus === 'active';
-        const glow = bloom && active ? drawBloom(bloom, exposure) : null;
+        const glow = bloom && active ? drawBloom(bloom, exposure, source) : null;
         if (!glow && bloomTargets) {
             // Never leave a chain texture where a later pass could write it.
             gl.activeTexture(gl.TEXTURE0 + BLOOM_SOURCE);
@@ -1225,23 +1460,29 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         local = 0, tiles = 0, localShadowFaces = 0, maps = 0, surfaces = 0, parameters = 0,
         cascades = 0, cascadeCount = 0, cascadeResolution = 0, localShadowsDropped = 0,
         lens = 0, views = 0, viewCount = 0, viewLights = 0, mainTexels = 0, mainRows = 0, refract = 0, fogBuffer = 0, bloom = 0,
-        screens = 0, weather = 0) {
+        screens = 0, temporalBlock = 0, previousIds = 0, weather = 0) {
         frame++;
+        submissions++;
         fogData = fogBuffer;
         weatherData = weather;
         stats.atmosphereSteps = 0;
         stats.drawCalls = 0;
         stats.localShadowsDropped = localShadowsDropped;
         const width = gl.drawingBufferWidth, height = gl.drawingBufferHeight;
-        let depthPass = false, alpha = false;
-        for (let s = stages; s; s >>>= 4) {
-            depthPass ||= (s & 15) === 6 || (s & 15) === 8;
-            alpha ||= (s & 15) === 3;
-        }
+        // Nine stages need more than 32 bits, so read the packed stages without bitwise operators.
+        const order = [];
+        for (let s = stages; s > 0; s = Math.floor(s / 16)) order.push(s % 16);
+        const depthPass = order.includes(6) || order.includes(8), alpha = order.includes(3);
         targets(lighting, tint, width, height, exposure > 0, localShadowFaces, cascadeCount, cascadeResolution, depthPass,
             !!refract);
         prepareViews(views, viewCount);
         prepareBloom(!!bloom && !!tint && stats.hdrStatus === 'active', width, height);
+        const motion = prepareTemporal(!!temporalBlock && !!world, width, height, world?.colorFormat);
+        if (!motion) temporalBlock = 0;
+        stats.temporalStatus = !order.includes(9) ? 'off' : motion ? 'active' : 'fallback';
+        stats.temporalBytes = temporal ? temporal.bytes : 0;
+        if (temporal) stats.targetCount += 5;
+        const reset = !!temporalBlock && runtime.localHeapViewF32()[(temporalBlock >>> 2) + 37] > .5;
         if (bloomTargets) stats.targetCount += bloomTargets.down.length + bloomTargets.up.length;
         stats.bloomLevels = bloomTargets ? bloomTargets.down.length : 0;
         stats.bloomBytes = bloomTargets ? bloomTargets.bytes : 0;
@@ -1254,8 +1495,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             stats.atmosphereSteps = data[f + FOG_STEPS];
         }
         meter?.recordFrame(stats, data, matrix, width, height, light, world, localAtlas, sceneDepth, refraction);
-        for (; stages; stages >>>= 4) {
-            switch (stages & 15) {
+        for (const stage of order) {
+            switch (stage) {
                 case 1: // Shadow
                     shadow ??= pipeline(shadowVertex, shadowFragment);
                     meter?.beginPass('shadow', light.size);
@@ -1308,7 +1549,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                     const l = lens >>> 2;
                     const b = bloom >>> 2;
                     postProcess(tint, width, height, exposure, lens ? [data[l], data[l + 1], data[l + 2], 0] : [1, 0, 0, 0],
-                        world, null, bloom ? data.slice(b, b + 4) : null, screens);
+                        world, null, bloom ? data.slice(b, b + 4) : null, screens, temporalBlock, reset);
                     break;
                 }
                 case 5: // HUD with a fresh depth buffer
@@ -1335,6 +1576,10 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                     meter?.beginPass('atmosphere');
                     atmosphere(width, height, local, cascades);
                     break;
+                case 9: // Motion vectors for temporal anti-aliasing. The post stage blends the history.
+                    meter?.beginPass('motion');
+                    if (temporalBlock) drawMotion(draws, count, materials, maps, temporalBlock, previousIds);
+                    break;
                 default:
                     throw new Error('Unknown render stage.');
             }
@@ -1346,6 +1591,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         setUv1, setMaterialTexture, setMaterialSampler, addMips, retireMaps, setSurfaceShader, retireSurfaceShader,
         setScreenShader, retireScreenShader,
         canvasWidth: () => gl.drawingBufferWidth, canvasHeight: () => gl.drawingBufferHeight,
+        // The last world target; a reset frame is unjittered, so the first frame needs no answer.
+        worldMultisampled: () => (world ? world.samples : screenSamples) > 1,
         textureFormats, setPreparedTexture,
         setRenderTexture, retireRenderTextures,
         beginSubmission: () => meter?.beginSubmission(stats.uploadedBytes)
@@ -1436,6 +1683,7 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
         data.hdrReason = stats.hdrReason;
         data.worldFormat = stats.worldFormat;
         data.bloomLevels = stats.bloomLevels ?? 0;
+        data.temporalStatus = stats.temporalStatus ?? 'off';
         // Estimate D24 as a 4-byte storage slot like RGBA8. Exclude the default
         // framebuffer. MSAA uses a separate single-sample color resolve texture.
         let targetBytes = light ? 4 * light.width * light.height : 0;
@@ -1443,6 +1691,7 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
         if (sceneDepth) targetBytes += 4 * sceneDepth.width * sceneDepth.height;
         if (refraction) targetBytes += (refraction.colorFormat === gl.RGBA16F ? 8 : 4) * refraction.width * refraction.height;
         targetBytes += stats.bloomBytes ?? 0;
+        targetBytes += stats.temporalBytes ?? 0;
         if (world) {
             const colorBytes = stats.worldFormat === 'rgba16f' ? 8 : 4;
             targetBytes += width * height * ((colorBytes + 4) * world.samples + (world.multisample ? colorBytes : 0));

@@ -58,6 +58,23 @@ internal sealed partial class WebRenderer
     private Atlas? _texture;
     private EnvironmentMap? _environment;
     private static bool _profiling;
+    // Temporal anti-aliasing: this frame's and the previous unjittered camera, the jitter in normalized
+    // device coordinates, this frame's and the previous seconds, feedback and a reset flag. Matches
+    // drawMotion and resolveTemporal in webgl.js.
+    private const int TemporalFloats = 40;
+    private readonly TemporalHistory _temporal = new();
+    private readonly float[] _temporalData = new float[TemporalFloats];
+    // Per packed draw, the instance slot that held the previous transforms when the game replaced the array, or -1.
+    private int[] _previousInstances = [];
+
+    /// <summary>History resets of temporal anti-aliasing since the renderer started, and the latest reason.</summary>
+    public int TemporalResets => _temporal.Resets;
+    public string? TemporalResetReason => _temporal.LastReason;
+    /// <summary>Frames blended since the last reset in the last drawn frame.</summary>
+    public int TemporalFrame => _temporal.Frame;
+
+    /// <summary>Start a new temporal history on the next frame, for example after a replay seek.</summary>
+    public void ResetHistory() => _temporal.Invalidate();
 
     // Both web hosts build the scene before entering Render. Mark the boundary
     // on the same performance clock as the simulation and WebGL passes.
@@ -74,13 +91,42 @@ internal sealed partial class WebRenderer
     [JSImport("canvasHeight", "renderer")]
     private static partial int CanvasHeight();
 
+    [JSImport("worldMultisampled", "renderer")]
+    private static partial bool WorldMultisampled();
+
     [JSImport("beginSubmission", "renderer")]
     private static partial void BeginSubmission();
 
-    public unsafe void Render(Scene scene)
+    public void Render(Scene scene)
     {
         if (_profiling) BeginSubmission();
         var plan = RenderGraph.ForScene(scene);
+        if (!plan.Has(FrameStage.Motion))
+        {
+            _temporal.Stop();
+            Render(scene, plan, false);
+            return;
+        }
+        // Every pass sees the jittered camera, including the CPU cascade fit and light clusters.
+        var camera = scene.ViewProjection;
+        scene.ViewProjection = _temporal.Begin(scene, OutputWidth, OutputHeight, scene.HdrExposure.HasValue ? 1 : 0,
+            // Multisampling already smooths edges; a smaller jitter keeps the resolve sharp.
+            WorldMultisampled() ? .5f : 1);
+        bool submitted = false;
+        try
+        {
+            Render(scene, plan, true);
+            submitted = true;
+        }
+        finally
+        {
+            scene.ViewProjection = camera;
+            _temporal.End(submitted);
+        }
+    }
+
+    private unsafe void Render(Scene scene, RenderPlan plan, bool temporal)
+    {
         bool refraction = plan.Produces(FrameResource.RefractionColor);
         _localLights.Update(scene, refraction);
         _cascades.Update(scene);
@@ -117,6 +163,10 @@ internal sealed partial class WebRenderer
         // Reserve all survivors before recycling slots. A new batch early in the draw
         // order must never overwrite data still needed by a later draw.
         foreach (var view in scene.Views) _feeds.Keep(view.Target);
+        // An instance array the game replaced stays resident for one more frame as the previous transforms.
+        if (temporal)
+            foreach (var old in _temporal.ReplacedInstances)
+                if (old != null) _instances.Keep(old);
         foreach (var batch in scene.Batches)
         {
             var (mesh, instances) = batch;
@@ -149,21 +199,28 @@ internal sealed partial class WebRenderer
                 RetireRenderTextures((int)ids, feeds.Length);
         }
         PackViews(scene);
+        if (temporal && _previousInstances.Length < scene.Batches.Count) _previousInstances = new int[scene.Batches.Count];
 
-        foreach (var batch in scene.Batches)
+        for (int batchIndex = 0; batchIndex < scene.Batches.Count; batchIndex++)
         {
+            var batch = scene.Batches[batchIndex];
             var (mesh, instances) = batch;
             if (instances.Length == 0 || mesh.Indices.Length == 0)
                 continue;
+            if (temporal)
+                _previousInstances[count / DrawStride] = _temporal.ReplacedInstances[batchIndex] is { } old
+                    && _instances.Resident(old, out int oldId) ? oldId : -1;
 
             // Poses can share one index buffer while independently changing their vertices.
-            if (_vertices.NeedsUpload(mesh.Vertices, out int vertexId) ||
-                _vertexRevisions[vertexId] != mesh.VertexRevision)
+            bool freshVertices = _vertices.NeedsUpload(mesh.Vertices, out int vertexId);
+            if (freshVertices || _vertexRevisions[vertexId] != mesh.VertexRevision)
             {
                 if (vertexId == _vertexRevisions.Count) _vertexRevisions.Add(mesh.VertexRevision);
                 else _vertexRevisions[vertexId] = mesh.VertexRevision;
+                // An update in place keeps the old positions for the motion pass.
                 fixed (Vertex* vertices = mesh.Vertices)
-                    SetVertices(vertexId, (int)vertices, mesh.Vertices.Length * sizeof(Vertex), mesh.VertexRevision != 0);
+                    SetVertices(vertexId, (int)vertices, mesh.Vertices.Length * sizeof(Vertex), mesh.VertexRevision != 0,
+                        temporal && !freshVertices);
             }
             if (_indices.NeedsUpload(mesh.Indices, out int indexId))
             {
@@ -172,12 +229,13 @@ internal sealed partial class WebRenderer
             }
 
             ulong revision = batch.InstanceRevision;
-            if (_instances.NeedsUpload(instances, out int instanceId) || _instanceRevisions[instanceId] != revision)
+            bool freshInstances = _instances.NeedsUpload(instances, out int instanceId);
+            if (freshInstances || _instanceRevisions[instanceId] != revision)
             {
                 if (instanceId == _instanceRevisions.Count) _instanceRevisions.Add(revision);
                 else _instanceRevisions[instanceId] = revision;
                 fixed (Instance* data = instances)
-                    SetInstances(instanceId, (int)data, instances.Length);
+                    SetInstances(instanceId, (int)data, instances.Length, temporal && !freshInstances);
             }
             int surface = (int)mesh.Surface;
             if (mesh.Material is { } material)
@@ -283,6 +341,20 @@ internal sealed partial class WebRenderer
                 RetireMaps((int)coordinates, uv.Length, (int)pixels, images.Length, (int)filters, samplers.Length);
         }
 
+        if (temporal)
+        {
+            var data = _temporalData.AsSpan();
+            var current = _temporal.Current;
+            var previous = _temporal.Previous;
+            MemoryMarshal.Write(MemoryMarshal.AsBytes(data[..16]), in current);
+            MemoryMarshal.Write(MemoryMarshal.AsBytes(data[16..32]), in previous);
+            data[32] = _temporal.JitterNdc.X;
+            data[33] = _temporal.JitterNdc.Y;
+            data[34] = _temporal.CurrentTime;
+            data[35] = _temporal.PreviousTime;
+            data[36] = scene.Temporal.GetValueOrDefault().Feedback;
+            data[37] = _temporal.Reset ? 1 : 0;
+        }
         var vp = scene.ViewProjection;
         var clear = scene.ClearColor;
         var lighting = scene.Lighting.GetValueOrDefault();
@@ -308,6 +380,8 @@ internal sealed partial class WebRenderer
         fixed (float* atmosphere = _atmosphere.Data)
         fixed (float* weather = _weather.Data)
         fixed (float* screenData = _screens)
+        fixed (float* temporalData = _temporalData)
+        fixed (int* previousInstances = _previousInstances)
             Submit((int)&vp, (int)&clear, (int)draws, count, scene.Lighting.HasValue ? (int)&lighting : 0,
                 plan.PackedStages, plan.Has(FrameStage.PostProcess) ? (int)&tint : 0, (int)pbr, exposure,
                 scene.LocalLights.Length == 0 && environment is null && !refraction ? 0 : (int)local,
@@ -316,7 +390,8 @@ internal sealed partial class WebRenderer
                 _cascades.Count == 0 && !refraction ? 0 : (int)cascades, _cascades.Count, _cascades.Resolution,
                 _localLights.ShadowsDropped, (int)&lens, (int)views, scene.Views.Count, (int)viewLights, (int)mainTexels,
                 _localLights.TextureRows, refraction ? 1 : 0, _atmosphere.Active ? (int)atmosphere : 0, scene.Bloom.HasValue ? (int)&bloom : 0,
-                screens ? (int)screenData : 0, _weather.Active ? (int)weather : 0);
+                screens ? (int)screenData : 0, temporal ? (int)temporalData : 0, (int)previousInstances,
+                _weather.Active ? (int)weather : 0);
 
         _feeds.EndFrame();
         _vertices.EndFrame();
@@ -491,6 +566,9 @@ internal sealed partial class WebRenderer
         public ReadOnlySpan<int> Retired => _free >= _available.Count
             ? [] : CollectionsMarshal.AsSpan(_available)[_free..];
 
+        /// <summary>The slot of data kept for this frame, without claiming a new one.</summary>
+        public bool Resident(T data, out int id) => _current.TryGetValue(data, out id);
+
         public bool NeedsUpload(T data, out int id)
         {
             if (_current.TryGetValue(data, out id))
@@ -526,13 +604,13 @@ internal sealed partial class WebRenderer
     private static partial void SetEnvironment(int pixels, int width, int height);
 
     [JSImport("setVertices", "renderer")]
-    private static partial void SetVertices(int id, int data, int bytes, bool dynamicVertices);
+    private static partial void SetVertices(int id, int data, int bytes, bool dynamicVertices, bool keepPrevious);
 
     [JSImport("setIndices", "renderer")]
     private static partial void SetIndices(int id, int data, int count);
 
     [JSImport("setInstances", "renderer")]
-    private static partial void SetInstances(int id, int data, int count);
+    private static partial void SetInstances(int id, int data, int count, bool keepPrevious);
 
     [JSImport("setUv1", "renderer")]
     private static partial void SetUv1(int id, int data, int bytes);
@@ -579,8 +657,8 @@ internal sealed partial class WebRenderer
 
     [JSImport("submit", "renderer")]
     private static partial void Submit(int viewProjection, int clear, int draws, int count,
-        int lighting, int stages, int tint, int materials, float exposure, int local, int tiles, int localShadowFaces,
+        int lighting, [JSMarshalAs<JSType.Number>] long stages, int tint, int materials, float exposure, int local, int tiles, int localShadowFaces,
         int mapBindings, int surfaces, int surfaceParameters, int cascades, int cascadeCount, int cascadeResolution,
         int localShadowsDropped, int lens, int views, int viewCount, int viewLights, int mainTexels, int mainRows,
-        int refraction, int atmosphere, int bloom, int screens, int weather);
+        int refraction, int atmosphere, int bloom, int screens, int temporal, int previousInstances, int weather);
 }

@@ -1549,9 +1549,289 @@ void main() {
     pixel = vec4(max(display + (offset - .5) / 255. * coverage, 0.), transmittance);
 }
 `;
+export const motionVertex = `#version 300 es
+#define WEB
+// Motion of opaque surfaces since the previous frame. The rasterized position uses this frame's
+// jittered camera, so coverage and depth match the color pass. The motion itself compares the
+// unjittered cameras. MAPPED adds the base color inputs that alpha-masked cutouts need.
+#ifdef WEB
+precision highp float;
+#define VARY(n)
+uniform mat4 viewProjection;
+uniform mat4 previousViewProjection;
+uniform vec4 jitterTime;
+uniform vec4 material;
+uniform vec4 pbrBase;
+uniform vec4 pbrRegion;
+#else
+#define VARY(n) layout(location=n)
+layout(set=1, binding=0, std140) uniform Motion {
+    // This frame's camera without jitter, and the previous frame's.
+    mat4 viewProjection;
+    mat4 previousViewProjection;
+    // Jitter in normalized device coordinates, then this frame's and the previous frame's seconds.
+    vec4 jitterTime;
+    // Surface selector, then 1 when the mesh carries surface maps.
+    vec4 material;
+    vec4 pbrBase;
+    vec4 pbrRegion;
+};
+#endif
+layout(location=0) in vec3 position;
+layout(location=1) in vec3 normal;
+layout(location=2) in vec4 color;
+layout(location=3) in vec2 uv;
+layout(location=4) in mat4 model;
+layout(location=8) in vec4 tint;
+layout(location=9) in vec3 previousPosition;
+layout(location=10) in mat4 previousModel;
+#ifdef MAPPED
+layout(location=14) in vec2 uv1;
+VARY(0) out vec4 albedo;
+VARY(1) out vec4 coord;
+VARY(2) flat out vec4 baseFactor;
+VARY(3) flat out vec4 mapRegion;
+#endif
+VARY(4) out vec4 currentClip;
+VARY(5) out vec4 previousClip;
+
+// Foliage moves in the vertex stage of the color pass. Repeat it at both times.
+vec3 sway(vec3 p, float time) {
+    float wave = sin(time * 1.85 + dot(p.xz, vec2(.83,.47)) + p.y*.61);
+    p.xz += vec2(.085,.046) * wave * clamp(p.y*.18+.16, 0., 1.);
+    return p;
+}
+
+void main() {
+    vec3 p = (model * vec4(position, 1.)).xyz;
+    vec3 q = (previousModel * vec4(previousPosition, 1.)).xyz;
+    if (material.x == 1.) {
+        p = sway(p, jitterTime.z);
+        q = sway(q, jitterTime.w);
+    }
+    currentClip = viewProjection * vec4(p, 1.);
+    previousClip = previousViewProjection * vec4(q, 1.);
+    // The sky sits on the far plane, like in the color pass.
+    if (material.x == 7.) {
+        currentClip.z = currentClip.w;
+        previousClip.z = previousClip.w;
+    }
+    gl_Position = currentClip;
+    gl_Position.xy += jitterTime.xy * currentClip.w;
+#ifdef MAPPED
+    bool shaded = (int(pbrRegion.w) & 32) != 0;
+    albedo = shaded ? color : color * tint;
+    coord = vec4(uv, uv1);
+    baseFactor = pbrBase;
+    mapRegion = pbrRegion;
+    if (determinant(mat3(model)) < 0.) mapRegion.w += 8.;
+#endif
+#ifdef WEB
+    gl_Position.z = 2. * gl_Position.z - gl_Position.w;
+#endif
+}
+`;
+export const motionFragment = `#version 300 es
+#define WEB
+// Write the motion of this pixel in normalized device coordinates since the previous frame,
+// the window depth of the surface, and one to mark covered pixels. Uncovered pixels keep zero.
+// Masked cutouts discard the same pixels as the color pass, so a leaf's holes keep the motion
+// of what lies behind them.
+#ifdef WEB
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+#define VARY(n)
+#define SAMPLER(n)
+#else
+#define VARY(n) layout(location=n)
+#define SAMPLER(n) layout(set=2, binding=n)
+#endif
+#ifdef MAPPED
+SAMPLER(0) uniform sampler2D baseMap;
+VARY(0) in vec4 albedo;
+VARY(1) in vec4 coord;
+VARY(2) flat in vec4 baseFactor;
+VARY(3) flat in vec4 mapRegion;
+#endif
+VARY(4) in vec4 currentClip;
+VARY(5) in vec4 previousClip;
+layout(location=0) out vec4 motion;
+
+void main() {
+#ifdef MAPPED
+    // Match mappedBase in lit.frag: base map presence, UV channel, culling and the mask cutoff.
+    int flags = int(mapRegion.w), mode = flags & 3;
+    bool back = gl_FrontFacing == ((flags & 8) != 0);
+    if ((flags & 4) == 0 && back) discard;
+    if (mode == 1) {
+        float alpha = baseFactor.a * albedo.a;
+        if ((int(mapRegion.x) & 1) != 0)
+            alpha *= texture(baseMap, (int(mapRegion.y) & 1) != 0 ? coord.zw : coord.xy).a;
+        if (alpha < mapRegion.z) discard;
+    }
+#endif
+    vec2 current = currentClip.xy / currentClip.w;
+    vec2 previous = previousClip.xy / max(previousClip.w, 1e-6);
+    // A point that was behind the previous camera has no history. Half marks it for rejection.
+    motion = previousClip.w > 1e-6 ? vec4(current - previous, gl_FragCoord.z, 1.) : vec4(0., 0., gl_FragCoord.z, .5);
+}
+`;
+export const temporalFragment = `#version 300 es
+#define WEB
+// Temporal anti-aliasing resolve. Blend this frame's jittered world with the history reprojected
+// along the motion vectors. The history is clipped to the 3x3 neighborhood of the new frame, so
+// moving objects leave no trail and newly revealed surfaces take the new color. Bright pixels
+// are weighted down before blending, so highlights do not flicker. WebGL builds this program from
+// the same source with the post vertex stage of webgl.js.
+#ifdef WEB
+precision highp float;
+precision highp int;
+uniform highp sampler2D sceneColor;
+uniform highp sampler2D historyColor;
+uniform highp sampler2D motionVectors;
+uniform highp sampler2D previousMotion;
+// Feedback, exposure for the brightness weight, 1 on a history reset, unused.
+uniform vec4 temporalBlend;
+#define blend temporalBlend
+// WebGL textures start at the bottom row, like normalized device coordinates.
+const float rowDirection = .5;
+#else
+layout(set = 2, binding = 0) uniform sampler2D sceneColor;
+layout(set = 2, binding = 1) uniform sampler2D historyColor;
+layout(set = 2, binding = 2) uniform sampler2D motionVectors;
+// The previous frame's motion vectors, to recognize history that belonged to another surface.
+layout(set = 2, binding = 3) uniform sampler2D previousMotion;
+layout(location = 0) flat in vec4 blend;
+layout(location = 1) in vec2 texCoord;
+// SDL textures start at the top row. Positive Y in normalized device coordinates points up.
+const float rowDirection = -.5;
+#endif
+layout(location = 0) out vec4 pixel;
+// Share of the clipped history in a pixel that does not move.
+#define STILL_CLIP .5
+
+float luma(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
+// Compress bright values before comparing and blending. Invert with fromWeighted.
+vec3 toWeighted(vec3 c) { return c / (1. + luma(c) * blend.y); }
+vec3 fromWeighted(vec3 c) { return c / max(1. - luma(c) * blend.y, 1e-4); }
+vec3 toYCoCg(vec3 c) {
+    return vec3(dot(c, vec3(.25, .5, .25)), dot(c, vec3(.5, 0., -.5)), dot(c, vec3(-.25, .5, -.25)));
+}
+vec3 fromYCoCg(vec3 c) { return vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
+
+vec3 neighbor(ivec2 p, ivec2 size) {
+    return toYCoCg(toWeighted(max(texelFetch(sceneColor, clamp(p, ivec2(0), size - 1), 0).rgb, vec3(0.))));
+}
+
+// Catmull-Rom history from five bilinear taps. Sharper than a single bilinear sample.
+vec3 history(vec2 uv, vec2 size) {
+    vec2 position = uv * size;
+    vec2 center = floor(position - .5) + .5;
+    vec2 f = position - center;
+    vec2 w0 = f * (-.5 + f * (1. - .5 * f));
+    vec2 w1 = 1. + f * f * (-2.5 + 1.5 * f);
+    vec2 w2 = f * (.5 + f * (2. - 1.5 * f));
+    vec2 w3 = f * f * (-.5 + .5 * f);
+    vec2 w12 = w1 + w2;
+    vec2 t0 = (center - 1.) / size, t3 = (center + 2.) / size;
+    vec2 t12 = (center + w2 / w12) / size;
+    vec3 sum = texture(historyColor, vec2(t12.x, t0.y)).rgb * (w12.x * w0.y)
+             + texture(historyColor, vec2(t0.x, t12.y)).rgb * (w0.x * w12.y)
+             + texture(historyColor, t12).rgb * (w12.x * w12.y)
+             + texture(historyColor, vec2(t3.x, t12.y)).rgb * (w3.x * w12.y)
+             + texture(historyColor, vec2(t12.x, t3.y)).rgb * (w12.x * w3.y);
+    float weight = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
+    return max(sum / weight, vec3(0.));
+}
+
+// Move the history toward the neighborhood mean until it lies inside the box.
+vec3 clipToBox(vec3 value, vec3 low, vec3 high) {
+    vec3 center = .5 * (high + low), extent = .5 * (high - low) + 1e-5;
+    vec3 offset = value - center;
+    vec3 units = abs(offset / extent);
+    float largest = max(units.x, max(units.y, units.z));
+    return largest > 1. ? center + offset / largest : value;
+}
+
+void main() {
+    ivec2 size = textureSize(sceneColor, 0);
+    ivec2 p = ivec2(gl_FragCoord.xy);
+    vec4 current = texelFetch(sceneColor, p, 0);
+    // A reset frame shows the new frame alone, exactly as it would look without TAA.
+    if (blend.z > .5) {
+        pixel = current;
+        return;
+    }
+    vec3 m1 = vec3(0.), m2 = vec3(0.), low = vec3(1e9), high = vec3(-1e9);
+    vec2 pixels = vec2(size) * .5;
+    // The fastest motion around the pixel, counting a coverage change as motion.
+    float moving = 0.;
+    float nearest = 2.;
+    ivec2 closest = p;
+    for (int y = -1; y <= 1; y++)
+        for (int x = -1; x <= 1; x++) {
+            ivec2 q = p + ivec2(x, y);
+            vec3 c = neighbor(q, size);
+            m1 += c;
+            m2 += c * c;
+            low = min(low, c);
+            high = max(high, c);
+            // Take the motion of the nearest surface around the pixel, so edges move with the object.
+            vec4 m = texelFetch(motionVectors, clamp(q, ivec2(0), size - 1), 0);
+            moving = max(moving, length(m.xy * pixels) * step(.75, m.w) + float(m.w > 0. && m.w < .75) * 4.);
+            if (m.w > 0. && m.z < nearest) {
+                nearest = m.z;
+                closest = clamp(q, ivec2(0), size - 1);
+            }
+        }
+    vec4 motion = texelFetch(motionVectors, closest, 0);
+    vec2 uv = (vec2(p) + .5) / vec2(size);
+    vec2 previous = uv - motion.xy * vec2(.5, rowDirection) * step(.75, motion.w);
+    vec3 now = toWeighted(max(current.rgb, vec3(0.)));
+    if (motion.w > 0. && motion.w < .75 || any(lessThan(previous, vec2(0.))) || any(greaterThan(previous, vec2(1.)))) {
+        pixel = current;
+        return;
+    }
+    // Clip to the variance box, limited to the actual range of the neighborhood.
+    vec3 mean = m1 / 9., deviation = sqrt(max(m2 / 9. - mean * mean, vec3(0.)));
+    low = max(low, mean - deviation * 1.25);
+    high = min(high, mean + deviation * 1.25);
+    vec3 raw = toYCoCg(toWeighted(history(previous, vec2(size))));
+    vec3 past = clipToBox(raw, low, high);
+    // A pixel in a still neighborhood keeps part of its unclipped history, so features thinner
+    // than a pixel, which only some jitter offsets cover, do not vanish. A quarter pixel of motion
+    // nearby clips fully, in this frame or around the history's place in the previous frame, so
+    // the wall a moving box uncovers takes its own color at once. A surface up to 12 pixels away
+    // that moved at least as far as its distance, in this frame or the previous one, may have
+    // uncovered this pixel recently.
+    ivec2 origin = ivec2(previous * vec2(size));
+    for (int ring = 0; ring < 3; ring++) {
+        float radius = 3. * float(1 << ring);
+        for (int k = 0; k < 16; k++) {
+            float angle = float(k) * .3926991;
+            ivec2 offset = ivec2(round(vec2(cos(angle), sin(angle)) * radius));
+            vec4 m = texelFetch(motionVectors, clamp(p + offset, ivec2(0), size - 1), 0);
+            vec4 n = texelFetch(previousMotion, clamp(origin + offset, ivec2(0), size - 1), 0);
+            if (m.w > .75 && length(m.xy * pixels) >= radius - 2.) moving = 1.;
+            if (n.w > .75 && length(n.xy * pixels) >= radius - 2.) moving = 1.;
+        }
+    }
+    for (int y = -1; y <= 1; y++)
+        for (int x = -1; x <= 1; x++) {
+            vec4 m = texelFetch(previousMotion, clamp(origin + ivec2(x, y), ivec2(0), size - 1), 0);
+            moving = max(moving, length(m.xy * pixels) * step(.75, m.w) + float(m.w > 0. && m.w < .75) * 4.);
+        }
+    past = mix(raw, past, mix(STILL_CLIP, 1., clamp(moving * 4., 0., 1.)));
+    vec3 result = mix(toYCoCg(now), past, blend.x);
+    pixel = vec4(max(fromWeighted(fromYCoCg(result)), vec3(0.)), current.a);
+}
+`;
 export const shadowVertex = litVertex.replace("#define WEB", "#define WEB\n#define SHADOW");
 export const mappedVertex = litVertex.replace("#define WEB", "#define WEB\n#define MAPPED");
 export const mappedFragment = litFragment.replace("#define WEB", "#define WEB\n#define MAPPED");
+export const mappedMotionVertex = motionVertex.replace("#define WEB", "#define WEB\n#define MAPPED");
+export const mappedMotionFragment = motionFragment.replace("#define WEB", "#define WEB\n#define MAPPED");
 export const cutoutVertex = mappedVertex.replace("#define MAPPED", "#define MAPPED\n#define SHADOW");
 export const cutoutFragment = mappedFragment.replace("#define MAPPED", "#define MAPPED\n#define SHADOW");
 // Prepared surface functions follow this template. See docs/surface-shaders.md.

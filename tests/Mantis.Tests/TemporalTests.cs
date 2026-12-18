@@ -1,0 +1,157 @@
+using System.Numerics;
+using Mantis.Rendering;
+using Xunit;
+
+namespace Mantis.Tests;
+
+public sealed class TemporalTests
+{
+    private static readonly Mesh Cube = new(Geometry.Cube.Vertices, Geometry.Cube.Indices);
+
+    private static Scene Lit() => new() { Lighting = new Lighting(), Temporal = new TemporalAntialiasing() };
+
+    [Fact]
+    public void JitterIsCenteredOnTheResetFrameAndCyclesThroughHaltonOffsets()
+    {
+        Assert.Equal(Vector2.Zero, TemporalAntialiasing.Jitter(0));
+        Assert.Equal(.5f, TemporalAntialiasing.Halton(1, 2));
+        Assert.Equal(1 / 3f, TemporalAntialiasing.Halton(1, 3), 6);
+        Assert.Equal(.25f, TemporalAntialiasing.Halton(2, 2));
+        Assert.Equal(new Vector2(0, 1 / 3f - .5f), TemporalAntialiasing.Jitter(1));
+        var seen = new HashSet<Vector2>();
+        for (int frame = 1; frame <= TemporalAntialiasing.JitterPhases; frame++)
+        {
+            var jitter = TemporalAntialiasing.Jitter(frame);
+            Assert.InRange(jitter.X, -.5f, .5f);
+            Assert.InRange(jitter.Y, -.5f, .5f);
+            Assert.True(seen.Add(jitter));
+            Assert.Equal(jitter, TemporalAntialiasing.Jitter(frame + TemporalAntialiasing.JitterPhases));
+        }
+        var mean = seen.Aggregate(Vector2.Zero, (a, b) => a + b) / seen.Count;
+        Assert.True(mean.Length() < .1f, $"Jitter mean {mean}");
+        Assert.Throws<ArgumentOutOfRangeException>(() => TemporalAntialiasing.Jitter(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TemporalAntialiasing.Halton(1, 1));
+    }
+
+    [Fact]
+    public void JitterMovesEveryDepthByTheSameNumberOfPixels()
+    {
+        var vp = Matrix4x4.CreateLookAt(new(0, 1, 5), Vector3.Zero, Vector3.UnitY)
+            * Matrix4x4.CreatePerspectiveFieldOfView(1, 2, .1f, 100);
+        var jittered = TemporalAntialiasing.Jittered(vp, new(.25f, -.5f), 200, 100);
+        foreach (var point in new[] { Vector3.Zero, new Vector3(1, 2, -30), new Vector3(-3, 0, 3) })
+        {
+            var a = Vector4.Transform(new Vector4(point, 1), vp);
+            var b = Vector4.Transform(new Vector4(point, 1), jittered);
+            var pixels = (new Vector2(b.X, b.Y) / b.W - new Vector2(a.X, a.Y) / a.W) * new Vector2(100, 50);
+            Assert.Equal(.25f, pixels.X, 3);
+            Assert.Equal(-.5f, pixels.Y, 3);
+            Assert.Equal(a.Z / a.W, b.Z / b.W, 5);
+        }
+    }
+
+    [Fact]
+    public void HistoryResetsOnStartCutResizeFormatRequestFailureAndSettings()
+    {
+        var scene = Lit();
+        scene.ViewProjection = Matrix4x4.CreateScale(2);
+        var history = new TemporalHistory();
+        string? Frame(int width = 64, int height = 32, int format = 0, bool submitted = true)
+        {
+            int resets = history.Resets;
+            var vp = history.Begin(scene, width, height, format);
+            Assert.Equal(history.Reset, vp == scene.ViewProjection);
+            Assert.Equal(scene.ViewProjection, history.Current);
+            history.End(submitted);
+            return history.Resets == resets ? null : history.LastReason;
+        }
+
+        Assert.Equal("start", Frame());
+        Assert.Equal(Vector2.Zero, history.Jitter);
+        Assert.Equal(history.Current, history.Previous);
+        Assert.Null(Frame());
+        Assert.Equal(1, history.Frame);
+        Assert.Equal(TemporalAntialiasing.Jitter(1), history.Jitter);
+        Assert.Equal(TemporalAntialiasing.JitterNdc(history.Jitter, 64, 32), history.JitterNdc);
+        var before = scene.ViewProjection;
+        scene.ViewProjection = Matrix4x4.CreateScale(3);
+        history.Begin(scene, 64, 32, 0);
+        Assert.Equal(before, history.Previous);
+        history.End(true);
+        scene.CameraShot = 1;
+        Assert.Equal("cut", Frame());
+        Assert.Equal("resize", Frame(width: 65));
+        Assert.Equal("format", Frame(width: 65, format: 1));
+        history.Invalidate();
+        Assert.Equal("request", Frame(width: 65, format: 1));
+        Assert.Null(Frame(width: 65, format: 1, submitted: false));
+        Assert.Equal("failure", Frame(width: 65, format: 1));
+        history.Stop();
+        Assert.Equal("settings", Frame(width: 65, format: 1));
+        Assert.Equal(7, history.Resets);
+
+        // Half the jitter for a multisampled world.
+        Frame(width: 65, format: 1);
+        history.Begin(scene, 65, 32, 1, .5f);
+        Assert.Equal(TemporalAntialiasing.Jitter(history.Frame) * .5f, history.Jitter);
+        Assert.Throws<InvalidOperationException>(() => history.Begin(scene, 65, 32, 1));
+        history.End(true);
+        Assert.Throws<ArgumentOutOfRangeException>(() => history.Begin(scene, 65, 32, 1, 0));
+    }
+
+    [Fact]
+    public void ReplacedInstanceArraysOfTheSameShapeBecomeThePreviousTransforms()
+    {
+        var scene = Lit();
+        var first = new[] { new Instance(Matrix4x4.Identity, Vector4.One) };
+        scene.Add(Cube, first);
+        var history = new TemporalHistory();
+        history.Begin(scene, 8, 8, 0);
+        Assert.Equal(new Instance[]?[] { null }, history.ReplacedInstances);
+        history.End(true);
+
+        var second = new[] { new Instance(Matrix4x4.CreateTranslation(1, 0, 0), Vector4.One) };
+        scene.Batches[0] = new(Cube, second);
+        history.Begin(scene, 8, 8, 0);
+        Assert.Same(first, history.ReplacedInstances[0]);
+        history.End(true);
+
+        // Updating the same array in place leaves the host to keep the old upload.
+        history.Begin(scene, 8, 8, 0);
+        Assert.Null(history.ReplacedInstances[0]);
+        history.End(true);
+
+        // Another count or another mesh is not the same object.
+        scene.Batches[0] = new(Cube, [.. second, .. second]);
+        history.Begin(scene, 8, 8, 0);
+        Assert.Null(history.ReplacedInstances[0]);
+        history.End(true);
+        scene.Batches[0] = new(new Mesh(Geometry.Cube.Vertices.ToArray(), Geometry.Cube.Indices), [.. second, .. second]);
+        history.Begin(scene, 8, 8, 0);
+        Assert.Null(history.ReplacedInstances[0]);
+        history.End(true);
+    }
+
+    [Fact]
+    public void RenderGraphAddsMotionBeforePostAndRequiresLighting()
+    {
+        var scene = Lit();
+        scene.Add(Cube, Matrix4x4.Identity, Vector4.One);
+        var plan = RenderGraph.ForScene(scene);
+        Assert.Equal(new[] { FrameStage.Shadow, FrameStage.Opaque, FrameStage.Motion, FrameStage.PostProcess },
+            plan.Stages.ToArray());
+        Assert.Equal(FrameResource.OpaqueColor | FrameResource.MotionVectors, plan.Nodes[^1].Reads);
+        Assert.Equal(0x4921L, plan.PackedStages);
+        Assert.Same(plan, RenderGraph.ForScene(scene));
+
+        scene.Temporal = null;
+        Assert.False(RenderGraph.ForScene(scene).Has(FrameStage.Motion));
+
+        scene.Temporal = new TemporalAntialiasing(1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(scene));
+        scene.Temporal = new TemporalAntialiasing(TemporalAntialiasing.MaxFeedback);
+        Assert.True(RenderGraph.ForScene(scene).Has(FrameStage.Motion));
+        scene.Lighting = null;
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
+    }
+}

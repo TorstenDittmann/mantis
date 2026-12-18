@@ -6,7 +6,8 @@ web=../../Mantis.Web/wwwroot/lighting.js
 echo '// Generated from Mantis.Sdl/Shaders by compile.sh. Edit the GLSL sources.' >"$web"
 for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag post.vert post.frag \
               mapped.vert mapped.frag cutout.vert cutout.frag custom.vert fog.vert fog.frag \
-              bloom.vert bloom.frag; do
+              bloom.vert bloom.frag motion.vert motion.frag motionmapped.vert motionmapped.frag \
+              taa.vert taa.frag; do
     source=$shader
     define=
     case "$shader" in
@@ -14,20 +15,24 @@ for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag po
         mapped.*) source=lit.${shader#*.}; define=-DMAPPED ;;
         cutout.*) source=lit.${shader#*.}; define="-DMAPPED -DSHADOW" ;;
         custom.vert) source=lit.vert; define=-DCUSTOM ;;
-        bloom.vert) source=post.vert ;;
+        bloom.vert|taa.vert) source=post.vert ;;
+        motionmapped.*) source=motion.${shader#*.}; define=-DMAPPED ;;
     esac
     glslangValidator -V $define "$source" -o "$shader.spv"
     spirv-val "$shader.spv"
     spirv-cross "$shader.spv" --msl --msl-decoration-binding --output "$shader.metal"
     sed -i -e 's/[[:space:]]*$//' -e '${/^$/d;}' "$shader.metal"
     case "$shader" in
-        scene.*|post.vert|shadow.vert|mapped.*|cutout.*|custom.*|bloom.*) continue ;;
+        scene.*|post.vert|shadow.vert|mapped.*|cutout.*|custom.*|bloom.*|motionmapped.*|taa.vert) continue ;;
         lit.vert) name=litVertex ;;
         lit.frag) name=litFragment ;;
         shadow.frag) name=shadowFragment ;;
         fog.vert) name=fogVertex ;;
         fog.frag) name=fogFragment ;;
         post.frag) name=postFragment ;;
+        motion.vert) name=motionVertex ;;
+        motion.frag) name=motionFragment ;;
+        taa.frag) name=temporalFragment ;;
     esac
     printf 'export const %s = `#version 300 es\n#define WEB\n' "$name" >>"$web"
     tail -n +2 "$source" >>"$web"
@@ -37,6 +42,8 @@ cat >>"$web" <<'JS'
 export const shadowVertex = litVertex.replace("#define WEB", "#define WEB\n#define SHADOW");
 export const mappedVertex = litVertex.replace("#define WEB", "#define WEB\n#define MAPPED");
 export const mappedFragment = litFragment.replace("#define WEB", "#define WEB\n#define MAPPED");
+export const mappedMotionVertex = motionVertex.replace("#define WEB", "#define WEB\n#define MAPPED");
+export const mappedMotionFragment = motionFragment.replace("#define WEB", "#define WEB\n#define MAPPED");
 export const cutoutVertex = mappedVertex.replace("#define MAPPED", "#define MAPPED\n#define SHADOW");
 export const cutoutFragment = mappedFragment.replace("#define MAPPED", "#define MAPPED\n#define SHADOW");
 // Prepared surface functions follow this template. See docs/surface-shaders.md.

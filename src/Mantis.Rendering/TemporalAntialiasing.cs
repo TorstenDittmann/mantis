@@ -1,0 +1,208 @@
+using System.Numerics;
+
+namespace Mantis.Rendering;
+
+/// <summary>
+/// Temporal anti-aliasing for the main camera. Each frame shifts the projection by a sub-pixel
+/// offset, writes motion vectors for the camera, rigid instances and changed vertices, and blends
+/// the frame with the reprojected history. Requires <see cref="Scene.Lighting"/>. Camera views do
+/// not use it. See docs/temporal-antialiasing.md.
+/// </summary>
+/// <param name="Feedback">
+/// Weight of the history in each frame, from zero (the jittered frame alone) to 0.98. Higher values
+/// smooth edges more and need more frames to settle after motion.
+/// </param>
+public readonly record struct TemporalAntialiasing(float Feedback = .9f)
+{
+    /// <summary>The largest history weight. One would keep the first frame forever.</summary>
+    public const float MaxFeedback = .98f;
+    /// <summary>Sub-pixel offsets in one jitter cycle, from the Halton (2, 3) sequence.</summary>
+    public const int JitterPhases = 8;
+
+    /// <summary>The default history weight of 0.9.</summary>
+    public TemporalAntialiasing() : this(.9f) { }
+
+    internal void Validate()
+    {
+        if (!(Feedback is >= 0 and <= MaxFeedback))
+            throw new ArgumentOutOfRangeException(nameof(Feedback), $"Expected a temporal feedback in [0, {MaxFeedback}].");
+    }
+
+    /// <summary>
+    /// Offset of a frame's sample from the pixel center, in pixels within [-0.5, 0.5). Frame zero,
+    /// the first frame after a history reset, is not shifted, so it matches a frame drawn without TAA.
+    /// </summary>
+    public static Vector2 Jitter(int frame)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(frame);
+        if (frame == 0) return Vector2.Zero;
+        int index = (frame - 1) % JitterPhases + 1;
+        return new(Halton(index, 2) - .5f, Halton(index, 3) - .5f);
+    }
+
+    /// <summary>The radical inverse of an index in a base, in [0, 1).</summary>
+    public static float Halton(int index, int radix)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfLessThan(radix, 2);
+        float result = 0, fraction = 1;
+        while (index > 0)
+        {
+            fraction /= radix;
+            result += fraction * (index % radix);
+            index /= radix;
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Shift a view-projection by a pixel offset on a target of this size. The offset moves every
+    /// clip-space position by the same number of pixels, whatever its depth.
+    /// </summary>
+    public static Matrix4x4 Jittered(Matrix4x4 viewProjection, Vector2 pixels, int width, int height)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        var ndc = JitterNdc(pixels, width, height);
+        return viewProjection * Matrix4x4.CreateTranslation(ndc.X, ndc.Y, 0);
+    }
+
+    internal static Vector2 JitterNdc(Vector2 pixels, int width, int height) =>
+        new(2 * pixels.X / width, 2 * pixels.Y / height);
+}
+
+/// <summary>
+/// Frame-to-frame camera state behind <see cref="TemporalAntialiasing"/>, shared by both hosts.
+/// A host begins each frame that has a motion stage and ends it once the frame was submitted.
+/// </summary>
+public sealed class TemporalHistory
+{
+    private Matrix4x4 _previous;
+    private float _previousTime;
+    private (int Width, int Height, int Format, int Shot) _key;
+    private bool _valid, _active;
+    private Matrix4x4 _current;
+    private float _currentTime;
+
+    /// <summary>Frames since the last reset. Zero means this frame has no history.</summary>
+    public int Frame { get; private set; }
+    /// <summary>True when this frame starts a new history: it is drawn without jitter or blending.</summary>
+    public bool Reset => Frame == 0;
+    /// <summary>History resets since the host started, including the first frame.</summary>
+    public int Resets { get; private set; }
+    /// <summary>Why the last reset happened: start, resize, format, cut, request, settings or failure.</summary>
+    public string? LastReason { get; private set; }
+    /// <summary>This frame's sample offset in pixels.</summary>
+    public Vector2 Jitter { get; private set; }
+    /// <summary>The same offset in normalized device coordinates, as the motion shaders add it.</summary>
+    public Vector2 JitterNdc { get; private set; }
+    /// <summary>The unjittered camera of this frame and the previous one. Equal after a reset.</summary>
+    public Matrix4x4 Current => _current;
+    public Matrix4x4 Previous => _previous;
+    /// <summary>Lighting.EyeTime.W of this frame and the previous one, for animated foliage.</summary>
+    public float CurrentTime => _currentTime;
+    public float PreviousTime => _previousTime;
+
+    /// <summary>Drop the history, for example after a replay seek. The next frame starts again.</summary>
+    public void Invalidate()
+    {
+        _valid = false;
+        _pending ??= "request";
+    }
+
+    private string? _pending;
+    // The vertex and instance arrays of each batch in the last submitted frame.
+    private readonly List<(Vertex[] Vertices, Instance[] Instances)> _last = [];
+    private readonly List<Instance[]?> _replaced = [];
+
+    /// <summary>
+    /// Per batch of this frame, the instance array drawn at the same position in the previous frame
+    /// when the game replaced the array instead of updating it: same mesh vertices, same instance
+    /// count, different array. Null where the array is unchanged, new or of another shape.
+    /// Hosts read the replaced array as the previous transforms.
+    /// </summary>
+    public IReadOnlyList<Instance[]?> ReplacedInstances => _replaced;
+
+    /// <summary>
+    /// Start a frame with the unjittered camera in scene.ViewProjection. Returns the jittered
+    /// matrix that every pass of this frame should use. Format identifies the history storage.
+    /// </summary>
+    /// <remarks>
+    /// A multisampled world already averages coverage inside each pixel. Hosts then pass a jitter
+    /// scale of one half, so the history does not blur edges over two pixels.
+    /// </remarks>
+    public Matrix4x4 Begin(Scene scene, int width, int height, int format, float jitterScale = 1)
+    {
+        if (!(jitterScale is > 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(jitterScale));
+        ArgumentNullException.ThrowIfNull(scene);
+        if (_active) throw new InvalidOperationException("End the previous temporal frame first.");
+        (int Width, int Height, int Format, int Shot) key = (width, height, format, scene.CameraShot);
+        string? reason = !_valid ? _pending ?? "start"
+            : key.Width != _key.Width || key.Height != _key.Height ? "resize"
+            : key.Format != _key.Format ? "format"
+            : key.Shot != _key.Shot ? "cut" : null;
+        _current = scene.ViewProjection;
+        _currentTime = scene.Lighting?.EyeTime.W ?? 0;
+        if (reason != null)
+        {
+            Frame = 0;
+            Resets++;
+            LastReason = reason;
+            _previous = _current;
+            _previousTime = _currentTime;
+        }
+        else Frame++;
+        _pending = null;
+        _key = key;
+        _replaced.Clear();
+        var batches = scene.Batches;
+        for (int i = 0; i < batches.Count; i++)
+        {
+            var (mesh, instances) = batches[i];
+            Instance[]? previous = null;
+            if (reason == null && i < _last.Count && !ReferenceEquals(_last[i].Instances, instances)
+                && ReferenceEquals(_last[i].Vertices, mesh.Vertices) && _last[i].Instances.Length == instances.Length)
+                previous = _last[i].Instances;
+            _replaced.Add(previous);
+        }
+        _batches = batches;
+        Jitter = TemporalAntialiasing.Jitter(Frame) * jitterScale;
+        JitterNdc = TemporalAntialiasing.JitterNdc(Jitter, width, height);
+        _active = true;
+        return Frame == 0 ? _current : _current * Matrix4x4.CreateTranslation(JitterNdc.X, JitterNdc.Y, 0);
+    }
+
+    /// <summary>Keep this frame's camera as the next frame's previous camera.</summary>
+    public void End(bool submitted)
+    {
+        if (!_active) return;
+        _active = false;
+        if (!submitted)
+        {
+            // A failed frame wrote no history. Start over rather than blend with stale data.
+            _valid = false;
+            _pending = "failure";
+            return;
+        }
+        _previous = _current;
+        _previousTime = _currentTime;
+        _valid = true;
+        _last.Clear();
+        if (_batches != null)
+            foreach (var (mesh, instances) in _batches) _last.Add((mesh.Vertices, instances));
+        _batches = null;
+    }
+
+    private List<Batch>? _batches;
+
+    /// <summary>Forget everything when the scene turns temporal anti-aliasing off.</summary>
+    public void Stop()
+    {
+        _active = false;
+        _last.Clear();
+        _replaced.Clear();
+        _batches = null;
+        if (_valid) _pending = "settings";
+        _valid = false;
+    }
+}

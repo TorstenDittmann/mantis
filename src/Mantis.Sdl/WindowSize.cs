@@ -10,7 +10,24 @@ public sealed partial class SdlHost
     {
         Check(GetWindowSizeInPixels(_window, out int width, out int height));
         if (width <= 0 || height <= 0 || (width == Width && height == Height)) return;
+        ResizeTargets(width, height);
+    }
 
+    /// <summary>
+    /// Change the pixel size of an offscreen host, as a window resize would. Windowed hosts follow
+    /// their window instead. Use the new size for the next scene's aspect ratio.
+    /// </summary>
+    public void Resize(int width, int height)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_window != 0) throw new InvalidOperationException("A windowed host follows its window size.");
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        if (width != Width || height != Height) ResizeTargets(width, height);
+    }
+
+    private void ResizeTargets(int width, int height)
+    {
         nint color = Target(width, height, Rgba, GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler);
         nint depth;
         try { depth = Target(width, height, Depth, GPUTextureUsageFlags.DepthStencilTarget); }

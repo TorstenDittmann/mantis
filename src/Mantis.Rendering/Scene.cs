@@ -213,6 +213,17 @@ public sealed class Scene
     public float? HdrExposure { get; set; }
     /// <summary>Optional glow around highlights brighter than a threshold. Requires HdrExposure. See docs/hdr.md#bloom.</summary>
     public Bloom? Bloom { get; set; }
+    /// <summary>
+    /// Optional temporal anti-aliasing of the main camera. Requires Lighting. Thin railings and
+    /// masked foliage settle over a few frames. See docs/temporal-antialiasing.md.
+    /// </summary>
+    public TemporalAntialiasing? Temporal { get; set; }
+    /// <summary>
+    /// Change this number on a camera cut, such as a new shot in a cinematic. Temporal
+    /// anti-aliasing then starts a new history instead of blending with the previous view.
+    /// Derive it from game state so a replay resets at the same ticks.
+    /// </summary>
+    public int CameraShot { get; set; }
     public Vector4 ClearColor { get; set; } = new(.045f, .065f, .13f, 1);
     public Matrix4x4 ViewProjection { get; set; } = Matrix4x4.Identity;
     public Atlas Texture { get; set; } = Atlas.White;
