@@ -56,7 +56,7 @@ internal static partial class Program
     public static bool Completed() => _session.Game.IsComplete;
 
     [JSExport]
-    public static void Draw(bool is3D, double aspect, double yaw)
+    public static void Draw(bool is3D, double aspect, double yaw, double blend)
     {
         var game = _session.Game;
         var scene = View.Draw(game, is3D, (float)aspect, (float)yaw,
