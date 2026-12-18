@@ -27,7 +27,8 @@ internal static class ReviewPage
         for (int i = 2; i < args.Length; i += 2)
         {
             string name = args[i];
-            if (name is not ("--out" or "--tick" or "--view" or "--before-png" or "--after-png" or "--web" or "--before-web")
+            if (name is not ("--out" or "--tick" or "--view" or "--before-png" or "--after-png" or "--web" or "--before-web"
+                    or "--before-pick" or "--after-pick" or "--cameras")
                 || !options.TryAdd(name, args[i + 1]) || args[i + 1].StartsWith("--", StringComparison.Ordinal))
                 throw new ArgumentException($"Unknown, repeated or incomplete review option '{name}'.");
         }
@@ -36,9 +37,12 @@ internal static class ReviewPage
 
         string? beforeImage = options.GetValueOrDefault("--before-png");
         string? afterImage = options.GetValueOrDefault("--after-png");
+        if (!project && (options.ContainsKey("--before-pick") || options.ContainsKey("--after-pick") || options.ContainsKey("--cameras")))
+            throw new ArgumentException("Pick maps and camera bookmarks require project traces.");
         object left, right;
         int end;
         Capture? first, second;
+        PickMap? beforePick = null, afterPick = null;
         JsonObject? difference;
         string[]? map = null;
         if (project)
@@ -50,6 +54,8 @@ internal static class ReviewPage
             difference = ProjectTrace.Difference(a, b);
             first = ReadCapture(beforeImage, a);
             second = ReadCapture(afterImage, b);
+            beforePick = ReadPick(options.GetValueOrDefault("--before-pick"), a);
+            afterPick = ReadPick(options.GetValueOrDefault("--after-pick"), b);
             left = a.Data;
             right = b.Data;
             end = Math.Max(a.Tick, b.Tick);
@@ -69,17 +75,30 @@ internal static class ReviewPage
                 .ToArray();
         }
 
-        int tick = first?.Tick ?? second?.Tick ?? difference?["tick"]?.GetValue<int>() ?? end;
+        int tick = first?.Tick ?? second?.Tick ?? beforePick?.Tick ?? afterPick?.Tick ?? difference?["tick"]?.GetValue<int>() ?? end;
         if (options.TryGetValue("--tick", out var requested)
             && (!int.TryParse(requested, out tick) || tick < 0 || tick > end))
             throw new ArgumentException($"--tick expects an integer from 0 to {end}.");
-        string view = options.GetValueOrDefault("--view") ?? first?.View ?? second?.View ?? "3d";
+        string view = options.GetValueOrDefault("--view") ?? first?.View ?? second?.View ?? beforePick?.View ?? afterPick?.View ?? "3d";
         if (view is not ("2d" or "3d"))
             throw new ArgumentException("--view expects 2d or 3d.");
-        float yaw = first?.Yaw ?? second?.Yaw ?? 0;
+        float yaw = first?.Yaw ?? second?.Yaw ?? beforePick?.Yaw ?? afterPick?.Yaw ?? 0;
         foreach (var capture in new[] { first, second })
             if (capture != null && (capture.Tick != tick || capture.View != view || capture.Yaw != yaw))
                 throw new ArgumentException("Both captures must match the review tick and camera.");
+        foreach (var pickMap in new[] { beforePick, afterPick })
+            if (pickMap != null && (pickMap.Tick != tick || pickMap.View != view || pickMap.Yaw != yaw))
+                throw new ArgumentException("Pick maps must match the review tick and camera.");
+        if (beforePick != null && afterPick != null && (beforePick.Width != afterPick.Width || beforePick.Height != afterPick.Height))
+            throw new ArgumentException("Before and after pick maps must have the same size.");
+        JsonNode? cameras = null;
+        if (options.TryGetValue("--cameras", out var cameraFile))
+        {
+            if (Path.GetFileName(cameraFile) != CameraBookmarks.FileName)
+                throw new ArgumentException($"--cameras expects a project's {CameraBookmarks.FileName}.");
+            var bookmarks = CameraBookmarks.Read(Path.GetDirectoryName(Path.GetFullPath(cameraFile))!);
+            cameras = JsonSerializer.SerializeToNode(bookmarks, Command.Json);
+        }
 
         string directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination));
         string index = Path.Combine(directory, "index.html");
@@ -110,10 +129,13 @@ internal static class ReviewPage
             web,
             beforeWeb,
             difference,
+            cameras,
             runs = new[]
             {
-                new { trace = before, run = left, capture = first, image = first != null ? AddPng("--before-png") : null },
-                new { trace = after, run = right, capture = second, image = second != null ? AddPng("--after-png") : null }
+                new { trace = before, run = left, capture = first, image = first != null ? AddPng("--before-png") : null,
+                    pick = beforePick != null ? AddPick(beforePick) : null },
+                new { trace = after, run = right, capture = second, image = second != null ? AddPng("--after-png") : null,
+                    pick = afterPick != null ? AddPick(afterPick) : null }
             }
         }, Command.Json);
         string template = Marker + Asset("review.html")
@@ -149,6 +171,15 @@ internal static class ReviewPage
         }, Command.Json));
         return 0;
 
+        // A script file loads from file:// URLs, unlike fetch. The page matches it by content hash.
+        string AddPick(PickMap pick)
+        {
+            string hash = Hash(pick.Bytes);
+            string name = hash + ".pick.js";
+            files[name] = Encoding.UTF8.GetBytes($"mantisPick(\"{hash}\",{Encoding.UTF8.GetString(pick.Bytes)});\n");
+            return name;
+        }
+
         string AddPng(string option)
         {
             byte[] bytes = File.ReadAllBytes(options[option]);
@@ -156,6 +187,33 @@ internal static class ReviewPage
                 throw new ArgumentException($"{option} requires a PNG image.");
             return Add(bytes, ".png");
         }
+    }
+
+    private sealed record PickMap(int Tick, string View, float Yaw, int Width, int Height, byte[] Bytes);
+
+    // A pick map comes from `pick --map` for one build, run and tick. Check it against the trace like a capture.
+    private static PickMap? ReadPick(string? path, ProjectTrace run)
+    {
+        if (path == null) return null;
+        RejectLink(path);
+        if (new FileInfo(path).Length > 64 * 1024 * 1024) throw new ArgumentException($"Pick map '{path}' exceeds 64 MiB.");
+        byte[] bytes = File.ReadAllBytes(path);
+        JsonObject? map;
+        try { map = JsonNode.Parse(bytes) as JsonObject; }
+        catch (JsonException) { map = null; }
+        int tick = -1;
+        bool valid = map != null && map["format"]?.GetValue<string>() == "mantis.pick/1"
+            && map["build"]?.GetValue<string>() == run.Build
+            && (map["runId"] is null || map["runId"]!.GetValue<string>() == run.RunId)
+            && map["scenario"]?.GetValue<string>() == run.Scenario && map["seed"]?.GetValue<int>() == run.Seed
+            && map["tick"]?.GetValue<int>() is int t && (tick = t) >= 0 && tick <= run.Tick
+            && JsonNode.DeepEquals(map["state"], run.Frame(tick)["state"])
+            && JsonNode.DeepEquals(map["completed"], run.Frame(tick)["completed"])
+            && map["objects"] is JsonArray && map["signatures"] is JsonArray && map["pixels"] is JsonArray;
+        if (!valid)
+            throw new ArgumentException($"Pick map '{path}' does not match the trace. Create it with pick --map from the same build and run.");
+        return new(tick, map!["view"]!.GetValue<string>(), map["yaw"]!.GetValue<float>(),
+            map["width"]!.GetValue<int>(), map["height"]!.GetValue<int>(), Encoding.UTF8.GetBytes(map.ToJsonString()));
     }
 
     private static Capture? ReadCapture(string? path, RunResult run) =>
