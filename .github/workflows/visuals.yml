@@ -63,6 +63,8 @@ jobs:
         run: python -B tests/hot-reload-smoke.py
       - name: Check HDR exposure, tone mapping, display conversion and the HUD
         run: python -B tests/hdr-smoke.py
+      - name: Compare HDR bloom with a filter-chain reference on Vulkan and WebGL
+        run: python -B tests/bloom-smoke.py
       - name: Compare point and spot shadow coverage and local lighting across Vulkan and WebGL
         run: python -B tests/local-lights-smoke.py
       - name: Match 117 clustered lamps with the analytic sum
