@@ -1,6 +1,6 @@
 # Plan a frame
 
-Both SDL GPU and WebGL 2 use [`RenderGraph.ForScene(scene)`](../src/Mantis.Rendering/RenderGraph.cs) to choose the order of work. You can inspect the same plan in a headless test without creating a window or GPU device.
+The desktop and browser hosts both use [`RenderGraph.ForScene(scene)`](../src/Mantis.Rendering/RenderGraph.cs) to choose the order of work. You can inspect the same plan in a headless test without creating a window or GPU device.
 
 ## Draw translucent layers and tint the world
 
@@ -42,7 +42,7 @@ scene.Batches.Add(new Batch(mist, instances) { Passes = RenderPass.Transparent, 
 
 The fade follows a smoothstep of the gap along each pixel's view ray, so it works with perspective and orthographic cameras. It multiplies the final alpha of legacy surfaces, PBR materials, surface maps and surface shaders alike. The distance must be in (0, 1000] world units on a `Transparent` batch in a scene with `Lighting`. A drawable soft batch schedules the `Depth` stage, which then draws every batch flagged `Color` except smoke and sky, as it does for an atmosphere. [Camera views](camera-views.md) draw soft batches with hard edges. Keep glass and other surfaces that should meet their frames sharply in a separate batch without a soft distance. [Glasshouse](../samples/Glasshouse) splits its sorted alpha quads into a hard glass shell, soft mist and shafts, then glows.
 
-The [pixel test](../tests/soft-smoke.py) draws a glowing sheet that leans back into an emissive wall. It compares every pixel of soft, hard and perspective frames with an analytic reference on SDL and WebGL, with and without multisampling, and checks that the camera depth target is released with the last soft draw. Run it from the repository root after a Release build with `python3 -B tests/soft-smoke.py --out artifacts/soft-review`.
+The [pixel test](../tests/soft-smoke.py) draws a glowing sheet that leans back into an emissive wall. It compares every pixel of soft, hard and perspective frames with an analytic reference on the desktop and in the browser, with and without multisampling, and checks that the camera depth target is released with the last soft draw. Run it from the repository root after a Release build with `python3 -B tests/soft-smoke.py --out artifacts/soft-review`.
 
 ## Select stages
 
@@ -65,7 +65,7 @@ The [pixel test](../tests/soft-smoke.py) draws a glowing sheet that leans back i
 
 ## Inspect dependencies
 
-`ForScene` validates the current scene on each call and selects one of 4,096 cached immutable plans. Camera motion, viewport changes and changing one valid tint to another reuse the same plan when the active stages stay the same. Use `plan.Has(FrameStage.Transparent)` to check a stage and `plan.Produces(FrameResource.RefractionColor)` to check a resource. `plan.Stages` and `plan.Nodes` expose read-only spans in execution order. The WebGL bridge uses `PackedStages` with the first stage in the low four bits, so the five original stages encode as `0x54321`. `Depth` has ID 6 and `Views` has ID 7. Both run between `Shadow` and `Opaque`, views first. `Atmosphere` has ID 8 and runs after `Transparent`, so all eight encode as `0x54832671`. `Motion` has ID 9 and runs after `Atmosphere`, so `PackedStages` is a `long`. `Occlusion` has ID 10 and runs between `Depth` and `Opaque`. These stage IDs are separate from the batch flags.
+`ForScene` validates the current scene on each call and selects one of 4,096 cached immutable plans. Camera motion, viewport changes and changing one valid tint to another reuse the same plan when the active stages stay the same. Use `plan.Has(FrameStage.Transparent)` to check a stage and `plan.Produces(FrameResource.RefractionColor)` to check a resource. `plan.Stages` and `plan.Nodes` expose read-only spans in execution order. `PackedStages` packs the stages with the first in the low four bits, so the five original stages encode as `0x54321`. `Depth` has ID 6 and `Views` has ID 7. Both run between `Shadow` and `Opaque`, views first. `Atmosphere` has ID 8 and runs after `Transparent`, so all eight encode as `0x54832671`. `Motion` has ID 9 and runs after `Atmosphere`, so `PackedStages` is a `long`. `Occlusion` has ID 10 and runs between `Depth` and `Opaque`. These stage IDs are separate from the batch flags.
 
 For CPU tools, `RenderGraph.Compile(params RenderNode[] nodes)` schedules one to ten declarations of the form `new RenderNode(stage, reads, writes)`. The resource masks use `FrameResource`. Only `Geometry` and `Atlas` are external inputs. Every other read must have a single producer. Each stage may appear once and must write at least one known output. Invalid masks, duplicate producers, missing inputs and cycles raise `ArgumentException`. The scheduler selects the first ready node in declaration order and leaves the caller's array intact. Compiling a plan does not install custom GPU passes. The hosts execute the built-in scene plan.
 
@@ -73,19 +73,21 @@ For CPU tools, `RenderGraph.Compile(params RenderNode[] nodes)` schedules one to
 
 The named colors describe successive versions of the image. Transparent drawing blends in place and the HUD loads the final color. Neither stage needs its own color allocation. `RefractionColor` is the exception: a single-sample copy in the world format. A multisampled opaque pass resolves into it and keeps its samples for blending. Otherwise the host copies the finished opaque color. The copy is released when the last transmissive batch leaves the frame.
 
-| Attachment | [native WebGPU](../src/Mantis.Graphics/FrameTargets.cs) | [WebGL 2](../src/Mantis.Web/wwwroot/webgl.js) |
-| --- | --- | --- |
-| Base color and depth | Two host-owned targets for the viewport | Canvas framebuffer, excluded from target counts |
-| Shadow | One fixed-size depth map while lit | One fixed-size depth map while lit |
-| Post-processing | One additional sampleable world color while tint is enabled | World color texture and depth renderbuffer while tint is enabled |
-| Multisampling | Extra color and depth pair for multisampled lit frames | With tint, one extra multisample color renderbuffer and multisampled world depth. Without tint the canvas handles sampling. |
+Both hosts allocate attachments in [FrameTargets](../src/Mantis.Graphics/FrameTargets.cs):
 
-Multisampled world draws retain samples through the final world pass. Post-processing resolves to a sampleable texture first. The world uses RGBA8 by default and RGBA16F when HDR is active. Exposure changes reuse the same attachments. The hosts reuse compatible attachments across draws, replace viewport-sized storage on resize and retain the fixed-size shadow map across resizes. Disabling lighting releases the shadow map on the next draw. Clearing both tint and exposure releases the post-processing target. SDL releases remaining targets on disposal.
+| Attachment | Allocation |
+| --- | --- |
+| Base color and depth | Two host-owned targets for the viewport |
+| Shadow | One fixed-size depth map while lit |
+| Post-processing | One additional sampleable world color while tint is enabled |
+| Multisampling | Extra color and depth pair for multisampled lit frames |
+
+Multisampled world draws retain samples through the final world pass. Post-processing resolves to a sampleable texture first. The world uses RGBA8 by default and RGBA16F when HDR is active. Exposure changes reuse the same attachments. The hosts reuse compatible attachments across draws, replace viewport-sized storage on resize and retain the fixed-size shadow map across resizes. Disabling lighting releases the shadow map on the next draw. Clearing both tint and exposure releases the post-processing target. The host releases remaining targets on disposal.
 
 ## Diagnose and verify
 
-- **SDL** exposes `NativeHost.LastPlan`, `TargetCount` and cumulative `TargetReleases`. The latter counts release requests because the driver may still be executing submitted work. Enable `ProfileFrames` for CPU timings in `LastTimings`. Optional stage timings are null when absent.
-- **WebGL** exposes `window.mantisProfile.stages` and `targetCount` with `?profile=1`. The `passes` timing keys are `shadow`, `color`, `transparent`, `postProcess` and `overlay`. The `color` and `overlay` keys correspond to `Opaque` and `Hud`. See [frame profiling](render-profiling.md) for GPU timing availability.
+- **Desktop** exposes `NativeHost.LastPlan`, `TargetCount` and cumulative `TargetReleases`. The latter counts release requests because the driver may still be executing submitted work. Enable `ProfileFrames` for CPU timings in `LastTimings`. Optional stage timings are null when absent.
+- **Browser** exposes `window.mantisProfile.stages` and `targetCount` with `?profile=1`. The `passes` timing keys are `shadow`, `color`, `transparent`, `postProcess` and `overlay`. The `color` and `overlay` keys correspond to `Opaque` and `Hud`. See [frame profiling](render-profiling.md) for GPU timing availability.
 
 Run the CPU tests from the repository root for dependency failures, ordering, all 16 plan variants, steady-state allocations and culling.
 

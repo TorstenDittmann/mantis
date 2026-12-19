@@ -1,6 +1,6 @@
 # Distance detail and indoor visibility
 
-Use [`LodGroup`](../src/Mantis.Rendering/LodGroup.cs) for a fixed prop or a small cluster of nearby instances. It selects the camera mesh, checks editable walls for occlusion and submits light-visible shadows independently. It runs on the CPU before SDL or WebGL receives the scene.
+Use [`LodGroup`](../src/Mantis.Rendering/LodGroup.cs) for a fixed prop or a small cluster of nearby instances. It selects the camera mesh, checks editable walls for occlusion and submits light-visible shadows independently. It runs on the CPU before either host's renderer receives the scene.
 
 ## Build once
 

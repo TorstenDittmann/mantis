@@ -1,6 +1,6 @@
 # Compare fixed desktop frames
 
-Use the [reference tool](../tools/hardware_reference.py) to collect a repeatable SDL capture for [ART-08](roadmap/04-assets.md) and preserve measurements for [REL-06](roadmap/06-release.md). Only capture needs a renderer. Import, review and comparison run offline with Python 3.10+ and Pillow, the same image library used by the visual tests.
+Use the [reference tool](../tools/hardware_reference.py) to collect a repeatable desktop capture for [ART-08](roadmap/04-assets.md) and preserve measurements for [REL-06](roadmap/06-release.md). Only capture needs a renderer. Import, review and comparison run offline with Python 3.10+ and Pillow, the same image library used by the visual tests.
 
 A match means the pixels met the stated bounds for one view. Device support, performance budgets and release approval require separate decisions. The scripts and fixtures here supply no physical-device results.
 
@@ -15,9 +15,9 @@ python3 tools/hardware_reference.py capture artifacts/desktop/Desktop \
   --seed 0 --tick 69 --frames 30 --out artifacts/door-a
 ```
 
-Run the same command with `--out artifacts/door-b` for the candidate. On Windows use `Desktop.exe`. To replay a particular recording, replace `--seed 0` with `--from PATH` on both runs. Keep that trace with the evidence. Default playback uses the build's authored replay. Set a fixed `review`, `standard` or `cinematic` preset. The actual sample count and shadow size come from SDL.
+Run the same command with `--out artifacts/door-b` for the candidate. On Windows use `Desktop.exe`. To replay a particular recording, replace `--seed 0` with `--from PATH` on both runs. Keep that trace with the evidence. Default playback uses the build's authored replay. Set a fixed `review`, `standard` or `cinematic` preset. The actual sample count and shadow size come from the desktop host.
 
-- The SDL driver label provides the backend and adapter. The tool labels recognized software and virtual adapters `software` and treats other adapters as `unverified`. For a reviewed comparison, **first verify the physical adapter and driver independently**, then include `--confirm-physical` on both collections. This records the operator's assertion. Known software renderers and unidentified adapters cannot use this switch. No string check can prove which device rendered an image.
+- The driver label provides the backend and adapter. The tool labels recognized software and virtual adapters `software` and treats other adapters as `unverified`. For a reviewed comparison, **first verify the physical adapter and driver independently**, then include `--confirm-physical` on both collections. This records the operator's assertion. Known software renderers and unidentified adapters cannot use this switch. No string check can prove which device rendered an image.
 - The current receipt records HDR status, fallback reason and target format. For an HDR request, also supply `--exposure STOPS` in the range −12 to 12, including `--exposure 0` at unity. The value records the game's setting at this tick. It does not change rendering. Verify the exact value from the scene or replay. The tool checks consistency with HDR mode. Omission means HDR is off.
 - `--frames 30` runs a separate benchmark starting at tick 39. Its 30 measured frames end at the captured tick 69. The benchmark must agree with the capture on device, state, settings, builds and replay. Omit this option to skip measurements, including at tick zero. See [native frame timing](render-profiling.md#native-cli-or-mcp) for warmup and rewind behavior.
 
@@ -67,6 +67,6 @@ Between the two commands, preserve the printed `reviewSha256` in an independentl
 
 A supplied benchmark populates `profile` on each side and `measurementDelta` gives candidate minus reference in bytes and milliseconds. A missing measurement set is null. Process peak working set includes CPU allocations. Geometry capacity, atlas bytes and estimated render attachment bytes describe engine resources. Summing them does not measure physical GPU residency. The first frame excludes process startup. Record startup, download size, physical memory pressure and any agreed budget results independently in the candidate record.
 
-A future browser collector should pin the exported artifact, browser build, renderer string, canvas size, [WebGL profile](render-profiling.md#browser), replay snapshot and image from the same draw. Keep those records separate. The desktop importer expects a native SDL receipt.
+A future browser collector should pin the exported artifact, browser build, renderer string, canvas size, [browser profile](render-profiling.md#browser), replay snapshot and image from the same draw. Keep those records separate. The desktop importer expects a native desktop receipt.
 
 Run `python3 -B tests/hardware-reference.py` for [synthetic checks](../tests/hardware-reference.py) of image thresholds, metadata, review pins, simulated capture arguments and timing correlation.

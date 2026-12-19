@@ -109,13 +109,13 @@ python3 tests/pelagic-smoke.py
 python3 tests/physics-web-smoke.py
 ```
 
-To compare fixed SDL frames, see [hardware references](hardware-references.md). The software job also captures the standalone player twice and checks every RGBA value.
+To compare fixed desktop frames, see [hardware references](hardware-references.md). The software job also captures the standalone player twice and checks every RGBA value.
 
-The [HDR fixture](hdr.md#verify-the-result) checks exposure, linear blending, the tone curve, tint, transfer to sRGB, unchanged HUD pixels and an explicit WebGL fallback. [Clerestory](../samples/Clerestory) varies exposure through a 16-second camera loop.
+The [HDR fixture](hdr.md#verify-the-result) checks exposure, linear blending, the tone curve, tint, transfer to sRGB, unchanged HUD pixels and the RGBA8 path with HDR off. [Clerestory](../samples/Clerestory) varies exposure through a 16-second camera loop.
 
 The [material probe](materials.md#verify-the-shader) checks two light directions over a grid of twenty material swatches on both backends. The [Foundry browser test](../tests/foundry-smoke.py) verifies the moving light against the same camera and material layout throughout a 720-tick replay.
 
-The [frame graph fixture](../tests/framegraph-fixture.cs) compares pixels, draw and triangle counts, depth, blending, tint and attachment lifetimes across resizes and feature changes on both hosts. The [Glasshouse test](../tests/glasshouse-smoke.py) checks a 960-tick CPU replay, pinned frames, the untinted viewfinder and WebGL playback. Pass `--url https://…/` in place of a directory to verify a published build.
+The [frame graph fixture](../tests/framegraph-fixture.cs) compares pixels, draw and triangle counts, depth, blending, tint and attachment lifetimes across resizes and feature changes on both hosts. The [Glasshouse test](../tests/glasshouse-smoke.py) checks a 960-tick CPU replay, pinned frames, the untinted viewfinder and browser playback. Pass `--url https://…/` in place of a directory to verify a published build.
 
 The Pelagic test verifies a 1,440-tick loop and compares three poses rendered in software Vulkan and in the browser. It checks a rewind and a cold capture to detect stale vertices. Use the [animation guide](animation.md) to reproduce individual poses.
 

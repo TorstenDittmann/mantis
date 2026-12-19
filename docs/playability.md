@@ -1,6 +1,6 @@
 # Paused menus, text and resizing
 
-The [Harbor watch fixture](../tests/playability-fixture.cs) is a small command game used to verify live play. Its menu has Resume, a disabled Load row, Name and Restart. It shares one set of rules across the CPU runner, SDL and WebAssembly.
+The [Harbor watch fixture](../tests/playability-fixture.cs) is a small command game used to verify live play. Its menu has Resume, a disabled Load row, Name and Restart. It shares one set of rules across the CPU runner, the desktop and WebAssembly.
 
 ## Keep menus responsive during pause
 
@@ -39,7 +39,7 @@ private void Edit(PlayerCommand input)
 }
 ```
 
-Call `Edit(input)` and return when editing. Reset these fields in `OnReset`. The hosts suspend gameplay shortcuts and relative mouse control during editing. SDL uses committed UTF-8 text events and the browser uses a focused native input. The [queue](../src/Mantis.Game/TextInputQueue.cs) buffers up to 255 Unicode scalars and reserves one position for submission. Escape discards pending input. Backspace removes one scalar in the example. Combining characters can span several scalars. [PixelFont](ui.md#draw-a-hud) supports a limited display alphabet even though input accepts Unicode.
+Call `Edit(input)` and return when editing. Reset these fields in `OnReset`. The hosts suspend gameplay shortcuts and relative mouse control during editing. The desktop host uses committed text events from the platform layer and the browser uses a focused native input. The [queue](../src/Mantis.Game/TextInputQueue.cs) buffers up to 255 Unicode scalars and reserves one position for submission. Escape discards pending input. Backspace removes one scalar in the example. Combining characters can span several scalars. [PixelFont](ui.md#draw-a-hud) supports a limited display alphabet even though input accepts Unicode.
 
 The optional `text` field in a command carries one scalar per tick. For example, a recorded name can use these inputs when an editor is already open.
 
@@ -55,7 +55,7 @@ A command without text retains its original JSON shape. Neither a legacy six-act
 
 ## Fit the display
 
-SDL windows are resizable and request high pixel density. The host updates its render targets and projection using the drawable pixel dimensions after each batch of window events. A game drawing directly through `NativeHost` should use its current `Width` and `Height` after polling. Offscreen captures retain the requested dimensions. Browser players redraw after a resize or a change of device pixel ratio. Use the supplied aspect ratio with `Hud.Begin` to keep square UI elements square.
+Desktop windows are resizable and render at the display's pixel density. The host updates its render targets and projection using the drawable pixel dimensions after each batch of window events. A game drawing directly through `NativeHost` should use its current `Width` and `Height` after polling. Offscreen captures retain the requested dimensions. Browser players redraw after a resize or a change of device pixel ratio. Use the supplied aspect ratio with `Hud.Begin` to keep square UI elements square.
 
 ## Reproduce the check
 

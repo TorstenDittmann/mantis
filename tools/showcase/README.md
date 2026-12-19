@@ -12,7 +12,7 @@ python3 tools/showcase/build.py --out artifacts/showcase
 python3 -m http.server 8000 --bind 127.0.0.1 --directory artifacts/showcase
 ```
 
-Open [Mantis Arcade](http://127.0.0.1:8000/) in a browser with WebGL 2. Use the arrow keys or the numbered game cards to choose a game. Browser Back returns to your selection.
+Open [Mantis Arcade](http://127.0.0.1:8000/) in a browser with WebGPU. Use the arrow keys or the numbered game cards to choose a game. Browser Back returns to your selection.
 
 Choose a new output directory for each build. Add `--without-gate` to include only the two project games. Use `--cli PATH` to point to another build of `mantis.dll`.
 

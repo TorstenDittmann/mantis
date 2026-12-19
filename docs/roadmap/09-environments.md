@@ -14,12 +14,12 @@
 ## Atmosphere and weather
 
 - [ ] `ENV-02` Drive a physically based sky, atmospheric scattering, sun, moon and day-night cycle from explicit time and weather inputs. Capture dawn, noon, dusk and night and compare sky, lighting, exposure and shadow direction after a seek.
-- [x] `SKY-01` Render moving volumetric clouds and cloud shadows, illuminated fog, smoke and light shafts. Cross a sunlit doorway in fog and verify occlusion, temporal stability and cost at each quality tier. [Atmosphere guide](../atmosphere.md), [unit tests](../../tests/Mantis.Tests/AtmosphereTests.cs) and [SDL and WebGL doorway reference, motion and tier costs](../../tests/atmosphere-smoke.py). Costs were measured on software renderers only.
-- [x] `SKY-02` Transition through rain, thunderstorms, lightning and snow. Verify surface wetness, puddles, snow accumulation and drying or melting under cover and in open air. Check replay timing against wind and sound events. [Weather guide](../weather.md), [timeline, shelter and replay tests](../../tests/Mantis.Tests/WeatherTests.cs) and [SDL and WebGL yard check](../../tests/weather-smoke.py). Costs were measured on software renderers only.
+- [x] `SKY-01` Render moving volumetric clouds and cloud shadows, illuminated fog, smoke and light shafts. Cross a sunlit doorway in fog and verify occlusion, temporal stability and cost at each quality tier. [Atmosphere guide](../atmosphere.md), [unit tests](../../tests/Mantis.Tests/AtmosphereTests.cs) and [desktop and browser doorway reference, motion and tier costs](../../tests/atmosphere-smoke.py). Costs were measured on software renderers only.
+- [x] `SKY-02` Transition through rain, thunderstorms, lightning and snow. Verify surface wetness, puddles, snow accumulation and drying or melting under cover and in open air. Check replay timing against wind and sound events. [Weather guide](../weather.md), [timeline, shelter and replay tests](../../tests/Mantis.Tests/WeatherTests.cs) and [desktop and browser yard check](../../tests/weather-smoke.py). Costs were measured on software renderers only.
 
 ## Water
 
-[First Light](../../samples/FirstLight#water-and-spray) demonstrates rock deflection, breaking waves and foam at a plunge pool on the standard SDL and WebGL 2 hosts. The sample uses fixed terrain and a steady current. The shared engine, underwater and interactive checks below remain open.
+[First Light](../../samples/FirstLight#water-and-spray) demonstrates rock deflection, breaking waves and foam at a plunge pool on the standard desktop and browser hosts. The sample uses fixed terrain and a steady current. The shared engine, underwater and interactive checks below remain open.
 
 - [ ] `ENV-03` Render rivers and oceans with current, waves, reflection, refraction and shoreline foam. Cross the waterline and inspect underwater visibility, caustics and shore intersections at low and high tide.
 - [ ] `WATER-01` Couple buoyancy and interactive ripples to a shared water surface. Compare a floating crate, a moving boat and a splash across frame rates. Verify the same gameplay trajectory in a headless run.

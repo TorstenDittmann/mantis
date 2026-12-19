@@ -30,7 +30,7 @@ The post-process stage runs these steps in exposed linear light, then the tone c
 5. Bloom spreads the brightest light, after exposure.
 6. White balance, contrast and saturation, the ACES curve, then lift, gain and gamma, then `PostTint`, the lens and any [screen function](screen-shaders.md).
 
-`NativeHost.ActiveEffects` and the WebGL profile's `effects` list the steps that ran in the last frame: `temporal`, `depthOfField`, `motionBlur`, `autoExposure`, `bloom` and `grading`. `mantis check` reports the settings under `postEffects["3d"]`.
+`NativeHost.ActiveEffects` and the browser profile's `effects` list the steps that ran in the last frame: `temporal`, `depthOfField`, `motionBlur`, `autoExposure`, `bloom` and `grading`. `mantis check` reports the settings under `postEffects["3d"]`.
 
 ## Automatic exposure
 
@@ -110,7 +110,7 @@ The blur follows McGuire's reconstruction filter. A first pass finds the longest
 | Depth of field | One RGBA16F frame and the camera depth prepass | 49 color and 49 depth reads |
 | Motion blur | One RGBA16F frame and 1/1,024 for tiles, plus the motion stage | 9 tile reads, 17 color and 17 motion reads |
 
-`TargetCount` and `TargetBytes` on SDL and `textures.targetBytes` in the WebGL profile include the effect targets. At 1920 × 1080, depth of field and motion blur add about 16.6 MB each.
+`TargetCount` and `TargetBytes` on the desktop and `textures.targetBytes` in the browser profile include the effect targets. At 1920 × 1080, depth of field and motion blur add about 16.6 MB each.
 
 The [effects test](../tests/effects-smoke.py) with `--timings` measures each effect alone at 640 × 360 against the same frame without effects, as the median of repeated draws:
 
@@ -119,7 +119,7 @@ The [effects test](../tests/effects-smoke.py) with `--timings` measures each eff
 | SDL, software Vulkan (lavapipe) | 3.4 ms | +3.2 ms | +0.3 ms | +30.7 ms | +7.0 ms | +73.3 ms |
 | Chromium WebGL (SwiftShader) | 11.1 ms | +2.2 ms | +0.0 ms | +85.4 ms | +9.2 ms | +217.4 ms |
 
-These are software timings on a shared CPU and vary by about a third between runs. Depth of field includes the camera depth prepass it turns on. Hardware GPU cost is not measured yet.
+These timings come from the earlier SDL and WebGL hosts, before both moved to WebGPU. They are software timings on a shared CPU and vary by about a third between runs. Depth of field includes the camera depth prepass it turns on. Hardware GPU cost is not measured yet.
 
 ## Verify
 
@@ -128,7 +128,7 @@ dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~PostEffec
 python3 -B tests/effects-smoke.py --timings
 ```
 
-The [effects test](../tests/effects-smoke.py) draws a [fixture](../tests/effects-fixture.cs) of emissive quads at known view depths on SDL and WebGL, at review and 4x cinematic quality, and recomputes every frame in NumPy:
+The [effects test](../tests/effects-smoke.py) draws a [fixture](../tests/effects-fixture.cs) of emissive quads at known view depths on the desktop and in the browser, at review and 4x cinematic quality, and recomputes every frame in NumPy:
 
 - **Indoor transition.** A bright exterior, then a room 32 times dimmer over four seconds, a +1 compensation, the way back out and a camera cut. The meter, the adaptation and the half-float storage are recomputed per frame.
 - **Grades.** A warm grade with more contrast and saturation, and a faded cool grade with lift, gamma and gain.

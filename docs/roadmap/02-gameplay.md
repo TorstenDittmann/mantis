@@ -8,7 +8,7 @@
 
 - [x] `PLAY-01` Complete a 2D shooter and a 3D objective route deterministically. [Starfall and Breakwater replays](../../tests/examples-smoke.py)
 - [x] `PLAY-02` Recover supplies, jump and extract at tick 270. Inspect a rejected interaction and cut ice through recorded commands. [Outpost regression](../../tests/commands-smoke.py)
-- [x] `PLAY-03` Exercise simultaneous key presses, mouse input, simulated controller input, focus loss and takeover. [SDL test](../../tests/command-native-smoke.py) and [browser test](../../tests/command-web-smoke.py)
+- [x] `PLAY-03` Exercise simultaneous key presses, mouse input, simulated controller input, focus loss and takeover. [desktop test](../../tests/command-native-smoke.py) and [browser test](../../tests/command-web-smoke.py)
 - [x] `PLAY-04` Draw a camera-independent HUD and navigate a menu with disabled items and pointer hit testing. [HUD tests](../../tests/Mantis.Tests/HudTests.cs)
 - [x] `PLAY-05` Verify stereo positioning, distance attenuation, bounded voices and mixer controls. [Audio tests](../../tests/Mantis.Tests/SpatialAudioTests.cs)
 - [x] `PLAY-06` Migrate saves, recover a corrupt primary copy and isolate live data from replay. [Save tests](../../tests/Mantis.Tests/SaveTests.cs) and [host restarts](../../tests/profile-smoke.py)
@@ -20,4 +20,4 @@
 
 ## What to preserve
 
-Map devices to logical commands at the host boundary. The simulation consumes recorded commands. Keep edge events single-use across catch-up ticks. Use [the SDL input adapter](../../src/Mantis.Native/Inputs.cs) and [browser input adapter](../../src/Mantis.Web/wwwroot/commands.js) to reproduce a binding conflict.
+Map devices to logical commands at the host boundary. The simulation consumes recorded commands. Keep edge events single-use across catch-up ticks. Use [the desktop input adapter](../../src/Mantis.Native/Inputs.cs) and [browser input adapter](../../src/Mantis.Web/wwwroot/commands.js) to reproduce a binding conflict.

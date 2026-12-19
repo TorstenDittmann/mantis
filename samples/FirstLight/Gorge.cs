@@ -16,11 +16,11 @@ partial class Film
     static readonly byte[] fracture = ReadRock();
     static byte[] ReadRock()
     {
-        // MSBuild names embedded resources with the platform's separator, so Windows sees Assets\cliff.raw.
+        // Windows builds name embedded resources with backslashes.
         var assembly = typeof(Film).Assembly;
-        string name = assembly.GetManifestResourceNames().FirstOrDefault(n => n.Replace('\\', '/') == "Assets/cliff.raw")
+        string? resource = assembly.GetManifestResourceNames().FirstOrDefault(n => n.Replace('\\', '/') == "Assets/cliff.raw");
+        using var stream = (resource is null ? null : assembly.GetManifestResourceStream(resource))
             ?? throw new InvalidDataException("Missing cliff height data");
-        using var stream = assembly.GetManifestResourceStream(name)!;
         byte[] data = new byte[1024 * 1024]; stream.ReadExactly(data); return data;
     }
     static float Rock(float u, float v)
