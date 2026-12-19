@@ -14,14 +14,14 @@ struct Camera {
 }
 
 struct gl_PerVertex {
-    @builtin(position) gl_Position: vec4<f32>,
+    @builtin(position) @invariant gl_Position: vec4<f32>,
     gl_PointSize: f32,
     gl_ClipDistance: array<f32, 1>,
     gl_CullDistance: array<f32, 1>,
 }
 
 struct VertexOutput {
-    @builtin(position) gl_Position: vec4<f32>,
+    @builtin(position) @invariant gl_Position: vec4<f32>,
     @location(2) member: vec3<f32>,
     @location(3) member_1: vec3<f32>,
     @location(0) member_2: vec4<f32>,

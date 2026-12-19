@@ -43,7 +43,7 @@ All motion follows `Lighting.EyeTime.W`. Pass the tick's game time, not a wall c
 
 ## How it is drawn
 
-The plan adds two stages. The camera depth prepass (`Depth`) runs before the world, and `Atmosphere` runs after transparent draws and before post-processing. One full-screen triangle marches each view ray from the eye to the prepass depth or to `Distance`. Each sample adds the fog, the volumes, sunlight from the shadow map, cloud transmittance, sky light and the local lights listed in the pixel's light cluster. Light scattered over a step is integrated against that step's extinction. The pass blends `world × transmittance + scattered light` over the world.
+The plan adds `Atmosphere`, which runs after transparent draws and before post-processing. It reads the camera depth, which the opaque pass provides, or the `Depth` prepass when contact shadows, occlusion or reflections need one anyway. One full-screen triangle marches each view ray from the eye to that depth or to `Distance`. Each sample adds the fog, the volumes, sunlight from the shadow map, cloud transmittance, sky light and the local lights listed in the pixel's light cluster. Light scattered over a step is integrated against that step's extinction. The pass blends `world × transmittance + scattered light` over the world.
 
 A screen-locked dither offsets the first sample of each pixel. A still camera sees the same offsets every frame, so fog does not flicker. Neighboring pixels cover the gaps between steps, which leaves fine grain at 12 steps instead of bands.
 
@@ -53,7 +53,7 @@ An HDR world adds linear light before exposure and grading. An 8-bit world holds
 
 ## Limits
 
-- The fog stops at the camera depth prepass. With an atmosphere that pass draws every batch flagged `Color`, except smoke and sky surfaces, so those batches also cast [contact shadows](sun-shadows.md#contact-shadows) while the atmosphere is on.
+- The fog stops at the camera depth. Without a prepass that is the opaque pass's depth, so every batch flagged `Color` counts. With a prepass, an atmosphere makes it draw every batch flagged `Color` except smoke and sky surfaces, so those batches also cast [contact shadows](sun-shadows.md#contact-shadows) while the atmosphere is on.
 - Transparent surfaces receive fog for the opaque surface behind them.
 - Local lights scatter without their shadow maps. Spotlight cones are respected.
 - Camera views do not draw the atmosphere. Their surfaces still receive cloud shadows.

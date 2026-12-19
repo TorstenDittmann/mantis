@@ -85,7 +85,7 @@ White balance, contrast and saturation act on exposed linear light before the to
 | `FocusRange` | 0 | ≥ 0 | Depth on each side of the plane that stays fully sharp. |
 | `Radius` | 0.01 | 0–0.1 | The largest blur radius as a fraction of the output height, at most 32 pixels. |
 
-A surface at view depth d blurs by `Radius × min(max(|d − FocusDistance| − FocusRange, 0) / d, 1)`. Distant surfaces approach the full radius, and anything nearer than half the focus distance reaches it. `DepthOfField.Blur` returns the radius in pixels. Animate `FocusDistance` for a focus pull. Depth of field adds the camera depth prepass, which then draws every opaque surface, and needs a perspective camera.
+A surface at view depth d blurs by `Radius × min(max(|d − FocusDistance| − FocusRange, 0) / d, 1)`. Distant surfaces approach the full radius, and anything nearer than half the focus distance reaches it. `DepthOfField.Blur` returns the radius in pixels. Animate `FocusDistance` for a focus pull. Depth of field reads the camera depth of every opaque surface after the world is drawn, from the opaque pass or from the prepass when another feature needs one, and needs a perspective camera.
 
 Each pixel gathers 48 taps on a Vogel disk of the full radius (after Gustafsson's single-pass bokeh). A tap counts where its own blur reaches the pixel. Taps behind the pixel may not spread farther than twice its blur, so an in-focus subject keeps its edge against a blurred background, while a blurred foreground spreads over it. Both hosts round the same tap offsets, which `DepthOfField.FillTaps` computes on the CPU.
 
@@ -107,7 +107,7 @@ The blur follows McGuire's reconstruction filter. A first pass finds the longest
 | --- | --- | --- |
 | Automatic exposure | 1/256 of the frame plus two 1 × 1, RGBA16F | One read, then one read per block in a single pixel |
 | Color grading | None | A few operations in the existing pass |
-| Depth of field | One RGBA16F frame and the camera depth prepass | 49 color and 49 depth reads |
+| Depth of field | One RGBA16F frame and the camera depth target | 49 color and 49 depth reads |
 | Motion blur | One RGBA16F frame and 1/1,024 for tiles, plus the motion stage | 9 tile reads, 17 color and 17 motion reads |
 
 `TargetCount` and `TargetBytes` on the desktop and `textures.targetBytes` in the browser profile include the effect targets. At 1920 × 1080, depth of field and motion blur add about 16.6 MB each.

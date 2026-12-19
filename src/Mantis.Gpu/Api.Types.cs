@@ -77,6 +77,8 @@ public static partial class Api
         public GPUShaderFormat Format;
         public GPUShaderStage Stage;
         public uint NumSamplers, NumUniformBuffers;
+        /// <summary>Bit n marks sampler slot n as a texture_multisampled_2d&lt;f32&gt;, read with textureLoad.</summary>
+        public uint MultisampledSlots;
     }
 
     public struct GPUVertexBufferDescription

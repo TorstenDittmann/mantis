@@ -48,12 +48,14 @@ public partial class GpuHost
             // The cache must match the new atlas layout.
             ReleaseStaticCascades();
         }
-        if (!plan.Has(FrameStage.Depth) || _sceneDepth != 0 && (_sceneWidth, _sceneHeight) != (Width, Height))
+        // The prepass or the opaque pass provides the sampled camera depth.
+        bool sceneDepth = plan.Produces(FrameResource.SceneDepth);
+        if (!sceneDepth || _sceneDepth != 0 && (_sceneWidth, _sceneHeight) != (Width, Height))
         {
             ReleaseTarget(_sceneDepth);
             _sceneDepth = 0;
         }
-        if (plan.Has(FrameStage.Depth) && _sceneDepth == 0)
+        if (sceneDepth && _sceneDepth == 0)
         {
             _sceneDepth = Target(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler);
             (_sceneWidth, _sceneHeight) = (Width, Height);
@@ -270,23 +272,6 @@ public partial class GpuHost
             ReleaseGPUShader(_device, vertex);
             if (fragment != 0) ReleaseGPUShader(_device, fragment);
         }
-    }
-
-    // Shadow casters seen by the camera, drawn with the depth-only programs.
-    private void DrawSceneDepth(nint commands, Scene scene)
-    {
-        var depth = new GPUDepthStencilTargetInfo
-        {
-            Texture = _sceneDepth, ClearDepth = 1, LoadOp = GPULoadOp.Clear, StoreOp = GPUStoreOp.Store,
-            StencilLoadOp = GPULoadOp.DontCare, StencilStoreOp = GPUStoreOp.DontCare
-        };
-        var pass = Require(BeginGPURenderPass(commands, nint.Zero, 0, depth));
-        try
-        {
-            BindGPUGraphicsPipeline(pass, _shadowPipeline);
-            DrawBatches(commands, pass, scene, RenderPass.Shadow, _shadowPipeline, scene.ViewProjection, camera: true);
-        }
-        finally { EndGPURenderPass(pass); }
     }
 
     private void ReleaseCascadeTargets()

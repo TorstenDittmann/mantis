@@ -1,0 +1,129 @@
+using Mantis.Rendering;
+using static Mantis.Gpu.Api;
+
+namespace Mantis.Graphics;
+
+// The main camera draws its depth once per frame. A plan with a depth prepass draws it into the
+// world depth attachment, copies it into the sampled camera depth and lets the opaque pass continue
+// on the same attachment, so hidden fragments fail the depth test before shading. A plan whose depth
+// readers all run after the opaque pass skips the prepass and copies the opaque pass's own depth.
+public partial class GpuHost
+{
+    // Depth-only programs at the lit sample count, for the camera prepass. The sun and local shadow
+    // maps keep their single-sample programs.
+    private nint _prepassPipeline, _prepassCutoutPipeline, _depthResolvePipeline;
+    // True once this frame's prepass has filled the main camera's world depth attachment.
+    private bool _worldDepthReady;
+
+    private nint WorldDepth => _multisampleDepth != 0 ? _multisampleDepth : _depth;
+
+    private GPUSampleCount LitSampleCount => LitSamples switch
+    {
+        4 => GPUSampleCount.SampleCount4,
+        2 => GPUSampleCount.SampleCount2,
+        _ => GPUSampleCount.SampleCount1
+    };
+
+    // The opaque pass draws every surface the prepass drew, plus any it skipped, with LessOrEqual.
+    // Matching surfaces pass with equal depth, so each covered pixel is shaded once.
+    private void DrawSceneDepth(nint commands, Scene scene)
+    {
+        var samples = LitSampleCount;
+        if (_prepassPipeline == 0) _prepassPipeline = CreatePipeline("shadow", 0, depthOnly: true, samples: samples);
+        if (_prepassCutoutPipeline == 0 && HasMappedWorld(scene))
+            _prepassCutoutPipeline = CreatePipeline("cutout", 1, depthOnly: true, samples: samples);
+        var depth = new GPUDepthStencilTargetInfo
+        {
+            Texture = WorldDepth, ClearDepth = 1, LoadOp = GPULoadOp.Clear, StoreOp = GPUStoreOp.Store,
+            StencilLoadOp = GPULoadOp.DontCare, StencilStoreOp = GPUStoreOp.DontCare
+        };
+        var pass = Require(BeginGPURenderPass(commands, nint.Zero, 0, depth));
+        try
+        {
+            BindGPUGraphicsPipeline(pass, _prepassPipeline);
+            DrawBatches(commands, pass, scene, RenderPass.Shadow, _prepassPipeline, scene.ViewProjection, camera: true);
+        }
+        finally { EndGPURenderPass(pass); }
+        _worldDepthReady = true;
+        KeepSceneDepth(commands);
+    }
+
+    private static bool HasMappedWorld(Scene scene)
+    {
+        foreach (var batch in scene.Batches)
+            if (batch.Mesh.Maps != null && (batch.Passes & RenderPass.Color) != 0) return true;
+        return false;
+    }
+
+    // Copy a single-sample world depth, or resolve a multisampled one to its nearest sample.
+    private void KeepSceneDepth(nint commands)
+    {
+        if (_sceneDepth == 0) return;
+        if (_multisampleDepth == 0)
+        {
+            var copier = Require(BeginGPUCopyPass(commands));
+            CopyGPUTextureToTexture(copier, new GPUTextureLocation { Texture = _depth },
+                new GPUTextureLocation { Texture = _sceneDepth }, (uint)Width, (uint)Height, 1, false);
+            EndGPUCopyPass(copier);
+            return;
+        }
+        if (_depthResolvePipeline == 0) _depthResolvePipeline = CreateDepthResolve();
+        var target = new GPUDepthStencilTargetInfo
+        {
+            Texture = _sceneDepth, ClearDepth = 1, LoadOp = GPULoadOp.DontCare, StoreOp = GPUStoreOp.Store,
+            StencilLoadOp = GPULoadOp.DontCare, StencilStoreOp = GPUStoreOp.DontCare
+        };
+        var pass = Require(BeginGPURenderPass(commands, nint.Zero, 0, target));
+        try
+        {
+            BindGPUGraphicsPipeline(pass, _depthResolvePipeline);
+            ReadOnlySpan<GPUTextureSamplerBinding> textures = [new() { Texture = _multisampleDepth, Sampler = _sampler }];
+            BindGPUFragmentSamplers(pass, 0, textures, 1);
+            DrawGPUPrimitives(pass, 3, 1, 0, 0);
+        }
+        finally { EndGPURenderPass(pass); }
+    }
+
+    private nint CreateDepthResolve()
+    {
+        var vertex = Shader("depth.vert", GPUShaderStage.Vertex);
+        nint fragment = 0;
+        try
+        {
+            fragment = Shader("depth.frag", GPUShaderStage.Fragment, 1, multisampled: 1);
+            var info = new GPUGraphicsPipelineCreateInfo
+            {
+                VertexShader = vertex,
+                FragmentShader = fragment,
+                PrimitiveType = GPUPrimitiveType.TriangleList,
+                RasterizerState = new() { CullMode = GPUCullMode.None },
+                MultisampleState = new() { SampleCount = GPUSampleCount.SampleCount1 },
+                DepthStencilState = new()
+                {
+                    EnableDepthTest = true, EnableDepthWrite = true, CompareOp = GPUCompareOp.Always
+                },
+                TargetInfo = new() { HasDepthStencilTarget = true, DepthStencilFormat = Depth }
+            };
+            return Require(CreateGPUGraphicsPipeline(_device, info, [], [], []));
+        }
+        finally
+        {
+            ReleaseGPUShader(_device, vertex);
+            if (fragment != 0) ReleaseGPUShader(_device, fragment);
+        }
+    }
+
+    // The prepass programs follow the lit sample count, so they go with the lit color programs.
+    private void ReleasePrepass()
+    {
+        if (_prepassPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _prepassPipeline);
+        if (_prepassCutoutPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _prepassCutoutPipeline);
+        _prepassPipeline = _prepassCutoutPipeline = 0;
+    }
+
+    private void ReleaseDepthResolve()
+    {
+        if (_depthResolvePipeline != 0) ReleaseGPUGraphicsPipeline(_device, _depthResolvePipeline);
+        _depthResolvePipeline = 0;
+    }
+}
