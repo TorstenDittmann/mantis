@@ -10,7 +10,8 @@ public partial class GpuHost
     // stage, and the vertex stage too when the surface has a vertex function. Shadow (sun, local
     // lights and camera depth) and Motion exist only for a vertex function, so a moved vertex lands
     // in the same place in every pass. Others keep the shared depth and motion programs.
-    private enum SurfaceProgram { Color, Transparent, Shadow, Motion }
+    // Prepass is the depth program at the lit sample count, for the camera depth that the opaque pass reuses.
+    private enum SurfaceProgram { Color, Transparent, Shadow, Prepass, Motion }
 
     // One program per prepared surface, engine program and vertex layout: meshes with SurfaceMaps
     // use the mapped vertex stage, the fragment variant and the cutout depth program.
@@ -31,13 +32,17 @@ public partial class GpuHost
     {
         if ((passes & RenderPass.Color) != 0) SurfacePipeline(shader, SurfaceProgram.Color, mapped);
         if ((passes & RenderPass.Transparent) != 0) SurfacePipeline(shader, SurfaceProgram.Transparent, mapped);
-        if (shader.Vertex != null && (passes & (RenderPass.Color | RenderPass.Shadow)) != 0)
+        if (shader.Vertex != null && (passes & RenderPass.Shadow) != 0)
             SurfacePipeline(shader, SurfaceProgram.Shadow, mapped);
+        if (shader.Vertex != null && (passes & RenderPass.Color) != 0)
+            SurfacePipeline(shader, SurfaceProgram.Prepass, mapped);
     }
 
     // Return a resident program, creating it on first use, and mark it used this frame.
     private nint SurfacePipeline(SurfaceShader shader, SurfaceProgram program, bool mapped)
     {
+        // Single-sampled, the shadow program already matches the camera depth target.
+        if (program == SurfaceProgram.Prepass && LitSamples <= 1) program = SurfaceProgram.Shadow;
         var key = (shader, program, mapped);
         if (_surfacePipelines.TryGetValue(key, out var entry))
         {
@@ -45,7 +50,7 @@ public partial class GpuHost
             return entry.Handle;
         }
         var vertex = shader.Vertex;
-        if (vertex == null && program is SurfaceProgram.Shadow or SurfaceProgram.Motion)
+        if (vertex == null && program is SurfaceProgram.Shadow or SurfaceProgram.Prepass or SurfaceProgram.Motion)
             throw new InvalidOperationException($"Surface '{shader.Name}' has no vertex function.");
         var samples = LitSamples switch
         {
@@ -60,6 +65,8 @@ public partial class GpuHost
             {
                 SurfaceProgram.Shadow => CreatePipeline(mapped ? "cutout" : "shadow", mapped ? 1u : 0u, depthOnly: true,
                     vertexCode: mapped ? vertex!.Cutout : vertex!.Shadow),
+                SurfaceProgram.Prepass => CreatePipeline(mapped ? "cutout" : "shadow", mapped ? 1u : 0u, depthOnly: true,
+                    samples: samples, vertexCode: mapped ? vertex!.Cutout : vertex!.Shadow),
                 SurfaceProgram.Motion => CreateMotionPipeline(mapped, mapped ? vertex!.MappedMotion : vertex!.Motion),
                 _ => CreatePipeline(mapped ? "mapped" : "custom", mapped ? MappedSamplers : LitSamplers,
                     samples: samples, transparent: program == SurfaceProgram.Transparent, surface: shader,
