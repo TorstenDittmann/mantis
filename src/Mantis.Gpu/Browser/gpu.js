@@ -625,6 +625,21 @@ const imports = {
     commandEncoderRelease: release,
     commandBufferRelease: release,
 
+    deviceCreateComputePipeline: (_, p) => {
+        const compute = p + L.ComputePipelineDescriptor.compute;
+        return put(device.createComputePipeline({
+            label: text(p, L.ComputePipelineDescriptor.label),
+            layout: get(u32(p, L.ComputePipelineDescriptor.layout)) ?? 'auto',
+            compute: { module: get(u32(compute, L.ComputeState.module)), entryPoint: text(compute, L.ComputeState.entryPoint) },
+        }));
+    },
+    commandEncoderBeginComputePass: (encoder, p) =>
+        put(get(encoder).beginComputePass(p ? { label: text(p, L.ComputePassDescriptor.label) } : undefined)),
+    computePassEncoderSetPipeline: (pass, pipeline) => get(pass).setPipeline(get(pipeline)),
+    computePassEncoderSetBindGroup: (pass, index, group) => get(pass).setBindGroup(index, get(group)),
+    computePassEncoderDispatchWorkgroups: (pass, x, y, z) => get(pass).dispatchWorkgroups(x, y, z),
+    computePassEncoderEnd: pass => get(pass).end(),
+
     renderPassEncoderSetPipeline: (pass, pipeline) => get(pass).setPipeline(get(pipeline)),
     renderPassEncoderSetBindGroup: (pass, index, group, count, offsets) => {
         const dynamic = count ? new Uint32Array(runtime.localHeapViewU8().buffer, offsets, count) : undefined;

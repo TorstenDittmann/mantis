@@ -34,7 +34,8 @@ public sealed class InstanceBlocks
     private static readonly ConditionalWeakTable<Instance[], InstanceBlocks> Cache = new();
 
     private Vertex[] _vertices = [];
-    private ulong _vertexRevision, _instanceRevision;
+    private GpuSkin? _skin;
+    private ulong _vertexRevision, _instanceRevision, _skinRevision;
     private bool _sway, _valid;
     private Vector3[] _min = [], _max = [];
 
@@ -66,11 +67,16 @@ public sealed class InstanceBlocks
     private void Refresh(Mesh mesh, Instance[] instances, ulong revision)
     {
         bool sway = mesh.Surface == Surface.Foliage;
+        var skin = mesh.Skin;
+        ulong skinRevision = skin?.Revision ?? 0;
         if (_valid && ReferenceEquals(_vertices, mesh.Vertices) && _vertexRevision == mesh.VertexRevision &&
+            ReferenceEquals(_skin, skin) && _skinRevision == skinRevision &&
             _instanceRevision == revision && _sway == sway && Count == (instances.Length + Size - 1) / Size)
             return;
         _vertices = mesh.Vertices;
         _vertexRevision = mesh.VertexRevision;
+        _skin = skin;
+        _skinRevision = skinRevision;
         _instanceRevision = revision;
         _sway = sway;
         _valid = true;
@@ -126,6 +132,12 @@ public sealed class InstanceBlocks
 
     private static MeshBounds Bounds(Mesh mesh)
     {
+        // A GPU pose keeps the bind vertices. Its animated bounds come from the joint palette.
+        if (mesh.Skin is { } skin)
+            return new MeshBounds
+            {
+                Center = (skin.Min + skin.Max) * .5f, Radius = (skin.Max - skin.Min) * .5f, Revision = skin.Revision
+            };
         var bounds = Meshes.GetValue(mesh.Vertices, static _ => new MeshBounds { Revision = ulong.MaxValue });
         if (bounds.Revision == mesh.VertexRevision) return bounds;
         var min = new Vector3(float.PositiveInfinity);
