@@ -114,9 +114,9 @@ Each image becomes an `Assets/Prepared/<sha256>.mtex` file beside the scene GLB.
 
 | Family | Color and data maps | Normal maps | Hosts |
 | --- | --- | --- | --- |
-| `bc` | BC7, 1 byte per texel | BC5 RG, 1 byte per texel | Desktop GPUs; WebGL with `EXT_texture_compression_bptc` and `_rgtc` |
-| `astc` | ASTC 4x4, 1 byte per texel | ASTC 4x4 | Mobile and Apple GPUs, WebGL with `WEBGL_compressed_texture_astc` |
-| `etc2` | ETC2 RGBA8 with EAC alpha, 1 byte per texel | EAC RG11, 1 byte per texel | WebGL with `WEBGL_compressed_texture_etc`. SDL has no ETC2 path and uses the RGBA8 fallback |
+| `bc` | BC7, 1 byte per texel | BC5 RG, 1 byte per texel | Desktop GPUs with the WebGPU `texture-compression-bc` feature |
+| `astc` | ASTC 4x4, 1 byte per texel | ASTC 4x4 | Mobile and Apple GPUs with the WebGPU `texture-compression-astc` feature |
+| `etc2` | ETC2 RGBA8 with EAC alpha, 1 byte per texel | EAC RG11, 1 byte per texel | Kept for future targets. The hosts have no ETC2 path yet and use the RGBA8 fallback |
 | `rgba8` | Uncompressed, 4 bytes per texel | Uncompressed | Every host |
 
 Preparation reads the material that uses each image to pick its role. Base color and emissive maps filter in linear light and stay sRGB. Each mask material's base color keeps its alpha-test coverage at every level, so cutout foliage and fences do not thin out at a distance. Normal maps store X and Y only. Every level is renormalized and the shader rebuilds Z. Other maps filter as linear data. An image shared by a normal map and another slot is treated as data. The first mask cutoff applies to a shared color image. Hosts upload block formats only when the full-size image is divisible by four on both sides. Other images use the RGBA8 fallback.

@@ -1,6 +1,6 @@
 # Developer beta compatibility
 
-The 0.4.0-beta.4 testing scope is a C# game outside the engine checkout, a local stdio MCP server, headless simulation, and WebGL 2 review. Use a stable .NET 10 SDK. The CLI is a framework-dependent .NET tool. A runtime by itself cannot build games.
+The 0.4.0-beta.4 testing scope is a C# game outside the engine checkout, a local stdio MCP server, headless simulation, and WebGL 2 review. The current engine renders through WebGPU in both hosts; this page records the beta.4 scope. Use a stable .NET 10 SDK. The CLI is a framework-dependent .NET tool. A runtime by itself cannot build games.
 
 ## Platform scope
 

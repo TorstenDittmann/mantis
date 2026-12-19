@@ -1,6 +1,6 @@
 # Find costly or broken geometry without a GPU
 
-Use `audit` to inspect one draw list from a trusted game. It runs the same C# simulation and camera code as the visual hosts. It needs no window, SDL, GPU or browser. An audit can identify a mesh worth simplifying. Use a [frame profile](render-profiling.md) to measure actual rendering cost.
+Use `audit` to inspect one draw list from a trusted game. It runs the same C# simulation and camera code as the visual hosts. It needs no window, GPU or browser. An audit can identify a mesh worth simplifying. Use a [frame profile](render-profiling.md) to measure actual rendering cost.
 
 ## Reproduce a frame
 

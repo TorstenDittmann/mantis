@@ -1,6 +1,6 @@
 # Pick objects and compare materials
 
-Use `pick` to find what a pixel shows at a verified tick. It reports the object ID, source asset, material and visibility decision, plus the surfaces behind it. Picking runs the same C# simulation and camera as the visual hosts and intersects a ray with every triangle on the CPU. It needs no window, SDL, GPU or browser. A whole-frame pick map adds a click-to-pick inspector to [review pages](replay.md#review-a-change).
+Use `pick` to find what a pixel shows at a verified tick. It reports the object ID, source asset, material and visibility decision, plus the surfaces behind it. Picking runs the same C# simulation and camera as the visual hosts and intersects a ray with every triangle on the CPU. It needs no window, GPU or browser. A whole-frame pick map adds a click-to-pick inspector to [review pages](replay.md#review-a-change).
 
 ## Pick a pixel
 

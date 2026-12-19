@@ -133,7 +133,7 @@ if (video) {
     if (failed) return;
     if (active && !frame) {
       frame = document.createElement("iframe");
-      frame.title = name + " WebGL scene";
+      frame.title = name + " WebGPU scene";
       frame.tabIndex = -1;
       frame.src = "public/films/" + name + "/index.html";
       player.append(frame);

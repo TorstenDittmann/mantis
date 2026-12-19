@@ -62,7 +62,7 @@ Keep CPU-only simulation independent of all three profiles. A browser preview ca
 Keep the checklists as the source of truth. Give each area file a unique two-digit number followed by a hyphen. For example, the agent workflow file contains entries in this form.
 
 ```md
-- [x] `DEV-07` Recover from a compiler error in one MCP session. [Regression](../../tests/agent-iteration-smoke.py)
+- [x] `DEV-07` Recover from a compiler error in one MCP session. [Regression](../tests/agent-iteration-smoke.py)
 - [ ] `DEV-09` Measure cold builds, warm edits, asset changes and late seeks.
 ```
 

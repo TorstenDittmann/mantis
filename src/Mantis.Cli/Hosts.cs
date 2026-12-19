@@ -7,7 +7,7 @@ using Mantis.LockedGate;
 
 namespace Mantis.Cli;
 
-/// <summary>Development hosts are built on demand. Plain runs and trace inspection have no SDL or WASM dependencies.</summary>
+/// <summary>Development hosts are built on demand. Plain runs and trace inspection have no GPU or WASM dependencies.</summary>
 internal static class Hosts
 {
     public static int Execute(string[] args, TextWriter output, TextWriter? error = null)

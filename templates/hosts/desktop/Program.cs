@@ -483,7 +483,7 @@ try
             worstMs = ms[^1], drawCalls = host.DrawCalls, totalUploadBytes,
             simulationMs = simulation / frames, sceneMs = sceneTime / frames,
             submissionMs = submission / frames, waitMs = wait / frames, uploadMs = upload / frames,
-            gpuStatus = "unavailable", gpuReason = "SDL GPU has no portable pass timestamp queries.",
+            gpuStatus = "unavailable", gpuReason = "The desktop host does not read GPU pass timestamps.",
             localLights = new
             {
                 buildMs = clusterMs / frames, visible = mostVisible, assignments = mostAssignments,

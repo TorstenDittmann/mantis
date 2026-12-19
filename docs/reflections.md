@@ -48,7 +48,7 @@ Hosts reset the reflection history on the first frame, a resize, a change betwee
 
 ## Check the status
 
-`NativeHost.OcclusionStatus` reads `off` or `active`. `NativeHost.ReflectionStatus` reads `off`, `active` or `reset`, where `reset` is a frame drawn without history. `ReflectionProbes`, `ReflectionSteps` and `OcclusionSamples` give what the last frame used. The WebGL profile reports the same values as `occlusionStatus`, `reflectionStatus`, `reflectionProbes`, `reflectionSteps`, `occlusionSamples` and `reflectionBytes`. `mantis check` reports `reflections["3d"]` with the occlusion, screen reflection and probe settings, or null. Native benchmark receipts include `occlusionStatus`, `reflectionStatus` and `reflectionResets`. SDL `FrameTimings` include `OcclusionMs`.
+`NativeHost.OcclusionStatus` reads `off` or `active`. `NativeHost.ReflectionStatus` reads `off`, `active` or `reset`, where `reset` is a frame drawn without history. `ReflectionProbes`, `ReflectionSteps` and `OcclusionSamples` give what the last frame used. The browser profile reports the same values as `occlusionStatus`, `reflectionStatus`, `reflectionProbes`, `reflectionSteps`, `occlusionSamples` and `reflectionBytes`. `mantis check` reports `reflections["3d"]` with the occlusion, screen reflection and probe settings, or null. Native benchmark receipts include `occlusionStatus`, `reflectionStatus` and `reflectionResets`. Desktop `FrameTimings` include `OcclusionMs`.
 
 ## Cost
 
@@ -60,7 +60,7 @@ Occlusion tests 8–16 depth samples per pixel and blurs 16 more. Reflections ad
 python3 -B tests/reflections-smoke.py
 ```
 
-The [reflection test](../tests/reflections-smoke.py) draws a [fixture](../tests/reflections-fixture.cs) on SDL and WebGL at review and cinematic quality: a red lamp post on a mirror or wet stone floor in front of a wall with a glass pane, a gray block for contact occlusion, and a metal panel where a warm and a cool probe meet. It checks:
+The [reflection test](../tests/reflections-smoke.py) draws a [fixture](../tests/reflections-fixture.cs) on the desktop and in the browser at review and cinematic quality: a red lamp post on a mirror or wet stone floor in front of a wall with a glass pane, a gray block for contact occlusion, and a metal panel where a warm and a cool probe meet. It checks:
 
 - Contact darkening on the floor beside the block, and that open floor, the block's top and the wall change by at most 2/255.
 - That the traced reflection of the lamp post covers at least 60% of its mirrored silhouette below the post, with no red outside it and none without tracing.
@@ -68,7 +68,7 @@ The [reflection test](../tests/reflections-smoke.py) draws a [fixture](../tests/
 - Disocclusion: after an occluder moves, revealed pixels show the fallback, not the old object, and trace again on the next frame.
 - Resets: the first SSR frame in SDR and HDR, the first frame with the post offscreen, and a replay seek with `ResetHistory()` (reason `request`) draw within 1/255 of the same frame without SSR. The traced frames after them report `active`.
 - A probe transition: nine positions across the blend band must match the linear blend of the two probes within 0.02.
-- HDR history, and a six-frame pan across wet stone with TAA, AO, SSR and probes together. SDL and WebGL must agree on every shot within 12/255 at the 99th percentile.
+- HDR history, and a six-frame pan across wet stone with TAA, AO, SSR and probes together. The desktop and browser must agree on every shot within 12/255 at the 99th percentile.
 
 [`ReflectionTests`](../tests/Mantis.Tests/ReflectionTests.cs) cover plans, validation, probe weights, box projection, the atlas, history resets and the uniform layout.
 

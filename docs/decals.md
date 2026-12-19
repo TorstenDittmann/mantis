@@ -2,7 +2,7 @@
 
 [Surface maps](surface-maps.md) · [Undercroft sample](../samples/Undercroft) · [Cross-host test](../tests/decals-smoke.py)
 
-A decal paints grime, damage, footprints or a wet patch onto existing geometry. Mantis projects an image through an oriented box, clips the surface triangles inside the box on the CPU and draws the result as a blended PBR mesh over the surface. The clipped mesh follows its surface when the surface moves, fades in and out over a lifetime, leaves when a set is full and disappears with the wall underneath. SDL and WebGL draw decals with the same transparent pass as other blended [surface maps](surface-maps.md), so they need no extra shader, target or render stage.
+A decal paints grime, damage, footprints or a wet patch onto existing geometry. Mantis projects an image through an oriented box, clips the surface triangles inside the box on the CPU and draws the result as a blended PBR mesh over the surface. The clipped mesh follows its surface when the surface moves, fades in and out over a lifetime, leaves when a set is full and disappears with the wall underneath. The desktop and browser hosts draw decals with the same transparent pass as other blended [surface maps](surface-maps.md), so they need no extra shader, target or render stage.
 
 ## Place a decal
 
@@ -70,4 +70,4 @@ Decals are presentation. Derive their placement from game state, such as recorde
 
 ## Verify
 
-`DecalTests` cover the box orientation, crack-free clipping across a corner, angle fades, the uniform lift, material validation, attachment, draw order, fades, eviction and removal. Run `python3 -B tests/decals-smoke.py --out artifacts/decals-proof` after the [visual test setup](testing.md). The [fixture](../tests/decals-fixture.cs) projects a striped image across the corner of a pillar turned 45°, a patch onto a wall, and a third mark that evicts the first. Every checked pixel must match a reference within 3/255 on SDL and WebGL, with and without multisampling, including both columns that meet at the corner. The frames cover a fade at half coverage, a moved wall, the fading evicted decal, the removed wall and a clean rebuilt wall.
+`DecalTests` cover the box orientation, crack-free clipping across a corner, angle fades, the uniform lift, material validation, attachment, draw order, fades, eviction and removal. Run `python3 -B tests/decals-smoke.py --out artifacts/decals-proof` after the [visual test setup](testing.md). The [fixture](../tests/decals-fixture.cs) projects a striped image across the corner of a pillar turned 45°, a patch onto a wall, and a third mark that evicts the first. Every checked pixel must match a reference within 3/255 on the desktop and in the browser, with and without multisampling, including both columns that meet at the corner. The frames cover a fade at half coverage, a moved wall, the fading evicted decal, the removed wall and a clean rebuilt wall.

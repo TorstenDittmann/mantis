@@ -17,7 +17,7 @@ dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --v
 
 Use `tools/mantis.exe` on Windows. The last command starts an MCP server on standard input and output. For the rest of this guide, put the tools directory on your PATH or use the full tool path.
 
-The tool copies its bundled source to a content-specific directory under the game's ignored `obj/mantis` folder. Each project builds its own copy. Deleting generated output is safe between builds. The next `mantis check` restores the SDK. The NuGet cache stays free of build output. An explicit `MANTIS_ROOT` selects a trusted checkout instead. Desktop and web exports still need their .NET runtime packs, and desktop builds restore SDL from NuGet.
+The tool copies its bundled source to a content-specific directory under the game's ignored `obj/mantis` folder. Each project builds its own copy. Deleting generated output is safe between builds. The next `mantis check` restores the SDK. The NuGet cache stays free of build output. An explicit `MANTIS_ROOT` selects a trusted checkout instead. Desktop and web exports still need their .NET runtime packs, and desktop builds download the checksummed wgpu-native libraries.
 
 To create a package from source, run `dotnet pack src/Mantis.Cli -c Release -o artifacts/packages` in the engine repository. This is a local development package. It has no public feed dependency for Mantis itself.
 

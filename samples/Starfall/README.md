@@ -6,7 +6,7 @@
 
 Clear two drone formations and destroy the Crown before it strips your last hull point. Your ship fires six times a second. Line up with the next target, dodge the pink diamonds and chase the green repair drops.
 
-From the Mantis repository root, run with the .NET 10 SDK and a working SDL GPU driver.
+From the Mantis repository root, run with the .NET 10 SDK and a GPU with Vulkan, Metal or Direct3D 12.
 
 ```sh
 dotnet run -c Release --project src/Mantis.Cli -- play --project samples/Starfall --view 2d
@@ -57,7 +57,7 @@ For a deterministic loss, pass `--replay idle.json --until 2000 --stop defeat` w
 
 Run `python3 tests/game-loop-smoke.py` from the engine root after building the Release CLI. The [MCP test](../../tests/game-loop-smoke.py) verifies the win at tick 1290 and defeat at 1834. It interrupts the winning route after flight tick 500 and checks every remaining state and event against uninterrupted play. The [profile test](../../tests/game-loop-profile.cs) reopens a dock in a fresh game with in-memory storage and verifies migration, promotion and replay isolation.
 
-To render a frame or build a browser version, use a fresh output path. Serve the exported directory over HTTP and open it in a browser with WebGL 2.
+To render a frame or build a browser version, use a fresh output path. Serve the exported directory over HTTP and open it in a browser with WebGPU.
 
 ```sh
 dotnet run -c Release --project src/Mantis.Cli -- capture --project samples/Starfall --from flight.json --tick 441 --view 2d --out fleet.png
