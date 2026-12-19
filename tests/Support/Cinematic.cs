@@ -126,15 +126,7 @@ public static class Cinematic
                 await page.WaitForFunctionAsync(
                     "([frame, tick]) => window.mantisProfile.frame > frame && window.mantisProfile.tick !== tick", first);
             }
-            // Return JSON text: Playwright's own object serialization adds reference IDs to nested objects.
-            var result = JsonNode.Parse(await page.EvaluateAsync<string>("""
-                async () => {
-                    const runtime = getDotnetRuntime(0)
-                    const { Mantis } = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName)
-                    return JSON.stringify([JSON.parse(Mantis.Web.Program.Snapshot()), window.mantisProfile, +document.body.dataset.tick])
-                }
-                """))!.AsArray();
-            var (snapshot, profile, shown) = (result[0]!, result[1]!, (int)result[2]!);
+            var (snapshot, profile, shown) = await ReadState(page);
             Check.That(profile["stages"]!.AsArray().Select(s => (string)s!).SequenceEqual(stages) && (int)profile["tick"]! == shown, profile);
             if (tick is int at)
             {
@@ -157,4 +149,22 @@ public static class Cinematic
         Check.That(remaining.Count == 0, string.Join("\n", remaining));
         return [.. views];
     }
+
+    /// <summary>The game's snapshot, the page's render profile and the tick it shows.</summary>
+    public static async Task<(JsonNode Snapshot, JsonNode Profile, int Shown)> ReadState(IPage page)
+    {
+        // Return JSON text: Playwright's own object serialization adds reference IDs to nested objects.
+        var result = JsonNode.Parse(await page.EvaluateAsync<string>("""
+            async () => {
+                const runtime = getDotnetRuntime(0)
+                const { Mantis } = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName)
+                return JSON.stringify([JSON.parse(Mantis.Web.Program.Snapshot()), window.mantisProfile, +document.body.dataset.tick])
+            }
+            """))!.AsArray();
+        return (result[0]!, result[1]!, (int)result[2]!);
+    }
+
+    /// <summary>Every replay event as "tick kind objectId", in order.</summary>
+    public static string[] Events(JsonArray frames) =>
+        [.. frames.SelectMany(f => f!["events"]!.AsArray().Select(e => $"{f["tick"]} {e!["kind"]} {e["objectId"]}"))];
 }

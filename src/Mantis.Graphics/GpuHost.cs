@@ -75,6 +75,7 @@ public partial class GpuHost : IDisposable
             _device = Require(CreateGPUDevice(GPUShaderFormat.WGSL, false, null));
             Driver = $"WebGPU wgpu-native {GetGPUVersion()} / {GetGPUDeviceDriver(_device)} / {GetGPUDeviceName(_device)}";
             AntialiasLitScenes = quality == "auto" ? DefaultMultisampling(Driver) : quality == "cinematic";
+            AdaptSamples = window != null && quality == "auto" && Environment.GetEnvironmentVariable("MANTIS_MSAA") is null;
 
             if (window != null)
             {
@@ -144,6 +145,7 @@ public partial class GpuHost : IDisposable
         Triangles = CulledInstances = 0;
         Array.Clear(_stats);
         Array.Clear(_cascadeStats);
+        ApplySampleCap();
         RenderDebug.Saved? debug = _debug != DebugView.None ? RenderDebug.Apply(scene, _debug) : null;
         try { DrawScene(scene, pngPath, start); }
         finally { debug?.Restore(scene); }
@@ -304,7 +306,10 @@ public partial class GpuHost : IDisposable
             }
             motionCapture = DownloadMotion(commands);
             if (_window != null)
+            {
                 Present(commands);
+                TrackPresentedFrame();
+            }
         }
         catch
         {

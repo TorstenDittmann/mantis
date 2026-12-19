@@ -17,7 +17,7 @@ mantis inspect threshold.json door --tick 219
 mantis inspect threshold.json camera --tick 480
 mantis play --project samples/Threshold
 mantis export web --project samples/Threshold --out artifacts/threshold
-python3 -B tests/threshold-smoke.py artifacts/threshold
+dotnet run tests/threshold-smoke.cs -- artifacts/threshold
 ```
 
 The first four commands work on a CPU without a GPU or a window. The last check needs the [browser test dependencies](../../docs/testing.md). The door opens fully at tick 219, closes at 888 and the camera returns at 960.
