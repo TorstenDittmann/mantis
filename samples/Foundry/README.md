@@ -16,7 +16,7 @@ From left to right, roughness factors are 0.20, 0.46 and 0.80. A shared map modu
 
 ## Run and inspect
 
-Build the CLI with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll`.
+Build the CLI with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll`.
 
 ```sh
 mantis check --project samples/Foundry
@@ -43,6 +43,6 @@ The original models and the GLBs in [Assets](Assets) are MIT-licensed. The game 
 
 ```sh
 part=socket
-node "$MANTIS_SCULTA" eval --strict --scene --json --out "samples/Foundry/Assets/$part.glb" "samples/Foundry/Art/$part.sculta"
+bun "$MANTIS_SCULTA" eval --strict --scene --json --out "samples/Foundry/Assets/$part.glb" "samples/Foundry/Art/$part.sculta"
 mantis audit --project samples/Foundry --tick 60
 ```

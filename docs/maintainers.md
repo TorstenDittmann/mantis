@@ -21,10 +21,10 @@ Use this guide when changing the engine. For game authors, start with [projects]
 
 ## Reproduce a tick before editing
 
-From the root in a POSIX shell with Python 3 and .NET 10, run this after the [initial build](../AGENTS.md#first-run). All commands in this walkthrough are CPU-only. For PowerShell, set `$cli = "src/Mantis.Cli/bin/Release/net10.0/mantis.dll"` and `$work = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))).FullName`.
+From the root in a POSIX shell with Python 3 and .NET 11, run this after the [initial build](../AGENTS.md#first-run). All commands in this walkthrough are CPU-only. For PowerShell, set `$cli = "src/Mantis.Cli/bin/Release/net11.0/mantis.dll"` and `$work = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))).FullName`.
 
 ```sh
-cli=src/Mantis.Cli/bin/Release/net10.0/mantis.dll
+cli=src/Mantis.Cli/bin/Release/net11.0/mantis.dll
 work=$(mktemp -d)
 dotnet "$cli" run --project samples/Outpost --verify --expect-complete --save "$work/before.json"
 dotnet "$cli" inspect "$work/before.json" door --tick 69
@@ -49,7 +49,7 @@ Use the [release guide](releases.md) to validate version tags, rehearse the buil
 
 [Beta checklist](beta.md) · [Packaged first session](beta-start.md) · [Compatibility](beta-compatibility.md)
 
-Use Python 3.12, a full Git history including dev.20, .NET 10 and the [visual test dependencies](testing.md) for the complete trial. Run from the root on Linux with a fresh destination. The rebuild reads committed files from the named revision. Make changes before producing the candidate.
+Use Python 3.12, a full Git history including dev.20, .NET 11 and the [visual test dependencies](testing.md) for the complete trial. Run from the root on Linux with a fresh destination. The rebuild reads committed files from the named revision. Make changes before producing the candidate.
 
 ```sh
 python3 tools/reproduce_sdk.py HEAD artifacts/beta-rebuild --emit-release
@@ -96,7 +96,7 @@ Use the smallest relevant C# test while iterating, for example `dotnet test test
 | Object picking, camera bookmarks and the review inspector | [Picking guide](picking.md), `ScenePickerTests`, `AgentTests` and `python3 -B tests/pick-smoke.py`. The browser half needs Python Playwright and Chromium. |
 | Geometry audit and static mesh cleanup | [Audit guide](geometry-audit.md), `GeometryAuditTests`, `GeometryCleanupTests`, `python3 -B tests/audit-agent-smoke.py` and `python3 -B tests/audit-smoke.py --native --web`. Omit the two flags for CPU-only checks. |
 | Model poses and animated instances | [Pose updates](gltf.md#reuse-a-pose-for-animation), `ModelPoseTests`, `DynamicInstancesTests`, `python3 -B tests/pose-smoke.py`, `dotnet run -c Release --project benchmarks/Mantis.ThresholdBench -- --check`. Retain the legacy geometry eviction test. |
-| [Sculta-Pipe authoring](sculta.md) | [Compiler adapter](../src/Mantis.Cli/Projects/Sculta.cs) and [preparation](../src/Mantis.Cli/Projects/AssetPrep.Sculta.cs). Run `npm ci --prefix tools/sculta --ignore-scripts`, `python3 -B tools/sample_models.py --check`, `python3 -B tests/sculta-smoke.py` and the [Astrolabe export and replay](../samples/Astrolabe). |
+| [Sculta-Pipe authoring](sculta.md) | [Compiler adapter](../src/Mantis.Cli/Projects/Sculta.cs) and [preparation](../src/Mantis.Cli/Projects/AssetPrep.Sculta.cs). Run `bun install --cwd tools/sculta --frozen-lockfile --ignore-scripts`, `python3 -B tools/sample_models.py --check`, `python3 -B tests/sculta-smoke.py` and the [Astrolabe export and replay](../samples/Astrolabe). |
 | [Optional Blender reimport](reimport.md) | `python3 -B tests/reimport-smoke.py` needs only Python. Run `python3 -B tests/blender-reimport-smoke.py --native --web` with Blender 4.3.2 and the visual dependencies. Run `ReimportBindingTests` for scene and rig lookup changes. |
 | glTF import and scene preparation | [Supported formats and limits](gltf.md), `ModelSceneTests`, `CourtyardTests`, `GltfPackTests`, `GltfImageTests`, `python3 -B tests/scene-assets-smoke.py --pillow`. Run `python3 -B tests/reimport-blender.py` with Blender 4.3.2 and check the [Threshold web export](../samples/Threshold). |
 | Target selection, asset cache and publication | [Dependency and recovery guide](preparation.md#select-assets-for-an-export), `AssetTargetTests`, `AssetPrepRecoveryTests`, `python3 -B tests/prepare-recovery-smoke.py` on Linux and `python3 -B tests/asset-targets-smoke.py` with the visual test dependencies. |

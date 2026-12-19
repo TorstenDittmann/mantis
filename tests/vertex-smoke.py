@@ -20,7 +20,7 @@ from PIL import Image, ImageChops
 
 from render_probe import ROOT, build, webgl
 
-CLI = ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll'
+CLI = ROOT / 'src/Mantis.Cli/bin/Release/net11.0/mantis.dll'
 DOTNET = shutil.which('dotnet')
 
 SURFACE = '''// The instance color tints each blade.
@@ -175,6 +175,11 @@ def check(root, out):
         frames = [Image.open(native / f'{mode}-{i}.png') for mode in ('gpu', 'cpu', 'rest')]
         agree(*frames, f'desktop {i}', out)
     compare_motion(native)
+    # Multisampled, the camera depth prepass needs the moved depth program at four samples too.
+    result = subprocess.run(['dotnet', 'dist/Probe.dll', str(WIDTH), str(HEIGHT), 'gpu', 'cinematic'], cwd=native,
+                            input=data, check=True, capture_output=True, env=env, timeout=180)
+    status = json.loads(result.stdout.decode().strip().splitlines()[-1])
+    assert status['samples'] == 4 and status['surfacePipelines'] == 4, status
     build(browser, 'vertex', web=True)
     requests = {mode: dict(width=WIDTH, height=HEIGHT, fixture=json.loads(data), mode=mode) for mode in ('gpu', 'cpu', 'rest')}
     pngs = webgl(browser, 'vertex', requests)

@@ -8,7 +8,7 @@ Take a 16-second camera trip down a vaulted library aisle. As the camera approac
 
 ## Run and inspect
 
-Build the CLI with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll`.
+Build the CLI with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll`.
 
 ```sh
 mantis run --project samples/Clerestory --verify --expect-complete --save clerestory.json

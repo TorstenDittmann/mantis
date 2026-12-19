@@ -36,7 +36,7 @@ def build(folder, name, web, game=False, sources=()):
         refs += '<ProjectReference Include="$(MantisRoot)/src/Mantis.Game/Mantis.Game.csproj" />'
     (folder / 'Probe.csproj').write_text(f'''<Project Sdk="{sdk}">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

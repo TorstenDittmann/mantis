@@ -37,7 +37,7 @@ def execute(cwd, *command, environment=env):
 with tempfile.TemporaryDirectory(prefix="mantis-sdk-") as folder:
     work = Path(folder).resolve()
     assert ROOT not in work.parents, "Use a system temp directory outside the Mantis checkout"
-    # CI images may also contain a newer SDK. Pin the same .NET 10 family for the host and clients.
+    # CI images may also contain a newer SDK. Pin the same .NET 11 family for the host and clients.
     shutil.copyfile(ROOT / "global.json", work / "global.json")
     tools = work / "tools"
     project = work / "Duck Patrol"
@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix="mantis-sdk-") as folder:
     report = mantis("doctor", "--json", cwd=work)
     assert report["ready"] and report["version"] == options.version and report["engine"] == "package", report
     assert report["project"]["selection"] == "none" and all(report["targets"].values()), report
-    assert report["dotnet"]["sdk"].startswith("10.") and report["format"] == "mantis.doctor/1", report
+    assert report["dotnet"]["sdk"].startswith("11.") and report["format"] == "mantis.doctor/1", report
     # A probe must leave even an invalid project entirely untouched and keep paths out of reports.
     probe = work / "private-project-name"
     probe.mkdir()

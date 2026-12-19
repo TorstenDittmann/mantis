@@ -21,6 +21,11 @@ on:
 permissions:
   contents: read
 
+# mise installs the tools pinned in mise.toml. Keep the shared .NET root out of any
+# DOTNET_ROOT a runner image may set, so mise never writes into a system directory.
+env:
+  MISE_DOTNET_ROOT: ${{ github.workspace }}/../.mise-dotnet
+
 # A newer commit on the same PR cancels the older run. Runs on main and tagged
 # releases are never cancelled. The literal prefix keeps the
 # two workflows apart when release.yml calls both in one run.
@@ -34,9 +39,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: jdx/mise-action@v5
         with:
-          dotnet-version: '10.0.x'
+          install_args: dotnet python
       - name: Validate roadmap totals, evidence and handoff
         run: |
           dotnet run tools/roadmap.cs -- --check
@@ -84,12 +89,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: jdx/mise-action@v5
         with:
-          dotnet-version: '10.0.x'
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
+          install_args: dotnet python
       - name: Install image and workflow test dependencies
         run: python3 -m pip install Pillow PyYAML
       - name: Test tag checks and simulate GitHub publication
@@ -148,19 +150,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-dotnet@v6
+      - uses: jdx/mise-action@v5
         with:
-          dotnet-version: '10.0.x'
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
+          install_args: dotnet python
       - run: dotnet pack src/Mantis.Cli -c Release -o artifacts/packages
       - name: Read historical games and recordings
         run: python3 tests/compatibility-smoke.py
-      - name: Interrupt, recover and roll back installed SDK upgrades
-        run: |
-          python3 tests/sdk-upgrade.py artifacts/packages
-          python3 tests/sdk-upgrade.py artifacts/packages --previous 0.4.0-dev.20
+      # The upgrade regression packs 0.4.0-dev.1 and dev.20, which target .NET 10.
+      # It returns once a .NET 11 release exists to upgrade from.
       - name: Exercise the loopback authority and reconnect two clients
         run: python3 tests/relay-smoke.py
       - name: Exercise mutual TLS, version checks, invalid input and capacity limits
@@ -183,19 +180,16 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: jdx/mise-action@v5
         with:
-          dotnet-version: '10.0.x'
+          install_args: dotnet python
       - run: dotnet build -c Release
       - run: dotnet test -c Release --no-build
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
       - name: Install the standalone development tool and edit a project
         run: |
           dotnet pack src/Mantis.Cli -c Release --no-build -o artifacts/packages
           python tests/sdk-smoke.py artifacts/packages
       - name: Verify Outpost without a display
-        run: dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll run --project samples/Outpost --verify --expect-complete
+        run: dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Outpost --verify --expect-complete
       - name: Package the native player
-        run: dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export desktop --project samples/Outpost --out artifacts/outpost
+        run: dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export desktop --project samples/Outpost --out artifacts/outpost

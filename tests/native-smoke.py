@@ -10,8 +10,8 @@ from PIL import Image, ImageChops
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ['dotnet', ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll']
-HOST = ['dotnet', ROOT / 'src/Mantis.Desktop/bin/Release/net10.0/Mantis.Desktop.dll', '--request']
+CLI = ['dotnet', ROOT / 'src/Mantis.Cli/bin/Release/net11.0/mantis.dll']
+HOST = ['dotnet', ROOT / 'src/Mantis.Desktop/bin/Release/net11.0/Mantis.Desktop.dll', '--request']
 SIZE = (512, 288)
 
 

@@ -8,7 +8,7 @@ import tempfile
 import time
 
 root = Path(__file__).resolve().parents[1]
-cli = ["dotnet", root / "src/Mantis.Cli/bin/Release/net10.0/mantis.dll"]
+cli = ["dotnet", root / "src/Mantis.Cli/bin/Release/net11.0/mantis.dll"]
 env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
 
 

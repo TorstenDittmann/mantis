@@ -21,7 +21,7 @@ from render_probe import build, webgl
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-CLI = ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll'
+CLI = ROOT / 'src/Mantis.Cli/bin/Release/net11.0/mantis.dll'
 WIDTH, HEIGHT = 128, 64
 VIEWS = dict(frame=0, albedo=1, normals=2, roughness=3, depth=4, ids=5, direct=6, indirect=7, reflections=8,
              shadows=9, motion=10, overdraw=11)

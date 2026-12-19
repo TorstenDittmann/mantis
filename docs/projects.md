@@ -1,6 +1,6 @@
 # Build your own game
 
-Install the .NET 10 SDK. Games can live in their own repositories. The Mantis tool includes the project runtime and templates. Only build trusted C# projects, since a build or run can execute arbitrary project code.
+Install the .NET 11 SDK. Games can live in their own repositories. The Mantis tool includes the project runtime and templates. Only build trusted C# projects, since a build or run can execute arbitrary project code.
 
 ## Install a packaged build
 
@@ -32,7 +32,7 @@ From the Mantis root, build the command once. This shell function keeps working 
 ```sh
 export MANTIS_ROOT="$PWD"
 dotnet build src/Mantis.Cli -c Release
-mantis() { dotnet "$MANTIS_ROOT/src/Mantis.Cli/bin/Release/net10.0/mantis.dll" "$@"; }
+mantis() { dotnet "$MANTIS_ROOT/src/Mantis.Cli/bin/Release/net11.0/mantis.dll" "$@"; }
 mantis new ../Tidepool --title "Duck Patrol"
 cd ../Tidepool
 mantis check

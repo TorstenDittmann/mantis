@@ -1,10 +1,10 @@
 # Authenticated multiplayer transport
 
-[`Mantis.Transport`](../src/Mantis.Transport) is an optional .NET 10 library for native clients and headless authorities. It uses TCP with mutual TLS 1.3 through `SslStream`. Reference its project from the host that needs it. The game library, single-player hosts and static browser player have no dependency on it. Browsers would need a separate transport.
+[`Mantis.Transport`](../src/Mantis.Transport) is an optional .NET 11 library for native clients and headless authorities. It uses TCP with mutual TLS 1.3 through `SslStream`. Reference its project from the host that needs it. The game library, single-player hosts and static browser player have no dependency on it. Browsers would need a separate transport.
 
 ## Run the local integration test
 
-Run `python3 tests/secure-relay-smoke.py` with the .NET 10 SDK on a host that supports TLS 1.3. [SecureRelay](../samples/SecureRelay) creates short-lived test certificates in memory and binds ephemeral ports on IPv4 loopback. It leaves system trust, local keys and public interfaces untouched.
+Run `python3 tests/secure-relay-smoke.py` with the .NET 11 SDK on a host that supports TLS 1.3. [SecureRelay](../samples/SecureRelay) creates short-lived test certificates in memory and binds ephemeral ports on IPv4 loopback. It leaves system trust, local keys and public interfaces untouched.
 
 The test connects authorized clients and exercises a missing certificate, an unrelated issuer, a trusted but unregistered certificate, an occupied slot, a wrong server name, incompatible protocols and build IDs, a forged slot, non-finite motion, an oversized frame and an out-of-window tick. The authority checks zero accepted or queued input before stepping, then verifies that the first tick left the score unchanged. Two assigned players fill the input window and score four points. Duplicate commands score nothing. Separate listeners exercise admission, connection, request and timeout limits. This verifies local protocol behavior. It does not establish public deployment readiness or wide-area performance.
 
