@@ -1,4 +1,4 @@
-"""Check PBR maps, per-map sampling, alpha and shadow coverage on SDL and WebGL."""
+"""Check PBR maps, per-map sampling, alpha and shadow coverage on SDL and the web."""
 import argparse
 import base64
 import io
@@ -109,10 +109,10 @@ def pixels(image, mode, host):
 
 
 def check(folder, results, out, web):
-    host = 'webgl' if web else 'sdl'
+    host = 'web' if web else 'sdl'
     shots = {}
     previous = None
-    live = uploads = mips = 0
+    live = 0
     has_mip = False
     for i, (mode, data) in enumerate(zip(FRAMES, results, strict=True)):
         source = io.BytesIO(base64.b64decode(data.pop('png'))) if web else folder / f'{i}.png'
@@ -125,21 +125,20 @@ def check(folder, results, out, web):
         # The mip stays resident after changing the sampler back to nearest.
         # Both kinds of shadow scene retain only the grid's coverage texture.
         count = 0 if mode == EMPTY else 5 if mode in (GRID, MIP) else 1
-        uploads += max(0, count-live)
         live = count
-        mips += mode == MIP and not has_mip
         has_mip = mode == MIP or (mode == GRID and has_mip)
         expected = {0: 0, 1: 16, 5: 56 + 4*has_mip}[live]
         assert data['bytes'] == expected, (host, i, data)
         assert data['faces'] == (6 if mode == LOCAL else 0), (host, i, data)
         if i and (mode == previous or mode == EMPTY or (previous, mode) == (MIP, GRID)):
             assert data['upload'] == 0, (host, i, data)
-        if (previous, mode) == (GRID, MIP):  # SDL recreates the image. WebGL generates in place.
-            assert data['upload'] == (0 if web else 16), (host, i, data)
+        if (previous, mode) == (GRID, MIP):  # The image is recreated with room for its mip.
+            assert data['upload'] == 16, (host, i, data)
         previous = mode
         if web:
-            assert (data['live'], data['uploads'], data['releases'], data['mips']) == (
-                live, uploads, uploads-live, mips), (i, data)
+            # Live WebGPU textures: material images, one of them with a generated mip chain.
+            mipped = int(has_mip and live == 5)
+            assert (data.pop('live'), data.pop('mipped')) == (live, mipped), (i, data, live, mipped)
         if mode in shots:
             assert shots[mode].tobytes() == rgb.tobytes(), (host, i, 'repeat changed')
         else:
@@ -153,23 +152,26 @@ def run(root, out):
     build(native, 'mapped', web=False)
     lines = subprocess.check_output(['dotnet', 'dist/Probe.dll', *map(str, FRAMES)], cwd=native,
                                     env=dict(os.environ, XDG_RUNTIME_DIR=str(root)), timeout=90)
-    first = check(native, [json.loads(line) for line in lines.splitlines()], out, web=False)
+    stats = [json.loads(line) for line in lines.splitlines()]
+    first = check(native, stats, out, web=False)
     build(browser, 'mapped', web=True)
     results = webgl(browser, 'mapped', {'cards': dict(frames=FRAMES)})
     second = check(browser, results['cards'], out, web=True)
+    # The browser runs the same renderer, so its counters match the desktop's frame by frame.
+    assert results['cards'] == stats, (results['cards'], stats)
     worst = 0
     for mode in first:
         diff = ImageChops.difference(first[mode], second[mode])
         worst = max(worst, *(peak for _, peak in diff.getextrema()))
         assert worst <= 2, (mode, worst, diff.getbbox())
-    print(f'SDL and WebGL passed {len(FRAMES)} mapped frames, 60 peak material bytes, max RGB difference {worst}/255')
+    print(f'SDL and web passed {len(FRAMES)} mapped frames, 60 peak material bytes, max RGB difference {worst}/255')
 
 
 if __name__ == '__main__':
     if not __debug__:
         raise SystemExit('Run without Python optimization to enable assertions.')
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--out', type=Path, help='Keep SDL and WebGL captures in a new directory.')
+    parser.add_argument('--out', type=Path, help='Keep SDL and web captures in a new directory.')
     args = parser.parse_args()
     if args.out:
         args.out.mkdir(parents=True)

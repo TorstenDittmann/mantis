@@ -1,4 +1,4 @@
-"""Check cascaded sun shadows on SDL and WebGL: thin casters at noon and sunset, blended cascade
+"""Check cascaded sun shadows on SDL and the web: thin casters at noon and sunset, blended cascade
 transitions, contact shadows, local shadow budgets, per-cascade counts and shimmer under motion."""
 import argparse
 import base64
@@ -169,7 +169,7 @@ def shimmer(images):
 
 
 def check(native_dir, results, out, native):
-    name = 'sdl' if native else 'webgl'
+    name = 'sdl' if native else 'web'
     images, reports = [], []
     parity = 0
     for n, (frame, result) in enumerate(zip(FRAMES, results, strict=True)):
@@ -197,19 +197,18 @@ def check(native_dir, results, out, native):
             assert all(c >= 40 for c in checked), ('cascade coverage', name, frame, checked)
             reports.append(f'{"noon" if kind == NOON else "sunset"} x{count}: {sum(checked)} probes '
                            f'{checked} max error {worst}')
-        if native:
-            atlas = 4 * 1024 * 1024 * count
-            local = 4 * 128 * 128 * 24 if scene == BUDGET and result['faces'] else 0
-            extra = 4 * WIDTH * HEIGHT if contact else 0
-            assert result['bytes'] == atlas + local + extra + 8 * WIDTH * HEIGHT, (name, n, result)
-        else:
+        atlas = 4 * 1024 * 1024 * count
+        local = 4 * 128 * 128 * 24 if scene == BUDGET and result['faces'] else 0
+        extra = 4 * WIDTH * HEIGHT if contact else 0
+        assert result['bytes'] == atlas + local + extra + 8 * WIDTH * HEIGHT, (name, n, result)
+        if not native:
             with Image.open(native_file) as sdl:
                 diff = ImageChops.difference(image, sdl.convert('RGB'))
             peak = max(p for _, p in diff.getextrema())
             hist = diff.convert('L').histogram()
             over = sum(hist[6:])
-            # Depth formats differ (D32F and D24). Allow isolated texel ties along shadow edges.
-            assert over <= WIDTH * HEIGHT // 400, ('SDL vs WebGL', n, frame, peak, over, diff.getbbox())
+            # Both run the same WebGPU renderer. Allow isolated texel ties along shadow edges.
+            assert over <= WIDTH * HEIGHT // 400, ('SDL vs web', n, frame, peak, over, diff.getbbox())
             parity = max(parity, over)
     stable = shimmer(images[4:10])
     unstable = shimmer(images[10:16])
@@ -223,7 +222,7 @@ def check(native_dir, results, out, native):
     print(f'{name}: shimmer pixels per step {stable} snapped, {unstable} unsnapped; '
           f'contact shadows darkened {darker} pixels', flush=True)
     if not native:
-        print(f'SDL and WebGL frames agree, at most {parity} pixels differ by more than 5/255')
+        print(f'SDL and web frames agree, at most {parity} pixels differ by more than 5/255')
 
 
 def run(root, out):
@@ -232,18 +231,26 @@ def run(root, out):
     args = [','.join(map(str, frame)) for frame in FRAMES]
     lines = subprocess.check_output(['dotnet', 'dist/Probe.dll', str(WIDTH), str(HEIGHT), *args],
                                     cwd=native, env=dict(os.environ, XDG_RUNTIME_DIR=str(root)), timeout=300)
-    check(native, [json.loads(line) for line in lines.splitlines()], out, native=True)
+    sdl = [json.loads(line) for line in lines.splitlines()]
+    check(native, sdl, out, native=True)
     build(browser, 'cascades', web=True)
     case = dict(width=WIDTH, height=HEIGHT, frames=FRAMES)
-    results = webgl(browser, 'cascades', {'yard': case})
-    check(native, results['yard'], out, native=False)
+    web = webgl(browser, 'cascades', {'yard': case})['yard']
+    check(native, web, out, native=False)
+    # The browser runs the same renderer, so its counters match the desktop's frame by frame.
+    for n, (a, b) in enumerate(zip(sdl, web)):
+        keys = ('cascades', 'faces', 'dropped', 'targets', 'bytes', 'releases', 'depth')
+        assert {k: a[k] for k in keys} == {k: b[k] for k in keys}, ('counters', n, a, b)
+        # One depth atlas per cascade set and a depth target with contact shadows stay live.
+        assert b['live'] >= 1, ('live depth textures', n, b['live'])
+    print(f'web counters match SDL in all {len(web)} frames; target releases {web[-1]["releases"]}')
 
 
 if __name__ == '__main__':
     if not __debug__:
         raise SystemExit('Run without Python optimization to enable assertions.')
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--out', type=Path, help='Keep SDL and WebGL captures in a new directory.')
+    parser.add_argument('--out', type=Path, help='Keep SDL and web captures in a new directory.')
     options = parser.parse_args()
     if options.out:
         options.out.mkdir(parents=True)

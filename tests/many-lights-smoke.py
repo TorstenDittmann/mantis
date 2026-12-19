@@ -1,4 +1,4 @@
-"""Check 117 clustered lamps against point-light radiometry and compare SDL with WebGL."""
+"""Check 117 clustered lamps against point-light radiometry and compare SDL with the web."""
 import argparse
 import base64
 import io
@@ -67,10 +67,11 @@ def run(root, out):
     results = webgl(browser, 'many-lights', {'hall': dict(width=WIDTH, height=HEIGHT, frames=FRAMES)})['hall']
     worst = parity = 0
     for i, (mode, result) in enumerate(zip(FRAMES, results, strict=True)):
-        assert result['faces'] == stats[i]['faces'], (i, result, stats[i])
+        # The browser runs the same renderer, so its light counters match the desktop's.
+        assert {k: result[k] for k in stats[i]} == stats[i], (i, {k: result[k] for k in stats[i]}, stats[i])
         with Image.open(native / f'{i}.png') as sdl, \
                 Image.open(io.BytesIO(base64.b64decode(result['png']))) as browser_image:
-            images = {'sdl': sdl.convert('RGB'), 'webgl': browser_image.convert('RGB')}
+            images = {'sdl': sdl.convert('RGB'), 'web': browser_image.convert('RGB')}
         for name, image in images.items():
             assert image.size == (WIDTH, HEIGHT)
             if out:
@@ -84,21 +85,21 @@ def run(root, out):
                 error = max(abs(a-b) for a, b in zip(actual, target))
                 assert error <= 3, (name, i, mode, point, actual, target)
                 worst = max(worst, error)
-        diff = ImageChops.difference(images['sdl'], images['webgl'])
+        diff = ImageChops.difference(images['sdl'], images['web'])
         peak = max(top for _, top in diff.getextrema())
         if mode == 3:
-            # 32-bit float and 24-bit integer shadow depths round isolated grazing texels differently.
+            # Software rasterizers round isolated grazing shadow texels differently.
             stray = sum(max(pixel) > 2 for pixel in diff.get_flattened_data())
-            assert peak <= 16 and stray <= WIDTH * HEIGHT // 100, ('SDL vs WebGL', i, mode, peak, stray)
+            assert peak <= 16 and stray <= WIDTH * HEIGHT // 100, ('SDL vs web', i, mode, peak, stray)
         else:
             parity = max(parity, peak)
-            assert peak <= 2, ('SDL vs WebGL', i, mode, peak, diff.getbbox())
+            assert peak <= 2, ('SDL vs web', i, mode, peak, diff.getbbox())
         if mode >= 2:
             # Perspective frames must show many separate pools of colored light.
             colors = {pixel for pixel in images['sdl'].get_flattened_data() if max(pixel) - min(pixel) > 40}
             assert len(colors) > 500, (i, len(colors))
     print(f'{len(FRAMES)} frames of {len(LAMPS)} lamps, {len(PROBES)} probes, '
-          f'max probe error {worst}/255, max unshadowed SDL and WebGL difference {parity}/255, '
+          f'max probe error {worst}/255, max unshadowed SDL and web difference {parity}/255, '
           f'up to {max(s["assignments"] for s in stats)} light-cluster pairs')
 
 
@@ -106,7 +107,7 @@ if __name__ == '__main__':
     if not __debug__:
         raise SystemExit('Run without Python optimization to enable assertions.')
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--out', type=Path, help='Keep SDL and WebGL captures in a new directory.')
+    parser.add_argument('--out', type=Path, help='Keep SDL and web captures in a new directory.')
     options = parser.parse_args()
     if options.out:
         options.out.mkdir(parents=True)

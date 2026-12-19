@@ -1,4 +1,4 @@
-"""Prepare 2K, 4K and 8K textures offline and check normal maps, cutouts and a grazing floor on SDL and WebGL.
+"""Prepare 2K, 4K and 8K textures offline and check normal maps, cutouts and a grazing floor on SDL and the web.
 
 The test writes original synthetic art and three glTF scenes, runs `mantis prepare` for the desktop and web
 targets plus a lossless reference, then renders every encoding through the real loaders on both hosts.
@@ -240,9 +240,11 @@ def browser(probe, folder, plan):
         shots = [pixels(base64.b64decode(r['png'])) for r in answer['results']]
         result[size, variant] = measure(*shots[:2], *(shots[2:] if extras else (None, None)))
         result[size, variant]['gpuBytes'] = answer['results'][0]['bytes'] + answer['results'][1]['bytes']
-        result[size, variant]['uploads'] = answer['results'][-1]['uploads']
-        result[size, variant]['formats'] = answer['formats']
-    print(f'WebGL drew {sum(len(r["frames"]) for r in requests.values())} frames from {folder.name} '
+        result[size, variant]['encoding'] = answer['results'][0]['encoding']
+        result[size, variant]['formats'] = sorted({f for r in answer['results'] for f in r['formats']})
+        result[size, variant]['generated'] = max(r['generated'] for r in answer['results'])
+        result[size, variant]['features'] = answer['features']
+    print(f'Web drew {sum(len(r["frames"]) for r in requests.values())} frames from {folder.name} '
           f'in {time.time() - started:.1f} s', flush=True)
     return result
 
@@ -298,9 +300,9 @@ def run(root):
     gl = browser(root / 'browser', root / 'web', [(s, v, web_files[s], v == 'astc') for s in SIZES for v in ('astc', 'bc')])
     gl |= browser(root / 'browser', root / 'reference',
                   [(s, v, reference_files[s], v == 'rgba8') for s in REFERENCE for v in ('rgba8', 'etc2', 'runtime')])
-    files = {('SDL', 'bc'): (desktop_files, desktop_costs), ('WebGL', 'bc'): (web_files, web_costs),
-             ('WebGL', 'astc'): (web_files, web_costs)}
-    for host in ('SDL', 'WebGL'):
+    files = {('SDL', 'bc'): (desktop_files, desktop_costs), ('web', 'bc'): (web_files, web_costs),
+             ('web', 'astc'): (web_files, web_costs)}
+    for host in ('SDL', 'web'):
         for variant in ('rgba8', 'etc2'):
             files[host, variant] = (reference_files, reference_costs)
     return cover, sdl, gl, files, {'desktop': desktop_costs, 'web': web_costs, 'reference': reference_costs}
@@ -322,7 +324,7 @@ def expected_bytes(files, costs, encoding):
 
 def check(cover, sdl, gl, files):
     """Assertions over every frame. Return the number of checked frames."""
-    for host, results in (('SDL', sdl), ('WebGL', gl)):
+    for host, results in (('SDL', sdl), ('web', gl)):
         for (size, variant), m in results.items():
             name = f'{host} {size} {variant}'
             full, window = cover[size]
@@ -352,19 +354,26 @@ def check(cover, sdl, gl, files):
                 set_files, costs = files[host, variant]
                 encoding = m.get('encoding') or {'bc': 'bc7', 'astc': 'astc4x4', 'etc2': 'etc2-rgba8'}.get(variant, 'rgba8')
                 assert m['gpuBytes'] == expected_bytes(set_files[size], costs, encoding), (name, m['gpuBytes'], encoding)
-            if host == 'WebGL':
-                uploads = m['uploads']
-                if variant in ('astc', 'bc', 'etc2'):
-                    assert uploads['rgba8'] == 0 and uploads['generated'] == 0 and uploads['compressed'] > 0, (name, uploads)
+            if host == 'web':
+                # Live WebGPU textures show the chosen encoding. Prepared images arrive with every level,
+                # so the GPU generates mips only for runtime pixels. BC and ASTC need the adapter feature.
+                formats, generated = m['formats'], m['generated']
+                feature = {'bc': 'texture-compression-bc', 'astc': 'texture-compression-astc'}.get(variant)
+                if variant in ('astc', 'bc'):
+                    compressed = m['encoding'] != 'rgba8'
+                    assert compressed == (feature in m['features']), (name, m['encoding'], m['features'])
+                    assert compressed == any(f.startswith(variant) for f in formats), (name, formats)
+                if variant in ('astc', 'bc', 'etc2', 'rgba8'):
+                    assert generated == 0, (name, formats, generated)
                 elif variant == 'runtime':
-                    assert uploads['generated'] > 0, (name, uploads)
+                    assert generated > 0, (name, formats, generated)
     # Both hosts decode the same BC blocks the same way, and the lossless reference matches across hosts too.
     for key in set(sdl) & set(gl):
         a, b = sdl[key], gl[key]
         for metric in ('wallNear', 'floorMid', 'fenceNear', 'fenceFar'):
             assert abs(a[metric] - b[metric]) < (.01 if metric.startswith('fence') else 1.5), (key, metric, a[metric], b[metric])
-    # SDL has no ETC2 formats and decodes them on the CPU. WebGL with the extension uploads them compressed.
-    assert all(sdl[s, 'etc2']['encoding'] == 'rgba8' for s in REFERENCE)
+    # The renderer samples no ETC2 formats on either host and decodes them on the CPU.
+    assert all(results[s, 'etc2']['encoding'] == 'rgba8' for results in (sdl, gl) for s in REFERENCE)
     return len(sdl) + len(gl)
 
 
@@ -402,10 +411,10 @@ if __name__ == '__main__':
         args.out.mkdir(parents=True)
     with tempfile.TemporaryDirectory(prefix='mantis-textures-') as temp:
         cover, sdl, gl, files, costs = run(Path(temp))
-    for host, results in (('sdl', sdl), ('webgl', gl)):
+    for host, results in (('sdl', sdl), ('web', gl)):
         for key, m in results.items():
             print(host, *key, {k: (round(v, 3) if isinstance(v, float) else v) for k, v in m.items()
-                               if k not in ('cards', 'floor', 'formats')}, flush=True)
+                               if k not in ('cards', 'floor')}, flush=True)
             if args.out:
                 for view in ('cards', 'floor'):
                     Image.fromarray(m[view].astype(np.uint8)).save(args.out / f'{host}-{key[0]}-{key[1]}-{view}.png')
@@ -414,5 +423,5 @@ if __name__ == '__main__':
     print(costs_table)
     if args.out:
         (args.out / 'costs.md').write_text(costs_table + '\n')
-    print(f'SDL and WebGL passed {frames_checked} texture sets at 2K, 4K and 8K: cutout coverage, normal relief, '
+    print(f'SDL and web passed {frames_checked} texture sets at 2K, 4K and 8K: cutout coverage, normal relief, '
           f'mipmapped and anisotropic floors, compressed against lossless frames and GPU bytes against the costs.')
