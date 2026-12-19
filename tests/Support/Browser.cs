@@ -47,4 +47,17 @@ public static class Browser
 
     /// <summary>The last frame a capture=1 page drew, as RGB.</summary>
     public static async Task<Rgb> Frame(IPage page) => Rgb.FromPng(await FramePng(page));
+
+    /// <summary>
+    /// Run action, such as a key press, then wait until a capture=1 page has drawn after it and return that frame
+    /// as PNG bytes. State changes apply when the event is handled, so any frame drawn later shows them.
+    /// </summary>
+    public static async Task<byte[]> FrameAfter(IPage page, Func<Task> action, int timeoutSeconds = 180)
+    {
+        var before = await page.EvaluateAsync<int>("window.mantisRenderer.frames");
+        await action();
+        await page.WaitForFunctionAsync($"window.mantisRenderer.frames > {before} && !window.mantisRenderer.busy",
+            null, new() { Timeout = timeoutSeconds * 1000 });
+        return await FramePng(page);
+    }
 }

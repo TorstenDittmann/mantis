@@ -61,6 +61,7 @@ public sealed partial class Assets
     private readonly Dictionary<string, EnvironmentMap> _environments = new(StringComparer.Ordinal);
     private readonly Dictionary<string, SurfaceShader> _surfaces = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ScreenShader> _screens = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ResolveShader> _resolves = new(StringComparer.Ordinal);
     private readonly List<AssetInfo> _metadata = [];
 
     private Assets() { }
@@ -77,6 +78,8 @@ public sealed partial class Assets
     public SurfaceShader Surface(string id) => Lookup(_surfaces, "surface", id);
     /// <summary>A prepared screen function. Create an effect from it once and assign it to a Lens.</summary>
     public ScreenShader Screen(string id) => Lookup(_screens, "screen", id);
+    /// <summary>A prepared resolve function. Create an effect from it once and assign it to Scene.Resolve.</summary>
+    public ResolveShader Resolve(string id) => Lookup(_resolves, "resolve", id);
 
     private static T Lookup<T>(Dictionary<string, T> entries, string kind, string id) =>
         entries.TryGetValue(id, out var value) ? value : throw new InvalidDataException($"Unknown {kind} '{id}'.");
@@ -166,12 +169,13 @@ public sealed partial class Assets
         var environmentFiles = new Dictionary<string, EnvironmentMap>(StringComparer.Ordinal);
         var surfaceFiles = new Dictionary<string, SurfaceShader>(StringComparer.Ordinal);
         var screenFiles = new Dictionary<string, ScreenShader>(StringComparer.Ordinal);
+        var resolveFiles = new Dictionary<string, ResolveShader>(StringComparer.Ordinal);
         var prefabs = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var section in root.EnumerateObject())
         {
             if (section.Name == "atlas")
                 continue;
-            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "screens"))
+            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "screens" or "resolves"))
                 throw new InvalidDataException($"Unsupported asset section '{section.Name}'.");
             if (section.Value.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException($"Expected an object of stable IDs in '{section.Name}'.");
@@ -245,6 +249,16 @@ public sealed partial class Assets
                         }
                         _screens.Add(id, screen);
                         _metadata.Add(new("screen", id, screenPath) { Parameters = [.. screen.Parameters] });
+                        break;
+                    case "resolves":
+                        string resolvePath = PathFor(value, id, ".resolve");
+                        if (!resolveFiles.TryGetValue(resolvePath, out var resolve))
+                        {
+                            resolve = Decode(id, resolvePath, open, ResolveShader.Load);
+                            resolveFiles.Add(resolvePath, resolve);
+                        }
+                        _resolves.Add(id, resolve);
+                        _metadata.Add(new("resolve", id, resolvePath) { Parameters = [.. resolve.Parameters] });
                         break;
                     case "prefabs":
                         if (prefabs.Count >= 4096) throw new InvalidDataException("More than 4096 prefabs.");

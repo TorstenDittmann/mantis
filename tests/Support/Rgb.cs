@@ -94,6 +94,16 @@ public sealed class Rgb(int width, int height, byte[] pixels)
         return new Gray(Width, Height, luma);
     }
 
+    /// <summary>The mean absolute difference over all channels, like the mean of Pillow's ImageStat over a difference.</summary>
+    public double MeanDifference(Rgb other)
+    {
+        Check.That(Width == other.Width && Height == other.Height, $"{Width}x{Height} vs {other.Width}x{other.Height}");
+        long sum = 0;
+        for (var i = 0; i < Pixels.Length; i++)
+            sum += Math.Abs(Pixels[i] - other.Pixels[i]);
+        return (double)sum / Pixels.Length;
+    }
+
     /// <summary>How many pixels differ from other by at least threshold in luma.</summary>
     public int CountChanged(Rgb other, int threshold) => Difference(other).CountAtLeast(threshold);
 

@@ -7,17 +7,18 @@ using Mantis.TestSupport;
 
 return await Check.Run(async () =>
 {
-    // Soft mist and light shafts read the camera depth of every opaque surface.
-    string[] stages = ["shadow", "depth", "opaque", "transparent", "postProcess", "hud"];
+    // Soft mist and light shafts read the camera depth of every opaque surface. They read it after
+    // the opaque pass, which provides it, so the plan has no depth prepass.
+    string[] stages = ["shadow", "opaque", "transparent", "postProcess", "hud"];
     var (info, _, views) = await Cinematic.Exercise(args, "Glasshouse", 960, stages);
     var nodes = info["renderGraph"]!["3d"]!.AsArray();
     var Reads = (int i) => nodes[i]!["reads"]!.AsArray().Select(r => (string)r!).ToHashSet();
-    Check.That(Reads(3).IsSupersetOf(["opaqueColor", "worldDepth", "sceneDepth"]), nodes);
-    Check.That(Reads(4).Contains("transparentColor") && Reads(5).Contains("gradedColor"), nodes);
+    Check.That(Reads(2).IsSupersetOf(["opaqueColor", "worldDepth", "sceneDepth"]), nodes);
+    Check.That(Reads(3).Contains("transparentColor") && Reads(4).Contains("gradedColor"), nodes);
     var (start, approach) = (Pixels(views[0].Image, 0), Pixels(views[1].Image, 480));
     var changed = start.CountChanged(approach, 20);
     Check.That(changed > start.Width * start.Height / 8, $"Only {changed} scene pixels changed");
-    Console.WriteLine("Passed Glasshouse CPU replay, six render stages, browser frames, HUD and autoplay.");
+    Console.WriteLine("Passed Glasshouse CPU replay, five render stages, browser frames, HUD and autoplay.");
 });
 
 static Rgb Pixels(Rgb image, int tick)

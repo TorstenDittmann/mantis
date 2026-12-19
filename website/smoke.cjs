@@ -37,8 +37,10 @@ async function verify(browser) {
     .frameLocator("iframe")
     .locator("body[data-ready] canvas")
     .waitFor({ timeout: 90000 });
+  // Traverse the shared scene route in the same document. Each player must unmount.
   for (const link of links) {
-    await page.goto(link);
+    await page.locator(".scene-links a").last().click();
+    await page.waitForURL(link);
     const scene = page.locator(".player");
     await page.waitForFunction(
       () =>
@@ -66,6 +68,10 @@ async function verify(browser) {
     );
     console.log(link, "resumed", previous, await tick());
   }
+  await page.locator(".scene-links a").last().click();
+  await page.waitForURL(knight);
+  await page.locator(".launch").waitFor();
+  assert.equal(await page.locator("iframe").count(), 0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(url);
   await page.waitForFunction(
@@ -86,10 +92,10 @@ async function verify(browser) {
   );
   await page.route("**/Pelagic/main.js", (route) => route.abort());
   await page.addInitScript(() => {
-    const get = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
-      return type === "webgl2" ? null : get.call(this, type, ...args);
-    };
+    Object.defineProperty(navigator, "gpu", {
+      value: undefined,
+      configurable: true,
+    });
   });
   for (const link of links.slice(0, 2)) {
     await page.goto(link);
@@ -107,7 +113,7 @@ async function verify(browser) {
 (async () => {
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,
-    args: ["--enable-unsafe-swiftshader"],
+    args: ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist"],
   });
   try {
     await verify(browser);

@@ -5,7 +5,9 @@
 using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
-string[] stages = ["shadow", "depth", "opaque", "transparent", "atmosphere", "motion", "postProcess"];
+// No temporal anti-aliasing, so no motion stage: it would draw the forest a third time.
+// Screen-space occlusion adds its own stage after the depth prepass.
+string[] stages = ["shadow", "depth", "occlusion", "opaque", "transparent", "atmosphere", "postProcess"];
 const int Tick = 120;
 
 return await Check.Run(async () =>
@@ -29,7 +31,7 @@ return await Check.Run(async () =>
     await using var site = await StaticSite.Start(folder);
     var (playwright, browser) = await Browser.Launch();
     using var _ = playwright;
-    Rgb image;
+    Rgb image, turned, back;
     await using (browser)
     {
         var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 640, Height = 360 }, DeviceScaleFactor = 1 });
@@ -45,8 +47,25 @@ return await Check.Run(async () =>
         Check.That(JsonNode.DeepEquals(snapshot, frames[Tick]), (snapshot, frames[Tick]));
         image = await Browser.Frame(page);
         Check.That(image.Width == 640 && image.Height == 360, (image.Width, image.Height));
+        // Viewers may drag to orbit a film's camera. The pinned frame redraws for each gesture,
+        // the tick stays put, and a double-click returns to the film's camera.
+        var box = (await page.Locator("canvas").BoundingBoxAsync())!;
+        float x = box.X + box.Width / 2, y = box.Y + box.Height / 2;
+        turned = Rgb.FromPng(await Browser.FrameAfter(page, async () =>
+        {
+            await page.Mouse.MoveAsync(x, y);
+            await page.Mouse.DownAsync();
+            await page.Mouse.MoveAsync(x + 120, y + 20, new() { Steps = 6 });
+            await page.Mouse.UpAsync();
+        }));
+        back = Rgb.FromPng(await Browser.FrameAfter(page, () => page.Mouse.DblClickAsync(x, y)));
+        Check.Equal(Tick.ToString(), await page.EvaluateAsync<string>("document.body.dataset.tick"));
         Check.That(errors.Count == 0, string.Join("\n", errors));
     }
+    var drag = image.MeanDifference(turned);
+    Check.That(drag > 8, $"Dragging should turn the camera, changed {drag:0.0}");
+    var restore = image.MeanDifference(back);
+    Check.That(restore < 1, $"Double-click should restore the camera, changed {restore:0.0}");
     // Forest, sky, mist and pollen: a lit frame has far more than a few hundred colours.
     Check.That(image.HasMoreColorsThan(4096), "Expected a detailed forest frame");
     var (r, g, b) = image.Crop(260, 40, 380, 120).Mean();

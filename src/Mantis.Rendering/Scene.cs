@@ -121,7 +121,15 @@ public enum RenderPass
     /// Alpha blend after opaque draws, testing existing depth without writing it. Submit back to front,
     /// for example with <see cref="Scene.SortTransparent"/>.
     /// </summary>
-    Transparent = 8
+    Transparent = 8,
+    /// <summary>
+    /// Add into the accumulation layer after the transparent pass instead of drawing into the world.
+    /// Each fragment adds the vertex color times the instance color, weighted by a soft round
+    /// footprint over the mesh UV square and tested against the camera depth. The layer never writes
+    /// depth. The scene's <see cref="Scene.Resolve"/> function reads it. Combines with no other pass.
+    /// See docs/accumulation.md.
+    /// </summary>
+    Accumulate = 16
 }
 
 /// <summary>Arrays are immutable by default. For frequent changes use DynamicInstances.Bind.</summary>
@@ -133,6 +141,7 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     /// distance in front of opaque geometry, so mist, smoke and light shafts do not show a seam where
     /// they cut through the ground or a prop. Requires RenderPass.Transparent and Scene.Lighting, at most
     /// <see cref="MaxSoftDistance"/>. The camera depth prepass runs while any drawable batch sets it.
+    /// On a RenderPass.Accumulate batch it fades the added values the same way.
     /// </summary>
     public float SoftDistance { get; init; }
     public const float MaxSoftDistance = 1000;
@@ -145,10 +154,10 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     public ulong InstanceRevision => DynamicInstances.RevisionOf(Instances);
     /// <summary>
     /// True when the hosts may keep this caster in a cached sun cascade: its instance array is
-    /// immutable, its vertices were never marked changed and the vertex program does not sway it.
-    /// Other casters are drawn into the cascades every frame.
+    /// immutable, its vertices were never marked changed, the vertex program does not sway it and it
+    /// has no vertex function, which may move it over time. Other casters are drawn into the cascades every frame.
     /// </summary>
-    public bool StaticShadow => InstanceRevision == 0 && Mesh.VertexRevision == 0
+    public bool StaticShadow => InstanceRevision == 0 && Mesh.VertexRevision == 0 && Mesh.Shading?.Shader.Vertex == null
         && !(Mesh.Surface == Surface.Foliage && Mesh.Maps == null && Mesh.Shading == null && Mesh.Material == null);
 }
 
@@ -228,6 +237,13 @@ public sealed class Scene
     /// terms apply to physical materials. Falling precipitation draws with the Atmosphere. See docs/weather.md.
     /// </summary>
     public Weather? Weather { get; set; }
+    /// <summary>
+    /// Optional project resolve function. It runs on every pixel of the main camera after the
+    /// transparent pass, reads the layer that RenderPass.Accumulate batches add into, and blends its
+    /// result over the world before the atmosphere and post-processing. Requires Lighting. Camera
+    /// views do not draw it. See docs/accumulation.md.
+    /// </summary>
+    public ResolveEffect? Resolve { get; set; }
     /// <summary>Optional full-screen RGB multiplier in [0,1]. Applied to the world before the HUD.</summary>
     public Vector3? PostTint { get; set; }
     /// <summary>Optional full-screen effect such as pixelation. Applied after the tint, before the HUD.</summary>
