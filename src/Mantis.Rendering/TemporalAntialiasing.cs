@@ -116,7 +116,8 @@ public sealed class TemporalHistory
 
     private string? _pending;
     // The vertex and instance arrays of each batch in the last submitted frame.
-    private readonly List<(Vertex[] Vertices, Instance[] Instances)> _last = [];
+    // A GPU pose shares its bind vertices with every other pose of the rig, so it is keyed by its skin.
+    private readonly List<(object Vertices, Instance[] Instances)> _last = [];
     private readonly List<Instance[]?> _replaced = [];
 
     /// <summary>
@@ -169,7 +170,7 @@ public sealed class TemporalHistory
             var (mesh, instances) = batches[i];
             Instance[]? previous = null;
             if (reason == null && i < _last.Count && !ReferenceEquals(_last[i].Instances, instances)
-                && ReferenceEquals(_last[i].Vertices, mesh.Vertices) && _last[i].Instances.Length == instances.Length)
+                && ReferenceEquals(_last[i].Vertices, (object?)mesh.Skin ?? mesh.Vertices) && _last[i].Instances.Length == instances.Length)
                 previous = _last[i].Instances;
             _replaced.Add(previous);
         }
@@ -198,7 +199,7 @@ public sealed class TemporalHistory
         _valid = true;
         _last.Clear();
         if (_batches != null)
-            foreach (var (mesh, instances) in _batches) _last.Add((mesh.Vertices, instances));
+            foreach (var (mesh, instances) in _batches) _last.Add(((object?)mesh.Skin ?? mesh.Vertices, instances));
         _batches = null;
     }
 

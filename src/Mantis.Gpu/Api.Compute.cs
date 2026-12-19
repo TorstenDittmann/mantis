@@ -1,0 +1,152 @@
+using System.Text;
+using N = Mantis.Gpu.Native;
+using W = Mantis.Gpu.Native.Gpu;
+
+namespace Mantis.Gpu;
+
+// Compute passes over storage buffers. A compute program declares its buffers in group 0: the read-only
+// buffers first, from binding 0, then the read-write buffers.
+public static unsafe partial class Api
+{
+    private sealed class ComputePipeline
+    {
+        public nint Handle, Layout, GroupLayout;
+        public uint ReadOnly, ReadWrite;
+    }
+
+    private sealed class ComputePass
+    {
+        public CommandBuffer Commands = null!;
+        public nint Handle;
+        public ComputePipeline? Pipeline;
+    }
+
+    public static nint CreateGPUComputePipeline(nint device, string wgsl, string entrypoint, uint readOnlyBuffers, uint readWriteBuffers)
+    {
+        var owner = Get<Device>(device);
+        uint count = readOnlyBuffers + readWriteBuffers;
+        if (count is 0 or > 8) throw new ArgumentOutOfRangeException(nameof(readOnlyBuffers));
+        var code = Encoding.UTF8.GetBytes(wgsl);
+        var entry = Encoding.UTF8.GetBytes(entrypoint);
+        nint module;
+        fixed (byte* text = code)
+        {
+            var source = new N.ShaderSourceWGSL
+            {
+                Chain = new N.ChainedStruct { SType = N.SType.ShaderSourceWGSL },
+                Code = W.Text(text, code.Length)
+            };
+            var descriptor = N.ShaderModuleDescriptor.Init;
+            descriptor.NextInChain = &source.Chain;
+            module = PopScopes(owner, PushScopes(owner) ? W.DeviceCreateShaderModule(owner.Handle, &descriptor) : 0, W.ShaderModuleRelease);
+        }
+        if (module == 0) return 0;
+        var entries = stackalloc N.BindGroupLayoutEntry[(int)count];
+        for (int i = 0; i < count; i++)
+        {
+            entries[i] = N.BindGroupLayoutEntry.Init;
+            entries[i].Binding = (uint)i;
+            entries[i].Visibility = N.ShaderStage.Compute;
+            entries[i].Buffer = new N.BufferBindingLayout
+            {
+                Type = i < readOnlyBuffers ? N.BufferBindingType.ReadOnlyStorage : N.BufferBindingType.Storage
+            };
+        }
+        var groupDescriptor = N.BindGroupLayoutDescriptor.Init;
+        groupDescriptor.EntryCount = count;
+        groupDescriptor.Entries = entries;
+        nint groupLayout = W.DeviceCreateBindGroupLayout(owner.Handle, &groupDescriptor);
+        var layoutDescriptor = N.PipelineLayoutDescriptor.Init;
+        layoutDescriptor.BindGroupLayoutCount = 1;
+        layoutDescriptor.BindGroupLayouts = &groupLayout;
+        nint layout = W.DeviceCreatePipelineLayout(owner.Handle, &layoutDescriptor);
+        nint pipeline;
+        fixed (byte* name = entry)
+        {
+            var descriptor = N.ComputePipelineDescriptor.Init;
+            descriptor.Layout = layout;
+            descriptor.Compute.Module = module;
+            descriptor.Compute.EntryPoint = W.Text(name, entry.Length);
+            pipeline = PopScopes(owner, PushScopes(owner) ? W.DeviceCreateComputePipeline(owner.Handle, &descriptor) : 0, W.ComputePipelineRelease);
+        }
+        // The pipeline keeps its own reference to the module.
+        W.ShaderModuleRelease(module);
+        if (pipeline == 0)
+        {
+            W.PipelineLayoutRelease(layout);
+            W.BindGroupLayoutRelease(groupLayout);
+            return 0;
+        }
+        return Handle(new ComputePipeline
+        {
+            Handle = pipeline, Layout = layout, GroupLayout = groupLayout, ReadOnly = readOnlyBuffers, ReadWrite = readWriteBuffers
+        });
+    }
+
+    public static void ReleaseGPUComputePipeline(nint device, nint pipeline)
+    {
+        if (pipeline == 0) return;
+        var owned = Get<ComputePipeline>(pipeline);
+        W.ComputePipelineRelease(owned.Handle);
+        W.PipelineLayoutRelease(owned.Layout);
+        W.BindGroupLayoutRelease(owned.GroupLayout);
+        Free(pipeline);
+    }
+
+    public static nint BeginGPUComputePass(nint commandBuffer)
+    {
+        var commands = Get<CommandBuffer>(commandBuffer);
+        var descriptor = N.ComputePassDescriptor.Init;
+        nint handle = W.CommandEncoderBeginComputePass(commands.Encoder, &descriptor);
+        return handle == 0 ? 0 : Handle(new ComputePass { Commands = commands, Handle = handle });
+    }
+
+    public static void BindGPUComputePipeline(nint computePass, nint pipeline)
+    {
+        var pass = Get<ComputePass>(computePass);
+        pass.Pipeline = Get<ComputePipeline>(pipeline);
+        W.ComputePassEncoderSetPipeline(pass.Handle, pass.Pipeline.Handle);
+    }
+
+    /// <summary>Bind whole buffers to group 0 in the order the pipeline declared them: read-only first, then read-write.</summary>
+    public static void BindGPUComputeStorageBuffers(nint computePass, ReadOnlySpan<nint> buffers)
+    {
+        var pass = Get<ComputePass>(computePass);
+        var pipeline = pass.Pipeline ?? throw new InvalidOperationException("Bind a compute pipeline first.");
+        int count = (int)(pipeline.ReadOnly + pipeline.ReadWrite);
+        if (buffers.Length != count) throw new ArgumentException($"Expected {count} storage buffers.", nameof(buffers));
+        Span<nint> natives = stackalloc nint[count];
+        for (int i = 0; i < count; i++) natives[i] = Get<Buffer>(buffers[i]).Handle;
+        var commands = pass.Commands;
+        var key = new GroupKey(pipeline.GroupLayout, natives);
+        if (!commands.GroupCache.TryGetValue(key, out var group))
+        {
+            var entries = stackalloc N.BindGroupEntry[count];
+            for (int i = 0; i < count; i++)
+            {
+                entries[i] = N.BindGroupEntry.Init;
+                entries[i].Binding = (uint)i;
+                entries[i].Buffer = natives[i];
+            }
+            var descriptor = N.BindGroupDescriptor.Init;
+            descriptor.Layout = pipeline.GroupLayout;
+            descriptor.EntryCount = (nuint)count;
+            descriptor.Entries = entries;
+            group = W.DeviceCreateBindGroup(commands.Device.Handle, &descriptor);
+            commands.Groups.Add(group);
+            commands.GroupCache[key] = group;
+        }
+        W.ComputePassEncoderSetBindGroup(pass.Handle, 0, group);
+    }
+
+    public static void DispatchGPUCompute(nint computePass, uint groupCountX, uint groupCountY, uint groupCountZ) =>
+        W.ComputePassEncoderDispatchWorkgroups(Get<ComputePass>(computePass).Handle, groupCountX, groupCountY, groupCountZ);
+
+    public static void EndGPUComputePass(nint computePass)
+    {
+        var pass = Get<ComputePass>(computePass);
+        W.ComputePassEncoderEnd(pass.Handle);
+        W.ComputePassEncoderRelease(pass.Handle);
+        Free(computePass);
+    }
+}

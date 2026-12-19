@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Mantis.Rendering;
 using static Mantis.Gpu.Api;
 
 namespace Mantis.Graphics;
@@ -37,8 +38,10 @@ public partial class GpuHost
         long now = Stopwatch.GetTimestamp();
         long last = _lastPresent;
         _lastPresent = now;
-        if (!AdaptSamples || last == 0 || LitSamples <= 1 || !LastFrameLit) return;
+        if (last == 0) return;
         double interval = Stopwatch.GetElapsedTime(last, now).TotalMilliseconds;
+        TrackResolution(interval);
+        if (!AdaptSamples || LitSamples <= 1 || !LastFrameLit) return;
         if (interval > PauseMs)
         {
             // A hidden window, a debugger or a load is not a rendering cost.
@@ -56,7 +59,11 @@ public partial class GpuHost
         _intervalCount = 0;
         Array.Sort(_intervals);
         double median = _intervals[WindowFrames / 2];
-        if (median <= FrameBudgetMs) return;
+        // Dynamic resolution responds first, since it recovers when the view gets cheaper. Multisampling
+        // drops only once the scale has reached its minimum and frames still miss the budget.
+        double budget = _resolution.Settings.FrameBudgetMs is { } ms && _resolution.Settings.Adapts
+            ? ms * DynamicResolution.OverBudget : FrameBudgetMs;
+        if (median <= budget || ResolutionCanDrop) return;
         _pendingCap = LitSamples > 2 && GPUTextureSupportsSampleCount(_device, _worldFormat, GPUSampleCount.SampleCount2)
             && GPUTextureSupportsSampleCount(_device, Depth, GPUSampleCount.SampleCount2) ? 2 : 1;
         _settle = SettleFrames;

@@ -53,7 +53,7 @@ internal sealed partial class AssetPrep
                     if (selected) effective["padding"] = n;
                     continue;
                 }
-                if (section.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "prefabs" or
+                if (section.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "prefabs" or "particles" or
                     "scenes" or "environments" or "licenses") || section.Value.ValueKind != JsonValueKind.Object)
                     throw Error($"Invalid target setting 'targets.{variant.Name}.{section.Name}'.");
                 if (effective.ContainsKey(section.Name) && effective[section.Name] is not JsonObject)

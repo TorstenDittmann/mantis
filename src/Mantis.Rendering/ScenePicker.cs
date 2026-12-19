@@ -295,7 +295,8 @@ public static class ScenePicker
         private void Draw(int draw, Batch batch, int stage)
         {
             var mesh = batch.Mesh;
-            var vertices = mesh.Vertices;
+            // A GPU pose is picked as the hosts draw it.
+            var vertices = mesh.Skin?.Deformed() ?? mesh.Vertices;
             var indices = mesh.Indices;
             var view = stage == OverlayStage ? Matrix4x4.Identity : _scene.ViewProjection;
             bool shaded = stage == WorldStage && _scene.Lighting.HasValue;

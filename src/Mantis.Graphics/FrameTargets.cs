@@ -108,13 +108,13 @@ public partial class GpuHost
         get
         {
             if (TargetCount == 0) return 0;
-            long pixels = (long)Width * Height;
+            long pixels = (long)RenderWidth * RenderHeight;
             long colorBytes = _worldFormat == FloatColor ? 8 : 4;
             long bytesPerPixel = (_color != 0 ? 4 : 0) + (_depth != 0 ? 4 : 0) + (_postColor != 0 ? colorBytes : 0)
                 + (_refractionColor != 0 ? colorBytes : 0)
                 + (_multisampleColor != 0 ? LitSamples * colorBytes : 0) + (_multisampleDepth != 0 ? LitSamples * 4 : 0);
             return pixels * bytesPerPixel + ViewBytes + SunTargetBytes + BloomBytes + TemporalBytes + EffectBytes + ReflectionBytes
-                + AccumulationBytes
+                + AccumulationBytes + OutputBytes
                 + (_localAtlas != 0 ? 4L * TileSize * TileSize * LocalLightBuffer.Columns * LocalLightBuffer.Rows : 0);
         }
     }
@@ -206,13 +206,13 @@ public partial class GpuHost
             if (_postPipeline == 0) _postPipeline = CreatePipeline("post", 3, post: true);
             if (_postColor == 0)
             {
-                try { _postColor = Target(Width, Height, _worldFormat, SampledColor); }
+                try { _postColor = Target(RenderWidth, RenderHeight, _worldFormat, SampledColor); }
                 catch (InvalidOperationException error) when (_worldFormat == FloatColor)
                 {
                     HdrStatus = "fallback";
                     HdrReason = error.Message;
                     SetWorldFormat(Rgba);
-                    _postColor = Target(Width, Height, Rgba, SampledColor);
+                    _postColor = Target(RenderWidth, RenderHeight, Rgba, SampledColor);
                 }
             }
         }
@@ -223,15 +223,15 @@ public partial class GpuHost
         }
 
         bool refract = plan.Produces(FrameResource.RefractionColor);
-        if (_refractionColor != 0 && (!refract || _refractionShape != (Width, Height, _worldFormat)))
+        if (_refractionColor != 0 && (!refract || _refractionShape != (RenderWidth, RenderHeight, _worldFormat)))
         {
             ReleaseTarget(_refractionColor);
             _refractionColor = 0;
         }
         if (refract && _refractionColor == 0)
         {
-            _refractionColor = Target(Width, Height, _worldFormat, SampledColor);
-            _refractionShape = (Width, Height, _worldFormat);
+            _refractionColor = Target(RenderWidth, RenderHeight, _worldFormat, SampledColor);
+            _refractionShape = (RenderWidth, RenderHeight, _worldFormat);
         }
         PrepareBloom(plan.Has(FrameStage.PostProcess) ? scene.Bloom : null);
 

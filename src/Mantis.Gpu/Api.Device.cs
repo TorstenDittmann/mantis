@@ -162,6 +162,11 @@ public static unsafe partial class Api
                 };
                 device.Name = W.Read(info.Device) is { Length: > 0 } deviceName ? deviceName : "unknown";
                 device.Description = W.Read(info.Description) ?? "";
+                // The physical adapter names the cache folder. Everything that can change what the driver
+                // compiles goes into the stamp, which discards the cache when it differs.
+                device.AdapterKey = $"{device.Backend}-{info.VendorID:x4}-{info.DeviceID:x4}";
+                device.DriverStamp = string.Join(" | ", device.Backend, $"{info.VendorID:x4}:{info.DeviceID:x4}",
+                    W.Read(info.Vendor), W.Read(info.Architecture), device.Name, device.Description, $"wgpu-native {GetGPUVersion()}");
                 W.AdapterInfoFreeMembers(info);
             }
 
@@ -333,6 +338,8 @@ public static unsafe partial class Api
     {
         var owner = Get<Device>(device);
         WaitForGPUIdle(device);
+        FlushGPUPipelineCache(device);
+        CloseCache(owner);
         foreach (var window in owner.Windows.ToArray()) ReleaseSurface(owner, window);
         foreach (var layout in owner.UniformLayouts.Values) W.BindGroupLayoutRelease(layout);
         foreach (var layout in owner.TextureLayouts.Values) W.BindGroupLayoutRelease(layout);

@@ -112,7 +112,7 @@ The Release suite passed 639 tests on Linux. Native software Vulkan captures cov
 
 ## Developer beta 0.4.0-beta.1
 
-- BETA-01 and BETA-02 fix the dev.20 installation guide and unify version reporting. The [installed package test](../tests/sdk-smoke.py) passed on Debian 13 x64, .NET 10.0.405, with no display. The CLI and project MCP server diagnose a stale engine override without revealing the path. New projects include [agent instructions](../templates/game/AGENTS.md). Linux passed 639 Release tests with Pillow enabled.
+- BETA-01 and BETA-02 fix the dev.20 installation guide and unify version reporting. The [installed package test](../tests/sdk-smoke.cs) passed on Debian 13 x64, .NET 10.0.405, with no display. The CLI and project MCP server diagnose a stale engine override without revealing the path. New projects include [agent instructions](../templates/game/AGENTS.md). Linux passed 639 Release tests with Pillow enabled.
 - BETA-03 passed the [automated first session](../tests/agent-iteration-smoke.cs). In Tidepool, seed 17 completed at tick 210. The compiler reported CS0103 at Game.cs(32,37). The original recording stayed byte-identical. After repair the first difference was goal.rescued at tick 15. Chromium 156 with SwiftShader matched that tick and switched to live play offline.
 - BETA-04 compared 211 states after [dev.20 upgrade recovery and rollback](upgrades.md). Both comparisons were equal. Web and desktop exports retained their license notices. BETA-05 adds [known issues](beta-compatibility.md#known-issues) and a [report form](../.github/ISSUE_TEMPLATE/beta-bug.yml). Fixed-runner budgets, device testing, tagging and the [release audit](roadmap/06-release.md) remain open.
 
@@ -152,8 +152,8 @@ The Linux Release build passed 575 tests with Pillow enabled. This update contri
 
 The Linux Release build passed 575 tests with Pillow enabled. Release qualification stays at 46 of 52. Ten of 75 high-end checks have evidence.
 
-- **EDIT-04.** [CLI and MCP](../tests/audit-agent-smoke.py) inspected the same saved frames, including segmented recordings. A bad index, missing texture, invalid normal, incomplete scan, simulation mutation and edited trace each produced a diagnostic. [Signal Box](../tests/audit-smoke.cs) changed one flat tile from 32,768 triangles to two. Both software Vulkan and WebGL measured 33,796 → 1,030 triangles and 1,336,944 → 12,080 geometry bytes for the full frame. All 121 snapshots matched. Each renderer preserved its own tick 60 RGB image exactly.
-- **Sample cleanup.** At tick 60 the [example regression](../tests/examples-smoke.py) checks for new geometry warnings. At 1280 × 720, Lamplighter, Foundry, Clerestory and Pelagic matched the old images exactly on software Vulkan. Glasshouse saved 32,992 triangles and changed two pixels by one color level. Ornithopter eliminated 3,544 triangles at the poles. Nine frames from tick 0 through 960 at stride 120 changed at most 13 pixels each by at most one level. The public films retain their original builds.
+- **EDIT-04.** [CLI and MCP](../tests/audit-agent-smoke.cs) inspected the same saved frames, including segmented recordings. A bad index, missing texture, invalid normal, incomplete scan, simulation mutation and edited trace each produced a diagnostic. [Signal Box](../tests/audit-smoke.cs) changed one flat tile from 32,768 triangles to two. Both software Vulkan and WebGL measured 33,796 → 1,030 triangles and 1,336,944 → 12,080 geometry bytes for the full frame. All 121 snapshots matched. Each renderer preserved its own tick 60 RGB image exactly.
+- **Sample cleanup.** At tick 60 the [example regression](../tests/examples-smoke.cs) checks for new geometry warnings. At 1280 × 720, Lamplighter, Foundry, Clerestory and Pelagic matched the old images exactly on software Vulkan. Glasshouse saved 32,992 triangles and changed two pixels by one color level. Ornithopter eliminated 3,544 triangles at the poles. Nine frames from tick 0 through 960 at stride 120 changed at most 13 pixels each by at most one level. The public films retain their original builds.
 - **Tooling.** [Asset targets](https://github.com/TorstenDittmann/mantis/pull/14/checks) passed all 14 CI jobs. Two clean builds of ecb648c produced equal dev.15 SDK payloads and the same unsigned package after normalizing ZIP timestamps.
 
 ## Development SDK 0.4.0-dev.15
@@ -161,7 +161,7 @@ The Linux Release build passed 575 tests with Pillow enabled. Release qualificat
 The Linux Release build passed 548 tests with Pillow enabled. Release qualification stays at 46 of 52. Nine of 75 high-end checks have evidence.
 
 - **IMPORT-05.** [Target selection](preparation.md#select-assets-for-an-export) works through the CLI and MCP. The [export regression](../tests/asset-targets-smoke.cs) rejected stale or mismatched assets, detached the source project and verified both replays. The 640 × 360 WebGL and software Vulkan frames each contained 115,200 pixels of the selected variant and 115,200 matching shared pixels. The unused model and source art were absent from each bundle.
-- The [process interruption regression](../tests/prepare-recovery-smoke.py) stopped publication at 15 points and interrupted four rollbacks. Recovery retained a complete generation and refused modified transactions. This covers process exits on Linux. Power loss remains untested.
+- The [process interruption regression](../tests/prepare-recovery-smoke.cs) stopped publication at 15 points and interrupted four rollbacks. Recovery retained a complete generation and refused modified transactions. This covers process exits on Linux. Power loss remains untested.
 - [Scene import](https://github.com/TorstenDittmann/mantis/pull/12/checks) and [pose reuse](https://github.com/TorstenDittmann/mantis/pull/13/checks) each passed all 14 CI jobs. Two clean dev.13 builds produced the same normalized unsigned package. An isolated installation passed CLI, MCP, desktop, web and scene import checks.
 
 ## Development SDK 0.4.0-dev.14
@@ -183,7 +183,7 @@ The Linux Release build passed 524 tests with optional Pillow coverage enabled. 
 
 ## Development SDK 0.4.0-dev.12
 
-The Linux Release build passed 459 tests and the [MCP command regression](../tests/commands-smoke.py). The material work contributes to IMPORT-01 and MAT-02. Both remain open.
+The Linux Release build passed 459 tests and the [MCP command regression](../tests/commands-smoke.cs). The material work contributes to IMPORT-01 and MAT-02. Both remain open.
 
 - [Independent material textures](surface-maps.md) support two UV channels, per-map samplers, alpha masks, blended surfaces and two-sided lighting. CLI and MCP report the bindings. Runtime profiles count live texture storage including mip levels.
 - [Thirteen software Vulkan and WebGL frame pairs](../tests/mapped-smoke.cs) matched at every RGB pixel. The mixed shadow test covers all six faces of a local point light. Removing the per-face pipeline reset produced (183, 62, 62) instead of the expected shadow (62, 62, 62). Material storage returned to zero after eviction. Metal shaders were generated. A physical Metal run is still required.
@@ -249,7 +249,7 @@ The Linux Release build and 357 unit tests passed. Graphics checks used software
 
 - **GFX-01.** The [render graph](render-graph.md) drives both backends. The [frame fixture](../tests/framegraph-smoke.cs) checked seven pixel locations on 56 frames at 1× and 4× sampling, including resize, target release, transparent depth and a HUD unaffected by the world tint. The [scheduler tests](../tests/Mantis.Tests/RenderGraphTests.cs) cover all 16 scene combinations, missing inputs and cycles.
 - **PROD-01.** [Two nested door instances](../tests/Mantis.Tests/PrefabTests.cs) picked up one shared handle edit, preserved their local colors and retained the last working output after a cycle. [Prefab source files](prefabs.md) currently place static meshes and sprites.
-- **PROD-02.** [MCP profiling](../tests/commands-smoke.py) reproduced the recorded Outpost door opening at tick 69 with one measured frame and with three. SDL reports GPU times as unavailable. WebGL timer tests (removed with the WebGL renderer) covered delayed results and query cleanup.
+- **PROD-02.** [MCP profiling](../tests/commands-smoke.cs) reproduced the recorded Outpost door opening at tick 69 with one measured frame and with three. SDL reports GPU times as unavailable. WebGL timer tests (removed with the WebGL renderer) covered delayed results and query cleanup.
 - **[Glasshouse](https://brilliant-wind-c995.yeet.page/).** The [control-free film](../samples/Glasshouse) closes its loop at tick 960. The [browser regression](../tests/glasshouse-smoke.cs) checks two pinned frames and live playback against the CPU replay. At [tick 480](https://brilliant-wind-c995.yeet.page/?tick=480&quality=review&profile=1), the native 640 × 360 review frame submitted 17 draws and 334,929 triangles, including 147,968 shadow triangles and a single post-processing triangle.
 
 ## Development SDK 0.4.0-dev.5
@@ -285,7 +285,7 @@ The local Release build and all 286 tests passed. The new controller regressions
 
 [e12aeb1](https://github.com/TorstenDittmann/mantis/commit/e12aeb163ca4106daeab462c42e41e2e1a4af220) · [Headless and packaging](https://github.com/TorstenDittmann/mantis/actions/runs/50098871294) · [Rendering](https://github.com/TorstenDittmann/mantis/actions/runs/50098871210) · All five jobs passed.
 
-**DEV-08.** Project MCP sessions accept [cancellation notifications](agents.md#cancel-a-project-build). Builds for the same game now share a lock. Each run has its own staging directory. On Linux, `python3 tests/agent-cancel-smoke.py` cancelled a real compile, checked the process group for surviving workers and verified that the previous recording stayed intact. Two agents then completed 211-frame traces for seeds 31 and 47 with no mixed frames or partial files. All 254 Release tests passed locally. The child-process probe uses Linux `/proc`. Native hosts already running may finish after cancellation.
+**DEV-08.** Project MCP sessions accept [cancellation notifications](agents.md#cancel-a-project-build). Builds for the same game now share a lock. Each run has its own staging directory. On Linux, `dotnet run tests/agent-cancel-smoke.cs` cancelled a real compile, checked the process group for surviving workers and verified that the previous recording stayed intact. Two agents then completed 211-frame traces for seeds 31 and 47 with no mixed frames or partial files. All 254 Release tests passed locally. The child-process probe uses Linux `/proc`. Native hosts already running may finish after cancellation.
 
 ## Development SDK 0.4.0-dev.2
 

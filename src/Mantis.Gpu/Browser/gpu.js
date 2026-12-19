@@ -266,6 +266,170 @@ const retire = id => {
     if (drop(id) && object?.destroy) retired.push(object);
 };
 
+// The pipeline cache, the browser half of Api.PipelineCache.cs. Every render pipeline the page creates is recorded
+// as a recipe: its state as JSON, with shader modules named by a hash of their WGSL and layouts by their entries.
+// The next page load on the same adapter and browser build compiles every recorded pipeline with
+// createRenderPipelineAsync before .NET starts, and hands it out when C# asks for the same recipe. The recipe is
+// the key, so an edited shader never matches a stale entry; entries no session uses again are pruned. A changed
+// adapter description, browser version or recipe format discards the whole cache. Records live in IndexedDB.
+const CACHE_FORMAT = 1;
+const cache = {
+    enabled: false, store: null, keep: 4, invalidated: null, error: null,
+    loaded: 0, pruned: 0, warmed: 0, warmMs: 0, hits: 0, compiled: 0, modulesReused: 0, modulesCompiled: 0,
+    // Recipe JSON -> sessions since last use. Hash -> { code, module }. Recipe JSON -> compiled pipeline.
+    entries: new Map(), modules: new Map(), warm: new Map(),
+    key: '', driver: '', dirty: false, saving: null,
+};
+// Shader module -> hash of its WGSL; bind group layout -> entries; pipeline layout -> its groups' entries.
+const recipes = new WeakMap();
+
+// A 53-bit hash of a string, as hex. Module lookups compare the full text too, so a collision cannot hand out the wrong module.
+const hash = text => {
+    let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (let i = 0; i < text.length; i++) {
+        const c = text.charCodeAt(i);
+        h1 = Math.imul(h1 ^ c, 2654435761);
+        h2 = Math.imul(h2 ^ c, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0') + text.length.toString(16);
+};
+
+// The descriptor with its GPU objects replaced by their recipes, as JSON, or null when one is unknown.
+const recipeOf = descriptor => {
+    const layout = recipes.get(descriptor.layout);
+    const vertex = recipes.get(descriptor.vertex.module);
+    const fragment = descriptor.fragment && recipes.get(descriptor.fragment.module);
+    if (!layout || !vertex || (descriptor.fragment && !fragment)) return null;
+    const { label, ...rest } = descriptor;
+    return JSON.stringify({
+        ...rest, layout,
+        vertex: { ...descriptor.vertex, module: vertex },
+        fragment: descriptor.fragment && { ...descriptor.fragment, module: fragment },
+    });
+};
+
+const databaseRequest = request => new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+});
+
+const openDatabase = () => {
+    const request = indexedDB.open('mantis-pipelines', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('adapters');
+    return databaseRequest(request);
+};
+
+async function openCache(keep) {
+    const start = performance.now();
+    const info = adapter.info ?? {};
+    cache.key = [info.vendor, info.architecture, info.device].map(part => part ?? '').join('|');
+    cache.driver = [adapterName(), navigator.userAgent, `recipe ${CACHE_FORMAT}`].join(' | ');
+    cache.keep = keep;
+    try {
+        cache.store = await openDatabase();
+        const record = await databaseRequest(cache.store.transaction('adapters').objectStore('adapters').get(cache.key));
+        if (record && record.format !== CACHE_FORMAT) cache.invalidated = 'format';
+        else if (record && record.driver !== cache.driver) cache.invalidated = 'driver';
+        else if (record) {
+            for (const [key, idle] of record.entries) cache.entries.set(key, idle);
+            cache.loaded = cache.entries.size;
+            for (const [key, idle] of cache.entries) {
+                const recipe = JSON.parse(key);
+                const missing = [recipe.vertex.module, recipe.fragment?.module].some(h => h && record.modules[h] === undefined);
+                if (idle + 1 > keep || missing) {
+                    cache.entries.delete(key);
+                    cache.pruned++;
+                } else cache.entries.set(key, idle + 1);
+            }
+            for (const key of cache.entries.keys()) {
+                const recipe = JSON.parse(key);
+                for (const h of [recipe.vertex.module, recipe.fragment?.module])
+                    if (h && !cache.modules.has(h)) {
+                        const module = device.createShaderModule({ code: record.modules[h] });
+                        recipes.set(module, h);
+                        cache.modules.set(h, { code: record.modules[h], module });
+                    }
+            }
+        }
+    } catch (error) {
+        cache.error = String(error?.message ?? error);
+        return;
+    }
+    cache.enabled = true;
+    // Compile everything in parallel. A recipe that no longer compiles is dropped.
+    await Promise.all([...cache.entries.keys()].map(async key => {
+        const recipe = JSON.parse(key);
+        try {
+            const descriptor = {
+                ...recipe,
+                layout: device.createPipelineLayout({ bindGroupLayouts: recipe.layout.map(entries => device.createBindGroupLayout({ entries })) }),
+                vertex: { ...recipe.vertex, module: cache.modules.get(recipe.vertex.module).module },
+            };
+            if (recipe.fragment) descriptor.fragment = { ...recipe.fragment, module: cache.modules.get(recipe.fragment.module).module };
+            cache.warm.set(key, await device.createRenderPipelineAsync(descriptor));
+        } catch {
+            cache.entries.delete(key);
+            cache.pruned++;
+        }
+    }));
+    cache.warmed = cache.warm.size;
+    cache.warmMs = performance.now() - start;
+    cache.dirty = true;
+    await saveCache();
+}
+
+// Write the record when pipelines were recorded or used since the last write. Only one write runs at a time.
+function saveCache() {
+    if (!cache.enabled || !cache.dirty || cache.saving) return cache.saving;
+    cache.dirty = false;
+    const modules = {};
+    for (const key of cache.entries.keys()) {
+        const recipe = JSON.parse(key);
+        for (const h of [recipe.vertex.module, recipe.fragment?.module])
+            if (h) modules[h] = cache.modules.get(h).code;
+    }
+    const record = { format: CACHE_FORMAT, driver: cache.driver, entries: [...cache.entries], modules };
+    const transaction = cache.store.transaction('adapters', 'readwrite');
+    transaction.objectStore('adapters').put(record, cache.key);
+    cache.saving = new Promise(resolve => {
+        transaction.oncomplete = resolve;
+        transaction.onerror = transaction.onabort = () => {
+            cache.error = String(transaction.error?.message ?? 'write failed');
+            resolve();
+        };
+    }).then(() => {
+        cache.saving = null;
+        if (cache.dirty) setTimeout(saveCache, 0);
+    });
+    return cache.saving;
+}
+
+/** Wait until the pipeline cache has written what the page recorded so far, for tests and pages about to close. */
+export async function flushPipelineCache() {
+    while (cache.saving || (cache.enabled && cache.dirty)) await (cache.saving ?? saveCache());
+}
+
+/** Drop the stored pipeline cache of every adapter, for example to measure a cold start. */
+export async function clearPipelineCache() {
+    const store = await openDatabase();
+    const transaction = store.transaction('adapters', 'readwrite');
+    transaction.objectStore('adapters').clear();
+    await new Promise(resolve => { transaction.oncomplete = resolve; });
+    store.close();
+}
+
+const pipelineStats = () => JSON.stringify({
+    enabled: cache.enabled, store: cache.enabled ? `indexeddb:mantis-pipelines/${cache.key}` : null,
+    invalidated: cache.invalidated, loaded: cache.loaded, pruned: cache.pruned, warmed: cache.warmed,
+    warmMs: cache.warmMs, hits: cache.hits, compiled: cache.compiled, modulesReused: cache.modulesReused,
+    modulesCompiled: cache.modulesCompiled, entries: cache.entries.size, error: cache.error,
+});
+
+/** The pipeline cache counters, as C# reads them through Api.GetGPUPipelineStats. */
+export const pipelineCacheStats = () => JSON.parse(pipelineStats());
+
 const imports = {
     adapter: () => put(adapter),
     device: () => device ? put(device) : 0,
@@ -280,6 +444,7 @@ const imports = {
     popErrorScope: () => device.popErrorScope().then(error => error && errors.push(error.message)),
     takeErrors: () => errors.length ? errors.splice(0).join(' ') : null,
     userAgent: () => navigator.userAgent,
+    pipelineCacheStats: pipelineStats,
     canvasWidth: () => canvas?.width ?? 0,
     canvasHeight: () => canvas?.height ?? 0,
     preferredFormat: () => navigator.gpu.getPreferredCanvasFormat(),
@@ -374,14 +539,34 @@ const imports = {
     deviceCreateShaderModule: (_, p) => {
         // The WGSL source is the chained ShaderSourceWGSL.
         const chain = u32(p, L.ShaderModuleDescriptor.nextInChain);
-        return put(device.createShaderModule({ label: text(p, L.ShaderModuleDescriptor.label), code: text(chain, L.ShaderSourceWGSL.code) }));
+        const code = text(chain, L.ShaderSourceWGSL.code);
+        if (!cache.enabled) {
+            cache.modulesCompiled++;
+            return put(device.createShaderModule({ label: text(p, L.ShaderModuleDescriptor.label), code }));
+        }
+        const h = hash(code);
+        const shared = cache.modules.get(h);
+        if (shared?.code === code) {
+            cache.modulesReused++;
+            return put(shared.module);
+        }
+        cache.modulesCompiled++;
+        const module = device.createShaderModule({ label: text(p, L.ShaderModuleDescriptor.label), code });
+        // A colliding hash keeps the first module; this one is used but not cached.
+        if (!shared) {
+            recipes.set(module, h);
+            cache.modules.set(h, { code, module });
+        }
+        return put(module);
     },
     shaderModuleRelease: release,
 
-    deviceCreateBindGroupLayout: (_, p) => put(device.createBindGroupLayout({
-        label: text(p, L.BindGroupLayoutDescriptor.label),
-        entries: array(u32(p, L.BindGroupLayoutDescriptor.entryCount), u32(p, L.BindGroupLayoutDescriptor.entries), L.BindGroupLayoutEntry.$size, layoutEntry),
-    })),
+    deviceCreateBindGroupLayout: (_, p) => {
+        const entries = array(u32(p, L.BindGroupLayoutDescriptor.entryCount), u32(p, L.BindGroupLayoutDescriptor.entries), L.BindGroupLayoutEntry.$size, layoutEntry);
+        const layout = device.createBindGroupLayout({ label: text(p, L.BindGroupLayoutDescriptor.label), entries });
+        recipes.set(layout, entries);
+        return put(layout);
+    },
     bindGroupLayoutRelease: release,
     deviceCreateBindGroup: (_, p) => put(device.createBindGroup({
         label: text(p, L.BindGroupDescriptor.label),
@@ -397,12 +582,33 @@ const imports = {
         }),
     })),
     bindGroupRelease: release,
-    deviceCreatePipelineLayout: (_, p) => put(device.createPipelineLayout({
-        label: text(p, L.PipelineLayoutDescriptor.label),
-        bindGroupLayouts: array(u32(p, L.PipelineLayoutDescriptor.bindGroupLayoutCount), u32(p, L.PipelineLayoutDescriptor.bindGroupLayouts), 4, l => get(u32(l))),
-    })),
+    deviceCreatePipelineLayout: (_, p) => {
+        const bindGroupLayouts = array(u32(p, L.PipelineLayoutDescriptor.bindGroupLayoutCount), u32(p, L.PipelineLayoutDescriptor.bindGroupLayouts), 4, l => get(u32(l)));
+        const layout = device.createPipelineLayout({ label: text(p, L.PipelineLayoutDescriptor.label), bindGroupLayouts });
+        const groups = bindGroupLayouts.map(group => recipes.get(group));
+        if (groups.every(Boolean)) recipes.set(layout, groups);
+        return put(layout);
+    },
     pipelineLayoutRelease: release,
-    deviceCreateRenderPipeline: (_, p) => put(device.createRenderPipeline(renderPipeline(p))),
+    deviceCreateRenderPipeline: (_, p) => {
+        const descriptor = renderPipeline(p);
+        const key = cache.enabled ? recipeOf(descriptor) : null;
+        const warm = key && cache.warm.get(key);
+        if (warm) {
+            cache.hits++;
+            if (cache.entries.get(key) !== 0) {
+                cache.entries.set(key, 0);
+                cache.dirty = true;
+            }
+            return put(warm);
+        }
+        cache.compiled++;
+        if (key) {
+            cache.entries.set(key, 0);
+            cache.dirty = true;
+        }
+        return put(device.createRenderPipeline(descriptor));
+    },
     renderPipelineRelease: release,
 
     deviceCreateCommandEncoder: () => put(device.createCommandEncoder()),
@@ -418,6 +624,21 @@ const imports = {
     commandEncoderFinish: encoder => put(get(encoder).finish()),
     commandEncoderRelease: release,
     commandBufferRelease: release,
+
+    deviceCreateComputePipeline: (_, p) => {
+        const compute = p + L.ComputePipelineDescriptor.compute;
+        return put(device.createComputePipeline({
+            label: text(p, L.ComputePipelineDescriptor.label),
+            layout: get(u32(p, L.ComputePipelineDescriptor.layout)) ?? 'auto',
+            compute: { module: get(u32(compute, L.ComputeState.module)), entryPoint: text(compute, L.ComputeState.entryPoint) },
+        }));
+    },
+    commandEncoderBeginComputePass: (encoder, p) =>
+        put(get(encoder).beginComputePass(p ? { label: text(p, L.ComputePassDescriptor.label) } : undefined)),
+    computePassEncoderSetPipeline: (pass, pipeline) => get(pass).setPipeline(get(pipeline)),
+    computePassEncoderSetBindGroup: (pass, index, group) => get(pass).setBindGroup(index, get(group)),
+    computePassEncoderDispatchWorkgroups: (pass, x, y, z) => get(pass).dispatchWorkgroups(x, y, z),
+    computePassEncoderEnd: pass => get(pass).end(),
 
     renderPassEncoderSetPipeline: (pass, pipeline) => get(pass).setPipeline(get(pipeline)),
     renderPassEncoderSetBindGroup: (pass, index, group, count, offsets) => {
@@ -443,6 +664,8 @@ const imports = {
         get(queue).submit(array(count, commands, 4, c => get(u32(c))));
         for (const object of retired) object.destroy();
         retired = [];
+        // Record pipelines this frame created for the next page load.
+        if (cache.dirty) saveCache();
     },
     release,
     addRef: id => references.set(id, (references.get(id) ?? 0) + 1),
@@ -450,9 +673,11 @@ const imports = {
 
 /**
  * Open the adapter and device before .NET starts, then register the imports. Call once per page.
+ * pipelineCache: false turns the pipeline cache off; { keep: n } prunes entries unused for n page loads (default 4).
+ * With the cache on, every pipeline an earlier load recorded is compiled before this returns.
  * Returns the device, or null when the browser has no WebGPU.
  */
-export async function install(dotnetRuntime, target, options = {}) {
+export async function install(dotnetRuntime, target, { pipelineCache = true, ...options } = {}) {
     runtime = dotnetRuntime;
     canvas = target;
     adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance', ...options });
@@ -474,6 +699,8 @@ export async function install(dotnetRuntime, target, options = {}) {
             console.error(`WebGPU: device lost: ${info.message}`);
             errors.push(`Device lost: ${info.message}`);
         });
+        if (pipelineCache && typeof indexedDB !== 'undefined')
+            await openCache(Number.isInteger(pipelineCache.keep) ? pipelineCache.keep : 4);
     }
     runtime.setModuleImports('mantis-gpu', imports);
     return device ?? null;

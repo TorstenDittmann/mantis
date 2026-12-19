@@ -9,66 +9,105 @@ public sealed partial class Assets
     private sealed partial class Glb
     {
         // Build parent-first poses. glTF's node indices and joint palette order are independent.
+        // Every mesh node becomes a part: a skinned node deforms with its skin, any other mesh follows its node.
         public SkinnedModel Skin()
         {
             var scene = Scene(skinned: true);
             var skins = Table(root, "skins");
-            if (skins.Length != 1 || _nodes.Length is 0 or > 1024)
-                throw new InvalidDataException("Expected one GLB skin and up to 1024 nodes.");
-            var skin = skins[0];
+            if (skins.Length > 64 || _nodes.Length is 0 or > 1024)
+                throw new InvalidDataException("Expected up to 64 GLB skins and up to 1024 nodes.");
             var bones = new List<Bone>(_nodes.Length);
             var nodeMap = new Dictionary<int, int>();
-            int meshIndex = -1;
+            var meshNodes = new List<(int Node, int Mesh, int Skin)>();
             foreach (var child in scene.GetProperty("nodes").EnumerateArray())
                 VisitBone(child.GetInt32(), -1, 0);
-            if (meshIndex < 0)
-                throw new InvalidDataException("No skinned mesh in the default GLB scene.");
+            if (meshNodes.Count == 0)
+                throw new InvalidDataException("No mesh in the default GLB scene.");
+            if (meshNodes.Count > 64)
+                throw new InvalidDataException("Expected up to 64 mesh nodes in a GLB rig.");
 
             int BoneIndex(JsonElement value) => nodeMap.TryGetValue(value.GetInt32(), out int index)
                 ? index : throw new InvalidDataException("Skin or animation references a node outside the active scene.");
 
-            var entries = skin.GetProperty("joints");
-            int count = entries.GetArrayLength();
-            if (count is 0 or > 256)
-                throw new InvalidDataException("Expected a GLB palette of 1–256 joints.");
-            var joints = entries.EnumerateArray().Select(BoneIndex).ToArray();
-            int ancestor = skin.TryGetProperty("skeleton", out var skeleton) ? BoneIndex(skeleton) : -1;
-            int commonRoot = -1;
-            foreach (int joint in joints)
+            var palettes = new Dictionary<int, (int[] Joints, Matrix4x4[] Inverse)>();
+            (int[] Joints, Matrix4x4[] Inverse) Palette(int index)
             {
-                int current = joint;
-                while (current != ancestor && bones[current].Parent >= 0) current = bones[current].Parent;
-                if (ancestor >= 0 && current != ancestor || commonRoot >= 0 && current != commonRoot)
-                    throw new InvalidDataException("GLB skin joints must share their skeleton root.");
-                commonRoot = current;
-            }
-
-            var inverse = new Matrix4x4[count];
-            if (skin.TryGetProperty("inverseBindMatrices", out var ibm))
-            {
-                var matrices = Accessor(ibm, "inverseBindMatrices");
-                if (matrices.Count < count)
-                    throw new InvalidDataException("Missing GLB inverse bind matrices for one or more joints.");
-                for (int i = 0; i < count; i++)
+                if (palettes.TryGetValue(index, out var found)) return found;
+                var skin = skins[index];
+                var entries = skin.GetProperty("joints");
+                int count = entries.GetArrayLength();
+                if (count is 0 or > 256)
+                    throw new InvalidDataException("Expected a GLB palette of 1–256 joints.");
+                var joints = entries.EnumerateArray().Select(BoneIndex).ToArray();
+                int ancestor = skin.TryGetProperty("skeleton", out var skeleton) ? BoneIndex(skeleton) : -1;
+                int commonRoot = -1;
+                foreach (int joint in joints)
                 {
-                    float M(int j) => matrices.Float(i, j);
-                    // glTF columns become System.Numerics rows.
-                    inverse[i] = new(M(0), M(1), M(2), M(3), M(4), M(5), M(6), M(7),
-                        M(8), M(9), M(10), M(11), M(12), M(13), M(14), M(15));
-                    if (!Matrix4x4.Invert(inverse[i], out _))
-                        throw new InvalidDataException("Singular GLB inverse bind matrix.");
+                    int current = joint;
+                    while (current != ancestor && bones[current].Parent >= 0) current = bones[current].Parent;
+                    if (ancestor >= 0 && current != ancestor || commonRoot >= 0 && current != commonRoot)
+                        throw new InvalidDataException("GLB skin joints must share their skeleton root.");
+                    commonRoot = current;
                 }
-            }
-            else Array.Fill(inverse, Matrix4x4.Identity);
 
-            // glTF skinned positions transform through the joints. Applying the mesh node's
-            // world transform here as well would move vertices twice under a common parent.
-            List<SkinWeights> weights = [];
-            foreach (var primitive in _meshes[meshIndex].GetProperty("primitives").EnumerateArray())
-                Append(primitive, Matrix4x4.Identity, Matrix4x4.Identity, weights, count);
-            if (_indices.Count == 0) throw new InvalidDataException("The GLB skin has no triangles.");
-            return new SkinnedModel(new Mesh(_vertices.ToArray(), _indices.ToArray()),
-                bones.ToArray(), joints, inverse, weights.ToArray(), Animations(nodeMap));
+                var inverse = new Matrix4x4[count];
+                if (skin.TryGetProperty("inverseBindMatrices", out var ibm))
+                {
+                    var matrices = Accessor(ibm, "inverseBindMatrices");
+                    if (matrices.Count < count)
+                        throw new InvalidDataException("Missing GLB inverse bind matrices for one or more joints.");
+                    for (int i = 0; i < count; i++)
+                    {
+                        float M(int j) => matrices.Float(i, j);
+                        // glTF columns become System.Numerics rows.
+                        inverse[i] = new(M(0), M(1), M(2), M(3), M(4), M(5), M(6), M(7),
+                            M(8), M(9), M(10), M(11), M(12), M(13), M(14), M(15));
+                        if (!Matrix4x4.Invert(inverse[i], out _))
+                            throw new InvalidDataException("Singular GLB inverse bind matrix.");
+                    }
+                }
+                else Array.Fill(inverse, Matrix4x4.Identity);
+                return palettes[index] = (joints, inverse);
+            }
+
+            var parts = new SkinPart[meshNodes.Count];
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            int vertices = 0, indices = 0;
+            for (int p = 0; p < parts.Length; p++)
+            {
+                var (node, mesh, skinIndex) = meshNodes[p];
+                _vertices.Clear();
+                _indices.Clear();
+                string name = Name(_nodes[node], Name(_meshes[mesh], $"part-{p}"));
+                if (!names.Add(name)) name = $"{name}-{p}";
+                if (skinIndex >= 0)
+                {
+                    if (skinIndex >= skins.Length) throw new InvalidDataException("GLB mesh node names a missing skin.");
+                    var (joints, inverse) = Palette(skinIndex);
+                    // glTF skinned positions transform through the joints. Applying the mesh node's
+                    // world transform here as well would move vertices twice under a common parent.
+                    List<SkinWeights> weights = [];
+                    foreach (var primitive in _meshes[mesh].GetProperty("primitives").EnumerateArray())
+                        Append(primitive, Matrix4x4.Identity, Matrix4x4.Identity, weights, joints.Length);
+                    if (_indices.Count == 0) throw new InvalidDataException($"The GLB mesh '{name}' has no triangles.");
+                    parts[p] = new SkinPart(name, new Mesh(_vertices.ToArray(), _indices.ToArray()), joints, inverse, weights.ToArray());
+                }
+                else
+                {
+                    // A rigid mesh stays in its node's space and follows the node.
+                    foreach (var primitive in _meshes[mesh].GetProperty("primitives").EnumerateArray())
+                        Append(primitive, Matrix4x4.Identity, Matrix4x4.Identity);
+                    if (_indices.Count == 0) throw new InvalidDataException($"The GLB mesh '{name}' has no triangles.");
+                    parts[p] = SkinPart.Rigid(name, new Mesh(_vertices.ToArray(), _indices.ToArray()), nodeMap[node]);
+                }
+                vertices += _vertices.Count;
+                indices += _indices.Count;
+                if (vertices > 1_000_000 || indices > 3_000_000)
+                    throw new InvalidDataException("Invalid or excessive GLB triangle count.");
+            }
+            _vertices.Clear();
+            _indices.Clear();
+            return new SkinnedModel(parts, bones.ToArray(), Animations(nodeMap));
 
             void VisitBone(int id, int parent, int depth)
             {
@@ -80,9 +119,10 @@ public sealed partial class Assets
                     throw new InvalidDataException("Extended or morphing rig nodes are unsupported.");
                 if (node.TryGetProperty("mesh", out var mesh))
                 {
-                    if (meshIndex >= 0 || Number(node, "skin", -1) != 0 || mesh.GetInt32() < 0)
-                        throw new InvalidDataException("Expected a single skinned mesh node in the default GLB scene.");
-                    meshIndex = mesh.GetInt32();
+                    int skin = Number(node, "skin", -1);
+                    if (mesh.GetInt32() < 0 || mesh.GetInt32() >= _meshes.Length || skin < -1)
+                        throw new InvalidDataException("A GLB rig node names a missing mesh or skin.");
+                    meshNodes.Add((id, mesh.GetInt32(), skin));
                 }
                 else if (node.TryGetProperty("skin", out _))
                     throw new InvalidDataException("A GLB skin requires a mesh node.");
