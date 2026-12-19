@@ -1,0 +1,139 @@
+{
+  "scenes": {
+    "wild": "wild.glb",
+    "pilgrim": "pilgrim.glb"
+  },
+  "surfaces": {
+    "sky": {
+      "source": "sky.glsl",
+      "parameters": {
+        "tone": [
+          0,
+          1
+        ]
+      }
+    },
+    "ground": {
+      "source": "ground.glsl",
+      "parameters": {
+        "feet": [
+          0,
+          0
+        ],
+        "left": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "right": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "bark": "bark.glsl",
+    "foliage": {
+      "source": "foliage.glsl",
+      "parameters": {
+        "glow": [
+          1,
+          1
+        ]
+      }
+    },
+    "litter": {
+      "source": "litter.glsl",
+      "parameters": {
+        "pick": [
+          0
+        ]
+      }
+    },
+    "rock": {
+      "source": "rock.glsl",
+      "parameters": {
+        "pick": [
+          0
+        ]
+      }
+    },
+    "steel": {
+      "source": "steel.glsl",
+      "parameters": {
+        "pick": [
+          0
+        ]
+      }
+    },
+    "wool": {
+      "source": "wool.glsl",
+      "parameters": {
+        "pick": [
+          0
+        ],
+        "nap": [
+          1
+        ]
+      }
+    },
+    "lining": "lining.glsl",
+    "hair": "hair.glsl",
+    "bloom": {
+      "source": "bloom.glsl",
+      "parameters": {
+        "pick": [
+          0
+        ]
+      }
+    },
+    "conifer": "conifer.glsl",
+    "water": {
+      "source": "water.glsl",
+      "parameters": {
+        "pick": [
+          0
+        ]
+      }
+    },
+    "spray": {
+      "source": "spray.glsl",
+      "parameters": {
+        "shine": [
+          0.3
+        ],
+        "tint": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    }
+  },
+  "license": "Original First Light models and surface functions by the Mantis authors, MIT",
+  "screens": {
+    "grade": {
+      "source": "grade.glsl",
+      "parameters": {
+        "balance": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "flare": [
+          0.5,
+          0.5,
+          0
+        ],
+        "grain": [
+          0.016,
+          1
+        ]
+      }
+    }
+  }
+}

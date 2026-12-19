@@ -163,7 +163,7 @@ jobs:
 
   arcade:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
@@ -203,6 +203,11 @@ jobs:
           dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll prepare --check --project samples/Verdigris
           dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Verdigris --out artifacts/verdigris
           CHROMIUM_PATH=$(command -v google-chrome) python -B tests/verdigris-smoke.py artifacts/verdigris
+      - name: Check First Light's prepared shaders, CPU replay and WebGL export
+        run: |
+          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll prepare --check --project samples/FirstLight
+          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/FirstLight --out artifacts/first-light
+          CHROMIUM_PATH=$(command -v google-chrome) python -B tests/first-light-smoke.py artifacts/first-light
       - name: Check the Undercroft decal film before and after its wall breaks
         run: |
           dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Undercroft --out artifacts/undercroft

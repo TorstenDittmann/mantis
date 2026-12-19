@@ -6,7 +6,7 @@ global using static System.Numerics.Matrix4x4;
 using Mantis.Core;
 using System.Text.Json.Nodes;
 
-sealed partial class Film : Game
+public partial class Film : Game
 {
     public override string Title => "First Light";
     public override bool Cinematic => true;
@@ -68,8 +68,12 @@ sealed partial class Film : Game
         Constrain(false);
         var view = Draw(true, aspect, 0);
         cloth = state;
+        // Leave the presentation fields at the current tick, so a snapshot never sees a drawn frame.
+        Direct(); Rig();
         return view;
     }
+    public override bool Interpolates => true;
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => Sample(blend, aspect);
     const float Speed = .916f, Cadence = 1.36f, StopAt = 18.5f;
     static float Advance(float t)
     {
@@ -140,7 +144,6 @@ sealed partial class Film : Game
     public Vector3 orbit;
     public bool boots, waterfall;
     public Scene scene = new();
-#if !FIRST_LIGHT_WEB
     public Dictionary<Mesh, int> kinds = new();
     List<Batch> place = new();
     Assets assets = Assets.Load(typeof(Film).Assembly);
@@ -153,13 +156,9 @@ sealed partial class Film : Game
         kinds[m] = kind; place.Add(new(m, instances));
     }
     public Film() { BuildForest(); Hero(); }
-#endif
     static Vector3 radial(float a) => V(Sin(a), 0, Cos(a));
     public override Scene Draw(bool is3D, float aspect, float yaw)
     {
-#if !FIRST_LIGHT_WEB
-        scene.Batches.Clear(); scene.Batches.AddRange(place);
-#endif
         Vector3 from = eye;
         if (orbit != Vector3.Zero)
         {
@@ -170,8 +169,7 @@ sealed partial class Film : Game
             from.Y = Max(.12f, from.Y);
         }
         scene.ViewProjection = new CameraPose(from, aim, fov * PI / 180).ViewProjection(aspect, .06f, 350);
-        var light = Lighting.DirectionalShadow(L(V(0, 5, 12), V(0, -3, -16), S(17, 25, time)), sun, 44 + 58 * S(17, 25, time), 2048);
-        scene.Lighting = new(light, new(from, time), new(sun, dawn), new(feet, fade), new(focus * Exp(orbit.Z), aperture, 0, 0));
+        Present(from, aspect);
         Pose();
         return scene;
     }

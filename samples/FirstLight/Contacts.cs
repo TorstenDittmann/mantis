@@ -1,4 +1,4 @@
-sealed partial class Film
+partial class Film
 {
     // Search for a separating plane between the convex hulls of two posed pieces.
     // Any successful plane proves separation even for concave meshes.

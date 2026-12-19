@@ -24,7 +24,7 @@ def save(name):
  path='Art/'+name+'.sculta'
  Path(path).write_text('\n'.join(lines)+'\n')
  lines.clear()
- subprocess.run(shlex.split(os.environ.get('SCULTA','npx --yes sculta-3d@0.4.7'))+['eval',path,'--scene','--strict','--out','Assets/'+name+'.glb'],check=True)
+ subprocess.run(shlex.split(os.environ.get('SCULTA','npx --yes sculta-3d@0.4.7'))+['eval',path,'--scene','--strict','--out','Art/'+name+'.glb'],check=True)
 # Sallet, bevor and brass-edged, fluted field harness
 loft('skull',[(1.57,.085,.10),(1.72,.115,.137),(1.78,.11,.12),(1.84,.04,.05)])
 # Raised visor, swept cheek plates and a pair of chased feather fans
@@ -352,4 +352,3 @@ for name,n,levels in [('ledge',23,[0,.09,.22,.29,.32,.45,.55,.67,.73,.75,.84,.95
   rings.append('('+num(z)+',['+','.join(corner(tau*i/n) for i in range(n))+'])')
  part(name,'loft(['+','.join(rings)+'],exact=true)')
 save('wild')
-Path('Assets/manifest.json').write_text(json.dumps({'scenes':{a:a+'.glb' for a in ['wild','pilgrim']}}))

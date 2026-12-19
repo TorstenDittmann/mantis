@@ -1,4 +1,4 @@
-sealed partial class Film
+partial class Film
 {
     static float Grain(float x, float y)
     {

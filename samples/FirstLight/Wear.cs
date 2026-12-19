@@ -1,4 +1,4 @@
-sealed partial class Film
+partial class Film
 {
     // Cold-work the imported pieces once, before computing the collision hulls.
     // Signed ellipsoidal strikes have a shallow raised rim and a depressed core.
