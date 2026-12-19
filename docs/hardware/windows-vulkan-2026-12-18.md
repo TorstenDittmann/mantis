@@ -142,4 +142,4 @@ Every MAD is below 2% of its median. No baseline comparison or budget was applie
 - Merge the Windows offscreen fix in `fef9d35` or an equivalent before any Windows hardware evidence can come from main.
 - Investigate the two-pixel local-lights parity failure on NVIDIA Vulkan.
 - Made the looping-audio test output culture-invariant (fixed in this pull request).
-- Give `framegraph-smoke.py` a non-Linux path that skips `xvfb-run`, and offer a hardware switch for the browser in the other smoke tests.
+- Give `framegraph-smoke.cs` a non-Linux path that skips `xvfb-run`, and offer a hardware switch for the browser in the other smoke tests.

@@ -64,9 +64,9 @@ jobs:
           dotnet build benchmarks/Mantis.WorldBench -c Release
           dotnet benchmarks/Mantis.WorldBench/bin/Release/net11.0/Mantis.WorldBench.dll --smoke
       - name: Check geometry eviction on both rendering backends
-        run: python tests/geometry-smoke.py
+        run: dotnet run tests/geometry-smoke.cs
       - name: Check render graph output, resizing and attachment release
-        run: python tests/framegraph-smoke.py
+        run: dotnet run tests/framegraph-smoke.cs
       - name: Compare two lighting directions with the metallic-roughness reference
         run: python tests/pbr-smoke.py
       - name: Prepare a surface shader and compare it with the scalar reference on Vulkan and WebGL
@@ -92,7 +92,7 @@ jobs:
       - name: Compare point and spot shadow coverage and local lighting across Vulkan and WebGL
         run: python -B tests/local-lights-smoke.py
       - name: Match 117 clustered lamps with the analytic sum
-        run: python -B tests/many-lights-smoke.py
+        run: dotnet run tests/many-lights-smoke.cs
       - name: Walk the Gaslight route past hundreds of lamps and compare with an uncapped sum
         run: python -B tests/light-route-smoke.py
       - name: Compare cascaded sun shadows, shimmer, contact shadows and shadow budgets across Vulkan and WebGL
@@ -114,7 +114,7 @@ jobs:
       - name: Compare every debug capture pass with a reference and trace reversed normals to their OBJ file
         run: python -B tests/debug-smoke.py
       - name: Compare live pose revisions and shared instance uploads
-        run: python -B tests/pose-smoke.py
+        run: dotnet run tests/pose-smoke.cs
       - name: Compare skeletal animation across Vulkan and WebGL
         run: python tests/pelagic-smoke.py
       - name: Repeat fast moving contacts in WebAssembly
