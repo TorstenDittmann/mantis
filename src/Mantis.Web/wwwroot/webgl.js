@@ -1857,7 +1857,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             stats.bloomBytes = bloomTargets ? bloomTargets.bytes : 0;
             const data = runtime.localHeapViewF32(), p = color >>> 2;
             if (fogData) {
-                // Fill in the step count for this quality unless the scene chose one, like SdlHost.
+                // Fill in the step count for this quality unless the scene chose one, like NativeHost.
                 const f = fogData >>> 2;
                 if (!data[f + FOG_STEPS]) data[f + FOG_STEPS] = quality === 'review' ? 12 : quality === 'cinematic' ? 48 : 24;
                 data[f + FOG_LINEAR] = stats.hdrStatus === 'active' ? 1 : 0;

@@ -6,7 +6,7 @@ using Mantis.Web;
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("browser")]
 #else
 using System.Text.Json;
-using Mantis.Sdl;
+using Mantis.Native;
 #endif
 
 namespace Mantis.Probe;
@@ -130,7 +130,7 @@ internal static partial class Program
         string screen = input.RootElement.GetProperty("screen").GetString()!;
         var effects = Numbers(input.RootElement.GetProperty("effects").GetString()!);
         float time = input.RootElement.GetProperty("time").GetSingle();
-        var host = new SdlHost(192, 96, true, "Screen functions", "review");
+        var host = new NativeHost(192, 96, true, "Screen functions", "review");
         using (host)
         {
             for (int i = 0; i < args.Length; i++)

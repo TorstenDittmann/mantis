@@ -132,7 +132,7 @@ def notices(package, commit):
         # The desktop host's package references and redistributed license files. Mantis.Gpu carries wgpu-native.
         names = set(archive.namelist())
         projects = [ElementTree.fromstring(archive.read(SDK + path)) for path in
-                    ('src/Mantis.Sdl/Mantis.Sdl.csproj', 'src/Mantis.Platform/Mantis.Platform.csproj',
+                    ('src/Mantis.Native/Mantis.Native.csproj', 'src/Mantis.Platform/Mantis.Platform.csproj',
                      'src/Mantis.Gpu/Mantis.Gpu.csproj') if SDK + path in names]
         refs = {p.attrib['Include']: p.attrib['Version'] for project in projects for p in project.iter('PackageReference')}
 

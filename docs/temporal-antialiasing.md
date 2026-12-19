@@ -29,9 +29,9 @@ Draw the scene as usual. These sources of motion get correct motion vectors with
 A history reset draws one frame without jitter or blending, exactly as it looks without TAA, and starts again. Hosts reset automatically on the first frame, a resize, a change between HDR and RGBA8 storage, a failed frame and when TAA is turned back on. Two cases need the game or host:
 
 - **Camera cuts.** Increase `Scene.CameraShot` when the camera jumps to a new shot. A teleport or a scripted cut otherwise blends the old view into the new one until motion clipping removes it.
-- **Replay seeks.** Call `SdlHost.ResetHistory()` or `WebRenderer.ResetHistory()` after `GameSession.Seek`. The desktop and web host templates already do this.
+- **Replay seeks.** Call `NativeHost.ResetHistory()` or `WebRenderer.ResetHistory()` after `GameSession.Seek`. The desktop and web host templates already do this.
 
-`SdlHost.TemporalResets` and `TemporalResetReason` report the count and the last reason: `start`, `resize`, `format`, `cut`, `request`, `settings` or `failure`. The same values come from `WebRenderer.TemporalResets` and `TemporalResetReason`.
+`NativeHost.TemporalResets` and `TemporalResetReason` report the count and the last reason: `start`, `resize`, `format`, `cut`, `request`, `settings` or `failure`. The same values come from `WebRenderer.TemporalResets` and `TemporalResetReason`.
 
 ## How it is drawn
 
@@ -47,11 +47,11 @@ Transparent batches have no motion of their own. They use the motion of the surf
 
 ## Check the status
 
-`SdlHost.TemporalStatus` and the WebGL profile `temporalStatus` read `off`, `active` or `fallback`. Fallback means the motion or history targets could not be allocated, and the frame was drawn without TAA. `SdlHost.TemporalFrame` counts frames since the last reset and `TemporalJitter` gives the current offset in pixels. `mantis check` reports `temporal["3d"]` with the feedback and camera shot, or null. Native benchmark receipts include `temporalStatus` and `temporalResets`.
+`NativeHost.TemporalStatus` and the WebGL profile `temporalStatus` read `off`, `active` or `fallback`. Fallback means the motion or history targets could not be allocated, and the frame was drawn without TAA. `NativeHost.TemporalFrame` counts frames since the last reset and `TemporalJitter` gives the current offset in pixels. `mantis check` reports `temporal["3d"]` with the feedback and camera shot, or null. Native benchmark receipts include `temporalStatus` and `temporalResets`.
 
 ## Cost
 
-The motion pass draws the opaque geometry once more with a small shader. The resolve reads about 50 texels per pixel. Memory per pixel is two RGBA16F motion targets, a 32-bit depth and two history targets in the world format: 36 bytes with HDR and 28 bytes without. A 1920 × 1080 HDR frame adds about 75 MB. `SdlHost.TargetBytes` and the profile's `textures.targetBytes` include it. Hardware timings are not measured yet.
+The motion pass draws the opaque geometry once more with a small shader. The resolve reads about 50 texels per pixel. Memory per pixel is two RGBA16F motion targets, a 32-bit depth and two history targets in the world format: 36 bytes with HDR and 28 bytes without. A 1920 × 1080 HDR frame adds about 75 MB. `NativeHost.TargetBytes` and the profile's `textures.targetBytes` include it. Hardware timings are not measured yet.
 
 ## Verify
 

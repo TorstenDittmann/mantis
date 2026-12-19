@@ -1,23 +1,23 @@
 using Mantis.Platform;
 
-namespace Mantis.Sdl;
+namespace Mantis.Native;
 
 /// <summary>Button values are 0 or 1. Sticks use [-1,1]. Mouse motion carries relative pixel deltas.</summary>
-public readonly record struct SdlInput(string Name, double Value = 1, double Y = 0)
+public readonly record struct NativeInput(string Name, double Value = 1, double Y = 0)
 {
     public string? Text { get; init; }
 }
 
-public sealed partial class SdlHost
+public sealed partial class NativeHost
 {
     private bool _playerInput, _focused = true, _gamepads, _editing, _padOpen;
     private uint _padId;
 
     /// <summary>Command games additionally capture relative mouse movement and monitor one hot-pluggable controller.</summary>
-    public IEnumerable<SdlInput> PollInputs(bool playerInput) => PollInputs(playerInput, false);
+    public IEnumerable<NativeInput> PollInputs(bool playerInput) => PollInputs(playerInput, false);
 
     /// <summary>While editing, emit committed text and editing keys instead of gameplay controls.</summary>
-    public IEnumerable<SdlInput> PollInputs(bool playerInput, bool editing)
+    public IEnumerable<NativeInput> PollInputs(bool playerInput, bool editing)
     {
         ObjectDisposedException.ThrowIf(Disposed, this);
         if (playerInput && !_playerInput)

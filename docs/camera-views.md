@@ -60,7 +60,7 @@ The lens runs in the post-processing pass after HDR tone mapping and the tint, i
 
 ## Diagnose and verify
 
-- SDL reports `SdlHost.RenderTextures`, includes view attachments in `TargetCount` and `TargetBytes`, and times the stage in `LastTimings.ViewsMs` and `PassStats(FrameStage.Views)`.
+- SDL reports `NativeHost.RenderTextures`, includes view attachments in `TargetCount` and `TargetBytes`, and times the stage in `LastTimings.ViewsMs` and `PassStats(FrameStage.Views)`.
 - WebGL reports `mantisProfile.passes.views` and `mantisProfile.textures.renderTextures` with `?profile=1`.
 
 `CameraViewTests` covers planning, validation and allocation-free planning. On Linux, `python3 -B tests/views-smoke.py` builds a fixture for both backends. It checks a 64x64 monitor pixel by pixel at review and multisampled cinematic quality: orientation, view and main lenses, a kept image, the self-view skip, release and reallocation, and HDR grading. It requires the same tools as the other [render probes](render-graph.md#diagnose-and-verify).

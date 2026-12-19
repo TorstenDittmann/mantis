@@ -75,7 +75,7 @@ mantis export desktop --out artifacts/desktop
 mantis export web --out artifacts/site
 ```
 
-Desktop export targets the operating system and architecture running the CLI. It produces a self-contained .NET executable called Desktop (Desktop.exe on Windows), SDL libraries and the required notices. Keep the directory together. No SDK or engine checkout is required to play. Distribution signing and installers are up to the game author. A compatible graphics driver is still required.
+Desktop export targets the operating system and architecture running the CLI. It produces a self-contained .NET executable called Desktop (Desktop.exe on Windows), the wgpu-native library and the required notices. Keep the directory together. No SDK or engine checkout is required to play. Distribution signing and installers are up to the game author. A compatible graphics driver is still required.
 
 Web export produces a standalone site with .NET WebAssembly and WebGL 2. Serve the folder over HTTP. Add `?replay=1` to watch the reference run or `?tick=45&view=2d` to inspect the first rescue. Each export needs a new output path. The export compiles the game and engine ahead of time to WebAssembly when the `wasm-tools` workload is installed (`dotnet workload install wasm-tools`). On Outpost that made the simulation 7 to 10 times faster and the per-frame scene and submission work several times faster than the IL interpreter. The first compile of a project takes a minute or two, and later exports reuse it. Without the workload the export interprets IL and prints a note on stderr. Pass `--no-aot` for a quick interpreted build, or `--aot` to fail instead of falling back. The JSON result reports `aot`. The page asks the browser for its high-performance GPU on laptops with two. Both targets validate embedded assets and the initial draw lists before publishing.
 
@@ -111,7 +111,7 @@ Gameplay always advances at a fixed 60 Hz, so replays, recordings and network se
 
 To fill those frames, override `Interpolates` to return true and implement the four-argument `Draw`. The host passes the fraction of a tick elapsed since the last step. Keep the previous tick's presentation values, such as positions or the camera, in `OnReset` and `OnTick`, then blend them with `Vector3.Lerp` or `Quaternion.Slerp`. Interpolation shows the world up to one tick (16.7 ms) late. Paused, finished and pinned views, captures and headless tools draw with a blend of 1 or call the three-argument overload, so both must agree on the current tick. Never change gameplay state while drawing. [Astrolabe](../samples/Astrolabe) evaluates its camera track at a fractional tick.
 
-For sound, use `SoundClip.Sweep`, `SoundClip.Notes` or pass mono samples at 24 kHz to `new SoundClip(samples)`. Cache them outside the simulation. Desktop play uses SDL and browser play uses Web Audio after user interaction. Press M to mute. Headless runs, offscreen captures and verification do not require sound output.
+For sound, use `SoundClip.Sweep`, `SoundClip.Notes` or pass mono samples at 24 kHz to `new SoundClip(samples)`. Cache them outside the simulation. Desktop play uses the operating system's audio service through [Mantis.Platform](../src/Mantis.Platform/README.md) and browser play uses Web Audio after user interaction. Press M to mute. Headless runs, offscreen captures and verification do not require sound output.
 
 ## Publish through a shared cache
 

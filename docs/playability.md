@@ -55,7 +55,7 @@ A command without text retains its original JSON shape. Neither a legacy six-act
 
 ## Fit the display
 
-SDL windows are resizable and request high pixel density. The host updates its render targets and projection using the drawable pixel dimensions after each batch of window events. A game drawing directly through `SdlHost` should use its current `Width` and `Height` after polling. Offscreen captures retain the requested dimensions. Browser players redraw after a resize or a change of device pixel ratio. Use the supplied aspect ratio with `Hud.Begin` to keep square UI elements square.
+SDL windows are resizable and request high pixel density. The host updates its render targets and projection using the drawable pixel dimensions after each batch of window events. A game drawing directly through `NativeHost` should use its current `Width` and `Height` after polling. Offscreen captures retain the requested dimensions. Browser players redraw after a resize or a change of device pixel ratio. Use the supplied aspect ratio with `Hud.Begin` to keep square UI elements square.
 
 ## Reproduce the check
 

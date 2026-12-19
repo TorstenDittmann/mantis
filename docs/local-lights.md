@@ -35,7 +35,7 @@ Keep ranges tight. Per-pixel work grows with how many ranges overlap there, not 
 
 The cluster lists may fill at most 2,048 rows of the light texture, the smallest maximum texture size WebGL 2 guarantees. That holds about two million light-cluster pairs, far more than tight ranges need. If a frame needs more, every list is cut to the same length and keeps its lowest light indices, so put the lights that matter first. The cut pairs are reported as overflow, and pixels in those clusters miss some light.
 
-Each frame reports its clusters. On SDL read `SdlHost.LocalLightCount`, `VisibleLocalLights`, `LocalLightAssignments`, `PeakClusterLights`, `LocalLightOverflow`, `LocalLightBytes` and `LocalLightBuildMs`. The [native benchmark and browser profile](render-profiling.md#inspect-one-frame) carry the same values under `localLights`.
+Each frame reports its clusters. On SDL read `NativeHost.LocalLightCount`, `VisibleLocalLights`, `LocalLightAssignments`, `PeakClusterLights`, `LocalLightOverflow`, `LocalLightBytes` and `LocalLightBuildMs`. The [native benchmark and browser profile](render-profiling.md#inspect-one-frame) carry the same values under `localLights`.
 
 | Field | Meaning |
 | --- | --- |

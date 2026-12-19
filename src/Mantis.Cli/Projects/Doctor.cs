@@ -49,7 +49,7 @@ internal static class Doctor
         bool web = core && Has("templates/hosts/web/Web.csproj") && Has("templates/hosts/web/Program.cs")
             && Has("src/Mantis.Web/WebRenderer.cs") && Has("src/Mantis.Web/wwwroot/webgl.js");
         bool desktop = core && Has("templates/hosts/desktop/Desktop.csproj") && Has("templates/hosts/desktop/Program.cs")
-            && Has("src/Mantis.Sdl/Mantis.Sdl.csproj");
+            && Has("src/Mantis.Native/Mantis.Native.csproj");
         string os = OperatingSystem.IsLinux() ? "linux" : OperatingSystem.IsWindows() ? "windows" :
             OperatingSystem.IsMacOS() ? "macos" : "other";
         string arch = RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();

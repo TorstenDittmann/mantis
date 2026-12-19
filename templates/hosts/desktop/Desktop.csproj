@@ -7,7 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../Game.csproj" />
-    <ProjectReference Include="$(MantisRoot)/src/Mantis.Sdl/Mantis.Sdl.csproj" />
+    <ProjectReference Include="$(MantisRoot)/src/Mantis.Native/Mantis.Native.csproj" />
   </ItemGroup>
   <Target Name="PublishRuntimeNotices" AfterTargets="Publish">
     <Copy SourceFiles="%(ResolvedRuntimePack.PackageDirectory)/LICENSE.TXT"

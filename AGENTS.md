@@ -1,6 +1,6 @@
 # Working on Mantis
 
-Mantis is an open-source C# game engine for developers and coding agents. The same gameplay code runs headlessly at a fixed 60 Hz tick, on SDL3 and in a WebGL 2 browser. Rendering follows the display's refresh rate, and games can [interpolate between ticks](docs/projects.md#smooth-motion-on-fast-displays). Changes should preserve the CPU-only workflow. The engine has no required editor.
+Mantis is an open-source C# game engine for developers and coding agents. The same gameplay code runs headlessly at a fixed 60 Hz tick, in a native desktop window and in a WebGL 2 browser. Rendering follows the display's refresh rate, and games can [interpolate between ticks](docs/projects.md#smooth-motion-on-fast-displays). Changes should preserve the CPU-only workflow. The engine has no required editor.
 
 ## Start here
 
@@ -11,7 +11,7 @@ Mantis is an open-source C# game engine for developers and coding agents. The sa
 
 ## First run
 
-Use the repository root and a .NET 10 SDK compatible with [global.json](global.json). The CPU path needs no display, GPU, SDL installation or browser. The first restore needs NuGet access or a populated package cache.
+Use the repository root and a .NET 10 SDK compatible with [global.json](global.json). The CPU path needs no display, GPU or browser. The first restore needs NuGet access or a populated package cache.
 
 ```sh
 dotnet --version
@@ -32,7 +32,7 @@ Prefer [Sculta-Pipe](docs/sculta.md) for new procedural hard-surface props. Keep
 - Change the source in `src/` or `templates/`. Generated projects under `obj/mantis/`, packages, local SDK copies and review outputs get replaced. Keep generated builds out of Git.
 - Gameplay belongs in reset and tick methods. Use seeded state, explicit inputs and ordered events. Draw, audio, wall clocks, network arrival times and local profiles must not silently change a replay. Keep legacy inputs and traces readable.
 - A CLI or MCP change usually touches argument parsing, the project dispatcher, MCP schema, a test and the [agent guide](docs/agents.md). Keep machine-readable stdout clean. Only build and run trusted game projects.
-- A rendering change needs coverage on SDL and WebGL. Test the actual browser export. A normal solution build skips WebAssembly and independent game projects. A software renderer can establish correctness but cannot qualify hardware performance.
+- A rendering change needs coverage on the native host and WebGL. Test the actual browser export. A normal solution build skips WebAssembly and independent game projects. A software renderer can establish correctness but cannot qualify hardware performance.
 - Keep the installed SDK usable. Check [the package file list](src/Mantis.Cli/Mantis.Cli.csproj) when adding a module, nested directory, shader or host file. Preserve license notices and record the source and license of redistributed assets.
 
 ## Finish the change

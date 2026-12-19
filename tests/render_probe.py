@@ -31,7 +31,7 @@ def build(folder, name, web, game=False, sources=()):
     sdk = 'Microsoft.NET.Sdk.WebAssembly' if web else 'Microsoft.NET.Sdk'
     refs = '''<ProjectReference Include="$(MantisRoot)/src/Mantis.Graphics/Mantis.Graphics.csproj" />
     <Compile Include="$(MantisRoot)/src/Mantis.Web/WebRenderer.cs" Link="WebRenderer.cs" />''' if web else (
-        '<ProjectReference Include="$(MantisRoot)/src/Mantis.Sdl/Mantis.Sdl.csproj" />')
+        '<ProjectReference Include="$(MantisRoot)/src/Mantis.Native/Mantis.Native.csproj" />')
     if game:
         refs += '<ProjectReference Include="$(MantisRoot)/src/Mantis.Game/Mantis.Game.csproj" />'
     (folder / 'Probe.csproj').write_text(f'''<Project Sdk="{sdk}">

@@ -4,7 +4,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="Mantis.Sdl" />
+    <InternalsVisibleTo Include="Mantis.Native" />
     <InternalsVisibleTo Include="Mantis.Tests" />
     <ProjectReference Include="../Mantis.Rendering/Mantis.Rendering.csproj" />
     <ProjectReference Include="../Mantis.Gpu/Mantis.Gpu.csproj" />

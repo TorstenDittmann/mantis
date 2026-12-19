@@ -65,7 +65,7 @@ with tempfile.TemporaryDirectory(prefix='mantis-command-') as tmp:
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(MantisRoot)/src/Mantis.Game/Mantis.Game.csproj" />
-    <ProjectReference Include="$(MantisRoot)/src/Mantis.Sdl/Mantis.Sdl.csproj" />
+    <ProjectReference Include="$(MantisRoot)/src/Mantis.Native/Mantis.Native.csproj" />
     <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" />
   </ItemGroup>
 </Project>''')

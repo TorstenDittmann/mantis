@@ -99,7 +99,7 @@ class Reproducibility(unittest.TestCase):
                  (TOOL + 'mantis.deps.json', '{"libraries":{}}'),
                  (TOOL + 'mantis.runtimeconfig.json', '{"runtimeOptions":{"framework":{}}}'),
                  (SDK + 'LICENSE', subprocess.check_output(['git', 'show', 'HEAD:LICENSE'], cwd=ROOT)),
-                 (SDK + 'src/Mantis.Sdl/Mantis.Sdl.csproj', '<Project/>'),
+                 (SDK + 'src/Mantis.Native/Mantis.Native.csproj', '<Project/>'),
                  (SDK + 'templates/hosts/desktop/Desktop.csproj', '<Project/>'),
                  (SDK + 'templates/hosts/web/Web.csproj', '<Project/>'), *extra]
         return self.package(label, files, year, 'Mantis.Cli.Local.1.2.3-dev.4.nupkg')

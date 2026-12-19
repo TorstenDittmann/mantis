@@ -1,6 +1,6 @@
 # Mantis.Platform
 
-The desktop platform layer: windows, keyboard, text, mouse, gamepads and audio output. It is plain C# over operating system libraries, loaded with `LibraryImport` on first use. It ships no native binaries and has no NuGet dependencies. The [native host](../Mantis.Sdl/SdlHost.cs) uses it for the window that WebGPU presents to and for player input. [SdlAudio](../Mantis.Sdl/SdlAudio.cs) mixes into its audio device.
+The desktop platform layer: windows, keyboard, text, mouse, gamepads and audio output. It is plain C# over operating system libraries, loaded with `LibraryImport` on first use. It ships no native binaries and has no NuGet dependencies. The [native host](../Mantis.Native/NativeHost.cs) uses it for the window that WebGPU presents to and for player input. [NativeAudio](../Mantis.Native/NativeAudio.cs) mixes into its audio device.
 
 Use one thread for windows and events. On macOS that must be the main thread.
 

@@ -6,7 +6,7 @@ using System.Runtime.InteropServices.JavaScript;
 using Mantis.Web;
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("browser")]
 #else
-using Mantis.Sdl;
+using Mantis.Native;
 #endif
 
 namespace Mantis.Probe;
@@ -31,7 +31,7 @@ internal static partial class Program
 #if WEB
         var renderer = new WebRenderer();
 #else
-        using var host = new SdlHost(128, 80, true);
+        using var host = new NativeHost(128, 80, true);
 #endif
         var world = new VoxelWorld(.05f, capacity: 2);
         using var geometry = new VoxelGeometry(world, _ => Vector4.One);

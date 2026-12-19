@@ -1,12 +1,12 @@
 using Mantis.Platform;
 
-namespace Mantis.Sdl;
+namespace Mantis.Native;
 
 /// <summary>
 /// Optional stereo effects and loops. Use and dispose on the host thread before destroying the host.
 /// Give voiceLimit as AudioPlayer.SlotCount to make room for loops.
 /// </summary>
-public sealed class SdlAudio(int sampleRate, int voiceLimit = 16) : IDisposable
+public sealed class NativeAudio(int sampleRate, int voiceLimit = 16) : IDisposable
 {
     internal struct Voice
     {

@@ -6,7 +6,7 @@ using Mantis.Web;
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("browser")]
 #else
 using System.Text.Json;
-using Mantis.Sdl;
+using Mantis.Native;
 #endif
 
 namespace Mantis.Probe;
@@ -65,7 +65,7 @@ internal static partial class Program
     public static void Main(string[] args)
     {
         var frames = args.Skip(1).Select(s => s.Split(',').Select(int.Parse).ToArray()).ToArray();
-        var host = new SdlHost(frames[0][0], frames[0][1], false, "Frame graph", args[0]) { ProfileFrames = true };
+        var host = new NativeHost(frames[0][0], frames[0][1], false, "Frame graph", args[0]) { ProfileFrames = true };
         using (host)
         {
             for (int i = 0; i < frames.Length; i++)

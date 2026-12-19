@@ -30,7 +30,7 @@ The post-process stage runs these steps in exposed linear light, then the tone c
 5. Bloom spreads the brightest light, after exposure.
 6. White balance, contrast and saturation, the ACES curve, then lift, gain and gamma, then `PostTint`, the lens and any [screen function](screen-shaders.md).
 
-`SdlHost.ActiveEffects` and the WebGL profile's `effects` list the steps that ran in the last frame: `temporal`, `depthOfField`, `motionBlur`, `autoExposure`, `bloom` and `grading`. `mantis check` reports the settings under `postEffects["3d"]`.
+`NativeHost.ActiveEffects` and the WebGL profile's `effects` list the steps that ran in the last frame: `temporal`, `depthOfField`, `motionBlur`, `autoExposure`, `bloom` and `grading`. `mantis check` reports the settings under `postEffects["3d"]`.
 
 ## Automatic exposure
 
@@ -46,7 +46,7 @@ Automatic exposure keeps a scene readable when the camera walks from sunlight in
 `Scene.HdrExposure` adds a compensation on top: `+1` keeps the scene one stop brighter than the meter suggests. Adaptation is exponential. After one second at rate r, 1 − e^−r of the gap is closed, so the default eye reaches 63% of the change in a second when entering a dark room and 95% when stepping into light.
 
 - **Time.** Adaptation follows `Lighting.EyeTime.W`, the seconds a lit scene already passes to the shaders. A paused game or a frame drawn twice at the same tick does not adapt, and a replay adapts the same way every time. One frame adapts by at most one second.
-- **Cuts and seeks.** A new `Scene.CameraShot` jumps to the metered exposure, as does the first frame and turning the effect back on. `SdlHost.ResetHistory()` and `WebRenderer.ResetHistory()` do the same after a replay seek.
+- **Cuts and seeks.** A new `Scene.CameraShot` jumps to the metered exposure, as does the first frame and turning the effect back on. `NativeHost.ResetHistory()` and `WebRenderer.ResetHistory()` do the same after a replay seek.
 - **Metering.** The first pass averages 16 × 16 pixel blocks into a target 1/16 of the frame. A second pass averages the blocks into a 1 × 1 target and adapts. Luminance is clamped to 2^−10–2^14 first, so a black sky counts as very dark rather than infinitely dark. Bloom and the grade read the exposure from the GPU. Nothing is read back to the CPU.
 
 `AutoExposure.Target` and `AutoExposure.Adapt` compute the same values on the CPU, for gameplay that reacts to the light or for tests.

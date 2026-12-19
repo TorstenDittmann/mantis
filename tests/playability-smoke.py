@@ -29,7 +29,7 @@ def project(directory, native=False):
         # Only the native fixture needs SDL to inject events into its own window.
         shutil.copy(Path(__file__).with_name('playability-native.cs'), directory / 'Window.cs')
         source = source.replace('</ItemGroup>', '''
-            <ProjectReference Include="$(MantisRoot)/src/Mantis.Sdl/Mantis.Sdl.csproj" />
+            <ProjectReference Include="$(MantisRoot)/src/Mantis.Native/Mantis.Native.csproj" />
         </ItemGroup>''')
     (directory / 'Game.csproj').write_text(source)
 

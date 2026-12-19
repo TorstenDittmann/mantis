@@ -51,7 +51,7 @@ internal sealed partial class WebRenderer : IDisposable
         }
     }
 
-    /// <summary>Measure command recording on the performance clock, as SdlHost.ProfileFrames does.</summary>
+    /// <summary>Measure command recording on the performance clock, as NativeHost.ProfileFrames does.</summary>
     [JSExport]
     public static void EnableProfiling() => _profiling = true;
 

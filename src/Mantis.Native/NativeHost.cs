@@ -2,22 +2,22 @@ using Mantis.Graphics;
 using static Mantis.Gpu.Api;
 using PlatformWindow = Mantis.Platform.Window;
 
-namespace Mantis.Sdl;
+namespace Mantis.Native;
 
 /// <summary>A <see cref="GpuHost"/> that opens a desktop window for presentation and input. Use it on one thread.</summary>
-public sealed partial class SdlHost : GpuHost
+public sealed partial class NativeHost : GpuHost
 {
     private readonly PlatformWindow? _platformWindow;
 
-    public SdlHost(int width, int height, bool offscreen) : this(width, height, offscreen, "Mantis") { }
+    public NativeHost(int width, int height, bool offscreen) : this(width, height, offscreen, "Mantis") { }
 
-    public SdlHost(int width, int height, bool offscreen, string title)
+    public NativeHost(int width, int height, bool offscreen, string title)
         : this(width, height, offscreen, title, "auto") { }
 
-    public SdlHost(int width, int height, bool offscreen, string title, string quality)
+    public NativeHost(int width, int height, bool offscreen, string title, string quality)
         : this(width, height, ValidateQuality(quality), offscreen ? null : DesktopWindow.Open(title, width, height)) { }
 
-    private SdlHost(int width, int height, string quality, DesktopWindow? window)
+    private NativeHost(int width, int height, string quality, DesktopWindow? window)
         : base(width, height, quality, window) => _platformWindow = window?.Window;
 
     /// <summary>Change the window caption, for example to report a failed hot reload. Offscreen hosts ignore it.</summary>

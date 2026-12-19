@@ -69,7 +69,7 @@ python3 tests/command-native-smoke.py
 
 The native check reads back both views, checks the key and gate regions and verifies a repeat capture and its receipt. It also plays the room using keyboard events in a private virtual display and measures the bytes uploaded during a wall breach.
 
-To check browser review, install Playwright in a Python environment. Provide a Chrome or Chromium executable via `CHROMIUM_PATH` or use `python3 -m playwright install chromium`. On a Linux system with several graphics adapters, explicitly choose Lavapipe as shown in [the graphics guide](../src/Mantis.Sdl/README.md).
+To check browser review, install Playwright in a Python environment. Provide a Chrome or Chromium executable via `CHROMIUM_PATH` or use `python3 -m playwright install chromium`. On a Linux system with several graphics adapters, explicitly choose Lavapipe as shown in [the graphics guide](../src/Mantis.Native/README.md).
 
 ```sh
 python3 -m pip install playwright Pillow

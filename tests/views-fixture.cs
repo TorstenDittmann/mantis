@@ -6,7 +6,7 @@ using Mantis.Web;
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("browser")]
 #else
 using System.Text.Json;
-using Mantis.Sdl;
+using Mantis.Native;
 #endif
 
 namespace Mantis.Probe;
@@ -116,7 +116,7 @@ internal static partial class Program
 #else
     public static void Main(string[] args)
     {
-        var host = new SdlHost(192, 96, true, "Camera views", args[0]) { ProfileFrames = true };
+        var host = new NativeHost(192, 96, true, "Camera views", args[0]) { ProfileFrames = true };
         using (host)
         {
             for (int i = 1; i < args.Length; i++)
