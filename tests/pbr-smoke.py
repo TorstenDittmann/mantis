@@ -1,4 +1,4 @@
-"""Compare every pixel of the native and WebGL material grids with a scalar reference."""
+"""Compare every pixel of the native and browser material grids with a scalar reference."""
 import argparse
 import base64
 import io
@@ -217,7 +217,7 @@ def check(root, out):
         with Image.open(io.BytesIO(base64.b64decode(png))) as capture:
             if out:
                 capture.save(out / f'webgl-{i}.png')
-            compare(target, capture.convert('RGB'), f'WebGL light {i}')
+            compare(target, capture.convert('RGB'), f'Web light {i}')
 
 
 if __name__ == '__main__':

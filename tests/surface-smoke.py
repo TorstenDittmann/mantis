@@ -1,4 +1,4 @@
-"""Prepare a project surface function, then compare SDL and WebGL pixels with a scalar reference."""
+"""Prepare a project surface function, then compare desktop and browser pixels with a scalar reference."""
 import argparse
 import base64
 import importlib.util
@@ -214,7 +214,7 @@ def check(root, out):
         with Image.open(io.BytesIO(base64.b64decode(png))) as capture:
             if out:
                 capture.save(out / f'webgl-{i}.png')
-            compare(target, capture.convert('RGB'), f'WebGL light {i}')
+            compare(target, capture.convert('RGB'), f'Web light {i}')
 
 
 if __name__ == '__main__':
