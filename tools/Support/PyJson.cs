@@ -41,9 +41,25 @@ public static class PyJson
     public static string Serialize(JsonNode? node)
     {
         var text = new StringBuilder();
-        Write(text, node);
+        Write(text, node, Sorted);
         return text.ToString();
     }
+
+    /// <summary>
+    /// The text of <c>json.dumps(value, separators=(",", ":"))</c>: keys in insertion order, no spaces and non-ASCII
+    /// characters escaped.
+    /// </summary>
+    public static string Compact(JsonNode? node)
+    {
+        var text = new StringBuilder();
+        Write(text, node, CompactStyle);
+        return text.ToString();
+    }
+
+    private sealed record Style(bool SortKeys, string ItemSeparator, string KeySeparator, bool EnsureAscii);
+
+    private static readonly Style Sorted = new(true, ", ", ": ", false);
+    private static readonly Style CompactStyle = new(false, ",", ":", true);
 
     /// <summary>The serialized text with a final newline, as UTF-8.</summary>
     public static byte[] Bytes(JsonNode? node) => Encoding.UTF8.GetBytes(Serialize(node) + "\n");
@@ -78,7 +94,7 @@ public static class PyJson
 
     private static bool IsIntegerText(string text) => text.IndexOfAny(['.', 'e', 'E']) < 0;
 
-    private static void Write(StringBuilder text, JsonNode? node)
+    private static void Write(StringBuilder text, JsonNode? node, Style style)
     {
         switch (node)
         {
@@ -88,14 +104,14 @@ public static class PyJson
             case JsonObject obj:
                 text.Append('{');
                 var first = true;
-                foreach (var (key, value) in obj.OrderBy(p => p.Key, StringComparer.Ordinal))
+                foreach (var (key, value) in style.SortKeys ? obj.OrderBy(p => p.Key, StringComparer.Ordinal) : obj.AsEnumerable())
                 {
                     if (!first)
-                        text.Append(", ");
+                        text.Append(style.ItemSeparator);
                     first = false;
-                    String(text, key);
-                    text.Append(": ");
-                    Write(text, value);
+                    String(text, key, style);
+                    text.Append(style.KeySeparator);
+                    Write(text, value, style);
                 }
                 text.Append('}');
                 break;
@@ -104,24 +120,24 @@ public static class PyJson
                 for (var i = 0; i < array.Count; i++)
                 {
                     if (i > 0)
-                        text.Append(", ");
-                    Write(text, array[i]);
+                        text.Append(style.ItemSeparator);
+                    Write(text, array[i], style);
                 }
                 text.Append(']');
                 break;
             case JsonValue value:
-                Value(text, value);
+                Value(text, value, style);
                 break;
         }
     }
 
-    private static void Value(StringBuilder text, JsonValue value)
+    private static void Value(StringBuilder text, JsonValue value, Style style)
     {
         if (value.TryGetValue<JsonElement>(out var e))
         {
             switch (e.ValueKind)
             {
-                case JsonValueKind.String: String(text, e.GetString()!); return;
+                case JsonValueKind.String: String(text, e.GetString()!, style); return;
                 case JsonValueKind.True: text.Append("true"); return;
                 case JsonValueKind.False: text.Append("false"); return;
                 case JsonValueKind.Null: text.Append("null"); return;
@@ -135,7 +151,7 @@ public static class PyJson
             }
             throw new InvalidDataException("Unsupported JSON value");
         }
-        if (value.TryGetValue<string>(out var s)) String(text, s);
+        if (value.TryGetValue<string>(out var s)) String(text, s, style);
         else if (value.TryGetValue<bool>(out var b)) text.Append(b ? "true" : "false");
         else if (value.TryGetValue<int>(out var i)) text.Append(i.ToString(CultureInfo.InvariantCulture));
         else if (value.TryGetValue<long>(out var l)) text.Append(l.ToString(CultureInfo.InvariantCulture));
@@ -180,7 +196,7 @@ public static class PyJson
         return negative ? "-" + result : result;
     }
 
-    private static void String(StringBuilder text, string value)
+    private static void String(StringBuilder text, string value, Style style)
     {
         text.Append('"');
         foreach (var c in value)
@@ -195,7 +211,7 @@ public static class PyJson
                 case '\b': text.Append("\\b"); break;
                 case '\f': text.Append("\\f"); break;
                 default:
-                    if (c < 0x20)
+                    if (c < 0x20 || (style.EnsureAscii && c > 0x7e))
                         text.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
                     else
                         text.Append(c);
