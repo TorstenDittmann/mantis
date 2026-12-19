@@ -152,6 +152,50 @@ public sealed class Rgb(int width, int height, byte[] pixels, byte[]? alpha = nu
         return (double)sum / Pixels.Length;
     }
 
+    /// <summary>The mean absolute difference of each channel, like Pillow's ImageStat.Stat(ImageChops.difference(a, b)).mean.</summary>
+    public (double R, double G, double B) ChannelMeanDifference(Rgb other)
+    {
+        Check.That(Width == other.Width && Height == other.Height, $"{Width}x{Height} vs {other.Width}x{other.Height}");
+        long r = 0, g = 0, b = 0;
+        for (var i = 0; i < Pixels.Length; i += 3)
+            (r, g, b) = (r + Math.Abs(Pixels[i] - other.Pixels[i]), g + Math.Abs(Pixels[i + 1] - other.Pixels[i + 1]),
+                b + Math.Abs(Pixels[i + 2] - other.Pixels[i + 2]));
+        double n = Width * Height;
+        return (r / n, g / n, b / n);
+    }
+
+    /// <summary>The average of each factor by factor tile, rounded, like Pillow's resize with BOX at an exact ratio.</summary>
+    public Rgb Shrink(int factor)
+    {
+        Check.That(Width % factor == 0 && Height % factor == 0, (Width, Height, factor));
+        int width = Width / factor, height = Height / factor, n = factor * factor;
+        var pixels = new byte[width * height * 3];
+        for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+                for (var c = 0; c < 3; c++)
+                {
+                    var sum = 0;
+                    for (var dy = 0; dy < factor; dy++)
+                        for (var dx = 0; dx < factor; dx++)
+                            sum += Pixels[((y * factor + dy) * Width + x * factor + dx) * 3 + c];
+                    pixels[(y * width + x) * 3 + c] = (byte)((sum + n / 2) / n);
+                }
+        return new Rgb(width, height, pixels);
+    }
+
+    /// <summary>The largest per-channel RMS of the difference, like max(ImageStat.Stat(ImageChops.difference(a, b)).rms).</summary>
+    public double MaxChannelRms(Rgb other)
+    {
+        Check.That(Width == other.Width && Height == other.Height, $"{Width}x{Height} vs {other.Width}x{other.Height}");
+        var sums = new double[3];
+        for (var i = 0; i < Pixels.Length; i++)
+        {
+            double d = Pixels[i] - other.Pixels[i];
+            sums[i % 3] += d * d;
+        }
+        return sums.Max(s => Math.Sqrt(s / (Width * Height)));
+    }
+
     /// <summary>How many pixels differ from other by at least threshold in luma.</summary>
     public int CountChanged(Rgb other, int threshold) => Difference(other).CountAtLeast(threshold);
 

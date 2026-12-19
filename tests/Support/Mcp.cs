@@ -13,12 +13,13 @@ public sealed class Mcp : IDisposable
 
     /// <summary>
     /// Start the server for a project. The listed variables, and the MSBuild settings that <c>dotnet run</c> passes to
-    /// scripts, are removed from its environment.
+    /// scripts, are removed from its environment, and the environment overrides are applied after that.
     /// </summary>
-    public static Mcp Start(string project, string? workingDirectory = null, IEnumerable<string>? unset = null, string[]? cli = null)
+    public static Mcp Start(string? project, string? workingDirectory = null, IEnumerable<string>? unset = null, string[]? cli = null,
+        IReadOnlyDictionary<string, string>? environment = null)
     {
         cli ??= ["dotnet", Repo.Cli];
-        var start = new ProcessStartInfo(cli[0], [.. cli[1..], "mcp", "--project", project])
+        var start = new ProcessStartInfo(cli[0], [.. cli[1..], "mcp", .. project is null ? Array.Empty<string>() : ["--project", project]])
         {
             WorkingDirectory = workingDirectory ?? Repo.Root,
             RedirectStandardInput = true,
@@ -27,6 +28,8 @@ public sealed class Mcp : IDisposable
         foreach (var name in new[] { "MSBuildExtensionsPath", "MSBuildSDKsPath", "MSBUILD_EXE_PATH", "MSBuildLoadMicrosoftTargetsReadOnly" }
             .Concat(unset ?? []))
             start.Environment.Remove(name);
+        foreach (var (key, value) in environment ?? new Dictionary<string, string>())
+            start.Environment[key] = value;
         var server = Process.Start(start)!;
         server.StandardInput.AutoFlush = true;
         return new Mcp(server);
@@ -50,11 +53,11 @@ public sealed class Mcp : IDisposable
         Send(new JsonObject { ["jsonrpc"] = "2.0", ["method"] = method, ["params"] = parameters });
 
     /// <summary>Initialize the session as a named client.</summary>
-    public JsonNode Initialize(string client)
+    public JsonNode Initialize(string client, string version = "2025-06-18")
     {
         var hello = Request("initialize", new JsonObject
         {
-            ["protocolVersion"] = "2025-06-18", ["capabilities"] = new JsonObject(),
+            ["protocolVersion"] = version, ["capabilities"] = new JsonObject(),
             ["clientInfo"] = new JsonObject { ["name"] = client, ["version"] = "1" },
         });
         Notify("notifications/initialized", []);

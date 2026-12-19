@@ -56,7 +56,7 @@ For successful tool calls all four versions include JSON text in `content[0].tex
 
 ## Historical fixtures
 
-Run `python3 tests/compatibility-smoke.py` after a Release CLI build. The [test](../tests/compatibility-smoke.py) compiles temporary copies, replays the same inputs, compares historical and current frames, and exercises old and current MCP responses. It checks unsupported versions with disposable malformed headers. It requires no Git history, graphics device or old SDK installation.
+Run `dotnet run tests/compatibility-smoke.cs` after a Release CLI build. The [test](../tests/compatibility-smoke.cs) compiles temporary copies, replays the same inputs, compares historical and current frames, and exercises old and current MCP responses. It checks unsupported versions with disposable malformed headers. It requires no Git history, graphics device or old SDK installation.
 
 The [fixtures](../tests/fixtures/compatibility) were produced from Git archives of these Mantis commits using .NET SDK 10.0.405 on Linux. Each historical CLI was built with `dotnet build src/Mantis.Cli -c Release`. The short `*.inputs.json` arrays were authored for this regression. The traces and segment bytes came from those historical binaries. Build IDs can vary by build environment and each project run generates a fresh ID.
 

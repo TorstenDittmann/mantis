@@ -58,11 +58,11 @@ A rejected reload also appends `reload failed, showing the last good version` to
 
 ## Verify the workflow
 
-`HotReloadTests` cover replay and checkpoint transfer, live simple and command inputs, rejected versions and snapshot publication. On Linux with Lavapipe, glslang, SPIRV-Cross, `xvfb-run`, `xdotool` and Pillow, run:
+`HotReloadTests` cover replay and checkpoint transfer, live simple and command inputs, rejected versions and snapshot publication. On Linux with Lavapipe, glslang, SPIRV-Cross, `xvfb-run`, and `xdotool`, run:
 
 ```sh
 dotnet build -c Release
-python3 -B tests/hot-reload-smoke.py --out artifacts/hot-reload
+dotnet run tests/hot-reload-smoke.cs -- --out artifacts/hot-reload
 ```
 
-The [script](../tests/hot-reload-smoke.py) plays an [original fixture](../tests/hot-reload-fixture.cs) from a recording. It edits a texture, a model, a material color and a surface shader, then saves a syntax error and repairs it. Each reload must keep the recorded selection after tick 130 and change the frame. The error must name `Art/glow.glsl:4`, leave the frame unchanged and update the window title. The repaired frame must match a fresh `capture` of the rebuilt project at the same tick pixel for pixel, and the state must match a headless run to that tick.
+The [script](../tests/hot-reload-smoke.cs) plays an [original fixture](../tests/hot-reload-fixture.cs) from a recording. It edits a texture, a model, a material color and a surface shader, then saves a syntax error and repairs it. Each reload must keep the recorded selection after tick 130 and change the frame. The error must name `Art/glow.glsl:4`, leave the frame unchanged and update the window title. The repaired frame must match a fresh `capture` of the rebuilt project at the same tick pixel for pixel, and the state must match a headless run to that tick.

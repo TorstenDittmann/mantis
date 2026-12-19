@@ -25,7 +25,7 @@ The headless recording tracks camera position and exposure without building geom
 The twelve [Sculta-Pipe sources](Art/) ship with their [compiled meshes](Assets/). After installing the [pinned compiler](../../docs/sculta.md), run the following from the repository root to update a model.
 
 ```sh
-python3 tools/sample_models.py --project Clerestory --write
+dotnet run tools/sample_models.cs -- --project Clerestory --write
 mantis check --project samples/Clerestory
 mantis audit --project samples/Clerestory --tick 480
 ```

@@ -96,6 +96,6 @@ The browser runs the desktop's C# renderer, so a report has the same fields as t
 
 - [Five-stage fixture](../tests/framegraph-smoke.cs) checks submitted work and attachment sizes on both backends, including instanced draws, a post triangle and pass removal.
 - [Native MCP](../tests/commands-smoke.cs) checks the three presets, verifies the PNG receipt and compares a profiled run to a capture of the archived tick.
-- [Browser commands](../tests/command-web-smoke.py) verifies actual samples, pass reports and the same snapshot at tick 69 on each preset.
+- [Browser commands](../tests/command-web-smoke.cs) verifies actual samples, pass reports and the same snapshot at tick 69 on each preset.
 
 See [testing](testing.md) for the host commands.

@@ -41,6 +41,14 @@ public static class Browser
         return found;
     }
 
+    /// <summary>Ask the page to keep its frames readable. Headless browsers cannot read a WebGPU canvas.</summary>
+    public static string Capture(string url)
+    {
+        var fragment = url.IndexOf('#') is var hash and >= 0 ? url[hash..] : "";
+        var path = url[..(url.Length - fragment.Length)];
+        return path + (path.Contains('?') ? (path.EndsWith('?') ? "" : "&") : "?") + "capture=1" + fragment;
+    }
+
     /// <summary>The last frame a capture=1 page drew, as PNG bytes. Headless browsers cannot read a WebGPU canvas.</summary>
     public static async Task<byte[]> FramePng(IPage page) =>
         Convert.FromBase64String(await page.EvaluateAsync<string>("window.mantisRenderer.png()"));
