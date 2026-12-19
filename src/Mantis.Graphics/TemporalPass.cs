@@ -357,9 +357,9 @@ public partial class GpuHost
                 }
                 Push(commands, uniforms);
                 if (moved != null) PushVertexSurface(commands, moved);
-                bindings[0] = new() { Buffer = _buffers[mesh.Vertices].Handle };
+                bindings[0] = new() { Buffer = VertexBuffer(mesh) };
                 bindings[1] = new() { Buffer = _buffers[instances].Handle };
-                bindings[2] = new() { Buffer = PreviousBuffer(mesh.Vertices, null) };
+                bindings[2] = new() { Buffer = PreviousVertexBuffer(mesh) };
                 bindings[3] = new() { Buffer = PreviousBuffer(instances, i < replaced.Count ? replaced[i] : null) };
                 if (maps != null) bindings[4] = new() { Buffer = _buffers[mesh.Uv1!].Handle };
                 BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 5u : 4u);
