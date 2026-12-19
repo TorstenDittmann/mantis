@@ -98,11 +98,11 @@ dotnet run tests/lamplighter-smoke.cs -- artifacts/lamplighter
 dotnet run tests/hdr-smoke.cs
 dotnet run tests/bloom-smoke.cs
 dotnet run tests/temporal-smoke.cs
-python3 -B tests/reflections-smoke.py
+dotnet run tests/reflections-smoke.cs
 python3 -B tests/effects-smoke.py
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Clerestory --out artifacts/clerestory
 dotnet run tests/clerestory-smoke.cs -- artifacts/clerestory
-python3 tests/pbr-smoke.py
+dotnet run tests/pbr-smoke.cs
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Foundry --out artifacts/foundry
 dotnet run tests/foundry-smoke.cs -- artifacts/foundry
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Glasshouse --out artifacts/glasshouse

@@ -39,6 +39,8 @@ public static class Cli
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
+        foreach (var name in new[] { "MSBuildExtensionsPath", "MSBuildSDKsPath", "MSBUILD_EXE_PATH", "MSBuildLoadMicrosoftTargetsReadOnly" })
+            start.Environment.Remove(name);
         foreach (var (key, value) in environment ?? new Dictionary<string, string>())
             start.Environment[key] = value;
         using var process = Process.Start(start)!;

@@ -25,7 +25,7 @@ internal partial class ProbeJson : JsonSerializerContext { }
 // A wet street at night: a red lamp post on a mirror or wet stone floor, a gray block against a
 // wall with a glass pane, and a metal panel lit by two uniform reflection probes. The sun is off,
 // so indirect light and emission decide every pixel. Shots move the camera, an occluder and a
-// probe and switch occlusion, reflections, HDR and TAA. See tests/reflections-smoke.py.
+// probe and switch occlusion, reflections, HDR and TAA. See tests/reflections-smoke.cs.
 internal static partial class Program
 {
     private static Study _study = null!;
