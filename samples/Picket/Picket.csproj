@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A game-owned host: an executable that runs its own loop on Mantis.Native. See docs/game-loop.md. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Mantis.Native/Mantis.Native.csproj" />
+    <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" />
+  </ItemGroup>
+  <Import Project="../../src/Mantis.Gpu/Mantis.Gpu.targets" />
+</Project>

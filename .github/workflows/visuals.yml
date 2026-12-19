@@ -51,6 +51,8 @@ jobs:
         run: dotnet run tests/commands-smoke.cs -- --visual
       - name: Exercise relative mouse input, keyboard, focus and virtual controllers
         run: dotnet run tests/command-native-smoke.cs
+      - name: Drive a game-owned loop with 35 remappable actions headless and in a window
+        run: dotnet run tests/picket-smoke.cs
       - name: Verify menus, text input, controller disconnect and display scaling
         run: dotnet run tests/playability-smoke.cs
       - name: Verify profile reload, backup recovery and replay isolation
