@@ -104,6 +104,17 @@ public partial class GpuHost
             json.WriteNumber("bytes", LocalLightBytes);
             json.WriteNumber("buildMs", LocalLightBuildMs);
             json.WriteEndObject();
+            // Totals since the host started. compiled and compileMs count pipelines built when first drawn.
+            var pipelines = Pipelines;
+            json.WriteStartObject("pipelines");
+            json.WriteBoolean("cache", pipelines.Enabled);
+            json.WriteNumber("warmed", pipelines.Warmed);
+            json.WriteNumber("warmMs", pipelines.WarmMs);
+            json.WriteNumber("hits", pipelines.Hits);
+            json.WriteNumber("compiled", pipelines.Compiled);
+            json.WriteNumber("compileMs", pipelines.CompileMs);
+            if (pipelines.Invalidated is null) json.WriteNull("invalidated"); else json.WriteString("invalidated", pipelines.Invalidated);
+            json.WriteEndObject();
             json.WriteEndObject();
         }
         return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);

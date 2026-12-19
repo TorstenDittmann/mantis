@@ -78,6 +78,7 @@ public partial class GpuHost : IDisposable
             Height = height;
             _device = Require(CreateGPUDevice(GPUShaderFormat.WGSL, false, null));
             Driver = $"WebGPU wgpu-native {GetGPUVersion()} / {GetGPUDeviceDriver(_device)} / {GetGPUDeviceName(_device)}";
+            OpenPipelineCache(window != null);
             AntialiasLitScenes = quality == "auto" ? DefaultMultisampling(Driver) : quality == "cinematic";
             AdaptSamples = window != null && quality == "auto" && Environment.GetEnvironmentVariable("MANTIS_MSAA") is null;
             _resolution = new(DefaultResolution(window != null, quality, SoftwareDriver(Driver)));
@@ -335,6 +336,8 @@ public partial class GpuHost : IDisposable
         }
 
         Check(SubmitGPUCommandBuffer(commands));
+        // Record pipelines this frame compiled for the next run. Writes nothing when none were new.
+        FlushGPUPipelineCache(_device);
         LastPlan = plan;
         LastFrameLit = plan.Has(FrameStage.Shadow);
         long submitted = ProfileFrames ? Stopwatch.GetTimestamp() : 0;

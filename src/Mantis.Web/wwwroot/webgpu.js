@@ -1,16 +1,19 @@
 // Connects the page canvas to the shared C# renderer. gpu.js opens the WebGPU device; Mantis.Graphics draws.
-import { install, adapterName, readTexture, live } from './gpu.js';
+import { install, adapterName, readTexture, live, pipelineCacheStats, flushPipelineCache } from './gpu.js';
 
 const qualities = ['auto', 'review', 'standard', 'cinematic'];
 
 /**
  * Open WebGPU for the canvas before .NET draws its first frame. Returns the renderer facts the page uses.
- * Films ask for the cinematic quality when the page leaves it automatic.
+ * Films ask for the cinematic quality when the page leaves it automatic. Pages that present keep a pipeline
+ * cache in IndexedDB and compile what earlier visits used before returning; capturing pages, such as tests,
+ * do not unless pipelineCache is true or { keep: n }.
  */
-export async function createRenderer(canvas, runtime, { cinematic = false, quality = 'auto', profile = false, capture = false, resolution = '', playback = false } = {}) {
+export async function createRenderer(canvas, runtime, { cinematic = false, quality = 'auto', profile = false, capture = false,
+    pipelineCache = !capture, resolution = '', playback = false } = {}) {
     if (!qualities.includes(quality))
         throw new Error('Invalid quality. Expected auto, review, standard or cinematic.');
-    const device = await install(runtime, canvas);
+    const device = await install(runtime, canvas, { pipelineCache });
     if (!device) throw new Error('WebGPU is unavailable. Use a browser with WebGPU enabled.');
     const adapter = adapterName();
     const software = /swiftshader|llvmpipe|lavapipe|software/i.test(adapter);
@@ -89,6 +92,10 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
         },
         /** Textures and buffers the renderer still holds. */
         live,
+        /** Pipelines compiled ahead of use, served from the cache and compiled on first use. See gpu.js. */
+        pipelines: pipelineCacheStats,
+        /** Wait until the pipeline cache has stored what this page recorded. */
+        flushPipelines: flushPipelineCache,
         /**
          * Time the simulation entry points of a .NET game export so the profile
          * of each frame carries its simulation time and tick. GPU time is measured by the desktop profiler.

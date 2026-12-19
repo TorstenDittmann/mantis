@@ -205,6 +205,10 @@ return await Check.Run(() =>
             if (!OperatingSystem.IsWindows())
                 Check.That(File.GetUnixFileMode(Path.Combine(output, entry)).HasFlag(UnixFileMode.UserExecute), bundle);
             Check.That(new FileInfo(Path.Combine(notices, "wgpu-native.txt")).Length > 0, "wgpu-native.txt");
+            // The renderer loads wgpu-native from disk. A single-file publish must not drop it.
+            var runtimes = Path.Combine(output, "runtimes");
+            Check.That(Directory.Exists(runtimes) && Directory.EnumerateFiles(runtimes, "*wgpu_native.*", SearchOption.AllDirectories)
+                .Any(f => new FileInfo(f).Length > 0), bundle);
         }
         Check.That((string?)bundle["entry"] == entry && new FileInfo(Path.Combine(output, entry)).Length > 0, bundle);
         Check.That(File.ReadAllBytes(Path.Combine(notices, license)).AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(sdk, "LICENSE"))), license);

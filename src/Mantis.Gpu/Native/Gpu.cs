@@ -204,6 +204,11 @@ internal static unsafe partial class Gpu
         if (IsBrowser) Browser.RenderPassEncoderSetViewport((nint)renderPassEncoder, x, y, width, height, minDepth, maxDepth);
         else Wgpu.RenderPassEncoderSetViewport(renderPassEncoder, x, y, width, height, minDepth, maxDepth);
     }
+    public static void RenderPipelineAddRef(nint renderPipeline)
+    {
+        if (IsBrowser) Browser.AddRef(renderPipeline);
+        else Wgpu.RenderPipelineAddRef(renderPipeline);
+    }
     public static void RenderPipelineRelease(nint renderPipeline)
     {
         if (IsBrowser) Browser.RenderPipelineRelease((nint)renderPipeline);
@@ -438,4 +443,8 @@ internal static unsafe partial class Browser
 
     [JSImport("userAgent", Module)]
     public static partial string UserAgent();
+
+    /// <summary>The page's pipeline cache counters as JSON. See pipelineCacheStats in gpu.js.</summary>
+    [JSImport("pipelineCacheStats", Module)]
+    public static partial string PipelineCacheStats();
 }

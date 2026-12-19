@@ -12,5 +12,11 @@
       <_WgpuOwn Include="@(ResolvedFileToPublish)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedFileToPublish.RelativePath)', 'wgpu_native\.(so|dll|dylib)$'))" />
     </ItemGroup>
     <Error Condition="'@(_WgpuForeign)' != '' and '@(_WgpuOwn)' == ''" Text="Mantis.Gpu has no wgpu-native library for $(RuntimeIdentifier)." />
+    <!-- Without this, a single-file publish (mantis export desktop) leaves the library out of the export on
+         Windows, and the resolver in Wgpu.cs finds no wgpu-native. Keep it on disk at runtimes/<rid>/native. -->
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(_WgpuOwn)" />
+      <ResolvedFileToPublish Include="@(_WgpuOwn)" ExcludeFromSingleFile="true" />
+    </ItemGroup>
   </Target>
 </Project>

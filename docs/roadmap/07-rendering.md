@@ -44,7 +44,7 @@ Build on [world visibility and traversal](03-worlds.md) checks `WORLD-08` and `W
 - [ ] `SCALE-01` Test hierarchical depth occlusion through doorways, rapid turns, teleports and destruction. Detect any visible object lost to stale depth and measure the work saved.
 - [ ] `SCALE-02` Generate mesh levels of detail and hierarchical proxies for groups of distant buildings. Record transitions, silhouette error, shader and shadow costs. Invalidate affected proxies after edits.
 - [ ] `SCALE-03` Stream texture mip levels and mesh detail asynchronously within CPU and GPU memory budgets. Test cold loads, cancellation, eviction and a fast return trip. Record fallback duration, peak residency, uploaded bytes and worst frame.
-- [ ] `SCALE-04` Precompile shader variants and warm pipeline caches per device. Measure first use of each effect with cold and warm caches and prove that shader or driver changes invalidate stale entries.
+- [x] `SCALE-04` Precompile shader variants and warm pipeline caches per device. Measure first use of each effect with cold and warm caches and prove that shader or driver changes invalidate stale entries. [Pipeline cache](../pipeline-cache.md) and the [desktop and browser cold and warm first-use, shader edit, pruning and driver checks](../../tests/pipeline-cache-smoke.cs)
 
 ## Long-term experiments
 
