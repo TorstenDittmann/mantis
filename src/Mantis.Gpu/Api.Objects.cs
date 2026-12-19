@@ -48,7 +48,7 @@ public static unsafe partial class Api
                 info.BaseArrayLayer = 0;
                 info.ArrayLayerCount = 1;
                 info.Dimension = N.TextureViewDimension._2D;
-                LevelViews[level] = N.Wgpu.TextureCreateView(Handle, &info);
+                LevelViews[level] = N.Gpu.TextureCreateView(Handle, &info);
             }
             return LevelViews[level];
         }
