@@ -72,6 +72,8 @@ Read `localShadowFaces` for the additional [point and spot light projections](lo
 
 `localLights` reports the [light clusters](local-lights.md#light-many-lamps) of the frame: `count`, `visible`, `assignments`, `peakPerCluster`, `overflow`, uploaded `bytes` and the CPU `buildMs`, which submission time includes. It is null in the browser before the first lit frame. The native benchmark also summarizes the measured frames in `measurements.localLights` with the mean `buildMs`, the largest `visible`, `assignments` and `peakPerCluster`, and `overflowFrames`.
 
+`pipelines` counts pipeline creation since the host started: `warmed` and `warmMs` for pipelines the [pipeline cache](pipeline-cache.md) compiled while the host opened, `hits` for pipelines it served, and `compiled` and `compileMs` for pipelines compiled when first drawn. A frame that is slow only the first time an effect appears usually shows a rise in `compiled`. `cache` is false when caching is off, and `invalidated` says why a stored cache was discarded.
+
 Read `worldFormat`, `hdrStatus` and `hdrReason` on the last frame for the actual [HDR path](hdr.md). A fallback frame uses RGBA8 and ignores the exposure request.
 
 These sizes describe engine-owned resources. Physical residency and device-wide memory pressure require vendor tools. To inspect the initial plan without a graphics device, run `mantis check --project samples/Glasshouse` or call MCP `check` and read `renderGraph`.

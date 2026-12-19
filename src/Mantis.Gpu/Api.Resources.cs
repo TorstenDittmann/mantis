@@ -289,18 +289,7 @@ public static unsafe partial class Api
             code = source;
             length = source.Length;
         }
-        nint module;
-        fixed (byte* text = code)
-        {
-            var source = new N.ShaderSourceWGSL
-            {
-                Chain = new N.ChainedStruct { SType = N.SType.ShaderSourceWGSL },
-                Code = W.Text(text, length)
-            };
-            var descriptor = N.ShaderModuleDescriptor.Init;
-            descriptor.NextInChain = &source.Chain;
-            module = PopScopes(owner, PushScopes(owner) ? W.DeviceCreateShaderModule(owner.Handle, &descriptor) : 0, W.ShaderModuleRelease);
-        }
+        nint module = Module(owner, code, out var hash);
         if (module == 0) return 0;
         return Handle(new Shader
         {
@@ -309,7 +298,8 @@ public static unsafe partial class Api
             Samplers = info.NumSamplers,
             Uniforms = info.NumUniformBuffers,
             Multisampled = info.MultisampledSlots,
-            Entry = entrypoint
+            Entry = entrypoint,
+            Hash = hash
         });
     }
 
@@ -336,8 +326,8 @@ public static unsafe partial class Api
         var pipeline = new Pipeline
         {
             Device = owner,
-            Vertex = new Shader { Module = vertex.Module, Stage = vertex.Stage, Samplers = vertex.Samplers, Uniforms = vertex.Uniforms, Multisampled = vertex.Multisampled, Entry = vertex.Entry },
-            Fragment = new Shader { Module = fragment.Module, Stage = fragment.Stage, Samplers = fragment.Samplers, Uniforms = fragment.Uniforms, Multisampled = fragment.Multisampled, Entry = fragment.Entry },
+            Vertex = new Shader { Module = vertex.Module, Stage = vertex.Stage, Samplers = vertex.Samplers, Uniforms = vertex.Uniforms, Multisampled = vertex.Multisampled, Entry = vertex.Entry, Hash = vertex.Hash },
+            Fragment = new Shader { Module = fragment.Module, Stage = fragment.Stage, Samplers = fragment.Samplers, Uniforms = fragment.Uniforms, Multisampled = fragment.Multisampled, Entry = fragment.Entry, Hash = fragment.Hash },
             Info = info,
             Buffers = buffers.ToArray(),
             Attributes = attributes.ToArray(),
@@ -345,6 +335,7 @@ public static unsafe partial class Api
         };
         pipeline.VertexUniforms = UniformLayout(owner, N.ShaderStage.Vertex, (int)vertex.Uniforms);
         pipeline.FragmentUniforms = UniformLayout(owner, N.ShaderStage.Fragment, (int)fragment.Uniforms);
+        pipeline.Recipe = owner.Cache != null ? Recipe(pipeline) : null;
         // Validate the default variant now, so an unsupported pipeline fails at creation like SDL.
         var handle = Handle(pipeline);
         if (Build(pipeline, DefaultSignature(fragment), DefaultSignature(vertex)) == null)
@@ -507,14 +498,19 @@ public static unsafe partial class Api
     private static Variant? Build(Pipeline pipeline, ulong fragmentSignature, ulong vertexSignature)
     {
         if (pipeline.Variants.TryGetValue((fragmentSignature, vertexSignature), out var existing)) return existing;
+        var variant = Obtain(pipeline, fragmentSignature, vertexSignature);
+        if (variant != null) pipeline.Variants[(fragmentSignature, vertexSignature)] = variant;
+        return variant;
+    }
+
+    // The bind group layouts for these sample types and the pipeline layout over them. All are shared per device.
+    private static (nint VertexTextures, nint FragmentTextures, nint Layout) Layouts(Pipeline pipeline,
+        ulong fragmentSignature, ulong vertexSignature)
+    {
         var device = pipeline.Device;
-        var info = pipeline.Info;
-        var variant = new Variant
-        {
-            VertexTextures = TextureLayout(device, N.ShaderStage.Vertex, vertexSignature, (int)pipeline.Vertex.Samplers),
-            FragmentTextures = TextureLayout(device, N.ShaderStage.Fragment, fragmentSignature, (int)pipeline.Fragment.Samplers)
-        };
-        var key = (variant.VertexTextures, pipeline.VertexUniforms, variant.FragmentTextures, pipeline.FragmentUniforms);
+        nint vertexTextures = TextureLayout(device, N.ShaderStage.Vertex, vertexSignature, (int)pipeline.Vertex.Samplers);
+        nint fragmentTextures = TextureLayout(device, N.ShaderStage.Fragment, fragmentSignature, (int)pipeline.Fragment.Samplers);
+        var key = (vertexTextures, pipeline.VertexUniforms, fragmentTextures, pipeline.FragmentUniforms);
         if (!device.PipelineLayouts.TryGetValue(key, out var layout))
         {
             var groups = stackalloc nint[4] { key.Item1, key.Item2, key.Item3, key.Item4 };
@@ -524,6 +520,16 @@ public static unsafe partial class Api
             layout = W.DeviceCreatePipelineLayout(device.Handle, &layoutInfo);
             device.PipelineLayouts[key] = layout;
         }
+        return (vertexTextures, fragmentTextures, layout);
+    }
+
+    // Compile the render pipeline for these sample types.
+    private static Variant? Compile(Pipeline pipeline, ulong fragmentSignature, ulong vertexSignature)
+    {
+        var device = pipeline.Device;
+        var info = pipeline.Info;
+        var (vertexTextures, fragmentTextures, layout) = Layouts(pipeline, fragmentSignature, vertexSignature);
+        var variant = new Variant { VertexTextures = vertexTextures, FragmentTextures = fragmentTextures };
 
         int attributeCount = pipeline.Attributes.Length, bufferCount = pipeline.Buffers.Length;
         var attributes = stackalloc N.VertexAttribute[Math.Max(attributeCount, 1)];
@@ -639,7 +645,6 @@ public static unsafe partial class Api
         }
         if (handle == 0) return null;
         variant.Handle = handle;
-        pipeline.Variants[(fragmentSignature, vertexSignature)] = variant;
         return variant;
     }
 }
