@@ -13,9 +13,10 @@ public sealed class Mcp : IDisposable
 
     /// <summary>
     /// Start the server for a project. The listed variables, and the MSBuild settings that <c>dotnet run</c> passes to
-    /// scripts, are removed from its environment.
+    /// scripts, are removed from its environment, and the environment overrides are applied after that.
     /// </summary>
-    public static Mcp Start(string project, string? workingDirectory = null, IEnumerable<string>? unset = null, string[]? cli = null)
+    public static Mcp Start(string project, string? workingDirectory = null, IEnumerable<string>? unset = null, string[]? cli = null,
+        IReadOnlyDictionary<string, string>? environment = null)
     {
         cli ??= ["dotnet", Repo.Cli];
         var start = new ProcessStartInfo(cli[0], [.. cli[1..], "mcp", "--project", project])
@@ -27,6 +28,8 @@ public sealed class Mcp : IDisposable
         foreach (var name in new[] { "MSBuildExtensionsPath", "MSBuildSDKsPath", "MSBUILD_EXE_PATH", "MSBuildLoadMicrosoftTargetsReadOnly" }
             .Concat(unset ?? []))
             start.Environment.Remove(name);
+        foreach (var (key, value) in environment ?? new Dictionary<string, string>())
+            start.Environment[key] = value;
         var server = Process.Start(start)!;
         server.StandardInput.AutoFlush = true;
         return new Mcp(server);

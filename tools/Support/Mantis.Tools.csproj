@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Shared release and packaging helpers for the single-file tools in tools/ and their tests. -->
+  <PropertyGroup>
+    <RootNamespace>Mantis.Tools</RootNamespace>
+  </PropertyGroup>
+</Project>

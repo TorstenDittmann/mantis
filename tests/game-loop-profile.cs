@@ -1,4 +1,4 @@
-// Compile against the actual Starfall project in game-loop-smoke.py. Every profile lives in memory.
+// Compile against the actual Starfall project in game-loop-smoke.cs. Every profile lives in memory.
 using System.Text.Json.Nodes;
 using Mantis.Game;
 using MantisProject;
