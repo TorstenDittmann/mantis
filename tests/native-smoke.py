@@ -10,8 +10,8 @@ from PIL import Image, ImageChops
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ['dotnet', ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll']
-HOST = ['dotnet', ROOT / 'src/Mantis.Desktop/bin/Release/net10.0/Mantis.Desktop.dll', '--request']
+CLI = ['dotnet', ROOT / 'src/Mantis.Cli/bin/Release/net11.0/mantis.dll']
+HOST = ['dotnet', ROOT / 'src/Mantis.Desktop/bin/Release/net11.0/Mantis.Desktop.dll', '--request']
 SIZE = (512, 288)
 
 
@@ -19,8 +19,9 @@ def request(**args):
     return json.dumps(dict(Width=SIZE[0], Height=SIZE[1], **args))
 
 
-def host(**args):
-    result = json.loads(sp.check_output(HOST, text=True, input=request(**args), timeout=45))
+def host(env=None, **args):
+    result = json.loads(sp.check_output(HOST, text=True, input=request(**args), timeout=45,
+                                        env=dict(os.environ, **(env or {}))))
     driver = result['driver'].lower()
     assert 'vulkan' in driver and ('llvmpipe' in driver or 'lavapipe' in driver), driver
     return result
@@ -85,11 +86,16 @@ def gate(directory):
 
 
 def breach():
+    # Without instance block culling every visible chunk is one draw, plus one static gatehouse batch.
+    whole = host(env=dict(MANTIS_CULL_INSTANCES='0'), Mode='benchmark', Scene='breach', Scale=2, Frames=6)
+    assert whole['measurements']['drawCalls'] == whole['breach']['visibleChunks'] + 1, whole
     result = host(Mode='benchmark', Scene='breach', Scale=2, Frames=6)
     scene, stats = result['breach'], result['measurements']
+    assert scene == whole['breach'], (scene, whole['breach'])
     assert scene['canCross'] and scene['rebuiltChunks'] == 1, scene
     assert 0 < scene['visibleChunks'] < scene['totalChunks'], scene
-    assert stats['drawCalls'] == scene['visibleChunks'] + 1, stats  # One static gatehouse batch.
+    # Block culling can skip a chunk's hidden blocks or split its visible ones into several draws.
+    assert 0 < stats['drawCalls'] <= scene['visibleChunks'] + 1 + scene['visibleInstances'] // 64, stats
     assert 0 < scene['visibleInstances'] < scene['totalInstances'], scene
     assert 0 < stats['totalUploadBytes'] == stats['breachUploadBytes'] == scene['changedBytes'], stats
     assert stats['frames'] == 6 and stats['framesPerSecond'] > 0 and stats['breachMs'] > 0, stats

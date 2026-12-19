@@ -20,7 +20,7 @@ Omitting the preset preserves the original defaults. Native auto uses a 2048 sha
 Build the CLI in Release. From the checkout, run the following with a Vulkan or Metal device, including an offscreen software Vulkan implementation on Linux.
 
 ```sh
-cli=src/Mantis.Cli/bin/Release/net10.0/mantis.dll
+cli=src/Mantis.Cli/bin/Release/net11.0/mantis.dll
 dotnet "$cli" benchmark --project samples/Outpost --quality review --tick 66 --frames 3 --width 480 --height 270
 dotnet "$cli" capture --project samples/Outpost --quality review --tick 69 --width 480 --height 270 --out artifacts/door.png
 ```
@@ -91,7 +91,7 @@ The browser runs the desktop's C# renderer, so a report has the same fields as t
 
 ## Regressions
 
-- [Five-stage fixture](../tests/framegraph-smoke.py) checks submitted work and attachment sizes on both backends, including instanced draws, a post triangle and pass removal.
+- [Five-stage fixture](../tests/framegraph-smoke.cs) checks submitted work and attachment sizes on both backends, including instanced draws, a post triangle and pass removal.
 - [Native MCP](../tests/commands-smoke.py) checks the three presets, verifies the PNG receipt and compares a profiled run to a capture of the archived tick.
 - [Browser commands](../tests/command-web-smoke.py) verifies actual samples, pass reports and the same snapshot at tick 69 on each preset.
 

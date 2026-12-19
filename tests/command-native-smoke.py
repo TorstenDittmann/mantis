@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll'
+CLI = ROOT / 'src/Mantis.Cli/bin/Release/net11.0/mantis.dll'
 
 
 def run(*args, probe=None):
@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory(prefix='mantis-command-') as tmp:
     # The probe uses the same SDL assembly as the desktop host to attach a virtual pad.
     (work / 'Game.csproj').write_text('''<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
@@ -75,7 +75,7 @@ with tempfile.TemporaryDirectory(prefix='mantis-command-') as tmp:
     args = ['--from', 'trace.json', '--tick', '12', '--width', '320', '--height', '180']
     shot = run(CLI, 'capture', '--project', work, '--out', 'probe.png', *args)
     assert shot['state'] == trace['state']
-    host = work / 'obj/mantis/desktop/bin/Release/net10.0/Desktop.dll'
+    host = work / 'obj/mantis/desktop/bin/Release/net11.0/Desktop.dll'
     for mode in ['controls', 'pad', 'replay', 'live']:
         result = run(host, 'play', *args, probe=mode)
         assert result['followingReplay'] == (mode == 'replay') and result['view'] == '3d', result

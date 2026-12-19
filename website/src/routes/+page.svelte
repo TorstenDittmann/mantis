@@ -264,7 +264,7 @@ OnTick(GameInput input)
 &#125;</pre>
         </div>
         <h3>C# development</h3>
-        <p>Build and run C# games with the .NET 10 CLI.</p>
+        <p>Build and run C# games with the .NET 11 CLI.</p>
       </article>
       <article>
         <div class="compare">

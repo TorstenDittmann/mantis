@@ -119,6 +119,7 @@ public partial class GpuHost
         if (_prepassPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _prepassPipeline);
         if (_prepassCutoutPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _prepassCutoutPipeline);
         _prepassPipeline = _prepassCutoutPipeline = 0;
+        ReleaseCulled(_prepassCutoutCulled);
     }
 
     private void ReleaseDepthResolve()

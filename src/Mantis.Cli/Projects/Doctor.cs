@@ -16,9 +16,9 @@ internal static class Doctor
         var issues = new List<Issue>();
         string? sdk = ProbeDotnet(token);
         if (sdk == null)
-            issues.Add(new("dotnet.missing", "Install the .NET 10 SDK, check PATH and global.json, then run dotnet --version."));
-        else if (Version.Parse(sdk).Major != 10)
-            issues.Add(new("dotnet.unsupported", "Select a stable .NET 10 SDK with global.json in the launch directory."));
+            issues.Add(new("dotnet.missing", "Install the .NET 11 SDK, check PATH and global.json, then run dotnet --version."));
+        else if (Version.Parse(sdk).Major != 11)
+            issues.Add(new("dotnet.unsupported", "Select a stable .NET 11 SDK with global.json in the launch directory."));
 
         bool configured = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MANTIS_ROOT"));
         bool found = selection != "none" && File.Exists(Path.Combine(path ?? ".", "Game.csproj"));

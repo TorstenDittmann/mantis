@@ -85,7 +85,7 @@ Run `mantis check --project samples/Lamplighter` or call MCP `check` with `{}`. 
 ```sh
 dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~LocalLightTests'
 python3 -B tests/local-lights-smoke.py --out artifacts/courtyard-probe
-python3 -B tests/many-lights-smoke.py --out artifacts/hall-probe
+dotnet run tests/many-lights-smoke.cs -- --out artifacts/hall-probe
 ```
 
 Use the [visual test dependencies](testing.md#visual-checks-without-hardware-acceleration) and an unused output directory. The [fixture](../tests/local-lights-fixture.cs) moves a caster through two point lights and a tilted spot. The [reference](../tests/local-lights-smoke.py) checks twelve floor positions over sixteen frames per backend. It tests penumbra, falloff, shadow occlusion and atlas release. A difference above three levels per channel from the analytic prediction or two levels between host images fails the test. The [hall fixture](../tests/many-lights-fixture.cs) lays out 117 lamps on a grid and checks 21 floor probes against the summed analytic prediction, with every third lamp dimmed, in perspective, and with four shadowed sources among the lamps.

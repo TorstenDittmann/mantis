@@ -39,6 +39,12 @@ The renderer clips the same geometry anyway, so the image is unchanged. Bounds c
 
 `CulledInstances` on the desktop host and `culledInstances` in a profile sum the instances left out over all passes of the last draw. Set `CullInstances = false`, or `MANTIS_CULL_INSTANCES=0` in the environment, to compare against drawing every instance. The CPU helpers above still decide which batches reach the scene. Block culling only refines what each pass draws.
 
+## Back faces of single-sided materials
+
+A single-sided `SurfaceMaps` material hides its back faces. The fragment shader can do that for any draw, even one that mixes mirrored and unmirrored instances, but the hidden fragments still run, and on tile-based GPUs a program that can discard also loses hidden surface removal. So when every instance of a batch has the same winding, the hosts let the rasterizer cull those faces instead: back faces when no instance mirrors the mesh, front faces when all of them do. This covers the color, transparent, camera depth and shadow passes. `InstanceBlocks.Orientation` reports the winding and refreshes with the block bounds. The image is unchanged.
+
+Keep mirrored copies in their own batch, because a batch that mixes both windings keeps the slower shader test. Double-sided materials and surface shader programs are never culled. Set `MANTIS_CULL_FACES=0` to compare against the shader test alone. In Glasshouse at 2560 × 1440 with 4× MSAA on an M3 Pro, culling took the median frame from 38.7 ms to 17.6 ms.
+
 ## Transparent camera draws
 
 Select `RenderPass.Transparent` explicitly for a transparent camera batch. The default `RenderPass.Both` still means `Color | Shadow`. Use `RenderPass.Transparent | RenderPass.Shadow` to request an independent shadow draw for a casting surface. Both culling helpers reject `Transparent` combined with `Color` or `Overlay` at construction.

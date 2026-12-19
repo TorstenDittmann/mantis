@@ -8,7 +8,7 @@ A clockwork dragonfly in a rotating HDR studio. Compare ticks **0 and 480** to s
 
 ## Run and inspect
 
-Build the CLI with `dotnet build src/Mantis.Cli -c Release`. Use the installed `mantis` command or `dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll`.
+Build the CLI with `dotnet build src/Mantis.Cli -c Release`. Use the installed `mantis` command or `dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll`.
 
 ```sh
 mantis run --project samples/Ornithopter --verify --expect-complete --save ornithopter.json
@@ -35,6 +35,6 @@ The original Sculta-Pipe programs and their GLBs are MIT-licensed. For a model e
 
 ```sh
 part=wheel
-node "$MANTIS_SCULTA" eval --strict --scene --json --out "samples/Ornithopter/Assets/$part.glb" "samples/Ornithopter/Art/$part.sculta"
+bun "$MANTIS_SCULTA" eval --strict --scene --json --out "samples/Ornithopter/Assets/$part.glb" "samples/Ornithopter/Art/$part.sculta"
 mantis audit --project samples/Ornithopter --tick 60
 ```

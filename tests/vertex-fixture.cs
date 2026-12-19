@@ -138,7 +138,7 @@ internal static partial class Program
     [JSExport]
     public static void Render(string json, string mode, int frame) => Renderer.Render(Build(json, mode, frame));
 #else
-    // Arguments: width, height, mode. Writes one PNG per time and, for each frame after the first,
+    // Arguments: width, height, mode and an optional quality preset. Writes one PNG per time and, for each frame after the first,
     // the motion vectors as raw little-endian floats.
     public static void Main(string[] args)
     {
@@ -146,14 +146,15 @@ internal static partial class Program
         string mode = args[2];
         string input = Console.In.ReadToEnd();
         int frames = JsonSerializer.Deserialize(input, FixtureJson.Default.Fixture)!.Times.Length;
-        using var host = new NativeHost(width, height, true, "Vertex functions", "review") { CaptureMotion = true };
+        string quality = args.Length > 3 ? args[3] : "review";
+        using var host = new NativeHost(width, height, true, "Vertex functions", quality) { CaptureMotion = true };
         for (int i = 0; i < frames; i++)
         {
             host.Draw(Build(input, mode, i), $"{mode}-{i}.png");
             if (host.MotionVectors is { } motion)
                 File.WriteAllBytes($"{mode}-{i}.motion", System.Runtime.InteropServices.MemoryMarshal.AsBytes(motion.AsSpan()).ToArray());
         }
-        Console.WriteLine($"{{\"surfacePipelines\":{host.SurfacePipelines},\"temporal\":\"{host.TemporalStatus}\"}}");
+        Console.WriteLine($"{{\"surfacePipelines\":{host.SurfacePipelines},\"temporal\":\"{host.TemporalStatus}\",\"samples\":{host.LitSamples}}}");
     }
 #endif
 }

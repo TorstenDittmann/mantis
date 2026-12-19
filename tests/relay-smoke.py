@@ -12,7 +12,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / 'samples/Relay'
-RELAY = ['dotnet', PROJECT / 'bin/Release/net10.0/Relay.dll']
+RELAY = ['dotnet', PROJECT / 'bin/Release/net11.0/Relay.dll']
 
 
 def reference(path):

@@ -8,7 +8,7 @@ Follow a reef manta through a sunlit coral garden. The camera tracks six wingbea
 
 ## Watch the loop
 
-Build the local CLI with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll`.
+Build the local CLI with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll`.
 
 ```sh
 mantis check --project samples/Pelagic

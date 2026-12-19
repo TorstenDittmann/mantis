@@ -4,7 +4,7 @@ Use the [maintainer guide](maintainers.md#select-tests-by-change) to choose addi
 
 ## Correctness
 
-Build from the repository root with the .NET 10 SDK. The core simulation has no native dependencies. Building only the CLI works without the optional visual projects.
+Build from the repository root with the .NET 11 SDK. The core simulation has no native dependencies. Building only the CLI works without the optional visual projects.
 
 ```sh
 dotnet build -c Release
@@ -30,7 +30,7 @@ Read the [compatibility contracts](compatibility.md), [authority and prediction 
 
 ### Private network deployment
 
-The optional [PrivateRelay deployment](../samples/PrivateRelay) requires Linux, a local Docker daemon, .NET 10 and the pinned .NET runtime image. Use `python3 -B tests/private-relay-smoke.py`. It creates a temporary internal bridge with no published ports. The final JSON line contains the admission, queue, disconnect and certificate rotation results. Single-player tests and ordinary builds have no Docker dependency.
+The optional [PrivateRelay deployment](../samples/PrivateRelay) requires Linux, a local Docker daemon, .NET 11 and the pinned .NET runtime image. Use `python3 -B tests/private-relay-smoke.py`. It creates a temporary internal bridge with no published ports. The final JSON line contains the admission, queue, disconnect and certificate rotation results. Single-player tests and ordinary builds have no Docker dependency.
 
 ## Installed SDK
 
@@ -78,34 +78,34 @@ python3 -m pip install playwright Pillow
 python3 -m playwright install chromium
 python3 tests/web-smoke.py
 python3 tests/project-web-smoke.py
-dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Crossing --out artifacts/crossing
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Crossing --out artifacts/crossing
 python3 tests/crossing-smoke.py artifacts/crossing
-dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Outpost --out artifacts/outpost
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Outpost --out artifacts/outpost
 python3 tools/stage-web.py artifacts/outpost artifacts/outpost-site
 python3 tests/command-web-smoke.py artifacts/outpost-site
 python3 tests/playability-smoke.py  # Linux with Xvfb, xauth and xrdb
 python3 tests/profile-smoke.py
-python3 tests/geometry-smoke.py
-python3 tests/framegraph-smoke.py
+dotnet run tests/geometry-smoke.cs
+dotnet run tests/framegraph-smoke.cs
 python3 -B tests/environment-smoke.py
-dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Ornithopter --out artifacts/ornithopter
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Ornithopter --out artifacts/ornithopter
 dotnet run tests/ornithopter-smoke.cs -- artifacts/ornithopter
 python3 -B tests/local-lights-smoke.py
-python3 -B tests/many-lights-smoke.py
+dotnet run tests/many-lights-smoke.cs
 python3 -B tests/light-route-smoke.py
-dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Lamplighter --out artifacts/lamplighter
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Lamplighter --out artifacts/lamplighter
 dotnet run tests/lamplighter-smoke.cs -- artifacts/lamplighter
 python3 tests/hdr-smoke.py
 python3 -B tests/bloom-smoke.py
 python3 -B tests/temporal-smoke.py
 python3 -B tests/reflections-smoke.py
 python3 -B tests/effects-smoke.py
-dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Clerestory --out artifacts/clerestory
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Clerestory --out artifacts/clerestory
 dotnet run tests/clerestory-smoke.cs -- artifacts/clerestory
 python3 tests/pbr-smoke.py
-dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Foundry --out artifacts/foundry
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Foundry --out artifacts/foundry
 dotnet run tests/foundry-smoke.cs -- artifacts/foundry
-dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Glasshouse --out artifacts/glasshouse
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Glasshouse --out artifacts/glasshouse
 dotnet run tests/glasshouse-smoke.cs -- artifacts/glasshouse
 python3 tests/pelagic-smoke.py
 python3 tests/physics-web-smoke.py
@@ -147,8 +147,8 @@ The benchmark seeds 10,000 solid tiles across 16 × 16 chunks and moves point ac
 Use a dedicated runner with fixed affinity, power settings and runtime for performance decisions. On Linux, replace CPU 0 in these examples with an available core. Each full run warms up for ten seconds and measures five one-minute trials.
 
 ```sh
-taskset -c 0 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll benchmark --full > baseline.json
-taskset -c 0 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll benchmark --full --baseline baseline.json > candidate.json
+taskset -c 0 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll benchmark --full > baseline.json
+taskset -c 0 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll benchmark --full --baseline baseline.json > candidate.json
 ```
 
 Use the same actor count and timing mode in both commands. Baselines require compatible runner details, runtime, configuration and correctness data. A drop in median ticks per second above 5%, or a result below 6,000 ticks per second with 100 actors, exits 1 when comparing. Invalid or incompatible baselines exit 2. Rerun both revisions on the same runner before drawing conclusions. The histogram uses 10 ns bins capped at 1 ms. Allocation counts cover the simulation thread in the timed loop.

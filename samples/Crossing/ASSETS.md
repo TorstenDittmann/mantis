@@ -21,9 +21,9 @@ The 28 [Sculta-Pipe programs](Art) and their matching GLBs are original Mantis a
 Run these commands from the engine root. Change `model` to the stem of any file in [Art](Art). [Sculta 0.4.7](../../docs/sculta.md) is an optional GPL-3.0-or-later compiler. The checked-in GLBs let the game run without it.
 
 ```sh
-npm ci --prefix tools/sculta --ignore-scripts --no-audit --no-fund
+bun install --cwd tools/sculta --frozen-lockfile --ignore-scripts
 model=courier
-node tools/sculta/node_modules/sculta-3d/bin/sculta.mjs eval --strict --scene --json \
+bun tools/sculta/node_modules/sculta-3d/bin/sculta.mjs eval --strict --scene --json \
   --out "samples/Crossing/Assets/$model.glb" "samples/Crossing/Art/$model.sculta"
 mantis check --project samples/Crossing
 mantis capture --project samples/Crossing --tick 1114 --out artifacts/courier.png

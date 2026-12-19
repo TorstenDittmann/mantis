@@ -4,7 +4,7 @@ Use `audit` to inspect one draw list from a trusted game. It runs the same C# si
 
 ## Reproduce a frame
 
-Run from the checkout with the installed tool or use `dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll` in its place.
+Run from the checkout with the installed tool or use `dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll` in its place.
 
 ```sh
 mantis run --project samples/Threshold --verify --save threshold.json

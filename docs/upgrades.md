@@ -40,6 +40,8 @@ Earlier SDK directories, abandoned staging directories and build outputs are dis
 
 ## Reproduce REL-05
 
+The previous releases below target .NET 10 and Mantis now targets .NET 11, so this regression is out of CI until a .NET 11 release can serve as the baseline. Running it needs a .NET 10 SDK beside the pinned one, for example from `mise install dotnet@10`.
+
 From the Mantis checkout on Linux, use Python 3.12 and the .NET 10 SDK. A shallow checkout needs the [previous source revision](https://github.com/TorstenDittmann/mantis/commit/dc6743cb51a855c8c7fc37b94e253d6f18d100b2).
 
 ```sh

@@ -17,7 +17,7 @@ The lamps and the camera path live in [Street.cs](Street.cs). The [route test](.
 
 ## Run and measure
 
-Build the CLI with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll`.
+Build the CLI with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll`.
 
 ```sh
 mantis run --project samples/Gaslight --verify --expect-complete

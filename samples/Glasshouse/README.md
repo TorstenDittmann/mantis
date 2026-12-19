@@ -8,7 +8,7 @@ Follow a brass armillary sphere through a tropical conservatory. The camera glid
 
 ## Run and inspect
 
-Build the CLI with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll`.
+Build the CLI with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll`.
 
 ```sh
 mantis run --project samples/Glasshouse --verify --expect-complete --save glasshouse.json
@@ -31,7 +31,7 @@ The other six [Sculta sources](Art/) supply the roof ornaments, urns, lamps, mos
 The checked-in meshes run without Sculta. To rebuild them after an edit, run these commands at the repository root.
 
 ```sh
-npm ci --prefix tools/sculta --ignore-scripts
+bun install --cwd tools/sculta --frozen-lockfile --ignore-scripts
 python3 tools/sample_models.py --project Glasshouse --write
 ```
 

@@ -58,13 +58,13 @@ Run `dotnet test tests/Mantis.Tests -c Release --filter FullyQualifiedName~Netwo
 
 ## Restart a client in a separate process
 
-Run `python3 tests/relay-smoke.py` at the repository root with Python 3 and the .NET 10 SDK. It builds [Relay](../samples/Relay), starts an authority on an ephemeral TCP port bound to `127.0.0.1`, then starts two clients. The clients predict four ticks ahead. The authority exchanges fixed-size commands and versioned snapshots in lockstep so scheduling differences between machines cannot change the test. It advances 180 simulation ticks without waiting for a display or wall clock.
+Run `python3 tests/relay-smoke.py` at the repository root with Python 3 and the .NET 11 SDK. It builds [Relay](../samples/Relay), starts an authority on an ephemeral TCP port bound to `127.0.0.1`, then starts two clients. The clients predict four ticks ahead. The authority exchanges fixed-size commands and versioned snapshots in lockstep so scheduling differences between machines cannot change the test. It advances 180 simulation ticks without waiting for a display or wall clock.
 
 The east client exits at tick 48. The authority clears its connection, applies neutral input for twelve ticks and accepts a replacement process at tick 60. The replacement delivers a delayed packet for tick 61 from the old process. The tick is valid but its connection has expired, so the authority must return `WrongPeer` and still accept the new player's command.
 
 The [smoke test](../tests/relay-smoke.py) checks each accepted command and compares SHA-256 hashes from the authority, both active clients, a separate C# replay and an independent Python implementation of the sled rules. The hash covers the final tick, position, speed and both work totals as little-endian 32-bit integers. Editing the first recorded command must change the replay hash. The test uses a temporary log and shuts down the processes even on failure.
 
-To inspect the exchange manually, build `samples/Relay` in Release and run `dotnet samples/Relay/bin/Release/net10.0/Relay.dll authority accepted.jsonl` with a fresh output path. In two other terminals launch the same assembly with `client PORT 0` and `client PORT 1` using the printed port. Restart the second client with `client PORT 1 PACKET` using the base64 `inFlight` value it printed. Each wait allows 45 seconds. Once complete, run the assembly with `replay accepted.jsonl`. The loopback harness trusts local participants. Keep it off public interfaces.
+To inspect the exchange manually, build `samples/Relay` in Release and run `dotnet samples/Relay/bin/Release/net11.0/Relay.dll authority accepted.jsonl` with a fresh output path. In two other terminals launch the same assembly with `client PORT 0` and `client PORT 1` using the printed port. Restart the second client with `client PORT 1 PACKET` using the base64 `inFlight` value it printed. Each wait allows 45 seconds. Once complete, run the assembly with `replay accepted.jsonl`. The loopback harness trusts local participants. Keep it off public interfaces.
 
 ## Diagnose loss and overload
 

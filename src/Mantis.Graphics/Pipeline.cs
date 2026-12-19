@@ -83,7 +83,7 @@ public partial class GpuHost
     private nint CreatePipeline(string program, uint samplers, bool depthOnly = false,
         GPUSampleCount samples = GPUSampleCount.SampleCount1, bool transparent = false, bool post = false,
         SurfaceShader? surface = null, GPUTextureFormat? format = null, bool fog = false, ScreenShader? screen = null,
-        string? vertexCode = null, UnusedFeatures unused = UnusedFeatures.None)
+        string? vertexCode = null, GPUCullMode cull = GPUCullMode.None, UnusedFeatures unused = UnusedFeatures.None)
     {
         // A project vertex function replaces the engine's vertex stage and reads its parameters too.
         var vertex = vertexCode == null ? Shader($"{program}.vert", GPUShaderStage.Vertex)
@@ -102,7 +102,7 @@ public partial class GpuHost
                 PrimitiveType = GPUPrimitiveType.TriangleList,
                 RasterizerState = new()
                 {
-                    CullMode = GPUCullMode.None, EnableDepthClip = true,
+                    CullMode = cull, EnableDepthClip = true,
                     FrontFace = mapped ? GPUFrontFace.CounterClockwise : default
                 },
                 MultisampleState = new() { SampleCount = samples },
@@ -152,7 +152,7 @@ public partial class GpuHost
             nint pipeline = Require(CreateGPUGraphicsPipeline(_device, info, buffers, attributes, targets));
             if (unused == UnusedFeatures.None && screen == null && !depthOnly && program is "lit" or "mapped" or "custom")
                 RegisterSpecializable(pipeline, features => CreatePipeline(program, samplers, depthOnly, samples,
-                    transparent, post, surface, format, fog, screen, vertexCode, features));
+                    transparent, post, surface, format, fog, screen, vertexCode, cull, features));
             return pipeline;
         }
         finally

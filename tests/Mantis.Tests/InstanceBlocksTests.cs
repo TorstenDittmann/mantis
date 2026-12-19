@@ -89,4 +89,29 @@ public sealed class InstanceBlocksTests
         Assert.Equal(-1, blocks.Min(0).Z, 4);
         Assert.Equal(1, blocks.Max(0).Z, 4);
     }
+
+    [Fact]
+    public void OrientationTellsWhetherInstancesMirrorTheMesh()
+    {
+        var mirror = Matrix4x4.CreateScale(-1, 1, 1);
+        Assert.Equal(1, InstanceBlocks.Of(new Batch(Box(), Row(3))).Orientation);
+        var mirrored = Row(3).Select(i => i with { Model = mirror * i.Model }).ToArray();
+        Assert.Equal(-1, InstanceBlocks.Of(new Batch(Box(), mirrored)).Orientation);
+        // A rotation by 180 degrees keeps the winding, two mirrors cancel and one mirror among many mixes the batch.
+        Assert.Equal(1, InstanceBlocks.Of(new Batch(Box(), [new Instance(Matrix4x4.CreateRotationY(MathF.PI), Vector4.One),
+            new Instance(mirror * Matrix4x4.CreateScale(1, -1, 1), Vector4.One)])).Orientation);
+        var mixed = Row(100);
+        mixed[70] = mixed[70] with { Model = mirror * mixed[70].Model };
+        Assert.Equal(0, InstanceBlocks.Of(new Batch(Box(), mixed)).Orientation);
+    }
+
+    [Fact]
+    public void OrientationFollowsTheInstanceRevision()
+    {
+        var instances = new DynamicInstances(Row(2));
+        var mesh = Box();
+        Assert.Equal(1, InstanceBlocks.Of(instances.Bind(mesh)).Orientation);
+        instances[1] = new Instance(Matrix4x4.CreateScale(1, 1, -1), Vector4.One);
+        Assert.Equal(0, InstanceBlocks.Of(instances.Bind(mesh)).Orientation);
+    }
 }

@@ -10,7 +10,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-CLI = ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll'
+CLI = ROOT / 'src/Mantis.Cli/bin/Release/net11.0/mantis.dll'
 TITLE, TICK = 'Signal Box', 60
 SIZE = ('--width', '640', '--height', '360')
 STAGES = ['shadow', 'opaque']

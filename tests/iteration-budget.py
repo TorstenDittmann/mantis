@@ -11,7 +11,7 @@ spec.loader.exec_module(iteration)
 
 class IterationTests(unittest.TestCase):
     def setUp(self):
-        self.baseline = dict(schema=iteration.SCHEMA, environment=dict(label='worker', sdk='10.0.405'),
+        self.baseline = dict(schema=iteration.SCHEMA, environment=dict(label='worker', sdk='11.0.101'),
                              trials=5, warmups=1, fixture='demo',
                              metrics={k: iteration.summary([100, 101, 99, 100, 110]) for k in iteration.METRICS})
         self.candidate = deepcopy(self.baseline)

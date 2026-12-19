@@ -12,6 +12,11 @@ on:
 permissions:
   contents: read
 
+# mise installs the tools pinned in mise.toml. Keep the shared .NET root out of any
+# DOTNET_ROOT a runner image may set, so mise never writes into a system directory.
+env:
+  MISE_DOTNET_ROOT: ${{ github.workspace }}/../.mise-dotnet
+
 # A newer commit on the same PR cancels the older run. Runs on main and tagged
 # releases are never cancelled. The literal prefix keeps the
 # two workflows apart when release.yml calls both in one run.
@@ -26,12 +31,9 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: jdx/mise-action@v5
         with:
-          dotnet-version: '10.0.x'
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
+          install_args: dotnet python rust cargo:naga-cli
       - name: Install software rendering and browser test dependencies
         run: |
           sudo apt-get update -qq
@@ -41,7 +43,6 @@ jobs:
           test -f "$driver"
           echo "VK_DRIVER_FILES=$driver" >> "$GITHUB_ENV"
           echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
-      - uses: ./.github/actions/naga
       - run: dotnet build -c Release
       - name: Check rendered frames, wall edits and live keyboard play
         run: python tests/native-smoke.py
@@ -61,11 +62,11 @@ jobs:
           DOTNET_PROCESSOR_COUNT: '2'
         run: |
           dotnet build benchmarks/Mantis.WorldBench -c Release
-          dotnet benchmarks/Mantis.WorldBench/bin/Release/net10.0/Mantis.WorldBench.dll --smoke
+          dotnet benchmarks/Mantis.WorldBench/bin/Release/net11.0/Mantis.WorldBench.dll --smoke
       - name: Check geometry eviction on both rendering backends
-        run: python tests/geometry-smoke.py
+        run: dotnet run tests/geometry-smoke.cs
       - name: Check render graph output, resizing and attachment release
-        run: python tests/framegraph-smoke.py
+        run: dotnet run tests/framegraph-smoke.cs
       - name: Compare two lighting directions with the metallic-roughness reference
         run: python tests/pbr-smoke.py
       - name: Prepare a surface shader and compare it with the scalar reference on Vulkan and WebGL
@@ -91,7 +92,7 @@ jobs:
       - name: Compare point and spot shadow coverage and local lighting across Vulkan and WebGL
         run: python -B tests/local-lights-smoke.py
       - name: Match 117 clustered lamps with the analytic sum
-        run: python -B tests/many-lights-smoke.py
+        run: dotnet run tests/many-lights-smoke.cs
       - name: Walk the Gaslight route past hundreds of lamps and compare with an uncapped sum
         run: python -B tests/light-route-smoke.py
       - name: Compare cascaded sun shadows, shimmer, contact shadows and shadow budgets across Vulkan and WebGL
@@ -113,7 +114,7 @@ jobs:
       - name: Compare every debug capture pass with a reference and trace reversed normals to their OBJ file
         run: python -B tests/debug-smoke.py
       - name: Compare live pose revisions and shared instance uploads
-        run: python -B tests/pose-smoke.py
+        run: dotnet run tests/pose-smoke.cs
       - name: Compare skeletal animation across Vulkan and WebGL
         run: python tests/pelagic-smoke.py
       - name: Repeat fast moving contacts in WebAssembly
@@ -132,7 +133,7 @@ jobs:
         run: python -B tests/mesh-details-smoke.py --native --web
       - name: Check the self-contained desktop player
         run: |
-          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export desktop --project samples/Breakwater --out artifacts/standalone-desktop
+          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export desktop --project samples/Breakwater --out artifacts/standalone-desktop
           artifacts/standalone-desktop/Desktop capture --tick 121 --out artifacts/native-frame.png
           test -s artifacts/native-frame.png
           test -s artifacts/standalone-desktop/licenses/DOTNET.txt
@@ -154,27 +155,21 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: jdx/mise-action@v5
         with:
-          dotnet-version: '10.0.x'
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
+          install_args: dotnet python bun
       - run: dotnet build src/Mantis.Cli -c Release
-      - run: npm ci --prefix tools/sculta --ignore-scripts --no-audit --no-fund
+      - run: bun install --cwd tools/sculta --frozen-lockfile --ignore-scripts
       - name: Rebuild sample models and compare the checked-in GLBs
         run: python -B tools/sample_models.py --check
       - name: Prepare edited Sculta-Pipe models with the CLI and MCP on a CPU
         run: |
           export MANTIS_SCULTA="$PWD/tools/sculta/node_modules/sculta-3d/bin/sculta.mjs"
           python -B tests/sculta-smoke.py
-          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll prepare --project samples/Astrolabe
+          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll prepare --project samples/Astrolabe
       - name: Export without the external modeler and check the animated pivot
         run: |
-          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Astrolabe --out artifacts/astrolabe
+          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Astrolabe --out artifacts/astrolabe
           CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/astrolabe-smoke.cs -- artifacts/astrolabe
 
   arcade:
@@ -182,20 +177,13 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: jdx/mise-action@v5
         with:
-          dotnet-version: '10.0.x'
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
+          install_args: dotnet python bun rust cargo:naga-cli
       - name: Install the surface shader compilers that prepare --check needs
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y glslang-tools
-      - uses: ./.github/actions/naga
       - run: python -m pip install Pillow playwright
       - run: dotnet build src/Mantis.Cli -c Release
       - run: python tools/showcase/build.py --out artifacts/arcade
@@ -203,48 +191,48 @@ jobs:
         run: CHROMIUM_PATH=$(command -v google-chrome) python tests/arcade-smoke.py
       - name: Verify the control-free WebGL film and a pinned frame
         run: |
-          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Crossing --out artifacts/crossing
+          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Crossing --out artifacts/crossing
           CHROMIUM_PATH=$(command -v google-chrome) python tests/crossing-smoke.py artifacts/crossing
       - name: Verify the Glasshouse film and profile its five passes
         run: |
-          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Glasshouse --out artifacts/glasshouse
+          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Glasshouse --out artifacts/glasshouse
           CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/glasshouse-smoke.cs -- artifacts/glasshouse
       - name: Check the Foundry material grid under a moving light
         run: |
-          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Foundry --out artifacts/foundry
+          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Foundry --out artifacts/foundry
           CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/foundry-smoke.cs -- artifacts/foundry
       - name: Check polished and weathered copper from one Verdigris surface shader
         run: |
-          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll prepare --check --project samples/Verdigris
-          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Verdigris --out artifacts/verdigris
+          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll prepare --check --project samples/Verdigris
+          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Verdigris --out artifacts/verdigris
           CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/verdigris-smoke.cs -- artifacts/verdigris
       - name: Check First Light's prepared shaders, CPU replay and WebGL export
         run: |
-          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll prepare --check --project samples/FirstLight
-          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/FirstLight --out artifacts/first-light
+          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll prepare --check --project samples/FirstLight
+          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/FirstLight --out artifacts/first-light
           CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/first-light-smoke.cs -- artifacts/first-light
       - name: Check the Undercroft decal film before and after its wall breaks
         run: |
-          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Undercroft --out artifacts/undercroft
+          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Undercroft --out artifacts/undercroft
           CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/undercroft-smoke.cs -- artifacts/undercroft
       - name: Verify the Clerestory HDR film and its exposure change
         run: |
-          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Clerestory --out artifacts/clerestory
+          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Clerestory --out artifacts/clerestory
           CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/clerestory-smoke.cs -- artifacts/clerestory
       - name: Check the Lamplighter courtyard as each light switches off
         run: |
-          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Lamplighter --out artifacts/lamplighter
+          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Lamplighter --out artifacts/lamplighter
           CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/lamplighter-smoke.cs -- artifacts/lamplighter
       - name: Compare Ornithopter under two light directions
         run: |
-          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Ornithopter --out artifacts/ornithopter
+          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Ornithopter --out artifacts/ornithopter
           CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/ornithopter-smoke.cs -- artifacts/ornithopter
       - name: Walk through an imported Blender doorway and compare four poses
         run: |
-          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Threshold --out artifacts/threshold
+          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Threshold --out artifacts/threshold
           CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/threshold-smoke.cs -- artifacts/threshold
       - name: Verify command replay and live takeover in WebGL
         run: |
-          dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Outpost --out artifacts/outpost
+          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Outpost --out artifacts/outpost
           python tools/stage-web.py artifacts/outpost artifacts/outpost-site
           CHROMIUM_PATH=$(command -v google-chrome) python tests/command-web-smoke.py artifacts/outpost-site

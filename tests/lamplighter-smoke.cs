@@ -19,7 +19,6 @@ return await Check.Run(async () =>
         double inner = (double)lights[1]!["innerAngle"]!, outer = (double)lights[1]!["outerAngle"]!;
         Check.That(0 < inner && inner < outer && outer < 1.571, lights);
     }
-    int? shadow = null;
     int[] expectedFaces = [7, 6, 1, 0];
     for (var i = 0; i < ticks.Length; i++)
     {
@@ -34,13 +33,16 @@ return await Check.Run(async () =>
         var textures = profile["textures"]!;
         // As in the desktop renderer: RGBA8 color, depth and the post color per pixel, the sun map and the local atlas.
         Check.That((long)textures["targetBytes"]! == 1024 * 1024 * 4 + 640 * 360 * (4 + 4 + colorBytes) + atlas, textures);
-        var calls = (int)profile["passes"]!["shadow"]!["drawCalls"]!;
-        // Sun plus one copy of the caster list per active face.
-        Check.That(calls > 0 && calls % (faces + 1) == 0, (tick, calls));
-        shadow ??= calls / (faces + 1);
-        Check.That(calls == shadow * (faces + 1), (tick, calls));
         Check.That(view.Image.HasMoreColorsThan(1024), "expected detailed courtyard materials");
     }
+    // The sun draws the whole caster list. Each local shadow face draws only the instance blocks inside its own
+    // frustum, so it adds at most one more copy of the list. Tick 720 has no active faces.
+    var calls = views.Select(v => (int)v.Profile["passes"]!["shadow"]!["drawCalls"]!).ToArray();
+    var sun = calls[^1];
+    Check.That(sun > 0, sun);
+    for (var i = 0; i < ticks.Length; i++)
+        Check.That(expectedFaces[i] == 0 ? calls[i] == sun : sun < calls[i] && calls[i] <= sun * (expectedFaces[i] + 1),
+            (ticks[i], expectedFaces[i], calls[i], sun));
     foreach (var (before, after) in views.Zip(views.Skip(1)))
     {
         Check.That(!JsonNode.DeepEquals(before.Profile["viewProjection"], after.Profile["viewProjection"]), "the camera did not move");

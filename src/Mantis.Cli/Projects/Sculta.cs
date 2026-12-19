@@ -26,10 +26,14 @@ internal sealed class Sculta
         if (path.EndsWith(".mjs", StringComparison.OrdinalIgnoreCase))
         {
             module = path;
-            string node = OperatingSystem.IsWindows() ? "node.exe" : "node";
-            var entries = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator);
-            string? found = entries.Where(Path.IsPathFullyQualified).Select(p => Path.Combine(p, node)).FirstOrDefault(File.Exists);
-            if (found == null) throw new InvalidDataException("Sculta's .mjs launcher requires Node.js 18+ on PATH.");
+            // Prefer Bun, the repository's JavaScript runtime, and accept Node.js where Bun is absent.
+            string suffix = OperatingSystem.IsWindows() ? ".exe" : "";
+            var entries = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
+                .Where(Path.IsPathFullyQualified).ToArray();
+            string? found = new[] { "bun", "node" }
+                .SelectMany(runtime => entries.Select(p => Path.Combine(p, runtime + suffix)))
+                .FirstOrDefault(File.Exists);
+            if (found == null) throw new InvalidDataException("Sculta's .mjs launcher requires Bun or Node.js 18+ on PATH.");
             path = TrustedPath(found);
         }
         if (OperatingSystem.IsWindows() ? !path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)

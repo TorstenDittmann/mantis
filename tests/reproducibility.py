@@ -78,7 +78,7 @@ class Reproducibility(unittest.TestCase):
         a = self.package('one', [('mantis.dll', b'a')])
         b = self.package('two', [('mantis.dll', b'b')])
         out = self.root / 'result'
-        with patch('reproduce_sdk.pack', side_effect=[(a, '10.0.100'), (b, '10.0.100')]):
+        with patch('reproduce_sdk.pack', side_effect=[(a, '11.0.100'), (b, '11.0.100')]):
             with self.assertRaisesRegex(SystemExit, 'mantis.dll'):
                 reproduce('HEAD', out, emit_release=True)
         self.assertFalse((out / 'release').exists())
@@ -106,7 +106,7 @@ class Reproducibility(unittest.TestCase):
 
     def build(self, first, second, directory='out', emit=True):
         out = self.root / directory
-        with patch('reproduce_sdk.pack', side_effect=[(first, '10.0.100'), (second, '10.0.100')]), \
+        with patch('reproduce_sdk.pack', side_effect=[(first, '11.0.100'), (second, '11.0.100')]), \
                 redirect_stdout(StringIO()):
             reproduce('HEAD', out, emit_release=emit)
         return out

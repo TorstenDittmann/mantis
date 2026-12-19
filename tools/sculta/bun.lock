@@ -1,0 +1,14 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 0,
+  "workspaces": {
+    "": {
+      "dependencies": {
+        "sculta-3d": "0.4.7",
+      },
+    },
+  },
+  "packages": {
+    "sculta-3d": ["sculta-3d@0.4.7", "", { "bin": { "sculta": "bin/sculta.mjs", "sculta-3d": "bin/sculta.mjs", "sculta-3d-mcp": "bin/sculta-mcp.mjs", "sculta-mcp": "bin/sculta-mcp.mjs" } }, "sha512-oeWFnEh7Hopje/6h5GTnkAQCjExSiFHFs/9YKz3mlsMg93T00QEtr/w9lucLIJvlmY+zWeDGt5iK+vtElJ0lOg=="],
+  }
+}
