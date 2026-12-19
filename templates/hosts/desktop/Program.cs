@@ -282,7 +282,15 @@ try
             {
                 string key = input.Name;
                 if (input.Value != 0 && key is "escape" or "quit") return;
-                if (game.Cinematic) continue;
+                if (game.Cinematic)
+                {
+                    // Viewers may turn and zoom a film's camera. Nothing reaches the simulation.
+                    if (!game.Orbits) continue;
+                    if (key == "drag") game.ViewerOrbit = game.ViewerOrbit.Drag((float)input.Value, (float)input.Y);
+                    else if (key == "wheel") game.ViewerOrbit = game.ViewerOrbit.Scroll((float)input.Value);
+                    else if (key is "doubleclick" or "c" or "home" && input.Value != 0) game.ViewerOrbit = default;
+                    continue;
+                }
                 if (input.Value != 0 && key == "m")
                 {
                     sound.ToggleMute();

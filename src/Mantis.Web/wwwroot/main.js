@@ -88,6 +88,56 @@ function cinematic(game, anchor, paused, yaw, renderer) {
         requestAnimationFrame(frame);
     }
 
+    // Drag to orbit, scroll or pinch to zoom, double-click or C to return to the film's camera.
+    // A smooth film redraws every refresh anyway. Otherwise draw once per gesture.
+    if (game.Orbits?.()) {
+        canvas.style.touchAction = 'none';
+        canvas.style.cursor = 'grab';
+        const turn = (x, y, steps, reset) => {
+            game.Orbit(x, y, steps, reset);
+            // While the device is behind, the next frame draws the latest camera instead.
+            if (paused || !smooth) {
+                if (renderer.busy) dirty = true;
+                else draw();
+            }
+        };
+        const pointers = new Map();
+        let spread = 0;
+        canvas.addEventListener('pointerdown', e => {
+            pointers.set(e.pointerId, [e.clientX, e.clientY]);
+            canvas.setPointerCapture(e.pointerId);
+            canvas.style.cursor = 'grabbing';
+        });
+        canvas.addEventListener('pointermove', e => {
+            const last = pointers.get(e.pointerId);
+            if (!last) return;
+            const [x, y] = [e.clientX, e.clientY];
+            pointers.set(e.pointerId, [x, y]);
+            if (pointers.size === 1) turn(x - last[0], y - last[1], 0, false);
+            else if (pointers.size === 2) {
+                const [a, b] = [...pointers.values()];
+                const now = Math.hypot(a[0] - b[0], a[1] - b[1]);
+                if (spread) turn(0, 0, (now - spread) / 40, false);
+                spread = now;
+            }
+        });
+        const release = e => {
+            pointers.delete(e.pointerId);
+            spread = 0;
+            if (!pointers.size) canvas.style.cursor = 'grab';
+        };
+        canvas.addEventListener('pointerup', release);
+        canvas.addEventListener('pointercancel', release);
+        canvas.addEventListener('wheel', e => {
+            e.preventDefault();
+            const lines = e.deltaMode === 1 ? e.deltaY / 3 : e.deltaMode === 2 ? e.deltaY * 3 : e.deltaY / 100;
+            turn(0, 0, -lines, false);
+        }, { passive: false });
+        canvas.addEventListener('dblclick', () => turn(0, 0, 0, true));
+        window.addEventListener('keydown', e => {
+            if (e.key.toLowerCase() === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey) turn(0, 0, 0, true);
+        });
+    }
     draw();
     notice.hidden = true;
     if (paused) window.addEventListener('resize', draw);
