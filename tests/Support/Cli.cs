@@ -8,7 +8,11 @@ public static class Cli
 {
     public static JsonNode Json(params string[] args) => JsonNode.Parse(Output(args))!;
 
-    public static string Output(params string[] args)
+    public static JsonNode Json(TimeSpan timeout, params string[] args) => JsonNode.Parse(Output(timeout, args))!;
+
+    public static string Output(params string[] args) => Output(TimeSpan.FromSeconds(240), args);
+
+    public static string Output(TimeSpan timeout, params string[] args)
     {
         var start = new ProcessStartInfo("dotnet", [Repo.Cli, .. args])
         {
@@ -17,7 +21,7 @@ public static class Cli
         };
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEndAsync();
-        if (!process.WaitForExit(TimeSpan.FromSeconds(240)))
+        if (!process.WaitForExit(timeout))
         {
             process.Kill(entireProcessTree: true);
             throw new TimeoutException($"mantis {string.Join(' ', args)} timed out");
