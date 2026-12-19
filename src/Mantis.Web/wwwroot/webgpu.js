@@ -56,7 +56,9 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
         /** Mark the end of a frame's submissions. */
         drawn: () => {
             frames++;
-            const work = pending = device.queue.onSubmittedWorkDone().then(() => { if (pending === work) pending = null; });
+            // Rejects when the page unloads or the device is lost; either way the frame is no longer pending.
+            const done = () => { if (pending === work) pending = null; };
+            const work = pending = device.queue.onSubmittedWorkDone().then(done, done);
         },
         /** Frames passed to drawn() since the page opened. */
         get frames() { return frames; },
