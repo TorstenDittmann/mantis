@@ -42,7 +42,7 @@ partial class Film
             flock = new(vs, ids) { Material = MaterialOf(21) };
         }
     }
-    const int Thin = 6;
+    const int Thin = 4;
     Instance[] sprayed = [];
     Mesh? moteMesh, sprayMesh;
 
@@ -232,12 +232,12 @@ partial class Film
             var minor = Vector3.Cross(forward, major);
             float stretch = mode >= 2 ? .009f : float.Lerp(.014f, .026f, s.M41);
             // Narrow streaks along the fall read as a sheet of water rather than a pile of discs.
-            float r = radius * 1.25f, length = r + Min(r * 5, speed * stretch * 9);
+            float r = radius * 1.7f, length = r + Min(r * 4, speed * stretch * 9);
             var model = new Matrix4x4(
                 minor.X * 2 * r, minor.Y * 2 * r, minor.Z * 2 * r, 0,
                 major.X * 2 * length, major.Y * 2 * length, major.Z * 2 * length, 0,
                 forward.X, forward.Y, forward.Z, 0, p.X, p.Y, p.Z, 1);
-            sprayed[k] = new(model, new(Max(0, charge) * .62f * step, aeration, Max(0, glow) * .5f, 0));
+            sprayed[k] = new(model, new(Max(0, charge) * .36f * step, aeration, Max(0, glow) * .5f, 0));
         });
         for (int k = 0; k < target.Count; k++) target[k] = sprayed[k];
         sprayNow = target;
