@@ -152,7 +152,8 @@ partial class Film
             foreach (var b in place)
             {
                 int kind = kinds[b.Mesh];
-                if (kind is 3 or 7 or 8 or 16 or 20 or 21) continue;
+                if (kind is 7 or 8 or 20 or 21) continue;
+                if (kind is 2 or 3 or 4 or 15 or 16 or 17 or 18 or 22 && b.Instances.Length > 1) continue;
                 if (kind == 1) { ground = b with { Mesh = Dress(b.Mesh) }; continue; }
                 fixedBatches.Add(b with { Mesh = Dress(b.Mesh) });
             }
@@ -165,6 +166,8 @@ partial class Film
         scene.Batches.Add(new(new Mesh(dome.Vertices, dome.Indices) { Shading = sky }, [new(CreateScale(320) * CreateTranslation(from), Vector4.One)]) { Passes = RenderPass.Color });
         scene.Batches.Add(ground with { Mesh = new(ground.Mesh.Vertices, ground.Mesh.Indices) { Shading = trail } });
         scene.Batches.AddRange(fixedBatches);
+        swaying.Clear();
+        Cull(from, swaying);
         Animate(from);
         if (time < 21 || time > 26.5f) scene.Batches.Add(motes!.Bind(moteMesh!, RenderPass.Transparent) with { SoftDistance = .2f });
         if (time > 27 && flock != null) scene.Batches.Add(new(flock, [one]) { Passes = RenderPass.Color });
@@ -174,7 +177,7 @@ partial class Film
         // The low sun is warm but dim. Exposure rises with it.
         float key = float.Lerp(.95f, 1.35f, dawn);
         scene.Lighting = new(light, new(from, time), new(sun, key), new(feet, 0), new(haze, 0));
-        scene.SunShadows = new() { Distance = 70, Resolution = 2048 };
+        scene.SunShadows = new() { Cascades = 3, Distance = 64, Resolution = 2048 };
         scene.Environment = new(panorama ??= Panorama(), Intensity: float.Lerp(.55f, .75f, dawn));
         scene.Atmosphere = new Atmosphere
         {
@@ -186,7 +189,9 @@ partial class Film
         };
         scene.HdrExposure = .2f;
         scene.Bloom = new Bloom(1.1f, .35f, .72f, .5f);
-        scene.Temporal = new TemporalAntialiasing(.88f);
+        // No temporal anti-aliasing: its motion pass would draw the forest a third time, and
+        // multisampling already smooths the edges without the smear TAA leaves on swaying grass.
+        scene.Temporal = null;
         scene.SortTransparent(from);
         scene.CameraShot = time < 10 ? 0 : time < 20 ? 1 : time < 27 ? 2 : 3;
         grade ??= assets.Screen("grade").CreateEffect();

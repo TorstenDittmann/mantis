@@ -60,12 +60,44 @@ class Checks
         Console.WriteLine($"Minimum conservative cape clearance {minGap * 1000:F2}mm");
         Console.WriteLine($"Verified two {Film.End}-tick runs. Sampled camera, armour, hair and cloth SHA256 {a}");
     }
+    // Triangles each kind submits per frame, to keep the scene inside a GPU budget.
+    static void Budget()
+    {
+        var film = new Film();
+        film.Reset();
+        film.Draw(true, 16f / 9, 0);
+        foreach (var (kind, full, coarse, coarsest) in film.Levels())
+            Console.WriteLine($"  kind {kind,2} mesh: {full,6} / {coarse,6} / {coarsest,6} triangles");
+        foreach (int tick in new[] { 300, 600, 1000, 1500, 1800, 2100 })
+        {
+            while (film.Tick < tick) film.Step();
+            var frame = film.Draw(true, 16f / 9, 0);
+            long color = 0, shadow = 0, uploads = 0;
+            var rows = new SortedDictionary<int, (int draws, long instances, long color, long shadow)>();
+            foreach (var b in frame.Batches)
+            {
+                int kind = film.kinds.GetValueOrDefault(b.Mesh);
+                long count = b.Instances.Length;
+                long tris = b.Mesh.Indices.Length / 3 * count;
+                long c = (b.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 ? tris : 0;
+                long s = (b.Passes & RenderPass.Shadow) != 0 ? tris : 0;
+                var r = rows.GetValueOrDefault(kind);
+                rows[kind] = (r.draws + 1, r.instances + count, r.color + c, r.shadow + s);
+                color += c; shadow += s;
+                if (b.InstanceRevision != 0) uploads += count * 80;
+            }
+            // Depth and colour draw the visible set, each of three cascades draws the casters.
+            Console.WriteLine($"tick {tick}: {frame.Batches.Count} draws, {color:N0} visible and {shadow:N0} casting triangles, about {(2 * color + 3 * shadow) / 1e6:F1}M per frame, {uploads / 1e6:F1} MB of moving instances");
+            foreach (var (k, r) in rows) Console.WriteLine($"  kind {k,2}: {r.draws,4} draws {r.instances,8:N0} instances {r.color,12:N0} visible {r.shadow,12:N0} casting");
+        }
+    }
     static void Main(string[] args)
     {
         if (args.Contains("water")) { new Film().CheckWater(); return; }
         if (args.Contains("motion")) { new Film().MotionReport(); return; }
         if (args.Contains("contacts")) { Environment.ExitCode = new Film().CheckPlates(args.Contains("fast") ? 15 : 1); return; }
         if (args.Contains("verify")) { Verify(); return; }
+        if (args.Contains("budget")) { Budget(); return; }
         Console.Error.WriteLine("Usage: dotnet run --project Checks -c Release -- water|motion|contacts [fast]|verify");
         Environment.ExitCode = 2;
     }

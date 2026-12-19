@@ -3,8 +3,7 @@
 // instance transforms or small dynamic meshes. Nothing here touches the simulation.
 partial class Film
 {
-    sealed record Swaying(int Kind, Mesh Mesh, Instance[] Rest, DynamicInstances Live);
-    readonly List<Swaying> swaying = [];
+    readonly List<Cell> swaying = [];
     DynamicInstances? leafFall, motes, spray;
     Instance[] leafRest = [], moteRest = [], parcels = [];
     Mesh? flock, flockRest;
@@ -15,13 +14,8 @@ partial class Film
         foreach (var b in place)
         {
             int kind = kinds[b.Mesh];
-            if (kind is 3 or 16)
-            {
-                var live = new DynamicInstances(b.Instances);
-                swaying.Add(new(kind, b.Mesh, b.Instances, live));
-                fixedOut.Add(live.Bind(Dress(b.Mesh)));
-            }
-            else if (kind == 20) { leafRest = b.Instances; leafFall = new(b.Instances); fixedOut.Add(leafFall.Bind(Dress(b.Mesh))); }
+            if (kind is 2 or 3 or 4 or 15 or 16 or 17 or 18 or 22 && b.Instances.Length > 1) BuildCells(b, kind);
+            else if (kind == 20) { leafRest = b.Instances; leafFall = new(b.Instances); fixedOut.Add(leafFall.Bind(Dress(b.Mesh), RenderPass.Color)); }
             else if (kind == 7) { moteRest = b.Instances; motes = new(b.Instances); }
             else if (kind == 21) { flockRest = b.Mesh; flockAt = b.Instances; }
             else if (kind == 8) parcels = b.Instances;
@@ -54,7 +48,7 @@ partial class Film
         float t = time;
         // Grass, rushes, sorrel and leaves bend from the root with the gusts. The original
         // displacement grows with the blade's own height, which is a shear of the instance.
-        bool forest = t < 21 || t > 26.5f;
+        bool forest = Forest;
         if (forest) foreach (var group in swaying)
         {
             for (int i = 0; i < group.Rest.Length; i++)
@@ -70,7 +64,7 @@ partial class Film
                 }
                 else d = V(.5f * .031f * Sin(t * 1.98f + o.Z), 0, 0);
                 m.M21 += d.X; m.M22 += d.Y; m.M23 += d.Z;
-                group.Live[i] = group.Rest[i] with { Model = m };
+                group.Live![i] = group.Rest[i] with { Model = m };
             }
         }
         // Copper beech leaves tumble down through the light.
