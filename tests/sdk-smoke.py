@@ -111,9 +111,9 @@ with tempfile.TemporaryDirectory(prefix="mantis-sdk-") as folder:
                      "Mantis.Rendering/GeometryAudit.cs", "Mantis.Headless/GeometryCommand.cs",
                      "Mantis.Rendering/PbrAtlas.cs", "Mantis.Rendering/PbrMaterial.cs",
                      "Mantis.Rendering/RenderGraph.cs", "Mantis.Sdl/FrameTargets.cs", "Mantis.Sdl/MaterialImages.cs",
-                     "Mantis.Sdl/Shaders/mapped.frag.spv", "Mantis.Sdl/Shaders/cutout.frag.metal",
-                     "Mantis.Sdl/Shaders/post.vert.spv", "Mantis.Sdl/Shaders/post.frag.spv",
-                     "Mantis.Sdl/Shaders/post.vert.metal", "Mantis.Sdl/Shaders/post.frag.metal"):
+                     "Mantis.Sdl/Shaders/mapped.frag.wgsl", "Mantis.Sdl/Shaders/cutout.frag.wgsl",
+                     "Mantis.Sdl/Shaders/post.vert.wgsl", "Mantis.Sdl/Shaders/post.frag.wgsl",
+                     "Mantis.Gpu/Api.Device.cs", "Mantis.Gpu/Native/WebGpu.g.cs", "Mantis.Gpu/wgpu-native-LICENSE.txt"):
         assert (sdk / "src" / required).is_file(), required
     # The server-side assembly ships as source and stays out of client dependency graphs.
     transport = sdk / "src/Mantis.Transport"
@@ -155,9 +155,9 @@ with tempfile.TemporaryDirectory(prefix="mantis-sdk-") as folder:
                      "Mantis.Rendering/GeometryAudit.cs", "Mantis.Headless/GeometryCommand.cs",
                      "Mantis.Rendering/PbrAtlas.cs", "Mantis.Rendering/PbrMaterial.cs",
                      "Mantis.Rendering/RenderGraph.cs", "Mantis.Sdl/FrameTargets.cs", "Mantis.Sdl/MaterialImages.cs",
-                     "Mantis.Sdl/Shaders/mapped.frag.spv", "Mantis.Sdl/Shaders/cutout.frag.metal",
-                     "Mantis.Sdl/Shaders/post.vert.spv", "Mantis.Sdl/Shaders/post.frag.spv",
-                     "Mantis.Sdl/Shaders/post.vert.metal", "Mantis.Sdl/Shaders/post.frag.metal"):
+                     "Mantis.Sdl/Shaders/mapped.frag.wgsl", "Mantis.Sdl/Shaders/cutout.frag.wgsl",
+                     "Mantis.Sdl/Shaders/post.vert.wgsl", "Mantis.Sdl/Shaders/post.frag.wgsl",
+                     "Mantis.Gpu/Api.Device.cs", "Mantis.Gpu/Native/WebGpu.g.cs", "Mantis.Gpu/wgpu-native-LICENSE.txt"):
         assert (sdk / "src" / required).is_file(), required
     assert (transport / "TlsAuthority.cs").is_file()
     assert before != after, "The installed SDK reused the old game build"
