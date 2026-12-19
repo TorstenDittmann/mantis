@@ -20,7 +20,10 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.position, n = i.normal;
     vec3 wood = s.baseColor, woodNormal = s.normal;
     float woodRough = s.roughness;
-    vec2 st = p.xz + p.y * vec2(.57, .93);
+    // Grow moss in the plane of each face. A projection sheared by height stretched it into
+    // long diagonal streaks down the steep trunks.
+    vec2 side = normalize(n.xz + vec2(1e-4, 0.));
+    vec2 st = abs(n.y) > .75 ? p.xz : vec2(dot(p.xz, vec2(-side.y, side.x)), p.y);
     float f = fb(st * 2.6);
     float coverTone = fb(st * 3.1);
     vec3 cover = mix(vec3(.05, .08, .025), vec3(.14, .19, .06), coverTone) * 1.2;
