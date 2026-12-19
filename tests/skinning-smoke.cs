@@ -34,7 +34,7 @@ return await Check.Run(async () =>
     var outDir = output is null ? null : RenderProbe.OutDirectory(["--out", output], "skinning-smoke.cs");
     using var scratch = new RenderProbe.Scratch("mantis-skinning-");
     string native = Path.Combine(scratch.Path, "native"), browser = Path.Combine(scratch.Path, "browser");
-    RenderProbe.Build(native, "skinning", web: false);
+    RenderProbe.Build(native, "skinning", web: false, game: true);
     var reports = new Dictionary<string, JsonNode[]>();
     foreach (var mode in modes)
         reports[mode] = RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromSeconds(240), $"{Width}", $"{Height}", mode, "check", $"{Frames}"));
@@ -43,7 +43,7 @@ return await Check.Run(async () =>
     Counters(reports, "desktop");
     CompareMotion(native);
 
-    RenderProbe.Build(browser, "skinning", web: true);
+    RenderProbe.Build(browser, "skinning", web: true, game: true);
     var web = await RenderProbe.WebGpu(browser, "skinning",
         [.. modes.Select(mode => (mode, (object?)new { width = Width, height = Height, mode, scenario = "check", frames = Frames, crowd = 0 }))]);
     var webReports = new Dictionary<string, JsonNode[]>();
@@ -131,41 +131,54 @@ void CompareMotion(string native)
 
 async Task Crowd(string native, string browser, int count, string? outDir)
 {
+    var synthetic = Measure(native, count, null, "crowd", outDir, culled: true);
+    // The browser draws the same crowd with the same counts.
+    var web = await RenderProbe.WebGpu(browser, "skinning",
+        [("gpu", (object?)new { width = 640, height = 360, mode = "gpu", scenario = "crowd", frames = 2, crowd = count })]);
+    var webFrame = web["gpu"]![1]!;
+    foreach (var key in new[] { "skinnedParts", "skinsCulled", "uploadedBytes", "drawCalls", "culledInstances" })
+        Check.That((long)webFrame[key]! == (long)synthetic[1][key]!,
+            ("browser crowd", key, webFrame[key]!.ToJsonString(), synthetic[1][key]!.ToJsonString()));
+    Console.WriteLine($"browser crowd: deformed {webFrame["skinnedParts"]} parts, culled {webFrame["skinsCulled"]}, same counts as the desktop");
+    // The same crowd of Pelagic's manta, a single 7,978-vertex mesh, on the desktop.
+    Measure(native, count, Path.Combine(Repo.Root, "samples", "Pelagic", "Assets", "manta.glb"), "manta", outDir, culled: false);
+}
+
+// Draw the crowd with both paths and report each path's cost. Returns the GPU frames.
+JsonNode[] Measure(string native, int count, string? rig, string label, string? outDir, bool culled)
+{
     const int crowdFrames = 4;
     var results = new Dictionary<string, JsonNode[]>();
     foreach (var mode in new[] { "gpu", "cpu" })
     {
-        results[mode] = RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromSeconds(300),
-            "640", "360", mode, "crowd", $"{crowdFrames}", $"{count}"));
+        string[] arguments = ["640", "360", mode, "crowd", $"{crowdFrames}", $"{count}", .. rig is null ? [] : new[] { rig }];
+        results[mode] = RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromSeconds(600), arguments));
         if (outDir is not null)
-            File.Copy(Path.Combine(native, $"{mode}-{crowdFrames - 1}.png"), Path.Combine(outDir, $"crowd-{mode}.png"));
+            File.Copy(Path.Combine(native, $"{mode}-{crowdFrames - 1}.png"), Path.Combine(outDir, $"{label}-{mode}.png"));
     }
     var (g, c) = (results["gpu"], results["cpu"]);
     var a = Rgb.FromPng(File.ReadAllBytes(Path.Combine(native, $"gpu-{crowdFrames - 1}.png")));
     var b = Rgb.FromPng(File.ReadAllBytes(Path.Combine(native, $"cpu-{crowdFrames - 1}.png")));
     var share = Differing(a, b);
-    Check.That(share <= EdgeShare, ("crowd frames differ", share));
+    Check.That(share <= EdgeShare, (label, "frames differ", share));
     static double Mean(JsonNode[] frames, string key) => frames.Skip(1).Average(f => (double)f![key]!);
     var last = g[^1];
+    int parts = (int)last["parts"]!;
     Check.That((int)last["characters"]! == count, last.ToJsonString());
-    Check.That((long)last["uploadedBytes"]! * 20 < (long)c[^1]["uploadedBytes"]!, ("crowd uploads", last.ToJsonString(), c[^1].ToJsonString()));
-    Check.That((int)last["skinnedParts"]! + (int)last["skinsCulled"]! == count * Parts, last.ToJsonString());
-    Console.WriteLine($"crowd of {count} at 640x360, {share:0.00%} of pixels differ between GPU and CPU:");
+    Check.That((long)last["uploadedBytes"]! * 20 < (long)c[^1]["uploadedBytes"]!, (label, "uploads", last.ToJsonString(), c[^1].ToJsonString()));
+    Check.That((int)last["skinnedParts"]! + (int)last["skinsCulled"]! == count * parts, last.ToJsonString());
+    Check.That((int)last["skinnedParts"]! > 0 && (!culled || (int)last["skinsCulled"]! > 0),
+        (label, "expected deformed and culled parts", last.ToJsonString()));
+    Console.WriteLine($"{label}: {count} characters of {last["rigVertices"]} vertices in {parts} parts at 640x360, " +
+        $"{share:0.00%} of pixels differ between GPU and CPU:");
     foreach (var (mode, frames) in results)
     {
         var f = frames[^1];
         Console.WriteLine($"  {mode}: pose {Mean(frames, "poseMs"):0.00} ms, upload {(long)f["uploadedBytes"]! / 1024.0:0.0} KiB/frame, " +
             $"CPU pose memory {(long)f["poseBytes"]! / 1048576.0:0.00} MiB, GPU skin buffers {(long)f["skinBytes"]! / 1048576.0:0.00} MiB, " +
             $"geometry {(long)f["geometryBytes"]! / 1048576.0:0.00} MiB, deformed {f["skinnedParts"]} parts, culled {f["skinsCulled"]}, " +
-            $"culled instances {f["culledInstances"]}, triangles {f["triangles"]}, submission {Mean(frames, "submissionMs"):0.0} ms");
+            $"culled instances {f["culledInstances"]}, triangles {f["triangles"]}, submission {Mean(frames, "submissionMs"):0.0} ms, " +
+            $"upload {Mean(frames, "uploadMs"):0.0} ms");
     }
-
-    // The browser draws the same crowd with the same counts.
-    var web = await RenderProbe.WebGpu(browser, "skinning",
-        [("gpu", (object?)new { width = 640, height = 360, mode = "gpu", scenario = "crowd", frames = 2, crowd = count })]);
-    var webLast = web["gpu"]![1]!;
-    var native1 = g[1];
-    foreach (var key in new[] { "skinnedParts", "skinsCulled", "uploadedBytes", "drawCalls", "culledInstances" })
-        Check.That((long)webLast[key]! == (long)native1[key]!, ("browser crowd", key, webLast[key]!.ToJsonString(), native1[key]!.ToJsonString()));
-    Console.WriteLine($"browser crowd: deformed {webLast["skinnedParts"]} parts, culled {webLast["skinsCulled"]}, same counts as the desktop");
+    return g;
 }

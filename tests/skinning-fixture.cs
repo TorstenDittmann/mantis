@@ -21,7 +21,8 @@ namespace Mantis.Probe;
 // "crowd" draws hundreds of independently animated characters and reports their cost.
 internal static partial class Program
 {
-    private static readonly SkinnedModel Rig = BuildRig();
+    private static SkinnedModel Rig = BuildRig();
+    private static string Clip = "sway";
     private static readonly float[] Times = [.3f, .45f, .45f, .6f];
     private static readonly Mesh Ground = new([
         new(new(-40, 0, 40), Vector3.UnitY, Vector4.One, new(0, 0)), new(new(40, 0, 40), Vector3.UnitY, Vector4.One, new(1, 0)),
@@ -177,7 +178,7 @@ internal static partial class Program
         long start = Stopwatch.GetTimestamp();
         foreach (var (pose, instances, offset) in Characters)
         {
-            if (mode != "bind") pose.Sample("sway", time + offset);
+            if (mode != "bind") pose.Sample(Clip, time + offset);
             foreach (var mesh in pose.Meshes) scene.Batches.Add(new(mesh, instances));
         }
         PoseMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
@@ -235,6 +236,13 @@ internal static partial class Program
         _mode = args[2];
         string scenario = args[3];
         int frames = int.Parse(args[4]), crowd = args.Length > 5 ? int.Parse(args[5]) : 0;
+        // An optional rig file replaces the synthetic rig in the crowd, for realistic vertex counts.
+        if (args.Length > 6)
+        {
+            using var manifest = new MemoryStream("{\"rigs\":{\"crowd\":\"crowd.glb\"}}"u8.ToArray());
+            Rig = Mantis.Game.Assets.Load(manifest, _ => File.OpenRead(args[6])).Rig("crowd");
+            Clip = Rig.Clips[0].Name;
+        }
         using var host = new NativeHost(width, height, true, "Skinning", "review") { CaptureMotion = scenario == "check", ProfileFrames = true };
         for (int i = 0; i < frames; i++)
         {

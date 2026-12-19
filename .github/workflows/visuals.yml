@@ -115,6 +115,8 @@ jobs:
         run: dotnet run tests/debug-smoke.cs
       - name: Compare live pose revisions and shared instance uploads
         run: dotnet run tests/pose-smoke.cs
+      - name: Compare GPU skinning with the CPU reference on Vulkan and WebGPU and measure a crowd
+        run: dotnet run tests/skinning-smoke.cs
       - name: Compare skeletal animation across Vulkan and WebGL
         run: python tests/pelagic-smoke.py
       - name: Repeat fast moving contacts in WebAssembly
