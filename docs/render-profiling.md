@@ -61,6 +61,7 @@ Compare the following fields in the native last frame and the browser’s `windo
 | `tick`, `width`, `height`, `viewProjection` | Replay position, actual pixel dimensions and 16 world-camera floats in System.Numerics order from M11 through M44. HUD draws use identity. |
 | `stages` and `passes` | The ordered [render plan](render-graph.md) and submitted work. `opaque` uses the existing `color` key, and `hud` uses `overlay`. |
 | `drawCalls`, `triangles` | Indexed triangle triples multiplied by instance count per submission, including repeated shadow draws. A full-screen post triangle adds one of each. Clears, resolves and blits do not count. These totals include geometry that fails depth tests. |
+| `culledInstances` | Instances that [block culling](visibility.md#instance-blocks-per-pass) left out, summed over every pass and cascade. Zero with `MANTIS_CULL_INSTANCES=0`. |
 | `uploadedBytes`, `geometryBytes` | This draw’s atlas and geometry payload, and currently owned geometry buffer capacity. Excludes uniforms and internal driver copies. |
 | `textures.environmentBytes` | The live [environment atlas](environment-lighting.md) in RGBA16F bytes. Zero when no map is bound. |
 | `textures.atlasBytes` | The live RGBA8 scene atlas. |

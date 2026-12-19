@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace Mantis.Rendering;
 
@@ -76,6 +77,10 @@ public sealed class InstanceBlocks
 
         var bounds = Bounds(mesh);
         var pad = sway ? FoliageSway : Vector3.Zero;
+        var (c, r) = (bounds.Center, bounds.Radius);
+        // Read the matrices in place. Dynamic arrays refresh every frame they change.
+        var models = MemoryMarshal.Cast<Instance, float>(instances.AsSpan());
+        const int Stride = 20;
         for (int block = 0; block < Count; block++)
         {
             var min = new Vector3(float.PositiveInfinity);
@@ -83,12 +88,12 @@ public sealed class InstanceBlocks
             int end = Math.Min(instances.Length, (block + 1) * Size);
             for (int i = block * Size; i < end && !bounds.Empty; i++)
             {
-                var m = instances[i].Model;
-                var center = Vector3.Transform(bounds.Center, m);
-                var r = bounds.Radius;
-                var extent = Vector3.Abs(new Vector3(m.M11, m.M12, m.M13)) * r.X
-                    + Vector3.Abs(new Vector3(m.M21, m.M22, m.M23)) * r.Y
-                    + Vector3.Abs(new Vector3(m.M31, m.M32, m.M33)) * r.Z + pad;
+                var m = models.Slice(i * Stride, 16);
+                var x = new Vector3(m[0], m[1], m[2]);
+                var y = new Vector3(m[4], m[5], m[6]);
+                var z = new Vector3(m[8], m[9], m[10]);
+                var center = x * c.X + y * c.Y + z * c.Z + new Vector3(m[12], m[13], m[14]);
+                var extent = Vector3.Abs(x) * r.X + Vector3.Abs(y) * r.Y + Vector3.Abs(z) * r.Z + pad;
                 min = Vector3.Min(min, center - extent);
                 max = Vector3.Max(max, center + extent);
             }

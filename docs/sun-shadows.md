@@ -47,7 +47,7 @@ Depth bias can detach a shadow from the object that casts it. With `ContactLengt
 
 The atlas holds `Cascades × Resolution` by `Resolution` 32-bit depth texels. Four 1024 tiles take 16 MiB. Reducing the count replaces the atlas, so a disabled cascade frees its tile. Removing `SunShadows` restores the square map. The depth prepass adds one full-resolution depth target, which is released when contact shadows are off.
 
-Every cascade currently receives every shadow caster. Per-cascade culling belongs with GPU culling in `GFX-08`. `passes.shadow.cascades` lists draw calls and triangles per cascade in atlas order on both hosts. The shadow totals also include local light faces. `passes.depth` reports the prepass, and `shadowCascades` the active count. See [frame profiling](render-profiling.md).
+Each cascade draws only the casters inside its own projection. Both hosts test every block of 64 instances against the cascade's matrix and skip the rest, see [instance blocks](visibility.md#instance-blocks-per-pass). GPU culling with indirect draws remains `GFX-08`. `passes.shadow.cascades` lists draw calls and triangles per cascade in atlas order on both hosts. The shadow totals also include local light faces. `passes.depth` reports the prepass, and `shadowCascades` the active count. See [frame profiling](render-profiling.md).
 
 ## Verify
 
