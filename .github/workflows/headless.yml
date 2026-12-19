@@ -57,29 +57,29 @@ jobs:
           unset DISPLAY WAYLAND_DISPLAY
           dotnet tool run mantis run locked-gate --verify --expect-complete
       - name: Install the tool outside the checkout and export a new game
-        run: python3 tests/sdk-smoke.py artifacts/packages --web --desktop
+        run: dotnet run tests/sdk-smoke.cs -- artifacts/packages --web --desktop
       - name: Stop and recover asset publication after each file move
-        run: python3 -B tests/prepare-recovery-smoke.py
+        run: dotnet run tests/prepare-recovery-smoke.cs
       - name: Check managed allocations over a full warm Threshold loop
         run: dotnet run -c Release --project benchmarks/Mantis.ThresholdBench -- --check
       - name: Check the tile workload
         run: dotnet run -c Release --no-build --project benchmarks/Mantis.Benchmarks -- --actors 100
       - name: Create and edit a game outside the engine
-        run: python3 tests/project-smoke.py
+        run: dotnet run tests/project-smoke.cs
       - name: Audit replay frames and diagnose broken assets without a GPU
-        run: python3 -B tests/audit-agent-smoke.py
+        run: dotnet run tests/audit-agent-smoke.cs
       - name: Check offline mesh preparation, ray queries and triangle budgets
         run: dotnet run tests/mesh-details-smoke.cs
       - name: Repair a broken game over the same MCP connection
         run: dotnet run tests/agent-iteration-smoke.cs
       - name: Cancel a build and race two agents on one project
-        run: python3 tests/agent-cancel-smoke.py
+        run: dotnet run tests/agent-cancel-smoke.cs
       - name: Verify all showcase replays
-        run: python3 tests/examples-smoke.py
+        run: dotnet run tests/examples-smoke.cs
       - name: Exercise command recording through MCP
-        run: python3 tests/commands-smoke.py
+        run: dotnet run tests/commands-smoke.cs
       - name: Verify one simulated hour and inspect late ticks
-        run: python3 tests/trace-soak.py
+        run: dotnet run tests/trace-soak.cs
 
   sdk-rebuild:
     outputs:
@@ -104,7 +104,7 @@ jobs:
           mkdir artifacts/distribution
           cp artifacts/rebuild/release/*.nupkg artifacts/distribution/
           python3 tools/reproduce_sdk.py --verify artifacts/rebuild/release artifacts/distribution/*.nupkg
-          python3 tests/sdk-smoke.py artifacts/distribution
+          dotnet run tests/sdk-smoke.cs -- artifacts/distribution
           python3 -B tests/environment-assets-smoke.py --package artifacts/distribution/*.nupkg
           python3 -B tests/scene-assets-smoke.py --pillow --package artifacts/distribution/*.nupkg
       - name: Validate the SDK kit and run a fresh installed MCP session through WebGL
@@ -181,13 +181,13 @@ jobs:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
         with:
-          install_args: dotnet python
+          install_args: dotnet
       - run: dotnet build -c Release
       - run: dotnet test -c Release --no-build
       - name: Install the standalone development tool and edit a project
         run: |
           dotnet pack src/Mantis.Cli -c Release --no-build -o artifacts/packages
-          python tests/sdk-smoke.py artifacts/packages
+          dotnet run tests/sdk-smoke.cs -- artifacts/packages
       - name: Verify Outpost without a display
         run: dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Outpost --verify --expect-complete
       - name: Package the native player

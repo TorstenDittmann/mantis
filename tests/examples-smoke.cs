@@ -1,0 +1,165 @@
+// Check the authored games using their real C# projects, with no graphics device.
+// Usage: dotnet run tests/examples-smoke.cs
+#:project Support/Mantis.TestSupport.csproj
+#:property PublishAot=false
+using System.Text.Json.Nodes;
+using Mantis.TestSupport;
+
+string[] unset = ["DISPLAY", "WAYLAND_DISPLAY"];
+
+return await Check.Run(() =>
+{
+    using var scratch = new RenderProbe.Scratch("mantis-examples-");
+    JsonNode Run(string project, int expected, params object[] args)
+    {
+        var result = Command.Run("dotnet", [Repo.Cli, "run", "--project", Path.Combine(Repo.Root, "samples", project), .. args],
+            Repo.Root, timeout: TimeSpan.FromSeconds(180), unset: unset);
+        Check.That(result.Code == expected, (project, result.Output, result.Error));
+        return JsonNode.Parse(result.Output)!;
+    }
+    // Replay a sample, check its verified end tick and return the saved frames.
+    (JsonNode End, JsonArray Frames) Replay(string project, int tick, params object[] expect)
+    {
+        var trace = Path.Combine(scratch.Path, project.ToLowerInvariant() + ".json");
+        var end = Run(project, 0, ["--verify", "--expect-complete", .. expect, "--save", trace]);
+        Check.That((bool)end["verified"]! && (bool)end["succeeded"]! && (int)end["tick"]! == tick, (project, end["tick"]));
+        return (end, JsonNode.Parse(File.ReadAllText(trace))!["frames"]!.AsArray());
+    }
+    static JsonNode State(JsonArray frames, int tick) => frames[tick]!["state"]!;
+    static bool Same(JsonNode? a, JsonNode? b) => JsonNode.DeepEquals(a, b);
+    static IEnumerable<JsonNode> Events(JsonArray frames) => frames.SelectMany(f => f!["events"]!.AsArray().Select(e => e!));
+    static string Timeline(JsonArray frames, string field = "kind") => string.Join(" ",
+        frames.SelectMany(f => f!["events"]!.AsArray().Select(e => $"{f["tick"]}:{e![field]}")));
+    // The film loops: the last frame matches the first and differs halfway through.
+    static void Loops(string name, JsonArray frames, int middle) =>
+        Check.That(Same(State(frames, 0), State(frames, frames.Count - 1)) && !Same(State(frames, 0), State(frames, middle)), name);
+
+    {
+        var (_, frames) = Replay("Breakwater", 729, "--expect", "mission.extracted=true");
+        Check.Equal("barricade", (string?)frames[102]!["events"]![0]!["reason"]);
+        Check.That((bool)State(frames, 120)["barricade"]!["solid"]! && !(bool)State(frames, 121)["barricade"]!["solid"]!, "barricade");
+        Check.Equal(8.0, (double)State(frames, 140)["player"]!["x"]!);
+        var stunned = frames[178]!["events"]!.AsArray().Where(e => (string?)e!["kind"] == "stunned").Select(e => (string)e!["objectId"]!);
+        Check.Equal("sentry,warden", string.Join(",", stunned));
+        Check.That((bool)State(frames, 387)["mission"]!["hasIntel"]!, "intel");
+        Check.Equal("extracted", (string?)frames[729]!["events"]!.AsArray()[^1]!["kind"]);
+        var failed = Run("Breakwater", 1, "--no-build", "--until", 120, "--expect", "barricade.solid=false");
+        Check.That(Truthy(failed["failure"]!["actual"]) && !Truthy(failed["failure"]!["expected"]), failed["failure"]);
+    }
+    {
+        var (end, frames) = Replay("Starfall", 1290, "--expect", "mission.victory=true");
+        var kinds = Events(frames).Select(e => (string)e["kind"]!).ToList();
+        Check.That(kinds.Count(k => k == "wave-cleared") == 2 && kinds.Count(k => k == "boss-arrived") == 1, string.Join(",", kinds));
+        Check.That(kinds.Contains("overdrive") && kinds.Contains("pulse") && kinds.Contains("victory"), string.Join(",", kinds));
+        Check.Equal(19, (int)end["state"]!["mission"]!["kills"]!);
+    }
+    {
+        var (end, frames) = Replay("Crossing", 1920, "--expect", "courier.arrived=true");
+        Check.Equal("jumped vaulted breached crossed arrived", string.Join(" ", Events(frames).Select(e => (string)e["kind"]!)));
+        var runner = State(frames, 450)["courier"]!;
+        Check.That(!(bool)runner["grounded"]! && (double)runner["y"]! > 1 && Math.Abs((double)runner["z"]! - 6) < .1, runner);
+        Check.That((bool)State(frames, 481)["courier"]!["grounded"]!, "landed");
+        Check.That(!(bool)State(frames, 779)["wall"]!["open"]!, "wall open early");
+        Check.Equal(144, (int)State(frames, 780)["wall"]!["movingBlocks"]!);
+        Check.That((double)State(frames, 820)["wall"]!["fragmentY"]! > 3, State(frames, 820)["wall"]);
+        Check.Equal(0, (int)end["state"]!["wall"]!["movingBlocks"]!);
+        Check.That((bool)end["state"]!["wall"]!["crossed"]! && (double)end["state"]!["courier"]!["z"]! == -34, end["state"]);
+    }
+    {
+        var (_, frames) = Replay("Pelagic", 1440);
+        Check.That(Same(State(frames, 0), State(frames, frames.Count - 1)), "Pelagic loop");
+        Check.Equal(2, (int)State(frames, 120)["manta"]!["phase"]!);
+        var expected = string.Join(" ", Enumerable.Range(1, 6).Select(i => $"{240 * i}:wingbeat").Append("1440:returned"));
+        Check.Equal(expected, Timeline(frames));
+    }
+    {
+        var (_, frames) = Replay("Glasshouse", 960);
+        Loops("Glasshouse", frames, 480);
+        Check.Equal("480:approached 960:returned", Timeline(frames));
+    }
+    {
+        var (_, frames) = Replay("Foundry", 720);
+        Loops("Foundry", frames, 360);
+        Check.Equal("360:reversed 720:reversed", Timeline(frames));
+    }
+    {
+        var (_, frames) = Replay("Clerestory", 960);
+        Loops("Clerestory", frames, 480);
+        double[] stops = [.. new[] { 0, 480, 960 }.Select(t => (double)State(frames, t)["exposure"]!["stops"]!)];
+        Check.That(stops.SequenceEqual([.35, -1.65, .35]), string.Join(",", stops));
+        Check.Equal("480:dimmed 960:returned", Timeline(frames));
+    }
+    {
+        var (_, frames) = Replay("Lamplighter", 960);
+        Loops("Lamplighter", frames, 480);
+        var powers = string.Join(" ", Enumerable.Range(0, 5).Select(i => State(frames, 240 * i))
+            .Select(s => $"{(double)s["lamp"]!["power"]!},{(double)s["arch"]!["power"]!}"));
+        Check.Equal("1,1 1,0 0,1 0,0 1,1", powers);
+        Check.That(!Same(State(frames, 0)["lamp"]!["x"], State(frames, 96)["lamp"]!["x"]), "the lamp does not move");
+        Check.That(Same(State(frames, 0)["lamp"], State(frames, 192)["lamp"]), "the lamp does not return");
+    }
+    {
+        var (_, frames) = Replay("Ornithopter", 960);
+        var (first, moving, half, last) = (State(frames, 0), State(frames, 60), State(frames, 480), State(frames, 960));
+        Check.That(Same(first, last) && !Same(first["studio"], half["studio"]), "studio");
+        Check.That(Same(first["crank"], half["crank"]) && !Same(half["crank"], moving["crank"]), "crank");
+        Check.That(Same(first["camera"], half["camera"]) && !Same(half["camera"], moving["camera"]), "camera");
+        Check.Equal(8, Events(frames).Count(e => (string?)e["kind"] == "revolution"));
+    }
+    {
+        var (_, frames) = Replay("Threshold", 960);
+        Check.That(Same(State(frames, 0), State(frames, 960)), "Threshold loop");
+        Check.That((double)State(frames, 0)["camera"]!["z"]! > 0 && 0 > (double)State(frames, 480)["camera"]!["z"]!, "camera path");
+        Check.Equal("219:opened 888:closed 960:returned", Timeline(frames));
+    }
+    {
+        var (_, frames) = Replay("Verdigris", 720);
+        Loops("Verdigris", frames, 360);
+        Check.Equal("360:reversed 720:reversed", Timeline(frames));
+    }
+    {
+        var (_, frames) = Replay("Meridian", 960);
+        // The second walk repeats the camera path under the sunset light.
+        Check.That(Same(State(frames, 0), State(frames, 960)) && (string?)State(frames, 240)["sun"] == "noon", "Meridian loop");
+        var sunset = State(frames, 240).DeepClone();
+        sunset["sun"] = "sunset";
+        Check.That(Same(State(frames, 720), sunset), State(frames, 720));
+        Check.Equal("480:sunset 960:noon", Timeline(frames, "objectId"));
+    }
+    {
+        var (_, frames) = Replay("Gaslight", 1200);
+        // The dark garland moves one step every half second.
+        Check.Equal("0,9,8,0", string.Join(",", new[] { 0, 30, 60, 300 }.Select(t => (int)State(frames, t)["darkGarland"]!)));
+        Check.That((double)State(frames, 0)["camera"]!["z"]! > 0 && 0 > (double)State(frames, 600)["camera"]!["z"]!, "camera path");
+        Check.Equal("600:crane 900:overview", Timeline(frames));
+    }
+    {
+        var (_, frames) = Replay("Undercroft", 720);
+        Check.That(Same(State(frames, 0), State(frames, 720)) && (string?)State(frames, 480)["panel"] == "breached", "Undercroft");
+        Check.Equal("420:breached 540:rebuilt", Timeline(frames));
+    }
+    // The generators for these films previously collapsed whole rows of triangles.
+    foreach (var name in new[] { "Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold",
+        "Verdigris", "Meridian", "Gaslight", "Undercroft" })
+    {
+        var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", name), "--no-build", "--tick", 60],
+            Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
+        Check.That(frame.Code == 0, (name, frame.Error));
+        var report = JsonNode.Parse(frame.Output)!["audit"]!;
+        Check.That(!Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (name, report["issues"]));
+    }
+    Console.WriteLine("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, " +
+        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight and Undercroft.");
+    return Task.CompletedTask;
+});
+
+static bool Truthy(JsonNode? node) => node switch
+{
+    null => false,
+    JsonArray array => array.Count > 0,
+    JsonObject obj => obj.Count > 0,
+    JsonValue value when value.TryGetValue(out bool b) => b,
+    JsonValue value when value.TryGetValue(out string? s) => !string.IsNullOrEmpty(s),
+    JsonValue value when value.TryGetValue(out double d) => d != 0,
+    _ => true,
+};
