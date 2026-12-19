@@ -21,15 +21,24 @@ public partial class GpuHost
     /// <summary>Batches and instances the last frame tested on the GPU. Their opaque draws are indirect.</summary>
     public int OcclusionBatches { get; private set; }
     public long OcclusionInstances { get; private set; }
+    /// <summary>
+    /// Instances the cull kept in the last frame. The desktop host reads the count back when the frame saves an
+    /// image. -1 when it was not read.
+    /// </summary>
+    public long OcclusionKept { get; private set; } = -1;
 
     private const int PyramidLevels = 16;
+    // Measurement knobs, temporary.
+    private static readonly int MinimumInstances = int.TryParse(Environment.GetEnvironmentVariable("MANTIS_OCCLUSION_MIN"), out var m) ? m : 1;
+    private static readonly bool KeepAll = Environment.GetEnvironmentVariable("MANTIS_OCCLUSION_KEEPALL") == "1";
+    private static readonly bool OwnSlot = Environment.GetEnvironmentVariable("MANTIS_OCCLUSION_SLOT") == "1";
     // Bytes of Instance: a 4x4 matrix and a color.
     private const int InstanceBytes = 80;
     // Built-in foliage sways in the vertex program by at most |(.085, .046)| world units.
     private const float FoliageReach = .1f;
 
     private nint _seedPipeline, _seedMultisamplePipeline, _reducePipeline, _cullPipeline;
-    private nint _pyramid, _visibleInstances, _drawArguments, _argumentUpload;
+    private nint _pyramid, _visibleInstances, _drawArguments, _argumentUpload, _argumentDownload;
     private int _pyramidFloats, _visibleCapacity, _argumentCapacity;
     // Scene batch index to the batch's indirect draw and first visible slot, for this frame's opaque pass.
     private (int Draw, int First)[] _occluded = [];
@@ -94,6 +103,7 @@ public partial class GpuHost
     private unsafe void CullOcclusion(nint commands, Scene scene)
     {
         _occlusionReady = false;
+        OcclusionKept = -1;
         OcclusionBatches = 0;
         OcclusionInstances = 0;
         if (!OcclusionCulling || !_worldDepthReady || _debug != DebugView.None || !scene.Lighting.HasValue) return;
@@ -104,10 +114,18 @@ public partial class GpuHost
         {
             _occluded[i] = (-1, 0);
             if (!Occludable(batches[i], out _) || !_buffers.ContainsKey(batches[i].Instances)) continue;
+            if (batches[i].Instances.Length < MinimumInstances) continue;
             _occluded[i] = (draws++, instances);
             instances += batches[i].Instances.Length;
         }
         if (draws == 0) return;
+        if (Environment.GetEnvironmentVariable("MANTIS_OCCLUSION_DEBUG") == "1")
+        {
+            var sizes = new List<int>();
+            for (int i = 0; i < batches.Count; i++) if (_occluded[i].Draw >= 0) sizes.Add(batches[i].Instances.Length);
+            sizes.Sort();
+            Console.Error.WriteLine($"OCCDEBUG batches {draws} instances {instances} sizes<=1 {sizes.Count(x => x <= 1)} <=8 {sizes.Count(x => x <= 8)} <=64 {sizes.Count(x => x <= 64)} max {sizes[^1]} trisInSmall {Enumerable.Range(0, batches.Count).Where(i => _occluded[i].Draw >= 0 && batches[i].Instances.Length <= 8).Sum(i => (long)batches[i].Mesh.Indices.Length / 3 * batches[i].Instances.Length)} trisAll {Enumerable.Range(0, batches.Count).Where(i => _occluded[i].Draw >= 0).Sum(i => (long)batches[i].Mesh.Indices.Length / 3 * batches[i].Instances.Length)}");
+        }
 
         // Pyramid levels, from half the camera depth down to one texel.
         Span<PyramidLevel> levels = stackalloc PyramidLevel[PyramidLevels];
@@ -150,7 +168,9 @@ public partial class GpuHost
         if (_reducePipeline == 0) _reducePipeline = ComputeProgram("hiz-reduce.comp", null, 0, 1, 0, 1);
         if (_cullPipeline == 0) _cullPipeline = ComputeProgram("occlusion-cull.comp", null, 2, 2, 0, 1);
 
+        if (OwnSlot && _gpuTiming) SetGPUTimingSlot(commands, (int)FrameStage.Occlusion);
         var pass = Require(BeginGPUComputePass(commands));
+        if (OwnSlot && _gpuTiming) SetGPUTimingSlot(commands, (int)FrameStage.Opaque);
         try
         {
             ReadOnlySpan<nint> pyramid = [_pyramid];
@@ -170,7 +190,7 @@ public partial class GpuHost
             var uniforms = new CullUniforms
             {
                 ViewProjection = scene.ViewProjection,
-                Screen = new Vector4(Width, Height, levelCount, 0),
+                Screen = new Vector4(Width, Height, levelCount, KeepAll ? 1 : 0),
                 Levels = (uint)levelCount
             };
             for (int i = 0; i < levelCount; i++)
@@ -240,6 +260,8 @@ public partial class GpuHost
         {
             if (_drawArguments != 0) ReleaseGPUBuffer(_device, _drawArguments);
             if (_argumentUpload != 0) ReleaseGPUTransferBuffer(_device, _argumentUpload);
+            if (_argumentDownload != 0) ReleaseGPUTransferBuffer(_device, _argumentDownload);
+            _argumentDownload = 0;
             int capacity = Math.Max(draws, _argumentCapacity * 3 / 2);
             _drawArguments = Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo
             {
@@ -260,6 +282,27 @@ public partial class GpuHost
         return true;
     }
 
+    // Queue a copy of this frame's indirect draws, to count the kept instances after the frame finishes.
+    private bool DownloadOcclusion(nint commands)
+    {
+        if (OcclusionBatches == 0 || OperatingSystem.IsBrowser()) return false;
+        if (_argumentDownload == 0) _argumentDownload = Transfer(20 * _argumentCapacity, GPUTransferBufferUsage.Download);
+        var pass = Require(BeginGPUCopyPass(commands));
+        DownloadFromGPUBuffer(pass, new GPUBufferRegion { Buffer = _drawArguments, Size = (uint)(20 * OcclusionBatches) },
+            new GPUTransferBufferLocation { TransferBuffer = _argumentDownload });
+        EndGPUCopyPass(pass);
+        return true;
+    }
+
+    private unsafe void ReadOcclusion()
+    {
+        var arguments = (uint*)Require(MapGPUTransferBuffer(_device, _argumentDownload, false));
+        long kept = 0;
+        for (int i = 0; i < OcclusionBatches; i++) kept += arguments[5 * i + 1];
+        UnmapGPUTransferBuffer(_device, _argumentDownload);
+        OcclusionKept = kept;
+    }
+
     private void ReleaseOcclusion()
     {
         foreach (var pipeline in new[] { _seedPipeline, _seedMultisamplePipeline, _reducePipeline, _cullPipeline })
@@ -269,7 +312,8 @@ public partial class GpuHost
         if (_visibleInstances != 0) ReleaseGPUBuffer(_device, _visibleInstances);
         if (_drawArguments != 0) ReleaseGPUBuffer(_device, _drawArguments);
         if (_argumentUpload != 0) ReleaseGPUTransferBuffer(_device, _argumentUpload);
-        _pyramid = _visibleInstances = _drawArguments = _argumentUpload = 0;
+        if (_argumentDownload != 0) ReleaseGPUTransferBuffer(_device, _argumentDownload);
+        _pyramid = _visibleInstances = _drawArguments = _argumentUpload = _argumentDownload = 0;
         _pyramidFloats = _visibleCapacity = _argumentCapacity = 0;
         _occlusionReady = false;
     }

@@ -208,7 +208,7 @@ public partial class GpuHost : IDisposable
             _gpuTiming = EnableGPUTimings(_device, true);
         }
         nint commands = Require(AcquireGPUCommandBuffer(_device));
-        bool motionCapture = false;
+        bool motionCapture = false, occlusionCount = false;
         try
         {
             long before = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
@@ -317,6 +317,7 @@ public partial class GpuHost : IDisposable
                 EndGPUCopyPass(pass);
             }
             motionCapture = DownloadMotion(commands);
+            occlusionCount = download && DownloadOcclusion(commands);
             if (_window != null)
             {
                 Present(commands);
@@ -354,6 +355,7 @@ public partial class GpuHost : IDisposable
         if (download && !DebugMotion)
             SaveImage(pngPath);
         if (motionCapture) ReadMotion();
+        if (occlusionCount) ReadOcclusion();
         if (download && DebugMotion) SaveMotion(pngPath);
     }
 

@@ -159,7 +159,7 @@ Each vertex function is compiled offline with the surface. `prepare` writes seve
 
 ### Culling and picking
 
-The CPU never runs the vertex function. Picking, `mantis check`, the geometry audit and any culling the game does see the undeformed mesh. If the game culls instances or cells by bounds, pad the bounds by the largest displacement the function can produce, as [First Light](../samples/FirstLight) pads swaying cells.
+The CPU never runs the vertex function. Picking, `mantis check`, the geometry audit and any culling the game does see the undeformed mesh. If the game culls instances or cells by bounds, pad the bounds by the largest displacement the function can produce, as [First Light](../samples/FirstLight) pads swaying cells. Set `VertexReach` on the batch to that displacement in world units so the hosts can [occlusion cull](occlusion-culling.md) its instances. Without it they draw every instance of the batch.
 
 ## Override per instance
 

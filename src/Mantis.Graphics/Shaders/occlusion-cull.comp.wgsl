@@ -32,6 +32,9 @@ struct Cull {
 @group(1) @binding(0) var<uniform> cull: Cull;
 
 fn shows(m: mat4x4<f32>) -> bool {
+    if (cull.screen.w > .5) {
+        return true;
+    }
     let center = (cull.bounds_min.xyz + cull.bounds_max.xyz) * .5;
     let half = (cull.bounds_max.xyz - cull.bounds_min.xyz) * .5;
     let middle = (m * vec4<f32>(center, 1.)).xyz;

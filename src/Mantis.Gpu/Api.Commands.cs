@@ -221,6 +221,20 @@ public static unsafe partial class Api
         transfer.Pending.Add(new Readback(buffer, destination.Offset, rowBytes, aligned, rows));
     }
 
+    /// <summary>Copy part of a buffer into a download transfer buffer, readable once the commands finish. Desktop only.</summary>
+    public static void DownloadFromGPUBuffer(nint copyPass, in GPUBufferRegion source, in GPUTransferBufferLocation destination)
+    {
+        var commands = Get<CopyPass>(copyPass).Commands;
+        var transfer = Get<TransferBuffer>(destination.TransferBuffer);
+        uint size = (source.Size + 3) & ~3u;
+        var descriptor = N.BufferDescriptor.Init;
+        descriptor.Size = size;
+        descriptor.Usage = N.BufferUsage.CopyDst | N.BufferUsage.MapRead;
+        nint buffer = W.DeviceCreateBuffer(commands.Device.Handle, &descriptor);
+        W.CommandEncoderCopyBufferToBuffer(commands.Encoder, Get<Buffer>(source.Buffer).Handle, source.Offset, buffer, 0, size);
+        transfer.Pending.Add(new Readback(buffer, destination.Offset, source.Size, size, 1));
+    }
+
     public static void PushGPUVertexUniformData(nint commandBuffer, uint slotIndex, ReadOnlySpan<byte> data, uint length) =>
         PushUniforms(Get<CommandBuffer>(commandBuffer), false, slotIndex, data[..(int)length]);
 

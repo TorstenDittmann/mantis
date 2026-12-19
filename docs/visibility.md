@@ -77,3 +77,7 @@ Run `dotnet test tests/Mantis.Tests -c Release --filter FullyQualifiedName~Visib
 | Across the street | 2 → 3 | 2 → 3 | 1 → 0 | 3 → 3 |
 
 The test compares shadow meshes and instance arrays against the full-detail frustum reference, then evicts the room, returns and restores the closed wall. These are CPU draw-list checks. Measure frame time on target hardware separately.
+
+## Occlusion on the GPU
+
+After block culling, both hosts test every instance of the main camera's opaque batches against the camera depth prepass on the GPU and draw only the ones that may show. See [GPU occlusion culling](occlusion-culling.md).
