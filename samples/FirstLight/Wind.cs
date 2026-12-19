@@ -30,6 +30,7 @@ partial class Film
         for (int i = 0; i < parcels.Length; i += Thin) kept.Add(parcels[i]);
         parcels = kept.ToArray();
         spray = new(new Instance[parcels.Length]);
+        sprayFar = new(new Instance[parcels.Length / 2]);
         sprayed = new Instance[parcels.Length];
         if (flockRest != null)
         {
@@ -151,18 +152,22 @@ partial class Film
         h = (h ^ (h >> 16)) * 0x7feb352du; h = (h ^ (h >> 15)) * 0x846ca68bu; h ^= h >> 16;
         return h * 2.3283064e-10f;
     }
-    static float Value(Vector3 p, int c)
+    // All three channels at once: they share the lattice cell and the fade.
+    static Vector3 Value3(Vector3 p)
     {
         int x = (int)Floor(p.X), y = (int)Floor(p.Y), z = (int)Floor(p.Z);
         var f = p - V(x, y, z); f = f * f * (V(3, 3, 3) - 2 * f);
-        float Row(int j, int k) => float.Lerp(Hash(x, y + j, z + k, c), Hash(x + 1, y + j, z + k, c), f.X);
-        return float.Lerp(float.Lerp(Row(0, 0), Row(1, 0), f.Y), float.Lerp(Row(0, 1), Row(1, 1), f.Y), f.Z);
+        Vector3 Corner(int i, int j, int k) => V(Hash(x + i, y + j, z + k, 0), Hash(x + i, y + j, z + k, 1), Hash(x + i, y + j, z + k, 2));
+        var a = Vector3.Lerp(Corner(0, 0, 0), Corner(1, 0, 0), f.X);
+        var b = Vector3.Lerp(Corner(0, 1, 0), Corner(1, 1, 0), f.X);
+        var c = Vector3.Lerp(Corner(0, 0, 1), Corner(1, 0, 1), f.X);
+        var d = Vector3.Lerp(Corner(0, 1, 1), Corner(1, 1, 1), f.X);
+        return Vector3.Lerp(Vector3.Lerp(a, b, f.Y), Vector3.Lerp(c, d, f.Y), f.Z);
     }
     static Vector3 Eddy(Vector3 p)
     {
         p *= 8;
-        Vector3 Octave(Vector3 q) => V(Value(q, 0), Value(q, 1), Value(q, 2));
-        var sum = .51f * Octave(p) + .278f * Octave(p * 2) + .142f * Octave(p * 4);
+        var sum = .51f * Value3(p) + .278f * Value3(p * 2) + .142f * Value3(p * 4);
         return (sum / .93f - V(.5f, .5f, .5f)) * 1.47f;
     }
 
@@ -171,9 +176,18 @@ partial class Film
     void Spray(float clock, Vector3 eyePosition, Vector3 forward)
     {
         float t = clock * .435f;
-        // Parcels are independent, so evaluate them on every core and hand the results over in order.
-        Parallel.For(0, parcels.Length, j =>
+        // From afar every other parcel, drawn more opaque, carries the same sheet.
+        int step = Vector3.Distance(eyePosition, Falls) > FarFalls ? 2 : 1;
+        var target = step == 1 ? spray! : sprayFar!;
+        if (eddyBirth == null)
         {
+            eddyBirth = new float[parcels.Length]; Array.Fill(eddyBirth, float.NaN);
+            eddySurge = new Vector3[parcels.Length]; eddyCurl = new Vector3[parcels.Length];
+        }
+        // Parcels are independent, so evaluate them on every core and hand the results over in order.
+        Parallel.For(0, parcels.Length / step, k =>
+        {
+            int j = k * step;
             var s = parcels[j].Model;
             var inlet = parcels[j].Color;
             float life = Max(.01f, s.M14);
@@ -182,8 +196,16 @@ partial class Film
             var v = V(s.M21, s.M22, s.M23);
             float size = s.M31, mode = s.M33;
             var field = V(.042f * inlet.X, .156f * (birth - inlet.W), .039f * inlet.Z);
-            var surge = Eddy(field);
-            var curl = Eddy(field * 3.67f + .074f * surge);
+            // The eddies depend only on where and when the parcel set out, so each one is
+            // evaluated once per flight rather than every frame.
+            if (!(Abs(birth - eddyBirth[j]) < 1e-3f))
+            {
+                eddySurge![j] = Eddy(field);
+                eddyCurl![j] = Eddy(field * 3.67f + .074f * eddySurge[j]);
+                eddyBirth[j] = birth;
+            }
+            var surge = eddySurge![j];
+            var curl = eddyCurl![j];
             float inletWave = Sin(3.36f * (birth - inlet.W) - .43f * inlet.X);
             float pulse = S(-.32f, .35f, surge.Z + .46f * curl.X + .145f * inletWave);
             var impulse = (2.69f * surge + 1.05f * curl) * V(.91f, .55f, 1.19f);
@@ -215,8 +237,14 @@ partial class Film
                 minor.X * 2 * r, minor.Y * 2 * r, minor.Z * 2 * r, 0,
                 major.X * 2 * length, major.Y * 2 * length, major.Z * 2 * length, 0,
                 forward.X, forward.Y, forward.Z, 0, p.X, p.Y, p.Z, 1);
-            sprayed[j] = new(model, new(Max(0, charge) * .62f, aeration, Max(0, glow) * .5f, 0));
+            sprayed[k] = new(model, new(Max(0, charge) * .62f * step, aeration, Max(0, glow) * .5f, 0));
         });
-        for (int j = 0; j < sprayed.Length; j++) spray![j] = sprayed[j];
+        for (int k = 0; k < target.Count; k++) target[k] = sprayed[k];
+        sprayNow = target;
     }
+    static readonly Vector3 Falls = V(4, -20, -36);
+    const float FarFalls = 34;
+    DynamicInstances? sprayFar, sprayNow;
+    float[]? eddyBirth;
+    Vector3[]? eddySurge, eddyCurl;
 }
