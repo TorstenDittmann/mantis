@@ -63,6 +63,7 @@ Compare the following fields in the native last frame and the browser’s `windo
 | `drawCalls`, `triangles` | Indexed triangle triples multiplied by instance count per submission, including repeated shadow draws. A full-screen post triangle adds one of each. Clears, resolves and blits do not count. These totals include geometry that fails depth tests. |
 | `culledInstances` | Instances that [block culling](visibility.md#instance-blocks-per-pass) left out, summed over every pass and cascade. Zero with `MANTIS_CULL_INSTANCES=0`. |
 | `uploadedBytes`, `geometryBytes` | This draw’s atlas and geometry payload, and currently owned geometry buffer capacity. Excludes uniforms and internal driver copies. |
+| `skinnedParts`, `skinnedVertices`, `skinsCulled`, `skinBytes` | [GPU skins](animation.md#skin-on-the-gpu) deformed this frame and their vertices, changed skins that no pass could see and were left for later, and the resident deformed vertex buffers, including the previous frame's copy for motion vectors. Bind vertices and weights count in `geometryBytes`. |
 | `textures.environmentBytes` | The live [environment atlas](environment-lighting.md) in RGBA16F bytes. Zero when no map is bound. |
 | `textures.atlasBytes` | The live RGBA8 scene atlas. |
 | `textures.materialBytes` | [Independent material textures](surface-maps.md), including resident mip levels. Color and data bindings use separate storage. |
@@ -92,7 +93,7 @@ The browser runs the desktop's C# renderer, so a report has the same fields as t
 ## Regressions
 
 - [Five-stage fixture](../tests/framegraph-smoke.cs) checks submitted work and attachment sizes on both backends, including instanced draws, a post triangle and pass removal.
-- [Native MCP](../tests/commands-smoke.py) checks the three presets, verifies the PNG receipt and compares a profiled run to a capture of the archived tick.
+- [Native MCP](../tests/commands-smoke.cs) checks the three presets, verifies the PNG receipt and compares a profiled run to a capture of the archived tick.
 - [Browser commands](../tests/command-web-smoke.py) verifies actual samples, pass reports and the same snapshot at tick 69 on each preset.
 
 See [testing](testing.md) for the host commands.

@@ -47,7 +47,7 @@ For high subpixel counts, choose a lower level of detail or simplify a flat patc
 The [Signal Box fixture](../tests/audit-game.cs) deliberately subdivides a flat enamel tile into 32,768 triangles. Replacing the grid with two triangles preserves its 160 × 128 pixel area. The [regression](../tests/audit-smoke.cs) verifies all 121 simulation snapshots, reads geometry measurements from both renderers and compares pixels before and after within each renderer.
 
 ```sh
-python3 -B tests/audit-agent-smoke.py
+dotnet run tests/audit-agent-smoke.cs
 dotnet run tests/audit-smoke.cs
 dotnet run tests/audit-smoke.cs -- --native --web --out artifacts/signal-box
 ```

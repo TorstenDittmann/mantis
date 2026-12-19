@@ -82,6 +82,38 @@ internal static unsafe partial class Gpu
         else Wgpu.CommandEncoderRelease(commandEncoder);
     }
     public static nint CreateInstance(InstanceDescriptor* descriptor) => Wgpu.CreateInstance(descriptor);
+    public static nint CommandEncoderBeginComputePass(nint commandEncoder, ComputePassDescriptor* descriptor) => IsBrowser ? (nint)Browser.CommandEncoderBeginComputePass((nint)commandEncoder, (nint)descriptor) : Wgpu.CommandEncoderBeginComputePass(commandEncoder, descriptor);
+    public static void ComputePassEncoderDispatchWorkgroups(nint computePassEncoder, uint x, uint y, uint z)
+    {
+        if (IsBrowser) Browser.ComputePassEncoderDispatchWorkgroups((nint)computePassEncoder, (int)x, (int)y, (int)z);
+        else Wgpu.ComputePassEncoderDispatchWorkgroups(computePassEncoder, x, y, z);
+    }
+    public static void ComputePassEncoderEnd(nint computePassEncoder)
+    {
+        if (IsBrowser) Browser.ComputePassEncoderEnd((nint)computePassEncoder);
+        else Wgpu.ComputePassEncoderEnd(computePassEncoder);
+    }
+    public static void ComputePassEncoderRelease(nint computePassEncoder)
+    {
+        if (IsBrowser) Browser.Release((nint)computePassEncoder);
+        else Wgpu.ComputePassEncoderRelease(computePassEncoder);
+    }
+    public static void ComputePassEncoderSetBindGroup(nint computePassEncoder, uint groupIndex, nint group)
+    {
+        if (IsBrowser) Browser.ComputePassEncoderSetBindGroup((nint)computePassEncoder, (int)groupIndex, (nint)group);
+        else Wgpu.ComputePassEncoderSetBindGroup(computePassEncoder, groupIndex, group, 0, null);
+    }
+    public static void ComputePassEncoderSetPipeline(nint computePassEncoder, nint pipeline)
+    {
+        if (IsBrowser) Browser.ComputePassEncoderSetPipeline((nint)computePassEncoder, (nint)pipeline);
+        else Wgpu.ComputePassEncoderSetPipeline(computePassEncoder, pipeline);
+    }
+    public static void ComputePipelineRelease(nint computePipeline)
+    {
+        if (IsBrowser) Browser.Release((nint)computePipeline);
+        else Wgpu.ComputePipelineRelease(computePipeline);
+    }
+    public static nint DeviceCreateComputePipeline(nint device, ComputePipelineDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreateComputePipeline((nint)device, (nint)descriptor) : Wgpu.DeviceCreateComputePipeline(device, descriptor);
     public static nint DeviceCreateBindGroup(nint device, BindGroupDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreateBindGroup((nint)device, (nint)descriptor) : Wgpu.DeviceCreateBindGroup(device, descriptor);
     public static nint DeviceCreateBindGroupLayout(nint device, BindGroupLayoutDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreateBindGroupLayout((nint)device, (nint)descriptor) : Wgpu.DeviceCreateBindGroupLayout(device, descriptor);
     public static nint DeviceCreateBuffer(nint device, BufferDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreateBuffer((nint)device, (nint)descriptor) : Wgpu.DeviceCreateBuffer(device, descriptor);
@@ -276,6 +308,18 @@ internal static unsafe partial class Browser
     public static partial nint CommandEncoderFinish(nint commandEncoder, nint descriptor);
     [JSImport("commandEncoderRelease", Module)]
     public static partial void CommandEncoderRelease(nint commandEncoder);
+    [JSImport("commandEncoderBeginComputePass", Module)]
+    public static partial nint CommandEncoderBeginComputePass(nint commandEncoder, nint descriptor);
+    [JSImport("computePassEncoderDispatchWorkgroups", Module)]
+    public static partial void ComputePassEncoderDispatchWorkgroups(nint computePassEncoder, int x, int y, int z);
+    [JSImport("computePassEncoderEnd", Module)]
+    public static partial void ComputePassEncoderEnd(nint computePassEncoder);
+    [JSImport("computePassEncoderSetBindGroup", Module)]
+    public static partial void ComputePassEncoderSetBindGroup(nint computePassEncoder, int groupIndex, nint group);
+    [JSImport("computePassEncoderSetPipeline", Module)]
+    public static partial void ComputePassEncoderSetPipeline(nint computePassEncoder, nint pipeline);
+    [JSImport("deviceCreateComputePipeline", Module)]
+    public static partial nint DeviceCreateComputePipeline(nint device, nint descriptor);
     [JSImport("deviceCreateBindGroup", Module)]
     public static partial nint DeviceCreateBindGroup(nint device, nint descriptor);
     [JSImport("deviceCreateBindGroupLayout", Module)]
