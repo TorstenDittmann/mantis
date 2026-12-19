@@ -23,13 +23,14 @@ def pixels(image, tick):
 
 
 if __name__ == '__main__':
-    # Soft mist and light shafts read the camera depth of every opaque surface.
-    stages = ['shadow', 'depth', 'opaque', 'transparent', 'postProcess', 'hud']
+    # Soft mist and light shafts read the camera depth of every opaque surface. They read it after
+    # the opaque pass, which provides it, so the plan has no depth prepass.
+    stages = ['shadow', 'opaque', 'transparent', 'postProcess', 'hud']
     info, _, first, middle = exercise('Glasshouse', 960, stages)
     nodes = info['renderGraph']['3d']
-    assert {'opaqueColor', 'worldDepth', 'sceneDepth'} <= set(nodes[3]['reads']), nodes
-    assert 'transparentColor' in nodes[4]['reads'] and 'gradedColor' in nodes[5]['reads'], nodes
+    assert {'opaqueColor', 'worldDepth', 'sceneDepth'} <= set(nodes[2]['reads']), nodes
+    assert 'transparentColor' in nodes[3]['reads'] and 'gradedColor' in nodes[4]['reads'], nodes
     start, approach = pixels(first.image, 0), pixels(middle.image, 480)
     changed = sum(ImageChops.difference(start, approach).convert('L').histogram()[20:])
     assert changed > start.width * start.height // 8, f'Only {changed} scene pixels changed'
-    print('Passed Glasshouse CPU replay, six render stages, browser frames, HUD and autoplay.')
+    print('Passed Glasshouse CPU replay, five render stages, browser frames, HUD and autoplay.')
