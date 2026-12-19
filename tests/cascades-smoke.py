@@ -179,15 +179,19 @@ def check_cache(name, n, frame, result):
     assert not result['depth'], (name, n, result)
     moving = 12 * (1 + (step == 5))
     static = 12 * (4 + (step >= 6))
+    # Instance block culling leaves out casters outside a cascade, so a cascade draws at most these.
     for c in result['cascades']:
         if not cached or step == 0:
-            # Without the cache, or before any caster arrived twice, every caster draws every frame.
-            assert c == dict(drawCalls=2 + (step >= 5), triangles=12 * (5 + (step >= 5)),
-                             redrawn=False, cachedTriangles=0), (name, n, result['cascades'])
+            # Without the cache, or before any caster arrived twice, every caster in range draws every frame.
+            assert c['drawCalls'] <= 2 + (step >= 5) and c['triangles'] <= 12 * (5 + (step >= 5)) and \
+                (c['redrawn'], c['cachedTriangles']) == (False, 0), (name, n, result['cascades'])
         elif c['redrawn']:
-            assert (c['triangles'], c['cachedTriangles']) == (moving + static, 0), (name, n, result['cascades'])
+            assert c['triangles'] <= moving + static and c['cachedTriangles'] == 0, (name, n, result['cascades'])
         else:
-            assert (c['triangles'], c['cachedTriangles']) == (moving, static), (name, n, result['cascades'])
+            assert c['triangles'] <= moving and 0 < c['cachedTriangles'] <= static, (name, n, result['cascades'])
+    # The widest cascade covers the whole scene.
+    last = result['cascades'][-1]
+    assert last['triangles'] + last['cachedTriangles'] == moving + static, (name, n, result['cascades'])
     bytes = 4 * 1024 * 1024 * 4 * (2 if cached and step else 1) + 8 * WIDTH * HEIGHT
     assert result['bytes'] == bytes, (name, n, result['bytes'], bytes)
     return sum(c['redrawn'] << i for i, c in enumerate(result['cascades']))

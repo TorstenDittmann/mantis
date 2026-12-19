@@ -31,6 +31,14 @@ VisibilityDecision signDraw = sign.AppendVisible(scene, camera.Eye, walls);
 - The distance is measured to the nearest point on the combined world bounds. At or beyond the switch distance the camera uses the simpler mesh. One nearby instance keeps the whole group detailed. Group instances by neighborhood to avoid oversized bounds.
 - Shadows always use the full mesh when the light frustum intersects the group. A nearby object can use one shared batch for both passes. A distant object can have separate camera and shadow batches. Explicit pass masks and noncasting surfaces still apply.
 
+## Instance blocks per pass
+
+Both hosts split every batch into blocks of `InstanceBlocks.Size` (64) consecutive instances and test each block against the projection of every pass they draw: the camera, the camera depth prepass, each [sun cascade](sun-shadows.md) and each [local shadow face](local-lights.md). A pass draws only the blocks inside its own volume. Neighbouring visible blocks share one draw call through the first instance offset, so the instance buffer is never rewritten or uploaded again. A batch that the game marks `Shadow` therefore costs a near cascade nothing when it lies outside that cascade.
+
+The renderer clips the same geometry anyway, so the image is unchanged. Bounds come from the mesh's vertex bounds and each instance matrix, plus the wind sway of `Surface.Foliage`. They are computed once per instance array and refreshed when the dynamic revision, the vertex array or its revision changes. Sky and HUD batches are never culled. Keep spatially close instances next to each other in an array: a block is as large as the space its 64 instances span.
+
+`CulledInstances` on the desktop host and `culledInstances` in a profile sum the instances left out over all passes of the last draw. Set `CullInstances = false`, or `MANTIS_CULL_INSTANCES=0` in the environment, to compare against drawing every instance. The CPU helpers above still decide which batches reach the scene. Block culling only refines what each pass draws.
+
 ## Transparent camera draws
 
 Select `RenderPass.Transparent` explicitly for a transparent camera batch. The default `RenderPass.Both` still means `Color | Shadow`. Use `RenderPass.Transparent | RenderPass.Shadow` to request an independent shadow draw for a casting surface. Both culling helpers reject `Transparent` combined with `Color` or `Overlay` at construction.
