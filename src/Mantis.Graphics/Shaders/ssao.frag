@@ -23,6 +23,9 @@ layout(set = 3, binding = 0, std140) uniform Occlusion {
 layout(location = 0) out vec4 pixel;
 
 const float pi = 3.141592653589793;
+// The sky pins its depth to w, the far plane. Rasterizers may land that one or two ulps below 1:
+// lavapipe from Mesa 26 divides as z * (1 / w). Anything this deep is sky.
+const float SKY_DEPTH = .9999998;
 // A hemisphere around +Z. Short offsets come first, so eight samples still cover the range.
 const vec3 kernel[16] = vec3[16](
     vec3(0.0237, 0.0000, 0.1008),
@@ -81,7 +84,7 @@ vec3 reconstructNormal(ivec2 p, vec3 center, vec3 eye) {
 
 float trace(ivec2 p) {
     float depth = depthAt(p);
-    if (depth >= 1.) return 1.;
+    if (depth >= SKY_DEPTH) return 1.;
     vec3 eye = occlusionData[1].xyz;
     vec3 center = positionAt(p, depth);
     vec3 n = reconstructNormal(p, center, eye);
@@ -108,7 +111,7 @@ float trace(ivec2 p) {
         if (any(greaterThan(abs(ndc.xy), vec2(1.)))) continue;
         ivec2 q = ivec2(floor(toUV(ndc.xy) * vec2(size())));
         float d = depthAt(q);
-        if (d >= 1.) continue;
+        if (d >= SKY_DEPTH) continue;
         vec3 surface = positionAt(q, d);
         // The stored surface hides the sample from the eye. Distant occluders fade out.
         float hidden = distance(eye, s) - distance(eye, surface);
@@ -123,7 +126,7 @@ float trace(ivec2 p) {
 
 float blur(ivec2 p) {
     float depth = depthAt(p);
-    if (depth >= 1.) return 1.;
+    if (depth >= SKY_DEPTH) return 1.;
     vec3 eye = occlusionData[1].xyz;
     float reference = distance(eye, positionAt(p, depth));
     float sum = 0., weight = 0.;
@@ -131,7 +134,7 @@ float blur(ivec2 p) {
         for (int x = -2; x < 2; x++) {
             ivec2 q = clamp(p + ivec2(x, y), ivec2(0), size() - 1);
             float d = depthAt(q);
-            if (d >= 1.) continue;
+            if (d >= SKY_DEPTH) continue;
             float range = distance(eye, positionAt(q, d));
             if (abs(range - reference) > .05 * reference + .02) continue;
             sum += texelFetch(rawOcclusion, q, 0).r;

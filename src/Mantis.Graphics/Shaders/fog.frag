@@ -62,6 +62,9 @@ layout(location=0) out vec4 pixel;
 #define CLOUD_LAYER fogData[6]
 #define CLOUD_MOTION fogData[7]
 const float pi = 3.141592653589793;
+// The sky pins its depth to w, the far plane. Rasterizers may land that one or two ulps below 1:
+// lavapipe from Mesa 26 divides as z * (1 / w). Anything this deep is sky.
+const float SKY_DEPTH = .9999998;
 
 float hash21(vec2 p) {
     vec3 a = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973));
@@ -259,7 +262,7 @@ void main() {
     ndc.y = -ndc.y;
 #endif
     float d = texelFetch(sceneDepth, texel, 0).r;
-    bool sky = d >= 1.;
+    bool sky = d >= SKY_DEPTH;
     vec4 hit = fogMatrices[0] * vec4(ndc, d, 1.);
     vec3 eye = EYE.xyz, l = normalize(SUN.xyz);
     vec3 path = hit.xyz / hit.w - eye;
