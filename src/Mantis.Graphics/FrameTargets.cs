@@ -143,6 +143,8 @@ public partial class GpuHost
         if (_mappedPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _mappedPipeline);
         if (_mappedAlphaPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _mappedAlphaPipeline);
         _mappedPipeline = _mappedAlphaPipeline = 0;
+        ReleaseCulled(_mappedCulled);
+        ReleaseCulled(_mappedAlphaCulled);
         ReleaseSurfaces();
         ReleaseAtmosphere();
         ReleasePrepass();
@@ -155,6 +157,7 @@ public partial class GpuHost
         if (_shadowPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _shadowPipeline);
         if (_cutoutPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _cutoutPipeline);
         _cutoutPipeline = 0;
+        ReleaseCulled(_cutoutCulled);
         ReleaseTarget(_localAtlas);
         _localAtlas = 0;
         ReleaseLightData();
