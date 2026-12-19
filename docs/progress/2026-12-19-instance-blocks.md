@@ -15,6 +15,6 @@ First Light on the First Light branch (PR 59, c44bd8e, before the static cache m
 
 The depth prepass falls with the colour pass. The far cascade is unchanged because First Light already hands the engine only casters near the view. Handing it every caster within its 66 m shadow range instead adds 0.2M (tick 0) and 0.95M (tick 1500) to the far cascade and nothing to the nearer ones, and keeps the caster set stable while the camera turns. Software Vulkan frame times are dominated by fragment work and say nothing about hardware.
 
-Verified: `InstanceBlocksTests`, the Release suite, and `cascades-smoke.cs`, `local-lights-smoke.cs`, `framegraph-smoke.cs`, `geometry-smoke.cs` and `audit-smoke.py` on desktop and browser.
+Verified: `InstanceBlocksTests`, the Release suite, and `cascades-smoke.cs`, `local-lights-smoke.cs`, `framegraph-smoke.cs`, `geometry-smoke.cs` and `audit-smoke.cs` on desktop and browser.
 
 Open: the TAA motion pass still draws every instance. Hardware frame rates need a run on a GPU. GPU culling with indirect draws remains `GFX-08`.

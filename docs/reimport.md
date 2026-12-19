@@ -79,8 +79,8 @@ Missing names throw `KeyNotFoundException`. Duplicate names that make a binding 
 ```sh
 dotnet build -c Release
 python3 -B tests/reimport-smoke.py
-python3 -B tests/blender-reimport-smoke.py
-python3 -B tests/blender-reimport-smoke.py --native --web --out artifacts/semaphore
+dotnet run tests/blender-reimport-smoke.cs
+dotnet run tests/blender-reimport-smoke.cs -- --native --web --out artifacts/semaphore
 ```
 
 The first Python test needs only the standard library. The next generates [original Blender files](../tests/semaphore-blender.py), exports them twice, edits the base and paddle, then blocks incompatible renames and removals. The [game probe](../tests/reimport-game.cs) checks that only the foot receives new paint and that the lamp follows the animated paddle at every replay tick. The optional final command also checks three captured poses using the [visual test dependencies](testing.md).

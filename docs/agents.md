@@ -71,7 +71,7 @@ MCP does not watch files. When a person is playing with `mantis play --watch`, a
 
 For [prepared static meshes](mesh-details.md), read `meshesBaked` to see which IDs triggered conversion. In the next `check`, compare each mesh's `Levels` and `CollisionTriangles` with the expected budgets. Protected edges can limit reductions. Use `audit` at the same tick and camera to confirm the actual camera triangle count. Verify a gameplay ray on either side of each detail switch.
 
-For a failed project build, read the compiler code, file and position from `content[0].text` on the error result. Use the last successful run ID with `inspect` while repairing the source. Call `run` again without `noBuild` and use `compare` to locate the first changed tick. See the [edit and retry test](../tests/agent-iteration-smoke.py) for a complete stdio exchange.
+For a failed project build, read the compiler code, file and position from `content[0].text` on the error result. Use the last successful run ID with `inspect` while repairing the source. Call `run` again without `noBuild` and use `compare` to locate the first changed tick. See the [edit and retry test](../tests/agent-iteration-smoke.cs) for a complete stdio exchange.
 
 ### Cancel a project build
 

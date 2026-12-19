@@ -32,7 +32,7 @@ Web export took 65.4 seconds and produced 5,153,967 bytes in 28 files. The agent
 
 ## Automated checks
 
-- Linux passed 639 Release tests with Pillow. The [agent test](../tests/agent-iteration-smoke.py) deliberately failed with CS0103 at Game.cs(32,37) and preserved the original recording byte for byte. It matched tick 15 in Chromium 156 with SwiftShader, then took control offline.
+- Linux passed 639 Release tests with Pillow. The [agent test](../tests/agent-iteration-smoke.cs) deliberately failed with CS0103 at Game.cs(32,37) and preserved the original recording byte for byte. It matched tick 15 in Chromium 156 with SwiftShader, then took control offline.
 - The [upgrade test](../tests/sdk-upgrade.py) stopped a build, damaged a generated SDK file and recovered. All 211 states matched after upgrade and again after rollback to dev.20. The two CI runs also checked dev.1. Both web and desktop packaging preserved license notices.
 - [Source headless](https://github.com/TorstenDittmann/mantis/actions/runs/50158200687) · [Source visuals](https://github.com/TorstenDittmann/mantis/actions/runs/50158200642) · [Test merge headless](https://github.com/TorstenDittmann/mantis/actions/runs/50158275565) · [Test merge visuals](https://github.com/TorstenDittmann/mantis/actions/runs/50158275600)
 
