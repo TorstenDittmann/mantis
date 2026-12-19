@@ -3,12 +3,12 @@ import base64
 import functools
 import http.server
 import json
-import os
 from pathlib import Path
 import subprocess
 import threading
 import time
 from playwright.sync_api import expect, sync_playwright
+from web_page import errors as page_errors, launch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -80,13 +80,10 @@ def check_pages(base, report, offline, site):
         return base + Path(directory).relative_to(ARTIFACTS).as_posix() + '/' + path
 
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(
-            executable_path=os.environ.get('CHROMIUM_PATH'),
-            args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
+        browser = launch(playwright)
         page = browser.new_page(viewport={'width': 1200, 'height': 800})
         page.set_default_timeout(45000)
-        errors = []
-        page.on('pageerror', lambda err: errors.append(str(err)))
+        errors = page_errors(page)
         page.goto(url(offline['directory'], offline['pinned']))
         expect(page.locator('#after .play')).to_be_hidden()
         expect(page.locator('#before canvas')).to_be_visible()

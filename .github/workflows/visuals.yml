@@ -178,8 +178,6 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
-      - name: Exercise asynchronous WebGL timer queries and cleanup
-        run: node tests/gpu-timer.mjs
       - name: Install the surface shader compilers that prepare --check needs
         run: |
           sudo apt-get update -qq

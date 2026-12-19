@@ -463,10 +463,10 @@ export async function install(dotnetRuntime, target, options = {}) {
 
 /**
  * Copy an RGBA8 texture into a buffer behind the work already queued and resolve with its rows, unpadded.
- * Pass the handle C# got from Api.GetGPUTextureNative.
+ * Pass the handle C# got from Api.GetGPUTextureNative. Other formats pass their bytes per pixel and get raw bytes.
  */
-export async function readTexture(handle, width, height) {
-    const rowBytes = width * 4, padded = Math.ceil(rowBytes / 256) * 256;
+export async function readTexture(handle, width, height, pixelBytes = 4) {
+    const rowBytes = width * pixelBytes, padded = Math.ceil(rowBytes / 256) * 256;
     const buffer = device.createBuffer({ size: padded * height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
     const encoder = device.createCommandEncoder();
     encoder.copyTextureToBuffer({ texture: get(handle) }, { buffer, bytesPerRow: padded }, [width, height]);

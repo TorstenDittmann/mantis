@@ -48,7 +48,6 @@ Use CLI or MCP `check` and read `environment["3d"]` for the initial dimensions, 
 
 ```sh
 dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~Environment'
-node tests/gpu-timer.mjs
 python3 -B tests/environment-smoke.py --out artifacts/studio
 ```
 

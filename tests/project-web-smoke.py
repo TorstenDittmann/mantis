@@ -4,7 +4,6 @@ import hashlib
 import http.server
 import io
 import json
-import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -12,6 +11,7 @@ import threading
 
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
+from web_page import capture, errors as page_errors, frame_png, launch, next_frame_png
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ['dotnet', ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll']
@@ -65,12 +65,10 @@ def check(project, site, report, base):
         return base + Path(bundle['directory']).relative_to(project).as_posix() + '/'
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),
-                                    args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
+        browser = launch(p)
         page = browser.new_page(viewport={'width': 980, 'height': 680})
         page.set_default_timeout(45000)
-        errors = []
-        page.on('pageerror', lambda error: errors.append(str(error)))
+        errors = page_errors(page)
         page.on('websocket', lambda ws: errors.append(f'Unexpected game connection {ws.url}'))
         page.add_init_script("""window.played = []
             window.contexts = 0
@@ -142,13 +140,18 @@ def check(project, site, report, base):
         expect(page.locator('body')).to_have_attribute('data-seed', '45')
         expect(page.locator('#check')).to_contain_text('Matches trace')
         expect(page.locator('#tick')).to_have_text('Tick 195')
-        canvas = page.locator('canvas')
-        scene = canvas.screenshot()
+        # Reload the pinned play link with readable frames. Headless browsers cannot read a WebGPU canvas.
+        page.goto(capture(page.url))
+        page.wait_for_selector('body[data-ready]')
+        expect(page.locator('#check')).to_contain_text('Matches trace')
+        expect(page.locator('#tick')).to_have_text('Tick 195')
+        scene = frame_png(page)
         assert Image.open(io.BytesIO(scene)).getcolors(16) is None, 'Missing rendered scene'
+        page.locator('canvas').focus()
         page.keyboard.press('v')
         expect(page.locator('#flat')).to_have_attribute('aria-pressed', 'true')
         expect(page.locator('#tick')).to_have_text('Tick 195')
-        assert canvas.screenshot() != scene
+        next_frame_png(page, scene)
         # Take over and finish after the static files have loaded, with no server available.
         page.context.set_offline(True)
         assert page.evaluate('!navigator.onLine')

@@ -1,6 +1,6 @@
 # Profile a project frame
 
-Use the same game revision, seed, replay, view, resolution and quality when comparing two runs. Check the tick and game state before comparing timings. On a machine without graphics use the [headless benchmark](iteration.md) for build and replay timings or the [geometry audit](geometry-audit.md) for per-draw triangle counts and static mesh diagnostics. Rendering requires SDL GPU or WebGL 2. Software rendering is useful for finding missing passes and stale frames. Hardware qualification needs device measurements.
+Use the same game revision, seed, replay, view, resolution and quality when comparing two runs. Check the tick and game state before comparing timings. On a machine without graphics use the [headless benchmark](iteration.md) for build and replay timings or the [geometry audit](geometry-audit.md) for per-draw triangle counts and static mesh diagnostics. Rendering requires Vulkan, Metal or Direct3D 12 on the desktop, or a browser with WebGPU. Software rendering is useful for finding missing passes and stale frames. Hardware qualification needs device measurements.
 
 ## Choose quality
 
@@ -65,7 +65,7 @@ Compare the following fields in the native last frame and the browser’s `windo
 | `textures.environmentBytes` | The live [environment atlas](environment-lighting.md) in RGBA16F bytes. Zero when no map is bound. |
 | `textures.atlasBytes` | The live RGBA8 scene atlas. |
 | `textures.materialBytes` | [Independent material textures](surface-maps.md), including resident mip levels. Color and data bindings use separate storage. |
-| `textures.targetCount`, `textures.targetBytes` | Host-owned render attachments and estimated storage using eight bytes per sample for RGBA16F and four for RGBA8 and depth, including multisample storage. WebGL D24 uses an estimated four-byte slot. Excludes the window swapchain, default WebGL framebuffer, driver padding and pending releases. |
+| `textures.targetCount`, `textures.targetBytes` | Host-owned render attachments and estimated storage using eight bytes per sample for RGBA16F and four for RGBA8 and depth, including multisample storage. Excludes the window swapchain or canvas texture, driver padding and pending releases. |
 
 Read `localShadowFaces` for the additional [point and spot light projections](local-lights.md#budget-shadows) and `localShadowsDropped` for shadowed lights over `Scene.LocalShadowBudget`. Shadow pass timings and draws include the local faces. With [cascaded sun shadows](sun-shadows.md), `shadowCascades` is the active count and `passes.shadow.cascades` lists `drawCalls` and `triangles` for each cascade in atlas order. `passes.depth` reports the camera depth prepass for contact shadows or the atmosphere, and its stage name is `depth`. `passes.atmosphere` reports the [fog march](atmosphere.md), and `atmosphereSteps` its samples per pixel. The browser adds these keys only when the stage runs. The local depth atlas contributes to target memory only while at least one such face is active.
 
@@ -80,20 +80,18 @@ These sizes describe engine-owned resources. Physical residency and device-wide 
 Serve the [exported project](projects.md) over HTTP and open `?tick=68&quality=review&profile=1`, or [load the published Outpost build](https://brilliant-wind-f8de.yeet.page/outpost-973caa09d85c/index.html?tick=68&quality=review&profile=1). Step once to tick 69. A browser agent can wait for and inspect that frame with Playwright.
 
 ```js
-await page.waitForFunction(() =>
-    window.mantisProfile?.tick === 69 && window.mantisProfile.gpuStatus !== 'pending');
+await page.waitForFunction(() => window.mantisProfile?.tick === 69);
 const report = await page.evaluate(() => window.mantisProfile);
 ```
 
-Each report represents one browser draw. `simulationMs` accumulates simulation and seek calls since the previous draw, including audio callbacks. A redraw can advance zero ticks or many. Initial configuration and trace verification are excluded. `sceneMs` ends at entry to the renderer. `submissionMs` covers buffer updates, shader setup and WebGL calls. Pass CPU times are nested inside submission. Browser clocks can round short durations to zero.
+Each report represents one browser draw. `simulationMs` accumulates simulation and seek calls since the previous draw, including audio callbacks. A redraw can advance zero ticks or many. Initial configuration and trace verification are excluded. `submissionMs` covers buffer updates, pipeline setup and WebGPU calls. Pass CPU times are nested inside submission. Browser clocks can round short durations to zero.
 
-With `EXT_disjoint_timer_query_webgl2`, the renderer reads completed GPU queries asynchronously. `window.mantisProfile` always identifies the latest CPU frame. During playback, use `window.mantisGpuProfile` for the most recent completed GPU measurement, or null if none exists. Match by `frame` and `tick` together. A paused view continues polling. Only `ready` denotes valid GPU durations. `pending` means results have yet to arrive. Missing support, disjoint clocks, invalid queries, context loss, page unloads, excessive backlog or timeout leave GPU durations null. At most eight frames retain queries, for a maximum of 40 across the five stages. Omit `profile=1` for regular play.
+The browser runs the desktop's C# renderer, so a report has the same fields as the native `lastFrame`, without `sceneMs`. Browsers expose no GPU pass timer to it: `gpuStatus` is `unavailable` and `gpuMs` is null. Omit `profile=1` for regular play.
 
 ## Regressions
 
 - [Five-stage fixture](../tests/framegraph-smoke.py) checks submitted work and attachment sizes on both backends, including instanced draws, a post triangle and pass removal.
 - [Native MCP](../tests/commands-smoke.py) checks the three presets, verifies the PNG receipt and compares a profiled run to a capture of the archived tick.
 - [Browser commands](../tests/command-web-smoke.py) verifies actual samples, pass reports and the same snapshot at tick 69 on each preset.
-- [Timer lifecycle](../tests/gpu-timer.mjs) exercises delayed GPU reports, invalidation and cleanup without requiring a GPU. Run `node tests/gpu-timer.mjs` on Node 22.7 or later.
 
 See [testing](testing.md) for the host commands.

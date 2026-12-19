@@ -134,6 +134,10 @@ internal static partial class Program
 
     [JSExport]
     public static void Render(string frame) => Renderer.Render(Frame(frame));
+
+    /// <summary>The encoding the host chose for prepared images, as the desktop probe prints it.</summary>
+    [JSExport]
+    public static string Encoding() => Renderer.Host.PreparedEncoding ?? "";
 #else
     public static void Main(string[] args)
     {

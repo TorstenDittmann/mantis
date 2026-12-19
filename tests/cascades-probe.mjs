@@ -8,18 +8,6 @@ export async function run({ width, height, frames }) {
     canvas.width = width;
     canvas.height = height;
 
-    // Count real depth texture releases independently of the renderer's counters.
-    const depthTextures = new Set();
-    let releases = 0;
-    const allocate = gl.texStorage2D.bind(gl), remove = gl.deleteTexture.bind(gl);
-    gl.texStorage2D = (target, levels, format, w, h) => {
-        allocate(target, levels, format, w, h);
-        if (format === gl.DEPTH_COMPONENT24) depthTextures.add(gl.getParameter(gl.TEXTURE_BINDING_2D));
-    };
-    gl.deleteTexture = texture => {
-        remove(texture);
-        if (depthTextures.delete(texture)) releases++;
-    };
     const renderer = await createRenderer(canvas, runtime, { quality: 'review', profile: true, capture: true });
     Mantis.Web.WebRenderer.EnableProfiling();
     const game = renderer.instrument({ Draw: frame => Mantis.Probe.Program.Render(width, height, frame) });
@@ -30,8 +18,9 @@ export async function run({ width, height, frames }) {
         return {
             cascades: profile.passes.shadow?.cascades ?? [], faces: profile.localShadowFaces,
             dropped: profile.localShadowsDropped, shadowCascades: profile.shadowCascades,
-            targets: profile.targetCount, bytes: profile.textures.targetBytes, releases,
-            depth: profile.stages.includes('depth'), live: depthTextures.size,
+            targets: profile.targetCount, bytes: profile.textures.targetBytes, releases: profile.targetReleases,
+            depth: profile.stages.includes('depth'),
+            live: renderer.live().textures.filter(t => t.format.startsWith('depth')).length,
             splits: JSON.parse(Mantis.Probe.Program.Describe(width, height, frame)), png
         };
     });

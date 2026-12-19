@@ -256,13 +256,13 @@ internal static class ReviewPage
         RejectLink(framework);
         if (!File.Exists(Path.Combine(framework, "dotnet.js")))
             throw new ArgumentException("--web requires a published Mantis.Web directory with _framework/dotnet.js.");
-        string[] entry = ["index.html", "main.js", "webgl.js", "style.css"];
+        string[] entry = ["index.html", "main.js", "webgpu.js", "gpu.js", "layout.js", "style.css"];
         var assets = new Dictionary<string, byte[]>();
         var manifest = new StringBuilder();
         var runtime = Directory.EnumerateFiles(framework)
             .Where(file => Path.GetExtension(file) is ".js" or ".wasm" or ".json" or ".dat")
             .Select(file => "_framework/" + Path.GetFileName(file));
-        string[] notices = ["lighting.js", "commands.js", "MIT.txt", "DOTNET.txt", "THIRD-PARTY-NOTICES.txt"];
+        string[] notices = ["commands.js", "MIT.txt", "DOTNET.txt", "THIRD-PARTY-NOTICES.txt"];
         var includedNotices = notices.Where(name => File.Exists(Path.Combine(folder, name)));
         foreach (string relative in entry.Concat(includedNotices).Concat(runtime.Order(StringComparer.Ordinal)))
         {

@@ -2,13 +2,13 @@
 import functools
 import http.server
 import io
-import os
 from pathlib import Path
 import sys
 import threading
 
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
+from web_page import capture, errors as page_errors, frame_png, launch, next_frame_png
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -18,12 +18,10 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 
 def test_arcade(url):
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),
-                                    args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
+        browser = launch(p)
         page = browser.new_page(viewport={'width': 960, 'height': 700})
         page.set_default_timeout(45000)
-        errors = []
-        page.on('pageerror', lambda e: errors.append(str(e)))
+        errors = page_errors(page)
         page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
         for slug, title, end in [('breakwater', 'Breakwater', 729), ('starfall', 'Starfall', 1290),
                                  ('locked-gate', 'The Locked Gate', 225)]:
@@ -40,12 +38,17 @@ def test_arcade(url):
             expect(page.locator('#title')).to_have_text(title)
             page.locator('#play').click()
             page.wait_for_selector('body[data-ready]')
+            # Open the same live link with readable frames. Headless browsers cannot read a WebGPU canvas.
+            page.goto(capture(page.url))
+            page.wait_for_selector('body[data-ready]')
             expect(page.locator('#mode')).to_have_text('Live')
             page.keyboard.press('p')
+            shown = frame_png(page)
             for key in ('Digit2', 'Digit3'):
                 page.keyboard.press(key)
                 expect(page.locator('#flat' if key == 'Digit2' else '#depth')).to_have_attribute('aria-pressed', 'true')
-                canvas = Image.open(io.BytesIO(page.locator('canvas').screenshot()))
+                shown = next_frame_png(page, shown)
+                canvas = Image.open(io.BytesIO(shown))
                 assert canvas.getcolors(32) is None, f'Blank {title} camera for {key}'
             print(f'{title} playable in both views, replay cleared at {end}.', flush=True)
         assert not errors, errors

@@ -2,15 +2,13 @@
 from contextlib import contextmanager
 import functools
 import http.server
-import io
-import os
 from pathlib import Path
 import sys
 import threading
 from urllib.parse import urlsplit
 
-from PIL import Image
 from playwright.sync_api import expect, sync_playwright
+from web_page import frame, launch
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -48,11 +46,11 @@ def check(url):
                 errors.append(f'Unexpected MIME {mime!r} for {r.url}')
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),
-                                    args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
+        browser = launch(p)
         page = browser.new_page(viewport={'width': 960, 'height': 540})
         page.set_default_timeout(90000)
         page.on('pageerror', lambda e: errors.append(str(e)))
+        page.on('console', lambda m: m.type == 'error' and m.text.startswith('WebGPU:') and errors.append(m.text))
         page.on('response', response)
         page.on('requestfailed', lambda r: errors.append(f'{r.failure} {r.url}'))
 
@@ -65,18 +63,18 @@ def check(url):
             assert page.locator('canvas').bounding_box() == dict(x=0, y=0, width=960, height=540)
             assert not errors, errors
 
-        visit(url + '?tick=60')
-        image = Image.open(io.BytesIO(page.screenshot()))
-        assert image.getcolors(256) is None, 'Missing lit scene'
+        # capture=1 keeps the frame readable, as headless browsers cannot read a WebGPU canvas.
+        visit(url + '?tick=60&capture=1')
+        image = frame(page)
+        assert image.size == (960, 540) and image.getcolors(256) is None, 'Missing lit scene'
         expect(page.locator('body')).to_have_attribute('data-tick', '60')
-        assert page.locator('canvas').evaluate("c => c.getContext('webgl2').getError()") == 0
         assert wasm, 'No WebAssembly responses'
         visit(url)
         tick = page.locator('body').get_attribute('data-tick')
         page.wait_for_function('first => document.body.dataset.tick !== first', arg=tick)
         assert not errors, errors
         browser.close()
-    print('Passed Crossing fullscreen, pinned scene, WebGL, WASM and hands-free playback checks.')
+    print('Passed Crossing fullscreen, pinned scene, WebGPU, WASM and hands-free playback checks.')
 
 
 if __name__ == '__main__':

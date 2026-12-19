@@ -4,7 +4,7 @@
 
 ## Runtime
 
-Install the .NET 10 SDK. From the repository root, `dotnet build src/Mantis.Native -c Release` downloads the wgpu-native v29.0.1.1 libraries for Linux, Windows and macOS (x64 and arm64). Each archive is checked against a SHA-256 hash in `Mantis.Gpu.csproj` and cached under the NuGet packages folder. Set `MantisWgpuRids=linux-x64` to fetch fewer platforms, or `MANTIS_WGPU` to load another `wgpu_native` library. Linux uses Vulkan, Windows uses Vulkan or Direct3D 12 and macOS uses Metal. Set `MANTIS_GPU_BACKEND` to `vulkan`, `metal`, `d3d12` or `gl` to choose one. A desktop window needs a display server: X11 on Linux (XWayland on Wayland desktops), or the Windows or macOS desktop.
+Install the .NET 10 SDK. From the repository root, `dotnet build src/Mantis.Native -c Release` downloads the wgpu-native v29.0.1.1 libraries for Linux, Windows and macOS (x64 and arm64). Each archive is checked against a SHA-256 hash in `Mantis.Gpu.csproj` and cached under the NuGet packages folder. Set `MantisWgpuRids=linux-x64` to fetch fewer platforms, or `MANTIS_WGPU` to load another `wgpu_native` library. Linux and Windows use Vulkan (Windows falls back to any adapter when no Vulkan driver is installed) and macOS uses Metal. Direct3D 12 is untested: it differs from Vulkan on several samples. Set `MANTIS_GPU_BACKEND` to `vulkan`, `metal`, `d3d12` or `gl` to choose one. A desktop window needs a display server: X11 on Linux (XWayland on Wayland desktops), or the Windows or macOS desktop.
 
 For CPU-only captures on Debian or Ubuntu, install the Vulkan loader and Mesa Lavapipe. Select its driver manifest before running the [capture command](../../README.md).
 
@@ -24,7 +24,7 @@ The native color pass requests 4× MSAA for lit scenes on hardware. It tries 2×
 
 ## Shaders
 
-The generated WGSL modules are checked in. The lighting and shadow shaders also generate the WebGL 2 module in `src/Mantis.Web/wwwroot/lighting.js`. Edit the GLSL sources in `Shaders/`, run these commands from the repository root and commit the regenerated files together.
+The generated WGSL modules are checked in. The desktop and the browser load the same modules. Edit the GLSL sources in `Shaders/`, run these commands from the repository root and commit the regenerated files together.
 
 ```sh
 sudo apt install glslang-tools spirv-tools
@@ -32,7 +32,7 @@ cargo install naga-cli --version 31.0.1 --locked
 sh src/Mantis.Graphics/Shaders/compile.sh
 ```
 
-`post.frag` is the template for [project screen functions](../../docs/screen-shaders.md) and the source of the WebGL post program in `lighting.js`. `lit.frag` is also the template for [project surface shaders](../../docs/surface-shaders.md). The script builds `custom.vert` and checks the template with an empty surface function for Vulkan and WebGL. The CLI embeds `lit.frag`, so a template edit changes the surface fingerprint. Run `mantis prepare` again for projects with surfaces, including [Verdigris](../../samples/Verdigris).
+`post.frag` is the template for [project screen functions](../../docs/screen-shaders.md) and the source of the built-in post program. `lit.frag` is also the template for [project surface shaders](../../docs/surface-shaders.md). The script builds `custom.vert` and checks the template with an empty surface function and compiles it to WGSL. The CLI embeds `lit.frag`, so a template edit changes the surface fingerprint. Run `mantis prepare` again for projects with surfaces, including [Verdigris](../../samples/Verdigris).
 
 The script compiles each GLSL source with `-DWGPU` through glslang to SPIR-V, splits combined samplers with `split.py`, and translates the result to WGSL with `naga --keep-coordinate-space`. Bind groups follow SDL's SPIR-V layout: group 0 holds vertex textures, 1 vertex uniforms, 2 fragment textures and 3 fragment uniforms. Texture slot n uses binding 2n and its sampler 2n+1. WGSL has no matrix vertex inputs or array varyings, so the `WGPU` branches pass matrices as four columns and grades as separate varyings.
 

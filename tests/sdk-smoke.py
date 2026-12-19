@@ -113,7 +113,8 @@ with tempfile.TemporaryDirectory(prefix="mantis-sdk-") as folder:
                      "Mantis.Rendering/RenderGraph.cs", "Mantis.Graphics/FrameTargets.cs", "Mantis.Graphics/MaterialImages.cs",
                      "Mantis.Graphics/Shaders/mapped.frag.wgsl", "Mantis.Graphics/Shaders/cutout.frag.wgsl",
                      "Mantis.Graphics/Shaders/post.vert.wgsl", "Mantis.Graphics/Shaders/post.frag.wgsl",
-                     "Mantis.Gpu/Api.Device.cs", "Mantis.Gpu/Native/WebGpu.g.cs", "Mantis.Gpu/wgpu-native-LICENSE.txt"):
+                     "Mantis.Gpu/Api.Device.cs", "Mantis.Gpu/Native/WebGpu.g.cs", "Mantis.Gpu/wgpu-native-LICENSE.txt",
+                     "Mantis.Gpu/Browser/gpu.js", "Mantis.Gpu/Browser/layout.js", "Mantis.Web/wwwroot/webgpu.js"):
         assert (sdk / "src" / required).is_file(), required
     # The server-side assembly ships as source and stays out of client dependency graphs.
     transport = sdk / "src/Mantis.Transport"
@@ -157,7 +158,8 @@ with tempfile.TemporaryDirectory(prefix="mantis-sdk-") as folder:
                      "Mantis.Rendering/RenderGraph.cs", "Mantis.Graphics/FrameTargets.cs", "Mantis.Graphics/MaterialImages.cs",
                      "Mantis.Graphics/Shaders/mapped.frag.wgsl", "Mantis.Graphics/Shaders/cutout.frag.wgsl",
                      "Mantis.Graphics/Shaders/post.vert.wgsl", "Mantis.Graphics/Shaders/post.frag.wgsl",
-                     "Mantis.Gpu/Api.Device.cs", "Mantis.Gpu/Native/WebGpu.g.cs", "Mantis.Gpu/wgpu-native-LICENSE.txt"):
+                     "Mantis.Gpu/Api.Device.cs", "Mantis.Gpu/Native/WebGpu.g.cs", "Mantis.Gpu/wgpu-native-LICENSE.txt",
+                     "Mantis.Gpu/Browser/gpu.js", "Mantis.Gpu/Browser/layout.js", "Mantis.Web/wwwroot/webgpu.js"):
         assert (sdk / "src" / required).is_file(), required
     assert (transport / "TlsAuthority.cs").is_file()
     assert before != after, "The installed SDK reused the old game build"
@@ -175,6 +177,9 @@ with tempfile.TemporaryDirectory(prefix="mantis-sdk-") as folder:
             assert modules, bundle
             for module in modules:
                 assert str(work).encode() not in module.read_bytes(), f"Build path exposed in {module.name}"
+            for name in ("webgpu.js", "gpu.js", "layout.js"):
+                assert (output / name).stat().st_size > 0, name
+            assert not (output / "webgl.js").exists()
         else:
             entry = "Desktop.exe" if os.name == "nt" else "Desktop"
             notices, license_file = output / "licenses", "Mantis.txt"

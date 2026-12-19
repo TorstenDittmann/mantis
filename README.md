@@ -1,6 +1,6 @@
 # Mantis
 
-**A headless-first C# game engine for people and coding agents.** Run a game at 60 ticks per simulated second, ask what changed at a specific tick, then take control in a browser. The same game code runs on a CPU, in a native desktop window and in WebGL 2. No editor required.
+**A headless-first C# game engine for people and coding agents.** Run a game at 60 ticks per simulated second, ask what changed at a specific tick, then take control in a browser. The same game code runs on a CPU, in a native desktop window and in browsers with WebGPU. No editor required.
 
 [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.4) · [Get started](docs/beta-start.md) · [Connect an agent](docs/agents.md) · [Play the arcade](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/index.html) · [Roadmap](docs/roadmap.md)
 

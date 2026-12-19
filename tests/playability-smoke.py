@@ -3,7 +3,6 @@ from datetime import datetime, timedelta, timezone
 import functools
 import hashlib
 import http.server
-import io
 import json
 import os
 from pathlib import Path
@@ -12,8 +11,8 @@ import subprocess
 import tempfile
 import threading
 
-from PIL import Image
 from playwright.sync_api import sync_playwright
+from web_page import capture, errors as page_errors, frame as read_frame, launch
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll'
@@ -84,15 +83,14 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 
 def web(url, frame):
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),
-                                     args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
+        browser = launch(pw)
         page = browser.new_page(viewport={'width': 740, 'height': 600}, device_scale_factor=2)
         page.set_default_timeout(90000)
-        errors = []
-        page.on('pageerror', lambda error: errors.append(str(error)))
+        errors = page_errors(page)
         start = datetime(2026, 1, 1, tzinfo=timezone.utc)
         page.clock.install(time=start)
-        page.goto(url)
+        # capture=1 keeps frames readable, as headless browsers cannot read a WebGPU canvas.
+        page.goto(capture(url))
         page.wait_for_selector('body[data-ready], #notice.error')
         assert not page.locator('#notice.error').count(), page.locator('#notice').inner_text()
         page.clock.pause_at(start + timedelta(hours=1))
@@ -170,7 +168,7 @@ def web(url, frame):
                     break
             else:
                 raise AssertionError('Canvas resolution did not follow a high-density resize')
-            image = Image.open(io.BytesIO(canvas.screenshot())).convert('RGB')
+            image = read_frame(page)
             w, h = image.size
             marker = lambda pixel: pixel[0] < 100 and pixel[1] > 210 and pixel[2] > 160
             across = sum(marker(image.getpixel((x, h//2))) for x in range(w))
@@ -178,7 +176,7 @@ def web(url, frame):
             assert across > 25 and abs(across - down) <= 2, (w, h, across, down)
         assert not errors, errors
         browser.close()
-        print('WebGL input, menus, controller loss and 2x resize passed')
+        print('Browser input, menus, controller loss and 2x resize passed')
 
 
 def browser_test(root, trace):

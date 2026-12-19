@@ -22,8 +22,11 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../samples/Mantis.LockedGate.View/Mantis.LockedGate.View.csproj" />
+    <ProjectReference Include="../Mantis.Graphics/Mantis.Graphics.csproj" />
   </ItemGroup>
   <Target Name="PublishNotices" AfterTargets="Publish">
+    <!-- The browser half of Mantis.Gpu, which webgpu.js installs before .NET draws. -->
+    <Copy SourceFiles="../Mantis.Gpu/Browser/gpu.js;../Mantis.Gpu/Browser/layout.js" DestinationFolder="$(PublishDir)/wwwroot/" />
     <Copy SourceFiles="../../LICENSE" DestinationFiles="$(PublishDir)/wwwroot/MIT.txt" />
     <Copy SourceFiles="%(ResolvedRuntimePack.PackageDirectory)/LICENSE.TXT"
           DestinationFiles="$(PublishDir)/wwwroot/DOTNET.txt"

@@ -198,6 +198,9 @@ def exercise(work, out):
     assert resources(project) == full and len({r['fingerprint'] for r in (first, updated, desktop)}) == 3
     blocked('web')
     native_frames, entry = export('desktop', 'full', 16)
+    # A runtime-specific export carries only its own wgpu-native library, which the capture below loads.
+    wgpu = [p.relative_to(entry.parent).as_posix() for p in entry.parent.rglob('*wgpu_native*')]
+    assert len(wgpu) == 1 and re.fullmatch(r'runtimes/[a-z]+-(x64|arm64)/native/(lib)?wgpu_native\.\w+', wgpu[0]), wgpu
 
     # Both hosts now have to resolve all resources from the published bundles.
     project.rename(work / 'detached')
