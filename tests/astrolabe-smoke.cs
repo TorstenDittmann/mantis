@@ -20,7 +20,8 @@ return await Check.Run(async () =>
     foreach (var (tick, view) in ticks.Zip(views))
     {
         Check.Equal(tick % 960 * .375, (double)frames[tick]!["state"]!["carrier"]!["degrees"]!);
-        Check.That((int)view.Profile["passes"]!["color"]!["triangles"]! >= 248000, view.Profile);
+        // The full-detail clock, less the parts that instance block culling drops when they leave the frame.
+        Check.That((int)view.Profile["passes"]!["color"]!["triangles"]! >= (int)model["Triangles"]! * 9 / 10, view.Profile);
         Check.That((string?)view.Profile["hdrStatus"] is "active" or "fallback", view.Profile);
     }
     foreach (var view in views[1..^1])
