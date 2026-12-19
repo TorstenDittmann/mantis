@@ -178,6 +178,20 @@ public sealed class SurfaceShaderTests
         "// cutout\n" + VertexWgsl, "// motion\n" + VertexWgsl, "// mapped motion\n" + VertexWgsl);
 
     [Fact]
+    public void VertexFunctionsKeepCastersOutOfTheShadowCache()
+    {
+        Instance[] at = [new(Matrix4x4.Identity, Vector4.One)];
+        var plain = new SurfaceShader("still", ["wind"], [Vector4.Zero], Wgsl,
+            "void surface(inout Surface s, SurfaceInput i) {}", MappedWgsl);
+        var moving = new SurfaceShader("sway", ["wind"], [Vector4.Zero], Wgsl,
+            "void surface(inout Surface s, SurfaceInput i) {}", MappedWgsl, Vertex());
+        var cube = Geometry.Cube;
+        Assert.True(new Batch(new Mesh(cube.Vertices, cube.Indices) { Shading = plain.CreateMaterial(Copper) }, at).StaticShadow);
+        // The engine cannot tell whether a vertex function reads time, so every one counts as moving.
+        Assert.False(new Batch(new Mesh(cube.Vertices, cube.Indices) { Shading = moving.CreateMaterial(Copper) }, at).StaticShadow);
+    }
+
+    [Fact]
     public void VertexFunctionsRoundTripAndStayOptional()
     {
         var vertex = Vertex();
