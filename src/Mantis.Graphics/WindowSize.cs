@@ -74,7 +74,9 @@ public partial class GpuHost
         try
         {
             _multisampleColor = Target(width, height, _worldFormat, GPUTextureUsageFlags.ColorTarget, samples);
-            _multisampleDepth = Target(width, height, Depth, GPUTextureUsageFlags.DepthStencilTarget, samples);
+            // Sampled when the camera depth is resolved from it, as in TryMultisample.
+            _multisampleDepth = Target(width, height, Depth,
+                GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler, samples);
         }
         catch (InvalidOperationException)
         {
