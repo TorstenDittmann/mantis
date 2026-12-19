@@ -106,7 +106,8 @@ internal sealed partial class AssetPrep(string project)
         var compatible = old?.ToolVersion == ToolVersion ? old : null;
         var packed = new List<string>();
         var sceneFiles = ReadSources(sprites.Values.Concat(meshes.Values).Concat(rigs.Values).Concat(prefabs.Values)
-            .Concat(environments.Values.Select(e => e.Source)).Concat(surfaces.Values.Select(s => s.Source)).Concat(screens.Values.Select(s => s.Source)).Concat(resolves.Values.Select(s => s.Source)), licenses, inactive, scenes, textures, compatible, packed, token);
+            .Concat(environments.Values.Select(e => e.Source)).Concat(surfaces.Values.Select(s => s.Source))
+            .Concat(surfaces.Values.Where(s => s.Vertex != null).Select(s => s.Vertex!)).Concat(screens.Values.Select(s => s.Source)).Concat(resolves.Values.Select(s => s.Source)), licenses, inactive, scenes, textures, compatible, packed, token);
 
         string key = Digest(Encode(new { Format, target, ToolVersion, padding, sprites, materials, meshes, rigs, license, dependencies = _dependencies }));
         // Include the ID mapping and filter settings even when source bytes stay the same.

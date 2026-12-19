@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Mantis.Rendering;
 
 namespace Mantis.Cli;
@@ -13,7 +14,10 @@ internal sealed partial class AssetPrep
     private const string ScreenFilter = "mantis.screen/2";
     private const string ResolveFilter = "mantis.resolve/1";
     private sealed record SurfaceParameter(string Name, float[] Default);
-    private sealed record SurfaceRecipe(string Source, SurfaceParameter[] Parameters);
+    // Vertex is the optional vertex function next to a surface. Leaving it out of the JSON keeps
+    // the fingerprints of projects without one unchanged.
+    private sealed record SurfaceRecipe(string Source, SurfaceParameter[] Parameters,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Vertex = null);
     private readonly List<string> _surfacesCompiled = [];
     private readonly List<string> _screensCompiled = [];
     private readonly List<string> _resolvesCompiled = [];
@@ -39,11 +43,18 @@ internal sealed partial class AssetPrep
             string path = sectionName + "." + entry.Name;
             var value = entry.Value;
             var parameters = new List<SurfaceParameter>();
+            string? vertex = null;
             if (value.ValueKind == JsonValueKind.Object)
             {
                 foreach (var key in value.EnumerateObject())
-                    if (key.Name is not ("source" or "parameters"))
+                    if (key.Name is not ("source" or "parameters") && !(key.Name == "vertex" && kind == ShaderKind.Surface))
                         throw Error($"Unknown setting '{path}.{key.Name}'.");
+                if (value.TryGetProperty("vertex", out var stage))
+                {
+                    vertex = Value(path + ".vertex", stage);
+                    if (!vertex.EndsWith(".glsl", StringComparison.OrdinalIgnoreCase))
+                        throw Error($"Expected a .glsl vertex function in '{path}.vertex'.");
+                }
                 if (value.TryGetProperty("parameters", out var declared))
                 {
                     if (declared.ValueKind != JsonValueKind.Object) throw Error($"Expected an object in '{path}.parameters'.");
@@ -58,7 +69,11 @@ internal sealed partial class AssetPrep
             string source = Value(path + ".source", value);
             if (!source.EndsWith(".glsl", StringComparison.OrdinalIgnoreCase))
                 throw Error($"Expected a .glsl {kind.Name} function in '{path}'.");
-            entries.Add(entry.Name, new SurfaceRecipe(source, [.. parameters]));
+            if (vertex != null)
+                foreach (var parameter in parameters)
+                    if (VertexTemplates.ReservedNames.Contains(parameter.Name))
+                        throw Error($"Rename '{path}.parameters.{parameter.Name}'. The vertex template uses that name.");
+            entries.Add(entry.Name, new SurfaceRecipe(source, [.. parameters], vertex));
         }
         return entries;
 
@@ -89,6 +104,12 @@ internal sealed partial class AssetPrep
                 SurfaceFilter, template = ShaderTools.TemplateDigest, id,
                 source = _dependencies[recipe.Source].Sha256, recipe.Parameters
             }));
+            // A vertex function adds its source and the vertex templates. Surfaces without one keep their names.
+            if (recipe.Vertex != null)
+                hash = Digest(Encode(new
+                {
+                    hash, vertexTemplate = VertexTemplates.Digest, vertex = _dependencies[recipe.Vertex].Sha256
+                }));
             string name = $"Prepared/{hash}.surface";
             paths.Add(id, name);
             _sources.TryAdd(name, recipe.Source);
@@ -103,9 +124,15 @@ internal sealed partial class AssetPrep
             var names = recipe.Parameters.Select(p => p.Name).ToArray();
             string body = ShaderTools.Body(text, names);
             var (wgsl, mappedWgsl) = _shaderTools.Compile(body, recipe.Source, token);
+            SurfaceVertex? vertex = null;
+            if (recipe.Vertex != null)
+            {
+                string vertexText = ShaderTools.ValidateVertexSource(_inputs[recipe.Vertex], recipe.Vertex);
+                vertex = _shaderTools.CompileVertex(ShaderTools.Body(vertexText, names), recipe.Vertex, token);
+            }
             var shader = new SurfaceShader(id, names,
                 recipe.Parameters.Select(p => new Vector4(p.Default[0], p.Default[1], p.Default[2], p.Default[3])).ToArray(),
-                wgsl, body, mappedWgsl);
+                wgsl, body, mappedWgsl, vertex);
             using var output = new MemoryStream();
             shader.Save(output);
             _outputs[name] = output.ToArray();

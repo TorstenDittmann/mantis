@@ -24,6 +24,9 @@
     <EmbeddedResource Include="../Mantis.Graphics/Shaders/post.wgpu.frag" LogicalName="screen-template.wgpu.frag" />
     <EmbeddedResource Include="../Mantis.Graphics/Shaders/resolve.frag" LogicalName="resolve-template.frag" />
     <EmbeddedResource Include="../Mantis.Graphics/Shaders/resolve.wgpu.frag" LogicalName="resolve-template.wgpu.frag" />
+    <!-- Prepared vertex functions compile against the lit and motion vertex templates. -->
+    <EmbeddedResource Include="../Mantis.Graphics/Shaders/lit.vert" LogicalName="vertex-template.vert" />
+    <EmbeddedResource Include="../Mantis.Graphics/Shaders/motion.vert" LogicalName="motion-template.vert" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
     <ProjectReference Include="../../samples/Mantis.LockedGate/Mantis.LockedGate.csproj" />
   </ItemGroup>

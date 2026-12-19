@@ -50,6 +50,10 @@ layout(location=13) in vec4 previousModel3;
 #else
 layout(location=10) in mat4 previousModel;
 #endif
+#ifdef VERTEX
+// The previous frame's instance color, for a vertex function that reads it.
+layout(location=15) in vec4 previousTint;
+#endif
 #ifdef MAPPED
 layout(location=14) in vec2 uv1;
 VARY(0) out vec4 albedo;
@@ -60,6 +64,56 @@ VARY(3) flat out vec4 mapRegion;
 VARY(4) out vec4 currentClip;
 VARY(5) out vec4 previousClip;
 
+#ifdef VERTEX
+// A project vertex function follows this template. It runs twice, at this frame's and the previous frame's
+// transform and seconds. See docs/surface-shaders.md.
+#ifdef WEB
+uniform vec4 surfaceParameters[4];
+#else
+layout(set=1, binding=1, std140) uniform SurfaceParameters { vec4 surfaceParameters[4]; };
+#endif
+struct Vertex {
+    vec3 position;
+    vec3 normal;
+};
+struct VertexInput {
+    vec3 local;
+    vec3 localNormal;
+    vec3 origin;
+    vec2 uv;
+    vec4 color;
+    vec4 instance;
+    float time;
+    mat4 transform;
+};
+void vertex(inout Vertex v, VertexInput i);
+float hash21(vec2 p) {
+    vec3 a = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973));
+    a += dot(a, a.yzx + 33.33);
+    return fract((a.x + a.y) * a.z);
+}
+float noise2(vec2 p) {
+    vec2 q = floor(p), f = fract(p);
+    f = f*f*(3.-2.*f);
+    return mix(mix(hash21(q),hash21(q+vec2(1,0)),f.x),
+               mix(hash21(q+vec2(0,1)),hash21(q+vec2(1,1)),f.x),f.y);
+}
+// The inverse transpose of the model basis by cofactors, so every program starts from the same normal.
+vec3 mantisWorldNormal(mat4 m, vec3 n) {
+    mat3 b = mat3(m);
+    float d = determinant(b);
+    if (dot(n, n) <= .0001 || d == 0.) return vec3(0., 1., 0.);
+    return sign(d) * normalize(mat3(cross(b[1], b[2]), cross(b[2], b[0]), cross(b[0], b[1])) * n);
+}
+// Run the project function on one vertex of one instance at the given seconds.
+Vertex mantisVertex(mat4 m, vec3 local, vec3 n, vec4 instance, float time) {
+    Vertex v = Vertex((m * vec4(local, 1.)).xyz, mantisWorldNormal(m, n));
+    vec3 start = v.normal;
+    vertex(v, VertexInput(local, n, m[3].xyz, uv, color, instance, time, m));
+    v.normal = dot(v.normal, v.normal) > 1e-8 ? normalize(v.normal) : start;
+    return v;
+}
+#endif
 // Foliage moves in the vertex stage of the color pass. Repeat it at both times.
 vec3 sway(vec3 p, float time) {
     float wave = sin(time * 1.85 + dot(p.xz, vec2(.83,.47)) + p.y*.61);
@@ -70,10 +124,15 @@ vec3 sway(vec3 p, float time) {
 void main() {
     vec3 p = (model * vec4(position, 1.)).xyz;
     vec3 q = (previousModel * vec4(previousPosition, 1.)).xyz;
+#ifdef VERTEX
+    p = mantisVertex(model, position, normal, tint, jitterTime.z).position;
+    q = mantisVertex(previousModel, previousPosition, normal, previousTint, jitterTime.w).position;
+#else
     if (material.x == 1.) {
         p = sway(p, jitterTime.z);
         q = sway(q, jitterTime.w);
     }
+#endif
     currentClip = viewProjection * vec4(p, 1.);
     previousClip = previousViewProjection * vec4(q, 1.);
     // The sky sits on the far plane, like in the color pass.
