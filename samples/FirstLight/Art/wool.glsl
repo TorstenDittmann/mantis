@@ -16,12 +16,10 @@ vec3 detail(vec3 n, vec2 xy, vec3 tangent) {
     return normalize(n + cross(b, n) * xy.x + b * xy.y);
 }
 void surface(inout Surface s, SurfaceInput i) {
+    // UV1 tiles the rough linen scan over the cloth; UV spans the cloth itself.
     vec2 m = i.uv;
     vec3 n = s.normal;
-    vec2 weave = m * vec2(4., 5.) * 9.;
-    float yarn = .5 + .5 * sin(weave.x * 6.283) * sin(weave.y * 6.283);
-    float fuzz = fb(m * vec2(60., 75.));
-    vec3 base = vec3(.391, .014, .023) * (.23 + 1.57 * (.35 + .3 * fuzz + .1 * yarn)) * (.75 + .2 * yarn);
+    vec3 base = vec3(.391, .014, .023) * (.23 + 1.57 * s.baseColor.g) * (.65 + .37 * s.roughness);
     vec3 emit = vec3(0.);
     if (pick.x > .5) {
         float u = min(m.x, 1. - m.x);
@@ -46,7 +44,7 @@ void surface(inout Surface s, SurfaceInput i) {
         s.roughness = .92;
     }
     float fuzzLight = pow(clamp(1. - abs(dot(n, i.view)), 0., 1.), 3.);
-    s.baseColor = base * (.68 + .66 * fb(m * 38.));
+    s.baseColor = base;
     s.emissive = emit + (base * .38 + vec3(.039, .023, .016)) * fuzzLight * .5 * nap.x;
-    s.normal = detail(n, bump(m * vec2(40., 50.)) * .35, vec3(.99, .01, .1));
+    s.normal = normalize(i.normal + .69 * (n - i.normal));
 }

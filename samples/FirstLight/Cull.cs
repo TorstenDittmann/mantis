@@ -141,6 +141,8 @@ partial class Film
             var v = mesh.Vertices[i];
             var q = (v.Position - lo) / size;
             int facing = sided ? (v.Normal.X > 0 ? 1 : 0) | (v.Normal.Y > 0 ? 2 : 0) | (v.Normal.Z > 0 ? 4 : 0) : 0;
+            // Projected textures keep each plane's corners apart, so no face mixes two projections.
+            if (mesh.Maps != null) facing |= Facing(v.Normal) << 3;
             var key = ((int)q.X, (int)q.Y, (int)q.Z, facing);
             if (!first.TryGetValue(key, out uint keep)) first[key] = keep = (uint)i;
             map[i] = keep;
@@ -156,7 +158,7 @@ partial class Film
             if (seen.Add(t)) kept.AddRange([a, b, c]);
         }
         if (kept.Count == 0) kept.AddRange(mesh.Indices[..3]);
-        var lod = new Mesh(mesh.Vertices, kept.ToArray()) { Material = mesh.Material, Shading = mesh.Shading };
+        var lod = new Mesh(mesh.Vertices, kept.ToArray()) { Material = mesh.Material, Shading = mesh.Shading, Maps = mesh.Maps, Uv1 = mesh.Uv1 };
         kinds[lod] = kind;
         return lod;
     }

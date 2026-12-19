@@ -4,7 +4,7 @@ partial class Film
 {
     readonly Dictionary<Mesh, Mesh> dressed = new();
     List<Batch>? fixedBatches;
-    Batch ground;
+    readonly List<Batch> floor = [];
 
     static PbrMaterial Pbr(float r, float g, float b, float metallic, float roughness, Vector3 emission = default) =>
         new(new(r, g, b, 1), metallic, roughness, emission);
@@ -39,7 +39,8 @@ partial class Film
         if (shading.TryGetValue(kind, out var done)) return done;
         ShaderMaterial Make(string id, params (string Name, float Value)[] values)
         {
-            var material = assets.Surface(id).CreateMaterial(MaterialOf(kind));
+            // Textured kinds start from the maps alone: white, and metallic as far as the map says.
+            var material = assets.Surface(id).CreateMaterial(SetOf(kind) == null ? MaterialOf(kind) : Pbr(1, 1, 1, 1, 1));
             foreach (var (name, value) in values) material = material.With(name, value);
             return material;
         }
@@ -84,16 +85,159 @@ partial class Film
         return bake == null ? source : source.Select(bake).ToArray();
     }
 
+    // The scanned Poly Haven sets from Art/maps.glb: colour, normal, and occlusion-roughness-metal.
+    static string? SetOf(int kind) => kind switch
+    {
+        1 => "ground", 2 => "bark", 4 => "moss", 18 => "cliff", 9 or 10 => "plate",
+        11 or 13 => "linen", 12 => "leather", _ => null,
+    };
+    Dictionary<string, SurfaceMaps>? sets;
+    // Both sides draw, as they do for the untextured shaders: the cape and scarf are single sheets.
+    SurfaceMaps Set(string name) =>
+        (sets ??= assets.Scene("maps").Primitives.ToDictionary(p => p.MeshName, p => p.Mesh.Maps! with { DoubleSided = true }))[name];
+
     Mesh Dress(Mesh mesh)
     {
         if (dressed.TryGetValue(mesh, out var done)) return done;
         int kind = kinds[mesh];
         var shader = ShadingOf(kind);
-        var look = shader == null
-            ? new Mesh(mesh.Vertices, mesh.Indices) { Material = MaterialOf(kind) }
-            : new Mesh(Baked(mesh, kind), mesh.Indices) { Shading = shader };
+        Mesh look;
+        if (shader == null) look = new Mesh(mesh.Vertices, mesh.Indices) { Material = MaterialOf(kind) };
+        else if (SetOf(kind) is not { } set) look = new Mesh(Baked(mesh, kind), mesh.Indices) { Shading = shader };
+        else
+        {
+            var (vertices, indices, uv1) = Mapped(mesh, kind);
+            look = new Mesh(vertices, indices) { Shading = shader, Maps = Set(set), Uv1 = uv1 };
+        }
         kinds[look] = kind;
         return dressed[mesh] = look;
+    }
+
+    // Texture coordinates in UV1, projected the way the original film shader placed each set.
+    // The colour channel multiplies the sampled base colour, so any data it carried for the
+    // shader moves into UV and the colour becomes white.
+    static (Vertex[] Vertices, uint[] Indices, Vector2[] Uv1) Mapped(Mesh mesh, int kind)
+    {
+        var white = Vector4.One;
+        Vertex[] Each(Func<Vertex, Vertex> f) => mesh.Vertices.Select(f).ToArray();
+        switch (kind)
+        {
+            case 1:
+                return (Each(v => v with { Color = white }), mesh.Indices, mesh.Vertices.Select(v => new Vector2(v.Position.X, v.Position.Z) * .53f).ToArray());
+            case 2:
+                return Wrapped(Baked(mesh, kind).Select(v => v with { Color = white }).ToArray(), mesh.Indices);
+            case 4:
+                return Planar(mesh, (p, axis) => (axis == 0 ? new Vector2(p.Z, p.Y) : axis == 1 ? new Vector2(p.X, p.Z) : new Vector2(p.X, p.Y)) * .71f);
+            case 18:
+                return Planar(mesh, (p, axis) =>
+                {
+                    if (axis == 1) return new Vector2(p.X, p.Z) * .07f;
+                    float x = axis == 2 ? p.X : p.Z;
+                    return new Vector2(x, -p.Y - .108f * x + .31f * Sin(.48f * x) + .09f * Sin(1.2f * x + .34f * p.Y)) * new Vector2(.053f, .063f);
+                });
+            case 9 or 10:
+            {
+                var baked = Baked(mesh, kind);
+                return (baked.Select(v => v with { UV = new(v.Color.X, v.Color.Y), Color = white }).ToArray(), mesh.Indices, baked.Select(v => v.UV * 2.56f).ToArray());
+            }
+            case 12:
+            {
+                var baked = Baked(mesh, kind);
+                return (baked.Select(v => v with { UV = new(v.Color.X, v.Color.Y), Color = white }).ToArray(), mesh.Indices, baked.Select(v => v.UV * 2.62f).ToArray());
+            }
+            case 13:
+                // The cape is rewritten in place every frame, so it keeps its own vertex array.
+                return (mesh.Vertices, mesh.Indices, mesh.Vertices.Select(v => v.UV * new Vector2(4, 5)).ToArray());
+            default:
+                return (Each(v => v with { Color = white }), mesh.Indices, mesh.Vertices.Select(v => v.UV * new Vector2(4, 5)).ToArray());
+        }
+    }
+
+    // The bark angle runs from -2 to 2. Triangles across the seam get copies of their low
+    // corners one turn on, so the texture does not squeeze a whole turn into one face.
+    static (Vertex[], uint[], Vector2[]) Wrapped(Vertex[] source, uint[] indices)
+    {
+        var vertices = source.ToList();
+        var copies = new Dictionary<uint, uint>();
+        var result = (uint[])indices.Clone();
+        for (int i = 0; i < result.Length; i += 3)
+        {
+            float lo = float.MaxValue, hi = float.MinValue;
+            for (int k = 0; k < 3; k++) { float u = source[result[i + k]].UV.X; lo = Min(lo, u); hi = Max(hi, u); }
+            if (hi - lo < 2) continue;
+            for (int k = 0; k < 3; k++)
+            {
+                uint at = result[i + k];
+                if (source[at].UV.X >= 0) continue;
+                if (!copies.TryGetValue(at, out uint copy))
+                {
+                    copies[at] = copy = (uint)vertices.Count;
+                    vertices.Add(source[at] with { UV = source[at].UV + new Vector2(4, 0) });
+                }
+                result[i + k] = copy;
+            }
+        }
+        var all = vertices.ToArray();
+        return (all, result, all.Select(v => new Vector2(v.UV.X, v.UV.Y / .54f)).ToArray());
+    }
+
+    // Each triangle takes the plane its face looks along most: 0 for x, 1 for y, 2 for z.
+    // A corner shared by faces on different planes is copied once per plane.
+    static (Vertex[], uint[], Vector2[]) Planar(Mesh mesh, Func<Vector3, int, Vector2> project)
+    {
+        var source = mesh.Vertices;
+        var vertices = new List<Vertex>(source.Length);
+        var uv1 = new List<Vector2>(source.Length);
+        var copies = new Dictionary<long, uint>();
+        var indices = new uint[mesh.Indices.Length];
+        for (int i = 0; i < indices.Length; i += 3)
+        {
+            Vector3 a = source[mesh.Indices[i]].Position, b = source[mesh.Indices[i + 1]].Position, c = source[mesh.Indices[i + 2]].Position;
+            int axis = Facing(Vector3.Cross(b - a, c - a));
+            for (int k = 0; k < 3; k++)
+            {
+                uint at = mesh.Indices[i + k];
+                long key = at * 3L + axis;
+                if (!copies.TryGetValue(key, out uint copy))
+                {
+                    copies[key] = copy = (uint)vertices.Count;
+                    vertices.Add(source[at] with { Color = Vector4.One });
+                    uv1.Add(project(source[at].Position, axis));
+                }
+                indices[i + k] = copy;
+            }
+        }
+        return (vertices.ToArray(), indices, uv1.ToArray());
+    }
+
+    internal static int Facing(Vector3 n)
+    {
+        var m = Vector3.Abs(n);
+        return m.X >= m.Y && m.X >= m.Z ? 0 : m.Y >= m.Z ? 1 : 2;
+    }
+
+    // The forest floor takes two scans: trampled earth along the trail and leaf litter on the
+    // banks. Each triangle goes to one of them by a noisy distance from the trail's middle.
+    void LayFloor(Batch b)
+    {
+        var mesh = b.Mesh;
+        var vertices = mesh.Vertices.Select(v => v with { Color = Vector4.One }).ToArray();
+        var trail = new List<uint>(); var banks = new List<uint>();
+        for (int i = 0; i < mesh.Indices.Length; i += 3)
+        {
+            var c = (vertices[mesh.Indices[i]].Position + vertices[mesh.Indices[i + 1]].Position + vertices[mesh.Indices[i + 2]].Position) / 3;
+            float edge = Abs(c.X) + .34f * Grain(c.X * 2.6f, c.Z * 2.6f) + .13f * Grain(c.X * 7, c.Z * 7);
+            (edge < .45f ? trail : banks).AddRange(mesh.Indices.AsSpan(i, 3));
+        }
+        var earth = vertices.Select(v => new Vector2(v.Position.X, v.Position.Z) * .53f).ToArray();
+        var litter = vertices.Select(v => new Vector2(v.Position.Z + v.Position.X * .53f, v.Position.X - v.Position.Z * .53f) * .43f).ToArray();
+        var shader = ShadingOf(1)!;
+        foreach (var (indices, pick, set, uv1) in new[] { (trail, 0f, "ground", earth), (banks, 1f, "leaves", litter) })
+        {
+            var part = new Mesh(vertices, indices.ToArray()) { Shading = shader.With("pick", pick), Maps = Set(set), Uv1 = uv1 };
+            kinds[part] = 1;
+            floor.Add(b with { Mesh = part });
+        }
     }
 
     // A dome seen from inside. It follows the camera and draws only in the colour pass.
@@ -109,28 +253,9 @@ partial class Film
         return new(sphere.Vertices, sphere.Indices) { Shading = assets.Surface("sky").CreateMaterial(Pbr(0, 0, 0, 0, 1)) };
     }
 
-    // Misty pines around the gorge: a pale overcast above dark ridges and forest. Metal and
-    // wet rock reflect it, and it fills the shadows. Baked once from linear radiance.
-    static EnvironmentMap? panorama;
-    static EnvironmentMap Panorama()
-    {
-        const int width = 128, height = 64;
-        var sky = new Vector3[width * height];
-        for (int y = 0; y < height; y++)
-        for (int x = 0; x < width; x++)
-        {
-            float up = Cos(PI * (y + .5f) / height), az = Tau * (x + .5f) / width;
-            float crest = .05f + .035f * Sin(az * 3.1f) + .02f * Sin(az * 11.3f + 1.7f) + .012f * Sin(az * 37f);
-            Vector3 color = up > crest
-                ? L(V(.62f, .7f, .78f), V(.36f, .48f, .63f), S(0, .8f, up)) * 1.35f
-                : L(V(.07f, .095f, .085f), V(.035f, .04f, .035f), S(0, -.6f, up));
-            // A brighter patch of overcast where the dawn breaks.
-            var dir = V(Cos(az) * Sqrt(1 - up * up), up, Sin(az) * Sqrt(1 - up * up));
-            color += V(.9f, .62f, .38f) * .55f * Max(0, Vector3.Dot(dir, Vector3.Normalize(V(-.1f, .15f, -1)))) * S(-.05f, .3f, up);
-            sky[y * width + x] = color;
-        }
-        return EnvironmentMap.Bake(width, height, sky, size: 32, samples: 96);
-    }
+    // Misty Pines by Poly Haven, prepared from Art/misty_pines_1k.hdr: a pale overcast over
+    // dark pines. Metal and wet rock reflect it, and it fills the shadows.
+    EnvironmentMap? pines;
 
     // Spray hangs where the falls strike the ledge and the pool, thin enough to see the rock through it.
     static readonly FogVolume[] mist =
@@ -154,17 +279,20 @@ partial class Film
                 int kind = kinds[b.Mesh];
                 if (kind is 7 or 8 or 20 or 21) continue;
                 if (kind is 2 or 3 or 4 or 15 or 16 or 17 or 18 or 22 && b.Instances.Length > 1) continue;
-                if (kind == 1) { ground = b with { Mesh = Dress(b.Mesh) }; continue; }
+                if (kind == 1) { LayFloor(b); continue; }
                 fixedBatches.Add(b with { Mesh = Dress(b.Mesh) });
             }
         }
         // The boots darken the earth where they press into it.
-        var trail = ground.Mesh.Shading!.With("feet", new Vector4(feet.X, feet.Z, 0, 0)).With("left", leftSole).With("right", rightSole);
         scene.Batches.Clear();
         dome ??= Dome();
         var sky = dome.Shading!.With("tone", new Vector4(dawn, 1, 0, 0));
         scene.Batches.Add(new(new Mesh(dome.Vertices, dome.Indices) { Shading = sky }, [new(CreateScale(320) * CreateTranslation(from), Vector4.One)]) { Passes = RenderPass.Color });
-        scene.Batches.Add(ground with { Mesh = new(ground.Mesh.Vertices, ground.Mesh.Indices) { Shading = trail } });
+        foreach (var part in floor)
+        {
+            var trail = part.Mesh.Shading!.With("feet", new Vector4(feet.X, feet.Z, 0, 0)).With("left", leftSole).With("right", rightSole);
+            scene.Batches.Add(part with { Mesh = new(part.Mesh.Vertices, part.Mesh.Indices) { Shading = trail, Maps = part.Mesh.Maps, Uv1 = part.Mesh.Uv1 } });
+        }
         scene.Batches.AddRange(fixedBatches);
         swaying.Clear();
         Cull(from, swaying);
@@ -178,7 +306,7 @@ partial class Film
         float key = float.Lerp(.95f, 1.35f, dawn);
         scene.Lighting = new(light, new(from, time), new(sun, key), new(feet, 0), new(haze, 0));
         scene.SunShadows = new() { Cascades = 3, Distance = 64, Resolution = 2048 };
-        scene.Environment = new(panorama ??= Panorama(), Intensity: float.Lerp(.55f, .75f, dawn));
+        scene.Environment = new(pines ??= assets.Environment("pines"), Intensity: float.Lerp(.55f, .75f, dawn));
         scene.Atmosphere = new Atmosphere
         {
             Density = float.Lerp(.009f, .005f, dawn), Height = .3f, Falloff = .09f, Anisotropy = .5f,
