@@ -11,7 +11,7 @@ using Mantis.Native;
 
 namespace Mantis.Probe;
 
-// A glowing sheet leans back until it touches an emissive wall. soft-smoke.py derives
+// A glowing sheet leans back until it touches an emissive wall. soft-smoke.cs derives
 // every checked pixel from the same numbers. Keep them in sync.
 internal static partial class Program
 {
