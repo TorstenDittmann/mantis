@@ -1,0 +1,66 @@
+using System.Diagnostics;
+using static Mantis.Gpu.Api;
+
+namespace Mantis.Graphics;
+
+public partial class GpuHost
+{
+    // A window that keeps missing ~55 fps steps multisampling down to the next supported count.
+    // WebGPU offers 4x or none, so on current devices this turns multisampling off.
+    // Only the auto preset in a window adapts. Captures, benchmarks, explicit presets and MANTIS_MSAA stay fixed.
+    private const double FrameBudgetMs = 1000.0 / 55;
+    private const int SettleFrames = 60, WindowFrames = 90;
+    private const double PauseMs = 250;
+    private readonly double[] _intervals = new double[WindowFrames];
+    private int _intervalCount, _settle = SettleFrames, _sampleCap = 4, _pendingCap;
+    private long _lastPresent;
+
+    /// <summary>
+    /// Whether the window lowers its multisample count when frames stay over budget. On for the auto
+    /// preset in a window unless MANTIS_MSAA is set.
+    /// </summary>
+    public bool AdaptSamples { get; init; }
+
+    /// <summary>The highest multisample count the host will request: 4, 2 or 1.</summary>
+    public int SampleCap => _sampleCap;
+
+    private void ApplySampleCap()
+    {
+        if (_pendingCap == 0) return;
+        _sampleCap = _pendingCap;
+        _pendingCap = 0;
+        ReleaseLitColor();
+    }
+
+    private void TrackPresentedFrame()
+    {
+        long now = Stopwatch.GetTimestamp();
+        long last = _lastPresent;
+        _lastPresent = now;
+        if (!AdaptSamples || last == 0 || LitSamples <= 1 || !LastFrameLit) return;
+        double interval = Stopwatch.GetElapsedTime(last, now).TotalMilliseconds;
+        if (interval > PauseMs)
+        {
+            // A hidden window, a debugger or a load is not a rendering cost.
+            _intervalCount = 0;
+            _settle = SettleFrames;
+            return;
+        }
+        if (_settle > 0)
+        {
+            _settle--;
+            return;
+        }
+        _intervals[_intervalCount++] = interval;
+        if (_intervalCount < WindowFrames) return;
+        _intervalCount = 0;
+        Array.Sort(_intervals);
+        double median = _intervals[WindowFrames / 2];
+        if (median <= FrameBudgetMs) return;
+        _pendingCap = LitSamples > 2 && GPUTextureSupportsSampleCount(_device, _worldFormat, GPUSampleCount.SampleCount2)
+            && GPUTextureSupportsSampleCount(_device, Depth, GPUSampleCount.SampleCount2) ? 2 : 1;
+        _settle = SettleFrames;
+        Console.Error.WriteLine(FormattableString.Invariant(
+            $"Mantis native host: frames took {median:0.0} ms, so multisampling drops from {LitSamples}x to {(_pendingCap > 1 ? $"{_pendingCap}x" : "none")}."));
+    }
+}
