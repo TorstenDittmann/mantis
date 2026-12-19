@@ -1,8 +1,31 @@
 # Mantis
 
-**A headless-first C# game engine for people and coding agents.** Run a game at 60 ticks per simulated second, ask what changed at a specific tick, then take control in a browser. The same game code runs on a CPU, in a native desktop window and in browsers with WebGPU. No editor required.
+**An open-source game engine for the agentic era.** Build 2D and 3D games in C#, simulate them headlessly and share them in a browser. Your coding agent writes ordinary C# files, runs the game without a screen and checks what happened at any tick. The same game code runs on a CPU, in a native desktop window and in browsers with WebGPU. No editor required.
 
-[Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.4) · [Get started](docs/beta-start.md) · [Connect an agent](docs/agents.md) · [Play the arcade](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/index.html) · [Roadmap](docs/roadmap.md)
+[Get started](docs/beta-start.md) · [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.4) · [Connect an agent](docs/agents.md) · [Docs](docs) · [Play the arcade](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/index.html) · [Roadmap](docs/roadmap.md)
+
+## From code to playable worlds
+
+| Engine feature | What it does | Learn more |
+| --- | --- | --- |
+| HDR lighting | Tone mapping, exposure control and real-time shadows. | [Color pipeline](docs/hdr.md) · [Clerestory](samples/Clerestory) |
+| PBR materials | Metallic and roughness maps with image-based lighting. | [Materials](docs/materials.md) · [Ornithopter](samples/Ornithopter) |
+| Skeletal animation | Blend animation clips on skinned meshes. | [Animation](docs/animation.md) · [Pelagic](samples/Pelagic) |
+| Procedural modeling | Generate GLB meshes from Sculta source. | [Sculta](docs/sculta.md) · [Astrolabe](samples/Astrolabe) |
+| Local light shadows | Cast dynamic shadows from point lights and spotlights. | [Local lights](docs/local-lights.md) · [Lamplighter](samples/Lamplighter) |
+| 2D and 3D cameras | One simulation, two projections. | [Camera views](docs/camera-views.md) · [Projects](docs/projects.md) |
+| Cloth simulation | Resolve cape collisions against moving armor. | [First Light](samples/FirstLight) |
+| Color grading | Shift the scene from warm to cool in post-processing. | [Post effects](docs/post-effects.md) · [Glasshouse](samples/Glasshouse) |
+| Asset hot reload | Swap materials without restarting the scene. | [Hot reload](docs/hot-reload.md) |
+| Spatial audio | Equal-power stereo panning and distance attenuation. | [Audio](docs/audio.md) |
+| Deployment targets | Web, Windows, macOS and Linux. | [Projects](docs/projects.md) |
+
+| Built for agents | What it does | Learn more |
+| --- | --- | --- |
+| C# development | Build and run C# games with the .NET 10 CLI. | [Build your first game](#build-your-first-game) |
+| Deterministic replay | Compare seeded runs at the first divergent tick. | [Replay](docs/replay.md) |
+| Headless simulation | Run fixed-step simulations on the CPU in CI. | [Use the CLI](#use-the-cli) |
+| MCP integration | Build, replay and inspect game state from a coding agent. | [Agents](docs/agents.md) |
 
 ## Build your first game
 
@@ -40,7 +63,7 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory web
 
 [Open tick 15](http://127.0.0.1:8080/?tick=15&seed=17&view=2d), choose **Take control** and press **V** to switch cameras. Web exports are static files. Serve `.wasm` as `application/wasm`.
 
-## Study a scene
+## Showcase
 
 These scenes play automatically. Select an image to watch the loop or follow a source link to see how the scene works. The screenshots are native Mantis frames rendered with software Vulkan.
 
