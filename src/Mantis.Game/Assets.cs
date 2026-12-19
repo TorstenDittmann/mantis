@@ -41,6 +41,9 @@ public sealed record AssetInfo(string Kind, string Id, string? Source = null,
     public IReadOnlyList<string>? NodeNames { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? MaterialNames { get; init; }
+    /// <summary>Mesh names of a rig with more than one mesh, in pose order.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Parts { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Parameters { get; init; }
     public IReadOnlyDictionary<string, float>? Clips { get; init; }
@@ -319,10 +322,12 @@ public sealed partial class Assets
                             rigFiles.Add(file, rig);
                         }
                         _rigs.Add(id, rig);
-                        rig.Mesh.Describe(new(id));
-                        _metadata.Add(new("rig", id, file, Vertices: rig.Mesh.Vertices.Length, Triangles: rig.Mesh.Indices.Length / 3)
+                        foreach (var part in rig.Parts)
+                            part.Mesh.Describe(rig.Parts.Count == 1 ? new(id) : new(id, Part: part.Name));
+                        _metadata.Add(new("rig", id, file, Vertices: rig.VertexCount, Triangles: rig.TriangleCount)
                         {
-                            Bones = rig.Bones.Count, Clips = rig.Clips.ToDictionary(c => c.Name, c => c.Duration)
+                            Bones = rig.Bones.Count, Clips = rig.Clips.ToDictionary(c => c.Name, c => c.Duration),
+                            Parts = rig.Parts.Count > 1 ? rig.Parts.Select(p => p.Name).ToArray() : null
                         });
                         break;
                     case "sprites":

@@ -206,6 +206,7 @@ public partial class GpuHost : IDisposable
         {
             long before = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
             Upload(commands, scene);
+            DeformSkins(commands, scene, plan);
             ClearNewViewImages(commands);
             if (plan.Has(FrameStage.Shadow)) UploadLocalLights(commands);
             else LocalLightBytes = 0;
@@ -614,7 +615,7 @@ public partial class GpuHost : IDisposable
                     continue;
                 }
             }
-            bindings[0] = new() { Buffer = _buffers[mesh.Vertices].Handle };
+            bindings[0] = new() { Buffer = VertexBuffer(mesh) };
             bindings[1] = new() { Buffer = _buffers[instances].Handle };
             if (maps != null) bindings[2] = new() { Buffer = _buffers[mesh.Uv1!].Handle };
             BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 3u : 2u);
@@ -684,6 +685,7 @@ public partial class GpuHost : IDisposable
             if (_claimed) ReleaseWindowFromGPUDevice(_device, _surface);
             if (_download != 0) ReleaseGPUTransferBuffer(_device, _download);
             ReleaseUploads();
+            ReleaseSkins(pipeline: true);
             ReleaseLighting();
             ReleaseTarget(_postColor);
             ReleaseTarget(_refractionColor);

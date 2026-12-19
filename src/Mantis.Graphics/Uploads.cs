@@ -68,6 +68,7 @@ public partial class GpuHost
         _neededSamplers.Clear();
         _newImages.Clear();
         _changedThisFrame.Clear();
+        EndSkinFrame();
         GeometryBytes = 0;
         foreach (var batch in scene.Batches)
         {
@@ -77,6 +78,13 @@ public partial class GpuHost
             Queue(mesh.Vertices, mesh.VertexRevision);
             Queue(mesh.Indices);
             Queue(instances, batch.InstanceRevision);
+            if (mesh.Skin is { } skin)
+            {
+                // The bind vertices above are the input. The palette is all that changes per pose.
+                Queue(skin.Weights);
+                Queue(skin.Palette, skin.Revision);
+                QueueSkin(skin);
+            }
             bool shaded = mesh.Shading != null && scene.Lighting.HasValue;
             if (mesh.Maps is { } maps)
             {
@@ -210,7 +218,14 @@ public partial class GpuHost
         return Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo
         {
             Size = (uint)bytes,
-            Usage = source is uint[] ? GPUBufferUsageFlags.Index : GPUBufferUsageFlags.Vertex
+            Usage = source switch
+            {
+                uint[] => GPUBufferUsageFlags.Index,
+                // Vertices may be the bind pose of a GPU skin, which the compute pass reads.
+                Vertex[] => GPUBufferUsageFlags.Vertex | GPUBufferUsageFlags.Storage,
+                System.Numerics.Matrix4x4[] or SkinWeights[] => GPUBufferUsageFlags.Storage,
+                _ => GPUBufferUsageFlags.Vertex
+            }
         }));
     }
 
@@ -245,6 +260,8 @@ public partial class GpuHost
                     Vertex[] v => MemoryMarshal.AsBytes(v.AsSpan()),
                     Instance[] i => MemoryMarshal.AsBytes(i.AsSpan()),
                     uint[] indices => MemoryMarshal.AsBytes(indices.AsSpan()),
+                    System.Numerics.Matrix4x4[] palette => MemoryMarshal.AsBytes(palette.AsSpan()),
+                    SkinWeights[] weights => MemoryMarshal.AsBytes(weights.AsSpan()),
                     _ => throw new InvalidOperationException("Unsupported vertex data.")
                 };
                 source.CopyTo(destination.Slice(offset, length));
@@ -266,6 +283,7 @@ public partial class GpuHost
         ReleaseMaterialImages();
         ReleaseEnvironment();
         ReleaseRetired();
+        ReleaseSkins(pipeline: false);
         foreach (var buffer in _buffers.Values) ReleaseGPUBuffer(_device, buffer.Handle);
         _buffers.Clear();
         _visible.Clear();
