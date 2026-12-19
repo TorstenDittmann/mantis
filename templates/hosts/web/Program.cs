@@ -54,6 +54,17 @@ internal static partial class Program
     public static bool Cinematic() => _session.Game.Cinematic;
 
     [JSExport]
+    public static bool Orbits() => _session.Game.Cinematic && _session.Game.Orbits;
+
+    // A pointer drag in CSS pixels and wheel steps, positive away from the viewer. Reset returns to the film's camera.
+    [JSExport]
+    public static void Orbit(double x, double y, double steps, bool reset)
+    {
+        var game = _session.Game;
+        game.Orbit = reset ? default : game.Orbit.Drag((float)x, (float)y).Scroll((float)steps);
+    }
+
+    [JSExport]
     public static bool Commands() => _session.Game is CommandGame;
 
     [JSExport]

@@ -141,7 +141,8 @@ public partial class Film : Game
             fov = 39 + 12 * u; focus = eye.Z;
         }
     }
-    public Vector3 orbit;
+    // Viewers may drag to turn around the shot's target and scroll to move closer or further.
+    public override bool Orbits => true;
     public bool boots, waterfall;
     public Scene scene = new();
     public Dictionary<Mesh, int> kinds = new();
@@ -160,12 +161,12 @@ public partial class Film : Game
     public override Scene Draw(bool is3D, float aspect, float yaw)
     {
         Vector3 from = eye;
-        if (orbit != Vector3.Zero)
+        if (Orbit != default)
         {
             var offset = eye - aim;
-            float yawAngle = Atan2(offset.X, offset.Z) - orbit.X;
-            float pitch = Math.Clamp(Asin(offset.Y / offset.Length()) + orbit.Y, -1.46f, 1.46f);
-            from = aim + offset.Length() * Exp(orbit.Z) * (Cos(pitch) * radial(yawAngle) + Sin(pitch) * Y);
+            float yawAngle = Atan2(offset.X, offset.Z) - Orbit.Yaw;
+            float pitch = Math.Clamp(Asin(offset.Y / offset.Length()) + Orbit.Pitch, -1.46f, 1.46f);
+            from = aim + offset.Length() * Exp(Orbit.Zoom) * (Cos(pitch) * radial(yawAngle) + Sin(pitch) * Y);
             from.Y = Max(.12f, from.Y);
         }
         scene.ViewProjection = new CameraPose(from, aim, fov * PI / 180).ViewProjection(aspect, .06f, 350);

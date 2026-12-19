@@ -2,7 +2,10 @@ using static SDL3.SDL;
 
 namespace Mantis.Sdl;
 
-/// <summary>Button values are 0 or 1. Sticks use [-1,1]. Mouse motion carries relative pixel deltas.</summary>
+/// <summary>
+/// Button values are 0 or 1. Sticks use [-1,1]. Mouse motion and drags carry relative pixel deltas.
+/// Wheel values are steps, positive away from the viewer.
+/// </summary>
 public readonly record struct SdlInput(string Name, double Value = 1, double Y = 0)
 {
     public string? Text { get; init; }
@@ -57,6 +60,13 @@ public sealed partial class SdlHost
             {
                 if (type == EventType.KeyDown && !e.Key.Repeat)
                     yield return new(e.Key.Key.ToString().ToLowerInvariant());
+                // Pointer gestures for viewers: a held left button drags, the wheel zooms, a double-click resets.
+                else if (type == EventType.MouseMotion && (e.Motion.State & MouseButtonFlags.Left) != 0)
+                    yield return new("drag", e.Motion.XRel, e.Motion.YRel);
+                else if (type == EventType.MouseWheel)
+                    yield return new("wheel", e.Wheel.Direction == MouseWheelDirection.Flipped ? -e.Wheel.Y : e.Wheel.Y);
+                else if (type == EventType.MouseButtonDown && e.Button.Button == ButtonLeft && e.Button.Clicks == 2)
+                    yield return new("doubleclick");
                 continue;
             }
 
