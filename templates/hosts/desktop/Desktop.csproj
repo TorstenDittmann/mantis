@@ -4,6 +4,9 @@
     <OutputType>Exe</OutputType>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Exports are self-contained. Trimming drops the unused parts of the .NET runtime,
+         which shrinks the starter game's executable from 79 MB to 16 MB. -->
+    <PublishTrimmed>true</PublishTrimmed>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../Game.csproj" />
