@@ -132,14 +132,14 @@ partial class Film
         return EnvironmentMap.Bake(width, height, sky, size: 32, samples: 96);
     }
 
-    // Spray hangs where the falls strike the ledge and the pool.
+    // Spray hangs where the falls strike the ledge and the pool, thin enough to see the rock through it.
     static readonly FogVolume[] mist =
     [
-        new(V(-13.5f, -9.6f, -40.5f), 3.2f, .3f, V(.82f, .88f, .92f)) { Drift = V(.2f, .5f, .3f) },
-        new(V(-1, -32.5f, -35), 6, .3f, V(.85f, .9f, .94f)) { Drift = V(.3f, .7f, .5f) },
-        new(V(9, -32, -34), 7, .32f, V(.85f, .9f, .94f)) { Drift = V(-.2f, .8f, .6f) },
-        new(V(19, -32.5f, -35), 6, .5f, V(.85f, .9f, .94f)) { Drift = V(.3f, .6f, .4f) },
-        new(V(7, -27, -30), 11, .08f, V(.85f, .9f, .94f)) { Drift = V(.2f, 1.1f, .9f) },
+        new(V(-13.5f, -9.6f, -40.5f), 3.2f, .12f, V(.82f, .88f, .92f)) { Drift = V(.2f, .5f, .3f) },
+        new(V(-1, -32.5f, -35), 6, .07f, V(.85f, .9f, .94f)) { Drift = V(.3f, .7f, .5f) },
+        new(V(9, -32, -34), 7, .07f, V(.85f, .9f, .94f)) { Drift = V(-.2f, .8f, .6f) },
+        new(V(19, -32.5f, -35), 6, .09f, V(.85f, .9f, .94f)) { Drift = V(.3f, .6f, .4f) },
+        new(V(7, -27, -30), 11, .025f, V(.85f, .9f, .94f)) { Drift = V(.2f, 1.1f, .9f) },
     ];
     ScreenEffect? grade;
 
@@ -181,7 +181,7 @@ partial class Film
         scene.Environment = new(panorama ??= Panorama(), Intensity: float.Lerp(.55f, .75f, dawn));
         scene.Atmosphere = new Atmosphere
         {
-            Density = float.Lerp(.014f, .008f, dawn), Height = .3f, Falloff = .09f, Anisotropy = .5f,
+            Density = float.Lerp(.009f, .005f, dawn), Height = .3f, Falloff = .09f, Anisotropy = .5f,
             Albedo = V(.88f, .92f, .96f),
             SunIntensity = float.Lerp(.8f, .6f, dawn),
             Ambient = L(V(.05f, .075f, .1f), V(.05f, .042f, .036f), dawn),

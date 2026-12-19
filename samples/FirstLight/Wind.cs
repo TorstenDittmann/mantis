@@ -25,11 +25,12 @@ partial class Film
             .With("shine", 0).With("tint", new Vector4(2.3f, 1.11f, .32f, 0));
         moteMesh = new(quad.Vertices, quad.Indices) { Shading = glow };
         sprayMesh = new(quad.Vertices, quad.Indices) { Shading = assets.Surface("spray").CreateMaterial(Pbr(1, 1, 1, 0, .6f)) };
-        // One parcel in Thin stands for the others. Each draws larger and more opaque.
+        // One parcel in Thin stands for the others. Each draws longer and more opaque.
         var kept = new List<Instance>();
         for (int i = 0; i < parcels.Length; i += Thin) kept.Add(parcels[i]);
         parcels = kept.ToArray();
         spray = new(new Instance[parcels.Length]);
+        sprayed = new Instance[parcels.Length];
         if (flockRest != null)
         {
             var src = flockRest;
@@ -40,7 +41,8 @@ partial class Film
             flock = new(vs, ids) { Material = MaterialOf(21) };
         }
     }
-    const int Thin = 12;
+    const int Thin = 6;
+    Instance[] sprayed = [];
     Mesh? moteMesh, sprayMesh;
 
     void Animate(Vector3 from)
@@ -51,9 +53,9 @@ partial class Film
         bool forest = Forest;
         if (forest) foreach (var group in swaying)
         {
-            for (int i = 0; i < group.Rest.Length; i++)
+            for (int i = 0; i < group.Half.Length; i++)
             {
-                var m = group.Rest[i].Model;
+                var m = group.Half[i].Model;
                 var o = m.Translation;
                 float size = V(m.M21, m.M22, m.M23).Length();
                 Vector3 d;
@@ -64,7 +66,7 @@ partial class Film
                 }
                 else d = V(.5f * .031f * Sin(t * 1.98f + o.Z), 0, 0);
                 m.M21 += d.X; m.M22 += d.Y; m.M23 += d.Z;
-                group.Live![i] = group.Rest[i] with { Model = m };
+                group.Live![i] = group.Half[i] with { Model = m };
             }
         }
         // Copper beech leaves tumble down through the light.
@@ -169,7 +171,8 @@ partial class Film
     void Spray(float clock, Vector3 eyePosition, Vector3 forward)
     {
         float t = clock * .435f;
-        for (int j = 0; j < parcels.Length; j++)
+        // Parcels are independent, so evaluate them on every core and hand the results over in order.
+        Parallel.For(0, parcels.Length, j =>
         {
             var s = parcels[j].Model;
             var inlet = parcels[j].Color;
@@ -206,12 +209,14 @@ partial class Film
             var major = speed > .0001f ? across / speed : Y;
             var minor = Vector3.Cross(forward, major);
             float stretch = mode >= 2 ? .009f : float.Lerp(.014f, .026f, s.M41);
-            float r = radius * 2.1f, length = r + Min(r * 2.25f, speed * stretch * 6);
+            // Narrow streaks along the fall read as a sheet of water rather than a pile of discs.
+            float r = radius * 1.25f, length = r + Min(r * 5, speed * stretch * 9);
             var model = new Matrix4x4(
                 minor.X * 2 * r, minor.Y * 2 * r, minor.Z * 2 * r, 0,
                 major.X * 2 * length, major.Y * 2 * length, major.Z * 2 * length, 0,
                 forward.X, forward.Y, forward.Z, 0, p.X, p.Y, p.Z, 1);
-            spray![j] = new(model, new(Max(0, charge) * 1.15f, aeration, Max(0, glow) * .5f, 0));
-        }
+            sprayed[j] = new(model, new(Max(0, charge) * .62f, aeration, Max(0, glow) * .5f, 0));
+        });
+        for (int j = 0; j < sprayed.Length; j++) spray![j] = sprayed[j];
     }
 }
