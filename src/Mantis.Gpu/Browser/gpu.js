@@ -633,6 +633,7 @@ const imports = {
             compute: { module: get(u32(compute, L.ComputeState.module)), entryPoint: text(compute, L.ComputeState.entryPoint) },
         }));
     },
+    computePipelineGetBindGroupLayout: (pipeline, index) => put(get(pipeline).getBindGroupLayout(index)),
     commandEncoderBeginComputePass: (encoder, p) =>
         put(get(encoder).beginComputePass(p ? { label: text(p, L.ComputePassDescriptor.label) } : undefined)),
     computePassEncoderSetPipeline: (pass, pipeline) => get(pass).setPipeline(get(pipeline)),
@@ -655,6 +656,7 @@ const imports = {
         get(pass).draw(vertices, instances, firstVertex, firstInstance),
     renderPassEncoderDrawIndexed: (pass, indices, instances, firstIndex, baseVertex, firstInstance) =>
         get(pass).drawIndexed(indices, instances, firstIndex, baseVertex, firstInstance),
+    renderPassEncoderDrawIndexedIndirect: (pass, buffer, offset) => get(pass).drawIndexedIndirect(get(buffer), offset),
     renderPassEncoderEnd: pass => get(pass).end(),
     renderPassEncoderRelease: release,
 

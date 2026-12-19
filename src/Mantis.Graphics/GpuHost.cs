@@ -87,7 +87,8 @@ public partial class GpuHost : IDisposable
             }
 
             _color = Target(Width, Height, Rgba, GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler);
-            _depth = Target(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget);
+            // Sampled by the occlusion cull's depth pyramid.
+            _depth = Target(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler);
             _sampler = Require(CreateGPUSampler(_device, new GPUSamplerCreateInfo
             {
                 MinFilter = GPUFilter.Nearest,
@@ -242,8 +243,10 @@ public partial class GpuHost : IDisposable
                         depthPass = Elapsed(begin);
                         break;
                     case FrameStage.Opaque:
+                        CullOcclusion(commands, scene);
                         Render(commands, scene, RenderPass.Color, plan.Has(FrameStage.Transparent), _refractionColor != 0,
                             keepDepth: opaqueDepth);
+                        _occlusionReady = false;
                         if (opaqueDepth) KeepSceneDepth(commands);
                         color = Elapsed(begin);
                         break;
@@ -606,6 +609,22 @@ public partial class GpuHost : IDisposable
             // The sky shader pins depth to w, beyond the far plane.
             int runs = 1;
             _runs[0] = (0, instances.Length);
+            // The main opaque pass draws the instances the occlusion cull kept.
+            if (required == RenderPass.Color && !camera && active == null && _activeView == null
+                && OccludedDraw(index, out uint firstByte, out uint argumentByte))
+            {
+                bindings[0] = new() { Buffer = VertexBuffer(mesh) };
+                bindings[1] = new() { Buffer = _visibleInstances, Offset = firstByte };
+                if (maps != null) bindings[2] = new() { Buffer = _buffers[mesh.Uv1!].Handle };
+                BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 3u : 2u);
+                BindGPUIndexBuffer(pass, new GPUBufferBinding { Buffer = _buffers[mesh.Indices].Handle },
+                    GPUIndexElementSize.IndexElementSize32Bit);
+                DrawGPUIndexedPrimitivesIndirect(pass, _drawArguments, argumentByte, 1);
+                DrawCalls++;
+                // The kept count stays on the GPU. Count every tested instance, as without the cull.
+                Triangles += (long)(mesh.Indices.Length / 3) * instances.Length;
+                continue;
+            }
             if (cull && batch.Bounds is { } bounds)
             {
                 // A vertex function moved the instances away from their transforms. Only the batch's own box holds them.
@@ -697,6 +716,7 @@ public partial class GpuHost : IDisposable
             if (_download != 0) ReleaseGPUTransferBuffer(_device, _download);
             ReleaseUploads();
             ReleaseSkins(pipeline: true);
+            ReleaseOcclusion();
             ReleaseLighting();
             ReleaseTarget(_postColor);
             ReleaseTarget(_refractionColor);

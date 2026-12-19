@@ -113,6 +113,7 @@ internal static unsafe partial class Gpu
         if (IsBrowser) Browser.Release((nint)computePipeline);
         else Wgpu.ComputePipelineRelease(computePipeline);
     }
+    public static nint ComputePipelineGetBindGroupLayout(nint computePipeline, uint groupIndex) => IsBrowser ? (nint)Browser.ComputePipelineGetBindGroupLayout((nint)computePipeline, (int)groupIndex) : Wgpu.ComputePipelineGetBindGroupLayout(computePipeline, groupIndex);
     public static nint DeviceCreateComputePipeline(nint device, ComputePipelineDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreateComputePipeline((nint)device, (nint)descriptor) : Wgpu.DeviceCreateComputePipeline(device, descriptor);
     public static nint DeviceCreateBindGroup(nint device, BindGroupDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreateBindGroup((nint)device, (nint)descriptor) : Wgpu.DeviceCreateBindGroup(device, descriptor);
     public static nint DeviceCreateBindGroupLayout(nint device, BindGroupLayoutDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreateBindGroupLayout((nint)device, (nint)descriptor) : Wgpu.DeviceCreateBindGroupLayout(device, descriptor);
@@ -168,6 +169,11 @@ internal static unsafe partial class Gpu
     {
         if (IsBrowser) Browser.RenderPassEncoderDrawIndexed((nint)renderPassEncoder, (int)indexCount, (int)instanceCount, (int)firstIndex, baseVertex, (int)firstInstance);
         else Wgpu.RenderPassEncoderDrawIndexed(renderPassEncoder, indexCount, instanceCount, firstIndex, baseVertex, firstInstance);
+    }
+    public static void RenderPassEncoderDrawIndexedIndirect(nint renderPassEncoder, nint indirectBuffer, ulong indirectOffset)
+    {
+        if (IsBrowser) Browser.RenderPassEncoderDrawIndexedIndirect((nint)renderPassEncoder, (nint)indirectBuffer, (long)indirectOffset);
+        else Wgpu.RenderPassEncoderDrawIndexedIndirect(renderPassEncoder, indirectBuffer, indirectOffset);
     }
     public static void RenderPassEncoderEnd(nint renderPassEncoder)
     {
@@ -323,6 +329,10 @@ internal static unsafe partial class Browser
     public static partial void ComputePassEncoderSetBindGroup(nint computePassEncoder, int groupIndex, nint group);
     [JSImport("computePassEncoderSetPipeline", Module)]
     public static partial void ComputePassEncoderSetPipeline(nint computePassEncoder, nint pipeline);
+    [JSImport("computePipelineGetBindGroupLayout", Module)]
+    public static partial nint ComputePipelineGetBindGroupLayout(nint computePipeline, int groupIndex);
+    [JSImport("renderPassEncoderDrawIndexedIndirect", Module)]
+    public static partial void RenderPassEncoderDrawIndexedIndirect(nint renderPassEncoder, nint indirectBuffer, [JSMarshalAs<JSType.Number>] long indirectOffset);
     [JSImport("deviceCreateComputePipeline", Module)]
     public static partial nint DeviceCreateComputePipeline(nint device, nint descriptor);
     [JSImport("deviceCreateBindGroup", Module)]

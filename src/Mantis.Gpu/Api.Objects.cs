@@ -131,6 +131,8 @@ public static unsafe partial class Api
         public uint StagingUsed;
         public readonly byte[][] VertexUniforms = new byte[4][], FragmentUniforms = new byte[4][];
         public readonly int[] VertexLengths = new int[4], FragmentLengths = new int[4];
+        public readonly byte[][] ComputeUniforms = new byte[4][];
+        public readonly int[] ComputeLengths = new int[4];
         public int UniformVersion;
         public nint UniformBuffer;
         public byte[] UniformData = [];

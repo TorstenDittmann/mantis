@@ -161,6 +161,12 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     /// skip the batch outside it. <see cref="ParticleEmitter"/> sets it.
     /// </summary>
     public BatchBounds? Bounds { get; init; }
+    /// <summary>
+    /// The farthest, in world units, that the mesh's vertex function moves any vertex from where the
+    /// instance transform puts it. Occlusion culling grows each instance's box by this much. A batch
+    /// whose mesh has a vertex function and no reach is never occlusion culled. See docs/occlusion-culling.md.
+    /// </summary>
+    public float? VertexReach { get; init; }
     /// <summary>Zero for immutable arrays. Dynamic arrays share their revision across all batches.</summary>
     public ulong InstanceRevision => DynamicInstances.RevisionOf(Instances);
     /// <summary>

@@ -11,6 +11,8 @@ partial class Film
         public required Instance[] Rest;
         public required Vector3 Center;
         public required float Radius;
+        // How far Art/wind.glsl moves any vertex of the cell's instances, for the engine's occlusion culling.
+        public required float Reach;
     }
 
     const float CellSize = 8;
@@ -28,6 +30,8 @@ partial class Film
         var lo = new Vector3(float.MaxValue); var hi = -lo;
         foreach (var v in b.Mesh.Vertices) { lo = Vector3.Min(lo, v.Position); hi = Vector3.Max(hi, v.Position); }
         var middle = (lo + hi) / 2; float reach = (hi - lo).Length() / 2;
+        // wind.glsl adds local.y times a gust of at most |(.114 + .048, .042, .052)| times the up axis's scale.
+        float tallest = Max(Abs(lo.Y), Abs(hi.Y));
         var groups = new Dictionary<(int, int), List<Instance>>();
         foreach (var instance in b.Instances)
         {
@@ -39,16 +43,18 @@ partial class Film
         foreach (var list in groups.Values)
         {
             lo = new Vector3(float.MaxValue); hi = -lo;
+            float sway = 0;
             foreach (var instance in list)
             {
                 var m = instance.Model;
                 float scale = Max(V(m.M11, m.M12, m.M13).Length(), Max(V(m.M21, m.M22, m.M23).Length(), V(m.M31, m.M32, m.M33).Length()));
                 // Art/wind.glsl shears the top of a blade by up to a fifth of its height on the GPU.
                 float r = reach * scale * (Sways(kind) ? 1.25f : 1);
+                if (Sways(kind)) sway = Max(sway, .1752f * tallest * V(m.M21, m.M22, m.M23).Length());
                 var c = Vector3.Transform(middle, m);
                 lo = Vector3.Min(lo, c - new Vector3(r)); hi = Vector3.Max(hi, c + new Vector3(r));
             }
-            cells.Add(new() { Kind = kind, Mesh = mesh, Rest = list.ToArray(), Center = (lo + hi) / 2, Radius = (hi - lo).Length() / 2 });
+            cells.Add(new() { Kind = kind, Mesh = mesh, Rest = list.ToArray(), Center = (lo + hi) / 2, Radius = (hi - lo).Length() / 2, Reach = sway });
         }
     }
 
@@ -80,7 +86,7 @@ partial class Film
             bool seen = InView(cell.Center, cell.Radius);
             if (Undergrowth(cell.Kind))
             {
-                if (seen) scene.Batches.Add(new(cell.Mesh, cell.Rest) { Passes = RenderPass.Color });
+                if (seen) scene.Batches.Add(new(cell.Mesh, cell.Rest) { Passes = RenderPass.Color, VertexReach = cell.Reach });
                 continue;
             }
             if (seen) scene.Batches.Add(new(cell.Mesh, cell.Rest) { Passes = RenderPass.Color });

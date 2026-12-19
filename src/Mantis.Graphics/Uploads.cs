@@ -224,6 +224,8 @@ public partial class GpuHost
                 // Vertices may be the bind pose of a GPU skin, which the compute pass reads.
                 Vertex[] => GPUBufferUsageFlags.Vertex | GPUBufferUsageFlags.Storage,
                 System.Numerics.Matrix4x4[] or SkinWeights[] => GPUBufferUsageFlags.Storage,
+                // The occlusion cull reads instances.
+                Instance[] => GPUBufferUsageFlags.Vertex | GPUBufferUsageFlags.Storage,
                 _ => GPUBufferUsageFlags.Vertex
             }
         }));

@@ -34,7 +34,7 @@ public partial class GpuHost
     {
         nint color = Target(width, height, Rgba, GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler);
         nint depth;
-        try { depth = Target(width, height, Depth, GPUTextureUsageFlags.DepthStencilTarget); }
+        try { depth = Target(width, height, Depth, GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler); }
         catch
         {
             ReleaseTarget(color);
