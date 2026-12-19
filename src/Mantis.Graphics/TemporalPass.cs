@@ -44,7 +44,10 @@ public partial class GpuHost
         _exposureHistory.Invalidate();
     }
 
-    /// <summary>Download each frame's motion vectors into <see cref="MotionVectors"/>. For tests. Waits for the GPU.</summary>
+    /// <summary>
+    /// Download each frame's motion vectors into <see cref="MotionVectors"/>. For tests. Waits for the GPU,
+    /// so the browser ignores it: read <see cref="MotionTarget"/> there.
+    /// </summary>
     public bool CaptureMotion { get; set; }
     /// <summary>
     /// The last captured motion vectors, four floats per pixel, top row first: motion in normalized
@@ -52,12 +55,18 @@ public partial class GpuHost
     /// history, 0.5 for one without and 0 for the background. Null without a capture.
     /// </summary>
     public float[]? MotionVectors { get; private set; }
+    /// <summary>
+    /// The last frame's motion vector target, RGBA16F in the layout of <see cref="MotionVectors"/>, or 0
+    /// without motion. For browser tests, which cannot wait for <see cref="CaptureMotion"/> and read it themselves.
+    /// </summary>
+    public nint MotionTarget => _motionActive ? _motion : 0;
     private nint _motionDownload;
     private int _motionDownloadBytes;
 
     private bool DownloadMotion(nint commands)
     {
-        if (!CaptureMotion && !DebugMotion || _motion == 0)
+        // The browser cannot wait for a download. Pages read MotionTarget themselves.
+        if (!CaptureMotion && !DebugMotion || _motion == 0 || OperatingSystem.IsBrowser())
         {
             MotionVectors = null;
             return false;
