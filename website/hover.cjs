@@ -1,5 +1,6 @@
 const { chromium } = require("playwright-core");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 (async () => {
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,
@@ -93,9 +94,10 @@ const assert = require("node:assert/strict");
         assert.ok(changed > 400, name + " should visibly change");
       }
       if (process.env.CAPTURE && name === "Pelagic") {
-        await card.screenshot({ path: "../motion1.png" });
+        fs.mkdirSync("../artifacts/website", { recursive: true });
+        await card.screenshot({ path: "../artifacts/website/motion1.png" });
         await page.waitForTimeout(1250);
-        await card.screenshot({ path: "../motion2.png" });
+        await card.screenshot({ path: "../artifacts/website/motion2.png" });
       }
       console.log(
         name,
