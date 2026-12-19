@@ -155,6 +155,10 @@ public partial class GpuHost : IDisposable
         Triangles = CulledInstances = 0;
         Array.Clear(_stats);
         Array.Clear(_cascadeStats);
+        Array.Clear(_cachedStats);
+        _staticRedraws = 0;
+        StaticCascadeBypassed = false;
+        StaticCascadeCopyBytes = 0;
         ApplySampleCap();
         ApplyRenderScale();
         RenderDebug.Saved? debug = _debug != DebugView.None ? RenderDebug.Apply(scene, _debug) : null;

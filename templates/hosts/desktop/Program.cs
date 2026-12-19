@@ -260,6 +260,8 @@ try
             ["reflectionResets"] = host.ReflectionResets,
             ["localShadowFaces"] = host.LocalShadowFaces, ["localShadowsDropped"] = host.LocalShadowsDropped,
             ["shadowCascades"] = host.ShadowCascades,
+            ["staticCascadeBypassed"] = host.StaticCascadeBypassed,
+            ["staticCascadeCopyBytes"] = host.StaticCascadeCopyBytes,
             ["stages"] = Stages(), ["targetCount"] = host.TargetCount, ["targetReleases"] = host.TargetReleases
         }.ToJsonString();
         File.WriteAllText(Path.Combine(path!, "sequence.json"), receipt + Environment.NewLine);
@@ -279,6 +281,8 @@ try
         ["worldFormat"] = host.WorldFormat, ["hdrStatus"] = host.HdrStatus, ["hdrReason"] = host.HdrReason,
         ["localShadowFaces"] = host.LocalShadowFaces, ["localShadowsDropped"] = host.LocalShadowsDropped,
         ["shadowCascades"] = host.ShadowCascades,
+        ["staticCascadeBypassed"] = host.StaticCascadeBypassed,
+        ["staticCascadeCopyBytes"] = host.StaticCascadeCopyBytes,
         ["rendererBuild"] = typeof(NativeHost).Module.ModuleVersionId, ["quality"] = Settings(),
         ["measurements"] = measurements, ["debug"] = Inspection(),
         ["audio"] = audio == null ? null : new JsonObject { ["driver"] = audio.Driver, ["muted"] = audio.Muted,
@@ -464,8 +468,12 @@ try
             var counts = host.PassStats(stage);
             // Sun cascades in atlas order. Local light faces are in the shadow totals only.
             var cascades = stage == FrameStage.Shadow && host.ShadowCascades > 0
-                ? Json.List(Enumerable.Range(0, host.ShadowCascades).Select(i => host.CascadeStats(i))
-                    .Select(c => new JsonObject { ["drawCalls"] = c.DrawCalls, ["triangles"] = c.Triangles })) : null;
+                ? Json.List(Enumerable.Range(0, host.ShadowCascades).Select(i => new JsonObject
+                {
+                    ["drawCalls"] = host.CascadeStats(i).DrawCalls, ["triangles"] = host.CascadeStats(i).Triangles,
+                    ["redrawn"] = (host.StaticCascadeRedraws & (1 << i)) != 0,
+                    ["cachedTriangles"] = host.CachedCascadeStats(i).Triangles
+                })) : null;
             return new JsonObject
             {
                 ["cpuMs"] = ms, ["gpuMs"] = (double?)null, ["drawCalls"] = counts.DrawCalls, ["triangles"] = counts.Triangles,
@@ -496,6 +504,8 @@ try
             ["reflectionResets"] = host.ReflectionResets,
             ["localShadowFaces"] = host.LocalShadowFaces, ["localShadowsDropped"] = host.LocalShadowsDropped,
             ["shadowCascades"] = host.ShadowCascades,
+            ["staticCascadeBypassed"] = host.StaticCascadeBypassed,
+            ["staticCascadeCopyBytes"] = host.StaticCascadeCopyBytes,
             ["localLights"] = new JsonObject
             {
                 ["count"] = host.LocalLightCount, ["visible"] = host.VisibleLocalLights,

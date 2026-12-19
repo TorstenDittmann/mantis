@@ -9,7 +9,7 @@ using Mantis.TestSupport;
 
 const int Width = 241, Height = 161;
 const int Yard = 0, Pan = 1, Contact = 2, Budget = 3, Cache = 4;
-const int CacheSteps = 8;
+const int CacheSteps = 15;
 const int Noon = 0, Sunset = 1;
 // scene, sun, cascades, stable texels, contact shadows, camera step or local shadow budget
 int[][] frames =
@@ -48,7 +48,7 @@ return await Check.Run(async () =>
     // The browser runs the same renderer, so its counters match the desktop's frame by frame.
     for (var n = 0; n < sdl.Length; n++)
     {
-        foreach (var key in new[] { "cascades", "faces", "dropped", "targets", "bytes", "releases", "depth" })
+        foreach (var key in new[] { "cascades", "bypassed", "copyBytes", "faces", "dropped", "targets", "bytes", "releases", "depth" })
             Check.That(JsonNode.DeepEquals(sdl[n][key], web[n][key]), ("counters", n, key, sdl[n][key]?.ToJsonString(), web[n][key]?.ToJsonString()));
         // One depth atlas per cascade set and a depth target with contact shadows stay live.
         Check.That((int)web[n]["live"]! >= 1, ("live depth textures", n, (int)web[n]["live"]!));
@@ -206,6 +206,11 @@ static List<int> Shimmer(List<Rgb> images)
 static int CheckCache(string name, int n, int[] frame, JsonNode result)
 {
     var (cached, step) = (frame[4] != 0, frame[5]);
+    bool bypassed = (bool)result["bypassed"]!;
+    Check.That(bypassed == (cached && step is 7 or 8 or 11 or 12), (name, step, bypassed));
+    const long atlas = 4L * 1024 * 1024 * 4;
+    long copied = cached && step > 0 && !bypassed ? atlas : 0;
+    Check.That((long)result["copyBytes"]! == copied, (name, step, copied, result["copyBytes"]));
     Check.That(!(bool)result["depth"]!, (name, n, result.ToJsonString()));
     var moving = 12 * (1 + (step == 5 ? 1 : 0));
     var stat = 12 * (4 + (step >= 6 ? 1 : 0));
@@ -216,7 +221,7 @@ static int CheckCache(string name, int n, int[] frame, JsonNode result)
         int draws = (int)c["drawCalls"]!, triangles = (int)c["triangles"]!, cachedTriangles = (int)c["cachedTriangles"]!;
         var redrawn = (bool)c["redrawn"]!;
         var later = step >= 5 ? 1 : 0;
-        if (!cached || step == 0)
+        if (!cached || step == 0 || bypassed)
             // Without the cache, or before any caster arrived twice, every caster in range draws every frame.
             Check.That(draws <= 2 + later && triangles <= 12 * (5 + later) && !redrawn && cachedTriangles == 0, (name, n, result["cascades"]!.ToJsonString()));
         else if (redrawn)
@@ -227,7 +232,7 @@ static int CheckCache(string name, int n, int[] frame, JsonNode result)
     // The widest cascade covers the whole scene.
     var widest = cascades[^1];
     Check.That((int)widest["triangles"]! + (int)widest["cachedTriangles"]! == moving + stat, (name, n, result["cascades"]!.ToJsonString()));
-    var bytes = 4L * 1024 * 1024 * 4 * (cached && step > 0 ? 2 : 1) + 8 * Width * Height;
+    var bytes = atlas * (cached && step > 0 ? 2 : 1) + 8 * Width * Height;
     Check.That((long)result["bytes"]! == bytes, (name, n, (long)result["bytes"]!, bytes));
     return cascades.Select((c, i) => (bool)c["redrawn"]! ? 1 << i : 0).Sum();
 }
@@ -239,6 +244,8 @@ void CheckCachedImages(string name, List<Rgb> images, List<int> masks)
     // redraws nothing, a small move refits only some maps and a new static caster redraws all.
     Check.That(masks[0] == 0 && masks[1] == 15 && masks[3] == 0 && masks[4] == 0 && masks[6] == 15, (name, string.Join(",", masks)));
     Check.That(masks.Any(m => 0 < m && m < 15), ("no partial redraw", name, string.Join(",", masks)));
+    // The moving sun refits all maps, bypasses twice, then holds for a refill and a hit.
+    Check.That(masks.Skip(7).SequenceEqual([0, 0, 15, 15, 0, 0, 15, 0]), (name, string.Join(",", masks)));
     for (var step = 0; step < CacheSteps; step++)
         Check.That(images[firstCache + step].SameAs(images[firstCache + CacheSteps + step]), ("cached frame differs", name, step));
 }
@@ -304,6 +311,12 @@ void Verify(string nativeDir, JsonNode[] results, string? output, bool native)
         }
     }
     CheckCachedImages(name, images, masks);
+    for (int step = 0; step < CacheSteps; step++)
+    {
+        var hash = (string?)results[firstCache + step]["depthHash"];
+        Check.That(!string.IsNullOrEmpty(hash) && hash == (string?)results[firstCache + CacheSteps + step]["depthHash"],
+            ("cached depth differs", name, step));
+    }
     var stable = Shimmer(images[4..10]);
     var unstable = Shimmer(images[10..16]);
     Check.That(stable.Max() <= 3, ("shimmer", name, string.Join(",", stable)));
