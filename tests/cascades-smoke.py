@@ -1,5 +1,6 @@
 """Check cascaded sun shadows on SDL and the web: thin casters at noon and sunset, blended cascade
-transitions, contact shadows, local shadow budgets, per-cascade counts and shimmer under motion."""
+transitions, contact shadows, local shadow budgets, per-cascade counts, shimmer under motion and
+cached static casters, which must match drawing every caster every frame."""
 import argparse
 import base64
 import io
@@ -16,7 +17,8 @@ from render_probe import build, webgl
 
 
 WIDTH, HEIGHT = 241, 161
-YARD, PAN, CONTACT, BUDGET = 0, 1, 2, 3
+YARD, PAN, CONTACT, BUDGET, CACHE = 0, 1, 2, 3, 4
+CACHE_STEPS = 8
 NOON, SUNSET = 0, 1
 # scene, sun, cascades, stable texels, contact shadows, camera step or local shadow budget
 FRAMES = [
@@ -25,7 +27,10 @@ FRAMES = [
     *[(PAN, SUNSET, 4, 0, 0, step) for step in range(6)],
     (CONTACT, SUNSET, 4, 1, 1, 0), (CONTACT, SUNSET, 4, 1, 0, 0),
     (BUDGET, NOON, 4, 1, 0, 7), (BUDGET, NOON, 4, 1, 0, 24), (BUDGET, NOON, 1, 1, 0, 1),
+    # The fifth field turns the static cache on, then off, over the same camera path.
+    *[(CACHE, SUNSET, 4, 1, cached, step) for cached in (1, 0) for step in range(CACHE_STEPS)],
 ]
+FIRST_CACHE = FRAMES.index((CACHE, SUNSET, 4, 1, 1, 0))
 CASTERS = [((-1.2, 1.5, 7), (.06, 3, .06)), ((1, 1.5, 3), (.06, 3, .06)), ((-2, 1.5, -8), (.06, 3, .06)),
            ((2, 1.5, -16), (.06, 3, .06)), ((-.5, 1.2, 5.5), (1.6, .8, .03)), ((-4, 2, -28), (.4, 4, .4))]
 SOFTNESS, TRANSITION, EXPOSURE = .04, .15, .65
@@ -168,9 +173,42 @@ def shimmer(images):
     return changed
 
 
+def check_cache(name, n, frame, result):
+    """Per-cascade counts of the cache scene: four static poles, a moving pole and, from step 5, a plate."""
+    cached, step = frame[4], frame[5]
+    assert not result['depth'], (name, n, result)
+    moving = 12 * (1 + (step == 5))
+    static = 12 * (4 + (step >= 6))
+    for c in result['cascades']:
+        if not cached or step == 0:
+            # Without the cache, or before any caster arrived twice, every caster draws every frame.
+            assert c == dict(drawCalls=2 + (step >= 5), triangles=12 * (5 + (step >= 5)),
+                             redrawn=False, cachedTriangles=0), (name, n, result['cascades'])
+        elif c['redrawn']:
+            assert (c['triangles'], c['cachedTriangles']) == (moving + static, 0), (name, n, result['cascades'])
+        else:
+            assert (c['triangles'], c['cachedTriangles']) == (moving, static), (name, n, result['cascades'])
+    bytes = 4 * 1024 * 1024 * 4 * (2 if cached and step else 1) + 8 * WIDTH * HEIGHT
+    assert result['bytes'] == bytes, (name, n, result['bytes'], bytes)
+    return sum(c['redrawn'] << i for i, c in enumerate(result['cascades']))
+
+
+def check_cached_images(name, images, masks):
+    """Cached frames equal the uncached frames of the same step. Check when the cache redraws."""
+    # The first cached frame draws every caster. The second fills the cache, holding the camera
+    # redraws nothing, a small move refits only some maps and a new static caster redraws all.
+    assert masks[0] == 0 and masks[1] == 15 and masks[3] == masks[4] == 0 and masks[6] == 15, (name, masks)
+    assert any(0 < m < 15 for m in masks), ('no partial redraw', name, masks)
+    for step in range(CACHE_STEPS):
+        on, off = images[FIRST_CACHE + step], images[FIRST_CACHE + CACHE_STEPS + step]
+        diff = ImageChops.difference(on, off).getbbox()
+        assert diff is None, ('cached frame differs', name, step, diff)
+    return masks
+
+
 def check(native_dir, results, out, native):
     name = 'sdl' if native else 'web'
-    images, reports = [], []
+    images, reports, masks = [], [], []
     parity = 0
     for n, (frame, result) in enumerate(zip(FRAMES, results, strict=True)):
         scene, kind, count, stable, contact, parameter = frame
@@ -183,10 +221,16 @@ def check(native_dir, results, out, native):
             image.save(out / f'{name}-{n:02d}.png')
         splits = result['splits']
         assert len(splits) == count and all(a['far'] < b['far'] for a, b in zip(splits, splits[1:])), result
-        # Every cascade draws the same casters. The counts appear in the profile.
+        if scene == CACHE:
+            mask = check_cache(name, n, frame, result)
+            if frame[4]:
+                masks.append(mask)
+            continue
+        # Every cascade draws the same casters. The counts appear in the profile. New arrays every
+        # frame never enter the static cache.
         casters = 2 if scene == CONTACT else 1
-        assert result['cascades'] == [dict(drawCalls=casters, triangles=12 * (2 if scene == CONTACT else 6))] * count, \
-            (name, n, result['cascades'])
+        assert result['cascades'] == [dict(drawCalls=casters, triangles=12 * (2 if scene == CONTACT else 6),
+                                           redrawn=False, cachedTriangles=0)] * count, (name, n, result['cascades'])
         assert result['depth'] == bool(contact), (name, n, result)
         if scene == BUDGET:
             # Point lights cost six faces, the spot one. The nearest casters keep their shadows first.
@@ -210,6 +254,7 @@ def check(native_dir, results, out, native):
             # Both run the same WebGPU renderer. Allow isolated texel ties along shadow edges.
             assert over <= WIDTH * HEIGHT // 400, ('SDL vs web', n, frame, peak, over, diff.getbbox())
             parity = max(parity, over)
+    check_cached_images(name, images, masks)
     stable = shimmer(images[4:10])
     unstable = shimmer(images[10:16])
     assert max(stable) <= 3, ('shimmer', name, stable)
@@ -221,6 +266,7 @@ def check(native_dir, results, out, native):
     print(f'{name}: ' + '; '.join(reports), flush=True)
     print(f'{name}: shimmer pixels per step {stable} snapped, {unstable} unsnapped; '
           f'contact shadows darkened {darker} pixels', flush=True)
+    print(f'{name}: cached frames match uncached ones exactly; static redraws per step {masks}', flush=True)
     if not native:
         print(f'SDL and web frames agree, at most {parity} pixels differ by more than 5/255')
 
