@@ -38,6 +38,7 @@ public partial class GpuHost
             json.WriteNumber("geometryBytes", GeometryBytes);
             json.WriteNumber("drawCalls", DrawCalls);
             json.WriteNumber("triangles", Triangles);
+            json.WriteNumber("culledInstances", CulledInstances);
             json.WriteNumber("targetCount", TargetCount);
             json.WriteNumber("targetReleases", TargetReleases);
             json.WriteStartArray("stages");

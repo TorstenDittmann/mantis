@@ -1,0 +1,92 @@
+using System.Numerics;
+using Mantis.Rendering;
+using Xunit;
+
+namespace Mantis.Tests;
+
+public sealed class InstanceBlocksTests
+{
+    private static Mesh Box(Surface surface = Surface.Standard) => new(
+    [
+        new(new(-.5f, -.5f, -.5f), Vector3.UnitY, Vector4.One, default),
+        new(new(.5f, .5f, .5f), Vector3.UnitY, Vector4.One, default),
+        new(new(.5f, -.5f, .5f), Vector3.UnitY, Vector4.One, default)
+    ], [0, 1, 2]) { Surface = surface };
+
+    // One instance per unit along X.
+    private static Instance[] Row(int count) =>
+        Enumerable.Range(0, count).Select(i => new Instance(Matrix4x4.CreateTranslation(i, 0, 0), Vector4.One)).ToArray();
+
+    // Looks down -Z at x from left to right.
+    private static Matrix4x4 Window(float left, float right) =>
+        Matrix4x4.CreateLookAt(new(0, 0, 10), Vector3.Zero, Vector3.UnitY)
+        * Matrix4x4.CreateOrthographicOffCenter(left, right, -2, 2, 1, 20);
+
+    private static (int, int)[] Runs(InstanceBlocks blocks, Matrix4x4 volume, int instances)
+    {
+        var runs = new (int, int)[(blocks.Count + 1) / 2];
+        return runs[..blocks.Visible(volume, instances, runs)];
+    }
+
+    [Fact]
+    public void BlocksCoverSixtyFourInstancesAndTheLastRunEndsAtTheArray()
+    {
+        var batch = new Batch(Box(), Row(200));
+        var blocks = InstanceBlocks.Of(batch);
+        Assert.Equal(4, blocks.Count);
+        Assert.Equal(new Vector3(-.5f), blocks.Min(0));
+        Assert.Equal(new Vector3(63.5f, .5f, .5f), blocks.Max(0));
+        Assert.Equal(new Vector3(191.5f, -.5f, -.5f), blocks.Min(3));
+
+        Assert.Equal([(0, 200)], Runs(blocks, Window(-1, 300), 200));
+        Assert.Equal([(64, 64)], Runs(blocks, Window(70, 120), 200));
+        Assert.Equal([(64, 136)], Runs(blocks, Window(100, 195), 200));
+        Assert.Empty(Runs(blocks, Window(-50, -10), 200));
+    }
+
+    [Fact]
+    public void SeparateVisibleBlocksBecomeSeparateRuns()
+    {
+        // Instances 0-63 and 128-191 sit together near the origin; 64-127 and 192-255 far away.
+        var instances = Enumerable.Range(0, 256).Select(i => new Instance(
+            Matrix4x4.CreateTranslation(i / 64 % 2 == 0 ? i % 64 * .1f : 500 + i, 0, 0), Vector4.One)).ToArray();
+        var blocks = InstanceBlocks.Of(new Batch(Box(), instances));
+        Assert.Equal([(0, 64), (128, 64)], Runs(blocks, Window(-1, 10), 256));
+    }
+
+    [Fact]
+    public void DynamicInstancesAndVertexChangesRefreshTheBounds()
+    {
+        var mesh = Box();
+        var live = new DynamicInstances(Row(10));
+        var blocks = InstanceBlocks.Of(live.Bind(mesh));
+        Assert.Equal(new Vector3(9.5f, .5f, .5f), blocks.Max(0));
+
+        live[9] = new Instance(Matrix4x4.CreateTranslation(40, 0, 0), Vector4.One);
+        Assert.Equal(new Vector3(40.5f, .5f, .5f), InstanceBlocks.Of(live.Bind(mesh)).Max(0));
+
+        mesh.Vertices[1] = mesh.Vertices[1] with { Position = new(.5f, 3, .5f) };
+        mesh.MarkVerticesChanged();
+        Assert.Equal(new Vector3(40.5f, 3, .5f), InstanceBlocks.Of(live.Bind(mesh)).Max(0));
+    }
+
+    [Fact]
+    public void FoliageBoundsIncludeTheWindSway()
+    {
+        var blocks = InstanceBlocks.Of(new Batch(Box(Surface.Foliage), Row(1)));
+        Assert.Equal(new Vector3(.585f, .5f, .546f), blocks.Max(0));
+        Assert.Equal(new Vector3(-.585f, -.5f, -.546f), blocks.Min(0));
+    }
+
+    [Fact]
+    public void ScaledAndRotatedInstancesKeepTheirCorners()
+    {
+        var model = Matrix4x4.CreateScale(2, 1, 1) * Matrix4x4.CreateRotationY(MathF.PI / 2)
+            * Matrix4x4.CreateTranslation(5, 0, 0);
+        var blocks = InstanceBlocks.Of(new Batch(Box(), [new Instance(model, Vector4.One)]));
+        Assert.Equal(4.5f, blocks.Min(0).X, 4);
+        Assert.Equal(5.5f, blocks.Max(0).X, 4);
+        Assert.Equal(-1, blocks.Min(0).Z, 4);
+        Assert.Equal(1, blocks.Max(0).Z, 4);
+    }
+}
