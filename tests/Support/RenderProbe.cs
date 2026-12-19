@@ -51,14 +51,18 @@ public static class RenderProbe
             </Project>
             """);
         // Resolve the pinned SDK from the repository, also when the runner has newer SDKs.
-        Run(Repo.Root, Path.GetDirectoryName(Path.GetFullPath(folder))!, TimeSpan.FromSeconds(240), capture: false, "dotnet", "publish",
+        Run(Repo.Root, Path.GetDirectoryName(Path.GetFullPath(folder))!, TimeSpan.FromSeconds(240), capture: false, "dotnet", ["publish",
             Path.Combine(folder, "Probe.csproj"), "-c", "Release", "-o", Path.Combine(folder, "dist"),
-            $"-p:MantisRoot={Repo.Root}", "-m:1", "--nologo", "--tl:off");
+            $"-p:MantisRoot={Repo.Root}", "-m:1", "--nologo", "--tl:off"]);
     }
 
     /// <summary>Run a built native fixture in its folder and return its standard output.</summary>
     public static string Native(string folder, TimeSpan timeout, params string[] args) =>
         Run(folder, Path.GetDirectoryName(Path.GetFullPath(folder))!, timeout, capture: true, "dotnet", ["dist/Probe.dll", .. args]);
+
+    /// <summary>Run a built native fixture with text on its standard input and return its standard output.</summary>
+    public static string NativeWithInput(string folder, TimeSpan timeout, string input, params string[] args) =>
+        Run(folder, Path.GetDirectoryName(Path.GetFullPath(folder))!, timeout, capture: true, "dotnet", ["dist/Probe.dll", .. args], input);
 
     /// <summary>Run a built native fixture in a private X display through xvfb-run, for tests that need a window.</summary>
     public static string NativeWindow(string folder, TimeSpan timeout, params string[] args) =>
@@ -97,7 +101,8 @@ public static class RenderProbe
             await page.GotoAsync(server.Url);
             // Return JSON text: Playwright's own object serialization adds reference IDs to nested objects.
             var json = await page.EvaluateAsync<string>(
-                "async args => JSON.stringify(await (await import('./probe.mjs')).run(args))", value ?? new { });
+                "async args => JSON.stringify(await (await import('./probe.mjs')).run(JSON.parse(args)))",
+                System.Text.Json.JsonSerializer.Serialize(value ?? new { }));
             results[key] = JsonNode.Parse(json);
             await page.CloseAsync();
         }
@@ -145,19 +150,25 @@ public static class RenderProbe
         public void Dispose() => Directory.Delete(Path, recursive: true);
     }
 
-    private static string Run(string workingDirectory, string runtime, TimeSpan timeout, bool capture, string file, params string[] args)
+    private static string Run(string workingDirectory, string runtime, TimeSpan timeout, bool capture, string file, string[] args, string? input = null)
     {
         var start = new ProcessStartInfo(file, args)
         {
             WorkingDirectory = workingDirectory,
             RedirectStandardOutput = true,
             RedirectStandardError = !capture,
+            RedirectStandardInput = input is not null,
         };
         start.Environment["XDG_RUNTIME_DIR"] = runtime;
         // A script started with `dotnet run` passes MSBuild settings to its children. Let nested builds choose their own.
         foreach (var name in new[] { "MSBuildExtensionsPath", "MSBuildSDKsPath", "MSBUILD_EXE_PATH", "MSBuildLoadMicrosoftTargetsReadOnly" })
             start.Environment.Remove(name);
         using var process = Process.Start(start)!;
+        if (input is not null)
+        {
+            process.StandardInput.Write(input);
+            process.StandardInput.Close();
+        }
         var output = process.StandardOutput.ReadToEndAsync();
         var errors = capture ? Task.FromResult("") : process.StandardError.ReadToEndAsync();
         if (!process.WaitForExit(timeout))

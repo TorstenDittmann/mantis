@@ -29,4 +29,26 @@ public static class Cli
         Check.That(process.ExitCode == 0, $"mantis {string.Join(' ', args)} exited with {process.ExitCode}");
         return output.Result;
     }
+
+    /// <summary>The exit code and both output streams of one CLI run, with optional environment overrides.</summary>
+    public static (int ExitCode, string Output, string Error) Run(IReadOnlyDictionary<string, string>? environment, params string[] args)
+    {
+        var start = new ProcessStartInfo("dotnet", [Repo.Cli, .. args])
+        {
+            WorkingDirectory = Repo.Root,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        foreach (var (key, value) in environment ?? new Dictionary<string, string>())
+            start.Environment[key] = value;
+        using var process = Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(TimeSpan.FromSeconds(240)))
+        {
+            process.Kill(entireProcessTree: true);
+            throw new TimeoutException($"mantis {string.Join(' ', args)} timed out");
+        }
+        return (process.ExitCode, output.Result, error.Result);
+    }
 }
