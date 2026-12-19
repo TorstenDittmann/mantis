@@ -85,7 +85,7 @@ A project server reads cancellation notifications while it runs tools in order. 
 
 A cancelled build, publish or headless run stops its child process tree. Unpublished run files are discarded. Operations that have already committed may still leave a complete result. In-process preparation and native hosts that have already started may finish. Cancellation does not roll back writes or edit the game source.
 
-Two CLI or MCP processes targeting the same project serialize their builds and host runs. A waiter can cancel or time out after 180 seconds. The file `obj/mantis/project.lock` remains after the operating system releases the lock. Leave it in place. Use the previous run ID to inspect published evidence without rebuilding. The [Linux regression](../tests/agent-cancel-smoke.py) shows a complete exchange.
+Two CLI or MCP processes targeting the same project serialize their builds and host runs. A waiter can cancel or time out after 180 seconds. The file `obj/mantis/project.lock` remains after the operating system releases the lock. Leave it in place. Use the previous run ID to inspect published evidence without rebuilding. The [Linux regression](../tests/agent-cancel-smoke.cs) shows a complete exchange.
 
 ### Project exports and runs
 

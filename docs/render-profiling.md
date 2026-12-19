@@ -68,6 +68,7 @@ Compare the following fields in the native last frame and the browser’s `windo
 | `drawCalls`, `triangles` | Indexed triangle triples multiplied by instance count per submission, including repeated shadow draws. A full-screen post triangle adds one of each. Clears, resolves and blits do not count. These totals include geometry that fails depth tests. |
 | `culledInstances` | Instances that [block culling](visibility.md#instance-blocks-per-pass) left out, summed over every pass and cascade. Zero with `MANTIS_CULL_INSTANCES=0`. |
 | `uploadedBytes`, `geometryBytes` | This draw’s atlas and geometry payload, and currently owned geometry buffer capacity. Excludes uniforms and internal driver copies. |
+| `skinnedParts`, `skinnedVertices`, `skinsCulled`, `skinBytes` | [GPU skins](animation.md#skin-on-the-gpu) deformed this frame and their vertices, changed skins that no pass could see and were left for later, and the resident deformed vertex buffers, including the previous frame's copy for motion vectors. Bind vertices and weights count in `geometryBytes`. |
 | `textures.environmentBytes` | The live [environment atlas](environment-lighting.md) in RGBA16F bytes. Zero when no map is bound. |
 | `textures.atlasBytes` | The live RGBA8 scene atlas. |
 | `textures.materialBytes` | [Independent material textures](surface-maps.md), including resident mip levels. Color and data bindings use separate storage. |
@@ -76,6 +77,8 @@ Compare the following fields in the native last frame and the browser’s `windo
 Read `localShadowFaces` for the additional [point and spot light projections](local-lights.md#budget-shadows) and `localShadowsDropped` for shadowed lights over `Scene.LocalShadowBudget`. Shadow pass timings and draws include the local faces. With [cascaded sun shadows](sun-shadows.md), `shadowCascades` is the active count and `passes.shadow.cascades` lists `drawCalls` and `triangles` for each cascade in atlas order, with `redrawn` and `cachedTriangles` for [cached static casters](sun-shadows.md#cache-static-casters). `passes.depth` reports the camera depth prepass for contact shadows, occlusion or reflections, and its stage name is `depth`. Fog, depth of field and soft edges alone read the opaque pass's depth, so their frames have no `depth` pass. `passes.atmosphere` reports the [fog march](atmosphere.md), and `atmosphereSteps` its samples per pixel. The browser adds these keys only when the stage runs. The local depth atlas contributes to target memory only while at least one such face is active.
 
 `localLights` reports the [light clusters](local-lights.md#light-many-lamps) of the frame: `count`, `visible`, `assignments`, `peakPerCluster`, `overflow`, uploaded `bytes` and the CPU `buildMs`, which submission time includes. It is null in the browser before the first lit frame. The native benchmark also summarizes the measured frames in `measurements.localLights` with the mean `buildMs`, the largest `visible`, `assignments` and `peakPerCluster`, and `overflowFrames`.
+
+`pipelines` counts pipeline creation since the host started: `warmed` and `warmMs` for pipelines the [pipeline cache](pipeline-cache.md) compiled while the host opened, `hits` for pipelines it served, and `compiled` and `compileMs` for pipelines compiled when first drawn. A frame that is slow only the first time an effect appears usually shows a rise in `compiled`. `cache` is false when caching is off, and `invalidated` says why a stored cache was discarded.
 
 Read `worldFormat`, `hdrStatus` and `hdrReason` on the last frame for the actual [HDR path](hdr.md). A fallback frame uses RGBA8 and ignores the exposure request.
 
@@ -97,7 +100,7 @@ The browser runs the desktop's C# renderer, so a report has the same fields as t
 ## Regressions
 
 - [Five-stage fixture](../tests/framegraph-smoke.cs) checks submitted work and attachment sizes on both backends, including instanced draws, a post triangle and pass removal.
-- [Native MCP](../tests/commands-smoke.py) checks the three presets, verifies the PNG receipt and compares a profiled run to a capture of the archived tick.
+- [Native MCP](../tests/commands-smoke.cs) checks the three presets, verifies the PNG receipt and compares a profiled run to a capture of the archived tick.
 - [Browser commands](../tests/command-web-smoke.py) verifies actual samples, pass reports and the same snapshot at tick 69 on each preset.
 
 See [testing](testing.md) for the host commands.

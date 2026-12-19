@@ -28,6 +28,10 @@ public static unsafe partial class Api
         // Timestamp queries around render passes, when the adapter offers them. See Api.Timing.cs.
         public bool Timestamps;
         public Timing? Timing;
+        // The cache folder for this adapter and the driver it was filled by. See Api.PipelineCache.cs.
+        public string AdapterKey = "unknown", DriverStamp = "";
+        public PipelineCache? Cache;
+        public readonly PipelineCounters Pipelines = new();
     }
 
     private sealed class Texture
@@ -86,6 +90,8 @@ public static unsafe partial class Api
         public GPUShaderStage Stage;
         public uint Samplers, Uniforms, Multisampled;
         public string Entry = "main";
+        // The SHA-256 of the WGSL text, kept only while a pipeline cache is open.
+        public string? Hash;
     }
 
     private sealed class Pipeline
@@ -98,6 +104,8 @@ public static unsafe partial class Api
         public GPUColorTargetDescription[] Targets = [];
         public nint VertexUniforms, FragmentUniforms;
         public readonly Dictionary<(ulong, ulong), Variant> Variants = [];
+        // Shader identities and fixed-function state, when a pipeline cache is open.
+        public byte[]? Recipe;
     }
 
     private sealed class Variant

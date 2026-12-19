@@ -13,6 +13,7 @@ public partial class GpuHost
     private readonly TemporalHistory _temporal = new();
     // Motion vectors with their own depth, and two history images in the world format that swap each frame.
     private nint _motion, _previousMotion, _motionDepth, _motionPipeline, _mappedMotionPipeline, _temporalPipeline;
+    private GPUTextureFormat _temporalFormat;
     private readonly nint[] _history = new nint[2];
     private (int Width, int Height, GPUTextureFormat Format) _historyShape;
     private int _historyIndex;
@@ -127,12 +128,18 @@ public partial class GpuHost
         _freshHistory = false;
         if (_motion != 0 && _historyShape == shape && (_history[0] != 0) == _temporalActive) return;
         ReleaseTemporal(pipelines: false);
+        // The resolve writes the world format. Turning HDR on or off after temporal frames needs a new one.
+        if (_temporalPipeline != 0 && _temporalFormat != _worldFormat)
+        {
+            ReleaseGPUGraphicsPipeline(_device, _temporalPipeline);
+            _temporalPipeline = 0;
+        }
         try
         {
             _motionPipeline = _motionPipeline != 0 ? _motionPipeline : CreateMotionPipeline(false);
             _mappedMotionPipeline = _mappedMotionPipeline != 0 ? _mappedMotionPipeline : CreateMotionPipeline(true);
             _temporalPipeline = _temporalPipeline != 0 ? _temporalPipeline
-                : CreatePipeline("taa", 4, post: true, format: _worldFormat);
+                : CreatePipeline("taa", 4, post: true, format: _temporalFormat = _worldFormat);
             _linearSampler = _linearSampler != 0 ? _linearSampler : LinearSampler();
             _motion = Target(Width, Height, FloatColor, SampledColor);
             _previousMotion = Target(Width, Height, FloatColor, SampledColor);
@@ -357,9 +364,9 @@ public partial class GpuHost
                 }
                 Push(commands, uniforms);
                 if (moved != null) PushVertexSurface(commands, moved);
-                bindings[0] = new() { Buffer = _buffers[mesh.Vertices].Handle };
+                bindings[0] = new() { Buffer = VertexBuffer(mesh) };
                 bindings[1] = new() { Buffer = _buffers[instances].Handle };
-                bindings[2] = new() { Buffer = PreviousBuffer(mesh.Vertices, null) };
+                bindings[2] = new() { Buffer = PreviousVertexBuffer(mesh) };
                 bindings[3] = new() { Buffer = PreviousBuffer(instances, i < replaced.Count ? replaced[i] : null) };
                 if (maps != null) bindings[4] = new() { Buffer = _buffers[mesh.Uv1!].Handle };
                 BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 5u : 4u);
