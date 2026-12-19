@@ -80,7 +80,6 @@ Run the [visual test setup](testing.md#visual-checks-without-hardware-accelerati
 
 ```sh
 dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~HdrTests'
-node tests/gpu-timer.mjs
 python3 -B tests/hdr-smoke.py --out artifacts/hdr-grid
 python3 -B tests/bloom-smoke.py --out artifacts/bloom-grid
 ```

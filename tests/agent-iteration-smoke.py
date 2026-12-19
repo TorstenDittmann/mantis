@@ -143,13 +143,12 @@ def install(work, package):
 def browser_review(review, result, out):
     from cinematic_smoke import site
     from playwright.sync_api import expect, sync_playwright
+    from web_page import errors as page_errors, launch
     with site(Path(review['directory']), None) as url, sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),
-                                    args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
+        browser = launch(p)
         page = browser.new_page(viewport={'width': 980, 'height': 680})
         page.set_default_timeout(60000)
-        errors = []
-        page.on('pageerror', lambda error: errors.append(str(error)))
+        errors = page_errors(page)
         page.goto(url + review['pinned'])
         page.locator('#after .play').click()
         page.wait_for_selector('body[data-ready]')
@@ -176,7 +175,7 @@ if __name__ == '__main__':
     if not __debug__:
         raise SystemExit('Run without Python optimization to enable assertions.')
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--package', type=Path, help='Test an isolated SDK installation including WebGL review.')
+    parser.add_argument('--package', type=Path, help='Test an isolated SDK installation including the browser review.')
     parser.add_argument('--out', type=Path, help='Keep the synthetic review in a new directory.')
     args = parser.parse_args()
     if args.out:

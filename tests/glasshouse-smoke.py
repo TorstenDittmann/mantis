@@ -32,4 +32,4 @@ if __name__ == '__main__':
     start, approach = pixels(first.image, 0), pixels(middle.image, 480)
     changed = sum(ImageChops.difference(start, approach).convert('L').histogram()[20:])
     assert changed > start.width * start.height // 8, f'Only {changed} scene pixels changed'
-    print('Passed Glasshouse CPU replay, six render stages, WebGL frames, HUD and autoplay.')
+    print('Passed Glasshouse CPU replay, six render stages, browser frames, HUD and autoplay.')

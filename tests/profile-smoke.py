@@ -70,16 +70,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 def browser_player(site):
     from playwright.sync_api import sync_playwright
+    from web_page import errors as page_errors, launch
 
     handler = functools.partial(Handler, directory=str(site))
     with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),
-                                     args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
+        browser = launch(pw)
         page = browser.new_page(viewport={'width': 800, 'height': 540})
         page.set_default_timeout(90000)
-        errors = []
-        page.on('pageerror', lambda e: errors.append(str(e)))
+        errors = page_errors(page)
         url = f'http://127.0.0.1:{server.server_port}/'
         page.add_init_script("""if (location.search.includes('tick=')) {
             for (const op of ['getItem','setItem'])

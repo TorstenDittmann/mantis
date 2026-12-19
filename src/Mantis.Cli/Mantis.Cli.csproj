@@ -37,6 +37,7 @@
     <None Include="../../src/Mantis.Rendering/*.cs;../../src/Mantis.Rendering/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Rendering/" />
     <None Include="../../src/Mantis.Gpu/*.cs;../../src/Mantis.Gpu/*.csproj;../../src/Mantis.Gpu/*.targets;../../src/Mantis.Gpu/*.txt" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Gpu/" />
     <None Include="../../src/Mantis.Gpu/Native/*.cs" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Gpu/Native/" />
+    <None Include="../../src/Mantis.Gpu/Browser/*.js" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Gpu/Browser/" />
     <None Include="../../src/Mantis.Sdl/*.cs;../../src/Mantis.Sdl/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Sdl/" />
     <None Include="../../src/Mantis.Graphics/*.cs;../../src/Mantis.Graphics/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Graphics/" />
     <None Include="../../src/Mantis.Graphics/Shaders/*.wgsl" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Graphics/Shaders/" />

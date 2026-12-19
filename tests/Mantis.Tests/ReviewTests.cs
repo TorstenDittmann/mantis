@@ -144,7 +144,7 @@ public class ReviewTests : IDisposable
         string web = PathTo("web");
         Directory.CreateDirectory(PathTo("web/_framework"));
         File.WriteAllText(PathTo("web/index.html"), """<meta name="generator" content="Mantis.Web">""");
-        foreach (string file in new[] { "main.js", "style.css", "webgl.js", "_framework/dotnet.js", ".env" })
+        foreach (string file in new[] { "main.js", "style.css", "webgpu.js", "gpu.js", "layout.js", "_framework/dotnet.js", ".env" })
             File.WriteAllText(PathTo("web/" + file), "v1");
         var first = Export("--web", web);
         string original = first["web"]!.ToString();

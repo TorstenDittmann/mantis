@@ -23,7 +23,7 @@ The [beta.2 record](beta-2-record.md) shows the first complete tag, publishing a
 Once the workflow is on the default branch, select **Actions → Release → Run workflow**. Choose the branch and supply the expected tag. This tests the selected revision and needs no existing tag. A pull request changing release.yml also rehearses it against the test merge. Both paths skip the write job.
 
 - The [headless workflow](../.github/workflows/headless.yml) checks Linux, Windows, macOS, upgrade recovery and historical compatibility. It [rebuilds the SDK twice](reproducibility.md), verifies notices, assembles the ZIP and runs a clean MCP session and browser takeover from the extracted kit.
-- The [visual workflow](../.github/workflows/visuals.yml) runs the same rendering, native and WebGL checks used for development.
+- The [visual workflow](../.github/workflows/visuals.yml) runs the same rendering, native and browser checks used for development.
 - Open the Release run and download the `mantis-sdk-<attempt>` artifact. Extract the outer Actions archive. The inner ZIP and its SHA-256 file are the release assets. Check the digest against the job summary. The source identity is part of the package, so a merge commit or another SDK patch can produce different hashes.
 
 For a local check, use Python 3.12 with PyYAML and Bash on Linux. Run `python3 -B tests/release.py` and `python3 -B tests/reproducibility.py`. The release tests run the actual verification and publishing shell steps against a simulated GitHub CLI. Follow the [kit build instructions](maintainers.md#developer-beta) for a complete local rebuild.

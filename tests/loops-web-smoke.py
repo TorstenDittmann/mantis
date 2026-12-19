@@ -1,13 +1,13 @@
 """Play Outpost's replay in the browser and check its looping beds, fan pitch and pause release."""
 import functools
 import http.server
-import os
 from pathlib import Path
 import subprocess
 import tempfile
 import threading
 
 from playwright.sync_api import expect, sync_playwright
+from web_page import errors as page_errors, launch
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ['dotnet', ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll']
@@ -41,7 +41,8 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 
 
 def play(page, url):
-    page.goto(url + 'index.html?tick=0')
+    # Draw offscreen. Software WebGPU in headless Chromium presents a canvas too slowly to finish the replay.
+    page.goto(url + 'index.html?tick=0&capture=1')
     page.wait_for_selector('body[data-ready]')
     # Unlock audio before the replay starts, so every tick reaches the graph.
     page.locator('h1').click()
@@ -55,13 +56,10 @@ def play(page, url):
 
 def check(url):
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),
-                                    args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader',
-                                          '--autoplay-policy=no-user-gesture-required'])
+        browser = launch(p, ['--autoplay-policy=no-user-gesture-required'])
         page = browser.new_page(viewport={'width': 960, 'height': 540})
         page.set_default_timeout(60000)
-        errors = []
-        page.on('pageerror', lambda error: errors.append(str(error)))
+        errors = page_errors(page)
         page.add_init_script(PROBE)
 
         first = play(page, url)
@@ -103,5 +101,5 @@ if __name__ == '__main__':
                 loops, bends = check(f'http://127.0.0.1:{server.server_port}/')
             finally:
                 server.shutdown()
-    print(f'Passed Outpost loops in WebGL: {loops} loop starts, {bends} fan pitch changes, '
+    print(f'Passed Outpost loops in the browser: {loops} loop starts, {bends} fan pitch changes, '
           'cross-fade, release on hold and identical commands across two replays.')

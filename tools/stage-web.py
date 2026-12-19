@@ -13,7 +13,7 @@ def stage(source, output):
     entries = []
     digest = hashlib.sha256()
     # Only include known public files from an export, even if the directory has other neighbors.
-    assets = ['index.html', 'main.js', 'style.css', 'webgl.js', 'lighting.js', 'commands.js',
+    assets = ['index.html', 'main.js', 'style.css', 'webgpu.js', 'gpu.js', 'layout.js', 'commands.js',
               'MIT.txt', 'DOTNET.txt', 'THIRD-PARTY-NOTICES.txt']
     framework = source / '_framework'
     if framework.is_symlink() or not (framework / 'dotnet.js').is_file():

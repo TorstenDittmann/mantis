@@ -14,7 +14,7 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
     if (!device) throw new Error('WebGPU is unavailable. Use a browser with WebGPU enabled.');
     const adapter = adapterName();
     const software = /swiftshader|llvmpipe|lavapipe|software/i.test(adapter);
-    let submitted = 0, latest = null, tick = 0, simulationMs = 0;
+    let submitted = 0, shown = null, latest = null, tick = 0, simulationMs = 0;
     const output = typeof window === 'undefined' ? globalThis : window;
     runtime.setModuleImports('renderer', {
         canvasWidth: () => canvas.width,
@@ -23,8 +23,10 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
         quality: () => quality === 'auto' && cinematic && !software ? 'cinematic' : quality,
         // Capturing pages draw offscreen and read every frame back, as headless browsers cannot read a WebGPU canvas.
         capture: () => capture,
+        // Read a frame only when the page asks for it. Reading every frame floods a slow device with copies.
         frame: (texture, width, height) => {
-            latest = readTexture(texture, width, height).then(pixels => ({ width, height, pixels }));
+            shown = { texture, width, height };
+            latest = null;
         },
         beginSubmission: () => {
             submitted++;
@@ -39,17 +41,31 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
             output.mantisProfile = data;
         },
     });
+    // The output texture holds the last frame until the next one, so a later read still sees it.
+    function pixels() {
+        if (!shown) return null;
+        const { texture, width, height } = shown;
+        return latest ??= readTexture(texture, width, height).then(pixels => ({ width, height, pixels }));
+    }
+    // Pages draw again only after the device finished the previous frame, so a slow device never builds a backlog.
+    let pending = null;
     return {
         adapter: adapter || 'WebGPU',
+        /** True while the device still works on the last frame passed to drawn(). */
+        get busy() { return pending !== null; },
+        /** Mark the end of a frame's submissions. */
+        drawn: () => {
+            const work = pending = device.queue.onSubmittedWorkDone().then(() => { if (pending === work) pending = null; });
+        },
         software,
         get submissions() { return submitted; },
-        /** The last captured frame as RGBA rows. */
-        pixels: () => latest,
+        /** The last captured frame as RGBA rows, or null before the first frame. */
+        pixels,
         /** The last captured frame as base64 PNG, like canvas.toDataURL without its prefix. */
         png: async () => {
-            const { width, height, pixels } = await latest;
+            const { width, height, pixels: data } = await pixels();
             const surface = new OffscreenCanvas(width, height);
-            surface.getContext('2d').putImageData(new ImageData(pixels, width, height), 0, 0);
+            surface.getContext('2d').putImageData(new ImageData(data, width, height), 0, 0);
             const blob = await surface.convertToBlob({ type: 'image/png' });
             const bytes = new Uint8Array(await blob.arrayBuffer());
             let text = '';

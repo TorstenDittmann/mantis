@@ -59,4 +59,4 @@ if __name__ == '__main__':
     profile(left.profile)
     profile(right.profile)
     check_light(left, right)
-    print('Passed Foundry CPU replay, PBR materials, WebGL profiles and lighting on nine spheres.')
+    print('Passed Foundry CPU replay, PBR materials, browser profiles and lighting on nine spheres.')

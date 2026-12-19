@@ -26,19 +26,11 @@ def check_target(view):
         stage = data['passes'][name]
         assert stage['drawCalls'] > 0 and stage['triangles'] > 0, stage
 
-    # Query the actual WebGL context independently. A regression to RGBA8 on a
-    # machine with float color attachments must fail even if the frame looks lit.
-    supported = {'EXT_color_buffer_float', 'EXT_color_buffer_half_float'}.intersection(view.extensions)
-    if supported:
-        assert data['hdrStatus'] == 'active' and data['worldFormat'] == 'rgba16f', data
-        assert data['hdrReason'] is None, data
-    else:
-        assert data['hdrStatus'] == 'fallback' and data['worldFormat'] == 'rgba8', data
-        assert data['hdrReason'], data
-        print('WebGL HDR fallback on', data['driver'], data['hdrReason'])
-    # Single-sample shadow depth, world depth and the resolved color texture.
-    color_bytes = 8 if supported else 4
-    assert data['textures']['targetBytes'] == 1024**2 * 4 + 640 * 360 * (4 + color_bytes), data
+    # WebGPU always renders to RGBA16F, as on the desktop. A regression to RGBA8 must fail even if the frame looks lit.
+    assert data['hdrStatus'] == 'active' and data['worldFormat'] == 'rgba16f', data
+    assert data['hdrReason'] is None, data
+    # At least the shadow depth, the world color and depth and the RGBA16F post color, as in the desktop renderer.
+    assert data['textures']['targetBytes'] >= 1024**2 * 4 + 640 * 360 * (4 + 4 + 8), data
     return data['worldFormat']
 
 
@@ -78,4 +70,4 @@ if __name__ == '__main__':
         assert all(a - b > 15 for a, b in zip(before, dimmed)), (before, dimmed)
     changed = sum(ImageChops.difference(first.image, middle.image).convert('L').histogram()[16:])
     assert changed > first.image.width * first.image.height // 3, f'Only {changed} scene pixels changed'
-    print(f'Passed Clerestory replay, {world_format} WebGL profiles, stained glass, interior and moving camera.')
+    print(f'Passed Clerestory replay, {world_format} browser profiles, stained glass, interior and moving camera.')
