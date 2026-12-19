@@ -4,7 +4,7 @@ Use `pick` to find what a pixel shows at a verified tick. It reports the object 
 
 ## Pick a pixel
 
-Run from the checkout with the installed tool or use `dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll` in its place.
+Run from the checkout with the installed tool or use `dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll` in its place.
 
 ```sh
 mantis run --project samples/Threshold --verify --save threshold.json

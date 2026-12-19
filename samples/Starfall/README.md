@@ -6,7 +6,7 @@
 
 Clear two drone formations and destroy the Crown before it strips your last hull point. Your ship fires six times a second. Line up with the next target, dodge the pink diamonds and chase the green repair drops.
 
-From the Mantis repository root, run with the .NET 10 SDK and a GPU with Vulkan, Metal or Direct3D 12.
+From the Mantis repository root, run with the .NET 11 SDK and a GPU with Vulkan, Metal or Direct3D 12.
 
 ```sh
 dotnet run -c Release --project src/Mantis.Cli -- play --project samples/Starfall --view 2d

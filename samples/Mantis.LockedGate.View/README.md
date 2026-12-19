@@ -17,7 +17,7 @@ From the engine checkout, [install the optional modeler](../../docs/sculta.md#ed
 ```sh
 python3 tools/sample_models.py --project Mantis.LockedGate.View --write
 dotnet build -c Release
-dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll capture locked-gate --view 3d --tick 0 --out garden.png
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll capture locked-gate --view 3d --tick 0 --out garden.png
 python3 tests/native-smoke.py
 ```
 

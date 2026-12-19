@@ -7,7 +7,7 @@
 ## Critical workflow
 
 - [x] `PROD-01` Compile reusable scene compositions and nested prefabs with stable IDs, transforms and local material overrides. Change one shared door, rebuild and verify that both instances update, their overrides survive and a dependency cycle identifies its source. [Prefabs](../prefabs.md) and [two-door rebuild and validation tests](../../tests/Mantis.Tests/PrefabTests.cs)
-- [x] `PROD-02` Expose a frame breakdown through the CLI and MCP. Correlate simulation time, CPU submission, individual GPU passes, draws, triangles, texture residency and uploads with a replay tick and camera. Report unavailable GPU measurements explicitly. [Frame breakdown](../render-profiling.md#inspect-one-frame), [MCP replay test](../../tests/commands-smoke.py) and [cross-host probe](../../tests/framegraph-smoke.py)
+- [x] `PROD-02` Expose a frame breakdown through the CLI and MCP. Correlate simulation time, CPU submission, individual GPU passes, draws, triangles, texture residency and uploads with a replay tick and camera. Report unavailable GPU measurements explicitly. [Frame breakdown](../render-profiling.md#inspect-one-frame), [MCP replay test](../../tests/commands-smoke.py) and [cross-host probe](../../tests/framegraph-smoke.cs)
 
 ## Import and optimization
 

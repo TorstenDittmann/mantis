@@ -23,7 +23,7 @@ internal static class Hosts
         var request = Parse(args, out var trace);
         string project = Project("Mantis.Desktop");
         Dotnet(["build", project, "-c", "Release", "--nologo", "-v:q"]);
-        string dll = Path.Combine(project, "bin", "Release", "net10.0", "Mantis.Desktop.dll");
+        string dll = Path.Combine(project, "bin", "Release", GameProject.Framework, "Mantis.Desktop.dll");
         string result = Dotnet([dll, "--request"], JsonSerializer.Serialize(request));
 
         if (request.Png is not null)
@@ -222,7 +222,7 @@ internal static class Hosts
     {
         var path = Path.GetFullPath(Path.Combine("src", name));
         if (!File.Exists(Path.Combine(path, name + ".csproj")) || !File.Exists("Mantis.slnx"))
-            throw new ArgumentException($"Run this command from the Mantis source root with the .NET 10 SDK ({name}).");
+            throw new ArgumentException($"Run this command from the Mantis source root with the .NET 11 SDK ({name}).");
         return path;
     }
 

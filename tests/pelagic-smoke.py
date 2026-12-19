@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 from web_page import capture, errors as page_errors, launch
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll'
+CLI = ROOT / 'src/Mantis.Cli/bin/Release/net11.0/mantis.dll'
 SIZE = (640, 360)
 TICKS = (0, 60, 120)
 

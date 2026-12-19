@@ -19,7 +19,7 @@ import zlib
 
 
 ROOT = Path(__file__).resolve().parents[1]
-TOOL = 'tools/net10.0/any/'
+TOOL = 'tools/net11.0/any/'
 SDK = TOOL + 'sdk/'
 PACKAGE_ID = 'Mantis.Cli.Local'
 # A valid DOS date, 2000-01-01 00:00:00. Four zero bytes are only useful for comparison.
@@ -57,8 +57,8 @@ def pack(work, commit):
         return result.stdout.strip()
 
     sdk = dotnet('--version')
-    if not sdk.startswith('10.'):
-        raise SystemExit(f'Expected .NET SDK 10, got {sdk}')
+    if not sdk.startswith('11.'):
+        raise SystemExit(f'Expected .NET SDK 11, got {sdk}')
     print(f'Packing {commit[:12]} with .NET SDK {sdk} in {tree}', flush=True)
     output = work / 'feed'
     dotnet('pack', 'src/Mantis.Cli', '-c', 'Release', '-m:1', '-o', output,

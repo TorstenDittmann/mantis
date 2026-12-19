@@ -10,7 +10,7 @@
 - [x] `WORLD-02` Make edits affect rays, collider runs and neighbor faces at the same coordinates, including negative positions. [Voxel tests](../../tests/Mantis.Tests/VoxelWorldTests.cs)
 - [x] `WORLD-03` Bound concurrent reads and reject failed, cancelled and superseded chunk windows. [Stream tests](../../tests/Mantis.Tests/VoxelStreamTests.cs)
 - [x] `WORLD-04` Cache local meshes and cull camera and light passes independently. [Voxel geometry](../../tests/Mantis.Tests/VoxelGeometryTests.cs) and [static batches](../../tests/Mantis.Tests/StaticGeometryTests.cs)
-- [x] `WORLD-05` Reuse stable arrays and release evicted geometry on both rendering backends. [Measured buffer lifecycle](../../tests/geometry-smoke.py)
+- [x] `WORLD-05` Reuse stable arrays and release evicted geometry on both rendering backends. [Measured buffer lifecycle](../../tests/geometry-smoke.cs)
 - [x] `WORLD-06` Traverse a generated district with a bounded window, edit a boundary, evict it, then return. Reapply saved changes and verify rays, collision, meshes and a replay hash across the round trip. [District replay](../../tests/Mantis.Tests/VoxelEditTests.cs)
 - [x] `WORLD-07` Add regression scenes for moving platforms, steps, slopes and moving-body contacts. Document contact tolerances and repeat high-speed cases on each supported runtime. [Contact rules](../physics.md), [C# cases](../../tests/Mantis.Tests/TraversalTests.cs) and [WebAssembly checks](../../tests/physics-web-smoke.py)
 - [x] `WORLD-08` Select distance-based detail and indoor visibility without dropping visible casters. Compare indoor, doorway and distant views before and after a wall edit. [Visibility checks](../../tests/Mantis.Tests/VisibilityTests.cs) and [draw-list results](../visibility.md)

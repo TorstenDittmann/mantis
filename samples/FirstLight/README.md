@@ -8,7 +8,7 @@ It is an ordinary Mantis project. The same code runs on the standard desktop hos
 
 ## Run
 
-Build the CLI once with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll`.
+Build the CLI once with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll`.
 
 ```sh
 mantis play --project samples/FirstLight
@@ -59,7 +59,7 @@ Compared with the earlier Apple-only viewer, which had its own Metal renderer an
 
 Edit the GLSL in Art/ and run `mantis prepare --project samples/FirstLight` with glslang and SPIRV-Cross installed, then `mantis play --watch` to see the change. Prepared outputs are committed, so builds without the shader compilers keep working.
 
-To regenerate the Sculta models, run the generator with Python 3, Node and npm. It uses sculta-3d 0.4.7 by default. Set SCULTA to use a local CLI. Then prepare again.
+To regenerate the Sculta models, run the generator with Python 3 and Bun. It uses sculta-3d 0.4.7 by default. Set SCULTA to use a local CLI. Then prepare again.
 
 ```sh
 python3 Art/forge.py

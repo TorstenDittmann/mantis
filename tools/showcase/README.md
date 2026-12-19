@@ -4,7 +4,7 @@
 
 The arcade bundles Breakwater, Starfall and The Locked Gate as independent browser games. It uses the screenshots in `docs/` and the same web exports as the CLI.
 
-From the repository root, use Python 3 and the .NET 10 SDK.
+From the repository root, use Python 3 and the .NET 11 SDK.
 
 ```sh
 dotnet build src/Mantis.Cli -c Release

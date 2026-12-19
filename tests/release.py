@@ -79,7 +79,7 @@ esac
         digest = sha256(payload).hexdigest()
         (feed / package).write_bytes(payload)
         (feed / 'SHA256SUMS').write_text(f'{digest}  {package}\n')
-        report = dict(commit=COMMIT, sdk='10.0.405', identical=True,
+        report = dict(commit=COMMIT, sdk='11.0.101', identical=True,
                       notices=dict(version=version, license='MIT'),
                       release=dict(file=package, sha256=digest))
         (self.root / 'report.json').write_text(json.dumps(report))

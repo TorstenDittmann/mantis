@@ -4,7 +4,7 @@
 
 A gate opens 15 ticks after the player uses a key. Double the delay and the player reaches a locked gate on the same input. Use the recording to find when the game first scheduled the wrong opening, then watch the effect on screen.
 
-Run these commands from the repository root with a .NET 10 SDK. The built-in game and native benchmark require the engine checkout.
+Run these commands from the repository root with a .NET 11 SDK. The built-in game and native benchmark require the engine checkout.
 
 ## Play the puzzle
 
@@ -42,7 +42,7 @@ Build the CLI once. The examples below use the following shell function. On any 
 
 ```sh
 dotnet build src/Mantis.Cli -c Release
-mantis() { dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll "$@"; }
+mantis() { dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll "$@"; }
 mantis --help
 ```
 

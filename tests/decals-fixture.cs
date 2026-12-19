@@ -12,7 +12,7 @@ using Mantis.Native;
 namespace Mantis.Probe;
 
 // A pillar turned 45 degrees and a flat wall, seen through an orthographic camera.
-// decals-smoke.py derives every checked pixel from the same numbers. Keep them in sync.
+// decals-smoke.cs derives every checked pixel from the same numbers. Keep them in sync.
 internal static partial class Program
 {
     private const int Nearest = 9728, Clamp = 33071;

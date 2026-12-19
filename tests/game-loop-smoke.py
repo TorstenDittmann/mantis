@@ -10,7 +10,7 @@ from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parents[1]
 GAME = ROOT / "samples/Starfall"
-CLI = ROOT / "src/Mantis.Cli/bin/Release/net10.0/mantis.dll"
+CLI = ROOT / "src/Mantis.Cli/bin/Release/net11.0/mantis.dll"
 
 
 def agent(server, folder):
@@ -118,7 +118,7 @@ def main():
         project = work / "Probe.csproj"
         project.write_text(f"""<Project Sdk="Microsoft.NET.Sdk">
           <PropertyGroup>
-            <TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType>
+            <TargetFramework>net11.0</TargetFramework><OutputType>Exe</OutputType>
             <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
           </PropertyGroup>
           <ItemGroup><ProjectReference Include="{escape(str(GAME / 'Game.csproj'))}" /></ItemGroup>

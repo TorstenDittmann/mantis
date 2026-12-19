@@ -4,7 +4,7 @@ A debug capture draws one channel of the lit world instead of the shaded frame: 
 
 ## Capture a pass
 
-Run from the checkout with the installed tool or use `dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll` in its place. Captures need a WebGPU device on Vulkan or Metal. [Software Vulkan](../src/Mantis.Native/README.md#runtime) works.
+Run from the checkout with the installed tool or use `dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll` in its place. Captures need a WebGPU device on Vulkan or Metal. [Software Vulkan](../src/Mantis.Native/README.md#runtime) works.
 
 ```sh
 mantis run --project samples/Threshold --verify --save threshold.json

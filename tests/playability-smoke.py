@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 from web_page import capture, errors as page_errors, frame as read_frame, launch
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll'
+CLI = ROOT / 'src/Mantis.Cli/bin/Release/net11.0/mantis.dll'
 NAME = 'mPw Å🪶'
 
 
@@ -57,7 +57,7 @@ def desktop(root, trace):
     native = root / 'native'
     shot = cli(root, 'capture', '--project', native, '--from', trace, '--out', root / 'frame.png')
     assert shot['state'] == json.loads(trace.read_bytes())['state']
-    host = native / 'obj/mantis/desktop/bin/Release/net10.0/Desktop.dll'
+    host = native / 'obj/mantis/desktop/bin/Release/net11.0/Desktop.dll'
     for mode, dpi in [('keyboard', 144), ('controller', 96)]:
         env = dict(os.environ, XDG_RUNTIME_DIR=str(root), XDG_DATA_HOME=str(root / 'data'),
                    MANTIS_WINDOW=mode, MANTIS_VIDEO_DRIVER='x11', MANTIS_AUDIO_DRIVER='dummy')

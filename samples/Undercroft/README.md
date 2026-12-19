@@ -1,6 +1,6 @@
 # Undercroft
 
-[Decal guide](../../docs/decals.md) · [Cross-host decal test](../../tests/decals-smoke.py)
+[Decal guide](../../docs/decals.md) · [Cross-host decal test](../../tests/decals-smoke.cs)
 
 A 12-second film of a cellar that collects marks. Every mark is a [projected decal](../../docs/decals.md) on the existing floor, walls, pillar and panel. The schedule is fixed, so any tick can be drawn again, and the last tick shows the clean cellar of tick 0.
 
@@ -15,7 +15,7 @@ A 12-second film of a cellar that collects marks. Every mark is a [projected dec
 
 ## Run and inspect
 
-Build the CLI with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll`.
+Build the CLI with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll`.
 
 ```sh
 mantis check --project samples/Undercroft

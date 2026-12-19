@@ -4,7 +4,7 @@
 
 ## Runtime
 
-Install the .NET 10 SDK. From the repository root, `dotnet build src/Mantis.Native -c Release` downloads the wgpu-native v29.0.1.1 libraries for Linux, Windows and macOS (x64 and arm64). Each archive is checked against a SHA-256 hash in `Mantis.Gpu.csproj` and cached under the NuGet packages folder. Set `MantisWgpuRids=linux-x64` to fetch fewer platforms, or `MANTIS_WGPU` to load another `wgpu_native` library. Linux and Windows use Vulkan (Windows falls back to any adapter when no Vulkan driver is installed) and macOS uses Metal. Direct3D 12 is untested: it differs from Vulkan on several samples. Set `MANTIS_GPU_BACKEND` to `vulkan`, `metal`, `d3d12` or `gl` to choose one. A desktop window needs a display server: X11 on Linux (XWayland on Wayland desktops), or the Windows or macOS desktop.
+Install the .NET 11 SDK. From the repository root, `dotnet build src/Mantis.Native -c Release` downloads the wgpu-native v29.0.1.1 libraries for Linux, Windows and macOS (x64 and arm64). Each archive is checked against a SHA-256 hash in `Mantis.Gpu.csproj` and cached under the NuGet packages folder. Set `MantisWgpuRids=linux-x64` to fetch fewer platforms, or `MANTIS_WGPU` to load another `wgpu_native` library. Linux and Windows use Vulkan (Windows falls back to any adapter when no Vulkan driver is installed) and macOS uses Metal. Direct3D 12 is untested: it differs from Vulkan on several samples. Set `MANTIS_GPU_BACKEND` to `vulkan`, `metal`, `d3d12` or `gl` to choose one. A desktop window needs a display server: X11 on Linux (XWayland on Wayland desktops), or the Windows or macOS desktop.
 
 For CPU-only captures on Debian or Ubuntu, install the Vulkan loader and Mesa Lavapipe. Select its driver manifest before running the [capture command](../../README.md).
 
@@ -28,7 +28,7 @@ The generated WGSL modules are checked in. The desktop and the browser load the 
 
 ```sh
 sudo apt install glslang-tools spirv-tools
-cargo install naga-cli --version 31.0.1 --locked
+mise install    # naga-cli 31.0.1 from mise.toml, or: cargo install naga-cli --version 31.0.1 --locked
 sh src/Mantis.Graphics/Shaders/compile.sh
 ```
 

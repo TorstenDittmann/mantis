@@ -4,13 +4,13 @@
 
 ## Reproduce
 
-Run from the repository root on Linux with .NET 10, `libvulkan1` and `mesa-vulkan-drivers`. A display is unnecessary. Set `VK_DRIVER_FILES` to the Lavapipe manifest if Mesa is installed elsewhere.
+Run from the repository root on Linux with .NET 11, `libvulkan1` and `mesa-vulkan-drivers`. A display is unnecessary. Set `VK_DRIVER_FILES` to the Lavapipe manifest if Mesa is installed elsewhere.
 
 ```sh
 export VK_DRIVER_FILES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
 export DOTNET_PROCESSOR_COUNT=2 LP_NUM_THREADS=2
 dotnet build benchmarks/Mantis.WorldBench -c Release
-bench=benchmarks/Mantis.WorldBench/bin/Release/net10.0/Mantis.WorldBench.dll
+bench=benchmarks/Mantis.WorldBench/bin/Release/net11.0/Mantis.WorldBench.dll
 mkdir -p artifacts
 dotnet "$bench" --smoke > artifacts/world-smoke.json
 dotnet "$bench" --long --strict > artifacts/world-long.json

@@ -125,7 +125,7 @@ def glb(path, size):
 
 
 def mantis(*args, cwd=None):
-    cli = ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll'
+    cli = ROOT / 'src/Mantis.Cli/bin/Release/net11.0/mantis.dll'
     result = subprocess.run(['dotnet', cli, *map(str, args)], cwd=cwd, capture_output=True, text=True, timeout=1800)
     if result.returncode != 0:
         raise SystemExit(f'mantis {" ".join(map(str, args))} failed:\n{result.stdout}\n{result.stderr}')

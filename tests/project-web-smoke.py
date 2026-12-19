@@ -14,7 +14,7 @@ from playwright.sync_api import expect, sync_playwright
 from web_page import capture, errors as page_errors, frame_after, frame_png, launch
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ['dotnet', ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll']
+CLI = ['dotnet', ROOT / 'src/Mantis.Cli/bin/Release/net11.0/mantis.dll']
 
 
 def export(project):
