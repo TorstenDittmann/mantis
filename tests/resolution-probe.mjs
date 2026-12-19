@@ -21,8 +21,8 @@ export async function run({ mode, width, height, scales, route, layers }) {
             for (let i = 0; i < 12; i++) game.Draw(view);
             const p = window.mantisProfile;
             return {
-                scale: p.quality.renderScale, view, width: p.width, height: p.height, renderWidth: p.quality.renderWidth,
-                renderHeight: p.quality.renderHeight, targets: p.targetCount, png: await renderer.png()
+                scale: p.quality.renderScale ?? 1, view, width: p.width, height: p.height,
+                renderWidth: p.quality.renderWidth ?? p.width, renderHeight: p.quality.renderHeight ?? p.height, targets: p.targetCount, png: await renderer.png()
             };
         });
     }

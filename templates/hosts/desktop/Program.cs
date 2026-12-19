@@ -131,21 +131,24 @@ try
     JsonObject Settings()
     {
         bool lit = mode is "sequence" or "benchmark" ? litFrames > 0 : host.LastFrameLit;
-        return new JsonObject
+        var quality = new JsonObject
         {
             ["preset"] = host.Quality,
             ["shadowSize"] = lit ? host.ShadowSize : 0,
-            ["samples"] = litFrames > 0 ? lastLitSamples : host.LitSamples,
-            // Dynamic resolution: the last frame's scale and, in a window, what the controller did.
-            ["renderScale"] = MathF.Round(host.RenderScale, 3),
-            ["resolution"] = host.Resolution.Adapts ? new JsonObject
+            ["samples"] = litFrames > 0 ? lastLitSamples : host.LitSamples
+        };
+        // Dynamic resolution: the last frame's scale and, in an adapting window, what the controller did.
+        // Full-scale hosts that never adapt keep the original shape.
+        if (host.RenderScale < 1 || host.Resolution.Adapts) quality["renderScale"] = MathF.Round(host.RenderScale, 3);
+        if (host.Resolution.Adapts)
+            quality["resolution"] = new JsonObject
             {
                 ["frameBudgetMs"] = Math.Round(host.Resolution.FrameBudgetMs!.Value, 2),
                 ["minScale"] = host.Resolution.MinScale, ["maxScale"] = host.Resolution.MaxScale,
                 ["lowestScale"] = MathF.Round(host.LowestRenderScale, 3),
                 ["drops"] = host.ScaleDrops, ["raises"] = host.ScaleRaises, ["missedProbes"] = host.MissedScaleProbes
-            } : null
-        };
+            };
+        return quality;
     }
     using var audio = mode == "play" ? new NativeAudio(SoundClip.SampleRate, AudioPlayer.SlotCount) : null;
     Scene? drawn = null;

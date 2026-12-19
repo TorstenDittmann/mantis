@@ -61,7 +61,7 @@ On a window with the auto preset, [adaptive multisampling](render-profiling.md) 
 
 The world's targets, including temporal history, bloom, effects, reflections and the camera depth, follow the render size. A scale change restarts temporal anti-aliasing with reason `resize`, so the first frames after a change show the unblended jittered image. Screen-space effects measured in pixels, such as the SSAO radius, cover the same share of the screen. Bilinear stretching softens edges. There is no sharpening pass yet.
 
-Receipts and profiles report the scale. `quality.renderScale`, `quality.renderWidth` and `quality.renderHeight` appear in `window.mantisProfile` and the desktop profile. `width` and `height` stay the output size. A desktop receipt adds `quality.renderScale`, and in an adapting window `quality.resolution` with the budget, limits, lowest scale, drops, raises and missed probes. `GpuHost.TargetBytes` includes the output copy while the world is scaled.
+Receipts and profiles report the scale while the world is scaled or the host adapts. Full-scale hosts keep the original `quality` shape. `quality.renderScale`, `quality.renderWidth` and `quality.renderHeight` appear in `window.mantisProfile` and the desktop profile. `width` and `height` stay the output size. A desktop receipt adds `quality.renderScale`, and in an adapting window `quality.resolution` with the budget, limits, lowest scale, drops, raises and missed probes. `GpuHost.TargetBytes` includes the output copy while the world is scaled.
 
 ## Tests
 

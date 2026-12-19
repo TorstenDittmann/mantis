@@ -28,9 +28,13 @@ public partial class GpuHost
             json.WriteString("preset", Quality);
             json.WriteNumber("shadowSize", LastFrameLit ? ShadowSize : 0);
             json.WriteNumber("samples", LitSamples);
-            json.WriteNumber("renderScale", MathF.Round(RenderScale, 3));
-            json.WriteNumber("renderWidth", RenderWidth);
-            json.WriteNumber("renderHeight", RenderHeight);
+            // Only scaled or adapting hosts report a render scale, so full-scale profiles keep their shape.
+            if (RenderScale < 1 || Resolution.Adapts)
+            {
+                json.WriteNumber("renderScale", MathF.Round(RenderScale, 3));
+                json.WriteNumber("renderWidth", RenderWidth);
+                json.WriteNumber("renderHeight", RenderHeight);
+            }
             json.WriteEndObject();
             json.WriteString("driver", Driver);
             json.WriteNumber("simulationMs", simulationMs);
