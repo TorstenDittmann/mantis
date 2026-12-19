@@ -150,6 +150,12 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     /// Imported scenes default to the node name.
     /// </summary>
     public string? Id { get; init; }
+    /// <summary>
+    /// Optional world box that holds every vertex of every instance, for a vertex function that moves instances
+    /// away from their transforms. Hosts then test this box for each pass instead of the instance blocks, and
+    /// skip the batch outside it. <see cref="ParticleEmitter"/> sets it.
+    /// </summary>
+    public BatchBounds? Bounds { get; init; }
     /// <summary>Zero for immutable arrays. Dynamic arrays share their revision across all batches.</summary>
     public ulong InstanceRevision => DynamicInstances.RevisionOf(Instances);
     /// <summary>
@@ -160,6 +166,9 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     public bool StaticShadow => InstanceRevision == 0 && Mesh.VertexRevision == 0 && Mesh.Shading?.Shader.Vertex == null
         && !(Mesh.Surface == Surface.Foliage && Mesh.Maps == null && Mesh.Shading == null && Mesh.Material == null);
 }
+
+/// <summary>An axis-aligned world box from Min to Max.</summary>
+public readonly record struct BatchBounds(Vector3 Min, Vector3 Max);
 
 /// <summary>Indirect illumination of PBR materials from a prepared radiance map. Rotation is in radians about Y.</summary>
 public readonly record struct EnvironmentLighting(EnvironmentMap Map, float Rotation = 0, float Intensity = 1);
