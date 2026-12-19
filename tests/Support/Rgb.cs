@@ -3,12 +3,14 @@ using Mantis.Game;
 namespace Mantis.TestSupport;
 
 /// <summary>An 8-bit RGB image for pixel comparisons.</summary>
-public sealed class Rgb(int width, int height, byte[] pixels)
+public sealed class Rgb(int width, int height, byte[] pixels, byte[]? alpha = null)
 {
     public int Width { get; } = width;
     public int Height { get; } = height;
     /// <summary>Three bytes per pixel, row by row.</summary>
     public byte[] Pixels { get; } = pixels;
+    /// <summary>One alpha byte per pixel when the image came from a PNG, otherwise null.</summary>
+    public byte[]? Alpha { get; } = alpha;
 
     public static Rgb FromPng(byte[] png)
     {
@@ -16,17 +18,34 @@ public sealed class Rgb(int width, int height, byte[] pixels)
         var atlas = Assets.ReadPng(stream);
         var rgba = atlas.Pixels;
         var rgb = new byte[atlas.Width * atlas.Height * 3];
-        for (int i = 0, j = 0; j < rgb.Length; i += 4, j += 3)
-            (rgb[j], rgb[j + 1], rgb[j + 2]) = (rgba[i], rgba[i + 1], rgba[i + 2]);
-        return new Rgb(atlas.Width, atlas.Height, rgb);
+        var alpha = new byte[atlas.Width * atlas.Height];
+        for (int i = 0, j = 0, k = 0; j < rgb.Length; i += 4, j += 3, k++)
+            (rgb[j], rgb[j + 1], rgb[j + 2], alpha[k]) = (rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]);
+        return new Rgb(atlas.Width, atlas.Height, rgb, alpha);
     }
 
     public static Rgb Load(string path) => FromPng(File.ReadAllBytes(path));
+
+    /// <summary>The image as an opaque 8-bit RGBA PNG.</summary>
+    public byte[] Png()
+    {
+        var rgba = new byte[Width * Height * 4];
+        for (int i = 0, j = 0, k = 0; i < Pixels.Length; i += 3, j += 4, k++)
+            (rgba[j], rgba[j + 1], rgba[j + 2], rgba[j + 3]) = (Pixels[i], Pixels[i + 1], Pixels[i + 2], Alpha?[k] ?? 255);
+        return PngWriter.Encode(Width, Height, rgba);
+    }
 
     public (byte R, byte G, byte B) Pixel(int x, int y)
     {
         var i = (y * Width + x) * 3;
         return (Pixels[i], Pixels[i + 1], Pixels[i + 2]);
+    }
+
+    /// <summary>Red, green, blue and alpha at a pixel. Alpha is 255 for an image without an alpha channel.</summary>
+    public (byte R, byte G, byte B, byte A) Pixel4(int x, int y)
+    {
+        var (r, g, b) = Pixel(x, y);
+        return (r, g, b, Alpha?[y * Width + x] ?? 255);
     }
 
     /// <summary>The pixels in [left, right) by [top, bottom), like Pillow's crop.</summary>
@@ -37,7 +56,14 @@ public sealed class Rgb(int width, int height, byte[] pixels)
         var pixels = new byte[width * height * 3];
         for (var y = 0; y < height; y++)
             Pixels.AsSpan(((top + y) * Width + left) * 3, width * 3).CopyTo(pixels.AsSpan(y * width * 3));
-        return new Rgb(width, height, pixels);
+        byte[]? alpha = null;
+        if (Alpha is not null)
+        {
+            alpha = new byte[width * height];
+            for (var y = 0; y < height; y++)
+                Alpha.AsSpan((top + y) * Width + left, width).CopyTo(alpha.AsSpan(y * width));
+        }
+        return new Rgb(width, height, pixels, alpha);
     }
 
     /// <summary>How many pixels have each colour.</summary>
@@ -92,6 +118,28 @@ public sealed class Rgb(int width, int height, byte[] pixels)
             luma[p] = Luma(Math.Abs(Pixels[i] - other.Pixels[i]), Math.Abs(Pixels[i + 1] - other.Pixels[i + 1]),
                 Math.Abs(Pixels[i + 2] - other.Pixels[i + 2]));
         return new Gray(Width, Height, luma);
+    }
+
+    /// <summary>The largest difference in any channel, like the peak of Pillow's ImageChops.difference(a, b).getextrema().</summary>
+    public int MaxChannelDifference(Rgb other)
+    {
+        Check.That(Width == other.Width && Height == other.Height, $"{Width}x{Height} vs {other.Width}x{other.Height}");
+        var peak = 0;
+        for (var i = 0; i < Pixels.Length; i++)
+            peak = Math.Max(peak, Math.Abs(Pixels[i] - other.Pixels[i]));
+        return peak;
+    }
+
+    /// <summary>How many pixels differ from other by more than threshold in some channel.</summary>
+    public int CountPixelsDifferingBy(Rgb other, int threshold)
+    {
+        Check.That(Width == other.Width && Height == other.Height, $"{Width}x{Height} vs {other.Width}x{other.Height}");
+        var count = 0;
+        for (var i = 0; i < Pixels.Length; i += 3)
+            if (Math.Abs(Pixels[i] - other.Pixels[i]) > threshold || Math.Abs(Pixels[i + 1] - other.Pixels[i + 1]) > threshold
+                || Math.Abs(Pixels[i + 2] - other.Pixels[i + 2]) > threshold)
+                count++;
+        return count;
     }
 
     /// <summary>The mean absolute difference over all channels, like the mean of Pillow's ImageStat over a difference.</summary>

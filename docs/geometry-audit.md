@@ -44,12 +44,12 @@ For `degenerateTriangle`, first inspect the generator. A sphere needs only one t
 
 For high subpixel counts, choose a lower level of detail or simplify a flat patch without changing its boundary or UV mapping. Keep the original recording. Verify it against the edited build, repeat the audit and compare the same camera on both visual hosts. Also inspect close-ups and shadows.
 
-The [Signal Box fixture](../tests/audit-game.cs) deliberately subdivides a flat enamel tile into 32,768 triangles. Replacing the grid with two triangles preserves its 160 × 128 pixel area. The [regression](../tests/audit-smoke.py) verifies all 121 simulation snapshots, reads geometry measurements from both renderers and compares pixels before and after within each renderer.
+The [Signal Box fixture](../tests/audit-game.cs) deliberately subdivides a flat enamel tile into 32,768 triangles. Replacing the grid with two triangles preserves its 160 × 128 pixel area. The [regression](../tests/audit-smoke.cs) verifies all 121 simulation snapshots, reads geometry measurements from both renderers and compares pixels before and after within each renderer.
 
 ```sh
 python3 -B tests/audit-agent-smoke.py
-python3 -B tests/audit-smoke.py
-python3 -B tests/audit-smoke.py --native --web --out artifacts/signal-box
+dotnet run tests/audit-smoke.cs
+dotnet run tests/audit-smoke.cs -- --native --web --out artifacts/signal-box
 ```
 
 The first two commands are CPU-only. The last uses the [visual test dependencies](testing.md#visual-checks-without-hardware-acceleration). At 640 × 360 and tick 60, the whole frame drops from 33,796 triangles and 1,336,944 geometry bytes to 1,030 triangles and 12,080 bytes. Both builds use nine draws and the same 5,120 bytes of material textures.

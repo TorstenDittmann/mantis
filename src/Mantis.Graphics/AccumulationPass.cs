@@ -21,6 +21,14 @@ public partial class GpuHost
     // Inverse camera, eye and time, sun, then eight parameters. Reused so a frame allocates nothing.
     private readonly Vector4[] _resolveUniforms = new Vector4[4 + 2 + ResolveShader.ParameterLimit];
 
+    // Matches the Accumulation block in accum.vert.
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AccumulationCamera
+    {
+        public Matrix4x4 ViewProjection;
+        public Vector4 EyeTime;
+    }
+
     // Matches AccumulationFrame in accum.frag.
     [StructLayout(LayoutKind.Sequential)]
     private struct AccumulationUniforms
@@ -50,7 +58,7 @@ public partial class GpuHost
             _accumulation = Target(Width, Height, FloatColor, SampledColor);
             _accumulationShape = (Width, Height);
         }
-        if (wanted && _accumulatePipeline == 0) _accumulatePipeline = AccumulatePipeline();
+        if (wanted && _accumulatePipeline == 0) _accumulatePipeline = AccumulatePipeline(null);
         if (wanted && _accumulationSampler == 0) _accumulationSampler = LinearSampler();
     }
 
@@ -65,20 +73,29 @@ public partial class GpuHost
         var pass = Require(BeginGPURenderPass(commands, colors, 1, nint.Zero));
         try
         {
-            BindGPUGraphicsPipeline(pass, _accumulatePipeline);
             ReadOnlySpan<GPUTextureSamplerBinding> textures = [SceneDepthBinding];
-            BindGPUFragmentSamplers(pass, 0, textures, 1);
-            var camera = scene.ViewProjection;
-            Push(commands, camera);
-            Matrix4x4.Invert(camera, out var inverse);
             var eye = scene.Lighting.GetValueOrDefault().EyeTime;
+            Push(commands, new AccumulationCamera { ViewProjection = scene.ViewProjection, EyeTime = eye });
+            Matrix4x4.Invert(scene.ViewProjection, out var inverse);
             var frame = new AccumulationUniforms { Inverse = inverse, EyeSoft = new(eye.X, eye.Y, eye.Z, -1) };
             Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[2];
+            nint bound = 0;
             foreach (var batch in scene.Batches)
             {
                 if (batch.Passes != RenderPass.Accumulate) continue;
                 var (mesh, instances) = batch;
                 if (instances.Length == 0 || mesh.Indices.Length == 0) continue;
+                // A surface's vertex function moves the vertices and sets the value they add.
+                var moved = mesh.Shading;
+                nint wanted = moved != null ? SurfacePipeline(moved.Shader, SurfaceProgram.Accumulate, false)
+                    : _accumulatePipeline;
+                if (wanted != bound)
+                {
+                    BindGPUGraphicsPipeline(pass, wanted);
+                    BindGPUFragmentSamplers(pass, 0, textures, 1);
+                    bound = wanted;
+                }
+                if (moved != null) PushVertexSurface(commands, moved);
                 if (frame.EyeSoft.W != batch.SoftDistance)
                 {
                     frame.EyeSoft.W = batch.SoftDistance;
@@ -181,10 +198,12 @@ public partial class GpuHost
         return Shader(code, stage, samplers, uniforms);
     }
 
-    // Instanced world vertices, no depth attachment, additive half-float output.
-    private nint AccumulatePipeline()
+    // Instanced world vertices, no depth attachment, additive half-float output. A prepared vertex
+    // function's accumulate program replaces the engine vertex stage and reads its parameters too.
+    private nint AccumulatePipeline(string? vertexCode)
     {
-        nint vertex = EngineShader("accum.vert", GPUShaderStage.Vertex, 0, 1), fragment = 0;
+        nint vertex = vertexCode == null ? EngineShader("accum.vert", GPUShaderStage.Vertex, 0, 1)
+            : Shader(System.Text.Encoding.UTF8.GetBytes(vertexCode), GPUShaderStage.Vertex, 0, 2), fragment = 0;
         try
         {
             fragment = EngineShader("accum.frag", GPUShaderStage.Fragment, 1, 1);

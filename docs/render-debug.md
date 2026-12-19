@@ -58,8 +58,8 @@ The CPU [pick](picking.md) of the same pixel reports the same draw. Prefer `pick
 ## Test
 
 ```sh
-python3 -B tests/debug-smoke.py
-python3 -B tests/debug-smoke.py --out artifacts/debug
+dotnet run tests/debug-smoke.cs
+dotnet run tests/debug-smoke.cs -- --out artifacts/debug
 ```
 
-The test draws every pass of a fixture on desktop software Vulkan and Chromium WebGPU and compares interior pixels with values computed from the same numbers. It then makes a project with a sound panel and one whose OBJ normals are reversed, finds the reversed panel in a normals capture and traces one of its pixels to `Assets/models/faulty.obj` and draw 1. It needs Lavapipe, Pillow, Playwright and Chromium.
+The test draws every pass of a fixture on desktop software Vulkan and Chromium WebGPU and compares interior pixels with values computed from the same numbers. It then makes a project with a sound panel and one whose OBJ normals are reversed, finds the reversed panel in a normals capture and traces one of its pixels to `Assets/models/faulty.obj` and draw 1. It needs Lavapipe and Chromium; the first run restores Playwright.

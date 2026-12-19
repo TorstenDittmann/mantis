@@ -96,11 +96,15 @@ vec4 adapt() {
     return vec4(adapted, target, mean, 1.);
 }
 
+// The sky pins its depth to w, the far plane. Rasterizers may land that one or two ulps below 1:
+// lavapipe from Mesa 26 divides as z * (1 / w). Anything this deep is sky.
+const float SKY_DEPTH = .9999998;
+
 // View depth of a pixel from the camera depth prepass in effectAux. effectData[1] holds the
 // reciprocal-depth row of the inverse view-projection. Background reads as infinitely far.
 float viewDepth(ivec2 p, ivec2 size) {
     float d = fetch(effectAux, p).r;
-    if (d >= 1.) return 1e30;
+    if (d >= SKY_DEPTH) return 1e30;
     vec2 ndc = vec2((float(p.x) + .5) / float(size.x) * 2. - 1., 1. - (float(p.y) + .5) / float(size.y) * 2.);
     float w = dot(effectData[1], vec4(ndc, d, 1.));
     return w > 0. ? 1. / w : 1e30;

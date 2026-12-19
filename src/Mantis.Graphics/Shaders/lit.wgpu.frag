@@ -181,6 +181,30 @@ struct Surface {
 void surface(inout Surface s, SurfaceInput i);
 #endif
 
+// Feature switches. Each defaults to false, which keeps every runtime check. A host that knows a
+// pipeline never draws with a feature sets its constant to true, and the code drops out. Software
+// rasterizers such as SwiftShader and lavapipe pay for every branch they keep, taken or not.
+// Read each constant on its own: naga does not translate operations on specialization constants.
+#ifdef WEB
+#define FEATURE(id, name) const bool name = false;
+#else
+#define FEATURE(id, name) layout(constant_id=id) const bool name = false;
+#endif
+FEATURE(0, NO_CASCADES)
+FEATURE(1, NO_CONTACT_SHADOWS)
+FEATURE(2, NO_CLOUD_SHADOWS)
+FEATURE(3, NO_WEATHER)
+FEATURE(4, NO_LOCAL_LIGHTS)
+FEATURE(5, NO_SCREEN_REFLECTIONS)
+FEATURE(6, NO_SCREEN_OCCLUSION)
+FEATURE(7, NO_PROBES)
+FEATURE(8, NO_TRANSMISSION)
+FEATURE(9, NO_DEBUG_VIEWS)
+
+// The sky pins its depth to w, the far plane. Rasterizers may land that one or two ulps below 1:
+// lavapipe from Mesa 26 divides as z * (1 / w). Anything this deep is sky.
+const float SKY_DEPTH = .9999998;
+
 float hash21(vec2 p) {
     vec3 a = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973));
     a += dot(a, a.yzx + 33.33);
@@ -272,7 +296,7 @@ float cascadedVisibility(vec3 p, vec3 n, vec3 dpdx, vec3 dpdy) {
 // occlusion that depth and normal biases remove where objects touch other surfaces.
 float contactShadow(vec3 p, vec3 n, vec3 l) {
     float reach = cascadeSettings.z;
-    if (reach <= 0. || dot(n, l) <= 0.) return 1.;
+    if (NO_CONTACT_SHADOWS || reach <= 0. || dot(n, l) <= 0.) return 1.;
     vec3 start = p + n * (.02 * reach);
     for (int k = 1; k <= 8; k++) {
         vec3 q = start + l * (reach * float(k) / 8.);
@@ -306,7 +330,7 @@ float softEdge() {
     uv.y = 1. - uv.y;
 #endif
     float d = textureLod(sceneDepth, uv, 0.).r;
-    if (d >= 1.) return 1.;
+    if (d >= SKY_DEPTH) return 1.;
     vec4 hit = cameraInverse * vec4(ndc, d, 1.);
     hit.xyz /= hit.w;
     // Both points lie on this pixel's view ray, perspective or orthographic.
@@ -322,7 +346,7 @@ float cloudCover(vec2 xz, float time, vec4 layer, vec4 motion) {
     return smoothstep(1. - layer.z - .12, 1. - layer.z + .12, n);
 }
 float cloudShadow(vec3 p, vec3 l, float time, vec4 layer, vec4 motion) {
-    if (layer.y <= 0. || motion.w <= 0. || l.y <= .01) return 1.;
+    if (NO_CLOUD_SHADOWS || layer.y <= 0. || motion.w <= 0. || l.y <= .01) return 1.;
     float t = (layer.x + .5 * layer.y - p.y) / l.y;
     if (t <= 0.) return 1.;
     float depth = cloudCover(p.xz + l.xz * t, time, layer, motion) * layer.w * layer.y * .6 / l.y;
@@ -332,7 +356,7 @@ float cloudShadow(vec3 p, vec3 l, float time, vec4 layer, vec4 motion) {
 // Take the derivatives before any alpha test discards a pixel of the quad.
 float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy) {
     float clouds = cloudShadow(world, normalize(sun.xyz), camera.w, cloudLayer, cloudMotion);
-    if (cascadeView.w < .5) return visibility(shadowCoord) * clouds;
+    if (NO_CASCADES || cascadeView.w < .5) return visibility(shadowCoord) * clouds;
     vec3 l = normalize(sun.xyz);
     // Bias toward the sun on either side of a thin double-sided surface.
     vec3 b = dot(n, l) < 0. ? -n : n;
@@ -427,7 +451,7 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
 // Lightning lights everything from the sky, more on upward faces. Shelters block most of it.
 vec3 lightningLight(vec3 base, float metallic, float ao, vec3 n) {
     float flash = WEATHER_COVER.z;
-    if (flash <= 0.) return vec3(0.);
+    if (NO_WEATHER || flash <= 0.) return vec3(0.);
     float open = 1. - .75 * shelterCover(world);
     return flash * open * WEATHER_FLASH.rgb * base * (1. - metallic) * ao * (.35 + .65 * max(n.y, 0.));
 }
@@ -527,6 +551,7 @@ float localVisibility(int slot, bool spot, vec3 position, vec3 l, float distance
 const int DEBUG_ALBEDO = 1, DEBUG_NORMALS = 2, DEBUG_ROUGHNESS = 3, DEBUG_DEPTH = 4, DEBUG_IDS = 5,
     DEBUG_DIRECT = 6, DEBUG_INDIRECT = 7, DEBUG_REFLECTIONS = 8, DEBUG_SHADOWS = 9;
 int debugView() {
+    if (NO_DEBUG_VIEWS) return 0;
 #ifdef MAPPED
     return (int(mapRegion.w) >> 6) & 15;
 #else
@@ -679,7 +704,7 @@ vec2 historyUV(vec3 ndc) {
 // the ray left the screen, found nothing or hit a surface that was hidden in the previous frame.
 vec4 screenReflection(vec3 n, vec3 v, float roughness) {
     vec4 settings = reflectionData[0], history = reflectionData[1];
-    if (reflectionData[3].y < .5 || history.z < .5 || roughness >= history.x || settings.x <= 0.) return vec4(0.);
+    if (NO_SCREEN_REFLECTIONS || reflectionData[3].y < .5 || history.z < .5 || roughness >= history.x || settings.x <= 0.) return vec4(0.);
     vec3 r = reflect(-v, n);
     float reach = settings.y, thickness = settings.w;
     int steps = int(settings.z);
@@ -696,7 +721,7 @@ vec4 screenReflection(vec3 n, vec3 v, float roughness) {
         vec3 ndc = clip.xyz / clip.w;
         if (any(greaterThan(abs(ndc.xy), vec2(1.))) || ndc.z > 1.) break;
         float d = textureLod(sceneDepth, historyUV(ndc), 0.).r;
-        if (d < 1. && d < ndc.z) {
+        if (d < SKY_DEPTH && d < ndc.z) {
             vec4 h = reflectionMatrices[1] * vec4(ndc.xy, d, 1.);
             float gap = distance(camera.xyz, q) - distance(camera.xyz, h.xyz / h.w);
             if (gap < thickness + (t - last)) {
@@ -720,7 +745,7 @@ vec4 screenReflection(vec3 n, vec3 v, float roughness) {
     vec3 ndc = clip.xyz / clip.w;
     vec2 uv = historyUV(ndc);
     float d = textureLod(sceneDepth, uv, 0.).r;
-    if (d >= 1.) return vec4(0.);
+    if (d >= SKY_DEPTH) return vec4(0.);
     vec4 h = reflectionMatrices[1] * vec4(ndc.xy, d, 1.);
     vec3 hit = h.xyz / h.w;
 
@@ -732,7 +757,7 @@ vec4 screenReflection(vec3 n, vec3 v, float roughness) {
     if (any(greaterThan(abs(previous.xy), vec2(1.)))) return vec4(0.);
     vec2 back = historyUV(previous);
     float pd = textureLod(previousDepth, back, 0.).r;
-    if (pd >= 1.) return vec4(0.);
+    if (pd >= SKY_DEPTH) return vec4(0.);
     vec4 ph = reflectionMatrices[3] * vec4(previous.xy, pd, 1.);
     float tolerance = max(.5 * thickness, .02 * distance(camera.xyz, hit));
     if (distance(ph.xyz / ph.w, hit) > tolerance) return vec4(0.);
@@ -765,7 +790,7 @@ vec4 screenReflection(vec3 n, vec3 v, float roughness) {
 
 // Blurred occlusion of the opaque pass at this pixel, or one when the pass does not read it.
 float screenOcclusion() {
-    if (reflectionData[3].x < .5) return 1.;
+    if (NO_SCREEN_OCCLUSION || reflectionData[3].x < .5) return 1.;
     return texelFetch(ambientOcclusion, ivec2(gl_FragCoord.xy), 0).r;
 }
 
@@ -797,6 +822,7 @@ vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n,
     vec3 prefiltered = vec3(0.), irradianceOverPi = vec3(0.);
     float rest = 1.;
     int probes = PROBE_COUNT;
+    if (NO_PROBES) probes = 0;
     for (int i = 0; i < 4; i++) {
         if (i >= probes || rest <= 0.) break;
         float w = min(probeWeight(i, world), rest);
@@ -940,7 +966,9 @@ vec4 physicalColor() {
     float roughness = clamp(metalRoughOcclusion.y * orm.g, .045, 1.);
     float ao = mix(1., orm.r, metalRoughOcclusion.z);
 #endif
-    if (WEATHER_COVER.w > 0. || dot(WEATHER_OPEN, WEATHER_OPEN) + WEATHER_COVER.x + WEATHER_COVER.y > 0.) {
+    bool weather = WEATHER_COVER.w > 0. || dot(WEATHER_OPEN, WEATHER_OPEN) + WEATHER_COVER.x + WEATHER_COVER.y > 0.;
+    if (NO_WEATHER) weather = false;
+    if (weather) {
         vec3 b = base.rgb;
         applyWeather(b, metallic, roughness, ao, n, unitOr(surfaceNormal, vec3(0., 1., 0.)));
         base.rgb = b;
@@ -948,6 +976,7 @@ vec4 physicalColor() {
 #ifdef MAPPED
     // Transmission replaces the dielectric diffuse term. The host flags frames with an opaque copy.
     float transmittedFraction = localLights[2].w > .5 ? clamp(metalRoughOcclusion.w, 0., 1.) * (1. - metallic) : 0.;
+    if (NO_TRANSMISSION) transmittedFraction = 0.;
     vec3 shadedBase = base.rgb * (1. - transmittedFraction);
 #else
     vec3 shadedBase = base.rgb;
@@ -959,7 +988,9 @@ vec4 physicalColor() {
     // Clustered forward shading. The host lists the lights that can reach each
     // screen tile and distance slice, so the loop visits only nearby sources.
     int first = 0, count = 0;
-    if (localLights[0].x > .5) {
+    bool clustered = localLights[0].x > .5;
+    if (NO_LOCAL_LIGHTS) clustered = false;
+    if (clustered) {
         vec4 grid = localLights[1], slices = localLights[2];
         vec2 ndc = screenPosition.xy / screenPosition.z;
         ivec2 tile = ivec2(clamp(floor((.5 * ndc + .5) * grid.xy), vec2(0.), grid.xy - 1.));

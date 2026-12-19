@@ -13,12 +13,17 @@ namespace Mantis.Probe;
 
 // An orthographic camera looks down -Z at 20 pixels per world unit. A gray wall covers the right
 // half at z = 0. Round splats add into the accumulation layer: two overlap in front of the sky, one
-// sits behind the wall's left edge and one fades softly just in front of it. accumulation-smoke.py
-// writes the matching reference.
+// sits behind the wall's left edge and one fades softly just in front of it. accumulation-smoke.cs
+// writes the matching reference. The first splat is drawn away from its place with half its value:
+// a prepared vertex function moves it back, by a distance it reads from the eye, and doubles it.
 internal static partial class Program
 {
     private const int Plain = 0, Accumulated = 1, Hdr = 2;
     private static ResolveShader? _shader;
+    private static SurfaceShader? _mover;
+    // Where the first splat's instance sits before its vertex function moves it, and its value scale.
+    private static readonly Vector3 Away = new(-1.5f, .25f, 0);
+    private const float Halved = .5f;
 
     private static Vertex Corner(float u, float v) => new(new(u - .5f, .5f - v, 0), Vector3.UnitZ, Vector4.One, new(u, v));
     private static readonly Vertex[] Corners = [Corner(0, 1), Corner(1, 1), Corner(1, 0), Corner(0, 0)];
@@ -54,10 +59,19 @@ internal static partial class Program
         if (mode == Hdr) scene.HdrExposure = 0;
         var effect = _shader!.CreateEffect().With("gain", new Vector4(gain));
         scene.Resolve = effect;
-        foreach (var (center, size, value, soft) in Splats)
+        var moved = new Mesh(Corners, [0, 1, 2, 0, 2, 3])
         {
+            Shading = _mover!.CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)).With("shift", new Vector4(-Away, 1 / Halved))
+        };
+        for (int i = 0; i < Splats.Length; i++)
+        {
+            var (center, size, value, soft) = Splats[i];
+            if (i == 0) (center, value) = (center + Away, value * Halved);
             var model = Matrix4x4.CreateScale(size) * Matrix4x4.CreateTranslation(center);
-            scene.Batches.Add(new Batch(Quad, [new(model, value)]) { Passes = RenderPass.Accumulate, SoftDistance = soft });
+            scene.Batches.Add(new Batch(i == 0 ? moved : Quad, [new(model, value)])
+            {
+                Passes = RenderPass.Accumulate, SoftDistance = soft
+            });
         }
         return scene;
     }
@@ -120,9 +134,10 @@ internal static partial class Program
     private static float[] Numbers(string text) =>
         text.Split(',').Select(n => float.Parse(n, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
 
-    private static Scene Load(string resolve, float[] gain, float time, int mode)
+    private static Scene Load(string resolve, string surface, float[] gain, float time, int mode)
     {
         _shader ??= ResolveShader.Load(new MemoryStream(Convert.FromBase64String(resolve)));
+        _mover ??= SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(surface)));
         return Build(mode, gain, time);
     }
 
@@ -130,14 +145,15 @@ internal static partial class Program
     private static readonly WebRenderer Renderer = new();
     public static void Main() { }
     [JSExport]
-    public static void Render(string resolve, string gain, double time, int mode) =>
-        Renderer.Render(Load(resolve, Numbers(gain), (float)time, mode));
+    public static void Render(string resolve, string surface, string gain, double time, int mode) =>
+        Renderer.Render(Load(resolve, surface, Numbers(gain), (float)time, mode));
 #else
     public static void Main(string[] args)
     {
-        // Input: the prepared resolve file in base64, the gain parameter and the time.
+        // Input: the prepared resolve and surface files in base64, the gain parameter and the time.
         using var input = JsonDocument.Parse(Console.In.ReadToEnd());
         string resolve = input.RootElement.GetProperty("resolve").GetString()!;
+        string surface = input.RootElement.GetProperty("surface").GetString()!;
         var gain = Numbers(input.RootElement.GetProperty("gain").GetString()!);
         float time = input.RootElement.GetProperty("time").GetSingle();
         var host = new NativeHost(160, 96, true, "Accumulation", "review");
@@ -146,7 +162,7 @@ internal static partial class Program
         {
             for (int i = 0; i < args.Length; i++)
             {
-                host.Draw(Load(resolve, gain, time, int.Parse(args[i])), $"{i}.png");
+                host.Draw(Load(resolve, surface, gain, time, int.Parse(args[i])), $"{i}.png");
                 draws = Math.Max(draws, host.AccumulationDraws);
             }
             File.WriteAllText("reference.json", JsonSerializer.Serialize(Reference(gain, time, 160, 96)));

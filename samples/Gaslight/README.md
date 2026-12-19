@@ -1,6 +1,6 @@
 # Gaslight
 
-[Lighting guide](../../docs/local-lights.md#walk-a-route-past-hundreds-of-lamps) · [Route test](../../tests/light-route-smoke.py)
+[Lighting guide](../../docs/local-lights.md#walk-a-route-past-hundreds-of-lamps) · [Route test](../../tests/light-route-smoke.cs)
 
 [![Strings of colored lamps line a night market street under an iron gate](../../docs/gaslight.jpg)](../../docs/local-lights.md#walk-a-route-past-hundreds-of-lamps)
 
@@ -13,7 +13,7 @@ A 20-second stress route through a night market lit by 888 local lights. The cam
 | Inner strings | 242 | 1.9 m | Every meter, 1.5 m above the street |
 | Garlands | 340 | 2.6 m | 20 garlands across the street. One in ten is dark, and the gap moves every half second |
 
-The lamps and the camera path live in [Street.cs](Street.cs). The [route test](../../tests/light-route-smoke.py) compiles the same file, so it checks the sample's real lamps.
+The lamps and the camera path live in [Street.cs](Street.cs). The [route test](../../tests/light-route-smoke.cs) compiles the same file, so it checks the sample's real lamps.
 
 ## Run and measure
 

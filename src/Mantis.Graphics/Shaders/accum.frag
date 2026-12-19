@@ -9,6 +9,10 @@ layout(location = 1) in vec2 footprint;
 layout(location = 2) in vec3 world;
 layout(location = 0) out vec4 pixel;
 
+// The sky pins its depth to w, the far plane. Rasterizers may land that one or two ulps below 1:
+// lavapipe from Mesa 26 divides as z * (1 / w). Anything this deep is sky.
+const float SKY_DEPTH = .9999998;
+
 void main() {
     ivec2 size = textureSize(sceneDepth, 0);
     ivec2 texel = min(ivec2(gl_FragCoord.xy), size - 1);
@@ -16,7 +20,7 @@ void main() {
     if (gl_FragCoord.z > depth) discard;
     float r = clamp(1.0 - dot(footprint, footprint), 0.0, 1.0);
     float weight = r * r;
-    if (eyeSoft.w > 0.0 && depth < 1.0) {
+    if (eyeSoft.w > 0.0 && depth < SKY_DEPTH) {
         vec2 ndc = (gl_FragCoord.xy / vec2(size)) * 2.0 - 1.0;
         ndc.y = -ndc.y;
         vec4 hit = inverseViewProjection * vec4(ndc, depth, 1.0);

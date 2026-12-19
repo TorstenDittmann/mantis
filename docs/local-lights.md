@@ -57,7 +57,7 @@ mantis benchmark --project samples/Gaslight --quality review --tick 0 --frames 1
 
 `measurements.localLights` summarizes the route: mean `buildMs`, the most `visible` lamps, the most `assignments`, the longest list and `overflowFrames`. Neither host reports GPU pass time yet: `gpuStatus` is `unavailable`.
 
-The [route test](../tests/light-route-smoke.py) draws nine route frames and a deliberate overflow frame over a bare floor on the desktop and in the browser. It adds every lamp at each sampled floor pixel without clusters and requires both hosts to match that sum within 3/255. The overflow frame must differ from the sum, which shows the comparison can see missing light. Run it with `--hardware` on a machine with a GPU to use the default Vulkan or Metal device and a hardware browser. `--out DIR` keeps the frames and a `route.json` report.
+The [route test](../tests/light-route-smoke.cs) draws nine route frames and a deliberate overflow frame over a bare floor on the desktop and in the browser. It adds every lamp at each sampled floor pixel without clusters and requires both hosts to match that sum within 3/255. The overflow frame must differ from the sum, which shows the comparison can see missing light. Run it with `--hardware` on a machine with a GPU to use the default Vulkan or Metal device and a hardware browser. `--out DIR` keeps the frames and a `route.json` report.
 
 On software Vulkan (llvmpipe) at 320 × 180 the whole route took a median of 19.3 ms per frame. Building the clusters took 3.0 ms on average, and the longest list held 169 lamps. These are software renderer times from the earlier SDL and WebGL hosts. Neither measured GPU time, and their timings say nothing about hardware. After the first frame, WebAssembly built the same clusters in 7–29 ms per frame in Chromium, so on the web the CPU cost of clustering is significant at this scale.
 
@@ -84,8 +84,8 @@ Run `mantis check --project samples/Lamplighter` or call MCP `check` with `{}`. 
 
 ```sh
 dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~LocalLightTests'
-python3 -B tests/local-lights-smoke.py --out artifacts/courtyard-probe
-python3 -B tests/many-lights-smoke.py --out artifacts/hall-probe
+dotnet run tests/local-lights-smoke.cs -- --out artifacts/courtyard-probe
+dotnet run tests/many-lights-smoke.cs -- --out artifacts/hall-probe
 ```
 
-Use the [visual test dependencies](testing.md#visual-checks-without-hardware-acceleration) and an unused output directory. The [fixture](../tests/local-lights-fixture.cs) moves a caster through two point lights and a tilted spot. The [reference](../tests/local-lights-smoke.py) checks twelve floor positions over sixteen frames per backend. It tests penumbra, falloff, shadow occlusion and atlas release. A difference above three levels per channel from the analytic prediction or two levels between host images fails the test. The [hall fixture](../tests/many-lights-fixture.cs) lays out 117 lamps on a grid and checks 21 floor probes against the summed analytic prediction, with every third lamp dimmed, in perspective, and with four shadowed sources among the lamps.
+Use the [visual test dependencies](testing.md#visual-checks-without-hardware-acceleration) and an unused output directory. The [fixture](../tests/local-lights-fixture.cs) moves a caster through two point lights and a tilted spot. The [reference](../tests/local-lights-smoke.cs) checks twelve floor positions over sixteen frames per backend. It tests penumbra, falloff, shadow occlusion and atlas release. A difference above three levels per channel from the analytic prediction or two levels between host images fails the test. The [hall fixture](../tests/many-lights-fixture.cs) lays out 117 lamps on a grid and checks 21 floor probes against the summed analytic prediction, with every third lamp dimmed, in perspective, and with four shadowed sources among the lamps.

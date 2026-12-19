@@ -320,7 +320,7 @@ partial class Film
         Animate(from);
         if (time < 21 || time > 26.5f) scene.Batches.Add(motes!.Bind(moteMesh!, RenderPass.Transparent) with { SoftDistance = .2f });
         if (time > 27 && flock != null) scene.Batches.Add(new(flock, [one]) { Passes = RenderPass.Color });
-        if (time > 17 && sprayNow != null) scene.Batches.Add(sprayNow.Bind(sprayMesh!, RenderPass.Accumulate) with { SoftDistance = .6f });
+        if (time > 17) scene.Batches.Add(new(sprayMesh!, parcels) { Passes = RenderPass.Accumulate, SoftDistance = .6f });
         var light = Lighting.DirectionalShadow(L(V(0, 5, 12), V(0, -3, -16), S(17, 25, time)), sun, 44 + 58 * S(17, 25, time), 2048);
         var haze = L(V(.33f, .45f, .58f), V(.78f, .52f, .36f), dawn);
         // The low sun is warm but dim. Exposure rises with it.
@@ -350,7 +350,7 @@ partial class Film
         falls ??= assets.Resolve("falls").CreateEffect();
         var amber = V(1, .49f, .151f);
         scene.Resolve = falls.With("key", new Vector4(L(V(.62f, .81f, 1), amber, dawn) / BalanceOf(dawn), dawn))
-            .With("flow", new Vector4(.435f, float.Lerp(.78f, .58f, dawn), 0, 0));
+            .With("flow", new Vector4(WaterRate, float.Lerp(.78f, .58f, dawn), 0, 0));
         scene.SortTransparent(from);
         scene.CameraShot = time < 10 ? 0 : time < 20 ? 1 : time < 27 ? 2 : 3;
         grade ??= assets.Screen("grade").CreateEffect();

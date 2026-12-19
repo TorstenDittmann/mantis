@@ -1,6 +1,6 @@
 # Fog, light shafts and clouds
 
-[Render plan](render-graph.md) · [Sun shadows](sun-shadows.md) · [Local lights](local-lights.md) · [HDR](hdr.md) · [Doorway test](../tests/atmosphere-smoke.py)
+[Render plan](render-graph.md) · [Sun shadows](sun-shadows.md) · [Local lights](local-lights.md) · [HDR](hdr.md) · [Doorway test](../tests/atmosphere-smoke.cs)
 
 Sunlight through a doorway lights a beam of fog on the far side of the wall. Fog in the wall's shadow is lit only by the sky. `Scene.Atmosphere` adds this light to a lit scene. It also adds local smoke, glows around lanterns, and a moving cloud layer that shadows the ground and the fog.
 
@@ -77,10 +77,10 @@ Clouds at 48 steps measured 296 ms. A smoke volume with a lantern doubled the 48
 
 ## Verify
 
-`AtmosphereTests` cover the plan, validation and the uniform layout. The [doorway test](../tests/atmosphere-smoke.py) renders a wall with a sunlit doorway on the desktop and in the browser. It integrates the same fog for every pixel in Python, with 600 samples and analytic occlusion by the wall, and composes it over the host's own fog-free frame. It compares 4 × 4 blocks at 12, 24 and 48 steps, without sunlight and with the single map. It then checks the shafts, cloud shadows and their motion, exact repeats, smoke, a lantern, HDR and desktop against browser, and prints the median frame time for each tier.
+`AtmosphereTests` cover the plan, validation and the uniform layout. The [doorway test](../tests/atmosphere-smoke.cs) renders a wall with a sunlit doorway on the desktop and in the browser. It integrates the same fog for every pixel on the CPU, with 600 samples and analytic occlusion by the wall, and composes it over the host's own fog-free frame. It compares 4 × 4 blocks at 12, 24 and 48 steps, without sunlight and with the single map. It then checks the shafts, cloud shadows and their motion, exact repeats, smoke, a lantern, HDR and desktop against browser, and prints the median frame time for each tier.
 
 ```sh
-python3 -B tests/atmosphere-smoke.py --out artifacts/atmosphere
+dotnet run tests/atmosphere-smoke.cs -- --out artifacts/atmosphere
 ```
 
-It needs the .NET SDK with the WebAssembly packs, a Vulkan driver, NumPy, Pillow and Playwright with Chromium.
+It needs the .NET SDK with the WebAssembly packs, and a Vulkan driver; the first run restores Playwright and needs Chromium.

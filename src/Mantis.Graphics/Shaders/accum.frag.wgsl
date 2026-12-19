@@ -25,51 +25,51 @@ fn main_1() {
     var hit: vec4<f32>;
     var behind: f32;
 
-    let _e25 = textureDimensions(sceneDepthTexture, 0i);
-    size = vec2<i32>(_e25);
-    let _e27 = gl_FragCoord_1;
-    let _e30 = size;
-    texel = min(vec2<i32>(_e27.xy), (_e30 - vec2(1i)));
-    let _e34 = texel;
-    let _e35 = textureLoad(sceneDepthTexture, _e34, 0i);
-    depth = _e35.x;
-    let _e38 = gl_FragCoord_1[2u];
-    let _e39 = depth;
-    if (_e38 > _e39) {
+    let _e26 = textureDimensions(sceneDepthTexture, 0i);
+    size = vec2<i32>(_e26);
+    let _e28 = gl_FragCoord_1;
+    let _e31 = size;
+    texel = min(vec2<i32>(_e28.xy), (_e31 - vec2(1i)));
+    let _e35 = texel;
+    let _e36 = textureLoad(sceneDepthTexture, _e35, 0i);
+    depth = _e36.x;
+    let _e39 = gl_FragCoord_1[2u];
+    let _e40 = depth;
+    if (_e39 > _e40) {
         discard;
     }
-    let _e41 = footprint_1;
     let _e42 = footprint_1;
-    r = clamp((1f - dot(_e41, _e42)), 0f, 1f);
-    let _e46 = r;
+    let _e43 = footprint_1;
+    r = clamp((1f - dot(_e42, _e43)), 0f, 1f);
     let _e47 = r;
-    weight = (_e46 * _e47);
-    let _e51 = unnamed.eyeSoft[3u];
-    let _e53 = depth;
-    if ((_e51 > 0f) && (_e53 < 1f)) {
-        let _e56 = gl_FragCoord_1;
-        let _e58 = size;
-        ndc = (((_e56.xy / vec2<f32>(_e58)) * 2f) - vec2(1f));
-        let _e65 = ndc[1u];
-        ndc[1u] = -(_e65);
-        let _e69 = unnamed.inverseViewProjection;
-        let _e70 = ndc;
-        let _e71 = depth;
-        hit = (_e69 * vec4<f32>(_e70.x, _e70.y, _e71, 1f));
-        let _e76 = hit;
-        let _e79 = hit[3u];
-        let _e83 = unnamed.eyeSoft;
-        let _e86 = world_1;
-        let _e88 = unnamed.eyeSoft;
-        behind = (distance((_e76.xyz / vec3(_e79)), _e83.xyz) - distance(_e86, _e88.xyz));
-        let _e92 = behind;
-        let _e95 = unnamed.eyeSoft[3u];
-        let _e98 = weight;
-        weight = (_e98 * clamp((_e92 / _e95), 0f, 1f));
+    let _e48 = r;
+    weight = (_e47 * _e48);
+    let _e52 = unnamed.eyeSoft[3u];
+    let _e54 = depth;
+    if ((_e52 > 0f) && (_e54 < 0.9999998f)) {
+        let _e57 = gl_FragCoord_1;
+        let _e59 = size;
+        ndc = (((_e57.xy / vec2<f32>(_e59)) * 2f) - vec2(1f));
+        let _e66 = ndc[1u];
+        ndc[1u] = -(_e66);
+        let _e70 = unnamed.inverseViewProjection;
+        let _e71 = ndc;
+        let _e72 = depth;
+        hit = (_e70 * vec4<f32>(_e71.x, _e71.y, _e72, 1f));
+        let _e77 = hit;
+        let _e80 = hit[3u];
+        let _e84 = unnamed.eyeSoft;
+        let _e87 = world_1;
+        let _e89 = unnamed.eyeSoft;
+        behind = (distance((_e77.xyz / vec3(_e80)), _e84.xyz) - distance(_e87, _e89.xyz));
+        let _e93 = behind;
+        let _e96 = unnamed.eyeSoft[3u];
+        let _e99 = weight;
+        weight = (_e99 * clamp((_e93 / _e96), 0f, 1f));
     }
-    let _e100 = value_1;
-    let _e101 = weight;
-    pixel = (_e100 * _e101);
+    let _e101 = value_1;
+    let _e102 = weight;
+    pixel = (_e101 * _e102);
     return;
 }
 

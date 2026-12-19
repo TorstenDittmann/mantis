@@ -80,10 +80,10 @@ Run the [visual test setup](testing.md#visual-checks-without-hardware-accelerati
 
 ```sh
 dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~HdrTests'
-python3 -B tests/hdr-smoke.py --out artifacts/hdr-grid
-python3 -B tests/bloom-smoke.py --out artifacts/bloom-grid
+dotnet run tests/hdr-smoke.cs -- --out artifacts/hdr-grid
+dotnet run tests/bloom-smoke.cs -- --out artifacts/bloom-grid
 ```
 
-The [numeric reference](../tests/hdr-smoke.py) checks every pixel of a 320 × 192 interior with a gray ramp, bright panes, translucent glass and a HUD. The allowed maximum error is two levels out of 255 per channel. The HUD must remain byte-identical across exposure changes. The Linux software tests cover single and multisample rendering, and toggling HDR. These checks verify the rendering math independently of physical device qualification.
+The [numeric reference](../tests/hdr-smoke.cs) checks every pixel of a 320 × 192 interior with a gray ramp, bright panes, translucent glass and a HUD. The allowed maximum error is two levels out of 255 per channel. The HUD must remain byte-identical across exposure changes. The Linux software tests cover single and multisample rendering, and toggling HDR. These checks verify the rendering math independently of physical device qualification.
 
-The [bloom test](../tests/bloom-smoke.py) runs the same filter chain in double precision with NumPy and compares every pixel of seven frames on both hosts, at review and 4x cinematic quality. It covers the defaults, zero intensity, lower exposure, a hard and wide setting, a pixelated lens, and turning bloom off and on. The glow must reach past a lamp strip and an LED but not lift a panel below the soft knee.
+The [bloom test](../tests/bloom-smoke.cs) runs the same filter chain in double precision and compares every pixel of seven frames on both hosts, at review and 4x cinematic quality. It covers the defaults, zero intensity, lower exposure, a hard and wide setting, a pixelated lens, and turning bloom off and on. The glow must reach past a lamp strip and an LED but not lift a panel below the soft knee.

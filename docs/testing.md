@@ -48,7 +48,7 @@ python3 tests/project-smoke.py
 python3 tests/examples-smoke.py
 python3 tests/commands-smoke.py
 python3 tests/trace-soak.py
-python3 tests/agent-iteration-smoke.py
+dotnet run tests/agent-iteration-smoke.cs
 python3 tests/agent-cancel-smoke.py  # Linux
 ```
 
@@ -85,24 +85,24 @@ python3 tools/stage-web.py artifacts/outpost artifacts/outpost-site
 python3 tests/command-web-smoke.py artifacts/outpost-site
 python3 tests/playability-smoke.py  # Linux with Xvfb, xauth and xrdb
 python3 tests/profile-smoke.py
-python3 tests/geometry-smoke.py
-python3 tests/framegraph-smoke.py
-python3 -B tests/environment-smoke.py
+dotnet run tests/geometry-smoke.cs
+dotnet run tests/framegraph-smoke.cs
+dotnet run tests/environment-smoke.cs
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Ornithopter --out artifacts/ornithopter
 dotnet run tests/ornithopter-smoke.cs -- artifacts/ornithopter
-python3 -B tests/local-lights-smoke.py
-python3 -B tests/many-lights-smoke.py
-python3 -B tests/light-route-smoke.py
+dotnet run tests/local-lights-smoke.cs
+dotnet run tests/many-lights-smoke.cs
+dotnet run tests/light-route-smoke.cs
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Lamplighter --out artifacts/lamplighter
 dotnet run tests/lamplighter-smoke.cs -- artifacts/lamplighter
-python3 tests/hdr-smoke.py
-python3 -B tests/bloom-smoke.py
-python3 -B tests/temporal-smoke.py
-python3 -B tests/reflections-smoke.py
-python3 -B tests/effects-smoke.py
+dotnet run tests/hdr-smoke.cs
+dotnet run tests/bloom-smoke.cs
+dotnet run tests/temporal-smoke.cs
+dotnet run tests/reflections-smoke.cs
+dotnet run tests/effects-smoke.cs
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Clerestory --out artifacts/clerestory
 dotnet run tests/clerestory-smoke.cs -- artifacts/clerestory
-python3 tests/pbr-smoke.py
+dotnet run tests/pbr-smoke.cs
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Foundry --out artifacts/foundry
 dotnet run tests/foundry-smoke.cs -- artifacts/foundry
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Glasshouse --out artifacts/glasshouse

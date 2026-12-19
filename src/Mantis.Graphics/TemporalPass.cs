@@ -299,7 +299,7 @@ public partial class GpuHost
     private struct MotionUniforms
     {
         public Matrix4x4 Current, Previous;
-        public Vector4 JitterTime, Material, PbrBase, PbrRegion;
+        public Vector4 JitterTime, Material, PbrBase, PbrRegion, Eye, PreviousEye;
     }
 
     // Opaque surfaces of the main camera, drawn again with their previous positions.
@@ -325,7 +325,9 @@ public partial class GpuHost
             {
                 Current = _temporal.Current,
                 Previous = _temporal.Previous,
-                JitterTime = new(_temporal.JitterNdc, _temporal.CurrentTime, _temporal.PreviousTime)
+                JitterTime = new(_temporal.JitterNdc, _temporal.CurrentTime, _temporal.PreviousTime),
+                Eye = new(_temporal.CurrentEye, 0),
+                PreviousEye = new(_temporal.PreviousEye, 0)
             };
             nint bound = 0;
             Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[5];

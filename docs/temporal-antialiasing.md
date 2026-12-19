@@ -56,10 +56,10 @@ The motion pass draws the opaque geometry once more with a small shader. The res
 ## Verify
 
 ```sh
-python3 -B tests/temporal-smoke.py
+dotnet run tests/temporal-smoke.cs
 ```
 
-The [temporal test](../tests/temporal-smoke.py) draws a [fixture](../tests/temporal-fixture.cs) of sub-pixel railings, slanted bars, masked foliage, a moving box, replaced instance arrays and a deforming mesh on the desktop and in the browser at review and cinematic quality. It checks:
+The [temporal test](../tests/temporal-smoke.cs) draws a [fixture](../tests/temporal-fixture.cs) of sub-pixel railings, slanted bars, masked foliage, a moving box, replaced instance arrays and a deforming mesh on the desktop and in the browser at review and cinematic quality. It checks:
 
 - Motion vectors against a CPU projection at camera, rigid, replaced-array, cutout and deformed-vertex probes.
 - Railing and foliage error against a 4 × 4 supersampled reference after 24 still frames, and frame-to-frame flicker against plain jitter.

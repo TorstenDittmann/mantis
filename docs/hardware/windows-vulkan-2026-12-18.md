@@ -68,7 +68,7 @@ No reviewed reference exists yet. A person still has to inspect `frame.png` and 
 ## LIT-02: light route on hardware
 
 ```sh
-python -B tests/light-route-smoke.py --hardware --out <new dir>
+dotnet run tests/light-route-smoke.cs -- --hardware --out <new dir>
 ```
 
 Run with `CHROMIUM_PATH` pointing to Edge. The test passed twice. **Run A** used the unmodified command: SDL on the RTX 5050, but Edge picked the integrated GPU (`ANGLE (Intel, Intel(R) UHD Graphics … D3D11)`). **Run B** added `--force_high_performance_gpu` to the Chromium arguments through a local wrapper, which left the test file unchanged. In that run WebGL also used the RTX 5050 (`ANGLE (NVIDIA, NVIDIA GeForce RTX 5050 Laptop GPU … D3D11)`). The resolution is the test's fixed 320 × 180.
@@ -142,4 +142,4 @@ Every MAD is below 2% of its median. No baseline comparison or budget was applie
 - Merge the Windows offscreen fix in `fef9d35` or an equivalent before any Windows hardware evidence can come from main.
 - Investigate the two-pixel local-lights parity failure on NVIDIA Vulkan.
 - Made the looping-audio test output culture-invariant (fixed in this pull request).
-- Give `framegraph-smoke.py` a non-Linux path that skips `xvfb-run`, and offer a hardware switch for the browser in the other smoke tests.
+- Give `framegraph-smoke.cs` a non-Linux path that skips `xvfb-run`, and offer a hardware switch for the browser in the other smoke tests.

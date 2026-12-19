@@ -9,7 +9,7 @@ Follows [LIT-01](../roadmap/07-rendering.md#materials-lighting-and-shadows). Eve
 Verification:
 
 - `dotnet test -c Release`: 822 passed. New `SunShadowTests` walk and turn a camera for 200 frames and check that held maps keep each slice and its caster reach inside, and that a refit matches a fresh fit.
-- `python3 -B tests/cascades-smoke.py`: on Lavapipe and on SwiftShader WebGPU, eight cached frames (camera moving, holding, refitting, a moving pole, a static plate added late) match the uncached frames exactly. Redraw masks per step are `[0, 15, 1, 0, 0, 3, 15, 15]` on both.
+- `dotnet run tests/cascades-smoke.cs`: on Lavapipe and on SwiftShader WebGPU, eight cached frames (camera moving, holding, refitting, a moving pole, a static plate added late) match the uncached frames exactly. Redraw masks per step are `[0, 15, 1, 0, 0, 3, 15, 15]` on both.
 - First Light on PR #59's branch, CPU replay of one draw per tick with the host's rules (3 cascades): ticks 0–1080, where the camera walks and the sun holds, go from 18.8M to 6.1M shadow triangles per frame. Ticks 1980–2400 at the sunrise hold go from 24.6M to 1.3M. Ticks 1080–1980 gain nothing, because the sun turns every frame.
 - Same branch on Lavapipe at 320×180: tick 2100 median frame 20.1 s uncached and 3.3 s cached (52.7M to 29.2M triangles per frame). Tick 300 median 24.7 s and 9.9 s. Software timings only. Hardware has not been measured.
 

@@ -38,7 +38,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y libvulkan1 mesa-vulkan-drivers xvfb xauth xdotool x11-xserver-utils glslang-tools
-          python -m pip install Pillow playwright numpy
+          python -m pip install Pillow playwright
           driver=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
           test -f "$driver"
           echo "VK_DRIVER_FILES=$driver" >> "$GITHUB_ENV"
@@ -64,57 +64,57 @@ jobs:
           dotnet build benchmarks/Mantis.WorldBench -c Release
           dotnet benchmarks/Mantis.WorldBench/bin/Release/net11.0/Mantis.WorldBench.dll --smoke
       - name: Check geometry eviction on both rendering backends
-        run: python tests/geometry-smoke.py
+        run: dotnet run tests/geometry-smoke.cs
       - name: Check render graph output, resizing and attachment release
-        run: python tests/framegraph-smoke.py
+        run: dotnet run tests/framegraph-smoke.cs
       - name: Compare two lighting directions with the metallic-roughness reference
-        run: python tests/pbr-smoke.py
+        run: dotnet run tests/pbr-smoke.cs
       - name: Prepare a surface shader and compare it with the scalar reference on Vulkan and WebGL
-        run: python -B tests/surface-smoke.py
+        run: dotnet run tests/surface-smoke.cs
       - name: Prepare a vertex function and match a CPU bend in shadows, depth and motion vectors on Vulkan and WebGPU
-        run: python -B tests/vertex-smoke.py
+        run: dotnet run tests/vertex-smoke.cs
       - name: Prepare a screen function and compare view, main screen and row lenses with a reference on Vulkan and WebGL
-        run: python -B tests/screen-smoke.py
+        run: dotnet run tests/screen-smoke.cs
       - name: Prepare a resolve function and compare accumulated splats, depth tests and soft fades with a reference on Vulkan and WebGPU
-        run: python -B tests/accumulation-smoke.py
+        run: dotnet run tests/accumulation-smoke.cs
       - name: Hot reload a texture, model, material and shader in a running game, then repair a shader error
         run: python -B tests/hot-reload-smoke.py
       - name: Check HDR exposure, tone mapping, display conversion and the HUD
-        run: python -B tests/hdr-smoke.py
+        run: dotnet run tests/hdr-smoke.cs
       - name: Compare HDR bloom with a filter-chain reference on Vulkan and WebGL
-        run: python -B tests/bloom-smoke.py
+        run: dotnet run tests/bloom-smoke.cs
       - name: Check TAA motion vectors, railings, foliage, ghosting and history resets on Vulkan and WebGL
-        run: python -B tests/temporal-smoke.py
+        run: dotnet run tests/temporal-smoke.cs
       - name: Check ambient occlusion, reflection probes, screen reflections, fallback and disocclusion on Vulkan and WebGL
-        run: python -B tests/reflections-smoke.py
+        run: dotnet run tests/reflections-smoke.cs
       - name: Compare automatic exposure, grading, a focus pull and motion blur with a reference on Vulkan and WebGL
-        run: python -B tests/effects-smoke.py --timings
+        run: dotnet run tests/effects-smoke.cs -- --timings
       - name: Compare point and spot shadow coverage and local lighting across Vulkan and WebGL
-        run: python -B tests/local-lights-smoke.py
+        run: dotnet run tests/local-lights-smoke.cs
       - name: Match 117 clustered lamps with the analytic sum
-        run: python -B tests/many-lights-smoke.py
+        run: dotnet run tests/many-lights-smoke.cs
       - name: Walk the Gaslight route past hundreds of lamps and compare with an uncapped sum
-        run: python -B tests/light-route-smoke.py
+        run: dotnet run tests/light-route-smoke.cs
       - name: Compare cascaded sun shadows, shimmer, contact shadows and shadow budgets across Vulkan and WebGL
-        run: python -B tests/cascades-smoke.py
+        run: dotnet run tests/cascades-smoke.cs
       - name: Compare fog, light shafts and cloud shadows at a sunlit doorway with a reference on Vulkan and WebGL
-        run: python -B tests/atmosphere-smoke.py --repeats 3
+        run: dotnet run tests/atmosphere-smoke.cs -- --repeats 3
       - name: Compare wet ground, shelters, puddles, snow, lightning and falling rain on Vulkan and WebGL
-        run: python -B tests/weather-smoke.py
+        run: dotnet run tests/weather-smoke.cs
       - name: Check image-based lighting across polished, rough and matte surfaces
-        run: python -B tests/environment-smoke.py
+        run: dotnet run tests/environment-smoke.cs
       - name: Compare independent samplers, UV channels, alpha coverage and image retirement
-        run: python -B tests/mapped-smoke.py
+        run: dotnet run tests/mapped-smoke.cs
       - name: Compare refraction, layered glass, sorting and shadow cutouts through a window
-        run: python -B tests/glass-smoke.py
+        run: dotnet run tests/glass-smoke.cs
       - name: Check projected decals across a corner, fades, eviction and wall removal
-        run: python -B tests/decals-smoke.py
+        run: dotnet run tests/decals-smoke.cs
       - name: Compare soft transparent edges against the camera depth with a reference on Vulkan and WebGL
-        run: python -B tests/soft-smoke.py
+        run: dotnet run tests/soft-smoke.cs
       - name: Compare every debug capture pass with a reference and trace reversed normals to their OBJ file
-        run: python -B tests/debug-smoke.py
+        run: dotnet run tests/debug-smoke.cs
       - name: Compare live pose revisions and shared instance uploads
-        run: python -B tests/pose-smoke.py
+        run: dotnet run tests/pose-smoke.cs
       - name: Compare skeletal animation across Vulkan and WebGL
         run: python tests/pelagic-smoke.py
       - name: Repeat fast moving contacts in WebAssembly
@@ -126,11 +126,11 @@ jobs:
       - name: Cross-fade and bend looping sounds in the browser
         run: python -B tests/loops-web-smoke.py
       - name: Load selected assets from detached desktop and web bundles
-        run: python -B tests/asset-targets-smoke.py
+        run: dotnet run tests/asset-targets-smoke.cs
       - name: Compare image quality and resource cost after simplifying a flagged draw
-        run: python -B tests/audit-smoke.py --native --web
+        run: dotnet run tests/audit-smoke.cs -- --native --web
       - name: Compare prepared mesh silhouettes and ray hits at two camera ranges
-        run: python -B tests/mesh-details-smoke.py --native --web
+        run: dotnet run tests/mesh-details-smoke.cs -- --native --web
       - name: Check the self-contained desktop player
         run: |
           dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export desktop --project samples/Breakwater --out artifacts/standalone-desktop
