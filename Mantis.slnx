@@ -15,6 +15,7 @@
     <Project Path="src/Mantis.Cli/Mantis.Cli.csproj" />
     <Project Path="src/Mantis.Core/Mantis.Core.csproj" />
     <Project Path="src/Mantis.Desktop/Mantis.Desktop.csproj" />
+    <Project Path="src/Mantis.Platform/Mantis.Platform.csproj" />
     <Project Path="src/Mantis.Rendering/Mantis.Rendering.csproj" />
     <Project Path="src/Mantis.Sdl/Mantis.Sdl.csproj" />
     <Project Path="src/Mantis.Transport/Mantis.Transport.csproj" />
