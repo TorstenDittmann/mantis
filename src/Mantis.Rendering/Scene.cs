@@ -48,6 +48,11 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
     public SurfaceMaps? Maps { get; init; }
     /// <summary>Immutable secondary coordinates, indexed like Vertices. Share the array across draws.</summary>
     public Vector2[]? Uv1 { get; init; }
+    /// <summary>
+    /// Set on the meshes of a pose in <see cref="SkinningMode.Gpu"/>. Vertices then hold the shared bind
+    /// pose, and hosts draw the vertices they deform with this skin instead.
+    /// </summary>
+    public GpuSkin? Skin { get; init; }
     public Vertex[] Vertices { get; } = vertices;
     public uint[] Indices { get; } = indices;
 
@@ -150,16 +155,27 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     /// Imported scenes default to the node name.
     /// </summary>
     public string? Id { get; init; }
+    /// <summary>
+    /// Optional world box that holds every vertex of every instance, for a vertex function that moves instances
+    /// away from their transforms. Hosts then test this box for each pass instead of the instance blocks, and
+    /// skip the batch outside it. <see cref="ParticleEmitter"/> sets it.
+    /// </summary>
+    public BatchBounds? Bounds { get; init; }
     /// <summary>Zero for immutable arrays. Dynamic arrays share their revision across all batches.</summary>
     public ulong InstanceRevision => DynamicInstances.RevisionOf(Instances);
     /// <summary>
     /// True when the hosts may keep this caster in a cached sun cascade: its instance array is
-    /// immutable, its vertices were never marked changed, the vertex program does not sway it and it
-    /// has no vertex function, which may move it over time. Other casters are drawn into the cascades every frame.
+    /// immutable, its vertices were never marked changed, it is not skinned on the GPU, the vertex program
+    /// does not sway it and it has no vertex function, which may move it over time. Other casters are drawn
+    /// into the cascades every frame.
     /// </summary>
-    public bool StaticShadow => InstanceRevision == 0 && Mesh.VertexRevision == 0 && Mesh.Shading?.Shader.Vertex == null
+    public bool StaticShadow => InstanceRevision == 0 && Mesh.VertexRevision == 0 && Mesh.Skin == null
+        && Mesh.Shading?.Shader.Vertex == null
         && !(Mesh.Surface == Surface.Foliage && Mesh.Maps == null && Mesh.Shading == null && Mesh.Material == null);
 }
+
+/// <summary>An axis-aligned world box from Min to Max.</summary>
+public readonly record struct BatchBounds(Vector3 Min, Vector3 Max);
 
 /// <summary>Indirect illumination of PBR materials from a prepared radiance map. Rotation is in radians about Y.</summary>
 public readonly record struct EnvironmentLighting(EnvironmentMap Map, float Rotation = 0, float Intensity = 1);
