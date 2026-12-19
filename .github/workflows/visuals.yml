@@ -49,7 +49,7 @@ jobs:
       - name: Check an MCP sequence across the village breach
         run: python tests/sequence-smoke.py
       - name: Check archived command replay and native frames
-        run: python tests/commands-smoke.py --visual
+        run: dotnet run tests/commands-smoke.cs -- --visual
       - name: Exercise relative mouse input, keyboard, focus and virtual controllers
         run: python tests/command-native-smoke.py
       - name: Verify menus, text input, controller disconnect and display scaling

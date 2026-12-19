@@ -49,7 +49,7 @@ The checker accepts byte-identical packages or proven ZIP timestamp differences 
 - `builds` records each package's SHA-256 and every uncompressed member's SHA-256. The payload digest hashes the compact UTF-8 JSON map of sorted member names to hashes.
 - `payloadChanges` lists differing members with before and after hashes. A missing member has a null hash. All files count, including DLLs, PDBs, templates and NuGet metadata.
 - `identical` compares package names and raw hashes. `timestampOnly` requires identical member contents and identical `timestampMaskedSha256` values. The checker verifies that the local and central ZIP headers agree, then masks only the four DOS time and date bytes in each header in memory. Changes to order, comments, permissions, compression or any other bytes fail the check. Inspect `zipChanges` to diagnose differences.
-- `notices` records the packaged MIT license, declared .NET framework, tool dependencies and native library versions. It lists the notice paths declared by the desktop and web export projects. These are export rules. Use the [installed SDK test](../tests/sdk-smoke.py) with `--desktop --web` to verify the actual exported files.
+- `notices` records the packaged MIT license, declared .NET framework, tool dependencies and native library versions. It lists the notice paths declared by the desktop and web export projects. These are export rules. Use the [installed SDK test](../tests/sdk-smoke.cs) with `--desktop --web` to verify the actual exported files.
 
 ## Development trial
 
