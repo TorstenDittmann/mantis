@@ -146,15 +146,7 @@
     ],
     "anisotropy": 8
   },
-  "environments": {
-    "pines": {
-      "source": "misty_pines_1k.hdr",
-      "size": 32,
-      "samples": 128
-    }
-  },
   "licenses": {
-    "maps.glb": "CC0-1.0, Poly Haven texture sets (Bark Willow 02, Forrest Ground 01, Metal Plate 02, Rough Linen, Brown Leather, Mossy Rock, Forest Leaves 02, Cliff Side), resampled to 1K by Art/maps.py",
-    "misty_pines_1k.hdr": "CC0-1.0, Misty Pines HDRI by Poly Haven"
+    "maps.glb": "CC0-1.0, Poly Haven texture sets (Bark Willow 02, Forrest Ground 01, Metal Plate 02, Rough Linen, Brown Leather, Mossy Rock, Forest Leaves 02, Cliff Side), resampled to 1K by Art/maps.py"
   }
 }

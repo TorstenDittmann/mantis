@@ -4,9 +4,6 @@
     "pilgrim": "Prepared/efbb50e9bddfb08c60d536affb1b6571221b17f4b1a592a752265c07c18850f5.glb",
     "wild": "Prepared/f4ac973ffddcdb9ae3da0fb700af75684fac2d975418748adb42c913ed471f90.glb"
   },
-  "environments": {
-    "pines": "Prepared/f1666412e8124a273c1abbee8f4f9f3c100f717aa7429566d08ee0269957edde.mibl"
-  },
   "surfaces": {
     "bark": "Prepared/4d0dae49e7fa162ba21937685a183be0304b9e39cc313ebbbe4b57bc173c5dc7.surface",
     "bloom": "Prepared/478c4d944cf5568ca5f834d54b561eaef54069426581aa4de74240f14c682df9.surface",
@@ -16,7 +13,7 @@
     "hair": "Prepared/223c97bd4db5ad932d6d634d338827c3cdc29e02a555692740126499899b023f.surface",
     "lining": "Prepared/830a95b29aff5e59233ca72365150eaeab22f033e2fbf1828b7c97793b013b3a.surface",
     "litter": "Prepared/6217a115aeccafe52daa95db4d1d0f4d2c9c75b36053c5224325616c52d8bd73.surface",
-    "rock": "Prepared/320594554768a979904c01ca13c3c2aaaefeb0ed7ee8c3f23eadbe11806a8775.surface",
+    "rock": "Prepared/58078ef32f225c43e216d0dff00c7ad97d259b4f52dfd3fd56b1707c14a837d5.surface",
     "sky": "Prepared/0b5a5334efb7d204581ed50990b288ca80cf48a0d6bccca48ad105f797b776a7.surface",
     "spray": "Prepared/5cbbd928e529a2151d162a28e33ca9ca823cc9b6106124ca861361d0b50a7219.surface",
     "steel": "Prepared/67733ebb1997447742207f6cab070d0f73722ba46282def657fcea07e4b2fdc7.surface",

@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "7e405b4f574a8cd8278bbb44db34d0b2be27faa246e60b5c7ba20dde577ca5d4",
+  "fingerprint": "dce461ac90d580b2029869dfdb2e4414ec3c6ae37ffe54677465af451b32a16e",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original First Light models and surface functions by the Mantis authors, MIT",
@@ -55,19 +55,14 @@
       "bytes": 8756372,
       "license": "CC0-1.0, Poly Haven texture sets (Bark Willow 02, Forrest Ground 01, Metal Plate 02, Rough Linen, Brown Leather, Mossy Rock, Forest Leaves 02, Cliff Side), resampled to 1K by Art/maps.py"
     },
-    "misty_pines_1k.hdr": {
-      "sha256": "08498ace1298518032d26899d42b1fb405ffebb9ee8c447642922001de5a1808",
-      "bytes": 1798128,
-      "license": "CC0-1.0, Misty Pines HDRI by Poly Haven"
-    },
     "pilgrim.glb": {
       "sha256": "efbb50e9bddfb08c60d536affb1b6571221b17f4b1a592a752265c07c18850f5",
       "bytes": 7341696,
       "license": null
     },
     "rock.glsl": {
-      "sha256": "44d238c7478f12145652ec81ca055eb53a7963e4018f4ddea6daa26b298cf814",
-      "bytes": 3132,
+      "sha256": "827d652292c3eda791d0fc29d416bd884aba48a45e6bf3e5c7438662b1b665f3",
+      "bytes": 3401,
       "license": null
     },
     "sky.glsl": {
@@ -110,11 +105,11 @@
     "Prepared/1a8d422d05015304941c1e33e23f37d8b8804b403c41035497f145f093b425eb.mtex": "c3df4481764cf60ebccb57dc815680cd933364bde0b350d5801c6870153155b7",
     "Prepared/223c97bd4db5ad932d6d634d338827c3cdc29e02a555692740126499899b023f.surface": "46d06a0d6f01543f5767f7059f0784aae35c143cc56df762729864a1ec934d2a",
     "Prepared/241546436b043b47b5be20cc8754ea213dbcc736c91bbd0513911cf5267ab18a.surface": "75ffa98057e48ea878dab520a917b00d829a21edc6db933d208e821e0dd43f56",
-    "Prepared/320594554768a979904c01ca13c3c2aaaefeb0ed7ee8c3f23eadbe11806a8775.surface": "b83a87c420d2384f772872022029d34722dca60d8066933a780f309e03d38467",
     "Prepared/3c5704646320b4f47bf404831477d2348b9cdeffc09e6380918f974133803223.mtex": "77b71e255e043df74f8cb0cb15efa1ac4cc424596fed99655439c8c2e3fdd0fd",
     "Prepared/478c4d944cf5568ca5f834d54b561eaef54069426581aa4de74240f14c682df9.surface": "6b5b4b658dfba8e0103153174bb994090c771fb64996cf6a4b80d322d1846b5d",
     "Prepared/49008d88be8f84689b2fcf7c1f53ba5c3a4fd9efa0e1f3b3d6c214a78bb3b8d4.mtex": "194ea769c965ca7b40f0b63cc9d94a092bdba06c7c1b240bba86fe6a2eb17879",
     "Prepared/4d0dae49e7fa162ba21937685a183be0304b9e39cc313ebbbe4b57bc173c5dc7.surface": "9dabaf8076bcc75be107dc5863c6e3bb353702c284298a71b557cd46512d7f90",
+    "Prepared/58078ef32f225c43e216d0dff00c7ad97d259b4f52dfd3fd56b1707c14a837d5.surface": "626968b92bade8a7751f7e770878ffa810227ae263accf26f8806e3b7354ea0b",
     "Prepared/5cbbd928e529a2151d162a28e33ca9ca823cc9b6106124ca861361d0b50a7219.surface": "9452f92fde65b346d257a1f682a4e9dda5907802141af4978c6738c8fff9edb2",
     "Prepared/60457a611c4927d132347cdf45d76c8d4cc6c0edcd91a1fed9e9fc6e62a98ef3.mtex": "2dbeeb53f9169eb1b08c89e33ce04e0f4eb0ca8d2c95122b7ec902b3047c3055",
     "Prepared/6217a115aeccafe52daa95db4d1d0f4d2c9c75b36053c5224325616c52d8bd73.surface": "dd4ba33b9e4138f4ad352d8edcd1811da2ee8688da31d3bb5dada2646e988822",
@@ -142,10 +137,9 @@
     "Prepared/e5973345153bc47697876cc418eb8ffbd5c68597927028efc1d15c1d3f566dc4.mtex": "4b768c2b61a57ebb4ad52a047621dfea5163b5dab49a726ec06614d98e140015",
     "Prepared/e9b388d562423d020df9496d3f6bcf3a92df0d477cc88a18e433bbe6aec78645.surface": "f2fe10045aee6a63a11927543e19ec46ee3acf47ff7ea54febea51103d81b21a",
     "Prepared/efbb50e9bddfb08c60d536affb1b6571221b17f4b1a592a752265c07c18850f5.glb": "efbb50e9bddfb08c60d536affb1b6571221b17f4b1a592a752265c07c18850f5",
-    "Prepared/f1666412e8124a273c1abbee8f4f9f3c100f717aa7429566d08ee0269957edde.mibl": "905f616e9cece0ff212771d8fb5693272f15825e90948106be9efd4aa3eb6890",
     "Prepared/f4ac973ffddcdb9ae3da0fb700af75684fac2d975418748adb42c913ed471f90.glb": "f4ac973ffddcdb9ae3da0fb700af75684fac2d975418748adb42c913ed471f90",
     "Prepared/fa37aa9aec727614454ed0db633f4762d5f76f7dce41d58d59a8da42e3aea5b1.mtex": "7fd74f412cccb37dc2d4a50d1fb6f4d0a16e971002e9e025f6167a885fd0e1b5",
-    "manifest.json": "dff4305b2cd9d1735dc2907754c7085333482bc947185ce92f41111dd0bf728c"
+    "manifest.json": "d2de8500195411d095020d05793411136bafa79ef214e67228acacece9d5b5a8"
   },
   "scenes": {
     "maps.glb": {

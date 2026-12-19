@@ -253,9 +253,29 @@ partial class Film
         return new(sphere.Vertices, sphere.Indices) { Shading = assets.Surface("sky").CreateMaterial(Pbr(0, 0, 0, 0, 1)) };
     }
 
-    // Misty Pines by Poly Haven, prepared from Art/misty_pines_1k.hdr: a pale overcast over
-    // dark pines. Metal and wet rock reflect it, and it fills the shadows.
-    EnvironmentMap? pines;
+    // The original film filled the shadows with a cool sky term, (.57 + .56 n.y) times a blue that
+    // greys toward the sunrise, and lit everything else with a strong key. A sky whose radiance
+    // rises linearly toward the zenith gives exactly that irradiance. Dark ridges below the
+    // horizon give metal something to reflect. Baked once per step of the sunrise.
+    readonly EnvironmentMap?[] fills = new EnvironmentMap?[9];
+    EnvironmentMap Fill(int step)
+    {
+        if (fills[step] is { } done) return done;
+        float warm = step / (fills.Length - 1f);
+        // The grade warms the whole frame at dawn. The fill stays cool, as in the film.
+        var tint = L(V(.143f, .246f, .377f), V(.154f, .15f, .19f) / V(1.1f, .98f, .84f), warm);
+        const int width = 128, height = 64;
+        var sky = new Vector3[width * height];
+        for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+        {
+            float up = Cos(PI * (y + .5f) / height), az = Tau * (x + .5f) / width;
+            float crest = .04f + .03f * Sin(az * 3.1f) + .015f * Sin(az * 11.3f + 1.7f);
+            float shade = 1.2f * Max(0, .57f + .84f * up) * (up > crest ? 1 : .55f);
+            sky[y * width + x] = tint * shade;
+        }
+        return fills[step] = EnvironmentMap.Bake(width, height, sky, size: 32, samples: 96);
+    }
 
     // Spray hangs where the falls strike the ledge and the pool, thin enough to see the rock through it.
     static readonly FogVolume[] mist =
@@ -303,10 +323,15 @@ partial class Film
         var light = Lighting.DirectionalShadow(L(V(0, 5, 12), V(0, -3, -16), S(17, 25, time)), sun, 44 + 58 * S(17, 25, time), 2048);
         var haze = L(V(.33f, .45f, .58f), V(.78f, .52f, .36f), dawn);
         // The low sun is warm but dim. Exposure rises with it.
-        float key = float.Lerp(.95f, 1.35f, dawn);
+        // The film's key ran from 1.22 to 3.09 times a blue, then amber, light. Exposure carries its
+        // strength; the grade's white balance carries its colour.
+        float key = float.Lerp(1.22f * .78f, 3.09f * .58f, dawn);
         scene.Lighting = new(light, new(from, time), new(sun, key), new(feet, 0), new(haze, 0));
         scene.SunShadows = new() { Cascades = 3, Distance = 64, Resolution = 2048 };
-        scene.Environment = new(pines ??= assets.Environment("pines"), Intensity: float.Lerp(.55f, .75f, dawn));
+        // Exposure scales every light, so the fill is divided by it to keep the film's key-to-fill ratio.
+        scene.Environment = new(Fill((int)MathF.Round(dawn * (fills.Length - 1))), Intensity: 1 / key);
+        // The film darkened creases, roots and the ground under stones with screen-space occlusion.
+        scene.AmbientOcclusion = new AmbientOcclusion(.6f, 1.6f);
         scene.Atmosphere = new Atmosphere
         {
             Density = float.Lerp(.009f, .005f, dawn), Height = .3f, Falloff = .09f, Anisotropy = .5f,
