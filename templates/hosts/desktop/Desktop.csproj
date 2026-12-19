@@ -9,6 +9,7 @@
     <ProjectReference Include="../../../Game.csproj" />
     <ProjectReference Include="$(MantisRoot)/src/Mantis.Sdl/Mantis.Sdl.csproj" />
   </ItemGroup>
+  <Import Project="$(MantisRoot)/src/Mantis.Gpu/Mantis.Gpu.targets" />
   <Target Name="PublishRuntimeNotices" AfterTargets="Publish">
     <Copy SourceFiles="%(ResolvedRuntimePack.PackageDirectory)/LICENSE.TXT"
           DestinationFiles="$(PublishDir)/licenses/DOTNET.txt"
