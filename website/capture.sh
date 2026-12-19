@@ -2,7 +2,7 @@
 # Capture continuous 30 fps shots of First Light with the standard native host.
 set -euo pipefail
 cd "$(dirname "$0")"
-mkdir -p public
+mkdir -p static/public
 mantis=(dotnet ../src/Mantis.Cli/bin/Release/net10.0/mantis.dll)
 dotnet build ../src/Mantis.Cli -c Release
 out=$(mktemp -d)
@@ -24,6 +24,6 @@ ffmpeg -loglevel error -y -framerate 30 -i "$out/frame-%05d.png" \
     -map '[wide]' -pix_fmt yuv420p -c:v libx264 -crf 20 -preset fast -movflags +faststart "$out/first-light.mp4" \
     -map '[tall]' -pix_fmt yuv420p -c:v libx264 -crf 19 -preset fast -movflags +faststart "$out/portrait.mp4"
 ffmpeg -loglevel error -y -ss 0.3 -i "$out/first-light.mp4" -frames:v 1 -q:v 2 "$out/first-light.jpg"
-mv "$out"/{first-light.mp4,portrait.mp4,first-light.jpg} public/
+mv "$out"/{first-light.mp4,portrait.mp4,first-light.jpg} static/public/
 rm -rf "$out"
-cp ../samples/FirstLight/CREDITS.md public/first-light-credits.txt
+cp ../samples/FirstLight/CREDITS.md static/public/first-light-credits.txt
