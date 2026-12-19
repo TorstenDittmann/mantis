@@ -54,7 +54,7 @@ public partial class GpuHost
 
     private void ReleaseAtmosphere()
     {
-        if (_fogPipeline != 0) ReleasePipeline(_fogPipeline);
+        if (_fogPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _fogPipeline);
         _fogPipeline = 0;
     }
 }

@@ -39,8 +39,8 @@ public partial class GpuHost
         if (_shadowPipeline == 0) _shadowPipeline = CreatePipeline("shadow", 0, depthOnly: true);
         if (AntialiasLitScenes && _debug == DebugView.None)
         {
-            if (TryMultisample(GPUSampleCount.SampleCount4)) return;
-            if (TryMultisample(GPUSampleCount.SampleCount2)) return;
+            if (_sampleCap >= 4 && TryMultisample(GPUSampleCount.SampleCount4)) return;
+            if (_sampleCap >= 2 && TryMultisample(GPUSampleCount.SampleCount2)) return;
         }
         _litPipeline = CreatePipeline("lit", LitSamplers);
     }

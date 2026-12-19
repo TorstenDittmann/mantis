@@ -21,9 +21,10 @@ export async function run({quality, frames}) {
         if (profile.width !== width || profile.height !== height)
             throw Error('Profile did not follow canvas size');
         const counts = {};
-        // The depth prepass, views, atmosphere, motion and occlusion keys appear only on frames that run them.
-        for (const name of ['shadow', 'color', 'transparent', 'postProcess', 'overlay', 'depth', 'views', 'atmosphere', 'motion', 'occlusion']) {
-            const stage = ({ color: 'opaque', overlay: 'hud' })[name] ?? name;
+        // The depth prepass, views, atmosphere, motion, occlusion and accumulation keys appear only on frames that run them.
+        for (const name of ['shadow', 'color', 'transparent', 'postProcess', 'overlay', 'depth', 'views', 'atmosphere', 'motion',
+                            'occlusion', 'accumulation', 'resolve']) {
+            const stage = ({ color: 'opaque', overlay: 'hud', accumulation: 'accumulate' })[name] ?? name;
             if (stages.includes(stage) ? !(passes[name]?.cpuMs >= 0) : (passes[name] ?? null) !== null)
                 throw Error(JSON.stringify({ stages, passes }));
             counts[stage.toLowerCase()] = passes[name] ? [passes[name].drawCalls, passes[name].triangles] : [0, 0];

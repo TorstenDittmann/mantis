@@ -18,7 +18,7 @@ dotnet --version
 dotnet build -c Release
 dotnet test -c Release --no-build
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll run --project samples/Outpost --verify --expect-complete
-python3 tools/roadmap.py --check
+dotnet run tools/roadmap.cs -- --check
 ```
 
 Outpost should finish at tick 270 with `verified`, `completed` and `succeeded` true. If working on a machine without Python, the .NET commands still work. To iterate on simulation only, build `src/Mantis.Cli` in Release and run a project. Use the full solution for the unit suite.
@@ -33,10 +33,11 @@ Prefer [Sculta-Pipe](docs/sculta.md) for new procedural hard-surface props. Keep
 - Gameplay belongs in reset and tick methods. Use seeded state, explicit inputs and ordered events. Draw, audio, wall clocks, network arrival times and local profiles must not silently change a replay. Keep legacy inputs and traces readable.
 - A CLI or MCP change usually touches argument parsing, the project dispatcher, MCP schema, a test and the [agent guide](docs/agents.md). Keep machine-readable stdout clean. Only build and run trusted game projects.
 - The desktop and browser hosts share one C# WebGPU renderer in `src/Mantis.Graphics`. A rendering change still needs coverage on the desktop and in the browser. Test the actual browser export. A normal solution build skips WebAssembly and independent game projects. A software renderer can establish correctness but cannot qualify hardware performance.
+- Write new test and tool scripts as single-file C# apps run with `dotnet run`, not Python. Browser and pixel tests use the [test support library](tests/Support). Only code that runs inside Blender stays Python. See the [migration handoff](docs/progress/2026-12-19-csharp-scripts.md).
 - Keep the installed SDK usable. Check [the package file list](src/Mantis.Cli/Mantis.Cli.csproj) when adding a module, nested directory, shader or host file. Preserve license notices and record the source and license of redistributed assets.
 
 ## Finish the change
 
 - Run the focused regression, the Release suite and the relevant [integration checks](docs/maintainers.md#select-tests-by-change). Record failures and untested platforms explicitly.
-- Update the matching checklist. Check a box only after its stated behavior passes and link the evidence. For a material milestone, add a concise handoff as a new file in [docs/progress/](docs/progress/README.md) named `YYYY-MM-DD-topic.md`. Never edit [progress.md](docs/progress.md) for this, because parallel branches conflict there. Run `python3 tools/roadmap.py --write` after changing checkboxes and `python3 tools/roadmap.py --check` to validate the result.
+- Update the matching checklist. Check a box only after its stated behavior passes and link the evidence. For a material milestone, add a concise handoff as a new file in [docs/progress/](docs/progress/README.md) named `YYYY-MM-DD-topic.md`. Never edit [progress.md](docs/progress.md) for this, because parallel branches conflict there. Run `dotnet run tools/roadmap.cs -- --write` after changing checkboxes and `dotnet run tools/roadmap.cs -- --check` to validate the result.
 - Review `git diff --check`, `git diff --cached --check` and `git status --short`. Keep local paths, credentials, generated exports and unrelated changes out of commits. Follow the current task's authorization for commits, pushes and publication.

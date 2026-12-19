@@ -1,36 +1,42 @@
 # Mantis landing page
 
-The static site consists of the HTML pages, images/, previews/, fonts/, mantis-landing-51.css, site.js, mark.svg and the generated public directory. The preview archive includes the generated files. From the extracted directory, run `python3 -m http.server 4173 --bind 127.0.0.1` and open [the local site](http://127.0.0.1:4173/). WebAssembly requires HTTP. Serve .wasm as application/wasm and enable compression for the framework files.
+SvelteKit, Svelte 5 and strict TypeScript. The static adapter prerenders the homepage, showcase and four scene pages into `build/`. Existing `.html` links work on a plain file server.
 
-## Rebuild from the Mantis repository
+## Develop
 
-Run these commands from website/ on Windows, Linux or macOS with .NET 10, Python 3, FFmpeg with libx264 and a Vulkan or Metal GPU for the native captures.
+Run these commands in `website/` with Bun 1.4.4.
+
+```sh
+bun install --frozen-lockfile
+bun run check
+bun run dev
+```
+
+A clean checkout has all nine feature clips. The hero and scene pages show posters when the local captures or players are absent. The Bun scripts run `prepare.mjs` to copy the license, credits and fallback poster and detect available media. Restart the dev server after generating media.
+
+## Generate the full site
+
+Use .NET 10, Python 3 and Bash. The native capture also requires FFmpeg with libx264 and a Vulkan or Metal GPU. Reuse existing captures by skipping the first command.
 
 ```sh
 bash capture.sh
 python3 export.py
-python3 armor.py
-python3 -m http.server 4173 --bind 127.0.0.1
+bun run build
+python3 -m http.server 4173 --directory build --bind 127.0.0.1
 ```
 
-The homepage selects a 3200 × 1612 landscape video or a 1440 × 1612 portrait crop. The capture uses `mantis sequence` on the [First Light](../samples/FirstLight) sample at 30 fps. Its credits and the Mantis MIT license ship with the site. The six WebP stills in images/ come from local WebGL review captures of Mantis revision c36cf51 at 2560 × 1680. The player builds use the worktree revision. The Tidepool pair shows tick 30 from the same starter game in both views. The cape is a frame of the hero capture. Each export retains its own license files. The website adds a pause hook to the exported cinema loop, leaving the shared Mantis player unchanged. Serve frame documents from the same origin as the page. Keep public/ out of Git.
+Publish the contents of `build/` at the site root over HTTPS. Serve `.wasm` as `application/wasm` and enable compression for the framework files. No Node server or SPA fallback is needed. The extracted build archive can be served directly with `python3 -m http.server 4173 --bind 127.0.0.1`.
+
+The [First Light](../samples/FirstLight) capture produces a 3200 × 1612 landscape montage and a 1440 × 1612 portrait crop. The export script builds all four WebGPU players, including the manually launched knight scene, and adds pause and readiness hooks to their generated copies. Keep `static/public/` and `build/` out of Git. The gallery uses the definitions in [scenes.ts](src/lib/scenes.ts) to link to the prerendered scene pages. Each scene opens a single same-origin player.
 
 ## Verification
 
-With playwright-core and its matching Chromium installed, run `node smoke.cjs` while the server runs. CHROMIUM_PATH can point to an installed Chromium executable. MANTIS_SITE overrides the preview URL. The test checks the hero and guide link, one player per scene page, pause and resume, mobile navigation, reduced motion, failed downloads and missing WebGL 2.
+With the full build served at [localhost](http://127.0.0.1:4173/), run `bun run test` in a second terminal. Install Chromium with `bunx playwright-core install chromium` or point `CHROMIUM_PATH` at a local WebGPU-capable Chromium executable. Use `MANTIS_SITE` to test another URL.
 
-For a visual check, watch the montage through the sunrise and loop point. Open Showcase and visit Pelagic, Ornithopter and Clerestory in turn. Check pause controls, contrast and narrow layouts. Verify performance separately on target phones and GPUs before publication.
+The browser tests cover hover playback, reduced motion, scene navigation, pause and resume, mobile navigation, failed downloads and missing WebGPU. Verify performance separately on target devices.
 
-DM Sans is the default interface font. Space Grotesk sets the hero heading. Font licenses are in fonts/. The Apple and Linux marks come from Simple Icons 16.32.0 (CC0).
-
-## Armor viewer
-
-Run `python3 armor.py` after building the CLI. It exports First Light with `mantis export web` into public/armor/. The downloadable site includes this directory. For Yeet, publish the viewer separately and point the staged copy of site.js at its public URL. The viewer starts on explicit launch only. Desktop card hovers play recorded clips without starting extra WebGL instances.
-
-Keep the site stylesheet filename distinct from the exported players' style.css files. When staging for Yeet, give changed JavaScript and CSS files fresh versioned filenames and update their references in every top-level HTML file. Yeet served a previous site.js on a new deployment. Verify the computed header layout and DM Sans font on the public deployment.
+DM Sans sets the interface text and Space Grotesk sets the hero heading. Font licenses are in `static/fonts/`. The Apple and Linux marks come from Simple Icons 16.32.0 (CC0).
 
 ## Bento previews
 
-Keep previews/ alongside images/. Six WebGL scenes use 960 × 630 review captures from c36cf51. Tide switches cameras in the starter game, and Cloth uses a native knight sequence. The 1200 × 960 clip for Reload calls GameSession.Reload at ticks 60 and 155 with different patina settings on a single Verdigris vessel. The two poster halves show its polished and weathered finishes. The page requests a single clip on hover or keyboard focus, suspends the hero, and restores the still on exit. Reduced motion keeps stills in place.
-
-Run `node hover.cjs` alongside the smoke test. It checks all nine clips, playback exclusivity, exit behavior and reduced motion. Set CHROMIUM_PATH for a local Chromium executable.
+Six WebGL scenes use 960 × 630 review captures from c36cf51. Tide switches cameras in the starter game, and Cloth uses a native knight sequence. The 1200 × 960 clip for Reload calls GameSession.Reload at ticks 60 and 155 with different patina settings on a single Verdigris vessel. The two poster halves show its polished and weathered finishes. The page requests a single clip on hover or keyboard focus, suspends the hero, and restores the still on exit. Reduced motion keeps stills in place.

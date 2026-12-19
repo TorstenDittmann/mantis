@@ -1,13 +1,13 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "579ad771204a4d4422a9a0a3aa851bc624f315c499c937cd7d243bac1bf088fe",
+  "fingerprint": "c5f756ffed27dd129ad08a018df6f389b61b4864281b625f60bde57d144e623b",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original First Light models and surface functions by the Mantis authors, MIT",
   "dependencies": {
     "bark.glsl": {
-      "sha256": "3e89288b814536c3f72845fc0c3eb3de1e59e4b5cd8ab94908489239600eb230",
-      "bytes": 2305,
+      "sha256": "a885a7ac9ceda9b0d0fb3ea2829596dbf83ff1e06d0c7984dc13ce6d5b0db450",
+      "bytes": 2282,
       "license": null
     },
     "bloom.glsl": {
@@ -18,6 +18,11 @@
     "conifer.glsl": {
       "sha256": "98c55efc6a4b24e1b3de6d47b1b497b0621d1af6d222d082bf2a159de9fe6f78",
       "bytes": 1171,
+      "license": null
+    },
+    "falls.glsl": {
+      "sha256": "e823ad5d3a7010a99ea2a36a8c276f2547a4b4c1ffef6fb2a20265f5a2692cfc",
+      "bytes": 4301,
       "license": null
     },
     "foliage.glsl": {
@@ -31,8 +36,8 @@
       "license": null
     },
     "ground.glsl": {
-      "sha256": "7466519380662bba0f08bb31914301d2a46e3f2f2a9c4d41f5e402e328860de6",
-      "bytes": 2439,
+      "sha256": "bce970c01408ea944ce7bcdf0345d3f70479fb4dec4278f872de721d0538c2a5",
+      "bytes": 1722,
       "license": null
     },
     "hair.glsl": {
@@ -41,8 +46,8 @@
       "license": null
     },
     "lining.glsl": {
-      "sha256": "7dc9c4ccee61e91ac704d5bc1743203d3df93bbfcbd547a44796387142068a64",
-      "bytes": 3572,
+      "sha256": "759dcb35c12b4b5cc16fd0540b9f8c57d4257aea5d1af2509c5c3f4973df6bbf",
+      "bytes": 3653,
       "license": null
     },
     "litter.glsl": {
@@ -50,14 +55,19 @@
       "bytes": 1142,
       "license": null
     },
+    "maps.glb": {
+      "sha256": "c961d8667992ddd219cc7141a70b476c2151a1d142c7fe145b8cc06e74d3f899",
+      "bytes": 8756372,
+      "license": "CC0-1.0, Poly Haven texture sets (Bark Willow 02, Forrest Ground 01, Metal Plate 02, Rough Linen, Brown Leather, Mossy Rock, Forest Leaves 02, Cliff Side), resampled to 1K by Art/maps.py"
+    },
     "pilgrim.glb": {
       "sha256": "efbb50e9bddfb08c60d536affb1b6571221b17f4b1a592a752265c07c18850f5",
       "bytes": 7341696,
       "license": null
     },
     "rock.glsl": {
-      "sha256": "60ecf88b6aad3db3960c2c2a238f4b09b2c03eba273cea3d06253ee2578dd258",
-      "bytes": 3832,
+      "sha256": "cafa93ba623fa4a40483628de16c7745548809545b0840afbac383ab950dc793",
+      "bytes": 3396,
       "license": null
     },
     "sky.glsl": {
@@ -66,13 +76,13 @@
       "license": null
     },
     "spray.glsl": {
-      "sha256": "1ee3aff81328396d3720dd715b28078eb346ed002e27d311b74842ac5ba3ea4f",
-      "bytes": 597,
+      "sha256": "795befe9e3b3b6e6eee823bf3871856cdfb198a9540504446bf6184fd0f17fe3",
+      "bytes": 793,
       "license": null
     },
     "steel.glsl": {
-      "sha256": "ea16985acd56dd12fac1c63c0822b26d8a6b9751dbe453bdb1a4ea14f9243a73",
-      "bytes": 3858,
+      "sha256": "465499fe7f0116f3411cec634aadcafe248dfd78992d72100f5dc4ac2e433abe",
+      "bytes": 4101,
       "license": null
     },
     "water.glsl": {
@@ -85,46 +95,664 @@
       "bytes": 787424,
       "license": null
     },
+    "wind.glsl": {
+      "sha256": "35c7891c22cf74ec8a8d5d5e41e6e84fb36eb3a4acb15b30e9fc8b63ffd9b5e3",
+      "bytes": 779,
+      "license": null
+    },
     "wool.glsl": {
-      "sha256": "9256f6beb1280711ef1c62422ee52d64180101d7c6b9a1e243948dda8ffc9abf",
-      "bytes": 2901,
+      "sha256": "5851ab22fb188e4cf78ce88bcf303aa11367658164386c8a33629352b5fd987b",
+      "bytes": 2774,
       "license": null
     }
   },
   "files": {
     "Prepared/01ad85dbf8b52fbd4ca7b6770d502d3410695517843049caffcff6e2aa06a912.surface": "7a5a9407294f9a09bdf16f2707f75e992c764b6ba2ee6cb6dbe74442e7accbb0",
     "Prepared/04dc6c688774bb5f220c07e9c53bf1cea7d08dafd3cf2e0fdd014726fea5e4f3.screen": "550cd795b0e5afa1d6784ee980acaa1d811c0a347330256c352b970725527aeb",
-    "Prepared/1cabc31a27cab666ab606e0a2c7e417e8b12892b56b4dff2ffad19d3690d0236.surface": "a9fa3e5924e7bdcf806c4c6fe8f19d12a38b38e7dc11a1ce3fdd7158e510f278",
-    "Prepared/1cbb59cbaabf526e6198f38308f89d03b05474cbe9fae9958247d2f5d53c37b3.surface": "b40134d7f808214b520ddd3a56d207f032fdee367b6212b8d23c7dc3c1d02ccd",
-    "Prepared/26a0c763b2fa9875742b397cfa11c5687f236f71e8200e4165c457cf28477819.surface": "545f29d36e1c4b5bfd194b8385f94f78766d9d1d8f1d1d4e443b8c3601a62917",
-    "Prepared/55bf7dbba5b86a745f04a2ae81e82930d9cdc85d5f8d6dfe0e2d08d5446fd9fb.surface": "3fd4b5c519c267a73b2eaafd00e5bf632408f0f2ef70ad130f71f3f2bacbf6ca",
-    "Prepared/5a690177a46ab80444be85c9438f6f83e7fad82c3208d972780e6f344fc7ef80.surface": "a4b55e59c81f862b41242c1e1b1d698f57e4916f33d7788146fabbf25abaf96e",
-    "Prepared/69001b558afe9f75241b06e7182e20d27959fb4cdeae8679823c7c9ccaa8f601.surface": "8f217efe3aa00e5daf7ed9084324519eccad3c1ee52feeabba70f448ba1ba3f9",
+    "Prepared/05ce2854acc976ac884a5e1e4b94ba90d45e174c02067ce82c8aa668f389cc0c.surface": "aa46956a3248ecc53692b6127598adb16c0041c627169c9456fe63f7bbdb1ae0",
+    "Prepared/0d4332d043aa454198a6615e0747b6d91c8a2a5f8973fd04955f50f8e7480f2d.mtex": "02ef50e4aac5ac75528e6f8333f72afe19bbf14ba3eb7b88d7e8d648cbbbcd13",
+    "Prepared/15d5a2ce687ac7a875cf6eef7e8132915e9622916f4f6b85240b940fa8caabf7.mtex": "fe3af32e25976acdf89625621ea9b9784aa678d584f985f00ebbeb880bd0d7c4",
+    "Prepared/1877e4eb5efe3a5326f572fb4e73f03821814a90b1098161ecb6ac0080c8c853.mtex": "d8c689c49042f226a2fa1050f096c242f82eca960c4c5c5cea5f7ff3f1f4c495",
+    "Prepared/188ea7293eaf0221c4b604c6bc5fd9d6f9bd07d7f2fb88f83210885fd1f9252e.mtex": "5f4a45ae707c9c3f9b17387d0cf1a9b2633b98329d1d18e269e7e8a897fe1cb1",
+    "Prepared/1a8d422d05015304941c1e33e23f37d8b8804b403c41035497f145f093b425eb.mtex": "c3df4481764cf60ebccb57dc815680cd933364bde0b350d5801c6870153155b7",
+    "Prepared/31f5dbfdf32e3839520b2d22cc67fc79dfd359d0a58f99ccc26a133d32db1ec5.resolve": "f8a0d2ac0ec77120ecf54da733031b7b88657e9cf8175c5329f8a5bc098c4e53",
+    "Prepared/3bb25c583b0e86e7bbf2cb4057cf12460983306a01dc86c4b0f56daaa26123f9.surface": "550ce81ce16aec8059ef620daa8b75af3d3f5e78e430939a1682db701ab0a946",
+    "Prepared/3c5704646320b4f47bf404831477d2348b9cdeffc09e6380918f974133803223.mtex": "77b71e255e043df74f8cb0cb15efa1ac4cc424596fed99655439c8c2e3fdd0fd",
+    "Prepared/49008d88be8f84689b2fcf7c1f53ba5c3a4fd9efa0e1f3b3d6c214a78bb3b8d4.mtex": "194ea769c965ca7b40f0b63cc9d94a092bdba06c7c1b240bba86fe6a2eb17879",
+    "Prepared/5ba9e56f96707d45c58dffe1aca64976c9db125ce49d6bc805d567e49fe473fa.surface": "2b8e9f737b2c7c3f7ccdc86fc34be0cf077a5e4d06afe949c3725f1de2d04b73",
+    "Prepared/60457a611c4927d132347cdf45d76c8d4cc6c0edcd91a1fed9e9fc6e62a98ef3.mtex": "2dbeeb53f9169eb1b08c89e33ce04e0f4eb0ca8d2c95122b7ec902b3047c3055",
+    "Prepared/662450bc85828b62e32e2311df8e9f53ea703fe03be3d10d100f01e6f7072684.mtex": "184a3d613e0af7df4628f196e0520304010779f88974ceb63240972686b5eb59",
+    "Prepared/6fe8e5a80954bb778dfc2a36894a3f1c9e1a83633e07980e1a3efc439282e1d1.mtex": "2ca4a9d4be70d297a94946efc9fff10b30b995387809e9cfdf906a3bb63faa86",
     "Prepared/7308603ab30ac655dbfe34ce496887e50e777bc22fd846fe874b5777cf0934c5.surface": "24c11553c58cf65a3793da0297e30231c17d497d8d07abbe5fa4b05f413136e5",
-    "Prepared/9eb0e458037344a838c05f6df31af7fe5def5448cf4cce9801880fe1a46f1ae0.surface": "bee17a79b6e7d347c4a1d4371431092becbeb70f5bfd9f40abd2f863bae6817d",
-    "Prepared/9eb69012daef66ade8199ea3ce8a02b82ec0179cb6e0ba80ec21305c73e6089e.surface": "fa0ecbaf1d8b89e3ffc8666027a578f63db95043ed4e18a01cd1bf7582ad3c94",
+    "Prepared/738889b8070c714718d1a959811ed6a9f3abcc8a0e13d42066d0db674bc780d9.surface": "e4d6b77feeb8bf2272532823919827e21d0e25cfa6fbc5899ac4f0e0503a2a77",
+    "Prepared/7449efeaff0faebb00d270b30bd1598933f086127298aa6369893a410884b8c8.mtex": "b8f17bd7994cab5a28481ee36bc981f36e2bc1672ecbf4cbb08575478e995f93",
+    "Prepared/760d003024837664b975229bfb8b74dabb9e6dbfd4fae93308ba7444e26eeb01.surface": "0a86e8a8b553b3b8c75edb07614c427ea7ff2ae0a40b9c50817fc05f33fc0403",
+    "Prepared/7881248259bb4aff52b80cc701849dc601ea294f9260d7573e677c00ae513a32.mtex": "a538d666de79649e9997acd56871f7c36a286d00c5425cc83a8c869ce5153c16",
+    "Prepared/87043139baecbb563fd7292604c5d361bd33acf960486368dfd4aeb459e202ad.mtex": "0b8b90218ef595346c295d2ae87545c4d25fa9f70326c8a9e3b2914d9c2451d9",
+    "Prepared/8a16132bf14f52255c4ea0840dad3b2252e068cb27148b520fe93570e0840ebd.surface": "f084248511f8baa7a16cba5c3623d42d41f9903a0c85a5c2b1f05501d4d03dc8",
+    "Prepared/8ee1aed7a3e4d475d5dda842159d3d71fcaec2cff0f220e8f62b4a2f4d6f0d7f.mtex": "e6617e6d10f0817e5ca9ac25b66f1ac3ecb555f4c67e4d5b9db194f942137890",
+    "Prepared/9ae940caa43cf88b8d36ae14beae51b2b29b303cf0ecd6651903c13c43343f6b.mtex": "5354939c38a453a7a55ce69e19cc9bdffe47f54a5fc1d147bd329c4d90ff8b5d",
+    "Prepared/9f6f5982c914ef57190b118a33913a57ca631ce3dd7d86b014ee7f10cdd3b2f3.mtex": "5b742215026a8d2b014ac4aa422ff58209a6d0acab910a36a66037e61f646ea0",
     "Prepared/a056389190529d1b9901afb595c4644ea2a6978e341b1a73e6c37973fb29b12e.surface": "e57788300be76d6fcb1f894a24648c03013523678ca751d7bf4d468ed1b73d78",
+    "Prepared/a0da0cc124b4aa753c20fc24b52471044ef8e1b7e0d9ed60f36c04c453acb791.mtex": "09af5f896c59505e6fd399f81ead3e836491156d637d3cb765bdd0d68870f889",
     "Prepared/ae3c35b9523f338941da8376ebe44740e78db95eb5632036344cdc1680e91a9f.surface": "190e28cbdc6c2e5edc82525aaaaae4f4af382493a11781fd1fd134bc957452d5",
-    "Prepared/cb03baa696aedd44067c041fea55cda589d7ddfb57dadd29d9f1c93bff66451d.surface": "7547b7f449576249a796da0e73ba9e8f5f7ae8a4f4363b5b5800a2fcb24cc6c7",
+    "Prepared/c347b4f83610cba2c4ee04bf9367483234158715fe8b3a27e925724d26a060ec.mtex": "16c6977e5c8a7381b07d5a2e5e59cf9845a829f19c3e444405109890ad54b046",
+    "Prepared/ccb98abd4e4b886ad2a302ae5199dfd92cd6fd23d44b6877eb840700c9fc9ca3.surface": "32a9e039138a8595bbacc949e6349ae67759718e29bc2a1df5271ccef9ebbe04",
     "Prepared/ce02e7becf135f028b0fd6a4c15fa58fcc0b40718b3975e84fb9c17e7cd95485.surface": "4974468513c17b787bb0ca4b489bc137ca19e4fec1c7bb4cd2d57a1b4489cd26",
+    "Prepared/cfee9d51a3938bc258a139a8490c41c68b65105e03056feb89b90fa680ba131e.mtex": "2e42c003e8f26121528966f6884f7806cd1745655ad32fe3abb3ba598925d114",
+    "Prepared/d1684675013516640a490bc220b3abef62bbd4d0817008ccd8d2fb98403866ef.surface": "7d65bc7d9651e8a4d702988f5bb35fd1f90a6ed0438e24ea847c3c71825ec629",
+    "Prepared/d2deda0b7787df8f248751ec4964065c0f2a1cc48c076080185abe465a313e02.mtex": "8047ed16d64ddf0382a0bdb4013aba8aca5aa8f949f77e55461f37bbc1121dd5",
+    "Prepared/d3f162d3fa4ac6955f38bd40dd7a451fd463a54106cfb2689549eab9b351ca1b.mtex": "5e61ac39f227933ef7387c955fbfe297f4fdbb77517d6e21160072ae03e4596f",
+    "Prepared/dbe6350abd766d3df5b927e9d191273c22881a69047adf0b4558320ca716a4ed.glb": "dbe6350abd766d3df5b927e9d191273c22881a69047adf0b4558320ca716a4ed",
+    "Prepared/e367b2cc6706f22a5f816da08406d43ee271878920aa8d9cad0f88a5a078ad4c.surface": "c3a9cc2867217fbe9d9d9eec5790b0ceeb7418ea9d92f7e12e3dd44036aa4763",
+    "Prepared/e3be5f9da65bfe070da104cc593853410522bebb740ee33da03ed177240c0e9f.mtex": "3e70da25b4649c7e420b7df67e137b5cda728817225ae269ec672a998c87eeca",
+    "Prepared/e5973345153bc47697876cc418eb8ffbd5c68597927028efc1d15c1d3f566dc4.mtex": "4b768c2b61a57ebb4ad52a047621dfea5163b5dab49a726ec06614d98e140015",
     "Prepared/efbb50e9bddfb08c60d536affb1b6571221b17f4b1a592a752265c07c18850f5.glb": "efbb50e9bddfb08c60d536affb1b6571221b17f4b1a592a752265c07c18850f5",
     "Prepared/f4ac973ffddcdb9ae3da0fb700af75684fac2d975418748adb42c913ed471f90.glb": "f4ac973ffddcdb9ae3da0fb700af75684fac2d975418748adb42c913ed471f90",
-    "manifest.json": "7268005de06ae06894eb466d9b951f92e265a82fd4f41cdc8750e3e85a336be1"
+    "Prepared/fa37aa9aec727614454ed0db633f4762d5f76f7dce41d58d59a8da42e3aea5b1.mtex": "7fd74f412cccb37dc2d4a50d1fb6f4d0a16e971002e9e025f6167a885fd0e1b5",
+    "manifest.json": "2a47b76fb4d11ad846c2cf2abeb6761245bedb22aa0b192da401b0ea20d9ff87"
   },
   "scenes": {
+    "maps.glb": {
+      "format": "mantis.gltf/1;mantis.texture/1;2ac0a7c5ae52e81edcbf3e399a233a80fbaa1d43e1f674f826edfa8ac59d3d0c",
+      "sources": [
+        "maps.glb"
+      ],
+      "output": "Prepared/dbe6350abd766d3df5b927e9d191273c22881a69047adf0b4558320ca716a4ed.glb",
+      "textures": [
+        "Prepared/0d4332d043aa454198a6615e0747b6d91c8a2a5f8973fd04955f50f8e7480f2d.mtex",
+        "Prepared/15d5a2ce687ac7a875cf6eef7e8132915e9622916f4f6b85240b940fa8caabf7.mtex",
+        "Prepared/1877e4eb5efe3a5326f572fb4e73f03821814a90b1098161ecb6ac0080c8c853.mtex",
+        "Prepared/188ea7293eaf0221c4b604c6bc5fd9d6f9bd07d7f2fb88f83210885fd1f9252e.mtex",
+        "Prepared/1a8d422d05015304941c1e33e23f37d8b8804b403c41035497f145f093b425eb.mtex",
+        "Prepared/3c5704646320b4f47bf404831477d2348b9cdeffc09e6380918f974133803223.mtex",
+        "Prepared/49008d88be8f84689b2fcf7c1f53ba5c3a4fd9efa0e1f3b3d6c214a78bb3b8d4.mtex",
+        "Prepared/60457a611c4927d132347cdf45d76c8d4cc6c0edcd91a1fed9e9fc6e62a98ef3.mtex",
+        "Prepared/662450bc85828b62e32e2311df8e9f53ea703fe03be3d10d100f01e6f7072684.mtex",
+        "Prepared/6fe8e5a80954bb778dfc2a36894a3f1c9e1a83633e07980e1a3efc439282e1d1.mtex",
+        "Prepared/7449efeaff0faebb00d270b30bd1598933f086127298aa6369893a410884b8c8.mtex",
+        "Prepared/7881248259bb4aff52b80cc701849dc601ea294f9260d7573e677c00ae513a32.mtex",
+        "Prepared/87043139baecbb563fd7292604c5d361bd33acf960486368dfd4aeb459e202ad.mtex",
+        "Prepared/8ee1aed7a3e4d475d5dda842159d3d71fcaec2cff0f220e8f62b4a2f4d6f0d7f.mtex",
+        "Prepared/9ae940caa43cf88b8d36ae14beae51b2b29b303cf0ecd6651903c13c43343f6b.mtex",
+        "Prepared/9f6f5982c914ef57190b118a33913a57ca631ce3dd7d86b014ee7f10cdd3b2f3.mtex",
+        "Prepared/a0da0cc124b4aa753c20fc24b52471044ef8e1b7e0d9ed60f36c04c453acb791.mtex",
+        "Prepared/c347b4f83610cba2c4ee04bf9367483234158715fe8b3a27e925724d26a060ec.mtex",
+        "Prepared/cfee9d51a3938bc258a139a8490c41c68b65105e03056feb89b90fa680ba131e.mtex",
+        "Prepared/d2deda0b7787df8f248751ec4964065c0f2a1cc48c076080185abe465a313e02.mtex",
+        "Prepared/d3f162d3fa4ac6955f38bd40dd7a451fd463a54106cfb2689549eab9b351ca1b.mtex",
+        "Prepared/e3be5f9da65bfe070da104cc593853410522bebb740ee33da03ed177240c0e9f.mtex",
+        "Prepared/e5973345153bc47697876cc418eb8ffbd5c68597927028efc1d15c1d3f566dc4.mtex",
+        "Prepared/fa37aa9aec727614454ed0db633f4762d5f76f7dce41d58d59a8da42e3aea5b1.mtex"
+      ]
+    },
     "pilgrim.glb": {
-      "format": "mantis.gltf/1",
+      "format": "mantis.gltf/1;mantis.texture/1;2ac0a7c5ae52e81edcbf3e399a233a80fbaa1d43e1f674f826edfa8ac59d3d0c",
       "sources": [
         "pilgrim.glb"
       ],
       "output": "Prepared/efbb50e9bddfb08c60d536affb1b6571221b17f4b1a592a752265c07c18850f5.glb"
     },
     "wild.glb": {
-      "format": "mantis.gltf/1",
+      "format": "mantis.gltf/1;mantis.texture/1;2ac0a7c5ae52e81edcbf3e399a233a80fbaa1d43e1f674f826edfa8ac59d3d0c",
       "sources": [
         "wild.glb"
       ],
       "output": "Prepared/f4ac973ffddcdb9ae3da0fb700af75684fac2d975418748adb42c913ed471f90.glb"
+    }
+  },
+  "textures": {
+    "Prepared/0d4332d043aa454198a6615e0747b6d91c8a2a5f8973fd04955f50f8e7480f2d.mtex": {
+      "scene": "maps.glb",
+      "image": "image 3",
+      "role": "color",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1432075,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/15d5a2ce687ac7a875cf6eef7e8132915e9622916f4f6b85240b940fa8caabf7.mtex": {
+      "scene": "maps.glb",
+      "image": "image 14",
+      "role": "data",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1258504,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/1877e4eb5efe3a5326f572fb4e73f03821814a90b1098161ecb6ac0080c8c853.mtex": {
+      "scene": "maps.glb",
+      "image": "image 4",
+      "role": "normal",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1473545,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc5",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/188ea7293eaf0221c4b604c6bc5fd9d6f9bd07d7f2fb88f83210885fd1f9252e.mtex": {
+      "scene": "maps.glb",
+      "image": "image 18",
+      "role": "color",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1436170,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/1a8d422d05015304941c1e33e23f37d8b8804b403c41035497f145f093b425eb.mtex": {
+      "scene": "maps.glb",
+      "image": "image 9",
+      "role": "color",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1218220,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/3c5704646320b4f47bf404831477d2348b9cdeffc09e6380918f974133803223.mtex": {
+      "scene": "maps.glb",
+      "image": "image 1",
+      "role": "normal",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1470314,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc5",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/49008d88be8f84689b2fcf7c1f53ba5c3a4fd9efa0e1f3b3d6c214a78bb3b8d4.mtex": {
+      "scene": "maps.glb",
+      "image": "image 22",
+      "role": "normal",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1471946,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc5",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/60457a611c4927d132347cdf45d76c8d4cc6c0edcd91a1fed9e9fc6e62a98ef3.mtex": {
+      "scene": "maps.glb",
+      "image": "image 24",
+      "role": "color",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1381134,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/662450bc85828b62e32e2311df8e9f53ea703fe03be3d10d100f01e6f7072684.mtex": {
+      "scene": "maps.glb",
+      "image": "image 19",
+      "role": "normal",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1467862,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc5",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/6fe8e5a80954bb778dfc2a36894a3f1c9e1a83633e07980e1a3efc439282e1d1.mtex": {
+      "scene": "maps.glb",
+      "image": "image 21",
+      "role": "color",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1438356,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/7449efeaff0faebb00d270b30bd1598933f086127298aa6369893a410884b8c8.mtex": {
+      "scene": "maps.glb",
+      "image": "image 16",
+      "role": "normal",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1462514,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc5",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/7881248259bb4aff52b80cc701849dc601ea294f9260d7573e677c00ae513a32.mtex": {
+      "scene": "maps.glb",
+      "image": "image 5",
+      "role": "data",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1109619,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/87043139baecbb563fd7292604c5d361bd33acf960486368dfd4aeb459e202ad.mtex": {
+      "scene": "maps.glb",
+      "image": "image 10",
+      "role": "normal",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 627093,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc5",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/8ee1aed7a3e4d475d5dda842159d3d71fcaec2cff0f220e8f62b4a2f4d6f0d7f.mtex": {
+      "scene": "maps.glb",
+      "image": "image 25",
+      "role": "normal",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1464792,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc5",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/9ae940caa43cf88b8d36ae14beae51b2b29b303cf0ecd6651903c13c43343f6b.mtex": {
+      "scene": "maps.glb",
+      "image": "image 26",
+      "role": "data",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1147107,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/9f6f5982c914ef57190b118a33913a57ca631ce3dd7d86b014ee7f10cdd3b2f3.mtex": {
+      "scene": "maps.glb",
+      "image": "image 11",
+      "role": "data",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1298875,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/a0da0cc124b4aa753c20fc24b52471044ef8e1b7e0d9ed60f36c04c453acb791.mtex": {
+      "scene": "maps.glb",
+      "image": "image 12",
+      "role": "color",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1153280,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/c347b4f83610cba2c4ee04bf9367483234158715fe8b3a27e925724d26a060ec.mtex": {
+      "scene": "maps.glb",
+      "image": "image 15",
+      "role": "color",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1197774,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/cfee9d51a3938bc258a139a8490c41c68b65105e03056feb89b90fa680ba131e.mtex": {
+      "scene": "maps.glb",
+      "image": "image 23",
+      "role": "data",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1169056,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/d2deda0b7787df8f248751ec4964065c0f2a1cc48c076080185abe465a313e02.mtex": {
+      "scene": "maps.glb",
+      "image": "image 0",
+      "role": "color",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1417209,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/d3f162d3fa4ac6955f38bd40dd7a451fd463a54106cfb2689549eab9b351ca1b.mtex": {
+      "scene": "maps.glb",
+      "image": "image 17",
+      "role": "data",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1305836,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/e3be5f9da65bfe070da104cc593853410522bebb740ee33da03ed177240c0e9f.mtex": {
+      "scene": "maps.glb",
+      "image": "image 2",
+      "role": "data",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1078692,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/e5973345153bc47697876cc418eb8ffbd5c68597927028efc1d15c1d3f566dc4.mtex": {
+      "scene": "maps.glb",
+      "image": "image 13",
+      "role": "normal",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1436644,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc5",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/fa37aa9aec727614454ed0db633f4762d5f76f7dce41d58d59a8da42e3aea5b1.mtex": {
+      "scene": "maps.glb",
+      "image": "image 20",
+      "role": "data",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 1398156,
+      "downloadBytes": 1254955,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
     }
   },
   "toolVersion": "0.4.0-beta.4",

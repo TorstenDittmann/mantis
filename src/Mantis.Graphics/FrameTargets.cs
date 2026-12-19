@@ -114,6 +114,7 @@ public partial class GpuHost
                 + (_refractionColor != 0 ? colorBytes : 0)
                 + (_multisampleColor != 0 ? LitSamples * colorBytes : 0) + (_multisampleDepth != 0 ? LitSamples * 4 : 0);
             return pixels * bytesPerPixel + ViewBytes + SunTargetBytes + BloomBytes + TemporalBytes + EffectBytes + ReflectionBytes
+                + AccumulationBytes
                 + (_localAtlas != 0 ? 4L * TileSize * TileSize * LocalLightBuffer.Columns * LocalLightBuffer.Rows : 0);
         }
     }
@@ -151,8 +152,8 @@ public partial class GpuHost
     private void ReleaseLighting()
     {
         ReleaseLitColor();
-        if (_shadowPipeline != 0) ReleasePipeline(_shadowPipeline);
-        if (_cutoutPipeline != 0) ReleasePipeline(_cutoutPipeline);
+        if (_shadowPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _shadowPipeline);
+        if (_cutoutPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _cutoutPipeline);
         _cutoutPipeline = 0;
         ReleaseTarget(_localAtlas);
         _localAtlas = 0;

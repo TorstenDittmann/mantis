@@ -18,7 +18,7 @@ mantis export desktop --project samples/FirstLight --out artifacts/first-light
 mantis export web --project samples/FirstLight --out artifacts/first-light-web
 ```
 
-The film plays without input. In a served web export, add `?tick=806` to hold the knight, `?tick=1380` for the falls or `?tick=1860` for the sunrise. The replay ends at tick 2160, but the scene keeps running at the overlook. With the wasm-tools workload installed, `mantis export web` compiles the cape and hair solvers ahead of time, which makes seeking and slower machines much faster. Without it the export falls back to the interpreter.
+The film plays on its own. Drag with the mouse or a finger to orbit the camera, scroll or pinch to zoom, and double-click or press C to return to the film's camera. In a served web export, add `?tick=806` to hold the knight, `?tick=1380` for the falls or `?tick=1860` for the sunrise. The replay ends at tick 2160, but the scene keeps running at the overlook. With the wasm-tools workload installed, `mantis export web` compiles the cape and hair solvers ahead of time, which makes seeking and slower machines much faster. Without it the export falls back to the interpreter.
 
 ## CPU checks
 
@@ -28,6 +28,7 @@ The [Checks](Checks/) project runs the original simulation tests without a graph
 dotnet run --project Checks -c Release -- water
 dotnet run --project Checks -c Release -- verify
 dotnet run --project Checks -c Release -- contacts
+dotnet run --project Checks -c Release -- budget
 dotnet run --project Checks -c Release -- motion
 ```
 
@@ -40,18 +41,19 @@ dotnet run --project Checks -c Release -- motion
 
 Water.cs seeds streams along the river edge and traces their ballistic arcs against the rock heights in Basin.cs. A ledge redirects part of the stream downslope and throws smaller droplets into the air. The pool mesh stores a blend of the nearby strike directions, distances and strengths, and [water.glsl](Art/water.glsl) turns them into moving normals and foam.
 
-The water runs at 43.5% of the main clock. A full uninterrupted 35 m drop takes about 6.1 seconds on screen. Each rebound stores where its source crossed the lip and how long it took to reach the rock, so a surge at the lip drives a later burst of white water at impact. Wind.cs evaluates one parcel in twelve at the current water clock and draws it as a soft disc that fades against the rocks behind it. Five fog volumes in the scene's atmosphere hold the spray where the falls strike the ledge and the pool.
+The water runs at 43.5% of the main clock. A full uninterrupted 35 m drop takes about 6.1 seconds on screen. Each rebound stores where its source crossed the lip and how long it took to reach the rock, so a surge at the lip drives a later burst of white water at impact. Wind.cs evaluates every parcel at the current water clock and splats it into the engine's [accumulation layer](../../docs/accumulation.md) as a soft disc facing the camera, adding its charge, its distance, its aeration and its brightness. Art/falls.glsl, a resolve function, rebuilds one body of water from that layer as the original film did: density sets the opacity, its slope gives a normal, flowing noise breaks the sheet up, and clear teal water turns to foam where it is aerated. Five fog volumes in the scene's atmosphere hold the spray where the falls strike the ledge and the pool.
 
 The collision paths and mean impact field are computed once. This approximates steady discharge over fixed rocks. It does not solve pressure or conserve the volume in the pool.
 
 ## How it is drawn
 
-- [Look.cs](Look.cs) gives each kind of mesh a [surface function](../../docs/surface-shaders.md) from [Art/](Art/): ground, bark, foliage, litter, rock, water, steel and brass, wool, mail and leather, hair, flowers and fungus, conifers and the sky. They are procedural, so the project ships no texture maps. It also sets the cascaded sun shadows, a baked misty panorama for reflections and fill light, [fog and light shafts](../../docs/atmosphere.md), HDR bloom, temporal anti-aliasing and a [screen grade](Art/grade.glsl) that warms with the sunrise.
+- [Look.cs](Look.cs) gives each kind of mesh a [surface function](../../docs/surface-shaders.md) from [Art/](Art/): ground, bark, foliage, litter, rock, water, steel and brass, wool, mail and leather, hair, flowers and fungus, conifers and the sky. Ground, bark, rock, cliff, steel, wool and leather start from scanned [Poly Haven](https://polyhaven.com) texture sets, which [Art/maps.py](Art/maps.py) downloads, checks against [Art/maps.json](Art/maps.json) and packs into Art/maps.glb for `mantis prepare` to compress. Each set is projected the way the original viewer placed it: in plate space on the armour, around the trunk on the bark, and onto the plane each face looks along on rocks and cliffs. The functions add moss, wetness, rust and wear on top. It also sets the cascaded sun shadows, a cool sky fill and a strong blue-to-amber key in the ratio the original film used, screen-space ambient occlusion, [fog and light shafts](../../docs/atmosphere.md), HDR bloom and a [screen grade](Art/grade.glsl) that warms with the sunrise.
+- [Cull.cs](Cull.cs) groups the forest's instances into 8 m ground cells and passes the renderer only the cells in view. Every visible instance draws its full mesh. Small plants cast no shadows, as in the original viewer. `budget` prints the triangles each kind submits. Temporal anti-aliasing stays off, since its motion pass would draw the forest a third time. Multisampling smooths the edges.
 - [Wind.cs](Wind.cs) moves the grass and flowers, the falling leaves, the pollen, the rooks and the water parcels on the CPU at presentation time. Surface functions cannot move vertices, so the formulas that a vertex shader applied before now update instance transforms and small dynamic meshes.
 - Film.cs controls the Mantis game, camera paths, light, fixed clock and replay. Forest.cs places the forest, Gorge.cs builds the escarpment, cascade and pool, and Knight.cs rigs the knight, cape and hair. Wear.cs dents the plates once on load, and Collision.cs keeps the cape clear of the armour.
 - Art/forge.py writes the Sculta lofts, tubes and other solids. The 589 character and equipment parts have 353,020 triangles. The 18 environment meshes have 29,222 triangles before instancing. `mantis prepare` copies the two GLBs and compiles the surface and screen functions into Assets/Prepared.
 
-Compared with the earlier Apple-only viewer, which had its own Metal renderer and scanned texture maps, the materials here are procedural approximations, the spray is drawn from fewer, larger parcels, the mist uses fog volumes and the pool's wave height is carried in its normals. The orbit camera and chapter keys of that viewer are not part of the standard player.
+Compared with the earlier Apple-only viewer, which had its own Metal renderer and scanned texture maps, the materials sample one texture set per surface where the old shader blended several, 3D value noise stands in for the baked wind and impact volumes that shaped the water, the mist uses fog volumes and the pool's wave height is carried in its normals. Its chapter keys are not part of the standard player.
 
 ## Edit the scene
 

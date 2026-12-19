@@ -23,6 +23,13 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     public abstract string Title { get; }
     /// <summary>Hosts play the simulation on a loop with no game controls or interface.</summary>
     public virtual bool Cinematic => false;
+    /// <summary>
+    /// Whether a cinematic game lets viewers drag to orbit its camera and scroll to zoom. Hosts then
+    /// set <see cref="ViewerOrbit"/> before each Draw and reset it when the viewer presses C or double-clicks.
+    /// </summary>
+    public virtual bool Orbits => false;
+    /// <summary>The viewer's orbit around the camera target, for Draw only. Ticks must not read it.</summary>
+    public ViewOrbit ViewerOrbit { get; set; }
     /// <summary>Whether review controls should offer a 2D and 3D view switch.</summary>
     public virtual bool SupportsViewSwitch => true;
     /// <summary>Override when completion can also mean defeat.</summary>

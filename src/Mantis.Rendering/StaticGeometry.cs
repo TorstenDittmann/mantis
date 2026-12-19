@@ -107,7 +107,7 @@ public sealed class StaticGeometry
         {
             var batch = cluster.Batch;
             var surface = batch.Mesh.Surface;
-            var cameraPass = batch.Passes & (RenderPass.Color | RenderPass.Transparent);
+            var cameraPass = batch.Passes & (RenderPass.Color | RenderPass.Transparent | RenderPass.Accumulate);
             RenderPass passes = RenderPass.None;
             if (cameraPass != RenderPass.None &&
                 Geometry.Visible(cluster.Min, cluster.Max, surface == Surface.Sky ? sky : camera))

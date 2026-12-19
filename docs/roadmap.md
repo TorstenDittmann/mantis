@@ -68,7 +68,7 @@ Keep the checklists as the source of truth. Give each area file a unique two-dig
 
 1. Keep each item on one line with a stable ID. Use `- [ ]` for open work and `- [x]` for demonstrated behavior. When work is partially complete, check only the demonstrated part and leave the remainder open. Keep existing IDs stable so old handoffs remain useful.
 2. Link each completed item to a regression test, reproducible benchmark or reviewable result. For open work, state what another agent should observe when it passes. Put blockers and the next experiment below the checklist.
-3. Record significant work as a new handoff file in [progress/](progress/README.md). Use `python3 tools/roadmap.py --write` from the root to refresh this table and `python3 tools/roadmap.py --check` to catch stale totals, malformed items, missing evidence links and missing local files. The tool never changes a checkbox.
+3. Record significant work as a new handoff file in [progress/](progress/README.md). Use `dotnet run tools/roadmap.cs -- --write` from the root to refresh this table and `dotnet run tools/roadmap.cs -- --check` to catch stale totals, malformed items, missing evidence links and missing local files. The tool never changes a checkbox.
 4. A regression reopens its item. Note the failing command and preserve the earlier evidence in the log. A green build alone cannot qualify untested devices.
 
 ## Release decision

@@ -20,7 +20,7 @@ The offscreen host opens no window. It runs without a window server. Look for `v
 
 Set `Scene.Lighting` to opt into the lit pipeline. A depth pass draws shadow casters before the color pass. `Lighting.DirectionalShadow` returns the light matrix for a specified focus, sun direction and world-space span. Use `StaticGeometry.AppendVisible` after setting both matrices to cull static clusters independently per pass. Reuse instance arrays so the host can retain their buffers.
 
-The native color pass requests 4× MSAA for lit scenes on hardware. It tries 2× when needed and can fall back to single sampling. Software devices default to single sampling. Set `MANTIS_MSAA=1` to request multisampling on a software capture or `MANTIS_MSAA=0` to disable it. The 2048² depth map and basic textured pipeline stay single-sampled.
+The native color pass requests 4× MSAA for lit scenes on hardware and falls back to single sampling when the device or memory refuses. A window with the auto preset turns multisampling off when its frames stay over about 18 ms; see [quality presets](../../docs/render-profiling.md). Software devices default to single sampling. Set `MANTIS_MSAA=1` to request multisampling on a software capture or `MANTIS_MSAA=0` to disable it. The 2048² depth map and basic textured pipeline stay single-sampled.
 
 ## Shaders
 
@@ -32,7 +32,7 @@ cargo install naga-cli --version 31.0.1 --locked
 sh src/Mantis.Graphics/Shaders/compile.sh
 ```
 
-`post.frag` is the template for [project screen functions](../../docs/screen-shaders.md) and the source of the built-in post program. `lit.frag` is also the template for [project surface shaders](../../docs/surface-shaders.md). The script builds `custom.vert` and checks the template with an empty surface function and compiles it to WGSL. The CLI embeds `lit.frag`, so a template edit changes the surface fingerprint. Run `mantis prepare` again for projects with surfaces, including [Verdigris](../../samples/Verdigris).
+`post.frag` is the template for [project screen functions](../../docs/screen-shaders.md) and the source of the built-in post program. `resolve.frag` is the template for [project resolve functions](../../docs/accumulation.md), and `accum.vert` and `accum.frag` add splats into its accumulation layer. `lit.frag` is also the template for [project surface shaders](../../docs/surface-shaders.md). The script builds `custom.vert` and checks the template with an empty surface function and compiles it to WGSL. The CLI embeds `lit.frag`, so a template edit changes the surface fingerprint. Run `mantis prepare` again for projects with surfaces, including [Verdigris](../../samples/Verdigris).
 
 The script compiles each GLSL source with `-DWGPU` through glslang to SPIR-V, splits combined samplers with `split.py`, and translates the result to WGSL with `naga --keep-coordinate-space`. Bind groups follow SDL's SPIR-V layout: group 0 holds vertex textures, 1 vertex uniforms, 2 fragment textures and 3 fragment uniforms. Texture slot n uses binding 2n and its sampler 2n+1. WGSL has no matrix vertex inputs or array varyings, so the `WGPU` branches pass matrices as four columns and grades as separate varyings.
 

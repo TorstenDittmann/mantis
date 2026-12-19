@@ -1,0 +1,63 @@
+using Microsoft.Playwright;
+
+namespace Mantis.TestSupport;
+
+/// <summary>Chromium with WebGPU for reading exported Mantis pages.</summary>
+public static class Browser
+{
+    // Chromium's WebGPU falls back to SwiftShader on machines without a GPU. Without a Vulkan compositor, headless
+    // Chromium loses the device as soon as a page configures a WebGPU canvas.
+    public static readonly string[] WebGpuArgs =
+    [
+        "--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-webgpu-adapter=swiftshader",
+        "--enable-features=Vulkan", "--use-angle=vulkan",
+    ];
+
+    /// <summary>Start Chromium with WebGPU, or the browser in CHROMIUM_PATH. Without it, Playwright's own Chromium is installed on first use.</summary>
+    public static async Task<(IPlaywright Playwright, IBrowser Browser)> Launch(params string[] extraArgs)
+    {
+        var path = Environment.GetEnvironmentVariable("CHROMIUM_PATH");
+        if (string.IsNullOrEmpty(path) && Microsoft.Playwright.Program.Main(["install", "chromium"]) != 0)
+            throw new InvalidOperationException("Could not install Playwright's Chromium. Set CHROMIUM_PATH to a Chromium or Chrome binary.");
+        var playwright = await Playwright.CreateAsync();
+        var browser = await playwright.Chromium.LaunchAsync(new()
+        {
+            ExecutablePath = string.IsNullOrEmpty(path) ? null : path,
+            Args = [.. WebGpuArgs, .. extraArgs],
+        });
+        return (playwright, browser);
+    }
+
+    /// <summary>Collect uncaught page errors and WebGPU validation messages, which gpu.js logs as console errors.</summary>
+    public static List<string> Errors(IPage page)
+    {
+        var found = new List<string>();
+        page.PageError += (_, error) => found.Add(error);
+        page.Console += (_, message) =>
+        {
+            if (message.Type == "error" && message.Text.StartsWith("WebGPU:", StringComparison.Ordinal))
+                found.Add(message.Text);
+        };
+        return found;
+    }
+
+    /// <summary>The last frame a capture=1 page drew, as PNG bytes. Headless browsers cannot read a WebGPU canvas.</summary>
+    public static async Task<byte[]> FramePng(IPage page) =>
+        Convert.FromBase64String(await page.EvaluateAsync<string>("window.mantisRenderer.png()"));
+
+    /// <summary>The last frame a capture=1 page drew, as RGB.</summary>
+    public static async Task<Rgb> Frame(IPage page) => Rgb.FromPng(await FramePng(page));
+
+    /// <summary>
+    /// Run action, such as a key press, then wait until a capture=1 page has drawn after it and return that frame
+    /// as PNG bytes. State changes apply when the event is handled, so any frame drawn later shows them.
+    /// </summary>
+    public static async Task<byte[]> FrameAfter(IPage page, Func<Task> action, int timeoutSeconds = 180)
+    {
+        var before = await page.EvaluateAsync<int>("window.mantisRenderer.frames");
+        await action();
+        await page.WaitForFunctionAsync($"window.mantisRenderer.frames > {before} && !window.mantisRenderer.busy",
+            null, new() { Timeout = timeoutSeconds * 1000 });
+        return await FramePng(page);
+    }
+}

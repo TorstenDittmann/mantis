@@ -2,7 +2,10 @@ using Mantis.Platform;
 
 namespace Mantis.Native;
 
-/// <summary>Button values are 0 or 1. Sticks use [-1,1]. Mouse motion carries relative pixel deltas.</summary>
+/// <summary>
+/// Button values are 0 or 1. Sticks use [-1,1]. Mouse motion and drags carry relative pixel deltas.
+/// Wheel values are steps, positive away from the viewer.
+/// </summary>
 public readonly record struct NativeInput(string Name, double Value = 1, double Y = 0)
 {
     public string? Text { get; init; }
@@ -12,6 +15,10 @@ public sealed partial class NativeHost
 {
     private bool _playerInput, _focused = true, _gamepads, _editing, _padOpen;
     private uint _padId;
+    // Pointer gestures for viewers: a held left button drags, the wheel zooms, a double-click resets.
+    private bool _dragging;
+    private long _lastClick = long.MinValue;
+    private const double DoubleClickMs = 500;
 
     /// <summary>Command games additionally capture relative mouse movement and monitor one hot-pluggable controller.</summary>
     public IEnumerable<NativeInput> PollInputs(bool playerInput) => PollInputs(playerInput, false);
@@ -56,6 +63,21 @@ public sealed partial class NativeHost
                 // Layout keys, so shortcuts follow the printed letters.
                 if (type == EventKind.KeyDown && !e.Repeat)
                     yield return new(e.LayoutKey.ToString().ToLowerInvariant());
+                else if (type == EventKind.MouseButtonDown && e.Button == MouseButton.Left)
+                {
+                    _dragging = true;
+                    long now = System.Diagnostics.Stopwatch.GetTimestamp();
+                    bool second = _lastClick != long.MinValue &&
+                        System.Diagnostics.Stopwatch.GetElapsedTime(_lastClick, now).TotalMilliseconds <= DoubleClickMs;
+                    _lastClick = second ? long.MinValue : now;
+                    if (second) yield return new("doubleclick");
+                }
+                else if (type == EventKind.MouseButtonUp && e.Button == MouseButton.Left) _dragging = false;
+                else if (type == EventKind.FocusLost) _dragging = false;
+                else if (type == EventKind.MouseMotion && _dragging)
+                    yield return new("drag", e.X, e.Y);
+                else if (type == EventKind.MouseWheel && e.Y != 0)
+                    yield return new("wheel", e.Y);
                 continue;
             }
 

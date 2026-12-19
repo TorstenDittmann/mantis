@@ -279,7 +279,7 @@ public partial class GpuHost
         ReleaseTarget(_sceneDepth);
         _sceneDepth = 0;
         ReleaseStaticCascades();
-        if (_fillPipeline != 0) ReleasePipeline(_fillPipeline);
+        if (_fillPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _fillPipeline);
         _fillPipeline = 0;
     }
 

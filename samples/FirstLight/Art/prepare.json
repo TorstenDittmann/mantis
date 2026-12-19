@@ -1,7 +1,8 @@
 {
   "scenes": {
     "wild": "wild.glb",
-    "pilgrim": "pilgrim.glb"
+    "pilgrim": "pilgrim.glb",
+    "maps": "maps.glb"
   },
   "surfaces": {
     "sky": {
@@ -31,16 +32,23 @@
           0,
           0,
           0
+        ],
+        "pick": [
+          0
         ]
       }
     },
     "bark": "bark.glsl",
     "foliage": {
       "source": "foliage.glsl",
+      "vertex": "wind.glsl",
       "parameters": {
         "glow": [
           1,
           1
+        ],
+        "sway": [
+          0
         ]
       }
     },
@@ -83,8 +91,12 @@
     "hair": "hair.glsl",
     "bloom": {
       "source": "bloom.glsl",
+      "vertex": "wind.glsl",
       "parameters": {
         "pick": [
+          0
+        ],
+        "sway": [
           0
         ]
       }
@@ -113,7 +125,6 @@
       }
     }
   },
-  "license": "Original First Light models and surface functions by the Mantis authors, MIT",
   "screens": {
     "grade": {
       "source": "grade.glsl",
@@ -135,5 +146,32 @@
         ]
       }
     }
+  },
+  "resolves": {
+    "falls": {
+      "source": "falls.glsl",
+      "parameters": {
+        "flow": [
+          0.435,
+          1
+        ],
+        "key": [
+          1,
+          1,
+          1,
+          0
+        ]
+      }
+    }
+  },
+  "textures": {
+    "formats": [
+      "bc"
+    ],
+    "anisotropy": 8
+  },
+  "license": "Original First Light models and surface functions by the Mantis authors, MIT",
+  "licenses": {
+    "maps.glb": "CC0-1.0, Poly Haven texture sets (Bark Willow 02, Forrest Ground 01, Metal Plate 02, Rough Linen, Brown Leather, Mossy Rock, Forest Leaves 02, Cliff Side), resampled to 1K by Art/maps.py"
   }
 }

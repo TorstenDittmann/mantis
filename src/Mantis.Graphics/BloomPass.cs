@@ -73,7 +73,7 @@ public partial class GpuHost
         }
         _bloomLevels = 0;
         if (!pipeline) return;
-        if (_bloomPipeline != 0) ReleasePipeline(_bloomPipeline);
+        if (_bloomPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _bloomPipeline);
         if (_linearSampler != 0) ReleaseGPUSampler(_device, _linearSampler);
         _bloomPipeline = _linearSampler = 0;
     }

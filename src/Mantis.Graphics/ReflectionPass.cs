@@ -158,7 +158,7 @@ public partial class GpuHost
     {
         ReleaseOcclusionTargets();
         ReleaseReflectionTargets();
-        if (_occlusionPipeline != 0) ReleasePipeline(_occlusionPipeline);
+        if (_occlusionPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _occlusionPipeline);
         _occlusionPipeline = 0;
     }
 }

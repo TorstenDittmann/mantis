@@ -34,15 +34,15 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - name: Validate roadmap totals, evidence and handoff
-        run: |
-          python3 tools/roadmap.py --check
-          python3 -B tests/roadmap-smoke.py
-      - name: Check Blender reference tracking and safe reimport without Blender
-        run: python3 -B tests/reimport-smoke.py
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
+      - name: Validate roadmap totals, evidence and handoff
+        run: |
+          dotnet run tools/roadmap.cs -- --check
+          dotnet run tests/roadmap-smoke.cs
+      - name: Check Blender reference tracking and safe reimport without Blender
+        run: python3 -B tests/reimport-smoke.py
       - run: dotnet build -c Release
       - run: dotnet test -c Release --no-build
       - name: Verify the local tool without a display
