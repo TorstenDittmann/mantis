@@ -35,6 +35,15 @@ public partial class GpuHost : IDisposable
     public int DrawCalls { get; private set; }
     /// <summary>Submitted triangles over all passes, including instances and the post triangle.</summary>
     public long Triangles { get; private set; }
+    /// <summary>
+    /// Test each block of <see cref="InstanceBlocks.Size"/> instances against every pass's own projection:
+    /// the camera, the depth prepass, each sun cascade and each local shadow face. On by default.
+    /// MANTIS_CULL_INSTANCES=0 turns it off for comparisons.
+    /// </summary>
+    public bool CullInstances { get; set; } = Environment.GetEnvironmentVariable("MANTIS_CULL_INSTANCES") != "0";
+    /// <summary>Instances left out of passes by block culling in the last draw, summed over all passes.</summary>
+    public long CulledInstances { get; private set; }
+    private (int First, int Count)[] _runs = new (int, int)[64];
 
     public readonly record struct StageStats(int DrawCalls, long Triangles);
     private readonly StageStats[] _stats = new StageStats[(int)RenderGraph.LastStage + 1];
@@ -130,7 +139,7 @@ public partial class GpuHost : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         long start = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
         UploadedBytes = DrawCalls = 0;
-        Triangles = 0;
+        Triangles = CulledInstances = 0;
         Array.Clear(_stats);
         Array.Clear(_cascadeStats);
         RenderDebug.Saved? debug = _debug != DebugView.None ? RenderDebug.Apply(scene, _debug) : null;
@@ -471,6 +480,11 @@ public partial class GpuHost : IDisposable
         bool lit = !overlay && scene.Lighting.HasValue;
         if (light is { } projection)
             uniforms.Lighting = uniforms.Lighting with { LightViewProjection = projection };
+        // Each pass keeps only the instance blocks inside the volume it rasterizes. Clipping drops
+        // everything outside it anyway, so the image does not change.
+        bool cull = CullInstances && !overlay;
+        var volume = shadow && !camera ? uniforms.Lighting.LightViewProjection
+            : camera ? scene.ViewProjection : uniforms.Camera;
         uniforms.Material.Y = _worldFormat == FloatColor ? 1 : 0;
         if (!lit) Push(commands, overlay ? Matrix4x4.Identity : uniforms.Camera);
         Surface? previous = null;
@@ -546,15 +560,36 @@ public partial class GpuHost : IDisposable
                 previousShading = shading;
                 previousSoft = soft;
             }
+            // The sky shader pins depth to w, beyond the far plane.
+            int runs = 1;
+            _runs[0] = (0, instances.Length);
+            if (cull && mesh.Surface != Surface.Sky)
+            {
+                var blocks = InstanceBlocks.Of(batch);
+                if (_runs.Length < (blocks.Count + 1) / 2) _runs = new (int, int)[blocks.Count];
+                runs = blocks.Visible(volume, instances.Length, _runs);
+                if (runs == 0)
+                {
+                    CulledInstances += instances.Length;
+                    continue;
+                }
+            }
             bindings[0] = new() { Buffer = _buffers[mesh.Vertices].Handle };
             bindings[1] = new() { Buffer = _buffers[instances].Handle };
             if (maps != null) bindings[2] = new() { Buffer = _buffers[mesh.Uv1!].Handle };
             BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 3u : 2u);
             BindGPUIndexBuffer(pass, new GPUBufferBinding { Buffer = _buffers[mesh.Indices].Handle },
                 GPUIndexElementSize.IndexElementSize32Bit);
-            DrawGPUIndexedPrimitives(pass, (uint)mesh.Indices.Length, (uint)instances.Length, 0, 0, 0);
-            DrawCalls++;
-            Triangles += (long)(mesh.Indices.Length / 3) * instances.Length;
+            int drawn = 0;
+            for (int run = 0; run < runs; run++)
+            {
+                var (first, count) = _runs[run];
+                DrawGPUIndexedPrimitives(pass, (uint)mesh.Indices.Length, (uint)count, 0, 0, (uint)first);
+                DrawCalls++;
+                drawn += count;
+            }
+            Triangles += (long)(mesh.Indices.Length / 3) * drawn;
+            CulledInstances += instances.Length - drawn;
         }
     }
 

@@ -449,6 +449,7 @@ try
             simulationMs = lastSimulation, sceneMs = lastScene, submissionMs = last.SubmissionMs,
             waitMs = last.WaitMs, uploadMs = last.UploadMs, uploadedBytes = host.UploadedBytes,
             geometryBytes = host.GeometryBytes, drawCalls = host.DrawCalls, triangles = host.Triangles,
+            culledInstances = host.CulledInstances,
             textures = new { atlasBytes = host.AtlasBytes, environmentBytes = host.EnvironmentBytes,
                 materialBytes = host.MaterialBytes, targetBytes = host.TargetBytes, targetCount = host.TargetCount },
             worldFormat = host.WorldFormat, hdrStatus = host.HdrStatus, hdrReason = host.HdrReason,

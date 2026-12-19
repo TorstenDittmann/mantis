@@ -1,0 +1,144 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+
+namespace Mantis.Rendering;
+
+/// <summary>
+/// World bounds of consecutive runs of <see cref="Size"/> instances in one batch. Hosts test every
+/// block against each projection they draw with (the camera, the depth prepass, every sun cascade and
+/// every local shadow face), so a pass draws only the blocks inside its own volume. Visible blocks next
+/// to each other merge into one draw, and the instance buffer is never rewritten.
+/// </summary>
+/// <remarks>
+/// Bounds are computed once per instance array and kept until the array, its dynamic revision, the mesh's
+/// vertex array or its vertex revision changes. They include the wind sway that lit programs apply to
+/// <see cref="Surface.Foliage"/>. A program that moves vertices further than that must not be culled.
+/// </remarks>
+public sealed class InstanceBlocks
+{
+    /// <summary>Instances per block.</summary>
+    public const int Size = 64;
+
+    // Largest world-space sway the lit and shadow programs apply to foliage.
+    private static readonly Vector3 FoliageSway = new(.085f, 0, .046f);
+
+    private sealed class MeshBounds
+    {
+        public ulong Revision;
+        public Vector3 Center, Radius;
+        public bool Empty;
+    }
+
+    private static readonly ConditionalWeakTable<Vertex[], MeshBounds> Meshes = new();
+    private static readonly ConditionalWeakTable<Instance[], InstanceBlocks> Cache = new();
+
+    private Vertex[] _vertices = [];
+    private ulong _vertexRevision, _instanceRevision;
+    private bool _sway, _valid;
+    private Vector3[] _min = [], _max = [];
+
+    private InstanceBlocks() { }
+
+    /// <summary>Number of blocks, the instance count divided by Size and rounded up.</summary>
+    public int Count { get; private set; }
+
+    /// <summary>Lower corner of one block's world bounds.</summary>
+    public Vector3 Min(int block) => _min[block];
+    /// <summary>Upper corner of one block's world bounds.</summary>
+    public Vector3 Max(int block) => _max[block];
+
+    /// <summary>The blocks of a batch, refreshed if its mesh or instances changed since the last call.</summary>
+    public static InstanceBlocks Of(in Batch batch)
+    {
+        var instances = batch.Instances;
+        var blocks = Cache.GetValue(instances, static _ => new InstanceBlocks());
+        blocks.Refresh(batch.Mesh, instances, batch.InstanceRevision);
+        return blocks;
+    }
+
+    private void Refresh(Mesh mesh, Instance[] instances, ulong revision)
+    {
+        bool sway = mesh.Surface == Surface.Foliage;
+        if (_valid && ReferenceEquals(_vertices, mesh.Vertices) && _vertexRevision == mesh.VertexRevision &&
+            _instanceRevision == revision && _sway == sway && Count == (instances.Length + Size - 1) / Size)
+            return;
+        _vertices = mesh.Vertices;
+        _vertexRevision = mesh.VertexRevision;
+        _instanceRevision = revision;
+        _sway = sway;
+        _valid = true;
+        Count = (instances.Length + Size - 1) / Size;
+        if (_min.Length < Count)
+        {
+            _min = new Vector3[Count];
+            _max = new Vector3[Count];
+        }
+
+        var bounds = Bounds(mesh);
+        var pad = sway ? FoliageSway : Vector3.Zero;
+        for (int block = 0; block < Count; block++)
+        {
+            var min = new Vector3(float.PositiveInfinity);
+            var max = new Vector3(float.NegativeInfinity);
+            int end = Math.Min(instances.Length, (block + 1) * Size);
+            for (int i = block * Size; i < end && !bounds.Empty; i++)
+            {
+                var m = instances[i].Model;
+                var center = Vector3.Transform(bounds.Center, m);
+                var r = bounds.Radius;
+                var extent = Vector3.Abs(new Vector3(m.M11, m.M12, m.M13)) * r.X
+                    + Vector3.Abs(new Vector3(m.M21, m.M22, m.M23)) * r.Y
+                    + Vector3.Abs(new Vector3(m.M31, m.M32, m.M33)) * r.Z + pad;
+                min = Vector3.Min(min, center - extent);
+                max = Vector3.Max(max, center + extent);
+            }
+            // A non-finite transform cannot be bounded. Keep it visible rather than guess.
+            if (!float.IsFinite(min.X + min.Y + min.Z + max.X + max.Y + max.Z) && !bounds.Empty)
+            {
+                min = new Vector3(float.NegativeInfinity);
+                max = new Vector3(float.PositiveInfinity);
+            }
+            _min[block] = min;
+            _max[block] = max;
+        }
+    }
+
+    private static MeshBounds Bounds(Mesh mesh)
+    {
+        var bounds = Meshes.GetValue(mesh.Vertices, static _ => new MeshBounds { Revision = ulong.MaxValue });
+        if (bounds.Revision == mesh.VertexRevision) return bounds;
+        var min = new Vector3(float.PositiveInfinity);
+        var max = new Vector3(float.NegativeInfinity);
+        foreach (ref readonly var vertex in mesh.Vertices.AsSpan())
+        {
+            min = Vector3.Min(min, vertex.Position);
+            max = Vector3.Max(max, vertex.Position);
+        }
+        bounds.Empty = mesh.Vertices.Length == 0;
+        bounds.Center = (min + max) * .5f;
+        bounds.Radius = (max - min) * .5f;
+        bounds.Revision = mesh.VertexRevision;
+        return bounds;
+    }
+
+    /// <summary>
+    /// Write the runs of consecutive blocks that intersect the clip volume of viewProjection, as first
+    /// instance and instance count, and return how many runs there are. Depth spans 0 to w.
+    /// runs must hold at least (Count + 1) / 2 entries.
+    /// </summary>
+    public int Visible(in Matrix4x4 viewProjection, int instances, Span<(int First, int Count)> runs)
+    {
+        int written = 0, start = -1;
+        for (int block = 0; block < Count; block++)
+        {
+            bool seen = _min[block].X <= _max[block].X &&
+                (float.IsInfinity(_min[block].X) || Geometry.Visible(_min[block], _max[block], viewProjection));
+            if (seen && start < 0) start = block;
+            if (seen || start < 0) continue;
+            runs[written++] = (start * Size, (block - start) * Size);
+            start = -1;
+        }
+        if (start >= 0) runs[written++] = (start * Size, instances - start * Size);
+        return written;
+    }
+}
