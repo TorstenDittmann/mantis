@@ -84,7 +84,6 @@ Run `mantis check --project samples/Lamplighter` or call MCP `check` with `{}`. 
 
 ```sh
 dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~LocalLightTests'
-node tests/gpu-timer.mjs
 python3 -B tests/local-lights-smoke.py --out artifacts/courtyard-probe
 python3 -B tests/many-lights-smoke.py --out artifacts/hall-probe
 ```

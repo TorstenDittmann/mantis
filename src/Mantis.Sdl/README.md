@@ -24,7 +24,7 @@ The native color pass requests 4× MSAA for lit scenes on hardware. It tries 2×
 
 ## Shaders
 
-The generated WGSL modules are checked in. The lighting and shadow shaders also generate the WebGL 2 module in `src/Mantis.Web/wwwroot/lighting.js`. Edit the GLSL sources in `Shaders/`, run these commands from the repository root and commit the regenerated files together.
+The generated WGSL modules are checked in. The desktop and the browser load the same modules. Edit the GLSL sources in `Shaders/`, run these commands from the repository root and commit the regenerated files together.
 
 ```sh
 sudo apt install glslang-tools spirv-tools
@@ -32,7 +32,7 @@ cargo install naga-cli --version 31.0.1 --locked
 sh src/Mantis.Graphics/Shaders/compile.sh
 ```
 
-`post.frag` is the template for [project screen functions](../../docs/screen-shaders.md) and the source of the WebGL post program in `lighting.js`. `lit.frag` is also the template for [project surface shaders](../../docs/surface-shaders.md). The script builds `custom.vert` and checks the template with an empty surface function for Vulkan and WebGL. The CLI embeds `lit.frag`, so a template edit changes the surface fingerprint. Run `mantis prepare` again for projects with surfaces, including [Verdigris](../../samples/Verdigris).
+`post.frag` is the template for [project screen functions](../../docs/screen-shaders.md) and the source of the built-in post program. `lit.frag` is also the template for [project surface shaders](../../docs/surface-shaders.md). The script builds `custom.vert` and checks the template with an empty surface function and compiles it to WGSL. The CLI embeds `lit.frag`, so a template edit changes the surface fingerprint. Run `mantis prepare` again for projects with surfaces, including [Verdigris](../../samples/Verdigris).
 
 The script compiles each GLSL source with `-DWGPU` through glslang to SPIR-V, splits combined samplers with `split.py`, and translates the result to WGSL with `naga --keep-coordinate-space`. Bind groups follow SDL's SPIR-V layout: group 0 holds vertex textures, 1 vertex uniforms, 2 fragment textures and 3 fragment uniforms. Texture slot n uses binding 2n and its sampler 2n+1. WGSL has no matrix vertex inputs or array varyings, so the `WGPU` branches pass matrices as four columns and grades as separate varyings.
 

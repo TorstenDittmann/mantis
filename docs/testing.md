@@ -81,7 +81,6 @@ python3 tests/crossing-smoke.py artifacts/crossing
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Outpost --out artifacts/outpost
 python3 tools/stage-web.py artifacts/outpost artifacts/outpost-site
 python3 tests/command-web-smoke.py artifacts/outpost-site
-node tests/gpu-timer.mjs  # Node 24
 python3 tests/playability-smoke.py  # Linux with Xvfb, xauth and xrdb
 python3 tests/profile-smoke.py
 python3 tests/geometry-smoke.py

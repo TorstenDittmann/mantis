@@ -220,7 +220,7 @@ function setupAudio(runtime) {
 
 async function start() {
     const [{ dotnet }, { createRenderer }, trace] = await Promise.all([
-        import('./_framework/dotnet.js'), import('./webgl.js'), readTrace()
+        import('./_framework/dotnet.js'), import('./webgpu.js'), readTrace()
     ]);
     const runtime = await dotnet.create();
     const config = runtime.getConfig();
@@ -247,15 +247,15 @@ async function start() {
     const commands = !film && !!game.Commands?.();
     const profile = params.get('profile') === '1';
     const quality = params.get('quality') ?? 'auto';
-    const stats = createRenderer(canvas, runtime, { cinematic: film, paused, commands, quality, profile });
+    // capture=1 draws offscreen and keeps each frame readable through window.mantisRenderer.png() and pixels(),
+    // for tests in headless browsers that cannot read a WebGPU canvas. Players see the canvas.
+    const capture = params.get('capture') === '1';
+    const stats = await createRenderer(canvas, runtime, { cinematic: film, quality, profile, capture });
+    window.mantisRenderer = stats;
     if (profile) {
         Mantis.Web.WebRenderer.EnableProfiling();
         game = stats.instrument(game);
     }
-    canvas.onwebglcontextlost = e => {
-        e.preventDefault();
-        fail(new Error('Graphics context lost. Refresh to resume.'));
-    };
     const title = game.Title();
     const anchor = number('tick', 0, 0, trace ? last : 36000);
     const yaw = number('yaw', 0, -10000, 10000, false);

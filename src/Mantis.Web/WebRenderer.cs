@@ -89,9 +89,21 @@ internal sealed partial class WebRenderer : IDisposable
         host.Debug = _debug;
         if (host.Windowed) host.FollowWindow();
         else if (CanvasWidth() > 0 && CanvasHeight() > 0) host.Resize(CanvasWidth(), CanvasHeight());
+        var camera = scene.ViewProjection;
         host.Draw(scene);
         if (!host.Windowed) Frame(Mantis.Gpu.Api.GetGPUTextureNative(host.OutputTexture), host.Width, host.Height);
-        if (_profiling) Profile(host.ProfileJson());
+        if (_profiling) Profile(WithCamera(host.ProfileJson(), camera));
+    }
+
+    // The scene's camera, in the desktop profile's row order, so tests can compare views between frames and hosts.
+    private static string WithCamera(string json, System.Numerics.Matrix4x4 m)
+    {
+        var text = new System.Text.StringBuilder("{\"viewProjection\":[");
+        float[] values = [m.M11, m.M12, m.M13, m.M14, m.M21, m.M22, m.M23, m.M24,
+            m.M31, m.M32, m.M33, m.M34, m.M41, m.M42, m.M43, m.M44];
+        for (int i = 0; i < values.Length; i++)
+            text.Append(i == 0 ? "" : ",").Append(values[i].ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+        return text.Append("],").Append(json, 1, json.Length - 1).ToString();
     }
 
     public void Dispose() => _host?.Dispose();

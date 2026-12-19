@@ -4,7 +4,6 @@ import functools
 import hashlib
 import http.server
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -14,6 +13,7 @@ import threading
 from urllib.parse import urljoin
 
 from playwright.sync_api import expect, sync_playwright
+from web_page import errors as page_errors, launch
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll'
@@ -25,44 +25,42 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 
 
 def check_profile(browser, url, frames):
+    # The browser runs the desktop's C# renderer, so its profile has the native fields and budgets.
     page = browser.new_page(viewport={'width': 720, 'height': 480})
     page.set_default_timeout(90000)
-    errors = []
-    page.on('pageerror', lambda error: errors.append(str(error)))
+    errors = page_errors(page)
     for preset, edge in (('review', 1024), ('standard', 2048), ('cinematic', 2048)):
         page.goto(url + '&profile=1&quality=' + preset)
         page.wait_for_selector('body[data-ready], #notice.error')
         assert not page.locator('#notice.error').count(), page.locator('#notice').inner_text()
         page.locator('#step').click()
-        page.wait_for_function("window.mantisProfile?.tick === 69 && mantisProfile.gpuStatus !== 'pending'")
-        data, gpu_frame, samples, state = page.evaluate("""async () => {
+        page.wait_for_function("window.mantisProfile?.tick === 69")
+        data, state = page.evaluate("""async () => {
             const runtime = getDotnetRuntime(0)
             const { Mantis } = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName)
-            const gl = document.querySelector('canvas').getContext('webgl2')
-            if (gl.getError() !== gl.NO_ERROR) throw Error('WebGL profiling error')
-            return [mantisProfile, window.mantisGpuProfile?.frame, Math.max(1, gl.getParameter(gl.SAMPLES)),
-                    JSON.parse(Mantis.Web.Program.Snapshot())]
+            return [mantisProfile, JSON.parse(Mantis.Web.Program.Snapshot())]
         }""")
         assert state == frames[69], state
-        assert preset == 'cinematic' or samples == 1
+        samples = data['quality']['samples']
+        assert samples == 1 if preset != 'cinematic' else samples in (1, 2, 4), data
         assert data['quality'] == dict(preset=preset, shadowSize=edge, samples=samples), data
-        assert data['driver'] and all(data[k] >= 0 for k in ('simulationMs', 'sceneMs', 'submissionMs')), data
-        assert data['stages'] == ['shadow', 'opaque', 'hud'] and len(data['viewProjection']) == 16
-        assert data['textures']['targetBytes'] == 4 * edge**2 and data['textures']['atlasBytes'] > 0
-        assert data['geometryBytes'] > 0 and data['uploadedBytes'] >= 0
+        assert data['driver'] and all(data[k] >= 0 for k in ('simulationMs', 'submissionMs')), data
+        assert data['stages'] == ['shadow', 'opaque', 'hud'], data
+        width, height = data['width'], data['height']
+        assert width > 0 and height > 0, data
+        if samples == 1:
+            assert data['targetCount'] == data['textures']['targetCount'] == 3, data
+            assert data['textures']['targetBytes'] == 4 * (edge**2 + 2 * width * height), data
+        assert data['textures']['atlasBytes'] > 0 and data['geometryBytes'] > 0 and data['uploadedBytes'] >= 0
         active = [v for v in data['passes'].values() if v]
         assert sum(p['triangles'] for p in active) == data['triangles'] > 0
         assert sum(p['drawCalls'] for p in active) == data['drawCalls'] > 0
-        status = data['gpuStatus']
-        assert status in ('ready', 'unavailable', 'disjoint'), data
+        # Browsers expose no GPU pass timer to the renderer. Desktop profiles carry GPU time.
+        assert data['gpuStatus'] == 'unavailable', data
         for name in ('shadow', 'color', 'overlay'):
             timing = data['passes'][name]
-            assert 0 <= timing['cpuMs'] <= data['submissionMs'], data
-            if status == 'ready':
-                assert timing['gpuMs'] >= 0 and gpu_frame == data['frame'], data
-            else:
-                assert timing['gpuMs'] is None, data
-        print(f"Verified WebGL {preset} at tick 69, {samples} sample(s), GPU timer {status}.")
+            assert 0 <= timing['cpuMs'] <= data['submissionMs'] and timing['gpuMs'] is None, data
+        print(f"Verified WebGPU {preset} at tick 69, {samples} sample(s), {width}x{height}.")
     assert not errors, errors
     page.close()
 
@@ -80,8 +78,7 @@ def check_restricted_embed(browser, url, frames):
     # Keep the same origin for loading the runtime, the trace and the game's bindings.
     page = browser.new_page(viewport={'width': 800, 'height': 540})
     page.set_default_timeout(90000)
-    errors = []
-    page.on('pageerror', lambda error: errors.append(str(error)))
+    errors = page_errors(page)
     start = datetime(2026, 1, 1, tzinfo=timezone.utc)
     page.clock.install(time=start)
     page.goto(urljoin(url, '/'))
@@ -135,12 +132,10 @@ def check_restricted_embed(browser, url, frames):
 
 def check(url, frames, report):
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),
-                                    args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
+        browser = launch(p)
         page = browser.new_page(viewport={'width': 800, 'height': 540})
         page.set_default_timeout(90000)
-        errors = []
-        page.on('pageerror', lambda error: errors.append(str(error)))
+        errors = page_errors(page)
         page.goto(report)
         expect(page.locator('#before dd.input')).to_contain_text('pressed jump')
         expect(page.locator('#after dd.input')).to_contain_text('held jump + sprint')
@@ -298,7 +293,8 @@ if __name__ == '__main__':
         with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as http:
             threading.Thread(target=http.serve_forever, daemon=True).start()
             try:
-                check(f'http://127.0.0.1:{http.server_port}/play/index.html?tick=68&trace=../{name}',
+                # Draw offscreen. Software WebGPU in headless Chromium presents a canvas slowly enough to stall input.
+                check(f'http://127.0.0.1:{http.server_port}/play/index.html?tick=68&trace=../{name}&capture=1',
                       json.loads(data)['frames'], f'http://127.0.0.1:{http.server_port}/review/index.html')
             finally:
                 http.shutdown()

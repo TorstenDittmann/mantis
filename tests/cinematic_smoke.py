@@ -3,9 +3,7 @@ import argparse
 from contextlib import contextmanager
 import functools
 import http.server
-import io
 import json
-import os
 from pathlib import Path
 import subprocess
 import threading
@@ -14,6 +12,7 @@ from urllib.parse import urlsplit
 
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
+from web_page import frame, launch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,7 +68,6 @@ def site(folder, url):
 class View(NamedTuple):
     image: Image.Image
     profile: dict
-    extensions: list[str]
 
 
 def browser_views(url, title, frames, stages, ticks=None):
@@ -84,16 +82,17 @@ def browser_views(url, title, frames, stages, ticks=None):
                 errors.append(f'Unexpected WASM MIME for {r.url}')
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),
-                                    args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
+        browser = launch(p)
         page = browser.new_page(viewport={'width': 640, 'height': 360}, device_scale_factor=1)
         page.set_default_timeout(90000)
         page.on('pageerror', lambda e: errors.append(str(e)))
+        page.on('console', lambda m: m.type == 'error' and m.text.startswith('WebGPU:') and errors.append(m.text))
         page.on('response', response)
         page.on('requestfailed', lambda r: errors.append(f'{r.failure} {r.url}'))
 
         def visit(tick=None):
-            page.goto(url + '?quality=review&profile=1' + (f'&tick={tick}' if tick is not None else ''))
+            # capture=1 keeps frames readable, as headless browsers cannot read a WebGPU canvas.
+            page.goto(url + '?quality=review&profile=1&capture=1' + (f'&tick={tick}' if tick is not None else ''))
             page.wait_for_selector('body[data-ready], #notice.error')
             assert not page.locator('#notice.error').count(), page.locator('#notice').inner_text()
             expect(page).to_have_title(title)
@@ -103,20 +102,17 @@ def browser_views(url, title, frames, stages, ticks=None):
             if tick is None:
                 page.wait_for_function('''first => window.mantisProfile.frame > first.frame &&
                     window.mantisProfile.tick !== first.tick''', arg=page.evaluate('window.mantisProfile'))
-            snapshot, profile, shown, extensions = page.evaluate("""async () => {
+            snapshot, profile, shown = page.evaluate("""async () => {
                 const runtime = getDotnetRuntime(0)
                 const { Mantis } = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName)
-                const gl = document.querySelector('canvas').getContext('webgl2')
-                if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error('WebGL draw failed')
-                return [JSON.parse(Mantis.Web.Program.Snapshot()), window.mantisProfile,
-                        +document.body.dataset.tick, gl.getSupportedExtensions()]
+                return [JSON.parse(Mantis.Web.Program.Snapshot()), window.mantisProfile, +document.body.dataset.tick]
             }""")
             assert profile['stages'] == stages and profile['tick'] == shown, profile
             if tick is not None:
                 assert shown == tick and snapshot == frames[tick], (shown, snapshot, frames[tick])
-                image = Image.open(io.BytesIO(page.screenshot())).convert('RGB')
+                image = frame(page)
                 assert image.size == (640, 360)
-                return View(image, profile, extensions)
+                return View(image, profile)
             assert snapshot['tick'] == shown
 
         views = tuple(visit(tick) for tick in ticks or (0, (len(frames) - 1) // 2))
@@ -129,7 +125,7 @@ def browser_views(url, title, frames, stages, ticks=None):
 def exercise(title, period, stages, ticks=None):
     if not __debug__:
         raise SystemExit('Run without Python optimization to enable assertions.')
-    parser = argparse.ArgumentParser(description=f'Compare {title} CPU replay and render graph to a WebGL export.')
+    parser = argparse.ArgumentParser(description=f'Compare {title} CPU replay and render graph to a web export.')
     target = parser.add_mutually_exclusive_group()
     target.add_argument('folder', type=Path, nargs='?', default=ROOT / 'artifacts' / title.lower())
     target.add_argument('--url', help=f'Deployed {title} web export')

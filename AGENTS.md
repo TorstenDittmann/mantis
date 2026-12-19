@@ -1,6 +1,6 @@
 # Working on Mantis
 
-Mantis is an open-source C# game engine for developers and coding agents. The same gameplay code runs headlessly at a fixed 60 Hz tick, on SDL3 and in a WebGL 2 browser. Rendering follows the display's refresh rate, and games can [interpolate between ticks](docs/projects.md#smooth-motion-on-fast-displays). Changes should preserve the CPU-only workflow. The engine has no required editor.
+Mantis is an open-source C# game engine for developers and coding agents. The same gameplay code runs headlessly at a fixed 60 Hz tick, on SDL3 and in a browser with WebGPU. Rendering follows the display's refresh rate, and games can [interpolate between ticks](docs/projects.md#smooth-motion-on-fast-displays). Changes should preserve the CPU-only workflow. The engine has no required editor.
 
 ## Start here
 
@@ -25,14 +25,14 @@ Outpost should finish at tick 270 with `verified`, `completed` and `succeeded` t
 
 ## Agent-authored 3D models
 
-Prefer [Sculta-Pipe](docs/sculta.md) for new procedural hard-surface props. Keep the text source and recipe under `Art/`. Export a GLB with the agent's modeling tools or opt into the pinned source adapter through `prepare`. Use `check` for part names and `audit` for camera geometry. [Astrolabe](samples/Astrolabe) demonstrates a named hierarchy, pivot animation, a repeatable CPU run and a WebGL review. Existing GLB, OBJ, VOX and rig workflows remain available. Ordinary engine builds and games with prepared assets need no modeler. For samples shipping paired Sculta sources and GLBs, follow the [sample regeneration guide](docs/sculta.md#edit-a-sample-model). Run `python3 tools/sample_models.py --project Outpost --write` with the edited directory name, then `python3 tools/sample_models.py --check` before committing.
+Prefer [Sculta-Pipe](docs/sculta.md) for new procedural hard-surface props. Keep the text source and recipe under `Art/`. Export a GLB with the agent's modeling tools or opt into the pinned source adapter through `prepare`. Use `check` for part names and `audit` for camera geometry. [Astrolabe](samples/Astrolabe) demonstrates a named hierarchy, pivot animation, a repeatable CPU run and a browser review. Existing GLB, OBJ, VOX and rig workflows remain available. Ordinary engine builds and games with prepared assets need no modeler. For samples shipping paired Sculta sources and GLBs, follow the [sample regeneration guide](docs/sculta.md#edit-a-sample-model). Run `python3 tools/sample_models.py --project Outpost --write` with the edited directory name, then `python3 tools/sample_models.py --check` before committing.
 
 ## Engineering rules
 
 - Change the source in `src/` or `templates/`. Generated projects under `obj/mantis/`, packages, local SDK copies and review outputs get replaced. Keep generated builds out of Git.
 - Gameplay belongs in reset and tick methods. Use seeded state, explicit inputs and ordered events. Draw, audio, wall clocks, network arrival times and local profiles must not silently change a replay. Keep legacy inputs and traces readable.
 - A CLI or MCP change usually touches argument parsing, the project dispatcher, MCP schema, a test and the [agent guide](docs/agents.md). Keep machine-readable stdout clean. Only build and run trusted game projects.
-- A rendering change needs coverage on SDL and WebGL. Test the actual browser export. A normal solution build skips WebAssembly and independent game projects. A software renderer can establish correctness but cannot qualify hardware performance.
+- The desktop and browser hosts share one C# WebGPU renderer in `src/Mantis.Graphics`. A rendering change still needs coverage on the desktop and in the browser. Test the actual browser export. A normal solution build skips WebAssembly and independent game projects. A software renderer can establish correctness but cannot qualify hardware performance.
 - Keep the installed SDK usable. Check [the package file list](src/Mantis.Cli/Mantis.Cli.csproj) when adding a module, nested directory, shader or host file. Preserve license notices and record the source and license of redistributed assets.
 
 ## Finish the change
