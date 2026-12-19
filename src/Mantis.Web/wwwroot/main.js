@@ -95,7 +95,11 @@ function cinematic(game, anchor, paused, yaw, renderer) {
         canvas.style.cursor = 'grab';
         const turn = (x, y, steps, reset) => {
             game.Orbit(x, y, steps, reset);
-            if (paused || !smooth) draw();
+            // While the device is behind, the next frame draws the latest camera instead.
+            if (paused || !smooth) {
+                if (renderer.busy) dirty = true;
+                else draw();
+            }
         };
         const pointers = new Map();
         let spread = 0;
