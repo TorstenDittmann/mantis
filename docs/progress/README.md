@@ -10,4 +10,4 @@ Branches that work in parallel each add a new file, so they never edit the same 
 
 Write a short entry that names the affected checklist IDs, the change and why it matters, a reproducible verification command and its result, any remaining failures and the next action. Start with a bold title line, as in the earlier log. Link a commit or CI run when available. Links are relative to this folder, so a document in `docs/` is `../name.md` and a test is `../../tests/name.py`. For hardware claims, link the [candidate record](../roadmap/06-release.md#candidate-record). Never mark a missing external result as passed.
 
-`python3 tools/roadmap.py --check` rejects a file in this folder with another name or a broken link.
+`dotnet run tools/roadmap.cs -- --check` rejects a file in this folder with another name or a broken link.
