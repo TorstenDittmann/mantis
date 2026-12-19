@@ -2,7 +2,7 @@
 
 **An open-source game engine for the agentic era.** Build 2D and 3D games in C#, simulate them headlessly and share them in a browser. Your coding agent writes ordinary C# files, runs the game without a screen and checks what happened at any tick. The same game code runs on a CPU, in a native desktop window and in browsers with WebGPU. No editor required.
 
-[Get started](docs/beta-start.md) · [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.4) · [Connect an agent](docs/agents.md) · [Docs](docs) · [Play the arcade](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/index.html) · [Roadmap](docs/roadmap.md)
+[Get started](docs/beta-start.md) · [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.4) · [Connect an agent](docs/agents.md) · [Docs](docs) · [Play the arcade](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/index.html) · [Scene showcase](https://intelligent-wave-1cf8.yeet.page) · [Roadmap](docs/roadmap.md)
 
 ## From code to playable worlds
 
@@ -65,25 +65,25 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory web
 
 ## Showcase
 
-These scenes play automatically. Select an image to watch the loop or follow a source link to see how the scene works. The screenshots are native Mantis frames rendered with software Vulkan.
+These scenes play automatically on WebGPU, and the [scene showcase](https://intelligent-wave-1cf8.yeet.page) collects all 15 on one page. Select an image to watch the loop or follow a source link to see how the scene works. The screenshots are native Mantis frames rendered with software Vulkan.
 
-| [Pelagic](https://stupid-cat-2435.yeet.page/pelagic-73ba5aa9/index.html) | [Ornithopter](https://bright-storm-a8c9.yeet.page/ornithopter-73ba5aa9/index.html) | [Clerestory](https://warm-sun-b5f8.yeet.page/clerestory-73ba5aa9/index.html) |
+| [Pelagic](https://bright-star-e28d.yeet.page/index.html) | [Ornithopter](https://smart-tree-9f1b.yeet.page/index.html) | [Clerestory](https://wise-moon-fdc8.yeet.page/index.html) |
 | --- | --- | --- |
-| [![A spotted manta glides over coral](docs/pelagic.jpg)](https://stupid-cat-2435.yeet.page/pelagic-73ba5aa9/index.html) | [![A brass dragonfly with enamel wings](docs/ornithopter.jpg)](https://bright-storm-a8c9.yeet.page/ornithopter-73ba5aa9/index.html) | [![A rose window lights a vaulted library](docs/clerestory.jpg)](https://warm-sun-b5f8.yeet.page/clerestory-73ba5aa9/index.html) |
+| [![A spotted manta glides over coral](docs/pelagic.jpg)](https://bright-star-e28d.yeet.page/index.html) | [![A brass dragonfly with enamel wings](docs/ornithopter.jpg)](https://smart-tree-9f1b.yeet.page/index.html) | [![A rose window lights a vaulted library](docs/clerestory.jpg)](https://wise-moon-fdc8.yeet.page/index.html) |
 | [Blend two skeletal clips](samples/Pelagic) | [Light polished metal](samples/Ornithopter) | [Animate HDR exposure](samples/Clerestory) |
-| **[Glasshouse](https://brilliant-fish-5a44.yeet.page/glasshouse-73ba5aa9/index.html)** | **[Lamplighter](https://intelligent-cloud-e0a0.yeet.page/lamplighter-5e65ea15/index.html)** | **[Threshold](https://knowledgeable-bird-1d88.yeet.page/threshold-73ba5aa9/index.html)** |
-| [![A brass armillary in a conservatory](docs/glasshouse.jpg)](https://brilliant-fish-5a44.yeet.page/glasshouse-73ba5aa9/index.html) | [![A lantern hangs over a moonlit courtyard](docs/lamplighter.jpg)](https://intelligent-cloud-e0a0.yeet.page/lamplighter-5e65ea15/index.html) | [![A carved blue door with a brass inlay](docs/threshold.jpg)](https://knowledgeable-bird-1d88.yeet.page/threshold-73ba5aa9/index.html) |
+| **[Glasshouse](https://fresh-fire-004b.yeet.page/index.html)** | **[Lamplighter](https://quick-moon-2350.yeet.page/index.html)** | **[Threshold](https://quick-storm-67f6.yeet.page/index.html)** |
+| [![A brass armillary in a conservatory](docs/glasshouse.jpg)](https://fresh-fire-004b.yeet.page/index.html) | [![A lantern hangs over a moonlit courtyard](docs/lamplighter.jpg)](https://quick-moon-2350.yeet.page/index.html) | [![A carved blue door with a brass inlay](docs/threshold.jpg)](https://quick-storm-67f6.yeet.page/index.html) |
 | [Trace five render stages](samples/Glasshouse) | [Compare local shadows](samples/Lamplighter) | [Animate an imported hinge](samples/Threshold) |
-| **[Astrolabe](https://wise-tree-7c62.yeet.page/astrolabe-73ba5aa9/index.html)** | **[Foundry](https://brilliant-storm-6f8d.yeet.page/foundry-73ba5aa9/index.html)** | **[Breach](samples/Mantis.Breach)** |
-| [![A gilded clockwork solar system](docs/astrolabe.jpg)](https://wise-tree-7c62.yeet.page/astrolabe-73ba5aa9/index.html) | [![Nine metal, marble and wood samples](docs/foundry.jpg)](https://brilliant-storm-6f8d.yeet.page/foundry-73ba5aa9/index.html) | [![A breach in a fortified gatehouse](docs/breach.png)](samples/Mantis.Breach) |
+| **[Astrolabe](https://cool-star-69d9.yeet.page/index.html)** | **[Foundry](https://wise-cloud-1302.yeet.page/index.html)** | **[Breach](samples/Mantis.Breach)** |
+| [![A gilded clockwork solar system](docs/astrolabe.jpg)](https://cool-star-69d9.yeet.page/index.html) | [![Nine metal, marble and wood samples](docs/foundry.jpg)](https://wise-cloud-1302.yeet.page/index.html) | [![A breach in a fortified gatehouse](docs/breach.png)](samples/Mantis.Breach) |
 | [Turn a named assembly](samples/Astrolabe) | [Compare surface roughness](samples/Foundry) | [Edit one chunk on desktop](samples/Mantis.Breach) |
-| **[Verdigris](https://insightful-rain-e7df.yeet.page/verdigris-73ba5aa9/index.html)** | **[Meridian](https://fast-wave-f260.yeet.page/meridian-73ba5aa9/index.html)** | **[Gaslight](https://smart-tree-6976.yeet.page/gaslight-73ba5aa9/index.html)** |
-| [![Polished and weathered copper urns from one surface shader](docs/verdigris.jpg)](https://insightful-rain-e7df.yeet.page/verdigris-73ba5aa9/index.html) | [![Pergola slats cast striped noon shadows in a sundial yard](docs/meridian.jpg)](https://fast-wave-f260.yeet.page/meridian-73ba5aa9/index.html) | [![Strings of colored lamps line a night market street under an iron gate](docs/gaslight.jpg)](https://smart-tree-6976.yeet.page/gaslight-73ba5aa9/index.html) |
+| **[Verdigris](https://insightful-tree-0725.yeet.page/index.html)** | **[Meridian](https://stupid-sun-c6f9.yeet.page/index.html)** | **[Gaslight](https://learned-fish-5a1c.yeet.page/index.html)** |
+| [![Polished and weathered copper urns from one surface shader](docs/verdigris.jpg)](https://insightful-tree-0725.yeet.page/index.html) | [![Pergola slats cast striped noon shadows in a sundial yard](docs/meridian.jpg)](https://stupid-sun-c6f9.yeet.page/index.html) | [![Strings of colored lamps line a night market street under an iron gate](docs/gaslight.jpg)](https://learned-fish-5a1c.yeet.page/index.html) |
 | [Program a copper patina](docs/surface-shaders.md) | [Stabilize sun shadows](docs/sun-shadows.md) | [Walk past hundreds of lamps](docs/local-lights.md#walk-a-route-past-hundreds-of-lamps) |
 
 The [courier](samples/Crossing/Art/courier.sculta), [mechanical wings](samples/Ornithopter/Art) and [astronomical clock](samples/Astrolabe/Art/astrolabe.sculta) start as text. Agents can edit [Sculta](docs/sculta.md) source and export GLBs. The player runs without modeling software.
 
-[First Light](samples/FirstLight) follows an armoured wanderer through a misty forest to a waterfall at sunrise. It runs on the standard desktop host and in the browser, with procedural surface functions, fog, cloth, hair and spray. The [CPU checks](samples/FirstLight#cpu-checks) run without a GPU.
+[First Light](samples/FirstLight) ([watch it live](https://learned-sun-cfbb.yeet.page/index.html)) follows an armoured wanderer through a misty forest to a waterfall at sunrise. It runs on the standard desktop host and in the browser, with procedural surface functions, fog, cloth, hair and spray. The [CPU checks](samples/FirstLight#cpu-checks) run without a GPU.
 
 ## Use the CLI
 
