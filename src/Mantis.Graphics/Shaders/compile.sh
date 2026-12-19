@@ -8,10 +8,11 @@ trap 'rm -rf "$work"' EXIT
 # Project surface and screen functions compile against these split templates. See ShaderTools.
 python3 split.py lit.frag lit.wgpu.frag
 python3 split.py post.frag post.wgpu.frag
+python3 split.py resolve.frag resolve.wgpu.frag
 for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag post.vert post.frag \
               mapped.vert mapped.frag cutout.vert cutout.frag custom.vert fog.vert fog.frag \
               bloom.vert bloom.frag motion.vert motion.frag motionmapped.vert motionmapped.frag \
-              taa.vert taa.frag effects.vert effects.frag ssao.vert ssao.frag; do
+              taa.vert taa.frag effects.vert effects.frag ssao.vert ssao.frag accum.vert accum.frag; do
     source=$shader
     define=
     case "$shader" in
@@ -36,9 +37,11 @@ native() { # template, defines, empty function, name
 }
 surface='void surface(inout Surface s, SurfaceInput i) {}'
 screen='void screen(inout vec3 color, ScreenInput i) {}'
+resolve='void resolve(inout vec4 color, ResolveInput i) {}'
 native lit.wgpu.frag '' "$surface" custom
 native lit.wgpu.frag '#define MAPPED\n' "$surface" mapped
 native post.wgpu.frag '' "$screen" screen
+native resolve.wgpu.frag '' "$resolve" resolve
 # Check the vertex templates with an empty vertex function in each program that draws a shaded mesh.
 vertex='void vertex(inout Vertex v, VertexInput i) {}'
 for program in custom:lit.vert:-DCUSTOM mapped:lit.vert:-DMAPPED shadow:lit.vert:-DSHADOW \

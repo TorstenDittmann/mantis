@@ -107,7 +107,7 @@ public sealed class LodGroup
         if (_full.Mesh.VertexRevision != _fullRevision) throw new InvalidOperationException(changed);
         foreach (ref readonly var level in _reductions.AsSpan())
             if (level.Mesh.VertexRevision != level.Revision) throw new InvalidOperationException(changed);
-        var cameraPass = _full.Passes & (RenderPass.Color | RenderPass.Transparent);
+        var cameraPass = _full.Passes & (RenderPass.Color | RenderPass.Transparent | RenderPass.Accumulate);
         bool visible = cameraPass != RenderPass.None && Geometry.Visible(Min, Max, scene.ViewProjection);
         bool occluded = visible && walls != null && walls.Occludes(scene, eye, Min, Max);
         if (!visible || occluded) cameraPass = RenderPass.None;
