@@ -22,9 +22,9 @@ partial class Film
     }
 
     const float CellSize = 8;
-    // Meshes coarsen beyond Close and Near. Undergrowth is detailed within Touch, sways within Lush, thins out
-    // beyond it and disappears beyond Far, inside the fog.
-    const float Touch = 3, Lush = 8, Close = 12, Near = 20, Far = 44, ShadowRange = 66;
+    // Undergrowth is detailed within Touch, sways within Lush, thins out beyond it and disappears
+    // beyond Far, inside the fog.
+    const float Touch = 3, Lush = 8, Near = 20, Far = 44, ShadowRange = 66;
     readonly List<Cell> cells = [];
 
     // Grass, sorrel, flowers and litter. Their shadows are a few texels wide.
@@ -50,8 +50,10 @@ partial class Film
         // while a grass blade collapses to a few triangles.
         var scales = b.Instances.Select(i => V(i.Model.M21, i.Model.M22, i.Model.M23).Length()).Order().ToArray();
         float typical = Max(1e-3f, scales[scales.Length / 2]);
-        var coarse = Simplify(mesh, kind, .1f / typical, Undergrowth(kind) ? 4 : 3, 10, true);
-        var coarsest = Simplify(mesh, kind, .32f / typical, Undergrowth(kind) ? 3 : 2, 5, false);
+        // Trees, rocks and ledges keep enough boxes to hold their silhouette at the far levels.
+        bool small = Undergrowth(kind);
+        var coarse = Simplify(mesh, kind, .1f / typical, small ? 4 : 3, small ? 10 : 24, true);
+        var coarsest = Simplify(mesh, kind, .32f / typical, small ? 3 : 2, small ? 5 : 12, false);
         foreach (var list in groups.Values)
         {
             lo = new Vector3(float.MaxValue); hi = -lo;
@@ -117,8 +119,9 @@ partial class Film
                 continue;
             }
             bool casts = distance < ShadowRange && InView(cell.Center, cell.Radius + lean);
-            if (seen) scene.Batches.Add(new(distance < Close ? cell.Mesh : distance < Near ? cell.Coarse : cell.Coarsest, cell.Rest) { Passes = RenderPass.Color });
+            // Trees, rocks and ledges always show their full mesh: vertex clustering shreds branch tiers.
             // Shadow maps are filtered over several centimetres, so casters use the coarsest outline.
+            if (seen) scene.Batches.Add(new(cell.Mesh, cell.Rest) { Passes = RenderPass.Color });
             if (casts) scene.Batches.Add(new(cell.Coarsest, cell.Rest) { Passes = RenderPass.Shadow });
         }
     }
@@ -141,8 +144,6 @@ partial class Film
             var v = mesh.Vertices[i];
             var q = (v.Position - lo) / size;
             int facing = sided ? (v.Normal.X > 0 ? 1 : 0) | (v.Normal.Y > 0 ? 2 : 0) | (v.Normal.Z > 0 ? 4 : 0) : 0;
-            // Projected textures keep each plane's corners apart, so no face mixes two projections.
-            if (mesh.Maps != null) facing |= Facing(v.Normal) << 3;
             var key = ((int)q.X, (int)q.Y, (int)q.Z, facing);
             if (!first.TryGetValue(key, out uint keep)) first[key] = keep = (uint)i;
             map[i] = keep;
