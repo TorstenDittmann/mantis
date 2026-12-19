@@ -1,12 +1,13 @@
 using System.Text.Json.Nodes;
 using Mantis.Core;
 using Mantis.Game;
+using Mantis.Platform;
 using Mantis.Rendering;
-using static SDL3.SDL;
+using Code = Mantis.Platform.Key;
 
 namespace MantisProject;
 
-// Temporary project for command-native-smoke.py. The live host receives SDL
+// Temporary project for command-native-smoke.py. The live host receives platform
 // events after drawing, so no test hooks or synthetic paths enter the engine.
 public sealed class ProjectGame : CommandGame
 {
@@ -19,8 +20,7 @@ public sealed class ProjectGame : CommandGame
     private readonly List<PlayerCommand> _history = [];
     private readonly Scene _scene = new();
     private int _phase;
-    private uint _device;
-    private nint _stick;
+    private VirtualGamepad? _stick;
 
     protected override void OnReset() => _history.Clear();
     protected override void OnCommand(PlayerCommand command) => _history.Add(command);
@@ -29,39 +29,35 @@ public sealed class ProjectGame : CommandGame
         ["probe"] = new JsonObject { ["samples"] = new JsonArray(_history.Select(c => (JsonNode)c.ToJson()).ToArray()) }
     };
 
-    private static void Send(Event e)
-    {
-        if (!PushEvent(ref e)) throw new InvalidOperationException(GetError());
-    }
+    private static void Send(Event e) => EventQueue.Push(e);
 
-    private static void Key(Scancode key, bool down = true) =>
-        Send(new() { Key = new() { Type = down ? EventType.KeyDown : EventType.KeyUp, Scancode = key, Down = down } });
+    private static void Key(Code key, bool down = true) => Send(down ? Event.KeyDown(key) : Event.KeyUp(key));
 
     public override Scene Draw(bool is3D, float aspect, float yaw)
     {
         string? mode = Environment.GetEnvironmentVariable("MANTIS_PROBE");
         if (mode == null) return _scene;
-        if (_phase == 0 && !GetWindowRelativeMouseMode(GetKeyboardFocus()))
+        if (_phase == 0 && Mantis.Platform.Window.Current?.RelativeMouse != true)
             throw new InvalidOperationException("Mouse capture is off.");
         switch (mode)
         {
             case "remapped": Controls(_phase++, true); break;
             case "controls": Controls(_phase++, false); break;
-            case "rebound-pad": Controller(_phase++, Scancode.J); break;
-            case "pad": Controller(_phase++, Scancode.Space); break;
+            case "rebound-pad": Controller(_phase++, Code.J); break;
+            case "pad": Controller(_phase++, Code.Space); break;
             case "replay":
                 switch (_phase++)
                 {
-                    case 0: Key(Scancode.C); break;
-                    case 1: Key(Scancode.P); break;
-                    default: if (Tick >= 12) Key(Scancode.Escape); break;
+                    case 0: Key(Code.C); break;
+                    case 1: Key(Code.P); break;
+                    default: if (Tick >= 12) Key(Code.Escape); break;
                 }
                 break;
             case "live":
                 switch (_phase++)
                 {
-                    case 0: Key(Scancode.Backspace); break;
-                    default: if (Tick >= 12) Key(Scancode.Escape); break;
+                    case 0: Key(Code.Backspace); break;
+                    default: if (Tick >= 12) Key(Code.Escape); break;
                 }
                 break;
         }
@@ -71,69 +67,61 @@ public sealed class ProjectGame : CommandGame
 
     private static void Controls(int phase, bool remapped)
     {
-        Scancode forward = remapped ? Scancode.I : Scancode.W;
-        Scancode reload = remapped ? Scancode.J : Scancode.R;
+        Code forward = remapped ? Code.I : Code.W;
+        Code reload = remapped ? Code.J : Code.R;
         switch (phase)
         {
             case 0:
-                foreach (var key in new[] { forward, Scancode.Right, Scancode.Q, Scancode.LShift, Scancode.C,
-                         Scancode.LCtrl, reload, Scancode.F, Scancode.X, Scancode.V, Scancode.Tab, Scancode.Z })
+                foreach (var key in new[] { forward, Code.Right, Code.Q, Code.LShift, Code.C,
+                         Code.LCtrl, reload, Code.F, Code.X, Code.V, Code.Tab, Code.Z })
                     Key(key);
-                Key(Scancode.Space);
-                Key(Scancode.Space, false);
-                Send(new() { Motion = new() { Type = EventType.MouseMotion, XRel = 7, YRel = -2 } });
-                Send(new() { Motion = new() { Type = EventType.MouseMotion, XRel = 3, YRel = -3 } });
-                foreach (byte button in new byte[] { ButtonLeft, ButtonRight })
-                    Send(new() { Button = new() { Type = EventType.MouseButtonDown, Button = button, Down = true } });
+                Key(Code.Space);
+                Key(Code.Space, false);
+                Send(Event.Motion(7, -2));
+                Send(Event.Motion(3, -3));
+                foreach (var button in new[] { MouseButton.Left, MouseButton.Right })
+                    Send(Event.MouseDown(button));
                 break;
             case 1:
-                Key(Scancode.LCtrl, false); // C is still held
+                Key(Code.LCtrl, false); // C is still held
                 Key(forward, false);
-                if (remapped) Key(Scancode.W); // The old position must now be inert.
+                if (remapped) Key(Code.W); // The old position must now be inert.
                 break;
             case 2:
-                Send(new() { Type = (uint)EventType.WindowFocusLost });
-                Key(Scancode.W);
+                Send(Event.Of(EventKind.FocusLost));
+                Key(Code.W);
                 break;
-            case 3: Send(new() { Type = (uint)EventType.WindowFocusGained }); break;
-            case 4: Key(Scancode.Escape); break;
+            case 3: Send(Event.Of(EventKind.FocusGained)); break;
+            case 4: Key(Code.Escape); break;
         }
     }
 
-    private void Controller(int phase, Scancode keyboardAlias)
+    private void Controller(int phase, Code keyboardAlias)
     {
         switch (phase)
         {
             case 0:
-                VirtualJoystickDesc desc = default;
-                InitInterface(ref desc);
-                desc.Type = JoystickType.Gamepad;
-                desc.NAxes = (ushort)GamepadAxis.Count;
-                desc.NButtons = (ushort)GamepadButton.Count;
-                _device = AttachVirtualJoystick(desc);
-                _stick = OpenJoystick(_device);
-                if (_stick == 0) throw new InvalidOperationException(GetError());
-                SetJoystickVirtualAxis(_stick, (int)GamepadAxis.LeftX, 1000);
+                _stick = Gamepads.AttachVirtual();
+                _stick.SetAxis(PadAxis.LeftX, 1000);
                 break;
             case 1:
-                if (GetGamepadFromID(_device) == 0) throw new InvalidOperationException("Controller not opened");
-                SetJoystickVirtualAxis(_stick, (int)GamepadAxis.LeftX, 16384);
-                SetJoystickVirtualAxis(_stick, (int)GamepadAxis.LeftY, -32768);
-                SetJoystickVirtualAxis(_stick, (int)GamepadAxis.RightX, 32767);
-                SetJoystickVirtualAxis(_stick, (int)GamepadAxis.RightY, -16384);
-                SetJoystickVirtualAxis(_stick, (int)GamepadAxis.LeftTrigger, 32767);
-                SetJoystickVirtualAxis(_stick, (int)GamepadAxis.RightTrigger, 32767);
-                foreach (var b in new[] { GamepadButton.South, GamepadButton.Start, GamepadButton.Back,
-                             GamepadButton.RightShoulder, GamepadButton.LeftStick })
-                    SetJoystickVirtualButton(_stick, (int)b, true);
+                if (!Gamepads.IsOpen(_stick!.Id)) throw new InvalidOperationException("Controller not opened");
+                _stick.SetAxis(PadAxis.LeftX, 16384);
+                _stick.SetAxis(PadAxis.LeftY, -32768);
+                _stick.SetAxis(PadAxis.RightX, 32767);
+                _stick.SetAxis(PadAxis.RightY, -16384);
+                _stick.SetAxis(PadAxis.LeftTrigger, 32767);
+                _stick.SetAxis(PadAxis.RightTrigger, 32767);
+                foreach (var b in new[] { PadButton.South, PadButton.Start, PadButton.Back,
+                             PadButton.RightShoulder, PadButton.LeftStick })
+                    _stick.SetButton(b, true);
                 break;
             case 2: Key(keyboardAlias); break;
             case 3:
-                CloseJoystick(_stick);
-                DetachVirtualJoystick(_device);
+                _stick!.Detach();
                 break;
             case 4: Key(keyboardAlias, false); break;
-            case 5: Key(Scancode.Escape); break;
+            case 5: Key(Code.Escape); break;
         }
     }
 }

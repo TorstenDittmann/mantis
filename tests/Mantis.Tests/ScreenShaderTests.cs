@@ -9,11 +9,11 @@ namespace Mantis.Tests;
 
 public sealed class ScreenShaderTests
 {
-    // A minimal valid header. These tests never create a device.
-    private static readonly byte[] Spirv = [0x03, 0x02, 0x23, 0x07, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0];
+    // A minimal valid fragment module. These tests never create a device.
+    private const string Wgsl = "@fragment fn main() -> @location(0) vec4f { return vec4f(1.0); }";
 
     private static ScreenShader Shader(params string[] names) => new("crt", names,
-        names.Select((_, i) => new Vector4(i + 1, 0, 0, 0)).ToArray(), Spirv, "fragment main0",
+        names.Select((_, i) => new Vector4(i + 1, 0, 0, 0)).ToArray(), Wgsl,
         "void screen(inout vec3 color, ScreenInput i) {}");
 
     [Fact]
@@ -31,8 +31,8 @@ public sealed class ScreenShaderTests
         Assert.Throws<KeyNotFoundException>(() => effect.With("Brightness", 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => effect.With("grade", float.NaN));
         Assert.Throws<ArgumentException>(() => new ScreenShader("x", Enumerable.Range(0, 9).Select(i => $"p{i}").ToArray(),
-            new Vector4[9], Spirv, "m", "g"));
-        Assert.Throws<ArgumentException>(() => new ScreenShader("x", ["a"], [Vector4.Zero], [1, 2, 3, 4], "m", "g"));
+            new Vector4[9], Wgsl, "g"));
+        Assert.Throws<ArgumentException>(() => new ScreenShader("x", ["a"], [Vector4.Zero], "fn other() {}", "g"));
     }
 
     [Fact]
@@ -42,20 +42,20 @@ public sealed class ScreenShaderTests
         using var file = new MemoryStream();
         shader.Save(file);
         var bytes = file.ToArray();
-        Assert.Contains("mantis.screen/1", Encoding.UTF8.GetString(bytes));
+        Assert.Contains("mantis.screen/2", Encoding.UTF8.GetString(bytes));
         using var manifest = new MemoryStream("""{"screens":{"crt":"Prepared/a.screen","cctv":"Prepared/a.screen"}}"""u8.ToArray());
         var assets = Assets.Load(manifest, _ => new MemoryStream(bytes));
         var loaded = assets.Screen("crt");
         Assert.Same(loaded, assets.Screen("cctv"));
         Assert.Equal(shader.Parameters, loaded.Parameters);
         Assert.Equal(new Vector4(2, 0, 0, 0), loaded.Default("grain"));
-        Assert.Equal(shader.Spirv.ToArray(), loaded.Spirv.ToArray());
+        Assert.Equal(shader.Wgsl, loaded.Wgsl);
         Assert.Equal(shader.Glsl, loaded.Glsl);
         Assert.Equal(["grade", "grain"], assets.Metadata.Single(a => a.Id == "crt").Parameters);
 
         // A surface file is not a screen file.
         using var surface = new MemoryStream();
-        new SurfaceShader("copper", [], [], Spirv, "m", "g").Save(surface);
+        new SurfaceShader("copper", [], [], Wgsl, "g").Save(surface);
         using var wrong = new MemoryStream("""{"screens":{"crt":"Prepared/b.screen"}}"""u8.ToArray());
         var error = Assert.Throws<InvalidDataException>(() => Assets.Load(wrong, _ => new MemoryStream(surface.ToArray())));
         Assert.Contains("Asset 'crt'", error.Message);

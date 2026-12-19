@@ -7,7 +7,7 @@ using Mantis.Web;
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("browser")]
 #else
 using System.Text.Json;
-using Mantis.Sdl;
+using Mantis.Native;
 #endif
 
 namespace Mantis.Probe;
@@ -134,13 +134,17 @@ internal static partial class Program
 
     [JSExport]
     public static void Render(string frame) => Renderer.Render(Frame(frame));
+
+    /// <summary>The encoding the host chose for prepared images, as the desktop probe prints it.</summary>
+    [JSExport]
+    public static string Encoding() => Renderer.Host.PreparedEncoding ?? "";
 #else
     public static void Main(string[] args)
     {
         foreach (string file in Directory.EnumerateFiles(args[0]))
             if (file.EndsWith(".glb", StringComparison.Ordinal) || file.EndsWith(".mtex", StringComparison.Ordinal))
                 Files[Path.GetFileName(file)] = File.ReadAllBytes(file);
-        using var host = new SdlHost(Width, Height, true, "Textures", "review");
+        using var host = new NativeHost(Width, Height, true, "Textures", "review");
         for (int i = 1; i < args.Length; i++)
         {
             host.Draw(Frame(args[i]), $"{i - 1}.png");

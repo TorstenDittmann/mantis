@@ -1,4 +1,4 @@
-"""Collect fixed SDL frames, record a human decision and compare without a GPU."""
+"""Collect fixed native frames, record a human decision and compare without a GPU."""
 import argparse
 from datetime import datetime, timezone
 import hashlib
@@ -128,8 +128,8 @@ def inspect(record, png):
     require(text(receipt['path']) and receipt['measurements'] is None and valid_int(receipt['targetCount']),
             'Expected a desktop capture sidecar')
     check_frame(receipt, record['exposureStops'])
-    match = re.fullmatch(r'SDL \d+\.\d+\.\d+ / (vulkan|metal) / (.+)', receipt['driver'], re.I)
-    require(match and text(match[2]), 'Expected an SDL Vulkan or Metal driver and adapter')
+    match = re.fullmatch(r'(?:SDL|WebGPU wgpu-native) \d+(?:\.\d+){2,3} / (vulkan|metal|d3d12) / (.+)', receipt['driver'], re.I)
+    require(match and text(match[2]), 'Expected a native Vulkan, Metal or D3D12 driver and adapter')
     require(all(text(record[k]) for k in ('os', 'driverVersion', 'revision')) and
             type(record['physicalConfirmed']) is bool, 'Missing device or revision metadata')
     device = {k: record[k] for k in ('os', 'driverVersion')}

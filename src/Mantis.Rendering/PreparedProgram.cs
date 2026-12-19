@@ -9,14 +9,13 @@ internal static class PreparedProgram
     private const int MaxFileBytes = 4 * 1024 * 1024;
 
     internal static void Validate(string kind, int limit, string name, IReadOnlyList<string> parameters,
-        IReadOnlyList<Vector4> defaults, byte[] spirv, string msl, string glsl)
+        IReadOnlyList<Vector4> defaults, string wgsl, string glsl)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(parameters);
         ArgumentNullException.ThrowIfNull(defaults);
-        ArgumentNullException.ThrowIfNull(spirv);
-        ArgumentException.ThrowIfNullOrWhiteSpace(msl);
         ArgumentException.ThrowIfNullOrWhiteSpace(glsl);
+        CheckWgsl(wgsl, nameof(wgsl));
         if (parameters.Count > limit || defaults.Count != parameters.Count)
             throw new ArgumentException($"Expected at most {limit} parameters, each with one default.");
         for (int i = 0; i < parameters.Count; i++)
@@ -28,9 +27,14 @@ internal static class PreparedProgram
                     throw new ArgumentException($"Duplicate {kind} parameter '{parameters[i]}'.", nameof(parameters));
             Finite(defaults[i], nameof(defaults), kind);
         }
-        // SPIR-V starts with the magic number and holds 32-bit words.
-        if (spirv.Length < 20 || spirv.Length % 4 != 0 || BitConverter.ToUInt32(spirv) != 0x07230203)
-            throw new ArgumentException("Expected a SPIR-V module.", nameof(spirv));
+    }
+
+    // A WebGPU fragment module converted from the engine template, with its entry point named main.
+    internal static void CheckWgsl(string? wgsl, string argument)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(wgsl, argument);
+        if (!wgsl.Contains("@fragment", StringComparison.Ordinal) || !wgsl.Contains("fn main(", StringComparison.Ordinal))
+            throw new ArgumentException("Expected a WGSL fragment module with entry point main.", argument);
     }
 
     internal static void Finite(Vector4 value, string argument, string kind)
@@ -40,7 +44,7 @@ internal static class PreparedProgram
     }
 
     internal static void Save(Stream output, string format, string name, string[] names, Vector4[] defaults,
-        byte[] spirv, string msl, string glsl)
+        string wgsl, string glsl)
     {
         using var json = new Utf8JsonWriter(output, new JsonWriterOptions { Indented = true });
         json.WriteStartObject();
@@ -59,14 +63,13 @@ internal static class PreparedProgram
         }
         json.WriteEndArray();
         json.WriteString("glsl", glsl);
-        json.WriteString("msl", msl);
-        json.WriteBase64String("spirv", spirv);
+        json.WriteString("wgsl", wgsl);
         json.WriteEndObject();
         json.Flush();
         output.WriteByte((byte)'\n');
     }
 
-    internal static (string Name, List<string> Names, List<Vector4> Defaults, byte[] Spirv, string Msl, string Glsl)
+    internal static (string Name, List<string> Names, List<Vector4> Defaults, string Wgsl, string Glsl)
         Read(Stream input, string format, string kind)
     {
         using var buffer = new MemoryStream();
@@ -82,7 +85,7 @@ internal static class PreparedProgram
             using var doc = JsonDocument.Parse(buffer.ToArray(), new JsonDocumentOptions { AllowDuplicateProperties = false });
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object || Text(root, "format") != format)
-                throw new InvalidDataException($"Expected a {format} file.");
+                throw new InvalidDataException($"Expected a {format} file. Run mantis prepare again.");
             var names = new List<string>();
             var defaults = new List<Vector4>();
             foreach (var parameter in root.GetProperty("parameters").EnumerateArray())
@@ -92,8 +95,7 @@ internal static class PreparedProgram
                 if (values.GetArrayLength() != 4) throw new InvalidDataException("Expected four default values.");
                 defaults.Add(new Vector4(values[0].GetSingle(), values[1].GetSingle(), values[2].GetSingle(), values[3].GetSingle()));
             }
-            return (Text(root, "name"), names, defaults, root.GetProperty("spirv").GetBytesFromBase64(),
-                Text(root, "msl"), Text(root, "glsl"));
+            return (Text(root, "name"), names, defaults, Text(root, "wgsl"), Text(root, "glsl"));
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or FormatException or InvalidOperationException)
         {

@@ -69,7 +69,7 @@ python3 tests/command-native-smoke.py
 
 The native check reads back both views, checks the key and gate regions and verifies a repeat capture and its receipt. It also plays the room using keyboard events in a private virtual display and measures the bytes uploaded during a wall breach.
 
-To check browser review, install Playwright in a Python environment. Provide a Chrome or Chromium executable via `CHROMIUM_PATH` or use `python3 -m playwright install chromium`. On a Linux system with several graphics adapters, explicitly choose Lavapipe as shown in [the graphics guide](../src/Mantis.Sdl/README.md).
+To check browser review, install Playwright in a Python environment. Provide a Chrome or Chromium executable via `CHROMIUM_PATH` or use `python3 -m playwright install chromium`. On a Linux system with several graphics adapters, explicitly choose Lavapipe as shown in [the graphics guide](../src/Mantis.Native/README.md). The browser tests start Chromium with software WebGPU (SwiftShader) and a Vulkan compositor through [web_page.py](../tests/web_page.py). Headless Chromium loses the WebGPU device on a configured canvas without that compositor. Software rendering presents slowly, so tests that need many frames or exact pixels open pages with `capture=1`: the page draws offscreen and `await window.mantisRenderer.png()` returns the last frame.
 
 ```sh
 python3 -m pip install playwright Pillow
@@ -81,7 +81,6 @@ python3 tests/crossing-smoke.py artifacts/crossing
 dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll export web --project samples/Outpost --out artifacts/outpost
 python3 tools/stage-web.py artifacts/outpost artifacts/outpost-site
 python3 tests/command-web-smoke.py artifacts/outpost-site
-node tests/gpu-timer.mjs  # Node 24
 python3 tests/playability-smoke.py  # Linux with Xvfb, xauth and xrdb
 python3 tests/profile-smoke.py
 python3 tests/geometry-smoke.py
@@ -118,11 +117,11 @@ The [material probe](materials.md#verify-the-shader) checks two light directions
 
 The [frame graph fixture](../tests/framegraph-fixture.cs) compares pixels, draw and triangle counts, depth, blending, tint and attachment lifetimes across resizes and feature changes on both hosts. The [Glasshouse test](../tests/glasshouse-smoke.py) checks a 960-tick CPU replay, pinned frames, the untinted viewfinder and WebGL playback. Pass `--url https://…/` in place of a directory to verify a published build.
 
-The Pelagic test verifies a 1,440-tick loop and compares three poses rendered in software Vulkan and WebGL. It checks a rewind and a cold capture to detect stale vertices. Use the [animation guide](animation.md) to reproduce individual poses.
+The Pelagic test verifies a 1,440-tick loop and compares three poses rendered in software Vulkan and in the browser. It checks a rewind and a cold capture to detect stale vertices. Use the [animation guide](animation.md) to reproduce individual poses.
 
-The first script runs the real MCP process. It creates a pair of traces, checks a pinned report with no web build, takes native captures and exports the playable room. A temporary loopback server serves the agent artifacts from a subpath. Chromium uses software WebGL to inspect tick 165, change camera, take over, reach the exit, play the standalone build and restart. The generated report lives in `artifacts/agent/reviews/locked-gate`. The smoke test updates the stable index and keeps prior pinned pages. A missing renderer or browser fails the check.
+The first script runs the real MCP process. It creates a pair of traces, checks a pinned report with no web build, takes native captures and exports the playable room. A temporary loopback server serves the agent artifacts from a subpath. Chromium uses software WebGPU to inspect tick 165, change camera, take over, reach the exit, play the standalone build and restart. The generated report lives in `artifacts/agent/reviews/locked-gate`. The smoke test updates the stable index and keeps prior pinned pages. A missing renderer or browser fails the check.
 
-The second script launches an MCP server bound to a generated game, exports it, checks both WebGL cameras, tests sound and takes over a verified replay in Chromium with the browser offline after loading. It corrupts a previous idle tick to confirm the browser rejects incorrect replay data.
+The second script launches an MCP server bound to a generated game, exports it, checks both browser cameras, tests sound and takes over a verified replay in Chromium with the browser offline after loading. It corrupts a previous idle tick to confirm the browser rejects incorrect replay data.
 
 The Outpost checks compare command traces, test takeover and exercise keyboard, mouse and virtual or simulated controller input. The profile and geometry tests use both native and web hosts. They test backup recovery after a corrupt save and buffer retirement after geometry changes.
 
@@ -178,6 +177,6 @@ The hardware targets remain provisional. For native 1080p, check p95 at 8.33 ms 
 
 ## Cinematic regression checks
 
-The Crossing has three independent checks. `tests/examples-smoke.py` verifies the jump, landing, debris motion and final arrival in a headless trace. `tests/sequence-smoke.py` records through MCP and compares PNGs immediately before and after the flash. `tests/crossing-smoke.py` checks a pinned frame and autoplay, a canvas that fills the viewport, hidden controls, WebGL errors and WebAssembly response types. It accepts either a static export directory or its public URL.
+The Crossing has three independent checks. `tests/examples-smoke.py` verifies the jump, landing, debris motion and final arrival in a headless trace. `tests/sequence-smoke.py` records through MCP and compares PNGs immediately before and after the flash. `tests/crossing-smoke.py` checks a pinned frame and autoplay, a canvas that fills the viewport, hidden controls, WebGPU errors and WebAssembly response types. It accepts either a static export directory or its public URL.
 
 For timing, run `mantis benchmark --project samples/Crossing --headless` separately from `mantis benchmark --project samples/Crossing --frames 120`. The first measures 51 replays after warmup and excludes asset preflight, graphics and serialization. The second submits actual graphics work and waits on the offscreen device. Report the driver, viewport and sampling settings alongside the result.

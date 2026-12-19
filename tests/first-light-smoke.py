@@ -1,13 +1,13 @@
-"""Check the First Light replay on the CPU and the same tick in its WebGL export."""
+"""Check the First Light replay on the CPU and the same tick in its web export."""
 import argparse
 import io
 import json
-import os
 from pathlib import Path
 import subprocess
 
 from PIL import Image, ImageChops, ImageStat
 from playwright.sync_api import sync_playwright
+from web_page import frame, frame_after, launch
 
 from cinematic_smoke import site
 
@@ -44,35 +44,36 @@ def main():
 
     errors = []
     with site(args.folder, None) as url, sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),
-                                    args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
+        browser = launch(p)
         page = browser.new_page(viewport={'width': 640, 'height': 360}, device_scale_factor=1)
         page.set_default_timeout(300000)
         page.on('pageerror', lambda e: errors.append(str(e)))
-        page.goto(f'{url}?quality=review&profile=1&tick={TICK}')
+        page.on('console', lambda m: m.type == 'error' and m.text.startswith('WebGPU:') and errors.append(m.text))
+        # capture=1 keeps the frame readable, as headless browsers cannot read a WebGPU canvas.
+        page.goto(f'{url}?quality=review&profile=1&capture=1&tick={TICK}')
         page.wait_for_selector('body[data-ready], #notice.error')
         assert not page.locator('#notice.error').count(), page.locator('#notice').inner_text()
         snapshot, profile = page.evaluate("""async () => {
             const runtime = getDotnetRuntime(0)
             const { Mantis } = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName)
-            const gl = document.querySelector('canvas').getContext('webgl2')
-            if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error('WebGL draw failed')
             return [JSON.parse(Mantis.Web.Program.Snapshot()), window.mantisProfile]
         }""")
         assert profile['stages'] == STAGES and profile['tick'] == TICK, profile
         assert snapshot == frames[TICK], (snapshot, frames[TICK])
-        image = Image.open(io.BytesIO(page.screenshot())).convert('RGB')
+        image = frame(page)
+        assert image.size == (640, 360), image.size
         # Viewers may drag to orbit a film's camera. The pinned frame redraws for each gesture,
         # the tick stays put, and a double-click returns to the film's camera.
         box = page.locator('canvas').bounding_box()
         x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
-        page.mouse.move(x, y)
-        page.mouse.down()
-        page.mouse.move(x + 120, y + 20, steps=6)
-        page.mouse.up()
-        turned = Image.open(io.BytesIO(page.screenshot())).convert('RGB')
-        page.mouse.dblclick(x, y)
-        back = Image.open(io.BytesIO(page.screenshot())).convert('RGB')
+
+        def drag():
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x + 120, y + 20, steps=6)
+            page.mouse.up()
+        turned = Image.open(io.BytesIO(frame_after(page, drag))).convert('RGB')
+        back = Image.open(io.BytesIO(frame_after(page, lambda: page.mouse.dblclick(x, y)))).convert('RGB')
         assert page.evaluate("document.body.dataset.tick") == str(TICK)
         browser.close()
     def change(a, b):
@@ -85,7 +86,7 @@ def main():
     assert image.getcolors(4096) is None, 'Expected a detailed forest frame'
     sky = image.crop((260, 40, 380, 120)).resize((1, 1), Image.Resampling.BOX).getpixel((0, 0))
     assert sky[2] > sky[0] and sum(sky) > 150, f'Expected a pale blue dawn sky, got {sky}'
-    print(f'Passed First Light CPU replay and WebGL tick {TICK} with {len(surfaces)} surface functions.')
+    print(f'Passed First Light CPU replay and browser tick {TICK} with {len(surfaces)} surface functions.')
 
 
 if __name__ == '__main__':

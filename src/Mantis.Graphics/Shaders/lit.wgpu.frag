@@ -1,0 +1,1117 @@
+#version 450
+#ifdef WEB
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+#define VARY(n)
+#define SAMPLER(n)
+#else
+#define VARY(n) layout(location=n)
+#define SAMPLER(n) layout(set=2, binding=n)
+#endif
+
+#ifdef MAPPED
+layout(set=2, binding=0) uniform texture2D baseMapTexture; layout(set=2, binding=1) uniform sampler baseMapSampler;
+#define baseMap sampler2D(baseMapTexture, baseMapSampler)
+VARY(0) in vec4 albedo;
+VARY(1) in vec4 coord;
+VARY(11) flat in vec4 baseFactor;
+VARY(14) flat in vec4 mapRegion;
+
+// X selects present maps. Y selects UV1 independently for each map.
+const int BASE = 1, NORMAL = 2, METAL_ROUGH = 4, OCCLUSION = 8, EMISSIVE = 16;
+bool hasMap(int bit) { return (int(mapRegion.x) & bit) != 0; }
+vec2 mapUV(int bit) { return (int(mapRegion.y) & bit) != 0 ? coord.zw : coord.xy; }
+
+// Both passes use the same coverage. The shader handles winding because a
+// single draw can contain instances with either sign of the model determinant.
+bool backFace() { return gl_FrontFacing == ((int(mapRegion.w) & 8) != 0); }
+vec4 mappedBase() {
+    vec4 base = baseFactor * albedo;
+    if (hasMap(BASE)) base *= texture(baseMap, mapUV(BASE));
+    int flags = int(mapRegion.w), mode = flags & 3;
+    if ((flags & 4) == 0 && backFace()) discard;
+    if (mode == 1 && base.a < mapRegion.z) discard;
+    if (mode != 2) base.a = 1.;
+    return base;
+}
+#else
+layout(set=2, binding=0) uniform texture2D atlasTexture; layout(set=2, binding=1) uniform sampler atlasSampler;
+#define atlas sampler2D(atlasTexture, atlasSampler)
+#endif
+
+#ifdef SHADOW
+void main() { mappedBase(); }
+#else
+layout(set=2, binding=2) uniform texture2D shadowMapTexture; layout(set=2, binding=3) uniform sampler shadowMapSampler;
+#define shadowMap sampler2D(shadowMapTexture, shadowMapSampler)
+layout(set=2, binding=4) uniform texture2D localShadowMapTexture; layout(set=2, binding=5) uniform sampler localShadowMapSampler;
+#define localShadowMap sampler2D(localShadowMapTexture, localShadowMapSampler)
+layout(set=2, binding=6) uniform texture2D environmentMapTexture; layout(set=2, binding=7) uniform sampler environmentMapSampler;
+#define environmentMap sampler2D(environmentMapTexture, environmentMapSampler)
+// RGBA32F light records, cluster ranges and light indices. See LocalLightBuffer.
+layout(set=2, binding=8) uniform texture2D localLightDataTexture; layout(set=2, binding=9) uniform sampler localLightDataSampler;
+#define localLightData sampler2D(localLightDataTexture, localLightDataSampler)
+#ifdef MAPPED
+layout(set=2, binding=10) uniform texture2D normalMapTexture; layout(set=2, binding=11) uniform sampler normalMapSampler;
+#define normalMap sampler2D(normalMapTexture, normalMapSampler)
+layout(set=2, binding=12) uniform texture2D metalRoughMapTexture; layout(set=2, binding=13) uniform sampler metalRoughMapSampler;
+#define metalRoughMap sampler2D(metalRoughMapTexture, metalRoughMapSampler)
+layout(set=2, binding=14) uniform texture2D occlusionMapTexture; layout(set=2, binding=15) uniform sampler occlusionMapSampler;
+#define occlusionMap sampler2D(occlusionMapTexture, occlusionMapSampler)
+layout(set=2, binding=16) uniform texture2D emissiveMapTexture; layout(set=2, binding=17) uniform sampler emissiveMapSampler;
+#define emissiveMap sampler2D(emissiveMapTexture, emissiveMapSampler)
+// Camera depth of shadow casters for contact shadows. Follows the material maps.
+layout(set=2, binding=18) uniform texture2D sceneDepthTexture; layout(set=2, binding=19) uniform sampler sceneDepthSampler;
+#define sceneDepth sampler2D(sceneDepthTexture, sceneDepthSampler)
+// Resolved copy of the opaque world for transmissive materials. A stand-in when absent.
+layout(set=2, binding=20) uniform texture2D refractionColorTexture; layout(set=2, binding=21) uniform sampler refractionColorSampler;
+#define refractionColor sampler2D(refractionColorTexture, refractionColorSampler)
+// Blurred ambient occlusion, then the previous frame's world color and camera depth for
+// screen-space reflections. Stand-ins when absent. ReflectionBuffer flags say what to read.
+layout(set=2, binding=22) uniform texture2D ambientOcclusionTexture; layout(set=2, binding=23) uniform sampler ambientOcclusionSampler;
+#define ambientOcclusion sampler2D(ambientOcclusionTexture, ambientOcclusionSampler)
+layout(set=2, binding=24) uniform texture2D reflectionHistoryTexture; layout(set=2, binding=25) uniform sampler reflectionHistorySampler;
+#define reflectionHistory sampler2D(reflectionHistoryTexture, reflectionHistorySampler)
+layout(set=2, binding=26) uniform texture2D previousDepthTexture; layout(set=2, binding=27) uniform sampler previousDepthSampler;
+#define previousDepth sampler2D(previousDepthTexture, previousDepthSampler)
+#else
+layout(set=2, binding=10) uniform texture2D sceneDepthTexture; layout(set=2, binding=11) uniform sampler sceneDepthSampler;
+#define sceneDepth sampler2D(sceneDepthTexture, sceneDepthSampler)
+layout(set=2, binding=12) uniform texture2D ambientOcclusionTexture; layout(set=2, binding=13) uniform sampler ambientOcclusionSampler;
+#define ambientOcclusion sampler2D(ambientOcclusionTexture, ambientOcclusionSampler)
+layout(set=2, binding=14) uniform texture2D reflectionHistoryTexture; layout(set=2, binding=15) uniform sampler reflectionHistorySampler;
+#define reflectionHistory sampler2D(reflectionHistoryTexture, reflectionHistorySampler)
+layout(set=2, binding=16) uniform texture2D previousDepthTexture; layout(set=2, binding=17) uniform sampler previousDepthSampler;
+#define previousDepth sampler2D(previousDepthTexture, previousDepthSampler)
+#endif
+// [0] light count and environment, [1] cluster grid and range start, [2] slice scale and index start.
+#ifdef WEB
+uniform vec4 localLights[3];
+uniform mat4 localMatrices[24];
+uniform mat4 cascadeMatrices[4];
+uniform mat4 cameraInverse;
+uniform mat4 cameraViewProjection;
+uniform vec4 cascadeSplits;
+uniform vec4 cascadeTexels;
+uniform vec4 cascadeDepths;
+uniform vec4 cascadeView;
+uniform vec4 cascadeSettings;
+uniform vec4 cloudLayer;
+uniform vec4 cloudMotion;
+uniform vec4 weatherData[20];
+uniform mat4 reflectionMatrices[4];
+uniform vec4 reflectionData[12];
+#else
+// Matches LocalLightBuffer, CascadeBuffer, the clouds of AtmosphereBuffer and WeatherBuffer. Cascade
+// fields are zero without SunShadows, cloud fields without Atmosphere.Clouds and weather without Weather.
+layout(set=3, binding=0, std140) uniform LocalLighting {
+    vec4 localLights[3];
+    mat4 localMatrices[24];
+    mat4 cascadeMatrices[4];
+    mat4 cameraInverse;
+    mat4 cameraViewProjection;
+    vec4 cascadeSplits;
+    vec4 cascadeTexels;
+    vec4 cascadeDepths;
+    vec4 cascadeView;
+    vec4 cascadeSettings;
+    vec4 cloudLayer;
+    vec4 cloudMotion;
+    vec4 weatherData[20];
+    // Matches ReflectionBuffer: this frame's camera and inverse, the previous frame's camera and
+    // inverse, then reflection settings, history, probe header, pass flags and two vectors per probe.
+    mat4 reflectionMatrices[4];
+    vec4 reflectionData[12];
+};
+#endif
+#ifndef MAPPED
+VARY(0) in vec4 albedo;
+VARY(1) in vec2 coord;
+#endif
+VARY(2) in vec3 world;
+VARY(3) in vec3 surfaceNormal;
+VARY(4) in vec3 shadowCoord;
+VARY(5) flat in vec4 camera;
+VARY(6) flat in vec4 sun;
+VARY(7) flat in vec4 pointSource;
+VARY(8) flat in vec4 fog;
+// Selector and linear output flag, then the index of refraction and thickness for mapped programs,
+// or the draw index and debug view of a debug capture for others.
+VARY(9) flat in vec4 surfaceMode;
+// Clip x, y and w, then the soft distance of a transparent draw.
+VARY(10) in vec4 screenPosition;
+#ifndef MAPPED
+VARY(11) flat in vec4 baseFactor;
+#endif
+VARY(12) flat in vec4 emissionNormal;
+VARY(13) flat in vec4 metalRoughOcclusion;
+#ifndef MAPPED
+VARY(14) flat in vec4 mapRegion;
+#endif
+layout(location=0) out vec4 pixel;
+
+#ifdef CUSTOM
+// A prepared surface function follows this template. Parameters come from the
+// material instance. The flash varying carries the raw instance color instead.
+#ifdef WEB
+uniform vec4 surfaceParameters[4];
+#else
+layout(set=3, binding=1, std140) uniform SurfaceParameters { vec4 surfaceParameters[4]; };
+#endif
+struct SurfaceInput {
+    vec3 position;
+    vec3 normal;
+    vec3 view;
+    vec2 uv;
+    vec2 uv1;
+    vec4 color;
+    vec4 instance;
+    float time;
+};
+struct Surface {
+    vec3 baseColor;
+    float alpha;
+    vec3 normal;
+    float metallic;
+    float roughness;
+    float occlusion;
+    vec3 emissive;
+};
+void surface(inout Surface s, SurfaceInput i);
+#endif
+
+float hash21(vec2 p) {
+    vec3 a = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973));
+    a += dot(a, a.yzx + 33.33);
+    return fract((a.x + a.y) * a.z);
+}
+float noise2(vec2 p) {
+    vec2 q = floor(p), f = fract(p);
+    f = f*f*(3.-2.*f);
+    return mix(mix(hash21(q),hash21(q+vec2(1,0)),f.x),
+               mix(hash21(q+vec2(0,1)),hash21(q+vec2(1,1)),f.x),f.y);
+}
+
+float visibility(vec3 p) {
+    vec2 edge = min(p.xy, 1.-p.xy);
+    float fade = smoothstep(.0,.065,min(edge.x,edge.y));
+    if (fade == 0. || p.z < 0. || p.z > 1.) return 1.;
+    vec2 d = .78 / vec2(textureSize(shadowMap,0));
+    // Four rotated depth tests and a central tap. The vertex offset follows the normal.
+    float z = p.z - .00024;
+    float v = step(z, texture(shadowMap,p.xy).r);
+    vec2 a = d*vec2(.53,1.23), b = d*vec2(1.23,-.53);
+    v += step(z,texture(shadowMap,p.xy+a).r) + step(z,texture(shadowMap,p.xy-a).r);
+    v += step(z,texture(shadowMap,p.xy+b).r) + step(z,texture(shadowMap,p.xy-b).r);
+    return mix(1.,v*.2,fade);
+}
+
+// Cascaded sun shadows. The atlas holds one square tile per cascade from left to right.
+// Twelve fixed Poisson taps keep the pattern locked to shadow texels, so a texel-snapped
+// map produces the same penumbra while the camera moves.
+const vec2 poisson[12] = vec2[12](
+    vec2(-.326,-.406), vec2(-.840,-.074), vec2(-.696,.457), vec2(-.203,.621),
+    vec2(.962,-.195), vec2(.473,-.480), vec2(.519,.767), vec2(.185,-.893),
+    vec2(.507,.064), vec2(.896,.412), vec2(-.322,-.933), vec2(-.792,-.598));
+
+// The receiver's world-space screen derivatives give its depth slope in each map. Each tap
+// compares against the receiver plane at its own offset, so wide filters on tilted or grazing
+// surfaces do not self-shadow, and no large bias detaches shadows from thin casters.
+float cascadeVisibility(int i, vec3 p, vec3 n, vec3 dpdx, vec3 dpdy) {
+    float texel = cascadeTexels[i];
+    float count = cascadeView.w;
+    float size = float(textureSize(shadowMap, 0).y);
+    float radius = max(cascadeSettings.y / (texel * size), 1.5 / size);
+    mat4 m = cascadeMatrices[i];
+    vec4 c = m * vec4(p + n * (1.4 * texel), 1.);
+    vec3 ex = (m * vec4(dpdx, 0.)).xyz, ey = (m * vec4(dpdy, 0.)).xyz;
+    vec2 ux = .5 * ex.xy, uy = .5 * ey.xy;
+    vec2 uv = c.xy * .5 + .5;
+#ifndef WEB
+    uv.y = 1. - uv.y;
+    ux.y = -ux.y;
+    uy.y = -uy.y;
+#endif
+    float det = ux.x * uy.y - ux.y * uy.x;
+    vec2 slope = abs(det) > 1e-14 ? vec2(ex.z * uy.y - ey.z * ux.y, ey.z * ux.x - ex.z * uy.x) / det : vec2(0.);
+    // Limit the plane to four filter radii of depth in world units at grazing angles.
+    float limit = 4. * radius * texel * size / cascadeDepths[i];
+    float z = c.z - .6 * texel / cascadeDepths[i] - min(length(slope) / size, limit);
+    vec2 lo = vec2(.5 / size), hi = vec2(1.) - lo;
+    float v = 0.;
+    for (int k = 0; k < 12; k++) {
+        vec2 offset = poisson[k] * radius;
+        vec2 q = clamp(uv + offset, lo, hi);
+        float plane = z + clamp(dot(slope, offset), -limit, limit);
+        v += step(plane, textureLod(shadowMap, vec2((float(i) + q.x) / count, q.y), 0.).r);
+    }
+    return v / 12.;
+}
+
+float cascadedVisibility(vec3 p, vec3 n, vec3 dpdx, vec3 dpdy) {
+    float depth = dot(p - camera.xyz, cascadeView.xyz);
+    int count = int(cascadeView.w);
+    float previous = cascadeSettings.w;
+    for (int i = 0; i < 4; i++) {
+        if (i >= count) break;
+        float split = cascadeSplits[i];
+        if (depth <= split) {
+            float v = cascadeVisibility(i, p, n, dpdx, dpdy);
+            float band = (split - previous) * cascadeSettings.x;
+            float f = band > 0. ? smoothstep(split - band, split, depth) : 0.;
+            if (f > 0.) v = mix(v, i + 1 < count ? cascadeVisibility(i + 1, p, n, dpdx, dpdy) : 1., f);
+            return v;
+        }
+        previous = split;
+    }
+    return 1.;
+}
+
+// March toward the sun through the camera depth of shadow casters. This restores the
+// occlusion that depth and normal biases remove where objects touch other surfaces.
+float contactShadow(vec3 p, vec3 n, vec3 l) {
+    float reach = cascadeSettings.z;
+    if (reach <= 0. || dot(n, l) <= 0.) return 1.;
+    vec3 start = p + n * (.02 * reach);
+    for (int k = 1; k <= 8; k++) {
+        vec3 q = start + l * (reach * float(k) / 8.);
+        vec4 clip = cameraViewProjection * vec4(q, 1.);
+        if (clip.w <= 0.) break;
+        vec3 ndc = clip.xyz / clip.w;
+        if (any(greaterThan(abs(ndc.xy), vec2(1.))) || ndc.z < 0. || ndc.z > 1.) break;
+        vec2 uv = ndc.xy * .5 + .5;
+#ifndef WEB
+        uv.y = 1. - uv.y;
+#endif
+        float d = textureLod(sceneDepth, uv, 0.).r;
+        if (d >= ndc.z) continue;
+        vec4 hit = cameraInverse * vec4(ndc.xy, d, 1.);
+        hit.xyz /= hit.w;
+        // Accept occluders in front of the ray by less than the ray's length.
+        float gap = distance(camera.xyz, q) - distance(camera.xyz, hit.xyz);
+        if (gap > .01 * reach && gap < reach) return float(k - 1) / 8.;
+    }
+    return 1.;
+}
+
+// Fade a soft transparent draw where it approaches the opaque surface behind it. The camera depth
+// prepass holds every opaque surface while any batch sets a soft distance.
+float softEdge() {
+    float reach = screenPosition.w;
+    if (reach <= 0.) return 1.;
+    vec2 ndc = screenPosition.xy / screenPosition.z;
+    vec2 uv = ndc * .5 + .5;
+#ifndef WEB
+    uv.y = 1. - uv.y;
+#endif
+    float d = textureLod(sceneDepth, uv, 0.).r;
+    if (d >= 1.) return 1.;
+    vec4 hit = cameraInverse * vec4(ndc, d, 1.);
+    hit.xyz /= hit.w;
+    // Both points lie on this pixel's view ray, perspective or orthographic.
+    vec3 behind = hit.xyz - world;
+    float gap = dot(behind, world - camera.xyz) > 0. ? length(behind) : 0.;
+    return smoothstep(0., reach, gap);
+}
+
+// Shared with fog.frag: cloud cover over the ground plane and the sun's transmittance through it.
+float cloudCover(vec2 xz, float time, vec4 layer, vec4 motion) {
+    vec2 p = (xz - motion.xy * time) / motion.z;
+    float n = .5 * noise2(p) + .3 * noise2(p * 2.03 + 7.1) + .2 * noise2(p * 4.11 + 2.3);
+    return smoothstep(1. - layer.z - .12, 1. - layer.z + .12, n);
+}
+float cloudShadow(vec3 p, vec3 l, float time, vec4 layer, vec4 motion) {
+    if (layer.y <= 0. || motion.w <= 0. || l.y <= .01) return 1.;
+    float t = (layer.x + .5 * layer.y - p.y) / l.y;
+    if (t <= 0.) return 1.;
+    float depth = cloudCover(p.xz + l.xz * t, time, layer, motion) * layer.w * layer.y * .6 / l.y;
+    return mix(1., exp(-depth), motion.w);
+}
+
+// Take the derivatives before any alpha test discards a pixel of the quad.
+float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy) {
+    float clouds = cloudShadow(world, normalize(sun.xyz), camera.w, cloudLayer, cloudMotion);
+    if (cascadeView.w < .5) return visibility(shadowCoord) * clouds;
+    vec3 l = normalize(sun.xyz);
+    // Bias toward the sun on either side of a thin double-sided surface.
+    vec3 b = dot(n, l) < 0. ? -n : n;
+    return cascadedVisibility(world, b, dpdx, dpdy) * contactShadow(world, b, l) * clouds;
+}
+
+// Weather, shared with fog.frag: open wetness, puddles, open snow and rain; sheltered wetness,
+// sheltered snow, lightning and shelter count; wind, falling snow and puddle size; flash color and
+// fall speed; then the corners of each shelter box.
+#define WEATHER_OPEN weatherData[0]
+#define WEATHER_COVER weatherData[1]
+#define WEATHER_WIND weatherData[2]
+#define WEATHER_FLASH weatherData[3]
+
+// From 0 in open air to 1 below a shelter. Follow the slanted path of a drop up to each box.
+float shelterCover(vec3 p) {
+    int count = int(WEATHER_COVER.w);
+    vec2 slant = WEATHER_WIND.xy / max(WEATHER_FLASH.w, .001);
+    float cover = 0.;
+    for (int i = 0; i < 8; i++) {
+        if (i >= count) break;
+        vec3 lo = weatherData[4 + 2 * i].xyz, hi = weatherData[5 + 2 * i].xyz;
+        float h = lo.y - p.y;
+        if (h < 0.) continue;
+        vec2 q = p.xz - slant * h;
+        float inside = min(min(q.x - lo.x, hi.x - q.x), min(q.y - lo.z, hi.z - q.y));
+        float edge = .08 + .03 * h;
+        cover = max(cover, smoothstep(-edge, edge, inside));
+    }
+    return cover;
+}
+
+// Expanding rings from raindrops on standing water: one drop per cell per second, at a seeded
+// place and time. Returns the horizontal slope of the water surface.
+vec2 ripples(vec2 xz, float time) {
+    vec2 slope = vec2(0.);
+    for (int layer = 0; layer < 2; layer++) {
+        vec2 p = xz * 3.1 + vec2(float(layer) * 17.3, float(layer) * 7.9);
+        vec2 cell = floor(p);
+        float seed = hash21(cell + float(layer) * 31.);
+        vec2 center = cell + .25 + .5 * vec2(seed, hash21(cell + 5.7));
+        float age = fract(time * 1.1 + seed * 7.3);
+        vec2 d = p - center;
+        float r = length(d);
+        float ring = r - age * .45;
+        float wave = sin(ring * 42.) * exp(-ring * ring * 160.) * (1. - age);
+        slope += r > 1e-4 ? d / r * wave : vec2(0.);
+    }
+    return slope * .5;
+}
+
+// Wet surfaces darken porous bases, gain gloss and pool into puddles on flat ground. Snow
+// settles on upward faces. Lightning arrives as a flash of light from the sky.
+void applyWeather(inout vec3 base, inout float metallic, inout float roughness, inout float ao, inout vec3 n,
+                  vec3 geometric) {
+    float cover = shelterCover(world);
+    float wet = mix(WEATHER_OPEN.x, WEATHER_COVER.x, cover);
+    float snow = mix(WEATHER_OPEN.z, WEATHER_COVER.y, cover);
+    float puddles = WEATHER_OPEN.y * (1. - cover);
+    float rain = WEATHER_OPEN.w * (1. - cover);
+    float up = clamp(geometric.y, 0., 1.);
+    vec2 xz = world.xz / max(WEATHER_WIND.w, .001);
+    float pattern = .62 * noise2(xz) + .26 * noise2(xz * 2.7 + 3.1) + .12 * noise2(xz * 7.3 + 1.7);
+    if (wet > 0.) {
+        // Walls collect less water than the ground. Porous dielectrics darken, all surfaces gloss.
+        float w = wet * (.45 + .55 * up) * (.85 + .3 * pattern);
+        w = clamp(w, 0., 1.);
+        base *= 1. - .5 * w * (1. - metallic);
+        roughness = mix(roughness, min(roughness, .12), w);
+    }
+    if (puddles > 0. && up > .9) {
+        // Fill the lowest parts of the noise first. The edge stays soft so puddles grow smoothly.
+        float water = smoothstep(1. - puddles - .04, 1. - puddles + .04, 1. - pattern) * smoothstep(.9, .97, up);
+        base *= 1. - .35 * water * (1. - metallic);
+        metallic = mix(metallic, 0., water);
+        roughness = mix(roughness, .02, water);
+        ao = mix(ao, 1., water);
+        vec2 slope = rain > 0. ? rain * ripples(world.xz, camera.w) : vec2(0.);
+        n = normalize(mix(n, normalize(vec3(-slope.x, 1., -slope.y)), water));
+    }
+    if (snow > 0.) {
+        float lying = smoothstep(.35, .8, up) * smoothstep(1. - snow - .1, 1. - snow + .1, 1. - .5 * pattern
+            - .5 * noise2(world.xz * 9.1));
+        base = mix(base, vec3(.88, .9, .93), lying);
+        metallic = mix(metallic, 0., lying);
+        roughness = mix(roughness, .7, lying);
+        ao = mix(ao, 1., lying);
+        n = normalize(mix(n, geometric, lying));
+    }
+}
+
+// Lightning lights everything from the sky, more on upward faces. Shelters block most of it.
+vec3 lightningLight(vec3 base, float metallic, float ao, vec3 n) {
+    float flash = WEATHER_COVER.z;
+    if (flash <= 0.) return vec3(0.);
+    float open = 1. - .75 * shelterCover(world);
+    return flash * open * WEATHER_FLASH.rgb * base * (1. - metallic) * ao * (.35 + .65 * max(n.y, 0.));
+}
+
+const vec3 gold = vec3(1.,.725,.386);
+vec3 sky(vec3 dir, float light) {
+    float up = max(dir.y,0.);
+    vec3 c = mix(fog.rgb, vec3(.23,.53,.74),smoothstep(0.,.54,up));
+    c = mix(c,vec3(.105,.275,.52),smoothstep(.46,1.,up));
+    float halo = pow(light,9.);
+    c += vec3(.39,.205,.035)*halo;
+    // A slowly moving cloud sheet with warm edges and cooler undersides.
+    vec2 st = dir.xz * (1.65/(up+.085)) + vec2(camera.w*.009,0.);
+    float cloud = .55*noise2(st) + .29*noise2(st*2.15) + .16*noise2(st*5.2);
+    float cover = smoothstep(.48,.72,cloud)*smoothstep(.015,.19,up);
+    vec3 cloudTint = mix(vec3(1.,.904,.766), vec3(.606,.655,.733), smoothstep(.54,.75,cloud));
+    c = mix(c, cloudTint+halo*vec3(.28,.152,.025),cover*.85);
+    c += gold*(pow(light,74.)*.55 + .62*pow(light,580.));
+    return c + vec3(2.) * smoothstep(.99965,.99978,light);
+}
+
+// Shoulder rolloff in display space. Keep chroma in the highlights.
+vec3 grade(vec3 c, vec2 ndc) {
+    c *= sun.w;
+    vec3 toe = max(vec3(0.), c-.68);
+    c = min(c,vec3(.68)) + .34*toe/(toe+.34);
+    c = (c - .43) * 1.105 + .43;
+    c = mix(vec3(dot(c,vec3(.24,.67,.09))), c, 1.11);
+    c += vec3(.012,.021,.046)*(1.-smoothstep(.0,.52,c.b));
+    return c*(1.-.105*dot(ndc,ndc));
+}
+
+vec3 srgbToLinear(vec3 c) {
+    return mix(pow((c + .055) / 1.055, vec3(2.4)), c / 12.92, lessThanEqual(c, vec3(.04045)));
+}
+
+vec3 linearToSrgb(vec3 c) {
+    c = clamp(c, 0., 1.);
+    return mix(1.055 * pow(c, vec3(1. / 2.4)) - .055, 12.92 * c, lessThanEqual(c, vec3(.0031308)));
+}
+
+vec3 unitOr(vec3 v, vec3 fallback) {
+    float length2 = dot(v, v);
+    return length2 > 1e-20 ? v * inversesqrt(length2) : fallback;
+}
+
+// Each shadow slot owns one atlas row. Point lights use +X, -X, +Y, -Y, +Z, -Z.
+int pointFace(vec3 ray) {
+    vec3 a = abs(ray);
+    if (a.x >= a.y && a.x >= a.z) return ray.x >= 0. ? 0 : 1;
+    if (a.y >= a.z) return ray.y >= 0. ? 2 : 3;
+    return ray.z >= 0. ? 4 : 5;
+}
+
+vec4 lightTexel(int index) {
+    return texelFetch(localLightData, ivec2(index & 255, index >> 8), 0);
+}
+
+float localVisibility(int slot, bool spot, vec3 position, vec3 l, float distanceToLight, float outerCos) {
+    vec2 size = vec2(textureSize(localShadowMap, 0));
+    vec2 tile = size / vec2(6., 4.);
+    // Bias in world units proportional to a projected texel. A constant depth
+    // offset can detach shadows far from the light under perspective projection.
+    float footprint = 2. * distanceToLight / tile.x;
+    if (spot) footprint *= min(1., sqrt(max(0., 1. - outerCos * outerCos)) / max(.001, outerCos));
+    vec3 normal = unitOr(surfaceNormal, vec3(0., 1., 0.));
+    float nl = dot(normal, l);
+    if (nl < 0.) normal = -normal;
+    vec3 receiver = world + footprint * (normal * sqrt(max(0., 1. - nl * nl)) + .125 * l);
+    int face = spot ? 0 : pointFace(receiver - position);
+    vec4 clip = localMatrices[6 * slot + face] * vec4(receiver, 1.);
+    if (clip.w <= 0.) return 1.;
+    vec3 p = clip.xyz / clip.w;
+    if (p.z < 0. || p.z > 1. || any(greaterThan(abs(p.xy), vec2(1.00001)))) return 1.;
+    vec2 uv = .5 * p.xy + .5;
+#ifndef WEB
+    uv.y = 1. - uv.y;
+#endif
+    // Bilinear PCF on four nearest depth taps. Clamp each tap to this face
+    // before adding the tile origin so adjacent lights cannot leak across edges.
+    vec2 texel = uv * tile - .5;
+    vec2 first = floor(texel) + .5;
+    vec2 origin = tile * vec2(float(face), float(slot));
+    vec2 lo = (origin + clamp(first, vec2(.5), tile - .5)) / size;
+    vec2 hi = (origin + clamp(first + 1., vec2(.5), tile - .5)) / size;
+    vec2 f = fract(texel);
+    float z = p.z - .0000005;
+    float a = step(z, textureLod(localShadowMap, lo, 0.).r);
+    float b = step(z, textureLod(localShadowMap, vec2(hi.x, lo.y), 0.).r);
+    float c = step(z, textureLod(localShadowMap, vec2(lo.x, hi.y), 0.).r);
+    float d = step(z, textureLod(localShadowMap, hi, 0.).r);
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+// Debug captures replace the shaded color with one channel. Values match Mantis.Rendering.DebugView.
+// Mapped programs carry the view and draw index above the material flags. See docs/render-debug.md.
+const int DEBUG_ALBEDO = 1, DEBUG_NORMALS = 2, DEBUG_ROUGHNESS = 3, DEBUG_DEPTH = 4, DEBUG_IDS = 5,
+    DEBUG_DIRECT = 6, DEBUG_INDIRECT = 7, DEBUG_REFLECTIONS = 8, DEBUG_SHADOWS = 9;
+int debugView() {
+#ifdef MAPPED
+    return (int(mapRegion.w) >> 6) & 15;
+#else
+    return int(surfaceMode.w);
+#endif
+}
+
+int debugDraw() {
+#ifdef MAPPED
+    return int(mapRegion.w) >> 10;
+#else
+    return int(surfaceMode.z);
+#endif
+}
+
+// Each channel is written to an RGBA8 target, so the stored bytes are exact. Lighting terms are
+// linear and leave in sRGB. Overdraw adds four steps per fragment through additive blending.
+vec4 debugPixel(int view, vec3 base, vec3 n, float roughness, vec3 direct, vec3 indirect, vec3 reflection,
+    float shadow) {
+    vec3 c = vec3(0.);
+    if (view == DEBUG_ALBEDO) c = linearToSrgb(base);
+    else if (view == DEBUG_NORMALS) c = clamp(.5 * n + .5, 0., 1.);
+    else if (view == DEBUG_ROUGHNESS) c = vec3(roughness);
+    else if (view == DEBUG_DEPTH) c = vec3(clamp(1. - log2(1. + distance(world, camera.xyz)) / log2(1025.), 0., 1.));
+    else if (view == DEBUG_IDS) {
+        uint id = uint(debugDraw() + 1) * 0x9E3779u & 0xFFFFFFu;
+        c = vec3(float(id >> 16), float((id >> 8) & 255u), float(id & 255u)) / 255.;
+    }
+    else if (view == DEBUG_DIRECT) c = linearToSrgb(direct);
+    else if (view == DEBUG_INDIRECT) c = linearToSrgb(indirect);
+    else if (view == DEBUG_REFLECTIONS) c = linearToSrgb(reflection);
+    else if (view == DEBUG_SHADOWS) c = vec3(shadow);
+    else return vec4(vec3(4. / 255.), 0.);
+    return vec4(c, 1.);
+}
+
+vec3 mappedNormal(vec3 n, vec3 sampleRGB) {
+    vec3 dx = dFdx(world), dy = dFdy(world);
+#ifdef MAPPED
+    vec2 normalUV = mapUV(NORMAL);
+    vec2 uvX = dFdx(normalUV), uvY = dFdy(normalUV);
+#else
+    vec2 uvX = dFdx(coord), uvY = dFdy(coord);
+#endif
+    float det = uvX.x * uvY.y - uvX.y * uvY.x;
+    if (det * det <= 1e-10 * dot(uvX, uvX) * dot(uvY, uvY)) return n;
+
+    // Positive U and positive V in world space. Only the sign of the reciprocal
+    // determinant matters after normalization. Preserve handedness at mirrored UVs.
+    vec3 du = (dx * uvY.y - dy * uvX.y) * sign(det);
+    vec3 dv = (dy * uvX.x - dx * uvY.x) * sign(det);
+    vec3 tangent = du - n * dot(n, du);
+    if (dot(tangent, tangent) <= 1e-10 * dot(du, du)) return n;
+    tangent = normalize(tangent);
+    vec3 bitangent = cross(n, tangent);
+    float handedness = dot(bitangent, dv);
+    if (handedness * handedness <= 1e-10 * dot(dv, dv)) return n;
+    vec3 local = 2. * sampleRGB - 1.;
+    local.xy *= emissionNormal.w;
+    return unitOr(tangent * local.x + bitangent * sign(handedness) * local.y + n * local.z, n);
+}
+
+// Metallic-roughness BRDF from the glTF Sample Viewer model. Perceptual roughness
+// maps to GGX alpha. The height-correlated Smith term already includes 1/(4 NoL NoV).
+vec3 directBrdf(vec3 base, float metallic, float roughness, vec3 n, vec3 v, vec3 l) {
+    const float pi = 3.141592653589793;
+    vec3 h = unitOr(v + l, n);
+    float nl = clamp(dot(n, l), 0., 1.);
+    float nv = clamp(dot(n, v), 0., 1.);
+    float nh = clamp(dot(n, h), 0., 1.);
+    float vh = clamp(dot(v, h), 0., 1.);
+    float alpha = roughness * roughness;
+    float a2 = alpha * alpha;
+    float f = (1. - nh * nh) + a2 * nh * nh;
+    float distribution = a2 / (pi * f * f);
+    float smith = nl * sqrt(nv * nv * (1. - a2) + a2) + nv * sqrt(nl * nl * (1. - a2) + a2);
+    float specular = smith > 0. ? distribution * (.5 / smith) : 0.;
+    float schlick = pow(1. - vh, 5.);
+    vec3 dielectric = mix(base / pi, vec3(specular), .04 + .96 * schlick);
+    vec3 metal = mix(base, vec3(1.), schlick) * specular;
+    return pi * nl * mix(dielectric, metal, metallic);
+}
+
+// The HDR atlas has six face columns and eight rows. In tile units, [0,1]
+// spans the inner image edges. Bilinear taps at those edges blend with the
+// one-pixel gutter baked from the neighboring face (clamped for the BRDF LUT).
+vec2 innerTile(vec2 uv, float pitch) {
+    return (1. + uv * (pitch - 2.)) / pitch;
+}
+
+// Face and position of a direction in one tile of the environment atlas, in tile units.
+vec2 cubeFace(vec3 d, float pitch) {
+    int face = pointFace(d);
+    vec2 st;
+    if (face < 2) st = vec2(face == 0 ? -d.z : d.z, -d.y) / abs(d.x);
+    else if (face < 4) st = vec2(d.x, face == 2 ? d.z : -d.z) / abs(d.y);
+    else st = vec2(face == 4 ? d.x : -d.x, -d.y) / abs(d.z);
+    return vec2(float(face), 0.) + innerTile(.5 * st + .5, pitch);
+}
+
+vec2 environmentFace(vec3 direction, float pitch) {
+    // Inverse Y rotation takes a world direction into the environment frame.
+    float c = localLights[0].z, s = localLights[0].w;
+    return cubeFace(vec3(c * direction.x - s * direction.z, direction.y,
+                         s * direction.x + c * direction.z), pitch);
+}
+
+// Reflection probes follow the scene environment in the atlas, eight rows each. Their maps are
+// not rotated. See ReflectionProbe.Weight and ReflectionProbe.Project.
+#define PROBE_COUNT int(reflectionData[2].x)
+#define ATLAS_LAYERS max(reflectionData[2].y, 1.)
+float probeWeight(int i, vec3 p) {
+    vec4 shape = reflectionData[4 + 2 * i], size = reflectionData[5 + 2 * i];
+    vec3 inside = size.xyz - abs(p - shape.xyz);
+    float margin = min(inside.x, min(inside.y, inside.z));
+    if (margin <= 0.) return 0.;
+    return shape.w > 0. ? min(margin / shape.w, 1.) : 1.;
+}
+vec3 probeDirection(int i, vec3 p, vec3 r) {
+    vec3 center = reflectionData[4 + 2 * i].xyz, extents = reflectionData[5 + 2 * i].xyz;
+    vec3 low = center - extents - p, high = center + extents - p;
+    float t = 1e30;
+    for (int axis = 0; axis < 3; axis++)
+        if (abs(r[axis]) >= 1e-6) t = min(t, max(low[axis] / r[axis], high[axis] / r[axis]));
+    return t < 1e29 ? p + r * max(t, 0.) - center : r;
+}
+
+// Prefiltered radiance of one atlas layer at a roughness, and its irradiance / pi.
+vec3 layerSpecular(vec2 face, float layer, float roughness, vec2 grid) {
+    float row = roughness * 5.;
+    vec2 lo = face + vec2(0., floor(row) + 8. * layer);
+    vec2 hi = face + vec2(0., ceil(row) + 8. * layer);
+    return mix(textureLod(environmentMap, lo / grid, 0.).rgb, textureLod(environmentMap, hi / grid, 0.).rgb, fract(row));
+}
+vec3 layerDiffuse(vec2 face, float layer, vec2 grid) {
+    return textureLod(environmentMap, (face + vec2(0., 6. + 8. * layer)) / grid, 0.).rgb;
+}
+
+vec2 historyUV(vec3 ndc) {
+    vec2 uv = ndc.xy * .5 + .5;
+#ifndef WEB
+    uv.y = 1. - uv.y;
+#endif
+    return uv;
+}
+
+// Screen-space reflection: march the mirror ray through this frame's camera depth, refine the
+// crossing, then read the previous frame's world where the hit was. Returns linear radiance
+// before exposure and a confidence. Zero confidence means the probes and environment decide:
+// the ray left the screen, found nothing or hit a surface that was hidden in the previous frame.
+vec4 screenReflection(vec3 n, vec3 v, float roughness) {
+    vec4 settings = reflectionData[0], history = reflectionData[1];
+    if (reflectionData[3].y < .5 || history.z < .5 || roughness >= history.x || settings.x <= 0.) return vec4(0.);
+    vec3 r = reflect(-v, n);
+    float reach = settings.y, thickness = settings.w;
+    int steps = int(settings.z);
+    float eyeDistance = distance(camera.xyz, world);
+    vec3 start = world + n * max(.01, .002 * eyeDistance);
+    float last = 0., found = -1.;
+    for (int k = 1; k <= 64; k++) {
+        if (k > steps) break;
+        // Quadratic spacing keeps short contacts precise and still reaches far.
+        float f = float(k) / float(steps), t = reach * f * f;
+        vec3 q = start + r * t;
+        vec4 clip = reflectionMatrices[0] * vec4(q, 1.);
+        if (clip.w <= 0.) break;
+        vec3 ndc = clip.xyz / clip.w;
+        if (any(greaterThan(abs(ndc.xy), vec2(1.))) || ndc.z > 1.) break;
+        float d = textureLod(sceneDepth, historyUV(ndc), 0.).r;
+        if (d < 1. && d < ndc.z) {
+            vec4 h = reflectionMatrices[1] * vec4(ndc.xy, d, 1.);
+            float gap = distance(camera.xyz, q) - distance(camera.xyz, h.xyz / h.w);
+            if (gap < thickness + (t - last)) {
+                found = t;
+                break;
+            }
+        }
+        last = t;
+    }
+    if (found < 0.) return vec4(0.);
+    // Bisect between the last point in front of the surface and the first behind it.
+    float lo = last, hi = found;
+    for (int k = 0; k < 6; k++) {
+        float mid = .5 * (lo + hi);
+        vec4 clip = reflectionMatrices[0] * vec4(start + r * mid, 1.);
+        vec3 ndc = clip.xyz / clip.w;
+        float d = textureLod(sceneDepth, historyUV(ndc), 0.).r;
+        if (d < ndc.z) hi = mid; else lo = mid;
+    }
+    vec4 clip = reflectionMatrices[0] * vec4(start + r * hi, 1.);
+    vec3 ndc = clip.xyz / clip.w;
+    vec2 uv = historyUV(ndc);
+    float d = textureLod(sceneDepth, uv, 0.).r;
+    if (d >= 1.) return vec4(0.);
+    vec4 h = reflectionMatrices[1] * vec4(ndc.xy, d, 1.);
+    vec3 hit = h.xyz / h.w;
+
+    // Reproject the hit. The previous frame's depth there must be the same surface, or the hit
+    // was hidden then (disocclusion) and its color in the history belongs to something else.
+    vec4 before = reflectionMatrices[2] * vec4(hit, 1.);
+    if (before.w <= 0.) return vec4(0.);
+    vec3 previous = before.xyz / before.w;
+    if (any(greaterThan(abs(previous.xy), vec2(1.)))) return vec4(0.);
+    vec2 back = historyUV(previous);
+    float pd = textureLod(previousDepth, back, 0.).r;
+    if (pd >= 1.) return vec4(0.);
+    vec4 ph = reflectionMatrices[3] * vec4(previous.xy, pd, 1.);
+    float tolerance = max(.5 * thickness, .02 * distance(camera.xyz, hit));
+    if (distance(ph.xyz / ph.w, hit) > tolerance) return vec4(0.);
+
+    // Glossy surfaces average a footprint that grows with roughness and ray length.
+    vec2 size = vec2(textureSize(reflectionHistory, 0));
+    vec2 limit = 1. - .5 / size;
+    vec3 c = textureLod(reflectionHistory, clamp(back, .5 / size, limit), 0.).rgb;
+    float spread = min(roughness * roughness * hi / max(distance(camera.xyz, hit), .1), .05);
+    if (spread * size.y >= 1.) {
+        vec2 o = vec2(spread * size.y / size.x, spread);
+        c += textureLod(reflectionHistory, clamp(back + o, .5 / size, limit), 0.).rgb;
+        c += textureLod(reflectionHistory, clamp(back - o, .5 / size, limit), 0.).rgb;
+        c += textureLod(reflectionHistory, clamp(back + vec2(o.x, -o.y), .5 / size, limit), 0.).rgb;
+        c += textureLod(reflectionHistory, clamp(back + vec2(-o.x, o.y), .5 / size, limit), 0.).rgb;
+        c *= .2;
+    }
+    if (surfaceMode.y < .5) c = srgbToLinear(c);
+    // The history holds exposed light. Undo the exposure so the BRDF can weight it like probes.
+    c /= max(sun.w, 1e-6);
+
+    // Fade toward the screen edges, the end of the ray, the roughness limit and rays toward the eye.
+    vec2 edge = min(min(uv, 1. - uv), min(back, 1. - back));
+    float confidence = smoothstep(0., .06, min(edge.x, edge.y));
+    confidence *= 1. - smoothstep(.75, 1., hi / reach);
+    confidence *= 1. - smoothstep(.7 * history.x, history.x, roughness);
+    confidence *= 1. - smoothstep(.55, .9, dot(r, v));
+    return vec4(max(c, vec3(0.)), confidence * settings.x);
+}
+
+// Blurred occlusion of the opaque pass at this pixel, or one when the pass does not read it.
+float screenOcclusion() {
+    if (reflectionData[3].x < .5) return 1.;
+    return texelFetch(ambientOcclusion, ivec2(gl_FragCoord.xy), 0).r;
+}
+
+vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n, vec3 v, out vec3 reflection) {
+    float intensity = localLights[0].y;
+    reflection = vec3(0.);
+    vec4 traced = screenReflection(n, v, roughness);
+    ao *= screenOcclusion();
+    if (intensity < 0.) {
+        vec3 ambient = .12 * base * (1. - metallic);
+        if (traced.a > 0.) {
+            // Without an environment LUT, use an analytic fit of the split-sum terms.
+            float nv = clamp(dot(n, v), 0., 1.);
+            vec4 c0 = vec4(-1., -.0275, -.572, .022), c1 = vec4(1., .0425, 1.04, -.04);
+            vec4 q = roughness * c0 + c1;
+            float a004 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y;
+            vec2 ab = vec2(-1.04, 1.04) * a004 + q.zw;
+            reflection = traced.rgb * traced.a * (mix(vec3(.04), base, metallic) * ab.x + ab.y) * ao;
+        }
+        return ambient * ao + reflection;
+    }
+
+    const float faces = 6.;
+    float layers = ATLAS_LAYERS;
+    vec2 grid = vec2(faces, 8. * layers);
+    float pitch = float(textureSize(environmentMap, 0).x) / faces;
+    vec3 r = reflect(-v, n);
+    // Probes take their weight from what earlier probes left. The scene environment fills the rest.
+    vec3 prefiltered = vec3(0.), irradianceOverPi = vec3(0.);
+    float rest = 1.;
+    int probes = PROBE_COUNT;
+    for (int i = 0; i < 4; i++) {
+        if (i >= probes || rest <= 0.) break;
+        float w = min(probeWeight(i, world), rest);
+        if (w <= 0.) continue;
+        float scale = w * reflectionData[5 + 2 * i].w;
+        prefiltered += scale * layerSpecular(cubeFace(probeDirection(i, world, r), pitch), float(i + 1), roughness, grid);
+        irradianceOverPi += scale * layerDiffuse(cubeFace(n, pitch), float(i + 1), grid);
+        rest -= w;
+    }
+    if (rest > 0.) {
+        prefiltered += rest * intensity * layerSpecular(environmentFace(r, pitch), 0., roughness, grid);
+        irradianceOverPi += rest * intensity * layerDiffuse(environmentFace(n, pitch), 0., grid);
+    }
+    prefiltered = mix(prefiltered, traced.rgb, traced.a);
+
+    // Split sum: F = F0 * A + B from the (NdotV, roughness) LUT.
+    // F weights the reflection, leaving (1 - F) for dielectric diffuse.
+    vec2 lut = innerTile(vec2(clamp(dot(n, v), 0., 1.), roughness), pitch);
+    vec2 ab = textureLod(environmentMap, (lut + vec2(0., 7.)) / grid, 0.).rg;
+    vec3 f0 = mix(vec3(.04), base, metallic);
+    vec3 f = f0 * ab.x + ab.y;
+    reflection = ao * prefiltered * f;
+    return reflection + ao * irradianceOverPi * base * (1. - metallic) * (1. - f);
+}
+
+// Haze color along a view ray. With a sun, it shades from a sky blue away from
+// the sun to the haze color toward it. A zero sun direction means no sun, so the
+// haze keeps its own color, such as a dark indoor or night fog.
+vec3 hazeColor(float light) {
+    float away = dot(sun.xyz, sun.xyz) > 1e-20 ? .74 * (1. - pow(light, 4.)) : 0.;
+    return mix(fog.rgb, vec3(.53,.645,.728), away);
+}
+
+// Legacy extinction and in-scattering, so physical and legacy surfaces fade
+// together. Haze stores display colors, so decode them before blending light.
+vec3 applyHaze(vec3 c) {
+    if (fog.w <= 0.) return c;
+    vec3 path = world - camera.xyz;
+    float dist = length(path);
+    float light = max(0., dot(path / max(dist, .001), sun.xyz));
+    float air = 1. - exp(-fog.w * max(0., dist - 3.) * (.86 + .14 * clamp(1. - world.y * .05, 0., 1.)));
+    vec3 airColor = hazeColor(light);
+    airColor += gold * (.42 * pow(light, 38.) + .29 * pow(light, 7.));
+    return mix(c, srgbToLinear(airColor), air);
+}
+
+#ifdef MAPPED
+// The opaque world behind a transmissive surface, decoded to linear light after exposure.
+// The view ray bends at the entry face and leaves after the material's thickness. The
+// shader samples the copy where that exitClip point projects, so a thin wall leaves the image
+// in place. Rough surfaces average a wider footprint. Glass drawn earlier in the
+// transparent pass is not part of the copy.
+vec3 transmittedLight(vec3 n, vec3 v, float roughness) {
+    vec2 size = vec2(textureSize(refractionColor, 0));
+    vec2 uv = gl_FragCoord.xy / size;
+    if (surfaceMode.w > 0.) {
+        vec3 ray = refract(-v, n, 1. / max(surfaceMode.z, 1.));
+        vec4 entry = cameraViewProjection * vec4(world, 1.);
+        vec4 exitClip = cameraViewProjection * vec4(world + ray * surfaceMode.w, 1.);
+        if (entry.w > 0. && exitClip.w > 0.) {
+            vec2 screenShift = .5 * (exitClip.xy / exitClip.w - entry.xy / entry.w);
+#ifndef WEB
+            screenShift.y = -screenShift.y;
+#endif
+            uv += screenShift;
+        }
+    }
+    vec2 limit = 1. - .5 / size;
+    vec3 c = texture(refractionColor, clamp(uv, .5 / size, limit)).rgb;
+    float blurTexels = roughness * roughness * .02 * size.y;
+    if (blurTexels >= 1.) {
+        vec2 step = blurTexels / size;
+        c += texture(refractionColor, clamp(uv + vec2(step.x, step.y), .5 / size, limit)).rgb;
+        c += texture(refractionColor, clamp(uv + vec2(-step.x, step.y), .5 / size, limit)).rgb;
+        c += texture(refractionColor, clamp(uv + vec2(step.x, -step.y), .5 / size, limit)).rgb;
+        c += texture(refractionColor, clamp(uv - step, .5 / size, limit)).rgb;
+        c *= .2;
+    }
+    return surfaceMode.y > .5 ? c : srgbToLinear(c);
+}
+#endif
+
+vec4 physicalColor() {
+#ifndef MAPPED
+    vec4 base = baseFactor * albedo;
+#endif
+    vec3 emission = emissionNormal.rgb;
+    vec3 orm = vec3(1.);
+    vec3 n = unitOr(surfaceNormal, vec3(0., 1., 0.));
+    vec3 dpdx = dFdx(world), dpdy = dFdy(world);
+#ifdef MAPPED
+    // Hardware decodes sRGB for base and emissive. Derive the tangent frame
+    // and sample all maps before applying the alpha test at cutout edges.
+    if (hasMap(NORMAL)) {
+        vec3 encoded = texture(normalMap, mapUV(NORMAL)).rgb;
+        // Prepared normal maps store tangent X and Y. Rebuild Z on the unit hemisphere.
+        if ((int(mapRegion.w) & 16) != 0) {
+            vec2 xy = 2. * encoded.xy - 1.;
+            encoded.z = .5 + .5 * sqrt(max(0., 1. - dot(xy, xy)));
+        }
+        n = mappedNormal(n, encoded);
+    }
+    if (hasMap(METAL_ROUGH)) orm.gb = texture(metalRoughMap, mapUV(METAL_ROUGH)).gb;
+    if (hasMap(OCCLUSION)) orm.r = texture(occlusionMap, mapUV(OCCLUSION)).r;
+    if (hasMap(EMISSIVE)) emission *= texture(emissiveMap, mapUV(EMISSIVE)).rgb;
+    vec4 base = mappedBase();
+    if (backFace()) n = -n;
+#else
+    if (metalRoughOcclusion.w > .5) {
+        // One atlas region with four equal quadrants. Stay inside the edge texel centers.
+        vec2 tile = mapRegion.zw * .5;
+        vec2 edge = .5 / vec2(textureSize(atlas, 0));
+        vec2 uv = mapRegion.xy + clamp(coord * tile, edge, max(edge, tile - edge));
+        vec4 colorMap = texture(atlas, uv);
+        base *= vec4(srgbToLinear(colorMap.rgb), colorMap.a);
+        n = mappedNormal(n, texture(atlas, uv + vec2(tile.x, 0.)).rgb);
+        orm = texture(atlas, uv + vec2(0., tile.y)).rgb;
+        emission *= srgbToLinear(texture(atlas, uv + tile).rgb);
+    }
+#endif
+#ifdef CUSTOM
+    // Start from the factors and maps, then let the project rewrite any channel.
+    Surface s = Surface(base.rgb, base.a, n, clamp(metalRoughOcclusion.x * orm.b, 0., 1.),
+        clamp(metalRoughOcclusion.y * orm.g, 0., 1.), mix(1., orm.r, metalRoughOcclusion.z), emission);
+    vec3 geometric = unitOr(surfaceNormal, vec3(0., 1., 0.));
+#ifdef MAPPED
+    vec2 uv0 = coord.xy, uv1 = coord.zw;
+#else
+    vec2 uv0 = coord, uv1 = coord;
+#endif
+    surface(s, SurfaceInput(world, geometric, unitOr(camera.xyz - world, geometric), uv0, uv1, albedo,
+        pointSource, camera.w));
+    base = vec4(clamp(s.baseColor, 0., 1.), clamp(s.alpha, 0., 1.));
+    n = unitOr(s.normal, n);
+    emission = max(s.emissive, vec3(0.));
+    float metallic = clamp(s.metallic, 0., 1.);
+    float roughness = clamp(s.roughness, .045, 1.);
+    float ao = clamp(s.occlusion, 0., 1.);
+#else
+    float metallic = clamp(metalRoughOcclusion.x * orm.b, 0., 1.);
+    float roughness = clamp(metalRoughOcclusion.y * orm.g, .045, 1.);
+    float ao = mix(1., orm.r, metalRoughOcclusion.z);
+#endif
+    if (WEATHER_COVER.w > 0. || dot(WEATHER_OPEN, WEATHER_OPEN) + WEATHER_COVER.x + WEATHER_COVER.y > 0.) {
+        vec3 b = base.rgb;
+        applyWeather(b, metallic, roughness, ao, n, unitOr(surfaceNormal, vec3(0., 1., 0.)));
+        base.rgb = b;
+    }
+#ifdef MAPPED
+    // Transmission replaces the dielectric diffuse term. The host flags frames with an opaque copy.
+    float transmittedFraction = localLights[2].w > .5 ? clamp(metalRoughOcclusion.w, 0., 1.) * (1. - metallic) : 0.;
+    vec3 shadedBase = base.rgb * (1. - transmittedFraction);
+#else
+    vec3 shadedBase = base.rgb;
+#endif
+    vec3 v = unitOr(camera.xyz - world, n);
+    vec3 l = unitOr(sun.xyz, vec3(0.));
+    float shadow = sunVisibility(unitOr(surfaceNormal, n), dpdx, dpdy);
+    vec3 direct = directBrdf(shadedBase, metallic, roughness, n, v, l) * shadow;
+    // Clustered forward shading. The host lists the lights that can reach each
+    // screen tile and distance slice, so the loop visits only nearby sources.
+    int first = 0, count = 0;
+    if (localLights[0].x > .5) {
+        vec4 grid = localLights[1], slices = localLights[2];
+        vec2 ndc = screenPosition.xy / screenPosition.z;
+        ivec2 tile = ivec2(clamp(floor((.5 * ndc + .5) * grid.xy), vec2(0.), grid.xy - 1.));
+        float range = length(world - camera.xyz);
+        int slice = range <= slices.x ? 0 : int(floor(log(range / slices.x) * slices.y));
+        if (slice < int(grid.z)) {
+            int cluster = (slice * int(grid.y) + tile.y) * int(grid.x) + tile.x;
+            vec4 ranges = lightTexel(int(grid.w) + cluster / 2);
+            vec2 entry = (cluster & 1) == 0 ? ranges.xy : ranges.zw;
+            first = int(entry.x);
+            count = int(entry.y);
+        }
+    }
+    for (int k = 0; k < count; k++) {
+        int item = first + k;
+        int i = int(lightTexel(int(localLights[2].z) + item / 4)[item & 3]);
+        int offset = 4 * i;
+        vec4 source = lightTexel(offset);
+        vec4 intensity = lightTexel(offset + 1);
+        if (!any(greaterThan(intensity.rgb, vec3(0.)))) continue;
+        vec3 delta = source.xyz - world;
+        float d2 = dot(delta, delta), r2 = source.w * source.w;
+        if (d2 <= 1e-20 || d2 >= r2) continue;
+        vec3 toward = delta * inversesqrt(d2);
+        if (dot(n, toward) <= 0.) continue;
+        float ratio = d2 / r2;
+        float cutoff = max(0., 1. - ratio * ratio);
+        float attenuation = cutoff * cutoff / max(d2, .0001);
+        bool spot = intensity.w > .5;
+        vec4 cone = lightTexel(offset + 2);
+        vec4 settings = lightTexel(offset + 3);
+        if (spot) {
+            float angle = dot(cone.xyz, -toward);
+            if (angle <= cone.w) continue;
+            if (settings.x > cone.w) attenuation *= smoothstep(cone.w, settings.x, angle);
+        }
+        if (settings.y > .5) attenuation *= localVisibility(int(settings.y) - 1, spot, source.xyz, toward, sqrt(d2), cone.w);
+        // directBrdf includes the sun's pi radiance. Local intensity is in linear units.
+        direct += directBrdf(shadedBase, metallic, roughness, n, v, toward)
+                  * intensity.rgb * (attenuation / 3.141592653589793);
+    }
+    vec3 reflection;
+    vec3 ambient = indirectLight(shadedBase, metallic, roughness, ao, n, v, reflection);
+    // A lightning flash lights the surface directly, so the debug passes count it with the sun.
+    vec3 flash = lightningLight(shadedBase, metallic, ao, n);
+    int view = debugView();
+    if (view != 0)
+        return debugPixel(view, base.rgb, n, roughness, (direct + flash) * sun.w, (ambient - reflection) * sun.w,
+            reflection * sun.w, shadow);
+    ambient += flash;
+    vec3 radiance = applyHaze(direct + ambient + emission) * sun.w;
+#ifdef MAPPED
+    if (transmittedFraction > 0.) {
+        // Light fresnelLoss at the surface does not pass through it.
+        float fresnelLoss = .04 + .96 * pow(1. - clamp(dot(n, v), 0., 1.), 5.);
+        radiance += transmittedLight(n, v, roughness) * base.rgb * (transmittedFraction * (1. - fresnelLoss));
+    }
+#endif
+    // Keep highlights in linear light through the FP16 world pass. Post handles display encoding.
+    if (surfaceMode.y > .5) return vec4(clamp(radiance, 0., 65504.), base.a);
+    return vec4(linearToSrgb(radiance), base.a);
+}
+
+void main() {
+#if defined(MAPPED) || defined(CUSTOM)
+    pixel = physicalColor();
+    // Debug captures report the surface itself, without the soft fade.
+    if (debugView() == 0) pixel.a *= softEdge();
+#else
+    float kind = surfaceMode.x;
+    if (kind == 8.) {
+        pixel = physicalColor();
+        if (debugView() == 0) pixel.a *= softEdge();
+        return;
+    }
+    vec3 path = world-camera.xyz;
+    float dist = max(.001,length(path));
+    vec3 ray = path/dist;
+    float light = max(0.,dot(ray,sun.xyz));
+    vec2 ndc = screenPosition.xy/screenPosition.z;
+    int view = debugView();
+    if (kind == 7.) {
+        // The sky has no surface to inspect. It still names its draw and counts as overdraw.
+        pixel = view == 0 ? vec4(grade(sky(ray,light),ndc),1.)
+            : view == DEBUG_IDS || view > DEBUG_SHADOWS ? debugPixel(view, vec3(0.), vec3(0.), 1., vec3(0.), vec3(0.), vec3(0.), 1.)
+            : vec4(0., 0., 0., 1.);
+        return;
+    }
+    vec4 base = albedo * texture(atlas,coord);
+    vec3 n = normalize(surfaceNormal);
+    vec3 h = normalize(sun.xyz-ray);
+    vec3 rgb = base.rgb;
+    float shadow = sunVisibility(n, dFdx(world), dFdy(world));
+    float daylight = max(0.,dot(n,sun.xyz));
+    if (view != 0) {
+        // Legacy surfaces shade in display space. Report their base color, the sun and sky terms of the
+        // default surface and no reflections.
+        vec3 skyTerm = mix(vec3(.35,.30,.34),vec3(.67,.774,.924),.5+.5*n.y);
+        pixel = debugPixel(view, srgbToLinear(rgb), n, 1., srgbToLinear(clamp(rgb * vec3(1.04,.66,.314) * daylight * shadow, 0., 1.)),
+            srgbToLinear(clamp(rgb * skyTerm, 0., 1.)), vec3(0.), shadow);
+        return;
+    }
+    float time = camera.w;
+    vec2 plane = world.xz + vec2(.371,1.033)*world.y;
+    float detail = hash21(floor(plane*24.))-.5;
+    float mottling = noise2(plane*2.4)-.5;
+    float local = 1. + .094*detail + .115*mottling;
+    float flashDist = length(world - pointSource.xyz);
+    float heat = pointSource.w / (1.+flashDist*flashDist*.11);
+    vec3 c;
+    if (kind == 2.) {
+        // Moving wave normals, sky reflection, broken sun glitter and darker river depths.
+        vec2 p = world.xz;
+        float wave = noise2(p*vec2(1.9,9.) + vec2(time*.55,time*.87));
+        float swell = sin(p.y*5.+p.x*2.1+time*2.4);
+        vec3 wn = normalize(vec3(.07*swell+.14*(wave-.5),1.,.21*(wave-.5)+.038*swell));
+        vec3 r = reflect(ray,wn);
+        float fresnel = .14+.78*pow(1.-clamp(dot(wn,-ray),0.,1.),3.);
+        float glint = pow(max(dot(r,sun.xyz),0.),138.);
+        c = mix(rgb*(.63+wave*.17),mix(fog.rgb,vec3(.25,.49,.61),clamp(r.y*1.9,0.,1.)),fresnel);
+        c = c*(.55+.45*shadow) + (glint*2.1+.22*pow(light,9.))*gold*shadow;
+    } else if (kind == 3.) {
+        c = rgb * 1.63 + vec3(.07,.044,.008);
+    } else if (kind == 5.) {
+        c = rgb*(.76+.24*shadow)+gold*heat*.93;
+    } else {
+        if (kind == 6.) local += .13*(noise2(plane*vec2(3.,29.))-.5);
+        vec3 ambient = mix(vec3(.35,.30,.34),vec3(.67,.774,.924),.5+.5*n.y);
+        ambient *= .84+.16*smoothstep(0.,1.3,world.y);
+        vec3 direct = vec3(1.04,.66,.314)*daylight;
+        if (kind == 1.) {
+            direct += gold*.35*pow(light,3.5);
+            ambient *= vec3(.94,1.04,.9);
+        }
+        // Soft sky wrap keeps faces and gear readable under awnings.
+        ambient += vec3(.122,.114,.106) * max(dot(-ray,n),0.) * (1.-smoothstep(1.,8.,dist));
+        c = rgb * (ambient + shadow*direct)*local;
+        if (kind == 4. && n.y>.8) {
+            float wet = smoothstep(.31,.64,noise2(world.xz*.54)+mottling*.16);
+            float sheen = pow(1.-min(1.,abs(dot(n,ray))),3.);
+            c *= 1.-.23*wet;
+            c += wet * vec3(.23,.273,.292)*sheen*(.75+detail*.32);
+            c += gold * shadow * pow(max(dot(n,h)+.022*mottling,0.),74.)*(.10+.64*wet);
+        }
+        c += heat * (rgb+vec3(.22)) * vec3(1.45,.57,.12);
+        c += vec3(.26,.146,.07)*shadow*pow(max(1.-abs(dot(ray,n)),0.),3.)*light;
+    }
+    float air = 1.-exp(-fog.w*max(0.,dist-3.)*(.86+.14*clamp(1.-world.y*.05,.0,1.)));
+    vec3 airColor = hazeColor(light);
+    c = mix(c,airColor,air);
+    c += gold*(.42*pow(light,38.)+.29*pow(light,7.))*(air+.055);
+    pixel = vec4(grade(c,ndc),base.a*softEdge());
+#endif
+}
+#endif

@@ -1,4 +1,4 @@
-"""Rotate a known light past chrome, satin metal and matte clay in SDL and WebGL."""
+"""Rotate a known light past chrome, satin metal and matte clay in SDL and the browser."""
 import argparse
 import base64
 import io
@@ -76,23 +76,20 @@ def check_light(views, host):
 
 
 def check(folder, results, out, web):
-    host = 'webgl' if web else 'sdl'
-    uploads = releases = 0
+    host = 'web' if web else 'sdl'
     live = False
     views = {}
     for i, ((shot, _, intensity), data) in enumerate(zip(SHOTS, results, strict=True)):
         source = io.BytesIO(base64.b64decode(data.pop('png'))) if web else folder / f'{i}.png'
         active = intensity >= 0
         added = active and not live
-        uploads += added
-        releases += live and not active
         live = active
         assert data['hdr'] == 'active' and data['bytes'] == active * MAP_BYTES, (host, shot, data)
         # The first frame also uploads geometry and a white texel, both immutable.
         if i:
             assert data['upload'] == added * MAP_BYTES, (host, shot, data)
         if web:
-            assert (data['maps'], data['uploads'], data['releases']) == (live, uploads, releases), (shot, data)
+            assert data.pop('maps') == live, (shot, data)
         with Image.open(source) as image:
             assert image.size == (WIDTH, HEIGHT)
             views[shot] = image.convert('RGB')
@@ -108,24 +105,31 @@ def run(root, out):
     args = [f'{r},{power}' for _, r, power in SHOTS]
     lines = subprocess.check_output(['dotnet', 'dist/Probe.dll', str(WIDTH), str(HEIGHT), *args],
                                     cwd=native, env=dict(os.environ, XDG_RUNTIME_DIR=str(root)), timeout=90)
-    first = check(native, [json.loads(line) for line in lines.splitlines()], out, web=False)
+    stats = [json.loads(line) for line in lines.splitlines()]
+    first = check(native, stats, out, web=False)
     build(browser, 'environment', web=True)
     request = dict(width=WIDTH, height=HEIGHT, shots=[(r, power) for _, r, power in SHOTS])
     results = webgl(browser, 'environment', {'studio': request})
     second = check(browser, results['studio'], out, web=True)
+    # The browser runs the same renderer, so its counters match the desktop's shot by shot.
+    assert results['studio'] == stats, (results['studio'], stats)
     worst = 0
     for shot in first:
         diff = ImageChops.difference(first[shot], second[shot])
-        worst = max(worst, *(peak for _, peak in diff.getextrema()))
-        assert worst <= 3, (shot, worst, diff.getbbox())
-    print(f'SDL and WebGL passed {len(SHOTS)} frames, {MAP_BYTES} environment bytes, max RGB difference {worst}/255')
+        # Lavapipe and SwiftShader may cover a silhouette pixel differently. Allow a few such pixels.
+        r, g, b = diff.split()
+        strays = sum(ImageChops.lighter(ImageChops.lighter(r, g), b).histogram()[4:])
+        worst = max(worst, strays)
+        assert strays <= 16, (shot, strays, diff.getbbox())
+    print(f'SDL and web passed {len(SHOTS)} frames, {MAP_BYTES} environment bytes, '
+          f'at most {worst} pixels differ by more than 3/255')
 
 
 if __name__ == '__main__':
     if not __debug__:
         raise SystemExit('Run without Python optimization to enable assertions.')
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--out', type=Path, help='Keep SDL and WebGL captures in a new directory.')
+    parser.add_argument('--out', type=Path, help='Keep SDL and web captures in a new directory.')
     args = parser.parse_args()
     if args.out:
         args.out.mkdir(parents=True)

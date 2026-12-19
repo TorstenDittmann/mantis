@@ -47,14 +47,15 @@ internal static class Doctor
             issues.Add(new("engine.incomplete", "Restore the engine sources and game templates or reinstall the tool."));
         bool ready = issues.Count == 0;
         bool web = core && Has("templates/hosts/web/Web.csproj") && Has("templates/hosts/web/Program.cs")
-            && Has("src/Mantis.Web/WebRenderer.cs") && Has("src/Mantis.Web/wwwroot/webgl.js");
+            && Has("src/Mantis.Web/WebRenderer.cs") && Has("src/Mantis.Web/wwwroot/webgpu.js")
+            && Has("src/Mantis.Graphics/Mantis.Graphics.csproj") && Has("src/Mantis.Gpu/Browser/gpu.js");
         bool desktop = core && Has("templates/hosts/desktop/Desktop.csproj") && Has("templates/hosts/desktop/Program.cs")
-            && Has("src/Mantis.Sdl/Mantis.Sdl.csproj");
+            && Has("src/Mantis.Native/Mantis.Native.csproj");
         string os = OperatingSystem.IsLinux() ? "linux" : OperatingSystem.IsWindows() ? "windows" :
             OperatingSystem.IsMacOS() ? "macos" : "other";
         string arch = RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
         string graphics = OperatingSystem.IsMacOS() ? "Metal" : "Vulkan";
-        const string Browser = "Serve over HTTP and review on a WebGL 2 browser.";
+        const string Browser = "Serve over HTTPS or localhost and review in a browser with WebGPU.";
         var report = new
         {
             format = "mantis.doctor/1", version = Command.PackageVersion, ready, engine,

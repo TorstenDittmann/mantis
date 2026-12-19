@@ -1,4 +1,4 @@
-"""Check ambient occlusion, reflection probes and screen-space reflections on SDL and WebGL.
+"""Check ambient occlusion, reflection probes and screen-space reflections on the desktop and in the browser.
 
 A red lamp post stands on a mirror or wet stone floor in front of a wall with a glass pane. A gray
 block shows contact occlusion, and a metal panel sits where a warm and a cool probe meet. The
@@ -179,9 +179,9 @@ def compare(native, browser, name):
         a, b = native[s['Name']], browser[s['Name']]
         error = np.abs(a - b).max(axis=2)
         worst.append((np.quantile(error, .99), s['Name']))
-        # Software rasterizers differ at silhouettes and the 24-bit WebGL depth moves ray hits by a texel.
+        # Both run the same renderer; Lavapipe and SwiftShader still differ at silhouettes.
         assert np.quantile(error, .99) <= 12 and error.mean() <= 1.5, (name, s['Name'], np.quantile(error, .99), error.mean())
-    print(f'{name}: SDL and WebGL agree, worst 99th percentile {max(worst)[0]:.0f}/255 at {max(worst)[1]}', flush=True)
+    print(f'{name}: desktop and browser agree, worst 99th percentile {max(worst)[0]:.0f}/255 at {max(worst)[1]}', flush=True)
 
 
 def run(root, out):
@@ -199,13 +199,13 @@ def run(root, out):
         for frame in frames:
             frame['source'] = io.BytesIO(Path(frame['source']).read_bytes())
         results['sdl-' + quality] = check(frames, 'sdl-' + quality, out)
-        requests['webgl-' + quality] = dict(quality=quality, study=STUDY)
+        requests['web-' + quality] = dict(quality=quality, study=STUDY)
     build(browser, 'reflections', web=True)
     for key, frames in webgl(browser, 'reflections', requests).items():
         for frame in frames:
             frame['source'] = io.BytesIO(base64.b64decode(frame.pop('png')))
         results[key] = check(frames, key, out)
-    compare(results['sdl-review'], results['webgl-review'], 'review')
+    compare(results['sdl-review'], results['web-review'], 'review')
 
 
 if __name__ == '__main__':

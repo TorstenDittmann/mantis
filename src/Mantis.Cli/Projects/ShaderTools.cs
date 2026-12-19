@@ -11,22 +11,17 @@ namespace Mantis.Cli;
 /// </summary>
 internal sealed class ShaderKind
 {
-    private readonly Lazy<string> _template;
+    private readonly Lazy<string> _template, _native;
     private readonly Lazy<IReadOnlySet<string>> _reserved;
 
     private ShaderKind(string name, string resource, string array, string signature, Regex function)
     {
+        _native = new(() => ReadResource(resource.Replace(".frag", ".wgpu.frag", StringComparison.Ordinal), name));
         Name = name;
         Array = array;
         Signature = signature;
         Function = function;
-        _template = new(() =>
-        {
-            using var stream = typeof(ShaderTools).Assembly.GetManifestResourceStream(resource)
-                ?? throw new InvalidOperationException($"Missing {name} template.");
-            using var reader = new StreamReader(stream, Encoding.UTF8);
-            return reader.ReadToEnd().Replace("\r\n", "\n", StringComparison.Ordinal);
-        });
+        _template = new(() => ReadResource(resource, name));
         // Identifiers the template declares. A parameter macro with one of these names
         // would silently rewrite engine code that follows in the WebGL program.
         _reserved = new(() => new HashSet<string>(ShaderTools.Identifiers(_template.Value), StringComparer.Ordinal));
@@ -39,31 +34,42 @@ internal sealed class ShaderKind
     internal static ShaderKind Screen { get; } = new("screen", "screen-template.frag", "screenParameters",
         "void screen(inout vec3 color, ScreenInput i)", ShaderTools.ScreenFunction());
 
+    private static string ReadResource(string resource, string name)
+    {
+        using var stream = typeof(ShaderTools).Assembly.GetManifestResourceStream(resource)
+            ?? throw new InvalidOperationException($"Missing {name} template.");
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        return reader.ReadToEnd().Replace("\r\n", "\n", StringComparison.Ordinal);
+    }
+
     internal string Name { get; }
     internal string Array { get; }
     internal string Signature { get; }
     internal Regex Function { get; }
     internal string Template => _template.Value;
-    /// <summary>Digest of the engine template. A template change recompiles every function of this kind.</summary>
-    internal string TemplateDigest => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(_template.Value)));
+    /// <summary>The template with samplers split into the texture and sampler pairs WGSL needs.</summary>
+    internal string NativeTemplate => _native.Value;
+    /// <summary>Digest of the engine templates. A template change recompiles every function of this kind.</summary>
+    internal string TemplateDigest => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
+        "wgsl\n" + _template.Value + "\n" + _native.Value)));
     internal IReadOnlySet<string> ReservedNames => _reserved.Value;
 }
 
 /// <summary>
 /// Optional offline compilers for project surface and screen functions. glslangValidator checks
-/// the Vulkan and WebGL forms and emits SPIR-V. SPIRV-Cross translates the module to Metal.
+/// the native and WebGL forms and emits SPIR-V. naga translates the module to WGSL for WebGPU.
 /// Only the prepared file crosses into the game.
 /// </summary>
 internal sealed partial class ShaderTools
 {
     internal const int MaxSourceBytes = 64 * 1024;
-    private const string Setup = "Install glslang (glslangValidator) and SPIRV-Cross (spirv-cross), or set " +
-        "MANTIS_GLSLANG and MANTIS_SPIRV_CROSS to absolute paths outside the game project.";
+    private const string Setup = "Install glslang (glslangValidator) and naga (cargo install naga-cli), or set " +
+        "MANTIS_GLSLANG and MANTIS_NAGA to absolute paths outside the game project.";
 
-    private readonly string _glslang, _crossCompiler;
+    private readonly string _glslang, _naga;
 
-    private ShaderTools(string glslang, string crossCompiler, string version) =>
-        (_glslang, _crossCompiler, Version) = (glslang, crossCompiler, version);
+    private ShaderTools(string glslang, string naga, string version) =>
+        (_glslang, _naga, Version) = (glslang, naga, version);
 
     /// <summary>Both tool versions, recorded in the preparation report.</summary>
     internal string Version { get; }
@@ -80,15 +86,15 @@ internal sealed partial class ShaderTools
     {
         token.ThrowIfCancellationRequested();
         string glslang = Find("MANTIS_GLSLANG", "glslangValidator", project);
-        string cross = Find("MANTIS_SPIRV_CROSS", "spirv-cross", project);
+        string naga = Find("MANTIS_NAGA", "naga", project);
         var (code, output, errors) = Run(glslang, ["--version"], null, token, 10);
         string first = (output + errors).Split('\n')[0].Trim();
         if (code != 0 || !first.StartsWith("Glslang Version", StringComparison.Ordinal))
             throw new InvalidDataException($"Unexpected glslangValidator '{first}'. {Setup}");
-        var (crossCode, revisionOut, crossErrors) = Run(cross, ["--revision"], null, token, 10);
-        string revision = string.IsNullOrWhiteSpace(revisionOut) ? crossErrors : revisionOut;
-        if (crossCode != 0) throw new InvalidDataException($"spirv-cross failed: {Trim(crossErrors)} {Setup}");
-        return new ShaderTools(glslang, cross, $"glslang {first["Glslang Version:".Length..].Trim()}; spirv-cross {Trim(revision)}");
+        var (nagaCode, nagaOut, nagaErrors) = Run(naga, ["--version"], null, token, 10);
+        if (nagaCode != 0) throw new InvalidDataException($"naga failed: {Trim(nagaErrors)} {Setup}");
+        string nagaVersion = Trim(nagaOut).Replace("naga-cli", "", StringComparison.Ordinal).Trim();
+        return new ShaderTools(glslang, naga, $"glslang {first["Glslang Version:".Length..].Trim()}; naga {nagaVersion}");
     }
 
     /// <summary>Check the source text without starting a compiler.</summary>
@@ -125,56 +131,53 @@ internal sealed partial class ShaderTools
         return text.Append("#line 1 1\n").Append(source).Append(source.EndsWith('\n') ? "" : "\n").ToString();
     }
 
-    /// <summary>Compile the SPIR-V and Metal forms and validate the WebGL form.</summary>
     /// <summary>
-    /// Compile a surface function's SPIR-V and Metal forms and validate its WebGL form, once for
-    /// factor and packed materials and once for meshes with SurfaceMaps.
+    /// Compile a surface function's WGSL form and validate its WebGL form, once for factor and
+    /// packed materials and once for meshes with SurfaceMaps.
     /// </summary>
-    internal (byte[] Spirv, string Msl, byte[] MappedSpirv, string MappedMsl) Compile(string body, string path,
-        CancellationToken token)
+    internal (string Wgsl, string MappedWgsl) Compile(string body, string path, CancellationToken token)
     {
         var folder = Directory.CreateTempSubdirectory("mantis-surface-");
         try
         {
-            var (spirv, msl) = Variant(folder.FullName, ShaderKind.Surface, "", "", body, path, token);
-            var (mappedSpirv, mappedMsl) = Variant(folder.FullName, ShaderKind.Surface, "#define MAPPED\n",
-                " with surface maps", body, path, token);
-            return (spirv, msl, mappedSpirv, mappedMsl);
+            string wgsl = Variant(folder.FullName, ShaderKind.Surface, "", "", body, path, token);
+            string mapped = Variant(folder.FullName, ShaderKind.Surface, "#define MAPPED\n", " with surface maps", body, path, token);
+            return (wgsl, mapped);
         }
         finally { folder.Delete(true); }
     }
 
-    /// <summary>Compile the SPIR-V and Metal forms of a function of another kind and validate its WebGL form.</summary>
-    internal (byte[] Spirv, string Msl) Compile(string body, string path, ShaderKind kind, CancellationToken token)
+    /// <summary>Compile the WGSL form of a function of another kind and validate its WebGL form.</summary>
+    internal string Compile(string body, string path, ShaderKind kind, CancellationToken token)
     {
         var folder = Directory.CreateTempSubdirectory($"mantis-{kind.Name}-");
         try { return Variant(folder.FullName, kind, "", "", body, path, token); }
         finally { folder.Delete(true); }
     }
 
-    private (byte[] Spirv, string Msl) Variant(string folder, ShaderKind kind, string defines, string label,
+    private string Variant(string folder, ShaderKind kind, string defines, string label,
         string body, string path, CancellationToken token)
     {
         {
-            string template = kind.Template;
-            int split = template.IndexOf('\n') + 1;
-            string native = template[..split] + defines + "#define CUSTOM\n" + template[split..] + "\n" + body;
-            string web = "#version 300 es\n#define WEB\n" + defines + "#define CUSTOM\n" + template[split..] + "\n" + body;
+            string template = kind.Template, split = kind.NativeTemplate;
+            int line = split.IndexOf('\n') + 1;
+            string native = split[..line] + "#define WGPU\n" + defines + "#define CUSTOM\n" + split[line..] + "\n" + body;
+            string web = "#version 300 es\n#define WEB\n" + defines + "#define CUSTOM\n" + template[(template.IndexOf('\n') + 1)..] +
+                "\n" + body;
             File.WriteAllText(Path.Combine(folder, "native.frag"), native);
             File.WriteAllText(Path.Combine(folder, "web.frag"), web);
             File.Delete(Path.Combine(folder, "surface.spv"));
-            File.Delete(Path.Combine(folder, "surface.metal"));
+            File.Delete(Path.Combine(folder, "surface.wgsl"));
 
-            Check("Vulkan" + label, Run(_glslang, ["-V", "native.frag", "-o", "surface.spv"], folder, token, 60));
+            Check("WebGPU" + label, Run(_glslang, ["-V", "native.frag", "-o", "surface.spv"], folder, token, 60));
             Check("WebGL 2" + label, Run(_glslang, ["web.frag"], folder, token, 60));
-            var (code, _, errors) = Run(_crossCompiler,
-                ["surface.spv", "--msl", "--msl-decoration-binding", "--output", "surface.metal"], folder, token, 60);
-            if (code != 0) throw new InvalidDataException($"SPIRV-Cross could not translate Art/{path} to Metal{label}. {Trim(errors)}");
-            var spirv = new FileInfo(Path.Combine(folder, "surface.spv"));
-            var metal = new FileInfo(Path.Combine(folder, "surface.metal"));
-            if (!spirv.Exists || !metal.Exists || spirv.Length > 2 * 1024 * 1024 || metal.Length > 2 * 1024 * 1024)
-                throw new InvalidDataException($"Expected compiled {kind.Name} outputs of at most 2 MiB for Art/{path}.");
-            return (File.ReadAllBytes(spirv.FullName), File.ReadAllText(metal.FullName).TrimEnd() + "\n");
+            // SDL's and WebGPU's clip spaces already agree, so keep naga from flipping Y.
+            var (code, output, errors) = Run(_naga, ["--keep-coordinate-space", "surface.spv", "surface.wgsl"], folder, token, 60);
+            if (code != 0) throw new InvalidDataException($"naga could not translate Art/{path} to WGSL{label}. {Trim(errors + output)}");
+            var wgsl = new FileInfo(Path.Combine(folder, "surface.wgsl"));
+            if (!wgsl.Exists || wgsl.Length > 2 * 1024 * 1024)
+                throw new InvalidDataException($"Expected compiled {kind.Name} output of at most 2 MiB for Art/{path}.");
+            return File.ReadAllText(wgsl.FullName).TrimEnd() + "\n";
         }
 
         void Check(string target, (int Code, string Output, string Errors) result)

@@ -21,7 +21,7 @@ scene.PostTint = new Vector3(1f, .96f, .92f); // Optional warm grade.
 
 The lit shader multiplies the sum of direct light, ambient and emission by `SunExposure.W` and stores the result in an RGBA16F world buffer. A channel can exceed one, up to the half-float limit of 65,504. Transparent objects blend back to front in that same linear space. Multisampled frames resolve before post-processing.
 
-The [post shader](../src/Mantis.Sdl/Shaders/post.frag) applies this approximation of the ACES tone curve independently to each channel.
+The [post shader](../src/Mantis.Graphics/Shaders/post.frag) applies this approximation of the ACES tone curve independently to each channel.
 
 ```text
 x = max(world, 0) * 2^stops
@@ -80,7 +80,6 @@ Run the [visual test setup](testing.md#visual-checks-without-hardware-accelerati
 
 ```sh
 dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~HdrTests'
-node tests/gpu-timer.mjs
 python3 -B tests/hdr-smoke.py --out artifacts/hdr-grid
 python3 -B tests/bloom-smoke.py --out artifacts/bloom-grid
 ```

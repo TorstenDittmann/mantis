@@ -1,5 +1,5 @@
 import { dotnet } from './_framework/dotnet.js';
-import { createRenderer } from './webgl.js';
+import { createRenderer } from './webgpu.js';
 
 export async function run({ width, height, grid }) {
     const runtime = await dotnet.create();
@@ -7,11 +7,11 @@ export async function run({ width, height, grid }) {
     const canvas = document.querySelector('canvas');
     canvas.width = width;
     canvas.height = height;
-    createRenderer(canvas, runtime, { quality: 'review' });
-    const gl = canvas.getContext('webgl2');
-    return grid.Lights.map((_, index) => {
+    const renderer = await createRenderer(canvas, runtime, { quality: 'review', capture: true });
+    const frames = [];
+    for (let index = 0; index < grid.Lights.length; index++) {
         Mantis.Probe.Program.Render(JSON.stringify(grid), index);
-        if (gl.getError() !== gl.NO_ERROR || gl.isContextLost()) throw Error('WebGL draw failed');
-        return canvas.toDataURL('image/png').split(',')[1];
-    });
+        frames.push(await renderer.png());
+    }
+    return frames;
 }

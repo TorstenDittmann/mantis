@@ -1,0 +1,191 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using Mantis.Rendering;
+using static Mantis.Gpu.Api;
+
+namespace Mantis.Graphics;
+
+public partial class GpuHost
+{
+    // Steps of effects.frag.
+    private const int MeterStep = 0, AdaptStep = 1, FocusStep = 2, TileStep = 3, GatherStep = 4;
+    private readonly ExposureHistory _exposureHistory = new();
+    private readonly List<string> _activeEffects = [];
+    private nint _effectsPipeline, _meterBlocks, _focusColor, _blurTiles, _blurColor;
+    // Two 1 x 1 exposure targets swap each frame: the previous exposure and this frame's.
+    private readonly nint[] _exposure = new nint[2];
+    private int _exposureIndex;
+    private (int Width, int Height) _effectsSize;
+    private bool _autoActive;
+
+    /// <summary>
+    /// Effects the main camera ran in the last frame, in the order they ran: temporal,
+    /// depthOfField, motionBlur, autoExposure, bloom and grading. Empty without post-processing.
+    /// </summary>
+    public IReadOnlyList<string> ActiveEffects => _activeEffects;
+
+    // Matches the Effect block in effects.frag.
+    [StructLayout(LayoutKind.Sequential)]
+    private unsafe struct EffectUniforms
+    {
+        public Vector4 Mode, Data0, Data1, Data2;
+        public fixed float Taps[DepthOfField.Taps * 4];
+    }
+
+    private static int Blocks(int pixels, int block) => (pixels + block - 1) / block;
+
+    private long EffectBytes =>
+        (_meterBlocks != 0 ? 8L * Blocks(Width, AutoExposure.Block) * Blocks(Height, AutoExposure.Block) + 16 : 0)
+        + (_focusColor != 0 ? 8L * Width * Height : 0)
+        + (_blurColor != 0 ? 8L * Width * Height + 8L * Blocks(Width, MotionBlur.MaxPixels) * Blocks(Height, MotionBlur.MaxPixels) : 0);
+
+    // The effects read exposed linear light, so like bloom they run only on an RGBA16F world.
+    private void PrepareEffects(RenderPlan plan, Scene scene)
+    {
+        bool active = plan.Has(FrameStage.PostProcess) && _worldFormat == FloatColor && _postColor != 0;
+        bool auto = active && scene.AutoExposure.HasValue;
+        bool focus = active && scene.DepthOfField.HasValue && _sceneDepth != 0;
+        bool blur = active && scene.MotionBlur.HasValue && plan.Has(FrameStage.Motion);
+        if (_effectsSize != (Width, Height)) ReleaseEffects();
+        _effectsSize = (Width, Height);
+        if (!auto && _meterBlocks != 0)
+        {
+            ReleaseTarget(_meterBlocks);
+            ReleaseTarget(_exposure[0]);
+            ReleaseTarget(_exposure[1]);
+            _meterBlocks = _exposure[0] = _exposure[1] = 0;
+        }
+        if (!auto) _exposureHistory.Stop();
+        if (!focus && _focusColor != 0)
+        {
+            ReleaseTarget(_focusColor);
+            _focusColor = 0;
+        }
+        if (!blur && _blurColor != 0)
+        {
+            ReleaseTarget(_blurColor);
+            ReleaseTarget(_blurTiles);
+            _blurColor = _blurTiles = 0;
+        }
+        if (!auto && !focus && !blur) return;
+        try
+        {
+            _effectsPipeline = _effectsPipeline != 0 ? _effectsPipeline
+                : CreatePipeline("effects", 3, post: true, format: FloatColor);
+            if (auto && _meterBlocks == 0)
+            {
+                _meterBlocks = Target(Blocks(Width, AutoExposure.Block), Blocks(Height, AutoExposure.Block), FloatColor, SampledColor);
+                _exposure[0] = Target(1, 1, FloatColor, SampledColor);
+                _exposure[1] = Target(1, 1, FloatColor, SampledColor);
+                // New targets hold no exposure yet.
+                _exposureHistory.Invalidate();
+            }
+            if (focus && _focusColor == 0) _focusColor = Target(Width, Height, FloatColor, SampledColor);
+            if (blur && _blurColor == 0)
+            {
+                _blurTiles = Target(Blocks(Width, MotionBlur.MaxPixels), Blocks(Height, MotionBlur.MaxPixels), FloatColor, SampledColor);
+                _blurColor = Target(Width, Height, FloatColor, SampledColor);
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // The effects are optional. Draw the frame without them rather than failing.
+            ReleaseEffects();
+        }
+    }
+
+    private void ReleaseEffects(bool pipeline = false)
+    {
+        foreach (var target in new[] { _meterBlocks, _exposure[0], _exposure[1], _focusColor, _blurTiles, _blurColor })
+            ReleaseTarget(target);
+        _meterBlocks = _exposure[0] = _exposure[1] = _focusColor = _blurTiles = _blurColor = 0;
+        _exposureHistory.Stop();
+        _autoActive = false;
+        if (!pipeline || _effectsPipeline == 0) return;
+        ReleaseGPUGraphicsPipeline(_device, _effectsPipeline);
+        _effectsPipeline = 0;
+    }
+
+    // Depth of field, then motion blur, then metering. Returns the image that bloom and the
+    // grade read. The automatic exposure stays in _exposure[_exposureIndex] for both.
+    private nint DrawEffects(nint commands, Scene scene, nint world)
+    {
+        _autoActive = false;
+        if (scene.DepthOfField is { } focus && _focusColor != 0)
+        {
+            var uniforms = new EffectUniforms
+            {
+                Mode = new(FocusStep, 0, 0, 0),
+                Data0 = new(focus.FocusDistance, focus.FocusRange, focus.RadiusPixels(Height), 0),
+                Data1 = PostEffectData.DepthRow(scene.ViewProjection)
+            };
+            unsafe
+            {
+                var taps = new Span<Vector4>(uniforms.Taps, DepthOfField.Taps);
+                DepthOfField.FillTaps(taps, focus.RadiusPixels(Height));
+            }
+            EffectStep(commands, _focusColor, uniforms, world, _sceneDepth, world);
+            world = _focusColor;
+            _activeEffects.Add("depthOfField");
+        }
+        if (scene.MotionBlur is { } blur && _blurColor != 0 && _motion != 0)
+        {
+            var data = new Vector4(blur.Shutter, MotionBlur.MaxPixels, 0, 0);
+            EffectStep(commands, _blurTiles, new EffectUniforms
+            {
+                Mode = new(TileStep, Blocks(Height, MotionBlur.MaxPixels), 0, 0), Data0 = data
+            }, world, _motion, world);
+            EffectStep(commands, _blurColor, new EffectUniforms { Mode = new(GatherStep, 0, 0, 0), Data0 = data },
+                world, _motion, _blurTiles);
+            world = _blurColor;
+            _activeEffects.Add("motionBlur");
+        }
+        if (scene.AutoExposure is { } auto && _meterBlocks != 0)
+        {
+            _exposureHistory.Begin(scene);
+            int blocksHigh = Blocks(Height, AutoExposure.Block);
+            EffectStep(commands, _meterBlocks, new EffectUniforms { Mode = new(MeterStep, blocksHigh, 0, 0) },
+                world, world, world);
+            nint previous = _exposure[_exposureIndex];
+            _exposureIndex ^= 1;
+            EffectStep(commands, _exposure[_exposureIndex], new EffectUniforms
+            {
+                Mode = new(AdaptStep, 0, 0, 0),
+                Data0 = new(auto.MinStops, auto.MaxStops, auto.LightAdaptation, auto.DarkAdaptation),
+                Data1 = new(_exposureHistory.Step, _exposureHistory.Reset ? 1 : 0, 0, 0)
+            }, world, _meterBlocks, previous);
+            _autoActive = true;
+            _activeEffects.Add("autoExposure");
+        }
+        return world;
+    }
+
+    private nint ExposureMap => _autoActive ? _exposure[_exposureIndex] : 0;
+
+    private void EffectStep(nint commands, nint destination, in EffectUniforms uniforms, nint source, nint aux, nint extra)
+    {
+        ReadOnlySpan<GPUColorTargetInfo> colors = [new()
+        {
+            Texture = destination, LoadOp = GPULoadOp.DontCare, StoreOp = GPUStoreOp.Store
+        }];
+        var pass = Require(BeginGPURenderPass(commands, colors, 1, nint.Zero));
+        try
+        {
+            BindGPUGraphicsPipeline(pass, _effectsPipeline);
+            ReadOnlySpan<GPUTextureSamplerBinding> textures =
+            [
+                new() { Texture = source, Sampler = _sampler },
+                new() { Texture = aux, Sampler = _sampler },
+                new() { Texture = extra, Sampler = _sampler }
+            ];
+            BindGPUFragmentSamplers(pass, 0, textures, 3);
+            Push(commands, new PostUniforms(default, default));
+            var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(in uniforms, 1));
+            PushGPUFragmentUniformData(commands, 0, bytes, (uint)bytes.Length);
+            DrawGPUPrimitives(pass, 3, 1, 0, 0);
+            DrawCalls++;
+            Triangles++;
+        }
+        finally { EndGPURenderPass(pass); }
+    }
+}

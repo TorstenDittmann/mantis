@@ -6,7 +6,7 @@ using System.Runtime.InteropServices.JavaScript;
 using Mantis.Web;
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("browser")]
 #else
-using Mantis.Sdl;
+using Mantis.Native;
 #endif
 
 namespace Mantis.Probe;
@@ -21,8 +21,9 @@ internal static partial class Program
     }
 
 #if WEB
+    // The page checks the frame's pixels, live buffers and copied bytes independently of the host's counters.
     [JSImport("check", "probe")]
-    private static partial void Check(int frame, int buffers, int bytes, int uploaded, int vaos, int left, int right);
+    private static partial void Check(int frame, int buffers, int uploaded, int left, int right);
 
     [JSExport]
 #endif
@@ -31,7 +32,7 @@ internal static partial class Program
 #if WEB
         var renderer = new WebRenderer();
 #else
-        using var host = new SdlHost(128, 80, true);
+        using var host = new NativeHost(128, 80, true);
 #endif
         var world = new VoxelWorld(.05f, capacity: 2);
         using var geometry = new VoxelGeometry(world, _ => Vector4.One);
@@ -62,7 +63,7 @@ internal static partial class Program
         scene.Batches.Clear();
         scene.Batches.Add(first);
         scene.Batches.Add(new(first.Mesh, second.Instances) { Passes = RenderPass.None });
-        Draw(); // Retained instance slot must let go of its old VAO and evicted mesh.
+        Draw(); // Retained instance slot must let go of its evicted mesh.
         scene.Batches.Clear();
         Draw();
         for (int i = 0; i < 20; i++)
@@ -126,25 +127,24 @@ internal static partial class Program
         {
             int bytes = 0, uploaded = frame == 0 ? 4 : 0;
             Dictionary<Array, ulong> current = [];
-            HashSet<Instance[]> active = [];
             foreach (var batch in scene.Batches)
             {
                 Add(batch.Mesh.Vertices, 48, batch.Mesh.VertexRevision);
                 Add(batch.Mesh.Indices, 4);
                 Add(batch.Instances, 80);
-                if (batch.Passes != RenderPass.None) active.Add(batch.Instances);
             }
             if (frame == 0 && bytes <= 4 * 1024 * 1024) throw new Exception("Expected large upload.");
 #if WEB
             renderer.Render(scene);
-            Check(frame, current.Count, bytes, uploaded, active.Count, left, right);
+            var host = renderer.Host;
+            Check(frame, current.Count, uploaded, left, right);
 #else
             host.Draw(scene, left < 0 ? null : $"{frame}-{left:x6}-{right:x6}.png");
+#endif
             if (host.GeometryBuffers != current.Count || host.GeometryBytes != bytes || host.UploadedBytes != uploaded ||
                 host.StagingBytes > Math.Max(4 * 1024 * 1024, uploaded * 2))
                 throw new Exception($"Frame {frame}, {host.GeometryBuffers} buffers, {host.GeometryBytes} bytes, " +
                     $"{host.UploadedBytes} uploaded, {host.StagingBytes} staging.");
-#endif
             previous = current;
             frame++;
 

@@ -73,7 +73,7 @@ Median frame times at 1280 × 720 for the [doorway](../tests/atmosphere-fixture.
 | 24 | 149 ms | +106 ms |
 | 48 | 292 ms | +249 ms |
 
-Clouds at 48 steps measured 296 ms. A smoke volume with a lantern doubled the 48-step frame to 589 ms. These are software renderer times. They show the relative cost of each tier, not hardware performance. The browser profile reports the pass as `passes.atmosphere`, and SDL reports it as `AtmosphereMs`. Read `atmosphereSteps` in a browser profile or `SdlHost.AtmosphereSteps` for the step count in use.
+Clouds at 48 steps measured 296 ms. A smoke volume with a lantern doubled the 48-step frame to 589 ms. These are software renderer times. They show the relative cost of each tier, not hardware performance. The browser profile reports the pass as `passes.atmosphere`, and SDL reports it as `AtmosphereMs`. Read `atmosphereSteps` in a browser profile or `NativeHost.AtmosphereSteps` for the step count in use.
 
 ## Verify
 

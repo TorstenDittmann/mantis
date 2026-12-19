@@ -1,7 +1,7 @@
 """Edit a texture, model, material and surface shader while `mantis play --watch` runs on SDL.
 
 Starts a private Xvfb unless DISPLAY is set. Needs software or hardware Vulkan, glslangValidator,
-spirv-cross, xdotool and Pillow. Each edit must reload at the running tick with the recorded
+naga, xdotool and Pillow. Each edit must reload at the running tick with the recorded
 selection, a shader error must name its source line and keep the last good frame on screen,
 and the final reload must match a fresh capture of the rebuilt project at the same tick.
 """
@@ -118,10 +118,10 @@ def main():
         # Use a private X server, as the other live-play checks do.
         command = ['xvfb-run', '-a', '-s', '-screen 0 1280x800x24', sys.executable, '-B', __file__, *sys.argv[1:]]
         raise SystemExit(subprocess.run(command).returncode)
-    for tool in ('glslangValidator', 'spirv-cross', 'xdotool'):
+    for tool in ('glslangValidator', 'naga', 'xdotool'):
         if not shutil.which(tool):
             raise SystemExit(f'{tool} is required.')
-    env = dict(os.environ, MANTIS_ROOT=str(ROOT), DOTNET_NOLOGO='1', SDL_AUDIO_DRIVER='dummy')
+    env = dict(os.environ, MANTIS_ROOT=str(ROOT), DOTNET_NOLOGO='1', MANTIS_AUDIO_DRIVER='dummy')
     temp = None
     if args.out:
         shutil.rmtree(args.out, ignore_errors=True)

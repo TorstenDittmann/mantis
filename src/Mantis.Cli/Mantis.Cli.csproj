@@ -18,8 +18,10 @@
     <InternalsVisibleTo Include="Mantis.Tests" />
     <EmbeddedResource Include="Review/Assets/*" LogicalName="%(Filename)%(Extension)" />
     <!-- Prepared surface functions compile against the engine's lit template. -->
-    <EmbeddedResource Include="../Mantis.Sdl/Shaders/lit.frag" LogicalName="surface-template.frag" />
-    <EmbeddedResource Include="../Mantis.Sdl/Shaders/post.frag" LogicalName="screen-template.frag" />
+    <EmbeddedResource Include="../Mantis.Graphics/Shaders/lit.frag" LogicalName="surface-template.frag" />
+    <EmbeddedResource Include="../Mantis.Graphics/Shaders/post.frag" LogicalName="screen-template.frag" />
+    <EmbeddedResource Include="../Mantis.Graphics/Shaders/lit.wgpu.frag" LogicalName="surface-template.wgpu.frag" />
+    <EmbeddedResource Include="../Mantis.Graphics/Shaders/post.wgpu.frag" LogicalName="screen-template.wgpu.frag" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
     <ProjectReference Include="../../samples/Mantis.LockedGate/Mantis.LockedGate.csproj" />
   </ItemGroup>
@@ -33,8 +35,16 @@
     <None Include="../../src/Mantis.Transport/*.cs;../../src/Mantis.Transport/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Transport/" />
     <None Include="../../src/Mantis.Headless/*.cs;../../src/Mantis.Headless/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Headless/" />
     <None Include="../../src/Mantis.Rendering/*.cs;../../src/Mantis.Rendering/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Rendering/" />
-    <None Include="../../src/Mantis.Sdl/*.cs;../../src/Mantis.Sdl/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Sdl/" />
-    <None Include="../../src/Mantis.Sdl/Shaders/*.spv;../../src/Mantis.Sdl/Shaders/*.metal" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Sdl/Shaders/" />
+    <None Include="../../src/Mantis.Gpu/*.cs;../../src/Mantis.Gpu/*.csproj;../../src/Mantis.Gpu/*.targets;../../src/Mantis.Gpu/*.txt" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Gpu/" />
+    <None Include="../../src/Mantis.Gpu/Native/*.cs" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Gpu/Native/" />
+    <None Include="../../src/Mantis.Native/*.cs;../../src/Mantis.Native/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Native/" />
+    <None Include="../../src/Mantis.Platform/*.cs;../../src/Mantis.Platform/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Platform/" />
+    <None Include="../../src/Mantis.Platform/Linux/*.cs" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Platform/Linux/" />
+    <None Include="../../src/Mantis.Platform/MacOS/*.cs" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Platform/MacOS/" />
+    <None Include="../../src/Mantis.Platform/Windows/*.cs" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Platform/Windows/" />
+    <None Include="../../src/Mantis.Gpu/Browser/*.js" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Gpu/Browser/" />
+    <None Include="../../src/Mantis.Graphics/*.cs;../../src/Mantis.Graphics/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Graphics/" />
+    <None Include="../../src/Mantis.Graphics/Shaders/*.wgsl" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Graphics/Shaders/" />
     <None Include="../../src/Mantis.Web/WebRenderer.cs" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Web/" />
     <None Include="../../src/Mantis.Web/wwwroot/*.css;../../src/Mantis.Web/wwwroot/*.js;../../src/Mantis.Web/wwwroot/index.html" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Web/wwwroot/" />
     <None Include="../../templates/game/*.cs;../../templates/game/Game.csproj;../../templates/game/README.md;../../templates/game/AGENTS.md" Pack="true" PackagePath="$(SdkFolder)/templates/game/" />

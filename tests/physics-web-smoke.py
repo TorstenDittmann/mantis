@@ -12,6 +12,7 @@ import tempfile
 import threading
 
 from playwright.sync_api import sync_playwright
+from web_page import errors as page_errors, launch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,12 +51,10 @@ def check_contacts(frame):
 
 def replay(url, frames):
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),
-                                     args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
+        browser = launch(pw)
         page = browser.new_page()
         page.set_default_timeout(90000)
-        errors = []
-        page.on('pageerror', lambda e: errors.append(str(e)))
+        errors = page_errors(page)
         page.goto(url)
         page.wait_for_selector('body[data-ready], #notice.error')
         assert not page.locator('#notice.error').count(), page.locator('#notice').inner_text()

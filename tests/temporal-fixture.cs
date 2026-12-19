@@ -7,7 +7,7 @@ using System.Runtime.InteropServices.JavaScript;
 using Mantis.Web;
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("browser")]
 #else
-using Mantis.Sdl;
+using Mantis.Native;
 #endif
 
 namespace Mantis.Probe;
@@ -203,12 +203,17 @@ internal static partial class Program
 
     [JSExport]
     public static void Load(string json) => Setup(json);
+
+    /// <summary>The last frame's motion vectors for the page to read back, as the browser cannot wait for them.</summary>
+    [JSExport]
+    public static nint MotionTexture() => Renderer.Host.MotionTarget is var target and not 0
+        ? Mantis.Gpu.Api.GetGPUTextureNative(target) : 0;
 #else
     public static void Main(string[] args)
     {
         Setup(Console.In.ReadToEnd());
         var first = _study.Shots[0];
-        using var host = new SdlHost(first.Width, first.Height, true, "Temporal", args[0]) { CaptureMotion = true };
+        using var host = new NativeHost(first.Width, first.Height, true, "Temporal", args[0]) { CaptureMotion = true };
         for (int i = 0; i < _study.Shots.Length; i++)
         {
             var shot = _study.Shots[i];

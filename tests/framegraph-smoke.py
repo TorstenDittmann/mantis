@@ -1,4 +1,4 @@
-"""Exercise every frame graph stage on SDL GPU and WebGL with live attachment accounting."""
+"""Exercise every frame graph stage on the desktop and in the browser with live attachment accounting."""
 import json
 import os
 from pathlib import Path
@@ -23,7 +23,7 @@ def points(width, height):
     return [((2*i + 1) * width // 12, height // 4) for i in range(6)] + [(width // 12, 3*height // 4)]
 
 
-def pixels(actual, flags, native, context):
+def pixels(actual, flags, context):
     blue = (0, 0, 255)
     row = [blue, blue, blue, blue, blue, (204, 102, 51), (255, 0, 255)]
     if flags & ALPHA:
@@ -37,12 +37,12 @@ def pixels(actual, flags, native, context):
         scale = (.25, .5, .75) if flags & POST and not hud else (1, 1, 1)
         for v, channel, factor in zip(pixel[:3], expected, scale):
             assert abs(v - channel*factor) <= tolerance*factor + 1, (context, i, pixel, expected, factor)
-        # WebGL presents an opaque default framebuffer. SDL captures actual RGBA.
-        alpha = 64 if native and i == 5 else 255
+        # Both hosts capture the frame's actual RGBA.
+        alpha = 64 if i == 5 else 255
         assert abs(pixel[3] - alpha) <= 1, (context, i, pixel, alpha)
 
 
-def breakdown(result, context, native, flags, index):
+def breakdown(result, context, flags, index):
     # Each batch draws two instances of a quad, including one clipped offscreen.
     # Shadow draws reuse the opaque buffers. Post uses a generated fullscreen triangle.
     passes = {'shadow': [2, 8] if flags & LIGHT else [0, 0], 'opaque': [2, 8],
@@ -63,20 +63,15 @@ def breakdown(result, context, native, flags, index):
     if index == 0:
         uploaded += 4  # Atlas.White uploaded once.
     assert result['atlas'] == 4 and result['geometry'] == geometry and result['uploaded'] == uploaded, context
-    if not native:
-        camera = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
-        if flags & POST:
-            camera[12:14] = [.03125, -.0625]
-        assert result['matrix'] == camera, context
 
 
 def check(results, quality, native):
     previous = set()
     released = 0
     for i, ((w, h, flags), result) in enumerate(zip(CASES, results, strict=True)):
-        context = ('SDL' if native else 'WebGL', quality, i, (w, h, flags), result)
-        breakdown(result, context, native, flags, i)
-        pixels(result['pixels'], flags, native, context)
+        context = ('desktop' if native else 'browser', quality, i, (w, h, flags), result)
+        breakdown(result, context, flags, i)
+        pixels(result['pixels'], flags, context)
         samples = result['samples']
         assert samples == 1 or (quality == 'cinematic' and samples > 1), context
         # Name each live allocation by role, size and samples. A shadow map survives
@@ -85,18 +80,10 @@ def check(results, quality, native):
         if flags & LIGHT:
             side = 1024 if quality == 'review' else 2048
             active.add(('shadow', side, side, 1))
-        if native:
-            active.update([('color', w, h, 1), ('depth', w, h, 1)])
-            if flags & LIGHT and samples > 1:
-                active.update([('msColor', w, h, samples), ('msDepth', w, h, samples)])
-        else:
-            fbos = int(bool(flags & LIGHT))
-            if flags & POST:
-                fbos += 1 + (samples > 1)
-                active.add(('depth', w, h, samples))
-                if samples > 1:
-                    active.add(('msColor', w, h, samples))
-            assert result['fbos'] == fbos, context
+        # The browser runs the desktop renderer, so it holds the same targets.
+        active.update([('color', w, h, 1), ('depth', w, h, 1)])
+        if flags & LIGHT and samples > 1:
+            active.update([('msColor', w, h, samples), ('msDepth', w, h, samples)])
         if flags & POST:
             active.add(('world', w, h, 1))
         released += len(previous - active)
@@ -104,12 +91,12 @@ def check(results, quality, native):
         assert result['targetBytes'] == sum(4*x*y*n for _, x, y, n in active), (context, active)
         previous = active
     samples = max(r['samples'] for r in results)
-    print('SDL' if native else 'WebGL', quality, f'{samples}x, {len(results)} frames, {released} releases', flush=True)
+    print('desktop' if native else 'browser', quality, f'{samples}x, {len(results)} frames, {released} releases', flush=True)
 
 
 def desktop(folder, quality):
     args = [','.join(map(str, case)) for case in CASES]
-    env = dict(os.environ, XDG_RUNTIME_DIR=str(folder.parent), SDL_VIDEO_DRIVER='x11')
+    env = dict(os.environ, XDG_RUNTIME_DIR=str(folder.parent), MANTIS_VIDEO_DRIVER='x11')
     lines = subprocess.check_output(['xvfb-run', '-a', 'dotnet', 'dist/Probe.dll', quality, *args],
                                     env=env, cwd=folder, timeout=90).splitlines()
     frames = [json.loads(line) for line in lines]

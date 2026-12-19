@@ -176,7 +176,7 @@ def run(root, out):
                                          input=json.dumps(STUDY).encode(), timeout=90,
                                          env=dict(os.environ, XDG_RUNTIME_DIR=str(root)))
         check([json.loads(line) for line in output.splitlines()], 'sdl-' + quality, out, native)
-        requests['webgl-' + quality] = dict(quality=quality, study=STUDY)
+        requests['web-' + quality] = dict(quality=quality, study=STUDY)
     build(browser, 'bloom', web=True)
     for name, frames in webgl(browser, 'bloom', requests).items():
         check(frames, name, out)

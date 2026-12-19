@@ -1,0 +1,326 @@
+using System.Text;
+using N = Mantis.Gpu.Native;
+using W = Mantis.Gpu.Native.Gpu;
+
+namespace Mantis.Gpu;
+
+public static unsafe partial class Api
+{
+    /// <summary>The native window a swapchain presents to. Canvas is the page's canvas in the browser.</summary>
+    public enum SurfaceKind { Xlib, Wayland, Win32, MetalLayer, Canvas }
+
+    public readonly record struct SurfaceSource(SurfaceKind Kind, nint Display, nint Window);
+
+    /// <summary>The page canvas's backing size in pixels. Only in the browser.</summary>
+    public static (uint Width, uint Height) GetCanvasPixels()
+    {
+        if (!N.Gpu.IsBrowser) throw new PlatformNotSupportedException("Only the browser has a canvas.");
+        return ((uint)Math.Max(N.Browser.CanvasWidth(), 0), (uint)Math.Max(N.Browser.CanvasHeight(), 0));
+    }
+
+    // One oversized triangle. Its UV (0, 0) is the top left of the source.
+    private const string BlitSource = """
+        @group(0) @binding(0) var source: texture_2d<f32>;
+        @group(0) @binding(1) var sourceSampler: sampler;
+        struct Out { @builtin(position) position: vec4f, @location(0) uv: vec2f };
+        @vertex fn vs(@builtin(vertex_index) i: u32) -> Out {
+            let uv = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
+            var o: Out;
+            o.position = vec4f(uv * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0), 0.0, 1.0);
+            o.uv = uv;
+            return o;
+        }
+        @fragment fn fs(input: Out) -> @location(0) vec4f {
+            return textureSampleLevel(source, sourceSampler, input.uv, 0.0);
+        }
+        """;
+
+    /// <summary>Create a swapchain for a native window. Size reports the window's current size in pixels.</summary>
+    public static nint ClaimWindowForGPUDevice(nint device, SurfaceSource source, Func<(uint Width, uint Height)> size)
+    {
+        var owner = Get<Device>(device);
+        nint surface;
+        var descriptor = N.SurfaceDescriptor.Init;
+        switch (source.Kind)
+        {
+            case SurfaceKind.Xlib:
+            {
+                var xlib = new N.SurfaceSourceXlibWindow
+                {
+                    Chain = new N.ChainedStruct { SType = N.SType.SurfaceSourceXlibWindow },
+                    Display = (void*)source.Display,
+                    Window = (ulong)source.Window
+                };
+                descriptor.NextInChain = &xlib.Chain;
+                surface = W.InstanceCreateSurface(owner.Instance, &descriptor);
+                break;
+            }
+            case SurfaceKind.Wayland:
+            {
+                var wayland = new N.SurfaceSourceWaylandSurface
+                {
+                    Chain = new N.ChainedStruct { SType = N.SType.SurfaceSourceWaylandSurface },
+                    Display = (void*)source.Display,
+                    Surface = (void*)source.Window
+                };
+                descriptor.NextInChain = &wayland.Chain;
+                surface = W.InstanceCreateSurface(owner.Instance, &descriptor);
+                break;
+            }
+            case SurfaceKind.Win32:
+            {
+                var hwnd = new N.SurfaceSourceWindowsHWND
+                {
+                    Chain = new N.ChainedStruct { SType = N.SType.SurfaceSourceWindowsHWND },
+                    Hinstance = (void*)source.Display,
+                    Hwnd = (void*)source.Window
+                };
+                descriptor.NextInChain = &hwnd.Chain;
+                surface = W.InstanceCreateSurface(owner.Instance, &descriptor);
+                break;
+            }
+            case SurfaceKind.Canvas:
+                surface = N.Browser.CanvasSurface();
+                break;
+            default:
+            {
+                var metal = new N.SurfaceSourceMetalLayer
+                {
+                    Chain = new N.ChainedStruct { SType = N.SType.SurfaceSourceMetalLayer },
+                    Layer = (void*)source.Window
+                };
+                descriptor.NextInChain = &metal.Chain;
+                surface = W.InstanceCreateSurface(owner.Instance, &descriptor);
+                break;
+            }
+        }
+        if (surface == 0) { Fail("wgpuInstanceCreateSurface failed."); return 0; }
+        var window = new Window { Surface = surface, Size = size, Format = N.TextureFormat.BGRA8Unorm };
+        var capabilities = N.SurfaceCapabilities.Init;
+        if (source.Kind == SurfaceKind.Canvas)
+            window.Format = N.Browser.PreferredFormat() == "rgba8unorm" ? N.TextureFormat.RGBA8Unorm : N.TextureFormat.BGRA8Unorm;
+        else if (W.SurfaceGetCapabilities(surface, owner.Adapter, &capabilities) == N.Status.Success)
+        {
+            // Present the RGBA8 frame as stored, without an sRGB conversion.
+            var formats = new Span<N.TextureFormat>(capabilities.Formats, (int)capabilities.FormatCount);
+            if (formats.Contains(N.TextureFormat.BGRA8Unorm)) window.Format = N.TextureFormat.BGRA8Unorm;
+            else if (formats.Contains(N.TextureFormat.RGBA8Unorm)) window.Format = N.TextureFormat.RGBA8Unorm;
+            else if (formats.Length > 0) window.Format = formats[0];
+            W.SurfaceCapabilitiesFreeMembers(capabilities);
+        }
+        owner.Windows.Add(window);
+        return Handle(window);
+    }
+
+    public static void ReleaseWindowFromGPUDevice(nint device, nint window)
+    {
+        if (window == 0) return;
+        ReleaseSurface(Get<Device>(device), Get<Window>(window));
+        Free(window);
+    }
+
+    private static void ReleaseSurface(Device device, Window window)
+    {
+        if (window.Surface == 0) return;
+        if (window.Width > 0) W.SurfaceUnconfigure(window.Surface);
+        W.SurfaceRelease(window.Surface);
+        window.Surface = 0;
+        device.Windows.Remove(window);
+    }
+
+    /// <summary>Wait for vertical blank before presenting. On by default.</summary>
+    public static void SetGPUSwapchainVsync(nint window, bool vsync)
+    {
+        var owned = Get<Window>(window);
+        if (owned.Vsync == vsync) return;
+        owned.Vsync = vsync;
+        owned.Width = owned.Height = 0;
+    }
+
+    private static void Configure(Device device, Window window, uint width, uint height)
+    {
+        var config = N.SurfaceConfiguration.Init;
+        config.Device = device.Handle;
+        config.Format = window.Format;
+        config.Usage = N.TextureUsage.RenderAttachment;
+        config.Width = width;
+        config.Height = height;
+        config.AlphaMode = N.CompositeAlphaMode.Auto;
+        config.PresentMode = window.Vsync ? N.PresentMode.Fifo : N.PresentMode.Immediate;
+        W.SurfaceConfigure(window.Surface, &config);
+        (window.Width, window.Height) = (width, height);
+    }
+
+    /// <summary>Acquire the window's next image. A minimized window yields no texture and still succeeds.</summary>
+    public static bool WaitAndAcquireGPUSwapchainTexture(nint commandBuffer, nint window, out nint swapchainTexture,
+        out uint swapchainTextureWidth, out uint swapchainTextureHeight)
+    {
+        var commands = Get<CommandBuffer>(commandBuffer);
+        var owned = Get<Window>(window);
+        swapchainTexture = 0;
+        var (width, height) = owned.Size();
+        swapchainTextureWidth = width;
+        swapchainTextureHeight = height;
+        if (width == 0 || height == 0) return true;
+        if (width != owned.Width || height != owned.Height) Configure(commands.Device, owned, width, height);
+        var current = N.SurfaceTexture.Init;
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            W.SurfaceGetCurrentTexture(owned.Surface, &current);
+            if (current.Status is N.SurfaceGetCurrentTextureStatus.SuccessOptimal or N.SurfaceGetCurrentTextureStatus.SuccessSuboptimal)
+                break;
+            if (current.Texture != 0) W.TextureRelease(current.Texture);
+            current.Texture = 0;
+            if (current.Status == N.SurfaceGetCurrentTextureStatus.Timeout) return true;
+            Configure(commands.Device, owned, width, height);
+        }
+        if (current.Texture == 0) return Fail("The window surface could not provide an image.");
+        var view = N.TextureViewDescriptor.Init;
+        var texture = new Texture
+        {
+            Handle = current.Texture,
+            View = W.TextureCreateView(current.Texture, &view),
+            Native = owned.Format,
+            Format = owned.Format == N.TextureFormat.RGBA8Unorm ? GPUTextureFormat.R8G8B8A8Unorm : GPUTextureFormat.B8G8R8A8Unorm,
+            Width = width,
+            Height = height,
+            Levels = 1,
+            Samples = 1,
+            Swapchain = true
+        };
+        commands.Presents.Add((owned, texture));
+        swapchainTexture = Handle(texture);
+        commands.PresentHandles.Add(swapchainTexture);
+        return true;
+    }
+
+    private static nint BlitPipeline(Device device, N.TextureFormat format)
+    {
+        if (device.Blits.TryGetValue((format, false), out var pipeline)) return pipeline;
+        if (device.BlitModule == 0)
+        {
+            var code = Encoding.UTF8.GetBytes(BlitSource);
+            fixed (byte* text = code)
+            {
+                var source = new N.ShaderSourceWGSL
+                {
+                    Chain = new N.ChainedStruct { SType = N.SType.ShaderSourceWGSL },
+                    Code = W.Text(text, code.Length)
+                };
+                var module = N.ShaderModuleDescriptor.Init;
+                module.NextInChain = &source.Chain;
+                device.BlitModule = W.DeviceCreateShaderModule(device.Handle, &module);
+            }
+            var entries = stackalloc N.BindGroupLayoutEntry[2];
+            entries[0] = N.BindGroupLayoutEntry.Init;
+            entries[0].Binding = 0;
+            entries[0].Visibility = N.ShaderStage.Fragment;
+            entries[0].Texture = new N.TextureBindingLayout { SampleType = N.TextureSampleType.Float, ViewDimension = N.TextureViewDimension._2D };
+            entries[1] = N.BindGroupLayoutEntry.Init;
+            entries[1].Binding = 1;
+            entries[1].Visibility = N.ShaderStage.Fragment;
+            entries[1].Sampler = new N.SamplerBindingLayout { Type = N.SamplerBindingType.Filtering };
+            var layout = N.BindGroupLayoutDescriptor.Init;
+            layout.EntryCount = 2;
+            layout.Entries = entries;
+            device.BlitLayout = W.DeviceCreateBindGroupLayout(device.Handle, &layout);
+            var linear = N.SamplerDescriptor.Init;
+            linear.AddressModeU = linear.AddressModeV = linear.AddressModeW = N.AddressMode.ClampToEdge;
+            linear.MinFilter = linear.MagFilter = N.FilterMode.Linear;
+            linear.MipmapFilter = N.MipmapFilterMode.Nearest;
+            device.BlitLinear = W.DeviceCreateSampler(device.Handle, &linear);
+            var nearest = N.SamplerDescriptor.Init;
+            nearest.AddressModeU = nearest.AddressModeV = nearest.AddressModeW = N.AddressMode.ClampToEdge;
+            nearest.MinFilter = nearest.MagFilter = N.FilterMode.Nearest;
+            nearest.MipmapFilter = N.MipmapFilterMode.Nearest;
+            device.NearestClamp = W.DeviceCreateSampler(device.Handle, &nearest);
+        }
+        var groups = stackalloc nint[1] { device.BlitLayout };
+        var layoutInfo = N.PipelineLayoutDescriptor.Init;
+        layoutInfo.BindGroupLayoutCount = 1;
+        layoutInfo.BindGroupLayouts = groups;
+        nint pipelineLayout = W.DeviceCreatePipelineLayout(device.Handle, &layoutInfo);
+        var target = N.ColorTargetState.Init;
+        target.Format = format;
+        fixed (byte* vs = "vs"u8)
+        fixed (byte* fs = "fs"u8)
+        {
+            var fragment = N.FragmentState.Init;
+            fragment.Module = device.BlitModule;
+            fragment.EntryPoint = W.Text(fs, 2);
+            fragment.TargetCount = 1;
+            fragment.Targets = &target;
+            var descriptor = N.RenderPipelineDescriptor.Init;
+            descriptor.Layout = pipelineLayout;
+            descriptor.Vertex.Module = device.BlitModule;
+            descriptor.Vertex.EntryPoint = W.Text(vs, 2);
+            descriptor.Primitive.Topology = N.PrimitiveTopology.TriangleList;
+            descriptor.Primitive.CullMode = N.CullMode.None;
+            descriptor.Primitive.FrontFace = N.FrontFace.CCW;
+            descriptor.Fragment = &fragment;
+            pipeline = W.DeviceCreateRenderPipeline(device.Handle, &descriptor);
+        }
+        W.PipelineLayoutRelease(pipelineLayout);
+        device.Blits[(format, false)] = pipeline;
+        return pipeline;
+    }
+
+    private static void Blit(CommandBuffer commands, nint sourceView, nint targetView, N.TextureFormat format, bool linear,
+        N.LoadOp load, N.Color clear, float x, float y, float w, float h)
+    {
+        var device = commands.Device;
+        nint pipeline = BlitPipeline(device, format);
+        var entries = stackalloc N.BindGroupEntry[2];
+        entries[0] = N.BindGroupEntry.Init;
+        entries[0].Binding = 0;
+        entries[0].TextureView = sourceView;
+        entries[1] = N.BindGroupEntry.Init;
+        entries[1].Binding = 1;
+        entries[1].Sampler = linear ? device.BlitLinear : device.NearestClamp;
+        var groupInfo = N.BindGroupDescriptor.Init;
+        groupInfo.Layout = device.BlitLayout;
+        groupInfo.EntryCount = 2;
+        groupInfo.Entries = entries;
+        nint group = W.DeviceCreateBindGroup(device.Handle, &groupInfo);
+        commands.Groups.Add(group);
+        var attachment = N.RenderPassColorAttachment.Init;
+        attachment.View = targetView;
+        attachment.LoadOp = load;
+        attachment.StoreOp = N.StoreOp.Store;
+        attachment.ClearValue = clear;
+        var descriptor = N.RenderPassDescriptor.Init;
+        descriptor.ColorAttachmentCount = 1;
+        descriptor.ColorAttachments = &attachment;
+        nint pass = W.CommandEncoderBeginRenderPass(commands.Encoder, &descriptor);
+        W.RenderPassEncoderSetPipeline(pass, pipeline);
+        W.RenderPassEncoderSetBindGroup(pass, 0, group, 0, null);
+        W.RenderPassEncoderSetViewport(pass, x, y, w, h, 0, 1);
+        W.RenderPassEncoderDraw(pass, 3, 1, 0, 0);
+        W.RenderPassEncoderEnd(pass);
+        W.RenderPassEncoderRelease(pass);
+    }
+
+    public static void BlitGPUTexture(nint commandBuffer, in GPUBlitInfo info)
+    {
+        var commands = Get<CommandBuffer>(commandBuffer);
+        var source = Get<Texture>(info.Source.Texture);
+        var target = Get<Texture>(info.Destination.Texture);
+        var clear = new N.Color { R = info.ClearColor.R, G = info.ClearColor.G, B = info.ClearColor.B, A = info.ClearColor.A };
+        Blit(commands, source.LevelView(info.Source.MipLevel), target.LevelView(info.Destination.MipLevel), target.Native,
+            info.Filter == GPUFilter.Linear, info.LoadOp == GPULoadOp.Load ? N.LoadOp.Load : N.LoadOp.Clear, clear,
+            info.Destination.X, info.Destination.Y, info.Destination.W, info.Destination.H);
+    }
+
+    /// <summary>Fill every level below the first with a linear downsample of the level above.</summary>
+    public static void GenerateMipmapsForGPUTexture(nint commandBuffer, nint texture)
+    {
+        var commands = Get<CommandBuffer>(commandBuffer);
+        var owned = Get<Texture>(texture);
+        for (uint level = 1; level < owned.Levels; level++)
+        {
+            uint w = Math.Max(1, owned.Width >> (int)level), h = Math.Max(1, owned.Height >> (int)level);
+            Blit(commands, owned.LevelView(level - 1), owned.LevelView(level), owned.Native, true, N.LoadOp.Clear, default,
+                0, 0, w, h);
+        }
+    }
+}

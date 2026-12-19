@@ -2,13 +2,13 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Mantis.Game;
-using Mantis.Sdl;
+using Mantis.Native;
 using MantisProject;
 
 // Applies assets prepared by `mantis play --watch`. The CLI writes a small signal file after each
 // preparation. The host loads the named snapshot, rebuilds the game at the current tick and keeps
 // the running version whenever any step fails, so the last good frame stays on screen.
-internal sealed class Reloader(string signal, string? captures, string? profiles, GameSession session, SdlHost host,
+internal sealed class Reloader(string signal, string? captures, string? profiles, GameSession session, NativeHost host,
     TextWriter output, Func<(bool Is3D, float Aspect, float Yaw)> view, Action<Mantis.Game.Game> adopt, string title)
 {
     internal sealed class Outcome

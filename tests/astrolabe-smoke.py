@@ -1,4 +1,4 @@
-"""Verify a prepared Sculta-Pipe scene and its animated part in the WebGL player."""
+"""Verify a prepared Sculta-Pipe scene and its animated part in the browser player."""
 from PIL import ImageChops
 from cinematic_smoke import exercise
 
@@ -19,4 +19,4 @@ if __name__ == '__main__':
         change = ImageChops.difference(views[0].image, view.image).convert('L')
         assert sum(change.histogram()[20:]) > 14000
     assert ImageChops.difference(views[0].image, views[-1].image).getbbox() is None
-    print('Astrolabe completed 960 ticks in WebGL. Five poses match CPU replay and the loop closes exactly.')
+    print('Astrolabe completed 960 ticks in the browser. Five poses match CPU replay and the loop closes exactly.')

@@ -1,0 +1,201 @@
+using System.Runtime.CompilerServices;
+using Mantis.Rendering;
+using Vertex = Mantis.Rendering.Vertex;
+using static Mantis.Gpu.Api;
+
+namespace Mantis.Graphics;
+
+public partial class GpuHost
+{
+    /// <summary>Requested rendering preset. Auto retains the driver's existing defaults.</summary>
+    public string Quality { get; }
+    /// <summary>Shadow map edge length in pixels. Only allocated for lit scenes.</summary>
+    public int ShadowSize => Quality == "review" ? 1024 : 2048;
+    /// <summary>Actual sample count for lit color passes after device capability checks.</summary>
+    public int LitSamples { get; private set; } = 1;
+    private nint _shadowMap, _shadowPipeline, _litPipeline, _multisampleColor, _multisampleDepth;
+
+    /// <summary>Request multisampling on lit color passes. Shadow maps and unlit scenes remain single-sampled.</summary>
+    public bool AntialiasLitScenes { get; init; }
+
+    // A software rasterizer may spend several times longer on multisampled frames.
+    private static bool DefaultMultisampling(string driver) =>
+        Environment.GetEnvironmentVariable("MANTIS_MSAA") switch
+        {
+            "1" => true,
+            "0" => false,
+            _ => !driver.Contains("llvmpipe", StringComparison.OrdinalIgnoreCase)
+                 && !driver.Contains("lavapipe", StringComparison.OrdinalIgnoreCase)
+                 && !driver.Contains("softpipe", StringComparison.OrdinalIgnoreCase)
+                 && !driver.Contains("SwiftShader", StringComparison.OrdinalIgnoreCase)
+        };
+
+    // The first lit frame creates the depth map and both programs. A 2D game
+    // with no Lighting never compiles them or allocates the shadow texture.
+    private void EnsureLighting()
+    {
+        if (_litPipeline != 0) return;
+        if (_shadowMap == 0) AllocateSunMap();
+        if (_shadowPipeline == 0) _shadowPipeline = CreatePipeline("shadow", 0, depthOnly: true);
+        if (AntialiasLitScenes && _debug == DebugView.None)
+        {
+            if (TryMultisample(GPUSampleCount.SampleCount4)) return;
+            if (TryMultisample(GPUSampleCount.SampleCount2)) return;
+        }
+        _litPipeline = CreatePipeline("lit", LitSamplers);
+    }
+
+    private bool TryMultisample(GPUSampleCount samples)
+    {
+        if (!GPUTextureSupportsSampleCount(_device, _worldFormat, samples) ||
+            !GPUTextureSupportsSampleCount(_device, Depth, samples)) return false;
+        try
+        {
+            _multisampleColor = Target(Width, Height, _worldFormat, GPUTextureUsageFlags.ColorTarget, samples);
+            _multisampleDepth = Target(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget, samples);
+            _litPipeline = CreatePipeline("lit", LitSamplers, samples: samples);
+            LitSamples = samples == GPUSampleCount.SampleCount4 ? 4 : 2;
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            // A supported format can still exceed memory at the requested resolution.
+            ReleaseMultisample();
+            return false;
+        }
+    }
+
+    private void ReleaseMultisample()
+    {
+        if (_multisampleDepth != 0) ReleaseTarget(_multisampleDepth);
+        if (_multisampleColor != 0) ReleaseTarget(_multisampleColor);
+        _multisampleDepth = _multisampleColor = 0;
+        LitSamples = 1;
+    }
+
+    // Atlas, sun depth, local depth, environment, light data, scene depth, ambient occlusion,
+    // reflection history and previous depth. Mapped materials insert four maps before the scene
+    // depth and the refraction copy after it.
+    private const uint LitSamplers = 9, MappedSamplers = 14;
+
+    private nint CreatePipeline(string program, uint samplers, bool depthOnly = false,
+        GPUSampleCount samples = GPUSampleCount.SampleCount1, bool transparent = false, bool post = false,
+        SurfaceShader? surface = null, GPUTextureFormat? format = null, bool fog = false, ScreenShader? screen = null)
+    {
+        var vertex = Shader($"{program}.vert", GPUShaderStage.Vertex);
+        nint fragment = 0;
+        try
+        {
+            fragment = screen != null ? ScreenFragment(screen)
+                : surface == null ? Shader($"{program}.frag", GPUShaderStage.Fragment, samplers)
+                : SurfaceFragment(surface, samplers, program == "mapped");
+            bool mapped = program is "mapped" or "cutout";
+            var info = new GPUGraphicsPipelineCreateInfo
+            {
+                VertexShader = vertex,
+                FragmentShader = fragment,
+                PrimitiveType = GPUPrimitiveType.TriangleList,
+                RasterizerState = new()
+                {
+                    CullMode = GPUCullMode.None, EnableDepthClip = true,
+                    FrontFace = mapped ? GPUFrontFace.CounterClockwise : default
+                },
+                MultisampleState = new() { SampleCount = samples },
+                DepthStencilState = new()
+                {
+                    EnableDepthTest = !post,
+                    EnableDepthWrite = !post && !transparent,
+                    CompareOp = GPUCompareOp.LessOrEqual
+                },
+                TargetInfo = new() { HasDepthStencilTarget = !post, DepthStencilFormat = post ? default : Depth }
+            };
+            GPUVertexBufferDescription[] buffers = post ? [] :
+            [
+                new() { Slot = 0, Pitch = (uint)Unsafe.SizeOf<Vertex>(), InputRate = GPUVertexInputRate.Vertex },
+                new() { Slot = 1, Pitch = (uint)Unsafe.SizeOf<Instance>(), InputRate = GPUVertexInputRate.Instance }
+            ];
+            GPUVertexAttribute[] attributes = post ? [] :
+            [
+                Attribute(0, 0, 0, GPUVertexElementFormat.Float3),
+                Attribute(1, 0, 12, GPUVertexElementFormat.Float3),
+                Attribute(2, 0, 24), Attribute(3, 0, 40, GPUVertexElementFormat.Float2),
+                Attribute(4, 1, 0), Attribute(5, 1, 16), Attribute(6, 1, 32), Attribute(7, 1, 48),
+                Attribute(8, 1, 64)
+            ];
+            if (mapped)
+            {
+                buffers = [.. buffers, new() { Slot = 2, Pitch = 8, InputRate = GPUVertexInputRate.Vertex }];
+                attributes = [.. attributes, Attribute(9, 2, 0, GPUVertexElementFormat.Float2)];
+            }
+            var target = new GPUColorTargetDescription
+            {
+                Format = format ?? (program is "lit" or "mapped" or "custom" ? _worldFormat : Rgba),
+                // Fog adds scattered light and keeps alpha times the transmittance of the world behind it.
+                BlendState = _debug == DebugView.Overdraw && !post && program is "lit" or "mapped" or "custom"
+                    ? DebugBlend() : new()
+                {
+                    EnableBlend = !post || fog,
+                    SrcColorBlendFactor = fog ? GPUBlendFactor.One : GPUBlendFactor.SrcAlpha,
+                    DstColorBlendFactor = fog ? GPUBlendFactor.SrcAlpha : GPUBlendFactor.OneMinusSrcAlpha,
+                    SrcAlphaBlendFactor = fog ? GPUBlendFactor.Zero : GPUBlendFactor.One,
+                    DstAlphaBlendFactor = fog ? GPUBlendFactor.One : GPUBlendFactor.OneMinusSrcAlpha,
+                    ColorBlendOp = GPUBlendOp.Add,
+                    AlphaBlendOp = GPUBlendOp.Add
+                }
+            };
+            ReadOnlySpan<GPUColorTargetDescription> targets = depthOnly ? [] : [target];
+            return Require(CreateGPUGraphicsPipeline(_device, info, buffers, attributes, targets));
+        }
+        finally
+        {
+            ReleaseGPUShader(_device, vertex);
+            if (fragment != 0) ReleaseGPUShader(_device, fragment);
+        }
+    }
+
+    private static GPUVertexAttribute Attribute(uint location, uint slot, uint offset,
+        GPUVertexElementFormat format = GPUVertexElementFormat.Float4) =>
+        new() { Location = location, BufferSlot = slot, Offset = offset, Format = format };
+
+    private nint Shader(string name, GPUShaderStage stage, uint samplers = 0)
+    {
+        string resource = $"Mantis.Graphics.Shaders.{name}.wgsl";
+        using var stream = typeof(GpuHost).Assembly.GetManifestResourceStream(resource)
+            ?? throw new InvalidOperationException($"Missing shader {resource}");
+        byte[] code = new byte[stream.Length];
+        stream.ReadExactly(code);
+        uint uniforms = name switch
+        {
+            "fog.vert" => 0,
+            "fog.frag" => 2,
+            "ssao.frag" => 1,
+            "effects.frag" => 1,
+            "lit.frag" or "mapped.frag" => 1,
+            _ => stage == GPUShaderStage.Vertex ? 1u : 0
+        };
+        return Shader(code, stage, samplers, uniforms);
+    }
+
+    // A prepared surface reads the local lights and its own parameter block.
+    private nint SurfaceFragment(SurfaceShader surface, uint samplers, bool mapped)
+    {
+        byte[] code = System.Text.Encoding.UTF8.GetBytes(mapped ? surface.MappedWgsl! : surface.Wgsl);
+        try { return Shader(code, GPUShaderStage.Fragment, samplers, 2); }
+        catch (InvalidOperationException e)
+        {
+            throw new InvalidOperationException($"Surface shader '{surface.Name}' failed to load. {e.Message}", e);
+        }
+    }
+
+    private nint Shader(byte[] code, GPUShaderStage stage, uint samplers, uint uniformBuffers)
+    {
+        var info = new GPUShaderCreateInfo
+        {
+            Stage = stage,
+            Format = GPUShaderFormat.WGSL,
+            NumUniformBuffers = uniformBuffers,
+            NumSamplers = samplers
+        };
+        return Require(CreateGPUShader(_device, info, code, "main"));
+    }
+}

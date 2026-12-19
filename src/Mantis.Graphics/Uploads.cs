@@ -1,0 +1,286 @@
+using System.Runtime.InteropServices;
+using Mantis.Rendering;
+using Vertex = Mantis.Rendering.Vertex;
+using static Mantis.Gpu.Api;
+
+namespace Mantis.Graphics;
+
+public partial class GpuHost
+{
+    private readonly Dictionary<Array, (nint Handle, ulong Revision)> _buffers = [];
+    private readonly HashSet<Array> _visible = [];
+    private readonly List<(Array Source, int Offset, int Size, nint Existing, ulong Revision)> _pending = [];
+    private readonly List<(Array Source, nint Buffer)> _retired = [];
+    private nint _atlas, _staging;
+    private int _capacity;
+    private Atlas? _texture;
+    private EnvironmentAtlas? _environmentMap;
+    private nint _environment, _environmentSampler;
+
+    /// <summary>Size of the uploaded RGBA16F environment, excluding driver padding.</summary>
+    public long EnvironmentBytes => (_environmentMap?.Pixels.LongLength ?? 0) * sizeof(ushort);
+
+    /// <summary>Unique vertex, index and instance buffers held by the most recently drawn scene.</summary>
+    public int GeometryBuffers => _buffers.Count;
+    /// <summary>Requested GPU storage for those buffers. Excludes driver overhead and in-flight copies.</summary>
+    public long GeometryBytes { get; private set; }
+    /// <summary>Capacity of the reusable upload transfer buffer, in bytes.</summary>
+    public int StagingBytes => _capacity;
+
+    private nint Texture(int width, int height, GPUTextureFormat format, GPUTextureUsageFlags usage,
+        GPUSampleCount samples = GPUSampleCount.SampleCount1) =>
+        Require(CreateGPUTexture(_device, new GPUTextureCreateInfo
+        {
+            Width = (uint)width,
+            Height = (uint)height,
+            LayerCountOrDepth = 1,
+            NumLevels = 1,
+            SampleCount = samples,
+            Type = GPUTextureType.TextureType2D,
+            Format = format,
+            Usage = usage
+        }));
+
+    private static GPUTextureRegion Region(nint texture, int width, int height) =>
+        new() { Texture = texture, W = (uint)width, H = (uint)height, D = 1 };
+
+    private nint Transfer(int bytes, GPUTransferBufferUsage usage) =>
+        Require(CreateGPUTransferBuffer(_device, new GPUTransferBufferCreateInfo { Size = (uint)bytes, Usage = usage }));
+
+    private void Upload(nint commands, Scene scene)
+    {
+        var atlas = scene.Texture;
+        bool changed = atlas != _texture;
+        int size = changed ? atlas.Pixels.Length : 0;
+        if (changed && (atlas.Width <= 0 || atlas.Height <= 0 || size != checked(atlas.Width * atlas.Height * 4)))
+            throw new ArgumentException("The atlas must contain one RGBA8 pixel per texel.");
+
+        var map = _reflections.Atlas(scene);
+        bool uploadMap = map != null && map != _environmentMap;
+        if (map == null && _environment != 0) ReleaseEnvironment();
+        // Place half-float texels before the RGBA8 atlas to keep the copy offset aligned.
+        int mapBytes = uploadMap ? checked(map!.Pixels.Length * sizeof(ushort)) : 0;
+        size = checked(size + mapBytes);
+
+        _visible.Clear();
+        _pending.Clear();
+        _neededImages.Clear();
+        _neededSamplers.Clear();
+        _newImages.Clear();
+        _changedThisFrame.Clear();
+        GeometryBytes = 0;
+        foreach (var batch in scene.Batches)
+        {
+            var (mesh, instances) = batch;
+            if (instances.Length == 0 || mesh.Indices.Length == 0)
+                continue;
+            Queue(mesh.Vertices, mesh.VertexRevision);
+            Queue(mesh.Indices);
+            Queue(instances, batch.InstanceRevision);
+            bool shaded = mesh.Shading != null && scene.Lighting.HasValue;
+            if (mesh.Maps is { } maps)
+            {
+                Queue(mesh.Uv1!);
+                // A surface shader replaces the mapped color programs. Shadows still use the cutout program.
+                KeepMaps(maps, shaded ? batch.Passes & RenderPass.Shadow : batch.Passes);
+            }
+            if (shaded) KeepSurface(mesh.Shading!.Shader, batch.Passes, mesh.Maps != null);
+        }
+        // An instance array the game replaced stays resident for one more frame as the previous transforms.
+        if (_motionActive)
+        {
+            var replaced = _temporal.ReplacedInstances;
+            for (int i = 0; i < replaced.Count; i++)
+                if (replaced[i] is { } old && _buffers.TryGetValue(old, out var kept)) Queue(old, kept.Revision);
+        }
+        EvictSurfaces();
+        PrepareImages(ref size);
+        // Offer replaced geometry to this frame's uploads. Keep the search bounded
+        // even when a scene change retires thousands of unrelated chunks at once.
+        foreach (var (array, buffer) in _buffers)
+        {
+            if (_visible.Contains(array)) continue;
+            if (_pending.Count != 0 && _retired.Count < 64) _retired.Add((array, buffer.Handle));
+            else ReleaseGPUBuffer(_device, buffer.Handle);
+            _buffers.Remove(array);
+        }
+        EndPreviousBuffers();
+        // A one-off chunk load must not pin peak transfer storage for the rest of a session.
+        // Keep small buffers warm and use hysteresis for ordinary frame-to-frame variation.
+        if (_capacity > 4 * 1024 * 1024 && _capacity > 2L * size)
+            ReleaseStaging();
+        if (size == 0) return;
+
+        if (changed)
+        {
+            nint replacement = Texture(atlas.Width, atlas.Height, Rgba, GPUTextureUsageFlags.Sampler);
+            if (_atlas != 0) ReleaseGPUTexture(_device, _atlas);
+            _atlas = replacement;
+        }
+
+        if (uploadMap)
+        {
+            if (_environmentSampler == 0)
+                _environmentSampler = Require(CreateGPUSampler(_device, new GPUSamplerCreateInfo
+                {
+                    MinFilter = GPUFilter.Linear, MagFilter = GPUFilter.Linear,
+                    AddressModeU = GPUSamplerAddressMode.ClampToEdge,
+                    AddressModeV = GPUSamplerAddressMode.ClampToEdge,
+                    AddressModeW = GPUSamplerAddressMode.ClampToEdge
+                }));
+            nint replacement = Texture(map!.Width, map.Height, FloatColor, GPUTextureUsageFlags.Sampler);
+            if (_environment != 0) ReleaseGPUTexture(_device, _environment);
+            _environment = replacement;
+        }
+
+        Stage(changed ? atlas.Pixels : [], uploadMap ? MemoryMarshal.AsBytes(map!.Pixels.AsSpan()) : [], size);
+        var pass = Require(BeginGPUCopyPass(commands));
+        try
+        {
+            if (uploadMap)
+                UploadToGPUTexture(pass, new GPUTextureTransferInfo { TransferBuffer = _staging },
+                    Region(_environment, map!.Width, map.Height), false);
+            if (changed)
+                UploadToGPUTexture(pass, new GPUTextureTransferInfo { TransferBuffer = _staging, Offset = (uint)mapBytes },
+                    Region(_atlas, atlas.Width, atlas.Height), false);
+            foreach (var (source, offset, bytes, existing, revision) in _pending)
+            {
+                var handle = existing != 0 ? existing : TakeBuffer(source, bytes);
+                _buffers[source] = (handle, revision);
+                KeepPrevious(pass, source, existing, bytes);
+                // Every replacement covers the entire buffer. Cycle its backing
+                // storage when an earlier frame still has this handle in flight.
+                UploadToGPUBuffer(pass, new GPUTransferBufferLocation { TransferBuffer = _staging, Offset = (uint)offset },
+                    new GPUBufferRegion { Buffer = handle, Size = (uint)bytes }, true);
+            }
+            foreach (var (key, offset) in _newImages)
+            {
+                var texture = _images[key];
+                if (texture.Chain is not { } chain)
+                {
+                    UploadToGPUTexture(pass, new GPUTextureTransferInfo { TransferBuffer = _staging, Offset = (uint)offset },
+                        Region(texture.Handle, key.Image.Width, key.Image.Height), false);
+                    continue;
+                }
+                for (int level = 0; level < chain.Levels; level++)
+                {
+                    var region = Region(texture.Handle, Math.Max(1, chain.Width >> level), Math.Max(1, chain.Height >> level));
+                    region.MipLevel = (uint)level;
+                    UploadToGPUTexture(pass, new GPUTextureTransferInfo
+                    {
+                        TransferBuffer = _staging, Offset = (uint)(offset + chain.Offset(level))
+                    }, region, false);
+                }
+            }
+            _environmentMap = map;
+            _texture = atlas;
+            UploadedBytes = size;
+        }
+        finally
+        {
+            EndGPUCopyPass(pass);
+            ReleaseRetired();
+        }
+
+        // Prepared images already carry their filtered levels. Only runtime pixels need generated mips.
+        foreach (var (key, _) in _newImages)
+            if (_images[key] is { Chain: null, Levels: > 1 } generated) GenerateMipmapsForGPUTexture(commands, generated.Handle);
+
+        void Queue<T>(T[] data, ulong revision = 0) where T : unmanaged
+        {
+            if (!_visible.Add(data)) return;
+            int bytes = MemoryMarshal.AsBytes(data.AsSpan()).Length;
+            GeometryBytes += bytes;
+            if (_buffers.TryGetValue(data, out var buffer) && buffer.Revision == revision) return;
+            _pending.Add((data, size, bytes, buffer.Handle, revision));
+            size = checked(size + bytes);
+        }
+    }
+
+    private nint TakeBuffer(Array source, int bytes)
+    {
+        for (int i = 0; i < _retired.Count; i++)
+        {
+            var (old, handle) = _retired[i];
+            if (old.Length != source.Length || old.GetType() != source.GetType()) continue;
+            _retired[i] = _retired[^1];
+            _retired.RemoveAt(_retired.Count - 1);
+            return handle;
+        }
+        return Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo
+        {
+            Size = (uint)bytes,
+            Usage = source is uint[] ? GPUBufferUsageFlags.Index : GPUBufferUsageFlags.Vertex
+        }));
+    }
+
+    private void ReleaseRetired()
+    {
+        foreach (var (_, handle) in _retired) ReleaseGPUBuffer(_device, handle);
+        _retired.Clear();
+    }
+
+    // One mapped staging buffer per frame, cycled by SDL while earlier copies are in flight.
+    private unsafe void Stage(ReadOnlySpan<byte> pixels, ReadOnlySpan<byte> environment, int size)
+    {
+        if (_capacity < size)
+        {
+            nint larger = Transfer(size, GPUTransferBufferUsage.Upload);
+            if (_staging != 0) ReleaseGPUTransferBuffer(_device, _staging);
+            (_staging, _capacity) = (larger, size);
+        }
+        var mapped = Require(MapGPUTransferBuffer(_device, _staging, true));
+        try
+        {
+            var destination = new Span<byte>((void*)mapped, size);
+            foreach (var (key, offset) in _newImages)
+                (_images[key].Chain?.Data ?? key.Image.Pixels).AsSpan().CopyTo(destination[offset..]);
+            environment.CopyTo(destination);
+            pixels.CopyTo(destination[environment.Length..]);
+            foreach (var (array, offset, length, _, _) in _pending)
+            {
+                ReadOnlySpan<byte> source = array switch
+                {
+                    System.Numerics.Vector2[] uv => MemoryMarshal.AsBytes(uv.AsSpan()),
+                    Vertex[] v => MemoryMarshal.AsBytes(v.AsSpan()),
+                    Instance[] i => MemoryMarshal.AsBytes(i.AsSpan()),
+                    uint[] indices => MemoryMarshal.AsBytes(indices.AsSpan()),
+                    _ => throw new InvalidOperationException("Unsupported vertex data.")
+                };
+                source.CopyTo(destination.Slice(offset, length));
+            }
+        }
+        finally { UnmapGPUTransferBuffer(_device, _staging); }
+    }
+
+    private void ReleaseEnvironment()
+    {
+        if (_environment != 0) ReleaseGPUTexture(_device, _environment);
+        if (_environmentSampler != 0) ReleaseGPUSampler(_device, _environmentSampler);
+        _environment = _environmentSampler = 0;
+        _environmentMap = null;
+    }
+
+    private void ReleaseUploads()
+    {
+        ReleaseMaterialImages();
+        ReleaseEnvironment();
+        ReleaseRetired();
+        foreach (var buffer in _buffers.Values) ReleaseGPUBuffer(_device, buffer.Handle);
+        _buffers.Clear();
+        _visible.Clear();
+        _pending.Clear();
+        _texture = null;
+        GeometryBytes = 0;
+        ReleaseStaging();
+        if (_atlas != 0) ReleaseGPUTexture(_device, _atlas);
+        _atlas = 0;
+    }
+
+    private void ReleaseStaging()
+    {
+        if (_staging != 0) ReleaseGPUTransferBuffer(_device, _staging);
+        _staging = 0;
+        _capacity = 0;
+    }
+}

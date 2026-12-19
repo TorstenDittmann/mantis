@@ -1,0 +1,16 @@
+<Project>
+  <!-- Import into an app that references Mantis.Gpu. Referenced libraries build without the app's runtime
+       identifier, so Mantis.Gpu hands every platform's wgpu-native library to the app. A runtime-specific
+       publish keeps only its own; a build or publish without a runtime identifier keeps them all. -->
+  <Target Name="SelectWgpuNative" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(RuntimeIdentifier)' != ''">
+    <ItemGroup>
+      <_WgpuForeign Include="@(ResolvedFileToPublish)"
+                    Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedFileToPublish.RelativePath)', '^runtimes[\\/][^\\/]+[\\/]native[\\/](lib)?wgpu_native\.(so|dll|dylib)$')) and !$([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedFileToPublish.RelativePath)', '^runtimes[\\/]$(RuntimeIdentifier)[\\/]'))" />
+      <ResolvedFileToPublish Remove="@(_WgpuForeign)" />
+    </ItemGroup>
+    <ItemGroup>
+      <_WgpuOwn Include="@(ResolvedFileToPublish)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedFileToPublish.RelativePath)', 'wgpu_native\.(so|dll|dylib)$'))" />
+    </ItemGroup>
+    <Error Condition="'@(_WgpuForeign)' != '' and '@(_WgpuOwn)' == ''" Text="Mantis.Gpu has no wgpu-native library for $(RuntimeIdentifier)." />
+  </Target>
+</Project>

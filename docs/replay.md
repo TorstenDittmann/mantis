@@ -16,7 +16,7 @@ The Locked Gate is the default game when you run the CLI from the engine root. T
 dotnet run -c Release --project src/Mantis.Cli -- run --verify --expect-complete
 ```
 
-For a native window, run the desktop project. NuGet supplies the pinned SDL3 libraries. Linux and Windows use Vulkan. macOS uses Metal. See [graphics setup and software rendering](../src/Mantis.Sdl/README.md).
+For a native window, run the desktop project. Linux and Windows use Vulkan. macOS uses Metal. See [graphics setup and software rendering](../src/Mantis.Native/README.md).
 
 ```sh
 dotnet run -c Release --project src/Mantis.Desktop
@@ -97,7 +97,7 @@ mantis export web --out artifacts/standalone
 python3 -m http.server 8080 --bind 127.0.0.1 --directory artifacts/standalone
 ```
 
-Serve the entire new directory over HTTP with `.wasm` served as `application/wasm`. The site can live under a subpath. It needs WebAssembly and WebGL 2, and contains no MCP server. Open `/?tick=164&view=2d` to start at the instant before the crossing. Omit the query for live play.
+Serve the entire new directory over HTTP with `.wasm` served as `application/wasm`. The site can live under a subpath. It needs WebAssembly and WebGPU, so serve it over HTTPS or from localhost, and contains no MCP server. Open `/?tick=164&view=2d` to start at the instant before the crossing. Omit the query for live play.
 
 ## Test features headlessly
 
@@ -132,7 +132,7 @@ Press **B** to break the wall. Its collision and visible blocks change together.
 - [Mantis.Game](../src/Mantis.Game) defines project games, host-independent sessions, assets, audio clips, [multiplayer prediction](network.md) and trace verification. [Mantis.Headless](../src/Mantis.Headless) runs the project on a CPU.
 - [Mantis.Core](../src/Mantis.Core) owns tick pacing, replay, reusable event storage, swept collisions and character movement. [The sample game](../samples/Mantis.LockedGate) defines movement, collision, timing and inventory.
 - [Mantis.Rendering](../src/Mantis.Rendering) defines meshes, cameras, lighting, animation, culled static geometry and the scene atlas. [The room view](../samples/Mantis.LockedGate.View) builds its pixel art and places its Sculta meshes in C#.
-- [Mantis.Sdl](../src/Mantis.Sdl) submits native draw calls. [Mantis.Web](../src/Mantis.Web) uses the same scene data through WebAssembly and a direct WebGL 2 adapter. The optional web project is published separately from the desktop solution.
+- [Mantis.Native](../src/Mantis.Native) submits native draw calls. [Mantis.Web](../src/Mantis.Web) runs the same C# renderer in WebAssembly and draws through the browser's WebGPU. The optional web project is published separately from the desktop solution.
 - [Testing and performance](testing.md) covers correctness checks, visual tests and benchmark interpretation.
 
 ```sh

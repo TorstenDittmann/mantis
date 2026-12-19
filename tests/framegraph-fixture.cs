@@ -6,8 +6,7 @@ using Mantis.Web;
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("browser")]
 #else
 using System.Text.Json;
-using Mantis.Sdl;
-using SDL = SDL3.SDL;
+using Mantis.Native;
 #endif
 
 namespace Mantis.Probe;
@@ -66,7 +65,7 @@ internal static partial class Program
     public static void Main(string[] args)
     {
         var frames = args.Skip(1).Select(s => s.Split(',').Select(int.Parse).ToArray()).ToArray();
-        var host = new SdlHost(frames[0][0], frames[0][1], false, "Frame graph", args[0]) { ProfileFrames = true };
+        var host = new NativeHost(frames[0][0], frames[0][1], false, "Frame graph", args[0]) { ProfileFrames = true };
         using (host)
         {
             for (int i = 0; i < frames.Length; i++)
@@ -75,9 +74,9 @@ internal static partial class Program
                 foreach (var _ in host.Poll()) { }
                 if (width != host.Width || height != host.Height)
                 {
-                    var window = SDL.GetKeyboardFocus();
-                    if (window == 0 || !SDL.SetWindowSize(window, width, height) || !SDL.SyncWindow(window))
-                        throw new InvalidOperationException($"Resize failed: {SDL.GetError()}");
+                    var window = Mantis.Platform.Window.Current;
+                    if (window == null || !window.Resize(width, height))
+                        throw new InvalidOperationException($"Resize to {width} x {height} failed.");
                     foreach (var _ in host.Poll()) { }
                 }
                 host.Draw(Strips(frames[i][2]), $"{i}.png");

@@ -129,7 +129,7 @@ if __name__ == '__main__':
     if sys.argv[1:] == ['--keyboard']:
         keyboard()
     else:
-        for name in ('DISPLAY', 'WAYLAND_DISPLAY', 'SDL_VIDEO_DRIVER'):
+        for name in ('DISPLAY', 'WAYLAND_DISPLAY', 'MANTIS_VIDEO_DRIVER'):
             os.environ.pop(name, None)
         if not os.environ.get('VK_DRIVER_FILES'):
             icd = next(Path('/usr/share/vulkan/icd.d').glob('lvp_icd*.json'), None)
@@ -141,4 +141,4 @@ if __name__ == '__main__':
             gate(Path(tmp))
             breach()
             sp.run(['xvfb-run', '-a', sys.executable, __file__, '--keyboard'],
-                   env=dict(os.environ, SDL_VIDEO_DRIVER='x11'), check=True, timeout=75)
+                   env=dict(os.environ, MANTIS_VIDEO_DRIVER='x11'), check=True, timeout=75)
