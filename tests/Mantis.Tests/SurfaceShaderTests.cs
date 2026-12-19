@@ -9,17 +9,18 @@ namespace Mantis.Tests;
 
 public sealed class SurfaceShaderTests
 {
-    // A minimal valid header. These tests never create a device.
-    private static readonly byte[] Spirv = [0x03, 0x02, 0x23, 0x07, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0];
+    // A minimal valid fragment module. These tests never create a device.
+    private const string Wgsl = "@fragment fn main() -> @location(0) vec4f { return vec4f(1.0); }";
+    private const string MappedWgsl = "// mapped\n" + Wgsl;
     private static readonly PbrMaterial Copper = new(new(.955f, .637f, .538f, 1), 1, .3f);
     private static readonly Instance[] One = [new(Matrix4x4.Identity, Vector4.One)];
 
     private static SurfaceShader Shader(params string[] names) => new("copper", names,
-        names.Select((_, i) => new Vector4(i + 1, 0, 0, 0)).ToArray(), Spirv, "fragment main0", "void surface(inout Surface s, SurfaceInput i) {}",
-        Spirv, "fragment mapped main0");
+        names.Select((_, i) => new Vector4(i + 1, 0, 0, 0)).ToArray(), Wgsl, "void surface(inout Surface s, SurfaceInput i) {}",
+        MappedWgsl);
 
     // A file prepared before surface functions could read SurfaceMaps.
-    private static SurfaceShader Unmapped() => new("old", [], [], Spirv, "fragment main0", "void surface(inout Surface s, SurfaceInput i) {}");
+    private static SurfaceShader Unmapped() => new("old", [], [], Wgsl, "void surface(inout Surface s, SurfaceInput i) {}");
 
     [Fact]
     public void MaterialInstancesShareTheProgramAndNeverMutateEachOther()
@@ -108,18 +109,17 @@ public sealed class SurfaceShaderTests
     public void ConstructorRejectsMalformedPreparedCode()
     {
         var defaults = new[] { Vector4.Zero };
-        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", ["a"], defaults, [1, 2, 3, 4], "m", "g"));
-        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", ["Upper"], defaults, Spirv, "m", "g"));
-        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", ["mantisTint"], defaults, Spirv, "m", "g"));
-        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", ["a", "a"], [Vector4.Zero, Vector4.Zero], Spirv, "m", "g"));
-        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", ["a"], [], Spirv, "m", "g"));
+        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", ["a"], defaults, "fn other() {}", "g"));
+        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", ["Upper"], defaults, Wgsl, "g"));
+        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", ["mantisTint"], defaults, Wgsl, "g"));
+        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", ["a", "a"], [Vector4.Zero, Vector4.Zero], Wgsl, "g"));
+        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", ["a"], [], Wgsl, "g"));
         Assert.Throws<ArgumentException>(() => new SurfaceShader("x", ["a", "b", "c", "d", "e"],
-            new Vector4[5], Spirv, "m", "g"));
+            new Vector4[5], Wgsl, "g"));
         Assert.Throws<ArgumentOutOfRangeException>(() => new SurfaceShader("x", ["a"],
-            [new Vector4(float.PositiveInfinity)], Spirv, "m", "g"));
-        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", [], [], Spirv, "m", "g", Spirv));
-        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", [], [], Spirv, "m", "g", null, "mm"));
-        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", [], [], Spirv, "m", "g", [1, 2, 3, 4], "mm"));
+            [new Vector4(float.PositiveInfinity)], Wgsl, "g"));
+        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", [], [], Wgsl, "g", "fn other() {}"));
+        Assert.Throws<ArgumentException>(() => new SurfaceShader("x", [], [], Wgsl, "g", " "));
     }
 
     [Fact]
@@ -135,12 +135,10 @@ public sealed class SurfaceShaderTests
         Assert.Same(loaded, assets.Surface("brass"));
         Assert.Equal(shader.Parameters, loaded.Parameters);
         Assert.Equal(new Vector4(2, 0, 0, 0), loaded.Default("grain"));
-        Assert.Equal(shader.Spirv.ToArray(), loaded.Spirv.ToArray());
-        Assert.Equal(shader.Msl, loaded.Msl);
+        Assert.Equal(shader.Wgsl, loaded.Wgsl);
         Assert.Equal(shader.Glsl, loaded.Glsl);
         Assert.True(loaded.HasMappedVariant);
-        Assert.Equal(shader.MappedSpirv.ToArray(), loaded.MappedSpirv.ToArray());
-        Assert.Equal(shader.MappedMsl, loaded.MappedMsl);
+        Assert.Equal(shader.MappedWgsl, loaded.MappedWgsl);
 
         // Files prepared before the mapped variant still load and draw without maps.
         using var legacy = new MemoryStream();

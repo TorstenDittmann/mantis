@@ -1,0 +1,47 @@
+using System.Reflection;
+using System.Runtime.InteropServices;
+
+namespace Mantis.Gpu.Native;
+
+public static unsafe partial class Wgpu
+{
+    public const string Library = "wgpu_native";
+
+    static Wgpu() => NativeLibrary.SetDllImportResolver(typeof(Wgpu).Assembly, Resolve);
+
+    // Probe runtimes/<rid>/native and the app folder, then the default search path. MANTIS_WGPU names a library directly.
+    private static nint Resolve(string name, Assembly assembly, DllImportSearchPath? path)
+    {
+        if (name != Library) return 0;
+        if (Environment.GetEnvironmentVariable("MANTIS_WGPU") is { Length: > 0 } custom)
+            return NativeLibrary.Load(custom);
+        string os = OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : "linux";
+        string arch = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "arm64" : "x64";
+        string file = OperatingSystem.IsWindows() ? "wgpu_native.dll"
+            : OperatingSystem.IsMacOS() ? "libwgpu_native.dylib" : "libwgpu_native.so";
+        string root = AppContext.BaseDirectory;
+        foreach (var candidate in new[]
+                 {
+                     Path.Combine(root, "runtimes", $"{os}-{arch}", "native", file),
+                     Path.Combine(root, file)
+                 })
+            if (File.Exists(candidate)) return NativeLibrary.Load(candidate);
+        return NativeLibrary.TryLoad(name, assembly, path, out var handle) ? handle : 0;
+    }
+
+    /// <summary>wgpu.h: process callbacks and optionally block until the queue drains.</summary>
+    [LibraryImport(Library, EntryPoint = "wgpuDevicePoll")]
+    public static partial uint DevicePoll(nint device, uint wait, ulong* submissionIndex);
+
+    [LibraryImport(Library, EntryPoint = "wgpuGetVersion")]
+    public static partial uint GetVersion();
+
+    public static StringView Text(byte* utf8, int length) => new() { Data = utf8, Length = (nuint)length };
+
+    public static string? Read(StringView view)
+    {
+        if (view.Data == null) return null;
+        return view.Length == nuint.MaxValue ? Marshal.PtrToStringUTF8((nint)view.Data)
+            : System.Text.Encoding.UTF8.GetString(view.Data, (int)view.Length);
+    }
+}

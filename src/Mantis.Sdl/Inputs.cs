@@ -25,7 +25,7 @@ public sealed partial class SdlHost
         {
             if (_window == 0) throw new InvalidOperationException("Player input requires a window.");
             _playerInput = true;
-            Check(SetWindowRelativeMouseMode(_window, !editing));
+            CheckSdl(SetWindowRelativeMouseMode(_window, !editing));
             _gamepads = InitSubSystem(InitFlags.Gamepad);
             if (_gamepads) ConnectPad();
         }
@@ -33,9 +33,9 @@ public sealed partial class SdlHost
 
         if (_playerInput && editing != _editing)
         {
-            Check(editing ? StartTextInput(_window) : StopTextInput(_window));
+            CheckSdl(editing ? StartTextInput(_window) : StopTextInput(_window));
             _editing = editing;
-            if (_focused) Check(SetWindowRelativeMouseMode(_window, !editing));
+            if (_focused) CheckSdl(SetWindowRelativeMouseMode(_window, !editing));
         }
 
         bool resize = false;
@@ -68,7 +68,7 @@ public sealed partial class SdlHost
                     yield return new("blur");
                     break;
                 case EventType.WindowFocusGained:
-                    if (!_focused && !_editing) Check(SetWindowRelativeMouseMode(_window, true));
+                    if (!_focused && !_editing) CheckSdl(SetWindowRelativeMouseMode(_window, true));
                     _focused = true;
                     break;
                 case EventType.GamepadAdded when _gamepads && _pad == 0:

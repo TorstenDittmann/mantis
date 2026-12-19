@@ -29,10 +29,27 @@ layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec4 color;
 layout(location=3) in vec2 uv;
+#ifdef WGPU
+// WGSL takes matrix attributes as four columns.
+layout(location=4) in vec4 model0;
+layout(location=5) in vec4 model1;
+layout(location=6) in vec4 model2;
+layout(location=7) in vec4 model3;
+#define model mat4(model0, model1, model2, model3)
+#else
 layout(location=4) in mat4 model;
+#endif
 layout(location=8) in vec4 tint;
 layout(location=9) in vec3 previousPosition;
+#ifdef WGPU
+layout(location=10) in vec4 previousModel0;
+layout(location=11) in vec4 previousModel1;
+layout(location=12) in vec4 previousModel2;
+layout(location=13) in vec4 previousModel3;
+#define previousModel mat4(previousModel0, previousModel1, previousModel2, previousModel3)
+#else
 layout(location=10) in mat4 previousModel;
+#endif
 #ifdef MAPPED
 layout(location=14) in vec2 uv1;
 VARY(0) out vec4 albedo;

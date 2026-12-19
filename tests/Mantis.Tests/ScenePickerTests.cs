@@ -153,7 +153,7 @@ public sealed class ScenePickerTests
     public void SurfaceShaderInstancesReportTheirParameters()
     {
         var shader = new SurfaceShader("patina", ["wear"], [new Vector4(.25f, 0, 0, 0)],
-            [3, 2, 35, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "fragment main0() {}", "void surface() {}");
+            "@fragment fn main() -> @location(0) vec4f { return vec4f(1.0); }", "void surface() {}");
         var material = shader.CreateMaterial(new(Vector4.One, 1, .3f)).With("wear", .8f);
         var quad = Quad();
         var scene = World();

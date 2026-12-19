@@ -44,15 +44,15 @@ ivec2 topDown(int height) {
     return p;
 }
 
-// Read a texel counted from the top left.
-vec4 fetch(sampler2D map, ivec2 p) {
-    ivec2 size = textureSize(map, 0);
+// Read a texel counted from the top left. A macro, because WGSL cannot pass a combined sampler.
+ivec2 fetchCoord(ivec2 p, ivec2 size) {
     p = clamp(p, ivec2(0), size - 1);
 #ifdef WEB
     p.y = size.y - 1 - p.y;
 #endif
-    return texelFetch(map, p, 0);
+    return p;
 }
+#define fetch(map, p) texelFetch(map, fetchCoord(p, textureSize(map, 0)), 0)
 
 // Step 0: the mean log2 luminance of a 16 x 16 block of the world, and the block's share of
 // covered pixels. The target is the world size divided by 16, rounded up.

@@ -1,6 +1,6 @@
 using System.Numerics;
 using Mantis.Rendering;
-using static SDL3.SDL;
+using static Mantis.Gpu.Api;
 
 namespace Mantis.Sdl;
 

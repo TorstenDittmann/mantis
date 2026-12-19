@@ -1,0 +1,183 @@
+namespace Mantis.Gpu;
+
+// Descriptors shaped after the SDL GPU API the renderer was written against, so the passes keep their
+// structure while the device underneath is WebGPU. Only what Mantis uses is defined.
+public static partial class Api
+{
+    public enum GPUShaderFormat : uint { Invalid = 0, WGSL = 1 }
+    public enum GPUShaderStage { Vertex, Fragment }
+    public enum GPUPrimitiveType { TriangleList, TriangleStrip, LineList, LineStrip, PointList }
+    public enum GPUCullMode { None, Front, Back }
+    public enum GPUFrontFace { CounterClockwise, Clockwise }
+    public enum GPUCompareOp { Invalid, Never, Less, Equal, LessOrEqual, Greater, NotEqual, GreaterOrEqual, Always }
+    public enum GPUBlendFactor
+    {
+        Invalid, Zero, One, SrcColor, OneMinusSrcColor, DstColor, OneMinusDstColor, SrcAlpha, OneMinusSrcAlpha,
+        DstAlpha, OneMinusDstAlpha, ConstantColor, OneMinusConstantColor, SrcAlphaSaturate
+    }
+    public enum GPUBlendOp { Invalid, Add, Subtract, ReverseSubtract, Min, Max }
+    [Flags] public enum GPUColorComponentFlags : byte { R = 1, G = 2, B = 4, A = 8 }
+    public enum GPUSampleCount { SampleCount1, SampleCount2, SampleCount4, SampleCount8 }
+    public enum GPULoadOp { Load, Clear, DontCare }
+    public enum GPUStoreOp { Store, DontCare, Resolve, ResolveAndStore }
+    public enum GPUFilter { Nearest, Linear }
+    public enum GPUSamplerMipmapMode { Nearest, Linear }
+    public enum GPUSamplerAddressMode { Repeat, MirroredRepeat, ClampToEdge }
+    public enum GPUIndexElementSize { IndexElementSize16Bit, IndexElementSize32Bit }
+    public enum GPUVertexInputRate { Vertex, Instance }
+    public enum GPUVertexElementFormat { Invalid, Float = 9, Float2 = 10, Float3 = 11, Float4 = 12 }
+    public enum GPUTextureType { TextureType2D, TextureType2DArray, TextureType3D, TextureTypeCube }
+    [Flags] public enum GPUTextureUsageFlags : uint { Sampler = 1, ColorTarget = 2, DepthStencilTarget = 4 }
+    [Flags] public enum GPUBufferUsageFlags : uint { Vertex = 1, Index = 2 }
+    public enum GPUTransferBufferUsage { Upload, Download }
+    public enum GPUTextureFormat
+    {
+        Invalid,
+        R8G8B8A8Unorm,
+        R8G8B8A8UnormSRGB,
+        B8G8R8A8Unorm,
+        R16G16B16A16Float,
+        R16G16Float,
+        R32G32B32A32Float,
+        D32Float,
+        BC5RGUnorm,
+        BC7RGBAUnorm,
+        BC7RGBAUnormSRGB,
+        ASTC4X4Unorm,
+        ASTC4X4UnormSRGB
+    }
+
+    public struct FColor { public float R, G, B, A; }
+
+    public struct GPUTextureCreateInfo
+    {
+        public GPUTextureType Type;
+        public GPUTextureFormat Format;
+        public GPUTextureUsageFlags Usage;
+        public uint Width, Height, LayerCountOrDepth, NumLevels;
+        public GPUSampleCount SampleCount;
+    }
+
+    public struct GPUSamplerCreateInfo
+    {
+        public GPUFilter MinFilter, MagFilter;
+        public GPUSamplerMipmapMode MipmapMode;
+        public GPUSamplerAddressMode AddressModeU, AddressModeV, AddressModeW;
+        public float MipLodBias, MaxAnisotropy;
+        public GPUCompareOp CompareOp;
+        public float MinLod, MaxLod;
+        public bool EnableAnisotropy, EnableCompare;
+    }
+
+    public struct GPUBufferCreateInfo { public GPUBufferUsageFlags Usage; public uint Size; }
+    public struct GPUTransferBufferCreateInfo { public GPUTransferBufferUsage Usage; public uint Size; }
+
+    public struct GPUShaderCreateInfo
+    {
+        public GPUShaderFormat Format;
+        public GPUShaderStage Stage;
+        public uint NumSamplers, NumUniformBuffers;
+    }
+
+    public struct GPUVertexBufferDescription
+    {
+        public uint Slot, Pitch;
+        public GPUVertexInputRate InputRate;
+        public uint InstanceStepRate;
+    }
+
+    public struct GPUVertexAttribute
+    {
+        public uint Location, BufferSlot;
+        public GPUVertexElementFormat Format;
+        public uint Offset;
+    }
+
+    public struct GPURasterizerState
+    {
+        public GPUCullMode CullMode;
+        public GPUFrontFace FrontFace;
+        public float DepthBiasConstantFactor, DepthBiasClamp, DepthBiasSlopeFactor;
+        public bool EnableDepthBias, EnableDepthClip;
+    }
+
+    public struct GPUMultisampleState { public GPUSampleCount SampleCount; }
+
+    public struct GPUDepthStencilState
+    {
+        public GPUCompareOp CompareOp;
+        public bool EnableDepthTest, EnableDepthWrite;
+    }
+
+    public struct GPUGraphicsPipelineTargetInfo
+    {
+        public GPUTextureFormat DepthStencilFormat;
+        public bool HasDepthStencilTarget;
+    }
+
+    public struct GPUColorTargetBlendState
+    {
+        public GPUBlendFactor SrcColorBlendFactor, DstColorBlendFactor;
+        public GPUBlendOp ColorBlendOp;
+        public GPUBlendFactor SrcAlphaBlendFactor, DstAlphaBlendFactor;
+        public GPUBlendOp AlphaBlendOp;
+        public GPUColorComponentFlags ColorWriteMask;
+        public bool EnableBlend, EnableColorWriteMask;
+    }
+
+    public struct GPUColorTargetDescription
+    {
+        public GPUTextureFormat Format;
+        public GPUColorTargetBlendState BlendState;
+    }
+
+    public struct GPUGraphicsPipelineCreateInfo
+    {
+        public nint VertexShader, FragmentShader;
+        public GPUPrimitiveType PrimitiveType;
+        public GPURasterizerState RasterizerState;
+        public GPUMultisampleState MultisampleState;
+        public GPUDepthStencilState DepthStencilState;
+        public GPUGraphicsPipelineTargetInfo TargetInfo;
+    }
+
+    public struct GPUColorTargetInfo
+    {
+        public nint Texture;
+        public uint MipLevel, LayerOrDepthPlane;
+        public FColor ClearColor;
+        public GPULoadOp LoadOp;
+        public GPUStoreOp StoreOp;
+        public nint ResolveTexture;
+        public uint ResolveMipLevel, ResolveLayer;
+        public bool Cycle;
+    }
+
+    public struct GPUDepthStencilTargetInfo
+    {
+        public nint Texture;
+        public float ClearDepth;
+        public GPULoadOp LoadOp, StencilLoadOp;
+        public GPUStoreOp StoreOp, StencilStoreOp;
+        public bool Cycle;
+    }
+
+    public struct GPUTextureSamplerBinding { public nint Texture, Sampler; }
+    public struct GPUBufferBinding { public nint Buffer; public uint Offset; }
+    public struct GPUBufferLocation { public nint Buffer; public uint Offset; }
+    public struct GPUBufferRegion { public nint Buffer; public uint Offset, Size; }
+    public struct GPUTransferBufferLocation { public nint TransferBuffer; public uint Offset; }
+    public struct GPUTextureTransferInfo { public nint TransferBuffer; public uint Offset, PixelsPerRow, RowsPerLayer; }
+    public struct GPUTextureLocation { public nint Texture; public uint MipLevel, Layer, X, Y, Z; }
+    public struct GPUTextureRegion { public nint Texture; public uint MipLevel, Layer, X, Y, Z, W, H, D; }
+    public struct GPUViewport { public float X, Y, W, H, MinDepth, MaxDepth; }
+    public struct GPUBlitRegion { public nint Texture; public uint MipLevel, LayerOrDepthPlane, X, Y, W, H; }
+
+    public struct GPUBlitInfo
+    {
+        public GPUBlitRegion Source, Destination;
+        public GPULoadOp LoadOp;
+        public FColor ClearColor;
+        public GPUFilter Filter;
+    }
+}

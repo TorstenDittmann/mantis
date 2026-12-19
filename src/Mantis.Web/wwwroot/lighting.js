@@ -38,7 +38,16 @@ layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec4 color;
 layout(location=3) in vec2 uv;
+#ifdef WGPU
+// WGSL takes matrix attributes as four columns.
+layout(location=4) in vec4 model0;
+layout(location=5) in vec4 model1;
+layout(location=6) in vec4 model2;
+layout(location=7) in vec4 model3;
+#define model mat4(model0, model1, model2, model3)
+#else
 layout(location=4) in mat4 model;
+#endif
 layout(location=8) in vec4 tint;
 #ifdef MAPPED
 layout(location=9) in vec2 uv1;
@@ -1307,7 +1316,16 @@ layout(set = 2, binding = 2) uniform sampler2D exposureMap;
 // Bloom intensity, then 1 to read the automatic exposure.
 layout(location = 3) flat in vec4 glow;
 // Color grading: white balance and contrast, lift and saturation, gamma and an active flag, gain.
+#ifdef WGPU
+// WGSL varyings cannot be arrays.
+layout(location = 4) flat in vec4 grade0;
+layout(location = 5) flat in vec4 grade1;
+layout(location = 6) flat in vec4 grade2;
+layout(location = 7) flat in vec4 grade3;
+#define grade vec4[4](grade0, grade1, grade2, grade3)
+#else
 layout(location = 4) flat in vec4 grade[4];
+#endif
 #define glowAmount glow.x
 #define autoExposure glow.y
 #endif
@@ -1868,10 +1886,27 @@ layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec4 color;
 layout(location=3) in vec2 uv;
+#ifdef WGPU
+// WGSL takes matrix attributes as four columns.
+layout(location=4) in vec4 model0;
+layout(location=5) in vec4 model1;
+layout(location=6) in vec4 model2;
+layout(location=7) in vec4 model3;
+#define model mat4(model0, model1, model2, model3)
+#else
 layout(location=4) in mat4 model;
+#endif
 layout(location=8) in vec4 tint;
 layout(location=9) in vec3 previousPosition;
+#ifdef WGPU
+layout(location=10) in vec4 previousModel0;
+layout(location=11) in vec4 previousModel1;
+layout(location=12) in vec4 previousModel2;
+layout(location=13) in vec4 previousModel3;
+#define previousModel mat4(previousModel0, previousModel1, previousModel2, previousModel3)
+#else
 layout(location=10) in mat4 previousModel;
+#endif
 #ifdef MAPPED
 layout(location=14) in vec2 uv1;
 VARY(0) out vec4 albedo;
@@ -2161,15 +2196,15 @@ ivec2 topDown(int height) {
     return p;
 }
 
-// Read a texel counted from the top left.
-vec4 fetch(sampler2D map, ivec2 p) {
-    ivec2 size = textureSize(map, 0);
+// Read a texel counted from the top left. A macro, because WGSL cannot pass a combined sampler.
+ivec2 fetchCoord(ivec2 p, ivec2 size) {
     p = clamp(p, ivec2(0), size - 1);
 #ifdef WEB
     p.y = size.y - 1 - p.y;
 #endif
-    return texelFetch(map, p, 0);
+    return p;
 }
+#define fetch(map, p) texelFetch(map, fetchCoord(p, textureSize(map, 0)), 0)
 
 // Step 0: the mean log2 luminance of a 16 x 16 block of the world, and the block's share of
 // covered pixels. The target is the world size divided by 16, rounded up.

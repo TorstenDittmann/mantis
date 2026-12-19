@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- WebGPU device layer. Desktop builds load wgpu-native, pinned below and verified by SHA-256. -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <WgpuVersion>v29.0.1.1</WgpuVersion>
+    <WgpuCache>$(NuGetPackageRoot)mantis.wgpu-native/$(WgpuVersion)/</WgpuCache>
+    <WgpuCache Condition="'$(NuGetPackageRoot)' == ''">$(UserProfile)$(HOME)/.nuget/packages/mantis.wgpu-native/$(WgpuVersion)/</WgpuCache>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mantis.Sdl" />
+    <InternalsVisibleTo Include="Mantis.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="wgpu-native-LICENSE.txt" Link="licenses/wgpu-native.txt"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <WgpuNative Include="linux-x64" Asset="linux-x86_64" File="libwgpu_native.so" Hash="95A4D90C071005A98D03EAB348BEAA6B07E16EB00D1DCDB9F8348F75EB97EC5A" />
+    <WgpuNative Include="linux-arm64" Asset="linux-aarch64" File="libwgpu_native.so" Hash="015FCDF1DBAE82E614A783CC38017E5399AE0927A889FE9B69C9B664BC61B47A" />
+    <WgpuNative Include="win-x64" Asset="windows-x86_64-msvc" File="wgpu_native.dll" Hash="7E67D7445C42AEB85E30F88930FD8D7D83EE769E3390AEB1ADA75EBF3CF78132" />
+    <WgpuNative Include="win-arm64" Asset="windows-aarch64-msvc" File="wgpu_native.dll" Hash="4A876421A8C1E5FE72F849B3722214280FE485CB1C56F77F8B0C82414BE5B29F" />
+    <WgpuNative Include="osx-arm64" Asset="macos-aarch64" File="libwgpu_native.dylib" Hash="A5797A37B1ADF720BCD5DCFFB291EDBBD5B7B14BE0A3874C28E6393A655A7A3E" />
+    <WgpuNative Include="osx-x64" Asset="macos-x86_64" File="libwgpu_native.dylib" Hash="8E2F7378548DDD0E2CF21E7D864DDA46E953F0AF724855A33778B85EAD206D41" />
+  </ItemGroup>
+  <!-- Fetch each release archive once into the package cache, like a NuGet restore, then copy the libraries
+       to runtimes/<rid>/native in every consuming output. Set MantisWgpuRids to limit the platforms. -->
+  <Target Name="FetchWgpuNative" BeforeTargets="AssignTargetPaths">
+    <PropertyGroup>
+      <!-- A runtime-specific publish carries only its own library. -->
+      <_WgpuRids>$(MantisWgpuRids)</_WgpuRids>
+      <_WgpuRids Condition="'$(_WgpuRids)' == ''">$(RuntimeIdentifier)</_WgpuRids>
+    </PropertyGroup>
+    <ItemGroup>
+      <_WgpuWanted Include="@(WgpuNative)" Condition="'$(_WgpuRids)' == '' or $([System.String]::Copy(';$(_WgpuRids);').Contains(';%(Identity);'))" />
+    </ItemGroup>
+    <DownloadFile Condition="!Exists('$(WgpuCache)%(_WgpuWanted.Identity)/%(_WgpuWanted.File)')"
+                  SourceUrl="https://github.com/gfx-rs/wgpu-native/releases/download/$(WgpuVersion)/wgpu-%(_WgpuWanted.Asset)-release.zip"
+                  DestinationFolder="$(WgpuCache)%(_WgpuWanted.Identity)/" DestinationFileName="wgpu.zip" Retries="3" />
+    <VerifyFileHash Condition="Exists('$(WgpuCache)%(_WgpuWanted.Identity)/wgpu.zip')"
+                    File="$(WgpuCache)%(_WgpuWanted.Identity)/wgpu.zip" Hash="%(_WgpuWanted.Hash)" />
+    <Unzip Condition="Exists('$(WgpuCache)%(_WgpuWanted.Identity)/wgpu.zip')"
+           SourceFiles="$(WgpuCache)%(_WgpuWanted.Identity)/wgpu.zip"
+           DestinationFolder="$(WgpuCache)%(_WgpuWanted.Identity)/" Include="lib/%(_WgpuWanted.File);LICENSE*" />
+    <Copy Condition="Exists('$(WgpuCache)%(_WgpuWanted.Identity)/lib/%(_WgpuWanted.File)')"
+          SourceFiles="$(WgpuCache)%(_WgpuWanted.Identity)/lib/%(_WgpuWanted.File)"
+          DestinationFolder="$(WgpuCache)%(_WgpuWanted.Identity)/" />
+    <Delete Files="$(WgpuCache)%(_WgpuWanted.Identity)/wgpu.zip" />
+    <ItemGroup>
+      <None Include="$(WgpuCache)%(_WgpuWanted.Identity)/%(_WgpuWanted.File)"
+            Link="runtimes/%(_WgpuWanted.Identity)/native/%(_WgpuWanted.File)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

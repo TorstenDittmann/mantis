@@ -1,4 +1,4 @@
-using static SDL3.SDL;
+using static Mantis.Gpu.Api;
 
 namespace Mantis.Sdl;
 
@@ -8,7 +8,8 @@ public sealed partial class SdlHost
     // need the drawable's pixel dimensions. Coalesce resize bursts in PollInputs.
     private void RefreshWindowSize()
     {
-        Check(GetWindowSizeInPixels(_window, out int width, out int height));
+        var (pixelsWide, pixelsHigh) = WindowPixels();
+        int width = (int)pixelsWide, height = (int)pixelsHigh;
         if (width <= 0 || height <= 0 || (width == Width && height == Height)) return;
         ResizeTargets(width, height);
     }

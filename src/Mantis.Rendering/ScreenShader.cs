@@ -13,36 +13,32 @@ public sealed class ScreenShader
     /// <summary>Named vec4 inputs of one effect.</summary>
     public const int ParameterLimit = 8;
     /// <summary>Format tag of a prepared screen file.</summary>
-    public const string Format = "mantis.screen/1";
+    public const string Format = "mantis.screen/2";
 
     private readonly Vector4[] _defaults;
     private readonly string[] _names;
-    private readonly byte[] _spirv;
 
     /// <summary>Wrap prepared code. Games load it through Assets.Screen rather than calling this.</summary>
     /// <param name="name">Asset ID used in diagnostics.</param>
     /// <param name="parameters">Parameter names in uniform order.</param>
     /// <param name="defaults">One default value per parameter.</param>
-    /// <param name="spirv">Vulkan fragment module for the engine's post-process vertex stage.</param>
-    /// <param name="msl">Metal fragment source with entry point main0.</param>
+    /// <param name="wgsl">WebGPU fragment module for the engine's post-process vertex stage, with entry point main.</param>
     /// <param name="glsl">Screen function and parameter macros appended to the WebGL template.</param>
     public ScreenShader(string name, IReadOnlyList<string> parameters, IReadOnlyList<Vector4> defaults,
-        byte[] spirv, string msl, string glsl)
+        string wgsl, string glsl)
     {
-        PreparedProgram.Validate("screen", ParameterLimit, name, parameters, defaults, spirv, msl, glsl);
+        PreparedProgram.Validate("screen", ParameterLimit, name, parameters, defaults, wgsl, glsl);
         Name = name;
         _names = [.. parameters];
         Parameters = Array.AsReadOnly(_names);
         _defaults = [.. defaults];
-        _spirv = [.. spirv];
-        Msl = msl;
+        Wgsl = wgsl;
         Glsl = glsl;
     }
 
     public string Name { get; }
     public IReadOnlyList<string> Parameters { get; }
-    public ReadOnlySpan<byte> Spirv => _spirv;
-    public string Msl { get; }
+    public string Wgsl { get; }
     public string Glsl { get; }
 
     /// <summary>The value a new effect assigns to a parameter.</summary>
@@ -64,13 +60,13 @@ public sealed class ScreenShader
     }
 
     /// <summary>Write the prepared JSON form read by <see cref="Load"/>.</summary>
-    public void Save(Stream output) => PreparedProgram.Save(output, Format, Name, _names, _defaults, _spirv, Msl, Glsl);
+    public void Save(Stream output) => PreparedProgram.Save(output, Format, Name, _names, _defaults, Wgsl, Glsl);
 
     /// <summary>Read a prepared screen function. Throws InvalidDataException for a malformed file.</summary>
     public static ScreenShader Load(Stream input)
     {
-        var (name, names, defaults, spirv, msl, glsl) = PreparedProgram.Read(input, Format, "screen");
-        try { return new ScreenShader(name, names, defaults, spirv, msl, glsl); }
+        var (name, names, defaults, wgsl, glsl) = PreparedProgram.Read(input, Format, "screen");
+        try { return new ScreenShader(name, names, defaults, wgsl, glsl); }
         catch (ArgumentException e) { throw new InvalidDataException("Invalid prepared screen. " + e.Message, e); }
     }
 }

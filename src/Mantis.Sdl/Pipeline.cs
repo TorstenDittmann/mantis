@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using Mantis.Rendering;
 using Vertex = Mantis.Rendering.Vertex;
-using static SDL3.SDL;
+using static Mantis.Gpu.Api;
 
 namespace Mantis.Sdl;
 
@@ -159,12 +159,11 @@ public sealed partial class SdlHost
 
     private nint Shader(string name, GPUShaderStage stage, uint samplers = 0)
     {
-        bool metal = OperatingSystem.IsMacOS();
-        string resource = $"Mantis.Sdl.Shaders.{name}.{(metal ? "metal" : "spv")}";
+        string resource = $"Mantis.Sdl.Shaders.{name}.wgsl";
         using var stream = typeof(SdlHost).Assembly.GetManifestResourceStream(resource)
             ?? throw new InvalidOperationException($"Missing shader {resource}");
-        byte[] code = new byte[stream.Length + (metal ? 1 : 0)];
-        stream.ReadExactly(code.AsSpan(0, (int)stream.Length));
+        byte[] code = new byte[stream.Length];
+        stream.ReadExactly(code);
         uint uniforms = name switch
         {
             "fog.vert" => 0,
@@ -180,9 +179,7 @@ public sealed partial class SdlHost
     // A prepared surface reads the local lights and its own parameter block.
     private nint SurfaceFragment(SurfaceShader surface, uint samplers, bool mapped)
     {
-        byte[] code = OperatingSystem.IsMacOS()
-            ? [.. System.Text.Encoding.UTF8.GetBytes(mapped ? surface.MappedMsl! : surface.Msl), 0]
-            : (mapped ? surface.MappedSpirv : surface.Spirv).ToArray();
+        byte[] code = System.Text.Encoding.UTF8.GetBytes(mapped ? surface.MappedWgsl! : surface.Wgsl);
         try { return Shader(code, GPUShaderStage.Fragment, samplers, 2); }
         catch (InvalidOperationException e)
         {
@@ -192,14 +189,13 @@ public sealed partial class SdlHost
 
     private nint Shader(byte[] code, GPUShaderStage stage, uint samplers, uint uniformBuffers)
     {
-        bool metal = OperatingSystem.IsMacOS();
         var info = new GPUShaderCreateInfo
         {
             Stage = stage,
-            Format = metal ? GPUShaderFormat.MSL : GPUShaderFormat.SPIRV,
+            Format = GPUShaderFormat.WGSL,
             NumUniformBuffers = uniformBuffers,
             NumSamplers = samplers
         };
-        return Require(CreateGPUShader(_device, info, code, metal ? "main0" : "main"));
+        return Require(CreateGPUShader(_device, info, code, "main"));
     }
 }

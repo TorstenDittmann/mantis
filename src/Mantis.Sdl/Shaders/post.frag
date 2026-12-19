@@ -31,7 +31,16 @@ layout(set = 2, binding = 2) uniform sampler2D exposureMap;
 // Bloom intensity, then 1 to read the automatic exposure.
 layout(location = 3) flat in vec4 glow;
 // Color grading: white balance and contrast, lift and saturation, gamma and an active flag, gain.
+#ifdef WGPU
+// WGSL varyings cannot be arrays.
+layout(location = 4) flat in vec4 grade0;
+layout(location = 5) flat in vec4 grade1;
+layout(location = 6) flat in vec4 grade2;
+layout(location = 7) flat in vec4 grade3;
+#define grade vec4[4](grade0, grade1, grade2, grade3)
+#else
 layout(location = 4) flat in vec4 grade[4];
+#endif
 #define glowAmount glow.x
 #define autoExposure glow.y
 #endif

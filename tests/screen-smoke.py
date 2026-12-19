@@ -74,7 +74,7 @@ def prepare(root):
     screen = folder / 'Assets' / manifest['screens']['crt']
     assert screen.suffix == '.screen', manifest
     data = json.loads(screen.read_text())
-    assert data['format'] == 'mantis.screen/1' and [p['name'] for p in data['parameters']] == list(PARAMETERS)
+    assert data['format'] == 'mantis.screen/2' and [p['name'] for p in data['parameters']] == list(PARAMETERS)
     assert data['parameters'][1]['default'] == [0, 0, 0, 0], data['parameters']
 
     # A verified unchanged preparation needs no compiler.
