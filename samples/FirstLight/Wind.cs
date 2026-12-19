@@ -54,9 +54,9 @@ partial class Film
         bool forest = Forest;
         if (forest) foreach (var group in swaying)
         {
-            for (int i = 0; i < group.Half.Length; i++)
+            for (int i = 0; i < group.Rest.Length; i++)
             {
-                var m = group.Half[i].Model;
+                var m = group.Rest[i].Model;
                 var o = m.Translation;
                 float size = V(m.M21, m.M22, m.M23).Length();
                 Vector3 d;
@@ -67,7 +67,7 @@ partial class Film
                 }
                 else d = V(.5f * .031f * Sin(t * 1.98f + o.Z), 0, 0);
                 m.M21 += d.X; m.M22 += d.Y; m.M23 += d.Z;
-                group.Live![i] = group.Half[i] with { Model = m };
+                group.Live![i] = group.Rest[i] with { Model = m };
             }
         }
         // Copper beech leaves tumble down through the light.

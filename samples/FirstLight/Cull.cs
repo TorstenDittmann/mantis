@@ -1,19 +1,14 @@
 // Visibility for the forest. The standard renderer draws every batch it is given in the depth,
 // colour and each shadow cascade, so the film hands it only what the frame can see: instances
-// are grouped into ground cells, cells outside the view are dropped, distant undergrowth thins
-// out, and small plants stay out of the shadow maps, as the original Metal viewer did.
+// are grouped into ground cells and cells outside the view are dropped. Every visible instance
+// draws its full mesh. Small plants stay out of the shadow maps, as the original Metal viewer did.
 partial class Film
 {
     sealed class Cell
     {
         public required int Kind;
         public required Mesh Mesh;
-        // Coarser index lists over the same vertices, for distance and for the shadow maps.
-        public required Mesh Coarse, Coarsest;
         public required Instance[] Rest;
-        // A half, a third and a sixth of the instances, in a shuffled order. Even the nearest undergrowth
-        // draws half: the meadow is planted at about a hundred blades a square metre.
-        public required Instance[] Half, Sparse, Distant;
         public required Vector3 Center;
         public required float Radius;
         // Undergrowth near the camera bends with the wind. Only these cells upload each frame.
@@ -22,9 +17,9 @@ partial class Film
     }
 
     const float CellSize = 8;
-    // Undergrowth is detailed within Touch, sways within Lush, thins out beyond it and disappears
-    // beyond Far, inside the fog.
-    const float Touch = 3, Lush = 8, Near = 20, Far = 44, ShadowRange = 66;
+    // Undergrowth sways within Lush; farther away the motion is too small to see. Casters beyond
+    // ShadowRange fall outside the shadow cascades.
+    const float Lush = 12, ShadowRange = 66;
     readonly List<Cell> cells = [];
 
     // Grass, sorrel, flowers and litter. Their shadows are a few texels wide.
@@ -45,15 +40,6 @@ partial class Film
             if (!groups.TryGetValue(key, out var list)) groups[key] = list = [];
             list.Add(instance);
         }
-        var shuffle = new Random(kind * 7919 + b.Instances.Length);
-        // Boxes are sized in metres at the batch's median instance scale, so a tall trunk keeps its shape
-        // while a grass blade collapses to a few triangles.
-        var scales = b.Instances.Select(i => V(i.Model.M21, i.Model.M22, i.Model.M23).Length()).Order().ToArray();
-        float typical = Max(1e-3f, scales[scales.Length / 2]);
-        // Trees, rocks and ledges keep enough boxes to hold their silhouette at the far levels.
-        bool small = Undergrowth(kind);
-        var coarse = Simplify(mesh, kind, .1f / typical, small ? 4 : 3, small ? 10 : 24, true);
-        var coarsest = Simplify(mesh, kind, .32f / typical, small ? 3 : 2, small ? 5 : 12, false);
         foreach (var list in groups.Values)
         {
             lo = new Vector3(float.MaxValue); hi = -lo;
@@ -66,13 +52,7 @@ partial class Film
                 var c = Vector3.Transform(middle, m);
                 lo = Vector3.Min(lo, c - new Vector3(r)); hi = Vector3.Max(hi, c + new Vector3(r));
             }
-            var rest = list.ToArray();
-            var order = rest.ToArray(); shuffle.Shuffle(order);
-            cells.Add(new()
-            {
-                Kind = kind, Mesh = mesh, Coarse = coarse, Coarsest = coarsest, Rest = rest, Half = order[..Math.Max(1, order.Length / 2)], Sparse = order[..Math.Max(1, order.Length / 3)], Distant = order[..Math.Max(1, order.Length / 6)],
-                Center = (lo + hi) / 2, Radius = (hi - lo).Length() / 2
-            });
+            cells.Add(new() { Kind = kind, Mesh = mesh, Rest = list.ToArray(), Center = (lo + hi) / 2, Radius = (hi - lo).Length() / 2 });
         }
     }
 
@@ -106,66 +86,22 @@ partial class Film
             if (Undergrowth(cell.Kind))
             {
                 cell.Swaying = seen && distance < Lush && Sways(cell.Kind) && Forest;
-                if (!seen || distance > Far) continue;
+                if (!seen) continue;
                 if (cell.Swaying)
                 {
-                    cell.Live ??= new(cell.Half);
+                    cell.Live ??= new(cell.Rest);
                     swayingNow.Add(cell);
-                    scene.Batches.Add(cell.Live.Bind(distance < Touch ? cell.Mesh : cell.Coarse, RenderPass.Color));
+                    scene.Batches.Add(cell.Live.Bind(cell.Mesh, RenderPass.Color));
                 }
-                else if (distance < Lush) scene.Batches.Add(new(distance < Touch ? cell.Mesh : cell.Coarse, cell.Half) { Passes = RenderPass.Color });
-                else if (distance < Near) scene.Batches.Add(new(cell.Coarse, cell.Sparse) { Passes = RenderPass.Color });
-                else scene.Batches.Add(new(cell.Coarsest, cell.Distant) { Passes = RenderPass.Color });
+                else scene.Batches.Add(new(cell.Mesh, cell.Rest) { Passes = RenderPass.Color });
                 continue;
             }
-            bool casts = distance < ShadowRange && InView(cell.Center, cell.Radius + lean);
-            // Trees, rocks and ledges always show their full mesh: vertex clustering shreds branch tiers.
-            // Shadow maps are filtered over several centimetres, so casters use the coarsest outline.
             if (seen) scene.Batches.Add(new(cell.Mesh, cell.Rest) { Passes = RenderPass.Color });
-            if (casts) scene.Batches.Add(new(cell.Coarsest, cell.Rest) { Passes = RenderPass.Shadow });
+            if (distance < ShadowRange && InView(cell.Center, cell.Radius + lean))
+                scene.Batches.Add(new(cell.Mesh, cell.Rest) { Passes = RenderPass.Shadow });
         }
     }
 
-    // Merge the vertices that fall in each box of a grid over the mesh, keeping the first vertex
-    // of each box and the triangles that still span three boxes. Sided levels keep faces pointing
-    // apart in separate boxes. The coarsest level merges them, for distance and shadows.
-    Mesh Simplify(Mesh mesh, int kind, float box, int fewest, int most, bool sided)
-    {
-        var lo = new Vector3(float.MaxValue); var hi = -lo;
-        foreach (var v in mesh.Vertices) { lo = Vector3.Min(lo, v.Position); hi = Vector3.Max(hi, v.Position); }
-        // Between fewest and most boxes along each axis, so thin blades keep a shape and trunks coarsen.
-        var extent = Vector3.Max(hi - lo, new Vector3(1e-4f));
-        float Along(float length) => length / Math.Clamp(length / box, fewest, most);
-        var size = V(Along(extent.X), Along(extent.Y), Along(extent.Z));
-        var first = new Dictionary<(int, int, int, int), uint>();
-        var map = new uint[mesh.Vertices.Length];
-        for (int i = 0; i < map.Length; i++)
-        {
-            var v = mesh.Vertices[i];
-            var q = (v.Position - lo) / size;
-            int facing = sided ? (v.Normal.X > 0 ? 1 : 0) | (v.Normal.Y > 0 ? 2 : 0) | (v.Normal.Z > 0 ? 4 : 0) : 0;
-            var key = ((int)q.X, (int)q.Y, (int)q.Z, facing);
-            if (!first.TryGetValue(key, out uint keep)) first[key] = keep = (uint)i;
-            map[i] = keep;
-        }
-        var kept = new List<uint>();
-        var seen = new HashSet<(uint, uint, uint)>();
-        for (int i = 0; i < mesh.Indices.Length; i += 3)
-        {
-            uint a = map[mesh.Indices[i]], b = map[mesh.Indices[i + 1]], c = map[mesh.Indices[i + 2]];
-            if (a == b || b == c || a == c) continue;
-            // The same triangle in any rotation is drawn once.
-            var t = a < b && a < c ? (a, b, c) : b < c ? (b, c, a) : (c, a, b);
-            if (seen.Add(t)) kept.AddRange([a, b, c]);
-        }
-        if (kept.Count == 0) kept.AddRange(mesh.Indices[..3]);
-        var lod = new Mesh(mesh.Vertices, kept.ToArray()) { Material = mesh.Material, Shading = mesh.Shading, Maps = mesh.Maps, Uv1 = mesh.Uv1 };
-        kinds[lod] = kind;
-        return lod;
-    }
-
-    public IEnumerable<(int Kind, int Full, int Coarse, int Coarsest)> Levels() =>
-        cells.DistinctBy(c => c.Mesh).Select(c => (c.Kind, c.Mesh.Indices.Length / 3, c.Coarse.Indices.Length / 3, c.Coarsest.Indices.Length / 3));
-
+    // The forest is in view before the crane rises over the gorge and after it returns.
     bool Forest => time < 21 || time > 26.5f;
 }

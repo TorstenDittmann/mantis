@@ -66,8 +66,6 @@ class Checks
         var film = new Film();
         film.Reset();
         film.Draw(true, 16f / 9, 0);
-        foreach (var (kind, full, coarse, coarsest) in film.Levels())
-            Console.WriteLine($"  kind {kind,2} mesh: {full,6} / {coarse,6} / {coarsest,6} triangles");
         foreach (int tick in new[] { 300, 600, 1000, 1500, 1800, 2100 })
         {
             while (film.Tick < tick) film.Step();

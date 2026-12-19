@@ -210,7 +210,7 @@ partial class Film
         return (vertices.ToArray(), indices, uv1.ToArray());
     }
 
-    internal static int Facing(Vector3 n)
+    static int Facing(Vector3 n)
     {
         var m = Vector3.Abs(n);
         return m.X >= m.Y && m.X >= m.Z ? 0 : m.Y >= m.Z ? 1 : 2;
