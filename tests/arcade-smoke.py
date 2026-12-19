@@ -32,18 +32,19 @@ def test_arcade(url):
             page.goto(url + '/index.html#' + slug)
             expect(page.locator('#title')).to_have_text(title)
             page.wait_for_function('document.querySelector("#cover").naturalWidth > 0')
-            page.locator('#watch').click()
+            # Follow the gallery links with readable frames: headless browsers cannot read a WebGPU canvas,
+            # and on CI's software WebGPU a presenting page can lose its device in long runs. web-smoke and
+            # project-web-smoke cover the presenting page.
+            watch = page.locator('#watch').get_attribute('href')
+            play = page.locator('#play').get_attribute('href')
+            assert watch and play, (watch, play)
+            page.goto(capture(f'{url}/{watch}'))
             page.wait_for_selector('body[data-ready]')
             expect(page.locator('h1')).to_have_text(title)
             # The replay must advance without input and reach the same result as the CPU run.
             expect(page.locator('#mode')).to_have_text('Cleared', timeout=90000)
             expect(page.locator('#tick')).to_have_text(f'Tick {end}')
-            page.go_back()
-            expect(page.locator('#title')).to_have_text(title)
-            page.locator('#play').click()
-            page.wait_for_selector('body[data-ready]')
-            # Open the same live link with readable frames. Headless browsers cannot read a WebGPU canvas.
-            page.goto(capture(page.url))
+            page.goto(capture(f'{url}/{play}'))
             page.wait_for_selector('body[data-ready]')
             expect(page.locator('#mode')).to_have_text('Live')
             page.keyboard.press('p')
