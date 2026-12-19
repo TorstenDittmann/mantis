@@ -48,6 +48,12 @@ public sealed class InstanceBlocks
     /// <summary>Upper corner of one block's world bounds.</summary>
     public Vector3 Max(int block) => _max[block];
 
+    /// <summary>
+    /// 1 when no instance mirrors the mesh, -1 when every instance does and 0 when the batch mixes both.
+    /// An instance mirrors when the determinant of its model matrix is negative, as the lit programs decide.
+    /// </summary>
+    public int Orientation { get; private set; }
+
     /// <summary>The blocks of a batch, refreshed if its mesh or instances changed since the last call.</summary>
     public static InstanceBlocks Of(in Batch batch)
     {
@@ -81,6 +87,16 @@ public sealed class InstanceBlocks
         // Read the matrices in place. Dynamic arrays refresh every frame they change.
         var models = MemoryMarshal.Cast<Instance, float>(instances.AsSpan());
         const int Stride = 20;
+        int mirrored = 0;
+        for (int i = 0; i < instances.Length; i++)
+        {
+            var m = models.Slice(i * Stride, 12);
+            var x = new Vector3(m[0], m[1], m[2]);
+            var y = new Vector3(m[4], m[5], m[6]);
+            var z = new Vector3(m[8], m[9], m[10]);
+            if (Vector3.Dot(x, Vector3.Cross(y, z)) < 0) mirrored++;
+        }
+        Orientation = mirrored == 0 ? 1 : mirrored == instances.Length ? -1 : 0;
         for (int block = 0; block < Count; block++)
         {
             var min = new Vector3(float.PositiveInfinity);

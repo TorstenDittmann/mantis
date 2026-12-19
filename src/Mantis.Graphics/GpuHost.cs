@@ -559,12 +559,7 @@ public partial class GpuHost : IDisposable
             nint wanted = shading != null && (!shadow || moved)
                 ? SurfacePipeline(shading.Shader, shadow ? SurfaceProgram.Shadow
                     : required == RenderPass.Transparent ? SurfaceProgram.Transparent : SurfaceProgram.Color, maps != null)
-                : maps != null ? required switch
-                {
-                    RenderPass.Shadow => camera ? _prepassCutoutPipeline : _cutoutPipeline,
-                    RenderPass.Transparent => _mappedAlphaPipeline,
-                    _ => _mappedPipeline
-                } : pipeline;
+                : maps != null ? MappedProgram(required, camera, FacesOf(batch, maps)) : pipeline;
             if (wanted != bound)
             {
                 BindGPUGraphicsPipeline(pass, wanted);
