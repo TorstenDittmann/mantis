@@ -8,10 +8,15 @@ uniform highp sampler2D sceneColor;
 uniform vec4 postTint;
 uniform vec4 postLens;
 uniform highp sampler2D bloomColor;
-uniform float postGlow;
+uniform highp sampler2D exposureMap;
+// Bloom intensity, then 1 to read the automatic exposure from exposureMap.
+uniform vec4 postGlow;
+uniform vec4 postGrade[4];
 #define colorScale postTint
 #define lens postLens
-#define glowAmount postGlow
+#define glowAmount postGlow.x
+#define autoExposure postGlow.y
+#define grade postGrade
 #else
 layout(set = 2, binding = 0) uniform sampler2D sceneColor;
 // Half-resolution glow in exposed linear light. Read only when the bloom intensity is positive.
@@ -21,9 +26,14 @@ layout(location = 1) in vec2 texCoord;
 // Pixel size (negative for a row count), scanline and vignette amounts, then 1 to write
 // linear values to an sRGB view texture.
 layout(location = 2) flat in vec4 lens;
-// Bloom intensity.
+// Automatic exposure in stops at texel (0, 0). Read only when glow.y is 1.
+layout(set = 2, binding = 2) uniform sampler2D exposureMap;
+// Bloom intensity, then 1 to read the automatic exposure.
 layout(location = 3) flat in vec4 glow;
+// Color grading: white balance and contrast, lift and saturation, gamma and an active flag, gain.
+layout(location = 4) flat in vec4 grade[4];
 #define glowAmount glow.x
+#define autoExposure glow.y
 #endif
 layout(location = 0) out vec4 pixel;
 
@@ -92,13 +102,27 @@ vec3 mantisBloom(vec2 uv) {
     return texture(bloomColor, uv).rgb;
 }
 
-// Exposure multiplier, bloom, fitted ACES curve, linear tint, then one display transfer.
-// uv locates the pixel for bloom, counted from the top left.
+// Exposure multiplier, bloom, white balance, contrast and saturation, fitted ACES curve, lift,
+// gain and gamma, linear tint, then one display transfer. uv locates the pixel for bloom, counted
+// from the top left. See docs/post-effects.md#color-grading.
 vec3 mantisGrade(vec3 original, vec2 uv) {
     if (colorScale.w > 0.) {
-        vec3 x = max(original, vec3(0.)) * colorScale.w;
+        float exposure = colorScale.w;
+        if (autoExposure > 0.) exposure *= exp2(texelFetch(exposureMap, ivec2(0), 0).x);
+        vec3 x = max(original, vec3(0.)) * exposure;
         if (glowAmount > 0.) x += mantisBloom(uv) * glowAmount;
+        bool graded = grade[2].w > 0.;
+        if (graded) {
+            x *= grade[0].rgb;
+            x = .18 * pow(max(x, vec3(1e-10)) / .18, vec3(grade[0].w));
+            float l = dot(x, vec3(.2126, .7152, .0722));
+            x = max(vec3(l) + (x - vec3(l)) * grade[1].w, vec3(0.));
+        }
         vec3 mapped = clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.);
+        if (graded) {
+            mapped = clamp(mapped * grade[3].rgb + grade[1].rgb * (1. - mapped), 0., 1.);
+            mapped = pow(mapped, 1. / grade[2].rgb);
+        }
         return linearToSrgb(mapped * colorScale.rgb);
     }
     return original * colorScale.rgb;

@@ -15,6 +15,7 @@ scene.PostTint = new Vector3(1f, .96f, .92f); // Optional warm grade.
 - Supply `Scene.Lighting` and a [PBR material](materials.md) on every visible opaque and transparent world mesh. Older surface effects write display colors, so the graph rejects those combinations before submission. A shadow-only draw can use plain geometry. Draw the HUD with ordinary overlay batches.
 - Supply linear RGB for clear color in HDR and for material, vertex and instance factors. Base color and emission textures store sRGB. The shader decodes RGB only. Normal, occlusion, roughness, metallic and alpha values are data and pass through without a transfer function.
 - To return to direct rendering, clear both `HdrExposure` and `PostTint`. A tint on its own keeps the original display-space grading behavior.
+- For [automatic exposure, color grading, depth of field and motion blur](post-effects.md), keep `HdrExposure` set. With automatic exposure it becomes a compensation in stops.
 
 ## Trace a pixel
 
@@ -52,6 +53,10 @@ Bloom requires `HdrExposure`, since an RGBA8 world never exceeds one. The thresh
 The glow runs inside the post-process stage, on the main camera only. It first thresholds the resolved world into a half-resolution RGBA16F target. Then it halves that target up to seven times, while each level stays at least two pixels tall, with a 13-tap filter. On the way back up, each level blends a 3 × 3 tent of the smaller level with its own image, weighted by `Scatter`. The half-resolution result is added to the exposed world before the tone curve, so glow saturates like any other light. With a `Lens` pixel size above one, each block repeats the glow at its center along with the world.
 
 The chain uses `2 × levels − 1` targets, counted in `TargetCount` and `TargetBytes`. At 1920 × 1080 that is 13 targets and about 11 MB. Both hosts report the level count as `BloomLevels` on SDL and `bloomLevels` in the WebGL profile. If HDR falls back to RGBA8, bloom turns off and reports zero levels. Camera views do not bloom yet.
+
+## Other post effects
+
+[Automatic exposure, color grading, depth of field and motion blur](post-effects.md) run in the same stage. Depth of field and motion blur blur the world before bloom, metering reads the result, and the grade wraps the tone curve.
 
 ## Temporal anti-aliasing
 

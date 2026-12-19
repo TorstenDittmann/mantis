@@ -2,10 +2,13 @@
 // The level read by this step, then the larger level an upsample blends into.
 layout(set = 2, binding = 0) uniform sampler2D source;
 layout(set = 2, binding = 1) uniform sampler2D detail;
+// Automatic exposure in stops at texel (0, 0). Read by the prefilter when step.z is 1.
+layout(set = 2, binding = 2) uniform sampler2D exposureMap;
 // Threshold, soft knee, scatter and intensity. See Mantis.Rendering.Bloom.
 layout(location = 0) flat in vec4 bloom;
 layout(location = 1) in vec2 texCoord;
-// Step: 0 prefilters the world, 1 halves a level, 2 upsamples onto a larger one. Then exposure.
+// Step: 0 prefilters the world, 1 halves a level, 2 upsamples onto a larger one. Then exposure,
+// then 1 to multiply by the automatic exposure.
 layout(location = 2) flat in vec4 step;
 layout(location = 0) out vec4 pixel;
 
@@ -37,7 +40,8 @@ void main() {
     vec3 rgb;
     if (step.x < .5) {
         // Exposed linear light, capped so a single hot texel cannot flash the whole frame.
-        rgb = min(max(downsample(texCoord), vec3(0.)) * step.y, vec3(256.));
+        float exposure = step.y * (step.z > .5 ? exp2(texelFetch(exposureMap, ivec2(0), 0).x) : 1.);
+        rgb = min(max(downsample(texCoord), vec3(0.)) * exposure, vec3(256.));
         float brightness = max(rgb.r, max(rgb.g, rgb.b));
         float knee = bloom.y;
         float soft = clamp(brightness - bloom.x + knee, 0., 2. * knee);

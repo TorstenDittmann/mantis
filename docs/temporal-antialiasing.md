@@ -41,6 +41,8 @@ The render graph adds a `Motion` stage (ID 9) after the opaque and atmosphere st
 2. The motion pass draws every batch flagged `Color`, except smoke, into an RGBA16F target with its own depth. It stores the change in normalized device coordinates since the previous frame, without jitter, the window depth and a coverage flag. Mapped alpha cutouts discard the same texels as the lit pass. Sky pixels store camera rotation only.
 3. The resolve runs at the start of post-processing, before bloom and the tone curve. It takes the motion of the nearest surface in a 3 × 3 neighborhood, samples the history with a five-tap Catmull-Rom filter, clips it to the variance of the current neighborhood in YCoCg and blends with luminance weights. Pixels whose neighborhood is still keep half of their unclipped history, so features thinner than a pixel survive. Motion nearby, in this frame or around the history's position in the previous frame, clips fully, so moving objects leave no trail and newly revealed surfaces take the new color at once.
 
+[Motion blur](post-effects.md#motion-blur) reads the same motion vectors. With `Scene.MotionBlur` and no `Scene.Temporal`, the motion stage runs without jitter or history targets.
+
 Transparent batches have no motion of their own. They use the motion of the surface behind them, so fast glass or particles can smear. Water and surface functions that move vertices in the shader are not tracked.
 
 ## Check the status

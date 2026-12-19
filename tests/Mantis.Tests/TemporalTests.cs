@@ -96,7 +96,7 @@ public sealed class TemporalTests
         Assert.Equal(TemporalAntialiasing.Jitter(history.Frame) * .5f, history.Jitter);
         Assert.Throws<InvalidOperationException>(() => history.Begin(scene, 65, 32, 1));
         history.End(true);
-        Assert.Throws<ArgumentOutOfRangeException>(() => history.Begin(scene, 65, 32, 1, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => history.Begin(scene, 65, 32, 1, 1.5f));
     }
 
     [Fact]

@@ -38,14 +38,24 @@ float3 upsample(thread const float2& uv, texture2d<float> source, sampler source
     return sum / float3(16.0);
 }
 
-fragment main0_out main0(main0_in in [[stage_in]], texture2d<float> source [[texture(0)]], texture2d<float> detail [[texture(1)]], sampler sourceSmplr [[sampler(0)]], sampler detailSmplr [[sampler(1)]])
+fragment main0_out main0(main0_in in [[stage_in]], texture2d<float> source [[texture(0)]], texture2d<float> detail [[texture(1)]], texture2d<float> exposureMap [[texture(2)]], sampler sourceSmplr [[sampler(0)]], sampler detailSmplr [[sampler(1)]], sampler exposureMapSmplr [[sampler(2)]])
 {
     main0_out out = {};
     float3 rgb;
     if (in._step.x < 0.5)
     {
+        float _285;
+        if (in._step.z > 0.5)
+        {
+            _285 = exp2(exposureMap.read(uint2(int2(0)), 0).x);
+        }
+        else
+        {
+            _285 = 1.0;
+        }
+        float exposure = in._step.y * _285;
         float2 param = in.texCoord;
-        rgb = fast::min(fast::max(downsample(param, source, sourceSmplr), float3(0.0)) * in._step.y, float3(256.0));
+        rgb = fast::min(fast::max(downsample(param, source, sourceSmplr), float3(0.0)) * exposure, float3(256.0));
         float brightness = fast::max(rgb.x, fast::max(rgb.y, rgb.z));
         float knee = in.bloom.y;
         float soft = fast::clamp((brightness - in.bloom.x) + knee, 0.0, 2.0 * knee);

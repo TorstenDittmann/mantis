@@ -235,7 +235,7 @@ try
             start = tick, last = tick + (count - 1) * stride, stride, frames = count, litFrames,
             ticksPerSecond = ProjectGame.TicksPerSecond, driver = host.Driver, quality = Settings(),
             worldFormat = host.WorldFormat, hdrStatus = host.HdrStatus, hdrReason = host.HdrReason,
-            temporalStatus = host.TemporalStatus, temporalResets = host.TemporalResets,
+            temporalStatus = host.TemporalStatus, temporalResets = host.TemporalResets, effects = host.ActiveEffects,
             localShadowFaces = host.LocalShadowFaces, localShadowsDropped = host.LocalShadowsDropped,
             shadowCascades = host.ShadowCascades,
             stages = Stages(), targetCount = host.TargetCount, targetReleases = host.TargetReleases
@@ -450,7 +450,7 @@ try
             textures = new { atlasBytes = host.AtlasBytes, environmentBytes = host.EnvironmentBytes,
                 materialBytes = host.MaterialBytes, targetBytes = host.TargetBytes, targetCount = host.TargetCount },
             worldFormat = host.WorldFormat, hdrStatus = host.HdrStatus, hdrReason = host.HdrReason,
-            temporalStatus = host.TemporalStatus, temporalResets = host.TemporalResets,
+            temporalStatus = host.TemporalStatus, temporalResets = host.TemporalResets, effects = host.ActiveEffects,
             localShadowFaces = host.LocalShadowFaces, localShadowsDropped = host.LocalShadowsDropped,
             shadowCascades = host.ShadowCascades,
             localLights = new

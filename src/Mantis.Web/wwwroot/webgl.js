@@ -1,7 +1,8 @@
 import { litVertex, litFragment, shadowVertex, shadowFragment,
     mappedVertex, mappedFragment, cutoutVertex, cutoutFragment, customVertex, customFragment, mappedCustomFragment,
     fogVertex, fogFragment, postFragment, screenFragment,
-    motionVertex, motionFragment, mappedMotionVertex, mappedMotionFragment, temporalFragment } from './lighting.js';
+    motionVertex, motionFragment, mappedMotionVertex, mappedMotionFragment, temporalFragment,
+    effectsFragment } from './lighting.js';
 
 const vertex = `#version 300 es
 layout(location = 0) in vec3 position;
@@ -50,13 +51,16 @@ void main() {
 // view texture, which stores linear values in sRGB storage, top row first like an image.
 
 // Mirrors Mantis.Sdl/Shaders/bloom.frag. Step: 0 prefilters the world, 1 halves a level,
-// 2 upsamples onto a larger one, then exposure and the destination size in pixels.
+// 2 upsamples onto a larger one, then exposure and the destination size in pixels. With
+// bloomAuto at 1 the prefilter also multiplies by the automatic exposure in bloomExposure.
 const bloomFragment = `#version 300 es
 precision highp float;
 uniform highp sampler2D bloomSource;
 uniform highp sampler2D bloomDetail;
+uniform highp sampler2D bloomExposure;
 uniform vec4 bloomParameters;
 uniform vec4 bloomStep;
+uniform float bloomAuto;
 out vec4 pixel;
 
 vec3 downsample(vec2 uv) {
@@ -85,7 +89,8 @@ void main() {
     vec2 uv = gl_FragCoord.xy / bloomStep.zw;
     vec3 rgb;
     if (bloomStep.x < .5) {
-        rgb = min(max(downsample(uv), vec3(0.)) * bloomStep.y, vec3(256.));
+        float exposure = bloomStep.y * (bloomAuto > .5 ? exp2(texelFetch(bloomExposure, ivec2(0), 0).x) : 1.);
+        rgb = min(max(downsample(uv), vec3(0.)) * exposure, vec3(256.));
         float brightness = max(rgb.r, max(rgb.g, rgb.b));
         float knee = bloomParameters.y;
         float soft = clamp(brightness - bloomParameters.x + knee, 0., 2. * knee);
@@ -350,12 +355,15 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
 
     // Threshold the resolved world into level zero, halve it down the chain, then blend each
     // level into the next larger one. Returns the half-resolution result.
-    function drawBloom(parameters, exposure, source = world) {
+    // A non-null exposure image on unit 15 multiplies the prefilter by the automatic exposure.
+    function drawBloom(parameters, exposure, source = world, autoExposure = null) {
         if (!bloomTargets || exposure <= 0) return null;
         if (!bloomProgram) {
             bloomProgram = pipeline(postVertex, bloomFragment);
             gl.uniform1i(gl.getUniformLocation(bloomProgram.program, 'bloomSource'), BLOOM_SOURCE);
             gl.uniform1i(gl.getUniformLocation(bloomProgram.program, 'bloomDetail'), BLOOM_DETAIL);
+            gl.uniform1i(gl.getUniformLocation(bloomProgram.program, 'bloomExposure'), EXPOSURE_UNIT);
+            bloomProgram.auto = gl.getUniformLocation(bloomProgram.program, 'bloomAuto');
             bloomProgram.parameters = gl.getUniformLocation(bloomProgram.program, 'bloomParameters');
             bloomProgram.step = gl.getUniformLocation(bloomProgram.program, 'bloomStep');
             bloomSampler = gl.createSampler();
@@ -367,6 +375,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         }
         gl.useProgram(bloomProgram.program);
         gl.uniform4fv(bloomProgram.parameters, parameters);
+        gl.uniform1f(bloomProgram.auto, autoExposure ? 1 : 0);
         const { down, up } = bloomTargets;
         function step(kind, source, detail, destination) {
             gl.bindFramebuffer(gl.FRAMEBUFFER, destination.framebuffer);
@@ -419,18 +428,20 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     }
 
     // Returns false when the browser cannot render motion vectors to a half-float target.
-    function prepareTemporal(active, width, height, colorFormat) {
+    // Motion blur without anti-aliasing keeps the motion vectors but no history.
+    function prepareTemporal(active, width, height, colorFormat, keepHistory = true) {
         if (!active) {
             releaseTemporal();
             return false;
         }
-        if (temporal && temporal.width === width && temporal.height === height && temporal.colorFormat === colorFormat)
+        if (temporal && temporal.width === width && temporal.height === height && temporal.colorFormat === colorFormat
+            && (temporal.history.length > 0) === keepHistory)
             return true;
         releaseTemporal();
         halfFloatColor ??= !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
         if (!halfFloatColor) return false;
         const target = { width, height, colorFormat, history: [], motions: [], index: 0, fresh: true,
-            bytes: width * height * (2 * 8 + 4 + 2 * (colorFormat === gl.RGBA16F ? 8 : 4)) };
+            bytes: width * height * (2 * 8 + 4 + (keepHistory ? 2 * (colorFormat === gl.RGBA16F ? 8 : 4) : 0)) };
         gl.activeTexture(gl.TEXTURE0 + MOTION_UNIT);
         try {
             target.depth = gl.createRenderbuffer();
@@ -444,7 +455,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                 gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, target.depth);
                 checkFramebuffer();
             }
-            for (let i = 0; i < 2; i++) {
+            for (let i = 0; i < (keepHistory ? 2 : 0); i++) {
                 const history = { framebuffer: framebuffer(), map: texture(gl.LINEAR) };
                 target.history.push(history);
                 gl.texStorage2D(gl.TEXTURE_2D, 1, colorFormat, width, height);
@@ -597,6 +608,126 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         return { map: next.map, framebuffer: next.framebuffer, width, height };
     }
 
+    // Post effects in exposed linear light before bloom: metering and adaptation into two 1 x 1
+    // targets that swap each frame, depth of field and motion blur. All targets are RGBA16F, so the
+    // effects run only while HDR is active. Their programs read units 13, 15 and 12, and the grade
+    // and bloom read the exposure on unit 15. Matches EffectsPass.cs.
+    const EFFECT_UNITS = [13, 15, 12], EXPOSURE_UNIT = 15, METER_BLOCK = 16, BLUR_TILE = 32;
+    const EFFECT_FLOATS = 36 + 4 * 48;
+    let effects = null, effectsProgram;
+    function releaseEffects() {
+        if (!effects) return;
+        for (const target of effects.targets) release(target);
+        effects = null;
+    }
+    function prepareEffects(block, width, height, depth, motion) {
+        const data = runtime.localHeapViewF32(), e = block >>> 2;
+        const want = { auto: !!block && data[e + 22] > .5, focus: !!block && data[e + 27] > .5 && !!depth,
+            blur: !!block && data[e + 34] > .5 && motion };
+        if (!block || stats.hdrStatus !== 'active' || !(want.auto || want.focus || want.blur)) return releaseEffects();
+        if (effects && effects.width === width && effects.height === height && effects.auto === want.auto
+            && effects.focus === want.focus && effects.blur === want.blur) return;
+        releaseEffects();
+        const next = { width, height, ...want, targets: [], bytes: 0, index: 0, fresh: true };
+        function target(w, h) {
+            const t = { width: w, height: h, framebuffer: framebuffer(), map: texture() };
+            next.targets.push(t);
+            gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, w, h);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.map, 0);
+            checkFramebuffer();
+            next.bytes += 8 * w * h;
+            return t;
+        }
+        gl.activeTexture(gl.TEXTURE0 + EFFECT_UNITS[0]);
+        try {
+            if (want.auto) {
+                next.blocks = target(Math.ceil(width / METER_BLOCK), Math.ceil(height / METER_BLOCK));
+                next.exposure = [target(1, 1), target(1, 1)];
+            }
+            if (want.focus) next.focusColor = target(width, height);
+            if (want.blur) {
+                next.tiles = target(Math.ceil(width / BLUR_TILE), Math.ceil(height / BLUR_TILE));
+                next.blurColor = target(width, height);
+            }
+            effects = next;
+        } catch (error) {
+            // The effects are optional. Draw the frame without them.
+            if (gl.isContextLost()) throw error;
+            effects = next;
+            releaseEffects();
+        } finally {
+            gl.bindTexture(gl.TEXTURE_2D, null);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        }
+    }
+
+    // One step of effects.frag into a target, reading up to three images.
+    function effectStep(mode, extra, data, destination, images, taps = -1) {
+        if (!effectsProgram) {
+            effectsProgram = pipeline(postVertex, effectsFragment);
+            ['effectSource', 'effectAux', 'effectExtra'].forEach((name, i) =>
+                gl.uniform1i(gl.getUniformLocation(effectsProgram.program, name), EFFECT_UNITS[i]));
+            effectsProgram.mode = gl.getUniformLocation(effectsProgram.program, 'effectMode');
+            effectsProgram.data = gl.getUniformLocation(effectsProgram.program, 'effectData[0]');
+            effectsProgram.taps = gl.getUniformLocation(effectsProgram.program, 'effectTaps[0]');
+        }
+        gl.useProgram(effectsProgram.program);
+        gl.uniform4f(effectsProgram.mode, mode, extra, 0, 0);
+        gl.uniform4fv(effectsProgram.data, data);
+        if (taps >= 0) gl.uniform4fv(effectsProgram.taps, runtime.localHeapViewF32(), taps, 4 * 48);
+        images.forEach((image, i) => {
+            gl.activeTexture(gl.TEXTURE0 + EFFECT_UNITS[i]);
+            gl.bindTexture(gl.TEXTURE_2D, image);
+        });
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, destination.framebuffer);
+        gl.viewport(0, 0, destination.width, destination.height);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        stats.drawCalls++;
+        meter?.draw(1);
+        for (const unit of EFFECT_UNITS) {
+            gl.activeTexture(gl.TEXTURE0 + unit);
+            gl.bindTexture(gl.TEXTURE_2D, null);
+        }
+        gl.activeTexture(gl.TEXTURE0);
+    }
+
+    // Depth of field, motion blur, then metering. Returns the image bloom and the grade read and
+    // the exposure image, or null without automatic exposure.
+    function drawEffects(block, source) {
+        if (!effects) return { source, exposure: null };
+        const data = runtime.localHeapViewF32(), e = block >>> 2;
+        if (effects.focus) {
+            effectStep(2, 0, [data[e + 24], data[e + 25], data[e + 26], 0, data[e + 28], data[e + 29], data[e + 30],
+                data[e + 31], 0, 0, 0, 0], effects.focusColor, [source.map, sceneDepth.map, source.map], e + 36);
+            source = effects.focusColor;
+            stats.effects.push('depthOfField');
+        }
+        if (effects.blur && temporal) {
+            const parameters = [data[e + 32], data[e + 33], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+            const motion = temporal.motions[0].map;
+            effectStep(3, effects.tiles.height, parameters, effects.tiles, [source.map, motion, source.map]);
+            effectStep(4, 0, parameters, effects.blurColor, [source.map, motion, effects.tiles.map]);
+            source = effects.blurColor;
+            stats.effects.push('motionBlur');
+        }
+        let exposure = null;
+        if (effects.auto) {
+            effectStep(0, effects.blocks.height, new Float32Array(12), effects.blocks, [source.map, source.map, source.map]);
+            const previous = effects.exposure[effects.index];
+            effects.index ^= 1;
+            exposure = effects.exposure[effects.index];
+            // New targets hold no exposure yet, so the first frame jumps to the metered value.
+            const reset = effects.fresh || data[e + 21] > .5 ? 1 : 0;
+            effects.fresh = false;
+            effectStep(1, 0, [data[e + 16], data[e + 17], data[e + 18], data[e + 19], data[e + 20], reset, 0, 0,
+                0, 0, 0, 0], exposure, [source.map, effects.blocks.map, previous.map]);
+            stats.effects.push('autoExposure');
+        }
+        return { source, exposure };
+    }
+
     // Motion vectors of the last frame as RGBA floats, bottom row first. For tests.
     function readMotion() {
         if (!temporal) return null;
@@ -700,7 +831,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
 
     const vertices = [], indices = [], instances = [];
     const uv1 = [], images = [], samplers = [];
-    const stats = { readMotion: () => readMotion(), temporalStatus: 'off', temporalBytes: 0, drawCalls: 0, uploadedBytes: 0, geometryBuffers: 0, geometryBytes: 0,
+    const stats = { readMotion: () => readMotion(), temporalStatus: 'off', temporalBytes: 0, effects: [], effectBytes: 0,
+        drawCalls: 0, uploadedBytes: 0, geometryBuffers: 0, geometryBytes: 0,
         atlasBytes: 0, environmentBytes: 0, materialBytes: 0, vertexArrays: 0,
         targetCount: 0, localShadowFaces: 0, localShadowsDropped: 0, shadowCascades: 0, software, hdrStatus: 'off', hdrReason: null, worldFormat: 'rgba8',
         renderTextures: 0, viewBytes: 0, atmosphereSteps: 0 };
@@ -1361,7 +1493,9 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         program.tint = gl.getUniformLocation(program.program, 'postTint');
         program.lens = gl.getUniformLocation(program.program, 'postLens');
         program.glow = gl.getUniformLocation(program.program, 'postGlow');
+        program.grade = gl.getUniformLocation(program.program, 'postGrade[0]');
         gl.uniform1i(gl.getUniformLocation(program.program, 'bloomColor'), BLOOM_SOURCE);
+        gl.uniform1i(gl.getUniformLocation(program.program, 'exposureMap'), EXPOSURE_UNIT);
         program.parameters = gl.getUniformLocation(program.program, 'screenParameters[0]');
         program.frame = gl.getUniformLocation(program.program, 'screenFrame');
         return program;
@@ -1377,8 +1511,9 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     // Grade the source target into the canvas or a view texture. The lens holds four floats.
     // A screen slot holds a program ID or -1, Lens.Time, two unused floats and eight vec4 parameters.
     const SCREEN_FLOATS = 36;
+    const NEUTRAL_GRADE = new Float32Array(16);
     function postProcess(tint, width, height, exposure, lens, source = world, destination = null, bloom = null,
-        screen = 0, temporalBlock = 0, reset = false) {
+        screen = 0, temporalBlock = 0, reset = false, effectBlock = 0) {
         post ??= postProgram(postFragment);
         const data = runtime.localHeapViewF32(), s = screen >>> 2;
         const program = screen && data[s] >= 0 ? screenProgram(data[s]) : post;
@@ -1390,9 +1525,21 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         gl.bindVertexArray(null);
         gl.disable(gl.DEPTH_TEST);
         gl.disable(gl.BLEND);
-        if (temporalBlock && temporal) source = resolveTemporal(source, width, height, exposure, temporalBlock, reset);
+        if (temporalBlock && temporal?.history.length) {
+            source = resolveTemporal(source, width, height, exposure, temporalBlock, reset);
+            stats.effects.push('temporal');
+        }
         const active = stats.hdrStatus === 'active';
-        const glow = bloom && active ? drawBloom(bloom, exposure, source) : null;
+        const effect = destination === null && active ? drawEffects(effectBlock, source) : { source, exposure: null };
+        source = effect.source;
+        gl.activeTexture(gl.TEXTURE0 + EXPOSURE_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, effect.exposure?.map ?? null);
+        gl.activeTexture(gl.TEXTURE0);
+        const glow = bloom && active ? drawBloom(bloom, exposure, source, effect.exposure) : null;
+        if (glow) stats.effects.push('bloom');
+        const heap = runtime.localHeapViewF32(), g = effectBlock >>> 2;
+        const graded = destination === null && active && !!effectBlock && heap[g + 11] > .5;
+        if (graded) stats.effects.push('grading');
         if (!glow && bloomTargets) {
             // Never leave a chain texture where a later pass could write it.
             gl.activeTexture(gl.TEXTURE0 + BLOOM_SOURCE);
@@ -1409,7 +1556,9 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             gl.uniform4f(program.tint, data[offset], data[offset + 1], data[offset + 2],
                 stats.hdrStatus === 'active' ? exposure : 0);
             gl.uniform4f(program.lens, ...lens);
-            gl.uniform1f(program.glow, glow ? bloom[3] : 0);
+            gl.uniform4f(program.glow, glow ? bloom[3] : 0, effect.exposure ? 1 : 0, 0, 0);
+            if (graded) gl.uniform4fv(program.grade, heap, g, 16);
+            else gl.uniform4fv(program.grade, NEUTRAL_GRADE);
             if (program !== post) {
                 gl.uniform4fv(program.parameters, data, s + 4, 32);
                 gl.uniform4f(program.frame, data[s + 1], 0, 0, 0);
@@ -1418,6 +1567,9 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             stats.drawCalls++;
             meter?.draw(1);
         } finally {
+            gl.activeTexture(gl.TEXTURE0 + EXPOSURE_UNIT);
+            gl.bindTexture(gl.TEXTURE_2D, null);
+            gl.activeTexture(gl.TEXTURE0);
             gl.enable(gl.BLEND);
             gl.enable(gl.DEPTH_TEST);
         }
@@ -1488,7 +1640,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         local = 0, tiles = 0, localShadowFaces = 0, maps = 0, surfaces = 0, parameters = 0,
         cascades = 0, cascadeCount = 0, cascadeResolution = 0, localShadowsDropped = 0,
         lens = 0, views = 0, viewCount = 0, viewLights = 0, mainTexels = 0, mainRows = 0, refract = 0, fogBuffer = 0, bloom = 0,
-        screens = 0, temporalBlock = 0, previousIds = 0, weather = 0, debug = 0) {
+        screens = 0, temporalBlock = 0, previousIds = 0, weather = 0, debug = 0, effectBlock = 0) {
         frame++;
         submissions++;
         fogData = fogBuffer;
@@ -1502,6 +1654,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         for (let s = stages; s > 0; s = Math.floor(s / 16)) order.push(s % 16);
         const depthPass = order.includes(6) || order.includes(8), alpha = order.includes(3);
         const view = debug ? runtime.localHeapViewI32()[debug >>> 2] : 0;
+        // Depth of field needs every opaque surface in the camera depth, like the atmosphere.
+        const focusDepth = !!effectBlock && runtime.localHeapViewF32()[(effectBlock >>> 2) + 27] > .5;
         targets(lighting, tint, width, height, exposure > 0, localShadowFaces, cascadeCount, cascadeResolution, depthPass,
             !!refract, !!view);
         // Overdraw adds one step per fragment that passes the depth test. Alpha keeps the cleared value.
@@ -1509,11 +1663,16 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         try {
             prepareViews(views, viewCount);
             prepareBloom(!!bloom && !!tint && stats.hdrStatus === 'active', width, height);
-            const motion = prepareTemporal(!!temporalBlock && !!world, width, height, world?.colorFormat);
+            const antialias = !!temporalBlock && runtime.localHeapViewF32()[(temporalBlock >>> 2) + 38] > .5;
+            const motion = prepareTemporal(!!temporalBlock && !!world, width, height, world?.colorFormat, antialias);
             if (!motion) temporalBlock = 0;
-            stats.temporalStatus = !order.includes(9) ? 'off' : motion ? 'active' : 'fallback';
+            stats.temporalStatus = !antialias ? 'off' : motion ? 'active' : 'fallback';
             stats.temporalBytes = temporal ? temporal.bytes : 0;
-            if (temporal) stats.targetCount += 5;
+            if (temporal) stats.targetCount += 1 + temporal.motions.length + temporal.history.length;
+            prepareEffects(effectBlock, width, height, sceneDepth, motion);
+            stats.effects = [];
+            stats.effectBytes = effects ? effects.bytes : 0;
+            if (effects) stats.targetCount += effects.targets.length;
             const reset = !!temporalBlock && runtime.localHeapViewF32()[(temporalBlock >>> 2) + 37] > .5;
             if (bloomTargets) stats.targetCount += bloomTargets.down.length + bloomTargets.up.length;
             stats.bloomLevels = bloomTargets ? bloomTargets.down.length : 0;
@@ -1585,7 +1744,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                         if (view === DEBUG_MOTION) showMotion(width, height);
                         postProcess(tint, width, height, exposure, lens ? [data[l], data[l + 1], data[l + 2], 0] : [1, 0, 0, 0],
                             world, null, bloom ? data.slice(b, b + 4) : null, screens,
-                            view === DEBUG_MOTION ? 0 : temporalBlock, reset);
+                            view === DEBUG_MOTION ? 0 : temporalBlock, reset, effectBlock);
                         break;
                     }
                     case 5: // HUD with a fresh depth buffer. Debug captures inspect the world only.
@@ -1602,7 +1761,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                         gl.viewport(0, 0, width, height);
                         gl.clear(gl.DEPTH_BUFFER_BIT);
                         drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials, maps, 0, matrix >>> 2,
-                            0, 0, 0, true, -1, !!fogData || softDraws(draws, count));
+                            0, 0, 0, true, -1, !!fogData || focusDepth || softDraws(draws, count));
                         break;
                     case 7: // Views, after the shared shadow maps and before the world samples them
                         meter?.beginPass('views');
@@ -1744,6 +1903,8 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
         data.worldFormat = stats.worldFormat;
         data.bloomLevels = stats.bloomLevels ?? 0;
         data.temporalStatus = stats.temporalStatus ?? 'off';
+        // Filled while the frame records. The array is replaced on the next frame.
+        data.effects = stats.effects ?? [];
         // Estimate D24 as a 4-byte storage slot like RGBA8. Exclude the default
         // framebuffer. MSAA uses a separate single-sample color resolve texture.
         let targetBytes = light ? 4 * light.width * light.height : 0;
@@ -1752,6 +1913,7 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
         if (refraction) targetBytes += (refraction.colorFormat === gl.RGBA16F ? 8 : 4) * refraction.width * refraction.height;
         targetBytes += stats.bloomBytes ?? 0;
         targetBytes += stats.temporalBytes ?? 0;
+        targetBytes += stats.effectBytes ?? 0;
         if (world) {
             const colorBytes = stats.worldFormat === 'rgba16f' ? 8 : 4;
             targetBytes += width * height * ((colorBytes + 4) * world.samples + (world.multisample ? colorBytes : 0));

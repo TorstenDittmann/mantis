@@ -129,11 +129,12 @@ public sealed class TemporalHistory
     /// </summary>
     /// <remarks>
     /// A multisampled world already averages coverage inside each pixel. Hosts then pass a jitter
-    /// scale of one half, so the history does not blur edges over two pixels.
+    /// scale of one half, so the history does not blur edges over two pixels. Motion blur without
+    /// temporal anti-aliasing passes zero: the motion vectors follow the camera without jitter.
     /// </remarks>
     public Matrix4x4 Begin(Scene scene, int width, int height, int format, float jitterScale = 1)
     {
-        if (!(jitterScale is > 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(jitterScale));
+        if (!(jitterScale is >= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(jitterScale));
         ArgumentNullException.ThrowIfNull(scene);
         if (_active) throw new InvalidOperationException("End the previous temporal frame first.");
         (int Width, int Height, int Format, int Shot) key = (width, height, format, scene.CameraShot);
