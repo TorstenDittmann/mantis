@@ -2,7 +2,7 @@
 
 **An open-source game engine for the agentic era.** Build 2D and 3D games in C#, simulate them headlessly and share them in a browser. Your coding agent writes ordinary C# files, runs the game without a screen and checks what happened at any tick. The same game code runs on a CPU, in a native desktop window and in browsers with WebGPU. No editor required.
 
-[Get started](docs/beta-start.md) · [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.4) · [Connect an agent](docs/agents.md) · [Docs](docs) · [Play the arcade](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/index.html) · [Scene showcase](https://intelligent-wave-1cf8.yeet.page) · [Roadmap](docs/roadmap.md)
+[Get started](docs/beta-start.md) · [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.4) · [Connect an agent](docs/agents.md) · [Docs](docs) · [Play the arcade](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/index.html) · [Scene showcase](https://brilliant-bird-ec32.yeet.page) · [Roadmap](docs/roadmap.md)
 
 ## From code to playable worlds
 
@@ -65,7 +65,7 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory web
 
 ## Showcase
 
-These scenes play automatically on WebGPU, and the [scene showcase](https://intelligent-wave-1cf8.yeet.page) collects all 15 on one page. Select an image to watch the loop or follow a source link to see how the scene works. The screenshots are native Mantis frames rendered with software Vulkan.
+These scenes play automatically on WebGPU, and the [scene showcase](https://brilliant-bird-ec32.yeet.page) collects all 15 on one page. Select an image to watch the loop or follow a source link to see how the scene works. The screenshots are native Mantis frames rendered with software Vulkan.
 
 | [Pelagic](https://bright-star-e28d.yeet.page/index.html) | [Ornithopter](https://smart-tree-9f1b.yeet.page/index.html) | [Clerestory](https://wise-moon-fdc8.yeet.page/index.html) |
 | --- | --- | --- |
@@ -83,7 +83,7 @@ These scenes play automatically on WebGPU, and the [scene showcase](https://inte
 
 The [courier](samples/Crossing/Art/courier.sculta), [mechanical wings](samples/Ornithopter/Art) and [astronomical clock](samples/Astrolabe/Art/astrolabe.sculta) start as text. Agents can edit [Sculta](docs/sculta.md) source and export GLBs. The player runs without modeling software.
 
-[First Light](samples/FirstLight) ([watch it live](https://learned-sun-cfbb.yeet.page/index.html)) follows an armoured wanderer through a misty forest to a waterfall at sunrise. It runs on the standard desktop host and in the browser, with procedural surface functions, fog, cloth, hair and spray. The [CPU checks](samples/FirstLight#cpu-checks) run without a GPU.
+[First Light](samples/FirstLight) ([watch it live](https://bright-cloud-1f59.yeet.page/index.html)) follows an armoured wanderer through a misty forest to a waterfall at sunrise. It runs on the standard desktop host and in the browser, with procedural surface functions, fog, cloth, hair and spray. The [CPU checks](samples/FirstLight#cpu-checks) run without a GPU.
 
 ## Use the CLI
 
