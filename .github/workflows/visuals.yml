@@ -196,41 +196,41 @@ jobs:
       - name: Verify the Glasshouse film and profile its five passes
         run: |
           dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Glasshouse --out artifacts/glasshouse
-          CHROMIUM_PATH=$(command -v google-chrome) python tests/glasshouse-smoke.py artifacts/glasshouse
+          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/glasshouse-smoke.cs -- artifacts/glasshouse
       - name: Check the Foundry material grid under a moving light
         run: |
           dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Foundry --out artifacts/foundry
-          CHROMIUM_PATH=$(command -v google-chrome) python tests/foundry-smoke.py artifacts/foundry
+          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/foundry-smoke.cs -- artifacts/foundry
       - name: Check polished and weathered copper from one Verdigris surface shader
         run: |
           dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll prepare --check --project samples/Verdigris
           dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Verdigris --out artifacts/verdigris
-          CHROMIUM_PATH=$(command -v google-chrome) python -B tests/verdigris-smoke.py artifacts/verdigris
+          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/verdigris-smoke.cs -- artifacts/verdigris
       - name: Check First Light's prepared shaders, CPU replay and WebGL export
         run: |
           dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll prepare --check --project samples/FirstLight
           dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/FirstLight --out artifacts/first-light
-          CHROMIUM_PATH=$(command -v google-chrome) python -B tests/first-light-smoke.py artifacts/first-light
+          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/first-light-smoke.cs -- artifacts/first-light
       - name: Check the Undercroft decal film before and after its wall breaks
         run: |
           dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Undercroft --out artifacts/undercroft
-          CHROMIUM_PATH=$(command -v google-chrome) python -B tests/undercroft-smoke.py artifacts/undercroft
+          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/undercroft-smoke.cs -- artifacts/undercroft
       - name: Verify the Clerestory HDR film and its exposure change
         run: |
           dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Clerestory --out artifacts/clerestory
-          CHROMIUM_PATH=$(command -v google-chrome) python tests/clerestory-smoke.py artifacts/clerestory
+          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/clerestory-smoke.cs -- artifacts/clerestory
       - name: Check the Lamplighter courtyard as each light switches off
         run: |
           dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Lamplighter --out artifacts/lamplighter
-          CHROMIUM_PATH=$(command -v google-chrome) python tests/lamplighter-smoke.py artifacts/lamplighter
+          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/lamplighter-smoke.cs -- artifacts/lamplighter
       - name: Compare Ornithopter under two light directions
         run: |
           dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Ornithopter --out artifacts/ornithopter
-          CHROMIUM_PATH=$(command -v google-chrome) python -B tests/ornithopter-smoke.py artifacts/ornithopter
+          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/ornithopter-smoke.cs -- artifacts/ornithopter
       - name: Walk through an imported Blender doorway and compare four poses
         run: |
           dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Threshold --out artifacts/threshold
-          CHROMIUM_PATH=$(command -v google-chrome) python -B tests/threshold-smoke.py artifacts/threshold
+          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/threshold-smoke.cs -- artifacts/threshold
       - name: Verify command replay and live takeover in WebGL
         run: |
           dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Outpost --out artifacts/outpost

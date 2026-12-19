@@ -22,7 +22,7 @@ mantis check --project samples/Undercroft
 mantis run --project samples/Undercroft --verify --expect-complete
 mantis sequence --project samples/Undercroft --tick 0 --until 600 --stride 120 --out artifacts/undercroft-frames
 mantis export web --project samples/Undercroft --out artifacts/undercroft
-python3 -B tests/undercroft-smoke.py artifacts/undercroft
+dotnet run tests/undercroft-smoke.cs -- artifacts/undercroft
 ```
 
 `State` reports the panel, footprints placed, chips on the panel and puddles placed. `breached` and `rebuilt` events mark the panel changes. [Game.cs](Game.cs) holds the schedule and the cellar, and [Looks.cs](Looks.cs) generates the 64 × 64 decal images and materials at startup. All geometry is built from scaled cubes.

@@ -24,13 +24,9 @@ partial class Film
         var glow = assets.Surface("spray").CreateMaterial(Pbr(0, 0, 0, 0, 1))
             .With("shine", 0).With("tint", new Vector4(2.3f, 1.11f, .32f, 0));
         moteMesh = new(quad.Vertices, quad.Indices) { Shading = glow };
-        sprayMesh = new(quad.Vertices, quad.Indices) { Shading = assets.Surface("spray").CreateMaterial(Pbr(1, 1, 1, 0, .6f)) };
-        // One parcel in Thin stands for the others. Each draws longer and more opaque.
-        var kept = new List<Instance>();
-        for (int i = 0; i < parcels.Length; i += Thin) kept.Add(parcels[i]);
-        parcels = kept.ToArray();
+        // Parcels splat into the accumulation layer. The falls resolve function turns them into water.
+        sprayMesh = new(quad.Vertices, quad.Indices);
         spray = new(new Instance[parcels.Length]);
-        sprayFar = new(new Instance[parcels.Length / 2]);
         sprayed = new Instance[parcels.Length];
         if (flockRest != null)
         {
@@ -42,8 +38,6 @@ partial class Film
             flock = new(vs, ids) { Material = MaterialOf(21) };
         }
     }
-    const int Thin = 4;
-    Instance[] sprayed = [];
     Mesh? moteMesh, sprayMesh;
 
     void Animate(Vector3 from)
@@ -152,22 +146,20 @@ partial class Film
     }
 
     // Ballistic water parcels: the same launch, deflection and pulse model as Water.cs baked,
-    // evaluated at the current water clock and drawn as soft discs facing the camera.
+    // evaluated at the current water clock and splatted as soft discs facing the camera. Each adds
+    // its charge, charge times distance, aeration and brightness, as the original film's parcels did.
     void Spray(float clock, Vector3 eyePosition, Vector3 forward)
     {
         float t = clock * .435f;
-        // From afar every other parcel, drawn more opaque, carries the same sheet.
-        int step = Vector3.Distance(eyePosition, Falls) > FarFalls ? 2 : 1;
-        var target = step == 1 ? spray! : sprayFar!;
+        var target = spray!;
         if (eddyBirth == null)
         {
             eddyBirth = new float[parcels.Length]; Array.Fill(eddyBirth, float.NaN);
             eddySurge = new Vector3[parcels.Length]; eddyCurl = new Vector3[parcels.Length];
         }
         // Parcels are independent, so evaluate them on every core and hand the results over in order.
-        Parallel.For(0, parcels.Length / step, k =>
+        Parallel.For(0, parcels.Length, j =>
         {
-            int j = k * step;
             var s = parcels[j].Model;
             var inlet = parcels[j].Color;
             float life = Max(.01f, s.M14);
@@ -211,20 +203,19 @@ partial class Film
             var major = speed > .0001f ? across / speed : Y;
             var minor = Vector3.Cross(forward, major);
             float stretch = mode >= 2 ? .009f : float.Lerp(.014f, .026f, s.M41);
-            // Narrow streaks along the fall read as a sheet of water rather than a pile of discs.
-            float r = radius * 1.7f, length = r + Min(r * 4, speed * stretch * 9);
+            float r = radius, length = r + Min(r * 2.25f, speed * stretch);
             var model = new Matrix4x4(
                 minor.X * 2 * r, minor.Y * 2 * r, minor.Z * 2 * r, 0,
                 major.X * 2 * length, major.Y * 2 * length, major.Z * 2 * length, 0,
                 forward.X, forward.Y, forward.Z, 0, p.X, p.Y, p.Z, 1);
-            sprayed[k] = new(model, new(Max(0, charge) * .36f * step, aeration, Max(0, glow) * .5f, 0));
+            float weight = Max(0, charge);
+            sprayed[j] = new(model, new Vector4(1, Vector3.Distance(p, eyePosition), aeration, glow) * weight);
         });
         for (int k = 0; k < target.Count; k++) target[k] = sprayed[k];
         sprayNow = target;
     }
-    static readonly Vector3 Falls = V(4, -20, -36);
-    const float FarFalls = 34;
-    DynamicInstances? sprayFar, sprayNow;
+    DynamicInstances? sprayNow;
+    Instance[] sprayed = [];
     float[]? eddyBirth;
     Vector3[]? eddySurge, eddyCurl;
 }

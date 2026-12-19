@@ -89,24 +89,24 @@ python3 tests/geometry-smoke.py
 python3 tests/framegraph-smoke.py
 python3 -B tests/environment-smoke.py
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Ornithopter --out artifacts/ornithopter
-python3 -B tests/ornithopter-smoke.py artifacts/ornithopter
+dotnet run tests/ornithopter-smoke.cs -- artifacts/ornithopter
 python3 -B tests/local-lights-smoke.py
 python3 -B tests/many-lights-smoke.py
 python3 -B tests/light-route-smoke.py
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Lamplighter --out artifacts/lamplighter
-python3 -B tests/lamplighter-smoke.py artifacts/lamplighter
+dotnet run tests/lamplighter-smoke.cs -- artifacts/lamplighter
 python3 tests/hdr-smoke.py
 python3 -B tests/bloom-smoke.py
 python3 -B tests/temporal-smoke.py
 python3 -B tests/reflections-smoke.py
 python3 -B tests/effects-smoke.py
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Clerestory --out artifacts/clerestory
-python3 tests/clerestory-smoke.py artifacts/clerestory
+dotnet run tests/clerestory-smoke.cs -- artifacts/clerestory
 python3 tests/pbr-smoke.py
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Foundry --out artifacts/foundry
-python3 tests/foundry-smoke.py artifacts/foundry
+dotnet run tests/foundry-smoke.cs -- artifacts/foundry
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Glasshouse --out artifacts/glasshouse
-python3 tests/glasshouse-smoke.py artifacts/glasshouse
+dotnet run tests/glasshouse-smoke.cs -- artifacts/glasshouse
 python3 tests/pelagic-smoke.py
 python3 tests/physics-web-smoke.py
 ```
@@ -115,9 +115,9 @@ To compare fixed desktop frames, see [hardware references](hardware-references.m
 
 The [HDR fixture](hdr.md#verify-the-result) checks exposure, linear blending, the tone curve, tint, transfer to sRGB, unchanged HUD pixels and the RGBA8 path with HDR off. [Clerestory](../samples/Clerestory) varies exposure through a 16-second camera loop.
 
-The [material probe](materials.md#verify-the-shader) checks two light directions over a grid of twenty material swatches on both backends. The [Foundry browser test](../tests/foundry-smoke.py) verifies the moving light against the same camera and material layout throughout a 720-tick replay.
+The [material probe](materials.md#verify-the-shader) checks two light directions over a grid of twenty material swatches on both backends. The [Foundry browser test](../tests/foundry-smoke.cs) verifies the moving light against the same camera and material layout throughout a 720-tick replay.
 
-The [frame graph fixture](../tests/framegraph-fixture.cs) compares pixels, draw and triangle counts, depth, blending, tint and attachment lifetimes across resizes and feature changes on both hosts. The [Glasshouse test](../tests/glasshouse-smoke.py) checks a 960-tick CPU replay, pinned frames, the untinted viewfinder and browser playback. Pass `--url https://…/` in place of a directory to verify a published build.
+The [frame graph fixture](../tests/framegraph-fixture.cs) compares pixels, draw and triangle counts, depth, blending, tint and attachment lifetimes across resizes and feature changes on both hosts. The [Glasshouse test](../tests/glasshouse-smoke.cs) checks a 960-tick CPU replay, pinned frames, the untinted viewfinder and browser playback. Pass `--url https://…/` in place of a directory to verify a published build.
 
 The Pelagic test verifies a 1,440-tick loop and compares three poses rendered in software Vulkan and in the browser. It checks a rewind and a cold capture to detect stale vertices. Use the [animation guide](animation.md) to reproduce individual poses.
 

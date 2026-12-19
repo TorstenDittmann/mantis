@@ -4,7 +4,7 @@ SvelteKit, Svelte 5 and strict TypeScript. The static adapter prerenders the hom
 
 ## Develop
 
-Run these commands in `website/` with Bun (`mise install` at the repository root provides it).
+Run these commands in `website/` with Bun (`mise install` at the repository root provides the pinned version).
 
 ```sh
 bun install --frozen-lockfile
@@ -12,7 +12,7 @@ bun run check
 bun run dev
 ```
 
-A clean checkout has all nine feature clips. The hero and scene pages show posters when the local captures or players are absent. The package scripts run `prepare.mjs` to copy the license, credits and fallback poster and detect available media. Restart the dev server after generating media.
+A clean checkout has all nine feature clips. The hero and scene pages show posters when the local captures or players are absent. The Bun scripts run `prepare.mjs` to copy the license, credits and fallback poster and detect available media. Restart the dev server after generating media.
 
 ## Generate the full site
 

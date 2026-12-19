@@ -19,6 +19,19 @@ public static class Check
             throw new CheckFailed($"{expression} was {actual}, expected {expected}");
     }
 
+    /// <summary>Compare JSON by value with an expected JSON literal.</summary>
+    public static void Json(string expected, System.Text.Json.Nodes.JsonNode? actual, [CallerArgumentExpression(nameof(actual))] string expression = "")
+    {
+        if (!System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(expected), actual))
+            throw new CheckFailed($"{expression} was {actual?.ToJsonString()}, expected {expected}");
+    }
+
+    public static void Close(double expected, double actual, double tolerance, [CallerArgumentExpression(nameof(actual))] string expression = "")
+    {
+        if (!(Math.Abs(expected - actual) <= tolerance))
+            throw new CheckFailed($"{expression} was {actual}, expected {expected} ± {tolerance}");
+    }
+
     /// <summary>Run a script body, print a failed check without a stack trace, and return the exit code.</summary>
     public static async Task<int> Run(Func<Task> body)
     {
