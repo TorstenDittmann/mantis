@@ -12,12 +12,12 @@ import threading
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll'
+CLI = ROOT / 'src/Mantis.Cli/bin/Release/net11.0/mantis.dll'
 DETACHED = dict(count=1, enabled=False, recovered=False, saved=False)
 
 
 def native_player(work):
-    host = work / 'obj/mantis/desktop/bin/Release/net10.0/Desktop.dll'
+    host = work / 'obj/mantis/desktop/bin/Release/net11.0/Desktop.dll'
     primary = Path(os.environ['XDG_DATA_HOME']) / 'Mantis/Profiles/mantis-profile-probe.sav'
 
     def play(*keys):

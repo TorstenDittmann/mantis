@@ -8,7 +8,7 @@ The camera follows a 16-second path from the street into a fountain garden and b
 
 ## Reproduce the film
 
-Build once with `dotnet build -c Release`. From the repository root use the packaged `mantis` command or substitute `dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll`.
+Build once with `dotnet build -c Release`. From the repository root use the packaged `mantis` command or substitute `dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll`.
 
 ```sh
 mantis check --project samples/Threshold

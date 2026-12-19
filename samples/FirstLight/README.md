@@ -8,7 +8,7 @@ It is an ordinary Mantis project. The same code runs on the standard desktop hos
 
 ## Run
 
-Build the CLI once with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll`.
+Build the CLI once with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll`.
 
 ```sh
 mantis play --project samples/FirstLight

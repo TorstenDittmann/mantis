@@ -16,7 +16,7 @@ A 16-second walk through a sundial yard. The camera follows the same eased path 
 
 ## Run and inspect
 
-Build the CLI with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll`.
+Build the CLI with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll`.
 
 ```sh
 mantis check --project samples/Meridian

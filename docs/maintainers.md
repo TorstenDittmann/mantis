@@ -21,10 +21,10 @@ Use this guide when changing the engine. For game authors, start with [projects]
 
 ## Reproduce a tick before editing
 
-From the root in a POSIX shell with Python 3 and .NET 10, run this after the [initial build](../AGENTS.md#first-run). All commands in this walkthrough are CPU-only. For PowerShell, set `$cli = "src/Mantis.Cli/bin/Release/net10.0/mantis.dll"` and `$work = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))).FullName`.
+From the root in a POSIX shell with Python 3 and .NET 11, run this after the [initial build](../AGENTS.md#first-run). All commands in this walkthrough are CPU-only. For PowerShell, set `$cli = "src/Mantis.Cli/bin/Release/net11.0/mantis.dll"` and `$work = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))).FullName`.
 
 ```sh
-cli=src/Mantis.Cli/bin/Release/net10.0/mantis.dll
+cli=src/Mantis.Cli/bin/Release/net11.0/mantis.dll
 work=$(mktemp -d)
 dotnet "$cli" run --project samples/Outpost --verify --expect-complete --save "$work/before.json"
 dotnet "$cli" inspect "$work/before.json" door --tick 69
@@ -49,7 +49,7 @@ Use the [release guide](releases.md) to validate version tags, rehearse the buil
 
 [Beta checklist](beta.md) · [Packaged first session](beta-start.md) · [Compatibility](beta-compatibility.md)
 
-Use Python 3.12, a full Git history including dev.20, .NET 10 and the [visual test dependencies](testing.md) for the complete trial. Run from the root on Linux with a fresh destination. The rebuild reads committed files from the named revision. Make changes before producing the candidate.
+Use Python 3.12, a full Git history including dev.20, .NET 11 and the [visual test dependencies](testing.md) for the complete trial. Run from the root on Linux with a fresh destination. The rebuild reads committed files from the named revision. Make changes before producing the candidate.
 
 ```sh
 python3 tools/reproduce_sdk.py HEAD artifacts/beta-rebuild --emit-release

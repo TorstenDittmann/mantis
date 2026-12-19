@@ -14,10 +14,10 @@ The [Sculta-Pipe program](Art/astrolabe.sculta) describes the whole instrument. 
 npm ci --prefix tools/sculta --ignore-scripts --no-audit --no-fund
 export MANTIS_SCULTA="$PWD/tools/sculta/node_modules/sculta-3d/bin/sculta.mjs"
 dotnet build src/Mantis.Cli -c Release
-dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll prepare --project samples/Astrolabe
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll prepare --project samples/Astrolabe
 ```
 
-From the repository root, use the packaged `mantis` command or substitute `dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll`. Start with a material change in `teal(shape)`, run `prepare` again and inspect the same replay tick. Preserve the `Carrier` group name and pivot. [Game.cs](Game.cs) drives its angle from the tick. [Stage.cs](Stage.cs) applies the rotation, light field, shadows and moving camera.
+From the repository root, use the packaged `mantis` command or substitute `dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll`. Start with a material change in `teal(shape)`, run `prepare` again and inspect the same replay tick. Preserve the `Carrier` group name and pivot. [Game.cs](Game.cs) drives its angle from the tick. [Stage.cs](Stage.cs) applies the rotation, light field, shadows and moving camera.
 
 ```sh
 mantis check --project samples/Astrolabe

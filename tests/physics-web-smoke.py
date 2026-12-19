@@ -16,7 +16,7 @@ from web_page import errors as page_errors, launch
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll'
+CLI = ROOT / 'src/Mantis.Cli/bin/Release/net11.0/mantis.dll'
 
 
 def check_contacts(frame):

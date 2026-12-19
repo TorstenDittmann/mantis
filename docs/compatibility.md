@@ -27,7 +27,7 @@ A replay supplied to `--replay` is a JSON array of positive, strictly increasing
 Try the upgrade on the historical rescue game from the repository root in a POSIX shell with the [CLI built](../AGENTS.md#first-run).
 
 ```sh
-cli=src/Mantis.Cli/bin/Release/net10.0/mantis.dll
+cli=src/Mantis.Cli/bin/Release/net11.0/mantis.dll
 fixtures=tests/fixtures/compatibility
 work=$(mktemp -d)
 cp -R "$fixtures/Rescue" "$work/"

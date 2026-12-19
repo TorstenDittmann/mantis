@@ -4,7 +4,7 @@ Use this benchmark for the time an agent waits between a source change and a ver
 
 ## Collect a report
 
-From the repository root, use .NET 10, Python 3.10 or newer and a populated package cache. The tool creates temporary projects outside the checkout. It removes them when finished. No window, editor, browser, GPU or online service is required after restore.
+From the repository root, use .NET 11, Python 3.10 or newer and a populated package cache. The tool creates temporary projects outside the checkout. It removes them when finished. No window, editor, browser, GPU or online service is required after restore.
 
 ```sh
 dotnet build src/Mantis.Cli -c Release

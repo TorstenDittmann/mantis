@@ -20,7 +20,7 @@ Omitting the preset preserves the original defaults. Native auto uses a 2048 sha
 Build the CLI in Release. From the checkout, run the following with a Vulkan or Metal device, including an offscreen software Vulkan implementation on Linux.
 
 ```sh
-cli=src/Mantis.Cli/bin/Release/net10.0/mantis.dll
+cli=src/Mantis.Cli/bin/Release/net11.0/mantis.dll
 dotnet "$cli" benchmark --project samples/Outpost --quality review --tick 66 --frames 3 --width 480 --height 270
 dotnet "$cli" capture --project samples/Outpost --quality review --tick 69 --width 480 --height 270 --out artifacts/door.png
 ```

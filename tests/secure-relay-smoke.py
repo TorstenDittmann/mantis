@@ -11,7 +11,7 @@ def main():
     if not __debug__:
         raise SystemExit('Run without Python optimization to enable assertions.')
     subprocess.run(['dotnet', 'build', PROJECT, '-c', 'Release', '-m:1', '--nologo'], check=True, timeout=300)
-    relay = PROJECT / 'bin/Release/net10.0/SecureRelay.dll'
+    relay = PROJECT / 'bin/Release/net11.0/SecureRelay.dll'
     result = json.loads(subprocess.check_output(['dotnet', relay], cwd=ROOT, timeout=150))
     assert set(result['rejected']) == {
         'anonymous', 'foreign-ca', 'not-granted', 'occupied-slot', 'server-name',

@@ -12,7 +12,7 @@ The integration uses Sculta 0.4.7. From the engine root, install the locked npm 
 npm ci --prefix tools/sculta --ignore-scripts --no-audit --no-fund
 export MANTIS_SCULTA="$PWD/tools/sculta/node_modules/sculta-3d/bin/sculta.mjs"
 dotnet build -c Release
-cli=src/Mantis.Cli/bin/Release/net10.0/mantis.dll
+cli=src/Mantis.Cli/bin/Release/net11.0/mantis.dll
 dotnet "$cli" prepare --project samples/Astrolabe
 dotnet "$cli" check --project samples/Astrolabe
 dotnet "$cli" run --project samples/Astrolabe --verify --expect-complete

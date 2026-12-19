@@ -8,7 +8,7 @@ A brass lantern swings across a village courtyard, sweeping the shadow of a pier
 
 ## Reproduce the shot
 
-Build the CLI with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll`.
+Build the CLI with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll`.
 
 ```sh
 mantis run --project samples/Lamplighter --verify --expect-complete --save lamplighter.json

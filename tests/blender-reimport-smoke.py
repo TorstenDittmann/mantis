@@ -9,7 +9,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-CLI = ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll'
+CLI = ROOT / 'src/Mantis.Cli/bin/Release/net11.0/mantis.dll'
 BLENDER = ['blender', '-b', '-t', '2', '--factory-startup', '--disable-autoexec']
 OPTIONS = ['--python-exit-code', '1', '-P']
 PAIRS = [('scene', 'signal'), ('rig', 'paddle')]

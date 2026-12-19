@@ -1,0 +1,47 @@
+# Development tools for Mantis. Install mise (https://mise.jdx.dev), then run
+#   mise install      # the SDKs and command-line tools below
+#   mise run setup    # the wasm-tools workload and Python test packages
+# from the repository root. CI installs the same versions with jdx/mise-action.
+#
+# The .NET SDK version also lives in global.json, which decides the SDK that
+# `dotnet` selects. Keep the two in step when moving to a new feature band.
+
+[tools]
+dotnet = "11.0.101"
+# Python runs the remaining smoke tests and Blender scripts.
+python = "3.12"
+# Node runs the website and the Sculta-Pipe model adapter.
+node = "24"
+# naga translates SPIR-V to WGSL for `mantis prepare`. It builds from source with cargo.
+rust = "1.100"
+"cargo:naga-cli" = "31.0.1"
+
+[env]
+DOTNET_CLI_TELEMETRY_OPTOUT = "1"
+DOTNET_NOLOGO = "1"
+# Python test dependencies install into a local virtual environment.
+_.python.venv = { path = ".venv", create = true, uv_create_args = ["--seed"] }
+
+[tasks.setup]
+description = "Install the wasm-tools workload and the Python test packages"
+run = [
+  "dotnet workload install wasm-tools",
+  "python -m pip install --quiet Pillow PyYAML numpy playwright",
+]
+
+[tasks.build]
+description = "Build the solution in Release"
+run = "dotnet build -c Release"
+
+[tasks.test]
+description = "Run the Release unit suite"
+depends = ["build"]
+run = "dotnet test -c Release --no-build"
+
+[tasks.verify]
+description = "Run the first-run check from AGENTS.md"
+depends = ["build"]
+run = [
+  "dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Outpost --verify --expect-complete",
+  "dotnet run tools/roadmap.cs -- --check",
+]

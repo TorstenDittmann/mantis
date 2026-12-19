@@ -19,7 +19,7 @@ Build from the repository root with `dotnet build src/Mantis.Cli -c Release`. Po
 ```toml
 [mcp_servers.mantis]
 command = "dotnet"
-args = ["/path/to/mantis/src/Mantis.Cli/bin/Release/net10.0/mantis.dll", "mcp"]
+args = ["/path/to/mantis/src/Mantis.Cli/bin/Release/net11.0/mantis.dll", "mcp"]
 cwd = "/path/to/mantis"
 ```
 
@@ -42,7 +42,7 @@ Launch `mantis mcp --project /absolute/path/to/game`. The server is bound to thi
 ```toml
 [mcp_servers.breakwater]
 command = "dotnet"
-args = ["/path/to/mantis/src/Mantis.Cli/bin/Release/net10.0/mantis.dll", "mcp", "--project", "/path/to/mantis/samples/Breakwater"]
+args = ["/path/to/mantis/src/Mantis.Cli/bin/Release/net11.0/mantis.dll", "mcp", "--project", "/path/to/mantis/samples/Breakwater"]
 cwd = "/path/to/mantis"
 ```
 

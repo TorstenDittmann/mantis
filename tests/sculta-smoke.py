@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll'
+CLI = ROOT / 'src/Mantis.Cli/bin/Release/net11.0/mantis.dll'
 CLOCK = '''dial = cyl(0.45,0.04) | group("Clock/Works", pivot="base") | mat("Bronze", metallic=0.8, roughness=0.45)
 hand = box(0.04,0.4,0.02, at=(0,0.17,0.04)) | group("Clock/Works") | mat("Gold", metallic=0.95)
 ball = icosphere(0.08, subdiv=2) | move(0,0,0.12) | group("Clock/Works") | mat("Ivory", color=(0.9,0.8,0.7))

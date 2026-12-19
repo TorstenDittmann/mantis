@@ -60,7 +60,7 @@ A source with no parameters can use the short form `"copper": "copper.glsl"`. Pa
 
 ## Prepare on a machine with the compilers
 
-Preparation needs [glslang](https://github.com/KhronosGroup/glslang) and [naga](https://github.com/gfx-rs/wgpu/tree/trunk/naga). On Debian or Ubuntu use `sudo apt install glslang-tools` and `cargo install naga-cli --version 31.0.1 --locked`. Mantis looks for `glslangValidator` and `naga` on `PATH`. To pin other builds, set `MANTIS_GLSLANG` and `MANTIS_NAGA` to absolute paths outside the game project. Mantis starts them without a shell and never downloads them.
+Preparation needs [glslang](https://github.com/KhronosGroup/glslang) and [naga](https://github.com/gfx-rs/wgpu/tree/trunk/naga). On Debian or Ubuntu use `sudo apt install glslang-tools`. In a Mantis checkout `mise install` builds the pinned naga from [mise.toml](../mise.toml). Elsewhere use `cargo install naga-cli --version 31.0.1 --locked`. Mantis looks for `glslangValidator` and `naga` on `PATH`. To pin other builds, set `MANTIS_GLSLANG` and `MANTIS_NAGA` to absolute paths outside the game project. Mantis starts them without a shell and never downloads them.
 
 ```sh
 mantis prepare

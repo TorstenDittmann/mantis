@@ -7,7 +7,7 @@ from PIL import Image, ImageChops, ImageStat
 
 root = Path(__file__).resolve().parents[1]
 project = root / "samples/Crossing"
-cli = ["dotnet", root / "src/Mantis.Cli/bin/Release/net10.0/mantis.dll"]
+cli = ["dotnet", root / "src/Mantis.Cli/bin/Release/net11.0/mantis.dll"]
 server = subprocess.Popen([*cli, "mcp", "--project", project], cwd=root, stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE, text=True)
 
