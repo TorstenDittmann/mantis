@@ -173,7 +173,20 @@ public sealed class AccumulationTests
             Shading = new SurfaceShader("copper", [], [], Wgsl, "g").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1))
         };
         scene.Batches.Add(new(mapped, [new Instance(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Accumulate });
-        Assert.Contains("plain vertices", Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene)).Message);
+        Assert.Contains("only a vertex function", Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene)).Message);
+
+        // A surface with a vertex function moves accumulation vertices and sets the value they add.
+        const string vertexWgsl = "@vertex fn main() -> @builtin(position) vec4f { return vec4f(0.0); }";
+        var moving = new SurfaceShader("parcels", [], [], Wgsl, "g", vertex: new SurfaceVertex(
+            "void vertex(inout Vertex v, VertexInput i) {}", vertexWgsl, vertexWgsl, vertexWgsl, vertexWgsl,
+            vertexWgsl, vertexWgsl, vertexWgsl));
+        scene = Lit();
+        var parcels = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices)
+        {
+            Shading = moving.CreateMaterial(new PbrMaterial(Vector4.One, 0, 1))
+        };
+        scene.Batches.Add(new(parcels, [new Instance(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Accumulate });
+        Assert.True(RenderGraph.ForScene(scene).Has(Stage.Accumulate));
 
         // Accumulation draws are not world draws, so an HDR scene accepts them without a PBR material.
         scene = Lit();

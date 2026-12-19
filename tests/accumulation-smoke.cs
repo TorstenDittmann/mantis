@@ -4,7 +4,8 @@
 // half. Four round splats add into the accumulation layer: two overlap in front of the sky, one sits
 // behind the wall's left edge and one fades softly just in front of the wall. The resolve function
 // shows the layer, checks its geometry inputs in a probe band at the top and its noise, time and
-// filtering helpers in a band at the bottom.
+// filtering helpers in a band at the bottom. A prepared vertex function moves the first splat into
+// place and sets the value it adds, so it must land on the same reference.
 // Usage: dotnet run tests/accumulation-smoke.cs -- [--out NEW_DIRECTORY]
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
@@ -41,6 +42,17 @@ const string Source = """
     }
 
     """;
+// The first splat's vertex function: the instance sits away from its place with half its value. The
+// shift is scaled by the eye's distance from the wall plane, 8, so a wrong eye misplaces the splat.
+const string Mover = """
+    // Test vertex function for the accumulation layer.
+    void vertex(inout Vertex v, VertexInput i) {
+        v.position += shift.xyz * (i.eye.z / 8.);
+        v.color = i.color * i.instance * shift.w;
+    }
+
+    """;
+const string PlainSurface = "void surface(inout Surface s, SurfaceInput i) {}\n";
 const string Gain = "1.5,0,0,0.5";
 const double Time = .25;
 const int Plain = 0, Accumulated = 1, Hdr = 2;
@@ -54,11 +66,13 @@ return await Check.Run(async () =>
     var output = RenderProbe.OutDirectory(args, "accumulation-smoke.cs");
     using var scratch = new RenderProbe.Scratch("mantis-accumulation-");
     var root = scratch.Path;
-    var prepared = Convert.ToBase64String(Prepare(root));
+    var (resolve, surface) = Prepare(root);
+    var prepared = Convert.ToBase64String(resolve);
+    var mover = Convert.ToBase64String(surface);
     Diagnostics(root);
     string native = Path.Combine(root, "native"), browser = Path.Combine(root, "browser");
     RenderProbe.Build(native, "accumulation", web: false);
-    var request = new JsonObject { ["resolve"] = prepared, ["gain"] = Gain, ["time"] = Time };
+    var request = new JsonObject { ["resolve"] = prepared, ["surface"] = mover, ["gain"] = Gain, ["time"] = Time };
     var stdout = RenderProbe.NativeWithInput(native, TimeSpan.FromSeconds(120), request.ToJsonString(), [.. frames.Select(f => f.ToString())]);
     // One program per world format, kept across frames, and one draw per splat batch.
     var report = RenderProbe.Lines(stdout)[^1];
@@ -69,7 +83,7 @@ return await Check.Run(async () =>
     Verify([.. frames.Select((_, i) => File.ReadAllBytes(Path.Combine(native, $"{i}.png")))], "desktop", output, reference);
     RenderProbe.Build(browser, "accumulation", web: true);
     var pngs = (await RenderProbe.WebGpu(browser, "accumulation",
-        [("accumulation", new { frames, resolve = prepared, gain = Gain, time = Time })]))["accumulation"]!.AsArray();
+        [("accumulation", new { frames, resolve = prepared, surface = mover, gain = Gain, time = Time })]))["accumulation"]!.AsArray();
     Verify([.. pngs.Select(p => Convert.FromBase64String((string)p!))], "browser", output, reference);
 });
 
@@ -81,11 +95,20 @@ static string Project(string root, string source = Source, JsonObject? parameter
     Directory.CreateDirectory(Path.Combine(folder, "Art"));
     File.WriteAllText(Path.Combine(folder, "Game.csproj"), "<Project />");
     File.WriteAllText(Path.Combine(folder, "Art", "falls.glsl"), source);
+    File.WriteAllText(Path.Combine(folder, "Art", "plain.glsl"), PlainSurface);
+    File.WriteAllText(Path.Combine(folder, "Art", "mover.glsl"), Mover);
     var recipe = new JsonObject
     {
         ["resolves"] = new JsonObject
         {
             ["falls"] = new JsonObject { ["source"] = "falls.glsl", ["parameters"] = parameters ?? new JsonObject { ["gain"] = new JsonArray(1, 0, 0, 1) } },
+        },
+        ["surfaces"] = new JsonObject
+        {
+            ["mover"] = new JsonObject
+            {
+                ["source"] = "plain.glsl", ["vertex"] = "mover.glsl", ["parameters"] = new JsonObject { ["shift"] = new JsonArray(0, 0, 0, 1) },
+            },
         },
         ["license"] = "Test fixture",
     };
@@ -93,11 +116,12 @@ static string Project(string root, string source = Source, JsonObject? parameter
     return folder;
 }
 
-static byte[] Prepare(string root)
+static (byte[] Resolve, byte[] Surface) Prepare(string root)
 {
     var folder = Project(root);
     var report = Cli.Json("prepare", "--project", folder);
     Check.That((string?)report["status"] == "prepared" && report["resolvesCompiled"]!.ToJsonString() == """["falls"]""", report.ToJsonString());
+    Check.Equal("""["mover"]""", report["surfacesCompiled"]!.ToJsonString());
     Check.That((int)report["resolves"]! == 1 && ((string?)report["shaderTools"])?.StartsWith("glslang") == true, report.ToJsonString());
     var manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, "Assets", "manifest.json")))!;
     var resolve = Path.Combine(folder, "Assets", (string)manifest["resolves"]!["falls"]!);
@@ -105,6 +129,9 @@ static byte[] Prepare(string root)
     var data = JsonNode.Parse(File.ReadAllText(resolve))!;
     Check.That((string?)data["format"] == "mantis.resolve/1"
         && data["parameters"]!.AsArray().Select(p => (string)p!["name"]!).SequenceEqual(["gain"]), data["parameters"]!.ToJsonString());
+    var surface = Path.Combine(folder, "Assets", (string)manifest["surfaces"]!["mover"]!);
+    Check.That(JsonNode.Parse(File.ReadAllText(surface))!["vertex"]!.AsObject().ContainsKey("accumulate"),
+        "the vertex function has an accumulation program");
 
     // A verified unchanged preparation needs no compiler.
     var bare = new Dictionary<string, string> { ["PATH"] = "/nonexistent", ["MANTIS_GLSLANG"] = "", ["MANTIS_NAGA"] = "" };
@@ -113,7 +140,7 @@ static byte[] Prepare(string root)
     report = JsonNode.Parse(stdout)!;
     Check.That((string?)report["status"] == "current" && report["shaderTools"] is null, report.ToJsonString());
     Console.WriteLine("prepare: compiled once, reused without tools");
-    return File.ReadAllBytes(resolve);
+    return (File.ReadAllBytes(resolve), File.ReadAllBytes(surface));
 }
 
 static void Rejected(string root, string source, JsonObject? parameters, string fragment)

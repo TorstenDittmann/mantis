@@ -1,0 +1,8 @@
+**Vertex functions move accumulation splats on the GPU**
+
+After the falls moved to the accumulation layer, First Light simulated all 287,050 water parcels on the CPU every frame and uploaded them as 23.8 MB of instances. None of them is ever dead, so thinning could not help. On an RTX 5050 laptop at 1280×720 with 4× MSAA, ticks 1500 and 2100 ran at 19.3 and 21.4 fps, with about 13 ms of upload and 25 ms of scene and submission per frame.
+
+- A surface's [vertex function](../surface-shaders.md#move-vertices) now also runs for `RenderPass.Accumulate` batches. `prepare` writes a seventh program, `accumulate`, from [accum.vert](../../src/Mantis.Graphics/Shaders/accum.vert). Only the vertex function runs there: it places the splat, and `v.color` is the value it adds. See [Move splats on the GPU](../accumulation.md#move-splats-on-the-gpu).
+- `Vertex` gains `color`, the vertex color, which the color, transparent and cutout programs now read after the function. `VertexInput` gains `eye`, the camera position. The motion pass passes this frame's and the previous frame's eye.
+- First Light's parcels fly in [Art/parcels.glsl](../../samples/FirstLight/Art/parcels.glsl), a line-for-line port of the CPU model, eddy noise included. The parcel array uploads once. Software Vulkan captures at ticks 1300, 1500 and 2100 differ from the CPU parcels by under 1/255 on average.
+- [accumulation-smoke.cs](../../tests/accumulation-smoke.cs) draws one splat away from its place with half its value. A prepared vertex function moves it back by a distance it reads from the eye and doubles it, and the frame must still match the reference on the desktop and in Chromium.

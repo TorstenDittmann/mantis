@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Mantis.Core;
 using Mantis.Game;
 using Mantis.Native;
@@ -125,16 +126,16 @@ try
         litFrames++;
         lastLitSamples = host.LitSamples;
     }
-    string[] Stages() => host.LastPlan.Stages.ToArray()
-        .Select(stage => JsonNamingPolicy.CamelCase.ConvertName(stage.ToString())).ToArray();
-    object Settings()
+    JsonArray Stages() => Json.List(host.LastPlan.Stages.ToArray()
+        .Select(stage => JsonNamingPolicy.CamelCase.ConvertName(stage.ToString())));
+    JsonObject Settings()
     {
         bool lit = mode is "sequence" or "benchmark" ? litFrames > 0 : host.LastFrameLit;
-        return new
+        return new JsonObject
         {
-            preset = host.Quality,
-            shadowSize = lit ? host.ShadowSize : 0,
-            samples = litFrames > 0 ? lastLitSamples : host.LitSamples
+            ["preset"] = host.Quality,
+            ["shadowSize"] = lit ? host.ShadowSize : 0,
+            ["samples"] = litFrames > 0 ? lastLitSamples : host.LitSamples
         };
     }
     using var audio = mode == "play" ? new NativeAudio(SoundClip.SampleRate, AudioPlayer.SlotCount) : null;
@@ -153,32 +154,32 @@ try
         host.Draw(drawn, png);
     }
     // The draw table of an object ID capture and the draw under the requested pixel.
-    object? Inspection()
+    JsonObject? Inspection()
     {
         if (debug == DebugView.None && pixelX < 0 || drawn is null) return null;
         var assets = Assets.Load(game.GetType().Assembly);
         var files = assets.Metadata.Where(a => a.Source != null).GroupBy(a => a.Id)
             .ToDictionary(g => g.Key, g => "Assets/" + g.First().Source, StringComparer.Ordinal);
-        object Entry(int index)
+        JsonObject Entry(int index)
         {
             var o = ScenePicker.DescribeDraw(drawn, index);
             var (r, g, b) = RenderDebug.DrawColor(index);
-            return new
+            return new JsonObject
             {
-                draw = index, color = $"#{r:x2}{g:x2}{b:x2}", objectId = o.ObjectId, stage = o.Stage,
-                source = o.Source is { } source ? new
+                ["draw"] = index, ["color"] = $"#{r:x2}{g:x2}{b:x2}", ["objectId"] = o.ObjectId, ["stage"] = o.Stage,
+                ["source"] = o.Source is { } source ? new JsonObject
                 {
-                    asset = source.Asset, file = files.GetValueOrDefault(source.Asset), part = source.Part,
-                    material = source.Material
+                    ["asset"] = source.Asset, ["file"] = files.GetValueOrDefault(source.Asset), ["part"] = source.Part,
+                    ["material"] = source.Material
                 } : null,
-                material = o.Material.Name, kind = o.Material.Kind
+                ["material"] = o.Material.Name, ["kind"] = o.Material.Kind
             };
         }
         bool ids = debug == DebugView.ObjectIds;
-        var draws = ids ? Enumerable.Range(0, drawn.Batches.Count)
+        var draws = ids ? Json.List(Enumerable.Range(0, drawn.Batches.Count)
             .Where(i => drawn.Batches[i].Instances.Length > 0 && drawn.Batches[i].Mesh.Indices.Length > 0)
-            .Select(Entry).ToArray() : null;
-        object? pixel = null;
+            .Select(Entry)) : null;
+        JsonObject? pixel = null;
         if (pixelX >= 0)
         {
             int at = (pixelY * width + pixelX) * 4;
@@ -192,14 +193,18 @@ try
                 host.Debug = debug;
             }
             int index = RenderDebug.DrawOf(names[0], names[1], names[2]);
-            pixel = new
+            pixel = new JsonObject
             {
-                x = pixelX, y = pixelY, rgba = value.Select(v => (int)v).ToArray(),
-                distance = debug == DebugView.Depth && value[0] > 0 ? MathF.Round(RenderDebug.Distance(value[0]), 3) : (float?)null,
-                hit = index >= 0 && index < drawn.Batches.Count ? Entry(index) : null
+                ["x"] = pixelX, ["y"] = pixelY, ["rgba"] = Json.List(value.Select(v => (int)v)),
+                ["distance"] = debug == DebugView.Depth && value[0] > 0
+                    ? MathF.Round(RenderDebug.Distance(value[0]), 3) : (float?)null,
+                ["hit"] = index >= 0 && index < drawn.Batches.Count ? Entry(index) : null
             };
         }
-        return new { pass = debug == DebugView.None ? null : RenderDebug.Name(debug), draws, pixel };
+        return new JsonObject
+        {
+            ["pass"] = debug == DebugView.None ? null : RenderDebug.Name(debug), ["draws"] = draws, ["pixel"] = pixel
+        };
     }
     // Live play presents every display refresh. Between ticks, an interpolating game draws
     // partway from the previous tick so 120 Hz and faster displays show smooth motion.
@@ -229,37 +234,44 @@ try
             if (host.LastFrameLit) RecordLitFrame();
             count++;
         }
-        string receipt = JsonSerializer.Serialize(new
+        string receipt = new JsonObject
         {
-            scenario = game.Title, path, width, height, seed = game.Seed, runId, build = game.Build,
-            start = tick, last = tick + (count - 1) * stride, stride, frames = count, litFrames,
-            ticksPerSecond = ProjectGame.TicksPerSecond, driver = host.Driver, quality = Settings(),
-            worldFormat = host.WorldFormat, hdrStatus = host.HdrStatus, hdrReason = host.HdrReason,
-            temporalStatus = host.TemporalStatus, temporalResets = host.TemporalResets, effects = host.ActiveEffects,
-            occlusionStatus = host.OcclusionStatus, reflectionStatus = host.ReflectionStatus,
-            reflectionResets = host.ReflectionResets,
-            localShadowFaces = host.LocalShadowFaces, localShadowsDropped = host.LocalShadowsDropped,
-            shadowCascades = host.ShadowCascades,
-            stages = Stages(), targetCount = host.TargetCount, targetReleases = host.TargetReleases
-        });
+            ["scenario"] = game.Title, ["path"] = path, ["width"] = width, ["height"] = height, ["seed"] = game.Seed,
+            ["runId"] = runId, ["build"] = game.Build,
+            ["start"] = tick, ["last"] = tick + (count - 1) * stride, ["stride"] = stride, ["frames"] = count,
+            ["litFrames"] = litFrames,
+            ["ticksPerSecond"] = ProjectGame.TicksPerSecond, ["driver"] = host.Driver, ["quality"] = Settings(),
+            ["worldFormat"] = host.WorldFormat, ["hdrStatus"] = host.HdrStatus, ["hdrReason"] = host.HdrReason,
+            ["temporalStatus"] = host.TemporalStatus, ["temporalResets"] = host.TemporalResets,
+            ["effects"] = Json.List(host.ActiveEffects),
+            ["occlusionStatus"] = host.OcclusionStatus, ["reflectionStatus"] = host.ReflectionStatus,
+            ["reflectionResets"] = host.ReflectionResets,
+            ["localShadowFaces"] = host.LocalShadowFaces, ["localShadowsDropped"] = host.LocalShadowsDropped,
+            ["shadowCascades"] = host.ShadowCascades,
+            ["stages"] = Stages(), ["targetCount"] = host.TargetCount, ["targetReleases"] = host.TargetReleases
+        }.ToJsonString();
         File.WriteAllText(Path.Combine(path!, "sequence.json"), receipt + Environment.NewLine);
         output.WriteLine(receipt);
         return 0;
     }
     if (audio != null) Play(audio);
-    object? measurements = mode == "benchmark" ? Measure() : null;
-    string Receipt() => JsonSerializer.Serialize(new
+    JsonObject? measurements = mode == "benchmark" ? Measure() : null;
+    string Receipt() => new JsonObject
     {
-        scenario = game.Title, path, view = is3D ? "3d" : "2d", yaw, width, height,
-        tick = game.Tick, state = game.State, completed = game.IsComplete, succeeded = game.Succeeded, seed = game.Seed,
-        build = game.Build, runId, followingReplay = follow, driver = host.Driver,
-        stages = Stages(), targetCount = host.TargetCount, targetReleases = host.TargetReleases,
-        worldFormat = host.WorldFormat, hdrStatus = host.HdrStatus, hdrReason = host.HdrReason,
-        localShadowFaces = host.LocalShadowFaces, localShadowsDropped = host.LocalShadowsDropped,
-        shadowCascades = host.ShadowCascades,
-        rendererBuild = typeof(NativeHost).Module.ModuleVersionId, quality = Settings(), measurements, debug = Inspection(),
-        audio = audio == null ? null : new { driver = audio.Driver, muted = audio.Muted, clipsQueued = audio.ClipsQueued, loopsStarted = audio.LoopsStarted }
-    });
+        ["scenario"] = game.Title, ["path"] = path, ["view"] = is3D ? "3d" : "2d", ["yaw"] = yaw, ["width"] = width,
+        ["height"] = height,
+        ["tick"] = game.Tick, ["state"] = game.State.DeepClone(), ["completed"] = game.IsComplete,
+        ["succeeded"] = game.Succeeded, ["seed"] = game.Seed,
+        ["build"] = game.Build, ["runId"] = runId, ["followingReplay"] = follow, ["driver"] = host.Driver,
+        ["stages"] = Stages(), ["targetCount"] = host.TargetCount, ["targetReleases"] = host.TargetReleases,
+        ["worldFormat"] = host.WorldFormat, ["hdrStatus"] = host.HdrStatus, ["hdrReason"] = host.HdrReason,
+        ["localShadowFaces"] = host.LocalShadowFaces, ["localShadowsDropped"] = host.LocalShadowsDropped,
+        ["shadowCascades"] = host.ShadowCascades,
+        ["rendererBuild"] = typeof(NativeHost).Module.ModuleVersionId, ["quality"] = Settings(),
+        ["measurements"] = measurements, ["debug"] = Inspection(),
+        ["audio"] = audio == null ? null : new JsonObject { ["driver"] = audio.Driver, ["muted"] = audio.Muted,
+        ["clipsQueued"] = audio.ClipsQueued, ["loopsStarted"] = audio.LoopsStarted }
+    }.ToJsonString();
     output.WriteLine(path == null ? Receipt() : Capture(path, Receipt, Draw));
     return 0;
 
@@ -373,7 +385,7 @@ try
         }
     }
 
-    object Measure()
+    JsonObject Measure()
     {
         var ms = new double[frames];
         long start = Stopwatch.GetTimestamp();
@@ -431,79 +443,89 @@ try
         using var process = Process.GetCurrentProcess();
         Array.Sort(ms);
         // Count only frames that submitted each pass. Keep absence distinct from zero cost.
-        static object? Pass(double total, int count) => count == 0 ? null :
-            new { frames = count, cpuMs = total / count, gpuMs = (double?)null };
+        static JsonObject? Pass(double total, int count) => count == 0 ? null :
+            new JsonObject { ["frames"] = count, ["cpuMs"] = total / count, ["gpuMs"] = (double?)null };
         // Keep one exact frame for correlation with a capture. Serialize outside the timed loop.
-        object? Stage(FrameStage stage, double? ms)
+        JsonObject? Stage(FrameStage stage, double? ms)
         {
             if (!ms.HasValue) return null;
             var counts = host.PassStats(stage);
             // Sun cascades in atlas order. Local light faces are in the shadow totals only.
             var cascades = stage == FrameStage.Shadow && host.ShadowCascades > 0
-                ? Enumerable.Range(0, host.ShadowCascades).Select(i => host.CascadeStats(i))
-                    .Select(c => new { drawCalls = c.DrawCalls, triangles = c.Triangles }).ToArray() : null;
-            return new { cpuMs = ms, gpuMs = (double?)null, drawCalls = counts.DrawCalls, triangles = counts.Triangles,
-                cascades };
+                ? Json.List(Enumerable.Range(0, host.ShadowCascades).Select(i => host.CascadeStats(i))
+                    .Select(c => new JsonObject { ["drawCalls"] = c.DrawCalls, ["triangles"] = c.Triangles })) : null;
+            return new JsonObject
+            {
+                ["cpuMs"] = ms, ["gpuMs"] = (double?)null, ["drawCalls"] = counts.DrawCalls, ["triangles"] = counts.Triangles,
+                ["cascades"] = cascades
+            };
         }
         var last = host.LastTimings;
-        var lastFrame = new
+        var lastFrame = new JsonObject
         {
-            tick = game.Tick, width, height, view = is3D ? "3d" : "2d", yaw,
-            viewProjection = new[]
+            ["tick"] = game.Tick, ["width"] = width, ["height"] = height, ["view"] = is3D ? "3d" : "2d", ["yaw"] = yaw,
+            ["viewProjection"] = Json.List(new[]
             {
                 camera.M11, camera.M12, camera.M13, camera.M14, camera.M21, camera.M22, camera.M23, camera.M24,
                 camera.M31, camera.M32, camera.M33, camera.M34, camera.M41, camera.M42, camera.M43, camera.M44
-            },
-            simulationMs = lastSimulation, sceneMs = lastScene, submissionMs = last.SubmissionMs,
-            waitMs = last.WaitMs, uploadMs = last.UploadMs, uploadedBytes = host.UploadedBytes,
-            geometryBytes = host.GeometryBytes, drawCalls = host.DrawCalls, triangles = host.Triangles,
-            culledInstances = host.CulledInstances,
-            textures = new { atlasBytes = host.AtlasBytes, environmentBytes = host.EnvironmentBytes,
-                materialBytes = host.MaterialBytes, targetBytes = host.TargetBytes, targetCount = host.TargetCount },
-            worldFormat = host.WorldFormat, hdrStatus = host.HdrStatus, hdrReason = host.HdrReason,
-            temporalStatus = host.TemporalStatus, temporalResets = host.TemporalResets, effects = host.ActiveEffects,
-            occlusionStatus = host.OcclusionStatus, reflectionStatus = host.ReflectionStatus,
-            reflectionResets = host.ReflectionResets,
-            localShadowFaces = host.LocalShadowFaces, localShadowsDropped = host.LocalShadowsDropped,
-            shadowCascades = host.ShadowCascades,
-            localLights = new
+            }),
+            ["simulationMs"] = lastSimulation, ["sceneMs"] = lastScene, ["submissionMs"] = last.SubmissionMs,
+            ["waitMs"] = last.WaitMs, ["uploadMs"] = last.UploadMs, ["uploadedBytes"] = host.UploadedBytes,
+            ["geometryBytes"] = host.GeometryBytes, ["drawCalls"] = host.DrawCalls, ["triangles"] = host.Triangles,
+            ["culledInstances"] = host.CulledInstances,
+            ["textures"] = new JsonObject { ["atlasBytes"] = host.AtlasBytes,
+            ["environmentBytes"] = host.EnvironmentBytes,
+                ["materialBytes"] = host.MaterialBytes, ["targetBytes"] = host.TargetBytes,
+                ["targetCount"] = host.TargetCount },
+            ["worldFormat"] = host.WorldFormat, ["hdrStatus"] = host.HdrStatus, ["hdrReason"] = host.HdrReason,
+            ["temporalStatus"] = host.TemporalStatus, ["temporalResets"] = host.TemporalResets,
+            ["effects"] = Json.List(host.ActiveEffects),
+            ["occlusionStatus"] = host.OcclusionStatus, ["reflectionStatus"] = host.ReflectionStatus,
+            ["reflectionResets"] = host.ReflectionResets,
+            ["localShadowFaces"] = host.LocalShadowFaces, ["localShadowsDropped"] = host.LocalShadowsDropped,
+            ["shadowCascades"] = host.ShadowCascades,
+            ["localLights"] = new JsonObject
             {
-                count = host.LocalLightCount, visible = host.VisibleLocalLights, assignments = host.LocalLightAssignments,
-                peakPerCluster = host.PeakClusterLights, overflow = host.LocalLightOverflow,
-                bytes = host.LocalLightBytes, buildMs = host.LocalLightBuildMs
+                ["count"] = host.LocalLightCount, ["visible"] = host.VisibleLocalLights,
+                ["assignments"] = host.LocalLightAssignments,
+                ["peakPerCluster"] = host.PeakClusterLights, ["overflow"] = host.LocalLightOverflow,
+                ["bytes"] = host.LocalLightBytes, ["buildMs"] = host.LocalLightBuildMs
             },
-            stages = Stages(), gpuStatus = "unavailable",
-            passes = new
+            ["stages"] = Stages(), ["gpuStatus"] = "unavailable",
+            ["passes"] = new JsonObject
             {
-                shadow = Stage(FrameStage.Shadow, last.ShadowMs), color = Stage(FrameStage.Opaque, last.ColorMs),
-                transparent = Stage(FrameStage.Transparent, last.TransparentMs),
-                postProcess = Stage(FrameStage.PostProcess, last.PostProcessMs), overlay = Stage(FrameStage.Hud, last.OverlayMs),
-                depth = Stage(FrameStage.Depth, last.DepthMs), views = Stage(FrameStage.Views, last.ViewsMs),
-                atmosphere = Stage(FrameStage.Atmosphere, last.AtmosphereMs)
+                ["shadow"] = Stage(FrameStage.Shadow, last.ShadowMs),
+                ["color"] = Stage(FrameStage.Opaque, last.ColorMs),
+                ["transparent"] = Stage(FrameStage.Transparent, last.TransparentMs),
+                ["postProcess"] = Stage(FrameStage.PostProcess, last.PostProcessMs),
+                ["overlay"] = Stage(FrameStage.Hud, last.OverlayMs),
+                ["depth"] = Stage(FrameStage.Depth, last.DepthMs), ["views"] = Stage(FrameStage.Views, last.ViewsMs),
+                ["atmosphere"] = Stage(FrameStage.Atmosphere, last.AtmosphereMs)
             }
         };
-        return new
+        return new JsonObject
         {
-            lastFrame, frames, litFrames, framesPerSecond = frames / seconds, firstFrameMs,
-            medianMs = (ms[(frames - 1) / 2] + ms[frames / 2]) * .5,
-            peakWorkingSetBytes = process.PeakWorkingSet64,
-            p95Ms = ms[(int)Math.Ceiling(frames * .95) - 1],
-            p99Ms = ms[(int)Math.Ceiling(frames * .99) - 1],
-            worstMs = ms[^1], drawCalls = host.DrawCalls, totalUploadBytes,
-            simulationMs = simulation / frames, sceneMs = sceneTime / frames,
-            submissionMs = submission / frames, waitMs = wait / frames, uploadMs = upload / frames,
-            gpuStatus = "unavailable", gpuReason = "The desktop host does not read GPU pass timestamps.",
-            localLights = new
+            ["lastFrame"] = lastFrame, ["frames"] = frames, ["litFrames"] = litFrames,
+            ["framesPerSecond"] = frames / seconds, ["firstFrameMs"] = firstFrameMs,
+            ["medianMs"] = (ms[(frames - 1) / 2] + ms[frames / 2]) * .5,
+            ["peakWorkingSetBytes"] = process.PeakWorkingSet64,
+            ["p95Ms"] = ms[(int)Math.Ceiling(frames * .95) - 1],
+            ["p99Ms"] = ms[(int)Math.Ceiling(frames * .99) - 1],
+            ["worstMs"] = ms[^1], ["drawCalls"] = host.DrawCalls, ["totalUploadBytes"] = totalUploadBytes,
+            ["simulationMs"] = simulation / frames, ["sceneMs"] = sceneTime / frames,
+            ["submissionMs"] = submission / frames, ["waitMs"] = wait / frames, ["uploadMs"] = upload / frames,
+            ["gpuStatus"] = "unavailable", ["gpuReason"] = "The desktop host does not read GPU pass timestamps.",
+            ["localLights"] = new JsonObject
             {
-                buildMs = clusterMs / frames, visible = mostVisible, assignments = mostAssignments,
-                peakPerCluster = longestList, overflowFrames
+                ["buildMs"] = clusterMs / frames, ["visible"] = mostVisible, ["assignments"] = mostAssignments,
+                ["peakPerCluster"] = longestList, ["overflowFrames"] = overflowFrames
             },
-            passes = new
+            ["passes"] = new JsonObject
             {
-                shadow = Pass(shadow, litFrames), color = Pass(color, frames),
-                transparent = Pass(transparent, alphaFrames), postProcess = Pass(post, postFrames),
-                overlay = Pass(overlay, overlays), depth = Pass(depth, depthFrames),
-                atmosphere = Pass(fog, fogFrames)
+                ["shadow"] = Pass(shadow, litFrames), ["color"] = Pass(color, frames),
+                ["transparent"] = Pass(transparent, alphaFrames), ["postProcess"] = Pass(post, postFrames),
+                ["overlay"] = Pass(overlay, overlays), ["depth"] = Pass(depth, depthFrames),
+                ["atmosphere"] = Pass(fog, fogFrames)
             }
         };
     }
@@ -534,6 +556,15 @@ static string Capture(string path, Func<string> describe, Action<string> draw)
         File.Delete(temp);
         File.Delete(temp + ".json");
     }
+}
+
+// Receipts are JSON nodes rather than anonymous objects, so trimmed exports serialize them without reflection.
+internal static class Json
+{
+    public static JsonArray List(IEnumerable<string> items) => new([.. items.Select(item => (JsonNode?)item)]);
+    public static JsonArray List(IEnumerable<int> items) => new([.. items.Select(item => (JsonNode?)item)]);
+    public static JsonArray List(IEnumerable<float> items) => new([.. items.Select(item => (JsonNode?)item)]);
+    public static JsonArray List(IEnumerable<JsonNode> items) => new([.. items]);
 }
 
 // Events can arrive between simulation ticks. Keep each physical source down

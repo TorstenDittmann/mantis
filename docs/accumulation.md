@@ -37,9 +37,41 @@ Fragments behind the scene depth add nothing, so a rock in front of the stream h
 An accumulation batch:
 
 - combines with no other pass flag, so it casts no shadow and never draws into the world,
-- takes plain vertices, so `SurfaceMaps` and surface shaders are rejected, and a `PbrMaterial` is ignored,
+- takes plain vertices, so `SurfaceMaps` are rejected and a `PbrMaterial` is ignored. `Shading` is allowed only when its surface has a [vertex function](#move-splats-on-the-gpu), and only that function runs,
 - requires `Scene.Resolve`, since nothing else reads the layer, and
 - draws in the main camera only. [Camera views](camera-views.md) skip it.
+
+## Move splats on the GPU
+
+Writing every splat's instance each frame costs CPU time and an upload of 80 bytes per splat. When the splats follow a rule, such as ballistic water parcels, drifting smoke or orbiting dust, give the mesh a surface with a [vertex function](surface-shaders.md#move-vertices) instead and keep the instance array fixed. The array uploads once, and the function places and weights every splat on the GPU each frame.
+
+In the accumulation layer the vertex function also sets what the splat adds:
+
+- `v.position` starts as the instance transform applied to the vertex. Set it to place and orient the splat. `i.eye` is the camera position, so the function can face the splat to the eye.
+- `v.color` starts as the vertex color, and the fragment adds `v.color × footprint`. The instance color is not multiplied in: it reaches the function as `i.instance`, as it does for surface functions, so the instance can carry the splat's own data.
+
+```glsl
+// Art/parcels.glsl: launch position and lifetime in transform[0], velocity in transform[1].
+void vertex(inout Vertex v, VertexInput i) {
+    float age = mod(i.time, i.transform[0].w);
+    vec3 p = i.transform[0].xyz + i.transform[1].xyz * age - vec3(0., 4.905 * age * age, 0.);
+    vec3 forward = normalize(p - i.eye), right = normalize(cross(vec3(0., 1., 0.), forward));
+    vec3 up = cross(forward, right);
+    v.position = p + (i.local.x * right + i.local.y * up) * size.x;
+    v.color = vec4(1., distance(p, i.eye), 0., 1.) * i.instance.x;
+}
+```
+
+```json
+"parcels": { "source": "plain.glsl", "vertex": "parcels.glsl", "parameters": { "size": [0.2] } }
+```
+
+```csharp
+var mesh = new Mesh(Splat.Vertices, Splat.Indices) { Shading = assets.Surface("parcels").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)) };
+scene.Batches.Add(new Batch(mesh, launches) { Passes = RenderPass.Accumulate, SoftDistance = .3f });
+```
+
+The surface needs a `source` because every surface has one, but the accumulation layer never runs it. Each distinct surface is one more accumulation program. [First Light](../samples/FirstLight/Art/parcels.glsl) moves its 287,000 falls parcels this way. As with any vertex function, the CPU never sees the moved splats: if the game or `StaticGeometry` culls the batch by bounds, the bounds must cover where the function moves them.
 
 ## Write the resolve function
 
@@ -153,4 +185,4 @@ scene.Resolve = sheet;
 
 ## Verify
 
-The [pixel regression](../tests/accumulation-smoke.cs) prepares a test function, checks diagnostics and tool-free reuse, then renders the [fixture](../tests/accumulation-fixture.cs) with WebGPU on the desktop over software Vulkan and in Chromium. An orthographic camera looks at a wall over half the frame. Two splats overlap in front of the sky, one sits behind the wall's edge and one fades softly just in front of it. Every pixel is compared with a reference of the footprint, computed in C# by the fixture,, depth test, soft fade, gain and blending. A probe band checks that `ray`, `depth`, `sky` and `scenePoint` agree, and another checks the noise helpers, `time` and filtered layer reads. An HDR frame checks that the result is tone mapped like the world. Run it from the repository root after a Release build with `dotnet run tests/accumulation-smoke.cs -- --out artifacts/accumulation-review`. [Unit tests](../tests/Mantis.Tests/AccumulationTests.cs) cover effects, the prepared file, the stage order and the validation rules.
+The [pixel regression](../tests/accumulation-smoke.cs) prepares a test function, checks diagnostics and tool-free reuse, then renders the [fixture](../tests/accumulation-fixture.cs) with WebGPU on the desktop over software Vulkan and in Chromium. An orthographic camera looks at a wall over half the frame. Two splats overlap in front of the sky, one sits behind the wall's edge and one fades softly just in front of it. The first splat is drawn away from its place with half its value, and a prepared vertex function moves it back, by a distance it reads from the eye, and doubles it. Every pixel is compared with a reference of the footprint, computed in C# by the fixture, depth test, soft fade, gain and blending. A probe band checks that `ray`, `depth`, `sky` and `scenePoint` agree, and another checks the noise helpers, `time` and filtered layer reads. An HDR frame checks that the result is tone mapped like the world. Run it from the repository root after a Release build with `dotnet run tests/accumulation-smoke.cs -- --out artifacts/accumulation-review`. [Unit tests](../tests/Mantis.Tests/AccumulationTests.cs) cover effects, the prepared file, the stage order and the validation rules.
