@@ -16,7 +16,11 @@ partial class Film
     static readonly byte[] fracture = ReadRock();
     static byte[] ReadRock()
     {
-        using var stream = typeof(Film).Assembly.GetManifestResourceStream("Assets/cliff.raw") ?? throw new InvalidDataException("Missing cliff height data");
+        // Windows builds name embedded resources with backslashes.
+        var assembly = typeof(Film).Assembly;
+        string? resource = assembly.GetManifestResourceNames().FirstOrDefault(n => n.Replace('\\', '/') == "Assets/cliff.raw");
+        using var stream = (resource is null ? null : assembly.GetManifestResourceStream(resource))
+            ?? throw new InvalidDataException("Missing cliff height data");
         byte[] data = new byte[1024 * 1024]; stream.ReadExactly(data); return data;
     }
     static float Rock(float u, float v)

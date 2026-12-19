@@ -73,6 +73,7 @@ internal static unsafe partial class User32
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool ShowWindow(nint hwnd, int command);
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool SetForegroundWindow(nint hwnd);
     [LibraryImport("user32.dll")] public static partial nint DefWindowProcW(nint hwnd, uint message, nuint wParam, nint lParam);
+    [LibraryImport("user32.dll")] public static partial int GetMessageTime();
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool PeekMessageW(Msg* msg, nint hwnd, uint min, uint max, uint remove);
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool TranslateMessage(Msg* msg);
     [LibraryImport("user32.dll")] public static partial nint DispatchMessageW(Msg* msg);
