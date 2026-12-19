@@ -51,6 +51,7 @@ public partial class GpuHost
             Pass(json, "views", FrameStage.Views, t.ViewsMs);
             Pass(json, "color", FrameStage.Opaque, t.ColorMs);
             Pass(json, "transparent", FrameStage.Transparent, t.TransparentMs);
+            Pass(json, "accumulation", FrameStage.Accumulate, t.AccumulationMs);
             Pass(json, "atmosphere", FrameStage.Atmosphere, t.AtmosphereMs);
             Pass(json, "postProcess", FrameStage.PostProcess, t.PostProcessMs);
             Pass(json, "overlay", FrameStage.Hud, t.OverlayMs);

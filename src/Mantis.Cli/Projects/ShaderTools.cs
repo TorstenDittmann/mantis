@@ -33,6 +33,9 @@ internal sealed class ShaderKind
     /// <summary>Post-process functions: void screen(inout vec3 color, ScreenInput i).</summary>
     internal static ShaderKind Screen { get; } = new("screen", "screen-template.frag", "screenParameters",
         "void screen(inout vec3 color, ScreenInput i)", ShaderTools.ScreenFunction());
+    /// <summary>Accumulation resolve functions: void resolve(inout vec4 color, ResolveInput i).</summary>
+    internal static ShaderKind Resolve { get; } = new("resolve", "resolve-template.frag", "resolveParameters",
+        "void resolve(inout vec4 color, ResolveInput i)", ShaderTools.ResolveFunction());
 
     private static string ReadResource(string resource, string name)
     {
@@ -56,7 +59,7 @@ internal sealed class ShaderKind
 }
 
 /// <summary>
-/// Optional offline compilers for project surface and screen functions. glslangValidator checks
+/// Optional offline compilers for project surface, screen and resolve functions. glslangValidator checks
 /// the native and WebGL forms and emits SPIR-V. naga translates the module to WGSL for WebGPU.
 /// Only the prepared file crosses into the game.
 /// </summary>
@@ -263,4 +266,6 @@ internal sealed partial class ShaderTools
     internal static partial Regex SurfaceFunction();
     [GeneratedRegex(@"\bvoid\s+screen\s*\(\s*inout\s+vec3\s+\w+\s*,\s*(in\s+)?ScreenInput\s+\w+\s*\)")]
     internal static partial Regex ScreenFunction();
+    [GeneratedRegex(@"\bvoid\s+resolve\s*\(\s*inout\s+vec4\s+\w+\s*,\s*(in\s+)?ResolveInput\s+\w+\s*\)")]
+    internal static partial Regex ResolveFunction();
 }

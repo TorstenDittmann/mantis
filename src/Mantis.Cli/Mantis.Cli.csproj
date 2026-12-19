@@ -22,6 +22,8 @@
     <EmbeddedResource Include="../Mantis.Graphics/Shaders/post.frag" LogicalName="screen-template.frag" />
     <EmbeddedResource Include="../Mantis.Graphics/Shaders/lit.wgpu.frag" LogicalName="surface-template.wgpu.frag" />
     <EmbeddedResource Include="../Mantis.Graphics/Shaders/post.wgpu.frag" LogicalName="screen-template.wgpu.frag" />
+    <EmbeddedResource Include="../Mantis.Graphics/Shaders/resolve.frag" LogicalName="resolve-template.frag" />
+    <EmbeddedResource Include="../Mantis.Graphics/Shaders/resolve.wgpu.frag" LogicalName="resolve-template.wgpu.frag" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
     <ProjectReference Include="../../samples/Mantis.LockedGate/Mantis.LockedGate.csproj" />
   </ItemGroup>

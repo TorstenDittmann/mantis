@@ -121,6 +121,8 @@ public partial class GpuHost : IDisposable
         public double? MotionMs { get; init; }
         /// <summary>The ambient occlusion pass and its blur, null when absent. Reflections are traced in the color passes.</summary>
         public double? OcclusionMs { get; init; }
+        /// <summary>The accumulation layer and the resolve function, null when absent.</summary>
+        public double? AccumulationMs { get; init; }
     }
     public RenderPlan LastPlan { get; private set; } = RenderGraph.ForScene(new Scene());
     public bool LastFrameLit { get; private set; }
@@ -164,11 +166,12 @@ public partial class GpuHost : IDisposable
     {
         double upload = 0, color = 0;
         double? shadow = null, overlay = null, transparent = null, post = null, depthPass = null, views = null,
-            atmosphere = null, motion = null, occlusion = null;
+            atmosphere = null, motion = null, occlusion = null, accumulation = null;
         _cascades.Update(scene);
         PrepareFrame(plan, scene, scene.HdrExposure.HasValue);
         PrepareTemporal();
         PrepareAtmosphere(scene);
+        PrepareAccumulation(plan);
         if (plan.Has(FrameStage.Shadow)) PrepareSunMap(plan);
         PrepareReflections(plan, scene);
         _localLights.Update(scene, _refractionColor != 0);
@@ -221,6 +224,14 @@ public partial class GpuHost : IDisposable
                     case FrameStage.Transparent:
                         Render(commands, scene, RenderPass.Transparent);
                         transparent = Elapsed(begin);
+                        break;
+                    case FrameStage.Accumulate:
+                        DrawAccumulation(commands, scene);
+                        accumulation = Elapsed(begin);
+                        break;
+                    case FrameStage.Resolve:
+                        DrawResolve(commands, scene);
+                        accumulation += Elapsed(begin);
                         break;
                     case FrameStage.Atmosphere:
                         DrawAtmosphere(commands);
@@ -301,7 +312,7 @@ public partial class GpuHost : IDisposable
                 waitMs, upload, shadow, color, overlay)
                 {
                     TransparentMs = transparent, PostProcessMs = post, DepthMs = depthPass, ViewsMs = views,
-                    AtmosphereMs = atmosphere, MotionMs = motion, OcclusionMs = occlusion
+                    AtmosphereMs = atmosphere, MotionMs = motion, OcclusionMs = occlusion, AccumulationMs = accumulation
                 };
         }
         if (download && !DebugMotion)
@@ -619,6 +630,7 @@ public partial class GpuHost : IDisposable
             ReleaseEffects(pipeline: true);
             ReleaseViews();
             ReleaseScreens();
+            ReleaseAccumulation();
             if (_postPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _postPipeline);
             if (_alphaPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _alphaPipeline);
             if (_pipeline != 0) ReleaseGPUGraphicsPipeline(_device, _pipeline);

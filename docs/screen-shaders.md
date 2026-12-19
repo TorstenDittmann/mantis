@@ -1,6 +1,6 @@
 # Program the screen
 
-[Camera views and lenses](camera-views.md) · [Surface shaders](surface-shaders.md) · [Prepare assets](preparation.md) · [HDR](hdr.md)
+[Camera views and lenses](camera-views.md) · [Surface shaders](surface-shaders.md) · [Accumulate and resolve](accumulation.md) · [Prepare assets](preparation.md) · [HDR](hdr.md)
 
 A screen function is a short GLSL function in your project that runs on every output pixel of the main camera or of a [camera view](camera-views.md). Mantis grades the world first, with HDR exposure and tone mapping, the tint and the built-in [lens](camera-views.md#apply-a-lens). Your function then receives that display color and returns a new one. It can read the graded image anywhere, so one function covers a colour grade, ordered dither on large pixels, chromatic fringing, film grain, a closing eyelid, signal loss noise and a brightness setting. The HUD is drawn afterwards and keeps its pixels. You do not edit engine shader source.
 

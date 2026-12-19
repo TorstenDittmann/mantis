@@ -57,6 +57,7 @@ public partial class GpuHost
         }
         _staleSurfaces.Clear();
         EvictScreens();
+        EvictResolves();
     }
 
     private void ReleaseSurfaces()

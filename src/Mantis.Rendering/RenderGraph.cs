@@ -22,7 +22,17 @@ public enum FrameStage
     /// Screen-space ambient occlusion from the camera depth prepass, blurred and sampled by the
     /// opaque pass. Runs after the depth prepass, before the world.
     /// </summary>
-    Occlusion
+    Occlusion,
+    /// <summary>
+    /// RenderPass.Accumulate batches added into the accumulation layer, tested against the camera
+    /// depth prepass. Runs after the transparent pass.
+    /// </summary>
+    Accumulate,
+    /// <summary>
+    /// The project resolve function over the world. Reads the accumulation layer and the camera depth.
+    /// Runs after the accumulation, before the atmosphere.
+    /// </summary>
+    Resolve
 }
 
 /// <summary>Logical versions of frame data. Successive color versions can share an attachment.</summary>
@@ -42,7 +52,11 @@ public enum FrameResource
     /// <summary>Per-pixel motion since the previous frame and depth of the nearest opaque surface.</summary>
     MotionVectors = 4096,
     /// <summary>Blurred ambient occlusion of the main camera, one value per pixel.</summary>
-    AmbientOcclusion = 8192
+    AmbientOcclusion = 8192,
+    /// <summary>Half-float RGBA sums that RenderPass.Accumulate batches added, one per pixel.</summary>
+    AccumulationLayer = 16384,
+    /// <summary>World color after the resolve function blended over it.</summary>
+    ResolvedColor = 32768
 }
 
 public readonly record struct RenderNode(FrameStage Stage, FrameResource Reads, FrameResource Writes);
@@ -84,29 +98,31 @@ public sealed class RenderPlan
 /// <summary>Schedules GPU passes and exposes their dependencies to CPU-only tools.</summary>
 public static class RenderGraph
 {
-    public const FrameStage LastStage = FrameStage.Occlusion;
+    public const FrameStage LastStage = FrameStage.Resolve;
     private const FrameResource Imports = FrameResource.Geometry | FrameResource.Atlas;
     private const FrameResource Outputs = FrameResource.ShadowDepth | FrameResource.WorldDepth |
         FrameResource.OpaqueColor | FrameResource.TransparentColor | FrameResource.GradedColor | FrameResource.HudColor |
         FrameResource.SceneDepth | FrameResource.ViewColor | FrameResource.FoggedColor |
-        FrameResource.RefractionColor | FrameResource.MotionVectors | FrameResource.AmbientOcclusion;
+        FrameResource.RefractionColor | FrameResource.MotionVectors | FrameResource.AmbientOcclusion |
+        FrameResource.AccumulationLayer | FrameResource.ResolvedColor;
     // Motion turns on the motion stage for temporal anti-aliasing or motion blur. Focus adds the
-    // camera depth prepass for depth of field.
+    // camera depth prepass for depth of field. Accumulation adds the accumulation and resolve stages.
     private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8, CameraDepth = 16, Views = 32, Fog = 64, Refract = 128,
-        Motion = 256, Focus = 512, Occlusion = 1024, Reflect = 2048;
-    private static readonly RenderPlan[] Plans = Enumerable.Range(0, 4096).Select(Build).ToArray();
+        Motion = 256, Focus = 512, Occlusion = 1024, Reflect = 2048, Accumulation = 4096;
+    private static readonly RenderPlan[] Plans = Enumerable.Range(0, 8192).Select(Build).ToArray();
 
     /// <summary>
     /// True when the camera depth prepass holds every opaque surface rather than only shadow casters:
     /// with an atmosphere, so fog stops at the ground, with depth of field, so the focus blur sees every
-    /// surface, or with a drawable soft transparent batch.
+    /// surface, with a resolve function, which reads the depth of every opaque surface, or with a
+    /// drawable soft transparent batch.
     /// </summary>
     public static bool DepthCoversOpaque(Scene scene)
     {
         ArgumentNullException.ThrowIfNull(scene);
         // Occlusion and reflections need every opaque surface too.
         if (scene.Atmosphere != null || scene.DepthOfField != null || scene.AmbientOcclusion != null
-            || scene.Reflections != null) return true;
+            || scene.Reflections != null || scene.Resolve != null) return true;
         foreach (var batch in scene.Batches)
             if (batch.SoftDistance > 0 && (batch.Passes & RenderPass.Transparent) != 0 &&
                 batch.Instances.Length != 0 && batch.Mesh.Indices.Length != 0) return true;
@@ -160,6 +176,12 @@ public static class RenderGraph
             if (!scene.Lighting.HasValue) throw new ArgumentException("An atmosphere requires Scene.Lighting.");
             atmosphere.Validate();
             key |= Fog;
+        }
+        if (scene.Resolve is { } resolve)
+        {
+            if (!scene.Lighting.HasValue) throw new ArgumentException("A resolve function requires Scene.Lighting.");
+            ArgumentNullException.ThrowIfNull(resolve.Shader);
+            key |= Accumulation;
         }
         if (scene.Weather is { } weather)
         {
@@ -269,19 +291,28 @@ public static class RenderGraph
                     throw new ArgumentException($"Surface '{shading.Shader.Name}' was prepared before surface " +
                         "shaders could read SurfaceMaps. Run mantis prepare with the current SDK.");
             }
+            bool accumulate = batch.Passes == RenderPass.Accumulate;
+            if (accumulate)
+            {
+                if (scene.Resolve == null)
+                    throw new ArgumentException("RenderPass.Accumulate requires Scene.Resolve to read the layer.");
+                if (batch.Mesh.Maps != null || batch.Mesh.Shading != null)
+                    throw new ArgumentException("An accumulation draw takes plain vertices. Remove SurfaceMaps and Shading.");
+            }
             if (batch.SoftDistance != 0)
             {
                 if (!(batch.SoftDistance is > 0 and <= Batch.MaxSoftDistance))
                     throw new ArgumentOutOfRangeException(nameof(batch.SoftDistance),
                         $"Expected a soft distance in (0, {Batch.MaxSoftDistance}] world units.");
-                if ((batch.Passes & RenderPass.Transparent) == 0)
-                    throw new ArgumentException("A soft distance requires RenderPass.Transparent.");
+                if ((batch.Passes & RenderPass.Transparent) == 0 && !accumulate)
+                    throw new ArgumentException("A soft distance requires RenderPass.Transparent or RenderPass.Accumulate.");
                 if (!scene.Lighting.HasValue)
                     throw new ArgumentException("A soft transparent draw requires Scene.Lighting.");
             }
             if (batch.Instances.Length == 0 || batch.Mesh.Indices.Length == 0) continue;
             // Soft edges compare against the camera depth of every opaque surface.
             if (batch.SoftDistance > 0) key |= CameraDepth;
+            if (accumulate) continue;
             if (hdr && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 &&
                 !batch.Mesh.Material.HasValue)
                 throw new ArgumentException("HDR world draws require PBR materials. Legacy surfaces output display colors.");
@@ -298,9 +329,11 @@ public static class RenderGraph
 
     internal static void ValidateMask(RenderPass mask)
     {
-        if ((mask & ~(RenderPass.Both | RenderPass.Overlay | RenderPass.Transparent)) != 0 ||
+        if ((mask & ~(RenderPass.Both | RenderPass.Overlay | RenderPass.Transparent | RenderPass.Accumulate)) != 0 ||
             (mask & RenderPass.Transparent) != 0 && (mask & (RenderPass.Color | RenderPass.Overlay)) != 0)
             throw new ArgumentException($"Invalid render passes {mask}. Transparent can only combine with Shadow.");
+        if ((mask & RenderPass.Accumulate) != 0 && mask != RenderPass.Accumulate)
+            throw new ArgumentException($"Invalid render passes {mask}. Accumulate combines with no other pass.");
     }
 
     private static RenderPlan Build(int key)
@@ -317,7 +350,7 @@ public static class RenderGraph
             nodes.Add(new(FrameStage.Views, world, FrameResource.ViewColor));
             world |= FrameResource.ViewColor;
         }
-        if ((key & (CameraDepth | Fog | Focus | Occlusion | Reflect)) != 0)
+        if ((key & (CameraDepth | Fog | Focus | Occlusion | Reflect | Accumulation)) != 0)
         {
             nodes.Add(new(FrameStage.Depth, Imports, FrameResource.SceneDepth));
             world |= FrameResource.SceneDepth;
@@ -337,6 +370,12 @@ public static class RenderGraph
         {
             nodes.Add(new(FrameStage.Transparent, world | color | FrameResource.WorldDepth | copy, FrameResource.TransparentColor));
             color = FrameResource.TransparentColor;
+        }
+        if ((key & Accumulation) != 0)
+        {
+            nodes.Add(new(FrameStage.Accumulate, Imports | FrameResource.SceneDepth, FrameResource.AccumulationLayer));
+            nodes.Add(new(FrameStage.Resolve, world | color | FrameResource.AccumulationLayer, FrameResource.ResolvedColor));
+            color = FrameResource.ResolvedColor;
         }
         if ((key & Fog) != 0)
         {
