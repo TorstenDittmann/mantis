@@ -234,10 +234,11 @@ public partial class GpuHost
         return _buffers[current].Handle;
     }
 
-    private nint CreateMotionPipeline(bool mapped)
+    private nint CreateMotionPipeline(bool mapped, string? vertexCode = null)
     {
         string program = mapped ? "motionmapped" : "motion";
-        var vertex = Shader($"{program}.vert", GPUShaderStage.Vertex);
+        var vertex = vertexCode == null ? Shader($"{program}.vert", GPUShaderStage.Vertex)
+            : Shader(System.Text.Encoding.UTF8.GetBytes(vertexCode), GPUShaderStage.Vertex, 0, 2);
         nint fragment = 0;
         try
         {
@@ -281,6 +282,8 @@ public partial class GpuHost
                 buffers = [.. buffers, new() { Slot = 4, Pitch = 8, InputRate = GPUVertexInputRate.Vertex }];
                 attributes = [.. attributes, Attribute(14, 4, 0, GPUVertexElementFormat.Float2)];
             }
+            // A vertex function also reads the previous instance color.
+            if (vertexCode != null) attributes = [.. attributes, Attribute(15, 3, 64)];
             ReadOnlySpan<GPUColorTargetDescription> targets = [new() { Format = FloatColor }];
             return Require(CreateGPUGraphicsPipeline(_device, info, buffers, attributes, targets));
         }
@@ -334,7 +337,9 @@ public partial class GpuHost
                 if ((batch.Passes & RenderPass.Color) == 0 || instances.Length == 0 || mesh.Indices.Length == 0
                     || mesh.Surface == Surface.Smoke) continue;
                 var maps = mesh.Maps;
-                nint wanted = maps != null ? _mappedMotionPipeline : _motionPipeline;
+                var moved = mesh.Shading?.Shader.Vertex != null ? mesh.Shading : null;
+                nint wanted = moved != null ? SurfacePipeline(moved.Shader, SurfaceProgram.Motion, maps != null)
+                    : maps != null ? _mappedMotionPipeline : _motionPipeline;
                 if (wanted != bound)
                 {
                     BindGPUGraphicsPipeline(pass, wanted);
@@ -349,6 +354,7 @@ public partial class GpuHost
                     (uniforms.PbrBase, uniforms.PbrRegion) = (pbr.BaseColor, pbr.Region);
                 }
                 Push(commands, uniforms);
+                if (moved != null) PushVertexSurface(commands, moved);
                 bindings[0] = new() { Buffer = _buffers[mesh.Vertices].Handle };
                 bindings[1] = new() { Buffer = _buffers[instances].Handle };
                 bindings[2] = new() { Buffer = PreviousBuffer(mesh.Vertices, null) };

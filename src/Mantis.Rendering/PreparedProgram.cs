@@ -30,11 +30,11 @@ internal static class PreparedProgram
     }
 
     // A WebGPU fragment module converted from the engine template, with its entry point named main.
-    internal static void CheckWgsl(string? wgsl, string argument)
+    internal static void CheckWgsl(string? wgsl, string argument, string stage = "fragment")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(wgsl, argument);
-        if (!wgsl.Contains("@fragment", StringComparison.Ordinal) || !wgsl.Contains("fn main(", StringComparison.Ordinal))
-            throw new ArgumentException("Expected a WGSL fragment module with entry point main.", argument);
+        if (!wgsl.Contains("@" + stage, StringComparison.Ordinal) || !wgsl.Contains("fn main(", StringComparison.Ordinal))
+            throw new ArgumentException($"Expected a WGSL {stage} module with entry point main.", argument);
     }
 
     internal static void Finite(Vector4 value, string argument, string kind)

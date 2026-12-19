@@ -169,4 +169,55 @@ public sealed class SurfaceShaderTests
         Assert.Contains("camera", ShaderTools.ReservedNames);
         Assert.DoesNotContain("glow", ShaderTools.ReservedNames);
     }
+
+    // A minimal valid vertex module and a vertex function with one module per engine program.
+    private const string VertexWgsl = "@vertex fn main() -> @builtin(position) vec4f { return vec4f(0.0); }";
+
+    private static SurfaceVertex Vertex() => new("void vertex(inout Vertex v, VertexInput i) {}",
+        "// color\n" + VertexWgsl, "// mapped\n" + VertexWgsl, "// shadow\n" + VertexWgsl,
+        "// cutout\n" + VertexWgsl, "// motion\n" + VertexWgsl, "// mapped motion\n" + VertexWgsl);
+
+    [Fact]
+    public void VertexFunctionsRoundTripAndStayOptional()
+    {
+        var vertex = Vertex();
+        var shader = new SurfaceShader("sway", ["wind"], [new Vector4(.3f, 2, 0, 0)], Wgsl,
+            "void surface(inout Surface s, SurfaceInput i) {}", MappedWgsl, vertex);
+        using var file = new MemoryStream();
+        shader.Save(file);
+        var loaded = SurfaceShader.Load(new MemoryStream(file.ToArray()));
+        Assert.NotNull(loaded.Vertex);
+        Assert.Equal(vertex.Glsl, loaded.Vertex.Glsl);
+        Assert.Equal(vertex.Color, loaded.Vertex.Color);
+        Assert.Equal(vertex.Mapped, loaded.Vertex.Mapped);
+        Assert.Equal(vertex.Shadow, loaded.Vertex.Shadow);
+        Assert.Equal(vertex.Cutout, loaded.Vertex.Cutout);
+        Assert.Equal(vertex.Motion, loaded.Vertex.Motion);
+        Assert.Equal(vertex.MappedMotion, loaded.Vertex.MappedMotion);
+
+        // Without a vertex function the file has no vertex entry, so earlier files load unchanged.
+        using var plain = new MemoryStream();
+        Shader("patina").Save(plain);
+        Assert.DoesNotContain("\"vertex\"", Encoding.UTF8.GetString(plain.ToArray()));
+        Assert.Null(SurfaceShader.Load(new MemoryStream(plain.ToArray())).Vertex);
+
+        // A fragment module is not a vertex stage, and every program is required.
+        Assert.Throws<ArgumentException>(() => new SurfaceVertex("g", Wgsl, VertexWgsl, VertexWgsl, VertexWgsl, VertexWgsl, VertexWgsl));
+        Assert.Throws<ArgumentException>(() => new SurfaceVertex("g", VertexWgsl, VertexWgsl, VertexWgsl, VertexWgsl, VertexWgsl, " "));
+        var partial = Encoding.UTF8.GetString(file.ToArray()).Replace("\"mappedMotion\"", "\"other\"");
+        Assert.Throws<InvalidDataException>(() => SurfaceShader.Load(new MemoryStream(Encoding.UTF8.GetBytes(partial))));
+    }
+
+    [Fact]
+    public void VertexSourceChecksRunBeforeAnyCompiler()
+    {
+        const string ok = "void vertex(inout Vertex v, VertexInput i) { v.position.y += .1; }\n";
+        Assert.Equal(ok, ShaderTools.ValidateVertexSource(Encoding.ASCII.GetBytes(ok), "sway.glsl"));
+        foreach (string bad in new[] { "", "#version 450\n" + ok, "void surface(inout Surface s, SurfaceInput i) {}",
+                     "void vertex(inout Surface v, VertexInput i) {}", ok + "// caf\u00e9" })
+            Assert.Throws<InvalidDataException>(() => ShaderTools.ValidateVertexSource(Encoding.UTF8.GetBytes(bad), "sway.glsl"));
+        Assert.Contains("model", VertexTemplates.ReservedNames);
+        Assert.DoesNotContain("wind", VertexTemplates.ReservedNames);
+        Assert.Equal(6, VertexTemplates.Programs.Count);
+    }
 }

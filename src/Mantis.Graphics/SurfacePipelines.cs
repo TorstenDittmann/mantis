@@ -6,42 +6,72 @@ namespace Mantis.Graphics;
 
 public partial class GpuHost
 {
-    // One opaque and one blended program per prepared surface, and per vertex layout: meshes with
-    // SurfaceMaps use the mapped vertex stage and fragment variant. Shadows use the shared depth
-    // program, or the cutout program with maps.
+    // The engine programs a prepared surface can replace. Color and Transparent swap the fragment
+    // stage, and the vertex stage too when the surface has a vertex function. Shadow (sun, local
+    // lights and camera depth) and Motion exist only for a vertex function, so a moved vertex lands
+    // in the same place in every pass. Others keep the shared depth and motion programs.
+    private enum SurfaceProgram { Color, Transparent, Shadow, Motion }
+
+    // One program per prepared surface, engine program and vertex layout: meshes with SurfaceMaps
+    // use the mapped vertex stage, the fragment variant and the cutout depth program.
     // A program stays resident until it goes unused for EvictionFrames, the world format or
     // sample count changes, or the host closes. Brief culling never forces a recompile.
     private const int EvictionFrames = 300;
-    private readonly Dictionary<(SurfaceShader Shader, bool Transparent, bool Mapped), (nint Handle, long Frame)> _surfacePipelines = [];
-    private readonly List<(SurfaceShader, bool, bool)> _staleSurfaces = [];
+    private readonly Dictionary<(SurfaceShader Shader, SurfaceProgram Program, bool Mapped), (nint Handle, long Frame)> _surfacePipelines = [];
+    private readonly List<(SurfaceShader, SurfaceProgram, bool)> _staleSurfaces = [];
     private long _surfaceFrame;
 
     /// <summary>Compiled surface shader programs currently resident.</summary>
     public int SurfacePipelines => _surfacePipelines.Count;
 
     // Called during uploads, after the frame negotiated its color format and sample count.
+    // The camera depth prepass draws color batches with the depth program, so a vertex
+    // function needs it for color batches too.
     private void KeepSurface(SurfaceShader shader, RenderPass passes, bool mapped)
     {
-        if ((passes & RenderPass.Color) != 0) Ensure(false);
-        if ((passes & RenderPass.Transparent) != 0) Ensure(true);
+        if ((passes & RenderPass.Color) != 0) SurfacePipeline(shader, SurfaceProgram.Color, mapped);
+        if ((passes & RenderPass.Transparent) != 0) SurfacePipeline(shader, SurfaceProgram.Transparent, mapped);
+        if (shader.Vertex != null && (passes & (RenderPass.Color | RenderPass.Shadow)) != 0)
+            SurfacePipeline(shader, SurfaceProgram.Shadow, mapped);
+    }
 
-        void Ensure(bool transparent)
+    // Return a resident program, creating it on first use, and mark it used this frame.
+    private nint SurfacePipeline(SurfaceShader shader, SurfaceProgram program, bool mapped)
+    {
+        var key = (shader, program, mapped);
+        if (_surfacePipelines.TryGetValue(key, out var entry))
         {
-            var key = (shader, transparent, mapped);
-            if (_surfacePipelines.TryGetValue(key, out var entry))
-            {
-                _surfacePipelines[key] = entry with { Frame = _surfaceFrame };
-                return;
-            }
-            var samples = LitSamples switch
-            {
-                4 => GPUSampleCount.SampleCount4,
-                2 => GPUSampleCount.SampleCount2,
-                _ => GPUSampleCount.SampleCount1
-            };
-            _surfacePipelines.Add(key, (CreatePipeline(mapped ? "mapped" : "custom", mapped ? MappedSamplers : LitSamplers,
-                samples: samples, transparent: transparent, surface: shader), _surfaceFrame));
+            if (entry.Frame != _surfaceFrame) _surfacePipelines[key] = entry with { Frame = _surfaceFrame };
+            return entry.Handle;
         }
+        var vertex = shader.Vertex;
+        if (vertex == null && program is SurfaceProgram.Shadow or SurfaceProgram.Motion)
+            throw new InvalidOperationException($"Surface '{shader.Name}' has no vertex function.");
+        var samples = LitSamples switch
+        {
+            4 => GPUSampleCount.SampleCount4,
+            2 => GPUSampleCount.SampleCount2,
+            _ => GPUSampleCount.SampleCount1
+        };
+        nint handle;
+        try
+        {
+            handle = program switch
+            {
+                SurfaceProgram.Shadow => CreatePipeline(mapped ? "cutout" : "shadow", mapped ? 1u : 0u, depthOnly: true,
+                    vertexCode: mapped ? vertex!.Cutout : vertex!.Shadow),
+                SurfaceProgram.Motion => CreateMotionPipeline(mapped, mapped ? vertex!.MappedMotion : vertex!.Motion),
+                _ => CreatePipeline(mapped ? "mapped" : "custom", mapped ? MappedSamplers : LitSamplers,
+                    samples: samples, transparent: program == SurfaceProgram.Transparent, surface: shader,
+                    vertexCode: vertex == null ? null : mapped ? vertex.Mapped : vertex.Color)
+            };
+        }
+        catch (InvalidOperationException e) when (vertex != null && !e.Message.StartsWith("Surface shader", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException($"Vertex function of surface '{shader.Name}' failed to load. {e.Message}", e);
+        }
+        _surfacePipelines.Add(key, (handle, _surfaceFrame));
+        return handle;
     }
 
     // SDL defers destruction until submitted command buffers finish.
@@ -69,5 +99,12 @@ public partial class GpuHost
     {
         var bytes = MemoryMarshal.AsBytes(material.Values);
         PushGPUFragmentUniformData(commands, 1, bytes, (uint)bytes.Length);
+    }
+
+    // A vertex function reads the same parameter block from the second vertex uniform slot.
+    private static void PushVertexSurface(nint commands, ShaderMaterial material)
+    {
+        var bytes = MemoryMarshal.AsBytes(material.Values);
+        PushGPUVertexUniformData(commands, 1, bytes, (uint)bytes.Length);
     }
 }

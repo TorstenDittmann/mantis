@@ -47,6 +47,56 @@ layout(location=7) in vec4 model3;
 layout(location=4) in mat4 model;
 #endif
 layout(location=8) in vec4 tint;
+#ifdef VERTEX
+// A project vertex function follows this template, after its parameter macros. It moves world
+// positions and normals in the color, shadow, depth and motion programs alike. See docs/surface-shaders.md.
+#ifdef WEB
+uniform vec4 surfaceParameters[4];
+#else
+layout(set=1, binding=1, std140) uniform SurfaceParameters { vec4 surfaceParameters[4]; };
+#endif
+struct Vertex {
+    vec3 position;
+    vec3 normal;
+};
+struct VertexInput {
+    vec3 local;
+    vec3 localNormal;
+    vec3 origin;
+    vec2 uv;
+    vec4 color;
+    vec4 instance;
+    float time;
+    mat4 transform;
+};
+void vertex(inout Vertex v, VertexInput i);
+float hash21(vec2 p) {
+    vec3 a = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973));
+    a += dot(a, a.yzx + 33.33);
+    return fract((a.x + a.y) * a.z);
+}
+float noise2(vec2 p) {
+    vec2 q = floor(p), f = fract(p);
+    f = f*f*(3.-2.*f);
+    return mix(mix(hash21(q),hash21(q+vec2(1,0)),f.x),
+               mix(hash21(q+vec2(0,1)),hash21(q+vec2(1,1)),f.x),f.y);
+}
+// The inverse transpose of the model basis by cofactors, so every program starts from the same normal.
+vec3 mantisWorldNormal(mat4 m, vec3 n) {
+    mat3 b = mat3(m);
+    float d = determinant(b);
+    if (dot(n, n) <= .0001 || d == 0.) return vec3(0., 1., 0.);
+    return sign(d) * normalize(mat3(cross(b[1], b[2]), cross(b[2], b[0]), cross(b[0], b[1])) * n);
+}
+// Run the project function on one vertex of one instance at the given seconds.
+Vertex mantisVertex(mat4 m, vec3 local, vec3 n, vec4 instance, float time) {
+    Vertex v = Vertex((m * vec4(local, 1.)).xyz, mantisWorldNormal(m, n));
+    vec3 start = v.normal;
+    vertex(v, VertexInput(local, n, m[3].xyz, uv, color, instance, time, m));
+    v.normal = dot(v.normal, v.normal) > 1e-8 ? normalize(v.normal) : start;
+    return v;
+}
+#endif
 #ifdef MAPPED
 layout(location=9) in vec2 uv1;
 // The cutout and color passes share these inputs, including instance alpha.
@@ -82,7 +132,12 @@ VARY(14) flat out vec4 mapRegion;
 #endif
 
 void main() {
+#ifdef VERTEX
+    Vertex moved = mantisVertex(model, position, normal, tint, eyeTime.w);
+    vec3 p = moved.position;
+#else
     vec3 p = (model * vec4(position, 1.)).xyz;
+#endif
 #ifdef MAPPED
     // Flag 32: a surface shader reads the instance color as a parameter, so it does not tint.
     bool shaded = (int(pbrRegion.w) & 32) != 0;
@@ -95,7 +150,7 @@ void main() {
     if (orientation < 0.) mapRegion.w += 8.;
     // A debug capture adds its view above the six flag bits and the draw index above that.
     mapRegion.w += 64. * material.w + 1024. * material.z;
-#else
+#elif !defined(VERTEX)
     // Give leaves and meadow grasses the same moving silhouette in both passes.
     if (material.x == 1.) {
         float wave = sin(eyeTime.w * 1.85 + dot(p.xz, vec2(.83,.47)) + p.y*.61);
@@ -110,7 +165,9 @@ void main() {
     if (material.x == 7.) gl_Position.z = gl_Position.w;
 #endif
     vec3 n = vec3(0.,1.,0.);
-#ifdef MAPPED
+#ifdef VERTEX
+    n = moved.normal;
+#elif defined(MAPPED)
     // Composing nonuniform node scales with rotations can shear the basis.
     if (orientation != 0. && dot(normal, normal) > .0001)
         n = normalize(transpose(inverse(mat3(model))) * normal);
