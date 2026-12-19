@@ -8,6 +8,6 @@ Supports `ENV-03` and `VFX-02` without checking either box. Neither ships a reus
 - `StaticGeometry` and `LodGroup` keep accumulation batches by camera visibility. Profiles report an `accumulation` pass.
 - The engine has no waterfall code. First Light's original film drew its falls this way: splatted parcels in a fluid buffer and one full-screen pass that rebuilt the sheet. PR 59 can port them onto these primitives.
 
-Verified on Linux with software Vulkan (lavapipe) and Chromium WebGPU over SwiftShader: `dotnet run tests/accumulation-smoke.cs` matches every pixel of both hosts with its reference within 3 of 255, and `framegraph-smoke.cs`, `screen-smoke.py`, `atmosphere-smoke.py` and `soft-smoke.cs` pass. `dotnet test -c Release` passes. Not run on Metal, Direct3D 12 or hardware GPUs.
+Verified on Linux with software Vulkan (lavapipe) and Chromium WebGPU over SwiftShader: `dotnet run tests/accumulation-smoke.cs` matches every pixel of both hosts with its reference within 3 of 255, and `framegraph-smoke.cs`, `screen-smoke.cs`, `atmosphere-smoke.py` and `soft-smoke.cs` pass. `dotnet test -c Release` passes. Not run on Metal, Direct3D 12 or hardware GPUs.
 
 Next: port First Light's falls (PR 59) and measure the layer's cost at 1080p on hardware.

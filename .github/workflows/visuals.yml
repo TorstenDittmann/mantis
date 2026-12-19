@@ -68,13 +68,13 @@ jobs:
       - name: Check render graph output, resizing and attachment release
         run: dotnet run tests/framegraph-smoke.cs
       - name: Compare two lighting directions with the metallic-roughness reference
-        run: python tests/pbr-smoke.py
+        run: dotnet run tests/pbr-smoke.cs
       - name: Prepare a surface shader and compare it with the scalar reference on Vulkan and WebGL
-        run: python -B tests/surface-smoke.py
+        run: dotnet run tests/surface-smoke.cs
       - name: Prepare a vertex function and match a CPU bend in shadows, depth and motion vectors on Vulkan and WebGPU
-        run: python -B tests/vertex-smoke.py
+        run: dotnet run tests/vertex-smoke.cs
       - name: Prepare a screen function and compare view, main screen and row lenses with a reference on Vulkan and WebGL
-        run: python -B tests/screen-smoke.py
+        run: dotnet run tests/screen-smoke.cs
       - name: Prepare a resolve function and compare accumulated splats, depth tests and soft fades with a reference on Vulkan and WebGPU
         run: dotnet run tests/accumulation-smoke.cs
       - name: Hot reload a texture, model, material and shader in a running game, then repair a shader error
@@ -86,7 +86,7 @@ jobs:
       - name: Check TAA motion vectors, railings, foliage, ghosting and history resets on Vulkan and WebGL
         run: dotnet run tests/temporal-smoke.cs
       - name: Check ambient occlusion, reflection probes, screen reflections, fallback and disocclusion on Vulkan and WebGL
-        run: python -B tests/reflections-smoke.py
+        run: dotnet run tests/reflections-smoke.cs
       - name: Compare automatic exposure, grading, a focus pull and motion blur with a reference on Vulkan and WebGL
         run: python -B tests/effects-smoke.py --timings
       - name: Compare point and spot shadow coverage and local lighting across Vulkan and WebGL

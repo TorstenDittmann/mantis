@@ -1,0 +1,209 @@
+// Prepare a vertex function, then check that it moves vertices in every pass on the desktop and in the browser.
+//
+// The fixture draws a meadow three ways: bent by the vertex function on the GPU, bent by the same
+// formula on the CPU, and unbent. The bent frames must match each other, including sun shadows,
+// ambient occlusion and contact shadows from the camera depth prepass, and the motion vectors, and
+// must differ from the unbent frames.
+// Usage: dotnet run tests/vertex-smoke.cs -- [--out NEW_DIRECTORY]
+#:project Support/Mantis.TestSupport.csproj
+#:property PublishAot=false
+using System.Text.Json.Nodes;
+using Mantis.TestSupport;
+
+const string Surface = """
+    // The instance color tints each blade.
+    void surface(inout Surface s, SurfaceInput i) {
+        s.baseColor *= i.instance.rgb;
+    }
+
+    """;
+const string Vertex = """
+    // Bend each blade from its root with the wind. Matches Bend in vertex-fixture.cs.
+    void vertex(inout Vertex v, VertexInput i) {
+        float h = i.local.y;
+        float phase = i.time * wind.y + i.origin.x * .7 + i.origin.z * .3;
+        float push = wind.x * i.instance.x * h * h;
+        v.position += vec3(push * sin(phase), lift.x * h, push * .5 * cos(phase));
+    }
+
+    """;
+double[] times = [.4, .45, .5, .55];
+const int Width = 384, Height = 256;
+// Pixels whose channels may differ by more than Threshold between the GPU and CPU bends, out of
+// every pixel. Float rounding moves a few edges by one pixel.
+const int Threshold = 8;
+const double EdgeShare = .004;
+string[] modes = ["gpu", "cpu", "rest"];
+
+return await Check.Run(async () =>
+{
+    var output = RenderProbe.OutDirectory(args, "vertex-smoke.cs");
+    using var scratch = new RenderProbe.Scratch("mantis-vertex-");
+    var root = scratch.Path;
+    var (moved, still) = Prepare(root);
+    Diagnostics(root);
+    var fixture = new JsonObject
+    {
+        ["Moved"] = Convert.ToBase64String(moved),
+        ["Still"] = Convert.ToBase64String(still),
+        ["Wind"] = new JsonArray(.35, 2.4, 0, 0),
+        ["Lift"] = .06,
+        ["Times"] = new JsonArray([.. times.Select(t => JsonValue.Create(t))]),
+    };
+    var data = fixture.ToJsonString();
+    string native = Path.Combine(root, "native"), browser = Path.Combine(root, "browser");
+    RenderProbe.Build(native, "vertex", web: false);
+    foreach (var mode in modes)
+    {
+        var status = RenderProbe.Lines(RenderProbe.NativeWithInput(native, TimeSpan.FromSeconds(180), data, $"{Width}", $"{Height}", mode))[^1];
+        Check.That((string?)status["temporal"] == "active", status.ToJsonString());
+        // The moved surface needs its color, depth and motion programs; the still one only its color program.
+        Check.That((int)status["surfacePipelines"]! == (mode == "gpu" ? 3 : 1), (mode, status.ToJsonString()));
+    }
+    for (var i = 0; i < times.Length; i++)
+        Agree([.. modes.Select(mode => File.ReadAllBytes(Path.Combine(native, $"{mode}-{i}.png")))], $"desktop {i}", output);
+    CompareMotion(native);
+    // Multisampled, the camera depth prepass needs the moved depth program at four samples too.
+    var cinematic = RenderProbe.Lines(RenderProbe.NativeWithInput(native, TimeSpan.FromSeconds(180), data, $"{Width}", $"{Height}", "gpu", "cinematic"))[^1];
+    Check.That((int)cinematic["samples"]! == 4 && (int)cinematic["surfacePipelines"]! == 4, cinematic.ToJsonString());
+    RenderProbe.Build(browser, "vertex", web: true);
+    var pngs = await RenderProbe.WebGpu(browser, "vertex",
+        [.. modes.Select(mode => (mode, (object?)new JsonObject { ["width"] = Width, ["height"] = Height, ["fixture"] = fixture.DeepClone(), ["mode"] = mode }))]);
+    for (var i = 0; i < times.Length; i++)
+        Agree([.. modes.Select(mode => Convert.FromBase64String((string)pngs[mode]![i]!))], $"browser {i}", output);
+});
+
+static JsonObject Recipe(JsonObject? parameters) => new()
+{
+    ["surfaces"] = new JsonObject
+    {
+        ["moved"] = new JsonObject
+        {
+            ["source"] = "blade.glsl", ["vertex"] = "sway.glsl",
+            ["parameters"] = parameters ?? new JsonObject { ["wind"] = new JsonArray(.35, 2.4), ["lift"] = new JsonArray(.06) },
+        },
+        ["still"] = "blade.glsl",
+    },
+};
+
+static string Project(string root, string vertex = Vertex, JsonObject? parameters = null, JsonObject? recipe = null)
+{
+    var folder = Path.Combine(root, "project");
+    if (Directory.Exists(folder))
+        Directory.Delete(folder, recursive: true);
+    Directory.CreateDirectory(Path.Combine(folder, "Art"));
+    File.WriteAllText(Path.Combine(folder, "Game.csproj"), "<Project />");
+    File.WriteAllText(Path.Combine(folder, "Art", "blade.glsl"), Surface);
+    File.WriteAllText(Path.Combine(folder, "Art", "sway.glsl"), vertex);
+    recipe ??= Recipe(parameters);
+    recipe["license"] = "Test fixture";
+    File.WriteAllText(Path.Combine(folder, "Art", "prepare.json"), recipe.ToJsonString());
+    return folder;
+}
+
+static (byte[] Moved, byte[] Still) Prepare(string root)
+{
+    var folder = Project(root);
+    var report = Cli.Json("prepare", "--project", folder);
+    Check.That((string?)report["status"] == "prepared"
+        && report["surfacesCompiled"]!.AsArray().Select(n => (string)n!).Order().SequenceEqual(["moved", "still"]), report.ToJsonString());
+    var manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, "Assets", "manifest.json")))!;
+    string Prepared(string name) => Path.Combine(folder, "Assets", (string)manifest["surfaces"]![name]!);
+    var moved = JsonNode.Parse(System.IO.File.ReadAllText(Prepared("moved")))!;
+    var still = JsonNode.Parse(System.IO.File.ReadAllText(Prepared("still")))!;
+    string[] programs = ["color", "mapped", "shadow", "cutout", "motion", "mappedMotion", "accumulate"];
+    var keys = moved["vertex"]!.AsObject().Select(p => p.Key).Order().ToArray();
+    Check.That(keys.SequenceEqual(programs.Append("glsl").Order()), string.Join(",", keys));
+    foreach (var program in programs)
+    {
+        var text = (string)moved["vertex"]![program]!;
+        Check.That(text.Contains("@vertex") && text.Contains("fn main("), program);
+    }
+    Check.That(((string)moved["vertex"]!["glsl"]!).Contains("#define wind surfaceParameters[0]"), "wind define");
+    Check.That(!still.AsObject().ContainsKey("vertex"), string.Join(",", still.AsObject().Select(p => p.Key)));
+
+    // A verified unchanged preparation needs no compiler.
+    var bare = new Dictionary<string, string> { ["PATH"] = "/nonexistent", ["MANTIS_GLSLANG"] = "", ["MANTIS_NAGA"] = "" };
+    var (code, stdout, stderr) = Cli.Run(bare, "prepare", "--project", folder);
+    Check.That(code == 0, (stdout, stderr));
+    report = JsonNode.Parse(stdout)!;
+    Check.That((string?)report["status"] == "current" && report["shaderTools"] is null, report.ToJsonString());
+
+    // Editing only the vertex function recompiles the surface that uses it.
+    var sway = Path.Combine(folder, "Art", "sway.glsl");
+    System.IO.File.WriteAllText(sway, Vertex.Replace("lift.x * h", "lift.x * h * 1.5"));
+    report = Cli.Json("prepare", "--project", folder);
+    Check.Equal("""["moved"]""", report["surfacesCompiled"]!.ToJsonString());
+    System.IO.File.WriteAllText(sway, Vertex);
+    Cli.Output("prepare", "--project", folder);
+    Console.WriteLine("prepare: seven vertex programs, reused without tools, recompiled on edit");
+    return (System.IO.File.ReadAllBytes(Prepared("moved")), System.IO.File.ReadAllBytes(Prepared("still")));
+}
+
+static void Rejected(string root, string fragment, string vertex = Vertex, JsonObject? parameters = null, JsonObject? recipe = null)
+{
+    var folder = Project(root, vertex, parameters, recipe);
+    var (code, stdout, stderr) = Cli.Run(null, "prepare", "--project", folder);
+    Check.That(code != 0 && (stderr + stdout).Contains(fragment), (fragment, stdout, stderr));
+    Check.That(!File.Exists(Path.Combine(folder, "Assets", "manifest.json")), folder);
+}
+
+static void Diagnostics(string root)
+{
+    Rejected(root, "Art/sway.glsl:6:", vertex: Vertex.Replace("lift.x * h", "lift.x * height"));
+    Rejected(root, "must define 'void vertex(inout Vertex v, VertexInput i)'", vertex: "void main() {}\n");
+    Rejected(root, "line 1: remove '#version'", vertex: "#version 450\n" + Vertex);
+    Rejected(root, "Rename 'surfaces.moved.parameters.model'", parameters: new JsonObject { ["model"] = new JsonArray(1) });
+    Rejected(root, "Expected a .glsl vertex function", recipe: new JsonObject
+    {
+        ["surfaces"] = new JsonObject { ["moved"] = new JsonObject { ["source"] = "blade.glsl", ["vertex"] = "sway.txt" } },
+    });
+    Rejected(root, "Unknown setting 'screens.grade.vertex'", recipe: new JsonObject
+    {
+        ["screens"] = new JsonObject { ["grade"] = new JsonObject { ["source"] = "blade.glsl", ["vertex"] = "sway.glsl" } },
+    });
+    Console.WriteLine("prepare: vertex diagnostics name the source line and leave no outputs");
+}
+
+// Share of pixels whose largest channel difference exceeds Threshold.
+static double Differing(Rgb a, Rgb b) => (double)a.CountPixelsDifferingBy(b, Threshold) / (a.Width * a.Height);
+
+void Agree(byte[][] pngs, string label, string? output)
+{
+    var (gpu, cpu, rest) = (Rgb.FromPng(pngs[0]), Rgb.FromPng(pngs[1]), Rgb.FromPng(pngs[2]));
+    var share = Differing(gpu, cpu);
+    var worst = gpu.MaxChannelDifference(cpu);
+    var moved = Differing(gpu, rest);
+    if (output is not null)
+        for (var m = 0; m < modes.Length; m++)
+            File.WriteAllBytes(Path.Combine(output, $"{label}-{modes[m]}.png"), pngs[m]);
+    Check.That(share <= EdgeShare, (label, share, worst));
+    Check.That(moved > .02, (label, "the vertex function did not move the blades", moved));
+    Console.WriteLine($"{label}: {share:0.00%} of pixels differ from the CPU bend (max {worst}/255), {moved:0.0%} from the unbent meadow");
+}
+
+static float[][] Motion(string path)
+{
+    var data = File.ReadAllBytes(path);
+    var values = new float[data.Length / 4];
+    Buffer.BlockCopy(data, 0, values, 0, values.Length * 4);
+    return [.. values.Chunk(4)];
+}
+
+void CompareMotion(string native)
+{
+    for (var i = 1; i < times.Length; i++)
+    {
+        var (gpu, cpu, rest) = (Motion(Path.Combine(native, $"gpu-{i}.motion")), Motion(Path.Combine(native, $"cpu-{i}.motion")), Motion(Path.Combine(native, $"rest-{i}.motion")));
+        Check.Equal(Width * Height, gpu.Length);
+        // Motion of a pixel in pixels between the frames; compare the first two channels.
+        static bool Moves(float x, float y) => Math.Abs(x) * Width > .25 || Math.Abs(y) * Height > .25;
+        var apart = gpu.Zip(cpu).Count(p => Moves(p.First[0] - p.Second[0], p.First[1] - p.Second[1]));
+        var moving = gpu.Count(g => Moves(g[0], g[1]));
+        var stillPixels = rest.Count(r => Moves(r[0], r[1]));
+        Check.That(stillPixels == 0, ("the unbent meadow should not move", stillPixels));
+        Check.That(moving > .01 * gpu.Length, ("the vertex function did not reach the motion pass", moving));
+        Check.That(apart <= EdgeShare * gpu.Length, ("motion vectors differ from the CPU bend", i, apart, moving));
+        Console.WriteLine($"motion {i}: {moving} moving pixels, {apart} differ from the CPU bend by over 1/4 pixel");
+    }
+}

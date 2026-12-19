@@ -57,10 +57,10 @@ Occlusion tests 8–16 depth samples per pixel and blurs 16 more. Reflections ad
 ## Verify
 
 ```sh
-python3 -B tests/reflections-smoke.py
+dotnet run tests/reflections-smoke.cs
 ```
 
-The [reflection test](../tests/reflections-smoke.py) draws a [fixture](../tests/reflections-fixture.cs) on the desktop and in the browser at review and cinematic quality: a red lamp post on a mirror or wet stone floor in front of a wall with a glass pane, a gray block for contact occlusion, and a metal panel where a warm and a cool probe meet. It checks:
+The [reflection test](../tests/reflections-smoke.cs) draws a [fixture](../tests/reflections-fixture.cs) on the desktop and in the browser at review and cinematic quality: a red lamp post on a mirror or wet stone floor in front of a wall with a glass pane, a gray block for contact occlusion, and a metal panel where a warm and a cool probe meet. It checks:
 
 - Contact darkening on the floor beside the block, and that open floor, the block's top and the wall change by at most 2/255.
 - That the traced reflection of the lamp post covers at least 60% of its mirrored silhouette below the post, with no red outside it and none without tracing.

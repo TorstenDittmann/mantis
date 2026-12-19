@@ -53,7 +53,7 @@ public static class RenderProbe
         // Resolve the pinned SDK from the repository, also when the runner has newer SDKs.
         Run(Repo.Root, Path.GetDirectoryName(Path.GetFullPath(folder))!, TimeSpan.FromSeconds(240), capture: false, "dotnet", ["publish",
             Path.Combine(folder, "Probe.csproj"), "-c", "Release", "-o", Path.Combine(folder, "dist"),
-            $"-p:MantisRoot={Repo.Root}", "-m:1", "--nologo", "--tl:off"]);
+            $"-p:MantisRoot={Repo.Root}", "-m:1", "--nologo", "--tl:off", "--disable-build-servers"]);
     }
 
     /// <summary>Run a built native fixture in its folder and return its standard output.</summary>
@@ -157,7 +157,7 @@ public static class RenderProbe
             WorkingDirectory = workingDirectory,
             RedirectStandardOutput = true,
             RedirectStandardError = !capture,
-            RedirectStandardInput = input is not null,
+            RedirectStandardInput = true,
         };
         start.Environment["XDG_RUNTIME_DIR"] = runtime;
         // A script started with `dotnet run` passes MSBuild settings to its children. Let nested builds choose their own.
@@ -165,10 +165,8 @@ public static class RenderProbe
             start.Environment.Remove(name);
         using var process = Process.Start(start)!;
         if (input is not null)
-        {
             process.StandardInput.Write(input);
-            process.StandardInput.Close();
-        }
+        process.StandardInput.Close();
         var output = process.StandardOutput.ReadToEndAsync();
         var errors = capture ? Task.FromResult("") : process.StandardError.ReadToEndAsync();
         if (!process.WaitForExit(timeout))
