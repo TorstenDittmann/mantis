@@ -1,10 +1,9 @@
-// Motion the original Metal vertex shader added on the GPU. The engine's surface functions
-// cannot move vertices, so the same formulas run on the CPU at presentation time and update
-// instance transforms or small dynamic meshes. Nothing here touches the simulation.
+// Motion the original Metal vertex shader added on the GPU. Grass and sorrel sway in the vertex
+// function in Art/wind.glsl. The falling leaves, pollen, rooks and spray still run on the CPU at
+// presentation time and update instance transforms or small dynamic meshes. Nothing here touches
+// the simulation.
 partial class Film
 {
-    sealed record Swaying(int Kind, Mesh Mesh, Instance[] Rest, DynamicInstances Live);
-    readonly List<Swaying> swaying = [];
     DynamicInstances? leafFall, motes, spray;
     Instance[] leafRest = [], moteRest = [], parcels = [];
     Mesh? flock, flockRest;
@@ -15,13 +14,8 @@ partial class Film
         foreach (var b in place)
         {
             int kind = kinds[b.Mesh];
-            if (kind is 3 or 16)
-            {
-                var live = new DynamicInstances(b.Instances);
-                swaying.Add(new(kind, b.Mesh, b.Instances, live));
-                fixedOut.Add(live.Bind(Dress(b.Mesh)));
-            }
-            else if (kind == 20) { leafRest = b.Instances; leafFall = new(b.Instances); fixedOut.Add(leafFall.Bind(Dress(b.Mesh))); }
+            if (kind is 2 or 3 or 4 or 15 or 16 or 17 or 18 or 22 && b.Instances.Length > 1) BuildCells(b, kind);
+            else if (kind == 20) { leafRest = b.Instances; leafFall = new(b.Instances); fixedOut.Add(leafFall.Bind(Dress(b.Mesh), RenderPass.Color)); }
             else if (kind == 7) { moteRest = b.Instances; motes = new(b.Instances); }
             else if (kind == 21) { flockRest = b.Mesh; flockAt = b.Instances; }
             else if (kind == 8) parcels = b.Instances;
@@ -31,11 +25,13 @@ partial class Film
             .With("shine", 0).With("tint", new Vector4(2.3f, 1.11f, .32f, 0));
         moteMesh = new(quad.Vertices, quad.Indices) { Shading = glow };
         sprayMesh = new(quad.Vertices, quad.Indices) { Shading = assets.Surface("spray").CreateMaterial(Pbr(1, 1, 1, 0, .6f)) };
-        // One parcel in Thin stands for the others. Each draws larger and more opaque.
+        // One parcel in Thin stands for the others. Each draws longer and more opaque.
         var kept = new List<Instance>();
         for (int i = 0; i < parcels.Length; i += Thin) kept.Add(parcels[i]);
         parcels = kept.ToArray();
         spray = new(new Instance[parcels.Length]);
+        sprayFar = new(new Instance[parcels.Length / 2]);
+        sprayed = new Instance[parcels.Length];
         if (flockRest != null)
         {
             var src = flockRest;
@@ -46,33 +42,14 @@ partial class Film
             flock = new(vs, ids) { Material = MaterialOf(21) };
         }
     }
-    const int Thin = 12;
+    const int Thin = 4;
+    Instance[] sprayed = [];
     Mesh? moteMesh, sprayMesh;
 
     void Animate(Vector3 from)
     {
         float t = time;
-        // Grass, rushes, sorrel and leaves bend from the root with the gusts. The original
-        // displacement grows with the blade's own height, which is a shear of the instance.
-        bool forest = t < 21 || t > 26.5f;
-        if (forest) foreach (var group in swaying)
-        {
-            for (int i = 0; i < group.Rest.Length; i++)
-            {
-                var m = group.Rest[i].Model;
-                var o = m.Translation;
-                float size = V(m.M21, m.M22, m.M23).Length();
-                Vector3 d;
-                if (group.Kind == 3)
-                {
-                    float g = t * 1.45f + o.X * .8f + o.Z * .35f;
-                    d = V(.114f * Sin(g) + .048f * Cos(t * 3.1f + o.Z * 3), .042f * Sin(g * 2), .052f * Cos(g)) * size;
-                }
-                else d = V(.5f * .031f * Sin(t * 1.98f + o.Z), 0, 0);
-                m.M21 += d.X; m.M22 += d.Y; m.M23 += d.Z;
-                group.Live[i] = group.Rest[i] with { Model = m };
-            }
-        }
+        bool forest = Forest;
         // Copper beech leaves tumble down through the light.
         if (leafFall != null && forest)
             for (int i = 0; i < leafRest.Length; i++)
@@ -155,18 +132,22 @@ partial class Film
         h = (h ^ (h >> 16)) * 0x7feb352du; h = (h ^ (h >> 15)) * 0x846ca68bu; h ^= h >> 16;
         return h * 2.3283064e-10f;
     }
-    static float Value(Vector3 p, int c)
+    // All three channels at once: they share the lattice cell and the fade.
+    static Vector3 Value3(Vector3 p)
     {
         int x = (int)Floor(p.X), y = (int)Floor(p.Y), z = (int)Floor(p.Z);
         var f = p - V(x, y, z); f = f * f * (V(3, 3, 3) - 2 * f);
-        float Row(int j, int k) => float.Lerp(Hash(x, y + j, z + k, c), Hash(x + 1, y + j, z + k, c), f.X);
-        return float.Lerp(float.Lerp(Row(0, 0), Row(1, 0), f.Y), float.Lerp(Row(0, 1), Row(1, 1), f.Y), f.Z);
+        Vector3 Corner(int i, int j, int k) => V(Hash(x + i, y + j, z + k, 0), Hash(x + i, y + j, z + k, 1), Hash(x + i, y + j, z + k, 2));
+        var a = Vector3.Lerp(Corner(0, 0, 0), Corner(1, 0, 0), f.X);
+        var b = Vector3.Lerp(Corner(0, 1, 0), Corner(1, 1, 0), f.X);
+        var c = Vector3.Lerp(Corner(0, 0, 1), Corner(1, 0, 1), f.X);
+        var d = Vector3.Lerp(Corner(0, 1, 1), Corner(1, 1, 1), f.X);
+        return Vector3.Lerp(Vector3.Lerp(a, b, f.Y), Vector3.Lerp(c, d, f.Y), f.Z);
     }
     static Vector3 Eddy(Vector3 p)
     {
         p *= 8;
-        Vector3 Octave(Vector3 q) => V(Value(q, 0), Value(q, 1), Value(q, 2));
-        var sum = .51f * Octave(p) + .278f * Octave(p * 2) + .142f * Octave(p * 4);
+        var sum = .51f * Value3(p) + .278f * Value3(p * 2) + .142f * Value3(p * 4);
         return (sum / .93f - V(.5f, .5f, .5f)) * 1.47f;
     }
 
@@ -175,8 +156,18 @@ partial class Film
     void Spray(float clock, Vector3 eyePosition, Vector3 forward)
     {
         float t = clock * .435f;
-        for (int j = 0; j < parcels.Length; j++)
+        // From afar every other parcel, drawn more opaque, carries the same sheet.
+        int step = Vector3.Distance(eyePosition, Falls) > FarFalls ? 2 : 1;
+        var target = step == 1 ? spray! : sprayFar!;
+        if (eddyBirth == null)
         {
+            eddyBirth = new float[parcels.Length]; Array.Fill(eddyBirth, float.NaN);
+            eddySurge = new Vector3[parcels.Length]; eddyCurl = new Vector3[parcels.Length];
+        }
+        // Parcels are independent, so evaluate them on every core and hand the results over in order.
+        Parallel.For(0, parcels.Length / step, k =>
+        {
+            int j = k * step;
             var s = parcels[j].Model;
             var inlet = parcels[j].Color;
             float life = Max(.01f, s.M14);
@@ -185,8 +176,16 @@ partial class Film
             var v = V(s.M21, s.M22, s.M23);
             float size = s.M31, mode = s.M33;
             var field = V(.042f * inlet.X, .156f * (birth - inlet.W), .039f * inlet.Z);
-            var surge = Eddy(field);
-            var curl = Eddy(field * 3.67f + .074f * surge);
+            // The eddies depend only on where and when the parcel set out, so each one is
+            // evaluated once per flight rather than every frame.
+            if (!(Abs(birth - eddyBirth[j]) < 1e-3f))
+            {
+                eddySurge![j] = Eddy(field);
+                eddyCurl![j] = Eddy(field * 3.67f + .074f * eddySurge[j]);
+                eddyBirth[j] = birth;
+            }
+            var surge = eddySurge![j];
+            var curl = eddyCurl![j];
             float inletWave = Sin(3.36f * (birth - inlet.W) - .43f * inlet.X);
             float pulse = S(-.32f, .35f, surge.Z + .46f * curl.X + .145f * inletWave);
             var impulse = (2.69f * surge + 1.05f * curl) * V(.91f, .55f, 1.19f);
@@ -212,12 +211,20 @@ partial class Film
             var major = speed > .0001f ? across / speed : Y;
             var minor = Vector3.Cross(forward, major);
             float stretch = mode >= 2 ? .009f : float.Lerp(.014f, .026f, s.M41);
-            float r = radius * 2.1f, length = r + Min(r * 2.25f, speed * stretch * 6);
+            // Narrow streaks along the fall read as a sheet of water rather than a pile of discs.
+            float r = radius * 1.7f, length = r + Min(r * 4, speed * stretch * 9);
             var model = new Matrix4x4(
                 minor.X * 2 * r, minor.Y * 2 * r, minor.Z * 2 * r, 0,
                 major.X * 2 * length, major.Y * 2 * length, major.Z * 2 * length, 0,
                 forward.X, forward.Y, forward.Z, 0, p.X, p.Y, p.Z, 1);
-            spray![j] = new(model, new(Max(0, charge) * 1.15f, aeration, Max(0, glow) * .5f, 0));
-        }
+            sprayed[k] = new(model, new(Max(0, charge) * .36f * step, aeration, Max(0, glow) * .5f, 0));
+        });
+        for (int k = 0; k < target.Count; k++) target[k] = sprayed[k];
+        sprayNow = target;
     }
+    static readonly Vector3 Falls = V(4, -20, -36);
+    const float FarFalls = 34;
+    DynamicInstances? sprayFar, sprayNow;
+    float[]? eddyBirth;
+    Vector3[]? eddySurge, eddyCurl;
 }

@@ -18,13 +18,16 @@ vec3 detail(vec3 n, vec2 xy, vec3 tangent) {
 }
 void surface(inout Surface s, SurfaceInput i) {
     vec3 n = s.normal;
-    vec4 m = vec4(i.uv, i.color.rg);
-    vec2 a = m.xy * 2.56;
+    // UV1 is plate space for the metal plate scan; UV carries the rim and dent masks.
+    vec3 scan = s.baseColor;
+    float scanRough = s.roughness, scanOcclusion = s.occlusion;
+    vec4 m = vec4(i.uv1 / 2.56, i.uv);
+    vec2 a = i.uv1;
     float plate = fb(a * 3.1);
-    float patina = fb(a * 6.7 + 1.14 * plate);
+    float patina = fb(a * 6.7 + 1.14 * scan.r);
     float oxide = fb(a * 32.);
     float pits = smoothstep(.779, .908, noise2(a * 82. + patina * 2.9));
-    float temper = .35 + .3 * plate;
+    float temper = clamp(dot(scan, vec3(.4, .43, .17)) * 1.6, 0., 1.);
     float micro = noise2(a * 147.);
     float scuff = smoothstep(.49, .77, .51 * patina + .31 * oxide + .29 * micro);
     float edge = clamp(m.z * 1.34 + .37 * m.w, 0., 1.);
@@ -59,11 +62,11 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 polished = brass ? vec3(1., .78, .42) : vec3(.85, .92, 1.);
     vec3 oxidation = brass ? vec3(.029, .129, .103) : vec3(.162, .061, .021);
     metal = mix(metal, polished, .7 * wear + .4 * lip + .15 * scar.x);
-    metal *= (1. - .72 * pits) * (1. - .32 * m.w) * (1. - .36 * scuff) * (1. - .78 * gouge);
+    metal *= (.72 + .5 * temper) * (1. - .72 * pits) * (1. - .32 * m.w) * (1. - .36 * scuff) * (1. - .78 * gouge);
     s.baseColor = mix(metal, oxidation * 1.6, rust * .84);
     s.metallic = 1. - .9 * rust;
-    s.roughness = clamp(.085 + .32 * plate + .25 * rust + .125 * scuff + .21 * m.w + .16 * pits - .16 * wear - .095 * temper, .06, .73);
-    vec2 slope = bump(a * 3.1) * .088 + vec2(.021, -.026) * scar.y + .018 * (micro - .5) + .065 * pits + vec2(.031, -.021) * (oxide - .5);
+    s.roughness = clamp(.06 + .3 * scanRough + .1 * plate + .25 * rust + .125 * scuff + .21 * m.w + .16 * pits - .16 * wear - .095 * temper, .06, .73);
+    vec2 slope = vec2(.021, -.026) * scar.y + .018 * (micro - .5) + .065 * pits + vec2(.031, -.021) * (oxide - .5);
     s.normal = detail(n, slope, vec3(.8, .07, .6));
-    s.occlusion = 1. - .3 * m.w;
+    s.occlusion = scanOcclusion * (1. - .3 * m.w);
 }

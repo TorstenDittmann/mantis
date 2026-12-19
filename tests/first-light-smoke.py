@@ -1,18 +1,21 @@
 """Check the First Light replay on the CPU and the same tick in its web export."""
 import argparse
+import io
 import json
 from pathlib import Path
 import subprocess
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 from playwright.sync_api import sync_playwright
-from web_page import frame, launch
+from web_page import frame, frame_after, launch
 
 from cinematic_smoke import site
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll'
-STAGES = ['shadow', 'depth', 'opaque', 'transparent', 'atmosphere', 'motion', 'postProcess']
+# No temporal anti-aliasing, so no motion stage: it would draw the forest a third time.
+# Screen-space occlusion adds its own stage after the depth prepass.
+STAGES = ['shadow', 'depth', 'occlusion', 'opaque', 'transparent', 'atmosphere', 'postProcess']
 TICK = 120
 
 
@@ -59,7 +62,25 @@ def main():
         assert snapshot == frames[TICK], (snapshot, frames[TICK])
         image = frame(page)
         assert image.size == (640, 360), image.size
+        # Viewers may drag to orbit a film's camera. The pinned frame redraws for each gesture,
+        # the tick stays put, and a double-click returns to the film's camera.
+        box = page.locator('canvas').bounding_box()
+        x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+
+        def drag():
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x + 120, y + 20, steps=6)
+            page.mouse.up()
+        turned = Image.open(io.BytesIO(frame_after(page, drag))).convert('RGB')
+        back = Image.open(io.BytesIO(frame_after(page, lambda: page.mouse.dblclick(x, y)))).convert('RGB')
+        assert page.evaluate("document.body.dataset.tick") == str(TICK)
         browser.close()
+    def change(a, b):
+        return sum(ImageStat.Stat(ImageChops.difference(a, b)).mean) / 3
+    assert change(image, turned) > 8, f'Dragging should turn the camera, changed {change(image, turned):.1f}'
+    assert change(image, back) < 1, f'Double-click should restore the camera, changed {change(image, back):.1f}'
+
     assert not errors, errors
     # Forest, sky, mist and pollen: a lit frame has far more than a few hundred colours.
     assert image.getcolors(4096) is None, 'Expected a detailed forest frame'
