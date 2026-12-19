@@ -24,11 +24,14 @@ public partial class GpuHost
         {
             "1" => true,
             "0" => false,
-            _ => !driver.Contains("llvmpipe", StringComparison.OrdinalIgnoreCase)
-                 && !driver.Contains("lavapipe", StringComparison.OrdinalIgnoreCase)
-                 && !driver.Contains("softpipe", StringComparison.OrdinalIgnoreCase)
-                 && !driver.Contains("SwiftShader", StringComparison.OrdinalIgnoreCase)
+            _ => !SoftwareDriver(driver)
         };
+
+    private static bool SoftwareDriver(string driver) =>
+        driver.Contains("llvmpipe", StringComparison.OrdinalIgnoreCase)
+        || driver.Contains("lavapipe", StringComparison.OrdinalIgnoreCase)
+        || driver.Contains("softpipe", StringComparison.OrdinalIgnoreCase)
+        || driver.Contains("SwiftShader", StringComparison.OrdinalIgnoreCase);
 
     // The first lit frame creates the depth map and both programs. A 2D game
     // with no Lighting never compiles them or allocates the shadow texture.
@@ -51,9 +54,9 @@ public partial class GpuHost
             !GPUTextureSupportsSampleCount(_device, Depth, samples)) return false;
         try
         {
-            _multisampleColor = Target(Width, Height, _worldFormat, GPUTextureUsageFlags.ColorTarget, samples);
+            _multisampleColor = Target(RenderWidth, RenderHeight, _worldFormat, GPUTextureUsageFlags.ColorTarget, samples);
             // Sampled when the camera depth is resolved from it.
-            _multisampleDepth = Target(Width, Height, Depth,
+            _multisampleDepth = Target(RenderWidth, RenderHeight, Depth,
                 GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler, samples);
             _litPipeline = CreatePipeline("lit", LitSamplers, samples: samples);
             LitSamples = samples == GPUSampleCount.SampleCount4 ? 4 : 2;

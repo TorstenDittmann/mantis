@@ -48,15 +48,15 @@ public partial class GpuHost
     private void PrepareAccumulation(RenderPlan plan)
     {
         bool wanted = plan.Has(FrameStage.Accumulate);
-        if (_accumulation != 0 && (!wanted || _accumulationShape != (Width, Height)))
+        if (_accumulation != 0 && (!wanted || _accumulationShape != (RenderWidth, RenderHeight)))
         {
             ReleaseTarget(_accumulation);
             _accumulation = 0;
         }
         if (wanted && _accumulation == 0)
         {
-            _accumulation = Target(Width, Height, FloatColor, SampledColor);
-            _accumulationShape = (Width, Height);
+            _accumulation = Target(RenderWidth, RenderHeight, FloatColor, SampledColor);
+            _accumulationShape = (RenderWidth, RenderHeight);
         }
         if (wanted && _accumulatePipeline == 0) _accumulatePipeline = AccumulatePipeline(null);
         if (wanted && _accumulationSampler == 0) _accumulationSampler = LinearSampler();

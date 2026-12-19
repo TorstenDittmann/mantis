@@ -1,3 +1,4 @@
+using Mantis.Rendering;
 using static Mantis.Gpu.Api;
 
 namespace Mantis.Graphics;
@@ -32,6 +33,20 @@ public partial class GpuHost
 
     private void ResizeTargets(int width, int height)
     {
+        var (renderWidth, renderHeight) = ResolutionSettings.Size(width, height, RenderScale);
+        ResizeWorld(renderWidth, renderHeight);
+        (Width, Height) = (width, height);
+        if (_download != 0) ReleaseGPUTransferBuffer(_device, _download);
+        _download = 0;
+        ResizeOutput();
+        // A new window size is a new cost. Measure it before changing the scale.
+        _resolution.Restart();
+    }
+
+    // The world's targets follow the render size. The output keeps the window's size.
+    private void ResizeWorld(int width, int height)
+    {
+        if (width == RenderWidth && height == RenderHeight) return;
         nint color = Target(width, height, Rgba, GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler);
         nint depth;
         try { depth = Target(width, height, Depth, GPUTextureUsageFlags.DepthStencilTarget); }
@@ -48,9 +63,8 @@ public partial class GpuHost
         _postColor = 0;
         ReleaseBloom();
         ReleaseEffects();
-        if (_download != 0) ReleaseGPUTransferBuffer(_device, _download);
-        (_color, _depth, _download) = (color, depth, 0);
-        (Width, Height) = (width, height);
+        (_color, _depth) = (color, depth);
+        (RenderWidth, RenderHeight) = (width, height);
         if (_multisampleColor == 0) return;
 
         var samples = LitSamples == 4 ? GPUSampleCount.SampleCount4 : GPUSampleCount.SampleCount2;

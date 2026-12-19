@@ -28,6 +28,9 @@ public partial class GpuHost
             json.WriteString("preset", Quality);
             json.WriteNumber("shadowSize", LastFrameLit ? ShadowSize : 0);
             json.WriteNumber("samples", LitSamples);
+            json.WriteNumber("renderScale", MathF.Round(RenderScale, 3));
+            json.WriteNumber("renderWidth", RenderWidth);
+            json.WriteNumber("renderHeight", RenderHeight);
             json.WriteEndObject();
             json.WriteString("driver", Driver);
             json.WriteNumber("simulationMs", simulationMs);

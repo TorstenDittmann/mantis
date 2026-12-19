@@ -135,7 +135,16 @@ try
         {
             ["preset"] = host.Quality,
             ["shadowSize"] = lit ? host.ShadowSize : 0,
-            ["samples"] = litFrames > 0 ? lastLitSamples : host.LitSamples
+            ["samples"] = litFrames > 0 ? lastLitSamples : host.LitSamples,
+            // Dynamic resolution: the last frame's scale and, in a window, what the controller did.
+            ["renderScale"] = MathF.Round(host.RenderScale, 3),
+            ["resolution"] = host.Resolution.Adapts ? new JsonObject
+            {
+                ["frameBudgetMs"] = Math.Round(host.Resolution.FrameBudgetMs!.Value, 2),
+                ["minScale"] = host.Resolution.MinScale, ["maxScale"] = host.Resolution.MaxScale,
+                ["lowestScale"] = MathF.Round(host.LowestRenderScale, 3),
+                ["drops"] = host.ScaleDrops, ["raises"] = host.ScaleRaises, ["missedProbes"] = host.MissedScaleProbes
+            } : null
         };
     }
     using var audio = mode == "play" ? new NativeAudio(SoundClip.SampleRate, AudioPlayer.SlotCount) : null;
