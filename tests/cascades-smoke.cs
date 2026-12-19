@@ -223,7 +223,7 @@ static int CheckCache(string name, int n, int[] frame, JsonNode result)
         var later = step >= 5 ? 1 : 0;
         if (!cached || step == 0 || bypassed)
             // Without the cache, or before any caster arrived twice, every caster in range draws every frame.
-            Check.That(draws <= 2 + later && triangles <= 12 * (5 + later) && !redrawn && cachedTriangles == 0, (name, n, result["cascades"]!.ToJsonString()));
+            Check.That(draws <= 3 + later && triangles <= 12 * (5 + later) && !redrawn && cachedTriangles == 0, (name, n, result["cascades"]!.ToJsonString()));
         else if (redrawn)
             Check.That(triangles <= moving + stat && cachedTriangles == 0, (name, n, result["cascades"]!.ToJsonString()));
         else
@@ -311,11 +311,18 @@ void Verify(string nativeDir, JsonNode[] results, string? output, bool native)
         }
     }
     CheckCachedImages(name, images, masks);
+    var held = results[firstCache + 3]["cascades"]!.AsArray();
+    Check.That((int)held[0]!["cachedTriangles"]! < (int)held[^1]!["cachedTriangles"]!, ("expected far poles culled", name));
     for (int step = 0; step < CacheSteps; step++)
     {
         var hash = (string?)results[firstCache + step]["depthHash"];
         Check.That(!string.IsNullOrEmpty(hash) && hash == (string?)results[firstCache + CacheSteps + step]["depthHash"],
             ("cached depth differs", name, step));
+        var cached = results[firstCache + step]["cascades"]!.AsArray();
+        var reference = results[firstCache + CacheSteps + step]["cascades"]!.AsArray();
+        for (int i = 0; i < cached.Count; i++)
+            Check.That((int)cached[i]!["triangles"]! + (int)cached[i]!["cachedTriangles"]! == (int)reference[i]!["triangles"]!,
+                ("cached triangles differ", name, step, i));
     }
     var stable = Shimmer(images[4..10]);
     var unstable = Shimmer(images[10..16]);

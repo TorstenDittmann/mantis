@@ -188,8 +188,6 @@ public partial class GpuHost
         _batchCached.Clear();
         _nextCasters.Clear();
         _keptCasters.Clear();
-        int calls = 0;
-        long triangles = 0;
         bool enabled = scene.SunShadows is { CacheStatic: true };
         foreach (var batch in scene.Batches)
         {
@@ -205,8 +203,6 @@ public partial class GpuHost
                 {
                     cached = true;
                     _keptCasters.Add(key);
-                    calls++;
-                    triangles += (long)(mesh.Indices.Length / 3) * batch.Instances.Length;
                 }
             }
             _batchCached.Add(cached);
@@ -247,8 +243,9 @@ public partial class GpuHost
             return false;
         }
         _staticRedraws = changed | (all & ~_staticValid);
+        // Each tile reused only the blocks that survived culling when it was populated.
         for (int i = 0; i < _cascades.Count; i++)
-            if ((_staticRedraws & (1 << i)) == 0) _cachedStats[i] = new(calls, triangles);
+            if ((_staticRedraws & (1 << i)) == 0) _cachedStats[i] = _staticStats[i];
         return true;
     }
 

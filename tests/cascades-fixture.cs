@@ -55,8 +55,9 @@ internal static partial class Program
     }
 
     // The cache scene keeps its arrays and one Scene per cache setting across frames, as a game would.
-    private static readonly Instance[] StaticPoles = Casters.Take(4).Select(c => new Instance(
-        Matrix4x4.CreateScale(c.Size) * Matrix4x4.CreateTranslation(c.Center), Vector4.One)).ToArray();
+    // Separate blocks so the closest cascade can cull the far poles on a cache hit.
+    private static readonly Instance[][] StaticPoles = Casters.Take(4).Select(c => new Instance(
+        Matrix4x4.CreateScale(c.Size) * Matrix4x4.CreateTranslation(c.Center), Vector4.One)).Chunk(2).ToArray();
     private static readonly Instance[] LatePlate = [new(Matrix4x4.CreateScale(Casters[4].Size)
         * Matrix4x4.CreateTranslation(Casters[4].Center), Vector4.One)];
     private static readonly DynamicInstances Mover = new(1);
@@ -85,7 +86,7 @@ internal static partial class Program
         };
         var floor = Matrix4x4.CreateScale(60, 1, 90) * Matrix4x4.CreateTranslation(0, -.5f, -20);
         result.Batches.Add(new(Stone, [new(floor, Vector4.One)]) { Passes = RenderPass.Color });
-        result.Batches.Add(new(Stone, StaticPoles) { Passes = RenderPass.Shadow });
+        foreach (var poles in StaticPoles) result.Batches.Add(new(Stone, poles) { Passes = RenderPass.Shadow });
         // A moving pole draws every frame. The plate joins the static casters on its second frame.
         Mover[0] = new(Matrix4x4.CreateScale(.06f, 3, .06f) * Matrix4x4.CreateTranslation(-2 + .4f * step, 1.5f, 4), Vector4.One);
         result.Batches.Add(Mover.Bind(Stone, RenderPass.Shadow));
