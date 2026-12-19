@@ -6,8 +6,9 @@ using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 // No temporal anti-aliasing, so no motion stage: it would draw the forest a third time.
-// Screen-space occlusion adds its own stage after the depth prepass.
-string[] stages = ["shadow", "depth", "occlusion", "opaque", "transparent", "atmosphere", "postProcess"];
+// Screen-space occlusion adds its own stage after the depth prepass. The falls splat into the
+// accumulation layer, and their resolve function turns it into water before the fog.
+string[] stages = ["shadow", "depth", "occlusion", "opaque", "transparent", "accumulate", "resolve", "atmosphere", "postProcess"];
 const int Tick = 120;
 
 return await Check.Run(async () =>
