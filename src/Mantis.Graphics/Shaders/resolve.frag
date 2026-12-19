@@ -42,6 +42,10 @@ struct ResolveInput {
 void resolve(inout vec4 color, ResolveInput i);
 #endif
 
+// The sky pins its depth to w, the far plane. Rasterizers may land that one or two ulps below 1:
+// lavapipe from Mesa 26 divides as z * (1 / w). Anything this deep is sky.
+const float SKY_DEPTH = .9999998;
+
 float hash21(vec2 p) {
     vec3 a = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973));
     a += dot(a, a.yzx + 33.33);
@@ -144,7 +148,7 @@ void main() {
     i.layer = layerTexel(position);
     i.eye = resolveEye.xyz;
     float depth = texelFetch(sceneDepth, mantisRow(position), 0).r;
-    i.sky = depth >= 1.;
+    i.sky = depth >= SKY_DEPTH;
     vec3 path = mantisPoint(i.uv, depth) - i.eye;
     float dist = length(path);
     i.ray = dist > 1e-6 ? path / dist : normalize(mantisPoint(i.uv, 1.) - mantisPoint(i.uv, 0.));
