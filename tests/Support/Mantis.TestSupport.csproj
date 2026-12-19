@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Shared helpers for the C# smoke scripts in tests/. Each script references this with #:project. -->
+  <PropertyGroup>
+    <RootNamespace>Mantis.TestSupport</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.Playwright" Version="1.66.1" />
+    <ProjectReference Include="../../src/Mantis.Game/Mantis.Game.csproj" />
+  </ItemGroup>
+</Project>

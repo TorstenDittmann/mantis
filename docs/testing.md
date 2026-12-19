@@ -1,6 +1,6 @@
 # Testing Mantis
 
-Use the [maintainer guide](maintainers.md#select-tests-by-change) to choose additional checks. To validate checklist IDs, evidence links and totals in the [roadmap](roadmap.md), run `python3 tools/roadmap.py --check` with Python 3.10 or newer.
+Use the [maintainer guide](maintainers.md#select-tests-by-change) to choose additional checks. To validate checklist IDs, evidence links and totals in the [roadmap](roadmap.md), run `dotnet run tools/roadmap.cs -- --check`.
 
 ## Correctness
 
@@ -70,6 +70,8 @@ python3 tests/command-native-smoke.py
 The native check reads back both views, checks the key and gate regions and verifies a repeat capture and its receipt. It also plays the room using keyboard events in a private virtual display and measures the bytes uploaded during a wall breach.
 
 To check browser review, install Playwright in a Python environment. Provide a Chrome or Chromium executable via `CHROMIUM_PATH` or use `python3 -m playwright install chromium`. On a Linux system with several graphics adapters, explicitly choose Lavapipe as shown in [the graphics guide](../src/Mantis.Native/README.md). The browser tests start Chromium with software WebGPU (SwiftShader) and a Vulkan compositor through [web_page.py](../tests/web_page.py). Headless Chromium loses the WebGPU device on a configured canvas without that compositor. Software rendering presents slowly, so tests that need many frames or exact pixels open pages with `capture=1`: the page draws offscreen and `await window.mantisRenderer.png()` returns the last frame.
+
+Browser tests are moving from Python to single-file C# scripts that run with `dotnet run tests/<name>.cs`. They share the [test support library](../tests/Support), which uses the same Chromium flags. The scripts need only the .NET SDK: without `CHROMIUM_PATH`, the first run downloads Playwright's Chromium. [astrolabe-smoke.cs](../tests/astrolabe-smoke.cs) is the first one.
 
 ```sh
 python3 -m pip install playwright Pillow
