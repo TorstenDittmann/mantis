@@ -37,7 +37,7 @@ def models(sample):
 
 
 def compile_model(source, output):
-    command = ["node", COMPILER, "eval", "--strict", "--scene", "--json", "--out", output, source]
+    command = ["bun", COMPILER, "eval", "--strict", "--scene", "--json", "--out", output, source]
     result = subprocess.run(command, capture_output=True, cwd=ROOT, text=True, timeout=90)
     if result.returncode or not output.is_file():
         raise SystemExit(f"{source.relative_to(ROOT)} failed\n{result.stderr}\n{result.stdout}")
@@ -53,8 +53,8 @@ def main():
     mode.add_argument("--check", action="store_true", help="Compare against committed GLBs (default).")
     mode.add_argument("--write", action="store_true", help="Replace changed GLBs after compiling the selection.")
     args = parser.parse_args()
-    if not COMPILER.is_file() or not shutil.which("node"):
-        parser.error("Install Node.js 24 and run npm ci --prefix tools/sculta --ignore-scripts")
+    if not COMPILER.is_file() or not shutil.which("bun"):
+        parser.error("Install Bun (mise install) and run bun install --cwd tools/sculta --frozen-lockfile")
     selected = dict.fromkeys(args.project or projects)
     if not selected:
         parser.error("No sample models found")

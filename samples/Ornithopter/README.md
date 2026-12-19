@@ -35,6 +35,6 @@ The original Sculta-Pipe programs and their GLBs are MIT-licensed. For a model e
 
 ```sh
 part=wheel
-node "$MANTIS_SCULTA" eval --strict --scene --json --out "samples/Ornithopter/Assets/$part.glb" "samples/Ornithopter/Art/$part.sculta"
+bun "$MANTIS_SCULTA" eval --strict --scene --json --out "samples/Ornithopter/Assets/$part.glb" "samples/Ornithopter/Art/$part.sculta"
 mantis audit --project samples/Ornithopter --tick 60
 ```

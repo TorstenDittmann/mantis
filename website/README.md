@@ -4,15 +4,15 @@ SvelteKit, Svelte 5 and strict TypeScript. The static adapter prerenders the hom
 
 ## Develop
 
-Run these commands in `website/` with Node.js and npm.
+Run these commands in `website/` with Bun (`mise install` at the repository root provides it).
 
 ```sh
-npm ci
-npm run check
-npm run dev
+bun install --frozen-lockfile
+bun run check
+bun run dev
 ```
 
-A clean checkout has all nine feature clips. The hero and scene pages show posters when the local captures or players are absent. The npm scripts run `prepare.mjs` to copy the license, credits and fallback poster and detect available media. Restart the dev server after generating media.
+A clean checkout has all nine feature clips. The hero and scene pages show posters when the local captures or players are absent. The package scripts run `prepare.mjs` to copy the license, credits and fallback poster and detect available media. Restart the dev server after generating media.
 
 ## Generate the full site
 
@@ -21,7 +21,7 @@ Use .NET 11, Python 3 and Bash. The native capture also requires FFmpeg with lib
 ```sh
 bash capture.sh
 python3 export.py
-npm run build
+bun run build
 python3 -m http.server 4173 --directory build --bind 127.0.0.1
 ```
 
@@ -31,7 +31,7 @@ The [First Light](../samples/FirstLight) capture produces a 3200 × 1612 landsca
 
 ## Verification
 
-With the full build served at [localhost](http://127.0.0.1:4173/), run `npm test` in a second terminal. Install Chromium with `npx playwright-core install chromium` or point `CHROMIUM_PATH` at a local WebGPU-capable Chromium executable. Use `MANTIS_SITE` to test another URL.
+With the full build served at [localhost](http://127.0.0.1:4173/), run `bun run test` in a second terminal. Install Chromium with `bunx playwright-core install chromium` or point `CHROMIUM_PATH` at a local WebGPU-capable Chromium executable. Use `MANTIS_SITE` to test another URL.
 
 The browser tests cover hover playback, reduced motion, scene navigation, pause and resume, mobile navigation, failed downloads and missing WebGPU. Verify performance separately on target devices.
 

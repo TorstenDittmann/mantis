@@ -10,8 +10,8 @@
 dotnet = "11.0.101"
 # Python runs the remaining smoke tests and Blender scripts.
 python = "3.12"
-# Node runs the website and the Sculta-Pipe model adapter.
-node = "24"
+# Bun runs the website and the Sculta-Pipe model adapter.
+bun = "1.4.5"
 # naga translates SPIR-V to WGSL for `mantis prepare`. It builds from source with cargo.
 rust = "1.100"
 "cargo:naga-cli" = "31.0.1"

@@ -157,9 +157,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
         with:
-          install_args: dotnet python node
+          install_args: dotnet python bun
       - run: dotnet build src/Mantis.Cli -c Release
-      - run: npm ci --prefix tools/sculta --ignore-scripts --no-audit --no-fund
+      - run: bun install --cwd tools/sculta --frozen-lockfile --ignore-scripts
       - name: Rebuild sample models and compare the checked-in GLBs
         run: python -B tools/sample_models.py --check
       - name: Prepare edited Sculta-Pipe models with the CLI and MCP on a CPU
@@ -179,7 +179,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
         with:
-          install_args: dotnet python node rust cargo:naga-cli
+          install_args: dotnet python bun rust cargo:naga-cli
       - name: Install the surface shader compilers that prepare --check needs
         run: |
           sudo apt-get update -qq

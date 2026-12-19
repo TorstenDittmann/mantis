@@ -24,7 +24,7 @@ def save(name):
  path='Art/'+name+'.sculta'
  Path(path).write_text('\n'.join(lines)+'\n')
  lines.clear()
- subprocess.run(shlex.split(os.environ.get('SCULTA','npx --yes sculta-3d@0.4.7'))+['eval',path,'--scene','--strict','--out','Art/'+name+'.glb'],check=True)
+ subprocess.run(shlex.split(os.environ.get('SCULTA','bunx sculta-3d@0.4.7'))+['eval',path,'--scene','--strict','--out','Art/'+name+'.glb'],check=True)
 # Sallet, bevor and brass-edged, fluted field harness
 loft('skull',[(1.57,.085,.10),(1.72,.115,.137),(1.78,.11,.12),(1.84,.04,.05)])
 # Raised visor, swept cheek plates and a pair of chased feather fans

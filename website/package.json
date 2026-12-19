@@ -7,10 +7,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "test": "node hover.cjs && node smoke.cjs",
-    "prebuild": "node prepare.mjs",
-    "predev": "node prepare.mjs",
-    "precheck": "node prepare.mjs"
+    "test": "bun hover.cjs && bun smoke.cjs",
+    "prebuild": "bun prepare.mjs",
+    "predev": "bun prepare.mjs",
+    "precheck": "bun prepare.mjs"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "^3.0.11",

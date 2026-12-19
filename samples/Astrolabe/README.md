@@ -11,7 +11,7 @@ A brass instrument turns against a star field for 16 seconds. The camera approac
 The [Sculta-Pipe program](Art/astrolabe.sculta) describes the whole instrument. Follow the paired bronze scrolls from the plinth up to the hand wheels. At tick 480 the camera looks up at the sun’s copper ribs and enamel inlays. Each planet, the sun and the graduated ecliptic turn together on the `Carrier` pivot. The [recipe](Art/prepare.json) loads it as the named scene `clock`. The generated GLB and preparation receipt stay out of source control. Use the first four commands after checkout.
 
 ```sh
-npm ci --prefix tools/sculta --ignore-scripts --no-audit --no-fund
+bun install --cwd tools/sculta --frozen-lockfile --ignore-scripts
 export MANTIS_SCULTA="$PWD/tools/sculta/node_modules/sculta-3d/bin/sculta.mjs"
 dotnet build src/Mantis.Cli -c Release
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll prepare --project samples/Astrolabe

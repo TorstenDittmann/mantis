@@ -31,7 +31,7 @@ The other six [Sculta sources](Art/) supply the roof ornaments, urns, lamps, mos
 The checked-in meshes run without Sculta. To rebuild them after an edit, run these commands at the repository root.
 
 ```sh
-npm ci --prefix tools/sculta --ignore-scripts
+bun install --cwd tools/sculta --frozen-lockfile --ignore-scripts
 python3 tools/sample_models.py --project Glasshouse --write
 ```
 
