@@ -13,7 +13,8 @@ permissions:
 jobs:
   software-rendering:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # Every render check also runs its browser half since the WebGPU move, which put the job at 20 to 23 minutes.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
