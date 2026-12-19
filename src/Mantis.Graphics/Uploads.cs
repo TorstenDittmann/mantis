@@ -92,7 +92,9 @@ public partial class GpuHost
                 // A surface shader replaces the mapped color programs. Shadows still use the cutout program.
                 KeepMaps(maps, shaded ? batch.Passes & RenderPass.Shadow : batch.Passes);
             }
-            if (shaded) KeepSurface(mesh.Shading!.Shader, batch.Passes, mesh.Maps != null);
+            if (shaded)
+                KeepSurface(mesh.Shading!.Shader, batch.Passes, mesh.Maps != null, mesh.Shading.State,
+                    MaterialFaces(batch, mesh.Shading.State));
         }
         // An instance array the game replaced stays resident for one more frame as the previous transforms.
         if (_motionActive)

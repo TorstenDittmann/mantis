@@ -345,6 +345,8 @@ public partial class GpuHost
                 var (mesh, instances) = batch;
                 if ((batch.Passes & RenderPass.Color) == 0 || instances.Length == 0 || mesh.Indices.Length == 0
                     || mesh.Surface == Surface.Smoke) continue;
+                // Blended shader materials and those that skip depth leave the vectors of the world behind them.
+                if (mesh.Shading is { } material && !material.State.WritesDepth(RenderPass.Color)) continue;
                 var maps = mesh.Maps;
                 var moved = mesh.Shading?.Shader.Vertex != null ? mesh.Shading : null;
                 nint wanted = moved != null ? SurfacePipeline(moved.Shader, SurfaceProgram.Motion, maps != null)

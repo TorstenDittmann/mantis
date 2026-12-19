@@ -86,7 +86,8 @@ public partial class GpuHost
     private nint CreatePipeline(string program, uint samplers, bool depthOnly = false,
         GPUSampleCount samples = GPUSampleCount.SampleCount1, bool transparent = false, bool post = false,
         SurfaceShader? surface = null, GPUTextureFormat? format = null, bool fog = false, ScreenShader? screen = null,
-        string? vertexCode = null, GPUCullMode cull = GPUCullMode.None, UnusedFeatures unused = UnusedFeatures.None)
+        string? vertexCode = null, GPUCullMode cull = GPUCullMode.None, UnusedFeatures unused = UnusedFeatures.None,
+        MaterialState? material = null)
     {
         // A project vertex function replaces the engine's vertex stage and reads its parameters too.
         var vertex = vertexCode == null ? Shader($"{program}.vert", GPUShaderStage.Vertex)
@@ -98,6 +99,11 @@ public partial class GpuHost
                 : surface == null ? Shader($"{program}.frag", GPUShaderStage.Fragment, samplers, unused: unused)
                 : SurfaceFragment(surface, samplers, program == "mapped", unused);
             bool mapped = program is "mapped" or "cutout";
+            // A shader material may choose its own blend and depth state. The default keeps the pass's.
+            var pass = transparent ? RenderPass.Transparent : RenderPass.Color;
+            var blend = material?.BlendIn(pass);
+            bool depthTest = !post && (material?.DepthTest ?? true);
+            bool depthWrite = !post && (material?.WritesDepth(pass) ?? !transparent);
             var info = new GPUGraphicsPipelineCreateInfo
             {
                 VertexShader = vertex,
@@ -111,8 +117,8 @@ public partial class GpuHost
                 MultisampleState = new() { SampleCount = samples },
                 DepthStencilState = new()
                 {
-                    EnableDepthTest = !post,
-                    EnableDepthWrite = !post && !transparent,
+                    EnableDepthTest = depthTest,
+                    EnableDepthWrite = depthWrite,
                     CompareOp = GPUCompareOp.LessOrEqual
                 },
                 TargetInfo = new() { HasDepthStencilTarget = !post, DepthStencilFormat = post ? default : Depth }
@@ -140,7 +146,7 @@ public partial class GpuHost
                 Format = format ?? (program is "lit" or "mapped" or "custom" ? _worldFormat : Rgba),
                 // Fog adds scattered light and keeps alpha times the transmittance of the world behind it.
                 BlendState = _debug == DebugView.Overdraw && !post && program is "lit" or "mapped" or "custom"
-                    ? DebugBlend() : new()
+                    ? DebugBlend() : blend is { } chosen ? MaterialBlendState(chosen) : new()
                 {
                     EnableBlend = !post || fog,
                     SrcColorBlendFactor = fog ? GPUBlendFactor.One : GPUBlendFactor.SrcAlpha,
@@ -155,7 +161,7 @@ public partial class GpuHost
             nint pipeline = Require(CreateGPUGraphicsPipeline(_device, info, buffers, attributes, targets));
             if (unused == UnusedFeatures.None && screen == null && !depthOnly && program is "lit" or "mapped" or "custom")
                 RegisterSpecializable(pipeline, features => CreatePipeline(program, samplers, depthOnly, samples,
-                    transparent, post, surface, format, fog, screen, vertexCode, cull, features));
+                    transparent, post, surface, format, fog, screen, vertexCode, cull, features, material));
             return pipeline;
         }
         finally
@@ -164,6 +170,27 @@ public partial class GpuHost
             if (fragment != 0) ReleaseGPUShader(_device, fragment);
         }
     }
+
+    // Add keeps the destination alpha. Premultiplied and Mix cover it like ordinary alpha blending.
+    private static GPUColorTargetBlendState MaterialBlendState(MaterialBlend blend) => blend switch
+    {
+        MaterialBlend.Opaque => new() { EnableBlend = false },
+        MaterialBlend.Add => new()
+        {
+            EnableBlend = true,
+            SrcColorBlendFactor = GPUBlendFactor.SrcAlpha, DstColorBlendFactor = GPUBlendFactor.One,
+            SrcAlphaBlendFactor = GPUBlendFactor.Zero, DstAlphaBlendFactor = GPUBlendFactor.One,
+            ColorBlendOp = GPUBlendOp.Add, AlphaBlendOp = GPUBlendOp.Add
+        },
+        _ => new()
+        {
+            EnableBlend = true,
+            SrcColorBlendFactor = blend == MaterialBlend.Premultiplied ? GPUBlendFactor.One : GPUBlendFactor.SrcAlpha,
+            DstColorBlendFactor = GPUBlendFactor.OneMinusSrcAlpha,
+            SrcAlphaBlendFactor = GPUBlendFactor.One, DstAlphaBlendFactor = GPUBlendFactor.OneMinusSrcAlpha,
+            ColorBlendOp = GPUBlendOp.Add, AlphaBlendOp = GPUBlendOp.Add
+        }
+    };
 
     private static GPUVertexAttribute Attribute(uint location, uint slot, uint offset,
         GPUVertexElementFormat format = GPUVertexElementFormat.Float4) =>

@@ -161,6 +161,56 @@ Each vertex function is compiled offline with the surface. `prepare` writes seve
 
 The CPU never runs the vertex function. Picking, `mantis check`, the geometry audit and any culling the game does see the undeformed mesh. If the game culls instances or cells by bounds, pad the bounds by the largest displacement the function can produce, as [First Light](../samples/FirstLight) pads swaying cells.
 
+## Write an unlit function
+
+Smoke, dust, light shafts, searchlight beams, muzzle flashes, rain sheets and decals drawn as geometry need no lighting. An unlit function sets a color and a coverage, and the engine applies only exposure, optional haze and the material's blend. It skips the sun, shadows, local lights, the environment and weather. Save `Art/beam.glsl`:
+
+```glsl
+void unlit(inout Unlit u, SurfaceInput i) {
+    // Brightest along the axis, fading toward the cone's rim and its far end.
+    float rim = 1. - abs(i.uv.x * 2. - 1.);
+    float fall = 1. - i.uv.y;
+    float flicker = .9 + .1 * noise2(vec2(i.time * 7., 0.));
+    u.color = beam.rgb * i.instance.rgb * flicker;
+    u.alpha = beam.w * rim * rim * fall;
+}
+```
+
+Mark it unlit in `Art/prepare.json`. A vertex function works exactly as it does for a lit surface.
+
+```json
+"beam": { "source": "beam.glsl", "lighting": "unlit", "parameters": { "beam": [4, 3.6, 2.8, 0.35] } }
+```
+
+| `Unlit u` field | Starts with | After the function |
+| --- | --- | --- |
+| `vec3 color` | Material base color × vertex color × packed or [surface](#read-surface-maps) base map, in linear light | Negative values become zero. Values above one are HDR light. Scaled by exposure like emissive light. |
+| `float alpha` | Base alpha | Clamped to [0, 1]. Its meaning depends on the [blend](#blend-depth-and-culling). |
+
+The function receives the same `SurfaceInput` and helpers as a lit surface. It cannot read the `Surface` fields: there is no normal map, metallic, roughness or emissive. Leave `"lighting"` out, or write `"lit"`, for a lit surface. `mantis check` reports `lighting` for each instance in `shaderMaterials["3d"]`.
+
+## Blend, depth and culling
+
+Each material instance carries a `MaterialState`. The default keeps what every surface did before: alpha blending, a depth test, depth writes in `RenderPass.Color` and none in `RenderPass.Transparent`, both faces drawn and haze applied. Set the fields that differ when creating the instance, or derive a variant with `With`.
+
+```csharp
+var beam = assets.Surface("beam").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1),
+    new MaterialState { Blend = MaterialBlend.Add, Cull = MaterialCull.Front });
+var throughWalls = beam.With(beam.State with { DepthTest = false, Order = 10 });
+scene.Batches.Add(new(cone, lights) { Passes = RenderPass.Transparent, SoftDistance = .5f });
+```
+
+| Field | Values | Effect |
+| --- | --- | --- |
+| `Blend` | `Pass` (default), `Opaque`, `Mix`, `Add`, `Premultiplied` | `Opaque` replaces the destination and ignores alpha. `Mix` is color × alpha + destination × (1 − alpha). `Add` adds color × alpha, so order does not matter. `Premultiplied` adds color, which the function has already multiplied by alpha, and keeps destination × (1 − alpha): alpha zero adds light, alpha one covers. |
+| `DepthTest` | `true` (default) or `false` | Off draws over nearer surfaces, for markers seen through walls. |
+| `DepthWrite` | `null` (default), `true` or `false` | Null writes depth for `Pass` and `Opaque` blends in `RenderPass.Color` and never in `RenderPass.Transparent`. A draw that does not write depth stays out of the camera depth prepass, so ambient occlusion, fog, soft edges and motion vectors see the world behind it. |
+| `Cull` | `None` (default), `Back`, `Front` | Counterclockwise triangles face the camera. Mirrored instances swap faces. A batch that mixes mirrored and unmirrored instances draws both faces. |
+| `Fog` | `true` (default) or `false` | Unlit only: fade into the scene's haze with distance. `Mix` and `Opaque` colors fade toward the haze color. Added light fades toward nothing, and premultiplied light toward the haze color times its coverage. Lit surfaces always receive haze. |
+| `Order` | Any integer, default 0 | [`Scene.SortTransparent`](../src/Mantis.Rendering/TransparentOrder.cs) draws lower values first and sorts back to front only within one value. Use it for layers such as a heat haze sheet over smoke over the ground. |
+
+`Batch.SoftDistance` fades every blend, so a premultiplied or added sheet also loses its seam where it meets the ground. Blending happens in the world target's format: on review quality that is 8-bit display color, so added light saturates at white, while HDR qualities add linear light. Each distinct state is one more program per surface and pass type, created on first use and released like the others.
+
 ## Override per instance
 
 Every instance in a batch can pass four numbers through `Instance.Color`. In Verdigris the function multiplies `patina.x` by `i.instance.x`, so one draw shows five coverages.
@@ -175,17 +225,19 @@ Use `DynamicInstances` to animate those values without creating new arrays.
 
 ## Limits
 
-- Surface shaders apply to lit `Surface.Standard` geometry in the color and transparent passes. Use `RenderPass.Transparent` for blended alpha. Shadows use the shared depth program, or the vertex function's depth program, so a surface function cannot cut holes in shadows. Use [surface maps](surface-maps.md) alpha cutouts for that.
+- Surface shaders apply to `Surface.Standard` geometry in the color and transparent passes. Use `RenderPass.Transparent` for blended alpha, or set a [blend](#blend-depth-and-culling). Shadows use the shared depth program, or the vertex function's depth program, so a surface function cannot cut holes in shadows. Use [surface maps](surface-maps.md) alpha cutouts for that.
 - A mesh can combine `Shading` with either a packed atlas region or `SurfaceMaps`, not both.
 - The function reads the maps only at the mesh's own coordinates. It cannot sample a map at another position.
 - The surface function runs per pixel. It cannot change depth. Move vertices with a [vertex function](#move-vertices).
-- Each distinct `SurfaceShader` is one program per pass type. A host releases a program after 300 frames without use. Load shaders through `Assets` rather than constructing new objects per frame.
+- Each distinct `SurfaceShader` is one program per pass type and material state. A host releases a program after 300 frames without use. Load shaders through `Assets` rather than constructing new objects per frame.
 - WGSL output is generated by naga. Metal and Direct3D 12 run it through wgpu; neither has been run on hardware in CI yet.
 
 ## Inspect and verify
 
 `mantis check` lists every distinct instance in `shaderMaterials["3d"]` with its surface, parameter values and an index into `pbr["3d"]`. The asset entry for each surface lists its `Parameters`. Through MCP, call `prepare`, then `check`, and compare the same tick with `run` before and after an edit.
 
-The [pixel regression](../tests/surface-smoke.cs) prepares a test function, checks diagnostics and tool-free reuse, then renders four instances of five material instances under two light directions, one of them with base and emissive maps, on WebGPU over software Vulkan and in Chromium's WebGPU. It compares every pixel with a double-precision reference and fails above 2/255. Run it from the repository root after a Release build with `dotnet run tests/surface-smoke.cs -- --out artifacts/surface-review`. [The Verdigris browser test](../tests/verdigris-smoke.cs) checks the replay, the two instances and patina coverage at ticks 0 and 360. [Unit tests](../tests/Mantis.Tests/SurfaceShaderTests.cs) cover the instance API, the prepared file and the source checks.
+The [pixel regression](../tests/surface-smoke.cs) prepares a test function, checks diagnostics and tool-free reuse, then renders four instances of five material instances under two light directions, one of them with base and emissive maps, on WebGPU over software Vulkan and in Chromium's WebGPU. It compares every pixel with a double-precision reference and fails above 2/255. Run it from the repository root after a Release build with `dotnet run tests/surface-smoke.cs -- --out artifacts/surface-review`. [The Verdigris browser test](../tests/verdigris-smoke.cs) checks the replay, the two instances and patina coverage at ticks 0 and 360. [Unit tests](../tests/Mantis.Tests/SurfaceShaderTests.cs) cover the instance API, material states, transparent order, the prepared file and the source checks.
+
+[The unlit regression](../tests/unlit-smoke.cs) prepares an unlit function, checks that bad recipes fail before writing assets, then draws every blend with and without a depth test, opaque draws with and without depth writes, back and front culling on clockwise and mirrored quads, and haze on mixed and added light. It compares every pixel with a double-precision reference on WebGPU over software Vulkan and in Chromium's WebGPU, single-sampled and multisampled. Run it with `dotnet run tests/unlit-smoke.cs -- --out artifacts/unlit-review`.
 
 [The vertex function regression](../tests/vertex-smoke.cs) prepares a vertex function, checks its diagnostics and tool-free reuse, then draws a meadow under a low sun with cascaded shadows, ambient occlusion, contact shadows and temporal anti-aliasing. It bends the blades once with the vertex function and once on the CPU with the same formula. The desktop frames and motion vectors and the browser frames must match the CPU bend and differ from the unbent meadow. Run it with `dotnet run tests/vertex-smoke.cs -- --out artifacts/vertex-review`.

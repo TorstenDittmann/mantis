@@ -16,8 +16,10 @@ internal sealed partial class AssetPrep
     private sealed record SurfaceParameter(string Name, float[] Default);
     // Vertex is the optional vertex function next to a surface. Leaving it out of the JSON keeps
     // the fingerprints of projects without one unchanged.
+    // Lighting is "unlit" for an unlit function and null for a lit one, which keeps lit fingerprints unchanged.
     private sealed record SurfaceRecipe(string Source, SurfaceParameter[] Parameters,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Vertex = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Vertex = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Lighting = null);
     private readonly List<string> _surfacesCompiled = [];
     private readonly List<string> _screensCompiled = [];
     private readonly List<string> _resolvesCompiled = [];
@@ -43,12 +45,22 @@ internal sealed partial class AssetPrep
             string path = sectionName + "." + entry.Name;
             var value = entry.Value;
             var parameters = new List<SurfaceParameter>();
-            string? vertex = null;
+            string? vertex = null, lighting = null;
             if (value.ValueKind == JsonValueKind.Object)
             {
                 foreach (var key in value.EnumerateObject())
-                    if (key.Name is not ("source" or "parameters") && !(key.Name == "vertex" && kind == ShaderKind.Surface))
+                    if (key.Name is not ("source" or "parameters")
+                        && !(key.Name is "vertex" or "lighting" && kind == ShaderKind.Surface))
                         throw Error($"Unknown setting '{path}.{key.Name}'.");
+                if (value.TryGetProperty("lighting", out var mode))
+                {
+                    lighting = Value(path + ".lighting", mode) switch
+                    {
+                        "lit" => null,
+                        "unlit" => "unlit",
+                        _ => throw Error($"Expected \"lit\" or \"unlit\" in '{path}.lighting'.")
+                    };
+                }
                 if (value.TryGetProperty("vertex", out var stage))
                 {
                     vertex = Value(path + ".vertex", stage);
@@ -73,7 +85,7 @@ internal sealed partial class AssetPrep
                 foreach (var parameter in parameters)
                     if (VertexTemplates.ReservedNames.Contains(parameter.Name))
                         throw Error($"Rename '{path}.parameters.{parameter.Name}'. The vertex template uses that name.");
-            entries.Add(entry.Name, new SurfaceRecipe(source, [.. parameters], vertex));
+            entries.Add(entry.Name, new SurfaceRecipe(source, [.. parameters], vertex, lighting));
         }
         return entries;
 
@@ -110,6 +122,8 @@ internal sealed partial class AssetPrep
                 {
                     hash, vertexTemplate = VertexTemplates.Digest, vertex = _dependencies[recipe.Vertex].Sha256
                 }));
+            bool unlit = recipe.Lighting == "unlit";
+            if (unlit) hash = Digest(Encode(new { hash, lighting = recipe.Lighting }));
             string name = $"Prepared/{hash}.surface";
             paths.Add(id, name);
             _sources.TryAdd(name, recipe.Source);
@@ -119,11 +133,12 @@ internal sealed partial class AssetPrep
                 _outputs[name] = ReadSmall(SafePath(_assets, name), 4 * MiB);
                 continue;
             }
-            string text = ShaderTools.ValidateSource(_inputs[recipe.Source], recipe.Source);
+            string text = ShaderTools.ValidateSource(_inputs[recipe.Source], recipe.Source,
+                unlit ? ShaderKind.Unlit : ShaderKind.Surface);
             _shaderTools ??= ShaderTools.Resolve(token, project);
             var names = recipe.Parameters.Select(p => p.Name).ToArray();
             string body = ShaderTools.Body(text, names);
-            var (wgsl, mappedWgsl) = _shaderTools.Compile(body, recipe.Source, token);
+            var (wgsl, mappedWgsl) = _shaderTools.Compile(body, recipe.Source, token, unlit);
             SurfaceVertex? vertex = null;
             if (recipe.Vertex != null)
             {
@@ -132,7 +147,7 @@ internal sealed partial class AssetPrep
             }
             var shader = new SurfaceShader(id, names,
                 recipe.Parameters.Select(p => new Vector4(p.Default[0], p.Default[1], p.Default[2], p.Default[3])).ToArray(),
-                wgsl, body, mappedWgsl, vertex);
+                wgsl, body, mappedWgsl, vertex, unlit);
             using var output = new MemoryStream();
             shader.Save(output);
             _outputs[name] = output.ToArray();

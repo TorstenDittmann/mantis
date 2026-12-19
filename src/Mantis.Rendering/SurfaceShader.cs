@@ -29,8 +29,9 @@ public sealed class SurfaceShader
     /// <param name="glsl">Surface function and parameter macros appended to the WebGL template.</param>
     /// <param name="mappedWgsl">Optional module compiled with MAPPED, for meshes with SurfaceMaps.</param>
     /// <param name="vertex">Optional vertex function compiled into every program that draws the mesh.</param>
+    /// <param name="unlit">True when the code is an unlit function, void unlit(inout Unlit u, SurfaceInput i).</param>
     public SurfaceShader(string name, IReadOnlyList<string> parameters, IReadOnlyList<Vector4> defaults,
-        string wgsl, string glsl, string? mappedWgsl = null, SurfaceVertex? vertex = null)
+        string wgsl, string glsl, string? mappedWgsl = null, SurfaceVertex? vertex = null, bool unlit = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(parameters);
@@ -57,6 +58,7 @@ public sealed class SurfaceShader
         Glsl = glsl;
         MappedWgsl = mappedWgsl;
         Vertex = vertex;
+        Unlit = unlit;
     }
 
     public string Name { get; }
@@ -74,16 +76,21 @@ public sealed class SurfaceShader
     /// It moves vertices in the color, transparent, shadow, depth and motion programs alike.
     /// </summary>
     public SurfaceVertex? Vertex { get; }
+    /// <summary>
+    /// True for an unlit function. Its color skips the sun, local lights, shadows, the environment and
+    /// weather, and reaches the image scaled only by exposure and, if the material state asks, haze.
+    /// </summary>
+    public bool Unlit { get; }
 
     /// <summary>The value a new material instance assigns to a parameter.</summary>
     public Vector4 Default(string parameter) => _defaults[IndexOf(parameter)];
 
     /// <summary>Create a reusable material instance with default parameters.</summary>
-    public ShaderMaterial CreateMaterial(PbrMaterial factors)
+    public ShaderMaterial CreateMaterial(PbrMaterial factors, MaterialState state = default)
     {
         var values = new Vector4[ParameterLimit];
         _defaults.CopyTo(values, 0);
-        return new ShaderMaterial(this, factors, values);
+        return new ShaderMaterial(this, factors, values, state);
     }
 
     internal int IndexOf(string parameter)
@@ -104,6 +111,8 @@ public sealed class SurfaceShader
         json.WriteStartObject();
         json.WriteString("format", Format);
         json.WriteString("name", Name);
+        // Lit files keep their exact bytes. An SDK that predates unlit functions rejects the field.
+        if (Unlit) json.WriteString("lighting", "unlit");
         json.WriteStartArray("parameters");
         for (int i = 0; i < _names.Length; i++)
         {
@@ -157,6 +166,10 @@ public sealed class SurfaceShader
                 if (values.GetArrayLength() != 4) throw new InvalidDataException("Expected four default values.");
                 defaults.Add(new Vector4(values[0].GetSingle(), values[1].GetSingle(), values[2].GetSingle(), values[3].GetSingle()));
             }
+            bool unlit = false;
+            if (root.TryGetProperty("lighting", out _))
+                unlit = Text(root, "lighting") == "unlit"
+                    ? true : throw new InvalidDataException("Expected lighting 'unlit'. Run mantis prepare again.");
             SurfaceVertex? vertex = null;
             if (root.TryGetProperty("vertex", out var stage))
             {
@@ -165,7 +178,7 @@ public sealed class SurfaceShader
                     programs[4], programs[5], programs[6]);
             }
             return new SurfaceShader(Text(root, "name"), names, defaults, Text(root, "wgsl"), Text(root, "glsl"),
-                root.TryGetProperty("mappedWgsl", out _) ? Text(root, "mappedWgsl") : null, vertex);
+                root.TryGetProperty("mappedWgsl", out _) ? Text(root, "mappedWgsl") : null, vertex, unlit);
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or FormatException or ArgumentException or InvalidOperationException)
         {
@@ -248,16 +261,20 @@ public sealed class ShaderMaterial
 {
     private readonly Vector4[] _values;
 
-    internal ShaderMaterial(SurfaceShader shader, PbrMaterial factors, Vector4[] values)
+    internal ShaderMaterial(SurfaceShader shader, PbrMaterial factors, Vector4[] values, MaterialState state = default)
     {
         if (factors.Region is null) factors.Validate(Atlas.White);
         for (int i = 0; i < values.Length; i++) SurfaceShader.Finite(values[i], nameof(values));
+        state.Validate();
         Shader = shader;
         Factors = factors;
         _values = values;
+        State = state;
     }
 
     public SurfaceShader Shader { get; }
+    /// <summary>Blending, depth, culling, fog and draw order. The default keeps the pass's state.</summary>
+    public MaterialState State { get; }
     /// <summary>Starting values for the Surface struct, including an optional packed atlas region.</summary>
     public PbrMaterial Factors { get; }
 
@@ -271,12 +288,15 @@ public sealed class ShaderMaterial
     {
         var values = (Vector4[])_values.Clone();
         values[Shader.IndexOf(parameter)] = value;
-        return new ShaderMaterial(Shader, Factors, values);
+        return new ShaderMaterial(Shader, Factors, values, State);
     }
 
     /// <inheritdoc cref="With(string, Vector4)"/>
     public ShaderMaterial With(string parameter, float value) => With(parameter, new Vector4(value, 0, 0, 0));
 
     /// <summary>Return a new instance with different factors and the same parameters.</summary>
-    public ShaderMaterial With(PbrMaterial factors) => new(Shader, factors, (Vector4[])_values.Clone());
+    public ShaderMaterial With(PbrMaterial factors) => new(Shader, factors, (Vector4[])_values.Clone(), State);
+
+    /// <summary>Return a new instance with different blending, depth, culling, fog or order.</summary>
+    public ShaderMaterial With(MaterialState state) => new(Shader, Factors, (Vector4[])_values.Clone(), state);
 }

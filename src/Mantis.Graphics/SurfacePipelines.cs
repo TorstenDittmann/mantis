@@ -19,8 +19,10 @@ public partial class GpuHost
     // A program stays resident until it goes unused for EvictionFrames, the world format or
     // sample count changes, or the host closes. Brief culling never forces a recompile.
     private const int EvictionFrames = 300;
-    private readonly Dictionary<(SurfaceShader Shader, SurfaceProgram Program, bool Mapped), (nint Handle, long Frame)> _surfacePipelines = [];
-    private readonly List<(SurfaceShader, SurfaceProgram, bool)> _staleSurfaces = [];
+    // The material state and cull mode are part of the key for the color, transparent and prepass programs.
+    private readonly Dictionary<(SurfaceShader Shader, SurfaceProgram Program, bool Mapped, MaterialState State, GPUCullMode Cull),
+        (nint Handle, long Frame)> _surfacePipelines = [];
+    private readonly List<(SurfaceShader, SurfaceProgram, bool, MaterialState, GPUCullMode)> _staleSurfaces = [];
     private long _surfaceFrame;
 
     /// <summary>Compiled surface shader programs currently resident.</summary>
@@ -29,32 +31,53 @@ public partial class GpuHost
     // Called during uploads, after the frame negotiated its color format and sample count.
     // The camera depth prepass draws color batches with the depth program, so a vertex
     // function needs it for color batches too.
-    private void KeepSurface(SurfaceShader shader, RenderPass passes, bool mapped)
+    private void KeepSurface(SurfaceShader shader, RenderPass passes, bool mapped, MaterialState state, GPUCullMode cull)
     {
-        if ((passes & RenderPass.Color) != 0) SurfacePipeline(shader, SurfaceProgram.Color, mapped);
-        if ((passes & RenderPass.Transparent) != 0) SurfacePipeline(shader, SurfaceProgram.Transparent, mapped);
+        if ((passes & RenderPass.Color) != 0) SurfacePipeline(shader, SurfaceProgram.Color, mapped, state, cull);
+        if ((passes & RenderPass.Transparent) != 0) SurfacePipeline(shader, SurfaceProgram.Transparent, mapped, state, cull);
         if (shader.Vertex != null && (passes & RenderPass.Shadow) != 0)
             SurfacePipeline(shader, SurfaceProgram.Shadow, mapped);
-        if (shader.Vertex != null && (passes & RenderPass.Color) != 0)
-            SurfacePipeline(shader, SurfaceProgram.Prepass, mapped);
+        if (OwnPrepass(shader, state, cull) && (passes & RenderPass.Color) != 0 && state.WritesDepth(RenderPass.Color))
+            SurfacePipeline(shader, SurfaceProgram.Prepass, mapped, state, cull);
         if (shader.Vertex != null && passes == RenderPass.Accumulate)
             SurfacePipeline(shader, SurfaceProgram.Accumulate, mapped);
     }
 
+    // A shaded batch draws the camera depth prepass with its own program when a vertex function moves
+    // it or its material culls faces. Otherwise the shared depth program draws it.
+    private static bool OwnPrepass(SurfaceShader shader, MaterialState state, GPUCullMode cull) =>
+        shader.Vertex != null || cull != GPUCullMode.None;
+
+    // The faces a material skips for a batch. Mirrored instances swap them. A batch that mixes both
+    // windings cannot cull in the rasterizer, so it draws both faces.
+    private static GPUCullMode MaterialFaces(in Batch batch, MaterialState state)
+    {
+        if (state.Cull == MaterialCull.None) return GPUCullMode.None;
+        int orientation = InstanceBlocks.Of(batch).Orientation;
+        if (orientation == 0) return GPUCullMode.None;
+        bool back = state.Cull == MaterialCull.Back ^ orientation < 0;
+        return back ? GPUCullMode.Back : GPUCullMode.Front;
+    }
+
     // Return a resident program, creating it on first use, and mark it used this frame.
-    private nint SurfacePipeline(SurfaceShader shader, SurfaceProgram program, bool mapped)
+    private nint SurfacePipeline(SurfaceShader shader, SurfaceProgram program, bool mapped,
+        MaterialState state = default, GPUCullMode cull = GPUCullMode.None)
     {
         // Single-sampled, the shadow program already matches the camera depth target.
         if (program == SurfaceProgram.Prepass && LitSamples <= 1) program = SurfaceProgram.Shadow;
-        var key = (shader, program, mapped);
+        // Only the fields that change a pipeline belong to the key. Shadows and motion keep the shared state.
+        state = program is SurfaceProgram.Color or SurfaceProgram.Transparent
+            ? state with { Fog = true, Order = 0, Cull = MaterialCull.None } : default;
+        if (program is SurfaceProgram.Motion or SurfaceProgram.Accumulate) cull = GPUCullMode.None;
+        var key = (shader, program, mapped, state, cull);
         if (_surfacePipelines.TryGetValue(key, out var entry))
         {
             if (entry.Frame != _surfaceFrame) _surfacePipelines[key] = entry with { Frame = _surfaceFrame };
             return entry.Handle;
         }
         var vertex = shader.Vertex;
-        if (vertex == null && program is SurfaceProgram.Shadow or SurfaceProgram.Prepass or SurfaceProgram.Motion
-            or SurfaceProgram.Accumulate)
+        if (vertex == null && (program is SurfaceProgram.Motion or SurfaceProgram.Accumulate
+            || program is SurfaceProgram.Shadow or SurfaceProgram.Prepass && cull == GPUCullMode.None))
             throw new InvalidOperationException($"Surface '{shader.Name}' has no vertex function.");
         var samples = LitSamples switch
         {
@@ -68,14 +91,15 @@ public partial class GpuHost
             handle = program switch
             {
                 SurfaceProgram.Shadow => CreatePipeline(mapped ? "cutout" : "shadow", mapped ? 1u : 0u, depthOnly: true,
-                    vertexCode: mapped ? vertex!.Cutout : vertex!.Shadow),
+                    vertexCode: mapped ? vertex?.Cutout : vertex?.Shadow, cull: cull),
                 SurfaceProgram.Prepass => CreatePipeline(mapped ? "cutout" : "shadow", mapped ? 1u : 0u, depthOnly: true,
-                    samples: samples, vertexCode: mapped ? vertex!.Cutout : vertex!.Shadow),
+                    samples: samples, vertexCode: mapped ? vertex?.Cutout : vertex?.Shadow, cull: cull),
                 SurfaceProgram.Motion => CreateMotionPipeline(mapped, mapped ? vertex!.MappedMotion : vertex!.Motion),
                 SurfaceProgram.Accumulate => AccumulatePipeline(vertex!.Accumulate),
                 _ => CreatePipeline(mapped ? "mapped" : "custom", mapped ? MappedSamplers : LitSamplers,
                     samples: samples, transparent: program == SurfaceProgram.Transparent, surface: shader,
-                    vertexCode: vertex == null ? null : mapped ? vertex.Mapped : vertex.Color)
+                    vertexCode: vertex == null ? null : mapped ? vertex.Mapped : vertex.Color, cull: cull,
+                    material: state.IsPassDefault ? null : state)
             };
         }
         catch (InvalidOperationException e) when (vertex != null && !e.Message.StartsWith("Surface shader", StringComparison.Ordinal))

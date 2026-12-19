@@ -576,10 +576,16 @@ public partial class GpuHost : IDisposable
             // Surface shaders replace the lit color program. Their shadows use the shared depth program
             // unless a vertex function moves the vertices, which then move in depth too.
             var shading = lit ? mesh.Shading : null;
+            var state = shading?.State ?? default;
+            // A material that writes no depth stays out of the camera depth, as a transparent draw does.
+            if (camera && shading != null && !state.WritesDepth(RenderPass.Color)) continue;
             bool moved = shading?.Shader.Vertex != null;
-            nint wanted = shading != null && (!shadow || moved)
-                ? SurfacePipeline(shading.Shader, shadow ? camera ? SurfaceProgram.Prepass : SurfaceProgram.Shadow
-                    : required == RenderPass.Transparent ? SurfaceProgram.Transparent : SurfaceProgram.Color, maps != null)
+            var faces = shading != null && !(shadow && !camera) ? MaterialFaces(batch, state) : GPUCullMode.None;
+            bool own = shading != null && (!shadow || moved || camera && OwnPrepass(shading.Shader, state, faces));
+            nint wanted = own
+                ? SurfacePipeline(shading!.Shader, shadow ? camera ? SurfaceProgram.Prepass : SurfaceProgram.Shadow
+                    : required == RenderPass.Transparent ? SurfaceProgram.Transparent : SurfaceProgram.Color, maps != null,
+                    state, faces)
                 : maps != null ? MappedProgram(required, camera, FacesOf(batch, maps)) : pipeline;
             wanted = Specialized(wanted);
             if (wanted != bound)
@@ -605,6 +611,17 @@ public partial class GpuHost : IDisposable
                     : mesh.Material?.Uniforms ?? default;
                 // The free fourth transmission component carries the soft distance to every lit program.
                 uniforms.Pbr = uniforms.Pbr with { Transmission = uniforms.Pbr.Transmission with { W = soft } };
+                // Unlit functions ignore the metallic, roughness and occlusion factors. The first two carry
+                // the fog switch and the blend, so fog and soft edges fade added and premultiplied light.
+                if (shading is { Shader.Unlit: true } && !shadow)
+                    uniforms.Pbr = uniforms.Pbr with
+                    {
+                        Factors = uniforms.Pbr.Factors with
+                        {
+                            X = state.Fog ? 1 : 0,
+                            Y = state.BlendIn(required) switch { MaterialBlend.Add => 1, MaterialBlend.Premultiplied => 2, _ => 0 }
+                        }
+                    };
                 Push(commands, uniforms);
                 if (shading != null && !shadow) PushSurface(commands, shading);
                 if (moved) PushVertexSurface(commands, shading!);

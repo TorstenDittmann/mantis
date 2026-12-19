@@ -236,4 +236,76 @@ public sealed class SurfaceShaderTests
         Assert.DoesNotContain("wind", VertexTemplates.ReservedNames);
         Assert.Equal(7, VertexTemplates.Programs.Count);
     }
+
+    [Fact]
+    public void UnlitFunctionsRoundTripAndLitFilesKeepTheirBytes()
+    {
+        var unlit = new SurfaceShader("beam", ["tint"], [Vector4.One], Wgsl, "void unlit(inout Unlit u, SurfaceInput i) {}",
+            MappedWgsl, Vertex(), unlit: true);
+        using var file = new MemoryStream();
+        unlit.Save(file);
+        Assert.Contains("\"lighting\": \"unlit\"", Encoding.UTF8.GetString(file.ToArray()));
+        var loaded = SurfaceShader.Load(new MemoryStream(file.ToArray()));
+        Assert.True(loaded.Unlit);
+        Assert.NotNull(loaded.Vertex);
+
+        using var lit = new MemoryStream();
+        Shader("patina").Save(lit);
+        Assert.DoesNotContain("lighting", Encoding.UTF8.GetString(lit.ToArray()));
+        Assert.False(SurfaceShader.Load(new MemoryStream(lit.ToArray())).Unlit);
+        var other = Encoding.UTF8.GetString(file.ToArray()).Replace("\"unlit\"", "\"toon\"");
+        Assert.Throws<InvalidDataException>(() => SurfaceShader.Load(new MemoryStream(Encoding.UTF8.GetBytes(other))));
+    }
+
+    [Fact]
+    public void MaterialStateDefaultsKeepThePassAndFollowEveryInstance()
+    {
+        MaterialState pass = default;
+        Assert.True(pass.IsPassDefault && pass.DepthTest && pass.Fog);
+        Assert.Equal(MaterialBlend.Mix, pass.BlendIn(RenderPass.Color));
+        Assert.True(pass.WritesDepth(RenderPass.Color));
+        Assert.False(pass.WritesDepth(RenderPass.Transparent));
+        Assert.False(new MaterialState { Blend = MaterialBlend.Add }.WritesDepth(RenderPass.Color));
+        Assert.True(new MaterialState { Blend = MaterialBlend.Opaque }.WritesDepth(RenderPass.Color));
+        Assert.True(new MaterialState { Blend = MaterialBlend.Add, DepthWrite = true }.WritesDepth(RenderPass.Transparent));
+        Assert.False(new MaterialState { Cull = MaterialCull.Back }.IsPassDefault);
+        // Fog and order change no pipeline.
+        Assert.True(new MaterialState { Fog = false, Order = 3 }.IsPassDefault);
+
+        var glow = new MaterialState { Blend = MaterialBlend.Add, DepthTest = false, Fog = false, Order = 2 };
+        var material = Shader("patina").CreateMaterial(Copper, glow);
+        Assert.Equal(glow, material.State);
+        Assert.Equal(glow, material.With("patina", 1).State);
+        Assert.Equal(glow, material.With(Copper with { Roughness = .5f }).State);
+        Assert.Equal(default, material.With(default(MaterialState)).State);
+        Assert.Throws<ArgumentOutOfRangeException>(() => material.With(new MaterialState { Blend = (MaterialBlend)9 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => material.With(new MaterialState { Cull = (MaterialCull)9 }));
+    }
+
+    [Fact]
+    public void TransparentOrderComesBeforeDistance()
+    {
+        var shader = Shader("patina");
+        var cube = Geometry.Cube;
+        Batch At(float z, int order, string id) => new(new Mesh(cube.Vertices, cube.Indices)
+        {
+            Shading = shader.CreateMaterial(Copper, new MaterialState { Order = order })
+        }, [new(Matrix4x4.CreateTranslation(0, 0, z), Vector4.One)]) { Passes = RenderPass.Transparent, Id = id };
+        // Without orders the far batch draws first. A higher order draws after every lower one, however far.
+        var batches = new List<Batch> { At(-1, 0, "near"), At(-9, 0, "far"), At(-20, 1, "overlay"), At(-5, -1, "under") };
+        Assert.True(TransparentOrder.Sort(batches, Vector3.Zero));
+        Assert.Equal(["under", "far", "near", "overlay"], batches.Select(b => b.Id));
+        Assert.False(TransparentOrder.Sort(batches, Vector3.Zero));
+    }
+
+    [Fact]
+    public void UnlitSourceChecksNameTheUnlitSignature()
+    {
+        const string ok = "void unlit(inout Unlit u, SurfaceInput i) { u.alpha = 1.; }\n";
+        Assert.Equal(ok, ShaderTools.ValidateSource(Encoding.ASCII.GetBytes(ok), "beam.glsl", ShaderKind.Unlit));
+        var error = Assert.Throws<InvalidDataException>(() => ShaderTools.ValidateSource(
+            Encoding.ASCII.GetBytes("void surface(inout Surface s, SurfaceInput i) {}"), "beam.glsl", ShaderKind.Unlit));
+        Assert.Contains("void unlit(inout Unlit u, SurfaceInput i)", error.Message);
+        Assert.Throws<InvalidDataException>(() => ShaderTools.ValidateSource(Encoding.ASCII.GetBytes(ok), "beam.glsl"));
+    }
 }

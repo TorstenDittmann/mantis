@@ -47,6 +47,9 @@ screen='void screen(inout vec3 color, ScreenInput i) {}'
 resolve='void resolve(inout vec4 color, ResolveInput i) {}'
 native lit.wgpu.frag '' "$surface" custom
 native lit.wgpu.frag '#define MAPPED\n' "$surface" mapped
+unlit='void unlit(inout Unlit u, SurfaceInput i) {}'
+native lit.wgpu.frag '#define UNLIT\n' "$unlit" unlit
+native lit.wgpu.frag '#define MAPPED\n#define UNLIT\n' "$unlit" unlitmapped
 native post.wgpu.frag '' "$screen" screen
 native resolve.wgpu.frag '' "$resolve" resolve
 # Check the vertex templates with an empty vertex function in each program that draws a shaded mesh.

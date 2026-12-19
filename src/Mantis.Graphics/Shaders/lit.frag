@@ -159,7 +159,17 @@ struct Surface {
     float occlusion;
     vec3 emissive;
 };
+#ifdef UNLIT
+// An unlit function sets the color in linear light and its coverage. The engine applies exposure,
+// optional haze and the material's blend. No sun, shadows, local lights, environment or weather.
+struct Unlit {
+    vec3 color;
+    float alpha;
+};
+void unlit(inout Unlit u, SurfaceInput i);
+#else
 void surface(inout Surface s, SurfaceInput i);
+#endif
 #endif
 
 // Feature switches. Each defaults to false, which keeps every runtime check. A host that knows a
@@ -886,6 +896,51 @@ vec3 transmittedLight(vec3 n, vec3 v, float roughness) {
 }
 #endif
 
+#ifdef UNLIT
+// Unlit programs read the fog switch and blend from the metallic and roughness factors they ignore:
+// 0 mixes or replaces, 1 adds and 2 is premultiplied.
+int unlitBlend() { return int(metalRoughOcclusion.y + .5); }
+
+vec4 unlitColor() {
+#ifdef MAPPED
+    vec4 base = mappedBase();
+    vec2 uv0 = coord.xy, uv1 = coord.zw;
+#else
+    vec4 base = baseFactor * albedo;
+    if (metalRoughOcclusion.w > .5) {
+        // The color quadrant of a packed region, as in physicalColor.
+        vec2 tile = mapRegion.zw * .5;
+        vec2 edge = .5 / vec2(textureSize(atlas, 0));
+        vec4 colorMap = texture(atlas, mapRegion.xy + clamp(coord * tile, edge, max(edge, tile - edge)));
+        base *= vec4(srgbToLinear(colorMap.rgb), colorMap.a);
+    }
+    vec2 uv0 = coord, uv1 = coord;
+#endif
+    vec3 geometric = unitOr(surfaceNormal, vec3(0., 1., 0.));
+    Unlit u = Unlit(base.rgb, base.a);
+    unlit(u, SurfaceInput(world, geometric, unitOr(camera.xyz - world, geometric), uv0, uv1, albedo,
+        pointSource, camera.w));
+    vec3 c = max(u.color, vec3(0.));
+    float a = clamp(u.alpha, 0., 1.);
+    int view = debugView();
+    if (view != 0)
+        return debugPixel(view, clamp(c, 0., 1.), geometric, 1., c * sun.w, vec3(0.), vec3(0.), 1.);
+    int blend = unlitBlend();
+    // Mixed colors fade into the haze like lit surfaces. Added light fades toward nothing, and
+    // premultiplied coverage brings its own share of haze.
+    if (metalRoughOcclusion.x > .5 && fog.w > 0.) {
+        vec3 path = world - camera.xyz;
+        float dist = length(path);
+        float light = max(0., dot(path / max(dist, .001), sun.xyz));
+        float air = 1. - exp(-fog.w * max(0., dist - 3.) * (.86 + .14 * clamp(1. - world.y * .05, 0., 1.)));
+        vec3 airColor = srgbToLinear(hazeColor(light) + gold * (.42 * pow(light, 38.) + .29 * pow(light, 7.)));
+        c = blend == 0 ? mix(c, airColor, air) : blend == 2 ? c * (1. - air) + airColor * (a * air) : c * (1. - air);
+    }
+    c *= sun.w;
+    if (surfaceMode.y > .5) return vec4(clamp(c, 0., 65504.), a);
+    return vec4(linearToSrgb(c), a);
+}
+#else
 vec4 physicalColor() {
 #ifndef MAPPED
     vec4 base = baseFactor * albedo;
@@ -1034,9 +1089,18 @@ vec4 physicalColor() {
     if (surfaceMode.y > .5) return vec4(clamp(radiance, 0., 65504.), base.a);
     return vec4(linearToSrgb(radiance), base.a);
 }
+#endif
 
 void main() {
-#if defined(MAPPED) || defined(CUSTOM)
+#ifdef UNLIT
+    pixel = unlitColor();
+    if (debugView() == 0) {
+        // A premultiplied color fades with its coverage.
+        float edge = softEdge();
+        pixel.a *= edge;
+        if (unlitBlend() == 2) pixel.rgb *= edge;
+    }
+#elif defined(MAPPED) || defined(CUSTOM)
     pixel = physicalColor();
     // Debug captures report the surface itself, without the soft fade.
     if (debugView() == 0) pixel.a *= softEdge();
