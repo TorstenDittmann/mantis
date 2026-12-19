@@ -1,0 +1,530 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using N = Mantis.Gpu.Native;
+using W = Mantis.Gpu.Native.Gpu;
+
+namespace Mantis.Gpu;
+
+// A per-device pipeline cache. Every render pipeline the device compiles is recorded as a recipe: the hashes of
+// its two WGSL modules and its fixed-function state. The next process on the same adapter and driver compiles
+// every recorded pipeline when the cache opens, before the first frame, and hands them out when the renderer
+// asks for the same recipe. A recipe's key is a hash of its shader text, so an edited shader never matches a
+// stale entry; entries that no session asks for again are pruned. A changed driver, wgpu-native release or
+// recipe format discards the whole cache.
+public static unsafe partial class Api
+{
+    /// <summary>Raise when the recipe encoding or key changes, so older caches are discarded.</summary>
+    private const int RecipeFormat = 1;
+
+    /// <summary>Pipeline creation counters for a device, with and without a cache.</summary>
+    public sealed record GPUPipelineStats
+    {
+        /// <summary>True when a pipeline cache is open for the device.</summary>
+        public bool Enabled { get; init; }
+        /// <summary>The cache folder for this adapter, or null.</summary>
+        public string? Directory { get; init; }
+        /// <summary>Why the stored cache was discarded when it opened: driver, format or unreadable. Null when it was kept or absent.</summary>
+        public string? Invalidated { get; init; }
+        /// <summary>Entries found when the cache opened, before pruning.</summary>
+        public int Loaded { get; init; }
+        /// <summary>Entries dropped when the cache opened: unused for too many sessions, missing shader text or failed to compile.</summary>
+        public int Pruned { get; init; }
+        /// <summary>Pipelines compiled ahead of use when the cache opened, and the time it took.</summary>
+        public int Warmed { get; init; }
+        public double WarmMs { get; init; }
+        /// <summary>Pipelines the renderer asked for that came from the warm cache.</summary>
+        public int Hits { get; init; }
+        /// <summary>Pipelines compiled when the renderer first asked for them, and the time spent compiling them and their shader modules.</summary>
+        public int Compiled { get; init; }
+        public double CompileMs { get; init; }
+        /// <summary>Shader modules reused from the cache and compiled at use.</summary>
+        public int ModulesReused { get; init; }
+        public int ModulesCompiled { get; init; }
+        /// <summary>Entries the cache holds now.</summary>
+        public int Entries { get; init; }
+        /// <summary>The last error reading or writing the cache folder, which turns the cache off.</summary>
+        public string? Error { get; init; }
+    }
+
+    private sealed class PipelineCounters
+    {
+        public int Hits, Compiled, ModulesReused, ModulesCompiled, Loaded, Pruned, Warmed;
+        public double CompileMs, WarmMs;
+        public string? Invalidated, Error;
+    }
+
+    private sealed class CacheEntry
+    {
+        public string VertexShader = "", FragmentShader = "";
+        public byte[] Recipe = [];
+        public ulong Fragment, Vertex;
+        public int Idle;
+    }
+
+    private sealed class PipelineCache
+    {
+        public string Directory = "";
+        public string Driver = "";
+        public readonly Dictionary<string, CacheEntry> Entries = [];
+        // Pipelines compiled when the cache opened, by key, and shader modules by the hash of their text.
+        public readonly Dictionary<string, nint> Warm = [];
+        public readonly Dictionary<string, nint> Modules = [];
+        public bool Dirty;
+        public string Shaders => Path.Combine(Directory, "shaders");
+        public string Index => Path.Combine(Directory, "index.json");
+    }
+
+    /// <summary>
+    /// Open the pipeline cache for this device in <paramref name="root"/>, which should name the application,
+    /// and compile every pipeline it recorded for this adapter before returning. Entries that no session used
+    /// for <paramref name="keepSessions"/> sessions are dropped first. Call it right after creating the device,
+    /// before any shader or pipeline. In the browser the page owns the cache (see gpu.js) and this only reports it.
+    /// </summary>
+    public static GPUPipelineStats OpenGPUPipelineCache(nint device, string root, int keepSessions = 4)
+    {
+        var owner = Get<Device>(device);
+        if (W.IsBrowser || owner.Cache != null) return GetGPUPipelineStats(device);
+        var cache = new PipelineCache
+        {
+            Directory = Path.Combine(root, owner.AdapterKey),
+            Driver = owner.DriverStamp
+        };
+        var counters = owner.Pipelines;
+        try
+        {
+            System.IO.Directory.CreateDirectory(cache.Shaders);
+            Load(cache, counters);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            counters.Error = e.Message;
+            return GetGPUPipelineStats(device);
+        }
+        owner.Cache = cache;
+
+        // Age every entry by one session. Using an entry resets its age.
+        foreach (var (key, entry) in cache.Entries.ToArray())
+        {
+            if (++entry.Idle <= keepSessions && File.Exists(ShaderPath(cache, entry.VertexShader))
+                && File.Exists(ShaderPath(cache, entry.FragmentShader))) continue;
+            cache.Entries.Remove(key);
+            counters.Pruned++;
+        }
+        long start = Stopwatch.GetTimestamp();
+        foreach (var (key, entry) in cache.Entries.ToArray())
+        {
+            var handle = Precompile(owner, cache, entry);
+            if (handle != 0) cache.Warm[key] = handle;
+            else
+            {
+                cache.Entries.Remove(key);
+                counters.Pruned++;
+            }
+        }
+        counters.Warmed = cache.Warm.Count;
+        counters.WarmMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        RemoveUnusedShaders(cache);
+        cache.Dirty = true;
+        FlushGPUPipelineCache(device);
+        return GetGPUPipelineStats(device);
+    }
+
+    /// <summary>Write the cache index if pipelines were recorded or used since the last write. Cheap otherwise.</summary>
+    public static void FlushGPUPipelineCache(nint device)
+    {
+        var owner = Get<Device>(device);
+        if (owner.Cache is not { Dirty: true } cache) return;
+        try
+        {
+            var buffer = new MemoryStream();
+            using (var json = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true }))
+            {
+                json.WriteStartObject();
+                json.WriteNumber("format", RecipeFormat);
+                json.WriteString("driver", cache.Driver);
+                json.WriteStartArray("entries");
+                foreach (var (key, entry) in cache.Entries)
+                {
+                    json.WriteStartObject();
+                    json.WriteString("key", key);
+                    json.WriteString("vertexShader", entry.VertexShader);
+                    json.WriteString("fragmentShader", entry.FragmentShader);
+                    json.WriteNumber("fragment", entry.Fragment);
+                    json.WriteNumber("vertex", entry.Vertex);
+                    json.WriteNumber("idle", entry.Idle);
+                    json.WriteBase64String("recipe", entry.Recipe);
+                    json.WriteEndObject();
+                }
+                json.WriteEndArray();
+                json.WriteEndObject();
+            }
+            WriteAtomic(cache.Index, buffer.ToArray());
+            cache.Dirty = false;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            owner.Pipelines.Error = e.Message;
+            cache.Dirty = false;
+        }
+    }
+
+    /// <summary>Pipeline creation counters for the device. In the browser they come from the page's cache.</summary>
+    public static GPUPipelineStats GetGPUPipelineStats(nint device)
+    {
+        var owner = Get<Device>(device);
+        var c = owner.Pipelines;
+        if (W.IsBrowser) return BrowserStats(c);
+        return new GPUPipelineStats
+        {
+            Enabled = owner.Cache != null,
+            Directory = owner.Cache?.Directory,
+            Invalidated = c.Invalidated,
+            Loaded = c.Loaded,
+            Pruned = c.Pruned,
+            Warmed = c.Warmed,
+            WarmMs = c.WarmMs,
+            Hits = c.Hits,
+            Compiled = c.Compiled,
+            CompileMs = c.CompileMs,
+            ModulesReused = c.ModulesReused,
+            ModulesCompiled = c.ModulesCompiled,
+            Entries = owner.Cache?.Entries.Count ?? 0,
+            Error = c.Error
+        };
+    }
+
+    private static GPUPipelineStats BrowserStats(PipelineCounters local)
+    {
+        using var json = JsonDocument.Parse(N.Browser.PipelineCacheStats());
+        var root = json.RootElement;
+        int Int(string name) => root.TryGetProperty(name, out var value) ? value.GetInt32() : 0;
+        double Number(string name) => root.TryGetProperty(name, out var value) ? value.GetDouble() : 0;
+        string? Text(string name) => root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        return new GPUPipelineStats
+        {
+            Enabled = root.TryGetProperty("enabled", out var enabled) && enabled.GetBoolean(),
+            Directory = Text("store"),
+            Invalidated = Text("invalidated"),
+            Loaded = Int("loaded"),
+            Pruned = Int("pruned"),
+            Warmed = Int("warmed"),
+            WarmMs = Number("warmMs"),
+            Hits = Int("hits"),
+            // The browser compiles off the calling thread, so only the page knows which pipelines were new.
+            Compiled = Int("compiled"),
+            CompileMs = local.CompileMs,
+            ModulesReused = Int("modulesReused"),
+            ModulesCompiled = Int("modulesCompiled"),
+            Entries = Int("entries"),
+            Error = Text("error")
+        };
+    }
+
+    private static string ShaderPath(PipelineCache cache, string hash) => Path.Combine(cache.Shaders, hash + ".wgsl");
+
+    private static void Load(PipelineCache cache, PipelineCounters counters)
+    {
+        if (!File.Exists(cache.Index)) return;
+        try
+        {
+            using var json = JsonDocument.Parse(File.ReadAllBytes(cache.Index));
+            var root = json.RootElement;
+            if (!root.TryGetProperty("format", out var format) || format.GetInt32() != RecipeFormat)
+            {
+                counters.Invalidated = "format";
+                return;
+            }
+            if (root.GetProperty("driver").GetString() != cache.Driver)
+            {
+                counters.Invalidated = "driver";
+                return;
+            }
+            foreach (var item in root.GetProperty("entries").EnumerateArray())
+            {
+                cache.Entries[item.GetProperty("key").GetString()!] = new CacheEntry
+                {
+                    VertexShader = item.GetProperty("vertexShader").GetString()!,
+                    FragmentShader = item.GetProperty("fragmentShader").GetString()!,
+                    Fragment = item.GetProperty("fragment").GetUInt64(),
+                    Vertex = item.GetProperty("vertex").GetUInt64(),
+                    Idle = item.GetProperty("idle").GetInt32(),
+                    Recipe = item.GetProperty("recipe").GetBytesFromBase64()
+                };
+            }
+            counters.Loaded = cache.Entries.Count;
+        }
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+        {
+            cache.Entries.Clear();
+            counters.Invalidated = "unreadable";
+        }
+    }
+
+    // Shader text no remaining entry refers to. Also clears every shader after an invalidation.
+    private static void RemoveUnusedShaders(PipelineCache cache)
+    {
+        var used = new HashSet<string>(cache.Entries.Values.SelectMany(e => new[] { e.VertexShader, e.FragmentShader }));
+        foreach (var file in System.IO.Directory.EnumerateFiles(cache.Shaders, "*.wgsl"))
+            if (!used.Contains(Path.GetFileNameWithoutExtension(file)))
+                try { File.Delete(file); }
+                catch (IOException) { }
+    }
+
+    private static void WriteAtomic(string path, byte[] data)
+    {
+        string temporary = $"{path}.{Environment.ProcessId}.tmp";
+        File.WriteAllBytes(temporary, data);
+        File.Move(temporary, path, overwrite: true);
+    }
+
+    private static string Hash(ReadOnlySpan<byte> data) => Convert.ToHexStringLower(SHA256.HashData(data));
+
+    private static string Key(byte[] recipe, ulong fragment, ulong vertex)
+    {
+        var data = new byte[recipe.Length + 16];
+        recipe.CopyTo(data, 0);
+        BitConverter.TryWriteBytes(data.AsSpan(recipe.Length), fragment);
+        BitConverter.TryWriteBytes(data.AsSpan(recipe.Length + 8), vertex);
+        return Hash(data);
+    }
+
+    // A shader module for this WGSL. With a cache, identical text shares one module and its text is stored.
+    private static nint Module(Device device, ReadOnlySpan<byte> code, out string? hash)
+    {
+        hash = null;
+        var cache = device.Cache;
+        if (cache != null)
+        {
+            hash = Hash(code);
+            if (cache.Modules.TryGetValue(hash, out var shared))
+            {
+                W.ShaderModuleAddRef(shared);
+                device.Pipelines.ModulesReused++;
+                return shared;
+            }
+        }
+        long start = Stopwatch.GetTimestamp();
+        nint module = CompileModule(device, code);
+        device.Pipelines.CompileMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        if (module == 0) return 0;
+        device.Pipelines.ModulesCompiled++;
+        if (cache != null && hash != null)
+        {
+            try
+            {
+                string path = ShaderPath(cache, hash);
+                if (!File.Exists(path)) WriteAtomic(path, code.ToArray());
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                device.Pipelines.Error = e.Message;
+            }
+            W.ShaderModuleAddRef(module);
+            cache.Modules[hash] = module;
+        }
+        return module;
+    }
+
+    private static nint CompileModule(Device device, ReadOnlySpan<byte> code)
+    {
+        fixed (byte* text = code)
+        {
+            var source = new N.ShaderSourceWGSL
+            {
+                Chain = new N.ChainedStruct { SType = N.SType.ShaderSourceWGSL },
+                Code = W.Text(text, code.Length)
+            };
+            var descriptor = N.ShaderModuleDescriptor.Init;
+            descriptor.NextInChain = &source.Chain;
+            return PopScopes(device, PushScopes(device) ? W.DeviceCreateShaderModule(device.Handle, &descriptor) : 0, W.ShaderModuleRelease);
+        }
+    }
+
+    // The fixed-function state and the shader identities of a pipeline, field by field so padding never enters a key.
+    private static byte[]? Recipe(Pipeline pipeline)
+    {
+        if (pipeline.Vertex.Hash is not { } vertex || pipeline.Fragment.Hash is not { } fragment) return null;
+        var buffer = new MemoryStream();
+        using (var w = new BinaryWriter(buffer, Encoding.UTF8, leaveOpen: true))
+        {
+            w.Write(RecipeFormat);
+            foreach (var (shader, hash) in new[] { (pipeline.Vertex, vertex), (pipeline.Fragment, fragment) })
+            {
+                w.Write(hash);
+                w.Write(shader.Entry);
+                w.Write(shader.Samplers);
+                w.Write(shader.Uniforms);
+                w.Write(shader.Multisampled);
+            }
+            var i = pipeline.Info;
+            w.Write((int)i.PrimitiveType);
+            var r = i.RasterizerState;
+            w.Write((int)r.CullMode); w.Write((int)r.FrontFace);
+            w.Write(r.DepthBiasConstantFactor); w.Write(r.DepthBiasClamp); w.Write(r.DepthBiasSlopeFactor);
+            w.Write(r.EnableDepthBias); w.Write(r.EnableDepthClip);
+            w.Write((int)i.MultisampleState.SampleCount);
+            w.Write((int)i.DepthStencilState.CompareOp);
+            w.Write(i.DepthStencilState.EnableDepthTest); w.Write(i.DepthStencilState.EnableDepthWrite);
+            w.Write((int)i.TargetInfo.DepthStencilFormat); w.Write(i.TargetInfo.HasDepthStencilTarget);
+            w.Write(pipeline.Buffers.Length);
+            foreach (var b in pipeline.Buffers)
+            {
+                w.Write(b.Slot); w.Write(b.Pitch); w.Write((int)b.InputRate); w.Write(b.InstanceStepRate);
+            }
+            w.Write(pipeline.Attributes.Length);
+            foreach (var a in pipeline.Attributes)
+            {
+                w.Write(a.Location); w.Write(a.BufferSlot); w.Write((int)a.Format); w.Write(a.Offset);
+            }
+            w.Write(pipeline.Targets.Length);
+            foreach (var t in pipeline.Targets)
+            {
+                var s = t.BlendState;
+                w.Write((int)t.Format);
+                w.Write((int)s.SrcColorBlendFactor); w.Write((int)s.DstColorBlendFactor); w.Write((int)s.ColorBlendOp);
+                w.Write((int)s.SrcAlphaBlendFactor); w.Write((int)s.DstAlphaBlendFactor); w.Write((int)s.AlphaBlendOp);
+                w.Write((byte)s.ColorWriteMask); w.Write(s.EnableBlend); w.Write(s.EnableColorWriteMask);
+            }
+        }
+        return buffer.ToArray();
+    }
+
+    // Rebuild the pipeline a recipe describes, on modules compiled from the stored shader text.
+    private static Pipeline? FromRecipe(Device device, PipelineCache cache, byte[] recipe)
+    {
+        using var r = new BinaryReader(new MemoryStream(recipe), Encoding.UTF8);
+        if (r.ReadInt32() != RecipeFormat) return null;
+        var shaders = new Shader[2];
+        for (int s = 0; s < 2; s++)
+        {
+            string hash = r.ReadString();
+            var shader = new Shader
+            {
+                Hash = hash,
+                Entry = r.ReadString(),
+                Samplers = r.ReadUInt32(),
+                Uniforms = r.ReadUInt32(),
+                Multisampled = r.ReadUInt32(),
+                Stage = s == 0 ? GPUShaderStage.Vertex : GPUShaderStage.Fragment
+            };
+            if (!cache.Modules.TryGetValue(hash, out shader.Module))
+            {
+                byte[] code = File.ReadAllBytes(ShaderPath(cache, hash));
+                if (Hash(code) != hash) return null;
+                shader.Module = CompileModule(device, code);
+                if (shader.Module == 0) return null;
+                cache.Modules[hash] = shader.Module;
+            }
+            shaders[s] = shader;
+        }
+        var info = new GPUGraphicsPipelineCreateInfo { PrimitiveType = (GPUPrimitiveType)r.ReadInt32() };
+        info.RasterizerState = new GPURasterizerState
+        {
+            CullMode = (GPUCullMode)r.ReadInt32(), FrontFace = (GPUFrontFace)r.ReadInt32(),
+            DepthBiasConstantFactor = r.ReadSingle(), DepthBiasClamp = r.ReadSingle(), DepthBiasSlopeFactor = r.ReadSingle(),
+            EnableDepthBias = r.ReadBoolean(), EnableDepthClip = r.ReadBoolean()
+        };
+        info.MultisampleState = new GPUMultisampleState { SampleCount = (GPUSampleCount)r.ReadInt32() };
+        info.DepthStencilState = new GPUDepthStencilState
+        {
+            CompareOp = (GPUCompareOp)r.ReadInt32(), EnableDepthTest = r.ReadBoolean(), EnableDepthWrite = r.ReadBoolean()
+        };
+        info.TargetInfo = new GPUGraphicsPipelineTargetInfo
+        {
+            DepthStencilFormat = (GPUTextureFormat)r.ReadInt32(), HasDepthStencilTarget = r.ReadBoolean()
+        };
+        var buffers = new GPUVertexBufferDescription[r.ReadInt32()];
+        for (int i = 0; i < buffers.Length; i++)
+            buffers[i] = new GPUVertexBufferDescription
+            {
+                Slot = r.ReadUInt32(), Pitch = r.ReadUInt32(), InputRate = (GPUVertexInputRate)r.ReadInt32(), InstanceStepRate = r.ReadUInt32()
+            };
+        var attributes = new GPUVertexAttribute[r.ReadInt32()];
+        for (int i = 0; i < attributes.Length; i++)
+            attributes[i] = new GPUVertexAttribute
+            {
+                Location = r.ReadUInt32(), BufferSlot = r.ReadUInt32(), Format = (GPUVertexElementFormat)r.ReadInt32(), Offset = r.ReadUInt32()
+            };
+        var targets = new GPUColorTargetDescription[r.ReadInt32()];
+        for (int i = 0; i < targets.Length; i++)
+        {
+            targets[i].Format = (GPUTextureFormat)r.ReadInt32();
+            targets[i].BlendState = new GPUColorTargetBlendState
+            {
+                SrcColorBlendFactor = (GPUBlendFactor)r.ReadInt32(), DstColorBlendFactor = (GPUBlendFactor)r.ReadInt32(),
+                ColorBlendOp = (GPUBlendOp)r.ReadInt32(), SrcAlphaBlendFactor = (GPUBlendFactor)r.ReadInt32(),
+                DstAlphaBlendFactor = (GPUBlendFactor)r.ReadInt32(), AlphaBlendOp = (GPUBlendOp)r.ReadInt32(),
+                ColorWriteMask = (GPUColorComponentFlags)r.ReadByte(), EnableBlend = r.ReadBoolean(), EnableColorWriteMask = r.ReadBoolean()
+            };
+        }
+        var pipeline = new Pipeline
+        {
+            Device = device, Vertex = shaders[0], Fragment = shaders[1], Info = info,
+            Buffers = buffers, Attributes = attributes, Targets = targets, Recipe = recipe
+        };
+        pipeline.VertexUniforms = UniformLayout(device, N.ShaderStage.Vertex, (int)shaders[0].Uniforms);
+        pipeline.FragmentUniforms = UniformLayout(device, N.ShaderStage.Fragment, (int)shaders[1].Uniforms);
+        return pipeline;
+    }
+
+    // Compile one recorded pipeline. Returns 0 when its shaders are gone or no longer compile.
+    private static nint Precompile(Device device, PipelineCache cache, CacheEntry entry)
+    {
+        try
+        {
+            var pipeline = FromRecipe(device, cache, entry.Recipe);
+            return pipeline == null ? 0 : Compile(pipeline, entry.Fragment, entry.Vertex)?.Handle ?? 0;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
+    }
+
+    // The variant for these signatures: from the warm cache, or compiled now and recorded.
+    private static Variant? Obtain(Pipeline pipeline, ulong fragmentSignature, ulong vertexSignature)
+    {
+        var device = pipeline.Device;
+        var cache = device.Cache;
+        string? key = cache != null && pipeline.Recipe != null ? Key(pipeline.Recipe, fragmentSignature, vertexSignature) : null;
+        if (key != null && cache!.Warm.TryGetValue(key, out var warm))
+        {
+            var (vertexTextures, fragmentTextures, _) = Layouts(pipeline, fragmentSignature, vertexSignature);
+            W.RenderPipelineAddRef(warm);
+            device.Pipelines.Hits++;
+            if (cache.Entries.TryGetValue(key, out var used) && used.Idle != 0)
+            {
+                used.Idle = 0;
+                cache.Dirty = true;
+            }
+            return new Variant { Handle = warm, VertexTextures = vertexTextures, FragmentTextures = fragmentTextures };
+        }
+        long start = Stopwatch.GetTimestamp();
+        var variant = Compile(pipeline, fragmentSignature, vertexSignature);
+        device.Pipelines.CompileMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        if (variant == null) return null;
+        device.Pipelines.Compiled++;
+        if (key != null)
+        {
+            cache!.Entries[key] = new CacheEntry
+            {
+                VertexShader = pipeline.Vertex.Hash!, FragmentShader = pipeline.Fragment.Hash!,
+                Recipe = pipeline.Recipe!, Fragment = fragmentSignature, Vertex = vertexSignature
+            };
+            cache.Dirty = true;
+        }
+        return variant;
+    }
+
+    private static void CloseCache(Device device)
+    {
+        if (device.Cache is not { } cache) return;
+        foreach (var handle in cache.Warm.Values) W.RenderPipelineRelease(handle);
+        foreach (var module in cache.Modules.Values) W.ShaderModuleRelease(module);
+        cache.Warm.Clear();
+        cache.Modules.Clear();
+        device.Cache = null;
+    }
+}
