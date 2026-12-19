@@ -18,6 +18,7 @@ string[] required =
     "Mantis.Rendering/MeshDetailSet.cs", "Mantis.Rendering/MeshTangents.cs", "Mantis.Rendering/MeshCollider.cs",
     "Mantis.Rendering/LodGroup.cs", "Mantis.Rendering/GeometryAudit.cs", "Mantis.Headless/GeometryCommand.cs",
     "Mantis.Rendering/PbrAtlas.cs", "Mantis.Rendering/PbrMaterial.cs", "Mantis.Rendering/RenderGraph.cs",
+    "Mantis.Rendering/ParticleEmitter.cs", "Mantis.Rendering/Particles/particles.surface.gz",
     "Mantis.Graphics/FrameTargets.cs", "Mantis.Graphics/MaterialImages.cs", "Mantis.Graphics/Shaders/mapped.frag.wgsl",
     "Mantis.Graphics/Shaders/cutout.frag.wgsl", "Mantis.Graphics/Shaders/post.vert.wgsl", "Mantis.Graphics/Shaders/post.frag.wgsl",
     "Mantis.Gpu/Api.Device.cs", "Mantis.Gpu/Native/WebGpu.g.cs", "Mantis.Gpu/wgpu-native-LICENSE.txt", "Mantis.Gpu/Browser/gpu.js",

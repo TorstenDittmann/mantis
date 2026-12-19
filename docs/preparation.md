@@ -62,6 +62,7 @@ The following example includes a static mesh, a skinned model and license notes.
 - [`prefabs`](prefabs.md) maps stable IDs to JSON files that place meshes, sprites and other prefabs. References can override materials by part path. The same preflight runs when preparing the recipe and loading the manifest.
 - [`surfaces`](surface-shaders.md) maps IDs to GLSL surface functions with optional named parameters. Preparation needs glslang and SPIRV-Cross only when a surface source, its parameters or the engine template changes. Read `surfacesCompiled` and `shaderTools` in the report.
 - [`screens`](screen-shaders.md) maps IDs to GLSL screen functions with up to eight named parameters. They compile like surfaces. Read `screensCompiled` in the report.
+- [`particles`](particles.md) maps IDs to JSON particle effects. `prepare` validates each one and copies it. Games read them with `Assets.Particles(id)`.
 - [`resolves`](accumulation.md) maps IDs to GLSL resolve functions that read the accumulation layer, with up to eight named parameters. They compile like screens. Read `resolvesCompiled` in the report.
 - `license` supplies default credits. Each `licenses` entry overrides the default for one exact input path. The command reports missing credits in `missingLicenses`. It cannot determine ownership or grant rights. Keep any required license texts and attribution visible as their terms require.
 
@@ -175,7 +176,7 @@ A game can use the same IDs across platforms while shipping smaller images, mesh
 }
 ```
 
-The `web` and `desktop` sections overlay the base recipe by ID. An override replaces one complete entry, including any omitted environment settings that revert to their defaults. Unmentioned entries such as `star` and `steps` are inherited. You can override `padding`, the whole `textures` object and individual entries in `sprites`, `scenes`, `meshes`, `rigs`, `materials`, `prefabs`, `environments` and `licenses`. Use target-specific license entries for loose files referenced only by that variant.
+The `web` and `desktop` sections overlay the base recipe by ID. An override replaces one complete entry, including any omitted environment settings that revert to their defaults. Unmentioned entries such as `star` and `steps` are inherited. You can override `padding`, the whole `textures` object and individual entries in `sprites`, `scenes`, `meshes`, `rigs`, `materials`, `prefabs`, `particles`, `environments` and `licenses`. Use target-specific license entries for loose files referenced only by that variant.
 
 ```sh
 mantis prepare --project MyGame --target web

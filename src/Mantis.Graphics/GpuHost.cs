@@ -613,7 +613,16 @@ public partial class GpuHost : IDisposable
             // The sky shader pins depth to w, beyond the far plane.
             int runs = 1;
             _runs[0] = (0, instances.Length);
-            if (cull && mesh.Surface != Surface.Sky)
+            if (cull && batch.Bounds is { } bounds)
+            {
+                // A vertex function moved the instances away from their transforms. Only the batch's own box holds them.
+                if (!Geometry.Visible(bounds.Min, bounds.Max, volume))
+                {
+                    CulledInstances += instances.Length;
+                    continue;
+                }
+            }
+            else if (cull && mesh.Surface != Surface.Sky)
             {
                 var blocks = InstanceBlocks.Of(batch);
                 if (_runs.Length < (blocks.Count + 1) / 2) _runs = new (int, int)[blocks.Count];
