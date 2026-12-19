@@ -626,6 +626,9 @@ public partial class GpuHost : IDisposable
                     continue;
                 }
             }
+            string? group = BreakdownOn && required == RenderPass.Color && !camera && active == null && _activeView == null
+                ? OpaqueGroup(mesh) : null;
+            if (group != null && SkipOpaque(group)) continue;
             bindings[0] = new() { Buffer = VertexBuffer(mesh) };
             bindings[1] = new() { Buffer = _buffers[instances].Handle };
             if (maps != null) bindings[2] = new() { Buffer = _buffers[mesh.Uv1!].Handle };
@@ -642,7 +645,9 @@ public partial class GpuHost : IDisposable
             }
             Triangles += (long)(mesh.Indices.Length / 3) * drawn;
             CulledInstances += instances.Length - drawn;
+            if (group != null) CountOpaque(group, runs, drawn, (long)(mesh.Indices.Length / 3) * drawn, mesh.Vertices.Length * (long)drawn);
         }
+        if (BreakdownOn && required == RenderPass.Color && !camera && active == null && _activeView == null) ReportOpaque();
     }
 
     private void Present(nint commands)
