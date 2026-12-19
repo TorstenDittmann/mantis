@@ -131,6 +131,12 @@ VARY(14) flat out vec4 mapRegion;
 #endif
 #endif
 
+#ifdef WGPU
+// The camera depth prepass and the color passes compile this stage with different defines. The
+// opaque pass continues on the prepass depth, so both must compute bit-identical positions.
+invariant gl_Position;
+#endif
+
 void main() {
 #ifdef VERTEX
     Vertex moved = mantisVertex(model, position, normal, tint, eyeTime.w);

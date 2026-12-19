@@ -308,6 +308,7 @@ public static unsafe partial class Api
             Stage = info.Stage,
             Samplers = info.NumSamplers,
             Uniforms = info.NumUniformBuffers,
+            Multisampled = info.MultisampledSlots,
             Entry = entrypoint
         });
     }
@@ -335,8 +336,8 @@ public static unsafe partial class Api
         var pipeline = new Pipeline
         {
             Device = owner,
-            Vertex = new Shader { Module = vertex.Module, Stage = vertex.Stage, Samplers = vertex.Samplers, Uniforms = vertex.Uniforms, Entry = vertex.Entry },
-            Fragment = new Shader { Module = fragment.Module, Stage = fragment.Stage, Samplers = fragment.Samplers, Uniforms = fragment.Uniforms, Entry = fragment.Entry },
+            Vertex = new Shader { Module = vertex.Module, Stage = vertex.Stage, Samplers = vertex.Samplers, Uniforms = vertex.Uniforms, Multisampled = vertex.Multisampled, Entry = vertex.Entry },
+            Fragment = new Shader { Module = fragment.Module, Stage = fragment.Stage, Samplers = fragment.Samplers, Uniforms = fragment.Uniforms, Multisampled = fragment.Multisampled, Entry = fragment.Entry },
             Info = info,
             Buffers = buffers.ToArray(),
             Attributes = attributes.ToArray(),
@@ -346,7 +347,7 @@ public static unsafe partial class Api
         pipeline.FragmentUniforms = UniformLayout(owner, N.ShaderStage.Fragment, (int)fragment.Uniforms);
         // Validate the default variant now, so an unsupported pipeline fails at creation like SDL.
         var handle = Handle(pipeline);
-        if (Build(pipeline, Signature(fragment.Samplers, null), Signature(vertex.Samplers, null)) == null)
+        if (Build(pipeline, DefaultSignature(fragment), DefaultSignature(vertex)) == null)
         {
             ReleaseGPUGraphicsPipeline(device, handle);
             return 0;
@@ -365,13 +366,25 @@ public static unsafe partial class Api
         Free(pipeline);
     }
 
-    // Two bits per sampler slot: an unfilterable texture, then a depth texture. Unbound slots count as filterable.
+    // Bit n marks an unfilterable texture in slot n, and bit 32 + n a multisampled one, which is
+    // unfilterable too. Unbound slots count as filterable.
+    private const int MultisampledBit = 32;
+
+    // Before any texture is bound, the slots a shader declares multisampled.
+    private static ulong DefaultSignature(Shader shader) =>
+        (ulong)shader.Multisampled | ((ulong)shader.Multisampled << MultisampledBit);
+
     private static ulong Signature(uint count, GPUTextureSamplerBinding[]? bindings)
     {
         ulong signature = 0;
         if (bindings == null) return signature;
         for (int i = 0; i < count; i++)
-            if (bindings[i].Texture != 0 && Get<Texture>(bindings[i].Texture).Unfilterable) signature |= 1ul << i;
+        {
+            if (bindings[i].Texture == 0) continue;
+            var texture = Get<Texture>(bindings[i].Texture);
+            if (texture.Samples > 1) signature |= (1ul << i) | (1ul << (MultisampledBit + i));
+            else if (texture.Unfilterable) signature |= 1ul << i;
+        }
         return signature;
     }
 
@@ -421,7 +434,9 @@ public static unsafe partial class Api
             entries[2 * i].Texture = new N.TextureBindingLayout
             {
                 SampleType = unfilterable ? N.TextureSampleType.UnfilterableFloat : N.TextureSampleType.Float,
-                ViewDimension = N.TextureViewDimension._2D
+                ViewDimension = N.TextureViewDimension._2D,
+                // A multisampled texture is read per sample with textureLoad, never filtered.
+                Multisampled = (signature & (1ul << (MultisampledBit + i))) != 0 ? 1u : 0u
             };
             entries[2 * i + 1] = N.BindGroupLayoutEntry.Init;
             entries[2 * i + 1].Binding = (uint)(2 * i + 1);

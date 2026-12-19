@@ -1,6 +1,6 @@
 #version 450
 // Blend a project resolve function over the world after the transparent pass. One full-screen
-// triangle reads the accumulation layer, the camera depth prepass and the view ray of each pixel.
+// triangle reads the accumulation layer, the camera depth and the view ray of each pixel.
 // The function returns premultiplied color: world = color.rgb + world * (1 - color.a).
 #ifdef WEB
 precision highp float;
@@ -107,7 +107,7 @@ vec4 layerAt(vec2 uv) {
     return textureLod(accumulationLayer, uv, 0.);
 }
 
-// Camera depth prepass value in [0, 1] at uv. 1 is the sky.
+// Camera depth value in [0, 1] at uv. 1 is the sky.
 float mantisDepth(vec2 uv) {
     ivec2 size = mantisSize();
     ivec2 p = clamp(ivec2(floor(uv * vec2(size))), ivec2(0), size - 1);

@@ -14,7 +14,7 @@ struct Camera {
 }
 
 struct gl_PerVertex {
-    @builtin(position) gl_Position: vec4<f32>,
+    @builtin(position) @invariant gl_Position: vec4<f32>,
     gl_PointSize: f32,
     gl_ClipDistance: array<f32, 1>,
     gl_CullDistance: array<f32, 1>,
@@ -63,7 +63,7 @@ fn main_1() {
 }
 
 @vertex
-fn main(@location(4) model0_: vec4<f32>, @location(5) model1_: vec4<f32>, @location(6) model2_: vec4<f32>, @location(7) model3_: vec4<f32>, @location(0) position: vec3<f32>, @location(1) normal: vec3<f32>, @location(2) color: vec4<f32>, @location(3) uv: vec2<f32>, @location(8) tint: vec4<f32>) -> @builtin(position) vec4<f32> {
+fn main(@location(4) model0_: vec4<f32>, @location(5) model1_: vec4<f32>, @location(6) model2_: vec4<f32>, @location(7) model3_: vec4<f32>, @location(0) position: vec3<f32>, @location(1) normal: vec3<f32>, @location(2) color: vec4<f32>, @location(3) uv: vec2<f32>, @location(8) tint: vec4<f32>) -> @builtin(position) @invariant vec4<f32> {
     model0_1 = model0_;
     model1_1 = model1_;
     model2_1 = model2_;

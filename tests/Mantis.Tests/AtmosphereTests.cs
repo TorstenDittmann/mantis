@@ -25,8 +25,10 @@ public sealed class AtmosphereTests
     public void FogSchedulesTheDepthPrepassAndRunsAfterTransparentDrawsBeforeGrading()
     {
         var scene = Lit();
-        Assert.Equal(new[] { Stage.Shadow, Stage.Depth, Stage.Opaque, Stage.Atmosphere },
+        // Fog reads depth after the world, so the opaque pass provides it without a prepass.
+        Assert.Equal(new[] { Stage.Shadow, Stage.Opaque, Stage.Atmosphere },
             RenderGraph.ForScene(scene).Stages.ToArray());
+        Assert.True((RenderGraph.ForScene(scene).Nodes[1].Writes & FrameResource.SceneDepth) != 0);
 
         var physical = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, 1) };
         scene.Batches.Clear();
@@ -37,14 +39,21 @@ public sealed class AtmosphereTests
             { Passes = RenderPass.Overlay });
         scene.HdrExposure = 0;
         var plan = RenderGraph.ForScene(scene);
-        Assert.Equal(new[] { Stage.Shadow, Stage.Depth, Stage.Opaque, Stage.Transparent, Stage.Atmosphere,
+        Assert.Equal(new[] { Stage.Shadow, Stage.Opaque, Stage.Transparent, Stage.Atmosphere,
             Stage.PostProcess, Stage.Hud }, plan.Stages.ToArray());
-        var fog = plan.Nodes[4];
+        var fog = plan.Nodes[3];
         Assert.True(fog.Reads.HasFlag(FrameResource.SceneDepth));
         Assert.True(fog.Reads.HasFlag(FrameResource.ShadowDepth));
         Assert.True(fog.Reads.HasFlag(FrameResource.TransparentColor));
         Assert.Equal(FrameResource.FoggedColor, fog.Writes);
-        Assert.Equal(FrameResource.FoggedColor, plan.Nodes[5].Reads);
+        Assert.Equal(FrameResource.FoggedColor, plan.Nodes[4].Reads);
+        Assert.Equal(0x548321, plan.PackedStages);
+
+        // Contact shadows bring the prepass back, and fog reads it.
+        scene.SunShadows = new SunShadows { ContactLength = .3f };
+        plan = RenderGraph.ForScene(scene);
+        Assert.Equal(new[] { Stage.Shadow, Stage.Depth, Stage.Opaque, Stage.Transparent, Stage.Atmosphere,
+            Stage.PostProcess, Stage.Hud }, plan.Stages.ToArray());
         Assert.Equal(0x5483261, plan.PackedStages);
 
         // All eight stages fit in the packed nibbles.
@@ -56,7 +65,10 @@ public sealed class AtmosphereTests
 
         scene.Atmosphere = null;
         Assert.False(RenderGraph.ForScene(scene).Has(Stage.Atmosphere));
+        Assert.True(RenderGraph.ForScene(scene).Has(Stage.Depth));
+        scene.SunShadows = null;
         Assert.False(RenderGraph.ForScene(scene).Has(Stage.Depth));
+        Assert.False(RenderGraph.ForScene(scene).Produces(FrameResource.SceneDepth));
     }
 
     [Fact]

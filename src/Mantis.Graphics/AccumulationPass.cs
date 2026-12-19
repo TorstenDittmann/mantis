@@ -55,7 +55,7 @@ public partial class GpuHost
     }
 
     // Clear the layer, then add every RenderPass.Accumulate batch. Without depth attachment the
-    // fragment program tests the camera depth prepass itself, so multisampled worlds need no resolve.
+    // fragment program tests the camera depth itself, so multisampled worlds need no resolve.
     private void DrawAccumulation(nint commands, Scene scene)
     {
         ReadOnlySpan<GPUColorTargetInfo> colors = [new()

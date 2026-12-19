@@ -141,7 +141,7 @@ sheet = sheet.With("flowRate", 2.4f);
 scene.Resolve = sheet;
 ```
 
-`Scene.Resolve` requires `Scene.Lighting`. Setting it adds the camera depth prepass, an `Accumulate` stage and a `Resolve` stage to the [render graph](render-graph.md). They run after `Transparent` and before `Atmosphere`, so fog, bloom, grading, temporal anti-aliasing and screen functions all see the resolved result. Without accumulation batches the layer stays zero, and the function still runs.
+`Scene.Resolve` requires `Scene.Lighting`. Setting it adds an `Accumulate` stage and a `Resolve` stage to the [render graph](render-graph.md). They run after `Transparent` and before `Atmosphere`, so fog, bloom, grading, temporal anti-aliasing and screen functions all see the resolved result. Without accumulation batches the layer stays zero, and the function still runs.
 
 ## Limits
 

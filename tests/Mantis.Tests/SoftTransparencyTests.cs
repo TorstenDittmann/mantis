@@ -23,17 +23,26 @@ public sealed class SoftTransparencyTests
         var hard = RenderGraph.ForScene(Lit(Mist(0)));
         Assert.False(hard.Has(FrameStage.Depth));
 
+        // Soft edges read depth after the opaque pass, so the opaque pass provides it without a prepass.
         var scene = Lit(Mist(.5f));
         var plan = RenderGraph.ForScene(scene);
-        Assert.Equal(new[] { FrameStage.Shadow, FrameStage.Depth, FrameStage.Opaque, FrameStage.Transparent },
-            plan.Stages.ToArray());
+        Assert.Equal(new[] { FrameStage.Shadow, FrameStage.Opaque, FrameStage.Transparent }, plan.Stages.ToArray());
         Assert.True(plan.Produces(FrameResource.SceneDepth));
+        Assert.True((plan.Nodes[1].Writes & FrameResource.SceneDepth) != 0);
+        Assert.True((plan.Nodes[2].Reads & FrameResource.SceneDepth) != 0);
         Assert.True(RenderGraph.DepthCoversOpaque(scene));
-        // Contact shadows alone keep the shadow casters only. Both share one cached plan.
+        // Contact shadows read depth during the opaque pass and keep the shadow casters only.
         var contact = Lit(Mist(0));
         contact.SunShadows = new SunShadows { ContactLength = .3f };
-        Assert.Same(plan, RenderGraph.ForScene(contact));
+        var early = RenderGraph.ForScene(contact);
+        Assert.Equal(new[] { FrameStage.Shadow, FrameStage.Depth, FrameStage.Opaque, FrameStage.Transparent },
+            early.Stages.ToArray());
+        Assert.Equal(0, (int)(early.Nodes[2].Writes & FrameResource.SceneDepth));
         Assert.False(RenderGraph.DepthCoversOpaque(contact));
+        // With both, the prepass serves soft edges too.
+        contact.Batches[0] = Mist(.5f);
+        Assert.Equal(early.Nodes.ToArray(), RenderGraph.ForScene(contact).Nodes.ToArray());
+        Assert.True(RenderGraph.DepthCoversOpaque(contact));
     }
 
     [Fact]
@@ -63,7 +72,7 @@ public sealed class SoftTransparencyTests
         unlit.Batches.Add(Mist(.5f));
         Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(unlit));
         // The largest distance still fits the packed WebGL draw in millimeters.
-        Assert.True(RenderGraph.ForScene(Lit(Mist(Batch.MaxSoftDistance))).Has(FrameStage.Depth));
+        Assert.True(RenderGraph.ForScene(Lit(Mist(Batch.MaxSoftDistance))).Produces(FrameResource.SceneDepth));
         Assert.True(MathF.Round(Batch.MaxSoftDistance * 1000) * 256 < int.MaxValue);
     }
 }

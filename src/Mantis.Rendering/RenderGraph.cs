@@ -7,7 +7,12 @@ namespace Mantis.Rendering;
 public enum FrameStage
 {
     Shadow = 1, Opaque, Transparent, PostProcess, Hud,
-    /// <summary>Camera depth of shadow casters for contact shadows. Runs before the opaque pass.</summary>
+    /// <summary>
+    /// Camera depth prepass for passes that read depth before or during the opaque pass: contact
+    /// shadows, ambient occlusion and reflections. The opaque pass continues on the same depth
+    /// attachment. Plans whose depth readers all run later have no prepass: the opaque pass
+    /// provides the camera depth.
+    /// </summary>
     Depth,
     /// <summary>Camera views drawn into render textures. Runs after the shadow maps, before the world.</summary>
     Views,
@@ -25,7 +30,7 @@ public enum FrameStage
     Occlusion,
     /// <summary>
     /// RenderPass.Accumulate batches added into the accumulation layer, tested against the camera
-    /// depth prepass. Runs after the transparent pass.
+    /// depth. Runs after the transparent pass.
     /// </summary>
     Accumulate,
     /// <summary>
@@ -41,7 +46,10 @@ public enum FrameResource
 {
     None = 0, Geometry = 1, Atlas = 2, ShadowDepth = 4, WorldDepth = 8,
     OpaqueColor = 16, TransparentColor = 32, GradedColor = 64, HudColor = 128,
-    /// <summary>Sampled camera depth from the prepass, separate from the attachment the world pass writes.</summary>
+    /// <summary>
+    /// Sampled single-sample camera depth, copied or resolved from the world depth attachment after
+    /// the prepass, or after the opaque pass when the plan has no prepass.
+    /// </summary>
     SceneDepth = 256,
     /// <summary>Render textures written by camera views and sampled by world materials.</summary>
     ViewColor = 512,
@@ -105,11 +113,14 @@ public static class RenderGraph
         FrameResource.SceneDepth | FrameResource.ViewColor | FrameResource.FoggedColor |
         FrameResource.RefractionColor | FrameResource.MotionVectors | FrameResource.AmbientOcclusion |
         FrameResource.AccumulationLayer | FrameResource.ResolvedColor;
-    // Motion turns on the motion stage for temporal anti-aliasing or motion blur. Focus adds the
-    // camera depth prepass for depth of field. Accumulation adds the accumulation and resolve stages.
-    private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8, CameraDepth = 16, Views = 32, Fog = 64, Refract = 128,
-        Motion = 256, Focus = 512, Occlusion = 1024, Reflect = 2048, Accumulation = 4096;
-    private static readonly RenderPlan[] Plans = Enumerable.Range(0, 8192).Select(Build).ToArray();
+    // Motion turns on the motion stage for temporal anti-aliasing or motion blur. Contact shadows,
+    // occlusion and reflections read the camera depth before or during the opaque pass, so they add
+    // the depth prepass. Fog, soft edges, depth of field (Focus) and the accumulation and resolve stages read it afterwards.
+    private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8, Contact = 16, Views = 32, Fog = 64, Refract = 128,
+        Motion = 256, Focus = 512, Occlusion = 1024, Reflect = 2048, Soft = 4096,
+        Accumulation = 8192;
+    private const int EarlyDepth = Contact | Occlusion | Reflect, LateDepth = Fog | Focus | Soft | Accumulation;
+    private static readonly RenderPlan[] Plans = Enumerable.Range(0, 16384).Select(Build).ToArray();
 
     /// <summary>
     /// True when the camera depth prepass holds every opaque surface rather than only shadow casters:
@@ -150,7 +161,7 @@ public static class RenderGraph
         {
             if (!scene.Lighting.HasValue) throw new ArgumentException("Sun shadows require Scene.Lighting.");
             cascades.Validate();
-            if (cascades.ContactLength > 0) key |= CameraDepth;
+            if (cascades.ContactLength > 0) key |= Contact;
         }
         ArgumentNullException.ThrowIfNull(scene.Texture);
         if (scene.Texture.Feed != null)
@@ -311,7 +322,7 @@ public static class RenderGraph
             }
             if (batch.Instances.Length == 0 || batch.Mesh.Indices.Length == 0) continue;
             // Soft edges compare against the camera depth of every opaque surface.
-            if (batch.SoftDistance > 0) key |= CameraDepth;
+            if (batch.SoftDistance > 0) key |= Soft;
             if (accumulate) continue;
             if (hdr && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 &&
                 !batch.Mesh.Material.HasValue)
@@ -350,7 +361,8 @@ public static class RenderGraph
             nodes.Add(new(FrameStage.Views, world, FrameResource.ViewColor));
             world |= FrameResource.ViewColor;
         }
-        if ((key & (CameraDepth | Fog | Focus | Occlusion | Reflect | Accumulation)) != 0)
+        bool prepass = (key & EarlyDepth) != 0;
+        if (prepass)
         {
             nodes.Add(new(FrameStage.Depth, Imports, FrameResource.SceneDepth));
             world |= FrameResource.SceneDepth;
@@ -365,7 +377,10 @@ public static class RenderGraph
         var color = FrameResource.OpaqueColor;
         // Plans without transparent draws never copy the opaque world.
         var copy = (key & (Refract | Alpha)) == (Refract | Alpha) ? FrameResource.RefractionColor : FrameResource.None;
-        nodes.Add(new(FrameStage.Opaque, world | occlusion, color | FrameResource.WorldDepth | copy));
+        // Without a prepass, later depth readers sample a copy of the opaque pass's own depth.
+        var opaqueDepth = !prepass && (key & LateDepth) != 0 ? FrameResource.SceneDepth : FrameResource.None;
+        nodes.Add(new(FrameStage.Opaque, world | occlusion, color | FrameResource.WorldDepth | copy | opaqueDepth));
+        world |= opaqueDepth;
         if ((key & Alpha) != 0)
         {
             nodes.Add(new(FrameStage.Transparent, world | color | FrameResource.WorldDepth | copy, FrameResource.TransparentColor));

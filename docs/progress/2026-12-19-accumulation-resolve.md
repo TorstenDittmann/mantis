@@ -2,9 +2,9 @@
 
 Supports `ENV-03` and `VFX-02` without checking either box. Neither ships a reusable water or smoke model yet.
 
-- Batches flagged `RenderPass.Accumulate` add `vertex color × instance color × footprint` into a half-float RGBA layer the size of the main camera. The footprint is a soft disc over the mesh UV square. Each splat is tested against the camera depth prepass in its fragment program, so multisampled worlds need no depth resolve, and it never writes depth. `SoftDistance` fades splats near the opaque surface behind them. See [Accumulate and resolve](../accumulation.md).
+- Batches flagged `RenderPass.Accumulate` add `vertex color × instance color × footprint` into a half-float RGBA layer the size of the main camera. The footprint is a soft disc over the mesh UV square. Each splat is tested against the camera depth in its fragment program, so multisampled worlds need no depth resolve, and it never writes depth. `SoftDistance` fades splats near the opaque surface behind them. See [Accumulate and resolve](../accumulation.md).
 - `Scene.Resolve` takes a `ResolveEffect` from a project resolve function, prepared under `resolves` in `Art/prepare.json` with glslang and naga like screen functions. The function reads the layer, scene depth, eye, per-pixel ray, sun, eight parameters and `Lighting.EyeTime.w`, and blends premultiplied color over the world. The template adds `noise3`, `noise33`, `fbm3` and `hash31`.
-- The render graph gains `Accumulate` (ID 11) and `Resolve` (ID 12) after `Transparent` and before `Atmosphere`, and `AccumulationLayer` and `ResolvedColor` resources. `ForScene` now caches 8,192 plans. A resolve function adds the camera depth prepass of every opaque surface.
+- The render graph gains `Accumulate` (ID 11) and `Resolve` (ID 12) after `Transparent` and before `Atmosphere`, and `AccumulationLayer` and `ResolvedColor` resources. `ForScene` now caches 16,384 plans. Both read the camera depth: the prepass when an earlier stage needs one, otherwise the opaque pass's own depth copy.
 - `StaticGeometry` and `LodGroup` keep accumulation batches by camera visibility. Profiles report an `accumulation` pass.
 - The engine has no waterfall code. First Light's original film drew its falls this way: splatted parcels in a fluid buffer and one full-screen pass that rebuilt the sheet. PR 59 can port them onto these primitives.
 

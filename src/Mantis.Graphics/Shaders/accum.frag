@@ -1,5 +1,5 @@
 #version 450
-// Add one splat into the half-float accumulation layer. Fragments behind the camera depth prepass
+// Add one splat into the half-float accumulation layer. Fragments behind the camera depth
 // add nothing, and the soft distance fades values near the opaque surface behind them.
 layout(set = 2, binding = 0) uniform sampler2D sceneDepth;
 // The inverse camera, then the eye and the soft distance in world units, zero for a hard edge.

@@ -92,13 +92,15 @@ public sealed class AccumulationTests
         var scene = Lit();
         scene.Batches.Add(Splats());
         var plan = RenderGraph.ForScene(scene);
-        Assert.Equal(new[] { Stage.Shadow, Stage.Depth, Stage.Opaque, Stage.Accumulate, Stage.Resolve }, plan.Stages.ToArray());
-        Assert.Equal(0xcb261, plan.PackedStages);
+        // Without a prepass the opaque pass copies its own depth for the later readers.
+        Assert.Equal(new[] { Stage.Shadow, Stage.Opaque, Stage.Accumulate, Stage.Resolve }, plan.Stages.ToArray());
+        Assert.Equal(0xcb21, plan.PackedStages);
+        Assert.True(plan.Nodes[1].Writes.HasFlag(FrameResource.SceneDepth));
         Assert.True(RenderGraph.DepthCoversOpaque(scene));
-        var accumulate = plan.Nodes[3];
+        var accumulate = plan.Nodes[2];
         Assert.True(accumulate.Reads.HasFlag(FrameResource.SceneDepth));
         Assert.Equal(FrameResource.AccumulationLayer, accumulate.Writes);
-        var resolve = plan.Nodes[4];
+        var resolve = plan.Nodes[3];
         Assert.True(resolve.Reads.HasFlag(FrameResource.AccumulationLayer));
         Assert.True(resolve.Reads.HasFlag(FrameResource.SceneDepth));
         Assert.True(resolve.Reads.HasFlag(FrameResource.OpaqueColor));
@@ -109,11 +111,11 @@ public sealed class AccumulationTests
         scene.Atmosphere = new Atmosphere();
         scene.HdrExposure = 0;
         plan = RenderGraph.ForScene(scene);
-        Assert.Equal(new[] { Stage.Shadow, Stage.Depth, Stage.Opaque, Stage.Transparent, Stage.Accumulate, Stage.Resolve,
+        Assert.Equal(new[] { Stage.Shadow, Stage.Opaque, Stage.Transparent, Stage.Accumulate, Stage.Resolve,
             Stage.Atmosphere, Stage.PostProcess, Stage.Hud }, plan.Stages.ToArray());
-        Assert.True(plan.Nodes[5].Reads.HasFlag(FrameResource.TransparentColor));
-        Assert.True(plan.Nodes[6].Reads.HasFlag(FrameResource.ResolvedColor));
-        Assert.Equal(0x548cb3261, plan.PackedStages);
+        Assert.True(plan.Nodes[4].Reads.HasFlag(FrameResource.TransparentColor));
+        Assert.True(plan.Nodes[5].Reads.HasFlag(FrameResource.ResolvedColor));
+        Assert.Equal(0x548cb321, plan.PackedStages);
         Assert.Same(plan, RenderGraph.ForScene(scene));
 
         // Every stage at once still fits the packed nibbles.
@@ -138,7 +140,7 @@ public sealed class AccumulationTests
         var plan = RenderGraph.ForScene(scene);
         Assert.True(plan.Has(Stage.Accumulate));
         Assert.True(plan.Has(Stage.Resolve));
-        Assert.True(plan.Has(Stage.Depth));
+        Assert.True(plan.Produces(FrameResource.SceneDepth));
     }
 
     [Fact]

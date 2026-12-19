@@ -112,7 +112,7 @@ public partial class GpuHost : IDisposable
     {
         public double? TransparentMs { get; init; }
         public double? PostProcessMs { get; init; }
-        /// <summary>The camera depth prepass for contact shadows, null when absent.</summary>
+        /// <summary>The camera depth prepass, null when absent. It includes the copy into the sampled camera depth.</summary>
         public double? DepthMs { get; init; }
         public double? ViewsMs { get; init; }
         /// <summary>The volumetric atmosphere pass, null when absent.</summary>
@@ -181,6 +181,9 @@ public partial class GpuHost : IDisposable
         PrepareViews(scene);
         PrepareEffects(plan, scene);
         _activeEffects.Clear();
+        _worldDepthReady = false;
+        // Without a prepass the opaque pass keeps its depth for the passes that sample it later.
+        bool opaqueDepth = !plan.Has(FrameStage.Depth) && plan.Produces(FrameResource.SceneDepth);
         bool download = pngPath is not null || KeepPixels;
         if (!download) Pixels = null;
         if (download && _download == 0)
@@ -220,7 +223,9 @@ public partial class GpuHost : IDisposable
                         depthPass = Elapsed(begin);
                         break;
                     case FrameStage.Opaque:
-                        Render(commands, scene, RenderPass.Color, plan.Has(FrameStage.Transparent), _refractionColor != 0);
+                        Render(commands, scene, RenderPass.Color, plan.Has(FrameStage.Transparent), _refractionColor != 0,
+                            keepDepth: opaqueDepth);
+                        if (opaqueDepth) KeepSceneDepth(commands);
                         color = Elapsed(begin);
                         break;
                     case FrameStage.Transparent:
@@ -355,7 +360,8 @@ public partial class GpuHost : IDisposable
     private bool _sampleRefraction;
 
     // Copying keeps a single-sample image of the opaque world for transmissive materials.
-    private void Render(nint commands, Scene scene, RenderPass required, bool retainForAlpha = false, bool copy = false)
+    private void Render(nint commands, Scene scene, RenderPass required, bool retainForAlpha = false, bool copy = false,
+        bool keepDepth = false)
     {
         bool shadow = required == RenderPass.Shadow, overlay = required == RenderPass.Overlay;
         bool transparent = required == RenderPass.Transparent;
@@ -382,8 +388,10 @@ public partial class GpuHost : IDisposable
             Texture = shadow ? _shadowMap : view != null ? multisample ? view.MultisampleDepth : view.Depth
                 : multisample ? _multisampleDepth : _depth,
             ClearDepth = 1,
-            LoadOp = transparent ? GPULoadOp.Load : GPULoadOp.Clear,
-            StoreOp = shadow || retainForAlpha ? GPUStoreOp.Store : GPUStoreOp.DontCare,
+            // The main opaque pass continues on this frame's prepass depth.
+            LoadOp = transparent || _worldDepthReady && required == RenderPass.Color && view == null
+                ? GPULoadOp.Load : GPULoadOp.Clear,
+            StoreOp = shadow || retainForAlpha || keepDepth ? GPUStoreOp.Store : GPUStoreOp.DontCare,
             StencilLoadOp = GPULoadOp.DontCare,
             StencilStoreOp = GPUStoreOp.DontCare
         };
@@ -472,7 +480,8 @@ public partial class GpuHost : IDisposable
     private enum Casters { All, Static, Moving }
 
     // A light matrix replaces the sun projection for local faces and cascades. The camera
-    // depth prepass draws the casters visible in the color pass with the camera matrix.
+    // depth prepass draws the casters visible in the color pass with the camera matrix, at the
+    // lit sample count, into the attachment the opaque pass then continues on.
     private void DrawBatches(nint commands, nint pass, Scene scene, RenderPass required, nint pipeline,
         Matrix4x4? light = null, bool camera = false, Casters casters = Casters.All)
     {
@@ -533,7 +542,7 @@ public partial class GpuHost : IDisposable
                     : required == RenderPass.Transparent ? SurfaceProgram.Transparent : SurfaceProgram.Color, maps != null)
                 : maps != null ? required switch
                 {
-                    RenderPass.Shadow => _cutoutPipeline,
+                    RenderPass.Shadow => camera ? _prepassCutoutPipeline : _cutoutPipeline,
                     RenderPass.Transparent => _mappedAlphaPipeline,
                     _ => _mappedPipeline
                 } : pipeline;
@@ -645,6 +654,7 @@ public partial class GpuHost : IDisposable
             if (_postPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _postPipeline);
             if (_alphaPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _alphaPipeline);
             if (_pipeline != 0) ReleaseGPUGraphicsPipeline(_device, _pipeline);
+            ReleaseDepthResolve();
             if (_sampler != 0) ReleaseGPUSampler(_device, _sampler);
             if (_depth != 0) ReleaseTarget(_depth);
             if (_color != 0) ReleaseTarget(_color);
