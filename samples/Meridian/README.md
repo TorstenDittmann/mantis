@@ -1,6 +1,6 @@
 # Meridian
 
-[Sun shadow guide](../../docs/sun-shadows.md) · [Cross-host shadow test](../../tests/cascades-smoke.py)
+[Sun shadow guide](../../docs/sun-shadows.md) · [Cross-host shadow test](../../tests/cascades-smoke.cs)
 
 [![Pergola slats cast striped noon shadows in a sundial yard](../../docs/meridian.jpg)](../../docs/sun-shadows.md)
 

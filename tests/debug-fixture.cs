@@ -12,7 +12,7 @@ using Mantis.Native;
 namespace Mantis.Probe;
 
 // A wall with cards, a tilted panel, a blended pane, a moving tile and a shadow-only caster, seen by an
-// orthographic camera at 16 pixels per unit. debug-smoke.py derives each checked pixel from the same
+// orthographic camera at 16 pixels per unit. debug-smoke.cs derives each checked pixel from the same
 // numbers. Keep them in sync.
 internal static partial class Program
 {

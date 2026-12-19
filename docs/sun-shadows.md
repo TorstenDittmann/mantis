@@ -67,10 +67,10 @@ Each cascade draws only the casters inside its own projection. Both hosts test e
 
 ## Verify
 
-`SunShadowTests` cover splits, slice containment, texel snapping under rotation and drift, held maps under a walking and turning camera, validation, static casters, the uniform layout, budgets and cascade culling. The [cross-host test](../tests/cascades-smoke.py) renders a yard with thin poles and a plate at noon and sunset with two, three and four cascades. It compares floor pixels with an analytic ray cast against the casters. Pixels near shadow edges are skipped. It moves a downward camera one pixel per frame and counts changed pixels with and without texel snapping. It also checks contact shadows, budgets, per-cascade counts, attachment sizes, and desktop against browser. A cached run moves, holds and refits the camera, moves one pole and adds a static caster late. Every frame must match the uncached frame exactly, and it checks which cascades redrew.
+`SunShadowTests` cover splits, slice containment, texel snapping under rotation and drift, held maps under a walking and turning camera, validation, static casters, the uniform layout, budgets and cascade culling. The [cross-host test](../tests/cascades-smoke.cs) renders a yard with thin poles and a plate at noon and sunset with two, three and four cascades. It compares floor pixels with an analytic ray cast against the casters. Pixels near shadow edges are skipped. It moves a downward camera one pixel per frame and counts changed pixels with and without texel snapping. It also checks contact shadows, budgets, per-cascade counts, attachment sizes, and desktop against browser. A cached run moves, holds and refits the camera, moves one pole and adds a static caster late. Every frame must match the uncached frame exactly, and it checks which cascades redrew.
 
 ```sh
-python3 -B tests/cascades-smoke.py --out artifacts/cascades
+dotnet run tests/cascades-smoke.cs -- --out artifacts/cascades
 ```
 
 Both renderers in that test are software implementations. Hardware cost per cascade has not been measured yet.

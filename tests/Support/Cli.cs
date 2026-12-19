@@ -31,7 +31,11 @@ public static class Cli
     }
 
     /// <summary>The exit code and both output streams of one CLI run, with optional environment overrides.</summary>
-    public static (int ExitCode, string Output, string Error) Run(IReadOnlyDictionary<string, string>? environment, params string[] args)
+    public static (int ExitCode, string Output, string Error) Run(IReadOnlyDictionary<string, string>? environment, params string[] args) =>
+        Run(TimeSpan.FromSeconds(240), environment, args);
+
+    /// <summary>The same, with a time limit for commands that build a project.</summary>
+    public static (int ExitCode, string Output, string Error) Run(TimeSpan timeout, IReadOnlyDictionary<string, string>? environment, params string[] args)
     {
         var start = new ProcessStartInfo("dotnet", [Repo.Cli, .. args])
         {
@@ -46,7 +50,7 @@ public static class Cli
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(TimeSpan.FromSeconds(240)))
+        if (!process.WaitForExit(timeout))
         {
             process.Kill(entireProcessTree: true);
             throw new TimeoutException($"mantis {string.Join(' ', args)} timed out");

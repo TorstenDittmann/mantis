@@ -92,14 +92,14 @@ dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project sample
 dotnet run tests/ornithopter-smoke.cs -- artifacts/ornithopter
 dotnet run tests/local-lights-smoke.cs
 dotnet run tests/many-lights-smoke.cs
-python3 -B tests/light-route-smoke.py
+dotnet run tests/light-route-smoke.cs
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Lamplighter --out artifacts/lamplighter
 dotnet run tests/lamplighter-smoke.cs -- artifacts/lamplighter
 dotnet run tests/hdr-smoke.cs
 dotnet run tests/bloom-smoke.cs
 dotnet run tests/temporal-smoke.cs
 dotnet run tests/reflections-smoke.cs
-python3 -B tests/effects-smoke.py
+dotnet run tests/effects-smoke.cs
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Clerestory --out artifacts/clerestory
 dotnet run tests/clerestory-smoke.cs -- artifacts/clerestory
 dotnet run tests/pbr-smoke.cs
