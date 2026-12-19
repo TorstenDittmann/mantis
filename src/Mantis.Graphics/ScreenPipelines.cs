@@ -3,9 +3,9 @@ using System.Runtime.InteropServices;
 using Mantis.Rendering;
 using static Mantis.Gpu.Api;
 
-namespace Mantis.Sdl;
+namespace Mantis.Graphics;
 
-public sealed partial class SdlHost
+public partial class GpuHost
 {
     // One program per prepared screen function and output: the RGBA8 screen or an sRGB view
     // texture. Programs unused for EvictionFrames are released, like surface programs.

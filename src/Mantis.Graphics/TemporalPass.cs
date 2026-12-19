@@ -6,9 +6,9 @@ using Vertex = Mantis.Rendering.Vertex;
 using Surface = Mantis.Rendering.Surface;
 using static Mantis.Gpu.Api;
 
-namespace Mantis.Sdl;
+namespace Mantis.Graphics;
 
-public sealed partial class SdlHost
+public partial class GpuHost
 {
     private readonly TemporalHistory _temporal = new();
     // Motion vectors with their own depth, and two history images in the world format that swap each frame.

@@ -9,7 +9,7 @@ trap 'rm -rf "$work"' EXIT
 python3 split.py lit.frag lit.wgpu.frag
 python3 split.py post.frag post.wgpu.frag
 web=../../Mantis.Web/wwwroot/lighting.js
-echo '// Generated from Mantis.Sdl/Shaders by compile.sh. Edit the GLSL sources.' >"$web"
+echo '// Generated from Mantis.Graphics/Shaders by compile.sh. Edit the GLSL sources.' >"$web"
 for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag post.vert post.frag \
               mapped.vert mapped.frag cutout.vert cutout.frag custom.vert fog.vert fog.frag \
               bloom.vert bloom.frag motion.vert motion.frag motionmapped.vert motionmapped.frag \

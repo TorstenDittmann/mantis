@@ -3,9 +3,9 @@ using System.Runtime.InteropServices;
 using Mantis.Rendering;
 using static Mantis.Gpu.Api;
 
-namespace Mantis.Sdl;
+namespace Mantis.Graphics;
 
-public sealed partial class SdlHost
+public partial class GpuHost
 {
     // Steps of effects.frag.
     private const int MeterStep = 0, AdaptStep = 1, FocusStep = 2, TileStep = 3, GatherStep = 4;

@@ -2,9 +2,9 @@ using System.Numerics;
 using Mantis.Rendering;
 using static Mantis.Gpu.Api;
 
-namespace Mantis.Sdl;
+namespace Mantis.Graphics;
 
-public sealed partial class SdlHost
+public partial class GpuHost
 {
     // The same pixels can represent sRGB color in one slot and linear data in another.
     private readonly record struct ImageKey(Atlas Image, bool Srgb);

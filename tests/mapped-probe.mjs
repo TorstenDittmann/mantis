@@ -1,5 +1,5 @@
 import { dotnet } from './_framework/dotnet.js';
-import { createRenderer } from './webgl.js';
+import { createRenderer } from './webgpu.js';
 
 export async function run({ frames }) {
     const runtime = await dotnet.create();
@@ -7,7 +7,6 @@ export async function run({ frames }) {
     const canvas = document.querySelector('canvas');
     canvas.width = 192;
     canvas.height = 96;
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false });
 
     // Check actual driver calls independently of the host's memory counters.
     // The ordinary atlas uses RGBA and the offscreen targets use texStorage2D.
@@ -33,14 +32,13 @@ export async function run({ frames }) {
         }
     };
 
-    const renderer = createRenderer(canvas, runtime, { quality: 'review', profile: true });
+    const renderer = await createRenderer(canvas, runtime, { quality: 'review', profile: true, capture: true });
     Mantis.Web.WebRenderer.EnableProfiling();
     const game = renderer.instrument({ Draw: mode => Mantis.Probe.Program.Render(mode) });
-    return frames.map(mode => {
+    return renderer.each(frames, async mode => {
         game.Draw(mode);
         const p = window.mantisProfile;
-        const png = canvas.toDataURL('image/png').split(',')[1];
-        if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error('Mapped material draw failed');
+        const png = await renderer.png();
         return { bytes: p.textures.materialBytes, upload: p.uploadedBytes, faces: p.localShadowFaces, png,
             live: images.size, uploads, releases, mips };
     });

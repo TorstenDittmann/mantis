@@ -1,5 +1,5 @@
 import { dotnet } from './_framework/dotnet.js';
-import { createRenderer } from './webgl.js';
+import { createRenderer } from './webgpu.js';
 
 // Draw every shot, repeating timed shots, and return the canvas, the effects that ran and, where
 // asked, the motion vectors counted from the top left like the SDL readback.
@@ -9,13 +9,12 @@ export async function run({ study, quality }) {
     const canvas = document.querySelector('canvas');
     canvas.width = study.Shots[0].Width;
     canvas.height = study.Shots[0].Height;
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias: quality === 'cinematic', preserveDrawingBuffer: true });
-    const stats = createRenderer(canvas, runtime, { quality, profile: true });
+    const stats = await createRenderer(canvas, runtime, { quality, profile: true, capture: true });
     Mantis.Web.WebRenderer.EnableProfiling();
     Mantis.Probe.Program.Setup(JSON.stringify(study));
     const game = stats.instrument({ Draw: index => Mantis.Probe.Program.Draw(index) });
     const pixel = new Uint8Array(4);
-    return study.Shots.map((shot, index) => {
+    return stats.each(study.Shots, async (shot, index) => {
         const times = [];
         for (let r = 1; r < shot.Repeat; r++) {
             const start = performance.now();
@@ -24,7 +23,6 @@ export async function run({ study, quality }) {
             times.push(performance.now() - start);
         }
         game.Draw(index);
-        if (gl.getError() !== gl.NO_ERROR || gl.isContextLost()) throw Error('WebGL draw failed at shot ' + index);
         const p = window.mantisProfile;
         times.sort((a, b) => a - b);
         const report = { Name: shot.Name, Effects: p.effects, Count: p.targetCount, Bytes: p.textures.targetBytes,
@@ -38,7 +36,7 @@ export async function run({ study, quality }) {
             for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
             report.motion = btoa(text);
         }
-        report.png = canvas.toDataURL('image/png').split(',')[1];
+        report.png = await stats.png();
         return report;
     });
 }

@@ -1,5 +1,5 @@
 import { dotnet } from './_framework/dotnet.js';
-import { createRenderer } from './webgl.js';
+import { createRenderer } from './webgpu.js';
 
 // Load one prepared asset folder into the probe, then draw each frame and read it back.
 export async function run({ folder, files, frames }) {
@@ -8,7 +8,6 @@ export async function run({ folder, files, frames }) {
     const canvas = document.querySelector('canvas');
     canvas.width = 320;
     canvas.height = 200;
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false });
 
     // Count compressed and RGBA8 level uploads independently of the host's counters.
     const uploads = { compressed: 0, rgba8: 0, generated: 0 };
@@ -25,14 +24,13 @@ export async function run({ folder, files, frames }) {
         if (!response.ok) throw Error(`Missing ${name}`);
         Mantis.Probe.Program.Add(name, new Uint8Array(await response.arrayBuffer()));
     }
-    const renderer = createRenderer(canvas, runtime, { quality: 'review', profile: true });
+    const renderer = await createRenderer(canvas, runtime, { quality: 'review', profile: true, capture: true });
     Mantis.Web.WebRenderer.EnableProfiling();
     const game = renderer.instrument({ Draw: frame => Mantis.Probe.Program.Render(frame) });
     const results = frames.map(frame => {
         game.Draw(frame);
         const p = window.mantisProfile;
-        const png = canvas.toDataURL('image/png').split(',')[1];
-        if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error(`Texture draw failed: ${frame}`);
+        const png = await renderer.png();
         return { bytes: p.textures.materialBytes, png, uploads: { ...uploads } };
     });
     Mantis.Probe.Program.Forget();

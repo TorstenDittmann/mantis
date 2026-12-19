@@ -1,5 +1,5 @@
 import { dotnet } from './_framework/dotnet.js';
-import { createRenderer } from './webgl.js';
+import { createRenderer } from './webgpu.js';
 
 export async function run({ frames, quality }) {
     const runtime = await dotnet.create();
@@ -7,15 +7,13 @@ export async function run({ frames, quality }) {
     const canvas = document.querySelector('canvas');
     canvas.width = 192;
     canvas.height = 96;
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias: quality === 'cinematic' });
-    const renderer = createRenderer(canvas, runtime, { quality, profile: true });
+    const renderer = await createRenderer(canvas, runtime, { quality, profile: true, capture: true });
     Mantis.Web.WebRenderer.EnableProfiling();
     const game = renderer.instrument({ Draw: mode => Mantis.Probe.Program.Render(mode) });
-    return frames.map(mode => {
+    return renderer.each(frames, async mode => {
         game.Draw(mode);
         const p = window.mantisProfile;
-        const png = canvas.toDataURL('image/png').split(',')[1];
-        if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error('Camera view draw failed');
+        const png = await renderer.png();
         return { textures: p.textures.renderTextures, stages: p.stages, views: p.passes.views?.drawCalls ?? 0,
             targets: p.targetCount, png };
     });

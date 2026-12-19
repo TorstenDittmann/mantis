@@ -1,4 +1,4 @@
-// Generated from Mantis.Sdl/Shaders by compile.sh. Edit the GLSL sources.
+// Generated from Mantis.Graphics/Shaders by compile.sh. Edit the GLSL sources.
 export const litVertex = `#version 300 es
 #define WEB
 #ifdef WEB

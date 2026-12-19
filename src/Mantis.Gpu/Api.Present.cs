@@ -1,15 +1,22 @@
 using System.Text;
 using N = Mantis.Gpu.Native;
-using W = Mantis.Gpu.Native.Wgpu;
+using W = Mantis.Gpu.Native.Gpu;
 
 namespace Mantis.Gpu;
 
 public static unsafe partial class Api
 {
-    /// <summary>The native window a swapchain presents to.</summary>
-    public enum SurfaceKind { Xlib, Wayland, Win32, MetalLayer }
+    /// <summary>The native window a swapchain presents to. Canvas is the page's canvas in the browser.</summary>
+    public enum SurfaceKind { Xlib, Wayland, Win32, MetalLayer, Canvas }
 
     public readonly record struct SurfaceSource(SurfaceKind Kind, nint Display, nint Window);
+
+    /// <summary>The page canvas's backing size in pixels. Only in the browser.</summary>
+    public static (uint Width, uint Height) GetCanvasPixels()
+    {
+        if (!N.Gpu.IsBrowser) throw new PlatformNotSupportedException("Only the browser has a canvas.");
+        return ((uint)Math.Max(N.Browser.CanvasWidth(), 0), (uint)Math.Max(N.Browser.CanvasHeight(), 0));
+    }
 
     // One oversized triangle. Its UV (0, 0) is the top left of the source.
     private const string BlitSource = """
@@ -72,6 +79,9 @@ public static unsafe partial class Api
                 surface = W.InstanceCreateSurface(owner.Instance, &descriptor);
                 break;
             }
+            case SurfaceKind.Canvas:
+                surface = N.Browser.CanvasSurface();
+                break;
             default:
             {
                 var metal = new N.SurfaceSourceMetalLayer
@@ -87,7 +97,9 @@ public static unsafe partial class Api
         if (surface == 0) { Fail("wgpuInstanceCreateSurface failed."); return 0; }
         var window = new Window { Surface = surface, Size = size, Format = N.TextureFormat.BGRA8Unorm };
         var capabilities = N.SurfaceCapabilities.Init;
-        if (W.SurfaceGetCapabilities(surface, owner.Adapter, &capabilities) == N.Status.Success)
+        if (source.Kind == SurfaceKind.Canvas)
+            window.Format = N.Browser.PreferredFormat() == "rgba8unorm" ? N.TextureFormat.RGBA8Unorm : N.TextureFormat.BGRA8Unorm;
+        else if (W.SurfaceGetCapabilities(surface, owner.Adapter, &capabilities) == N.Status.Success)
         {
             // Present the RGBA8 frame as stored, without an sRGB conversion.
             var formats = new Span<N.TextureFormat>(capabilities.Formats, (int)capabilities.FormatCount);

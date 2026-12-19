@@ -3,9 +3,9 @@ using System.Runtime.InteropServices;
 using Mantis.Rendering;
 using static Mantis.Gpu.Api;
 
-namespace Mantis.Sdl;
+namespace Mantis.Graphics;
 
-public sealed partial class SdlHost
+public partial class GpuHost
 {
     private const GPUTextureFormat FloatColor = GPUTextureFormat.R16G16B16A16Float;
     private const GPUTextureUsageFlags SampledColor = GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler;

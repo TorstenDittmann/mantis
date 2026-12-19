@@ -1,0 +1,86 @@
+// Connects the page canvas to the shared C# renderer. gpu.js opens the WebGPU device; Mantis.Graphics draws.
+import { install, adapterName, readTexture, live } from './gpu.js';
+
+const qualities = ['auto', 'review', 'standard', 'cinematic'];
+
+/**
+ * Open WebGPU for the canvas before .NET draws its first frame. Returns the renderer facts the page uses.
+ * Films ask for the cinematic quality when the page leaves it automatic.
+ */
+export async function createRenderer(canvas, runtime, { cinematic = false, quality = 'auto', profile = false, capture = false } = {}) {
+    if (!qualities.includes(quality))
+        throw new Error('Invalid quality. Expected auto, review, standard or cinematic.');
+    const device = await install(runtime, canvas);
+    if (!device) throw new Error('WebGPU is unavailable. Use a browser with WebGPU enabled.');
+    const adapter = adapterName();
+    const software = /swiftshader|llvmpipe|lavapipe|software/i.test(adapter);
+    let submitted = 0, latest = null, tick = 0, simulationMs = 0;
+    const output = typeof window === 'undefined' ? globalThis : window;
+    runtime.setModuleImports('renderer', {
+        canvasWidth: () => canvas.width,
+        canvasHeight: () => canvas.height,
+        // Automatic quality draws films with multisampling on hardware, like the desktop's auto quality.
+        quality: () => quality === 'auto' && cinematic && !software ? 'cinematic' : quality,
+        // Capturing pages draw offscreen and read every frame back, as headless browsers cannot read a WebGPU canvas.
+        capture: () => capture,
+        frame: (texture, width, height) => {
+            latest = readTexture(texture, width, height).then(pixels => ({ width, height, pixels }));
+        },
+        beginSubmission: () => {
+            submitted++;
+            performance.mark('mantis-submit');
+        },
+        // The C# host's profile of the frame just drawn, with the page's simulation time and tick added.
+        profile: json => {
+            const data = JSON.parse(json);
+            data.tick = tick;
+            data.simulationMs = simulationMs;
+            simulationMs = 0;
+            output.mantisProfile = data;
+        },
+    });
+    return {
+        adapter: adapter || 'WebGPU',
+        software,
+        get submissions() { return submitted; },
+        /** The last captured frame as RGBA rows. */
+        pixels: () => latest,
+        /** The last captured frame as base64 PNG, like canvas.toDataURL without its prefix. */
+        png: async () => {
+            const { width, height, pixels } = await latest;
+            const surface = new OffscreenCanvas(width, height);
+            surface.getContext('2d').putImageData(new ImageData(pixels, width, height), 0, 0);
+            const blob = await surface.convertToBlob({ type: 'image/png' });
+            const bytes = new Uint8Array(await blob.arrayBuffer());
+            let text = '';
+            for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+            return btoa(text);
+        },
+        /** Call draw for each item in turn, waiting for what it returns, such as png(), before the next. */
+        each: async (items, draw) => {
+            const results = [];
+            for (let index = 0; index < items.length; index++) results.push(await draw(items[index], index));
+            return results;
+        },
+        /** Textures and buffers the renderer still holds. */
+        live,
+        /**
+         * Time the simulation entry points of a .NET game export so the profile
+         * of each frame carries its simulation time and tick. GPU time is measured by the desktop profiler.
+         */
+        instrument: host => {
+            if (!profile) return host;
+            const game = Object.create(host);
+            for (const name of ['Seek', 'Advance', 'AdvanceCommands', 'Animate']) {
+                if (!host[name]) continue;
+                Object.defineProperty(game, name, { value(...args) {
+                    const start = performance.now();
+                    tick = host[name](...args);
+                    simulationMs += performance.now() - start;
+                    return tick;
+                } });
+            }
+            return game;
+        },
+    };
+}

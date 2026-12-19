@@ -110,9 +110,9 @@ with tempfile.TemporaryDirectory(prefix="mantis-sdk-") as folder:
                      "Mantis.Rendering/MeshCollider.cs", "Mantis.Rendering/LodGroup.cs",
                      "Mantis.Rendering/GeometryAudit.cs", "Mantis.Headless/GeometryCommand.cs",
                      "Mantis.Rendering/PbrAtlas.cs", "Mantis.Rendering/PbrMaterial.cs",
-                     "Mantis.Rendering/RenderGraph.cs", "Mantis.Sdl/FrameTargets.cs", "Mantis.Sdl/MaterialImages.cs",
-                     "Mantis.Sdl/Shaders/mapped.frag.wgsl", "Mantis.Sdl/Shaders/cutout.frag.wgsl",
-                     "Mantis.Sdl/Shaders/post.vert.wgsl", "Mantis.Sdl/Shaders/post.frag.wgsl",
+                     "Mantis.Rendering/RenderGraph.cs", "Mantis.Graphics/FrameTargets.cs", "Mantis.Graphics/MaterialImages.cs",
+                     "Mantis.Graphics/Shaders/mapped.frag.wgsl", "Mantis.Graphics/Shaders/cutout.frag.wgsl",
+                     "Mantis.Graphics/Shaders/post.vert.wgsl", "Mantis.Graphics/Shaders/post.frag.wgsl",
                      "Mantis.Gpu/Api.Device.cs", "Mantis.Gpu/Native/WebGpu.g.cs", "Mantis.Gpu/wgpu-native-LICENSE.txt"):
         assert (sdk / "src" / required).is_file(), required
     # The server-side assembly ships as source and stays out of client dependency graphs.
@@ -154,9 +154,9 @@ with tempfile.TemporaryDirectory(prefix="mantis-sdk-") as folder:
                      "Mantis.Rendering/MeshCollider.cs", "Mantis.Rendering/LodGroup.cs",
                      "Mantis.Rendering/GeometryAudit.cs", "Mantis.Headless/GeometryCommand.cs",
                      "Mantis.Rendering/PbrAtlas.cs", "Mantis.Rendering/PbrMaterial.cs",
-                     "Mantis.Rendering/RenderGraph.cs", "Mantis.Sdl/FrameTargets.cs", "Mantis.Sdl/MaterialImages.cs",
-                     "Mantis.Sdl/Shaders/mapped.frag.wgsl", "Mantis.Sdl/Shaders/cutout.frag.wgsl",
-                     "Mantis.Sdl/Shaders/post.vert.wgsl", "Mantis.Sdl/Shaders/post.frag.wgsl",
+                     "Mantis.Rendering/RenderGraph.cs", "Mantis.Graphics/FrameTargets.cs", "Mantis.Graphics/MaterialImages.cs",
+                     "Mantis.Graphics/Shaders/mapped.frag.wgsl", "Mantis.Graphics/Shaders/cutout.frag.wgsl",
+                     "Mantis.Graphics/Shaders/post.vert.wgsl", "Mantis.Graphics/Shaders/post.frag.wgsl",
                      "Mantis.Gpu/Api.Device.cs", "Mantis.Gpu/Native/WebGpu.g.cs", "Mantis.Gpu/wgpu-native-LICENSE.txt"):
         assert (sdk / "src" / required).is_file(), required
     assert (transport / "TlsAuthority.cs").is_file()

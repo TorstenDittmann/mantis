@@ -1,5 +1,5 @@
 import { dotnet } from './_framework/dotnet.js';
-import { createRenderer } from './webgl.js';
+import { createRenderer } from './webgpu.js';
 
 export async function run({ width, height, frames }) {
     const runtime = await dotnet.create();
@@ -7,12 +7,10 @@ export async function run({ width, height, frames }) {
     const canvas = document.querySelector('canvas');
     canvas.width = width;
     canvas.height = height;
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false });
-    const renderer = createRenderer(canvas, runtime, { quality: 'review', profile: true });
-    return frames.map(mode => {
+    const renderer = await createRenderer(canvas, runtime, { quality: 'review', profile: true, capture: true });
+    return renderer.each(frames, async mode => {
         Mantis.Probe.Program.Render(width, height, mode);
-        const png = canvas.toDataURL('image/png').split(',')[1];
-        if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error('WebGL hall draw failed');
+        const png = await renderer.png();
         return { faces: renderer.localShadowFaces, png };
     });
 }

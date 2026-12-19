@@ -46,11 +46,11 @@ void main() {
     gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
-// postFragment and screenFragment come from Mantis.Sdl/Shaders/post.frag. The lens holds
+// postFragment and screenFragment come from Mantis.Graphics/Shaders/post.frag. The lens holds
 // the pixel size (negative for a row count), scanline and vignette amounts, then 1 for a
 // view texture, which stores linear values in sRGB storage, top row first like an image.
 
-// Mirrors Mantis.Sdl/Shaders/bloom.frag. Step: 0 prefilters the world, 1 halves a level,
+// Mirrors Mantis.Graphics/Shaders/bloom.frag. Step: 0 prefilters the world, 1 halves a level,
 // 2 upsamples onto a larger one, then exposure and the destination size in pixels. With
 // bloomAuto at 1 the prefilter also multiplies by the automatic exposure in bloomExposure.
 const bloomFragment = `#version 300 es

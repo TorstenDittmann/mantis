@@ -2,9 +2,9 @@ using System.Runtime.InteropServices;
 using Mantis.Rendering;
 using static Mantis.Gpu.Api;
 
-namespace Mantis.Sdl;
+namespace Mantis.Graphics;
 
-public sealed partial class SdlHost
+public partial class GpuHost
 {
     private readonly ReflectionBuffer _reflections = new();
     private readonly float[] _occlusionData = new float[40];

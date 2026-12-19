@@ -1,5 +1,5 @@
 import { dotnet } from './_framework/dotnet.js';
-import { createRenderer } from './webgl.js';
+import { createRenderer } from './webgpu.js';
 
 export async function run({ frames }) {
     const runtime = await dotnet.create();
@@ -7,7 +7,6 @@ export async function run({ frames }) {
     const canvas = document.querySelector('canvas');
     canvas.width = 192;
     canvas.height = 96;
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false });
 
     // Check actual writes alongside profiling. No instance may be sent a second
     // time for a different material slot, or for the second lighting pass.
@@ -29,15 +28,14 @@ export async function run({ frames }) {
         if (!live.delete(buffer) || gl.isBuffer(buffer)) throw Error('Unexpected buffer retirement');
     };
 
-    const renderer = createRenderer(canvas, runtime, { quality: 'review', profile: true });
+    const renderer = await createRenderer(canvas, runtime, { quality: 'review', profile: true, capture: true });
     Mantis.Web.WebRenderer.EnableProfiling();
     const game = renderer.instrument({ Draw: mode => Mantis.Probe.Program.Render(mode) });
-    return frames.map(mode => {
+    return renderer.each(frames, async mode => {
         writes.clear();
         game.Draw(mode);
         const p = window.mantisProfile;
-        const png = canvas.toDataURL('image/png').split(',')[1];
-        if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error('Pose draw failed');
+        const png = await renderer.png();
         return { buffers: renderer.geometryBuffers, bytes: p.geometryBytes, upload: p.uploadedBytes,
             draws: p.drawCalls, triangles: p.triangles, png, live: live.size, writes: [...writes.values()] };
     });

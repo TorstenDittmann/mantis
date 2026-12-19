@@ -1,5 +1,5 @@
 import { dotnet } from './_framework/dotnet.js';
-import { createRenderer } from './webgl.js';
+import { createRenderer } from './webgpu.js';
 
 export async function run({ width, height, frames }) {
     const runtime = await dotnet.create();
@@ -7,7 +7,6 @@ export async function run({ width, height, frames }) {
     const canvas = document.querySelector('canvas');
     canvas.width = width;
     canvas.height = height;
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true });
 
     // Count real depth texture releases independently of the renderer's counters.
     const depthTextures = new Set();
@@ -21,14 +20,13 @@ export async function run({ width, height, frames }) {
         remove(texture);
         if (depthTextures.delete(texture)) releases++;
     };
-    const renderer = createRenderer(canvas, runtime, { quality: 'review', profile: true });
+    const renderer = await createRenderer(canvas, runtime, { quality: 'review', profile: true, capture: true });
     Mantis.Web.WebRenderer.EnableProfiling();
     const game = renderer.instrument({ Draw: frame => Mantis.Probe.Program.Render(width, height, frame) });
-    return frames.map(frame => {
+    return renderer.each(frames, async frame => {
         game.Draw(frame);
         const profile = window.mantisProfile;
-        const png = canvas.toDataURL('image/png').split(',')[1];
-        if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error('WebGL cascade draw failed');
+        const png = await renderer.png();
         return {
             cascades: profile.passes.shadow?.cascades ?? [], faces: profile.localShadowFaces,
             dropped: profile.localShadowsDropped, shadowCascades: profile.shadowCascades,

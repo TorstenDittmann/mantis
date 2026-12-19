@@ -29,7 +29,7 @@ The generated WGSL modules are checked in. The lighting and shadow shaders also 
 ```sh
 sudo apt install glslang-tools spirv-tools
 cargo install naga-cli --version 31.0.1 --locked
-sh src/Mantis.Sdl/Shaders/compile.sh
+sh src/Mantis.Graphics/Shaders/compile.sh
 ```
 
 `post.frag` is the template for [project screen functions](../../docs/screen-shaders.md) and the source of the WebGL post program in `lighting.js`. `lit.frag` is also the template for [project surface shaders](../../docs/surface-shaders.md). The script builds `custom.vert` and checks the template with an empty surface function for Vulkan and WebGL. The CLI embeds `lit.frag`, so a template edit changes the surface fingerprint. Run `mantis prepare` again for projects with surfaces, including [Verdigris](../../samples/Verdigris).

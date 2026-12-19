@@ -3,9 +3,9 @@ using Mantis.Rendering;
 using Vertex = Mantis.Rendering.Vertex;
 using static Mantis.Gpu.Api;
 
-namespace Mantis.Sdl;
+namespace Mantis.Graphics;
 
-public sealed partial class SdlHost
+public partial class GpuHost
 {
     private readonly Dictionary<Array, (nint Handle, ulong Revision)> _buffers = [];
     private readonly HashSet<Array> _visible = [];

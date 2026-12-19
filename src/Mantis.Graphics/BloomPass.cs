@@ -2,9 +2,9 @@ using System.Numerics;
 using Mantis.Rendering;
 using static Mantis.Gpu.Api;
 
-namespace Mantis.Sdl;
+namespace Mantis.Graphics;
 
-public sealed partial class SdlHost
+public partial class GpuHost
 {
     // Halving levels of the thresholded world, then the blended upsample chain. Level zero of the
     // upsample chain is what the post pass adds. Both use the world's RGBA16F format.

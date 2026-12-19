@@ -1,5 +1,5 @@
 import { dotnet } from './_framework/dotnet.js';
-import { createRenderer } from './webgl.js';
+import { createRenderer } from './webgpu.js';
 
 export async function run({ width, height, shots }) {
     const runtime = await dotnet.create();
@@ -7,7 +7,6 @@ export async function run({ width, height, shots }) {
     const canvas = document.querySelector('canvas');
     canvas.width = width;
     canvas.height = height;
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false });
 
     // Independent of the host's byte counters. Rotating a light cannot replace
     // its texture, disabling it must retire the handle, and reactivation uploads once.
@@ -29,14 +28,13 @@ export async function run({ width, height, shots }) {
         }
     };
 
-    const renderer = createRenderer(canvas, runtime, { quality: 'review', profile: true });
+    const renderer = await createRenderer(canvas, runtime, { quality: 'review', profile: true, capture: true });
     Mantis.Web.WebRenderer.EnableProfiling();
     const game = renderer.instrument({ Draw: (rotation, intensity) => Mantis.Probe.Program.Render(rotation, intensity) });
     return shots.map(([rotation, intensity]) => {
         game.Draw(rotation, intensity);
         const p = window.mantisProfile;
-        const png = canvas.toDataURL('image/png').split(',')[1];
-        if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error('Environment draw failed');
+        const png = await renderer.png();
         return { bytes: p.textures.environmentBytes, upload: p.uploadedBytes, hdr: p.hdrStatus,
             maps: maps.size, uploads, releases, png };
     });

@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 
-namespace Mantis.Sdl;
+namespace Mantis.Graphics;
 
 /// <summary>Writes RGBA8 pixels, top row first, as an 8-bit RGBA PNG.</summary>
 internal static class Png

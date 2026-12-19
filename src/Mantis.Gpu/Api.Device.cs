@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 using N = Mantis.Gpu.Native;
-using W = Mantis.Gpu.Native.Wgpu;
+using W = Mantis.Gpu.Native.Gpu;
 
 namespace Mantis.Gpu;
 
@@ -99,6 +99,7 @@ public static unsafe partial class Api
     public static nint CreateGPUDevice(GPUShaderFormat formats, bool debugMode, string? name)
     {
         var device = new Device();
+        if (W.IsBrowser) return BrowserDevice(device);
         try
         {
             var instanceInfo = N.InstanceDescriptor.Init;
@@ -210,6 +211,25 @@ public static unsafe partial class Api
         }
     }
 
+    // The page opened the adapter and device before .NET started. Errors arrive asynchronously and are queued in gpu.js.
+    private static nint BrowserDevice(Device device)
+    {
+        device.Adapter = N.Browser.Adapter();
+        device.Handle = N.Browser.Device();
+        device.Queue = N.Browser.Queue();
+        if (device.Handle == 0) { Fail("This browser has no WebGPU device."); return 0; }
+        var info = N.Browser.AdapterInfo().Split('\n');
+        device.Backend = "webgpu";
+        device.Name = string.Join(' ', info[..2].Where(part => part.Length > 0)) is { Length: > 0 } adapterName ? adapterName : "unknown";
+        device.Description = info.Length > 3 ? info[3] : "";
+        device.UniformAlignment = Math.Max((uint)N.Browser.Limit("minUniformBufferOffsetAlignment"), 16);
+        device.MaxUniformBinding = (ulong)N.Browser.Limit("maxUniformBufferBindingSize");
+        device.MaxTextureSize = (uint)N.Browser.Limit("maxTextureDimension2D");
+        device.Bc = N.Browser.HasFeature("texture-compression-bc");
+        device.Astc = N.Browser.HasFeature("texture-compression-astc");
+        return Handle(device);
+    }
+
     /// <summary>The adapter's backend, such as vulkan or metal.</summary>
     public static string GetGPUDeviceDriver(nint device) => Get<Device>(device).Backend;
 
@@ -219,6 +239,7 @@ public static unsafe partial class Api
     /// <summary>The wgpu-native release, such as 29.0.1.1.</summary>
     public static string GetGPUVersion()
     {
+        if (W.IsBrowser) return "browser";
         uint v = W.GetVersion();
         return $"{v >> 24}.{(v >> 16) & 0xff}.{(v >> 8) & 0xff}.{v & 0xff}";
     }
@@ -226,6 +247,8 @@ public static unsafe partial class Api
     public static bool WaitForGPUIdle(nint device)
     {
         var owner = Get<Device>(device);
+        // The page cannot block. Work submitted from the frame callback finishes before the next one.
+        if (W.IsBrowser) return TakeErrors(owner);
         var pending = Begin(out var handle);
         try
         {
@@ -244,6 +267,7 @@ public static unsafe partial class Api
     // Report validation errors raised since the last check.
     private static bool TakeErrors(Device device)
     {
+        if (W.IsBrowser && N.Browser.TakeErrors() is { } reported) device.Errors.Enqueue(reported);
         if (device.Errors.IsEmpty) return true;
         var messages = new List<string>();
         while (device.Errors.TryDequeue(out var message)) messages.Add(message);
@@ -253,6 +277,7 @@ public static unsafe partial class Api
     // Wrap a creation call in validation and memory error scopes: PopScopes(d, PushScopes(d) ? Create() : 0, Release).
     private static bool PushScopes(Device device)
     {
+        if (W.IsBrowser) return true;
         W.DevicePushErrorScope(device.Handle, N.ErrorFilter.OutOfMemory);
         W.DevicePushErrorScope(device.Handle, N.ErrorFilter.Validation);
         return true;
@@ -260,6 +285,12 @@ public static unsafe partial class Api
 
     private static nint PopScopes(Device device, nint result, Action<nint> release)
     {
+        // Browser validation errors are asynchronous. They surface at the next submit.
+        if (W.IsBrowser)
+        {
+            if (result == 0) Fail("creation failed");
+            return result;
+        }
         string? error = null;
         for (int i = 0; i < 2; i++)
         {

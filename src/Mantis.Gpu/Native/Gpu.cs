@@ -1,0 +1,397 @@
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.JavaScript;
+using System.Runtime.Versioning;
+
+namespace Mantis.Gpu.Native;
+
+/// <summary>
+/// The webgpu.h calls the device layer makes. On the desktop they go to wgpu-native. In the browser they go to
+/// gpu.js, which reads the same structs from WebAssembly memory and calls navigator.gpu. Calls that wait on
+/// callbacks are handled by the device layer itself in the browser, because the page cannot block.
+/// </summary>
+internal static unsafe partial class Gpu
+{
+    [SupportedOSPlatformGuard("browser")]
+    public static bool IsBrowser => OperatingSystem.IsBrowser();
+
+    public static StringView Text(byte* utf8, int length) => Wgpu.Text(utf8, length);
+    public static string? Read(StringView view) => Wgpu.Read(view);
+
+    public static Status AdapterGetInfo(nint adapter, AdapterInfo* info) => Wgpu.AdapterGetInfo(adapter, info);
+    public static Status AdapterGetLimits(nint adapter, Limits* limits) => Wgpu.AdapterGetLimits(adapter, limits);
+    public static uint AdapterHasFeature(nint adapter, FeatureName feature) => Wgpu.AdapterHasFeature(adapter, feature);
+    public static void AdapterInfoFreeMembers(AdapterInfo adapterInfo) => Wgpu.AdapterInfoFreeMembers(adapterInfo);
+    public static void AdapterRelease(nint handle)
+    {
+        if (!IsBrowser) Wgpu.AdapterRelease(handle);
+    }
+    public static Future AdapterRequestDevice(nint adapter, DeviceDescriptor* descriptor, RequestDeviceCallbackInfo callbackInfo) => Wgpu.AdapterRequestDevice(adapter, descriptor, callbackInfo);
+    public static void BindGroupLayoutRelease(nint bindGroupLayout)
+    {
+        if (IsBrowser) Browser.BindGroupLayoutRelease((nint)bindGroupLayout);
+        else Wgpu.BindGroupLayoutRelease(bindGroupLayout);
+    }
+    public static void BindGroupRelease(nint bindGroup)
+    {
+        if (IsBrowser) Browser.BindGroupRelease((nint)bindGroup);
+        else Wgpu.BindGroupRelease(bindGroup);
+    }
+    public static void* BufferGetConstMappedRange(nint buffer, nuint offset, nuint size) => Wgpu.BufferGetConstMappedRange(buffer, offset, size);
+    public static void* BufferGetMappedRange(nint buffer, nuint offset, nuint size) => IsBrowser ? Shadow(buffer, offset, size) : Wgpu.BufferGetMappedRange(buffer, offset, size);
+    public static Future BufferMapAsync(nint buffer, MapMode mode, nuint offset, nuint size, BufferMapCallbackInfo callbackInfo) => Wgpu.BufferMapAsync(buffer, mode, offset, size, callbackInfo);
+    public static void BufferRelease(nint buffer)
+    {
+        if (IsBrowser) Browser.BufferRelease((nint)buffer);
+        else Wgpu.BufferRelease(buffer);
+    }
+    public static void BufferUnmap(nint buffer)
+    {
+        if (IsBrowser) Unshadow(buffer);
+        else Wgpu.BufferUnmap(buffer);
+    }
+    public static void CommandBufferRelease(nint commandBuffer)
+    {
+        if (IsBrowser) Browser.CommandBufferRelease((nint)commandBuffer);
+        else Wgpu.CommandBufferRelease(commandBuffer);
+    }
+    public static nint CommandEncoderBeginRenderPass(nint commandEncoder, RenderPassDescriptor* descriptor) => IsBrowser ? (nint)Browser.CommandEncoderBeginRenderPass((nint)commandEncoder, (nint)descriptor) : Wgpu.CommandEncoderBeginRenderPass(commandEncoder, descriptor);
+    public static void CommandEncoderCopyBufferToBuffer(nint commandEncoder, nint source, ulong sourceOffset, nint destination, ulong destinationOffset, ulong size)
+    {
+        if (IsBrowser) Browser.CommandEncoderCopyBufferToBuffer((nint)commandEncoder, (nint)source, (long)sourceOffset, (nint)destination, (long)destinationOffset, (long)size);
+        else Wgpu.CommandEncoderCopyBufferToBuffer(commandEncoder, source, sourceOffset, destination, destinationOffset, size);
+    }
+    public static void CommandEncoderCopyBufferToTexture(nint commandEncoder, TexelCopyBufferInfo* source, TexelCopyTextureInfo* destination, Extent3D* copySize)
+    {
+        if (IsBrowser) Browser.CommandEncoderCopyBufferToTexture((nint)commandEncoder, (nint)source, (nint)destination, (nint)copySize);
+        else Wgpu.CommandEncoderCopyBufferToTexture(commandEncoder, source, destination, copySize);
+    }
+    public static void CommandEncoderCopyTextureToBuffer(nint commandEncoder, TexelCopyTextureInfo* source, TexelCopyBufferInfo* destination, Extent3D* copySize)
+    {
+        if (IsBrowser) Browser.CommandEncoderCopyTextureToBuffer((nint)commandEncoder, (nint)source, (nint)destination, (nint)copySize);
+        else Wgpu.CommandEncoderCopyTextureToBuffer(commandEncoder, source, destination, copySize);
+    }
+    public static void CommandEncoderCopyTextureToTexture(nint commandEncoder, TexelCopyTextureInfo* source, TexelCopyTextureInfo* destination, Extent3D* copySize)
+    {
+        if (IsBrowser) Browser.CommandEncoderCopyTextureToTexture((nint)commandEncoder, (nint)source, (nint)destination, (nint)copySize);
+        else Wgpu.CommandEncoderCopyTextureToTexture(commandEncoder, source, destination, copySize);
+    }
+    public static nint CommandEncoderFinish(nint commandEncoder, CommandBufferDescriptor* descriptor) => IsBrowser ? (nint)Browser.CommandEncoderFinish((nint)commandEncoder, (nint)descriptor) : Wgpu.CommandEncoderFinish(commandEncoder, descriptor);
+    public static void CommandEncoderRelease(nint commandEncoder)
+    {
+        if (IsBrowser) Browser.CommandEncoderRelease((nint)commandEncoder);
+        else Wgpu.CommandEncoderRelease(commandEncoder);
+    }
+    public static nint CreateInstance(InstanceDescriptor* descriptor) => Wgpu.CreateInstance(descriptor);
+    public static nint DeviceCreateBindGroup(nint device, BindGroupDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreateBindGroup((nint)device, (nint)descriptor) : Wgpu.DeviceCreateBindGroup(device, descriptor);
+    public static nint DeviceCreateBindGroupLayout(nint device, BindGroupLayoutDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreateBindGroupLayout((nint)device, (nint)descriptor) : Wgpu.DeviceCreateBindGroupLayout(device, descriptor);
+    public static nint DeviceCreateBuffer(nint device, BufferDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreateBuffer((nint)device, (nint)descriptor) : Wgpu.DeviceCreateBuffer(device, descriptor);
+    public static nint DeviceCreateCommandEncoder(nint device, CommandEncoderDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreateCommandEncoder((nint)device, (nint)descriptor) : Wgpu.DeviceCreateCommandEncoder(device, descriptor);
+    public static nint DeviceCreatePipelineLayout(nint device, PipelineLayoutDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreatePipelineLayout((nint)device, (nint)descriptor) : Wgpu.DeviceCreatePipelineLayout(device, descriptor);
+    public static nint DeviceCreateRenderPipeline(nint device, RenderPipelineDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreateRenderPipeline((nint)device, (nint)descriptor) : Wgpu.DeviceCreateRenderPipeline(device, descriptor);
+    public static nint DeviceCreateSampler(nint device, SamplerDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreateSampler((nint)device, (nint)descriptor) : Wgpu.DeviceCreateSampler(device, descriptor);
+    public static nint DeviceCreateShaderModule(nint device, ShaderModuleDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreateShaderModule((nint)device, (nint)descriptor) : Wgpu.DeviceCreateShaderModule(device, descriptor);
+    public static nint DeviceCreateTexture(nint device, TextureDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreateTexture((nint)device, (nint)descriptor) : Wgpu.DeviceCreateTexture(device, descriptor);
+    public static nint DeviceGetQueue(nint device) => Wgpu.DeviceGetQueue(device);
+    public static uint DevicePoll(nint device, uint wait, ulong* submissionIndex) => Wgpu.DevicePoll(device, wait, submissionIndex);
+    public static Future DevicePopErrorScope(nint device, PopErrorScopeCallbackInfo callbackInfo) => Wgpu.DevicePopErrorScope(device, callbackInfo);
+    public static void DevicePushErrorScope(nint device, ErrorFilter filter) => Wgpu.DevicePushErrorScope(device, filter);
+    public static void DeviceRelease(nint handle)
+    {
+        if (!IsBrowser) Wgpu.DeviceRelease(handle);
+    }
+    public static uint GetVersion() => Wgpu.GetVersion();
+    public static nint InstanceCreateSurface(nint instance, SurfaceDescriptor* descriptor) => Wgpu.InstanceCreateSurface(instance, descriptor);
+    public static void InstanceProcessEvents(nint instance) => Wgpu.InstanceProcessEvents(instance);
+    public static void InstanceRelease(nint handle)
+    {
+        if (!IsBrowser) Wgpu.InstanceRelease(handle);
+    }
+    public static Future InstanceRequestAdapter(nint instance, RequestAdapterOptions* options, RequestAdapterCallbackInfo callbackInfo) => Wgpu.InstanceRequestAdapter(instance, options, callbackInfo);
+    public static void PipelineLayoutRelease(nint pipelineLayout)
+    {
+        if (IsBrowser) Browser.PipelineLayoutRelease((nint)pipelineLayout);
+        else Wgpu.PipelineLayoutRelease(pipelineLayout);
+    }
+    public static Future QueueOnSubmittedWorkDone(nint queue, QueueWorkDoneCallbackInfo callbackInfo) => Wgpu.QueueOnSubmittedWorkDone(queue, callbackInfo);
+    public static void QueueRelease(nint handle)
+    {
+        if (!IsBrowser) Wgpu.QueueRelease(handle);
+    }
+    public static void QueueSubmit(nint queue, nuint commandCount, nint* commands)
+    {
+        if (IsBrowser) Browser.QueueSubmit((nint)queue, (nint)commandCount, (nint)commands);
+        else Wgpu.QueueSubmit(queue, commandCount, commands);
+    }
+    public static void QueueWriteBuffer(nint queue, nint buffer, ulong bufferOffset, void* data, nuint size)
+    {
+        if (IsBrowser) Browser.QueueWriteBuffer((nint)queue, (nint)buffer, (long)bufferOffset, (nint)data, (nint)size);
+        else Wgpu.QueueWriteBuffer(queue, buffer, bufferOffset, data, size);
+    }
+    public static void RenderPassEncoderDraw(nint renderPassEncoder, uint vertexCount, uint instanceCount, uint firstVertex, uint firstInstance)
+    {
+        if (IsBrowser) Browser.RenderPassEncoderDraw((nint)renderPassEncoder, (int)vertexCount, (int)instanceCount, (int)firstVertex, (int)firstInstance);
+        else Wgpu.RenderPassEncoderDraw(renderPassEncoder, vertexCount, instanceCount, firstVertex, firstInstance);
+    }
+    public static void RenderPassEncoderDrawIndexed(nint renderPassEncoder, uint indexCount, uint instanceCount, uint firstIndex, int baseVertex, uint firstInstance)
+    {
+        if (IsBrowser) Browser.RenderPassEncoderDrawIndexed((nint)renderPassEncoder, (int)indexCount, (int)instanceCount, (int)firstIndex, baseVertex, (int)firstInstance);
+        else Wgpu.RenderPassEncoderDrawIndexed(renderPassEncoder, indexCount, instanceCount, firstIndex, baseVertex, firstInstance);
+    }
+    public static void RenderPassEncoderEnd(nint renderPassEncoder)
+    {
+        if (IsBrowser) Browser.RenderPassEncoderEnd((nint)renderPassEncoder);
+        else Wgpu.RenderPassEncoderEnd(renderPassEncoder);
+    }
+    public static void RenderPassEncoderRelease(nint renderPassEncoder)
+    {
+        if (IsBrowser) Browser.RenderPassEncoderRelease((nint)renderPassEncoder);
+        else Wgpu.RenderPassEncoderRelease(renderPassEncoder);
+    }
+    public static void RenderPassEncoderSetBindGroup(nint renderPassEncoder, uint groupIndex, nint group, nuint dynamicOffsetCount, uint* dynamicOffsets)
+    {
+        if (IsBrowser) Browser.RenderPassEncoderSetBindGroup((nint)renderPassEncoder, (int)groupIndex, (nint)group, (nint)dynamicOffsetCount, (nint)dynamicOffsets);
+        else Wgpu.RenderPassEncoderSetBindGroup(renderPassEncoder, groupIndex, group, dynamicOffsetCount, dynamicOffsets);
+    }
+    public static void RenderPassEncoderSetIndexBuffer(nint renderPassEncoder, nint buffer, IndexFormat format, ulong offset, ulong size)
+    {
+        if (IsBrowser) Browser.RenderPassEncoderSetIndexBuffer((nint)renderPassEncoder, (nint)buffer, (int)format, (long)offset, (long)size);
+        else Wgpu.RenderPassEncoderSetIndexBuffer(renderPassEncoder, buffer, format, offset, size);
+    }
+    public static void RenderPassEncoderSetPipeline(nint renderPassEncoder, nint pipeline)
+    {
+        if (IsBrowser) Browser.RenderPassEncoderSetPipeline((nint)renderPassEncoder, (nint)pipeline);
+        else Wgpu.RenderPassEncoderSetPipeline(renderPassEncoder, pipeline);
+    }
+    public static void RenderPassEncoderSetVertexBuffer(nint renderPassEncoder, uint slot, nint buffer, ulong offset, ulong size)
+    {
+        if (IsBrowser) Browser.RenderPassEncoderSetVertexBuffer((nint)renderPassEncoder, (int)slot, (nint)buffer, (long)offset, (long)size);
+        else Wgpu.RenderPassEncoderSetVertexBuffer(renderPassEncoder, slot, buffer, offset, size);
+    }
+    public static void RenderPassEncoderSetViewport(nint renderPassEncoder, float x, float y, float width, float height, float minDepth, float maxDepth)
+    {
+        if (IsBrowser) Browser.RenderPassEncoderSetViewport((nint)renderPassEncoder, x, y, width, height, minDepth, maxDepth);
+        else Wgpu.RenderPassEncoderSetViewport(renderPassEncoder, x, y, width, height, minDepth, maxDepth);
+    }
+    public static void RenderPipelineRelease(nint renderPipeline)
+    {
+        if (IsBrowser) Browser.RenderPipelineRelease((nint)renderPipeline);
+        else Wgpu.RenderPipelineRelease(renderPipeline);
+    }
+    public static void SamplerRelease(nint sampler)
+    {
+        if (IsBrowser) Browser.SamplerRelease((nint)sampler);
+        else Wgpu.SamplerRelease(sampler);
+    }
+    public static void ShaderModuleAddRef(nint shaderModule)
+    {
+        if (IsBrowser) Browser.AddRef(shaderModule);
+        else Wgpu.ShaderModuleAddRef(shaderModule);
+    }
+    public static void ShaderModuleRelease(nint shaderModule)
+    {
+        if (IsBrowser) Browser.ShaderModuleRelease((nint)shaderModule);
+        else Wgpu.ShaderModuleRelease(shaderModule);
+    }
+    public static void SurfaceCapabilitiesFreeMembers(SurfaceCapabilities surfaceCapabilities) => Wgpu.SurfaceCapabilitiesFreeMembers(surfaceCapabilities);
+    public static void SurfaceConfigure(nint surface, SurfaceConfiguration* config)
+    {
+        if (IsBrowser) Browser.SurfaceConfigure((nint)surface, (nint)config);
+        else Wgpu.SurfaceConfigure(surface, config);
+    }
+    public static Status SurfaceGetCapabilities(nint surface, nint adapter, SurfaceCapabilities* capabilities) => Wgpu.SurfaceGetCapabilities(surface, adapter, capabilities);
+    public static void SurfaceGetCurrentTexture(nint surface, SurfaceTexture* surfaceTexture)
+    {
+        if (IsBrowser) Browser.SurfaceGetCurrentTexture((nint)surface, (nint)surfaceTexture);
+        else Wgpu.SurfaceGetCurrentTexture(surface, surfaceTexture);
+    }
+    public static Status SurfacePresent(nint surface) => IsBrowser ? Status.Success : Wgpu.SurfacePresent(surface);
+    public static void SurfaceRelease(nint surface)
+    {
+        if (IsBrowser) Browser.Release(surface);
+        else Wgpu.SurfaceRelease(surface);
+    }
+    public static void SurfaceUnconfigure(nint surface)
+    {
+        if (IsBrowser) Browser.SurfaceUnconfigure((nint)surface);
+        else Wgpu.SurfaceUnconfigure(surface);
+    }
+    public static nint TextureCreateView(nint texture, TextureViewDescriptor* descriptor) => IsBrowser ? (nint)Browser.TextureCreateView((nint)texture, (nint)descriptor) : Wgpu.TextureCreateView(texture, descriptor);
+    public static void TextureRelease(nint texture)
+    {
+        if (IsBrowser) Browser.TextureRelease((nint)texture);
+        else Wgpu.TextureRelease(texture);
+    }
+    public static void TextureViewRelease(nint textureView)
+    {
+        if (IsBrowser) Browser.TextureViewRelease((nint)textureView);
+        else Wgpu.TextureViewRelease(textureView);
+    }
+
+    // Mapped ranges live in JavaScript in the browser. Writes go to WebAssembly memory and are copied on unmap.
+    private static readonly Dictionary<nint, (nint Memory, nuint Offset, nuint Size)> Shadows = [];
+
+    private static void* Shadow(nint buffer, nuint offset, nuint size)
+    {
+        void* memory = NativeMemory.AllocZeroed(size == 0 ? 1 : size);
+        Shadows[buffer] = ((nint)memory, offset, size);
+        return memory;
+    }
+
+    [SupportedOSPlatform("browser")]
+    private static void Unshadow(nint buffer)
+    {
+        if (Shadows.Remove(buffer, out var shadow))
+        {
+            Browser.BufferWriteMapped(buffer, (nint)shadow.Offset, shadow.Memory, (nint)shadow.Size);
+            NativeMemory.Free((void*)shadow.Memory);
+        }
+        Browser.BufferUnmap(buffer);
+    }
+}
+
+[SupportedOSPlatform("browser")]
+internal static unsafe partial class Browser
+{
+    private const string Module = "mantis-gpu";
+
+    [JSImport("bindGroupLayoutRelease", Module)]
+    public static partial void BindGroupLayoutRelease(nint bindGroupLayout);
+    [JSImport("bindGroupRelease", Module)]
+    public static partial void BindGroupRelease(nint bindGroup);
+    [JSImport("bufferRelease", Module)]
+    public static partial void BufferRelease(nint buffer);
+    [JSImport("commandBufferRelease", Module)]
+    public static partial void CommandBufferRelease(nint commandBuffer);
+    [JSImport("commandEncoderBeginRenderPass", Module)]
+    public static partial nint CommandEncoderBeginRenderPass(nint commandEncoder, nint descriptor);
+    [JSImport("commandEncoderCopyBufferToBuffer", Module)]
+    public static partial void CommandEncoderCopyBufferToBuffer(nint commandEncoder, nint source, [JSMarshalAs<JSType.Number>] long sourceOffset, nint destination, [JSMarshalAs<JSType.Number>] long destinationOffset, [JSMarshalAs<JSType.Number>] long size);
+    [JSImport("commandEncoderCopyBufferToTexture", Module)]
+    public static partial void CommandEncoderCopyBufferToTexture(nint commandEncoder, nint source, nint destination, nint copySize);
+    [JSImport("commandEncoderCopyTextureToBuffer", Module)]
+    public static partial void CommandEncoderCopyTextureToBuffer(nint commandEncoder, nint source, nint destination, nint copySize);
+    [JSImport("commandEncoderCopyTextureToTexture", Module)]
+    public static partial void CommandEncoderCopyTextureToTexture(nint commandEncoder, nint source, nint destination, nint copySize);
+    [JSImport("commandEncoderFinish", Module)]
+    public static partial nint CommandEncoderFinish(nint commandEncoder, nint descriptor);
+    [JSImport("commandEncoderRelease", Module)]
+    public static partial void CommandEncoderRelease(nint commandEncoder);
+    [JSImport("deviceCreateBindGroup", Module)]
+    public static partial nint DeviceCreateBindGroup(nint device, nint descriptor);
+    [JSImport("deviceCreateBindGroupLayout", Module)]
+    public static partial nint DeviceCreateBindGroupLayout(nint device, nint descriptor);
+    [JSImport("deviceCreateBuffer", Module)]
+    public static partial nint DeviceCreateBuffer(nint device, nint descriptor);
+    [JSImport("deviceCreateCommandEncoder", Module)]
+    public static partial nint DeviceCreateCommandEncoder(nint device, nint descriptor);
+    [JSImport("deviceCreatePipelineLayout", Module)]
+    public static partial nint DeviceCreatePipelineLayout(nint device, nint descriptor);
+    [JSImport("deviceCreateRenderPipeline", Module)]
+    public static partial nint DeviceCreateRenderPipeline(nint device, nint descriptor);
+    [JSImport("deviceCreateSampler", Module)]
+    public static partial nint DeviceCreateSampler(nint device, nint descriptor);
+    [JSImport("deviceCreateShaderModule", Module)]
+    public static partial nint DeviceCreateShaderModule(nint device, nint descriptor);
+    [JSImport("deviceCreateTexture", Module)]
+    public static partial nint DeviceCreateTexture(nint device, nint descriptor);
+    [JSImport("pipelineLayoutRelease", Module)]
+    public static partial void PipelineLayoutRelease(nint pipelineLayout);
+    [JSImport("queueSubmit", Module)]
+    public static partial void QueueSubmit(nint queue, nint commandCount, nint commands);
+    [JSImport("queueWriteBuffer", Module)]
+    public static partial void QueueWriteBuffer(nint queue, nint buffer, [JSMarshalAs<JSType.Number>] long bufferOffset, nint data, nint size);
+    [JSImport("renderPassEncoderDraw", Module)]
+    public static partial void RenderPassEncoderDraw(nint renderPassEncoder, int vertexCount, int instanceCount, int firstVertex, int firstInstance);
+    [JSImport("renderPassEncoderDrawIndexed", Module)]
+    public static partial void RenderPassEncoderDrawIndexed(nint renderPassEncoder, int indexCount, int instanceCount, int firstIndex, int baseVertex, int firstInstance);
+    [JSImport("renderPassEncoderEnd", Module)]
+    public static partial void RenderPassEncoderEnd(nint renderPassEncoder);
+    [JSImport("renderPassEncoderRelease", Module)]
+    public static partial void RenderPassEncoderRelease(nint renderPassEncoder);
+    [JSImport("renderPassEncoderSetBindGroup", Module)]
+    public static partial void RenderPassEncoderSetBindGroup(nint renderPassEncoder, int groupIndex, nint group, nint dynamicOffsetCount, nint dynamicOffsets);
+    [JSImport("renderPassEncoderSetIndexBuffer", Module)]
+    public static partial void RenderPassEncoderSetIndexBuffer(nint renderPassEncoder, nint buffer, int format, [JSMarshalAs<JSType.Number>] long offset, [JSMarshalAs<JSType.Number>] long size);
+    [JSImport("renderPassEncoderSetPipeline", Module)]
+    public static partial void RenderPassEncoderSetPipeline(nint renderPassEncoder, nint pipeline);
+    [JSImport("renderPassEncoderSetVertexBuffer", Module)]
+    public static partial void RenderPassEncoderSetVertexBuffer(nint renderPassEncoder, int slot, nint buffer, [JSMarshalAs<JSType.Number>] long offset, [JSMarshalAs<JSType.Number>] long size);
+    [JSImport("renderPassEncoderSetViewport", Module)]
+    public static partial void RenderPassEncoderSetViewport(nint renderPassEncoder, float x, float y, float width, float height, float minDepth, float maxDepth);
+    [JSImport("renderPipelineRelease", Module)]
+    public static partial void RenderPipelineRelease(nint renderPipeline);
+    [JSImport("samplerRelease", Module)]
+    public static partial void SamplerRelease(nint sampler);
+    [JSImport("shaderModuleRelease", Module)]
+    public static partial void ShaderModuleRelease(nint shaderModule);
+    [JSImport("surfaceConfigure", Module)]
+    public static partial void SurfaceConfigure(nint surface, nint config);
+    [JSImport("surfaceGetCurrentTexture", Module)]
+    public static partial void SurfaceGetCurrentTexture(nint surface, nint surfaceTexture);
+    [JSImport("textureCreateView", Module)]
+    public static partial nint TextureCreateView(nint texture, nint descriptor);
+    [JSImport("textureRelease", Module)]
+    public static partial void TextureRelease(nint texture);
+    [JSImport("textureViewRelease", Module)]
+    public static partial void TextureViewRelease(nint textureView);
+
+    [JSImport("bufferUnmap", Module)]
+    public static partial void BufferUnmap(nint buffer);
+
+    [JSImport("addRef", Module)]
+    public static partial void AddRef(nint handle);
+
+    [JSImport("release", Module)]
+    public static partial void Release(nint handle);
+
+    [JSImport("bufferWriteMapped", Module)]
+    public static partial void BufferWriteMapped(nint buffer, nint offset, nint data, nint size);
+
+    [JSImport("surfaceUnconfigure", Module)]
+    public static partial void SurfaceUnconfigure(nint surface);
+
+    // The adapter and device are opened by the page before .NET starts.
+    [JSImport("adapter", Module)]
+    public static partial nint Adapter();
+
+    [JSImport("device", Module)]
+    public static partial nint Device();
+
+    [JSImport("queue", Module)]
+    public static partial nint Queue();
+
+    /// <summary>Vendor, architecture, device and description, separated by newlines.</summary>
+    [JSImport("adapterInfo", Module)]
+    public static partial string AdapterInfo();
+
+    [JSImport("limit", Module)]
+    public static partial double Limit(string name);
+
+    [JSImport("hasFeature", Module)]
+    public static partial bool HasFeature(string name);
+
+    [JSImport("pushErrorScope", Module)]
+    public static partial void PushErrorScope(string filter);
+
+    [JSImport("popErrorScope", Module)]
+    public static partial void PopErrorScope();
+
+    /// <summary>Errors reported since the last call, or null.</summary>
+    [JSImport("takeErrors", Module)]
+    public static partial string? TakeErrors();
+
+    [JSImport("canvasSurface", Module)]
+    public static partial nint CanvasSurface();
+
+    [JSImport("preferredFormat", Module)]
+    public static partial string PreferredFormat();
+
+    [JSImport("canvasWidth", Module)]
+    public static partial int CanvasWidth();
+
+    [JSImport("canvasHeight", Module)]
+    public static partial int CanvasHeight();
+
+    [JSImport("userAgent", Module)]
+    public static partial string UserAgent();
+}

@@ -1,5 +1,5 @@
 import { dotnet } from './_framework/dotnet.js';
-import { createRenderer } from './webgl.js';
+import { createRenderer } from './webgpu.js';
 
 // Count real API calls independently of the renderer's stats. Track all handles
 // including the FBOs, so replacing a size-dependent target cannot hide a leak.
@@ -28,10 +28,9 @@ export async function run({quality, frames}) {
     const runtime = await dotnet.create();
     const { Mantis } = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName);
     const canvas = document.querySelector('canvas');
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias: quality === 'cinematic' });
     const storage = monitor(gl, ['Texture', 'Renderbuffer']);
     const fbos = monitor(gl, ['Framebuffer']);
-    const stats = createRenderer(canvas, runtime, { quality, profile: true });
+    const stats = await createRenderer(canvas, runtime, { quality, profile: true, capture: true });
     Mantis.Web.WebRenderer.EnableProfiling();
     const game = stats.instrument({ Draw: flags => Mantis.Probe.Program.Render(flags) });
     return frames.map(([width, height, flags, points]) => {
@@ -57,7 +56,6 @@ export async function run({quality, frames}) {
             gl.readPixels(x, height - 1 - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
             return [...rgba];
         });
-        if (gl.getError() !== gl.NO_ERROR || gl.isContextLost()) throw Error('WebGL draw failed');
         return { stages, samples: quality.samples, targets: targetCount, releases: storage.releases,
             passes: counts, draws: profile.drawCalls, triangles: profile.triangles, uploaded: profile.uploadedBytes,
             geometry: profile.geometryBytes, atlas: textures.atlasBytes, targetBytes: textures.targetBytes,
