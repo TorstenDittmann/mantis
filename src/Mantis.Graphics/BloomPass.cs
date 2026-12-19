@@ -22,7 +22,7 @@ public partial class GpuHost
             long bytes = 0;
             for (int i = 0; i < _bloomLevels; i++)
             {
-                var (w, h) = Bloom.LevelSize(Width, Height, i);
+                var (w, h) = Bloom.LevelSize(RenderWidth, RenderHeight, i);
                 bytes += 8L * w * h * (i < _bloomLevels - 1 ? 2 : 1);
             }
             return bytes;
@@ -37,7 +37,7 @@ public partial class GpuHost
             ReleaseBloom();
             return;
         }
-        int levels = Bloom.Levels(Width, Height);
+        int levels = Bloom.Levels(RenderWidth, RenderHeight);
         if (levels == _bloomLevels) return;
         ReleaseBloom();
         _bloomPipeline = _bloomPipeline != 0 ? _bloomPipeline : CreatePipeline("bloom", 3, post: true, format: FloatColor);
@@ -46,7 +46,7 @@ public partial class GpuHost
         {
             for (int i = 0; i < levels; i++)
             {
-                var (w, h) = Bloom.LevelSize(Width, Height, i);
+                var (w, h) = Bloom.LevelSize(RenderWidth, RenderHeight, i);
                 _bloomDown[i] = Target(w, h, FloatColor, SampledColor);
                 if (i < levels - 1) _bloomUp[i] = Target(w, h, FloatColor, SampledColor);
                 _bloomLevels = i + 1;

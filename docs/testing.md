@@ -18,19 +18,19 @@ The unit suite compares the locked-gate replay against an independent expected s
 Run the following from a Release build. The historical projects compile in temporary directories. Relay starts short-lived processes on loopback. The game-loop test isolates live saves from the MCP session.
 
 ```sh
-python3 tests/compatibility-smoke.py
-python3 tests/relay-smoke.py
-python3 tests/secure-relay-smoke.py
-python3 tests/game-loop-smoke.py
-python3 -B tests/iteration-budget.py
-python3 -B tests/reproducibility.py
+dotnet run tests/compatibility-smoke.cs
+dotnet run tests/relay-smoke.cs
+dotnet run tests/secure-relay-smoke.cs
+dotnet run tests/game-loop-smoke.cs
+dotnet run tests/iteration-budget.cs
+dotnet run tests/reproducibility.cs
 ```
 
 Read the [compatibility contracts](compatibility.md), [authority and prediction guide](network.md) and [Starfall replay instructions](../samples/Starfall). The [physics suite](physics.md) also runs against the .NET desktop runtimes in the unit test matrix.
 
 ### Private network deployment
 
-The optional [PrivateRelay deployment](../samples/PrivateRelay) requires Linux, a local Docker daemon, .NET 11 and the pinned .NET runtime image. Use `python3 -B tests/private-relay-smoke.py`. It creates a temporary internal bridge with no published ports. The final JSON line contains the admission, queue, disconnect and certificate rotation results. Single-player tests and ordinary builds have no Docker dependency.
+The optional [PrivateRelay deployment](../samples/PrivateRelay) requires Linux, a local Docker daemon, .NET 11 and the pinned .NET runtime image. Use `dotnet run tests/private-relay-smoke.cs`. It creates a temporary internal bridge with no published ports. The final JSON line contains the admission, queue, disconnect and certificate rotation results. Single-player tests and ordinary builds have no Docker dependency.
 
 ## Installed SDK
 
@@ -39,7 +39,7 @@ dotnet pack src/Mantis.Cli -c Release --no-build -o artifacts/packages
 dotnet run tests/sdk-smoke.cs -- artifacts/packages --desktop --web
 ```
 
-The test installs the tool from an isolated local feed, removes the feed, creates and edits a game in a fresh directory, and checks which engine the game restored. The export flags also check entry points and license files. Omit both flags for the headless workflow. To exercise an older package and interrupted build on Linux, follow the [upgrade procedure](upgrades.md) and run `python3 tests/sdk-upgrade.py artifacts/packages` from a Git clone that includes the previous revision.
+The test installs the tool from an isolated local feed, removes the feed, creates and edits a game in a fresh directory, and checks which engine the game restored. The export flags also check entry points and license files. Omit both flags for the headless workflow. To exercise an older package and interrupted build on Linux, follow the [upgrade procedure](upgrades.md) and run `dotnet run tests/sdk-upgrade.cs -- artifacts/packages` from a Git clone that includes the previous revision.
 
 ## Independent games
 
@@ -61,30 +61,28 @@ Linux, macOS and Windows CI build the solution and run the unit tests. The macOS
 Follow the [native smoke test setup](../tests/native-ci.md) for Mesa Lavapipe and Xvfb. Rebuild the complete solution before running visual tests so both the application and test are using the same revision.
 
 ```sh
-python3 tests/native-smoke.py
-python3 tests/sequence-smoke.py
+dotnet run tests/native-smoke.cs
+dotnet run tests/sequence-smoke.cs
 dotnet run tests/commands-smoke.cs -- --visual
-python3 tests/command-native-smoke.py
+dotnet run tests/command-native-smoke.cs
 ```
 
 The native check reads back both views, checks the key and gate regions and verifies a repeat capture and its receipt. It also plays the room using keyboard events in a private virtual display and measures the bytes uploaded during a wall breach.
 
-To check browser review, install Playwright in a Python environment. Provide a Chrome or Chromium executable via `CHROMIUM_PATH` or use `python3 -m playwright install chromium`. On a Linux system with several graphics adapters, explicitly choose Lavapipe as shown in [the graphics guide](../src/Mantis.Native/README.md). The browser tests start Chromium with software WebGPU (SwiftShader) and a Vulkan compositor through [web_page.py](../tests/web_page.py). Headless Chromium loses the WebGPU device on a configured canvas without that compositor. Software rendering presents slowly, so tests that need many frames or exact pixels open pages with `capture=1`: the page draws offscreen and `await window.mantisRenderer.png()` returns the last frame.
+To check browser review, provide a Chrome or Chromium executable via `CHROMIUM_PATH`, or let the first run download Playwright's Chromium. On a Linux system with several graphics adapters, explicitly choose Lavapipe as shown in [the graphics guide](../src/Mantis.Native/README.md). The browser tests start Chromium with software WebGPU (SwiftShader) and a Vulkan compositor through the [test support library](../tests/Support). Headless Chromium loses the WebGPU device on a configured canvas without that compositor. Software rendering presents slowly, so tests that need many frames or exact pixels open pages with `capture=1`: the page draws offscreen and `await window.mantisRenderer.png()` returns the last frame.
 
-Browser tests are moving from Python to single-file C# scripts that run with `dotnet run tests/<name>.cs`. They share the [test support library](../tests/Support), which uses the same Chromium flags. The scripts need only the .NET SDK: without `CHROMIUM_PATH`, the first run downloads Playwright's Chromium. [astrolabe-smoke.cs](../tests/astrolabe-smoke.cs) is the first one.
+Browser tests are single-file C# scripts that run with `dotnet run tests/<name>.cs`. They need only the .NET SDK.
 
 ```sh
-python3 -m pip install playwright Pillow
-python3 -m playwright install chromium
-python3 tests/web-smoke.py
-python3 tests/project-web-smoke.py
+dotnet run tests/web-smoke.cs
+dotnet run tests/project-web-smoke.cs
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Crossing --out artifacts/crossing
-python3 tests/crossing-smoke.py artifacts/crossing
+dotnet run tests/crossing-smoke.cs -- artifacts/crossing
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Outpost --out artifacts/outpost
-python3 tools/stage-web.py artifacts/outpost artifacts/outpost-site
-python3 tests/command-web-smoke.py artifacts/outpost-site
-python3 tests/playability-smoke.py  # Linux with Xvfb, xauth and xrdb
-python3 tests/profile-smoke.py
+dotnet run tools/stage-web.cs -- artifacts/outpost artifacts/outpost-site
+dotnet run tests/command-web-smoke.cs -- artifacts/outpost-site
+dotnet run tests/playability-smoke.cs  # Linux with Xvfb, xauth and xrdb
+dotnet run tests/profile-smoke.cs
 dotnet run tests/geometry-smoke.cs
 dotnet run tests/framegraph-smoke.cs
 dotnet run tests/environment-smoke.cs
@@ -108,8 +106,8 @@ dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project sample
 dotnet run tests/foundry-smoke.cs -- artifacts/foundry
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Glasshouse --out artifacts/glasshouse
 dotnet run tests/glasshouse-smoke.cs -- artifacts/glasshouse
-python3 tests/pelagic-smoke.py
-python3 tests/physics-web-smoke.py
+dotnet run tests/pelagic-smoke.cs
+dotnet run tests/physics-web-smoke.cs
 ```
 
 To compare fixed desktop frames, see [hardware references](hardware-references.md). The software job also captures the standalone player twice and checks every RGBA value.
@@ -180,6 +178,6 @@ The hardware targets remain provisional. For native 1080p, check p95 at 8.33 ms 
 
 ## Cinematic regression checks
 
-The Crossing has three independent checks. `tests/examples-smoke.cs` verifies the jump, landing, debris motion and final arrival in a headless trace. `tests/sequence-smoke.py` records through MCP and compares PNGs immediately before and after the flash. `tests/crossing-smoke.py` checks a pinned frame and autoplay, a canvas that fills the viewport, hidden controls, WebGPU errors and WebAssembly response types. It accepts either a static export directory or its public URL.
+The Crossing has three independent checks. `tests/examples-smoke.cs` verifies the jump, landing, debris motion and final arrival in a headless trace. `tests/sequence-smoke.cs` records through MCP and compares PNGs immediately before and after the flash. `tests/crossing-smoke.py` checks a pinned frame and autoplay, a canvas that fills the viewport, hidden controls, WebGPU errors and WebAssembly response types. It accepts either a static export directory or its public URL.
 
 For timing, run `mantis benchmark --project samples/Crossing --headless` separately from `mantis benchmark --project samples/Crossing --frames 120`. The first measures 51 replays after warmup and excludes asset preflight, graphics and serialization. The second submits actual graphics work and waits on the offscreen device. Report the driver, viewport and sampling settings alongside the result.

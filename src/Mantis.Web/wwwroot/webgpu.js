@@ -10,7 +10,7 @@ const qualities = ['auto', 'review', 'standard', 'cinematic'];
  * do not unless pipelineCache is true or { keep: n }.
  */
 export async function createRenderer(canvas, runtime, { cinematic = false, quality = 'auto', profile = false, capture = false,
-    pipelineCache = !capture } = {}) {
+    pipelineCache = !capture, resolution = '', playback = false } = {}) {
     if (!qualities.includes(quality))
         throw new Error('Invalid quality. Expected auto, review, standard or cinematic.');
     const device = await install(runtime, canvas, { pipelineCache });
@@ -26,6 +26,10 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
         quality: () => quality === 'auto' && cinematic && !software ? 'cinematic' : quality,
         // Capturing pages draw offscreen and read every frame back, as headless browsers cannot read a WebGPU canvas.
         capture: () => capture,
+        // Dynamic resolution as 'budget|scale', such as '16.7|0.5-1'. An empty half keeps the host's default.
+        // Film playback at automatic quality aims for 60 fps from 0.4 scale on hardware. A software renderer
+        // resizes the film's canvas instead, so its host keeps a fixed scale.
+        resolution: () => resolution || (!cinematic || !playback || quality !== 'auto' ? '' : software ? 'off|' : '16.7|0.4-1'),
         // Read a frame only when the page asks for it. Reading every frame floods a slow device with copies.
         frame: (texture, width, height) => {
             shown = { texture, width, height };

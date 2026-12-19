@@ -35,10 +35,10 @@ jobs:
           case "$GITHUB_EVENT_NAME" in
             push) tag="$GITHUB_REF_NAME" ;;
             workflow_dispatch) tag="$PROPOSED_TAG" ;;
-            pull_request) tag=$(python3 -B tools/release_tag.py) ;;
+            pull_request) tag=$(dotnet run tools/release_tag.cs) ;;
             *) exit 1 ;;
           esac
-          python3 -B tools/release_tag.py -- "$tag"
+          dotnet run tools/release_tag.cs -- "$tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   headless:

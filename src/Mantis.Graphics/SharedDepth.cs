@@ -63,7 +63,7 @@ public partial class GpuHost
         {
             var copier = Require(BeginGPUCopyPass(commands));
             CopyGPUTextureToTexture(copier, new GPUTextureLocation { Texture = _depth },
-                new GPUTextureLocation { Texture = _sceneDepth }, (uint)Width, (uint)Height, 1, false);
+                new GPUTextureLocation { Texture = _sceneDepth }, (uint)RenderWidth, (uint)RenderHeight, 1, false);
             EndGPUCopyPass(copier);
             return;
         }

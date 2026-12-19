@@ -35,9 +35,9 @@ public partial class GpuHost
     private static int Blocks(int pixels, int block) => (pixels + block - 1) / block;
 
     private long EffectBytes =>
-        (_meterBlocks != 0 ? 8L * Blocks(Width, AutoExposure.Block) * Blocks(Height, AutoExposure.Block) + 16 : 0)
-        + (_focusColor != 0 ? 8L * Width * Height : 0)
-        + (_blurColor != 0 ? 8L * Width * Height + 8L * Blocks(Width, MotionBlur.MaxPixels) * Blocks(Height, MotionBlur.MaxPixels) : 0);
+        (_meterBlocks != 0 ? 8L * Blocks(RenderWidth, AutoExposure.Block) * Blocks(RenderHeight, AutoExposure.Block) + 16 : 0)
+        + (_focusColor != 0 ? 8L * RenderWidth * RenderHeight : 0)
+        + (_blurColor != 0 ? 8L * RenderWidth * RenderHeight + 8L * Blocks(RenderWidth, MotionBlur.MaxPixels) * Blocks(RenderHeight, MotionBlur.MaxPixels) : 0);
 
     // The effects read exposed linear light, so like bloom they run only on an RGBA16F world.
     private void PrepareEffects(RenderPlan plan, Scene scene)
@@ -46,8 +46,8 @@ public partial class GpuHost
         bool auto = active && scene.AutoExposure.HasValue;
         bool focus = active && scene.DepthOfField.HasValue && _sceneDepth != 0;
         bool blur = active && scene.MotionBlur.HasValue && plan.Has(FrameStage.Motion);
-        if (_effectsSize != (Width, Height)) ReleaseEffects();
-        _effectsSize = (Width, Height);
+        if (_effectsSize != (RenderWidth, RenderHeight)) ReleaseEffects();
+        _effectsSize = (RenderWidth, RenderHeight);
         if (!auto && _meterBlocks != 0)
         {
             ReleaseTarget(_meterBlocks);
@@ -74,17 +74,17 @@ public partial class GpuHost
                 : CreatePipeline("effects", 3, post: true, format: FloatColor);
             if (auto && _meterBlocks == 0)
             {
-                _meterBlocks = Target(Blocks(Width, AutoExposure.Block), Blocks(Height, AutoExposure.Block), FloatColor, SampledColor);
+                _meterBlocks = Target(Blocks(RenderWidth, AutoExposure.Block), Blocks(RenderHeight, AutoExposure.Block), FloatColor, SampledColor);
                 _exposure[0] = Target(1, 1, FloatColor, SampledColor);
                 _exposure[1] = Target(1, 1, FloatColor, SampledColor);
                 // New targets hold no exposure yet.
                 _exposureHistory.Invalidate();
             }
-            if (focus && _focusColor == 0) _focusColor = Target(Width, Height, FloatColor, SampledColor);
+            if (focus && _focusColor == 0) _focusColor = Target(RenderWidth, RenderHeight, FloatColor, SampledColor);
             if (blur && _blurColor == 0)
             {
-                _blurTiles = Target(Blocks(Width, MotionBlur.MaxPixels), Blocks(Height, MotionBlur.MaxPixels), FloatColor, SampledColor);
-                _blurColor = Target(Width, Height, FloatColor, SampledColor);
+                _blurTiles = Target(Blocks(RenderWidth, MotionBlur.MaxPixels), Blocks(RenderHeight, MotionBlur.MaxPixels), FloatColor, SampledColor);
+                _blurColor = Target(RenderWidth, RenderHeight, FloatColor, SampledColor);
             }
         }
         catch (InvalidOperationException)
@@ -116,13 +116,13 @@ public partial class GpuHost
             var uniforms = new EffectUniforms
             {
                 Mode = new(FocusStep, 0, 0, 0),
-                Data0 = new(focus.FocusDistance, focus.FocusRange, focus.RadiusPixels(Height), 0),
+                Data0 = new(focus.FocusDistance, focus.FocusRange, focus.RadiusPixels(RenderHeight), 0),
                 Data1 = PostEffectData.DepthRow(scene.ViewProjection)
             };
             unsafe
             {
                 var taps = new Span<Vector4>(uniforms.Taps, DepthOfField.Taps);
-                DepthOfField.FillTaps(taps, focus.RadiusPixels(Height));
+                DepthOfField.FillTaps(taps, focus.RadiusPixels(RenderHeight));
             }
             EffectStep(commands, _focusColor, uniforms, world, _sceneDepth, world);
             world = _focusColor;
@@ -133,7 +133,7 @@ public partial class GpuHost
             var data = new Vector4(blur.Shutter, MotionBlur.MaxPixels, 0, 0);
             EffectStep(commands, _blurTiles, new EffectUniforms
             {
-                Mode = new(TileStep, Blocks(Height, MotionBlur.MaxPixels), 0, 0), Data0 = data
+                Mode = new(TileStep, Blocks(RenderHeight, MotionBlur.MaxPixels), 0, 0), Data0 = data
             }, world, _motion, world);
             EffectStep(commands, _blurColor, new EffectUniforms { Mode = new(GatherStep, 0, 0, 0), Data0 = data },
                 world, _motion, _blurTiles);
@@ -143,7 +143,7 @@ public partial class GpuHost
         if (scene.AutoExposure is { } auto && _meterBlocks != 0)
         {
             _exposureHistory.Begin(scene);
-            int blocksHigh = Blocks(Height, AutoExposure.Block);
+            int blocksHigh = Blocks(RenderHeight, AutoExposure.Block);
             EffectStep(commands, _meterBlocks, new EffectUniforms { Mode = new(MeterStep, blocksHigh, 0, 0) },
                 world, world, world);
             nint previous = _exposure[_exposureIndex];

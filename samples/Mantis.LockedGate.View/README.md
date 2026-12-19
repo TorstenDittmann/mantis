@@ -15,10 +15,10 @@ The eleven [Sculta sources](Art) and their [compiled meshes](Assets) are origina
 From the engine checkout, [install the optional modeler](../../docs/sculta.md#edit-a-sample-model), edit a source and run the following commands.
 
 ```sh
-python3 tools/sample_models.py --project Mantis.LockedGate.View --write
+dotnet run tools/sample_models.cs -- --project Mantis.LockedGate.View --write
 dotnet build -c Release
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll capture locked-gate --view 3d --tick 0 --out garden.png
-python3 tests/native-smoke.py
+dotnet run tests/native-smoke.cs
 ```
 
-The [native test](../../tests/native-smoke.py) checks pickup, the opening gate, repeated capture and keyboard play. It uses the [Linux software rendering setup](../../docs/testing.md#visual-checks-without-hardware-acceleration).
+The [native test](../../tests/native-smoke.cs) checks pickup, the opening gate, repeated capture and keyboard play. It uses the [Linux software rendering setup](../../docs/testing.md#visual-checks-without-hardware-acceleration).

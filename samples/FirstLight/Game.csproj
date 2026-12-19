@@ -8,6 +8,8 @@
   <Import Project="Mantis.local.props" Condition="'$(MantisRoot)' == '' and Exists('Mantis.local.props')" />
   <ItemGroup>
     <Compile Remove="Checks/**" />
+    <!-- Art holds the asset generator scripts, which run on their own with dotnet run. -->
+    <Compile Remove="Art/**" />
     <ProjectReference Include="$(MantisRoot)/src/Mantis.Game/Mantis.Game.csproj" />
     <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" />
   </ItemGroup>

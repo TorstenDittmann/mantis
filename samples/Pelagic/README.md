@@ -33,7 +33,7 @@ A headless run records the manta's center, yaw, roll, animation phase in seconds
 
 [Game.cs](Game.cs) derives the path and camera from the absolute simulation tick. The clips `glide` and `stroke` both last four seconds. [Reef.cs](Reef.cs) samples them at the same phase and blends joint rotations before skinning. Vary `Shot.Blend` between 0 and 1 to move from shallow to full strokes. The pose reuses its own vertex buffer and shares the rig's index buffer.
 
-The [rig](Assets/manta.glb) has 14 joints. Weighted fin roots, outer fins and tips carry a wave out from the shoulders. The cephalic lobes and five tail joints move independently. Edit [manta.py](manta.py) to change these surfaces, the markings or the keyframes. Run `python3 samples/Pelagic/manta.py` from the repository root to regenerate this GLB using the Python standard library.
+The [rig](Assets/manta.glb) has 14 joints. Weighted fin roots, outer fins and tips carry a wave out from the shoulders. The cephalic lobes and five tail joints move independently. Edit [Art/manta.cs](Art/manta.cs) to change these surfaces, the markings or the keyframes. Run `dotnet run --file samples/Pelagic/Art/manta.cs` from the repository root to regenerate this GLB.
 
 The [eyes, jaw and dorsal fin](Art/crest.sculta) form a second mesh. It follows the `Disc` bone after the clips blend. The origin is the disc center, with the mouth facing negative Y in Sculta and positive Z in Mantis.
 
@@ -41,4 +41,4 @@ The [eyes, jaw and dorsal fin](Art/crest.sculta) form a second mesh. It follows 
 
 [Garden.cs](Garden.cs) places [staghorn coral](Art/staghorn.sculta), [fluted vases](Art/vase.sculta) and [pearl clams](Art/clam.sculta) among textured plate corals. Each species shares one mesh with light baked into its vertices. [Limestone stacks](Art/outcrop.sculta) line the outer reef. [Patterns.cs](Patterns.cs) generates the surface atlas and bakes contact shadows into the seabed. [Current.cs](Current.cs) adds shoals of [bannerfish](Art/bannerfish.sculta), drifting plankton and shafts of light.
 
-The Sculta sources in [Art](Art) each produce a GLB of the same name in [Assets](Assets). The sample embeds all of the prepared models, so playing it requires neither Sculta nor Python.
+The Sculta sources in [Art](Art) each produce a GLB of the same name in [Assets](Assets). The sample embeds all of the prepared models, so playing it requires neither Sculta nor the generator.

@@ -50,15 +50,15 @@ public partial class GpuHost
         }
         // The prepass or the opaque pass provides the sampled camera depth.
         bool sceneDepth = plan.Produces(FrameResource.SceneDepth);
-        if (!sceneDepth || _sceneDepth != 0 && (_sceneWidth, _sceneHeight) != (Width, Height))
+        if (!sceneDepth || _sceneDepth != 0 && (_sceneWidth, _sceneHeight) != (RenderWidth, RenderHeight))
         {
             ReleaseTarget(_sceneDepth);
             _sceneDepth = 0;
         }
         if (sceneDepth && _sceneDepth == 0)
         {
-            _sceneDepth = Target(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler);
-            (_sceneWidth, _sceneHeight) = (Width, Height);
+            _sceneDepth = Target(RenderWidth, RenderHeight, Depth, GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler);
+            (_sceneWidth, _sceneHeight) = (RenderWidth, RenderHeight);
         }
     }
     private int _sceneWidth, _sceneHeight;

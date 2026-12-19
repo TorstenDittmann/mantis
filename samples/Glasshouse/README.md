@@ -32,7 +32,7 @@ The checked-in meshes run without Sculta. To rebuild them after an edit, run the
 
 ```sh
 bun install --cwd tools/sculta --frozen-lockfile --ignore-scripts
-python3 tools/sample_models.py --project Glasshouse --write
+dotnet run tools/sample_models.cs -- --project Glasshouse --write
 ```
 
 ## Trace the five passes

@@ -42,7 +42,7 @@ While a window is open, SIGINT and SIGTERM become `EventKind.Quit`, as with SDL.
 
 ## Tests
 
-`EventQueue.Push` injects events into the real event stream and `Gamepads.AttachVirtual` adds a software pad. `Window.Resize` waits until the window system applies a size. [playability-smoke](../../tests/playability-smoke.py) and [command-native-smoke](../../tests/command-native-smoke.py) use them under Xvfb. [native-smoke](../../tests/native-smoke.py) and [profile-smoke](../../tests/profile-smoke.py) type with `xdotool`.
+`EventQueue.Push` injects events into the real event stream and `Gamepads.AttachVirtual` adds a software pad. `Window.Resize` waits until the window system applies a size. [playability-smoke](../../tests/playability-smoke.cs) and [command-native-smoke](../../tests/command-native-smoke.cs) use them under Xvfb. [native-smoke](../../tests/native-smoke.cs) and [profile-smoke](../../tests/profile-smoke.cs) type with `xdotool`.
 
 ## Known limits
 

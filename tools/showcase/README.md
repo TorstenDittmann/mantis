@@ -4,11 +4,11 @@
 
 The arcade bundles Breakwater, Starfall and The Locked Gate as independent browser games. It uses the screenshots in `docs/` and the same web exports as the CLI.
 
-From the repository root, use Python 3 and the .NET 11 SDK.
+From the repository root, use the .NET 11 SDK.
 
 ```sh
 dotnet build src/Mantis.Cli -c Release
-python3 tools/showcase/build.py --out artifacts/showcase
+dotnet run tools/showcase/build.cs -- --out artifacts/showcase
 python3 -m http.server 8000 --bind 127.0.0.1 --directory artifacts/showcase
 ```
 
@@ -20,4 +20,4 @@ The generated directory is self-contained. Serve it over HTTP with the `.wasm` m
 
 ## Check the gallery
 
-Install the [browser test dependencies](../../docs/testing.md#visual-checks-without-hardware-acceleration), then run `python3 tests/arcade-smoke.py artifacts/showcase`. This plays all three replays through their winning tick, returns to the selected game in the gallery and checks interactive 2D and 3D playback. The test expects a full build with all three games.
+Install the [browser test dependencies](../../docs/testing.md#visual-checks-without-hardware-acceleration), then run `dotnet run tests/arcade-smoke.cs -- artifacts/showcase`. This plays all three replays through their winning tick, returns to the selected game in the gallery and checks interactive 2D and 3D playback. The test expects a full build with all three games.

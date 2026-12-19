@@ -27,6 +27,29 @@ public static class PngWriter
         return file.ToArray();
     }
 
+    /// <summary>Write an 8-bit palette PNG: one index per pixel into up to 256 RGB colors.</summary>
+    public static byte[] EncodeIndexed(int width, int height, ReadOnlySpan<byte> indices, IReadOnlyList<(byte R, byte G, byte B)> palette)
+    {
+        using var file = new MemoryStream();
+        file.Write([137, 80, 78, 71, 13, 10, 26, 10]);
+        var header = new byte[13];
+        BinaryPrimitives.WriteInt32BigEndian(header, width);
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
+        (header[8], header[9]) = (8, 3);
+        Chunk(file, "IHDR", header);
+        Chunk(file, "PLTE", palette.SelectMany(c => new[] { c.R, c.G, c.B }).ToArray());
+        using var data = new MemoryStream();
+        using (var zlib = new ZLibStream(data, CompressionLevel.Fastest, leaveOpen: true))
+            for (var y = 0; y < height; y++)
+            {
+                zlib.WriteByte(0);
+                zlib.Write(indices.Slice(y * width, width));
+            }
+        Chunk(file, "IDAT", data.ToArray());
+        Chunk(file, "IEND", []);
+        return file.ToArray();
+    }
+
     private static void Chunk(Stream file, string kind, byte[] data)
     {
         Span<byte> number = stackalloc byte[4];
