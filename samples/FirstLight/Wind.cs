@@ -1,9 +1,9 @@
-// Motion the original Metal vertex shader added on the GPU. The engine's surface functions
-// cannot move vertices, so the same formulas run on the CPU at presentation time and update
-// instance transforms or small dynamic meshes. Nothing here touches the simulation.
+// Motion the original Metal vertex shader added on the GPU. Grass and sorrel sway in the vertex
+// function in Art/wind.glsl. The falling leaves, pollen, rooks and spray still run on the CPU at
+// presentation time and update instance transforms or small dynamic meshes. Nothing here touches
+// the simulation.
 partial class Film
 {
-    readonly List<Cell> swaying = [];
     DynamicInstances? leafFall, motes, spray;
     Instance[] leafRest = [], moteRest = [], parcels = [];
     Mesh? flock, flockRest;
@@ -49,27 +49,7 @@ partial class Film
     void Animate(Vector3 from)
     {
         float t = time;
-        // Grass, rushes, sorrel and leaves bend from the root with the gusts. The original
-        // displacement grows with the blade's own height, which is a shear of the instance.
         bool forest = Forest;
-        if (forest) foreach (var group in swaying)
-        {
-            for (int i = 0; i < group.Rest.Length; i++)
-            {
-                var m = group.Rest[i].Model;
-                var o = m.Translation;
-                float size = V(m.M21, m.M22, m.M23).Length();
-                Vector3 d;
-                if (group.Kind == 3)
-                {
-                    float g = t * 1.45f + o.X * .8f + o.Z * .35f;
-                    d = V(.114f * Sin(g) + .048f * Cos(t * 3.1f + o.Z * 3), .042f * Sin(g * 2), .052f * Cos(g)) * size;
-                }
-                else d = V(.5f * .031f * Sin(t * 1.98f + o.Z), 0, 0);
-                m.M21 += d.X; m.M22 += d.Y; m.M23 += d.Z;
-                group.Live![i] = group.Rest[i] with { Model = m };
-            }
-        }
         // Copper beech leaves tumble down through the light.
         if (leafFall != null && forest)
             for (int i = 0; i < leafRest.Length; i++)

@@ -41,10 +41,14 @@
     "bark": "bark.glsl",
     "foliage": {
       "source": "foliage.glsl",
+      "vertex": "wind.glsl",
       "parameters": {
         "glow": [
           1,
           1
+        ],
+        "sway": [
+          0
         ]
       }
     },
@@ -87,8 +91,12 @@
     "hair": "hair.glsl",
     "bloom": {
       "source": "bloom.glsl",
+      "vertex": "wind.glsl",
       "parameters": {
         "pick": [
+          0
+        ],
+        "sway": [
           0
         ]
       }

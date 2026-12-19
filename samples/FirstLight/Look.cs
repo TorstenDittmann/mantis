@@ -48,7 +48,7 @@ partial class Film
         {
             1 => Make("ground"),
             2 => Make("bark"),
-            3 => Make("foliage"),
+            3 => Make("foliage", ("sway", 1)),
             4 => Make("rock", ("pick", 0)),
             18 => Make("rock", ("pick", 1)),
             6 => Make("water", ("pick", 0)),
@@ -60,7 +60,7 @@ partial class Film
             12 => Make("lining"),
             14 => Make("hair"),
             15 => Make("conifer"),
-            16 => Make("bloom", ("pick", 0)),
+            16 => Make("bloom", ("pick", 0), ("sway", 2)),
             17 => Make("bloom", ("pick", 1)),
             20 => Make("litter", ("pick", .4f)),
             22 => Make("litter", ("pick", .02f)),
@@ -314,8 +314,7 @@ partial class Film
             scene.Batches.Add(part with { Mesh = new(part.Mesh.Vertices, part.Mesh.Indices) { Shading = trail, Maps = part.Mesh.Maps, Uv1 = part.Mesh.Uv1 } });
         }
         scene.Batches.AddRange(fixedBatches);
-        swaying.Clear();
-        Cull(from, swaying);
+        Cull(from);
         Animate(from);
         if (time < 21 || time > 26.5f) scene.Batches.Add(motes!.Bind(moteMesh!, RenderPass.Transparent) with { SoftDistance = .2f });
         if (time > 27 && flock != null) scene.Batches.Add(new(flock, [one]) { Passes = RenderPass.Color });

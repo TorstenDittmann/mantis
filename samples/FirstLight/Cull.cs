@@ -11,15 +11,11 @@ partial class Film
         public required Instance[] Rest;
         public required Vector3 Center;
         public required float Radius;
-        // Undergrowth near the camera bends with the wind. Only these cells upload each frame.
-        public DynamicInstances? Live;
-        public bool Swaying;
     }
 
     const float CellSize = 8;
-    // Undergrowth sways within Lush; farther away the motion is too small to see. Casters beyond
-    // ShadowRange fall outside the shadow cascades.
-    const float Lush = 12, ShadowRange = 66;
+    // Casters beyond ShadowRange fall outside the shadow cascades.
+    const float ShadowRange = 66;
     readonly List<Cell> cells = [];
 
     // Grass, sorrel, flowers and litter. Their shadows are a few texels wide.
@@ -47,7 +43,7 @@ partial class Film
             {
                 var m = instance.Model;
                 float scale = Max(V(m.M11, m.M12, m.M13).Length(), Max(V(m.M21, m.M22, m.M23).Length(), V(m.M31, m.M32, m.M33).Length()));
-                // Sway shears the top of a blade by up to a fifth of its height.
+                // Art/wind.glsl shears the top of a blade by up to a fifth of its height on the GPU.
                 float r = reach * scale * (Sways(kind) ? 1.25f : 1);
                 var c = Vector3.Transform(middle, m);
                 lo = Vector3.Min(lo, c - new Vector3(r)); hi = Vector3.Max(hi, c + new Vector3(r));
@@ -73,8 +69,9 @@ partial class Film
         return true;
     }
 
-    // Choose this frame's forest batches. Returns the cells whose instances should sway.
-    void Cull(Vector3 from, List<Cell> swayingNow)
+    // Choose this frame's forest batches. Grass and sorrel sway in their vertex function, so every
+    // batch keeps its instances where they were placed and nothing is uploaded again.
+    void Cull(Vector3 from)
     {
         ViewPlanes(scene.ViewProjection);
         // Shadows reach into the view from casters just outside it, toward the sun.
@@ -85,15 +82,7 @@ partial class Film
             bool seen = InView(cell.Center, cell.Radius);
             if (Undergrowth(cell.Kind))
             {
-                cell.Swaying = seen && distance < Lush && Sways(cell.Kind) && Forest;
-                if (!seen) continue;
-                if (cell.Swaying)
-                {
-                    cell.Live ??= new(cell.Rest);
-                    swayingNow.Add(cell);
-                    scene.Batches.Add(cell.Live.Bind(cell.Mesh, RenderPass.Color));
-                }
-                else scene.Batches.Add(new(cell.Mesh, cell.Rest) { Passes = RenderPass.Color });
+                if (seen) scene.Batches.Add(new(cell.Mesh, cell.Rest) { Passes = RenderPass.Color });
                 continue;
             }
             if (seen) scene.Batches.Add(new(cell.Mesh, cell.Rest) { Passes = RenderPass.Color });
