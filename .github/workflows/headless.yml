@@ -1,10 +1,12 @@
 name: Headless
 
 on:
+  # Pull requests run once through pull_request; pushes only run for main,
+  # so a branch with an open PR no longer runs every job twice.
   push:
-    branches: ['**']
-    tags-ignore: ['v*']
+    branches: [main]
   pull_request:
+  workflow_dispatch:
   workflow_call:
     inputs:
       release-tag:
@@ -18,6 +20,13 @@ on:
 
 permissions:
   contents: read
+
+# A newer commit on the same PR cancels the older run. Runs on main and tagged
+# releases are never cancelled. The literal prefix keeps the
+# two workflows apart when release.yml calls both in one run.
+concurrency:
+  group: headless-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   linux:
