@@ -102,7 +102,7 @@ public partial class GpuHost
                     var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(in frame, 1));
                     PushGPUFragmentUniformData(commands, 0, bytes, (uint)bytes.Length);
                 }
-                bindings[0] = new() { Buffer = _buffers[mesh.Vertices].Handle };
+                bindings[0] = new() { Buffer = VertexBuffer(mesh) };
                 bindings[1] = new() { Buffer = _buffers[instances].Handle };
                 BindGPUVertexBuffers(pass, 0, bindings, 2);
                 BindGPUIndexBuffer(pass, new GPUBufferBinding { Buffer = _buffers[mesh.Indices].Handle },
