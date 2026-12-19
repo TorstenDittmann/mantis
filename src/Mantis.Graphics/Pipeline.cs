@@ -52,7 +52,9 @@ public partial class GpuHost
         try
         {
             _multisampleColor = Target(Width, Height, _worldFormat, GPUTextureUsageFlags.ColorTarget, samples);
-            _multisampleDepth = Target(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget, samples);
+            // Sampled when the camera depth is resolved from it.
+            _multisampleDepth = Target(Width, Height, Depth,
+                GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler, samples);
             _litPipeline = CreatePipeline("lit", LitSamplers, samples: samples);
             LitSamples = samples == GPUSampleCount.SampleCount4 ? 4 : 2;
             return true;
@@ -157,7 +159,7 @@ public partial class GpuHost
         GPUVertexElementFormat format = GPUVertexElementFormat.Float4) =>
         new() { Location = location, BufferSlot = slot, Offset = offset, Format = format };
 
-    private nint Shader(string name, GPUShaderStage stage, uint samplers = 0)
+    private nint Shader(string name, GPUShaderStage stage, uint samplers = 0, uint multisampled = 0)
     {
         string resource = $"Mantis.Graphics.Shaders.{name}.wgsl";
         using var stream = typeof(GpuHost).Assembly.GetManifestResourceStream(resource)
@@ -167,13 +169,14 @@ public partial class GpuHost
         uint uniforms = name switch
         {
             "fog.vert" => 0,
+            "depth.vert" or "depth.frag" => 0,
             "fog.frag" => 2,
             "ssao.frag" => 1,
             "effects.frag" => 1,
             "lit.frag" or "mapped.frag" => 1,
             _ => stage == GPUShaderStage.Vertex ? 1u : 0
         };
-        return Shader(code, stage, samplers, uniforms);
+        return Shader(code, stage, samplers, uniforms, multisampled);
     }
 
     // A prepared surface reads the local lights and its own parameter block.
@@ -187,14 +190,15 @@ public partial class GpuHost
         }
     }
 
-    private nint Shader(byte[] code, GPUShaderStage stage, uint samplers, uint uniformBuffers)
+    private nint Shader(byte[] code, GPUShaderStage stage, uint samplers, uint uniformBuffers, uint multisampled = 0)
     {
         var info = new GPUShaderCreateInfo
         {
             Stage = stage,
             Format = GPUShaderFormat.WGSL,
             NumUniformBuffers = uniformBuffers,
-            NumSamplers = samplers
+            NumSamplers = samplers,
+            MultisampledSlots = multisampled
         };
         return Require(CreateGPUShader(_device, info, code, "main"));
     }

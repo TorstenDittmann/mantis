@@ -144,6 +144,7 @@ public partial class GpuHost
         _mappedPipeline = _mappedAlphaPipeline = 0;
         ReleaseSurfaces();
         ReleaseAtmosphere();
+        ReleasePrepass();
         ReleaseMultisample();
     }
 

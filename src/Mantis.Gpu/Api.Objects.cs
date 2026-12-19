@@ -81,7 +81,7 @@ public static unsafe partial class Api
     {
         public nint Module;
         public GPUShaderStage Stage;
-        public uint Samplers, Uniforms;
+        public uint Samplers, Uniforms, Multisampled;
         public string Entry = "main";
     }
 
