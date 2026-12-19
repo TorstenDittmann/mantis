@@ -18,11 +18,41 @@ internal sealed partial class WebRenderer : IDisposable
     public GpuHost Host => _host ??= Open();
 
     // A capturing page, such as a test, draws offscreen and reads each frame back instead of presenting.
-    private static GpuHost Open() => new(Math.Max(CanvasWidth(), 1), Math.Max(CanvasHeight(), 1), Quality(),
-        Capture() ? null : new CanvasWindow())
+    private static GpuHost Open()
     {
-        ProfileFrames = _profiling
-    };
+        var host = new GpuHost(Math.Max(CanvasWidth(), 1), Math.Max(CanvasHeight(), 1), Quality(),
+            Capture() ? null : new CanvasWindow())
+        {
+            ProfileFrames = _profiling
+        };
+        try
+        {
+            // The page's budget and scale parameters replace the host's defaults, as the desktop's environment does.
+            var parts = (PageResolution() ?? "").Split('|');
+            string? budget = parts.Length > 0 ? parts[0] : null, scale = parts.Length > 1 ? parts[1] : null;
+            if (!string.IsNullOrEmpty(budget) || !string.IsNullOrEmpty(scale))
+                host.Resolution = ResolutionSettings.Parse(budget, scale, host.Resolution);
+        }
+        catch
+        {
+            host.Dispose();
+            throw;
+        }
+        return host;
+    }
+
+    /// <summary>
+    /// The dynamic resolution of the canvas: its frame budget and scale limits. Tests and pages may change it
+    /// between frames. See docs/dynamic-resolution.md.
+    /// </summary>
+    public ResolutionSettings Resolution
+    {
+        get => Host.Resolution;
+        set => Host.Resolution = value;
+    }
+
+    [JSImport("resolution", "renderer")]
+    private static partial string? PageResolution();
 
     /// <summary>History resets of temporal anti-aliasing since the renderer started, and the latest reason.</summary>
     public int TemporalResets => _host?.TemporalResets ?? 0;

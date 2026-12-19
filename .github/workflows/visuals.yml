@@ -93,6 +93,8 @@ jobs:
         run: dotnet run tests/reflections-smoke.cs
       - name: Compare automatic exposure, grading, a focus pull and motion blur with a reference on Vulkan and WebGL
         run: dotnet run tests/effects-smoke.cs -- --timings
+      - name: Check fixed render scales, a sharp HUD and two crossings of an expensive view with dynamic resolution on Vulkan and WebGPU
+        run: dotnet run tests/resolution-smoke.cs
       - name: Time each effect's first frame with a cold and a warm pipeline cache, and invalidate it by shader edits and driver changes, on Vulkan and WebGPU
         run: dotnet run tests/pipeline-cache-smoke.cs
       - name: Compare point and spot shadow coverage and local lighting across Vulkan and WebGL

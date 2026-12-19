@@ -1,0 +1,69 @@
+# Dynamic resolution
+
+[Render graph](render-graph.md) · [Render profiling](render-profiling.md) · [TAA guide](temporal-antialiasing.md) · [Testing](testing.md)
+
+Dynamic resolution keeps a window near its frame budget by drawing the world into smaller targets when frames run long. The finished world is stretched over the output with bilinear filtering. Menus and the HUD draw afterwards at the output's size, so text and bars stay sharp. The output, captures and the window keep their size.
+
+## Defaults
+
+| Host | Default |
+| --- | --- |
+| Desktop window, auto preset, hardware device | Adapts: 16.7 ms budget (60 fps), scale 0.5 to 1 |
+| Desktop window, review, standard or cinematic preset | Full scale |
+| Browser canvas, auto preset, hardware device | Adapts like the desktop window |
+| Software devices such as lavapipe, llvmpipe and SwiftShader | Full scale, since their timings say little about a player's device |
+| Browser film playback, auto quality on hardware | Adapts: 16.7 ms budget, scale 0.4 to 1. The canvas keeps its size. |
+| Captures, sequences, benchmarks and other offscreen hosts | Full scale, never adapts |
+
+A software browser renderer playing a film still steps the canvas size with the display's cadence instead, as before.
+
+## Settings
+
+The scale applies to each axis: 0.5 draws a quarter of the pixels. Scales are multiples of 0.05, so small cost changes do not rebuild the targets.
+
+On the desktop, set environment variables before `mantis play`:
+
+```sh
+MANTIS_FRAME_BUDGET=8.3 mantis play --project samples/Glasshouse     # aim for 120 fps
+MANTIS_RENDER_SCALE=0.6-1 mantis play --project samples/Glasshouse   # never below 0.6
+MANTIS_FRAME_BUDGET=off mantis play --project samples/Glasshouse     # full scale
+MANTIS_RENDER_SCALE=0.75 mantis capture --project samples/Glasshouse --tick 480 --out shot.png
+```
+
+`MANTIS_FRAME_BUDGET` takes milliseconds or `off`. `MANTIS_RENDER_SCALE` takes a range or one value. One value fixes the scale. Offscreen hosts only read the scale: a fixed `MANTIS_RENDER_SCALE` renders a capture at that scale, which is useful to preview the cost and look of a scale. A budget set this way also turns adaptation on in a window with an explicit preset or a software device.
+
+In a browser export, add the same values to the link: `?budget=8.3&scale=0.6-1`, `?budget=off` or `?scale=0.75`.
+
+In C#, set `GpuHost.Resolution` (also on `NativeHost`) or `WebRenderer.Resolution`. Setting it restarts the controller at the maximum scale on the next frame.
+
+```csharp
+host.Resolution = new ResolutionSettings(FrameBudgetMs: 1000.0 / 60, MinScale: .5f, MaxScale: 1);
+host.Resolution = ResolutionSettings.Off;               // full scale
+host.Resolution = new ResolutionSettings(null, .75f, .75f); // fixed at 0.75
+```
+
+## How it adapts
+
+`DynamicResolution` in `Mantis.Rendering` reads the time between presented frames of lit scenes. Menus and 2D views do not move the scale.
+
+1. After a change it skips 10 frames while targets are rebuilt and temporal history restarts. Then it takes the median of 30 frames.
+2. A median more than 5 % over the budget lowers the scale. Pixel cost grows with the square of the scale, so the new scale is the old one times the square root of budget over median, rounded down to a step.
+3. A median within the budget steps the scale up as a probe. Display sync rounds frame times to the refresh and hides the headroom, so the controller has to try. Each probe that holds doubles the next step, up to 0.2. A median under 75 % of the budget shows the headroom directly and jumps to the estimated scale.
+4. A probe that misses returns to the scale before it and waits twice as long before the next one, up to 16 measurements. A view that is just over budget then holds one scale instead of pulsing. When frames at that scale get 20 % cheaper than before the miss, the view has changed and the wait ends.
+5. Ten consecutive frames end a measurement early when they are over budget after a probe, at least 1.5 times the budget, or under 75 % of it. A sudden expensive view, a missed probe or a return to a cheap view then costs a third of a measurement.
+6. Pauses over 250 ms, such as a hidden window or a load, and resizes restart the measurement.
+
+Native offscreen hosts with adapting settings measure each frame until the device finishes, since they wait for it anyway. A browser page cannot block. An offscreen page that wants adaptation times its frames until `onSubmittedWorkDone` and passes the duration to `GpuHost.RecordFrameTime`.
+
+On a window with the auto preset, [adaptive multisampling](render-profiling.md) also watches the frames. It now waits until the scale reaches its minimum before it drops samples, because a lower scale recovers when the view gets cheaper and a sample drop lasts the session.
+
+## What changes in the image
+
+The world's targets, including temporal history, bloom, effects, reflections and the camera depth, follow the render size. A scale change restarts temporal anti-aliasing with reason `resize`, so the first frames after a change show the unblended jittered image. Screen-space effects measured in pixels, such as the SSAO radius, cover the same share of the screen. Bilinear stretching softens edges. There is no sharpening pass yet.
+
+Receipts and profiles report the scale while the world is scaled or the host adapts. Full-scale hosts keep the original `quality` shape. `quality.renderScale`, `quality.renderWidth` and `quality.renderHeight` appear in `window.mantisProfile` and the desktop profile. `width` and `height` stay the output size. A desktop receipt adds `quality.renderScale`, and in an adapting window `quality.resolution` with the budget, limits, lowest scale, drops, raises and missed probes. `GpuHost.TargetBytes` includes the output copy while the world is scaled.
+
+## Tests
+
+- `DynamicResolutionTests` drives the controller through a modeled crossing with and without display sync, missed probes, pauses, fixed settings and the setting syntax.
+- `dotnet run tests/resolution-smoke.cs` renders fixed scales on Vulkan and in the browser's WebGPU and checks the output size, exact HUD pixels and the difference from full scale. It then crosses an expensive view twice on both hosts with real frame costs, a budget halfway between the cheap and expensive views, and records the scale, response, frames within budget, scale changes, frame-to-frame change and recovery. Pass `--out DIR` to keep the frames.

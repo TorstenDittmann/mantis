@@ -64,14 +64,14 @@ public partial class GpuHost
     {
         if (KeepPixels) Pixels = rgba;
         if (path is null) return;
-        Png.Save(path, Width, Height, rgba);
+        Png.Save(path, RenderWidth, RenderHeight, rgba);
     }
 
     // Motion captures replace the color with the encoded vectors of the same frame.
     private void SaveMotion(string? path)
     {
-        var rgba = new byte[checked(Width * Height * 4)];
-        if (MotionVectors is { } vectors) RenderDebug.EncodeMotion(vectors, Width, Height, rgba);
+        var rgba = new byte[checked(RenderWidth * RenderHeight * 4)];
+        if (MotionVectors is { } vectors) RenderDebug.EncodeMotion(vectors, RenderWidth, RenderHeight, rgba);
         SaveRgba(path, rgba);
     }
 
