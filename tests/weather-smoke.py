@@ -1,4 +1,4 @@
-"""Check rain, snow, wet surfaces, puddles and lightning on SDL and WebGL in a stone yard with a roof:
+"""Check rain, snow, wet surfaces, puddles and lightning on SDL and the web in a stone yard with a roof:
 open ground darkens and gains gloss while sheltered ground stays dry, wind drives rain under the roof's
 edge, puddles mirror the sky and ripple, snow lies on upward faces, falling rain and snow move with
 time and stop under cover, and a seeded storm repeats the same frame at the same tick."""
@@ -112,7 +112,7 @@ def luminance(a):
 
 
 def check(native_dir, results, out, native):
-    name = 'sdl' if native else 'webgl'
+    name = 'sdl' if native else 'web'
     images = []
     for n, result in enumerate(results):
         file = native_dir / f'{n}.png' if native else io.BytesIO(base64.b64decode(result.pop('png')))
@@ -221,11 +221,11 @@ def parity(sdl, web):
     for n, (a, b) in enumerate(zip(sdl, web)):
         diff = np.asarray(ImageChops.difference(a, b)).max(axis=-1)
         over = int((diff > 6).sum())
-        # Depth formats differ (D32F and D24), and thin streaks round to different pixels.
+        # The rasterizers differ (lavapipe and SwiftShader): thin streaks round to different pixels.
         limit = WIDTH * HEIGHT // (25 if FRAMES[n][0] in (RAIN, SNOWFALL, TIMELINE, RIPPLES) else 100)
-        assert over <= limit, ('SDL vs WebGL', n, FRAMES[n], over, diff.max())
+        assert over <= limit, ('SDL vs web', n, FRAMES[n], over, diff.max())
         worst = max(worst, over)
-    print(f'SDL and WebGL agree: at most {worst} pixels per frame differ by more than 6/255')
+    print(f'SDL and web agree: at most {worst} pixels per frame differ by more than 6/255')
 
 
 def run(root, out, repeats):
@@ -245,7 +245,7 @@ if __name__ == '__main__':
     if not __debug__:
         raise SystemExit('Run without Python optimization to enable assertions.')
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--out', type=Path, help='Keep SDL and WebGL captures in a new directory.')
+    parser.add_argument('--out', type=Path, help='Keep SDL and web captures in a new directory.')
     parser.add_argument('--repeats', type=int, default=3, help='Timed draws per frame.')
     options = parser.parse_args()
     if options.out:

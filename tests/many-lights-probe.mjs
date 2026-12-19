@@ -8,9 +8,12 @@ export async function run({ width, height, frames }) {
     canvas.width = width;
     canvas.height = height;
     const renderer = await createRenderer(canvas, runtime, { quality: 'review', profile: true, capture: true });
+    Mantis.Web.WebRenderer.EnableProfiling();
     return renderer.each(frames, async mode => {
         Mantis.Probe.Program.Render(width, height, mode);
         const png = await renderer.png();
-        return { faces: renderer.localShadowFaces, png };
+        const profile = window.mantisProfile;
+        return { lights: profile.localLights.visible, assignments: profile.localLights.assignments,
+            faces: profile.localShadowFaces, png };
     });
 }

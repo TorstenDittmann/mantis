@@ -8,24 +8,17 @@ export async function run({ frames }) {
     canvas.width = 192;
     canvas.height = 96;
 
-    // Check actual writes alongside profiling. No instance may be sent a second
+    // Check actual GPU copies alongside profiling. No instance may be sent a second
     // time for a different material slot, or for the second lighting pass.
-    const writes = new Map(), live = new Set();
-    for (const method of ['bufferData', 'bufferSubData']) {
-        const send = gl[method].bind(gl);
-        gl[method] = (...args) => {
-            const buffer = gl.getParameter(args[0] === gl.ARRAY_BUFFER
-                ? gl.ARRAY_BUFFER_BINDING : gl.ELEMENT_ARRAY_BUFFER_BINDING);
-            if (writes.has(buffer)) throw Error('Buffer uploaded twice in one frame');
-            writes.set(buffer, args[4]); // byte count in the Uint8Array overload
-            live.add(buffer);
-            send(...args);
-        };
-    }
-    const remove = gl.deleteBuffer.bind(gl);
-    gl.deleteBuffer = buffer => {
-        remove(buffer);
-        if (!live.delete(buffer) || gl.isBuffer(buffer)) throw Error('Unexpected buffer retirement');
+    const geometry = GPUBufferUsage.VERTEX | GPUBufferUsage.INDEX;
+    const writes = new Map();
+    const copy = GPUCommandEncoder.prototype.copyBufferToBuffer;
+    GPUCommandEncoder.prototype.copyBufferToBuffer = function (source, sourceOffset, destination, destinationOffset, size) {
+        if (destination.usage & geometry) {
+            if (writes.has(destination)) throw Error('Buffer uploaded twice in one frame');
+            writes.set(destination, size);
+        }
+        return copy.call(this, source, sourceOffset, destination, destinationOffset, size);
     };
 
     const renderer = await createRenderer(canvas, runtime, { quality: 'review', profile: true, capture: true });
@@ -36,7 +29,9 @@ export async function run({ frames }) {
         game.Draw(mode);
         const p = window.mantisProfile;
         const png = await renderer.png();
-        return { buffers: renderer.geometryBuffers, bytes: p.geometryBytes, upload: p.uploadedBytes,
-            draws: p.drawCalls, triangles: p.triangles, png, live: live.size, writes: [...writes.values()] };
+        // Live vertex and index buffers: the host's geometry buffers, independently of its counters.
+        const buffers = renderer.live().buffers.filter(b => b.usage & geometry).length;
+        return { buffers, bytes: p.geometryBytes, upload: p.uploadedBytes,
+            draws: p.drawCalls, triangles: p.triangles, png, writes: [...writes.values()] };
     });
 }

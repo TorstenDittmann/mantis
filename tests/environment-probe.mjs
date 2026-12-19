@@ -8,34 +8,17 @@ export async function run({ width, height, shots }) {
     canvas.width = width;
     canvas.height = height;
 
-    // Independent of the host's byte counters. Rotating a light cannot replace
-    // its texture, disabling it must retire the handle, and reactivation uploads once.
-    const maps = new Set();
-    let uploads = 0, releases = 0;
-    const send = gl.texImage2D.bind(gl), remove = gl.deleteTexture.bind(gl);
-    gl.texImage2D = (...args) => {
-        send(...args);
-        if (args[2] === gl.RGBA16F && args[3] === 6 * 26 && args[4] === 8 * 26) {
-            maps.add(gl.getParameter(gl.TEXTURE_BINDING_2D));
-            uploads++;
-        }
-    };
-    gl.deleteTexture = handle => {
-        remove(handle);
-        if (maps.delete(handle)) {
-            if (gl.isTexture(handle)) throw Error('Environment texture still live');
-            releases++;
-        }
-    };
-
     const renderer = await createRenderer(canvas, runtime, { quality: 'review', profile: true, capture: true });
     Mantis.Web.WebRenderer.EnableProfiling();
     const game = renderer.instrument({ Draw: (rotation, intensity) => Mantis.Probe.Program.Render(rotation, intensity) });
-    return shots.map(([rotation, intensity]) => {
+    return renderer.each(shots, async ([rotation, intensity]) => {
         game.Draw(rotation, intensity);
         const p = window.mantisProfile;
         const png = await renderer.png();
-        return { bytes: p.textures.environmentBytes, upload: p.uploadedBytes, hdr: p.hdrStatus,
-            maps: maps.size, uploads, releases, png };
+        // Independent of the host's byte counters: the environment map is one live half-float texture
+        // while a light is set, and none once it is removed.
+        const maps = renderer.live().textures
+            .filter(t => t.format === 'rgba16float' && t.width === 6 * 26 && t.height === 8 * 26).length;
+        return { bytes: p.textures.environmentBytes, upload: p.uploadedBytes, hdr: p.hdrStatus, maps, png };
     });
 }

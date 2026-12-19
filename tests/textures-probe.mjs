@@ -9,30 +9,37 @@ export async function run({ folder, files, frames }) {
     canvas.width = 320;
     canvas.height = 200;
 
-    // Count compressed and RGBA8 level uploads independently of the host's counters.
-    const uploads = { compressed: 0, rgba8: 0, generated: 0 };
-    const compressed = gl.compressedTexImage2D.bind(gl), plain = gl.texImage2D.bind(gl), generate = gl.generateMipmap.bind(gl);
-    gl.compressedTexImage2D = (...args) => { compressed(...args); uploads.compressed++; };
-    gl.texImage2D = (...args) => {
-        plain(...args);
-        if (args[2] === gl.SRGB8_ALPHA8 || args[2] === gl.RGBA8) uploads.rgba8++;
-    };
-    gl.generateMipmap = target => { generate(target); uploads.generated++; };
-
     for (const name of files) {
         const response = await fetch(`${folder}/${name}`);
         if (!response.ok) throw Error(`Missing ${name}`);
         Mantis.Probe.Program.Add(name, new Uint8Array(await response.arrayBuffer()));
     }
+    // Large textures whose mips the GPU generates: it renders into a view of each lower level.
+    const generated = new Set();
+    const createView = GPUTexture.prototype.createView;
+    GPUTexture.prototype.createView = function (descriptor) {
+        if (this.width >= 2048 && descriptor?.baseMipLevel > 0) generated.add(this);
+        return createView.call(this, descriptor);
+    };
     const renderer = await createRenderer(canvas, runtime, { quality: 'review', profile: true, capture: true });
     Mantis.Web.WebRenderer.EnableProfiling();
+    // The compression features the renderer's device may enable, independently of the host's choice.
+    const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+    const features = ['texture-compression-bc', 'texture-compression-astc', 'texture-compression-etc2']
+        .filter(feature => adapter.features.has(feature));
     const game = renderer.instrument({ Draw: frame => Mantis.Probe.Program.Render(frame) });
-    const results = frames.map(frame => {
+    const results = await renderer.each(frames, async frame => {
         game.Draw(frame);
         const p = window.mantisProfile;
         const png = await renderer.png();
-        return { bytes: p.textures.materialBytes, png, uploads: { ...uploads } };
+        // Material images as the GPU holds them.
+        const textures = renderer.live().textures.filter(t => t.width >= 2048);
+        return {
+            bytes: p.textures.materialBytes, upload: p.uploadedBytes, encoding: Mantis.Probe.Program.Encoding() || null, png,
+            formats: [...new Set(textures.map(t => t.format))].sort(),
+            generated: generated.size,
+        };
     });
     Mantis.Probe.Program.Forget();
-    return { results, formats: renderer.textureFormats, maxAnisotropy: renderer.maxAnisotropy };
+    return { results, adapter: renderer.adapter, features };
 }
