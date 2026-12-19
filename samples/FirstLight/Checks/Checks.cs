@@ -98,7 +98,7 @@ class Checks
         if (args.Contains("contacts")) { Environment.ExitCode = new Film().CheckPlates(args.Contains("fast") ? 15 : 1); return; }
         if (args.Contains("verify")) { Verify(); return; }
         if (args.Contains("budget")) { Budget(); return; }
-        Console.Error.WriteLine("Usage: dotnet run --project Checks -c Release -- water|motion|contacts [fast]|verify");
+        Console.Error.WriteLine("Usage: dotnet run --project Checks -c Release -- water|motion|contacts [fast]|verify|budget");
         Environment.ExitCode = 2;
     }
 }
