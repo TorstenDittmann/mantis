@@ -2,7 +2,7 @@
 
 [Verdigris sample](../samples/Verdigris) · [Metallic-roughness materials](materials.md) · [Screen functions](screen-shaders.md) · [Prepare assets](preparation.md) · [Agent workflow](agents.md)
 
-A surface shader is a short GLSL function in your project. It receives the starting material values for each pixel and returns modified ones. Mantis lights the result with the same BRDF, shadows, local lights and environment as every other PBR draw. You do not edit engine shader source.
+A surface shader is a short GLSL function in your project. It receives the starting material values for each pixel and returns modified ones. An optional [vertex function](#move-vertices) next to it moves the mesh's vertices on the GPU. Mantis lights the result with the same BRDF, shadows, local lights and environment as every other PBR draw. You do not edit engine shader source.
 
 [Verdigris](../samples/Verdigris) draws a polished urn and a weathered urn from one function and one vertex array. A row of small urns is a single batch. Each instance color sets its own patina coverage.
 
@@ -117,6 +117,48 @@ var monitor = new Mesh(screenVertices, screenIndices)
 - `Instance.Color` reaches the function as `i.instance` and tints neither the base color nor the cutout, also in shadows.
 - Each shader keeps a separate program for meshes with maps. `mantis prepare` compiles both forms. A surface prepared by an older SDK still draws without maps. A scene that gives it maps is rejected until you run `mantis prepare` again.
 
+## Move vertices
+
+A surface can name a vertex function next to its source. It runs on the GPU for every vertex of every instance and moves the vertex in world space before the engine projects it. Use it for wind, sway, bobbing and other motion that would otherwise rewrite instance transforms or vertex arrays every frame. Save `Art/sway.glsl`:
+
+```glsl
+void vertex(inout Vertex v, VertexInput i) {
+    float h = i.local.y;
+    float phase = i.time * wind.y + dot(i.origin.xz, vec2(.7, .3));
+    v.position.xz += wind.x * i.instance.x * h * h * vec2(sin(phase), .5 * cos(phase));
+}
+```
+
+Add it to the surface in `Art/prepare.json`. The vertex function reads the same parameters as the surface function.
+
+```json
+"grass": { "source": "grass.glsl", "vertex": "sway.glsl", "parameters": { "wind": [0.35, 2.4] } }
+```
+
+| `Vertex v` field | Starts with | After the function |
+| --- | --- | --- |
+| `vec3 position` | World position: the instance transform applied to the vertex | Projected by the camera, the sun cascades and the light faces |
+| `vec3 normal` | World normal: the inverse transpose of the instance basis applied to the vertex normal | Normalized. Zero keeps the starting normal. |
+
+| `VertexInput i` field | Meaning |
+| --- | --- |
+| `local`, `localNormal` | Vertex position and normal in model space |
+| `origin` | The instance's translation, `transform[3].xyz` |
+| `transform` | The instance's `mat4` model transform. `length(i.transform[1].xyz)` is its scale along local Y. |
+| `uv`, `color` | Vertex texture coordinates and color |
+| `instance` | `Instance.Color` of this draw, as in the surface function |
+| `time` | `Lighting.EyeTime.W`, the same seconds the surface function reads |
+
+The engine compiles the function into every program that draws the mesh: the color and transparent passes, sun cascades, local light shadows, the camera depth prepass that ambient occlusion, contact shadows, fog and soft particles read, and the motion vector pass. Shadows, occlusion and temporal anti-aliasing therefore follow the moved geometry. The motion pass runs the function twice, with this frame's transform, instance color and seconds and with the previous frame's, so a vertex that moves only because time advanced still gets a motion vector. Parameters are this frame's in both calls.
+
+`hash21` and `noise2` are available. The function cannot read textures, the camera or other vertices. Keep it a pure function of its inputs and the parameters, so every pass computes the same position. A mesh with `SurfaceMaps` keeps its cutouts: shadows of a moved mesh with maps use the moved positions and the base map's alpha.
+
+Each vertex function is compiled offline with the surface. `prepare` writes six WGSL vertex programs into the same prepared file and recompiles the surface when either source changes. A compile error names the vertex file and line. Surfaces without a vertex function prepare exactly as before, and their prepared files keep their names. Parameter names `model` and `previousModel` are reserved when a vertex function is present, because the vertex templates define them as macros. Do not declare globals in the vertex file with names the engine vertex templates use, such as `world` or `camera`. The compiler reports such a collision at the line.
+
+### Culling and picking
+
+The CPU never runs the vertex function. Picking, `mantis check`, the geometry audit and any culling the game does see the undeformed mesh. If the game culls instances or cells by bounds, pad the bounds by the largest displacement the function can produce, as [First Light](../samples/FirstLight) pads swaying cells.
+
 ## Override per instance
 
 Every instance in a batch can pass four numbers through `Instance.Color`. In Verdigris the function multiplies `patina.x` by `i.instance.x`, so one draw shows five coverages.
@@ -131,10 +173,10 @@ Use `DynamicInstances` to animate those values without creating new arrays.
 
 ## Limits
 
-- Surface shaders apply to lit `Surface.Standard` geometry in the color and transparent passes. Use `RenderPass.Transparent` for blended alpha. Shadows use the shared depth program, so a surface function cannot cut holes in shadows. Use [surface maps](surface-maps.md) alpha cutouts for that.
+- Surface shaders apply to lit `Surface.Standard` geometry in the color and transparent passes. Use `RenderPass.Transparent` for blended alpha. Shadows use the shared depth program, or the vertex function's depth program, so a surface function cannot cut holes in shadows. Use [surface maps](surface-maps.md) alpha cutouts for that.
 - A mesh can combine `Shading` with either a packed atlas region or `SurfaceMaps`, not both.
 - The function reads the maps only at the mesh's own coordinates. It cannot sample a map at another position.
-- The function runs per pixel. It cannot move vertices or change depth.
+- The surface function runs per pixel. It cannot change depth. Move vertices with a [vertex function](#move-vertices).
 - Each distinct `SurfaceShader` is one program per pass type. A host releases a program after 300 frames without use. Load shaders through `Assets` rather than constructing new objects per frame.
 - WGSL output is generated by naga. Metal and Direct3D 12 run it through wgpu; neither has been run on hardware in CI yet.
 
@@ -143,3 +185,5 @@ Use `DynamicInstances` to animate those values without creating new arrays.
 `mantis check` lists every distinct instance in `shaderMaterials["3d"]` with its surface, parameter values and an index into `pbr["3d"]`. The asset entry for each surface lists its `Parameters`. Through MCP, call `prepare`, then `check`, and compare the same tick with `run` before and after an edit.
 
 The [pixel regression](../tests/surface-smoke.py) prepares a test function, checks diagnostics and tool-free reuse, then renders four instances of five material instances under two light directions, one of them with base and emissive maps, on WebGPU over software Vulkan and in Chromium's WebGPU. It compares every pixel with a double-precision reference and fails above 2/255. Run it from the repository root after a Release build with `python3 -B tests/surface-smoke.py --out artifacts/surface-review`. [The Verdigris browser test](../tests/verdigris-smoke.py) checks the replay, the two instances and patina coverage at ticks 0 and 360. [Unit tests](../tests/Mantis.Tests/SurfaceShaderTests.cs) cover the instance API, the prepared file and the source checks.
+
+[The vertex function regression](../tests/vertex-smoke.py) prepares a vertex function, checks its diagnostics and tool-free reuse, then draws a meadow under a low sun with cascaded shadows, ambient occlusion, contact shadows and temporal anti-aliasing. It bends the blades once with the vertex function and once on the CPU with the same formula. The desktop frames and motion vectors and the browser frames must match the CPU bend and differ from the unbent meadow. Run it with `python3 -B tests/vertex-smoke.py --out artifacts/vertex-review`.

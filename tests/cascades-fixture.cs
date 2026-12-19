@@ -12,10 +12,11 @@ using Mantis.Native;
 namespace Mantis.Probe;
 
 // Cascaded sun shadows over a flat yard. Frame fields: scene, sun, cascades, stable texels,
-// contact shadows, then a scene parameter (camera step or local shadow budget).
+// contact shadows (the static cache for the cache scene), then a scene parameter (camera step
+// or local shadow budget).
 internal static partial class Program
 {
-    internal const int Yard = 0, Pan = 1, Contact = 2, Budget = 3;
+    internal const int Yard = 0, Pan = 1, Contact = 2, Budget = 3, Cache = 4;
     private static readonly Mesh Stone = new(Geometry.Cube.Vertices, Geometry.Cube.Indices)
     {
         Material = new PbrMaterial(new(.25f, .25f, .25f, 1), 0, 1)
@@ -46,9 +47,47 @@ internal static partial class Program
         return (new(0, 3, 10), new(0, 0, 5), MathF.PI / 3);
     }
 
+    // The cache scene keeps its arrays and one Scene per cache setting across frames, as a game would.
+    private static readonly Instance[] StaticPoles = Casters.Take(4).Select(c => new Instance(
+        Matrix4x4.CreateScale(c.Size) * Matrix4x4.CreateTranslation(c.Center), Vector4.One)).ToArray();
+    private static readonly Instance[] LatePlate = [new(Matrix4x4.CreateScale(Casters[4].Size)
+        * Matrix4x4.CreateTranslation(Casters[4].Center), Vector4.One)];
+    private static readonly DynamicInstances Mover = new(1);
+    private static readonly Scene[] CacheScenes = [new(), new()];
+    // Camera offsets along x per step: moves, holds, then moves far enough to refit every map.
+    private static readonly float[] CacheCamera = [0, 0, 1, 1, 1, 2, 2, 9];
+
+    internal static (Vector3 Eye, Vector3 Target) CacheView(int step) =>
+        (new(CacheCamera[step], 3, 10), new(CacheCamera[step], 0, 5));
+
+    private static Scene BuildCache(int width, int height, bool cached, int step)
+    {
+        var (eye, target) = CacheView(step);
+        var toSun = Sun(1);
+        var result = CacheScenes[cached ? 1 : 0];
+        result.Batches.Clear();
+        result.ViewProjection = Matrix4x4.CreateLookAt(eye, target, Vector3.UnitY)
+            * Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 3, (float)width / height, 1, 80);
+        result.Lighting = new Lighting(Lighting.DirectionalShadow(Vector3.Zero, toSun, 40, 1024),
+            new(eye, 0), new(toSun, .65f), default, default);
+        result.SunShadows = new SunShadows
+        {
+            Distance = 40, ContactLength = 0, Resolution = 1024, CasterReach = 20, CacheStatic = cached
+        };
+        var floor = Matrix4x4.CreateScale(60, 1, 90) * Matrix4x4.CreateTranslation(0, -.5f, -20);
+        result.Batches.Add(new(Stone, [new(floor, Vector4.One)]) { Passes = RenderPass.Color });
+        result.Batches.Add(new(Stone, StaticPoles) { Passes = RenderPass.Shadow });
+        // A moving pole draws every frame. The plate joins the static casters on its second frame.
+        Mover[0] = new(Matrix4x4.CreateScale(.06f, 3, .06f) * Matrix4x4.CreateTranslation(-2 + .4f * step, 1.5f, 4), Vector4.One);
+        result.Batches.Add(Mover.Bind(Stone, RenderPass.Shadow));
+        if (step >= 5) result.Batches.Add(new(Stone, LatePlate) { Passes = RenderPass.Shadow });
+        return result;
+    }
+
     internal static Scene Build(int width, int height, int[] f)
     {
         int scene = f[0], sun = f[1], cascades = f[2], stable = f[3], contact = f[4], parameter = f[5];
+        if (scene == Cache) return BuildCache(width, height, contact != 0, parameter);
         var (eye, target, fov) = Camera(scene, parameter, width, height);
         var up = scene == Pan ? -Vector3.UnitZ : Vector3.UnitY;
         var toSun = Sun(sun);
@@ -132,8 +171,11 @@ internal static partial class Program
             host.Draw(scene, $"{i}.png");
             Console.WriteLine(JsonSerializer.Serialize(new
             {
-                cascades = Enumerable.Range(0, host.ShadowCascades).Select(c => host.CascadeStats(c))
-                    .Select(c => new { drawCalls = c.DrawCalls, triangles = c.Triangles }).ToArray(),
+                cascades = Enumerable.Range(0, host.ShadowCascades).Select(c => new
+                {
+                    drawCalls = host.CascadeStats(c).DrawCalls, triangles = host.CascadeStats(c).Triangles,
+                    redrawn = (host.StaticCascadeRedraws & (1 << c)) != 0, cachedTriangles = host.CachedCascadeStats(c).Triangles
+                }).ToArray(),
                 faces = host.LocalShadowFaces, dropped = host.LocalShadowsDropped,
                 targets = host.TargetCount, bytes = host.TargetBytes, releases = host.TargetReleases,
                 depth = host.LastTimings.DepthMs.HasValue, splits = Splits(scene)

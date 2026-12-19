@@ -80,9 +80,12 @@ public partial class GpuHost
 
     private nint CreatePipeline(string program, uint samplers, bool depthOnly = false,
         GPUSampleCount samples = GPUSampleCount.SampleCount1, bool transparent = false, bool post = false,
-        SurfaceShader? surface = null, GPUTextureFormat? format = null, bool fog = false, ScreenShader? screen = null)
+        SurfaceShader? surface = null, GPUTextureFormat? format = null, bool fog = false, ScreenShader? screen = null,
+        string? vertexCode = null)
     {
-        var vertex = Shader($"{program}.vert", GPUShaderStage.Vertex);
+        // A project vertex function replaces the engine's vertex stage and reads its parameters too.
+        var vertex = vertexCode == null ? Shader($"{program}.vert", GPUShaderStage.Vertex)
+            : Shader(System.Text.Encoding.UTF8.GetBytes(vertexCode), GPUShaderStage.Vertex, 0, 2);
         nint fragment = 0;
         try
         {
@@ -166,7 +169,7 @@ public partial class GpuHost
         stream.ReadExactly(code);
         uint uniforms = name switch
         {
-            "fog.vert" => 0,
+            "fog.vert" or "fill.vert" => 0,
             "fog.frag" => 2,
             "ssao.frag" => 1,
             "effects.frag" => 1,

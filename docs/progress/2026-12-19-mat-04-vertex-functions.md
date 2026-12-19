@@ -1,0 +1,14 @@
+**MAT-04: surface shaders can move vertices on the GPU**
+
+- A surface in `Art/prepare.json` can name a `vertex` GLSL file next to its `source`: `void vertex(inout Vertex v, VertexInput i)`. It moves world positions and normals and reads the surface's parameters, the instance color, the instance transform and the scene seconds. See [Move vertices](../surface-shaders.md#move-vertices).
+- `prepare` compiles it into the six engine vertex programs that can draw a shaded mesh: color, color with surface maps, depth, cutout depth, motion and motion with surface maps. [SurfacePipelines.cs](../../src/Mantis.Graphics/SurfacePipelines.cs) picks them for the color and transparent passes, sun cascades, local light faces, the camera depth prepass and the motion vector pass. The motion pass runs the function at this and the previous frame's transform, instance color and seconds.
+- [lit.vert](../../src/Mantis.Graphics/Shaders/lit.vert) and [motion.vert](../../src/Mantis.Graphics/Shaders/motion.vert) only gain an `#ifdef VERTEX` hook. `compile.sh` reproduces the committed engine WGSL byte for byte and checks the six programs with an empty function. Surfaces without a vertex function keep their prepared file names, so no sample needed a fresh `prepare`.
+
+Verification on Linux with Lavapipe and Chromium's SwiftShader WebGPU:
+
+- `python3 -B tests/vertex-smoke.py` bends 35 blades with the vertex function and with the same formula on the CPU, under two shadow cascades, ambient occlusion, contact shadows and TAA. Desktop frames match exactly (0/255) at four times, desktop motion vectors match to 1/4 pixel everywhere, and browser frames differ in at most 0.01% of pixels. The bent frames differ from the unbent meadow in 10-11% of pixels. With the depth program left on the shared shadow program, 4% of pixels differ and the test fails.
+- `python3 -B tests/surface-smoke.py` still passes on both hosts (1/255). The Release suite passes: 821 passed, 1 skipped.
+
+First Light (PR 59 branch with this change, 1280x720, `mantis benchmark --frames 10` on Lavapipe). Moving the grass and sorrel sway from Wind.cs into a vertex function takes upload per frame at tick 1810 from 11.7 MB to 5.0 MB, CPU upload time from 7.3 to 4.1 ms and scene build time from 9.1 to 4.8 ms. Tick 1510, during the crane shot with no grass in view, is unchanged at 4.5 MB. Triangles and draw calls are identical. The `budget` check's moving instances fall from 9.2 to 3.0 MB at tick 1800 and from 10.0 to 3.0 MB at tick 2100. The remaining 3 MB is the waterfall spray. Lavapipe frame times are not hardware results.
+
+Open: the sun cascade cache in PR 69 must treat a mesh with a vertex function as a moving caster. The spray, pollen, falling leaves and rooks in First Light still animate on the CPU. The vertex function cannot read the camera, which camera-facing particles would need.

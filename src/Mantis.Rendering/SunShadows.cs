@@ -29,6 +29,18 @@ public sealed record SunShadows
     public float CasterReach { get; init; } = 40;
     /// <summary>Snap cascade origins to whole texels and quantize their size. Disable only to measure shimmer.</summary>
     public bool StableTexels { get; init; } = true;
+    /// <summary>
+    /// Extra map radius around each slice, as a fraction of the slice radius. A map then holds still
+    /// until its slice drifts into the margin, so the hosts keep static casters cached while the camera
+    /// moves. Wider margins redraw less often and spread each texel wider. Zero refits every frame.
+    /// </summary>
+    public float CacheMargin { get; init; } = .1f;
+    /// <summary>
+    /// Keep static casters (see <see cref="Batch.StaticShadow"/>) in a second depth atlas and redraw a
+    /// cascade's copy only when its map or the static caster list changes. Each frame then draws only
+    /// the moving casters. Costs one more atlas of memory. Disable to draw every caster every frame.
+    /// </summary>
+    public bool CacheStatic { get; init; } = true;
 
     internal void Validate()
     {
@@ -48,6 +60,8 @@ public sealed record SunShadows
             throw new ArgumentOutOfRangeException(nameof(Resolution), "Expected a power of two from 256 to 2048.");
         if (!float.IsFinite(CasterReach) || CasterReach < 0)
             throw new ArgumentOutOfRangeException(nameof(CasterReach), "Expected a finite nonnegative caster reach.");
+        if (!(CacheMargin is >= 0 and <= 1))
+            throw new ArgumentOutOfRangeException(nameof(CacheMargin), "Expected a cache margin in [0, 1].");
     }
 }
 
@@ -63,7 +77,16 @@ public static class SunCascades
     /// Each slice is enclosed by a sphere, so rotating the camera never resizes a map.
     /// </summary>
     public static int Fit(Matrix4x4 viewProjection, Vector3 eye, Vector3 toSun, SunShadows settings,
-        Span<ShadowCascade> cascades)
+        Span<ShadowCascade> cascades) => Fit(viewProjection, eye, toSun, settings, cascades, default);
+
+    /// <summary>
+    /// As above, keeping each map of <paramref name="previous"/> whose slice still lies inside it with
+    /// the same filter margin a fresh fit leaves. A kept map has the same matrix, so its static casters
+    /// need no redraw. Pass the previous fit only for the same sun direction and settings. Without
+    /// <see cref="SunShadows.CacheMargin"/> every map is refitted.
+    /// </summary>
+    public static int Fit(Matrix4x4 viewProjection, Vector3 eye, Vector3 toSun, SunShadows settings,
+        Span<ShadowCascade> cascades, ReadOnlySpan<ShadowCascade> previous)
     {
         ArgumentNullException.ThrowIfNull(settings);
         settings.Validate();
@@ -93,7 +116,7 @@ public static class SunCascades
         var direction = Vector3.Normalize(toSun);
         var up = MathF.Abs(direction.Y) > .99f ? Vector3.UnitZ : Vector3.UnitY;
         var rotation = Matrix4x4.CreateLookAt(Vector3.Zero, -direction, up);
-        float previous = first;
+        float prior = first;
         Span<Vector3> corners = stackalloc Vector3[8];
         for (int c = 0; c < count; c++)
         {
@@ -101,7 +124,7 @@ public static class SunCascades
             float split = c == count - 1 ? last : float.Lerp(first + (last - first) * t,
                 first * MathF.Pow(last / first, t), settings.SplitBlend);
             // Start early enough to contain the previous cascade's transition band.
-            float start = c == 0 ? nearDepth : previous - (previous - (c == 1 ? first : cascades[c - 2].Far)) * settings.Transition;
+            float start = c == 0 ? nearDepth : prior - (prior - (c == 1 ? first : cascades[c - 2].Far)) * settings.Transition;
             start = MathF.Max(nearDepth, start);
             for (int i = 0; i < 4; i++)
             {
@@ -113,19 +136,27 @@ public static class SunCascades
             center /= 8;
             float radius = 0;
             foreach (var corner in corners) radius = MathF.Max(radius, Vector3.Distance(corner, center));
-            float texel;
+            // Rotation changes the corners only by rounding error. Quantize the radius so
+            // the projection keeps its exact size.
+            float slice = settings.StableTexels ? MathF.Ceiling(radius * 16 + .5f) / 16 : radius;
+            radius = settings.CacheMargin == 0 ? slice
+                : settings.StableTexels ? MathF.Ceiling(slice * (1 + settings.CacheMargin) * 16) / 16
+                : slice * (1 + settings.CacheMargin);
+            if (c < previous.Length && settings.CacheMargin > 0 && Holds(previous[c], center, slice, radius, settings))
+            {
+                cascades[c] = previous[c] with { Center = center, Near = start, Far = split };
+                prior = split;
+                continue;
+            }
+            float texel = 2 * radius / settings.Resolution;
             var view = rotation;
             var local = Vector3.Transform(center, rotation);
             if (settings.StableTexels)
             {
-                // Rotation changes the corners only by rounding error. Quantize the radius so
-                // the projection keeps its exact size, then move the map in whole texels.
-                radius = MathF.Ceiling(radius * 16 + .5f) / 16;
-                texel = 2 * radius / settings.Resolution;
+                // Move the map in whole texels.
                 local.X = MathF.Round(local.X / texel) * texel;
                 local.Y = MathF.Round(local.Y / texel) * texel;
             }
-            else texel = 2 * radius / settings.Resolution;
             float reach = settings.CasterReach + radius;
             view.M41 = -local.X;
             view.M42 = -local.Y;
@@ -133,9 +164,20 @@ public static class SunCascades
             float depthRange = reach + radius;
             var matrix = view * Matrix4x4.CreateOrthographic(2 * radius, 2 * radius, 0, depthRange);
             cascades[c] = new(matrix, center, radius, start, split, texel, depthRange);
-            previous = split;
+            prior = split;
         }
         return count;
+    }
+
+    // The slice sphere must stay inside the kept map with the margin a fresh fit leaves around it:
+    // the map radius beside it and the caster reach toward the sun.
+    private static bool Holds(in ShadowCascade map, Vector3 center, float slice, float radius, SunShadows settings)
+    {
+        if (map.Radius != radius || map.DepthRange != settings.CasterReach + radius + radius) return false;
+        var p = Vector4.Transform(new Vector4(center, 1), map.ViewProjection);
+        float side = 1 - slice / radius, depth = p.Z * map.DepthRange;
+        return MathF.Abs(p.X) <= side && MathF.Abs(p.Y) <= side
+            && depth >= settings.CasterReach + slice && depth <= map.DepthRange - slice;
     }
 
     /// <summary>Camera forward direction from a view-projection, matching the shader's cascade selection.</summary>
@@ -174,7 +216,13 @@ public sealed class CascadeBuffer
 
     public Matrix4x4 Matrix(int cascade) => MemoryMarshal.Cast<float, Matrix4x4>(Data.AsSpan())[cascade];
 
-    public void Update(Scene scene)
+    public void Update(Scene scene) => Update(scene, scene.ViewProjection);
+
+    /// <summary>
+    /// As above, fitting the maps to <paramref name="fitCamera"/>, the camera the game culled with.
+    /// A temporal frame passes its unjittered camera, so culling and drawing share the same maps.
+    /// </summary>
+    public void Update(Scene scene, Matrix4x4 fitCamera)
     {
         Array.Clear(Data);
         Count = Resolution = 0;
@@ -186,9 +234,9 @@ public sealed class CascadeBuffer
         matrices[4] = inverse;
         matrices[5] = scene.ViewProjection;
         if (scene.SunShadows is not { } settings) return;
-        var eye = new Vector3(sun.EyeTime.X, sun.EyeTime.Y, sun.EyeTime.Z);
-        var toSun = new Vector3(sun.SunExposure.X, sun.SunExposure.Y, sun.SunExposure.Z);
-        Count = SunCascades.Fit(scene.ViewProjection, eye, toSun, settings, _cascades);
+        var fitted = scene.FitSunCascades(fitCamera);
+        fitted.CopyTo(_cascades);
+        Count = fitted.Length;
         Resolution = settings.Resolution;
         Contact = settings.ContactLength > 0;
         for (int i = 0; i < Count; i++)

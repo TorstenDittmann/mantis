@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using Mantis.Rendering;
 
 namespace Mantis.Cli;
 
@@ -34,7 +35,7 @@ internal sealed class ShaderKind
     internal static ShaderKind Screen { get; } = new("screen", "screen-template.frag", "screenParameters",
         "void screen(inout vec3 color, ScreenInput i)", ShaderTools.ScreenFunction());
 
-    private static string ReadResource(string resource, string name)
+    internal static string ReadResource(string resource, string name)
     {
         using var stream = typeof(ShaderTools).Assembly.GetManifestResourceStream(resource)
             ?? throw new InvalidOperationException($"Missing {name} template.");
@@ -53,6 +54,43 @@ internal sealed class ShaderKind
     internal string TemplateDigest => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
         "wgsl\n" + _template.Value + "\n" + _native.Value)));
     internal IReadOnlySet<string> ReservedNames => _reserved.Value;
+}
+
+/// <summary>
+/// The engine vertex templates a project vertex function completes: the lit program (color,
+/// mapped, shadow and cutout) and the motion vector program.
+/// </summary>
+internal static class VertexTemplates
+{
+    private static readonly Lazy<string> _lit = new(() => ShaderKind.ReadResource("vertex-template.vert", "vertex"));
+    private static readonly Lazy<string> _motion = new(() => ShaderKind.ReadResource("motion-template.vert", "motion"));
+
+    internal static string Lit => _lit.Value;
+    internal static string Motion => _motion.Value;
+
+    /// <summary>Each prepared program: its template and defines, in SurfaceVertex constructor order.</summary>
+    internal static IReadOnlyList<(string Label, bool Motion, string Defines)> Programs { get; } =
+    [
+        ("color", false, "#define CUSTOM\n"),
+        ("color with surface maps", false, "#define MAPPED\n"),
+        ("shadow", false, "#define SHADOW\n"),
+        ("shadow with surface maps", false, "#define MAPPED\n#define SHADOW\n"),
+        ("motion", true, ""),
+        ("motion with surface maps", true, "#define MAPPED\n")
+    ];
+
+    /// <summary>Digest of both templates. Only surfaces with a vertex function include it.</summary>
+    internal static string Digest => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
+        "vertex\n" + Lit + "\n" + Motion)));
+
+    /// <summary>
+    /// Names a parameter macro must not take, because the templates define them as macros or
+    /// the vertex function's own declarations use them.
+    /// </summary>
+    internal static IReadOnlySet<string> ReservedNames { get; } = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "model", "previousModel", "surfaceParameters", "vertex", "Vertex", "VertexInput", "hash21", "noise2"
+    };
 }
 
 /// <summary>
@@ -100,7 +138,14 @@ internal sealed partial class ShaderTools
     /// <summary>Check the source text without starting a compiler.</summary>
     internal static string ValidateSource(byte[] source, string path) => ValidateSource(source, path, ShaderKind.Surface);
 
-    internal static string ValidateSource(byte[] source, string path, ShaderKind kind)
+    /// <summary>Check a vertex function's source text without starting a compiler.</summary>
+    internal static string ValidateVertexSource(byte[] source, string path) =>
+        ValidateSource(source, path, VertexFunction(), "void vertex(inout Vertex v, VertexInput i)");
+
+    internal static string ValidateSource(byte[] source, string path, ShaderKind kind) =>
+        ValidateSource(source, path, kind.Function, kind.Signature);
+
+    private static string ValidateSource(byte[] source, string path, Regex function, string signature)
     {
         if (source.Length is 0 or > MaxSourceBytes)
             throw new InvalidDataException($"Art/{path} must be nonempty GLSL of at most 64 KiB.");
@@ -115,8 +160,8 @@ internal sealed partial class ShaderTools
         if (directive.Success)
             throw new InvalidDataException(
                 $"Art/{path} line {Line(text, directive.Index)}: remove '#{directive.Groups[1].Value}'. The engine template sets it.");
-        if (!kind.Function.IsMatch(text))
-            throw new InvalidDataException($"Art/{path} must define '{kind.Signature}'.");
+        if (!function.IsMatch(text))
+            throw new InvalidDataException($"Art/{path} must define '{signature}'.");
         return text.Replace("\r\n", "\n", StringComparison.Ordinal);
     }
 
@@ -145,6 +190,47 @@ internal sealed partial class ShaderTools
             return (wgsl, mapped);
         }
         finally { folder.Delete(true); }
+    }
+
+    /// <summary>
+    /// Compile a vertex function into each engine vertex program that can draw a shaded mesh.
+    /// Only the WebGPU form exists: the browser and the desktop run the same WGSL.
+    /// </summary>
+    internal SurfaceVertex CompileVertex(string body, string path, CancellationToken token)
+    {
+        var folder = Directory.CreateTempSubdirectory("mantis-vertex-");
+        try
+        {
+            var programs = new string[VertexTemplates.Programs.Count];
+            for (int i = 0; i < programs.Length; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                var (label, motion, defines) = VertexTemplates.Programs[i];
+                string template = motion ? VertexTemplates.Motion : VertexTemplates.Lit;
+                int line = template.IndexOf('\n') + 1;
+                string source = template[..line] + "#define WGPU\n#define VERTEX\n" + defines + template[line..] + "\n" + body;
+                programs[i] = Translate(folder.FullName, source, "vert", $"vertex function ({label})", path, token);
+            }
+            return new SurfaceVertex(body, programs[0], programs[1], programs[2], programs[3], programs[4], programs[5]);
+        }
+        finally { folder.Delete(true); }
+    }
+
+    // Compile one GLSL stage to SPIR-V and translate it to WGSL.
+    private string Translate(string folder, string source, string stage, string target, string path, CancellationToken token)
+    {
+        string input = $"shader.{stage}";
+        File.WriteAllText(Path.Combine(folder, input), source);
+        File.Delete(Path.Combine(folder, "shader.spv"));
+        File.Delete(Path.Combine(folder, "shader.wgsl"));
+        Check(path, target, Run(_glslang, ["-V", input, "-o", "shader.spv"], folder, token, 60));
+        // SDL's and WebGPU's clip spaces already agree, so keep naga from flipping Y.
+        var (code, output, errors) = Run(_naga, ["--keep-coordinate-space", "shader.spv", "shader.wgsl"], folder, token, 60);
+        if (code != 0) throw new InvalidDataException($"naga could not translate Art/{path} to WGSL for the {target}. {Trim(errors + output)}");
+        var wgsl = new FileInfo(Path.Combine(folder, "shader.wgsl"));
+        if (!wgsl.Exists || wgsl.Length > 2 * 1024 * 1024)
+            throw new InvalidDataException($"Expected compiled output of at most 2 MiB for Art/{path}.");
+        return File.ReadAllText(wgsl.FullName).TrimEnd() + "\n";
     }
 
     /// <summary>Compile the WGSL form of a function of another kind and validate its WebGL form.</summary>
@@ -180,18 +266,20 @@ internal sealed partial class ShaderTools
             return File.ReadAllText(wgsl.FullName).TrimEnd() + "\n";
         }
 
-        void Check(string target, (int Code, string Output, string Errors) result)
-        {
-            if (result.Code == 0) return;
-            // glslang reports file 1 (the project source) as "1:LINE". Name the file instead.
-            var lines = (result.Output + "\n" + result.Errors).Split('\n')
-                .Where(l => l.StartsWith("ERROR:", StringComparison.Ordinal) && !l.Contains("compilation errors", StringComparison.Ordinal))
-                .Select(l => l.Replace("ERROR: 1:", $"Art/{path}:", StringComparison.Ordinal)
-                    .Replace("ERROR: 0:", "engine template:", StringComparison.Ordinal).Trim())
-                .Take(8).ToArray();
-            string detail = lines.Length == 0 ? Trim(result.Output + result.Errors) : string.Join(" ", lines);
-            throw new InvalidDataException($"Art/{path} failed to compile for {target}. {detail}");
-        }
+        void Check(string target, (int Code, string Output, string Errors) result) => ShaderTools.Check(path, target, result);
+    }
+
+    private static void Check(string path, string target, (int Code, string Output, string Errors) result)
+    {
+        if (result.Code == 0) return;
+        // glslang reports file 1 (the project source) as "1:LINE". Name the file instead.
+        var lines = (result.Output + "\n" + result.Errors).Split('\n')
+            .Where(l => l.StartsWith("ERROR:", StringComparison.Ordinal) && !l.Contains("compilation errors", StringComparison.Ordinal))
+            .Select(l => l.Replace("ERROR: 1:", $"Art/{path}:", StringComparison.Ordinal)
+                .Replace("ERROR: 0:", "engine template:", StringComparison.Ordinal).Trim())
+            .Take(8).ToArray();
+        string detail = lines.Length == 0 ? Trim(result.Output + result.Errors) : string.Join(" ", lines);
+        throw new InvalidDataException($"Art/{path} failed to compile for {target}. {detail}");
     }
 
     private static string Find(string variable, string executable, string project)
@@ -261,6 +349,8 @@ internal sealed partial class ShaderTools
     private static partial Regex Directive();
     [GeneratedRegex(@"\bvoid\s+surface\s*\(\s*inout\s+Surface\s+\w+\s*,\s*(in\s+)?SurfaceInput\s+\w+\s*\)")]
     internal static partial Regex SurfaceFunction();
+    [GeneratedRegex(@"\bvoid\s+vertex\s*\(\s*inout\s+Vertex\s+\w+\s*,\s*(in\s+)?VertexInput\s+\w+\s*\)")]
+    internal static partial Regex VertexFunction();
     [GeneratedRegex(@"\bvoid\s+screen\s*\(\s*inout\s+vec3\s+\w+\s*,\s*(in\s+)?ScreenInput\s+\w+\s*\)")]
     internal static partial Regex ScreenFunction();
 }

@@ -120,12 +120,122 @@ public sealed class SunShadowTests
             new SunShadows { Cascades = 0 }, new SunShadows { Cascades = 5 }, new SunShadows { Distance = 0 },
             new SunShadows { Resolution = 1000 }, new SunShadows { Resolution = 4096 },
             new SunShadows { Transition = .6f }, new SunShadows { Softness = float.NaN },
-            new SunShadows { ContactLength = -1 }, new SunShadows { SplitBlend = 2 }, new SunShadows { CasterReach = -1 }
+            new SunShadows { ContactLength = -1 }, new SunShadows { SplitBlend = 2 }, new SunShadows { CasterReach = -1 },
+            new SunShadows { CacheMargin = -.1f }, new SunShadows { CacheMargin = 1.5f }
         })
         {
             scene.SunShadows = bad;
             Assert.ThrowsAny<ArgumentException>(() => RenderGraph.ForScene(scene));
         }
+    }
+
+    [Fact]
+    public void MapsHoldStillWithinTheirMarginAndKeepEverySliceInside()
+    {
+        var settings = new SunShadows();
+        var eye = new Vector3(0, 4, 0);
+        var look = new Vector3(0, -.4f, -1);
+        var held = Fit(Camera(eye, eye + look), eye, settings);
+        Assert.Equal(1.1f * Fit(Camera(eye, eye + look), eye, settings with { CacheMargin = 0 })[0].Radius,
+            held[0].Radius, 1);
+        var kept = new int[held.Length];
+        var refits = new int[held.Length];
+        for (int step = 1; step <= 200; step++)
+        {
+            // Walk forward two centimeters a frame and turn slowly.
+            var moved = eye + new Vector3(0, 0, -.02f * step);
+            float yaw = step * .002f;
+            var camera = Camera(moved, moved + new Vector3(MathF.Sin(yaw), -.4f, -MathF.Cos(yaw)));
+            var next = new ShadowCascade[SunShadows.MaxCascades];
+            int count = SunCascades.Fit(camera, moved, Sunset, settings, next, held);
+            var fresh = Fit(camera, moved, settings);
+            for (int i = 0; i < count; i++)
+            {
+                if (next[i].ViewProjection == held[i].ViewProjection) kept[i]++;
+                else
+                {
+                    refits[i]++;
+                    // A refit is the map a fit without history gives.
+                    Assert.Equal(fresh[i].ViewProjection, next[i].ViewProjection);
+                }
+                Assert.Equal(fresh[i].Far, next[i].Far);
+                Assert.Equal(fresh[i].Radius, next[i].Radius);
+                // The slice sphere, and casters up to CasterReach toward the sun, stay inside the map.
+                float slice = MathF.Ceiling(SliceRadius(camera, moved, next[i]) * 16 + .5f) / 16;
+                var center = Vector4.Transform(new Vector4(next[i].Center, 1), next[i].ViewProjection);
+                Assert.InRange(MathF.Abs(center.X), 0, 1 - slice / next[i].Radius + 1e-5f);
+                Assert.InRange(MathF.Abs(center.Y), 0, 1 - slice / next[i].Radius + 1e-5f);
+                Assert.InRange(center.Z * next[i].DepthRange, settings.CasterReach + slice - 1e-3f, next[i].DepthRange - slice + 1e-3f);
+            }
+            held = next[..count];
+        }
+        // Every map moved at some point, and each held still for most frames.
+        Assert.All(refits, r => Assert.True(r > 0));
+        Assert.All(kept, k => Assert.True(k > 100, $"kept {string.Join(",", kept)}"));
+    }
+
+    [Fact]
+    public void AnotherSunOrNoMarginRefitsEveryMap()
+    {
+        var eye = new Vector3(0, 4, 0);
+        var camera = Camera(eye, eye + new Vector3(0, -.4f, -1));
+        var moved = Camera(eye + new Vector3(.01f, 0, 0), eye + new Vector3(.01f, -.4f, -1));
+        var settings = new SunShadows();
+        var held = Fit(camera, eye, settings);
+        var next = new ShadowCascade[SunShadows.MaxCascades];
+        SunCascades.Fit(moved, eye + new Vector3(.01f, 0, 0), Sunset, settings, next, held);
+        Assert.Equal(held[3].ViewProjection, next[3].ViewProjection);
+        var none = settings with { CacheMargin = 0 };
+        SunCascades.Fit(moved, eye + new Vector3(.01f, 0, 0), Sunset, none, next, Fit(camera, eye, none));
+        Assert.Equal(Fit(moved, eye + new Vector3(.01f, 0, 0), none)[3].ViewProjection, next[3].ViewProjection);
+
+        // The scene drops its held maps when the sun turns.
+        var scene = new Scene
+        {
+            ViewProjection = camera, SunShadows = settings,
+            Lighting = new Lighting(Matrix4x4.Identity, new(eye, 0), new(Sunset, 1), default, default)
+        };
+        var first = scene.FitSunCascades(camera).ToArray();
+        Assert.Equal(first[3].ViewProjection, scene.FitSunCascades(moved).ToArray()[3].ViewProjection);
+        var noon = Vector3.Normalize(new Vector3(.2f, 1, .1f));
+        scene.Lighting = scene.Lighting.Value with { SunExposure = new(noon, 1) };
+        var turned = scene.FitSunCascades(moved).ToArray();
+        Assert.Equal(Fit(moved, eye, settings, noon)[3].ViewProjection, turned[3].ViewProjection);
+    }
+
+    [Fact]
+    public void StaticShadowRequiresFixedInstancesVerticesAndNoSway()
+    {
+        var cube = new Mesh(Geometry.Cube.Vertices.ToArray(), Geometry.Cube.Indices);
+        Assert.True(new Batch(cube, [new(Matrix4x4.Identity, Vector4.One)]).StaticShadow);
+        Assert.False(new DynamicInstances(1).Bind(cube).StaticShadow);
+        Assert.False(new Batch(new Mesh(cube.Vertices, cube.Indices) { Surface = Surface.Foliage },
+            [new(Matrix4x4.Identity, Vector4.One)]).StaticShadow);
+        // Physically based foliage does not sway in the vertex program.
+        Assert.True(new Batch(new Mesh(cube.Vertices, cube.Indices)
+        {
+            Surface = Surface.Foliage, Material = new PbrMaterial(Vector4.One, 0, 1)
+        }, [new(Matrix4x4.Identity, Vector4.One)]).StaticShadow);
+        cube.MarkVerticesChanged();
+        Assert.False(new Batch(cube, [new(Matrix4x4.Identity, Vector4.One)]).StaticShadow);
+    }
+
+    private static float SliceRadius(Matrix4x4 camera, Vector3 eye, ShadowCascade cascade)
+    {
+        Matrix4x4.Invert(camera, out var inverse);
+        var forward = SunCascades.Forward(camera);
+        float radius = 0;
+        for (int corner = 0; corner < 8; corner++)
+        {
+            var ndc = new Vector3((corner & 1) == 0 ? -1 : 1, (corner & 2) == 0 ? -1 : 1, 0);
+            var nearPoint = Unproject(inverse, ndc);
+            var farPoint = Unproject(inverse, ndc with { Z = 1 });
+            float nearDepth = Vector3.Dot(nearPoint - eye, forward), farDepth = Vector3.Dot(farPoint - eye, forward);
+            float depth = (corner & 4) == 0 ? cascade.Near : cascade.Far;
+            var p = Vector3.Lerp(nearPoint, farPoint, (depth - nearDepth) / (farDepth - nearDepth));
+            radius = MathF.Max(radius, Vector3.Distance(p, cascade.Center));
+        }
+        return radius;
     }
 
     [Fact]

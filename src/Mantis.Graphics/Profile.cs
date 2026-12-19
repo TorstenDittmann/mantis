@@ -118,6 +118,9 @@ public partial class GpuHost
                 json.WriteStartObject();
                 json.WriteNumber("drawCalls", c.DrawCalls);
                 json.WriteNumber("triangles", c.Triangles);
+                // Static casters kept from the cache, and whether they were drawn again this frame.
+                json.WriteBoolean("redrawn", (StaticCascadeRedraws & (1 << i)) != 0);
+                json.WriteNumber("cachedTriangles", CachedCascadeStats(i).Triangles);
                 json.WriteEndObject();
             }
             json.WriteEndArray();

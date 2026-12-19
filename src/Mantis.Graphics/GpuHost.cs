@@ -141,12 +141,14 @@ public partial class GpuHost : IDisposable
     private void DrawScene(Scene scene, string? pngPath, long start)
     {
         var plan = RenderGraph.ForScene(scene);
-        // Every pass of a temporal frame, the CPU cascade fit and light clusters included, sees the jittered camera.
+        // Every pass of a temporal frame, the light clusters included, sees the jittered camera. The cascades
+        // are fitted to the unjittered camera the game culled with, so their maps can stay cached.
+        var fitCamera = scene.ViewProjection;
         var unjittered = BeginTemporal(plan, scene);
         bool submittedFrame = false;
         try
         {
-            DrawPlan(scene, plan, pngPath, start);
+            DrawPlan(scene, plan, pngPath, start, fitCamera);
             submittedFrame = true;
         }
         finally
@@ -160,12 +162,12 @@ public partial class GpuHost : IDisposable
         }
     }
 
-    private void DrawPlan(Scene scene, RenderPlan plan, string? pngPath, long start)
+    private void DrawPlan(Scene scene, RenderPlan plan, string? pngPath, long start, Matrix4x4 fitCamera)
     {
         double upload = 0, color = 0;
         double? shadow = null, overlay = null, transparent = null, post = null, depthPass = null, views = null,
             atmosphere = null, motion = null, occlusion = null;
-        _cascades.Update(scene);
+        _cascades.Update(scene, fitCamera);
         PrepareFrame(plan, scene, scene.HdrExposure.HasValue);
         PrepareTemporal();
         PrepareAtmosphere(scene);
@@ -455,10 +457,13 @@ public partial class GpuHost : IDisposable
         finally { EndGPURenderPass(pass); }
     }
 
+    // Static draws only the casters kept in the static cascade atlas, Moving all others.
+    private enum Casters { All, Static, Moving }
+
     // A light matrix replaces the sun projection for local faces and cascades. The camera
     // depth prepass draws the casters visible in the color pass with the camera matrix.
     private void DrawBatches(nint commands, nint pass, Scene scene, RenderPass required, nint pipeline,
-        Matrix4x4? light = null, bool camera = false)
+        Matrix4x4? light = null, bool camera = false, Casters casters = Casters.All)
     {
         var active = required == RenderPass.Shadow ? null : _activeCamera;
         var uniforms = new LitUniforms
@@ -500,16 +505,21 @@ public partial class GpuHost : IDisposable
             var (mesh, instances) = batch;
             if (instances.Length == 0 || mesh.Indices.Length == 0)
                 continue;
+            if (casters != Casters.All && _batchCached[index] != (casters == Casters.Static))
+                continue;
             if (shadow && (fogDepth ? mesh.Surface is Surface.Smoke or Surface.Sky
                     : mesh.Surface is Surface.Water or Surface.Smoke or Surface.Sky))
                 continue;
             var maps = mesh.Maps;
             // A view never samples the texture it is drawing.
             if (active != null && maps != null && Samples(maps, active.Target)) continue;
-            // Surface shaders replace the lit color program. Their shadows use the shared depth program.
+            // Surface shaders replace the lit color program. Their shadows use the shared depth program
+            // unless a vertex function moves the vertices, which then move in depth too.
             var shading = lit ? mesh.Shading : null;
-            nint wanted = shading != null && !shadow
-                ? _surfacePipelines[(shading.Shader, required == RenderPass.Transparent, maps != null)].Handle
+            bool moved = shading?.Shader.Vertex != null;
+            nint wanted = shading != null && (!shadow || moved)
+                ? SurfacePipeline(shading.Shader, shadow ? SurfaceProgram.Shadow
+                    : required == RenderPass.Transparent ? SurfaceProgram.Transparent : SurfaceProgram.Color, maps != null)
                 : maps != null ? required switch
                 {
                     RenderPass.Shadow => _cutoutPipeline,
@@ -541,6 +551,7 @@ public partial class GpuHost : IDisposable
                 uniforms.Pbr = uniforms.Pbr with { Transmission = uniforms.Pbr.Transmission with { W = soft } };
                 Push(commands, uniforms);
                 if (shading != null && !shadow) PushSurface(commands, shading);
+                if (moved) PushVertexSurface(commands, shading!);
                 previous = mesh.Surface;
                 previousMaterial = mesh.Material;
                 previousShading = shading;

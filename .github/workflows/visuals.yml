@@ -13,7 +13,8 @@ permissions:
 jobs:
   software-rendering:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # Every render check also runs its browser half since the WebGPU move, which put the job at 20 to 23 minutes.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
@@ -60,6 +61,8 @@ jobs:
         run: python tests/pbr-smoke.py
       - name: Prepare a surface shader and compare it with the scalar reference on Vulkan and WebGL
         run: python -B tests/surface-smoke.py
+      - name: Prepare a vertex function and match a CPU bend in shadows, depth and motion vectors on Vulkan and WebGPU
+        run: python -B tests/vertex-smoke.py
       - name: Prepare a screen function and compare view, main screen and row lenses with a reference on Vulkan and WebGL
         run: python -B tests/screen-smoke.py
       - name: Hot reload a texture, model, material and shader in a running game, then repair a shader error

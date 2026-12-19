@@ -28,8 +28,9 @@ public sealed class SurfaceShader
     /// <param name="wgsl">WebGPU fragment module for the engine's custom vertex stage, with entry point main.</param>
     /// <param name="glsl">Surface function and parameter macros appended to the WebGL template.</param>
     /// <param name="mappedWgsl">Optional module compiled with MAPPED, for meshes with SurfaceMaps.</param>
+    /// <param name="vertex">Optional vertex function compiled into every program that draws the mesh.</param>
     public SurfaceShader(string name, IReadOnlyList<string> parameters, IReadOnlyList<Vector4> defaults,
-        string wgsl, string glsl, string? mappedWgsl = null)
+        string wgsl, string glsl, string? mappedWgsl = null, SurfaceVertex? vertex = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(parameters);
@@ -55,6 +56,7 @@ public sealed class SurfaceShader
         Wgsl = wgsl;
         Glsl = glsl;
         MappedWgsl = mappedWgsl;
+        Vertex = vertex;
     }
 
     public string Name { get; }
@@ -67,6 +69,11 @@ public sealed class SurfaceShader
     /// </summary>
     public bool HasMappedVariant => MappedWgsl != null;
     public string? MappedWgsl { get; }
+    /// <summary>
+    /// The project vertex function, or null when the mesh keeps the engine's vertex stage.
+    /// It moves vertices in the color, transparent, shadow, depth and motion programs alike.
+    /// </summary>
+    public SurfaceVertex? Vertex { get; }
 
     /// <summary>The value a new material instance assigns to a parameter.</summary>
     public Vector4 Default(string parameter) => _defaults[IndexOf(parameter)];
@@ -112,6 +119,13 @@ public sealed class SurfaceShader
         json.WriteString("glsl", Glsl);
         json.WriteString("wgsl", Wgsl);
         if (MappedWgsl != null) json.WriteString("mappedWgsl", MappedWgsl);
+        if (Vertex != null)
+        {
+            json.WriteStartObject("vertex");
+            json.WriteString("glsl", Vertex.Glsl);
+            foreach (var (key, code) in Vertex.Programs) json.WriteString(key, code);
+            json.WriteEndObject();
+        }
         json.WriteEndObject();
         json.Flush();
         output.WriteByte((byte)'\n');
@@ -143,8 +157,15 @@ public sealed class SurfaceShader
                 if (values.GetArrayLength() != 4) throw new InvalidDataException("Expected four default values.");
                 defaults.Add(new Vector4(values[0].GetSingle(), values[1].GetSingle(), values[2].GetSingle(), values[3].GetSingle()));
             }
+            SurfaceVertex? vertex = null;
+            if (root.TryGetProperty("vertex", out var stage))
+            {
+                var programs = SurfaceVertex.Keys.Select(key => Text(stage, key)).ToArray();
+                vertex = new SurfaceVertex(Text(stage, "glsl"), programs[0], programs[1], programs[2], programs[3],
+                    programs[4], programs[5]);
+            }
             return new SurfaceShader(Text(root, "name"), names, defaults, Text(root, "wgsl"), Text(root, "glsl"),
-                root.TryGetProperty("mappedWgsl", out _) ? Text(root, "mappedWgsl") : null);
+                root.TryGetProperty("mappedWgsl", out _) ? Text(root, "mappedWgsl") : null, vertex);
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or FormatException or ArgumentException or InvalidOperationException)
         {
@@ -166,6 +187,53 @@ public sealed class SurfaceShader
         if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || !float.IsFinite(value.Z) || !float.IsFinite(value.W))
             throw new ArgumentOutOfRangeException(argument, "Expected finite surface parameters.");
     }
+}
+
+/// <summary>
+/// A prepared project vertex function: void vertex(inout Vertex v, VertexInput i). One WGSL vertex
+/// module per engine program, so a moved vertex lands in the same place in every pass.
+/// </summary>
+public sealed class SurfaceVertex
+{
+    /// <summary>JSON keys of the programs in a prepared surface file, in constructor order.</summary>
+    internal static readonly string[] Keys = ["color", "mapped", "shadow", "cutout", "motion", "mappedMotion"];
+
+    /// <param name="glsl">The vertex function and parameter macros, as appended to the template.</param>
+    /// <param name="color">Vertex stage of the color and transparent programs.</param>
+    /// <param name="mapped">Vertex stage of the color and transparent programs with SurfaceMaps.</param>
+    /// <param name="shadow">Vertex stage of sun, local light and camera depth.</param>
+    /// <param name="cutout">Vertex stage of depth with SurfaceMaps cutouts.</param>
+    /// <param name="motion">Vertex stage of the motion vector pass.</param>
+    /// <param name="mappedMotion">Vertex stage of the motion vector pass with SurfaceMaps.</param>
+    public SurfaceVertex(string glsl, string color, string mapped, string shadow, string cutout, string motion,
+        string mappedMotion)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(glsl);
+        Glsl = glsl;
+        Color = Check(color, nameof(color));
+        Mapped = Check(mapped, nameof(mapped));
+        Shadow = Check(shadow, nameof(shadow));
+        Cutout = Check(cutout, nameof(cutout));
+        Motion = Check(motion, nameof(motion));
+        MappedMotion = Check(mappedMotion, nameof(mappedMotion));
+
+        static string Check(string wgsl, string argument)
+        {
+            PreparedProgram.CheckWgsl(wgsl, argument, "vertex");
+            return wgsl;
+        }
+    }
+
+    public string Glsl { get; }
+    public string Color { get; }
+    public string Mapped { get; }
+    public string Shadow { get; }
+    public string Cutout { get; }
+    public string Motion { get; }
+    public string MappedMotion { get; }
+
+    internal IEnumerable<(string Key, string Code)> Programs =>
+        Keys.Zip([Color, Mapped, Shadow, Cutout, Motion, MappedMotion]);
 }
 
 /// <summary>
