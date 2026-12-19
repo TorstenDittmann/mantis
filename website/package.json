@@ -3,14 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite dev",
-    "build": "vite build",
-    "preview": "vite preview",
-    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "test": "node hover.cjs && node smoke.cjs",
-    "prebuild": "node prepare.mjs",
-    "predev": "node prepare.mjs",
-    "precheck": "node prepare.mjs"
+    "dev": "bun --bun vite dev",
+    "build": "bun --bun vite build",
+    "preview": "bun --bun vite preview",
+    "check": "bun --bun svelte-kit sync && bun --bun svelte-check --tsconfig ./tsconfig.json",
+    "test": "bun hover.cjs && bun smoke.cjs",
+    "prebuild": "bun prepare.mjs",
+    "predev": "bun prepare.mjs",
+    "precheck": "bun prepare.mjs"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "^3.0.11",
@@ -23,5 +23,6 @@
     "svelte-check": "^4.8.1",
     "typescript": "^6.0.3",
     "vite": "^8.4.4"
-  }
+  },
+  "packageManager": "bun@1.4.4"
 }
