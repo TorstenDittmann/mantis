@@ -1,4 +1,4 @@
-"""Check motion vectors and temporal anti-aliasing on SDL and WebGL.
+"""Check motion vectors and temporal anti-aliasing on the desktop and in the browser.
 
 The fixture draws emissive railings thinner than a pixel, masked foliage, a box moved through
 DynamicInstances, a leaf whose instance array the game replaces each frame and a quad whose vertices
@@ -180,7 +180,7 @@ def run(root, out):
                                          input=json.dumps(STUDY).encode(), timeout=300,
                                          env=dict(os.environ, XDG_RUNTIME_DIR=str(root)))
         check(decode([json.loads(line) for line in output.splitlines()], native), 'sdl-' + quality, out)
-        requests['webgl-' + quality] = dict(quality=quality, study=STUDY)
+        requests['web-' + quality] = dict(quality=quality, study=STUDY)
     build(browser, 'temporal', web=True)
     for name, frames in webgl(browser, 'temporal', requests).items():
         check(decode(frames), name, out)

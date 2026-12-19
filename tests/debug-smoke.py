@@ -1,7 +1,7 @@
-"""Check debug captures on SDL and WebGL, then trace a faulty asset from a pixel to its file and draw.
+"""Check debug captures on desktop and browser, then trace a faulty asset from a pixel to its file and draw.
 
-The fixture part draws every debug pass of debug-fixture.cs on SDL software Vulkan and Chromium WebGL
-and compares interior pixels with values derived from the same numbers. The project part captures
+The fixture part draws every debug pass of debug-fixture.cs on the desktop with Lavapipe and in Chromium
+WebGPU and compares interior pixels with values derived from the same numbers. The project part captures
 normals of a new project through the CLI, finds the panel whose normals face away from the camera and
 names its OBJ file and draw from one pixel. Needs Pillow, Playwright, Lavapipe and Chromium.
 """
@@ -180,7 +180,7 @@ def verify(image, view, label):
 
 
 def images(results, folder, web, out):
-    host = 'webgl' if web else 'sdl'
+    host = 'web' if web else 'sdl'
     shots = []
     for request, data in zip(REQUESTS, results, strict=True):
         assert data['request'] == request
@@ -214,25 +214,25 @@ def fixture(root, out):
     sdl = images([json.loads(line) for line in lines.splitlines()], native, False, out)
     requests = [dict(request=r, view=VIEWS[r.split('+')[0]], environment=r.endswith('+env')) for r in REQUESTS]
     page, = webgl(browser, 'debug', {'all': dict(requests=requests)}).values()
-    gl = images(page, browser, True, out)
+    web = images(page, browser, True, out)
     for view in VIEWS:
         if view == 'frame':
             continue
-        for host, shots in (('sdl', sdl), ('webgl', gl)):
+        for host, shots in (('sdl', sdl), ('web', web)):
             checked, worst = verify(shots[view], view, host)
             print(f'{host} {view}: {checked} pixels within {worst:.1f}/255', flush=True)
     for request in REQUESTS[:-1]:
-        a, b = sdl[request], gl[request]
+        a, b = sdl[request], web[request]
         diff = [max(abs(p-q) for p, q in zip(a.getpixel((x, y)), b.getpixel((x, y))))
                 for y in range(HEIGHT) for x in range(WIDTH) if surface(x, y, 2.5/16)]
         limit = 0 if request in ('ids', 'overdraw') else 3
         assert max(diff) <= limit, (request, max(diff))
     # The uniform sky reflects from every surface and lights the diffuse term.
-    for host, shots in (('sdl', sdl), ('webgl', gl)):
+    for host, shots in (('sdl', sdl), ('web', web)):
         for px, py in ((10, 10), (30, 32)):
             assert sum(shots['reflections+env'].getpixel((px, py))) > 60, (host, px, py)
             assert shots['indirect+env'].getpixel((px, py)) != shots['indirect'].getpixel((px, py)), host
-    print(f'SDL and WebGL matched {len(REQUESTS) - 2} debug captures')
+    print(f'desktop and browser matched {len(REQUESTS) - 2} debug captures')
 
 
 GAME = '''using System.Numerics;
@@ -351,7 +351,7 @@ if __name__ == '__main__':
     if not __debug__:
         raise SystemExit('Run without Python optimization to enable assertions.')
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--out', type=Path, help='Keep SDL and WebGL captures in a new directory.')
+    parser.add_argument('--out', type=Path, help='Keep desktop and browser captures in a new directory.')
     args = parser.parse_args()
     if args.out:
         args.out.mkdir(parents=True)

@@ -1,4 +1,4 @@
-"""Check HDR exposure, tone mapping, grading and attachment formats on SDL and WebGL."""
+"""Check HDR exposure, tone mapping, grading and attachment formats on the desktop and in the browser."""
 import argparse
 import base64
 import io
@@ -86,41 +86,37 @@ def reference(stops, grade):
     return image
 
 
-def check_targets(data, label, quality, native, status, post):
+def check_targets(data, label, quality, status, post):
     active, ms = status == 'active', data['samples']
     assert data['status'] == status and data['format'] == ('rgba16f' if active else 'rgba8'), (label, data)
     assert data['post'] == post, (label, data)
-    if status == 'fallback':
-        assert isinstance(data['reason'], str) and data['reason'].strip(), (label, data)
-    else:
-        assert data['reason'] is None, (label, data)
+    assert data['reason'] is None, (label, data)
     assert ms >= 1 and (ms == 1 or quality == 'cinematic'), (label, data)
     # Color and depth are separate. An MSAA path also retains one single-sample
-    # texture for the resolve. WebGL excludes the browser's default framebuffer.
+    # texture for the resolve.
     color = 8 if active else 4
-    if native:
-        count = 2 + int(post) + (2 if ms > 1 else 0)
-        per_pixel = 8 + (color if post else 0) + ((color + 4)*ms if ms > 1 else 0)
-    elif post:
-        count = 3 if ms > 1 else 2
-        per_pixel = (color + 4)*ms + (color if ms > 1 else 0)
-    else:
-        count = per_pixel = 0
+    count = 2 + int(post) + (2 if ms > 1 else 0)
+    per_pixel = 8 + (color if post else 0) + ((color + 4)*ms if ms > 1 else 0)
     shadow = 1024 if quality == 'review' else 2048
     total = WIDTH*HEIGHT*per_pixel + 4*shadow**2
     assert data['count'] == count+1 and data['bytes'] == total, (label, data, total)
 
 
-def check(frames, name, quality, out, native=None, fallback=False):
+def check(frames, name, quality, out, native=None):
     errors, samples, previous = [], set(), {}
     for i, (data, (shot, stops, grade)) in enumerate(zip(frames, SHOTS, strict=True)):
         label = f'{name}-{shot}'
         source = native / f'{i}.png' if native else io.BytesIO(base64.b64decode(data.pop('png')))
-        status = 'off' if stops is None else 'fallback' if fallback else 'active'
-        check_targets(data, label, quality, bool(native), status, stops is not None or grade)
+        status = 'off' if stops is None else 'active'
+        # The browser runs the desktop renderer, so its targets match the desktop's.
+        check_targets(data, label, quality, status, stops is not None or grade)
+        if not native:
+            # No stale half-float target survives a switch back to RGBA8.
+            floats = data.pop('floats')
+            assert (floats > 0) == (status == 'active'), (label, floats, data)
         if status == 'active':
             samples.add(data['samples'])
-        expected = reference(None if fallback else stops, grade)
+        expected = reference(stops, grade)
         with Image.open(source) as actual:
             assert actual.size == expected.size, (label, actual.size)
             if out:
@@ -161,11 +157,10 @@ def run(root, out):
                                          input=json.dumps(STUDY).encode(), timeout=90,
                                          env=dict(os.environ, XDG_RUNTIME_DIR=str(root)))
         check([json.loads(line) for line in output.splitlines()], 'sdl-'+quality, quality, out, native)
-        requests['webgl-'+quality] = dict(quality=quality, study=STUDY, fallback=False)
-    requests['webgl-fallback'] = dict(quality='review', study=STUDY, fallback=True)
+        requests['web-'+quality] = dict(quality=quality, study=STUDY)
     build(browser, 'hdr', web=True)
     for name, frames in webgl(browser, 'hdr', requests).items():
-        check(frames, name, requests[name]['quality'], out, fallback=requests[name]['fallback'])
+        check(frames, name, requests[name]['quality'], out)
 
 
 if __name__ == '__main__':

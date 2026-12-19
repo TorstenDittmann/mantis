@@ -111,6 +111,11 @@ internal static partial class Program
     // The probe times repeats, reads the effects from the profile and the motion vectors.
     [JSExport]
     public static void Draw(int index) => Renderer.Render(Frame(_study.Shots[index]));
+
+    /// <summary>The last frame's motion vectors for the page to read back, as the browser cannot wait for them.</summary>
+    [JSExport]
+    public static nint MotionTexture() => Renderer.Host.MotionTarget is var target and not 0
+        ? Mantis.Gpu.Api.GetGPUTextureNative(target) : 0;
 #else
     public static void Main(string[] args)
     {
