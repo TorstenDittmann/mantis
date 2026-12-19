@@ -95,9 +95,9 @@ dotnet run tests/many-lights-smoke.cs
 python3 -B tests/light-route-smoke.py
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Lamplighter --out artifacts/lamplighter
 dotnet run tests/lamplighter-smoke.cs -- artifacts/lamplighter
-python3 tests/hdr-smoke.py
-python3 -B tests/bloom-smoke.py
-python3 -B tests/temporal-smoke.py
+dotnet run tests/hdr-smoke.cs
+dotnet run tests/bloom-smoke.cs
+dotnet run tests/temporal-smoke.cs
 python3 -B tests/reflections-smoke.py
 python3 -B tests/effects-smoke.py
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Clerestory --out artifacts/clerestory

@@ -76,15 +76,15 @@ jobs:
       - name: Prepare a screen function and compare view, main screen and row lenses with a reference on Vulkan and WebGL
         run: python -B tests/screen-smoke.py
       - name: Prepare a resolve function and compare accumulated splats, depth tests and soft fades with a reference on Vulkan and WebGPU
-        run: python -B tests/accumulation-smoke.py
+        run: dotnet run tests/accumulation-smoke.cs
       - name: Hot reload a texture, model, material and shader in a running game, then repair a shader error
         run: python -B tests/hot-reload-smoke.py
       - name: Check HDR exposure, tone mapping, display conversion and the HUD
-        run: python -B tests/hdr-smoke.py
+        run: dotnet run tests/hdr-smoke.cs
       - name: Compare HDR bloom with a filter-chain reference on Vulkan and WebGL
-        run: python -B tests/bloom-smoke.py
+        run: dotnet run tests/bloom-smoke.cs
       - name: Check TAA motion vectors, railings, foliage, ghosting and history resets on Vulkan and WebGL
-        run: python -B tests/temporal-smoke.py
+        run: dotnet run tests/temporal-smoke.cs
       - name: Check ambient occlusion, reflection probes, screen reflections, fallback and disocclusion on Vulkan and WebGL
         run: python -B tests/reflections-smoke.py
       - name: Compare automatic exposure, grading, a focus pull and motion blur with a reference on Vulkan and WebGL
@@ -104,7 +104,7 @@ jobs:
       - name: Check image-based lighting across polished, rough and matte surfaces
         run: dotnet run tests/environment-smoke.cs
       - name: Compare independent samplers, UV channels, alpha coverage and image retirement
-        run: python -B tests/mapped-smoke.py
+        run: dotnet run tests/mapped-smoke.cs
       - name: Compare refraction, layered glass, sorting and shadow cutouts through a window
         run: python -B tests/glass-smoke.py
       - name: Check projected decals across a corner, fades, eviction and wall removal

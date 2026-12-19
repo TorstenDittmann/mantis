@@ -13,7 +13,7 @@ namespace Mantis.Probe;
 
 // An orthographic camera looks down -Z at 20 pixels per world unit. A gray wall covers the right
 // half at z = 0. Round splats add into the accumulation layer: two overlap in front of the sky, one
-// sits behind the wall's left edge and one fades softly just in front of it. accumulation-smoke.py
+// sits behind the wall's left edge and one fades softly just in front of it. accumulation-smoke.cs
 // writes the matching reference.
 internal static partial class Program
 {

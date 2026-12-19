@@ -47,7 +47,14 @@ public sealed class Rgb(int width, int height, byte[] pixels, byte[]? alpha = nu
         var pixels = new byte[width * height * 3];
         for (var y = 0; y < height; y++)
             Pixels.AsSpan(((top + y) * Width + left) * 3, width * 3).CopyTo(pixels.AsSpan(y * width * 3));
-        return new Rgb(width, height, pixels);
+        byte[]? alpha = null;
+        if (Alpha is not null)
+        {
+            alpha = new byte[width * height];
+            for (var y = 0; y < height; y++)
+                Alpha.AsSpan((top + y) * Width + left, width).CopyTo(alpha.AsSpan(y * width));
+        }
+        return new Rgb(width, height, pixels, alpha);
     }
 
     /// <summary>How many pixels have each colour.</summary>
