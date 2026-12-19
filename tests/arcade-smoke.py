@@ -19,12 +19,16 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 def test_arcade(url):
     with sync_playwright() as p:
         browser = launch(p)
-        page = browser.new_page(viewport={'width': 960, 'height': 700})
-        page.set_default_timeout(45000)
-        errors = page_errors(page)
-        page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
+        errors = []
         for slug, title, end in [('breakwater', 'Breakwater', 729), ('starfall', 'Starfall', 1290),
                                  ('locked-gate', 'The Locked Gate', 225)]:
+            # A fresh browser context per game, so a software GPU's state never carries over between games.
+            context = browser.new_context(viewport={'width': 960, 'height': 700})
+            page = context.new_page()
+            page.set_default_timeout(45000)
+            found = page_errors(page)
+            errors.append(found)
+            page.on('response', lambda r, found=found: found.append(r.url) if r.status >= 400 else None)
             page.goto(url + '/index.html#' + slug)
             expect(page.locator('#title')).to_have_text(title)
             page.wait_for_function('document.querySelector("#cover").naturalWidth > 0')
@@ -55,7 +59,8 @@ def test_arcade(url):
                 canvas = Image.open(io.BytesIO(shown))
                 assert canvas.getcolors(32) is None, f'Blank {title} camera for {key}'
             print(f'{title} playable in both views, replay cleared at {end}.', flush=True)
-        assert not errors, errors
+            context.close()
+        assert not any(errors), errors
         browser.close()
 
 
