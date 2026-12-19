@@ -51,7 +51,7 @@ host.Resolution = new ResolutionSettings(null, .75f, .75f); // fixed at 0.75
 3. A median within the budget steps the scale up as a probe. Display sync rounds frame times to the refresh and hides the headroom, so the controller has to try. Each probe that holds doubles the next step, up to 0.2. A median under 75 % of the budget shows the headroom directly and jumps to the estimated scale.
 4. A probe that misses returns to the scale before it and waits twice as long before the next one, up to 16 measurements. A view that is just over budget then holds one scale instead of pulsing. When frames at that scale get 20 % cheaper than before the miss, the view has changed and the wait ends.
 5. Ten consecutive frames end a measurement early when they are over budget after a probe, at least 1.5 times the budget, or under 75 % of it. A sudden expensive view, a missed probe or a return to a cheap view then costs a third of a measurement.
-6. Pauses over 250 ms, such as a hidden window or a load, and resizes restart the measurement.
+6. Pauses over 250 ms (or four budgets, if longer), such as a hidden window or a load, and resizes restart the measurement.
 
 Native offscreen hosts with adapting settings measure each frame until the device finishes, since they wait for it anyway. A browser page cannot block. An offscreen page that wants adaptation times its frames until `onSubmittedWorkDone` and passes the duration to `GpuHost.RecordFrameTime`.
 
