@@ -4,8 +4,9 @@ using static Mantis.Platform.MacOS.ObjC;
 namespace Mantis.Platform.MacOS;
 
 /// <summary>
-/// An NSWindow whose content view hosts a CAMetalLayer. Sizes passed in are points, as in AppKit and SDL;
-/// the drawable is points times backingScaleFactor. Events are read from NSApp before dispatch, so key
+/// An NSWindow whose content view hosts a CAMetalLayer. Sizes passed in are points, as in AppKit and SDL.
+/// The drawable is one pixel per point too, and Core Animation scales it up on Retina displays, so a game
+/// does not render two or three times the pixels of the same window on another platform. Events are read from NSApp before dispatch, so key
 /// events never reach the responder chain (no beeps, no menu shortcuts except Command-Q, which quits).
 /// Text input uses each key event's characters: dead keys and IME composition are not supported yet.
 /// </summary>
@@ -89,8 +90,6 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
     [UnmanagedCallersOnly]
     private static void DidChangeScale(nint self, nint selector, nint notification)
     {
-        if (Delegates.TryGetValue(self, out var window) && window._layer != 0)
-            Send(window._layer, Sel("setContentsScale:"), (double)window.DisplayScale);
         EventQueue.Push(Event.Of(EventKind.ScaleChanged));
         EventQueue.Push(Event.Of(EventKind.PixelSizeChanged));
     }
@@ -121,8 +120,7 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
         {
             if (SendBool(_window, Sel("isMiniaturized")) != 0) return (0, 0);
             var bounds = SendRect(_view, Sel("bounds"));
-            double scale = DisplayScale;
-            return ((int)Math.Round(bounds.Size.Width * scale), (int)Math.Round(bounds.Size.Height * scale));
+            return ((int)Math.Round(bounds.Size.Width), (int)Math.Round(bounds.Size.Height));
         }
     }
 
@@ -136,7 +134,8 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
             using var pool = new Pool();
             // A layer-hosting view: set the layer before turning on wantsLayer.
             _layer = Send(Send(Class("CAMetalLayer"), Sel("layer")), Sel("retain"));
-            Send(_layer, Sel("setContentsScale:"), (double)DisplayScale);
+            // One pixel per point. Core Animation magnifies the layer to the backing scale.
+            Send(_layer, Sel("setContentsScale:"), 1.0);
             Send(_view, Sel("setLayer:"), _layer);
             Send(_view, Sel("setWantsLayer:"), (byte)1);
         }

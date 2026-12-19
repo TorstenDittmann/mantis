@@ -29,7 +29,7 @@ while (true)
 | Gamepads | XInput (`xinput1_4`, then `xinput9_1_0`) | GameController framework, extended gamepad profile | evdev `/dev/input/event*` |
 | Audio | WASAPI shared mode, event driven, auto conversion | AudioQueue, three buffers | PulseAudio simple API (also PipeWire), then ALSA `default` |
 
-Window sizes are window units, as in SDL: pixels on X11 and Windows, points on macOS. `PixelSize` is the drawable size and `DisplayScale` the ratio to 96 DPI (`Xft.dpi` on X11, the window DPI on Windows, `backingScaleFactor` on macOS).
+Window sizes are window units, as in SDL: pixels on X11 and Windows, points on macOS. `PixelSize` is the drawable size and `DisplayScale` the ratio to 96 DPI (`Xft.dpi` on X11, the window DPI on Windows, `backingScaleFactor` on macOS). On macOS the drawable has one pixel per point, whatever the backing scale, and Core Animation scales it up on Retina displays. A 1280 × 720 window therefore renders 1280 × 720 pixels on every platform.
 
 `Key` values and names match SDL scancodes, and `PadButton` and `PadAxis` match SDL's gamepad enums, so input names, bindings and recordings made with the SDL host keep working. Stick values span −32768 to 32767 with up and left negative. Triggers span 0 to 32767. `Event.LayoutKey` is the letter or digit printed on the key in the current layout.
 
