@@ -122,11 +122,18 @@ public sealed class MeshColliderTests
             Assert.Equal(normal, inside.Normal);
         }
         // Warm the diagonal traversal itself, including both children and shared-edge ties.
-        Assert.Equal(1000, CastBatch(collider));
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        int hits = CastBatch(collider);
-        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
-        Assert.Equal(1000, hits);
+        for (int i = 0; i < 4; i++) Assert.Equal(1000, CastBatch(collider));
+        // The runtime can allocate once on this thread while it tiers up the hot loop (macOS CI saw
+        // 4144 bytes in one batch). A per-query allocation shows up in every batch, so one clean
+        // batch out of three is enough.
+        long bytes = long.MaxValue;
+        for (int attempt = 0; attempt < 3 && bytes != 0; attempt++)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            int hits = CastBatch(collider);
+            bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.Equal(1000, hits);
+        }
         Assert.Equal(0, bytes);
 
         static int CastBatch(MeshCollider shape)
