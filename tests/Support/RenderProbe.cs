@@ -104,6 +104,39 @@ public static class RenderProbe
         return results;
     }
 
+    /// <summary>Parse an optional <c>--out NEW_DIRECTORY</c> and create it. Returns null without one.</summary>
+    public static string? OutDirectory(string[] args, string script)
+    {
+        if (args is ["--out", var dir])
+        {
+            var path = Path.GetFullPath(dir);
+            Check.That(!Directory.Exists(path), $"{path} already exists");
+            Directory.CreateDirectory(path);
+            return path;
+        }
+        Check.That(args.Length == 0, $"usage: {script} [--out NEW_DIRECTORY]");
+        return null;
+    }
+
+    /// <summary>
+    /// A captured frame: from the browser result's base64 "png", which is removed from the result, or from the
+    /// native fixture's file. Saves a copy as out/name.png when out is set.
+    /// </summary>
+    public static Rgb Frame(JsonNode result, bool web, string nativePath, string? output, string name)
+    {
+        byte[] png;
+        if (web)
+        {
+            png = Convert.FromBase64String((string)result["png"]!);
+            result.AsObject().Remove("png");
+        }
+        else
+            png = File.ReadAllBytes(nativePath);
+        if (output is not null)
+            File.WriteAllBytes(Path.Combine(output, name + ".png"), png);
+        return Rgb.FromPng(png);
+    }
+
     /// <summary>A temporary directory that is removed on dispose.</summary>
     public sealed class Scratch : IDisposable
     {

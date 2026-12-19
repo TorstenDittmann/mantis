@@ -48,7 +48,7 @@ Use CLI or MCP `check` and read `environment["3d"]` for the initial dimensions, 
 
 ```sh
 dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~Environment'
-python3 -B tests/environment-smoke.py --out artifacts/studio
+dotnet run tests/environment-smoke.cs -- --out artifacts/studio
 ```
 
-Use the [visual test prerequisites](testing.md#visual-checks-without-hardware-acceleration) and a new output folder. The [test](../tests/environment-smoke.py) predicts the chrome highlight position from the light and camera directions. It measures the half-peak area on polished and rough spheres, compares both sides of a matte vase and verifies that rotation, intensity changes, removal and reloading have the expected texture costs.
+Use the [visual test prerequisites](testing.md#visual-checks-without-hardware-acceleration) and a new output folder. The [test](../tests/environment-smoke.cs) predicts the chrome highlight position from the light and camera directions. It measures the half-peak area on polished and rough spheres, compares both sides of a matte vase and verifies that rotation, intensity changes, removal and reloading have the expected texture costs.

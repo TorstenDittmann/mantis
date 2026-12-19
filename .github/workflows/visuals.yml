@@ -90,7 +90,7 @@ jobs:
       - name: Compare automatic exposure, grading, a focus pull and motion blur with a reference on Vulkan and WebGL
         run: python -B tests/effects-smoke.py --timings
       - name: Compare point and spot shadow coverage and local lighting across Vulkan and WebGL
-        run: python -B tests/local-lights-smoke.py
+        run: dotnet run tests/local-lights-smoke.cs
       - name: Match 117 clustered lamps with the analytic sum
         run: dotnet run tests/many-lights-smoke.cs
       - name: Walk the Gaslight route past hundreds of lamps and compare with an uncapped sum
@@ -102,15 +102,15 @@ jobs:
       - name: Compare wet ground, shelters, puddles, snow, lightning and falling rain on Vulkan and WebGL
         run: python -B tests/weather-smoke.py
       - name: Check image-based lighting across polished, rough and matte surfaces
-        run: python -B tests/environment-smoke.py
+        run: dotnet run tests/environment-smoke.cs
       - name: Compare independent samplers, UV channels, alpha coverage and image retirement
         run: python -B tests/mapped-smoke.py
       - name: Compare refraction, layered glass, sorting and shadow cutouts through a window
         run: python -B tests/glass-smoke.py
       - name: Check projected decals across a corner, fades, eviction and wall removal
-        run: python -B tests/decals-smoke.py
+        run: dotnet run tests/decals-smoke.cs
       - name: Compare soft transparent edges against the camera depth with a reference on Vulkan and WebGL
-        run: python -B tests/soft-smoke.py
+        run: dotnet run tests/soft-smoke.cs
       - name: Compare every debug capture pass with a reference and trace reversed normals to their OBJ file
         run: python -B tests/debug-smoke.py
       - name: Compare live pose revisions and shared instance uploads
