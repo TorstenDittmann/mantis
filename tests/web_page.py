@@ -43,12 +43,11 @@ def errors(page):
     return found
 
 
-def next_frame_png(page, previous, timeout=30):
-    """Wait until a capture=1 page draws a frame that differs from previous, and return it as PNG bytes."""
-    deadline = time.monotonic() + timeout
-    while True:
-        current = frame_png(page)
-        if current != previous:
-            return current
-        assert time.monotonic() < deadline, 'The page drew no new frame'
-        page.wait_for_timeout(100)
+def frame_after(page, action, timeout=180):
+    """Run action, such as a key press, then wait until a capture=1 page has drawn after it and return that frame
+    as PNG bytes. State changes apply when the event is handled, so any frame drawn later shows them."""
+    before = page.evaluate('window.mantisRenderer.frames')
+    action()
+    page.wait_for_function(f'window.mantisRenderer.frames > {before} && !window.mantisRenderer.busy',
+                           timeout=timeout * 1000)
+    return frame_png(page)

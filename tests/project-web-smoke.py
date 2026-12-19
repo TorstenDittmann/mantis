@@ -11,7 +11,7 @@ import threading
 
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
-from web_page import capture, errors as page_errors, frame_png, launch, next_frame_png
+from web_page import capture, errors as page_errors, frame_after, frame_png, launch
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ['dotnet', ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll']
@@ -148,10 +148,10 @@ def check(project, site, report, base):
         scene = frame_png(page)
         assert Image.open(io.BytesIO(scene)).getcolors(16) is None, 'Missing rendered scene'
         page.locator('canvas').focus()
-        page.keyboard.press('v')
+        flat = frame_after(page, lambda: page.keyboard.press('v'))
         expect(page.locator('#flat')).to_have_attribute('aria-pressed', 'true')
         expect(page.locator('#tick')).to_have_text('Tick 195')
-        next_frame_png(page, scene)
+        assert flat != scene, 'The flat view drew the same frame'
         # Take over and finish after the static files have loaded, with no server available.
         page.context.set_offline(True)
         assert page.evaluate('!navigator.onLine')
