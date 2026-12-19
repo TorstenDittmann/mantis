@@ -51,7 +51,7 @@ public partial class GpuHost
     {
         for (int i = 0; i < variants.Length; i++)
         {
-            if (variants[i] != 0) ReleaseGPUGraphicsPipeline(_device, variants[i]);
+            if (variants[i] != 0) ReleasePipeline(variants[i]);
             variants[i] = 0;
         }
     }
