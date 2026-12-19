@@ -68,6 +68,14 @@
         ]
       }
     },
+    "rock-plain": {
+      "source": "rock-plain.glsl",
+      "parameters": {
+        "pick": [
+          0
+        ]
+      }
+    },
     "steel": {
       "source": "steel.glsl",
       "parameters": {

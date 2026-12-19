@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "fd73a2a0b52ebc2371d18c2ddbc95c0998b750d341bd357b3f0d4b28c215f8b3",
+  "fingerprint": "f68f327f9d0b334fb1a5247418734e988da07f715276375dd5226ea9b37406fa",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original First Light models and surface functions by the Mantis authors, MIT",
@@ -70,6 +70,11 @@
       "bytes": 7341696,
       "license": null
     },
+    "rock-plain.glsl": {
+      "sha256": "87a9acc931fce400638dc92007fdbdaf5155e6df3ce3eee3e0cd3baed6e4fd2a",
+      "bytes": 3288,
+      "license": null
+    },
     "rock.glsl": {
       "sha256": "cafa93ba623fa4a40483628de16c7745548809545b0840afbac383ab950dc793",
       "bytes": 3396,
@@ -137,6 +142,7 @@
     "Prepared/8ee1aed7a3e4d475d5dda842159d3d71fcaec2cff0f220e8f62b4a2f4d6f0d7f.mtex": "e6617e6d10f0817e5ca9ac25b66f1ac3ecb555f4c67e4d5b9db194f942137890",
     "Prepared/973071787b70a7734fad3e71367baf066538a48d319a3c8279087e2ee05c4e9e.surface": "c0a8a8ef7d40c2a80c44bea094c5e568f49e7d6cd6683d47d1d8c2c1d76a2e59",
     "Prepared/9ae940caa43cf88b8d36ae14beae51b2b29b303cf0ecd6651903c13c43343f6b.mtex": "5354939c38a453a7a55ce69e19cc9bdffe47f54a5fc1d147bd329c4d90ff8b5d",
+    "Prepared/9ba6b05ea25fae615dceb3dab304ab0c937e440bde3fc708c3797bd28109be6b.surface": "325ee4ff946d74bddd825f57f3248b61d034f052f8bf5e04858555d42c7f5bd6",
     "Prepared/9d8818998e4d78205442a1c3f11f3e30fc8b1cd58b74a5de603c757f492a9052.surface": "d3956198faa3868468e92eb1ed931a72e5c513733e8034de83e03e2e48e11ff6",
     "Prepared/9f6f5982c914ef57190b118a33913a57ca631ce3dd7d86b014ee7f10cdd3b2f3.mtex": "5b742215026a8d2b014ac4aa422ff58209a6d0acab910a36a66037e61f646ea0",
     "Prepared/a0da0cc124b4aa753c20fc24b52471044ef8e1b7e0d9ed60f36c04c453acb791.mtex": "09af5f896c59505e6fd399f81ead3e836491156d637d3cb765bdd0d68870f889",
@@ -156,7 +162,7 @@
     "Prepared/f00b8cfd11cb32dc3b5c6643e129b09526d844b2d1d364952de49e7721cab7eb.surface": "bfd7aa4d0cd6bd697bf960f3482f878f8b8fd9bf6924e2f441525d9effe5dfde",
     "Prepared/f4ac973ffddcdb9ae3da0fb700af75684fac2d975418748adb42c913ed471f90.glb": "f4ac973ffddcdb9ae3da0fb700af75684fac2d975418748adb42c913ed471f90",
     "Prepared/fa37aa9aec727614454ed0db633f4762d5f76f7dce41d58d59a8da42e3aea5b1.mtex": "7fd74f412cccb37dc2d4a50d1fb6f4d0a16e971002e9e025f6167a885fd0e1b5",
-    "manifest.json": "039b72c434b444c0ac69c36532f7235b86e27fd4bb106c2e98091aa26e74f3f5"
+    "manifest.json": "c6549092eb4bc0034d3c48272e357a8c5ce3b12ba01c8aba7b499bf19c91cb2c"
   },
   "scenes": {
     "maps.glb": {
