@@ -557,7 +557,7 @@ public partial class GpuHost : IDisposable
             var shading = lit ? mesh.Shading : null;
             bool moved = shading?.Shader.Vertex != null;
             nint wanted = shading != null && (!shadow || moved)
-                ? SurfacePipeline(shading.Shader, shadow ? SurfaceProgram.Shadow
+                ? SurfacePipeline(shading.Shader, shadow ? camera ? SurfaceProgram.Prepass : SurfaceProgram.Shadow
                     : required == RenderPass.Transparent ? SurfaceProgram.Transparent : SurfaceProgram.Color, maps != null)
                 : maps != null ? required switch
                 {
