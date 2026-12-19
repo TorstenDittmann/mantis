@@ -11,13 +11,15 @@ Mantis is an open-source C# game engine for developers and coding agents. The sa
 
 ## First run
 
-Use the repository root and a .NET 10 SDK compatible with [global.json](global.json). The CPU path needs no display, GPU or browser. The first restore needs NuGet access or a populated package cache.
+Use the repository root and a .NET 11 SDK compatible with [global.json](global.json). [mise](https://mise.jdx.dev) installs every pinned tool from [mise.toml](mise.toml): the .NET SDK, Python, Bun and the naga shader translator. `mise run setup` adds the wasm-tools workload and the Python test packages in `.venv`. A .NET SDK installed another way works too. The CPU path needs no display, GPU or browser. The first restore needs NuGet access or a populated package cache.
 
 ```sh
+mise install
+mise run setup
 dotnet --version
 dotnet build -c Release
 dotnet test -c Release --no-build
-dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll run --project samples/Outpost --verify --expect-complete
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Outpost --verify --expect-complete
 dotnet run tools/roadmap.cs -- --check
 ```
 

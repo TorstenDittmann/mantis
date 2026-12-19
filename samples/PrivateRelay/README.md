@@ -4,7 +4,7 @@ PrivateRelay is a repeatable deployment test for the optional [Mantis TLS transp
 
 ## Run from the repository root
 
-Use Linux, Python 3.10 or newer, a .NET 10 SDK and a local Docker daemon with permission to create an internal bridge. The first run pulls a pinned Microsoft .NET runtime image if it is missing. The Docker daemon must be able to bind-mount the project’s build directory. No editor, GPU, production CA, persistent player accounts or existing server is needed.
+Use Linux, Python 3.10 or newer, a .NET 11 SDK and a local Docker daemon with permission to create an internal bridge. The first run pulls a pinned Microsoft .NET runtime image if it is missing. The Docker daemon must be able to bind-mount the project’s build directory. No editor, GPU, production CA, persistent player accounts or existing server is needed.
 
 ```sh
 python3 -B tests/private-relay-smoke.py

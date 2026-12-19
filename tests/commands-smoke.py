@@ -8,7 +8,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1]
 project = root / "samples/Outpost"
-cli = ["dotnet", root / "src/Mantis.Cli/bin/Release/net10.0/mantis.dll"]
+cli = ["dotnet", root / "src/Mantis.Cli/bin/Release/net11.0/mantis.dll"]
 env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
 server = subprocess.Popen([*cli, "mcp", "--project", project], cwd=root, env=env,
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)

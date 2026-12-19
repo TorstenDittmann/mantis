@@ -6,13 +6,13 @@ Write a model as a short text program, then have a coding agent prepare it, insp
 
 ## Install the optional compiler
 
-The integration uses Sculta 0.4.7. From the engine root, install the locked npm package with Node 18 or newer. Only the modeling machine needs this step.
+The integration uses Sculta 0.4.7. From the engine root, install the locked package with Bun (`mise install` provides it). Node.js 18 or newer also runs the launcher. Only the modeling machine needs this step.
 
 ```sh
-npm ci --prefix tools/sculta --ignore-scripts --no-audit --no-fund
+bun install --cwd tools/sculta --frozen-lockfile --ignore-scripts
 export MANTIS_SCULTA="$PWD/tools/sculta/node_modules/sculta-3d/bin/sculta.mjs"
 dotnet build -c Release
-cli=src/Mantis.Cli/bin/Release/net10.0/mantis.dll
+cli=src/Mantis.Cli/bin/Release/net11.0/mantis.dll
 dotnet "$cli" prepare --project samples/Astrolabe
 dotnet "$cli" check --project samples/Astrolabe
 dotnet "$cli" run --project samples/Astrolabe --verify --expect-complete
@@ -27,7 +27,7 @@ Sculta is licensed under [GPL-3.0-or-later](https://github.com/wrong-nebula/scul
 Most visual samples ship original MIT-licensed Sculta programs in `Art/` with ready-to-use GLBs in `Assets/`. Play or run those samples with the standard SDK. For example, change the [keeper's scarf](../samples/Mantis.LockedGate.View/Art/keeper.sculta) or the [dragonfly's clockwork](../samples/Ornithopter/Art/automaton.sculta) and regenerate just that project with Python 3 and Node 24.
 
 ```sh
-npm ci --prefix tools/sculta --ignore-scripts --no-audit --no-fund
+bun install --cwd tools/sculta --frozen-lockfile --ignore-scripts
 python3 tools/sample_models.py --project Mantis.LockedGate.View --write
 python3 tools/sample_models.py --project Ornithopter --write
 python3 tools/sample_models.py --check
@@ -49,10 +49,10 @@ dial = cyl(0.45,0.04) | mat("Bronze", metallic=0.8, roughness=0.45)
 hand = box(0.04,0.4,0.02, at=(0,0.17,0.04)) | group("Works") | mat("Gold", metallic=0.95)
 ```
 
-For a CPU preview of the isolated prop, use the [Sculta CLI](https://github.com/wrong-nebula/sculta/blob/main/docs/reference/cli.md) or its separate `sculta-mcp` server. With the npm installation, run this from the game project.
+For a CPU preview of the isolated prop, use the [Sculta CLI](https://github.com/wrong-nebula/sculta/blob/main/docs/reference/cli.md) or its separate `sculta-mcp` server. With the Bun installation, run this from the game project.
 
 ```sh
-node "$MANTIS_SCULTA" eval --strict --scene --json --render dial.png --view iso Art/dial.sculta
+bun "$MANTIS_SCULTA" eval --strict --scene --json --render dial.png --view iso Art/dial.sculta
 ```
 
 In `Art/prepare.json`, use the form that matches the game. Here the same source supplies a visible assembly and an optional static ray target.
@@ -79,4 +79,4 @@ Start `mantis mcp --project DIR`. The game author or agent writes the text sourc
 
 Inputs must be self-contained UTF-8 Sculta-Pipe programs up to 1 MiB. External file loads are rejected. Model files are evaluated in strict scene mode with a 60-second timeout. Each generated GLB is limited to 64 MiB, and the build has a 128 MiB generated-model budget. A verified unchanged preparation needs no compiler. A new source, compiler key or Mantis SDK version can invalidate that cache. Pass the intact prepared assets to machines without a compiler. Keep source-only files outside `Assets/`.
 
-The [CLI and MCP regression](../tests/sculta-smoke.py) checks hierarchy, PBR factors, mesh reduction, incremental edits, invalid imports, target settings and reuse without Sculta. Run it after the npm install and Release build with `python3 -B tests/sculta-smoke.py`.
+The [CLI and MCP regression](../tests/sculta-smoke.py) checks hierarchy, PBR factors, mesh reduction, incremental edits, invalid imports, target settings and reuse without Sculta. Run it after the Bun install and Release build with `python3 -B tests/sculta-smoke.py`.

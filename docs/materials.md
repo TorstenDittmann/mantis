@@ -64,7 +64,7 @@ The [packer](../src/Mantis.Rendering/PbrAtlas.cs) puts base and normal above ORM
 
 ```sh
 dotnet build src/Mantis.Cli -c Release
-dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll check --project samples/Foundry
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll check --project samples/Foundry
 ```
 
 In a project MCP session call `check` with `{}`. Look at `pbr["3d"]` or `pbr["2d"]`. Each view reports a distinct material count and the first 64 sets of factors and regions in draw-list order, before sampling, instancing and vertex tint. `truncated` indicates more entries. Compare the [frame profiler](render-profiling.md#inspect-one-frame) to see the actual draw counts, texture storage and uploads.

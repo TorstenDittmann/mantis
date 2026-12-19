@@ -6,7 +6,7 @@ Run the built-in scene from a source checkout using the [local CLI](../../docs/m
 
 ```sh
 dotnet build src/Mantis.Cli -c Release
-cli=src/Mantis.Cli/bin/Release/net10.0/mantis.dll
+cli=src/Mantis.Cli/bin/Release/net11.0/mantis.dll
 dotnet "$cli" play breach
 dotnet "$cli" capture breach --out intact.png
 dotnet "$cli" capture breach --breached --out open.png

@@ -13,7 +13,7 @@ import tempfile
 from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll'
+CLI = ROOT / 'src/Mantis.Cli/bin/Release/net11.0/mantis.dll'
 SAMPLE = ROOT / 'samples/Threshold/Assets/courtyard.glb'
 SCENES = {'gate': 'loose/courtyard.gltf', 'second': 'courtyard.glb'}
 CREDIT = 'loose/courtyard.bin'

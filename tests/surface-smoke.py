@@ -14,7 +14,7 @@ from PIL import Image, ImageChops
 
 from render_probe import ROOT, build, webgl
 
-CLI = ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll'
+CLI = ROOT / 'src/Mantis.Cli/bin/Release/net11.0/mantis.dll'
 DOTNET = shutil.which('dotnet')
 spec = importlib.util.spec_from_file_location('pbr', Path(__file__).with_name('pbr-smoke.py'))
 pbr = importlib.util.module_from_spec(spec)

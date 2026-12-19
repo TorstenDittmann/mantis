@@ -9,9 +9,13 @@ namespace Mantis.Cli;
 /// </summary>
 internal sealed class GameProject
 {
+    /// <summary>The framework of the engine and its host templates. A game must target the same one.</summary>
+    internal const string Framework = "net11.0";
+
     private readonly string _path;
     private readonly string _root;
     private readonly bool _installed;
+
 
     private GameProject(string path, string source)
     {
@@ -182,7 +186,7 @@ internal sealed class GameProject
             if (_installed) InstalledSdk.RefreshHint(_path, _root);
         }
         token.ThrowIfCancellationRequested();
-        string dll = Path.Combine(Path.GetDirectoryName(project)!, "bin", "Release", "net10.0",
+        string dll = Path.Combine(Path.GetDirectoryName(project)!, "bin", "Release", Framework,
             Path.GetFileNameWithoutExtension(project) + ".dll");
         if (!File.Exists(dll)) throw new ArgumentException($"Build the {target} host before using --no-build.");
         return dll;

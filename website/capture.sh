@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p static/public
-mantis=(dotnet ../src/Mantis.Cli/bin/Release/net10.0/mantis.dll)
+mantis=(dotnet ../src/Mantis.Cli/bin/Release/net11.0/mantis.dll)
 dotnet build ../src/Mantis.Cli -c Release
 out=$(mktemp -d)
 # Every second tick of four shots: the knight, the walk, the falls and the sunrise.

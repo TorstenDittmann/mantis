@@ -10,8 +10,8 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "samples/PrivateRelay"
-APP = PROJECT / "bin/Release/net10.0"
-IMAGE = "mcr.microsoft.com/dotnet/runtime@sha256:21d7f7b3d42da24365f872cf2f1ecf2eb7fa06dbe64f4734f8caccf227d9be5a"
+APP = PROJECT / "bin/Release/net11.0"
+IMAGE = "mcr.microsoft.com/dotnet/runtime@sha256:2fc7f5d84632998be6127d62c7dc5ce1957153f2a2ef2ad005bee59143c5d41a"
 
 
 def docker(*args):

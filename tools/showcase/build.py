@@ -46,7 +46,7 @@ def build(out, cli, games):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=ROOT / "artifacts/showcase", help="New directory for the site")
-    parser.add_argument("--cli", type=Path, default=ROOT / "src/Mantis.Cli/bin/Release/net10.0/mantis.dll")
+    parser.add_argument("--cli", type=Path, default=ROOT / "src/Mantis.Cli/bin/Release/net11.0/mantis.dll")
     parser.add_argument("--without-gate", action="store_true", help="Include only Breakwater and Starfall")
     args = parser.parse_args()
     games = {"breakwater": "Breakwater", "starfall": "Starfall"}

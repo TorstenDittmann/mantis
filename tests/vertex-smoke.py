@@ -20,7 +20,7 @@ from PIL import Image, ImageChops
 
 from render_probe import ROOT, build, webgl
 
-CLI = ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll'
+CLI = ROOT / 'src/Mantis.Cli/bin/Release/net11.0/mantis.dll'
 DOTNET = shutil.which('dotnet')
 
 SURFACE = '''// The instance color tints each blade.

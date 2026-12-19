@@ -1,6 +1,6 @@
 # Native graphics smoke test
 
-On an Ubuntu Linux runner with the .NET 10 SDK, run these commands from the repository root.
+On an Ubuntu Linux runner with the .NET 11 SDK, run these commands from the repository root.
 
 ```sh
 sudo apt-get update

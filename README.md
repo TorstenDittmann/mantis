@@ -22,14 +22,14 @@
 
 | Built for agents | What it does | Learn more |
 | --- | --- | --- |
-| C# development | Build and run C# games with the .NET 10 CLI. | [Build your first game](#build-your-first-game) |
+| C# development | Build and run C# games with the .NET 11 CLI. | [Build your first game](#build-your-first-game) |
 | Deterministic replay | Compare seeded runs at the first divergent tick. | [Replay](docs/replay.md) |
 | Headless simulation | Run fixed-step simulations on the CPU in CI. | [Use the CLI](#use-the-cli) |
 | MCP integration | Build, replay and inspect game state from a coding agent. | [Agents](docs/agents.md) |
 
 ## Build your first game
 
-Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), download the [0.4.0-beta.4 ZIP and checksum](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.4), then [verify and extract the kit](docs/beta-start.md#install-the-local-tool). Run these commands in the extracted directory.
+Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), download the [0.4.0-beta.4 ZIP and checksum](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.4), then [verify and extract the kit](docs/beta-start.md#install-the-local-tool). Run these commands in the extracted directory.
 
 ```sh
 dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.4
@@ -87,11 +87,11 @@ The [courier](samples/Crossing/Art/courier.sculta), [mechanical wings](samples/O
 
 ## Use the CLI
 
-From a source checkout, build once and define a local shell function. These commands verify the entire village route and inspect the courier as the wall breaks.
+From a source checkout, install the pinned tools with [mise](https://mise.jdx.dev) (`mise install` reads [mise.toml](mise.toml)) or use any .NET 11 SDK. Build once and define a local shell function. These commands verify the entire village route and inspect the courier as the wall breaks.
 
 ```sh
 dotnet build -c Release
-mantis() { dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll "$@"; }
+mantis() { dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll "$@"; }
 mantis run --project samples/Crossing --verify --expect-complete --save crossing.json
 mantis inspect crossing.json courier --tick 783
 ```

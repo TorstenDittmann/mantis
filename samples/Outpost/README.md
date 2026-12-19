@@ -22,8 +22,8 @@ From the repository root, run the built-in route on a CPU and save the trace. Us
 
 ```sh
 dotnet build src/Mantis.Cli -c Release
-dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll run --project samples/Outpost --verify --expect-complete --save outpost.json
-dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll play --project samples/Outpost
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Outpost --verify --expect-complete --save outpost.json
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll play --project samples/Outpost
 ```
 
 ## Inspect the route
@@ -52,7 +52,7 @@ Save this array as `chip.json`. The player aims down to the left and removes a v
 Run a one-tick regression test against the ice count.
 
 ```sh
-dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll run --project samples/Outpost --replay chip.json --until 1 --verify --expect ice.removed=1
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Outpost --replay chip.json --until 1 --verify --expect ice.removed=1
 ```
 
 [Game.cs](Game.cs) defines the movement, collision checks, objectives, spatial audio and route. [Drifts.cs](Drifts.cs) uses one editable grid for collision, raycasts and visible geometry. [Station.cs](Station.cs) batches static scenery on first draw. Headless runs skip the rendering work.
