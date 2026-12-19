@@ -8,7 +8,7 @@ Start with the [installed tool](beta-start.md). New games contain a project-spec
 
 On a project server call `doctor` with `{}` before building. Read `ready`, `engine`, `project`, `targets` and `issues` in the `mantis.doctor/1` report. A setup failure returns `isError: true` and the JSON report in text content. Follow its issue actions, then retry. Restart the server after changing its environment. No paths or environment values are returned. This preflight never builds the project. For a missing Game.csproj use `mantis doctor --project DIR --json` before server launch.
 
-Allow time for the first `check`, `run` or `export_web` when setting your MCP client's tool timeout. The server can stay silent while .NET restores dependencies and compiles. The [independent trial](beta-record.md#independent-first-session) needed just over two minutes for its first check on a busy CPU. If a client times out, cancel the outstanding request before retrying.
+Allow time for the first `check`, `run` or `export_web` when setting your MCP client's tool timeout. With the `wasm-tools` workload installed, `export_web` compiles ahead of time, which adds a minute or two to the first export of a project. The server can stay silent while .NET restores dependencies and compiles. The [independent trial](beta-record.md#independent-first-session) needed just over two minutes for its first check on a busy CPU. If a client times out, cancel the outstanding request before retrying.
 
 For agent-authored models you can export GLB from Sculta directly and put that file in Art. Use a GLB recipe for independent builds. Use the external Sculta adapter below only for automatic rebuilds from text.
 
