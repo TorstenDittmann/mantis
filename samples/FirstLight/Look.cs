@@ -287,6 +287,8 @@ partial class Film
         new(V(7, -27, -30), 11, .025f, V(.85f, .9f, .94f)) { Drift = V(.2f, 1.1f, .9f) },
     ];
     ScreenEffect? grade;
+    ResolveEffect? falls;
+    static Vector3 BalanceOf(float dawn) => L(V(.9f, .98f, 1.08f), V(1.1f, .98f, .84f), dawn);
 
     void Present(Vector3 from, float aspect)
     {
@@ -318,7 +320,7 @@ partial class Film
         Animate(from);
         if (time < 21 || time > 26.5f) scene.Batches.Add(motes!.Bind(moteMesh!, RenderPass.Transparent) with { SoftDistance = .2f });
         if (time > 27 && flock != null) scene.Batches.Add(new(flock, [one]) { Passes = RenderPass.Color });
-        if (time > 17 && sprayNow != null) scene.Batches.Add(sprayNow.Bind(sprayMesh!, RenderPass.Transparent) with { SoftDistance = .6f });
+        if (time > 17 && sprayNow != null) scene.Batches.Add(sprayNow.Bind(sprayMesh!, RenderPass.Accumulate) with { SoftDistance = .6f });
         var light = Lighting.DirectionalShadow(L(V(0, 5, 12), V(0, -3, -16), S(17, 25, time)), sun, 44 + 58 * S(17, 25, time), 2048);
         var haze = L(V(.33f, .45f, .58f), V(.78f, .52f, .36f), dawn);
         // The low sun is warm but dim. Exposure rises with it.
@@ -344,11 +346,16 @@ partial class Film
         // No temporal anti-aliasing: its motion pass would draw the forest a third time, and
         // multisampling already smooths the edges without the smear TAA leaves on swaying grass.
         scene.Temporal = null;
+        // The falls: the parcels' layer becomes water. Brightness follows the key, as the film's did.
+        falls ??= assets.Resolve("falls").CreateEffect();
+        var amber = V(1, .49f, .151f);
+        scene.Resolve = falls.With("key", new Vector4(L(V(.62f, .81f, 1), amber, dawn) / BalanceOf(dawn), dawn))
+            .With("flow", new Vector4(.435f, float.Lerp(.78f, .58f, dawn), 0, 0));
         scene.SortTransparent(from);
         scene.CameraShot = time < 10 ? 0 : time < 20 ? 1 : time < 27 ? 2 : 3;
         grade ??= assets.Screen("grade").CreateEffect();
         // White balance moves from blue hour to amber as the sun clears the ridge.
-        var balance = L(V(.9f, .98f, 1.08f), V(1.1f, .98f, .84f), dawn);
+        var balance = BalanceOf(dawn);
         var onScreen = Vector4.Transform(new Vector4(sun, 0), scene.ViewProjection);
         Vector3 flare = onScreen.W > 0 ? V(.5f + .5f * onScreen.X / onScreen.W, .5f - .5f * onScreen.Y / onScreen.W, dawn) : Vector3.Zero;
         scene.Lens = new Lens

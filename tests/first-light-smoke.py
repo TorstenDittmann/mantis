@@ -14,8 +14,9 @@ from cinematic_smoke import site
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / 'src/Mantis.Cli/bin/Release/net10.0/mantis.dll'
 # No temporal anti-aliasing, so no motion stage: it would draw the forest a third time.
-# Screen-space occlusion adds its own stage after the depth prepass.
-STAGES = ['shadow', 'depth', 'occlusion', 'opaque', 'transparent', 'atmosphere', 'postProcess']
+# Screen-space occlusion adds its own stage after the depth prepass. The falls splat into the
+# accumulation layer, and their resolve function turns it into water before the fog.
+STAGES = ['shadow', 'depth', 'occlusion', 'opaque', 'transparent', 'accumulate', 'resolve', 'atmosphere', 'postProcess']
 TICK = 120
 
 

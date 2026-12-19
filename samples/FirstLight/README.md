@@ -41,7 +41,7 @@ dotnet run --project Checks -c Release -- motion
 
 Water.cs seeds streams along the river edge and traces their ballistic arcs against the rock heights in Basin.cs. A ledge redirects part of the stream downslope and throws smaller droplets into the air. The pool mesh stores a blend of the nearby strike directions, distances and strengths, and [water.glsl](Art/water.glsl) turns them into moving normals and foam.
 
-The water runs at 43.5% of the main clock. A full uninterrupted 35 m drop takes about 6.1 seconds on screen. Each rebound stores where its source crossed the lip and how long it took to reach the rock, so a surge at the lip drives a later burst of white water at impact. Wind.cs evaluates one parcel in twelve at the current water clock and draws it as a soft disc that fades against the rocks behind it. Five fog volumes in the scene's atmosphere hold the spray where the falls strike the ledge and the pool.
+The water runs at 43.5% of the main clock. A full uninterrupted 35 m drop takes about 6.1 seconds on screen. Each rebound stores where its source crossed the lip and how long it took to reach the rock, so a surge at the lip drives a later burst of white water at impact. Wind.cs evaluates every parcel at the current water clock and splats it into the engine's [accumulation layer](../../docs/accumulation.md) as a soft disc facing the camera, adding its charge, its distance, its aeration and its brightness. Art/falls.glsl, a resolve function, rebuilds one body of water from that layer as the original film did: density sets the opacity, its slope gives a normal, flowing noise breaks the sheet up, and clear teal water turns to foam where it is aerated. Five fog volumes in the scene's atmosphere hold the spray where the falls strike the ledge and the pool.
 
 The collision paths and mean impact field are computed once. This approximates steady discharge over fixed rocks. It does not solve pressure or conserve the volume in the pool.
 
@@ -53,7 +53,7 @@ The collision paths and mean impact field are computed once. This approximates s
 - Film.cs controls the Mantis game, camera paths, light, fixed clock and replay. Forest.cs places the forest, Gorge.cs builds the escarpment, cascade and pool, and Knight.cs rigs the knight, cape and hair. Wear.cs dents the plates once on load, and Collision.cs keeps the cape clear of the armour.
 - Art/forge.py writes the Sculta lofts, tubes and other solids. The 589 character and equipment parts have 353,020 triangles. The 18 environment meshes have 29,222 triangles before instancing. `mantis prepare` copies the two GLBs and compiles the surface and screen functions into Assets/Prepared.
 
-Compared with the earlier Apple-only viewer, which had its own Metal renderer and scanned texture maps, the materials sample one texture set per surface where the old shader blended several, the spray is drawn from a sixth of the parcels as soft streaks, the mist uses fog volumes and the pool's wave height is carried in its normals. Its chapter keys are not part of the standard player.
+Compared with the earlier Apple-only viewer, which had its own Metal renderer and scanned texture maps, the materials sample one texture set per surface where the old shader blended several, 3D value noise stands in for the baked wind and impact volumes that shaped the water, the mist uses fog volumes and the pool's wave height is carried in its normals. Its chapter keys are not part of the standard player.
 
 ## Edit the scene
 
