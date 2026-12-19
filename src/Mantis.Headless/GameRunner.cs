@@ -37,6 +37,7 @@ public static class GameRunner
                 var bloom = new Dictionary<string, object?>();
                 var temporal = new Dictionary<string, object?>();
                 var reflections = new Dictionary<string, object?>();
+                var postEffects = new Dictionary<string, object?>();
                 var localLights = new Dictionary<string, object>();
                 var environment = new Dictionary<string, object?>();
                 foreach (bool depth in new[] { false, true })
@@ -76,6 +77,26 @@ public static class GameRunner
                                 blend = p.Blend, intensity = p.Intensity, size = p.Map.Size
                             }).ToArray()
                         };
+                    postEffects[view] = new
+                    {
+                        autoExposure = scene.AutoExposure is { } auto ? new
+                        {
+                            minStops = auto.MinStops, maxStops = auto.MaxStops,
+                            lightAdaptation = auto.LightAdaptation, darkAdaptation = auto.DarkAdaptation
+                        } : null,
+                        grading = scene.Grading is { } grade ? new
+                        {
+                            temperature = grade.Temperature, tint = grade.Tint, contrast = grade.Contrast,
+                            saturation = grade.Saturation, lift = new[] { grade.Lift.X, grade.Lift.Y, grade.Lift.Z },
+                            gamma = new[] { grade.Gamma.X, grade.Gamma.Y, grade.Gamma.Z },
+                            gain = new[] { grade.Gain.X, grade.Gain.Y, grade.Gain.Z }
+                        } : null,
+                        depthOfField = scene.DepthOfField is { } focus ? new
+                        {
+                            focusDistance = focus.FocusDistance, focusRange = focus.FocusRange, radius = focus.Radius
+                        } : null,
+                        motionBlur = scene.MotionBlur is { } blur ? new { shutter = blur.Shutter } : null
+                    };
                     environment[view] = scene.Environment is { } env ? new
                     {
                         size = env.Map.Size, width = env.Map.Width, height = env.Map.Height,
@@ -98,7 +119,7 @@ public static class GameRunner
                 static string[] Resources(FrameResource mask) => Enum.GetValues<FrameResource>()
                     .Where(r => (mask & r) != 0)
                     .Select(r => JsonNamingPolicy.CamelCase.ConvertName(r.ToString())).ToArray();
-                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, mappedMaterials, shaderMaterials, hdrExposure, bloom, temporal, reflections, localLights, environment,
+                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, mappedMaterials, shaderMaterials, hdrExposure, bloom, temporal, postEffects, reflections, localLights, environment,
                     assets = assets.Metadata, replayTicks = session.LastTick, format = TraceData.FormatFor(game), objects = game.State.Select(p => p.Key) }));
                 return 0;
             }

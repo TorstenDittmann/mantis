@@ -1,20 +1,17 @@
-sealed partial class Film
+partial class Film
 {
     const int W = 49, N = 46, Guides = 112, Fibres = 6, Strands = Guides * Fibres, Steps = 24;
     Vector3[] cloth = new Vector3[W * N + Guides * Steps], old = new Vector3[W * N + Guides * Steps];
     Mesh cape;
-#if !FIRST_LIGHT_WEB
     Mesh hair;
     ModelScene knight;
     ModelPrimitive[] parts;
-#endif
     Matrix4x4[] bones;
     Matrix4x4 chest;
     enum Joint { Chest, Head, Belt, Sword, Arm, Wrist, Palm, Fingers, Thigh, Kneecap, Shin, Boot }
     record struct Binding(Joint Joint, int Side);
     Binding[] bindings = [];
     Vector2[] outsole;
-#if !FIRST_LIGHT_WEB
     readonly List<(Mesh mesh, int index)> armour = [];
     static Binding Bind(string n)
     {
@@ -32,7 +29,7 @@ sealed partial class Film
         if (n.StartsWith("fauld") || n.StartsWith("goldrim") || n.Contains("belt") || n.StartsWith("goldstud")) return new(Joint.Belt, 0);
         return new(Joint.Chest, 0);
     }
-    // Retain individual solids for contacts. Metal can render all pieces
+    // Retain individual solids for contacts. The renderer draws all pieces
     // fixed to a common joint and material in a single indexed draw.
     void BatchArmour()
     {
@@ -122,7 +119,6 @@ sealed partial class Film
         hair = new(new Vertex[Strands * Steps * 2], Enumerable.Range(0, Strands).SelectMany(j => strip.Indices.Select(i => i + (uint)(j * Steps * 2))).ToArray());
         kinds[hair] = 14;
     }
-#endif
     static Vector3 Anchor(int x)
     {
         float u = x / (W - 1f) - .5f;
@@ -423,10 +419,9 @@ sealed partial class Film
         var cap = CreateRotationX(-.52f * bend, Y * .49f) * thigh;
         return (thigh, shin, target.Boot, cap);
     }
-#if !FIRST_LIGHT_WEB
     void Pose()
     {
-        foreach (var (mesh, i) in armour) scene.Add(mesh, bones[i], Vector4.One);
+        foreach (var (mesh, i) in armour) scene.Add(Dress(mesh), bones[i], Vector4.One);
         for (int i = 0; i < W * N; i++)
         {
             int x = i % W, j = i / W;
@@ -447,7 +442,6 @@ sealed partial class Film
             for (int k = 0; k < 2; k++) hair.Vertices[i * 2 + k] = new(Vector3.Transform(center + axis * ((k * 2 - 1) * w), chest), Vector3.TransformNormal(normal, chest), new Vector4(Vector3.TransformNormal(tangent, chest), 1), new(strand, v));
         }
         cape.MarkVerticesChanged(); hair.MarkVerticesChanged();
-        scene.Add(cape, Identity, Vector4.One); scene.Add(hair, Identity, Vector4.One);
+        scene.Add(Dress(cape), Identity, Vector4.One); scene.Add(Dress(hair), Identity, Vector4.One);
     }
-#endif
 }

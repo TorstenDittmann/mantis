@@ -1,4 +1,4 @@
-sealed partial class Film
+partial class Film
 {
     static float Trail(float x, float z)
     {

@@ -113,7 +113,7 @@ public sealed partial class SdlHost
             long bytesPerPixel = (_color != 0 ? 4 : 0) + (_depth != 0 ? 4 : 0) + (_postColor != 0 ? colorBytes : 0)
                 + (_refractionColor != 0 ? colorBytes : 0)
                 + (_multisampleColor != 0 ? LitSamples * colorBytes : 0) + (_multisampleDepth != 0 ? LitSamples * 4 : 0);
-            return pixels * bytesPerPixel + ViewBytes + SunTargetBytes + BloomBytes + TemporalBytes + ReflectionBytes
+            return pixels * bytesPerPixel + ViewBytes + SunTargetBytes + BloomBytes + TemporalBytes + EffectBytes + ReflectionBytes
                 + (_localAtlas != 0 ? 4L * TileSize * TileSize * LocalLightBuffer.Columns * LocalLightBuffer.Rows : 0);
         }
     }
@@ -198,7 +198,7 @@ public sealed partial class SdlHost
 
         if (plan.Has(FrameStage.PostProcess))
         {
-            if (_postPipeline == 0) _postPipeline = CreatePipeline("post", 2, post: true);
+            if (_postPipeline == 0) _postPipeline = CreatePipeline("post", 3, post: true);
             if (_postColor == 0)
             {
                 try { _postColor = Target(Width, Height, _worldFormat, SampledColor); }
@@ -251,14 +251,21 @@ public sealed partial class SdlHost
         }
     }
 
-    // Matches the post vertex block: tint and exposure, the lens and linear output flag, then bloom intensity.
-    private readonly record struct PostUniforms(Vector4 Grade, Vector4 Lens, Vector4 Glow = default);
+    // Matches the post vertex block: tint and exposure, the lens and linear output flag, bloom
+    // intensity and the automatic exposure flag, then the four color grading vectors.
+    private readonly record struct PostUniforms(Vector4 Grade, Vector4 Lens, Vector4 Glow = default)
+    {
+        public Vector4 Balance { get; init; }
+        public Vector4 Lift { get; init; }
+        public Vector4 Gamma { get; init; }
+        public Vector4 Gain { get; init; }
+    }
 
     private float Exposure(Scene scene) =>
         _worldFormat == FloatColor && scene.HdrExposure is { } stops ? MathF.Pow(2, stops) : 0;
 
     private void DrawPost(nint commands, nint source, nint destination, nint pipeline, PostUniforms uniforms,
-        nint bloom = 0, Lens? lens = null, bool view = false)
+        nint bloom = 0, Lens? lens = null, bool view = false, nint exposure = 0)
     {
         var effect = lens?.Screen;
         if (effect != null) pipeline = ScreenPipeline(effect.Shader, view);
@@ -270,13 +277,14 @@ public sealed partial class SdlHost
         try
         {
             BindGPUGraphicsPipeline(pass, pipeline);
-            // Without bloom the second slot repeats the source. The shader does not read it.
+            // Without bloom or automatic exposure the slots repeat the source. The shader does not read them.
             ReadOnlySpan<GPUTextureSamplerBinding> textures =
             [
                 new() { Texture = source, Sampler = _sampler },
-                bloom != 0 ? new() { Texture = bloom, Sampler = _linearSampler } : new() { Texture = source, Sampler = _sampler }
+                bloom != 0 ? new() { Texture = bloom, Sampler = _linearSampler } : new() { Texture = source, Sampler = _sampler },
+                new() { Texture = exposure != 0 ? exposure : source, Sampler = _sampler }
             ];
-            BindGPUFragmentSamplers(pass, 0, textures, 2);
+            BindGPUFragmentSamplers(pass, 0, textures, 3);
             Push(commands, uniforms);
             if (effect != null) PushScreen(commands, effect, lens!.Value.Time);
             DrawGPUPrimitives(pass, 3, 1, 0, 0);

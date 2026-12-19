@@ -125,8 +125,8 @@ public static class RenderDebug
 
     /// <summary>
     /// Change the scene for a debug frame and return what it replaced. Hosts call this inside Draw and
-    /// restore the result afterward. Debug frames draw the main camera without HDR, bloom, lens, fog or
-    /// the HUD, single-sampled on black, so every pixel holds an exact encoded value. Motion keeps a
+    /// restore the result afterward. Debug frames draw the main camera without HDR, bloom, post effects,
+    /// lens, fog or the HUD, single-sampled on black, so every pixel holds an exact encoded value. Motion keeps a
     /// temporal history to measure against.
     /// </summary>
     public static Saved Apply(Scene scene, DebugView view)
@@ -136,8 +136,18 @@ public static class RenderDebug
         if (!scene.Lighting.HasValue)
             throw new ArgumentException("Debug captures need a lit 3D scene with Scene.Lighting.");
         var saved = new Saved(scene.HdrExposure, scene.Bloom, scene.Lens, scene.PostTint, scene.Atmosphere,
-            scene.Temporal, scene.ClearColor);
+            scene.Temporal, scene.ClearColor)
+        {
+            AutoExposure = scene.AutoExposure,
+            Grading = scene.Grading,
+            DepthOfField = scene.DepthOfField,
+            MotionBlur = scene.MotionBlur,
+        };
         scene.Bloom = null;
+        scene.AutoExposure = null;
+        scene.Grading = null;
+        scene.DepthOfField = null;
+        scene.MotionBlur = null;
         scene.HdrExposure = null;
         scene.Lens = null;
         scene.Atmosphere = null;
@@ -152,8 +162,17 @@ public static class RenderDebug
     public readonly record struct Saved(float? HdrExposure, Bloom? Bloom, Lens? Lens, Vector3? PostTint,
         Atmosphere? Atmosphere, TemporalAntialiasing? Temporal, Vector4 ClearColor)
     {
+        public AutoExposure? AutoExposure { get; init; }
+        public ColorGrading? Grading { get; init; }
+        public DepthOfField? DepthOfField { get; init; }
+        public MotionBlur? MotionBlur { get; init; }
+
         public void Restore(Scene scene)
         {
+            scene.AutoExposure = AutoExposure;
+            scene.Grading = Grading;
+            scene.DepthOfField = DepthOfField;
+            scene.MotionBlur = MotionBlur;
             scene.HdrExposure = HdrExposure;
             scene.Bloom = Bloom;
             scene.Lens = Lens;

@@ -93,7 +93,7 @@ public sealed partial class SdlHost
         }
         if (scene.Views.Count == 0) return;
 
-        if (_lensPipeline == 0) _lensPipeline = CreatePipeline("post", 2, post: true, format: SrgbColor);
+        if (_lensPipeline == 0) _lensPipeline = CreatePipeline("post", 3, post: true, format: SrgbColor);
         foreach (var view in scene.Views)
         {
             var target = _views[view.Target];

@@ -172,6 +172,8 @@ public sealed partial class SdlHost : IDisposable
         _localLights.Update(scene, _refractionColor != 0);
         PrepareLocalShadows();
         PrepareViews(scene);
+        PrepareEffects(plan, scene);
+        _activeEffects.Clear();
         bool download = pngPath is not null || KeepPixels;
         if (!download) Pixels = null;
         if (download && _download == 0)
@@ -235,10 +237,23 @@ public sealed partial class SdlHost : IDisposable
                         float exposure = Exposure(scene);
                         KeepReflectionHistory(commands);
                         nint world = _motionActive ? ResolveTemporal(commands, scene, exposure) : _postColor;
-                        nint glow = scene.Bloom is { } bloom ? DrawBloom(commands, world, bloom, exposure) : 0;
+                        if (world != _postColor) _activeEffects.Add("temporal");
+                        world = DrawEffects(commands, scene, world);
+                        nint glow = scene.Bloom is { } bloom ? DrawBloom(commands, world, bloom, exposure, ExposureMap) : 0;
+                        if (glow != 0) _activeEffects.Add("bloom");
+                        bool graded = scene.Grading.HasValue && exposure > 0;
+                        if (graded) _activeEffects.Add("grading");
+                        Span<float> grade = stackalloc float[PostEffectData.GradeFloats];
+                        PostEffectData.FillGrade(grade, graded ? scene.Grading : null);
                         DrawPost(commands, world, _color, _postPipeline, new(
                             new(scene.PostTint ?? Vector3.One, exposure), (scene.Lens ?? new()).Uniforms,
-                            new(glow != 0 ? scene.Bloom!.Value.Intensity : 0, 0, 0, 0)), glow, scene.Lens);
+                            new(glow != 0 ? scene.Bloom!.Value.Intensity : 0, ExposureMap != 0 ? 1 : 0, 0, 0))
+                            {
+                                Balance = new(grade[0], grade[1], grade[2], grade[3]),
+                                Lift = new(grade[4], grade[5], grade[6], grade[7]),
+                                Gamma = new(grade[8], grade[9], grade[10], grade[11]),
+                                Gain = new(grade[12], grade[13], grade[14], grade[15])
+                            }, glow, scene.Lens, exposure: ExposureMap);
                         post = Elapsed(begin);
                         break;
                     }
@@ -467,8 +482,9 @@ public sealed partial class SdlHost : IDisposable
         if (debug) uniforms.Material.W = (float)_debug;
         if (debug && scene.Batches.Count > RenderDebug.MaxDraws + 1)
             throw new InvalidOperationException($"Debug captures support at most {RenderDebug.MaxDraws + 1} draws.");
-        // With an atmosphere or soft transparent draws the camera depth holds every opaque surface,
-        // so fog stops at the ground and mist fades where it meets a prop.
+        // With an atmosphere, depth of field or soft transparent draws the camera depth holds every
+        // opaque surface, so fog stops at the ground, the focus blur sees every surface and mist fades
+        // where it meets a prop.
         bool fogDepth = camera && RenderGraph.DepthCoversOpaque(scene);
         // Soft edges read the main camera's depth, so camera views draw them hard.
         bool softPass = required == RenderPass.Transparent && _activeView == null;
@@ -598,6 +614,7 @@ public sealed partial class SdlHost : IDisposable
             ReleaseTemporal(pipelines: true);
             ReleaseBloom(pipeline: true);
             ReleaseReflections();
+            ReleaseEffects(pipeline: true);
             ReleaseViews();
             ReleaseScreens();
             if (_postPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _postPipeline);
