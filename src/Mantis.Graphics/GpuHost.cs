@@ -513,10 +513,13 @@ public partial class GpuHost : IDisposable
             var maps = mesh.Maps;
             // A view never samples the texture it is drawing.
             if (active != null && maps != null && Samples(maps, active.Target)) continue;
-            // Surface shaders replace the lit color program. Their shadows use the shared depth program.
+            // Surface shaders replace the lit color program. Their shadows use the shared depth program
+            // unless a vertex function moves the vertices, which then move in depth too.
             var shading = lit ? mesh.Shading : null;
-            nint wanted = shading != null && !shadow
-                ? _surfacePipelines[(shading.Shader, required == RenderPass.Transparent, maps != null)].Handle
+            bool moved = shading?.Shader.Vertex != null;
+            nint wanted = shading != null && (!shadow || moved)
+                ? SurfacePipeline(shading.Shader, shadow ? SurfaceProgram.Shadow
+                    : required == RenderPass.Transparent ? SurfaceProgram.Transparent : SurfaceProgram.Color, maps != null)
                 : maps != null ? required switch
                 {
                     RenderPass.Shadow => _cutoutPipeline,
@@ -548,6 +551,7 @@ public partial class GpuHost : IDisposable
                 uniforms.Pbr = uniforms.Pbr with { Transmission = uniforms.Pbr.Transmission with { W = soft } };
                 Push(commands, uniforms);
                 if (shading != null && !shadow) PushSurface(commands, shading);
+                if (moved) PushVertexSurface(commands, shading!);
                 previous = mesh.Surface;
                 previousMaterial = mesh.Material;
                 previousShading = shading;
