@@ -62,7 +62,8 @@ internal sealed partial class WebRenderer
     private static bool _profiling;
     // Temporal anti-aliasing: this frame's and the previous unjittered camera, the jitter in normalized
     // device coordinates, this frame's and the previous seconds, feedback and a reset flag. Matches
-    // drawMotion and resolveTemporal in webgl.js.
+    // drawMotion and resolveTemporal in webgl.js. Float 38 is 1 when anti-aliasing resolves a history,
+    // and 0 when only motion blur reads the motion vectors.
     private const int TemporalFloats = 40;
     private readonly TemporalHistory _temporal = new();
     private readonly float[] _temporalData = new float[TemporalFloats];
@@ -75,8 +76,51 @@ internal sealed partial class WebRenderer
     /// <summary>Frames blended since the last reset in the last drawn frame.</summary>
     public int TemporalFrame => _temporal.Frame;
 
-    /// <summary>Start a new temporal history on the next frame, for example after a replay seek.</summary>
-    public void ResetHistory() => _temporal.Invalidate();
+    /// <summary>
+    /// Start a new temporal history and jump automatic exposure to its metered value on the next
+    /// frame, for example after a replay seek.
+    /// </summary>
+    public void ResetHistory()
+    {
+        _temporal.Invalidate();
+        _exposure.Invalidate();
+    }
+
+    // Post effects: the grade, automatic exposure range, rates, time step and flags, depth of field
+    // and its reciprocal-depth row, motion blur, then the depth of field taps. Matches effects in webgl.js.
+    private const int EffectFloats = 36 + 4 * DepthOfField.Taps;
+    private readonly float[] _effects = new float[EffectFloats];
+    private readonly ExposureHistory _exposure = new();
+
+    private bool FillEffects(Scene scene)
+    {
+        if (scene.AutoExposure is null && scene.Grading is null && scene.DepthOfField is null && scene.MotionBlur is null)
+        {
+            _exposure.Stop();
+            return false;
+        }
+        var data = _effects.AsSpan();
+        data.Clear();
+        PostEffectData.FillGrade(data, scene.Grading);
+        if (scene.AutoExposure is { } auto)
+        {
+            _exposure.Begin(scene);
+            (data[16], data[17], data[18], data[19]) = (auto.MinStops, auto.MaxStops, auto.LightAdaptation, auto.DarkAdaptation);
+            (data[20], data[21], data[22]) = (_exposure.Step, _exposure.Reset ? 1 : 0, 1);
+        }
+        else _exposure.Stop();
+        if (scene.DepthOfField is { } focus)
+        {
+            float radius = focus.RadiusPixels(OutputHeight);
+            (data[24], data[25], data[26], data[27]) = (focus.FocusDistance, focus.FocusRange, radius, 1);
+            var row = PostEffectData.DepthRow(scene.ViewProjection);
+            (data[28], data[29], data[30], data[31]) = (row.X, row.Y, row.Z, row.W);
+            DepthOfField.FillTaps(MemoryMarshal.Cast<float, Vector4>(data[36..]), radius);
+        }
+        if (scene.MotionBlur is { } blur)
+            (data[32], data[33], data[34]) = (blur.Shutter, MotionBlur.MaxPixels, 1);
+        return true;
+    }
 
     private DebugView _debug;
     // The debug view, then the Scene.Batches index of each packed draw. Matches drawPass in webgl.js.
@@ -133,8 +177,9 @@ internal sealed partial class WebRenderer
         // Every pass sees the jittered camera, including the CPU cascade fit and light clusters.
         var camera = scene.ViewProjection;
         scene.ViewProjection = _temporal.Begin(scene, OutputWidth, OutputHeight, scene.HdrExposure.HasValue ? 1 : 0,
-            // Multisampling already smooths edges; a smaller jitter keeps the resolve sharp.
-            WorldMultisampled() ? .5f : 1);
+            // Multisampling already smooths edges; a smaller jitter keeps the resolve sharp. Motion blur
+            // alone does not jitter.
+            !scene.Temporal.HasValue ? 0 : WorldMultisampled() ? .5f : 1);
         bool submitted = false;
         try
         {
@@ -390,7 +435,9 @@ internal sealed partial class WebRenderer
             data[35] = _temporal.PreviousTime;
             data[36] = scene.Temporal.GetValueOrDefault().Feedback;
             data[37] = _temporal.Reset ? 1 : 0;
+            data[38] = scene.Temporal.HasValue ? 1 : 0;
         }
+        bool effects = FillEffects(scene);
         var vp = scene.ViewProjection;
         var clear = scene.ClearColor;
         var lighting = scene.Lighting.GetValueOrDefault();
@@ -417,6 +464,7 @@ internal sealed partial class WebRenderer
         fixed (float* weather = _weather.Data)
         fixed (float* screenData = _screens)
         fixed (float* temporalData = _temporalData)
+        fixed (float* effectData = _effects)
         fixed (int* previousInstances = _previousInstances)
         fixed (int* debugDraws = _debugDraws)
             Submit((int)&vp, (int)&clear, (int)draws, count, scene.Lighting.HasValue ? (int)&lighting : 0,
@@ -428,7 +476,8 @@ internal sealed partial class WebRenderer
                 _localLights.ShadowsDropped, (int)&lens, (int)views, scene.Views.Count, (int)viewLights, (int)mainTexels,
                 _localLights.TextureRows, refraction ? 1 : 0, _atmosphere.Active ? (int)atmosphere : 0, scene.Bloom.HasValue ? (int)&bloom : 0,
                 screens ? (int)screenData : 0, temporal ? (int)temporalData : 0, (int)previousInstances,
-                _weather.Active ? (int)weather : 0, _debug != DebugView.None ? (int)debugDraws : 0);
+                _weather.Active ? (int)weather : 0, _debug != DebugView.None ? (int)debugDraws : 0,
+                effects ? (int)effectData : 0);
 
         _feeds.EndFrame();
         _vertices.EndFrame();
@@ -697,5 +746,6 @@ internal sealed partial class WebRenderer
         int lighting, [JSMarshalAs<JSType.Number>] long stages, int tint, int materials, float exposure, int local, int tiles, int localShadowFaces,
         int mapBindings, int surfaces, int surfaceParameters, int cascades, int cascadeCount, int cascadeResolution,
         int localShadowsDropped, int lens, int views, int viewCount, int viewLights, int mainTexels, int mainRows,
-        int refraction, int atmosphere, int bloom, int screens, int temporal, int previousInstances, int weather, int debug);
+        int refraction, int atmosphere, int bloom, int screens, int temporal, int previousInstances, int weather, int debug,
+        int effects);
 }
