@@ -168,7 +168,7 @@ public partial class GpuHost
         stream.ReadExactly(code);
         uint uniforms = name switch
         {
-            "fog.vert" => 0,
+            "fog.vert" or "fill.vert" => 0,
             "depth.vert" or "depth.frag" => 0,
             "fog.frag" => 2,
             "ssao.frag" => 1,
