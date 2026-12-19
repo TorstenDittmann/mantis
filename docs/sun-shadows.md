@@ -31,7 +31,7 @@ Without `SunShadows` the hosts keep the single map in `Lighting.LightViewProject
 
 `SunCascades.Fit` splits the camera frustum by view depth and encloses each slice in a sphere. A sphere has the same size at any camera rotation, so turning the camera never rescales a map. The radius is rounded up to 1/16 unit to absorb rounding noise. The map origin then moves in whole texels in light space. A texel covers the same patch of ground from frame to frame, and edges do not shimmer as the camera moves. Each slice starts early enough to contain the previous cascade's transition band. In that band the shader samples both maps and blends them with a smoothstep.
 
-The function is pure. The SDL host, the WebGL host and the CPU culling helpers call it with the same inputs and get the same matrices. `CascadeBuffer` packs them for both shaders.
+The function is pure. The desktop host, the browser host and the CPU culling helpers call it with the same inputs and get the same matrices. `CascadeBuffer` packs them for both shaders.
 
 Each cascade uses 12 fixed Poisson taps with the radius given by `Softness`. Because the pattern is fixed to the shadow map, it moves with the ground rather than the screen. The normal offset is 1.4 texels and the constant depth bias 0.6 texels, so thin casters still reach the depth test. A wide filter on a tilted face would otherwise compare its outer taps with the face itself. The shader derives the receiver's depth slope in the map from screen derivatives of its world position. Each tap is compared with that plane at its own offset. The correction is limited to four filter radii at grazing angles.
 
@@ -41,7 +41,7 @@ Depth bias can detach a shadow from the object that casts it. With `ContactLengt
 
 ## Budget local shadows
 
-`Scene.LocalShadowBudget` caps local shadow projections per frame. A point light costs six and a spotlight one. Shadowed lights closest to the eye, measured to their range, keep their shadows first. Ties keep array order. A light that does not fit still lights the scene without a shadow. Read `LocalShadowsDropped` on SDL or `localShadowsDropped` in a browser profile. The default of 24 fits every slot.
+`Scene.LocalShadowBudget` caps local shadow projections per frame. A point light costs six and a spotlight one. Shadowed lights closest to the eye, measured to their range, keep their shadows first. Ties keep array order. A light that does not fit still lights the scene without a shadow. Read `LocalShadowsDropped` on the desktop or `localShadowsDropped` in a browser profile. The default of 24 fits every slot.
 
 ## Memory and profiles
 
@@ -51,7 +51,7 @@ Every cascade currently receives every shadow caster. Per-cascade culling belong
 
 ## Verify
 
-`SunShadowTests` cover splits, slice containment, texel snapping under rotation and drift, validation, the uniform layout, budgets and cascade culling. The [cross-host test](../tests/cascades-smoke.py) renders a yard with thin poles and a plate at noon and sunset with two, three and four cascades. It compares floor pixels with an analytic ray cast against the casters. Pixels near shadow edges are skipped. It moves a downward camera one pixel per frame and counts changed pixels with and without texel snapping. It also checks contact shadows, budgets, per-cascade counts, attachment sizes, and SDL against WebGL.
+`SunShadowTests` cover splits, slice containment, texel snapping under rotation and drift, validation, the uniform layout, budgets and cascade culling. The [cross-host test](../tests/cascades-smoke.py) renders a yard with thin poles and a plate at noon and sunset with two, three and four cascades. It compares floor pixels with an analytic ray cast against the casters. Pixels near shadow edges are skipped. It moves a downward camera one pixel per frame and counts changed pixels with and without texel snapping. It also checks contact shadows, budgets, per-cascade counts, attachment sizes, and desktop against browser.
 
 ```sh
 python3 -B tests/cascades-smoke.py --out artifacts/cascades

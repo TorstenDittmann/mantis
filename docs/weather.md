@@ -98,13 +98,13 @@ Precipitation layers are world-locked cylinders around the eye. Turning the came
 
 ## Cost
 
-The surface terms add three noise lookups per lit pixel, two more on puddles while it rains, and a loop over the shelters. The atmosphere pass adds four layers with one hash each for rain and snow, and a shelter test per step for the haze. Median frame times for the [test yard](../tests/weather-fixture.cs) at 240 × 160 on llvmpipe (SDL software Vulkan, review quality) were 3.4 ms dry, 3.1 ms wet, 3.0 ms with puddles, 3.8 ms with a clear atmosphere and 4.4 ms with rain. Chromium on SwiftShader took 8.6, 8.2, 8.7, 10.6 and 11.4 ms. These are software renderer times and do not qualify hardware performance.
+The surface terms add three noise lookups per lit pixel, two more on puddles while it rains, and a loop over the shelters. The atmosphere pass adds four layers with one hash each for rain and snow, and a shelter test per step for the haze. Median frame times for the [test yard](../tests/weather-fixture.cs) at 240 × 160 on llvmpipe (software Vulkan through the earlier SDL host, review quality) were 3.4 ms dry, 3.1 ms wet, 3.0 ms with puddles, 3.8 ms with a clear atmosphere and 4.4 ms with rain. Chromium's former WebGL renderer on SwiftShader took 8.6, 8.2, 8.7, 10.6 and 11.4 ms. These are software renderer times and do not qualify hardware performance.
 
 ## Verify
 
 `WeatherTests` cover wetting, puddles, drying under cover and in the open, snow settling and melting, seeks across checkpoints, gusts, thunder delays, event ranges, shelters, the shared uniform layout and validation. A small storm game plays thunder, rain and wind loops, and a replay and a restored checkpoint produce the same events and loop levels on the same ticks.
 
-The [yard test](../tests/weather-smoke.py) renders a stone yard with a roof on SDL and WebGL. It checks that open ground darkens when wet while ground under the roof keeps its exact color, that wind moves the dry patch to where the slanted path predicts, that driven rain wets sheltered ground less, puddles, snow, lightning, falling rain and snow in motion, a canopy that keeps everything dry, rain rings, and a seeded storm that repeats exactly at the same tick and dries afterward. SDL and WebGL frames are compared pixel by pixel.
+The [yard test](../tests/weather-smoke.py) renders a stone yard with a roof on the desktop and in the browser. It checks that open ground darkens when wet while ground under the roof keeps its exact color, that wind moves the dry patch to where the slanted path predicts, that driven rain wets sheltered ground less, puddles, snow, lightning, falling rain and snow in motion, a canopy that keeps everything dry, rain rings, and a seeded storm that repeats exactly at the same tick and dries afterward. Desktop and browser frames are compared pixel by pixel.
 
 ```sh
 python3 -B tests/weather-smoke.py --out artifacts/weather

@@ -8,9 +8,9 @@ Run these commands from the repository root with a .NET 10 SDK. The built-in gam
 
 ## Play the puzzle
 
-![The Locked Gate, rendered with SDL_GPU and Mesa Lavapipe](locked-gate.png)
+![The Locked Gate, rendered with Mesa Lavapipe](locked-gate.png)
 
-The Locked Gate is the default game when you run the CLI from the engine root. The headless test works without a display, graphics driver, SDL or audio device.
+The Locked Gate is the default game when you run the CLI from the engine root. The headless test works without a display, graphics driver or audio device.
 
 ```sh
 dotnet run -c Release --project src/Mantis.Cli -- run --verify --expect-complete

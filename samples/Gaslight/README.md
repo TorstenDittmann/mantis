@@ -26,7 +26,7 @@ mantis benchmark --project samples/Gaslight --quality review --tick 0 --frames 1
 mantis export web --project samples/Gaslight --out artifacts/gaslight
 ```
 
-The benchmark walks the whole route. `measurements.localLights` gives the mean cluster build time, the most visible lamps, the most light-cluster pairs, the longest cluster list and the number of frames that overflowed. `measurements.lastFrame.localLights` describes the final frame. SDL has no GPU timestamps, so read GPU time from the browser. Serve the export, open `?tick=300&quality=review&profile=1` and read `window.mantisGpuProfile` once `gpuStatus` is `ready`. `localLights` in `window.mantisProfile` matches the native fields.
+The benchmark walks the whole route. `measurements.localLights` gives the mean cluster build time, the most visible lamps, the most light-cluster pairs, the longest cluster list and the number of frames that overflowed. `measurements.lastFrame.localLights` describes the final frame. Neither host reports GPU pass time yet. To check the browser, serve the export, open `?tick=300&quality=review&profile=1` and read `localLights` in `window.mantisProfile`, which matches the native fields.
 
 | Tick | Shot | Visible lamps on software Vulkan at 320 × 180 |
 | ---: | --- | ---: |

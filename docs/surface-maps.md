@@ -1,6 +1,6 @@
 # Independent material textures
 
-Use [PBR factors](materials.md) for a uniform surface. If the base color and roughness use different images, UVs or sampling modes, bind them to the same mesh with [SurfaceMaps](../src/Mantis.Rendering/SurfaceMaps.cs). The SDL and WebGL hosts use the same shader source and shadow coverage rules. For seeded 4K detail that is baked at build time instead of committed, see [finishes](finishes.md).
+Use [PBR factors](materials.md) for a uniform surface. If the base color and roughness use different images, UVs or sampling modes, bind them to the same mesh with [SurfaceMaps](../src/Mantis.Rendering/SurfaceMaps.cs). The desktop and browser hosts use the same shader source and shadow coverage rules. For seeded 4K detail that is baked at build time instead of committed, see [finishes](finishes.md).
 
 ## Paint a mesh
 
@@ -49,7 +49,7 @@ Each slot independently chooses UV0 or UV1 and the glTF sampler values below.
 
 ## Use prepared textures
 
-Hosts build mip levels from an `Atlas` with pixels when it first needs a mip sampler. For large images, build `new Atlas(PreparedTexture.Load(stream))` from a `.mtex` file instead. [Preparation](preparation.md#prepare-large-textures) writes these files for glTF scenes, and `Assets.ReadScene` loads them with the scene. A prepared image carries its own levels in up to four GPU formats. SDL picks BC7, BC5 or ASTC 4x4 when the GPU supports them. WebGL also accepts ETC2 and EAC through their extensions. Without a supported format, the host decodes the first chain on the CPU once and uploads RGBA8 levels. `Pixels` decodes the first level on first use for CPU code.
+Hosts build mip levels from an `Atlas` with pixels when it first needs a mip sampler. For large images, build `new Atlas(PreparedTexture.Load(stream))` from a `.mtex` file instead. [Preparation](preparation.md#prepare-large-textures) writes these files for glTF scenes, and `Assets.ReadScene` loads them with the scene. A prepared image carries its own levels in up to four GPU formats. Both hosts pick BC7, BC5 or ASTC 4x4 when the WebGPU device supports them. Without a supported format, the host decodes the first chain on the CPU once and uploads RGBA8 levels. `Pixels` decodes the first level on first use for CPU code.
 
 | Role | Slots | Stored channels |
 | --- | --- | --- |
@@ -95,4 +95,4 @@ Run `mantis check --project DIR` or call MCP `check`. Read `mappedMaterials["3d"
 [Profiles](render-profiling.md) report `measurements.lastFrame.textures.materialBytes`, including generated or prepared mip levels at their compressed size. A mip sampler upgrades storage when first used. Hosts retain the chain until the image leaves the draw list. The estimate excludes alignment, staging, in-flight retirements and driver overhead.
 Run `python3 -B tests/mapped-smoke.py --out artifacts/mapped-proof` after following the [visual test setup](testing.md). The [fixture](../tests/mapped-fixture.cs) checks colors against reference calculations as well as backend agreement. It also switches material types, changes a sampler on shared geometry, and verifies that retired textures release their storage. Run `python3 -B tests/textures-smoke.py --out artifacts/textures-proof` for prepared 2K, 4K and 8K normal maps, cutouts and a grazing floor in every encoding.
 
-Run `python3 -B tests/glass-smoke.py --out artifacts/glass-proof` to look through a window from both sides. The [fixture](../tests/glass-fixture.cs) places a thin tinted pane, a thick slab turned 30 degrees and blended layers in front of striped paint. A card moves behind the glass and another hides part of it. Each checked pixel must match a scalar reference within 3/255 on SDL and WebGL, with and without multisampling. The reference repeats the refraction, the transmission tint, the blending order after sorting from either side, and the shadows of a masked leaf, a frame and a pane that casts none.
+Run `python3 -B tests/glass-smoke.py --out artifacts/glass-proof` to look through a window from both sides. The [fixture](../tests/glass-fixture.cs) places a thin tinted pane, a thick slab turned 30 degrees and blended layers in front of striped paint. A card moves behind the glass and another hides part of it. Each checked pixel must match a scalar reference within 3/255 on the desktop and in the browser, with and without multisampling. The reference repeats the refraction, the transmission tint, the blending order after sorting from either side, and the shadows of a masked leaf, a frame and a pane that casts none.

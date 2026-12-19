@@ -29,13 +29,13 @@ The second line switches off the spotlight without changing any shadow slot. A s
 
 ## Light many lamps
 
-Every lamp, strip segment and sign can be its own `LocalLight`. Each frame the host sorts the lights into a clustered grid: 16 × 9 screen tiles times 24 distance slices from the eye, spaced exponentially out to the farthest lit point. A pixel only evaluates the lights listed for its cluster, so a hall of a hundred small lamps costs a few lights per pixel rather than a hundred. Lights with zero intensity or outside the view are skipped. With a perspective camera the host also trims each light to the tile cones its sphere can reach. The light records and cluster lists travel to the GPU as one RGBA32F texture, 256 texels wide, uploaded every lit frame on SDL and WebGL.
+Every lamp, strip segment and sign can be its own `LocalLight`. Each frame the host sorts the lights into a clustered grid: 16 × 9 screen tiles times 24 distance slices from the eye, spaced exponentially out to the farthest lit point. A pixel only evaluates the lights listed for its cluster, so a hall of a hundred small lamps costs a few lights per pixel rather than a hundred. Lights with zero intensity or outside the view are skipped. With a perspective camera the host also trims each light to the tile cones its sphere can reach. The light records and cluster lists travel to the GPU as one RGBA32F texture, 256 texels wide, uploaded every lit frame on the desktop and in the browser.
 
 Keep ranges tight. Per-pixel work grows with how many ranges overlap there, not with the scene total. Model a strip as a row of short-range point lights. Only the first four shadow requests get shadows, so give them to the sources that matter most.
 
-The cluster lists may fill at most 2,048 rows of the light texture, the smallest maximum texture size WebGL 2 guarantees. That holds about two million light-cluster pairs, far more than tight ranges need. If a frame needs more, every list is cut to the same length and keeps its lowest light indices, so put the lights that matter first. The cut pairs are reported as overflow, and pixels in those clusters miss some light.
+The cluster lists may fill at most 2,048 rows of the light texture, a texture height every supported device allows. That holds about two million light-cluster pairs, far more than tight ranges need. If a frame needs more, every list is cut to the same length and keeps its lowest light indices, so put the lights that matter first. The cut pairs are reported as overflow, and pixels in those clusters miss some light.
 
-Each frame reports its clusters. On SDL read `NativeHost.LocalLightCount`, `VisibleLocalLights`, `LocalLightAssignments`, `PeakClusterLights`, `LocalLightOverflow`, `LocalLightBytes` and `LocalLightBuildMs`. The [native benchmark and browser profile](render-profiling.md#inspect-one-frame) carry the same values under `localLights`.
+Each frame reports its clusters. On the desktop read `NativeHost.LocalLightCount`, `VisibleLocalLights`, `LocalLightAssignments`, `PeakClusterLights`, `LocalLightOverflow`, `LocalLightBytes` and `LocalLightBuildMs`. The [native benchmark and browser profile](render-profiling.md#inspect-one-frame) carry the same values under `localLights`.
 
 | Field | Meaning |
 | --- | --- |
@@ -55,11 +55,11 @@ Each frame reports its clusters. On SDL read `NativeHost.LocalLightCount`, `Visi
 mantis benchmark --project samples/Gaslight --quality review --tick 0 --frames 1199 --width 1920 --height 1080
 ```
 
-`measurements.localLights` summarizes the route: mean `buildMs`, the most `visible` lamps, the most `assignments`, the longest list and `overflowFrames`. SDL reports no GPU time. Export the sample for the web and read `window.mantisGpuProfile` with `?profile=1` in a browser that exposes `EXT_disjoint_timer_query_webgl2`.
+`measurements.localLights` summarizes the route: mean `buildMs`, the most `visible` lamps, the most `assignments`, the longest list and `overflowFrames`. Neither host reports GPU pass time yet: `gpuStatus` is `unavailable`.
 
-The [route test](../tests/light-route-smoke.py) draws nine route frames and a deliberate overflow frame over a bare floor on SDL and WebGL. It adds every lamp at each sampled floor pixel without clusters and requires both hosts to match that sum within 3/255. The overflow frame must differ from the sum, which shows the comparison can see missing light. Run it with `--hardware` on a machine with a GPU to use the default Vulkan or Metal device and GPU WebGL, and to require GPU timings for every frame. `--out DIR` keeps the frames and a `route.json` report.
+The [route test](../tests/light-route-smoke.py) draws nine route frames and a deliberate overflow frame over a bare floor on the desktop and in the browser. It adds every lamp at each sampled floor pixel without clusters and requires both hosts to match that sum within 3/255. The overflow frame must differ from the sum, which shows the comparison can see missing light. Run it with `--hardware` on a machine with a GPU to use the default Vulkan or Metal device and a hardware browser. `--out DIR` keeps the frames and a `route.json` report.
 
-On software Vulkan (llvmpipe) at 320 × 180 the whole route took a median of 19.3 ms per frame. Building the clusters took 3.0 ms on average, and the longest list held 169 lamps. Neither the software renderers nor SwiftShader WebGL measure GPU time, and their timings say nothing about hardware. After the first frame, WebAssembly built the same clusters in 7–29 ms per frame in Chromium, so on the web the CPU cost of clustering is significant at this scale.
+On software Vulkan (llvmpipe) at 320 × 180 the whole route took a median of 19.3 ms per frame. Building the clusters took 3.0 ms on average, and the longest list held 169 lamps. These are software renderer times from the earlier SDL and WebGL hosts. Neither measured GPU time, and their timings say nothing about hardware. After the first frame, WebAssembly built the same clusters in 7–29 ms per frame in Chromium, so on the web the CPU cost of clustering is significant at this scale.
 
 ## Choose intensity, range and cone
 

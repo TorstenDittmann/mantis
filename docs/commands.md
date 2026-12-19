@@ -1,6 +1,6 @@
 # Continuous input and long recordings
 
-Use [Outpost](../samples/Outpost) as a complete example. The rules receive one command every 1/60 second on the CPU, SDL and WebAssembly. An agent can send a short JSON timeline, record a route and inspect the exact tick of a failed interaction. Tile games can keep using `Game` and its six actions.
+Use [Outpost](../samples/Outpost) as a complete example. The rules receive one command every 1/60 second on the CPU, on the desktop and in WebAssembly. An agent can send a short JSON timeline, record a route and inspect the exact tick of a failed interaction. Tile games can keep using `Game` and its six actions.
 
 ## Define a command game
 
@@ -32,7 +32,7 @@ Reset both fields in `OnReset`. Include them in the `player` object of your `Sta
 | `held` | Buttons down during this tick. Repeat these on every tick they are held. |
 | `pressed`, `released` | Edges since the previous tick. A quick tap may set both even when `held` is empty. |
 
-Omitted fields and unscheduled ticks are neutral. Use finite numbers, a Boolean for `absoluteLook`, and lists of unique lower-case button names. The names are `jump`, `sprint`, `crouch`, `prone`, `aim`, `fire`, `interact`, `reload`, `vault`, `use`, `pause` and `inventory`. Input bindings are in [the SDL template](../templates/hosts/desktop/Program.cs) and [the browser adapter](../src/Mantis.Web/wwwroot/commands.js).
+Omitted fields and unscheduled ticks are neutral. Use finite numbers, a Boolean for `absoluteLook`, and lists of unique lower-case button names. The names are `jump`, `sprint`, `crouch`, `prone`, `aim`, `fire`, `interact`, `reload`, `vault`, `use`, `pause` and `inventory`. Input bindings are in [the desktop template](../templates/hosts/desktop/Program.cs) and [the browser adapter](../src/Mantis.Web/wwwroot/commands.js).
 
 A command can also contain `"text":"Å"`. A [line editor](playability.md) accepts one Unicode scalar per tick, including the dedicated Backspace, submit and cancel commands. A committed string spans multiple ticks. Ordinary inputs omit this field. A replay stores submitted characters in plain text, so keep credentials and private messages out of game input. The version 1 network packet rejects commands containing text.
 

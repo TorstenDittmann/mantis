@@ -63,7 +63,7 @@ Use mesh-local coordinates and distances. For a transformed instance, inverse-tr
 
 ## Inspect a mirror seam
 
-`level.Tangents.Span[i]` has the tangent in XYZ and the sign in W. The bitangent is `W * cross(normal, tangent)`. The [generator](../src/Mantis.Rendering/MeshTangents.cs) splits shared corners with opposite handedness, repairs missing normals and supplies a perpendicular axis for collapsed UVs. A fallback axis cannot restore absent UVs. Use `MeshTangents.Apply(normal, tangent, signedSample)` to inspect a decoded normal in local space. The mapped SDL and WebGL shaders still compute their tangent frame from derivatives. The stored stream is available to CPU tools and game code.
+`level.Tangents.Span[i]` has the tangent in XYZ and the sign in W. The bitangent is `W * cross(normal, tangent)`. The [generator](../src/Mantis.Rendering/MeshTangents.cs) splits shared corners with opposite handedness, repairs missing normals and supplies a perpendicular axis for collapsed UVs. A fallback axis cannot restore absent UVs. Use `MeshTangents.Apply(normal, tangent, signedSample)` to inspect a decoded normal in local space. The mapped shaders still compute their tangent frame from derivatives. The stored stream is available to CPU tools and game code.
 
 ## Reproduce the comparison
 

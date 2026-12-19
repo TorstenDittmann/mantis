@@ -151,7 +151,10 @@ public static unsafe partial class Api
         (window.Width, window.Height) = (width, height);
     }
 
-    /// <summary>Acquire the window's next image. A minimized window yields no texture and still succeeds.</summary>
+    /// <summary>wgpu-native's extension status for a window that is covered, minimized or not yet on screen.</summary>
+    private const N.SurfaceGetCurrentTextureStatus Occluded = (N.SurfaceGetCurrentTextureStatus)0x00030001;
+
+    /// <summary>Acquire the window's next image. A minimized, covered or busy window yields no texture and still succeeds.</summary>
     public static bool WaitAndAcquireGPUSwapchainTexture(nint commandBuffer, nint window, out nint swapchainTexture,
         out uint swapchainTextureWidth, out uint swapchainTextureHeight)
     {
@@ -171,7 +174,8 @@ public static unsafe partial class Api
                 break;
             if (current.Texture != 0) W.TextureRelease(current.Texture);
             current.Texture = 0;
-            if (current.Status == N.SurfaceGetCurrentTextureStatus.Timeout) return true;
+            // A hidden or covered window has no image to give; skip the frame and try again on the next one.
+            if (current.Status is N.SurfaceGetCurrentTextureStatus.Timeout or Occluded) return true;
             Configure(commands.Device, owned, width, height);
         }
         if (current.Texture == 0) return Fail("The window surface could not provide an image.");
