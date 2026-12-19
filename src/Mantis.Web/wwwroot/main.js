@@ -38,15 +38,15 @@ async function readTrace() {
 // During playback adjust pixel cost to the display's recent frame cadence
 // without changing the 60 Hz simulation or the camera's field of view.
 // An interpolating film draws every display refresh, blending between ticks.
-function cinematic(game, anchor, paused, yaw, software) {
+function cinematic(game, anchor, paused, yaw, renderer) {
     document.body.className = 'cinematic';
     canvas.removeAttribute('tabindex');
     canvas.setAttribute('aria-label', game.Title());
     let tick = anchor ? game.Seek(anchor) : 0;
     if (tick !== anchor) throw new Error(`Film ended at tick ${tick}, before requested tick ${anchor}.`);
     const widths = [768, 960, 1280, 1600, 1920];
-    let level = paused ? widths.length - 1 : software ? 0 : widths.length - 2;
-    let previous = 0, remainder = 0, elapsed = 0, frames = 0;
+    let level = paused ? widths.length - 1 : renderer.software ? 0 : widths.length - 2;
+    let previous = 0, remainder = 0, elapsed = 0, frames = 0, dirty = false;
     const smooth = !paused && (game.Interpolates?.() ?? false);
 
     function draw() {
@@ -58,7 +58,9 @@ function cinematic(game, anchor, paused, yaw, software) {
             canvas.height = height;
         }
         game.Draw(true, w / h, yaw, smooth ? remainder : 1);
+        renderer.drawn();
         document.body.dataset.tick = tick;
+        dirty = false;
     }
 
     function frame(time) {
@@ -80,7 +82,9 @@ function cinematic(game, anchor, paused, yaw, software) {
             remainder -= steps;
             tick = game.Animate(steps);
         }
-        if (steps || smooth) draw();
+        // Skip a draw while the device is behind. The simulation keeps its pace.
+        if ((steps || smooth || dirty) && !renderer.busy) draw();
+        else if (steps) dirty = true;
         requestAnimationFrame(frame);
     }
 
@@ -260,17 +264,17 @@ async function start() {
     const anchor = number('tick', 0, 0, trace ? last : 36000);
     const yaw = number('yaw', 0, -10000, 10000, false);
     document.title = film ? title : title + ' · Mantis';
-    if (film) cinematic(game, anchor, paused, yaw, stats.software);
+    if (film) cinematic(game, anchor, paused, yaw, stats);
     else {
         const controls = commands ? await import('./commands.js') : null;
-        play(game, runtime, trace, anchor, last, yaw, title, controls);
+        play(game, runtime, trace, anchor, last, yaw, title, controls, stats);
     }
     document.body.dataset.ready = 'true';
     performance.mark('mantis-ready');
     console.info('Mantis', { trace: params.get('trace'), runtime: config.mainAssemblyName, stats });
 }
 
-function play(game, runtime, trace, anchor, last, yaw, title, controls) {
+function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer) {
     const action = game.ActionLabel();
     const switchable = game.SupportsViewSwitch?.() ?? true;
     $('.views').hidden = !switchable;
@@ -417,7 +421,8 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls) {
         // Blend from the previous tick only while ticks are still arriving.
         const moving = playing && !completed && (live || tick < end);
         if (smooth && moving) dirty = true;
-        if (dirty) {
+        // Skip a draw while the device is behind. The simulation keeps its pace.
+        if (dirty && !renderer.busy) {
             const scale = Math.min(2, devicePixelRatio, 2560 / canvas.clientWidth);
             const w = Math.max(1, Math.round(canvas.clientWidth * scale));
             const h = Math.max(1, Math.round(canvas.clientHeight * scale));
@@ -426,6 +431,7 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls) {
                 canvas.height = h;
             }
             game.Draw(is3D, w / h, yaw, smooth && moving ? remainder : 1);
+            renderer.drawn();
             $('#tick').textContent = 'Tick ' + tick;
             if (!live) seek.value = tick;
             dirty = false;

@@ -2,7 +2,7 @@
 
 [Roadmap](roadmap.md) · [Handoff](progress.md) · [Project guide](projects.md) · [MCP guide](agents.md)
 
-**0.4.0-beta.4 developer kit.** Build a C# game outside the engine checkout, debug it on a CPU and export a playable WebGL 2 review. Start with the [kit guide](beta-start.md) or [build the kit](maintainers.md#developer-beta). Linux x64 with .NET 10 is the primary target. Read the [platform limits](beta-compatibility.md) before testing other systems.
+**0.4.0-beta.4 developer kit.** Build a C# game outside the engine checkout, debug it on a CPU and export a playable browser review. Start with the [kit guide](beta-start.md) or [build the kit](maintainers.md#developer-beta). Linux x64 with .NET 10 is the primary target. Read the [platform limits](beta-compatibility.md) before testing other systems.
 
 ## Acceptance checklist
 
