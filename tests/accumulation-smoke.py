@@ -10,7 +10,6 @@ import argparse
 import base64
 import io
 import json
-import math
 import os
 from pathlib import Path
 import shutil
@@ -57,15 +56,9 @@ GAIN = [1.5, 0, 0, .5]
 TIME = .25
 PLAIN, ACCUMULATED, HDR = range(3)
 FRAMES = (PLAIN, ACCUMULATED, HDR, ACCUMULATED)
-WIDTH, HEIGHT, SCALE = 160, 96, 20
-# Center, edge length, value and soft distance, matching the fixture.
-SPLATS = [
-    ((-2.5, .5, 1), 1.6, (.4, .1, .2, 1), 0),
-    ((-1.9, .2, 1), 1.6, (.1, .3, .2, 1), 0),
-    ((0, -.6, -1), 2, (.2, .2, .5, 1), 0),
-    ((2.5, .6, .25), 1.6, (.5, .5, .1, 1), .5),
-]
-EYE = 8
+WIDTH, HEIGHT = 160, 96
+# Accumulation batches in the fixture.
+SPLATS = 4
 
 
 def mantis(*args, env=None, check=True):
@@ -123,38 +116,15 @@ def diagnostics(root):
     print('prepare: diagnostics name the source line and leave no outputs', flush=True)
 
 
-def layer(x, y):
-    """Sum of the splats at pixel (x, y) and whether it is too close to the 0.01 cutoff to call."""
-    wx, wy = (x + .5) / SCALE - 4, 2.4 - (y + .5) / SCALE
-    total = [0.0] * 4
-    for (cx, cy, cz), size, value, soft in SPLATS:
-        ox, oy = 2 * (wx - cx) / size, -2 * (wy - cy) / size
-        if abs(ox) > 1 or abs(oy) > 1 or cz < 0 and wx > 0:
-            continue
-        weight = max(0, 1 - ox * ox - oy * oy) ** 2
-        if soft:
-            behind = math.hypot(wx, wy, EYE) - math.hypot(wx, wy, EYE - cz)
-            weight *= min(max(behind / soft, 0), 1)
-        total = [t + v * weight for t, v in zip(total, value)]
-    return total, abs(total[3] - .01) < 2e-3
-
-
-def expected(x, y, plain):
-    """Display color at (x, y), or None where the 0.01 cutoff is too close to call."""
-    if y < 8:
-        return (255, 255, 0) if x >= 80 else (0, 255, 255)
-    if y >= 88:
-        return (round(255 * TIME), 255, 255)
-    total, near = layer(x, y)
-    if near:
+def expected(reference, x, y, plain):
+    """The fixture's C# reference at (x, y): added color plus the kept share of the plain frame, or None."""
+    *add, keep = reference[4 * (y * WIDTH + x):4 * (y * WIDTH + x) + 4]
+    if keep < 0:
         return None
-    if total[3] < .01:
-        return plain
-    alpha = 1 if x < 40 else GAIN[3]
-    return tuple(min(255, 255 * t * GAIN[0] + p * (1 - alpha)) for t, p in zip(total[:3], plain))
+    return tuple(min(255, a + p * keep) for a, p in zip(add, plain))
 
 
-def check(images, host, out):
+def check(images, host, out, reference):
     rgb = [image.convert('RGB') for image in images]
     for i, image in enumerate(rgb):
         assert image.size == (WIDTH, HEIGHT), (host, i, image.size)
@@ -165,14 +135,14 @@ def check(images, host, out):
     worst = compared = 0
     for y in range(HEIGHT):
         for x in range(WIDTH):
-            want = expected(x, y, plain.getpixel((x, y)))
+            want = expected(reference, x, y, plain.getpixel((x, y)))
             if want is None:
                 continue
             got = shown.getpixel((x, y))
             error = max(abs(a - b) for a, b in zip(want, got))
             worst = max(worst, error)
             compared += 1
-            assert error <= 3, (host, x, y, want, got, layer(x, y))
+            assert error <= 3, (host, x, y, want, got)
     assert compared > .99 * WIDTH * HEIGHT, (host, compared)
     # The splats changed the frame where the reference says they should.
     assert shown.getpixel((30, 38)) != plain.getpixel((30, 38)), host
@@ -198,12 +168,15 @@ def run(root, out):
                             timeout=120)
     # One program per world format, kept across frames, and one draw per splat batch.
     report = json.loads(result.stdout.decode().strip().splitlines()[-1])
-    assert report == {'resolvePipelines': 2, 'accumulationDraws': len(SPLATS)}, result.stdout
-    check([Image.open(native / f'{i}.png') for i in range(len(FRAMES))], 'desktop', out)
+    assert report == {'resolvePipelines': 2, 'accumulationDraws': SPLATS}, result.stdout
+    # The fixture writes the reference of footprints, depth test, soft fade and blending in C#.
+    reference = json.loads((native / 'reference.json').read_text())
+    assert len(reference) == 4 * WIDTH * HEIGHT
+    check([Image.open(native / f'{i}.png') for i in range(len(FRAMES))], 'desktop', out, reference)
     build(browser, 'accumulation', web=True)
     pngs = webgl(browser, 'accumulation', {'accumulation': dict(frames=FRAMES, resolve=prepared, gain=gain,
                                                                 time=TIME)})['accumulation']
-    check([Image.open(io.BytesIO(base64.b64decode(png))) for png in pngs], 'browser', out)
+    check([Image.open(io.BytesIO(base64.b64decode(png))) for png in pngs], 'browser', out, reference)
 
 
 if __name__ == '__main__':
