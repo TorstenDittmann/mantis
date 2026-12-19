@@ -12,15 +12,15 @@ permissions:
 
 jobs:
   software-rendering:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     # Every render check also runs its browser half since the WebGPU move, which put the job at 20 to 23 minutes.
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Install software rendering and browser test dependencies
@@ -137,17 +137,17 @@ jobs:
             --diagnostic 0 0 0 0 --out artifacts/ref-diff
 
   sculta:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - run: dotnet build src/Mantis.Cli -c Release
@@ -166,17 +166,17 @@ jobs:
           CHROMIUM_PATH=$(command -v google-chrome) python -B tests/astrolabe-smoke.py artifacts/astrolabe
 
   arcade:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
       - name: Install the surface shader compilers that prepare --check needs
