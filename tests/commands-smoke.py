@@ -78,13 +78,17 @@ try:
         assert profile["quality"] == dict(preset="review", shadowSize=1024, samples=1), profile
         assert profile["tick"] == 69 and profile["state"]["door"]["open"], profile
         m = profile["measurements"]
-        assert m["frames"] == m["litFrames"] == 3 and m["gpuStatus"] == "unavailable" and m["gpuReason"], m
+        # Timestamp queries calibrate over half a second of frames, so a short profile may have no GPU times yet.
+        assert m["frames"] == m["litFrames"] == 3 and m["gpuStatus"] in ("unsupported", "calibrating", "timestamps"), m
+        assert (m["gpuReason"] is None) == (m["gpuStatus"] == "timestamps"), m
+        timed = m["gpuStatus"] == "timestamps"
         assert 0 <= m["medianMs"] <= m["p95Ms"] <= m["worstMs"] and m["peakWorkingSetBytes"] > 0, m
         assert all(m[k] >= 0 for k in ("simulationMs", "sceneMs", "submissionMs", "waitMs", "uploadMs")), m
         assert m["simulationMs"] + m["sceneMs"] + m["submissionMs"] + m["waitMs"] <= m["worstMs"] + 1e-5
         for name in ("shadow", "color", "overlay"):
             timing = m["passes"][name]
-            assert timing["frames"] == 3 and timing["gpuMs"] is None and 0 <= timing["cpuMs"] <= m["submissionMs"], m
+            assert timing["frames"] == 3 and (timing["gpuMs"] is None or timed and timing["gpuMs"] >= 0), m
+            assert 0 <= timing["cpuMs"] <= m["submissionMs"], m
         frame = m["lastFrame"]
         assert frame["tick"] == profile["tick"] and frame["view"] == "3d" and len(frame["viewProjection"]) == 16, frame
         assert frame["stages"] == profile["stages"] == ["shadow", "opaque", "hud"], frame
@@ -94,13 +98,13 @@ try:
         assert frame["textures"]["atlasBytes"] > 0 and frame["geometryBytes"] > 0
         assert frame["localShadowFaces"] == profile["localShadowFaces"] == 0
         assert frame["hdrStatus"] == "off" and frame["hdrReason"] is None and frame["worldFormat"] == "rgba8"
-        assert frame["gpuStatus"] == "unavailable" and 0 <= frame["uploadedBytes"] <= m["totalUploadBytes"]
+        assert frame["gpuStatus"] == m["gpuStatus"] and 0 <= frame["uploadedBytes"] <= m["totalUploadBytes"]
         assert all(frame[k] >= 0 for k in ("simulationMs", "sceneMs", "submissionMs", "waitMs", "uploadMs"))
         assert frame["passes"]["transparent"] is frame["passes"]["postProcess"] is None
         active = [v for v in frame["passes"].values() if v]
         assert sum(p["triangles"] for p in active) == frame["triangles"] > 0
         assert sum(p["drawCalls"] for p in active) == frame["drawCalls"] == m["drawCalls"] > 0
-        assert all(0 <= p["cpuMs"] <= frame["submissionMs"] and p["gpuMs"] is None for p in active)
+        assert all(0 <= p["cpuMs"] <= frame["submissionMs"] and (p["gpuMs"] is None or p["gpuMs"] >= 0) for p in active)
         single = tool(14, "profile", runId=rid, tick=68, frames=1, width=480, height=270, quality="review")
         assert single["measurements"]["frames"] == 1 and single["tick"] == 69
         exact = single["measurements"]["lastFrame"]

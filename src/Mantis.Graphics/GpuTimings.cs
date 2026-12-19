@@ -1,0 +1,28 @@
+using Mantis.Rendering;
+using static Mantis.Gpu.Api;
+
+namespace Mantis.Graphics;
+
+public partial class GpuHost
+{
+    // GPU time per frame stage from timestamp queries around every render pass, when profiling
+    // frames on a device that offers them. Results arrive a few frames late. See Api.Timing.cs.
+    private bool _gpuTimingTried, _gpuTiming, _gpuStagesReady;
+    private readonly double[] _gpuStageMs = new double[GPUTimingSlotCount];
+    private double _gpuTickNs;
+
+    /// <summary>
+    /// How per-pass GPU times are measured: "timestamps" once results arrive, "calibrating" while
+    /// the first second of frames fixes the timestamp tick, "unsupported" when the device or host
+    /// has no timestamp queries, and "unavailable" while frames are not profiled.
+    /// </summary>
+    public string GpuTimingStatus => !_gpuTimingTried ? "unavailable" : !_gpuTiming ? "unsupported"
+        : _gpuStagesReady ? "timestamps" : "calibrating";
+
+    /// <summary>The calibrated length of one GPU timestamp tick in nanoseconds, 0 before calibration.</summary>
+    public double GpuTickNanoseconds => _gpuTickNs;
+
+    /// <summary>GPU milliseconds of a stage's render passes in a recent frame, or null when not measured.</summary>
+    public double? GpuStageMs(FrameStage stage) =>
+        _gpuStagesReady && (int)stage < GPUTimingSlotCount && LastPlan.Has(stage) ? _gpuStageMs[(int)stage] : null;
+}

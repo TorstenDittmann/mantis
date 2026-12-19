@@ -200,6 +200,11 @@ public partial class GpuHost : IDisposable
         if (download && _download == 0)
             _download = Transfer(checked(Width * Height * 4), GPUTransferBufferUsage.Download);
 
+        if (ProfileFrames && !_gpuTimingTried)
+        {
+            _gpuTimingTried = true;
+            _gpuTiming = EnableGPUTimings(_device, true);
+        }
         nint commands = Require(AcquireGPUCommandBuffer(_device));
         bool motionCapture = false;
         try
@@ -216,6 +221,7 @@ public partial class GpuHost : IDisposable
                 int calls = DrawCalls;
                 long triangles = Triangles;
                 long begin = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
+                if (_gpuTiming) SetGPUTimingSlot(commands, (int)stage);
                 switch (stage)
                 {
                     case FrameStage.Shadow:
@@ -297,6 +303,7 @@ public partial class GpuHost : IDisposable
                 }
                 _stats[(int)stage] = new(DrawCalls - calls, Triangles - triangles);
             }
+            if (_gpuTiming) SetGPUTimingSlot(commands, -1);
             if (download && !DebugMotion)
             {
                 var pass = Require(BeginGPUCopyPass(commands));
@@ -335,6 +342,7 @@ public partial class GpuHost : IDisposable
                     TransparentMs = transparent, PostProcessMs = post, DepthMs = depthPass, ViewsMs = views,
                     AtmosphereMs = atmosphere, MotionMs = motion, OcclusionMs = occlusion, AccumulationMs = accumulation
                 };
+            _gpuStagesReady = _gpuTiming && TryGetGPUTimings(_device, _gpuStageMs, out _gpuTickNs);
         }
         if (download && !DebugMotion)
             SaveImage(pngPath);

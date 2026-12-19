@@ -16,7 +16,9 @@ public static unsafe partial class Api
         var owner = Get<Device>(device);
         var descriptor = N.CommandEncoderDescriptor.Init;
         var commands = new CommandBuffer { Device = owner, Encoder = W.DeviceCreateCommandEncoder(owner.Handle, &descriptor) };
-        return commands.Encoder == 0 ? 0 : Handle(commands);
+        if (commands.Encoder == 0) return 0;
+        commands.Timing = owner.Timing?.Take();
+        return Handle(commands);
     }
 
     public static bool CancelGPUCommandBuffer(nint commandBuffer)
@@ -54,15 +56,20 @@ public static unsafe partial class Api
             if (commands.UniformBuffer != 0 && commands.UniformUsed > 0)
                 fixed (byte* data = commands.UniformData)
                     W.QueueWriteBuffer(device.Queue, commands.UniformBuffer, 0, data, (nuint)commands.UniformUsed);
+            commands.Timing?.Resolve(commands.Encoder);
             var descriptor = N.CommandBufferDescriptor.Init;
             nint finished = W.CommandEncoderFinish(commands.Encoder, &descriptor);
             if (finished != 0)
             {
                 W.QueueSubmit(device.Queue, 1, &finished);
                 W.CommandBufferRelease(finished);
+                commands.Timing?.Submitted();
+                commands.Timing = null;
             }
             else ok = Fail("wgpuCommandEncoderFinish failed.");
         }
+        commands.Timing?.Cancel();
+        commands.Timing = null;
         W.CommandEncoderRelease(commands.Encoder);
         foreach (var (buffer, _, _) in commands.Staging) W.BufferRelease(buffer);
         foreach (var group in commands.Groups) W.BindGroupRelease(group);
@@ -294,6 +301,13 @@ public static unsafe partial class Api
         }
         var depthAttachment = N.RenderPassDepthStencilAttachment.Init;
         var descriptor = N.RenderPassDescriptor.Init;
+        var writes = N.PassTimestampWrites.Init;
+        if (commands.Timing?.Next(commands.TimingSlot) is { } query)
+        {
+            writes.QuerySet = commands.Timing.QuerySet;
+            (writes.BeginningOfPassWriteIndex, writes.EndOfPassWriteIndex) = (query, query + 1);
+            descriptor.TimestampWrites = &writes;
+        }
         descriptor.ColorAttachmentCount = (nuint)colors.Length;
         descriptor.ColorAttachments = colors.Length > 0 ? attachments : null;
         if (hasDepth && depth.Texture != 0)
