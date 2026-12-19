@@ -145,10 +145,10 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     public ulong InstanceRevision => DynamicInstances.RevisionOf(Instances);
     /// <summary>
     /// True when the hosts may keep this caster in a cached sun cascade: its instance array is
-    /// immutable, its vertices were never marked changed and the vertex program does not sway it.
-    /// Other casters are drawn into the cascades every frame.
+    /// immutable, its vertices were never marked changed, the vertex program does not sway it and it
+    /// has no vertex function, which may move it over time. Other casters are drawn into the cascades every frame.
     /// </summary>
-    public bool StaticShadow => InstanceRevision == 0 && Mesh.VertexRevision == 0
+    public bool StaticShadow => InstanceRevision == 0 && Mesh.VertexRevision == 0 && Mesh.Shading?.Shader.Vertex == null
         && !(Mesh.Surface == Surface.Foliage && Mesh.Maps == null && Mesh.Shading == null && Mesh.Material == null);
 }
 

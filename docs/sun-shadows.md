@@ -41,7 +41,7 @@ The fit is deterministic. The desktop host, the browser host and the CPU culling
 
 Each frame used to redraw every caster into every cascade. With `CacheStatic` the hosts split the casters:
 
-- A caster is static when `Batch.StaticShadow` is true (immutable instance array, vertices never marked changed, no vertex sway) and the same vertex, index and instance arrays were also submitted in the previous frame. A pose submitted as a new array every frame therefore stays moving.
+- A caster is static when `Batch.StaticShadow` is true (immutable instance array, vertices never marked changed, no vertex sway and no [vertex function](surface-shaders.md)) and the same vertex, index and instance arrays were also submitted in the previous frame. A pose submitted as a new array every frame therefore stays moving.
 - Static casters are drawn into a second depth atlas. A cascade redraws its tile only when its map changed. Any change to the static set, such as a culled cluster entering or leaving, redraws every tile.
 - Each frame copies that atlas into the sampled atlas and draws only the moving casters on top.
 
