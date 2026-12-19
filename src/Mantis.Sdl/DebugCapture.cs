@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 using Mantis.Rendering;
-using static SDL3.SDL;
+using static Mantis.Gpu.Api;
 
 namespace Mantis.Sdl;
 
@@ -60,17 +60,11 @@ public sealed partial class SdlHost
         AlphaBlendOp = GPUBlendOp.Add
     };
 
-    private unsafe void SaveRgba(string? path, byte[] rgba)
+    private void SaveRgba(string? path, byte[] rgba)
     {
         if (KeepPixels) Pixels = rgba;
         if (path is null) return;
-        fixed (byte* pixels = rgba)
-        {
-            var format = GetPixelFormatFromGPUTextureFormat(Rgba);
-            nint surface = Require(CreateSurfaceFrom(Width, Height, format, (nint)pixels, Width * 4));
-            try { Check(SavePNG(surface, path)); }
-            finally { DestroySurface(surface); }
-        }
+        Png.Save(path, Width, Height, rgba);
     }
 
     // Motion captures replace the color with the encoded vectors of the same frame.

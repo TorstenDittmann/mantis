@@ -1,7 +1,13 @@
 #!/bin/sh
-# Requires glslang-tools, spirv-tools and spirv-cross. Both backends use the same lit shaders.
+# Requires glslang-tools, Python 3 and naga (cargo install naga-cli). Both backends use the same lit shaders.
+# Native shaders are WGSL: split.py separates combined samplers, glslang emits SPIR-V and naga writes WGSL.
 set -eu
 cd "$(dirname "$0")"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+# Project surface and screen functions compile against these split templates. See ShaderTools.
+python3 split.py lit.frag lit.wgpu.frag
+python3 split.py post.frag post.wgpu.frag
 web=../../Mantis.Web/wwwroot/lighting.js
 echo '// Generated from Mantis.Sdl/Shaders by compile.sh. Edit the GLSL sources.' >"$web"
 for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag post.vert post.frag \
@@ -18,10 +24,10 @@ for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag po
         bloom.vert|taa.vert|effects.vert|ssao.vert) source=post.vert ;;
         motionmapped.*) source=motion.${shader#*.}; define=-DMAPPED ;;
     esac
-    glslangValidator -V $define "$source" -o "$shader.spv"
-    spirv-val "$shader.spv"
-    spirv-cross "$shader.spv" --msl --msl-decoration-binding --output "$shader.metal"
-    sed -i -e 's/[[:space:]]*$//' -e '${/^$/d;}' "$shader.metal"
+    python3 split.py "$source" "$work/$shader"
+    glslangValidator -V -DWGPU $define "$work/$shader" -o "$work/$shader.spv" >/dev/null
+    # SDL's and WebGPU's clip spaces already agree, so keep naga from flipping Y.
+    naga --keep-coordinate-space "$work/$shader.spv" "$shader.wgsl"
     case "$shader" in
         scene.*|post.vert|shadow.vert|mapped.*|cutout.*|custom.*|bloom.*|motionmapped.*|taa.vert|effects.vert|ssao.vert) continue ;;
         lit.vert) name=litVertex ;;
@@ -57,17 +63,21 @@ export const mappedCustomFragment = mappedFragment.replace("#define MAPPED", "#d
 export const screenFragment = postFragment.replace("#define WEB", "#define WEB\n#define CUSTOM");
 JS
 # Check the template with an empty surface function on both targets.
-check=$(mktemp -d)
-trap 'rm -rf "$check"' EXIT
-{ sed -n 1p lit.frag; echo '#define CUSTOM'; tail -n +2 lit.frag; echo 'void surface(inout Surface s, SurfaceInput i) {}'; } >"$check/custom.frag"
-glslangValidator -V "$check/custom.frag" -o "$check/custom.spv" >/dev/null
-{ echo '#version 300 es'; echo '#define WEB'; echo '#define CUSTOM'; tail -n +2 lit.frag; echo 'void surface(inout Surface s, SurfaceInput i) {}'; } >"$check/web.frag"
-glslangValidator "$check/web.frag" >/dev/null
-{ sed -n 1p lit.frag; echo '#define MAPPED'; echo '#define CUSTOM'; tail -n +2 lit.frag; echo 'void surface(inout Surface s, SurfaceInput i) {}'; } >"$check/mapped.frag"
-glslangValidator -V "$check/mapped.frag" -o "$check/mapped.spv" >/dev/null
-{ echo '#version 300 es'; echo '#define WEB'; echo '#define MAPPED'; echo '#define CUSTOM'; tail -n +2 lit.frag; echo 'void surface(inout Surface s, SurfaceInput i) {}'; } >"$check/web-mapped.frag"
-glslangValidator "$check/web-mapped.frag" >/dev/null
-{ sed -n 1p post.frag; echo '#define CUSTOM'; tail -n +2 post.frag; echo 'void screen(inout vec3 color, ScreenInput i) {}'; } >"$check/screen.frag"
-glslangValidator -V "$check/screen.frag" -o "$check/screen.spv" >/dev/null
-{ echo '#version 300 es'; echo '#define WEB'; echo '#define CUSTOM'; tail -n +2 post.frag; echo 'void screen(inout vec3 color, ScreenInput i) {}'; } >"$check/screen-web.frag"
-glslangValidator "$check/screen-web.frag" >/dev/null
+check=$work
+native() { # template, defines, empty function, name
+    { sed -n 1p "$1"; echo '#define WGPU'; printf '%b' "$2"; echo '#define CUSTOM'; tail -n +2 "$1"; echo "$3"; } >"$check/$4.frag"
+    glslangValidator -V "$check/$4.frag" -o "$check/$4.spv" >/dev/null
+    naga --keep-coordinate-space "$check/$4.spv" "$check/$4.wgsl" >/dev/null
+}
+web() { # template, defines, empty function, name
+    { echo '#version 300 es'; echo '#define WEB'; printf '%b' "$2"; echo '#define CUSTOM'; tail -n +2 "$1"; echo "$3"; } >"$check/$4.frag"
+    glslangValidator "$check/$4.frag" >/dev/null
+}
+surface='void surface(inout Surface s, SurfaceInput i) {}'
+screen='void screen(inout vec3 color, ScreenInput i) {}'
+native lit.wgpu.frag '' "$surface" custom
+web lit.frag '' "$surface" web
+native lit.wgpu.frag '#define MAPPED\n' "$surface" mapped
+web lit.frag '#define MAPPED\n' "$surface" web-mapped
+native post.wgpu.frag '' "$screen" screen
+web post.frag '' "$screen" screen-web

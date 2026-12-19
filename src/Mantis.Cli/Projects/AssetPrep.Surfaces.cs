@@ -9,8 +9,8 @@ internal sealed partial class AssetPrep
 {
     // Bump when the template contract, macro layout or file format changes. The template digest
     // is part of every output name, so an engine template edit recompiles without a bump.
-    private const string SurfaceFilter = "mantis.surface/1";
-    private const string ScreenFilter = "mantis.screen/1";
+    private const string SurfaceFilter = "mantis.surface/2";
+    private const string ScreenFilter = "mantis.screen/2";
     private sealed record SurfaceParameter(string Name, float[] Default);
     private sealed record SurfaceRecipe(string Source, SurfaceParameter[] Parameters);
     private readonly List<string> _surfacesCompiled = [];
@@ -97,10 +97,10 @@ internal sealed partial class AssetPrep
             _shaderTools ??= ShaderTools.Resolve(token, project);
             var names = recipe.Parameters.Select(p => p.Name).ToArray();
             string body = ShaderTools.Body(text, names);
-            var (spirv, msl, mappedSpirv, mappedMsl) = _shaderTools.Compile(body, recipe.Source, token);
+            var (wgsl, mappedWgsl) = _shaderTools.Compile(body, recipe.Source, token);
             var shader = new SurfaceShader(id, names,
                 recipe.Parameters.Select(p => new Vector4(p.Default[0], p.Default[1], p.Default[2], p.Default[3])).ToArray(),
-                spirv, msl, body, mappedSpirv, mappedMsl);
+                wgsl, body, mappedWgsl);
             using var output = new MemoryStream();
             shader.Save(output);
             _outputs[name] = output.ToArray();
@@ -134,10 +134,10 @@ internal sealed partial class AssetPrep
             _shaderTools ??= ShaderTools.Resolve(token, project);
             var names = recipe.Parameters.Select(p => p.Name).ToArray();
             string body = ShaderTools.Body(text, names, kind);
-            var (spirv, msl) = _shaderTools.Compile(body, recipe.Source, kind, token);
+            string wgsl = _shaderTools.Compile(body, recipe.Source, kind, token);
             var shader = new ScreenShader(id, names,
                 recipe.Parameters.Select(p => new Vector4(p.Default[0], p.Default[1], p.Default[2], p.Default[3])).ToArray(),
-                spirv, msl, body);
+                wgsl, body);
             using var output = new MemoryStream();
             shader.Save(output);
             _outputs[name] = output.ToArray();

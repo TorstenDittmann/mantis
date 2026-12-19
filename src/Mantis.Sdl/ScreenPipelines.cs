@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Mantis.Rendering;
-using static SDL3.SDL;
+using static Mantis.Gpu.Api;
 
 namespace Mantis.Sdl;
 
@@ -59,8 +59,7 @@ public sealed partial class SdlHost
     // A prepared screen function samples the world, the bloom chain and the automatic exposure and reads its own parameter block.
     private nint ScreenFragment(ScreenShader screen)
     {
-        byte[] code = OperatingSystem.IsMacOS()
-            ? [.. System.Text.Encoding.UTF8.GetBytes(screen.Msl), 0] : screen.Spirv.ToArray();
+        byte[] code = System.Text.Encoding.UTF8.GetBytes(screen.Wgsl);
         try { return Shader(code, GPUShaderStage.Fragment, 3, 1); }
         catch (InvalidOperationException e)
         {

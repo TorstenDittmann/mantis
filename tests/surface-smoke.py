@@ -80,8 +80,8 @@ def prepare(root):
     manifest = json.loads((folder / 'Assets/manifest.json').read_text())
     surface = folder / 'Assets' / manifest['surfaces']['test']
     data = json.loads(surface.read_text())
-    assert data['format'] == 'mantis.surface/1' and [p['name'] for p in data['parameters']] == list(PARAMETERS)
-    assert data['mappedSpirv'] and 'main0' in data['mappedMsl'], sorted(data)
+    assert data['format'] == 'mantis.surface/2' and [p['name'] for p in data['parameters']] == list(PARAMETERS)
+    assert 'fn main(' in data['wgsl'] and 'fn main(' in data['mappedWgsl'], sorted(data)
     assert data['parameters'][1]['default'] == [.3, 1, 0, 0], data['parameters']
 
     # A verified unchanged preparation needs no compiler, also when a check runs.

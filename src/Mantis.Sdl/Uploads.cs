@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using Mantis.Rendering;
 using Vertex = Mantis.Rendering.Vertex;
-using static SDL3.SDL;
+using static Mantis.Gpu.Api;
 
 namespace Mantis.Sdl;
 

@@ -4,7 +4,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.CompilerServices;
 using Mantis.Rendering;
 using Surface = Mantis.Rendering.Surface;
-using static SDL3.SDL;
+using static Mantis.Gpu.Api;
+using SdlApi = SDL3.SDL;
 
 namespace Mantis.Sdl;
 
@@ -14,6 +15,7 @@ public sealed partial class SdlHost : IDisposable
     private const GPUTextureFormat Rgba = GPUTextureFormat.R8G8B8A8Unorm;
     private const GPUTextureFormat Depth = GPUTextureFormat.D32Float;
     private readonly nint _device, _window, _sampler, _pipeline;
+    private nint _surface, _metalView;
     private nint _color, _depth;
     private bool _claimed, _disposed;
     private nint _download;
@@ -39,7 +41,7 @@ public sealed partial class SdlHost : IDisposable
     /// <summary>Change the window caption, for example to report a failed hot reload. Offscreen hosts ignore it.</summary>
     public void SetTitle(string title)
     {
-        if (_window != 0) SetWindowTitle(_window, title);
+        if (_window != 0) SdlApi.SetWindowTitle(_window, title);
     }
 
     public SdlHost(int width, int height, bool offscreen, string title)
@@ -58,24 +60,19 @@ public sealed partial class SdlHost : IDisposable
         Height = height;
         try
         {
-            if (offscreen && !OperatingSystem.IsWindows())
-                Check(SetHintWithPriority("SDL_VIDEO_DRIVER", "offscreen", HintPriority.Override));
-            Check(Init(InitFlags.Video));
-            var metal = OperatingSystem.IsMacOS();
-            _device = Require(CreateGPUDevice(metal ? GPUShaderFormat.MSL : GPUShaderFormat.SPIRV,
-                false, metal ? "metal" : "vulkan"));
-            string? name = GetStringProperty(GetGPUDeviceProperties(_device), "SDL.gpu.device.name", "unknown");
-            int version = GetVersion();
-            Driver = $"SDL {version / 1000000}.{version / 1000 % 1000}.{version % 1000} / {GetGPUDeviceDriver(_device)} / {name}";
+            // An offscreen host never opens SDL. WebGPU renders without a window server.
+            if (!offscreen) CheckSdl(SdlApi.Init(SdlApi.InitFlags.Video));
+            _device = Require(CreateGPUDevice(GPUShaderFormat.WGSL, false, null));
+            Driver = $"WebGPU wgpu-native {GetGPUVersion()} / {GetGPUDeviceDriver(_device)} / {GetGPUDeviceName(_device)}";
             AntialiasLitScenes = quality == "auto" ? DefaultMultisampling(Driver) : quality == "cinematic";
 
             if (!offscreen)
             {
-                _window = Require(CreateWindow(title, width, height, WindowFlags.Resizable | WindowFlags.HighPixelDensity));
-                Check(ClaimWindowForGPUDevice(_device, _window));
+                _window = RequireSdl(SdlApi.CreateWindow(title, width, height, SdlApi.WindowFlags.Resizable | SdlApi.WindowFlags.HighPixelDensity));
+                _surface = Require(ClaimWindowForGPUDevice(_device, WindowSurface(), WindowPixels));
                 _claimed = true;
-                Check(GetWindowSizeInPixels(_window, out int w, out int h));
-                if (w > 0 && h > 0) (Width, Height) = (w, h);
+                var (w, h) = WindowPixels();
+                if (w > 0 && h > 0) (Width, Height) = ((int)w, (int)h);
             }
 
             _color = Target(Width, Height, Rgba, GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler);
@@ -95,6 +92,27 @@ public sealed partial class SdlHost : IDisposable
             Dispose();
             throw;
         }
+    }
+
+    private (uint Width, uint Height) WindowPixels() =>
+        SdlApi.GetWindowSizeInPixels(_window, out int w, out int h) && w > 0 && h > 0 ? ((uint)w, (uint)h) : (0, 0);
+
+    // The native handles behind the SDL window, for the WebGPU surface.
+    private SurfaceSource WindowSurface()
+    {
+        uint props = SdlApi.GetWindowProperties(_window);
+        if (OperatingSystem.IsWindows())
+            return new(SurfaceKind.Win32, SdlApi.GetPointerProperty(props, "SDL.window.win32.instance", 0),
+                SdlApi.GetPointerProperty(props, "SDL.window.win32.hwnd", 0));
+        if (OperatingSystem.IsMacOS())
+        {
+            _metalView = RequireSdl(SdlApi.MetalCreateView(_window));
+            return new(SurfaceKind.MetalLayer, 0, SdlApi.MetalGetLayer(_metalView));
+        }
+        if (SdlApi.GetPointerProperty(props, "SDL.window.wayland.surface", 0) is var wayland and not 0)
+            return new(SurfaceKind.Wayland, SdlApi.GetPointerProperty(props, "SDL.window.wayland.display", 0), wayland);
+        return new(SurfaceKind.Xlib, SdlApi.GetPointerProperty(props, "SDL.window.x11.display", 0),
+            (nint)SdlApi.GetNumberProperty(props, "SDL.window.x11.window", 0));
     }
 
     public IEnumerable<string> Poll()
@@ -558,7 +576,7 @@ public sealed partial class SdlHost : IDisposable
 
     private void Present(nint commands)
     {
-        Check(WaitAndAcquireGPUSwapchainTexture(commands, _window, out var screen, out var width, out var height));
+        Check(WaitAndAcquireGPUSwapchainTexture(commands, _surface, out var screen, out var width, out var height));
         if (screen == 0) return; // Minimized.
         BlitGPUTexture(commands, new GPUBlitInfo
         {
@@ -569,17 +587,14 @@ public sealed partial class SdlHost : IDisposable
         });
     }
 
-    private void SaveImage(string? path)
+    private unsafe void SaveImage(string? path)
     {
         nint pixels = Require(MapGPUTransferBuffer(_device, _download, false));
         try
         {
             if (KeepPixels) Pixels = CopyDownload(pixels);
             if (path is null) return;
-            var format = GetPixelFormatFromGPUTextureFormat(Rgba);
-            nint surface = Require(CreateSurfaceFrom(Width, Height, format, pixels, Width * 4));
-            try { Check(SavePNG(surface, path)); }
-            finally { DestroySurface(surface); }
+            Png.Save(path, Width, Height, new ReadOnlySpan<byte>((void*)pixels, checked(Width * Height * 4)));
         }
         finally { UnmapGPUTransferBuffer(_device, _download); }
     }
@@ -587,12 +602,24 @@ public sealed partial class SdlHost : IDisposable
     private static void Check(bool ok, [CallerArgumentExpression(nameof(ok))] string call = "")
     {
         if (!ok)
-            throw new InvalidOperationException($"SDL {call.Split('(')[0]} failed: {GetError()}");
+            throw new InvalidOperationException($"WebGPU {call.Split('(')[0]} failed: {GetError()}");
     }
 
     private static nint Require(nint handle, [CallerArgumentExpression(nameof(handle))] string call = "")
     {
         Check(handle != 0, call);
+        return handle;
+    }
+
+    private static void CheckSdl(bool ok, [CallerArgumentExpression(nameof(ok))] string call = "")
+    {
+        if (!ok)
+            throw new InvalidOperationException($"SDL {call.Split('(')[0]} failed: {SdlApi.GetError()}");
+    }
+
+    private static nint RequireSdl(nint handle, [CallerArgumentExpression(nameof(handle))] string call = "")
+    {
+        CheckSdl(handle != 0, call);
         return handle;
     }
 
@@ -604,7 +631,7 @@ public sealed partial class SdlHost : IDisposable
         if (_device != 0)
         {
             WaitForGPUIdle(_device);
-            if (_claimed) ReleaseWindowFromGPUDevice(_device, _window);
+            if (_claimed) ReleaseWindowFromGPUDevice(_device, _surface);
             if (_download != 0) ReleaseGPUTransferBuffer(_device, _download);
             ReleaseUploads();
             ReleaseLighting();
@@ -625,7 +652,11 @@ public sealed partial class SdlHost : IDisposable
             if (_color != 0) ReleaseTarget(_color);
             DestroyGPUDevice(_device);
         }
-        if (_window != 0) DestroyWindow(_window);
-        Quit();
+        if (_metalView != 0) SdlApi.MetalDestroyView(_metalView);
+        if (_window != 0)
+        {
+            SdlApi.DestroyWindow(_window);
+            SdlApi.Quit();
+        }
     }
 }
