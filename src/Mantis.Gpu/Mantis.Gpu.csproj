@@ -10,7 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Mantis.Graphics" />
-    <InternalsVisibleTo Include="Mantis.Sdl" />
+    <InternalsVisibleTo Include="Mantis.Native" />
     <InternalsVisibleTo Include="Mantis.Tests" />
   </ItemGroup>
   <ItemGroup>

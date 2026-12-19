@@ -3,7 +3,7 @@ using System.Numerics;
 using System.Security.Cryptography;
 using Mantis.Core;
 using Mantis.Rendering;
-using Mantis.Sdl;
+using Mantis.Native;
 
 namespace Mantis.WorldBench;
 
@@ -39,7 +39,7 @@ internal static class Floodwall
         return cells;
     }
 
-    public static (List<Frame> Frames, object Route) Run(SdlHost host, int reach)
+    public static (List<Frame> Frames, object Route) Run(NativeHost host, int reach)
     {
         int stops = 4 * reach + 1, reads = 0, reloadedMarks = 0, changes = 0;
         var frames = new List<Frame>(stops * 4);

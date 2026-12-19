@@ -1,6 +1,6 @@
 # Mantis
 
-**A headless-first C# game engine for people and coding agents.** Run a game at 60 ticks per simulated second, ask what changed at a specific tick, then take control in a browser. The same game code runs on a CPU, on SDL3 and in browsers with WebGPU. No editor required.
+**A headless-first C# game engine for people and coding agents.** Run a game at 60 ticks per simulated second, ask what changed at a specific tick, then take control in a browser. The same game code runs on a CPU, in a native desktop window and in browsers with WebGPU. No editor required.
 
 [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.4) · [Get started](docs/beta-start.md) · [Connect an agent](docs/agents.md) · [Play the arcade](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/index.html) · [Roadmap](docs/roadmap.md)
 
@@ -84,4 +84,4 @@ The run finishes at tick 1920. Try the [replay walkthrough](docs/replay.md) to f
 | Developer beta | [Compatibility and rollback](docs/beta-compatibility.md) · [Report a problem](docs/beta-feedback.md) · [Release process](docs/releases.md) |
 | Contributing | [Agent instructions](AGENTS.md) · [Maintainer guide](docs/maintainers.md) · [Tests](docs/testing.md) · [Handoffs](docs/progress/README.md) |
 
-Mantis and its original sample art use the [MIT license](LICENSE). The Crossing also uses [CC0 models](samples/Crossing/ASSETS.md). Preserve the [SDL notices](src/Mantis.Sdl/README.md#third-party-licenses) and [.NET runtime notices](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT) when redistributing builds.
+Mantis and its original sample art use the [MIT license](LICENSE). The Crossing also uses [CC0 models](samples/Crossing/ASSETS.md). Preserve the [third-party notices](src/Mantis.Native/README.md#third-party-licenses) and [.NET runtime notices](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT) when redistributing builds.

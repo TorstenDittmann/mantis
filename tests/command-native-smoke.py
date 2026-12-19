@@ -16,7 +16,7 @@ def run(*args, probe=None):
     env = dict(os.environ, MANTIS_ROOT=str(ROOT), XDG_RUNTIME_DIR=str(work), XDG_DATA_HOME=str(work / 'data'))
     env.pop('MANTIS_PROBE', None)
     if probe:
-        env.update(SDL_VIDEO_DRIVER='x11', SDL_AUDIO_DRIVER='dummy', MANTIS_PROBE=probe)
+        env.update(MANTIS_VIDEO_DRIVER='x11', MANTIS_AUDIO_DRIVER='dummy', MANTIS_PROBE=probe)
         command = ['xvfb-run', '-a', *command]
     if not env.get('VK_DRIVER_FILES'):
         env['VK_DRIVER_FILES'] = str(next(Path('/usr/share/vulkan/icd.d').glob('lvp_icd*.json')))
@@ -65,7 +65,7 @@ with tempfile.TemporaryDirectory(prefix='mantis-command-') as tmp:
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(MantisRoot)/src/Mantis.Game/Mantis.Game.csproj" />
-    <ProjectReference Include="$(MantisRoot)/src/Mantis.Sdl/Mantis.Sdl.csproj" />
+    <ProjectReference Include="$(MantisRoot)/src/Mantis.Native/Mantis.Native.csproj" />
     <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" />
   </ItemGroup>
 </Project>''')

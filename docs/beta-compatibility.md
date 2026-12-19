@@ -9,7 +9,7 @@ The 0.4.0-beta.4 testing scope is a C# game outside the engine checkout, a local
 | Linux x64 | Primary headless and web export target | Debian 13 with .NET SDK 10.0.405 locally. The Linux CI workflow also tests the installed tool on Ubuntu. |
 | Windows and macOS | Preview | CI covers building, tests, installed-tool use and packaging. Report the exact OS and architecture with any failure. |
 | Web review | Chromium desktop with WebAssembly and WebGL 2 | Local test browser is Chromium 156 on Linux with SwiftShader. Check HTTP media types and audio activation. Other browsers and mobile devices need separate checks. |
-| SDL desktop | Preview | Vulkan on Linux and Windows, Metal on macOS. Physical frame rates, memory budgets, device input and audio remain unqualified. |
+| Native desktop | Preview | WebGPU through wgpu-native: Vulkan on Linux, Vulkan or Direct3D 12 on Windows, Metal on macOS. Windows and input come from Mantis.Platform (X11 on Linux). Physical frame rates, memory budgets, device input and audio remain unqualified. |
 
 Desktop play, native capture and rendering profiles require a suitable graphics device or a working software renderer. Headless checks, replays and export do not require a browser or GPU. A GLB is a supported model input. Only projects rebuilding .sculta text need an external Sculta installation.
 

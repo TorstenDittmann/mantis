@@ -150,7 +150,7 @@ def main():
             assert run('capture', '--tick', '1', '--out', work / 'shot.png')['state']['profile'] == DETACHED
             assert not (data / 'Mantis').exists()
             sp.run(['xvfb-run', '-a', sys.executable, __file__, '--native-player', work],
-                   env=dict(env, SDL_VIDEO_DRIVER='x11', SDL_AUDIO_DRIVER='dummy'), check=True, timeout=150)
+                   env=dict(env, MANTIS_VIDEO_DRIVER='x11', MANTIS_AUDIO_DRIVER='dummy'), check=True, timeout=150)
         assert run('run', '--verify')['state']['profile'] == DETACHED
         if '--desktop' not in sys.argv:
             run('export', 'web', '--out', work / 'site')

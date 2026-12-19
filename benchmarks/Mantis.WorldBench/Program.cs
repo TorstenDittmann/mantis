@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
-using Mantis.Sdl;
+using Mantis.Native;
 
 namespace Mantis.WorldBench;
 
@@ -23,7 +23,7 @@ internal static class Program
             if (strict) args = args[..^1];
             if (args is not ([] or ["--smoke"] or ["--long"]))
                 throw new ArgumentException("Usage: Mantis.WorldBench [--smoke | --long] [--strict]");
-            using var host = new SdlHost(480, 270, true, "Mantis world budget", "review") { ProfileFrames = true };
+            using var host = new NativeHost(480, 270, true, "Mantis world budget", "review") { ProfileFrames = true };
             string driver = host.Driver.ToLowerInvariant();
             if (!driver.Contains("vulkan") || !(driver.Contains("llvmpipe") || driver.Contains("lavapipe")))
                 throw new InvalidOperationException($"Select Mesa Lavapipe with VK_DRIVER_FILES. Got {host.Driver}.");
@@ -36,7 +36,7 @@ internal static class Program
         }
     }
 
-    private static int Measure(SdlHost host, bool extended, bool strict)
+    private static int Measure(NativeHost host, bool extended, bool strict)
     {
         // Use a fresh world after shader, pipeline and JIT warmup. The initial 25-chunk
         // publication and mesh uploads of that fresh world count toward all route budgets.

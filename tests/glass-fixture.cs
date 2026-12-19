@@ -6,7 +6,7 @@ using Mantis.Web;
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("browser")]
 #else
 using System.Text.Json;
-using Mantis.Sdl;
+using Mantis.Native;
 #endif
 
 namespace Mantis.Probe;
@@ -117,7 +117,7 @@ internal static partial class Program
     public static void Main(string[] args)
     {
         // The first argument selects the quality. Cinematic multisamples the world.
-        using var host = new SdlHost(192, 96, true, "Glass", args[0]);
+        using var host = new NativeHost(192, 96, true, "Glass", args[0]);
         for (int i = 1; i < args.Length; i++)
         {
             host.Draw(Frame(int.Parse(args[i])), $"{args[0]}-{i - 1}.png");

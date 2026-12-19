@@ -1,6 +1,6 @@
 # Working on Mantis
 
-Mantis is an open-source C# game engine for developers and coding agents. The same gameplay code runs headlessly at a fixed 60 Hz tick, on SDL3 and in a browser with WebGPU. Rendering follows the display's refresh rate, and games can [interpolate between ticks](docs/projects.md#smooth-motion-on-fast-displays). Changes should preserve the CPU-only workflow. The engine has no required editor.
+Mantis is an open-source C# game engine for developers and coding agents. The same gameplay code runs headlessly at a fixed 60 Hz tick, in a native desktop window and in a browser with WebGPU. Rendering follows the display's refresh rate, and games can [interpolate between ticks](docs/projects.md#smooth-motion-on-fast-displays). Changes should preserve the CPU-only workflow. The engine has no required editor.
 
 ## Start here
 
@@ -11,7 +11,7 @@ Mantis is an open-source C# game engine for developers and coding agents. The sa
 
 ## First run
 
-Use the repository root and a .NET 10 SDK compatible with [global.json](global.json). The CPU path needs no display, GPU, SDL installation or browser. The first restore needs NuGet access or a populated package cache.
+Use the repository root and a .NET 10 SDK compatible with [global.json](global.json). The CPU path needs no display, GPU or browser. The first restore needs NuGet access or a populated package cache.
 
 ```sh
 dotnet --version

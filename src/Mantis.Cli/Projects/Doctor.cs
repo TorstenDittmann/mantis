@@ -50,7 +50,7 @@ internal static class Doctor
             && Has("src/Mantis.Web/WebRenderer.cs") && Has("src/Mantis.Web/wwwroot/webgpu.js")
             && Has("src/Mantis.Graphics/Mantis.Graphics.csproj") && Has("src/Mantis.Gpu/Browser/gpu.js");
         bool desktop = core && Has("templates/hosts/desktop/Desktop.csproj") && Has("templates/hosts/desktop/Program.cs")
-            && Has("src/Mantis.Sdl/Mantis.Sdl.csproj");
+            && Has("src/Mantis.Native/Mantis.Native.csproj");
         string os = OperatingSystem.IsLinux() ? "linux" : OperatingSystem.IsWindows() ? "windows" :
             OperatingSystem.IsMacOS() ? "macos" : "other";
         string arch = RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();

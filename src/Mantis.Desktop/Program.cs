@@ -6,7 +6,7 @@ using Mantis.Desktop;
 using Mantis.LockedGate;
 using Mantis.LockedGate.View;
 using Mantis.Rendering;
-using Mantis.Sdl;
+using Mantis.Native;
 
 try
 {
@@ -30,7 +30,7 @@ catch (Exception ex)
 internal sealed class Desktop : IDisposable
 {
     private readonly HostRequest _options;
-    private readonly SdlHost _host;
+    private readonly NativeHost _host;
     private readonly GateSession _session;
     private readonly GateView? _view;
     private readonly TileView? _tiles;
@@ -67,7 +67,7 @@ internal sealed class Desktop : IDisposable
             default:
                 throw new ArgumentException("Unknown scene.");
         }
-        _host = new SdlHost(request.Width, request.Height, request.Mode != "play");
+        _host = new NativeHost(request.Width, request.Height, request.Mode != "play");
     }
 
     private Scene DrawList()
@@ -103,7 +103,7 @@ internal sealed class Desktop : IDisposable
             width = _host.Width,
             height = _host.Height,
             driver = _host.Driver,
-            rendererBuild = $"{typeof(SdlHost).Module.ModuleVersionId:N}/{typeof(GateView).Module.ModuleVersionId:N}",
+            rendererBuild = $"{typeof(NativeHost).Module.ModuleVersionId:N}/{typeof(GateView).Module.ModuleVersionId:N}",
             tick = _session.Game.Tick,
             state = _view == null ? (GateState?)null : _session.Game.State,
             breach = _breach == null ? null : new

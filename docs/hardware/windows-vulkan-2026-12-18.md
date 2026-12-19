@@ -10,7 +10,7 @@ The first run of the [Outpost](../../samples/Outpost) benchmark on [a8d0044](htt
 Installed Vulkan doesn't implement the VK_EXT_headless_surface extension
 ```
 
-`SdlHost` forces SDL's `offscreen` video driver for captures, benchmarks and render fixtures. On Windows that driver requires `VK_EXT_headless_surface`, and neither the NVIDIA 610.91 nor the Intel 101.6874 Vulkan driver offers it. So on this machine an unmodified build cannot capture, benchmark or run a single render fixture on a physical GPU. Commit `fef9d35` on this branch skips the hint on Windows. An offscreen host never creates a window, so SDL's default Windows video driver works. **All GPU measurements below come from `fef9d35`**, which is a8d0044 plus that one-line change. The Release build and unit tests ran on a8d0044. The change affects no headless path.
+`NativeHost` forces SDL's `offscreen` video driver for captures, benchmarks and render fixtures. On Windows that driver requires `VK_EXT_headless_surface`, and neither the NVIDIA 610.91 nor the Intel 101.6874 Vulkan driver offers it. So on this machine an unmodified build cannot capture, benchmark or run a single render fixture on a physical GPU. Commit `fef9d35` on this branch skips the hint on Windows. An offscreen host never creates a window, so SDL's default Windows video driver works. **All GPU measurements below come from `fef9d35`**, which is a8d0044 plus that one-line change. The Release build and unit tests ran on a8d0044. The change affects no headless path.
 
 ## Machine
 

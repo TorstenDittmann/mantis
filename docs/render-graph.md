@@ -73,7 +73,7 @@ For CPU tools, `RenderGraph.Compile(params RenderNode[] nodes)` schedules one to
 
 The named colors describe successive versions of the image. Transparent drawing blends in place and the HUD loads the final color. Neither stage needs its own color allocation. `RefractionColor` is the exception: a single-sample copy in the world format. A multisampled opaque pass resolves into it and keeps its samples for blending. Otherwise the host copies the finished opaque color. The copy is released when the last transmissive batch leaves the frame.
 
-| Attachment | [SDL GPU](../src/Mantis.Sdl/FrameTargets.cs) | [WebGL 2](../src/Mantis.Web/wwwroot/webgl.js) |
+| Attachment | [native WebGPU](../src/Mantis.Graphics/FrameTargets.cs) | [WebGL 2](../src/Mantis.Web/wwwroot/webgl.js) |
 | --- | --- | --- |
 | Base color and depth | Two host-owned targets for the viewport | Canvas framebuffer, excluded from target counts |
 | Shadow | One fixed-size depth map while lit | One fixed-size depth map while lit |
@@ -84,7 +84,7 @@ Multisampled world draws retain samples through the final world pass. Post-proce
 
 ## Diagnose and verify
 
-- **SDL** exposes `SdlHost.LastPlan`, `TargetCount` and cumulative `TargetReleases`. The latter counts release requests because the driver may still be executing submitted work. Enable `ProfileFrames` for CPU timings in `LastTimings`. Optional stage timings are null when absent.
+- **SDL** exposes `NativeHost.LastPlan`, `TargetCount` and cumulative `TargetReleases`. The latter counts release requests because the driver may still be executing submitted work. Enable `ProfileFrames` for CPU timings in `LastTimings`. Optional stage timings are null when absent.
 - **WebGL** exposes `window.mantisProfile.stages` and `targetCount` with `?profile=1`. The `passes` timing keys are `shadow`, `color`, `transparent`, `postProcess` and `overlay`. The `color` and `overlay` keys correspond to `Opaque` and `Hud`. See [frame profiling](render-profiling.md) for GPU timing availability.
 
 Run the CPU tests from the repository root for dependency failures, ordering, all 16 plan variants, steady-state allocations and culling.

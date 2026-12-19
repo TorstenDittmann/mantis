@@ -1,0 +1,61 @@
+using Mantis.Graphics;
+using static Mantis.Gpu.Api;
+using PlatformWindow = Mantis.Platform.Window;
+
+namespace Mantis.Native;
+
+/// <summary>A <see cref="GpuHost"/> that opens a desktop window for presentation and input. Use it on one thread.</summary>
+public sealed partial class NativeHost : GpuHost
+{
+    private readonly PlatformWindow? _platformWindow;
+
+    public NativeHost(int width, int height, bool offscreen) : this(width, height, offscreen, "Mantis") { }
+
+    public NativeHost(int width, int height, bool offscreen, string title)
+        : this(width, height, offscreen, title, "auto") { }
+
+    public NativeHost(int width, int height, bool offscreen, string title, string quality)
+        : this(width, height, ValidateQuality(quality), offscreen ? null : DesktopWindow.Open(title, width, height)) { }
+
+    private NativeHost(int width, int height, string quality, DesktopWindow? window)
+        : base(width, height, quality, window) => _platformWindow = window?.Window;
+
+    /// <summary>Change the window caption, for example to report a failed hot reload. Offscreen hosts ignore it.</summary>
+    public void SetTitle(string title)
+    {
+        if (_platformWindow != null) _platformWindow.Title = title;
+    }
+
+    public IEnumerable<string> Poll()
+    {
+        foreach (var input in PollInputs(false)) yield return input.Name;
+    }
+
+    /// <summary>A resizable Mantis.Platform window with a high-density drawable.</summary>
+    private sealed class DesktopWindow(PlatformWindow window) : IGpuWindow
+    {
+        public PlatformWindow Window => window;
+
+        public static DesktopWindow Open(string title, int width, int height) =>
+            new(PlatformWindow.Open(title, width, height));
+
+        public (uint Width, uint Height) Pixels() =>
+            window.PixelSize is var (w, h) && w > 0 && h > 0 ? ((uint)w, (uint)h) : (0, 0);
+
+        // The native handles behind the window, for the WebGPU surface.
+        public SurfaceSource Surface()
+        {
+            var surface = window.Surface();
+            var kind = surface.Kind switch
+            {
+                Mantis.Platform.SurfaceKind.Win32 => SurfaceKind.Win32,
+                Mantis.Platform.SurfaceKind.MetalLayer => SurfaceKind.MetalLayer,
+                Mantis.Platform.SurfaceKind.Wayland => SurfaceKind.Wayland,
+                _ => SurfaceKind.Xlib
+            };
+            return new(kind, surface.Display, surface.Handle);
+        }
+
+        public void Dispose() => window.Dispose();
+    }
+}

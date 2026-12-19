@@ -96,7 +96,7 @@ def check(results, quality, native):
 
 def desktop(folder, quality):
     args = [','.join(map(str, case)) for case in CASES]
-    env = dict(os.environ, XDG_RUNTIME_DIR=str(folder.parent), SDL_VIDEO_DRIVER='x11')
+    env = dict(os.environ, XDG_RUNTIME_DIR=str(folder.parent), MANTIS_VIDEO_DRIVER='x11')
     lines = subprocess.check_output(['xvfb-run', '-a', 'dotnet', 'dist/Probe.dll', quality, *args],
                                     env=env, cwd=folder, timeout=90).splitlines()
     frames = [json.loads(line) for line in lines]

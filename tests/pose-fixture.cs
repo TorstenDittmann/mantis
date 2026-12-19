@@ -8,7 +8,7 @@ using Mantis.Web;
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("browser")]
 #else
 using System.Text.Json;
-using Mantis.Sdl;
+using Mantis.Native;
 #endif
 
 namespace Mantis.Probe;
@@ -97,7 +97,7 @@ internal static partial class Program
 #else
     public static void Main(string[] args)
     {
-        using var host = new SdlHost(192, 96, true, "Pose", "review");
+        using var host = new NativeHost(192, 96, true, "Pose", "review");
         for (int i = 0; i < args.Length; i++)
         {
             host.Draw(Frame(int.Parse(args[i])), $"{i}.png");

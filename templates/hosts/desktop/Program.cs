@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using Mantis.Core;
 using Mantis.Game;
-using Mantis.Sdl;
+using Mantis.Native;
 using Mantis.Rendering;
 using MantisProject;
 
@@ -41,7 +41,7 @@ try
     if (Take("--yaw") is { } angle &&
         (!float.TryParse(angle, NumberStyles.Float, CultureInfo.InvariantCulture, out yaw) || !float.IsFinite(yaw)))
         throw new ArgumentException("--yaw expects a finite angle in radians.");
-    string quality = SdlHost.ValidateQuality(Take("--quality") ?? "auto");
+    string quality = NativeHost.ValidateQuality(Take("--quality") ?? "auto");
     int width = Number("--width", 1280, 320, 4096);
     int height = Number("--height", 720, 180, 4096);
     int frames = mode == "benchmark" ? Number("--frames", 120, 1, 36_000) : 0;
@@ -113,7 +113,7 @@ try
 
     var controls = commands && game is CommandGame project
         ? new LiveControls(LocalBindings.Load(project, bind, swap)) : null;
-    using var host = new SdlHost(width, height, mode != "play", game.Title, quality)
+    using var host = new NativeHost(width, height, mode != "play", game.Title, quality)
     {
         ProfileFrames = mode == "benchmark", Debug = debug, KeepPixels = pixelX >= 0
     };
@@ -137,7 +137,7 @@ try
             samples = litFrames > 0 ? lastLitSamples : host.LitSamples
         };
     }
-    using var audio = mode == "play" ? new SdlAudio(SoundClip.SampleRate, AudioPlayer.SlotCount) : null;
+    using var audio = mode == "play" ? new NativeAudio(SoundClip.SampleRate, AudioPlayer.SlotCount) : null;
     Scene? drawn = null;
     void Draw(string? png = null)
     {
@@ -257,13 +257,13 @@ try
         worldFormat = host.WorldFormat, hdrStatus = host.HdrStatus, hdrReason = host.HdrReason,
         localShadowFaces = host.LocalShadowFaces, localShadowsDropped = host.LocalShadowsDropped,
         shadowCascades = host.ShadowCascades,
-        rendererBuild = typeof(SdlHost).Module.ModuleVersionId, quality = Settings(), measurements, debug = Inspection(),
+        rendererBuild = typeof(NativeHost).Module.ModuleVersionId, quality = Settings(), measurements, debug = Inspection(),
         audio = audio == null ? null : new { driver = audio.Driver, muted = audio.Muted, clipsQueued = audio.ClipsQueued, loopsStarted = audio.LoopsStarted }
     });
     output.WriteLine(path == null ? Receipt() : Capture(path, Receipt, Draw));
     return 0;
 
-    void Play(SdlAudio sound)
+    void Play(NativeAudio sound)
     {
         var effects = new AudioPlayer(
             (slot, samples, loop, mix, offset) => sound.Start(slot, samples, loop, mix.Left, mix.Right, mix.Pitch, offset),
@@ -541,12 +541,12 @@ internal sealed class LiveControls
 
     public LiveControls(CommandBindings bindings)
     {
-        _controls = bindings.Map.ToDictionary(entry => SdlName(entry.Key), entry =>
+        _controls = bindings.Map.ToDictionary(entry => KeyName(entry.Key), entry =>
             (entry.Value, Enum.TryParse<PlayerButtons>(entry.Value, out var button) ? button : PlayerButtons.None));
     }
 
-    // SDL scancodes and browser physical key names describe the same positions.
-    private static string SdlName(string code) => code switch
+    // Platform key names (SDL scancode names) and browser physical key names describe the same positions.
+    private static string KeyName(string code) => code switch
     {
         "ShiftLeft" => "lshift", "ShiftRight" => "rshift",
         "ControlLeft" => "lctrl", "ControlRight" => "rctrl",
@@ -568,7 +568,7 @@ internal sealed class LiveControls
 
     // Only intentional input takes over a replay. Releases, focus changes,
     // device removal and stick drift inside the dead zone don't interrupt it.
-    public bool Handle(SdlInput input)
+    public bool Handle(NativeInput input)
     {
         string key = input.Name;
         double value = input.Value;

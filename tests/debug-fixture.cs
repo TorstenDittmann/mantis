@@ -6,7 +6,7 @@ using Mantis.Web;
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("browser")]
 #else
 using System.Text.Json;
-using Mantis.Sdl;
+using Mantis.Native;
 #endif
 
 namespace Mantis.Probe;
@@ -106,7 +106,7 @@ internal static partial class Program
     // Arguments are pass names, optionally with +env for the environment-lit scene.
     public static void Main(string[] args)
     {
-        using var host = new SdlHost(Width, Height, true, "Debug", "review");
+        using var host = new NativeHost(Width, Height, true, "Debug", "review");
         foreach (var request in args)
         {
             bool environment = request.EndsWith("+env", StringComparison.Ordinal);

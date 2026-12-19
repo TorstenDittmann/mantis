@@ -20,4 +20,4 @@
 
 ## What to preserve
 
-Map devices to logical commands at the host boundary. The simulation consumes recorded commands. Keep edge events single-use across catch-up ticks. Use [the SDL input adapter](../../src/Mantis.Sdl/Inputs.cs) and [browser input adapter](../../src/Mantis.Web/wwwroot/commands.js) to reproduce a binding conflict.
+Map devices to logical commands at the host boundary. The simulation consumes recorded commands. Keep edge events single-use across catch-up ticks. Use [the SDL input adapter](../../src/Mantis.Native/Inputs.cs) and [browser input adapter](../../src/Mantis.Web/wwwroot/commands.js) to reproduce a binding conflict.

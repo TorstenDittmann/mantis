@@ -1,4 +1,4 @@
-// How First Light appears on the standard Mantis hosts (SDL3/Vulkan, Metal through SDL, WebGL 2).
+// How First Light appears on the standard Mantis hosts (Vulkan or Metal through WebGPU on the desktop, WebGPU in browsers).
 // Each scene kind from the build gets an engine material; the frame sets the sun, sky, fog and grade.
 partial class Film
 {

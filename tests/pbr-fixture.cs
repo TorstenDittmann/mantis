@@ -7,7 +7,7 @@ using System.Runtime.InteropServices.JavaScript;
 using Mantis.Web;
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("browser")]
 #else
-using Mantis.Sdl;
+using Mantis.Native;
 #endif
 
 namespace Mantis.Probe;
@@ -73,7 +73,7 @@ internal static partial class Program
     public static void Main(string[] args)
     {
         int width = int.Parse(args[0]), height = int.Parse(args[1]);
-        using var host = new SdlHost(width, height, true, "PBR grid", "review");
+        using var host = new NativeHost(width, height, true, "PBR grid", "review");
         string input = Console.In.ReadToEnd();
         for (int i = 0; i < int.Parse(args[2]); i++)
             host.Draw(Build(input, i), $"{i}.png");

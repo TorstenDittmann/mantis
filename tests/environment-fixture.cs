@@ -7,7 +7,7 @@ using Mantis.Web;
 #else
 using System.Globalization;
 using System.Text.Json;
-using Mantis.Sdl;
+using Mantis.Native;
 #endif
 
 namespace Mantis.Probe;
@@ -113,7 +113,7 @@ internal static partial class Program
 #else
     public static void Main(string[] args)
     {
-        using var host = new SdlHost(int.Parse(args[0]), int.Parse(args[1]), true, "Studio", "review");
+        using var host = new NativeHost(int.Parse(args[0]), int.Parse(args[1]), true, "Studio", "review");
         for (int i = 0; i < args.Length - 2; i++)
         {
             var values = args[i + 2].Split(',').Select(s => float.Parse(s, CultureInfo.InvariantCulture)).ToArray();

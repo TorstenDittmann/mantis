@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mantis.Tests" />
+    <ProjectReference Include="../Mantis.Graphics/Mantis.Graphics.csproj" />
+    <ProjectReference Include="../Mantis.Platform/Mantis.Platform.csproj" />
+    <None Include="../../LICENSE" Link="licenses/Mantis.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

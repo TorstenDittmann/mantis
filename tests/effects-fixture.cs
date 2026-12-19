@@ -8,7 +8,7 @@ using System.Runtime.InteropServices.JavaScript;
 using Mantis.Web;
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("browser")]
 #else
-using Mantis.Sdl;
+using Mantis.Native;
 #endif
 
 namespace Mantis.Probe;
@@ -121,7 +121,7 @@ internal static partial class Program
     {
         Setup(Console.In.ReadToEnd());
         var first = _study.Shots[0];
-        using var host = new SdlHost(first.Width, first.Height, true, "Effects", args[0]);
+        using var host = new NativeHost(first.Width, first.Height, true, "Effects", args[0]);
         for (int i = 0; i < _study.Shots.Length; i++)
         {
             var shot = _study.Shots[i];

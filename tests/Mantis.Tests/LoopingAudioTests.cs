@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 using Mantis.Core;
 using Mantis.Game;
 using Mantis.Rendering;
-using Mantis.Sdl;
+using Mantis.Native;
 using Xunit;
 
 namespace Mantis.Tests;
@@ -134,14 +134,14 @@ public sealed class LoopingAudioTests
     [Fact]
     public void TheNativeMixerReadsFromTheStartOffset()
     {
-        var voices = new SdlAudio.Voice[1];
-        voices[0] = new SdlAudio.Voice
+        var voices = new NativeAudio.Voice[1];
+        voices[0] = new NativeAudio.Voice
         {
             Samples = [.1f, .2f, .3f, .4f], Position = 3, Loop = true, Left = 1, Right = 1,
             TargetLeft = 1, TargetRight = 1, Pitch = 1, TargetPitch = 1
         };
         var output = new float[6];
-        SdlAudio.MixInto(voices, output);
+        NativeAudio.MixInto(voices, output);
         Assert.Equal([.4f, .4f, .1f, .1f, .2f, .2f], output);
     }
 
@@ -203,23 +203,23 @@ public sealed class LoopingAudioTests
     public void DesktopMixerResamplesWrapsAndReleases()
     {
         float[] ramp = [0, .1f, .2f, .3f];
-        var voices = new SdlAudio.Voice[3];
+        var voices = new NativeAudio.Voice[3];
         voices[0] = Voice(ramp, loop: false, pitch: 1);
         var output = new float[16];
         // Pitch 1 plays the clip unchanged, then frees the slot.
-        Assert.True(SdlAudio.MixInto(voices, output));
+        Assert.True(NativeAudio.MixInto(voices, output));
         Assert.Equal([0, 0, .1f, .1f, .2f, .2f, .3f, .3f, 0, 0, 0, 0, 0, 0, 0, 0], output);
         Assert.Null(voices[0].Samples);
 
         // A loop at pitch 2 skips every other sample and wraps.
         voices[1] = Voice(ramp, loop: true, pitch: 2);
-        SdlAudio.MixInto(voices, output);
+        NativeAudio.MixInto(voices, output);
         Assert.Equal([0, 0, .2f, .2f, 0, 0, .2f, .2f, 0, 0, .2f, .2f, 0, 0, .2f, .2f], output);
 
         // Pitch 0.5 interpolates, including across the wrap.
         voices[1] = Voice(ramp, loop: true, pitch: .5f);
         voices[1].Position = 3;
-        SdlAudio.MixInto(voices, output);
+        NativeAudio.MixInto(voices, output);
         Assert.Equal(new[] { .3f, .15f, 0, .05f, .1f, .15f, .2f, .25f },
             Enumerable.Range(0, 8).Select(i => output[2 * i]), new Close());
 
@@ -228,14 +228,14 @@ public sealed class LoopingAudioTests
         voices[2].TargetLeft = voices[2].TargetRight = 0;
         voices[2].Ending = true;
         voices[1] = default;
-        SdlAudio.MixInto(voices, output);
+        NativeAudio.MixInto(voices, output);
         Assert.Equal(1f, output[0]);
         Assert.True(output[14] is > 0 and < .2f);
         Assert.Null(voices[2].Samples);
-        Assert.False(SdlAudio.MixInto(voices, output));
+        Assert.False(NativeAudio.MixInto(voices, output));
     }
 
-    private static SdlAudio.Voice Voice(float[] samples, bool loop, float pitch) => new()
+    private static NativeAudio.Voice Voice(float[] samples, bool loop, float pitch) => new()
     {
         Samples = samples, Loop = loop, Left = 1, Right = 1, TargetLeft = 1, TargetRight = 1,
         Pitch = pitch, TargetPitch = pitch
