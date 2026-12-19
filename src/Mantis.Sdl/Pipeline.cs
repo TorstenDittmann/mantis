@@ -73,9 +73,10 @@ public sealed partial class SdlHost
         LitSamples = 1;
     }
 
-    // Atlas, sun depth, local depth, environment, light data and scene depth.
-    // Mapped materials insert four maps before the scene depth and add the refraction copy after it.
-    private const uint LitSamplers = 6, MappedSamplers = 11;
+    // Atlas, sun depth, local depth, environment, light data, scene depth, ambient occlusion,
+    // reflection history and previous depth. Mapped materials insert four maps before the scene
+    // depth and the refraction copy after it.
+    private const uint LitSamplers = 9, MappedSamplers = 14;
 
     private nint CreatePipeline(string program, uint samplers, bool depthOnly = false,
         GPUSampleCount samples = GPUSampleCount.SampleCount1, bool transparent = false, bool post = false,
@@ -168,6 +169,7 @@ public sealed partial class SdlHost
         {
             "fog.vert" => 0,
             "fog.frag" => 2,
+            "ssao.frag" => 1,
             "effects.frag" => 1,
             "lit.frag" or "mapped.frag" => 1,
             _ => stage == GPUShaderStage.Vertex ? 1u : 0

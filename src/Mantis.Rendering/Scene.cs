@@ -238,6 +238,23 @@ public sealed class Scene
     /// <summary>Optional blur along screen motion. Requires HdrExposure. See docs/post-effects.md#motion-blur.</summary>
     public MotionBlur? MotionBlur { get; set; }
     /// <summary>
+    /// Optional screen-space ambient occlusion of the main camera. Requires Lighting. Darkens the
+    /// indirect light of PBR materials where surfaces meet. See docs/reflections.md.
+    /// </summary>
+    public AmbientOcclusion? AmbientOcclusion { get; set; }
+    /// <summary>
+    /// Optional screen-space reflections of the main camera, traced against the camera depth and
+    /// shaded from the previous frame. Misses fall back to ReflectionProbes and Environment.
+    /// Requires Lighting. See docs/reflections.md.
+    /// </summary>
+    public ScreenReflections? Reflections { get; set; }
+    /// <summary>
+    /// Up to <see cref="ReflectionProbe.Limit"/> local environments for PBR reflections and indirect
+    /// light, such as an interior seen through a window. Requires Environment. Earlier probes take
+    /// precedence where they overlap.
+    /// </summary>
+    public List<ReflectionProbe> ReflectionProbes { get; } = [];
+    /// <summary>
     /// Change this number on a camera cut, such as a new shot in a cinematic. Temporal
     /// anti-aliasing then starts a new history instead of blending with the previous view.
     /// Derive it from game state so a replay resets at the same ticks.
