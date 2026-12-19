@@ -42,4 +42,4 @@ if __name__ == '__main__':
     check(opening, 'tick 0')
     check(reversed_light, 'tick 360')
     assert opening.profile['drawCalls'] == reversed_light.profile['drawCalls'], (opening.profile, reversed_light.profile)
-    print('Passed Verdigris CPU replay, shader material instances and WebGL patina coverage.')
+    print('Passed Verdigris CPU replay, shader material instances and browser patina coverage.')

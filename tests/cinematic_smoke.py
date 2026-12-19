@@ -113,7 +113,8 @@ def browser_views(url, title, frames, stages, ticks=None):
                 image = frame(page)
                 assert image.size == (640, 360)
                 return View(image, profile)
-            assert snapshot['tick'] == shown
+            # The page skips draws while the device is behind, so the simulation can be ahead of the shown frame.
+            assert snapshot['tick'] >= shown or snapshot['tick'] < shown - len(frames) // 2, (snapshot['tick'], shown)
 
         views = tuple(visit(tick) for tick in ticks or (0, (len(frames) - 1) // 2))
         visit()

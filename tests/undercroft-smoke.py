@@ -1,4 +1,4 @@
-"""Check the Undercroft decal film: its replay, breach events and WebGL frames before and after the breach."""
+"""Check the Undercroft decal film: its replay, breach events and browser frames before and after the breach."""
 from PIL import ImageChops
 
 from cinematic_smoke import exercise
@@ -22,4 +22,4 @@ if __name__ == '__main__':
     assert chipped.profile['triangles'] > breached.profile['triangles'], (chipped.profile, breached.profile)
     changed = sum(ImageChops.difference(chipped.image, breached.image).convert('L').histogram()[20:])
     assert changed > 640 * 360 // 10, f'Only {changed} pixels changed'
-    print('Passed Undercroft CPU replay, breach events and WebGL decal frames.')
+    print('Passed Undercroft CPU replay, breach events and browser decal frames.')
