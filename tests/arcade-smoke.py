@@ -8,7 +8,7 @@ import threading
 
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
-from web_page import capture, errors as page_errors, frame_png, launch, next_frame_png
+from web_page import capture, errors as page_errors, frame_after, frame_png, launch
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -43,11 +43,15 @@ def test_arcade(url):
             page.wait_for_selector('body[data-ready]')
             expect(page.locator('#mode')).to_have_text('Live')
             page.keyboard.press('p')
-            shown = frame_png(page)
             for key in ('Digit2', 'Digit3'):
-                page.keyboard.press(key)
-                expect(page.locator('#flat' if key == 'Digit2' else '#depth')).to_have_attribute('aria-pressed', 'true')
-                shown = next_frame_png(page, shown)
+                button = page.locator('#flat' if key == 'Digit2' else '#depth')
+                # Pressing the view that is already shown draws nothing new.
+                if button.get_attribute('aria-pressed') == 'true':
+                    page.keyboard.press(key)
+                    shown = frame_png(page)
+                else:
+                    shown = frame_after(page, lambda: page.keyboard.press(key))
+                expect(button).to_have_attribute('aria-pressed', 'true')
                 canvas = Image.open(io.BytesIO(shown))
                 assert canvas.getcolors(32) is None, f'Blank {title} camera for {key}'
             print(f'{title} playable in both views, replay cleared at {end}.', flush=True)

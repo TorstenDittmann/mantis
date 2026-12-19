@@ -48,15 +48,18 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
         return latest ??= readTexture(texture, width, height).then(pixels => ({ width, height, pixels }));
     }
     // Pages draw again only after the device finished the previous frame, so a slow device never builds a backlog.
-    let pending = null;
+    let pending = null, frames = 0;
     return {
         adapter: adapter || 'WebGPU',
         /** True while the device still works on the last frame passed to drawn(). */
         get busy() { return pending !== null; },
         /** Mark the end of a frame's submissions. */
         drawn: () => {
+            frames++;
             const work = pending = device.queue.onSubmittedWorkDone().then(() => { if (pending === work) pending = null; });
         },
+        /** Frames passed to drawn() since the page opened. */
+        get frames() { return frames; },
         software,
         get submissions() { return submitted; },
         /** The last captured frame as RGBA rows, or null before the first frame. */

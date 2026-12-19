@@ -394,7 +394,7 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer
         update();
     }
 
-    let pixelRatio = devicePixelRatio;
+    let pixelRatio = devicePixelRatio, shownTick = -1;
     function frame(time) {
         if (devicePixelRatio !== pixelRatio) {
             pixelRatio = devicePixelRatio;
@@ -418,6 +418,12 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer
             }
         }
         previous = time;
+        // The tick readout follows the simulation, also while a slow device skips draws.
+        if (shownTick !== tick) {
+            shownTick = tick;
+            $('#tick').textContent = 'Tick ' + tick;
+            if (!live) seek.value = tick;
+        }
         // Blend from the previous tick only while ticks are still arriving.
         const moving = playing && !completed && (live || tick < end);
         if (smooth && moving) dirty = true;
@@ -432,8 +438,6 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer
             }
             game.Draw(is3D, w / h, yaw, smooth && moving ? remainder : 1);
             renderer.drawn();
-            $('#tick').textContent = 'Tick ' + tick;
-            if (!live) seek.value = tick;
             dirty = false;
         }
         requestAnimationFrame(frame);
