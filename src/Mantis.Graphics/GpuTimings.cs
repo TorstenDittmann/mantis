@@ -13,10 +13,11 @@ public partial class GpuHost
 
     /// <summary>
     /// How per-pass GPU times are measured: "timestamps" once results arrive, "calibrating" while
-    /// the first second of frames fixes the timestamp tick, "unsupported" when the device or host
-    /// has no timestamp queries, and "unavailable" while frames are not profiled.
+    /// the first second of frames fixes the timestamp tick, "unsupported" when the device
+    /// has no timestamp queries, and "unavailable" while frames are not profiled and in the browser, which
+    /// does not request timestamp queries yet.
     /// </summary>
-    public string GpuTimingStatus => !_gpuTimingTried ? "unavailable" : !_gpuTiming ? "unsupported"
+    public string GpuTimingStatus => !_gpuTimingTried || OperatingSystem.IsBrowser() ? "unavailable" : !_gpuTiming ? "unsupported"
         : _gpuStagesReady ? "timestamps" : "calibrating";
 
     /// <summary>The calibrated length of one GPU timestamp tick in nanoseconds, 0 before calibration.</summary>
