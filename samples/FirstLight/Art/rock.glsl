@@ -54,5 +54,5 @@ void surface(inout Surface s, SurfaceInput i) {
     s.occlusion = ao * (.18 + .9 * cavity);
     // The film lit the gorge walls with an extra cool skylight that leaves the undersides dark.
     float skylight = clamp(.22 + .73 * s.normal.y + .16 * grain.y, 0., 1.);
-    s.emissive = s.baseColor * vec3(.29, .43, .56) * (.26 + .82 * skylight) * s.occlusion * .6;
+    s.emissive = s.baseColor * vec3(.29, .43, .56) * (.26 + .82 * skylight) * s.occlusion;
 }
