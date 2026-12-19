@@ -176,7 +176,8 @@ public static unsafe partial class Api
         descriptor.Size = (info.Size + 3u) & ~3u;
         descriptor.Usage = N.BufferUsage.CopyDst | N.BufferUsage.CopySrc |
                            ((info.Usage & GPUBufferUsageFlags.Index) != 0 ? N.BufferUsage.Index : 0) |
-                           ((info.Usage & GPUBufferUsageFlags.Vertex) != 0 ? N.BufferUsage.Vertex : 0);
+                           ((info.Usage & GPUBufferUsageFlags.Vertex) != 0 ? N.BufferUsage.Vertex : 0) |
+                           ((info.Usage & GPUBufferUsageFlags.Storage) != 0 ? N.BufferUsage.Storage : 0);
         nint handle = PopScopes(owner, PushScopes(owner) ? W.DeviceCreateBuffer(owner.Handle, &descriptor) : 0, W.BufferRelease);
         return handle == 0 ? 0 : Handle(new Buffer { Handle = handle, Size = descriptor.Size });
     }

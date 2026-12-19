@@ -8,28 +8,46 @@ public readonly record struct Bone(string Name, int Parent, Vector3 Translation,
 /// <summary>Four indices into the skin's joint palette and their corresponding weights.</summary>
 public readonly record struct SkinWeights(int A, int B, int C, int D, Vector4 Weights);
 
-/// <summary>Shared bind geometry, skeleton and animations. Keep the source mesh immutable.</summary>
-public sealed class SkinnedModel
+/// <summary>Where a pose deforms its vertices. See docs/animation.md#gpu-skinning.</summary>
+public enum SkinningMode
 {
-    private readonly Dictionary<string, MotionClip> _byName = new(StringComparer.Ordinal);
-    private readonly Bone[] _bones;
+    /// <summary>
+    /// Deform every vertex on the CPU into the pose's own vertex arrays. Bounds are exact. Hosts upload the
+    /// changed vertices.
+    /// </summary>
+    Cpu,
+    /// <summary>
+    /// Compute only the joint palette and conservative bounds on the CPU. Hosts upload the palette and
+    /// deform the shared bind vertices into a buffer of their own. The pose's meshes keep the bind vertices.
+    /// </summary>
+    Gpu
+}
+
+/// <summary>
+/// One mesh of a rig with its own joint palette. A skinned glTF mesh node is one part. A rigid mesh
+/// attached to a node is a part whose single joint is that node.
+/// </summary>
+public sealed class SkinPart
+{
     internal readonly int[] Joints;
     internal readonly Matrix4x4[] InverseBind;
     internal readonly SkinWeights[] Weights;
+    // Bind-space bounds of the vertices each palette entry influences. Empty entries have Min > Max.
+    internal readonly Vector3[] JointMin, JointMax;
 
+    public string Name { get; }
+    /// <summary>Shared bind geometry. Keep it immutable.</summary>
     public Mesh Mesh { get; }
-    public IReadOnlyList<Bone> Bones { get; }
-    public IReadOnlyList<MotionClip> Clips { get; }
+    /// <summary>Bone index of each palette entry.</summary>
+    public IReadOnlyList<int> Palette { get; }
 
-    public SkinnedModel(Mesh mesh, Bone[] bones, int[] joints, Matrix4x4[] inverseBind,
-        SkinWeights[] weights, MotionClip[] clips)
+    public SkinPart(string name, Mesh mesh, int[] joints, Matrix4x4[] inverseBind, SkinWeights[] weights)
     {
+        ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(mesh);
-        ArgumentNullException.ThrowIfNull(bones);
         ArgumentNullException.ThrowIfNull(joints);
         ArgumentNullException.ThrowIfNull(inverseBind);
         ArgumentNullException.ThrowIfNull(weights);
-        ArgumentNullException.ThrowIfNull(clips);
         if (mesh.Vertices is not { Length: > 0 } || mesh.Indices == null ||
             mesh.Indices.Any(i => i >= mesh.Vertices.Length))
             throw new ArgumentException("Expected a nonempty vertex buffer with valid indices.", nameof(mesh));
@@ -38,7 +56,166 @@ public sealed class SkinnedModel
         if (joints.Length == 0 || joints.Length != inverseBind.Length)
             throw new ArgumentException("Expected at least one joint and one inverse bind matrix per joint.", nameof(joints));
 
+        Name = name;
         Mesh = mesh;
+        var used = new HashSet<int>();
+        InverseBind = inverseBind.ToArray();
+        for (int i = 0; i < joints.Length; i++)
+        {
+            if (joints[i] < 0 || !used.Add(joints[i]))
+                throw new ArgumentException("Expected unique bone indices in the joint palette.", nameof(joints));
+            ref var m = ref InverseBind[i];
+            if (!SkinnedModel.Finite(m) || m.M14 != 0 || m.M24 != 0 || m.M34 != 0 || MathF.Abs(m.M44 - 1) > 1e-6f ||
+                !Matrix4x4.Invert(m, out _))
+                throw new ArgumentException("Expected finite invertible affine inverse bind matrices.", nameof(inverseBind));
+            // A numerical inverse of an affine bind transform can round M44 slightly away from one.
+            m.M44 = 1;
+        }
+        Joints = joints.ToArray();
+        Palette = Array.AsReadOnly(Joints);
+        JointMin = new Vector3[joints.Length];
+        JointMax = new Vector3[joints.Length];
+        Array.Fill(JointMin, new Vector3(float.PositiveInfinity));
+        Array.Fill(JointMax, new Vector3(float.NegativeInfinity));
+        Weights = new SkinWeights[weights.Length];
+        for (int i = 0; i < weights.Length; i++)
+        {
+            var v = mesh.Vertices[i];
+            if (!SkinnedModel.Finite(v.Position) || !SkinnedModel.Finite(v.Normal) || !Finite(v.Color) ||
+                !float.IsFinite(v.UV.X) || !float.IsFinite(v.UV.Y))
+                throw new ArgumentException("Expected finite vertex data.", nameof(mesh));
+            var w = weights[i];
+            if ((uint)w.A >= joints.Length || (uint)w.B >= joints.Length ||
+                (uint)w.C >= joints.Length || (uint)w.D >= joints.Length)
+                throw new ArgumentException("Invalid joint palette index.", nameof(weights));
+            float sum = Vector4.Sum(w.Weights);
+            if (!float.IsFinite(sum) || Vector4.LessThanAny(w.Weights, Vector4.Zero) || MathF.Abs(sum - 1) > .01f)
+                throw new ArgumentException("Expected nonnegative weights summing to one.", nameof(weights));
+            Weights[i] = w with { Weights = w.Weights / sum };
+            void Include(int joint, float weight)
+            {
+                if (weight == 0) return;
+                JointMin[joint] = Vector3.Min(JointMin[joint], v.Position);
+                JointMax[joint] = Vector3.Max(JointMax[joint], v.Position);
+            }
+            // Deform always reads the first influence, even at zero weight.
+            Include(w.A, 1);
+            Include(w.B, Weights[i].Weights.Y);
+            Include(w.C, Weights[i].Weights.Z);
+            Include(w.D, Weights[i].Weights.W);
+        }
+    }
+
+    /// <summary>A mesh that follows one bone rigidly, such as a helmet or a sword in its socket.</summary>
+    public static SkinPart Rigid(string name, Mesh mesh, int bone)
+    {
+        ArgumentNullException.ThrowIfNull(mesh);
+        var weights = new SkinWeights[mesh.Vertices?.Length ?? 0];
+        Array.Fill(weights, new SkinWeights(0, 0, 0, 0, Vector4.UnitX));
+        return new SkinPart(name, mesh, [bone], [Matrix4x4.Identity], weights);
+    }
+
+    private static bool Finite(Vector4 v) => Vector4.AllWhereAllBitsSet(Vector4.IsFinite(v));
+
+    /// <summary>The CPU reference deformation. Writes every vertex and returns exact rig-space bounds.</summary>
+    internal (Vector3 Min, Vector3 Max) Deform(ReadOnlySpan<Matrix4x4> palette, Span<Vertex> output)
+    {
+        var min = new Vector3(float.PositiveInfinity);
+        var max = new Vector3(float.NegativeInfinity);
+        var vertices = Mesh.Vertices;
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            ref readonly var v = ref vertices[i];
+            ref readonly var w = ref Weights[i];
+            var m = palette[w.A] * w.Weights.X;
+            if (w.Weights.Y != 0) m += palette[w.B] * w.Weights.Y;
+            if (w.Weights.Z != 0) m += palette[w.C] * w.Weights.Z;
+            if (w.Weights.W != 0) m += palette[w.D] * w.Weights.W;
+            var p = Vector3.Transform(v.Position, m);
+            if (!SkinnedModel.Finite(p)) throw new InvalidDataException("Nonfinite skinned vertex.");
+            min = Vector3.Min(min, p);
+            max = Vector3.Max(max, p);
+            output[i] = v with { Position = p, Normal = Normal(v.Normal, m) };
+        }
+        return (min, max);
+    }
+
+    /// <summary>
+    /// Bounds that contain every deformed vertex without visiting them. A skinned vertex is a weighted
+    /// average of its joints' transforms of the same point, so it lies inside the union of each joint's
+    /// transformed bind box.
+    /// </summary>
+    internal (Vector3 Min, Vector3 Max) Bounds(ReadOnlySpan<Matrix4x4> palette)
+    {
+        var min = new Vector3(float.PositiveInfinity);
+        var max = new Vector3(float.NegativeInfinity);
+        for (int j = 0; j < palette.Length; j++)
+        {
+            var low = JointMin[j];
+            var high = JointMax[j];
+            if (low.X > high.X) continue;
+            ref readonly var m = ref palette[j];
+            var center = Vector3.Transform((low + high) * .5f, m);
+            var e = (high - low) * .5f;
+            var extent = Vector3.Abs(new Vector3(m.M11, m.M12, m.M13)) * e.X
+                + Vector3.Abs(new Vector3(m.M21, m.M22, m.M23)) * e.Y
+                + Vector3.Abs(new Vector3(m.M31, m.M32, m.M33)) * e.Z;
+            min = Vector3.Min(min, center - extent);
+            max = Vector3.Max(max, center + extent);
+        }
+        return (min, max);
+    }
+
+    internal static Vector3 Normal(Vector3 n, in Matrix4x4 m)
+    {
+        if (n == Vector3.Zero) return n; // Unlit vertex.
+        // The cofactor matrix is the inverse transpose times the determinant.
+        // Only the determinant's sign matters after normalization, including mirrored scale.
+        var x = m.GetRow(0).AsVector3();
+        var y = m.GetRow(1).AsVector3();
+        var z = m.GetRow(2).AsVector3();
+        var yz = Vector3.Cross(y, z);
+        var result = n.X * yz + n.Y * Vector3.Cross(z, x) + n.Z * Vector3.Cross(x, y);
+        if (Vector3.Dot(x, yz) < 0) result = -result;
+        float lengthSquared = result.LengthSquared();
+        if (lengthSquared > 0 && float.IsFinite(lengthSquared)) return result / MathF.Sqrt(lengthSquared);
+        // A collapsed surface has no unique normal. Preserve its authored direction.
+        var abs = Vector3.Abs(n);
+        return Vector3.Normalize(n / MathF.Max(abs.X, MathF.Max(abs.Y, abs.Z)));
+    }
+}
+
+/// <summary>Shared bind geometry, skeleton and animations. Keep the source meshes immutable.</summary>
+public sealed class SkinnedModel
+{
+    private readonly Dictionary<string, MotionClip> _byName = new(StringComparer.Ordinal);
+    private readonly Bone[] _bones;
+    private readonly SkinPart[] _parts;
+
+    /// <summary>The first part's bind geometry. A multi-mesh rig has more in <see cref="Parts"/>.</summary>
+    public Mesh Mesh => _parts[0].Mesh;
+    public IReadOnlyList<SkinPart> Parts { get; }
+    public IReadOnlyList<Bone> Bones { get; }
+    public IReadOnlyList<MotionClip> Clips { get; }
+    /// <summary>Vertices of all parts.</summary>
+    public int VertexCount { get; }
+    /// <summary>Triangles of all parts.</summary>
+    public int TriangleCount { get; }
+
+    /// <summary>A rig with one skinned mesh.</summary>
+    public SkinnedModel(Mesh mesh, Bone[] bones, int[] joints, Matrix4x4[] inverseBind,
+        SkinWeights[] weights, MotionClip[] clips)
+        : this([new SkinPart("mesh", mesh, joints, inverseBind, weights)], bones, clips) { }
+
+    /// <summary>A rig whose meshes share one skeleton. Each part has its own joint palette.</summary>
+    public SkinnedModel(SkinPart[] parts, Bone[] bones, MotionClip[] clips)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        ArgumentNullException.ThrowIfNull(bones);
+        ArgumentNullException.ThrowIfNull(clips);
+        if (parts.Length == 0 || parts.Any(p => p == null))
+            throw new ArgumentException("Expected at least one part.", nameof(parts));
+
         _bones = bones.ToArray();
         for (int i = 0; i < bones.Length; i++)
         {
@@ -51,37 +228,13 @@ public sealed class SkinnedModel
             _bones[i] = b with { Rotation = Quaternion.Normalize(b.Rotation) };
         }
         Bones = Array.AsReadOnly(_bones);
-
-        var used = new HashSet<int>();
-        InverseBind = inverseBind.ToArray();
-        for (int i = 0; i < joints.Length; i++)
-        {
-            if ((uint)joints[i] >= bones.Length || !used.Add(joints[i]))
-                throw new ArgumentException("Expected unique bone indices in the joint palette.", nameof(joints));
-            ref var m = ref InverseBind[i];
-            if (!Finite(m) || m.M14 != 0 || m.M24 != 0 || m.M34 != 0 || MathF.Abs(m.M44 - 1) > 1e-6f ||
-                !Matrix4x4.Invert(m, out _))
-                throw new ArgumentException("Expected finite invertible affine inverse bind matrices.", nameof(inverseBind));
-            // A numerical inverse of an affine bind transform can round M44 slightly away from one.
-            m.M44 = 1;
-        }
-        Joints = joints.ToArray();
-        Weights = new SkinWeights[weights.Length];
-        for (int i = 0; i < weights.Length; i++)
-        {
-            var v = mesh.Vertices[i];
-            if (!Finite(v.Position) || !Finite(v.Normal) || !Finite(v.Color) ||
-                !float.IsFinite(v.UV.X) || !float.IsFinite(v.UV.Y))
-                throw new ArgumentException("Expected finite vertex data.", nameof(mesh));
-            var w = weights[i];
-            if ((uint)w.A >= joints.Length || (uint)w.B >= joints.Length ||
-                (uint)w.C >= joints.Length || (uint)w.D >= joints.Length)
-                throw new ArgumentException("Invalid joint palette index.", nameof(weights));
-            float sum = Vector4.Sum(w.Weights);
-            if (!float.IsFinite(sum) || Vector4.LessThanAny(w.Weights, Vector4.Zero) || MathF.Abs(sum - 1) > .01f)
-                throw new ArgumentException("Expected nonnegative weights summing to one.", nameof(weights));
-            Weights[i] = w with { Weights = w.Weights / sum };
-        }
+        foreach (var part in parts)
+            if (part.Joints.Any(j => j >= bones.Length))
+                throw new ArgumentException("Expected unique bone indices in the joint palette.", "joints");
+        _parts = parts.ToArray();
+        Parts = Array.AsReadOnly(_parts);
+        VertexCount = _parts.Sum(p => p.Mesh.Vertices.Length);
+        TriangleCount = _parts.Sum(p => p.Mesh.Indices.Length / 3);
 
         foreach (var clip in clips)
             if (clip == null || clip.LastBone >= bones.Length || !_byName.TryAdd(clip.Name, clip))
@@ -117,7 +270,50 @@ public sealed class SkinnedModel
         return found >= 0 ? found : throw new KeyNotFoundException($"Unknown bone '{name}'.");
     }
 
-    public SkinPose CreatePose() => new(this);
+    public SkinPose CreatePose(SkinningMode mode = SkinningMode.Cpu) => new(this, mode);
+}
+
+/// <summary>
+/// The GPU deformation of one rig part for one pose. Hosts upload <see cref="Palette"/> when
+/// <see cref="Revision"/> changes and deform the bind vertices of the mesh that carries it with
+/// <see cref="Weights"/> into a vertex buffer of their own. Treat every array as read-only.
+/// </summary>
+public sealed class GpuSkin
+{
+    private readonly SkinPart _part;
+    private Vertex[]? _deformed;
+    private ulong _deformedRevision = ulong.MaxValue;
+
+    internal GpuSkin(SkinPart part)
+    {
+        _part = part;
+        Palette = new Matrix4x4[part.Joints.Length];
+    }
+
+    /// <summary>The bind vertices the host deforms, shared by every pose of the rig.</summary>
+    public Vertex[] Bind => _part.Mesh.Vertices;
+    /// <summary>Normalized influences, one per bind vertex, shared by every pose of the rig.</summary>
+    public SkinWeights[] Weights => _part.Weights;
+    /// <summary>Rig-space joint transforms of this pose in row-vector order: inverse bind times joint world.</summary>
+    public Matrix4x4[] Palette { get; }
+    /// <summary>Changes whenever the palette does. Starts at one.</summary>
+    public ulong Revision { get; internal set; }
+    /// <summary>Conservative rig-space bounds of the deformed vertices.</summary>
+    public Vector3 Min { get; internal set; }
+    public Vector3 Max { get; internal set; }
+
+    /// <summary>
+    /// The current pose deformed on the CPU, computed on first use after each change. Picking and audits
+    /// read it. A host never needs it.
+    /// </summary>
+    public Vertex[] Deformed()
+    {
+        if (_deformedRevision == Revision && _deformed != null) return _deformed;
+        _deformed ??= new Vertex[Bind.Length];
+        _part.Deform(Palette, _deformed);
+        _deformedRevision = Revision;
+        return _deformed;
+    }
 }
 
 /// <summary>A single animated instance. All transforms and bounds are in rig space before instance placement.</summary>
@@ -125,21 +321,58 @@ public sealed class SkinPose
 {
     private readonly SkinnedModel _model;
     private readonly Bone[] _local, _other;
-    private readonly Matrix4x4[] _world, _palette;
-    public Mesh Mesh { get; }
+    private readonly Matrix4x4[] _world;
+    private readonly Matrix4x4[][] _palettes;
+    private Mesh[]? _cpu, _gpu;
+    private Mesh[] _meshes;
+    private SkinningMode _mode;
+
+    /// <summary>The first part's mesh. A multi-mesh rig has more in <see cref="Meshes"/>.</summary>
+    public Mesh Mesh => _meshes[0];
+    /// <summary>One mesh per rig part, in <see cref="SkinnedModel.Parts"/> order. Changing the mode replaces them.</summary>
+    public IReadOnlyList<Mesh> Meshes => _meshes;
+    /// <summary>Rig-space bounds of all parts: exact on the CPU, conservative on the GPU.</summary>
     public Vector3 Min { get; private set; }
     public Vector3 Max { get; private set; }
 
-    internal SkinPose(SkinnedModel model)
+    internal SkinPose(SkinnedModel model, SkinningMode mode)
     {
         _model = model;
         _local = new Bone[model.Bones.Count];
         _other = new Bone[_local.Length];
         _world = new Matrix4x4[_local.Length];
-        _palette = new Matrix4x4[model.Joints.Length];
-        Mesh = new Mesh(new Vertex[model.Mesh.Vertices.Length], model.Mesh.Indices)
-            { Surface = model.Mesh.Surface, Material = model.Mesh.Material, Shading = model.Mesh.Shading };
-        Bind();
+        _palettes = model.Parts.Select(p => new Matrix4x4[p.Joints.Length]).ToArray();
+        _mode = mode;
+        _meshes = Create(mode);
+        _model.Reset(_local);
+        Deform();
+    }
+
+    /// <summary>
+    /// Where this pose deforms its vertices. Switching keeps the current pose. GPU poses never allocate
+    /// per-vertex storage on the CPU.
+    /// </summary>
+    public SkinningMode Mode
+    {
+        get => _mode;
+        set
+        {
+            if (value == _mode) return;
+            if (value is not (SkinningMode.Cpu or SkinningMode.Gpu)) throw new ArgumentOutOfRangeException(nameof(value));
+            _mode = value;
+            _meshes = Create(value);
+            Deform();
+        }
+    }
+
+    private Mesh[] Create(SkinningMode mode)
+    {
+        var parts = _model.Parts;
+        if (mode == SkinningMode.Cpu)
+            return _cpu ??= [.. parts.Select(p => new Mesh(new Vertex[p.Mesh.Vertices.Length], p.Mesh.Indices)
+                { Surface = p.Mesh.Surface, Material = p.Mesh.Material, Shading = p.Mesh.Shading })];
+        return _gpu ??= [.. parts.Select(p => new Mesh(p.Mesh.Vertices, p.Mesh.Indices)
+            { Surface = p.Mesh.Surface, Material = p.Mesh.Material, Shading = p.Mesh.Shading, Skin = new GpuSkin(p) })];
     }
 
     public Matrix4x4 BoneWorld(int index) => (uint)index < _world.Length
@@ -178,6 +411,17 @@ public sealed class SkinPose
         Deform();
     }
 
+    /// <summary>
+    /// Add every part at one placement. The parts share one instance array, so a host uploads the
+    /// placement once.
+    /// </summary>
+    public void AddTo(Scene scene, Matrix4x4 placement, Vector4 color, RenderPass passes = RenderPass.Both)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        Instance[] instances = [new(placement, color)];
+        foreach (var mesh in _meshes) scene.Batches.Add(new Batch(mesh, instances) { Passes = passes });
+    }
+
     private void Deform()
     {
         for (int i = 0; i < _local.Length; i++)
@@ -188,49 +432,44 @@ public sealed class SkinPose
             _world[i] = b.Parent < 0 ? local : local * _world[b.Parent];
             if (!SkinnedModel.Finite(_world[i])) throw new InvalidDataException("Nonfinite bone transform.");
         }
-        for (int i = 0; i < _palette.Length; i++)
-        {
-            _palette[i] = _model.InverseBind[i] * _world[_model.Joints[i]];
-            if (!SkinnedModel.Finite(_palette[i])) throw new InvalidDataException("Nonfinite joint transform.");
-        }
 
         var min = new Vector3(float.PositiveInfinity);
         var max = new Vector3(float.NegativeInfinity);
-        var vertices = _model.Mesh.Vertices;
-        for (int i = 0; i < vertices.Length; i++)
+        var parts = _model.Parts;
+        for (int p = 0; p < parts.Count; p++)
         {
-            ref readonly var v = ref vertices[i];
-            ref readonly var w = ref _model.Weights[i];
-            var m = _palette[w.A] * w.Weights.X;
-            if (w.Weights.Y != 0) m += _palette[w.B] * w.Weights.Y;
-            if (w.Weights.Z != 0) m += _palette[w.C] * w.Weights.Z;
-            if (w.Weights.W != 0) m += _palette[w.D] * w.Weights.W;
-            var p = Vector3.Transform(v.Position, m);
-            if (!SkinnedModel.Finite(p)) throw new InvalidDataException("Nonfinite skinned vertex.");
-            min = Vector3.Min(min, p);
-            max = Vector3.Max(max, p);
-            Mesh.Vertices[i] = v with { Position = p, Normal = Normal(v.Normal, m) };
+            var part = parts[p];
+            var mesh = _meshes[p];
+            var palette = mesh.Skin?.Palette ?? _palettes[p];
+            bool changed = false;
+            for (int i = 0; i < palette.Length; i++)
+            {
+                var joint = part.InverseBind[i] * _world[part.Joints[i]];
+                if (!SkinnedModel.Finite(joint)) throw new InvalidDataException("Nonfinite joint transform.");
+                changed |= joint != palette[i];
+                palette[i] = joint;
+            }
+            (Vector3 Min, Vector3 Max) bounds;
+            if (mesh.Skin is { } skin)
+            {
+                // A part whose joints did not move keeps its revision, so hosts neither upload nor deform it again.
+                if (changed || skin.Revision == 0)
+                {
+                    bounds = part.Bounds(palette);
+                    (skin.Min, skin.Max) = bounds;
+                    skin.Revision++;
+                }
+                else bounds = (skin.Min, skin.Max);
+            }
+            else
+            {
+                bounds = part.Deform(palette, mesh.Vertices);
+                mesh.MarkVerticesChanged();
+            }
+            min = Vector3.Min(min, bounds.Min);
+            max = Vector3.Max(max, bounds.Max);
         }
         Min = min;
         Max = max;
-        Mesh.MarkVerticesChanged();
-    }
-
-    private static Vector3 Normal(Vector3 n, in Matrix4x4 m)
-    {
-        if (n == Vector3.Zero) return n; // Unlit vertex.
-        // The cofactor matrix is the inverse transpose times the determinant.
-        // Only the determinant's sign matters after normalization, including mirrored scale.
-        var x = m.GetRow(0).AsVector3();
-        var y = m.GetRow(1).AsVector3();
-        var z = m.GetRow(2).AsVector3();
-        var yz = Vector3.Cross(y, z);
-        var result = n.X * yz + n.Y * Vector3.Cross(z, x) + n.Z * Vector3.Cross(x, y);
-        if (Vector3.Dot(x, yz) < 0) result = -result;
-        float lengthSquared = result.LengthSquared();
-        if (lengthSquared > 0 && float.IsFinite(lengthSquared)) return result / MathF.Sqrt(lengthSquared);
-        // A collapsed surface has no unique normal. Preserve its authored direction.
-        var abs = Vector3.Abs(n);
-        return Vector3.Normalize(n / MathF.Max(abs.X, MathF.Max(abs.Y, abs.Z)));
     }
 }

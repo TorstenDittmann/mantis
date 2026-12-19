@@ -84,6 +84,7 @@ public static class TransparentOrder
     // Cached per vertex array and revision, so a sort costs one pass over each changed mesh.
     private static Vector3 LocalCenter(Mesh mesh)
     {
+        if (mesh.Skin is { } skin) return (skin.Min + skin.Max) * .5f;
         var vertices = mesh.Vertices;
         var cached = Centers.GetValue(vertices, static _ => new Center { Revision = ulong.MaxValue });
         if (cached.Revision == mesh.VertexRevision) return cached.Value;

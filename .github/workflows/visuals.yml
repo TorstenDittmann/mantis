@@ -77,6 +77,10 @@ jobs:
         run: dotnet run tests/screen-smoke.cs
       - name: Prepare a resolve function and compare accumulated splats, depth tests and soft fades with a reference on Vulkan and WebGPU
         run: dotnet run tests/accumulation-smoke.cs
+      - name: Check the embedded particle program, match GPU particles with the CPU model and stress concurrent emitters on Vulkan and WebGPU
+        run: |
+          dotnet run tools/particle-shaders.cs -- --check
+          dotnet run tests/particles-smoke.cs
       - name: Hot reload a texture, model, material and shader in a running game, then repair a shader error
         run: python -B tests/hot-reload-smoke.py
       - name: Check HDR exposure, tone mapping, display conversion and the HUD
@@ -115,6 +119,8 @@ jobs:
         run: dotnet run tests/debug-smoke.cs
       - name: Compare live pose revisions and shared instance uploads
         run: dotnet run tests/pose-smoke.cs
+      - name: Compare GPU skinning with the CPU reference on Vulkan and WebGPU and measure a crowd
+        run: dotnet run tests/skinning-smoke.cs
       - name: Compare skeletal animation across Vulkan and WebGL
         run: python tests/pelagic-smoke.py
       - name: Repeat fast moving contacts in WebAssembly

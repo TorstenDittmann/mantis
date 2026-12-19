@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Mantis.Game;
+using Mantis.Rendering;
 using Xunit;
 
 namespace Mantis.Tests;
@@ -126,6 +127,60 @@ public class AssetRigTests
         pose.Blend("reach", .5f, "turn", 0f, .25f);
         Assert.Equal(1.75f, pose.Mesh.Vertices[0].Position.X, 5);
         Assert.Equal(Vector3.UnitX, model.Mesh.Vertices[0].Position);
+    }
+
+    [Fact]
+    public void MultiMeshRigsKeepRigidAndSkinnedPartsInTraversalOrder()
+    {
+        // A rigid helmet under the tip and a second mesh node sharing the skin.
+        var assets = Import(d =>
+        {
+            d["nodes"]![0]!["children"] = new JsonArray(3);
+            d["nodes"]!.AsArray().Add(JsonNode.Parse("""{"name":"helmet","mesh":1,"translation":[0,0,1]}"""));
+            d["nodes"]!.AsArray().Add(JsonNode.Parse("""{"name":"sleeve","mesh":0,"skin":0}"""));
+            d["scenes"]![0]!["nodes"]!.AsArray().Add(4);
+            d["meshes"]!.AsArray().Add(JsonNode.Parse("""{"name":"visor","primitives":[{"attributes":{"POSITION":0}}]}"""));
+        });
+        var model = assets.Rig("arm");
+        Assert.Equal(["helmet", "part-1", "sleeve"], model.Parts.Select(p => p.Name));
+        Assert.Equal(["helmet", "part-1", "sleeve"], assets.Metadata[0].Parts!);
+        Assert.Equal((9, 3), (assets.Metadata[0].Vertices, assets.Metadata[0].Triangles));
+        Assert.Equal(new MeshSource("arm", "sleeve"), model.Parts[2].Mesh.Source);
+        Assert.Same(model.Parts[0].Mesh, model.Mesh);
+        Assert.Equal([model.FindBone("helmet")], model.Parts[0].Palette);
+        Assert.Equal([model.FindBone("tip"), model.FindBone("root")], model.Parts[2].Palette);
+
+        var pose = model.CreatePose();
+        var gpu = model.CreatePose(SkinningMode.Gpu);
+        Assert.Equal(3, pose.Meshes.Count);
+        // The helmet's vertices stay in its node's space and follow the node rigidly.
+        Assert.Equal(new Vector3(2, 0, 1), pose.Meshes[0].Vertices[0].Position);
+        pose.Sample("reach", .5f);
+        gpu.Sample("reach", .5f);
+        Assert.Equal(new Vector3(3, 0, 1), pose.Meshes[0].Vertices[0].Position);
+        // Both skinned nodes deform with the shared skin, ignoring their own transforms.
+        Assert.Equal(pose.Meshes[1].Vertices, pose.Meshes[2].Vertices);
+        Assert.Equal(new Vector3(2, 0, 0), pose.Meshes[2].Vertices[0].Position);
+        for (int part = 0; part < 3; part++)
+        {
+            Assert.Same(model.Parts[part].Mesh.Vertices, gpu.Meshes[part].Vertices);
+            Assert.Equal(pose.Meshes[part].Vertices, gpu.Meshes[part].Skin!.Deformed());
+        }
+
+        // A missing mesh or skin, and a skin without a mesh.
+        Action<JsonObject>[] invalid =
+        [
+            d => d["nodes"]![1]!["mesh"] = 7,
+            d => d["nodes"]![1]!["skin"] = 3,
+            d => d["nodes"]![0]!["skin"] = 0,
+        ];
+        foreach (var mutate in invalid)
+        {
+            var error = Assert.Throws<InvalidDataException>(() => Import(mutate));
+            Assert.Contains("Asset 'arm' (Assets/robot.glb)", error.Message);
+        }
+        // A mesh without a skin follows its node, so it must not carry joints.
+        Assert.Throws<InvalidDataException>(() => Import(d => ((JsonObject)d["nodes"]![1]!).Remove("skin")));
     }
 
     [Theory]

@@ -170,7 +170,7 @@ public static class GeometryAudit
             bool cameraValid, bool sky, bool overlay)
         {
             var (mesh, instances) = batch;
-            var vertices = mesh.Vertices;
+            var vertices = mesh.Skin?.Deformed() ?? mesh.Vertices;
             var indices = mesh.Indices;
             var view = overlay ? Matrix4x4.Identity : scene.ViewProjection;
             double pixels = 0;
