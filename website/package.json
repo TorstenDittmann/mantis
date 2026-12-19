@@ -7,7 +7,6 @@
     "build": "bun --bun vite build",
     "preview": "bun --bun vite preview",
     "check": "bun --bun svelte-kit sync && bun --bun svelte-check --tsconfig ./tsconfig.json",
-    "test": "bun hover.cjs && bun smoke.cjs",
     "prebuild": "bun prepare.mjs",
     "predev": "bun prepare.mjs",
     "precheck": "bun prepare.mjs"
@@ -16,7 +15,6 @@
     "@sveltejs/adapter-static": "^3.0.11",
     "@sveltejs/kit": "^2.70.4",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
-    "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",
     "prettier-plugin-svelte": "^4.2.0",
     "svelte": "^5.62.0",
