@@ -1,26 +1,35 @@
 name: Native and browser review
 
 on:
+  # Pull requests run once through pull_request; pushes only run for main,
+  # so a branch with an open PR no longer runs every job twice.
   push:
-    branches: ['**']
-    tags-ignore: ['v*']
+    branches: [main]
   pull_request:
+  workflow_dispatch:
   workflow_call:
 
 permissions:
   contents: read
 
+# A newer commit on the same PR cancels the older run. Runs on main and tagged
+# releases are never cancelled. The literal prefix keeps the
+# two workflows apart when release.yml calls both in one run.
+concurrency:
+  group: visuals-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   software-rendering:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     # Every render check also runs its browser half since the WebGPU move, which put the job at 20 to 23 minutes.
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Install software rendering and browser test dependencies
@@ -61,6 +70,8 @@ jobs:
         run: python tests/pbr-smoke.py
       - name: Prepare a surface shader and compare it with the scalar reference on Vulkan and WebGL
         run: python -B tests/surface-smoke.py
+      - name: Prepare a vertex function and match a CPU bend in shadows, depth and motion vectors on Vulkan and WebGPU
+        run: python -B tests/vertex-smoke.py
       - name: Prepare a screen function and compare view, main screen and row lenses with a reference on Vulkan and WebGL
         run: python -B tests/screen-smoke.py
       - name: Hot reload a texture, model, material and shader in a running game, then repair a shader error
@@ -137,17 +148,17 @@ jobs:
             --diagnostic 0 0 0 0 --out artifacts/ref-diff
 
   sculta:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - run: dotnet build src/Mantis.Cli -c Release
@@ -165,17 +176,17 @@ jobs:
           CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/astrolabe-smoke.cs -- artifacts/astrolabe
 
   arcade:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
       - name: Install the surface shader compilers that prepare --check needs

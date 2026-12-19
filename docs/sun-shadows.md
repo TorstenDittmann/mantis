@@ -26,12 +26,28 @@ Without `SunShadows` the hosts keep the single map in `Lighting.LightViewProject
 | `Resolution` | 1024 | Tile edge in pixels, a power of two from 256 to 2048. |
 | `CasterReach` | 40 | Distance toward the sun behind each slice from which casters still reach it. |
 | `StableTexels` | true | Snap maps to whole texels. Turn it off only to measure shimmer. |
+| `CacheMargin` | 0.1 | Extra map radius around each slice, as a fraction of the slice. A map holds still until its slice reaches the margin. Zero refits every frame. |
+| `CacheStatic` | true | Keep static casters in a second atlas and redraw them only when their map or the static caster set changes. |
 
 ## How the cascades stay stable
 
 `SunCascades.Fit` splits the camera frustum by view depth and encloses each slice in a sphere. A sphere has the same size at any camera rotation, so turning the camera never rescales a map. The radius is rounded up to 1/16 unit to absorb rounding noise. The map origin then moves in whole texels in light space. A texel covers the same patch of ground from frame to frame, and edges do not shimmer as the camera moves. Each slice starts early enough to contain the previous cascade's transition band. In that band the shader samples both maps and blends them with a smoothstep.
 
-The function is pure. The desktop host, the browser host and the CPU culling helpers call it with the same inputs and get the same matrices. `CascadeBuffer` packs them for both shaders.
+With `CacheMargin` above zero each map is that much wider than its slice. The scene keeps the last maps and a new fit keeps a map while its slice, with the same filter margin a fresh fit leaves and `CasterReach` toward the sun, still lies inside it. A map that no longer holds its slice is refitted around it as above. A new sun direction or new settings refit every map. The default 0.1 makes texels 10% wider. Reuse one `Scene` across frames to keep maps between them.
+
+The fit is deterministic. The desktop host, the browser host and the CPU culling helpers fit the same maps from the same camera, sun and history. A temporal frame fits the unjittered camera, so the maps the game culled with are the maps the hosts draw. `CascadeBuffer` packs them for both shaders.
+
+## Cache static casters
+
+Each frame used to redraw every caster into every cascade. With `CacheStatic` the hosts split the casters:
+
+- A caster is static when `Batch.StaticShadow` is true (immutable instance array, vertices never marked changed, no vertex sway) and the same vertex, index and instance arrays were also submitted in the previous frame. A pose submitted as a new array every frame therefore stays moving.
+- Static casters are drawn into a second depth atlas. A cascade redraws its tile only when its map changed. Any change to the static set, such as a culled cluster entering or leaving, redraws every tile.
+- Each frame copies that atlas into the sampled atlas and draws only the moving casters on top.
+
+Shadows read geometry, instances and cutout inputs, so changing a mesh's surface shader instance on the same arrays keeps the cache. Cached frames match uncached frames pixel for pixel. The cache pays off while the sun holds still: a turning sun refits every map each frame, and then every caster is drawn as before plus one atlas copy.
+
+Submit static casters consistently. Culling shadow casters against the camera changes the static set as the camera moves and redraws every tile. `StaticGeometry` and `VoxelGeometry` select shadow casters with the same held maps, so their selection only changes when a map moves.
 
 Each cascade uses 12 fixed Poisson taps with the radius given by `Softness`. Because the pattern is fixed to the shadow map, it moves with the ground rather than the screen. The normal offset is 1.4 texels and the constant depth bias 0.6 texels, so thin casters still reach the depth test. A wide filter on a tilted face would otherwise compare its outer taps with the face itself. The shader derives the receiver's depth slope in the map from screen derivatives of its world position. Each tap is compared with that plane at its own offset. The correction is limited to four filter radii at grazing angles.
 
@@ -45,13 +61,13 @@ Depth bias can detach a shadow from the object that casts it. With `ContactLengt
 
 ## Memory and profiles
 
-The atlas holds `Cascades × Resolution` by `Resolution` 32-bit depth texels. Four 1024 tiles take 16 MiB. Reducing the count replaces the atlas, so a disabled cascade frees its tile. Removing `SunShadows` restores the square map. The depth prepass adds one full-resolution depth target, which is released when contact shadows are off.
+The atlas holds `Cascades × Resolution` by `Resolution` 32-bit depth texels. Four 1024 tiles take 16 MiB. The static cache adds a second atlas of the same size while any static caster is present. Reducing the count replaces the atlas, so a disabled cascade frees its tile. Removing `SunShadows` restores the square map. The depth prepass adds one full-resolution depth target, which is released when contact shadows are off.
 
-Every cascade currently receives every shadow caster. Per-cascade culling belongs with GPU culling in `GFX-08`. `passes.shadow.cascades` lists draw calls and triangles per cascade in atlas order on both hosts. The shadow totals also include local light faces. `passes.depth` reports the prepass, and `shadowCascades` the active count. See [frame profiling](render-profiling.md).
+Every cascade currently receives every shadow caster. Per-cascade culling belongs with GPU culling in `GFX-08`. `passes.shadow.cascades` lists draw calls and triangles per cascade in atlas order on both hosts. With the static cache these count what was drawn this frame. `redrawn` tells whether the static casters were drawn again and `cachedTriangles` how many triangles the cascade reused. `GpuHost.StaticCascadeRedraws` and `CachedCascadeStats` report the same. The shadow totals also include local light faces. `passes.depth` reports the prepass, and `shadowCascades` the active count. See [frame profiling](render-profiling.md).
 
 ## Verify
 
-`SunShadowTests` cover splits, slice containment, texel snapping under rotation and drift, validation, the uniform layout, budgets and cascade culling. The [cross-host test](../tests/cascades-smoke.py) renders a yard with thin poles and a plate at noon and sunset with two, three and four cascades. It compares floor pixels with an analytic ray cast against the casters. Pixels near shadow edges are skipped. It moves a downward camera one pixel per frame and counts changed pixels with and without texel snapping. It also checks contact shadows, budgets, per-cascade counts, attachment sizes, and desktop against browser.
+`SunShadowTests` cover splits, slice containment, texel snapping under rotation and drift, held maps under a walking and turning camera, validation, static casters, the uniform layout, budgets and cascade culling. The [cross-host test](../tests/cascades-smoke.py) renders a yard with thin poles and a plate at noon and sunset with two, three and four cascades. It compares floor pixels with an analytic ray cast against the casters. Pixels near shadow edges are skipped. It moves a downward camera one pixel per frame and counts changed pixels with and without texel snapping. It also checks contact shadows, budgets, per-cascade counts, attachment sizes, and desktop against browser. A cached run moves, holds and refits the camera, moves one pole and adds a static caster late. Every frame must match the uncached frame exactly, and it checks which cascades redrew.
 
 ```sh
 python3 -B tests/cascades-smoke.py --out artifacts/cascades

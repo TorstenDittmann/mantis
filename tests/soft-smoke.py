@@ -16,7 +16,8 @@ SOFT, HARD, PERSPECTIVE = range(3)
 FRAMES = (SOFT, HARD, PERSPECTIVE, SOFT)
 WIDTH, HEIGHT = 192, 96
 SHEET, WALL = (1, .9, .7), (.1, .3, .6)
-STAGES = ['Shadow', 'Depth', 'Opaque', 'Transparent']
+# Soft edges read the opaque pass's own depth, so no draw schedules a prepass.
+STAGES = ['Shadow', 'Opaque', 'Transparent']
 
 
 def srgb(x):
@@ -85,8 +86,7 @@ def check(folder, results, out, web, quality):
             if out:
                 image.save(out / f'{host}-{i:02}.png')
         stages = [s[0].upper() + s[1:] for s in data['stages']]
-        # Only a soft draw schedules the camera depth prepass.
-        assert stages == (STAGES if mode != HARD else [s for s in STAGES if s != 'Depth']), (host, i, stages)
+        assert stages == STAGES, (host, i, stages)
         targets.setdefault(mode, data['targets'])
         assert data['targets'] == targets[mode], (host, i, data['targets'], targets)
         if mode in shots:

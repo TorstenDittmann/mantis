@@ -39,3 +39,13 @@ screen='void screen(inout vec3 color, ScreenInput i) {}'
 native lit.wgpu.frag '' "$surface" custom
 native lit.wgpu.frag '#define MAPPED\n' "$surface" mapped
 native post.wgpu.frag '' "$screen" screen
+# Check the vertex templates with an empty vertex function in each program that draws a shaded mesh.
+vertex='void vertex(inout Vertex v, VertexInput i) {}'
+for program in custom:lit.vert:-DCUSTOM mapped:lit.vert:-DMAPPED shadow:lit.vert:-DSHADOW \
+               cutout:lit.vert:"-DMAPPED -DSHADOW" motion:motion.vert: motionmapped:motion.vert:-DMAPPED; do
+    name=${program%%:*}; rest=${program#*:}; source=${rest%%:*}; define=${rest#*:}
+    { sed -n 1p "$source"; echo '#define WGPU'; echo '#define VERTEX'; for d in $define; do echo "#define ${d#-D}"; done
+      tail -n +2 "$source"; echo "$vertex"; } >"$check/$name.vert"
+    glslangValidator -V "$check/$name.vert" -o "$check/$name.vert.spv" >/dev/null
+    naga --keep-coordinate-space "$check/$name.vert.spv" "$check/$name.vert.wgsl" >/dev/null
+done

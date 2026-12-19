@@ -141,7 +141,8 @@ def check(native_dir, results, out, native, model):
         frame = FRAMES[n]
         fog = frame[0] != CLEAR
         stages = [s.lower() for s in result['stages']]
-        assert ('atmosphere' in stages) == fog and ('depth' in stages) == fog, (name, n, stages)
+        # Fog reads the opaque pass's depth, so it needs no prepass.
+        assert ('atmosphere' in stages) == fog and 'depth' not in stages, (name, n, stages)
         if fog:
             assert stages.index('atmosphere') > stages.index('opaque'), (name, stages)
             assert result['steps'] == (frame[1] or 12), (name, n, result['steps'])

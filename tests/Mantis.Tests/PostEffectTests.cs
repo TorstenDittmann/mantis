@@ -71,10 +71,12 @@ public sealed class PostEffectTests
 
         scene.DepthOfField = new DepthOfField();
         var focus = RenderGraph.ForScene(scene);
-        Assert.True(focus.Has(FrameStage.Depth));
+        // The focus blur samples the opaque pass's depth. No prepass is needed.
+        Assert.False(focus.Has(FrameStage.Depth));
         var post = focus.Nodes.ToArray().Single(n => n.Stage == FrameStage.PostProcess);
         Assert.True((post.Reads & FrameResource.SceneDepth) != 0);
-        Assert.True(focus.Stages.IndexOf(FrameStage.Depth) < focus.Stages.IndexOf(FrameStage.PostProcess));
+        var opaque = focus.Nodes.ToArray().Single(n => n.Stage == FrameStage.Opaque);
+        Assert.True((opaque.Writes & FrameResource.SceneDepth) != 0);
 
         scene.DepthOfField = null;
         scene.MotionBlur = new MotionBlur();

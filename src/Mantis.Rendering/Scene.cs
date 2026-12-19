@@ -143,6 +143,13 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     public string? Id { get; init; }
     /// <summary>Zero for immutable arrays. Dynamic arrays share their revision across all batches.</summary>
     public ulong InstanceRevision => DynamicInstances.RevisionOf(Instances);
+    /// <summary>
+    /// True when the hosts may keep this caster in a cached sun cascade: its instance array is
+    /// immutable, its vertices were never marked changed and the vertex program does not sway it.
+    /// Other casters are drawn into the cascades every frame.
+    /// </summary>
+    public bool StaticShadow => InstanceRevision == 0 && Mesh.VertexRevision == 0
+        && !(Mesh.Surface == Surface.Foliage && Mesh.Maps == null && Mesh.Shading == null && Mesh.Material == null);
 }
 
 /// <summary>Indirect illumination of PBR materials from a prepared radiance map. Rotation is in radians about Y.</summary>
@@ -169,24 +176,37 @@ public sealed class Scene
     public int LocalShadowBudget { get; set; } = LocalLight.ShadowLimit * LocalLightBuffer.Columns;
 
     private readonly ShadowCascade[] _fitted = new ShadowCascade[SunShadows.MaxCascades];
-    private (Matrix4x4, Lighting, SunShadows) _fitKey;
+    private (Matrix4x4 Camera, Vector3 Eye, Vector3 Sun, SunShadows Settings) _fitKey;
     private int _fitCount;
+
+    /// <summary>
+    /// The sun cascades for <paramref name="camera"/>, Lighting and SunShadows. Each map holds still
+    /// while its slice stays inside its <see cref="SunShadows.CacheMargin"/>, so culling and both
+    /// hosts see the same maps and static casters stay cached. A new sun direction or new settings
+    /// refit every map. Reuse one Scene across frames to keep maps between them.
+    /// </summary>
+    internal ReadOnlySpan<ShadowCascade> FitSunCascades(Matrix4x4 camera)
+    {
+        if (Lighting is not Lighting sun || SunShadows is not { } settings) return default;
+        var key = (camera, new Vector3(sun.EyeTime.X, sun.EyeTime.Y, sun.EyeTime.Z),
+            new Vector3(sun.SunExposure.X, sun.SunExposure.Y, sun.SunExposure.Z), settings);
+        if (_fitCount > 0 && _fitKey.Equals(key)) return _fitted.AsSpan(0, _fitCount);
+        bool keep = _fitCount > 0 && _fitKey.Sun == key.Item3 && _fitKey.Settings.Equals(settings);
+        // Fit reads each previous map before it writes that slot.
+        int count = SunCascades.Fit(camera, key.Item2, key.Item3, settings, _fitted,
+            keep ? _fitted.AsSpan(0, _fitCount) : default);
+        (_fitKey, _fitCount) = (key, count);
+        return _fitted.AsSpan(0, count);
+    }
 
     internal bool VisibleToLight(Vector3 min, Vector3 max)
     {
         if (Lighting is not Lighting sun) return false;
-        if (SunShadows is { } settings)
+        if (SunShadows is not null)
         {
             // Clusters share one fit per camera, lighting and settings.
-            var key = (ViewProjection, sun, settings);
-            if (_fitCount == 0 || !_fitKey.Equals(key))
-            {
-                _fitKey = key;
-                _fitCount = SunCascades.Fit(ViewProjection, new(sun.EyeTime.X, sun.EyeTime.Y, sun.EyeTime.Z),
-                    new(sun.SunExposure.X, sun.SunExposure.Y, sun.SunExposure.Z), settings, _fitted);
-            }
-            for (int i = 0; i < _fitCount; i++)
-                if (Geometry.Visible(min, max, _fitted[i].ViewProjection)) return true;
+            foreach (ref readonly var cascade in FitSunCascades(ViewProjection))
+                if (Geometry.Visible(min, max, cascade.ViewProjection)) return true;
         }
         else if (Geometry.Visible(min, max, sun.LightViewProjection)) return true;
         // A caster outside the sun's projection can still block a nearby point or spot source.
