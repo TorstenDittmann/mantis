@@ -4,13 +4,13 @@ PrivateRelay is a repeatable deployment test for the optional [Mantis TLS transp
 
 ## Run from the repository root
 
-Use Linux, Python 3.10 or newer, a .NET 11 SDK and a local Docker daemon with permission to create an internal bridge. The first run pulls a pinned Microsoft .NET runtime image if it is missing. The Docker daemon must be able to bind-mount the project’s build directory. No editor, GPU, production CA, persistent player accounts or existing server is needed.
+Use Linux, a .NET 11 SDK and a local Docker daemon with permission to create an internal bridge. The first run pulls a pinned Microsoft .NET runtime image if it is missing. The Docker daemon must be able to bind-mount the project’s build directory. No editor, GPU, production CA, persistent player accounts or existing server is needed.
 
 ```sh
-python3 -B tests/private-relay-smoke.py
+dotnet run tests/private-relay-smoke.cs
 ```
 
-The [driver](../../tests/private-relay-smoke.py) builds the project and prints a JSON record on the last line. It creates an isolated Docker network with a unique name. It publishes no ports. Containers run as a non-root user with capabilities dropped, a read-only application mount, a read-only root filesystem and temporary memory-backed storage. The driver stops its containers and removes its own network after the run. The downloaded runtime image can be reused.
+The [driver](../../tests/private-relay-smoke.cs) builds the project and prints a JSON record on the last line. It creates an isolated Docker network with a unique name. It publishes no ports. Containers run as a non-root user with capabilities dropped, a read-only application mount, a read-only root filesystem and temporary memory-backed storage. The driver stops its containers and removes its own network after the run. The downloaded runtime image can be reused.
 
 ## Identities and boundaries
 

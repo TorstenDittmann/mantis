@@ -27,7 +27,7 @@ Headless commands, captures, benchmarks, films, tick links and trace playback le
 - The desktop host uses `Mantis/Profiles/mantis-<id>.sav` under the current user's local application data directory.
 - The web host uses two base64 values in localStorage under `mantis.profile.<id>` and `mantis.profile.<id>.bak`. Games served under different paths on the same origin share storage. The host writes the verified previous copy before replacing the primary. Keep profiles small, allow space for both copies and use one writer at a time. Storage permission and quota errors can prevent a write.
 
-Run [the host test](../tests/profile-smoke.py) with `python3 tests/profile-smoke.py` after building in Release. Use `--web` for Chromium or `--desktop` for the Linux desktop host under Xvfb. It exercises an original [one-button game](../tests/profile-fixture.cs), restarts, damages the primary, recovers the backup and checks replay isolation.
+Run [the host test](../tests/profile-smoke.cs) with `dotnet run tests/profile-smoke.cs` after building in Release. Use `--web` for Chromium or `--desktop` for the Linux desktop host under Xvfb. It exercises an original [one-button game](../tests/profile-fixture.cs), restarts, damages the primary, recovers the backup and checks replay isolation.
 
 ## Custom hosts and migrations
 

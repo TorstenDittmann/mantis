@@ -4,14 +4,14 @@ Use this benchmark for the time an agent waits between a source change and a ver
 
 ## Collect a report
 
-From the repository root, use .NET 11, Python 3.10 or newer and a populated package cache. The tool creates temporary projects outside the checkout. It removes them when finished. No window, editor, browser, GPU or online service is required after restore.
+From the repository root, use .NET 11 and a populated package cache. The tool creates temporary projects outside the checkout. It removes them when finished. No window, editor, browser, GPU or online service is required after restore.
 
 ```sh
 dotnet build src/Mantis.Cli -c Release
-python3 benchmarks/iteration.py --trials 5 --out artifacts/timing.json
+dotnet run benchmarks/iteration.cs -- --trials 5 --out artifacts/timing.json
 ```
 
-Each operation starts the real Release CLI. Timings include process startup, host compilation where applicable, game execution, verification and file writes by that command. Python's setup, source edits and assertions are outside the timers. The first complete trial warms the engine and package caches and is discarded. Each subsequent trial uses a new game directory. Shared compilation and MSBuild node reuse are disabled to match cancellable builds. The repository's `global.json` controls SDK selection.
+Each operation starts the real Release CLI. Timings include process startup, host compilation where applicable, game execution, verification and file writes by that command. The script's setup, source edits and assertions are outside the timers. The first complete trial warms the engine and package caches and is discarded. Each subsequent trial uses a new game directory. Shared compilation and MSBuild node reuse are disabled to match cancellable builds. The repository's `global.json` controls SDK selection.
 
 | Metric | Timed work | Result checked |
 | --- | --- | --- |
@@ -30,8 +30,8 @@ The first build is cold for game and host output only. The engine, SDK, package 
 Choose a stable machine and give it a consistent local label. Reserve the same CPUs for the two runs. Use a fixed power setting, the same .NET SDK, and no concurrent builds or downloads. On Linux, for example, choose CPUs available on that machine. Run the first command after building the reference revision and the second after rebuilding the candidate.
 
 ```sh
-taskset -c 2,3 python3 benchmarks/iteration.py --runner lab-linux --trials 10 --out /tmp/ref.json
-taskset -c 2,3 python3 benchmarks/iteration.py --runner lab-linux --trials 10 --baseline /tmp/ref.json --out /tmp/candidate.json
+taskset -c 2,3 dotnet run benchmarks/iteration.cs -- --runner lab-linux --trials 10 --out /tmp/ref.json
+taskset -c 2,3 dotnet run benchmarks/iteration.cs -- --runner lab-linux --trials 10 --baseline /tmp/ref.json --out /tmp/candidate.json
 ```
 
 Use new paths. The report includes raw milliseconds, median, nearest-rank p95 and median absolute deviation (MAD), plus environment details, CLI hash, fixture digest and Git revision when available. Review the raw trials, particularly with fewer than 20 observations. CPU affinity alone cannot prove exclusive machine access.
@@ -40,4 +40,4 @@ Use new paths. The report includes raw milliseconds, median, nearest-rank p95 an
 - **Exit 1** identifies regressions in the report. The provisional per-operation ceiling is the reference median × 1.20 plus 25 ms for process scheduling. Confirm a regression on the same machine before attributing it to a code change.
 - **Exit 2** means a failed workload, incompatible baseline, invalid samples or unstable run. Comparison requires matching environment and fixtures, at least five measured trials, an explicit runner label and MAD at most 15% of the median for each metric in both reports.
 
-The [CI job](../.github/workflows/headless.yml) checks [budget decisions](../tests/iteration-budget.py) using known inputs and exercises the real workload. Its one-trial timings are informational. A release record needs repeatable measurements and approved budgets on a stable runner.
+The [CI job](../.github/workflows/headless.yml) checks [budget decisions](../tests/iteration-budget.cs) using known inputs and exercises the real workload. Its one-trial timings are informational. A release record needs repeatable measurements and approved budgets on a stable runner.

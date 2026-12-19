@@ -4,13 +4,13 @@ On an Ubuntu Linux runner with the .NET 11 SDK, run these commands from the repo
 
 ```sh
 sudo apt-get update
-sudo apt-get install -y libvulkan1 mesa-vulkan-drivers xvfb xauth xdotool python3-pil
+sudo apt-get install -y libvulkan1 mesa-vulkan-drivers xvfb xauth xdotool
 dotnet build src/Mantis.Cli -c Release
 dotnet build src/Mantis.Desktop -c Release
-/usr/bin/python3 tests/native-smoke.py
+dotnet run tests/native-smoke.cs
 ```
 
-A Release build of the full solution also builds both projects. If you use a virtual environment, install Pillow there and run the script with its Python interpreter.
+A Release build of the full solution also builds both projects.
 
 The test selects Mesa Lavapipe from `/usr/share/vulkan/icd.d`. For a custom Mesa installation, export `VK_DRIVER_FILES` with the absolute path to its `lvp_icd*.json` manifest. The reported adapter must be Lavapipe or llvmpipe. The runner needs no physical GPU or existing display.
 

@@ -101,8 +101,8 @@ Serve the entire new directory over HTTP with `.wasm` served as `application/was
 
 ## Test features headlessly
 
-- [Starfall](../samples/Starfall) exercises victory, defeat, docking, resume and a saved profile upgrade. Run `python3 tests/game-loop-smoke.py` with the Release CLI.
-- [Relay](../samples/Relay) runs a headless authority and two clients on loopback. Run `python3 tests/relay-smoke.py` to restart a client, reject a stale command and compare replay hashes.
+- [Starfall](../samples/Starfall) exercises victory, defeat, docking, resume and a saved profile upgrade. Run `dotnet run tests/game-loop-smoke.cs` with the Release CLI.
+- [Relay](../samples/Relay) runs a headless authority and two clients on loopback. Run `dotnet run tests/relay-smoke.cs` to restart a client, reject a stale command and compare replay hashes.
 - [Character traversal](physics.md) covers moving platforms, steps, ramps and continuous box contacts. [Voxel persistence](voxels.md#keep-edits-across-eviction) preserves edits outside a bounded streaming window.
 - [Compatibility](compatibility.md), [SDK upgrades](upgrades.md) and [headless edit timings](iteration.md) cover existing games and changes to the toolchain.
 - [SecureRelay](transport.md) checks optional mutual TLS authentication, protocol compatibility and session limits on loopback.

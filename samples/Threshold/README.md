@@ -34,7 +34,7 @@ The first four commands work on a CPU without a GPU or a window. The last check 
 The eight [Sculta-Pipe sources](Art/) export to individual GLBs in [Assets](Assets/). The player uses the checked-in meshes directly. To change them, install the [pinned compiler](../../docs/sculta.md) and run the following from the repository root.
 
 ```sh
-python3 tools/sample_models.py --project Threshold --write
+dotnet run tools/sample_models.cs -- --project Threshold --write
 mantis check --project samples/Threshold
 mantis audit --project samples/Threshold --tick 480
 ```

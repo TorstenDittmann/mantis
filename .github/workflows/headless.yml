@@ -92,28 +92,28 @@ jobs:
       - uses: jdx/mise-action@v5
         with:
           install_args: dotnet python
-      - name: Install image and workflow test dependencies
-        run: python3 -m pip install Pillow PyYAML
+      - name: Install Pillow for the CLI's JPEG and palette PNG conversion
+        run: python3 -m pip install Pillow
       - name: Test tag checks and simulate GitHub publication
-        run: python3 -B tests/release.py
+        run: dotnet run tests/release.cs
       - name: Compare two isolated packages of this revision
         run: |
-          python3 -B tests/reproducibility.py
-          python3 tools/reproduce_sdk.py HEAD artifacts/rebuild --emit-release
+          dotnet run tests/reproducibility.cs
+          dotnet run tools/reproduce_sdk.cs -- --emit-release HEAD artifacts/rebuild
           (cd artifacts/rebuild && sha256sum -c SHA256SUMS)
           mkdir artifacts/distribution
           cp artifacts/rebuild/release/*.nupkg artifacts/distribution/
-          python3 tools/reproduce_sdk.py --verify artifacts/rebuild/release artifacts/distribution/*.nupkg
+          dotnet run tools/reproduce_sdk.cs -- --verify artifacts/rebuild/release artifacts/distribution/*.nupkg
           dotnet run tests/sdk-smoke.cs -- artifacts/distribution
-          python3 -B tests/environment-assets-smoke.py --package artifacts/distribution/*.nupkg
-          python3 -B tests/scene-assets-smoke.py --pillow --package artifacts/distribution/*.nupkg
+          dotnet run tests/environment-assets-smoke.cs -- --package artifacts/distribution/*.nupkg
+          dotnet run tests/scene-assets-smoke.cs -- --pillow --package artifacts/distribution/*.nupkg
       - name: Validate the SDK kit and run a fresh installed MCP session through WebGL
         id: kit
         env:
           RELEASE_TAG: ${{ inputs.release-tag }}
         run: |
-          tag="${RELEASE_TAG:-$(python3 -B tools/release_tag.py)}"
-          python3 -B tools/beta_kit.py artifacts/rebuild artifacts/kits --tag "$tag" --commit "$GITHUB_SHA"
+          tag="${RELEASE_TAG:-$(dotnet run tools/release_tag.cs)}"
+          dotnet run tools/beta_kit.cs -- artifacts/rebuild artifacts/kits --tag "$tag" --commit "$GITHUB_SHA"
           (cd artifacts/kits && sha256sum -c *.zip.sha256 && unzip -q *.zip)
           (cd artifacts/kits/Mantis-*/ && sha256sum -c SHA256SUMS)
           CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/agent-iteration-smoke.cs -- --package artifacts/kits/Mantis-*/packages/*.nupkg --out artifacts/beta-session
@@ -151,24 +151,24 @@ jobs:
           fetch-depth: 0
       - uses: jdx/mise-action@v5
         with:
-          install_args: dotnet python
+          install_args: dotnet
       - run: dotnet pack src/Mantis.Cli -c Release -o artifacts/packages
       - name: Read historical games and recordings
-        run: python3 tests/compatibility-smoke.py
+        run: dotnet run tests/compatibility-smoke.cs
       # The upgrade regression packs 0.4.0-dev.1 and dev.20, which target .NET 10.
       # It returns once a .NET 11 release exists to upgrade from.
       - name: Exercise the loopback authority and reconnect two clients
-        run: python3 tests/relay-smoke.py
+        run: dotnet run tests/relay-smoke.cs
       - name: Exercise mutual TLS, version checks, invalid input and capacity limits
-        run: python3 tests/secure-relay-smoke.py
+        run: dotnet run tests/secure-relay-smoke.cs
       - name: Deploy isolated TLS peers, rotate certificates and verify authenticated input
-        run: python3 -B tests/private-relay-smoke.py
+        run: dotnet run tests/private-relay-smoke.cs
       - name: Verify interruption, replays and profile upgrade in Starfall
-        run: python3 tests/game-loop-smoke.py
+        run: dotnet run tests/game-loop-smoke.cs
       - name: Check timing comparisons and collect informational workflow timings
         run: |
-          python3 -B tests/iteration-budget.py
-          python3 benchmarks/iteration.py --trials 1
+          dotnet run tests/iteration-budget.cs
+          dotnet run benchmarks/iteration.cs -- --trials 1
 
   desktop:
     strategy:

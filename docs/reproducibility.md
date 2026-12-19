@@ -1,21 +1,21 @@
 # Rebuild the development SDK
 
-Use this check for the package portion of [REL-07](roadmap/06-release.md). It runs MSBuild from the specified local Git revision, so choose a trusted commit or tag. On Linux use Git, Python 3.12 or newer and a .NET 11 SDK compatible with the revision's `global.json`. Choose a new output directory.
+Use this check for the package portion of [REL-07](roadmap/06-release.md). It runs MSBuild from the specified local Git revision, so choose a trusted commit or tag. On Linux use Git and a .NET 11 SDK compatible with the revision's `global.json`. Choose a new output directory.
 
 ```sh
-python3 -B tests/reproducibility.py
-python3 tools/reproduce_sdk.py 981c81a artifacts/rebuild
+dotnet run tests/reproducibility.cs
+dotnet run tools/reproduce_sdk.cs -- 981c81a artifacts/rebuild
 (cd artifacts/rebuild && sha256sum -c SHA256SUMS)
 ```
 
-The [checker](../tools/reproduce_sdk.py) resolves the revision once and extracts two Git archives into different paths outside the checkout. Each Release pack gets its own home and empty package cache, with external NuGet sources and compiler servers disabled. It sets `SourceRevisionId` to the full commit, maps absolute source paths to `/_` in compiler output, and enables deterministic builds and NuGet timestamps. Both original packages remain untouched.
+The [checker](../tools/reproduce_sdk.cs) resolves the revision once and extracts two Git archives into different paths outside the checkout. Each Release pack gets its own home and empty package cache, with external NuGet sources and compiler servers disabled. It sets `SourceRevisionId` to the full commit, maps absolute source paths to `/_` in compiler output, and enables deterministic builds and NuGet timestamps. Both original packages remain untouched.
 
 ## Produce a normalized SDK for distribution
 
 Use `--emit-release` when preparing a candidate. Replace the example commit with the approved local tag, keep the same SDK patch, OS and architecture, and use a fresh output directory.
 
 ```sh
-python3 tools/reproduce_sdk.py 7f4fb3c artifacts/candidate --emit-release
+dotnet run tools/reproduce_sdk.cs -- 7f4fb3c artifacts/candidate --emit-release
 (cd artifacts/candidate && sha256sum -c SHA256SUMS)
 (cd artifacts/candidate/release && sha256sum -c SHA256SUMS)
 ```
@@ -31,7 +31,7 @@ The extra step runs only after the raw comparison and license checks pass. It ac
 Use a trusted, independently rebuilt `release/` directory as the reference. The second path is the downloaded package. This command does no build, extraction or installation.
 
 ```sh
-python3 tools/reproduce_sdk.py --verify artifacts/candidate/release downloads/Mantis.Cli.Local.0.4.0-dev.7.nupkg
+dotnet run tools/reproduce_sdk.cs -- --verify artifacts/candidate/release downloads/Mantis.Cli.Local.0.4.0-dev.7.nupkg
 ```
 
 | Exit | Meaning |

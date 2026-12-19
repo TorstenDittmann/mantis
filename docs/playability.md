@@ -59,7 +59,7 @@ Desktop windows are resizable and render at the display's pixel density. The hos
 
 ## Reproduce the check
 
-After a Release build, run `python3 tests/playability-smoke.py` in the [Linux graphics test environment](maintainers.md#select-tests-by-change). Include `xrdb` from `x11-xserver-utils`, Xvfb, a Vulkan driver, Playwright, Pillow and Chromium. Set `CHROMIUM_PATH` for a system Chromium installation.
+After a Release build, run `dotnet run tests/playability-smoke.cs` in the [Linux graphics test environment](maintainers.md#select-tests-by-change). Include `xrdb` from `x11-xserver-utils`, Xvfb, a Vulkan driver and Chromium. Set `CHROMIUM_PATH` for a system Chromium installation.
 
 The test verifies a CPU text recording in both players, then drives each host with keyboard and virtual controller events. It checks single-use menu input, typed shortcut letters, Unicode correction, restart and disconnect while firing. Native checks use X11 at 96 and 144 DPI and switch between landscape, square and portrait targets. Chromium uses a 2× device pixel ratio and measures a rendered square after two viewport changes. These are software and virtual device checks. Physical displays, controllers and mobile keyboards still need qualification.
 
@@ -68,8 +68,8 @@ The test verifies a CPU text recording in both players, then drives each host wi
 Use the [visual setup and export commands](testing.md#visual-checks-without-hardware-acceleration) to create a fresh Outpost build. The command test hosts the game under a subpath with a pinned trace. Its second player runs inside a 640 × 400 frame that lacks permission to lock the pointer or read a gamepad.
 
 ```sh
-python3 -B tests/command-web-smoke.py artifacts/outpost-site
-python3 -B tests/project-web-smoke.py
+dotnet run tests/command-web-smoke.cs -- artifacts/outpost-site
+dotnet run tests/project-web-smoke.cs
 ```
 
 The first test checks a real Chromium denial. It starts at tick 68, takes control, drags to look, releases fire outside the frame and switches back to replay. When the browser denies the gamepad API, keyboard and mouse input should remain available. For mouse control, look for **Drag to look** after clicking the canvas. The second test creates a new game, controls the response to a [Web Audio request](audio.md) and checks silent autoplay, retry and offline play.

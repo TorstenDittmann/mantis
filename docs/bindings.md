@@ -65,4 +65,4 @@ The [supported list](../src/Mantis.Game/CommandBindings.cs) also includes unused
 
 A trace records `PlayerCommand` fields such as `moveY` and `pressed: ["jump"]`. Player preferences affect only live input, including takeover. A second physical source holding the same logical action keeps it held when the first source releases. Catch-up ticks receive each edge once.
 
-The [desktop regression](../tests/command-native-smoke.py) launches new processes with a virtual gamepad. The [browser regression](../tests/command-web-smoke.py) reloads an exported Outpost game in Chromium. Both verify the original trace after changing the physical controls. See [rendering prerequisites](../tests/native-ci.md).
+The [desktop regression](../tests/command-native-smoke.cs) launches new processes with a virtual gamepad. The [browser regression](../tests/command-web-smoke.cs) reloads an exported Outpost game in Chromium. Both verify the original trace after changing the physical controls. See [rendering prerequisites](../tests/native-ci.md).
