@@ -47,6 +47,8 @@ def build(folder, name, web, game=False, sources=()):
     <UsingBrowserRuntimeWorkload>false</UsingBrowserRuntimeWorkload>
     <WasmFingerprintDotnetJs>false</WasmFingerprintDotnetJs>
     <CompressionEnabled>false</CompressionEnabled>
+    <!-- Fixtures are thrown away after one run. Trimming them costs ~6s per publish and saves nothing. -->
+    <PublishTrimmed>false</PublishTrimmed>
   </PropertyGroup>
   <ItemGroup>{refs}</ItemGroup>
 </Project>''')
