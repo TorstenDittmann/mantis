@@ -89,7 +89,7 @@ public partial class GpuHost
             if (_surfaceFrame - entry.Frame > EvictionFrames) _staleSurfaces.Add(key);
         foreach (var key in _staleSurfaces)
         {
-            ReleaseGPUGraphicsPipeline(_device, _surfacePipelines[key].Handle);
+            ReleasePipeline(_surfacePipelines[key].Handle);
             _surfacePipelines.Remove(key);
         }
         _staleSurfaces.Clear();
@@ -99,7 +99,7 @@ public partial class GpuHost
 
     private void ReleaseSurfaces()
     {
-        foreach (var entry in _surfacePipelines.Values) ReleaseGPUGraphicsPipeline(_device, entry.Handle);
+        foreach (var entry in _surfacePipelines.Values) ReleasePipeline(entry.Handle);
         _surfacePipelines.Clear();
     }
 
