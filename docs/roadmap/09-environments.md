@@ -26,7 +26,7 @@
 
 ## Reusable effects
 
-- [ ] `VFX-01` Author reusable particle emitters from C# and data, with seeded spawning, lifetime curves, wind, GPU simulation, collisions and bounded pools. Stress concurrent emitters, record particle counts and verify cleanup and a cheaper review path.
+- [x] `VFX-01` Author reusable particle emitters from C# and data, with seeded spawning, lifetime curves, wind, GPU simulation, collisions and bounded pools. Stress concurrent emitters, record particle counts and verify cleanup and a cheaper review path. [Particle guide](../particles.md), [unit tests](../../tests/Mantis.Tests/ParticleTests.cs) and [desktop and browser GPU-against-CPU, stress, cleanup and review check](../../tests/particles-smoke.cs). Measured on software renderers only.
 - [ ] `VFX-02` Ship reusable fire, smoke, explosions, sparks, embers, dust and atmospheric particles. Inspect volumetric lighting, depth intersections and heat haze against bright and dark backgrounds.
 - [ ] `VFX-03` Combine trails, ribbons, projectile impacts, decals, debris and distortion from a recorded event. Replay a wall impact before, during and after destruction and verify that a seek or camera cut never duplicates the event.
 
