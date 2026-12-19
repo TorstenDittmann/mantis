@@ -161,12 +161,12 @@ public partial class Film : Game
     public override Scene Draw(bool is3D, float aspect, float yaw)
     {
         Vector3 from = eye;
-        if (Orbit != default)
+        if (ViewerOrbit != default)
         {
             var offset = eye - aim;
-            float yawAngle = Atan2(offset.X, offset.Z) - Orbit.Yaw;
-            float pitch = Math.Clamp(Asin(offset.Y / offset.Length()) + Orbit.Pitch, -1.46f, 1.46f);
-            from = aim + offset.Length() * Exp(Orbit.Zoom) * (Cos(pitch) * radial(yawAngle) + Sin(pitch) * Y);
+            float yawAngle = Atan2(offset.X, offset.Z) - ViewerOrbit.Yaw;
+            float pitch = Math.Clamp(Asin(offset.Y / offset.Length()) + ViewerOrbit.Pitch, -1.46f, 1.46f);
+            from = aim + offset.Length() * Exp(ViewerOrbit.Zoom) * (Cos(pitch) * radial(yawAngle) + Sin(pitch) * Y);
             from.Y = Max(.12f, from.Y);
         }
         scene.ViewProjection = new CameraPose(from, aim, fov * PI / 180).ViewProjection(aspect, .06f, 350);

@@ -61,7 +61,7 @@ internal static partial class Program
     public static void Orbit(double x, double y, double steps, bool reset)
     {
         var game = _session.Game;
-        game.Orbit = reset ? default : game.Orbit.Drag((float)x, (float)y).Scroll((float)steps);
+        game.ViewerOrbit = reset ? default : game.ViewerOrbit.Drag((float)x, (float)y).Scroll((float)steps);
     }
 
     [JSExport]

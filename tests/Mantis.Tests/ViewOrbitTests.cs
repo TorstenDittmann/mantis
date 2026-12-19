@@ -28,7 +28,7 @@ public sealed class ViewOrbitTests
     {
         var game = new Still();
         Assert.False(game.Orbits);
-        Assert.Equal(default, game.Orbit);
+        Assert.Equal(default, game.ViewerOrbit);
     }
 
     private sealed class Still() : Game.Game(0)
