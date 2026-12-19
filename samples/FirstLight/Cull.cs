@@ -74,8 +74,6 @@ partial class Film
     void Cull(Vector3 from)
     {
         ViewPlanes(scene.ViewProjection);
-        // Shadows reach into the view from casters just outside it, toward the sun.
-        float lean = 6 + 10 * S(17, 25, time);
         foreach (var cell in cells)
         {
             float distance = Vector3.Distance(from, cell.Center) - CellSize / 2;
@@ -86,7 +84,9 @@ partial class Film
                 continue;
             }
             if (seen) scene.Batches.Add(new(cell.Mesh, cell.Rest) { Passes = RenderPass.Color });
-            if (distance < ShadowRange && InView(cell.Center, cell.Radius + lean))
+            // Every caster within the shadow range, seen or not, so the caster set stays the same as
+            // the camera turns and cached shadow cascades stay valid.
+            if (distance < ShadowRange)
                 scene.Batches.Add(new(cell.Mesh, cell.Rest) { Passes = RenderPass.Shadow });
         }
     }
