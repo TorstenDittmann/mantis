@@ -15,10 +15,10 @@ void surface(inout Surface s, SurfaceInput i) {
     float edge = abs(p.x) + .68 * (f - .5) + .26 * (noise2(st * 7.) - .5);
     float trodden = smoothstep(.13, .93, edge + .18 * fb(p.xz * 1.06));
     s.baseColor = pick.x < .5
-        ? scan * vec3(.69, .57, .43) * (.63 + .63 * f)
+        ? scan * vec3(.55, .45, .34) * (.63 + .63 * f)
         : scan * vec3(.42, .5, .34) * (.63 + .63 * f);
     float wet = clamp(1.27 - scanRough - .31 * trodden + .38 * noise2(p.xz * 4.), 0., 1.) * .63;
-    s.roughness = mix(scanRough, .42, wet);
+    s.roughness = mix(scanRough, .6, wet * .6);
     s.metallic = 0.;
     float occ = s.occlusion;
     if (distance(p.xz, feet.xy) < 1.16) {

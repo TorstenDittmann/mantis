@@ -47,9 +47,9 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 stone = shale * (.021 + 2.19 * minerals) * detailRock;
     stone *= mix(.78, 1.32, smoothstep(.31, .69, grain.z)) * (1. - .68 * wet);
     vec3 cover = mix(vec3(.009, .026, .012), vec3(.084, .126, .033), fleck.x) * (.27 + 1.48 * f);
-    s.baseColor = mix(stone, cover, moss);
+    s.baseColor = mix(stone * .85, cover, moss);
     s.normal = normalize(n + 1.41 * (mapped - n) + .18 * (fleck - .5));
-    s.roughness = mix(rough, .18, wet * (1. - moss));
+    s.roughness = mix(rough, .3, .7 * wet * (1. - moss));
     s.metallic = 0.;
     s.occlusion = ao * (.18 + .9 * cavity);
 }
