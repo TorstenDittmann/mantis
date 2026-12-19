@@ -1,6 +1,6 @@
 # Compare fixed desktop frames
 
-Use the [reference tool](../tools/hardware_reference.py) to collect a repeatable desktop capture for [ART-08](roadmap/04-assets.md) and preserve measurements for [REL-06](roadmap/06-release.md). Only capture needs a renderer. Import, review and comparison run offline with Python 3.10+ and Pillow, the same image library used by the visual tests.
+Use the [reference tool](../tools/hardware_reference.cs) to collect a repeatable desktop capture for [ART-08](roadmap/04-assets.md) and preserve measurements for [REL-06](roadmap/06-release.md). Only capture needs a renderer. Import, review and comparison run offline with the .NET SDK.
 
 A match means the pixels met the stated bounds for one view. Device support, performance budgets and release approval require separate decisions. The scripts and fixtures here supply no physical-device results.
 
@@ -9,7 +9,7 @@ A match means the pixels met the stated bounds for one view. Device support, per
 Use a trusted, already [exported desktop game](projects.md#ship-a-build). The tool invokes that executable directly or calls `dotnet` for a supplied desktop DLL. The example uses an Outpost export. Set `REVISION` to the full source revision, `DEVICE_OS` to the OS version and architecture, and `DRIVER_VERSION` to the installed graphics driver version or the platform graphics build. Use new output directories.
 
 ```sh
-python3 tools/hardware_reference.py capture artifacts/desktop/Desktop \
+dotnet run tools/hardware_reference.cs -- capture artifacts/desktop/Desktop \
   --revision "$REVISION" --os "$DEVICE_OS" --driver-version "$DRIVER_VERSION" \
   --quality review --width 1280 --height 720 --view 3d --yaw 0 \
   --seed 0 --tick 69 --frames 30 --out artifacts/door-a
@@ -24,7 +24,7 @@ Run the same command with `--out artifacts/door-b` for the candidate. On Windows
 For an existing desktop `mantis capture` PNG, keep its original filename and adjacent `.png.json` sidecar. An optional `--benchmark` accepts the JSON stdout of the matching desktop benchmark.
 
 ```sh
-python3 tools/hardware_reference.py import artifacts/door.png \
+dotnet run tools/hardware_reference.cs -- import artifacts/door.png \
   --revision "$REVISION" --os "$DEVICE_OS" --driver-version "$DRIVER_VERSION" \
   --benchmark artifacts/door-timing.json --out artifacts/door-import
 ```
@@ -34,7 +34,7 @@ Each directory contains `frame.png` and a `record.json` with the capture receipt
 ## Diagnose differences
 
 ```sh
-python3 tools/hardware_reference.py compare artifacts/door-a artifacts/door-b \
+dotnet run tools/hardware_reference.cs -- compare artifacts/door-a artifacts/door-b \
   --diagnostic 2 2 2 0 --out artifacts/door-diff
 ```
 
@@ -55,9 +55,9 @@ The tool checks source revision, game and renderer builds, seed, recording ID, t
 After a person inspects the actual reference image, confirms the device and chooses tolerances, record that decision on the physical reference. Supply the real reviewer identity. Use the thresholds that person authorized.
 
 ```sh
-python3 tools/hardware_reference.py review artifacts/door-a \
+dotnet run tools/hardware_reference.cs -- review artifacts/door-a \
   --reviewer "$REVIEWER" --tolerance 2 2 2 0
-python3 tools/hardware_reference.py compare artifacts/door-a artifacts/door-b \
+dotnet run tools/hardware_reference.cs -- compare artifacts/door-a artifacts/door-b \
   --review "$REVIEW_SHA256" --out artifacts/door-reviewed
 ```
 
@@ -69,4 +69,4 @@ A supplied benchmark populates `profile` on each side and `measurementDelta` giv
 
 A future browser collector should pin the exported artifact, browser build, renderer string, canvas size, [browser profile](render-profiling.md#browser), replay snapshot and image from the same draw. Keep those records separate. The desktop importer expects a native desktop receipt.
 
-Run `python3 -B tests/hardware-reference.py` for [synthetic checks](../tests/hardware-reference.py) of image thresholds, metadata, review pins, simulated capture arguments and timing correlation.
+Run `dotnet run tests/hardware-reference.cs` for [synthetic checks](../tests/hardware-reference.cs) of image thresholds, metadata, review pins, simulated capture arguments and timing correlation.

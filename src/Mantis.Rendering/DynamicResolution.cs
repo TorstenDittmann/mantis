@@ -90,7 +90,10 @@ public sealed class DynamicResolution
     public const int SettleFrames = 10;
     /// <summary>Frames in one measurement. The decision uses their median.</summary>
     public const int WindowFrames = 30;
-    /// <summary>An interval this long is a pause, such as a hidden window or a load, not a rendering cost.</summary>
+    /// <summary>
+    /// An interval this long, or four budgets if that is longer, is a pause, such as a hidden window or a load,
+    /// not a rendering cost.
+    /// </summary>
     public const double PauseMs = 250;
     /// <summary>A median above the budget by this factor lowers the scale. Below it, the frames are on time.</summary>
     public const double OverBudget = 1.05;
@@ -146,7 +149,8 @@ public sealed class DynamicResolution
     public bool Frame(double intervalMs)
     {
         if (Settings.FrameBudgetMs is not { } budget || !Settings.Adapts) return false;
-        if (intervalMs > PauseMs || intervalMs <= 0)
+        // A slow budget, such as on a software renderer, keeps frames up to four budgets long as frames.
+        if (intervalMs > Math.Max(PauseMs, budget * 4) || intervalMs <= 0)
         {
             Restart();
             return false;

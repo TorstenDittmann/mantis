@@ -55,7 +55,7 @@ For a deterministic loss, pass `--replay idle.json --until 2000 --stop defeat` w
 ]
 ```
 
-Run `python3 tests/game-loop-smoke.py` from the engine root after building the Release CLI. The [MCP test](../../tests/game-loop-smoke.py) verifies the win at tick 1290 and defeat at 1834. It interrupts the winning route after flight tick 500 and checks every remaining state and event against uninterrupted play. The [profile test](../../tests/game-loop-profile.cs) reopens a dock in a fresh game with in-memory storage and verifies migration, promotion and replay isolation.
+Run `dotnet run tests/game-loop-smoke.cs` from the engine root after building the Release CLI. The [MCP test](../../tests/game-loop-smoke.cs) verifies the win at tick 1290 and defeat at 1834. It interrupts the winning route after flight tick 500 and checks every remaining state and event against uninterrupted play. The [profile test](../../tests/game-loop-profile.cs) reopens a dock in a fresh game with in-memory storage and verifies migration, promotion and replay isolation.
 
 To render a frame or build a browser version, use a fresh output path. Serve the exported directory over HTTP and open it in a browser with WebGPU.
 

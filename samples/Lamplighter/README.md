@@ -39,7 +39,7 @@ To rebuild the meshes after an edit, run these commands at the repository root.
 
 ```sh
 bun install --cwd tools/sculta --frozen-lockfile --ignore-scripts
-python3 tools/sample_models.py --project Lamplighter --write
+dotnet run tools/sample_models.cs -- --project Lamplighter --write
 ```
 
 ## Change the lighting

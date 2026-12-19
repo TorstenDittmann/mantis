@@ -114,8 +114,8 @@ The material preview shades a sphere and a swatch from the factors. It does not 
 ## Test
 
 ```sh
-python3 -B tests/pick-smoke.py
-python3 -B tests/pick-smoke.py --out artifacts/pick
+dotnet run tests/pick-smoke.cs
+dotnet run tests/pick-smoke.cs -- --out artifacts/pick
 ```
 
-The [regression](../tests/pick-smoke.py) copies Threshold, picks the door and the archivolt through MCP, the CLI and the review page, and requires identical layers from all three. It then roughens the archivolt and checks that the review highlights only that change. The browser part needs Python Playwright and Chromium. [Unit tests](../tests/Mantis.Tests/ScenePickerTests.cs) cover each decision, mirrored instances, ties, source inheritance and pick map parity at every pixel.
+The [regression](../tests/pick-smoke.cs) copies Threshold, picks the door and the archivolt through MCP, the CLI and the review page, and requires identical layers from all three. It then roughens the archivolt and checks that the review highlights only that change. The browser part needs Chromium. [Unit tests](../tests/Mantis.Tests/ScenePickerTests.cs) cover each decision, mirrored instances, ties, source inheritance and pick map parity at every pixel.

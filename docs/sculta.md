@@ -24,16 +24,16 @@ Sculta is licensed under [GPL-3.0-or-later](https://github.com/wrong-nebula/scul
 
 ## Edit a sample model
 
-Most visual samples ship original MIT-licensed Sculta programs in `Art/` with ready-to-use GLBs in `Assets/`. Play or run those samples with the standard SDK. For example, change the [keeper's scarf](../samples/Mantis.LockedGate.View/Art/keeper.sculta) or the [dragonfly's clockwork](../samples/Ornithopter/Art/automaton.sculta) and regenerate just that project with Python 3 and Node 24.
+Most visual samples ship original MIT-licensed Sculta programs in `Art/` with ready-to-use GLBs in `Assets/`. Play or run those samples with the standard SDK. For example, change the [keeper's scarf](../samples/Mantis.LockedGate.View/Art/keeper.sculta) or the [dragonfly's clockwork](../samples/Ornithopter/Art/automaton.sculta) and regenerate just that project with the .NET SDK and Node 24.
 
 ```sh
 bun install --cwd tools/sculta --frozen-lockfile --ignore-scripts
-python3 tools/sample_models.py --project Mantis.LockedGate.View --write
-python3 tools/sample_models.py --project Ornithopter --write
-python3 tools/sample_models.py --check
+dotnet run tools/sample_models.cs -- --project Mantis.LockedGate.View --write
+dotnet run tools/sample_models.cs -- --project Ornithopter --write
+dotnet run tools/sample_models.cs -- --check
 ```
 
-The [sample tool](../tools/sample_models.py) runs the locked compiler in strict scene mode. Each source must have a matching filename in the sample's mesh or scene manifest. It compiles into temporary storage first. Without `--write`, any missing or different GLB fails the check and leaves the project untouched. CI runs the same byte comparison. Commit the source, manifest and changed GLB together. For surface detail beyond vertex colors, give the model a seeded [4K finish](finishes.md).
+The [sample tool](../tools/sample_models.cs) runs the locked compiler in strict scene mode. Each source must have a matching filename in the sample's mesh or scene manifest. It compiles into temporary storage first. Without `--write`, any missing or different GLB fails the check and leaves the project untouched. CI runs the same byte comparison. Commit the source, manifest and changed GLB together. For surface detail beyond vertex colors, give the model a seeded [4K finish](finishes.md).
 
 [Astrolabe](../samples/Astrolabe) uses the separate `Art/prepare.json` recipe above. Mantis validates the generated scene and its named pivots. Keep that sample's generated artifacts out of Git. Use the original workflows for the [Pelagic skeleton](../samples/Pelagic) and [Threshold doorway](../samples/Threshold), which exercise skinning and textured scene import alongside Sculta meshes.
 
@@ -79,4 +79,4 @@ Start `mantis mcp --project DIR`. The game author or agent writes the text sourc
 
 Inputs must be self-contained UTF-8 Sculta-Pipe programs up to 1 MiB. External file loads are rejected. Model files are evaluated in strict scene mode with a 60-second timeout. Each generated GLB is limited to 64 MiB, and the build has a 128 MiB generated-model budget. A verified unchanged preparation needs no compiler. A new source, compiler key or Mantis SDK version can invalidate that cache. Pass the intact prepared assets to machines without a compiler. Keep source-only files outside `Assets/`.
 
-The [CLI and MCP regression](../tests/sculta-smoke.py) checks hierarchy, PBR factors, mesh reduction, incremental edits, invalid imports, target settings and reuse without Sculta. Run it after the Bun install and Release build with `python3 -B tests/sculta-smoke.py`.
+The [CLI and MCP regression](../tests/sculta-smoke.cs) checks hierarchy, PBR factors, mesh reduction, incremental edits, invalid imports, target settings and reuse without Sculta. Run it after the Bun install and Release build with `dotnet run tests/sculta-smoke.cs`.

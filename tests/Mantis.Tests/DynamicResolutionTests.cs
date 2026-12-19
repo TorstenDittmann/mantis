@@ -106,6 +106,21 @@ public sealed class DynamicResolutionTests
     }
 
     [Fact]
+    public void ALongBudgetCountsLongFramesAsFrames()
+    {
+        // A software renderer with a 260 ms budget draws its expensive view in 400 ms. That is a slow frame, not a pause.
+        var controller = new DynamicResolution(new ResolutionSettings(260, .5f, 1));
+        int frames = 0;
+        while (controller.Scale == 1 && frames < 100)
+        {
+            controller.Frame(400);
+            frames++;
+        }
+        Assert.InRange(frames, 1, DynamicResolution.SettleFrames + DynamicResolution.EarlyFrames);
+        Assert.True(controller.Scale < 1);
+    }
+
+    [Fact]
     public void FixedSettingsNeverChangeTheScale()
     {
         foreach (var settings in new[] { ResolutionSettings.Off, new ResolutionSettings(null, .5f, 1), new ResolutionSettings(10, .75f, .75f) })

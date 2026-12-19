@@ -1,29 +1,36 @@
 #!/bin/sh
-# Requires glslang-tools, Python 3 and naga (cargo install naga-cli). The desktop and the browser run the same
-# WGSL: split.py separates combined samplers, glslang emits SPIR-V and naga writes WGSL.
+# Requires glslang-tools, the .NET SDK and naga (cargo install naga-cli). The desktop and the browser run the same
+# WGSL: tools/split_samplers.cs separates combined samplers, glslang emits SPIR-V and naga writes WGSL.
 set -eu
 cd "$(dirname "$0")"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-# Project surface and screen functions compile against these split templates. See ShaderTools.
-python3 split.py lit.frag lit.wgpu.frag
-python3 split.py post.frag post.wgpu.frag
-python3 split.py resolve.frag resolve.wgpu.frag
-for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag post.vert post.frag \
-              mapped.vert mapped.frag cutout.vert cutout.frag custom.vert fog.vert fog.frag \
-              bloom.vert bloom.frag motion.vert motion.frag motionmapped.vert motionmapped.frag \
-              taa.vert taa.frag effects.vert effects.frag ssao.vert ssao.frag accum.vert accum.frag; do
-    source=$shader
+shaders="scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag post.vert post.frag \
+         mapped.vert mapped.frag cutout.vert cutout.frag custom.vert fog.vert fog.frag \
+         bloom.vert bloom.frag motion.vert motion.frag motionmapped.vert motionmapped.frag \
+         taa.vert taa.frag effects.vert effects.frag ssao.vert ssao.frag accum.vert accum.frag"
+variant() { # shader: sets source and define
+    source=$1
     define=
-    case "$shader" in
+    case "$1" in
         shadow.vert) source=lit.vert; define=-DSHADOW ;;
-        mapped.*) source=lit.${shader#*.}; define=-DMAPPED ;;
-        cutout.*) source=lit.${shader#*.}; define="-DMAPPED -DSHADOW" ;;
+        mapped.*) source=lit.${1#*.}; define=-DMAPPED ;;
+        cutout.*) source=lit.${1#*.}; define="-DMAPPED -DSHADOW" ;;
         custom.vert) source=lit.vert; define=-DCUSTOM ;;
         bloom.vert|taa.vert|effects.vert|ssao.vert) source=post.vert ;;
-        motionmapped.*) source=motion.${shader#*.}; define=-DMAPPED ;;
+        motionmapped.*) source=motion.${1#*.}; define=-DMAPPED ;;
     esac
-    python3 split.py "$source" "$work/$shader"
+}
+# Project surface and screen functions compile against the split templates. See ShaderTools.
+# Split every shader in one run, since each start of the tool costs a moment.
+set -- lit.frag lit.wgpu.frag post.frag post.wgpu.frag resolve.frag resolve.wgpu.frag
+for shader in $shaders; do
+    variant "$shader"
+    set -- "$@" "$source" "$work/$shader"
+done
+dotnet run ../../../tools/split_samplers.cs -- "$@"
+for shader in $shaders; do
+    variant "$shader"
     glslangValidator -V -DWGPU $define "$work/$shader" -o "$work/$shader.spv" >/dev/null
     # SDL's and WebGPU's clip spaces already agree, so keep naga from flipping Y.
     naga --keep-coordinate-space "$work/$shader.spv" "$shader.wgsl"

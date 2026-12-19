@@ -11,7 +11,7 @@ Mantis is an open-source C# game engine for developers and coding agents. The sa
 
 ## First run
 
-Use the repository root and a .NET 11 SDK compatible with [global.json](global.json). [mise](https://mise.jdx.dev) installs every pinned tool from [mise.toml](mise.toml): the .NET SDK, Python, Bun and the naga shader translator. `mise run setup` adds the wasm-tools workload and the Python test packages in `.venv`. A .NET SDK installed another way works too. The CPU path needs no display, GPU or browser. The first restore needs NuGet access or a populated package cache.
+Use the repository root and a .NET 11 SDK compatible with [global.json](global.json). [mise](https://mise.jdx.dev) installs every pinned tool from [mise.toml](mise.toml): the .NET SDK, Python, Bun and the naga shader translator. `mise run setup` adds the wasm-tools workload and Pillow in `.venv`, which the CLI uses to convert JPEG and palette PNG textures. A .NET SDK installed another way works too. The CPU path needs no display, GPU or browser. The first restore needs NuGet access or a populated package cache.
 
 ```sh
 mise install
@@ -27,7 +27,7 @@ Outpost should finish at tick 270 with `verified`, `completed` and `succeeded` t
 
 ## Agent-authored 3D models
 
-Prefer [Sculta-Pipe](docs/sculta.md) for new procedural hard-surface props. Keep the text source and recipe under `Art/`. Export a GLB with the agent's modeling tools or opt into the pinned source adapter through `prepare`. Use `check` for part names and `audit` for camera geometry. [Astrolabe](samples/Astrolabe) demonstrates a named hierarchy, pivot animation, a repeatable CPU run and a browser review. Existing GLB, OBJ, VOX and rig workflows remain available. Ordinary engine builds and games with prepared assets need no modeler. For samples shipping paired Sculta sources and GLBs, follow the [sample regeneration guide](docs/sculta.md#edit-a-sample-model). Run `python3 tools/sample_models.py --project Outpost --write` with the edited directory name, then `python3 tools/sample_models.py --check` before committing.
+Prefer [Sculta-Pipe](docs/sculta.md) for new procedural hard-surface props. Keep the text source and recipe under `Art/`. Export a GLB with the agent's modeling tools or opt into the pinned source adapter through `prepare`. Use `check` for part names and `audit` for camera geometry. [Astrolabe](samples/Astrolabe) demonstrates a named hierarchy, pivot animation, a repeatable CPU run and a browser review. Existing GLB, OBJ, VOX and rig workflows remain available. Ordinary engine builds and games with prepared assets need no modeler. For samples shipping paired Sculta sources and GLBs, follow the [sample regeneration guide](docs/sculta.md#edit-a-sample-model). Run `dotnet run tools/sample_models.cs -- --project Outpost --write` with the edited directory name, then `dotnet run tools/sample_models.cs -- --check` before committing.
 
 ## Engineering rules
 

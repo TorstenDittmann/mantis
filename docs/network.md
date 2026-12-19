@@ -2,7 +2,7 @@
 
 [`NetworkAuthority<TState>` and `NetworkPrediction<TState>`](../src/Mantis.Game/NetworkSession.cs) run the same deterministic game rules on a headless authority and a predicting client. They accept [player commands](../src/Mantis.Game/PlayerCommand.cs) and leave transport, authentication and world serialization to the project. Ordinary games, headless replays and static reviews need no server.
 
-For a native client and headless server, the optional [Mantis.Transport library](transport.md) provides a TCP transport with mutual TLS 1.3 and explicit slot grants. It includes a [loopback integration check](../tests/secure-relay-smoke.py). Keep the unauthenticated Relay sample restricted to loopback.
+For a native client and headless server, the optional [Mantis.Transport library](transport.md) provides a TCP transport with mutual TLS 1.3 and explicit slot grants. It includes a [loopback integration check](../tests/secure-relay-smoke.cs). Keep the unauthenticated Relay sample restricted to loopback.
 
 ## Run a shared rule
 
@@ -43,7 +43,7 @@ Use an immutable value type for `TState`. Struct copies still share nested array
 
 ## Offline gameplay
 
-A project only uses networking when it opts into these APIs. [The static export test](../tests/project-web-smoke.py) loads a recorded game, takes Chromium offline, switches to live input and completes the rescue. It also fails on an unexpected WebSocket connection. This covers gameplay after the site has loaded. A first visit still needs access to the static files.
+A project only uses networking when it opts into these APIs. [The static export test](../tests/project-web-smoke.cs) loads a recorded game, takes Chromium offline, switches to live input and completes the rescue. It also fails on an unexpected WebSocket connection. This covers gameplay after the site has loaded. A first visit still needs access to the static files.
 
 ## Limits and transport contract
 
@@ -58,11 +58,11 @@ Run `dotnet test tests/Mantis.Tests -c Release --filter FullyQualifiedName~Netwo
 
 ## Restart a client in a separate process
 
-Run `python3 tests/relay-smoke.py` at the repository root with Python 3 and the .NET 11 SDK. It builds [Relay](../samples/Relay), starts an authority on an ephemeral TCP port bound to `127.0.0.1`, then starts two clients. The clients predict four ticks ahead. The authority exchanges fixed-size commands and versioned snapshots in lockstep so scheduling differences between machines cannot change the test. It advances 180 simulation ticks without waiting for a display or wall clock.
+Run `dotnet run tests/relay-smoke.cs` at the repository root with the .NET 11 SDK. It builds [Relay](../samples/Relay), starts an authority on an ephemeral TCP port bound to `127.0.0.1`, then starts two clients. The clients predict four ticks ahead. The authority exchanges fixed-size commands and versioned snapshots in lockstep so scheduling differences between machines cannot change the test. It advances 180 simulation ticks without waiting for a display or wall clock.
 
 The east client exits at tick 48. The authority clears its connection, applies neutral input for twelve ticks and accepts a replacement process at tick 60. The replacement delivers a delayed packet for tick 61 from the old process. The tick is valid but its connection has expired, so the authority must return `WrongPeer` and still accept the new player's command.
 
-The [smoke test](../tests/relay-smoke.py) checks each accepted command and compares SHA-256 hashes from the authority, both active clients, a separate C# replay and an independent Python implementation of the sled rules. The hash covers the final tick, position, speed and both work totals as little-endian 32-bit integers. Editing the first recorded command must change the replay hash. The test uses a temporary log and shuts down the processes even on failure.
+The [smoke test](../tests/relay-smoke.cs) checks each accepted command and compares SHA-256 hashes from the authority, both active clients, a separate C# replay and an independent implementation of the sled rules in the test. The hash covers the final tick, position, speed and both work totals as little-endian 32-bit integers. Editing the first recorded command must change the replay hash. The test uses a temporary log and shuts down the processes even on failure.
 
 To inspect the exchange manually, build `samples/Relay` in Release and run `dotnet samples/Relay/bin/Release/net11.0/Relay.dll authority accepted.jsonl` with a fresh output path. In two other terminals launch the same assembly with `client PORT 0` and `client PORT 1` using the printed port. Restart the second client with `client PORT 1 PACKET` using the base64 `inFlight` value it printed. Each wait allows 45 seconds. Once complete, run the assembly with `replay accepted.jsonl`. The loopback harness trusts local participants. Keep it off public interfaces.
 

@@ -119,7 +119,7 @@ For sound, use `SoundClip.Sweep`, `SoundClip.Notes` or pass mono samples at 24 k
 If a CDN caches files by path across deployments, stage a web export before upload. The helper writes a fresh directory with a root entry page and a content-specific path for the styles, JavaScript and WebAssembly runtime. Pinned tick and replay links stay at the root. Upload just the staged directory. Configure the host to revalidate `index.html` and serve `.wasm` as `application/wasm`.
 
 ```sh
-python3 tools/stage-web.py artifacts/outpost artifacts/outpost-site
+dotnet run tools/stage-web.cs -- artifacts/outpost artifacts/outpost-site
 ```
 
 ## Current limits

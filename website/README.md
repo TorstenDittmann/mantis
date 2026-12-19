@@ -16,11 +16,11 @@ A clean checkout has all nine feature clips. The hero and scene pages show poste
 
 ## Generate the full site
 
-Use .NET 11, Python 3 and Bash. The native capture also requires FFmpeg with libx264 and a Vulkan or Metal GPU. Reuse existing captures by skipping the first command.
+Use .NET 11 and Bash. The native capture also requires FFmpeg with libx264 and a Vulkan or Metal GPU. Reuse existing captures by skipping the first command.
 
 ```sh
 bash capture.sh
-python3 export.py
+dotnet run export.cs
 bun run build
 python3 -m http.server 4173 --directory build --bind 127.0.0.1
 ```

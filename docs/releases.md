@@ -8,7 +8,7 @@
 
 1. Review the commit to ship. Use a commit that includes the release workflow. Restrict tag creation and changes to trusted maintainers using a GitHub ruleset for `v*`.
 2. Set the [tool version](../src/Mantis.Cli/Mantis.Cli.csproj) and update the [kit guide](beta-start.md), [upgrade instructions](beta-compatibility.md), [feedback example](beta-feedback.md) and [project guide](projects.md) for this version. Check the versioned download name, install command, compatibility claims and migration steps. Update the scope and known issues before moving to a stable release.
-3. Run `python3 -B tools/release_tag.py` from the checkout to print the expected tag. Pass a candidate tag as the argument to validate it. A tag must exactly match the tool version with a leading lowercase v. Numeric fields use no leading zeros.
+3. Run `dotnet run tools/release_tag.cs` from the checkout to print the expected tag. Pass a candidate tag as the argument to validate it. A tag must exactly match the tool version with a leading lowercase v. Numeric fields use no leading zeros.
 
 | Tag form | Example | GitHub result |
 | --- | --- | --- |
@@ -26,14 +26,14 @@ Once the workflow is on the default branch, select **Actions → Release → Run
 - The [visual workflow](../.github/workflows/visuals.yml) runs the same rendering, native and browser checks used for development.
 - Open the Release run and download the `mantis-sdk-<attempt>` artifact. Extract the outer Actions archive. The inner ZIP and its SHA-256 file are the release assets. Check the digest against the job summary. The source identity is part of the package, so a merge commit or another SDK patch can produce different hashes.
 
-For a local check, use Python 3.12 with PyYAML and Bash on Linux. Run `python3 -B tests/release.py` and `python3 -B tests/reproducibility.py`. The release tests run the actual verification and publishing shell steps against a simulated GitHub CLI. Follow the [kit build instructions](maintainers.md#developer-beta) for a complete local rebuild.
+For a local check, use the .NET 11 SDK and Bash on Linux. Run `dotnet run tests/release.cs` and `dotnet run tests/reproducibility.cs`. The release tests run the actual verification and publishing shell steps against a simulated GitHub CLI. Follow the [kit build instructions](maintainers.md#developer-beta) for a complete local rebuild.
 
 ## Publish
 
 Only run these commands for an approved release from a clean checkout of the intended commit. The final command triggers publication. Check the [release criteria](roadmap.md#release-decision) before selecting a stable version.
 
 ```sh
-tag=$(python3 -B tools/release_tag.py) &&
+tag=$(dotnet run tools/release_tag.cs) &&
 git tag -a "$tag" -m "Mantis $tag" HEAD &&
 git push origin "refs/tags/$tag"
 ```
