@@ -112,7 +112,7 @@ The blur follows McGuire's reconstruction filter. A first pass finds the longest
 
 `TargetCount` and `TargetBytes` on the desktop and `textures.targetBytes` in the browser profile include the effect targets. At 1920 × 1080, depth of field and motion blur add about 16.6 MB each.
 
-The [effects test](../tests/effects-smoke.py) with `--timings` measures each effect alone at 640 × 360 against the same frame without effects, as the median of repeated draws:
+The [effects test](../tests/effects-smoke.cs) with `--timings` measures each effect alone at 640 × 360 against the same frame without effects, as the median of repeated draws:
 
 | Host | Frame without effects | Automatic exposure | Grading | Depth of field | Motion blur | All, with TAA and bloom |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -125,10 +125,10 @@ These timings come from the earlier SDL and WebGL hosts, before both moved to We
 
 ```sh
 dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~PostEffectTests'
-python3 -B tests/effects-smoke.py --timings
+dotnet run tests/effects-smoke.cs -- --timings
 ```
 
-The [effects test](../tests/effects-smoke.py) draws a [fixture](../tests/effects-fixture.cs) of emissive quads at known view depths on the desktop and in the browser, at review and 4x cinematic quality, and recomputes every frame in NumPy:
+The [effects test](../tests/effects-smoke.cs) draws a [fixture](../tests/effects-fixture.cs) of emissive quads at known view depths on the desktop and in the browser, at review and 4x cinematic quality, and recomputes every frame on the CPU:
 
 - **Indoor transition.** A bright exterior, then a room 32 times dimmer over four seconds, a +1 compensation, the way back out and a camera cut. The meter, the adaptation and the half-float storage are recomputed per frame.
 - **Grades.** A warm grade with more contrast and saturation, and a faded cool grade with lift, gamma and gain.

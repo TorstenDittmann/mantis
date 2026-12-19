@@ -1,6 +1,6 @@
 # Rain, snow and wet surfaces
 
-[Fog and clouds](atmosphere.md) · [Render plan](render-graph.md) · [Materials](materials.md) · [Replays](replay.md) · [Test](../tests/weather-smoke.py)
+[Fog and clouds](atmosphere.md) · [Render plan](render-graph.md) · [Materials](materials.md) · [Replays](replay.md) · [Test](../tests/weather-smoke.cs)
 
 `Scene.Weather` makes physical surfaces wet, adds puddles and lying snow, and flashes lightning across the scene. With an [atmosphere](atmosphere.md), rain streaks and snowflakes fall in front of the camera. A seeded `WeatherTimeline` turns a schedule of conditions into the state for each tick, so a replay or a seek shows the same storm and plays its thunder on the same tick.
 
@@ -104,10 +104,10 @@ The surface terms add three noise lookups per lit pixel, two more on puddles whi
 
 `WeatherTests` cover wetting, puddles, drying under cover and in the open, snow settling and melting, seeks across checkpoints, gusts, thunder delays, event ranges, shelters, the shared uniform layout and validation. A small storm game plays thunder, rain and wind loops, and a replay and a restored checkpoint produce the same events and loop levels on the same ticks.
 
-The [yard test](../tests/weather-smoke.py) renders a stone yard with a roof on the desktop and in the browser. It checks that open ground darkens when wet while ground under the roof keeps its exact color, that wind moves the dry patch to where the slanted path predicts, that driven rain wets sheltered ground less, puddles, snow, lightning, falling rain and snow in motion, a canopy that keeps everything dry, rain rings, and a seeded storm that repeats exactly at the same tick and dries afterward. Desktop and browser frames are compared pixel by pixel.
+The [yard test](../tests/weather-smoke.cs) renders a stone yard with a roof on the desktop and in the browser. It checks that open ground darkens when wet while ground under the roof keeps its exact color, that wind moves the dry patch to where the slanted path predicts, that driven rain wets sheltered ground less, puddles, snow, lightning, falling rain and snow in motion, a canopy that keeps everything dry, rain rings, and a seeded storm that repeats exactly at the same tick and dries afterward. Desktop and browser frames are compared pixel by pixel.
 
 ```sh
-python3 -B tests/weather-smoke.py --out artifacts/weather
+dotnet run tests/weather-smoke.cs -- --out artifacts/weather
 ```
 
-It needs the .NET SDK with the WebAssembly packs, a Vulkan driver, NumPy, Pillow and Playwright with Chromium.
+It needs the .NET SDK with the WebAssembly packs, and a Vulkan driver; the first run restores Playwright and needs Chromium.

@@ -11,7 +11,7 @@ using Mantis.Native;
 
 namespace Mantis.Probe;
 
-// A window in front of striped wall paint, seen from both sides. glass-smoke.py
+// A window in front of striped wall paint, seen from both sides. glass-smoke.cs
 // derives every checked pixel from the same numbers. Keep them in sync.
 internal static partial class Program
 {

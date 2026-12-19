@@ -126,7 +126,7 @@ The report's `textures` object lists `count`, newly `encoded` files, `diskBytes`
 
 The texture settings, source digest, role, cutoff and encoder version name each file. Unchanged images reuse their files across runs, scenes and targets. Changing a setting encodes again. On four CPU cores the test prepared its 2K, 4K and 8K sets of three maps in about one minute for BC and two minutes for BC plus ASTC.
 
-The [texture test](../tests/textures-smoke.py) measured three 2K, 4K and 8K maps: color, normal and cutout.
+The [texture test](../tests/textures-smoke.cs) measured three 2K, 4K and 8K maps: color, normal and cutout.
 
 | Maps | Formats in the files | Disk MB | Download MB | Resident GPU MB | RGBA8 fallback GPU MB |
 | --- | --- | ---: | ---: | ---: | ---: |

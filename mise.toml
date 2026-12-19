@@ -26,7 +26,7 @@ _.python.venv = { path = ".venv", create = true, uv_create_args = ["--seed"] }
 description = "Install the wasm-tools workload and the Python test packages"
 run = [
   "dotnet workload install wasm-tools",
-  "python -m pip install --quiet Pillow PyYAML numpy playwright",
+  "python -m pip install --quiet Pillow PyYAML playwright",
 ]
 
 [tasks.build]
