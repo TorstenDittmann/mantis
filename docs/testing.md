@@ -36,7 +36,7 @@ The optional [PrivateRelay deployment](../samples/PrivateRelay) requires Linux, 
 
 ```sh
 dotnet pack src/Mantis.Cli -c Release --no-build -o artifacts/packages
-python3 tests/sdk-smoke.py artifacts/packages --desktop --web
+dotnet run tests/sdk-smoke.cs -- artifacts/packages --desktop --web
 ```
 
 The test installs the tool from an isolated local feed, removes the feed, creates and edits a game in a fresh directory, and checks which engine the game restored. The export flags also check entry points and license files. Omit both flags for the headless workflow. To exercise an older package and interrupted build on Linux, follow the [upgrade procedure](upgrades.md) and run `python3 tests/sdk-upgrade.py artifacts/packages` from a Git clone that includes the previous revision.
@@ -44,12 +44,12 @@ The test installs the tool from an isolated local feed, removes the feed, create
 ## Independent games
 
 ```sh
-python3 tests/project-smoke.py
-python3 tests/examples-smoke.py
-python3 tests/commands-smoke.py
-python3 tests/trace-soak.py
+dotnet run tests/project-smoke.cs
+dotnet run tests/examples-smoke.cs
+dotnet run tests/commands-smoke.cs
+dotnet run tests/trace-soak.cs
 dotnet run tests/agent-iteration-smoke.cs
-python3 tests/agent-cancel-smoke.py  # Linux
+dotnet run tests/agent-cancel-smoke.cs  # Linux
 ```
 
 The first test creates an independent project outside the engine tree, embeds a model, changes the rescue radius in C#, compares two traces and checks that a missing asset prevents export. The second replays the showcase games through their own headless executables. It checks the breach, guard stuns, extraction, power-ups, enemy waves and victory conditions. The command test records Outpost through MCP, checks a jump, compares a single file with an archive, and uses an alternate input to cut ice and trigger a rejection. The soak test generates 216,000 commands, verifies two runs and inspects both an active object and a quiet one near the end. It reports elapsed times and archive size. The iteration test keeps a single MCP process open across a C# compile failure and a repaired game, then checks the previous trace. The Linux cancellation test checks for surviving build processes in `/proc` and races two project-bound agents using different seeds. All six tests run without a display.
@@ -63,7 +63,7 @@ Follow the [native smoke test setup](../tests/native-ci.md) for Mesa Lavapipe an
 ```sh
 python3 tests/native-smoke.py
 python3 tests/sequence-smoke.py
-python3 tests/commands-smoke.py --visual
+dotnet run tests/commands-smoke.cs -- --visual
 python3 tests/command-native-smoke.py
 ```
 
@@ -180,6 +180,6 @@ The hardware targets remain provisional. For native 1080p, check p95 at 8.33 ms 
 
 ## Cinematic regression checks
 
-The Crossing has three independent checks. `tests/examples-smoke.py` verifies the jump, landing, debris motion and final arrival in a headless trace. `tests/sequence-smoke.py` records through MCP and compares PNGs immediately before and after the flash. `tests/crossing-smoke.py` checks a pinned frame and autoplay, a canvas that fills the viewport, hidden controls, WebGPU errors and WebAssembly response types. It accepts either a static export directory or its public URL.
+The Crossing has three independent checks. `tests/examples-smoke.cs` verifies the jump, landing, debris motion and final arrival in a headless trace. `tests/sequence-smoke.py` records through MCP and compares PNGs immediately before and after the flash. `tests/crossing-smoke.py` checks a pinned frame and autoplay, a canvas that fills the viewport, hidden controls, WebGPU errors and WebAssembly response types. It accepts either a static export directory or its public URL.
 
 For timing, run `mantis benchmark --project samples/Crossing --headless` separately from `mantis benchmark --project samples/Crossing --frames 120`. The first measures 51 replays after warmup and excludes asset preflight, graphics and serialization. The second submits actual graphics work and waits on the offscreen device. Report the driver, viewport and sampling settings alongside the result.
