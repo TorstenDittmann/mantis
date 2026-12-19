@@ -47,7 +47,7 @@ Transparent batches have no motion of their own. They use the motion of the surf
 
 ## Check the status
 
-`NativeHost.TemporalStatus` and the WebGL profile `temporalStatus` read `off`, `active` or `fallback`. Fallback means the motion or history targets could not be allocated, and the frame was drawn without TAA. `NativeHost.TemporalFrame` counts frames since the last reset and `TemporalJitter` gives the current offset in pixels. `mantis check` reports `temporal["3d"]` with the feedback and camera shot, or null. Native benchmark receipts include `temporalStatus` and `temporalResets`.
+`NativeHost.TemporalStatus` and the browser profile `temporalStatus` read `off`, `active` or `fallback`. Fallback means the motion or history targets could not be allocated, and the frame was drawn without TAA. `NativeHost.TemporalFrame` counts frames since the last reset and `TemporalJitter` gives the current offset in pixels. `mantis check` reports `temporal["3d"]` with the feedback and camera shot, or null. Native benchmark receipts include `temporalStatus` and `temporalResets`.
 
 ## Cost
 
@@ -59,7 +59,7 @@ The motion pass draws the opaque geometry once more with a small shader. The res
 python3 -B tests/temporal-smoke.py
 ```
 
-The [temporal test](../tests/temporal-smoke.py) draws a [fixture](../tests/temporal-fixture.cs) of sub-pixel railings, slanted bars, masked foliage, a moving box, replaced instance arrays and a deforming mesh on SDL and WebGL at review and cinematic quality. It checks:
+The [temporal test](../tests/temporal-smoke.py) draws a [fixture](../tests/temporal-fixture.cs) of sub-pixel railings, slanted bars, masked foliage, a moving box, replaced instance arrays and a deforming mesh on the desktop and in the browser at review and cinematic quality. It checks:
 
 - Motion vectors against a CPU projection at camera, rigid, replaced-array, cutout and deformed-vertex probes.
 - Railing and foliage error against a 4 × 4 supersampled reference after 24 still frames, and frame-to-frame flicker against plain jitter.

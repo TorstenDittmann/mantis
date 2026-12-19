@@ -64,7 +64,7 @@ An HDR world adds linear light before exposure and grading. An 8-bit world holds
 
 Each sample takes one shadow map tap. Clouds add three noise lookups, a volume adds two and a local light adds one record read. The march runs at full resolution.
 
-Median frame times at 1280 × 720 for the [doorway](../tests/atmosphere-fixture.cs) on llvmpipe 20.1 (SDL software Vulkan, review quality, cascades):
+Median frame times at 1280 × 720 for the [doorway](../tests/atmosphere-fixture.cs) on llvmpipe 20.1 (software Vulkan, review quality, cascades), measured on the earlier SDL host:
 
 | Steps | Frame | Atmosphere |
 | ---: | ---: | ---: |
@@ -73,11 +73,11 @@ Median frame times at 1280 × 720 for the [doorway](../tests/atmosphere-fixture.
 | 24 | 149 ms | +106 ms |
 | 48 | 292 ms | +249 ms |
 
-Clouds at 48 steps measured 296 ms. A smoke volume with a lantern doubled the 48-step frame to 589 ms. These are software renderer times. They show the relative cost of each tier, not hardware performance. The browser profile reports the pass as `passes.atmosphere`, and SDL reports it as `AtmosphereMs`. Read `atmosphereSteps` in a browser profile or `NativeHost.AtmosphereSteps` for the step count in use.
+Clouds at 48 steps measured 296 ms. A smoke volume with a lantern doubled the 48-step frame to 589 ms. These are software renderer times. They show the relative cost of each tier, not hardware performance. The browser profile reports the pass as `passes.atmosphere`, and the desktop host reports it as `AtmosphereMs`. Read `atmosphereSteps` in a browser profile or `NativeHost.AtmosphereSteps` for the step count in use.
 
 ## Verify
 
-`AtmosphereTests` cover the plan, validation and the uniform layout. The [doorway test](../tests/atmosphere-smoke.py) renders a wall with a sunlit doorway on SDL and WebGL. It integrates the same fog for every pixel in Python, with 600 samples and analytic occlusion by the wall, and composes it over the host's own fog-free frame. It compares 4 × 4 blocks at 12, 24 and 48 steps, without sunlight and with the single map. It then checks the shafts, cloud shadows and their motion, exact repeats, smoke, a lantern, HDR and SDL against WebGL, and prints the median frame time for each tier.
+`AtmosphereTests` cover the plan, validation and the uniform layout. The [doorway test](../tests/atmosphere-smoke.py) renders a wall with a sunlit doorway on the desktop and in the browser. It integrates the same fog for every pixel in Python, with 600 samples and analytic occlusion by the wall, and composes it over the host's own fog-free frame. It compares 4 × 4 blocks at 12, 24 and 48 steps, without sunlight and with the single map. It then checks the shafts, cloud shadows and their motion, exact repeats, smoke, a lantern, HDR and desktop against browser, and prints the median frame time for each tier.
 
 ```sh
 python3 -B tests/atmosphere-smoke.py --out artifacts/atmosphere

@@ -42,7 +42,7 @@ The native benchmark reports the first frame separately, draws five more warmup 
 | `passes.shadow`, `passes.color`, `passes.transparent`, `passes.postProcess`, `passes.overlay` | `cpuMs` within submission averaged across the pass’s own `frames`. An absent pass is null. |
 | `waitMs` | Time blocked waiting for the offscreen queue to become idle |
 
-The total frame includes the wait. Do not add pass times or upload time to submission time. SDL GPU exposes no portable pass timestamp queries. Each `gpuMs` is null, with `gpuStatus` and `gpuReason` explaining why. Queue waits include synchronization and cannot establish GPU execution time.
+The total frame includes the wait. Do not add pass times or upload time to submission time. The hosts do not read GPU pass timestamps yet. Each `gpuMs` is null, with `gpuStatus` and `gpuReason` explaining why. Queue waits include synchronization and cannot establish GPU execution time.
 
 ## Inspect one frame
 

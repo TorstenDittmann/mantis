@@ -1,6 +1,6 @@
 # Remapping controls
 
-A [command game](commands.md) receives the same logical input on SDL and in a browser. The player can move a keyboard, mouse or controller assignment without changing game rules or recordings. Simple six-action games and control-free films keep their existing input modes.
+A [command game](commands.md) receives the same logical input on the desktop and in a browser. The player can move a keyboard, mouse or controller assignment without changing game rules or recordings. Simple six-action games and control-free films keep their existing input modes.
 
 ## Change controls in a browser
 
@@ -38,7 +38,7 @@ public override CommandBindings Bindings { get; } = CommandBindings.Default
     .Remap("PadSouth", "PadWest", swap: true);
 ```
 
-`BindingId` defaults to `Title`. Give each project a distinct, stable ID to retain preferences across title changes. Both hosts use the key returned by `CommandBindings.StorageKey(BindingId)`. SDL saves the map as a JSON file in `Mantis/Bindings` under the user's local application data directory. Browser and desktop storage are independent. The saved layout takes precedence until reset. Hosts fall back to project defaults for unreadable or invalid maps. Bindings are independent of [save profiles](saves.md).
+`BindingId` defaults to `Title`. Give each project a distinct, stable ID to retain preferences across title changes. Both hosts use the key returned by `CommandBindings.StorageKey(BindingId)`. The desktop host saves the map as a JSON file in `Mantis/Bindings` under the user's local application data directory. Browser and desktop storage are independent. The saved layout takes precedence until reset. Hosts fall back to project defaults for unreadable or invalid maps. Bindings are independent of [save profiles](saves.md).
 
 ## Physical codes
 
@@ -65,4 +65,4 @@ The [supported list](../src/Mantis.Game/CommandBindings.cs) also includes unused
 
 A trace records `PlayerCommand` fields such as `moveY` and `pressed: ["jump"]`. Player preferences affect only live input, including takeover. A second physical source holding the same logical action keeps it held when the first source releases. Catch-up ticks receive each edge once.
 
-The [SDL regression](../tests/command-native-smoke.py) launches new processes with a virtual gamepad. The [browser regression](../tests/command-web-smoke.py) reloads an exported Outpost game in Chromium. Both verify the original trace after changing the physical controls. See [rendering prerequisites](../tests/native-ci.md).
+The [desktop regression](../tests/command-native-smoke.py) launches new processes with a virtual gamepad. The [browser regression](../tests/command-web-smoke.py) reloads an exported Outpost game in Chromium. Both verify the original trace after changing the physical controls. See [rendering prerequisites](../tests/native-ci.md).

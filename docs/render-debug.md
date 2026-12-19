@@ -1,10 +1,10 @@
 # Debug captures
 
-A debug capture draws one channel of the lit world instead of the shaded frame: albedo, normals, roughness, depth, object IDs, direct light, indirect light, reflections, shadows, motion or overdraw. SDL and WebGL write the same encodings, so a pixel means the same thing on both hosts. Use an object ID capture to trace a wrong pixel to the draw and input file behind it.
+A debug capture draws one channel of the lit world instead of the shaded frame: albedo, normals, roughness, depth, object IDs, direct light, indirect light, reflections, shadows, motion or overdraw. The desktop and browser hosts write the same encodings, so a pixel means the same thing on both hosts. Use an object ID capture to trace a wrong pixel to the draw and input file behind it.
 
 ## Capture a pass
 
-Run from the checkout with the installed tool or use `dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll` in its place. Captures need SDL GPU with a Vulkan or Metal device. [Software Vulkan](../src/Mantis.Native/README.md#runtime) works.
+Run from the checkout with the installed tool or use `dotnet src/Mantis.Cli/bin/Release/net10.0/mantis.dll` in its place. Captures need a WebGPU device on Vulkan or Metal. [Software Vulkan](../src/Mantis.Native/README.md#runtime) works.
 
 ```sh
 mantis run --project samples/Threshold --verify --save threshold.json
@@ -53,7 +53,7 @@ The CPU [pick](picking.md) of the same pixel reports the same draw. Prefer `pick
 
 ## Use it from a host
 
-`NativeHost.Debug` and the web renderer's `Debug` take a `DebugView`. Changing it on SDL rebuilds the lit pipelines once. `NativeHost.KeepPixels` keeps each captured frame in `Pixels`, and `NativeHost.Read(scene)` draws a frame and returns its RGBA bytes. `RenderDebug.EncodeMotion` turns the motion vectors of [temporal anti-aliasing](temporal-antialiasing.md) into the motion encoding.
+`NativeHost.Debug` and the web renderer's `Debug` take a `DebugView`. Changing it on the desktop rebuilds the lit pipelines once. `NativeHost.KeepPixels` keeps each captured frame in `Pixels`, and `NativeHost.Read(scene)` draws a frame and returns its RGBA bytes. `RenderDebug.EncodeMotion` turns the motion vectors of [temporal anti-aliasing](temporal-antialiasing.md) into the motion encoding.
 
 ## Test
 
@@ -62,4 +62,4 @@ python3 -B tests/debug-smoke.py
 python3 -B tests/debug-smoke.py --out artifacts/debug
 ```
 
-The test draws every pass of a fixture on SDL software Vulkan and Chromium WebGL and compares interior pixels with values computed from the same numbers. It then makes a project with a sound panel and one whose OBJ normals are reversed, finds the reversed panel in a normals capture and traces one of its pixels to `Assets/models/faulty.obj` and draw 1. It needs Lavapipe, Pillow, Playwright and Chromium.
+The test draws every pass of a fixture on desktop software Vulkan and Chromium WebGPU and compares interior pixels with values computed from the same numbers. It then makes a project with a sound panel and one whose OBJ normals are reversed, finds the reversed panel in a normals capture and traces one of its pixels to `Assets/models/faulty.obj` and draw 1. It needs Lavapipe, Pillow, Playwright and Chromium.

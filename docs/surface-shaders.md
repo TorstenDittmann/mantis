@@ -68,7 +68,7 @@ mantis check
 mantis run --verify --expect-complete
 ```
 
-`prepare` compiles the function to SPIR-V with glslang, translates it to one WGSL module with naga and validates the WebGL 2 form. It writes `Assets/Prepared/<hash>.surface` and reports `surfacesCompiled` and `shaderTools`. The hash covers the source, parameter defaults, the asset ID and the engine template. An unchanged recipe reuses the prepared file without starting either compiler, so other machines and CI only need the committed `Assets/`. Games and exports never contain a compiler.
+`prepare` compiles the function to SPIR-V with glslang, translates it to one WGSL module with naga and still validates a WebGL 2 form of the source. It writes `Assets/Prepared/<hash>.surface` and reports `surfacesCompiled` and `shaderTools`. The hash covers the source, parameter defaults, the asset ID and the engine template. An unchanged recipe reuses the prepared file without starting either compiler, so other machines and CI only need the committed `Assets/`. Games and exports never contain a compiler.
 
 A compile error fails preparation and leaves the previous assets in place. Diagnostics name the source file and line, for example `Art/copper.glsl:7: 'noise3' : no matching overloaded function found`. Lines reported as `engine template` usually mean a parameter name or macro collides with template code.
 
@@ -87,7 +87,7 @@ scene.Add(new Mesh(vessel.Vertices, vessel.Indices) { Shading = polished }, left
 scene.Add(new Mesh(vessel.Vertices, vessel.Indices) { Shading = weathered }, right, Vector4.One);
 ```
 
-Both meshes wrap the same arrays, so SDL and WebGL upload the geometry once. `Mesh.Material` reports the instance's factors for code that inspects materials. A `PbrMaterial` with a packed `Region` gives the function the [atlas maps](materials.md#add-maps) as starting values.
+Both meshes wrap the same arrays, so each host uploads the geometry once. `Mesh.Material` reports the instance's factors for code that inspects materials. A `PbrMaterial` with a packed `Region` gives the function the [atlas maps](materials.md#add-maps) as starting values.
 
 ## Read surface maps
 
@@ -142,4 +142,4 @@ Use `DynamicInstances` to animate those values without creating new arrays.
 
 `mantis check` lists every distinct instance in `shaderMaterials["3d"]` with its surface, parameter values and an index into `pbr["3d"]`. The asset entry for each surface lists its `Parameters`. Through MCP, call `prepare`, then `check`, and compare the same tick with `run` before and after an edit.
 
-The [pixel regression](../tests/surface-smoke.py) prepares a test function, checks diagnostics and tool-free reuse, then renders four instances of five material instances under two light directions, one of them with base and emissive maps, on WebGPU over software Vulkan and on WebGL. It compares every pixel with a double-precision reference and fails above 2/255. Run it from the repository root after a Release build with `python3 -B tests/surface-smoke.py --out artifacts/surface-review`. [The Verdigris browser test](../tests/verdigris-smoke.py) checks the replay, the two instances and patina coverage at ticks 0 and 360. [Unit tests](../tests/Mantis.Tests/SurfaceShaderTests.cs) cover the instance API, the prepared file and the source checks.
+The [pixel regression](../tests/surface-smoke.py) prepares a test function, checks diagnostics and tool-free reuse, then renders four instances of five material instances under two light directions, one of them with base and emissive maps, on WebGPU over software Vulkan and in Chromium's WebGPU. It compares every pixel with a double-precision reference and fails above 2/255. Run it from the repository root after a Release build with `python3 -B tests/surface-smoke.py --out artifacts/surface-review`. [The Verdigris browser test](../tests/verdigris-smoke.py) checks the replay, the two instances and patina coverage at ticks 0 and 360. [Unit tests](../tests/Mantis.Tests/SurfaceShaderTests.cs) cover the instance API, the prepared file and the source checks.

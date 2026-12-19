@@ -52,7 +52,7 @@ Bloom requires `HdrExposure`, since an RGBA8 world never exceeds one. The thresh
 
 The glow runs inside the post-process stage, on the main camera only. It first thresholds the resolved world into a half-resolution RGBA16F target. Then it halves that target up to seven times, while each level stays at least two pixels tall, with a 13-tap filter. On the way back up, each level blends a 3 × 3 tent of the smaller level with its own image, weighted by `Scatter`. The half-resolution result is added to the exposed world before the tone curve, so glow saturates like any other light. With a `Lens` pixel size above one, each block repeats the glow at its center along with the world.
 
-The chain uses `2 × levels − 1` targets, counted in `TargetCount` and `TargetBytes`. At 1920 × 1080 that is 13 targets and about 11 MB. Both hosts report the level count as `BloomLevels` on SDL and `bloomLevels` in the WebGL profile. If HDR falls back to RGBA8, bloom turns off and reports zero levels. Camera views do not bloom yet.
+The chain uses `2 × levels − 1` targets, counted in `TargetCount` and `TargetBytes`. At 1920 × 1080 that is 13 targets and about 11 MB. Both hosts report the level count as `BloomLevels` on the desktop and `bloomLevels` in the browser profile. If HDR falls back to RGBA8, bloom turns off and reports zero levels. Camera views do not bloom yet.
 
 ## Other post effects
 
@@ -72,7 +72,7 @@ The chain uses `2 × levels − 1` targets, counted in `TargetCount` and `Target
 | `active` | `rgba16f` | Exposure, tone mapping and a linear grade run before sRGB encoding. |
 | `fallback` | `rgba8` | Read `hdrReason`. Exposure has no effect. Highlights may clip. Any tint runs in display space. |
 
-SDL checks for a sampleable half-float render target. WebGL 2 needs `EXT_color_buffer_float` or `EXT_color_buffer_half_float` and a complete framebuffer. Both hosts can reduce multisampling independently of HDR. Changing exposure reuses the current targets. Resizing or switching HDR off and on retries a failed allocation. Check the actual sample count and [attachment bytes](render-profiling.md) when comparing devices.
+Both hosts check that the device can render to a sampled RGBA16F texture and report `hdrReason` when it cannot. Both hosts can reduce multisampling independently of HDR. Changing exposure reuses the current targets. Resizing or switching HDR off and on retries a failed allocation. Check the actual sample count and [attachment bytes](render-profiling.md) when comparing devices.
 
 ## Verify the result
 
@@ -84,6 +84,6 @@ python3 -B tests/hdr-smoke.py --out artifacts/hdr-grid
 python3 -B tests/bloom-smoke.py --out artifacts/bloom-grid
 ```
 
-The [numeric reference](../tests/hdr-smoke.py) checks every pixel of a 320 × 192 interior with a gray ramp, bright panes, translucent glass and a HUD. The allowed maximum error is two levels out of 255 per channel. The HUD must remain byte-identical across exposure changes. The Linux software tests cover single and multisample rendering, toggling HDR, and a WebGL context with both float color extensions hidden. These checks verify the rendering math independently of physical device qualification.
+The [numeric reference](../tests/hdr-smoke.py) checks every pixel of a 320 × 192 interior with a gray ramp, bright panes, translucent glass and a HUD. The allowed maximum error is two levels out of 255 per channel. The HUD must remain byte-identical across exposure changes. The Linux software tests cover single and multisample rendering, and toggling HDR. These checks verify the rendering math independently of physical device qualification.
 
 The [bloom test](../tests/bloom-smoke.py) runs the same filter chain in double precision with NumPy and compares every pixel of seven frames on both hosts, at review and 4x cinematic quality. It covers the defaults, zero intensity, lower exposure, a hard and wide setting, a pixelated lens, and turning bloom off and on. The glow must reach past a lamp strip and an LED but not lift a panel below the soft knee.

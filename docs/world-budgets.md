@@ -1,6 +1,6 @@
 # Traversal and voxel edit budgets
 
-[Floodwall](../benchmarks/Mantis.WorldBench/Floodwall.cs) exercises the real voxel stream, sparse edits, mesh cache, camera and shadow culling, and SDL GPU uploads. It uses a generated landscape and a software Vulkan device. The limits catch regressions in this workload. They do not qualify hardware frame rates, disk streaming or network latency.
+[Floodwall](../benchmarks/Mantis.WorldBench/Floodwall.cs) exercises the real voxel stream, sparse edits, mesh cache, camera and shadow culling, and WebGPU uploads. It uses a generated landscape and a software Vulkan device. The limits catch regressions in this workload. They do not qualify hardware frame rates, disk streaming or network latency.
 
 ## Reproduce
 

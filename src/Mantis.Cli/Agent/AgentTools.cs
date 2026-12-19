@@ -65,7 +65,7 @@ internal sealed class AgentTools
                 Choices: [.. Mantis.Rendering.RenderDebug.Passes]));
             _tools["capture"].Fields.Add("x", new("integer", "With y, report the pixel's value and the draw and source file under it."));
             _tools["capture"].Fields.Add("y", new("integer", "Pixel row from the top. Use with x."));
-            _tools["profile"] = new("Profile simulation and SDL rendering offscreen. measurements.lastFrame gives tick, camera, per-pass timings and counts, textures and uploads. Requires a Vulkan or Metal device.", new()
+            _tools["profile"] = new("Profile simulation and desktop rendering offscreen. measurements.lastFrame gives tick, camera, per-pass timings and counts, textures and uploads. Requires a Vulkan or Metal device.", new()
             {
                 ["runId"] = RunId with { Required = false },
                 ["tick"] = Tick,

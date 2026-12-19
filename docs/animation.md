@@ -1,6 +1,6 @@
 # Skeletal animation
 
-[Pelagic](../samples/Pelagic) animates a manta with two four-second clips. Use its [GLB](../samples/Pelagic/Assets/manta.glb) to try the workflow. All pose work runs on the CPU and can be tested without a display. The SDL and WebGL renderers receive the same deformed mesh.
+[Pelagic](../samples/Pelagic) animates a manta with two four-second clips. Use its [GLB](../samples/Pelagic/Assets/manta.glb) to try the workflow. All pose work runs on the CPU and can be tested without a display. The desktop and browser renderers receive the same deformed mesh.
 
 ## Import a character
 

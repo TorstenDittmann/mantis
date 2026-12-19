@@ -20,7 +20,7 @@ mantis export web --project samples/Threshold --out artifacts/threshold
 python3 -B tests/threshold-smoke.py artifacts/threshold
 ```
 
-The first four commands work on a CPU without SDL or a window. The last check needs the [browser test dependencies](../../docs/testing.md). The door opens fully at tick 219, closes at 888 and the camera returns at 960.
+The first four commands work on a CPU without a GPU or a window. The last check needs the [browser test dependencies](../../docs/testing.md). The door opens fully at tick 219, closes at 888 and the camera returns at 960.
 
 ## Inspect the scene
 
@@ -53,7 +53,7 @@ dotnet run -c Release --project benchmarks/Mantis.ThresholdBench -- --check
 
 The [benchmark](../../benchmarks/Mantis.ThresholdBench/Program.cs) warms two loops, then measures 960 steps, draws and render graph validations on the CPU. The check requires zero managed bytes allocated on that thread during the measured loop. Asset loading, debug snapshots, serialization, GPU upload and presentation fall outside this interval. Timing values are informational on shared runners.
 
-For a visual comparison run the following in each checkout with the same SDL driver and quality settings. Select a fresh directory each time. Compare corresponding PNGs by hash. The sidecar also records the build and destination so it differs across runs.
+For a visual comparison run the following in each checkout with the same GPU driver and quality settings. Select a fresh directory each time. Compare corresponding PNGs by hash. The sidecar also records the build and destination so it differs across runs.
 
 ```sh
 mantis sequence --project samples/Threshold --tick 0 --until 960 --stride 80 --width 1280 --height 720 --out artifacts/threshold-frames
