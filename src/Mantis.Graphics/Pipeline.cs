@@ -3,9 +3,9 @@ using Mantis.Rendering;
 using Vertex = Mantis.Rendering.Vertex;
 using static Mantis.Gpu.Api;
 
-namespace Mantis.Sdl;
+namespace Mantis.Graphics;
 
-public sealed partial class SdlHost
+public partial class GpuHost
 {
     /// <summary>Requested rendering preset. Auto retains the driver's existing defaults.</summary>
     public string Quality { get; }
@@ -159,8 +159,8 @@ public sealed partial class SdlHost
 
     private nint Shader(string name, GPUShaderStage stage, uint samplers = 0)
     {
-        string resource = $"Mantis.Sdl.Shaders.{name}.wgsl";
-        using var stream = typeof(SdlHost).Assembly.GetManifestResourceStream(resource)
+        string resource = $"Mantis.Graphics.Shaders.{name}.wgsl";
+        using var stream = typeof(GpuHost).Assembly.GetManifestResourceStream(resource)
             ?? throw new InvalidOperationException($"Missing shader {resource}");
         byte[] code = new byte[stream.Length];
         stream.ReadExactly(code);

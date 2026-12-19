@@ -2,9 +2,9 @@ using System.Runtime.InteropServices;
 using Mantis.Rendering;
 using static Mantis.Gpu.Api;
 
-namespace Mantis.Sdl;
+namespace Mantis.Graphics;
 
-public sealed partial class SdlHost
+public partial class GpuHost
 {
     // One opaque and one blended program per prepared surface, and per vertex layout: meshes with
     // SurfaceMaps use the mapped vertex stage and fragment variant. Shadows use the shared depth

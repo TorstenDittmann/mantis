@@ -3,9 +3,9 @@ using System.Runtime.InteropServices;
 using Mantis.Rendering;
 using static Mantis.Gpu.Api;
 
-namespace Mantis.Sdl;
+namespace Mantis.Graphics;
 
-public sealed partial class SdlHost
+public partial class GpuHost
 {
     private readonly CascadeBuffer _cascades = new();
     private readonly StageStats[] _cascadeStats = new StageStats[SunShadows.MaxCascades];

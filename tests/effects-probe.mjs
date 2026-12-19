@@ -1,44 +1,52 @@
 import { dotnet } from './_framework/dotnet.js';
-import { createRenderer } from './webgl.js';
+import { createRenderer } from './webgpu.js';
+import { readTexture } from './gpu.js';
 
-// Draw every shot, repeating timed shots, and return the canvas, the effects that ran and, where
-// asked, the motion vectors counted from the top left like the SDL readback.
+// IEEE half floats, as the motion target stores them.
+function half(bits) {
+    const exponent = (bits >> 10) & 31, fraction = bits & 1023, sign = bits & 32768 ? -1 : 1;
+    if (exponent === 0) return sign * 2 ** -14 * (fraction / 1024);
+    if (exponent === 31) return fraction ? NaN : sign * Infinity;
+    return sign * 2 ** (exponent - 15) * (1 + fraction / 1024);
+}
+
+// Draw every shot, repeating timed shots, and return the frame, the effects that ran and, where
+// asked, the motion vectors of the C# host's motion target, top row first like the desktop readback.
 export async function run({ study, quality }) {
     const runtime = await dotnet.create();
     const { Mantis } = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName);
     const canvas = document.querySelector('canvas');
     canvas.width = study.Shots[0].Width;
     canvas.height = study.Shots[0].Height;
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias: quality === 'cinematic', preserveDrawingBuffer: true });
-    const stats = createRenderer(canvas, runtime, { quality, profile: true });
+    const stats = await createRenderer(canvas, runtime, { quality, profile: true, capture: true });
     Mantis.Web.WebRenderer.EnableProfiling();
     Mantis.Probe.Program.Setup(JSON.stringify(study));
     const game = stats.instrument({ Draw: index => Mantis.Probe.Program.Draw(index) });
-    const pixel = new Uint8Array(4);
-    return study.Shots.map((shot, index) => {
+    return stats.each(study.Shots, async (shot, index) => {
         const times = [];
         for (let r = 1; r < shot.Repeat; r++) {
             const start = performance.now();
             game.Draw(index);
-            gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+            // Wait for the frame to finish, as the desktop host does.
+            await stats.pixels();
             times.push(performance.now() - start);
         }
         game.Draw(index);
-        if (gl.getError() !== gl.NO_ERROR || gl.isContextLost()) throw Error('WebGL draw failed at shot ' + index);
         const p = window.mantisProfile;
         times.sort((a, b) => a - b);
         const report = { Name: shot.Name, Effects: p.effects, Count: p.targetCount, Bytes: p.textures.targetBytes,
             Ms: times.length ? times[Math.floor(times.length / 2)] : 0, Temporal: p.temporalStatus };
         if (shot.Motion) {
-            const motion = stats.readMotion(), w = shot.Width, h = shot.Height;
-            const flipped = new Float32Array(w * h * 4);
-            for (let y = 0; y < h; y++) flipped.set(motion.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
-            const bytes = new Uint8Array(flipped.buffer);
+            const texture = Mantis.Probe.Program.MotionTexture();
+            if (!texture) throw new Error('No motion target for ' + shot.Name);
+            const raw = await readTexture(texture, shot.Width, shot.Height, 8);
+            const halves = new Uint16Array(raw.buffer, raw.byteOffset, raw.length / 2);
+            const bytes = new Uint8Array(Float32Array.from(halves, half).buffer);
             let text = '';
             for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
             report.motion = btoa(text);
         }
-        report.png = canvas.toDataURL('image/png').split(',')[1];
+        report.png = await stats.png();
         return report;
     });
 }

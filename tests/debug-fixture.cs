@@ -97,6 +97,11 @@ internal static partial class Program
         if (view == 0) (scene.HdrExposure, scene.Bloom) = (null, null);
         Renderer.Render(scene);
     }
+
+    /// <summary>The last frame's motion vectors, which the page encodes as the desktop's motion capture does.</summary>
+    [JSExport]
+    public static nint MotionTexture() => Renderer.Host.MotionTarget is var target and not 0
+        ? Mantis.Gpu.Api.GetGPUTextureNative(target) : 0;
 #else
     // Arguments are pass names, optionally with +env for the environment-lit scene.
     public static void Main(string[] args)

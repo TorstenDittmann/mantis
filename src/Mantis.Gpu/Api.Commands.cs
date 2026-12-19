@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 using N = Mantis.Gpu.Native;
-using W = Mantis.Gpu.Native.Wgpu;
+using W = Mantis.Gpu.Native.Gpu;
 
 namespace Mantis.Gpu;
 

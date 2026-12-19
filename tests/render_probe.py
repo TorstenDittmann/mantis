@@ -18,7 +18,8 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-SOFTWARE_WEBGL = ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
+# Chromium's WebGPU falls back to SwiftShader on machines without a GPU.
+SOFTWARE_WEBGL = ['--enable-unsafe-webgpu', '--enable-unsafe-swiftshader', '--use-webgpu-adapter=swiftshader']
 
 
 def build(folder, name, web, game=False, sources=()):
@@ -28,7 +29,7 @@ def build(folder, name, web, game=False, sources=()):
     for source in sources:
         shutil.copy(ROOT / source, folder / Path(source).name)
     sdk = 'Microsoft.NET.Sdk.WebAssembly' if web else 'Microsoft.NET.Sdk'
-    refs = '''<ProjectReference Include="$(MantisRoot)/src/Mantis.Rendering/Mantis.Rendering.csproj" />
+    refs = '''<ProjectReference Include="$(MantisRoot)/src/Mantis.Graphics/Mantis.Graphics.csproj" />
     <Compile Include="$(MantisRoot)/src/Mantis.Web/WebRenderer.cs" Link="WebRenderer.cs" />''' if web else (
         '<ProjectReference Include="$(MantisRoot)/src/Mantis.Sdl/Mantis.Sdl.csproj" />')
     if game:
@@ -58,8 +59,9 @@ def build(folder, name, web, game=False, sources=()):
 
 def webgl(folder, name, requests, args=SOFTWARE_WEBGL):
     site = folder / 'dist/wwwroot'
-    for script in ('webgl.js', 'lighting.js'):
-        shutil.copy(WEB / 'wwwroot' / script, site)
+    shutil.copy(WEB / 'wwwroot/webgpu.js', site)
+    for script in ('gpu.js', 'layout.js'):
+        shutil.copy(ROOT / 'src/Mantis.Gpu/Browser' / script, site)
     shutil.copy(Path(__file__).with_name(f'{name}-probe.mjs'), site / 'probe.mjs')
     (site / 'index.html').write_text('<!doctype html><canvas></canvas>')
     handler = functools.partial(QuietHandler, directory=site)

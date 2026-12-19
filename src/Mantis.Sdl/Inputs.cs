@@ -20,22 +20,22 @@ public sealed partial class SdlHost
     /// <summary>While editing, emit committed text and editing keys instead of gameplay controls.</summary>
     public IEnumerable<SdlInput> PollInputs(bool playerInput, bool editing)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(Disposed, this);
         if (playerInput && !_playerInput)
         {
-            if (_window == 0) throw new InvalidOperationException("Player input requires a window.");
+            if (_sdlWindow == 0) throw new InvalidOperationException("Player input requires a window.");
             _playerInput = true;
-            CheckSdl(SetWindowRelativeMouseMode(_window, !editing));
+            CheckSdl(SetWindowRelativeMouseMode(_sdlWindow, !editing));
             _gamepads = InitSubSystem(InitFlags.Gamepad);
             if (_gamepads) ConnectPad();
         }
-        else if (!playerInput && _playerInput) ReleaseInput();
+        else if (!playerInput && _playerInput) ReleasePlatform();
 
         if (_playerInput && editing != _editing)
         {
-            CheckSdl(editing ? StartTextInput(_window) : StopTextInput(_window));
+            CheckSdl(editing ? StartTextInput(_sdlWindow) : StopTextInput(_sdlWindow));
             _editing = editing;
-            if (_focused) CheckSdl(SetWindowRelativeMouseMode(_window, !editing));
+            if (_focused) CheckSdl(SetWindowRelativeMouseMode(_sdlWindow, !editing));
         }
 
         bool resize = false;
@@ -47,7 +47,7 @@ public sealed partial class SdlHost
                 yield return new("quit");
                 continue;
             }
-            if (_window != 0 && type is EventType.WindowPixelSizeChanged or
+            if (_sdlWindow != 0 && type is EventType.WindowPixelSizeChanged or
                 EventType.WindowDisplayScaleChanged or EventType.WindowResized)
             {
                 resize = true;
@@ -64,11 +64,11 @@ public sealed partial class SdlHost
             {
                 case EventType.WindowFocusLost:
                     _focused = false;
-                    SetWindowRelativeMouseMode(_window, false);
+                    SetWindowRelativeMouseMode(_sdlWindow, false);
                     yield return new("blur");
                     break;
                 case EventType.WindowFocusGained:
-                    if (!_focused && !_editing) CheckSdl(SetWindowRelativeMouseMode(_window, true));
+                    if (!_focused && !_editing) CheckSdl(SetWindowRelativeMouseMode(_sdlWindow, true));
                     _focused = true;
                     break;
                 case EventType.GamepadAdded when _gamepads && _pad == 0:
@@ -132,12 +132,12 @@ public sealed partial class SdlHost
         }
     }
 
-    private void ReleaseInput()
+    protected override void ReleasePlatform()
     {
         if (!_playerInput) return;
-        if (_editing) StopTextInput(_window);
+        if (_editing) StopTextInput(_sdlWindow);
         _editing = false;
-        SetWindowRelativeMouseMode(_window, false);
+        SetWindowRelativeMouseMode(_sdlWindow, false);
         if (_pad != 0) CloseGamepad(_pad);
         if (_gamepads) QuitSubSystem(InitFlags.Gamepad);
         _pad = 0;

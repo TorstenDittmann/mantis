@@ -2,9 +2,9 @@ using System.Numerics;
 using Mantis.Rendering;
 using static Mantis.Gpu.Api;
 
-namespace Mantis.Sdl;
+namespace Mantis.Graphics;
 
-public sealed partial class SdlHost
+public partial class GpuHost
 {
     // Writes store linear values as sRGB bytes. Materials then decode them like any color image.
     private const GPUTextureFormat SrgbColor = GPUTextureFormat.R8G8B8A8UnormSRGB;

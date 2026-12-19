@@ -25,8 +25,11 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../Game.csproj" />
+    <ProjectReference Include="$(MantisRoot)/src/Mantis.Graphics/Mantis.Graphics.csproj" />
     <Compile Include="$(MantisRoot)/src/Mantis.Web/WebRenderer.cs" Link="WebRenderer.cs" />
     <BrowserAsset Include="$(MantisRoot)/src/Mantis.Web/wwwroot/*" />
+    <!-- The browser half of Mantis.Gpu, which webgpu.js installs before .NET draws. -->
+    <BrowserAsset Include="$(MantisRoot)/src/Mantis.Gpu/Browser/*.js" />
   </ItemGroup>
   <Target Name="PublishBrowserAssets" AfterTargets="Publish">
     <Copy SourceFiles="@(BrowserAsset)" DestinationFolder="$(PublishDir)/wwwroot/" />

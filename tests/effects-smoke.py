@@ -1,4 +1,4 @@
-"""Check automatic exposure, color grading, depth of field and motion blur on SDL and WebGL.
+"""Check automatic exposure, color grading, depth of field and motion blur on the desktop and in the browser.
 
 The fixture draws emissive quads facing the camera at known view depths, so the HDR world, its
 depth and its coverage are known for every pixel. The test recomputes each effect in NumPy:
@@ -392,7 +392,7 @@ def run(root, out, timings):
                                          input=json.dumps(study()).encode(), timeout=300,
                                          env=dict(os.environ, XDG_RUNTIME_DIR=str(root)))
         check([json.loads(line) for line in output.splitlines()], 'sdl-' + quality, out, native)
-        requests['webgl-' + quality] = dict(quality=quality, study=study())
+        requests['web-' + quality] = dict(quality=quality, study=study())
     if timings:
         output = subprocess.check_output(['dotnet', 'dist/Probe.dll', 'review'], cwd=native,
                                          input=json.dumps(study(timing_shots())).encode(), timeout=600,
@@ -402,7 +402,7 @@ def run(root, out, timings):
     build(browser, 'effects', web=True)
     for name, frames in webgl(browser, 'effects', requests).items():
         if name == 'timings':
-            report_timings('webgl', frames)
+            report_timings('web', frames)
         else:
             check(frames, name, out)
 

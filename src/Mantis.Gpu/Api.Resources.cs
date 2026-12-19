@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 using N = Mantis.Gpu.Native;
-using W = Mantis.Gpu.Native.Wgpu;
+using W = Mantis.Gpu.Native.Gpu;
 
 namespace Mantis.Gpu;
 
@@ -224,6 +224,12 @@ public static unsafe partial class Api
     // Copy finished readbacks into host memory, removing the row padding WebGPU requires.
     private static bool Resolve(Device device, TransferBuffer transfer)
     {
+        if (W.IsBrowser && transfer.Pending.Count > 0)
+        {
+            foreach (var readback in transfer.Pending) W.BufferRelease(readback.Buffer);
+            transfer.Pending.Clear();
+            return Fail("The browser cannot wait for a readback. Read the canvas instead.");
+        }
         bool ok = true;
         foreach (var readback in transfer.Pending)
         {
@@ -257,6 +263,11 @@ public static unsafe partial class Api
         return ok;
     }
 
+    /// <summary>The WebGPU texture behind a texture handle: a wgpu-native pointer, or the gpu.js handle in the browser.</summary>
+    public static nint GetGPUTextureNative(nint texture) => Get<Texture>(texture).Handle;
+
+    private static ReadOnlySpan<byte> UniformityOff => "diagnostic(off, derivative_uniformity);\n"u8;
+
     public static nint CreateGPUShader(nint device, in GPUShaderCreateInfo info, ReadOnlySpan<byte> code, string entrypoint)
     {
         var owner = Get<Device>(device);
@@ -267,6 +278,17 @@ public static unsafe partial class Api
         }
         // naga names a GLSL entry point main.
         int length = code.IndexOf((byte)0) is >= 0 and var end ? end : code.Length;
+        code = code[..length];
+        // GLSL lets shadows and maps sample inside branches on varying values. Browsers enforce WGSL's
+        // uniformity rule, which would reject those modules, so turn the derivative check off as GLSL does.
+        if (code.IndexOf(UniformityOff) < 0)
+        {
+            var source = new byte[UniformityOff.Length + code.Length];
+            UniformityOff.CopyTo(source);
+            code.CopyTo(source.AsSpan(UniformityOff.Length));
+            code = source;
+            length = source.Length;
+        }
         nint module;
         fixed (byte* text = code)
         {

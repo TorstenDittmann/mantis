@@ -1,12 +1,15 @@
 using static Mantis.Gpu.Api;
 
-namespace Mantis.Sdl;
+namespace Mantis.Graphics;
 
-public sealed partial class SdlHost
+public partial class GpuHost
 {
     // SDL window coordinates may be points. Projection and GPU targets both
     // need the drawable's pixel dimensions. Coalesce resize bursts in PollInputs.
-    private void RefreshWindowSize()
+    /// <summary>Resize the targets to the window's current drawable size, for hosts without resize events.</summary>
+    public void FollowWindow() => RefreshWindowSize();
+
+    protected void RefreshWindowSize()
     {
         var (pixelsWide, pixelsHigh) = WindowPixels();
         int width = (int)pixelsWide, height = (int)pixelsHigh;
@@ -21,7 +24,7 @@ public sealed partial class SdlHost
     public void Resize(int width, int height)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_window != 0) throw new InvalidOperationException("A windowed host follows its window size.");
+        if (_window != null) throw new InvalidOperationException("A windowed host follows its window size.");
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
         if (width != Width || height != Height) ResizeTargets(width, height);

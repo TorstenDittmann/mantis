@@ -10,6 +10,7 @@
   <Folder Name="/src/">
     <Project Path="src/Mantis.Game/Mantis.Game.csproj" />
     <Project Path="src/Mantis.Gpu/Mantis.Gpu.csproj" />
+    <Project Path="src/Mantis.Graphics/Mantis.Graphics.csproj" />
     <Project Path="src/Mantis.Headless/Mantis.Headless.csproj" />
     <Project Path="src/Mantis.Cli/Mantis.Cli.csproj" />
     <Project Path="src/Mantis.Core/Mantis.Core.csproj" />

@@ -203,6 +203,11 @@ internal static partial class Program
 
     [JSExport]
     public static void Load(string json) => Setup(json);
+
+    /// <summary>The last frame's motion vectors for the page to read back, as the browser cannot wait for them.</summary>
+    [JSExport]
+    public static nint MotionTexture() => Renderer.Host.MotionTarget is var target and not 0
+        ? Mantis.Gpu.Api.GetGPUTextureNative(target) : 0;
 #else
     public static void Main(string[] args)
     {

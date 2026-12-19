@@ -91,7 +91,7 @@ public class ProjectReviewTests : IDisposable
             string path = PathTo(version);
             Directory.CreateDirectory(Path.Combine(path, "_framework"));
             File.WriteAllText(Path.Combine(path, "index.html"), """<meta name="generator" content="Mantis.Web">""");
-            foreach (var name in new[] { "style.css", "main.js", "webgl.js", "_framework/dotnet.js" })
+            foreach (var name in new[] { "style.css", "main.js", "webgpu.js", "gpu.js", "layout.js", "_framework/dotnet.js" })
                 File.WriteAllText(Path.Combine(path, name), version);
             return path;
         }

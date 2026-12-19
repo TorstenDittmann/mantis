@@ -1,0 +1,127 @@
+using System.Text;
+using System.Text.Json;
+using Mantis.Rendering;
+
+namespace Mantis.Graphics;
+
+public partial class GpuHost
+{
+    private int _profileFrame;
+
+    /// <summary>
+    /// The last frame as JSON, in the shape of the desktop profile's lastFrame: stages, per-pass
+    /// counts and timings, target and texture bytes and the status of each optional stage.
+    /// Written by hand so it survives trimming in the browser.
+    /// </summary>
+    public string ProfileJson(long tick = 0, double simulationMs = 0)
+    {
+        var buffer = new System.IO.MemoryStream();
+        using (var json = new Utf8JsonWriter(buffer))
+        {
+            var t = LastTimings;
+            json.WriteStartObject();
+            json.WriteNumber("frame", ++_profileFrame);
+            json.WriteNumber("tick", tick);
+            json.WriteNumber("width", Width);
+            json.WriteNumber("height", Height);
+            json.WriteStartObject("quality");
+            json.WriteString("preset", Quality);
+            json.WriteNumber("shadowSize", LastFrameLit ? ShadowSize : 0);
+            json.WriteNumber("samples", LitSamples);
+            json.WriteEndObject();
+            json.WriteString("driver", Driver);
+            json.WriteNumber("simulationMs", simulationMs);
+            json.WriteNumber("submissionMs", t.SubmissionMs);
+            json.WriteNumber("waitMs", t.WaitMs);
+            json.WriteNumber("uploadMs", t.UploadMs);
+            json.WriteNumber("uploadedBytes", UploadedBytes);
+            json.WriteNumber("geometryBytes", GeometryBytes);
+            json.WriteNumber("drawCalls", DrawCalls);
+            json.WriteNumber("triangles", Triangles);
+            json.WriteNumber("targetCount", TargetCount);
+            json.WriteNumber("targetReleases", TargetReleases);
+            json.WriteStartArray("stages");
+            foreach (var stage in LastPlan.Stages)
+                json.WriteStringValue(JsonNamingPolicy.CamelCase.ConvertName(stage.ToString()));
+            json.WriteEndArray();
+            json.WriteString("gpuStatus", "unavailable");
+            json.WriteStartObject("passes");
+            Pass(json, "shadow", FrameStage.Shadow, t.ShadowMs);
+            Pass(json, "depth", FrameStage.Depth, t.DepthMs);
+            Pass(json, "views", FrameStage.Views, t.ViewsMs);
+            Pass(json, "color", FrameStage.Opaque, t.ColorMs);
+            Pass(json, "transparent", FrameStage.Transparent, t.TransparentMs);
+            Pass(json, "atmosphere", FrameStage.Atmosphere, t.AtmosphereMs);
+            Pass(json, "postProcess", FrameStage.PostProcess, t.PostProcessMs);
+            Pass(json, "overlay", FrameStage.Hud, t.OverlayMs);
+            json.WriteEndObject();
+            json.WriteStartObject("textures");
+            json.WriteNumber("atlasBytes", AtlasBytes);
+            json.WriteNumber("environmentBytes", EnvironmentBytes);
+            json.WriteNumber("materialBytes", MaterialBytes);
+            json.WriteNumber("targetBytes", TargetBytes);
+            json.WriteNumber("targetCount", TargetCount);
+            json.WriteNumber("renderTextures", RenderTextures);
+            json.WriteEndObject();
+            json.WriteString("worldFormat", WorldFormat);
+            json.WriteString("hdrStatus", HdrStatus);
+            if (HdrReason is null) json.WriteNull("hdrReason"); else json.WriteString("hdrReason", HdrReason);
+            json.WriteNumber("bloomLevels", BloomLevels);
+            json.WriteString("temporalStatus", TemporalStatus);
+            json.WriteNumber("temporalResets", TemporalResets);
+            json.WriteString("occlusionStatus", OcclusionStatus);
+            json.WriteNumber("occlusionSamples", OcclusionSamples);
+            json.WriteString("reflectionStatus", ReflectionStatus);
+            json.WriteNumber("reflectionProbes", ReflectionProbes);
+            json.WriteNumber("reflectionSteps", ReflectionSteps);
+            json.WriteNumber("reflectionResets", ReflectionResets);
+            json.WriteStartArray("effects");
+            foreach (var effect in ActiveEffects) json.WriteStringValue(effect);
+            json.WriteEndArray();
+            json.WriteNumber("atmosphereSteps", AtmosphereSteps);
+            json.WriteNumber("shadowCascades", ShadowCascades);
+            json.WriteNumber("localShadowFaces", LocalShadowFaces);
+            json.WriteNumber("localShadowsDropped", LocalShadowsDropped);
+            json.WriteStartObject("localLights");
+            json.WriteNumber("count", LocalLightCount);
+            json.WriteNumber("visible", VisibleLocalLights);
+            json.WriteNumber("assignments", LocalLightAssignments);
+            json.WriteNumber("peakPerCluster", PeakClusterLights);
+            json.WriteNumber("overflow", LocalLightOverflow);
+            json.WriteNumber("bytes", LocalLightBytes);
+            json.WriteNumber("buildMs", LocalLightBuildMs);
+            json.WriteEndObject();
+            json.WriteEndObject();
+        }
+        return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
+    }
+
+    private void Pass(Utf8JsonWriter json, string name, FrameStage stage, double? ms)
+    {
+        if (!LastPlan.Has(stage))
+        {
+            json.WriteNull(name);
+            return;
+        }
+        var counts = PassStats(stage);
+        json.WriteStartObject(name);
+        if (ms is double cpu) json.WriteNumber("cpuMs", cpu); else json.WriteNull("cpuMs");
+        json.WriteNull("gpuMs");
+        json.WriteNumber("drawCalls", counts.DrawCalls);
+        json.WriteNumber("triangles", counts.Triangles);
+        if (stage == FrameStage.Shadow && ShadowCascades > 0)
+        {
+            json.WriteStartArray("cascades");
+            for (int i = 0; i < ShadowCascades; i++)
+            {
+                var c = CascadeStats(i);
+                json.WriteStartObject();
+                json.WriteNumber("drawCalls", c.DrawCalls);
+                json.WriteNumber("triangles", c.Triangles);
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
+        }
+        json.WriteEndObject();
+    }
+}

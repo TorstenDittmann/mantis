@@ -1,4 +1,4 @@
-"""Exercise all four lantern combinations and compare pinned WebGL frames to the CPU run."""
+"""Exercise all four lantern combinations and compare pinned browser frames to the CPU run."""
 from PIL import ImageChops
 
 from cinematic_smoke import exercise
@@ -22,7 +22,8 @@ if __name__ == '__main__':
         color_bytes = 8 if profile['hdrStatus'] == 'active' else 4
         atlas = 24 * 128**2 * 4 if faces else 0
         textures = profile['textures']
-        assert textures['targetBytes'] == 1024**2 * 4 + 640 * 360 * (color_bytes + 4) + atlas, textures
+        # As in the desktop renderer: RGBA8 color, depth and the post color per pixel, the sun map and the local atlas.
+        assert textures['targetBytes'] == 1024**2 * 4 + 640 * 360 * (4 + 4 + color_bytes) + atlas, textures
         calls = profile['passes']['shadow']['drawCalls']
         # Sun plus one copy of the caster list per active face.
         assert calls > 0 and calls % (faces + 1) == 0, (tick, calls)
@@ -34,4 +35,4 @@ if __name__ == '__main__':
         changed = ImageChops.difference(before.image, after.image).convert('L')
         assert sum(changed.histogram()[12:]) > 640 * 360 // 5
     assert frames[0]['state']['lamp']['x'] != frames[96]['state']['lamp']['x']
-    print('Verified the swinging lamp, four lighting combinations, shadow draws and target memory in WebGL.')
+    print('Verified the swinging lamp, four lighting combinations, shadow draws and target memory in the browser.')

@@ -2,11 +2,14 @@
   <!-- WebGPU device layer. Desktop builds load wgpu-native, pinned below and verified by SHA-256. -->
   <PropertyGroup>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The browser bindings are reached only behind Gpu.IsBrowser checks. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
     <WgpuVersion>v29.0.1.1</WgpuVersion>
     <WgpuCache>$(NuGetPackageRoot)mantis.wgpu-native/$(WgpuVersion)/</WgpuCache>
     <WgpuCache Condition="'$(NuGetPackageRoot)' == ''">$(UserProfile)$(HOME)/.nuget/packages/mantis.wgpu-native/$(WgpuVersion)/</WgpuCache>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Mantis.Graphics" />
     <InternalsVisibleTo Include="Mantis.Sdl" />
     <InternalsVisibleTo Include="Mantis.Tests" />
   </ItemGroup>
