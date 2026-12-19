@@ -10,6 +10,8 @@ const free = [];
 const errors = [];
 // Buffers and textures released while a command buffer may still use them are destroyed after the next submit.
 let retired = [];
+// Staging buffers whose mapping lives only in wasm memory (see deviceCreateBuffer).
+const shadowed = new WeakSet();
 
 const put = object => {
     const id = free.length ? free.pop() : objects.length;
@@ -300,17 +302,29 @@ const imports = {
         dv().setUint32(p + L.SurfaceTexture.status, 1, true); // SuccessOptimal
     },
 
-    deviceCreateBuffer: (_, p) => put(device.createBuffer({
-        label: text(p, L.BufferDescriptor.label),
-        usage: Number(u64(p, L.BufferDescriptor.usage)),
-        size: u64(p, L.BufferDescriptor.size),
-        mappedAtCreation: !!u32(p, L.BufferDescriptor.mappedAtCreation),
-    })),
-    bufferWriteMapped: (buffer, offset, data, size) => {
-        const target = new Uint8Array(get(buffer).getMappedRange(offset, size));
-        target.set(runtime.localHeapViewU8().subarray(data, data + size));
+    // Buffers mapped at creation are upload staging. C# fills a shadow in wasm memory, so the browser needs no
+    // mapping: the shadow goes through queue.writeBuffer, which runs before any later submit. This also avoids
+    // Chrome's limit on large mappedAtCreation allocations, which fails under memory pressure.
+    deviceCreateBuffer: (_, p) => {
+        const staged = !!u32(p, L.BufferDescriptor.mappedAtCreation);
+        let usage = Number(u64(p, L.BufferDescriptor.usage));
+        if (staged) usage = (usage & ~GPUBufferUsage.MAP_WRITE) | GPUBufferUsage.COPY_DST;
+        const buffer = device.createBuffer({ label: text(p, L.BufferDescriptor.label), usage, size: u64(p, L.BufferDescriptor.size) });
+        if (staged) shadowed.add(buffer);
+        return put(buffer);
     },
-    bufferUnmap: buffer => get(buffer).unmap(),
+    bufferWriteMapped: (buffer, offset, data, size) => {
+        const target = get(buffer);
+        if (shadowed.has(target)) {
+            device.queue.writeBuffer(target, offset, runtime.localHeapViewU8(), data, size);
+            return;
+        }
+        new Uint8Array(target.getMappedRange(offset, size)).set(runtime.localHeapViewU8().subarray(data, data + size));
+    },
+    bufferUnmap: buffer => {
+        const target = get(buffer);
+        if (!shadowed.delete(target)) target.unmap();
+    },
     bufferRelease: retire,
 
     deviceCreateTexture: (_, p) => {
@@ -455,7 +469,11 @@ export async function install(dotnetRuntime, target, options = {}) {
             console.error('WebGPU:', event.error.message);
             errors.push(event.error.message);
         });
-        device.lost.then(info => info.reason !== 'destroyed' && errors.push(`Device lost: ${info.message}`));
+        device.lost.then(info => {
+            if (info.reason === 'destroyed') return;
+            console.error(`WebGPU: device lost: ${info.message}`);
+            errors.push(`Device lost: ${info.message}`);
+        });
     }
     runtime.setModuleImports('mantis-gpu', imports);
     return device ?? null;
