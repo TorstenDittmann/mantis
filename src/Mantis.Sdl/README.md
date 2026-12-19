@@ -4,7 +4,7 @@
 
 ## Runtime
 
-Install the .NET 10 SDK. From the repository root, `dotnet build src/Mantis.Sdl -c Release` restores SDL3-CS and its native packages, pinned to 3.4.20, and downloads the wgpu-native v29.0.1.1 libraries for Linux, Windows and macOS (x64 and arm64). Each archive is checked against a SHA-256 hash in `Mantis.Gpu.csproj` and cached under the NuGet packages folder. Set `MantisWgpuRids=linux-x64` to fetch fewer platforms, or `MANTIS_WGPU` to load another `wgpu_native` library. Linux uses Vulkan, Windows uses Vulkan or Direct3D 12 and macOS uses Metal. Set `MANTIS_GPU_BACKEND` to `vulkan`, `metal`, `d3d12` or `gl` to choose one. A desktop window needs a display server.
+Install the .NET 10 SDK. From the repository root, `dotnet build src/Mantis.Sdl -c Release` restores SDL3-CS and its native packages, pinned to 3.4.20, and downloads the wgpu-native v29.0.1.1 libraries for Linux, Windows and macOS (x64 and arm64). Each archive is checked against a SHA-256 hash in `Mantis.Gpu.csproj` and cached under the NuGet packages folder. Set `MantisWgpuRids=linux-x64` to fetch fewer platforms, or `MANTIS_WGPU` to load another `wgpu_native` library. Linux and Windows use Vulkan (Windows falls back to any adapter when no Vulkan driver is installed) and macOS uses Metal. Direct3D 12 is untested: it differs from Vulkan on several samples. Set `MANTIS_GPU_BACKEND` to `vulkan`, `metal`, `d3d12` or `gl` to choose one. A desktop window needs a display server.
 
 For CPU-only captures on Debian or Ubuntu, install the Vulkan loader and Mesa Lavapipe. Select its driver manifest before running the [capture command](../../README.md).
 

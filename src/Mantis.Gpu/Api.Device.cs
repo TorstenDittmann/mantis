@@ -43,6 +43,23 @@ public static unsafe partial class Api
         return pending;
     }
 
+    private static Pending RequestAdapter(nint instance, N.RequestAdapterOptions* options)
+    {
+        var adapter = Begin(out var handle);
+        try
+        {
+            W.InstanceRequestAdapter(instance, options, new N.RequestAdapterCallbackInfo
+            {
+                Mode = N.CallbackMode.AllowSpontaneous,
+                Callback = (nint)(delegate* unmanaged<N.RequestAdapterStatus, nint, N.StringView, void*, void*, void>)&AdapterReady,
+                Userdata1 = (void*)GCHandle.ToIntPtr(handle)
+            });
+            Wait(instance, 0, adapter);
+        }
+        finally { handle.Free(); }
+        return adapter;
+    }
+
     private static Pending From(void* userdata) => (Pending)GCHandle.FromIntPtr((nint)userdata).Target!;
 
     [UnmanagedCallersOnly]
@@ -95,7 +112,7 @@ public static unsafe partial class Api
             owner.Errors.Enqueue($"Device lost ({reason}): {W.Read(message)}");
     }
 
-    /// <summary>Open the default adapter. Set MANTIS_GPU_BACKEND to vulkan, metal, d3d12 or gl to choose one.</summary>
+    /// <summary>Open the default adapter. Windows prefers Vulkan. Set MANTIS_GPU_BACKEND to vulkan, metal, d3d12 or gl to choose one.</summary>
     public static nint CreateGPUDevice(GPUShaderFormat formats, bool debugMode, string? name)
     {
         var device = new Device();
@@ -107,26 +124,24 @@ public static unsafe partial class Api
 
             var options = N.RequestAdapterOptions.Init;
             options.PowerPreference = N.PowerPreference.HighPerformance;
-            options.BackendType = (Environment.GetEnvironmentVariable("MANTIS_GPU_BACKEND") ?? name)?.ToLowerInvariant() switch
+            string? choice = (Environment.GetEnvironmentVariable("MANTIS_GPU_BACKEND") ?? name)?.ToLowerInvariant();
+            options.BackendType = choice switch
             {
                 "vulkan" => N.BackendType.Vulkan,
                 "metal" => N.BackendType.Metal,
                 "d3d12" => N.BackendType.D3D12,
                 "gl" or "opengl" => N.BackendType.OpenGL,
+                // Windows prefers Vulkan: Direct3D 12 differs from the reference captures (docs/progress/2026-12-19-webgpu-desktop.md).
+                _ when OperatingSystem.IsWindows() => N.BackendType.Vulkan,
                 _ => N.BackendType.Undefined
             };
-            var adapter = Begin(out var adapterHandle);
-            try
+            var adapter = RequestAdapter(device.Instance, &options);
+            if (adapter.Result == 0 && choice is null && options.BackendType != N.BackendType.Undefined)
             {
-                W.InstanceRequestAdapter(device.Instance, &options, new N.RequestAdapterCallbackInfo
-                {
-                    Mode = N.CallbackMode.AllowSpontaneous,
-                    Callback = (nint)(delegate* unmanaged<N.RequestAdapterStatus, nint, N.StringView, void*, void*, void>)&AdapterReady,
-                    Userdata1 = (void*)GCHandle.ToIntPtr(adapterHandle)
-                });
-                Wait(device.Instance, 0, adapter);
+                // No Vulkan driver: take whatever the system offers.
+                options.BackendType = N.BackendType.Undefined;
+                adapter = RequestAdapter(device.Instance, &options);
             }
-            finally { adapterHandle.Free(); }
             if (adapter.Result == 0) { Fail($"No WebGPU adapter: {adapter.Message}"); Release(device); return 0; }
             device.Adapter = adapter.Result;
 
