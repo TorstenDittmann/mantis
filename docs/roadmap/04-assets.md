@@ -12,7 +12,7 @@
 - [x] `ART-04` Sample step, linear and cubic tracks. Blend local transforms, calculate deformed bounds and reuse buffers after warmup. [Skinning tests](../../tests/Mantis.Tests/SkinningTests.cs)
 - [x] `ART-05` Upload changed vertices once while preserving shared indices across poses and unchanged frames. [desktop and browser geometry probe](../../tests/geometry-smoke.cs)
 - [x] `ART-06` Compare a real animated model on the desktop and in the browser across three poses, replay rewind and a fresh render. [Pelagic comparison](../../tests/pelagic-smoke.py)
-- [x] `ART-07` Expose comparable quality settings and pass timings. Report simulation, CPU submission and available GPU timings separately. Label unavailable measurements. [Presets and timings](../render-profiling.md), [native report](../../tests/commands-smoke.py) and [browser report](../../tests/command-web-smoke.py)
+- [x] `ART-07` Expose comparable quality settings and pass timings. Report simulation, CPU submission and available GPU timings separately. Label unavailable measurements. [Presets and timings](../render-profiling.md), [native report](../../tests/commands-smoke.cs) and [browser report](../../tests/command-web-smoke.py)
 - [ ] `ART-08` Capture fixed views with those settings on supported hardware. Compare to reviewed references and record tolerances with the driver and device.
 
 ## Compare a capture

@@ -15,7 +15,7 @@ return await Check.Run(async () =>
 {
     var output = RenderProbe.OutDirectory(args, "asset-targets-smoke.cs");
     using var scratch = new RenderProbe.Scratch("mantis-targets-");
-    var work = new DirectoryInfo(scratch.Path).ResolveLinkTarget(true)?.FullName ?? scratch.Path;
+    var work = Paths.Real(scratch.Path);
     var project = Path.Combine(work, "Target Probe");
     var environment = new Dictionary<string, string>
     {
@@ -136,7 +136,7 @@ static string Marker(string name) => $"MANTIS_asset_targets_{name}_v1";
 
 static string[] Names(JsonNode? node) => [.. node!.AsArray().Select(n => (string)n!)];
 
-static bool Same(string a, string b) => Path.GetFullPath(a).TrimEnd('/') == Path.GetFullPath(b).TrimEnd('/');
+static bool Same(string a, string b) => Paths.Real(a) == Paths.Real(b);
 
 static byte[] Solid(int width, int height, (byte R, byte G, byte B) color)
 {
