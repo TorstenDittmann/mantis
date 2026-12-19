@@ -28,6 +28,13 @@ public partial class GpuHost
             json.WriteString("preset", Quality);
             json.WriteNumber("shadowSize", LastFrameLit ? ShadowSize : 0);
             json.WriteNumber("samples", LitSamples);
+            // Only scaled or adapting hosts report a render scale, so full-scale profiles keep their shape.
+            if (RenderScale < 1 || Resolution.Adapts)
+            {
+                json.WriteNumber("renderScale", MathF.Round(RenderScale, 3));
+                json.WriteNumber("renderWidth", RenderWidth);
+                json.WriteNumber("renderHeight", RenderHeight);
+            }
             json.WriteEndObject();
             json.WriteString("driver", Driver);
             json.WriteNumber("simulationMs", simulationMs);
@@ -39,6 +46,10 @@ public partial class GpuHost
             json.WriteNumber("drawCalls", DrawCalls);
             json.WriteNumber("triangles", Triangles);
             json.WriteNumber("culledInstances", CulledInstances);
+            json.WriteNumber("skinnedParts", SkinnedParts);
+            json.WriteNumber("skinnedVertices", SkinnedVertices);
+            json.WriteNumber("skinsCulled", SkinsCulled);
+            json.WriteNumber("skinBytes", SkinBytes);
             json.WriteNumber("targetCount", TargetCount);
             json.WriteNumber("targetReleases", TargetReleases);
             json.WriteStartArray("stages");
@@ -92,6 +103,17 @@ public partial class GpuHost
             json.WriteNumber("overflow", LocalLightOverflow);
             json.WriteNumber("bytes", LocalLightBytes);
             json.WriteNumber("buildMs", LocalLightBuildMs);
+            json.WriteEndObject();
+            // Totals since the host started. compiled and compileMs count pipelines built when first drawn.
+            var pipelines = Pipelines;
+            json.WriteStartObject("pipelines");
+            json.WriteBoolean("cache", pipelines.Enabled);
+            json.WriteNumber("warmed", pipelines.Warmed);
+            json.WriteNumber("warmMs", pipelines.WarmMs);
+            json.WriteNumber("hits", pipelines.Hits);
+            json.WriteNumber("compiled", pipelines.Compiled);
+            json.WriteNumber("compileMs", pipelines.CompileMs);
+            if (pipelines.Invalidated is null) json.WriteNull("invalidated"); else json.WriteString("invalidated", pipelines.Invalidated);
             json.WriteEndObject();
             json.WriteEndObject();
         }

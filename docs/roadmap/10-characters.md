@@ -6,7 +6,7 @@
 
 ## Character animation
 
-- [ ] `ANIM-01` Support multi-mesh rigs, GPU skinning and animated bounds. Compare positions, normals and silhouettes with the CPU reference at known poses. Measure hundreds of independently animated characters, including culling, uploads, memory and pose cost.
+- [x] `ANIM-01` Support multi-mesh rigs, GPU skinning and animated bounds. Compare positions, normals and silhouettes with the CPU reference at known poses. Measure hundreds of independently animated characters, including culling, uploads, memory and pose cost. [Evidence](../../tests/skinning-smoke.cs)
 - [ ] `ANIM-02` Author animation state machines, directional blend spaces and layered masks. Walk, run, crouch, jump and reload while turning. Inspect foot sliding and transition continuity, including after a replay seek.
 - [ ] `ANIM-03` Retarget clips between skeletons of different proportions. Apply root motion with collision constraints, verify distance and foot contact, and keep gameplay movement reproducible without drawing.
 - [ ] `ANIM-04` Evaluate motion matching against authored transitions on stops, pivots and changes of direction. Record pose discontinuities, planted-foot drift, search cost and memory.

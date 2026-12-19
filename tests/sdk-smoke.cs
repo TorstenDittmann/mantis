@@ -18,6 +18,7 @@ string[] required =
     "Mantis.Rendering/MeshDetailSet.cs", "Mantis.Rendering/MeshTangents.cs", "Mantis.Rendering/MeshCollider.cs",
     "Mantis.Rendering/LodGroup.cs", "Mantis.Rendering/GeometryAudit.cs", "Mantis.Headless/GeometryCommand.cs",
     "Mantis.Rendering/PbrAtlas.cs", "Mantis.Rendering/PbrMaterial.cs", "Mantis.Rendering/RenderGraph.cs",
+    "Mantis.Rendering/ParticleEmitter.cs", "Mantis.Rendering/Particles/particles.surface.gz",
     "Mantis.Graphics/FrameTargets.cs", "Mantis.Graphics/MaterialImages.cs", "Mantis.Graphics/Shaders/mapped.frag.wgsl",
     "Mantis.Graphics/Shaders/cutout.frag.wgsl", "Mantis.Graphics/Shaders/post.vert.wgsl", "Mantis.Graphics/Shaders/post.frag.wgsl",
     "Mantis.Gpu/Api.Device.cs", "Mantis.Gpu/Native/WebGpu.g.cs", "Mantis.Gpu/wgpu-native-LICENSE.txt", "Mantis.Gpu/Browser/gpu.js",
@@ -204,6 +205,10 @@ return await Check.Run(() =>
             if (!OperatingSystem.IsWindows())
                 Check.That(File.GetUnixFileMode(Path.Combine(output, entry)).HasFlag(UnixFileMode.UserExecute), bundle);
             Check.That(new FileInfo(Path.Combine(notices, "wgpu-native.txt")).Length > 0, "wgpu-native.txt");
+            // The renderer loads wgpu-native from disk. A single-file publish must not drop it.
+            var runtimes = Path.Combine(output, "runtimes");
+            Check.That(Directory.Exists(runtimes) && Directory.EnumerateFiles(runtimes, "*wgpu_native.*", SearchOption.AllDirectories)
+                .Any(f => new FileInfo(f).Length > 0), bundle);
         }
         Check.That((string?)bundle["entry"] == entry && new FileInfo(Path.Combine(output, entry)).Length > 0, bundle);
         Check.That(File.ReadAllBytes(Path.Combine(notices, license)).AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(sdk, "LICENSE"))), license);

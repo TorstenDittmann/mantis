@@ -35,8 +35,9 @@ async function readTrace() {
 }
 
 // Films have no player controls. A pinned tick renders once, at full quality.
-// During playback adjust pixel cost to the display's recent frame cadence
-// without changing the 60 Hz simulation or the camera's field of view.
+// During playback on hardware the canvas keeps its size and the renderer's dynamic resolution
+// follows the frame budget. A software renderer still steps the canvas size with the display's
+// recent frame cadence. Neither changes the 60 Hz simulation or the camera's field of view.
 // An interpolating film draws every display refresh, blending between ticks.
 function cinematic(game, anchor, paused, yaw, renderer) {
     document.body.className = 'cinematic';
@@ -45,7 +46,7 @@ function cinematic(game, anchor, paused, yaw, renderer) {
     let tick = anchor ? game.Seek(anchor) : 0;
     if (tick !== anchor) throw new Error(`Film ended at tick ${tick}, before requested tick ${anchor}.`);
     const widths = [768, 960, 1280, 1600, 1920];
-    let level = paused ? widths.length - 1 : renderer.software ? 0 : widths.length - 2;
+    let level = renderer.software && !paused ? 0 : widths.length - 1;
     let previous = 0, remainder = 0, elapsed = 0, frames = 0, dirty = false;
     const smooth = !paused && (game.Interpolates?.() ?? false);
 
@@ -70,7 +71,7 @@ function cinematic(game, anchor, paused, yaw, renderer) {
         previous = time;
         elapsed += delta;
         frames++;
-        if (elapsed >= 1000) {
+        if (elapsed >= 1000 && renderer.software) {
             const average = elapsed / frames;
             if (average > 26) level = Math.max(0, level - (average > 65 ? 2 : 1));
             else if (average < 19) level = Math.min(widths.length - 1, level + 1);
@@ -304,7 +305,11 @@ async function start() {
     // capture=1 draws offscreen and keeps each frame readable through window.mantisRenderer.png() and pixels(),
     // for tests in headless browsers that cannot read a WebGPU canvas. Players see the canvas.
     const capture = params.get('capture') === '1';
-    const stats = await createRenderer(canvas, runtime, { cinematic: film, quality, profile, capture });
+    // budget=16.7 or budget=off and scale=0.5-1 or scale=0.75 set dynamic resolution, as MANTIS_FRAME_BUDGET and
+    // MANTIS_RENDER_SCALE do on the desktop.
+    const resolution = params.has('budget') || params.has('scale')
+        ? `${params.get('budget') ?? ''}|${params.get('scale') ?? ''}` : '';
+    const stats = await createRenderer(canvas, runtime, { cinematic: film, quality, profile, capture, resolution, playback: film && !paused });
     window.mantisRenderer = stats;
     if (profile) {
         Mantis.Web.WebRenderer.EnableProfiling();

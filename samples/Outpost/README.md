@@ -1,8 +1,8 @@
 # Outpost
 
-[Play in a browser](https://clever-bird-82b0.yeet.page/outpost-73ba5aa9/index.html) · [Watch the route](https://clever-bird-82b0.yeet.page/outpost-73ba5aa9/index.html?replay=1) · [Inspect the jump](https://clever-bird-82b0.yeet.page/outpost-73ba5aa9/index.html?tick=225)
+[Play in a browser](https://insightful-moon-891a.yeet.page/index.html) · [Watch the route](https://insightful-moon-891a.yeet.page/index.html?replay=1) · [Inspect the jump](https://insightful-moon-891a.yeet.page/index.html?tick=225)
 
-[![Outpost at tick 137](../../docs/outpost.jpg)](https://clever-bird-82b0.yeet.page/outpost-73ba5aa9/index.html?tick=137)
+[![Outpost at tick 137](../../docs/outpost.jpg)](https://insightful-moon-891a.yeet.page/index.html?tick=137)
 
 Recover a medical case from a mountain station. Approach the shutter, face it and press **F** when the prompt appears. Walk through the gold case to collect it. Jump over the striped rail, then land in the blue helipad ring.
 

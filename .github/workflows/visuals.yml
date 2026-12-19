@@ -76,6 +76,10 @@ jobs:
         run: dotnet run tests/screen-smoke.cs
       - name: Prepare a resolve function and compare accumulated splats, depth tests and soft fades with a reference on Vulkan and WebGPU
         run: dotnet run tests/accumulation-smoke.cs
+      - name: Check the embedded particle program, match GPU particles with the CPU model and stress concurrent emitters on Vulkan and WebGPU
+        run: |
+          dotnet run tools/particle-shaders.cs -- --check
+          dotnet run tests/particles-smoke.cs
       - name: Hot reload a texture, model, material and shader in a running game, then repair a shader error
         run: dotnet run tests/hot-reload-smoke.cs
       - name: Check HDR exposure, tone mapping, display conversion and the HUD
@@ -88,6 +92,10 @@ jobs:
         run: dotnet run tests/reflections-smoke.cs
       - name: Compare automatic exposure, grading, a focus pull and motion blur with a reference on Vulkan and WebGL
         run: dotnet run tests/effects-smoke.cs -- --timings
+      - name: Check fixed render scales, a sharp HUD and two crossings of an expensive view with dynamic resolution on Vulkan and WebGPU
+        run: dotnet run tests/resolution-smoke.cs
+      - name: Time each effect's first frame with a cold and a warm pipeline cache, and invalidate it by shader edits and driver changes, on Vulkan and WebGPU
+        run: dotnet run tests/pipeline-cache-smoke.cs
       - name: Compare point and spot shadow coverage and local lighting across Vulkan and WebGL
         run: dotnet run tests/local-lights-smoke.cs
       - name: Match 117 clustered lamps with the analytic sum
@@ -114,6 +122,8 @@ jobs:
         run: dotnet run tests/debug-smoke.cs
       - name: Compare live pose revisions and shared instance uploads
         run: dotnet run tests/pose-smoke.cs
+      - name: Compare GPU skinning with the CPU reference on Vulkan and WebGPU and measure a crowd
+        run: dotnet run tests/skinning-smoke.cs
       - name: Compare skeletal animation across Vulkan and WebGL
         run: dotnet run tests/pelagic-smoke.cs
       - name: Repeat fast moving contacts in WebAssembly

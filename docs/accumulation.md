@@ -1,13 +1,13 @@
 # Accumulate and resolve
 
-[Screen functions](screen-shaders.md) · [Surface shaders](surface-shaders.md) · [Prepare assets](preparation.md) · [Render graph](render-graph.md) · [Atmosphere](atmosphere.md)
+[Screen functions](screen-shaders.md) · [Surface shaders](surface-shaders.md) · [Particle emitters](particles.md) · [Prepare assets](preparation.md) · [Render graph](render-graph.md) · [Atmosphere](atmosphere.md)
 
 Some effects are easier to rebuild from many small contributions than to draw as surfaces. A sheet of falling water, a column of smoke, ink spreading in a tank, a crowd's dust or a heat map over terrain can all start as thousands of soft splats. Mantis gives a game two primitives for this:
 
 1. **An accumulation layer.** Batches flagged `RenderPass.Accumulate` add values into an offscreen half-float RGBA target instead of drawing into the world. The game chooses what the four channels mean, for example density, density times distance, foam and brightness. Each splat has a soft round footprint, is tested against the scene depth and never writes depth.
 2. **A resolve function.** A short GLSL function in your project runs once per pixel after the transparent pass and before the [atmosphere](atmosphere.md) and post-processing. It reads the layer, the scene depth, the eye, the view ray of the pixel, up to eight parameters and the time, and blends its result over the world.
 
-Together they turn overlapping splats into one continuous surface: the resolve function reads density, rebuilds opacity and a normal from the density gradient, adds flowing noise and shades the result. The engine has no built-in water, smoke or particle model. The game decides what to splat and what the resolve function does with it.
+Together they turn overlapping splats into one continuous surface: the resolve function reads density, rebuilds opacity and a normal from the density gradient, adds flowing noise and shades the result. The engine has no built-in water or smoke model. The game decides what to splat and what the resolve function does with it. [Particle emitters](particles.md) with the `accumulate` look splat into the same layer.
 
 ## Splat into the layer
 

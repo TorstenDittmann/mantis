@@ -29,8 +29,12 @@ public partial class GpuHost : IDisposable
     private bool _claimed, _disposed;
     private nint _download;
 
+    /// <summary>The output size in pixels: the window, the canvas or the capture.</summary>
     public int Width { get; private set; }
     public int Height { get; private set; }
+    /// <summary>The size of the world's targets, smaller than the output while dynamic resolution scales it down.</summary>
+    public int RenderWidth { get; private set; }
+    public int RenderHeight { get; private set; }
     public string Driver { get; }
     public int DrawCalls { get; private set; }
     /// <summary>Submitted triangles over all passes, including instances and the post triangle.</summary>
@@ -74,8 +78,10 @@ public partial class GpuHost : IDisposable
             Height = height;
             _device = Require(CreateGPUDevice(GPUShaderFormat.WGSL, false, null));
             Driver = $"WebGPU wgpu-native {GetGPUVersion()} / {GetGPUDeviceDriver(_device)} / {GetGPUDeviceName(_device)}";
+            OpenPipelineCache(window != null);
             AntialiasLitScenes = quality == "auto" ? DefaultMultisampling(Driver) : quality == "cinematic";
             AdaptSamples = window != null && quality == "auto" && Environment.GetEnvironmentVariable("MANTIS_MSAA") is null;
+            _resolution = new(DefaultResolution(window != null, quality, SoftwareDriver(Driver)));
 
             if (window != null)
             {
@@ -85,8 +91,11 @@ public partial class GpuHost : IDisposable
                 if (w > 0 && h > 0) (Width, Height) = ((int)w, (int)h);
             }
 
-            _color = Target(Width, Height, Rgba, GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler);
-            _depth = Target(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget);
+            (RenderWidth, RenderHeight) = ResolutionSettings.Size(Width, Height, _resolution.Scale);
+            RenderScale = _resolution.Scale;
+            _color = Target(RenderWidth, RenderHeight, Rgba, GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler);
+            _depth = Target(RenderWidth, RenderHeight, Depth, GPUTextureUsageFlags.DepthStencilTarget);
+            ResizeOutput();
             _sampler = Require(CreateGPUSampler(_device, new GPUSamplerCreateInfo
             {
                 MinFilter = GPUFilter.Nearest,
@@ -109,7 +118,7 @@ public partial class GpuHost : IDisposable
     protected bool Disposed => _disposed;
 
     /// <summary>The RGBA8 texture the last frame was drawn into, as a Mantis.Gpu texture handle.</summary>
-    public nint OutputTexture => _color;
+    public nint OutputTexture => Output;
 
     /// <summary>True when the host presents to a window or canvas.</summary>
     public bool Windowed => _window != null;
@@ -140,12 +149,14 @@ public partial class GpuHost : IDisposable
     public void Draw(Scene scene, string? pngPath = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        long start = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
+        _drawStart = Stopwatch.GetTimestamp();
+        long start = ProfileFrames ? _drawStart : 0;
         UploadedBytes = DrawCalls = 0;
         Triangles = CulledInstances = 0;
         Array.Clear(_stats);
         Array.Clear(_cascadeStats);
         ApplySampleCap();
+        ApplyRenderScale();
         RenderDebug.Saved? debug = _debug != DebugView.None ? RenderDebug.Apply(scene, _debug) : null;
         try { DrawScene(scene, pngPath, start); }
         finally { debug?.Restore(scene); }
@@ -199,6 +210,7 @@ public partial class GpuHost : IDisposable
         if (!download) Pixels = null;
         if (download && _download == 0)
             _download = Transfer(checked(Width * Height * 4), GPUTransferBufferUsage.Download);
+        bool upscaled = false;
 
         nint commands = Require(AcquireGPUCommandBuffer(_device));
         bool motionCapture = false;
@@ -206,6 +218,7 @@ public partial class GpuHost : IDisposable
         {
             long before = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
             Upload(commands, scene);
+            DeformSkins(commands, scene, plan);
             ClearNewViewImages(commands);
             if (plan.Has(FrameStage.Shadow)) UploadLocalLights(commands);
             else LocalLightBytes = 0;
@@ -289,6 +302,8 @@ public partial class GpuHost : IDisposable
                         break;
                     }
                     case FrameStage.Hud:
+                        // Menus and the HUD draw at the output size over the scaled world.
+                        upscaled = Upscale(commands);
                         // Debug captures inspect the world only.
                         if (_debug == DebugView.None) Render(commands, scene, RenderPass.Overlay);
                         overlay = Elapsed(begin);
@@ -297,10 +312,11 @@ public partial class GpuHost : IDisposable
                 }
                 _stats[(int)stage] = new(DrawCalls - calls, Triangles - triangles);
             }
+            if (!upscaled) Upscale(commands);
             if (download && !DebugMotion)
             {
                 var pass = Require(BeginGPUCopyPass(commands));
-                DownloadFromGPUTexture(pass, Region(_color, Width, Height),
+                DownloadFromGPUTexture(pass, Region(Output, Width, Height),
                     new GPUTextureTransferInfo { TransferBuffer = _download });
                 EndGPUCopyPass(pass);
             }
@@ -320,12 +336,18 @@ public partial class GpuHost : IDisposable
         }
 
         Check(SubmitGPUCommandBuffer(commands));
+        // Record pipelines this frame compiled for the next run. Writes nothing when none were new.
+        FlushGPUPipelineCache(_device);
         LastPlan = plan;
         LastFrameLit = plan.Has(FrameStage.Shadow);
         long submitted = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
         // A fence wait includes queueing and synchronization. It is not a GPU timer.
         bool wait = _window == null || download || motionCapture;
         if (wait) Check(WaitForGPUIdle(_device));
+        // Offscreen frames wait for the device, so their duration is the frame's cost.
+        // A browser page cannot block, so its offscreen frames report their cost through RecordFrameTime.
+        if (_window == null && wait && !OperatingSystem.IsBrowser())
+            TrackResolution(Stopwatch.GetElapsedTime(_drawStart).TotalMilliseconds);
         if (ProfileFrames)
         {
             double waitMs = wait ? Stopwatch.GetElapsedTime(submitted).TotalMilliseconds : 0;
@@ -385,7 +407,7 @@ public partial class GpuHost : IDisposable
         bool multisample = lit && !shadow && sampled != 0;
         // Keep all samples for depth testing and blending. Resolve only the final world pass.
         bool resolve = multisample && !retainForAlpha;
-        var destination = view != null ? view.Color : !overlay && _postColor != 0 ? _postColor : _color;
+        var destination = view != null ? view.Color : overlay ? Output : _postColor != 0 ? _postColor : _color;
         // Multisampled worlds resolve into the copy and keep their samples for the transparent pass.
         bool resolveCopy = copy && view == null && multisample;
         var background = view != null ? _activeCamera!.ClearColor ?? scene.ClearColor : scene.ClearColor;
@@ -400,7 +422,7 @@ public partial class GpuHost : IDisposable
         var depth = new GPUDepthStencilTargetInfo
         {
             Texture = shadow ? _shadowMap : view != null ? multisample ? view.MultisampleDepth : view.Depth
-                : multisample ? _multisampleDepth : _depth,
+                : multisample ? _multisampleDepth : overlay ? OutputDepth : _depth,
             ClearDepth = 1,
             // The main opaque pass continues on this frame's prepass depth.
             LoadOp = transparent || _worldDepthReady && required == RenderPass.Color && view == null
@@ -456,7 +478,7 @@ public partial class GpuHost : IDisposable
             var copier = Require(BeginGPUCopyPass(commands));
             var source = new GPUTextureLocation { Texture = destination };
             var target = new GPUTextureLocation { Texture = _refractionColor };
-            CopyGPUTextureToTexture(copier, source, target, (uint)Width, (uint)Height, 1, false);
+            CopyGPUTextureToTexture(copier, source, target, (uint)RenderWidth, (uint)RenderHeight, 1, false);
             EndGPUCopyPass(copier);
         }
     }
@@ -594,7 +616,16 @@ public partial class GpuHost : IDisposable
             // The sky shader pins depth to w, beyond the far plane.
             int runs = 1;
             _runs[0] = (0, instances.Length);
-            if (cull && mesh.Surface != Surface.Sky)
+            if (cull && batch.Bounds is { } bounds)
+            {
+                // A vertex function moved the instances away from their transforms. Only the batch's own box holds them.
+                if (!Geometry.Visible(bounds.Min, bounds.Max, volume))
+                {
+                    CulledInstances += instances.Length;
+                    continue;
+                }
+            }
+            else if (cull && mesh.Surface != Surface.Sky)
             {
                 var blocks = InstanceBlocks.Of(batch);
                 if (_runs.Length < (blocks.Count + 1) / 2) _runs = new (int, int)[blocks.Count];
@@ -605,7 +636,7 @@ public partial class GpuHost : IDisposable
                     continue;
                 }
             }
-            bindings[0] = new() { Buffer = _buffers[mesh.Vertices].Handle };
+            bindings[0] = new() { Buffer = VertexBuffer(mesh) };
             bindings[1] = new() { Buffer = _buffers[instances].Handle };
             if (maps != null) bindings[2] = new() { Buffer = _buffers[mesh.Uv1!].Handle };
             BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 3u : 2u);
@@ -630,7 +661,7 @@ public partial class GpuHost : IDisposable
         if (screen == 0) return; // Minimized.
         BlitGPUTexture(commands, new GPUBlitInfo
         {
-            Source = new() { Texture = _color, W = (uint)Width, H = (uint)Height },
+            Source = new() { Texture = Output, W = (uint)Width, H = (uint)Height },
             Destination = new() { Texture = screen, W = width, H = height },
             LoadOp = GPULoadOp.DontCare,
             Filter = GPUFilter.Nearest
@@ -675,6 +706,7 @@ public partial class GpuHost : IDisposable
             if (_claimed) ReleaseWindowFromGPUDevice(_device, _surface);
             if (_download != 0) ReleaseGPUTransferBuffer(_device, _download);
             ReleaseUploads();
+            ReleaseSkins(pipeline: true);
             ReleaseLighting();
             ReleaseTarget(_postColor);
             ReleaseTarget(_refractionColor);
@@ -691,6 +723,7 @@ public partial class GpuHost : IDisposable
             if (_pipeline != 0) ReleaseGPUGraphicsPipeline(_device, _pipeline);
             ReleaseDepthResolve();
             if (_sampler != 0) ReleaseGPUSampler(_device, _sampler);
+            ReleaseOutput();
             if (_depth != 0) ReleaseTarget(_depth);
             if (_color != 0) ReleaseTarget(_color);
             DestroyGPUDevice(_device);

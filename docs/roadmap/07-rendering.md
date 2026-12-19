@@ -34,7 +34,7 @@ Start with image-based lighting, then ambient occlusion, baked lightmaps and pro
 - [x] `GFX-06` Write motion vectors for the camera, rigid bodies and animated meshes. Verify temporal anti-aliasing on railings and foliage, then test ghosting, newly revealed surfaces and history resets on camera cuts, resizes and replay seeks. [Temporal anti-aliasing](../temporal-antialiasing.md), [jitter and history tests](../../tests/Mantis.Tests/TemporalTests.cs) and [desktop and browser motion, railing, foliage, trail and reset checks](../../tests/temporal-smoke.cs)
 - [x] `GFX-07` Combine screen-space ambient occlusion, reflection probes and screen-space reflections. Pan past wet stone and windows. Check contact detail, offscreen fallback, disocclusion and probe transitions. [Ambient occlusion and reflections](../reflections.md), [plan, probe and history tests](../../tests/Mantis.Tests/ReflectionTests.cs) and [desktop and browser contact, mirror, fallback, disocclusion, probe blend and pan checks](../../tests/reflections-smoke.cs)
 - [x] `POST-01` Expose bloom, automatic and manual exposure, color grading, depth of field and motion blur as independently adjustable effects. Record a focus pull and an indoor transition with per-effect timings. Keep menus and HUD sharp. [Post effects](../post-effects.md), [bloom](../hdr.md#bloom), [settings and plan tests](../../tests/Mantis.Tests/PostEffectTests.cs) and [desktop and browser indoor transition, grading, focus pull, motion blur and timing checks](../../tests/effects-smoke.cs)
-- [ ] `POST-02` Add dynamic resolution with a configurable frame budget and scale limits. Cross an expensive view twice and record scale, response time, image stability and recovery at fixed output resolution.
+- [x] `POST-02` Add dynamic resolution with a configurable frame budget and scale limits. Cross an expensive view twice and record scale, response time, image stability and recovery at fixed output resolution. [Dynamic resolution](../dynamic-resolution.md), [controller tests](../../tests/Mantis.Tests/DynamicResolutionTests.cs) and [desktop and browser fixed-scale, HUD and crossing checks](../../tests/resolution-smoke.cs)
 
 ## Dense worlds
 
@@ -44,7 +44,7 @@ Build on [world visibility and traversal](03-worlds.md) checks `WORLD-08` and `W
 - [ ] `SCALE-01` Test hierarchical depth occlusion through doorways, rapid turns, teleports and destruction. Detect any visible object lost to stale depth and measure the work saved.
 - [ ] `SCALE-02` Generate mesh levels of detail and hierarchical proxies for groups of distant buildings. Record transitions, silhouette error, shader and shadow costs. Invalidate affected proxies after edits.
 - [ ] `SCALE-03` Stream texture mip levels and mesh detail asynchronously within CPU and GPU memory budgets. Test cold loads, cancellation, eviction and a fast return trip. Record fallback duration, peak residency, uploaded bytes and worst frame.
-- [ ] `SCALE-04` Precompile shader variants and warm pipeline caches per device. Measure first use of each effect with cold and warm caches and prove that shader or driver changes invalidate stale entries.
+- [x] `SCALE-04` Precompile shader variants and warm pipeline caches per device. Measure first use of each effect with cold and warm caches and prove that shader or driver changes invalidate stale entries. [Pipeline cache](../pipeline-cache.md) and the [desktop and browser cold and warm first-use, shader edit, pruning and driver checks](../../tests/pipeline-cache-smoke.cs)
 
 ## Long-term experiments
 

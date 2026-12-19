@@ -13,6 +13,7 @@ public partial class GpuHost
     private readonly TemporalHistory _temporal = new();
     // Motion vectors with their own depth, and two history images in the world format that swap each frame.
     private nint _motion, _previousMotion, _motionDepth, _motionPipeline, _mappedMotionPipeline, _temporalPipeline;
+    private GPUTextureFormat _temporalFormat;
     private readonly nint[] _history = new nint[2];
     private (int Width, int Height, GPUTextureFormat Format) _historyShape;
     private int _historyIndex;
@@ -71,7 +72,7 @@ public partial class GpuHost
             MotionVectors = null;
             return false;
         }
-        int bytes = checked(Width * Height * 8);
+        int bytes = checked(RenderWidth * RenderHeight * 8);
         if (_motionDownloadBytes != bytes)
         {
             if (_motionDownload != 0) ReleaseGPUTransferBuffer(_device, _motionDownload);
@@ -79,7 +80,7 @@ public partial class GpuHost
             _motionDownloadBytes = bytes;
         }
         var pass = Require(BeginGPUCopyPass(commands));
-        DownloadFromGPUTexture(pass, Region(_motion, Width, Height),
+        DownloadFromGPUTexture(pass, Region(_motion, RenderWidth, RenderHeight),
             new GPUTextureTransferInfo { TransferBuffer = _motionDownload });
         EndGPUCopyPass(pass);
         return true;
@@ -90,7 +91,7 @@ public partial class GpuHost
         nint mapped = Require(MapGPUTransferBuffer(_device, _motionDownload, false));
         try
         {
-            var halves = new ReadOnlySpan<Half>((void*)mapped, Width * Height * 4);
+            var halves = new ReadOnlySpan<Half>((void*)mapped, RenderWidth * RenderHeight * 4);
             var values = new float[halves.Length];
             for (int i = 0; i < values.Length; i++) values[i] = (float)halves[i];
             MotionVectors = values;
@@ -98,8 +99,8 @@ public partial class GpuHost
         finally { UnmapGPUTransferBuffer(_device, _motionDownload); }
     }
 
-    private long TemporalBytes => (_motion != 0 ? 20L * Width * Height : 0)
-        + (_history[0] != 0 ? 2L * Width * Height * (_historyShape.Format == FloatColor ? 8 : 4) : 0);
+    private long TemporalBytes => (_motion != 0 ? 20L * RenderWidth * RenderHeight : 0)
+        + (_history[0] != 0 ? 2L * RenderWidth * RenderHeight * (_historyShape.Format == FloatColor ? 8 : 4) : 0);
 
     // Jitter the camera for every pass of this frame. Returns the unjittered matrix to restore.
     private Matrix4x4? BeginTemporal(RenderPlan plan, Scene scene)
@@ -115,7 +116,7 @@ public partial class GpuHost
         var unjittered = scene.ViewProjection;
         // Multisampling already covers the pixel. Narrower jitter keeps edges from spreading over two pixels.
         // Motion blur alone does not jitter.
-        scene.ViewProjection = _temporal.Begin(scene, Width, Height, scene.HdrExposure.HasValue ? 1 : 0,
+        scene.ViewProjection = _temporal.Begin(scene, RenderWidth, RenderHeight, scene.HdrExposure.HasValue ? 1 : 0,
             !_temporalActive ? 0 : AntialiasLitScenes && LitSamples > 1 ? .5f : 1);
         return unjittered;
     }
@@ -123,24 +124,30 @@ public partial class GpuHost
     private void PrepareTemporal()
     {
         if (!_motionActive) return;
-        var shape = (Width, Height, _worldFormat);
+        var shape = (RenderWidth, RenderHeight, _worldFormat);
         _freshHistory = false;
         if (_motion != 0 && _historyShape == shape && (_history[0] != 0) == _temporalActive) return;
         ReleaseTemporal(pipelines: false);
+        // The resolve writes the world format. Turning HDR on or off after temporal frames needs a new one.
+        if (_temporalPipeline != 0 && _temporalFormat != _worldFormat)
+        {
+            ReleaseGPUGraphicsPipeline(_device, _temporalPipeline);
+            _temporalPipeline = 0;
+        }
         try
         {
             _motionPipeline = _motionPipeline != 0 ? _motionPipeline : CreateMotionPipeline(false);
             _mappedMotionPipeline = _mappedMotionPipeline != 0 ? _mappedMotionPipeline : CreateMotionPipeline(true);
             _temporalPipeline = _temporalPipeline != 0 ? _temporalPipeline
-                : CreatePipeline("taa", 4, post: true, format: _worldFormat);
+                : CreatePipeline("taa", 4, post: true, format: _temporalFormat = _worldFormat);
             _linearSampler = _linearSampler != 0 ? _linearSampler : LinearSampler();
-            _motion = Target(Width, Height, FloatColor, SampledColor);
-            _previousMotion = Target(Width, Height, FloatColor, SampledColor);
-            _motionDepth = Target(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget);
+            _motion = Target(RenderWidth, RenderHeight, FloatColor, SampledColor);
+            _previousMotion = Target(RenderWidth, RenderHeight, FloatColor, SampledColor);
+            _motionDepth = Target(RenderWidth, RenderHeight, Depth, GPUTextureUsageFlags.DepthStencilTarget);
             if (_temporalActive)
             {
-                _history[0] = Target(Width, Height, _worldFormat, SampledColor);
-                _history[1] = Target(Width, Height, _worldFormat, SampledColor);
+                _history[0] = Target(RenderWidth, RenderHeight, _worldFormat, SampledColor);
+                _history[1] = Target(RenderWidth, RenderHeight, _worldFormat, SampledColor);
             }
             _historyShape = shape;
             _freshHistory = true;
@@ -357,9 +364,9 @@ public partial class GpuHost
                 }
                 Push(commands, uniforms);
                 if (moved != null) PushVertexSurface(commands, moved);
-                bindings[0] = new() { Buffer = _buffers[mesh.Vertices].Handle };
+                bindings[0] = new() { Buffer = VertexBuffer(mesh) };
                 bindings[1] = new() { Buffer = _buffers[instances].Handle };
-                bindings[2] = new() { Buffer = PreviousBuffer(mesh.Vertices, null) };
+                bindings[2] = new() { Buffer = PreviousVertexBuffer(mesh) };
                 bindings[3] = new() { Buffer = PreviousBuffer(instances, i < replaced.Count ? replaced[i] : null) };
                 if (maps != null) bindings[4] = new() { Buffer = _buffers[mesh.Uv1!].Handle };
                 BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 5u : 4u);
