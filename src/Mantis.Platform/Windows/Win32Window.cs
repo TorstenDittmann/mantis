@@ -228,6 +228,17 @@ internal sealed unsafe class Win32Window : WindowBackend
         _ => ((wParam >> 16) & 0xffff) == 1 ? MouseButton.X1 : MouseButton.X2
     };
 
+    // AltGr on European layouts makes Windows send a left Ctrl message just before right Alt, with the same
+    // time stamp. Drop it, as SDL did, so games bound to left Ctrl don't fire on AltGr.
+    private static bool AltGrControl(uint message)
+    {
+        Msg next;
+        if (!PeekMessageW(&next, 0, WM_KEYDOWN, WM_SYSKEYUP, 0)) return false;
+        bool sameDirection = (message is WM_KEYDOWN or WM_SYSKEYDOWN) == (next.Message is WM_KEYDOWN or WM_SYSKEYDOWN);
+        return sameDirection && next.Message != WM_CHAR && next.Message != WM_SYSCHAR && next.WParam == 0x12
+            && ((next.LParam >> 24) & 1) != 0 && next.Time == (uint)GetMessageTime();
+    }
+
     private void KeyMessage(uint message, nuint wParam, nint lParam)
     {
         bool down = message is WM_KEYDOWN or WM_SYSKEYDOWN;
@@ -235,7 +246,7 @@ internal sealed unsafe class Win32Window : WindowBackend
         if (message == WM_SYSKEYDOWN && wParam == 0x73 && ((lParam >> 29) & 1) != 0)
             EventQueue.Push(Event.Of(EventKind.CloseRequested));
         var key = WindowsKeys.From(lParam, wParam);
-        if (key == Key.Unknown) return;
+        if (key == Key.Unknown || (key == Key.LCtrl && AltGrControl(message))) return;
         var layout = WindowsKeys.Layout(wParam);
         if (layout == Key.Unknown) layout = key;
         if (down)
