@@ -186,6 +186,8 @@ with tempfile.TemporaryDirectory(prefix="mantis-sdk-") as folder:
             assert os.access(output / entry, os.X_OK), bundle
             for name in ("wgpu-native.txt",):
                 assert (notices / name).stat().st_size > 0, name
+            # The renderer loads wgpu-native from disk. A single-file publish must not drop it.
+            assert any(p.stat().st_size > 0 for p in output.glob("runtimes/*/native/*wgpu_native.*")), bundle
         assert bundle["entry"] == entry and (output / entry).stat().st_size > 0, bundle
         assert (notices / license_file).read_bytes() == (sdk / "LICENSE").read_bytes()
         for name in ("DOTNET.txt", "THIRD-PARTY-NOTICES.txt"):
