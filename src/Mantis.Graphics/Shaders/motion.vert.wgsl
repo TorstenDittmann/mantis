@@ -5,6 +5,7 @@ struct Motion {
     material: vec4<f32>,
     pbrBase: vec4<f32>,
     pbrRegion: vec4<f32>,
+    eyes: array<vec4<f32>, 2>,
 }
 
 struct gl_PerVertex {

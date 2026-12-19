@@ -307,8 +307,12 @@ public static class RenderGraph
             {
                 if (scene.Resolve == null)
                     throw new ArgumentException("RenderPass.Accumulate requires Scene.Resolve to read the layer.");
-                if (batch.Mesh.Maps != null || batch.Mesh.Shading != null)
-                    throw new ArgumentException("An accumulation draw takes plain vertices. Remove SurfaceMaps and Shading.");
+                if (batch.Mesh.Maps != null)
+                    throw new ArgumentException("An accumulation draw takes plain vertices. Remove SurfaceMaps.");
+                // Only a surface's vertex function runs there: it moves the vertex and sets the value it adds.
+                if (batch.Mesh.Shading is { } moved && moved.Shader.Vertex == null)
+                    throw new ArgumentException($"An accumulation draw runs only a vertex function, and surface " +
+                        $"'{moved.Shader.Name}' has none. Remove Shading or give the surface a vertex function.");
             }
             if (batch.SoftDistance != 0)
             {

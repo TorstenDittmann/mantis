@@ -83,6 +83,7 @@ public sealed class TemporalHistory
     private bool _valid, _active;
     private Matrix4x4 _current;
     private float _currentTime;
+    private Vector3 _currentEye, _previousEye;
 
     /// <summary>Frames since the last reset. Zero means this frame has no history.</summary>
     public int Frame { get; private set; }
@@ -102,6 +103,9 @@ public sealed class TemporalHistory
     /// <summary>Lighting.EyeTime.W of this frame and the previous one, for animated foliage.</summary>
     public float CurrentTime => _currentTime;
     public float PreviousTime => _previousTime;
+    /// <summary>The camera position (Lighting.EyeTime) of this frame and the previous one, for vertex functions.</summary>
+    public Vector3 CurrentEye => _currentEye;
+    public Vector3 PreviousEye => _previousEye;
 
     /// <summary>Drop the history, for example after a replay seek. The next frame starts again.</summary>
     public void Invalidate()
@@ -144,6 +148,8 @@ public sealed class TemporalHistory
             : key.Shot != _key.Shot ? "cut" : null;
         _current = scene.ViewProjection;
         _currentTime = scene.Lighting?.EyeTime.W ?? 0;
+        var eye = scene.Lighting?.EyeTime ?? default;
+        _currentEye = new Vector3(eye.X, eye.Y, eye.Z);
         if (reason != null)
         {
             Frame = 0;
@@ -151,6 +157,7 @@ public sealed class TemporalHistory
             LastReason = reason;
             _previous = _current;
             _previousTime = _currentTime;
+            _previousEye = _currentEye;
         }
         else Frame++;
         _pending = null;
@@ -187,6 +194,7 @@ public sealed class TemporalHistory
         }
         _previous = _current;
         _previousTime = _currentTime;
+        _previousEye = _currentEye;
         _valid = true;
         _last.Clear();
         if (_batches != null)

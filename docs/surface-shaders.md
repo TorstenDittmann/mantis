@@ -139,6 +139,7 @@ Add it to the surface in `Art/prepare.json`. The vertex function reads the same 
 | --- | --- | --- |
 | `vec3 position` | World position: the instance transform applied to the vertex | Projected by the camera, the sun cascades and the light faces |
 | `vec3 normal` | World normal: the inverse transpose of the instance basis applied to the vertex normal | Normalized. Zero keeps the starting normal. |
+| `vec4 color` | The vertex color, `i.color` | The vertex color of the color, transparent and cutout programs. In the [accumulation layer](accumulation.md#move-splats-on-the-gpu) it is the value the splat adds. |
 
 | `VertexInput i` field | Meaning |
 | --- | --- |
@@ -148,12 +149,13 @@ Add it to the surface in `Art/prepare.json`. The vertex function reads the same 
 | `uv`, `color` | Vertex texture coordinates and color |
 | `instance` | `Instance.Color` of this draw, as in the surface function |
 | `time` | `Lighting.EyeTime.W`, the same seconds the surface function reads |
+| `eye` | The position of the camera that draws the view, `Lighting.EyeTime.xyz`. Shadow passes see the main camera's eye, and a [camera view](camera-views.md) its own. |
 
-The engine compiles the function into every program that draws the mesh: the color and transparent passes, sun cascades, local light shadows, the camera depth prepass that ambient occlusion, contact shadows, fog and soft particles read, and the motion vector pass. Shadows, occlusion and temporal anti-aliasing therefore follow the moved geometry. The motion pass runs the function twice, with this frame's transform, instance color and seconds and with the previous frame's, so a vertex that moves only because time advanced still gets a motion vector. Parameters are this frame's in both calls.
+The engine compiles the function into every program that draws the mesh: the color and transparent passes, sun cascades, local light shadows, the camera depth prepass that ambient occlusion, contact shadows, fog and soft particles read, the motion vector pass and, for `RenderPass.Accumulate` batches, the accumulation layer. Shadows, occlusion and temporal anti-aliasing therefore follow the moved geometry. The motion pass runs the function twice, with this frame's transform, instance color, seconds and eye and with the previous frame's, so a vertex that moves only because time advanced still gets a motion vector. Parameters are this frame's in both calls.
 
-`hash21` and `noise2` are available. The function cannot read textures, the camera or other vertices. Keep it a pure function of its inputs and the parameters, so every pass computes the same position. A mesh with `SurfaceMaps` keeps its cutouts: shadows of a moved mesh with maps use the moved positions and the base map's alpha.
+`hash21` and `noise2` are available. The function cannot read textures, the camera's projection or other vertices. A function that reads `i.eye` moves with the camera, so a camera view can see the vertex somewhere other than the main camera does. Keep it a pure function of its inputs and the parameters, so every pass computes the same position. A mesh with `SurfaceMaps` keeps its cutouts: shadows of a moved mesh with maps use the moved positions and the base map's alpha.
 
-Each vertex function is compiled offline with the surface. `prepare` writes six WGSL vertex programs into the same prepared file and recompiles the surface when either source changes. A compile error names the vertex file and line. Surfaces without a vertex function prepare exactly as before, and their prepared files keep their names. Parameter names `model` and `previousModel` are reserved when a vertex function is present, because the vertex templates define them as macros. Do not declare globals in the vertex file with names the engine vertex templates use, such as `world` or `camera`. The compiler reports such a collision at the line.
+Each vertex function is compiled offline with the surface. `prepare` writes seven WGSL vertex programs into the same prepared file and recompiles the surface when either source changes. A compile error names the vertex file and line. Surfaces without a vertex function prepare exactly as before, and their prepared files keep their names. Parameter names `model` and `previousModel` are reserved when a vertex function is present, because the vertex templates define them as macros. Do not declare globals in the vertex file with names the engine vertex templates use, such as `world` or `camera`. The compiler reports such a collision at the line.
 
 ### Culling and picking
 

@@ -162,7 +162,7 @@ public sealed class SurfaceShader
             {
                 var programs = SurfaceVertex.Keys.Select(key => Text(stage, key)).ToArray();
                 vertex = new SurfaceVertex(Text(stage, "glsl"), programs[0], programs[1], programs[2], programs[3],
-                    programs[4], programs[5]);
+                    programs[4], programs[5], programs[6]);
             }
             return new SurfaceShader(Text(root, "name"), names, defaults, Text(root, "wgsl"), Text(root, "glsl"),
                 root.TryGetProperty("mappedWgsl", out _) ? Text(root, "mappedWgsl") : null, vertex);
@@ -196,7 +196,7 @@ public sealed class SurfaceShader
 public sealed class SurfaceVertex
 {
     /// <summary>JSON keys of the programs in a prepared surface file, in constructor order.</summary>
-    internal static readonly string[] Keys = ["color", "mapped", "shadow", "cutout", "motion", "mappedMotion"];
+    internal static readonly string[] Keys = ["color", "mapped", "shadow", "cutout", "motion", "mappedMotion", "accumulate"];
 
     /// <param name="glsl">The vertex function and parameter macros, as appended to the template.</param>
     /// <param name="color">Vertex stage of the color and transparent programs.</param>
@@ -205,8 +205,9 @@ public sealed class SurfaceVertex
     /// <param name="cutout">Vertex stage of depth with SurfaceMaps cutouts.</param>
     /// <param name="motion">Vertex stage of the motion vector pass.</param>
     /// <param name="mappedMotion">Vertex stage of the motion vector pass with SurfaceMaps.</param>
+    /// <param name="accumulate">Vertex stage of the accumulation layer, for RenderPass.Accumulate batches.</param>
     public SurfaceVertex(string glsl, string color, string mapped, string shadow, string cutout, string motion,
-        string mappedMotion)
+        string mappedMotion, string accumulate)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(glsl);
         Glsl = glsl;
@@ -216,6 +217,7 @@ public sealed class SurfaceVertex
         Cutout = Check(cutout, nameof(cutout));
         Motion = Check(motion, nameof(motion));
         MappedMotion = Check(mappedMotion, nameof(mappedMotion));
+        Accumulate = Check(accumulate, nameof(accumulate));
 
         static string Check(string wgsl, string argument)
         {
@@ -231,9 +233,10 @@ public sealed class SurfaceVertex
     public string Cutout { get; }
     public string Motion { get; }
     public string MappedMotion { get; }
+    public string Accumulate { get; }
 
     internal IEnumerable<(string Key, string Code)> Programs =>
-        Keys.Zip([Color, Mapped, Shadow, Cutout, Motion, MappedMotion]);
+        Keys.Zip([Color, Mapped, Shadow, Cutout, Motion, MappedMotion, Accumulate]);
 }
 
 /// <summary>
