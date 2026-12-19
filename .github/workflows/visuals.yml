@@ -126,11 +126,11 @@ jobs:
       - name: Cross-fade and bend looping sounds in the browser
         run: python -B tests/loops-web-smoke.py
       - name: Load selected assets from detached desktop and web bundles
-        run: python -B tests/asset-targets-smoke.py
+        run: dotnet run tests/asset-targets-smoke.cs
       - name: Compare image quality and resource cost after simplifying a flagged draw
-        run: python -B tests/audit-smoke.py --native --web
+        run: dotnet run tests/audit-smoke.cs -- --native --web
       - name: Compare prepared mesh silhouettes and ray hits at two camera ranges
-        run: python -B tests/mesh-details-smoke.py --native --web
+        run: dotnet run tests/mesh-details-smoke.cs -- --native --web
       - name: Check the self-contained desktop player
         run: |
           dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export desktop --project samples/Breakwater --out artifacts/standalone-desktop

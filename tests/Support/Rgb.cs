@@ -26,6 +26,15 @@ public sealed class Rgb(int width, int height, byte[] pixels, byte[]? alpha = nu
 
     public static Rgb Load(string path) => FromPng(File.ReadAllBytes(path));
 
+    /// <summary>The image as an opaque 8-bit RGBA PNG.</summary>
+    public byte[] Png()
+    {
+        var rgba = new byte[Width * Height * 4];
+        for (int i = 0, j = 0, k = 0; i < Pixels.Length; i += 3, j += 4, k++)
+            (rgba[j], rgba[j + 1], rgba[j + 2], rgba[j + 3]) = (Pixels[i], Pixels[i + 1], Pixels[i + 2], Alpha?[k] ?? 255);
+        return PngWriter.Encode(Width, Height, rgba);
+    }
+
     public (byte R, byte G, byte B) Pixel(int x, int y)
     {
         var i = (y * Width + x) * 3;

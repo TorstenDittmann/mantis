@@ -208,7 +208,7 @@ Preparation stages the new files on the project's filesystem and verifies their 
 3. If hashes or directory contents disagree, preserve both directories for inspection. The CLI refuses to replace unknown files or follow symbolic links. Once recovery succeeds, verify with `prepare --check` using the same target.
 4. A process stopped before activation or after retirement may leave a separate `.mantis-prepare-<guid>/` directory. The engine ignores these. Once no prepare process is running and the active generation passes verification, inspect the leftover folder before moving it aside.
 
-The [interruption test](../tests/prepare-recovery-smoke.py) kills the process after individual moves, including during recovery. It covers process interruption. It does not establish durability during a filesystem failure or power loss. The [export test](../tests/asset-targets-smoke.py) detaches the source directory and compares the packaged images and replay state on both platforms.
+The [interruption test](../tests/prepare-recovery-smoke.py) kills the process after individual moves, including during recovery. It covers process interruption. It does not establish durability during a filesystem failure or power loss. The [export test](../tests/asset-targets-smoke.cs) detaches the source directory and compares the packaged images and replay state on both platforms.
 
 ## Limits
 

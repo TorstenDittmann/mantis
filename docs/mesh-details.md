@@ -69,8 +69,8 @@ Use mesh-local coordinates and distances. For a transformed instance, inverse-tr
 
 ```sh
 dotnet build -c Release
-python3 -B tests/mesh-details-smoke.py
-python3 -B tests/mesh-details-smoke.py --native --web --out artifacts/mesh-review
+dotnet run tests/mesh-details-smoke.cs
+dotnet run tests/mesh-details-smoke.cs -- --native --web --out artifacts/mesh-review
 ```
 
-The first test uses only Python's standard library and .NET. The optional capture step uses the [visual test dependencies](testing.md). The [fixture](../tests/mesh-details-game.cs) samples opposite sides of a mirrored UV seam, tests a hit and two misses at every step, and submits each level from two fixed cameras. The [comparison](../tests/mesh-details-smoke.py) measures pixels inside exactly one of the two silhouettes divided by full-resolution coverage. Compare ticks 20 and 40 with 0, then 80 and 100 with 60. Each difference must stay below 2%. This test measures one original curved vessel. Check the silhouette of each shipped asset on its own route.
+The first test needs only .NET. The optional capture step uses the [visual test dependencies](testing.md). The [fixture](../tests/mesh-details-game.cs) samples opposite sides of a mirrored UV seam, tests a hit and two misses at every step, and submits each level from two fixed cameras. The [comparison](../tests/mesh-details-smoke.cs) measures pixels inside exactly one of the two silhouettes divided by full-resolution coverage. Compare ticks 20 and 40 with 0, then 80 and 100 with 60. Each difference must stay below 2%. This test measures one original curved vessel. Check the silhouette of each shipped asset on its own route.

@@ -69,9 +69,9 @@ jobs:
       - name: Audit replay frames and diagnose broken assets without a GPU
         run: python3 -B tests/audit-agent-smoke.py
       - name: Check offline mesh preparation, ray queries and triangle budgets
-        run: python3 -B tests/mesh-details-smoke.py
+        run: dotnet run tests/mesh-details-smoke.cs
       - name: Repair a broken game over the same MCP connection
-        run: python3 tests/agent-iteration-smoke.py
+        run: dotnet run tests/agent-iteration-smoke.cs
       - name: Cancel a build and race two agents on one project
         run: python3 tests/agent-cancel-smoke.py
       - name: Verify all showcase replays
@@ -116,8 +116,7 @@ jobs:
           python3 -B tools/beta_kit.py artifacts/rebuild artifacts/kits --tag "$tag" --commit "$GITHUB_SHA"
           (cd artifacts/kits && sha256sum -c *.zip.sha256 && unzip -q *.zip)
           (cd artifacts/kits/Mantis-*/ && sha256sum -c SHA256SUMS)
-          python3 -m pip install playwright
-          CHROMIUM_PATH=$(command -v google-chrome) python3 -B tests/agent-iteration-smoke.py --package artifacts/kits/Mantis-*/packages/*.nupkg --out artifacts/beta-session
+          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/agent-iteration-smoke.cs -- --package artifacts/kits/Mantis-*/packages/*.nupkg --out artifacts/beta-session
           echo "sha256=$(sha256sum artifacts/kits/*.zip | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       - name: Keep the tested ZIP for the release workflow
         if: inputs.release-tag != ''

@@ -48,7 +48,7 @@ python3 tests/project-smoke.py
 python3 tests/examples-smoke.py
 python3 tests/commands-smoke.py
 python3 tests/trace-soak.py
-python3 tests/agent-iteration-smoke.py
+dotnet run tests/agent-iteration-smoke.cs
 python3 tests/agent-cancel-smoke.py  # Linux
 ```
 
