@@ -398,12 +398,15 @@ public partial class GpuHost : IDisposable
             : Require(BeginGPURenderPass(commands, colors, 1, depth));
         try
         {
-            var pipeline = required switch
+            // Lit programs leave out the features this pass's fragment block turns off.
+            var uniforms = lit && !shadow ? FragmentUniforms(view, required) : default;
+            _unused = lit && !shadow ? Unused(MemoryMarshal.Cast<byte, float>(uniforms)) : UnusedFeatures.None;
+            var pipeline = Specialized(required switch
             {
                 RenderPass.Shadow => _shadowPipeline,
                 RenderPass.Transparent => lit ? _litAlphaPipeline : _alphaPipeline,
                 _ => lit ? _litPipeline : _pipeline
-            };
+            });
             BindGPUGraphicsPipeline(pass, pipeline);
             if (!shadow)
             {
@@ -421,11 +424,7 @@ public partial class GpuHost : IDisposable
                     PreviousDepthBinding
                 ];
                 BindGPUFragmentSamplers(pass, 0, textures, lit ? LitSamplers : 1u);
-                if (lit)
-                {
-                    var bytes = FragmentUniforms(view, required);
-                    PushGPUFragmentUniformData(commands, 0, bytes, (uint)bytes.Length);
-                }
+                if (lit) PushGPUFragmentUniformData(commands, 0, uniforms, (uint)uniforms.Length);
             }
             // Only the main transparent pass reads the copy. The opaque pass may be writing it.
             _sampleRefraction = transparent && view == null && _refractionColor != 0;
@@ -549,6 +548,7 @@ public partial class GpuHost : IDisposable
                     RenderPass.Transparent => _mappedAlphaPipeline,
                     _ => _mappedPipeline
                 } : pipeline;
+            wanted = Specialized(wanted);
             if (wanted != bound)
             {
                 BindGPUGraphicsPipeline(pass, wanted);
@@ -674,9 +674,9 @@ public partial class GpuHost : IDisposable
             ReleaseEffects(pipeline: true);
             ReleaseViews();
             ReleaseScreens();
-            if (_postPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _postPipeline);
-            if (_alphaPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _alphaPipeline);
-            if (_pipeline != 0) ReleaseGPUGraphicsPipeline(_device, _pipeline);
+            if (_postPipeline != 0) ReleasePipeline(_postPipeline);
+            if (_alphaPipeline != 0) ReleasePipeline(_alphaPipeline);
+            if (_pipeline != 0) ReleasePipeline(_pipeline);
             ReleaseDepthResolve();
             if (_sampler != 0) ReleaseGPUSampler(_device, _sampler);
             if (_depth != 0) ReleaseTarget(_depth);

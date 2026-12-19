@@ -179,9 +179,9 @@ public partial class GpuHost
             TemporalStatus = "off";
         }
         if (!pipelines) return;
-        if (_motionPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _motionPipeline);
-        if (_mappedMotionPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _mappedMotionPipeline);
-        if (_temporalPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _temporalPipeline);
+        if (_motionPipeline != 0) ReleasePipeline(_motionPipeline);
+        if (_mappedMotionPipeline != 0) ReleasePipeline(_mappedMotionPipeline);
+        if (_temporalPipeline != 0) ReleasePipeline(_temporalPipeline);
         _motionPipeline = _mappedMotionPipeline = _temporalPipeline = 0;
     }
 

@@ -116,14 +116,14 @@ public partial class GpuHost
     // The prepass programs follow the lit sample count, so they go with the lit color programs.
     private void ReleasePrepass()
     {
-        if (_prepassPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _prepassPipeline);
-        if (_prepassCutoutPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _prepassCutoutPipeline);
+        if (_prepassPipeline != 0) ReleasePipeline(_prepassPipeline);
+        if (_prepassCutoutPipeline != 0) ReleasePipeline(_prepassCutoutPipeline);
         _prepassPipeline = _prepassCutoutPipeline = 0;
     }
 
     private void ReleaseDepthResolve()
     {
-        if (_depthResolvePipeline != 0) ReleaseGPUGraphicsPipeline(_device, _depthResolvePipeline);
+        if (_depthResolvePipeline != 0) ReleasePipeline(_depthResolvePipeline);
         _depthResolvePipeline = 0;
     }
 }

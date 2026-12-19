@@ -1,0 +1,9 @@
+**Lit programs leave out the features a pass turns off**
+
+Software rasterizers spent most of each lit frame in the 3,500-line lit and mapped fragment programs, including the code for features a pass never uses. SwiftShader and lavapipe pay for every branch a shader keeps, taken or not. A 720×371 Outpost frame took about 8 seconds in headless Chromium.
+
+- [lit.frag](../../src/Mantis.Graphics/Shaders/lit.frag) declares ten specialization constants: `NO_CASCADES`, `NO_CONTACT_SHADOWS`, `NO_CLOUD_SHADOWS`, `NO_WEATHER`, `NO_LOCAL_LIGHTS`, `NO_SCREEN_REFLECTIONS`, `NO_SCREEN_OCCLUSION`, `NO_PROBES`, `NO_TRANSMISSION` and `NO_DEBUG_VIEWS`. Each defaults to false and joins the existing runtime check, so a general program behaves as before. naga cannot translate operations on specialization constants, so the shader reads each one on its own.
+- [ShaderFeatures.cs](../../src/Mantis.Graphics/ShaderFeatures.cs) reads the fragment block each lit pass pushes, using the same checks as the shader, and binds a copy of the lit, mapped or surface program compiled with those features left out. The copy rewrites naga's `override` declarations as plain WGSL constants, so neither wgpu-native nor the browser needs pipeline-overridable constants. Copies are cached per program and released with it. `MANTIS_SPECIALIZE=0` turns specialization off on the desktop.
+- FirstLight and Verdigris prepared surfaces were regenerated, because the surface template changed.
+
+Measured locally on 4 cores with SwiftShader and lavapipe: the Outpost frame drops from about 8s to 1.9s with identical pixels. The 30 software-rendering checks that passed in both runs took 1,313s before and 941s after. `sequence-smoke` went from 108s to 35s, `pelagic-smoke` from 57s to 23s and `weather-smoke` from 46s to 22s. All 39 software-rendering checks and the Release suite pass. Arcade exports were not re-timed.
