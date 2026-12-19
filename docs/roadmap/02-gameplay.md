@@ -17,6 +17,7 @@
 - [x] `PLAY-09` Ship an original sample with win, defeat, interruption, resume and a profile upgrade. Verify an agent can replay every outcome without writing a live save. [Starfall](../../samples/Starfall) and [game loop regression](../../tests/game-loop-smoke.cs)
 - [ ] `PLAY-10` Record results on physical controllers, sound devices and supported screen sizes and browsers, including blocked pointer capture and audio activation. [Device procedure](../playability.md#check-a-physical-device), [restricted iframe test](../../tests/command-web-smoke.cs) and [audio activation test](../../tests/project-web-smoke.cs). Physical results are outstanding.
 - [x] `PLAY-11` Loop ambient beds and machine sounds, cross-fade them, bend their pitch and stop them through both hosts. The same replay must send the same audio commands. [Loop tests](../../tests/Mantis.Tests/LoopingAudioTests.cs) and [browser regression](../../tests/loops-web-smoke.cs)
+- [x] `PLAY-12` Let a game own its main loop, input model and commands. Poll raw events, step a fixed tick, draw with interpolation and remap 30 or more actions with payloads, with captures, profiling and asset reloads on request. [Guide](../game-loop.md), [action tests](../../tests/Mantis.Tests/ActionMapTests.cs) and [Picket regression](../../tests/picket-smoke.cs)
 
 ## What to preserve
 

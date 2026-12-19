@@ -1,0 +1,344 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Reflection;
+using System.Text.Json.Nodes;
+using Mantis.Core;
+using Mantis.Game;
+using Mantis.Platform;
+using Mantis.Rendering;
+
+namespace Mantis.Native;
+
+/// <summary>
+/// Settings for a <see cref="LoopHost"/>. <see cref="Parse"/> reads the standard command line options so every
+/// game-owned host accepts the same flags for captures, profiling and asset reloads.
+/// </summary>
+public sealed record LoopOptions
+{
+    public string Title { get; init; } = "Mantis";
+    public int Width { get; init; } = 1280;
+    public int Height { get; init; } = 720;
+    /// <summary>auto, review, standard or cinematic, as for <c>mantis play --quality</c>.</summary>
+    public string Quality { get; init; } = "auto";
+    public int TicksPerSecond { get; init; } = 60;
+    /// <summary>Draw into offscreen targets without opening a window, for captures and tests.</summary>
+    public bool Offscreen { get; init; }
+    /// <summary>
+    /// Step exactly one tick per frame with a blend of 1, ignoring the wall clock. Captures and tests use it
+    /// so the same input gives the same frame on every machine.
+    /// </summary>
+    public bool Lockstep { get; init; }
+    /// <summary>The most ticks one frame may run after a stall. Later ticks are dropped, not queued.</summary>
+    public int MaxCatchUpTicks { get; init; } = 8;
+    /// <summary>Stop after this many presented frames.</summary>
+    public int? Frames { get; init; }
+    /// <summary>Write the frame given by <see cref="CaptureFrame"/> to this new PNG, with a JSON receipt beside it.</summary>
+    public string? CapturePath { get; init; }
+    /// <summary>The frame to capture, counted from 0. Defaults to the last of <see cref="Frames"/>.</summary>
+    public int? CaptureFrame { get; init; }
+    /// <summary>Time each frame on the CPU and GPU and add the statistics to <see cref="LoopHost.Report"/>.</summary>
+    public bool Profile { get; init; }
+    /// <summary>The signal file that <c>mantis play --watch</c> writes after each asset preparation.</summary>
+    public string? ReloadSignal { get; init; }
+    /// <summary>An Assets directory with a manifest.json to reload whenever a file in it changes.</summary>
+    public string? WatchAssets { get; init; }
+    /// <summary>The assembly whose <see cref="Assets.Load(Assembly)"/> a reload replaces. Defaults to the entry assembly.</summary>
+    public Assembly? AssetAssembly { get; init; }
+
+    /// <summary>
+    /// Read the loop host's options from a command line and return the arguments it did not recognise, for the
+    /// game to read. Options: <c>--width N</c>, <c>--height N</c>, <c>--quality NAME</c>, <c>--offscreen</c>,
+    /// <c>--lockstep</c>, <c>--frames N</c>, <c>--capture FILE.png</c>, <c>--capture-frame N</c>,
+    /// <c>--profile</c>, <c>--reload SIGNAL</c> and <c>--watch-assets DIR</c>.
+    /// </summary>
+    public static LoopOptions Parse(string[] args, out string[] rest, LoopOptions? defaults = null)
+    {
+        var options = defaults ?? new LoopOptions();
+        var others = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < args.Length; i++)
+        {
+            string arg = args[i];
+            bool flag = arg is "--offscreen" or "--lockstep" or "--profile";
+            bool known = flag || arg is "--width" or "--height" or "--quality" or "--frames" or "--capture"
+                or "--capture-frame" or "--reload" or "--watch-assets";
+            if (!known)
+            {
+                others.Add(arg);
+                continue;
+            }
+            if (!seen.Add(arg)) throw new ArgumentException($"Repeated option '{arg}'.");
+            string Value() => i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal)
+                ? args[++i] : throw new ArgumentException($"Expected a value for {arg}.");
+            int Number(int min, int max)
+            {
+                string value = Value();
+                return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n >= min && n <= max
+                    ? n : throw new ArgumentException($"{arg} expects an integer from {min} to {max}.");
+            }
+            options = arg switch
+            {
+                "--offscreen" => options with { Offscreen = true },
+                "--lockstep" => options with { Lockstep = true },
+                "--profile" => options with { Profile = true },
+                "--width" => options with { Width = Number(64, 8192) },
+                "--height" => options with { Height = Number(64, 8192) },
+                "--quality" => options with { Quality = GpuQuality(Value()) },
+                "--frames" => options with { Frames = Number(1, 10_000_000) },
+                "--capture" => options with { CapturePath = Value() },
+                "--capture-frame" => options with { CaptureFrame = Number(0, 10_000_000) },
+                "--reload" => options with { ReloadSignal = Value() },
+                _ => options with { WatchAssets = Value() }
+            };
+        }
+        rest = [.. others];
+        options.Validate();
+        return options;
+    }
+
+    private static string GpuQuality(string value) => NativeHost.ValidateQuality(value);
+
+    internal void Validate()
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(Title);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(Width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(Height);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(TicksPerSecond);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxCatchUpTicks);
+        NativeHost.ValidateQuality(Quality);
+        if (CaptureFrame != null && CapturePath == null) throw new ArgumentException("--capture-frame needs --capture.");
+        if (CapturePath != null && CaptureFrame == null && Frames == null)
+            throw new ArgumentException("Choose the frame to capture with --capture-frame or --frames.");
+        if (CaptureFrame >= Frames) throw new ArgumentException("--capture-frame must come before the last of --frames.");
+        if (CapturePath != null && !CapturePath.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("--capture expects a .png path.");
+        if (ReloadSignal != null && WatchAssets != null) throw new ArgumentException("Use --reload or --watch-assets, not both.");
+    }
+}
+
+/// <summary>
+/// A host for games that own their main loop, input model and netcode. The game calls
+/// <see cref="BeginFrame"/>, reads the raw platform <see cref="Events"/>, steps its own simulation the
+/// returned number of fixed ticks, and calls <see cref="Present"/> with a scene drawn at <see cref="Blend"/>
+/// between its previous and current tick. Captures, frame profiling and asset hot reload are opt-in
+/// through <see cref="LoopOptions"/>. Use it on the thread that created it, which must be the main
+/// thread on macOS.
+/// </summary>
+public sealed class LoopHost : IDisposable
+{
+    private readonly List<Event> _events = [];
+    private readonly FixedClock _clock;
+    private readonly Stopwatch _timer = new();
+    private TimeSpan _previous;
+    private readonly List<double> _frameMs = [], _submitMs = [], _waitMs = [];
+    private long _frameStart;
+    private string? _capture;
+    private readonly List<string> _captures = [];
+    private readonly AssetReloader? _reloader;
+    private readonly bool _pads;
+    private bool _disposed;
+
+    public LoopOptions Options { get; }
+    /// <summary>The renderer and window. Its properties, such as <see cref="GpuHost.Width"/>, are available as usual.</summary>
+    public NativeHost Renderer { get; }
+    /// <summary>The window, or null offscreen. Set <see cref="Window.RelativeMouse"/> and <see cref="Window.TextInput"/> here.</summary>
+    public Window? Window => Renderer.Window;
+    /// <summary>False once the window was closed, the process was asked to quit, <see cref="Stop"/> was called or <see cref="LoopOptions.Frames"/> ran out.</summary>
+    public bool Running { get; private set; } = true;
+    /// <summary>Presented frames so far.</summary>
+    public int Frame { get; private set; }
+    /// <summary>Ticks handed to the game so far.</summary>
+    public long Ticks { get; private set; }
+    /// <summary>Ticks the clock owed but the frame dropped, because a stall exceeded <see cref="LoopOptions.MaxCatchUpTicks"/>.</summary>
+    public long DroppedTicks { get; private set; }
+    /// <summary>How far the wall clock is past the last tick, from 0 to 1. Draw the scene this far from the previous tick.</summary>
+    public float Blend => Options.Lockstep ? 1 : _clock.Blend;
+    /// <summary>Every platform event since the previous <see cref="BeginFrame"/>, in order, including quit and resize events.</summary>
+    public IReadOnlyList<Event> Events => _events;
+    /// <summary>Outcomes of asset reloads, newest last.</summary>
+    public IReadOnlyList<JsonObject> Reloads => _reloader?.Outcomes ?? [];
+
+    /// <summary>
+    /// Called after a reload installed new assets for <see cref="LoopOptions.AssetAssembly"/>. Rebuild meshes,
+    /// materials and other presentation caches here. If it throws, the previous assets are reinstalled, the
+    /// handler runs again with them and the window title reports the failure.
+    /// </summary>
+    public event Action<Assets>? AssetsReloaded;
+
+    public LoopHost(LoopOptions options)
+    {
+        options.Validate();
+        Options = options;
+        _clock = new FixedClock(options.TicksPerSecond);
+        Renderer = new NativeHost(options.Width, options.Height, options.Offscreen, options.Title, options.Quality)
+        {
+            ProfileFrames = options.Profile
+        };
+        if (options.CapturePath != null)
+        {
+            string path = Path.GetFullPath(options.CapturePath);
+            if (Path.Exists(path) || Path.Exists(path + ".json")) throw new ArgumentException("Choose a new PNG path for --capture.");
+        }
+        try
+        {
+            if (Window != null && Gamepads.Init())
+            {
+                _pads = true;
+                foreach (uint id in Gamepads.Connected()) Gamepads.Open(id);
+            }
+            var assembly = options.AssetAssembly ?? Assembly.GetEntryAssembly();
+            if (options.ReloadSignal != null || options.WatchAssets != null)
+                _reloader = new AssetReloader(options, assembly ?? throw new InvalidOperationException("No assembly to reload assets for."));
+        }
+        catch
+        {
+            Renderer.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>End the loop after the current frame.</summary>
+    public void Stop() => Running = false;
+
+    /// <summary>Write the next presented frame to a new PNG, with a JSON receipt beside it.</summary>
+    public void Capture(string path)
+    {
+        path = Path.GetFullPath(path);
+        if (!path.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || Path.Exists(path) || Path.Exists(path + ".json"))
+            throw new ArgumentException("Choose a new PNG path.");
+        _capture = path;
+    }
+
+    /// <summary>
+    /// Start a frame: collect platform events, apply pending asset reloads and return how many fixed ticks the
+    /// game should step now. Resizes are handled before the events are returned.
+    /// </summary>
+    public int BeginFrame()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        long now = Stopwatch.GetTimestamp();
+        if (Options.Profile && _frameStart != 0) _frameMs.Add(Stopwatch.GetElapsedTime(_frameStart, now).TotalMilliseconds);
+        _frameStart = now;
+        _events.Clear();
+        bool resize = false;
+        while (EventQueue.Poll(out var e))
+        {
+            switch (e.Kind)
+            {
+                case EventKind.Quit or EventKind.CloseRequested: Running = false; break;
+                case EventKind.PixelSizeChanged or EventKind.ScaleChanged: resize = true; break;
+                case EventKind.PadAdded when _pads: Gamepads.Open(e.Pad); break;
+                case EventKind.PadRemoved when _pads: Gamepads.Close(e.Pad); break;
+            }
+            _events.Add(e);
+        }
+        if (resize && Window != null) Renderer.FollowWindow();
+        if (!_timer.IsRunning)
+        {
+            _timer.Start();
+            _previous = TimeSpan.Zero;
+        }
+        if (_reloader?.Poll(_timer.Elapsed) is { } loaded) Apply(loaded);
+
+        int steps;
+        if (Options.Lockstep) steps = 1;
+        else
+        {
+            var elapsed = _timer.Elapsed;
+            steps = _clock.Advance(elapsed - _previous);
+            _previous = elapsed;
+            if (steps > Options.MaxCatchUpTicks)
+            {
+                DroppedTicks += steps - Options.MaxCatchUpTicks;
+                steps = Options.MaxCatchUpTicks;
+            }
+        }
+        Ticks += steps;
+        return steps;
+    }
+
+    private void Apply(AssetReloader.Loaded loaded)
+    {
+        try
+        {
+            AssetsReloaded?.Invoke(loaded.Assets);
+            _reloader!.Accept(loaded);
+            Renderer.SetTitle(Options.Title);
+        }
+        catch (Exception e)
+        {
+            Assets.Replace(loaded.Assembly, loaded.Previous);
+            try { AssetsReloaded?.Invoke(loaded.Previous); }
+            catch (Exception again) { Console.Error.WriteLine($"Mantis hot reload: restoring failed. {again.GetBaseException().Message}"); }
+            _reloader!.Reject(loaded.Revision, e.GetBaseException().Message);
+            Renderer.SetTitle($"{Options.Title} · reload failed, showing the last good version");
+        }
+    }
+
+    /// <summary>Draw and present the frame. Writes a capture when one is due and stops after <see cref="LoopOptions.Frames"/>.</summary>
+    public void Present(Scene scene)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        string? png = _capture;
+        if (png == null && Options.CapturePath != null && Frame == (Options.CaptureFrame ?? Options.Frames!.Value - 1))
+            png = Path.GetFullPath(Options.CapturePath);
+        _capture = null;
+        Renderer.Draw(scene, png);
+        if (png != null)
+        {
+            _captures.Add(png);
+            File.WriteAllText(png + ".json", new JsonObject
+            {
+                ["path"] = png, ["frame"] = Frame, ["ticks"] = Ticks, ["width"] = Renderer.Width, ["height"] = Renderer.Height,
+                ["driver"] = Renderer.Driver, ["rendererBuild"] = typeof(NativeHost).Module.ModuleVersionId.ToString()
+            }.ToJsonString() + Environment.NewLine);
+        }
+        if (Options.Profile)
+        {
+            _submitMs.Add(Renderer.LastTimings.SubmissionMs);
+            _waitMs.Add(Renderer.LastTimings.WaitMs);
+        }
+        Frame++;
+        if (Frame >= Options.Frames) Running = false;
+    }
+
+    /// <summary>A JSON summary of the run: frames, ticks, renderer, captures, reloads and, with profiling, frame time statistics.</summary>
+    public JsonObject Report()
+    {
+        var report = new JsonObject
+        {
+            ["title"] = Options.Title, ["frames"] = Frame, ["ticks"] = Ticks, ["droppedTicks"] = DroppedTicks,
+            ["ticksPerSecond"] = Options.TicksPerSecond, ["lockstep"] = Options.Lockstep,
+            ["width"] = Renderer.Width, ["height"] = Renderer.Height, ["driver"] = Renderer.Driver,
+            ["quality"] = Renderer.Quality, ["drawCalls"] = Renderer.DrawCalls, ["triangles"] = Renderer.Triangles,
+            ["captures"] = new JsonArray([.. _captures.Select(c => (JsonNode)c)]),
+            ["reloads"] = new JsonArray([.. Reloads.Select(r => r.DeepClone())])
+        };
+        if (Options.Profile)
+            report["profile"] = new JsonObject
+            {
+                ["frameMs"] = Stats(_frameMs), ["submissionMs"] = Stats(_submitMs), ["waitMs"] = Stats(_waitMs)
+            };
+        return report;
+    }
+
+    private static JsonObject? Stats(List<double> samples)
+    {
+        if (samples.Count == 0) return null;
+        var sorted = samples.Order().ToArray();
+        double At(double q) => sorted[Math.Min(sorted.Length - 1, (int)Math.Ceiling(q * sorted.Length) - 1 is var i && i > 0 ? i : 0)];
+        return new JsonObject
+        {
+            ["count"] = sorted.Length, ["mean"] = Math.Round(sorted.Average(), 3), ["p50"] = Math.Round(At(.5), 3),
+            ["p95"] = Math.Round(At(.95), 3), ["max"] = Math.Round(sorted[^1], 3)
+        };
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        if (_pads) Gamepads.Quit();
+        Renderer.Dispose();
+    }
+}
