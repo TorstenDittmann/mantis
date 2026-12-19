@@ -1,12 +1,12 @@
 # Developer beta compatibility
 
-The 0.4.0-beta.4 testing scope is a C# game outside the engine checkout, a local stdio MCP server, headless simulation, and WebGL 2 review. The current engine renders through WebGPU in both hosts; this page records the beta.4 scope. Use a stable .NET 10 SDK. The CLI is a framework-dependent .NET tool. A runtime by itself cannot build games.
+The 0.4.0-beta.5 testing scope is a C# game outside the engine checkout, a local stdio MCP server, headless simulation, and WebGL 2 review. The current engine renders through WebGPU in both hosts; this page records the beta.4 scope. Use a stable .NET 10 SDK. The CLI is a framework-dependent .NET tool. A runtime by itself cannot build games.
 
 ## Platform scope
 
 | Target | Beta scope | Evidence and remaining limits |
 | --- | --- | --- |
-| Linux x64 | Primary headless and web export target | Debian 13 with .NET SDK 10.0.405 locally. The Linux CI workflow also tests the installed tool on Ubuntu. |
+| Linux x64 | Primary headless and web export target | The Linux CI workflow builds with .NET SDK 11.0.101 and tests the installed tool on Ubuntu. |
 | Windows and macOS | Preview | CI covers building, tests, installed-tool use and packaging. Report the exact OS and architecture with any failure. |
 | Web review | Chromium desktop with WebAssembly and WebGL 2 | Local test browser is Chromium 156 on Linux with SwiftShader. Check HTTP media types and audio activation. Other browsers and mobile devices need separate checks. |
 | Native desktop | Preview | WebGPU through wgpu-native: Vulkan on Linux, Vulkan or Direct3D 12 on Windows, Metal on macOS. Windows and input come from Mantis.Platform (X11 on Linux). Physical frame rates, memory budgets, device input and audio remain unqualified. |
@@ -27,7 +27,7 @@ Stop running players and MCP servers. Keep the previous package. Back up the pro
 
 ```sh
 ./tools/mantis run --project Tidepool --seed 17 --verify --expect-complete --save previous.json
-dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.4 --allow-downgrade
+dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.5 --allow-downgrade
 ./tools/mantis --version
 ./tools/mantis doctor --project Tidepool --json
 # Run ./tools/mantis prepare --project Tidepool here if the game has Art/prepare.json.
@@ -36,7 +36,7 @@ dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --ve
 ./tools/mantis compare previous.json candidate.json
 ```
 
-NuGet sorts beta.4 before dev.20 at the same numeric version. The explicit downgrade flag applies to this pinned transition. A new install in a fresh tools directory also works. Restart MCP after switching versions. Repeating check repairs incomplete generated SDK files after an interrupted build.
+NuGet sorts beta.5 before dev.20 at the same numeric version. The explicit downgrade flag applies to this pinned transition. A new install in a fresh tools directory also works. Restart MCP after switching versions. Repeating check repairs incomplete generated SDK files after an interrupted build.
 
 ## Roll back without overwriting the candidate
 

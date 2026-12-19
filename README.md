@@ -2,7 +2,7 @@
 
 **An open-source game engine for the agentic era.** Build 2D and 3D games in C#, simulate them headlessly and share them in a browser. Your coding agent writes ordinary C# files, runs the game without a screen and checks what happened at any tick. The same game code runs on a CPU, in a native desktop window and in browsers with WebGPU. No editor required.
 
-[Get started](docs/beta-start.md) · [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.4) · [Connect an agent](docs/agents.md) · [Docs](docs) · [Play the arcade](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/index.html) · [Roadmap](docs/roadmap.md)
+[Get started](docs/beta-start.md) · [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.5) · [Connect an agent](docs/agents.md) · [Docs](docs) · [Play the arcade](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/index.html) · [Roadmap](docs/roadmap.md)
 
 ## From code to playable worlds
 
@@ -29,10 +29,10 @@
 
 ## Build your first game
 
-Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), download the [0.4.0-beta.4 ZIP and checksum](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.4), then [verify and extract the kit](docs/beta-start.md#install-the-local-tool). Run these commands in the extracted directory.
+Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), download the [0.4.0-beta.5 ZIP and checksum](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.5), then [verify and extract the kit](docs/beta-start.md#install-the-local-tool). Run these commands in the extracted directory.
 
 ```sh
-dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.4
+dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.5
 ./tools/mantis new Tidepool
 ./tools/mantis doctor --project Tidepool --json
 ./tools/mantis run --project Tidepool --seed 17 --verify --expect-complete --save before.json
