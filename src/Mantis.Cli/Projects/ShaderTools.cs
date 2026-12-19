@@ -61,30 +61,33 @@ internal sealed class ShaderKind
 
 /// <summary>
 /// The engine vertex templates a project vertex function completes: the lit program (color,
-/// mapped, shadow and cutout) and the motion vector program.
+/// mapped, shadow and cutout), the motion vector program and the accumulation layer.
 /// </summary>
 internal static class VertexTemplates
 {
     private static readonly Lazy<string> _lit = new(() => ShaderKind.ReadResource("vertex-template.vert", "vertex"));
     private static readonly Lazy<string> _motion = new(() => ShaderKind.ReadResource("motion-template.vert", "motion"));
+    private static readonly Lazy<string> _accumulate = new(() => ShaderKind.ReadResource("accumulate-template.vert", "accumulate"));
 
     internal static string Lit => _lit.Value;
     internal static string Motion => _motion.Value;
+    internal static string Accumulate => _accumulate.Value;
 
     /// <summary>Each prepared program: its template and defines, in SurfaceVertex constructor order.</summary>
-    internal static IReadOnlyList<(string Label, bool Motion, string Defines)> Programs { get; } =
+    internal static IReadOnlyList<(string Label, Func<string> Template, string Defines)> Programs { get; } =
     [
-        ("color", false, "#define CUSTOM\n"),
-        ("color with surface maps", false, "#define MAPPED\n"),
-        ("shadow", false, "#define SHADOW\n"),
-        ("shadow with surface maps", false, "#define MAPPED\n#define SHADOW\n"),
-        ("motion", true, ""),
-        ("motion with surface maps", true, "#define MAPPED\n")
+        ("color", () => Lit, "#define CUSTOM\n"),
+        ("color with surface maps", () => Lit, "#define MAPPED\n"),
+        ("shadow", () => Lit, "#define SHADOW\n"),
+        ("shadow with surface maps", () => Lit, "#define MAPPED\n#define SHADOW\n"),
+        ("motion", () => Motion, ""),
+        ("motion with surface maps", () => Motion, "#define MAPPED\n"),
+        ("accumulate", () => Accumulate, "")
     ];
 
-    /// <summary>Digest of both templates. Only surfaces with a vertex function include it.</summary>
+    /// <summary>Digest of the templates. Only surfaces with a vertex function include it.</summary>
     internal static string Digest => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
-        "vertex\n" + Lit + "\n" + Motion)));
+        "vertex\n" + Lit + "\n" + Motion + "\n" + Accumulate)));
 
     /// <summary>
     /// Names a parameter macro must not take, because the templates define them as macros or
@@ -208,13 +211,14 @@ internal sealed partial class ShaderTools
             for (int i = 0; i < programs.Length; i++)
             {
                 token.ThrowIfCancellationRequested();
-                var (label, motion, defines) = VertexTemplates.Programs[i];
-                string template = motion ? VertexTemplates.Motion : VertexTemplates.Lit;
-                int line = template.IndexOf('\n') + 1;
-                string source = template[..line] + "#define WGPU\n#define VERTEX\n" + defines + template[line..] + "\n" + body;
+                var (label, template, defines) = VertexTemplates.Programs[i];
+                string text = template();
+                int line = text.IndexOf('\n') + 1;
+                string source = text[..line] + "#define WGPU\n#define VERTEX\n" + defines + text[line..] + "\n" + body;
                 programs[i] = Translate(folder.FullName, source, "vert", $"vertex function ({label})", path, token);
             }
-            return new SurfaceVertex(body, programs[0], programs[1], programs[2], programs[3], programs[4], programs[5]);
+            return new SurfaceVertex(body, programs[0], programs[1], programs[2], programs[3], programs[4], programs[5],
+                programs[6]);
         }
         finally { folder.Delete(true); }
     }

@@ -11,6 +11,7 @@ uniform vec4 jitterTime;
 uniform vec4 material;
 uniform vec4 pbrBase;
 uniform vec4 pbrRegion;
+uniform vec4 eyes[2];
 #else
 #define VARY(n) layout(location=n)
 layout(set=1, binding=0, std140) uniform Motion {
@@ -23,6 +24,8 @@ layout(set=1, binding=0, std140) uniform Motion {
     vec4 material;
     vec4 pbrBase;
     vec4 pbrRegion;
+    // This frame's and the previous frame's camera positions, for a vertex function.
+    vec4 eyes[2];
 };
 #endif
 layout(location=0) in vec3 position;
@@ -75,6 +78,7 @@ layout(set=1, binding=1, std140) uniform SurfaceParameters { vec4 surfaceParamet
 struct Vertex {
     vec3 position;
     vec3 normal;
+    vec4 color;
 };
 struct VertexInput {
     vec3 local;
@@ -85,6 +89,7 @@ struct VertexInput {
     vec4 instance;
     float time;
     mat4 transform;
+    vec3 eye;
 };
 void vertex(inout Vertex v, VertexInput i);
 float hash21(vec2 p) {
@@ -105,11 +110,11 @@ vec3 mantisWorldNormal(mat4 m, vec3 n) {
     if (dot(n, n) <= .0001 || d == 0.) return vec3(0., 1., 0.);
     return sign(d) * normalize(mat3(cross(b[1], b[2]), cross(b[2], b[0]), cross(b[0], b[1])) * n);
 }
-// Run the project function on one vertex of one instance at the given seconds.
-Vertex mantisVertex(mat4 m, vec3 local, vec3 n, vec4 instance, float time) {
-    Vertex v = Vertex((m * vec4(local, 1.)).xyz, mantisWorldNormal(m, n));
+// Run the project function on one vertex of one instance at the given seconds, seen from eye.
+Vertex mantisVertex(mat4 m, vec3 local, vec3 n, vec4 instance, float time, vec3 eye) {
+    Vertex v = Vertex((m * vec4(local, 1.)).xyz, mantisWorldNormal(m, n), color);
     vec3 start = v.normal;
-    vertex(v, VertexInput(local, n, m[3].xyz, uv, color, instance, time, m));
+    vertex(v, VertexInput(local, n, m[3].xyz, uv, color, instance, time, m, eye));
     v.normal = dot(v.normal, v.normal) > 1e-8 ? normalize(v.normal) : start;
     return v;
 }
@@ -125,9 +130,12 @@ void main() {
     vec3 p = (model * vec4(position, 1.)).xyz;
     vec3 q = (previousModel * vec4(previousPosition, 1.)).xyz;
 #ifdef VERTEX
-    p = mantisVertex(model, position, normal, tint, jitterTime.z).position;
-    q = mantisVertex(previousModel, previousPosition, normal, previousTint, jitterTime.w).position;
+    Vertex moved = mantisVertex(model, position, normal, tint, jitterTime.z, eyes[0].xyz);
+    p = moved.position;
+    q = mantisVertex(previousModel, previousPosition, normal, previousTint, jitterTime.w, eyes[1].xyz).position;
+    vec4 vertexColor = moved.color;
 #else
+    #define vertexColor color
     if (material.x == 1.) {
         p = sway(p, jitterTime.z);
         q = sway(q, jitterTime.w);
@@ -144,7 +152,7 @@ void main() {
     gl_Position.xy += jitterTime.xy * currentClip.w;
 #ifdef MAPPED
     bool shaded = (int(pbrRegion.w) & 32) != 0;
-    albedo = shaded ? color : color * tint;
+    albedo = shaded ? vertexColor : vertexColor * tint;
     coord = vec4(uv, uv1);
     baseFactor = pbrBase;
     mapRegion = pbrRegion;

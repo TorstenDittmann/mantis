@@ -72,7 +72,7 @@ def prepare(root):
     manifest = json.loads((folder / 'Assets/manifest.json').read_text())
     files = {name: folder / 'Assets' / manifest['surfaces'][name] for name in ('moved', 'still')}
     moved, still = (json.loads(files[name].read_text()) for name in ('moved', 'still'))
-    programs = ['color', 'mapped', 'shadow', 'cutout', 'motion', 'mappedMotion']
+    programs = ['color', 'mapped', 'shadow', 'cutout', 'motion', 'mappedMotion', 'accumulate']
     assert sorted(moved['vertex']) == sorted(programs + ['glsl']), sorted(moved['vertex'])
     for program in programs:
         assert '@vertex' in moved['vertex'][program] and 'fn main(' in moved['vertex'][program], program

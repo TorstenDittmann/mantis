@@ -45,7 +45,8 @@ native resolve.wgpu.frag '' "$resolve" resolve
 # Check the vertex templates with an empty vertex function in each program that draws a shaded mesh.
 vertex='void vertex(inout Vertex v, VertexInput i) {}'
 for program in custom:lit.vert:-DCUSTOM mapped:lit.vert:-DMAPPED shadow:lit.vert:-DSHADOW \
-               cutout:lit.vert:"-DMAPPED -DSHADOW" motion:motion.vert: motionmapped:motion.vert:-DMAPPED; do
+               cutout:lit.vert:"-DMAPPED -DSHADOW" motion:motion.vert: motionmapped:motion.vert:-DMAPPED \
+               accumulate:accum.vert:; do
     name=${program%%:*}; rest=${program#*:}; source=${rest%%:*}; define=${rest#*:}
     { sed -n 1p "$source"; echo '#define WGPU'; echo '#define VERTEX'; for d in $define; do echo "#define ${d#-D}"; done
       tail -n +2 "$source"; echo "$vertex"; } >"$check/$name.vert"

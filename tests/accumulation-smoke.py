@@ -4,7 +4,8 @@ The fixture is an orthographic camera at 20 pixels per world unit over a gray wa
 half. Four round splats add into the accumulation layer: two overlap in front of the sky, one sits
 behind the wall's left edge and one fades softly just in front of the wall. The resolve function
 shows the layer, checks its geometry inputs in a probe band at the top and its noise, time and
-filtering helpers in a band at the bottom.
+filtering helpers in a band at the bottom. A prepared vertex function moves the first splat into
+place and sets the value it adds, so it must land on the same reference.
 """
 import argparse
 import base64
@@ -52,6 +53,16 @@ void resolve(inout vec4 color, ResolveInput i) {
 }
 '''
 PARAMETERS = {'gain': [1, 0, 0, 1]}
+# The first splat's vertex function: the instance sits away from its place with half its value. The
+# shift is scaled by the eye's distance from the wall plane, 8, so a wrong eye misplaces the splat.
+MOVER = '''// Test vertex function for the accumulation layer.
+void vertex(inout Vertex v, VertexInput i) {
+    v.position += shift.xyz * (i.eye.z / 8.);
+    v.color = i.color * i.instance * shift.w;
+}
+'''
+PLAIN_SURFACE = 'void surface(inout Surface s, SurfaceInput i) {}\n'
+
 GAIN = [1.5, 0, 0, .5]
 TIME = .25
 PLAIN, ACCUMULATED, HDR = range(3)
@@ -74,7 +85,11 @@ def project(root, source=SOURCE, parameters=None):
     (folder / 'Art').mkdir(parents=True)
     (folder / 'Game.csproj').write_text('<Project />')
     (folder / 'Art/falls.glsl').write_text(source)
+    (folder / 'Art/plain.glsl').write_text(PLAIN_SURFACE)
+    (folder / 'Art/mover.glsl').write_text(MOVER)
     recipe = {'resolves': {'falls': {'source': 'falls.glsl', 'parameters': parameters or PARAMETERS}},
+              'surfaces': {'mover': {'source': 'plain.glsl', 'vertex': 'mover.glsl',
+                                     'parameters': {'shift': [0, 0, 0, 1]}}},
               'license': 'Test fixture'}
     (folder / 'Art/prepare.json').write_text(json.dumps(recipe))
     return folder
@@ -84,19 +99,22 @@ def prepare(root):
     folder = project(root)
     report = json.loads(mantis('prepare', '--project', str(folder)).stdout)
     assert report['status'] == 'prepared' and report['resolvesCompiled'] == ['falls'], report
+    assert report['surfacesCompiled'] == ['mover'], report
     assert report['resolves'] == 1 and report['shaderTools'].startswith('glslang'), report
     manifest = json.loads((folder / 'Assets/manifest.json').read_text())
     resolve = folder / 'Assets' / manifest['resolves']['falls']
     assert resolve.suffix == '.resolve', manifest
     data = json.loads(resolve.read_text())
     assert data['format'] == 'mantis.resolve/1' and [p['name'] for p in data['parameters']] == list(PARAMETERS)
+    surface = folder / 'Assets' / manifest['surfaces']['mover']
+    assert 'accumulate' in json.loads(surface.read_text())['vertex'], 'the vertex function has an accumulation program'
 
     # A verified unchanged preparation needs no compiler.
     bare = dict(os.environ, PATH='/nonexistent', MANTIS_GLSLANG='', MANTIS_NAGA='')
     report = json.loads(mantis('prepare', '--project', str(folder), env=bare).stdout)
     assert report['status'] == 'current' and report['shaderTools'] is None, report
     print('prepare: compiled once, reused without tools', flush=True)
-    return resolve.read_bytes()
+    return resolve.read_bytes(), surface.read_bytes()
 
 
 def rejected(root, source, parameters, fragment):
@@ -157,12 +175,14 @@ def check(images, host, out, reference):
 
 
 def run(root, out):
-    prepared = base64.b64encode(prepare(root)).decode('ascii')
+    resolve, surface = prepare(root)
+    prepared = base64.b64encode(resolve).decode('ascii')
+    mover = base64.b64encode(surface).decode('ascii')
     diagnostics(root)
     gain = ','.join(map(str, GAIN))
     native, browser = root / 'native', root / 'browser'
     build(native, 'accumulation', web=False)
-    data = json.dumps({'resolve': prepared, 'gain': gain, 'time': TIME})
+    data = json.dumps({'resolve': prepared, 'surface': mover, 'gain': gain, 'time': TIME})
     result = subprocess.run(['dotnet', 'dist/Probe.dll', *map(str, FRAMES)], cwd=native, input=data.encode(),
                             check=True, capture_output=True, env=dict(os.environ, XDG_RUNTIME_DIR=str(root)),
                             timeout=120)
@@ -174,8 +194,8 @@ def run(root, out):
     assert len(reference) == 4 * WIDTH * HEIGHT
     check([Image.open(native / f'{i}.png') for i in range(len(FRAMES))], 'desktop', out, reference)
     build(browser, 'accumulation', web=True)
-    pngs = webgl(browser, 'accumulation', {'accumulation': dict(frames=FRAMES, resolve=prepared, gain=gain,
-                                                                time=TIME)})['accumulation']
+    pngs = webgl(browser, 'accumulation', {'accumulation': dict(frames=FRAMES, resolve=prepared, surface=mover,
+                                                                gain=gain, time=TIME)})['accumulation']
     check([Image.open(io.BytesIO(base64.b64decode(png))) for png in pngs], 'browser', out, reference)
 
 
