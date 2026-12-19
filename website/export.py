@@ -6,12 +6,12 @@ import subprocess
 import sys
 
 os.chdir(Path(__file__).resolve().parent.parent)
-base = Path("website/public")
+base = Path("website/static/public")
 cli = "src/Mantis.Cli/bin/Release/net10.0/mantis.dll"
 if "--reuse" not in sys.argv:
     subprocess.run(["dotnet", "build", "src/Mantis.Cli", "-c", "Release"], check=True)
-for name in ("Pelagic", "Ornithopter", "Clerestory"):
-    out = base / "films" / name
+for name in ("Pelagic", "Ornithopter", "Clerestory", "FirstLight"):
+    out = base / "armor" if name == "FirstLight" else base / "films" / name
     if "--reuse" not in sys.argv:
         subprocess.run(["dotnet", cli, "export", "web", "--project",
                         "samples/" + name, "--out", str(out)], check=True)

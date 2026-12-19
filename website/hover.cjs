@@ -16,6 +16,7 @@ const assert = require("node:assert/strict");
       waitUntil: "domcontentloaded",
     });
     await page.addStyleTag({ content: "html{scroll-behavior:auto!important}" });
+    await page.waitForSelector("#menu:enabled", { state: "attached" });
     assert.equal(requests, 0);
     await page.evaluate(() => {
       window.double = false;
@@ -31,16 +32,25 @@ const assert = require("node:assert/strict");
         true,
       );
     });
-    assert.match(await page.locator(".intro h1").innerText(), /open-source game engine/);
-    await page.locator(".art .poster").evaluateAll((images) =>
-      Promise.all(images.map((image) => image.decode())),
+    assert.match(
+      await page.locator(".intro h1").innerText(),
+      /open-source game engine/,
     );
+    await page
+      .locator(".art .poster")
+      .evaluateAll((images) =>
+        Promise.all(images.map((image) => image.decode())),
+      );
     const cards = page.locator("[data-preview]");
     assert.equal(await cards.count(), 9);
     assert.equal(await page.locator(".breach").count(), 0);
-    assert.ok(await page.locator(".lamps").evaluate(
-      (card) => card.offsetWidth === card.parentElement.clientWidth,
-    ));
+    assert.ok(
+      await page
+        .locator(".lamps")
+        .evaluate(
+          (card) => card.offsetWidth === card.parentElement.clientWidth,
+        ),
+    );
     for (const card of await cards.all()) {
       const name = await card.getAttribute("data-preview");
       await page.mouse.move(2, 2);
@@ -68,7 +78,9 @@ const assert = require("node:assert/strict");
           const ctx = canvas.getContext("2d");
           async function sample(time) {
             while (v.currentTime < time) {
-              await new Promise((resolve) => v.requestVideoFrameCallback(resolve));
+              await new Promise((resolve) =>
+                v.requestVideoFrameCallback(resolve),
+              );
             }
             ctx.drawImage(v, 400, 220, 400, 400, 0, 0, 32, 32);
             return ctx.getImageData(0, 0, 32, 32).data;
