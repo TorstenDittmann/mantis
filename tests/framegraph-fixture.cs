@@ -7,7 +7,6 @@ using Mantis.Web;
 #else
 using System.Text.Json;
 using Mantis.Sdl;
-using SDL = SDL3.SDL;
 #endif
 
 namespace Mantis.Probe;
@@ -75,9 +74,9 @@ internal static partial class Program
                 foreach (var _ in host.Poll()) { }
                 if (width != host.Width || height != host.Height)
                 {
-                    var window = SDL.GetKeyboardFocus();
-                    if (window == 0 || !SDL.SetWindowSize(window, width, height) || !SDL.SyncWindow(window))
-                        throw new InvalidOperationException($"Resize failed: {SDL.GetError()}");
+                    var window = Mantis.Platform.Window.Current;
+                    if (window == null || !window.Resize(width, height))
+                        throw new InvalidOperationException($"Resize to {width} x {height} failed.");
                     foreach (var _ in host.Poll()) { }
                 }
                 host.Draw(Strips(frames[i][2]), $"{i}.png");

@@ -129,10 +129,12 @@ def notices(package, commit):
             raise ValueError('Expected MIT declaration and the exact license from the source revision.')
         deps = json.loads(archive.read(TOOL + 'mantis.deps.json'))['libraries']
         runtime = json.loads(archive.read(TOOL + 'mantis.runtimeconfig.json'))['runtimeOptions']
-        sdl = ElementTree.fromstring(archive.read(SDK + 'src/Mantis.Sdl/Mantis.Sdl.csproj'))
-        version = sdl.findtext('.//SdlVersion')
-        refs = {p.attrib['Include']: p.attrib['Version'].replace('$(SdlVersion)', version)
-                for p in sdl.iter('PackageReference')}
+        # The desktop host's package references and redistributed license files. Mantis.Gpu carries wgpu-native.
+        names = set(archive.namelist())
+        projects = [ElementTree.fromstring(archive.read(SDK + path)) for path in
+                    ('src/Mantis.Sdl/Mantis.Sdl.csproj', 'src/Mantis.Platform/Mantis.Platform.csproj',
+                     'src/Mantis.Gpu/Mantis.Gpu.csproj') if SDK + path in names]
+        refs = {p.attrib['Include']: p.attrib['Version'] for project in projects for p in project.iter('PackageReference')}
 
         def host_notices(host):
             project = SDK + f'templates/hosts/{host}/{host.title()}.csproj'
@@ -140,7 +142,8 @@ def notices(package, commit):
             return [p.attrib['DestinationFiles'].removeprefix('$(PublishDir)/')
                     for p in copies if p.get('DestinationFiles', '').endswith('.txt')]
 
-        links = [n.attrib['Link'] for n in sdl.iter('None') if n.get('Link', '').startswith('licenses/')]
+        links = [n.attrib['Link'] for project in projects for n in project.iter('None')
+                 if n.get('Link', '').startswith('licenses/')]
         return {'packageId': meta.findtext('{*}id'), 'version': meta.findtext('{*}version'),
                 'license': 'MIT', 'licensePath': SDK + 'LICENSE',
                 'toolFramework': runtime['framework'],

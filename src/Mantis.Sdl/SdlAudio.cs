@@ -1,10 +1,9 @@
-using System.Runtime.InteropServices;
-using static SDL3.SDL;
+using Mantis.Platform;
 
 namespace Mantis.Sdl;
 
 /// <summary>
-/// Optional stereo effects and loops. Use and dispose on the host thread before destroying the SDL host.
+/// Optional stereo effects and loops. Use and dispose on the host thread before destroying the host.
 /// Give voiceLimit as AudioPlayer.SlotCount to make room for loops.
 /// </summary>
 public sealed class SdlAudio(int sampleRate, int voiceLimit = 16) : IDisposable
@@ -19,10 +18,9 @@ public sealed class SdlAudio(int sampleRate, int voiceLimit = 16) : IDisposable
 
     private readonly Voice[] _voices = new Voice[voiceLimit > 0 ? voiceLimit :
         throw new ArgumentOutOfRangeException(nameof(voiceLimit))];
-    private readonly float[] _stereo = new float[2048];
-    private AudioStreamCallback? _fill;
-    private nint _stream;
-    private bool _attempted, _initialized;
+    private const int BlockSamples = 2048;
+    private AudioDevice? _device;
+    private bool _attempted;
     private int _next;
 
     public bool Muted { get; private set; }
@@ -34,39 +32,24 @@ public sealed class SdlAudio(int sampleRate, int voiceLimit = 16) : IDisposable
     {
         // A silent project never opens a device. Missing audio does not prevent play.
         _attempted = true;
-        _initialized = InitSubSystem(InitFlags.Audio);
-        if (!_initialized) return;
-        var spec = new AudioSpec
-        {
-            Format = BitConverter.IsLittleEndian ? AudioFormat.AudioF32LE : AudioFormat.AudioF32BE,
-            Channels = 2,
-            Freq = sampleRate
-        };
-        _fill = Fill;
-        _stream = OpenAudioDeviceStream(AudioDeviceDefaultPlayback, in spec, _fill, nint.Zero);
-        if (_stream == 0) return;
-        if (ResumeAudioStreamDevice(_stream)) Driver = GetCurrentAudioDriver();
-        else
-        {
-            DestroyAudioStream(_stream);
-            _stream = 0;
-        }
+        _device = AudioDevice.Open(sampleRate, 2, Fill);
+        Driver = _device?.Driver;
     }
 
-    // SDL holds the stream lock. Mix only the requested frames, with no allocation or calls
-    // into gameplay code. SDL handles resampling to the actual device format.
-    private void Fill(nint userData, nint stream, int additional, int total)
+    // The device holds its lock. Mix only the requested frames, with no allocation or calls
+    // into gameplay code. The platform layer resamples to the actual device format.
+    private void Fill(Span<float> output)
     {
-        while (additional > 0)
+        while (!output.IsEmpty)
         {
-            int frames = Math.Min(_stereo.Length / 2, 1 + (additional - 1) / (2 * sizeof(float)));
-            var output = _stereo.AsSpan(0, frames * 2);
-            bool active = MixInto(_voices, output);
-            if (!active) return;
-            for (int i = 0; i < output.Length; i++) output[i] = Math.Clamp(output[i], -1, 1);
-            var pcm = MemoryMarshal.AsBytes(output);
-            if (!PutAudioStreamData(stream, pcm, pcm.Length)) return;
-            additional -= pcm.Length;
+            var block = output[..Math.Min(output.Length, BlockSamples)];
+            if (!MixInto(_voices, block))
+            {
+                output.Clear();
+                return;
+            }
+            for (int i = 0; i < block.Length; i++) block[i] = Math.Clamp(block[i], -1, 1);
+            output = output[block.Length..];
         }
     }
 
@@ -146,8 +129,8 @@ public sealed class SdlAudio(int sampleRate, int voiceLimit = 16) : IDisposable
             throw new ArgumentOutOfRangeException(nameof(offset), "Expected an offset inside the clip.");
         if (Muted || samples.Length == 0 || (uint)slot >= (uint)_voices.Length) return false;
         if (!_attempted) Open();
-        if (_stream == 0 || !LockAudioStream(_stream)) return false;
-        try
+        if (_device == null) return false;
+        lock (_device.Sync)
         {
             _voices[slot] = new Voice
             {
@@ -158,30 +141,27 @@ public sealed class SdlAudio(int sampleRate, int voiceLimit = 16) : IDisposable
             if (loop) LoopsStarted++;
             return true;
         }
-        finally { UnlockAudioStream(_stream); }
     }
 
     public bool Update(int slot, float left, float right)
     {
-        if (_stream == 0 || (uint)slot >= (uint)_voices.Length || !LockAudioStream(_stream)) return false;
-        try
+        if (_device == null || (uint)slot >= (uint)_voices.Length) return false;
+        lock (_device.Sync)
         {
             ref var voice = ref _voices[slot];
             return voice.Samples != null && Retarget(ref voice, left, right, voice.TargetPitch);
         }
-        finally { UnlockAudioStream(_stream); }
     }
 
     public bool Update(int slot, float left, float right, float pitch)
     {
         CheckPitch(pitch);
-        if (_stream == 0 || (uint)slot >= (uint)_voices.Length || !LockAudioStream(_stream)) return false;
-        try
+        if (_device == null || (uint)slot >= (uint)_voices.Length) return false;
+        lock (_device.Sync)
         {
             ref var voice = ref _voices[slot];
             return voice.Samples != null && Retarget(ref voice, left, right, pitch);
         }
-        finally { UnlockAudioStream(_stream); }
     }
 
     // The mixer resamples on the device thread. Reject rates it cannot step through safely.
@@ -202,22 +182,21 @@ public sealed class SdlAudio(int sampleRate, int voiceLimit = 16) : IDisposable
     /// <summary>Fade one voice to silence over the next mixed block, then free its slot.</summary>
     public void Stop(int slot)
     {
-        if (_stream == 0 || (uint)slot >= (uint)_voices.Length || !LockAudioStream(_stream)) return;
-        try
+        if (_device == null || (uint)slot >= (uint)_voices.Length) return;
+        lock (_device.Sync)
         {
             ref var voice = ref _voices[slot];
             if (voice.Samples == null) return;
             voice.TargetLeft = voice.TargetRight = 0;
             voice.Ending = true;
         }
-        finally { UnlockAudioStream(_stream); }
     }
 
     /// <summary>Fade out every loop while playback holds a tick. The next played tick restarts them.</summary>
     public void HoldLoops()
     {
-        if (_stream == 0 || !LockAudioStream(_stream)) return;
-        try
+        if (_device == null) return;
+        lock (_device.Sync)
         {
             foreach (ref var voice in _voices.AsSpan())
                 if (voice is { Samples: not null, Loop: true })
@@ -226,7 +205,6 @@ public sealed class SdlAudio(int sampleRate, int voiceLimit = 16) : IDisposable
                     voice.Ending = true;
                 }
         }
-        finally { UnlockAudioStream(_stream); }
     }
 
     public void ToggleMute()
@@ -237,24 +215,18 @@ public sealed class SdlAudio(int sampleRate, int voiceLimit = 16) : IDisposable
 
     public void Stop()
     {
-        if (_stream == 0 || !LockAudioStream(_stream)) return;
-        try
+        if (_device == null) return;
+        lock (_device.Sync)
         {
             Array.Clear(_voices);
-            ClearAudioStream(_stream);
         }
-        finally { UnlockAudioStream(_stream); }
     }
 
     public void Dispose()
     {
         _attempted = true;
-        if (_stream != 0) DestroyAudioStream(_stream);
-        GC.KeepAlive(_fill);
-        _fill = null;
-        if (_initialized) QuitSubSystem(InitFlags.Audio);
-        _stream = 0;
-        _initialized = false;
+        _device?.Dispose();
+        _device = null;
         Array.Clear(_voices);
     }
 }

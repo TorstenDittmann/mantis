@@ -121,7 +121,7 @@ def main():
     for tool in ('glslangValidator', 'naga', 'xdotool'):
         if not shutil.which(tool):
             raise SystemExit(f'{tool} is required.')
-    env = dict(os.environ, MANTIS_ROOT=str(ROOT), DOTNET_NOLOGO='1', SDL_AUDIO_DRIVER='dummy')
+    env = dict(os.environ, MANTIS_ROOT=str(ROOT), DOTNET_NOLOGO='1', MANTIS_AUDIO_DRIVER='dummy')
     temp = None
     if args.out:
         shutil.rmtree(args.out, ignore_errors=True)

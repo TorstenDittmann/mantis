@@ -179,7 +179,7 @@ with tempfile.TemporaryDirectory(prefix="mantis-sdk-") as folder:
             entry = "Desktop.exe" if os.name == "nt" else "Desktop"
             notices, license_file = output / "licenses", "Mantis.txt"
             assert os.access(output / entry, os.X_OK), bundle
-            for name in ("SDL.txt", "SDL3-CS.txt"):
+            for name in ("wgpu-native.txt",):
                 assert (notices / name).stat().st_size > 0, name
         assert bundle["entry"] == entry and (output / entry).stat().st_size > 0, bundle
         assert (notices / license_file).read_bytes() == (sdk / "LICENSE").read_bytes()

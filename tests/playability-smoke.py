@@ -61,7 +61,7 @@ def desktop(root, trace):
     host = native / 'obj/mantis/desktop/bin/Release/net10.0/Desktop.dll'
     for mode, dpi in [('keyboard', 144), ('controller', 96)]:
         env = dict(os.environ, XDG_RUNTIME_DIR=str(root), XDG_DATA_HOME=str(root / 'data'),
-                   MANTIS_WINDOW=mode, SDL_VIDEO_DRIVER='x11', SDL_AUDIO_DRIVER='dummy')
+                   MANTIS_WINDOW=mode, MANTIS_VIDEO_DRIVER='x11', MANTIS_AUDIO_DRIVER='dummy')
         # Keep the server alive between xrdb and the player's X connection.
         command = ['xvfb-run', '-a', '-s', '-screen 0 1280x1024x24 -noreset', 'sh', '-ec',
                    f'echo "Xft.dpi: {dpi}" | xrdb -merge; exec "$@"', 'run',

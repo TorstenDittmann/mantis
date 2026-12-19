@@ -1,4 +1,4 @@
-using static SDL3.SDL;
+using Mantis.Platform;
 
 namespace Mantis.Sdl;
 
@@ -10,8 +10,7 @@ public readonly record struct SdlInput(string Name, double Value = 1, double Y =
 
 public sealed partial class SdlHost
 {
-    private bool _playerInput, _focused = true, _gamepads, _editing;
-    private nint _pad;
+    private bool _playerInput, _focused = true, _gamepads, _editing, _padOpen;
     private uint _padId;
 
     /// <summary>Command games additionally capture relative mouse movement and monitor one hot-pluggable controller.</summary>
@@ -23,111 +22,107 @@ public sealed partial class SdlHost
         ObjectDisposedException.ThrowIf(Disposed, this);
         if (playerInput && !_playerInput)
         {
-            if (_sdlWindow == 0) throw new InvalidOperationException("Player input requires a window.");
+            if (_platformWindow == null) throw new InvalidOperationException("Player input requires a window.");
             _playerInput = true;
-            CheckSdl(SetWindowRelativeMouseMode(_sdlWindow, !editing));
-            _gamepads = InitSubSystem(InitFlags.Gamepad);
+            _platformWindow.RelativeMouse = !editing;
+            _gamepads = Gamepads.Init();
             if (_gamepads) ConnectPad();
         }
         else if (!playerInput && _playerInput) ReleasePlatform();
 
         if (_playerInput && editing != _editing)
         {
-            CheckSdl(editing ? StartTextInput(_sdlWindow) : StopTextInput(_sdlWindow));
+            _platformWindow!.TextInput = editing;
             _editing = editing;
-            if (_focused) CheckSdl(SetWindowRelativeMouseMode(_sdlWindow, !editing));
+            if (_focused) _platformWindow.RelativeMouse = !editing;
         }
 
         bool resize = false;
-        while (PollEvent(out var e))
+        while (EventQueue.Poll(out var e))
         {
-            var type = (EventType)e.Type;
-            if (type is EventType.Quit or EventType.WindowCloseRequested)
+            var type = e.Kind;
+            if (type is EventKind.Quit or EventKind.CloseRequested)
             {
                 yield return new("quit");
                 continue;
             }
-            if (_sdlWindow != 0 && type is EventType.WindowPixelSizeChanged or
-                EventType.WindowDisplayScaleChanged or EventType.WindowResized)
+            if (_platformWindow != null && type is EventKind.PixelSizeChanged or EventKind.ScaleChanged)
             {
                 resize = true;
                 continue;
             }
             if (!playerInput)
             {
-                if (type == EventType.KeyDown && !e.Key.Repeat)
-                    yield return new(e.Key.Key.ToString().ToLowerInvariant());
+                // Layout keys, so shortcuts follow the printed letters.
+                if (type == EventKind.KeyDown && !e.Repeat)
+                    yield return new(e.LayoutKey.ToString().ToLowerInvariant());
                 continue;
             }
 
             switch (type)
             {
-                case EventType.WindowFocusLost:
+                case EventKind.FocusLost:
                     _focused = false;
-                    SetWindowRelativeMouseMode(_sdlWindow, false);
+                    _platformWindow!.RelativeMouse = false;
                     yield return new("blur");
                     break;
-                case EventType.WindowFocusGained:
-                    if (!_focused && !_editing) CheckSdl(SetWindowRelativeMouseMode(_sdlWindow, true));
+                case EventKind.FocusGained:
+                    if (!_focused && !_editing) _platformWindow!.RelativeMouse = true;
                     _focused = true;
                     break;
-                case EventType.GamepadAdded when _gamepads && _pad == 0:
+                case EventKind.PadAdded when _gamepads && !_padOpen:
                     ConnectPad();
                     break;
-                case EventType.GamepadRemoved when _pad != 0 && e.GDevice.Which == _padId:
-                    CloseGamepad(_pad);
-                    _pad = 0;
+                case EventKind.PadRemoved when _padOpen && e.Pad == _padId:
+                    Gamepads.Close(_padId);
+                    _padOpen = false;
                     yield return new("disconnected");
                     ConnectPad();
                     break;
-                case EventType.TextInput when _editing && _focused:
-                    if (Committed(e.Text) is { Length: > 0 } text)
+                case EventKind.TextInput when _editing && _focused:
+                    if (e.Text is { Length: > 0 } text)
                         yield return new("text") { Text = text };
                     break;
-                case EventType.KeyDown when _editing && _focused:
-                    switch (e.Key.Scancode)
+                case EventKind.KeyDown when _editing && _focused:
+                    switch (e.Key)
                     {
-                        case Scancode.Backspace: yield return new("text.backspace"); break;
-                        case Scancode.Return or Scancode.KpEnter when !e.Key.Repeat: yield return new("text.submit"); break;
-                        case Scancode.Escape when !e.Key.Repeat: yield return new("text.cancel"); break;
+                        case Key.Backspace: yield return new("text.backspace"); break;
+                        case Key.Return or Key.KpEnter when !e.Repeat: yield return new("text.submit"); break;
+                        case Key.Escape when !e.Repeat: yield return new("text.cancel"); break;
                     }
                     break;
                 case var _ when _editing: break;
-                case EventType.KeyDown or EventType.KeyUp when _focused && !e.Key.Repeat:
-                    yield return new(e.Key.Scancode.ToString().ToLowerInvariant(), type == EventType.KeyDown ? 1 : 0);
+                case EventKind.KeyDown or EventKind.KeyUp when _focused && !e.Repeat:
+                    // Physical keys, so bindings keep their positions on every layout.
+                    yield return new(e.Key.ToString().ToLowerInvariant(), type == EventKind.KeyDown ? 1 : 0);
                     break;
-                case EventType.MouseMotion when _focused:
-                    yield return new("motion", e.Motion.XRel, e.Motion.YRel);
+                case EventKind.MouseMotion when _focused:
+                    yield return new("motion", e.X, e.Y);
                     break;
-                case EventType.MouseButtonDown or EventType.MouseButtonUp when _focused:
-                    if (e.Button.Button is ButtonLeft or ButtonRight)
-                        yield return new(e.Button.Button == ButtonLeft ? "mouse.left" : "mouse.right",
-                            type == EventType.MouseButtonDown ? 1 : 0);
+                case EventKind.MouseButtonDown or EventKind.MouseButtonUp when _focused:
+                    if (e.Button is MouseButton.Left or MouseButton.Right)
+                        yield return new(e.Button == MouseButton.Left ? "mouse.left" : "mouse.right",
+                            type == EventKind.MouseButtonDown ? 1 : 0);
                     break;
-                case EventType.GamepadButtonDown or EventType.GamepadButtonUp
-                    when _focused && _pad != 0 && e.GButton.Which == _padId:
-                    yield return new($"pad.{(GamepadButton)e.GButton.Button}", type == EventType.GamepadButtonDown ? 1 : 0);
+                case EventKind.PadButtonDown or EventKind.PadButtonUp when _focused && _padOpen && e.Pad == _padId:
+                    yield return new($"pad.{e.PadButton}", type == EventKind.PadButtonDown ? 1 : 0);
                     break;
-                case EventType.GamepadAxisMotion when _focused && _pad != 0 && e.GAxis.Which == _padId:
-                    var axis = (GamepadAxis)e.GAxis.Axis;
-                    double value = e.GAxis.Value / (e.GAxis.Value < 0 ? 32768d : 32767d);
-                    yield return new($"pad.{axis}", value);
+                case EventKind.PadAxisMotion when _focused && _padOpen && e.Pad == _padId:
+                    double value = e.AxisValue / (e.AxisValue < 0 ? 32768d : 32767d);
+                    yield return new($"pad.{e.PadAxis}", value);
                     break;
             }
         }
         if (resize) RefreshWindowSize();
     }
 
-    private static string? Committed(TextInputEvent input) =>
-        System.Runtime.InteropServices.Marshal.PtrToStringUTF8(input.Text);
-
     private void ConnectPad()
     {
-        foreach (var id in GetGamepads(out _) ?? [])
+        foreach (uint id in Gamepads.Connected())
         {
-            _pad = OpenGamepad(id);
-            if (_pad == 0) continue;
+            if (!Gamepads.Open(id)) continue;
             _padId = id;
+            _padOpen = true;
             break;
         }
     }
@@ -135,12 +130,15 @@ public sealed partial class SdlHost
     protected override void ReleasePlatform()
     {
         if (!_playerInput) return;
-        if (_editing) StopTextInput(_sdlWindow);
+        if (_platformWindow is { Disposed: false } window)
+        {
+            window.TextInput = false;
+            window.RelativeMouse = false;
+        }
         _editing = false;
-        SetWindowRelativeMouseMode(_sdlWindow, false);
-        if (_pad != 0) CloseGamepad(_pad);
-        if (_gamepads) QuitSubSystem(InitFlags.Gamepad);
-        _pad = 0;
+        if (_padOpen) Gamepads.Close(_padId);
+        if (_gamepads) Gamepads.Quit();
+        _padOpen = false;
         _gamepads = _playerInput = false;
         _focused = true;
     }

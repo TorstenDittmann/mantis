@@ -122,7 +122,7 @@ jobs:
           artifacts/standalone-desktop/Desktop capture --tick 121 --out artifacts/native-frame.png
           test -s artifacts/native-frame.png
           test -s artifacts/standalone-desktop/licenses/DOTNET.txt
-          test -s artifacts/standalone-desktop/licenses/SDL.txt
+          test -s artifacts/standalone-desktop/licenses/wgpu-native.txt
       - name: Compare two captures from the standalone player on software Vulkan
         run: |
           python -B tests/hardware-reference.py

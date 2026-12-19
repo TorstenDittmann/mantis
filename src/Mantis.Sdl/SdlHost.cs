@@ -1,14 +1,13 @@
 using Mantis.Graphics;
 using static Mantis.Gpu.Api;
-using System.Runtime.CompilerServices;
-using SdlApi = SDL3.SDL;
+using PlatformWindow = Mantis.Platform.Window;
 
 namespace Mantis.Sdl;
 
-/// <summary>A <see cref="GpuHost"/> that opens an SDL window for presentation and input. Owns SDL on the calling thread.</summary>
+/// <summary>A <see cref="GpuHost"/> that opens a desktop window for presentation and input. Use it on one thread.</summary>
 public sealed partial class SdlHost : GpuHost
 {
-    private readonly nint _sdlWindow;
+    private readonly PlatformWindow? _platformWindow;
 
     public SdlHost(int width, int height, bool offscreen) : this(width, height, offscreen, "Mantis") { }
 
@@ -16,15 +15,15 @@ public sealed partial class SdlHost : GpuHost
         : this(width, height, offscreen, title, "auto") { }
 
     public SdlHost(int width, int height, bool offscreen, string title, string quality)
-        : this(width, height, ValidateQuality(quality), offscreen ? null : SdlWindow.Open(title, width, height)) { }
+        : this(width, height, ValidateQuality(quality), offscreen ? null : DesktopWindow.Open(title, width, height)) { }
 
-    private SdlHost(int width, int height, string quality, SdlWindow? window)
-        : base(width, height, quality, window) => _sdlWindow = window?.Handle ?? 0;
+    private SdlHost(int width, int height, string quality, DesktopWindow? window)
+        : base(width, height, quality, window) => _platformWindow = window?.Window;
 
     /// <summary>Change the window caption, for example to report a failed hot reload. Offscreen hosts ignore it.</summary>
     public void SetTitle(string title)
     {
-        if (_sdlWindow != 0) SdlApi.SetWindowTitle(_sdlWindow, title);
+        if (_platformWindow != null) _platformWindow.Title = title;
     }
 
     public IEnumerable<string> Poll()
@@ -32,68 +31,31 @@ public sealed partial class SdlHost : GpuHost
         foreach (var input in PollInputs(false)) yield return input.Name;
     }
 
-    private static void CheckSdl(bool ok, [CallerArgumentExpression(nameof(ok))] string call = "")
+    /// <summary>A resizable Mantis.Platform window with a high-density drawable.</summary>
+    private sealed class DesktopWindow(PlatformWindow window) : IGpuWindow
     {
-        if (!ok)
-            throw new InvalidOperationException($"SDL {call.Split('(')[0]} failed: {SdlApi.GetError()}");
-    }
+        public PlatformWindow Window => window;
 
-    private static nint RequireSdl(nint handle, [CallerArgumentExpression(nameof(handle))] string call = "")
-    {
-        CheckSdl(handle != 0, call);
-        return handle;
-    }
-
-    /// <summary>An SDL window with a high-density drawable. Disposing it quits SDL.</summary>
-    private sealed class SdlWindow : IGpuWindow
-    {
-        private nint _metalView;
-        public nint Handle { get; private set; }
-
-        public static SdlWindow Open(string title, int width, int height)
-        {
-            CheckSdl(SdlApi.Init(SdlApi.InitFlags.Video));
-            var window = new SdlWindow();
-            try
-            {
-                window.Handle = RequireSdl(SdlApi.CreateWindow(title, width, height,
-                    SdlApi.WindowFlags.Resizable | SdlApi.WindowFlags.HighPixelDensity));
-            }
-            catch
-            {
-                window.Dispose();
-                throw;
-            }
-            return window;
-        }
+        public static DesktopWindow Open(string title, int width, int height) =>
+            new(PlatformWindow.Open(title, width, height));
 
         public (uint Width, uint Height) Pixels() =>
-            SdlApi.GetWindowSizeInPixels(Handle, out int w, out int h) && w > 0 && h > 0 ? ((uint)w, (uint)h) : (0, 0);
+            window.PixelSize is var (w, h) && w > 0 && h > 0 ? ((uint)w, (uint)h) : (0, 0);
 
-        // The native handles behind the SDL window, for the WebGPU surface.
+        // The native handles behind the window, for the WebGPU surface.
         public SurfaceSource Surface()
         {
-            uint props = SdlApi.GetWindowProperties(Handle);
-            if (OperatingSystem.IsWindows())
-                return new(SurfaceKind.Win32, SdlApi.GetPointerProperty(props, "SDL.window.win32.instance", 0),
-                    SdlApi.GetPointerProperty(props, "SDL.window.win32.hwnd", 0));
-            if (OperatingSystem.IsMacOS())
+            var surface = window.Surface();
+            var kind = surface.Kind switch
             {
-                _metalView = RequireSdl(SdlApi.MetalCreateView(Handle));
-                return new(SurfaceKind.MetalLayer, 0, SdlApi.MetalGetLayer(_metalView));
-            }
-            if (SdlApi.GetPointerProperty(props, "SDL.window.wayland.surface", 0) is var wayland and not 0)
-                return new(SurfaceKind.Wayland, SdlApi.GetPointerProperty(props, "SDL.window.wayland.display", 0), wayland);
-            return new(SurfaceKind.Xlib, SdlApi.GetPointerProperty(props, "SDL.window.x11.display", 0),
-                (nint)SdlApi.GetNumberProperty(props, "SDL.window.x11.window", 0));
+                Mantis.Platform.SurfaceKind.Win32 => SurfaceKind.Win32,
+                Mantis.Platform.SurfaceKind.MetalLayer => SurfaceKind.MetalLayer,
+                Mantis.Platform.SurfaceKind.Wayland => SurfaceKind.Wayland,
+                _ => SurfaceKind.Xlib
+            };
+            return new(kind, surface.Display, surface.Handle);
         }
 
-        public void Dispose()
-        {
-            if (_metalView != 0) SdlApi.MetalDestroyView(_metalView);
-            if (Handle != 0) SdlApi.DestroyWindow(Handle);
-            _metalView = Handle = 0;
-            SdlApi.Quit();
-        }
+        public void Dispose() => window.Dispose();
     }
 }
