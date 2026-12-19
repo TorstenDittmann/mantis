@@ -117,6 +117,8 @@ public sealed partial class SdlHost : IDisposable
         public double? AtmosphereMs { get; init; }
         /// <summary>The motion vector pass of temporal anti-aliasing, null when absent. The resolve counts as post-processing.</summary>
         public double? MotionMs { get; init; }
+        /// <summary>The ambient occlusion pass and its blur, null when absent. Reflections are traced in the color passes.</summary>
+        public double? OcclusionMs { get; init; }
     }
     public RenderPlan LastPlan { get; private set; } = RenderGraph.ForScene(new Scene());
     public bool LastFrameLit { get; private set; }
@@ -147,6 +149,7 @@ public sealed partial class SdlHost : IDisposable
         }
         finally
         {
+            EndReflections(submittedFrame);
             if (unjittered is { } camera)
             {
                 scene.ViewProjection = camera;
@@ -159,12 +162,13 @@ public sealed partial class SdlHost : IDisposable
     {
         double upload = 0, color = 0;
         double? shadow = null, overlay = null, transparent = null, post = null, depthPass = null, views = null,
-            atmosphere = null, motion = null;
+            atmosphere = null, motion = null, occlusion = null;
         _cascades.Update(scene);
         PrepareFrame(plan, scene, scene.HdrExposure.HasValue);
         PrepareTemporal();
         PrepareAtmosphere(scene);
         if (plan.Has(FrameStage.Shadow)) PrepareSunMap(plan);
+        PrepareReflections(plan, scene);
         _localLights.Update(scene, _refractionColor != 0);
         PrepareLocalShadows();
         PrepareViews(scene);
@@ -204,6 +208,7 @@ public sealed partial class SdlHost : IDisposable
                         views = Elapsed(begin);
                         break;
                     case FrameStage.Depth:
+                        SwapSceneDepth();
                         DrawSceneDepth(commands, scene);
                         depthPass = Elapsed(begin);
                         break;
@@ -223,9 +228,14 @@ public sealed partial class SdlHost : IDisposable
                         DrawMotion(commands, scene);
                         motion = Elapsed(begin);
                         break;
+                    case FrameStage.Occlusion:
+                        DrawOcclusion(commands);
+                        occlusion = Elapsed(begin);
+                        break;
                     case FrameStage.PostProcess:
                     {
                         float exposure = Exposure(scene);
+                        KeepReflectionHistory(commands);
                         nint world = _motionActive ? ResolveTemporal(commands, scene, exposure) : _postColor;
                         if (world != _postColor) _activeEffects.Add("temporal");
                         world = DrawEffects(commands, scene, world);
@@ -289,7 +299,7 @@ public sealed partial class SdlHost : IDisposable
                 waitMs, upload, shadow, color, overlay)
                 {
                     TransparentMs = transparent, PostProcessMs = post, DepthMs = depthPass, ViewsMs = views,
-                    AtmosphereMs = atmosphere, MotionMs = motion
+                    AtmosphereMs = atmosphere, MotionMs = motion, OcclusionMs = occlusion
                 };
         }
         if (download && !DebugMotion)
@@ -384,12 +394,15 @@ public sealed partial class SdlHost : IDisposable
                     new() { Texture = _environment == 0 ? _atlas : _environment,
                         Sampler = _environment == 0 ? _sampler : _environmentSampler },
                     LightData,
-                    SceneDepthBinding
+                    SceneDepthBinding,
+                    OcclusionBinding,
+                    HistoryBinding,
+                    PreviousDepthBinding
                 ];
                 BindGPUFragmentSamplers(pass, 0, textures, lit ? LitSamplers : 1u);
                 if (lit)
                 {
-                    var bytes = FragmentUniforms(view);
+                    var bytes = FragmentUniforms(view, required);
                     PushGPUFragmentUniformData(commands, 0, bytes, (uint)bytes.Length);
                 }
             }
@@ -600,6 +613,7 @@ public sealed partial class SdlHost : IDisposable
             _motionActive = false;
             ReleaseTemporal(pipelines: true);
             ReleaseBloom(pipeline: true);
+            ReleaseReflections();
             ReleaseEffects(pipeline: true);
             ReleaseViews();
             ReleaseScreens();

@@ -48,9 +48,10 @@ def breakdown(result, context, native, flags, index):
     passes = {'shadow': [2, 8] if flags & LIGHT else [0, 0], 'opaque': [2, 8],
               'transparent': [3, 12] if flags & ALPHA else [0, 0],
               'postprocess': [1, 1] if flags & POST else [0, 0], 'hud': [1, 4] if flags & HUD else [0, 0],
-              # Views, the atmosphere and motion are covered by views-smoke.py, atmosphere-smoke.py
-              # and temporal-smoke.py.
-              'depth': [0, 0], 'views': [0, 0], 'atmosphere': [0, 0], 'motion': [0, 0]}
+              # Views, the atmosphere, motion and occlusion are covered by views-smoke.py,
+              # atmosphere-smoke.py, temporal-smoke.py and reflections-smoke.py.
+              'depth': [0, 0], 'views': [0, 0], 'atmosphere': [0, 0], 'motion': [0, 0],
+              'occlusion': [0, 0]}
     assert result['passes'] == passes, context
     assert [s.lower() for s in result['stages']] == [s for s, (count, _) in passes.items() if count], context
     assert result['draws'] == sum(count for count, _ in passes.values()), context

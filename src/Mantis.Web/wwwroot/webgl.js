@@ -2,7 +2,7 @@ import { litVertex, litFragment, shadowVertex, shadowFragment,
     mappedVertex, mappedFragment, cutoutVertex, cutoutFragment, customVertex, customFragment, mappedCustomFragment,
     fogVertex, fogFragment, postFragment, screenFragment,
     motionVertex, motionFragment, mappedMotionVertex, mappedMotionFragment, temporalFragment,
-    effectsFragment } from './lighting.js';
+    effectsFragment, occlusionFragment } from './lighting.js';
 
 const vertex = `#version 300 es
 layout(location = 0) in vec3 position;
@@ -165,6 +165,14 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             gl.uniform1i(uniforms.environmentMap, 0);
             gl.uniform4f(uniforms.localLights, 0, -1, 0, 0);
             uniforms.hasLightingHeader = false;
+            // Occlusion, the previous world and the previous camera depth. See bindReflectionUnits.
+            gl.uniform1i(gl.getUniformLocation(program, 'ambientOcclusion'), OCCLUSION_UNIT);
+            gl.uniform1i(gl.getUniformLocation(program, 'reflectionHistory'), REFLECTION_UNIT);
+            gl.uniform1i(gl.getUniformLocation(program, 'previousDepth'), PREVIOUS_DEPTH_UNIT);
+            uniforms.reflectionMatrices = gl.getUniformLocation(program, 'reflectionMatrices[0]');
+            uniforms.reflectionData = gl.getUniformLocation(program, 'reflectionData[0]');
+            uniforms.reflectionFlags = gl.getUniformLocation(program, 'reflectionData[3]');
+            gl.uniform4f(gl.getUniformLocation(program, 'reflectionData[2]'), 0, 1, 0, 0);
         }
         return uniforms;
     }
@@ -404,6 +412,158 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         gl.bindTexture(gl.TEXTURE_2D, smaller.map);
         gl.activeTexture(gl.TEXTURE0);
         return smaller;
+    }
+
+    // Ambient occlusion and screen-space reflections. While lit draws run, units 12, 13 and 15 hold
+    // the blurred occlusion, the previous frame's world and the previous camera depth. Bloom and
+    // TAA rebind the same units during post-processing. The block holds ReflectionBuffer followed
+    // by the occlusion pass data. See docs/reflections.md.
+    const OCCLUSION_UNIT = 12, REFLECTION_UNIT = 13, PREVIOUS_DEPTH_UNIT = 15, REFLECTION_FLOATS = 112;
+    let occlusion = null, occlusionProgram = null, reflection = null, previousDepth = null;
+    let reflectionBlock = 0, reflectionPass = [0, 0];
+
+    function colorTarget(width, height, format, unit) {
+        const target = { width, height, colorFormat: format, framebuffer: framebuffer() };
+        try {
+            gl.activeTexture(gl.TEXTURE0 + unit);
+            target.map = texture(gl.LINEAR);
+            gl.texStorage2D(gl.TEXTURE_2D, 1, format, width, height);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target.map, 0);
+            checkFramebuffer();
+            return target;
+        } catch (error) {
+            release(target);
+            throw error;
+        } finally {
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        }
+    }
+
+    function releaseOcclusion() {
+        if (!occlusion) return;
+        release(occlusion.raw);
+        release(occlusion.blurred);
+        occlusion = null;
+    }
+
+    function releaseReflection() {
+        if (reflection) release(reflection);
+        if (previousDepth) release(previousDepth);
+        reflection = previousDepth = null;
+    }
+
+    // Allocate after the world and camera depth. Fresh history images hold nothing to reflect,
+    // so a frame that creates them draws without tracing.
+    function prepareReflections(block, occlude, width, height) {
+        reflectionBlock = block;
+        const data = runtime.localHeapViewF32(), r = block >>> 2;
+        const requested = !!block && data[r + 71] > .5;
+        if (block) {
+            if (!data[r + 66]) data[r + 66] = quality === 'review' ? 16 : quality === 'cinematic' ? 48 : 32;
+            const o = r + REFLECTION_FLOATS;
+            if (!data[o + 34]) data[o + 34] = quality === 'review' ? 8 : quality === 'cinematic' ? 16 : 12;
+        }
+        if (!occlude || occlusion && (occlusion.width !== width || occlusion.height !== height)) releaseOcclusion();
+        if (occlude && !occlusion) occlusion = {
+            width, height,
+            raw: colorTarget(width, height, gl.RGBA8, OCCLUSION_UNIT),
+            blurred: colorTarget(width, height, gl.RGBA8, OCCLUSION_UNIT)
+        };
+        const keep = requested && world && sceneDepth;
+        if (!keep || reflection && (reflection.width !== width || reflection.height !== height
+            || reflection.colorFormat !== world.colorFormat)) releaseReflection();
+        if (keep && !reflection) {
+            reflection = colorTarget(width, height, world.colorFormat, REFLECTION_UNIT);
+            previousDepth = shadows(height, false, width, height, gl.TEXTURE0 + PREVIOUS_DEPTH_UNIT);
+            data[r + 70] = 0;
+        }
+        if (!reflection && block) data[r + 70] = 0;
+        stats.occlusionStatus = occlusion ? 'active' : 'off';
+        stats.reflectionStatus = !requested ? 'off' : data[r + 70] > .5 ? 'active' : 'reset';
+        stats.reflectionProbes = block ? data[r + 72] : 0;
+        stats.reflectionSteps = requested ? data[r + 66] : 0;
+        stats.occlusionSamples = occlusion ? data[r + REFLECTION_FLOATS + 34] : 0;
+        stats.reflectionBytes = (occlusion ? 8 * width * height : 0)
+            + (reflection ? width * height * ((reflection.colorFormat === gl.RGBA16F ? 8 : 4) + 4) : 0);
+        stats.targetCount += (occlusion ? 2 : 0) + (reflection ? 2 : 0);
+        bindReflectionUnits();
+    }
+
+    // A reset frame keeps its history images but has nothing in them to reflect yet.
+    function tracing() {
+        return !!reflection && runtime.localHeapViewF32()[(reflectionBlock >>> 2) + 70] > .5;
+    }
+
+    function bindReflectionUnits() {
+        gl.activeTexture(gl.TEXTURE0 + OCCLUSION_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, occlusion ? occlusion.blurred.map : null);
+        gl.activeTexture(gl.TEXTURE0 + REFLECTION_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, reflection ? reflection.map : null);
+        gl.activeTexture(gl.TEXTURE0 + PREVIOUS_DEPTH_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, previousDepth ? previousDepth.map : null);
+        gl.activeTexture(gl.TEXTURE0);
+    }
+
+    // The depth prepass writes into the older image. The newer one becomes the previous depth.
+    function swapSceneDepth() {
+        if (!previousDepth || !sceneDepth) return;
+        [sceneDepth, previousDepth] = [previousDepth, sceneDepth];
+        gl.activeTexture(gl.TEXTURE11);
+        gl.bindTexture(gl.TEXTURE_2D, sceneDepth.map);
+        gl.activeTexture(gl.TEXTURE0 + PREVIOUS_DEPTH_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, previousDepth.map);
+        gl.activeTexture(gl.TEXTURE0);
+    }
+
+    // Keep this frame's resolved world, before grading, for the next frame's reflections.
+    function keepReflectionHistory(source, width, height) {
+        if (!reflection || source !== world) return;
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, world.framebuffer);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, reflection.framebuffer);
+        gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    }
+
+    // Trace occlusion around each pixel, then blur a 4 x 4 block into the image the opaque pass reads.
+    function drawOcclusion(width, height) {
+        if (!occlusion || !sceneDepth || !reflectionBlock) return;
+        if (!occlusionProgram) {
+            occlusionProgram = pipeline(postVertex, occlusionFragment);
+            const at = name => gl.getUniformLocation(occlusionProgram.program, name);
+            gl.uniform1i(at('sceneDepth'), 11);
+            gl.uniform1i(at('rawOcclusion'), OCCLUSION_UNIT);
+            occlusionProgram.matrices = at('occlusionMatrices[0]');
+            occlusionProgram.settings = at('occlusionData[0]');
+            occlusionProgram.eye = at('occlusionData[1]');
+        }
+        const data = runtime.localHeapViewF32(), o = (reflectionBlock >>> 2) + REFLECTION_FLOATS;
+        gl.bindVertexArray(null);
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.BLEND);
+        try {
+            gl.useProgram(occlusionProgram.program);
+            gl.uniformMatrix4fv(occlusionProgram.matrices, false, data, o, 32);
+            gl.uniform4fv(occlusionProgram.eye, data, o + 36, 4);
+            gl.viewport(0, 0, width, height);
+            gl.activeTexture(gl.TEXTURE0 + OCCLUSION_UNIT);
+            gl.bindTexture(gl.TEXTURE_2D, null);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, occlusion.raw.framebuffer);
+            gl.uniform4f(occlusionProgram.settings, data[o + 32], data[o + 33], data[o + 34], 0);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+            gl.bindTexture(gl.TEXTURE_2D, occlusion.raw.map);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, occlusion.blurred.framebuffer);
+            gl.uniform4f(occlusionProgram.settings, data[o + 32], data[o + 33], data[o + 34], 1);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+            stats.drawCalls += 2;
+            meter?.draw(1);
+            meter?.draw(1);
+        } finally {
+            gl.bindTexture(gl.TEXTURE_2D, occlusion.blurred.map);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+            gl.enable(gl.BLEND);
+            gl.enable(gl.DEPTH_TEST);
+        }
     }
 
     // Temporal anti-aliasing keeps motion vectors with their own depth and two history images in the
@@ -832,7 +992,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
     const vertices = [], indices = [], instances = [];
     const uv1 = [], images = [], samplers = [];
     const stats = { readMotion: () => readMotion(), temporalStatus: 'off', temporalBytes: 0, effects: [], effectBytes: 0,
-        drawCalls: 0, uploadedBytes: 0, geometryBuffers: 0, geometryBytes: 0,
+        occlusionStatus: 'off', reflectionStatus: 'off', reflectionBytes: 0, reflectionProbes: 0, reflectionSteps: 0,
+        occlusionSamples: 0, drawCalls: 0, uploadedBytes: 0, geometryBuffers: 0, geometryBytes: 0,
         atlasBytes: 0, environmentBytes: 0, materialBytes: 0, vertexArrays: 0,
         targetCount: 0, localShadowFaces: 0, localShadowsDropped: 0, shadowCascades: 0, software, hdrStatus: 'off', hdrReason: null, worldFormat: 'rgba8',
         renderTextures: 0, viewBytes: 0, atmosphereSteps: 0 };
@@ -1286,6 +1447,20 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                 } else gl.uniform4f(shader.cascadeView, 0, 0, 0, 0);
                 gl.uniform1i(shader.sceneDepth, sceneDepth ? 11 : 1);
             }
+            // Probes and reflection settings change once per frame. The flags change per pass.
+            if (pass !== SHADOW && shader.reflectionData) {
+                if (shader.reflectionFrame !== frame) {
+                    shader.reflectionFrame = frame;
+                    // Reflections march through the camera depth, also without cascades.
+                    gl.uniform1i(shader.sceneDepth, sceneDepth ? 11 : 1);
+                    if (reflectionBlock) {
+                        const r = reflectionBlock >>> 2;
+                        gl.uniformMatrix4fv(shader.reflectionMatrices, false, data, r, 64);
+                        gl.uniform4fv(shader.reflectionData, data, r + 64, 48);
+                    } else gl.uniform4fv(shader.reflectionData, new Float32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0]));
+                }
+                gl.uniform4f(shader.reflectionFlags, reflectionPass[0], reflectionPass[1], 0, 0);
+            }
             // Cloud shadows follow the atmosphere. Zero thickness turns them off.
             if (pass !== SHADOW && shader.cloudLayer && shader.cloudFrame !== frame) {
                 shader.cloudFrame = frame;
@@ -1522,6 +1697,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, source.framebuffer);
             gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
         }
+        keepReflectionHistory(source, width, height);
         gl.bindVertexArray(null);
         gl.disable(gl.DEPTH_TEST);
         gl.disable(gl.BLEND);
@@ -1640,7 +1816,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         local = 0, tiles = 0, localShadowFaces = 0, maps = 0, surfaces = 0, parameters = 0,
         cascades = 0, cascadeCount = 0, cascadeResolution = 0, localShadowsDropped = 0,
         lens = 0, views = 0, viewCount = 0, viewLights = 0, mainTexels = 0, mainRows = 0, refract = 0, fogBuffer = 0, bloom = 0,
-        screens = 0, temporalBlock = 0, previousIds = 0, weather = 0, debug = 0, effectBlock = 0) {
+        screens = 0, temporalBlock = 0, previousIds = 0, weather = 0, debug = 0, effectBlock = 0, reflections = 0) {
         frame++;
         submissions++;
         fogData = fogBuffer;
@@ -1652,7 +1828,7 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
         // Nine stages need more than 32 bits, so read the packed stages without bitwise operators.
         const order = [];
         for (let s = stages; s > 0; s = Math.floor(s / 16)) order.push(s % 16);
-        const depthPass = order.includes(6) || order.includes(8), alpha = order.includes(3);
+        const depthPass = order.includes(6) || order.includes(8) || order.includes(10), alpha = order.includes(3);
         const view = debug ? runtime.localHeapViewI32()[debug >>> 2] : 0;
         // Depth of field needs every opaque surface in the camera depth, like the atmosphere.
         const focusDepth = !!effectBlock && runtime.localHeapViewF32()[(effectBlock >>> 2) + 27] > .5;
@@ -1675,6 +1851,8 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
             if (effects) stats.targetCount += effects.targets.length;
             const reset = !!temporalBlock && runtime.localHeapViewF32()[(temporalBlock >>> 2) + 37] > .5;
             if (bloomTargets) stats.targetCount += bloomTargets.down.length + bloomTargets.up.length;
+            prepareReflections(lighting ? reflections : 0, order.includes(10), width, height);
+            reflectionPass = [0, 0];
             stats.bloomLevels = bloomTargets ? bloomTargets.down.length : 0;
             stats.bloomBytes = bloomTargets ? bloomTargets.bytes : 0;
             const data = runtime.localHeapViewF32(), p = color >>> 2;
@@ -1722,18 +1900,25 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                         gl.viewport(0, 0, width, height);
                         gl.clearColor(data[p], data[p + 1], data[p + 2], data[p + 3]);
                         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+                        // Only the main opaque pass reads occlusion. It and the glass trace reflections.
+                        reflectionPass = [occlusion ? 1 : 0, tracing() ? 1 : 0];
                         drawPass(lighting ? lit : basic, matrix, draws, count, lighting, COLOR, materials, maps, local,
                             lighting >>> 2, surfaces, parameters, cascades, false, -1, false, debug);
+                        reflectionPass = [0, 0];
                         if (refraction) copyOpaque(width, height);
                         break;
                     case 3: // Preserve opaque depth and batch order, without writing depth.
                         meter?.beginPass('transparent');
                         gl.depthMask(false);
+                        reflectionPass = [0, tracing() ? 1 : 0];
                         try {
                             drawPass(lighting ? lit : basic, matrix, draws, count, lighting, TRANSPARENT, materials, maps, local,
                                 lighting >>> 2, surfaces, parameters, cascades, false, -1, false, debug);
                         }
-                        finally { gl.depthMask(true); }
+                        finally {
+                            gl.depthMask(true);
+                            reflectionPass = [0, 0];
+                        }
                         break;
                     case 4: {
                         meter?.beginPass('postProcess');
@@ -1757,11 +1942,12 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                     case 6: // Camera depth of shadow casters for contact shadows, or of all opaque surfaces for fog
                         shadow ??= pipeline(shadowVertex, shadowFragment);
                         meter?.beginPass('depth');
+                        swapSceneDepth();
                         gl.bindFramebuffer(gl.FRAMEBUFFER, sceneDepth.framebuffer);
                         gl.viewport(0, 0, width, height);
                         gl.clear(gl.DEPTH_BUFFER_BIT);
                         drawPass(shadow, matrix, draws, count, lighting, SHADOW, materials, maps, 0, matrix >>> 2,
-                            0, 0, 0, true, -1, !!fogData || focusDepth || softDraws(draws, count));
+                            0, 0, 0, true, -1, !!fogData || focusDepth || !!occlusion || !!reflection || softDraws(draws, count));
                         break;
                     case 7: // Views, after the shared shadow maps and before the world samples them
                         meter?.beginPass('views');
@@ -1775,6 +1961,10 @@ export function createRenderer(canvas, runtime, { cinematic, paused, commands, q
                     case 9: // Motion vectors for temporal anti-aliasing. The post stage blends the history.
                         meter?.beginPass('motion');
                         if (temporalBlock) drawMotion(draws, count, materials, maps, temporalBlock, previousIds);
+                        break;
+                    case 10: // Ambient occlusion from the camera depth, before the opaque pass reads it
+                        meter?.beginPass('occlusion');
+                        drawOcclusion(width, height);
                         break;
                     default:
                         throw new Error('Unknown render stage.');
@@ -1903,6 +2093,11 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
         data.worldFormat = stats.worldFormat;
         data.bloomLevels = stats.bloomLevels ?? 0;
         data.temporalStatus = stats.temporalStatus ?? 'off';
+        data.occlusionStatus = stats.occlusionStatus ?? 'off';
+        data.reflectionStatus = stats.reflectionStatus ?? 'off';
+        data.reflectionProbes = stats.reflectionProbes ?? 0;
+        data.reflectionSteps = stats.reflectionSteps ?? 0;
+        data.occlusionSamples = stats.occlusionSamples ?? 0;
         // Filled while the frame records. The array is replaced on the next frame.
         data.effects = stats.effects ?? [];
         // Estimate D24 as a 4-byte storage slot like RGBA8. Exclude the default
@@ -1913,6 +2108,7 @@ export function createProfiler(gl, driver, preset, samples, output = window) {
         if (refraction) targetBytes += (refraction.colorFormat === gl.RGBA16F ? 8 : 4) * refraction.width * refraction.height;
         targetBytes += stats.bloomBytes ?? 0;
         targetBytes += stats.temporalBytes ?? 0;
+        targetBytes += stats.reflectionBytes ?? 0;
         targetBytes += stats.effectBytes ?? 0;
         if (world) {
             const colorBytes = stats.worldFormat === 'rgba16f' ? 8 : 4;

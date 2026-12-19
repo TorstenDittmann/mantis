@@ -58,7 +58,7 @@ internal sealed partial class WebRenderer
     private readonly List<ScreenShader> _staleScreens = [];
     private int _nextScreen;
     private Atlas? _texture;
-    private EnvironmentMap? _environment;
+    private EnvironmentAtlas? _environment;
     private static bool _profiling;
     // Temporal anti-aliasing: this frame's and the previous unjittered camera, the jitter in normalized
     // device coordinates, this frame's and the previous seconds, feedback and a reset flag. Matches
@@ -76,13 +76,23 @@ internal sealed partial class WebRenderer
     /// <summary>Frames blended since the last reset in the last drawn frame.</summary>
     public int TemporalFrame => _temporal.Frame;
 
+    // Ambient occlusion, probes and screen-space reflections, followed by the occlusion pass block.
+    // webgl.js fills in automatic steps and samples for its quality and sets the pass flags.
+    private readonly ReflectionBuffer _reflections = new();
+    private readonly float[] _reflectionData = new float[ReflectionBuffer.Floats + 40];
+
+    /// <summary>Reflection history resets since the renderer started, and the latest reason.</summary>
+    public int ReflectionResets => _reflections.Resets;
+    public string? ReflectionResetReason => _reflections.LastReason;
+
     /// <summary>
-    /// Start a new temporal history and jump automatic exposure to its metered value on the next
-    /// frame, for example after a replay seek.
+    /// Start new temporal and reflection histories and jump automatic exposure to its metered
+    /// value on the next frame, for example after a replay seek.
     /// </summary>
     public void ResetHistory()
     {
         _temporal.Invalidate();
+        _reflections.Invalidate();
         _exposure.Invalidate();
     }
 
@@ -207,8 +217,8 @@ internal sealed partial class WebRenderer
                 SetTexture((int)pixels, atlas.Width, atlas.Height);
             _texture = atlas;
         }
-        // The map is immutable. Rotation and intensity only change the lighting header.
-        var environment = scene.Environment?.Map;
+        // Maps are immutable. Rotation, intensity and probe placement only change uniforms.
+        var environment = _reflections.Atlas(scene);
         if (!ReferenceEquals(environment, _environment))
         {
             if (environment is null) SetEnvironment(0, 0, 0);
@@ -438,6 +448,9 @@ internal sealed partial class WebRenderer
             data[38] = scene.Temporal.HasValue ? 1 : 0;
         }
         bool effects = FillEffects(scene);
+        _reflections.Begin(scene, OutputWidth, OutputHeight, scene.HdrExposure.HasValue ? 1 : 0, null);
+        _reflections.Data.CopyTo(_reflectionData, 0);
+        _reflections.Occlusion.CopyTo(_reflectionData.AsSpan(ReflectionBuffer.Floats));
         var vp = scene.ViewProjection;
         var clear = scene.ClearColor;
         var lighting = scene.Lighting.GetValueOrDefault();
@@ -467,6 +480,11 @@ internal sealed partial class WebRenderer
         fixed (float* effectData = _effects)
         fixed (int* previousInstances = _previousInstances)
         fixed (int* debugDraws = _debugDraws)
+        fixed (float* reflections = _reflectionData)
+        {
+            bool drawn = false;
+            try
+            {
             Submit((int)&vp, (int)&clear, (int)draws, count, scene.Lighting.HasValue ? (int)&lighting : 0,
                 plan.PackedStages, plan.Has(FrameStage.PostProcess) ? (int)&tint : 0, (int)pbr, exposure,
                 scene.LocalLights.Length == 0 && environment is null && !refraction ? 0 : (int)local,
@@ -477,7 +495,11 @@ internal sealed partial class WebRenderer
                 _localLights.TextureRows, refraction ? 1 : 0, _atmosphere.Active ? (int)atmosphere : 0, scene.Bloom.HasValue ? (int)&bloom : 0,
                 screens ? (int)screenData : 0, temporal ? (int)temporalData : 0, (int)previousInstances,
                 _weather.Active ? (int)weather : 0, _debug != DebugView.None ? (int)debugDraws : 0,
-                effects ? (int)effectData : 0);
+                effects ? (int)effectData : 0, scene.Lighting.HasValue ? (int)reflections : 0);
+                drawn = true;
+            }
+            finally { _reflections.End(drawn); }
+        }
 
         _feeds.EndFrame();
         _vertices.EndFrame();
@@ -747,5 +769,5 @@ internal sealed partial class WebRenderer
         int mapBindings, int surfaces, int surfaceParameters, int cascades, int cascadeCount, int cascadeResolution,
         int localShadowsDropped, int lens, int views, int viewCount, int viewLights, int mainTexels, int mainRows,
         int refraction, int atmosphere, int bloom, int screens, int temporal, int previousInstances, int weather, int debug,
-        int effects);
+        int effects, int reflections);
 }

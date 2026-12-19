@@ -55,8 +55,16 @@ SAMPLER(8) uniform sampler2D emissiveMap;
 SAMPLER(9) uniform sampler2D sceneDepth;
 // Resolved copy of the opaque world for transmissive materials. A stand-in when absent.
 SAMPLER(10) uniform sampler2D refractionColor;
+// Blurred ambient occlusion, then the previous frame's world color and camera depth for
+// screen-space reflections. Stand-ins when absent. ReflectionBuffer flags say what to read.
+SAMPLER(11) uniform sampler2D ambientOcclusion;
+SAMPLER(12) uniform sampler2D reflectionHistory;
+SAMPLER(13) uniform sampler2D previousDepth;
 #else
 SAMPLER(5) uniform sampler2D sceneDepth;
+SAMPLER(6) uniform sampler2D ambientOcclusion;
+SAMPLER(7) uniform sampler2D reflectionHistory;
+SAMPLER(8) uniform sampler2D previousDepth;
 #endif
 // [0] light count and environment, [1] cluster grid and range start, [2] slice scale and index start.
 #ifdef WEB
@@ -73,6 +81,8 @@ uniform vec4 cascadeSettings;
 uniform vec4 cloudLayer;
 uniform vec4 cloudMotion;
 uniform vec4 weatherData[20];
+uniform mat4 reflectionMatrices[4];
+uniform vec4 reflectionData[12];
 #else
 // Matches LocalLightBuffer, CascadeBuffer, the clouds of AtmosphereBuffer and WeatherBuffer. Cascade
 // fields are zero without SunShadows, cloud fields without Atmosphere.Clouds and weather without Weather.
@@ -90,6 +100,10 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 cloudLayer;
     vec4 cloudMotion;
     vec4 weatherData[20];
+    // Matches ReflectionBuffer: this frame's camera and inverse, the previous frame's camera and
+    // inverse, then reflection settings, history, probe header, pass flags and two vectors per probe.
+    mat4 reflectionMatrices[4];
+    vec4 reflectionData[12];
 };
 #endif
 #ifndef MAPPED
@@ -584,11 +598,8 @@ vec2 innerTile(vec2 uv, float pitch) {
     return (1. + uv * (pitch - 2.)) / pitch;
 }
 
-vec2 environmentFace(vec3 direction, float pitch) {
-    // Inverse Y rotation takes a world direction into the environment frame.
-    float c = localLights[0].z, s = localLights[0].w;
-    vec3 d = vec3(c * direction.x - s * direction.z, direction.y,
-                  s * direction.x + c * direction.z);
+// Face and position of a direction in one tile of the environment atlas, in tile units.
+vec2 cubeFace(vec3 d, float pitch) {
     int face = pointFace(d);
     vec2 st;
     if (face < 2) st = vec2(face == 0 ? -d.z : d.z, -d.y) / abs(d.x);
@@ -597,24 +608,190 @@ vec2 environmentFace(vec3 direction, float pitch) {
     return vec2(float(face), 0.) + innerTile(.5 * st + .5, pitch);
 }
 
+vec2 environmentFace(vec3 direction, float pitch) {
+    // Inverse Y rotation takes a world direction into the environment frame.
+    float c = localLights[0].z, s = localLights[0].w;
+    return cubeFace(vec3(c * direction.x - s * direction.z, direction.y,
+                         s * direction.x + c * direction.z), pitch);
+}
+
+// Reflection probes follow the scene environment in the atlas, eight rows each. Their maps are
+// not rotated. See ReflectionProbe.Weight and ReflectionProbe.Project.
+#define PROBE_COUNT int(reflectionData[2].x)
+#define ATLAS_LAYERS max(reflectionData[2].y, 1.)
+float probeWeight(int i, vec3 p) {
+    vec4 shape = reflectionData[4 + 2 * i], size = reflectionData[5 + 2 * i];
+    vec3 inside = size.xyz - abs(p - shape.xyz);
+    float margin = min(inside.x, min(inside.y, inside.z));
+    if (margin <= 0.) return 0.;
+    return shape.w > 0. ? min(margin / shape.w, 1.) : 1.;
+}
+vec3 probeDirection(int i, vec3 p, vec3 r) {
+    vec3 center = reflectionData[4 + 2 * i].xyz, extents = reflectionData[5 + 2 * i].xyz;
+    vec3 low = center - extents - p, high = center + extents - p;
+    float t = 1e30;
+    for (int axis = 0; axis < 3; axis++)
+        if (abs(r[axis]) >= 1e-6) t = min(t, max(low[axis] / r[axis], high[axis] / r[axis]));
+    return t < 1e29 ? p + r * max(t, 0.) - center : r;
+}
+
+// Prefiltered radiance of one atlas layer at a roughness, and its irradiance / pi.
+vec3 layerSpecular(vec2 face, float layer, float roughness, vec2 grid) {
+    float row = roughness * 5.;
+    vec2 lo = face + vec2(0., floor(row) + 8. * layer);
+    vec2 hi = face + vec2(0., ceil(row) + 8. * layer);
+    return mix(textureLod(environmentMap, lo / grid, 0.).rgb, textureLod(environmentMap, hi / grid, 0.).rgb, fract(row));
+}
+vec3 layerDiffuse(vec2 face, float layer, vec2 grid) {
+    return textureLod(environmentMap, (face + vec2(0., 6. + 8. * layer)) / grid, 0.).rgb;
+}
+
+vec2 historyUV(vec3 ndc) {
+    vec2 uv = ndc.xy * .5 + .5;
+#ifndef WEB
+    uv.y = 1. - uv.y;
+#endif
+    return uv;
+}
+
+// Screen-space reflection: march the mirror ray through this frame's camera depth, refine the
+// crossing, then read the previous frame's world where the hit was. Returns linear radiance
+// before exposure and a confidence. Zero confidence means the probes and environment decide:
+// the ray left the screen, found nothing or hit a surface that was hidden in the previous frame.
+vec4 screenReflection(vec3 n, vec3 v, float roughness) {
+    vec4 settings = reflectionData[0], history = reflectionData[1];
+    if (reflectionData[3].y < .5 || history.z < .5 || roughness >= history.x || settings.x <= 0.) return vec4(0.);
+    vec3 r = reflect(-v, n);
+    float reach = settings.y, thickness = settings.w;
+    int steps = int(settings.z);
+    float eyeDistance = distance(camera.xyz, world);
+    vec3 start = world + n * max(.01, .002 * eyeDistance);
+    float last = 0., found = -1.;
+    for (int k = 1; k <= 64; k++) {
+        if (k > steps) break;
+        // Quadratic spacing keeps short contacts precise and still reaches far.
+        float f = float(k) / float(steps), t = reach * f * f;
+        vec3 q = start + r * t;
+        vec4 clip = reflectionMatrices[0] * vec4(q, 1.);
+        if (clip.w <= 0.) break;
+        vec3 ndc = clip.xyz / clip.w;
+        if (any(greaterThan(abs(ndc.xy), vec2(1.))) || ndc.z > 1.) break;
+        float d = textureLod(sceneDepth, historyUV(ndc), 0.).r;
+        if (d < 1. && d < ndc.z) {
+            vec4 h = reflectionMatrices[1] * vec4(ndc.xy, d, 1.);
+            float gap = distance(camera.xyz, q) - distance(camera.xyz, h.xyz / h.w);
+            if (gap < thickness + (t - last)) {
+                found = t;
+                break;
+            }
+        }
+        last = t;
+    }
+    if (found < 0.) return vec4(0.);
+    // Bisect between the last point in front of the surface and the first behind it.
+    float lo = last, hi = found;
+    for (int k = 0; k < 6; k++) {
+        float mid = .5 * (lo + hi);
+        vec4 clip = reflectionMatrices[0] * vec4(start + r * mid, 1.);
+        vec3 ndc = clip.xyz / clip.w;
+        float d = textureLod(sceneDepth, historyUV(ndc), 0.).r;
+        if (d < ndc.z) hi = mid; else lo = mid;
+    }
+    vec4 clip = reflectionMatrices[0] * vec4(start + r * hi, 1.);
+    vec3 ndc = clip.xyz / clip.w;
+    vec2 uv = historyUV(ndc);
+    float d = textureLod(sceneDepth, uv, 0.).r;
+    if (d >= 1.) return vec4(0.);
+    vec4 h = reflectionMatrices[1] * vec4(ndc.xy, d, 1.);
+    vec3 hit = h.xyz / h.w;
+
+    // Reproject the hit. The previous frame's depth there must be the same surface, or the hit
+    // was hidden then (disocclusion) and its color in the history belongs to something else.
+    vec4 before = reflectionMatrices[2] * vec4(hit, 1.);
+    if (before.w <= 0.) return vec4(0.);
+    vec3 previous = before.xyz / before.w;
+    if (any(greaterThan(abs(previous.xy), vec2(1.)))) return vec4(0.);
+    vec2 back = historyUV(previous);
+    float pd = textureLod(previousDepth, back, 0.).r;
+    if (pd >= 1.) return vec4(0.);
+    vec4 ph = reflectionMatrices[3] * vec4(previous.xy, pd, 1.);
+    float tolerance = max(.5 * thickness, .02 * distance(camera.xyz, hit));
+    if (distance(ph.xyz / ph.w, hit) > tolerance) return vec4(0.);
+
+    // Glossy surfaces average a footprint that grows with roughness and ray length.
+    vec2 size = vec2(textureSize(reflectionHistory, 0));
+    vec2 limit = 1. - .5 / size;
+    vec3 c = textureLod(reflectionHistory, clamp(back, .5 / size, limit), 0.).rgb;
+    float spread = min(roughness * roughness * hi / max(distance(camera.xyz, hit), .1), .05);
+    if (spread * size.y >= 1.) {
+        vec2 o = vec2(spread * size.y / size.x, spread);
+        c += textureLod(reflectionHistory, clamp(back + o, .5 / size, limit), 0.).rgb;
+        c += textureLod(reflectionHistory, clamp(back - o, .5 / size, limit), 0.).rgb;
+        c += textureLod(reflectionHistory, clamp(back + vec2(o.x, -o.y), .5 / size, limit), 0.).rgb;
+        c += textureLod(reflectionHistory, clamp(back + vec2(-o.x, o.y), .5 / size, limit), 0.).rgb;
+        c *= .2;
+    }
+    if (surfaceMode.y < .5) c = srgbToLinear(c);
+    // The history holds exposed light. Undo the exposure so the BRDF can weight it like probes.
+    c /= max(sun.w, 1e-6);
+
+    // Fade toward the screen edges, the end of the ray, the roughness limit and rays toward the eye.
+    vec2 edge = min(min(uv, 1. - uv), min(back, 1. - back));
+    float confidence = smoothstep(0., .06, min(edge.x, edge.y));
+    confidence *= 1. - smoothstep(.75, 1., hi / reach);
+    confidence *= 1. - smoothstep(.7 * history.x, history.x, roughness);
+    confidence *= 1. - smoothstep(.55, .9, dot(r, v));
+    return vec4(max(c, vec3(0.)), confidence * settings.x);
+}
+
+// Blurred occlusion of the opaque pass at this pixel, or one when the pass does not read it.
+float screenOcclusion() {
+    if (reflectionData[3].x < .5) return 1.;
+    return texelFetch(ambientOcclusion, ivec2(gl_FragCoord.xy), 0).r;
+}
+
 vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n, vec3 v, out vec3 reflection) {
     float intensity = localLights[0].y;
     reflection = vec3(0.);
-    if (intensity < 0.) return .12 * base * (1. - metallic) * ao;
-    if (intensity == 0.) return vec3(0.);
+    vec4 traced = screenReflection(n, v, roughness);
+    ao *= screenOcclusion();
+    if (intensity < 0.) {
+        vec3 ambient = .12 * base * (1. - metallic);
+        if (traced.a > 0.) {
+            // Without an environment LUT, use an analytic fit of the split-sum terms.
+            float nv = clamp(dot(n, v), 0., 1.);
+            vec4 c0 = vec4(-1., -.0275, -.572, .022), c1 = vec4(1., .0425, 1.04, -.04);
+            vec4 q = roughness * c0 + c1;
+            float a004 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y;
+            vec2 ab = vec2(-1.04, 1.04) * a004 + q.zw;
+            reflection = traced.rgb * traced.a * (mix(vec3(.04), base, metallic) * ab.x + ab.y) * ao;
+        }
+        return ambient * ao + reflection;
+    }
 
-    const vec2 grid = vec2(6., 8.);
-    float pitch = float(textureSize(environmentMap, 0).x) / grid.x;
-    vec2 diffuse = environmentFace(n, pitch);
-    vec3 irradianceOverPi = textureLod(environmentMap, (diffuse + vec2(0., 6.)) / grid, 0.).rgb;
-
-    // Rows 0..5 are GGX prefilters at equal perceptual roughness intervals.
-    vec2 mirror = environmentFace(reflect(-v, n), pitch);
-    float row = roughness * 5.;
-    vec2 lo = mirror + vec2(0., floor(row));
-    vec2 hi = mirror + vec2(0., ceil(row));
-    vec3 prefiltered = mix(textureLod(environmentMap, lo / grid, 0.).rgb,
-                           textureLod(environmentMap, hi / grid, 0.).rgb, fract(row));
+    const float faces = 6.;
+    float layers = ATLAS_LAYERS;
+    vec2 grid = vec2(faces, 8. * layers);
+    float pitch = float(textureSize(environmentMap, 0).x) / faces;
+    vec3 r = reflect(-v, n);
+    // Probes take their weight from what earlier probes left. The scene environment fills the rest.
+    vec3 prefiltered = vec3(0.), irradianceOverPi = vec3(0.);
+    float rest = 1.;
+    int probes = PROBE_COUNT;
+    for (int i = 0; i < 4; i++) {
+        if (i >= probes || rest <= 0.) break;
+        float w = min(probeWeight(i, world), rest);
+        if (w <= 0.) continue;
+        float scale = w * reflectionData[5 + 2 * i].w;
+        prefiltered += scale * layerSpecular(cubeFace(probeDirection(i, world, r), pitch), float(i + 1), roughness, grid);
+        irradianceOverPi += scale * layerDiffuse(cubeFace(n, pitch), float(i + 1), grid);
+        rest -= w;
+    }
+    if (rest > 0.) {
+        prefiltered += rest * intensity * layerSpecular(environmentFace(r, pitch), 0., roughness, grid);
+        irradianceOverPi += rest * intensity * layerDiffuse(environmentFace(n, pitch), 0., grid);
+    }
+    prefiltered = mix(prefiltered, traced.rgb, traced.a);
 
     // Split sum: F = F0 * A + B from the (NdotV, roughness) LUT.
     // F weights the reflection, leaving (1 - F) for dielectric diffuse.
@@ -622,8 +799,8 @@ vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n,
     vec2 ab = textureLod(environmentMap, (lut + vec2(0., 7.)) / grid, 0.).rg;
     vec3 f0 = mix(vec3(.04), base, metallic);
     vec3 f = f0 * ab.x + ab.y;
-    reflection = ao * intensity * prefiltered * f;
-    return reflection + ao * intensity * irradianceOverPi * base * (1. - metallic) * (1. - f);
+    reflection = ao * prefiltered * f;
+    return reflection + ao * irradianceOverPi * base * (1. - metallic) * (1. - f);
 }
 
 // Haze color along a view ray. With a sun, it shades from a sky blue away from

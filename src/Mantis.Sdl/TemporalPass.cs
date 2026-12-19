@@ -40,6 +40,7 @@ public sealed partial class SdlHost
     public void ResetHistory()
     {
         _temporal.Invalidate();
+        _reflections.Invalidate();
         _exposureHistory.Invalidate();
     }
 

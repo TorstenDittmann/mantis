@@ -7,7 +7,7 @@ echo '// Generated from Mantis.Sdl/Shaders by compile.sh. Edit the GLSL sources.
 for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag post.vert post.frag \
               mapped.vert mapped.frag cutout.vert cutout.frag custom.vert fog.vert fog.frag \
               bloom.vert bloom.frag motion.vert motion.frag motionmapped.vert motionmapped.frag \
-              taa.vert taa.frag effects.vert effects.frag; do
+              taa.vert taa.frag effects.vert effects.frag ssao.vert ssao.frag; do
     source=$shader
     define=
     case "$shader" in
@@ -15,7 +15,7 @@ for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag po
         mapped.*) source=lit.${shader#*.}; define=-DMAPPED ;;
         cutout.*) source=lit.${shader#*.}; define="-DMAPPED -DSHADOW" ;;
         custom.vert) source=lit.vert; define=-DCUSTOM ;;
-        bloom.vert|taa.vert|effects.vert) source=post.vert ;;
+        bloom.vert|taa.vert|effects.vert|ssao.vert) source=post.vert ;;
         motionmapped.*) source=motion.${shader#*.}; define=-DMAPPED ;;
     esac
     glslangValidator -V $define "$source" -o "$shader.spv"
@@ -23,7 +23,7 @@ for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag po
     spirv-cross "$shader.spv" --msl --msl-decoration-binding --output "$shader.metal"
     sed -i -e 's/[[:space:]]*$//' -e '${/^$/d;}' "$shader.metal"
     case "$shader" in
-        scene.*|post.vert|shadow.vert|mapped.*|cutout.*|custom.*|bloom.*|motionmapped.*|taa.vert|effects.vert) continue ;;
+        scene.*|post.vert|shadow.vert|mapped.*|cutout.*|custom.*|bloom.*|motionmapped.*|taa.vert|effects.vert|ssao.vert) continue ;;
         lit.vert) name=litVertex ;;
         lit.frag) name=litFragment ;;
         shadow.frag) name=shadowFragment ;;
@@ -33,6 +33,7 @@ for shader in scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag po
         motion.vert) name=motionVertex ;;
         motion.frag) name=motionFragment ;;
         taa.frag) name=temporalFragment ;;
+        ssao.frag) name=occlusionFragment ;;
         effects.frag) name=effectsFragment ;;
     esac
     printf 'export const %s = `#version 300 es\n#define WEB\n' "$name" >>"$web"
