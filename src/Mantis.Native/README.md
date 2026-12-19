@@ -20,7 +20,7 @@ The offscreen host opens no window. It runs without a window server. Look for `v
 
 Set `Scene.Lighting` to opt into the lit pipeline. A depth pass draws shadow casters before the color pass. `Lighting.DirectionalShadow` returns the light matrix for a specified focus, sun direction and world-space span. Use `StaticGeometry.AppendVisible` after setting both matrices to cull static clusters independently per pass. Reuse instance arrays so the host can retain their buffers.
 
-The native color pass requests 4× MSAA for lit scenes on hardware. It tries 2× when needed and can fall back to single sampling. Software devices default to single sampling. Set `MANTIS_MSAA=1` to request multisampling on a software capture or `MANTIS_MSAA=0` to disable it. The 2048² depth map and basic textured pipeline stay single-sampled.
+The native color pass requests 4× MSAA for lit scenes on hardware and falls back to single sampling when the device or memory refuses. A window with the auto preset turns multisampling off when its frames stay over about 18 ms; see [quality presets](../../docs/render-profiling.md). Software devices default to single sampling. Set `MANTIS_MSAA=1` to request multisampling on a software capture or `MANTIS_MSAA=0` to disable it. The 2048² depth map and basic textured pipeline stay single-sampled.
 
 ## Shaders
 
