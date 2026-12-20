@@ -86,7 +86,7 @@ public partial class GpuHost
     private nint CreatePipeline(string program, uint samplers, bool depthOnly = false,
         GPUSampleCount samples = GPUSampleCount.SampleCount1, bool transparent = false, bool post = false,
         SurfaceShader? surface = null, GPUTextureFormat? format = null, bool fog = false, ScreenShader? screen = null,
-        string? vertexCode = null, GPUCullMode cull = GPUCullMode.None, UnusedFeatures unused = UnusedFeatures.None,
+        string? vertexCode = null, GPUCullMode cull = GPUCullMode.None, ShaderVariant variant = default,
         MaterialState? material = null)
     {
         // A project vertex function replaces the engine's vertex stage and reads its parameters too. A shaded
@@ -98,8 +98,8 @@ public partial class GpuHost
         try
         {
             fragment = screen != null ? ScreenFragment(screen)
-                : surface == null ? Shader($"{program}.frag", GPUShaderStage.Fragment, samplers, unused: unused)
-                : SurfaceFragment(surface, samplers, program == "mapped", unused);
+                : surface == null ? Shader($"{program}.frag", GPUShaderStage.Fragment, samplers, variant: variant)
+                : SurfaceFragment(surface, samplers, program == "mapped", variant);
             bool mapped = program is "mapped" or "cutout";
             // A shader material may choose its own blend and depth state. The default keeps the pass's.
             var pass = transparent ? RenderPass.Transparent : RenderPass.Color;
@@ -168,7 +168,7 @@ public partial class GpuHost
             };
             ReadOnlySpan<GPUColorTargetDescription> targets = depthOnly ? [] : [target];
             nint pipeline = Require(CreateGPUGraphicsPipeline(_device, info, buffers, attributes, targets));
-            if (unused == UnusedFeatures.None && screen == null && !depthOnly && program is "lit" or "mapped" or "custom")
+            if (variant == default && screen == null && !depthOnly && program is "lit" or "mapped" or "custom" or "fog")
                 RegisterSpecializable(pipeline, features => CreatePipeline(program, samplers, depthOnly, samples,
                     transparent, post, surface, format, fog, screen, vertexCode, cull, features, material));
             return pipeline;
@@ -206,14 +206,14 @@ public partial class GpuHost
         new() { Location = location, BufferSlot = slot, Offset = offset, Format = format };
 
     private nint Shader(string name, GPUShaderStage stage, uint samplers = 0, uint multisampled = 0,
-        UnusedFeatures unused = UnusedFeatures.None)
+        ShaderVariant variant = default)
     {
         string resource = $"Mantis.Graphics.Shaders.{name}.wgsl";
         using var stream = typeof(GpuHost).Assembly.GetManifestResourceStream(resource)
             ?? throw new InvalidOperationException($"Missing shader {resource}");
         byte[] code = new byte[stream.Length];
         stream.ReadExactly(code);
-        if (unused != UnusedFeatures.None) code = SpecializeShader(code, unused);
+        if (variant != default) code = SpecializeShader(code, variant.Unused, variant.LayeredSun);
         uint uniforms = name switch
         {
             "fog.vert" or "fill.vert" => 0,
@@ -224,19 +224,19 @@ public partial class GpuHost
             "lit.frag" or "mapped.frag" => 1,
             _ => stage == GPUShaderStage.Vertex ? 1u : 0
         };
-        return Shader(code, stage, samplers, uniforms, multisampled);
+        return Shader(code, stage, samplers, uniforms, multisampled, depthArrays: variant.DepthArraySlots);
     }
 
     // A prepared surface reads the local lights and its own parameter block.
-    private nint SurfaceFragment(SurfaceShader surface, uint samplers, bool mapped, UnusedFeatures unused)
+    private nint SurfaceFragment(SurfaceShader surface, uint samplers, bool mapped, ShaderVariant variant)
     {
         byte[] code = System.Text.Encoding.UTF8.GetBytes(mapped ? surface.MappedWgsl! : surface.Wgsl);
-        if (unused != UnusedFeatures.None) code = SpecializeShader(code, unused);
+        if (variant != default) code = SpecializeShader(code, variant.Unused, variant.LayeredSun);
         // A function's 3D textures fill some of slots 10 to 13.
         uint volumes = 0;
         for (int i = 0; i < surface.Textures.Count; i++)
             if (surface.Textures[i].Kind == MaterialTextureKind.Volume) volumes |= 1u << (10 + i);
-        try { return Shader(code, GPUShaderStage.Fragment, samplers, 2, volumes: volumes); }
+        try { return Shader(code, GPUShaderStage.Fragment, samplers, 2, volumes: volumes, depthArrays: variant.DepthArraySlots); }
         catch (InvalidOperationException e)
         {
             throw new InvalidOperationException($"Surface shader '{surface.Name}' failed to load. {e.Message}", e);
@@ -244,7 +244,7 @@ public partial class GpuHost
     }
 
     private nint Shader(byte[] code, GPUShaderStage stage, uint samplers, uint uniformBuffers, uint multisampled = 0,
-        uint volumes = 0)
+        uint volumes = 0, uint depthArrays = 0)
     {
         var info = new GPUShaderCreateInfo
         {
@@ -253,7 +253,8 @@ public partial class GpuHost
             NumUniformBuffers = uniformBuffers,
             NumSamplers = samplers,
             MultisampledSlots = multisampled,
-            VolumeSlots = volumes
+            VolumeSlots = volumes,
+            DepthArraySlots = depthArrays
         };
         return Require(CreateGPUShader(_device, info, code, "main"));
     }

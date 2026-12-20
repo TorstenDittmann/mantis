@@ -120,9 +120,9 @@ public partial class GpuHost
     }
 
     private nint Target(int width, int height, GPUTextureFormat format, GPUTextureUsageFlags usage,
-        GPUSampleCount samples = GPUSampleCount.SampleCount1)
+        GPUSampleCount samples = GPUSampleCount.SampleCount1, uint layers = 1)
     {
-        var texture = Texture(width, height, format, usage, samples);
+        var texture = Texture(width, height, format, usage, samples, layers);
         TargetCount++;
         return texture;
     }
@@ -163,6 +163,7 @@ public partial class GpuHost
         ReleaseLightData();
         ReleaseTarget(_shadowMap);
         _shadowPipeline = _shadowMap = 0;
+        LayeredSunDepth = false;
         ReleaseCascadeTargets();
     }
 

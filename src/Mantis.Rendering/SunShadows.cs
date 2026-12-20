@@ -36,15 +36,17 @@ public sealed record SunShadows
     /// </summary>
     public float CacheMargin { get; init; } = .1f;
     /// <summary>
-    /// Keep static casters (see <see cref="Batch.StaticShadow"/>) in a second depth atlas and redraw a
-    /// cascade's copy only when its map or the static caster list changes. Each frame then draws only
-    /// the moving casters. Costs one more atlas of memory. Disable to draw every caster every frame.
+    /// Cache depth for static casters (see <see cref="Batch.StaticShadow"/>) and refresh it when
+    /// maps or casters change. Costs one extra atlas of memory. Disable to draw every caster every frame.
     /// </summary>
     public bool CacheStatic { get; init; } = true;
     /// <summary>With CacheStatic, restrict caster invalidation to intersecting cascades and
     /// reuse the sampled atlas when no overlay needs drawing or erasing. Ranged resident pages
     /// and explicitly stable vertex programs can participate. Off by default.</summary>
     public bool ReuseTiles { get; init; }
+    /// <summary>With ReuseTiles, store moving sun casters in a separate layer of the depth atlas.
+    /// Each tap compares the closer of the two depths. Disable for the copy-based path.</summary>
+    public bool LayeredDepth { get; init; } = true;
 
     internal void Validate()
     {

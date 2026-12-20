@@ -16,6 +16,12 @@ public partial class GpuHost
         + WeatherBuffer.Floats + ReflectionBuffer.Floats];
     private nint _sceneDepth;
     private int _shadowWidth, _shadowHeight;
+    private bool _wantLayers;
+
+    /// <summary>The sun atlas has independent static and moving depth layers.</summary>
+    public bool LayeredSunDepth { get; private set; }
+    /// <summary>Light sampling uses the nearer depth across both layers this frame.</summary>
+    public bool MovingSunDepth { get; private set; }
 
     /// <summary>Active sun cascades in the last draw. Zero means the single fitted map.</summary>
     public int ShadowCascades => _cascades.Count;
@@ -33,14 +39,15 @@ public partial class GpuHost
     private void AllocateSunMap()
     {
         (_shadowWidth, _shadowHeight) = WantedSunMap;
+        LayeredSunDepth = _wantLayers;
         _shadowMap = Target(_shadowWidth, _shadowHeight, Depth,
-            GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler);
+            GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler, layers: LayeredSunDepth ? 2u : 1u);
     }
 
     // A changed cascade count or resolution replaces the atlas, so a removed cascade frees its tile.
     private void PrepareSunMap(RenderPlan plan)
     {
-        if (_shadowMap != 0 && WantedSunMap != (_shadowWidth, _shadowHeight))
+        if (_shadowMap != 0 && (WantedSunMap != (_shadowWidth, _shadowHeight) || LayeredSunDepth != _wantLayers))
         {
             ReleaseTarget(_shadowMap);
             _shadowMap = 0;
@@ -81,22 +88,23 @@ public partial class GpuHost
     private GPUTextureSamplerBinding SceneDepthBinding =>
         new() { Texture = _sceneDepth == 0 ? _shadowMap : _sceneDepth, Sampler = _sampler };
 
-    // Static casters are drawn into a second atlas only when their cascade's map or the static
-    // caster list changes. Bypass the extra atlas when every tile keeps changing.
+    // Refresh the cached depth only for changed maps or casters. Draw all casters in
+    // one pass when every tile keeps changing.
     private void DrawCascades(nint commands, Scene scene)
     {
         bool cached = PrepareStaticCascades(scene);
-        // The sampled atlas is already complete only if it has no old moving overlay and
-        // there is nothing to overlay this frame. Otherwise restore static depth first.
+        // Layer zero is independent of the previous moving overlay. The single-layer path
+        // instead restores static depth after any frame that had a moving overlay.
+        MovingSunDepth = cached && LayeredSunDepth && _movingCasters;
         bool staticOnly = cached && scene.SunShadows!.ReuseTiles && !_movingCasters;
-        ReusedSunDepth = staticOnly && _sampledStatic && _staticRedraws == 0;
+        ReusedSunDepth = staticOnly && (LayeredSunDepth || _sampledStatic) && _staticRedraws == 0;
         _sampledStatic = staticOnly;
         if (ReusedSunDepth) return;
         int size = _cascades.Resolution;
         if (cached && _staticRedraws != 0)
         {
             bool all = _staticRedraws == (1 << _cascades.Count) - 1;
-            var target = DepthTarget(_staticMap, all ? GPULoadOp.Clear : GPULoadOp.Load);
+            var target = DepthTarget(LayeredSunDepth ? _shadowMap : _staticMap, all ? GPULoadOp.Clear : GPULoadOp.Load);
             var pass = Require(BeginGPURenderPass(commands, nint.Zero, 0, target));
             try
             {
@@ -122,21 +130,23 @@ public partial class GpuHost
             finally { EndGPURenderPass(pass); }
             _staticValid = (1 << _cascades.Count) - 1;
         }
-        if (cached)
+        bool restore = cached && !LayeredSunDepth;
+        if (restore)
         {
             var copier = Require(BeginGPUCopyPass(commands));
             CopyGPUTextureToTexture(copier, new GPUTextureLocation { Texture = _staticMap },
                 new GPUTextureLocation { Texture = _shadowMap }, (uint)_shadowWidth, (uint)_shadowHeight, 1, false);
             EndGPUCopyPass(copier);
             StaticCascadeCopyBytes = (long)_shadowWidth * _shadowHeight * sizeof(float);
-            if (staticOnly)
-            {
-                for (int i = 0; i < _cascades.Count; i++)
-                    if ((_staticRedraws & (1 << i)) != 0) _cascadeStats[i] = _staticStats[i];
-                return;
-            }
         }
-        var depth = DepthTarget(_shadowMap, cached ? GPULoadOp.Load : GPULoadOp.Clear);
+        if (staticOnly)
+        {
+            for (int i = 0; i < _cascades.Count; i++)
+                if ((_staticRedraws & (1 << i)) != 0) _cascadeStats[i] = _staticStats[i];
+            return;
+        }
+        var depth = DepthTarget(_shadowMap, restore ? GPULoadOp.Load : GPULoadOp.Clear);
+        if (MovingSunDepth) depth.Layer = 1;
         var moving = Require(BeginGPURenderPass(commands, nint.Zero, 0, depth));
         try
         {
@@ -185,7 +195,7 @@ public partial class GpuHost
     private bool _sampledStatic, _movingCasters, _countedStatic, _culledStatic;
     private Vector3 _lastShadowEye;
 
-    /// <summary>The previous sampled sun atlas was reused without a draw or copy.</summary>
+    /// <summary>Cached sun depth sufficed without a draw or copy, even if an overlay just left.</summary>
     public bool ReusedSunDepth { get; private set; }
 
     /// <summary>True when consecutive full invalidations sent all casters directly to the sampled atlas.</summary>
@@ -249,7 +259,7 @@ public partial class GpuHost
             ReleaseStaticCascades(forget: false);
             return false;
         }
-        if (_staticMap == 0)
+        if (_staticMap == 0 && !LayeredSunDepth)
         {
             _staticMap = Target(_shadowWidth, _shadowHeight, Depth,
                 GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler);
@@ -386,7 +396,7 @@ public partial class GpuHost
         _fillPipeline = 0;
     }
 
-    private long SunTargetBytes => (_shadowMap != 0 ? 4L * _shadowWidth * _shadowHeight : 0)
+    private long SunTargetBytes => (_shadowMap != 0 ? 4L * _shadowWidth * _shadowHeight * (LayeredSunDepth ? 2 : 1) : 0)
         + (_staticMap != 0 ? 4L * _shadowWidth * _shadowHeight : 0)
         + (_sceneDepth != 0 ? 4L * _sceneWidth * _sceneHeight : 0);
 }

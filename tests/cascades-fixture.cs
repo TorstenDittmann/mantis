@@ -8,6 +8,7 @@ using System.Runtime.InteropServices.JavaScript;
 using Mantis.Web;
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("browser")]
 #else
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Mantis.Native;
 #endif
@@ -129,8 +130,11 @@ internal static partial class Program
         scene.Lighting = new(Lighting.DirectionalShadow(Vector3.Zero, sun, 40), new(eye, step), new(sun, .65f), default, default);
         scene.SunShadows = step == 16 ? null : new()
         {
-            Distance = 40, Resolution = 256, ContactLength = 0, CacheStatic = gpu && step != 15, ReuseTiles = gpu
+            Distance = 40, Resolution = 256, ContactLength = 0, CacheStatic = gpu && step != 15, ReuseTiles = gpu,
+            LayeredDepth = step is not (>= 23 and <= 25)
         };
+        // Change only the texture layout, keeping the same projection and tile dimensions.
+        scene.Atmosphere = step >= 23 ? new Atmosphere { Density = .025f, Distance = 35 } : null;
         scene.LocalLights = step is 12 or 13 ?
             [LocalLight.Point(new(-1, 2, 2), new(20, 12, 6), 6, true),
              LocalLight.Spot(new(0, 4, 0), new(30, 30, 30), 8, -Vector3.UnitY, .3f, .6f, true)] : [];
@@ -138,9 +142,10 @@ internal static partial class Program
         scene.Batches.Add(new(Stone, [new(Matrix4x4.CreateScale(60, 1, 90) *
             Matrix4x4.CreateTranslation(0, -.5f, -20), Vector4.One)]) { Passes = RenderPass.Color });
         _pages.AppendTo(scene);
-        if (step is 3 or 4)
+        if (step is 3 or 4 or >= 23 and <= 28)
         {
-            Mover[0] = new(Matrix4x4.CreateScale(1, 2, .5f) * Matrix4x4.CreateTranslation(step - 3, 1, 3), Vector4.One);
+            float x = step >= 23 ? (step - 25) * .4f : step - 3;
+            Mover[0] = new(Matrix4x4.CreateScale(1, 2, .5f) * Matrix4x4.CreateTranslation(x, 1, 3), Vector4.One);
             scene.Batches.Add(Mover.Bind(Stone, RenderPass.Shadow));
         }
         return scene;
@@ -248,22 +253,31 @@ internal static partial class Program
     {
         var (w, h) = host.SunShadowSize;
         int bytes = checked(w * h * sizeof(float));
+        int physical = host.MovingSunDepth ? bytes * 2 : bytes;
         nint device = Device(host);
-        var download = CreateGPUTransferBuffer(device, new() { Size = (uint)bytes, Usage = GPUTransferBufferUsage.Download });
+        var download = CreateGPUTransferBuffer(device, new() { Size = (uint)physical, Usage = GPUTransferBufferUsage.Download });
         try
         {
             var commands = AcquireGPUCommandBuffer(device);
             var pass = BeginGPUCopyPass(commands);
             DownloadFromGPUTexture(pass, new() { Texture = ShadowMap(host), W = (uint)w, H = (uint)h, D = 1 },
                 new() { TransferBuffer = download });
+            if (host.MovingSunDepth)
+                DownloadFromGPUTexture(pass, new() { Texture = ShadowMap(host), W = (uint)w, H = (uint)h, D = 1, Layer = 1 },
+                    new() { TransferBuffer = download, Offset = (uint)bytes });
             EndGPUCopyPass(pass);
             if (!SubmitGPUCommandBuffer(commands)) throw new InvalidOperationException("Depth capture failed.");
             nint mapped = MapGPUTransferBuffer(device, download, false);
             if (mapped == 0) throw new InvalidOperationException("Depth readback failed.");
             try
             {
-                var depth = new ReadOnlySpan<byte>((void*)mapped, bytes);
-                return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(depth));
+                // Compare the effective sun depth at every texel, including occluded casters.
+                var depth = new Span<float>((void*)mapped, physical / sizeof(float));
+                int pixels = bytes / sizeof(float);
+                if (host.MovingSunDepth)
+                    for (int i = 0; i < pixels; i++) depth[i] = MathF.Min(depth[i], depth[i + pixels]);
+                return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                    MemoryMarshal.AsBytes(depth[..pixels])));
             }
             finally { UnmapGPUTransferBuffer(device, download); }
         }
@@ -289,6 +303,7 @@ internal static partial class Program
                 }).ToArray(),
                 faces = host.LocalShadowFaces, dropped = host.LocalShadowsDropped,
                 bypassed = host.StaticCascadeBypassed, copyBytes = host.StaticCascadeCopyBytes,
+                layered = host.LayeredSunDepth, moving = host.MovingSunDepth,
                 depthHash = frame[0] is Cache or Retained ? DepthHash(host) : null,
                 reused = host.ReusedSunDepth, indirect = host.ShadowIndirectDrawCalls, scratch = host.ShadowScratchBytes,
                 candidates = host.ShadowCandidates, visible = host.ShadowVisible, shadowTriangles = host.PassStats(FrameStage.Shadow).Triangles,

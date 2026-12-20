@@ -43,4 +43,23 @@ public sealed class ShaderFeatureTests
         byte[] plain = Encoding.UTF8.GetBytes(Embedded("post.frag"));
         Assert.Same(plain, GpuHost.SpecializeShader(plain, UnusedFeatures.Weather));
     }
+
+    [Theory]
+    [InlineData("lit.frag")]
+    [InlineData("mapped.frag")]
+    [InlineData("fog.frag")]
+    public void LayeredSunUsesTheExistingTextureSlotForEachTap(string shader)
+    {
+        var code = Encoding.UTF8.GetBytes(Embedded(shader));
+        string layered = Encoding.UTF8.GetString(
+            GpuHost.SpecializeShader(code, UnusedFeatures.None, layeredSun: true));
+        Assert.Contains("var shadowMapTexture: texture_2d_array<f32>;", layered);
+        Assert.Contains("return min(fixedDepth, movingDepth);", layered);
+        Assert.Contains("= sampleSunLayers(", layered);
+        Assert.DoesNotContain("textureSample(shadowMapTexture,", layered);
+        Assert.DoesNotContain("textureSampleLevel(shadowMapTexture, shadowMapSampler, vec2", layered);
+        string single = Encoding.UTF8.GetString(GpuHost.SpecializeShader(code, UnusedFeatures.None));
+        Assert.Contains("var shadowMapTexture: texture_2d<f32>;", single);
+        Assert.DoesNotContain("sampleSunLayers(", single);
+    }
 }

@@ -197,6 +197,8 @@ public partial class GpuHost : IDisposable
         double? shadow = null, overlay = null, transparent = null, post = null, depthPass = null, views = null,
             atmosphere = null, motion = null, occlusion = null, accumulation = null;
         _cascades.Update(scene, fitCamera);
+        _wantLayers = _cascades.Count != 0 && scene.SunShadows is { CacheStatic: true, ReuseTiles: true, LayeredDepth: true };
+        MovingSunDepth = false;
         PrepareFrame(plan, scene, scene.HdrExposure.HasValue);
         PrepareTemporal();
         PrepareAtmosphere(scene);
@@ -466,7 +468,7 @@ public partial class GpuHost : IDisposable
         {
             // Lit programs leave out the features this pass's fragment block turns off.
             var uniforms = lit && !shadow ? FragmentUniforms(view, required) : default;
-            _unused = lit && !shadow ? Unused(MemoryMarshal.Cast<byte, float>(uniforms)) : UnusedFeatures.None;
+            _variant = lit && !shadow ? new(Unused(MemoryMarshal.Cast<byte, float>(uniforms)), MovingSunDepth) : default;
             var pipeline = Specialized(required switch
             {
                 RenderPass.Shadow => _shadowPipeline,

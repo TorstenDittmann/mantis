@@ -34,15 +34,15 @@ public partial class GpuHost
     public int StagingBytes => _capacity;
 
     private nint Texture(int width, int height, GPUTextureFormat format, GPUTextureUsageFlags usage,
-        GPUSampleCount samples = GPUSampleCount.SampleCount1) =>
+        GPUSampleCount samples = GPUSampleCount.SampleCount1, uint layers = 1) =>
         Require(CreateGPUTexture(_device, new GPUTextureCreateInfo
         {
             Width = (uint)width,
             Height = (uint)height,
-            LayerCountOrDepth = 1,
+            LayerCountOrDepth = layers,
             NumLevels = 1,
             SampleCount = samples,
-            Type = GPUTextureType.TextureType2D,
+            Type = layers > 1 ? GPUTextureType.TextureType2DArray : GPUTextureType.TextureType2D,
             Format = format,
             Usage = usage
         }));
