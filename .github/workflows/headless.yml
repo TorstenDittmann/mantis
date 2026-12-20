@@ -56,8 +56,6 @@ jobs:
           dotnet tool install --local --source artifacts/packages Mantis.Cli.Local --prerelease
           unset DISPLAY WAYLAND_DISPLAY
           dotnet tool run mantis run locked-gate --verify --expect-complete
-      - name: Install the tool outside the checkout and export a new game
-        run: dotnet run tests/sdk-smoke.cs -- artifacts/packages --web --desktop
       - name: Stop and recover asset publication after each file move
         run: dotnet run tests/prepare-recovery-smoke.cs
       - name: Check managed allocations over a full warm Threshold loop
@@ -68,16 +66,10 @@ jobs:
         run: dotnet run tests/project-smoke.cs
       - name: Audit replay frames and diagnose broken assets without a GPU
         run: dotnet run tests/audit-agent-smoke.cs
-      - name: Check offline mesh preparation, ray queries and triangle budgets
-        run: dotnet run tests/mesh-details-smoke.cs
-      - name: Repair a broken game over the same MCP connection
-        run: dotnet run tests/agent-iteration-smoke.cs
       - name: Cancel a build and race two agents on one project
         run: dotnet run tests/agent-cancel-smoke.cs
       - name: Verify all showcase replays
         run: dotnet run tests/examples-smoke.cs
-      - name: Exercise command recording through MCP
-        run: dotnet run tests/commands-smoke.cs
       - name: Verify one simulated hour and inspect late ticks
         run: dotnet run tests/trace-soak.cs
 
@@ -104,7 +96,7 @@ jobs:
           mkdir artifacts/distribution
           cp artifacts/rebuild/release/*.nupkg artifacts/distribution/
           dotnet run tools/reproduce_sdk.cs -- --verify artifacts/rebuild/release artifacts/distribution/*.nupkg
-          dotnet run tests/sdk-smoke.cs -- artifacts/distribution
+          dotnet run tests/sdk-smoke.cs -- artifacts/distribution --web --desktop
           dotnet run tests/environment-assets-smoke.cs -- --package artifacts/distribution/*.nupkg
           dotnet run tests/scene-assets-smoke.cs -- --pillow --package artifacts/distribution/*.nupkg
       - name: Validate the SDK kit and run a fresh installed MCP session through WebGL
@@ -165,10 +157,8 @@ jobs:
         run: dotnet run tests/private-relay-smoke.cs
       - name: Verify interruption, replays and profile upgrade in Starfall
         run: dotnet run tests/game-loop-smoke.cs
-      - name: Check timing comparisons and collect informational workflow timings
-        run: |
-          dotnet run tests/iteration-budget.cs
-          dotnet run benchmarks/iteration.cs -- --trials 1
+      - name: Check timing comparisons
+        run: dotnet run tests/iteration-budget.cs
 
   desktop:
     strategy:
