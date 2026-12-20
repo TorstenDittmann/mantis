@@ -49,6 +49,19 @@ public sealed class AssetPrepTests : IDisposable
     private JsonNode Metadata() => JsonNode.Parse(File.ReadAllText(FileAt("Assets/Prepared/metadata.json")))!;
 
     [Fact]
+    public void FontsAreCopiedIntoThePreparedManifest()
+    {
+        File.Copy(Path.Combine(FontTests.Fixtures, "NotoSans-CondensedBold.woff2"), FileAt("Art/title.woff2"));
+        File.WriteAllText(FileAt("Art/prepare.json"), """{"fonts":{"title":"title.woff2"}}""");
+        Assert.Equal(1, (int)Prepare()["fonts"]!);
+        var font = Assets.LoadDirectory(FileAt("Assets")).Font("title");
+        Assert.Equal("Noto Sans", font.Family);
+        Assert.Equal(700, font.Weight);
+        File.WriteAllText(FileAt("Art/prepare.json"), """{"fonts":{"title":"title.png"}}""");
+        Assert.Contains("needs .ttf or .otf or .woff or .woff2", CommandResult(2));
+    }
+
+    [Fact]
     public void BakesAreReusedByContentsAndSettingsAcrossRecipeEdits()
     {
         var hdr = "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n"u8.ToArray();

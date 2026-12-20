@@ -17,19 +17,19 @@ The first six checklists (01–06) define the release criteria. The next five (0
 | Area | Verified | Open | First open item |
 | --- | ---: | ---: | --- |
 | [Agent workflow and replay](roadmap/01-agent-workflow.md) | 9 | 1 | `DEV-09` |
-| [Playable games and input](roadmap/02-gameplay.md) | 11 | 1 | `PLAY-10` |
+| [Playable games and input](roadmap/02-gameplay.md) | 13 | 1 | `PLAY-10` |
 | [Worlds and physics](roadmap/03-worlds.md) | 9 | 0 | — |
 | [Assets, animation and rendering](roadmap/04-assets.md) | 8 | 1 | `ART-08` |
 | [Multiplayer](roadmap/05-networking.md) | 7 | 0 | — |
 | [Release qualification](roadmap/06-release.md) | 7 | 3 | `REL-06` |
-| **Release criteria** | **51** | **6** | |
+| **Release criteria** | **53** | **6** | |
 | [High-end 3D rendering](roadmap/07-rendering.md) | 15 | 10 | `LIT-02` |
 | [3D asset production and agent tools](roadmap/08-production.md) | 11 | 2 | `IMPORT-04` |
 | [Environments and visual effects](roadmap/09-environments.md) | 3 | 9 | `ENV-01` |
 | [Characters, physics and gameplay systems](roadmap/10-characters.md) | 1 | 18 | `ANIM-02` |
 | [Playable 3D showcases](roadmap/11-showcases.md) | 0 | 7 | `SHOW-01` |
 | **High-end 3D** | **30** | **46** | |
-| **Total** | **81** | **52** | |
+| **Total** | **83** | **52** | |
 
 <!-- progress:end -->
 

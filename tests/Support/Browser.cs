@@ -6,12 +6,12 @@ namespace Mantis.TestSupport;
 public static class Browser
 {
     // Chromium's WebGPU falls back to SwiftShader on machines without a GPU. Without a Vulkan compositor, headless
-    // Chromium loses the device as soon as a page configures a WebGPU canvas.
-    public static readonly string[] WebGpuArgs =
-    [
-        "--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-webgpu-adapter=swiftshader",
-        "--enable-features=Vulkan", "--use-angle=vulkan",
-    ];
+    // Chromium on Linux loses the device as soon as a page configures a WebGPU canvas. Chrome on macOS has no
+    // Vulkan compositor and reports WebGPU as unavailable with those switches, so it keeps its own.
+    public static readonly string[] WebGpuArgs = OperatingSystem.IsLinux()
+        ? ["--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-webgpu-adapter=swiftshader",
+            "--enable-features=Vulkan", "--use-angle=vulkan"]
+        : ["--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-webgpu-adapter=swiftshader"];
 
     /// <summary>Start Chromium with WebGPU, or the browser in CHROMIUM_PATH. Without it, Playwright's own Chromium is installed on first use.</summary>
     public static async Task<(IPlaywright Playwright, IBrowser Browser)> Launch(params string[] extraArgs)

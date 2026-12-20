@@ -75,6 +75,7 @@ public sealed partial class Assets
     private readonly Dictionary<string, ResolveShader> _resolves = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ParticleEffect> _particles = new(StringComparer.Ordinal);
     private readonly Dictionary<string, SoundClip> _sounds = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Font> _fonts = new(StringComparer.Ordinal);
     private readonly List<AssetInfo> _metadata = [];
     private readonly List<string> _globalNames = [];
     private readonly List<Vector4> _globalDefaults = [];
@@ -106,6 +107,8 @@ public sealed partial class Assets
     public SoundClip Sound(string id) => Lookup(static a => a._sounds, "sound", id);
     /// <summary>This set's sound assets by ID, for example to preload them on a loading screen.</summary>
     public IReadOnlyDictionary<string, SoundClip> Sounds => _sounds;
+    /// <summary>A TTF, OTF, WOFF or WOFF2 face from the manifest's fonts section. Build a Typeface from it. See docs/fonts.md.</summary>
+    public Font Font(string id) => Lookup(static a => a._fonts, "font", id);
 
     /// <summary>
     /// New globals with the names and defaults the project declares under "globals", for <see cref="Scene.Globals"/>.
@@ -269,7 +272,7 @@ public sealed partial class Assets
                 if (Group == AssetGroups.Core) ReadGlobals(section.Value);
                 continue;
             }
-            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "screens" or "resolves" or "particles" or "sounds"))
+            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "screens" or "resolves" or "particles" or "sounds" or "fonts"))
                 throw new InvalidDataException($"Unsupported asset section '{section.Name}'.");
             if (section.Value.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException($"Expected an object of stable IDs in '{section.Name}'.");
@@ -371,6 +374,12 @@ public sealed partial class Assets
                         var effect = Decode(id, effectPath, open, ParticleEffect.Load);
                         _particles.Add(id, effect);
                         _metadata.Add(new("particles", id, effectPath));
+                        break;
+                    case "fonts":
+                        string fontPath = PathFor(value, id, ".ttf", ".otf", ".woff", ".woff2");
+                        var font = Decode(id, fontPath, open, stream => Rendering.Font.Load(stream));
+                        _fonts.Add(id, font);
+                        _metadata.Add(new("font", id, fontPath));
                         break;
                     case "prefabs":
                         if (prefabs.Count >= 4096) throw new InvalidDataException("More than 4096 prefabs.");

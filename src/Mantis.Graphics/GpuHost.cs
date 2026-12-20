@@ -562,6 +562,7 @@ public partial class GpuHost : IDisposable
         // Soft edges read the main camera's depth, so camera views draw them hard.
         bool softPass = required == RenderPass.Transparent && _activeView == null;
         float previousSoft = 0;
+        UiTexture? boundUi = null;
         // Surface and unlit functions read the camera depth and the opaque copy only in the main
         // transparent pass, where both hold the finished opaque world.
         _surfaceInputs = new Vector4(softPass && _sceneDepth != 0 ? 1 : 0, softPass && _sampleRefraction ? 1 : 0, 0, 0);
@@ -574,6 +575,29 @@ public partial class GpuHost : IDisposable
             var (mesh, instances) = batch;
             if (instances.Length == 0 || mesh.Indices.Length == 0)
                 continue;
+            // Interface meshes draw only in the overlay, with their own program and texture.
+            if (mesh.Ui is { } ui)
+            {
+                if (!overlay) continue;
+                if (bound != UiPipeline)
+                {
+                    BindGPUGraphicsPipeline(pass, UiPipeline);
+                    bound = UiPipeline;
+                    Push(commands, Matrix4x4.Identity);
+                }
+                if (!ReferenceEquals(boundUi, ui))
+                {
+                    BindUi(pass, ui);
+                    boundUi = ui;
+                }
+            }
+            else if (boundUi != null)
+            {
+                // Return to the scene atlas for the basic overlay program.
+                ReadOnlySpan<GPUTextureSamplerBinding> atlas = [new() { Texture = _atlas, Sampler = _sampler }];
+                BindGPUFragmentSamplers(pass, 0, atlas, 1);
+                boundUi = null;
+            }
             if (casters != Casters.All && _batchCached[index] != (casters == Casters.Static))
                 continue;
             if (shadow && (fogDepth ? mesh.Surface is Surface.Smoke or Surface.Sky
@@ -596,6 +620,7 @@ public partial class GpuHost : IDisposable
                     : required == RenderPass.Transparent ? SurfaceProgram.Transparent : SurfaceProgram.Color, maps != null,
                     state, faces)
                 : maps != null ? MappedProgram(required, camera, FacesOf(batch, maps)) : pipeline;
+            if (mesh.Ui != null) wanted = UiPipeline;
             wanted = Specialized(wanted);
             if (wanted != bound)
             {
@@ -744,6 +769,7 @@ public partial class GpuHost : IDisposable
             if (_claimed) ReleaseWindowFromGPUDevice(_device, _surface);
             if (_download != 0) ReleaseGPUTransferBuffer(_device, _download);
             ReleaseUploads();
+            ReleaseUi(pipeline: true);
             ReleaseSkins(pipeline: true);
             ReleaseLighting();
             ReleaseTarget(_postColor);
