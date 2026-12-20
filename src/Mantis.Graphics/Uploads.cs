@@ -16,7 +16,7 @@ public partial class GpuHost
     private readonly HashSet<uint[]> _keepOrder = new(ReferenceEqualityComparer.Instance);
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<uint[], uint[]> CacheOrdered = new();
     // Meshes below this size gain nothing measurable from reordering.
-    private const int ReorderTriangles = 64;
+    private const int ReorderTriangles = int.MaxValue / 4;
     private nint _atlas, _staging;
     private int _capacity;
     private Atlas? _texture;
