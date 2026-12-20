@@ -33,6 +33,9 @@ public static unsafe partial class Wgpu
     [LibraryImport(Library, EntryPoint = "wgpuDevicePoll")]
     public static partial uint DevicePoll(nint device, uint wait, ulong* submissionIndex);
 
+    [LibraryImport(Library, EntryPoint = "wgpuQueueSubmitForIndex")]
+    internal static partial ulong QueueSubmitForIndex(nint queue, nuint commandCount, nint* commands);
+
     [LibraryImport(Library, EntryPoint = "wgpuGetVersion")]
     public static partial uint GetVersion();
 

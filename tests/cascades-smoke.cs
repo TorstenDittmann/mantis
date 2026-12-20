@@ -9,7 +9,7 @@ using Mantis.TestSupport;
 
 const int Width = 241, Height = 161;
 const int Yard = 0, Pan = 1, Contact = 2, Budget = 3, Cache = 4, Masked = 5, Retained = 6;
-const int DistrictSteps = 31;
+const int DistrictSteps = 36;
 const int CacheSteps = 15;
 const int Noon = 0, Sunset = 1;
 // scene, sun, cascades, stable texels, contact shadows, camera step or local shadow budget
@@ -285,9 +285,15 @@ void Verify(string nativeDir, JsonNode[] results, string? output, bool native)
             Check.That((string)result["depthHash"]! == (string)reference["depthHash"]!, (name, parameter, "resident depth"));
             Check.Equal(parameter is 24 or 25 ? 4L * 256 * 256 * sizeof(float) : 0, (long)result["copyBytes"]!);
             Check.Equal(parameter is not (15 or 16 or 23 or 24 or 25), (bool)result["layered"]!);
-            if (parameter is 3 or 4 or 19 or 20 or 27 or 28)
+            if (parameter is 3 or 4 or 19 or 20 or 27 or 28 or 33 or 34)
                 Check.That((bool)result["moving"]!, (name, parameter, "no overlay"));
-            if (parameter is 2 or 5 or 6 or 12 or 22 or 29 or 30)
+            if (parameter is 31 or 33)
+            {
+                Check.That(!(bool)result["bypassed"]!, (name, parameter, "cut bypassed"));
+                Check.That(result["cascades"]!.AsArray().All(t => (bool)t!["redrawn"]!), (name, parameter, "cut fit"));
+                Check.Equal(parameter == 33, (bool)result["moving"]!);
+            }
+            if (parameter is 2 or 5 or 6 or 12 or 22 or 29 or 30 or 32 or 35)
             {
                 Check.That((bool)result["reused"]!, (name, parameter, "no sun reuse"));
                 Check.That(!(bool)result["moving"]!, (name, parameter, "stale overlay"));
@@ -316,7 +322,7 @@ void Verify(string nativeDir, JsonNode[] results, string? output, bool native)
                     Check.Equal(visible * 12, (long)result["shadowTriangles"]!);
                 }
             }
-            if (parameter == 13)
+            if (parameter is 13 or 34)
             {
                 Check.Equal(0L, (long)result["scratch"]!);
                 Check.Equal(0, (int)result["indirect"]!);

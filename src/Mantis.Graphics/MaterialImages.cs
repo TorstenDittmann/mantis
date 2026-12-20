@@ -86,14 +86,21 @@ public partial class GpuHost
         foreach (var (key, image) in _images)
         {
             if (_neededImages.ContainsKey(key)) continue;
-            ReleaseGPUTexture(_device, image.Handle);
             _images.Remove(key);
+            if (UploadCacheLimit <= 0 || !Retain(new(new(key.Image, key.Srgb), default, image)))
+                ReleaseGPUTexture(_device, image.Handle);
         }
 
         MaterialBytes = 0;
         foreach (var (key, mip) in _neededImages)
         {
             var image = key.Image;
+            bool cachedImage = false;
+            if (_idle.Count != 0 && Reclaim(new(image, key.Srgb), out var cached))
+            {
+                _images.Add(key, cached.Texture);
+                cachedImage = true;
+            }
             if (image.Prepared is { } prepared)
             {
                 if (_refinements != null && _refinements.TryGetValue(image, out var refined))
@@ -113,6 +120,7 @@ public partial class GpuHost
                     _newImages.Add((key, size));
                     size = checked(size + chain.Data.Length);
                 }
+                else if (cachedImage) UploadCacheHits++;
                 MaterialBytes += resident.Bytes;
                 continue;
             }
@@ -136,6 +144,7 @@ public partial class GpuHost
                 _newImages.Add((key, size));
                 size = checked(size + image.Pixels.Length);
             }
+            else if (cachedImage) UploadCacheHits++;
             MaterialBytes += texture.Bytes;
         }
     }

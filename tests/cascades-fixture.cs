@@ -121,9 +121,16 @@ internal static partial class Program
         if (step == 9) _pages.Remove(_plate);
         if (step == 17) _pages.Remove(_ranged);
         if (step == 19) _pages.Add(Plate(-1));
+        // A cut reveals a new immutable page and changes the range of a second one.
+        if (step == 31)
+        {
+            _pages.Add(Plate(2) with { ShadowCascades = Batch.AllCascades }, 0, 15);
+            _pages.Add(Plate(1));
+        }
         var scene = Districts[gpu ? 1 : 0];
+        scene.CameraShot = step switch { 31 or 32 => 1, >= 33 => 2, _ => 0 };
         // A streaming arrival stays in the overlay during a sub-margin camera shift.
-        var eye = new Vector3(step >= 20 ? .005f : 0, 3, step is >= 10 and <= 13 ? 19 : 10);
+        var eye = new Vector3(step >= 20 ? .005f : 0, 3, step is >= 10 and <= 13 or 31 or 32 ? 19 : 10);
         var sun = Sun(step == 14 ? 1 : 0);
         scene.ViewProjection = Matrix4x4.CreateLookAt(eye, new(0, 0, 5), Vector3.UnitY)
             * Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 3, (float)width / height, 1, 80);
@@ -142,9 +149,9 @@ internal static partial class Program
         scene.Batches.Add(new(Stone, [new(Matrix4x4.CreateScale(60, 1, 90) *
             Matrix4x4.CreateTranslation(0, -.5f, -20), Vector4.One)]) { Passes = RenderPass.Color });
         _pages.AppendTo(scene);
-        if (step is 3 or 4 or >= 23 and <= 28)
+        if (step is 3 or 4 or >= 23 and <= 28 or 33 or 34)
         {
-            float x = step >= 23 ? (step - 25) * .4f : step - 3;
+            float x = step >= 33 ? step - 33 : step >= 23 ? (step - 25) * .4f : step - 3;
             Mover[0] = new(Matrix4x4.CreateScale(1, 2, .5f) * Matrix4x4.CreateTranslation(x, 1, 3), Vector4.One);
             scene.Batches.Add(Mover.Bind(Stone, RenderPass.Shadow));
         }
@@ -154,7 +161,8 @@ internal static partial class Program
     private static Scene Prepare(GpuHost host, int width, int height, int[] frame)
     {
         host.GpuDrivenShadows = frame[0] == Retained && frame[4] != 0;
-        host.ShadowScratchLimit = frame[0] == Retained && frame[5] == 13 ? 0 : 64L * 1024 * 1024;
+        host.UploadCacheLimit = frame[0] == Retained && frame[5] >= 31 ? 1L << 20 : 0;
+        host.ShadowScratchLimit = frame[0] == Retained && frame[5] is 13 or 34 ? 0 : 64L * 1024 * 1024;
         return Build(width, height, frame);
     }
 

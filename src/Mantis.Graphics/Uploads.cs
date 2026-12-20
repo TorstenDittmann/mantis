@@ -7,7 +7,7 @@ namespace Mantis.Graphics;
 
 public partial class GpuHost
 {
-    private readonly Dictionary<Array, (nint Handle, ulong Revision)> _buffers = [];
+    private readonly Dictionary<Array, GeometryUpload> _buffers = [];
     private readonly HashSet<Array> _visible = [];
     private readonly List<(Array Source, int Offset, int Size, nint Existing, ulong Revision)> _pending = [];
     private readonly List<(Array Source, nint Buffer)> _retired = [];
@@ -68,6 +68,8 @@ public partial class GpuHost
         int mapBytes = uploadMap ? checked(map!.Pixels.Length * sizeof(ushort)) : 0;
         size = checked(size + mapBytes);
 
+        UploadCacheHits = 0;
+        TrimUploads(UploadCacheLimit);
         _visible.Clear();
         _pending.Clear();
         _neededImages.Clear();
@@ -92,19 +94,7 @@ public partial class GpuHost
             var (mesh, instances) = batch;
             if (instances.Length == 0 || mesh.Indices.Length == 0)
                 continue;
-            Queue(mesh.Vertices, mesh.VertexRevision);
-            Queue(mesh.Indices);
-            NoteIndexOrder(mesh, batch.Passes, scene.Lighting.HasValue);
-            if (depthGeometry && (batch.Passes & RenderPass.Both) != 0)
-            {
-                var depthIndices = PositionIndices(mesh);
-                if (!_visible.Contains(depthIndices))
-                {
-                    Queue(depthIndices);
-                    DepthIndexBytes += depthIndices.LongLength * sizeof(uint);
-                }
-            }
-            Queue(instances, batch.InstanceRevision);
+            QueueGeometry(batch);
             if (batch.Resident is { } page && GpuDriven && CullInstances)
             {
                 int start = _residentFrame.Count;
@@ -141,6 +131,24 @@ public partial class GpuHost
                     MaterialFaces(batch, mesh.Shading.State));
             if (mesh.Ui is { } ui && (batch.Passes & RenderPass.Overlay) != 0) _uiNeeded.Add(ui);
         }
+        // Allocate scratch for active lights first. A page still in the
+        // scene may re-enter its cascade. Keep its bindings and their inputs together,
+        // without issuing a dispatch, a draw or a counter read for the dormant view.
+        foreach (var (key, target) in _residentTargets)
+        {
+            if (target.Active) continue;
+            if (target.View != MainView && _shadowPages.Contains(key.Page) &&
+                ShadowScratchBytes + target.Bytes <= ShadowScratchLimit)
+            {
+                Queue(key.Page.Blocks);
+                Queue(target.Camera, target.Revision);
+                ShadowScratchBytes += target.Bytes;
+                ResidentScratchBytes += target.Bytes;
+                continue;
+            }
+            ReleaseResident(target);
+            _residentTargets.Remove(key);
+        }
         // An instance array the game replaced stays resident for one more frame as the previous transforms.
         if (_motionActive)
         {
@@ -149,6 +157,30 @@ public partial class GpuHost
                 if (replaced[i] is { } old && _buffers.TryGetValue(old, out var kept)) Queue(old, kept.Revision);
         }
         if (ZeroData() is { } zeros) Queue(zeros);
+        foreach (ref readonly var batch in CollectionsMarshal.AsSpan(_preload))
+        {
+            var (mesh, instances) = batch;
+            if (instances.Length == 0 || mesh.Indices.Length == 0 || mesh.Ui != null ||
+                mesh.Skin != null || mesh.VertexRevision != 0 || batch.InstanceRevision != 0) continue;
+            QueueGeometry(batch, preload: true);
+            if (batch.Resident is { } page) Queue(page.Blocks);
+            else if (CullInstances && batch.Bounds == null) InstanceBlocks.Of(batch);
+            if (mesh.Maps is { } maps)
+            {
+                Queue(mesh.Uv1!);
+                KeepMaps(maps, 0);
+            }
+            if (mesh.Shading is { } shading && scene.Lighting.HasValue)
+            {
+                KeepShaded(batch, shading, preload: true);
+                if (batch.Data is { } data && InstanceData.RevisionOf(data) == 0) Queue(data);
+            }
+        }
+        _preload = null;
+        // Triangle order is part of the upload. A later transparent or unlit draw can
+        // share the very same array with an opaque batch from an earlier camera.
+        foreach (var indices in _keepOrder) Queue(indices);
+        foreach (var indices in _reorderable.Keys) Queue(indices, 1);
         EvictSurfaces();
         PrepareImages(ref size);
         PrepareVolumes(ref size);
@@ -158,10 +190,14 @@ public partial class GpuHost
         foreach (var (array, buffer) in _buffers)
         {
             if (_visible.Contains(array)) continue;
+            _buffers.Remove(array);
+            if (UploadCacheLimit > 0 && (array is uint[] || buffer.Revision == 0 && array is
+                Vertex[] or Instance[] or System.Numerics.Vector2[] or System.Numerics.Vector4[] or ResidentBlock[]) &&
+                Retain(new(new(array), buffer, default))) continue;
             if (_pending.Count != 0 && _retired.Count < 64) _retired.Add((array, buffer.Handle));
             else ReleaseGPUBuffer(_device, buffer.Handle);
-            _buffers.Remove(array);
         }
+        TrimUploads(UploadCacheLimit);
         EndPreviousBuffers();
         // A one-off chunk load must not pin peak transfer storage for the rest of a session.
         // Keep small buffers warm and use hysteresis for ordinary frame-to-frame variation.
@@ -204,7 +240,7 @@ public partial class GpuHost
             foreach (var (source, offset, bytes, existing, revision) in _pending)
             {
                 var handle = existing != 0 ? existing : TakeBuffer(source, bytes);
-                _buffers[source] = (handle, revision);
+                _buffers[source] = new(handle, revision, bytes);
                 KeepPrevious(pass, source, existing, bytes);
                 // Every replacement covers the entire buffer. Cycle its backing
                 // storage when an earlier frame still has this handle in flight.
@@ -249,12 +285,38 @@ public partial class GpuHost
         foreach (var (key, _) in _newImages)
             if (_images[key] is { Chain: null, Levels: > 1 } generated) GenerateMipmapsForGPUTexture(commands, generated.Handle);
 
+        void QueueGeometry(in Batch batch, bool preload = false)
+        {
+            var (mesh, instances) = batch;
+            Queue(mesh.Vertices, mesh.VertexRevision);
+            Queue(instances, batch.InstanceRevision);
+            // A hint must never change the order of a visible batch.
+            if (!preload || !_reorderable.ContainsKey(mesh.Indices) && !_keepOrder.Contains(mesh.Indices))
+                NoteIndexOrder(mesh, batch.Passes, scene.Lighting.HasValue);
+            if (!depthGeometry || (batch.Passes & RenderPass.Both) == 0) return;
+            var depth = PositionIndices(mesh);
+            if (depth == mesh.Indices || _visible.Contains(depth)) return;
+            Queue(depth);
+            DepthIndexBytes += depth.LongLength * sizeof(uint);
+        }
+
         void Queue<T>(T[] data, ulong revision = 0) where T : unmanaged
         {
             if (!_visible.Add(data)) return;
             int bytes = MemoryMarshal.AsBytes(data.AsSpan()).Length;
             GeometryBytes += bytes;
             if (_buffers.TryGetValue(data, out var buffer) && buffer.Revision == revision) return;
+            if (buffer.Handle == 0 && _idle.Count != 0 && Reclaim(new(data), out var cached))
+            {
+                if (cached.Buffer.Revision == revision)
+                {
+                    _buffers.Add(data, cached.Buffer);
+                    UploadCacheHits++;
+                    return;
+                }
+                // A dormant revision is not a previous pose for motion vectors.
+                ReleaseGPUBuffer(_device, cached.Buffer.Handle);
+            }
             _pending.Add((data, size, bytes, buffer.Handle, revision));
             size = checked(size + bytes);
         }
@@ -341,6 +403,8 @@ public partial class GpuHost
 
     private void ReleaseUploads()
     {
+        TrimUploads(0);
+        _preload = null;
         ReleaseMaterialImages();
         ReleaseUi(pipeline: false);
         ReleaseEnvironment();

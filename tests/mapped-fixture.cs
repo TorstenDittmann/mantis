@@ -141,9 +141,18 @@ internal static partial class Program
         return scene;
     }
 
-    private static Scene Frame(int mode)
+    private static Scene Frame(int mode, Mantis.Graphics.GpuHost host)
     {
-        if (mode == 0) return Empty;
+        if (mode == 5)
+        {
+            host.UploadCacheLimit = 1024 * 1024;
+            return Empty;
+        }
+        if (mode == 0)
+        {
+            host.UploadCacheLimit = 0;
+            return Empty;
+        }
         if (mode == 3) return Shadow;
         if (mode == 4) return Local;
         Grid.Batches[^1] = mode == 2 ? Mipped : Plain;
@@ -154,14 +163,14 @@ internal static partial class Program
     private static readonly WebRenderer Renderer = new();
     public static void Main() { }
     [JSExport]
-    public static void Render(int mode) => Renderer.Render(Frame(mode));
+    public static void Render(int mode) => Renderer.Render(Frame(mode, Renderer.Host));
 #else
     public static void Main(string[] args)
     {
         using var host = new NativeHost(192, 96, true, "Mapped materials", "review");
         for (int i = 0; i < args.Length; i++)
         {
-            host.Draw(Frame(int.Parse(args[i])), $"{i}.png");
+            host.Draw(Frame(int.Parse(args[i]), host), $"{i}.png");
             Console.WriteLine(JsonSerializer.Serialize(new
             {
                 bytes = host.MaterialBytes, upload = host.UploadedBytes, faces = host.LocalShadowFaces

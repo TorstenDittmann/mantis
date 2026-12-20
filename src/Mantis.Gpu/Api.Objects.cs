@@ -9,6 +9,7 @@ public static unsafe partial class Api
     private sealed class Device
     {
         public nint Instance, Adapter, Handle, Queue;
+        public readonly Queue<ulong> WindowSubmissions = new();
         public string Backend = "unknown", Name = "unknown", Description = "";
         public uint UniformAlignment = 256;
         public ulong MaxUniformBinding = 65536;
@@ -148,6 +149,7 @@ public static unsafe partial class Api
 
     private sealed class CommandBuffer
     {
+        public bool WindowFrame;
         public Device Device = null!;
         public nint Encoder;
         public readonly List<(nint Buffer, nint Memory, uint Capacity, uint Used)> Staging = [];

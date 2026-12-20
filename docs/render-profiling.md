@@ -49,6 +49,12 @@ The total frame includes the wait. Do not add pass times or upload time to submi
 
 On a device with WebGPU timestamp queries, the desktop host times every render pass while it profiles: each pass writes a timestamp at its start and end, attributed to its frame stage. The results return a few frames later through a mapped buffer, so measuring never waits for the GPU, and each frame reports times from a recent earlier frame. Compute and copy work outside render passes is not timed. Tile-based GPUs such as Apple's begin a pass while earlier passes still shade, so each pass counts only the time after the previous pass ended. Otherwise a chain of post-processing passes would count the same wait once per pass. wgpu-native does not say how long a tick is, so the host calibrates it: over at least half a second of frames, the GPU ticks between the first passes of two frames are compared with the CPU time between their submissions. `gpuTickNs` is the result, 1 where the backend counts nanoseconds. `gpuStatus` is `timestamps` once times arrive, `calibrating` while a profile is too short to fix the tick, and `unsupported` when the device has no timestamp queries. Then `gpuMs` is null and `gpuReason` says why. Benchmark at least 60 frames for GPU times.
 
+For a macOS window, the native renderer allows three outstanding frame submissions. It waits for
+the oldest before recording a fourth, even when the window is covered and Metal offers no drawable.
+This time is part of `submissionMs`. To measure throughput, drain queued work at the boundaries of
+a complete route and check that the window stayed visible. An individual submit time cannot tell
+you when the display showed that frame.
+
 ## Inspect one frame
 
 For a frame at tick N greater than zero, start at N − 1 and request one measured frame. Use the actual returned tick if the game ended or the replay wrapped. A single measurement is useful for diagnosis. Use a longer run for percentiles.
@@ -67,7 +73,8 @@ Compare the following fields in the native last frame and the browser’s `windo
 | `stages` and `passes` | The ordered [render plan](render-graph.md) and submitted work. `opaque` uses the existing `color` key, and `hud` uses `overlay`. |
 | `drawCalls`, `triangles` | Indexed triangle triples multiplied by instance count per submission, including repeated shadow draws. A full-screen post triangle adds one of each. Clears, resolves and blits do not count. These totals include geometry that fails depth tests. |
 | `culledInstances` | Instances that [block culling](visibility.md#instance-blocks-per-pass) left out, summed over every pass and cascade. Zero with `MANTIS_CULL_INSTANCES=0`. |
-| `uploadedBytes`, `geometryBytes` | This draw’s atlas and geometry payload, and currently owned geometry buffer capacity. Excludes uniforms and internal driver copies. |
+| `uploadedBytes`, `geometryBytes` | Upload payload and active geometry buffer bytes, including explicit preload requests for this draw. Excludes uniforms and internal driver copies. |
+| `uploadCacheBytes`, `uploadCacheHits` | Extra bytes charged to the [inactive upload cache](visibility.md#loading-the-next-view) and resources it restored without a transfer this frame. |
 | `depthIndexBytes` | Extra index buffers included in `geometryBytes` when `GpuHost.ReuseDepthVertices` is enabled. Depth, motion and shadow draws can reuse identical positions across seams in static meshes. |
 | `motionInDepthPass` | True when the [camera depth pass](temporal-antialiasing.md#share-camera-depth) also writes motion. Count the work under depth. The logical motion stage then submits zero draws. |
 | `skinnedParts`, `skinnedVertices`, `skinsCulled`, `skinBytes` | [GPU skins](animation.md#skin-on-the-gpu) deformed this frame and their vertices, changed skins that no pass could see and were left for later, and the resident deformed vertex buffers, including the previous frame's copy for motion vectors. Bind vertices and weights count in `geometryBytes`. |

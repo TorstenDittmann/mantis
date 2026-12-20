@@ -105,6 +105,8 @@ fn limit(level: Block, index: u32) -> f32 {
 
 fn keep(b: Block, lane: u32) -> bool {
     if (lane >= (b.count & 255u)) { return false; }
+    // Reject off-camera blocks before fetching per-instance transforms and ancestor ranges.
+    if (!intersects((b.lo + b.hi) * 0.5, (b.hi - b.lo) * 0.5)) { return false; }
     var level = b;
     loop {
         let d = limit(level, b.first + lane);
@@ -113,7 +115,6 @@ fn keep(b: Block, lane: u32) -> bool {
         if (parent == 0u) { break; }
         level = blocks[parent];
     }
-    if (!intersects((b.lo + b.hi) * 0.5, (b.hi - b.lo) * 0.5)) { return false; }
     if (camera.refine == 0.0) { return true; }
     let inst = source[b.first + lane];
     let c = camera.center;

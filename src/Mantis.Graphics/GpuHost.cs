@@ -656,6 +656,13 @@ public partial class GpuHost : IDisposable
             var state = shading?.State ?? default;
             // A material that writes no depth stays out of the camera depth, as a transparent draw does.
             if (camera && shading != null && !state.WritesDepth(RenderPass.Color)) continue;
+            var indirect = active == null ? ResidentTargetFor(batch, residentView) : null;
+            int runs = indirect == null ? VisibleRuns(batch, volume, scene, cull, active, residentView) : 1;
+            if (runs == 0)
+            {
+                CulledInstances += instances.Length;
+                continue;
+            }
             bool moved = shading?.Shader.Vertex != null;
             var faces = shading != null && !(shadow && !camera) ? MaterialFaces(batch, state) : GPUCullMode.None;
             bool own = shading != null && (!shadow || moved || camera && OwnPrepass(shading.Shader, state, faces));
@@ -715,13 +722,6 @@ public partial class GpuHost : IDisposable
                 previousMaterial = mesh.Material;
                 previousShading = shading;
                 previousSoft = soft;
-            }
-            var indirect = active == null ? ResidentTargetFor(batch, residentView) : null;
-            int runs = indirect == null ? VisibleRuns(batch, volume, scene, cull, active, residentView) : 1;
-            if (runs == 0)
-            {
-                CulledInstances += instances.Length;
-                continue;
             }
             bindings[0] = new() { Buffer = VertexBuffer(mesh) };
             bindings[1] = new() { Buffer = indirect?.Instances ?? _buffers[instances].Handle };

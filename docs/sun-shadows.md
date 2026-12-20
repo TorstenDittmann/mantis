@@ -59,6 +59,12 @@ Each cascade uses 12 fixed Poisson taps with the radius given by `Softness`. Bec
 
 ## Reuse unchanged tiles
 
+Change `Scene.CameraShot` when cutting to another camera. After a held view, tile reuse can put
+eligible `Batch.StaticTransforms` casters directly into the destination's static depth on the cut.
+This avoids a second redraw to promote them when the new view holds. During continuous travel,
+new arrivals still use the moving layer so that their departure cannot invalidate a full tile.
+The renderer checks the same geometry, light, eye and cutout inputs in either case.
+
 Set `scene.SunShadows = new SunShadows { ReuseTiles = true }` to narrow invalidation to changed projections and tiles touched by added or removed casters. A replacement checks both old and new bounds and cascade masks. While the eye moves, new casters draw immediately over a populated cache and join the static set once the eye stops. A removed caster invalidates its old tiles immediately.
 
 With tile reuse, the default `LayeredDepth` keeps cached depth in layer zero of a 2D texture array. The moving pass clears and draws only layer one. Lit surfaces and fog use the nearer of the two depths at each shadow tap before filtering. This costs a second depth sample per tap while both layers contribute. The array uses the same texture slot as the single map.
