@@ -34,6 +34,9 @@ public sealed partial class NativeHost : GpuHost
     /// </summary>
     public PlatformWindow? Window => _platformWindow;
 
+    /// <summary>The desktop window, or null for an offscreen host. Game-owned loops use it for mouse capture and text input.</summary>
+    public PlatformWindow? Window => _platformWindow;
+
     /// <summary>Change the window caption, for example to report a failed hot reload. Offscreen hosts ignore it.</summary>
     public void SetTitle(string title)
     {

@@ -6,6 +6,7 @@
     <InternalsVisibleTo Include="Mantis.Tests" />
     <ProjectReference Include="../Mantis.Graphics/Mantis.Graphics.csproj" />
     <ProjectReference Include="../Mantis.Platform/Mantis.Platform.csproj" />
+    <ProjectReference Include="../Mantis.Game/Mantis.Game.csproj" />
     <None Include="../../LICENSE" Link="licenses/Mantis.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

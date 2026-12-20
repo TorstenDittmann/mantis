@@ -126,8 +126,7 @@ public static unsafe partial class Api
     {
         public Device Device = null!;
         public nint Encoder;
-        public readonly List<(nint Buffer, nint Memory, uint Size)> Staging = [];
-        public uint StagingUsed;
+        public readonly List<(nint Buffer, nint Memory, uint Capacity, uint Used)> Staging = [];
         public readonly byte[][] VertexUniforms = new byte[4][], FragmentUniforms = new byte[4][];
         public readonly int[] VertexLengths = new int[4], FragmentLengths = new int[4];
         public int UniformVersion;

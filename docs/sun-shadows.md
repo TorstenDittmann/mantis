@@ -43,9 +43,13 @@ Each frame used to redraw every caster into every cascade. With `CacheStatic` th
 
 - A caster is static when `Batch.StaticShadow` is true (immutable instance array, vertices never marked changed, no vertex sway and no [vertex function](surface-shaders.md)) and the same vertex, index and instance arrays were also submitted in the previous frame. A pose submitted as a new array every frame therefore stays moving.
 - Static casters are drawn into a second depth atlas. A cascade redraws its tile only when its map changed. Any change to the static set, such as a culled cluster entering or leaving, redraws every tile.
-- Each frame copies that atlas into the sampled atlas and draws only the moving casters on top.
+- Frames that use the cache copy that atlas into the sampled atlas and draw the moving casters on top.
 
-Shadows read geometry, instances and cutout inputs, so changing a mesh's surface shader instance on the same arrays keeps the cache. Cached frames match uncached frames pixel for pixel. The cache pays off while the sun holds still: a turning sun refits every map each frame, and then every caster is drawn as before plus one atlas copy.
+Shadows read geometry, instances and cutout inputs, so changing a mesh's surface shader instance on the same arrays keeps the cache. Cached frames match uncached frames pixel for pixel.
+
+When all tiles change twice in a row, as with a turning sun, the renderer draws all casters directly into the sampled atlas and skips the copy. It keeps the static atlas allocated but invalid. As soon as any tile holds with the same caster set, the renderer refills the whole atlas. Subsequent frames can reuse unchanged tiles.
+
+Check `staticCascadeBypassed` and `staticCascadeCopyBytes` in the frame profile. The byte count is the size of the requested depth copy. A bypass has zero copied bytes, zero static redraw bits and zero cached triangles. The shadow draw counts still include all submitted casters.
 
 Submit static casters consistently. Culling shadow casters against the camera changes the static set as the camera moves and redraws every tile. `StaticGeometry` and `VoxelGeometry` select shadow casters with the same held maps, so their selection only changes when a map moves.
 

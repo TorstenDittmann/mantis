@@ -1,0 +1,123 @@
+# Own the main loop
+
+[Projects](projects.md) · [Bindings](bindings.md) · [Hot reload](hot-reload.md) · [Render profiling](render-profiling.md) · [Picket sample](../samples/Picket)
+
+A game that already has its own simulation, input model and netcode can use Mantis for the window, input devices and rendering without going through `Game` and `CommandGame`. The game is an ordinary executable that references `Mantis.Native`. It runs the loop, decides what a tick means and sends whatever it likes over the network. Mantis gives it raw platform events, a fixed-rate clock with a blend for interpolation, an action map with any number of remappable actions, and, on request, frame captures, frame profiling and asset hot reload.
+
+Use this route when the simulation must stay engine-independent, for example when it also runs on a dedicated server or inside client prediction. A game that fits `CommandGame` keeps the generated hosts, replays, `mantis run` and MCP for free. This route trades those for control: the game records and replays its own commands.
+
+## The loop
+
+```csharp
+using Mantis.Game;
+using Mantis.Native;
+
+var options = LoopOptions.Parse(args, out var rest, new LoopOptions { Title = "Yard", TicksPerSecond = 60 });
+using var host = new LoopHost(options);
+var input = new ActionInput(MyControls.Default);
+var frame = new ActionFrame(input.Map.Actions.Count);
+host.Window?.RelativeMouse = true;
+
+while (host.Running)
+{
+    int ticks = host.BeginFrame();          // pump events, apply reloads, advance the clock
+    foreach (var e in host.Events)          // raw keyboard, text, mouse, gamepad, focus and quit events
+        input.Apply(e);
+    for (int i = 0; i < ticks; i++)
+    {
+        input.Sample(frame);                // what the actions did during this tick
+        mySim.Step(MyCommand.From(frame));  // the game's own command and simulation
+    }
+    host.Present(myView.Draw(mySim, host.Blend));
+}
+Console.WriteLine(host.Report());
+```
+
+`BeginFrame` collects every platform event since the previous frame, in order, including `Quit`, `CloseRequested`, focus changes and gamepad hot-plugs. It resizes the render targets before returning, opens new gamepads and returns how many fixed ticks the wall clock owes. After a stall it returns at most `MaxCatchUpTicks` (8 by default) and counts the rest in `DroppedTicks`. `Blend` is how far the clock has moved past the last tick, from 0 to 1: draw the scene that far from the previous tick's presentation state, as [interpolating games](projects.md#smooth-motion-on-fast-displays) do. `Present` draws a `Scene` and presents it.
+
+`host.Renderer` is the `NativeHost`, so its settings and statistics, such as `Width`, `Driver`, `DrawCalls` and `CullInstances`, are available. `host.Window` is the `Mantis.Platform.Window`, or null offscreen. Set `RelativeMouse` for mouse look and `TextInput` while a text field has focus. Audio is separate: open a `NativeAudio` and mix into it as the generated host does. Use the loop on the main thread, which macOS requires for windows.
+
+## Actions
+
+`ActionMap` holds the game's actions and the physical controls bound to them. There is no fixed button set: define as many as the game needs (up to 256). Button actions are pressed and released. Axis actions read a signed amount.
+
+```csharp
+var map = new ActionMap(
+    [new("moveY", ActionKind.Axis), new("lookX", ActionKind.Axis), new("fire"), new("selectWeapon"), new("zeroing")],
+    [
+        new("KeyW", "moveY"), new("KeyS", "moveY", Scale: -1), new("PadLeftY", "moveY", Scale: -1),
+        new("MouseX", "lookX", Scale: .0025f), new("PadRightX", "lookX", Scale: .05f),
+        new("Mouse0", "fire"), new("PadRightTrigger", "fire"),
+        new("Digit1", "selectWeapon", 1), new("Digit2", "selectWeapon", 2),
+        new("PageUp", "zeroing", 100), new("PageDown", "zeroing", -100),
+    ]);
+```
+
+Controls are named like the browser's `KeyboardEvent.code`, so they stay on the same physical keys on every layout: `KeyW`, `Digit1`, `ShiftLeft`, `ArrowUp`, `Space`. Mouse buttons are `Mouse0` (left) to `Mouse4` (forward), movement is `MouseX` and `MouseY` in pixels and the wheel is `WheelX` and `WheelY` in steps. Gamepads use `PadSouth`, `PadDPadUp`, `PadLeftShoulder` and so on, and the axes `PadLeftX`, `PadLeftY`, `PadRightX`, `PadRightY` (−1 to 1, up and left negative) and `PadLeftTrigger`, `PadRightTrigger` (0 to 1). `NativeControls.KeyName` and its siblings give the names of platform input.
+
+A binding's `Scale` multiplies the control's value into an axis, so two keys can drive one axis in opposite directions. A button binding's `Payload` is reported each time that control goes down, so one action can carry a weapon slot, a zeroing step or an emote number. A trigger counts as a pressed button at 0.5 and above (`ButtonThreshold`). A wheel step bound to a button taps it, pressed and released in the same tick, in the direction of the binding's scale.
+
+`ActionInput` turns control changes into per-tick frames. `input.Apply(e)` feeds a platform event: key repeats are ignored, losing focus releases every control and removing a gamepad releases the pad controls. A host without platform events, such as a test or a server bot, calls `Set` for absolute controls and `Add` for relative ones. `Sample` fills an `ActionFrame`:
+
+| Read | Meaning |
+| --- | --- |
+| `Held(a)` | Any control of the button is down at the end of the tick |
+| `Pressed(a)`, `Released(a)` | The button went down or up during the tick. A tap between two samples sets both. |
+| `Axis(a)` | Absolute controls give their current value, relative controls the movement since the last sample. A held button reads 1. |
+| `Triggers` | `(action, payload)` for each press of a payload binding, in order |
+
+Sticks lose a dead zone of 0.18 (`StickDeadZone`) and are rescaled to start at zero. `ActionInput` never reads a clock, so the same sequence of events gives the same frames headless and in a window. Build the game's own command from the frame, quantised and encoded however its netcode wants. [Picket](../samples/Picket/Controls.cs) packs 31 buttons into two bit masks and the payloads into a short list.
+
+### Remap and save
+
+`map.Remap("KeyW", "KeyI")` moves every binding of a control to another control of the same device. A control that is already bound is refused unless `swap: true` exchanges the two. `Bind` and `Unbind` add and remove bindings. Replacing `input.Map` releases every action, so no press survives a remap. `map.ToJson()` saves only the bindings. `ActionMap.Parse(json, defaults)` restores them for the game's current actions and refuses a file that names an action the game no longer has, so a stale file falls back to the defaults as a whole. Store the file where the game keeps its settings.
+
+## Options, captures and profiling
+
+`LoopOptions.Parse` reads the options every game-owned host shares and returns the rest for the game:
+
+| Option | Effect |
+| --- | --- |
+| `--width N`, `--height N`, `--quality NAME` | Window size and render quality, as for `mantis play` |
+| `--offscreen` | Draw into offscreen targets without a window |
+| `--lockstep` | One tick per frame with a blend of 1, ignoring the wall clock. The same input gives the same frames on every machine. |
+| `--frames N` | Stop after N presented frames |
+| `--capture FILE.png` | Write a frame to a new PNG with a JSON receipt beside it |
+| `--capture-frame N` | The frame to capture, counted from 0. Defaults to the last of `--frames`. |
+| `--profile` | Time every frame and add statistics to the report |
+| `--reload SIGNAL` | Reload assets from the signal file of `mantis play --watch` |
+| `--watch-assets DIR` | Reload assets whenever a file under DIR changes |
+
+`host.Capture(path)` captures the next presented frame from game code, for example on a screenshot key. `host.Report()` returns frames, ticks, dropped ticks, the driver, draw calls, triangles, captures and reload outcomes. With `--profile` it adds the mean, median, 95th percentile and maximum of the frame time, the renderer's CPU submission time and its wait for the GPU:
+
+```json
+{"frames":60,"ticks":60,"droppedTicks":0,"driver":"WebGPU wgpu-native 29.0.1.1 / vulkan / llvmpipe ...","drawCalls":2,
+ "profile":{"frameMs":{"count":59,"mean":5.996,"p50":4.256,"p95":7.762,"max":89.212},"submissionMs":{...},"waitMs":{...}}}
+```
+
+For per-pass timings, set `host.Renderer.ProfileFrames` and read `host.Renderer.LastTimings` after each `Present`, as described in [render profiling](render-profiling.md).
+
+## Hot reload
+
+With `--watch-assets Assets` the host checks the directory ten times a second. After a change has held still for one check, it loads `manifest.json` and its files, installs them for the game's assembly with `Assets.Replace` and raises `AssetsReloaded`. Rebuild meshes, materials and other presentation caches in the handler. The simulation is the game's, so nothing is replayed: keep gameplay state out of assets, or reload it yourself.
+
+```csharp
+host.AssetsReloaded += assets => view.Rebuild(assets);
+```
+
+A file that fails to load leaves the running assets in place. A handler that throws restores the previous assets, runs the handler again with them and appends `reload failed, showing the last good version` to the window title. Both report the error on stderr and in `host.Reloads`. With `--reload SIGNAL` the host follows the signal file that `mantis play --watch` writes instead, so a game can reuse the CLI's preparation pipeline. Set `LoopOptions.AssetAssembly` when the assets are not embedded in the entry assembly.
+
+## Test it
+
+Drive the actions headless by calling `Set` and `Add`, or `Apply` with constructed `Mantis.Platform.Event` values. On the desktop, push the same events into the real stream with `EventQueue.Push` before `BeginFrame` and run with `--lockstep` so each frame is one tick. [picket-smoke](../tests/picket-smoke.cs) runs one script of events headless and in an Xvfb window and requires the same command hash and state, then remaps a key, saves the bindings and checks that the old key no longer moves.
+
+```sh
+dotnet run tests/picket-smoke.cs
+dotnet samples/Picket/bin/Release/net11.0/Picket.dll play --profile
+```
+
+## Limits
+
+- Desktop only. The browser host still runs `Game` projects. The control names already match the browser's.
+- `mantis run`, `capture`, `review` and MCP don't know a game-owned simulation. Record and replay commands in the game, as Picket's command hash does.
+- Reloads replace assets. C# changes need a restart.
