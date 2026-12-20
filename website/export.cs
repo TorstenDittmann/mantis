@@ -84,6 +84,11 @@ foreach (var name in films)
             if (!js.Contains(startHost)) throw new InvalidOperationException("Review the film runtime setup");
             js = js.Replace(startHost, $"if (params.get('{query}') === '{value}') dotnet.withEnvironmentVariable('{variable}', '{value}');\n    " + startHost);
         }
+        // Use the existing jump warmup to compile the bent steel, smoke
+        // and lenses behind the poster. The earlier claw shot lacks them.
+        const string jumpWarmup = "Math.floor(last * .61), 3768, 0";
+        js = js.Replace("Math.floor(last * .61), Math.floor(last * .8), 0", jumpWarmup);
+        if (!js.Contains(jumpWarmup)) throw new InvalidOperationException("Review the premiere warmup samples");
         // Apply the same entry point on initial playback and replay, including
         // when refreshing an earlier jump-only export with --reuse.
         const string entry = "tick = game.Seek(params.get('jump') === '1' ? 3294 : params.get('salvo') === '1' ? 1770 : 0);";

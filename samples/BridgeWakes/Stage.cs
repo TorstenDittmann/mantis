@@ -134,6 +134,10 @@ internal sealed partial class Stage
             Shading = backlight, Maps = new SurfaceMaps(Alpha:AlphaMode.Blend) { DoubleSided = true },
             Uv1 = m.Vertices.Select(v=>v.UV).ToArray()
         }), 48*2*3);
+        tidalSteel=assets.Surface("tidalSteel");
+        tidalShell=assets.Surface("tidalShell");
+        tidalEyes=assets.Surface("tidalEyes");
+        tidalSmoke=assets.Surface("tidalSmoke");
         columns=Part("bridgeSupports",Truss(),4);
         bearings=Part("bridgeBearings",Bearing(),2);
         for(int j=0;j<2;j++)
@@ -141,10 +145,9 @@ internal sealed partial class Stage
             int k=Sides[j];
             columns.Put(Span(V(13,-25,k*8.3f),V(13,6,k*8.3f),3.3f,3.2f),2*j);
             columns.Put(Span(V(36,-25,k*8.3f),V(36,6,k*8.3f),3.7f,3.32f),2*j+1);
-            bearings.Put(CreateScale(1.9f)*CreateTranslation(13,6,k*8.3f),j);
         }
-        hinge = Part("pivots", Bearing(), 8);
-        truss = Part("pylons", Truss(), 10);
+        hinge = Part("pivots", Bearing(), 6);
+        truss = Part("pylons", Truss(), 6);
         blade = Part("blades", Scythe(), 2);
         mask = Part("head", Mask());
         jaws = Part("mandibles",Mandible(),2);
@@ -487,6 +490,7 @@ internal sealed partial class Stage
             Roadway(p);
             Chase(p);
             Mantis(p,cam);
+            TornSteel(t);
         }
         else
         {
@@ -509,7 +513,7 @@ internal sealed partial class Stage
         scene.Batches.Add(dome.Bind(clouds, RenderPass.Color));
         vapor.Draw(scene,RenderPass.Transparent);
         Rainfall(p,cam,forward,lightning);
-        float wide = cam.Cut == 23 ? 1 : Pulse(60.2f,61.01f,62.37f,63.09f,t);
+        float wide = cam.Cut == 23 ? 1 : Pulse(60.2f,61.01f,63.24f,63.95f,t);
         lights[0] = LocalLight.Point(p.World(V(-.34f, .615f, 0)), V(1.76f, .044f, .017f)*(1+22*wide), 1.7f+2*wide);
         lights[1] = LocalLight.Spot(p.World(V(1.61f, .467f, 0)), V(41, 79, 107)*(1+12*wide), 26, Unit(V(1, -.14f + p.Pitch, 0)), .114f, .41f);
         lights[2] = LocalLight.Point(hero + V(-1.14f, 1.54f, -1.4f), V(13.5f, 1.97f, 3.16f), 5);
@@ -677,8 +681,6 @@ internal sealed partial class Stage
         for(int j=0;j<2;j++)
         {
             int k=Sides[j];
-            Vector3 A(float x,float y,float z)=>V(x-origin,y,k*z);
-            var pivot=A(13,6,8.3f);
             var (root,joint,wrist,tip,direction,axle,upper,lower,claw,guard,tension,strain)=ArmPose(p,shoulder,k,origin);
             var wing=WingPose(p,body,j);
             wings.Put(wing,j);
@@ -687,15 +689,12 @@ internal sealed partial class Stage
                 int slot=k>0?n:7-n;
                 Armor(p,slot,Housing(slot,body,headPose,wing,lower));
             }
-            truss.Put(Span(A(13, -25, 8.3f), pivot, 3.3f, 3.2f), j * 5);
-            truss.Put(Span(A(36,-25,8.3f), A(36,6,8.3f), 3.7f, 3.32f), j * 5 + 1);
-            truss.Put(CreateScale(17,1.31f,1.41f)*upper,j*5+2);
-            truss.Put(CreateScale(18.6f,2.13f,1.72f)*lower,j*5+3);
-            truss.Put(CreateScale(Vector3.Distance(root,shoulder),1.73f,1.69f)*LinkBasis(root,shoulder-root,X),j*5+4);
-            hinge.Put(CreateScale(1.18f)*lower,j*4);
-            hinge.Put(CreateScale(1.09f)*claw,j*4+1);
-            hinge.Put(CreateScale(1.07f)*upper,j*4+2);
-            hinge.Put(CreateScale(1.9f)*CreateTranslation(pivot),j*4+3);
+            truss.Put(CreateScale(17,1.31f,1.41f)*upper,j*3);
+            truss.Put(CreateScale(18.6f,2.13f,1.72f)*lower,j*3+1);
+            truss.Put(CreateScale(Vector3.Distance(root,shoulder),1.73f,1.69f)*LinkBasis(root,shoulder-root,X),j*3+2);
+            hinge.Put(CreateScale(1.18f)*lower,j*3);
+            hinge.Put(CreateScale(1.09f)*claw,j*3+1);
+            hinge.Put(CreateScale(1.07f)*upper,j*3+2);
             blade.Put(CreateScale(Sickle,2.74f,1.74f)*claw,j);
             comb.Put(LinkBasis(joint,wrist-joint,axle),j);
             var digit=Unit(Vector3.Lerp(V(.71f,.41f,k*.32f),V(-.32f,-1,k*.11f),guard));
@@ -777,6 +776,14 @@ internal sealed partial class Stage
                     var here=Vector3.Lerp(a,b,u)-Y*(slack*u*(1-u));
                     here+=Sin(PI*u)*Sag(here.X+origin,k,t);
                     if(i==0)here+=Z*(k*6*Sin(u*PI)*Recoil(t-.64f*(1-u),30.23f,1.03f));
+                    if(i==0 && n==25 && BearingAge(k,t)>0)
+                    {
+                        // The stay follows its socket until the end pulls out,
+                        // then whips back against the last intact hanger.
+                        float age=BearingAge(k,t);
+                        var loose=V(6.74f,1.02f,k*6.58f)+V(1.39f,-2.31f,k)*Recoil(age,.34f,3);
+                        here=Vector3.Lerp(BearingPath(k,t),loose,S(.28f,.68f,age));
+                    }
                     struts.Put(Span(last, here, .29f, .29f), cableId++);
                     if (n < 25) struts.Put(Span(here, V(here.X, .26f, k * 5.91f), .071f, .071f), cableId++);
                     last = here;

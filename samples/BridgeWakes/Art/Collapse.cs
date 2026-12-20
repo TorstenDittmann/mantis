@@ -165,6 +165,88 @@ internal sealed partial class Stage
         return m;
     }
 
+    // The five panels still hanging from the torn edges have a second
+    // release. Lift them around the original pin before it shears. Keep
+    // the rail, road markings and broken rebar on the same piece.
+    private static bool DrawSlab(Fragment slab, float t, ref Matrix4x4 pose)
+    {
+        bool far=slab.Pivot.X>0;
+        float side=Sign(slab.Pivot.Z);
+        float start=(far?PryFar:PryNear)/60f+(side<0?.24f:0)+(Abs(slab.Pivot.Z)<3?.19f:0);
+        float age=t-start;
+        if(age<=0)return true;
+        float u=Math.Clamp((age-.27f)/(far?1.03f:.94f),0,1);
+        if(u>=1)return false;
+        float tilt=S(0,.39f,age);
+        pose*=CreateTranslation(-slab.Pivot)*CreateRotationZ(-slab.Torque*1.53f*tilt)*CreateTranslation(slab.Pivot);
+        if(u<=0)return true;
+
+        var center=Vector3.Transform(slab.Center-.33f*Y,pose);
+        float a=S(0,1,u);
+        var arc=V(far?1.69f:-4.6f,far?10.42f:9.47f,side*(far?4.21f:3.17f));
+        var pos=Vector3.Lerp(center,Centre(t),a)+arc*Sin(PI*a);
+        var tumble=CreateRotationX(side*a*3.37f)*CreateRotationZ(a*slab.Torque*5.24f);
+        pose*=CreateTranslation(-center)*tumble*CreateScale(1-.81f*S(.79f,1,u))*CreateTranslation(pos);
+        return true;
+    }
+
+    private static float BearingAge(int side,float t)=>t-((side>0?Unseat:Unseat-23)/60f);
+    private static Vector3 BearingPath(int side,float t)
+    {
+        float a=S(0,.94f,BearingAge(side,t));
+        var rest=V(13,6,8.3f*side);
+        return Vector3.Lerp(rest,Centre(t),a)+V(2.86f,6.67f,1.86f*side)*Sin(PI*a);
+    }
+
+    private void Bearings(float t)
+    {
+        if(BearingAge(1,t)>=.94f)return;
+        for(int j=0;j<2;j++)
+        {
+            int side=Sides[j];
+            float a=S(0,.94f,BearingAge(side,t));
+            bearings.Put(CreateScale(1.9f*(1-.98f*S(.85f,1,a)))*CreateRotationZ(a*6.37f)
+                *CreateRotationX(side*2.11f*a)*CreateTranslation(BearingPath(side,t)),j);
+        }
+        bearings.Draw(scene);
+    }
+
+    private readonly Rig rivets=RivetTrails();
+    private static Rig RivetTrails()
+    {
+        var m=new Model();
+        m.Tube(Ice,Vector3.One,Vector3.Zero,X,1,5);
+        return new("shearSparks",m.Build([]),4*48);
+    }
+
+    // Hot welds mark the two edges of the road, then the failing track.
+    // Follow the broken steel. Flashes on the piers fade in place.
+    private void TornSteel(float t)
+    {
+        if(t is <PryNear/60f or >=Consumed)return;
+        for(int site=0;site<4;site++)
+        {
+            float age=t-(site switch {0=>PryNear/60f,1=>PryFar/60f,2=>Unseat/60f,_=>Engulf+.72f});
+            var root=site switch {0=>V(0,0,5),1=>V(Gap,.2f,5),2=>V(13,6,8.3f),_=>V(23,3.05f,9)};
+            float flash=Pulse(.019f,.16f,.28f,.87f,age)*(.81f+.17f*Cos(age*43));
+            lights[site switch {0=>^4,1=>^5,2=>^21,_=>^22}]=LocalLight.Point(
+                root+V(.16f,2.37f,2.61f),V(1187,343,81)*flash,13);
+            for(int i=0;i<48;i++)
+            {
+                float h=Grain(137+i*i*346+site);
+                float a=Math.Clamp((age-.28f*Grain(i*431+712))/.79f,0,1);
+                var kick=V(7.31f*Sin(i*4),4.13f+13.63f*h,8.71f*Cos(17*i));
+                Vector3 Position(float s)=>Vector3.Lerp(root+s*kick-6*s*s*Y,Centre(t),S(.23f,1,s));
+                var p=Position(a);
+                var q=Position(a+.027f);
+                float power=Pulse(0,.03f,.63f,1,a);
+                float w=.004f+.032f*power*h;
+                rivets.Put(Span(p,q+.0002f*X,w,w),new Vector4(V(4.34f,2.38f,.31f)*power,1),48*site+i);
+            }
+        }
+        rivets.Draw(scene,RenderPass.Color);
+    }
+
     private void Rupture(Ride p)
     {
         float t=p.T;
@@ -181,7 +263,9 @@ internal sealed partial class Stage
                 position=Vector3.Zero;
             }
             var rotation=CreateRotationX(angular.X)*CreateRotationY(angular.Y)*CreateRotationZ(angular.Z);
-            chunk.Shape.Put(CreateTranslation(-chunk.Pivot)*rotation*CreateTranslation(chunk.Pivot+position));
+            var pose=CreateTranslation(-chunk.Pivot)*rotation*CreateTranslation(chunk.Pivot+position);
+            if(chunk.Hinged && !DrawSlab(chunk,t,ref pose))continue;
+            chunk.Shape.Put(pose);
             chunk.Shape.Draw(scene);
         }
         float lift=S(49,54,t);

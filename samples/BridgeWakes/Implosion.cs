@@ -4,7 +4,8 @@ namespace MantisProject;
 
 internal static partial class Stunt
 {
-    public const int EjectTick=3492, CrushTick=3654, BurstTick=3816;
+    public const int PryNear=3687, PryFar=3710, Unseat=3747;
+    public const int EjectTick=3492, CrushTick=3654, BurstTick=3864;
     public const float Eject=EjectTick/60f, Snare=60.1f, Infall=CrushTick/60f, WaveTime=BurstTick/60f;
     public static readonly Vector3 Trap = V(9.26f,4.68f,0);
     public static readonly Vector3 TailSocket = V(-.156f,.803f,0);
@@ -42,8 +43,8 @@ internal static partial class Stunt
     // The tips stay planted while the head rears back, then dives in first.
     public static Vector3 HeadImpulse(float t) =>
         V(3.42f,-3.37f,.71f)*S(60.16f,61.51f,t)
-        +V(-1.1f,9.49f,.62f)*Pulse(60.49f,61.38f,61.54f,62.34f,t)
-        +V(4.51f,-1.73f,-.31f)*S(61.61f,62.25f,t);
+        +V(-1.1f,9.49f,.62f)*Pulse(60.49f,61.38f,61.54f,62.49f,t)
+        +V(4.51f,-1.73f,-.31f)*S(61.61f,62.44f,t);
 
 }
 

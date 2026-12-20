@@ -68,6 +68,8 @@ public sealed partial class ProjectGame : Game
         if (last.Jaw < 1 && bike.Jaw >= 1) Emit(new("snap", "claws"));
         if (Tick == CrushTick) Emit(new("implode", "cell"));
         if (Tick == EngulfTick) Emit(new("engulf","mantis"));
+        if (Tick is PryNear or PryFar) Emit(new("tear",Tick==PryNear?"nearDeck":"farDeck"));
+        if (Tick == Unseat) Emit(new("unseat","bearing"));
         if (Tick == GoneTick) Emit(new("consumed","mantis"));
         if (Tick == BurstTick) Emit(new("shock", "cell"));
         if (last.Air && !bike.Air) Emit(new("land", "tires"));
@@ -488,7 +490,7 @@ internal readonly record struct Camera(Vector3 Eye, Vector3 Target, float Degree
             // diving under the motorcycle for the suspension rebound.
             float swingOut=S(56.14f,60.39f,t), crane=S(58.51f,59.82f,t)-S(60.09f,61.74f,t);
             float pinch=Pulse(57.76f,59.71f,60.49f,61.58f,t);
-            float reveal=S(60.15f,61.56f,t), dive=S(64.23f,65.54f,t);
+            float reveal=S(60.15f,61.56f,t), dive=S(64.69f,65.54f,t);
             float settle=S(64.51f,66.8f,t), blast=Recoil(t,WaveTime+.16f,4.27f);
             float grip=Recoil(t,Snare,5), rebound=Recoil(t,65.54f,4.4f);
             float angle=.33f+1.96f*swingOut;
@@ -497,10 +499,14 @@ internal readonly record struct Camera(Vector3 Eye, Vector3 Target, float Degree
             var aim=V(.89f-1.41f*pinch,.60f-.35f*crane+.07f*grip,-.24f*pinch);
             // Keep the motorcycle on the right of the growing horizon.
             // Arc back toward the empty bridge after the last glint.
-            float arc=S(63.26f,64.8f,t);
-            float track=Pulse(60.81f,62.01f,63.34f,64.28f,t);
+            float arc=S(64.02f,65.27f,t);
+            float track=Pulse(60.81f,62.01f,64.13f,64.99f,t);
             var wide=V(2.67f+3.03f*arc,2.75f-1.45f*arc+.48f*blast,7.46f-4.08f*arc);
             var wideAim=V(-5.27f-.65f*arc,2.49f-.76f*arc+.43f*blast,-.84f*track);
+            // Slip past the first lamp on the landing side of the break.
+            float tuck=Pulse(63.48f,64.21f,64.52f,65.07f,t);
+            wide+=V(-1.82f,-.51f,-1.84f)*tuck;
+            wideAim+=V(1.94f,-.93f,0)*tuck;
             float shiver=Recoil(t,Consumed+.04f,6.5f);
             wide+=V(.16f*shiver,.11f*shiver,.12f*shiver);
             var low=V(3.61f-1.89f*settle,-.39f+.92f*settle-.14f*rebound,2.12f+1.19f*settle);
@@ -508,10 +514,10 @@ internal readonly record struct Camera(Vector3 Eye, Vector3 Target, float Degree
             var focus=Vector3.Lerp(Vector3.Lerp(aim,wideAim,reveal),V(.61f,.39f,.02f),dive);
             // Reframe in bridge coordinates while the charge pulls the
             // machine off the piers. Return to the moving bike for the pulse.
-            float craneOut=S(60.12f,61.31f,t), returnIn=S(62.19f,63.15f,t);
-            float drift=S(60.79f,63.19f,t), sweep=craneOut*(1-returnIn);
-            eye=Vector3.Lerp(eye,V(-9+29*drift,19+6*drift,46-3*drift)-p.Rear,sweep);
-            focus=Vector3.Lerp(focus,V(16+4*drift,14.71f-1.57f*drift,0)-p.Rear,sweep);
+            float craneOut=S(60.12f,61.31f,t), returnIn=S(63.04f,63.97f,t);
+            float drift=S(60.79f,63.97f,t), sweep=craneOut*(1-returnIn);
+            eye=Vector3.Lerp(eye,V(-9+26*drift,19+11*drift,46+9*drift)-p.Rear,sweep);
+            focus=Vector3.Lerp(focus,V(16+4*drift,14.71f+6.5f*drift,0)-p.Rear,sweep);
             // Clear the near pier before swinging out around the first leg.
             eye+=V(-3.14f,2.8f,0)*Pulse(60.13f,60.43f,60.46f,60.98f,t);
             float rack=Pulse(56.52f,57.62f,58.29f,59.38f,t);
@@ -520,6 +526,7 @@ internal readonly record struct Camera(Vector3 Eye, Vector3 Target, float Degree
             eye=Vector3.Lerp(eye,V(-.36f+.63f*eject,.93f+.056f*kick,2.42f+.44f*eject),rack);
             focus=Vector3.Lerp(focus,V(.32f-.61f*eject,.514f-.136f*eject-.026f*kick,-.074f),rack);
             float fov=51-6*pinch+7*reveal-13*dive-3.4f*track+2*settle+2.4f*blast-8.9f*rack+.96f*kick;
+            fov+=13.8f*Pulse(63.65f,64.22f,64.76f,65.32f,t);
             return new(p.Rear+eye,p.Rear+focus,fov,10);
         }
         if (t < 71) return Track(V(3.5f, .24f, -1.3f - (t - 66.8f) * .54f), V(.41f, .39f, 0), 40, 11);

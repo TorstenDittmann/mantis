@@ -106,7 +106,6 @@ static void CheckCloseUps(ProjectGame film)
             "gearbox" or "carapace" or "splits" or "dynamo" or "manifold" or "runner"))
         for(int n=0;n<b.Instances.Length;n++)
         {
-            if(b.Id=="pylons" && n%5<2)continue; // Stationary bridge piers.
             var model=b.Instances[n].Model;
             foreach(var v in b.Mesh.Vertices)
             {
@@ -241,7 +240,7 @@ static void CheckCloseUps(ProjectGame film)
                 "The raised prothorax collapsed into the abdomen");
             for(int j=0;j<2;j++)
             {
-                var shoulder=Part("pylons",5*j+2).Translation;
+                var shoulder=Part("pylons",3*j).Translation;
                 var elbow=Part("femora",j).Translation;
                 var wrist=Part("blades",j).Translation;
                 var tip=Vector3.Transform(Vector3.UnitX,Part("blades",j));
@@ -337,8 +336,8 @@ static void CheckCloseUps(ProjectGame film)
         }
         for (int i = 0; i < 2; i++)
         {
-            var upper = Part("pylons",5*i+2);
-            var fore = Part("pylons",5*i+3);
+            var upper = Part("pylons",3*i);
+            var fore = Part("pylons",3*i+1);
             var scythe = Part("blades",i);
             Require(Vector3.Distance(Vector3.Transform(Vector3.UnitX,upper),fore.Translation) < .001f &&
                 Vector3.Distance(Vector3.Transform(Vector3.UnitX,fore),scythe.Translation) < .001f &&
@@ -539,7 +538,7 @@ List<string> Verify(int hz)
     var attacks=events.Where(e=>!e.EndsWith(" grip") && !e.EndsWith(" shift") && !e.EndsWith(" stride") && !e.EndsWith(" rocket") && !e.EndsWith(" detonation")).ToList();
     Require(attacks.Take(4).SequenceEqual(["1509 grapple","1551 grapple","1597 blink","1665 foot"]) &&
         attacks.Contains("1818 arm"),"Missing climb or deployment");
-    Require(attacks.TakeLast(26).Take(16).SequenceEqual(["2124 charge", "2175 roar", "2577 shear",
+    Require(attacks.TakeLast(29).Take(16).SequenceEqual(["2124 charge", "2175 roar", "2577 shear",
         "2648 ricochet","2667 dodge","2735 shear","2754 thunder","2810 ricochet","2830 dodge",
         "2904 break", "2964 scrape", "2991 break", "3024 snag",
         "3105 break", "3153 impact", "3164 dodge"]), "Unexpected attack timing");
@@ -549,8 +548,8 @@ List<string> Verify(int hz)
     Console.WriteLine($"{hz} Hz: drum {drumGap:F3} m, deflector {shieldGap:F3} m.");
     Require(braceGap is > .55f and < 1.2f && dodgeTick is >= 3160 and <= 3166, "Missed the dodge");
     Console.WriteLine($"{hz} Hz: {braceGap:F3} m brace clearance at tick {dodgeTick}.");
-    Require(attacks.TakeLast(10).SequenceEqual(["3420 launch", "3435 unlock", "3492 eject", "3606 snap",
-        "3654 implode", "3696 engulf", "3774 consumed", "3816 shock", "3932 land", "4500 escaped"]),
+    Require(attacks.TakeLast(13).SequenceEqual(["3420 launch", "3435 unlock", "3492 eject", "3606 snap",
+        "3654 implode", "3687 tear", "3696 engulf", "3710 tear", "3747 unseat", "3822 consumed", "3864 shock", "3932 land", "4500 escaped"]),
         "Unexpected stunt timing");
     Require(worst < .12f, $"Jump in roll velocity {worst} rad/s per tick");
     Require(trafficGap is > .30f and < 1, "Traffic intersects the rider or misses all close passes");
@@ -612,53 +611,72 @@ List<string> Verify(int hz)
         if(film.Tick is >=3615 and <3654)
             Require(scene.Batches.Any(b=>b.Id=="capacitor") && !scene.Batches.Any(b=>b.Id=="fluxTrails"),
                 "The charge must stay intact for a beat between the blades");
+        float time=scene.Lighting!.Value.EyeTime.W;
+        var field=new TidalField(time);
         if(film.Tick==3654)
-            piers = [Part("pylons",0),Part("pylons",1),Part("pylons",5),Part("pylons",6)];
-        // During the wide move check the actual silhouette. A visible
-        // shoulder or a camera ID alone would miss a cropped wing or leg.
-        if(film.Tick is 3672 or 3696 or 3704 or 3712 or 3720 or 3736)
+            piers=scene.Batches.First(b=>b.Id=="bridgeSupports").Instances.Select(i=>i.Model).ToArray();
+        // Project the moving vertices, including the subdivided wing tips.
+        // The undeformed instance boxes cannot predict the arc at its apex.
+        if(film.Tick is 3672 or 3696 or 3704 or 3712 or 3720 or 3736 or 3768 or 3776 or 3792 or 3796 or 3804)
         {
             foreach(var batch in scene.Batches.Where(b=>b.Id is "head" or "thorax" or "segments" or "elytra"
-                or "talons" or "knees" or "blades" or "antennae" or "tips" or "coxae" or "tibiae"))
-            foreach(var instance in batch.Instances)
+                or "talons" or "knees" or "blades" or "antennae" or "tips" or "coxae" or "tibiae" or "pylons"))
             {
-                var matrix=instance.Model*scene.ViewProjection;
+                if(time>61.6f)
+                    Require(batch.Mesh.Shading?.Shader.Vertex!=null && batch.Bounds!=null,
+                        $"The vertex field or culling bounds are missing on {batch.Id}");
+                foreach(var instance in batch.Instances)
                 foreach(var vertex in batch.Mesh.Vertices)
                 {
-                    var clip=Vector4.Transform(new Vector4(vertex.Position,1),matrix);
+                    var point=field.Map(Vector3.Transform(vertex.Position,instance.Model));
+                    var clip=Vector4.Transform(new Vector4(point,1),scene.ViewProjection);
                     if(!(clip.W>0 && Math.Abs(clip.X)<clip.W && Math.Abs(clip.Y)<clip.W))
                         throw new Exception($"Cropped {batch.Id} during the pull at {film.Tick}");
                 }
             }
-            var centre=Vector3.Transform(Vector3.UnitX,Part("blades"));
-            float face=Vector3.Distance(centre,Part("head").Translation);
-            float tail=Vector3.Distance(centre,Vector3.Transform(Vector3.UnitX,Part("segments",12)));
+            var tip=field.Map(Vector3.Transform(Vector3.UnitX,Part("segments",12)));
+            float face=Vector3.Distance(field.Origin,field.Map(Part("head").Translation));
+            float tail=Vector3.Distance(field.Origin,tip);
             if(film.Tick==3696)Require(face>12 && tail>43,"The mantis did not rear back");
-            if(film.Tick==3736)Require(face<3 && tail>21,"The head must enter the field before the abdomen");
+            if(film.Tick==3736)Require(face<3 && tail>50,"The head must enter while the tail resists");
+            var end=field.Map(Vector3.Transform(Vector3.UnitX,Part("segments",9)));
+            if(film.Tick==3776)
+            {
+                var start=field.Map(Part("segments",9).Translation);
+                Require(Vector3.Distance(start,end)>14 && tail>50,"The abdomen must stretch as the thorax enters");
+                Require(Part("treads",101).Translation.Y>9 && Part("bridgeBearings",1).Translation.Y>9,
+                    "The walkway and bearing must tear away from the span");
+                Require(scene.Batches.Where(b=>b.Id=="rupture").Select(b=>b.Instances[0].Model).Distinct().Count() is >0 and <5,
+                    "All five road fragments left at once");
+            }
+            if(film.Tick==3792)
+                Require(Vector3.Dot(Vector3.Normalize(tip-field.Origin),Vector3.Normalize(end-field.Origin))<.16f,
+                    "The trailing links must wrap around the charge");
         }
-        if(film.Tick is >=3670 and <3809)
+        if(film.Tick is >=3670 and <3857)
             Require(scene.Batches.First(s=>s.Id=="fluxTrails").Instances.Length>=500 && scene.Batches.First(s=>s.Id=="spall").Instances.Length>120,
                 "Missing inward material");
-        if(film.Tick>3774 || film.Tick==3774 && scene.Batches.All(b=>b.Id!="blades"))
+        if(time>=63.7f)
         {
             Require(!scene.Batches.Any(b=>b.Id is "beacons" or "head" or "thorax" or "blades" or "segments" or "elytra"
-                or "talons" or "gearbox" or "fireball" or "soot" || b.Id?.StartsWith("broken-")==true) &&
+                or "talons" or "gearbox" or "fireball" or "soot" or "rupture" or "bridgeBearings" or "shearSparks"
+                || b.Id?.StartsWith("broken-")==true) &&
                 scene.Batches.Any(b=>b.Id=="bridgeSupports" && b.Instances.Length==4),
                 $"The well must leave only the fixed piers at {film.Tick}");
             Require(piers != null && piers.SequenceEqual(scene.Batches.First(b=>b.Id=="bridgeSupports")
                 .Instances.Select(i=>i.Model)), $"A fixed support moved during capture at {film.Tick}");
-            if(film.Tick>=3816)Require(scene.Batches.All(b=>b.Id is not ("spall" or "fluxTrails")),
+            if(film.Tick>=3864)Require(scene.Batches.All(b=>b.Id is not ("spall" or "fluxTrails")),
                 "Fragments returned after the collapse");
             return;
         }
-        if(film.Tick==3772)
+        if(film.Tick==3820)
             foreach(var id in new[]{"head","thorax","elytra","segments","talons","blades"})
                 Require(scene.Batches.First(b=>b.Id==id).Instances.All(i=>
-                    Vector3.Distance(i.Model.Translation,new Vector3(5.8f,8.95f,-.23f))<.63f),
+                    Vector3.Distance(field.Map(i.Model.Translation),field.Origin)<.63f),
                     $"The intact {id} failed to enter the well");
         for (int side = 0; side < 2; side++)
         {
-            var tip = Vector3.Transform(Vector3.UnitX, Part("blades", side));
+            var tip = field.Map(Vector3.Transform(Vector3.UnitX, Part("blades", side)));
             if(film.Tick==3606)Require(Vector3.Distance(Part("capacitor").Translation,tip)<.19f,"Missed the cell");
             if(film.Tick==3696)Require(Math.Abs(tip.Z)<.08f,"Lost the grip before the pull");
             if(film.Tick is >=3590 and <=3620)

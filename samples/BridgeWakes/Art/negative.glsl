@@ -59,13 +59,14 @@ void screen(inout vec3 color, ScreenInput i) {
         float r=length(d);
         vec2 dir=d/max(r,.0001);
         float age=well.w;
-        float time=age+2.7;
+        float time=age+3.5;
         // Keep the horizon inside the claws while the machine fights it.
-        float build=.19*smoothstep(0.,.68,time)+.81*smoothstep(1.39,2.11,time);
+        float build=.19*smoothstep(0.,.68,time)+.81*smoothstep(2.29,2.92,time);
         float crush=1.-smoothstep(-.66,-.092,age);
         float charge=smoothstep(0.,.31,time)*crush;
         float scale=well.z;
-        float radius=min(.768,scale*(.23+15.31*build))*charge;
+        float surge=1.+.46*smoothstep(2.47,2.87,time);
+        float radius=min(.768,scale*(.23+15.31*build)*surge)*charge;
         float x=r/max(radius,.001);
         float flare=exp(-max(0.,age)*5.9)*smoothstep(-.032,.013,age);
         float shock=max(0.,age)*45.*scale;

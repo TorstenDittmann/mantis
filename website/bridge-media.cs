@@ -65,12 +65,12 @@ Capture("engine-light", 3501, DebugView.Direct);
 Capture("clear", 3534);
 Capture("catch", 3606);
 Capture("grip", 3684);
-Capture("jump", 3712);
-Capture("normals", 3712, DebugView.Normals);
-Capture("infall", 3736);
-Capture("eclipse", 3786);
-Capture("pulse", 3828);
-Capture("empty", 3855);
+Capture("jump", 3726);
+Capture("normals", 3726, DebugView.Normals);
+Capture("infall", 3768);
+Capture("eclipse", 3834);
+Capture("pulse", 3876);
+Capture("empty", 3896);
 Capture("landing", 3932);
 
 static string Here([CallerFilePath] string path = "") => path;

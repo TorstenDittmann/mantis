@@ -56,6 +56,23 @@ internal static partial class Stunt
 internal sealed partial class Stage
 {
     private readonly Rig fascia, teeth, flinders, torn, carriage, bracing;
+    // Tear the near catwalk away in pairs so the diagonal braces travel
+    // with their panels. Previously broken caps stay where they fell.
+    private static Matrix4x4 PeelWalkway(int index,float t)
+    {
+        if(t<Engulf || index<Bays+4 || index>=Bays+10)return Identity;
+        int pair=(index-Bays)/2-2;
+        float start=Engulf+.32f+.19f*pair;
+        float u=S(start,start+.99f+.064f*pair,t);
+        if(u<=0)return Identity;
+        if(u>=1)return CreateScale(.0001f)*CreateTranslation(Centre(t));
+        var root=V(16+4*pair,2.32f,8.3f);
+        var target=Vector3.Lerp(root,Centre(t),u);
+        target+=V(2.1f+pair,6.67f+pair*1.76f,4.35f)*Sin(PI*u);
+        return CreateTranslation(-root)*CreateRotationX(-u*(1.71f+1.13f*pair))*CreateRotationZ(u*(4.24f-.68f*pair))
+            *CreateScale(1-.9f*S(.83f,1,u))*CreateTranslation(target);
+    }
+
     private static Model Fascia()
     {
         // The cap carries the outside catwalk, reflectors and rail uprights.
@@ -137,7 +154,7 @@ internal sealed partial class Stage
                     *CreateTranslation(move*4.2f*Cos(j),move*(2.8f*Sin(j*2)-4.905f*move),move*(5+2*a.Torque))
                 : CreateTranslation(0,.16f,-.79f)*CreateRotationX((1.13f*crush+.61f*Recoil(age,0,2))*a.Torque)
                     *CreateTranslation(0,-.16f,.79f);
-            var baseFrame=CreateScale(1,1,a.Side)*CreateTranslation(a.Centre);
+            var baseFrame=CreateScale(1,1,a.Side)*CreateTranslation(a.Centre)*PeelWalkway(j,t);
             if((j&1)==0)
             {
                 float elapsed=Math.Clamp(t-Min(a.Tear,Plates[j+1].Tear)/60f-.038f,0,3.9f);

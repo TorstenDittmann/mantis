@@ -58,24 +58,24 @@
     {
       topic: "Time & distortion",
       title: "Bait the claws.",
-      tick: 3712,
+      tick: 3726,
       shot: "jump",
       pass: "normals",
       label: "Surface normals",
       doc: "screen-shaders",
-      alt: "The mantis pitches headfirst into a blue ring above the bridge.",
-      copy: "The blades snap shut just behind the rider. We give the charge 0.8 seconds to wake up. As the camera swings 45 metres out over the city, we keep the ring small enough to see the mantis fighting the pull. The colours on the left show which way each surface faces.",
+      alt: "The mantis bends towards a blue ring as sparks fly from both edges of the road.",
+      copy: "The claws close on the charge. We hold for 0.8 seconds, then give the pull 2.1 seconds to travel from the blades to the tail. Each point on the metal turns faster as it draws closer to the ring. The colours on the left show the shifting angles of the armour.",
     },
     {
       topic: "Singularity",
       title: "Leave an empty span.",
-      tick: 3855,
+      tick: 3896,
       shot: "empty",
       pass: "grip",
       label: "Before the pull",
       doc: "replay",
-      alt: "The rider clears the gap. Only the bridge supports remain behind the bike.",
-      copy: "Watch the red eyes. The head goes in first. One by one, the feet lose their grip on the bridge. A bend travels through eight segments of the abdomen, pulling the tip in last. Drag across the frame to see what’s left on the span.",
+      alt: "The rider clears the gap and the four piers stand bare.",
+      copy: "Watch the orange lights below the mantis. Five slabs of concrete swing up on their last pins. The pins shear, two bearings break free and the cables whip back. Drag across the frame to see which parts of the bridge survived.",
     },
   ];
   let splits = $state([33, 35, 32, 19, 18, 47]);
@@ -285,10 +285,10 @@
             3606,
             "The claws meet behind the rear wheel.",
           )}
-          {@render still("infall", 3736, "The head goes in before the tail.")}
+          {@render still("infall", 3768, "The wings wind around the charge.")}
           {@render still(
             "eclipse",
-            3786,
+            3834,
             "The dark center grows beyond the frame.",
           )}
         </div>
@@ -296,7 +296,7 @@
         <div class="insert reverse">
           {@render still(
             "pulse",
-            3828,
+            3876,
             "A pressure wave crosses the empty span.",
           )}
           <div>
