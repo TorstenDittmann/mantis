@@ -175,7 +175,7 @@ public static unsafe partial class Api
             device.UniformAlignment = Math.Max(limits.MinUniformBufferOffsetAlignment, 16);
             device.MaxUniformBinding = limits.MaxUniformBufferBindingSize;
             device.MaxTextureSize = limits.MaxTextureDimension2D;
-            Span<N.FeatureName> features = stackalloc N.FeatureName[2];
+            Span<N.FeatureName> features = stackalloc N.FeatureName[3];
             int count = 0;
             if (W.AdapterHasFeature(device.Adapter, N.FeatureName.TextureCompressionBC) != 0)
             {
@@ -186,6 +186,11 @@ public static unsafe partial class Api
             {
                 features[count++] = N.FeatureName.TextureCompressionASTC;
                 device.Astc = true;
+            }
+            if (W.AdapterHasFeature(device.Adapter, N.FeatureName.TimestampQuery) != 0)
+            {
+                features[count++] = N.FeatureName.TimestampQuery;
+                device.Timestamps = true;
             }
 
             device.Self = GCHandle.Alloc(device, GCHandleType.Weak);
@@ -338,6 +343,7 @@ public static unsafe partial class Api
     {
         var owner = Get<Device>(device);
         WaitForGPUIdle(device);
+        ReleaseTiming(owner);
         FlushGPUPipelineCache(device);
         CloseCache(owner);
         foreach (var window in owner.Windows.ToArray()) ReleaseSurface(owner, window);

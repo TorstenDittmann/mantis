@@ -419,6 +419,9 @@ try
         double clusterMs = 0;
         int mostVisible = 0, mostAssignments = 0, longestList = 0, overflowFrames = 0;
         double lastSimulation = 0, lastScene = 0;
+        // GPU time per frame stage from timestamp queries. Results trail the frame by a few frames.
+        var gpuTotals = new double[(int)Enum.GetValues<FrameStage>().Max() + 1];
+        var gpuFrames = new int[gpuTotals.Length];
         System.Numerics.Matrix4x4 camera = default;
         start = Stopwatch.GetTimestamp();
         for (int i = 0; i < frames; i++)
@@ -451,6 +454,8 @@ try
             if (profile.DepthMs is double d) { depth += d; depthFrames++; }
             if (profile.AtmosphereMs is double f) { fog += f; fogFrames++; }
             if (profile.OverlayMs is double o) { overlay += o; overlays++; }
+            foreach (var stage in host.LastPlan.Stages)
+                if (host.GpuStageMs(stage) is double g) { gpuTotals[(int)stage] += g; gpuFrames[(int)stage]++; }
             totalUploadBytes += host.UploadedBytes;
             clusterMs += host.LocalLightBuildMs;
             mostVisible = Math.Max(mostVisible, host.VisibleLocalLights);
@@ -462,8 +467,25 @@ try
         using var process = Process.GetCurrentProcess();
         Array.Sort(ms);
         // Count only frames that submitted each pass. Keep absence distinct from zero cost.
-        static JsonObject? Pass(double total, int count) => count == 0 ? null :
-            new JsonObject { ["frames"] = count, ["cpuMs"] = total / count, ["gpuMs"] = (double?)null };
+        double? GpuAverage(params FrameStage[] stages)
+        {
+            if (stages.All(s => gpuFrames[(int)s] == 0)) return null;
+            return stages.Sum(s => gpuFrames[(int)s] == 0 ? 0 : gpuTotals[(int)s] / gpuFrames[(int)s]);
+        }
+        JsonObject? Pass(double total, int count, params FrameStage[] stages) => count == 0 ? null :
+            new JsonObject { ["frames"] = count, ["cpuMs"] = total / count, ["gpuMs"] = GpuAverage(stages) };
+        JsonObject GpuStages(Func<FrameStage, double?> ms)
+        {
+            var result = new JsonObject();
+            foreach (var stage in host.LastPlan.Stages) result[JsonNamingPolicy.CamelCase.ConvertName(stage.ToString())] = ms(stage);
+            return result;
+        }
+        string? gpuReason = host.GpuTimingStatus switch
+        {
+            "timestamps" => null,
+            "calibrating" => "Timestamps had not arrived and calibrated within the measured frames. Measure more frames.",
+            _ => "This device has no WebGPU timestamp queries."
+        };
         // Keep one exact frame for correlation with a capture. Serialize outside the timed loop.
         JsonObject? Stage(FrameStage stage, double? ms)
         {
@@ -479,7 +501,9 @@ try
                 })) : null;
             return new JsonObject
             {
-                ["cpuMs"] = ms, ["gpuMs"] = (double?)null, ["drawCalls"] = counts.DrawCalls, ["triangles"] = counts.Triangles,
+                ["cpuMs"] = ms, ["gpuMs"] = stage == FrameStage.Accumulate && host.GpuStageMs(FrameStage.Resolve) is double r
+                    ? (host.GpuStageMs(stage) ?? 0) + r : host.GpuStageMs(stage),
+                ["drawCalls"] = counts.DrawCalls, ["triangles"] = counts.Triangles,
                 ["cascades"] = cascades
             };
         }
@@ -516,7 +540,8 @@ try
                 ["peakPerCluster"] = host.PeakClusterLights, ["overflow"] = host.LocalLightOverflow,
                 ["bytes"] = host.LocalLightBytes, ["buildMs"] = host.LocalLightBuildMs
             },
-            ["stages"] = Stages(), ["gpuStatus"] = "unavailable",
+            ["stages"] = Stages(), ["gpuStatus"] = host.GpuTimingStatus, ["gpuTickNs"] = host.GpuTickNanoseconds,
+            ["gpuStages"] = GpuStages(host.GpuStageMs),
             ["passes"] = new JsonObject
             {
                 ["shadow"] = Stage(FrameStage.Shadow, last.ShadowMs),
@@ -539,7 +564,8 @@ try
             ["worstMs"] = ms[^1], ["drawCalls"] = host.DrawCalls, ["totalUploadBytes"] = totalUploadBytes,
             ["simulationMs"] = simulation / frames, ["sceneMs"] = sceneTime / frames,
             ["submissionMs"] = submission / frames, ["waitMs"] = wait / frames, ["uploadMs"] = upload / frames,
-            ["gpuStatus"] = "unavailable", ["gpuReason"] = "The desktop host does not read GPU pass timestamps.",
+            ["gpuStatus"] = host.GpuTimingStatus, ["gpuReason"] = gpuReason, ["gpuTickNs"] = host.GpuTickNanoseconds,
+            ["gpuStages"] = GpuStages(stage => GpuAverage(stage)),
             ["localLights"] = new JsonObject
             {
                 ["buildMs"] = clusterMs / frames, ["visible"] = mostVisible, ["assignments"] = mostAssignments,
@@ -547,10 +573,11 @@ try
             },
             ["passes"] = new JsonObject
             {
-                ["shadow"] = Pass(shadow, litFrames), ["color"] = Pass(color, frames),
-                ["transparent"] = Pass(transparent, alphaFrames), ["postProcess"] = Pass(post, postFrames),
-                ["overlay"] = Pass(overlay, overlays), ["depth"] = Pass(depth, depthFrames),
-                ["atmosphere"] = Pass(fog, fogFrames)
+                ["shadow"] = Pass(shadow, litFrames, FrameStage.Shadow), ["color"] = Pass(color, frames, FrameStage.Opaque),
+                ["transparent"] = Pass(transparent, alphaFrames, FrameStage.Transparent),
+                ["postProcess"] = Pass(post, postFrames, FrameStage.PostProcess),
+                ["overlay"] = Pass(overlay, overlays, FrameStage.Hud), ["depth"] = Pass(depth, depthFrames, FrameStage.Depth),
+                ["atmosphere"] = Pass(fog, fogFrames, FrameStage.Atmosphere)
             }
         };
     }
