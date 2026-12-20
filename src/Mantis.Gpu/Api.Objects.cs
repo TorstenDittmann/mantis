@@ -118,14 +118,15 @@ public static unsafe partial class Api
         public N.TextureFormat Format;
         public uint Width, Height;
         public bool Vsync = true;
+        /// <summary>The surface's present modes, or empty when unknown, as for a canvas.</summary>
+        public N.PresentMode[] PresentModes = [];
     }
 
     private sealed class CommandBuffer
     {
         public Device Device = null!;
         public nint Encoder;
-        public readonly List<(nint Buffer, nint Memory, uint Size)> Staging = [];
-        public uint StagingUsed;
+        public readonly List<(nint Buffer, nint Memory, uint Capacity, uint Used)> Staging = [];
         public readonly byte[][] VertexUniforms = new byte[4][], FragmentUniforms = new byte[4][];
         public readonly int[] VertexLengths = new int[4], FragmentLengths = new int[4];
         public int UniformVersion;

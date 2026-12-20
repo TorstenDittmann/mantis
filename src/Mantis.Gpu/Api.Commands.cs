@@ -47,7 +47,8 @@ public static unsafe partial class Api
     private static bool Finish(CommandBuffer commands, bool submit)
     {
         var device = commands.Device;
-        foreach (var (buffer, _, _) in commands.Staging) W.BufferUnmap(buffer);
+        foreach (var chunk in commands.Staging)
+            W.UnmapUpload(chunk.Buffer, chunk.Memory, submit ? chunk.Used : 0);
         bool ok = true;
         if (submit)
         {
@@ -64,7 +65,7 @@ public static unsafe partial class Api
             else ok = Fail("wgpuCommandEncoderFinish failed.");
         }
         W.CommandEncoderRelease(commands.Encoder);
-        foreach (var (buffer, _, _) in commands.Staging) W.BufferRelease(buffer);
+        foreach (var chunk in commands.Staging) W.BufferRelease(chunk.Buffer);
         foreach (var group in commands.Groups) W.BindGroupRelease(group);
         if (commands.UniformBuffer != 0) W.BufferRelease(commands.UniformBuffer);
         foreach (var buffer in commands.Released) W.BufferRelease(buffer);
@@ -79,25 +80,25 @@ public static unsafe partial class Api
     {
         if (commands.Staging.Count > 0)
         {
-            var (buffer, memory, capacity) = commands.Staging[^1];
-            uint offset = (commands.StagingUsed + alignment - 1) / alignment * alignment;
-            if (offset + size <= capacity)
+            // Keep the end of every chunk, including row padding and gaps before aligned copies.
+            ref var last = ref CollectionsMarshal.AsSpan(commands.Staging)[^1];
+            uint offset = checked(last.Used + (alignment - 1)) / alignment * alignment;
+            if (offset <= last.Capacity && size <= last.Capacity - offset)
             {
-                commands.StagingUsed = offset + size;
-                return (buffer, memory, offset);
+                last.Used = offset + size;
+                return (last.Buffer, last.Memory, offset);
             }
         }
-        uint chunk = Math.Max(StagingChunk, (size + 255) & ~255u);
+        uint chunk = Math.Max(StagingChunk, checked(size + 255) & ~255u);
         var descriptor = N.BufferDescriptor.Init;
         descriptor.Size = chunk;
         descriptor.Usage = N.BufferUsage.CopySrc | N.BufferUsage.MapWrite;
         descriptor.MappedAtCreation = 1;
         nint created = W.DeviceCreateBuffer(commands.Device.Handle, &descriptor);
         if (created == 0) throw new InvalidOperationException("Could not allocate upload memory.");
-        var mapped = (byte*)W.BufferGetMappedRange(created, 0, chunk);
-        commands.Staging.Add((created, (nint)mapped, chunk));
-        commands.StagingUsed = size;
-        return (created, (nint)mapped, 0);
+        nint mapped = W.MapUpload(created, chunk);
+        commands.Staging.Add((created, mapped, chunk, size));
+        return (created, mapped, 0);
     }
 
     public static nint BeginGPUCopyPass(nint commandBuffer) => Handle(new CopyPass { Commands = Get<CommandBuffer>(commandBuffer) });

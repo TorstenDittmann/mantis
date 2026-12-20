@@ -193,7 +193,17 @@ internal static partial class Program
     private static TracingHost? _trace;
     private static float _peak;
 
-    private static void PlayEvents() => _player?.Advance(_session.Game);
+    [JSImport("rumble", "gamepad")]
+    private static partial void Rumble(float strong, float weak, int milliseconds);
+
+    private static void PlayEvents()
+    {
+        var game = _session.Game;
+        _player?.Advance(game);
+        foreach (var item in game.Events)
+            if (game.RumbleFor(item) is { } rumble)
+                Rumble(rumble.Strong, rumble.Weak, rumble.Milliseconds);
+    }
 
     [JSExport]
     public static void AudioOpen(int sampleRate, bool trace)

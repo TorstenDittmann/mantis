@@ -38,6 +38,14 @@ internal unsafe struct WndClassEx
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct IconInfo
+{
+    public int Icon;
+    public uint HotspotX, HotspotY;
+    public nint Mask, Color;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct RawInputDevice
 {
     public ushort UsagePage, Usage;
@@ -55,7 +63,13 @@ internal static unsafe partial class User32
         WM_MBUTTONDOWN = 0x0207, WM_MBUTTONUP = 0x0208, WM_MOUSEWHEEL = 0x020A, WM_XBUTTONDOWN = 0x020B,
         WM_XBUTTONUP = 0x020C, WM_MOUSEHWHEEL = 0x020E, WM_DPICHANGED = 0x02E0;
 
-    public const uint WS_OVERLAPPEDWINDOW = 0x00CF0000, WS_THICKFRAME = 0x00040000, WS_MAXIMIZEBOX = 0x00010000;
+    public const uint WS_OVERLAPPEDWINDOW = 0x00CF0000, WS_THICKFRAME = 0x00040000, WS_MAXIMIZEBOX = 0x00010000,
+        WS_POPUP = 0x80000000, WS_VISIBLE = 0x10000000;
+    public const uint WM_SETICON = 0x0080, WM_ACTIVATEAPP = 0x001C, WM_IME_STARTCOMPOSITION = 0x010D;
+    public const int GWL_STYLE = -16, SW_MINIMIZE = 6, SW_RESTORE = 9;
+    public const uint SWP_FRAMECHANGED = 0x20, SWP_NOOWNERZORDER = 0x200, SWP_NOSIZE = 0x1;
+    public const uint MONITOR_DEFAULTTONEAREST = 2, MONITOR_DEFAULTTOPRIMARY = 1, CDS_FULLSCREEN = 4;
+    public const uint DM_PELSWIDTH = 0x80000, DM_PELSHEIGHT = 0x100000, DM_DISPLAYFREQUENCY = 0x400000;
     public const int CW_USEDEFAULT = unchecked((int)0x80000000), SW_SHOW = 5;
     public const uint SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
     public const uint PM_REMOVE = 1, RID_INPUT = 0x10000003, RIDEV_REMOVE = 1;
@@ -94,5 +108,25 @@ internal static unsafe partial class User32
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool ReleaseCapture();
     [LibraryImport("user32.dll")] public static partial nint GetFocus();
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool RegisterRawInputDevices(RawInputDevice* devices, uint count, uint size);
+    [LibraryImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] public static partial nint SetWindowLongPtr(nint hwnd, int index, nint value);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetWindowRect(nint hwnd, out Rect rect);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool ScreenToClient(nint hwnd, ref Point point);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetCursorPos(out Point point);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool SetCursorPos(int x, int y);
+    [LibraryImport("user32.dll")] public static partial nint SendMessageW(nint hwnd, uint message, nuint wParam, nint lParam);
+    [LibraryImport("user32.dll")] public static partial nint MonitorFromWindow(nint hwnd, uint flags);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetMonitorInfoW(nint monitor, void* info);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool EnumDisplayMonitors(nint hdc, Rect* clip, delegate* unmanaged[Stdcall]<nint, nint, Rect*, nint, int> callback, nint data);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool EnumDisplaySettingsW(char* device, int mode, void* devMode);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool EnumDisplayDevicesW(char* device, uint index, void* displayDevice, uint flags);
+    [LibraryImport("user32.dll")] public static partial int ChangeDisplaySettingsExW(char* device, void* devMode, nint hwnd, uint flags, nint param);
+    [LibraryImport("user32.dll")] public static partial nint CreateIconIndirect(IconInfo* info);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool DestroyIcon(nint icon);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool IsIconic(nint hwnd);
+    [LibraryImport("gdi32.dll")] public static partial nint CreateDIBSection(nint hdc, void* info, uint usage, out nint bits, nint section, uint offset);
+    [LibraryImport("gdi32.dll")] public static partial nint CreateBitmap(int width, int height, uint planes, uint bitsPerPixel, void* bits);
+    [LibraryImport("gdi32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool DeleteObject(nint handle);
+    [LibraryImport("shcore.dll")] public static partial int GetDpiForMonitor(nint monitor, int type, out uint dpiX, out uint dpiY);
     [LibraryImport("user32.dll")] public static partial uint GetRawInputData(nint input, uint command, void* data, uint* size, uint headerSize);
 }

@@ -188,3 +188,17 @@ The mixer interpolates with a cubic Hermite curve and ramps gain, pitch, filter 
 The [browser host](../src/Mantis.Web/wwwroot/main.js) creates the same mixer at the AudioContext's rate. Every 20 ms it mixes enough frames to stay about 80 ms ahead of the audio clock and posts them to an AudioWorklet, which plays them in order. After a stall it starts again from the clock instead of falling behind. The mixer refuses new voices while the page is muted, hidden or waiting for permission. Add `audiotrace=1` to the page address to record every command for tests. The [browser regression](../tests/loops-web-smoke.cs) plays the Outpost replay twice and checks the cross-fade, the fan's rise, the release when the replay ends, identical commands across runs and mixed samples reaching the worklet.
 
 Hosts that pass callbacks instead of a mixer keep working. They receive mono 24 kHz sample arrays, skip recordings at other rates, stereo and streamed clips, and ignore buses. A callback without the offset parameter starts every voice at the top. The [unit tests](../tests/Mantis.Tests/SoundMixerTests.cs) cover bus routing, every effect, voice stealing by priority, streaming against a full decode and identical mixes across replays.
+
+## Rumble the controller
+
+Return a `Rumble` from `RumbleFor` to shake the player's controller for an event. Like sound, rumble is host-only feedback and never reaches a replay. `Strong` drives the low-frequency motor and `Weak` the high-frequency one, from 0 to 1. A later rumble replaces an earlier one.
+
+```csharp
+public override Rumble? RumbleFor(GameEvent item) => item.Kind switch
+{
+    "hit" => new Rumble(Strong: .8f, Weak: .3f, Milliseconds: 180),
+    _ => null
+};
+```
+
+The desktop host drives XInput, HID, evdev and GameController motors, and the browser uses the Gamepad API's `dual-rumble` effect where the browser offers it. See [Mantis.Platform](../src/Mantis.Platform/README.md#known-limits) for the pads that cannot rumble.
