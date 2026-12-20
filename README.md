@@ -1,68 +1,86 @@
 # Mantis
 
-**An open-source C# game engine for 2D and 3D games.** Build in your own editor and ship to Windows, macOS, Linux and the web. Run headless tests in CI, compare deterministic replays and take control at any tick in a browser.
+Mantis is an open-source **C# game engine for 2D and 3D games**. The same game runs on Windows, macOS, Linux and the web. You can run the simulation without a GPU and inspect any tick through the CLI or an MCP client.
 
-[**Build your first game**](#build-your-first-game) · [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.5) · [C# API](docs/projects.md#api) · [Connect a coding agent](#build-with-an-agent) · [Roadmap](docs/roadmap.md)
+[Quickstart](#quickstart) · [Download the beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.5) · [C# API](docs/projects.md#api) · [MCP setup](docs/beta-start.md#connect-an-agent) · [Roadmap](docs/roadmap.md)
 
-![Sunlight filters through fog and casts long shadows across a forest floor in Mantis](docs/first-light.jpg)
+![An armored character in a red cape against a foggy, forested ridge](docs/readme/lighting.webp)
 
-*Real-time WebGPU rendering with [cascaded sun shadows](docs/sun-shadows.md), [volumetric fog and light shafts](docs/atmosphere.md) and [HDR bloom](docs/hdr.md).*
+*WebGPU on Metal at 1680 × 720, with HDR, three shadow cascades and 4× MSAA.*
 
-## Write gameplay in C#
+## Features
 
-Put the rules in `OnTick` and the visuals in `Draw`. Mantis advances the simulation **60 times per second**. The renderer can [interpolate between ticks](docs/projects.md#smooth-motion-on-fast-displays) at the display’s refresh rate. Switch between a top-down map and a 3D camera without resetting the world.
+### Gameplay and simulation
 
-- **Movement and physics.** [Character controllers](docs/physics.md) climb steps, follow ramps and carry momentum when jumping from moving platforms. [Editable voxel terrain](docs/voxels.md) shares one grid for rendering, collisions and raycasts.
-- **Characters and sound.** Import [glTF models](docs/gltf.md), blend [skeletal animations](docs/animation.md) and position [sounds](docs/audio.md) relative to the listener.
-- **Controls and UI.** [Remap controls](docs/bindings.md), build [menus and HUDs](docs/ui.md) and navigate them with a keyboard, mouse or gamepad.
-- **Multiplayer.** Run the same rules on an [authoritative server and a predicting client](docs/network.md). Reconcile local movement when server updates arrive.
+- [Game loop](docs/projects.md#api) with fixed 60 Hz updates and optional interpolation at the display’s refresh rate
+- [Custom desktop loop](docs/game-loop.md) with raw platform events and a configurable tick rate
+- [Physics](docs/physics.md) with swept box collisions, sliding, impacts and moving platforms
+- Character movement over steps and ramps, including momentum when jumping off a platform
+- [Editable voxel worlds](docs/voxels.md) with raycasts, collision queries, chunk streaming and persistent edits
+- [Multiplayer](docs/network.md) with server authority, input validation, client prediction and reconciliation
+- Optional [TCP transport](docs/transport.md) with mutual TLS for native clients and headless servers
+- [Player profiles](docs/saves.md) with save migration and recovery from a backup
 
-Already have a simulation? On desktop you can [keep your own main loop](docs/game-loop.md) and use Mantis for windowing, input and rendering.
+### Rendering
 
-## Inspect a frame down to the pixel
+- Shared [WebGPU renderer](docs/render-graph.md) for desktop and browser, with 2D sprites, 3D meshes and instancing
+- [Multiple cameras](docs/camera-views.md), render textures, picture-in-picture views and lens effects
+- [Cascaded sun shadows](docs/sun-shadows.md), contact shadows and shadow maps for [point lights and spotlights](docs/local-lights.md)
+- [Image-based lighting](docs/environment-lighting.md), [reflection probes](docs/reflections.md), screen-space reflections and ambient occlusion
+- [Fog](docs/atmosphere.md), clouds, light shafts and [weather](docs/weather.md) including rain, puddles, snow and lightning
+- [GPU particles](docs/particles.md), [projected decals](docs/decals.md) and [accumulation layers](docs/accumulation.md) for water and smoke
+- [HDR](docs/hdr.md), tone mapping, bloom, auto exposure, [color grading](docs/post-effects.md), depth of field and motion blur
+- MSAA, [temporal anti-aliasing](docs/temporal-antialiasing.md) and [dynamic resolution](docs/dynamic-resolution.md)
+- [Level of detail and occlusion culling](docs/visibility.md), static shadow caching and [pipeline caching](docs/pipeline-cache.md)
 
-The desktop and browser players share a WebGPU renderer. Light [physically based materials](docs/materials.md) with an [HDR environment](docs/environment-lighting.md), add [point lights and spotlights](docs/local-lights.md), then isolate individual passes to see why a surface looks wrong.
-
-| World-space normals | Roughness | Final lighting |
+| World-space normals | Roughness | Final frame |
 | :---: | :---: | :---: |
-| ![Surface directions across the body and wings](docs/readme/normals.png) | ![Dark polished metal against rougher surfaces](docs/readme/roughness.png) | ![Reflections on the metal and enamel wings](docs/readme/final.png) |
+| ![Surface normals on the wings and body](docs/readme/normals.png) | ![Dark areas mark the smoothest surfaces](docs/readme/roughness.png) | ![Light reflects off brass and enamel wings](docs/readme/final.png) |
 
-Look at the dark wings in the roughness pass. The lower the roughness, the sharper the reflections in the final frame. You can [trace a pixel to its draw call](docs/render-debug.md#trace-a-pixel-to-its-file) or [reproduce this capture](#use-the-cli) at tick 30. Use the [frame profiler](docs/render-profiling.md) to measure how much time each pass takes.
+*The same frame at tick 30. The dark areas in the roughness pass produce the sharpest reflections.*
 
-## Change a material while the game runs
+### Assets, materials and animation
 
-<p align="center">
-  <img src="website/static/images/Reload.jpg" width="39%" alt="Polished copper before the material reload">
-  <img src="website/static/images/Patina.jpg" width="39%" alt="The same mesh with a green patina after the reload">
-</p>
+- [Asset import](docs/assets.md#format-limits) for glTF 2.0 (GLB), OBJ, MagicaVoxel (VOX) and PNG sprite atlases
+- [Nested prefabs](docs/prefabs.md), named model parts, [Blender reimport](docs/reimport.md) and [procedural modeling with Sculta](docs/sculta.md)
+- [Skeletal animation](docs/animation.md) with clip blending, CPU or GPU skinning and [two-bone inverse kinematics](src/Mantis.Rendering/Animation.cs)
+- [Physically based materials](docs/materials.md) with metallic, roughness, normal and emissive maps, [transparency and refraction](docs/surface-maps.md)
+- Custom GLSL [vertex and surface shaders](docs/surface-shaders.md), [screen effects](docs/screen-shaders.md) and per-instance material parameters
+- [Texture compression](docs/preparation.md), [procedural texture baking](docs/finishes.md), [mesh simplification and ray colliders](docs/mesh-details.md)
+- Desktop [hot reload](docs/hot-reload.md) for meshes, textures, materials and shaders without losing the current tick or camera
 
-One mesh, two finishes. Change the patina in a [surface shader](docs/surface-shaders.md) and save. The desktop player [reloads the asset](docs/hot-reload.md) at the current tick, keeping your camera and selection. If the shader fails to compile, the last good version stays on screen.
+![Copper vessels with progressively more green patina along the front row](docs/readme/materials.png)
 
-## Find the first change in a replay
+*The five vessels in the front row share one mesh and one draw call. Their patina settings range from 0 to 1.*
 
-A player hits a closed gate at tick 165. When did the bug start? Replay the same inputs before and after a code change and compare their recordings with `mantis compare before.json after.json`.
+### Input, UI and audio
 
-```json
-{
-  "equal": false,
-  "difference": {
-    "tick": 150, "objectId": "gate", "field": "opensAt",
-    "expected": 165, "actual": 180
-  }
-}
-```
+- [Remappable controls](docs/bindings.md) for keyboard, mouse and gamepad, plus controller rumble and browser touch controls
+- [Desktop windows](src/Mantis.Platform/README.md) with monitor selection, fullscreen modes, mouse capture, clipboard and text input
+- [HUDs and menus](docs/ui.md) with layouts, themes, form controls, dialogs and keyboard or gamepad navigation
+- [TTF, OTF, WOFF and WOFF2 fonts](docs/fonts.md) with fallback faces, text wrapping and CJK line breaking
+- [Spatial audio](docs/audio.md) with WAV and Ogg Vorbis streaming, distance attenuation, occlusion and Doppler shift
+- [Mixer buses](docs/audio.md#buses-and-effects) with reverb, delay, filters, compression and limiting
 
-**The first difference was 15 ticks earlier.** At tick 150, the game scheduled the gate to open at tick 180 instead of 165. [Reproduce the bug](docs/replay.md#find-the-first-difference) on a CPU in CI, or [open a side-by-side review](docs/replay.md#review-a-change) and take control at the blocked move.
+### Replay, testing and debugging
 
-### Build with an agent
+- [Deterministic replay](docs/replay.md) with seeded runs, [recorded inputs](docs/commands.md), [checkpoints](docs/checkpoints.md) and live takeover
+- [Headless tests](docs/testing.md) with state assertions, replay verification and an option to stop on a named event
+- [Recording comparisons](docs/replay.md#find-the-first-difference) that report the first changed tick, object, field and values
+- [Side-by-side reviews](docs/replay.md#review-a-change) with a shared timeline, event history and playable browser builds
+- [Object picking and camera bookmarks](docs/picking.md), [render pass captures and pixel inspection](docs/render-debug.md)
+- [CPU geometry audits](docs/geometry-audit.md) and [frame profiling](docs/render-profiling.md) with per-pass GPU timings on supported hardware
+- [MCP server](docs/agents.md) for coding agents to build, run, inspect, compare and export projects
 
-The [MCP server](docs/agents.md) lets a coding agent build your project, run seeded replays, inspect objects and export a playable review. The agent edits the same C# files you do. Try asking it to investigate a regression.
+### Distribution
 
-> Compare the last two runs. Find the first change to the gate’s opening time, fix it and rerun the same inputs. Show me whether the player gets through at tick 165.
+- [Self-contained desktop builds](docs/shipping.md) for Windows, macOS and Linux, with cross-platform packaging
+- [Static web exports](docs/projects.md#ship-a-build) with WebAssembly, WebGPU and optional ahead-of-time compilation
+- [Embedded assets or external packs](docs/assets.md#ship-assets-in-packs) with background loading
 
-## Build your first game
+## Quickstart
 
-Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) and [verify and extract the developer beta](docs/beta-start.md#install-the-local-tool). Run these commands in the extracted folder.
+Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.5), [verify the ZIP](docs/beta-start.md#install-the-local-tool) and run these commands in the extracted folder.
 
 ```sh
 dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.5
@@ -70,13 +88,7 @@ dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --v
 ./tools/mantis run --project MyGame --verify --expect-complete --save run.json
 ```
 
-The starter replay finishes at tick 210. Edit `MyGame/Game.cs`, then [connect your agent](docs/beta-start.md#connect-an-agent) or launch the desktop player with asset hot reload.
-
-```sh
-./tools/mantis play --project MyGame --watch
-```
-
-[Package a desktop build](docs/shipping.md) or [export a static WebAssembly site](docs/projects.md#ship-a-build) for WebGPU browsers. Players need no SDK.
+The starter replay finishes at tick 210. Edit `MyGame/Game.cs` to change the rules. Run `./tools/mantis play --project MyGame --watch` to open the desktop player with asset hot reload.
 
 ```sh
 ./tools/mantis export desktop --project MyGame --out desktop
@@ -85,17 +97,42 @@ The starter replay finishes at tick 210. Edit `MyGame/Game.cs`, then [connect yo
 
 ## Use the CLI
 
-From a source checkout with .NET 11, reproduce the normals capture above in a POSIX shell. The replay and inspection run headlessly. The capture needs a graphics device and traces pixel `(390, 180)` to draw call `66`.
+From the repository root in a POSIX shell, build the CLI and compare two runs with different gate timings.
 
 ```sh
 dotnet build -c Release
 mantis() { dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll "$@"; }
-mantis run --project samples/Ornithopter --verify --expect-complete --save run.json
-mantis inspect run.json crank --tick 30
-mantis capture --project samples/Ornithopter --tick 30 --width 780 --height 440 \
-  --quality cinematic --pass normals --x 390 --y 180 --out normals.png
+mantis run --save before.json --verify --expect-complete
+mantis run --save after.json --delay 30
+mantis compare before.json after.json
 ```
 
-[Documentation](docs) · [Source examples](samples) · [Beta compatibility](docs/beta-compatibility.md) · [Report a problem](docs/beta-feedback.md) · [Contributing](AGENTS.md) · [Maintainer guide](docs/maintainers.md)
+```json
+{"equal":false,"difference":{"tick":150,"objectId":"gate","field":"opensAt","expected":165,"actual":180}}
+```
+
+The player gets blocked at tick 165. The recording shows the cause at tick 150, when the game scheduled the gate to open 15 ticks late. `compare` returns exit code 1 when it finds a difference.
+
+<details>
+<summary>Reproduce the README captures</summary>
+
+Run these commands with the shell function above and a supported graphics device. The images here were captured on Metal. The header was encoded as WebP for the README.
+
+```sh
+mantis capture --project samples/FirstLight --quality cinematic --tick 1010 \
+  --width 1680 --height 720 --out lighting.png
+mantis capture --project samples/Verdigris --quality cinematic --tick 80 \
+  --width 1120 --height 540 --out materials.png
+for pass in normals roughness; do
+  mantis capture --project samples/Ornithopter --quality cinematic --tick 30 \
+    --width 780 --height 440 --pass "$pass" --out "$pass.png"
+done
+mantis capture --project samples/Ornithopter --quality cinematic --tick 30 \
+  --width 780 --height 440 --out final.png
+```
+
+</details>
+
+[Documentation](docs) · [Beta compatibility](docs/beta-compatibility.md) · [Report a problem](docs/beta-feedback.md) · [Contributing](AGENTS.md) · [Maintainer guide](docs/maintainers.md)
 
 Mantis and its original sample art use the [MIT license](LICENSE). The Crossing also uses [CC0 models](samples/Crossing/ASSETS.md). Preserve the [third-party notices](src/Mantis.Native/README.md#third-party-licenses) and [.NET runtime notices](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT) when redistributing builds.
