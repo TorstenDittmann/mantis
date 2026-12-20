@@ -23,7 +23,15 @@ internal static partial class Program
     // Exports with asset packs serve core.mpak from assets/. Fetch it before the game loads its assets.
     // Group packs download when the game calls LoadGroup. Embedded exports have no pack and keep their resources.
     [JSExport]
-    public static async Task<bool> MountAssetPacks(string folder) => await AssetPacks.MountAsync(new Uri(folder));
+    public static async Task<bool> MountAssetPacks(string folder)
+    {
+#if MANTIS_ASSET_PACKS
+        return await AssetPacks.MountAsync(new Uri(folder));
+#else
+        // Embedded exports never request a pack, so their sites have no missing files.
+        return await Task.FromResult(false);
+#endif
+    }
 
     [JSExport]
     public static int ConfigureLive(int seed)

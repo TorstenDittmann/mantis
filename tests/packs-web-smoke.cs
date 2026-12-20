@@ -82,7 +82,7 @@ return await Check.Run(async () =>
         Check.That(unexpected.Length == 0, site + ": " + string.Join(" | ", unexpected));
         string[] fetched;
         lock (requests) fetched = requests.Where(r => r.EndsWith(".mpak", StringComparison.Ordinal)).ToArray();
-        Check.Equal(site == "packed" ? $"/{site}/assets/core.mpak,/{site}/assets/town.mpak" : $"/{site}/assets/core.mpak",
+        Check.Equal(site == "packed" ? $"/{site}/assets/core.mpak,/{site}/assets/town.mpak" : "",
             string.Join(',', fetched));
         await page.CloseAsync();
     }
