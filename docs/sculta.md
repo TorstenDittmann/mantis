@@ -37,7 +37,7 @@ The [sample tool](../tools/sample_models.cs) runs the locked compiler in strict 
 
 [Astrolabe](../samples/Astrolabe) uses the separate `Art/prepare.json` recipe above. Mantis validates the generated scene and its named pivots. Keep that sample's generated artifacts out of Git. Use the original workflows for the [Pelagic skeleton](../samples/Pelagic) and [Threshold doorway](../samples/Threshold), which exercise skinning and textured scene import alongside Sculta meshes.
 
-For visual review, use the [gallery](../README.md#showcase) and the commands in each sample. Check a nearby frame as well as the hero pose. Run a headless replay before comparing frame profiles on the same host and quality setting.
+For visual review, use the [sample projects](../samples) and the commands in each sample. Check a nearby frame as well as the hero pose. Run a headless replay before comparing frame profiles on the same host and quality setting.
 
 ## Author a prop
 

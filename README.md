@@ -1,110 +1,101 @@
 # Mantis
 
-**An open-source game engine for the agentic era.** Build 2D and 3D games in C#, simulate them headlessly and share them in a browser. Your coding agent writes ordinary C# files, runs the game without a screen and checks what happened at any tick. The same game code runs on a CPU, in a native desktop window and in browsers with WebGPU. No editor required.
+**An open-source C# game engine for 2D and 3D games.** Build in your own editor and ship to Windows, macOS, Linux and the web. Run headless tests in CI, compare deterministic replays and take control at any tick in a browser.
 
-[Get started](docs/beta-start.md) · [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.5) · [Connect an agent](docs/agents.md) · [Docs](docs) · [Play the arcade](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/index.html) · [Scene showcase](https://brilliant-bird-ec32.yeet.page) · [Roadmap](docs/roadmap.md)
+[**Build your first game**](#build-your-first-game) · [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.5) · [C# API](docs/projects.md#api) · [Connect a coding agent](#build-with-an-agent) · [Roadmap](docs/roadmap.md)
 
-## From code to playable worlds
+![Sunlight filters through fog and casts long shadows across a forest floor in Mantis](docs/first-light.jpg)
 
-| Engine feature | What it does | Learn more |
-| --- | --- | --- |
-| HDR lighting | Tone mapping, exposure control and real-time shadows. | [Color pipeline](docs/hdr.md) · [Clerestory](samples/Clerestory) |
-| PBR materials | Metallic and roughness maps with image-based lighting. | [Materials](docs/materials.md) · [Ornithopter](samples/Ornithopter) |
-| Skeletal animation | Blend animation clips on skinned meshes. | [Animation](docs/animation.md) · [Pelagic](samples/Pelagic) |
-| Procedural modeling | Generate GLB meshes from Sculta source. | [Sculta](docs/sculta.md) · [Astrolabe](samples/Astrolabe) |
-| Local light shadows | Cast dynamic shadows from point lights and spotlights. | [Local lights](docs/local-lights.md) · [Lamplighter](samples/Lamplighter) |
-| 2D and 3D cameras | One simulation, two projections. | [Camera views](docs/camera-views.md) · [Projects](docs/projects.md) |
-| Cloth simulation | Resolve cape collisions against moving armor. | [First Light](samples/FirstLight) |
-| Color grading | Shift the scene from warm to cool in post-processing. | [Post effects](docs/post-effects.md) · [Glasshouse](samples/Glasshouse) |
-| Asset hot reload | Swap materials without restarting the scene. | [Hot reload](docs/hot-reload.md) |
-| Spatial audio | Equal-power stereo panning and distance attenuation. | [Audio](docs/audio.md) |
-| Deployment targets | Web, Windows, macOS and Linux. | [Projects](docs/projects.md) |
+*Real-time WebGPU rendering with [cascaded sun shadows](docs/sun-shadows.md), [volumetric fog and light shafts](docs/atmosphere.md) and [HDR bloom](docs/hdr.md).*
 
-| Built for agents | What it does | Learn more |
-| --- | --- | --- |
-| C# development | Build and run C# games with the .NET 11 CLI. | [Build your first game](#build-your-first-game) |
-| Deterministic replay | Compare seeded runs at the first divergent tick. | [Replay](docs/replay.md) |
-| Headless simulation | Run fixed-step simulations on the CPU in CI. | [Use the CLI](#use-the-cli) |
-| MCP integration | Build, replay and inspect game state from a coding agent. | [Agents](docs/agents.md) |
+## Write gameplay in C#
+
+Put the rules in `OnTick` and the visuals in `Draw`. Mantis advances the simulation **60 times per second**. The renderer can [interpolate between ticks](docs/projects.md#smooth-motion-on-fast-displays) at the display’s refresh rate. Switch between a top-down map and a 3D camera without resetting the world.
+
+- **Movement and physics.** [Character controllers](docs/physics.md) climb steps, follow ramps and carry momentum when jumping from moving platforms. [Editable voxel terrain](docs/voxels.md) shares one grid for rendering, collisions and raycasts.
+- **Characters and sound.** Import [glTF models](docs/gltf.md), blend [skeletal animations](docs/animation.md) and position [sounds](docs/audio.md) relative to the listener.
+- **Controls and UI.** [Remap controls](docs/bindings.md), build [menus and HUDs](docs/ui.md) and navigate them with a keyboard, mouse or gamepad.
+- **Multiplayer.** Run the same rules on an [authoritative server and a predicting client](docs/network.md). Reconcile local movement when server updates arrive.
+
+Already have a simulation? On desktop you can [keep your own main loop](docs/game-loop.md) and use Mantis for windowing, input and rendering.
+
+## Inspect a frame down to the pixel
+
+The desktop and browser players share a WebGPU renderer. Light [physically based materials](docs/materials.md) with an [HDR environment](docs/environment-lighting.md), add [point lights and spotlights](docs/local-lights.md), then isolate individual passes to see why a surface looks wrong.
+
+| World-space normals | Roughness | Final lighting |
+| :---: | :---: | :---: |
+| ![Surface directions across the body and wings](docs/readme/normals.png) | ![Dark polished metal against rougher surfaces](docs/readme/roughness.png) | ![Reflections on the metal and enamel wings](docs/readme/final.png) |
+
+Look at the dark wings in the roughness pass. The lower the roughness, the sharper the reflections in the final frame. You can [trace a pixel to its draw call](docs/render-debug.md#trace-a-pixel-to-its-file) or [reproduce this capture](#use-the-cli) at tick 30. Use the [frame profiler](docs/render-profiling.md) to measure how much time each pass takes.
+
+## Change a material while the game runs
+
+<p align="center">
+  <img src="website/static/images/Reload.jpg" width="39%" alt="Polished copper before the material reload">
+  <img src="website/static/images/Patina.jpg" width="39%" alt="The same mesh with a green patina after the reload">
+</p>
+
+One mesh, two finishes. Change the patina in a [surface shader](docs/surface-shaders.md) and save. The desktop player [reloads the asset](docs/hot-reload.md) at the current tick, keeping your camera and selection. If the shader fails to compile, the last good version stays on screen.
+
+## Find the first change in a replay
+
+A player hits a closed gate at tick 165. When did the bug start? Replay the same inputs before and after a code change and compare their recordings with `mantis compare before.json after.json`.
+
+```json
+{
+  "equal": false,
+  "difference": {
+    "tick": 150, "objectId": "gate", "field": "opensAt",
+    "expected": 165, "actual": 180
+  }
+}
+```
+
+**The first difference was 15 ticks earlier.** At tick 150, the game scheduled the gate to open at tick 180 instead of 165. [Reproduce the bug](docs/replay.md#find-the-first-difference) on a CPU in CI, or [open a side-by-side review](docs/replay.md#review-a-change) and take control at the blocked move.
+
+### Build with an agent
+
+The [MCP server](docs/agents.md) lets a coding agent build your project, run seeded replays, inspect objects and export a playable review. The agent edits the same C# files you do. Try asking it to investigate a regression.
+
+> Compare the last two runs. Find the first change to the gate’s opening time, fix it and rerun the same inputs. Show me whether the player gets through at tick 165.
 
 ## Build your first game
 
-Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), download the [0.4.0-beta.5 ZIP and checksum](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.5), then [verify and extract the kit](docs/beta-start.md#install-the-local-tool). Run these commands in the extracted directory.
+Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) and [verify and extract the developer beta](docs/beta-start.md#install-the-local-tool). Run these commands in the extracted folder.
 
 ```sh
 dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.5
-./tools/mantis new Tidepool
-./tools/mantis doctor --project Tidepool --json
-./tools/mantis run --project Tidepool --seed 17 --verify --expect-complete --save before.json
-./tools/mantis inspect before.json duck-1 --tick 15
+./tools/mantis new MyGame
+./tools/mantis run --project MyGame --verify --expect-complete --save run.json
 ```
 
-The starter game finishes at tick 210. Open `Tidepool/Game.cs` and change `RescueRange` from 1 to 2. Run again with the same seed.
+The starter replay finishes at tick 210. Edit `MyGame/Game.cs`, then [connect your agent](docs/beta-start.md#connect-an-agent) or launch the desktop player with asset hot reload.
 
 ```sh
-./tools/mantis run --project Tidepool --seed 17 --verify --expect-complete --save after.json
-./tools/mantis compare before.json after.json
+./tools/mantis play --project MyGame --watch
 ```
 
-The first difference is `goal.rescued` at tick 15. The wider reach lets you rescue a duck earlier in the run. A difference returns exit code 1, so you can use the same check in CI.
-
-## Build with an agent
-
-[Connect your MCP client](docs/beta-start.md#connect-an-agent) to `./tools/mantis mcp --project Tidepool` over stdio. The generated project includes its own `AGENTS.md`. Give the agent a specific outcome and a way to verify it.
-
-> Read the project guide. Find which duck is rescued first at seed 17. Change its starting position by one tile. Compare the two recordings, show me the first changed tick and export a playable review there.
-
-The agent edits ordinary C# files. The [MCP tools](docs/agents.md) can build, replay, inspect objects, audit geometry and export the project. Only open trusted projects. Builds and game logic execute code.
+[Package a desktop build](docs/shipping.md) or [export a static WebAssembly site](docs/projects.md#ship-a-build) for WebGPU browsers. Players need no SDK.
 
 ```sh
-./tools/mantis export web --project Tidepool --out web
-python3 -m http.server 8080 --bind 127.0.0.1 --directory web
+./tools/mantis export desktop --project MyGame --out desktop
+./tools/mantis export web --project MyGame --out web
 ```
-
-[Open tick 15](http://127.0.0.1:8080/?tick=15&seed=17&view=2d), choose **Take control** and press **V** to switch cameras. Web exports are static files. Serve `.wasm` as `application/wasm`.
-
-## Showcase
-
-These scenes play automatically on WebGPU, and the [scene showcase](https://brilliant-bird-ec32.yeet.page) collects all 15 on one page. Select an image to watch the loop or follow a source link to see how the scene works. The screenshots are native Mantis frames rendered with software Vulkan.
-
-| [Pelagic](https://bright-star-e28d.yeet.page/index.html) | [Ornithopter](https://smart-tree-9f1b.yeet.page/index.html) | [Clerestory](https://wise-moon-fdc8.yeet.page/index.html) |
-| --- | --- | --- |
-| [![A spotted manta glides over coral](docs/pelagic.jpg)](https://bright-star-e28d.yeet.page/index.html) | [![A brass dragonfly with enamel wings](docs/ornithopter.jpg)](https://smart-tree-9f1b.yeet.page/index.html) | [![A rose window lights a vaulted library](docs/clerestory.jpg)](https://wise-moon-fdc8.yeet.page/index.html) |
-| [Blend two skeletal clips](samples/Pelagic) | [Light polished metal](samples/Ornithopter) | [Animate HDR exposure](samples/Clerestory) |
-| **[Glasshouse](https://fresh-fire-004b.yeet.page/index.html)** | **[Lamplighter](https://quick-moon-2350.yeet.page/index.html)** | **[Threshold](https://quick-storm-67f6.yeet.page/index.html)** |
-| [![A brass armillary in a conservatory](docs/glasshouse.jpg)](https://fresh-fire-004b.yeet.page/index.html) | [![A lantern hangs over a moonlit courtyard](docs/lamplighter.jpg)](https://quick-moon-2350.yeet.page/index.html) | [![A carved blue door with a brass inlay](docs/threshold.jpg)](https://quick-storm-67f6.yeet.page/index.html) |
-| [Trace five render stages](samples/Glasshouse) | [Compare local shadows](samples/Lamplighter) | [Animate an imported hinge](samples/Threshold) |
-| **[Astrolabe](https://cool-star-69d9.yeet.page/index.html)** | **[Foundry](https://wise-cloud-1302.yeet.page/index.html)** | **[Breach](samples/Mantis.Breach)** |
-| [![A gilded clockwork solar system](docs/astrolabe.jpg)](https://cool-star-69d9.yeet.page/index.html) | [![Nine metal, marble and wood samples](docs/foundry.jpg)](https://wise-cloud-1302.yeet.page/index.html) | [![A breach in a fortified gatehouse](docs/breach.png)](samples/Mantis.Breach) |
-| [Turn a named assembly](samples/Astrolabe) | [Compare surface roughness](samples/Foundry) | [Edit one chunk on desktop](samples/Mantis.Breach) |
-| **[Verdigris](https://insightful-tree-0725.yeet.page/index.html)** | **[Meridian](https://stupid-sun-c6f9.yeet.page/index.html)** | **[Gaslight](https://learned-fish-5a1c.yeet.page/index.html)** |
-| [![Polished and weathered copper urns from one surface shader](docs/verdigris.jpg)](https://insightful-tree-0725.yeet.page/index.html) | [![Pergola slats cast striped noon shadows in a sundial yard](docs/meridian.jpg)](https://stupid-sun-c6f9.yeet.page/index.html) | [![Strings of colored lamps line a night market street under an iron gate](docs/gaslight.jpg)](https://learned-fish-5a1c.yeet.page/index.html) |
-| [Program a copper patina](docs/surface-shaders.md) | [Stabilize sun shadows](docs/sun-shadows.md) | [Walk past hundreds of lamps](docs/local-lights.md#walk-a-route-past-hundreds-of-lamps) |
-
-The [courier](samples/Crossing/Art/courier.sculta), [mechanical wings](samples/Ornithopter/Art) and [astronomical clock](samples/Astrolabe/Art/astrolabe.sculta) start as text. Agents can edit [Sculta](docs/sculta.md) source and export GLBs. The player runs without modeling software.
-
-[First Light](samples/FirstLight) ([watch it live](https://bright-cloud-1f59.yeet.page/index.html)) follows an armoured wanderer through a misty forest to a waterfall at sunrise. It runs on the standard desktop host and in the browser, with procedural surface functions, fog, cloth, hair and spray. The [CPU checks](samples/FirstLight#cpu-checks) run without a GPU.
 
 ## Use the CLI
 
-From a source checkout, install the pinned tools with [mise](https://mise.jdx.dev) (`mise install` reads [mise.toml](mise.toml)) or use any .NET 11 SDK. Build once and define a local shell function. These commands verify the entire village route and inspect the courier as the wall breaks.
+From a source checkout with .NET 11, reproduce the normals capture above in a POSIX shell. The replay and inspection run headlessly. The capture needs a graphics device and traces pixel `(390, 180)` to draw call `66`.
 
 ```sh
 dotnet build -c Release
 mantis() { dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll "$@"; }
-mantis run --project samples/Crossing --verify --expect-complete --save crossing.json
-mantis inspect crossing.json courier --tick 783
+mantis run --project samples/Ornithopter --verify --expect-complete --save run.json
+mantis inspect run.json crank --tick 30
+mantis capture --project samples/Ornithopter --tick 30 --width 780 --height 440 \
+  --quality cinematic --pass normals --x 390 --y 180 --out normals.png
 ```
 
-The run finishes at tick 1920. Try the [replay walkthrough](docs/replay.md) to find a timing bug and build a side-by-side review. The [project guide](docs/projects.md) covers creating, playing and exporting independent games.
-
-| Work on | Guides |
-| --- | --- |
-| Simulation | [Physics](docs/physics.md) · [Voxel worlds](docs/voxels.md) · [Command recordings](docs/commands.md) · [Networking](docs/network.md) |
-| Presentation | [Assets](docs/assets.md) · [Animation](docs/animation.md) · [Rendering](docs/render-graph.md) · [Camera views](docs/camera-views.md) · [Audio](docs/audio.md) · [UI](docs/ui.md) |
-| Inspection | [Object picking and camera bookmarks](docs/picking.md) · [Debug captures](docs/render-debug.md) · [Hot reload](docs/hot-reload.md) · [Replay review](docs/replay.md#review-a-change) |
-| Performance | [CPU geometry audits](docs/geometry-audit.md) · [Frame profiling](docs/render-profiling.md) · [World budgets](docs/world-budgets.md) |
-| Developer beta | [Compatibility and rollback](docs/beta-compatibility.md) · [Report a problem](docs/beta-feedback.md) · [Release process](docs/releases.md) |
-| Contributing | [Agent instructions](AGENTS.md) · [Maintainer guide](docs/maintainers.md) · [Tests](docs/testing.md) · [Handoffs](docs/progress/README.md) |
+[Documentation](docs) · [Source examples](samples) · [Beta compatibility](docs/beta-compatibility.md) · [Report a problem](docs/beta-feedback.md) · [Contributing](AGENTS.md) · [Maintainer guide](docs/maintainers.md)
 
 Mantis and its original sample art use the [MIT license](LICENSE). The Crossing also uses [CC0 models](samples/Crossing/ASSETS.md). Preserve the [third-party notices](src/Mantis.Native/README.md#third-party-licenses) and [.NET runtime notices](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT) when redistributing builds.
