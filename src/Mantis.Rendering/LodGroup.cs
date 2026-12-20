@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Mantis.Rendering;
 
-/// <summary>Submitted passes, whether the camera used the distant mesh, and whether a wall hid the camera draw.</summary>
+/// <summary>Submitted passes, whether the camera used the distant mesh, and whether an occluder hid the camera draw.</summary>
 public readonly record struct VisibilityDecision(RenderPass Passes, bool Distant, bool Occluded)
 {
     /// <summary>Zero for full detail or no camera draw. Positive values index a prepared reduction.</summary>
@@ -97,9 +97,11 @@ public sealed class LodGroup
 
     /// <summary>
     /// Append visible passes using the nearest point of the combined bounds for distance.
-    /// Supply walls only when drawing that exact voxel geometry in this scene.
+    /// Supply voxel walls only when drawing that exact voxel geometry in this scene, and mesh
+    /// occluders only inside opaque geometry drawn in this scene. Occluders hide only the camera
+    /// draw. Shadow casters are selected by the light alone.
     /// </summary>
-    public VisibilityDecision AppendVisible(Scene scene, Vector3 eye, VoxelGeometry? walls = null)
+    public VisibilityDecision AppendVisible(Scene scene, Vector3 eye, IOccluder? walls = null)
     {
         ArgumentNullException.ThrowIfNull(scene);
         if (!Finite(eye)) throw new ArgumentOutOfRangeException(nameof(eye));

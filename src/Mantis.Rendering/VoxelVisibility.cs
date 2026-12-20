@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Mantis.Rendering;
 
-public sealed partial class VoxelGeometry
+public sealed partial class VoxelGeometry : IOccluder
 {
     /// <summary>
     /// True only if a rectangle of exposed opaque voxel faces covers every line of sight from
