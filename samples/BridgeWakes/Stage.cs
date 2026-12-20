@@ -509,7 +509,7 @@ internal sealed partial class Stage
         scene.Batches.Add(dome.Bind(clouds, RenderPass.Color));
         vapor.Draw(scene,RenderPass.Transparent);
         Rainfall(p,cam,forward,lightning);
-        float wide = cam.Cut == 23 ? 1 : 0;
+        float wide = cam.Cut == 23 ? 1 : Pulse(60.2f,61.01f,62.37f,63.09f,t);
         lights[0] = LocalLight.Point(p.World(V(-.34f, .615f, 0)), V(1.76f, .044f, .017f)*(1+22*wide), 1.7f+2*wide);
         lights[1] = LocalLight.Spot(p.World(V(1.61f, .467f, 0)), V(41, 79, 107)*(1+12*wide), 26, Unit(V(1, -.14f + p.Pitch, 0)), .114f, .41f);
         lights[2] = LocalLight.Point(hero + V(-1.14f, 1.54f, -1.4f), V(13.5f, 1.97f, 3.16f), 5);
@@ -538,7 +538,7 @@ internal sealed partial class Stage
             {
                 // Bounce off the near blade keeps the leather and rear rim readable.
                 float spill=Pulse(Infall,Infall+.53f,WaveTime-.41f,WaveTime-.094f,t);
-                lights[13]=LocalLight.Point(p.Rear+V(-1.3f,1.53f,1.51f),V(6.1f,24.2f,38.6f)*spill,6);
+                lights[13]=LocalLight.Point(p.Rear+V(-1.3f,1.53f,1.51f),V(6.1f,24.2f,38.6f)*(1+2*wide)*spill,6);
             }
         }
         scene.LocalLights = lights;

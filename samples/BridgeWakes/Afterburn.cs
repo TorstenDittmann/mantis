@@ -60,7 +60,7 @@ internal sealed partial class Stage
                 float curl=Cos(17.3f*phase);
                 float heat=.37f+1.3f*Exp(-.91f*Max(0,(birth-when)/60f));
                 float size=scale*(1.48f+5.12f*S(0,1.71f,a)+1.95f*(1-Exp(-6.1f*a)))*(1+.21f*curl);
-                float alpha=.89f*Pulse(0,.094f,.61f,1.86f,a)*(.83f+.17f*Sin(phase*4.2f));
+                float alpha=(.89f-.73f*S(60.27f,61.1f,t))*Pulse(0,.094f,.61f,1.86f,a)*(.83f+.17f*Sin(phase*4.2f));
                 var drift=V(2.57f+1.09f*curl,4.22f+1.32f*a+1.1f*Sin(phase*7.5f),1.09f*Sin(phase*13.7f));
                 var centre=leak.Point+leak.Direction*(scale*2.45f*(1-Exp(-3.4f*a)))+drift*a;
                 var pose=CreateScale(size,size*1.19f,1)*CreateRotationZ(.46f*curl*a+id)*facing;

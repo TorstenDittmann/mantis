@@ -4,7 +4,7 @@ internal static partial class Stunt
 {
     public const int UnlockTick=3435, EngulfTick=3696, GoneTick=3774;
     public const float Engulf=EngulfTick/60f, Consumed=GoneTick/60f;
-    public static Vector3 Centre(float t)=>Trap+V(-3.46f,4.27f,-.23f)*S(Infall,Consumed,t);
+    public static Vector3 Centre(float t)=>Trap+V(-3.46f,4.27f,-.23f)*Capture(t);
     public static float Capture(float t)=>S(Engulf,Consumed,t);
 }
 
@@ -26,11 +26,17 @@ internal sealed partial class Stage
             Afterburn(cam,t);
             if(t<=Engulf)return;
         }
-        // The mouth, joint and damage lights go dark with the machine.
+        // Move the lamps with their sockets and scale their power with area.
         pressure=default;
-        var off=LocalLight.Point(Vector3.Zero,Vector3.Zero,1);
-        lights[8]=lights[9]=off;
-        for(int i=1;i<=20;i++)if(i is <4 or >6)lights[^i]=off;
+        float u=Capture(t), s=1-.995f*u;
+        var fold=CreateTranslation(-Trap)*CreateScale(s*(1+.54f*u),s*(1-.34f*u),s*(1-.19f*u))
+            *CreateRotationZ(.58f*u*u)*CreateRotationX(.29f*u)*CreateTranslation(Centre(t));
+        LocalLight PullLight(LocalLight light) => t>=Consumed ? LocalLight.Point(Vector3.Zero,Vector3.Zero,1)
+            : LocalLight.Point(Vector3.Transform(light.Position,fold), light.Intensity*(s*s),Max(.1f,light.Range*s));
+        for(int i=8;i<=11;i++)lights[i]=PullLight(lights[i]);
+        // Skip the deck and loose obstacles, which have their own lamps.
+        for(int i=1;i<=20;i++)
+            if(i is <=3 or >=7 and <=10 or >=13)lights[^i]=PullLight(lights[^i]);
         if(t>=Consumed)
         {
             columns.Draw(scene);
@@ -38,12 +44,13 @@ internal sealed partial class Stage
             return;
         }
 
+        // The rear of the chassis catches the blue light as it swings up.
+        lights[^9]=lights[^9] with { Intensity=lights[^9].Intensity*(1+6*S(0,.4f,u)) };
+        lights[^7]=lights[^7] with { Intensity=lights[^7].Intensity*(1+3*S(0,.57f,u)) };
+
         // Apply one continuous tidal deformation about the trapped cell.
         // Every contact point maps to one point, even across two different
         // materials or two parts of a hinge. No individual part detaches.
-        float u=Capture(t), s=1-.995f*u;
-        var fold=CreateTranslation(-Trap)*CreateScale(s,s*(1-.48f*u),s*(1-.27f*u))
-            *CreateRotationZ(-.62f*u*u)*CreateRotationX(.31f*u)*CreateTranslation(Centre(t));
         moved.Clear();
         for(int j=start;j<scene.Batches.Count;j++)
         {

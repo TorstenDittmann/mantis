@@ -63,8 +63,8 @@
       pass: "normals",
       label: "Surface normals",
       doc: "screen-shaders",
-      alt: "The rider flies past a dark disk encircled by arcs of blue light.",
-      copy: "At tick 3,606 the blades close on the charge just behind the rider. We hold for 0.8 seconds. Then the skyline bends around the charge as rain and steel spiral in. The colours on the left show which way each surface faces before the distortion.",
+      alt: "The mantis pitches headfirst into a blue ring above the bridge.",
+      copy: "The blades snap shut just behind the rider. We give the charge 0.8 seconds to wake up. As the camera swings 45 metres out over the city, we keep the ring small enough to see the mantis fighting the pull. The colours on the left show which way each surface faces.",
     },
     {
       topic: "Singularity",
@@ -75,7 +75,7 @@
       label: "Before the pull",
       doc: "replay",
       alt: "The rider clears the gap. Only the bridge supports remain behind the bike.",
-      copy: "Drag back to the instant before the pull. Watch the steel piers on either side of the mantis. We kept those fixed and pulled every moving joint towards the same point between the claws. The last thing to go is the light.",
+      copy: "Watch the red eyes. The head goes in first. One by one, the feet lose their grip on the bridge. A bend travels through eight segments of the abdomen, pulling the tip in last. Drag across the frame to see what’s left on the span.",
     },
   ];
   let splits = $state([33, 35, 32, 19, 18, 47]);
@@ -178,7 +178,7 @@
             class="pass"
             src={frame(cut.pass)}
             alt={cut.shot === "empty"
-              ? "The mantis closes its claws on the charge."
+              ? "The mantis rears back above the charge."
               : cut.label + " pass"}
             width="1920"
             height="1080"
@@ -207,7 +207,7 @@
         <figcaption class="mono">
           <span>
             {#if cut.shot === "empty"}
-              {stamp(3650)} → {stamp(cut.tick)}
+              {stamp(3684)} → {stamp(cut.tick)}
             {:else}
               {stamp(cut.tick)}
               <em>/ Tick {cut.tick.toLocaleString("en-US")}</em>
@@ -253,7 +253,9 @@
         </div>
         <div class="aside">
           <div>
-            <div class="mono kicker">00:30:18 <i></i> Eight rockets, one shot</div>
+            <div class="mono kicker">
+              00:30:18 <i></i> Eight rockets, one shot
+            </div>
             <a class="pill" href="?salvo=1" data-sveltekit-reload>
               <svg aria-hidden="true"><use href="#play" /></svg>Watch the volley
             </a>
@@ -277,15 +279,16 @@
           {@render still("clear", 3534, "The charge clears the back wheel.")}
         </div>
       {:else if index === 4}
-        <div class="strip pair">
+        <div class="strip">
           {@render still(
             "catch",
             3606,
             "The claws meet behind the rear wheel.",
           )}
+          {@render still("infall", 3736, "The head goes in before the tail.")}
           {@render still(
             "eclipse",
-            3740,
+            3786,
             "The dark center grows beyond the frame.",
           )}
         </div>

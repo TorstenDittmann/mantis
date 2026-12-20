@@ -41,6 +41,9 @@ internal sealed partial class Stage
         float recoil=Recoil(t,Roar,3.6f);
         pitch=float.Lerp(-.37f+.17f*Crossing(t),pitch,acquire);
         yaw=float.Lerp(search,yaw,acquire);
+        float resist=Pulse(60.44f,61.29f,61.62f,62.51f,t);
+        yaw=float.Lerp(yaw,.96f,resist);
+        pitch=float.Lerp(pitch,.17f+.38f*S(61.54f,62.03f,t),resist);
         // Steering stops before the head would swivel through the collar.
         return (Min(1.41f,pitch)-.139f*Bellow(t)-.092f*recoil,
             Math.Clamp(yaw,-2.17f,2.17f));

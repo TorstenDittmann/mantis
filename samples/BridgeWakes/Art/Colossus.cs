@@ -257,6 +257,7 @@ internal sealed partial class Stage
         float hit=Recoil(t,Detonation[k>0?0:7]/60f,3.91f);
         spread+=.14f*Pulse(25.53f+.18f*i,26.39f+.26f*i,26.47f+.23f*i,27.41f+.17f*i,t)+.068f*k*HoistRoll(t-.18f);
         spread+=.39f*hit+.11f*k*BraceRoll(t-.15f)+.039f*running*Sin(2*Stride(t)-.7f*i);
+        spread+=.43f*Pulse(60.72f+.13f*i,61.46f+.14f*i,61.6f,62.61f,t);
         float yaw=-.04f+.59f*spread+.046f*k*(Peer(t-.38f)-Peer(t))+.012f*Sin(time*3.54f+i);
         var socket=Vector3.Transform(V(.28f,2.98f,2.42f*k),body);
         return CreateScale(1.17f,.73f,.52f*k)*CreateRotationX(-.27f*k+.31f*k*spread)
@@ -302,6 +303,7 @@ internal sealed partial class Stage
                 -.157f*Pulse(24.3f,25,25.37f,27.34f,t-lag)
                 -.096f*Pulse(26.9f,27.65f,27.84f,28.59f,t-lag)
                 +.058f*Pulse(28.18f,28.6f,28.83f,29.67f,t-lag);
+            curl+=.48f*Pulse(60.98f+.32f*u,61.76f+.29f*u,61.88f+.37f*u,62.65f+.24f*u,t);
             float sweep=Trail(t)-Trail(t-lag)-.15f*Pulse(26.6f,27.6f,28.18f,29.28f,t-lag);
             var v=Unit(Vector3.TransformNormal(V(1, curl+climb*(.049f-.126f*u+.067f*Sin(flex))+.068f*panic,
                 sweep+climb*.081f*Cos(.81f*flex)-.08f*lunge+.083f*(Peer(t-.18f-.39f*u)-Peer(t))),body));
@@ -325,9 +327,11 @@ internal sealed partial class Stage
                 int z=2*i+j;
                 var hip=On(j==0?-3:5,-.94f,2.78f*k);
                 var foot=Paw(t,z)-X*origin;
+                float snatch=S(Engulf+.074f*z,62.46f+.067f*z,t);
+                foot+=V(-3.1f-2.9f*j,4.21f+4.26f*j,k*3.71f)*snatch;
                 float rock=running*.48f*(foot.Y-6)/6.4f*Sin(stride+(k<0?0:PI));
                 float peel=Pulse(0,.14f,.21f,.57f,t-PushOff(z));
-                rock+=(j==0?1:-1)*.39f*peel;
+                rock+=(j==0?1:-1)*(.39f*peel+.83f*snatch);
                 var bend=V(j==0 ? -.21f : 1.84f,.77f,k*(j==0?1.74f:1.29f));
                 var fold=V(j==0?-1.1f:1.32f,.74f,k<0?-1:.17f);
                 var knee=HingeAt(hip,foot,16,22,Vector3.Lerp(fold,bend,climb));

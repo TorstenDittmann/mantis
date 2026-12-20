@@ -39,9 +39,11 @@ internal static partial class Stunt
         return Vector3.Lerp(reach,contact,S(Snare,Snare+.09f,t));
     }
 
-    // The tips remain locked on the charge as the head leans into it.
+    // The tips stay planted while the head rears back, then dives in first.
     public static Vector3 HeadImpulse(float t) =>
-        V(3.42f,-3.37f,.71f)*S(60.16f,61.51f,t);
+        V(3.42f,-3.37f,.71f)*S(60.16f,61.51f,t)
+        +V(-1.1f,9.49f,.62f)*Pulse(60.49f,61.38f,61.54f,62.34f,t)
+        +V(4.51f,-1.73f,-.31f)*S(61.61f,62.25f,t);
 
 }
 

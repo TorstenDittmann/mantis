@@ -614,6 +614,28 @@ List<string> Verify(int hz)
                 "The charge must stay intact for a beat between the blades");
         if(film.Tick==3654)
             piers = [Part("pylons",0),Part("pylons",1),Part("pylons",5),Part("pylons",6)];
+        // During the wide move check the actual silhouette. A visible
+        // shoulder or a camera ID alone would miss a cropped wing or leg.
+        if(film.Tick is 3672 or 3696 or 3704 or 3712 or 3720 or 3736)
+        {
+            foreach(var batch in scene.Batches.Where(b=>b.Id is "head" or "thorax" or "segments" or "elytra"
+                or "talons" or "knees" or "blades" or "antennae" or "tips" or "coxae" or "tibiae"))
+            foreach(var instance in batch.Instances)
+            {
+                var matrix=instance.Model*scene.ViewProjection;
+                foreach(var vertex in batch.Mesh.Vertices)
+                {
+                    var clip=Vector4.Transform(new Vector4(vertex.Position,1),matrix);
+                    if(!(clip.W>0 && Math.Abs(clip.X)<clip.W && Math.Abs(clip.Y)<clip.W))
+                        throw new Exception($"Cropped {batch.Id} during the pull at {film.Tick}");
+                }
+            }
+            var centre=Vector3.Transform(Vector3.UnitX,Part("blades"));
+            float face=Vector3.Distance(centre,Part("head").Translation);
+            float tail=Vector3.Distance(centre,Vector3.Transform(Vector3.UnitX,Part("segments",12)));
+            if(film.Tick==3696)Require(face>12 && tail>43,"The mantis did not rear back");
+            if(film.Tick==3736)Require(face<3 && tail>21,"The head must enter the field before the abdomen");
+        }
         if(film.Tick is >=3670 and <3809)
             Require(scene.Batches.First(s=>s.Id=="fluxTrails").Instances.Length>=500 && scene.Batches.First(s=>s.Id=="spall").Instances.Length>120,
                 "Missing inward material");

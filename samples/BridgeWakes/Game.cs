@@ -506,6 +506,14 @@ internal readonly record struct Camera(Vector3 Eye, Vector3 Target, float Degree
             var low=V(3.61f-1.89f*settle,-.39f+.92f*settle-.14f*rebound,2.12f+1.19f*settle);
             var eye=Vector3.Lerp(Vector3.Lerp(close,wide,reveal),low,dive);
             var focus=Vector3.Lerp(Vector3.Lerp(aim,wideAim,reveal),V(.61f,.39f,.02f),dive);
+            // Reframe in bridge coordinates while the charge pulls the
+            // machine off the piers. Return to the moving bike for the pulse.
+            float craneOut=S(60.12f,61.31f,t), returnIn=S(62.19f,63.15f,t);
+            float drift=S(60.79f,63.19f,t), sweep=craneOut*(1-returnIn);
+            eye=Vector3.Lerp(eye,V(-9+29*drift,19+6*drift,46-3*drift)-p.Rear,sweep);
+            focus=Vector3.Lerp(focus,V(16+4*drift,14.71f-1.57f*drift,0)-p.Rear,sweep);
+            // Clear the near pier before swinging out around the first leg.
+            eye+=V(-3.14f,2.8f,0)*Pulse(60.13f,60.43f,60.46f,60.98f,t);
             float rack=Pulse(56.52f,57.62f,58.29f,59.38f,t);
             float kick=Recoil(t,Eject,7);
             float eject=S(57.92f,58.84f,t);

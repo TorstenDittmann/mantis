@@ -52,7 +52,7 @@ For a short review, append `?jump=1` to start at 54.9 seconds. Replay returns to
 
 [bridge-textures.cs](bridge-textures.cs) embeds the coarser mip levels, keeping up to 512 pixels on the bike and rider and 256 elsewhere. It checks reconstruction against every supplied chain before export. [bridge-package.cs](bridge-package.cs) groups the mandatory WebAssembly modules into three compressed files. After the first frame, [bridge-stream.js](bridge-stream.js) fetches only the higher levels needed by this device, starting with the bike. A missing or corrupt detail file leaves the starter texture intact. Native builds keep all levels. Use `--stage artifacts/review/public` for a separate player directory. Omit `--stream` for a regular embedded WebAssembly player in an empty destination.
 
-The same 26 WebP images provide the poster, chapter frames, five paired rendering passes and the final before-and-after comparison in both builds. The live deployment includes no video files.
+The same 27 WebP images provide the poster, chapter frames, five paired rendering passes and the final before-and-after comparison in both builds. The live deployment includes no video files.
 
 During iteration, use [preview.cs](preview.cs). It serves files from the current build on loopback, supports video range requests and looks up newly fingerprinted modules after a rebuild. Reload the page once the build finishes. A running Vite preview can retain the previous module list and return 404s for the current page. Restart Vite after each build if using that server.
 
