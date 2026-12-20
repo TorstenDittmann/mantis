@@ -181,6 +181,8 @@ With `--stride N`, use a frame rate of 60 / N. The receipt's `audio` object reco
 
 ## Implement a host
 
+A game that owns its main loop uses `LoopAudio` instead and never sees these pieces. See [Own the main loop](game-loop.md#sound-and-rumble). `AudioPlayer.Advance(mixer, listener, sounds, loops)` is the same step without a `Game`.
+
 Create a `SoundMixer` at the output rate, call `AudioPlayer.Advance(game)` on a player built with `new AudioPlayer(mixer)` once after each successful playback tick, and call `mixer.Mix` for interleaved stereo blocks. The mixer is not thread-safe: hold one lock around both, as the [native host](../src/Mantis.Native/NativeAudio.cs) does with the device's lock. `NativeAudio` opens the device at 48 kHz on the first voice and lets the [platform layer](../src/Mantis.Platform/README.md) and the operating system convert to another device rate. Call `HoldLoops` while playback holds a tick and `Stop` after a seek.
 
 The mixer interpolates with a cubic Hermite curve and ramps gain, pitch, filter cutoff and bus volume across each 512-frame block, so per-tick changes never click. One-shots use slots 0 to 255, of which the game's voice limit are used, and loops slots 256 to 271, so `AudioPlayer.SlotCount` is 272. A damaged stream stops its own voice and counts in `DecodeErrors`.

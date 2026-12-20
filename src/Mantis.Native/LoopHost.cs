@@ -44,12 +44,23 @@ public sealed record LoopOptions
     public string? WatchAssets { get; init; }
     /// <summary>The assembly whose <see cref="Assets.Load(Assembly)"/> a reload replaces. Defaults to the entry assembly.</summary>
     public Assembly? AssetAssembly { get; init; }
+    /// <summary>Start with <see cref="LoopAudio.Muted"/> set.</summary>
+    public bool Mute { get; init; }
+    /// <summary>Write what the audio device plays to this new WAV file, as <c>mantis play --record-audio</c> does.</summary>
+    public string? RecordAudio { get; init; }
+    /// <summary>
+    /// Write every voice command <see cref="LoopAudio"/> issues to this JSON file on disposal and add their hash to
+    /// its report. Traced audio follows voices by the tick clock, so a headless and a windowed run of the same
+    /// input issue the same commands.
+    /// </summary>
+    public string? AudioTrace { get; init; }
 
     /// <summary>
     /// Read the loop host's options from a command line and return the arguments it did not recognise, for the
     /// game to read. Options: <c>--width N</c>, <c>--height N</c>, <c>--quality NAME</c>, <c>--offscreen</c>,
     /// <c>--lockstep</c>, <c>--frames N</c>, <c>--capture FILE.png</c>, <c>--capture-frame N</c>,
-    /// <c>--profile</c>, <c>--reload SIGNAL</c> and <c>--watch-assets DIR</c>.
+    /// <c>--profile</c>, <c>--reload SIGNAL</c>, <c>--watch-assets DIR</c>, <c>--mute</c>,
+    /// <c>--record-audio FILE.wav</c> and <c>--audio-trace FILE.json</c>.
     /// </summary>
     public static LoopOptions Parse(string[] args, out string[] rest, LoopOptions? defaults = null)
     {
@@ -59,9 +70,9 @@ public sealed record LoopOptions
         for (int i = 0; i < args.Length; i++)
         {
             string arg = args[i];
-            bool flag = arg is "--offscreen" or "--lockstep" or "--profile";
+            bool flag = arg is "--offscreen" or "--lockstep" or "--profile" or "--mute";
             bool known = flag || arg is "--width" or "--height" or "--quality" or "--frames" or "--capture"
-                or "--capture-frame" or "--reload" or "--watch-assets";
+                or "--capture-frame" or "--reload" or "--watch-assets" or "--record-audio" or "--audio-trace";
             if (!known)
             {
                 others.Add(arg);
@@ -81,6 +92,9 @@ public sealed record LoopOptions
                 "--offscreen" => options with { Offscreen = true },
                 "--lockstep" => options with { Lockstep = true },
                 "--profile" => options with { Profile = true },
+                "--mute" => options with { Mute = true },
+                "--record-audio" => options with { RecordAudio = Value() },
+                "--audio-trace" => options with { AudioTrace = Value() },
                 "--width" => options with { Width = Number(64, 8192) },
                 "--height" => options with { Height = Number(64, 8192) },
                 "--quality" => options with { Quality = GpuQuality(Value()) },
@@ -113,6 +127,10 @@ public sealed record LoopOptions
         if (CapturePath != null && !CapturePath.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("--capture expects a .png path.");
         if (ReloadSignal != null && WatchAssets != null) throw new ArgumentException("Use --reload or --watch-assets, not both.");
+        if (RecordAudio != null && !RecordAudio.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("--record-audio expects a .wav path.");
+        if (AudioTrace != null && !AudioTrace.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("--audio-trace expects a .json path.");
     }
 }
 
@@ -136,6 +154,7 @@ public sealed class LoopHost : IDisposable
     private readonly List<string> _captures = [];
     private readonly AssetReloader? _reloader;
     private readonly bool _pads;
+    private uint? _lastPad;
     private bool _disposed;
 
     public LoopOptions Options { get; }
@@ -155,6 +174,11 @@ public sealed class LoopHost : IDisposable
     public float Blend => Options.Lockstep ? 1 : _clock.Blend;
     /// <summary>Every platform event since the previous <see cref="BeginFrame"/>, in order, including quit and resize events.</summary>
     public IReadOnlyList<Event> Events => _events;
+    /// <summary>
+    /// Sound and rumble for the game. Set its listener, play one-shots, fill its loops and call
+    /// <see cref="LoopAudio.EndTick"/> after each tick. Offscreen hosts get headless audio, which opens no device.
+    /// </summary>
+    public LoopAudio Audio { get; }
     /// <summary>Outcomes of asset reloads, newest last.</summary>
     public IReadOnlyList<JsonObject> Reloads => _reloader?.Outcomes ?? [];
 
@@ -181,6 +205,9 @@ public sealed class LoopHost : IDisposable
         }
         try
         {
+            if (options.Offscreen && options.RecordAudio != null)
+                throw new ArgumentException("An offscreen host has headless audio. Drop --record-audio or --offscreen.");
+            Audio = new LoopAudio(options, headless: options.Offscreen) { RumbleTarget = Rumble };
             if (Window != null && Gamepads.Init())
             {
                 _pads = true;
@@ -192,9 +219,28 @@ public sealed class LoopHost : IDisposable
         }
         catch
         {
+            Audio?.Dispose();
             Renderer.Dispose();
             throw;
         }
+    }
+
+    /// <summary>
+    /// Rumble the gamepad that sent the latest pad event, or the first connected pad. Returns false without a pad
+    /// that can rumble. <see cref="LoopAudio.Rumble"/> calls it.
+    /// </summary>
+    public bool Rumble(Rumble rumble)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (!_pads) return false;
+        uint? pad = _lastPad;
+        if (pad == null)
+            foreach (uint id in Gamepads.Connected())
+            {
+                pad = id;
+                break;
+            }
+        return pad is { } id2 && Gamepads.Rumble(id2, rumble.Strong, rumble.Weak, TimeSpan.FromMilliseconds(rumble.Milliseconds));
     }
 
     /// <summary>End the loop after the current frame.</summary>
@@ -228,7 +274,11 @@ public sealed class LoopHost : IDisposable
                 case EventKind.Quit or EventKind.CloseRequested: Running = false; break;
                 case EventKind.PixelSizeChanged or EventKind.ScaleChanged: resize = true; break;
                 case EventKind.PadAdded when _pads: Gamepads.Open(e.Pad); break;
-                case EventKind.PadRemoved when _pads: Gamepads.Close(e.Pad); break;
+                case EventKind.PadRemoved when _pads:
+                    Gamepads.Close(e.Pad);
+                    if (_lastPad == e.Pad) _lastPad = null;
+                    break;
+                case EventKind.PadButtonDown or EventKind.PadAxisMotion: _lastPad = e.Pad; break;
             }
             _events.Add(e);
         }
@@ -312,7 +362,8 @@ public sealed class LoopHost : IDisposable
             ["width"] = Renderer.Width, ["height"] = Renderer.Height, ["driver"] = Renderer.Driver,
             ["quality"] = Renderer.Quality, ["drawCalls"] = Renderer.DrawCalls, ["triangles"] = Renderer.Triangles,
             ["captures"] = new JsonArray([.. _captures.Select(c => (JsonNode)c)]),
-            ["reloads"] = new JsonArray([.. Reloads.Select(r => r.DeepClone())])
+            ["reloads"] = new JsonArray([.. Reloads.Select(r => r.DeepClone())]),
+            ["audio"] = Audio.Report()
         };
         if (Options.Profile)
             report["profile"] = new JsonObject
@@ -338,6 +389,7 @@ public sealed class LoopHost : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        Audio.Dispose();
         if (_pads) Gamepads.Quit();
         Renderer.Dispose();
     }
