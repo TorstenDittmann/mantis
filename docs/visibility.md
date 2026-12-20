@@ -31,6 +31,31 @@ VisibilityDecision signDraw = sign.AppendVisible(scene, camera.Eye, walls);
 - The distance is measured to the nearest point on the combined world bounds. At or beyond the switch distance the camera uses the simpler mesh. One nearby instance keeps the whole group detailed. Group instances by neighborhood to avoid oversized bounds.
 - Shadows always use the full mesh when the light frustum intersects the group. A nearby object can use one shared batch for both passes. A distant object can have separate camera and shadow batches. Explicit pass masks and noncasting surfaces still apply.
 
+## Resident scenes
+
+For thousands of static, opaque placements of the same meshes, build a [`ResidentScene`](../src/Mantis.Rendering/ResidentScene.cs) once. Each registration is a spatial cell. Keep instances in the same neighbourhood together. Give adjacent levels the same world box so they switch together.
+
+```csharp
+var district = new ResidentScene();
+var box = new BatchBounds(min, max);
+var close = new Batch(lampMesh, posts) { Passes = RenderPass.Color };
+int nearHandle = district.Add(close, until: 24, distanceBox: box);
+int farHandle = district.Add(close with { Mesh = simpleLampMesh }, from: 24, distanceBox: box);
+
+// Each frame, after setting ViewProjection and Lighting
+scene.Batches.Clear();
+district.AppendTo(scene);
+// Append moving objects, transparent batches and independent shadow casters as usual.
+```
+
+The range includes `from` and excludes `until`. It uses the nearest point of the box to `Lighting.EyeTime.xyz` or the secondary view's own eye. Omit both distances for unlimited visibility. The default box encloses the cell. Use `Batch.Bounds` to cover custom vertex displacement. Keep the source arrays immutable. Use `Replace(handle, batch, ...)` with the new interval and box, or `Remove(handle)` to stream a cell out. Do this for each level.
+
+Append once per frame, even when the district is offscreen. Pages group cells by shared mesh, pass mask, cascade mask, winding, explicit bounds, data layout and object ID. Each holds up to 65,536 instances or 4,096 blocks. A changed cell repacks its affected pages on the next append. Omitted pages release their GPU storage. Picking refers to the packed batch and its original instance offset, independent of GPU compaction. Use explicit IDs for distinct objects. Grouping can change the order of coincident surfaces and automatic draw IDs. Keep order-sensitive geometry, animated meshes and frequently edited arrays on ordinary batches.
+
+With `GpuHost.GpuDriven` enabled (the default), the main camera tests block bounds, refines ordinary rigid mesh bounds per instance, and compacts transforms, tints and extra data in source order. Depth, opaque colour and motion share one indexed indirect command per participating page. A held projection and range eye reuse the previous result. No visibility readback is needed. This path tests distance and frustum only. Dense scenes with a lot of hidden geometry can still spend most of their time shading and processing triangles.
+
+Set `GpuDriven = false` for a direct CPU comparison with the same pages. `CullInstances = false` also selects direct draws and retains distance selection. Shadow maps and secondary cameras always test their own volumes on the CPU. `RenderPass.Both` applies the same distance interval to shadows, so ranged pages cannot use the static shadow cache. For independent detail or reach use colour pages plus ordinary shadow batches. See [resident profiling](render-profiling.md#resident-draws) for memory and counter limits.
+
 ## Instance blocks per pass
 
 Both hosts split every batch into blocks of `InstanceBlocks.Size` (64) consecutive instances and test each block against the projection of every pass they draw: the camera, the camera depth prepass, each [sun cascade](sun-shadows.md) and each [local shadow face](local-lights.md). A pass draws only the blocks inside its own volume. Neighbouring visible blocks share one draw call through the first instance offset, so the instance buffer is never rewritten or uploaded again. A batch that the game marks `Shadow` therefore costs a near cascade nothing when it lies outside that cascade.

@@ -2,6 +2,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="mantis" />
     <InternalsVisibleTo Include="Mantis.Tests" />
+    <InternalsVisibleTo Include="Mantis.Graphics" />
     <ProjectReference Include="../Mantis.Core/Mantis.Core.csproj" />
     <!-- The particle program, prepared by tools/particle-shaders.cs from the GLSL beside it. -->
     <EmbeddedResource Include="Particles/particles.surface.gz" LogicalName="Mantis.Rendering.particles.surface.gz" />

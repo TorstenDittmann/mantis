@@ -168,6 +168,11 @@ internal static unsafe partial class Gpu
         if (IsBrowser) Browser.RenderPassEncoderDrawIndexed((nint)renderPassEncoder, (int)indexCount, (int)instanceCount, (int)firstIndex, baseVertex, (int)firstInstance);
         else Wgpu.RenderPassEncoderDrawIndexed(renderPassEncoder, indexCount, instanceCount, firstIndex, baseVertex, firstInstance);
     }
+    public static void RenderPassEncoderDrawIndexedIndirect(nint pass, nint buffer, uint offset)
+    {
+        if (IsBrowser) Browser.RenderPassEncoderDrawIndexedIndirect(pass, buffer, offset);
+        else Wgpu.RenderPassEncoderDrawIndexedIndirect(pass, buffer, offset);
+    }
     public static void RenderPassEncoderEnd(nint renderPassEncoder)
     {
         if (IsBrowser) Browser.RenderPassEncoderEnd((nint)renderPassEncoder);
@@ -350,6 +355,8 @@ internal static unsafe partial class Browser
     public static partial void RenderPassEncoderDraw(nint renderPassEncoder, int vertexCount, int instanceCount, int firstVertex, int firstInstance);
     [JSImport("renderPassEncoderDrawIndexed", Module)]
     public static partial void RenderPassEncoderDrawIndexed(nint renderPassEncoder, int indexCount, int instanceCount, int firstIndex, int baseVertex, int firstInstance);
+    [JSImport("renderPassEncoderDrawIndexedIndirect", Module)]
+    public static partial void RenderPassEncoderDrawIndexedIndirect(nint pass, nint buffer, [JSMarshalAs<JSType.Number>] long offset);
     [JSImport("renderPassEncoderEnd", Module)]
     public static partial void RenderPassEncoderEnd(nint renderPassEncoder);
     [JSImport("renderPassEncoderRelease", Module)]

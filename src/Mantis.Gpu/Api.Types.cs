@@ -28,7 +28,7 @@ public static partial class Api
     public enum GPUVertexElementFormat { Invalid, Float = 9, Float2 = 10, Float3 = 11, Float4 = 12 }
     public enum GPUTextureType { TextureType2D, TextureType2DArray, TextureType3D, TextureTypeCube }
     [Flags] public enum GPUTextureUsageFlags : uint { Sampler = 1, ColorTarget = 2, DepthStencilTarget = 4 }
-    [Flags] public enum GPUBufferUsageFlags : uint { Vertex = 1, Index = 2, Storage = 4 }
+    [Flags] public enum GPUBufferUsageFlags : uint { Vertex = 1, Index = 2, Storage = 4, Indirect = 8 }
     public enum GPUTransferBufferUsage { Upload, Download }
     public enum GPUTextureFormat
     {

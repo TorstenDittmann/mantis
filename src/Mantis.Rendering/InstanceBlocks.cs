@@ -130,6 +130,12 @@ public sealed class InstanceBlocks
         }
     }
 
+    internal static (Vector3 Center, Vector3 Radius) LocalBounds(Mesh mesh)
+    {
+        var bounds = Bounds(mesh);
+        return (bounds.Center, bounds.Radius);
+    }
+
     private static MeshBounds Bounds(Mesh mesh)
     {
         // A GPU pose keeps the bind vertices. Its animated bounds come from the joint palette.

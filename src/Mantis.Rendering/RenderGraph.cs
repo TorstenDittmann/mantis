@@ -288,6 +288,7 @@ public static class RenderGraph
         }
         foreach (var batch in scene.Batches)
         {
+            batch.Resident?.Validate(batch, scene);
             ValidateMask(batch.Passes);
             if ((uint)batch.Mesh.Surface > (uint)Surface.Sky)
                 throw new ArgumentException($"Unknown surface {batch.Mesh.Surface}.");

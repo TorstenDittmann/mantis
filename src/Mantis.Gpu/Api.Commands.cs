@@ -198,6 +198,22 @@ public static unsafe partial class Api
         W.CommandEncoderCopyTextureToTexture(commands.Encoder, &from, &to, &size);
     }
 
+    // Native diagnostic path. Gather the instanceCount word of every indexed indirect command in a single mapping.
+    internal static void DownloadGPUInstanceCounts(nint commandBuffer, ReadOnlySpan<nint> arguments, nint destination)
+    {
+        var commands = Get<CommandBuffer>(commandBuffer);
+        var transfer = Get<TransferBuffer>(destination);
+        uint bytes = checked((uint)arguments.Length * 4);
+        if (bytes == 0 || transfer.Size < bytes) throw new ArgumentException("Expected space for every indirect count.");
+        var descriptor = N.BufferDescriptor.Init;
+        descriptor.Size = bytes;
+        descriptor.Usage = N.BufferUsage.CopyDst | N.BufferUsage.MapRead;
+        nint buffer = W.DeviceCreateBuffer(commands.Device.Handle, &descriptor);
+        transfer.Pending.Add(new Readback(buffer, 0, bytes, bytes, 1));
+        for (int i = 0; i < arguments.Length; i++)
+            W.CommandEncoderCopyBufferToBuffer(commands.Encoder, Get<Buffer>(arguments[i]).Handle, 4, buffer, (uint)i * 4, 4);
+    }
+
     public static void DownloadFromGPUTexture(nint copyPass, in GPUTextureRegion source, in GPUTextureTransferInfo destination)
     {
         var commands = Get<CopyPass>(copyPass).Commands;
@@ -423,6 +439,16 @@ public static unsafe partial class Api
         var pass = Get<RenderPass>(renderPass);
         Flush(pass);
         W.RenderPassEncoderDrawIndexed(pass.Handle, numIndices, numInstances, firstIndex, vertexOffset, firstInstance);
+    }
+
+    /// <summary>Draw with five 32-bit indexed arguments written by a preceding compute pass.</summary>
+    public static void DrawGPUIndexedPrimitivesIndirect(nint renderPass, nint arguments, uint offset)
+    {
+        var pass = Get<RenderPass>(renderPass);
+        var buffer = Get<Buffer>(arguments);
+        if ((offset & 3) != 0 || (ulong)offset + 20 > buffer.Size) throw new ArgumentOutOfRangeException(nameof(offset));
+        Flush(pass);
+        W.RenderPassEncoderDrawIndexedIndirect(pass.Handle, buffer.Handle, offset);
     }
 
     // Bind the pipeline variant, textures and uniforms the next draw needs.

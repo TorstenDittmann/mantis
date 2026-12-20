@@ -1,0 +1,178 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using Mantis.Rendering;
+using Xunit;
+
+namespace Mantis.Tests;
+
+public sealed class ResidentSceneTests
+{
+    private static Batch Cell(float x, int count = 1) => new(Geometry.Cube,
+        Enumerable.Repeat(new Instance(Matrix4x4.CreateTranslation(x, 0, .5f), Vector4.One), count).ToArray());
+
+    [Fact]
+    public void RegistrationsKeepIdsWindingDataAndPassesSeparate()
+    {
+        var world = new ResidentScene();
+        world.Add(Cell(0) with { Data = [Vector4.One] });
+        world.Add(Cell(.5f) with { Data = [Vector4.UnitZ] });
+        world.Add(Cell(0) with { Id = "oak" });
+        world.Add(Cell(1) with { Id = "ash" });
+        world.Add(Cell(2) with { Passes = RenderPass.Color });
+        world.Add(Cell(3) with { ShadowCascades = 2 });
+        world.Add(new(Geometry.Cube, [new(Matrix4x4.CreateScale(-1), Vector4.One)]));
+        world.Add(Cell(4));
+        var scene = new Scene();
+        world.AppendTo(scene);
+        Assert.Equal(7, scene.Batches.Count);
+        Assert.Equal(new[] { Vector4.One, Vector4.UnitZ }, scene.Batches[0].Data);
+        Assert.Equal("oak", scene.Batches[1].Id);
+        Assert.Equal("ash", scene.Batches[2].Id);
+        Assert.Equal(-1, InstanceBlocks.Of(scene.Batches[5]).Orientation);
+        Assert.Equal(64, Marshal.SizeOf<ResidentBlock>());
+        Assert.Equal(80, Marshal.SizeOf<Instance>());
+    }
+
+    [Fact]
+    public void EditsKeepUnaffectedPageBuffersAndInvalidEditsAreAtomic()
+    {
+        var world = new ResidentScene();
+        int a = world.Add(Cell(0, ResidentScene.PageCapacity));
+        int b = world.Add(Cell(.5f));
+        var scene = new Scene();
+        world.AppendTo(scene);
+        var original = scene.Batches.ToArray();
+        Assert.Equal(2, original.Length);
+        Assert.Throws<ArgumentException>(() => world.Replace(a, Cell(2) with { Data = [] }));
+        scene.Batches.Clear();
+        world.AppendTo(scene);
+        Assert.Equal(original, scene.Batches);
+        world.Replace(b, Cell(5));
+        scene.Batches.Clear();
+        world.AppendTo(scene);
+        Assert.Same(original[0].Instances, scene.Batches[0].Instances);
+        Assert.NotSame(original[1].Instances, scene.Batches[1].Instances);
+        Assert.Equal(5f, scene.Batches[1].Instances[0].Model.M41);
+        Assert.True(world.Remove(a));
+        Assert.False(world.Remove(a));
+        Assert.Throws<ArgumentOutOfRangeException>(() => world.Replace(a, Cell(2)));
+        Assert.Equal(1, world.Count);
+    }
+
+    [Fact]
+    public void SmallCellsSpillToAnotherPageAtTheBlockLimit()
+    {
+        var world = new ResidentScene();
+        var source = Cell(0);
+        for (int i = 0; i < 4097; i++) world.Add(source);
+        var scene = new Scene();
+        world.AppendTo(scene);
+        Assert.Equal(2, scene.Batches.Count);
+        Assert.Equal(4096, scene.Batches[0].Resident!.Blocks.Length);
+        Assert.Single(scene.Batches[1].Instances);
+    }
+
+    [Fact]
+    public void RangesSplitExactlyOnceAndKeepThePassProjection()
+    {
+        var world = new ResidentScene();
+        var origin = new BatchBounds(Vector3.Zero, Vector3.Zero);
+        world.Add(Cell(.1f, 65), until: 10, distanceBox: origin);
+        world.Add(Cell(.2f, 2), from: 10, distanceBox: origin);
+        world.Add(Cell(9, 5));
+        world.Add(Cell(9) with { Bounds = new(Vector3.Zero, Vector3.One) });
+        var scene = new Scene();
+        Assert.Throws<InvalidOperationException>(() => world.AppendTo(scene));
+        scene.Lighting = new Lighting();
+        world.AppendTo(scene);
+        var batch = scene.Batches[0];
+        Assert.False(batch.StaticShadow);
+        var page = batch.Resident!;
+        var runs = new (int First, int Count)[4];
+        Assert.Equal(1, page.Visible(Matrix4x4.Identity, default, true, runs));
+        Assert.Equal((0, 65), runs[0]);
+        Assert.Equal(1, page.Visible(Matrix4x4.Identity, new(10, 0, 0), true, runs));
+        Assert.Equal((65, 2), runs[0]);
+        Assert.Equal(1, page.Visible(Matrix4x4.CreateTranslation(-9, 0, 0), default, true, runs));
+        Assert.Equal((67, 5), runs[0]);
+        Assert.False(scene.Batches[1].Resident!.Refine);
+        Assert.Equal(1, scene.Batches[1].Resident!.Visible(Matrix4x4.Identity, default, true, runs));
+    }
+
+    [Fact]
+    public void PickingSkipsInactiveCameraRanges()
+    {
+        var world = new ResidentScene();
+        var box = new BatchBounds(Vector3.Zero, Vector3.Zero);
+        world.Add(Cell(0, 65) with { Id = "near" }, until: 4, distanceBox: box);
+        world.Add(Cell(0, 2) with { Id = "far" }, from: 4, distanceBox: box);
+        var scene = new Scene
+        {
+            ViewProjection = Matrix4x4.CreateLookAt(new(0, 0, 4), Vector3.Zero, Vector3.UnitY)
+                * Matrix4x4.CreatePerspectiveFieldOfView(1, 1, .1f, 20),
+            Lighting = new Lighting { EyeTime = new(0, 0, 4, 0) }
+        };
+        world.AppendTo(scene);
+        var result = ScenePicker.Pick(scene, 16, 16, 8, 8);
+        Assert.Equal("far", result.Hit!.Object.ObjectId);
+        Assert.All(result.Layers, layer => Assert.Equal("far", layer.Object.ObjectId));
+        scene.Lighting = new Lighting { EyeTime = new(0, 0, 3, 0) };
+        Assert.Equal("near", ScenePicker.Pick(scene, 16, 16, 8, 8).Hit!.Object.ObjectId);
+    }
+
+    [Fact]
+    public void StaticPagesNeverBorrowOrDonatePreviousTransforms()
+    {
+        var world = new ResidentScene();
+        world.Add(Cell(0));
+        var scene = new Scene { ViewProjection = Matrix4x4.Identity };
+        var history = new TemporalHistory();
+        scene.Batches.Add(Cell(1));
+        Submit();
+        scene.Batches.Clear();
+        world.AppendTo(scene);
+        Assert.True(scene.Batches[0].StaticTransforms);
+        Submit();
+        scene.Batches[0] = Cell(2);
+        Submit();
+        scene.Batches.Clear();
+        var group = new LodGroup(Cell(.2f) with { Passes = RenderPass.Color, StaticTransforms = true }, Geometry.Cube, 1);
+        Assert.True(group.AppendVisible(scene, new(10, 0, 0)).Distant);
+        Assert.True(scene.Batches[0].StaticTransforms);
+        Submit();
+
+        void Submit()
+        {
+            history.Begin(scene, 128, 128, 0);
+            Assert.Null(Assert.Single(history.ReplacedInstances));
+            history.End(true);
+        }
+    }
+
+    [Fact]
+    public void ReplacingPackedArraysWouldInvalidateTheVisibilityList()
+    {
+        var world = new ResidentScene();
+        world.Add(Cell(0));
+        var scene = new Scene();
+        world.AppendTo(scene);
+        RenderGraph.ForScene(scene);
+        scene.Batches[0] = scene.Batches[0] with { Instances = Cell(1).Instances };
+        Assert.Throws<InvalidOperationException>(() => RenderGraph.ForScene(scene));
+    }
+
+    [Fact]
+    public void InvalidWorldInputsFailAtRegistration()
+    {
+        var world = new ResidentScene();
+        Assert.Throws<ArgumentException>(() => world.Add(Cell(0) with { Passes = RenderPass.Transparent }));
+        Assert.Throws<ArgumentException>(() => world.Add(Cell(0) with { Passes = RenderPass.Overlay }));
+        Assert.Throws<ArgumentException>(() => world.Add(Cell(0, 0)));
+        Assert.Throws<ArgumentException>(() => world.Add(Cell(0), 2, 2));
+        Assert.Throws<ArgumentException>(() => world.Add(Cell(0), float.NaN));
+        Assert.Throws<ArgumentException>(() => world.Add(Cell(0), distanceBox: new(Vector3.One, Vector3.Zero)));
+        Assert.Throws<ArgumentException>(() => world.Add(Cell(float.NaN)));
+        Assert.Throws<ArgumentException>(() => world.Add(new Batch(Geometry.Cube, [new(default, Vector4.One)])));
+        Assert.Equal(0, world.Count);
+    }
+}

@@ -146,6 +146,13 @@ public enum RenderPass
 public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
 {
     public RenderPass Passes { get; init; } = RenderPass.Both;
+    internal ResidentPage? Resident { get; init; }
+    /// <summary>
+    /// The instances stay in place even when visibility changes the batch's draw slot. Exclude these
+    /// transforms from motion history matching in both directions. Camera and vertex motion still apply.
+    /// ResidentScene sets this automatically. Leave it false for moving objects.
+    /// </summary>
+    public bool StaticTransforms { get; init; }
     /// <summary>
     /// Soft edge of a transparent draw in world units, zero for a hard edge. Alpha fades out over this
     /// distance in front of opaque geometry, so mist, smoke and light shafts do not show a seam where
@@ -185,10 +192,10 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     /// <summary>
     /// True when the hosts may keep this caster in a cached sun cascade: its instance array is
     /// immutable, its vertices were never marked changed, it is not skinned on the GPU, the vertex program
-    /// does not sway it and it has no vertex function, which may move it over time. Other casters are drawn
-    /// into the cascades every frame.
+    /// does not sway it, it has no vertex function and its resident page has no distance ranges.
+    /// Other casters are drawn into the cascades every frame.
     /// </summary>
-    public bool StaticShadow => InstanceRevision == 0 && Mesh.VertexRevision == 0 && Mesh.Skin == null
+    public bool StaticShadow => Resident is not { Ranged: true } && InstanceRevision == 0 && Mesh.VertexRevision == 0 && Mesh.Skin == null
         && Mesh.Shading?.Shader.Vertex == null
         && !(Mesh.Surface == Surface.Foliage && Mesh.Maps == null && Mesh.Shading == null && Mesh.Material == null);
 }

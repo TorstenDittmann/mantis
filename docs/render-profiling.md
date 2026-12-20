@@ -84,6 +84,19 @@ Read `worldFormat`, `hdrStatus` and `hdrReason` on the last frame for the actual
 
 These sizes describe engine-owned resources. Physical residency and device-wide memory pressure require vendor tools. To inspect the initial plan without a graphics device, run `mantis check --project samples/Glasshouse` or call MCP `check` and read `renderGraph`.
 
+## Resident draws
+
+[Resident scenes](visibility.md#resident-scenes) expose the following fields when the GPU path is active. `drawCalls` includes every indirect command, even one with zero survivors. A camera page can issue a command for each of depth, colour and motion. `residentCandidates` counts source instances once per page, including mutually exclusive detail levels.
+
+| Field | Meaning |
+| --- | --- |
+| `indirectDrawCalls` | Number of indexed indirect commands across the frame. |
+| `residentScratchBytes` | Extra storage for compacted instances, attributes, visibility masks and draw arguments. Source buffers, block records and camera data are in `geometryBytes`. |
+| `residentVisible` | Number of surviving main-camera instances, or null without readback. |
+| `trianglesIncludeIndirect` | When false, frame and pass triangle totals and the culled instance counter cover direct work only. |
+
+Compare `GpuHost.GpuDriven = false` with the default on the same placements. For native workload counts only, set `GpuHost.CaptureResidentCounts = true`. It copies the counts into one transfer buffer and waits for them. Leave it off when timing frames. Browsers never block for this readback. GPU render-stage timestamps exclude the compute passes, so compare end-to-end frame times too.
+
 ## Browser
 
 Serve the [exported project](projects.md) over HTTP and open `?tick=68&quality=review&profile=1`, or [load the published Outpost build](https://brilliant-wind-f8de.yeet.page/outpost-973caa09d85c/index.html?tick=68&quality=review&profile=1). Step once to tick 69. A browser agent can wait for and inspect that frame with Playwright.
