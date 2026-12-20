@@ -20,13 +20,18 @@ internal static partial class Program
     [JSImport("write", "profiles")]
     private static partial void WriteProfile(string key, string value);
 
+    // The page's loading notice. A total of 0 means the server sent no length.
+    [JSImport("progress", "loading")]
+    private static partial void LoadingProgress(double loaded, double total);
+
     // Exports with asset packs serve core.mpak from assets/. Fetch it before the game loads its assets.
     // Group packs download when the game calls LoadGroup. Embedded exports have no pack and keep their resources.
     [JSExport]
     public static async Task<bool> MountAssetPacks(string folder)
     {
 #if MANTIS_ASSET_PACKS
-        return await AssetPacks.MountAsync(new Uri(folder));
+        return await AssetPacks.MountAsync(new Uri(folder),
+            progress: (loaded, total) => LoadingProgress(loaded, total ?? 0));
 #else
         // Embedded exports never request a pack, so their sites have no missing files.
         return await Task.FromResult(false);

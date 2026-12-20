@@ -138,6 +138,26 @@ public sealed class AssetPackTests : IDisposable
         Assert.NotSame(forest, assets.LoadGroup("forest").Wait());
     }
 
+    private sealed class Served(byte[] body) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) =>
+            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(body) });
+    }
+
+    // A page that answers every path leaves embedded assets in place, so this never mounts the shared packs.
+    [Fact]
+    public async Task MountingReportsTheCorePackDownload()
+    {
+        byte[] page = new byte[200_000];
+        var reports = new List<(long Loaded, long? Total)>();
+        using var client = new HttpClient(new Served(page));
+        Assert.False(await AssetPacks.MountAsync(new Uri("https://example.test/game/assets"), client,
+            progress: (loaded, total) => reports.Add((loaded, total))));
+        Assert.NotEmpty(reports);
+        Assert.True(reports.Zip(reports.Skip(1)).All(p => p.First.Loaded < p.Second.Loaded));
+        Assert.Equal((page.Length, (long?)page.Length), reports[^1]);
+    }
+
     [Fact]
     public void HotReloadBringsBackLoadedGroupsWithTheEdits()
     {
