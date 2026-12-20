@@ -10,6 +10,7 @@ public static unsafe partial class Api
     private static N.TextureFormat ToNative(GPUTextureFormat format) => format switch
     {
         GPUTextureFormat.R8G8B8A8Unorm => N.TextureFormat.RGBA8Unorm,
+        GPUTextureFormat.R8Unorm => N.TextureFormat.R8Unorm,
         GPUTextureFormat.R8G8B8A8UnormSRGB => N.TextureFormat.RGBA8UnormSrgb,
         GPUTextureFormat.B8G8R8A8Unorm => N.TextureFormat.BGRA8Unorm,
         GPUTextureFormat.R16G16B16A16Float => N.TextureFormat.RGBA16Float,
@@ -28,6 +29,7 @@ public static unsafe partial class Api
     private static (uint Bytes, uint Block) TexelSize(GPUTextureFormat format) => format switch
     {
         GPUTextureFormat.R16G16B16A16Float => (8, 1),
+        GPUTextureFormat.R8Unorm => (1, 1),
         GPUTextureFormat.R32G32B32A32Float => (16, 1),
         GPUTextureFormat.BC5RGUnorm or GPUTextureFormat.BC7RGBAUnorm or GPUTextureFormat.BC7RGBAUnormSRGB
             or GPUTextureFormat.ASTC4X4Unorm or GPUTextureFormat.ASTC4X4UnormSRGB => (16, 4),
@@ -70,9 +72,15 @@ public static unsafe partial class Api
     public static nint CreateGPUTexture(nint device, in GPUTextureCreateInfo info)
     {
         var owner = Get<Device>(device);
-        if (info.Type != GPUTextureType.TextureType2D || info.LayerCountOrDepth > 1)
+        bool volume = info.Type == GPUTextureType.TextureType3D;
+        if (!volume && (info.Type != GPUTextureType.TextureType2D || info.LayerCountOrDepth > 1))
         {
-            Fail("Only single-layer 2D textures are supported.");
+            Fail("Only single-layer 2D textures and 3D textures are supported.");
+            return 0;
+        }
+        if (volume && (info.NumLevels > 1 || info.SampleCount != GPUSampleCount.SampleCount1))
+        {
+            Fail("3D textures have one level and one sample.");
             return 0;
         }
         var texture = new Texture
@@ -84,6 +92,8 @@ public static unsafe partial class Api
             Levels = Math.Max(1, info.NumLevels),
             Samples = Samples(info.SampleCount),
             Depth = info.Format == GPUTextureFormat.D32Float,
+            Volume = volume,
+            Layers = volume ? Math.Max(1, info.LayerCountOrDepth) : 1,
             Unfilterable = info.Format is GPUTextureFormat.D32Float or GPUTextureFormat.R32G32B32A32Float
         };
         var usage = N.TextureUsage.None;
@@ -95,15 +105,15 @@ public static unsafe partial class Api
         if (texture.Levels > 1 && Renderable(info.Format)) usage |= N.TextureUsage.RenderAttachment;
         var descriptor = N.TextureDescriptor.Init;
         descriptor.Usage = usage;
-        descriptor.Dimension = N.TextureDimension._2D;
-        descriptor.Size = new N.Extent3D { Width = info.Width, Height = info.Height, DepthOrArrayLayers = 1 };
+        descriptor.Dimension = volume ? N.TextureDimension._3D : N.TextureDimension._2D;
+        descriptor.Size = new N.Extent3D { Width = info.Width, Height = info.Height, DepthOrArrayLayers = texture.Layers };
         descriptor.Format = texture.Native;
         descriptor.MipLevelCount = texture.Levels;
         descriptor.SampleCount = texture.Samples;
         texture.Handle = PopScopes(owner, PushScopes(owner) ? W.DeviceCreateTexture(owner.Handle, &descriptor) : 0, W.TextureRelease);
         if (texture.Handle == 0) return 0;
         var view = N.TextureViewDescriptor.Init;
-        view.Dimension = N.TextureViewDimension._2D;
+        view.Dimension = volume ? N.TextureViewDimension._3D : N.TextureViewDimension._2D;
         view.BaseArrayLayer = 0;
         view.ArrayLayerCount = 1;
         texture.View = W.TextureCreateView(texture.Handle, &view);
@@ -299,6 +309,7 @@ public static unsafe partial class Api
             Samplers = info.NumSamplers,
             Uniforms = info.NumUniformBuffers,
             Multisampled = info.MultisampledSlots,
+            Volumes = info.VolumeSlots,
             Entry = entrypoint,
             Hash = hash
         });
@@ -361,10 +372,12 @@ public static unsafe partial class Api
     // Bit n marks an unfilterable texture in slot n, and bit 32 + n a multisampled one, which is
     // unfilterable too. Unbound slots count as filterable.
     private const int MultisampledBit = 32;
+    // Bit 16 + n marks a 3D texture in slot n. A stage has at most 16 texture slots.
+    private const int VolumeBit = 16;
 
-    // Before any texture is bound, the slots a shader declares multisampled.
+    // Before any texture is bound, the slots a shader declares multisampled or 3D.
     private static ulong DefaultSignature(Shader shader) =>
-        (ulong)shader.Multisampled | ((ulong)shader.Multisampled << MultisampledBit);
+        (ulong)shader.Multisampled | ((ulong)shader.Multisampled << MultisampledBit) | ((ulong)shader.Volumes << VolumeBit);
 
     private static ulong Signature(uint count, GPUTextureSamplerBinding[]? bindings)
     {
@@ -376,6 +389,7 @@ public static unsafe partial class Api
             var texture = Get<Texture>(bindings[i].Texture);
             if (texture.Samples > 1) signature |= (1ul << i) | (1ul << (MultisampledBit + i));
             else if (texture.Unfilterable) signature |= 1ul << i;
+            if (texture.Volume) signature |= 1ul << (VolumeBit + i);
         }
         return signature;
     }
@@ -426,7 +440,8 @@ public static unsafe partial class Api
             entries[2 * i].Texture = new N.TextureBindingLayout
             {
                 SampleType = unfilterable ? N.TextureSampleType.UnfilterableFloat : N.TextureSampleType.Float,
-                ViewDimension = N.TextureViewDimension._2D,
+                ViewDimension = (signature & (1ul << (VolumeBit + i))) != 0 ? N.TextureViewDimension._3D
+                    : N.TextureViewDimension._2D,
                 // A multisampled texture is read per sample with textureLoad, never filtered.
                 Multisampled = (signature & (1ul << (MultisampledBit + i))) != 0 ? 1u : 0u
             };
