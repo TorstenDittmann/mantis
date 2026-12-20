@@ -250,11 +250,19 @@ public sealed partial class Assets
     }
 
     private static string? EntryPath(string section, JsonElement value) =>
-        section is "materials" or "sprites" || value.ValueKind != JsonValueKind.String ? null : value.GetString();
+        section is "materials" or "sprites" ? null : FilePath(value);
+
+    // A file path, or the "path" of an entry with options such as a streamed sound.
+    private static string? FilePath(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.String => value.GetString(),
+        JsonValueKind.Object when value.TryGetProperty("path", out var path) && path.ValueKind == JsonValueKind.String => path.GetString(),
+        _ => null
+    };
 
     private bool Mine(JsonElement value)
     {
-        string? path = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        string? path = FilePath(value);
         string group = path == null || !AssetPack.ValidPath(path) ? AssetGroups.Core : _groups.GroupOf(path);
         return group == Group;
     }

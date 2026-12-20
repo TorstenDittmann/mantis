@@ -145,18 +145,69 @@ function cinematic(game, anchor, paused, yaw, renderer) {
     else requestAnimationFrame(frame);
 }
 
-function setupAudio(runtime) {
-    const button = $('#mute'), voices = new Map();
-    let context, muted = false, resuming = false;
+// Plays blocks posted from the main thread. Keep at most half a second queued.
+const mixProcessor = `
+class MantisMix extends AudioWorkletProcessor {
+    constructor() {
+        super();
+        this.queue = [];
+        this.offset = 0;
+        this.queued = 0;
+        this.port.onmessage = ({ data }) => {
+            if (data === 'flush') { this.queue = []; this.offset = 0; this.queued = 0; return; }
+            this.queue.push(data);
+            this.queued += data.length / 2;
+            while (this.queued > sampleRate / 2 && this.queue.length > 1) {
+                this.queued -= (this.queue.shift().length - this.offset) / 2;
+                this.offset = 0;
+            }
+        };
+    }
+    process(inputs, outputs) {
+        const [left, right] = outputs[0];
+        for (let i = 0; i < left.length; i++) {
+            const block = this.queue[0];
+            if (!block) { left[i] = right[i] = 0; continue; }
+            left[i] = block[this.offset];
+            right[i] = block[this.offset + 1];
+            this.offset += 2;
+            this.queued--;
+            if (this.offset >= block.length) { this.queue.shift(); this.offset = 0; }
+        }
+        return true;
+    }
+}
+registerProcessor('mantis-mix', MantisMix);
+`;
 
+function setupAudio(runtime, game) {
+    const button = $('#mute');
+    // Mix about 80 ms ahead of the audio clock, in at most 8192 frames per call.
+    const ahead = .08, trace = params.has('audiotrace');
+    let context, node, open = false, muted = false, resuming = false, sent = 0, pump = 0;
+
+    function audible() {
+        return open && context.state === 'running' && !muted && !document.hidden;
+    }
+    function sync() {
+        if (!open) return;
+        const on = audible();
+        game.AudioEnable(on);
+        if (!on) {
+            node.port.postMessage('flush');
+            sent = 0;
+        }
+    }
     function stop() {
-        for (const voice of voices.values()) voice.source.stop();
-        voices.clear();
+        if (!open) return;
+        game.AudioStop();
+        node.port.postMessage('flush');
+        sent = 0;
     }
     function disable() {
         button.hidden = true;
         muted = true;
-        stop();
+        sync();
     }
     function setMuted(value, blocked = false) {
         muted = value;
@@ -164,16 +215,38 @@ function setupAudio(runtime) {
         button.title = blocked ? 'Sound blocked. Retry sound (M)' : muted ? 'Unmute sound (M)' : 'Mute sound (M)';
         button.setAttribute('aria-label', blocked ? 'Retry sound' : 'Mute sound');
         $('#mute use').setAttribute('href', muted ? '#silent' : '#speaker');
-        if (muted) stop();
+        sync();
+    }
+    function mix() {
+        if (!audible()) return;
+        const rate = context.sampleRate, now = context.currentTime * rate;
+        // After a stall the queue has drained. Start again from the clock rather than fall behind.
+        if (sent < now) sent = now;
+        let wanted = Math.floor(now + ahead * rate - sent);
+        while (wanted >= 128) {
+            const frames = Math.min(wanted, 8192), at = game.AudioMix(frames) >>> 2;
+            const block = runtime.localHeapViewF32().slice(at, at + 2 * frames);
+            node.port.postMessage(block, [block.buffer]);
+            sent += frames;
+            wanted -= frames;
+        }
     }
     async function unlock(event) {
         if (!event.isTrusted || muted || resuming || button.hidden) return;
         try {
             if (!context || context.state === 'closed') {
-                context = new AudioContext();
-                context.addEventListener('statechange', () => {
-                    if (context.state !== 'running') stop();
-                });
+                open = false;
+                context = new AudioContext({ latencyHint: 'interactive' });
+                context.addEventListener('statechange', sync);
+                const url = URL.createObjectURL(new Blob([mixProcessor], { type: 'text/javascript' }));
+                resuming = true;
+                try { await context.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
+                node = new AudioWorkletNode(context, 'mantis-mix', { numberOfInputs: 0, outputChannelCount: [2] });
+                node.connect(context.destination);
+                game.AudioOpen(context.sampleRate, trace);
+                open = true;
+                clearInterval(pump);
+                pump = setInterval(mix, 20);
             }
             // Some embedded browsers keep this promise pending until activation.
             // One attempt is enough. Never queue sounds against a stopped clock.
@@ -181,79 +254,16 @@ function setupAudio(runtime) {
                 resuming = true;
                 await context.resume();
             }
+            sync();
         } catch (error) {
             if (error?.name === 'NotAllowedError' || error?.name === 'SecurityError') {
                 if (!muted) setMuted(true, true);
             } else disable();
         } finally { resuming = false; }
     }
-    function play(slot, data, length, rate, loop, left, right, pitch, offset = 0) {
-        if (context?.state !== 'running' || muted || document.hidden || !length) return false;
-        try {
-            voices.get(slot)?.source.stop();
-            const buffer = context.createBuffer(1, length, rate);
-            // The PCM array is pinned only for this synchronous call.
-            const start = data >>> 2;
-            buffer.getChannelData(0).set(runtime.localHeapViewF32().subarray(start, start + length));
-            const source = context.createBufferSource();
-            source.buffer = buffer;
-            source.loop = loop;
-            source.playbackRate.value = pitch;
-            // Both hosts use the same C# listener transform and gain law.
-            const l = context.createGain(), r = context.createGain();
-            l.gain.value = left;
-            r.gain.value = right;
-            const pair = context.createChannelMerger(2);
-            source.connect(l).connect(pair, 0, 0);
-            source.connect(r).connect(pair, 0, 1);
-            pair.connect(context.destination);
-            source.onended = () => {
-                // A replaced voice can finish after its successor starts.
-                if (voices.get(slot)?.source === source) voices.delete(slot);
-                source.disconnect();
-                l.disconnect();
-                r.disconnect();
-                pair.disconnect();
-            };
-            // The offset is in clip time, so pitch does not change where the voice begins.
-            source.start(0, offset / rate);
-            voices.set(slot, { source, l, r, left, right, pitch, loop });
-            return true;
-        } catch { disable(); return false; }
-    }
-    function update(slot, left, right, pitch) {
-        const voice = voices.get(slot);
-        if (!voice) return false;
-        const now = context.currentTime;
-        // Ramp toward each tick's values, so fades and pitch sags stay smooth between ticks.
-        if (voice.left !== left || voice.right !== right) {
-            voice.l.gain.setTargetAtTime(left, now, .005);
-            voice.r.gain.setTargetAtTime(right, now, .005);
-            voice.left = left;
-            voice.right = right;
-        }
-        if (voice.pitch !== pitch) {
-            voice.source.playbackRate.setTargetAtTime(pitch, now, .005);
-            voice.pitch = pitch;
-        }
-        return true;
-    }
-    // Loops follow the ticks. Silence them while playback holds, and the next tick restarts them.
-    function holdLoops() {
-        for (const [slot, voice] of voices) if (voice.loop) release(slot);
-    }
-    function release(slot) {
-        const voice = voices.get(slot);
-        if (!voice) return;
-        voices.delete(slot);
-        // Fade out instead of cutting a loop mid-cycle.
-        const now = context.currentTime;
-        voice.l.gain.setTargetAtTime(0, now, .01);
-        voice.r.gain.setTargetAtTime(0, now, .01);
-        try { voice.source.stop(now + .06); } catch { voice.source.stop(); }
-    }
-    runtime.setModuleImports('audio', { play, update, stop: release });
-    if (typeof AudioContext !== 'function') return null;
+    // Tests read the mixer's counters and, with ?audiotrace, its commands.
+    window.mantisAudio = () => open ? JSON.parse(game.AudioStatus()) : null;
+    if (typeof AudioContext !== 'function' || typeof AudioWorkletNode !== 'function') return null;
 
     function toggle(event) {
         setMuted(!muted);
@@ -269,8 +279,9 @@ function setupAudio(runtime) {
         if (event.code === 'KeyM') toggle(event);
         else unlock(event);
     });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
-    return { stop, hold: holdLoops };
+    document.addEventListener('visibilitychange', sync);
+    // Loops follow the ticks. Silence them while playback holds, and the next tick restarts them.
+    return { stop, hold: () => { if (open) game.AudioHold(); } };
 }
 
 async function start() {
@@ -350,7 +361,7 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer
     $('#action').textContent = action;
     $('[data-input=use]').textContent = action;
     canvas.setAttribute('aria-label', title + '. Move with the arrow keys. Space: ' + action + '.');
-    const sounds = game.Seed ? setupAudio(runtime) : null;
+    const sounds = game.Seed && game.AudioOpen ? setupAudio(runtime, game) : null;
     const end = Math.max(last, anchor);
     let is3D = params.get('view') !== '2d';
     let tick = game.Seek(anchor), completed = game.Completed();

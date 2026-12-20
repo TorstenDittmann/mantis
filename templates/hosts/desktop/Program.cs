@@ -79,6 +79,19 @@ try
     // The CLI's watch mode prepares edited assets and names them in this file. See docs/hot-reload.md.
     string? reloadSignal = mode == "play" ? Take("--reload") : null;
     string? reloadCaptures = reloadSignal != null ? Take("--reload-captures") : null;
+    // Save the sound to a WAV file: what the device plays in play mode, or an offline mix of the range in sequence mode.
+    string? soundPath = mode switch
+    {
+        "play" => Take("--record-audio"),
+        "sequence" => Take("--audio"),
+        _ => null
+    };
+    if (soundPath != null)
+    {
+        soundPath = Path.GetFullPath(soundPath);
+        if (!soundPath.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) || Path.Exists(soundPath))
+            throw new ArgumentException("Choose a new WAV path for the sound.");
+    }
     Mantis.Game.Game game = new ProjectGame();
     bool commands = mode == "play" && !game.Cinematic && game is CommandGame;
     string? bind = commands ? Take("--bind") : null, swap = commands ? Take("--swap") : null;
@@ -150,7 +163,8 @@ try
             };
         return quality;
     }
-    using var audio = mode == "play" ? new NativeAudio(SoundClip.SampleRate, AudioPlayer.SlotCount) : null;
+    using var audio = mode == "play" ? new NativeAudio() : null;
+    if (audio != null && soundPath != null) audio.Record(soundPath);
     Scene? drawn = null;
     void Draw(string? png = null)
     {
@@ -236,9 +250,25 @@ try
         // Keep the same host and GPU resource cache alive across the entire sequence.
         Directory.CreateDirectory(path!);
         int count = 0;
+        // Mix the range offline at a fixed number of frames per tick, so sound and frames line up in a video.
+        using var recorder = soundPath == null ? null : WaveRecorder.Create(soundPath, NativeAudio.DefaultRate);
+        var mixer = recorder == null ? null : new SoundMixer(NativeAudio.DefaultRate) { Capture = recorder };
+        var sounds = mixer == null ? null : new AudioPlayer(mixer);
+        var mixed = new float[2 * (NativeAudio.DefaultRate / ProjectGame.TicksPerSecond + 1)];
+        double owed = 0;
+        void Listen()
+        {
+            if (sounds == null) return;
+            sounds.Advance(game);
+            owed += (double)NativeAudio.DefaultRate / ProjectGame.TicksPerSecond;
+            int frames = (int)owed;
+            owed -= frames;
+            mixer!.Mix(mixed.AsSpan(0, 2 * frames));
+        }
+        if (game.Tick == tick) Listen();
         for (int target = tick; target <= until; target += stride)
         {
-            while (game.Tick < target && session.Step()) { }
+            while (game.Tick < target && session.Step()) Listen();
             if (game.Tick != target) break;
             string file = Path.Combine(path!, $"{count:D6}.png");
             if (File.Exists(file)) throw new IOException($"Frame already exists at {file}.");
@@ -253,6 +283,11 @@ try
             ["start"] = tick, ["last"] = tick + (count - 1) * stride, ["stride"] = stride, ["frames"] = count,
             ["litFrames"] = litFrames,
             ["ticksPerSecond"] = ProjectGame.TicksPerSecond, ["driver"] = host.Driver, ["quality"] = Settings(),
+            ["audio"] = recorder == null ? null : new JsonObject
+            {
+                ["path"] = soundPath, ["sampleRate"] = recorder.SampleRate, ["frames"] = recorder.Frames,
+                ["clipsStarted"] = mixer!.ClipsStarted, ["loopsStarted"] = mixer.LoopsStarted
+            },
             ["worldFormat"] = host.WorldFormat, ["hdrStatus"] = host.HdrStatus, ["hdrReason"] = host.HdrReason,
             ["temporalStatus"] = host.TemporalStatus, ["temporalResets"] = host.TemporalResets,
             ["effects"] = Json.List(host.ActiveEffects),
@@ -286,16 +321,14 @@ try
         ["rendererBuild"] = typeof(NativeHost).Module.ModuleVersionId, ["quality"] = Settings(),
         ["measurements"] = measurements, ["debug"] = Inspection(),
         ["audio"] = audio == null ? null : new JsonObject { ["driver"] = audio.Driver, ["muted"] = audio.Muted,
-        ["clipsQueued"] = audio.ClipsQueued, ["loopsStarted"] = audio.LoopsStarted }
+        ["sampleRate"] = audio.SampleRate, ["clipsQueued"] = audio.ClipsQueued, ["loopsStarted"] = audio.LoopsStarted }
     }.ToJsonString();
     output.WriteLine(path == null ? Receipt() : Capture(path, Receipt, Draw));
     return 0;
 
     void Play(NativeAudio sound)
     {
-        var effects = new AudioPlayer(
-            (slot, samples, loop, mix, offset) => sound.Start(slot, samples, loop, mix.Left, mix.Right, mix.Pitch, offset),
-            (slot, mix) => sound.Update(slot, mix.Left, mix.Right, mix.Pitch), sound.Stop);
+        var effects = new AudioPlayer(sound);
         var pending = new Queue<GameInput>();
         var clock = new FixedClock(ProjectGame.TicksPerSecond);
         var reloader = reloadSignal == null ? null : new Reloader(reloadSignal, reloadCaptures, profiles, session, host, output,

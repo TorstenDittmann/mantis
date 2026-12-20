@@ -73,6 +73,33 @@ public sealed class AssetPackTests : IDisposable
     }
 
     [Fact]
+    public void SoundsWithOptionsFollowTheirFileIntoAGroup()
+    {
+        string tone = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Source())!, "..", "fixtures", "audio", "tone-mono.ogg"));
+        Directory.CreateDirectory(Path.Combine(Assets, "town"));
+        File.Copy(tone, Path.Combine(Assets, "town", "bell.ogg"));
+        File.Copy(tone, Path.Combine(Assets, "click.ogg"));
+        File.WriteAllText(Path.Combine(Assets, "manifest.json"), """
+            { "sounds": { "click": "click.ogg", "bell": { "path": "town/bell.ogg", "stream": true } } }
+            """);
+        File.WriteAllText(Path.Combine(Assets, "packs.json"), """{ "groups": { "town": ["town/"] } }""");
+        string packs = Path.Combine(_dir.FullName, "packs");
+        Assert.Equal(["town/bell.ogg"], AssetPacks.Write(Assets, packs)["town"].Entries.Select(e => e.Path));
+
+        foreach (var assets in new[] { Game.Assets.LoadDirectory(Assets), Game.Assets.LoadPacks(packs) })
+        {
+            Assert.Equal(["sound:click"], Ids(assets));
+            Assert.Throws<InvalidDataException>(() => assets.Sound("bell"));
+            var town = assets.LoadGroup("town").Wait();
+            Assert.Equal(["sound:bell"], Ids(town));
+            Assert.True(town.Sound("bell").Streamed);
+            Assert.Same(assets.Sound("click"), town.Sound("click"));
+        }
+    }
+
+    private static string Source([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;
+
+    [Fact]
     public void WithoutGroupsEverythingIsCore()
     {
         WriteAssets(groups: false);

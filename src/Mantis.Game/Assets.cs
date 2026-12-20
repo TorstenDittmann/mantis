@@ -10,6 +10,9 @@ namespace Mantis.Game;
 
 public sealed record MeshLevelInfo(int Vertices, int Triangles, int Tangents);
 
+/// <summary>The format of a sound asset. Frames are samples per channel.</summary>
+public sealed record SoundInfo(int Rate, int Channels, int Frames, float Duration, bool Streamed, int LoopStart, int LoopEnd);
+
 /// <summary>One prepared texture. FallbackBytes is the RGBA8 chain a host keeps without any listed encoding.</summary>
 public sealed record TextureInfo(string Path, string Role, int Width, int Height, int Levels, int Anisotropy,
     IReadOnlyDictionary<string, long> Formats, long FallbackBytes)
@@ -52,6 +55,8 @@ public sealed record AssetInfo(string Kind, string Id, string? Source = null,
     public IReadOnlyDictionary<string, float>? Clips { get; init; }
     /// <summary>Prepared textures of a scene with the bytes of each encoding. Hosts keep one encoding resident.</summary>
     public IReadOnlyList<TextureInfo>? Textures { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SoundInfo? Sound { get; init; }
 }
 
 /// <summary>Validated game assets. Meshes and atlas pixels are shared across draws and sessions.</summary>
@@ -69,6 +74,7 @@ public sealed partial class Assets
     private readonly Dictionary<string, ScreenShader> _screens = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ResolveShader> _resolves = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ParticleEffect> _particles = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SoundClip> _sounds = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Font> _fonts = new(StringComparer.Ordinal);
     private readonly List<AssetInfo> _metadata = [];
     private readonly List<string> _globalNames = [];
@@ -94,6 +100,13 @@ public sealed partial class Assets
     public ResolveShader Resolve(string id) => Lookup(static a => a._resolves, "resolve", id);
     /// <summary>A particle effect from the manifest's particles section. Start emitters from it. See docs/particles.md.</summary>
     public ParticleEffect Particles(string id) => Lookup(static a => a._particles, "particle effect", id);
+    /// <summary>
+    /// An Ogg Vorbis or WAV sound from the manifest's sounds section. Loading reads only headers:
+    /// short clips decode on first playback and long ones stream. See docs/audio.md.
+    /// </summary>
+    public SoundClip Sound(string id) => Lookup(static a => a._sounds, "sound", id);
+    /// <summary>This set's sound assets by ID, for example to preload them on a loading screen.</summary>
+    public IReadOnlyDictionary<string, SoundClip> Sounds => _sounds;
     /// <summary>A TTF, OTF, WOFF or WOFF2 face from the manifest's fonts section. Build a Typeface from it. See docs/fonts.md.</summary>
     public Font Font(string id) => Lookup(static a => a._fonts, "font", id);
 
@@ -248,6 +261,7 @@ public sealed partial class Assets
         var screenFiles = new Dictionary<string, ScreenShader>(StringComparer.Ordinal);
         var resolveFiles = new Dictionary<string, ResolveShader>(StringComparer.Ordinal);
         var prefabs = new Dictionary<string, string>(StringComparer.Ordinal);
+        var soundFiles = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         foreach (var section in root.EnumerateObject())
         {
             if (section.Name == "atlas")
@@ -258,7 +272,7 @@ public sealed partial class Assets
                 if (Group == AssetGroups.Core) ReadGlobals(section.Value);
                 continue;
             }
-            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "screens" or "resolves" or "particles" or "fonts"))
+            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "screens" or "resolves" or "particles" or "sounds" or "fonts"))
                 throw new InvalidDataException($"Unsupported asset section '{section.Name}'.");
             if (section.Value.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException($"Expected an object of stable IDs in '{section.Name}'.");
@@ -351,6 +365,9 @@ public sealed partial class Assets
                         }
                         _resolves.Add(id, resolve);
                         _metadata.Add(new("resolve", id, resolvePath) { Parameters = [.. resolve.Parameters] });
+                        break;
+                    case "sounds":
+                        AddSound(id, value, open, soundFiles);
                         break;
                     case "particles":
                         string effectPath = PathFor(value, id, ".json");
@@ -469,6 +486,75 @@ public sealed partial class Assets
         catch (Exception e) when (e is IOException or InvalidDataException)
         {
             // The project host reports the base exception, including during static initialization.
+            throw new InvalidDataException($"Asset '{id}' (Assets/{path}) failed to load. {e.Message}");
+        }
+    }
+
+    // A path, or { "path": "...", "stream": true, "loopStart": 1.5, "loopEnd": 9 } with times in seconds.
+    private void AddSound(string id, JsonElement value, Func<string, Stream?> open, Dictionary<string, byte[]> files)
+    {
+        bool? stream = null;
+        float? loopStart = null, loopEnd = null;
+        JsonElement pathValue = value;
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in value.EnumerateObject())
+                switch (property.Name)
+                {
+                    case "path": pathValue = property.Value; break;
+                    case "stream" when property.Value.ValueKind is JsonValueKind.True or JsonValueKind.False:
+                        stream = property.Value.GetBoolean();
+                        break;
+                    case "loopStart" when property.Value.TryGetSingle(out float start): loopStart = start; break;
+                    case "loopEnd" when property.Value.TryGetSingle(out float end): loopEnd = end; break;
+                    default: throw new InvalidDataException($"Sound '{id}' has an invalid property '{property.Name}'.");
+                }
+            if (pathValue.ValueKind == JsonValueKind.Object) throw new InvalidDataException($"Sound '{id}' needs a path.");
+        }
+        string path = PathFor(pathValue, id, ".ogg", ".wav");
+        if (!files.TryGetValue(path, out var bytes))
+        {
+            bytes = Decode(id, path, open, ReadAll);
+            files.Add(path, bytes);
+        }
+        var clip = Decode(id, path, _ => SoundClip.Load(bytes, stream));
+        if (loopStart != null || loopEnd != null)
+        {
+            try
+            {
+                clip = clip.WithLoop(loopStart ?? 0, loopEnd);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                throw new InvalidDataException($"Sound '{id}' needs 0 <= loopStart < loopEnd <= its duration of {clip.Duration:0.###} s.");
+            }
+        }
+        _sounds.Add(id, clip);
+        _metadata.Add(new("sound", id, path)
+        {
+            Sound = new(clip.Rate, clip.Channels, clip.Frames, clip.Duration, clip.Streamed, clip.LoopStart, clip.LoopEnd)
+        });
+    }
+
+    private static byte[] ReadAll(Stream stream)
+    {
+        if (stream.CanSeek && stream.Length > SoundFileLimit) throw new InvalidDataException("Sound files are limited to 512 MB.");
+        using var copy = new MemoryStream();
+        stream.CopyTo(copy);
+        if (copy.Length > SoundFileLimit) throw new InvalidDataException("Sound files are limited to 512 MB.");
+        return copy.ToArray();
+    }
+
+    private const long SoundFileLimit = 512L << 20;
+
+    private static T Decode<T>(string id, string path, Func<string, T> read)
+    {
+        try
+        {
+            return read(path);
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException)
+        {
             throw new InvalidDataException($"Asset '{id}' (Assets/{path}) failed to load. {e.Message}");
         }
     }

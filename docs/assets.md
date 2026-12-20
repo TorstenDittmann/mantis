@@ -60,6 +60,7 @@ The example uses `Mantis.Game` and `System.Numerics`. Treat shared mesh arrays a
 | `meshes` (.vox) | MagicaVoxel 150 with one SIZE, XYZI and RGBA chunk. Coordinates keep their original axes, centered on the size box. Index zero is empty. The loader removes internal faces and merges adjacent coplanar faces with matching palette indices. |
 | [`fonts`](fonts.md) (.ttf, .otf, .woff, .woff2) | One font face per ID, with TrueType or CFF outlines, including CID-keyed CJK fonts. Read `assets.Font(id)` and combine faces into a `Typeface`. Collections load their first face. |
 | `materials` | RGBA multipliers written as `#RRGGBB` or `#RRGGBBAA`. Alpha defaults to 255. |
+| [`sounds`](audio.md#load-recorded-sounds) (.ogg, .wav) | Ogg Vorbis, or WAV in 8, 16, 24 or 32-bit PCM or 32 or 64-bit float, mono or stereo, 8 to 192 kHz. Loading reads headers only. Short clips decode on first playback and long ones stream. |
 
 For lit world draws, [pack a metallic-roughness atlas](materials.md) from matching RGBA8 images and assign `Mesh.Material`. This is an opt-in C# workflow. Use the `scenes` section for textured GLBs. The `meshes` section keeps its original flattening behavior.
 

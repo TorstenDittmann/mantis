@@ -101,12 +101,14 @@ public sealed class SpatialAudioTests
             slots.Add(slot);
             return true;
         }, (slot, left, right) => true);
-        var events = Enumerable.Repeat("legacy", AudioPlayer.VoiceLimit).ToArray();
+        // Games can lower the default of 64 voices. Events per tick are capped at 32.
+        game.Audio.VoiceLimit = 16;
+        var events = Enumerable.Repeat("legacy", 16).ToArray();
         events[3] = "quiet";
         game.Play(player, events);
         game.Play(player, "legacy", "quiet", "legacy");
         // Slot 3 is replaced first, the quiet cue is suppressed, then slot 0 is oldest.
-        Assert.Equal(Enumerable.Range(0, AudioPlayer.VoiceLimit).Concat([3, 0]), slots);
+        Assert.Equal(Enumerable.Range(0, 16).Concat([3, 0]), slots);
     }
 
     private sealed class Probe : Game.Game

@@ -5,11 +5,16 @@ namespace Mantis.Game;
 public enum AudioGroup { Effects, Ambience, Music, Dialogue, UI }
 
 /// <summary>World-space listening position and the direction of the listener's right ear.</summary>
-public readonly record struct AudioListener(Vector3 Position, Vector3 Right);
+public readonly record struct AudioListener(Vector3 Position, Vector3 Right)
+{
+    /// <summary>Units per second, for Doppler. Zero for a still listener.</summary>
+    public Vector3 Velocity { get; init; }
+}
 
 /// <summary>
-/// A mono effect. Omit Position for a centered sound independent of listener movement. Pitch is a
-/// playback rate from 1/8 to 8: 2 plays an octave higher and twice as fast.
+/// A sound to play. Omit Position for a centered sound independent of listener movement. Pitch is a
+/// playback rate from 1/8 to 8: 2 plays an octave higher and twice as fast. A positioned stereo
+/// clip keeps its channels and is balanced by the pan, so use mono clips for point sources.
 /// </summary>
 public readonly record struct SpatialSound(SoundClip Clip, Vector3? Position = null, float Volume = 1,
     float ReferenceDistance = 1, float MaxDistance = 50, AudioGroup Group = AudioGroup.Effects, float Pitch = 1)
@@ -23,10 +28,46 @@ public readonly record struct SpatialSound(SoundClip Clip, Vector3? Position = n
     /// chosen on reset, so replays send the same commands.
     /// </summary>
     public float StartOffset { get; init; }
+
+    /// <summary>
+    /// When every one-shot voice is busy, a sound only replaces one of equal or lower priority. Among
+    /// equals the quietest and then the oldest goes. Use higher values for dialogue or the player's
+    /// own weapon, so a crowd of quiet impacts cannot steal them.
+    /// </summary>
+    public int Priority { get; init; }
+
+    /// <summary>The name of a bus from <see cref="AudioMixer.AddBus"/>. Null routes to the Group's bus.</summary>
+    public string? Bus { get; init; }
+
+    /// <summary>Low-pass cutoff in hertz for this voice, such as a muffled radio. Zero leaves it open.</summary>
+    public float LowPass { get; init; }
+
+    /// <summary>
+    /// Low-pass cutoff in hertz the voice reaches at MaxDistance, falling from 20 kHz at the reference
+    /// distance, so far sounds lose their edge. Zero turns it off. Needs a Position.
+    /// </summary>
+    public float DistanceLowPass { get; init; }
+
+    /// <summary>From 0, clear, to 1, behind a wall: the voice loses half its gain and is filtered down to 600 Hz.</summary>
+    public float Occlusion { get; init; }
+
+    /// <summary>Source velocity in units per second, for Doppler.</summary>
+    public Vector3 Velocity { get; init; }
+
+    /// <summary>Doppler strength: 0 is off, 1 is physical. Shifts the pitch from source and listener velocities.</summary>
+    public float Doppler { get; init; }
 }
 
-/// <summary>Stereo gains and playback rate for one host voice.</summary>
-public readonly record struct VoiceMix(float Left, float Right, float Pitch = 1);
+/// <summary>
+/// Stereo gains, playback rate, bus and per-voice low-pass cutoff (0 for open) for one host voice.
+/// </summary>
+public readonly record struct VoiceMix(float Left, float Right, float Pitch = 1)
+{
+    /// <summary>The <see cref="AudioBus.Index"/> the voice feeds. Zero is the master bus.</summary>
+    public int Bus { get; init; }
+    /// <summary>Low-pass cutoff in hertz, or zero for none.</summary>
+    public float Cutoff { get; init; }
+}
 
 /// <summary>
 /// The looping sounds a game wants audible after the current tick, keyed by stable names.
@@ -61,11 +102,26 @@ public sealed class AudioLoops
     public void Clear() => _items.Clear();
 }
 
-/// <summary>Shared stereo gain law for native and web audio.</summary>
+/// <summary>
+/// Shared gain law and bus layout for native and web audio. The master bus is index 0 and starts
+/// with a <see cref="Limiter"/>. Each <see cref="AudioGroup"/> has a bus after it, in enum order.
+/// </summary>
 public sealed class AudioMixer
 {
+    public const int DefaultVoiceLimit = AudioPlayer.VoiceLimit;
     private readonly float[] _groups = [1, 1, 1, 1, 1];
-    private float _master = 1;
+    private readonly List<AudioBus> _buses = [];
+    private float _master = 1, _speed = 343;
+    private int _voiceLimit = DefaultVoiceLimit;
+
+    public AudioMixer()
+    {
+        var master = new AudioBus("master", 0, null);
+        master.Effects.Add(new Limiter());
+        _buses.Add(master);
+        foreach (var group in Enum.GetValues<AudioGroup>())
+            _buses.Add(new AudioBus(group.ToString().ToLowerInvariant(), _buses.Count, master));
+    }
 
     public float MasterVolume
     {
@@ -77,6 +133,48 @@ public sealed class AudioMixer
     {
         get => _groups[Index(group)];
         set => _groups[Index(group)] = Volume(value);
+    }
+
+    /// <summary>How many one-shot voices may play at once, from 1 to <see cref="AudioPlayer.MaxVoices"/>. Defaults to 64.</summary>
+    public int VoiceLimit
+    {
+        get => _voiceLimit;
+        set => _voiceLimit = value is >= 1 and <= AudioPlayer.MaxVoices ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), $"Voice limit must be between 1 and {AudioPlayer.MaxVoices}.");
+    }
+
+    /// <summary>Units per second, for Doppler. Defaults to 343, metres per second in air.</summary>
+    public float SpeedOfSound
+    {
+        get => _speed;
+        set => _speed = float.IsFinite(value) && value > 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    }
+
+    public AudioBus Master => _buses[0];
+    public IReadOnlyList<AudioBus> Buses => _buses;
+    public AudioBus Bus(AudioGroup group) => _buses[1 + Index(group)];
+
+    public AudioBus Bus(string name)
+    {
+        foreach (var bus in _buses)
+            if (bus.Name == name) return bus;
+        throw new ArgumentException($"Unknown audio bus '{name}'.", nameof(name));
+    }
+
+    /// <summary>
+    /// Add a bus that feeds output, or the master bus. Route a sound to it with
+    /// <see cref="SpatialSound.Bus"/>, for example a cave bus with its own reverb.
+    /// </summary>
+    public AudioBus AddBus(string name, AudioBus? output = null)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        output ??= Master;
+        if (!_buses.Contains(output)) throw new ArgumentException("The output bus belongs to another mixer.", nameof(output));
+        if (_buses.Any(bus => bus.Name == name)) throw new ArgumentException($"Bus '{name}' already exists.", nameof(name));
+        if (_buses.Count == SoundMixer.MaxBuses) throw new InvalidOperationException($"At most {SoundMixer.MaxBuses} buses.");
+        var added = new AudioBus(name, _buses.Count, output);
+        _buses.Add(added);
+        return added;
     }
 
     private int Index(AudioGroup group) => (uint)group < _groups.Length ? (int)group
@@ -96,8 +194,8 @@ public sealed class AudioMixer
         : throw new ArgumentOutOfRangeException(nameof(sound), "Pitch must be between 1/8 and 8.");
 
     /// <summary>
-    /// The first sample a voice plays for <see cref="SpatialSound.StartOffset"/>, wrapped into a loop's
-    /// cycle. Returns null for a one-shot that would start past its end.
+    /// The first frame a voice plays for <see cref="SpatialSound.StartOffset"/>. A loop wraps it into
+    /// the clip's loop region. Returns null for a one-shot that would start past its end.
     /// </summary>
     public static int? StartSample(SpatialSound sound, bool loop)
     {
@@ -105,18 +203,59 @@ public sealed class AudioMixer
         float seconds = sound.StartOffset;
         if (!(float.IsFinite(seconds) && seconds >= 0))
             throw new ArgumentOutOfRangeException(nameof(sound), "Start offset must be finite and not negative.");
-        int length = sound.Clip.Samples.Length;
-        double sample = Math.Round((double)seconds * SoundClip.SampleRate);
-        if (loop) return (int)(sample % length);
-        return sample < length ? (int)sample : null;
+        var clip = sound.Clip;
+        double sample = Math.Round((double)seconds * clip.Rate);
+        if (loop)
+            return sample < clip.LoopEnd ? (int)sample
+                : clip.LoopStart + (int)((sample - clip.LoopStart) % (clip.LoopEnd - clip.LoopStart));
+        return sample < clip.Frames ? (int)sample : null;
     }
 
-    /// <summary>Stereo gains and validated pitch for a sound.</summary>
+    /// <summary>Stereo gains, pitch with Doppler, bus and low-pass cutoff for a sound.</summary>
     public VoiceMix Mix(SpatialSound sound, AudioListener listener)
     {
         var (left, right) = Gains(sound, listener);
-        return new(left, right, Pitch(sound));
+        float pitch = Pitch(sound), cutoff = Check(sound.LowPass, 0, float.MaxValue, "Low-pass cutoff");
+        float occlusion = Check(sound.Occlusion, 0, 1, "Occlusion");
+        float doppler = Check(sound.Doppler, 0, 10, "Doppler");
+        Check(sound.DistanceLowPass, 0, float.MaxValue, "Distance low-pass");
+        if (occlusion > 0)
+        {
+            float muffle = 20_000 * MathF.Pow(600f / 20_000, occlusion);
+            cutoff = cutoff > 0 ? MathF.Min(cutoff, muffle) : muffle;
+            left *= 1 - .5f * occlusion;
+            right *= 1 - .5f * occlusion;
+        }
+        if (sound.Position is { } source)
+        {
+            var offset = listener.Position - source;
+            float distance = offset.Length();
+            if (sound.DistanceLowPass > 0 && distance > sound.ReferenceDistance)
+            {
+                float t = Math.Clamp((distance - sound.ReferenceDistance) / (sound.MaxDistance - sound.ReferenceDistance), 0, 1);
+                float far = 20_000 * MathF.Pow(MathF.Min(sound.DistanceLowPass, 20_000) / 20_000, t);
+                cutoff = cutoff > 0 ? MathF.Min(cutoff, far) : far;
+            }
+            if (doppler > 0 && distance > 0)
+            {
+                // Velocities along the line between them: the source toward the listener, the listener toward the source.
+                var toward = offset / distance;
+                float limit = .9f * _speed;
+                float sourceSpeed = Math.Clamp(doppler * Vector3.Dot(Finite(sound.Velocity), toward), -limit, limit);
+                float listenerSpeed = Math.Clamp(doppler * Vector3.Dot(Finite(listener.Velocity), -toward), -limit, limit);
+                pitch = Math.Clamp(pitch * (_speed + listenerSpeed) / (_speed - sourceSpeed), SpatialSound.MinPitch, SpatialSound.MaxPitch);
+            }
+        }
+        int bus = sound.Bus is { } name ? Bus(name).Index : 1 + Index(sound.Group);
+        return new(left, right, pitch) { Bus = bus, Cutoff = cutoff };
     }
+
+    private static Vector3 Finite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z) ? v
+        : throw new ArgumentException("Velocities must be finite.");
+
+    private static float Check(float value, float min, float max, string name) =>
+        float.IsFinite(value) && value >= min && value <= max ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), $"{name} must be between {min} and {max}.");
 
     private static float Volume(float value) => value is >= 0 and <= 1 ? value
         : throw new ArgumentOutOfRangeException(nameof(value), "Volume must be between zero and one.");
@@ -145,17 +284,20 @@ public sealed class AudioMixer
 }
 
 /// <summary>
-/// Called by a playback host after each live or replay tick. One-shot event voices use slots
-/// 0 to <see cref="VoiceLimit"/> - 1 and loops use the slots after them, up to
-/// <see cref="SlotCount"/>. The host replaces a voice on Start, returns false from Update when
-/// that voice has finished or stopped, and fades a voice out on Stop. Every command derives from
-/// game state and events, so the same replay sends the same commands in the same order.
+/// Called by a playback host after each live or replay tick. One-shot event voices use slots 0 to
+/// <see cref="MaxVoices"/> - 1, of which the game's <see cref="AudioMixer.VoiceLimit"/> are used,
+/// and loops use the <see cref="LoopLimit"/> slots after them, up to <see cref="SlotCount"/>. The
+/// host replaces a voice on Start, returns false from Update when that voice has finished or
+/// stopped, and fades a voice out on Stop. Every command derives from game state and events, so
+/// the same replay sends the same commands in the same order.
 /// </summary>
 public sealed class AudioPlayer
 {
-    public const int VoiceLimit = 16;
+    /// <summary>The default one-shot voice limit. Games change it with <see cref="AudioMixer.VoiceLimit"/>.</summary>
+    public const int VoiceLimit = 64;
+    public const int MaxVoices = 256;
     public const int LoopLimit = AudioLoops.Limit;
-    public const int SlotCount = VoiceLimit + LoopLimit;
+    public const int SlotCount = MaxVoices + LoopLimit;
     public delegate bool Start(int slot, float[] samples, float left, float right);
     public delegate bool Update(int slot, float left, float right);
     public delegate bool StartVoice(int slot, float[] samples, bool loop, VoiceMix mix);
@@ -163,16 +305,19 @@ public sealed class AudioPlayer
     public delegate bool StartVoiceAt(int slot, float[] samples, bool loop, VoiceMix mix, int offset);
     public delegate bool UpdateVoice(int slot, VoiceMix mix);
     public delegate void StopVoice(int slot);
-    private readonly StartVoiceAt _start;
-    private readonly UpdateVoice _update;
-    private readonly StopVoice _stop;
-    private readonly Voice[] _voices = new Voice[VoiceLimit];
+    private readonly IAudioHost _host;
+    private readonly Voice[] _voices = new Voice[MaxVoices];
     private readonly Loop[] _loops = new Loop[LoopLimit];
     private readonly AudioLoops _wanted = new();
     private long _serial;
 
     private record struct Voice(SpatialSound Sound, float Level, long Order);
     private record struct Loop(string? Key, SpatialSound Sound, bool Playing);
+
+    /// <summary>One-shots that replaced a playing voice.</summary>
+    public int Stolen { get; private set; }
+    /// <summary>One-shots dropped because every voice was busy with a louder or more important sound.</summary>
+    public int Dropped { get; private set; }
 
     /// <summary>A host without pitch or loop support. Loops stay silent and pitch is ignored.</summary>
     public AudioPlayer(Start start, Update update) : this(
@@ -186,38 +331,59 @@ public sealed class AudioPlayer
         this((slot, samples, loop, mix, _) => start(slot, samples, loop, mix), update, stop)
     { }
 
-    public AudioPlayer(StartVoiceAt start, UpdateVoice update, StopVoice stop)
+    /// <summary>
+    /// A host that plays mono 24 kHz sample arrays. It skips recordings at other rates, stereo
+    /// clips and streamed clips, and ignores buses. Prefer <see cref="AudioPlayer(IAudioHost)"/>.
+    /// </summary>
+    public AudioPlayer(StartVoiceAt start, UpdateVoice update, StopVoice stop) : this(new Callbacks(start, update, stop)) { }
+
+    /// <summary>Drive a host such as <see cref="SoundMixer"/> that plays any clip and runs the buses.</summary>
+    public AudioPlayer(IAudioHost host) => _host = host ?? throw new ArgumentNullException(nameof(host));
+
+    private sealed class Callbacks(StartVoiceAt start, UpdateVoice update, StopVoice stop) : IAudioHost
     {
-        _start = start;
-        _update = update;
-        _stop = stop;
+        public bool Start(int slot, SoundClip clip, bool loop, VoiceMix mix, int offset) =>
+            !clip.Streamed && clip.Channels == 1 && clip.Rate == SoundClip.SampleRate && start(slot, clip.Samples, loop, mix, offset);
+        public bool Update(int slot, VoiceMix mix) => update(slot, mix);
+        public void Stop(int slot) => stop(slot);
+        public void Configure(AudioMixer settings) { }
     }
 
     public void Advance(Game game)
     {
         var listener = game.Listener;
+        _host.Configure(game.Audio);
         for (int i = 0; i < _voices.Length; i++)
         {
             ref var voice = ref _voices[i];
             if (voice.Order == 0) continue;
             var mix = game.Audio.Mix(voice.Sound, listener);
-            if (!_update(i, mix)) voice = default;
+            if (!_host.Update(i, mix)) voice = default;
             else voice.Level = mix.Left * mix.Left + mix.Right * mix.Right;
         }
 
         AdvanceLoops(game, listener);
 
+        int limit = game.Audio.VoiceLimit;
         foreach (var item in game.Events)
         {
             if (game.SpatialSoundFor(item) is not { } sound) continue;
             var mix = game.Audio.Mix(sound, listener);
             float level = mix.Left * mix.Left + mix.Right * mix.Right;
             if (level == 0 || AudioMixer.StartSample(sound, false) is not { } offset) continue;
-            int slot = AvailableVoice();
+            int slot = AvailableVoice(limit);
             ref var voice = ref _voices[slot];
-            // A distant effect should not interrupt a louder one.
-            if (voice.Level > level) continue;
-            voice = _start(slot, sound.Clip.Samples, false, mix, offset) ? new(sound, level, ++_serial) : default;
+            if (voice.Order != 0)
+            {
+                // A distant or minor effect should not interrupt a louder or more important one.
+                if (voice.Sound.Priority > sound.Priority || voice.Sound.Priority == sound.Priority && voice.Level > level)
+                {
+                    Dropped++;
+                    continue;
+                }
+                Stolen++;
+            }
+            voice = _host.Start(slot, sound.Clip, false, mix, offset) ? new(sound, level, ++_serial) : default;
         }
     }
 
@@ -234,7 +400,7 @@ public sealed class AudioPlayer
             if (loop.Key == null || _wanted.Contains(loop.Key)) continue;
             if (loop.Playing)
             {
-                _stop(VoiceLimit + i);
+                _host.Stop(MaxVoices + i);
                 released |= 1 << i;
             }
             loop = default;
@@ -247,19 +413,19 @@ public sealed class AudioPlayer
             int offset = AudioMixer.StartSample(sound, true)!.Value;
             int index = LoopSlot(key, released);
             ref var loop = ref _loops[index];
-            int slot = VoiceLimit + index;
+            int slot = MaxVoices + index;
             if (loop.Key != null && !ReferenceEquals(loop.Sound.Clip, sound.Clip) && loop.Playing)
             {
                 // A new clip under the same key restarts the voice.
-                _stop(slot);
+                _host.Stop(slot);
                 loop.Playing = false;
             }
             loop.Key = key;
             loop.Sound = sound;
             // An active loop keeps its phase even while silent. A muted or interrupted host
             // reports false, and the loop restarts once the host can play again.
-            if (loop.Playing && _update(slot, mix)) continue;
-            loop.Playing = (mix.Left > 0 || mix.Right > 0) && _start(slot, sound.Clip.Samples, true, mix, offset);
+            if (loop.Playing && _host.Update(slot, mix)) continue;
+            loop.Playing = (mix.Left > 0 || mix.Right > 0) && _host.Start(slot, sound.Clip, true, mix, offset);
         }
     }
 
@@ -277,15 +443,18 @@ public sealed class AudioPlayer
         return free >= 0 ? free : fading;
     }
 
-    private int AvailableVoice()
+    // A free slot, or the one to steal: lowest priority, then quietest, then oldest.
+    private int AvailableVoice(int limit)
     {
         int best = 0;
-        for (int i = 0; i < _voices.Length; i++)
+        for (int i = 0; i < limit; i++)
         {
             ref var voice = ref _voices[i];
             if (voice.Order == 0) return i;
-            if (voice.Level < _voices[best].Level ||
-                voice.Level == _voices[best].Level && voice.Order < _voices[best].Order) best = i;
+            ref var current = ref _voices[best];
+            if (voice.Sound.Priority < current.Sound.Priority ||
+                voice.Sound.Priority == current.Sound.Priority &&
+                (voice.Level < current.Level || voice.Level == current.Level && voice.Order < current.Order)) best = i;
         }
         return best;
     }
