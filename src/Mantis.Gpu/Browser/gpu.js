@@ -12,6 +12,9 @@ const errors = [];
 let retired = [];
 // Staging buffers whose mapping lives only in wasm memory (see deviceCreateBuffer).
 const shadowed = new WeakSet();
+// Canvas textures belong to the canvas. Destroying one breaks Firefox, which can return the same texture from a
+// later getCurrentTexture call; it expires on its own once presented.
+const canvasTextures = new WeakSet();
 
 const put = object => {
     const id = free.length ? free.pop() : objects.length;
@@ -263,7 +266,7 @@ const renderPass = p => {
 const release = id => drop(id);
 const retire = id => {
     const object = get(id);
-    if (drop(id) && object?.destroy) retired.push(object);
+    if (drop(id) && object?.destroy && !canvasTextures.has(object)) retired.push(object);
 };
 
 // The pipeline cache, the browser half of Api.PipelineCache.cs. Every render pipeline the page creates is recorded
@@ -463,6 +466,7 @@ const imports = {
     surfaceUnconfigure: surface => get(surface)?.context.unconfigure(),
     surfaceGetCurrentTexture: (surface, p) => {
         const texture = get(surface).context.getCurrentTexture();
+        canvasTextures.add(texture);
         dv().setUint32(p + L.SurfaceTexture.texture, put(texture), true);
         dv().setUint32(p + L.SurfaceTexture.status, 1, true); // SuccessOptimal
     },
