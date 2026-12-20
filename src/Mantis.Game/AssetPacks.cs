@@ -28,16 +28,27 @@ public static class AssetPacks
     /// <summary>
     /// Fetch core.mpak from a site and fetch group packs from the same folder when they load. Returns false,
     /// leaving embedded assets in use, when the site has no core pack. Browser hosts call this before
-    /// creating the game.
+    /// creating the game. <paramref name="progress"/> receives the bytes read so far and the response's
+    /// length, when the server sent one, so a loading screen can show the download.
     /// </summary>
-    public static async Task<bool> MountAsync(Uri folder, HttpClient? client = null, CancellationToken token = default)
+    public static async Task<bool> MountAsync(Uri folder, HttpClient? client = null, CancellationToken token = default,
+        Action<long, long?>? progress = null)
     {
         client ??= new HttpClient();
         if (!folder.AbsoluteUri.EndsWith('/')) folder = new Uri(folder.AbsoluteUri + "/");
         using var response = await client.GetAsync(new Uri(folder, CorePack), HttpCompletionOption.ResponseHeadersRead, token)
             .ConfigureAwait(false);
         if (!response.IsSuccessStatusCode) return false;
-        byte[] core = await response.Content.ReadAsByteArrayAsync(token).ConfigureAwait(false);
+        long? total = response.Content.Headers.ContentLength;
+        await using var stream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+        using var data = total is long known and > 0 and <= int.MaxValue ? new MemoryStream((int)known) : new MemoryStream();
+        var buffer = new byte[1 << 16];
+        for (int read; (read = await stream.ReadAsync(buffer, token).ConfigureAwait(false)) > 0;)
+        {
+            data.Write(buffer, 0, read);
+            progress?.Invoke(data.Length, total);
+        }
+        byte[] core = data.ToArray();
         // A site that answers unknown paths with its page has no packs.
         if (!core.AsSpan().StartsWith("MPAK"u8)) return false;
         var source = new WebPacks(client, folder, core);

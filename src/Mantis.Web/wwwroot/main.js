@@ -284,11 +284,95 @@ function setupAudio(runtime, game) {
     return { stop, hold: () => { if (open) game.AudioHold(); } };
 }
 
+// The loading notice shows downloaded megabytes against a known total, and shimmers while the total is unknown.
+// Tenths of a megabyte until the scale reaches 10 MB, then whole megabytes.
+const megabytes = (bytes, scale = bytes) => (bytes / 1048576).toFixed(scale < 10485760 ? 1 : 0);
+function progress(text, loaded = 0, total = 0) {
+    if (notice.classList.contains('error')) return;
+    const bar = $('.loader');
+    // A compressed response can report fewer bytes than its body holds. Count those without a total.
+    if (total > 0 && loaded <= total) {
+        text = `${text} ${megabytes(loaded, total)} of ${megabytes(total)} MB`;
+        bar.style.setProperty('--share', loaded / total);
+        bar.setAttribute('aria-valuenow', Math.round(loaded / total * 100));
+        bar.setAttribute('aria-valuetext', text);
+    } else {
+        if (loaded > 0) text = `${text} ${megabytes(loaded)} MB`;
+        bar.removeAttribute('aria-valuenow');
+        bar.removeAttribute('aria-valuetext');
+    }
+    $('#loaded').textContent = text;
+}
+
+// Fetch the runtime's WebAssembly through a reader that counts bytes against the boot config's payload sizes.
+// A fetch with integrity metadata hands over the body only once all of it has arrived, so the page checks
+// the same hash itself. Resources without a size or a supported hash take the runtime's own fetch.
+function counted(dotnet) {
+    const algorithms = { sha256: 'SHA-256', sha384: 'SHA-384', sha512: 'SHA-512' };
+    const sizes = new Map(), caches = new Map(), received = new Map();
+    let total = 0, queued = false;
+    const report = () => {
+        queued = false;
+        let loaded = 0;
+        for (const [name, bytes] of received) loaded += Math.min(bytes, sizes.get(name));
+        if (loaded >= total) progress('Starting');
+        else progress('Loading', loaded, total);
+    };
+    const schedule = () => {
+        if (!queued) queued = true, requestAnimationFrame(report);
+    };
+    async function download(name, url, integrity, cache) {
+        const response = await fetch(url, { cache, credentials: 'same-origin' });
+        if (!response.ok || !response.body) return response;
+        const reader = response.body.getReader(), chunks = [];
+        let size = 0;
+        for (let part; !(part = await reader.read()).done;) {
+            chunks.push(part.value);
+            size += part.value.length;
+            received.set(name, size);
+            schedule();
+        }
+        const body = new Uint8Array(size);
+        let offset = 0;
+        for (const chunk of chunks) body.set(chunk, offset), offset += chunk.length;
+        received.set(name, sizes.get(name));
+        schedule();
+        if (integrity) {
+            const split = integrity.indexOf('-');
+            const digest = new Uint8Array(await crypto.subtle.digest(algorithms[integrity.slice(0, split)], body));
+            if (btoa(String.fromCharCode(...digest)) !== integrity.slice(split + 1)) {
+                // The runtime logs a failed download and waits. Show the failure instead of a stalled bar.
+                const error = new Error(`The download of ${name} is damaged. Reload the page to try again.`);
+                fail(error);
+                throw error;
+            }
+        }
+        return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
+    }
+    return dotnet
+        .withModuleConfig({ onConfigLoaded(config) {
+            for (const group of ['wasmNative', 'coreAssembly', 'assembly'])
+                for (const resource of config.resources?.[group] ?? []) {
+                    if (!(resource.payloadSize > 0)) continue;
+                    sizes.set(resource.name, resource.payloadSize);
+                    caches.set(resource.name, resource.cache ?? (config.disableNoCacheFetch ? undefined : 'no-cache'));
+                    total += resource.payloadSize;
+                }
+            if (total) report();
+        } })
+        .withResourceLoader((type, name, url, integrity) => {
+            if (!sizes.has(name) || !globalThis.crypto?.subtle) return undefined;
+            if (integrity && !algorithms[integrity.slice(0, integrity.indexOf('-'))]) return undefined;
+            return download(name, url, integrity, caches.get(name));
+        });
+}
+
 async function start() {
     const [{ dotnet }, { createRenderer }, trace] = await Promise.all([
         import('./_framework/dotnet.js'), import('./webgpu.js'), readTrace()
     ]);
-    const runtime = await dotnet.create();
+    const runtime = await counted(dotnet).create();
+    progress('Starting');
     const config = runtime.getConfig();
     const { Mantis } = await runtime.getAssemblyExports(config.mainAssemblyName);
     let game = Mantis.Web.Program;
@@ -311,7 +395,14 @@ async function start() {
         read: key => localStorage.getItem(key),
         write: (key, value) => localStorage.setItem(key, value)
     });
-    if (game.MountAssetPacks) await game.MountAssetPacks(new URL('assets/', document.baseURI).href);
+    // Packed exports fetch core.mpak next. The host reports its bytes, with a total of 0 when the size is unknown.
+    runtime.setModuleImports('loading', {
+        progress: (loaded, total) => progress(loaded >= total && total > 0 ? 'Starting' : 'Loading assets', loaded, total)
+    });
+    if (game.MountAssetPacks) {
+        await game.MountAssetPacks(new URL('assets/', document.baseURI).href);
+        progress('Starting');
+    }
     const last = standalone && game.ConfigureLive
         ? game.ConfigureLive(setting) : game.Configure(setting, trace ?? '');
     if (game.Seed) {
