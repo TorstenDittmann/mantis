@@ -8,7 +8,7 @@ public readonly record struct ResidentRange(BatchBounds Box, float From = 0, flo
 
 /// <summary>
 /// Retained, opaque placements. Register immutable batches once. Each frame, after clearing Scene.Batches,
-/// call AppendTo. Batches sharing a mesh, pass mask, winding, ID and data layout share an upload and draw.
+/// call AppendTo. Compatible batches share an upload and draw per light or camera.
 /// Keep order-sensitive draws and moving instances on the ordinary batch path.
 /// </summary>
 public sealed class ResidentScene

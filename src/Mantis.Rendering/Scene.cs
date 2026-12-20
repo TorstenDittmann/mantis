@@ -204,10 +204,11 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     /// <summary>Zero for immutable arrays. Dynamic arrays share their revision across all batches.</summary>
     public ulong InstanceRevision => DynamicInstances.RevisionOf(Instances);
     /// <summary>
-    /// True when the hosts may keep this caster in a cached sun cascade: its instance array is
+    /// Eligible for the default sun cache when its instance array is
     /// immutable, its vertices were never marked changed, it is not skinned on the GPU, the vertex program
     /// does not sway it, it has no vertex function and its resident page has no distance ranges.
-    /// Other casters are drawn into the cascades every frame.
+    /// Live cutouts still redraw. SunShadows.ReuseTiles can also admit ranged pages and
+    /// custom vertex functions with an explicit ShadowMotion contract.
     /// </summary>
     public bool StaticShadow => Resident is not { Ranged: true } && InstanceRevision == 0 && Mesh.VertexRevision == 0 && Mesh.Skin == null
         && Mesh.Shading?.Shader.Vertex == null

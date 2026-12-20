@@ -6,7 +6,8 @@ namespace Mantis.Graphics;
 
 public partial class GpuHost
 {
-    /// <summary>Compact resident pages on the GPU for the main camera. False selects direct block draws.</summary>
+    /// <summary>Compact resident pages on the GPU for the main camera. False selects direct block
+    /// draws everywhere, including shadows.</summary>
     public bool GpuDriven { get; set; } = true;
     /// <summary>Prepare independent indirect lists for resident sun casters and local light faces.
     /// Requires GpuDriven and CullInstances. Off by default.</summary>
