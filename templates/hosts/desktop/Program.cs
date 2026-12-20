@@ -253,13 +253,13 @@ try
         // Mix the range offline at a fixed number of frames per tick, so sound and frames line up in a video.
         using var recorder = soundPath == null ? null : WaveRecorder.Create(soundPath, NativeAudio.DefaultRate);
         var mixer = recorder == null ? null : new SoundMixer(NativeAudio.DefaultRate) { Capture = recorder };
-        var player = mixer == null ? null : new AudioPlayer(mixer);
+        var sounds = mixer == null ? null : new AudioPlayer(mixer);
         var mixed = new float[2 * (NativeAudio.DefaultRate / ProjectGame.TicksPerSecond + 1)];
         double owed = 0;
         void Listen()
         {
-            if (player == null) return;
-            player.Advance(game);
+            if (sounds == null) return;
+            sounds.Advance(game);
             owed += (double)NativeAudio.DefaultRate / ProjectGame.TicksPerSecond;
             int frames = (int)owed;
             owed -= frames;
