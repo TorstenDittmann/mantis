@@ -37,7 +37,7 @@ return await Check.Run(async () =>
 
     // Fixed scales in the browser, the same renderer on WebGPU.
     var pages = await RenderProbe.WebGpu(browser, "resolution",
-        [("fixed", new { mode = "fixed", width = Width, height = Height, scales = scales.Select(double.Parse).ToArray() })]);
+        [("fixed", new { mode = "fixed", width = Width, height = Height, scales = scales.Select(s => double.Parse(s, System.Globalization.CultureInfo.InvariantCulture)).ToArray() })]);
     var fixedWeb = pages["fixed"]!.AsArray().Select(r => r!).ToArray();
     var web = new Dictionary<(string, int), Rgb>();
     foreach (var result in fixedWeb)
