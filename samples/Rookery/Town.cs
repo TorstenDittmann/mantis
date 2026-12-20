@@ -18,6 +18,13 @@ public sealed record TownOptions
     public bool Proxies { get; init; }
     public float ProxyDistance { get; init; } = 160;
     public int Seed { get; init; } = 1729;
+    /// <summary>
+    /// Submit every static caster every frame as its own shadow batch and let the renderer cull it per cascade,
+    /// instead of letting each group pick its shadow by the light. The caster set then never changes.
+    /// </summary>
+    public bool AllCasters { get; init; }
+    /// <summary>Houses and trees cast with their shell in the two far sun cascades.</summary>
+    public bool ShadowLod { get; init; }
 }
 
 /// <summary>One city block: its groups of instanced houses and props, and an optional merged proxy.</summary>
@@ -39,6 +46,8 @@ public sealed class Town
     public readonly TownOptions Options;
     public readonly List<Block> Blocks = [];
     public readonly StaticGeometry Ground, Glass;
+    /// <summary>Shadow batches submitted every frame when <see cref="TownOptions.AllCasters"/> is set.</summary>
+    public readonly List<Batch> Casters = [];
     public readonly MeshOccluders Occluders = new();
     public readonly LocalLight[] Lights;
     public readonly float Half;
@@ -259,11 +268,10 @@ public sealed class Town
 
             foreach (var (mesh, list) in parts)
             {
-                var batch = new Batch(mesh, [.. list]);
                 int fullIndex = Array.IndexOf(full, mesh);
-                Mesh? distant = !options.Lod ? null : fullIndex >= 0 ? shell[fullIndex] : mesh == tree ? treeFar : null;
-                block.Groups.Add((new LodGroup(batch, distant, distant == null ? 0 : options.LodDistance),
-                    options.Lod && distant == null && mesh != church && mesh != stall));
+                var simple = fullIndex >= 0 ? shell[fullIndex] : mesh == tree ? treeFar : null;
+                Add(block, mesh, [.. list], options.Lod ? simple : null, options.ShadowLod ? simple : null,
+                    options.Lod && simple == null && mesh != church && mesh != stall);
                 Triangles += (long)mesh.Indices.Length / 3 * list.Count;
             }
             if (options.Proxies && block.Houses > 0)
@@ -306,12 +314,30 @@ public sealed class Town
         // Lamp posts are grouped by block like everything else.
         foreach (var group in lamps.GroupBy(l => Blocks.MinBy(b => Vector3.DistanceSquared(((b.Min + b.Max) / 2) with { Y = 0 }, l.Model.Translation))!))
         {
-            group.Key.Groups.Add((new LodGroup(new Batch(post, [.. group])), options.Lod));
+            Add(group.Key, post, [.. group], null, null, options.Lod);
             Triangles += (long)post.Indices.Length / 3 * group.Count();
         }
         Ground = new StaticGeometry([new Batch(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = Paving }, [.. paving])
             { Passes = RenderPass.Color }], clusterSize: 4);
         Glass = new StaticGeometry([new Batch(lantern, [.. glass]) { Passes = RenderPass.Color }], clusterSize: 16);
+    }
+
+    // One group of instances in a block. The camera may switch to the distant mesh. Shadows come from the
+    // group, or from a batch submitted every frame, with the shadow mesh in the far cascades if there is one.
+    void Add(Block block, Mesh mesh, Instance[] instances, Mesh? distant, Mesh? shadow, bool small)
+    {
+        const int near = 0b0011, far = 0b1100;
+        int cascades = shadow == null ? Batch.AllCascades : near;
+        var passes = Options.AllCasters ? RenderPass.Color : RenderPass.Both;
+        block.Groups.Add((new LodGroup(new Batch(mesh, instances) { Passes = passes, ShadowCascades = cascades },
+            distant, distant == null ? 0 : Options.LodDistance), small));
+        if (Options.AllCasters)
+        {
+            Casters.Add(new Batch(mesh, instances) { Passes = RenderPass.Shadow, ShadowCascades = cascades });
+            if (shadow != null) Casters.Add(new Batch(shadow, instances) { Passes = RenderPass.Shadow, ShadowCascades = far });
+        }
+        else if (shadow != null)
+            block.Groups.Add((new LodGroup(new Batch(shadow, instances) { Passes = RenderPass.Shadow, ShadowCascades = far }), false));
     }
 
     static Mesh Make(Action<Shapes> build)

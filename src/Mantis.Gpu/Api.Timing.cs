@@ -174,15 +174,7 @@ public static unsafe partial class Api
             var ticks = (ulong*)N.Wgpu.BufferGetConstMappedRange(frame.Readback, 0, (nuint)(16 * frame.Count));
             if (ticks != null && frame.SubmittedAt > timing.LatestSubmit)
             {
-                sums.Clear();
-                ulong first = ulong.MaxValue;
-                for (int i = 0; i < frame.Count; i++)
-                {
-                    ulong begin = ticks[2 * i], end = ticks[2 * i + 1];
-                    if (begin == 0 || end < begin) continue;
-                    sums[frame.Slots[i]] += end - begin;
-                    first = Math.Min(first, begin);
-                }
+                ulong first = ExclusiveTicks(new ReadOnlySpan<ulong>(ticks, 2 * frame.Count), frame.Slots.AsSpan(0, frame.Count), sums);
                 sums.CopyTo(timing.LatestTicks);
                 timing.Have = true;
                 timing.LatestSubmit = frame.SubmittedAt;
@@ -191,6 +183,30 @@ public static unsafe partial class Api
             N.Wgpu.BufferUnmap(frame.Readback);
             frame.State = TimingFrame.Free;
         }
+    }
+
+    /// <summary>
+    /// Sum each slot's GPU ticks from begin and end timestamps of passes in submission order, and return the
+    /// first begin, or ulong.MaxValue when no pass reported. A pass counts only the time after the previous
+    /// pass ended: tile-based GPUs such as Apple's start a pass's vertex work while earlier passes still
+    /// shade, so plain end minus begin counts the wait for each dependency again. A chain of small
+    /// post-processing passes then adds up to several frames. A timestamp the GPU did not write in this frame
+    /// holds an older value and adds nothing.
+    /// </summary>
+    internal static ulong ExclusiveTicks(ReadOnlySpan<ulong> ticks, ReadOnlySpan<int> slots, Span<ulong> sums)
+    {
+        sums.Clear();
+        ulong first = ulong.MaxValue, done = 0;
+        for (int i = 0; i < slots.Length; i++)
+        {
+            ulong begin = ticks[2 * i], end = ticks[2 * i + 1];
+            if (begin == 0 || end < begin) continue;
+            first = Math.Min(first, begin);
+            ulong start = Math.Max(begin, done);
+            if (end > start) sums[slots[i]] += end - start;
+            done = Math.Max(done, end);
+        }
+        return first;
     }
 
     private static void Calibrate(Timing timing, long cpu, ulong gpu)

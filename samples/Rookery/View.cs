@@ -66,6 +66,7 @@ public sealed class View(Town town, int lights, bool occlusion, bool effects)
                 if (decision.Distant) distant++;
             }
         }
+        s.Batches.AddRange(town.Casters);
         town.Ground.AppendVisible(s, camera.Eye, occluders);
         town.Glass.AppendVisible(s, camera.Eye, occluders);
         double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;

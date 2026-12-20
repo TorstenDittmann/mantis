@@ -9,7 +9,7 @@ using Rookery;
 // the game submitted, what the renderer drew and where the frame's time went.
 //
 //   rookery [loop options] [--start FRAME] [--blocks N] [--lights N] [--occlusion on|off] [--lod on|off]
-//           [--proxies on|off] [--effects on|off] [--cull on|off]
+//           [--proxies on|off] [--effects on|off] [--cull on|off] [--casters culled|all] [--shadow-lod on|off]
 //
 // Use --lockstep so that every presented frame is the next frame of the route. --frames defaults to the
 // whole route from --start. Profiling is always on.
@@ -28,7 +28,9 @@ try
     int start = int.Parse(Take("--start") ?? "0");
     var townOptions = new TownOptions
     {
-        Blocks = int.Parse(Take("--blocks") ?? "12"), Lod = Switch("--lod", true), Proxies = Switch("--proxies", false)
+        Blocks = int.Parse(Take("--blocks") ?? "12"), Lod = Switch("--lod", true), Proxies = Switch("--proxies", false),
+        AllCasters = Take("--casters") switch { null or "culled" => false, "all" => true, var v => throw new ArgumentException($"Expected culled or all for --casters, not '{v}'.") },
+        ShadowLod = Switch("--shadow-lod", false)
     };
     int lights = int.Parse(Take("--lights") ?? LocalLight.Limit.ToString());
     bool occlusion = Switch("--occlusion", true), effects = Switch("--effects", true), cull = Switch("--cull", true);
@@ -70,8 +72,12 @@ try
             ["proxies"] = submitted.Proxies, ["shadowGroups"] = submitted.ShadowDraws,
             ["occluderPolygons"] = submitted.Occlusion.Polygons, ["occluderPixels"] = submitted.Occlusion.Pixels,
             ["visibleLights"] = r.VisibleLocalLights, ["lightBuildMs"] = r.LocalLightBuildMs,
-            ["localShadowFaces"] = r.LocalShadowFaces
+            ["localShadowFaces"] = r.LocalShadowFaces,
+            ["staticRedrawCascades"] = System.Numerics.BitOperations.PopCount((uint)r.StaticCascadeRedraws),
+            ["staticBypassed"] = r.StaticCascadeBypassed ? 1 : 0,
+            ["cachedShadowTriangles"] = Enumerable.Range(0, r.ShadowCascades).Sum(i => (double)r.CachedCascadeStats(i).Triangles)
         };
+        for (int i = 0; i < r.ShadowCascades; i++) sample[$"cascade{i}Triangles"] = r.CascadeStats(i).Triangles;
         // The first ten frames of a run create pipelines and upload the town, so they stay out of the summary.
         if (host.Frame <= 10) continue;
         var name = Route.ShotAt(frame).Name;
@@ -91,6 +97,7 @@ try
         ["settings"] = new JsonObject
         {
             ["start"] = start, ["lod"] = townOptions.Lod, ["proxies"] = townOptions.Proxies, ["occlusion"] = occlusion,
+            ["casters"] = townOptions.AllCasters ? "all" : "culled", ["shadowLod"] = townOptions.ShadowLod,
             ["effects"] = effects, ["cullInstances"] = cull, ["gpuStatus"] = host.Renderer.GpuTimingStatus
         },
         ["shots"] = new JsonObject([.. shots.Select(s => KeyValuePair.Create(s.Key, (JsonNode?)Summary(s.Value)))]),
