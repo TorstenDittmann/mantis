@@ -126,6 +126,7 @@ Focus loss leaves sound playing, as in the generated desktop host, while `Action
 | `--profile` | Time every frame and add statistics to the report |
 | `--reload SIGNAL` | Reload assets from the signal file of `mantis play --watch` |
 | `--watch-assets DIR` | Reload assets whenever a file under DIR changes |
+| `--reload-captures DIR` | Capture the frame after each reload outcome to `DIR/reload-NNNNNN.png`, named by the revision, and record it in the outcome |
 | `--mute` | Start with sound muted |
 | `--record-audio FILE.wav` | Write what the audio device plays to a new WAV file |
 | `--audio-trace FILE.json` | Write every voice command and add their hash to the report, as [above](#sound-and-rumble) |
@@ -147,11 +148,27 @@ With `--watch-assets Assets` the host checks the directory ten times a second. A
 host.AssetsReloaded += assets => view.Rebuild(assets);
 ```
 
-A file that fails to load leaves the running assets in place. A handler that throws restores the previous assets, runs the handler again with them and appends `reload failed, showing the last good version` to the window title. Both report the error on stderr and in `host.Reloads`. With `--reload SIGNAL` the host follows the signal file that `mantis play --watch` writes instead, so a game can reuse the CLI's preparation pipeline. Set `LoopOptions.AssetAssembly` when the assets are not embedded in the entry assembly.
+A file that fails to load leaves the running assets in place. A handler that throws restores the previous assets, runs the handler again with them and appends `reload failed, showing the last good version` to the window title. Both report the error on stderr and in `host.Reloads`. Set `LoopOptions.AssetAssembly` when the assets are not embedded in the entry assembly.
+
+### Prepare and watch with the CLI
+
+A game-owned host uses the same asset pipeline as a `Game` project. Point `--project` at the folder of its executable project:
+
+```sh
+mantis prepare --project samples/Picket
+mantis check --project samples/Picket
+mantis play --watch --project samples/Picket
+```
+
+`prepare` compiles everything `Art/prepare.json` declares, including [surface, unlit and vertex functions](surface-shaders.md), `globals`, sounds, textures and meshes, writes `Assets/Prepared/` and the generated `Assets/manifest.json`, and reuses unchanged outputs without starting a compiler. See [Prepare assets](preparation.md). The game embeds `Assets/` as before, so a build after `prepare` carries the compiled shaders.
+
+`check` validates the assets without building or running the game: prepared outputs must be current, `manifest.json` and every file it names must load as `Assets.Load` would load them, every group in `Assets/packs.json` must load, and the packs an export writes must read back. It prints the asset list and returns 2 with the reason when something fails.
+
+`play --watch` builds the project and runs its executable with the same arguments, `--watch` replaced by `--reload SIGNAL`: `mantis play --watch --project samples/Picket --lockstep` runs `Picket play --lockstep --reload SIGNAL`. Edits under `Art/` and `Assets/` are prepared while it runs, and the host installs each new generation through `AssetsReloaded`, so a changed surface function shows up without a restart. A compile error keeps the last good version on screen and reaches stderr naming the file and line, such as `Art/turf.glsl:8`. C# edits still need a restart. Pass `--reload-captures DIR` to keep a frame of each reload for review.
 
 ## Test it
 
-Drive the actions headless by calling `Set` and `Add`, or `Apply` with constructed `Mantis.Platform.Event` values. On the desktop, push the same events into the real stream with `EventQueue.Push` before `BeginFrame` and run with `--lockstep` so each frame is one tick. [picket-smoke](../tests/picket-smoke.cs) runs one script of events headless and in an Xvfb window and requires the same command hash and state, then remaps a key, saves the bindings and checks that the old key no longer moves. It also traces Picket's sound in both runs: the headless run must decode nothing, the windowed run must play through the `dummy` audio driver and record a WAV, and both must issue the same voice commands, including the loop fades on pause and mute.
+Drive the actions headless by calling `Set` and `Add`, or `Apply` with constructed `Mantis.Platform.Event` values. On the desktop, push the same events into the real stream with `EventQueue.Push` before `BeginFrame` and run with `--lockstep` so each frame is one tick. [picket-smoke](../tests/picket-smoke.cs) runs one script of events headless and in an Xvfb window and requires the same command hash and state, then remaps a key, saves the bindings and checks that the old key no longer moves. It also traces Picket's sound in both runs: the headless run must decode nothing, the windowed run must play through the `dummy` audio driver and record a WAV, and both must issue the same voice commands, including the loop fades on pause and mute. Picket draws its ground with an unlit [turf function](../samples/Picket/Art/turf.glsl) that reads the project global `mow`. The test requires current prepared assets and a passing `mantis check`, finds the mown lanes in a window capture and in the Linux export's frame from asset packs, then runs a copy under `mantis play --watch`, repaints the function, breaks it and repairs it, and checks each reload's capture.
 
 ```sh
 dotnet run tests/picket-smoke.cs
@@ -174,7 +191,7 @@ With `Assets/packs.json`, or `--assets packs`, the export writes `core.mpak` and
 <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" Condition="'$(MantisAssetPacks)' != 'true'" />
 ```
 
-The export publishes the project as it is. Set `<PublishTrimmed>true</PublishTrimmed>` in it to shrink the executable, as the generated host does, once the game is trim-safe. `mantis prepare` and `finishes` still need a `Game.csproj`, so prepare a game-owned host's assets with your own tools before exporting.
+The export publishes the project as it is. Set `<PublishTrimmed>true</PublishTrimmed>` in it to shrink the executable, as the generated host does, once the game is trim-safe. Like a `Game` project's, the export refuses stale prepared assets and bakes stale [finishes](finishes.md), so run `mantis prepare --project DIR` after editing `Art/`.
 
 ## Limits
 

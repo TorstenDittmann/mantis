@@ -1,15 +1,21 @@
 using System.Numerics;
+using Mantis.Game;
 using Mantis.Rendering;
 using static System.Numerics.Matrix4x4;
 
 namespace Picket;
 
-/// <summary>Draws the yard from the sentry's eyes, blended between the previous and current tick.</summary>
+/// <summary>
+/// Draws the yard from the sentry's eyes, blended between the previous and current tick. The ground uses the
+/// unlit turf function from Art/turf.glsl, which reads the project global mow. mantis prepare compiles it.
+/// </summary>
 public sealed class View
 {
+    private static readonly Vector3 Sun = Vector3.Normalize(new(.4f, 1, .3f));
     private readonly Scene _scene = new() { ClearColor = new(.53f, .66f, .78f, 1) };
     private readonly List<Instance> _parts = [];
     private Instance[] _yard = [];
+    private Mesh _turf = null!;
     private (double X, double Z, double Height, double Yaw, double Pitch, int Lean, bool Low) _previous, _current;
 
     public View() => Rebuild();
@@ -17,8 +23,12 @@ public sealed class View
     /// <summary>Rebuild cached geometry, for example after the assets changed.</summary>
     public void Rebuild()
     {
+        var assets = Assets.Load(typeof(View).Assembly);
+        var turf = assets.Surface("turf").CreateMaterial(new PbrMaterial(Linear(0x5d6b3a), 0, 1),
+            new MaterialState { Blend = MaterialBlend.Opaque });
+        _turf = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Shading = turf };
+        _scene.Globals = assets.CreateGlobals();
         _parts.Clear();
-        Box(0, -.05f, 12, 24, .1f, 36, 0x5d6b3a);
         for (int i = 0; i < 18; i++) Box(-10.5f, .6f, -4 + i * 1.8f, .15f, 1.2f, .15f, 0x6b5a43);
         for (int i = 0; i < 18; i++) Box(10.5f, .6f, -4 + i * 1.8f, .15f, 1.2f, .15f, 0x6b5a43);
         Box(-10.5f, 1, 12, .05f, .08f, 32, 0x8c8577);
@@ -54,8 +64,11 @@ public sealed class View
         var up = Vector3.Normalize(Vector3.UnitY - right * (_current.Lean * .12f));
         float fov = sim.Aiming ? .6f : 1.15f;
         _scene.ViewProjection = CreateLookAt(position, position + forward, up) * CreatePerspectiveFieldOfView(fov, aspect, .05f, 120);
+        // The turf is a material draw, which reads the eye and the exposure from the scene's lighting.
+        _scene.Lighting = new(Lighting.DirectionalShadow(new(0, 0, 12), Sun, 40), new(position, 0), new(Sun, 1), default, default);
 
         _scene.Batches.Clear();
+        _scene.Add(_turf, CreateScale(24, .1f, 36) * CreateTranslation(0, -.05f, 12), Vector4.One);
         _scene.Add(Geometry.Cube, _yard);
         _parts.Clear();
         for (int i = 0; i < Sim.Targets.Length; i++)
@@ -80,6 +93,12 @@ public sealed class View
 
     private void Box(float x, float y, float z, float w, float h, float d, int rgb, float turn = 0) =>
         _parts.Add(new(CreateScale(w, h, d) * CreateRotationY(turn) * CreateTranslation(x, y, z), Color(rgb)));
+
+    private static Vector4 Linear(int rgb)
+    {
+        var c = Color(rgb);
+        return new(MathF.Pow(c.X, 2.2f), MathF.Pow(c.Y, 2.2f), MathF.Pow(c.Z, 2.2f), 1);
+    }
 
     private static Vector4 Color(int rgb) => new((rgb >> 16) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, 1);
 }

@@ -52,6 +52,7 @@ A rejected reload also appends `reload failed, showing the last good version` to
 ## Limits
 
 - Desktop play only. The browser player, `capture`, `sequence` and MCP do not watch files.
+- A [game-owned host](game-loop.md#prepare-and-watch-with-the-cli) gets the same preparation and signal. It installs the new assets through `LoopHost.AssetsReloaded` and keeps its own simulation running, so nothing is replayed or compared.
 - Replay time grows with the session. A game with checkpoints restores at once. Pressing R or P resets the history with the game.
 - Preparation runs on the CLI thread. Large texture or scene preparations delay the reload without pausing the game.
 - Game code that reads assets while simulating must produce the same state with the new files. Otherwise the reload is rejected at that tick. Asset-driven rules need a restart.

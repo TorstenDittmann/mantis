@@ -3,6 +3,10 @@
 // replace the old ones, and the loop host's capture and profiler must report. Sound goes through LoopAudio
 // without a Game: the same events must issue the same voice commands headless, where no clip is decoded,
 // and in a window, where a device plays and records them, and mute and pause must silence the loops.
+// Picket draws its ground with an unlit surface function that reads a project global, prepared by `mantis prepare`
+// like a Game project's: its prepared assets must be current and pass `mantis check`, a window and the Linux
+// export must draw the mown lanes, and `mantis play --watch` must recompile an edited function, show it in the
+// running host and keep the last good frame after a compile error. Needs glslangValidator and naga for the edit.
 // Usage: dotnet run tests/picket-smoke.cs
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
@@ -17,6 +21,22 @@ return await Check.Run(() =>
     var build = Command.Run("dotnet", ["build", project, "-c", "Release", "--nologo", "-v:q"], timeout: TimeSpan.FromMinutes(4));
     Check.That(build.Code == 0, build.Output + build.Error);
     string dll = Path.Combine(project, "bin", "Release", Repo.TargetFramework, "Picket.dll");
+    string[] unset = ["MANTIS_ROOT"];
+    JsonNode Mantis(string? directory, params object[] arguments)
+    {
+        var result = Command.Run("dotnet", [Repo.Cli, .. arguments], directory ?? work, timeout: TimeSpan.FromMinutes(20), unset: unset);
+        Check.That(result.Code == 0, (string.Join(' ', arguments), result.Output, result.Error));
+        return JsonNode.Parse(result.Output.Trim().Split('\n')[^1])!;
+    }
+
+    // The committed prepared assets are current, so checking them starts no compiler.
+    var prepared = Mantis(null, "prepare", "--project", project, "--check");
+    Check.That((string?)prepared["status"] == "current" && prepared["surfacesCompiled"]!.AsArray().Count == 0, prepared);
+    Check.That((int)prepared["surfaces"]! == 1 && (int)prepared["sounds"]! == 5, prepared);
+    var checkedAssets = Mantis(null, "check", "--project", project);
+    var kinds = checkedAssets["assets"]!.AsArray().Select(a => $"{a!["kind"]}:{a["id"]}").ToHashSet();
+    Check.That((string?)checkedAssets["host"] == "Picket" && kinds.Contains("surface:turf") && kinds.Contains("sound:wind"), checkedAssets);
+    Console.WriteLine("Passed prepare --check and check for a game-owned host");
 
     // One press and release per frame pair, covering every button action, then movement, look, a shot and payloads.
     var events = new JsonArray();
@@ -74,13 +94,15 @@ return await Check.Run(() =>
 
     var icd = Environment.GetEnvironmentVariable("VK_DRIVER_FILES");
     if (string.IsNullOrEmpty(icd)) icd = Directory.EnumerateFiles("/usr/share/vulkan/icd.d", "lvp_icd*.json").First();
-    JsonNode Run(bool window, params object[] args)
+    JsonNode Run(bool window, params object[] args) => RunFile(window, dll, args);
+    JsonNode RunFile(bool window, string program, params object[] args)
     {
         var environment = new Dictionary<string, string>
         {
             ["VK_DRIVER_FILES"] = icd, ["MANTIS_VIDEO_DRIVER"] = "x11", ["MANTIS_AUDIO_DRIVER"] = "dummy", ["XDG_RUNTIME_DIR"] = work
         };
-        var (file, command) = window ? ("xvfb-run", (object[])["-a", "dotnet", dll, .. args]) : ("dotnet", (object[])[dll, .. args]);
+        object[] start = program.EndsWith(".dll", StringComparison.Ordinal) ? ["dotnet", program] : [program];
+        var (file, command) = window ? ("xvfb-run", (object[])["-a", .. start, .. args]) : (start[0].ToString()!, (object[])[.. start[1..], .. args]);
         var result = Command.Run(file, command, work, environment, timeout: TimeSpan.FromSeconds(180));
         Check.That(result.Code == 0, (args, result.Output, result.Error));
         return JsonNode.Parse(result.Output.Trim().Split('\n')[^1])!;
@@ -125,7 +147,8 @@ return await Check.Run(() =>
     Check.That(File.Exists(capture + ".json") && (int)JsonNode.Parse(File.ReadAllText(capture + ".json"))!["frame"]! == 70, host);
     var image = Rgb.Load(capture);
     Check.That(image.Width == 320 && image.Height == 180 && image.HasMoreColorsThan(16), (image.Width, image.Height));
-    Console.WriteLine("Passed desktop events, capture and profile");
+    Check.That(Lanes(image) >= MownLanes, ("lanes", Lanes(image)));
+    Console.WriteLine($"Passed desktop events, capture and profile, with {Lanes(image)} lane edges from the turf function");
 
     // The window plays through a device, here the dummy driver, and issues exactly the headless commands.
     var loud = host["audio"]!;
@@ -150,5 +173,140 @@ return await Check.Run(() =>
     var again = Run(false, "headless", "--frames", frames, "--script", remapped, "--bindings", bindings);
     Check.Equal((string)headless["commandHash"]!, (string)again["commandHash"]!);
     Console.WriteLine("Passed remapped and saved bindings");
+
+    // The export ships the prepared function in asset packs, and the exported host draws it from them.
+    string export = Path.Combine(work, "export");
+    var exported = Mantis(null, "export", "desktop", "--project", project, "--out", export, "--target", "linux-x64", "--assets", "packs");
+    Check.Equal("packs", (string?)exported["assets"]);
+    string still = Path.Combine(work, "exported.png");
+    Run(true, "play", "--lockstep", "--frames", 30, "--width", 320, "--height", 180, "--mute", "--capture", still);
+    var shipped = RunFile(true, Path.Combine(export, "linux-x64", "Picket"), "play", "--lockstep", "--frames", 30, "--width", 320,
+        "--height", 180, "--mute", "--capture", Path.Combine(work, "exported-packs.png"));
+    Check.Equal("packs", (string?)shipped["host"]!["assets"]);
+    var packed = Rgb.Load(Path.Combine(work, "exported-packs.png"));
+    Check.That(packed.SameAs(Rgb.Load(still)), "The exported host drew a different frame from the checkout build.");
+    Check.That(Lanes(packed) >= MownLanes, ("lanes", Lanes(packed)));
+    Console.WriteLine("Passed the export's turf function from asset packs");
+
+    Watch(work, icd);
     return Task.CompletedTask;
 });
+
+// The most lane edges a ground row crosses in the bottom third of a frame, counted as green steps between neighbours.
+// The flat ground of a plain yard gives a handful at the weapon and crates. The mown lanes give many more.
+static int Lanes(Rgb image)
+{
+    int best = 0;
+    for (int y = image.Height * 2 / 3; y < image.Height; y++)
+    {
+        int edges = 0;
+        for (int x = 0; x + 1 < image.Width; x++)
+            if (Math.Abs(image.Pixel(x + 1, y).G - image.Pixel(x, y).G) >= 6) edges++;
+        best = Math.Max(best, edges);
+    }
+    return best;
+}
+
+// Run a copy of Picket under `mantis play --watch`, edit its surface function, break it and repair it.
+static void Watch(string work, string icd)
+{
+    string root = Path.Combine(work, "watched");
+    string copy = Path.Combine(root, "Picket");
+    Copy(Path.Combine(Repo.Root, "samples", "Picket"), copy);
+    // Outside the checkout, the sample needs the engine's build settings and absolute references.
+    File.Copy(Path.Combine(Repo.Root, "Directory.Build.props"), Path.Combine(root, "Directory.Build.props"));
+    string csproj = Path.Combine(copy, "Picket.csproj");
+    File.WriteAllText(csproj, File.ReadAllText(csproj).Replace("../../src/", Repo.Root.Replace('\\', '/') + "/src/", StringComparison.Ordinal));
+    string turf = Path.Combine(copy, "Art", "turf.glsl"), source = File.ReadAllText(turf);
+    string captures = Path.Combine(work, "reloads"), folder = Path.Combine(copy, "obj", "mantis", "reload");
+
+    var start = new System.Diagnostics.ProcessStartInfo("xvfb-run",
+        ["-a", "dotnet", Repo.Cli, "play", "--watch", "--project", copy, "--lockstep", "--width", "320", "--height", "180", "--mute",
+         "--reload-captures", captures])
+    { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, WorkingDirectory = work };
+    start.Environment["VK_DRIVER_FILES"] = icd;
+    start.Environment["MANTIS_VIDEO_DRIVER"] = "x11";
+    start.Environment["MANTIS_AUDIO_DRIVER"] = "dummy";
+    start.Environment["XDG_RUNTIME_DIR"] = work;
+    start.Environment.Remove("MANTIS_ROOT");
+    var errors = new System.Collections.Concurrent.ConcurrentQueue<string>();
+    using var player = System.Diagnostics.Process.Start(start)!;
+    // xvfb-run folds the host's stderr into its stdout, so read both.
+    player.OutputDataReceived += (_, line) => { if (line.Data != null) errors.Enqueue(line.Data); };
+    player.ErrorDataReceived += (_, line) => { if (line.Data != null) errors.Enqueue(line.Data); };
+    player.BeginOutputReadLine();
+    player.BeginErrorReadLine();
+    try
+    {
+        // The watcher starts after the host builds. Edit once it watches.
+        Wait(() => Directory.Exists(folder), TimeSpan.FromMinutes(5), "The watcher never started.");
+        Thread.Sleep(1500);
+        JsonNode Reload(int revision)
+        {
+            string receipt = Path.Combine(captures, $"reload-{revision:D6}.png.json");
+            Wait(() => File.Exists(receipt), TimeSpan.FromMinutes(3), $"No capture for reload {revision}.");
+            Thread.Sleep(200);
+            return JsonNode.Parse(File.ReadAllText(receipt))!;
+        }
+
+        // Paint the ground: the running host must draw the new function without a restart.
+        File.WriteAllText(turf, source.Replace("u.alpha = 1.;", "u.color = vec3(.9, 0., .8);\n    u.alpha = 1.;", StringComparison.Ordinal));
+        var painted = Rgb.Load((string)Reload(1)["path"]!);
+        int magenta = Magenta(painted);
+        Check.That(magenta > painted.Width * painted.Height / 5, ("magenta pixels", magenta));
+        Console.WriteLine($"Passed a watched edit of the surface function ({magenta} painted pixels)");
+
+        // A compile error names the source line and keeps the last good frame on screen.
+        File.WriteAllText(turf, source.Replace("u.alpha = 1.;", "u.alpha = 1.", StringComparison.Ordinal));
+        var broken = Rgb.Load((string)Reload(2)["path"]!);
+        Check.That(broken.SameAs(painted), "A failed preparation changed the frame.");
+        Wait(() => errors.Any(e => e.Contains("Art/turf.glsl:", StringComparison.Ordinal)), TimeSpan.FromSeconds(30),
+            string.Join('\n', errors));
+
+        // The repaired source draws the lanes again.
+        File.WriteAllText(turf, source);
+        var repaired = Rgb.Load((string)Reload(3)["path"]!);
+        Check.That(Magenta(repaired) == 0 && Lanes(repaired) >= MownLanes, ("lanes", Lanes(repaired)));
+        Console.WriteLine("Passed a compile error that kept the last good frame and its repair");
+    }
+    finally
+    {
+        if (!player.HasExited) player.Kill(entireProcessTree: true);
+        player.WaitForExit();
+    }
+}
+
+static int Magenta(Rgb image)
+{
+    int count = 0;
+    for (int y = 0; y < image.Height; y++)
+        for (int x = 0; x < image.Width; x++)
+            if (image.Pixel(x, y) is { R: > 150, G: < 60, B: > 130 }) count++;
+    return count;
+}
+
+static void Wait(Func<bool> done, TimeSpan timeout, string failure)
+{
+    var clock = System.Diagnostics.Stopwatch.StartNew();
+    while (!done())
+    {
+        if (clock.Elapsed > timeout) throw new CheckFailed(failure);
+        Thread.Sleep(250);
+    }
+}
+
+static void Copy(string source, string target)
+{
+    Directory.CreateDirectory(target);
+    foreach (string file in Directory.GetFiles(source))
+        File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
+    foreach (string directory in Directory.GetDirectories(source))
+        if (Path.GetFileName(directory) is not ("bin" or "obj"))
+            Copy(directory, Path.Combine(target, Path.GetFileName(directory)));
+}
+
+partial class Program
+{
+    // Fewest lane edges a frame of the mown yard shows. See Lanes.
+    const int MownLanes = 10;
+}

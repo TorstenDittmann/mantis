@@ -104,7 +104,7 @@ mantis export desktop --project samples/Picket --out artifacts/picket --target w
 
 The folder must hold one `.csproj` with `<OutputType>Exe</OutputType>` that references `Mantis.Native` and imports `Mantis.Gpu.targets`. The export publishes that project for each target in place of the generated desktop host. Its `Product`, `Version`, `MantisBundleId`, `MantisIcon` and `MantisSignHook` work as above, `Native/<rid>/` sits beside the project file, and the layout matches the table. In the universal macOS app the per-architecture folders hold the game's own assembly, such as `Contents/MacOS/arm64/Picket.dll`.
 
-The executable is the game's own program, so its own command-line arguments work unchanged. Asset packs go to `assets/` or `Contents/Resources/assets` as for any export, and `LoopHost` mounts them when it starts. Embed `Assets/` only when `MantisAssetPacks` is not set, as the [game-loop guide](game-loop.md#ship-it) shows. Web exports and `mantis prepare` still need a `Game.csproj`.
+The executable is the game's own program, so its own command-line arguments work unchanged. Asset packs go to `assets/` or `Contents/Resources/assets` as for any export, and `LoopHost` mounts them when it starts. Embed `Assets/` only when `MantisAssetPacks` is not set, as the [game-loop guide](game-loop.md#ship-it) shows. Prepare its assets with `mantis prepare --project DIR` first: the export refuses stale prepared assets, as it does for a `Game` project. Web exports still need a `Game.csproj`.
 
 ## Verification
 
