@@ -315,7 +315,9 @@ partial class Film
             var trail = part.Mesh.Shading!.With("feet", new Vector4(feet.X, feet.Z, 0, 0)).With("left", leftSole).With("right", rightSole);
             scene.Batches.Add(part with { Mesh = new(part.Mesh.Vertices, part.Mesh.Indices) { Shading = trail, Maps = part.Mesh.Maps, Uv1 = part.Mesh.Uv1 } });
         }
-        scene.Batches.AddRange(fixedBatches);
+        foreach (var b in fixedBatches)
+            if ((b.Passes & RenderPass.Shadow) != 0) AddCaster(b);
+            else scene.Batches.Add(b);
         Cull(from);
         Animate(from);
         if (time < 21 || time > 26.5f) scene.Batches.Add(motes!.Bind(moteMesh!, RenderPass.Transparent) with { SoftDistance = .2f });

@@ -172,6 +172,14 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     /// array in place. Only meshes with <see cref="Mesh.Shading"/> use it.
     /// </summary>
     public Vector4[]? Data { get; init; }
+    /// <summary>
+    /// The sun cascades this batch casts into: bit i for cascade i, nearest first. All by default. Submit a detailed
+    /// mesh for the near cascades and a cheaper proxy, such as <see cref="MeshReducer.ShadowProxy"/>, for the far
+    /// ones, whose texels are wider. Local light shadows ignore it. See docs/sun-shadows.md.
+    /// </summary>
+    public int ShadowCascades { get; init; } = AllCascades;
+    /// <summary>Every sun cascade.</summary>
+    public const int AllCascades = (1 << SunShadows.MaxCascades) - 1;
     /// <summary>Zero for immutable arrays. Dynamic arrays share their revision across all batches.</summary>
     public ulong InstanceRevision => DynamicInstances.RevisionOf(Instances);
     /// <summary>

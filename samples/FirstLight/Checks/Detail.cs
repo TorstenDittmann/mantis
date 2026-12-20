@@ -72,8 +72,11 @@ partial class Film
                     var a = reference[i];
                     var b = candidate[i];
                     if (kinds.GetValueOrDefault(a.Mesh) != 15) continue;
-                    if (a.Instances != b.Instances || a.Passes != b.Passes || a.Mesh.Vertices != b.Mesh.Vertices)
+                    if (a.Instances != b.Instances || a.Passes != b.Passes || a.ShadowCascades != b.ShadowCascades)
                         throw new Exception("Cell membership changed");
+                    // The far cascade's proxy keeps every instance; its own check is CheckProxies.
+                    if (a.ShadowCascades == FarCascades) continue;
+                    if (a.Mesh.Vertices != b.Mesh.Vertices) throw new Exception("Cell membership changed");
                     if (a.Mesh.Indices.Length == b.Mesh.Indices.Length) kept++;
                     else reduced++;
                     if (orbit == default && original[i].Mesh != b.Mesh) throw new Exception("Return trip changed detail");
