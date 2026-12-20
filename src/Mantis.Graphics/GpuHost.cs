@@ -529,7 +529,7 @@ public partial class GpuHost : IDisposable
                     Y = tile / LocalLightBuffer.Columns * TileSize,
                     W = TileSize, H = TileSize, MinDepth = 0, MaxDepth = 1
                 });
-                DrawBatches(commands, pass, scene, RenderPass.Shadow, _shadowPipeline, _localLights.Matrix(tile));
+                DrawBatches(commands, pass, scene, RenderPass.Shadow, _shadowPipeline, _localLights.Matrix(tile), localTile: tile);
             }
         }
         finally { EndGPURenderPass(pass); }
@@ -542,7 +542,8 @@ public partial class GpuHost : IDisposable
     // depth prepass draws the casters visible in the color pass with the camera matrix, at the
     // lit sample count, into the attachment the opaque pass then continues on.
     private void DrawBatches(nint commands, nint pass, Scene scene, RenderPass required, nint pipeline,
-        Matrix4x4? light = null, bool camera = false, Casters casters = Casters.All, int cascade = -1, bool late = false)
+        Matrix4x4? light = null, bool camera = false, Casters casters = Casters.All, int cascade = -1,
+        bool late = false, int localTile = -1)
     {
         var active = required == RenderPass.Shadow ? null : _activeCamera;
         var uniforms = new LitUniforms
@@ -560,6 +561,8 @@ public partial class GpuHost : IDisposable
         bool cull = CullInstances && !overlay;
         var volume = shadow && !camera ? uniforms.Lighting.LightViewProjection
             : camera ? scene.ViewProjection : uniforms.Camera;
+        int residentView = !shadow || camera ? MainView :
+            localTile >= 0 ? SunShadows.MaxCascades + localTile : Math.Max(0, cascade);
         uniforms.Material.Y = _worldFormat == FloatColor ? 1 : 0;
         if (!lit) Push(commands, overlay ? Matrix4x4.Identity : uniforms.Camera);
         Surface? previous = null;
@@ -622,6 +625,11 @@ public partial class GpuHost : IDisposable
                 continue;
             // A sun cascade draws only the batches that cast into it.
             if (cascade >= 0 && (batch.ShadowCascades & (1 << cascade)) == 0) continue;
+            if (shadow && !camera && cull && batch.Resident is { } castersPage && !castersPage.Intersects(volume))
+            {
+                CulledInstances += instances.Length;
+                continue;
+            }
             if (shadow && (fogDepth ? mesh.Surface is Surface.Smoke or Surface.Sky
                     : mesh.Surface is Surface.Water or Surface.Smoke or Surface.Sky))
                 continue;
@@ -697,7 +705,7 @@ public partial class GpuHost : IDisposable
             // The sky shader pins depth to w, beyond the far plane.
             int runs = 1;
             _runs[0] = (0, instances.Length);
-            var indirect = active == null && (!shadow || camera) ? ResidentTargetFor(batch) : null;
+            var indirect = active == null ? ResidentTargetFor(batch, residentView) : null;
             if (batch.Resident is { } page)
             {
                 // The compacted main camera list is shared by depth, opaque and motion.
@@ -741,7 +749,8 @@ public partial class GpuHost : IDisposable
                 GPUIndexElementSize.IndexElementSize32Bit);
             if (indirect != null)
             {
-                DrawResident(pass, indirect, camera ? FrameStage.Depth : FrameStage.Opaque);
+                indirect.StaticDraw = casters == Casters.Static;
+                DrawResident(pass, indirect, camera ? FrameStage.Depth : shadow ? FrameStage.Shadow : FrameStage.Opaque);
                 continue;
             }
             int drawn = 0;

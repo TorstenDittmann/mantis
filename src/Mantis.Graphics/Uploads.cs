@@ -96,10 +96,15 @@ public partial class GpuHost
             Queue(instances, batch.InstanceRevision);
             if (batch.Resident is { } page && GpuDriven && CullInstances)
             {
-                var target = PrepareResident(scene, batch, page);
-                Queue(page.Blocks);
-                Queue(target.Camera, target.Revision);
-                if (batch.Data is { } attributes) Queue(attributes);
+                int start = _residentFrame.Count;
+                PrepareResidents(scene, batch, page);
+                if (start != _residentFrame.Count) Queue(page.Blocks);
+                for (int i = start; i < _residentFrame.Count; i++)
+                {
+                    var target = _residentFrame[i];
+                    Queue(target.Camera, target.Revision);
+                    if (target.HasData) Queue(batch.Data!);
+                }
             }
             if (mesh.Skin is { } skin)
             {

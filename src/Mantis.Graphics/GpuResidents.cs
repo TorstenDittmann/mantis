@@ -8,6 +8,19 @@ public partial class GpuHost
 {
     /// <summary>Compact resident pages on the GPU for the main camera. False selects direct block draws.</summary>
     public bool GpuDriven { get; set; } = true;
+    /// <summary>Prepare independent indirect lists for resident sun casters and local light faces.
+    /// Requires GpuDriven and CullInstances. Off by default.</summary>
+    public bool GpuDrivenShadows { get; set; }
+    /// <summary>Cap extra compact buffers for shadows. Excess page/face pairs use direct block draws.</summary>
+    public long ShadowScratchLimit { get; set; } = 64L * 1024 * 1024;
+    /// <summary>Extra compact storage for lights, included in ResidentScratchBytes.</summary>
+    public long ShadowScratchBytes { get; private set; }
+    /// <summary>Indirect draws issued to light maps, included in IndirectDrawCalls.</summary>
+    public int ShadowIndirectDrawCalls { get; private set; }
+    /// <summary>Resident instances tested for issued shadow draws, counting each light view separately.</summary>
+    public long ShadowCandidates { get; private set; }
+    /// <summary>Instances submitted to indirect shadow draws, or null without count readback.</summary>
+    public long? ShadowVisible { get; private set; }
     /// <summary>Native diagnostics only. Wait for the indirect counts to include them in triangle and culling totals.</summary>
     public bool CaptureResidentCounts { get; set; }
     /// <summary>Draws submitted through indexed indirect commands, including commands with no survivors.</summary>
@@ -19,9 +32,13 @@ public partial class GpuHost
     /// <summary>Extra bytes for compact lists, temporary masks, indirect arguments and hierarchical depth.</summary>
     public long ResidentScratchBytes { get; private set; }
 
-    private sealed class ResidentTarget(Batch batch)
+    // -1 is the main camera. Sun maps use 0..3 and local tiles start at 4.
+    private const int MainView = -1;
+    private sealed class ResidentTarget(Batch batch, int view)
     {
         public readonly Batch Batch = batch;
+        public readonly int View = view;
+        public bool HasData => View == MainView && Batch.Data != null;
         public readonly Vector4[] Camera = new Vector4[10];
         public Matrix4x4 Projection;
         public Vector3 Eye;
@@ -30,10 +47,10 @@ public partial class GpuHost
         public ulong Compacted;
         public long Bytes;
         public int Stages;
-        public bool Active, Late;
+        public bool Active, Late, StaticDraw;
     }
 
-    private readonly Dictionary<ResidentPage, ResidentTarget> _residentTargets = [];
+    private readonly Dictionary<(ResidentPage Page, int View), ResidentTarget> _residentTargets = [];
     private readonly List<ResidentTarget> _residentFrame = [];
     private readonly nint[] _residentKernels = new nint[3];
     private nint _residentDownload;
@@ -42,30 +59,59 @@ public partial class GpuHost
     {
         foreach (var target in _residentFrame) target.Active = false;
         _residentFrame.Clear();
-        IndirectDrawCalls = 0;
+        IndirectDrawCalls = ShadowIndirectDrawCalls = 0;
         HierarchicalDepthActive = false;
         ResidentCandidates = ResidentScratchBytes = 0;
-        ResidentVisible = null;
+        ShadowScratchBytes = ShadowCandidates = 0;
+        ResidentVisible = ShadowVisible = null;
     }
 
-    private ResidentTarget PrepareResident(Scene scene, in Batch batch, ResidentPage page)
+    private void PrepareResidents(Scene scene, in Batch batch, ResidentPage page)
     {
-        if (!_residentTargets.TryGetValue(page, out var target))
+        if ((batch.Passes & RenderPass.Color) != 0)
         {
-            target = new ResidentTarget(batch);
-            _residentTargets.Add(page, target);
+            ResidentCandidates += batch.Instances.Length;
+            PrepareResident(scene, batch, page, MainView, scene.ViewProjection);
+        }
+        if (!GpuDrivenShadows || (batch.Passes & RenderPass.Shadow) == 0 || scene.Lighting is not { } light) return;
+        if (_cascades.Count == 0)
+            PrepareResident(scene, batch, page, 0, light.LightViewProjection);
+        for (int i = 0; i < _cascades.Count; i++)
+            if ((batch.ShadowCascades & (1 << i)) != 0)
+                PrepareResident(scene, batch, page, i, _cascades.Matrix(i));
+        for (int i = 0; i < LocalShadowFaces; i++)
+        {
+            int tile = _localLights.Tiles[i];
+            PrepareResident(scene, batch, page, SunShadows.MaxCascades + tile, _localLights.Matrix(tile));
+        }
+    }
+
+    private void PrepareResident(Scene scene, in Batch batch, ResidentPage page, int view, Matrix4x4 vp)
+    {
+        if (view != MainView)
+        {
+            if (!page.Intersects(vp)) return;
+            long bytes = 20 + page.BlockCount * 12 + batch.Instances.Length * 80 + 16;
+            if (ShadowScratchBytes + bytes > ShadowScratchLimit) return;
+            ShadowScratchBytes += bytes;
+        }
+        var key = (page, view);
+        if (!_residentTargets.TryGetValue(key, out var target))
+        {
+            target = new ResidentTarget(batch, view);
+            _residentTargets.Add(key, target);
         }
         if (target.Active) throw new ArgumentException("Append each resident scene once per frame.");
         target.Active = true;
         target.Stages = 0;
+        target.StaticDraw = false;
         _residentFrame.Add(target);
-        ResidentCandidates += batch.Instances.Length;
-        var vp = scene.ViewProjection;
         var camera = scene.Lighting.GetValueOrDefault().EyeTime;
         var eye = page.Ranged ? new Vector3(camera.X, camera.Y, camera.Z) : Vector3.Zero;
-        bool late = scene.HierarchicalDepth && scene.Lighting.HasValue && !page.Occluder;
+        // A caster behind a wall or outside the camera can still shade the visible world.
+        bool late = view == MainView && scene.HierarchicalDepth && scene.Lighting.HasValue && !page.Occluder;
         HierarchicalDepthActive |= late;
-        if (target.Revision != 0 && vp == target.Projection && eye == target.Eye && target.Late == late) return target;
+        if (target.Revision != 0 && vp == target.Projection && eye == target.Eye && target.Late == late) return;
         if (target.Late != late)
         {
             ReleaseGPUComputeBindings(target.Bindings);
@@ -87,17 +133,16 @@ public partial class GpuHost
         p[5] = w - z;
         p[6] = new(eye, BitConverter.Int32BitsToSingle(batch.Mesh.Indices.Length));
         var (center, radius) = InstanceBlocks.LocalBounds(batch.Mesh);
-        p[7] = new(center, batch.Data == null ? 0 : 1);
+        p[7] = new(center, target.HasData ? 1 : 0);
         p[8] = new(radius, page.Refine ? 1 : 0);
         p[9] = new(late ? 1 : 0, page.BlockCount, 0, 0);
         target.Projection = vp;
         target.Eye = eye;
         target.Revision++;
-        return target;
     }
 
-    private ResidentTarget? ResidentTargetFor(in Batch batch) =>
-        batch.Resident is { } page && GpuDriven && CullInstances ? _residentTargets[page] : null;
+    private ResidentTarget? ResidentTargetFor(in Batch batch, int view = MainView) =>
+        batch.Resident is { } page && GpuDriven && CullInstances ? _residentTargets.GetValueOrDefault((page, view)) : null;
 
     private void CullResidents(nint commands)
     {
@@ -121,7 +166,7 @@ public partial class GpuHost
             {
                 int args = 20 + batch.Resident!.BlockCount * 12;
                 int instances = batch.Instances.Length * 80;
-                int attributes = (batch.Data?.Length ?? 1) * 16;
+                int attributes = target.HasData ? batch.Instances.Length * 16 : 16;
                 target.Arguments = Allocate(args, GPUBufferUsageFlags.Indirect);
                 target.Instances = Allocate(instances, GPUBufferUsageFlags.Vertex);
                 target.Attributes = Allocate(attributes, GPUBufferUsageFlags.Vertex);
@@ -134,7 +179,7 @@ public partial class GpuHost
                 // for pages with no attributes. The unused binding is read-only.
                 target.Bindings = Require(CreateGPUComputeBindings(_device, _residentKernels[0],
                     [_buffers[target.Camera].Handle, _buffers[batch.Resident!.Blocks].Handle, source,
-                     batch.Data == null ? source : _buffers[batch.Data].Handle,
+                     target.HasData ? _buffers[batch.Data!].Handle : source,
                      target.Late ? _hierarchy : _buffers[target.Camera].Handle,
                      target.Arguments, target.Instances, target.Attributes]));
             }
@@ -173,6 +218,11 @@ public partial class GpuHost
     {
         DrawGPUIndexedPrimitivesIndirect(pass, target.Arguments, 0);
         target.Stages |= 1 << (int)stage;
+        if (stage == FrameStage.Shadow)
+        {
+            ShadowIndirectDrawCalls++;
+            ShadowCandidates += target.Batch.Instances.Length;
+        }
         IndirectDrawCalls++;
         DrawCalls++;
     }
@@ -192,15 +242,30 @@ public partial class GpuHost
         try
         {
             var counts = (uint*)Require(MapGPUTransferBuffer(_device, _residentDownload, false));
-            ResidentVisible = 0;
+            ResidentVisible = ShadowVisible = 0;
             for (int i = 0; i < _residentFrame.Count; i++)
             {
                 var target = _residentFrame[i];
+                if (target.Stages == 0) continue;
                 var batch = target.Batch;
                 uint count = counts[i];
                 if (count > batch.Instances.Length) throw new InvalidOperationException("Invalid indirect instance count.");
-                ResidentVisible += count;
                 long triangles = (long)count * (batch.Mesh.Indices.Length / 3);
+                if (target.View == MainView) ResidentVisible += count;
+                else
+                {
+                    ShadowVisible += count;
+                    if (target.View < _cascades.Count)
+                    {
+                        ref var total = ref _cascadeStats[target.View];
+                        total = new(total.DrawCalls, total.Triangles + triangles);
+                        if (target.StaticDraw)
+                        {
+                            ref var cached = ref _staticStats[target.View];
+                            cached = new(cached.DrawCalls, cached.Triangles + triangles);
+                        }
+                    }
+                }
                 for (int stage = 1; stage < _stats.Length; stage++)
                     if ((target.Stages & (1 << stage)) != 0)
                     {

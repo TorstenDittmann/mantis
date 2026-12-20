@@ -289,7 +289,8 @@ public static class RenderGraph
         foreach (var batch in scene.Batches)
         {
             batch.Resident?.Validate(batch, scene);
-            if (scene.HierarchicalDepth && scene.Lighting.HasValue && batch.Resident is { Occluder: false })
+            if (scene.HierarchicalDepth && scene.Lighting.HasValue && batch.Resident is { Occluder: false }
+                && (batch.Passes & RenderPass.Color) != 0)
                 key |= Prepass;
             ValidateMask(batch.Passes);
             if ((uint)batch.Mesh.Surface > (uint)Surface.Sky)
