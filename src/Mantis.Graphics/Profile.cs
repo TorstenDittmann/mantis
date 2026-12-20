@@ -56,7 +56,16 @@ public partial class GpuHost
             foreach (var stage in LastPlan.Stages)
                 json.WriteStringValue(JsonNamingPolicy.CamelCase.ConvertName(stage.ToString()));
             json.WriteEndArray();
-            json.WriteString("gpuStatus", "unavailable");
+            json.WriteString("gpuStatus", GpuTimingStatus);
+            json.WriteNumber("gpuTickNs", GpuTickNanoseconds);
+            // Every planned stage's GPU time, including those without an entry under passes.
+            json.WriteStartObject("gpuStages");
+            foreach (var stage in LastPlan.Stages)
+            {
+                string key = JsonNamingPolicy.CamelCase.ConvertName(stage.ToString());
+                if (GpuStageMs(stage) is double ms) json.WriteNumber(key, ms); else json.WriteNull(key);
+            }
+            json.WriteEndObject();
             json.WriteStartObject("passes");
             Pass(json, "shadow", FrameStage.Shadow, t.ShadowMs);
             Pass(json, "depth", FrameStage.Depth, t.DepthMs);
@@ -132,7 +141,10 @@ public partial class GpuHost
         var counts = PassStats(stage);
         json.WriteStartObject(name);
         if (ms is double cpu) json.WriteNumber("cpuMs", cpu); else json.WriteNull("cpuMs");
-        json.WriteNull("gpuMs");
+        // The accumulation entry covers the layer and the resolve function, as its CPU time does.
+        double? gpu = GpuStageMs(stage);
+        if (stage == FrameStage.Accumulate && GpuStageMs(FrameStage.Resolve) is double resolve) gpu = (gpu ?? 0) + resolve;
+        if (gpu is double g) json.WriteNumber("gpuMs", g); else json.WriteNull("gpuMs");
         json.WriteNumber("drawCalls", counts.DrawCalls);
         json.WriteNumber("triangles", counts.Triangles);
         if (stage == FrameStage.Shadow && ShadowCascades > 0)

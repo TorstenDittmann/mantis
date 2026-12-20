@@ -25,6 +25,9 @@ public static unsafe partial class Api
         public nint BlitModule, BlitLayout, BlitLinear;
         public readonly Dictionary<GPUSamplerAddressMode, nint> Unfiltered = [];
         public readonly List<Window> Windows = [];
+        // Timestamp queries around render passes, when the adapter offers them. See Api.Timing.cs.
+        public bool Timestamps;
+        public Timing? Timing;
         // The cache folder for this adapter and the driver it was filled by. See Api.PipelineCache.cs.
         public string AdapterKey = "unknown", DriverStamp = "";
         public PipelineCache? Cache;
@@ -141,6 +144,8 @@ public static unsafe partial class Api
         public readonly List<(Window Window, Texture Texture)> Presents = [];
         public readonly List<nint> PresentHandles = [];
         public readonly List<nint> Released = [];
+        public TimingFrame? Timing;
+        public int TimingSlot = -1;
     }
 
     private sealed class RenderPass
