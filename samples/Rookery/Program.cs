@@ -42,7 +42,7 @@ try
 
     using var host = new LoopHost(loop);
     host.Renderer.CullInstances = cull;
-    var shots = new Dictionary<string, List<JsonObject>>();
+    var shots = new Dictionary<string, List<(Dictionary<string, double> Values, Dictionary<string, double> Gpu)>>();
     while (host.Running)
     {
         host.BeginFrame();
@@ -53,12 +53,12 @@ try
         double frameMs = Stopwatch.GetElapsedTime(begin).TotalMilliseconds;
         var r = host.Renderer;
         var t = r.LastTimings;
-        var gpu = new JsonObject();
+        var gpu = new Dictionary<string, double>();
         foreach (var stage in r.LastPlan.Stages)
             if (r.GpuStageMs(stage) is double ms) gpu[stage.ToString()] = ms;
-        var sample = new JsonObject
+        var sample = new Dictionary<string, double>
         {
-            ["frame"] = frame, ["frameMs"] = frameMs, ["visibilityMs"] = submitted.VisibilityMs,
+            ["frameMs"] = frameMs, ["visibilityMs"] = submitted.VisibilityMs,
             ["submissionMs"] = t.SubmissionMs, ["uploadMs"] = t.UploadMs, ["waitMs"] = t.WaitMs,
             ["shadowCpuMs"] = t.ShadowMs ?? 0, ["colorCpuMs"] = t.ColorMs, ["depthCpuMs"] = t.DepthMs ?? 0,
             ["drawCalls"] = r.DrawCalls, ["triangles"] = r.Triangles, ["culledInstances"] = r.CulledInstances,
@@ -70,13 +70,13 @@ try
             ["proxies"] = submitted.Proxies, ["shadowGroups"] = submitted.ShadowDraws,
             ["occluderPolygons"] = submitted.Occlusion.Polygons, ["occluderPixels"] = submitted.Occlusion.Pixels,
             ["visibleLights"] = r.VisibleLocalLights, ["lightBuildMs"] = r.LocalLightBuildMs,
-            ["localShadowFaces"] = r.LocalShadowFaces, ["gpu"] = gpu
+            ["localShadowFaces"] = r.LocalShadowFaces
         };
         // The first ten frames of a run create pipelines and upload the town, so they stay out of the summary.
         if (host.Frame <= 10) continue;
         var name = Route.ShotAt(frame).Name;
         if (!shots.TryGetValue(name, out var list)) shots[name] = list = [];
-        list.Add(sample);
+        list.Add((sample, gpu));
     }
 
     var report = new JsonObject
@@ -106,24 +106,19 @@ catch (Exception e) when (e is ArgumentException or FormatException or IOExcepti
 }
 
 // Means of every number over a shot, the 95th percentile of the timings, and the GPU stages that reported.
-static JsonObject Summary(List<JsonObject> samples)
+static JsonObject Summary(List<(Dictionary<string, double> Values, Dictionary<string, double> Gpu)> kept)
 {
-    var kept = samples;
     var summary = new JsonObject { ["frames"] = kept.Count };
-    foreach (var key in kept[0].Select(p => p.Key))
+    foreach (var key in kept[0].Values.Keys)
     {
-        if (key is "frame" or "gpu") continue;
-        var values = kept.Select(s => s[key]!.GetValue<double>()).Order().ToArray();
+        var values = kept.Select(s => s.Values[key]).Order().ToArray();
         summary[key] = Math.Round(values.Average(), 3);
         if (key.EndsWith("Ms", StringComparison.Ordinal))
             summary[key + "P95"] = Math.Round(values[Math.Min(values.Length - 1, (int)Math.Ceiling(.95 * values.Length) - 1)], 3);
     }
     var gpu = new JsonObject();
-    foreach (var stage in kept.SelectMany(s => s["gpu"]!.AsObject().Select(p => p.Key)).Distinct())
-    {
-        var values = kept.Select(s => s["gpu"]![stage]?.GetValue<double>()).OfType<double>().ToArray();
-        gpu[stage] = Math.Round(values.Average(), 3);
-    }
+    foreach (var stage in kept.SelectMany(s => s.Gpu.Keys).Distinct())
+        gpu[stage] = Math.Round(kept.Where(s => s.Gpu.ContainsKey(stage)).Average(s => s.Gpu[stage]), 3);
     if (gpu.Count > 0)
     {
         gpu["total"] = Math.Round(gpu.Sum(p => p.Value!.GetValue<double>()), 3);
