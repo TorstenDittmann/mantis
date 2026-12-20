@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A game-owned host that draws a dense town for profiling. See README.md and docs/game-loop.md. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Mantis.Native/Mantis.Native.csproj" />
+  </ItemGroup>
+  <Import Project="../../src/Mantis.Gpu/Mantis.Gpu.targets" />
+</Project>

@@ -1,0 +1,133 @@
+using System.Diagnostics;
+using System.Text.Json.Nodes;
+using Mantis.Native;
+using Mantis.Rendering;
+using Rookery;
+
+// Rookery owns its loop like Picket, but it exists to be measured. It builds a dense town of instanced
+// houses and props, walks a fixed camera route through it and reports, for each shot of the route, what
+// the game submitted, what the renderer drew and where the frame's time went.
+//
+//   rookery [loop options] [--start FRAME] [--blocks N] [--lights N] [--occlusion on|off] [--lod on|off]
+//           [--proxies on|off] [--effects on|off] [--cull on|off]
+//
+// Use --lockstep so that every presented frame is the next frame of the route. --frames defaults to the
+// whole route from --start. Profiling is always on.
+try
+{
+    var loop = LoopOptions.Parse(args, out var rest, new LoopOptions { Title = "Rookery", Profile = true, Lockstep = true });
+    var options = new Dictionary<string, string>();
+    for (int i = 0; i < rest.Length; i += 2)
+        if (i + 1 == rest.Length || !rest[i].StartsWith("--", StringComparison.Ordinal) || !options.TryAdd(rest[i], rest[i + 1]))
+            throw new ArgumentException($"Unexpected argument '{rest[i]}'.");
+    string? Take(string key) => options.Remove(key, out var value) ? value : null;
+    bool Switch(string key, bool fallback) => Take(key) switch
+    {
+        null => fallback, "on" => true, "off" => false, var v => throw new ArgumentException($"Expected on or off for {key}, not '{v}'.")
+    };
+    int start = int.Parse(Take("--start") ?? "0");
+    var townOptions = new TownOptions
+    {
+        Blocks = int.Parse(Take("--blocks") ?? "12"), Lod = Switch("--lod", true), Proxies = Switch("--proxies", false)
+    };
+    int lights = int.Parse(Take("--lights") ?? LocalLight.Limit.ToString());
+    bool occlusion = Switch("--occlusion", true), effects = Switch("--effects", true), cull = Switch("--cull", true);
+    if (options.Count > 0) throw new ArgumentException($"Unknown option '{options.Keys.First()}'.");
+    if (loop.Frames == null) loop = loop with { Frames = Route.Length - start };
+
+    long built = Stopwatch.GetTimestamp();
+    var town = new Town(townOptions);
+    double buildMs = Stopwatch.GetElapsedTime(built).TotalMilliseconds;
+    var view = new View(town, lights, occlusion, effects);
+
+    using var host = new LoopHost(loop);
+    host.Renderer.CullInstances = cull;
+    var shots = new Dictionary<string, List<JsonObject>>();
+    while (host.Running)
+    {
+        host.BeginFrame();
+        int frame = start + host.Frame;
+        long begin = Stopwatch.GetTimestamp();
+        var scene = view.Draw(frame, (float)host.Renderer.Width / host.Renderer.Height, out var submitted);
+        host.Present(scene);
+        double frameMs = Stopwatch.GetElapsedTime(begin).TotalMilliseconds;
+        var r = host.Renderer;
+        var t = r.LastTimings;
+        var gpu = new JsonObject();
+        foreach (var stage in r.LastPlan.Stages)
+            if (r.GpuStageMs(stage) is double ms) gpu[stage.ToString()] = ms;
+        var sample = new JsonObject
+        {
+            ["frame"] = frame, ["frameMs"] = frameMs, ["visibilityMs"] = submitted.VisibilityMs,
+            ["submissionMs"] = t.SubmissionMs, ["uploadMs"] = t.UploadMs, ["waitMs"] = t.WaitMs,
+            ["shadowCpuMs"] = t.ShadowMs ?? 0, ["colorCpuMs"] = t.ColorMs, ["depthCpuMs"] = t.DepthMs ?? 0,
+            ["drawCalls"] = r.DrawCalls, ["triangles"] = r.Triangles, ["culledInstances"] = r.CulledInstances,
+            ["shadowDraws"] = r.PassStats(FrameStage.Shadow).DrawCalls, ["shadowTriangles"] = r.PassStats(FrameStage.Shadow).Triangles,
+            ["opaqueDraws"] = r.PassStats(FrameStage.Opaque).DrawCalls, ["opaqueTriangles"] = r.PassStats(FrameStage.Opaque).Triangles,
+            ["depthTriangles"] = r.PassStats(FrameStage.Depth).Triangles,
+            ["batches"] = scene.Batches.Count, ["groups"] = submitted.Groups, ["cameraGroups"] = submitted.CameraDraws,
+            ["occludedGroups"] = submitted.Occluded, ["distantGroups"] = submitted.Distant, ["skippedGroups"] = submitted.Skipped,
+            ["proxies"] = submitted.Proxies, ["shadowGroups"] = submitted.ShadowDraws,
+            ["occluderPolygons"] = submitted.Occlusion.Polygons, ["occluderPixels"] = submitted.Occlusion.Pixels,
+            ["visibleLights"] = r.VisibleLocalLights, ["lightBuildMs"] = r.LocalLightBuildMs,
+            ["localShadowFaces"] = r.LocalShadowFaces, ["gpu"] = gpu
+        };
+        // The first ten frames of a run create pipelines and upload the town, so they stay out of the summary.
+        if (host.Frame <= 10) continue;
+        var name = Route.ShotAt(frame).Name;
+        if (!shots.TryGetValue(name, out var list)) shots[name] = list = [];
+        list.Add(sample);
+    }
+
+    var report = new JsonObject
+    {
+        ["town"] = new JsonObject
+        {
+            ["blocks"] = town.Blocks.Count, ["houses"] = town.Houses, ["props"] = town.Props, ["trees"] = town.Trees,
+            ["lights"] = town.Lights.Length, ["lightsUsed"] = Math.Min(lights, town.Lights.Length),
+            ["occluders"] = town.Occluders.PolygonCount, ["groups"] = town.Blocks.Sum(b => b.Groups.Count),
+            ["fullDetailTriangles"] = town.Triangles, ["buildMs"] = Math.Round(buildMs, 1)
+        },
+        ["settings"] = new JsonObject
+        {
+            ["start"] = start, ["lod"] = townOptions.Lod, ["proxies"] = townOptions.Proxies, ["occlusion"] = occlusion,
+            ["effects"] = effects, ["cullInstances"] = cull, ["gpuStatus"] = host.Renderer.GpuTimingStatus
+        },
+        ["shots"] = new JsonObject([.. shots.Select(s => KeyValuePair.Create(s.Key, (JsonNode?)Summary(s.Value)))]),
+        ["host"] = host.Report()
+    };
+    Console.WriteLine(report.ToJsonString());
+    return 0;
+}
+catch (Exception e) when (e is ArgumentException or FormatException or IOException)
+{
+    Console.Error.WriteLine($"Rookery: {e.Message}");
+    return 1;
+}
+
+// Means of every number over a shot, the 95th percentile of the timings, and the GPU stages that reported.
+static JsonObject Summary(List<JsonObject> samples)
+{
+    var kept = samples;
+    var summary = new JsonObject { ["frames"] = kept.Count };
+    foreach (var key in kept[0].Select(p => p.Key))
+    {
+        if (key is "frame" or "gpu") continue;
+        var values = kept.Select(s => s[key]!.GetValue<double>()).Order().ToArray();
+        summary[key] = Math.Round(values.Average(), 3);
+        if (key.EndsWith("Ms", StringComparison.Ordinal))
+            summary[key + "P95"] = Math.Round(values[Math.Min(values.Length - 1, (int)Math.Ceiling(.95 * values.Length) - 1)], 3);
+    }
+    var gpu = new JsonObject();
+    foreach (var stage in kept.SelectMany(s => s["gpu"]!.AsObject().Select(p => p.Key)).Distinct())
+    {
+        var values = kept.Select(s => s["gpu"]![stage]?.GetValue<double>()).OfType<double>().ToArray();
+        gpu[stage] = Math.Round(values.Average(), 3);
+    }
+    if (gpu.Count > 0)
+    {
+        gpu["total"] = Math.Round(gpu.Sum(p => p.Value!.GetValue<double>()), 3);
+        summary["gpuMs"] = gpu;
+    }
+    return summary;
+}
