@@ -76,6 +76,10 @@ jobs:
         run: dotnet run tests/surface-smoke.cs
       - name: Prepare a vertex function and match a CPU bend in shadows, depth and motion vectors on Vulkan and WebGPU
         run: dotnet run tests/vertex-smoke.cs
+      - name: Prepare an unlit function and compare every blend, depth, culling and fog combination with a reference on Vulkan and WebGPU
+        run: dotnet run tests/unlit-smoke.cs
+      - name: Prepare functions that read scene depth and color, their own 2D and 3D textures, globals, instance data and the sky, and compare each with a reference on Vulkan and WebGPU
+        run: dotnet run tests/inputs-smoke.cs
       - name: Prepare a screen function and compare view, main screen and row lenses with a reference on Vulkan and WebGL
         run: dotnet run tests/screen-smoke.cs
       - name: Prepare a resolve function and compare accumulated splats, depth tests and soft fades with a reference on Vulkan and WebGPU

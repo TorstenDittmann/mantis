@@ -8,7 +8,8 @@ public partial class GpuHost
 {
     // The same pixels can represent sRGB color in one slot and linear data in another.
     private readonly record struct ImageKey(Atlas Image, bool Srgb);
-    private readonly record struct SamplerKey(int S, int T, int Min, int Mag, int Anisotropy)
+    // R wraps the third axis of a 3D texture. 2D samplers clamp it.
+    private readonly record struct SamplerKey(int S, int T, int Min, int Mag, int Anisotropy, int R = 33071)
     {
         public SamplerKey(TextureMap map) : this(map.WrapS, map.WrapT, map.MinFilter, map.MagFilter, map.Anisotropy) { }
     }
@@ -155,7 +156,7 @@ public partial class GpuHost
         };
         return Require(CreateGPUSampler(_device, new GPUSamplerCreateInfo
         {
-            AddressModeU = Wrap(key.S), AddressModeV = Wrap(key.T), AddressModeW = GPUSamplerAddressMode.ClampToEdge,
+            AddressModeU = Wrap(key.S), AddressModeV = Wrap(key.T), AddressModeW = Wrap(key.R),
             MagFilter = key.Mag == 9729 ? GPUFilter.Linear : GPUFilter.Nearest,
             MinFilter = key.Min is 9729 or 9985 or 9987 ? GPUFilter.Linear : GPUFilter.Nearest,
             MipmapMode = key.Min >= 9986 ? GPUSamplerMipmapMode.Linear : GPUSamplerMipmapMode.Nearest,
@@ -207,5 +208,6 @@ public partial class GpuHost
         _neededSamplers.Clear();
         _newImages.Clear();
         MaterialBytes = 0;
+        ReleaseVolumes();
     }
 }
