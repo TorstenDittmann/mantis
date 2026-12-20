@@ -26,7 +26,9 @@ concurrency:
 
 jobs:
   software-rendering:
-    runs-on: ubuntu-26.04
+    # The self-hosted GPU runner takes every run from this repository. Pull requests
+    # from forks stay on a hosted runner, so outside code never runs on that machine.
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-26.04' || fromJSON('["self-hosted", "Linux"]') }}
     # Every render check also runs its browser half since the WebGPU move, which put the job at 20 to 23 minutes.
     timeout-minutes: 40
     steps:
@@ -36,8 +38,8 @@ jobs:
           install_args: dotnet rust cargo:naga-cli
       - name: Install software rendering and browser test dependencies
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y libvulkan1 mesa-vulkan-drivers xvfb xauth xdotool x11-xserver-utils glslang-tools
+          sudo -n apt-get update -qq
+          sudo -n apt-get install -y libvulkan1 mesa-vulkan-drivers xvfb xauth xdotool x11-xserver-utils glslang-tools
           driver=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
           test -f "$driver"
           echo "VK_DRIVER_FILES=$driver" >> "$GITHUB_ENV"
@@ -160,7 +162,9 @@ jobs:
             --diagnostic 0 0 0 0 --out artifacts/ref-diff
 
   sculta:
-    runs-on: ubuntu-26.04
+    # The self-hosted GPU runner takes every run from this repository. Pull requests
+    # from forks stay on a hosted runner, so outside code never runs on that machine.
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-26.04' || fromJSON('["self-hosted", "Linux"]') }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -182,7 +186,9 @@ jobs:
           CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/astrolabe-smoke.cs -- artifacts/astrolabe
 
   arcade:
-    runs-on: ubuntu-26.04
+    # The self-hosted GPU runner takes every run from this repository. Pull requests
+    # from forks stay on a hosted runner, so outside code never runs on that machine.
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-26.04' || fromJSON('["self-hosted", "Linux"]') }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -191,8 +197,8 @@ jobs:
           install_args: dotnet bun rust cargo:naga-cli
       - name: Install the surface shader compilers that prepare --check needs
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y glslang-tools
+          sudo -n apt-get update -qq
+          sudo -n apt-get install -y glslang-tools
       - run: dotnet build src/Mantis.Cli -c Release
       - run: dotnet run tools/showcase/build.cs -- --out artifacts/arcade
       - name: Play all three browser exports
