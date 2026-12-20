@@ -29,6 +29,7 @@ dotnet run --project Checks -c Release -- water
 dotnet run --project Checks -c Release -- verify
 dotnet run --project Checks -c Release -- contacts
 dotnet run --project Checks -c Release -- budget
+dotnet run --project Checks -c Release -- detail
 dotnet run --project Checks -c Release -- motion
 ```
 
@@ -36,6 +37,7 @@ dotnet run --project Checks -c Release -- motion
 - `verify` includes the water check and runs the full timeline twice, inserting extra fractional draws into one run to test that sampling leaves the simulation unchanged. It compares camera matrices, armour transforms and cloth and hair samples once per second. It checks the depth clearance of every cape triangle on every tick and continues for five seconds past the endpoint to verify that the camera holds while the cloth and hair move.
 - `contacts` tests separation between the convex hulls of selected armour parts throughout the sequence. Contacts.cs lists the pieces and bonded assemblies. It also checks that planted boots meet the trail and the scabbard stays above it. Add `fast` to sample every 15th tick.
 - `motion` reports knee flexion, hair tip and hem travel relative to the chest.
+- `detail` checks the closed fir and frond meshes, shadow vertex positions, resolution changes and camera return trips.
 
 ## Water and spray
 
@@ -48,7 +50,8 @@ The collision paths and mean impact field are computed once. This approximates s
 ## How it is drawn
 
 - [Look.cs](Look.cs) gives each kind of mesh a [surface function](../../docs/surface-shaders.md) from [Art/](Art/): ground, bark, foliage, litter, rock, water, steel and brass, wool, mail and leather, hair, flowers and fungus, conifers and the sky. Ground, bark, rock, cliff, steel, wool and leather start from scanned [Poly Haven](https://polyhaven.com) texture sets, which [Art/maps.cs](Art/maps.cs) downloads, checks against [Art/maps.json](Art/maps.json) and packs into Art/maps.glb for `mantis prepare` to compress. Each set is projected the way the original viewer placed it: in plate space on the armour, around the trunk on the bark, and onto the plane each face looks along on rocks and cliffs. The functions add moss, wetness, rust and wear on top. It also sets the cascaded sun shadows, a cool sky fill and a strong blue-to-amber key in the ratio the original film used, screen-space ambient occlusion, [fog and light shafts](../../docs/atmosphere.md), HDR bloom and a [screen grade](Art/grade.glsl) that warms with the sunrise.
-- [Cull.cs](Cull.cs) groups the forest's instances into 8 m ground cells and passes the renderer only the cells in view. Every visible instance draws its full mesh. Small plants cast no shadows, as in the original viewer. `budget` prints the triangles each kind submits. Temporal anti-aliasing stays off, since its motion pass would draw the forest a third time. Multisampling smooths the edges.
+- [Cull.cs](Cull.cs) groups the forest into 8 m cells. Color and depth use visible cells. Shadows include off-screen casters within range. Small plants cast no shadows. `budget` prints the triangles each kind submits. Temporal anti-aliasing stays off, since its motion pass would draw the forest a third time. Multisampling smooths the edges.
+- [Conifers.cs](Conifers.cs) builds a second index buffer for each fir and frond while keeping the original vertices. The renderer uses it below an estimated 32 pixels per model unit at the near edge of a cell, accounting for field of view, output height and the largest instance scale. The threshold estimates detail and does not guarantee a particular pixel error. Opaque conifer shadows also share indices at identical positions. Set `film.FullDetail = true` before drawing for the original camera and shadow meshes.
 - [Wind.cs](Wind.cs) moves the falling leaves, the pollen and the rooks on the CPU at presentation time. The grass and flowers sway in [Art/wind.glsl](Art/wind.glsl) and the water parcels fly in [Art/parcels.glsl](Art/parcels.glsl), both vertex functions on the GPU.
 - Film.cs controls the Mantis game, camera paths, light, fixed clock and replay. Forest.cs places the forest, Gorge.cs builds the escarpment, cascade and pool, and Knight.cs rigs the knight, cape and hair. Wear.cs dents the plates once on load, and Collision.cs keeps the cape clear of the armour.
 - [Art/forge.cs](Art/forge.cs) writes the Sculta lofts, tubes and other solids. The 589 character and equipment parts have 353,020 triangles. The 18 environment meshes have 29,222 triangles before instancing. `mantis prepare` copies the two GLBs and compiles the surface and screen functions into Assets/Prepared.
