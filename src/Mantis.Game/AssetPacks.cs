@@ -100,10 +100,13 @@ public static class AssetPacks
     }
 }
 
-/// <summary>Packs on disk. Only the tables stay in memory. Each open reads one entry and checks its hash.</summary>
+/// <summary>
+/// Packs on disk. Only the tables stay in memory. Each open reads one entry and checks its hash. No file stays
+/// open between reads, so an export or a patch can replace the packs while the game runs, on Windows too.
+/// </summary>
 internal sealed class DiskPacks : AssetSource
 {
-    private readonly Dictionary<string, (AssetPackEntry Entry, SafeFileHandle File)> _entries = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (AssetPackEntry Entry, string File)> _entries = new(StringComparer.Ordinal);
 
     public override string Kind => "packs";
 
@@ -114,7 +117,7 @@ internal sealed class DiskPacks : AssetSource
             throw new InvalidDataException($"Missing {AssetPacks.CorePack} in '{directory}'.");
         foreach (string file in Directory.GetFiles(directory, "*" + AssetPack.Extension).Order(StringComparer.Ordinal))
         {
-            var handle = File.OpenHandle(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var handle = File.OpenHandle(file, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
             long length = RandomAccess.GetLength(handle);
             AssetPack table;
             try
@@ -131,7 +134,7 @@ internal sealed class DiskPacks : AssetSource
                 throw new InvalidDataException($"Asset pack '{Path.GetFileName(file)}' is invalid. {e.Message}");
             }
             foreach (var entry in table.Entries)
-                if (!packs._entries.TryAdd(entry.Path, (entry, handle)))
+                if (!packs._entries.TryAdd(entry.Path, (entry, file)))
                     throw new InvalidDataException($"'{entry.Path}' appears in more than one asset pack.");
         }
         return packs;
@@ -140,7 +143,8 @@ internal sealed class DiskPacks : AssetSource
     public override Stream? Open(string path)
     {
         if (!_entries.TryGetValue(path, out var found)) return null;
-        var (entry, file) = found;
+        var (entry, pack) = found;
+        using var file = File.OpenHandle(pack, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
         if (entry.Length > Array.MaxLength) throw new InvalidDataException($"Packed asset '{path}' is too large.");
         var bytes = GC.AllocateUninitializedArray<byte>((int)entry.Length);
         for (int read = 0; read < bytes.Length;)
