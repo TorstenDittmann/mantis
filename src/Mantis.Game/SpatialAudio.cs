@@ -352,52 +352,69 @@ public sealed class AudioPlayer
     public void Advance(Game game)
     {
         var listener = game.Listener;
-        _host.Configure(game.Audio);
+        var settings = game.Audio;
+        _wanted.Clear();
+        game.Loops(_wanted);
+        Retarget(settings, listener, _wanted);
+        foreach (var item in game.Events)
+            if (game.SpatialSoundFor(item) is { } sound) StartOneShot(settings, listener, sound);
+    }
+
+    /// <summary>
+    /// Advance one tick without a <see cref="Game"/>, for a game that owns its loop: retarget playing voices
+    /// to the listener, keep exactly the given loops and start the tick's one-shots in order, with the same
+    /// priority, stealing and filtering as <see cref="Advance(Game)"/>. Mantis.Native.LoopAudio wraps it.
+    /// </summary>
+    public void Advance(AudioMixer settings, AudioListener listener, ReadOnlySpan<SpatialSound> sounds, AudioLoops loops)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(loops);
+        Retarget(settings, listener, loops);
+        foreach (var sound in sounds) StartOneShot(settings, listener, sound);
+    }
+
+    private void Retarget(AudioMixer settings, AudioListener listener, AudioLoops wanted)
+    {
+        _host.Configure(settings);
         for (int i = 0; i < _voices.Length; i++)
         {
             ref var voice = ref _voices[i];
             if (voice.Order == 0) continue;
-            var mix = game.Audio.Mix(voice.Sound, listener);
+            var mix = settings.Mix(voice.Sound, listener);
             if (!_host.Update(i, mix)) voice = default;
             else voice.Level = mix.Left * mix.Left + mix.Right * mix.Right;
         }
-
-        AdvanceLoops(game, listener);
-
-        int limit = game.Audio.VoiceLimit;
-        foreach (var item in game.Events)
-        {
-            if (game.SpatialSoundFor(item) is not { } sound) continue;
-            var mix = game.Audio.Mix(sound, listener);
-            float level = mix.Left * mix.Left + mix.Right * mix.Right;
-            if (level == 0 || AudioMixer.StartSample(sound, false) is not { } offset) continue;
-            int slot = AvailableVoice(limit);
-            ref var voice = ref _voices[slot];
-            if (voice.Order != 0)
-            {
-                // A distant or minor effect should not interrupt a louder or more important one.
-                if (voice.Sound.Priority > sound.Priority || voice.Sound.Priority == sound.Priority && voice.Level > level)
-                {
-                    Dropped++;
-                    continue;
-                }
-                Stolen++;
-            }
-            voice = _host.Start(slot, sound.Clip, false, mix, offset) ? new(sound, level, ++_serial) : default;
-        }
+        AdvanceLoops(settings, listener, wanted);
     }
 
-    private void AdvanceLoops(Game game, AudioListener listener)
+    private void StartOneShot(AudioMixer settings, AudioListener listener, SpatialSound sound)
     {
-        _wanted.Clear();
-        game.Loops(_wanted);
+        var mix = settings.Mix(sound, listener);
+        float level = mix.Left * mix.Left + mix.Right * mix.Right;
+        if (level == 0 || AudioMixer.StartSample(sound, false) is not { } offset) return;
+        int slot = AvailableVoice(settings.VoiceLimit);
+        ref var voice = ref _voices[slot];
+        if (voice.Order != 0)
+        {
+            // A distant or minor effect should not interrupt a louder or more important one.
+            if (voice.Sound.Priority > sound.Priority || voice.Sound.Priority == sound.Priority && voice.Level > level)
+            {
+                Dropped++;
+                return;
+            }
+            Stolen++;
+        }
+        voice = _host.Start(slot, sound.Clip, false, mix, offset) ? new(sound, level, ++_serial) : default;
+    }
 
+    private void AdvanceLoops(AudioMixer settings, AudioListener listener, AudioLoops wanted)
+    {
         // Stop loops the game no longer wants. Their slots stay fading until the next tick.
         int released = 0;
         for (int i = 0; i < _loops.Length; i++)
         {
             ref var loop = ref _loops[i];
-            if (loop.Key == null || _wanted.Contains(loop.Key)) continue;
+            if (loop.Key == null || wanted.Contains(loop.Key)) continue;
             if (loop.Playing)
             {
                 _host.Stop(MaxVoices + i);
@@ -406,10 +423,10 @@ public sealed class AudioPlayer
             loop = default;
         }
 
-        for (int n = 0; n < _wanted.Count; n++)
+        for (int n = 0; n < wanted.Count; n++)
         {
-            var (key, sound) = _wanted[n];
-            var mix = game.Audio.Mix(sound, listener);
+            var (key, sound) = wanted[n];
+            var mix = settings.Mix(sound, listener);
             int offset = AudioMixer.StartSample(sound, true)!.Value;
             int index = LoopSlot(key, released);
             ref var loop = ref _loops[index];
