@@ -1,6 +1,6 @@
 # Game assets
 
-Put the files your game ships in `Assets/` beside `Game.csproj`. The generated project embeds that directory in the game assembly. Desktop, WebAssembly and headless sessions use the same loader. A deployed build includes **every file** matched by the resource glob, even if the manifest never mentions it. Keep private source files and working copies outside this directory.
+Put the files your game ships in `Assets/` beside `Game.csproj`. The generated project embeds that directory in the game assembly. Larger games can [ship it as asset packs](#ship-assets-in-packs) beside the executable and load levels in the background. Desktop, WebAssembly and headless sessions use the same loader. A deployed build includes **every file** matched by the resource glob, even if the manifest never mentions it. Keep private source files and working copies outside this directory.
 
 Choose one source of truth. Either maintain the manifest directly or use [asset preparation](preparation.md) to generate it from source files in `Art/`. The same runtime loader validates both workflows.
 
@@ -70,5 +70,47 @@ OBJ texture coordinates use a bottom-left origin and the loader flips V for the 
 
 `Assets.Metadata` exposes each asset's kind, stable ID, source and relevant details such as pixel bounds, triangle counts or tint. For in-memory tests, `Assets.Load(manifestStream, open)` accepts a callback that maps a relative path to a fresh stream or returns `null` for a missing asset. The loader closes each returned stream. The caller owns the manifest stream.
 
+
+## Ship assets in packs
+
+A game with hundreds of megabytes of assets should not decode them all before its first frame. Add `Assets/packs.json` to split the files into groups, such as one per level:
+
+```json
+{ "groups": { "town": ["town/"], "forest": ["forest/", "shared/pine.glb"] } }
+```
+
+Each entry is a folder ending in `/` or a file, relative to `Assets/`. The longest match wins. Every file that matches no group, including `manifest.json` and `packs.json`, is in the **core** group. Group names use lowercase letters, digits, `-` and `_`.
+
+`Assets.Load` loads only the core group. Load the others when the game needs them:
+
+```csharp
+var assets = Assets.Load(typeof(ProjectGame).Assembly);
+AssetLoad town = assets.LoadGroup("town");      // starts in the background, or returns the running load
+
+// In Draw, each frame: show a loading screen until it completes.
+if (!town.IsCompleted) return DrawLoading(town.Progress);
+var hut = town.Assets.Mesh("hut");              // same IDs as before; core IDs resolve too
+
+assets.Unload("town");                           // between levels
+```
+
+`AssetLoad` reports `Progress` from 0 to 1 by bytes, `Task` completes with the group's `Assets`, and `Cancel()` or a cancelled token stops it. A failed or cancelled load is forgotten, so a later `LoadGroup` starts again. A group's lookups fall back to the core assets, so its prefabs can use core meshes and materials. Sprites follow the atlas and materials always stay in the core group. `Unload` drops the group. Its meshes, textures and GPU buffers are freed once the game stops drawing and holding them. `LoadedGroups` lists the groups that are ready.
+
+Keep gameplay independent of when a load finishes, so replays stay deterministic. Start a load from a tick if you like, but enter the level through an explicit input, or check completion only in `Draw`. `mantis check` loads every group and labels each asset with its `group`. `LoadAllGroups()` does the same in a test, and `AssetLoad.Wait()` blocks on one group in tools. Never wait in a browser game, because the download needs the page's thread.
+
+**Exports.** With `packs.json` present, `mantis export` stops embedding `Assets/` and writes `core.mpak` plus one `.mpak` per group: in `assets/` beside a desktop executable, in `Contents/Resources/assets` of a macOS app, and in the web site's `assets/` folder. Pass `--assets embedded` or `--assets packs` to choose explicitly. A pack stores each file unchanged with its SHA-256, and loading checks the hash. Desktop games read the packs from disk. Browser games fetch `core.mpak` before the game starts and each group's pack when it loads. Both use the same IDs as the embedded build, and `Assets.Source` reports `embedded`, `packs`, `directory` or `callback`. To export packs, a project's `Game.csproj` needs the `MantisAssetPacks` condition that new projects have. Projects made before it can copy the two lines from [the template](../templates/game/Game.csproj).
+
+Development builds keep embedding `Assets/`, and `mantis play --watch` reloads groups too: after an edit, every group the running game had loaded is loaded again from the new files before the game is rebuilt. `Assets.LoadPacks(directory)` reads packs directly, for example in a test of an export.
+
+Measured with [a 400 MB set](../tests/asset-packs-measure.cs) of 100 static GLB meshes in four 100 MB level groups, on a 4-core Linux container, median of three fresh processes:
+
+| Variant | Until core assets are ready | Until loaded | Peak memory |
+| --- | --- | --- | --- |
+| Embedded, everything at start | 4,166 ms | 4,170 ms | 1,284 MB |
+| Packs, core group only | 119 ms | 122 ms | 70 MB |
+| Packs, core then one level | 121 ms | 1,512 ms | 290 MB |
+| Packs, every group at once | 136 ms | 1,748 ms | 1,143 MB |
+
+Groups decode in parallel on desktop, which is why loading all four is faster than the embedded build.
 
 See [The Crossing manifest](../samples/Crossing/Assets/manifest.json) for a mixed scene. Its [asset guide](../samples/Crossing/ASSETS.md) lists source files, dimensions, orientations and texture preparation. Use `mantis check --project samples/Crossing` to inspect IDs, vertex counts and triangle counts. An unsupported model fails preflight with its ID and source path.

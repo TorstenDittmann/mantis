@@ -20,6 +20,11 @@ internal static partial class Program
     [JSImport("write", "profiles")]
     private static partial void WriteProfile(string key, string value);
 
+    // Exports with asset packs serve core.mpak from assets/. Fetch it before the game loads its assets.
+    // Group packs download when the game calls LoadGroup. Embedded exports have no pack and keep their resources.
+    [JSExport]
+    public static async Task<bool> MountAssetPacks(string folder) => await AssetPacks.MountAsync(new Uri(folder));
+
     [JSExport]
     public static int ConfigureLive(int seed)
     {

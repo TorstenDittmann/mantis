@@ -55,6 +55,8 @@ jobs:
         run: dotnet run tests/playability-smoke.cs
       - name: Verify profile reload, backup recovery and replay isolation
         run: dotnet run tests/profile-smoke.cs
+      - name: Export every desktop target from Linux, check the archives and run the Linux build from asset packs
+        run: dotnet run tests/cross-export-smoke.cs -- --run
       - name: Exercise world traversal and repeated edits within the software budgets
         env:
           LP_NUM_THREADS: '2'
@@ -132,6 +134,8 @@ jobs:
         run: dotnet run tests/web-smoke.cs
       - name: Export a project and take over its recorded run
         run: dotnet run tests/project-web-smoke.cs
+      - name: Fetch asset packs in the browser and match the embedded export
+        run: dotnet run tests/packs-web-smoke.cs
       - name: Cross-fade and bend looping sounds in the browser
         run: dotnet run tests/loops-web-smoke.cs
       - name: Load selected assets from detached desktop and web bundles

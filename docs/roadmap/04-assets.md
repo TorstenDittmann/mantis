@@ -14,6 +14,7 @@
 - [x] `ART-06` Compare a real animated model on the desktop and in the browser across three poses, replay rewind and a fresh render. [Pelagic comparison](../../tests/pelagic-smoke.cs)
 - [x] `ART-07` Expose comparable quality settings and pass timings. Report simulation, CPU submission and available GPU timings separately. Label unavailable measurements. [Presets and timings](../render-profiling.md), [native report](../../tests/commands-smoke.cs) and [browser report](../../tests/command-web-smoke.cs)
 - [ ] `ART-08` Capture fixed views with those settings on supported hardware. Compare to reviewed references and record tolerances with the driver and device.
+- [x] `ART-09` Ship assets as hashed packs beside the executable or the web site, with the same IDs as embedded assets. Load named groups in the background with progress and cancellation, unload them between levels and keep hot reload working. Measure start time and peak memory for 400 MB. [Pack tests](../../tests/Mantis.Tests/AssetPackTests.cs), [desktop export](../../tests/cross-export-smoke.cs), [browser export](../../tests/packs-web-smoke.cs) and [measurement](../assets.md#ship-assets-in-packs)
 
 ## Compare a capture
 
