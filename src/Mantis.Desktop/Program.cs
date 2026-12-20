@@ -253,9 +253,26 @@ internal sealed class Desktop : IDisposable
             breachUploadBytes = _breach == null ? (int?)null : upload[split],
             threadAllocatedBytes = allocated,
             gcPauseMs = pause.TotalMilliseconds,
-            peakWorkingSetBytes = Process.GetCurrentProcess().PeakWorkingSet64
+            peakWorkingSetBytes = PeakMemory.Bytes(Process.GetCurrentProcess())
         };
     }
 
     public void Dispose() => _host.Dispose();
+}
+
+internal static class PeakMemory
+{
+    /// <summary>The process's peak resident memory. .NET reports no peak working set on macOS, where getrusage gives it in bytes.</summary>
+    public static long Bytes(Process process)
+    {
+        long peak = process.PeakWorkingSet64;
+        if (peak > 0 || !OperatingSystem.IsMacOS())
+            return peak;
+        // struct rusage: two 16-byte timevals, then ru_maxrss and thirteen more longs.
+        var usage = new long[18];
+        return GetResourceUsage(0, usage) == 0 ? usage[4] : 0;
+    }
+
+    [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "getrusage")]
+    private static extern int GetResourceUsage(int who, [System.Runtime.InteropServices.Out] long[] usage);
 }

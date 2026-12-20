@@ -79,6 +79,19 @@ try
     // The CLI's watch mode prepares edited assets and names them in this file. See docs/hot-reload.md.
     string? reloadSignal = mode == "play" ? Take("--reload") : null;
     string? reloadCaptures = reloadSignal != null ? Take("--reload-captures") : null;
+    // Save the sound to a WAV file: what the device plays in play mode, or an offline mix of the range in sequence mode.
+    string? soundPath = mode switch
+    {
+        "play" => Take("--record-audio"),
+        "sequence" => Take("--audio"),
+        _ => null
+    };
+    if (soundPath != null)
+    {
+        soundPath = Path.GetFullPath(soundPath);
+        if (!soundPath.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) || Path.Exists(soundPath))
+            throw new ArgumentException("Choose a new WAV path for the sound.");
+    }
     Mantis.Game.Game game = new ProjectGame();
     bool commands = mode == "play" && !game.Cinematic && game is CommandGame;
     string? bind = commands ? Take("--bind") : null, swap = commands ? Take("--swap") : null;
@@ -146,11 +159,14 @@ try
                 ["frameBudgetMs"] = Math.Round(host.Resolution.FrameBudgetMs!.Value, 2),
                 ["minScale"] = host.Resolution.MinScale, ["maxScale"] = host.Resolution.MaxScale,
                 ["lowestScale"] = MathF.Round(host.LowestRenderScale, 3),
-                ["drops"] = host.ScaleDrops, ["raises"] = host.ScaleRaises, ["missedProbes"] = host.MissedScaleProbes
+                ["drops"] = host.ScaleDrops, ["raises"] = host.ScaleRaises, ["missedProbes"] = host.MissedScaleProbes,
+                ["paceHolds"] = host.ScalePaceHolds
             };
+        if (host.ScalePaceMs is { } pace) ((JsonObject)quality["resolution"]!)["paceMs"] = Math.Round(pace, 2);
         return quality;
     }
-    using var audio = mode == "play" ? new NativeAudio(SoundClip.SampleRate, AudioPlayer.SlotCount) : null;
+    using var audio = mode == "play" ? new NativeAudio() : null;
+    if (audio != null && soundPath != null) audio.Record(soundPath);
     Scene? drawn = null;
     void Draw(string? png = null)
     {
@@ -236,9 +252,25 @@ try
         // Keep the same host and GPU resource cache alive across the entire sequence.
         Directory.CreateDirectory(path!);
         int count = 0;
+        // Mix the range offline at a fixed number of frames per tick, so sound and frames line up in a video.
+        using var recorder = soundPath == null ? null : WaveRecorder.Create(soundPath, NativeAudio.DefaultRate);
+        var mixer = recorder == null ? null : new SoundMixer(NativeAudio.DefaultRate) { Capture = recorder };
+        var sounds = mixer == null ? null : new AudioPlayer(mixer);
+        var mixed = new float[2 * (NativeAudio.DefaultRate / ProjectGame.TicksPerSecond + 1)];
+        double owed = 0;
+        void Listen()
+        {
+            if (sounds == null) return;
+            sounds.Advance(game);
+            owed += (double)NativeAudio.DefaultRate / ProjectGame.TicksPerSecond;
+            int frames = (int)owed;
+            owed -= frames;
+            mixer!.Mix(mixed.AsSpan(0, 2 * frames));
+        }
+        if (game.Tick == tick) Listen();
         for (int target = tick; target <= until; target += stride)
         {
-            while (game.Tick < target && session.Step()) { }
+            while (game.Tick < target && session.Step()) Listen();
             if (game.Tick != target) break;
             string file = Path.Combine(path!, $"{count:D6}.png");
             if (File.Exists(file)) throw new IOException($"Frame already exists at {file}.");
@@ -253,6 +285,11 @@ try
             ["start"] = tick, ["last"] = tick + (count - 1) * stride, ["stride"] = stride, ["frames"] = count,
             ["litFrames"] = litFrames,
             ["ticksPerSecond"] = ProjectGame.TicksPerSecond, ["driver"] = host.Driver, ["quality"] = Settings(),
+            ["audio"] = recorder == null ? null : new JsonObject
+            {
+                ["path"] = soundPath, ["sampleRate"] = recorder.SampleRate, ["frames"] = recorder.Frames,
+                ["clipsStarted"] = mixer!.ClipsStarted, ["loopsStarted"] = mixer.LoopsStarted
+            },
             ["worldFormat"] = host.WorldFormat, ["hdrStatus"] = host.HdrStatus, ["hdrReason"] = host.HdrReason,
             ["temporalStatus"] = host.TemporalStatus, ["temporalResets"] = host.TemporalResets,
             ["effects"] = Json.List(host.ActiveEffects),
@@ -260,6 +297,8 @@ try
             ["reflectionResets"] = host.ReflectionResets,
             ["localShadowFaces"] = host.LocalShadowFaces, ["localShadowsDropped"] = host.LocalShadowsDropped,
             ["shadowCascades"] = host.ShadowCascades,
+            ["staticCascadeBypassed"] = host.StaticCascadeBypassed,
+            ["staticCascadeCopyBytes"] = host.StaticCascadeCopyBytes,
             ["stages"] = Stages(), ["targetCount"] = host.TargetCount, ["targetReleases"] = host.TargetReleases
         }.ToJsonString();
         File.WriteAllText(Path.Combine(path!, "sequence.json"), receipt + Environment.NewLine);
@@ -279,19 +318,19 @@ try
         ["worldFormat"] = host.WorldFormat, ["hdrStatus"] = host.HdrStatus, ["hdrReason"] = host.HdrReason,
         ["localShadowFaces"] = host.LocalShadowFaces, ["localShadowsDropped"] = host.LocalShadowsDropped,
         ["shadowCascades"] = host.ShadowCascades,
+        ["staticCascadeBypassed"] = host.StaticCascadeBypassed,
+        ["staticCascadeCopyBytes"] = host.StaticCascadeCopyBytes,
         ["rendererBuild"] = typeof(NativeHost).Module.ModuleVersionId, ["quality"] = Settings(),
         ["measurements"] = measurements, ["debug"] = Inspection(),
         ["audio"] = audio == null ? null : new JsonObject { ["driver"] = audio.Driver, ["muted"] = audio.Muted,
-        ["clipsQueued"] = audio.ClipsQueued, ["loopsStarted"] = audio.LoopsStarted }
+        ["sampleRate"] = audio.SampleRate, ["clipsQueued"] = audio.ClipsQueued, ["loopsStarted"] = audio.LoopsStarted }
     }.ToJsonString();
     output.WriteLine(path == null ? Receipt() : Capture(path, Receipt, Draw));
     return 0;
 
     void Play(NativeAudio sound)
     {
-        var effects = new AudioPlayer(
-            (slot, samples, loop, mix, offset) => sound.Start(slot, samples, loop, mix.Left, mix.Right, mix.Pitch, offset),
-            (slot, mix) => sound.Update(slot, mix.Left, mix.Right, mix.Pitch), sound.Stop);
+        var effects = new AudioPlayer(sound);
         var pending = new Queue<GameInput>();
         var clock = new FixedClock(ProjectGame.TicksPerSecond);
         var reloader = reloadSignal == null ? null : new Reloader(reloadSignal, reloadCaptures, profiles, session, host, output,
@@ -387,6 +426,9 @@ try
                     editing = !editing;
                 }
                 effects.Advance(game);
+                foreach (var item in game.Events)
+                    if (game.RumbleFor(item) is { } rumble)
+                        host.Rumble(rumble.Strong, rumble.Weak, TimeSpan.FromMilliseconds(rumble.Milliseconds));
             }
             // A finished or exhausted run holds its last tick instead of blending toward it.
             held |= game.IsComplete && !(game.Cinematic && from == null)
@@ -412,6 +454,9 @@ try
         double clusterMs = 0;
         int mostVisible = 0, mostAssignments = 0, longestList = 0, overflowFrames = 0;
         double lastSimulation = 0, lastScene = 0;
+        // GPU time per frame stage from timestamp queries. Results trail the frame by a few frames.
+        var gpuTotals = new double[(int)Enum.GetValues<FrameStage>().Max() + 1];
+        var gpuFrames = new int[gpuTotals.Length];
         System.Numerics.Matrix4x4 camera = default;
         start = Stopwatch.GetTimestamp();
         for (int i = 0; i < frames; i++)
@@ -444,6 +489,8 @@ try
             if (profile.DepthMs is double d) { depth += d; depthFrames++; }
             if (profile.AtmosphereMs is double f) { fog += f; fogFrames++; }
             if (profile.OverlayMs is double o) { overlay += o; overlays++; }
+            foreach (var stage in host.LastPlan.Stages)
+                if (host.GpuStageMs(stage) is double g) { gpuTotals[(int)stage] += g; gpuFrames[(int)stage]++; }
             totalUploadBytes += host.UploadedBytes;
             clusterMs += host.LocalLightBuildMs;
             mostVisible = Math.Max(mostVisible, host.VisibleLocalLights);
@@ -455,8 +502,25 @@ try
         using var process = Process.GetCurrentProcess();
         Array.Sort(ms);
         // Count only frames that submitted each pass. Keep absence distinct from zero cost.
-        static JsonObject? Pass(double total, int count) => count == 0 ? null :
-            new JsonObject { ["frames"] = count, ["cpuMs"] = total / count, ["gpuMs"] = (double?)null };
+        double? GpuAverage(params FrameStage[] stages)
+        {
+            if (stages.All(s => gpuFrames[(int)s] == 0)) return null;
+            return stages.Sum(s => gpuFrames[(int)s] == 0 ? 0 : gpuTotals[(int)s] / gpuFrames[(int)s]);
+        }
+        JsonObject? Pass(double total, int count, params FrameStage[] stages) => count == 0 ? null :
+            new JsonObject { ["frames"] = count, ["cpuMs"] = total / count, ["gpuMs"] = GpuAverage(stages) };
+        JsonObject GpuStages(Func<FrameStage, double?> ms)
+        {
+            var result = new JsonObject();
+            foreach (var stage in host.LastPlan.Stages) result[JsonNamingPolicy.CamelCase.ConvertName(stage.ToString())] = ms(stage);
+            return result;
+        }
+        string? gpuReason = host.GpuTimingStatus switch
+        {
+            "timestamps" => null,
+            "calibrating" => "Timestamps had not arrived and calibrated within the measured frames. Measure more frames.",
+            _ => "This device has no WebGPU timestamp queries."
+        };
         // Keep one exact frame for correlation with a capture. Serialize outside the timed loop.
         JsonObject? Stage(FrameStage stage, double? ms)
         {
@@ -464,11 +528,17 @@ try
             var counts = host.PassStats(stage);
             // Sun cascades in atlas order. Local light faces are in the shadow totals only.
             var cascades = stage == FrameStage.Shadow && host.ShadowCascades > 0
-                ? Json.List(Enumerable.Range(0, host.ShadowCascades).Select(i => host.CascadeStats(i))
-                    .Select(c => new JsonObject { ["drawCalls"] = c.DrawCalls, ["triangles"] = c.Triangles })) : null;
+                ? Json.List(Enumerable.Range(0, host.ShadowCascades).Select(i => new JsonObject
+                {
+                    ["drawCalls"] = host.CascadeStats(i).DrawCalls, ["triangles"] = host.CascadeStats(i).Triangles,
+                    ["redrawn"] = (host.StaticCascadeRedraws & (1 << i)) != 0,
+                    ["cachedTriangles"] = host.CachedCascadeStats(i).Triangles
+                })) : null;
             return new JsonObject
             {
-                ["cpuMs"] = ms, ["gpuMs"] = (double?)null, ["drawCalls"] = counts.DrawCalls, ["triangles"] = counts.Triangles,
+                ["cpuMs"] = ms, ["gpuMs"] = stage == FrameStage.Accumulate && host.GpuStageMs(FrameStage.Resolve) is double r
+                    ? (host.GpuStageMs(stage) ?? 0) + r : host.GpuStageMs(stage),
+                ["drawCalls"] = counts.DrawCalls, ["triangles"] = counts.Triangles,
                 ["cascades"] = cascades
             };
         }
@@ -496,6 +566,8 @@ try
             ["reflectionResets"] = host.ReflectionResets,
             ["localShadowFaces"] = host.LocalShadowFaces, ["localShadowsDropped"] = host.LocalShadowsDropped,
             ["shadowCascades"] = host.ShadowCascades,
+            ["staticCascadeBypassed"] = host.StaticCascadeBypassed,
+            ["staticCascadeCopyBytes"] = host.StaticCascadeCopyBytes,
             ["localLights"] = new JsonObject
             {
                 ["count"] = host.LocalLightCount, ["visible"] = host.VisibleLocalLights,
@@ -503,7 +575,8 @@ try
                 ["peakPerCluster"] = host.PeakClusterLights, ["overflow"] = host.LocalLightOverflow,
                 ["bytes"] = host.LocalLightBytes, ["buildMs"] = host.LocalLightBuildMs
             },
-            ["stages"] = Stages(), ["gpuStatus"] = "unavailable",
+            ["stages"] = Stages(), ["gpuStatus"] = host.GpuTimingStatus, ["gpuTickNs"] = host.GpuTickNanoseconds,
+            ["gpuStages"] = GpuStages(host.GpuStageMs),
             ["passes"] = new JsonObject
             {
                 ["shadow"] = Stage(FrameStage.Shadow, last.ShadowMs),
@@ -520,13 +593,14 @@ try
             ["lastFrame"] = lastFrame, ["frames"] = frames, ["litFrames"] = litFrames,
             ["framesPerSecond"] = frames / seconds, ["firstFrameMs"] = firstFrameMs,
             ["medianMs"] = (ms[(frames - 1) / 2] + ms[frames / 2]) * .5,
-            ["peakWorkingSetBytes"] = process.PeakWorkingSet64,
+            ["peakWorkingSetBytes"] = PeakMemory.Bytes(process),
             ["p95Ms"] = ms[(int)Math.Ceiling(frames * .95) - 1],
             ["p99Ms"] = ms[(int)Math.Ceiling(frames * .99) - 1],
             ["worstMs"] = ms[^1], ["drawCalls"] = host.DrawCalls, ["totalUploadBytes"] = totalUploadBytes,
             ["simulationMs"] = simulation / frames, ["sceneMs"] = sceneTime / frames,
             ["submissionMs"] = submission / frames, ["waitMs"] = wait / frames, ["uploadMs"] = upload / frames,
-            ["gpuStatus"] = "unavailable", ["gpuReason"] = "The desktop host does not read GPU pass timestamps.",
+            ["gpuStatus"] = host.GpuTimingStatus, ["gpuReason"] = gpuReason, ["gpuTickNs"] = host.GpuTickNanoseconds,
+            ["gpuStages"] = GpuStages(stage => GpuAverage(stage)),
             ["localLights"] = new JsonObject
             {
                 ["buildMs"] = clusterMs / frames, ["visible"] = mostVisible, ["assignments"] = mostAssignments,
@@ -534,10 +608,11 @@ try
             },
             ["passes"] = new JsonObject
             {
-                ["shadow"] = Pass(shadow, litFrames), ["color"] = Pass(color, frames),
-                ["transparent"] = Pass(transparent, alphaFrames), ["postProcess"] = Pass(post, postFrames),
-                ["overlay"] = Pass(overlay, overlays), ["depth"] = Pass(depth, depthFrames),
-                ["atmosphere"] = Pass(fog, fogFrames)
+                ["shadow"] = Pass(shadow, litFrames, FrameStage.Shadow), ["color"] = Pass(color, frames, FrameStage.Opaque),
+                ["transparent"] = Pass(transparent, alphaFrames, FrameStage.Transparent),
+                ["postProcess"] = Pass(post, postFrames, FrameStage.PostProcess),
+                ["overlay"] = Pass(overlay, overlays, FrameStage.Hud), ["depth"] = Pass(depth, depthFrames, FrameStage.Depth),
+                ["atmosphere"] = Pass(fog, fogFrames, FrameStage.Atmosphere)
             }
         };
     }
@@ -577,6 +652,23 @@ internal static class Json
     public static JsonArray List(IEnumerable<int> items) => new([.. items.Select(item => (JsonNode?)item)]);
     public static JsonArray List(IEnumerable<float> items) => new([.. items.Select(item => (JsonNode?)item)]);
     public static JsonArray List(IEnumerable<JsonNode> items) => new([.. items]);
+}
+
+internal static class PeakMemory
+{
+    /// <summary>The process's peak resident memory. .NET reports no peak working set on macOS, where getrusage gives it in bytes.</summary>
+    public static long Bytes(Process process)
+    {
+        long peak = process.PeakWorkingSet64;
+        if (peak > 0 || !OperatingSystem.IsMacOS())
+            return peak;
+        // struct rusage: two 16-byte timevals, then ru_maxrss and thirteen more longs.
+        var usage = new long[18];
+        return GetResourceUsage(0, usage) == 0 ? usage[4] : 0;
+    }
+
+    [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "getrusage")]
+    private static extern int GetResourceUsage(int who, [System.Runtime.InteropServices.Out] long[] usage);
 }
 
 // Events can arrive between simulation ticks. Keep each physical source down

@@ -155,6 +155,10 @@ public partial class GpuHost : IDisposable
         Triangles = CulledInstances = 0;
         Array.Clear(_stats);
         Array.Clear(_cascadeStats);
+        Array.Clear(_cachedStats);
+        _staticRedraws = 0;
+        StaticCascadeBypassed = false;
+        StaticCascadeCopyBytes = 0;
         ApplySampleCap();
         ApplyRenderScale();
         RenderDebug.Saved? debug = _debug != DebugView.None ? RenderDebug.Apply(scene, _debug) : null;
@@ -212,6 +216,11 @@ public partial class GpuHost : IDisposable
             _download = Transfer(checked(Width * Height * 4), GPUTransferBufferUsage.Download);
         bool upscaled = false;
 
+        if (ProfileFrames && !_gpuTimingTried)
+        {
+            _gpuTimingTried = true;
+            _gpuTiming = EnableGPUTimings(_device, true);
+        }
         nint commands = Require(AcquireGPUCommandBuffer(_device));
         bool motionCapture = false;
         try
@@ -229,6 +238,7 @@ public partial class GpuHost : IDisposable
                 int calls = DrawCalls;
                 long triangles = Triangles;
                 long begin = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
+                if (_gpuTiming) SetGPUTimingSlot(commands, (int)stage);
                 switch (stage)
                 {
                     case FrameStage.Shadow:
@@ -312,6 +322,7 @@ public partial class GpuHost : IDisposable
                 }
                 _stats[(int)stage] = new(DrawCalls - calls, Triangles - triangles);
             }
+            if (_gpuTiming) SetGPUTimingSlot(commands, -1);
             if (!upscaled) Upscale(commands);
             if (download && !DebugMotion)
             {
@@ -336,6 +347,7 @@ public partial class GpuHost : IDisposable
         }
 
         Check(SubmitGPUCommandBuffer(commands));
+        PaceFrame();
         // Record pipelines this frame compiled for the next run. Writes nothing when none were new.
         FlushGPUPipelineCache(_device);
         LastPlan = plan;
@@ -357,6 +369,7 @@ public partial class GpuHost : IDisposable
                     TransparentMs = transparent, PostProcessMs = post, DepthMs = depthPass, ViewsMs = views,
                     AtmosphereMs = atmosphere, MotionMs = motion, OcclusionMs = occlusion, AccumulationMs = accumulation
                 };
+            _gpuStagesReady = _gpuTiming && TryGetGPUTimings(_device, _gpuStageMs, out _gpuTickNs);
         }
         if (download && !DebugMotion)
             SaveImage(pngPath);
@@ -518,7 +531,7 @@ public partial class GpuHost : IDisposable
     // depth prepass draws the casters visible in the color pass with the camera matrix, at the
     // lit sample count, into the attachment the opaque pass then continues on.
     private void DrawBatches(nint commands, nint pass, Scene scene, RenderPass required, nint pipeline,
-        Matrix4x4? light = null, bool camera = false, Casters casters = Casters.All)
+        Matrix4x4? light = null, bool camera = false, Casters casters = Casters.All, int cascade = -1)
     {
         var active = required == RenderPass.Shadow ? null : _activeCamera;
         var uniforms = new LitUniforms
@@ -543,7 +556,8 @@ public partial class GpuHost : IDisposable
         ShaderMaterial? previousShading = null;
         SurfaceMaps? previousMaps = null;
         nint bound = pipeline;
-        Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[3];
+        Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[4];
+        ShaderMaterial? boundTextures = null;
         // Debug captures name each draw of the main camera's color passes.
         bool debug = _debug != DebugView.None && lit && !shadow && !camera && active == null;
         if (debug) uniforms.Material.W = (float)_debug;
@@ -556,6 +570,10 @@ public partial class GpuHost : IDisposable
         // Soft edges read the main camera's depth, so camera views draw them hard.
         bool softPass = required == RenderPass.Transparent && _activeView == null;
         float previousSoft = 0;
+        UiTexture? boundUi = null;
+        // Surface and unlit functions read the camera depth and the opaque copy only in the main
+        // transparent pass, where both hold the finished opaque world.
+        _surfaceInputs = new Vector4(softPass && _sceneDepth != 0 ? 1 : 0, softPass && _sampleRefraction ? 1 : 0, 0, 0);
         int index = -1;
         foreach (var batch in scene.Batches)
         {
@@ -565,8 +583,33 @@ public partial class GpuHost : IDisposable
             var (mesh, instances) = batch;
             if (instances.Length == 0 || mesh.Indices.Length == 0)
                 continue;
+            // Interface meshes draw only in the overlay, with their own program and texture.
+            if (mesh.Ui is { } ui)
+            {
+                if (!overlay) continue;
+                if (bound != UiPipeline)
+                {
+                    BindGPUGraphicsPipeline(pass, UiPipeline);
+                    bound = UiPipeline;
+                    Push(commands, Matrix4x4.Identity);
+                }
+                if (!ReferenceEquals(boundUi, ui))
+                {
+                    BindUi(pass, ui);
+                    boundUi = ui;
+                }
+            }
+            else if (boundUi != null)
+            {
+                // Return to the scene atlas for the basic overlay program.
+                ReadOnlySpan<GPUTextureSamplerBinding> atlas = [new() { Texture = _atlas, Sampler = _sampler }];
+                BindGPUFragmentSamplers(pass, 0, atlas, 1);
+                boundUi = null;
+            }
             if (casters != Casters.All && _batchCached[index] != (casters == Casters.Static))
                 continue;
+            // A sun cascade draws only the batches that cast into it.
+            if (cascade >= 0 && (batch.ShadowCascades & (1 << cascade)) == 0) continue;
             if (shadow && (fogDepth ? mesh.Surface is Surface.Smoke or Surface.Sky
                     : mesh.Surface is Surface.Water or Surface.Smoke or Surface.Sky))
                 continue;
@@ -576,11 +619,18 @@ public partial class GpuHost : IDisposable
             // Surface shaders replace the lit color program. Their shadows use the shared depth program
             // unless a vertex function moves the vertices, which then move in depth too.
             var shading = lit ? mesh.Shading : null;
+            var state = shading?.State ?? default;
+            // A material that writes no depth stays out of the camera depth, as a transparent draw does.
+            if (camera && shading != null && !state.WritesDepth(RenderPass.Color)) continue;
             bool moved = shading?.Shader.Vertex != null;
-            nint wanted = shading != null && (!shadow || moved)
-                ? SurfacePipeline(shading.Shader, shadow ? camera ? SurfaceProgram.Prepass : SurfaceProgram.Shadow
-                    : required == RenderPass.Transparent ? SurfaceProgram.Transparent : SurfaceProgram.Color, maps != null)
+            var faces = shading != null && !(shadow && !camera) ? MaterialFaces(batch, state) : GPUCullMode.None;
+            bool own = shading != null && (!shadow || moved || camera && OwnPrepass(shading.Shader, state, faces));
+            nint wanted = own
+                ? SurfacePipeline(shading!.Shader, shadow ? camera ? SurfaceProgram.Prepass : SurfaceProgram.Shadow
+                    : required == RenderPass.Transparent ? SurfaceProgram.Transparent : SurfaceProgram.Color, maps != null,
+                    state, faces)
                 : maps != null ? MappedProgram(required, camera, FacesOf(batch, maps)) : pipeline;
+            if (mesh.Ui != null) wanted = UiPipeline;
             wanted = Specialized(wanted);
             if (wanted != bound)
             {
@@ -590,21 +640,40 @@ public partial class GpuHost : IDisposable
             if (!ReferenceEquals(maps, previousMaps))
             {
                 if (!shadow || maps != null) BindMaterial(pass, maps, shadow);
+                boundTextures = null;
                 previous = null;
                 previousMaps = maps;
             }
+            // Programs that draw other meshes reuse the slots after their own, so rebind them for each material.
+            if (own && !shadow && !ReferenceEquals(boundTextures, shading))
+            {
+                BindSurfaceTextures(pass, shading!, maps != null);
+                boundTextures = shading;
+            }
+            else if (!own) boundTextures = null;
             float soft = softPass ? batch.SoftDistance : 0;
             if (lit && (debug || previous != mesh.Surface || previousMaterial != mesh.Material || previousShading != shading ||
                 previousSoft != soft))
             {
                 uniforms.Material.Z = debug ? index : 0;
                 uniforms.Material.X = maps != null ? shading != null ? SurfaceShader.MappedShaderId : SurfaceMaps.ShaderId
-                    : shading != null ? SurfaceShader.ShaderId : mesh.Material.HasValue ? PbrMaterial.ShaderId : (float)mesh.Surface;
+                    : shading != null ? mesh.Surface == Surface.Sky ? SurfaceShader.SkyShaderId : SurfaceShader.ShaderId : mesh.Material.HasValue ? PbrMaterial.ShaderId : (float)mesh.Surface;
                 // Shadow cutouts of a shaded mesh also leave out the instance color.
                 uniforms.Pbr = maps != null ? maps.Uniforms(mesh.Material!.Value, lit && mesh.Shading != null)
                     : mesh.Material?.Uniforms ?? default;
                 // The free fourth transmission component carries the soft distance to every lit program.
                 uniforms.Pbr = uniforms.Pbr with { Transmission = uniforms.Pbr.Transmission with { W = soft } };
+                // Unlit functions ignore the metallic, roughness and occlusion factors. The first two carry
+                // the fog switch and the blend, so fog and soft edges fade added and premultiplied light.
+                if (shading is { Shader.Unlit: true } && !shadow)
+                    uniforms.Pbr = uniforms.Pbr with
+                    {
+                        Factors = uniforms.Pbr.Factors with
+                        {
+                            X = state.Fog ? 1 : 0,
+                            Y = state.BlendIn(required) switch { MaterialBlend.Add => 1, MaterialBlend.Premultiplied => 2, _ => 0 }
+                        }
+                    };
                 Push(commands, uniforms);
                 if (shading != null && !shadow) PushSurface(commands, shading);
                 if (moved) PushVertexSurface(commands, shading!);
@@ -639,7 +708,11 @@ public partial class GpuHost : IDisposable
             bindings[0] = new() { Buffer = VertexBuffer(mesh) };
             bindings[1] = new() { Buffer = _buffers[instances].Handle };
             if (maps != null) bindings[2] = new() { Buffer = _buffers[mesh.Uv1!].Handle };
-            BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 3u : 2u);
+            uint buffers = maps != null ? 3u : 2u;
+            // Shaded color programs read Batch.Data, or zeros, as a second vec4 per instance.
+            if (own && !shadow)
+                bindings[(int)buffers++] = new() { Buffer = _buffers[batch.Data ?? _zeroData].Handle };
+            BindGPUVertexBuffers(pass, 0, bindings, buffers);
             BindGPUIndexBuffer(pass, new GPUBufferBinding { Buffer = _buffers[mesh.Indices].Handle },
                 GPUIndexElementSize.IndexElementSize32Bit);
             int drawn = 0;
@@ -706,6 +779,7 @@ public partial class GpuHost : IDisposable
             if (_claimed) ReleaseWindowFromGPUDevice(_device, _surface);
             if (_download != 0) ReleaseGPUTransferBuffer(_device, _download);
             ReleaseUploads();
+            ReleaseUi(pipeline: true);
             ReleaseSkins(pipeline: true);
             ReleaseLighting();
             ReleaseTarget(_postColor);

@@ -25,14 +25,14 @@ public sealed class LoopingAudioTests
         }
 
         // Rain starts at tick 1. Wind is silent until the fade reaches it on tick 2.
-        Assert.Equal(["start 16 loop 1.000 1.000 1.000", "start 18 loop 1.000 1.000 1.000",
-            "update 16 0.866 0.866 1.000", "start 17 loop 0.500 0.500 1.000", "update 18 1.000 1.000 0.900"],
+        Assert.Equal(["start 256 loop 1.000 1.000 1.000", "start 258 loop 1.000 1.000 1.000",
+            "update 256 0.866 0.866 1.000", "start 257 loop 0.500 0.500 1.000", "update 258 1.000 1.000 0.900"],
             host.Log.Take(5));
         // When the fade ends, rain stops and its slot is released. The fan keeps its slot and sags.
-        Assert.Contains("stop 16", host.Log);
-        Assert.Equal(1, host.Log.Count(line => line.StartsWith("start 18")));
-        Assert.Equal("update 18 1.000 1.000 0.500", host.Log.Last(line => line.StartsWith("update 18")));
-        Assert.Equal("update 17 1.000 1.000 1.000", host.Log.Last(line => line.StartsWith("update 17")));
+        Assert.Contains("stop 256", host.Log);
+        Assert.Equal(1, host.Log.Count(line => line.StartsWith("start 258")));
+        Assert.Equal("update 258 1.000 1.000 0.500", host.Log.Last(line => line.StartsWith("update 258")));
+        Assert.Equal("update 257 1.000 1.000 1.000", host.Log.Last(line => line.StartsWith("update 257")));
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class LoopingAudioTests
 
         Assert.Equal(Run(0), Run(0));
         // Starting at tick 5 plays only what tick 5 wants, at tick 5's volume and pitch.
-        Assert.Equal(["start 16 loop 1.000 1.000 1.000", "start 17 loop 1.000 1.000 0.600"], Run(4).Take(2));
+        Assert.Equal(["start 256 loop 1.000 1.000 1.000", "start 257 loop 1.000 1.000 0.600"], Run(4).Take(2));
     }
 
     [Fact]
@@ -71,8 +71,8 @@ public sealed class LoopingAudioTests
         host.Dropped = false;
         game.Step();
         player.Advance(game);
-        Assert.Equal(2, host.Log.Count(line => line.StartsWith("start 18")));
-        Assert.DoesNotContain(host.Log, line => line.StartsWith("start 17 loop 0.000"));
+        Assert.Equal(2, host.Log.Count(line => line.StartsWith("start 258")));
+        Assert.DoesNotContain(host.Log, line => line.StartsWith("start 257 loop 0.000"));
     }
 
     [Fact]
@@ -102,8 +102,8 @@ public sealed class LoopingAudioTests
         player.Advance(game);
 
         int half = SoundClip.SampleRate / 2;
-        Assert.Equal([(16, true, half), (0, false, half), (16, true, half), (0, false, half)],
-            starts.Where(start => start.Slot == 16 || start.Slot == 0).Take(4));
+        Assert.Equal([(256, true, half), (0, false, half), (256, true, half), (0, false, half)],
+            starts.Where(start => start.Slot == 256 || start.Slot == 0).Take(4));
         Assert.Equal(1f, music.Duration);
     }
 
@@ -132,16 +132,12 @@ public sealed class LoopingAudioTests
     }
 
     [Fact]
-    public void TheNativeMixerReadsFromTheStartOffset()
+    public void TheMixerReadsFromTheStartOffset()
     {
-        var voices = new NativeAudio.Voice[1];
-        voices[0] = new NativeAudio.Voice
-        {
-            Samples = [.1f, .2f, .3f, .4f], Position = 3, Loop = true, Left = 1, Right = 1,
-            TargetLeft = 1, TargetRight = 1, Pitch = 1, TargetPitch = 1
-        };
+        var mixer = Mixer();
+        mixer.Start(0, new SoundClip([.1f, .2f, .3f, .4f]), true, new(1, 1), 3);
         var output = new float[6];
-        NativeAudio.MixInto(voices, output);
+        mixer.Mix(output);
         Assert.Equal([.4f, .4f, .1f, .1f, .2f, .2f], output);
     }
 
@@ -169,7 +165,7 @@ public sealed class LoopingAudioTests
 
         var mix = new AudioMixer();
         var listener = new AudioListener(Vector3.Zero, Vector3.UnitX);
-        Assert.Equal(new VoiceMix(1, 1, 2), mix.Mix(new(Rain, Pitch: 2), listener));
+        Assert.Equal(new VoiceMix(1, 1, 2) { Bus = 1 }, mix.Mix(new(Rain, Pitch: 2), listener));
         Assert.Throws<ArgumentOutOfRangeException>(() => mix.Mix(new(Rain, Pitch: 0), listener));
         Assert.Throws<ArgumentOutOfRangeException>(() => mix.Mix(new(Rain, Pitch: float.NaN), listener));
         Assert.Throws<ArgumentOutOfRangeException>(() => mix.Mix(new(Rain, Pitch: 9), listener));
@@ -200,46 +196,48 @@ public sealed class LoopingAudioTests
     }
 
     [Fact]
-    public void DesktopMixerResamplesWrapsAndReleases()
+    public void SharedMixerResamplesWrapsAndReleases()
     {
-        float[] ramp = [0, .1f, .2f, .3f];
-        var voices = new NativeAudio.Voice[3];
-        voices[0] = Voice(ramp, loop: false, pitch: 1);
+        var ramp = new SoundClip([0, .1f, .2f, .3f]);
+        var mixer = Mixer();
         var output = new float[16];
         // Pitch 1 plays the clip unchanged, then frees the slot.
-        Assert.True(NativeAudio.MixInto(voices, output));
+        Assert.True(mixer.Start(0, ramp, false, new(1, 1), 0));
+        Assert.True(mixer.Mix(output));
         Assert.Equal([0, 0, .1f, .1f, .2f, .2f, .3f, .3f, 0, 0, 0, 0, 0, 0, 0, 0], output);
-        Assert.Null(voices[0].Samples);
+        Assert.Equal(0, mixer.ActiveVoices);
 
         // A loop at pitch 2 skips every other sample and wraps.
-        voices[1] = Voice(ramp, loop: true, pitch: 2);
-        NativeAudio.MixInto(voices, output);
+        mixer.Start(1, ramp, true, new(1, 1, 2), 0);
+        mixer.Mix(output);
         Assert.Equal([0, 0, .2f, .2f, 0, 0, .2f, .2f, 0, 0, .2f, .2f, 0, 0, .2f, .2f], output);
 
-        // Pitch 0.5 interpolates, including across the wrap.
-        voices[1] = Voice(ramp, loop: true, pitch: .5f);
-        voices[1].Position = 3;
-        NativeAudio.MixInto(voices, output);
-        Assert.Equal(new[] { .3f, .15f, 0, .05f, .1f, .15f, .2f, .25f },
-            Enumerable.Range(0, 8).Select(i => output[2 * i]), new Close());
+        // Pitch 0.5 lands on every sample, including across the wrap, and interpolates between them.
+        mixer.Start(1, ramp, true, new(1, 1, .5f), 3);
+        mixer.Mix(output);
+        Assert.Equal(new[] { .3f, 0, .1f, .2f }, Enumerable.Range(0, 4).Select(i => output[4 * i]), new Close());
+        Assert.InRange(output[10], .1f, .2f);
 
         // A stop ramps to silence over one block, then frees the slot.
-        voices[2] = Voice([1, 1, 1, 1], loop: true, pitch: 1);
-        voices[2].TargetLeft = voices[2].TargetRight = 0;
-        voices[2].Ending = true;
-        voices[1] = default;
-        NativeAudio.MixInto(voices, output);
+        mixer.Stop();
+        mixer.Start(2, new SoundClip([1, 1, 1, 1]), true, new(1, 1), 0);
+        mixer.Stop(2);
+        mixer.Mix(output);
         Assert.Equal(1f, output[0]);
         Assert.True(output[14] is > 0 and < .2f);
-        Assert.Null(voices[2].Samples);
-        Assert.False(NativeAudio.MixInto(voices, output));
+        Assert.Equal(0, mixer.ActiveVoices);
+        Assert.False(mixer.Mix(output));
     }
 
-    private static NativeAudio.Voice Voice(float[] samples, bool loop, float pitch) => new()
+    // A 24 kHz mixer without the master limiter, so samples come through unchanged.
+    internal static SoundMixer Mixer(int rate = SoundClip.SampleRate)
     {
-        Samples = samples, Loop = loop, Left = 1, Right = 1, TargetLeft = 1, TargetRight = 1,
-        Pitch = pitch, TargetPitch = pitch
-    };
+        var mixer = new SoundMixer(rate);
+        var layout = new AudioMixer();
+        layout.Master.Effects.Clear();
+        mixer.Configure(layout);
+        return mixer;
+    }
 
     private sealed class Close : IEqualityComparer<float>
     {

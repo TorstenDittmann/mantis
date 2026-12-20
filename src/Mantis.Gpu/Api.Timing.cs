@@ -1,0 +1,228 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using N = Mantis.Gpu.Native;
+
+namespace Mantis.Gpu;
+
+// GPU time per render pass from WebGPU timestamp queries. A host names a slot before it begins
+// passes, and each pass then writes a timestamp at its start and end. The results reach the CPU
+// a few frames later through a mapped buffer, so reading them never waits for the GPU.
+//
+// wgpu-native exposes no timestamp period, and backends differ in what one tick means. Rather
+// than assume nanoseconds, the host calibrates: the first pass of each frame starts on the GPU a
+// steady distance after the CPU submitted it, so over a second the GPU ticks between two frames
+// match the CPU time between their submissions.
+public static unsafe partial class Api
+{
+    /// <summary>Slots a host can attribute passes to, from 0.</summary>
+    public const int GPUTimingSlotCount = 16;
+    private const int TimedPassLimit = 256;
+    private const int TimingFramesInFlight = 4;
+
+    private sealed class Timing
+    {
+        public readonly TimingFrame[] Frames = new TimingFrame[TimingFramesInFlight];
+        public readonly double[] Latest = new double[GPUTimingSlotCount];
+        public readonly ulong[] LatestTicks = new ulong[GPUTimingSlotCount];
+        public bool Have;
+        public long LatestSubmit;
+        // Calibration: CPU submit time and first GPU tick of recent frames, oldest first.
+        public readonly Queue<(long Cpu, ulong Gpu)> Samples = new();
+        public double TickNanoseconds;
+
+        public TimingFrame? Take()
+        {
+            foreach (var frame in Frames)
+                if (frame.State == TimingFrame.Free)
+                {
+                    frame.State = TimingFrame.Recording;
+                    frame.Count = 0;
+                    return frame;
+                }
+            return null;
+        }
+    }
+
+    private sealed class TimingFrame
+    {
+        public const int Free = 0, Recording = 1, Mapping = 2, Mapped = 3, Failed = 4;
+        public nint QuerySet, Resolved, Readback;
+        public readonly int[] Slots = new int[TimedPassLimit];
+        public int Count;
+        public long SubmittedAt;
+        public volatile int State;
+        public GCHandle Self;
+
+        // The first of two query indices for the next pass, or null when the pass is not timed.
+        public uint? Next(int slot)
+        {
+            if (slot < 0 || Count >= TimedPassLimit) return null;
+            Slots[Count] = slot;
+            return (uint)(2 * Count++);
+        }
+
+        public void Resolve(nint encoder)
+        {
+            if (Count == 0) return;
+            N.Wgpu.CommandEncoderResolveQuerySet(encoder, QuerySet, 0, (uint)(2 * Count), Resolved, 0);
+            N.Wgpu.CommandEncoderCopyBufferToBuffer(encoder, Resolved, 0, Readback, 0, (ulong)(16 * Count));
+        }
+
+        public void Submitted()
+        {
+            if (Count == 0) { State = Free; return; }
+            SubmittedAt = Stopwatch.GetTimestamp();
+            State = Mapping;
+            N.Wgpu.BufferMapAsync(Readback, N.MapMode.Read, 0, (nuint)(16 * Count), new N.BufferMapCallbackInfo
+            {
+                Mode = N.CallbackMode.AllowSpontaneous,
+                Callback = (nint)(delegate* unmanaged<N.MapAsyncStatus, N.StringView, void*, void*, void>)&TimingMapped,
+                Userdata1 = (void*)GCHandle.ToIntPtr(Self)
+            });
+        }
+
+        // A command buffer that was cancelled or failed to finish wrote nothing worth reading.
+        public void Cancel()
+        {
+            Count = 0;
+            State = Free;
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    private static void TimingMapped(N.MapAsyncStatus status, N.StringView message, void* user, void* _)
+    {
+        if (GCHandle.FromIntPtr((nint)user).Target is TimingFrame frame)
+            frame.State = status == N.MapAsyncStatus.Success ? TimingFrame.Mapped : TimingFrame.Failed;
+    }
+
+    /// <summary>True when the device can time render passes. The browser host does not yet.</summary>
+    public static bool GPUSupportsTimestamps(nint device) => !N.Gpu.IsBrowser && Get<Device>(device).Timestamps;
+
+    /// <summary>Start or stop timing render passes. Returns false when the device cannot.</summary>
+    public static bool EnableGPUTimings(nint device, bool enabled)
+    {
+        var owner = Get<Device>(device);
+        if (!enabled) { ReleaseTiming(owner); return true; }
+        if (!GPUSupportsTimestamps(device)) return false;
+        if (owner.Timing != null) return true;
+        var timing = new Timing();
+        for (int i = 0; i < timing.Frames.Length; i++)
+        {
+            var frame = new TimingFrame();
+            var query = N.QuerySetDescriptor.Init;
+            query.Type = N.QueryType.Timestamp;
+            query.Count = 2 * TimedPassLimit;
+            frame.QuerySet = N.Wgpu.DeviceCreateQuerySet(owner.Handle, &query);
+            var resolved = N.BufferDescriptor.Init;
+            resolved.Size = 16 * TimedPassLimit;
+            resolved.Usage = N.BufferUsage.QueryResolve | N.BufferUsage.CopySrc;
+            frame.Resolved = N.Wgpu.DeviceCreateBuffer(owner.Handle, &resolved);
+            var readback = N.BufferDescriptor.Init;
+            readback.Size = 16 * TimedPassLimit;
+            readback.Usage = N.BufferUsage.MapRead | N.BufferUsage.CopyDst;
+            frame.Readback = N.Wgpu.DeviceCreateBuffer(owner.Handle, &readback);
+            frame.Self = GCHandle.Alloc(frame, GCHandleType.Weak);
+            timing.Frames[i] = frame;
+            if (frame.QuerySet == 0 || frame.Resolved == 0 || frame.Readback == 0)
+            {
+                owner.Timing = timing;
+                ReleaseTiming(owner);
+                return Fail("Could not create timestamp queries.");
+            }
+        }
+        owner.Timing = timing;
+        return true;
+    }
+
+    /// <summary>Attribute the render passes this command buffer begins from now on to a slot, or -1 for none.</summary>
+    public static void SetGPUTimingSlot(nint commandBuffer, int slot)
+    {
+        if (slot >= GPUTimingSlotCount) throw new ArgumentOutOfRangeException(nameof(slot));
+        Get<CommandBuffer>(commandBuffer).TimingSlot = slot;
+    }
+
+    /// <summary>
+    /// The GPU milliseconds each slot's passes took in the most recent frame whose timestamps have
+    /// arrived, and the calibrated length of one timestamp tick in nanoseconds. False until the
+    /// first results arrive and a second of frames has calibrated the tick.
+    /// </summary>
+    public static bool TryGetGPUTimings(nint device, Span<double> milliseconds, out double tickNanoseconds)
+    {
+        var owner = Get<Device>(device);
+        tickNanoseconds = 0;
+        if (owner.Timing is not { } timing) return false;
+        N.Wgpu.DevicePoll(owner.Handle, 0, null);
+        N.Wgpu.InstanceProcessEvents(owner.Instance);
+        Collect(timing);
+        tickNanoseconds = timing.TickNanoseconds;
+        if (!timing.Have || timing.TickNanoseconds <= 0) return false;
+        for (int i = 0; i < Math.Min(milliseconds.Length, GPUTimingSlotCount); i++)
+            milliseconds[i] = timing.LatestTicks[i] * timing.TickNanoseconds / 1e6;
+        return true;
+    }
+
+    // Read every mapped frame, oldest submission first, and keep the newest as the result.
+    private static void Collect(Timing timing)
+    {
+        var ready = timing.Frames.Where(f => f.State is TimingFrame.Mapped or TimingFrame.Failed)
+            .OrderBy(f => f.SubmittedAt).ToArray();
+        Span<ulong> sums = stackalloc ulong[GPUTimingSlotCount];
+        foreach (var frame in ready)
+        {
+            if (frame.State == TimingFrame.Failed) { frame.State = TimingFrame.Free; continue; }
+            var ticks = (ulong*)N.Wgpu.BufferGetConstMappedRange(frame.Readback, 0, (nuint)(16 * frame.Count));
+            if (ticks != null && frame.SubmittedAt > timing.LatestSubmit)
+            {
+                sums.Clear();
+                ulong first = ulong.MaxValue;
+                for (int i = 0; i < frame.Count; i++)
+                {
+                    ulong begin = ticks[2 * i], end = ticks[2 * i + 1];
+                    if (begin == 0 || end < begin) continue;
+                    sums[frame.Slots[i]] += end - begin;
+                    first = Math.Min(first, begin);
+                }
+                sums.CopyTo(timing.LatestTicks);
+                timing.Have = true;
+                timing.LatestSubmit = frame.SubmittedAt;
+                if (first != ulong.MaxValue) Calibrate(timing, frame.SubmittedAt, first);
+            }
+            N.Wgpu.BufferUnmap(frame.Readback);
+            frame.State = TimingFrame.Free;
+        }
+    }
+
+    private static void Calibrate(Timing timing, long cpu, ulong gpu)
+    {
+        var samples = timing.Samples;
+        if (samples.Count > 0 && gpu <= samples.Last().Gpu) samples.Clear();
+        samples.Enqueue((cpu, gpu));
+        long window = 3 * Stopwatch.Frequency;
+        while (samples.Count > 2 && cpu - samples.Peek().Cpu > window) samples.Dequeue();
+        var (oldCpu, oldGpu) = samples.Peek();
+        double seconds = (double)(cpu - oldCpu) / Stopwatch.Frequency;
+        if (seconds >= .5 && gpu > oldGpu) timing.TickNanoseconds = seconds * 1e9 / (gpu - oldGpu);
+    }
+
+    private static void ReleaseTiming(Device device)
+    {
+        if (device.Timing is not { } timing) return;
+        // Let pending maps report back before their frames' handles go away.
+        for (int i = 0; i < 1000 && timing.Frames.Any(f => f?.State == TimingFrame.Mapping); i++)
+        {
+            N.Wgpu.DevicePoll(device.Handle, 1, null);
+            N.Wgpu.InstanceProcessEvents(device.Instance);
+        }
+        device.Timing = null;
+        foreach (var frame in timing.Frames)
+        {
+            if (frame == null) continue;
+            if (frame.State == TimingFrame.Mapped) N.Wgpu.BufferUnmap(frame.Readback);
+            if (frame.QuerySet != 0) N.Wgpu.QuerySetRelease(frame.QuerySet);
+            if (frame.Resolved != 0) N.Wgpu.BufferRelease(frame.Resolved);
+            if (frame.Readback != 0) N.Wgpu.BufferRelease(frame.Readback);
+            if (frame.Self.IsAllocated) frame.Self.Free();
+        }
+    }
+}

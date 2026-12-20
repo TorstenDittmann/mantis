@@ -41,8 +41,13 @@ The native benchmark reports the first frame separately, draws five more warmup 
 | `uploadMs` | CPU preparation and recording of uploads within submission |
 | `passes.shadow`, `passes.color`, `passes.transparent`, `passes.postProcess`, `passes.overlay` | `cpuMs` within submission averaged across the pass’s own `frames`. An absent pass is null. |
 | `waitMs` | Time blocked waiting for the offscreen queue to become idle |
+| `gpuStages` | GPU milliseconds of every planned stage's render passes, averaged over the frames that reported them, including stages with no entry under `passes` such as `occlusion`, `motion` and `resolve` |
+| `passes.*.gpuMs` | The same GPU time for that pass. The accumulation entry adds the resolve. |
+| `gpuStatus`, `gpuReason`, `gpuTickNs` | How GPU times were measured, why they are missing, and the length of one timestamp tick |
 
-The total frame includes the wait. Do not add pass times or upload time to submission time. The hosts do not read GPU pass timestamps yet. Each `gpuMs` is null, with `gpuStatus` and `gpuReason` explaining why. Queue waits include synchronization and cannot establish GPU execution time.
+The total frame includes the wait. Do not add pass times or upload time to submission time. Queue waits include synchronization and cannot establish GPU execution time.
+
+On a device with WebGPU timestamp queries, the desktop host times every render pass while it profiles: each pass writes a timestamp at its start and end, attributed to its frame stage. The results return a few frames later through a mapped buffer, so measuring never waits for the GPU, and each frame reports times from a recent earlier frame. Compute and copy work outside render passes is not timed. wgpu-native does not say how long a tick is, so the host calibrates it: over at least half a second of frames, the GPU ticks between the first passes of two frames are compared with the CPU time between their submissions. `gpuTickNs` is the result, 1 where the backend counts nanoseconds. `gpuStatus` is `timestamps` once times arrive, `calibrating` while a profile is too short to fix the tick, and `unsupported` when the device has no timestamp queries. Then `gpuMs` is null and `gpuReason` says why. Benchmark at least 60 frames for GPU times.
 
 ## Inspect one frame
 
@@ -90,7 +95,15 @@ const report = await page.evaluate(() => window.mantisProfile);
 
 Each report represents one browser draw. `simulationMs` accumulates simulation and seek calls since the previous draw, including audio callbacks. A redraw can advance zero ticks or many. Initial configuration and trace verification are excluded. `submissionMs` covers buffer updates, pipeline setup and WebGPU calls. Pass CPU times are nested inside submission. Browser clocks can round short durations to zero.
 
-The browser runs the desktop's C# renderer, so a report has the same fields as the native `lastFrame`, without `sceneMs`. Browsers expose no GPU pass timer to it: `gpuStatus` is `unavailable` and `gpuMs` is null. Omit `profile=1` for regular play.
+The browser runs the desktop's C# renderer, so a report has the same fields as the native `lastFrame`, without `sceneMs`. The browser host does not request timestamp queries yet: `gpuStatus` is `unavailable` and `gpuMs` is null. Omit `profile=1` for regular play.
+
+## Vertex reuse
+
+The GPU keeps the results of recently shaded vertices and reuses them when the next triangle shares a vertex. Meshes from exporters and generators often list triangles in an order that defeats this, so the same vertex is shaded two or three times. The desktop and browser hosts therefore upload the index buffer of each lit 3D mesh with at least 64 triangles in vertex cache order. They use Tom Forsyth's linear-speed algorithm. Every triangle keeps its corners and winding, and the mesh's own `Indices` array does not change.
+
+Order still decides which of two coplanar triangles of one mesh wins a pixel. So meshes drawn in the overlay, transparent or accumulation passes, and every mesh in an unlit scene such as a 2D game, keep the game's order. Ordering costs about 0.3 ms per thousand triangles on the CPU, once for each index array, on the frame that first uploads it. The ordered copy stays cached while the array lives.
+
+On First Light's gorge shot (RTX 5050 Laptop, 1280x720, 4x MSAA, 600 frames from tick 1500), ordering saved about 0.72 ms of GPU time per frame: 0.31 ms in the opaque pass, 0.31 ms in shadows and 0.11 ms in the depth prepass. The first frame took about 0.6 s longer. A capture of tick 1500 changed 182 of 921,600 pixels, by at most 20 of 255.
 
 ## Regressions
 

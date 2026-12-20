@@ -44,6 +44,11 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
     /// With Maps set, the function starts from the sampled maps.
     /// </summary>
     public ShaderMaterial? Shading { get; init; }
+    /// <summary>
+    /// Draw with the screen interface program, which reads each instance as a glyph, image or rounded
+    /// panel and samples this texture with linear filtering. Overlay batches only. Hud builds these.
+    /// </summary>
+    public UiTexture? Ui { get; init; }
     /// <summary>Optional independent samplers for a lit material. Requires Uv1, even when all maps use UV0.</summary>
     public SurfaceMaps? Maps { get; init; }
     /// <summary>Immutable secondary coordinates, indexed like Vertices. Share the array across draws.</summary>
@@ -161,6 +166,20 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     /// skip the batch outside it. <see cref="ParticleEmitter"/> sets it.
     /// </summary>
     public BatchBounds? Bounds { get; init; }
+    /// <summary>
+    /// Optional second vec4 per instance, one per entry of Instances, which a surface or unlit function reads as
+    /// <c>i.data</c>. Batches without it read zero. Call <see cref="InstanceData.MarkChanged"/> after editing the
+    /// array in place. Only meshes with <see cref="Mesh.Shading"/> use it.
+    /// </summary>
+    public Vector4[]? Data { get; init; }
+    /// <summary>
+    /// The sun cascades this batch casts into: bit i for cascade i, nearest first. All by default. Submit a detailed
+    /// mesh for the near cascades and a cheaper proxy, such as <see cref="MeshReducer.ShadowProxy"/>, for the far
+    /// ones, whose texels are wider. Local light shadows ignore it. See docs/sun-shadows.md.
+    /// </summary>
+    public int ShadowCascades { get; init; } = AllCascades;
+    /// <summary>Every sun cascade.</summary>
+    public const int AllCascades = (1 << SunShadows.MaxCascades) - 1;
     /// <summary>Zero for immutable arrays. Dynamic arrays share their revision across all batches.</summary>
     public ulong InstanceRevision => DynamicInstances.RevisionOf(Instances);
     /// <summary>
@@ -183,6 +202,11 @@ public readonly record struct EnvironmentLighting(EnvironmentMap Map, float Rota
 /// <summary>One ordered draw list with an immutable RGBA8 nearest/clamped atlas.</summary>
 public sealed class Scene
 {
+    /// <summary>
+    /// Values and textures that every shader material of this scene reads through the project's global names.
+    /// Null reads zero values and white textures.
+    /// </summary>
+    public MaterialGlobals? Globals { get; set; }
     /// <summary>Opt in to a lit, shadow-mapped world. Null preserves the basic textured pipeline.</summary>
     public Lighting? Lighting { get; set; }
     /// <summary>Optional diffuse and specular illumination. A null environment retains constant ambient light.</summary>

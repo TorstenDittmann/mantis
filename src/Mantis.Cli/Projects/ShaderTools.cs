@@ -31,6 +31,9 @@ internal sealed class ShaderKind
     /// <summary>Lit material functions: void surface(inout Surface s, SurfaceInput i).</summary>
     internal static ShaderKind Surface { get; } = new("surface", "surface-template.frag", "surfaceParameters",
         "void surface(inout Surface s, SurfaceInput i)", ShaderTools.SurfaceFunction());
+    /// <summary>Unlit material functions: void unlit(inout Unlit u, SurfaceInput i), against the same template.</summary>
+    internal static ShaderKind Unlit { get; } = new("unlit", "surface-template.frag", "surfaceParameters",
+        "void unlit(inout Unlit u, SurfaceInput i)", ShaderTools.UnlitFunction());
     /// <summary>Post-process functions: void screen(inout vec3 color, ScreenInput i).</summary>
     internal static ShaderKind Screen { get; } = new("screen", "screen-template.frag", "screenParameters",
         "void screen(inout vec3 color, ScreenInput i)", ShaderTools.ScreenFunction());
@@ -186,14 +189,18 @@ internal sealed partial class ShaderTools
     /// Compile a surface function's WGSL form and validate its WebGL form, once for factor and
     /// packed materials and once for meshes with SurfaceMaps.
     /// </summary>
-    internal (string Wgsl, string MappedWgsl) Compile(string body, string path, CancellationToken token)
+    internal (string Wgsl, string? MappedWgsl) Compile(string body, string path, CancellationToken token, bool unlit = false,
+        bool mapped = true)
     {
         var folder = Directory.CreateTempSubdirectory("mantis-surface-");
         try
         {
-            string wgsl = Variant(folder.FullName, ShaderKind.Surface, "", "", body, path, token);
-            string mapped = Variant(folder.FullName, ShaderKind.Surface, "#define MAPPED\n", " with surface maps", body, path, token);
-            return (wgsl, mapped);
+            var kind = unlit ? ShaderKind.Unlit : ShaderKind.Surface;
+            string define = unlit ? "#define UNLIT\n" : "";
+            string wgsl = Variant(folder.FullName, kind, define, "", body, path, token);
+            string? mappedWgsl = mapped
+                ? Variant(folder.FullName, kind, define + "#define MAPPED\n", " with surface maps", body, path, token) : null;
+            return (wgsl, mappedWgsl);
         }
         finally { folder.Delete(true); }
     }
@@ -356,6 +363,8 @@ internal sealed partial class ShaderTools
     private static partial Regex Directive();
     [GeneratedRegex(@"\bvoid\s+surface\s*\(\s*inout\s+Surface\s+\w+\s*,\s*(in\s+)?SurfaceInput\s+\w+\s*\)")]
     internal static partial Regex SurfaceFunction();
+    [GeneratedRegex(@"\bvoid\s+unlit\s*\(\s*inout\s+Unlit\s+\w+\s*,\s*(in\s+)?SurfaceInput\s+\w+\s*\)")]
+    internal static partial Regex UnlitFunction();
     [GeneratedRegex(@"\bvoid\s+vertex\s*\(\s*inout\s+Vertex\s+\w+\s*,\s*(in\s+)?VertexInput\s+\w+\s*\)")]
     internal static partial Regex VertexFunction();
     [GeneratedRegex(@"\bvoid\s+screen\s*\(\s*inout\s+vec3\s+\w+\s*,\s*(in\s+)?ScreenInput\s+\w+\s*\)")]

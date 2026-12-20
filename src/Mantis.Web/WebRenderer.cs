@@ -27,11 +27,10 @@ internal sealed partial class WebRenderer : IDisposable
         };
         try
         {
-            // The page's budget and scale parameters replace the host's defaults, as the desktop's environment does.
-            var parts = (PageResolution() ?? "").Split('|');
-            string? budget = parts.Length > 0 ? parts[0] : null, scale = parts.Length > 1 ? parts[1] : null;
-            if (!string.IsNullOrEmpty(budget) || !string.IsNullOrEmpty(scale))
-                host.Resolution = ResolutionSettings.Parse(budget, scale, host.Resolution);
+            // Film playback's defaults apply over the host's, and the page's budget and scale parameters over those,
+            // each only for the half it sets, as the desktop's environment does. A budget alone keeps the film's range.
+            var resolution = ResolutionSettings.Layer(PageResolution(), ResolutionSettings.Layer(FilmResolution(), host.Resolution));
+            if (resolution != host.Resolution) host.Resolution = resolution;
         }
         catch
         {
@@ -53,6 +52,9 @@ internal sealed partial class WebRenderer : IDisposable
 
     [JSImport("resolution", "renderer")]
     private static partial string? PageResolution();
+
+    [JSImport("filmResolution", "renderer")]
+    private static partial string? FilmResolution();
 
     /// <summary>History resets of temporal anti-aliasing since the renderer started, and the latest reason.</summary>
     public int TemporalResets => _host?.TemporalResets ?? 0;

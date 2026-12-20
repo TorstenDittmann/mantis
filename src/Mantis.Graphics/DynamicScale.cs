@@ -43,6 +43,13 @@ public partial class GpuHost
     public float LowestRenderScale => _resolution.LowestUsed;
     /// <summary>The median frame interval of the controller's last measurement, or zero.</summary>
     public double ScaleMedianMs => _resolution.MedianMs;
+    /// <summary>
+    /// The interval a lower scale could not shorten, such as the display's refresh or the simulation tick, or null.
+    /// While it is set the scale aims for it instead of the budget. See docs/dynamic-resolution.md.
+    /// </summary>
+    public double? ScalePaceMs => _resolution.PaceMs;
+    /// <summary>Times the controller went back to a higher scale because a lower one did not shorten the interval.</summary>
+    public int ScalePaceHolds => _resolution.PaceHolds;
 
     private static ResolutionSettings DefaultResolution(bool windowed, string quality, bool software)
     {

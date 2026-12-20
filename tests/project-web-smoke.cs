@@ -54,7 +54,6 @@ static async Task CheckPages(string project, JsonNode site, JsonNode report, str
     var errors = Browser.Errors(page);
     page.WebSocket += (_, socket) => errors.Add($"Unexpected game connection {socket.Url}");
     await page.AddInitScriptAsync("""
-        window.played = []
         window.contexts = 0
         window.attempts = 0
         window.AudioContext = class extends AudioContext {
@@ -68,11 +67,13 @@ static async Task CheckPages(string project, JsonNode site, JsonNode report, str
                 })
             }
         }
-        const start = AudioBufferSourceNode.prototype.start
-        AudioBufferSourceNode.prototype.start = function (...args) {
-            const data = this.buffer.getChannelData(0)
-            played.push(this.buffer.sampleRate === 24000 && data.some(x => x > 0))
-            return start.apply(this, args)
+        // Sounds the shared mixer started, and the loudest sample of each block posted to the AudioWorklet.
+        window.started = () => window.mantisAudio?.()?.clipsStarted ?? 0
+        window.peaks = []
+        const post = MessagePort.prototype.postMessage
+        MessagePort.prototype.postMessage = function (data, ...rest) {
+            if (data instanceof Float32Array) peaks.push(data.reduce((p, x) => Math.max(p, Math.abs(x)), 0))
+            return post.call(this, data, ...rest)
         }
         """);
     async Task True(string expression, string? message = null) => Check.That(await page.EvaluateAsync<bool>(expression), message ?? expression);
@@ -88,7 +89,7 @@ static async Task CheckPages(string project, JsonNode site, JsonNode report, str
     await page.Keyboard.PressAsync("Space");
     var tick = int.Parse((await page.Locator("#tick").TextContentAsync())!.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1]);
     await page.WaitForFunctionAsync("t => Number(document.querySelector('#tick').textContent.split(' ')[1]) > t", tick);
-    await True("played.length === 0");
+    await True("started() === 0");
     await page.Locator("#mute").ClickAsync();
     await Expect(page.Locator("#mute")).ToHaveAttributeAsync("aria-pressed", "false");
 
@@ -100,7 +101,7 @@ static async Task CheckPages(string project, JsonNode site, JsonNode report, str
     await page.Locator("#switch").ClickAsync();
     await page.Keyboard.PressAsync("Space");
     await Expect(page.Locator("#mode")).ToHaveTextAsync("Cleared", new() { Timeout = 20000 });
-    await True("contexts === 1 && attempts === 1 && !played.length");
+    await True("contexts === 1 && attempts === 1 && !started()");
     await page.EvaluateAsync("denySound()");
     var mute = page.Locator("#mute");
     await Expect(mute).ToHaveAttributeAsync("aria-pressed", "true");
@@ -109,17 +110,18 @@ static async Task CheckPages(string project, JsonNode site, JsonNode report, str
     await mute.ClickAsync();
     await page.WaitForFunctionAsync("audio.state === \"running\"");
     await Expect(mute).ToHaveAttributeAsync("aria-pressed", "false");
-    await True("!played.length");
+    await True("!started()");
     // Reset and miss the first rescue. Only this new effect should start.
     await page.Locator("#restart").ClickAsync();
     await page.Locator("canvas").FocusAsync();
     await page.Keyboard.PressAsync("Space");
-    await page.WaitForFunctionAsync("played.length > 0");
-    await True("contexts === 1 && played.length === 1 && played[0]");
+    await page.WaitForFunctionAsync("started() > 0");
+    await page.WaitForFunctionAsync("peaks.some(p => p > 0)");
+    await True("contexts === 1 && started() === 1");
 
     await page.GotoAsync(Url(site) + "index.html?tick=195&replay=1");
     await Expect(page.Locator("#mode")).ToHaveTextAsync("Cleared", new() { Timeout = 30000 });
-    await True("contexts === 0 && played.length === 0", "Autoplay must be silent");
+    await True("contexts === 0 && started() === 0", "Autoplay must be silent");
 
     await page.GotoAsync(Url(report) + (string)report["pinned"]!);
     await page.Locator("#after .play").ClickAsync();
@@ -145,7 +147,8 @@ static async Task CheckPages(string project, JsonNode site, JsonNode report, str
     await page.Locator("#switch").ClickAsync();
     await page.Keyboard.PressAsync("Space");
     await Expect(page.Locator("#mode")).ToHaveTextAsync("Cleared", new() { Timeout = 20000 });
-    await True("contexts === 1 && played.length > 0 && played.every(Boolean)", "Missing rescue sound");
+    await page.WaitForFunctionAsync("started() > 0 && peaks.some(p => p > 0)");
+    await True("contexts === 1", "Missing rescue sound");
 
     await page.Context.SetOfflineAsync(false);
     // Corrupt an idle frame well before the seek. The player must reject it.

@@ -1,6 +1,6 @@
 # HUDs and menus
 
-Use [Hud](../src/Mantis.Rendering/Hud.cs) to draw text, gauges and panels over either a 2D or 3D scene. The desktop and browser hosts render the same geometry. Headless runs can navigate a [Menu](../src/Mantis.Rendering/Menu.cs) without drawing anything.
+Use [Hud](../src/Mantis.Rendering/Hud.cs) to draw text, gauges and panels over either a 2D or 3D scene. For Unicode text from font files, see [fonts](fonts.md). For widgets, layouts and focus navigation, see [interface screens](#build-an-interface-screen). The desktop and browser hosts render the same geometry. Headless runs can navigate a [Menu](../src/Mantis.Rendering/Menu.cs) without drawing anything.
 
 For an editable name field and a pause menu, see [live play and text input](playability.md). It covers keyboard, controller, scaled windows and the boundary between gameplay and host shortcuts.
 
@@ -56,6 +56,61 @@ _menu.Draw(_hud, bounds, Panel, Accent, Vector4.One, scale: 2);
 
 For a custom pointer adapter, convert a normalized top-left position with `_hud.Point(position)`. Pass that point and the same bounds to `_menu.TryFocusAt(bounds, point)`. Misses and disabled rows return false and preserve focus. Record successful pointer actions as logical row selections so replays work at other resolutions.
 
+## Build an interface screen
+
+For settings pages, inventories and dialogs, build a tree of widgets and let a [UiScreen](../src/Mantis.Rendering/Ui/UiScreen.cs) lay it out, route input and draw it. Text uses [fonts](fonts.md). Everything except `Draw` runs without a GPU, so a headless test can press keys and assert widget state.
+
+```csharp
+private readonly Hud _hud = new(320, 180);
+private readonly UiScreen _settings;
+private readonly UiInput _input = new();
+
+public SettingsView(Typeface face)
+{
+    var theme = new UiTheme(new TextStyle(face, 9)) { Heading = new TextStyle(face, 12) { Weight = 700 } };
+    var music = new Toggle("Music", true);
+    var volume = new Slider(0, 10, 7, 1) { Grow = 1 };
+    var language = new Dropdown(["Deutsch", "English", "Русский", "中文"]) { Tooltip = "Restart to apply" };
+    var save = new Button("Save");
+    var panel = new Column(
+        new Label("Settings") { Heading = true },
+        music,
+        new Row(new Label("Volume"), volume),
+        language,
+        new TextField { Placeholder = "Village name" },
+        new Row(new Box { Grow = 1 }, save))
+    {
+        Anchor = UiAnchor.Center, Width = 200, Padding = 10, Background = theme.Dialog
+    };
+    _settings = new UiScreen(theme, new Box(panel));
+    save.Clicked += _ => _settings.Open(new Dialog(new Label("Saved.")));
+    _settings.Tweens.Fade(panel, 1, .25f);
+    panel.Opacity = 0;
+}
+
+public void Draw(Scene scene, float aspect, float seconds)
+{
+    _hud.Begin(aspect);
+    _input.DeltaTime = seconds;
+    _settings.Update(_input, _hud.Width, _hud.Height);
+    _input.Clear();
+    _settings.Draw(_hud);
+    _hud.AppendTo(scene);
+}
+```
+
+Fill `_input` from the host before `Update`: `Pointer` in HUD units (convert with `_hud.Point`), `PointerDown`, `Wheel` in lines, `Press(UiKey...)` for keys or controller buttons, and `Type(rune)` for committed text, such as the scalars a [TextInputQueue](playability.md) collects. `Type` turns backspace, newline and escape into keys. Keys and text apply in the order they arrived. Interfaces are presentation state, so keep their input out of replays and send the resulting choices to the simulation as commands.
+
+**Widgets.** `Label` wraps to its width and takes colored spans. `Button` has hover, pressed, focused and disabled looks from the theme, an optional icon and a `Clicked` event. `Toggle`, `Slider` and `Dropdown` raise `Changed`. `TextField` edits one line or several, with a caret, `MaxLength`, placeholder text and `Submitted`. `ImageView` draws a `UiTexture`, such as `UiTexture.FromAtlas(assets.Atlas)` with a source rectangle. `ScrollArea` clips its content, scrolls with the wheel or by dragging its bar, and reveals the focused child. `Dialog` is modal: everything behind it dims and ignores input, and focus stays inside it until it closes. Any element can have a `Tooltip`, which appears after `UiTheme.TooltipDelay` of hover or focus.
+
+**Layout.** `Row` and `Column` stack children with spacing, and `Grow` shares the leftover space. `Flow` wraps children like words. `Grid` places them in equal columns. A `Box` holds children on top of each other. Every element has a margin, padding, minimum size, optional fixed width and height, and horizontal and vertical alignment. An `Anchor` places it relative to its parent's box instead: `UiAnchor.Center` keeps a dialog centered at its natural size, `TopRight` pins a counter to a corner and `Bottom` stretches a bar along the bottom edge. Containers size to their content. The root fills the HUD, so anchored elements follow the window when it resizes.
+
+**Focus and devices.** Arrows or a d-pad (`UiKey.Up` and friends) move focus to the nearest widget in that direction, wrapping at the edges unless `WrapFocus` is false. `Next` and `Previous` cycle in tree order like Tab. `Accept` activates and `Back` closes the top dialog or popup, or raises `BackPressed`. Disabled and hidden widgets are skipped. The screen tracks the last device used: moving the pointer shows hover states, and a direction key shows the focus ring. Focusing a widget from code uses `Focus(element)`.
+
+**Themes and tweens.** A `UiTheme` holds the text styles, spacing, control padding and the `PanelStyle` (fill, border, border width and corner radius) of each widget state. Share one theme between screens, or derive variants with `with`. `Tweens.Fade` and `Tweens.Slide` animate opacity and offset with easing, and `Tweens.Run` drives any property.
+
+The [interface tests](../tests/Mantis.Tests/UiTests.cs) show layout, focus, dialog, dropdown, text field and tween behavior. [fonts-smoke.cs](../tests/fonts-smoke.cs) draws a settings screen with an open dropdown and the focus ring on Vulkan and WebGPU and compares the two captures.
+
 ## Rendering contract
 
-Each nonempty HUD appends one `RenderPass.Overlay` batch with an identity camera and zero normals. The hosts preserve the world color, clear depth and draw the overlay with the basic shader. Camera motion, lighting and shadows leave the HUD unchanged. Draw later controls over earlier ones. Unchanged HUDs reuse immutable instance buffers. Append overlays directly to the scene after any static world culling.
+A nonempty HUD appends `RenderPass.Overlay` batches with an identity camera and zero normals. Fills, meters and PixelFont text use the basic shader. Panels, font glyphs and images use the interface program, which draws rounded panels with borders, distance-field glyphs and images and clips each to its clip rectangle. Consecutive draws share a batch, and a new batch starts only where the texture changes, so a frame usually needs one to three draws. The hosts preserve the world color, clear depth and draw the batches in order. Camera motion, lighting and shadows leave the HUD unchanged. Draw later controls over earlier ones. Unchanged HUDs reuse immutable instance buffers, and glyph pages upload only when they change. Append overlays directly to the scene after any static world culling.

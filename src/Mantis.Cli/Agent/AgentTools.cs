@@ -81,12 +81,19 @@ internal sealed class AgentTools
                 ["tick"] = Tick with { Required = true },
                 ["until"] = new("integer", "Inclusive last tick in the trace.", true),
                 ["stride"] = new("integer", "Ticks between frames, at least one.", true),
+                ["audio"] = new("boolean", "Also mix the range's sound offline into audio.wav beside the frames, 48 kHz stereo."),
                 ["quality"] = Quality,
                 ["view"] = View,
                 ["width"] = new("integer", "Image width in pixels, 320 to 4096."),
                 ["height"] = new("integer", "Image height in pixels, 180 to 4096.")
             });
-            _tools["export_desktop"] = new("Publish a self-contained game for this desktop platform.", new());
+            _tools["export_desktop"] = new("Publish a self-contained game for this desktop platform, or for each listed target from this machine.", new()
+            {
+                ["target"] = new("string", "all, or comma-separated runtimes: win-x64, win-arm64, linux-x64, linux-arm64, osx-arm64, osx-x64, osx (universal app). Omit for this machine."),
+                ["assets"] = new("string", "Embed assets in the game assembly or write asset packs beside it. Defaults to packs when Assets/packs.json exists.",
+                    Choices: ["embedded", "packs"]),
+                ["archive"] = new("boolean", "Also write a .zip or .tar.gz per target. Needs target.")
+            });
             _tools["doctor"] = new("Check SDK, project and target prerequisites without a build. Reports omit paths and environment values.", new());
             _tools["check"] = new("Validate assets and both camera views. Return the initial render graph, HDR exposure, local lights, environment lighting, PBR material factors, atlas regions, independent images, UV channels and samplers, object IDs and replay length.", new());
             _tools["prepare"] = new("Pack the selected project's Art/prepare.json into Assets, including glTF, Sculta-Pipe sources, prepared mesh levels and HDR maps. New .sculta sources require a trusted external MANTIS_SCULTA compiler. Refuses edits to hand-authored files.", new()
@@ -318,9 +325,11 @@ internal sealed class AgentTools
                 }
                 else
                 {
-                    command.AddRange(["--from", Trace("runId"), "--out", Artifact("sequences", id)]);
+                    string sequenceOut = Artifact("sequences", id);
+                    command.AddRange(["--from", Trace("runId"), "--out", sequenceOut]);
                     Option("until");
                     Option("stride");
+                    if (args["audio"]?.GetValue<bool>() == true) command.AddRange(["--audio", Path.Combine(sequenceOut, "audio.wav")]);
                 }
                 Option("tick");
                 Option("quality");
@@ -339,6 +348,9 @@ internal sealed class AgentTools
                 break;
             case "export_desktop":
                 command = ["export", "desktop", "--out", Artifact("desktop", id)];
+                Option("target");
+                Option("assets");
+                if (args["archive"]?.GetValue<bool>() == true) command.Add("--archive");
                 break;
             case "export_web":
                 command = ["export", "web", "--out", Artifact("web", id)];

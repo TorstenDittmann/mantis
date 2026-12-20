@@ -1,6 +1,6 @@
 // Check cascaded sun shadows on SDL and the web: thin casters at noon and sunset, blended cascade
 // transitions, contact shadows, local shadow budgets, per-cascade counts, shimmer under motion and
-// cached static casters, which must match drawing every caster every frame.
+// cached static casters, which must match drawing every caster every frame, and casters limited to some cascades.
 // Usage: dotnet run tests/cascades-smoke.cs -- [--out NEW_DIRECTORY]
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
@@ -8,8 +8,8 @@ using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 const int Width = 241, Height = 161;
-const int Yard = 0, Pan = 1, Contact = 2, Budget = 3, Cache = 4;
-const int CacheSteps = 8;
+const int Yard = 0, Pan = 1, Contact = 2, Budget = 3, Cache = 4, Masked = 5;
+const int CacheSteps = 15;
 const int Noon = 0, Sunset = 1;
 // scene, sun, cascades, stable texels, contact shadows, camera step or local shadow budget
 int[][] frames =
@@ -21,6 +21,8 @@ int[][] frames =
     [Budget, Noon, 4, 1, 0, 7], [Budget, Noon, 4, 1, 0, 24], [Budget, Noon, 1, 1, 0, 1],
     // The fifth field turns the static cache on, then off, over the same camera path.
     .. new[] { 1, 0 }.SelectMany(cached => Enumerable.Range(0, CacheSteps).Select(step => new[] { Cache, Sunset, 4, 1, cached, step })),
+    // The yard at noon with its casters split between the near cascade and the rest, then in the near one only.
+    [Masked, Noon, 4, 1, 0, 0], [Masked, Noon, 4, 1, 0, 1],
 ];
 var firstCache = Array.FindIndex(frames, f => f.SequenceEqual([Cache, Sunset, 4, 1, 1, 0]));
 (double[] Center, double[] Size)[] casters =
@@ -48,7 +50,7 @@ return await Check.Run(async () =>
     // The browser runs the same renderer, so its counters match the desktop's frame by frame.
     for (var n = 0; n < sdl.Length; n++)
     {
-        foreach (var key in new[] { "cascades", "faces", "dropped", "targets", "bytes", "releases", "depth" })
+        foreach (var key in new[] { "cascades", "bypassed", "copyBytes", "faces", "dropped", "targets", "bytes", "releases", "depth" })
             Check.That(JsonNode.DeepEquals(sdl[n][key], web[n][key]), ("counters", n, key, sdl[n][key]?.ToJsonString(), web[n][key]?.ToJsonString()));
         // One depth atlas per cascade set and a depth target with contact shadows stay live.
         Check.That((int)web[n]["live"]! >= 1, ("live depth textures", n, (int)web[n]["live"]!));
@@ -206,6 +208,11 @@ static List<int> Shimmer(List<Rgb> images)
 static int CheckCache(string name, int n, int[] frame, JsonNode result)
 {
     var (cached, step) = (frame[4] != 0, frame[5]);
+    bool bypassed = (bool)result["bypassed"]!;
+    Check.That(bypassed == (cached && step is 7 or 8 or 11 or 12), (name, step, bypassed));
+    const long atlas = 4L * 1024 * 1024 * 4;
+    long copied = cached && step > 0 && !bypassed ? atlas : 0;
+    Check.That((long)result["copyBytes"]! == copied, (name, step, copied, result["copyBytes"]));
     Check.That(!(bool)result["depth"]!, (name, n, result.ToJsonString()));
     var moving = 12 * (1 + (step == 5 ? 1 : 0));
     var stat = 12 * (4 + (step >= 6 ? 1 : 0));
@@ -216,9 +223,9 @@ static int CheckCache(string name, int n, int[] frame, JsonNode result)
         int draws = (int)c["drawCalls"]!, triangles = (int)c["triangles"]!, cachedTriangles = (int)c["cachedTriangles"]!;
         var redrawn = (bool)c["redrawn"]!;
         var later = step >= 5 ? 1 : 0;
-        if (!cached || step == 0)
+        if (!cached || step == 0 || bypassed)
             // Without the cache, or before any caster arrived twice, every caster in range draws every frame.
-            Check.That(draws <= 2 + later && triangles <= 12 * (5 + later) && !redrawn && cachedTriangles == 0, (name, n, result["cascades"]!.ToJsonString()));
+            Check.That(draws <= 3 + later && triangles <= 12 * (5 + later) && !redrawn && cachedTriangles == 0, (name, n, result["cascades"]!.ToJsonString()));
         else if (redrawn)
             Check.That(triangles <= moving + stat && cachedTriangles == 0, (name, n, result["cascades"]!.ToJsonString()));
         else
@@ -227,7 +234,7 @@ static int CheckCache(string name, int n, int[] frame, JsonNode result)
     // The widest cascade covers the whole scene.
     var widest = cascades[^1];
     Check.That((int)widest["triangles"]! + (int)widest["cachedTriangles"]! == moving + stat, (name, n, result["cascades"]!.ToJsonString()));
-    var bytes = 4L * 1024 * 1024 * 4 * (cached && step > 0 ? 2 : 1) + 8 * Width * Height;
+    var bytes = atlas * (cached && step > 0 ? 2 : 1) + 8 * Width * Height;
     Check.That((long)result["bytes"]! == bytes, (name, n, (long)result["bytes"]!, bytes));
     return cascades.Select((c, i) => (bool)c["redrawn"]! ? 1 << i : 0).Sum();
 }
@@ -239,6 +246,8 @@ void CheckCachedImages(string name, List<Rgb> images, List<int> masks)
     // redraws nothing, a small move refits only some maps and a new static caster redraws all.
     Check.That(masks[0] == 0 && masks[1] == 15 && masks[3] == 0 && masks[4] == 0 && masks[6] == 15, (name, string.Join(",", masks)));
     Check.That(masks.Any(m => 0 < m && m < 15), ("no partial redraw", name, string.Join(",", masks)));
+    // The moving sun refits all maps, bypasses twice, then holds for a refill and a hit.
+    Check.That(masks.Skip(7).SequenceEqual([0, 0, 15, 15, 0, 0, 15, 0]), (name, string.Join(",", masks)));
     for (var step = 0; step < CacheSteps; step++)
         Check.That(images[firstCache + step].SameAs(images[firstCache + CacheSteps + step]), ("cached frame differs", name, step));
 }
@@ -267,6 +276,25 @@ void Verify(string nativeDir, JsonNode[] results, string? output, bool native)
             var mask = CheckCache(name, n, frame, result);
             if (frame[4] != 0)
                 masks.Add(mask);
+            continue;
+        }
+        if (scene == Masked)
+        {
+            // Splitting the casters between cascades draws the same depth as one batch in all of them.
+            // Kept to the near cascade, the others draw nothing and its shadows end at its split.
+            var cascades = result["cascades"]!.AsArray();
+            var reference = results[Array.FindIndex(frames, f => f.SequenceEqual([Yard, Noon, 4, 1, 0, 0]))];
+            if (parameter == 0)
+            {
+                Check.That(JsonNode.DeepEquals(cascades, reference["cascades"]), (name, n, cascades.ToJsonString()));
+                Check.That(image.SameAs(images[0]), ("split casters differ from one batch", name));
+            }
+            else
+            {
+                Check.That(JsonNode.DeepEquals(cascades[0], reference["cascades"]![0]), (name, n, cascades.ToJsonString()));
+                Check.That(cascades.Skip(1).All(c => (int)c!["drawCalls"]! == 0 && (int)c["triangles"]! == 0), (name, n, cascades.ToJsonString()));
+                Check.That(!image.SameAs(images[0]), ("far cascades kept casters outside their mask", name));
+            }
             continue;
         }
         // Every cascade draws the same casters. The counts appear in the profile. New arrays every
@@ -304,6 +332,19 @@ void Verify(string nativeDir, JsonNode[] results, string? output, bool native)
         }
     }
     CheckCachedImages(name, images, masks);
+    var held = results[firstCache + 3]["cascades"]!.AsArray();
+    Check.That((int)held[0]!["cachedTriangles"]! < (int)held[^1]!["cachedTriangles"]!, ("expected far poles culled", name));
+    for (int step = 0; step < CacheSteps; step++)
+    {
+        var hash = (string?)results[firstCache + step]["depthHash"];
+        Check.That(!string.IsNullOrEmpty(hash) && hash == (string?)results[firstCache + CacheSteps + step]["depthHash"],
+            ("cached depth differs", name, step));
+        var cached = results[firstCache + step]["cascades"]!.AsArray();
+        var reference = results[firstCache + CacheSteps + step]["cascades"]!.AsArray();
+        for (int i = 0; i < cached.Count; i++)
+            Check.That((int)cached[i]!["triangles"]! + (int)cached[i]!["cachedTriangles"]! == (int)reference[i]!["triangles"]!,
+                ("cached triangles differ", name, step, i));
+    }
     var stable = Shimmer(images[4..10]);
     var unstable = Shimmer(images[10..16]);
     Check.That(stable.Max() <= 3, ("shimmer", name, string.Join(",", stable)));

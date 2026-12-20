@@ -72,8 +72,14 @@ VARY(5) out vec4 previousClip;
 // transform and seconds. See docs/surface-shaders.md.
 #ifdef WEB
 uniform vec4 surfaceParameters[4];
+uniform vec4 mantisInputs;
+uniform vec4 mantisGlobals[16];
 #else
-layout(set=1, binding=1, std140) uniform SurfaceParameters { vec4 surfaceParameters[4]; };
+layout(set=1, binding=1, std140) uniform SurfaceParameters {
+    vec4 surfaceParameters[4];
+    vec4 mantisInputs;
+    vec4 mantisGlobals[16];
+};
 #endif
 struct Vertex {
     vec3 position;

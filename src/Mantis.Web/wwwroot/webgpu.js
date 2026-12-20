@@ -26,10 +26,12 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
         quality: () => quality === 'auto' && cinematic && !software ? 'cinematic' : quality,
         // Capturing pages draw offscreen and read every frame back, as headless browsers cannot read a WebGPU canvas.
         capture: () => capture,
-        // Dynamic resolution as 'budget|scale', such as '16.7|0.5-1'. An empty half keeps the host's default.
+        // Dynamic resolution as 'budget|scale', such as '16.7|0.5-1'. The page's halves apply over the film's
+        // defaults, and an empty half keeps the one below, so a budget alone keeps the film's range.
+        resolution: () => resolution,
         // Film playback at automatic quality aims for 60 fps from 0.4 scale on hardware. A software renderer
         // resizes the film's canvas instead, so its host keeps a fixed scale.
-        resolution: () => resolution || (!cinematic || !playback || quality !== 'auto' ? '' : software ? 'off|' : '16.7|0.4-1'),
+        filmResolution: () => !cinematic || !playback || quality !== 'auto' ? '' : software ? 'off|' : '16.7|0.4-1',
         // Read a frame only when the page asks for it. Reading every frame floods a slow device with copies.
         frame: (texture, width, height) => {
             shown = { texture, width, height };
@@ -54,18 +56,24 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
         const { texture, width, height } = shown;
         return latest ??= readTexture(texture, width, height).then(pixels => ({ width, height, pixels }));
     }
-    // Pages draw again only after the device finished the previous frame, so a slow device never builds a backlog.
-    let pending = null, frames = 0;
+    // Pages keep at most two frames in flight, so a slow device never builds a backlog. One frame is not enough:
+    // Firefox notices finished work only when the next submission polls the device, or on a 100 ms timer, so a
+    // page that waits for the last frame before submitting again drops to 10 frames per second.
+    const inFlight = new Set();
+    let frames = 0;
     return {
         adapter: adapter || 'WebGPU',
-        /** True while the device still works on the last frame passed to drawn(). */
-        get busy() { return pending !== null; },
+        /** True while the device still works on any frame passed to drawn(). */
+        get busy() { return inFlight.size > 0; },
+        /** True while the device holds as many frames as a page should queue. Pages skip a draw then. */
+        get behind() { return inFlight.size >= 2; },
         /** Mark the end of a frame's submissions. */
         drawn: () => {
             frames++;
             // Rejects when the page unloads or the device is lost; either way the frame is no longer pending.
-            const done = () => { if (pending === work) pending = null; };
-            const work = pending = device.queue.onSubmittedWorkDone().then(done, done);
+            const done = () => inFlight.delete(work);
+            const work = device.queue.onSubmittedWorkDone().then(done, done);
+            inFlight.add(work);
         },
         /** Frames passed to drawn() since the page opened. */
         get frames() { return frames; },

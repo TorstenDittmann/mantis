@@ -16,7 +16,9 @@ public static class TransparentOrder
     /// <summary>
     /// Stably sort the transparent batches of <paramref name="batches"/> from the farthest to the nearest
     /// <paramref name="eye"/>. A batch sorts by the mean world position of its instances' bounding-box
-    /// centers. Equal distances keep the submitted order. Returns true when the order changed.
+    /// centers. Equal distances keep the submitted order. A shader material's <see cref="MaterialState.Order"/>
+    /// comes first: lower values draw first, and the distance sort applies within one value. Returns true when
+    /// the order changed.
     /// </summary>
     public static bool Sort(List<Batch> batches, Vector3 eye)
     {
@@ -34,9 +36,11 @@ public static class TransparentOrder
         slots = slots[..count];
         Span<float> distances = count <= 512 ? stackalloc float[count] : new float[count];
         Span<int> order = count <= 512 ? stackalloc int[count] : new int[count];
+        Span<int> layers = count <= 512 ? stackalloc int[count] : new int[count];
         for (int i = 0; i < count; i++)
         {
             distances[i] = Vector3.DistanceSquared(Position(batches[slots[i]]), eye);
+            layers[i] = batches[slots[i]].Mesh.Shading?.State.Order ?? 0;
             order[i] = i;
         }
         // Insertion sort keeps ties in order and suits the few, mostly sorted layers of a frame.
@@ -44,7 +48,9 @@ public static class TransparentOrder
         for (int i = 1; i < count; i++)
         {
             int item = order[i], j = i - 1;
-            for (; j >= 0 && distances[order[j]] < distances[item]; j--) order[j + 1] = order[j];
+            for (; j >= 0 && (layers[order[j]] > layers[item]
+                || layers[order[j]] == layers[item] && distances[order[j]] < distances[item]); j--)
+                order[j + 1] = order[j];
             if (j + 1 != i) changed = true;
             order[j + 1] = item;
         }

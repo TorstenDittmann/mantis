@@ -38,16 +38,17 @@ public static class Command
           mantis compare BEFORE AFTER
           mantis inspect TRACE OBJECT --tick N
           mantis play --project DIR [--bind OLD=NEW,...|reset] [--swap FIRST=SECOND,...]
-                      [--watch [--reload-captures DIR]]
+                      [--watch [--reload-captures DIR]] [--record-audio FILE.wav]
           mantis play [locked-gate|breach] [--view 2d|3d] [--from TRACE]
           mantis sequence --project DIR --out DIR [--tick N] [--until N] [--stride N] [--from TRACE]
+                          [--audio FILE.wav]
           mantis capture [locked-gate|breach] --out FILE.png [--tick N] [--view 2d|3d] [--from TRACE]
           mantis benchmark [--actors 100|1000] [--full] [--baseline FILE]
           mantis benchmark locked-gate|breach|tiles [--frames N] [--scale 1..8] [--view 2d|3d]
           mantis review BEFORE.json AFTER.json --out DIR [--tick N] [--view 2d|3d] [--web DIR]
                         [--before-pick FILE --after-pick FILE] [--project DIR]
-          mantis export web --out DIR [--aot|--no-aot]
-          mantis export desktop --project DIR --out DIR
+          mantis export web --out DIR [--aot|--no-aot] [--assets embedded|packs]
+          mantis export desktop --project DIR --out DIR [--target all|RID,...] [--archive] [--assets embedded|packs]
           mantis mcp [--project DIR]
 
         Use --project DIR with play, capture, benchmark and export web for custom games.
@@ -76,6 +77,10 @@ public static class Command
         finishes           Bake Art/finishes.json detail maps: 4K BC for desktop, 1K BC+ASTC for web.
                            Play, capture and export run it automatically when stale.
         prepare            Pack assets for universal (default), web or desktop. --check returns 1 for stale outputs.
+        --target           Export each runtime from this machine: win-x64, win-arm64, linux-x64, linux-arm64,
+                           osx-arm64, osx-x64 or osx (universal app). all exports all but win-arm64.
+        --archive          Also write a .zip or .tar.gz per target with executable permissions.
+        --assets           Embed Assets/ in the game or write asset packs beside it. Packs when Assets/packs.json exists.
         --expect-complete  Fail if the exit is not reached.
         --json             Print state and the 16 most recent events as JSON.
         --trace            Include every tick in JSON. Redirect to a file for comparison.

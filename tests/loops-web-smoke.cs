@@ -1,4 +1,5 @@
-// Play Outpost's replay in the browser and check its looping beds, fan pitch and pause release.
+// Play Outpost's replay in the browser and check its looping beds, fan pitch and pause release
+// through the shared C# mixer, and that mixed samples reach the page's AudioWorklet.
 // Usage: dotnet run tests/loops-web-smoke.cs
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
@@ -9,25 +10,13 @@ using static Microsoft.Playwright.Assertions;
 
 // Clip lengths at 24 kHz identify each loop: wind 1.5 s, hangar 1 s, fan 0.5 s.
 const int Wind = 36000, Hangar = 24000, Fan = 12000;
-// Record what reaches the real Web Audio graph. Rate changes are matched to their source.
+// Record the loudest sample of each block the page posts to its AudioWorklet.
 const string Probe = """
-    window.calls = []
-    const rates = new WeakMap()
-    const start = AudioBufferSourceNode.prototype.start
-    AudioBufferSourceNode.prototype.start = function (...args) {
-        rates.set(this.playbackRate, this.buffer.length)
-        calls.push(['start', this.buffer.length, this.loop, +this.playbackRate.value.toFixed(3)])
-        return start.apply(this, args)
-    }
-    const stop = AudioBufferSourceNode.prototype.stop
-    AudioBufferSourceNode.prototype.stop = function (...args) {
-        calls.push(['stop', this.buffer.length, this.loop])
-        return stop.apply(this, args)
-    }
-    const target = AudioParam.prototype.setTargetAtTime
-    AudioParam.prototype.setTargetAtTime = function (value, ...args) {
-        if (rates.has(this)) calls.push(['pitch', rates.get(this), +value.toFixed(3)])
-        return target.call(this, value, ...args)
+    window.peaks = []
+    const post = MessagePort.prototype.postMessage
+    MessagePort.prototype.postMessage = function (data, ...rest) {
+        if (data instanceof Float32Array) peaks.push(data.reduce((p, x) => Math.max(p, Math.abs(x)), 0))
+        return post.call(this, data, ...rest)
     }
     """;
 
@@ -47,16 +36,21 @@ return await Check.Run(async () =>
 static async Task<List<JsonArray>> Play(IPage page, string url)
 {
     // Draw offscreen. Software WebGPU in headless Chromium presents a canvas too slowly to finish the replay.
-    await page.GotoAsync(url + "index.html?tick=0&capture=1");
+    // Trace the commands the C# player sends to the shared mixer.
+    await page.GotoAsync(url + "index.html?tick=0&capture=1&audiotrace=1");
     await page.WaitForSelectorAsync("body[data-ready]");
-    // Unlock audio before the replay starts, so every tick reaches the graph.
+    // Unlock audio before the replay starts, so every tick reaches the mixer.
     await page.Locator("h1").ClickAsync();
-    await page.WaitForFunctionAsync("window.calls !== undefined");
+    await page.WaitForFunctionAsync("window.mantisAudio?.() != null");
     await page.EvaluateAsync("new Promise(r => setTimeout(r, 200))");
     await page.Locator("#play").ClickAsync();
     await Expect(page.Locator("#mode")).ToHaveTextAsync("Cleared", new() { Timeout = 60000 });
-    await page.WaitForFunctionAsync($"calls.some(c => c[0] === \"stop\" && c[1] === {Fan})");
-    return [.. JsonNode.Parse(await page.EvaluateAsync<string>("JSON.stringify(calls)"))!.AsArray().Select(c => c!.AsArray())];
+    await page.WaitForFunctionAsync($"mantisAudio().commands.some(c => c[0] === \"stop\" && c[1] === {Fan})");
+    var status = JsonNode.Parse(await page.EvaluateAsync<string>("JSON.stringify(mantisAudio())"))!;
+    // The mixer runs at the AudioContext's rate, and real samples reach the AudioWorklet.
+    Check.That((int)status["sampleRate"]! >= 44100, status.ToJsonString());
+    Check.That(await page.EvaluateAsync<bool>("peaks.some(p => p > .001)"), "No sound reached the AudioWorklet");
+    return [.. status["commands"]!.AsArray().Select(c => c!.AsArray())];
 }
 
 static async Task<(int, int)> Run(string url)
@@ -80,7 +74,8 @@ static async Task<(int, int)> Run(string url)
     Check.That(starts.Count >= 2 && Length(starts[0]) == Wind && Length(starts[1]) == Fan, Text(starts));
     // The fan idles at 0.6 and starts exactly once while the replay plays without interruption.
     var fans = starts.Where(c => Length(c) == Fan).ToList();
-    Check.That(fans.Count == 1 && JsonNode.DeepEquals(fans[0], new JsonArray("start", Fan, true, .6)), Text(starts));
+    Check.That(fans.Count == 1 && JsonNode.DeepEquals(new JsonArray([.. fans[0].Take(4).Select(n => n?.DeepClone())]),
+        new JsonArray("start", Fan, true, .6)), Text(starts));
     // The shutter cross-fades wind into the hangar hum, then wind stops.
     var hangar = starts.Where(c => Length(c) == Hangar).ToList();
     Check.That(hangar.Count == 1, Text(starts));

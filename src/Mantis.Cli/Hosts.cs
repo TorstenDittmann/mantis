@@ -151,7 +151,8 @@ internal static class Hosts
     /// false always interprets.
     /// </summary>
     internal static int Export(string platform, string destination, TextWriter output, string project, string? root = null,
-        CancellationToken token = default, bool? aot = null, TextWriter? error = null)
+        CancellationToken token = default, bool? aot = null, TextWriter? error = null, string[]? properties = null,
+        Action<string>? finish = null, string? assets = null)
     {
         string target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination));
         if (Path.Exists(target))
@@ -171,7 +172,8 @@ internal static class Hosts
             string[] Publish(bool ahead) => ["publish", project, "-c", "Release", "-o", publish, "--nologo", "-v:q",
                 .. platform == "desktop" ? native : Array.Empty<string>(),
                 .. ahead ? WebAot : Array.Empty<string>(),
-                .. root == null ? Array.Empty<string>() : new[] { $"-p:MantisRoot={root}" }];
+                .. root == null ? Array.Empty<string>() : new[] { $"-p:MantisRoot={root}" },
+                .. properties ?? []];
             var (status, result, messages) = Launch(Publish(compiled), token: token);
             if (status != 0 && compiled && aot == null && MissingWasmTools(result + messages))
             {
@@ -184,11 +186,12 @@ internal static class Hosts
             if (status != 0 && compiled && MissingWasmTools(result + messages))
                 throw new ArgumentException("--aot needs the wasm-tools workload. Run 'dotnet workload install wasm-tools' or pass --no-aot.");
             if (status != 0)
-                throw new IOException($"Host failed ({status}). {messages} {result}".Trim());
+                throw new IOException($"Host failed ({status}). {Failure(Publish(compiled), messages, result)}".Trim());
             var source = new DirectoryInfo(platform == "web" ? Path.Combine(publish, "wwwroot") : publish);
             string entry = platform == "web" ? "index.html" : OperatingSystem.IsWindows() ? "Desktop.exe" : "Desktop";
             if (!File.Exists(Path.Combine(source.FullName, entry)))
                 throw new IOException($"Publish produced no {entry}.");
+            finish?.Invoke(source.FullName);
             var files = source.GetFiles("*", SearchOption.AllDirectories);
             long size = files.Sum(f => f.Length);
             token.ThrowIfCancellationRequested();
@@ -196,7 +199,7 @@ internal static class Hosts
             output.WriteLine(JsonSerializer.Serialize(new
             {
                 directory = target, entry, files = files.Length, bytes = size, elapsedMs = timer.ElapsedMilliseconds,
-                aot = platform == "web" ? compiled : (bool?)null
+                aot = platform == "web" ? compiled : (bool?)null, assets
             }, ExportJson));
         }
         finally
@@ -230,9 +233,15 @@ internal static class Hosts
     {
         var (status, result, messages) = Launch(args, input, token);
         if (status != 0)
-            throw new IOException($"Host failed ({status}). {messages} {result}".Trim());
+            throw new IOException($"Host failed ({status}). {Failure(args, messages, result)}".Trim());
         return result;
     }
+
+    // Name the command when it printed nothing, so a silent failure still says which step broke.
+    private static string Failure(string[] args, string messages, string result) =>
+        string.IsNullOrWhiteSpace(messages + result)
+            ? $"'dotnet {string.Join(' ', args)}' printed nothing."
+            : $"{messages} {result}";
 
     internal static (int Exit, string Output, string Error) Launch(string[] args, string? input = null, CancellationToken token = default)
     {
@@ -245,12 +254,16 @@ internal static class Hosts
         };
         foreach (var argument in args) start.ArgumentList.Add(argument);
         start.Environment["DOTNET_NOLOGO"] = "1";
+        // Build without a resident MSBuild server. In CI a build that started right after a server
+        // from an earlier step found no running server, launched a second one, reached the earlier
+        // server's socket at the shared /tmp path and exited 1 with no output when that server dropped
+        // the connection. Worker node reuse and the shared compiler are unaffected.
+        start.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
         token.ThrowIfCancellationRequested();
         if (token.CanBeCanceled)
         {
             // Don't leave build nodes behind or kill a compiler shared with another session.
             start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
-            start.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
             start.Environment["UseSharedCompilation"] = "false";
         }
         using var process = new Process { StartInfo = start };

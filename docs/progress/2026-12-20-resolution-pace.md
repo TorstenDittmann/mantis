@@ -1,0 +1,10 @@
+**POST-02 follow-up · Dynamic resolution no longer trades resolution for a pace it cannot change, and a budget-only film link keeps adapting.** Fixes [#120](https://github.com/TorstenDittmann/mantis/issues/120) and [#121](https://github.com/TorstenDittmann/mantis/issues/121).
+
+- `DynamicResolution` judges each drop by the next measurement. When the median stays within 5 % of the one before, it tries the minimum scale once, since display sync can hide a partial gain. If that does not help either, the interval is set by the refresh, the simulation tick or the CPU. The scale returns to where it was and the controller aims for that interval (`PaceMs`, `EffectiveBudgetMs`) until frames get 10 % faster, the window pauses or resizes. A 120 fps budget fed regular 16.7 ms intervals now returns to full scale after about 40 frames at a lower scale, where it used to settle at 0.5. GPU cost above the held pace still lowers the scale.
+- Adaptive multisampling compares frames with the same effective budget, so a slow display does not drop samples either.
+- Desktop receipts add `quality.resolution.paceHolds` and `paceMs`. Profiles add `quality.budgetMs`.
+- The browser passes the film's defaults and the page's `budget` and `scale` separately. `ResolutionSettings.Layer` applies the page's halves over the film's, so `?budget=8.33` on a hardware film keeps the 0.4 to 1 range. Explicit `scale` and `budget=off` still win.
+
+Verification: `DynamicResolutionTests` model refresh-limited (60 Hz), tick-limited (60 Hz simulation on a 144 Hz display), CPU-limited (with and without a 120 Hz display) and GPU-limited frames at 0, 60, 120 and 144 Hz, GPU cost rising above a held pace, pauses and resizes, and the page-over-film layering for every link form in #121.
+
+Untested: a live display at 60, 120 and 144 Hz, and a hardware film with `?budget=8.33` in a browser. Headless browsers here use SwiftShader, whose films keep full scale by design. Next: on the M3 Pro, play Outpost with `MANTIS_FRAME_BUDGET=8.33` on the built-in 120 Hz display and an external 60 Hz one, and open a film with `?budget=8.33&profile=1` to read `quality.budgetMs` and `renderScale`.

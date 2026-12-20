@@ -77,8 +77,12 @@ return await Check.Run(() =>
         var m = profile["measurements"]!;
         double D(JsonNode node, string key) => (double)node[key]!;
         string[] costs = ["simulationMs", "sceneMs", "submissionMs", "waitMs", "uploadMs"];
-        Check.That((int)m["frames"]! == 3 && (int)m["litFrames"]! == 3 && (string?)m["gpuStatus"] == "unavailable"
-            && !string.IsNullOrEmpty((string?)m["gpuReason"]), m);
+        // Timestamp queries calibrate over half a second of frames, so a short profile may have no GPU times yet.
+        string? gpuStatus = (string?)m["gpuStatus"];
+        Check.That((int)m["frames"]! == 3 && (int)m["litFrames"]! == 3
+            && gpuStatus is "unsupported" or "calibrating" or "timestamps", m);
+        bool timed = gpuStatus == "timestamps";
+        Check.That(string.IsNullOrEmpty((string?)m["gpuReason"]) == timed, m);
         Check.That(0 <= D(m, "medianMs") && D(m, "medianMs") <= D(m, "p95Ms") && D(m, "p95Ms") <= D(m, "worstMs")
             && D(m, "peakWorkingSetBytes") > 0, m);
         Check.That(costs.All(k => D(m, k) >= 0), m);
@@ -86,7 +90,7 @@ return await Check.Run(() =>
         foreach (var name in new[] { "shadow", "color", "overlay" })
         {
             var timing = m["passes"]![name]!;
-            Check.That((int)timing["frames"]! == 3 && timing["gpuMs"] is null && 0 <= D(timing, "cpuMs")
+            Check.That((int)timing["frames"]! == 3 && (timing["gpuMs"] is null || timed && D(timing, "gpuMs") >= 0) && 0 <= D(timing, "cpuMs")
                 && D(timing, "cpuMs") <= D(m, "submissionMs"), (name, timing));
         }
         var frame = m["lastFrame"]!;
@@ -99,7 +103,7 @@ return await Check.Run(() =>
         Check.That((long)frame["textures"]!["atlasBytes"]! > 0 && (long)frame["geometryBytes"]! > 0, frame);
         Check.That((int)frame["localShadowFaces"]! == 0 && (int)profile["localShadowFaces"]! == 0, frame);
         Check.That((string?)frame["hdrStatus"] == "off" && frame["hdrReason"] is null && (string?)frame["worldFormat"] == "rgba8", frame);
-        Check.That((string?)frame["gpuStatus"] == "unavailable" && 0 <= D(frame, "uploadedBytes")
+        Check.That((string?)frame["gpuStatus"] == gpuStatus && 0 <= D(frame, "uploadedBytes")
             && D(frame, "uploadedBytes") <= D(m, "totalUploadBytes"), frame);
         Check.That(costs.All(k => D(frame, k) >= 0), frame);
         var passes = frame["passes"]!.AsObject();
@@ -108,7 +112,7 @@ return await Check.Run(() =>
         Check.That(active.Sum(p => (long)p["triangles"]!) == (long)frame["triangles"]! && (long)frame["triangles"]! > 0, frame);
         Check.That(active.Sum(p => (long)p["drawCalls"]!) == (long)frame["drawCalls"]! && (long)frame["drawCalls"]! == (long)m["drawCalls"]!
             && (long)m["drawCalls"]! > 0, frame);
-        Check.That(active.All(p => 0 <= D(p, "cpuMs") && D(p, "cpuMs") <= D(frame, "submissionMs") && p["gpuMs"] is null), frame);
+        Check.That(active.All(p => 0 <= D(p, "cpuMs") && D(p, "cpuMs") <= D(frame, "submissionMs") && (p["gpuMs"] is null || D(p, "gpuMs") >= 0)), frame);
         var single = server.Tool("profile", new()
         {
             ["runId"] = rid, ["tick"] = 68, ["frames"] = 1, ["width"] = 480, ["height"] = 270, ["quality"] = "review",

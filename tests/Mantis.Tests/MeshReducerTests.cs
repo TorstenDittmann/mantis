@@ -152,6 +152,27 @@ public sealed class MeshReducerTests
         Assert.Throws<InvalidDataException>(() => MeshReducer.Simplify(grid, 1));
     }
 
+    [Fact]
+    public void ShadowProxiesJoinSplitVerticesAndDropTheLook()
+    {
+        // A soup with every corner split, as hard normals and UV seams leave it, and a material.
+        var source = Grid(16, soup: true, seam: "uv");
+        source = new Mesh(source.Vertices, source.Indices) { Surface = Surface.Foliage, Material = source.Material, Uv1 = source.Uv1 };
+        var proxy = MeshReducer.ShadowProxy(source, .25f);
+        Assert.Equal(128, proxy.Indices.Length / 3);
+        Assert.Null(proxy.Material);
+        Assert.Null(proxy.Maps);
+        Assert.Null(proxy.Shading);
+        Assert.Equal(default, proxy.Surface);
+        // Every proxy vertex is a source position, and the perimeter is intact.
+        var positions = source.Vertices.Select(v => v.Position).ToHashSet();
+        Assert.All(proxy.Vertices, v => Assert.Contains(v.Position, positions));
+        Assert.Equal(4 * 16, CheckTopology(proxy, euler: 1).Count);
+        Assert.Throws<ArgumentOutOfRangeException>(() => MeshReducer.ShadowProxy(source, 0));
+        Assert.Same(proxy.GetType(), MeshReducer.ShadowProxy(source, 1).GetType());
+        Assert.Equal(Batch.AllCascades, new Batch(source, []).ShadowCascades);
+    }
+
     private static Mesh Grid(int side, bool soup = false, string? seam = null)
     {
         List<Vertex> vertices = [];

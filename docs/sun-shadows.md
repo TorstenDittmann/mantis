@@ -43,13 +43,29 @@ Each frame used to redraw every caster into every cascade. With `CacheStatic` th
 
 - A caster is static when `Batch.StaticShadow` is true (immutable instance array, vertices never marked changed, no vertex sway and no [vertex function](surface-shaders.md)) and the same vertex, index and instance arrays were also submitted in the previous frame. A pose submitted as a new array every frame therefore stays moving.
 - Static casters are drawn into a second depth atlas. A cascade redraws its tile only when its map changed. Any change to the static set, such as a culled cluster entering or leaving, redraws every tile.
-- Each frame copies that atlas into the sampled atlas and draws only the moving casters on top.
+- Frames that use the cache copy that atlas into the sampled atlas and draw the moving casters on top.
 
-Shadows read geometry, instances and cutout inputs, so changing a mesh's surface shader instance on the same arrays keeps the cache. Cached frames match uncached frames pixel for pixel. The cache pays off while the sun holds still: a turning sun refits every map each frame, and then every caster is drawn as before plus one atlas copy.
+Shadows read geometry, instances and cutout inputs, so changing a mesh's surface shader instance on the same arrays keeps the cache. Cached frames match uncached frames pixel for pixel.
+
+When all tiles change twice in a row, as with a turning sun, the renderer draws all casters directly into the sampled atlas and skips the copy. It keeps the static atlas allocated but invalid. As soon as any tile holds with the same caster set, the renderer refills the whole atlas. Subsequent frames can reuse unchanged tiles.
+
+Check `staticCascadeBypassed` and `staticCascadeCopyBytes` in the frame profile. The byte count is the size of the requested depth copy. A bypass has zero copied bytes, zero static redraw bits and zero cached triangles. The shadow draw counts still include all submitted casters.
 
 Submit static casters consistently. Culling shadow casters against the camera changes the static set as the camera moves and redraws every tile. `StaticGeometry` and `VoxelGeometry` select shadow casters with the same held maps, so their selection only changes when a map moves.
 
 Each cascade uses 12 fixed Poisson taps with the radius given by `Softness`. Because the pattern is fixed to the shadow map, it moves with the ground rather than the screen. The normal offset is 1.4 texels and the constant depth bias 0.6 texels, so thin casters still reach the depth test. A wide filter on a tilted face would otherwise compare its outer taps with the face itself. The shader derives the receiver's depth slope in the map from screen derivatives of its world position. Each tap is compared with that plane at its own offset. The correction is limited to four filter radii at grazing angles.
+
+## Cheaper casters in far cascades
+
+Far cascades spread each texel over more of the world, so detail that the near cascades need is lost there. `Batch.ShadowCascades` limits a batch to some cascades: bit i is cascade i, nearest first, and the default `Batch.AllCascades` is every cascade. Submit the detailed mesh for the near cascades and a reduced copy for the far ones:
+
+```csharp
+var proxy = MeshReducer.ShadowProxy(rock, .3f);  // once, at load
+scene.Batches.Add(new Batch(rock, placements) { ShadowCascades = 0b011 });
+scene.Batches.Add(new Batch(proxy, placements) { Passes = RenderPass.Shadow, ShadowCascades = 0b100 });
+```
+
+`MeshReducer.ShadowProxy` joins vertices at the same position, since split normals and UVs do not change depth, drops the material, maps and shading and reduces the triangles with the same quadric reducer as `mantis prepare`. Its vertices are a subset of the source positions. Use it only for meshes without alpha cutouts or vertex functions, whose shadows depend on the maps or the shader. Local light shadows ignore `ShadowCascades`. The static cache treats a batch with another cascade mask as another caster. [First Light](../samples/FirstLight/README.md#how-it-is-drawn) draws bark, stones, cliffs and conifers this way.
 
 ## Contact shadows
 

@@ -45,7 +45,10 @@
   </header>
   <main>
     <canvas tabindex="0" aria-label="Game view">A browser with WebGPU is required to play.</canvas>
-    <div class="notice" role="status" id="notice" aria-label="Loading"><span class="loader"></span></div>
+    <div class="notice" role="status" id="notice">
+      <div class="loader" role="progressbar" aria-label="Loading"><span></span></div>
+      <span id="loaded">Loading</span>
+    </div>
     <div class="camera" hidden>
       <button id="left" aria-label="Orbit left" title="Orbit left (Q)"><svg><use href="#orbit"/></svg></button>
       <button id="right" aria-label="Orbit right" title="Orbit right (E)"><svg><use href="#orbit"/></svg></button>

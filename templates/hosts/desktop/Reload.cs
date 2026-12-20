@@ -57,7 +57,11 @@ internal sealed class Reloader(string signal, string? captures, string? profiles
         try
         {
             string directory = signalData["assets"]?.GetValue<string>() ?? throw new InvalidDataException("No assets directory.");
-            Assets.Replace(assembly, Assets.LoadDirectory(directory));
+            var edited = Assets.LoadDirectory(directory);
+            // Groups the running game loaded come back from the edited files before the game is rebuilt,
+            // so its LoadGroup calls complete at once and the reload lands on the same tick.
+            edited.RestoreGroups(previous);
+            Assets.Replace(assembly, edited);
             fresh = new ProjectGame();
             if (profile != null && fresh is IProfileGame next)
             {

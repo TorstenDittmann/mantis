@@ -16,7 +16,9 @@ public static unsafe partial class Api
         var owner = Get<Device>(device);
         var descriptor = N.CommandEncoderDescriptor.Init;
         var commands = new CommandBuffer { Device = owner, Encoder = W.DeviceCreateCommandEncoder(owner.Handle, &descriptor) };
-        return commands.Encoder == 0 ? 0 : Handle(commands);
+        if (commands.Encoder == 0) return 0;
+        commands.Timing = owner.Timing?.Take();
+        return Handle(commands);
     }
 
     public static bool CancelGPUCommandBuffer(nint commandBuffer)
@@ -47,24 +49,30 @@ public static unsafe partial class Api
     private static bool Finish(CommandBuffer commands, bool submit)
     {
         var device = commands.Device;
-        foreach (var (buffer, _, _) in commands.Staging) W.BufferUnmap(buffer);
+        foreach (var chunk in commands.Staging)
+            W.UnmapUpload(chunk.Buffer, chunk.Memory, submit ? chunk.Used : 0);
         bool ok = true;
         if (submit)
         {
             if (commands.UniformBuffer != 0 && commands.UniformUsed > 0)
                 fixed (byte* data = commands.UniformData)
                     W.QueueWriteBuffer(device.Queue, commands.UniformBuffer, 0, data, (nuint)commands.UniformUsed);
+            commands.Timing?.Resolve(commands.Encoder);
             var descriptor = N.CommandBufferDescriptor.Init;
             nint finished = W.CommandEncoderFinish(commands.Encoder, &descriptor);
             if (finished != 0)
             {
                 W.QueueSubmit(device.Queue, 1, &finished);
                 W.CommandBufferRelease(finished);
+                commands.Timing?.Submitted();
+                commands.Timing = null;
             }
             else ok = Fail("wgpuCommandEncoderFinish failed.");
         }
+        commands.Timing?.Cancel();
+        commands.Timing = null;
         W.CommandEncoderRelease(commands.Encoder);
-        foreach (var (buffer, _, _) in commands.Staging) W.BufferRelease(buffer);
+        foreach (var chunk in commands.Staging) W.BufferRelease(chunk.Buffer);
         foreach (var group in commands.Groups) W.BindGroupRelease(group);
         if (commands.UniformBuffer != 0) W.BufferRelease(commands.UniformBuffer);
         foreach (var buffer in commands.Released) W.BufferRelease(buffer);
@@ -79,25 +87,25 @@ public static unsafe partial class Api
     {
         if (commands.Staging.Count > 0)
         {
-            var (buffer, memory, capacity) = commands.Staging[^1];
-            uint offset = (commands.StagingUsed + alignment - 1) / alignment * alignment;
-            if (offset + size <= capacity)
+            // Keep the end of every chunk, including row padding and gaps before aligned copies.
+            ref var last = ref CollectionsMarshal.AsSpan(commands.Staging)[^1];
+            uint offset = checked(last.Used + (alignment - 1)) / alignment * alignment;
+            if (offset <= last.Capacity && size <= last.Capacity - offset)
             {
-                commands.StagingUsed = offset + size;
-                return (buffer, memory, offset);
+                last.Used = offset + size;
+                return (last.Buffer, last.Memory, offset);
             }
         }
-        uint chunk = Math.Max(StagingChunk, (size + 255) & ~255u);
+        uint chunk = Math.Max(StagingChunk, checked(size + 255) & ~255u);
         var descriptor = N.BufferDescriptor.Init;
         descriptor.Size = chunk;
         descriptor.Usage = N.BufferUsage.CopySrc | N.BufferUsage.MapWrite;
         descriptor.MappedAtCreation = 1;
         nint created = W.DeviceCreateBuffer(commands.Device.Handle, &descriptor);
         if (created == 0) throw new InvalidOperationException("Could not allocate upload memory.");
-        var mapped = (byte*)W.BufferGetMappedRange(created, 0, chunk);
-        commands.Staging.Add((created, (nint)mapped, chunk));
-        commands.StagingUsed = size;
-        return (created, (nint)mapped, 0);
+        nint mapped = W.MapUpload(created, chunk);
+        commands.Staging.Add((created, mapped, chunk, size));
+        return (created, mapped, 0);
     }
 
     public static nint BeginGPUCopyPass(nint commandBuffer) => Handle(new CopyPass { Commands = Get<CommandBuffer>(commandBuffer) });
@@ -119,12 +127,14 @@ public static unsafe partial class Api
         var (sourceRowBytes, sourceRows) = Footprint(texture.Format,
             source.PixelsPerRow != 0 ? source.PixelsPerRow : destination.W, source.RowsPerLayer != 0 ? source.RowsPerLayer : destination.H);
         uint aligned = (rowBytes + 255) & ~255u;
-        var (buffer, staged, offset) = Stage(commands, aligned * rows, 256);
+        // A 3D texture copies D slices, each rows high in the source and in the staging copy.
+        uint slices = texture.Volume ? Math.Max(1, destination.D) : 1;
+        var (buffer, staged, offset) = Stage(commands, aligned * rows * slices, 256);
         var memory = (byte*)staged;
-        for (uint row = 0; row < rows; row++)
-            System.Buffer.MemoryCopy(transfer.Memory + source.Offset + row * sourceRowBytes, memory + offset + row * aligned,
-                rowBytes, rowBytes);
-        _ = sourceRows;
+        for (uint slice = 0; slice < slices; slice++)
+            for (uint row = 0; row < rows; row++)
+                System.Buffer.MemoryCopy(transfer.Memory + source.Offset + (slice * sourceRows + row) * sourceRowBytes,
+                    memory + offset + (slice * rows + row) * aligned, rowBytes, rowBytes);
         var from = new N.TexelCopyBufferInfo
         {
             Buffer = buffer,
@@ -134,7 +144,7 @@ public static unsafe partial class Api
         {
             Texture = texture.Handle,
             MipLevel = destination.MipLevel,
-            Origin = new N.Origin3D { X = destination.X, Y = destination.Y },
+            Origin = new N.Origin3D { X = destination.X, Y = destination.Y, Z = texture.Volume ? destination.Z : 0 },
             Aspect = N.TextureAspect.All
         };
         // A compressed copy covers whole blocks, clipped only by the level's own size.
@@ -145,7 +155,7 @@ public static unsafe partial class Api
         {
             Width = block > 1 ? Math.Min((destination.W + block - 1) / block * block, (levelWidth + block - 1) / block * block) : destination.W,
             Height = block > 1 ? Math.Min((destination.H + block - 1) / block * block, (levelHeight + block - 1) / block * block) : destination.H,
-            DepthOrArrayLayers = 1
+            DepthOrArrayLayers = slices
         };
         W.CommandEncoderCopyBufferToTexture(commands.Encoder, &from, &to, &size);
     }
@@ -294,6 +304,13 @@ public static unsafe partial class Api
         }
         var depthAttachment = N.RenderPassDepthStencilAttachment.Init;
         var descriptor = N.RenderPassDescriptor.Init;
+        var writes = N.PassTimestampWrites.Init;
+        if (commands.Timing?.Next(commands.TimingSlot) is { } query)
+        {
+            writes.QuerySet = commands.Timing.QuerySet;
+            (writes.BeginningOfPassWriteIndex, writes.EndOfPassWriteIndex) = (query, query + 1);
+            descriptor.TimestampWrites = &writes;
+        }
         descriptor.ColorAttachmentCount = (nuint)colors.Length;
         descriptor.ColorAttachments = colors.Length > 0 ? attachments : null;
         if (hasDepth && depth.Texture != 0)
