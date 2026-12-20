@@ -99,22 +99,32 @@ internal sealed partial class AssetPrep
 
     // A target-specific manifest belongs to one platform. A portable project can ship the
     // prepared pair on a machine without Art, as long as its output hashes still match.
-    internal static void CheckExport(string root, string target, CancellationToken token)
+    internal static void CheckExport(string root, string target, CancellationToken token) => CheckPrepared(root, target, token);
+
+    /// <summary>
+    /// Require current prepared assets without writing or compiling anything that is unchanged. Returns the
+    /// target they were prepared for, or null when the project has no recipe and no prepared assets. With a
+    /// target, assets prepared for another platform are refused.
+    /// </summary>
+    internal static string? CheckPrepared(string root, string? target, CancellationToken token)
     {
         var prep = new AssetPrep(root);
         prep.Recover(check: true);
         bool recipe = File.Exists(SafePath(root, RecipePath));
+        string run = target == null ? "prepare" : $"prepare --target {target}";
+        string before = target == null ? "" : " before exporting";
         if (!File.Exists(SafePath(prep._assets, Receipt)))
         {
             if (recipe || File.Exists(SafePath(prep._assets, Report)))
-                throw Error($"Missing asset preparation receipt. Run prepare --target {target} before exporting.");
-            return;
+                throw Error($"Missing asset preparation receipt. Run {run}{before}.");
+            return null;
         }
         var prior = Previous(prep._assets) ?? throw Error("Missing prepared assets. Run prepare.");
         var active = prior.Target ?? "universal";
-        if (active != "universal" && active != target)
+        if (target != null && active != "universal" && active != target)
             throw Error($"Assets were prepared for {active}. Run prepare --target {target} before exporting.");
         if (recipe && prep.Build(true, active, TextWriter.Null, token, prior) != 0)
-            throw Error($"Prepared assets are stale. Run prepare --target {active} before exporting.");
+            throw Error($"Prepared assets are stale. Run prepare --target {active}{before}.");
+        return active;
     }
 }

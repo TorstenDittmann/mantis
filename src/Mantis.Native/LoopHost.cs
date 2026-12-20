@@ -40,6 +40,11 @@ public sealed record LoopOptions
     public bool Profile { get; init; }
     /// <summary>The signal file that <c>mantis play --watch</c> writes after each asset preparation.</summary>
     public string? ReloadSignal { get; init; }
+    /// <summary>
+    /// Capture the frame presented after each reload outcome to reload-NNNNNN.png in this directory, named by the
+    /// revision, and record its path in the outcome. Needs <see cref="ReloadSignal"/> or <see cref="WatchAssets"/>.
+    /// </summary>
+    public string? ReloadCaptures { get; init; }
     /// <summary>An Assets directory with a manifest.json to reload whenever a file in it changes.</summary>
     public string? WatchAssets { get; init; }
     /// <summary>The assembly whose <see cref="Assets.Load(Assembly)"/> a reload replaces. Defaults to the entry assembly.</summary>
@@ -59,7 +64,7 @@ public sealed record LoopOptions
     /// Read the loop host's options from a command line and return the arguments it did not recognise, for the
     /// game to read. Options: <c>--width N</c>, <c>--height N</c>, <c>--quality NAME</c>, <c>--offscreen</c>,
     /// <c>--lockstep</c>, <c>--frames N</c>, <c>--capture FILE.png</c>, <c>--capture-frame N</c>,
-    /// <c>--profile</c>, <c>--reload SIGNAL</c>, <c>--watch-assets DIR</c>, <c>--mute</c>,
+    /// <c>--profile</c>, <c>--reload SIGNAL</c>, <c>--watch-assets DIR</c>, <c>--reload-captures DIR</c>, <c>--mute</c>,
     /// <c>--record-audio FILE.wav</c> and <c>--audio-trace FILE.json</c>.
     /// </summary>
     public static LoopOptions Parse(string[] args, out string[] rest, LoopOptions? defaults = null)
@@ -72,7 +77,7 @@ public sealed record LoopOptions
             string arg = args[i];
             bool flag = arg is "--offscreen" or "--lockstep" or "--profile" or "--mute";
             bool known = flag || arg is "--width" or "--height" or "--quality" or "--frames" or "--capture"
-                or "--capture-frame" or "--reload" or "--watch-assets" or "--record-audio" or "--audio-trace";
+                or "--capture-frame" or "--reload" or "--watch-assets" or "--reload-captures" or "--record-audio" or "--audio-trace";
             if (!known)
             {
                 others.Add(arg);
@@ -102,6 +107,7 @@ public sealed record LoopOptions
                 "--capture" => options with { CapturePath = Value() },
                 "--capture-frame" => options with { CaptureFrame = Number(0, 10_000_000) },
                 "--reload" => options with { ReloadSignal = Value() },
+                "--reload-captures" => options with { ReloadCaptures = Value() },
                 _ => options with { WatchAssets = Value() }
             };
         }
@@ -127,6 +133,8 @@ public sealed record LoopOptions
         if (CapturePath != null && !CapturePath.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("--capture expects a .png path.");
         if (ReloadSignal != null && WatchAssets != null) throw new ArgumentException("Use --reload or --watch-assets, not both.");
+        if (ReloadCaptures != null && ReloadSignal == null && WatchAssets == null)
+            throw new ArgumentException("--reload-captures needs --reload or --watch-assets.");
         if (RecordAudio != null && !RecordAudio.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("--record-audio expects a .wav path.");
         if (AudioTrace != null && !AudioTrace.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
@@ -151,6 +159,7 @@ public sealed class LoopHost : IDisposable
     private readonly List<double> _frameMs = [], _submitMs = [], _waitMs = [];
     private long _frameStart;
     private string? _capture;
+    private JsonObject? _reloadCapture;
     private readonly List<string> _captures = [];
     private readonly AssetReloader? _reloader;
     private readonly bool _pads;
@@ -295,7 +304,9 @@ public sealed class LoopHost : IDisposable
             _timer.Start();
             _previous = TimeSpan.Zero;
         }
+        int outcomes = Reloads.Count;
         if (_reloader?.Poll(_timer.Elapsed) is { } loaded) Apply(loaded);
+        if (Options.ReloadCaptures != null && Reloads.Count > outcomes) _reloadCapture = Reloads[^1];
 
         int steps;
         if (Options.Lockstep) steps = 1;
@@ -340,6 +351,21 @@ public sealed class LoopHost : IDisposable
         if (png == null && Options.CapturePath != null && Frame == (Options.CaptureFrame ?? Options.Frames!.Value - 1))
             png = Path.GetFullPath(Options.CapturePath);
         _capture = null;
+        // A reload capture waits for a frame without another capture.
+        if (png == null && _reloadCapture is { } outcome)
+        {
+            _reloadCapture = null;
+            string folder = Path.GetFullPath(Options.ReloadCaptures!);
+            Directory.CreateDirectory(folder);
+            png = Path.Combine(folder, $"reload-{(long)outcome["revision"]!:D6}.png");
+            if (Path.Exists(png) || Path.Exists(png + ".json")) png = null;
+            else
+            {
+                outcome["capture"] = png;
+                outcome["frame"] = Frame;
+                outcome["ticks"] = Ticks;
+            }
+        }
         Renderer.Draw(scene, png);
         if (png != null)
         {

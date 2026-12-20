@@ -72,6 +72,8 @@ mantis run --verify --expect-complete
 
 `prepare` compiles the function to SPIR-V with glslang, translates it to one WGSL module with naga and still validates a WebGL 2 form of the source. It writes `Assets/Prepared/<hash>.surface` and reports `surfacesCompiled` and `shaderTools`. The hash covers the source, parameter defaults, the asset ID and the engine template. An unchanged recipe reuses the prepared file without starting either compiler, so other machines and CI only need the committed `Assets/`. Games and exports never contain a compiler.
 
+A [game-owned host](game-loop.md#prepare-and-watch-with-the-cli) prepares its functions the same way with `mantis prepare --project DIR`, checks them with `mantis check --project DIR` and edits them live with `mantis play --watch --project DIR`. [Picket](../samples/Picket/Art/turf.glsl) draws its ground with an unlit function that reads a global.
+
 A compile error fails preparation and leaves the previous assets in place. Diagnostics name the source file and line, for example `Art/copper.glsl:7: 'noise3' : no matching overloaded function found`. Lines reported as `engine template` usually mean a parameter name or macro collides with template code.
 
 ## Create material instances

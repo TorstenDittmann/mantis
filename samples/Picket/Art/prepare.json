@@ -1,0 +1,16 @@
+{
+  "surfaces": {
+    "turf": { "source": "turf.glsl", "lighting": "unlit" }
+  },
+  "globals": {
+    "mow": [1.5, 0.18]
+  },
+  "sounds": {
+    "shot": "Sounds/shot.wav",
+    "hit": "Sounds/hit.wav",
+    "reload": "Sounds/reload.wav",
+    "steps": "Sounds/steps.wav",
+    "wind": "Sounds/wind.wav"
+  },
+  "license": "Original sounds and surface function by the Mantis authors, MIT"
+}
