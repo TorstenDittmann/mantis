@@ -106,6 +106,7 @@ public static unsafe partial class Api
             if (formats.Contains(N.TextureFormat.BGRA8Unorm)) window.Format = N.TextureFormat.BGRA8Unorm;
             else if (formats.Contains(N.TextureFormat.RGBA8Unorm)) window.Format = N.TextureFormat.RGBA8Unorm;
             else if (formats.Length > 0) window.Format = formats[0];
+            window.PresentModes = new Span<N.PresentMode>(capabilities.PresentModes, (int)capabilities.PresentModeCount).ToArray();
             W.SurfaceCapabilitiesFreeMembers(capabilities);
         }
         owner.Windows.Add(window);
@@ -128,7 +129,10 @@ public static unsafe partial class Api
         device.Windows.Remove(window);
     }
 
-    /// <summary>Wait for vertical blank before presenting. On by default.</summary>
+    /// <summary>
+    /// Wait for vertical blank before presenting. On by default. Off presents immediately where the surface allows
+    /// tearing, otherwise in mailbox mode, which replaces queued frames; surfaces with neither keep vsync.
+    /// </summary>
     public static void SetGPUSwapchainVsync(nint window, bool vsync)
     {
         var owned = Get<Window>(window);
@@ -146,9 +150,17 @@ public static unsafe partial class Api
         config.Width = width;
         config.Height = height;
         config.AlphaMode = N.CompositeAlphaMode.Auto;
-        config.PresentMode = window.Vsync ? N.PresentMode.Fifo : N.PresentMode.Immediate;
+        config.PresentMode = PresentModeFor(window);
         W.SurfaceConfigure(window.Surface, &config);
         (window.Width, window.Height) = (width, height);
+    }
+
+    private static N.PresentMode PresentModeFor(Window window)
+    {
+        if (window.Vsync) return N.PresentMode.Fifo;
+        // Wayland and Metal surfaces usually lack immediate presentation.
+        if (window.PresentModes.Length == 0 || window.PresentModes.Contains(N.PresentMode.Immediate)) return N.PresentMode.Immediate;
+        return window.PresentModes.Contains(N.PresentMode.Mailbox) ? N.PresentMode.Mailbox : N.PresentMode.Fifo;
     }
 
     /// <summary>wgpu-native's extension status for a window that is covered, minimized or not yet on screen.</summary>

@@ -138,6 +138,13 @@ public sealed partial class NativeHost
         if (resize) RefreshWindowSize();
     }
 
+    /// <summary>
+    /// Rumble the controller that player input follows: <paramref name="strong"/> drives the low-frequency motor and
+    /// <paramref name="weak"/> the high-frequency one, from 0 to 1. Returns false without a pad that can rumble.
+    /// </summary>
+    public bool Rumble(float strong, float weak, TimeSpan duration) =>
+        _padOpen && Gamepads.Rumble(_padId, strong, weak, duration);
+
     private void ConnectPad()
     {
         foreach (uint id in Gamepads.Connected())

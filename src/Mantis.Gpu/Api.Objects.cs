@@ -118,6 +118,8 @@ public static unsafe partial class Api
         public N.TextureFormat Format;
         public uint Width, Height;
         public bool Vsync = true;
+        /// <summary>The surface's present modes, or empty when unknown, as for a canvas.</summary>
+        public N.PresentMode[] PresentModes = [];
     }
 
     private sealed class CommandBuffer

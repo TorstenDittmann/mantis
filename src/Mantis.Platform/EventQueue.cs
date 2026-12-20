@@ -19,6 +19,11 @@ public enum EventKind
     KeyUp,
     /// <summary>Committed text while <see cref="Window.TextInput"/> is on.</summary>
     TextInput,
+    /// <summary>
+    /// Text an input method is composing but has not committed, in <see cref="Event.Text"/>, with the caret's
+    /// character offset in <see cref="Event.X"/>. Empty text ends the composition. Commits arrive as TextInput.
+    /// </summary>
+    TextEditing,
     /// <summary>Relative mouse movement in pixels, in <see cref="Event.X"/> and <see cref="Event.Y"/>.</summary>
     MouseMotion,
     MouseButtonDown,

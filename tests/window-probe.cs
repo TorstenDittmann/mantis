@@ -1,0 +1,181 @@
+// Exercise one desktop window's modes, monitors, icon, pointer, clipboard and rumble on the current display.
+// With MANTIS_PROBE_GPU=1 it also presents WebGPU frames windowed and fullscreen, and checks the frame-rate cap.
+// Usage: dotnet run tests/window-probe.cs. On Linux, window-smoke runs it under Xvfb and a headless Weston.
+#:project Support/Mantis.TestSupport.csproj
+#:project ../src/Mantis.Native/Mantis.Native.csproj
+#:property PublishAot=false
+using System.Diagnostics;
+using Mantis.Native;
+using Mantis.Platform;
+using Mantis.Rendering;
+using Mantis.TestSupport;
+
+return await Check.Run(() =>
+{
+    var monitors = Monitors.List();
+    Check.That(monitors.Count > 0, "no monitors");
+    Check.That(monitors[0].Primary && monitors.Count(m => m.Primary) == 1, string.Join(", ", monitors));
+    foreach (var m in monitors)
+    {
+        Check.That(m.Width > 0 && m.Height > 0 && m.Scale > 0 && m.Modes.Contains(m.Current), m);
+        Check.That(m.ClosestMode(m.Current.Width, m.Current.Height, m.Current.RefreshRate) == m.Current, m);
+        Console.WriteLine($"Monitor {m.Id} '{m.Name}' {m.Width}x{m.Height} at {m.X},{m.Y}, scale {m.Scale}, {m.Current}, {m.Modes.Count} modes");
+    }
+    var primary = monitors[0];
+
+    using var window = Window.Open("Mantis window probe", 320, 200, new WindowOptions { Monitor = primary.Id });
+    Console.WriteLine($"Driver {window.Driver}");
+    bool wayland = window.Driver == "wayland";
+    Settle(window);
+    Check.Equal((320, 200), window.PixelSize);
+    Check.That(window.Monitor is not null, "no current monitor");
+    Check.That(Monitors.List().Count == monitors.Count);
+
+    // A 32x32 icon with transparent corners.
+    var icon = new byte[32 * 32 * 4];
+    for (int i = 0; i < 32 * 32; i++)
+    {
+        int x = i % 32, y = i / 32;
+        bool inside = (x - 15.5) * (x - 15.5) + (y - 15.5) * (y - 15.5) < 256;
+        (icon[i * 4], icon[i * 4 + 1], icon[i * 4 + 2], icon[i * 4 + 3]) = ((byte)(x * 8), 160, (byte)(y * 8), (byte)(inside ? 255 : 0));
+    }
+    window.SetIcon(32, 32, icon);
+    Expect<ArgumentException>(() => window.SetIcon(32, 32, icon.AsSpan(4)));
+
+    // Pointer shapes, visibility and confinement switch without leaving a grab behind.
+    foreach (var shape in Enum.GetValues<CursorShape>()) window.Cursor = shape;
+    window.Cursor = CursorShape.Arrow;
+    window.CursorVisible = false;
+    window.CursorConfined = true;
+    Settle(window);
+    window.RelativeMouse = true;
+    Settle(window);
+    window.RelativeMouse = false;
+    window.CursorConfined = false;
+    window.CursorVisible = true;
+    Settle(window);
+    if (wayland) Check.That(!window.WarpCursor(10, 20), "Wayland clients cannot warp outside relative mode");
+    else if (Environment.GetEnvironmentVariable("MANTIS_PROBE_POINTER") != "0")
+    {
+        Check.That(window.WarpCursor(40, 30), "warp refused");
+        Settle(window);
+        var position = window.CursorPosition;
+        Check.That(position is { } p && Math.Abs(p.X - 40) <= 1 && Math.Abs(p.Y - 30) <= 1, position);
+        Console.WriteLine($"Warped the pointer to {position}");
+    }
+
+    // The clipboard holds text across scripts and the BMP, and it reads back what was written.
+    const string text = "Mantis ✓ clipboard 剪贴板 🪶";
+    // A headless Weston has no seat, and Wayland serves the clipboard through one.
+    if (wayland && Environment.GetEnvironmentVariable("MANTIS_PROBE_SEATLESS") == "1")
+        Check.That(!Clipboard.SetText(text) && Clipboard.GetText() == null, "a seatless clipboard should refuse");
+    else
+    {
+        Check.That(Clipboard.SetText(text), "clipboard refused");
+        Settle(window);
+        Check.Equal(text, Clipboard.GetText());
+        Console.WriteLine("Clipboard round trip");
+    }
+
+    // Fullscreen modes cover the monitor and return to the windowed size.
+    Expect<ArgumentException>(() => window.SetMode(WindowMode.Windowed, primary, primary.Current));
+    var target = window.Monitor!;
+    foreach (var mode in new[] { WindowMode.BorderlessFullscreen, WindowMode.ExclusiveFullscreen, WindowMode.Windowed })
+    {
+        Check.That(window.SetMode(mode, target), $"{mode} refused");
+        Settle(window);
+        Check.Equal(mode, window.Mode);
+        var expected = mode == WindowMode.Windowed ? (320, 200) : (target.Width, target.Height);
+        Wait(window, () => window.PixelSize == expected);
+        Check.Equal(expected, window.PixelSize);
+        Console.WriteLine($"{mode}: {window.PixelSize}");
+    }
+    // The desktop's own mode is always accepted. Another one only where the monitor offers it.
+    Check.That(window.SetMode(WindowMode.ExclusiveFullscreen, target, target.Current), "the current mode was refused");
+    Settle(window);
+    var other = target.Modes.FirstOrDefault(m => m.Width != target.Current.Width || m.Height != target.Current.Height);
+    if (other != default && !wayland && Environment.GetEnvironmentVariable("MANTIS_PROBE_MODES") == "1")
+    {
+        Check.That(window.SetMode(WindowMode.ExclusiveFullscreen, target, other), $"{other} refused");
+        Settle(window);
+        Check.Equal(other, Monitors.List().First(m => m.Id == target.Id).Current);
+        Console.WriteLine($"Switched to {other}");
+    }
+    Check.That(window.SetMode(WindowMode.Windowed), "windowed refused");
+    Settle(window);
+    Wait(window, () => window.PixelSize == (320, 200));
+    Check.Equal((320, 200), window.PixelSize);
+    Check.Equal(target.Current, Monitors.List().First(m => m.Id == target.Id).Current);
+
+    // Rumble reaches a pad and stops when its duration ends.
+    Gamepads.Init();
+    var pad = Gamepads.AttachVirtual("Rumble probe");
+    Settle(window);
+    Check.That(Gamepads.CanRumble(pad.Id) && Gamepads.Rumble(pad.Id, 1, .5f, TimeSpan.FromMilliseconds(60)));
+    Check.Close(1, pad.Rumble.Strong, 1e-4);
+    Check.Close(.5, pad.Rumble.Weak, 1e-4);
+    Thread.Sleep(120);
+    Settle(window);
+    Check.Equal((0f, 0f), pad.Rumble);
+    pad.Detach();
+    Gamepads.Quit();
+    window.Dispose();
+    if (Environment.GetEnvironmentVariable("MANTIS_PROBE_GPU") == "1") Present();
+    Console.WriteLine("Window probe passed");
+    return Task.CompletedTask;
+});
+
+// WebGPU presents to the window in each mode, follows its size and honors a frame-rate cap.
+static void Present()
+{
+    using var host = new NativeHost(320, 200, false, "Mantis present probe");
+    var window = host.Window!;
+    void Frames(int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            foreach (var _ in host.Poll()) { }
+            host.Draw(new Scene());
+        }
+    }
+    Frames(10);
+    Check.Equal((320, 200), (host.Width, host.Height));
+    var monitor = window.Monitor!;
+    Check.That(window.SetMode(WindowMode.BorderlessFullscreen));
+    Frames(10);
+    Check.Equal((monitor.Width, monitor.Height), (host.Width, host.Height));
+    host.MaxFrameRate = 20;
+    Frames(1);
+    var clock = Stopwatch.StartNew();
+    Frames(10);
+    Check.That(clock.Elapsed.TotalMilliseconds >= 450, clock.Elapsed);
+    host.MaxFrameRate = 0;
+    host.Vsync = false;
+    Frames(5);
+    Check.That(window.SetMode(WindowMode.Windowed));
+    Frames(10);
+    Check.Equal((320, 200), (host.Width, host.Height));
+    Console.WriteLine($"Presented with {host.Driver} windowed and fullscreen, capped at 20 fps in {clock.ElapsedMilliseconds} ms per 10 frames");
+}
+
+static void Settle(Window window)
+{
+    for (int i = 0; i < 10; i++)
+    {
+        while (EventQueue.Poll(out _)) { }
+        Thread.Sleep(10);
+    }
+}
+
+static void Wait(Window window, Func<bool> done)
+{
+    long deadline = Environment.TickCount64 + 3000;
+    while (!done() && Environment.TickCount64 < deadline) Settle(window);
+}
+
+static void Expect<T>(Action action) where T : Exception
+{
+    try { action(); }
+    catch (T) { return; }
+    throw new CheckFailed($"expected {typeof(T).Name}");
+}

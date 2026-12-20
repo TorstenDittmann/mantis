@@ -88,3 +88,21 @@ Use the same revision and seed for each pair of desktop and browser observations
 | Resize, change display scale and return from background | Canvas fills the available area, the HUD remains legible and held inputs clear. | Pending |
 
 Record an unsupported or untested configuration explicitly. An automated permission test covers fallback behavior. Only a person listening to the output and using the hardware can confirm the physical checks in [PLAY-10](roadmap/02-gameplay.md).
+
+## Check window and controller features
+
+[window-smoke](../tests/window-smoke.cs) covers windows, monitors, the pointer, the clipboard and virtual rumble under Xvfb, a headless Weston and the Windows and macOS CI desktops. It cannot see a picture on a screen, feel a motor or switch a real monitor's mode. Record these on hardware with the same columns as above, adding the monitor models, their modes and the window system.
+
+| Exercise | Expected observation | Observed result and evidence |
+| --- | --- | --- |
+| Switch windowed → borderless → exclusive → windowed at runtime, on each monitor | Each switch is immediate. Fullscreen covers the chosen monitor without a title bar, menu bar or Dock. Windowed returns to the earlier size. | Pending |
+| Exclusive fullscreen at a lower mode, then Alt-Tab or Command-Tab away and back, then quit | The monitor changes mode, returns to the desktop mode while away, switches again on return and is back at the desktop mode after quitting. | Pending |
+| Open on a secondary monitor with `WindowOptions.Monitor` | The window opens centered there, or fullscreen there. On Wayland it may open where the compositor chooses. | Pending |
+| Set a 64 × 64 icon | It shows in the title bar and taskbar on Windows, the Dock on macOS and the task switcher on X11 and KDE Wayland. | Pending |
+| Each `CursorShape`, hidden, confined and warped | The shape matches its name. A confined pointer stays in the window, a hidden one disappears only over the window, and a warp moves it there (not on Wayland). | Pending |
+| Copy text between the game and another application in both directions | Unicode text, including emoji and CJK, survives both ways. | Pending |
+| Rumble an Xbox pad, a DualShock 4, a DualSense and a Switch Pro Controller, wired and wireless | Strong and weak motors respond separately and stop after the duration. Note which connections cannot rumble. | Pending |
+| Press each button of a DualShock 4, DualSense and Switch Pro Controller on Windows without Steam | Face buttons map by position (South is Cross and B), sticks are centered and triggers read 0 at rest. | Pending |
+| Type `é`, `ñ` and a Japanese or Chinese name on macOS with an input method | Dead keys compose, and the IME's candidate window appears near the game; only committed text reaches the game. | Pending |
+| Run on GNOME, KDE and Sway with `MANTIS_VIDEO_DRIVER=wayland` | The window renders, resizes, goes fullscreen and locks the pointer in relative mode. Note title bars, which GNOME leaves out. | Pending |
+| Cap at 30 fps with vsync on and off on a 60 Hz or faster monitor | Frames arrive about every 33 ms. Without vsync and without a cap, the frame rate exceeds the refresh rate where tearing is allowed. | Pending |

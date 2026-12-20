@@ -336,6 +336,7 @@ public partial class GpuHost : IDisposable
         }
 
         Check(SubmitGPUCommandBuffer(commands));
+        PaceFrame();
         // Record pipelines this frame compiled for the next run. Writes nothing when none were new.
         FlushGPUPipelineCache(_device);
         LastPlan = plan;
