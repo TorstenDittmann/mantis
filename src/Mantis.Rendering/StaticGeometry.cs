@@ -96,8 +96,16 @@ public sealed class StaticGeometry
     }
 
     /// <summary>Append to the existing draw list. Set the scene's camera and lighting before calling.</summary>
-    public void AppendVisible(Scene scene)
+    public void AppendVisible(Scene scene) => AppendVisible(scene, default, null);
+
+    /// <summary>
+    /// Append to the existing draw list and reject camera draws of clusters that the occluders
+    /// hide. Shadow passes ignore the occluders. Returns the number of rejected camera draws.
+    /// </summary>
+    public int AppendVisible(Scene scene, Vector3 eye, IOccluder? occluders)
     {
+        ArgumentNullException.ThrowIfNull(scene);
+        int occluded = 0;
         var camera = scene.ViewProjection;
         var sky = camera;
         // The sky shader pins depth to w, even beyond the camera's far plane.
@@ -111,7 +119,11 @@ public sealed class StaticGeometry
             RenderPass passes = RenderPass.None;
             if (cameraPass != RenderPass.None &&
                 Geometry.Visible(cluster.Min, cluster.Max, surface == Surface.Sky ? sky : camera))
-                passes |= cameraPass;
+            {
+                if (surface != Surface.Sky && occluders != null && occluders.Occludes(scene, eye, cluster.Min, cluster.Max))
+                    occluded++;
+                else passes |= cameraPass;
+            }
             if ((batch.Passes & RenderPass.Shadow) != 0 &&
                 surface is not (Surface.Water or Surface.Smoke or Surface.Sky) &&
                 scene.VisibleToLight(cluster.Min, cluster.Max))
@@ -119,5 +131,6 @@ public sealed class StaticGeometry
             if (passes != RenderPass.None)
                 scene.Batches.Add(batch with { Passes = passes });
         }
+        return occluded;
     }
 }
