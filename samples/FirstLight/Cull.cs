@@ -21,8 +21,11 @@ partial class Film
     // Below this projected scale the distant index buffer replaces the full conifer.
     const float DetailPixelsPerUnit = 32;
     readonly List<Cell> cells = [];
-    /// <summary>Force the original fir and frond meshes in all passes for reference captures.</summary>
-    public bool FullDetail { get; set; }
+    /// <summary>
+    /// Force the original fir and frond meshes in all passes, and the original casters in the far shadow cascade,
+    /// for reference captures. FIRST_LIGHT_FULL_DETAIL=1 sets it for a capture or benchmark.
+    /// </summary>
+    public bool FullDetail { get; set; } = Environment.GetEnvironmentVariable("FIRST_LIGHT_FULL_DETAIL") == "1";
 
     // Grass, sorrel, flowers and litter. Their shadows are a few texels wide.
     static bool Undergrowth(int kind) => kind is 3 or 16 or 17 or 22;
@@ -102,10 +105,11 @@ partial class Film
             if (seen) scene.Batches.Add(new(mesh, cell.Rest) { Passes = RenderPass.Color });
             // Keep off-screen casters in range. The same triangles use fewer distinct vertices
             // for shadows because split normals do not affect conifer depth.
+            // The far cascade takes a proxy of the distant level, whichever level the camera sees.
             if (distance - CellSize / 2 < ShadowRange)
             {
                 if (!FullDetail && cell.Distant != null) mesh = coniferCasters[mesh];
-                scene.Batches.Add(new(mesh, cell.Rest) { Passes = RenderPass.Shadow });
+                AddCaster(new(mesh, cell.Rest) { Passes = RenderPass.Shadow }, cell.Distant ?? cell.Mesh);
             }
         }
     }

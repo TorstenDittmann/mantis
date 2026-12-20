@@ -92,12 +92,13 @@ class Checks
     static void Main(string[] args)
     {
         if (args.Contains("detail")) { new Film().CheckDetail(); return; }
+        if (args.Contains("tally")) { new Film().Tally(); return; }
         if (args.Contains("water")) { new Film().CheckWater(); return; }
         if (args.Contains("motion")) { new Film().MotionReport(); return; }
         if (args.Contains("contacts")) { Environment.ExitCode = new Film().CheckPlates(args.Contains("fast") ? 15 : 1); return; }
         if (args.Contains("verify")) { Verify(); return; }
         if (args.Contains("budget")) { Budget(); return; }
-        Console.Error.WriteLine("Usage: dotnet run --project Checks -c Release -- water|motion|contacts [fast]|verify|budget|detail");
+        Console.Error.WriteLine("Usage: dotnet run --project Checks -c Release -- water|motion|contacts [fast]|verify|budget|detail|tally");
         Environment.ExitCode = 2;
     }
 }

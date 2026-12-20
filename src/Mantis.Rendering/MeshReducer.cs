@@ -1,18 +1,57 @@
 using System.Numerics;
-using Mantis.Rendering;
 
-namespace Mantis.Cli;
+namespace Mantis.Rendering;
 
 /// <summary>
-/// Offline, endpoint-only quadric reduction for static triangles. The triangle target is
-/// best effort. Boundaries, split attributes, mirrored UVs and hard creases stay fixed.
+/// Endpoint-only quadric reduction for static triangles, used by <c>mantis prepare</c> and at load time for
+/// <see cref="ShadowProxy"/>. The triangle target is best effort. Boundaries, split attributes, mirrored UVs
+/// and hard creases stay fixed.
 /// </summary>
-internal static class MeshReducer
+public static class MeshReducer
 {
-    internal const int MaxTriangles = 250_000, MaxVertices = MaxTriangles * 3;
+    public const int MaxTriangles = 250_000, MaxVertices = MaxTriangles * 3;
     private const int MaxPasses = 24, MaxValence = 64;
 
-    internal static Mesh Simplify(Mesh source, int targetTriangles, CancellationToken token = default)
+    /// <summary>
+    /// A depth-only copy of <paramref name="source"/> for distant shadow cascades, with about
+    /// <paramref name="fraction"/> of its triangles. Vertices at the same position are joined first, since split
+    /// normals, colors and UVs do not change depth, and the copy drops the material, maps and shading. Draw it
+    /// only where the original casts no cutout and no vertex function moves it, with
+    /// <see cref="Batch.ShadowCascades"/> choosing the cascades. Takes a few milliseconds per 10,000 triangles.
+    /// </summary>
+    public static Mesh ShadowProxy(Mesh source, float fraction, float maxDeviation = float.PositiveInfinity)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (!(fraction is > 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(fraction), "Expected a fraction above 0, at most 1.");
+        if (!(maxDeviation > 0)) throw new ArgumentOutOfRangeException(nameof(maxDeviation), "Expected a positive deviation.");
+        var welded = new Dictionary<Vector3, uint>();
+        var vertices = new List<Vertex>();
+        var indices = new uint[source.Indices.Length];
+        for (int i = 0; i < indices.Length; i++)
+        {
+            var position = source.Vertices[source.Indices[i]].Position;
+            if (!welded.TryGetValue(position, out uint index))
+            {
+                welded.Add(position, index = (uint)vertices.Count);
+                vertices.Add(new(position, Vector3.UnitY, Vector4.One, default));
+            }
+            indices[i] = index;
+        }
+        var depth = new Mesh(vertices.ToArray(), indices);
+        // Depth has no shading to protect, so creases may move and faces may turn up to 60 degrees.
+        return Simplify(depth, Math.Max(1, (int)MathF.Ceiling(indices.Length / 3 * fraction)),
+            new Limits(-2, .5f, (double)maxDeviation * maxDeviation));
+    }
+
+    // Movable vertices need neighbouring faces within CreaseCosine of each other. A collapse may turn a face
+    // by at most TurnCosine and leave its vertex at most MaxCost, a mean squared distance, from the original planes.
+    private readonly record struct Limits(double CreaseCosine, float TurnCosine, double MaxCost);
+    private static readonly Limits Shaded = new(.5, .96f, double.PositiveInfinity);
+
+    public static Mesh Simplify(Mesh source, int targetTriangles, CancellationToken token = default) =>
+        Simplify(source, targetTriangles, Shaded, token);
+
+    private static Mesh Simplify(Mesh source, int targetTriangles, Limits limits, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(targetTriangles);
@@ -41,7 +80,7 @@ internal static class MeshReducer
         if (source.Indices.Length == 0)
             throw new InvalidDataException("Static mesh has no triangles with nonzero area.");
         if (source.Indices.Length / 3 <= targetTriangles) return source;
-        return new Reduction(source, token).Run(targetTriangles);
+        return new Reduction(source, limits, token).Run(targetTriangles);
     }
 
     // Sum of squared distances to the original incident planes. Each quadric is
@@ -49,9 +88,12 @@ internal static class MeshReducer
     private struct Quadric
     {
         private double _xx, _xy, _xz, _yy, _yz, _zz, _x, _y, _z, _constant;
+        /// <summary>The number of planes summed.</summary>
+        public int Planes { get; private set; }
 
         public void Add(Vector3 normal)
         {
+            Planes++;
             double x = normal.X, y = normal.Y, z = normal.Z;
             _xx += x * x; _xy += x * y; _xz += x * z;
             _yy += y * y; _yz += y * z; _zz += z * z;
@@ -70,6 +112,7 @@ internal static class MeshReducer
         public void Merge(in Quadric other, Vector3 from, Vector3 to)
         {
             double x = (double)to.X - from.X, y = (double)to.Y - from.Y, z = (double)to.Z - from.Z;
+            Planes += other.Planes;
             _constant += other.Evaluate(x, y, z);
             _x += other._x + other._xx * x + other._xy * y + other._xz * z;
             _y += other._y + other._xy * x + other._yy * y + other._yz * z;
@@ -79,7 +122,7 @@ internal static class MeshReducer
         }
     }
 
-    private sealed class Reduction(Mesh mesh, CancellationToken token)
+    private sealed class Reduction(Mesh mesh, Limits limits, CancellationToken token)
     {
         private readonly Vertex[] _vertices = mesh.Vertices;
         private readonly int[] _corners = new int[mesh.Indices.Length];
@@ -120,6 +163,8 @@ internal static class MeshReducer
                     int from = _corners[c], to = _corners[Next(c)];
                     if (_fixed[from] || _fixed[to]) continue;
                     var score = _quadrics[from].Score(_vertices[from].Position, _vertices[to].Position, _quadrics[to]);
+                    // The mean squared distance to the planes both ends carry.
+                    if (score.Cost > limits.MaxCost * Math.Max(1, _quadrics[from].Planes + _quadrics[to].Planes)) continue;
                     edges.Add((score.Cost, score.LengthSquared, from, to));
                 }
                 token.ThrowIfCancellationRequested();
@@ -217,7 +262,7 @@ internal static class MeshReducer
             {
                 int opposite = _scratch[_corners[Previous(current)]];
                 if (opposite < 0 || _corners[opposite] != vertex ||
-                    Vector3.Dot(_originalNormals[current / 3], _originalNormals[opposite / 3]) < .5f)
+                    Vector3.Dot(_originalNormals[current / 3], _originalNormals[opposite / 3]) < limits.CreaseCosine)
                     return false;
                 current = opposite;
                 if (current == start) return i == _degree[vertex] - 1;
@@ -241,7 +286,7 @@ internal static class MeshReducer
                 // Compare to the input face, so repeated collapses cannot accumulate winding drift.
                 Vector3 normal = Normal(_vertices[to].Position, _vertices[b].Position,
                     _vertices[d].Position, replacement: true);
-                if (Vector3.Dot(normal, _originalNormals[c / 3]) < .96f || !SameUvWinding(to, c, c))
+                if (Vector3.Dot(normal, _originalNormals[c / 3]) < limits.TurnCosine || !SameUvWinding(to, c, c))
                     return false;
             }
             return common == 2;
