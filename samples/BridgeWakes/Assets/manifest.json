@@ -1,0 +1,41 @@
+{
+  "meshes": {
+    "gantry": "Prepared/8f9d1bc7e70e2f878a9bc7ea9a348ded6d81559d7b17f48b7cc95b38bdf31d20.glb"
+  },
+  "scenes": {
+    "finishes": "Prepared/c55269444a4920ae6147fe3d50f3d32a5b18116a7456c0c3616109ee98582fd5.glb",
+    "helmet": "Prepared/7dcdc858a9ac0331aaab742a2392c1d1a0df1e577e0be35c3cefaec8abff18c6.glb",
+    "skyline": "Prepared/876e95e1853d88e70874cc6fb93f22a0bb00bf5e9833627bb2e3b12fcf74bb9c.glb",
+    "suit": "Prepared/830297fc821b9b89aa95029ad54716df0f85dff9c4862b47fed333d7d5e1886d.glb",
+    "superbike": "Prepared/b53e2f53137e42b12f0771b706aa1952427c216d726f2175fe70c3dae4bbb60c.glb",
+    "traffic": "Prepared/660e78e979131afd8831080a55be324ff23b6cb8d9d4dc5217f1b9d9ff4f86aa.glb"
+  },
+  "surfaces": {
+    "boulevard": "Prepared/903fe6b760d1c7acebabe298fb2c8841e8a82ab218074da4561b8120dae888f7.surface",
+    "carapace": "Prepared/918f80560d0e642b12231dec759e12aa3931a9a9810a1507bceb5aea99e92ef7.surface",
+    "combustion": "Prepared/82aa3251febb50815a949212df802fac3c47da92728dc79d92530caf9016429e.surface",
+    "contact": "Prepared/6eb82d5782296361c71a6ff9663fd80019d5aae88a6afb6a7c7bbab625913c33.surface",
+    "deck": "Prepared/6683d0800f85c28ebdbe31441a8ee154f4f7c0a07730b9fb7582b7da69ad28bd.surface",
+    "fabric": "Prepared/9c96152821cdfcfa18098d371901c7009dd13bfec0bb25ab035520a31659f7a2.surface",
+    "fireball": "Prepared/3bc994f69f2b77d236128f0831e6d41ef67152aa14cc79ab94dd4fe393405a0c.surface",
+    "grid": "Prepared/c115af9896c933f9156da916e616bb3bdfd72b20d782b6b33417a644fb0e4128.surface",
+    "ommatidia": "Prepared/cd85de3f8deb27258c45b8bae5af652dbebe3379509845f964b09ed363daab6c.surface",
+    "paint": "Prepared/4da5d64d8baefbe22d1db5585ded63f715f9101412532a610f96f347b34dd04a.surface",
+    "panels": "Prepared/86d761334ceb0c9a7c7c8bed93c1b55c46232426cb7843430d424d5ede378c8d.surface",
+    "plume": "Prepared/b24a623f168f8c6e13d623aec94330864849406d27e68fd94bf15e80b61f81a8.surface",
+    "propellant": "Prepared/439ebc4f6e472efa6911ae7b2570d8f2348207fd378024c7e303c3a10fe2bba9.surface",
+    "rainfall": "Prepared/2d99efa6b0a770c11187beb3ddc27011b19efe70f16185ae8939aaa7891185b2.surface",
+    "rooms": "Prepared/d0e53a3b316533df0878640b9e72e0580319590b9f49d4d65f9c727cf9f66845.surface",
+    "rubber": "Prepared/3d558368a8bcdb334ba44d7d1a99861d5155f665fecb82b69cab34c40810e072.surface",
+    "sign": "Prepared/d1bef7005b1a45dd0f637656fb1fd8ebd2d9d334ef025009fd807586a841f2e0.surface",
+    "soot": "Prepared/44a8e0903c2a74245d7ae66373f23985e0c93a14b9d1673962a2c9f614edd09f.surface",
+    "squall": "Prepared/4c8df7d54f6b2aed4653a6d6fcb2629624b3accdb0a19e63d0a37ce51afb10a0.surface",
+    "stone": "Prepared/8bfe21f7e39aaca73a67c616d8a7ea2c80c4e9b559a87954827a8c1104b6705c.surface",
+    "vapor": "Prepared/d51e7b280ffd732ac2d5a8bb6328a8e13430e3dff0951e0ccc0c99757d048982.surface",
+    "visor": "Prepared/da095e994bc869a6a7b2f30a57ba4f6a27138f13f1c70ee3d50c7c442d121ebd.surface",
+    "windows": "Prepared/16c2f0de9e34ec4c4aae8d7327ba11c113c82e90cb898446789105f15265c5a1.surface"
+  },
+  "screens": {
+    "negative": "Prepared/a71979bdca935297d905a24b21a45f1c6cd5b26260c70eb7c59557362690b4e3.screen"
+  }
+}

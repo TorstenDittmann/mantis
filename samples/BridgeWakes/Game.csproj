@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <MantisRoot Condition="'$(MantisRoot)' == ''">$(MSBuildThisFileDirectory)../..</MantisRoot>
+  </PropertyGroup>
+  <Import Project="Mantis.local.props" Condition="'$(MantisRoot)' == '' and Exists('Mantis.local.props')" />
+  <ItemGroup>
+    <Compile Remove="Checks/**" />
+    <Compile Remove="Art/**" />
+    <Compile Include="Art/Foundry.cs;Art/Bike.cs;Art/Racer.cs;Art/Traffic.cs;Art/Bridge.cs;Art/City.cs;Art/Interchange.cs;Art/Collapse.cs;Art/Colossus.cs" />
+    <ProjectReference Include="$(MantisRoot)/src/Mantis.Game/Mantis.Game.csproj" />
+    <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" />
+    <!-- Only the progressive site export substitutes the lower mip levels. -->
+    <EmbeddedResource Remove="Assets/Prepared/*.mtex" Condition="'$(MantisMipPreview)' != ''" />
+    <EmbeddedResource Include="$(MantisMipPreview)/*.mtex" Condition="'$(MantisMipPreview)' != ''"
+                      LogicalName="Assets/Prepared/%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
+</Project>

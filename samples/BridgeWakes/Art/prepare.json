@@ -1,0 +1,47 @@
+{
+  "scenes": {
+    "finishes": "finishes.glb",
+    "superbike": "superbike.glb",
+    "suit": "suit.glb",
+    "helmet": "helmet.glb",
+    "traffic": "traffic.glb",
+    "skyline": "skyline.glb"
+  },
+  "meshes": { "gantry": "gantry.sculta" },
+  "textures": { "anisotropy": 8 },
+  "screens": { "negative": { "source": "negative.glsl", "parameters": { "travel": [0, 1, 1, 0], "pressure": [0, 0, 0, 0], "well": [0, 0, 0, 0] } } },
+  "surfaces": {
+    "ommatidia": { "source": "ommatidia.glsl" },
+    "carapace": { "source": "carapace.glsl" },
+    "rainfall": { "source": "rainfall.glsl" },
+    "soot": { "source": "soot.glsl" },
+    "fireball": { "source": "fireball.glsl" },
+    "stone": { "source": "stone.glsl" },
+    "contact": { "source": "contact.glsl" },
+    "sign": { "source": "sign.glsl" },
+    "visor": { "source": "visor.glsl" },
+    "deck": { "source": "deck.glsl" },
+    "fabric": { "source": "fabric.glsl" },
+    "paint": { "source": "paint.glsl" },
+    "rubber": { "source": "rubber.glsl" },
+    "combustion": { "source": "combustion.glsl" },
+    "plume": { "source": "plume.glsl" },
+    "grid": { "source": "grid.glsl" },
+    "windows": { "source": "windows.glsl" },
+    "vapor": { "source": "vapor.glsl" },
+    "propellant": { "source": "propellant.glsl" },
+    "rooms": { "source": "rooms.glsl" },
+    "panels": { "source": "panels.glsl" },
+    "boulevard": { "source": "boulevard.glsl" },
+    "squall": { "source": "squall.glsl", "parameters": { "strike": 0 } }
+  },
+  "license": "Original work for Mantis, MIT",
+  "licenses": {
+    "superbike.glb": "CC0-1.0, tevy Sport Motorcycle v1 and ambientCG Metal 010. Adapted for The Bridge Wakes.",
+    "suit.glb": "CC0-1.0, Mint Motorcycle Racer Character and ambientCG Leather 001. Custom livery and material wear.",
+    "skyline.glb": "Original generated artwork for The Bridge Wakes. See CREDITS.md.",
+    "traffic.glb": "CC0-1.0, tevy City Taxi, Family Sedan, High-Roof Delivery Van, Metro Train Car and Hover Car v1. Grouped by material and converted to Mantis coordinates.",
+    "helmet.glb": "CC0-1.0, Mint Black Motorcycle Helmet. Custom livery and material wear.",
+    "finishes.glb": "CC0-1.0, Poly Haven, Metal Plate 02, Brown Leather and Cliff Side. Extracted from First Light."
+  }
+}
