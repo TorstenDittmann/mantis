@@ -10,6 +10,8 @@ public partial class GpuHost
     private readonly Dictionary<Array, (nint Handle, ulong Revision)> _buffers = [];
     private readonly HashSet<Array> _visible = [];
     private readonly List<(Array Source, int Offset, int Size, nint Existing, ulong Revision)> _pending = [];
+    // Measurement only: the mesh each index array was queued for, so MANTIS_INDEX_ORDER can rewrite its upload.
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<uint[], Mesh> _indexOwners = new();
     private readonly List<(Array Source, nint Buffer)> _retired = [];
     private nint _atlas, _staging;
     private int _capacity;
@@ -77,6 +79,7 @@ public partial class GpuHost
                 continue;
             Queue(mesh.Vertices, mesh.VertexRevision);
             Queue(mesh.Indices);
+            if (IndexOrder.On) _indexOwners.TryAdd(mesh.Indices, mesh);
             Queue(instances, batch.InstanceRevision);
             if (mesh.Skin is { } skin)
             {
@@ -259,7 +262,8 @@ public partial class GpuHost
                     System.Numerics.Vector2[] uv => MemoryMarshal.AsBytes(uv.AsSpan()),
                     Vertex[] v => MemoryMarshal.AsBytes(v.AsSpan()),
                     Instance[] i => MemoryMarshal.AsBytes(i.AsSpan()),
-                    uint[] indices => MemoryMarshal.AsBytes(indices.AsSpan()),
+                    uint[] indices => MemoryMarshal.AsBytes((IndexOrder.On && _indexOwners.TryGetValue(indices, out var owner)
+                        ? IndexOrder.For(owner) : indices).AsSpan()),
                     System.Numerics.Matrix4x4[] palette => MemoryMarshal.AsBytes(palette.AsSpan()),
                     SkinWeights[] weights => MemoryMarshal.AsBytes(weights.AsSpan()),
                     _ => throw new InvalidOperationException("Unsupported vertex data.")

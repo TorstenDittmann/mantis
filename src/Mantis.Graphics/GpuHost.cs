@@ -640,6 +640,7 @@ public partial class GpuHost : IDisposable
             {
                 var (first, count) = _runs[run];
                 DrawGPUIndexedPrimitives(pass, (uint)mesh.Indices.Length, (uint)count, 0, 0, (uint)first);
+                if (group != null) DetailOpaque(group, mesh, instances, first, count, uniforms.Camera);
                 DrawCalls++;
                 drawn += count;
             }
