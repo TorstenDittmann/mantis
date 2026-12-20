@@ -177,6 +177,8 @@ public class ActionMapTests
         Assert.Throws<ArgumentException>(() => LoopOptions.Parse(["--capture", "a.png"], out _));
         Assert.Throws<ArgumentException>(() => LoopOptions.Parse(["--frames", "3", "--frames", "4"], out _));
         Assert.Throws<ArgumentException>(() => LoopOptions.Parse(["--reload", "a", "--watch-assets", "b"], out _));
+        Assert.Throws<ArgumentException>(() => LoopOptions.Parse(["--reload-captures", "shots"], out _));
+        Assert.Equal("shots", LoopOptions.Parse(["--reload", "signal.json", "--reload-captures", "shots"], out _).ReloadCaptures);
         Assert.Throws<ArgumentException>(() => LoopOptions.Parse(["--frames", "3", "--capture", "a.png", "--capture-frame", "3"], out _));
     }
 }

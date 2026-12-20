@@ -12,4 +12,12 @@ dotnet samples/Picket/bin/Release/net11.0/Picket.dll headless --frames 120 --scr
 
 WASD moves, the mouse looks, the left button fires, R reloads, 1 to 5 choose a weapon, the wheel cycles it, Page Up and Page Down change the zeroing, Escape pauses and F9 mutes. A gamepad works too. The program prints a JSON report with the state, a hash of every command and, in `play`, the loop host's report. [picket-smoke](../../tests/picket-smoke.cs) runs the same events headless and in a window and compares them.
 
-The sounds in [Assets/Sounds](Assets/Sounds) were synthesised from filtered noise and sine tones for this sample and are covered by the repository's license.
+The ground is an unlit [surface function](Art/turf.glsl) that draws mown lanes from the project global `mow`. [Art/prepare.json](Art/prepare.json) declares it with the sounds, and `mantis prepare` compiles it into `Assets/` as for a `Game` project. Edit it live with the CLI, which runs `Picket play --reload SIGNAL` and prepares each change:
+
+```sh
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll prepare --project samples/Picket
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll check --project samples/Picket
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll play --watch --project samples/Picket
+```
+
+The sounds in [Art/Sounds](Art/Sounds) were synthesised from filtered noise and sine tones for this sample and are covered by the repository's license.
