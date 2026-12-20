@@ -155,6 +155,12 @@ public sealed class LoopHost : IDisposable
     public float Blend => Options.Lockstep ? 1 : _clock.Blend;
     /// <summary>Every platform event since the previous <see cref="BeginFrame"/>, in order, including quit and resize events.</summary>
     public IReadOnlyList<Event> Events => _events;
+    /// <summary>
+    /// The asset packs of an export (<c>mantis export desktop --project DIR</c>), mounted when the host starts from
+    /// the assets folder beside the executable or Contents/Resources/assets of a macOS app. Null when the game runs
+    /// from its embedded assets. <see cref="Assets.Load(Assembly)"/> reads from the packs either way.
+    /// </summary>
+    public string? AssetPacksFolder { get; }
     /// <summary>Outcomes of asset reloads, newest last.</summary>
     public IReadOnlyList<JsonObject> Reloads => _reloader?.Outcomes ?? [];
 
@@ -186,6 +192,7 @@ public sealed class LoopHost : IDisposable
                 _pads = true;
                 foreach (uint id in Gamepads.Connected()) Gamepads.Open(id);
             }
+            AssetPacksFolder = AssetPacks.Discover();
             var assembly = options.AssetAssembly ?? Assembly.GetEntryAssembly();
             if (options.ReloadSignal != null || options.WatchAssets != null)
                 _reloader = new AssetReloader(options, assembly ?? throw new InvalidOperationException("No assembly to reload assets for."));
@@ -311,6 +318,7 @@ public sealed class LoopHost : IDisposable
             ["ticksPerSecond"] = Options.TicksPerSecond, ["lockstep"] = Options.Lockstep,
             ["width"] = Renderer.Width, ["height"] = Renderer.Height, ["driver"] = Renderer.Driver,
             ["quality"] = Renderer.Quality, ["drawCalls"] = Renderer.DrawCalls, ["triangles"] = Renderer.Triangles,
+            ["assets"] = AssetPacksFolder == null ? "embedded" : "packs",
             ["captures"] = new JsonArray([.. _captures.Select(c => (JsonNode)c)]),
             ["reloads"] = new JsonArray([.. Reloads.Select(r => r.DeepClone())])
         };

@@ -19,4 +19,35 @@
       <ResolvedFileToPublish Include="@(_WgpuOwn)" ExcludeFromSingleFile="true" />
     </ItemGroup>
   </Target>
+  <!-- Exports. The generated desktop host and game-owned hosts such as samples/Picket share these, so
+       mantis export gives both the same layout. -->
+  <!-- Native libraries the game calls, such as a store SDK, from its Native/<rid>/ folder. They sit beside the
+       executable in builds and exports for that runtime. -->
+  <PropertyGroup>
+    <MantisNativeDir Condition="'$(MantisNativeDir)' == ''">$(MSBuildProjectDirectory)/Native</MantisNativeDir>
+    <MantisNativeRid>$(RuntimeIdentifier)</MantisNativeRid>
+    <MantisNativeRid Condition="'$(MantisNativeRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</MantisNativeRid>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Remove="$(MantisNativeDir)/**/*" />
+    <None Include="$(MantisNativeDir)/$(MantisNativeRid)/**/*" Link="%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+  <!-- A universal macOS app has one folder per architecture and a launcher for each, which mantis export
+       joins into one executable. The launcher is an apphost that runs MantisLauncher, such as arm64/Desktop.dll. -->
+  <Target Name="MantisLauncher" AfterTargets="Publish" Condition="'$(MantisLauncher)' != ''">
+    <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)"
+                   AppHostDestinationPath="$(PublishDir)$(AssemblyName).launcher"
+                   AppBinaryName="$(MantisLauncher)"
+                   IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')"
+                   EnableMacOSCodeSign="true" />
+  </Target>
+  <Target Name="PublishRuntimeNotices" AfterTargets="Publish">
+    <Copy SourceFiles="%(ResolvedRuntimePack.PackageDirectory)/LICENSE.TXT"
+          DestinationFiles="$(PublishDir)/licenses/DOTNET.txt"
+          Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'" />
+    <Copy SourceFiles="%(ResolvedRuntimePack.PackageDirectory)/THIRD-PARTY-NOTICES.TXT"
+          DestinationFiles="$(PublishDir)/licenses/THIRD-PARTY-NOTICES.txt"
+          Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'" />
+  </Target>
 </Project>

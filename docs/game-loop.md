@@ -116,8 +116,26 @@ dotnet run tests/picket-smoke.cs
 dotnet samples/Picket/bin/Release/net11.0/Picket.dll play --profile
 ```
 
+## Ship it
+
+`mantis export desktop` publishes a game-owned host the same way as a `Game` project. Point `--project` at the folder of an executable project that references `Mantis.Native` and imports `Mantis.Gpu.targets`, as [Picket.csproj](../samples/Picket/Picket.csproj) does:
+
+```sh
+mantis export desktop --project samples/Picket --out artifacts/picket --target win-x64,osx,linux-x64 --archive
+```
+
+The export builds the game's own project for each target, so the executable takes the game's own arguments, such as `Picket play --lockstep` or `Picket headless --frames 60`. It has the same layout, naming, icon, version, native libraries, universal macOS app and signing hook as any export, read from the same properties in the project file. See the [shipping guide](shipping.md#game-owned-hosts).
+
+With `Assets/packs.json`, or `--assets packs`, the export writes `core.mpak` and one pack per group into `assets/` beside the executable, or `Contents/Resources/assets` in a macOS app. `LoopHost` mounts them when it starts, so `Assets.Load(typeof(MyGame).Assembly)` and `LoadGroup` read from the packs with no path in game code. `host.AssetPacksFolder` names the folder and `Report()` says `"assets": "packs"`. Code that runs before the host is created can call `AssetPacks.Discover()` itself. Keep the packs out of the assembly by embedding `Assets/` only when `MantisAssetPacks` is not set:
+
+```xml
+<EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" Condition="'$(MantisAssetPacks)' != 'true'" />
+```
+
+The export publishes the project as it is. Set `<PublishTrimmed>true</PublishTrimmed>` in it to shrink the executable, as the generated host does, once the game is trim-safe. `mantis prepare` and `finishes` still need a `Game.csproj`, so prepare a game-owned host's assets with your own tools before exporting.
+
 ## Limits
 
-- Desktop only. The browser host still runs `Game` projects. The control names already match the browser's.
+- Desktop only, for play and for export. The browser host still runs `Game` projects. The control names already match the browser's.
 - `mantis run`, `capture`, `review` and MCP don't know a game-owned simulation. Record and replay commands in the game, as Picket's command hash does.
 - Reloads replace assets. C# changes need a restart.

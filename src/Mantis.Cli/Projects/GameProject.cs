@@ -15,11 +15,17 @@ internal sealed partial class GameProject
     private readonly string _path;
     private readonly string _root;
     private readonly bool _installed;
+    /// <summary>A game-owned host's own executable project, or null for a Game.csproj project.</summary>
+    private readonly string? _owned;
+    /// <summary>The name of the published executable: Desktop for a generated host, else the owned host's assembly.</summary>
+    private string Executable => _owned == null ? "Desktop" : OwnedHost.AssemblyName(_owned);
+    /// <summary>The project file that holds the shipping properties.</summary>
+    private string ProjectFile => _owned ?? Path.Combine(_path, "Game.csproj");
 
-
-    private GameProject(string path, string source)
+    private GameProject(string path, string source, string? owned = null)
     {
         _path = path;
+        _owned = owned;
         _installed = source == InstalledSdk.Source;
         _root = _installed ? InstalledSdk.Prepare(path) : source;
     }
@@ -119,7 +125,12 @@ internal sealed partial class GameProject
         if (path == null) return null;
         path = Path.GetFullPath(path);
         if (!File.Exists(Path.Combine(path, "Game.csproj")))
+        {
+            // A game-owned host (docs/game-loop.md) is an ordinary executable. Only export applies to it.
+            if (args[0] == "export" && OwnedHost.Find(path) is { } owned)
+                return ExportOwned(path, owned, args, output, error, token);
             throw new ArgumentException($"Expected Game.csproj in '{path}'.");
+        }
         if (args is ["bookmark", .. var bookmark])
             return CameraBookmarks.Execute(path, bookmark, output);
         if (args[0] is "pick" or "audit" or "capture")
@@ -156,10 +167,25 @@ internal sealed partial class GameProject
         };
     }
 
+    private static int ExportOwned(string path, string owned, string[] args, TextWriter output, TextWriter error, CancellationToken token)
+    {
+        bool? aot = Hosts.AotOption(ref args);
+        var export = ParseExport(args, aot);
+        if (export.Platform != "desktop")
+            throw new ArgumentException("A game-owned host exports to desktop only. Its loop runs on Mantis.Native.");
+        string source = FindEngine(path);
+        using var lease = ProjectLease.Acquire(path, token);
+        var project = new GameProject(path, source, owned);
+        AssetPrep.CheckExport(path, export.Platform, token);
+        Finishes.Ensure(path, export.Platform, token);
+        return project.Export(export, output, error, token);
+    }
+
     // A separate, disposable host directory per target keeps game projects free of
     // native and WebAssembly dependencies. Stable paths allow incremental builds.
     private string Prepare(string target)
     {
+        if (_owned != null) return _owned;
         // An installed tool must never satisfy --no-build with an older SDK's host.
         string name = _installed ? $"{target}-{Path.GetFileName(_root)}" : target;
         string folder = Path.Combine(_path, "obj", "mantis", name);

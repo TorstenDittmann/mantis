@@ -56,6 +56,18 @@ public static class AssetPacks
         return true;
     }
 
+    /// <summary>
+    /// Mount the packs of a desktop export: MANTIS_ASSETS when set, else the assets folder beside the executable or
+    /// in Contents/Resources of a macOS app. Returns the mounted folder, or null when the game uses embedded assets.
+    /// <see cref="Assets.Load(System.Reflection.Assembly)"/> then reads from the packs whenever the assembly embeds
+    /// no manifest. Game-owned hosts get this from LoopHost.
+    /// </summary>
+    public static string? Discover()
+    {
+        Find();
+        return Location;
+    }
+
     /// <summary>Forget mounted packs, for tests.</summary>
     public static void Reset()
     {

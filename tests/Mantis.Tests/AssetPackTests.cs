@@ -255,6 +255,31 @@ public sealed class AssetPackTests : IDisposable
     }
 
     [Fact]
+    public void GameOwnedHostsAreExecutablesOnMantisNative()
+    {
+        string Project(string name, string body)
+        {
+            string dir = Path.Combine(_dir.FullName, name);
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, name + ".csproj"), $"<Project Sdk=\"Microsoft.NET.Sdk\">{body}</Project>");
+            return dir;
+        }
+        string host = Project("Fort", """
+            <PropertyGroup><OutputType>Exe</OutputType><AssemblyName>FortGame</AssemblyName><Product>Fort Night</Product></PropertyGroup>
+            <ItemGroup><ProjectReference Include="../../src/Mantis.Native/Mantis.Native.csproj" /></ItemGroup>
+            """);
+        string file = OwnedHost.Find(host)!;
+        Assert.Equal(Path.Combine(host, "Fort.csproj"), file);
+        Assert.Equal("FortGame", OwnedHost.AssemblyName(file));
+        Assert.Equal("Fort Night", GameProject.ShipInfo.Read(host, file).Name);
+        Assert.Null(OwnedHost.Find(Path.Combine(_dir.FullName, "missing")));
+        Assert.Throws<ArgumentException>(() => OwnedHost.Find(Project("Library", "<ItemGroup><ProjectReference Include=\"Mantis.Native.csproj\" /></ItemGroup>")));
+        Assert.Throws<ArgumentException>(() => OwnedHost.Find(Project("Tool", "<PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>")));
+        string plain = Project("Plain", "<PropertyGroup><OutputType>Exe</OutputType></PropertyGroup><ItemGroup><PackageReference Include=\"Mantis.Native\" /></ItemGroup>");
+        Assert.Equal("Plain", OwnedHost.AssemblyName(OwnedHost.Find(plain)!));
+    }
+
+    [Fact]
     public void UniversalExecutablesHoldBothSlices()
     {
         static byte[] Thin(uint cpu, uint sub, int size)
