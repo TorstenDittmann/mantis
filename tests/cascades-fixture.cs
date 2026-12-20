@@ -1,5 +1,8 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using Mantis.Graphics;
 using Mantis.Rendering;
+using static Mantis.Gpu.Api;
 #if WEB
 using System.Runtime.InteropServices.JavaScript;
 using Mantis.Web;
@@ -17,6 +20,10 @@ namespace Mantis.Probe;
 internal static partial class Program
 {
     internal const int Yard = 0, Pan = 1, Contact = 2, Budget = 3, Cache = 4;
+
+    // Inspect the final depth texture in the fixture only. A color comparison misses hidden casters.
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_shadowMap")]
+    private static extern ref nint ShadowMap(GpuHost host);
     private static readonly Mesh Stone = new(Geometry.Cube.Vertices, Geometry.Cube.Indices)
     {
         Material = new PbrMaterial(new(.25f, .25f, .25f, 1), 0, 1)
@@ -48,22 +55,25 @@ internal static partial class Program
     }
 
     // The cache scene keeps its arrays and one Scene per cache setting across frames, as a game would.
-    private static readonly Instance[] StaticPoles = Casters.Take(4).Select(c => new Instance(
-        Matrix4x4.CreateScale(c.Size) * Matrix4x4.CreateTranslation(c.Center), Vector4.One)).ToArray();
+    // Separate blocks so the closest cascade can cull the far poles on a cache hit.
+    private static readonly Instance[][] StaticPoles = Casters.Take(4).Select(c => new Instance(
+        Matrix4x4.CreateScale(c.Size) * Matrix4x4.CreateTranslation(c.Center), Vector4.One)).Chunk(2).ToArray();
     private static readonly Instance[] LatePlate = [new(Matrix4x4.CreateScale(Casters[4].Size)
         * Matrix4x4.CreateTranslation(Casters[4].Center), Vector4.One)];
     private static readonly DynamicInstances Mover = new(1);
     private static readonly Scene[] CacheScenes = [new(), new()];
-    // Camera offsets along x per step: moves, holds, then moves far enough to refit every map.
-    private static readonly float[] CacheCamera = [0, 0, 1, 1, 1, 2, 2, 9];
-
-    internal static (Vector3 Eye, Vector3 Target) CacheView(int step) =>
-        (new(CacheCamera[step], 3, 10), new(CacheCamera[step], 0, 5));
+    // Move, hold, turn toward the yard and return before the sun starts moving.
+    internal static (Vector3 Eye, Vector3 Target) CacheView(int step)
+    {
+        float x = step switch { < 2 => 0, < 5 => 1, 7 => 9, _ => 2 };
+        return (new(x, 3, 10), new(step == 7 ? 0 : x, 0, 5));
+    }
 
     private static Scene BuildCache(int width, int height, bool cached, int step)
     {
         var (eye, target) = CacheView(step);
         var toSun = Sun(1);
+        if (step >= 10) toSun = Vector3.Normalize(toSun + new Vector3(.05f * Math.Min(step - 9, 3), 0, 0));
         var result = CacheScenes[cached ? 1 : 0];
         result.Batches.Clear();
         result.ViewProjection = Matrix4x4.CreateLookAt(eye, target, Vector3.UnitY)
@@ -76,7 +86,7 @@ internal static partial class Program
         };
         var floor = Matrix4x4.CreateScale(60, 1, 90) * Matrix4x4.CreateTranslation(0, -.5f, -20);
         result.Batches.Add(new(Stone, [new(floor, Vector4.One)]) { Passes = RenderPass.Color });
-        result.Batches.Add(new(Stone, StaticPoles) { Passes = RenderPass.Shadow });
+        foreach (var poles in StaticPoles) result.Batches.Add(new(Stone, poles) { Passes = RenderPass.Shadow });
         // A moving pole draws every frame. The plate joins the static casters on its second frame.
         Mover[0] = new(Matrix4x4.CreateScale(.06f, 3, .06f) * Matrix4x4.CreateTranslation(-2 + .4f * step, 1.5f, 4), Vector4.One);
         result.Batches.Add(Mover.Bind(Stone, RenderPass.Shadow));
@@ -147,6 +157,9 @@ internal static partial class Program
     public static void Render(int width, int height, int[] frame) => Renderer.Render(Build(width, height, frame));
 
     [JSExport]
+    public static nint ShadowTexture() => GetGPUTextureNative(ShadowMap(Renderer.Host));
+
+    [JSExport]
     public static string Describe(int width, int height, int[] frame)
     {
         // Reflection-based serialization is disabled in the trimmed browser build.
@@ -160,6 +173,35 @@ internal static partial class Program
             string.Format(culture, "{{\"far\":{0:R},\"texel\":{1:R}}}", c.Far, c.Texel))) + "]";
     }
 #else
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_device")]
+    private static extern ref nint Device(GpuHost host);
+
+    private static unsafe string DepthHash(GpuHost host)
+    {
+        var (w, h) = host.SunShadowSize;
+        int bytes = checked(w * h * sizeof(float));
+        nint device = Device(host);
+        var download = CreateGPUTransferBuffer(device, new() { Size = (uint)bytes, Usage = GPUTransferBufferUsage.Download });
+        try
+        {
+            var commands = AcquireGPUCommandBuffer(device);
+            var pass = BeginGPUCopyPass(commands);
+            DownloadFromGPUTexture(pass, new() { Texture = ShadowMap(host), W = (uint)w, H = (uint)h, D = 1 },
+                new() { TransferBuffer = download });
+            EndGPUCopyPass(pass);
+            if (!SubmitGPUCommandBuffer(commands)) throw new InvalidOperationException("Depth capture failed.");
+            nint mapped = MapGPUTransferBuffer(device, download, false);
+            if (mapped == 0) throw new InvalidOperationException("Depth readback failed.");
+            try
+            {
+                var depth = new ReadOnlySpan<byte>((void*)mapped, bytes);
+                return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(depth));
+            }
+            finally { UnmapGPUTransferBuffer(device, download); }
+        }
+        finally { ReleaseGPUTransferBuffer(device, download); }
+    }
+
     public static void Main(string[] args)
     {
         int width = int.Parse(args[0]), height = int.Parse(args[1]);
@@ -177,6 +219,8 @@ internal static partial class Program
                     redrawn = (host.StaticCascadeRedraws & (1 << c)) != 0, cachedTriangles = host.CachedCascadeStats(c).Triangles
                 }).ToArray(),
                 faces = host.LocalShadowFaces, dropped = host.LocalShadowsDropped,
+                bypassed = host.StaticCascadeBypassed, copyBytes = host.StaticCascadeCopyBytes,
+                depthHash = frame[0] == Cache ? DepthHash(host) : null,
                 targets = host.TargetCount, bytes = host.TargetBytes, releases = host.TargetReleases,
                 depth = host.LastTimings.DepthMs.HasValue, splits = Splits(scene)
             }));
