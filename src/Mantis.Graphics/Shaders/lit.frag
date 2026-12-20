@@ -10,11 +10,38 @@ precision highp sampler2D;
 #define SAMPLER(n) layout(set=2, binding=n)
 #endif
 
+#if defined(WGPU) && !defined(SHADOW)
+// The same binding as Camera in lit.vert. These values are constant across the
+// draw, so the rasterizer need not carry them through every transformed vertex.
+layout(set=1, binding=0, std140) uniform MantisDraw {
+    mat4 drawViewProjection;
+    mat4 drawLightProjection;
+    vec4 camera;
+    vec4 sun;
+    vec4 drawFlash;
+    vec4 fog;
+    vec4 drawMaterial;
+    vec4 baseFactor;
+    vec4 emissionNormal;
+    vec4 drawFactors;
+    vec4 drawRegion;
+    vec4 drawTransmission;
+    vec4 pixelToNdc;
+};
+vec4 surfaceMode;
+vec4 metalRoughOcclusion;
+#ifndef MAPPED
+vec4 mapRegion;
+#endif
+#endif
+
 #ifdef MAPPED
 SAMPLER(0) uniform sampler2D baseMap;
 VARY(0) in vec4 albedo;
 VARY(1) in vec4 coord;
+#if !defined(WGPU) || defined(SHADOW)
 VARY(11) flat in vec4 baseFactor;
+#endif
 VARY(14) flat in vec4 mapRegion;
 
 // X selects present maps. Y selects UV1 independently for each map.
@@ -122,16 +149,25 @@ VARY(1) in vec2 coord;
 #endif
 VARY(2) in vec3 world;
 VARY(3) in vec3 surfaceNormal;
+#if !defined(WGPU) || defined(MAPPED)
 VARY(4) in vec3 shadowCoord;
+#endif
+#if !defined(WGPU) || defined(CUSTOM) || defined(MAPPED)
+VARY(7) flat in vec4 pointSource;
+#else
+#define pointSource drawFlash
+#endif
+#ifdef WGPU
+vec4 screenPosition;
+#else
+// Clip x, y and w, then the soft distance of a transparent draw.
+VARY(10) in vec4 screenPosition;
 VARY(5) flat in vec4 camera;
 VARY(6) flat in vec4 sun;
-VARY(7) flat in vec4 pointSource;
 VARY(8) flat in vec4 fog;
 // Selector and linear output flag, then the index of refraction and thickness for mapped programs,
 // or the draw index and debug view of a debug capture for others.
 VARY(9) flat in vec4 surfaceMode;
-// Clip x, y and w, then the soft distance of a transparent draw.
-VARY(10) in vec4 screenPosition;
 #ifndef MAPPED
 VARY(11) flat in vec4 baseFactor;
 #endif
@@ -139,6 +175,7 @@ VARY(12) flat in vec4 emissionNormal;
 VARY(13) flat in vec4 metalRoughOcclusion;
 #ifndef MAPPED
 VARY(14) flat in vec4 mapRegion;
+#endif
 #endif
 #ifdef CUSTOM
 // The batch's second vec4 per instance, Batch.Data, or zero.
@@ -371,7 +408,15 @@ float cloudShadow(vec3 p, vec3 l, float time, vec4 layer, vec4 motion) {
 // Take the derivatives before any alpha test discards a pixel of the quad.
 float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy) {
     float clouds = cloudShadow(world, normalize(sun.xyz), camera.w, cloudLayer, cloudMotion);
-    if (NO_CASCADES || cascadeView.w < .5) return visibility(shadowCoord) * clouds;
+    if (NO_CASCADES || cascadeView.w < .5) {
+#if defined(WGPU) && !defined(MAPPED)
+        // Only a single sun map uses this projection. Mapped vertices keep their
+        // per-vertex normal flip for two-sided bias.
+        vec3 shadowCoord = (drawLightProjection * vec4(world + surfaceNormal * .022, 1.)).xyz;
+        shadowCoord.xy = shadowCoord.xy * vec2(.5, -.5) + .5;
+#endif
+        return visibility(shadowCoord) * clouds;
+    }
     vec3 l = normalize(sun.xyz);
     // Bias toward the sun on either side of a thin double-sided surface.
     vec3 b = dot(n, l) < 0. ? -n : n;
@@ -1154,6 +1199,18 @@ vec4 physicalColor() {
 #endif
 
 void main() {
+#ifdef WGPU
+    // The fragment position already identifies the pixel in this camera's target.
+    screenPosition = vec4(gl_FragCoord.xy * pixelToNdc.xy + pixelToNdc.zw, 1., drawTransmission.w);
+#ifdef MAPPED
+    surfaceMode = vec4(drawMaterial.xy, drawTransmission.yz);
+    metalRoughOcclusion = vec4(drawFactors.xyz, drawTransmission.x);
+#else
+    surfaceMode = drawMaterial;
+    metalRoughOcclusion = drawFactors;
+    mapRegion = drawRegion;
+#endif
+#endif
 #ifdef UNLIT
     pixel = unlitColor();
     if (debugView() == 0) {

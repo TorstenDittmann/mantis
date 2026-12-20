@@ -24,6 +24,8 @@ The native color pass requests 4× MSAA for lit scenes on hardware and falls bac
 
 ## Shaders
 
+For lit WebGPU draws, binding 0 in group 1 is visible to both vertex and fragment stages. Keep the layout of `Camera` in `lit.vert`, `MantisDraw` in `lit.frag` and `GpuHost.LitUniforms` in sync. The legacy vertex variants still supply the flat attributes read by older prepared fragments.
+
 The generated WGSL modules are checked in. The desktop and the browser load the same modules. Edit the GLSL sources in `Shaders/`, run these commands from the repository root and commit the regenerated files together.
 
 ```sh

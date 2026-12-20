@@ -11,6 +11,7 @@ struct Camera {
     pbrFactors: vec4<f32>,
     pbrRegion: vec4<f32>,
     pbrTransmission: vec4<f32>,
+    pixelToNdc: vec4<f32>,
 }
 
 struct gl_PerVertex {

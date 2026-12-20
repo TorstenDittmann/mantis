@@ -307,6 +307,8 @@ public sealed class SurfaceVertex
         Cutout = Check(cutout, nameof(cutout));
         Motion = Check(motion, nameof(motion));
         MappedMotion = Check(mappedMotion, nameof(mappedMotion));
+        SupportsMotionDepth = Motion.Contains("rasterProjection:", StringComparison.Ordinal)
+            && MappedMotion.Contains("rasterProjection:", StringComparison.Ordinal);
         Accumulate = Check(accumulate, nameof(accumulate));
 
         static string Check(string wgsl, string argument)
@@ -323,6 +325,9 @@ public sealed class SurfaceVertex
     public string Cutout { get; }
     public string Motion { get; }
     public string MappedMotion { get; }
+    // Older prepared vertex programs apply jitter after projection, which can round
+    // differently from opaque depth. They keep the separate motion pass.
+    internal bool SupportsMotionDepth { get; }
     public string Accumulate { get; }
 
     internal IEnumerable<(string Key, string Code)> Programs =>

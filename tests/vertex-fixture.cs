@@ -93,7 +93,7 @@ internal static partial class Program
             [new(Matrix4x4.Identity, Vector4.One)]));
         var factors = new PbrMaterial(new(1, 1, 1, 1), 0, .55f);
         var blades = Blades();
-        if (mode == "gpu")
+        if (mode is "gpu" or "shared")
         {
             var material = _moved.CreateMaterial(factors).With("wind", wind).With("lift", fixture.Lift);
             scene.Batches.Add(new(new Mesh(Blade, BladeIndices) { Shading = material }, blades));
@@ -136,7 +136,13 @@ internal static partial class Program
     public static void Main() { }
 
     [JSExport]
-    public static void Render(string json, string mode, int frame) => Renderer.Render(Build(json, mode, frame));
+    public static void Render(string json, string mode, int frame)
+    {
+        Renderer.Host.FuseMotion = mode == "shared";
+        Renderer.Render(Build(json, mode, frame));
+        if (Renderer.Host.MotionInDepthPass != Renderer.Host.FuseMotion)
+            throw new InvalidOperationException("Unexpected motion pass selection.");
+    }
 #else
     // Arguments: width, height, mode and an optional quality preset. Writes one PNG per time and, for each frame after the first,
     // the motion vectors as raw little-endian floats.
@@ -147,10 +153,13 @@ internal static partial class Program
         string input = Console.In.ReadToEnd();
         int frames = JsonSerializer.Deserialize(input, FixtureJson.Default.Fixture)!.Times.Length;
         string quality = args.Length > 3 ? args[3] : "review";
-        using var host = new NativeHost(width, height, true, "Vertex functions", quality) { CaptureMotion = true };
+        using var host = new NativeHost(width, height, true, "Vertex functions", quality)
+            { CaptureMotion = true, FuseMotion = mode == "shared" };
         for (int i = 0; i < frames; i++)
         {
             host.Draw(Build(input, mode, i), $"{mode}-{i}.png");
+            if (host.MotionInDepthPass != host.FuseMotion)
+                throw new InvalidOperationException("Unexpected motion pass selection.");
             if (host.MotionVectors is { } motion)
                 File.WriteAllBytes($"{mode}-{i}.motion", System.Runtime.InteropServices.MemoryMarshal.AsBytes(motion.AsSpan()).ToArray());
         }

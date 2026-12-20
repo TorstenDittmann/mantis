@@ -53,7 +53,7 @@ public partial class GpuHost
     private nint Transfer(int bytes, GPUTransferBufferUsage usage) =>
         Require(CreateGPUTransferBuffer(_device, new GPUTransferBufferCreateInfo { Size = (uint)bytes, Usage = usage }));
 
-    private void Upload(nint commands, Scene scene)
+    private void Upload(nint commands, Scene scene, RenderPlan plan)
     {
         var atlas = scene.Texture;
         bool changed = atlas != _texture;
@@ -84,7 +84,9 @@ public partial class GpuHost
         _uiNeeded.Clear();
         EndSkinFrame();
         BeginResidentFrame();
-        GeometryBytes = 0;
+        GeometryBytes = DepthIndexBytes = 0;
+        bool depthGeometry = ReuseDepthVertices && scene.Lighting.HasValue &&
+            (plan.Has(FrameStage.Depth) || plan.Has(FrameStage.Shadow) || _motionActive || scene.LocalLights.Length > 0);
         foreach (var batch in scene.Batches)
         {
             var (mesh, instances) = batch;
@@ -93,6 +95,15 @@ public partial class GpuHost
             Queue(mesh.Vertices, mesh.VertexRevision);
             Queue(mesh.Indices);
             NoteIndexOrder(mesh, batch.Passes, scene.Lighting.HasValue);
+            if (depthGeometry && (batch.Passes & RenderPass.Both) != 0)
+            {
+                var depthIndices = PositionIndices(mesh);
+                if (!_visible.Contains(depthIndices))
+                {
+                    Queue(depthIndices);
+                    DepthIndexBytes += depthIndices.LongLength * sizeof(uint);
+                }
+            }
             Queue(instances, batch.InstanceRevision);
             if (batch.Resident is { } page && GpuDriven && CullInstances)
             {
@@ -340,7 +351,7 @@ public partial class GpuHost
         _visible.Clear();
         _pending.Clear();
         _texture = null;
-        GeometryBytes = 0;
+        GeometryBytes = DepthIndexBytes = 0;
         ReleaseStaging();
         if (_atlas != 0) ReleaseGPUTexture(_device, _atlas);
         _atlas = 0;

@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 shaders="scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag post.vert post.frag \
-         mapped.vert mapped.frag cutout.vert cutout.frag custom.vert custommapped.vert fog.vert fog.frag \
+         mapped.vert mapped.frag cutout.vert cutout.frag custom.vert custommapped.vert legacy.vert legacymapped.vert fog.vert fog.frag \
          bloom.vert bloom.frag motion.vert motion.frag motionmapped.vert motionmapped.frag \
          taa.vert taa.frag effects.vert effects.frag ssao.vert ssao.frag accum.vert accum.frag"
 variant() { # shader: sets source and define
@@ -18,6 +18,8 @@ variant() { # shader: sets source and define
         cutout.*) source=lit.${1#*.}; define="-DMAPPED -DSHADOW" ;;
         custom.vert) source=lit.vert; define=-DCUSTOM ;;
         custommapped.vert) source=lit.vert; define="-DMAPPED -DCUSTOM" ;;
+        legacy.vert) source=lit.vert; define="-DCUSTOM -DLEGACY_DRAW" ;;
+        legacymapped.vert) source=lit.vert; define="-DMAPPED -DCUSTOM -DLEGACY_DRAW" ;;
         bloom.vert|taa.vert|effects.vert|ssao.vert) source=post.vert ;;
         motionmapped.*) source=motion.${1#*.}; define=-DMAPPED ;;
     esac
@@ -34,7 +36,9 @@ for shader in $shaders; do
     variant "$shader"
     glslangValidator -V -DWGPU $define "$work/$shader" -o "$work/$shader.spv" >/dev/null
     # SDL's and WebGPU's clip spaces already agree, so keep naga from flipping Y.
-    naga --keep-coordinate-space "$work/$shader.spv" "$shader.wgsl"
+    naga --keep-coordinate-space "$work/$shader.spv" "$work/$shader.wgsl"
+    # Naga mixes tabs and spaces in the generated matrix inverse helper.
+    expand -t 4 "$work/$shader.wgsl" > "$shader.wgsl"
 done
 # Check the templates with an empty surface or screen function.
 check=$work

@@ -6,10 +6,11 @@ struct Motion {
     pbrBase: vec4<f32>,
     pbrRegion: vec4<f32>,
     eyes: array<vec4<f32>, 2>,
+    rasterProjection: mat4x4<f32>,
 }
 
 struct gl_PerVertex {
-    @builtin(position) gl_Position: vec4<f32>,
+    @builtin(position) @invariant gl_Position: vec4<f32>,
     gl_PointSize: f32,
     gl_ClipDistance: array<f32, 1>,
     gl_CullDistance: array<f32, 1>,
@@ -18,7 +19,7 @@ struct gl_PerVertex {
 struct VertexOutput {
     @location(4) member: vec4<f32>,
     @location(5) member_1: vec4<f32>,
-    @builtin(position) gl_Position: vec4<f32>,
+    @builtin(position) @invariant gl_Position: vec4<f32>,
     @location(0) member_2: vec4<f32>,
     @location(1) member_3: vec4<f32>,
     @location(2) @interpolate(flat) member_4: vec4<f32>,
@@ -53,18 +54,18 @@ var<private> normal_1: vec3<f32>;
 fn sway_u0028_vf3_u003b_f1_u003b(p: ptr<function, vec3<f32>>, time: ptr<function, f32>) -> vec3<f32> {
     var wave: f32;
 
-    let _e51 = (*time);
-    let _e53 = (*p);
-    let _e58 = (*p)[1u];
-    wave = sin((((_e51 * 1.85f) + dot(_e53.xz, vec2<f32>(0.83f, 0.47f))) + (_e58 * 0.61f)));
-    let _e62 = wave;
-    let _e65 = (*p)[1u];
-    let _e70 = (*p);
-    let _e72 = (_e70.xz + ((vec2<f32>(0.085f, 0.046f) * _e62) * clamp(((_e65 * 0.18f) + 0.16f), 0f, 1f)));
-    (*p)[0u] = _e72.x;
-    (*p)[2u] = _e72.y;
-    let _e77 = (*p);
-    return _e77;
+    let _e52 = (*time);
+    let _e54 = (*p);
+    let _e59 = (*p)[1u];
+    wave = sin((((_e52 * 1.85f) + dot(_e54.xz, vec2<f32>(0.83f, 0.47f))) + (_e59 * 0.61f)));
+    let _e63 = wave;
+    let _e66 = (*p)[1u];
+    let _e71 = (*p);
+    let _e73 = (_e71.xz + ((vec2<f32>(0.085f, 0.046f) * _e63) * clamp(((_e66 * 0.18f) + 0.16f), 0f, 1f)));
+    (*p)[0u] = _e73.x;
+    (*p)[2u] = _e73.y;
+    let _e78 = (*p);
+    return _e78;
 }
 
 fn main_1() {
@@ -77,82 +78,88 @@ fn main_1() {
     var shaded: bool;
     var local: vec4<f32>;
 
-    let _e56 = model0_1;
-    let _e57 = model1_1;
-    let _e58 = model2_1;
-    let _e59 = model3_1;
-    let _e81 = position_1;
-    p_1 = (mat4x4<f32>(vec4<f32>(_e56.x, _e56.y, _e56.z, _e56.w), vec4<f32>(_e57.x, _e57.y, _e57.z, _e57.w), vec4<f32>(_e58.x, _e58.y, _e58.z, _e58.w), vec4<f32>(_e59.x, _e59.y, _e59.z, _e59.w)) * vec4<f32>(_e81.x, _e81.y, _e81.z, 1f)).xyz;
-    let _e88 = previousModel0_1;
-    let _e89 = previousModel1_1;
-    let _e90 = previousModel2_1;
-    let _e91 = previousModel3_1;
-    let _e113 = previousPosition_1;
-    q = (mat4x4<f32>(vec4<f32>(_e88.x, _e88.y, _e88.z, _e88.w), vec4<f32>(_e89.x, _e89.y, _e89.z, _e89.w), vec4<f32>(_e90.x, _e90.y, _e90.z, _e90.w), vec4<f32>(_e91.x, _e91.y, _e91.z, _e91.w)) * vec4<f32>(_e113.x, _e113.y, _e113.z, 1f)).xyz;
-    let _e122 = unnamed.material[0u];
-    if (_e122 == 1f) {
-        let _e124 = p_1;
-        param = _e124;
-        let _e127 = unnamed.jitterTime[2u];
-        param_1 = _e127;
-        let _e128 = sway_u0028_vf3_u003b_f1_u003b((&param), (&param_1));
-        p_1 = _e128;
-        let _e129 = q;
-        param_2 = _e129;
-        let _e132 = unnamed.jitterTime[3u];
-        param_3 = _e132;
-        let _e133 = sway_u0028_vf3_u003b_f1_u003b((&param_2), (&param_3));
-        q = _e133;
+    let _e57 = model0_1;
+    let _e58 = model1_1;
+    let _e59 = model2_1;
+    let _e60 = model3_1;
+    let _e82 = position_1;
+    p_1 = (mat4x4<f32>(vec4<f32>(_e57.x, _e57.y, _e57.z, _e57.w), vec4<f32>(_e58.x, _e58.y, _e58.z, _e58.w), vec4<f32>(_e59.x, _e59.y, _e59.z, _e59.w), vec4<f32>(_e60.x, _e60.y, _e60.z, _e60.w)) * vec4<f32>(_e82.x, _e82.y, _e82.z, 1f)).xyz;
+    let _e89 = previousModel0_1;
+    let _e90 = previousModel1_1;
+    let _e91 = previousModel2_1;
+    let _e92 = previousModel3_1;
+    let _e114 = previousPosition_1;
+    q = (mat4x4<f32>(vec4<f32>(_e89.x, _e89.y, _e89.z, _e89.w), vec4<f32>(_e90.x, _e90.y, _e90.z, _e90.w), vec4<f32>(_e91.x, _e91.y, _e91.z, _e91.w), vec4<f32>(_e92.x, _e92.y, _e92.z, _e92.w)) * vec4<f32>(_e114.x, _e114.y, _e114.z, 1f)).xyz;
+    let _e123 = unnamed.material[0u];
+    if (_e123 == 1f) {
+        let _e125 = p_1;
+        param = _e125;
+        let _e128 = unnamed.jitterTime[2u];
+        param_1 = _e128;
+        let _e129 = sway_u0028_vf3_u003b_f1_u003b((&param), (&param_1));
+        p_1 = _e129;
+        let _e130 = q;
+        param_2 = _e130;
+        let _e133 = unnamed.jitterTime[3u];
+        param_3 = _e133;
+        let _e134 = sway_u0028_vf3_u003b_f1_u003b((&param_2), (&param_3));
+        q = _e134;
     }
-    let _e135 = unnamed.viewProjection;
-    let _e136 = p_1;
-    currentClip = (_e135 * vec4<f32>(_e136.x, _e136.y, _e136.z, 1f));
-    let _e143 = unnamed.previousViewProjection;
-    let _e144 = q;
-    previousClip = (_e143 * vec4<f32>(_e144.x, _e144.y, _e144.z, 1f));
-    let _e152 = unnamed.material[0u];
-    if (_e152 == 7f) {
-        let _e155 = currentClip[3u];
-        currentClip[2u] = _e155;
-        let _e158 = previousClip[3u];
-        previousClip[2u] = _e158;
+    let _e136 = unnamed.viewProjection;
+    let _e137 = p_1;
+    currentClip = (_e136 * vec4<f32>(_e137.x, _e137.y, _e137.z, 1f));
+    let _e144 = unnamed.previousViewProjection;
+    let _e145 = q;
+    previousClip = (_e144 * vec4<f32>(_e145.x, _e145.y, _e145.z, 1f));
+    let _e153 = unnamed.material[0u];
+    if (_e153 == 7f) {
+        let _e156 = currentClip[3u];
+        currentClip[2u] = _e156;
+        let _e159 = previousClip[3u];
+        previousClip[2u] = _e159;
     }
-    let _e160 = currentClip;
-    unnamed_1.gl_Position = _e160;
-    let _e163 = unnamed.jitterTime;
-    let _e166 = currentClip[3u];
-    let _e169 = unnamed_1.gl_Position;
-    let _e171 = (_e169.xy + (_e163.xy * _e166));
-    unnamed_1.gl_Position[0u] = _e171.x;
-    unnamed_1.gl_Position[1u] = _e171.y;
-    let _e180 = unnamed.pbrRegion[3u];
-    shaded = ((i32(_e180) & 32i) != 0i);
-    let _e184 = shaded;
-    if _e184 {
-        let _e185 = color_1;
-        local = _e185;
+    let _e161 = currentClip;
+    unnamed_1.gl_Position = _e161;
+    let _e164 = unnamed.jitterTime;
+    let _e167 = currentClip[3u];
+    let _e170 = unnamed_1.gl_Position;
+    let _e172 = (_e170.xy + (_e164.xy * _e167));
+    unnamed_1.gl_Position[0u] = _e172.x;
+    unnamed_1.gl_Position[1u] = _e172.y;
+    let _e181 = unnamed.material[2u];
+    if (_e181 > 0f) {
+        let _e184 = unnamed.rasterProjection;
+        let _e185 = p_1;
+        unnamed_1.gl_Position = (_e184 * vec4<f32>(_e185.x, _e185.y, _e185.z, 1f));
+    }
+    let _e194 = unnamed.pbrRegion[3u];
+    shaded = ((i32(_e194) & 32i) != 0i);
+    let _e198 = shaded;
+    if _e198 {
+        let _e199 = color_1;
+        local = _e199;
     } else {
-        let _e186 = color_1;
-        let _e187 = tint_1;
-        local = (_e186 * _e187);
+        let _e200 = color_1;
+        let _e201 = tint_1;
+        local = (_e200 * _e201);
     }
-    let _e189 = local;
-    albedo = _e189;
-    let _e190 = uv_1;
-    let _e191 = uv1_1;
-    coord = vec4<f32>(_e190.x, _e190.y, _e191.x, _e191.y);
-    let _e198 = unnamed.pbrBase;
-    baseFactor = _e198;
-    let _e200 = unnamed.pbrRegion;
-    mapRegion = _e200;
-    let _e201 = model0_1;
-    let _e202 = model1_1;
-    let _e203 = model2_1;
-    let _e204 = model3_1;
-    let _e225 = mat4x4<f32>(vec4<f32>(_e201.x, _e201.y, _e201.z, _e201.w), vec4<f32>(_e202.x, _e202.y, _e202.z, _e202.w), vec4<f32>(_e203.x, _e203.y, _e203.z, _e203.w), vec4<f32>(_e204.x, _e204.y, _e204.z, _e204.w));
-    if (determinant(mat3x3<f32>(_e225[0].xyz, _e225[1].xyz, _e225[2].xyz)) < 0f) {
-        let _e236 = mapRegion[3u];
-        mapRegion[3u] = (_e236 + 8f);
+    let _e203 = local;
+    albedo = _e203;
+    let _e204 = uv_1;
+    let _e205 = uv1_1;
+    coord = vec4<f32>(_e204.x, _e204.y, _e205.x, _e205.y);
+    let _e212 = unnamed.pbrBase;
+    baseFactor = _e212;
+    let _e214 = unnamed.pbrRegion;
+    mapRegion = _e214;
+    let _e215 = model0_1;
+    let _e216 = model1_1;
+    let _e217 = model2_1;
+    let _e218 = model3_1;
+    let _e239 = mat4x4<f32>(vec4<f32>(_e215.x, _e215.y, _e215.z, _e215.w), vec4<f32>(_e216.x, _e216.y, _e216.z, _e216.w), vec4<f32>(_e217.x, _e217.y, _e217.z, _e217.w), vec4<f32>(_e218.x, _e218.y, _e218.z, _e218.w));
+    if (determinant(mat3x3<f32>(_e239[0].xyz, _e239[1].xyz, _e239[2].xyz)) < 0f) {
+        let _e250 = mapRegion[3u];
+        mapRegion[3u] = (_e250 + 8f);
     }
     return;
 }

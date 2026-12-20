@@ -17,6 +17,24 @@ public sealed class ShaderFeatureTests
     private static string Snake(string name) => Regex.Replace(name, "(?<!^)([A-Z])", "_$1").ToUpperInvariant();
 
     [Theory]
+    [InlineData("lit", "custom", "legacy", "motion")]
+    [InlineData("mapped", "custommapped", "legacymapped", "motionmapped")]
+    public void PerDrawConstantsUseTheSharedUniformOnlyInNewPrograms(string lit, string custom, string legacy, string motion)
+    {
+        var fragment = Embedded(lit + ".frag");
+        Assert.Contains("struct MantisDraw {", fragment);
+        Assert.Contains("@group(1) @binding(0)", fragment);
+        Assert.Contains("rasterProjection: mat4x4<f32>", Embedded(motion + ".vert"));
+        foreach (int slot in new[] { 5, 6, 8, 9, 11, 12, 13 })
+        {
+            string field = $"@location({slot}) @interpolate(flat)";
+            Assert.DoesNotContain(field, Embedded(lit + ".vert"));
+            Assert.DoesNotContain(field, Embedded(custom + ".vert"));
+            Assert.Contains(field, Embedded(legacy + ".vert"));
+        }
+    }
+
+    [Theory]
     [InlineData("lit.frag")]
     [InlineData("mapped.frag")]
     public void EveryFeatureConstantMatchesItsFlag(string shader)
