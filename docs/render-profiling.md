@@ -92,6 +92,14 @@ Each report represents one browser draw. `simulationMs` accumulates simulation a
 
 The browser runs the desktop's C# renderer, so a report has the same fields as the native `lastFrame`, without `sceneMs`. Browsers expose no GPU pass timer to it: `gpuStatus` is `unavailable` and `gpuMs` is null. Omit `profile=1` for regular play.
 
+## Vertex reuse
+
+The GPU keeps the results of recently shaded vertices and reuses them when the next triangle shares a vertex. Meshes from exporters and generators often list triangles in an order that defeats this, so the same vertex is shaded two or three times. The desktop and browser hosts therefore upload the index buffer of each lit 3D mesh with at least 64 triangles in vertex cache order. They use Tom Forsyth's linear-speed algorithm. Every triangle keeps its corners and winding, and the mesh's own `Indices` array does not change.
+
+Order still decides which of two coplanar triangles of one mesh wins a pixel. So meshes drawn in the overlay, transparent or accumulation passes, and every mesh in an unlit scene such as a 2D game, keep the game's order. Ordering costs about 0.3 ms per thousand triangles on the CPU, once for each index array, on the frame that first uploads it. The ordered copy stays cached while the array lives.
+
+On First Light's gorge shot (RTX 5050 Laptop, 1280x720, 4x MSAA), ordering cut about 0.9 ms of GPU time: 0.47 ms from the opaque pass, 0.30 ms from shadows and 0.10 ms from the depth prepass. A capture of the same tick on lavapipe changed 32 of 921,600 pixels.
+
 ## Regressions
 
 - [Five-stage fixture](../tests/framegraph-smoke.cs) checks submitted work and attachment sizes on both backends, including instanced draws, a post triangle and pass removal.
