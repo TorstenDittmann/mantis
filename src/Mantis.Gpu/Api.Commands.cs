@@ -241,11 +241,29 @@ public static unsafe partial class Api
         commands.UniformVersion++;
     }
 
-    private static uint Reserve(CommandBuffer commands, ReadOnlySpan<byte> data, int binding)
+    // The dynamic offsets in a bind group all address the same buffer. Rolling to a new chunk
+    // between two slots would read the first slot's offset from the wrong buffer.
+    internal static bool LayoutUniformGroup(int used, int capacity, uint alignment, ReadOnlySpan<int> sizes,
+        Span<uint> offsets, out int end)
     {
-        uint alignment = commands.Device.UniformAlignment;
-        int offset = (int)((commands.UniformUsed + alignment - 1) / alignment * alignment);
-        if (commands.UniformBuffer == 0 || offset + binding > commands.UniformData.Length)
+        end = used;
+        for (int i = 0; i < sizes.Length; i++)
+        {
+            uint offset = ((uint)end + alignment - 1) / alignment * alignment;
+            offsets[i] = offset;
+            end = checked((int)offset + sizes[i]);
+        }
+        if (end <= capacity) return false;
+        uint start = offsets[0];
+        for (int i = 0; i < sizes.Length; i++) offsets[i] -= start;
+        end -= (int)start;
+        return true;
+    }
+
+    private static void ReserveUniformGroup(CommandBuffer commands, byte[][] slots, ReadOnlySpan<int> sizes, Span<uint> offsets)
+    {
+        if (LayoutUniformGroup(commands.UniformUsed, commands.UniformData.Length, commands.Device.UniformAlignment,
+            sizes, offsets, out int end))
         {
             // Start a fresh buffer. Earlier draws keep the groups that reference the previous one.
             if (commands.UniformBuffer != 0)
@@ -254,19 +272,22 @@ public static unsafe partial class Api
                     W.QueueWriteBuffer(commands.Device.Queue, commands.UniformBuffer, 0, bytes, (nuint)commands.UniformUsed);
                 commands.Released.Add(commands.UniformBuffer);
             }
-            int size = Math.Max(UniformChunk, binding);
+            int size = Math.Max(UniformChunk, end);
             var descriptor = N.BufferDescriptor.Init;
             descriptor.Size = (ulong)size;
             descriptor.Usage = N.BufferUsage.Uniform | N.BufferUsage.CopyDst;
             commands.UniformBuffer = W.DeviceCreateBuffer(commands.Device.Handle, &descriptor);
             commands.UniformData = new byte[size];
             commands.GroupCache.Clear();
-            offset = 0;
         }
-        data.CopyTo(commands.UniformData.AsSpan(offset));
-        commands.UniformData.AsSpan(offset + data.Length, binding - data.Length).Clear();
-        commands.UniformUsed = offset + binding;
-        return (uint)offset;
+        for (int i = 0; i < sizes.Length; i++)
+        {
+            var destination = commands.UniformData.AsSpan((int)offsets[i], sizes[i]);
+            var source = slots[i].AsSpan(0, Math.Min(slots[i].Length, sizes[i]));
+            source.CopyTo(destination);
+            destination[source.Length..].Clear();
+        }
+        commands.UniformUsed = end;
     }
 
     private static N.LoadOp Load(GPULoadOp op) => op == GPULoadOp.Load ? N.LoadOp.Load : N.LoadOp.Clear;
@@ -451,9 +472,9 @@ public static unsafe partial class Api
             int length = Math.Max(lengths[i], UniformFloor);
             sizes[i] = (length + 15) & ~15;
             slots[i] ??= new byte[UniformFloor];
-            offsets[i] = Reserve(commands, slots[i].AsSpan(0, Math.Min(slots[i].Length, sizes[i])), sizes[i]);
             key[i] = sizes[i];
         }
+        ReserveUniformGroup(commands, slots, sizes, new Span<uint>(offsets, (int)count));
         key[(int)count] = commands.UniformBuffer;
         var cacheKey = new GroupKey(layout, key);
         if (!commands.GroupCache.TryGetValue(cacheKey, out var bindGroup))
