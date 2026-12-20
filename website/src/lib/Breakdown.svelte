@@ -57,25 +57,25 @@
     },
     {
       topic: "Time & distortion",
-      title: "Bait the claws.",
-      tick: 3726,
+      title: "Dig in.",
+      tick: 3732,
       shot: "jump",
       pass: "normals",
       label: "Surface normals",
       doc: "screen-shaders",
-      alt: "The mantis bends towards a blue ring as sparks fly from both edges of the road.",
-      copy: "The claws close on the charge. We hold for 0.8 seconds, then give the pull 2.1 seconds to travel from the blades to the tail. Each point on the metal turns faster as it draws closer to the ring. The colours on the left show the shifting angles of the armour.",
+      alt: "The mantis braces against the girders, blades trapped in a blue ring.",
+      copy: "Watch the back foot on the right. A hook swings under the track as the mantis tries to haul itself free. The knees fold, the body heaves back and the foot stays put. On the left, the colours show which way each armour plate faces.",
     },
     {
       topic: "Singularity",
-      title: "Leave an empty span.",
+      title: "Take the bridge with it.",
       tick: 3896,
       shot: "empty",
       pass: "grip",
       label: "Before the pull",
       doc: "replay",
-      alt: "The rider clears the gap and the four piers stand bare.",
-      copy: "Watch the orange lights below the mantis. Five slabs of concrete swing up on their last pins. The pins shear, two bearings break free and the cables whip back. Drag across the frame to see which parts of the bridge survived.",
+      alt: "The rider clears the gap above four broken piers.",
+      copy: "We pinned each foot to its own section of bridge. The two front supports give way first. The last foot hangs on for another half second, then takes 24 metres of steel and a strip of road with it. Drag across the frame and follow the orange lights on the piers.",
     },
   ];
   let splits = $state([33, 35, 32, 19, 18, 47]);
@@ -285,7 +285,7 @@
             3606,
             "The claws meet behind the rear wheel.",
           )}
-          {@render still("infall", 3768, "The wings wind around the charge.")}
+          {@render still("infall", 3798, "The last foot tears out a 24-metre truss.")}
           {@render still(
             "eclipse",
             3834,

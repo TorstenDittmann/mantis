@@ -56,19 +56,23 @@ internal static partial class Stunt
 internal sealed partial class Stage
 {
     private readonly Rig fascia, teeth, flinders, torn, carriage, bracing;
-    // Tear the near catwalk away in pairs so the diagonal braces travel
-    // with their panels. Previously broken caps stay where they fell.
+    // Split at the joints between four-metre braces. The treads at each
+    // seat leave as a unit. Only the two unsupported bays tumble freely.
     private static Matrix4x4 PeelWalkway(int index,float t)
     {
-        if(t<Engulf || index<Bays+4 || index>=Bays+10)return Identity;
-        int pair=(index-Bays)/2-2;
+        int slot=index%Bays;
+        if(t<Engulf || slot>=22)return Identity;
+        if(t>=Consumed)return CreateScale(.0001f)*CreateTranslation(Sink);
+        if(slot<6 || slot>=10)
+            return GripMotion(t,2*(index/Bays)+(slot<6?0:1));
+        int pair=slot/2-3, side=index<Bays?-1:1;
         float start=Engulf+.32f+.19f*pair;
         float u=S(start,start+.99f+.064f*pair,t);
         if(u<=0)return Identity;
         if(u>=1)return CreateScale(.0001f)*CreateTranslation(Centre(t));
-        var root=V(16+4*pair,2.32f,8.3f);
+        var root=V(20+4*pair,2.32f,8.3f*side);
         var target=Vector3.Lerp(root,Centre(t),u);
-        target+=V(2.1f+pair,6.67f+pair*1.76f,4.35f)*Sin(PI*u);
+        target+=V(2.1f+pair,6.67f+pair*1.76f,4.35f*side)*Sin(PI*u);
         return CreateTranslation(-root)*CreateRotationX(-u*(1.71f+1.13f*pair))*CreateRotationZ(u*(4.24f-.68f*pair))
             *CreateScale(1-.9f*S(.83f,1,u))*CreateTranslation(target);
     }

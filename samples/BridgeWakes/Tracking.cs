@@ -44,6 +44,12 @@ internal sealed partial class Stage
         float resist=Pulse(60.44f,61.29f,61.62f,62.51f,t);
         yaw=float.Lerp(yaw,.96f,resist);
         pitch=float.Lerp(pitch,.17f+.38f*S(61.54f,62.03f,t),resist);
+        // Keep the eyes on the trapped blades during the heave. As the
+        // neck folds through the ring, follow the torso through the turn.
+        float lockOn=S(61.62f,61.98f,t);
+        float turn=S(62.96f,Consumed,t);
+        yaw=float.Lerp(yaw,.95f+.38f*S(62.31f,62.76f,t)+.74f*turn,lockOn);
+        pitch=float.Lerp(pitch,.69f-.36f*Pulse(61.92f,62.21f,62.26f,62.77f,t)-.74f*turn,lockOn);
         // Steering stops before the head would swivel through the collar.
         return (Min(1.41f,pitch)-.139f*Bellow(t)-.092f*recoil,
             Math.Clamp(yaw,-2.17f,2.17f));

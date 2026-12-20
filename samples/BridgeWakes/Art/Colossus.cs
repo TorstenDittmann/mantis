@@ -4,7 +4,7 @@ namespace MantisProject;
 internal sealed partial class Stage
 {
     private readonly Rig core, haunch, shins, talons, feet, spineRings, wings, exhaustFlaps;
-    private readonly Rig rods, whiskers, fan, tongue, throatLight, shockSpray, feelers;
+    private readonly Rig heelLocks, rods, whiskers, fan, tongue, throatLight, shockSpray, feelers;
     private readonly ParticleEmitter concussion, hiss, hammer, shockDust;
 
     private readonly Rig guards, pronotum, comb, tarsi;
@@ -144,6 +144,26 @@ internal sealed partial class Stage
         return m;
     }
 
+    // Opposed hooks rotate about the ankle pin and catch the underside
+    // of the track. The outside toes already bear on its top surface.
+    private static Model HeelLock()
+    {
+        var m=new Model();
+        m.Tube(Steel,Iron,-1.22f*Z,1.22f*Z,.36f,14);
+        foreach(int k in Sides)
+        {
+            var a=1.04f*k*Z;
+            var b=V(1.86f,-.64f,1.31f*k);
+            var c=V(2.48f,-2.18f,1.34f*k);
+            var d=V(1.7f,-2.57f,1.06f*k);
+            m.Loft(Chitin,Iron,Y,8,(a,.44f,.29f),(b,.41f,.26f),(c,.26f,.23f),(d,.05f,.14f));
+            m.Tube(Steel,Edge,a+.33f*Y,b+.34f*Y,.112f,9);
+            m.Tube(Alloy,Copper,b-.36f*Z,b+.36f*Z,.29f,10);
+            m.Beam(Amber,Brass,b+.27f*k*Z,c+.23f*k*Z,.062f,.07f);
+        }
+        return m;
+    }
+
     private static Model Vent()
     {
         var m=new Model();
@@ -236,9 +256,15 @@ internal sealed partial class Stage
             +V(20-origin+.8f*draw-4.23f*lunge-2.65f*panic-3.81f*launch,
             21.39f-3.43f*climb+.69f*Sin(time*1.89f)-2.96f*lunge-2*crouch-2.3f*launch+1.21f*Recoil(t,Punch),
             .66f*Sin(time*1.26f)-2.91f*crouch+3.44f*lunge-1.65f*draw);
-        return CreateRotationX(HoistRoll(t)+.144f*lean+.049f*Sin(time*2.17f)-.29f*lunge+.22f*crouch+.149f*running*weight+.31f*roll-.063f*shock.Z-.27f*(1-climb))
+        var pose=CreateRotationX(HoistRoll(t)+.144f*lean+.049f*Sin(time*2.17f)-.29f*lunge+.22f*crouch+.149f*running*weight+.31f*roll-.063f*shock.Z-.27f*(1-climb))
             *CreateRotationY(Trail(t)+.121f*Peer(t-.07f)+.081f*Sin(time*1.64f)+.15f*draw-.31f*lunge-.17f*roll+.131f*running*Cos(stride))
             *CreateRotationZ(HaunchPitch(t)-.081f-.11f*(1-climb)+.093f*panic-.06f*draw+.113f*lunge+.038f*running*Cos(2*stride)+.157f*stagger+.074f*drive+.029f*load)*CreateTranslation(centre);
+        if(t<=Engulf)return pose;
+        var braced=Resistance(t);
+        float force=S(Engulf,61.96f,t);
+        return CreateFromQuaternion(Quaternion.Slerp(Quaternion.CreateFromRotationMatrix(pose),
+            Quaternion.CreateFromRotationMatrix(braced),force))
+            *CreateTranslation(Vector3.Lerp(centre,braced.Translation,force));
     }
 
     private static Vector3 Saddle(Vector3 socketBase,Vector3 head) =>
@@ -258,6 +284,7 @@ internal sealed partial class Stage
         spread+=.14f*Pulse(25.53f+.18f*i,26.39f+.26f*i,26.47f+.23f*i,27.41f+.17f*i,t)+.068f*k*HoistRoll(t-.18f);
         spread+=.39f*hit+.11f*k*BraceRoll(t-.15f)+.039f*running*Sin(2*Stride(t)-.7f*i);
         spread+=.43f*Pulse(60.72f+.13f*i,61.46f+.14f*i,61.78f,63.17f,t);
+        spread*=1-.79f*S(Engulf,62.19f,t);
         float yaw=-.04f+.59f*spread+.046f*k*(Peer(t-.38f)-Peer(t))+.012f*Sin(time*3.54f+i);
         var socket=Vector3.Transform(V(.28f,2.98f,2.42f*k),body);
         return CreateScale(1.17f,.73f,.52f*k)*CreateRotationX(-.27f*k+.31f*k*spread)
@@ -303,7 +330,7 @@ internal sealed partial class Stage
                 -.157f*Pulse(24.3f,25,25.37f,27.34f,t-lag)
                 -.096f*Pulse(26.9f,27.65f,27.84f,28.59f,t-lag)
                 +.058f*Pulse(28.18f,28.6f,28.83f,29.67f,t-lag);
-            curl+=.48f*Pulse(60.98f+.32f*u,61.76f+.29f*u,62.09f+.36f*u,63.12f+.22f*u,t);
+            curl+=.21f*Pulse(60.98f+.32f*u,61.76f+.29f*u,62.09f+.36f*u,63.12f+.22f*u,t);
             float sweep=Trail(t)-Trail(t-lag)-.15f*Pulse(26.6f,27.6f,28.18f,29.28f,t-lag);
             var v=Unit(Vector3.TransformNormal(V(1, curl+climb*(.049f-.126f*u+.067f*Sin(flex))+.068f*panic,
                 sweep+climb*.081f*Cos(.81f*flex)-.08f*lunge+.083f*(Peer(t-.18f-.39f*u)-Peer(t))),body));
@@ -326,24 +353,28 @@ internal sealed partial class Stage
             {
                 int z=2*i+j;
                 var hip=On(j==0?-3:5,-.94f,2.78f*k);
-                var foot=Paw(t,z)-X*origin;
-                float snatch=S(Engulf+.108f*z,62.69f+.102f*z,t);
-                foot+=V(-3.1f-2.9f*j,4.21f+4.26f*j,k*3.71f)*snatch;
+                var grip=GripMotion(t,z);
+                var foot=Vector3.Transform(Paw(t,z)-X*origin,grip);
                 float rock=running*.48f*(foot.Y-6)/6.4f*Sin(stride+(k<0?0:PI));
                 float peel=Pulse(0,.14f,.21f,.57f,t-PushOff(z));
-                rock+=(j==0?1:-1)*(.39f*peel+.83f*snatch);
+                rock+=(j==0?1:-1)*.39f*peel;
                 var bend=V(j==0 ? -.21f : 1.84f,.77f,k*(j==0?1.74f:1.29f));
+                float resist=Pulse(61.34f,61.93f,ShearTick(z)/60f,ShearTick(z)/60f+.45f,t);
+                bend+=V(j==0?-.71f:1.13f,-.39f,.46f*k)*resist;
                 var fold=V(j==0?-1.1f:1.32f,.74f,k<0?-1:.17f);
                 var knee=HingeAt(hip,foot,16,22,Vector3.Lerp(fold,bend,climb));
                 haunch.Put(LegBasis(hip,knee,foot,16,.81f,.78f),z);
                 shins.Put(LegBasis(knee,foot,hip,22,.54f,.61f),z);
-                talons.Put(CreateScale(1.39f)*CreateRotationZ(rock)*CreateRotationY(j==0?.15f*k:PI-.15f*k)*CreateTranslation(foot),z);
+                var ankle=CreateScale(1.39f)*CreateRotationZ(rock)*CreateRotationY(j==0?.15f*k:PI-.15f*k)*(grip with { Translation=foot });
+                talons.Put(ankle,z);
+                float bite=S(60.98f+.069f*z,61.49f+.07f*z,t);
+                heelLocks.Put(CreateRotationZ(.97f*(1-bite))*ankle,z);
                 feet.Put(CreateScale(.88f)*CreateRotationY(-.74f*k)*CreateTranslation(knee),z);
                 feet.Put(CreateScale(.94f)*CreateTranslation(hip),z+4);
             }
         }
         exhaustFlaps.Draw(scene);
-        haunch.Draw(scene); shins.Draw(scene); talons.Draw(scene); feet.Draw(scene);
+        haunch.Draw(scene); shins.Draw(scene); talons.Draw(scene); heelLocks.Draw(scene); feet.Draw(scene);
         return shoulder;
     }
 

@@ -5,19 +5,25 @@ internal sealed partial class Stage
 {
     // A repeatable twenty metre deck section. Real geometry gives the gantry lights a catch
     // on the wet side rails, expansion strips and retroreflectors.
-    private static Model Deck(bool approach = false)
+    private static Model Deck(bool approach = false,int? strip = null)
     {
         var m = new Model();
-        m.Box(Road, V(.49f, .56f, .63f), V(10, -.381f, 0), V(20, .762f, 12));
-        m.Box(Alloy, Gun, V(.03f, .002f, 0), V(.06f, .005f, 11.95f));
+        if(strip is int index)LandingStrip(m,index);
+        else m.Box(Road, V(.49f, .56f, .63f), V(10, -.381f, 0), V(20, .762f, 12));
+        if(strip is null or 0)m.Box(Alloy, Gun, V(.03f, .002f, 0), V(.06f, .005f, strip==null?11.95f:6.57f));
         foreach (int s in Sides)
         {
             Vector3 A(float x, float y, float z) => new(x, y, z * s);
+            if(strip is null or 0)
+            {
+                m.Box(Enamel, Brass, A(10, .005f, .092f), V(20, .01f, .08f));
+                for(int j=0;j<4;j++)
+                    m.Box(Enamel, Ivory, A(5 * j + 2, .006f, 2.43f), V(2.3f, .012f, .12f));
+            }
+            if(strip!=null && strip!=s)continue;
             m.Box(Enamel, Ivory, A(10, .005f, 4.83f), V(20, .01f, .125f));
-            m.Box(Enamel, Brass, A(10, .005f, .092f), V(20, .01f, .08f));
             for (int j = 0; j < 4; j++)
             {
-                m.Box(Enamel, Ivory, A(5 * j + 2, .006f, 2.43f), V(2.3f, .012f, .12f));
                 m.Box(Plate, Edge, A(5 * j + .22f, .42f, 5.71f), V(.145f, .91f, .15f));
                 m.Box(Amber, Brass, A(5 * j + .22f, .61f, 5.562f), V(.18f, .083f, .07f));
                 m.Beam(Alloy, Gun, A(5 * j, -.66f, 5.84f), A(5 * j + 2.5f, -2.6f, 5.84f), .25f, .36f);
@@ -27,12 +33,67 @@ internal sealed partial class Stage
             m.Box(Plate, Edge, A(10, .29f, 5.65f), V(20, .32f, .13f));
             m.Box(Steel, Edge, A(10, .88f, 5.69f), V(20, .085f, .16f));
             m.Box(s>0 ? Pink : Plasma, Blue, A(10, .157f, 5.56f), V(19.9f, .029f, .024f));
+            if(strip!=null)
+            {
+                for(int j=0;j<5;j++)
+                {
+                    float x=4*j+1.46f;
+                    m.Beam(Plate,Iron,A(x,-1.16f,4.98f),A(x,-1.16f,8.3f),.58f,.46f);
+                    m.Beam(Chitin,Edge,A(x,-2.6f,5.84f),A(x,1.79f,8.08f),.36f,.41f);
+                }
+            }
             if (approach) continue;
             m.Tube(Alloy, Gun, A(3, 0, 5.93f), A(3, 7.42f, 5.93f), .099f);
             m.Beam(Alloy, Gun, A(3, 7.42f, 5.93f), A(3, 8.06f, 3.88f), .134f, .15f);
             m.Box(Ice, Ivory, A(3, 7.948f, 3.91f), V(.765f, .089f, .38f));
         }
         return m;
+    }
+
+    // Cut the first twenty metres of the landing into three matching
+    // strips. Both sides of a crack use the same jagged polyline, so the
+    // rider still has a continuous running surface after the shoulders go.
+    private static void LandingStrip(Model m,int strip)
+    {
+        const int steps=22;
+        var down=.762f*Y;
+        Vector3 EdgeAt(int i,int side)
+        {
+            float z=side==0?6:3.31f+1.32f*Grain(87*i*i+351+side*149);
+            return V(20f*i/steps,0,z);
+        }
+        (Vector3 left,Vector3 right) Cut(int i)
+        {
+            var left=Mirror(EdgeAt(i,-1),-1);
+            var right=EdgeAt(i,1);
+            return strip switch
+            {
+                -1=>(Mirror(EdgeAt(i,0),-1),left),
+                1=>(right,EdgeAt(i,0)),
+                _=>(left,right)
+            };
+        }
+        for(int i=0;i<steps;i++)
+        {
+            var (a,b)=Cut(i);
+            var (d,c)=Cut(i+1);
+            var paint=V(.49f,.56f,.63f);
+            m.Triangle(Road,paint,a,b,c);
+            m.Triangle(Road,paint,c,d,a);
+            m.Quad(Stone,Slate,a-down,d-down,c-down,b-down);
+            m.Quad(Stone,Iron,a,d,d-down,a-down);
+            m.Quad(Stone,Iron,c,b,b-down,c-down);
+            if(i==0)m.Quad(Stone,Iron,b,a,a-down,b-down);
+            if(i==steps-1)m.Quad(Stone,Iron,d,c,c-down,d-down);
+            foreach(int side in Sides)
+            {
+                if(strip==side)continue;
+                var bar=(side<0?a:b)-Y*(.24f+.31f*Grain(i*791+141));
+                var tip=bar+side*Z*(.21f+.66f*Grain(728*i+69));
+                m.Tube(Steel,Iron,bar,tip,.046f,6);
+                m.Tube(Steel,Gun,tip,tip+V(.11f,.27f*Sin(i*7),side*.18f),.043f,6);
+            }
+        }
     }
 
     private static Model Truss()

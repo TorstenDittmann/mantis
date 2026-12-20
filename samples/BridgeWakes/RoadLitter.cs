@@ -101,6 +101,8 @@ internal sealed partial class Stage
                     if(mobility>.9f && n==1)size*=1.32f;
                     // Do not leave floating rubbish over the moving ramp or gap.
                     if(x is >-22 and <31 || mobility==0 && rng.Next(3)!=0)size=0;
+                    // The outer strips of the first landing bay tear off.
+                    if(x is >=31 and <47 && Abs(z)>3)size=0;
                     float start=0,end=75;
                     for(int j=0;j<17;j++){
                         float t=(start+end)*.5f;

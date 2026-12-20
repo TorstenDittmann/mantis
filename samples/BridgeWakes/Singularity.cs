@@ -6,144 +6,90 @@ internal static partial class Stunt
     public const float Engulf=EngulfTick/60f, Consumed=GoneTick/60f;
     public static readonly Vector3 Sink=V(5.8f,8.95f,-.23f);
     public static Vector3 Centre(float t)=>Vector3.Lerp(Trap,Sink,S(Engulf,Consumed,t));
-}
 
-// CPU counterpart of Art/tidal.glsl for socket lights and framing checks.
-// Evaluate from the unwarped pose each time, including after a direct seek.
-public readonly struct TidalField(float time)
-{
-    private readonly float phase=Math.Clamp((time-Engulf)/(Consumed-Engulf),0,1);
-    public readonly Vector3 Origin=Centre(time);
+    // Far front, far hind, near front, near hind. The last leg holds
+    // while the other three piers are already off their foundations.
+    public const int FarHind=3760, LastHind=3777;
+    public static int ShearTick(int leg)=>leg switch {0=>Unseat-23,1=>FarHind,2=>Unseat,3=>LastHind,_=>throw new ArgumentOutOfRangeException(nameof(leg))};
+    public static Vector3 Seat(int leg)=>V(leg%2==0?13:36,6,leg<2?-8.3f:8.3f);
 
-    public Vector3 Map(Vector3 point)=>Map(point,out _);
+    // Once the last anchor releases, carry the intact rig through the
+    // opening and away from the camera, beyond the visible horizon.
+    public static Vector3 DrawThrough(float t)=>V(-20,-4,-32)*S(63.28f,Consumed,t);
 
-    internal Vector3 Map(Vector3 point,out float remaining)
+    // The ankle, load-bearing truss, pier cap and broken rail share this
+    // rigid motion. Rotate about the clamp, including on a direct seek.
+    public static Matrix4x4 GripMotion(float t,int leg)
     {
-        var d=point-Trap;
-        float delay=Min(.6f,.012f*d.Length());
-        float h=S(delay,delay+.4f,phase);
-        remaining=1-h;
-        float twist=1.17f*h+2.62f*h*h+.085f*S(0,.61f,phase);
-        var spin=CreateRotationX(1.15f*h)*CreateRotationZ(twist);
-        return Origin+Vector3.TransformNormal(d,spin)*(remaining*(1+.025f*S(.13f,.58f,phase)));
+        float release=ShearTick(leg)/60f;
+        if(t<=release)return Identity;
+        var seat=Seat(leg);
+        int k=leg<2?-1:1;
+        bool rear=leg%2==1;
+        float jerk=S(release,release+.29f,t);
+        float lift=S(release,release+(rear?.51f:.62f),t);
+        float pull=S(release+(rear?.21f:.34f),Consumed-.02f,t);
+        float twist=lift-.47f*pull;
+        var pivot=seat+V(-1.1f,2.76f,.6f*k)*jerk
+            +(rear?V(-9,10.4f,1.7f*k):V(-2,6.31f,2.34f*k))*lift;
+        var end=Centre(t)+(rear?V(1,1,5*k-3):V(-3,-1,6*k-2));
+        pivot=Vector3.Lerp(pivot,end,pull)+DrawThrough(t);
+        // Separate the far-side spans in depth as the hips turn between
+        // them. This keeps both pairs of knees inside their working range.
+        if(leg==3)pivot+=V(-1.1f,2.91f,2.51f)*Pulse(release,63.26f,63.38f,63.67f,t);
+        if(leg==1)pivot+=V(6,2,1)*Pulse(release,63.07f,63.26f,63.63f,t);
+        if(leg==0)pivot+=V(-1,-1.8f,-6)*S(release,63.31f,t);
+        return CreateTranslation(-seat)
+            *CreateRotationX(k*(rear?-.51f:.73f)*twist)
+            *CreateRotationZ((rear?.83f:-.74f)*twist+.14f*jerk)
+            *CreateRotationY(.21f*k*lift+2.32f*pull)
+            *CreateTranslation(pivot);
+    }
+
+    // Plant, push back against the pull, then lose each corner in turn.
+    // Turn the whole carapace into depth once the last foot gives way.
+    public static Matrix4x4 Resistance(float t)
+    {
+        float heave=Pulse(61.91f,62.24f,62.25f,62.71f,t);
+        float load=S(62.31f,62.96f,t);
+        float fall=S(LastHind/60f,Consumed,t);
+        float wrench=Recoil(t,Unseat/60f,6)-Recoil(t,FarHind/60f,6);
+        float bank=.16f+.3f*load-.34f*heave+.14f*wrench;
+        float yaw=.07f+.19f*load+2.14f*fall;
+        var turn=CreateRotationX(.21f*heave-.36f*load+.28f*wrench+.97f*fall)
+            *CreateRotationZ(bank*(1-fall))*CreateRotationY(yaw);
+        var braced=V(16.3f,15.48f,1.7f)+V(5.65f,5.13f,-2.61f)*heave
+            +V(-2.41f,2.18f,-5.56f)*load+V(-1.27f,-1.16f,1.31f)*wrench;
+        var beyond=Centre(t)+Vector3.TransformNormal(X*17.7f,turn);
+        return turn*CreateTranslation(Vector3.Lerp(braced,beyond,fall)+DrawThrough(t));
     }
 }
 
 internal sealed partial class Stage
 {
-    private readonly Rig columns, bearings;
-    private readonly SurfaceShader tidalSteel, tidalShell, tidalEyes, tidalSmoke;
-    private readonly Dictionary<Mesh,Mesh> tidalMeshes=[];
-
-    // Long spars were two triangles across an entire wing. Split long
-    // edges once in model space so the GPU can bend them around the rim.
-    private static Mesh Refine(Mesh mesh,string id,ShaderMaterial material)
-    {
-        var scale=id switch
-        {
-            "pylons" or "prothorax"=>V(19,2,2),
-            "blades"=>V(Sickle,2.74f,1.74f),
-            "segments"=>V(4,3.4f,4.52f),
-            "elytra"=>V(1.17f,.73f,.52f),
-            "coxae" or "tibiae" or "thorax" or "femora" or "cuttingEdge"=>Vector3.One,
-            _=>Vector3.Zero
-        };
-        if(scale==Vector3.Zero)
-            return new Mesh(mesh.Vertices,mesh.Indices){Shading=material,Maps=mesh.Maps,Uv1=mesh.Uv1};
-        var vertices=new List<Vertex>(mesh.Vertices);
-        var uv=mesh.Uv1==null?null:new List<Vector2>(mesh.Uv1);
-        var triangles=new List<uint>(mesh.Indices.Length);
-        var mids=new Dictionary<(int,int),int>();
-        float Length2(int a,int b)=>((vertices[a].Position-vertices[b].Position)*scale).LengthSquared();
-        void Split(int a,int b,int c)
-        {
-            float ab=Length2(a,b),bc=Length2(b,c),ca=Length2(c,a);
-            if(Max(ab,Max(bc,ca))<1.65f)
-            {
-                triangles.Add((uint)a); triangles.Add((uint)b); triangles.Add((uint)c);
-                return;
-            }
-            if(bc>ab && bc>=ca)(a,b,c)=(b,c,a);
-            else if(ca>ab)(a,b,c)=(c,a,b);
-            var key=a<b?(a,b):(b,a);
-            if(!mids.TryGetValue(key,out int mid))
-            {
-                var x=vertices[a]; var y=vertices[b];
-                mids[key]=mid=vertices.Count;
-                vertices.Add(new((x.Position+y.Position)*.5f,(x.Normal+y.Normal)*.5f,
-                    (x.Color+y.Color)*.5f,(x.UV+y.UV)*.5f));
-                if(uv!=null)uv.Add((uv[a]+uv[b])*.5f);
-            }
-            Split(a,mid,c); Split(mid,b,c);
-        }
-        var ix=mesh.Indices;
-        for(int j=0;j<ix.Length;j+=3)Split((int)ix[j],(int)ix[j+1],(int)ix[j+2]);
-        return new Mesh(vertices.ToArray(),triangles.ToArray())
-            {Shading=material,Maps=mesh.Maps,Uv1=uv?.ToArray()};
-    }
-
-    private Mesh TidalMesh(Mesh mesh,string id)
-    {
-        if(tidalMeshes.TryGetValue(mesh,out var warped))return warped;
-        var shader=mesh.Shading?.Shader.Name switch
-        {
-            "carapace"=>tidalShell, "ommatidia"=>tidalEyes, "soot"=>tidalSmoke,
-            null=>tidalSteel,
-            var other=>throw new InvalidOperationException($"Missing tidal vertex stage for {other}")
-        };
-        var material=shader.CreateMaterial(mesh.Material!.Value)
-            .With("sourcePoint",new Vector4(Trap,Engulf))
-            .With("sinkPoint",new Vector4(Sink,Consumed));
-        return tidalMeshes[mesh]=Refine(mesh,id,material);
-    }
-
+    private readonly Rig columns, bearings, frontSpan, rearSpan;
     private void Mantis(Ride p,Camera cam)
     {
         float t=p.T;
-        // The four fixed supports share the arm truss design, but only
-        // the machine and its damaged vents lie inside the moving field.
         columns.Draw(scene);
-        Bearings(t);
-        int start=scene.Batches.Count;
         if(t<Consumed)
         {
+            Bearings(t);
             TransformBridge(p);
             Afterburn(cam,t);
             if(t<=Engulf)return;
-            // The vertex program moves points outside the bind-pose boxes.
-            var bounds=new BatchBounds(Trap-new Vector3(80),Trap+new Vector3(80));
-            for(int j=start;j<scene.Batches.Count;j++)
-            {
-                var batch=scene.Batches[j];
-                scene.Batches[j]=batch with {Mesh=TidalMesh(batch.Mesh,batch.Id!),Bounds=bounds};
-            }
         }
         pressure=default;
-        var field=new TidalField(t);
-        LocalLight PullLight(LocalLight light)
-        {
-            if(t>=Consumed)return LocalLight.Point(Vector3.Zero,Vector3.Zero,1);
-            var point=field.Map(light.Position,out float size);
-            return LocalLight.Point(point,light.Intensity*(size*size),Max(.1f,light.Range*size));
-        }
-        for(int i=8;i<=11;i++)lights[i]=PullLight(lights[i]);
+        float rim=Pulse(Engulf,62.14f,63.18f,Consumed,t);
+        lights[^9]=lights[^9] with {Intensity=lights[^9].Intensity*(1+4*rim)};
+        lights[^7]=lights[^7] with {Intensity=lights[^7].Intensity*(1+2*rim)};
+        if(t<63.31f)return;
+        float fade=1-S(63.31f,Consumed,t);
+        LocalLight Dim(LocalLight light)=>t>=Consumed?LocalLight.Point(Vector3.Zero,Vector3.Zero,1):
+            light with {Intensity=light.Intensity*fade};
+        for(int i=8;i<=11;i++)lights[i]=Dim(lights[i]);
         // Skip the deck and loose obstacles, which have their own lamps.
         for(int i=1;i<=20;i++)
-            if(i is <=3 or >=7 and <=10 or >=13)lights[^i]=PullLight(lights[^i]);
-        // Raking light travels down the two spars into the last coil.
-        float flare=Pulse(61.89f,62.58f,63.21f,63.64f,t);
-        if(flare>0)
-        {
-            var wingsPose=WingPose(p,BodyPose(p,origin),1);
-            var streak=field.Map(Vector3.Transform(V(29,-1,1),wingsPose));
-            LocalLight Rim(LocalLight previous,Vector3 offset,Vector3 color,float radius) =>
-                LocalLight.Point(Vector3.Lerp(previous.Position,streak+offset,flare),
-                    Vector3.Lerp(previous.Intensity,color,flare),float.Lerp(previous.Range,radius,flare));
-            lights[^1]=Rim(lights[^1],V(-5,3,5),V(3211,697,211),29);
-            lights[^3]=Rim(lights[^3],V(8,4,-2),V(389,1784,2637),24);
-        }
-        float rim=S(Engulf,Engulf+.64f,t);
-        lights[^9]=lights[^9] with {Intensity=lights[^9].Intensity*(1+5*rim)};
-        lights[^7]=lights[^7] with {Intensity=lights[^7].Intensity*(1+2*rim)};
+            if(i is <=3 or >=7 and <=10 or >=13)lights[^i]=Dim(lights[^i]);
     }
 }

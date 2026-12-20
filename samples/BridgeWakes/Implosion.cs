@@ -36,7 +36,7 @@ internal static partial class Stunt
     public static Vector3 TrappedTip(float t,int side,Vector3 reach)
     {
         if(t<Snare || t>=Consumed) return reach;
-        var contact=Trap+V(0,-.12f,side*.058f);
+        var contact=Centre(t)+DrawThrough(t)+V(0,-.12f,side*.058f);
         return Vector3.Lerp(reach,contact,S(Snare,Snare+.09f,t));
     }
 

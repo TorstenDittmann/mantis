@@ -190,33 +190,87 @@ internal sealed partial class Stage
         return true;
     }
 
-    private static float BearingAge(int side,float t)=>t-((side>0?Unseat:Unseat-23)/60f);
+    // One complete piece of the shoulder track, in ankle coordinates.
+    // The front span sits over the gap. The longer one ends at the first
+    // intact bay. Leave a ragged pier head and cage of exposed bars below.
+    private static Model GripSpan(bool rear)
+    {
+        var m=new Model();
+        float lo=rear?-10:-7, hi=rear?14:5, mid=(lo+hi)*.5f;
+        float bottom=rear?-11:-10;
+        m.Box(Plate,Iron,V(mid,-3.54f,0),V(hi-lo-.03f,.59f,3.14f));
+        m.Box(Alloy,Gun,V(mid,-4.4f,0),V(hi-lo,1.37f,1.68f));
+        m.Tube(Chitin,Blacksteel,Y*(bottom+.33f),Y*-.64f,1.52f,10);
+        m.Tube(Steel,Iron,Y*-2.71f,Y*-.94f,1.87f,10);
+        m.Tube(Enamel,Fire,Y*(bottom+1.21f),Y*(bottom+1.72f),1.79f,10);
+        m.Tube(Amber,Brass,Y*(bottom+1.62f),Y*(bottom+1.72f),1.81f,10);
+        foreach(int k in Sides)
+        {
+            var s=Z*k;
+            m.Beam(Plate,Iron,V(lo,-7.32f,0)+s,V(hi,-7.32f,0)+s,.67f,.59f);
+            m.Beam(Chitin,Oxide,V(lo,-4.12f,0)+s,V(hi,-4.12f,0)+s,.39f,.54f);
+            m.Beam(Steel,Edge,V(0,-9,0)+s,V(k*4.51f,-7.17f,0)+s,.69f,.39f);
+            for(float x=lo;x<hi;x+=4)
+            {
+                var a=V(x,-3.98f,0)+s;
+                var b=a+V(2,-3.34f,0);
+                m.Beam(Chitin,Edge,a,b,.42f,.31f);
+                m.Beam(Chitin,Iron,a+4*X,b,.46f,.34f);
+                m.Box(Enamel,Fire,b+.31f*s,V(1.03f,.75f,.17f));
+                m.Box(Amber,Ivory,b+.42f*s,V(.63f,.12f,.08f));
+                m.Box(Plasma,Blue,a+V(2,-3.72f,.28f*k),V(3.88f,.09f,.11f));
+                m.Box(Steel,Gun,a+2*X,V(.31f,.69f,2.41f));
+            }
+        }
+        for(int n=0;n<19;n++)
+        {
+            float a=n*Tau/19;
+            var v=V(Cos(a),0,Sin(a));
+            var start=Y*(bottom+1)+v*1.24f;
+            var crack=start-Y*(.84f+.43f*Cos(n*3.27f));
+            var end=crack+V(.49f*Sin(n*4),-.73f-.93f*Abs(Cos(7*n)),.34f*Cos(n*3));
+            m.Loft(Stone,Iron,X,5,(start,.47f,.51f),(crack,.41f,.36f),
+                (crack-.59f*Y+.11f*v,.08f,.11f));
+            m.Tube(Steel,n%3==1?Copper:Edge,crack,end,.063f,6);
+        }
+        return m;
+    }
+
+    private static float BearingAge(int side,float t)=>t-ShearTick(side>0?2:0)/60f;
     private static Vector3 BearingPath(int side,float t)
     {
-        float a=S(0,.94f,BearingAge(side,t));
-        var rest=V(13,6,8.3f*side);
-        return Vector3.Lerp(rest,Centre(t),a)+V(2.86f,6.67f,1.86f*side)*Sin(PI*a);
+        int leg=side>0?2:0;
+        return Vector3.Transform(Seat(leg),GripMotion(t,leg));
     }
 
     private void Bearings(float t)
     {
-        if(BearingAge(1,t)>=.94f)return;
         for(int j=0;j<2;j++)
         {
-            int side=Sides[j];
-            float a=S(0,.94f,BearingAge(side,t));
-            bearings.Put(CreateScale(1.9f*(1-.98f*S(.85f,1,a)))*CreateRotationZ(a*6.37f)
-                *CreateRotationX(side*2.11f*a)*CreateTranslation(BearingPath(side,t)),j);
+            int front=2*j, rear=front+1;
+            var pose=CreateTranslation(Seat(front))*GripMotion(t,front);
+            bearings.Put(CreateScale(1.9f)*pose,j);
+            frontSpan.Put(pose,j);
+            rearSpan.Put(CreateTranslation(Seat(rear))*GripMotion(t,rear),j);
         }
+        frontSpan.Draw(scene);
+        rearSpan.Draw(scene);
         bearings.Draw(scene);
     }
 
-    private readonly Rig rivets=RivetTrails();
+    private readonly Rig rivets=RivetTrails(), chips=PierChips();
+
+    private static Rig PierChips()
+    {
+        var m=new Model();
+        m.Loft(Stone,Edge,Z,5,(-X,.17f,.23f),(.24f*Y,.62f,.73f),(X-.21f*Z,.32f,.17f));
+        return new("pierChips",m.Build([]),4*32);
+    }
     private static Rig RivetTrails()
     {
         var m=new Model();
         m.Tube(Ice,Vector3.One,Vector3.Zero,X,1,5);
-        return new("shearSparks",m.Build([]),4*48);
+        return new("shearSparks",m.Build([]),6*48);
     }
 
     // Hot welds mark the two edges of the road, then the failing track.
@@ -224,13 +278,34 @@ internal sealed partial class Stage
     private void TornSteel(float t)
     {
         if(t is <PryNear/60f or >=Consumed)return;
-        for(int site=0;site<4;site++)
+        for(int site=0;site<6;site++)
         {
-            float age=t-(site switch {0=>PryNear/60f,1=>PryFar/60f,2=>Unseat/60f,_=>Engulf+.72f});
-            var root=site switch {0=>V(0,0,5),1=>V(Gap,.2f,5),2=>V(13,6,8.3f),_=>V(23,3.05f,9)};
-            float flash=Pulse(.019f,.16f,.28f,.87f,age)*(.81f+.17f*Cos(age*43));
-            lights[site switch {0=>^4,1=>^5,2=>^21,_=>^22}]=LocalLight.Point(
-                root+V(.16f,2.37f,2.61f),V(1187,343,81)*flash,13);
+            int leg=site-2;
+            float age=t-(site switch {0=>PryNear,1=>PryFar,_=>ShearTick(leg)})/60f;
+            var root=site switch {0=>V(0,0,5),1=>V(Gap,.2f,5),_=>Seat(leg)-6*Y};
+            float flash=Pulse(-.09f,.08f,.18f,.63f,age)*(.81f+.17f*Cos(age*43));
+            if(site<2 || leg>=2)
+            {
+                var point=site<2?root:Vector3.Transform(root,GripMotion(t,leg));
+                lights[site switch {0=>^4,1=>^5,4=>^21,_=>^22}]=LocalLight.Point(
+                    point+V(.16f,2.37f,2.61f),V(1837,543,81)*flash,16);
+            }
+            if(leg>=0)
+            {
+                // Lumps of concrete clear the fracture before they are
+                // swept sideways. Their launch points stay on the stump.
+                for(int i=0;i<32;i++)
+                {
+                    float h=Grain(i*47+36*leg+17), a=Grain(i*i*721+161);
+                    float dt=Max(0,age-h*.15f);
+                    float s=Pulse(0,.041f,.66f,.92f,dt)*(.12f+.51f*a*a);
+                    var p=root-Y*4+V(2*Cos(17*i),h,1.78f*Sin(i*7));
+                    p+=V(13*Cos(17*i),3+16*h-11*dt,9*Sin(i*7))*dt;
+                    p=Vector3.Lerp(p,Centre(t),S(.14f,.92f,dt));
+                    chips.Put(CreateScale(.001f+s)*CreateRotationZ(i+8*dt)*CreateRotationY(leg+dt*(12*a-4))
+                        *CreateTranslation(p),32*leg+i);
+                }
+            }
             for(int i=0;i<48;i++)
             {
                 float h=Grain(137+i*i*346+site);
@@ -244,6 +319,7 @@ internal sealed partial class Stage
                 rivets.Put(Span(p,q+.0002f*X,w,w),new Vector4(V(4.34f,2.38f,.31f)*power,1),48*site+i);
             }
         }
+        chips.Draw(scene,RenderPass.Color);
         rivets.Draw(scene,RenderPass.Color);
     }
 

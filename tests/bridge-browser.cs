@@ -155,11 +155,16 @@ if (!timed)
     () => {
         const raf = requestAnimationFrame;
         window.goal = mantisFilm.tick + 18;
-        let stamp;
+        // As in a browser, all callbacks on one refresh see one timestamp.
+        // A late texture upload must not advance the test clock a second time.
+        let stamp, refresh;
         window.requestAnimationFrame = cb => raf(t => {
             if (!window.goal) return cb(t);
-            stamp ??= t;
-            stamp += Math.max(0, Math.min(35, goal - mantisFilm.tick)) * (1000/60);
+            if (t !== refresh) {
+                refresh = t;
+                stamp ??= t;
+                stamp += Math.max(0, Math.min(35, goal - mantisFilm.tick)) * (1000/60);
+            }
             cb(stamp);
         });
     }
@@ -183,12 +188,14 @@ if (!timed)
         1837,1872,1904,1923,1942,1973,1974,1980,1991,1995,2012,2024,2028,2032,2049,2059,
         2071,2081,2093,2094,2111,2112,2124,2136,2170,2198,2216,2298,2324,2328,2360,2377,2394,
         2450,2466,2490,2495,2507,2508,2514,2577,2648,2666,2735,2784,2810,2829,2904,2938,2998,3024,3032,3105,3146,3153,
-        3164,3184,3206,3223,3245,3246,3253,3294,3316,3336,3420,3435,3492,3506,3595,3606,3620,3654,3684,3687,3696,3710,3726,3736,3747,3760,3768,3776,3792,3800,3816,3822,3834,3852,3864,3876,3896,3932,4105,
+        3164,3184,3206,3223,3245,3246,3253,3294,3316,3336,3420,3435,3492,3506,3595,3606,3620,3654,3684,3687,3696,3710,3716,3724,3732,3736,3747,3760,3768,3776,3777,3786,3792,3798,3800,3806,3816,3822,3834,3852,3864,3876,3896,3932,4105,
         4500
     })
     {
         await frame.EvaluateAsync("tick => window.goal = tick",goal);
-        await frame.WaitForFunctionAsync($"() => mantisFilm.tick === {goal} && +document.body.dataset.tick === {goal}");
+        await frame.WaitForFunctionAsync($"() => mantisFilm.tick >= {goal} && +document.body.dataset.tick >= {goal}");
+        Require(await frame.EvaluateAsync<bool>($"mantisFilm.tick === {goal} && +document.body.dataset.tick === {goal}"),
+            $"Skipped the requested frame at tick {goal}");
         await frame.EvaluateAsync("() => mantisRenderer.idle()");
         while (cpu.Tick < goal) Require(cpu.Step(),"CPU replay stopped early");
         var sample = await frame.EvaluateAsync<JsonElement>("mantisFilm.snapshot()");

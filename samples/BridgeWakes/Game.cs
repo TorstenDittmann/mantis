@@ -69,7 +69,8 @@ public sealed partial class ProjectGame : Game
         if (Tick == CrushTick) Emit(new("implode", "cell"));
         if (Tick == EngulfTick) Emit(new("engulf","mantis"));
         if (Tick is PryNear or PryFar) Emit(new("tear",Tick==PryNear?"nearDeck":"farDeck"));
-        if (Tick == Unseat) Emit(new("unseat","bearing"));
+        for(int leg=0;leg<4;leg++)
+            if(Tick==ShearTick(leg))Emit(new(leg%2==0?"unseat":"wrench",leg<2?"farPier":"nearPier"));
         if (Tick == GoneTick) Emit(new("consumed","mantis"));
         if (Tick == BurstTick) Emit(new("shock", "cell"));
         if (last.Air && !bike.Air) Emit(new("land", "tires"));
@@ -281,7 +282,7 @@ internal static partial class Stunt
         float pull=.44f*S(Clasp(1)/60f-.04f,26.02f,t)+.56f*S(Clasp(-1)/60f+.17f,27.47f,t);
         float turn=S(26.87f,29.59f,t);
         var climb=V(5*(1-turn),-30*(1-pull)+3.2f*Sin(PI*turn),(-25+5*pull)*(1-turn));
-        return HeadImpulse(t)+climb+V(-1.32f*(1-peer*peer)*Pulse(29,30,53.9f,55.6f,t),-.73f*peer*peer,5.87f*peer)+X*Approach(t)+Posture(t)*V(1.36f,17.3f,0)
+        var head=HeadImpulse(t)+climb+V(-1.32f*(1-peer*peer)*Pulse(29,30,53.9f,55.6f,t),-.73f*peer*peer,5.87f*peer)+X*Approach(t)+Posture(t)*V(1.36f,17.3f,0)
             +Stagger(t-.047f)*V(5.05f,-8.49f,0)-Z*4.13f*BraceRoll(t-.08f)+Jolt(t)
             -Y*(CompressionAt(t-.067f)*.81f+1.75f*Pulse(29.07f,29.88f,29.94f,31.11f,t))+
             run*V(-1.57f-.58f*Sin(2*pace),-.72f+.31f*Cos(2*pace-.31f),1.49f*Sin(pace-.82f))
@@ -289,6 +290,12 @@ internal static partial class Stunt
             +V(-.5f+2.1f*intake-5.1f*launch+1.51f*cock-7.34f*swing-2.15f*p.Jaw+1.18f*Sin(t*1.61f),
             16+1.04f*Sin(t*1.88f)-1.09f*intake-3.71f*launch+.52f*cock-2.83f*swing+shock-3.72f*p.Jaw,
             -2.78f*cock+2.7f*swing);
+        if(t<=Engulf)return head;
+        var body=Resistance(t);
+        float tuck=Pulse(Engulf,61.91f,62.31f,63.34f,t);
+        var neck=Unit(V(-1,-.25f*tuck,.14f*tuck));
+        var braced=Vector3.Transform(V(-4.9f,.92f,0)+12.8f*neck,body);
+        return Vector3.Lerp(head,braced,S(Engulf,61.96f,t));
     }
 
     // Signed offsets from the centre stripe, measured at the rear hub.
@@ -516,8 +523,11 @@ internal readonly record struct Camera(Vector3 Eye, Vector3 Target, float Degree
             // machine off the piers. Return to the moving bike for the pulse.
             float craneOut=S(60.12f,61.31f,t), returnIn=S(63.04f,63.97f,t);
             float drift=S(60.79f,63.97f,t), sweep=craneOut*(1-returnIn);
-            eye=Vector3.Lerp(eye,V(-9+26*drift,19+11*drift,46+9*drift)-p.Rear,sweep);
-            focus=Vector3.Lerp(focus,V(16+4*drift,14.71f+6.5f*drift,0)-p.Rear,sweep);
+            eye=Vector3.Lerp(eye,V(-9+26*drift,19+11*drift,48.5f+10*drift)-p.Rear,sweep);
+            focus=Vector3.Lerp(focus,V(14+6*drift-4*S(62.85f,63.48f,t),14.03f-3.5f*S(62.79f,63.34f,t),0)-p.Rear,sweep);
+            float shock=Recoil(t,Unseat/60f,10)+.77f*Recoil(t,FarHind/60f,11)+1.43f*Recoil(t,LastHind/60f,8);
+            eye+=V(.12f,.33f,-.15f)*shock;
+            focus+=V(-.08f,-.27f,0)*shock;
             // Clear the near pier before swinging out around the first leg.
             eye+=V(-3.14f,2.8f,0)*Pulse(60.13f,60.43f,60.46f,60.98f,t);
             float rack=Pulse(56.52f,57.62f,58.29f,59.38f,t);

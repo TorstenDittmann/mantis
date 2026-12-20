@@ -99,7 +99,8 @@ internal static partial class Stunt
     {
         int side=leg<2?-1:1;
         bool front=leg%2==0;
-        var rest=V((front?13:36)+Runway,6,side*8.3f);
+        // The track damage table also samples Paw during static initialization.
+        var rest=Seat(leg)+Runway*Vector3.UnitX;
         if(t<30)
         {
             float release=PushOff(leg), touch=Board(leg)/60f;
@@ -229,9 +230,9 @@ internal sealed partial class Stage
     private static Model ShoulderTrack()
     {
         var m=new Model();
-        for(int j=0;j<7;j++)
+        for(int j=1;j<7;j++)
         {
-            float x=37+24*j;
+            float x=38+24*j;
             m.Box(Plate,Iron,V(x,2.61f,0),V(23.98f,.36f,2.31f));
             m.Box(Alloy,Gun,V(x,1.72f,0),V(24,2.36f,1.23f));
             m.Tube(Chitin,Blacksteel,V(x,0,0),V(x,-22,0),1.62f,10);

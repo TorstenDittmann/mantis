@@ -12,6 +12,8 @@ internal sealed partial class Stage
     private readonly Scene scene = new() { Bloom = new(.73f, .45f, .74f, .5f), Lens = new(Vignette: .29f) };
     private readonly Dictionary<string, SurfaceMaps> maps;
     private readonly Rig wheels, front, frame, fork, rider, road, hinge, truss, blade, mask, eyes, struts;
+    private readonly Rig landing;
+    private readonly Rig[] shoulders;
     private readonly Rig spine, helmet, upperArm, forearm, heat, plume, jaws;
     private readonly Leathers leathers;
     private readonly Rig ties, blocks, litter, lift, shards, tears, brace, vapor;
@@ -84,7 +86,10 @@ internal sealed partial class Stage
         helmet = new("helmet", [Visor(assets, assets.Scene("helmet").Primitives.Single().Mesh), .. HelmetTrim().Build(maps)]);
         upperArm = Part("upperArm", Armor());
         forearm = Part("forearm", Bracers());
-        road = Part("bridge", Deck(), 156);
+        road = Part("bridge", Deck(), 155);
+        landing=Part("landing",Deck(strip:0));
+        landing.Put(CreateTranslation(Gap,0,0));
+        shoulders=[Part("farEdge",Deck(strip:-1)),Part("nearEdge",Deck(strip:1))];
         roadside=ScatterLitter(Part);
         lift = Part("ramp", Deck(true), 12);
         fractures=Fracture(Part);
@@ -134,17 +139,15 @@ internal sealed partial class Stage
             Shading = backlight, Maps = new SurfaceMaps(Alpha:AlphaMode.Blend) { DoubleSided = true },
             Uv1 = m.Vertices.Select(v=>v.UV).ToArray()
         }), 48*2*3);
-        tidalSteel=assets.Surface("tidalSteel");
-        tidalShell=assets.Surface("tidalShell");
-        tidalEyes=assets.Surface("tidalEyes");
-        tidalSmoke=assets.Surface("tidalSmoke");
+        frontSpan=Part("frontSpan",GripSpan(false),2);
+        rearSpan=Part("rearSpan",GripSpan(true),2);
         columns=Part("bridgeSupports",Truss(),4);
         bearings=Part("bridgeBearings",Bearing(),2);
         for(int j=0;j<2;j++)
         {
             int k=Sides[j];
-            columns.Put(Span(V(13,-25,k*8.3f),V(13,6,k*8.3f),3.3f,3.2f),2*j);
-            columns.Put(Span(V(36,-25,k*8.3f),V(36,6,k*8.3f),3.7f,3.32f),2*j+1);
+            columns.Put(Span(V(13,-25,k*8.3f),V(13,-4,k*8.3f),3.3f,3.2f),2*j);
+            columns.Put(Span(V(36,-25,k*8.3f),V(36,-5,k*8.3f),3.7f,3.32f),2*j+1);
         }
         hinge = Part("pivots", Bearing(), 6);
         truss = Part("pylons", Truss(), 6);
@@ -206,6 +209,7 @@ internal sealed partial class Stage
         haunch=Part("coxae",Link(false),4);
         shins=Part("tibiae",Link(true),4);
         talons=Part("talons",Heel(),4);
+        heelLocks=Part("heelLocks",HeelLock(),4);
         feet=Part("knees",Bearing(),8);
         wings=Part("elytra",WingCase(),2);
         exhaustFlaps=Part("intakes",Vent(),12);
@@ -419,8 +423,8 @@ internal sealed partial class Stage
         if (anchor != origin)
         {
             origin = anchor;
-            for (int i = 0; i < 156; i++)
-                road.Put(CreateTranslation((i < 124 ? -38-20*i : Gap+20*(i-124))-origin,0,0),i);
+            for (int i = 0; i < 155; i++)
+                road.Put(CreateTranslation((i < 124 ? -38-20*i : Gap+20*(i-123))-origin,0,0),i);
             skyline.Place(origin);
             traffic.PlaceSignals(origin);
             Ventilation();
@@ -524,7 +528,14 @@ internal sealed partial class Stage
         {
             float x = Floor((travelX-5)/20)*20+5+20*(i/2);
             float level = 1-S(13,20,Abs(travelX-x));
-            lights[4+i] = LocalLight.Point(V(x-origin,6.9f,i%2==0 ? 3.9f : -3.9f),V(14,42,68)*level,14);
+            var lamp=V(x-origin,6.9f,i%2==0 ? 3.9f : -3.9f);
+            if(x==25)
+            {
+                int leg=i%2==0?3:1;
+                lamp=Vector3.Transform(lamp+4*X,GripMotion(t,leg));
+                level*=1-S(0,.31f,t-ShearTick(leg)/60f);
+            }
+            lights[4+i]=LocalLight.Point(lamp,V(14,42,68)*level,14);
         }
         lights[12] = LocalLight.Point(hero + V(-1.12f,.28f,1.22f), V(3.21f,.69f,3.62f), 3.4f);
         lights[13] = LocalLight.Point(p.World(V(1.081f,.754f,.069f)), V(.019f,.167f,.282f), .75f);
@@ -568,6 +579,15 @@ internal sealed partial class Stage
         }
         lift.Draw(scene);
         float t=p.T;
+        landing.Draw(scene,RenderPass.Color);
+        if(t<Consumed)
+        {
+            for(int j=0;j<2;j++)
+            {
+                shoulders[j].Put(CreateTranslation(Gap,0,0)*GripMotion(t,2*j+1));
+                shoulders[j].Draw(scene,RenderPass.Color);
+            }
+        }
         Rupture(p);
         var posBrace=Brace(t);
         var releaseAge=Max(0,t-Punch);
@@ -627,6 +647,9 @@ internal sealed partial class Stage
         var lift=k<0 ? V(-.47f,.6f,-.38f) : V(-.18f-.48f*cock,.81f,.76f);
         var aim=Vector3.Lerp(rest,lift,k<0 ? slam : wind);
         aim=Vector3.Lerp(aim,V(-.52f,.32f,k*1.33f),S(54,57,t)-S(62,66,t));
+        // The wrists climb around the trapped tips as the head drops.
+        // Lift the elbows off the rider's line through the open bay.
+        aim=Vector3.Lerp(aim,V(-.91f,1.21f,k*1.02f),Pulse(61.43f,61.82f,62.06f,62.54f,t));
         float guard=Guard(t,k);
         float reach=HookRelease(t,k);
         var grip=V(k>0?.36f:.57f,.51f,k>0?-.43f:-1.41f);
@@ -650,6 +673,7 @@ internal sealed partial class Stage
         var pole=Vector3.Lerp(outside,V(.81f,-1.27f,k*.91f),Crossing(t));
         pole=Vector3.Lerp(pole,V(.42f,-1.39f,k*.16f),guard);
         pole=Vector3.Lerp(pole,V(1.63f,-.41f,k*.31f),Pulse(44.87f,46.66f,52.58f,54.13f,t));
+        pole=Vector3.Lerp(pole,V(1,.21f,k*.53f),Pulse(61.4f,61.84f,62.11f,62.58f,t));
         var joint=HingeAt(root,wrist,17,18.6f,pole);
         // The bearing's axis is perpendicular to both links. Carry that
         // reference through the stroke instead of rolling about world up.
