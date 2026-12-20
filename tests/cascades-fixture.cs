@@ -20,7 +20,7 @@ namespace Mantis.Probe;
 // rest and 1 to keep them in the near cascade only).
 internal static partial class Program
 {
-    internal const int Yard = 0, Pan = 1, Contact = 2, Budget = 3, Cache = 4, Masked = 5;
+    internal const int Yard = 0, Pan = 1, Contact = 2, Budget = 3, Cache = 4, Masked = 5, Retained = 6;
 
     // Inspect the final depth texture in the fixture only. A color comparison misses hidden casters.
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_shadowMap")]
@@ -95,10 +95,69 @@ internal static partial class Program
         return result;
     }
 
+    // Two passes through the same edits. Direct, uncached draws are the depth reference.
+    private static ResidentScene _pages = new();
+    private static int _plate, _ranged;
+    private static readonly Scene[] Districts = [new(), new()];
+
+    private static Scene District(int width, int height, bool gpu, int step)
+    {
+        static Batch Plate(float x) => new(Stone,
+            [new(Matrix4x4.CreateScale(1, 2, .3f) * Matrix4x4.CreateTranslation(x, 1, 7), Vector4.One)])
+            { Passes = RenderPass.Shadow, ShadowCascades = 1 };
+        if (step == 0)
+        {
+            _pages = new();
+            // More than one block. The last 128 offscreen poles share blocks with visible ones.
+            var poles = Enumerable.Range(0, 193).Select(j => new Instance(Matrix4x4.CreateScale(.08f, 3, .08f)
+                * Matrix4x4.CreateTranslation(j % 3 == 0 ? j / 24f - 4 : 120, 1.5f, 5 - j % 17), Vector4.One)).ToArray();
+            _pages.Add(new(Stone, poles) { Passes = RenderPass.Shadow });
+            _plate = _pages.Add(Plate(-1));
+            _ranged = _pages.Add(Plate(2) with { ShadowCascades = Batch.AllCascades },
+                [new(new(Vector3.Zero, Vector3.Zero), 0, 15), new(new(new(-2), new(2)), 1, 20)]);
+        }
+        if (step == 7) _pages.Replace(_plate, Plate(1));
+        if (step == 9) _pages.Remove(_plate);
+        if (step == 17) _pages.Remove(_ranged);
+        if (step == 19) _pages.Add(Plate(-1));
+        var scene = Districts[gpu ? 1 : 0];
+        // A streaming arrival stays in the overlay during a sub-margin camera shift.
+        var eye = new Vector3(step >= 20 ? .005f : 0, 3, step is >= 10 and <= 13 ? 19 : 10);
+        var sun = Sun(step == 14 ? 1 : 0);
+        scene.ViewProjection = Matrix4x4.CreateLookAt(eye, new(0, 0, 5), Vector3.UnitY)
+            * Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 3, (float)width / height, 1, 80);
+        scene.Lighting = new(Lighting.DirectionalShadow(Vector3.Zero, sun, 40), new(eye, step), new(sun, .65f), default, default);
+        scene.SunShadows = step == 16 ? null : new()
+        {
+            Distance = 40, Resolution = 256, ContactLength = 0, CacheStatic = gpu && step != 15, ReuseTiles = gpu
+        };
+        scene.LocalLights = step is 12 or 13 ?
+            [LocalLight.Point(new(-1, 2, 2), new(20, 12, 6), 6, true),
+             LocalLight.Spot(new(0, 4, 0), new(30, 30, 30), 8, -Vector3.UnitY, .3f, .6f, true)] : [];
+        scene.Batches.Clear();
+        scene.Batches.Add(new(Stone, [new(Matrix4x4.CreateScale(60, 1, 90) *
+            Matrix4x4.CreateTranslation(0, -.5f, -20), Vector4.One)]) { Passes = RenderPass.Color });
+        _pages.AppendTo(scene);
+        if (step is 3 or 4)
+        {
+            Mover[0] = new(Matrix4x4.CreateScale(1, 2, .5f) * Matrix4x4.CreateTranslation(step - 3, 1, 3), Vector4.One);
+            scene.Batches.Add(Mover.Bind(Stone, RenderPass.Shadow));
+        }
+        return scene;
+    }
+
+    private static Scene Prepare(GpuHost host, int width, int height, int[] frame)
+    {
+        host.GpuDrivenShadows = frame[0] == Retained && frame[4] != 0;
+        host.ShadowScratchLimit = frame[0] == Retained && frame[5] == 13 ? 0 : 64L * 1024 * 1024;
+        return Build(width, height, frame);
+    }
+
     internal static Scene Build(int width, int height, int[] f)
     {
         int scene = f[0], sun = f[1], cascades = f[2], stable = f[3], contact = f[4], parameter = f[5];
         if (scene == Cache) return BuildCache(width, height, contact != 0, parameter);
+        if (scene == Retained) return District(width, height, contact != 0, parameter);
         var (eye, target, fov) = Camera(scene, parameter, width, height);
         var up = scene == Pan ? -Vector3.UnitZ : Vector3.UnitY;
         var toSun = Sun(sun);
@@ -149,6 +208,7 @@ internal static partial class Program
 
     private static object Splits(Scene scene)
     {
+        if (scene.SunShadows == null) return Array.Empty<object>();
         Span<ShadowCascade> fitted = stackalloc ShadowCascade[SunShadows.MaxCascades];
         var sun = scene.Lighting!.Value;
         int count = SunCascades.Fit(scene.ViewProjection, new(sun.EyeTime.X, sun.EyeTime.Y, sun.EyeTime.Z),
@@ -161,7 +221,7 @@ internal static partial class Program
     public static void Main() { }
 
     [JSExport]
-    public static void Render(int width, int height, int[] frame) => Renderer.Render(Build(width, height, frame));
+    public static void Render(int width, int height, int[] frame) => Renderer.Render(Prepare(Renderer.Host, width, height, frame));
 
     [JSExport]
     public static nint ShadowTexture() => GetGPUTextureNative(ShadowMap(Renderer.Host));
@@ -169,6 +229,7 @@ internal static partial class Program
     [JSExport]
     public static string Describe(int width, int height, int[] frame)
     {
+        if (frame[0] == Retained) return "[]"; // Do not apply edits twice.
         // Reflection-based serialization is disabled in the trimmed browser build.
         var scene = Build(width, height, frame);
         Span<ShadowCascade> fitted = stackalloc ShadowCascade[SunShadows.MaxCascades];
@@ -216,7 +277,8 @@ internal static partial class Program
         for (int i = 0; i < args.Length - 2; i++)
         {
             var frame = args[i + 2].Split(',').Select(int.Parse).ToArray();
-            var scene = Build(width, height, frame);
+            host.CaptureResidentCounts = frame[0] == Retained;
+            var scene = Prepare(host, width, height, frame);
             host.Draw(scene, $"{i}.png");
             Console.WriteLine(JsonSerializer.Serialize(new
             {
@@ -227,7 +289,9 @@ internal static partial class Program
                 }).ToArray(),
                 faces = host.LocalShadowFaces, dropped = host.LocalShadowsDropped,
                 bypassed = host.StaticCascadeBypassed, copyBytes = host.StaticCascadeCopyBytes,
-                depthHash = frame[0] == Cache ? DepthHash(host) : null,
+                depthHash = frame[0] is Cache or Retained ? DepthHash(host) : null,
+                reused = host.ReusedSunDepth, indirect = host.ShadowIndirectDrawCalls, scratch = host.ShadowScratchBytes,
+                candidates = host.ShadowCandidates, visible = host.ShadowVisible, shadowTriangles = host.PassStats(FrameStage.Shadow).Triangles,
                 targets = host.TargetCount, bytes = host.TargetBytes, releases = host.TargetReleases,
                 depth = host.LastTimings.DepthMs.HasValue, splits = Splits(scene)
             }));

@@ -158,6 +158,7 @@ public partial class GpuHost : IDisposable
         Array.Clear(_cachedStats);
         _staticRedraws = 0;
         StaticCascadeBypassed = false;
+        ReusedSunDepth = false;
         StaticCascadeCopyBytes = 0;
         ApplySampleCap();
         ApplyRenderScale();
@@ -201,6 +202,7 @@ public partial class GpuHost : IDisposable
         PrepareAtmosphere(scene);
         PrepareAccumulation(plan);
         if (plan.Has(FrameStage.Shadow)) PrepareSunMap(plan);
+        if (_cascades.Count == 0 && (_staticMap != 0 || _seenCasters.Count != 0)) ReleaseStaticCascades();
         PrepareReflections(plan, scene);
         _localLights.Update(scene, _refractionColor != 0);
         PrepareLocalShadows();
@@ -344,6 +346,7 @@ public partial class GpuHost : IDisposable
         {
             CancelGPUCommandBuffer(commands);
             // Nothing queued by this frame reached the device.
+            ReleaseStaticCascades();
             ReleaseUploads();
             ReleaseResidents();
             throw;
@@ -353,6 +356,7 @@ public partial class GpuHost : IDisposable
         catch
         {
             // The next draw must recreate any uploads and visibility lists from the failed frame.
+            ReleaseStaticCascades();
             ReleaseResidents();
             ReleaseUploads();
             throw;

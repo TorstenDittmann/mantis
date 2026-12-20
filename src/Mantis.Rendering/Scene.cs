@@ -142,6 +142,17 @@ public enum RenderPass
     Accumulate = 16
 }
 
+/// <summary>Inputs that can change a custom vertex program's shadow silhouette between frames.</summary>
+public enum ShadowVertexMotion
+{
+    /// <summary>Time, wind or other frame inputs can move vertices. Always redraw.</summary>
+    Dynamic,
+    /// <summary>Only the immutable mesh, material and instances determine the silhouette.</summary>
+    Fixed,
+    /// <summary>The silhouette also depends on the world-space eye, for example distance-faded cards.</summary>
+    Eye
+}
+
 /// <summary>Arrays are immutable by default. For frequent changes use DynamicInstances.Bind.</summary>
 public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
 {
@@ -153,6 +164,9 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     /// ResidentScene sets this automatically. Leave it false for moving objects.
     /// </summary>
     public bool StaticTransforms { get; init; }
+    /// <summary>Opt a custom vertex program into SunShadows.ReuseTiles. The default redraws
+    /// every frame. Does not override skinning, dynamic arrays or built-in foliage motion.</summary>
+    public ShadowVertexMotion ShadowMotion { get; init; }
     /// <summary>
     /// Soft edge of a transparent draw in world units, zero for a hard edge. Alpha fades out over this
     /// distance in front of opaque geometry, so mist, smoke and light shafts do not show a seam where

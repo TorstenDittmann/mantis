@@ -86,6 +86,12 @@ public partial class GpuHost
     private void DrawCascades(nint commands, Scene scene)
     {
         bool cached = PrepareStaticCascades(scene);
+        // The sampled atlas is already complete only if it has no old moving overlay and
+        // there is nothing to overlay this frame. Otherwise restore static depth first.
+        bool staticOnly = cached && scene.SunShadows!.ReuseTiles && !_movingCasters;
+        ReusedSunDepth = staticOnly && _sampledStatic && _staticRedraws == 0;
+        _sampledStatic = staticOnly;
+        if (ReusedSunDepth) return;
         int size = _cascades.Resolution;
         if (cached && _staticRedraws != 0)
         {
@@ -123,6 +129,12 @@ public partial class GpuHost
                 new GPUTextureLocation { Texture = _shadowMap }, (uint)_shadowWidth, (uint)_shadowHeight, 1, false);
             EndGPUCopyPass(copier);
             StaticCascadeCopyBytes = (long)_shadowWidth * _shadowHeight * sizeof(float);
+            if (staticOnly)
+            {
+                for (int i = 0; i < _cascades.Count; i++)
+                    if ((_staticRedraws & (1 << i)) != 0) _cascadeStats[i] = _staticStats[i];
+                return;
+            }
         }
         var depth = DepthTarget(_shadowMap, cached ? GPULoadOp.Load : GPULoadOp.Clear);
         var moving = Require(BeginGPURenderPass(commands, nint.Zero, 0, depth));
@@ -149,10 +161,15 @@ public partial class GpuHost
         StencilLoadOp = GPULoadOp.DontCare, StencilStoreOp = GPUStoreOp.DontCare
     };
 
-    // One entry per static caster, compared by reference for arrays. Shadows read only geometry,
-    // instances and the cutout inputs, so a new surface shader instance on the same arrays keeps the cache.
+    // Compare arrays by reference. Colour-only program changes keep the depth, while a vertex
+    // function or a changed cutout input can change the silhouette.
     private readonly record struct StaticCaster(Vertex[] Vertices, uint[] Indices, Instance[] Instances,
-        SurfaceMaps? Maps, Vector2[]? Uv1, PbrMaterial? Material, bool Shaded, int Cascades);
+        SurfaceMaps? Maps, Vector2[]? Uv1, PbrMaterial? Material, bool Shaded, int Cascades,
+        ShaderMaterial? VertexProgram, Vector3? Eye, BatchBounds? Bounds)
+    {
+        // Array identity distributes the keys. Equality still checks every cutout and depth input.
+        public override int GetHashCode() => HashCode.Combine(Vertices, Indices, Instances, Cascades);
+    }
 
     // Eligible casters of the last frame, those of this frame, and the set held in the static atlas.
     private HashSet<StaticCaster> _seenCasters = [], _nextCasters = [];
@@ -165,6 +182,11 @@ public partial class GpuHost
     private nint _staticMap, _fillPipeline;
     private int _staticValid, _staticRedraws;
     private bool _allChangedLastFrame;
+    private bool _sampledStatic, _movingCasters, _countedStatic, _culledStatic;
+    private Vector3 _lastShadowEye;
+
+    /// <summary>The previous sampled sun atlas was reused without a draw or copy.</summary>
+    public bool ReusedSunDepth { get; private set; }
 
     /// <summary>True when consecutive full invalidations sent all casters directly to the sampled atlas.</summary>
     public bool StaticCascadeBypassed { get; private set; }
@@ -189,28 +211,42 @@ public partial class GpuHost
         _nextCasters.Clear();
         _keptCasters.Clear();
         bool enabled = scene.SunShadows is { CacheStatic: true };
+        bool tiles = enabled && scene.SunShadows!.ReuseTiles;
+        var camera = scene.Lighting.GetValueOrDefault().EyeTime;
+        var eye = new Vector3(camera.X, camera.Y, camera.Z);
+        // Streaming a new caster into a moving view should not evict a whole tile. Overlay
+        // arrivals until the eye holds still. Departures always invalidate the old depth.
+        bool moving = tiles && _cachedCasters.Count != 0 && eye != _lastShadowEye;
+        _lastShadowEye = eye;
+        _movingCasters = false;
         foreach (var batch in scene.Batches)
         {
             bool cached = false;
-            if (enabled && CastsSunShadow(batch) && batch.StaticShadow)
+            bool casts = enabled && CastsSunShadow(batch);
+            if (casts && CanCache(batch, tiles))
             {
                 var mesh = batch.Mesh;
                 bool mapped = mesh.Maps != null;
+                var vertex = mesh.Shading?.Shader.Vertex == null ? null : mesh.Shading;
+                bool ranged = batch.Resident is { Ranged: true } || vertex != null && batch.ShadowMotion == ShadowVertexMotion.Eye;
                 var key = new StaticCaster(mesh.Vertices, mesh.Indices, batch.Instances, mesh.Maps, mapped ? mesh.Uv1 : null,
-                    mapped ? mesh.Material : null, mapped && mesh.Shading != null, batch.ShadowCascades & Batch.AllCascades);
+                    mapped ? mesh.Material : null, mapped && mesh.Shading != null, batch.ShadowCascades & Batch.AllCascades,
+                    vertex, ranged ? eye : null, tiles ? CasterBounds(batch) : null);
                 _nextCasters.Add(key);
-                if (_seenCasters.Contains(key))
+                if ((moving ? _cachedCasters : _seenCasters).Contains(key))
                 {
                     cached = true;
                     _keptCasters.Add(key);
                 }
             }
+            if (casts && !cached) _movingCasters = true;
             _batchCached.Add(cached);
         }
         (_seenCasters, _nextCasters) = (_nextCasters, _seenCasters);
         if (_keptCasters.Count == 0)
         {
-            ReleaseStaticCascades();
+            // Keep this frame's candidates for their second observation.
+            ReleaseStaticCascades(forget: false);
             return false;
         }
         if (_staticMap == 0)
@@ -220,20 +256,20 @@ public partial class GpuHost
             _staticValid = 0;
         }
         _fillPipeline = _fillPipeline != 0 ? _fillPipeline : CreateFillPipeline();
-        // Depth keeps the nearest caster, so order does not matter. Any change redraws every cascade.
-        bool castersChanged = !_keptCasters.SetEquals(_cachedCasters);
-        if (castersChanged)
+        // Depth keeps the nearest caster, so order does not matter. Test both old and new
+        // bounds on replacement. A changed projection already invalidates the entire tile.
+        int all = (1 << _cascades.Count) - 1;
+        int changed = 0;
+        if (!_keptCasters.SetEquals(_cachedCasters))
         {
-            _staticValid = 0;
+            changed = tiles ? ChangedTiles(_cachedCasters, _keptCasters) | ChangedTiles(_keptCasters, _cachedCasters) : all;
             _cachedCasters.Clear();
             _cachedCasters.UnionWith(_keptCasters);
         }
         // While bypassed the matrices describe the last observation, but no depth is valid.
         // Compare fits independently of validity so a stable frame can refill the atlas.
-        int changed = 0;
         for (int i = 0; i < _cascades.Count; i++)
-            if (castersChanged || _staticMatrices[i] != _cascades.Matrix(i)) changed |= 1 << i;
-        int all = (1 << _cascades.Count) - 1;
+            if (_staticMatrices[i] != _cascades.Matrix(i)) changed |= 1 << i;
         StaticCascadeBypassed = _allChangedLastFrame && changed == all;
         _allChangedLastFrame = changed == all;
         if (StaticCascadeBypassed)
@@ -242,6 +278,11 @@ public partial class GpuHost
             for (int i = 0; i < _cascades.Count; i++) _staticMatrices[i] = _cascades.Matrix(i);
             return false;
         }
+        // A diagnostic enabled on a warm cache needs a fresh indirect count for each tile.
+        bool count = CaptureResidentCounts && !OperatingSystem.IsBrowser();
+        if ((count && !_countedStatic) || CullInstances != _culledStatic) _staticValid = 0;
+        _countedStatic = count;
+        _culledStatic = CullInstances;
         _staticRedraws = changed | (all & ~_staticValid);
         // Each tile reused only the blocks that survived culling when it was populated.
         for (int i = 0; i < _cascades.Count; i++)
@@ -249,19 +290,64 @@ public partial class GpuHost
         return true;
     }
 
+    internal static bool CanCache(in Batch batch, bool tiles)
+    {
+        var mesh = batch.Mesh;
+        if (mesh.Maps?.BaseColor?.Image.Feed != null) return false;
+        if (batch.StaticShadow) return true;
+        if (!tiles || mesh.Skin != null || mesh.VertexRevision != 0 || batch.InstanceRevision != 0) return false;
+        if (mesh.Shading?.Shader.Vertex != null)
+            return batch.ShadowMotion is ShadowVertexMotion.Fixed or ShadowVertexMotion.Eye;
+        return mesh.Surface != Surface.Foliage;
+    }
+
+    private static BatchBounds CasterBounds(in Batch batch)
+    {
+        if (batch.Resident != null) return batch.Resident.Bounds;
+        if (batch.Bounds is { } bounds) return bounds;
+        var blocks = InstanceBlocks.Of(batch);
+        Vector3 min = blocks.Min(0), max = blocks.Max(0);
+        for (int i = 1; i < blocks.Count; i++)
+        {
+            min = Vector3.Min(min, blocks.Min(i));
+            max = Vector3.Max(max, blocks.Max(i));
+        }
+        return new(min, max);
+    }
+
+    private int ChangedTiles(HashSet<StaticCaster> from, HashSet<StaticCaster> to)
+    {
+        int mask = 0;
+        foreach (var caster in from)
+        {
+            if (to.Contains(caster)) continue;
+            for (int i = 0; i < _cascades.Count; i++)
+            {
+                int bit = 1 << i;
+                if ((caster.Cascades & ~mask & bit) == 0) continue;
+                if (caster.Bounds is not { } box || Geometry.Visible(box.Min, box.Max, _cascades.Matrix(i))) mask |= bit;
+            }
+        }
+        return mask;
+    }
+
     // Mirrors the shadow filter in DrawBatches.
-    private static bool CastsSunShadow(in Batch batch) => (batch.Passes & RenderPass.Shadow) != 0
-        && (batch.ShadowCascades & Batch.AllCascades) != 0
+    private bool CastsSunShadow(in Batch batch) => (batch.Passes & RenderPass.Shadow) != 0
+        && (batch.ShadowCascades & ((1 << _cascades.Count) - 1)) != 0
         && batch.Instances.Length != 0 && batch.Mesh.Indices.Length != 0
         && batch.Mesh.Surface is not (Surface.Water or Surface.Smoke or Surface.Sky);
 
-    private void ReleaseStaticCascades()
+    private void ReleaseStaticCascades(bool forget = true)
     {
+        _sampledStatic = false;
         ReleaseTarget(_staticMap);
         _staticMap = 0;
         _staticValid = 0;
         _allChangedLastFrame = false;
         _cachedCasters.Clear();
+        _nextCasters.Clear();
+        _keptCasters.Clear();
+        if (forget) _seenCasters.Clear();
     }
 
     // A depth-only triangle over the viewport at the far plane, written whatever depth it covers.
