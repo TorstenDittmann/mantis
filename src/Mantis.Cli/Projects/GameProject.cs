@@ -7,7 +7,7 @@ namespace Mantis.Cli;
 /// Project source is user code. Build only for explicit commands in trusted projects.
 /// Comparison, stepping, inspection and static reviews need neither a build nor source.
 /// </summary>
-internal sealed class GameProject
+internal sealed partial class GameProject
 {
     /// <summary>The framework of the engine and its host templates. A game must target the same one.</summary>
     internal const string Framework = "net11.0";
@@ -134,13 +134,14 @@ internal sealed class GameProject
         using var lease = ProjectLease.Acquire(path, token);
         var project = new GameProject(path, source);
         bool? aot = Hosts.AotOption(ref args);
-        if (args is ["export", "web" or "desktop", "--out", var destination])
+        if (args is ["export", ..])
         {
-            AssetPrep.CheckExport(path, args[1], token);
-            Finishes.Ensure(path, args[1], token);
+            var export = ParseExport(args, aot);
+            AssetPrep.CheckExport(path, export.Platform, token);
+            Finishes.Ensure(path, export.Platform, token);
             int status = project.Invoke("headless", ["check"], TextWriter.Null, error, token);
             if (status != 0) return status;
-            return Hosts.Export(args[1], destination, output, project.Prepare(args[1]), project._root, token, aot, error);
+            return project.Export(export, output, error, token);
         }
         if (args[0] is "play" or "capture" or "sequence" || (args[0] == "benchmark" && !args.Contains("--headless")))
             Finishes.Ensure(path, "desktop", token);

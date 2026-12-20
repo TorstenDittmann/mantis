@@ -14,6 +14,8 @@
     <TrimmerRemoveSymbols>true</TrimmerRemoveSymbols>
     <!-- Games keep their own clocks. Skip the time zone database and lookup code. -->
     <InvariantTimezone>true</InvariantTimezone>
+    <!-- Exports with asset packs. The host fetches core.mpak only in those. -->
+    <DefineConstants Condition="'$(MantisAssetPacks)' == 'true'">$(DefineConstants);MANTIS_ASSET_PACKS</DefineConstants>
   </PropertyGroup>
   <!-- mantis export web compiles ahead of time by default. AOT strips IL from the linked assemblies, so keep
        its build apart or a later interpreted export reuses them and fails at startup. Keep the builder's SDK path

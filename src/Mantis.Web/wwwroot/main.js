@@ -300,6 +300,7 @@ async function start() {
         read: key => localStorage.getItem(key),
         write: (key, value) => localStorage.setItem(key, value)
     });
+    if (game.MountAssetPacks) await game.MountAssetPacks(new URL('assets/', document.baseURI).href);
     const last = standalone && game.ConfigureLive
         ? game.ConfigureLive(setting) : game.Configure(setting, trace ?? '');
     if (game.Seed) {
