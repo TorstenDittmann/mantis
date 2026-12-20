@@ -51,6 +51,8 @@ public static unsafe partial class Api
         GPUTextureUsageFlags usage)
     {
         var owner = Get<Device>(device);
+        if (type == GPUTextureType.TextureType2DArray)
+            return format == GPUTextureFormat.D32Float && (usage & GPUTextureUsageFlags.ColorTarget) == 0;
         if (type != GPUTextureType.TextureType2D) return false;
         if (format is GPUTextureFormat.BC5RGUnorm or GPUTextureFormat.BC7RGBAUnorm or GPUTextureFormat.BC7RGBAUnormSRGB)
             return owner.Bc && (usage & ~GPUTextureUsageFlags.Sampler) == 0;
@@ -73,9 +75,16 @@ public static unsafe partial class Api
     {
         var owner = Get<Device>(device);
         bool volume = info.Type == GPUTextureType.TextureType3D;
-        if (!volume && (info.Type != GPUTextureType.TextureType2D || info.LayerCountOrDepth > 1))
+        bool array = info.Type == GPUTextureType.TextureType2DArray;
+        if (array && (!GPUTextureSupportsFormat(device, info.Format, info.Type, info.Usage) || info.LayerCountOrDepth == 0 ||
+            info.NumLevels > 1 || info.SampleCount != GPUSampleCount.SampleCount1))
         {
-            Fail("Only single-layer 2D textures and 3D textures are supported.");
+            Fail("2D arrays require depth layers, one level and one sample.");
+            return 0;
+        }
+        if (!volume && !array && (info.Type != GPUTextureType.TextureType2D || info.LayerCountOrDepth > 1))
+        {
+            Fail("Expected a 2D texture, a depth array or a 3D texture.");
             return 0;
         }
         if (volume && (info.NumLevels > 1 || info.SampleCount != GPUSampleCount.SampleCount1))
@@ -93,7 +102,7 @@ public static unsafe partial class Api
             Samples = Samples(info.SampleCount),
             Depth = info.Format == GPUTextureFormat.D32Float,
             Volume = volume,
-            Layers = volume ? Math.Max(1, info.LayerCountOrDepth) : 1,
+            Layers = volume || array ? Math.Max(1, info.LayerCountOrDepth) : 1,
             Unfilterable = info.Format is GPUTextureFormat.D32Float or GPUTextureFormat.R32G32B32A32Float
         };
         var usage = N.TextureUsage.None;
@@ -117,6 +126,12 @@ public static unsafe partial class Api
         view.BaseArrayLayer = 0;
         view.ArrayLayerCount = 1;
         texture.View = W.TextureCreateView(texture.Handle, &view);
+        if (array)
+        {
+            view.Dimension = N.TextureViewDimension._2DArray;
+            view.ArrayLayerCount = texture.Layers;
+            texture.ArrayView = W.TextureCreateView(texture.Handle, &view);
+        }
         return Handle(texture);
     }
 
@@ -130,6 +145,10 @@ public static unsafe partial class Api
 
     private static void ReleaseTexture(Texture texture)
     {
+        if (texture.LayerViews != null)
+            foreach (var view in texture.LayerViews)
+                if (view != 0) W.TextureViewRelease(view);
+        if (texture.ArrayView != 0) W.TextureViewRelease(texture.ArrayView);
         if (texture.LevelViews != null)
             foreach (var view in texture.LevelViews)
                 if (view != 0) W.TextureViewRelease(view);
@@ -288,6 +307,12 @@ public static unsafe partial class Api
             Fail("Shaders must be WGSL.");
             return 0;
         }
+        if (info.DepthArraySlots > ushort.MaxValue || (info.DepthArraySlots & (info.VolumeSlots | info.MultisampledSlots)) != 0
+            || info.NumSamplers < 16 && info.DepthArraySlots >> (int)info.NumSamplers != 0)
+        {
+            Fail("Depth arrays require distinct, declared 2D array slots.");
+            return 0;
+        }
         // naga names a GLSL entry point main.
         int length = code.IndexOf((byte)0) is >= 0 and var end ? end : code.Length;
         code = code[..length];
@@ -311,6 +336,7 @@ public static unsafe partial class Api
             Uniforms = info.NumUniformBuffers,
             Multisampled = info.MultisampledSlots,
             Volumes = info.VolumeSlots,
+            DepthArrays = info.DepthArraySlots,
             Entry = entrypoint,
             Hash = hash
         });
@@ -339,8 +365,9 @@ public static unsafe partial class Api
         var pipeline = new Pipeline
         {
             Device = owner,
-            Vertex = new Shader { Module = vertex.Module, Stage = vertex.Stage, Samplers = vertex.Samplers, Uniforms = vertex.Uniforms, Multisampled = vertex.Multisampled, Entry = vertex.Entry, Hash = vertex.Hash },
-            Fragment = new Shader { Module = fragment.Module, Stage = fragment.Stage, Samplers = fragment.Samplers, Uniforms = fragment.Uniforms, Multisampled = fragment.Multisampled, Entry = fragment.Entry, Hash = fragment.Hash },
+            // The module references above belong to the pipeline. Keep the complete sampler layout.
+            Vertex = vertex,
+            Fragment = fragment,
             Info = info,
             Buffers = buffers.ToArray(),
             Attributes = attributes.ToArray(),
@@ -375,19 +402,23 @@ public static unsafe partial class Api
     private const int MultisampledBit = 32;
     // Bit 16 + n marks a 3D texture in slot n. A stage has at most 16 texture slots.
     private const int VolumeBit = 16;
+    private const int DepthArrayBit = 48;
 
-    // Before any texture is bound, the slots a shader declares multisampled or 3D.
+    // The initial layout also has to match the dimensions declared in the shader.
     private static ulong DefaultSignature(Shader shader) =>
-        (ulong)shader.Multisampled | ((ulong)shader.Multisampled << MultisampledBit) | ((ulong)shader.Volumes << VolumeBit);
+        shader.Multisampled | shader.DepthArrays | ((ulong)shader.Multisampled << MultisampledBit)
+        | ((ulong)shader.Volumes << VolumeBit) | ((ulong)shader.DepthArrays << DepthArrayBit);
 
-    private static ulong Signature(uint count, GPUTextureSamplerBinding[]? bindings)
+    private static ulong Signature(Shader shader, GPUTextureSamplerBinding[]? bindings)
     {
-        ulong signature = 0;
+        ulong signature = (ulong)shader.DepthArrays << DepthArrayBit;
         if (bindings == null) return signature;
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < shader.Samplers; i++)
         {
             if (bindings[i].Texture == 0) continue;
             var texture = Get<Texture>(bindings[i].Texture);
+            if ((shader.DepthArrays & (1u << i)) != 0 && texture.ArrayView == 0)
+                throw new ArgumentException($"Expected a depth array at texture slot {i}.");
             if (texture.Samples > 1) signature |= (1ul << i) | (1ul << (MultisampledBit + i));
             else if (texture.Unfilterable) signature |= 1ul << i;
             if (texture.Volume) signature |= 1ul << (VolumeBit + i);
@@ -442,6 +473,7 @@ public static unsafe partial class Api
             {
                 SampleType = unfilterable ? N.TextureSampleType.UnfilterableFloat : N.TextureSampleType.Float,
                 ViewDimension = (signature & (1ul << (VolumeBit + i))) != 0 ? N.TextureViewDimension._3D
+                    : (signature & (1ul << (DepthArrayBit + i))) != 0 ? N.TextureViewDimension._2DArray
                     : N.TextureViewDimension._2D,
                 // A multisampled texture is read per sample with textureLoad, never filtered.
                 Multisampled = (signature & (1ul << (MultisampledBit + i))) != 0 ? 1u : 0u

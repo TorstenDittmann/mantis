@@ -82,6 +82,8 @@ public static partial class Api
         public uint MultisampledSlots;
         /// <summary>Bit n marks sampler slot n as a texture_3d&lt;f32&gt;.</summary>
         public uint VolumeSlots;
+        /// <summary>Bit n samples all layers of a 2D depth array in slot n. Ordinary 2D slots see layer zero.</summary>
+        public uint DepthArraySlots;
     }
 
     public struct GPUVertexBufferDescription
@@ -161,6 +163,7 @@ public static partial class Api
     public struct GPUDepthStencilTargetInfo
     {
         public nint Texture;
+        public uint Layer;
         public float ClearDepth;
         public GPULoadOp LoadOp, StencilLoadOp;
         public GPUStoreOp StoreOp, StencilStoreOp;

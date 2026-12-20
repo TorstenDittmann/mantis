@@ -715,11 +715,11 @@ export async function install(dotnetRuntime, target, { pipelineCache = true, ...
  * Copy an RGBA8 texture into a buffer behind the work already queued and resolve with its rows, unpadded.
  * Pass the handle C# got from Api.GetGPUTextureNative. Other formats pass their bytes per pixel and get raw bytes.
  */
-export async function readTexture(handle, width, height, pixelBytes = 4) {
+export async function readTexture(handle, width, height, pixelBytes = 4, layer = 0) {
     const rowBytes = width * pixelBytes, padded = Math.ceil(rowBytes / 256) * 256;
     const buffer = device.createBuffer({ size: padded * height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
     const encoder = device.createCommandEncoder();
-    encoder.copyTextureToBuffer({ texture: get(handle) }, { buffer, bytesPerRow: padded }, [width, height]);
+    encoder.copyTextureToBuffer({ texture: get(handle), origin: [0, 0, layer] }, { buffer, bytesPerRow: padded }, [width, height]);
     device.queue.submit([encoder.finish()]);
     await buffer.mapAsync(GPUMapMode.READ);
     const source = new Uint8Array(buffer.getMappedRange());
