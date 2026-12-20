@@ -15,11 +15,12 @@ using Mantis.Native;
 namespace Mantis.Probe;
 
 // Cascaded sun shadows over a flat yard. Frame fields: scene, sun, cascades, stable texels,
-// contact shadows (the static cache for the cache scene), then a scene parameter (camera step
-// or local shadow budget).
+// contact shadows (the static cache for the cache scene), then a scene parameter (camera step,
+// local shadow budget, or for the masked scene 0 to split the casters between the near cascade and the
+// rest and 1 to keep them in the near cascade only).
 internal static partial class Program
 {
-    internal const int Yard = 0, Pan = 1, Contact = 2, Budget = 3, Cache = 4;
+    internal const int Yard = 0, Pan = 1, Contact = 2, Budget = 3, Cache = 4, Masked = 5;
 
     // Inspect the final depth texture in the fixture only. A color comparison misses hidden casters.
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_shadowMap")]
@@ -126,6 +127,12 @@ internal static partial class Program
         var instances = Casters.Select(c => new Instance(
             Matrix4x4.CreateScale(c.Size) * Matrix4x4.CreateTranslation(c.Center), Vector4.One)).ToArray();
         // Shadow-only casters leave the camera image as floor and shadow, so probes need no masks.
+        if (scene == Masked)
+        {
+            result.Batches.Add(new(Stone, instances) { Passes = RenderPass.Shadow, ShadowCascades = 0b0001 });
+            if (parameter == 0) result.Batches.Add(new(Stone, instances) { Passes = RenderPass.Shadow, ShadowCascades = 0b1110 });
+            return result;
+        }
         result.Batches.Add(new(Stone, instances) { Passes = RenderPass.Shadow });
         if (scene == Budget)
         {

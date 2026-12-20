@@ -108,7 +108,7 @@ public partial class GpuHost
                     long triangles = Triangles;
                     BindGPUGraphicsPipeline(pass, _shadowPipeline);
                     DrawBatches(commands, pass, scene, RenderPass.Shadow, _shadowPipeline, _cascades.Matrix(i),
-                        casters: Casters.Static);
+                        casters: Casters.Static, cascade: i);
                     _staticStats[i] = new(DrawCalls - calls, Triangles - triangles);
                     _staticMatrices[i] = _cascades.Matrix(i);
                 }
@@ -135,7 +135,7 @@ public partial class GpuHost
                 BindGPUGraphicsPipeline(moving, _shadowPipeline);
                 SetGPUViewport(moving, new GPUViewport { X = i * size, Y = 0, W = size, H = size, MinDepth = 0, MaxDepth = 1 });
                 DrawBatches(commands, moving, scene, RenderPass.Shadow, _shadowPipeline, _cascades.Matrix(i),
-                    casters: cached ? Casters.Moving : Casters.All);
+                    casters: cached ? Casters.Moving : Casters.All, cascade: i);
                 var redrawn = (_staticRedraws & (1 << i)) != 0 ? _staticStats[i] : default;
                 _cascadeStats[i] = new(DrawCalls - calls + redrawn.DrawCalls, Triangles - triangles + redrawn.Triangles);
             }
@@ -152,7 +152,7 @@ public partial class GpuHost
     // One entry per static caster, compared by reference for arrays. Shadows read only geometry,
     // instances and the cutout inputs, so a new surface shader instance on the same arrays keeps the cache.
     private readonly record struct StaticCaster(Vertex[] Vertices, uint[] Indices, Instance[] Instances,
-        SurfaceMaps? Maps, Vector2[]? Uv1, PbrMaterial? Material, bool Shaded);
+        SurfaceMaps? Maps, Vector2[]? Uv1, PbrMaterial? Material, bool Shaded, int Cascades);
 
     // Eligible casters of the last frame, those of this frame, and the set held in the static atlas.
     private HashSet<StaticCaster> _seenCasters = [], _nextCasters = [];
@@ -197,7 +197,7 @@ public partial class GpuHost
                 var mesh = batch.Mesh;
                 bool mapped = mesh.Maps != null;
                 var key = new StaticCaster(mesh.Vertices, mesh.Indices, batch.Instances, mesh.Maps, mapped ? mesh.Uv1 : null,
-                    mapped ? mesh.Material : null, mapped && mesh.Shading != null);
+                    mapped ? mesh.Material : null, mapped && mesh.Shading != null, batch.ShadowCascades & Batch.AllCascades);
                 _nextCasters.Add(key);
                 if (_seenCasters.Contains(key))
                 {
@@ -251,6 +251,7 @@ public partial class GpuHost
 
     // Mirrors the shadow filter in DrawBatches.
     private static bool CastsSunShadow(in Batch batch) => (batch.Passes & RenderPass.Shadow) != 0
+        && (batch.ShadowCascades & Batch.AllCascades) != 0
         && batch.Instances.Length != 0 && batch.Mesh.Indices.Length != 0
         && batch.Mesh.Surface is not (Surface.Water or Surface.Smoke or Surface.Sky);
 

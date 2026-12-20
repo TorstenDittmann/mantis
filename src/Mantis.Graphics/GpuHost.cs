@@ -531,7 +531,7 @@ public partial class GpuHost : IDisposable
     // depth prepass draws the casters visible in the color pass with the camera matrix, at the
     // lit sample count, into the attachment the opaque pass then continues on.
     private void DrawBatches(nint commands, nint pass, Scene scene, RenderPass required, nint pipeline,
-        Matrix4x4? light = null, bool camera = false, Casters casters = Casters.All)
+        Matrix4x4? light = null, bool camera = false, Casters casters = Casters.All, int cascade = -1)
     {
         var active = required == RenderPass.Shadow ? null : _activeCamera;
         var uniforms = new LitUniforms
@@ -608,6 +608,8 @@ public partial class GpuHost : IDisposable
             }
             if (casters != Casters.All && _batchCached[index] != (casters == Casters.Static))
                 continue;
+            // A sun cascade draws only the batches that cast into it.
+            if (cascade >= 0 && (batch.ShadowCascades & (1 << cascade)) == 0) continue;
             if (shadow && (fogDepth ? mesh.Surface is Surface.Smoke or Surface.Sky
                     : mesh.Surface is Surface.Water or Surface.Smoke or Surface.Sky))
                 continue;

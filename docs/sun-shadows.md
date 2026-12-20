@@ -55,6 +55,18 @@ Submit static casters consistently. Culling shadow casters against the camera ch
 
 Each cascade uses 12 fixed Poisson taps with the radius given by `Softness`. Because the pattern is fixed to the shadow map, it moves with the ground rather than the screen. The normal offset is 1.4 texels and the constant depth bias 0.6 texels, so thin casters still reach the depth test. A wide filter on a tilted face would otherwise compare its outer taps with the face itself. The shader derives the receiver's depth slope in the map from screen derivatives of its world position. Each tap is compared with that plane at its own offset. The correction is limited to four filter radii at grazing angles.
 
+## Cheaper casters in far cascades
+
+Far cascades spread each texel over more of the world, so detail that the near cascades need is lost there. `Batch.ShadowCascades` limits a batch to some cascades: bit i is cascade i, nearest first, and the default `Batch.AllCascades` is every cascade. Submit the detailed mesh for the near cascades and a reduced copy for the far ones:
+
+```csharp
+var proxy = MeshReducer.ShadowProxy(rock, .3f);  // once, at load
+scene.Batches.Add(new Batch(rock, placements) { ShadowCascades = 0b011 });
+scene.Batches.Add(new Batch(proxy, placements) { Passes = RenderPass.Shadow, ShadowCascades = 0b100 });
+```
+
+`MeshReducer.ShadowProxy` joins vertices at the same position, since split normals and UVs do not change depth, drops the material, maps and shading and reduces the triangles with the same quadric reducer as `mantis prepare`. Its vertices are a subset of the source positions. Use it only for meshes without alpha cutouts or vertex functions, whose shadows depend on the maps or the shader. Local light shadows ignore `ShadowCascades`. The static cache treats a batch with another cascade mask as another caster. [First Light](../samples/FirstLight/README.md#how-it-is-drawn) draws bark, stones, cliffs and conifers this way.
+
 ## Contact shadows
 
 Depth bias can detach a shadow from the object that casts it. With `ContactLength` above zero the plan adds a `Depth` stage before `Opaque`. It draws batches flagged `Both` into a sampled camera depth target. The lit shader marches eight steps toward the sun in screen space. A caster less than one ray length in front of a step darkens the sun term. Only casters seen by the camera contribute. Batches flagged `Color` only, such as the ground, never cast contact shadows.

@@ -1,6 +1,6 @@
 // Check cascaded sun shadows on SDL and the web: thin casters at noon and sunset, blended cascade
 // transitions, contact shadows, local shadow budgets, per-cascade counts, shimmer under motion and
-// cached static casters, which must match drawing every caster every frame.
+// cached static casters, which must match drawing every caster every frame, and casters limited to some cascades.
 // Usage: dotnet run tests/cascades-smoke.cs -- [--out NEW_DIRECTORY]
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
@@ -8,7 +8,7 @@ using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 const int Width = 241, Height = 161;
-const int Yard = 0, Pan = 1, Contact = 2, Budget = 3, Cache = 4;
+const int Yard = 0, Pan = 1, Contact = 2, Budget = 3, Cache = 4, Masked = 5;
 const int CacheSteps = 15;
 const int Noon = 0, Sunset = 1;
 // scene, sun, cascades, stable texels, contact shadows, camera step or local shadow budget
@@ -21,6 +21,8 @@ int[][] frames =
     [Budget, Noon, 4, 1, 0, 7], [Budget, Noon, 4, 1, 0, 24], [Budget, Noon, 1, 1, 0, 1],
     // The fifth field turns the static cache on, then off, over the same camera path.
     .. new[] { 1, 0 }.SelectMany(cached => Enumerable.Range(0, CacheSteps).Select(step => new[] { Cache, Sunset, 4, 1, cached, step })),
+    // The yard at noon with its casters split between the near cascade and the rest, then in the near one only.
+    [Masked, Noon, 4, 1, 0, 0], [Masked, Noon, 4, 1, 0, 1],
 ];
 var firstCache = Array.FindIndex(frames, f => f.SequenceEqual([Cache, Sunset, 4, 1, 1, 0]));
 (double[] Center, double[] Size)[] casters =
@@ -274,6 +276,25 @@ void Verify(string nativeDir, JsonNode[] results, string? output, bool native)
             var mask = CheckCache(name, n, frame, result);
             if (frame[4] != 0)
                 masks.Add(mask);
+            continue;
+        }
+        if (scene == Masked)
+        {
+            // Splitting the casters between cascades draws the same depth as one batch in all of them.
+            // Kept to the near cascade, the others draw nothing and its shadows end at its split.
+            var cascades = result["cascades"]!.AsArray();
+            var reference = results[Array.FindIndex(frames, f => f.SequenceEqual([Yard, Noon, 4, 1, 0, 0]))];
+            if (parameter == 0)
+            {
+                Check.That(JsonNode.DeepEquals(cascades, reference["cascades"]), (name, n, cascades.ToJsonString()));
+                Check.That(image.SameAs(images[0]), ("split casters differ from one batch", name));
+            }
+            else
+            {
+                Check.That(JsonNode.DeepEquals(cascades[0], reference["cascades"]![0]), (name, n, cascades.ToJsonString()));
+                Check.That(cascades.Skip(1).All(c => (int)c!["drawCalls"]! == 0 && (int)c["triangles"]! == 0), (name, n, cascades.ToJsonString()));
+                Check.That(!image.SameAs(images[0]), ("far cascades kept casters outside their mask", name));
+            }
             continue;
         }
         // Every cascade draws the same casters. The counts appear in the profile. New arrays every
