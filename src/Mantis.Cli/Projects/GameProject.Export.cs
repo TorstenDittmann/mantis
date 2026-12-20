@@ -63,8 +63,8 @@ internal sealed partial class GameProject
     private int Export(ExportOptions options, TextWriter output, TextWriter error, CancellationToken token)
     {
         bool packs = options.Packs ?? File.Exists(Path.Combine(_path, "Assets", AssetGroups.FileName));
-        if (packs && !File.ReadAllText(Path.Combine(_path, "Game.csproj")).Contains("MantisAssetPacks", StringComparison.Ordinal))
-            throw new ArgumentException("Game.csproj embeds Assets/ in every build. Add Condition=\"'$(MantisAssetPacks)' != 'true'\" " +
+        if (packs && !File.ReadAllText(ProjectFile).Contains("MantisAssetPacks", StringComparison.Ordinal))
+            throw new ArgumentException($"{Path.GetFileName(ProjectFile)} embeds Assets/ in every build. Add Condition=\"'$(MantisAssetPacks)' != 'true'\" " +
                 "to its EmbeddedResource, as in a new project, to export asset packs.");
         string project = Prepare(options.Platform);
         string[] properties = packs ? ["-p:MantisAssetPacks=true"] : [];
@@ -73,7 +73,7 @@ internal sealed partial class GameProject
         {
             return Hosts.Export(options.Platform, options.Out, output, project, _root, token, options.Aot, error, properties,
                 directory => { if (packs) AssetPacks.Write(assets, Path.Combine(directory, AssetPacks.Folder)); },
-                packs ? "packs" : "embedded");
+                packs ? "packs" : "embedded", Executable);
         }
         return ExportTargets(options, project, properties, packs, output, token);
     }
@@ -83,7 +83,7 @@ internal sealed partial class GameProject
         string destination = Path.TrimEndingDirectorySeparator(Path.GetFullPath(options.Out));
         if (Path.Exists(destination)) throw new ArgumentException("Choose a new output directory for the desktop export.");
         var timer = Stopwatch.StartNew();
-        var info = ShipInfo.Read(_path);
+        var info = ShipInfo.Read(_path, ProjectFile);
         string parent = Path.GetDirectoryName(destination) ?? throw new ArgumentException("Choose an output directory.");
         Directory.CreateDirectory(parent);
         string stage = Path.Combine(parent, $".mantis-{Guid.NewGuid():N}");
@@ -151,7 +151,7 @@ internal sealed partial class GameProject
     {
         Publish(PublishArguments(project, rid, publish, singleFile: true, properties), rid, token);
         bool windows = rid.StartsWith("win", StringComparison.Ordinal);
-        string host = Path.Combine(publish, windows ? "Desktop.exe" : "Desktop");
+        string host = Path.Combine(publish, Executable + (windows ? ".exe" : ""));
         if (!File.Exists(host)) throw new IOException($"Publishing {rid} produced no executable.");
         string entry = Path.Combine(publish, info.FileName + (windows ? ".exe" : ""));
         if (host != entry) File.Move(host, entry);
@@ -177,8 +177,8 @@ internal sealed partial class GameProject
             {
                 string rid = "osx-" + arch, output = Path.Combine(publish, arch);
                 Publish(PublishArguments(project, rid, output, singleFile: false,
-                    [.. properties, $"-p:MantisLauncher={arch}/Desktop.dll"]), rid, token);
-                string launcher = Path.Combine(output, "Desktop.launcher");
+                    [.. properties, $"-p:MantisLauncher={arch}/{Executable}.dll"]), rid, token);
+                string launcher = Path.Combine(output, Executable + ".launcher");
                 if (!File.Exists(launcher)) throw new IOException($"Publishing {rid} produced no launcher.");
                 slices.Add(launcher);
             }
@@ -187,8 +187,8 @@ internal sealed partial class GameProject
             foreach (string arch in (string[])["arm64", "x64"])
             {
                 string output = Path.Combine(publish, arch);
-                File.Delete(Path.Combine(output, "Desktop.launcher"));
-                File.Delete(Path.Combine(output, "Desktop"));
+                File.Delete(Path.Combine(output, Executable + ".launcher"));
+                File.Delete(Path.Combine(output, Executable));
                 MoveLicenses(output, resources);
                 Directory.Move(output, Path.Combine(macos, arch));
             }
@@ -196,11 +196,11 @@ internal sealed partial class GameProject
         else
         {
             Publish(PublishArguments(project, target, publish, singleFile: true, properties), target, token);
-            string host = Path.Combine(publish, "Desktop");
+            string host = Path.Combine(publish, Executable);
             if (!File.Exists(host)) throw new IOException($"Publishing {target} produced no executable.");
             MoveLicenses(publish, resources);
             Directory.Move(publish, macos);
-            File.Move(Path.Combine(macos, "Desktop"), executable);
+            if (Path.Combine(macos, Executable) != executable) File.Move(Path.Combine(macos, Executable), executable);
         }
         string? icon = info.Icon == null ? null : info.FileName + ".icns";
         if (icon != null) Icns.Write(info.Icon!, Path.Combine(resources, icon));
@@ -300,15 +300,18 @@ internal sealed partial class GameProject
         return false;
     }
 
-    /// <summary>Shipping details from Game.csproj: Product, Version, MantisBundleId, MantisIcon and MantisSignHook.</summary>
+    /// <summary>
+    /// Shipping details from Game.csproj, or a game-owned host's project file: Product, Version, MantisBundleId,
+    /// MantisIcon and MantisSignHook.
+    /// </summary>
     internal sealed record ShipInfo(string Name, string Version, string BundleId, string? Icon, string? SignHook)
     {
         public string FileName => string.Concat(Name.Where(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_' or '.')).Trim() is { Length: > 0 } n ? n : "Game";
         public string Slug => string.Join('-', FileName.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
-        public static ShipInfo Read(string project)
+        public static ShipInfo Read(string project, string? file = null)
         {
-            var doc = XDocument.Load(Path.Combine(project, "Game.csproj"));
+            var doc = XDocument.Load(file ?? Path.Combine(project, "Game.csproj"));
             string? Property(string name) => doc.Descendants(name).Select(e => e.Value.Trim()).LastOrDefault(v => v.Length > 0);
             string name = Property("Product") ?? Path.GetFileName(Path.TrimEndingDirectorySeparator(project));
             if (name.Length > 80 || name.Any(char.IsControl)) throw new ArgumentException("Product needs 1 to 80 printable characters.");

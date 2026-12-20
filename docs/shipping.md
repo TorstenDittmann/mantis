@@ -13,7 +13,7 @@ The .NET SDK downloads the runtime pack for each target, and the build downloads
 
 ## Name, version and icon
 
-Set these in `Game.csproj`. All are optional.
+Set these in `Game.csproj`, or in the project file of a [game-owned host](#game-owned-hosts). All are optional.
 
 ```xml
 <PropertyGroup>
@@ -44,7 +44,7 @@ Archives store Unix permissions, so executables run after unpacking. Folders exp
 
 ## Native libraries
 
-Put libraries the game calls through `DllImport` or `LibraryImport`, such as a store SDK, in `Native/<rid>/` beside `Game.csproj`:
+Put libraries the game calls through `DllImport` or `LibraryImport`, such as a store SDK, in `Native/<rid>/` beside `Game.csproj` or a game-owned host's project file:
 
 ```
 Native/win-x64/steam_api64.dll
@@ -64,7 +64,7 @@ Exports are unsigned on Windows and ad-hoc signed on macOS. Ad-hoc signed apps r
 | `MANTIS_EXPORT_TARGET` | The runtime, such as `win-x64` or `osx` |
 | `MANTIS_EXPORT_DIR` | The target's folder |
 | `MANTIS_EXPORT_ENTRY` | The executable, or the `.app` on macOS |
-| `MANTIS_EXPORT_NAME`, `MANTIS_EXPORT_VERSION`, `MANTIS_EXPORT_BUNDLE_ID` | From `Game.csproj` |
+| `MANTIS_EXPORT_NAME`, `MANTIS_EXPORT_VERSION`, `MANTIS_EXPORT_BUNDLE_ID` | From the project file |
 
 A non-zero exit fails the export. Only use hooks in projects you trust, as with any build.
 
@@ -94,6 +94,18 @@ xcrun stapler staple "$app"
 
 Re-create the archive after stapling. On Linux CI, [rcodesign](https://github.com/indygreg/apple-platform-rs/tree/main/apple-codesign) can sign with the same certificate, the hardened runtime flag and `entitlements.plist`, and submit to the notary service and staple. Follow its documentation for the certificate and App Store Connect key setup.
 
+## Game-owned hosts
+
+A game that [owns its main loop](game-loop.md) on `LoopHost` is an ordinary executable project, such as [Picket](../samples/Picket). Export it with the same command, pointing `--project` at its folder:
+
+```sh
+mantis export desktop --project samples/Picket --out artifacts/picket --target win-x64,osx,linux-x64 --archive
+```
+
+The folder must hold one `.csproj` with `<OutputType>Exe</OutputType>` that references `Mantis.Native` and imports `Mantis.Gpu.targets`. The export publishes that project for each target in place of the generated desktop host. Its `Product`, `Version`, `MantisBundleId`, `MantisIcon` and `MantisSignHook` work as above, `Native/<rid>/` sits beside the project file, and the layout matches the table. In the universal macOS app the per-architecture folders hold the game's own assembly, such as `Contents/MacOS/arm64/Picket.dll`.
+
+The executable is the game's own program, so its own command-line arguments work unchanged. Asset packs go to `assets/` or `Contents/Resources/assets` as for any export, and `LoopHost` mounts them when it starts. Embed `Assets/` only when `MantisAssetPacks` is not set, as the [game-loop guide](game-loop.md#ship-it) shows. Web exports and `mantis prepare` still need a `Game.csproj`.
+
 ## Verification
 
-[tests/cross-export-smoke.cs](../tests/cross-export-smoke.cs) exports all targets from Linux and checks each archive: the CPU of every executable and wgpu-native library, executable permissions, native libraries per target, pack contents and hashes, `Info.plist` and icon, and that both slices of the universal executable carry a valid ad-hoc signature and point at their own architecture's folder. With a Vulkan driver it runs the Linux export and checks that the game read its assets from the packs. The macOS and Windows exports have not been run on those systems by this test.
+[tests/cross-export-smoke.cs](../tests/cross-export-smoke.cs) exports all targets from Linux and checks each archive: the CPU of every executable and wgpu-native library, executable permissions, native libraries per target, pack contents and hashes, `Info.plist` and icon, and that both slices of the universal executable carry a valid ad-hoc signature and point at their own architecture's folder. It does the same for a copy of [Picket](../samples/Picket), a game-owned host, with its own icon, version, bundle identifier, signing hook, native libraries and asset groups. With a Vulkan driver it runs the Linux exports, checks that the game read its assets from the packs, and runs the exported Picket with its own arguments headless and in a lockstep window, requiring the same command hash and state as the sample built in the checkout, as [picket-smoke](../tests/picket-smoke.cs) does. The macOS and Windows exports have not been run on those systems by this test.
