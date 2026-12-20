@@ -52,9 +52,57 @@ The range includes `from` and excludes `until`. It uses the nearest point of the
 
 Append once per frame, even when the district is offscreen. Pages group cells by shared mesh, pass mask, cascade mask, winding, explicit bounds, data layout and object ID. Each holds up to 65,536 instances or 4,096 blocks. A changed cell repacks its affected pages on the next append. Omitted pages release their GPU storage. Picking refers to the packed batch and its original instance offset, independent of GPU compaction. Use explicit IDs for distinct objects. Grouping can change the order of coincident surfaces and automatic draw IDs. Keep order-sensitive geometry, animated meshes and frequently edited arrays on ordinary batches.
 
-With `GpuHost.GpuDriven` enabled (the default), the main camera tests block bounds, refines ordinary rigid mesh bounds per instance, and compacts transforms, tints and extra data in source order. Depth, opaque colour and motion share one indexed indirect command per participating page. A held projection and range eye reuse the previous result. No visibility readback is needed. This path tests distance and frustum only. Dense scenes with a lot of hidden geometry can still spend most of their time shading and processing triangles.
+With `GpuHost.GpuDriven` enabled (the default), the main camera tests block bounds, refines ordinary rigid mesh bounds per instance, and compacts transforms, tints and extra data in source order. Depth, opaque colour and motion share one indexed indirect command per participating page. Distance and frustum decisions can be reused while the camera holds still. No visibility readback is needed.
 
 Set `GpuDriven = false` for a direct CPU comparison with the same pages. `CullInstances = false` also selects direct draws and retains distance selection. Shadow maps and secondary cameras always test their own volumes on the CPU. `RenderPass.Both` applies the same distance interval to shadows, so ranged pages cannot use the static shadow cache. For independent detail or reach use colour pages plus ordinary shadow batches. See [resident profiling](render-profiling.md#resident-draws) for memory and counter limits.
+
+## Hierarchical depth
+
+Set `Scene.HierarchicalDepth = true` on a lit scene to hide resident detail behind opaque geometry. This opts into a camera depth prepass when the scene contains eligible pages. Ordinary opaque batches can already supply depth. Put large, solid resident surfaces in their own scene and mark it once when creating it.
+
+```csharp
+var buildings = new ResidentScene { Occluder = true };
+var furniture = new ResidentScene();
+int wall = buildings.Add(wallBatch);
+furniture.Add(chairs);
+
+// Each frame after setting the camera and lighting
+scene.Batches.Clear();
+scene.HierarchicalDepth = true;
+buildings.AppendTo(scene);
+furniture.AppendTo(scene);
+```
+
+The first draw fills depth for ordinary geometry and resident occluders. Two compute dispatches generate eight maximum-depth levels covering 2 × 2 through 256 × 256 pixels. Every multisample contributes, including uncovered samples. The GPU rejects a projected box only when the entire padded footprint lies behind nearer depth. Near-plane crossings and large or uncertain projections stay visible. The remaining pages finish depth before lighting, ambient occlusion and colour. Shadow maps and secondary cameras keep independent visibility.
+
+Depth comes from this frame. Replace an opened door or remove a destroyed wall before appending, even with a stationary camera. The renderer repeats the depth test on the detail pages each frame. If little is hidden, the extra passes can cost more than they save. Compare frame time with the flag off, especially for elevated cameras. With direct CPU draws the flag can still request a depth prepass, but the host skips depth reduction and rejection.
+
+## Hierarchical detail
+
+Use [`LodHierarchy`](../src/Mantis.Rendering/LodHierarchy.cs) for nested groups. Register leaves once. A group takes independent roots and a function that builds one immutable proxy from its children's coarsest batches. For example, group neighbouring, similarly coloured boxes into two terraces, then a district.
+
+```csharp
+var district = new LodHierarchy();
+int first = district.Add(houseA);
+int west = district.Group([first, district.Add(houseB)], 80, cells => LodProxy.Clustered(cells, 8));
+int east = district.Group([district.Add(houseC), district.Add(houseD)], 80, cells => LodProxy.Clustered(cells, 8));
+int block = district.Group([west, east], 200, cells => LodProxy.Clustered(cells, 32));
+
+// Each frame after setting the camera and lighting
+scene.Batches.Clear();
+district.AppendTo(scene);
+
+// After an edit, before the next append
+district.Replace(first, rebuiltHouse);
+```
+
+Below a switch distance each child makes its own choice. At the threshold the parent replaces the entire subtree. The distance uses the nearest point of the union of the leaf bounds. Supply a shared `distanceBox` to pin a transition to another volume or to a point. An optional exclusive `until` limits the whole subtree using the leaf bounds. Keep outer switches farther away than inner ones to give each level room to appear. These are hard switches. Check them while approaching and retreating.
+
+The GPU follows the ancestor tests during compaction. Direct rendering, other cameras, shadow maps and picking follow the same ranges. A proxy has its own geometry bounds and picking ID. Use `RenderPass.Color` at every level with separate shadow batches to keep full shadow detail. All alternatives consume resident memory. Limit nesting to 16 groups and each batch to one page. An edit regenerates the affected ancestor proxies and refreshes any pages whose geometry or ranges changed. `Remove` accepts a leaf or group handle and prunes empty groups.
+
+[`LodProxy.Clustered`](../src/Mantis.Rendering/LodProxy.cs) bins transformed mesh centres on a world grid. It fits a copy of the same mesh to each bin's combined axis-aligned bounds and takes the first instance's tint. It preserves a singleton's transform. Use matching meshes, IDs and pass settings without extra instance data or explicit bounds. This approximation can fill openings and inflate rotated shapes. Use an authored proxy for distinctive silhouettes. For an individual mesh level, precompute a shared mesh with `MeshReducer.Simplify` and group a single leaf with `items => items[0] with { Mesh = coarse }`.
+
+Run [the regression](../tests/hierarchy-smoke.cs) with `dotnet run tests/hierarchy-smoke.cs` to compare CPU and GPU choices, silhouettes, edits, doors and camera cuts in the native and browser hosts.
 
 ## Instance blocks per pass
 

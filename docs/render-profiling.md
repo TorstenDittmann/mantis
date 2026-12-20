@@ -91,7 +91,8 @@ These sizes describe engine-owned resources. Physical residency and device-wide 
 | Field | Meaning |
 | --- | --- |
 | `indirectDrawCalls` | Number of indexed indirect commands across the frame. |
-| `residentScratchBytes` | Extra storage for compacted instances, attributes, visibility masks and draw arguments. Source buffers, block records and camera data are in `geometryBytes`. |
+| `residentScratchBytes` | Extra storage for compacted instances, attributes, visibility masks, draw arguments and hierarchical depth. Source buffers, block records, ancestor ranges and camera data are in `geometryBytes`. |
+| `hierarchicalDepthBytes` | Portion of resident scratch used for the [depth pyramid](visibility.md#hierarchical-depth). Zero when inactive. Eight rounded-up levels plus a 72-byte header use 1,921,100 bytes at 1600 × 900. |
 | `residentVisible` | Number of surviving main-camera instances, or null without readback. |
 | `trianglesIncludeIndirect` | When false, frame and pass triangle totals and the culled instance counter cover direct work only. |
 
