@@ -28,9 +28,9 @@ return await Check.Run(async () =>
 
 static void Compare(bool web, string folder, string quality, JsonNode[] reference, JsonNode[] direct, JsonNode[] culled)
 {
-    Check.Equal(24, reference.Length);
-    Check.Equal(24, direct.Length);
-    Check.Equal(24, culled.Length);
+    Check.Equal(web ? 33 : 34, reference.Length);
+    Check.Equal(reference.Length, direct.Length);
+    Check.Equal(reference.Length, culled.Length);
     var platform = web ? "web" : "native";
     var frames = new List<Rgb>();
     for (int i = 0; i < culled.Length; i++)
@@ -42,6 +42,19 @@ static void Compare(bool web, string folder, string quality, JsonNode[] referenc
         frames.Add(b);
         Check.Equal(0L, (long)direct[i]["depthIndexBytes"]!);
         Check.That(!(bool)direct[i]["motionInDepthPass"]!);
+        if (i >= 24)
+        {
+            Check.That(cpu.SameAs(b) && a.SameAs(b), (platform, quality, i, "projected levels",
+                cpu.CountPixelsDifferingBy(b, 0), a.CountPixelsDifferingBy(b, 0)));
+            if (!web) Check.Equal(i == 26 || i is >= 28 and <= 32 ? 3L : 4L, (long)culled[i]["residentVisible"]!);
+            if (i is >= 30 and <= 32)
+            {
+                Check.Equal(i != 30, (bool)culled[i]["passes"]!["shadow"]!["cascades"]![0]!["redrawn"]!);
+                if (i != 30 && !web)
+                    Check.Equal(i == 31 ? 36L : 48L, (long)culled[i]["passes"]!["shadow"]!["triangles"]!);
+            }
+            continue;
+        }
         if (i < 11 || i >= 19)
             Check.Equal(36L * sizeof(uint), (long)culled[i]["depthIndexBytes"]!);
         bool shared = i >= 19 && i != 22 && (int)culled[i]["quality"]!["samples"]! == 1;

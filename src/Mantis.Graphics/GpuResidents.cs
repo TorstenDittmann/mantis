@@ -40,7 +40,7 @@ public partial class GpuHost
         public readonly Batch Batch = batch;
         public readonly int View = view;
         public bool HasData => View == MainView && Batch.Data != null;
-        public readonly Vector4[] Camera = new Vector4[10];
+        public readonly Vector4[] Camera = new Vector4[11];
         public Matrix4x4 Projection;
         public Vector3 Eye;
         public ulong Revision;
@@ -50,6 +50,12 @@ public partial class GpuHost
         public int Stages;
         public bool Active, Late, StaticDraw;
     }
+
+    private LodProjection _lod;
+    private readonly LodProjection[] _sunLods = new LodProjection[SunShadows.MaxCascades];
+
+    private LodProjection ProjectionFor(int view) =>
+        view == MainView ? _lod : view < _cascades.Count ? _sunLods[view] : default;
 
     private readonly Dictionary<(ResidentPage Page, int View), ResidentTarget> _residentTargets = [];
     private readonly List<ResidentTarget> _residentFrame = [];
@@ -108,11 +114,13 @@ public partial class GpuHost
         target.StaticDraw = false;
         _residentFrame.Add(target);
         var camera = scene.Lighting.GetValueOrDefault().EyeTime;
-        var eye = page.Ranged ? new Vector3(camera.X, camera.Y, camera.Z) : Vector3.Zero;
+        var eye = page.UsesDistance ? new Vector3(camera.X, camera.Y, camera.Z) : Vector3.Zero;
         // A caster behind a wall or outside the camera can still shade the visible world.
         bool late = view == MainView && scene.HierarchicalDepth && scene.Lighting.HasValue && !page.Occluder;
         HierarchicalDepthActive |= late;
-        if (target.Revision != 0 && vp == target.Projection && eye == target.Eye && target.Late == late) return;
+        float pixelScale = page.UsesError ? ProjectionFor(view).ErrorPerW : 0;
+        if (target.Revision != 0 && vp == target.Projection && eye == target.Eye && target.Late == late &&
+            target.Camera[9].Z == pixelScale) return;
         if (target.Late != late)
         {
             ReleaseGPUComputeBindings(target.Bindings);
@@ -136,7 +144,8 @@ public partial class GpuHost
         var (center, radius) = InstanceBlocks.LocalBounds(batch.Mesh);
         p[7] = new(center, target.HasData ? 1 : 0);
         p[8] = new(radius, page.Refine ? 1 : 0);
-        p[9] = new(late ? 1 : 0, page.BlockCount, 0, 0);
+        p[9] = new(late ? 1 : 0, page.BlockCount, pixelScale, 0);
+        p[10] = w;
         target.Projection = vp;
         target.Eye = eye;
         target.Revision++;

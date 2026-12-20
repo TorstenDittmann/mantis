@@ -173,6 +173,7 @@ public partial class GpuHost : IDisposable
         // Every pass of a temporal frame, the light clusters included, sees the jittered camera. The cascades
         // are fitted to the unjittered camera the game culled with, so their maps can stay cached.
         var fitCamera = scene.ViewProjection;
+        _lod = LodProjection.Create(fitCamera, RenderWidth, RenderHeight, scene.LodPixelError);
         var unjittered = BeginTemporal(plan, scene);
         bool submittedFrame = false;
         try
@@ -197,6 +198,9 @@ public partial class GpuHost : IDisposable
         double? shadow = null, overlay = null, transparent = null, post = null, depthPass = null, views = null,
             atmosphere = null, motion = null, occlusion = null, accumulation = null;
         _cascades.Update(scene, fitCamera);
+        for (int i = 0; i < _cascades.Count; i++)
+            _sunLods[i] = LodProjection.Create(_cascades.Matrix(i), _cascades.Resolution, _cascades.Resolution,
+                scene.SunShadows!.LodTexelError);
         _wantLayers = _cascades.Count != 0 && scene.SunShadows is { CacheStatic: true, ReuseTiles: true, LayeredDepth: true };
         MovingSunDepth = false;
         PrepareFrame(plan, scene, scene.HdrExposure.HasValue);
@@ -713,7 +717,7 @@ public partial class GpuHost : IDisposable
                 previousSoft = soft;
             }
             var indirect = active == null ? ResidentTargetFor(batch, residentView) : null;
-            int runs = indirect == null ? VisibleRuns(batch, volume, scene, cull, active) : 1;
+            int runs = indirect == null ? VisibleRuns(batch, volume, scene, cull, active, residentView) : 1;
             if (runs == 0)
             {
                 CulledInstances += instances.Length;
@@ -749,11 +753,12 @@ public partial class GpuHost : IDisposable
         }
     }
 
-    private int VisibleRuns(in Batch batch, in Matrix4x4 volume, Scene scene, bool cull, CameraView? view = null)
+    private int VisibleRuns(in Batch batch, in Matrix4x4 volume, Scene scene, bool cull, CameraView? view = null,
+        int residentView = MainView)
     {
         int count = batch.Instances.Length;
         _runs[0] = (0, count);
-        if (batch.Resident is { } page) return ResidentRuns(page, volume, scene, view);
+        if (batch.Resident is { } page) return ResidentRuns(page, volume, scene, view, residentView);
         if (!cull) return 1;
         // Only the explicit box holds instances displaced by a vertex function.
         if (batch.Bounds is { } bounds) return Geometry.Visible(bounds.Min, bounds.Max, volume) ? 1 : 0;
@@ -763,11 +768,13 @@ public partial class GpuHost : IDisposable
         return blocks.Visible(volume, count, _runs);
     }
 
-    private int ResidentRuns(ResidentPage page, in Matrix4x4 volume, Scene scene, CameraView? view = null)
+    private int ResidentRuns(ResidentPage page, in Matrix4x4 volume, Scene scene, CameraView? view, int residentView)
     {
-        if (_runs.Length < page.BlockCount) _runs = new (int, int)[page.BlockCount];
+        if (_runs.Length < page.MaxRuns) _runs = new (int, int)[page.MaxRuns];
         var eye = scene.Lighting.GetValueOrDefault().EyeTime;
-        return page.Visible(volume, view?.Eye ?? new(eye.X, eye.Y, eye.Z), CullInstances, _runs);
+        var lod = view == null ? ProjectionFor(residentView) :
+            LodProjection.Create(volume, view.Target.Width, view.Target.Height, scene.LodPixelError);
+        return page.Visible(volume, view?.Eye ?? new(eye.X, eye.Y, eye.Z), CullInstances, _runs, lod);
     }
 
     private void Present(nint commands)

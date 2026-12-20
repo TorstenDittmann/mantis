@@ -13,6 +13,7 @@ struct Camera {
     center: vec3f, hasData: f32,
     radius: vec3f, refine: f32,
     hierarchical: vec4f,
+    clipW: vec4f,
 }
 struct Pyramid { size: vec2u, levels: array<vec2u, 8>, depths: array<f32> }
 struct Mark { low: u32, high: u32, offset: u32 }
@@ -74,14 +75,41 @@ fn intersects(center: vec3f, radius: vec3f) -> bool {
     return camera.hierarchical.x == 0.0 || !hidden(center, radius);
 }
 
+// Match LodProjection on the direct path. Zero tolerance will keep the finest level.
+fn limit(level: Block, index: u32) -> f32 {
+    let metric = level.count >> 30u;
+    if (metric == 0u) { return distance(camera.eye, clamp(camera.eye, level.cellLo, level.cellHi)); }
+    if (camera.hierarchical.z == 0.0) { return 0.0; }
+    var c = (level.cellLo + level.cellHi) * 0.5;
+    var r = (level.cellHi - level.cellLo) * 0.5;
+    var scale = 1.0;
+    if (metric == 2u) {
+        let inst = source[index];
+        let x = inst.x.xyz;
+        let y = inst.y.xyz;
+        let z = inst.z.xyz;
+        let xy = abs(dot(x, y));
+        let xz = abs(dot(x, z));
+        let yz = abs(dot(y, z));
+        scale = sqrt(max(dot(x,x) + xy + xz, max(dot(y,y) + xy + yz, dot(z,z) + xz + yz)));
+        if (scale == 0.0) { return 0.0; }
+        c = x * c.x + y * c.y + z * c.z + inst.origin.xyz;
+        r = abs(x) * r.x + abs(y) * r.y + abs(z) * r.z;
+    }
+    let near = camera.planes[4];
+    if (dot(near.xyz, c) + near.w - dot(abs(near.xyz), r) <= 0.0) { return 0.0; }
+    let w = camera.clipW;
+    let depth = dot(w.xyz, c) + w.w - dot(abs(w.xyz), r);
+    return max(0.0, depth) * camera.hierarchical.z / scale;
+}
+
 fn keep(b: Block, lane: u32) -> bool {
-    // The low byte counts instances. Upper bits link to shared ancestor distance tests.
     if (lane >= (b.count & 255u)) { return false; }
     var level = b;
     loop {
-        let d = distance(camera.eye, clamp(camera.eye, level.cellLo, level.cellHi));
-        if (d < level.start || d >= level.end) { return false; }
-        let parent = level.count >> 8u;
+        let d = limit(level, b.first + lane);
+        if (d < level.start || (d >= level.end && level.end < bitcast<f32>(0x7f7fffffu))) { return false; }
+        let parent = (level.count >> 8u) & 0x3fffffu;
         if (parent == 0u) { break; }
         level = blocks[parent];
     }

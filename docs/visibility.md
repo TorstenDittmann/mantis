@@ -52,9 +52,44 @@ The range includes `from` and excludes `until`. It uses the nearest point of the
 
 Append once per frame, even when the district is offscreen. Pages group cells by shared mesh, pass mask, cascade mask, vertex motion, winding, explicit bounds, data layout and object ID. Each holds up to 65,536 instances or 4,096 blocks. A changed cell repacks its affected pages on the next append. Omitted pages release their GPU storage. Picking refers to the packed batch and its original instance offset, independent of GPU compaction. Use explicit IDs for distinct objects. Grouping can change the order of coincident surfaces and automatic draw IDs. Keep order-sensitive geometry, animated meshes and frequently edited arrays on ordinary batches.
 
-With `GpuHost.GpuDriven` enabled (the default), the main camera tests block bounds, refines ordinary rigid mesh bounds per instance, and compacts transforms, tints and extra data in source order. Depth, opaque colour and motion share one indexed indirect command per participating page. Distance and frustum decisions can be reused while the camera holds still. No visibility readback is needed.
+With `GpuHost.GpuDriven` enabled (the default), the main camera tests block bounds, refines ordinary rigid mesh bounds per instance, and compacts transforms, tints and extra data in source order. Depth, opaque colour and motion share one indexed indirect command per participating page. Changing the projection or the error budget refreshes the affected compacted lists. No visibility readback is needed.
 
-Set `GpuDriven = false` for a direct CPU comparison with the same pages. `CullInstances = false` also selects direct draws and retains distance selection. Secondary cameras always test their own volumes on the CPU. See [resident profiling](render-profiling.md#resident-draws) for memory and counter limits.
+Set `GpuDriven = false` for a direct CPU comparison with the same pages. `CullInstances = false` also selects direct draws and retains distance and projected detail selection. Secondary cameras always test their own volumes on the CPU. See [resident profiling](render-profiling.md#resident-draws) for memory and counter limits.
+
+## Screen-space error
+
+Set `scene.LodPixelError` to the allowed displacement in **render pixels**. The default is one. Zero keeps the source level of every projected range. Only registrations with projected thresholds use this budget. Existing distance switches and explicit reach limits keep their world units.
+
+Supply the maximum deviation of each alternative from the source mesh. Use the **same bounds** for all levels, large enough to enclose them all. For a mesh with differently sized copies, supply a local box and errors in local units. Mantis accounts for each instance's translation, rotation, nonuniform scale and shear.
+
+```csharp
+var district = new ResidentScene();
+var posts = new Batch(detailed, placements) { Passes = RenderPass.Both };
+var box = new BatchBounds(localMin, localMax);
+district.Add(posts, [ResidentRange.Detail(box, 0, .04f, perInstance: true)]);
+district.Add(posts with { Mesh = medium }, [ResidentRange.Detail(box, .04f, .12f, perInstance: true)]);
+district.Add(posts with { Mesh = coarse }, [ResidentRange.Detail(box, .12f, perInstance: true)]);
+```
+
+The coarsest acceptable level wins. Here a tolerance of exactly .04 local units selects `medium`. A finite last threshold omits that detail beyond the threshold. Keep essential geometry unbounded. Omit `perInstance` to select a whole cell together using world bounds and world errors. Multiple ranges on one registration must all pass, so a distance reach and an error interval can coexist.
+
+For a [hierarchy](#hierarchical-detail), call `districtLod.GroupByError(children, worldError, buildProxy)`. The group and its descendants share one test against the combined leaf bounds. Specify total error relative to the leaves at every level. A parent's accepted proxy replaces the entire subtree. Optional `until` is still a distance.
+
+Mantis uses the larger horizontal or vertical focal length in pixels, adjusted for the current render target. With perspective, a world error projects to approximately `error * focalPixels / nearestDepth`. Orthographic projections use a constant pixel scale. Bounds crossing the near plane retain the finest level. The main camera uses its unjittered projection. Secondary cameras use their own targets. Picking uses the size passed to the picker, so use render dimensions and corresponding coordinates when rendering below display resolution. There is no hysteresis or cross-fade. Check motion through switches and test narrow fields of view.
+
+For ordinary geometry, compute a [projection](../src/Mantis.Rendering/LodProjection.cs) once per camera, then choose a mesh before submission. The example uses a static world-space mesh with an identity transform.
+
+```csharp
+// At load time
+var proxy = LodProxy.SnapToGrid(source, .2f);
+
+// Each frame
+var lod = LodProjection.Create(scene.ViewProjection, renderWidth, renderHeight, scene.LodPixelError);
+var mesh = proxy is { } level && level.MaxDisplacement <= lod.AllowedError(worldBounds)
+    ? level.Mesh : source;
+```
+
+`SnapToGrid` rounds local positions to a grid, removes collapsed faces and compacts the remaining attributes. It returns null if it cannot produce a smaller nonempty mesh. Its maximum vertex displacement is an estimate for choosing a level. Thin features can vanish, disconnected parts can touch and differences in lighting can exceed the geometric estimate. Keep authored silhouettes for critical shapes. Avoid independently snapping adjacent borders or meshes that deform in a shader. Resident alternatives cost memory even while hidden.
 
 ## Resident shadow casters
 
