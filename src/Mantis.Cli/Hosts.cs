@@ -186,7 +186,7 @@ internal static class Hosts
             if (status != 0 && compiled && MissingWasmTools(result + messages))
                 throw new ArgumentException("--aot needs the wasm-tools workload. Run 'dotnet workload install wasm-tools' or pass --no-aot.");
             if (status != 0)
-                throw new IOException($"Host failed ({status}). {messages} {result}".Trim());
+                throw new IOException($"Host failed ({status}). {Failure(Publish(compiled), messages, result)}".Trim());
             var source = new DirectoryInfo(platform == "web" ? Path.Combine(publish, "wwwroot") : publish);
             string entry = platform == "web" ? "index.html" : OperatingSystem.IsWindows() ? "Desktop.exe" : "Desktop";
             if (!File.Exists(Path.Combine(source.FullName, entry)))
@@ -233,9 +233,15 @@ internal static class Hosts
     {
         var (status, result, messages) = Launch(args, input, token);
         if (status != 0)
-            throw new IOException($"Host failed ({status}). {messages} {result}".Trim());
+            throw new IOException($"Host failed ({status}). {Failure(args, messages, result)}".Trim());
         return result;
     }
+
+    // Name the command when it printed nothing, so a silent failure still says which step broke.
+    private static string Failure(string[] args, string messages, string result) =>
+        string.IsNullOrWhiteSpace(messages + result)
+            ? $"'dotnet {string.Join(' ', args)}' printed nothing."
+            : $"{messages} {result}";
 
     internal static (int Exit, string Output, string Error) Launch(string[] args, string? input = null, CancellationToken token = default)
     {
@@ -248,12 +254,16 @@ internal static class Hosts
         };
         foreach (var argument in args) start.ArgumentList.Add(argument);
         start.Environment["DOTNET_NOLOGO"] = "1";
+        // Build without a resident MSBuild server. In CI a build that started right after a server
+        // from an earlier step found no running server, launched a second one, reached the earlier
+        // server's socket at the shared /tmp path and exited 1 with no output when that server dropped
+        // the connection. Worker node reuse and the shared compiler are unaffected.
+        start.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
         token.ThrowIfCancellationRequested();
         if (token.CanBeCanceled)
         {
             // Don't leave build nodes behind or kill a compiler shared with another session.
             start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
-            start.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
             start.Environment["UseSharedCompilation"] = "false";
         }
         using var process = new Process { StartInfo = start };
