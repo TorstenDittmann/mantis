@@ -67,6 +67,11 @@ public partial class GpuHost
         _neededImages.Clear();
         _neededSamplers.Clear();
         _newImages.Clear();
+        _neededVolumes.Clear();
+        _newVolumes.Clear();
+        _zeroNeeded = 0;
+        _globals = scene.Lighting.HasValue ? scene.Globals : null;
+        KeepGlobals(_globals);
         _changedThisFrame.Clear();
         EndSkinFrame();
         GeometryBytes = 0;
@@ -92,7 +97,14 @@ public partial class GpuHost
                 // A surface shader replaces the mapped color programs. Shadows still use the cutout program.
                 KeepMaps(maps, shaded ? batch.Passes & RenderPass.Shadow : batch.Passes);
             }
-            if (shaded) KeepSurface(mesh.Shading!.Shader, batch.Passes, mesh.Maps != null);
+            if (shaded)
+            {
+                KeepShaded(batch, mesh.Shading!);
+                if (batch.Data is { } data) Queue(data, InstanceData.RevisionOf(data));
+            }
+            if (shaded)
+                KeepSurface(mesh.Shading!.Shader, batch.Passes, mesh.Maps != null, mesh.Shading.State,
+                    MaterialFaces(batch, mesh.Shading.State));
         }
         // An instance array the game replaced stays resident for one more frame as the previous transforms.
         if (_motionActive)
@@ -101,8 +113,10 @@ public partial class GpuHost
             for (int i = 0; i < replaced.Count; i++)
                 if (replaced[i] is { } old && _buffers.TryGetValue(old, out var kept)) Queue(old, kept.Revision);
         }
+        if (ZeroData() is { } zeros) Queue(zeros);
         EvictSurfaces();
         PrepareImages(ref size);
+        PrepareVolumes(ref size);
         // Offer replaced geometry to this frame's uploads. Keep the search bounded
         // even when a scene change retires thousands of unrelated chunks at once.
         foreach (var (array, buffer) in _buffers)
@@ -180,6 +194,10 @@ public partial class GpuHost
                     }, region, false);
                 }
             }
+            foreach (var (volume, offset) in _newVolumes)
+                UploadToGPUTexture(pass, new GPUTextureTransferInfo { TransferBuffer = _staging, Offset = (uint)offset },
+                    new GPUTextureRegion { Texture = _volumes[volume], W = (uint)volume.Width, H = (uint)volume.Height,
+                        D = (uint)volume.Depth }, false);
             _environmentMap = map;
             _texture = atlas;
             UploadedBytes = size;
@@ -250,6 +268,8 @@ public partial class GpuHost
             var destination = new Span<byte>((void*)mapped, size);
             foreach (var (key, offset) in _newImages)
                 (_images[key].Chain?.Data ?? key.Image.Pixels).AsSpan().CopyTo(destination[offset..]);
+            foreach (var (volume, offset) in _newVolumes)
+                volume.Pixels.AsSpan().CopyTo(destination[offset..]);
             environment.CopyTo(destination);
             pixels.CopyTo(destination[environment.Length..]);
             foreach (var (array, offset, length, _, _) in _pending)
@@ -257,6 +277,7 @@ public partial class GpuHost
                 ReadOnlySpan<byte> source = array switch
                 {
                     System.Numerics.Vector2[] uv => MemoryMarshal.AsBytes(uv.AsSpan()),
+                    System.Numerics.Vector4[] data => MemoryMarshal.AsBytes(data.AsSpan()),
                     Vertex[] v => MemoryMarshal.AsBytes(v.AsSpan()),
                     Instance[] i => MemoryMarshal.AsBytes(i.AsSpan()),
                     uint[] indices => MemoryMarshal.AsBytes(indices.AsSpan()),

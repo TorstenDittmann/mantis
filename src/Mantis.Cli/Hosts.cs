@@ -151,7 +151,8 @@ internal static class Hosts
     /// false always interprets.
     /// </summary>
     internal static int Export(string platform, string destination, TextWriter output, string project, string? root = null,
-        CancellationToken token = default, bool? aot = null, TextWriter? error = null)
+        CancellationToken token = default, bool? aot = null, TextWriter? error = null, string[]? properties = null,
+        Action<string>? finish = null, string? assets = null)
     {
         string target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination));
         if (Path.Exists(target))
@@ -171,7 +172,8 @@ internal static class Hosts
             string[] Publish(bool ahead) => ["publish", project, "-c", "Release", "-o", publish, "--nologo", "-v:q",
                 .. platform == "desktop" ? native : Array.Empty<string>(),
                 .. ahead ? WebAot : Array.Empty<string>(),
-                .. root == null ? Array.Empty<string>() : new[] { $"-p:MantisRoot={root}" }];
+                .. root == null ? Array.Empty<string>() : new[] { $"-p:MantisRoot={root}" },
+                .. properties ?? []];
             var (status, result, messages) = Launch(Publish(compiled), token: token);
             if (status != 0 && compiled && aot == null && MissingWasmTools(result + messages))
             {
@@ -189,6 +191,7 @@ internal static class Hosts
             string entry = platform == "web" ? "index.html" : OperatingSystem.IsWindows() ? "Desktop.exe" : "Desktop";
             if (!File.Exists(Path.Combine(source.FullName, entry)))
                 throw new IOException($"Publish produced no {entry}.");
+            finish?.Invoke(source.FullName);
             var files = source.GetFiles("*", SearchOption.AllDirectories);
             long size = files.Sum(f => f.Length);
             token.ThrowIfCancellationRequested();
@@ -196,7 +199,7 @@ internal static class Hosts
             output.WriteLine(JsonSerializer.Serialize(new
             {
                 directory = target, entry, files = files.Length, bytes = size, elapsedMs = timer.ElapsedMilliseconds,
-                aot = platform == "web" ? compiled : (bool?)null
+                aot = platform == "web" ? compiled : (bool?)null, assets
             }, ExportJson));
         }
         finally

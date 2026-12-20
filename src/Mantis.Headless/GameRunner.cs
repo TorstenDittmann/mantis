@@ -120,7 +120,7 @@ public static class GameRunner
                     .Where(r => (mask & r) != 0)
                     .Select(r => JsonNamingPolicy.CamelCase.ConvertName(r.ToString())).ToArray();
                 output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, mappedMaterials, shaderMaterials, hdrExposure, bloom, temporal, postEffects, reflections, localLights, environment,
-                    assets = assets.Metadata, replayTicks = session.LastTick, format = TraceData.FormatFor(game), objects = game.State.Select(p => p.Key) }));
+                    assets = assets.Metadata.Concat(assets.LoadAllGroups().SelectMany(g => g.Metadata.Select(m => m with { Group = g.Group }))).ToArray(), replayTicks = session.LastTick, format = TraceData.FormatFor(game), objects = game.State.Select(p => p.Key) }));
                 return 0;
             }
             if (args.Length == 0 || args[0] != "run")
@@ -265,6 +265,13 @@ public static class GameRunner
                 shaded.Add(new
                 {
                     surface = shading.Shader.Name, factors = index,
+                    lighting = shading.Shader.Unlit ? "unlit" : "lit",
+                    state = new
+                    {
+                        blend = shading.State.Blend.ToString().ToLowerInvariant(), depthTest = shading.State.DepthTest,
+                        depthWrite = shading.State.DepthWrite, cull = shading.State.Cull.ToString().ToLowerInvariant(),
+                        fog = shading.State.Fog, order = shading.State.Order
+                    },
                     parameters = shading.Shader.Parameters.ToDictionary(n => n, n =>
                     {
                         var v = shading[n];

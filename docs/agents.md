@@ -89,7 +89,7 @@ Two CLI or MCP processes targeting the same project serialize their builds and h
 
 ### Project exports and runs
 
-The `export_desktop` tool publishes the project for the local desktop platform. Keep its returned directory together with the included wgpu-native library and licenses.
+The `export_desktop` tool publishes the project for the local desktop platform. Pass `target` (`all` or comma-separated runtimes such as `win-x64,osx`) to export other platforms from the same machine, `archive` for one archive per target, and `assets` to choose embedded assets or [asset packs](assets.md#ship-assets-in-packs). Keep each returned directory together with the included wgpu-native library and licenses. See [shipping](shipping.md) for signing.
 
 A project run supports the same named stop events and input arrays as the puzzle. It accepts a signed 32-bit `seed` and an optional `expect` string in the form `object.field=JSON`. A failed expectation returns an error containing the run ID, build, seed, tick, actual state and diagnostics. A failed field assertion also reports the expected value and whether the field was absent. Use `inspect`, `step`, `compare` and `review` to read the saved evidence without rerunning the source. `completed` marks a terminal state, while `succeeded` distinguishes success from defeat.
 
