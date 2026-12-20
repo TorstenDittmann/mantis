@@ -10,7 +10,7 @@ dotnet samples/Rookery/bin/Release/net11.0/Rookery.dll --offscreen --width 1920 
 dotnet samples/Rookery/bin/Release/net11.0/Rookery.dll --width 1920 --height 1080 --start 300 --frames 3 --capture street.png
 ```
 
-Rookery runs in lockstep by default, one route frame per presented frame, with profiling on. It prints one JSON object: the size of the town, the settings, then for each shot the mean and 95th percentile of the game's visibility time, the renderer's submission and wait, draws and triangles per pass, cached shadow work, visible lights and the GPU time of each stage on devices with timestamp queries. The first ten frames of a run are left out.
+Offscreen, Rookery runs in lockstep, one route frame per presented frame, and stops at the end of the route. In a window it plays the route at 60 frames a second, repeats it until the window is closed and turns on temporal antialiasing. It prints one JSON object: the size of the town, the settings, then for each shot the mean and 95th percentile of the game's visibility time, the renderer's submission and wait, draws and triangles per pass, cached shadow work, visible lights and the GPU time of each stage on devices with timestamp queries. The first ten frames of a run are left out.
 
 | Option | Effect |
 | --- | --- |
@@ -21,6 +21,7 @@ Rookery runs in lockstep by default, one route frame per presented frame, with p
 | `--proxies on` | Blocks beyond 160 m draw one merged mesh of plain houses |
 | `--lights N` | Use only the first N local lights. 0 turns them off |
 | `--effects off` | No HDR, bloom or ambient occlusion |
+| `--taa on` | Temporal antialiasing, on by default only in a window |
 | `--cull off` | The renderer draws every instance of a batch in every pass |
 | `--casters all` | Submit every static caster every frame and let the renderer cull it per cascade |
 | `--shadow-lod on` | Houses and trees cast their shell in the two far sun cascades |

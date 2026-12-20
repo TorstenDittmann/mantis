@@ -73,8 +73,8 @@ public sealed record HouseType(float Width, float Depth, int Storeys, float Pitc
             float angle = Atan2(slope.Y, -side * slope.Z);
             for (int i = 0; i < courses; i++)
             {
-                var at = eave + slope * ((i + .5f) / courses) + new Vector3(0, .05f, 0);
-                s.Box(Matrix4x4.CreateScale(2 * ox, .05f, slope.Length() / courses * 1.05f)
+                var at = eave + slope * ((i + .5f) / courses) + new Vector3(0, .12f, 0);
+                s.Box(Matrix4x4.CreateScale(2 * ox, .06f, slope.Length() / courses * 1.05f)
                     * Matrix4x4.CreateRotationX(side * angle) * Matrix4x4.CreateTranslation(at) * place, roof * (i % 2 == 0 ? .92f : 1));
             }
         }
@@ -108,7 +108,7 @@ public sealed record HouseType(float Width, float Depth, int Storeys, float Pitc
                     var centre = out_ * half + along * u + Vector3.UnitY * cy;
                     if (detail == Detail.Shell)
                     {
-                        var c = centre + out_ * .01f;
+                        var c = centre + out_ * .06f;
                         Quad(c - along * ow / 2 - Vector3.UnitY * oh / 2, c + along * ow / 2 - Vector3.UnitY * oh / 2,
                             c + along * ow / 2 + Vector3.UnitY * oh / 2, c - along * ow / 2 + Vector3.UnitY * oh / 2, c - out_, door ? Timber : Glass);
                         continue;

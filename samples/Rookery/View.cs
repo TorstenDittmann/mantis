@@ -10,18 +10,18 @@ public readonly record struct Submitted(double VisibilityMs, int Groups, int Cam
     int Proxies, int ShadowDraws, OcclusionStats Occlusion);
 
 /// <summary>Draws the town at dusk from the route's camera.</summary>
-public sealed class View(Town town, int lights, bool occlusion, bool effects)
+public sealed class View(Town town, int lights, bool occlusion, bool effects, bool temporal)
 {
     private readonly Scene _scene = new() { ClearColor = new(.16f, .18f, .3f, 1) };
     private readonly LocalLight[] _lights = town.Lights.Take(lights).ToArray();
     private EnvironmentMap? _sky;
-    static readonly Vector3 Sun = Vector3.Normalize(new(-.55f, .14f, -.8f));
+    static readonly Vector3 Sun = Vector3.Normalize(new(-.55f, .3f, -.8f));
 
     public Scene Draw(int frame, float aspect, out Submitted submitted)
     {
         var camera = Route.Camera(frame, town.Half);
         var s = _scene;
-        s.ViewProjection = camera.ViewProjection(aspect, .1f, 900);
+        s.ViewProjection = camera.ViewProjection(aspect, .25f, 700);
         s.Lighting = new(Lighting.DirectionalShadow(Vector3.Zero, Sun, 2 * town.Half), new(camera.Eye, frame / 60f),
             new(Sun, .55f), default, new(.3f, .28f, .36f, .0016f));
         s.SunShadows = new() { Cascades = 4, Distance = 90, Resolution = 2048 };
@@ -30,6 +30,9 @@ public sealed class View(Town town, int lights, bool occlusion, bool effects)
         s.HdrExposure = effects ? .3f : null;
         s.Bloom = effects ? new Bloom(1.2f, .3f, .7f, .5f) : null;
         s.AmbientOcclusion = effects ? new AmbientOcclusion(.6f, 1.2f) : null;
+        // Temporal antialiasing settles thin frames, roof courses and the ambient occlusion's noise. Each shot starts a new history.
+        s.Temporal = temporal ? new TemporalAntialiasing() : null;
+        s.CameraShot = Array.IndexOf(Route.Shots, Route.ShotAt(frame));
 
         long start = Stopwatch.GetTimestamp();
         s.Batches.Clear();
