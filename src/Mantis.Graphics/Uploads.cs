@@ -68,6 +68,7 @@ public partial class GpuHost
         _neededSamplers.Clear();
         _newImages.Clear();
         _changedThisFrame.Clear();
+        _uiNeeded.Clear();
         EndSkinFrame();
         GeometryBytes = 0;
         foreach (var batch in scene.Batches)
@@ -93,6 +94,7 @@ public partial class GpuHost
                 KeepMaps(maps, shaded ? batch.Passes & RenderPass.Shadow : batch.Passes);
             }
             if (shaded) KeepSurface(mesh.Shading!.Shader, batch.Passes, mesh.Maps != null);
+            if (mesh.Ui is { } ui && (batch.Passes & RenderPass.Overlay) != 0) _uiNeeded.Add(ui);
         }
         // An instance array the game replaced stays resident for one more frame as the previous transforms.
         if (_motionActive)
@@ -103,6 +105,7 @@ public partial class GpuHost
         }
         EvictSurfaces();
         PrepareImages(ref size);
+        PrepareUi(ref size);
         // Offer replaced geometry to this frame's uploads. Keep the search bounded
         // even when a scene change retires thousands of unrelated chunks at once.
         foreach (var (array, buffer) in _buffers)
@@ -161,6 +164,7 @@ public partial class GpuHost
                 UploadToGPUBuffer(pass, new GPUTransferBufferLocation { TransferBuffer = _staging, Offset = (uint)offset },
                     new GPUBufferRegion { Buffer = handle, Size = (uint)bytes }, true);
             }
+            UploadUi(pass);
             foreach (var (key, offset) in _newImages)
             {
                 var texture = _images[key];
@@ -252,6 +256,7 @@ public partial class GpuHost
                 (_images[key].Chain?.Data ?? key.Image.Pixels).AsSpan().CopyTo(destination[offset..]);
             environment.CopyTo(destination);
             pixels.CopyTo(destination[environment.Length..]);
+            StageUi(destination);
             foreach (var (array, offset, length, _, _) in _pending)
             {
                 ReadOnlySpan<byte> source = array switch
@@ -281,6 +286,7 @@ public partial class GpuHost
     private void ReleaseUploads()
     {
         ReleaseMaterialImages();
+        ReleaseUi(pipeline: false);
         ReleaseEnvironment();
         ReleaseRetired();
         ReleaseSkins(pipeline: false);

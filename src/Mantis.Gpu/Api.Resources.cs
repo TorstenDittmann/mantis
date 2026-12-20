@@ -10,6 +10,7 @@ public static unsafe partial class Api
     private static N.TextureFormat ToNative(GPUTextureFormat format) => format switch
     {
         GPUTextureFormat.R8G8B8A8Unorm => N.TextureFormat.RGBA8Unorm,
+        GPUTextureFormat.R8Unorm => N.TextureFormat.R8Unorm,
         GPUTextureFormat.R8G8B8A8UnormSRGB => N.TextureFormat.RGBA8UnormSrgb,
         GPUTextureFormat.B8G8R8A8Unorm => N.TextureFormat.BGRA8Unorm,
         GPUTextureFormat.R16G16B16A16Float => N.TextureFormat.RGBA16Float,
@@ -28,6 +29,7 @@ public static unsafe partial class Api
     private static (uint Bytes, uint Block) TexelSize(GPUTextureFormat format) => format switch
     {
         GPUTextureFormat.R16G16B16A16Float => (8, 1),
+        GPUTextureFormat.R8Unorm => (1, 1),
         GPUTextureFormat.R32G32B32A32Float => (16, 1),
         GPUTextureFormat.BC5RGUnorm or GPUTextureFormat.BC7RGBAUnorm or GPUTextureFormat.BC7RGBAUnormSRGB
             or GPUTextureFormat.ASTC4X4Unorm or GPUTextureFormat.ASTC4X4UnormSRGB => (16, 4),

@@ -44,7 +44,8 @@ public static partial class Api
         BC7RGBAUnorm,
         BC7RGBAUnormSRGB,
         ASTC4X4Unorm,
-        ASTC4X4UnormSRGB
+        ASTC4X4UnormSRGB,
+        R8Unorm
     }
 
     public struct FColor { public float R, G, B, A; }

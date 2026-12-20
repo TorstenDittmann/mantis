@@ -174,11 +174,30 @@ public sealed class Font
         return outline;
     });
 
+    /// <summary>
+    /// Rasterize a glyph to coverage at a size in pixels per em, for text baked into textures or for
+    /// tests. Left and Top place the bitmap's top-left corner relative to the pen on the baseline, Y down.
+    /// </summary>
+    public GlyphBitmap Rasterize(int glyph, float pixelsPerEm)
+    {
+        if (!float.IsFinite(pixelsPerEm) || pixelsPerEm <= 0 || pixelsPerEm > 2048) throw new ArgumentOutOfRangeException(nameof(pixelsPerEm));
+        var outline = Outline(glyph);
+        if (outline.IsEmpty) return new(0, 0, 0, 0, []);
+        float scale = pixelsPerEm / UnitsPerEm;
+        int left = (int)MathF.Floor(outline.MinX * scale), top = (int)MathF.Floor(-outline.MaxY * scale);
+        int width = (int)MathF.Ceiling(outline.MaxX * scale) - left, height = (int)MathF.Ceiling(-outline.MinY * scale) - top;
+        var lines = GlyphRaster.Flatten(outline, scale, -left, -top);
+        return new(width, height, left, top, GlyphRaster.Coverage(lines, width, height));
+    }
+
     /// <summary>Drop cached outlines of glyphs that are already rasterized.</summary>
     internal void ForgetOutline(int glyph) => _outlines.TryRemove(glyph, out _);
 
     public override string ToString() => $"{Family} {Style} ({Weight}, width {Stretch})";
 }
+
+/// <summary>Glyph coverage in [0, 1], row by row from the top. Left and Top offset it from the pen, Y down.</summary>
+public sealed record GlyphBitmap(int Width, int Height, int Left, int Top, float[] Coverage);
 
 internal static class CharacterMap
 {
