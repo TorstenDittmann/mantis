@@ -84,7 +84,7 @@ function cinematic(game, anchor, paused, yaw, renderer) {
             tick = game.Animate(steps);
         }
         // Skip a draw while the device is behind. The simulation keeps its pace.
-        if ((steps || smooth || dirty) && !renderer.busy) draw();
+        if ((steps || smooth || dirty) && !renderer.behind) draw();
         else if (steps) dirty = true;
         requestAnimationFrame(frame);
     }
@@ -98,7 +98,7 @@ function cinematic(game, anchor, paused, yaw, renderer) {
             game.Orbit(x, y, steps, reset);
             // While the device is behind, the next frame draws the latest camera instead.
             if (paused || !smooth) {
-                if (renderer.busy) dirty = true;
+                if (renderer.behind) dirty = true;
                 else draw();
             }
         };
@@ -507,7 +507,7 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer
         const moving = playing && !completed && (live || tick < end);
         if (smooth && moving) dirty = true;
         // Skip a draw while the device is behind. The simulation keeps its pace.
-        if (dirty && !renderer.busy) {
+        if (dirty && !renderer.behind) {
             const scale = Math.min(2, devicePixelRatio, 2560 / canvas.clientWidth);
             const w = Math.max(1, Math.round(canvas.clientWidth * scale));
             const h = Math.max(1, Math.round(canvas.clientHeight * scale));
