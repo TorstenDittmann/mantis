@@ -126,9 +126,16 @@ internal sealed partial class GameProject
         path = Path.GetFullPath(path);
         if (!File.Exists(Path.Combine(path, "Game.csproj")))
         {
-            // A game-owned host (docs/game-loop.md) is an ordinary executable. Only export applies to it.
-            if (args[0] == "export" && OwnedHost.Find(path) is { } owned)
-                return ExportOwned(path, owned, args, output, error, token);
+            // A game-owned host (docs/game-loop.md) is an ordinary executable with its own loop and arguments.
+            if (OwnedHost.Find(path) is { } owned)
+                return args switch
+                {
+                    ["export", ..] => ExportOwned(path, owned, args, output, error, token),
+                    ["check"] => OwnedHost.Check(path, owned, output, token),
+                    ["play", ..] when args.Contains("--watch") => WatchOwned(path, owned, args, output, error, token),
+                    _ => throw new ArgumentException(
+                        "A game-owned host supports prepare, finishes, check, play --watch and export desktop. Run its executable for anything else.")
+                };
             throw new ArgumentException($"Expected Game.csproj in '{path}'.");
         }
         if (args is ["bookmark", .. var bookmark])
@@ -181,6 +188,21 @@ internal sealed partial class GameProject
         return project.Export(export, output, error, token);
     }
 
+    /// <summary>
+    /// Build the game-owned host and run it with the same arguments, --watch replaced by --reload SIGNAL, while
+    /// edits under Art/ and Assets/ are prepared and published as for a Game project.
+    /// </summary>
+    private static int WatchOwned(string path, string owned, string[] args, TextWriter output, TextWriter error, CancellationToken token)
+    {
+        if (args.Contains("--reload") || args.Contains("--watch-assets"))
+            throw new ArgumentException("play --watch passes --reload itself. Drop --reload and --watch-assets.");
+        string source = FindEngine(path);
+        using var lease = ProjectLease.Acquire(path, token);
+        var project = new GameProject(path, source, owned);
+        Finishes.Ensure(path, "desktop", token);
+        return project.Watch([.. args.Where(a => a != "--watch")], output, error, token);
+    }
+
     // A separate, disposable host directory per target keeps game projects free of
     // native and WebAssembly dependencies. Stable paths allow incremental builds.
     private string Prepare(string target)
@@ -213,8 +235,8 @@ internal sealed partial class GameProject
             if (_installed) InstalledSdk.RefreshHint(_path, _root);
         }
         token.ThrowIfCancellationRequested();
-        string dll = Path.Combine(Path.GetDirectoryName(project)!, "bin", "Release", Framework,
-            Path.GetFileNameWithoutExtension(project) + ".dll");
+        string dll = Path.Combine(Path.GetDirectoryName(project)!, "bin", "Release", _owned == null ? Framework : OwnedHost.Framework(_owned),
+            (_owned == null ? Path.GetFileNameWithoutExtension(project) : Executable) + ".dll");
         if (!File.Exists(dll)) throw new ArgumentException($"Build the {target} host before using --no-build.");
         return dll;
     }

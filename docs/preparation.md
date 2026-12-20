@@ -24,6 +24,8 @@ mantis check
 
 The first command validates and publishes the files. The second checks freshness without writing. The third builds the project and checks the embedded assets. Run `prepare` after changing the recipe or a source and rebuild the game to pick up the results.
 
+A [game-owned host](game-loop.md#prepare-and-watch-with-the-cli), an executable project on `Mantis.Native` such as [Picket](../samples/Picket), prepares the same way: keep `Art/` next to its project file and pass `--project DIR`. There `mantis check` validates the assets without building or running the game.
+
 In your game class, keep a reference to the prepared assets.
 
 ```csharp
@@ -62,6 +64,7 @@ The following example includes a static mesh, a skinned model and license notes.
 - [`prefabs`](prefabs.md) maps stable IDs to JSON files that place meshes, sprites and other prefabs. References can override materials by part path. The same preflight runs when preparing the recipe and loading the manifest.
 - [`surfaces`](surface-shaders.md) maps IDs to GLSL surface functions with optional named parameters. Preparation needs glslang and SPIRV-Cross only when a surface source, its parameters or the engine template changes. Read `surfacesCompiled` and `shaderTools` in the report.
 - [`screens`](screen-shaders.md) maps IDs to GLSL screen functions with up to eight named parameters. They compile like surfaces. Read `screensCompiled` in the report.
+- `sounds` maps IDs to WAV or Ogg Vorbis files. `prepare` copies each one and checks its header with the runtime loader. Games play them with `Assets.Sound(id)`, as in the [audio guide](audio.md#load-recorded-sounds). Declare loop points and volumes in a hand-written manifest instead.
 - [`particles`](particles.md) maps IDs to JSON particle effects. `prepare` validates each one and copies it. Games read them with `Assets.Particles(id)`.
 - [`resolves`](accumulation.md) maps IDs to GLSL resolve functions that read the accumulation layer, with up to eight named parameters. They compile like screens. Read `resolvesCompiled` in the report.
 - `license` supplies default credits. Each `licenses` entry overrides the default for one exact input path. The command reports missing credits in `missingLicenses`. It cannot determine ownership or grant rights. Keep any required license texts and attribution visible as their terms require.

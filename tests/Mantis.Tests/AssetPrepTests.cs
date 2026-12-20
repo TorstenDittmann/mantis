@@ -62,6 +62,62 @@ public sealed class AssetPrepTests : IDisposable
     }
 
     [Fact]
+    public void SoundsAreCopiedIntoThePreparedManifest()
+    {
+        File.WriteAllBytes(FileAt("Art/ping.wav"), AudioFileTests.Wave([0, .5f, -.5f, 0], 22050, 1, 1, 16));
+        File.WriteAllText(FileAt("Art/prepare.json"), """{"sounds":{"ping":"ping.wav"},"license":"Original test sound"}""");
+        Assert.Equal(1, (int)Prepare()["sounds"]!);
+        var assets = Assets.LoadDirectory(FileAt("Assets"));
+        Assert.Equal(22050, assets.Sound("ping").Rate);
+        Assert.Contains(assets.Metadata, m => m is { Kind: "sound", Id: "ping" });
+        Assert.Equal("current", (string?)JsonNode.Parse(CommandResult(0, "--check"))!["status"]);
+        File.WriteAllText(FileAt("Art/prepare.json"), """{"sounds":{"ping":"ping.mp3"}}""");
+        Assert.Contains("needs .wav or .ogg", CommandResult(2));
+    }
+
+    [Fact]
+    public void GameOwnedHostsPrepareAndCheckWithoutBuilding()
+    {
+        File.Delete(FileAt("Game.csproj"));
+        // An ordinary executable on Mantis.Native, as samples/Picket is. Nothing here builds or runs it.
+        File.WriteAllText(FileAt("Yard.csproj"), """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup><OutputType>Exe</OutputType><AssemblyName>YardHost</AssemblyName></PropertyGroup>
+              <ItemGroup><ProjectReference Include="../src/Mantis.Native/Mantis.Native.csproj" /></ItemGroup>
+            </Project>
+            """);
+        string Run(int expected, params string[] args)
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            int code = Command.Execute([.. args, "--project", _dir.FullName], output, error);
+            Assert.True(expected == code, $"Expected exit {expected}, got {code}. {error} {output}");
+            return code == 2 ? error.ToString() : output.ToString();
+        }
+
+        // Prepared assets are required before check, as before an export.
+        Assert.Contains("Missing asset preparation receipt", Run(2, "check"));
+        Assert.Equal("prepared", (string?)Prepare()["status"]);
+        Assert.Equal("current", (string?)JsonNode.Parse(CommandResult(0, "--check"))!["status"]);
+        var report = JsonNode.Parse(Run(0, "check"))!;
+        Assert.Equal("YardHost", (string?)report["host"]);
+        Assert.Equal("universal", (string?)report["prepared"]);
+        Assert.Contains(report["assets"]!.AsArray(), a => (string?)a!["id"] == "ship");
+
+        // Groups load as the game would load them, and the packs an export would write read back.
+        File.WriteAllText(FileAt("Assets/packs.json"), """{"groups":{"extra":["Prepared/"]}}""");
+        report = JsonNode.Parse(Run(0, "check"))!;
+        Assert.Equal("extra", (string?)report["groups"]![0]);
+        Assert.Equal(["core", "extra"], report["packs"]!.AsArray().Select(p => (string)p!["group"]!));
+        Assert.Contains(report["assets"]!.AsArray(), a => (string?)a!["id"] == "ship" && (string?)a["group"] == "extra");
+
+        // A source edit makes the prepared assets stale, and check says so without writing.
+        File.WriteAllText(FileAt("Art/boat.obj"), "v 0 0 0\nv 2 0 0\nv 0 2 0\nf 1 2 3");
+        Assert.Contains("Prepared assets are stale. Run prepare", Run(2, "check"));
+        Assert.Contains("A game-owned host supports", Run(2, "run"));
+    }
+
+    [Fact]
     public void BakesAreReusedByContentsAndSettingsAcrossRecipeEdits()
     {
         var hdr = "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n"u8.ToArray();

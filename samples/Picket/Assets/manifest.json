@@ -1,9 +1,20 @@
 {
   "sounds": {
-    "shot": "Sounds/shot.wav",
-    "hit": "Sounds/hit.wav",
-    "reload": "Sounds/reload.wav",
-    "steps": "Sounds/steps.wav",
-    "wind": "Sounds/wind.wav"
+    "hit": "Prepared/925ff5098c34fc94f565bab9c9ceb5655ed4d024cb3ba0e025ac20d35fcfb927.wav",
+    "reload": "Prepared/610738b6a445340a478121d3e652b165a1af7cab46b47eeae2f3b940486fde03.wav",
+    "shot": "Prepared/11d18238270a374828a9957e8f5f09bccf7281ebe9f7b1fb427899588df793c5.wav",
+    "steps": "Prepared/e945e7bd895b0db7116354038dbb640c94e2bcff506818b12c503cdbfd7d689a.wav",
+    "wind": "Prepared/513c2f5604ff4e71203e42451c4c54f4e9930303adff58131972e821d4288935.wav"
+  },
+  "surfaces": {
+    "turf": "Prepared/345156c18c859095ddfb9d79c824a719bc3a3690b6dfbe348433e136751ef683.surface"
+  },
+  "globals": {
+    "mow": [
+      1.5,
+      0.18,
+      0,
+      0
+    ]
   }
 }
