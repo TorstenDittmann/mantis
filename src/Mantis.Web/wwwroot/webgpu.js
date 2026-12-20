@@ -26,10 +26,12 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
         quality: () => quality === 'auto' && cinematic && !software ? 'cinematic' : quality,
         // Capturing pages draw offscreen and read every frame back, as headless browsers cannot read a WebGPU canvas.
         capture: () => capture,
-        // Dynamic resolution as 'budget|scale', such as '16.7|0.5-1'. An empty half keeps the host's default.
+        // Dynamic resolution as 'budget|scale', such as '16.7|0.5-1'. The page's halves apply over the film's
+        // defaults, and an empty half keeps the one below, so a budget alone keeps the film's range.
+        resolution: () => resolution,
         // Film playback at automatic quality aims for 60 fps from 0.4 scale on hardware. A software renderer
         // resizes the film's canvas instead, so its host keeps a fixed scale.
-        resolution: () => resolution || (!cinematic || !playback || quality !== 'auto' ? '' : software ? 'off|' : '16.7|0.4-1'),
+        filmResolution: () => !cinematic || !playback || quality !== 'auto' ? '' : software ? 'off|' : '16.7|0.4-1',
         // Read a frame only when the page asks for it. Reading every frame floods a slow device with copies.
         frame: (texture, width, height) => {
             shown = { texture, width, height };

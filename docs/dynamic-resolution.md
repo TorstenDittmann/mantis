@@ -32,7 +32,7 @@ MANTIS_RENDER_SCALE=0.75 mantis capture --project samples/Glasshouse --tick 480 
 
 `MANTIS_FRAME_BUDGET` takes milliseconds or `off`. `MANTIS_RENDER_SCALE` takes a range or one value. One value fixes the scale. Offscreen hosts only read the scale: a fixed `MANTIS_RENDER_SCALE` renders a capture at that scale, which is useful to preview the cost and look of a scale. A budget set this way also turns adaptation on in a window with an explicit preset or a software device.
 
-In a browser export, add the same values to the link: `?budget=8.3&scale=0.6-1`, `?budget=off` or `?scale=0.75`.
+In a browser export, add the same values to the link: `?budget=8.3&scale=0.6-1`, `?budget=off` or `?scale=0.75`. Each value replaces only its own half of the default, so `?budget=8.3` on a hardware film keeps its 0.4 to 1 range and still adapts, while `?scale=0.75` fixes the scale and `?budget=off` keeps full scale.
 
 In C#, set `GpuHost.Resolution` (also on `NativeHost`) or `WebRenderer.Resolution`. Setting it restarts the controller at the maximum scale on the next frame.
 
@@ -52,6 +52,7 @@ host.Resolution = new ResolutionSettings(null, .75f, .75f); // fixed at 0.75
 4. A probe that misses returns to the scale before it and waits twice as long before the next one, up to 16 measurements. A view that is just over budget then holds one scale instead of pulsing. When frames at that scale get 20 % cheaper than before the miss, the view has changed and the wait ends.
 5. Ten consecutive frames end a measurement early when they are over budget after a probe, at least 1.5 times the budget, or under 75 % of it. A sudden expensive view, a missed probe or a return to a cheap view then costs a third of a measurement.
 6. Pauses over 250 ms (or four budgets, if longer), such as a hidden window or a load, and resizes restart the measurement.
+7. A drop that leaves the median within 5 % of the median before it bought nothing. Display sync can hide a partial gain, so the controller tries the minimum scale once. If that does not shorten the interval either, something other than pixels sets the pace: the display's refresh, the simulation tick or the CPU. The scale returns to where it was, and that interval becomes the budget it aims for, so a 120 fps budget on a 60 Hz display keeps full scale after one short dip instead of losing half the resolution. A later view whose GPU cost exceeds that pace still lowers the scale. A median 10 % faster than the pace, a pause or a resize brings the configured budget back.
 
 Native offscreen hosts with adapting settings measure each frame until the device finishes, since they wait for it anyway. A browser page cannot block. An offscreen page that wants adaptation times its frames until `onSubmittedWorkDone` and passes the duration to `GpuHost.RecordFrameTime`.
 
@@ -61,9 +62,9 @@ On a window with the auto preset, [adaptive multisampling](render-profiling.md) 
 
 The world's targets, including temporal history, bloom, effects, reflections and the camera depth, follow the render size. A scale change restarts temporal anti-aliasing with reason `resize`, so the first frames after a change show the unblended jittered image. Screen-space effects measured in pixels, such as the SSAO radius, cover the same share of the screen. Bilinear stretching softens edges. There is no sharpening pass yet.
 
-Receipts and profiles report the scale while the world is scaled or the host adapts. Full-scale hosts keep the original `quality` shape. `quality.renderScale`, `quality.renderWidth` and `quality.renderHeight` appear in `window.mantisProfile` and the desktop profile. `width` and `height` stay the output size. A desktop receipt adds `quality.renderScale`, and in an adapting window `quality.resolution` with the budget, limits, lowest scale, drops, raises and missed probes. `GpuHost.TargetBytes` includes the output copy while the world is scaled.
+Receipts and profiles report the scale while the world is scaled or the host adapts. Full-scale hosts keep the original `quality` shape. `quality.renderScale`, `quality.renderWidth` and `quality.renderHeight` appear in `window.mantisProfile` and the desktop profile. `width` and `height` stay the output size. A desktop receipt adds `quality.renderScale`, and in an adapting window `quality.resolution` with the budget, limits, lowest scale, drops, raises, missed probes, `paceHolds` (returns after a drop that did not help) and, while a pace is held, `paceMs`. Profiles of adapting hosts add `quality.budgetMs`, the interval the scale currently aims for. `GpuHost.TargetBytes` includes the output copy while the world is scaled.
 
 ## Tests
 
-- `DynamicResolutionTests` drives the controller through a modeled crossing with and without display sync, missed probes, pauses, fixed settings and the setting syntax.
+- `DynamicResolutionTests` drives the controller through a modeled crossing with and without display sync, missed probes, pauses, fixed settings and the setting syntax. It models frames limited by the refresh, the simulation tick, the CPU and the GPU at 60, 120 and 144 Hz, and checks that only GPU-limited frames keep a lower scale. It also layers page settings over the film defaults.
 - `dotnet run tests/resolution-smoke.cs` renders fixed scales on Vulkan and in the browser's WebGPU and checks the output size, exact HUD pixels and the difference from full scale. It then crosses an expensive view twice on both hosts with real frame costs, a budget halfway between the cheap and expensive views, and records the scale, response, frames within budget, scale changes, frame-to-frame change and recovery. Pass `--out DIR` to keep the frames.

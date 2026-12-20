@@ -71,6 +71,17 @@ public readonly record struct ResolutionSettings(double? FrameBudgetMs = 1000.0 
         return result.Validate();
     }
 
+    /// <summary>
+    /// Apply settings spelled as <c>budget|scale</c>, such as <c>8.33|</c> or <c>16.7|0.4-1</c>, over
+    /// <paramref name="fallback"/>. An empty half keeps the fallback's value, as in <see cref="Parse"/>.
+    /// </summary>
+    public static ResolutionSettings Layer(string? spelled, ResolutionSettings fallback)
+    {
+        if (string.IsNullOrWhiteSpace(spelled)) return fallback;
+        var parts = spelled.Split('|');
+        return Parse(parts[0], parts.Length > 1 ? parts[1] : null, fallback);
+    }
+
     /// <summary>The render size for an output size at a scale, at least one pixel on each axis.</summary>
     public static (int Width, int Height) Size(int width, int height, float scale) => scale >= 1 ? (width, height)
         : (Math.Max(1, (int)MathF.Round(width * scale)), Math.Max(1, (int)MathF.Round(height * scale)));
@@ -80,7 +91,9 @@ public readonly record struct ResolutionSettings(double? FrameBudgetMs = 1000.0 
 /// Chooses the render scale from the time between presented frames. It drops quickly when frames miss the
 /// budget. While they meet it, it probes back up, with larger steps after each probe that holds. A probe that
 /// misses returns to the scale before it and waits twice as long before the next, so a view that is just over
-/// budget does not make the image pulse.
+/// budget does not make the image pulse. When lowering the scale does not shorten the interval, something other
+/// than pixels sets the pace, such as the display's refresh, the simulation tick or the CPU. The controller then
+/// returns to the scale before and treats that interval as its budget until the pace changes.
 /// </summary>
 public sealed class DynamicResolution
 {
@@ -112,12 +125,24 @@ public sealed class DynamicResolution
     public const double CheaperView = .8;
     /// <summary>The largest step of a probe up. Each probe that holds doubles the next step up to this.</summary>
     public const float MaxProbeStep = .2f;
+    /// <summary>
+    /// A drop that leaves the median above this share of the median before it bought nothing. The controller
+    /// then tries the minimum scale, and if that does not help either, it returns and holds.
+    /// </summary>
+    public const double NoGain = .95;
+    /// <summary>A median below this share of the observed pace means the pace got faster, so the budget applies again.</summary>
+    public const double FasterPace = .9;
 
     private readonly double[] _intervals = new double[WindowFrames];
     private int _count, _over, _farOver, _under, _settle = SettleFrames, _onTime, _patience = FirstPatience;
     private bool _probing;
     private float _before, _probeStep = Step;
     private double _beforeMedian, _missedAt;
+    // The scale before the last drop and the median that caused it, while the next measurement judges the drop.
+    private float _dropFrom;
+    private double _dropMedian;
+    // The scale before the first drop that bought nothing, while the minimum scale is tried.
+    private float? _testFrom;
 
     public DynamicResolution(ResolutionSettings settings)
     {
@@ -137,9 +162,26 @@ public sealed class DynamicResolution
     public int MissedProbes { get; private set; }
     /// <summary>The lowest scale used since the start.</summary>
     public float LowestUsed { get; private set; }
+    /// <summary>
+    /// The interval that pixels could not shorten, such as a display refresh or the simulation tick, or null while
+    /// the budget is reachable. The scale then aims for this instead of the budget.
+    /// </summary>
+    public double? PaceMs { get; private set; }
+    /// <summary>The interval the scale aims for: the budget, or the observed pace when that is longer.</summary>
+    public double EffectiveBudgetMs => Math.Max(Settings.FrameBudgetMs ?? 0, PaceMs ?? 0);
+    /// <summary>Times the controller found that a lower scale did not shorten the interval and went back.</summary>
+    public int PaceHolds { get; private set; }
 
-    /// <summary>Start a new measurement, for example after a pause or a resize.</summary>
+    /// <summary>Start a new measurement and forget the observed pace, for example after a pause or a resize.</summary>
     public void Restart()
+    {
+        Measure();
+        PaceMs = null;
+        _dropMedian = 0;
+        _testFrom = null;
+    }
+
+    private void Measure()
     {
         _count = _over = _farOver = _under = 0;
         _settle = SettleFrames;
@@ -148,9 +190,9 @@ public sealed class DynamicResolution
     /// <summary>Record the time since the previous presented frame. Returns true when <see cref="Scale"/> changed.</summary>
     public bool Frame(double intervalMs)
     {
-        if (Settings.FrameBudgetMs is not { } budget || !Settings.Adapts) return false;
+        if (Settings.FrameBudgetMs is not { } target || !Settings.Adapts) return false;
         // A slow budget, such as on a software renderer, keeps frames up to four budgets long as frames.
-        if (intervalMs > Math.Max(PauseMs, budget * 4) || intervalMs <= 0)
+        if (intervalMs > Math.Max(PauseMs, target * 4) || intervalMs <= 0)
         {
             Restart();
             return false;
@@ -160,6 +202,7 @@ public sealed class DynamicResolution
             _settle--;
             return false;
         }
+        double budget = EffectiveBudgetMs;
         _intervals[_count++] = intervalMs;
         _over = intervalMs > budget * OverBudget ? _over + 1 : 0;
         _farOver = intervalMs >= budget * FarOver ? _farOver + 1 : 0;
@@ -174,10 +217,35 @@ public sealed class DynamicResolution
         bool probe = _probing;
         _probing = false;
         float scale = Scale;
+        double dropMedian = _dropMedian;
+        _dropMedian = 0;
+        if (PaceMs is { } pace && median < pace * FasterPace)
+        {
+            // The pace got faster, so pixels may matter again.
+            PaceMs = null;
+            budget = target;
+        }
         if (median > budget * OverBudget)
         {
             _onTime = 0;
             _probeStep = Step;
+            if (dropMedian > 0 && median >= dropMedian * NoGain)
+            {
+                // The last drop did not shorten the interval. Display sync can hide a partial gain, so try the
+                // minimum scale once. If that does not help either, pixels do not set the pace: go back and hold.
+                float from = _testFrom ?? _dropFrom;
+                if (scale > Settings.MinScale + Step / 2)
+                {
+                    _testFrom = from;
+                    return Drop(Settings.MinScale, median);
+                }
+                _testFrom = null;
+                PaceMs = Math.Max(median, budget);
+                PaceHolds++;
+                _patience = FirstPatience;
+                return Apply(from);
+            }
+            _testFrom = null;
             if (probe)
             {
                 // The last step up cost more than the budget allows. Return and wait longer before the next.
@@ -191,10 +259,11 @@ public sealed class DynamicResolution
                 // Pixel cost grows with the square of the scale. Fixed costs make this an underestimate,
                 // which the next measurement corrects.
                 _patience = FirstPatience;
-                scale = Math.Min(Floor(scale * (float)Math.Sqrt(budget / median)), scale - Step);
+                return Drop(Math.Min(Floor(scale * (float)Math.Sqrt(budget / median)), scale - Step), median);
             }
             return Apply(scale);
         }
+        _testFrom = null;
         if (probe) _probeStep = Math.Min(_probeStep * 2, MaxProbeStep);
         if (_patience > FirstPatience && median < _missedAt * CheaperView)
         {
@@ -217,6 +286,16 @@ public sealed class DynamicResolution
         return true;
     }
 
+    // Lower the scale and judge the drop by the next measurement.
+    private bool Drop(float scale, double median)
+    {
+        float from = Scale;
+        if (!Apply(scale)) return false;
+        _dropFrom = from;
+        _dropMedian = median;
+        return true;
+    }
+
     private bool Apply(float scale)
     {
         scale = Math.Clamp(MathF.Round(scale / Step) * Step, Settings.MinScale, Settings.MaxScale);
@@ -225,7 +304,7 @@ public sealed class DynamicResolution
         else Raises++;
         Scale = scale;
         LowestUsed = Math.Min(LowestUsed, scale);
-        Restart();
+        Measure();
         return true;
     }
 
