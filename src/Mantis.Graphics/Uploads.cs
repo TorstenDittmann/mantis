@@ -11,6 +11,12 @@ public partial class GpuHost
     private readonly HashSet<Array> _visible = [];
     private readonly List<(Array Source, int Offset, int Size, nint Existing, ulong Revision)> _pending = [];
     private readonly List<(Array Source, nint Buffer)> _retired = [];
+    // Index arrays this frame may upload in vertex cache order, with their vertex counts, and those that must keep theirs.
+    private readonly Dictionary<uint[], int> _reorderable = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<uint[]> _keepOrder = new(ReferenceEqualityComparer.Instance);
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<uint[], uint[]> CacheOrdered = new();
+    // Meshes below this size gain nothing measurable from reordering.
+    private const int ReorderTriangles = 64;
     private nint _atlas, _staging;
     private int _capacity;
     private Atlas? _texture;
@@ -73,6 +79,8 @@ public partial class GpuHost
         _globals = scene.Lighting.HasValue ? scene.Globals : null;
         KeepGlobals(_globals);
         _changedThisFrame.Clear();
+        _reorderable.Clear();
+        _keepOrder.Clear();
         _uiNeeded.Clear();
         EndSkinFrame();
         GeometryBytes = 0;
@@ -83,6 +91,7 @@ public partial class GpuHost
                 continue;
             Queue(mesh.Vertices, mesh.VertexRevision);
             Queue(mesh.Indices);
+            NoteIndexOrder(mesh, batch.Passes, scene.Lighting.HasValue);
             Queue(instances, batch.InstanceRevision);
             if (mesh.Skin is { } skin)
             {
@@ -285,7 +294,7 @@ public partial class GpuHost
                     System.Numerics.Vector4[] data => MemoryMarshal.AsBytes(data.AsSpan()),
                     Vertex[] v => MemoryMarshal.AsBytes(v.AsSpan()),
                     Instance[] i => MemoryMarshal.AsBytes(i.AsSpan()),
-                    uint[] indices => MemoryMarshal.AsBytes(indices.AsSpan()),
+                    uint[] indices => MemoryMarshal.AsBytes(UploadOrder(indices).AsSpan()),
                     System.Numerics.Matrix4x4[] palette => MemoryMarshal.AsBytes(palette.AsSpan()),
                     SkinWeights[] weights => MemoryMarshal.AsBytes(weights.AsSpan()),
                     _ => throw new InvalidOperationException("Unsupported vertex data.")
@@ -328,4 +337,21 @@ public partial class GpuHost
         _staging = 0;
         _capacity = 0;
     }
+
+    // Lit 3D meshes upload their triangles in vertex cache order. Order still decides which of two
+    // triangles at equal depth wins, and blending, overlays and unlit scenes such as 2D sprites rely on it,
+    // so any batch that draws the same indices in another pass keeps the game's order for all of them.
+    private void NoteIndexOrder(Mesh mesh, RenderPass passes, bool lit)
+    {
+        var indices = mesh.Indices;
+        if (lit && (passes & ~RenderPass.Both) == 0 && indices.Length >= ReorderTriangles * 3)
+            _reorderable.TryAdd(indices, mesh.Vertices.Length);
+        else
+            _keepOrder.Add(indices);
+    }
+
+    private uint[] UploadOrder(uint[] indices) =>
+        !_keepOrder.Contains(indices) && _reorderable.TryGetValue(indices, out int vertices)
+            ? CacheOrdered.GetValue(indices, source => VertexCacheOrder.Of(source, vertices))
+            : indices;
 }
