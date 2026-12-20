@@ -1,6 +1,6 @@
 # Playable games and input
 
-[Roadmap](../roadmap.md) · [HUDs](../ui.md) · [Sound](../audio.md) · [Profiles](../saves.md)
+[Roadmap](../roadmap.md) · [HUDs](../ui.md) · [Fonts](../fonts.md) · [Sound](../audio.md) · [Profiles](../saves.md)
 
 **Goal.** The same game supports a complete session through native and browser hosts, with accessible controls and recoverable local progress.
 
@@ -17,6 +17,8 @@
 - [x] `PLAY-09` Ship an original sample with win, defeat, interruption, resume and a profile upgrade. Verify an agent can replay every outcome without writing a live save. [Starfall](../../samples/Starfall) and [game loop regression](../../tests/game-loop-smoke.cs)
 - [ ] `PLAY-10` Record results on physical controllers, sound devices and supported screen sizes and browsers, including blocked pointer capture and audio activation. [Device procedure](../playability.md#check-a-physical-device), [restricted iframe test](../../tests/command-web-smoke.cs) and [audio activation test](../../tests/project-web-smoke.cs). Physical results are outstanding.
 - [x] `PLAY-11` Loop ambient beds and machine sounds, cross-fade them, bend their pitch and stop them through both hosts. The same replay must send the same audio commands. [Loop tests](../../tests/Mantis.Tests/LoopingAudioTests.cs) and [browser regression](../../tests/loops-web-smoke.cs)
+- [x] `PLAY-12` Load TTF, OTF, WOFF and WOFF2 fonts and draw German, Russian and Chinese text with fallback faces, wrapping, CJK line breaking, alignment, clipping and colored runs. Keep a glyph atlas within its memory budget and match Vulkan and WebGPU captures. [Font guide](../fonts.md), [font and Brotli tests](../../tests/Mantis.Tests/FontTests.cs) and [desktop and browser capture](../../tests/fonts-smoke.cs)
+- [x] `PLAY-13` Build menus from labels, buttons, toggles, sliders, dropdowns, text fields, images, scroll areas, tooltips and modal dialogs in rows, columns, flows, grids and anchored boxes with shared themes. Navigate them by pointer, wheel, keys and controller, run fades and slides, and test them headlessly. [Interface guide](../ui.md#build-an-interface-screen), [widget tests](../../tests/Mantis.Tests/UiTests.cs) and [desktop and browser capture](../../tests/fonts-smoke.cs)
 
 ## What to preserve
 

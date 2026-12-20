@@ -58,6 +58,7 @@ The example uses `Mantis.Game` and `System.Numerics`. Treat shared mesh arrays a
 | `meshes` (.glb) | Static binary glTF 2.0 with a single embedded buffer. The loader flattens the active scene, applies node transforms and accepts indexed or unindexed triangles. Normals, UV0, vertex colors and material base color are supported. Bake textures into the scene atlas and remap UV0 before export. Embedded images, external resources, required extensions, compression, morph targets, skins and clips are unsupported. |
 | `rigs` (.glb) | One skinned mesh, one joint palette, up to four influences per vertex and named clips. See [skeletal animation](animation.md) for bind transforms, export limits and blending. |
 | `meshes` (.vox) | MagicaVoxel 150 with one SIZE, XYZI and RGBA chunk. Coordinates keep their original axes, centered on the size box. Index zero is empty. The loader removes internal faces and merges adjacent coplanar faces with matching palette indices. |
+| [`fonts`](fonts.md) (.ttf, .otf, .woff, .woff2) | One font face per ID, with TrueType or CFF outlines, including CID-keyed CJK fonts. Read `assets.Font(id)` and combine faces into a `Typeface`. Collections load their first face. |
 | `materials` | RGBA multipliers written as `#RRGGBB` or `#RRGGBBAA`. Alpha defaults to 255. |
 
 For lit world draws, [pack a metallic-roughness atlas](materials.md) from matching RGBA8 images and assign `Mesh.Material`. This is an opt-in C# workflow. Use the `scenes` section for textured GLBs. The `meshes` section keeps its original flattening behavior.

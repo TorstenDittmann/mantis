@@ -7,5 +7,7 @@
     <EmbeddedResource Include="Particles/particles.surface.gz" LogicalName="Mantis.Rendering.particles.surface.gz" />
     <!-- The Brotli static dictionary and transforms for WOFF2 fonts, from github.com/google/brotli (MIT). -->
     <EmbeddedResource Include="Text/brotli.bin.gz" LogicalName="Mantis.Rendering.brotli.bin.gz" />
+    <None Include="Text/brotli-LICENSE.txt" Link="licenses/brotli.txt"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -23,6 +23,8 @@ string[] required =
     "Mantis.Graphics/Shaders/cutout.frag.wgsl", "Mantis.Graphics/Shaders/post.vert.wgsl", "Mantis.Graphics/Shaders/post.frag.wgsl",
     "Mantis.Gpu/Api.Device.cs", "Mantis.Gpu/Native/WebGpu.g.cs", "Mantis.Gpu/wgpu-native-LICENSE.txt", "Mantis.Gpu/Browser/gpu.js",
     "Mantis.Gpu/Browser/layout.js", "Mantis.Web/wwwroot/webgpu.js",
+    "Mantis.Rendering/Text/Font.cs", "Mantis.Rendering/Text/brotli.bin.gz", "Mantis.Rendering/Text/brotli-LICENSE.txt",
+    "Mantis.Rendering/Ui/UiScreen.cs", "Mantis.Graphics/Shaders/ui.frag.wgsl",
 ];
 
 return await Check.Run(() =>
