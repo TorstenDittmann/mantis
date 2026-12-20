@@ -6,7 +6,7 @@ namespace Mantis.Game;
 public sealed partial class Assets
 {
     private readonly Dictionary<string, Prefab> _prefabs = new(StringComparer.Ordinal);
-    public Prefab Prefab(string id) => Lookup(_prefabs, "prefab", id);
+    public Prefab Prefab(string id) => Lookup(static a => a._prefabs, "prefab", id);
 
     private void CompilePrefabs(Dictionary<string, string> paths, Func<string, Stream?> open)
     {
@@ -33,7 +33,8 @@ public sealed partial class Assets
         Prefab Compile(string id)
         {
             if (_prefabs.TryGetValue(id, out var compiled)) return compiled;
-            if (!paths.TryGetValue(id, out var path)) throw new InvalidDataException($"Unknown prefab '{id}'.");
+            if (!paths.TryGetValue(id, out var path) && Parent != null) return Parent.Prefab(id);
+            if (path == null) throw new InvalidDataException($"Unknown prefab '{id}'.");
             if (stack.Contains(id))
                 throw new InvalidDataException($"Prefab cycle {string.Join(" -> ", stack.Append(id))}.");
             if (stack.Count >= maxDepth) throw new InvalidDataException($"Prefab depth exceeds {maxDepth}.");

@@ -74,7 +74,7 @@ internal sealed partial class AssetPrep(string project)
         using var doc = ReadRecipe(recipe);
         var spec = SelectTarget(doc.RootElement, target, out var inactive);
         foreach (var entry in spec.EnumerateObject())
-            if (entry.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "screens" or "resolves" or "particles" or "fonts" or "textures" or "padding" or "license" or "licenses"))
+            if (entry.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "globals" or "screens" or "resolves" or "particles" or "fonts" or "textures" or "padding" or "license" or "licenses"))
                 throw Error($"Unknown setting '{entry.Name}'.");
 
         int padding = 1;
@@ -91,6 +91,7 @@ internal sealed partial class AssetPrep(string project)
         var scenes = Entries("scenes");
         var environments = ReadEnvironments(spec);
         var surfaces = ReadSurfaces(spec);
+        var globals = ReadGlobals(spec, surfaces);
         var screens = ReadScreens(spec);
         var resolves = ReadResolves(spec);
         var licenses = Entries("licenses");
@@ -125,6 +126,7 @@ internal sealed partial class AssetPrep(string project)
             key = Digest(Encode(new { key, EnvironmentFilter, environments }));
         if (surfaces.Count != 0)
             key = Digest(Encode(new { key, SurfaceFilter, template = ShaderTools.TemplateDigest, surfaces }));
+        if (globals != null) key = Digest(Encode(new { key, globals }));
         if (screens.Count != 0)
             key = Digest(Encode(new { key, ScreenFilter, template = ShaderKind.Screen.TemplateDigest, screens }));
         if (resolves.Count != 0)
@@ -179,7 +181,10 @@ internal sealed partial class AssetPrep(string project)
             if (environments.Count > 0)
                 manifest.Add("environments", BakeEnvironments(environments, compatible, bakes, token));
             if (surfaces.Count > 0)
-                manifest.Add("surfaces", BakeSurfaces(surfaces, compatible, token));
+                manifest.Add("surfaces", BakeSurfaces(surfaces, globals, compatible, token));
+            if (globals != null)
+                manifest.Add("globals", globals.Values.ToDictionary(v => v.Name, v => (object)v.Default)
+                    .Concat(globals.Textures.ToDictionary(t => t.Name, t => (object)t.Kind)).ToDictionary());
             if (screens.Count > 0)
                 manifest.Add("screens", BakeScreens(screens, compatible, token));
             if (resolves.Count > 0)

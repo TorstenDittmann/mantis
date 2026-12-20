@@ -166,6 +166,12 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     /// skip the batch outside it. <see cref="ParticleEmitter"/> sets it.
     /// </summary>
     public BatchBounds? Bounds { get; init; }
+    /// <summary>
+    /// Optional second vec4 per instance, one per entry of Instances, which a surface or unlit function reads as
+    /// <c>i.data</c>. Batches without it read zero. Call <see cref="InstanceData.MarkChanged"/> after editing the
+    /// array in place. Only meshes with <see cref="Mesh.Shading"/> use it.
+    /// </summary>
+    public Vector4[]? Data { get; init; }
     /// <summary>Zero for immutable arrays. Dynamic arrays share their revision across all batches.</summary>
     public ulong InstanceRevision => DynamicInstances.RevisionOf(Instances);
     /// <summary>
@@ -188,6 +194,11 @@ public readonly record struct EnvironmentLighting(EnvironmentMap Map, float Rota
 /// <summary>One ordered draw list with an immutable RGBA8 nearest/clamped atlas.</summary>
 public sealed class Scene
 {
+    /// <summary>
+    /// Values and textures that every shader material of this scene reads through the project's global names.
+    /// Null reads zero values and white textures.
+    /// </summary>
+    public MaterialGlobals? Globals { get; set; }
     /// <summary>Opt in to a lit, shadow-mapped world. Null preserves the basic textured pipeline.</summary>
     public Lighting? Lighting { get; set; }
     /// <summary>Optional diffuse and specular illumination. A null environment retains constant ambient light.</summary>
