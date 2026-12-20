@@ -9,41 +9,47 @@ public readonly record struct NativeSurface(SurfaceKind Kind, nint Display, nint
 
 /// <summary>
 /// A top-level window with a high-density drawable. Create, poll and dispose it on one thread; on macOS
-/// that must be the main thread. Linux uses X11 (XWayland on Wayland desktops), Windows uses Win32 and
-/// macOS uses Cocoa with a CAMetalLayer.
+/// that must be the main thread. Linux uses X11 (XWayland on Wayland desktops) or native Wayland, Windows uses
+/// Win32 and macOS uses Cocoa with a CAMetalLayer.
 /// </summary>
 public sealed class Window : IDisposable
 {
     private static readonly List<Window> Windows = [];
     private static PosixSignalRegistration[]? _signals;
-    private readonly WindowBackend _backend;
+    internal readonly WindowBackend Backend;
     private string _title;
     private bool _relative, _text;
+    private CursorState _cursor = new(true, CursorShape.Arrow, false);
+    private WindowMode _mode;
 
     private Window(string title, WindowBackend backend)
     {
         _title = title;
-        _backend = backend;
+        Backend = backend;
     }
 
     /// <summary>
     /// Open a window whose client area has the given size in window units: pixels on X11 and Windows, points on
     /// macOS (where the drawable is larger on Retina displays), as with SDL.
     /// </summary>
-    public static Window Open(string title, int width, int height, bool resizable = true)
+    public static Window Open(string title, int width, int height, bool resizable = true) =>
+        Open(title, width, height, new WindowOptions { Resizable = resizable });
+
+    /// <summary>Open a window on a chosen monitor, optionally straight into fullscreen.</summary>
+    public static Window Open(string title, int width, int height, WindowOptions options)
     {
+        ArgumentNullException.ThrowIfNull(options);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        if (options.DisplayMode != null && options.Mode != WindowMode.ExclusiveFullscreen)
+            throw new ArgumentException("A display mode needs exclusive fullscreen.", nameof(options));
         WindowBackend backend;
+        bool resizable = options.Resizable;
         if (OperatingSystem.IsWindows()) backend = new Windows.Win32Window(title, width, height, resizable);
         else if (OperatingSystem.IsMacOS()) backend = new MacOS.CocoaWindow(title, width, height, resizable);
-        else
-        {
-            string? driver = Environment.GetEnvironmentVariable("MANTIS_VIDEO_DRIVER");
-            if (driver is not (null or "" or "x11"))
-                throw new PlatformNotSupportedException($"Unknown MANTIS_VIDEO_DRIVER '{driver}'. Linux supports x11.");
-            backend = new Linux.X11Window(title, width, height, resizable);
-        }
+        else backend = LinuxDriver() == "wayland"
+            ? new Linux.WaylandWindow(title, width, height, resizable)
+            : new Linux.X11Window(title, width, height, resizable);
         var window = new Window(title, backend) { Resizable = resizable };
         lock (Windows)
         {
@@ -53,7 +59,33 @@ public sealed class Window : IDisposable
                 _signals = [PosixSignalRegistration.Create(PosixSignal.SIGINT, Interrupt),
                     PosixSignalRegistration.Create(PosixSignal.SIGTERM, Interrupt)];
         }
+        try
+        {
+            var monitor = options.Monitor == null ? null : backend.Monitors().FirstOrDefault(m => m.Id == options.Monitor)
+                ?? throw new ArgumentException($"No monitor '{options.Monitor}' is connected.", nameof(options));
+            if (options.Mode != WindowMode.Windowed) window.SetMode(options.Mode, monitor, options.DisplayMode);
+            else if (monitor != null) backend.MoveToMonitor(monitor);
+        }
+        catch
+        {
+            window.Dispose();
+            throw;
+        }
         return window;
+    }
+
+    /// <summary>
+    /// The Linux window system: MANTIS_VIDEO_DRIVER when set, X11 when DISPLAY is set (XWayland on Wayland desktops,
+    /// which keeps title bars on GNOME), otherwise Wayland.
+    /// </summary>
+    internal static string LinuxDriver()
+    {
+        string? driver = Environment.GetEnvironmentVariable("MANTIS_VIDEO_DRIVER");
+        if (driver is "x11" or "wayland") return driver;
+        if (!string.IsNullOrEmpty(driver))
+            throw new PlatformNotSupportedException($"Unknown MANTIS_VIDEO_DRIVER '{driver}'. Linux supports x11 and wayland.");
+        return string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")) &&
+            !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")) ? "wayland" : "x11";
     }
 
     private static void Interrupt(PosixSignalContext context)
@@ -71,29 +103,32 @@ public sealed class Window : IDisposable
     public bool Disposed { get; private set; }
     public bool Resizable { get; private init; }
 
+    /// <summary>The window system in use: win32, cocoa, x11 or wayland.</summary>
+    public string Driver => Backend.Driver;
+
     public string Title
     {
         get => _title;
         set
         {
             ObjectDisposedException.ThrowIf(Disposed, this);
-            _backend.SetTitle(_title = value);
+            Backend.SetTitle(_title = value);
         }
     }
 
     /// <summary>The drawable size in pixels, or zero while minimized.</summary>
-    public (int Width, int Height) PixelSize => Disposed ? (0, 0) : _backend.PixelSize;
+    public (int Width, int Height) PixelSize => Disposed ? (0, 0) : Backend.PixelSize;
 
     /// <summary>The ratio of pixels to the desktop's nominal 96 DPI units, such as 1.5 at 144 DPI.</summary>
-    public float DisplayScale => Disposed ? 1 : _backend.DisplayScale;
+    public float DisplayScale => Disposed ? 1 : Backend.DisplayScale;
 
-    public bool HasFocus => !Disposed && _backend.HasFocus;
+    public bool HasFocus => !Disposed && Backend.HasFocus;
 
     /// <summary>The native handles for a GPU surface. On macOS the first call attaches a CAMetalLayer.</summary>
     public NativeSurface Surface()
     {
         ObjectDisposedException.ThrowIf(Disposed, this);
-        return _backend.Surface();
+        return Backend.Surface();
     }
 
     /// <summary>Hide and confine the pointer and report only relative motion.</summary>
@@ -105,7 +140,7 @@ public sealed class Window : IDisposable
             ObjectDisposedException.ThrowIf(Disposed, this);
             if (_relative == value) return;
             _relative = value;
-            _backend.SetRelativeMouse(value);
+            Backend.SetRelativeMouse(value);
         }
     }
 
@@ -118,7 +153,7 @@ public sealed class Window : IDisposable
             ObjectDisposedException.ThrowIf(Disposed, this);
             if (_text == value) return;
             _text = value;
-            _backend.SetTextInput(value);
+            Backend.SetTextInput(value);
         }
     }
 
@@ -128,21 +163,110 @@ public sealed class Window : IDisposable
         ObjectDisposedException.ThrowIf(Disposed, this);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
-        return _backend.Resize(width, height);
+        return Backend.Resize(width, height);
+    }
+
+    /// <summary>Windowed, borderless fullscreen or exclusive fullscreen.</summary>
+    public WindowMode Mode => _mode;
+
+    /// <summary>The monitor that holds most of the window, or null when the platform cannot tell.</summary>
+    public Monitor? Monitor
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(Disposed, this);
+            return Backend.CurrentMonitor();
+        }
+    }
+
+    /// <summary>
+    /// Switch between windowed and fullscreen modes at runtime. <paramref name="monitor"/> picks the monitor to cover
+    /// (or, when windowed, to move to); null keeps the current one. <paramref name="displayMode"/> changes the
+    /// monitor's resolution and only applies to <see cref="WindowMode.ExclusiveFullscreen"/>. Returns false when the
+    /// window system refused, leaving the previous mode.
+    /// </summary>
+    public bool SetMode(WindowMode mode, Monitor? monitor = null, DisplayMode? displayMode = null)
+    {
+        ObjectDisposedException.ThrowIf(Disposed, this);
+        if (displayMode != null && mode != WindowMode.ExclusiveFullscreen)
+            throw new ArgumentException("A display mode needs exclusive fullscreen.", nameof(displayMode));
+        monitor ??= Backend.CurrentMonitor() ?? Monitors.Primary;
+        if (!Backend.SetMode(mode, monitor, displayMode)) return false;
+        _mode = mode;
+        return true;
+    }
+
+    /// <summary>
+    /// Set the window, taskbar and dock icon from straight RGBA pixels, rows top to bottom. Square sizes such as
+    /// 32, 64 or 256 work best. macOS shows it in the Dock, since its windows have no icons.
+    /// </summary>
+    public void SetIcon(int width, int height, ReadOnlySpan<byte> rgba)
+    {
+        ObjectDisposedException.ThrowIf(Disposed, this);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        if (rgba.Length != checked(width * height * 4))
+            throw new ArgumentException($"Expected {width * height * 4} bytes of RGBA for a {width}x{height} icon.", nameof(rgba));
+        Backend.SetIcon(width, height, rgba);
+    }
+
+    /// <summary>Show the pointer over the window. Relative mouse mode hides it regardless.</summary>
+    public bool CursorVisible
+    {
+        get => _cursor.Visible;
+        set => UpdateCursor(_cursor with { Visible = value });
+    }
+
+    /// <summary>Keep the pointer inside the client area while the window has focus.</summary>
+    public bool CursorConfined
+    {
+        get => _cursor.Confined;
+        set => UpdateCursor(_cursor with { Confined = value });
+    }
+
+    /// <summary>The pointer's shape over the client area.</summary>
+    public CursorShape Cursor
+    {
+        get => _cursor.Shape;
+        set => UpdateCursor(_cursor with { Shape = value });
+    }
+
+    private void UpdateCursor(CursorState state)
+    {
+        ObjectDisposedException.ThrowIf(Disposed, this);
+        if (state == _cursor) return;
+        _cursor = state;
+        Backend.SetCursor(state);
+    }
+
+    /// <summary>
+    /// The pointer's position over the client area in window units from the top left, or null when it is
+    /// elsewhere or unknown.
+    /// </summary>
+    public (double X, double Y)? CursorPosition => Disposed ? null : Backend.CursorPosition();
+
+    /// <summary>
+    /// Move the pointer to a point in the client area, in window units from the top left. Returns false where the
+    /// window system does not let applications move the pointer, as on Wayland outside relative mode.
+    /// </summary>
+    public bool WarpCursor(double x, double y)
+    {
+        ObjectDisposedException.ThrowIf(Disposed, this);
+        return Backend.WarpCursor(x, y);
     }
 
     internal static void PumpAll()
     {
         Window[] open;
         lock (Windows) open = [.. Windows];
-        foreach (var window in open) window._backend.Pump();
+        foreach (var window in open) window.Backend.Pump();
     }
 
     public void Dispose()
     {
         if (Disposed) return;
         Disposed = true;
-        _backend.Dispose();
+        Backend.Dispose();
         lock (Windows)
         {
             Windows.Remove(this);
@@ -155,9 +279,13 @@ public sealed class Window : IDisposable
     }
 }
 
+/// <summary>The pointer settings a backend applies outside relative mouse mode.</summary>
+internal readonly record struct CursorState(bool Visible, CursorShape Shape, bool Confined);
+
 /// <summary>One window-system implementation. Called only from the thread that owns the window.</summary>
 internal abstract class WindowBackend : IDisposable
 {
+    public abstract string Driver { get; }
     public abstract (int Width, int Height) PixelSize { get; }
     public abstract float DisplayScale { get; }
     public abstract bool HasFocus { get; }
@@ -166,8 +294,37 @@ internal abstract class WindowBackend : IDisposable
     public abstract void SetRelativeMouse(bool enabled);
     public abstract void SetTextInput(bool enabled);
     public abstract bool Resize(int width, int height);
+    public abstract IReadOnlyList<Monitor> Monitors();
+    public abstract Monitor? CurrentMonitor();
+    public abstract void MoveToMonitor(Monitor monitor);
+    public abstract bool SetMode(WindowMode mode, Monitor? monitor, DisplayMode? displayMode);
+    public abstract void SetIcon(int width, int height, ReadOnlySpan<byte> rgba);
+    public abstract void SetCursor(CursorState state);
+    public abstract (double X, double Y)? CursorPosition();
+    public abstract bool WarpCursor(double x, double y);
+    public abstract string? GetClipboard();
+    public abstract bool SetClipboard(string text);
     public abstract void Pump();
     public abstract void Dispose();
+
+    /// <summary>The monitor whose bounds overlap a rectangle the most, or the primary one.</summary>
+    protected static Monitor? MostOverlap(IReadOnlyList<Monitor> monitors, int x, int y, int width, int height)
+    {
+        Monitor? best = null;
+        long bestArea = -1;
+        foreach (var m in monitors)
+        {
+            long w = Math.Min(x + width, m.X + m.Width) - Math.Max(x, m.X);
+            long h = Math.Min(y + height, m.Y + m.Height) - Math.Max(y, m.Y);
+            long area = w > 0 && h > 0 ? w * h : 0;
+            if (area > bestArea || area == bestArea && m.Primary && best is { Primary: false })
+            {
+                best = m;
+                bestArea = area;
+            }
+        }
+        return best;
+    }
 
     /// <summary>Queue text without control characters, as typed text events never carry them.</summary>
     protected static void PushText(string? text)

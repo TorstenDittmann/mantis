@@ -9,7 +9,14 @@ namespace Mantis.Platform.Windows;
 internal sealed unsafe class XInputPads : PadBackend
 {
     private readonly delegate* unmanaged[Stdcall]<uint, byte*, uint> _getState;
+    private readonly delegate* unmanaged[Stdcall]<uint, ushort*, uint> _setState;
     private readonly XInputPad?[] _slots = new XInputPad?[4];
+
+    public static XInputPads? TryCreate()
+    {
+        try { return new XInputPads(); }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { return null; }
+    }
 
     public XInputPads()
     {
@@ -17,10 +24,18 @@ internal sealed unsafe class XInputPads : PadBackend
         if (!NativeLibrary.TryLoad("xinput1_4.dll", out nint library) && !NativeLibrary.TryLoad("xinput9_1_0.dll", out library))
             throw new DllNotFoundException("XInput is not available.");
         _getState = (delegate* unmanaged[Stdcall]<uint, byte*, uint>)NativeLibrary.GetExport(library, "XInputGetState");
+        _setState = (delegate* unmanaged[Stdcall]<uint, ushort*, uint>)NativeLibrary.GetExport(library, "XInputSetState");
     }
 
     // XINPUT_STATE: DWORD packet; XINPUT_GAMEPAD { WORD buttons; BYTE lt, rt; SHORT lx, ly, rx, ry }.
     internal bool Get(uint slot, byte* state) => _getState(slot, state) == 0;
+
+    // XINPUT_VIBRATION: the left (low-frequency) motor, then the right (high-frequency) one.
+    internal bool Set(uint slot, ushort strong, ushort weak)
+    {
+        ushort* vibration = stackalloc ushort[] { strong, weak };
+        return _setState(slot, vibration) == 0;
+    }
 
     // The scan runs at most once a second, since querying an empty slot is slow.
     public override IEnumerable<PadDevice> Scan()
@@ -85,6 +100,13 @@ internal sealed unsafe class XInputPads : PadBackend
             return true;
         }
 
-        public override void Close() => Connected = false;
+        public override bool CanRumble => Connected;
+        public override bool Rumble(ushort strong, ushort weak) => Connected && owner.Set(slot, strong, weak);
+
+        public override void Close()
+        {
+            if (Connected) owner.Set(slot, 0, 0);
+            Connected = false;
+        }
     }
 }
