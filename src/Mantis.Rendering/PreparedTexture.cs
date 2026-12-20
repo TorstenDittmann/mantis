@@ -120,6 +120,26 @@ public sealed class PreparedTexture
         return new TextureChain(TextureFormat.Rgba8, chain.Width, chain.Height, data);
     }
 
+    /// <summary>
+    /// Restore omitted high-resolution levels for a single encoding. The preview and its mip
+    /// data remain immutable. The caller verifies the identity of the downloaded prefix.
+    /// </summary>
+    public PreparedTexture RestoreLevels(TextureFormat format, int width, int height, ReadOnlySpan<byte> prefix)
+    {
+        var tail = Chains.FirstOrDefault(c => c.Format == format)
+            ?? throw new InvalidDataException("Unknown texture encoding for this preview.");
+        if (width < 1 || height < 1 || width > MaxSize || height > MaxSize)
+            throw new InvalidDataException("Invalid detail dimensions.");
+        int drop = LevelCount(width, height) - Levels;
+        if (drop <= 0 || Math.Max(1, width >> drop) != Width || Math.Max(1, height >> drop) != Height ||
+            prefix.Length != ChainBytes(format, width, height) - tail.Data.Length)
+            throw new InvalidDataException("Detail does not extend the preview mip chain.");
+        byte[] bytes = new byte[checked(prefix.Length + tail.Data.Length)];
+        prefix.CopyTo(bytes);
+        tail.Data.CopyTo(bytes, prefix.Length);
+        return new PreparedTexture(width, height, Role, Anisotropy, [new TextureChain(format, width, height, bytes)]);
+    }
+
     public void Save(Stream destination)
     {
         Span<byte> header = stackalloc byte[20];

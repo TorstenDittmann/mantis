@@ -51,6 +51,9 @@ public sealed class ParticleEmitter
     /// <summary>The engine's prepared particle program. Every emitter draws with it.</summary>
     public static SurfaceShader Shader => LazyShader.Value;
 
+    internal static bool UsesParticleData(SurfaceShader shader) =>
+        LazyShader.IsValueCreated && ReferenceEquals(shader, LazyShader.Value);
+
     /// <summary>Start an emitter. Nothing spawns until the first <see cref="Advance"/>.</summary>
     /// <param name="effect">The validated definition.</param>
     /// <param name="seed">Chooses the particles. Derive it from game state for replays.</param>

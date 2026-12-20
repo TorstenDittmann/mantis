@@ -141,6 +141,9 @@ public static class GeometryAudit
                         Issue("invalidTexture", i, "A material texture slot has missing or invalid RGBA8 storage.",
                             "Restore its source image and rebuild the material texture.");
             }
+            // ParticleEmitter stores origin, velocity, lifetime and bounce data in the instance
+            // matrix. Even an all-zero slot is valid. Its vertex program constructs the quad.
+            bool particles = mesh.Shading is { } material && ParticleEmitter.UsesParticleData(material.Shader);
             bool lit = world && !sky && (mesh.Material.HasValue || scene.Lighting.HasValue);
             CheckVertices(mesh, lit);
             CheckTriangles(vertices, indices);
@@ -154,14 +157,20 @@ public static class GeometryAudit
                 if (!Finite(instance.Color))
                     Issue("invalidTint", i, "Instance tint contains a non-finite component.",
                         "Replace non-finite color values before submission.");
-                if (!ValidTransform(model, lit))
+                if (particles)
+                {
+                    if (!Finite(model))
+                        Issue("invalidParticle", i, "Non-finite particle parameters.",
+                            "Check the spawn point, velocity, lifetime and collision response.");
+                }
+                else if (!ValidTransform(model, lit))
                 {
                     Issue("invalidTransform", i, "Instance transform is non-finite, zero or invalid for lighting.",
                         "Rebuild the model matrix with finite values and nonzero scales for lit surfaces.");
                 }
             }
 
-            if (world) Measure(batch, bytes, triangles, before, cameraValid, sky, overlay: false);
+            if (world) Measure(batch, bytes, triangles, before, cameraValid && !particles, sky, overlay: false);
             if (overlay) Measure(batch, bytes, triangles, before, true, false, overlay: true);
             return true;
         }

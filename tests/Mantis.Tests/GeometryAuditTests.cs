@@ -25,6 +25,21 @@ public sealed class GeometryAuditTests
     }
 
     [Fact]
+    public void ParticleSlotsContainSimulationDataAndAreNeverProjectedAsMatrices()
+    {
+        var emitter = new ParticleEmitter(new ParticleEffect { Capacity = 8, Bursts = [new(0, 2)] },
+            23, Vector3.One, 0);
+        emitter.Advance(.1f);
+        var report = Inspect(emitter.Batch);
+        Assert.Empty(report.Issues);
+        Assert.Equal(16, report.Triangles);
+        Assert.Equal(0, report.ProjectedPixels);
+
+        var bad = emitter.Batch with { Instances = [new(Matrix4x4.CreateTranslation(float.NaN, 1, 1), Vector4.One)] };
+        Assert.Equal("invalidParticle", Assert.Single(Inspect(bad).Issues).Code);
+    }
+
+    [Fact]
     public void RequiresSceneAndPositiveViewport()
     {
         Assert.Throws<ArgumentNullException>(() => GeometryAudit.Inspect(null!, 1, 1));
