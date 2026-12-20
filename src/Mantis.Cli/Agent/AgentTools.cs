@@ -81,6 +81,7 @@ internal sealed class AgentTools
                 ["tick"] = Tick with { Required = true },
                 ["until"] = new("integer", "Inclusive last tick in the trace.", true),
                 ["stride"] = new("integer", "Ticks between frames, at least one.", true),
+                ["audio"] = new("boolean", "Also mix the range's sound offline into audio.wav beside the frames, 48 kHz stereo."),
                 ["quality"] = Quality,
                 ["view"] = View,
                 ["width"] = new("integer", "Image width in pixels, 320 to 4096."),
@@ -318,9 +319,11 @@ internal sealed class AgentTools
                 }
                 else
                 {
-                    command.AddRange(["--from", Trace("runId"), "--out", Artifact("sequences", id)]);
+                    string sequenceOut = Artifact("sequences", id);
+                    command.AddRange(["--from", Trace("runId"), "--out", sequenceOut]);
                     Option("until");
                     Option("stride");
+                    if (args["audio"]?.GetValue<bool>() == true) command.AddRange(["--audio", Path.Combine(sequenceOut, "audio.wav")]);
                 }
                 Option("tick");
                 Option("quality");

@@ -184,26 +184,119 @@ internal static partial class Program
         return _session.Game.Tick;
     }
 
-    private static readonly AudioPlayer Effects = new(StartVoice, UpdateVoice, StopVoice);
-    private static void PlayEvents() => Effects.Advance(_session.Game);
+    // Sound runs through the same C# mixer as the desktop host. JavaScript asks for blocks at the
+    // AudioContext's rate and plays them from an AudioWorklet. Nothing plays until the page opens audio.
+    private const int MaxMixFrames = 8192;
+    private static readonly float[] MixBuffer = GC.AllocateArray<float>(2 * MaxMixFrames, pinned: true);
+    private static SoundMixer? _mixer;
+    private static AudioPlayer? _player;
+    private static TracingHost? _trace;
+    private static float _peak;
 
-    private static unsafe bool StartVoice(int slot, float[] data, bool loop, VoiceMix mix, int offset)
+    private static void PlayEvents() => _player?.Advance(_session.Game);
+
+    [JSExport]
+    public static void AudioOpen(int sampleRate, bool trace)
     {
-        fixed (float* samples = data)
-            return Play(slot, (int)samples, data.Length, SoundClip.SampleRate, loop, mix.Left, mix.Right, mix.Pitch, offset);
+        // Silent until JavaScript reports a running clock, so a pending permission never queues sounds.
+        _mixer = new SoundMixer(sampleRate) { Enabled = false };
+        _trace = trace ? new TracingHost(_mixer) : null;
+        _player = new AudioPlayer(_trace ?? (IAudioHost)_mixer);
     }
 
-    private static bool UpdateVoice(int slot, VoiceMix mix) => Update(slot, mix.Left, mix.Right, mix.Pitch);
+    /// <summary>False while muted, hidden or suspended: voices stop and new ones are refused.</summary>
+    [JSExport]
+    public static void AudioEnable(bool enabled)
+    {
+        if (_mixer != null) _mixer.Enabled = enabled;
+    }
 
-    [JSImport("play", "audio")]
-    private static partial bool Play(int slot, int data, int length, int rate, bool loop, float left, float right,
-        float pitch, int offset);
+    [JSExport]
+    public static void AudioHold()
+    {
+        _mixer?.HoldLoops();
+        _trace?.HoldLoops();
+    }
 
-    [JSImport("update", "audio")]
-    private static partial bool Update(int slot, float left, float right, float pitch);
+    [JSExport]
+    public static void AudioStop()
+    {
+        _mixer?.Stop();
+        _trace?.Clear();
+    }
 
-    [JSImport("stop", "audio")]
-    private static partial void StopVoice(int slot);
+    /// <summary>Mix the next frames and return the address of the interleaved stereo samples.</summary>
+    [JSExport]
+    public static unsafe int AudioMix(int frames)
+    {
+        if (_mixer == null) return 0;
+        var block = MixBuffer.AsSpan(0, 2 * Math.Clamp(frames, 0, MaxMixFrames));
+        _mixer.Mix(block);
+        foreach (float sample in block) _peak = MathF.Max(_peak, MathF.Abs(sample));
+        fixed (float* samples = MixBuffer) return (int)samples;
+    }
+
+    /// <summary>Counters, the loudest sample mixed since the last call and, when tracing, every command, as JSON for tests.</summary>
+    [JSExport]
+    public static string AudioStatus()
+    {
+        var status = new JsonObject
+        {
+            ["sampleRate"] = _mixer?.SampleRate, ["clipsStarted"] = _mixer?.ClipsStarted,
+            ["loopsStarted"] = _mixer?.LoopsStarted, ["activeVoices"] = _mixer?.ActiveVoices,
+            ["peak"] = _peak, ["commands"] = _trace?.Log.DeepClone()
+        };
+        _peak = 0;
+        return status.ToJsonString();
+    }
+
+    // Records each command with the clip's frame count, so tests can follow loops through a replay.
+    private sealed class TracingHost(SoundMixer mixer) : IAudioHost
+    {
+        private readonly Dictionary<int, (int Frames, float Pitch)> _slots = [];
+        private readonly JsonArray _log = [];
+
+        public JsonArray Log => _log;
+
+        public bool Start(int slot, SoundClip clip, bool loop, VoiceMix mix, int offset)
+        {
+            if (!mixer.Start(slot, clip, loop, mix, offset)) return false;
+            _slots[slot] = (clip.Frames, mix.Pitch);
+            _log.Add((JsonNode)new JsonArray("start", clip.Frames, loop, MathF.Round(mix.Pitch, 3), clip.Rate,
+                clip.Streamed || clip.Samples.Any(x => x > 0)));
+            return true;
+        }
+
+        public bool Update(int slot, VoiceMix mix)
+        {
+            if (!mixer.Update(slot, mix)) return false;
+            if (_slots.TryGetValue(slot, out var voice) && voice.Pitch != mix.Pitch)
+            {
+                _slots[slot] = voice with { Pitch = mix.Pitch };
+                _log.Add((JsonNode)new JsonArray("pitch", voice.Frames, MathF.Round(mix.Pitch, 3)));
+            }
+            return true;
+        }
+
+        public void Stop(int slot)
+        {
+            mixer.Stop(slot);
+            if (_slots.Remove(slot, out var voice)) _log.Add((JsonNode)new JsonArray("stop", voice.Frames, slot >= AudioPlayer.MaxVoices));
+        }
+
+        public void Configure(AudioMixer settings) => mixer.Configure(settings);
+
+        public void HoldLoops()
+        {
+            foreach (int slot in _slots.Keys.Where(slot => slot >= AudioPlayer.MaxVoices).Order().ToArray())
+            {
+                _log.Add((JsonNode)new JsonArray("stop", _slots[slot].Frames, true));
+                _slots.Remove(slot);
+            }
+        }
+
+        public void Clear() => _slots.Clear();
+    }
 
     [JSExport]
     public static bool Completed() => _session.Game.IsComplete;
