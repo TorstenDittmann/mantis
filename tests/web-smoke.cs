@@ -59,7 +59,7 @@ return await Check.Run(async () =>
         ["afterCaptureId"] = (string)shots[1]["captureId"]!,
     }));
     foreach (var directory in new[] { (string)site["directory"]!, Path.Combine((string)report["directory"]!, (string)report["web"]!) })
-        foreach (var notice in new[] { "MIT.txt", "DOTNET.txt", "THIRD-PARTY-NOTICES.txt" })
+        foreach (var notice in new[] { "MIT.txt", "brotli.txt", "webgpu-headers.txt", "DOTNET.txt", "THIRD-PARTY-NOTICES.txt" })
             Check.That(File.Exists(Path.Combine(directory, notice)), notice);
     Check.Equal(0, server.Close(TimeSpan.FromSeconds(20)));
     return (report, offline, site);

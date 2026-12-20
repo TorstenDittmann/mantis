@@ -28,6 +28,9 @@
     <!-- The browser half of Mantis.Gpu, which webgpu.js installs before .NET draws. -->
     <Copy SourceFiles="../Mantis.Gpu/Browser/gpu.js;../Mantis.Gpu/Browser/layout.js" DestinationFolder="$(PublishDir)/wwwroot/" />
     <Copy SourceFiles="../../LICENSE" DestinationFiles="$(PublishDir)/wwwroot/MIT.txt" />
+    <!-- Web builds embed the Brotli tables for WOFF2 fonts and load layout.js, generated from webgpu.h. -->
+    <Copy SourceFiles="../../src/Mantis.Rendering/Text/brotli-LICENSE.txt" DestinationFiles="$(PublishDir)/wwwroot/brotli.txt" />
+    <Copy SourceFiles="../../src/Mantis.Gpu/webgpu-headers-LICENSE.txt" DestinationFiles="$(PublishDir)/wwwroot/webgpu-headers.txt" />
     <Copy SourceFiles="%(ResolvedRuntimePack.PackageDirectory)/LICENSE.TXT"
           DestinationFiles="$(PublishDir)/wwwroot/DOTNET.txt"
           Condition="'%(ResolvedRuntimePack.RuntimeIdentifier)' == 'browser-wasm'" />

@@ -161,6 +161,8 @@ jobs:
           test -s artifacts/native-frame.png
           test -s artifacts/standalone-desktop/licenses/DOTNET.txt
           test -s artifacts/standalone-desktop/licenses/wgpu-native.txt
+          test -s artifacts/standalone-desktop/licenses/wgpu-native-third-party.txt
+          test -s artifacts/standalone-desktop/licenses/brotli.txt
       - name: Compare two captures from the standalone player on software Vulkan
         run: |
           dotnet run tests/hardware-reference.cs

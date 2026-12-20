@@ -21,7 +21,7 @@ string[] required =
     "Mantis.Rendering/ParticleEmitter.cs", "Mantis.Rendering/Particles/particles.surface.gz",
     "Mantis.Graphics/FrameTargets.cs", "Mantis.Graphics/MaterialImages.cs", "Mantis.Graphics/Shaders/mapped.frag.wgsl",
     "Mantis.Graphics/Shaders/cutout.frag.wgsl", "Mantis.Graphics/Shaders/post.vert.wgsl", "Mantis.Graphics/Shaders/post.frag.wgsl",
-    "Mantis.Gpu/Api.Device.cs", "Mantis.Gpu/Native/WebGpu.g.cs", "Mantis.Gpu/wgpu-native-LICENSE.txt", "Mantis.Gpu/Browser/gpu.js",
+    "Mantis.Gpu/Api.Device.cs", "Mantis.Gpu/Native/WebGpu.g.cs", "Mantis.Gpu/wgpu-native-LICENSE.txt", "Mantis.Gpu/wgpu-native-THIRD-PARTY.txt", "Mantis.Gpu/webgpu-headers-LICENSE.txt", "Mantis.Gpu/Browser/gpu.js",
     "Mantis.Gpu/Browser/layout.js", "Mantis.Web/wwwroot/webgpu.js",
     "Mantis.Rendering/Text/Font.cs", "Mantis.Rendering/Text/brotli-tables.gz", "Mantis.Rendering/Text/brotli-LICENSE.txt",
     "Mantis.Rendering/Ui/UiScreen.cs", "Mantis.Graphics/Shaders/ui.frag.wgsl",
@@ -200,13 +200,16 @@ return await Check.Run(() =>
             foreach (var name in new[] { "webgpu.js", "gpu.js", "layout.js" })
                 Check.That(new FileInfo(Path.Combine(output, name)).Length > 0, name);
             Check.That(!File.Exists(Path.Combine(output, "webgl.js")), "webgl.js");
+            foreach (var name in new[] { "brotli.txt", "webgpu-headers.txt" })
+                Check.That(new FileInfo(Path.Combine(output, name)).Length > 0, name);
         }
         else
         {
             (entry, notices, license) = (OperatingSystem.IsWindows() ? "Desktop.exe" : "Desktop", Path.Combine(output, "licenses"), "Mantis.txt");
             if (!OperatingSystem.IsWindows())
                 Check.That(File.GetUnixFileMode(Path.Combine(output, entry)).HasFlag(UnixFileMode.UserExecute), bundle);
-            Check.That(new FileInfo(Path.Combine(notices, "wgpu-native.txt")).Length > 0, "wgpu-native.txt");
+            foreach (var name in new[] { "wgpu-native.txt", "wgpu-native-third-party.txt", "webgpu-headers.txt", "brotli.txt" })
+                Check.That(new FileInfo(Path.Combine(notices, name)).Length > 0, name);
             // The renderer loads wgpu-native from disk. A single-file publish must not drop it.
             var runtimes = Path.Combine(output, "runtimes");
             Check.That(Directory.Exists(runtimes) && Directory.EnumerateFiles(runtimes, "*wgpu_native.*", SearchOption.AllDirectories)
