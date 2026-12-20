@@ -8,8 +8,8 @@ public enum FrameStage
 {
     Shadow = 1, Opaque, Transparent, PostProcess, Hud,
     /// <summary>
-    /// Camera depth prepass for passes that read depth before or during the opaque pass: contact
-    /// shadows, ambient occlusion and reflections. The opaque pass continues on the same depth
+    /// Camera depth prepass for hierarchical depth, contact shadows, ambient occlusion and
+    /// reflections. The opaque pass continues on the same depth
     /// attachment. Plans whose depth readers all run later have no prepass: the opaque pass
     /// provides the camera depth.
     /// </summary>
@@ -113,7 +113,7 @@ public static class RenderGraph
         FrameResource.SceneDepth | FrameResource.ViewColor | FrameResource.FoggedColor |
         FrameResource.RefractionColor | FrameResource.MotionVectors | FrameResource.AmbientOcclusion |
         FrameResource.AccumulationLayer | FrameResource.ResolvedColor;
-    // Motion turns on the motion stage for temporal anti-aliasing or motion blur. Contact shadows,
+    // Motion turns on the motion stage for temporal anti-aliasing or motion blur. Hi-Z, contact shadows,
     // occlusion and reflections read the camera depth before or during the opaque pass, so they add
     // the depth prepass. Fog, soft edges, depth of field (Focus) and the accumulation and resolve stages read it afterwards.
     private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8, Prepass = 16, Views = 32, Fog = 64, Refract = 128,

@@ -19,7 +19,7 @@ public sealed class ResidentScene
     public bool Occluder { get; init; }
 
     private readonly record struct Key(Mesh Mesh, RenderPass Passes, int Cascades, int Winding, bool Data, bool Bounded, string? Id);
-    private sealed record Cell(Batch Batch, float From, float Until, BatchBounds DistanceBox, int Blocks);
+    private sealed record Cell(Batch Batch, float From, float Until, BatchBounds DistanceBox, int Blocks, LodRange? Parent);
     private sealed class Page(Key key)
     {
         public readonly Key Key = key;
@@ -72,7 +72,17 @@ public sealed class ResidentScene
         return true;
     }
 
-    private void Insert(int handle, Batch batch, float from, float until, BatchBounds? distanceBox)
+    internal int SetLevel(int handle, Batch batch, LodRange? range)
+    {
+        if (handle == 0) handle = checked(++_next);
+        Insert(handle, batch, range?.From ?? 0, range?.Until ?? float.MaxValue, range?.Box, range?.Parent);
+        return handle;
+    }
+
+    internal static bool Valid(BatchBounds box) => Vector3.AllWhereAllBitsSet(Vector3.IsFinite(box.Min))
+        && Vector3.AllWhereAllBitsSet(Vector3.IsFinite(box.Max)) && Vector3.Min(box.Min, box.Max) == box.Min;
+
+    internal static BatchBounds Validate(Batch batch)
     {
         var (mesh, instances) = batch;
         if (batch.Resident != null || mesh == null || mesh.Vertices.Length == 0 || mesh.Indices.Length == 0 ||
@@ -86,7 +96,6 @@ public sealed class ResidentScene
         if (mesh.Skin != null || batch.InstanceRevision != 0 || mesh.VertexRevision != 0 ||
             batch.Data != null && InstanceData.RevisionOf(batch.Data) != 0)
             throw new ArgumentException("Resident geometry must be immutable. Replace a registration to change it.");
-        if (!(from >= 0 && from < until)) throw new ArgumentException("Expected 0 <= from < until.");
         foreach (ref readonly var item in instances.AsSpan())
         {
             var m = item.Model;
@@ -106,9 +115,19 @@ public sealed class ResidentScene
             max = Vector3.Max(max, blocks.Max(i));
         }
         var box = batch.Bounds ?? new BatchBounds(min, max);
-        if (!Valid(box) || !Valid(distanceBox ?? box)) throw new ArgumentException("Expected finite ordered bounds.");
+        if (!Valid(box)) throw new ArgumentException("Expected finite ordered bounds.");
+        return box;
+    }
+
+    private void Insert(int handle, Batch batch, float from, float until, BatchBounds? distanceBox, LodRange? parent = null)
+    {
+        if (!(from >= 0 && from < until)) throw new ArgumentException("Expected 0 <= from < until.");
+        var box = Validate(batch);
+        if (!Valid(distanceBox ?? box)) throw new ArgumentException("Expected finite ordered bounds.");
+        var (mesh, instances) = batch;
+        var blocks = InstanceBlocks.Of(batch);
         var key = new Key(mesh, batch.Passes, batch.ShadowCascades, blocks.Orientation, batch.Data != null, batch.Bounds != null, batch.Id);
-        var cell = new Cell(batch, from, Math.Min(until, float.MaxValue), distanceBox ?? box, blocks.Count);
+        var cell = new Cell(batch, from, Math.Min(until, float.MaxValue), distanceBox ?? box, blocks.Count, parent);
         // Validate first. An invalid replacement must leave the old registration intact.
         if (_locations.TryGetValue(handle, out var current) && current.Key == key)
         {
@@ -133,9 +152,6 @@ public sealed class ResidentScene
         page.Blocks += blocks.Count;
         page.Packed = null;
         _locations.Add(handle, page);
-
-        static bool Valid(BatchBounds box) => Vector3.AllWhereAllBitsSet(Vector3.IsFinite(box.Min))
-            && Vector3.AllWhereAllBitsSet(Vector3.IsFinite(box.Max)) && Vector3.Min(box.Min, box.Max) == box.Min;
     }
 
     /// <summary>Append pages, including offscreen ones, so the renderer retains their buffers.</summary>
@@ -159,6 +175,22 @@ public sealed class ResidentScene
         var instances = new Instance[page.Count];
         var data = page.Key.Data ? new Vector4[page.Count] : null;
         var records = new ResidentBlock[page.Blocks];
+        // Store shared ancestor tests after the draw blocks in the same storage binding.
+        // Flat registrations have no trailer. Index zero always denotes the end of a chain.
+        Dictionary<LodRange, int>? indices = null;
+        List<ResidentBlock>? parents = null;
+        int ParentIndex(LodRange? range)
+        {
+            if (range == null) return 0;
+            indices ??= [];
+            if (indices.TryGetValue(range, out int index)) return index;
+            int next = ParentIndex(range.Parent);
+            parents ??= [];
+            index = page.Blocks + parents.Count;
+            parents.Add(new(default, 0, default, next << 8, range.Box.Min, range.From, range.Box.Max, range.Until));
+            indices.Add(range, index);
+            return index;
+        }
         bool ranged = false;
         int first = 0, index = 0;
         foreach (var cell in page.Cells.Values)
@@ -167,16 +199,22 @@ public sealed class ResidentScene
             batch.Instances.CopyTo(instances, first);
             batch.Data?.CopyTo(data!, first);
             var blocks = InstanceBlocks.Of(batch);
-            ranged |= cell.From != 0 || cell.Until != float.MaxValue;
+            int parent = ParentIndex(cell.Parent);
+            ranged |= cell.From != 0 || cell.Until != float.MaxValue || parent != 0;
             for (int i = 0; i < blocks.Count; i++)
             {
                 var bounds = batch.Bounds ?? new BatchBounds(blocks.Min(i), blocks.Max(i));
                 int offset = i * InstanceBlocks.Size;
                 int count = Math.Min(InstanceBlocks.Size, batch.Instances.Length - offset);
-                records[index++] = new(bounds.Min, first + offset, bounds.Max, count,
+                records[index++] = new(bounds.Min, first + offset, bounds.Max, count | (parent << 8),
                     cell.DistanceBox.Min, cell.From, cell.DistanceBox.Max, cell.Until);
             }
             first += batch.Instances.Length;
+        }
+        if (parents != null)
+        {
+            Array.Resize(ref records, page.Blocks + parents.Count);
+            parents.CopyTo(records, page.Blocks);
         }
         var key = page.Key;
         var packed = new Batch(key.Mesh, instances)
@@ -185,7 +223,7 @@ public sealed class ResidentScene
         };
         return packed with
         {
-            Resident = new ResidentPage(packed, records, Occluder, ranged, !key.Bounded && key.Mesh.Surface != Surface.Foliage
+            Resident = new ResidentPage(packed, records, page.Blocks, Occluder, ranged, !key.Bounded && key.Mesh.Surface != Surface.Foliage
                 && key.Mesh.Shading?.Shader.Vertex == null)
         };
     }
@@ -193,9 +231,13 @@ public sealed class ResidentScene
 
 // Four 16-byte rows, shared with resident.comp.wgsl. Keep cell boundaries even across partial blocks.
 [StructLayout(LayoutKind.Sequential)]
-internal readonly record struct ResidentBlock(Vector3 Min, int First, Vector3 Max, int Count,
+internal readonly record struct ResidentBlock(Vector3 Min, int First, Vector3 Max, int CountAndParent,
     Vector3 Low, float From, Vector3 High, float Until)
 {
+    // A block holds at most 64 instances. The remaining 24 bits index the page's range trailer.
+    internal int Count => CountAndParent & 255;
+    internal int Parent => CountAndParent >>> 8;
+
     internal bool InRange(Vector3 eye)
     {
         float distance = Vector3.Distance(eye, Vector3.Clamp(eye, Low, High));
@@ -203,9 +245,10 @@ internal readonly record struct ResidentBlock(Vector3 Min, int First, Vector3 Ma
     }
 }
 
-internal sealed class ResidentPage(Batch packed, ResidentBlock[] blocks, bool occluder, bool ranged, bool refine)
+internal sealed class ResidentPage(Batch packed, ResidentBlock[] blocks, int blockCount, bool occluder, bool ranged, bool refine)
 {
     internal readonly ResidentBlock[] Blocks = blocks;
+    internal readonly int BlockCount = blockCount;
     internal readonly bool Occluder = occluder;
     internal readonly bool Ranged = ranged;
     internal readonly bool Refine = refine;
@@ -220,14 +263,22 @@ internal sealed class ResidentPage(Batch packed, ResidentBlock[] blocks, bool oc
             throw new InvalidOperationException("Resident distance ranges require lighting with a camera position.");
     }
 
+    internal bool InRange(in ResidentBlock block, Vector3 eye)
+    {
+        if (!block.InRange(eye)) return false;
+        for (int i = block.Parent; i != 0; i = Blocks[i].Parent)
+            if (!Blocks[i].InRange(eye)) return false;
+        return true;
+    }
+
     // Direct reference path, also used for secondary cameras and shadow maps. A hidden caster can
     // still reach the camera. Always test the pass's own projection.
     internal int Visible(in Matrix4x4 volume, Vector3 eye, bool cull, Span<(int First, int Count)> runs)
     {
         int n = 0;
-        foreach (ref readonly var block in Blocks.AsSpan())
+        foreach (ref readonly var block in Blocks.AsSpan(0, BlockCount))
         {
-            if (Ranged && !block.InRange(eye)) continue;
+            if (Ranged && !InRange(block, eye)) continue;
             if (cull && !Geometry.Visible(block.Min, block.Max, volume)) continue;
             if (n != 0 && runs[n - 1].First + runs[n - 1].Count == block.First)
                 runs[n - 1].Count += block.Count;

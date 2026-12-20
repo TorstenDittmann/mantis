@@ -75,9 +75,16 @@ fn intersects(center: vec3f, radius: vec3f) -> bool {
 }
 
 fn keep(b: Block, lane: u32) -> bool {
-    if (lane >= b.count) { return false; }
-    let d = distance(camera.eye, clamp(camera.eye, b.cellLo, b.cellHi));
-    if (d < b.start || d >= b.end) { return false; }
+    // The low byte counts instances. Upper bits link to shared ancestor distance tests.
+    if (lane >= (b.count & 255u)) { return false; }
+    var level = b;
+    loop {
+        let d = distance(camera.eye, clamp(camera.eye, level.cellLo, level.cellHi));
+        if (d < level.start || d >= level.end) { return false; }
+        let parent = level.count >> 8u;
+        if (parent == 0u) { break; }
+        level = blocks[parent];
+    }
     if (!intersects((b.lo + b.hi) * 0.5, (b.hi - b.lo) * 0.5)) { return false; }
     if (camera.refine == 0.0) { return true; }
     let inst = source[b.first + lane];
@@ -105,7 +112,7 @@ fn mark(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) la
 var<workgroup> totals: array<u32, 128>;
 @compute @workgroup_size(128)
 fn prefix(@builtin(local_invocation_index) lane: u32) {
-    let n = arrayLength(&blocks);
+    let n = u32(camera.hierarchical.y);
     let chunk = (n + 127u) / 128u;
     let begin = lane * chunk;
     let limit = min(n, begin + chunk);

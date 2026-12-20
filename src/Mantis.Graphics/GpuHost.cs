@@ -759,7 +759,7 @@ public partial class GpuHost : IDisposable
 
     private int ResidentRuns(ResidentPage page, in Matrix4x4 volume, Scene scene, CameraView? view = null)
     {
-        if (_runs.Length < page.Blocks.Length) _runs = new (int, int)[page.Blocks.Length];
+        if (_runs.Length < page.BlockCount) _runs = new (int, int)[page.BlockCount];
         var eye = scene.Lighting.GetValueOrDefault().EyeTime;
         return page.Visible(volume, view?.Eye ?? new(eye.X, eye.Y, eye.Z), CullInstances, _runs);
     }

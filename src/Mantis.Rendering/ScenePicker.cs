@@ -313,11 +313,11 @@ public static class ScenePicker
             int nextBlock = 0;
             for (int instance = 0; instance < batch.Instances.Length; instance++)
             {
-                if (batch.Resident is { Ranged: true } page && nextBlock < page.Blocks.Length &&
+                if (batch.Resident is { Ranged: true } page && nextBlock < page.BlockCount &&
                     instance == page.Blocks[nextBlock].First)
                 {
                     ref readonly var block = ref page.Blocks[nextBlock++];
-                    if (!block.InRange(new(camera.X, camera.Y, camera.Z)))
+                    if (!page.InRange(block, new(camera.X, camera.Y, camera.Z)))
                     {
                         instance += block.Count - 1;
                         continue;

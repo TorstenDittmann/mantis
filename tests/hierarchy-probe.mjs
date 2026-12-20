@@ -9,7 +9,7 @@ export async function run({ mode, quality }) {
     canvas.height = 257;
     const renderer = await createRenderer(canvas, runtime, { quality, capture: true });
     const results = [];
-    for (let i = 0; i < 11; i++) {
+    for (let i = 0; i < 19; i++) {
         const report = JSON.parse(Mantis.Probe.Program.Render(mode, i));
         report.png = await renderer.png();
         results.push(report);

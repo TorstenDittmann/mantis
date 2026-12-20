@@ -16,7 +16,7 @@ public partial class GpuHost
     public long ResidentCandidates { get; private set; }
     /// <summary>Surviving camera instances, or null if counts were not read back.</summary>
     public long? ResidentVisible { get; private set; }
-    /// <summary>Extra bytes for the compact lists, temporary masks and indirect arguments.</summary>
+    /// <summary>Extra bytes for compact lists, temporary masks, indirect arguments and hierarchical depth.</summary>
     public long ResidentScratchBytes { get; private set; }
 
     private sealed class ResidentTarget(Batch batch)
@@ -89,7 +89,7 @@ public partial class GpuHost
         var (center, radius) = InstanceBlocks.LocalBounds(batch.Mesh);
         p[7] = new(center, batch.Data == null ? 0 : 1);
         p[8] = new(radius, page.Refine ? 1 : 0);
-        p[9] = new(late ? 1 : 0, 0, 0, 0);
+        p[9] = new(late ? 1 : 0, page.BlockCount, 0, 0);
         target.Projection = vp;
         target.Eye = eye;
         target.Revision++;
@@ -119,7 +119,7 @@ public partial class GpuHost
             var batch = target.Batch;
             if (target.Arguments == 0)
             {
-                int args = 20 + batch.Resident!.Blocks.Length * 12;
+                int args = 20 + batch.Resident!.BlockCount * 12;
                 int instances = batch.Instances.Length * 80;
                 int attributes = (batch.Data?.Length ?? 1) * 16;
                 target.Arguments = Allocate(args, GPUBufferUsageFlags.Indirect);
@@ -161,7 +161,7 @@ public partial class GpuHost
                 {
                     if (target.Late != late || !late && target.Compacted == target.Revision) continue;
                     BindGPUComputeBindings(pass, target.Bindings);
-                    DispatchGPUCompute(pass, i == 1 ? 1u : (uint)target.Batch.Resident!.Blocks.Length, 1, 1);
+                    DispatchGPUCompute(pass, i == 1 ? 1u : (uint)target.Batch.Resident!.BlockCount, 1, 1);
                     if (i == 2) target.Compacted = target.Revision;
                 }
             }
