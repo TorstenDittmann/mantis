@@ -98,7 +98,7 @@ The GPU keeps the results of recently shaded vertices and reuses them when the n
 
 Order still decides which of two coplanar triangles of one mesh wins a pixel. So meshes drawn in the overlay, transparent or accumulation passes, and every mesh in an unlit scene such as a 2D game, keep the game's order. Ordering costs about 0.3 ms per thousand triangles on the CPU, once for each index array, on the frame that first uploads it. The ordered copy stays cached while the array lives.
 
-On First Light's gorge shot (RTX 5050 Laptop, 1280x720, 4x MSAA), ordering cut about 0.9 ms of GPU time: 0.47 ms from the opaque pass, 0.30 ms from shadows and 0.10 ms from the depth prepass. A capture of the same tick on lavapipe changed 32 of 921,600 pixels.
+On First Light's gorge shot (RTX 5050 Laptop, 1280x720, 4x MSAA, 600 frames from tick 1500), ordering saved about 0.72 ms of GPU time per frame: 0.31 ms in the opaque pass, 0.31 ms in shadows and 0.11 ms in the depth prepass. The first frame took about 0.6 s longer. A capture of tick 1500 changed 182 of 921,600 pixels, by at most 20 of 255.
 
 ## Regressions
 
