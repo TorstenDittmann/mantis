@@ -68,6 +68,19 @@ public class AssetTests
     }
 
     [Fact]
+    public void FontsLoadFromTheManifestAndReportBadFiles()
+    {
+        byte[] ttf = File.ReadAllBytes(Path.Combine(FontTests.Fixtures, "NotoSans-Regular.ttf"));
+        var assets = Load("""{"fonts":{"body":"fonts/body.ttf"}}""", _ => new MemoryStream(ttf));
+        Assert.Equal("Noto Sans", assets.Font("body").Family);
+        Assert.Contains(assets.Metadata, m => m is { Kind: "font", Id: "body", Source: "fonts/body.ttf" });
+        Assert.Throws<InvalidDataException>(() => assets.Font("title"));
+        var error = Assert.Throws<InvalidDataException>(() => Load("""{"fonts":{"body":"body.ttf"}}""", _ => Text("not a font")));
+        Assert.Contains("Asset 'body' (Assets/body.ttf) failed to load.", error.Message);
+        Assert.Throws<InvalidDataException>(() => Load("""{"fonts":{"body":"body.png"}}""", _ => new MemoryStream(ttf)));
+    }
+
+    [Fact]
     public void AliasesShareAResourceAndTheCallerKeepsTheManifest()
     {
         using var manifest = Text("""{"meshes":{"a":"box.obj","b":"box.obj"}}""");

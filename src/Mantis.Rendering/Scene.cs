@@ -44,6 +44,11 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
     /// With Maps set, the function starts from the sampled maps.
     /// </summary>
     public ShaderMaterial? Shading { get; init; }
+    /// <summary>
+    /// Draw with the screen interface program, which reads each instance as a glyph, image or rounded
+    /// panel and samples this texture with linear filtering. Overlay batches only. Hud builds these.
+    /// </summary>
+    public UiTexture? Ui { get; init; }
     /// <summary>Optional independent samplers for a lit material. Requires Uv1, even when all maps use UV0.</summary>
     public SurfaceMaps? Maps { get; init; }
     /// <summary>Immutable secondary coordinates, indexed like Vertices. Share the array across draws.</summary>
