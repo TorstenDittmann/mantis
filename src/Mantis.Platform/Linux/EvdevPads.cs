@@ -34,22 +34,26 @@ internal sealed unsafe partial class EvdevPads : PadBackend
 
     internal static partial class Libc
     {
-        public const int O_RDONLY = 0, O_NONBLOCK = 0x800, O_CLOEXEC = 0x80000, EAGAIN = 11, EINTR = 4;
+        public const int O_RDONLY = 0, O_RDWR = 2, O_NONBLOCK = 0x800, O_CLOEXEC = 0x80000, EAGAIN = 11, EINTR = 4;
 
         [LibraryImport("libc", StringMarshalling = StringMarshalling.Utf8, SetLastError = true)]
         public static partial int open(string path, int flags);
         [LibraryImport("libc", SetLastError = true)] public static partial nint read(int fd, void* buffer, nint count);
+        [LibraryImport("libc", SetLastError = true)] public static partial nint write(int fd, void* buffer, nint count);
         [LibraryImport("libc")] public static partial int close(int fd);
         [LibraryImport("libc", SetLastError = true)] public static partial int ioctl(int fd, nuint request, void* argument);
 
         // _IOC(_IOC_READ, 'E', nr, size)
         public static nuint Read(int nr, int size) => (nuint)((2u << 30) | ((uint)size << 16) | ('E' << 8) | (uint)nr);
+
+        // _IOC(_IOC_WRITE, 'E', nr, size)
+        public static nuint Write(int nr, int size) => (nuint)((1u << 30) | ((uint)size << 16) | ('E' << 8) | (uint)nr);
     }
 }
 
 internal sealed unsafe class EvdevPad : PadDevice
 {
-    private const int EV_SYN = 0, EV_KEY = 1, EV_ABS = 3, SYN_DROPPED = 3;
+    private const int EV_SYN = 0, EV_KEY = 1, EV_ABS = 3, EV_FF = 0x15, SYN_DROPPED = 3, FF_RUMBLE = 0x50;
     private const int ABS_X = 0, ABS_Y = 1, ABS_Z = 2, ABS_RX = 3, ABS_RY = 4, ABS_RZ = 5, ABS_HAT0X = 0x10, ABS_HAT0Y = 0x11;
     private const int BTN_SOUTH = 0x130, BTN_TL2 = 0x138, BTN_TR2 = 0x139;
 
@@ -57,13 +61,15 @@ internal sealed unsafe class EvdevPad : PadDevice
     private readonly Action _closed;
     private readonly string _name;
     private readonly (int Min, int Max)[] _range = new (int, int)[0x40];
-    private readonly bool _sony, _analogTriggers;
+    private readonly bool _sony, _analogTriggers, _rumble;
+    private short _effect = -1;
     private PadState _state;
     private int _hatX, _hatY;
     private bool _closedOnce;
 
-    private EvdevPad(int fd, string name, bool sony, bool analogTriggers, Action closed)
+    private EvdevPad(int fd, string name, bool sony, bool analogTriggers, bool rumble, Action closed)
     {
+        _rumble = rumble;
         _fd = fd;
         _name = name;
         _sony = sony;
@@ -75,7 +81,15 @@ internal sealed unsafe class EvdevPad : PadDevice
 
     public static EvdevPad? TryOpen(string path, Action closed)
     {
-        int fd = EvdevPads.Libc.open(path, EvdevPads.Libc.O_RDONLY | EvdevPads.Libc.O_NONBLOCK | EvdevPads.Libc.O_CLOEXEC);
+        // Rumble needs write access. Seats usually grant both, but a read-only node still reports input.
+        const int flags = EvdevPads.Libc.O_NONBLOCK | EvdevPads.Libc.O_CLOEXEC;
+        bool writable = true;
+        int fd = EvdevPads.Libc.open(path, EvdevPads.Libc.O_RDWR | flags);
+        if (fd < 0)
+        {
+            writable = false;
+            fd = EvdevPads.Libc.open(path, EvdevPads.Libc.O_RDONLY | flags);
+        }
         if (fd < 0) return null; // Usually no permission on this node.
         byte* keys = stackalloc byte[96];
         byte* axes = stackalloc byte[8];
@@ -96,8 +110,11 @@ internal sealed unsafe class EvdevPad : PadDevice
         new Span<ushort>(id, 4).Clear();
         EvdevPads.Libc.ioctl(fd, EvdevPads.Libc.Read(0x02, 8), id);
         bool analog = Has(axes, ABS_Z) && Has(axes, ABS_RZ);
+        byte* effects = stackalloc byte[16];
+        new Span<byte>(effects, 16).Clear();
+        bool rumble = writable && EvdevPads.Libc.ioctl(fd, EvdevPads.Libc.Read(0x20 + EV_FF, 16), effects) >= 0 && Has(effects, FF_RUMBLE);
         var device = new EvdevPad(fd, Marshal.PtrToStringUTF8((nint)name) is { Length: > 0 } s ? s : "Gamepad",
-            sony: id[1] == 0x054c, analog, closed);
+            sony: id[1] == 0x054c, analog, rumble, closed);
         for (int axis = 0; axis < 0x20; axis++)
             if (Has(axes, axis)) device.ReadAxis(axis);
         return device;
@@ -214,9 +231,40 @@ internal sealed unsafe class EvdevPad : PadDevice
         return (short)((long)(Math.Clamp(value, min, max) - min) * 32767 / (max - min));
     }
 
+    public override bool CanRumble => _rumble && !_closedOnce;
+
+    // Upload one FF_RUMBLE effect, replace it on each change and play it until stopped.
+    public override bool Rumble(ushort strong, ushort weak)
+    {
+        if (!CanRumble) return false;
+        if (strong == 0 && weak == 0) return _effect < 0 || Play(0);
+        // struct ff_effect on 64-bit: type, id, direction, trigger, replay { length, delay }, then the union at 16.
+        byte* effect = stackalloc byte[48];
+        new Span<byte>(effect, 48).Clear();
+        *(ushort*)effect = FF_RUMBLE;
+        *(short*)(effect + 2) = _effect;
+        *(ushort*)(effect + 10) = 0; // No length: play until stopped.
+        *(ushort*)(effect + 16) = strong;
+        *(ushort*)(effect + 18) = weak;
+        if (EvdevPads.Libc.ioctl(_fd, EvdevPads.Libc.Write(0x80, 48), effect) < 0) return false; // EVIOCSFF
+        _effect = *(short*)(effect + 2);
+        return Play(1);
+    }
+
+    private bool Play(int value)
+    {
+        byte* e = stackalloc byte[24];
+        new Span<byte>(e, 24).Clear();
+        *(ushort*)(e + 16) = EV_FF;
+        *(ushort*)(e + 18) = (ushort)_effect;
+        *(int*)(e + 20) = value;
+        return EvdevPads.Libc.write(_fd, e, 24) == 24;
+    }
+
     public override void Close()
     {
         if (_closedOnce) return;
+        if (_effect >= 0) Play(0);
         _closedOnce = true;
         EvdevPads.Libc.close(_fd);
         _closed();

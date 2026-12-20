@@ -65,6 +65,16 @@ SAMPLER(5) uniform sampler2D sceneDepth;
 SAMPLER(6) uniform sampler2D ambientOcclusion;
 SAMPLER(7) uniform sampler2D reflectionHistory;
 SAMPLER(8) uniform sampler2D previousDepth;
+#ifdef CUSTOM
+// The opaque world copy, for surface and unlit functions that call sceneColor. A stand-in when absent.
+// Slots 10 to 13 hold the material's own textures, which the prepared body declares.
+SAMPLER(9) uniform sampler2D refractionColor;
+#endif
+#endif
+#ifdef CUSTOM
+// Two textures every material can read through names the project declares as globals.
+SAMPLER(14) uniform sampler2D mantisGlobalTexture0;
+SAMPLER(15) uniform sampler2D mantisGlobalTexture1;
 #endif
 // [0] light count and environment, [1] cluster grid and range start, [2] slice scale and index start.
 #ifdef WEB
@@ -130,15 +140,27 @@ VARY(13) flat in vec4 metalRoughOcclusion;
 #ifndef MAPPED
 VARY(14) flat in vec4 mapRegion;
 #endif
+#ifdef CUSTOM
+// The batch's second vec4 per instance, Batch.Data, or zero.
+VARY(15) flat in vec4 surfaceData;
+#endif
 layout(location=0) out vec4 pixel;
 
 #ifdef CUSTOM
 // A prepared surface function follows this template. Parameters come from the
 // material instance. The flash varying carries the raw instance color instead.
+// mantisInputs says which scene inputs this pass provides: x the camera depth, y the opaque color.
+// mantisGlobals holds the values the game sets once per frame, named by the project's globals.
 #ifdef WEB
 uniform vec4 surfaceParameters[4];
+uniform vec4 mantisInputs;
+uniform vec4 mantisGlobals[16];
 #else
-layout(set=3, binding=1, std140) uniform SurfaceParameters { vec4 surfaceParameters[4]; };
+layout(set=3, binding=1, std140) uniform SurfaceParameters {
+    vec4 surfaceParameters[4];
+    vec4 mantisInputs;
+    vec4 mantisGlobals[16];
+};
 #endif
 struct SurfaceInput {
     vec3 position;
@@ -149,6 +171,8 @@ struct SurfaceInput {
     vec4 color;
     vec4 instance;
     float time;
+    vec2 screen;
+    vec4 data;
 };
 struct Surface {
     vec3 baseColor;
@@ -159,7 +183,17 @@ struct Surface {
     float occlusion;
     vec3 emissive;
 };
+#ifdef UNLIT
+// An unlit function sets the color in linear light and its coverage. The engine applies exposure,
+// optional haze and the material's blend. No sun, shadows, local lights, environment or weather.
+struct Unlit {
+    vec3 color;
+    float alpha;
+};
+void unlit(inout Unlit u, SurfaceInput i);
+#else
 void surface(inout Surface s, SurfaceInput i);
+#endif
 #endif
 
 // Feature switches. Each defaults to false, which keeps every runtime check. A host that knows a
@@ -473,6 +507,44 @@ vec3 linearToSrgb(vec3 c) {
     c = clamp(c, 0., 1.);
     return mix(1.055 * pow(c, vec3(1. / 2.4)) - .055, 12.92 * c, lessThanEqual(c, vec3(.0031308)));
 }
+
+#ifdef CUSTOM
+// This pixel's position on the screen, from 0 to 1, counted from the top left.
+vec2 mantisScreen() {
+    vec2 uv = screenPosition.xy / screenPosition.z * .5 + .5;
+#ifndef WEB
+    uv.y = 1. - uv.y;
+#endif
+    return uv;
+}
+
+// The camera position in world space.
+vec3 cameraPosition() { return camera.xyz; }
+
+// Distance from the camera to the nearest opaque surface at a screen position, or 1e9 for the sky and
+// when this pass has no camera depth. Compare with distance(i.position, cameraPosition()) for soft intersections.
+float sceneDistance(vec2 uv) {
+    if (mantisInputs.x < .5) return 1e9;
+    float d = textureLod(sceneDepth, clamp(uv, 0., 1.), 0.).r;
+    if (d >= SKY_DEPTH) return 1e9;
+#ifdef WEB
+    vec2 ndc = uv * 2. - 1.;
+#else
+    vec2 ndc = vec2(uv.x * 2. - 1., 1. - uv.y * 2.);
+#endif
+    vec4 hit = cameraInverse * vec4(ndc, d, 1.);
+    return distance(hit.xyz / hit.w, camera.xyz);
+}
+
+// The opaque world at a screen position in linear light, before exposure, or black when this pass has
+// no copy. Writing it back from an unlit function reproduces the pixel.
+vec3 sceneColor(vec2 uv) {
+    if (mantisInputs.y < .5) return vec3(0.);
+    vec2 size = vec2(textureSize(refractionColor, 0));
+    vec3 c = textureLod(refractionColor, clamp(uv, .5 / size, 1. - .5 / size), 0.).rgb;
+    return (surfaceMode.y > .5 ? c : srgbToLinear(c)) / max(sun.w, 1e-6);
+}
+#endif
 
 vec3 unitOr(vec3 v, vec3 fallback) {
     float length2 = dot(v, v);
@@ -886,6 +958,51 @@ vec3 transmittedLight(vec3 n, vec3 v, float roughness) {
 }
 #endif
 
+#ifdef UNLIT
+// Unlit programs read the fog switch and blend from the metallic and roughness factors they ignore:
+// 0 mixes or replaces, 1 adds and 2 is premultiplied.
+int unlitBlend() { return int(metalRoughOcclusion.y + .5); }
+
+vec4 unlitColor() {
+#ifdef MAPPED
+    vec4 base = mappedBase();
+    vec2 uv0 = coord.xy, uv1 = coord.zw;
+#else
+    vec4 base = baseFactor * albedo;
+    if (metalRoughOcclusion.w > .5) {
+        // The color quadrant of a packed region, as in physicalColor.
+        vec2 tile = mapRegion.zw * .5;
+        vec2 edge = .5 / vec2(textureSize(atlas, 0));
+        vec4 colorMap = texture(atlas, mapRegion.xy + clamp(coord * tile, edge, max(edge, tile - edge)));
+        base *= vec4(srgbToLinear(colorMap.rgb), colorMap.a);
+    }
+    vec2 uv0 = coord, uv1 = coord;
+#endif
+    vec3 geometric = unitOr(surfaceNormal, vec3(0., 1., 0.));
+    Unlit u = Unlit(base.rgb, base.a);
+    unlit(u, SurfaceInput(world, geometric, unitOr(camera.xyz - world, geometric), uv0, uv1, albedo,
+        pointSource, camera.w, mantisScreen(), surfaceData));
+    vec3 c = max(u.color, vec3(0.));
+    float a = clamp(u.alpha, 0., 1.);
+    int view = debugView();
+    if (view != 0)
+        return debugPixel(view, clamp(c, 0., 1.), geometric, 1., c * sun.w, vec3(0.), vec3(0.), 1.);
+    int blend = unlitBlend();
+    // Mixed colors fade into the haze like lit surfaces. Added light fades toward nothing, and
+    // premultiplied coverage brings its own share of haze.
+    if (metalRoughOcclusion.x > .5 && fog.w > 0.) {
+        vec3 path = world - camera.xyz;
+        float dist = length(path);
+        float light = max(0., dot(path / max(dist, .001), sun.xyz));
+        float air = 1. - exp(-fog.w * max(0., dist - 3.) * (.86 + .14 * clamp(1. - world.y * .05, 0., 1.)));
+        vec3 airColor = srgbToLinear(hazeColor(light) + gold * (.42 * pow(light, 38.) + .29 * pow(light, 7.)));
+        c = blend == 0 ? mix(c, airColor, air) : blend == 2 ? c * (1. - air) + airColor * (a * air) : c * (1. - air);
+    }
+    c *= sun.w;
+    if (surfaceMode.y > .5) return vec4(clamp(c, 0., 65504.), a);
+    return vec4(linearToSrgb(c), a);
+}
+#else
 vec4 physicalColor() {
 #ifndef MAPPED
     vec4 base = baseFactor * albedo;
@@ -935,7 +1052,7 @@ vec4 physicalColor() {
     vec2 uv0 = coord, uv1 = coord;
 #endif
     surface(s, SurfaceInput(world, geometric, unitOr(camera.xyz - world, geometric), uv0, uv1, albedo,
-        pointSource, camera.w));
+        pointSource, camera.w, mantisScreen(), surfaceData));
     base = vec4(clamp(s.baseColor, 0., 1.), clamp(s.alpha, 0., 1.));
     n = unitOr(s.normal, n);
     emission = max(s.emissive, vec3(0.));
@@ -1034,9 +1151,18 @@ vec4 physicalColor() {
     if (surfaceMode.y > .5) return vec4(clamp(radiance, 0., 65504.), base.a);
     return vec4(linearToSrgb(radiance), base.a);
 }
+#endif
 
 void main() {
-#if defined(MAPPED) || defined(CUSTOM)
+#ifdef UNLIT
+    pixel = unlitColor();
+    if (debugView() == 0) {
+        // A premultiplied color fades with its coverage.
+        float edge = softEdge();
+        pixel.a *= edge;
+        if (unlitBlend() == 2) pixel.rgb *= edge;
+    }
+#elif defined(MAPPED) || defined(CUSTOM)
     pixel = physicalColor();
     // Debug captures report the surface itself, without the soft fade.
     if (debugView() == 0) pixel.a *= softEdge();

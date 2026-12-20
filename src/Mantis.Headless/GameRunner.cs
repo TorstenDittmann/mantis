@@ -265,6 +265,13 @@ public static class GameRunner
                 shaded.Add(new
                 {
                     surface = shading.Shader.Name, factors = index,
+                    lighting = shading.Shader.Unlit ? "unlit" : "lit",
+                    state = new
+                    {
+                        blend = shading.State.Blend.ToString().ToLowerInvariant(), depthTest = shading.State.DepthTest,
+                        depthWrite = shading.State.DepthWrite, cull = shading.State.Cull.ToString().ToLowerInvariant(),
+                        fog = shading.State.Fog, order = shading.State.Order
+                    },
                     parameters = shading.Shader.Parameters.ToDictionary(n => n, n =>
                     {
                         var v = shading[n];

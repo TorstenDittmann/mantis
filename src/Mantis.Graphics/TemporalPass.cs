@@ -345,6 +345,8 @@ public partial class GpuHost
                 var (mesh, instances) = batch;
                 if ((batch.Passes & RenderPass.Color) == 0 || instances.Length == 0 || mesh.Indices.Length == 0
                     || mesh.Surface == Surface.Smoke) continue;
+                // Blended shader materials and those that skip depth leave the vectors of the world behind them.
+                if (mesh.Shading is { } material && !material.State.WritesDepth(RenderPass.Color)) continue;
                 var maps = mesh.Maps;
                 var moved = mesh.Shading?.Shader.Vertex != null ? mesh.Shading : null;
                 nint wanted = moved != null ? SurfacePipeline(moved.Shader, SurfaceProgram.Motion, maps != null)
@@ -356,7 +358,8 @@ public partial class GpuHost
                 }
                 if (maps != null) BindMaterial(pass, maps, true);
                 uniforms.Material = new(maps != null ? SurfaceMaps.ShaderId
-                    : mesh.Material.HasValue ? PbrMaterial.ShaderId : (float)mesh.Surface, maps != null ? 1 : 0, 0, 0);
+                    : mesh.Material.HasValue && mesh.Surface != Surface.Sky ? PbrMaterial.ShaderId : (float)mesh.Surface,
+                    maps != null ? 1 : 0, 0, 0);
                 if (maps != null)
                 {
                     var pbr = maps.Uniforms(mesh.Material!.Value, mesh.Shading != null);

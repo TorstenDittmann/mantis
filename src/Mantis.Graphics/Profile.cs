@@ -93,6 +93,8 @@ public partial class GpuHost
             json.WriteEndArray();
             json.WriteNumber("atmosphereSteps", AtmosphereSteps);
             json.WriteNumber("shadowCascades", ShadowCascades);
+            json.WriteBoolean("staticCascadeBypassed", StaticCascadeBypassed);
+            json.WriteNumber("staticCascadeCopyBytes", StaticCascadeCopyBytes);
             json.WriteNumber("localShadowFaces", LocalShadowFaces);
             json.WriteNumber("localShadowsDropped", LocalShadowsDropped);
             json.WriteStartObject("localLights");

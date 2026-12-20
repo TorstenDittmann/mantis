@@ -37,7 +37,6 @@ internal static unsafe partial class Gpu
         else Wgpu.BindGroupRelease(bindGroup);
     }
     public static void* BufferGetConstMappedRange(nint buffer, nuint offset, nuint size) => Wgpu.BufferGetConstMappedRange(buffer, offset, size);
-    public static void* BufferGetMappedRange(nint buffer, nuint offset, nuint size) => IsBrowser ? Shadow(buffer, offset, size) : Wgpu.BufferGetMappedRange(buffer, offset, size);
     public static Future BufferMapAsync(nint buffer, MapMode mode, nuint offset, nuint size, BufferMapCallbackInfo callbackInfo) => Wgpu.BufferMapAsync(buffer, mode, offset, size, callbackInfo);
     public static void BufferRelease(nint buffer)
     {
@@ -46,7 +45,7 @@ internal static unsafe partial class Gpu
     }
     public static void BufferUnmap(nint buffer)
     {
-        if (IsBrowser) Unshadow(buffer);
+        if (IsBrowser) Browser.BufferUnmap(buffer);
         else Wgpu.BufferUnmap(buffer);
     }
     public static void CommandBufferRelease(nint commandBuffer)
@@ -264,25 +263,23 @@ internal static unsafe partial class Gpu
         else Wgpu.TextureViewRelease(textureView);
     }
 
-    // Mapped ranges live in JavaScript in the browser. Writes go to WebAssembly memory and are copied on unmap.
-    private static readonly Dictionary<nint, (nint Memory, nuint Offset, nuint Size)> Shadows = [];
+    // The command buffer owns the browser shadow until unmap. Keep alignment padding zeroed,
+    // but only send the prefix referenced by this chunk's copies to the WebGPU queue.
+    public static nint MapUpload(nint buffer, uint capacity) => IsBrowser
+        ? (nint)NativeMemory.AllocZeroed(capacity)
+        : (nint)Wgpu.BufferGetMappedRange(buffer, 0, capacity);
 
-    private static void* Shadow(nint buffer, nuint offset, nuint size)
+    public static void UnmapUpload(nint buffer, nint memory, uint used)
     {
-        void* memory = NativeMemory.AllocZeroed(size == 0 ? 1 : size);
-        Shadows[buffer] = ((nint)memory, offset, size);
-        return memory;
-    }
-
-    [SupportedOSPlatform("browser")]
-    private static void Unshadow(nint buffer)
-    {
-        if (Shadows.Remove(buffer, out var shadow))
+        if (IsBrowser)
         {
-            Browser.BufferWriteMapped(buffer, (nint)shadow.Offset, shadow.Memory, (nint)shadow.Size);
-            NativeMemory.Free((void*)shadow.Memory);
+            try
+            {
+                if (used != 0) Browser.BufferWriteMapped(buffer, 0, memory, checked((nint)used));
+            }
+            finally { NativeMemory.Free((void*)memory); }
         }
-        Browser.BufferUnmap(buffer);
+        BufferUnmap(buffer);
     }
 }
 
