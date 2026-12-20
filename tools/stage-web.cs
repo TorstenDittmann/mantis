@@ -31,7 +31,7 @@ static void Stage(string source, string output)
         throw new InvalidDataException("Choose a new directory outside the export.");
     // Only include known public files from an export, even if the directory has other neighbors.
     List<string> assets = ["index.html", "main.js", "style.css", "webgpu.js", "gpu.js", "layout.js", "commands.js",
-        "MIT.txt", "DOTNET.txt", "THIRD-PARTY-NOTICES.txt"];
+        "MIT.txt", "brotli.txt", "webgpu-headers.txt", "DOTNET.txt", "THIRD-PARTY-NOTICES.txt"];
     var framework = Path.Combine(source, "_framework");
     if (Link(framework) || !File.Exists(Path.Combine(framework, "dotnet.js")))
         throw new InvalidDataException("Missing .NET WebAssembly runtime.");

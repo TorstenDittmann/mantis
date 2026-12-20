@@ -36,6 +36,9 @@
   <Target Name="PublishBrowserAssets" AfterTargets="Publish">
     <Copy SourceFiles="@(BrowserAsset)" DestinationFolder="$(PublishDir)/wwwroot/" />
     <Copy SourceFiles="$(MantisRoot)/LICENSE" DestinationFiles="$(PublishDir)/wwwroot/MIT.txt" />
+    <!-- Web builds embed the Brotli tables for WOFF2 fonts and load layout.js, generated from webgpu.h. -->
+    <Copy SourceFiles="$(MantisRoot)/src/Mantis.Rendering/Text/brotli-LICENSE.txt" DestinationFiles="$(PublishDir)/wwwroot/brotli.txt" />
+    <Copy SourceFiles="$(MantisRoot)/src/Mantis.Gpu/webgpu-headers-LICENSE.txt" DestinationFiles="$(PublishDir)/wwwroot/webgpu-headers.txt" />
     <Copy SourceFiles="%(ResolvedRuntimePack.PackageDirectory)/LICENSE.TXT"
           DestinationFiles="$(PublishDir)/wwwroot/DOTNET.txt"
           Condition="'%(ResolvedRuntimePack.RuntimeIdentifier)' == 'browser-wasm'" />

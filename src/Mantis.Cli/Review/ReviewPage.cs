@@ -262,7 +262,7 @@ internal static class ReviewPage
         var runtime = Directory.EnumerateFiles(framework)
             .Where(file => Path.GetExtension(file) is ".js" or ".wasm" or ".json" or ".dat")
             .Select(file => "_framework/" + Path.GetFileName(file));
-        string[] notices = ["commands.js", "MIT.txt", "DOTNET.txt", "THIRD-PARTY-NOTICES.txt"];
+        string[] notices = ["commands.js", "MIT.txt", "brotli.txt", "webgpu-headers.txt", "DOTNET.txt", "THIRD-PARTY-NOTICES.txt"];
         var includedNotices = notices.Where(name => File.Exists(Path.Combine(folder, name)));
         foreach (string relative in entry.Concat(includedNotices).Concat(runtime.Order(StringComparer.Ordinal)))
         {

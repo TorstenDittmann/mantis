@@ -16,6 +16,11 @@
   <ItemGroup>
     <None Include="wgpu-native-LICENSE.txt" Link="licenses/wgpu-native.txt"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- The Rust crates linked into wgpu-native, and webgpu.h, which the bindings are generated from. -->
+    <None Include="wgpu-native-THIRD-PARTY.txt" Link="licenses/wgpu-native-third-party.txt"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="webgpu-headers-LICENSE.txt" Link="licenses/webgpu-headers.txt"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <WgpuNative Include="linux-x64" Asset="linux-x86_64" File="libwgpu_native.so" Hash="95A4D90C071005A98D03EAB348BEAA6B07E16EB00D1DCDB9F8348F75EB97EC5A" />
