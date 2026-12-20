@@ -6,7 +6,8 @@
     <!-- The particle program, prepared by tools/particle-shaders.cs from the GLSL beside it. -->
     <EmbeddedResource Include="Particles/particles.surface.gz" LogicalName="Mantis.Rendering.particles.surface.gz" />
     <!-- The Brotli static dictionary and transforms for WOFF2 fonts, from github.com/google/brotli (MIT). -->
-    <EmbeddedResource Include="Text/brotli.bin.gz" LogicalName="Mantis.Rendering.brotli.bin.gz" />
+    <!-- A name with a second extension such as .bin.gz can read as a culture on Windows and move into a satellite assembly. -->
+    <EmbeddedResource Include="Text/brotli-tables.gz" LogicalName="Mantis.Rendering.brotli-tables.gz" WithCulture="false" />
     <None Include="Text/brotli-LICENSE.txt" Link="licenses/brotli.txt"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

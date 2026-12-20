@@ -21,4 +21,4 @@ Größenänderung: Äpfel, Öfen & Übungen — Straße
 
 The WOFF and WOFF2 files use `--flavor=woff` and `--flavor=woff2`. [reference.json](reference.json) was written with fontTools from the same files: units per em, weight and width classes, family name, vertical metrics, and for each test character its glyph ID, advance, control-point bounds and outline area. The tests compare the engine's reader against it.
 
-The Brotli dictionary and transform tables in [brotli.bin.gz](../../../src/Mantis.Rendering/Text/brotli.bin.gz) come from [google/brotli](https://github.com/google/brotli) under the MIT license.
+The Brotli dictionary and transform tables in [brotli-tables.gz](../../../src/Mantis.Rendering/Text/brotli-tables.gz) come from [google/brotli](https://github.com/google/brotli) under the MIT license.

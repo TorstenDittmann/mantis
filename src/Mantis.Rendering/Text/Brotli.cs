@@ -37,7 +37,7 @@ internal static class Brotli
 
     private static byte[] LoadTables()
     {
-        using var stream = typeof(Brotli).Assembly.GetManifestResourceStream("Mantis.Rendering.brotli.bin.gz")
+        using var stream = typeof(Brotli).Assembly.GetManifestResourceStream("Mantis.Rendering.brotli-tables.gz")
             ?? throw new InvalidOperationException("Missing the Brotli dictionary resource.");
         using var gzip = new GZipStream(stream, CompressionMode.Decompress);
         using var buffer = new MemoryStream();
