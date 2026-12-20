@@ -2,7 +2,8 @@
 // Hand-written WGSL; Hud and Mantis.Rendering.UiQuad fill the instance fields.
 //   model0: the quad's corners in clip space (left, top, right, bottom)
 //   model1: glyph or image texture rectangle (u0, v0, u1, v1), or a panel's half size, corner radius
-//           and border width in logical units
+//           and border width in logical units. A panel's quad reaches one unit past its box on each
+//           side (Hud.PanelBleed), so its antialiased edge lies inside the triangles.
 //   model2: x = -1 for a distance-field glyph, -2 for an image, otherwise a panel's border color.
 //           A glyph keeps its distance range in texels in y, a weight offset in texels in z and a
 //           slant in clip units of x per clip unit of y in w.
@@ -40,7 +41,8 @@ fn main(@location(0) position: vec3<f32>, @location(1) normal: vec3<f32>, @locat
     out.position = camera.viewProjection * vec4<f32>(p, 0.0, 1.0);
     out.color = tint * color;
     out.uv = mix(model1.xy, model1.zw, corner);
-    out.local = (corner - vec2<f32>(0.5)) * 2.0 * model1.xy;
+    let bleed = select(0.0, 1.0, model2.x >= 0.0);
+    out.local = (corner - vec2<f32>(0.5)) * 2.0 * (model1.xy + vec2<f32>(bleed));
     out.shape = model1;
     out.extra = model2;
     out.screen = p;

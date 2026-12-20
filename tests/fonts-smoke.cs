@@ -3,7 +3,8 @@
 //
 // The fixture draws over black. Each line's ink, the sum of its pixels' strongest channel, must match
 // the coverage a CPU rasterizer gives the same glyphs at the same size, and the two hosts must agree
-// pixel by pixel within the small differences of two GPU rasterizers.
+// pixel by pixel within the small differences of two GPU rasterizers. A second frame draws a settings
+// screen of interface widgets with an open dropdown and the focus ring; the hosts must agree on it too.
 // Usage: dotnet run tests/fonts-smoke.cs -- [--out NEW_DIRECTORY]
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
@@ -27,12 +28,19 @@ return await Check.Run(async () =>
     Check.That(vulkan.SameAs(Rgb.Load(Path.Combine(native, "1.png"))), "a second native frame changed");
     Save(output, "vulkan", vulkan);
     Ink(vulkan, report, "vulkan");
+    var vulkanUi = Rgb.Load(Path.Combine(native, "ui.png"));
+    Save(output, "vulkan-ui", vulkanUi);
+    Widgets(vulkanUi, "vulkan");
 
     RenderProbe.Build(browser, "fonts", web: true);
     var result = (await RenderProbe.WebGpu(browser, "fonts", [("fonts", new { fonts })]))["fonts"]!;
+    var webgpuUi = Rgb.FromPng(Convert.FromBase64String((string)result["ui"]!));
     var webgpu = RenderProbe.Frame(result, web: true, "", output, "webgpu");
+    Save(output, "webgpu-ui", webgpuUi);
     Ink(webgpu, report, "webgpu");
-    Compare(vulkan, webgpu);
+    Widgets(webgpuUi, "webgpu");
+    Compare(vulkan, webgpu, "text");
+    Compare(vulkanUi, webgpuUi, "widgets");
 });
 
 static void Save(string? output, string name, Rgb image)
@@ -70,7 +78,25 @@ static void Ink(Rgb image, JsonNode report, string host)
     Check.That(image.Pixel(441, 281) == (0, 0, 0), (host, "corner", image.Pixel(441, 281)));
 }
 
-static void Compare(Rgb a, Rgb b)
+// The settings screen: its backdrop, the dialog panel, the focus ring's gold and light text all show.
+static void Widgets(Rgb image, string host)
+{
+    Check.That(image.Width == Width && image.Height == Height, (host, image.Width, image.Height));
+    int ring = 0, text = 0;
+    for (int y = 0; y < Height; y++)
+        for (int x = 0; x < Width; x++)
+        {
+            var (r, g, b) = image.Pixel(x, y);
+            if (r > 220 && g is > 170 and < 230 && b < 120) ring++;
+            if (r > 200 && g > 200 && b > 200) text++;
+        }
+    Console.WriteLine($"{host}: widgets frame has {ring} focus ring pixels and {text} light text pixels");
+    Check.That(ring > 100, (host, "focus ring", ring));
+    Check.That(text > 1000, (host, "widget text", text));
+    Check.That(image.Pixel(4, 4) is (< 20, < 25, < 35), (host, "backdrop", image.Pixel(4, 4)));
+}
+
+static void Compare(Rgb a, Rgb b, string frame)
 {
     int different = 0, worst = 0;
     for (int y = 0; y < Height; y++)
@@ -82,6 +108,6 @@ static void Compare(Rgb a, Rgb b)
             worst = Math.Max(worst, d);
             if (d > 24) different++;
         }
-    Console.WriteLine($"vulkan and webgpu: {different} pixels differ by more than 24 levels, the largest difference is {worst}");
+    Console.WriteLine($"{frame}: vulkan and webgpu: {different} pixels differ by more than 24 levels, the largest difference is {worst}");
     Check.That(different <= Width * Height / 2000, (different, worst));
 }

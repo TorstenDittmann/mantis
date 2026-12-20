@@ -184,6 +184,8 @@ public sealed class Hud
     private bool Visible(float l, float t, float r, float b) =>
         r > _clip.X && b > _clip.Y && l < _clip.X + _clip.Width && t < _clip.Y + _clip.Height && r > l && b > t;
 
+    internal const float PanelBleed = 1;
+
     private Vector4 Corners(float l, float t, float r, float b) =>
         new(l / Width * 2 - 1, 1 - t / Height * 2, r / Width * 2 - 1, 1 - b / Height * 2);
 
@@ -196,8 +198,10 @@ public sealed class Hud
         if (!Visible(area.X, area.Y, area.X + area.Width, area.Y + area.Height)) return;
         Segment(UiTexture.Blank, false);
         var border = Vector4.Max(style.Border, Vector4.Zero);
+        // The quad reaches one unit past the box, so the antialiased edge never lies on a triangle's
+        // edge, where GPUs may disagree about which pixels to rasterize. See ui.vert.wgsl.
         _items.Add(new(Rows(
-            Corners(area.X, area.Y, area.X + area.Width, area.Y + area.Height),
+            Corners(area.X - PanelBleed, area.Y - PanelBleed, area.X + area.Width + PanelBleed, area.Y + area.Height + PanelBleed),
             new(area.Width / 2, area.Height / 2, style.Radius, style.BorderWidth),
             border, ClipRect), style.Fill));
     }

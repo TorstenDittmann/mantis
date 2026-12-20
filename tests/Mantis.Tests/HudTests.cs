@@ -202,8 +202,9 @@ public class HudTests
         Assert.Null(scene.Batches[2].Mesh.Ui);
         var ui = scene.Batches[1].Instances;
         Assert.Equal(2 + layout.Glyphs.Count(g => layout.Text[g.Index] != ' '), ui.Length);
-        // A panel's first row holds its clip-space corners and the second its half size, radius and border.
-        Assert.True(Vector4.Distance(new Vector4(-.9f, .8f, -.4f, .4f), Row(ui[0].Model, 0)) < 1e-6f);
+        // A panel's first row holds its clip-space corners, one unit past the box for its antialiased
+        // edge, and the second its half size, radius and border.
+        Assert.True(Vector4.Distance(new Vector4(-.91f, .82f, -.39f, .38f), Row(ui[0].Model, 0)) < 1e-6f);
         Assert.Equal(new Vector4(25, 10, 6, 2), Row(ui[0].Model, 1));
         Assert.Equal(new Vector4(-1, 1, 1, -1), Row(ui[0].Model, 3));
         Assert.All(ui[1..^1], g => Assert.Equal(-1, g.Model.M31));

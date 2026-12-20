@@ -14,7 +14,9 @@ namespace Mantis.Probe;
 // Font text over a black screen: German, Russian and Chinese lines, colored runs, a bold CFF face,
 // a condensed WOFF2 face, clipped text and rounded panels. The HUD is 320 x 180 logical units on a
 // 640 x 360 capture, so one unit is two pixels. Native runs print each measured line's pixel box
-// with the ink a CPU rasterizer gives the same glyphs at that size.
+// with the ink a CPU rasterizer gives the same glyphs at that size. The second frame is a settings
+// screen of interface widgets: a dialog panel, toggle, slider, text field, scroll area and an open
+// dropdown list with the keyboard focus ring on one of its options.
 internal static partial class Program
 {
     public const int Width = 640, Height = 360;
@@ -64,11 +66,48 @@ internal static partial class Program
         return scene;
     }
 
+    private static UiScreen? _settings;
+
+    private static Scene Widgets(string[] fonts)
+    {
+        var face = Face(fonts);
+        if (_settings == null)
+        {
+            var theme = new UiTheme(new TextStyle(face, 8)) { Heading = new TextStyle(face, 10) { Weight = 700 }, Spacing = 4, ControlPadding = new(6, 3) };
+            var rows = new Column([.. Enumerable.Range(1, 8).Select(i => new Label($"Spielstand {i} · 存档 {i} · Сохранение {i}"))]) { Spacing = 2 };
+            var quality = new Dropdown(["Niedrig", "Mittel", "Hoch", "Ультра", "图形"], 2) { Id = "quality" };
+            var panel = new Box(new Column(
+                new Label("Einstellungen · 设置") { Heading = true },
+                new Toggle("Musik · Музыка", true),
+                new Row(new Label("Lautstärke"), new Slider(0, 10, 7, 1) { Grow = 1 }),
+                new TextField("Dorf am Fluss 村庄") { Id = "name" },
+                quality,
+                new ScrollArea(rows) { Height = 24 },
+                new Row(new Button("Abbrechen") { Enabled = false }, new Box { Grow = 1 }, new Button("Speichern"))))
+            {
+                Anchor = UiAnchor.Center, Width = 200, Padding = 8, Background = theme.Dialog
+            };
+            _settings = new UiScreen(theme, new Box(panel) { Background = new PanelStyle(new(.05f, .07f, .1f, 1)) });
+            _settings.Update(new UiInput(), 320, 180);
+            // Open the dropdown with keys, so the focus ring shows on its selected option, then move down one.
+            _settings.Focus(quality);
+            _settings.Update(new UiInput().Press(UiKey.Accept), 320, 180);
+            _settings.Update(new UiInput().Press(UiKey.Down), 320, 180);
+            ((ScrollArea)panel.Descendants().OfType<ScrollArea>().First()).ScrollY = 9;
+            _settings.Update(new UiInput { DeltaTime = 1 / 60f }, 320, 180);
+        }
+        var scene = new Scene { ClearColor = new(0, 0, 0, 1) };
+        Overlay.Begin((float)Width / Height);
+        _settings.Draw(Overlay);
+        Overlay.AppendTo(scene);
+        return scene;
+    }
+
 #if WEB
     private static readonly WebRenderer Renderer = new();
     public static void Main() { }
     [JSExport]
-    public static void Render(string fonts) => Renderer.Render(Build(fonts.Split(',')));
+    public static void Render(string fonts, int frame) => Renderer.Render(frame == 0 ? Build(fonts.Split(',')) : Widgets(fonts.Split(',')));
 #else
     public static void Main(string[] args)
     {
@@ -78,6 +117,7 @@ internal static partial class Program
         host.Draw(Build(fonts), "0.png");
         // Draw again: the glyph pages are resident and the batches are reused.
         host.Draw(Build(fonts), "1.png");
+        host.Draw(Widgets(fonts), "ui.png");
         var boxes = Lines(Face(fonts)).Select(line =>
         {
             float ink = 0;
