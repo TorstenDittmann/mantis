@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "f68f327f9d0b334fb1a5247418734e988da07f715276375dd5226ea9b37406fa",
+  "fingerprint": "b554a9d356e9ae06a44c1085c7ec43b4c6924056fdd880718acb3be00ecadbe5",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original First Light models and surface functions by the Mantis authors, MIT",
@@ -70,6 +70,16 @@
       "bytes": 7341696,
       "license": null
     },
+    "rock-fast.glsl": {
+      "sha256": "e45c13fd0e31d27b718c97850a21813deeb8c5c12a12472a741109df6723282b",
+      "bytes": 4786,
+      "license": null
+    },
+    "rock-lattice.glsl": {
+      "sha256": "3bcef5ebd4b13bdb9593b09b7391dbb365b318689b6ee0c8368a2b43a4a0e84d",
+      "bytes": 4673,
+      "license": null
+    },
     "rock-plain.glsl": {
       "sha256": "87a9acc931fce400638dc92007fdbdaf5155e6df3ce3eee3e0cd3baed6e4fd2a",
       "bytes": 3288,
@@ -131,6 +141,7 @@
     "Prepared/49008d88be8f84689b2fcf7c1f53ba5c3a4fd9efa0e1f3b3d6c214a78bb3b8d4.mtex": "194ea769c965ca7b40f0b63cc9d94a092bdba06c7c1b240bba86fe6a2eb17879",
     "Prepared/4c480a9e5e36a8704c7f7d313d35b95128a3141b75d3be68fb48b11959175394.surface": "340d59d60fc8d5ed7675688f60f6019b70c211a949a888674a8492d0c2b71c2e",
     "Prepared/5499484d07ba22c98682899603a7a2cc6bbbe93b19f76312a31c2790162db0b0.surface": "a36c35738172320f991ab9475522074e1ab502d4139ac76e14cd991cafddaa4f",
+    "Prepared/5bcf2a529695e488a6c5b4c64219338f165aab20393f68c259712f5428b873b4.surface": "2bb2d43dd152e6c14d1b6f40875cff6083cae2b480d865ae2c90a5d4a1bc08e6",
     "Prepared/60457a611c4927d132347cdf45d76c8d4cc6c0edcd91a1fed9e9fc6e62a98ef3.mtex": "2dbeeb53f9169eb1b08c89e33ce04e0f4eb0ca8d2c95122b7ec902b3047c3055",
     "Prepared/662450bc85828b62e32e2311df8e9f53ea703fe03be3d10d100f01e6f7072684.mtex": "184a3d613e0af7df4628f196e0520304010779f88974ceb63240972686b5eb59",
     "Prepared/6d5cac2d03254ba42699726299b44e0919362d85fbb5f741101263e1933a7a30.surface": "8dd6a1945b91451e05e8b27333e42f5d6bd4df34280f848bc06049daf267a4b3",
@@ -140,6 +151,7 @@
     "Prepared/7881248259bb4aff52b80cc701849dc601ea294f9260d7573e677c00ae513a32.mtex": "a538d666de79649e9997acd56871f7c36a286d00c5425cc83a8c869ce5153c16",
     "Prepared/87043139baecbb563fd7292604c5d361bd33acf960486368dfd4aeb459e202ad.mtex": "0b8b90218ef595346c295d2ae87545c4d25fa9f70326c8a9e3b2914d9c2451d9",
     "Prepared/8ee1aed7a3e4d475d5dda842159d3d71fcaec2cff0f220e8f62b4a2f4d6f0d7f.mtex": "e6617e6d10f0817e5ca9ac25b66f1ac3ecb555f4c67e4d5b9db194f942137890",
+    "Prepared/918c733eb3fca7a45674fde8b4afb5a542a2dea03e57c1bf069b3b396c222892.surface": "1934d65e2678699d0102a50ff17bc5700050a62264a75ea306fb456027ba5e46",
     "Prepared/973071787b70a7734fad3e71367baf066538a48d319a3c8279087e2ee05c4e9e.surface": "c0a8a8ef7d40c2a80c44bea094c5e568f49e7d6cd6683d47d1d8c2c1d76a2e59",
     "Prepared/9ae940caa43cf88b8d36ae14beae51b2b29b303cf0ecd6651903c13c43343f6b.mtex": "5354939c38a453a7a55ce69e19cc9bdffe47f54a5fc1d147bd329c4d90ff8b5d",
     "Prepared/9ba6b05ea25fae615dceb3dab304ab0c937e440bde3fc708c3797bd28109be6b.surface": "325ee4ff946d74bddd825f57f3248b61d034f052f8bf5e04858555d42c7f5bd6",
@@ -162,7 +174,7 @@
     "Prepared/f00b8cfd11cb32dc3b5c6643e129b09526d844b2d1d364952de49e7721cab7eb.surface": "bfd7aa4d0cd6bd697bf960f3482f878f8b8fd9bf6924e2f441525d9effe5dfde",
     "Prepared/f4ac973ffddcdb9ae3da0fb700af75684fac2d975418748adb42c913ed471f90.glb": "f4ac973ffddcdb9ae3da0fb700af75684fac2d975418748adb42c913ed471f90",
     "Prepared/fa37aa9aec727614454ed0db633f4762d5f76f7dce41d58d59a8da42e3aea5b1.mtex": "7fd74f412cccb37dc2d4a50d1fb6f4d0a16e971002e9e025f6167a885fd0e1b5",
-    "manifest.json": "c6549092eb4bc0034d3c48272e357a8c5ce3b12ba01c8aba7b499bf19c91cb2c"
+    "manifest.json": "a689e0566677fe75d15f42585e0b570df532d371b1ea801fb137b326e84d658a"
   },
   "scenes": {
     "maps.glb": {

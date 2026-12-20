@@ -33,8 +33,14 @@ partial class Film
         _ => Pbr(.5f, .5f, .5f, 0, .8f),
     };
 
-    // Measurement only: MANTIS_ROCK=plain swaps in the rock surface without its noise lookups.
-    static readonly string RockSurface = Environment.GetEnvironmentVariable("MANTIS_ROCK") == "plain" ? "rock-plain" : "rock";
+    // Measurement only: MANTIS_ROCK=plain swaps in the rock surface without its noise lookups, fast the cheaper noise.
+    static readonly string RockSurface = Environment.GetEnvironmentVariable("MANTIS_ROCK") switch
+    {
+        "plain" => "rock-plain",
+        "fast" => "rock-fast",
+        "lattice" => "rock-lattice",
+        _ => "rock"
+    };
 
     readonly Dictionary<int, ShaderMaterial?> shading = new();
     ShaderMaterial? ShadingOf(int kind)

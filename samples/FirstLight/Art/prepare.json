@@ -68,6 +68,22 @@
         ]
       }
     },
+    "rock-fast": {
+      "source": "rock-fast.glsl",
+      "parameters": {
+        "pick": [
+          0
+        ]
+      }
+    },
+    "rock-lattice": {
+      "source": "rock-lattice.glsl",
+      "parameters": {
+        "pick": [
+          0
+        ]
+      }
+    },
     "rock-plain": {
       "source": "rock-plain.glsl",
       "parameters": {
