@@ -12,10 +12,29 @@ export async function run() {
 
     const geometry = GPUBufferUsage.VERTEX | GPUBufferUsage.INDEX;
     let transferred = 0;
+    // Track the end of the last copy in each staging buffer independently of the allocator.
+    // The first frame mixes a padded atlas row with geometry and rolls over to another chunk.
+    const ends = new Map(), writes = new Map();
+    const textureCopy = GPUCommandEncoder.prototype.copyBufferToTexture;
+    GPUCommandEncoder.prototype.copyBufferToTexture = function (source, destination, size) {
+        ends.set(source.buffer, (source.offset ?? 0) + source.bytesPerRow * size.height);
+        return textureCopy.call(this, source, destination, size);
+    };
     const copy = GPUCommandEncoder.prototype.copyBufferToBuffer;
     GPUCommandEncoder.prototype.copyBufferToBuffer = function (source, sourceOffset, destination, destinationOffset, size) {
-        if (destination.usage & geometry) transferred += size;
+        if (destination.usage & geometry) {
+            transferred += size;
+            ends.set(source, sourceOffset + size);
+        }
         return copy.call(this, source, sourceOffset, destination, destinationOffset, size);
+    };
+    const write = GPUQueue.prototype.writeBuffer;
+    GPUQueue.prototype.writeBuffer = function (buffer, offset, data, start, size) {
+        if (buffer.usage & GPUBufferUsage.COPY_SRC) {
+            if (offset !== 0 || writes.has(buffer)) throw Error('Expected one staging write from offset zero');
+            writes.set(buffer, size * data.BYTES_PER_ELEMENT);
+        }
+        return write.apply(this, arguments);
     };
     const renderer = await createRenderer(canvas, runtime, { quality: 'review', capture: true });
     const frames = [];
@@ -25,6 +44,14 @@ export async function run() {
             // The first frame also uploads the white atlas texel.
             if (buffers !== count || transferred !== uploaded - (frame === 0 ? 4 : 0))
                 throw Error(JSON.stringify({ frame, buffers, count, uploaded, transferred }));
+            if (frame === 0 && ends.size < 2) throw Error('Missing staging rollover');
+            if (writes.size !== ends.size || (uploaded === 0 && writes.size !== 0))
+                throw Error(JSON.stringify({ frame, chunks: ends.size, writes: writes.size, uploaded }));
+            for (const [buffer, end] of ends)
+                if (writes.get(buffer) !== end)
+                    throw Error(JSON.stringify({ frame, end, written: writes.get(buffer), capacity: buffer.size }));
+            ends.clear();
+            writes.clear();
             transferred = 0;
             if (left >= 0) frames.push({ frame, left, right, image: renderer.pixels() });
         },

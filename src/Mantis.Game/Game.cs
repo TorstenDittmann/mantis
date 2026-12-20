@@ -13,6 +13,12 @@ public readonly record struct GameEvent(string Kind, string ObjectId, string? Re
 public readonly record struct OutputSize(int Width, int Height);
 
 /// <summary>
+/// Controller rumble: <see cref="Strong"/> drives the low-frequency motor and <see cref="Weak"/> the high-frequency
+/// one, each from 0 to 1, for <see cref="Milliseconds"/>. A later rumble replaces an earlier one.
+/// </summary>
+public readonly record struct Rumble(float Strong, float Weak, int Milliseconds);
+
+/// <summary>
 /// The project entry point. A session assigns Seed before OnReset. Keep game rules in
 /// OnTick and OnReset, drawing in Draw, and expose a fresh map of stable object IDs
 /// to fields in State. A live simulation does not need to construct debug snapshots.
@@ -37,6 +43,11 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     public virtual string ActionLabel => "Use";
     /// <summary>Optional host-only sound feedback. Return cached clips to keep gameplay allocation-free.</summary>
     public virtual SoundClip? SoundFor(GameEvent item) => null;
+    /// <summary>
+    /// Optional host-only controller rumble for an event, on the pad that drives player input. Like sound, it never
+    /// changes a replay. Native hosts drive XInput, HID, evdev and GameController motors, and browsers the Gamepad API.
+    /// </summary>
+    public virtual Rumble? RumbleFor(GameEvent item) => null;
     /// <summary>Listener position and rightward direction, sampled during playback.</summary>
     public virtual AudioListener Listener => new(System.Numerics.Vector3.Zero, System.Numerics.Vector3.UnitX);
     private AudioMixer? _audio;
