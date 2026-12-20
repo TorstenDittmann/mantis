@@ -174,10 +174,19 @@ internal static partial class Program
         var (eye, target, fov) = Camera(scene, parameter, width, height);
         var up = scene == Pan ? -Vector3.UnitZ : Vector3.UnitY;
         var toSun = Sun(sun);
+        bool plain = scene == Contact && parameter != 0;
+        if (plain)
+        {
+            // Fly toward the sun above a bare plane. Its depth increases along
+            // the light ray, but sampling the same texel cannot produce a contact.
+            eye = new(0, Math.Abs(parameter), 0);
+            target = eye + new Vector3(0, -.65f, -1);
+            toSun = Vector3.Normalize(new(.12f, .35f, -1));
+        }
         var result = new Scene
         {
             ViewProjection = Matrix4x4.CreateLookAt(eye, target, up)
-                * Matrix4x4.CreatePerspectiveFieldOfView(fov, (float)width / height, 1, 80),
+                * Matrix4x4.CreatePerspectiveFieldOfView(fov, (float)width / height, 1, plain ? 1000 : 80),
             // The single map is unused with cascades. Keep a valid matrix for culling helpers.
             Lighting = new Lighting(Lighting.DirectionalShadow(Vector3.Zero, toSun, 40, 1024),
                 new(eye, 0), new(toSun, .65f), default, default),
@@ -187,6 +196,24 @@ internal static partial class Program
                 ContactLength = contact != 0 ? .35f : 0, Resolution = 1024, CasterReach = 20
             }
         };
+        if (plain)
+        {
+            if (parameter < 0)
+            {
+                // The same surface as one large primitive clipped to the frustum.
+                var slab = Matrix4x4.CreateScale(1200, 1, 1200) * Matrix4x4.CreateTranslation(0, -.5f, 0);
+                result.Batches.Add(new(Stone, [new(slab, Vector4.One)]));
+                return result;
+            }
+            // A grid of contiguous ground tiles leaves the near view and distant
+            // flight in the same geometry, without any objects standing on it.
+            var tiles = new List<Instance>();
+            for (int z = 0; z < 8; z++)
+            for (int x = -5; x <= 5; x++)
+                tiles.Add(new(Matrix4x4.CreateScale(64, 1, 64) * Matrix4x4.CreateTranslation(64 * x, -.5f, -32 - 64 * z), Vector4.One));
+            result.Batches.Add(new(Stone, [.. tiles]));
+            return result;
+        }
         var floor = Matrix4x4.CreateScale(60, 1, 90) * Matrix4x4.CreateTranslation(0, -.5f, -20);
         result.Batches.Add(new(Stone, [new(floor, Vector4.One)]) { Passes = RenderPass.Color });
         if (scene == Contact)

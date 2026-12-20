@@ -26,6 +26,8 @@ int[][] frames =
     [Masked, Noon, 4, 1, 0, 0], [Masked, Noon, 4, 1, 0, 1],
     .. new[] { 0, 1 }.SelectMany(gpu => Enumerable.Range(0, DistrictSteps)
         .Select(step => new[] { Retained, Noon, step == 16 ? 0 : 4, 1, gpu, step })),
+    .. new[] { 12, 85, -12 }.SelectMany(height => new[] { 0, 1 }
+        .Select(on => new[] { Contact, Sunset, 4, 1, on, height })),
 ];
 var firstCache = Array.FindIndex(frames, f => f.SequenceEqual([Cache, Sunset, 4, 1, 1, 0]));
 (double[] Center, double[] Size)[] casters =
@@ -277,6 +279,17 @@ void Verify(string nativeDir, JsonNode[] results, string? output, bool native)
         var image = RenderProbe.Frame(result, !native, nativeFile, output, $"{name}-{n:00}");
         Check.That(image.Width == Width && image.Height == Height, (name, n, image.Width, image.Height));
         images.Add(image);
+        if (scene == Contact && parameter != 0)
+        {
+            Check.Equal(contact != 0, (bool)result["depth"]!);
+            Check.That(image.Pixels.Count(b => b > 32) > Width * Height, (name, n, "expected a lit plane"));
+            if (contact != 0)
+            {
+                var changed = image.Difference(images[n - 1]).CountAtLeast(3);
+                Check.That(changed == 0, (name, parameter, "receiver shadows itself", changed, image.MaxChannelDifference(images[n - 1])));
+            }
+            continue;
+        }
         if (scene == Retained)
         {
             if (contact == 0) continue;

@@ -346,27 +346,55 @@ float cascadedVisibility(vec3 p, vec3 n, vec3 dpdx, vec3 dpdy) {
 
 // March toward the sun through the camera depth of shadow casters. This restores the
 // occlusion that depth and normal biases remove where objects touch other surfaces.
-float contactShadow(vec3 p, vec3 n, vec3 l) {
+float contactShadow(vec3 p, vec3 n, vec3 l, vec3 dpdx, vec3 dpdy, vec2 depthSlope) {
     float reach = cascadeSettings.z;
     if (NO_CONTACT_SHADOWS || reach <= 0. || dot(n, l) <= 0.) return 1.;
-    vec3 start = p + n * (.02 * reach);
+    // A short ray can stay inside the receiver's own depth texel for every tap.
+    // Fade by projected length so that only resolvable contacts supplement the sun map.
+    vec2 size = vec2(textureSize(sceneDepth, 0));
+    vec4 origin = cameraViewProjection * vec4(p, 1.);
+    vec4 delta = cameraViewProjection * vec4(l * reach, 0.);
+    vec4 end = origin + delta;
+    if (origin.w <= 0. || end.w <= 0.) return 1.;
+    vec2 screen = origin.xy / origin.w;
+    float pixels = length((end.xy / end.w - screen) * (.5 * size));
+    if (pixels <= 1.) return 1.;
+    float weight = smoothstep(1., 4., pixels);
+    // Depth belongs to the sampled pixel centre. Comparing it at the continuous
+    // ray coordinate makes a tilted receiver look like its own occluder.
+    vec3 plane = cross(dpdx, dpdy);
+    float area = dot(plane, plane);
+    plane = area > 1e-20 ? plane * inversesqrt(area) : n;
+    if (dot(plane, l) < 0.) plane = -plane;
+    // The depth prepass and the colour pass can rasterize clipped triangles
+    // at slightly different precision. Ignore relief smaller than a tenth of a pixel.
+    float clearance = max(.01 * reach, .1 * min(length(dpdx), length(dpdy)));
+    vec4 start = origin + cameraViewProjection * vec4(plane * (.02 * reach), 0.);
     for (int k = 1; k <= 8; k++) {
-        vec3 q = start + l * (reach * float(k) / 8.);
-        vec4 clip = cameraViewProjection * vec4(q, 1.);
+        float t = float(k) / 8.;
+        vec4 clip = start + delta * t;
         if (clip.w <= 0.) break;
         vec3 ndc = clip.xyz / clip.w;
         if (any(greaterThan(abs(ndc.xy), vec2(1.))) || ndc.z < 0. || ndc.z > 1.) break;
-        vec2 uv = ndc.xy * .5 + .5;
+        vec2 uv = (floor(clamp((ndc.xy * .5 + .5) * size, vec2(0.), size - 1.)) + .5) / size;
+        vec2 center = uv * 2. - 1.;
 #ifndef WEB
         uv.y = 1. - uv.y;
 #endif
         float d = textureLod(sceneDepth, uv, 0.).r;
         if (d >= ndc.z) continue;
-        vec4 hit = cameraInverse * vec4(ndc.xy, d, 1.);
+        // Rasterized depth is affine over a triangle even after clipping. Reject
+        // its own samples before unprojection can magnify depth rounding errors.
+        vec2 offset = uv * size - gl_FragCoord.xy;
+        float expected = gl_FragCoord.z + dot(depthSlope, offset);
+        if (abs(d - expected) <= 4.e-7 * (1. + abs(offset.x) + abs(offset.y))) continue;
+        vec4 hit = cameraInverse * vec4(center, d, 1.);
         hit.xyz /= hit.w;
+        if (dot(hit.xyz - p, plane) <= clearance) continue;
         // Accept occluders in front of the ray by less than the ray's length.
+        vec3 q = p + (plane * .02 + l * t) * reach;
         float gap = distance(camera.xyz, q) - distance(camera.xyz, hit.xyz);
-        if (gap > .01 * reach && gap < reach) return float(k - 1) / 8.;
+        if (gap > .01 * reach && gap < reach) return mix(1., float(k - 1) / 8., weight);
     }
     return 1.;
 }
@@ -406,7 +434,7 @@ float cloudShadow(vec3 p, vec3 l, float time, vec4 layer, vec4 motion) {
 }
 
 // Take the derivatives before any alpha test discards a pixel of the quad.
-float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy) {
+float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy, vec2 depthSlope) {
     float clouds = cloudShadow(world, normalize(sun.xyz), camera.w, cloudLayer, cloudMotion);
     if (NO_CASCADES || cascadeView.w < .5) {
 #if defined(WGPU) && !defined(MAPPED)
@@ -420,7 +448,7 @@ float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy) {
     vec3 l = normalize(sun.xyz);
     // Bias toward the sun on either side of a thin double-sided surface.
     vec3 b = dot(n, l) < 0. ? -n : n;
-    return cascadedVisibility(world, b, dpdx, dpdy) * contactShadow(world, b, l) * clouds;
+    return cascadedVisibility(world, b, dpdx, dpdy) * contactShadow(world, b, l, dpdx, dpdy, depthSlope) * clouds;
 }
 
 // Weather, shared with fog.frag: open wetness, puddles, open snow and rain; sheltered wetness,
@@ -1056,6 +1084,7 @@ vec4 physicalColor() {
     vec3 orm = vec3(1.);
     vec3 n = unitOr(surfaceNormal, vec3(0., 1., 0.));
     vec3 dpdx = dFdx(world), dpdy = dFdy(world);
+    vec2 depthSlope = vec2(dFdx(gl_FragCoord.z), dFdy(gl_FragCoord.z));
 #ifdef MAPPED
     // Hardware decodes sRGB for base and emissive. Derive the tangent frame
     // and sample all maps before applying the alpha test at cutout edges.
@@ -1126,7 +1155,7 @@ vec4 physicalColor() {
 #endif
     vec3 v = unitOr(camera.xyz - world, n);
     vec3 l = unitOr(sun.xyz, vec3(0.));
-    float shadow = sunVisibility(unitOr(surfaceNormal, n), dpdx, dpdy);
+    float shadow = sunVisibility(unitOr(surfaceNormal, n), dpdx, dpdy, depthSlope);
     vec3 direct = directBrdf(shadedBase, metallic, roughness, n, v, l) * shadow;
     // Clustered forward shading. The host lists the lights that can reach each
     // screen tile and distance slice, so the loop visits only nearby sources.
@@ -1247,7 +1276,7 @@ void main() {
     vec3 n = normalize(surfaceNormal);
     vec3 h = normalize(sun.xyz-ray);
     vec3 rgb = base.rgb;
-    float shadow = sunVisibility(n, dFdx(world), dFdy(world));
+    float shadow = sunVisibility(n, dFdx(world), dFdy(world), vec2(dFdx(gl_FragCoord.z), dFdy(gl_FragCoord.z)));
     float daylight = max(0.,dot(n,sun.xyz));
     if (view != 0) {
         // Legacy surfaces shade in display space. Report their base color, the sun and sky terms of the

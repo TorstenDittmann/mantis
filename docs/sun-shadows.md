@@ -93,7 +93,9 @@ scene.Batches.Add(new Batch(proxy, placements) { Passes = RenderPass.Shadow, Sha
 
 ## Contact shadows
 
-Depth bias can detach a shadow from the object that casts it. With `ContactLength` above zero the plan adds a `Depth` stage before `Opaque`. It draws batches flagged `Both` into a sampled camera depth target. The lit shader marches eight steps toward the sun in screen space. A caster less than one ray length in front of a step darkens the sun term. Only casters seen by the camera contribute. Batches flagged `Color` only, such as the ground, never cast contact shadows.
+Depth bias can detach a shadow from the object that casts it. With `ContactLength` above zero the plan adds a `Depth` stage before `Opaque`. A contact-only prepass draws batches flagged `Both`. When ambient occlusion or other depth readers need the full opaque scene, the same target includes the ground and other opaque receivers.
+
+The lit shader marches eight steps toward the sun in screen space. A visible caster less than one ray length in front of a step can darken the sun term. Samples on the receiver's own plane are rejected at the sampled texel centre. The contact contribution fades as the projected ray shrinks from four pixels to one. Below that, the sun map supplies the shadow alone.
 
 ## Budget local shadows
 
