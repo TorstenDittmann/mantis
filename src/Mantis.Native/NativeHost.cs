@@ -18,7 +18,22 @@ public sealed partial class NativeHost : GpuHost
         : this(width, height, ValidateQuality(quality), offscreen ? null : DesktopWindow.Open(title, width, height)) { }
 
     private NativeHost(int width, int height, string quality, DesktopWindow? window)
-        : base(width, height, quality, window) => _platformWindow = window?.Window;
+        : base(width, height, quality, window)
+    {
+        _platformWindow = window?.Window;
+        if (window == null) return;
+        // Players and tests can pace a build without code: MANTIS_VSYNC=0 and MANTIS_MAX_FPS=144.
+        if (Environment.GetEnvironmentVariable("MANTIS_VSYNC") == "0") Vsync = false;
+        if (double.TryParse(Environment.GetEnvironmentVariable("MANTIS_MAX_FPS"), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out double rate) && rate > 0)
+            MaxFrameRate = rate;
+    }
+
+    /// <summary>
+    /// The desktop window, or null for an offscreen host. Game-owned loops use it for mouse capture and text input,
+    /// and any game for fullscreen modes, monitors, the icon, the pointer and the clipboard.
+    /// </summary>
+    public PlatformWindow? Window => _platformWindow;
 
     /// <summary>Change the window caption, for example to report a failed hot reload. Offscreen hosts ignore it.</summary>
     public void SetTitle(string title)
