@@ -70,6 +70,9 @@ public sealed partial class Assets
     private readonly Dictionary<string, ResolveShader> _resolves = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ParticleEffect> _particles = new(StringComparer.Ordinal);
     private readonly List<AssetInfo> _metadata = [];
+    private readonly List<string> _globalNames = [];
+    private readonly List<Vector4> _globalDefaults = [];
+    private readonly List<MaterialTextureSlot> _globalTextures = [];
 
     private Atlas? _atlas;
     /// <summary>The scene atlas. A group without its own atlas uses the core atlas.</summary>
@@ -90,6 +93,13 @@ public sealed partial class Assets
     public ResolveShader Resolve(string id) => Lookup(static a => a._resolves, "resolve", id);
     /// <summary>A particle effect from the manifest's particles section. Start emitters from it. See docs/particles.md.</summary>
     public ParticleEffect Particles(string id) => Lookup(static a => a._particles, "particle effect", id);
+
+    /// <summary>
+    /// New globals with the names and defaults the project declares under "globals", for <see cref="Scene.Globals"/>.
+    /// Create them once and set values each frame. See docs/surface-shaders.md#share-global-values.
+    /// Globals belong to the core assets, so a group creates the core set.
+    /// </summary>
+    public MaterialGlobals CreateGlobals() => Parent?.CreateGlobals() ?? new(_globalNames, _globalDefaults, _globalTextures);
 
     // A group falls back to the assets it was loaded from, so its prefabs and code can name core IDs.
     private T Lookup<T>(Func<Assets, Dictionary<string, T>> entries, string kind, string id)
@@ -181,6 +191,35 @@ public sealed partial class Assets
         }
     }
 
+    // Values are one to four numbers, textures "2d" or "color", in uniform and binding order.
+    private void ReadGlobals(JsonElement section)
+    {
+        if (section.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Expected an object of names in 'globals'.");
+        foreach (var entry in section.EnumerateObject())
+        {
+            var value = entry.Value;
+            if (value.ValueKind == JsonValueKind.String)
+            {
+                var kind = SurfaceShader.ParseKind(value.GetString());
+                if (kind is not (MaterialTextureKind.Data or MaterialTextureKind.Color))
+                    throw new InvalidDataException($"Expected \"2d\" or \"color\" for global '{entry.Name}'.");
+                _globalTextures.Add(new(entry.Name, kind.Value));
+                continue;
+            }
+            var numbers = value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().ToArray() : [];
+            if (numbers.Length is < 1 or > 4 || numbers.Any(n => n.ValueKind != JsonValueKind.Number
+                || !n.TryGetSingle(out float f) || !float.IsFinite(f)))
+                throw new InvalidDataException($"Expected one to four finite numbers for global '{entry.Name}'.");
+            var v = new float[4];
+            for (int i = 0; i < numbers.Length; i++) v[i] = numbers[i].GetSingle();
+            _globalNames.Add(entry.Name);
+            _globalDefaults.Add(new Vector4(v[0], v[1], v[2], v[3]));
+        }
+        try { _ = CreateGlobals(); }
+        catch (ArgumentException e) { throw new InvalidDataException($"Invalid 'globals'. {e.Message}"); }
+    }
+
     private void ReadManifest(JsonElement root, Func<string, Stream?> open, Action<string?>? decoded, CancellationToken token)
     {
         if (root.ValueKind != JsonValueKind.Object)
@@ -210,6 +249,12 @@ public sealed partial class Assets
         {
             if (section.Name == "atlas")
                 continue;
+            if (section.Name == "globals")
+            {
+                // Globals are shared by every group and live with the core assets.
+                if (Group == AssetGroups.Core) ReadGlobals(section.Value);
+                continue;
+            }
             if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "screens" or "resolves" or "particles"))
                 throw new InvalidDataException($"Unsupported asset section '{section.Name}'.");
             if (section.Value.ValueKind != JsonValueKind.Object)

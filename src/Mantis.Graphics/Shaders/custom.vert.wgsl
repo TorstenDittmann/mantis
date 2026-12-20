@@ -31,12 +31,13 @@ struct VertexOutput {
     @location(6) @interpolate(flat) member_6: vec4<f32>,
     @location(7) @interpolate(flat) member_7: vec4<f32>,
     @location(8) @interpolate(flat) member_8: vec4<f32>,
-    @location(10) member_9: vec4<f32>,
-    @location(11) @interpolate(flat) member_10: vec4<f32>,
-    @location(12) @interpolate(flat) member_11: vec4<f32>,
-    @location(13) @interpolate(flat) member_12: vec4<f32>,
-    @location(14) @interpolate(flat) member_13: vec4<f32>,
-    @location(4) member_14: vec3<f32>,
+    @location(15) @interpolate(flat) member_9: vec4<f32>,
+    @location(10) member_10: vec4<f32>,
+    @location(11) @interpolate(flat) member_11: vec4<f32>,
+    @location(12) @interpolate(flat) member_12: vec4<f32>,
+    @location(13) @interpolate(flat) member_13: vec4<f32>,
+    @location(14) @interpolate(flat) member_14: vec4<f32>,
+    @location(4) member_15: vec3<f32>,
 }
 
 var<private> model0_1: vec4<f32>;
@@ -60,6 +61,8 @@ var<private> sun: vec4<f32>;
 var<private> pointSource: vec4<f32>;
 var<private> tint_1: vec4<f32>;
 var<private> fog: vec4<f32>;
+var<private> surfaceData: vec4<f32>;
+var<private> instanceData_1: vec4<f32>;
 var<private> screenPosition: vec4<f32>;
 var<private> baseFactor: vec4<f32>;
 var<private> emissionNormal: vec4<f32>;
@@ -74,101 +77,118 @@ fn main_1() {
     var m: mat3x3<f32>;
     var lengths: vec3<f32>;
 
-    let _e65 = model0_1;
-    let _e66 = model1_1;
-    let _e67 = model2_1;
-    let _e68 = model3_1;
-    let _e90 = position_1;
-    p = (mat4x4<f32>(vec4<f32>(_e65.x, _e65.y, _e65.z, _e65.w), vec4<f32>(_e66.x, _e66.y, _e66.z, _e66.w), vec4<f32>(_e67.x, _e67.y, _e67.z, _e67.w), vec4<f32>(_e68.x, _e68.y, _e68.z, _e68.w)) * vec4<f32>(_e90.x, _e90.y, _e90.z, 1f)).xyz;
-    let _e99 = unnamed.material[0u];
-    if (_e99 == 1f) {
-        let _e103 = unnamed.eyeTime[3u];
-        let _e105 = p;
-        let _e110 = p[1u];
-        wave = sin((((_e103 * 1.85f) + dot(_e105.xz, vec2<f32>(0.83f, 0.47f))) + (_e110 * 0.61f)));
-        let _e114 = wave;
-        let _e117 = p[1u];
-        let _e122 = p;
-        let _e124 = (_e122.xz + ((vec2<f32>(0.085f, 0.046f) * _e114) * clamp(((_e117 * 0.18f) + 0.16f), 0f, 1f)));
-        p[0u] = _e124.x;
-        p[2u] = _e124.y;
+    let _e68 = model0_1;
+    let _e69 = model1_1;
+    let _e70 = model2_1;
+    let _e71 = model3_1;
+    let _e93 = position_1;
+    p = (mat4x4<f32>(vec4<f32>(_e68.x, _e68.y, _e68.z, _e68.w), vec4<f32>(_e69.x, _e69.y, _e69.z, _e69.w), vec4<f32>(_e70.x, _e70.y, _e70.z, _e70.w), vec4<f32>(_e71.x, _e71.y, _e71.z, _e71.w)) * vec4<f32>(_e93.x, _e93.y, _e93.z, 1f)).xyz;
+    let _e102 = unnamed.material[0u];
+    if (_e102 == 1f) {
+        let _e106 = unnamed.eyeTime[3u];
+        let _e108 = p;
+        let _e113 = p[1u];
+        wave = sin((((_e106 * 1.85f) + dot(_e108.xz, vec2<f32>(0.83f, 0.47f))) + (_e113 * 0.61f)));
+        let _e117 = wave;
+        let _e120 = p[1u];
+        let _e125 = p;
+        let _e127 = (_e125.xz + ((vec2<f32>(0.085f, 0.046f) * _e117) * clamp(((_e120 * 0.18f) + 0.16f), 0f, 1f)));
+        p[0u] = _e127.x;
+        p[2u] = _e127.y;
     }
-    let _e130 = unnamed.viewProjection;
-    let _e131 = p;
-    unnamed_1.gl_Position = (_e130 * vec4<f32>(_e131.x, _e131.y, _e131.z, 1f));
-    let _e140 = unnamed.material[0u];
-    if (_e140 == 7f) {
-        let _e144 = unnamed_1.gl_Position[3u];
-        unnamed_1.gl_Position[2u] = _e144;
+    let _e134 = unnamed.material[0u];
+    if (_e134 == 12f) {
+        let _e137 = unnamed.eyeTime;
+        let _e139 = p;
+        let _e140 = model0_1;
+        let _e141 = model1_1;
+        let _e142 = model2_1;
+        let _e143 = model3_1;
+        p = (_e137.xyz + (_e139 - mat4x4<f32>(vec4<f32>(_e140.x, _e140.y, _e140.z, _e140.w), vec4<f32>(_e141.x, _e141.y, _e141.z, _e141.w), vec4<f32>(_e142.x, _e142.y, _e142.z, _e142.w), vec4<f32>(_e143.x, _e143.y, _e143.z, _e143.w))[3].xyz));
+    }
+    let _e170 = unnamed.viewProjection;
+    let _e171 = p;
+    unnamed_1.gl_Position = (_e170 * vec4<f32>(_e171.x, _e171.y, _e171.z, 1f));
+    let _e180 = unnamed.material[0u];
+    if (_e180 == 7f) {
+        let _e184 = unnamed_1.gl_Position[3u];
+        unnamed_1.gl_Position[2u] = _e184;
+    }
+    let _e189 = unnamed.material[0u];
+    if (_e189 == 12f) {
+        let _e193 = unnamed_1.gl_Position[3u];
+        unnamed_1.gl_Position[2u] = _e193;
     }
     n = vec3<f32>(0f, 1f, 0f);
-    let _e147 = normal_1;
-    let _e148 = normal_1;
-    if (dot(_e147, _e148) > 0.0001f) {
-        let _e151 = model0_1;
-        let _e152 = model1_1;
-        let _e153 = model2_1;
-        let _e154 = model3_1;
-        let _e175 = mat4x4<f32>(vec4<f32>(_e151.x, _e151.y, _e151.z, _e151.w), vec4<f32>(_e152.x, _e152.y, _e152.z, _e152.w), vec4<f32>(_e153.x, _e153.y, _e153.z, _e153.w), vec4<f32>(_e154.x, _e154.y, _e154.z, _e154.w));
-        m = mat3x3<f32>(_e175[0].xyz, _e175[1].xyz, _e175[2].xyz);
-        let _e184 = m[0];
-        let _e186 = m[0];
-        let _e189 = m[1];
-        let _e191 = m[1];
-        let _e194 = m[2];
-        let _e196 = m[2];
-        lengths = vec3<f32>(dot(_e184, _e186), dot(_e189, _e191), dot(_e194, _e196));
-        let _e199 = m;
-        let _e200 = normal_1;
-        let _e201 = lengths;
-        n = normalize((_e199 * (_e200 / max(_e201, vec3<f32>(0.0000001f, 0.0000001f, 0.0000001f)))));
+    let _e196 = normal_1;
+    let _e197 = normal_1;
+    if (dot(_e196, _e197) > 0.0001f) {
+        let _e200 = model0_1;
+        let _e201 = model1_1;
+        let _e202 = model2_1;
+        let _e203 = model3_1;
+        let _e224 = mat4x4<f32>(vec4<f32>(_e200.x, _e200.y, _e200.z, _e200.w), vec4<f32>(_e201.x, _e201.y, _e201.z, _e201.w), vec4<f32>(_e202.x, _e202.y, _e202.z, _e202.w), vec4<f32>(_e203.x, _e203.y, _e203.z, _e203.w));
+        m = mat3x3<f32>(_e224[0].xyz, _e224[1].xyz, _e224[2].xyz);
+        let _e233 = m[0];
+        let _e235 = m[0];
+        let _e238 = m[1];
+        let _e240 = m[1];
+        let _e243 = m[2];
+        let _e245 = m[2];
+        lengths = vec3<f32>(dot(_e233, _e235), dot(_e238, _e240), dot(_e243, _e245));
+        let _e248 = m;
+        let _e249 = normal_1;
+        let _e250 = lengths;
+        n = normalize((_e248 * (_e249 / max(_e250, vec3<f32>(0.0000001f, 0.0000001f, 0.0000001f)))));
     }
-    let _e206 = p;
-    world = _e206;
-    let _e207 = n;
-    surfaceNormal = _e207;
-    let _e208 = color_1;
-    albedo = _e208;
-    let _e209 = uv_1;
-    coord = _e209;
-    let _e211 = unnamed.material;
-    surfaceMode = _e211;
-    let _e213 = unnamed.eyeTime;
-    camera = _e213;
-    let _e215 = unnamed.sunExposure;
-    sun = _e215;
-    let _e216 = tint_1;
-    pointSource = _e216;
-    let _e218 = unnamed.haze;
-    fog = _e218;
-    let _e220 = unnamed_1.gl_Position;
-    let _e221 = _e220.xyw;
-    let _e224 = unnamed.pbrTransmission[3u];
-    screenPosition = vec4<f32>(_e221.x, _e221.y, _e221.z, _e224);
-    let _e230 = unnamed.pbrBase;
-    baseFactor = _e230;
-    let _e232 = unnamed.pbrEmissionNormal;
-    emissionNormal = _e232;
-    let _e234 = unnamed.pbrFactors;
-    metalRoughOcclusion = _e234;
-    let _e236 = unnamed.pbrRegion;
-    mapRegion = _e236;
-    let _e238 = unnamed.lightViewProjection;
-    let _e239 = p;
-    let _e240 = n;
-    let _e242 = (_e239 + (_e240 * 0.022f));
-    shadowCoord = (_e238 * vec4<f32>(_e242.x, _e242.y, _e242.z, 1f)).xyz;
-    let _e249 = shadowCoord;
-    let _e253 = ((_e249.xy * 0.5f) + vec2(0.5f));
-    shadowCoord[0u] = _e253.x;
-    shadowCoord[1u] = _e253.y;
-    let _e259 = shadowCoord[1u];
-    shadowCoord[1u] = (1f - _e259);
+    let _e255 = p;
+    world = _e255;
+    let _e256 = n;
+    surfaceNormal = _e256;
+    let _e257 = color_1;
+    albedo = _e257;
+    let _e258 = uv_1;
+    coord = _e258;
+    let _e260 = unnamed.material;
+    surfaceMode = _e260;
+    let _e262 = unnamed.eyeTime;
+    camera = _e262;
+    let _e264 = unnamed.sunExposure;
+    sun = _e264;
+    let _e265 = tint_1;
+    pointSource = _e265;
+    let _e267 = unnamed.haze;
+    fog = _e267;
+    let _e268 = instanceData_1;
+    surfaceData = _e268;
+    let _e270 = unnamed_1.gl_Position;
+    let _e271 = _e270.xyw;
+    let _e274 = unnamed.pbrTransmission[3u];
+    screenPosition = vec4<f32>(_e271.x, _e271.y, _e271.z, _e274);
+    let _e280 = unnamed.pbrBase;
+    baseFactor = _e280;
+    let _e282 = unnamed.pbrEmissionNormal;
+    emissionNormal = _e282;
+    let _e284 = unnamed.pbrFactors;
+    metalRoughOcclusion = _e284;
+    let _e286 = unnamed.pbrRegion;
+    mapRegion = _e286;
+    let _e288 = unnamed.lightViewProjection;
+    let _e289 = p;
+    let _e290 = n;
+    let _e292 = (_e289 + (_e290 * 0.022f));
+    shadowCoord = (_e288 * vec4<f32>(_e292.x, _e292.y, _e292.z, 1f)).xyz;
+    let _e299 = shadowCoord;
+    let _e303 = ((_e299.xy * 0.5f) + vec2(0.5f));
+    shadowCoord[0u] = _e303.x;
+    shadowCoord[1u] = _e303.y;
+    let _e309 = shadowCoord[1u];
+    shadowCoord[1u] = (1f - _e309);
     return;
 }
 
 @vertex
-fn main(@location(4) model0_: vec4<f32>, @location(5) model1_: vec4<f32>, @location(6) model2_: vec4<f32>, @location(7) model3_: vec4<f32>, @location(0) position: vec3<f32>, @location(1) normal: vec3<f32>, @location(2) color: vec4<f32>, @location(3) uv: vec2<f32>, @location(8) tint: vec4<f32>) -> VertexOutput {
+fn main(@location(4) model0_: vec4<f32>, @location(5) model1_: vec4<f32>, @location(6) model2_: vec4<f32>, @location(7) model3_: vec4<f32>, @location(0) position: vec3<f32>, @location(1) normal: vec3<f32>, @location(2) color: vec4<f32>, @location(3) uv: vec2<f32>, @location(8) tint: vec4<f32>, @location(10) instanceData: vec4<f32>) -> VertexOutput {
     model0_1 = model0_;
     model1_1 = model1_;
     model2_1 = model2_;
@@ -178,22 +198,24 @@ fn main(@location(4) model0_: vec4<f32>, @location(5) model1_: vec4<f32>, @locat
     color_1 = color;
     uv_1 = uv;
     tint_1 = tint;
+    instanceData_1 = instanceData;
     main_1();
-    let _e35 = unnamed_1.gl_Position;
-    let _e36 = world;
-    let _e37 = surfaceNormal;
-    let _e38 = albedo;
-    let _e39 = coord;
-    let _e40 = surfaceMode;
-    let _e41 = camera;
-    let _e42 = sun;
-    let _e43 = pointSource;
-    let _e44 = fog;
-    let _e45 = screenPosition;
-    let _e46 = baseFactor;
-    let _e47 = emissionNormal;
-    let _e48 = metalRoughOcclusion;
-    let _e49 = mapRegion;
-    let _e50 = shadowCoord;
-    return VertexOutput(_e35, _e36, _e37, _e38, _e39, _e40, _e41, _e42, _e43, _e44, _e45, _e46, _e47, _e48, _e49, _e50);
+    let _e38 = unnamed_1.gl_Position;
+    let _e39 = world;
+    let _e40 = surfaceNormal;
+    let _e41 = albedo;
+    let _e42 = coord;
+    let _e43 = surfaceMode;
+    let _e44 = camera;
+    let _e45 = sun;
+    let _e46 = pointSource;
+    let _e47 = fog;
+    let _e48 = surfaceData;
+    let _e49 = screenPosition;
+    let _e50 = baseFactor;
+    let _e51 = emissionNormal;
+    let _e52 = metalRoughOcclusion;
+    let _e53 = mapRegion;
+    let _e54 = shadowCoord;
+    return VertexOutput(_e38, _e39, _e40, _e41, _e42, _e43, _e44, _e45, _e46, _e47, _e48, _e49, _e50, _e51, _e52, _e53, _e54);
 }

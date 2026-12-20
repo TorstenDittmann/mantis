@@ -284,6 +284,18 @@ async function start() {
     // Project games export their seed. The original room takes a gate delay.
     const setting = game.Seed ? number('seed', 0, -2147483648, 2147483647) : number('delay', 0, 1, 1000000);
     const standalone = !trace && !params.has('tick') && params.get('replay') !== '1';
+    // Rumble the controller the commands follow, where the Gamepad API offers dual-rumble.
+    runtime.setModuleImports('gamepad', {
+        rumble(strong, weak, duration) {
+            if (!navigator.getGamepads || document.hidden) return;
+            try {
+                const pad = navigator.getGamepads().find(p => p?.connected && p.mapping === 'standard');
+                pad?.vibrationActuator?.playEffect('dual-rumble', {
+                    duration, strongMagnitude: Math.min(1, Math.max(0, strong)), weakMagnitude: Math.min(1, Math.max(0, weak))
+                }).catch(() => {});
+            } catch { }
+        }
+    });
     runtime.setModuleImports('profiles', {
         read: key => localStorage.getItem(key),
         write: (key, value) => localStorage.setItem(key, value)

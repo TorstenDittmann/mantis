@@ -37,6 +37,10 @@ internal abstract class PadDevice
     public uint Id { get; set; }
     public virtual string Name => "Gamepad";
     public abstract bool Read(ref PadState state);
+    /// <summary>Whether the device has rumble motors this backend can drive.</summary>
+    public virtual bool CanRumble => false;
+    /// <summary>Drive the low-frequency (strong) and high-frequency (weak) motors until changed. False when unsupported.</summary>
+    public virtual bool Rumble(ushort strong, ushort weak) => false;
     public virtual void Close() { }
 }
 
@@ -48,8 +52,21 @@ internal abstract class PadBackend
     public virtual void Dispose() { }
 }
 
+/// <summary>Several backends at once, such as XInput and HID pads on Windows.</summary>
+internal sealed class CombinedPads(params PadBackend?[] backends) : PadBackend
+{
+    private readonly PadBackend[] _backends = [.. backends.OfType<PadBackend>()];
+
+    public override IEnumerable<PadDevice> Scan() => [.. _backends.SelectMany(b => b.Scan())];
+
+    public override void Dispose()
+    {
+        foreach (var backend in _backends) backend.Dispose();
+    }
+}
+
 /// <summary>
-/// Gamepads with a standard layout. Windows reads XInput, Linux reads evdev (/dev/input/event*, which needs
+/// Gamepads with a standard layout. Windows reads XInput and HID pads such as PlayStation and Switch controllers, Linux reads evdev (/dev/input/event*, which needs
 /// read access, usually granted to the seat's user) and macOS uses the GameController framework.
 /// Initialize, then poll <see cref="EventQueue"/>: each pad reports <see cref="EventKind.PadAdded"/> and sends
 /// button and axis events once opened. Virtual pads work without hardware, for tests.
@@ -61,6 +78,7 @@ public static class Gamepads
         public readonly PadDevice Device = device;
         public PadState State;
         public bool Open;
+        public long RumbleUntil;
     }
 
     private static readonly object Sync = new();
@@ -83,7 +101,7 @@ public static class Gamepads
             if (_initialized) return true;
             try
             {
-                _backend = OperatingSystem.IsWindows() ? new Windows.XInputPads() :
+                _backend = OperatingSystem.IsWindows() ? new CombinedPads(Windows.XInputPads.TryCreate(), new Windows.HidPads()) :
                     OperatingSystem.IsMacOS() ? new MacOS.GameControllerPads() :
                     OperatingSystem.IsLinux() ? new Linux.EvdevPads() : null;
             }
@@ -106,6 +124,7 @@ public static class Gamepads
             if (!_initialized) return;
             for (int i = Slots.Count - 1; i >= 0; i--)
             {
+                StopRumble(Slots[i]);
                 if (Slots[i].Device is VirtualGamepad.Device) Slots[i].Open = false;
                 else
                 {
@@ -154,7 +173,45 @@ public static class Gamepads
     public static void Close(uint id)
     {
         lock (Sync)
-            if (Find(id) is { } slot) slot.Open = false;
+            if (Find(id) is { } slot)
+            {
+                StopRumble(slot);
+                slot.Open = false;
+            }
+    }
+
+    /// <summary>Whether a pad has rumble motors Mantis can drive.</summary>
+    public static bool CanRumble(uint id)
+    {
+        lock (Sync) return Find(id)?.Device.CanRumble == true;
+    }
+
+    /// <summary>
+    /// Rumble a pad: <paramref name="strong"/> drives the low-frequency motor and <paramref name="weak"/> the
+    /// high-frequency one, each from 0 to 1, for a duration. A new call replaces the previous one, and zero
+    /// intensities stop it. Returns false when the pad is unknown or has no motors Mantis can drive.
+    /// </summary>
+    public static bool Rumble(uint id, float strong, float weak, TimeSpan duration)
+    {
+        lock (Sync)
+        {
+            if (!_initialized || Find(id) is not { } slot) return false;
+            ushort low = Motor(strong), high = Motor(weak);
+            bool off = (low == 0 && high == 0) || duration <= TimeSpan.Zero;
+            if (!slot.Device.Rumble(off ? (ushort)0 : low, off ? (ushort)0 : high)) return false;
+            slot.RumbleUntil = off ? 0 : Environment.TickCount64 + (long)Math.Ceiling(Math.Min(duration.TotalMilliseconds, int.MaxValue));
+            return true;
+        }
+    }
+
+    private static ushort Motor(float value) =>
+        float.IsNaN(value) ? (ushort)0 : (ushort)Math.Round(Math.Clamp(value, 0, 1) * ushort.MaxValue);
+
+    private static void StopRumble(Slot slot)
+    {
+        if (slot.RumbleUntil == 0) return;
+        slot.RumbleUntil = 0;
+        slot.Device.Rumble(0, 0);
     }
 
     /// <summary>Attach a software pad, like SDL's virtual joystick. It reports PadAdded on the next poll.</summary>
@@ -208,9 +265,11 @@ public static class Gamepads
         {
             if (!_initialized) return;
             ScanLocked();
+            long now = Environment.TickCount64;
             for (int i = 0; i < Slots.Count; i++)
             {
                 var slot = Slots[i];
+                if (slot.RumbleUntil != 0 && now >= slot.RumbleUntil) StopRumble(slot);
                 var next = slot.State;
                 if (!slot.Device.Read(ref next))
                 {
@@ -253,7 +312,15 @@ public sealed class VirtualGamepad
         public readonly object Sync = new();
         public PadState State;
         public bool Attached = true;
+        public (ushort Strong, ushort Weak) Motors;
         public override string Name => name;
+        public override bool CanRumble => true;
+
+        public override bool Rumble(ushort strong, ushort weak)
+        {
+            lock (Sync) Motors = (strong, weak);
+            return true;
+        }
 
         public override bool Read(ref PadState state)
         {
@@ -271,6 +338,15 @@ public sealed class VirtualGamepad
 
     /// <summary>The instance ID that pad events carry.</summary>
     public uint Id => Pad.Id;
+
+    /// <summary>The motor levels the last rumble set, from 0 to 1. Zero once it ends or stops.</summary>
+    public (float Strong, float Weak) Rumble
+    {
+        get
+        {
+            lock (Pad.Sync) return (Pad.Motors.Strong / 65535f, Pad.Motors.Weak / 65535f);
+        }
+    }
 
     public void SetButton(PadButton button, bool down)
     {

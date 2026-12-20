@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using static Mantis.Platform.MacOS.ObjC;
 
 namespace Mantis.Platform.MacOS;
@@ -38,9 +39,93 @@ internal sealed class GameControllerPads : PadBackend
         return found;
     }
 
+    // Core Haptics names and GameController's haptic localities, read from the frameworks' exported constants.
+    private static nint _continuous, _intensity, _left, _right, _everywhere;
+    private static float _infinite;
+    private static bool? _haptics;
+
+    private static bool Haptics()
+    {
+        if (_haptics is { } known) return known;
+        try
+        {
+            nint core = NativeLibrary.Load("/System/Library/Frameworks/CoreHaptics.framework/CoreHaptics");
+            nint pads = NativeLibrary.Load("/System/Library/Frameworks/GameController.framework/GameController");
+            unsafe
+            {
+                _continuous = *(nint*)NativeLibrary.GetExport(core, "CHHapticEventTypeHapticContinuous");
+                _intensity = *(nint*)NativeLibrary.GetExport(core, "CHHapticEventParameterIDHapticIntensity");
+                _left = *(nint*)NativeLibrary.GetExport(pads, "GCHapticsLocalityLeftHandle");
+                _right = *(nint*)NativeLibrary.GetExport(pads, "GCHapticsLocalityRightHandle");
+                _everywhere = *(nint*)NativeLibrary.GetExport(pads, "GCHapticsLocalityDefault");
+                _infinite = *(float*)NativeLibrary.GetExport(pads, "GCHapticDurationInfinite");
+            }
+            _haptics = true;
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
+        {
+            _haptics = false;
+        }
+        return _haptics.Value;
+    }
+
+    /// <summary>One haptic engine and its playing pattern, for a handle or the whole pad.</summary>
+    private sealed class Motor(nint engine)
+    {
+        private nint _player;
+
+        public static Motor? Create(nint haptics, nint locality)
+        {
+            if (haptics == 0 || locality == 0) return null;
+            nint engine = Send(haptics, Sel("createEngineWithLocality:"), locality);
+            if (engine == 0) return null;
+            Send(engine, Sel("retain"));
+            Send(engine, Sel("startAndReturnError:"), (nint)0);
+            return new Motor(engine);
+        }
+
+        public bool Play(float level)
+        {
+            Stop();
+            if (level <= 0) return true;
+            nint parameter = Send(Send(Class("CHHapticEventParameter"), Sel("alloc")), Sel("initWithParameterID:value:"), _intensity, level);
+            nint parameters = Send(Class("NSArray"), Sel("arrayWithObject:"), parameter);
+            nint hapticEvent = Send(Send(Class("CHHapticEvent"), Sel("alloc")), Sel("initWithEventType:parameters:relativeTime:duration:"),
+                _continuous, parameters, 0.0, (double)_infinite);
+            nint events = Send(Class("NSArray"), Sel("arrayWithObject:"), hapticEvent);
+            nint pattern = Send(Send(Class("CHHapticPattern"), Sel("alloc")), Sel("initWithEvents:parameters:error:"), events,
+                Send(Class("NSArray"), Sel("array")), (nint)0);
+            Send(parameter, Sel("release"));
+            Send(hapticEvent, Sel("release"));
+            if (pattern == 0) return false;
+            nint player = Send(engine, Sel("createPlayerWithPattern:error:"), pattern, (nint)0);
+            Send(pattern, Sel("release"));
+            if (player == 0) return false;
+            _player = Send(player, Sel("retain"));
+            return SendBool(_player, Sel("startAtTime:error:"), 0.0, 0) != 0;
+        }
+
+        public void Stop()
+        {
+            if (_player == 0) return;
+            SendBool(_player, Sel("stopAtTime:error:"), 0.0, 0);
+            Send(_player, Sel("release"));
+            _player = 0;
+        }
+
+        public void Release()
+        {
+            Stop();
+            Send(engine, Sel("stopWithCompletionHandler:"), (nint)0);
+            Send(engine, Sel("release"));
+        }
+    }
+
     private sealed class Pad(GameControllerPads owner, nint controller) : PadDevice
     {
-        private bool _closed;
+        private bool _closed, _motorsTried;
+        // Strong on the left handle and weak on the right, as with an Xbox pad, or one engine for pads without handles.
+        private Motor? _strong, _weak;
 
         public override string Name => ToManaged(Send(controller, Sel("vendorName"))) ?? "Gamepad";
 
@@ -89,9 +174,36 @@ internal sealed class GameControllerPads : PadBackend
         private static short Stick(float value) => (short)Math.Clamp(MathF.Round(value * 32767), -32768, 32767);
         private static short Trigger(float value) => (short)Math.Clamp(MathF.Round(value * 32767), 0, 32767);
 
+        private nint Haptics() =>
+            GameControllerPads.Haptics() && SendBool(controller, Sel("respondsToSelector:"), Sel("haptics")) != 0
+                ? Send(controller, Sel("haptics")) : 0;
+
+        public override bool CanRumble => !_closed && Haptics() != 0;
+
+        public override bool Rumble(ushort strong, ushort weak)
+        {
+            if (_closed) return false;
+            using var pool = new Pool();
+            if (!_motorsTried)
+            {
+                _motorsTried = true;
+                nint haptics = Haptics();
+                nint localities = haptics == 0 ? 0 : Send(haptics, Sel("supportedLocalities"));
+                bool handles = localities != 0 && SendBool(localities, Sel("containsObject:"), _left) != 0
+                    && SendBool(localities, Sel("containsObject:"), _right) != 0;
+                _strong = Motor.Create(haptics, handles ? _left : _everywhere);
+                _weak = handles ? Motor.Create(haptics, _right) : null;
+            }
+            if (_strong == null) return false;
+            if (_weak == null) return _strong.Play(Math.Max(strong, weak) / 65535f);
+            return _strong.Play(strong / 65535f) & _weak.Play(weak / 65535f);
+        }
+
         public override void Close()
         {
             if (_closed) return;
+            _strong?.Release();
+            _weak?.Release();
             _closed = true;
             lock (owner._known) owner._known.Remove(controller);
             Send(controller, Sel("release"));

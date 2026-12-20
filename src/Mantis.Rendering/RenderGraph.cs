@@ -135,7 +135,8 @@ public static class RenderGraph
         if (scene.Atmosphere != null || scene.DepthOfField != null || scene.AmbientOcclusion != null
             || scene.Reflections != null || scene.Resolve != null) return true;
         foreach (var batch in scene.Batches)
-            if (batch.SoftDistance > 0 && (batch.Passes & RenderPass.Transparent) != 0 &&
+            if ((batch.SoftDistance > 0 || batch.Mesh.Shading?.Shader.ReadsSceneDepth == true)
+                && (batch.Passes & RenderPass.Transparent) != 0 &&
                 batch.Instances.Length != 0 && batch.Mesh.Indices.Length != 0) return true;
         return false;
     }
@@ -293,15 +294,24 @@ public static class RenderGraph
             batch.Mesh.Maps?.Validate(batch, scene);
             if (batch.Mesh.Material is { } material)
             {
-                if (batch.Mesh.Surface != Surface.Standard || (batch.Passes & RenderPass.Overlay) != 0)
+                // An unlit function may draw the sky. The check below names what it requires.
+                bool shadedSky = batch.Mesh is { Surface: Surface.Sky, Shading: not null };
+                if (batch.Mesh.Surface != Surface.Standard && !shadedSky || (batch.Passes & RenderPass.Overlay) != 0)
                     throw new ArgumentException("A PBR material requires standard world geometry.");
                 if (!scene.Lighting.HasValue && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
                     throw new ArgumentException("A PBR world draw requires Scene.Lighting.");
                 material.Validate(scene.Texture, batch.Mesh.Maps != null);
                 if (batch.Mesh is { Shading: { } shading, Maps: not null } && !shading.Shader.HasMappedVariant)
-                    throw new ArgumentException($"Surface '{shading.Shader.Name}' was prepared before surface " +
+                    throw new ArgumentException(shading.Shader.Textures.Count > 0
+                        ? $"Surface '{shading.Shader.Name}' declares textures, so it draws without SurfaceMaps. Bind its own textures instead."
+                        : $"Surface '{shading.Shader.Name}' was prepared before surface " +
                         "shaders could read SurfaceMaps. Run mantis prepare with the current SDK.");
             }
+            if (batch.Data is { } data && data.Length != batch.Instances.Length)
+                throw new ArgumentException($"Batch.Data holds {data.Length} entries for {batch.Instances.Length} instances.");
+            if (batch.Mesh is { Surface: Surface.Sky, Shading: { } sky } && (!sky.Shader.Unlit || batch.Mesh.Maps != null))
+                throw new ArgumentException($"A shaded Surface.Sky mesh needs an unlit function without SurfaceMaps. " +
+                    $"Surface '{sky.Shader.Name}' is {(sky.Shader.Unlit ? "mapped" : "lit")}.");
             bool accumulate = batch.Passes == RenderPass.Accumulate;
             if (accumulate)
             {
@@ -327,6 +337,12 @@ public static class RenderGraph
             if (batch.Instances.Length == 0 || batch.Mesh.Indices.Length == 0) continue;
             // Soft edges compare against the camera depth of every opaque surface.
             if (batch.SoftDistance > 0) key |= Soft;
+            // Functions that read the camera depth or the opaque world do so in the transparent pass.
+            if (scene.Lighting.HasValue && (batch.Passes & RenderPass.Transparent) != 0 && batch.Mesh.Shading is { } reader)
+            {
+                if (reader.Shader.ReadsSceneDepth) key |= Soft;
+                if (reader.Shader.ReadsSceneColor) key |= Refract | Post;
+            }
             if (accumulate) continue;
             if (hdr && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 &&
                 !batch.Mesh.Material.HasValue)

@@ -96,3 +96,17 @@ Playback supports up to 16 simultaneous one-shot voices, plus up to 16 loops. Si
 Call `AudioPlayer.Advance(game)` on the player instance once after each successful playback tick. Its start callback receives a slot, immutable mono samples at 24 kHz, whether the voice loops, a `VoiceMix` with left and right gains and the pitch, and the first sample to play. That offset is always inside the clip. A callback without the offset parameter keeps working and starts at the top. Its update callback receives the slot and a new mix. Return false if playback failed or the slot has finished. A loop that reports false starts again on the same tick, which recovers loops after a mute or a cleared device. The stop callback fades a loop out and frees its slot. One-shots use slots 0 to 15 and loops slots 16 to 31, so give the host `AudioPlayer.SlotCount` voices. A host built with the older two-callback constructor keeps its one-shots, ignores pitch and plays no loops.
 
 The [native host](../src/Mantis.Native/NativeAudio.cs) mixes to stereo in the audio callback, ramps gain and pitch across each block and lets the [platform layer](../src/Mantis.Platform/README.md) and the operating system resample for the device. Call `HoldLoops` while playback holds a tick. The [browser host](../src/Mantis.Web/wwwroot/main.js) feeds two gain nodes and a stereo channel merger and smooths `playbackRate` with the gains. The [browser regression](../tests/loops-web-smoke.cs) plays the Outpost replay twice and checks the cross-fade, the fan's rise, the release when the replay ends and identical commands across runs.
+
+## Rumble the controller
+
+Return a `Rumble` from `RumbleFor` to shake the player's controller for an event. Like sound, rumble is host-only feedback and never reaches a replay. `Strong` drives the low-frequency motor and `Weak` the high-frequency one, from 0 to 1. A later rumble replaces an earlier one.
+
+```csharp
+public override Rumble? RumbleFor(GameEvent item) => item.Kind switch
+{
+    "hit" => new Rumble(Strong: .8f, Weak: .3f, Milliseconds: 180),
+    _ => null
+};
+```
+
+The desktop host drives XInput, HID, evdev and GameController motors, and the browser uses the Gamepad API's `dual-rumble` effect where the browser offers it. See [Mantis.Platform](../src/Mantis.Platform/README.md#known-limits) for the pads that cannot rumble.

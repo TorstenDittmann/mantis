@@ -9,7 +9,7 @@ namespace Mantis.Platform.Windows;
 /// mode reads raw input and clips the hidden cursor to the client area. Text comes from WM_CHAR, which
 /// includes text committed by an IME.
 /// </summary>
-internal sealed unsafe class Win32Window : WindowBackend
+internal sealed unsafe partial class Win32Window : WindowBackend
 {
     private const string ClassName = "MantisWindow";
     private static readonly Dictionary<nint, Win32Window> Live = [];
@@ -59,6 +59,7 @@ internal sealed unsafe class Win32Window : WindowBackend
         _focused = GetFocus() == _hwnd;
     }
 
+    public override string Driver => "win32";
     public override (int Width, int Height) PixelSize => _minimized ? (0, 0) : (_width, _height);
     public override float DisplayScale => GetDpiForWindow(_hwnd) is var dpi and > 0 ? dpi / 96f : 1;
     public override bool HasFocus => _focused;
@@ -74,10 +75,10 @@ internal sealed unsafe class Win32Window : WindowBackend
         UpdateClip();
     }
 
-    // Confine and hide the cursor only while relative mode is on and the window has focus.
+    // Confine the cursor while relative mode or confinement is on and the window has focus. Relative mode also hides it.
     private void UpdateClip()
     {
-        if (_relative && _focused)
+        if ((_relative || _pointer.Confined) && _focused)
         {
             GetClientRect(_hwnd, out var client);
             var topLeft = new Point { X = client.Left, Y = client.Top };
@@ -86,18 +87,20 @@ internal sealed unsafe class Win32Window : WindowBackend
             ClientToScreen(_hwnd, ref bottomRight);
             var clip = new Rect { Left = topLeft.X, Top = topLeft.Y, Right = bottomRight.X, Bottom = bottomRight.Y };
             ClipCursor(&clip);
-            SetCursor(0);
         }
-        else
-        {
-            ClipCursor(null);
-            SetCursor(LoadCursorW(0, 32512));
-        }
+        else ClipCursor(null);
+        if (CursorInClient()) User32.SetCursor(ClientCursor());
         _lastX = int.MinValue;
     }
 
     public override bool Resize(int width, int height)
     {
+        if (_mode != WindowMode.Windowed)
+        {
+            _windowed = _windowed with { Right = _windowed.Left + width, Bottom = _windowed.Top + height };
+            _windowedClient = (width, height);
+            return false;
+        }
         var rect = new Rect { Right = width, Bottom = height };
         uint dpi = GetDpiForWindow(_hwnd);
         if (dpi == 0 || !AdjustWindowRectExForDpi(ref rect, _style, false, 0, dpi)) AdjustWindowRectEx(ref rect, _style, false, 0);
@@ -166,6 +169,7 @@ internal sealed unsafe class Win32Window : WindowBackend
                 if (!_focused)
                 {
                     _focused = true;
+                    FocusMode(true);
                     UpdateClip();
                     EventQueue.Push(Event.Of(EventKind.FocusGained));
                 }
@@ -174,14 +178,15 @@ internal sealed unsafe class Win32Window : WindowBackend
                 if (_focused)
                 {
                     _focused = false;
+                    FocusMode(false);
                     foreach (var key in _down) EventQueue.Push(Event.KeyUp(key));
                     _down.Clear();
                     UpdateClip();
                     EventQueue.Push(Event.Of(EventKind.FocusLost));
                 }
                 return 0;
-            case WM_SETCURSOR when _relative && _focused && (lParam & 0xffff) == 1: // HTCLIENT
-                SetCursor(0);
+            case WM_SETCURSOR when (lParam & 0xffff) == 1: // HTCLIENT
+                User32.SetCursor(ClientCursor());
                 return 1;
             case WM_KEYDOWN or WM_SYSKEYDOWN or WM_KEYUP or WM_SYSKEYUP:
                 KeyMessage(message, wParam, lParam);
@@ -294,7 +299,10 @@ internal sealed unsafe class Win32Window : WindowBackend
 
     public override void Dispose()
     {
+        RestoreMode();
         if (_relative) SetRelativeMouse(false);
+        ClipCursor(null);
+        if (_icon != 0) DestroyIcon(_icon);
         Live.Remove(_hwnd);
         DestroyWindow(_hwnd);
         Pump();

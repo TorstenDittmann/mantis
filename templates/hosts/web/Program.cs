@@ -198,7 +198,17 @@ internal static partial class Program
     }
 
     private static readonly AudioPlayer Effects = new(StartVoice, UpdateVoice, StopVoice);
-    private static void PlayEvents() => Effects.Advance(_session.Game);
+    private static void PlayEvents()
+    {
+        var game = _session.Game;
+        Effects.Advance(game);
+        foreach (var item in game.Events)
+            if (game.RumbleFor(item) is { } rumble)
+                Rumble(rumble.Strong, rumble.Weak, rumble.Milliseconds);
+    }
+
+    [JSImport("rumble", "gamepad")]
+    private static partial void Rumble(float strong, float weak, int milliseconds);
 
     private static unsafe bool StartVoice(int slot, float[] data, bool loop, VoiceMix mix, int offset)
     {

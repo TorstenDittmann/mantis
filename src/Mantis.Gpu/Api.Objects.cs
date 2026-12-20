@@ -38,6 +38,9 @@ public static unsafe partial class Api
         public N.TextureFormat Native;
         public uint Width, Height, Levels, Samples;
         public bool Unfilterable, Depth, Swapchain;
+        // A 3D texture with Layers slices, sampled through a 3D view.
+        public bool Volume;
+        public uint Layers = 1;
         public nint[]? LevelViews;
 
         public nint LevelView(uint level)
@@ -85,7 +88,7 @@ public static unsafe partial class Api
     {
         public nint Module;
         public GPUShaderStage Stage;
-        public uint Samplers, Uniforms, Multisampled;
+        public uint Samplers, Uniforms, Multisampled, Volumes;
         public string Entry = "main";
         // The SHA-256 of the WGSL text, kept only while a pipeline cache is open.
         public string? Hash;
@@ -118,6 +121,8 @@ public static unsafe partial class Api
         public N.TextureFormat Format;
         public uint Width, Height;
         public bool Vsync = true;
+        /// <summary>The surface's present modes, or empty when unknown, as for a canvas.</summary>
+        public N.PresentMode[] PresentModes = [];
     }
 
     private sealed class CommandBuffer

@@ -391,6 +391,9 @@ try
                     editing = !editing;
                 }
                 effects.Advance(game);
+                foreach (var item in game.Events)
+                    if (game.RumbleFor(item) is { } rumble)
+                        host.Rumble(rumble.Strong, rumble.Weak, TimeSpan.FromMilliseconds(rumble.Milliseconds));
             }
             // A finished or exhausted run holds its last tick instead of blending toward it.
             held |= game.IsComplete && !(game.Cinematic && from == null)
