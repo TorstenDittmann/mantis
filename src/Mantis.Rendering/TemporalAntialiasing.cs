@@ -14,6 +14,9 @@ namespace Mantis.Rendering;
 /// </param>
 public readonly record struct TemporalAntialiasing(float Feedback = .9f)
 {
+    /// <summary>Fraction of the normal camera offset. Zero retains reprojection without moving the projection.</summary>
+    public float JitterScale { get; init; } = 1;
+
     /// <summary>The largest history weight. One would keep the first frame forever.</summary>
     public const float MaxFeedback = .98f;
     /// <summary>Sub-pixel offsets in one jitter cycle, from the Halton (2, 3) sequence.</summary>
@@ -24,6 +27,8 @@ public readonly record struct TemporalAntialiasing(float Feedback = .9f)
 
     internal void Validate()
     {
+        if (!(JitterScale is >= 0 and <= 1))
+            throw new ArgumentOutOfRangeException(nameof(JitterScale));
         if (!(Feedback is >= 0 and <= MaxFeedback))
             throw new ArgumentOutOfRangeException(nameof(Feedback), $"Expected a temporal feedback in [0, {MaxFeedback}].");
     }
@@ -175,7 +180,7 @@ public sealed class TemporalHistory
             _replaced.Add(previous);
         }
         _batches = batches;
-        Jitter = TemporalAntialiasing.Jitter(Frame) * jitterScale;
+        Jitter = TemporalAntialiasing.Jitter(Frame) * (jitterScale * (scene.Temporal?.JitterScale ?? 1));
         JitterNdc = TemporalAntialiasing.JitterNdc(Jitter, width, height);
         _active = true;
         return Frame == 0 ? _current : _current * Matrix4x4.CreateTranslation(JitterNdc.X, JitterNdc.Y, 0);

@@ -77,8 +77,10 @@ public sealed class GltfImageTests
         Assert.Throws<InvalidDataException>(() => GltfImages.Normalize([255, 216, 255], "image/jpeg"));
         var wide = Convert.FromBase64String(Jpeg);
         int frame = wide.AsSpan().IndexOf((ReadOnlySpan<byte>)[255, 192]);
-        BinaryPrimitives.WriteUInt16BigEndian(wide.AsSpan(frame + 7), 4097);
-        Assert.Throws<InvalidDataException>(() => GltfImages.Normalize(wide, "image/jpeg"));
+        // Offline preparation accepts up to 8192 pixels on either axis, including JPEG.
+        BinaryPrimitives.WriteUInt16BigEndian(wide.AsSpan(frame + 7), 8193);
+        var sizeError = Assert.Throws<InvalidDataException>(() => GltfImages.Normalize(wide, "image/jpeg"));
+        Assert.Contains("8192", sizeError.Message);
         var bad = Convert.FromBase64String(Palette);
         bad[^13] ^= 1; // IDAT CRC
         Assert.Throws<InvalidDataException>(() => GltfImages.Normalize(bad, "image/png"));

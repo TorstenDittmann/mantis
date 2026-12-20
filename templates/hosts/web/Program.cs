@@ -14,6 +14,18 @@ internal static partial class Program
 
     public static void Main() { }
 
+#if MANTIS_MIP_PREVIEW
+    [JSExport]
+    public static string TextureEncoding() => Renderer.Host.PreferAstc ? "astc4x4" : "bc";
+
+    [JSExport]
+    public static void RefineImage(string path, int format, int width, int height, byte[] prefix)
+    {
+        var image = Assets.Load(typeof(ProjectGame).Assembly).SceneImage(path);
+        Renderer.Host.RefineImage(image, (Mantis.Rendering.TextureFormat)format, width, height, prefix);
+    }
+#endif
+
     [JSImport("read", "profiles")]
     private static partial string? ReadProfile(string key);
 
@@ -64,6 +76,50 @@ internal static partial class Program
 
     [JSExport]
     public static int Seed() => _session.Game.Seed;
+
+    // Vsync can deliver two or three fast frames for each missed refresh. The median
+    // remains on time even over a long run of drops. Limit only the premiere's upward
+    // probes during these stretches. Preserve the requested budget and resolution floor.
+    private static Mantis.Rendering.ResolutionSettings? _playbackRange;
+    private static int _frames, _stable;
+    private static double _elapsed;
+
+    [JSExport]
+    public static double PlaybackScale(double interval)
+    {
+        var range = _playbackRange ??= Renderer.Resolution;
+        double drawn = Renderer.Host.RenderScale;
+        if (!range.Adapts || range.FrameBudgetMs is not double budget) return drawn;
+        if (interval <= 0 || interval > 250)
+        {
+            _frames = _stable = 0;
+            _elapsed = 0;
+            return drawn;
+        }
+
+        _elapsed += interval;
+        if (++_frames < 15) return drawn;
+        double ratio = _elapsed / (_frames * budget);
+        _elapsed = 0;
+        _frames = 0;
+        float cap = Renderer.Resolution.MaxScale;
+        float next = cap;
+        if (ratio > 1.095)
+        {
+            next = Math.Max(range.MinScale, Math.Min((float)drawn, cap - (ratio > 1.2 ? .15f : .10f)));
+            _stable = 0;
+        }
+        else if (ratio < 1.035 && ++_stable == 16)
+        {
+            next = Math.Min(range.MaxScale, cap + .05f);
+            _stable = 0;
+        }
+        else if (ratio >= 1.035) _stable = 0;
+        if (Math.Abs(next - cap) > .001f)
+            Renderer.Resolution = range with { MaxScale = next };
+        // Report the size of this submission, even when the next one will resize.
+        return drawn;
+    }
 
     [JSExport]
     public static string Title() => _session.Game.Title;

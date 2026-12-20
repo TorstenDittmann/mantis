@@ -133,6 +133,30 @@ public sealed class TemporalTests
     }
 
     [Fact]
+    public void LockedProjectionKeepsReprojectionAndRespectsHostScale()
+    {
+        var scene = Lit();
+        var history = new TemporalHistory();
+        scene.Temporal = new TemporalAntialiasing { JitterScale = 0 };
+        history.Begin(scene, 320, 180, 0);
+        history.End(true);
+        scene.ViewProjection = Matrix4x4.CreateTranslation(1, 0, 0);
+        Assert.Equal(scene.ViewProjection, history.Begin(scene, 320, 180, 0));
+        Assert.Equal(1, history.Frame);
+        Assert.Equal(Vector2.Zero, history.Jitter);
+        history.End(true);
+        scene.Temporal = new TemporalAntialiasing { JitterScale = .4f };
+        history.Begin(scene, 320, 180, 0, .5f);
+        Assert.Equal(TemporalAntialiasing.Jitter(2) * .2f, history.Jitter);
+        history.End(true);
+        foreach (float scale in new[] { -1f, 1.01f, float.NaN })
+        {
+            scene.Temporal = new TemporalAntialiasing { JitterScale = scale };
+            Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(scene));
+        }
+    }
+
+    [Fact]
     public void RenderGraphAddsMotionBeforePostAndRequiresLighting()
     {
         var scene = Lit();

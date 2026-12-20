@@ -16,6 +16,25 @@ public partial class GpuHost
     // Chain is the uploaded prepared encoding, or null for runtime pixels with GPU-generated mips.
     private readonly record struct ImageTexture(nint Handle, int Levels, long Bytes, TextureChain? Chain);
     private readonly Dictionary<ImageKey, ImageTexture> _images = [];
+    private System.Runtime.CompilerServices.ConditionalWeakTable<Atlas, PreparedTexture>? _refinements;
+
+    /// <summary>
+    /// Between submissions, add higher mips to a material on this renderer only.
+    /// The next frame using it uploads the new chain. Other views and replay state are unchanged.
+    /// </summary>
+    public void RefineImage(Atlas image, TextureFormat format, int width, int height, ReadOnlySpan<byte> prefix)
+    {
+        var preview = image.Prepared ?? throw new ArgumentException("Expected a prepared image.", nameof(image));
+        var details = _refinements ??= new();
+        if (details.TryGetValue(image, out var current) && current.Levels >= PreparedTexture.LevelCount(width, height)) return;
+        details.AddOrUpdate(image, preview.RestoreLevels(format, width, height, prefix));
+    }
+
+    /// <summary>Whether this renderer can sample ASTC when BC is unavailable.</summary>
+    public bool PreferAstc => !GPUTextureSupportsFormat(_device, GPUTextureFormat.BC7RGBAUnorm,
+        GPUTextureType.TextureType2D, GPUTextureUsageFlags.Sampler) &&
+        GPUTextureSupportsFormat(_device, GPUTextureFormat.ASTC4X4Unorm, GPUTextureType.TextureType2D, GPUTextureUsageFlags.Sampler);
+
     private readonly Dictionary<SamplerKey, nint> _samplers = [];
     private readonly Dictionary<ImageKey, bool> _neededImages = [];
     private readonly HashSet<SamplerKey> _neededSamplers = [];
@@ -77,16 +96,18 @@ public partial class GpuHost
             var image = key.Image;
             if (image.Prepared is { } prepared)
             {
-                // Prepared images arrive with every level. Upload once whatever the sampler needs.
-                if (!_images.TryGetValue(key, out var resident))
+                if (_refinements != null && _refinements.TryGetValue(image, out var refined))
+                    prepared = refined;
+                if (!_images.TryGetValue(key, out var resident) || resident.Levels != prepared.Levels)
                 {
                     var (chain, format) = ChooseEncoding(prepared, key.Srgb);
                     var handle = Require(CreateGPUTexture(_device, new GPUTextureCreateInfo
                     {
-                        Width = (uint)image.Width, Height = (uint)image.Height,
+                        Width = (uint)chain.Width, Height = (uint)chain.Height,
                         Type = GPUTextureType.TextureType2D, NumLevels = (uint)chain.Levels, LayerCountOrDepth = 1,
                         Format = format, SampleCount = GPUSampleCount.SampleCount1, Usage = GPUTextureUsageFlags.Sampler
                     }));
+                    if (resident.Handle != 0) ReleaseGPUTexture(_device, resident.Handle);
                     _images[key] = resident = new(handle, chain.Levels, chain.Data.Length, chain);
                     size = checked((size + 15) & ~15);
                     _newImages.Add((key, size));

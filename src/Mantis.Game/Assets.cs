@@ -69,6 +69,10 @@ public sealed partial class Assets
     private readonly Dictionary<string, Mesh> _sprites = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Vector4> _materials = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ModelScene> _scenes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Atlas> _sceneImages = new(StringComparer.Ordinal);
+
+    /// <summary>Resolve a shared prepared scene texture by manifest-relative path for streaming.</summary>
+    public Atlas SceneImage(string path) => Lookup(static a => a._sceneImages, "scene image", path);
     private readonly Dictionary<string, EnvironmentMap> _environments = new(StringComparer.Ordinal);
     private readonly Dictionary<string, SurfaceShader> _surfaces = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ScreenShader> _screens = new(StringComparer.Ordinal);
@@ -304,6 +308,8 @@ public sealed partial class Assets
                             sceneBudget.Used.Clear();
                             model = Decode(id, scenePath, open, stream => ReadScene(stream, sceneBudget));
                             sceneFiles.Add(scenePath, model);
+                            foreach (string imageName in sceneBudget.Used)
+                                _sceneImages.TryAdd(folder + imageName, sceneBudget.Textures[imageName]);
                             sceneTextures.Add(scenePath, sceneBudget.Used.Select(name => (folder + name,
                                 sceneBudget.Textures[name].Prepared!)).ToArray());
                         }

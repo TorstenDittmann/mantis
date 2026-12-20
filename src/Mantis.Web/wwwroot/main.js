@@ -145,6 +145,111 @@ function cinematic(game, anchor, paused, yaw, renderer) {
     else requestAnimationFrame(frame);
 }
 
+// Optional one-shot player for a same-origin cinema page. The page owns the audio
+// context so its first click can unlock sound even while WebAssembly is loading.
+async function premiere(game, runtime, renderer, last) {
+    document.body.className = 'cinematic';
+    canvas.setAttribute('aria-label', game.Title());
+    canvas.removeAttribute('tabindex');
+    const sounds = setupAudio(runtime, game, true);
+    let tick = 0, fraction = 0, previous, pending, playing = false, ended = false;
+    const samples = [];
+    let lastDraw;
+    function draw() {
+        const w = Math.max(canvas.clientWidth, 1), h = Math.max(canvas.clientHeight, 1);
+        const scale = Math.min(devicePixelRatio, 1920 / w, 1080 / h);
+        const width = Math.max(1, Math.round(w * scale)), height = Math.max(1, Math.round(h * scale));
+        if (canvas.width !== width || canvas.height !== height) {
+            canvas.width = width;
+            canvas.height = height;
+        }
+        game.Draw(true, w / h, 0, game.Completed() ? 1 : fraction);
+        renderer.drawn();
+        document.body.dataset.tick = tick;
+    }
+    function frame(time) {
+        try {
+            if (!playing || document.hidden) return;
+            fraction += previous === undefined ? 0 : Math.max(0, time - previous) * .06;
+            previous = time;
+            const steps = Math.floor(fraction);
+            fraction -= steps;
+            if (steps > 0 && !game.Completed()) tick = game.Advance(Math.min(steps, last - tick), -1);
+            // Triple buffer on hardware so a late queue callback needn't cost a refresh.
+            // Slow software adapters still complete one frame before the next.
+            if (renderer.inFlight < (renderer.software ? 1 : 3)) {
+                draw();
+                const now = performance.now();
+                const interval = lastDraw === undefined ? 0 : now - lastDraw;
+                samples.push([tick, interval, game.PlaybackScale(interval)]);
+                lastDraw = now;
+                if (game.Completed() || tick >= last) {
+                    playing = false;
+                    ended = true;
+                    sounds?.stop();
+                    awaitEnd();
+                    return;
+                }
+            }
+            pending = requestAnimationFrame(frame);
+        } catch (error) {
+            playing = false;
+            sounds?.stop();
+            parent.postMessage('film-error', location.origin);
+            fail(error);
+        }
+    }
+    async function awaitEnd() {
+        await renderer.idle();
+        requestAnimationFrame(() => parent.postMessage('film-ended', location.origin));
+    }
+    function sync() {
+        cancelAnimationFrame(pending);
+        lastDraw = undefined;
+        previous = undefined;
+        if (playing && !document.hidden) pending = requestAnimationFrame(frame);
+    }
+    document.addEventListener('visibilitychange', sync);
+    // Compile the variants used in the action and the first moving frames with the
+    // poster up. Advance normally so the mixer and history also run. Audio is detached.
+    for (const sample of [Math.floor(last * .61), Math.floor(last * .8), 0]) {
+        tick = game.Seek(sample);
+        draw();
+        await renderer.idle();
+    }
+    for (let i = 0; i < Math.min(12, last); i++) {
+        await new Promise(requestAnimationFrame);
+        tick = game.Advance(1, -1);
+        draw();
+        await renderer.idle();
+    }
+    tick = game.Seek(0);
+    draw();
+    await renderer.idle();
+    notice.hidden = true;
+    window.mantisFilm = {
+        get tick() { return tick; },
+        snapshot: () => JSON.parse(game.Snapshot()),
+        report: () => ({ samples: samples.slice(), width: canvas.width, height: canvas.height,
+            adapter: renderer.adapter, software: renderer.software, browser: navigator.userAgent }),
+        audio: context => sounds?.attach(context),
+        pause() { playing = false; sync(); },
+        play() {
+            if (playing) return;
+            if (ended) {
+                sounds?.stop();
+                tick = game.Seek(0);
+                samples.length = 0;
+                fraction = 0;
+                ended = false;
+            }
+            playing = true;
+            sync();
+        },
+    };
+    parent.postMessage('film-ready', location.origin);
+}
+
 // Plays blocks posted from the main thread. Keep at most half a second queued.
 const mixProcessor = `
 class MantisMix extends AudioWorkletProcessor {
@@ -180,7 +285,7 @@ class MantisMix extends AudioWorkletProcessor {
 registerProcessor('mantis-mix', MantisMix);
 `;
 
-function setupAudio(runtime, game) {
+function setupAudio(runtime, game, external = false) {
     const button = $('#mute');
     // Mix about 80 ms ahead of the audio clock, in at most 8192 frames per call.
     const ahead = .08, trace = params.has('audiotrace');
@@ -231,22 +336,25 @@ function setupAudio(runtime, game) {
             wanted -= frames;
         }
     }
+    async function connect(next) {
+        open = false;
+        context = next;
+        context.addEventListener('statechange', sync);
+        const url = URL.createObjectURL(new Blob([mixProcessor], { type: 'text/javascript' }));
+        try { await context.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
+        node = new AudioWorkletNode(context, 'mantis-mix', { numberOfInputs: 0, outputChannelCount: [2] });
+        node.connect(context.destination);
+        game.AudioOpen(context.sampleRate, trace);
+        open = true;
+        clearInterval(pump);
+        pump = setInterval(mix, 20);
+    }
     async function unlock(event) {
         if (!event.isTrusted || muted || resuming || button.hidden) return;
         try {
             if (!context || context.state === 'closed') {
-                open = false;
-                context = new AudioContext({ latencyHint: 'interactive' });
-                context.addEventListener('statechange', sync);
-                const url = URL.createObjectURL(new Blob([mixProcessor], { type: 'text/javascript' }));
                 resuming = true;
-                try { await context.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
-                node = new AudioWorkletNode(context, 'mantis-mix', { numberOfInputs: 0, outputChannelCount: [2] });
-                node.connect(context.destination);
-                game.AudioOpen(context.sampleRate, trace);
-                open = true;
-                clearInterval(pump);
-                pump = setInterval(mix, 20);
+                await connect(new AudioContext({ latencyHint: 'interactive' }));
             }
             // Some embedded browsers keep this promise pending until activation.
             // One attempt is enough. Never queue sounds against a stopped clock.
@@ -264,6 +372,28 @@ function setupAudio(runtime, game) {
     // Tests read the mixer's counters and, with ?audiotrace, its commands.
     window.mantisAudio = () => open ? JSON.parse(game.AudioStatus()) : null;
     if (typeof AudioContext !== 'function' || typeof AudioWorkletNode !== 'function') return null;
+
+    if (external) {
+        // The premiere owns the context and unlocks it during the viewer's click.
+        // Keep one worklet across mute, pause and replay. Late module loads must
+        // respect a mute or tab switch that happened while loading.
+        document.addEventListener('visibilitychange', sync);
+        return {
+            stop,
+            async attach(next) {
+                muted = !next;
+                if (muted || resuming || (open && context === next)) return sync();
+                resuming = true;
+                try {
+                    await connect(next);
+                    sync();
+                } catch (error) {
+                    muted = true;
+                    console.warn('Film sound unavailable', error);
+                } finally { resuming = false; }
+            },
+        };
+    }
 
     function toggle(event) {
         setMuted(!muted);
@@ -434,7 +564,9 @@ async function start() {
     const anchor = number('tick', 0, 0, trace ? last : 36000);
     const yaw = number('yaw', 0, -10000, 10000, false);
     document.title = film ? title : title + ' · Mantis';
-    if (film) cinematic(game, anchor, paused, yaw, stats);
+    if (film && !paused && !trace && parent !== window && params.get('premiere') === '1')
+        await premiere(game, runtime, stats, last);
+    else if (film) cinematic(game, anchor, paused, yaw, stats);
     else {
         const controls = commands ? await import('./commands.js') : null;
         play(game, runtime, trace, anchor, last, yaw, title, controls, stats);

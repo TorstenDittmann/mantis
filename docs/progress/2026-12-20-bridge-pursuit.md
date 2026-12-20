@@ -1,0 +1,14 @@
+**The Bridge Wakes · Pursuit**
+
+[CAM-02, ANIM-05 and PHYS-03](../roadmap/10-characters.md) remain open. This is a directed 75-second film on [1c475d4](https://github.com/TorstenDittmann/mantis/commit/1c475d46b84b5168f27cb76231131d0d87187472). See the [shot list](../../samples/BridgeWakes/README.md#the-four-beats) and [build instructions](../../website/README.md#the-bridge-wakes).
+
+[Hunt.cs](../../samples/BridgeWakes/Hunt.cs) animates a 144 m charge. The legs solve toward alternating foot plants on the outer tracks. Each running strike knocks a different road fixture toward the rider. [Colossus.cs](../../samples/BridgeWakes/Art/Colossus.cs) separates the jaw from the intake and holds the antennae clear of the plates. [Salvo.cs](../../samples/BridgeWakes/Salvo.cs) sends eight rockets from two deploying pods into the moving face. The camera travels up and around the jump to show the heated tips converging behind the rear tire.
+
+The previous Vite preview could return the new HTML while five of the 12 required JavaScript modules returned 404 after a rebuild. [preview.cs](../../website/preview.cs) serves the actual static export, including fresh module names, WebAssembly and video byte ranges. The poster provides a working standalone link before hydration. Builds with the optional recording include a separate link on the poster, loading screen and error screen.
+
+* The web preparation check, project check and verified 4,500-tick replay passed. All 67 geometry audits completed with zero errors and warnings at 1920 × 1080.
+* [The CPU regression](../../tests/bridge-wakes.cs) passed at 30 and 120 Hz. It checks the moving joints, 24 running footfalls, blade contacts, drum, direction board, steel brace and eight launches and explosions. The three conservative plan-view gaps were 0.817 m, 1.028 m and 0.753 m. The closest blade tip passed 0.321 m clear at 120 Hz. Both blade tips remained in view around the snap. These are simplified bounds on the directed stunt.
+* The Release build and 977 tests passed. [The held-frame test](../../tests/bridge-history.cs) on Apple M3 Pro with Metal found a peak change of 1.2/255 or less in five rider and bike regions. Moving reflections need a separate visual review.
+* Bun check and build passed. The same preview server returned all 12 current modules after the rebuild. [The browser test](../../tests/bridge-browser.cs) ran on that loopback port on macOS with Chrome WebGPU. All 39 checkpoints matched the CPU replay. The test exercised sound, muted playback, hiding, pausing, replay, breakdown views and reduced scale. It also checked the poster with JavaScript disabled, an intentionally failed module import and seeking into the recording after simulated loss of WebGPU support.
+
+The rig, damage and rocketry are specific to this scene. The browser test accelerates the clock for pose checks. Sustained frame pacing, mobile WebGPU and other hardware remain unqualified.

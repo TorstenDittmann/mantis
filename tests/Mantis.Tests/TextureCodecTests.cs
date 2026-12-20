@@ -119,6 +119,25 @@ public sealed class TextureCodecTests
     }
 
     [Fact]
+    public void DetailMustExtendTheMatchingMipTailWithoutMutatingOtherViews()
+    {
+        var format = TextureFormat.Bc7;
+        byte[] chain = new byte[PreparedTexture.ChainBytes(format, 23, 13)];
+        new Random(6107).NextBytes(chain);
+        var full = new TextureChain(format, 23, 13, chain);
+        var offset = full.Offset(2);
+        var tail = new TextureChain(format, 5, 3, chain[offset..]);
+        var preview = new PreparedTexture(5, 3, TextureRole.Color, 8, [tail]);
+        var detail = preview.RestoreLevels(format, 23, 13, chain[..offset]);
+        Assert.Equal((23, 13, 8, TextureRole.Color), (detail.Width, detail.Height, detail.Anisotropy, detail.Role));
+        Assert.Equal(chain, detail.Chains.Single().Data);
+        Assert.Equal(chain[offset..], preview.Chains.Single().Data);
+        Assert.Throws<InvalidDataException>(() => preview.RestoreLevels(format, 23, 13, chain[..(offset-1)]));
+        Assert.Throws<InvalidDataException>(() => preview.RestoreLevels(format, 24, 13, chain[..offset]));
+        Assert.Throws<InvalidDataException>(() => preview.RestoreLevels(TextureFormat.Astc4x4, 23, 13, chain[..offset]));
+    }
+
+    [Fact]
     public void ContainerRoundTripsAndDecodesTheFallbackLazily()
     {
         var levels = TextureMips.Chain(Image(8, 4, true), 8, 4, TextureRole.Color, .5f, 8192, default);

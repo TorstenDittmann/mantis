@@ -67,6 +67,9 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
         get busy() { return inFlight.size > 0; },
         /** True while the device holds as many frames as a page should queue. Pages skip a draw then. */
         get behind() { return inFlight.size >= 2; },
+        // The premiere bounds its own queue and waits for every submission at cuts and on the final hold.
+        get inFlight() { return inFlight.size; },
+        idle: () => Promise.all(inFlight),
         /** Mark the end of a frame's submissions. */
         drawn: () => {
             frames++;

@@ -36,6 +36,8 @@ Read the reported build, run ID, seed, tick, view and dimensions before comparin
 | `candidates` | World draws with at least 32 subpixel triangles making up at least one quarter of the fully in-frame triangles. Sorted by subpixel count, then total triangles, bytes and draw order. HUD and sky draws are excluded. Inspect the silhouette at several distances before editing. |
 | `truncated`, `incomplete` | Output is capped at 32 findings, 64 draws and 16 candidates. Truncation preserves aggregate counts. An incomplete scan stopped before the next batch, so even its totals are partial. Inspect smaller groups if there are over 16,384 batches or the combined counts of vertices, indices, instances and projected triangles exceed 12 million. |
 
+For [GPU particle emitters](particles.md), the audit checks that the packed motion data is finite and counts all allocated quad slots and their buffers. The vertex shader constructs the billboards, so these draws contribute zero to projected area and subpixel counts.
+
 Exit 0 allows warnings and optimization suggestions. Exit 1 returns a report with errors or an incomplete scan. Exit 2 indicates an invalid request, failed build, missing embedded resource, invalid recording or game failure. Inspect stderr or the MCP error text. A missing source image can fail [preparation](preparation.md) before a scene exists. A missing in-memory atlas or texture binding with invalid storage produces a scene diagnostic.
 
 ## Check a proposed fix

@@ -16,6 +16,8 @@ var scene = new Scene
 
 TAA requires `Scene.Lighting`. `Feedback` is the history weight, from 0 to `TemporalAntialiasing.MaxFeedback` (0.98). Higher values smooth more and take longer to settle after motion. The main camera uses TAA. [Camera views](camera-views.md) do not.
 
+For a tightly tracked object with tiny luminous details, `new TemporalAntialiasing(.84f) { JitterScale = 0 }` fixes the sample at the pixel center while keeping motion vectors and history. The scale multiplies the host offset, ranges from 0 to 1 and defaults to 1. Lower offsets reduce subpixel coverage, so pair a locked projection with filtered materials or spatial anti-aliasing.
+
 Draw the scene as usual. These sources of motion get correct motion vectors without extra code:
 
 - The camera, from `Scene.ViewProjection` of this frame and the previous one.
