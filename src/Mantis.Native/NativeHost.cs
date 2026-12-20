@@ -30,11 +30,9 @@ public sealed partial class NativeHost : GpuHost
     }
 
     /// <summary>
-    /// The desktop window, for fullscreen modes, monitors, the icon, the pointer and the clipboard. Null offscreen.
+    /// The desktop window, or null for an offscreen host. Game-owned loops use it for mouse capture and text input,
+    /// and any game for fullscreen modes, monitors, the icon, the pointer and the clipboard.
     /// </summary>
-    public PlatformWindow? Window => _platformWindow;
-
-    /// <summary>The desktop window, or null for an offscreen host. Game-owned loops use it for mouse capture and text input.</summary>
     public PlatformWindow? Window => _platformWindow;
 
     /// <summary>Change the window caption, for example to report a failed hot reload. Offscreen hosts ignore it.</summary>
