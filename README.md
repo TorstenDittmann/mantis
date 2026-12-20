@@ -8,6 +8,8 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. The same game r
 
 *WebGPU on Metal at 1680 × 720, with HDR, three shadow cascades and 4× MSAA.*
 
+[The Bridge Wakes](samples/BridgeWakes) is a 75-second WebGPU short set on a suspension bridge under attack. [Watch it live](https://clever-storm-ce50.yeet.page/), [explore the shots](https://clever-storm-ce50.yeet.page/?making=1) or [build the premiere page](website/README.md#the-bridge-wakes) to inspect frame times on your device.
+
 ## Features
 
 ### Gameplay and simulation

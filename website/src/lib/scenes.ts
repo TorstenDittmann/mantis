@@ -1,5 +1,13 @@
 export const scenes = [
   {
+    slug: "bridge-wakes",
+    name: "The Bridge Wakes",
+    poster: "images/bridge/poster.webp",
+    feature: "Real-time film · 75 seconds",
+    description:
+      "Follow a lone rider across a suspension bridge as a storm rolls in.",
+  },
+  {
     slug: "armor",
     name: "First Light",
     poster: "public/first-light.jpg",

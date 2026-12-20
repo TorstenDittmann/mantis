@@ -1,5 +1,5 @@
 // Build the site-local cinema players. Run from any directory.
-// Usage: dotnet run website/export.cs -- [--reuse]
+// Usage: dotnet run website/export.cs -- [--reuse] [--bridge] [--stream] [--stage directory]
 // --reuse patches existing exports without rebuilding the CLI or exporting again.
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -7,16 +7,53 @@ using System.Runtime.CompilerServices;
 var root = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(ThisFile())!, ".."));
 Directory.SetCurrentDirectory(root);
 var framework = System.Xml.Linq.XDocument.Load("Directory.Build.props").Descendants("TargetFramework").First().Value;
-var publicFolder = Path.Combine("website", "static", "public");
+int stage = Array.IndexOf(args, "--stage");
+var publicFolder = stage >= 0 ? Path.GetFullPath(args[stage + 1]) : Path.Combine("website", "static", "public");
 var cli = Path.Combine("src", "Mantis.Cli", "bin", "Release", framework, "mantis.dll");
 var reuse = args.Contains("--reuse");
+if (args.Contains("--stream") && !reuse)
+{
+    if (!args.Contains("--bridge")) throw new ArgumentException("Streaming is available for --bridge.");
+    string work = Path.GetFullPath(Path.Combine("artifacts", "bridge-stream-" + Guid.NewGuid().ToString("N")));
+    var mip = Path.Combine(work, "mips");
+    var host = Path.Combine(work, "host");
+    var ready = Path.Combine(work, "player");
+    Run("run", "website/bridge-textures.cs", "-c", "Release", "--", mip);
+    // Only the child export builds the game with the smaller embedded resources.
+    var current = Environment.GetEnvironmentVariable("MantisMipPreview");
+    try
+    {
+        Environment.SetEnvironmentVariable("MantisMipPreview", Path.Combine(mip, "preview"));
+        Run("run", "website/export.cs", "--", "--bridge", "--stage", host);
+    }
+    finally { Environment.SetEnvironmentVariable("MantisMipPreview", current); }
+    Run("run", "website/bridge-package.cs", "--", Path.Combine(host, "films/BridgeWakes"),
+        Path.Combine(mip, "detail"), ready);
+    var dest = Path.Combine(publicFolder, "films/BridgeWakes");
+    Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+    if (Directory.Exists(dest))
+    {
+        if (!File.Exists(Path.Combine(dest, "main.js"))) throw new IOException($"Unexpected directory {dest}");
+        Directory.Move(dest, Path.Combine(work, "previous"));
+    }
+    Directory.Move(ready, dest);
+    File.Copy("LICENSE", Path.Combine(publicFolder, "LICENSE.txt"), true);
+    File.Copy("samples/BridgeWakes/CREDITS.md", Path.Combine(publicFolder, "bridge-credits.txt"), true);
+    Console.WriteLine($"Staged streaming player in {dest}");
+    return 0;
+}
 if (!reuse)
     Run("build", "src/Mantis.Cli", "-c", "Release");
-foreach (var name in new[] { "Pelagic", "Ornithopter", "Clerestory", "FirstLight" })
+string[] films = args.Contains("--bridge") ? ["BridgeWakes"]
+    : ["BridgeWakes", "Pelagic", "Ornithopter", "Clerestory", "FirstLight"];
+foreach (var name in films)
 {
     var output = name == "FirstLight" ? Path.Combine(publicFolder, "armor") : Path.Combine(publicFolder, "films", name);
     if (!reuse)
-        Run(cli, "export", "web", "--project", "samples/" + name, "--out", output);
+    {
+        string[] options = args.Contains("--bridge") ? ["--aot"] : [];
+        Run([cli, "export", "web", "--project", "samples/" + name, "--out", output, .. options]);
+    }
     // Signal a blocked module download immediately, before the player can start.
     var page = Path.Combine(output, "index.html");
     var html = File.ReadAllText(page);
@@ -33,6 +70,24 @@ foreach (var name in new[] { "Pelagic", "Ornithopter", "Clerestory", "FirstLight
     }
     var player = Path.Combine(output, "main.js");
     var js = File.ReadAllText(player);
+    if (name == "BridgeWakes")
+    {
+        if (!js.Contains("window.mantisFilm")) throw new InvalidOperationException("Missing premiere host");
+        if (!js.Contains("function fail(error) {\n    parent.postMessage"))
+            js = js.Replace("function fail(error) {", "function fail(error) {\n    parent.postMessage('film-error', location.origin);");
+        foreach (var (query, value, variable) in new[] {
+            ("taa", "off", "MANTIS_BRIDGE_TAA"), ("fx", "fast", "MANTIS_BRIDGE_FX")
+        })
+        {
+            if (js.Contains(variable)) continue;
+            const string startHost = "const runtime = await counted(dotnet).create();";
+            if (!js.Contains(startHost)) throw new InvalidOperationException("Review the film runtime setup");
+            js = js.Replace(startHost, $"if (params.get('{query}') === '{value}') dotnet.withEnvironmentVariable('{variable}', '{value}');\n    " + startHost);
+        }
+        js = js.Replace("tick = game.Seek(0);", "tick = game.Seek(params.get('jump') === '1' ? 3294 : 0);");
+        File.WriteAllText(player, js);
+        continue;
+    }
     if (js.Contains("window.playFilm"))
         continue;
     // Keep the upstream standalone player unchanged. Only site embeds use this API.
