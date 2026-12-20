@@ -61,8 +61,9 @@ public partial class GpuHost
         double median = _intervals[WindowFrames / 2];
         // Dynamic resolution responds first, since it recovers when the view gets cheaper. Multisampling
         // drops only once the scale has reached its minimum and frames still miss the budget.
-        double budget = _resolution.Settings.FrameBudgetMs is { } ms && _resolution.Settings.Adapts
-            ? ms * DynamicResolution.OverBudget : FrameBudgetMs;
+        // A pace that pixels cannot shorten, such as a slow display, is not a reason to drop samples either.
+        double budget = _resolution.Settings.Adapts
+            ? _resolution.EffectiveBudgetMs * DynamicResolution.OverBudget : FrameBudgetMs;
         if (median <= budget || ResolutionCanDrop) return;
         _pendingCap = LitSamples > 2 && GPUTextureSupportsSampleCount(_device, _worldFormat, GPUSampleCount.SampleCount2)
             && GPUTextureSupportsSampleCount(_device, Depth, GPUSampleCount.SampleCount2) ? 2 : 1;

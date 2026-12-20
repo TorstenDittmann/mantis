@@ -159,8 +159,10 @@ try
                 ["frameBudgetMs"] = Math.Round(host.Resolution.FrameBudgetMs!.Value, 2),
                 ["minScale"] = host.Resolution.MinScale, ["maxScale"] = host.Resolution.MaxScale,
                 ["lowestScale"] = MathF.Round(host.LowestRenderScale, 3),
-                ["drops"] = host.ScaleDrops, ["raises"] = host.ScaleRaises, ["missedProbes"] = host.MissedScaleProbes
+                ["drops"] = host.ScaleDrops, ["raises"] = host.ScaleRaises, ["missedProbes"] = host.MissedScaleProbes,
+                ["paceHolds"] = host.ScalePaceHolds
             };
+        if (host.ScalePaceMs is { } pace) ((JsonObject)quality["resolution"]!)["paceMs"] = Math.Round(pace, 2);
         return quality;
     }
     using var audio = mode == "play" ? new NativeAudio() : null;

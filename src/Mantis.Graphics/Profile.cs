@@ -34,6 +34,8 @@ public partial class GpuHost
                 json.WriteNumber("renderScale", MathF.Round(RenderScale, 3));
                 json.WriteNumber("renderWidth", RenderWidth);
                 json.WriteNumber("renderHeight", RenderHeight);
+                // The interval the scale aims for: the budget, or a pace that a lower scale could not shorten.
+                if (Resolution.Adapts) json.WriteNumber("budgetMs", Math.Round(_resolution.EffectiveBudgetMs, 2));
             }
             json.WriteEndObject();
             json.WriteString("driver", Driver);
