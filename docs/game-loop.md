@@ -35,7 +35,7 @@ Console.WriteLine(host.Report());
 
 `BeginFrame` collects every platform event since the previous frame, in order, including `Quit`, `CloseRequested`, focus changes and gamepad hot-plugs. It resizes the render targets before returning, opens new gamepads and returns how many fixed ticks the wall clock owes. After a stall it returns at most `MaxCatchUpTicks` (8 by default) and counts the rest in `DroppedTicks`. `Blend` is how far the clock has moved past the last tick, from 0 to 1: draw the scene that far from the previous tick's presentation state, as [interpolating games](projects.md#smooth-motion-on-fast-displays) do. `Present` draws a `Scene` and presents it.
 
-`host.Renderer` is the `NativeHost`, so its settings and statistics, such as `Width`, `Driver`, `DrawCalls` and `CullInstances`, are available. `host.Window` is the `Mantis.Platform.Window`, or null offscreen. Set `RelativeMouse` for mouse look and `TextInput` while a text field has focus. Audio is separate: open a `NativeAudio` and mix into it as the generated host does. Use the loop on the main thread, which macOS requires for windows.
+`host.Renderer` is the `NativeHost`, so its settings and statistics, such as `Width`, `Driver`, `DrawCalls` and `CullInstances`, are available. `host.Window` is the `Mantis.Platform.Window`, or null offscreen. Set `RelativeMouse` for mouse look and `TextInput` while a text field has focus. `host.Audio` plays sound, as described [below](#sound-and-rumble). Use the loop on the main thread, which macOS requires for windows.
 
 ## Actions
 
@@ -72,6 +72,45 @@ Sticks lose a dead zone of 0.18 (`StickDeadZone`) and are rescaled to start at z
 
 `map.Remap("KeyW", "KeyI")` moves every binding of a control to another control of the same device. A control that is already bound is refused unless `swap: true` exchanges the two. `Bind` and `Unbind` add and remove bindings. Replacing `input.Map` releases every action, so no press survives a remap. `map.ToJson()` saves only the bindings. `ActionMap.Parse(json, defaults)` restores them for the game's current actions and refuses a file that names an action the game no longer has, so a stale file falls back to the defaults as a whole. Store the file where the game keeps its settings.
 
+## Sound and rumble
+
+`host.Audio` is a `LoopAudio`: the same spatial sound a `Game` gets, without implementing `Game`. After each tick, set the listener, play the tick's one-shots, name the loops that should be audible and end the tick:
+
+```csharp
+// Once: buses, effects, group volumes and the voice limit.
+host.Audio.Mixer.AddBus("outdoor").Effects.Add(new Reverb { RoomSize = .3f, Wet = .15f });
+host.Audio.Mixer.VoiceLimit = 48;
+
+// In the loop:
+for (int i = 0; i < ticks; i++)
+{
+    mySim.Step(command);
+    var audio = host.Audio;
+    if (mySim.Paused) { audio.Hold(); continue; }
+    audio.Listener = new(eye, right) { Velocity = velocity };
+    foreach (var shot in mySim.Shots)
+        audio.Play(new(Rifle, shot.Muzzle, ReferenceDistance: 3, MaxDistance: 400) { Priority = 2, Bus = "outdoor" });
+    audio.Loops.Add("wind", new(Wind, Volume: .4f, Group: AudioGroup.Ambience));
+    if (mySim.Engine is { } engine) audio.Loops.Add("engine", new(Engine, engine.Position, Pitch: engine.Rpm / 3000f));
+    audio.EndTick();
+}
+```
+
+`Play` takes a `SpatialSound` and `Loops` is an `AudioLoops`, so everything in the [audio guide](audio.md) applies: recorded and streamed clips, pitch and start offsets, priorities and voice stealing, buses and effects, low-pass, distance filtering, occlusion and Doppler. `EndTick` runs the same `AudioPlayer` as the generated hosts, retargets playing voices to the listener, keeps exactly the loop keys it was given and starts the one-shots in order, then clears both for the next tick. The game never touches mixer slots, the device or its lock: the host opens the device at 48 kHz on the first voice, mixes on the device's thread and hands commands over under its lock.
+
+| Call | Effect |
+| --- | --- |
+| `Hold()` | Fade the loops while the game holds a tick, such as when paused. The next `EndTick` starts the loops it names again. One-shots play out. |
+| `Muted`, `ToggleMute()` | Silence every voice and refuse new ones. Loops return on the first tick after unmuting. |
+| `Stop()` | Cut every voice and effect tail, such as on a respawn or level change |
+| `Rumble(new(strong, weak, ms))` | Rumble the pad that sent the latest pad event, or the first pad. `host.Rumble` does the same. |
+| `Record(path)`, `StopRecording()` | Write what the device plays to a 32-bit float stereo WAV |
+| `Report()` | Driver, rate, voices started, stolen and dropped, rumbles. Part of `host.Report()`. |
+
+Focus loss leaves sound playing, as in the generated desktop host, while `ActionInput` releases every control. Pause or mute on `FocusLost` if the game wants silence in the background. A game without a window, such as a server, a bot or a test, creates `new LoopAudio(options, headless: true)`. Offscreen hosts get headless audio too. Headless audio never opens a device and never decodes a clip: it follows each voice by its clip's header and the tick clock, so stealing and loop restarts still happen as they would on a device.
+
+`LoopOptions.Parse` reads `--mute`, `--record-audio FILE.wav` and `--audio-trace FILE.json`. A trace writes every voice command on exit and adds a hash of them to the report. Traced audio answers from the tick clock even when a device plays, so a headless run and a windowed run of the same input issue the same commands.
+
 ## Options, captures and profiling
 
 `LoopOptions.Parse` reads the options every game-owned host shares and returns the rest for the game:
@@ -87,8 +126,11 @@ Sticks lose a dead zone of 0.18 (`StickDeadZone`) and are rescaled to start at z
 | `--profile` | Time every frame and add statistics to the report |
 | `--reload SIGNAL` | Reload assets from the signal file of `mantis play --watch` |
 | `--watch-assets DIR` | Reload assets whenever a file under DIR changes |
+| `--mute` | Start with sound muted |
+| `--record-audio FILE.wav` | Write what the audio device plays to a new WAV file |
+| `--audio-trace FILE.json` | Write every voice command and add their hash to the report, as [above](#sound-and-rumble) |
 
-`host.Capture(path)` captures the next presented frame from game code, for example on a screenshot key. `host.Report()` returns frames, ticks, dropped ticks, the driver, draw calls, triangles, captures and reload outcomes. With `--profile` it adds the mean, median, 95th percentile and maximum of the frame time, the renderer's CPU submission time and its wait for the GPU:
+`host.Capture(path)` captures the next presented frame from game code, for example on a screenshot key. `host.Report()` returns frames, ticks, dropped ticks, the driver, draw calls, triangles, captures, reload outcomes and the audio report. With `--profile` it adds the mean, median, 95th percentile and maximum of the frame time, the renderer's CPU submission time and its wait for the GPU:
 
 ```json
 {"frames":60,"ticks":60,"droppedTicks":0,"driver":"WebGPU wgpu-native 29.0.1.1 / vulkan / llvmpipe ...","drawCalls":2,
@@ -109,15 +151,33 @@ A file that fails to load leaves the running assets in place. A handler that thr
 
 ## Test it
 
-Drive the actions headless by calling `Set` and `Add`, or `Apply` with constructed `Mantis.Platform.Event` values. On the desktop, push the same events into the real stream with `EventQueue.Push` before `BeginFrame` and run with `--lockstep` so each frame is one tick. [picket-smoke](../tests/picket-smoke.cs) runs one script of events headless and in an Xvfb window and requires the same command hash and state, then remaps a key, saves the bindings and checks that the old key no longer moves.
+Drive the actions headless by calling `Set` and `Add`, or `Apply` with constructed `Mantis.Platform.Event` values. On the desktop, push the same events into the real stream with `EventQueue.Push` before `BeginFrame` and run with `--lockstep` so each frame is one tick. [picket-smoke](../tests/picket-smoke.cs) runs one script of events headless and in an Xvfb window and requires the same command hash and state, then remaps a key, saves the bindings and checks that the old key no longer moves. It also traces Picket's sound in both runs: the headless run must decode nothing, the windowed run must play through the `dummy` audio driver and record a WAV, and both must issue the same voice commands, including the loop fades on pause and mute.
 
 ```sh
 dotnet run tests/picket-smoke.cs
 dotnet samples/Picket/bin/Release/net11.0/Picket.dll play --profile
 ```
 
+## Ship it
+
+`mantis export desktop` publishes a game-owned host the same way as a `Game` project. Point `--project` at the folder of an executable project that references `Mantis.Native` and imports `Mantis.Gpu.targets`, as [Picket.csproj](../samples/Picket/Picket.csproj) does:
+
+```sh
+mantis export desktop --project samples/Picket --out artifacts/picket --target win-x64,osx,linux-x64 --archive
+```
+
+The export builds the game's own project for each target, so the executable takes the game's own arguments, such as `Picket play --lockstep` or `Picket headless --frames 60`. It has the same layout, naming, icon, version, native libraries, universal macOS app and signing hook as any export, read from the same properties in the project file. See the [shipping guide](shipping.md#game-owned-hosts).
+
+With `Assets/packs.json`, or `--assets packs`, the export writes `core.mpak` and one pack per group into `assets/` beside the executable, or `Contents/Resources/assets` in a macOS app. `LoopHost` mounts them when it starts, so `Assets.Load(typeof(MyGame).Assembly)` and `LoadGroup` read from the packs with no path in game code. `host.AssetPacksFolder` names the folder and `Report()` says `"assets": "packs"`. Code that runs before the host is created can call `AssetPacks.Discover()` itself. Keep the packs out of the assembly by embedding `Assets/` only when `MantisAssetPacks` is not set:
+
+```xml
+<EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" Condition="'$(MantisAssetPacks)' != 'true'" />
+```
+
+The export publishes the project as it is. Set `<PublishTrimmed>true</PublishTrimmed>` in it to shrink the executable, as the generated host does, once the game is trim-safe. `mantis prepare` and `finishes` still need a `Game.csproj`, so prepare a game-owned host's assets with your own tools before exporting.
+
 ## Limits
 
-- Desktop only. The browser host still runs `Game` projects. The control names already match the browser's.
+- Desktop only, for play and for export. The browser host still runs `Game` projects. The control names already match the browser's.
 - `mantis run`, `capture`, `review` and MCP don't know a game-owned simulation. Record and replay commands in the game, as Picket's command hash does.
 - Reloads replace assets. C# changes need a restart.

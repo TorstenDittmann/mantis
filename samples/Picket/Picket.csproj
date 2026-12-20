@@ -5,7 +5,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Mantis.Native/Mantis.Native.csproj" />
-    <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" />
+    <!-- mantis export ships Assets/ as packs beside the executable instead, which LoopHost mounts. -->
+    <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" Condition="'$(MantisAssetPacks)' != 'true'" />
   </ItemGroup>
   <Import Project="../../src/Mantis.Gpu/Mantis.Gpu.targets" />
 </Project>

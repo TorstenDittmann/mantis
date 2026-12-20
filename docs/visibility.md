@@ -1,6 +1,6 @@
 # Distance detail and indoor visibility
 
-Use [`LodGroup`](../src/Mantis.Rendering/LodGroup.cs) for a fixed prop or a small cluster of nearby instances. It selects the camera mesh, checks editable walls for occlusion and submits light-visible shadows independently. It runs on the CPU before either host's renderer receives the scene.
+Use [`LodGroup`](../src/Mantis.Rendering/LodGroup.cs) for a fixed prop or a small cluster of nearby instances. It selects the camera mesh, checks editable voxel walls or [static building occluders](#hide-draws-behind-buildings) for occlusion and submits light-visible shadows independently. It runs on the CPU before either host's renderer receives the scene.
 
 ## Build once
 
@@ -27,7 +27,7 @@ VisibilityDecision lampDraw = lamps.AppendVisible(scene, camera.Eye, walls);
 VisibilityDecision signDraw = sign.AppendVisible(scene, camera.Eye, walls);
 ```
 
-- `Passes` reports the combined camera and light passes. `Distant` means the simpler mesh was submitted for the camera. `Occluded` indicates camera rejection by an opaque voxel wall. Pass no walls for frustum and distance selection alone.
+- `Passes` reports the combined camera and light passes. `Distant` means the simpler mesh was submitted for the camera. `Occluded` indicates camera rejection by an opaque voxel wall or a mesh occluder. Pass no occluders for frustum and distance selection alone.
 - The distance is measured to the nearest point on the combined world bounds. At or beyond the switch distance the camera uses the simpler mesh. One nearby instance keeps the whole group detailed. Group instances by neighborhood to avoid oversized bounds.
 - Shadows always use the full mesh when the light frustum intersects the group. A nearby object can use one shared batch for both passes. A distant object can have separate camera and shadow batches. Explicit pass masks and noncasting surfaces still apply.
 
@@ -65,6 +65,48 @@ Only pass walls that are drawn in this scene, using the same camera, atlas and p
 For a perspective camera, the test projects the entire bounding box onto candidate voxel face planes between the eye and the object. It rejects the camera draw only if one outward-rounded rectangle is covered by exposed opaque faces beyond the near plane. A hole between the center and corner rays keeps the object visible. For custom geometry, `walls.Occludes(scene, camera.Eye, min, max)` accepts world-space bounds directly.
 
 Each group checks up to 32 planes per axis and 256 face positions in total. Each position needs at most two cell reads. Uncertain coverage keeps the draw. Examples include orthographic views, near-plane clipping, missing cells, transparent materials, a transparent atlas origin or an exhausted search budget. Angled or staggered walls may hide an object without covering a complete rectangle. The cost in that case is extra drawing.
+
+## Hide draws behind buildings
+
+A town built from meshes has no voxel grid to test against. Register simple occluders for its static buildings and walls in a [`MeshOccluders`](../src/Mantis.Rendering/MeshOccluders.cs) and pass it wherever voxel walls are accepted. Use a box or a low-poly shell that lies inside each building's drawn, opaque geometry: an occluder that sticks out of its building can hide something the player should see.
+
+```csharp
+// Mantis.Rendering and System.Numerics
+var occluders = new MeshOccluders();                 // 256 × 144 depth pixels by default
+foreach (var house in houses)
+    occluders.AddBox(house.Min, house.Max);          // or AddBox(matrix) for a rotated box
+occluders.AddMesh(townHallShell, townHallPlacement); // triangles in the drawn winding
+
+// Each frame, after setting scene.ViewProjection:
+VisibilityDecision lamp = lamps.AppendVisible(scene, camera.Eye, occluders);
+int hiddenClusters = props.AppendVisible(scene, camera.Eye, occluders); // StaticGeometry
+var both = new Occluders(walls, occluders);          // voxel walls and buildings together
+```
+
+The first query with a new `scene.ViewProjection` rasterizes every occluder on the CPU into a small depth buffer. Later queries with the same matrix reuse it. The buffer is never carried from one camera to the next, so a fast turn, a teleport or a cut cannot hide anything with stale depth. Adding an occluder or calling `Clear` invalidates it too. After destroying a building, clear and register the remaining ones. `Stats` reports the polygons rasterized, the pixels filled, and the tests and rejections since the last rasterization.
+
+The test can only keep a draw that might be visible:
+
+- **Coverage.** A depth pixel takes an occluder only if the occluder covers the whole pixel, and it stores the farthest depth of that occluder inside the pixel. A box is hidden only if every pixel its projected bounds touch holds an occluder nearer than the box's nearest corner. A doorway, window or slit stays open even when it is much narrower than one depth pixel.
+- **Faces.** Only faces turned toward the camera occlude, using counterclockwise outward winding like `Geometry.Cube`. A mirrored placement flips the winding, as the renderer does. A wall that the near plane cuts open leaves the same hole that the camera sees.
+- **Meshes.** `AddMesh` joins pairs of coplanar triangles that share an edge into quads, matching edges by position, so a wall split along its diagonal covers its pixels. Other triangles stay separate. Two separate occluders that meet at a seam leave the pixels along the seam open, so prefer one box per straight run of wall.
+- **Fail open.** Bounds that cross the near plane, an eye inside an occluder and polygons seen edge-on never reject a draw.
+
+Occluders hide only the camera draw. `LodGroup` and `StaticGeometry` still select shadow casters with the light alone, so a hidden building keeps casting its shadow into the street. Sky batches are never occluded.
+
+`dotnet test tests/Mantis.Tests -c Release --filter FullyQualifiedName~MeshOcclusionTests` runs the [district, doorway, slit, turn, teleport, near-plane and winding checks](../tests/Mantis.Tests/MeshOcclusionTests.cs). The district is 64 box buildings 6 to 14 m tall on a 12 m grid with 256 street props of 256 triangles each, one `LodGroup` per building and per prop. For every rejected group the test samples 486 points on its bounds and checks that each one in view lies behind a building along the ray from the eye. Camera draws and their triangles over six views:
+
+| View | Camera draws without → with occluders |
+| --- | --- |
+| Street corner, looking up a street at an angle | 277 → 34 |
+| Center intersection, along a street | 84 → 22 |
+| Center intersection, diagonally | 80 → 18 |
+| Far corner, across the district | 320 → 32 |
+| East edge, along a street | 37 → 14 |
+| Above the rooftops at 30 m | 298 → 114 |
+| **All six** | **1,096 → 234 draws, 224,700 → 29,160 triangles** |
+
+Shadow casters were the same with and without occluders in every view. These are CPU draw-list counts. Rasterizing 384 box faces and testing 320 groups took about 2.4 ms a frame in that test in a Linux cloud container, including JIT warm-up. Measure the frame time of a real level on target hardware, and in the browser, before relying on it.
 
 ## Reproduce the district comparison
 

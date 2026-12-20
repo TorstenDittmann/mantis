@@ -152,7 +152,7 @@ internal static class Hosts
     /// </summary>
     internal static int Export(string platform, string destination, TextWriter output, string project, string? root = null,
         CancellationToken token = default, bool? aot = null, TextWriter? error = null, string[]? properties = null,
-        Action<string>? finish = null, string? assets = null)
+        Action<string>? finish = null, string? assets = null, string executable = "Desktop")
     {
         string target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination));
         if (Path.Exists(target))
@@ -188,7 +188,7 @@ internal static class Hosts
             if (status != 0)
                 throw new IOException($"Host failed ({status}). {Failure(Publish(compiled), messages, result)}".Trim());
             var source = new DirectoryInfo(platform == "web" ? Path.Combine(publish, "wwwroot") : publish);
-            string entry = platform == "web" ? "index.html" : OperatingSystem.IsWindows() ? "Desktop.exe" : "Desktop";
+            string entry = platform == "web" ? "index.html" : OperatingSystem.IsWindows() ? executable + ".exe" : executable;
             if (!File.Exists(Path.Combine(source.FullName, entry)))
                 throw new IOException($"Publish produced no {entry}.");
             finish?.Invoke(source.FullName);

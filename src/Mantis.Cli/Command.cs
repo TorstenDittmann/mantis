@@ -53,6 +53,7 @@ public static class Command
 
         Use --project DIR with play, capture, benchmark and export web for custom games.
         The CLI recognizes Game.csproj in the current directory. MCP requires explicit opt-in.
+        export desktop also takes a game-owned host: a folder with one executable project on Mantis.Native.
         Only build projects you trust. Trace commands work without project source.
 
         Replay the built-in inputs or a JSON array of {"tick":30,"input":"use"} entries.
