@@ -216,6 +216,11 @@ public sealed class Scene
     public MaterialGlobals? Globals { get; set; }
     /// <summary>Opt in to a lit, shadow-mapped world. Null preserves the basic textured pipeline.</summary>
     public Lighting? Lighting { get; set; }
+    /// <summary>
+    /// Use this frame's opaque depth to cull resident pages. Lit scenes only. Ordinary batches and
+    /// resident occluders draw depth first. The remaining pages test the hierarchical maximum depth.
+    /// </summary>
+    public bool HierarchicalDepth { get; set; }
     /// <summary>Optional diffuse and specular illumination. A null environment retains constant ambient light.</summary>
     public EnvironmentLighting? Environment { get; set; }
     /// <summary>Up to 1024 local sources for PBR materials, four of them shadowed. Assign before selecting visible clusters.</summary>

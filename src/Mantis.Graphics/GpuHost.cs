@@ -94,7 +94,7 @@ public partial class GpuHost : IDisposable
             (RenderWidth, RenderHeight) = ResolutionSettings.Size(Width, Height, _resolution.Scale);
             RenderScale = _resolution.Scale;
             _color = Target(RenderWidth, RenderHeight, Rgba, GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler);
-            _depth = Target(RenderWidth, RenderHeight, Depth, GPUTextureUsageFlags.DepthStencilTarget);
+            _depth = Target(RenderWidth, RenderHeight, Depth, GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler);
             ResizeOutput();
             _sampler = Require(CreateGPUSampler(_device, new GPUSamplerCreateInfo
             {
@@ -542,7 +542,7 @@ public partial class GpuHost : IDisposable
     // depth prepass draws the casters visible in the color pass with the camera matrix, at the
     // lit sample count, into the attachment the opaque pass then continues on.
     private void DrawBatches(nint commands, nint pass, Scene scene, RenderPass required, nint pipeline,
-        Matrix4x4? light = null, bool camera = false, Casters casters = Casters.All, int cascade = -1)
+        Matrix4x4? light = null, bool camera = false, Casters casters = Casters.All, int cascade = -1, bool late = false)
     {
         var active = required == RenderPass.Shadow ? null : _activeCamera;
         var uniforms = new LitUniforms
@@ -589,6 +589,7 @@ public partial class GpuHost : IDisposable
         foreach (var batch in scene.Batches)
         {
             index++;
+            if (camera && HierarchicalDepthActive && (batch.Resident is { Occluder: false }) != late) continue;
             if (fogDepth ? (batch.Passes & RenderPass.Color) == 0
                 : (batch.Passes & required) == 0 || camera && (batch.Passes & RenderPass.Color) == 0) continue;
             var (mesh, instances) = batch;

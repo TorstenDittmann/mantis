@@ -12,7 +12,9 @@ struct Camera {
     eye: vec3f, indexCount: u32,
     center: vec3f, hasData: f32,
     radius: vec3f, refine: f32,
+    hierarchical: vec4f,
 }
+struct Pyramid { size: vec2u, levels: array<vec2u, 8>, depths: array<f32> }
 struct Mark { low: u32, high: u32, offset: u32 }
 struct Draw {
     // drawIndexedIndirect reads just these first five words.
@@ -23,16 +25,53 @@ struct Draw {
 @group(0) @binding(1) var<storage, read> blocks: array<Block>;
 @group(0) @binding(2) var<storage, read> source: array<Instance>;
 @group(0) @binding(3) var<storage, read> data: array<vec4f>;
-@group(0) @binding(4) var<storage, read_write> draw: Draw;
-@group(0) @binding(5) var<storage, read_write> visible: array<Instance>;
-@group(0) @binding(6) var<storage, read_write> attributes: array<vec4f>;
+@group(0) @binding(4) var<storage, read> pyramid: Pyramid;
+@group(0) @binding(5) var<storage, read_write> draw: Draw;
+@group(0) @binding(6) var<storage, read_write> visible: array<Instance>;
+@group(0) @binding(7) var<storage, read_write> attributes: array<vec4f>;
+
+// Only reject a box if every overlapping tile is strictly nearer than the nearest possible
+// box depth. Work with (w-z)/w to retain precision for distant objects. A box intersecting
+// the near plane or crossing the eye is always kept.
+fn hidden(c: vec3f, r: vec3f) -> bool {
+    let near = camera.planes[4];
+    let far = camera.planes[5];
+    let w = near + far;
+    let point = vec4f(c, 1.0);
+    let wc = dot(w, point);
+    let wr = dot(abs(w.xyz), r);
+    let wMin = wc - wr;
+    if (wMin <= 0.0001 || dot(near, point) <= dot(abs(near.xyz), r)) { return false; }
+    let nearest = 1.0 - (dot(far, point) + dot(abs(far.xyz), r)) / wMin;
+    let x = (camera.planes[0] - camera.planes[1]) * 0.5;
+    let y = (camera.planes[3] - camera.planes[2]) * 0.5;
+    let center = vec2f(dot(x, point), dot(y, point)) / wc;
+    let radius = (vec2f(dot(abs(x.xyz), r), dot(abs(y.xyz), r)) + abs(center) * wr) / wMin;
+    let size = vec2f(pyramid.size);
+    let low = clamp((center - radius + 1.0) * size * 0.5 - 1.0, vec2f(0), size - 1.0);
+    let high = clamp((center + radius + 1.0) * size * 0.5 + 1.0, vec2f(0), size - 1.0);
+    let extent = high - low;
+    // At most three texels in each direction. Keep very large objects without testing.
+    let span = max(extent.x, extent.y);
+    if (span > 512.0) { return false; }
+    let level = u32(clamp(ceil(log2(max(1.0, span))) - 2.0, 0.0, 7.0));
+    let first = vec2u(low) >> vec2u(level + 1u);
+    let last = vec2u(high) >> vec2u(level + 1u);
+    let levelInfo = pyramid.levels[level];
+    for (var j = first.y; j <= last.y; j++) {
+        for (var i = first.x; i <= last.x; i++) {
+            if (!(pyramid.depths[levelInfo.x + j * levelInfo.y + i] + 0.000002 < nearest)) { return false; }
+        }
+    }
+    return true;
+}
 
 fn intersects(center: vec3f, radius: vec3f) -> bool {
     for (var i = 0u; i < 6u; i++) {
         let p = camera.planes[i];
         if (dot(p.xyz, center) + p.w + dot(abs(p.xyz), radius) < -0.0001) { return false; }
     }
-    return true;
+    return camera.hierarchical.x == 0.0 || !hidden(center, radius);
 }
 
 fn keep(b: Block, lane: u32) -> bool {

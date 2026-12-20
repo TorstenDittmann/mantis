@@ -14,6 +14,10 @@ public sealed class ResidentScene
     public const int PageCapacity = 65536;
     private const int MaxBlocks = 4096;
 
+    /// <summary>Draw these pages in the early depth pass as occluders. Use for large opaque walls
+    /// and roofs. Keep smaller details in a separate, ordinary ResidentScene.</summary>
+    public bool Occluder { get; init; }
+
     private readonly record struct Key(Mesh Mesh, RenderPass Passes, int Cascades, int Winding, bool Data, bool Bounded, string? Id);
     private sealed record Cell(Batch Batch, float From, float Until, BatchBounds DistanceBox, int Blocks);
     private sealed class Page(Key key)
@@ -150,7 +154,7 @@ public sealed class ResidentScene
         }
     }
 
-    private static Batch Pack(Page page)
+    private Batch Pack(Page page)
     {
         var instances = new Instance[page.Count];
         var data = page.Key.Data ? new Vector4[page.Count] : null;
@@ -181,7 +185,7 @@ public sealed class ResidentScene
         };
         return packed with
         {
-            Resident = new ResidentPage(packed, records, ranged, !key.Bounded && key.Mesh.Surface != Surface.Foliage
+            Resident = new ResidentPage(packed, records, Occluder, ranged, !key.Bounded && key.Mesh.Surface != Surface.Foliage
                 && key.Mesh.Shading?.Shader.Vertex == null)
         };
     }
@@ -199,9 +203,10 @@ internal readonly record struct ResidentBlock(Vector3 Min, int First, Vector3 Ma
     }
 }
 
-internal sealed class ResidentPage(Batch packed, ResidentBlock[] blocks, bool ranged, bool refine)
+internal sealed class ResidentPage(Batch packed, ResidentBlock[] blocks, bool occluder, bool ranged, bool refine)
 {
     internal readonly ResidentBlock[] Blocks = blocks;
+    internal readonly bool Occluder = occluder;
     internal readonly bool Ranged = ranged;
     internal readonly bool Refine = refine;
 

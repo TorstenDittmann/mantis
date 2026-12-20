@@ -72,6 +72,8 @@ jobs:
         run: dotnet run tests/geometry-smoke.cs
       - name: Compare resident direct and indirect draws on both backends
         run: dotnet run tests/resident-smoke.cs
+      - name: Compare hierarchical visibility with full geometry on both backends
+        run: dotnet run tests/hierarchy-smoke.cs
       - name: Check render graph output, resizing and attachment release
         run: dotnet run tests/framegraph-smoke.cs
       - name: Compare two lighting directions with the metallic-roughness reference

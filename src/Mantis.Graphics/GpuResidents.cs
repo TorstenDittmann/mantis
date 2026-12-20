@@ -22,7 +22,7 @@ public partial class GpuHost
     private sealed class ResidentTarget(Batch batch)
     {
         public readonly Batch Batch = batch;
-        public readonly Vector4[] Camera = new Vector4[9];
+        public readonly Vector4[] Camera = new Vector4[10];
         public Matrix4x4 Projection;
         public Vector3 Eye;
         public ulong Revision;
@@ -30,7 +30,7 @@ public partial class GpuHost
         public ulong Compacted;
         public long Bytes;
         public int Stages;
-        public bool Active;
+        public bool Active, Late;
     }
 
     private readonly Dictionary<ResidentPage, ResidentTarget> _residentTargets = [];
@@ -43,6 +43,7 @@ public partial class GpuHost
         foreach (var target in _residentFrame) target.Active = false;
         _residentFrame.Clear();
         IndirectDrawCalls = 0;
+        HierarchicalDepthActive = false;
         ResidentCandidates = ResidentScratchBytes = 0;
         ResidentVisible = null;
     }
@@ -62,7 +63,15 @@ public partial class GpuHost
         var vp = scene.ViewProjection;
         var camera = scene.Lighting.GetValueOrDefault().EyeTime;
         var eye = page.Ranged ? new Vector3(camera.X, camera.Y, camera.Z) : Vector3.Zero;
-        if (target.Revision != 0 && vp == target.Projection && eye == target.Eye) return target;
+        bool late = scene.HierarchicalDepth && scene.Lighting.HasValue && !page.Occluder;
+        HierarchicalDepthActive |= late;
+        if (target.Revision != 0 && vp == target.Projection && eye == target.Eye && target.Late == late) return target;
+        if (target.Late != late)
+        {
+            ReleaseGPUComputeBindings(target.Bindings);
+            target.Bindings = 0;
+            target.Late = late;
+        }
 
         // System.Numerics row vectors, clip depth [0,w]. Each plane faces inwards.
         Vector4 x = new(vp.M11, vp.M21, vp.M31, vp.M41);
@@ -80,6 +89,7 @@ public partial class GpuHost
         var (center, radius) = InstanceBlocks.LocalBounds(batch.Mesh);
         p[7] = new(center, batch.Data == null ? 0 : 1);
         p[8] = new(radius, page.Refine ? 1 : 0);
+        p[9] = new(late ? 1 : 0, 0, 0, 0);
         target.Projection = vp;
         target.Eye = eye;
         target.Revision++;
@@ -97,13 +107,13 @@ public partial class GpuHost
                 ReleaseResident(target);
                 _residentTargets.Remove(page);
             }
+        PrepareHierarchy();
         if (_residentFrame.Count == 0) return;
 
         ReadOnlySpan<string> names = ["mark", "prefix", "scatter"];
         for (int i = 0; i < _residentKernels.Length; i++)
             if (_residentKernels[i] == 0)
-                _residentKernels[i] = Require(CreateGPUComputePipeline(_device, ShaderText("resident.comp"), names[i], 4, 3));
-        bool changed = false;
+                _residentKernels[i] = Require(CreateGPUComputePipeline(_device, ShaderText("resident.comp"), names[i], 5, 3));
         foreach (var target in _residentFrame)
         {
             var batch = target.Batch;
@@ -116,18 +126,30 @@ public partial class GpuHost
                 target.Instances = Allocate(instances, GPUBufferUsageFlags.Vertex);
                 target.Attributes = Allocate(attributes, GPUBufferUsageFlags.Vertex);
                 target.Bytes = args + instances + attributes;
+            }
+            if (target.Bindings == 0)
+            {
                 var source = _buffers[batch.Instances].Handle;
                 // All three kernels declare the same explicit group layout. Bind the source twice
                 // for pages with no attributes. The unused binding is read-only.
                 target.Bindings = Require(CreateGPUComputeBindings(_device, _residentKernels[0],
-                    [_buffers[target.Camera].Handle, _buffers[batch.Resident.Blocks].Handle, source,
+                    [_buffers[target.Camera].Handle, _buffers[batch.Resident!.Blocks].Handle, source,
                      batch.Data == null ? source : _buffers[batch.Data].Handle,
+                     target.Late ? _hierarchy : _buffers[target.Camera].Handle,
                      target.Arguments, target.Instances, target.Attributes]));
             }
-            changed |= target.Compacted != target.Revision;
             ResidentScratchBytes += target.Bytes;
         }
-        if (!changed) return;
+        CompactResidents(commands, late: false);
+
+        nint Allocate(int bytes, GPUBufferUsageFlags usage) => Require(CreateGPUBuffer(_device,
+            new GPUBufferCreateInfo { Size = (uint)bytes, Usage = usage | GPUBufferUsageFlags.Storage }));
+    }
+
+    private void CompactResidents(nint commands, bool late)
+    {
+        // A stationary camera can still see an opening when a wall moves or is destroyed.
+        if (!late && !_residentFrame.Exists(static t => !t.Late && t.Compacted != t.Revision)) return;
 
         var pass = Require(BeginGPUComputePass(commands));
         try
@@ -137,7 +159,7 @@ public partial class GpuHost
                 BindGPUComputePipeline(pass, _residentKernels[i]);
                 foreach (var target in _residentFrame)
                 {
-                    if (target.Compacted == target.Revision) continue;
+                    if (target.Late != late || !late && target.Compacted == target.Revision) continue;
                     BindGPUComputeBindings(pass, target.Bindings);
                     DispatchGPUCompute(pass, i == 1 ? 1u : (uint)target.Batch.Resident!.Blocks.Length, 1, 1);
                     if (i == 2) target.Compacted = target.Revision;
@@ -145,9 +167,6 @@ public partial class GpuHost
             }
         }
         finally { EndGPUComputePass(pass); }
-
-        nint Allocate(int bytes, GPUBufferUsageFlags usage) => Require(CreateGPUBuffer(_device,
-            new GPUBufferCreateInfo { Size = (uint)bytes, Usage = usage | GPUBufferUsageFlags.Storage }));
     }
 
     private void DrawResident(nint pass, ResidentTarget target, FrameStage stage)
@@ -212,6 +231,7 @@ public partial class GpuHost
         foreach (var target in _residentTargets.Values) ReleaseResident(target);
         _residentTargets.Clear();
         _residentFrame.Clear();
+        ReleaseHierarchy();
         for (int i = 0; i < _residentKernels.Length; i++)
         {
             ReleaseGPUComputePipeline(_device, _residentKernels[i]);

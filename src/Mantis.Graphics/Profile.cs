@@ -53,6 +53,7 @@ public partial class GpuHost
                 json.WriteNumber("indirectDrawCalls", IndirectDrawCalls);
                 json.WriteNumber("residentCandidates", ResidentCandidates);
                 json.WriteNumber("residentScratchBytes", ResidentScratchBytes);
+                json.WriteNumber("hierarchicalDepthBytes", HierarchicalDepthBytes);
                 if (ResidentVisible is long visible) json.WriteNumber("residentVisible", visible);
                 else json.WriteNull("residentVisible");
                 json.WriteBoolean("trianglesIncludeIndirect", ResidentVisible.HasValue);

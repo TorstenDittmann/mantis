@@ -37,15 +37,27 @@ public partial class GpuHost
             Texture = WorldDepth, ClearDepth = 1, LoadOp = GPULoadOp.Clear, StoreOp = GPUStoreOp.Store,
             StencilLoadOp = GPULoadOp.DontCare, StencilStoreOp = GPUStoreOp.DontCare
         };
-        var pass = Require(BeginGPURenderPass(commands, nint.Zero, 0, depth));
-        try
+        DrawDepth(false);
+        if (HierarchicalDepthActive)
         {
-            BindGPUGraphicsPipeline(pass, _prepassPipeline);
-            DrawBatches(commands, pass, scene, RenderPass.Shadow, _prepassPipeline, scene.ViewProjection, camera: true);
+            BuildHierarchy(commands);
+            CompactResidents(commands, late: true);
+            depth.LoadOp = GPULoadOp.Load;
+            DrawDepth(true);
         }
-        finally { EndGPURenderPass(pass); }
         _worldDepthReady = true;
         KeepSceneDepth(commands);
+
+        void DrawDepth(bool late)
+        {
+            var pass = Require(BeginGPURenderPass(commands, nint.Zero, 0, depth));
+            try
+            {
+                BindGPUGraphicsPipeline(pass, _prepassPipeline);
+                DrawBatches(commands, pass, scene, RenderPass.Shadow, _prepassPipeline, scene.ViewProjection, camera: true, late: late);
+            }
+            finally { EndGPURenderPass(pass); }
+        }
     }
 
     private static bool HasMappedWorld(Scene scene)
