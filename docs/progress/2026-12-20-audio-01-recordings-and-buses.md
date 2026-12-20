@@ -1,0 +1,12 @@
+**Recorded sounds, a device-rate mixer and effect buses**
+
+Toward `AUDIO-01`, from [issue 136](https://github.com/TorstenDittmann/mantis/issues/136) and [issue 137](https://github.com/TorstenDittmann/mantis/issues/137). The box stays open until the outdoor-to-room walk with a door is built and checked for underruns.
+
+- Games load Ogg Vorbis and WAV (8 to 32-bit PCM and float, mono or stereo, any rate) from the manifest's `sounds` section. Mantis decodes Vorbis itself, with no native library. Loading reads headers only. Clips up to 12 seconds decode on first playback and longer ones stream per voice from the encoded bytes. Loop regions come from the manifest, Vorbis `LOOPSTART` comments or a WAV sampler chunk. See [spatial audio](../audio.md#load-recorded-sounds).
+- One C# `SoundMixer` now plays sound on the desktop (48 kHz) and in the browser (the AudioContext's rate, through an AudioWorklet). It resamples with cubic interpolation and mixes stereo clips as stereo.
+- 64 one-shot voices by default, configurable to 256, and a `Priority` that stealing respects. Buses per group plus named buses, each with an effect chain: reverb, low-pass, high-pass, compressor, limiter (on the master by default) and delay. Per-voice low-pass for distance and occlusion, and Doppler.
+- `mantis sequence --audio FILE.wav` and the MCP `sequence` tool's `audio` flag mix a range offline at 800 frames per tick for video. `mantis play --record-audio FILE.wav` records the device mix.
+
+Verification: `dotnet test -c Release` (897 passed, 1 skipped), including [AudioFileTests](../../tests/Mantis.Tests/AudioFileTests.cs) against libvorbis reference PCM (largest difference under 4e-5) and [SoundMixerTests](../../tests/Mantis.Tests/SoundMixerTests.cs) for bus routing, every effect, voice stealing, streaming against a full decode and identical mixes across replays. `dotnet run tests/loops-web-smoke.cs` and `dotnet run tests/project-web-smoke.cs` passed in headless Chromium, including mixed samples reaching the AudioWorklet. 68 voices with reverb, a compressor and four streamed Vorbis voices mixed 5 seconds in 0.56 s on one desktop core. [sequence-smoke](../../tests/sequence-smoke.cs) now checks the WAV beside the frames. It needs the native WebGPU job and was left to CI.
+
+Next: a sample that walks from outdoors into a reverberant room through a door, using a bus with a `Reverb` whose room size follows the player, occlusion on the door and a streamed music bed, then a soak for underruns in the browser.

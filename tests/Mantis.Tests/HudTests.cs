@@ -176,4 +176,59 @@ public class HudTests
         hud.AppendTo(scene);
         return Assert.Single(scene.Batches);
     }
+
+    [Fact]
+    public void InterfaceDrawsKeepTheirOrderInBatchesPerTextureAndClip()
+    {
+        var face = new Typeface(FontTests.Load("NotoSans-Regular.ttf"), FontTests.Load("NotoSansSC-Regular.otf"));
+        var hud = new Hud(200, 100);
+        hud.Begin(2);
+        hud.Fill(new(0, 0, 10, 10), Vector4.One);
+        hud.Panel(new(10, 10, 50, 20), new PanelStyle(new(0, 0, 1, 1), Vector4.One, 2, 6));
+        var layout = hud.Text(12, 12, "Hi 村", new TextStyle(face, 10));
+        hud.Panel(new(100, 10, 50, 20), new PanelStyle(new(1, 0, 0, 1)));
+        hud.Fill(new(0, 90, 10, 10), Vector4.One);
+        hud.PushClip(new(0, 0, 20, 20));
+        hud.Text(0, 40, "Hidden", new TextStyle(face, 10));
+        hud.PopClip();
+        Assert.Throws<InvalidOperationException>(hud.PopClip);
+        var scene = new Scene();
+        hud.AppendTo(scene);
+        // Basic fill, then panels and glyphs on one page, then the last fill.
+        Assert.Equal(3, scene.Batches.Count);
+        Assert.Null(scene.Batches[0].Mesh.Ui);
+        var page = Assert.Single(hud.Glyphs.Pages);
+        Assert.Same(page, scene.Batches[1].Mesh.Ui);
+        Assert.Null(scene.Batches[2].Mesh.Ui);
+        var ui = scene.Batches[1].Instances;
+        Assert.Equal(2 + layout.Glyphs.Count(g => layout.Text[g.Index] != ' '), ui.Length);
+        // A panel's first row holds its clip-space corners, one unit past the box for its antialiased
+        // edge, and the second its half size, radius and border.
+        Assert.True(Vector4.Distance(new Vector4(-.91f, .82f, -.39f, .38f), Row(ui[0].Model, 0)) < 1e-6f);
+        Assert.Equal(new Vector4(25, 10, 6, 2), Row(ui[0].Model, 1));
+        Assert.Equal(new Vector4(-1, 1, 1, -1), Row(ui[0].Model, 3));
+        Assert.All(ui[1..^1], g => Assert.Equal(-1, g.Model.M31));
+        Assert.True(page.Revision > 0);
+        // An unchanged frame reuses every instance array and uploads no page.
+        ulong revision = page.Revision;
+        var previous = scene.Batches.Select(b => b.Instances).ToArray();
+        hud.Begin(2);
+        hud.Fill(new(0, 0, 10, 10), Vector4.One);
+        hud.Panel(new(10, 10, 50, 20), new PanelStyle(new(0, 0, 1, 1), Vector4.One, 2, 6));
+        hud.Text(layout, 12, 12);
+        hud.Panel(new(100, 10, 50, 20), new PanelStyle(new(1, 0, 0, 1)));
+        hud.Fill(new(0, 90, 10, 10), Vector4.One);
+        var again = new Scene();
+        hud.AppendTo(again);
+        Assert.Equal(previous, again.Batches.Select(b => b.Instances));
+        Assert.Equal(revision, page.Revision);
+    }
+
+    private static Vector4 Row(Matrix4x4 m, int row) => row switch
+    {
+        0 => new(m.M11, m.M12, m.M13, m.M14),
+        1 => new(m.M21, m.M22, m.M23, m.M24),
+        2 => new(m.M31, m.M32, m.M33, m.M34),
+        _ => new(m.M41, m.M42, m.M43, m.M44)
+    };
 }

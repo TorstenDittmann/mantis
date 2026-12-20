@@ -8,13 +8,14 @@ namespace Mantis.Platform.MacOS;
 /// The drawable is one pixel per point too, and Core Animation scales it up on Retina displays, so a game
 /// does not render two or three times the pixels of the same window on another platform. Events are read from NSApp before dispatch, so key
 /// events never reach the responder chain (no beeps, no menu shortcuts except Command-Q, which quits).
-/// Text input uses each key event's characters: dead keys and IME composition are not supported yet.
+/// While text input is on, key events go through the view's NSTextInputContext, which handles dead keys and IME
+/// composition and calls back into the view's NSTextInputClient methods.
 /// </summary>
 internal sealed unsafe partial class CocoaWindow : WindowBackend
 {
     private const ulong CommandFlag = 1 << 20;
     private static readonly Dictionary<nint, CocoaWindow> Delegates = [];
-    private static nint _app, _delegateClass, _defaultMode;
+    private static nint _app, _delegateClass, _windowClass, _viewClass, _defaultMode;
 
     private readonly nint _window, _view, _delegate;
     private readonly HashSet<Key> _down = [];
@@ -35,12 +36,15 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
         var frame = new CGRect { Size = new CGSize { Width = width, Height = height } };
         const nuint Titled = 1, Closable = 2, Miniaturizable = 4, Resizable = 8, Buffered = 2;
         nuint style = Titled | Closable | Miniaturizable | (resizable ? Resizable : 0);
-        _window = Send(Send(Class("NSWindow"), Sel("alloc")), Sel("initWithContentRect:styleMask:backing:defer:"), frame, style, Buffered, 0);
+        _style = style;
+        _window = Send(Send(_windowClass, Sel("alloc")), Sel("initWithContentRect:styleMask:backing:defer:"), frame, style, Buffered, 0);
         if (_window == 0) throw new InvalidOperationException("NSWindow could not be created.");
         Send(_window, Sel("setReleasedWhenClosed:"), (byte)0);
         Send(_window, Sel("setAcceptsMouseMovedEvents:"), (byte)1);
-        _view = Send(Send(Class("NSView"), Sel("alloc")), Sel("initWithFrame:"), frame);
+        _view = Send(Send(_viewClass, Sel("alloc")), Sel("initWithFrame:"), frame);
+        Views[_view] = this;
         Send(_window, Sel("setContentView:"), _view);
+        Send(_window, Sel("makeFirstResponder:"), _view);
         _delegate = Send(Send(_delegateClass, Sel("alloc")), Sel("init"));
         Delegates[_delegate] = this;
         Send(_window, Sel("setDelegate:"), _delegate);
@@ -74,6 +78,8 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
             objc_registerClassPair(cls);
         }
         _delegateClass = cls;
+        _windowClass = RegisterWindowClass();
+        _viewClass = RegisterViewClass();
     }
 
     [UnmanagedCallersOnly]
@@ -99,6 +105,7 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
     {
         if (!Delegates.TryGetValue(self, out var window) || window._focused) return;
         window._focused = true;
+        window.FocusMode(true);
         window.UpdateCursor();
         EventQueue.Push(Event.Of(EventKind.FocusGained));
     }
@@ -108,6 +115,8 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
     {
         if (!Delegates.TryGetValue(self, out var window) || !window._focused) return;
         window._focused = false;
+        window.FocusMode(false);
+        window.EndComposition();
         foreach (var key in window._down) EventQueue.Push(Event.KeyUp(key));
         window._down.Clear();
         window.UpdateCursor();
@@ -124,6 +133,7 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
         }
     }
 
+    public override string Driver => "cocoa";
     public override float DisplayScale => (float)SendDouble(_window, Sel("backingScaleFactor"));
     public override bool HasFocus => _focused;
 
@@ -155,19 +165,32 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
     }
 
     // Detach and hide the cursor while relative mode is on and the window is key. Deltas still arrive.
+    // A hidden or shaped pointer outside relative mode comes from the view's cursor rectangle instead.
     private void UpdateCursor()
     {
         bool capture = _relative && _focused;
-        if (capture == _cursorHidden) return;
-        CGAssociateMouseAndMouseCursorPosition((byte)(capture ? 0 : 1));
-        Send(Class("NSCursor"), Sel(capture ? "hide" : "unhide"));
-        _cursorHidden = capture;
+        if (capture != _cursorHidden)
+        {
+            CGAssociateMouseAndMouseCursorPosition((byte)(capture ? 0 : 1));
+            Send(Class("NSCursor"), Sel(capture ? "hide" : "unhide"));
+            _cursorHidden = capture;
+        }
+        Send(_window, Sel("invalidateCursorRectsForView:"), _view);
     }
 
-    public override void SetTextInput(bool enabled) => _text = enabled;
+    public override void SetTextInput(bool enabled)
+    {
+        _text = enabled;
+        if (!enabled) EndComposition();
+    }
 
     public override bool Resize(int width, int height)
     {
+        if (_mode != WindowMode.Windowed)
+        {
+            _windowedFrame.Size = SendRect(_window, Sel("frameRectForContentRect:"), new CGRect { Size = new CGSize { Width = width, Height = height } }).Size;
+            return false;
+        }
         Send(_window, Sel("setContentSize:"), new CGSize { Width = width, Height = height });
         var bounds = SendRect(_view, Sel("bounds"));
         return Math.Abs(bounds.Size.Width - width) < .5 && Math.Abs(bounds.Size.Height - height) < .5;
@@ -205,6 +228,7 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
                 {
                     double dx = SendDouble(e, Sel("deltaX")), dy = SendDouble(e, Sel("deltaY"));
                     if (dx != 0 || dy != 0) EventQueue.Push(Event.Motion(dx, dy));
+                    if (_pointer.Confined && !_relative) Confine();
                 }
                 return false;
             case 1 or 2 or 3 or 4 or 25 or 26: // left, right and other buttons
@@ -258,9 +282,12 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
             }
             else if (_down.Remove(key)) EventQueue.Push(new() { Kind = EventKind.KeyUp, Key = key, LayoutKey = layout });
         }
+        if (!down || !_text || (flags & CommandFlag) != 0) return;
+        // The input context turns keys into insertText: and setMarkedText: calls, with dead keys and input methods.
+        nint context = Send(_view, Sel("inputContext"));
+        if (context != 0 && SendBool(context, Sel("handleEvent:"), e) != 0) return;
         // The function-key range (U+F700..U+F8FF) is how AppKit spells arrows and other non-text keys.
-        if (down && _text && (flags & CommandFlag) == 0 && ToManaged(Send(e, Sel("characters"))) is { } text &&
-            !text.Any(c => c is >= '\uF700' and <= '\uF8FF'))
+        if (_marked.Length == 0 && ToManaged(Send(e, Sel("characters"))) is { } text && !text.Any(c => c is >= '\uF700' and <= '\uF8FF'))
             PushText(text);
     }
 
@@ -295,6 +322,9 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
     public override void Dispose()
     {
         using var pool = new Pool();
+        RestoreMode();
+        if (_mode != WindowMode.Windowed) Send(_app, Sel("setPresentationOptions:"), (nuint)0);
+        Views.Remove(_view);
         if (_cursorHidden)
         {
             _relative = false;

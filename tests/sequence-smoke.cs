@@ -1,4 +1,4 @@
-// Save a project replay via MCP, sample it, and check the requested native frames.
+// Save a project replay via MCP, sample it, and check the requested native frames and their offline sound.
 // Usage: dotnet run tests/sequence-smoke.cs
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
@@ -15,6 +15,7 @@ return await Check.Run(() =>
     var result = server.Tool("sequence", new()
     {
         ["runId"] = (string)run["runId"]!, ["tick"] = 779, ["until"] = 790, ["stride"] = 3, ["width"] = 480, ["height"] = 270,
+        ["audio"] = true
     });
     var folder = (string)result["path"]!;
     Check.Equal(Paths.Real(Path.Combine(project, "artifacts", "agent", "sequences")), Paths.Real(Path.GetDirectoryName(folder)!));
@@ -27,7 +28,13 @@ return await Check.Run(() =>
     Check.That(before.Width == 480 && before.Height == 270 && flash.Width == 480 && flash.Height == 270);
     var (r, g, b) = before.ChannelMeanDifference(flash);
     Check.That(Math.Max(r, Math.Max(g, b)) > 10, (r, g, b));
+    // Ticks 779 through 788 mix at exactly 800 frames each into 48 kHz float stereo.
+    var audio = result["audio"]!;
+    Check.That((string)audio["path"]! == Path.Combine(folder, "audio.wav") && (int)audio["sampleRate"]! == 48000 &&
+        (int)audio["frames"]! == 8000, audio);
+    var wav = File.ReadAllBytes(Path.Combine(folder, "audio.wav"));
+    Check.That(wav.Length == 44 + 8000 * 8 && BitConverter.ToInt32(wav, 24) == 48000 && BitConverter.ToInt16(wav, 20) == 3, wav.Length);
     Check.Equal(0, server.Close());
-    Console.WriteLine("Verified MCP frame sequence and the breach flash.");
+    Console.WriteLine("Verified MCP frame sequence, the breach flash and its sound.");
     return Task.CompletedTask;
 });

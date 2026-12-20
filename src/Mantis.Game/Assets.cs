@@ -10,6 +10,9 @@ namespace Mantis.Game;
 
 public sealed record MeshLevelInfo(int Vertices, int Triangles, int Tangents);
 
+/// <summary>The format of a sound asset. Frames are samples per channel.</summary>
+public sealed record SoundInfo(int Rate, int Channels, int Frames, float Duration, bool Streamed, int LoopStart, int LoopEnd);
+
 /// <summary>One prepared texture. FallbackBytes is the RGBA8 chain a host keeps without any listed encoding.</summary>
 public sealed record TextureInfo(string Path, string Role, int Width, int Height, int Levels, int Anisotropy,
     IReadOnlyDictionary<string, long> Formats, long FallbackBytes)
@@ -26,6 +29,9 @@ public sealed record AssetInfo(string Kind, string Id, string? Source = null,
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<MeshLevelInfo>? Levels { get; init; }
+    /// <summary>The asset group from Assets/packs.json, when not the core group.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Group { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int CollisionTriangles { get; init; }
     public int Bones { get; init; }
@@ -49,6 +55,8 @@ public sealed record AssetInfo(string Kind, string Id, string? Source = null,
     public IReadOnlyDictionary<string, float>? Clips { get; init; }
     /// <summary>Prepared textures of a scene with the bytes of each encoding. Hosts keep one encoding resident.</summary>
     public IReadOnlyList<TextureInfo>? Textures { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SoundInfo? Sound { get; init; }
 }
 
 /// <summary>Validated game assets. Meshes and atlas pixels are shared across draws and sessions.</summary>
@@ -66,31 +74,63 @@ public sealed partial class Assets
     private readonly Dictionary<string, ScreenShader> _screens = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ResolveShader> _resolves = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ParticleEffect> _particles = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SoundClip> _sounds = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Font> _fonts = new(StringComparer.Ordinal);
     private readonly List<AssetInfo> _metadata = [];
+    private readonly List<string> _globalNames = [];
+    private readonly List<Vector4> _globalDefaults = [];
+    private readonly List<MaterialTextureSlot> _globalTextures = [];
 
-    private Assets() { }
-    public Atlas Atlas { get; private set; } = Atlas.White;
+    private Atlas? _atlas;
+    /// <summary>The scene atlas. A group without its own atlas uses the core atlas.</summary>
+    public Atlas Atlas { get => _atlas ?? Parent?.Atlas ?? Atlas.White; private set => _atlas = value; }
     public IReadOnlyList<AssetInfo> Metadata => _metadata;
-    public SkinnedModel Rig(string id) => Lookup(_rigs, "rig", id);
-    public MeshDetailSet Details(string id) => Lookup(_details, "prepared mesh", id);
-    public Mesh Mesh(string id) => Lookup(_models, "mesh", id);
-    public Mesh Sprite(string id) => Lookup(_sprites, "sprite", id);
-    public Vector4 Material(string id) => Lookup(_materials, "material", id);
-    public ModelScene Scene(string id) => Lookup(_scenes, "scene", id);
-    public EnvironmentMap Environment(string id) => Lookup(_environments, "environment", id);
+    public SkinnedModel Rig(string id) => Lookup(static a => a._rigs, "rig", id);
+    public MeshDetailSet Details(string id) => Lookup(static a => a._details, "prepared mesh", id);
+    public Mesh Mesh(string id) => Lookup(static a => a._models, "mesh", id);
+    public Mesh Sprite(string id) => Lookup(static a => a._sprites, "sprite", id);
+    public Vector4 Material(string id) => Lookup(static a => a._materials, "material", id);
+    public ModelScene Scene(string id) => Lookup(static a => a._scenes, "scene", id);
+    public EnvironmentMap Environment(string id) => Lookup(static a => a._environments, "environment", id);
     /// <summary>A prepared surface shader. Create material instances from it once and reuse them.</summary>
-    public SurfaceShader Surface(string id) => Lookup(_surfaces, "surface", id);
+    public SurfaceShader Surface(string id) => Lookup(static a => a._surfaces, "surface", id);
     /// <summary>A prepared screen function. Create an effect from it once and assign it to a Lens.</summary>
-    public ScreenShader Screen(string id) => Lookup(_screens, "screen", id);
+    public ScreenShader Screen(string id) => Lookup(static a => a._screens, "screen", id);
     /// <summary>A prepared resolve function. Create an effect from it once and assign it to Scene.Resolve.</summary>
-    public ResolveShader Resolve(string id) => Lookup(_resolves, "resolve", id);
+    public ResolveShader Resolve(string id) => Lookup(static a => a._resolves, "resolve", id);
     /// <summary>A particle effect from the manifest's particles section. Start emitters from it. See docs/particles.md.</summary>
-    public ParticleEffect Particles(string id) => Lookup(_particles, "particle effect", id);
+    public ParticleEffect Particles(string id) => Lookup(static a => a._particles, "particle effect", id);
+    /// <summary>
+    /// An Ogg Vorbis or WAV sound from the manifest's sounds section. Loading reads only headers:
+    /// short clips decode on first playback and long ones stream. See docs/audio.md.
+    /// </summary>
+    public SoundClip Sound(string id) => Lookup(static a => a._sounds, "sound", id);
+    /// <summary>This set's sound assets by ID, for example to preload them on a loading screen.</summary>
+    public IReadOnlyDictionary<string, SoundClip> Sounds => _sounds;
+    /// <summary>A TTF, OTF, WOFF or WOFF2 face from the manifest's fonts section. Build a Typeface from it. See docs/fonts.md.</summary>
+    public Font Font(string id) => Lookup(static a => a._fonts, "font", id);
 
-    private static T Lookup<T>(Dictionary<string, T> entries, string kind, string id) =>
-        entries.TryGetValue(id, out var value) ? value : throw new InvalidDataException($"Unknown {kind} '{id}'.");
+    /// <summary>
+    /// New globals with the names and defaults the project declares under "globals", for <see cref="Scene.Globals"/>.
+    /// Create them once and set values each frame. See docs/surface-shaders.md#share-global-values.
+    /// Globals belong to the core assets, so a group creates the core set.
+    /// </summary>
+    public MaterialGlobals CreateGlobals() => Parent?.CreateGlobals() ?? new(_globalNames, _globalDefaults, _globalTextures);
 
-    /// <summary>Preflight every resource named by Assets/manifest.json, once per assembly.</summary>
+    // A group falls back to the assets it was loaded from, so its prefabs and code can name core IDs.
+    private T Lookup<T>(Func<Assets, Dictionary<string, T>> entries, string kind, string id)
+    {
+        for (var assets = this; assets != null; assets = assets.Parent)
+            if (entries(assets).TryGetValue(id, out var value)) return value;
+        throw new InvalidDataException(Group == AssetGroups.Core
+            ? $"Unknown {kind} '{id}'." : $"Unknown {kind} '{id}' in asset group '{Group}' and the core assets.");
+    }
+
+    /// <summary>
+    /// Preflight every core resource named by Assets/manifest.json, once per assembly. Assets come from the
+    /// assembly's embedded resources, or from asset packs beside the executable when the game was exported
+    /// with packs. Both give the same IDs. Groups declared in Assets/packs.json load later with <see cref="LoadGroup"/>.
+    /// </summary>
     public static Assets Load(Assembly assembly) => Cache.GetValue(assembly, static source =>
     {
         var resources = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -100,27 +140,19 @@ public sealed partial class Assets
             if (path.StartsWith("Assets/", StringComparison.Ordinal) && !resources.TryAdd(path[7..], name))
                 throw new InvalidDataException($"Duplicate game resource '{path}'.");
         }
-        Stream? Open(string path) =>
-            resources.TryGetValue(path, out string? name) ? source.GetManifestResourceStream(name) : null;
-        using var manifest = Open("manifest.json") ?? throw new InvalidDataException("Missing Assets/manifest.json.");
-        return Load(manifest, Open);
+        if (!resources.ContainsKey("manifest.json") && AssetPacks.Find() is { } packs)
+            return Load(packs);
+        return Load(new ResourceSource(source, resources));
     });
 
     /// <summary>
     /// Load manifest.json and the files it names from a directory, such as a project's Assets
     /// folder while it is being edited. Throws <see cref="InvalidDataException"/> naming the asset.
     /// </summary>
-    public static Assets LoadDirectory(string directory)
-    {
-        string root = Path.GetFullPath(directory);
-        Stream? Open(string path)
-        {
-            string file = Path.Combine(root, path);
-            return File.Exists(file) ? File.OpenRead(file) : null;
-        }
-        using var manifest = Open("manifest.json") ?? throw new InvalidDataException($"Missing manifest.json in '{root}'.");
-        return Load(manifest, Open);
-    }
+    public static Assets LoadDirectory(string directory) => Load(new DirectorySource(Path.GetFullPath(directory)));
+
+    /// <summary>Load core.mpak and the group packs in a directory written by <see cref="AssetPacks.Write"/>.</summary>
+    public static Assets LoadPacks(string directory) => Load(DiskPacks.Mount(Path.GetFullPath(directory)));
 
     /// <summary>
     /// Make <see cref="Load(Assembly)"/> return these assets for the assembly from now on. Hot reload
@@ -140,12 +172,34 @@ public sealed partial class Assets
     /// </summary>
     public static Assets Load(Stream manifest, Func<string, Stream?> open)
     {
+        using var copy = new MemoryStream();
+        manifest.CopyTo(copy);
+        return Load(new CallbackSource(copy.ToArray(), open));
+    }
+
+    private static Assets Load(AssetSource source)
+    {
+        byte[] manifest;
+        using (var stream = source.Open("manifest.json") ?? throw new InvalidDataException(source.MissingManifest))
+        {
+            using var copy = new MemoryStream();
+            stream.CopyTo(copy);
+            manifest = copy.ToArray();
+        }
+        AssetGroups groups;
+        // Callers of Load(manifest, open) answer every path, so that form loads one set without groups.
+        using (var rules = source is CallbackSource ? null : source.Open(AssetGroups.FileName)) groups = AssetGroups.Read(rules);
+        var assets = new Assets(source, manifest, groups, null, AssetGroups.Core);
+        assets.Read(null, default);
+        return assets;
+    }
+
+    private void Read(Action<string?>? decoded, CancellationToken token)
+    {
         try
         {
-            using var doc = JsonDocument.Parse(manifest, new JsonDocumentOptions { AllowDuplicateProperties = false });
-            var assets = new Assets();
-            assets.ReadManifest(doc.RootElement, open);
-            return assets;
+            using var doc = JsonDocument.Parse(_manifest, new JsonDocumentOptions { AllowDuplicateProperties = false });
+            ReadManifest(doc.RootElement, _source.Open, decoded, token);
         }
         catch (JsonException e)
         {
@@ -153,16 +207,46 @@ public sealed partial class Assets
         }
     }
 
-    private void ReadManifest(JsonElement root, Func<string, Stream?> open)
+    // Values are one to four numbers, textures "2d" or "color", in uniform and binding order.
+    private void ReadGlobals(JsonElement section)
+    {
+        if (section.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Expected an object of names in 'globals'.");
+        foreach (var entry in section.EnumerateObject())
+        {
+            var value = entry.Value;
+            if (value.ValueKind == JsonValueKind.String)
+            {
+                var kind = SurfaceShader.ParseKind(value.GetString());
+                if (kind is not (MaterialTextureKind.Data or MaterialTextureKind.Color))
+                    throw new InvalidDataException($"Expected \"2d\" or \"color\" for global '{entry.Name}'.");
+                _globalTextures.Add(new(entry.Name, kind.Value));
+                continue;
+            }
+            var numbers = value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().ToArray() : [];
+            if (numbers.Length is < 1 or > 4 || numbers.Any(n => n.ValueKind != JsonValueKind.Number
+                || !n.TryGetSingle(out float f) || !float.IsFinite(f)))
+                throw new InvalidDataException($"Expected one to four finite numbers for global '{entry.Name}'.");
+            var v = new float[4];
+            for (int i = 0; i < numbers.Length; i++) v[i] = numbers[i].GetSingle();
+            _globalNames.Add(entry.Name);
+            _globalDefaults.Add(new Vector4(v[0], v[1], v[2], v[3]));
+        }
+        try { _ = CreateGlobals(); }
+        catch (ArgumentException e) { throw new InvalidDataException($"Invalid 'globals'. {e.Message}"); }
+    }
+
+    private void ReadManifest(JsonElement root, Func<string, Stream?> open, Action<string?>? decoded, CancellationToken token)
     {
         if (root.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("Assets/manifest.json must contain an object.");
         string? atlasPath = null;
-        if (root.TryGetProperty("atlas", out var texture))
+        if (root.TryGetProperty("atlas", out var texture) && Mine(texture))
         {
             atlasPath = PathFor(texture, "atlas", ".png");
             Atlas = Decode("atlas", atlasPath, open, ReadPng);
             _metadata.Add(new("atlas", "atlas", atlasPath, Width: Atlas.Width, Height: Atlas.Height));
+            decoded?.Invoke(atlasPath);
         }
 
         var rigFiles = new Dictionary<string, SkinnedModel>(StringComparer.Ordinal);
@@ -177,11 +261,18 @@ public sealed partial class Assets
         var screenFiles = new Dictionary<string, ScreenShader>(StringComparer.Ordinal);
         var resolveFiles = new Dictionary<string, ResolveShader>(StringComparer.Ordinal);
         var prefabs = new Dictionary<string, string>(StringComparer.Ordinal);
+        var soundFiles = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         foreach (var section in root.EnumerateObject())
         {
             if (section.Name == "atlas")
                 continue;
-            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "screens" or "resolves" or "particles"))
+            if (section.Name == "globals")
+            {
+                // Globals are shared by every group and live with the core assets.
+                if (Group == AssetGroups.Core) ReadGlobals(section.Value);
+                continue;
+            }
+            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "screens" or "resolves" or "particles" or "sounds" or "fonts"))
                 throw new InvalidDataException($"Unsupported asset section '{section.Name}'.");
             if (section.Value.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException($"Expected an object of stable IDs in '{section.Name}'.");
@@ -191,6 +282,15 @@ public sealed partial class Assets
                 JsonElement value = entry.Value;
                 if (!ValidId(id))
                     throw new InvalidDataException($"Invalid ID '{id}' in '{section.Name}'.");
+                // Sprites follow the atlas and materials stay in the core group. Other entries follow their file.
+                if (!(section.Name switch
+                    {
+                        "materials" => Group == AssetGroups.Core,
+                        "sprites" => Mine(texture),
+                        _ => Mine(value)
+                    }))
+                    continue;
+                token.ThrowIfCancellationRequested();
 
                 switch (section.Name)
                 {
@@ -266,11 +366,20 @@ public sealed partial class Assets
                         _resolves.Add(id, resolve);
                         _metadata.Add(new("resolve", id, resolvePath) { Parameters = [.. resolve.Parameters] });
                         break;
+                    case "sounds":
+                        AddSound(id, value, open, soundFiles);
+                        break;
                     case "particles":
                         string effectPath = PathFor(value, id, ".json");
                         var effect = Decode(id, effectPath, open, ParticleEffect.Load);
                         _particles.Add(id, effect);
                         _metadata.Add(new("particles", id, effectPath));
+                        break;
+                    case "fonts":
+                        string fontPath = PathFor(value, id, ".ttf", ".otf", ".woff", ".woff2");
+                        var font = Decode(id, fontPath, open, stream => Rendering.Font.Load(stream));
+                        _fonts.Add(id, font);
+                        _metadata.Add(new("font", id, fontPath));
                         break;
                     case "prefabs":
                         if (prefabs.Count >= 4096) throw new InvalidDataException("More than 4096 prefabs.");
@@ -346,10 +455,12 @@ public sealed partial class Assets
                         _metadata.Add(new("material", id, Tint: hex));
                         break;
                 }
+                if (section.Name != "prefabs") decoded?.Invoke(EntryPath(section.Name, value));
             }
         }
         // Resolve references only after all asset IDs are known.
         if (prefabs.Count != 0) CompilePrefabs(prefabs, open);
+        foreach (var source in prefabs.Values) decoded?.Invoke(source);
     }
 
     private static bool ValidId(string id) => id.Length > 0 && char.IsAsciiLetterOrDigit(id[0]) &&
@@ -375,6 +486,75 @@ public sealed partial class Assets
         catch (Exception e) when (e is IOException or InvalidDataException)
         {
             // The project host reports the base exception, including during static initialization.
+            throw new InvalidDataException($"Asset '{id}' (Assets/{path}) failed to load. {e.Message}");
+        }
+    }
+
+    // A path, or { "path": "...", "stream": true, "loopStart": 1.5, "loopEnd": 9 } with times in seconds.
+    private void AddSound(string id, JsonElement value, Func<string, Stream?> open, Dictionary<string, byte[]> files)
+    {
+        bool? stream = null;
+        float? loopStart = null, loopEnd = null;
+        JsonElement pathValue = value;
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in value.EnumerateObject())
+                switch (property.Name)
+                {
+                    case "path": pathValue = property.Value; break;
+                    case "stream" when property.Value.ValueKind is JsonValueKind.True or JsonValueKind.False:
+                        stream = property.Value.GetBoolean();
+                        break;
+                    case "loopStart" when property.Value.TryGetSingle(out float start): loopStart = start; break;
+                    case "loopEnd" when property.Value.TryGetSingle(out float end): loopEnd = end; break;
+                    default: throw new InvalidDataException($"Sound '{id}' has an invalid property '{property.Name}'.");
+                }
+            if (pathValue.ValueKind == JsonValueKind.Object) throw new InvalidDataException($"Sound '{id}' needs a path.");
+        }
+        string path = PathFor(pathValue, id, ".ogg", ".wav");
+        if (!files.TryGetValue(path, out var bytes))
+        {
+            bytes = Decode(id, path, open, ReadAll);
+            files.Add(path, bytes);
+        }
+        var clip = Decode(id, path, _ => SoundClip.Load(bytes, stream));
+        if (loopStart != null || loopEnd != null)
+        {
+            try
+            {
+                clip = clip.WithLoop(loopStart ?? 0, loopEnd);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                throw new InvalidDataException($"Sound '{id}' needs 0 <= loopStart < loopEnd <= its duration of {clip.Duration:0.###} s.");
+            }
+        }
+        _sounds.Add(id, clip);
+        _metadata.Add(new("sound", id, path)
+        {
+            Sound = new(clip.Rate, clip.Channels, clip.Frames, clip.Duration, clip.Streamed, clip.LoopStart, clip.LoopEnd)
+        });
+    }
+
+    private static byte[] ReadAll(Stream stream)
+    {
+        if (stream.CanSeek && stream.Length > SoundFileLimit) throw new InvalidDataException("Sound files are limited to 512 MB.");
+        using var copy = new MemoryStream();
+        stream.CopyTo(copy);
+        if (copy.Length > SoundFileLimit) throw new InvalidDataException("Sound files are limited to 512 MB.");
+        return copy.ToArray();
+    }
+
+    private const long SoundFileLimit = 512L << 20;
+
+    private static T Decode<T>(string id, string path, Func<string, T> read)
+    {
+        try
+        {
+            return read(path);
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException)
+        {
             throw new InvalidDataException($"Asset '{id}' (Assets/{path}) failed to load. {e.Message}");
         }
     }

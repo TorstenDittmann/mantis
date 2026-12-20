@@ -258,6 +258,8 @@ public static class ScenePicker
                 var batch = _scene.Batches[draw];
                 var mesh = batch.Mesh;
                 if (mesh?.Vertices == null || mesh.Indices == null || batch.Instances == null) continue;
+                // Interface draws encode panels and glyphs in their instances. UI widgets do their own hit tests.
+                if (mesh.Ui != null) continue;
                 bool overlay = batch.Passes.HasFlag(RenderPass.Overlay);
                 bool world = (batch.Passes & ~RenderPass.Overlay) != 0;
                 bool sky = mesh.Surface == Surface.Sky && _scene.Lighting.HasValue;

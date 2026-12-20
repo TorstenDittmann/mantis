@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Mantis.Rendering;
 
@@ -9,14 +10,18 @@ namespace Mantis.Rendering;
 /// fills a Surface from the material factors and calls the function before lighting.
 /// Create instances with <see cref="CreateMaterial"/>. See docs/surface-shaders.md.
 /// </summary>
-public sealed class SurfaceShader
+public sealed partial class SurfaceShader
 {
     /// <summary>Named vec4 inputs shared by every draw of one material instance.</summary>
     public const int ParameterLimit = 4;
+    /// <summary>Named textures one function can declare. Shaders with textures draw without SurfaceMaps.</summary>
+    public const int TextureLimit = 4;
     // Draw selector after PbrMaterial (8) and SurfaceMaps (9).
     public const int ShaderId = 10;
     /// <summary>Draw selector for a surface shader on a mesh that also has SurfaceMaps.</summary>
     public const int MappedShaderId = 11;
+    // An unlit sky: the mesh follows the camera and sits on the far plane, like Surface.Sky.
+    public const int SkyShaderId = 12;
 
     private readonly Vector4[] _defaults;
     private readonly string[] _names;
@@ -29,8 +34,11 @@ public sealed class SurfaceShader
     /// <param name="glsl">Surface function and parameter macros appended to the WebGL template.</param>
     /// <param name="mappedWgsl">Optional module compiled with MAPPED, for meshes with SurfaceMaps.</param>
     /// <param name="vertex">Optional vertex function compiled into every program that draws the mesh.</param>
+    /// <param name="unlit">True when the code is an unlit function, void unlit(inout Unlit u, SurfaceInput i).</param>
+    /// <param name="textures">Named textures the function samples, in binding order.</param>
     public SurfaceShader(string name, IReadOnlyList<string> parameters, IReadOnlyList<Vector4> defaults,
-        string wgsl, string glsl, string? mappedWgsl = null, SurfaceVertex? vertex = null)
+        string wgsl, string glsl, string? mappedWgsl = null, SurfaceVertex? vertex = null, bool unlit = false,
+        IReadOnlyList<MaterialTextureSlot>? textures = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(parameters);
@@ -57,6 +65,43 @@ public sealed class SurfaceShader
         Glsl = glsl;
         MappedWgsl = mappedWgsl;
         Vertex = vertex;
+        Unlit = unlit;
+        textures ??= [];
+        if (textures.Count > TextureLimit) throw new ArgumentException($"Expected at most {TextureLimit} textures.", nameof(textures));
+        for (int i = 0; i < textures.Count; i++)
+        {
+            var slot = textures[i];
+            if (!IsName(slot.Name) || !Enum.IsDefined(slot.Kind))
+                throw new ArgumentException($"Invalid surface texture '{slot.Name}'.", nameof(textures));
+            if (_names.Contains(slot.Name) || textures.Take(i).Any(t => t.Name == slot.Name))
+                throw new ArgumentException($"Duplicate surface name '{slot.Name}'.", nameof(textures));
+        }
+        if (textures.Count > 0 && mappedWgsl != null)
+            throw new ArgumentException("A surface with textures has no SurfaceMaps variant.", nameof(mappedWgsl));
+        Textures = Array.AsReadOnly(textures.ToArray());
+        // The prepared body holds the project source after its line marker.
+        string source = glsl[(glsl.IndexOf("#line 1 1\n", StringComparison.Ordinal) is var at and >= 0 ? at : 0)..];
+        ReadsSceneDepth = SceneDistanceCall().IsMatch(source);
+        ReadsSceneColor = SceneColorCall().IsMatch(source);
+    }
+
+    /// <summary>Named textures in binding order. Set them on a material with ShaderMaterial.With.</summary>
+    public IReadOnlyList<MaterialTextureSlot> Textures { get; }
+    /// <summary>True when the function calls sceneDistance, so a transparent draw schedules the camera depth.</summary>
+    public bool ReadsSceneDepth { get; }
+    /// <summary>True when the function calls sceneColor, so a transparent draw schedules a copy of the opaque world.</summary>
+    public bool ReadsSceneColor { get; }
+
+    [GeneratedRegex(@"\bsceneDistance\s*\(")]
+    private static partial Regex SceneDistanceCall();
+    [GeneratedRegex(@"\bsceneColor\s*\(")]
+    private static partial Regex SceneColorCall();
+
+    internal int TextureIndex(string name)
+    {
+        for (int i = 0; i < Textures.Count; i++)
+            if (Textures[i].Name == name) return i;
+        throw new KeyNotFoundException($"Surface '{Name}' has no texture '{name}'. Declared: {string.Join(", ", Textures.Select(t => t.Name))}.");
     }
 
     public string Name { get; }
@@ -74,16 +119,21 @@ public sealed class SurfaceShader
     /// It moves vertices in the color, transparent, shadow, depth and motion programs alike.
     /// </summary>
     public SurfaceVertex? Vertex { get; }
+    /// <summary>
+    /// True for an unlit function. Its color skips the sun, local lights, shadows, the environment and
+    /// weather, and reaches the image scaled only by exposure and, if the material state asks, haze.
+    /// </summary>
+    public bool Unlit { get; }
 
     /// <summary>The value a new material instance assigns to a parameter.</summary>
     public Vector4 Default(string parameter) => _defaults[IndexOf(parameter)];
 
     /// <summary>Create a reusable material instance with default parameters.</summary>
-    public ShaderMaterial CreateMaterial(PbrMaterial factors)
+    public ShaderMaterial CreateMaterial(PbrMaterial factors, MaterialState state = default)
     {
         var values = new Vector4[ParameterLimit];
         _defaults.CopyTo(values, 0);
-        return new ShaderMaterial(this, factors, values);
+        return new ShaderMaterial(this, factors, values, state);
     }
 
     internal int IndexOf(string parameter)
@@ -104,6 +154,8 @@ public sealed class SurfaceShader
         json.WriteStartObject();
         json.WriteString("format", Format);
         json.WriteString("name", Name);
+        // Lit files keep their exact bytes. An SDK that predates unlit functions rejects the field.
+        if (Unlit) json.WriteString("lighting", "unlit");
         json.WriteStartArray("parameters");
         for (int i = 0; i < _names.Length; i++)
         {
@@ -116,6 +168,18 @@ public sealed class SurfaceShader
             json.WriteEndObject();
         }
         json.WriteEndArray();
+        if (Textures.Count > 0)
+        {
+            json.WriteStartArray("textures");
+            foreach (var slot in Textures)
+            {
+                json.WriteStartObject();
+                json.WriteString("name", slot.Name);
+                json.WriteString("kind", KindName(slot.Kind));
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
+        }
         json.WriteString("glsl", Glsl);
         json.WriteString("wgsl", Wgsl);
         if (MappedWgsl != null) json.WriteString("mappedWgsl", MappedWgsl);
@@ -157,6 +221,15 @@ public sealed class SurfaceShader
                 if (values.GetArrayLength() != 4) throw new InvalidDataException("Expected four default values.");
                 defaults.Add(new Vector4(values[0].GetSingle(), values[1].GetSingle(), values[2].GetSingle(), values[3].GetSingle()));
             }
+            bool unlit = false;
+            if (root.TryGetProperty("lighting", out _))
+                unlit = Text(root, "lighting") == "unlit"
+                    ? true : throw new InvalidDataException("Expected lighting 'unlit'. Run mantis prepare again.");
+            var textures = new List<MaterialTextureSlot>();
+            if (root.TryGetProperty("textures", out var declared))
+                foreach (var slot in declared.EnumerateArray())
+                    textures.Add(new(Text(slot, "name"), ParseKind(Text(slot, "kind"))
+                        ?? throw new InvalidDataException("Unknown texture kind. Run mantis prepare again.")));
             SurfaceVertex? vertex = null;
             if (root.TryGetProperty("vertex", out var stage))
             {
@@ -165,7 +238,7 @@ public sealed class SurfaceShader
                     programs[4], programs[5], programs[6]);
             }
             return new SurfaceShader(Text(root, "name"), names, defaults, Text(root, "wgsl"), Text(root, "glsl"),
-                root.TryGetProperty("mappedWgsl", out _) ? Text(root, "mappedWgsl") : null, vertex);
+                root.TryGetProperty("mappedWgsl", out _) ? Text(root, "mappedWgsl") : null, vertex, unlit, textures);
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or FormatException or ArgumentException or InvalidOperationException)
         {
@@ -175,6 +248,23 @@ public sealed class SurfaceShader
         static string Text(JsonElement element, string name) =>
             element.GetProperty(name).GetString() ?? throw new InvalidDataException($"Expected string '{name}'.");
     }
+
+    /// <summary>The recipe and file name of a texture kind: "2d", "color" or "3d".</summary>
+    public static string KindName(MaterialTextureKind kind) => kind switch
+    {
+        MaterialTextureKind.Color => "color",
+        MaterialTextureKind.Volume => "3d",
+        _ => "2d"
+    };
+
+    /// <summary>The kind a recipe names, or null.</summary>
+    public static MaterialTextureKind? ParseKind(string? name) => name switch
+    {
+        "2d" => MaterialTextureKind.Data,
+        "color" => MaterialTextureKind.Color,
+        "3d" => MaterialTextureKind.Volume,
+        _ => null
+    };
 
     /// <summary>Lowercase-first ASCII letters and digits. GLSL reserves gl_ and Mantis reserves the mantis prefix.</summary>
     public static bool IsName(string? name) =>
@@ -247,17 +337,47 @@ public sealed class SurfaceVertex
 public sealed class ShaderMaterial
 {
     private readonly Vector4[] _values;
+    // TextureMap for 2D slots and VolumeTexture for 3D ones, by declaration order. Null samples white.
+    private readonly object?[] _textures;
 
-    internal ShaderMaterial(SurfaceShader shader, PbrMaterial factors, Vector4[] values)
+    internal ShaderMaterial(SurfaceShader shader, PbrMaterial factors, Vector4[] values, MaterialState state = default,
+        object?[]? textures = null)
     {
         if (factors.Region is null) factors.Validate(Atlas.White);
         for (int i = 0; i < values.Length; i++) SurfaceShader.Finite(values[i], nameof(values));
+        state.Validate();
         Shader = shader;
         Factors = factors;
         _values = values;
+        State = state;
+        _textures = textures ?? new object?[shader.Textures.Count];
+    }
+
+    /// <summary>The texture bound to a declared slot, or null for one white texel.</summary>
+    public object? Texture(string name) => _textures[Shader.TextureIndex(name)];
+    /// <summary>The TextureMap or VolumeTexture in declaration order, or null.</summary>
+    public object? TextureAt(int index) => _textures[index];
+
+    /// <summary>Return a new instance with a 2D texture (Data or Color slot) bound. Null unbinds it.</summary>
+    public ShaderMaterial With(string texture, TextureMap? map) => WithTexture(texture, map, volume: false);
+
+    /// <summary>Return a new instance with a 3D texture (Volume slot) bound. Null unbinds it.</summary>
+    public ShaderMaterial With(string texture, VolumeTexture? volume) => WithTexture(texture, volume, volume: true);
+
+    private ShaderMaterial WithTexture(string name, object? texture, bool volume)
+    {
+        int index = Shader.TextureIndex(name);
+        if (texture != null && (Shader.Textures[index].Kind == MaterialTextureKind.Volume) != volume)
+            throw new ArgumentException($"Texture '{name}' of surface '{Shader.Name}' is " +
+                $"{SurfaceShader.KindName(Shader.Textures[index].Kind)}.", nameof(name));
+        var textures = (object?[])_textures.Clone();
+        textures[index] = texture;
+        return new ShaderMaterial(Shader, Factors, (Vector4[])_values.Clone(), State, textures);
     }
 
     public SurfaceShader Shader { get; }
+    /// <summary>Blending, depth, culling, fog and draw order. The default keeps the pass's state.</summary>
+    public MaterialState State { get; }
     /// <summary>Starting values for the Surface struct, including an optional packed atlas region.</summary>
     public PbrMaterial Factors { get; }
 
@@ -271,12 +391,15 @@ public sealed class ShaderMaterial
     {
         var values = (Vector4[])_values.Clone();
         values[Shader.IndexOf(parameter)] = value;
-        return new ShaderMaterial(Shader, Factors, values);
+        return new ShaderMaterial(Shader, Factors, values, State, _textures);
     }
 
     /// <inheritdoc cref="With(string, Vector4)"/>
     public ShaderMaterial With(string parameter, float value) => With(parameter, new Vector4(value, 0, 0, 0));
 
     /// <summary>Return a new instance with different factors and the same parameters.</summary>
-    public ShaderMaterial With(PbrMaterial factors) => new(Shader, factors, (Vector4[])_values.Clone());
+    public ShaderMaterial With(PbrMaterial factors) => new(Shader, factors, (Vector4[])_values.Clone(), State, _textures);
+
+    /// <summary>Return a new instance with different blending, depth, culling, fog or order.</summary>
+    public ShaderMaterial With(MaterialState state) => new(Shader, Factors, (Vector4[])_values.Clone(), state, _textures);
 }

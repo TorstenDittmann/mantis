@@ -190,6 +190,8 @@ jobs:
           dotnet run tests/sdk-smoke.cs -- artifacts/packages
       - name: Verify Outpost without a display
         run: dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Outpost --verify --expect-complete
+      - name: Exercise window modes, monitors, pointer, clipboard and rumble on the desktop
+        run: dotnet run tests/window-smoke.cs
       - name: Package the native player
         run: dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export desktop --project samples/Outpost --out artifacts/outpost
       - name: Check that the player carries its wgpu-native library

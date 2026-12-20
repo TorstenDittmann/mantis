@@ -37,7 +37,7 @@ jobs:
       - name: Install software rendering and browser test dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y libvulkan1 mesa-vulkan-drivers xvfb xauth xdotool x11-xserver-utils glslang-tools
+          sudo apt-get install -y libvulkan1 mesa-vulkan-drivers xvfb xauth xdotool x11-xserver-utils glslang-tools weston
           driver=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
           test -f "$driver"
           echo "VK_DRIVER_FILES=$driver" >> "$GITHUB_ENV"
@@ -51,10 +51,16 @@ jobs:
         run: dotnet run tests/commands-smoke.cs -- --visual
       - name: Exercise relative mouse input, keyboard, focus and virtual controllers
         run: dotnet run tests/command-native-smoke.cs
+      - name: Drive a game-owned loop with 35 remappable actions headless and in a window
+        run: dotnet run tests/picket-smoke.cs
       - name: Verify menus, text input, controller disconnect and display scaling
         run: dotnet run tests/playability-smoke.cs
+      - name: Exercise window modes, monitors, pointer, clipboard and rumble on X11 and native Wayland
+        run: dotnet run tests/window-smoke.cs
       - name: Verify profile reload, backup recovery and replay isolation
         run: dotnet run tests/profile-smoke.cs
+      - name: Export every desktop target from Linux, check the archives and run the Linux build from asset packs
+        run: dotnet run tests/cross-export-smoke.cs -- --run
       - name: Exercise world traversal and repeated edits within the software budgets
         env:
           LP_NUM_THREADS: '2'
@@ -72,6 +78,10 @@ jobs:
         run: dotnet run tests/surface-smoke.cs
       - name: Prepare a vertex function and match a CPU bend in shadows, depth and motion vectors on Vulkan and WebGPU
         run: dotnet run tests/vertex-smoke.cs
+      - name: Prepare an unlit function and compare every blend, depth, culling and fog combination with a reference on Vulkan and WebGPU
+        run: dotnet run tests/unlit-smoke.cs
+      - name: Prepare functions that read scene depth and color, their own 2D and 3D textures, globals, instance data and the sky, and compare each with a reference on Vulkan and WebGPU
+        run: dotnet run tests/inputs-smoke.cs
       - name: Prepare a screen function and compare view, main screen and row lenses with a reference on Vulkan and WebGL
         run: dotnet run tests/screen-smoke.cs
       - name: Prepare a resolve function and compare accumulated splats, depth tests and soft fades with a reference on Vulkan and WebGPU
@@ -92,6 +102,8 @@ jobs:
         run: dotnet run tests/reflections-smoke.cs
       - name: Compare automatic exposure, grading, a focus pull and motion blur with a reference on Vulkan and WebGL
         run: dotnet run tests/effects-smoke.cs -- --timings
+      - name: Draw German, Russian and Chinese font text and an interface screen, match a CPU rasterizer and compare Vulkan with WebGPU
+        run: dotnet run tests/fonts-smoke.cs
       - name: Check fixed render scales, a sharp HUD and two crossings of an expensive view with dynamic resolution on Vulkan and WebGPU
         run: dotnet run tests/resolution-smoke.cs
       - name: Time each effect's first frame with a cold and a warm pipeline cache, and invalidate it by shader edits and driver changes, on Vulkan and WebGPU
@@ -132,6 +144,8 @@ jobs:
         run: dotnet run tests/web-smoke.cs
       - name: Export a project and take over its recorded run
         run: dotnet run tests/project-web-smoke.cs
+      - name: Fetch asset packs in the browser and match the embedded export
+        run: dotnet run tests/packs-web-smoke.cs
       - name: Cross-fade and bend looping sounds in the browser
         run: dotnet run tests/loops-web-smoke.cs
       - name: Load selected assets from detached desktop and web bundles

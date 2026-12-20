@@ -145,9 +145,25 @@ public static class RenderProbe
     /// <summary>A temporary directory that is removed on dispose.</summary>
     public sealed class Scratch : IDisposable
     {
-        public Scratch(string prefix) => Path = Directory.CreateTempSubdirectory(prefix).FullName;
+        public Scratch(string prefix) => Path = Resolved(Directory.CreateTempSubdirectory(prefix).FullName);
         public string Path { get; }
         public void Dispose() => Directory.Delete(Path, recursive: true);
+
+        // macOS keeps temporary folders under /var, a link to /private/var. MSBuild writes a fixture's project
+        // references relative to the unresolved path, and those then climb out of /private. Use the real path.
+        private static string Resolved(string path)
+        {
+            if (OperatingSystem.IsWindows())
+                return path;
+            var current = "/";
+            foreach (var part in path.Split('/', StringSplitOptions.RemoveEmptyEntries))
+            {
+                current = System.IO.Path.Combine(current, part);
+                if (new DirectoryInfo(current).ResolveLinkTarget(returnFinalTarget: true) is { } target)
+                    current = target.FullName;
+            }
+            return current;
+        }
     }
 
     private static string Run(string workingDirectory, string runtime, TimeSpan timeout, bool capture, string file, string[] args, string? input = null)
