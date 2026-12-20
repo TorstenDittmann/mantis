@@ -16,7 +16,7 @@ namespace Mantis.Gpu;
 public static unsafe partial class Api
 {
     /// <summary>Raise when the recipe encoding or key changes, so older caches are discarded.</summary>
-    private const int RecipeFormat = 1;
+    private const int RecipeFormat = 2;
 
     /// <summary>Pipeline creation counters for a device, with and without a cache.</summary>
     public sealed record GPUPipelineStats
@@ -357,6 +357,7 @@ public static unsafe partial class Api
                 w.Write(shader.Samplers);
                 w.Write(shader.Uniforms);
                 w.Write(shader.Multisampled);
+                w.Write(shader.Volumes);
             }
             var i = pipeline.Info;
             w.Write((int)i.PrimitiveType);
@@ -407,6 +408,7 @@ public static unsafe partial class Api
                 Samplers = r.ReadUInt32(),
                 Uniforms = r.ReadUInt32(),
                 Multisampled = r.ReadUInt32(),
+                Volumes = r.ReadUInt32(),
                 Stage = s == 0 ? GPUShaderStage.Vertex : GPUShaderStage.Fragment
             };
             if (!cache.Modules.TryGetValue(hash, out shader.Module))

@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.InteropServices;
 using Mantis.Rendering;
 using static Mantis.Gpu.Api;
@@ -96,7 +97,7 @@ public partial class GpuHost
                     samples: samples, vertexCode: mapped ? vertex?.Cutout : vertex?.Shadow, cull: cull),
                 SurfaceProgram.Motion => CreateMotionPipeline(mapped, mapped ? vertex!.MappedMotion : vertex!.Motion),
                 SurfaceProgram.Accumulate => AccumulatePipeline(vertex!.Accumulate),
-                _ => CreatePipeline(mapped ? "mapped" : "custom", mapped ? MappedSamplers : LitSamplers,
+                _ => CreatePipeline(mapped ? "mapped" : "custom", SurfaceSamplers,
                     samples: samples, transparent: program == SurfaceProgram.Transparent, surface: shader,
                     vertexCode: vertex == null ? null : mapped ? vertex.Mapped : vertex.Color, cull: cull,
                     material: state.IsPassDefault ? null : state)
@@ -132,16 +133,35 @@ public partial class GpuHost
         _surfacePipelines.Clear();
     }
 
-    private static void PushSurface(nint commands, ShaderMaterial material)
+    // Every surface program samples 16 slots. Unmapped: the lit nine, the opaque copy, four material
+    // textures and two global textures. Mapped: the mapped fourteen and the two global textures.
+    private const uint SurfaceSamplers = 16;
+
+    // The SurfaceParameters block: four parameters, the scene input flags and sixteen global values.
+    private readonly Vector4[] _surfaceBlock = new Vector4[SurfaceShader.ParameterLimit + 1 + MaterialGlobals.ValueLimit];
+    // Which scene inputs the current pass provides, and the scene's globals.
+    private Vector4 _surfaceInputs;
+    private MaterialGlobals? _globals;
+
+    private ReadOnlySpan<byte> SurfaceBlock(ShaderMaterial material)
     {
-        var bytes = MemoryMarshal.AsBytes(material.Values);
+        material.Values.CopyTo(_surfaceBlock);
+        _surfaceBlock[SurfaceShader.ParameterLimit] = _surfaceInputs;
+        if (_globals != null) _globals.Values.CopyTo(_surfaceBlock.AsSpan(SurfaceShader.ParameterLimit + 1));
+        else Array.Clear(_surfaceBlock, SurfaceShader.ParameterLimit + 1, MaterialGlobals.ValueLimit);
+        return MemoryMarshal.AsBytes(_surfaceBlock.AsSpan());
+    }
+
+    private void PushSurface(nint commands, ShaderMaterial material)
+    {
+        var bytes = SurfaceBlock(material);
         PushGPUFragmentUniformData(commands, 1, bytes, (uint)bytes.Length);
     }
 
     // A vertex function reads the same parameter block from the second vertex uniform slot.
-    private static void PushVertexSurface(nint commands, ShaderMaterial material)
+    private void PushVertexSurface(nint commands, ShaderMaterial material)
     {
-        var bytes = MemoryMarshal.AsBytes(material.Values);
+        var bytes = SurfaceBlock(material);
         PushGPUVertexUniformData(commands, 1, bytes, (uint)bytes.Length);
     }
 }

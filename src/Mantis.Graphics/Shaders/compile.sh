@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 shaders="scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag post.vert post.frag \
-         mapped.vert mapped.frag cutout.vert cutout.frag custom.vert fog.vert fog.frag \
+         mapped.vert mapped.frag cutout.vert cutout.frag custom.vert custommapped.vert fog.vert fog.frag \
          bloom.vert bloom.frag motion.vert motion.frag motionmapped.vert motionmapped.frag \
          taa.vert taa.frag effects.vert effects.frag ssao.vert ssao.frag accum.vert accum.frag"
 variant() { # shader: sets source and define
@@ -17,6 +17,7 @@ variant() { # shader: sets source and define
         mapped.*) source=lit.${1#*.}; define=-DMAPPED ;;
         cutout.*) source=lit.${1#*.}; define="-DMAPPED -DSHADOW" ;;
         custom.vert) source=lit.vert; define=-DCUSTOM ;;
+        custommapped.vert) source=lit.vert; define="-DMAPPED -DCUSTOM" ;;
         bloom.vert|taa.vert|effects.vert|ssao.vert) source=post.vert ;;
         motionmapped.*) source=motion.${1#*.}; define=-DMAPPED ;;
     esac

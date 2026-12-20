@@ -308,4 +308,96 @@ public sealed class SurfaceShaderTests
         Assert.Contains("void unlit(inout Unlit u, SurfaceInput i)", error.Message);
         Assert.Throws<InvalidDataException>(() => ShaderTools.ValidateSource(Encoding.ASCII.GetBytes(ok), "beam.glsl"));
     }
+
+    [Fact]
+    public void TexturesRoundTripBindByKindAndSceneReadsAreDetected()
+    {
+        MaterialTextureSlot[] slots = [new("ramp", MaterialTextureKind.Data), new("tint", MaterialTextureKind.Color),
+            new("cloud", MaterialTextureKind.Volume)];
+        const string body = "uniform highp sampler2D ramp;\n#line 1 1\n" +
+            "void unlit(inout Unlit u, SurfaceInput i) { u.color = sceneColor(i.screen) * sceneDistance (i.screen); }\n";
+        var shader = new SurfaceShader("haze", [], [], Wgsl, body, unlit: true, textures: slots);
+        Assert.True(shader.ReadsSceneDepth && shader.ReadsSceneColor);
+        Assert.False(Shader("patina").ReadsSceneDepth || Shader("patina").ReadsSceneColor);
+        using var file = new MemoryStream();
+        shader.Save(file);
+        var loaded = SurfaceShader.Load(new MemoryStream(file.ToArray()));
+        Assert.Equal(slots, loaded.Textures);
+        Assert.True(loaded.ReadsSceneColor);
+        // Own textures use the slots surface maps would need.
+        Assert.Throws<ArgumentException>(() => new SurfaceShader("haze", [], [], Wgsl, body, MappedWgsl, textures: slots));
+        using var plain = new MemoryStream();
+        Shader("patina").Save(plain);
+        Assert.DoesNotContain("textures", Encoding.UTF8.GetString(plain.ToArray()));
+
+        var image = new TextureMap(Atlas.White);
+        var volume = new VolumeTexture(2, 2, 2, new byte[32]);
+        var material = shader.CreateMaterial(Copper).With("ramp", image).With("cloud", volume);
+        Assert.Same(image, material.Texture("ramp"));
+        Assert.Same(volume, material.Texture("cloud"));
+        Assert.Null(material.Texture("tint"));
+        Assert.Same(image, material.With(new MaterialState { Blend = MaterialBlend.Add }).Texture("ramp"));
+        Assert.Throws<ArgumentException>(() => material.With("cloud", image));
+        Assert.Throws<ArgumentException>(() => material.With("ramp", volume));
+        Assert.Throws<KeyNotFoundException>(() => material.With("missing", image));
+        Assert.Throws<ArgumentException>(() => new VolumeTexture(2, 2, 2, new byte[31]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new VolumeTexture(257, 1, 1, new byte[257 * 4]));
+        var slices = VolumeTexture.FromSlices(new Atlas(1, 4, new byte[16]), 2);
+        Assert.Equal((1, 2, 2), (slices.Width, slices.Height, slices.Depth));
+    }
+
+    [Fact]
+    public void GlobalsStartAtTheirDefaultsAndLoadFromTheManifest()
+    {
+        var globals = new MaterialGlobals(["wind", "wet"], [new(1, 0, 0, 0), Vector4.Zero],
+            [new("heat", MaterialTextureKind.Data)]);
+        Assert.Equal(new Vector4(1, 0, 0, 0), globals["wind"]);
+        globals["wet"] = new(.5f, 0, 0, 0);
+        Assert.Equal(new Vector4(.5f, 0, 0, 0), globals.Values[1]);
+        Assert.Equal(MaterialGlobals.ValueLimit, globals.Values.Length);
+        Assert.Throws<KeyNotFoundException>(() => globals["rain"]);
+        Assert.Throws<ArgumentOutOfRangeException>(() => globals["wind"] = new(float.NaN, 0, 0, 0));
+        var map = new TextureMap(Atlas.White);
+        globals.SetTexture("heat", map);
+        Assert.Same(map, globals.Texture("heat"));
+        Assert.Throws<KeyNotFoundException>(() => globals.SetTexture("wind", map));
+        Assert.Throws<ArgumentException>(() => new MaterialGlobals(["wind"], [Vector4.Zero], [new("wind", MaterialTextureKind.Data)]));
+        Assert.Throws<ArgumentException>(() => new MaterialGlobals([], [], [new("fog3", MaterialTextureKind.Volume)]));
+
+        var manifest = new MemoryStream(Encoding.UTF8.GetBytes("""{"globals": {"wind": [1, 2], "heat": "color"}}"""));
+        var loaded = Assets.Load(manifest, _ => null).CreateGlobals();
+        Assert.Equal(["wind"], loaded.Names);
+        Assert.Equal(new Vector4(1, 2, 0, 0), loaded["wind"]);
+        Assert.Equal([new MaterialTextureSlot("heat", MaterialTextureKind.Color)], loaded.Textures);
+        var volume = new MemoryStream(Encoding.UTF8.GetBytes("""{"globals": {"heat": "3d"}}"""));
+        Assert.Throws<InvalidDataException>(() => Assets.Load(volume, _ => null));
+    }
+
+    [Fact]
+    public void InstanceDataMatchesTheInstancesAndOnlyUnlitFunctionsDrawTheSky()
+    {
+        var shader = Shader("patina");
+        var lighting = new Lighting(Lighting.DirectionalShadow(Vector3.Zero, Vector3.UnitY, 8, 1024), new(0, 0, 5, 0),
+            new(0, 0, 0, 1), default, default);
+        Scene With(Batch batch) => new() { Lighting = lighting, Batches = { batch } };
+        var cube = Geometry.Cube;
+        var mesh = new Mesh(cube.Vertices, cube.Indices) { Shading = shader.CreateMaterial(Copper) };
+        RenderGraph.ForScene(With(new Batch(mesh, One) { Data = [Vector4.One] }));
+        var error = Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(With(new Batch(mesh, One) { Data = [] })));
+        Assert.Contains("Batch.Data", error.Message);
+
+        var lit = new Mesh(cube.Vertices, cube.Indices) { Surface = Surface.Sky, Shading = shader.CreateMaterial(Copper) };
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(With(new Batch(lit, One))));
+        var unlit = new SurfaceShader("sky", [], [], Wgsl, "void unlit(inout Unlit u, SurfaceInput i) {}", unlit: true);
+        var sky = new Mesh(cube.Vertices, cube.Indices) { Surface = Surface.Sky, Shading = unlit.CreateMaterial(Copper) };
+        RenderGraph.ForScene(With(new Batch(sky, One)));
+
+        // A transparent function that reads the camera depth or the opaque world schedules them.
+        var reader = new SurfaceShader("fade", [], [], Wgsl,
+            "#line 1 1\nvoid unlit(inout Unlit u, SurfaceInput i) { u.alpha = sceneDistance(i.screen); }", unlit: true);
+        var fade = new Mesh(cube.Vertices, cube.Indices) { Shading = reader.CreateMaterial(Copper) };
+        var plan = RenderGraph.ForScene(With(new Batch(fade, One) { Passes = RenderPass.Transparent }));
+        Assert.True(plan.Produces(FrameResource.SceneDepth));
+        Assert.False(RenderGraph.ForScene(With(new Batch(fade, One))).Produces(FrameResource.SceneDepth));
+    }
 }

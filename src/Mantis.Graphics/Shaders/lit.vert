@@ -47,13 +47,26 @@ layout(location=7) in vec4 model3;
 layout(location=4) in mat4 model;
 #endif
 layout(location=8) in vec4 tint;
+// Programs that draw a surface or unlit function in color read the batch's second vec4 per instance.
+#if !defined(SHADOW) && (defined(CUSTOM) || defined(VERTEX))
+#define INSTANCE_DATA
+layout(location=10) in vec4 instanceData;
+VARY(15) flat out vec4 surfaceData;
+#endif
 #ifdef VERTEX
 // A project vertex function follows this template, after its parameter macros. It moves world
 // positions and normals in the color, shadow, depth and motion programs alike. See docs/surface-shaders.md.
 #ifdef WEB
 uniform vec4 surfaceParameters[4];
+uniform vec4 mantisInputs;
+uniform vec4 mantisGlobals[16];
 #else
-layout(set=1, binding=1, std140) uniform SurfaceParameters { vec4 surfaceParameters[4]; };
+// The same block as the fragment stage: parameters, scene input flags and the project's globals.
+layout(set=1, binding=1, std140) uniform SurfaceParameters {
+    vec4 surfaceParameters[4];
+    vec4 mantisInputs;
+    vec4 mantisGlobals[16];
+};
 #endif
 struct Vertex {
     vec3 position;
@@ -167,12 +180,19 @@ void main() {
         p.xz += vec2(.085,.046) * wave * clamp(p.y*.18+.16, 0., 1.);
     }
 #endif
+#if defined(CUSTOM) && !defined(MAPPED)
+    // A shaded sky (selector 12) follows the camera and sits on the far plane, like Surface.Sky.
+    if (material.x == 12.) p = eyeTime.xyz + (p - model[3].xyz);
+#endif
 #ifdef SHADOW
     gl_Position = lightViewProjection * vec4(p, 1.);
 #else
     gl_Position = viewProjection * vec4(p, 1.);
 #ifndef MAPPED
     if (material.x == 7.) gl_Position.z = gl_Position.w;
+#ifdef CUSTOM
+    if (material.x == 12.) gl_Position.z = gl_Position.w;
+#endif
 #endif
     vec3 n = vec3(0.,1.,0.);
 #ifdef VERTEX
@@ -191,7 +211,7 @@ void main() {
 #endif
     world = p;
     surfaceNormal = n;
-#ifdef CUSTOM
+#if defined(CUSTOM) && !defined(MAPPED)
     // Surface functions receive the instance color separately as a parameter.
     albedo = vertexColor;
     coord = uv;
@@ -214,6 +234,9 @@ void main() {
     pointSource = flash;
 #endif
     fog = haze;
+#ifdef INSTANCE_DATA
+    surfaceData = instanceData;
+#endif
     // The fourth transmission component is free in every program and carries the soft distance.
     screenPosition = vec4(gl_Position.xyw, pbrTransmission.w);
 #ifndef MAPPED

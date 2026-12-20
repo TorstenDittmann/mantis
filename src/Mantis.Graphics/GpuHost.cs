@@ -543,7 +543,8 @@ public partial class GpuHost : IDisposable
         ShaderMaterial? previousShading = null;
         SurfaceMaps? previousMaps = null;
         nint bound = pipeline;
-        Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[3];
+        Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[4];
+        ShaderMaterial? boundTextures = null;
         // Debug captures name each draw of the main camera's color passes.
         bool debug = _debug != DebugView.None && lit && !shadow && !camera && active == null;
         if (debug) uniforms.Material.W = (float)_debug;
@@ -556,6 +557,9 @@ public partial class GpuHost : IDisposable
         // Soft edges read the main camera's depth, so camera views draw them hard.
         bool softPass = required == RenderPass.Transparent && _activeView == null;
         float previousSoft = 0;
+        // Surface and unlit functions read the camera depth and the opaque copy only in the main
+        // transparent pass, where both hold the finished opaque world.
+        _surfaceInputs = new Vector4(softPass && _sceneDepth != 0 ? 1 : 0, softPass && _sampleRefraction ? 1 : 0, 0, 0);
         int index = -1;
         foreach (var batch in scene.Batches)
         {
@@ -596,16 +600,24 @@ public partial class GpuHost : IDisposable
             if (!ReferenceEquals(maps, previousMaps))
             {
                 if (!shadow || maps != null) BindMaterial(pass, maps, shadow);
+                boundTextures = null;
                 previous = null;
                 previousMaps = maps;
             }
+            // Programs that draw other meshes reuse the slots after their own, so rebind them for each material.
+            if (own && !shadow && !ReferenceEquals(boundTextures, shading))
+            {
+                BindSurfaceTextures(pass, shading!, maps != null);
+                boundTextures = shading;
+            }
+            else if (!own) boundTextures = null;
             float soft = softPass ? batch.SoftDistance : 0;
             if (lit && (debug || previous != mesh.Surface || previousMaterial != mesh.Material || previousShading != shading ||
                 previousSoft != soft))
             {
                 uniforms.Material.Z = debug ? index : 0;
                 uniforms.Material.X = maps != null ? shading != null ? SurfaceShader.MappedShaderId : SurfaceMaps.ShaderId
-                    : shading != null ? SurfaceShader.ShaderId : mesh.Material.HasValue ? PbrMaterial.ShaderId : (float)mesh.Surface;
+                    : shading != null ? mesh.Surface == Surface.Sky ? SurfaceShader.SkyShaderId : SurfaceShader.ShaderId : mesh.Material.HasValue ? PbrMaterial.ShaderId : (float)mesh.Surface;
                 // Shadow cutouts of a shaded mesh also leave out the instance color.
                 uniforms.Pbr = maps != null ? maps.Uniforms(mesh.Material!.Value, lit && mesh.Shading != null)
                     : mesh.Material?.Uniforms ?? default;
@@ -656,7 +668,11 @@ public partial class GpuHost : IDisposable
             bindings[0] = new() { Buffer = VertexBuffer(mesh) };
             bindings[1] = new() { Buffer = _buffers[instances].Handle };
             if (maps != null) bindings[2] = new() { Buffer = _buffers[mesh.Uv1!].Handle };
-            BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 3u : 2u);
+            uint buffers = maps != null ? 3u : 2u;
+            // Shaded color programs read Batch.Data, or zeros, as a second vec4 per instance.
+            if (own && !shadow)
+                bindings[(int)buffers++] = new() { Buffer = _buffers[batch.Data ?? _zeroData].Handle };
+            BindGPUVertexBuffers(pass, 0, bindings, buffers);
             BindGPUIndexBuffer(pass, new GPUBufferBinding { Buffer = _buffers[mesh.Indices].Handle },
                 GPUIndexElementSize.IndexElementSize32Bit);
             int drawn = 0;

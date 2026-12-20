@@ -84,6 +84,19 @@ layout(set=2, binding=14) uniform texture2D reflectionHistoryTexture; layout(set
 #define reflectionHistory sampler2D(reflectionHistoryTexture, reflectionHistorySampler)
 layout(set=2, binding=16) uniform texture2D previousDepthTexture; layout(set=2, binding=17) uniform sampler previousDepthSampler;
 #define previousDepth sampler2D(previousDepthTexture, previousDepthSampler)
+#ifdef CUSTOM
+// The opaque world copy, for surface and unlit functions that call sceneColor. A stand-in when absent.
+// Slots 10 to 13 hold the material's own textures, which the prepared body declares.
+layout(set=2, binding=18) uniform texture2D refractionColorTexture; layout(set=2, binding=19) uniform sampler refractionColorSampler;
+#define refractionColor sampler2D(refractionColorTexture, refractionColorSampler)
+#endif
+#endif
+#ifdef CUSTOM
+// Two textures every material can read through names the project declares as globals.
+layout(set=2, binding=28) uniform texture2D mantisGlobalTexture0Texture; layout(set=2, binding=29) uniform sampler mantisGlobalTexture0Sampler;
+#define mantisGlobalTexture0 sampler2D(mantisGlobalTexture0Texture, mantisGlobalTexture0Sampler)
+layout(set=2, binding=30) uniform texture2D mantisGlobalTexture1Texture; layout(set=2, binding=31) uniform sampler mantisGlobalTexture1Sampler;
+#define mantisGlobalTexture1 sampler2D(mantisGlobalTexture1Texture, mantisGlobalTexture1Sampler)
 #endif
 // [0] light count and environment, [1] cluster grid and range start, [2] slice scale and index start.
 #ifdef WEB
@@ -149,15 +162,27 @@ VARY(13) flat in vec4 metalRoughOcclusion;
 #ifndef MAPPED
 VARY(14) flat in vec4 mapRegion;
 #endif
+#ifdef CUSTOM
+// The batch's second vec4 per instance, Batch.Data, or zero.
+VARY(15) flat in vec4 surfaceData;
+#endif
 layout(location=0) out vec4 pixel;
 
 #ifdef CUSTOM
 // A prepared surface function follows this template. Parameters come from the
 // material instance. The flash varying carries the raw instance color instead.
+// mantisInputs says which scene inputs this pass provides: x the camera depth, y the opaque color.
+// mantisGlobals holds the values the game sets once per frame, named by the project's globals.
 #ifdef WEB
 uniform vec4 surfaceParameters[4];
+uniform vec4 mantisInputs;
+uniform vec4 mantisGlobals[16];
 #else
-layout(set=3, binding=1, std140) uniform SurfaceParameters { vec4 surfaceParameters[4]; };
+layout(set=3, binding=1, std140) uniform SurfaceParameters {
+    vec4 surfaceParameters[4];
+    vec4 mantisInputs;
+    vec4 mantisGlobals[16];
+};
 #endif
 struct SurfaceInput {
     vec3 position;
@@ -168,6 +193,8 @@ struct SurfaceInput {
     vec4 color;
     vec4 instance;
     float time;
+    vec2 screen;
+    vec4 data;
 };
 struct Surface {
     vec3 baseColor;
@@ -502,6 +529,44 @@ vec3 linearToSrgb(vec3 c) {
     c = clamp(c, 0., 1.);
     return mix(1.055 * pow(c, vec3(1. / 2.4)) - .055, 12.92 * c, lessThanEqual(c, vec3(.0031308)));
 }
+
+#ifdef CUSTOM
+// This pixel's position on the screen, from 0 to 1, counted from the top left.
+vec2 mantisScreen() {
+    vec2 uv = screenPosition.xy / screenPosition.z * .5 + .5;
+#ifndef WEB
+    uv.y = 1. - uv.y;
+#endif
+    return uv;
+}
+
+// The camera position in world space.
+vec3 cameraPosition() { return camera.xyz; }
+
+// Distance from the camera to the nearest opaque surface at a screen position, or 1e9 for the sky and
+// when this pass has no camera depth. Compare with distance(i.position, cameraPosition()) for soft intersections.
+float sceneDistance(vec2 uv) {
+    if (mantisInputs.x < .5) return 1e9;
+    float d = textureLod(sceneDepth, clamp(uv, 0., 1.), 0.).r;
+    if (d >= SKY_DEPTH) return 1e9;
+#ifdef WEB
+    vec2 ndc = uv * 2. - 1.;
+#else
+    vec2 ndc = vec2(uv.x * 2. - 1., 1. - uv.y * 2.);
+#endif
+    vec4 hit = cameraInverse * vec4(ndc, d, 1.);
+    return distance(hit.xyz / hit.w, camera.xyz);
+}
+
+// The opaque world at a screen position in linear light, before exposure, or black when this pass has
+// no copy. Writing it back from an unlit function reproduces the pixel.
+vec3 sceneColor(vec2 uv) {
+    if (mantisInputs.y < .5) return vec3(0.);
+    vec2 size = vec2(textureSize(refractionColor, 0));
+    vec3 c = textureLod(refractionColor, clamp(uv, .5 / size, 1. - .5 / size), 0.).rgb;
+    return (surfaceMode.y > .5 ? c : srgbToLinear(c)) / max(sun.w, 1e-6);
+}
+#endif
 
 vec3 unitOr(vec3 v, vec3 fallback) {
     float length2 = dot(v, v);
@@ -938,7 +1003,7 @@ vec4 unlitColor() {
     vec3 geometric = unitOr(surfaceNormal, vec3(0., 1., 0.));
     Unlit u = Unlit(base.rgb, base.a);
     unlit(u, SurfaceInput(world, geometric, unitOr(camera.xyz - world, geometric), uv0, uv1, albedo,
-        pointSource, camera.w));
+        pointSource, camera.w, mantisScreen(), surfaceData));
     vec3 c = max(u.color, vec3(0.));
     float a = clamp(u.alpha, 0., 1.);
     int view = debugView();
@@ -1009,7 +1074,7 @@ vec4 physicalColor() {
     vec2 uv0 = coord, uv1 = coord;
 #endif
     surface(s, SurfaceInput(world, geometric, unitOr(camera.xyz - world, geometric), uv0, uv1, albedo,
-        pointSource, camera.w));
+        pointSource, camera.w, mantisScreen(), surfaceData));
     base = vec4(clamp(s.baseColor, 0., 1.), clamp(s.alpha, 0., 1.));
     n = unitOr(s.normal, n);
     emission = max(s.emissive, vec3(0.));

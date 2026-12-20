@@ -119,12 +119,14 @@ public static unsafe partial class Api
         var (sourceRowBytes, sourceRows) = Footprint(texture.Format,
             source.PixelsPerRow != 0 ? source.PixelsPerRow : destination.W, source.RowsPerLayer != 0 ? source.RowsPerLayer : destination.H);
         uint aligned = (rowBytes + 255) & ~255u;
-        var (buffer, staged, offset) = Stage(commands, aligned * rows, 256);
+        // A 3D texture copies D slices, each rows high in the source and in the staging copy.
+        uint slices = texture.Volume ? Math.Max(1, destination.D) : 1;
+        var (buffer, staged, offset) = Stage(commands, aligned * rows * slices, 256);
         var memory = (byte*)staged;
-        for (uint row = 0; row < rows; row++)
-            System.Buffer.MemoryCopy(transfer.Memory + source.Offset + row * sourceRowBytes, memory + offset + row * aligned,
-                rowBytes, rowBytes);
-        _ = sourceRows;
+        for (uint slice = 0; slice < slices; slice++)
+            for (uint row = 0; row < rows; row++)
+                System.Buffer.MemoryCopy(transfer.Memory + source.Offset + (slice * sourceRows + row) * sourceRowBytes,
+                    memory + offset + (slice * rows + row) * aligned, rowBytes, rowBytes);
         var from = new N.TexelCopyBufferInfo
         {
             Buffer = buffer,
@@ -134,7 +136,7 @@ public static unsafe partial class Api
         {
             Texture = texture.Handle,
             MipLevel = destination.MipLevel,
-            Origin = new N.Origin3D { X = destination.X, Y = destination.Y },
+            Origin = new N.Origin3D { X = destination.X, Y = destination.Y, Z = texture.Volume ? destination.Z : 0 },
             Aspect = N.TextureAspect.All
         };
         // A compressed copy covers whole blocks, clipped only by the level's own size.
@@ -145,7 +147,7 @@ public static unsafe partial class Api
         {
             Width = block > 1 ? Math.Min((destination.W + block - 1) / block * block, (levelWidth + block - 1) / block * block) : destination.W,
             Height = block > 1 ? Math.Min((destination.H + block - 1) / block * block, (levelHeight + block - 1) / block * block) : destination.H,
-            DepthOrArrayLayers = 1
+            DepthOrArrayLayers = slices
         };
         W.CommandEncoderCopyBufferToTexture(commands.Encoder, &from, &to, &size);
     }

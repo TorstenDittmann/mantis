@@ -37,8 +37,10 @@ void surface(inout Surface s, SurfaceInput i) {
 | `color` | Vertex color |
 | `instance` | `Instance.Color` of this draw. It does **not** tint the base color automatically. |
 | `time` | `Lighting.EyeTime.W`, the seconds value the game passes to the scene |
+| `screen` | This pixel's position on the screen from 0 to 1, counted from the top left, for [scene reads](#read-the-scene-behind) |
+| `data` | `Batch.Data` of this instance, or zero. See [Override per instance](#override-per-instance). |
 
-The template also provides `hash21(vec2)` and `noise2(vec2)` value noise. Do not use `#version`, `#extension`, `#include`, `#line` or `#pragma`. Keep the source ASCII and under 64 KiB. Avoid names that begin with `mantis`. Write code that is valid in both GLSL 4.50 and GLSL ES 3.00. Preparation checks both.
+The template also provides `hash21(vec2)` and `noise2(vec2)` value noise, `cameraPosition()`, and `sceneDistance(vec2)` and `sceneColor(vec2)` for [scene reads](#read-the-scene-behind). Do not use `#version`, `#extension`, `#include`, `#line` or `#pragma`. Keep the source ASCII and under 64 KiB. Avoid names that begin with `mantis`. Write code that is valid in both GLSL 4.50 and GLSL ES 3.00. Preparation checks both.
 
 ## Declare parameters
 
@@ -211,6 +213,73 @@ scene.Batches.Add(new(cone, lights) { Passes = RenderPass.Transparent, SoftDista
 
 `Batch.SoftDistance` fades every blend, so a premultiplied or added sheet also loses its seam where it meets the ground. Blending happens in the world target's format: on review quality that is 8-bit display color, so added light saturates at white, while HDR qualities add linear light. Each distinct state is one more program per surface and pass type, created on first use and released like the others.
 
+## Read the scene behind
+
+A function in `RenderPass.Transparent` can read the finished opaque world at any screen position:
+
+- `sceneDistance(uv)` is the distance from the camera to the nearest opaque surface, or 1e9 for the sky.
+- `sceneColor(uv)` is the opaque world's color in linear light, before exposure.
+
+Pass `i.screen` to read straight behind the pixel, or offset it for refraction and heat haze.
+
+```glsl
+// Water that fades where it meets the shore and bends what lies beneath.
+void unlit(inout Unlit u, SurfaceInput i) {
+    float depth = sceneDistance(i.screen) - distance(i.position, cameraPosition());
+    vec2 bend = .01 * vec2(sin(i.time + i.position.x * 4.), cos(i.time + i.position.z * 3.));
+    u.color = mix(sceneColor(i.screen + bend), u.color, clamp(depth / 2., 0., 1.));
+    u.alpha = 1.;
+}
+```
+
+A transparent draw of such a function makes the host keep the camera depth or a copy of the opaque world for that frame, as soft edges and refraction do. In `RenderPass.Color`, in camera views and in shadows the two functions return 1e9 and black. Transparent draws never see each other through these functions.
+
+## Bind textures
+
+A surface can declare up to four textures of its own under `"textures"`, in binding order. `"2d"` samples stored values, `"color"` decodes sRGB to linear light and `"3d"` is a volume for `sampler3D`. Use the names as samplers in the function. The function can sample them anywhere, unlike surface maps.
+
+```json
+"mist": { "source": "Surfaces/mist.glsl", "lighting": "unlit",
+          "textures": { "flow": "2d", "tint": "color", "cloud": "3d" } }
+```
+
+```glsl
+void unlit(inout Unlit u, SurfaceInput i) {
+    vec2 drift = texture(flow, i.uv).rg * 2. - 1.;
+    float density = texture(cloud, vec3(i.position.xz * .1 + drift * i.time * .02, i.position.y * .2)).r;
+    u.color = texture(tint, i.uv).rgb;
+    u.alpha = density;
+}
+```
+
+```csharp
+var mist = assets.Surface("mist").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1),
+        new MaterialState { Blend = MaterialBlend.Premultiplied })
+    .With("flow", new TextureMap(flowImage, MinFilter: 9729))
+    .With("tint", new TextureMap(tintImage))
+    .With("cloud", VolumeTexture.FromSlices(cloudSlices, 32));
+```
+
+A `TextureMap` carries its sampler: wrap modes and filters as in glTF. A [`VolumeTexture`](../src/Mantis.Rendering/MaterialInputs.cs) holds RGBA8 texels up to 256 on each edge, trilinear by default and repeating on every axis. `FromSlices` stacks the slices of a tall image, so a 32 × 1024 PNG becomes 32 slices of 32 × 32. An unbound texture samples white. A surface with textures draws without `SurfaceMaps`, whose maps use the same slots.
+
+## Share global values
+
+Values the game sets once per frame, such as wind, wetness or a heat map, belong in `"globals"` next to `"surfaces"` in `Art/prepare.json`. Numbers declare a vec4 and its default. `"2d"` or `"color"` declares a texture. Every surface, unlit and vertex function can read the values by name. Vertex functions cannot read the textures.
+
+```json
+"globals": { "wind": [1, 0.3, 0, 0], "wetness": 0, "heat": "2d" }
+```
+
+```csharp
+var globals = assets.CreateGlobals();
+globals.SetTexture("heat", new TextureMap(heatImage));
+// Each frame:
+globals["wind"] = new(strength, gust, 0, 0);
+scene.Globals = globals;
+```
+
+Up to sixteen values and two textures. A parameter or texture of a surface cannot reuse a global's name. Changing the globals recompiles every surface on the next `mantis prepare`.
+
 ## Override per instance
 
 Every instance in a batch can pass four numbers through `Instance.Color`. In Verdigris the function multiplies `patina.x` by `i.instance.x`, so one draw shows five coverages.
@@ -223,13 +292,33 @@ scene.Add(new Mesh(vessel.Vertices, vessel.Indices) { Shading = weathered }, row
 
 Use `DynamicInstances` to animate those values without creating new arrays.
 
+When four numbers are not enough, `Batch.Data` passes a second vec4 per instance, one entry for each instance, which the surface or unlit function reads as `i.data`. Batches without it read zero. After writing into an array a batch already drew, call `InstanceData.MarkChanged(array)` so hosts upload it again. Vertex functions cannot read it.
+
+```csharp
+scene.Batches.Add(new(crop, plants) { Data = growth });
+```
+
+## Draw the sky
+
+An unlit function can replace the sky. Give a mesh that surrounds the origin, such as a cube, `Surface = Surface.Sky` and the material. The host moves it with the camera and draws it behind everything, like the built-in sky. `i.position - cameraPosition()` is the view direction.
+
+```glsl
+void unlit(inout Unlit u, SurfaceInput i) {
+    vec3 d = normalize(i.position - cameraPosition());
+    u.color = mix(horizon.rgb, zenith.rgb, smoothstep(-.05, .5, d.y));
+}
+```
+
+Turn `Fog` off in its `MaterialState` unless the sky should fade into the haze. A sky material must be unlit and draw without surface maps.
+
 ## Limits
 
 - Surface shaders apply to `Surface.Standard` geometry in the color and transparent passes. Use `RenderPass.Transparent` for blended alpha, or set a [blend](#blend-depth-and-culling). Shadows use the shared depth program, or the vertex function's depth program, so a surface function cannot cut holes in shadows. Use [surface maps](surface-maps.md) alpha cutouts for that.
 - A mesh can combine `Shading` with either a packed atlas region or `SurfaceMaps`, not both.
-- The function reads the maps only at the mesh's own coordinates. It cannot sample a map at another position.
+- The function reads surface maps only at the mesh's own coordinates. Sample anywhere with [its own textures](#bind-textures), at most four, and two global textures.
 - The surface function runs per pixel. It cannot change depth. Move vertices with a [vertex function](#move-vertices).
 - Each distinct `SurfaceShader` is one program per pass type and material state. A host releases a program after 300 frames without use. Load shaders through `Assets` rather than constructing new objects per frame.
+- Scene depth and color reads work only in the main camera's transparent pass. Instance data and global textures do not reach vertex functions.
 - WGSL output is generated by naga. Metal and Direct3D 12 run it through wgpu; neither has been run on hardware in CI yet.
 
 ## Inspect and verify
@@ -239,5 +328,7 @@ Use `DynamicInstances` to animate those values without creating new arrays.
 The [pixel regression](../tests/surface-smoke.cs) prepares a test function, checks diagnostics and tool-free reuse, then renders four instances of five material instances under two light directions, one of them with base and emissive maps, on WebGPU over software Vulkan and in Chromium's WebGPU. It compares every pixel with a double-precision reference and fails above 2/255. Run it from the repository root after a Release build with `dotnet run tests/surface-smoke.cs -- --out artifacts/surface-review`. [The Verdigris browser test](../tests/verdigris-smoke.cs) checks the replay, the two instances and patina coverage at ticks 0 and 360. [Unit tests](../tests/Mantis.Tests/SurfaceShaderTests.cs) cover the instance API, material states, transparent order, the prepared file and the source checks.
 
 [The unlit regression](../tests/unlit-smoke.cs) prepares an unlit function, checks that bad recipes fail before writing assets, then draws every blend with and without a depth test, opaque draws with and without depth writes, back and front culling on clockwise and mirrored quads, and haze on mixed and added light. It compares every pixel with a double-precision reference on WebGPU over software Vulkan and in Chromium's WebGPU, single-sampled and multisampled. Run it with `dotnet run tests/unlit-smoke.cs -- --out artifacts/unlit-review`.
+
+[The inputs regression](../tests/inputs-smoke.cs) prepares unlit functions that read the camera depth, the opaque world, a 2D, an sRGB and a 3D texture, project globals, instance data with and without `Batch.Data`, and a shaded sky, plus a lit and a vertex function against the same declarations. It checks that bad texture and global recipes fail, then compares every input with a double-precision reference on WebGPU over software Vulkan and in Chromium's WebGPU, single-sampled and multisampled. Run it with `dotnet run tests/inputs-smoke.cs -- --out artifacts/inputs-review`.
 
 [The vertex function regression](../tests/vertex-smoke.cs) prepares a vertex function, checks its diagnostics and tool-free reuse, then draws a meadow under a low sun with cascaded shadows, ambient occlusion, contact shadows and temporal anti-aliasing. It bends the blades once with the vertex function and once on the CPU with the same formula. The desktop frames and motion vectors and the browser frames must match the CPU bend and differ from the unbent meadow. Run it with `dotnet run tests/vertex-smoke.cs -- --out artifacts/vertex-review`.

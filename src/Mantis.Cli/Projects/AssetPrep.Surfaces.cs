@@ -19,7 +19,12 @@ internal sealed partial class AssetPrep
     // Lighting is "unlit" for an unlit function and null for a lit one, which keeps lit fingerprints unchanged.
     private sealed record SurfaceRecipe(string Source, SurfaceParameter[] Parameters,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Vertex = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Lighting = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Lighting = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SurfaceTexture[]? Textures = null);
+    // A texture a surface declares: its GLSL name and "2d", "color" or "3d".
+    private sealed record SurfaceTexture(string Name, string Kind);
+    // Project globals: named vec4 values and up to two 2D textures every material can read.
+    private sealed record GlobalsRecipe(SurfaceParameter[] Values, SurfaceTexture[] Textures);
     private readonly List<string> _surfacesCompiled = [];
     private readonly List<string> _screensCompiled = [];
     private readonly List<string> _resolvesCompiled = [];
@@ -45,12 +50,13 @@ internal sealed partial class AssetPrep
             string path = sectionName + "." + entry.Name;
             var value = entry.Value;
             var parameters = new List<SurfaceParameter>();
+            var textures = new List<SurfaceTexture>();
             string? vertex = null, lighting = null;
             if (value.ValueKind == JsonValueKind.Object)
             {
                 foreach (var key in value.EnumerateObject())
                     if (key.Name is not ("source" or "parameters")
-                        && !(key.Name is "vertex" or "lighting" && kind == ShaderKind.Surface))
+                        && !(key.Name is "vertex" or "lighting" or "textures" && kind == ShaderKind.Surface))
                         throw Error($"Unknown setting '{path}.{key.Name}'.");
                 if (value.TryGetProperty("lighting", out var mode))
                 {
@@ -74,6 +80,22 @@ internal sealed partial class AssetPrep
                     foreach (var parameter in declared.EnumerateObject())
                         parameters.Add(Parameter($"{path}.parameters.{parameter.Name}", parameter.Name, parameter.Value, kind));
                 }
+                if (value.TryGetProperty("textures", out var images))
+                {
+                    if (images.ValueKind != JsonValueKind.Object) throw Error($"Expected an object in '{path}.textures'.");
+                    // Document order is the binding order.
+                    foreach (var image in images.EnumerateObject())
+                    {
+                        string imagePath = $"{path}.textures.{image.Name}";
+                        CheckName(imagePath, image.Name, kind);
+                        string imageKind = Value(imagePath, image.Value);
+                        if (imageKind is not ("2d" or "color" or "3d"))
+                            throw Error($"Expected \"2d\", \"color\" or \"3d\" in '{imagePath}'.");
+                        textures.Add(new SurfaceTexture(image.Name, imageKind));
+                    }
+                    if (textures.Count > SurfaceShader.TextureLimit)
+                        throw Error($"'{path}' declares more than {SurfaceShader.TextureLimit} textures.");
+                }
                 if (!value.TryGetProperty("source", out value)) throw Error($"Missing '{path}.source'.");
             }
             if (parameters.Count > limit)
@@ -85,27 +107,105 @@ internal sealed partial class AssetPrep
                 foreach (var parameter in parameters)
                     if (VertexTemplates.ReservedNames.Contains(parameter.Name))
                         throw Error($"Rename '{path}.parameters.{parameter.Name}'. The vertex template uses that name.");
-            entries.Add(entry.Name, new SurfaceRecipe(source, [.. parameters], vertex, lighting));
+            foreach (var texture in textures)
+                if (parameters.Any(p => p.Name == texture.Name))
+                    throw Error($"Rename '{path}.textures.{texture.Name}'. A parameter has that name.");
+            entries.Add(entry.Name, new SurfaceRecipe(source, [.. parameters], vertex, lighting,
+                textures.Count == 0 ? null : [.. textures]));
         }
         return entries;
+    }
 
-        static SurfaceParameter Parameter(string path, string name, JsonElement value, ShaderKind kind)
+    private static void CheckName(string path, string name, ShaderKind kind)
+    {
+        if (!SurfaceShader.IsName(name) || kind.ReservedNames.Contains(name))
+            throw Error($"Rename '{path}'. Use a lowercase ASCII identifier not used by the engine template.");
+    }
+
+    private static SurfaceParameter Parameter(string path, string name, JsonElement value, ShaderKind kind)
+    {
+        CheckName(path, name, kind);
+        var numbers = value.ValueKind == JsonValueKind.Number ? [value]
+            : value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().ToArray() : [];
+        if (numbers.Length is < 1 or > 4 || numbers.Any(n => n.ValueKind != JsonValueKind.Number
+            || !n.TryGetSingle(out float f) || !float.IsFinite(f)))
+            throw Error($"Expected one to four finite numbers in '{path}'.");
+        var values = new float[4];
+        for (int i = 0; i < numbers.Length; i++) values[i] = numbers[i].GetSingle();
+        return new SurfaceParameter(name, values);
+    }
+
+    // "globals": { "wind": [1, 0, 0], "heat": "2d" }. Numbers are values with their defaults, strings name
+    // a texture kind. Document order is the uniform and binding order.
+    private static GlobalsRecipe? ReadGlobals(JsonElement recipe, SortedDictionary<string, SurfaceRecipe> surfaces)
+    {
+        if (!recipe.TryGetProperty("globals", out var section)) return null;
+        if (section.ValueKind != JsonValueKind.Object) throw Error("Expected an object in 'globals'.");
+        var values = new List<SurfaceParameter>();
+        var textures = new List<SurfaceTexture>();
+        foreach (var entry in section.EnumerateObject())
         {
-            if (!SurfaceShader.IsName(name) || kind.ReservedNames.Contains(name))
-                throw Error($"Rename '{path}'. Use a lowercase ASCII identifier not used by the engine template.");
-            var numbers = value.ValueKind == JsonValueKind.Number ? [value]
-                : value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().ToArray() : [];
-            if (numbers.Length is < 1 or > 4 || numbers.Any(n => n.ValueKind != JsonValueKind.Number
-                || !n.TryGetSingle(out float f) || !float.IsFinite(f)))
-                throw Error($"Expected one to four finite numbers in '{path}'.");
-            var values = new float[4];
-            for (int i = 0; i < numbers.Length; i++) values[i] = numbers[i].GetSingle();
-            return new SurfaceParameter(name, values);
+            string path = "globals." + entry.Name;
+            if (VertexTemplates.ReservedNames.Contains(entry.Name))
+                throw Error($"Rename '{path}'. The vertex template uses that name.");
+            if (entry.Value.ValueKind == JsonValueKind.String)
+            {
+                CheckName(path, entry.Name, ShaderKind.Surface);
+                string kind = entry.Value.GetString()!;
+                if (kind is not ("2d" or "color"))
+                    throw Error($"Expected \"2d\" or \"color\" in '{path}'. Global textures are 2D.");
+                textures.Add(new SurfaceTexture(entry.Name, kind));
+            }
+            else values.Add(Parameter(path, entry.Name, entry.Value, ShaderKind.Surface));
         }
+        if (values.Count > MaterialGlobals.ValueLimit)
+            throw Error($"Declare at most {MaterialGlobals.ValueLimit} global values.");
+        if (textures.Count > MaterialGlobals.TextureLimit)
+            throw Error($"Declare at most {MaterialGlobals.TextureLimit} global textures.");
+        // Globals are macros in every function, so a parameter or texture may not reuse a name.
+        foreach (var (id, surface) in surfaces)
+            foreach (string name in surface.Parameters.Select(p => p.Name).Concat(surface.Textures?.Select(t => t.Name) ?? []))
+                if (values.Any(v => v.Name == name) || textures.Any(t => t.Name == name))
+                    throw Error($"Rename 'surfaces.{id}' input '{name}'. A global has that name.");
+        return values.Count + textures.Count == 0 ? null : new GlobalsRecipe([.. values], [.. textures]);
+    }
+
+    private static MaterialTextureSlot[] Slots(SurfaceTexture[]? textures) =>
+        textures?.Select(t => new MaterialTextureSlot(t.Name, SurfaceShader.ParseKind(t.Kind)!.Value)).ToArray() ?? [];
+
+    // Macros that name the globals, before a function body. Vertex functions read only the values.
+    private static string GlobalMacros(GlobalsRecipe? globals, bool textures)
+    {
+        if (globals == null) return "";
+        var text = new StringBuilder();
+        for (int i = 0; i < globals.Values.Length; i++) text.Append($"#define {globals.Values[i].Name} mantisGlobals[{i}]\n");
+        if (textures)
+            for (int i = 0; i < globals.Textures.Length; i++)
+                text.Append($"#define {globals.Textures[i].Name} mantisGlobalTexture{i}\n");
+        return text.ToString();
+    }
+
+    // Declarations of a surface's own textures in slots 10 to 13: split texture and sampler pairs for
+    // WebGPU, combined samplers for the WebGL form.
+    private static string TextureDeclarations(SurfaceTexture[]? textures)
+    {
+        if (textures == null) return "";
+        var native = new StringBuilder("#ifdef WGPU\n");
+        var web = new StringBuilder("#else\n");
+        for (int i = 0; i < textures.Length; i++)
+        {
+            int slot = 10 + i;
+            string type = textures[i].Kind == "3d" ? "3D" : "2D", name = textures[i].Name;
+            native.Append($"layout(set=2, binding={2 * slot}) uniform texture{type} mantisTexture{i}; ")
+                .Append($"layout(set=2, binding={2 * slot + 1}) uniform sampler mantisSampler{i};\n")
+                .Append($"#define {name} sampler{type}(mantisTexture{i}, mantisSampler{i})\n");
+            web.Append($"uniform highp sampler{type} {name};\n");
+        }
+        return native.Append(web).Append("#endif\n").ToString();
     }
 
     private Dictionary<string, string> BakeSurfaces(SortedDictionary<string, SurfaceRecipe> surfaces,
-        Metadata? old, CancellationToken token)
+        GlobalsRecipe? globals, Metadata? old, CancellationToken token)
     {
         var paths = new Dictionary<string, string>();
         foreach (var (id, recipe) in surfaces)
@@ -124,6 +224,9 @@ internal sealed partial class AssetPrep
                 }));
             bool unlit = recipe.Lighting == "unlit";
             if (unlit) hash = Digest(Encode(new { hash, lighting = recipe.Lighting }));
+            // Textures and globals change the compiled code. Surfaces without them keep their names.
+            if (recipe.Textures != null) hash = Digest(Encode(new { hash, recipe.Textures }));
+            if (globals != null) hash = Digest(Encode(new { hash, globals }));
             string name = $"Prepared/{hash}.surface";
             paths.Add(id, name);
             _sources.TryAdd(name, recipe.Source);
@@ -137,17 +240,19 @@ internal sealed partial class AssetPrep
                 unlit ? ShaderKind.Unlit : ShaderKind.Surface);
             _shaderTools ??= ShaderTools.Resolve(token, project);
             var names = recipe.Parameters.Select(p => p.Name).ToArray();
-            string body = ShaderTools.Body(text, names);
-            var (wgsl, mappedWgsl) = _shaderTools.Compile(body, recipe.Source, token, unlit);
+            string body = GlobalMacros(globals, true) + TextureDeclarations(recipe.Textures) + ShaderTools.Body(text, names);
+            // A material with its own textures draws without SurfaceMaps, whose maps fill those slots.
+            var (wgsl, mappedWgsl) = _shaderTools.Compile(body, recipe.Source, token, unlit, mapped: recipe.Textures == null);
             SurfaceVertex? vertex = null;
             if (recipe.Vertex != null)
             {
                 string vertexText = ShaderTools.ValidateVertexSource(_inputs[recipe.Vertex], recipe.Vertex);
-                vertex = _shaderTools.CompileVertex(ShaderTools.Body(vertexText, names), recipe.Vertex, token);
+                vertex = _shaderTools.CompileVertex(GlobalMacros(globals, false) + ShaderTools.Body(vertexText, names),
+                    recipe.Vertex, token);
             }
             var shader = new SurfaceShader(id, names,
                 recipe.Parameters.Select(p => new Vector4(p.Default[0], p.Default[1], p.Default[2], p.Default[3])).ToArray(),
-                wgsl, body, mappedWgsl, vertex, unlit);
+                wgsl, body, mappedWgsl, vertex, unlit, Slots(recipe.Textures));
             using var output = new MemoryStream();
             shader.Save(output);
             _outputs[name] = output.ToArray();

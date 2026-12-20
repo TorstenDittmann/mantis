@@ -89,8 +89,10 @@ public partial class GpuHost
         string? vertexCode = null, GPUCullMode cull = GPUCullMode.None, UnusedFeatures unused = UnusedFeatures.None,
         MaterialState? material = null)
     {
-        // A project vertex function replaces the engine's vertex stage and reads its parameters too.
-        var vertex = vertexCode == null ? Shader($"{program}.vert", GPUShaderStage.Vertex)
+        // A project vertex function replaces the engine's vertex stage and reads its parameters too. A shaded
+        // mapped mesh without one uses the engine's mapped stage that also passes the instance data.
+        bool shaded = surface != null && !depthOnly;
+        var vertex = vertexCode == null ? Shader(shaded && program == "mapped" ? "custommapped.vert" : $"{program}.vert", GPUShaderStage.Vertex)
             : Shader(System.Text.Encoding.UTF8.GetBytes(vertexCode), GPUShaderStage.Vertex, 0, 2);
         nint fragment = 0;
         try
@@ -140,6 +142,13 @@ public partial class GpuHost
             {
                 buffers = [.. buffers, new() { Slot = 2, Pitch = 8, InputRate = GPUVertexInputRate.Vertex }];
                 attributes = [.. attributes, Attribute(9, 2, 0, GPUVertexElementFormat.Float2)];
+            }
+            if (shaded)
+            {
+                // Batch.Data, one vec4 per instance after the other vertex buffers.
+                uint slot = mapped ? 3u : 2u;
+                buffers = [.. buffers, new() { Slot = slot, Pitch = 16, InputRate = GPUVertexInputRate.Instance }];
+                attributes = [.. attributes, Attribute(10, slot, 0)];
             }
             var target = new GPUColorTargetDescription
             {
@@ -223,14 +232,19 @@ public partial class GpuHost
     {
         byte[] code = System.Text.Encoding.UTF8.GetBytes(mapped ? surface.MappedWgsl! : surface.Wgsl);
         if (unused != UnusedFeatures.None) code = SpecializeShader(code, unused);
-        try { return Shader(code, GPUShaderStage.Fragment, samplers, 2); }
+        // A function's 3D textures fill some of slots 10 to 13.
+        uint volumes = 0;
+        for (int i = 0; i < surface.Textures.Count; i++)
+            if (surface.Textures[i].Kind == MaterialTextureKind.Volume) volumes |= 1u << (10 + i);
+        try { return Shader(code, GPUShaderStage.Fragment, samplers, 2, volumes: volumes); }
         catch (InvalidOperationException e)
         {
             throw new InvalidOperationException($"Surface shader '{surface.Name}' failed to load. {e.Message}", e);
         }
     }
 
-    private nint Shader(byte[] code, GPUShaderStage stage, uint samplers, uint uniformBuffers, uint multisampled = 0)
+    private nint Shader(byte[] code, GPUShaderStage stage, uint samplers, uint uniformBuffers, uint multisampled = 0,
+        uint volumes = 0)
     {
         var info = new GPUShaderCreateInfo
         {
@@ -238,7 +252,8 @@ public partial class GpuHost
             Format = GPUShaderFormat.WGSL,
             NumUniformBuffers = uniformBuffers,
             NumSamplers = samplers,
-            MultisampledSlots = multisampled
+            MultisampledSlots = multisampled,
+            VolumeSlots = volumes
         };
         return Require(CreateGPUShader(_device, info, code, "main"));
     }

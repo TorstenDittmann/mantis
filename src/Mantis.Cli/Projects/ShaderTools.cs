@@ -189,7 +189,8 @@ internal sealed partial class ShaderTools
     /// Compile a surface function's WGSL form and validate its WebGL form, once for factor and
     /// packed materials and once for meshes with SurfaceMaps.
     /// </summary>
-    internal (string Wgsl, string MappedWgsl) Compile(string body, string path, CancellationToken token, bool unlit = false)
+    internal (string Wgsl, string? MappedWgsl) Compile(string body, string path, CancellationToken token, bool unlit = false,
+        bool mapped = true)
     {
         var folder = Directory.CreateTempSubdirectory("mantis-surface-");
         try
@@ -197,8 +198,9 @@ internal sealed partial class ShaderTools
             var kind = unlit ? ShaderKind.Unlit : ShaderKind.Surface;
             string define = unlit ? "#define UNLIT\n" : "";
             string wgsl = Variant(folder.FullName, kind, define, "", body, path, token);
-            string mapped = Variant(folder.FullName, kind, define + "#define MAPPED\n", " with surface maps", body, path, token);
-            return (wgsl, mapped);
+            string? mappedWgsl = mapped
+                ? Variant(folder.FullName, kind, define + "#define MAPPED\n", " with surface maps", body, path, token) : null;
+            return (wgsl, mappedWgsl);
         }
         finally { folder.Delete(true); }
     }

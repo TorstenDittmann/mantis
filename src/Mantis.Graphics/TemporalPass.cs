@@ -358,7 +358,8 @@ public partial class GpuHost
                 }
                 if (maps != null) BindMaterial(pass, maps, true);
                 uniforms.Material = new(maps != null ? SurfaceMaps.ShaderId
-                    : mesh.Material.HasValue ? PbrMaterial.ShaderId : (float)mesh.Surface, maps != null ? 1 : 0, 0, 0);
+                    : mesh.Material.HasValue && mesh.Surface != Surface.Sky ? PbrMaterial.ShaderId : (float)mesh.Surface,
+                    maps != null ? 1 : 0, 0, 0);
                 if (maps != null)
                 {
                     var pbr = maps.Uniforms(mesh.Material!.Value, mesh.Shading != null);

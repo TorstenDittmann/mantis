@@ -29,7 +29,11 @@ layout(location = 1) out vec2 footprint;
 layout(location = 2) out vec3 world;
 
 #ifdef VERTEX
-layout(set=1, binding=1, std140) uniform SurfaceParameters { vec4 surfaceParameters[4]; };
+layout(set=1, binding=1, std140) uniform SurfaceParameters {
+    vec4 surfaceParameters[4];
+    vec4 mantisInputs;
+    vec4 mantisGlobals[16];
+};
 struct Vertex {
     vec3 position;
     vec3 normal;
