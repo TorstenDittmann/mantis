@@ -147,21 +147,14 @@ if (!timed)
     Require(hold == await frame.EvaluateAsync<int>("mantisFilm.tick"), "Lost manual pause on return");
     await page.Keyboard.PressAsync("m");
     await Button("Unmute").WaitForAsync();
-    await Click("Resume");
-    await Click("Unmute");
-    await frame.WaitForFunctionAsync($"() => mantisFilm.tick > {hold} + 12");
-    await page.ScreenshotAsync(new() { Path = Path.Combine(output,"running.png") });
-    await page.EvaluateAsync(Visibility,true);
-    hold = await frame.EvaluateAsync<int>("mantisFilm.tick");
-    await Task.Delay(220);
-    Require(hold == await frame.EvaluateAsync<int>("mantisFilm.tick"), "Background clock advanced");
-    await page.EvaluateAsync(Visibility,false);
-    await frame.WaitForFunctionAsync($"() => mantisFilm.tick > {hold} + 3");
-    // Advance only the smoke clock. Stop at the same ticks as the independent CPU replay.
+    // Install the smoke clock while paused. On a slow host the screenshot
+    // and visibility checks can otherwise run past the first checkpoint.
+    // Leave time to exercise both resume paths before the CPU comparison.
+    Require(hold + 24 < 259, $"Startup reached tick {hold} before the first pause");
     await frame.EvaluateAsync("""
     () => {
         const raf = requestAnimationFrame;
-        window.goal = 310;
+        window.goal = mantisFilm.tick + 18;
         let stamp;
         window.requestAnimationFrame = cb => raf(t => {
             if (!window.goal) return cb(t);
@@ -171,6 +164,17 @@ if (!timed)
         });
     }
     """);
+    await Click("Resume");
+    await Click("Unmute");
+    await frame.WaitForFunctionAsync($"() => mantisFilm.tick > {hold} + 12");
+    await page.ScreenshotAsync(new() { Path = Path.Combine(output,"running.png") });
+    await page.EvaluateAsync(Visibility,true);
+    hold = await frame.EvaluateAsync<int>("mantisFilm.tick");
+    await Task.Delay(220);
+    Require(hold == await frame.EvaluateAsync<int>("mantisFilm.tick"), "Background clock advanced");
+    await frame.EvaluateAsync("() => window.goal = 259");
+    await page.EvaluateAsync(Visibility,false);
+    await frame.WaitForFunctionAsync($"() => mantisFilm.tick > {hold} + 3");
     var cpu = new MantisProject.ProjectGame();
     cpu.Reset();
     var snapshots = new List<JsonElement>();
@@ -179,7 +183,7 @@ if (!timed)
         1837,1872,1904,1923,1942,1973,1974,1980,1991,1995,2012,2024,2028,2032,2049,2059,
         2071,2081,2093,2094,2111,2112,2124,2136,2170,2198,2216,2298,2324,2328,2360,2377,2394,
         2450,2466,2490,2495,2507,2508,2514,2577,2648,2666,2735,2784,2810,2829,2904,2938,2998,3024,3032,3105,3146,3153,
-        3164,3184,3206,3223,3245,3246,3253,3294,3316,3336,3420,3435,3492,3506,3595,3606,3620,3654,3704,3756,3786,3796,3818,3864,3878,3932,4105,
+        3164,3184,3206,3223,3245,3246,3253,3294,3316,3336,3420,3435,3492,3506,3595,3606,3620,3654,3696,3712,3740,3774,3816,3855,3878,3932,4105,
         4500
     })
     {
@@ -257,6 +261,9 @@ if (!timed)
     Require(await studies.CountAsync()==6 && await page.GetByRole(AriaRole.Tab).CountAsync()==0,
         "Expected six chapters in one scrolling breakdown");
     Require(await page.Locator(".stats").CountAsync()==1,"Missing playback report");
+    Require(await page.Locator(".stats strong").EvaluateAsync<bool>(
+        "node => getComputedStyle(node).fontSize === getComputedStyle(node.parentNode).fontSize"),
+        "Playback legend inherited the homepage display type");
     foreach (var study in await studies.AllAsync())
     {
         var slider=study.GetByRole(AriaRole.Slider);
@@ -274,11 +281,13 @@ if (!timed)
     await Click("Replay");
     await frame.WaitForFunctionAsync("() => mantisFilm.tick > 6 && mantisFilm.tick < 150");
     await frame.WaitForFunctionAsync($"() => mantisAudio().loopsStarted === {before+3}");
-    await page.GotoAsync(route);
+    await page.GotoAsync(route+"?salvo=1");
 
     await Click("Play muted");
     await Button("Unmute").WaitForAsync(new(){ Timeout=90000 });
     var mutedFrame = page.Frames.Single(f=>f!=page.MainFrame);
+    await mutedFrame.WaitForFunctionAsync("() => mantisFilm.tick >= 1770 && mantisFilm.tick < 1980",
+        null,new(){Timeout=3000});
     // Delay one of every three callbacks. This misses refreshes while keeping the median near 60 Hz.
     // Only this deliberately slowed smoke path exercises the ceiling. Timed runs use the native clock.
     await mutedFrame.EvaluateAsync("""
@@ -294,7 +303,7 @@ if (!timed)
     Console.WriteLine($"Deliberately delayed smoke frames triggered {observed:P0} scale.");
     Require(await mutedFrame.EvaluateAsync<bool>("mantisAudio() === null"),"Muted playback opened the mixer");
     await Click("Pause");
-    await page.GotoAsync(route);
+    await page.GotoAsync(route+"?jump=1");
     await page.EvaluateAsync("""
         () => {
             window.savedContext = window.AudioContext;
@@ -303,6 +312,9 @@ if (!timed)
         """);
     await Click("Play with sound");
     await Button("Retry sound").WaitForAsync(new(){Timeout=90000});
+    var jumpFrame = page.Frames.Single(f=>f!=page.MainFrame);
+    await jumpFrame.WaitForFunctionAsync("() => mantisFilm.tick >= 3294 && mantisFilm.tick < 3492",
+        null,new(){Timeout=3000});
     await page.EvaluateAsync("() => { window.AudioContext = window.savedContext; }");
     await Click("Retry sound");
     await Button("Mute").WaitForAsync();

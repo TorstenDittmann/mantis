@@ -113,6 +113,7 @@
       scale: native ? "1" : "0.75-1",
     });
     if (params.get("jump") === "1") query.set("jump", "1");
+    else if (params.get("salvo") === "1") query.set("salvo", "1");
     const fast = media.bridgeStreaming && params.get("quality") !== "full";
     if (fast || params.get("taa") === "off") query.set("taa", "off");
     if (fast || params.get("fx") === "fast") query.set("fx", "fast");
@@ -156,8 +157,13 @@
   }
 
   function play() {
+    const params = new URLSearchParams(location.search);
     seconds =
-      new URLSearchParams(location.search).get("jump") === "1" ? 54.9 : 0;
+      params.get("jump") === "1"
+        ? 54.9
+        : params.get("salvo") === "1"
+          ? 29.5
+          : 0;
     window.scrollTo({ top: 0, behavior: "instant" });
     phase = "playing";
     if (!muted && !document.hidden)

@@ -4,7 +4,7 @@ namespace MantisProject;
 
 internal static partial class Stunt
 {
-    public const int EjectTick=3492, CrushTick=3654, BurstTick=3756;
+    public const int EjectTick=3492, CrushTick=3654, BurstTick=3816;
     public const float Eject=EjectTick/60f, Snare=60.1f, Infall=CrushTick/60f, WaveTime=BurstTick/60f;
     public static readonly Vector3 Trap = V(9.26f,4.68f,0);
     public static readonly Vector3 TailSocket = V(-.156f,.803f,0);
@@ -22,7 +22,7 @@ internal static partial class Stunt
     public static Vector3 Cell(Ride p)
     {
         if(p.T<Eject) return p.World(TailSocket-X*RamTravel(p.T));
-        if(p.T>=Snare)return Trap;
+        if(p.T>=Snare)return Centre(p.T);
         var release=At(Eject);
         float dt=Clock(Snare)-release.Seconds;
         float u=Math.Clamp((p.Seconds-release.Seconds)/dt,0,1);
@@ -34,28 +34,15 @@ internal static partial class Stunt
 
     public static Vector3 TrappedTip(float t,int side,Vector3 reach)
     {
-        if(t<Snare || t>65.42f) return reach;
-        float trapped=Pulse(Snare,Snare+.09f,WaveTime,WaveTime+.71f,t);
-        float squeeze=S(Snare+.18f,WaveTime-.19f,t);
-        var contact=Trap+V(0,-.12f+.08f*squeeze,side*(.07f-.04f*squeeze));
-        float stagger=t-WaveTime-(side<0?.061f:0);
-        float blow=Pulse(0,.57f,.6f,2.68f,stagger);
-        float rebound=Pulse(.69f,1.38f,1.53f,3.38f,stagger);
-        return Vector3.Lerp(reach,contact,trapped)
-            +V(-9.13f,5.94f+side*2.93f,6.84f*side)*blow
-            +V(-3.73f,-3.38f,1.43f*side)*rebound;
+        if(t<Snare || t>=Consumed) return reach;
+        var contact=Trap+V(0,-.12f,side*.058f);
+        return Vector3.Lerp(reach,contact,S(Snare,Snare+.09f,t));
     }
 
-    // The upper chassis follows with a delay. The claws cannot reopen
-    // until the field breaks. The neck then whips back past its rest stop.
-    public static Vector3 HeadImpulse(float t)
-    {
-        if(t<60.16f || t>66.4f)return default;
-        float u=t-WaveTime;
-        return V(3.42f,-3.37f,.71f)*Pulse(60.16f,61.51f,61.83f,62.48f,t)
-            +V(-6.34f,3.46f,-3.32f)*Pulse(.09f,.79f,.83f,2.54f,u)
-            +V(1.91f,-4.97f,1.83f)*Pulse(1.01f,2.02f,2.31f,4.59f,u);
-    }
+    // The tips remain locked on the charge as the head leans into it.
+    public static Vector3 HeadImpulse(float t) =>
+        V(3.42f,-3.37f,.71f)*S(60.16f,61.51f,t);
+
 }
 
 internal sealed partial class Stage
@@ -112,38 +99,26 @@ internal sealed partial class Stage
     // rebuild when scrubbing or switching the player between 60 and 120 Hz.
     private void Accretion(float t)
     {
-        float age=t-WaveTime, charge=S(Infall,WaveTime-.37f,t);
+        float charge=S(Infall,WaveTime-.37f,t);
         for(int i=0;i<Filaments+Splinters;i++)
         {
             bool metal=i>=Filaments;
             float h=Grain(i*i+247), k=Grain(i*57+21), w=Grain(i*i*39+753);
             float phi=Tau*w;
             float length, r, light, pitch;
-            if(age<0)
-            {
-                float cycle=charge*(1.87f+.93f*h)+k;
-                float f=cycle-Floor(cycle);
-                float swirl=f*f*(3.31f+4.7f*w);
-                phi+=swirl;
-                float pull=1-S(WaveTime-.49f,WaveTime-.097f,t);
-                r=(1.21f+(1-f*f)*(5.81f+9.75f*h))*pull+.035f;
-                pitch=(k-.49f)*(1.6f-f);
-                length=(.21f+1.44f*f)*(.4f+.75f*k);
-                light=S(0,.28f,f)*(1-S(.88f,1,f))*charge*pull;
-            }
-            else
-            {
-                float release=Max(0,age-.163f*h*h);
-                r=.04f+(12.52f+25*h)*(1-Exp(-1.32f*release));
-                phi+=.18f*release;
-                pitch=1.71f*(k-.41f);
-                light=S(0,.039f,release)*(1-S(.13f+1.31f*w,1.37f+1.34f*w,release));
-                length=(.41f+1.81f*k)*Exp(-1.68f*release);
-            }
+            float cycle=charge*(2.98f+1.45f*h)+k;
+            float f=cycle-Floor(cycle);
+            float swirl=f*f*(3.31f+4.7f*w);
+            phi+=swirl;
+            float pull=1-S(WaveTime-.49f,WaveTime-.097f,t);
+            r=(1.21f+(1-f*f)*(8.81f+18.75f*h))*pull+.035f;
+            pitch=(k-.49f)*(1.6f-f);
+            length=(.21f+1.44f*f)*(.4f+.75f*k);
+            light=S(0,.28f,f)*(1-S(.88f,1,f))*charge*pull;
             var radial=V(Cos(phi)*Cos(pitch),Sin(pitch),Sin(phi)*Cos(pitch));
             var tangent=V(-Sin(phi),.17f,Cos(phi));
-            var drift=age<0 ? -radial+.92f*tangent : radial-Y*age*.47f;
-            var a=Trap+radial*r-Y*(age>0?2.93f*age*age:0);
+            var drift=-radial+.92f*tangent;
+            var a=Centre(t)+radial*r;
             if(metal)
             {
                 var size=V(.51f,.097f,.21f)*(.001f+light*(.43f+h));
@@ -187,7 +162,7 @@ internal sealed partial class Stage
             }
         }
         if(t<=Infall)return default;
-        Accretion(t);
+        if(age<-.095f)Accretion(t);
         var q=Vector4.Transform(new Vector4(cell,1),scene.ViewProjection);
         if(q.W<.15f || age>1.57f)return default;
         return new(.5f+.5f*q.X/q.W,.5f-.5f*q.Y/q.W,.5f/(q.W*Tan(cam.Degrees*PI/360)),age);

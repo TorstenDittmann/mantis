@@ -84,7 +84,11 @@ foreach (var name in films)
             if (!js.Contains(startHost)) throw new InvalidOperationException("Review the film runtime setup");
             js = js.Replace(startHost, $"if (params.get('{query}') === '{value}') dotnet.withEnvironmentVariable('{variable}', '{value}');\n    " + startHost);
         }
-        js = js.Replace("tick = game.Seek(0);", "tick = game.Seek(params.get('jump') === '1' ? 3294 : 0);");
+        // Apply the same entry point on initial playback and replay, including
+        // when refreshing an earlier jump-only export with --reuse.
+        const string entry = "tick = game.Seek(params.get('jump') === '1' ? 3294 : params.get('salvo') === '1' ? 1770 : 0);";
+        js = js.Replace("tick = game.Seek(0);", entry)
+            .Replace("tick = game.Seek(params.get('jump') === '1' ? 3294 : 0);", entry);
         File.WriteAllText(player, js);
         continue;
     }

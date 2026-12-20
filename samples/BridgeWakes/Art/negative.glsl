@@ -54,19 +54,20 @@ void screen(inout vec3 color, ScreenInput i) {
     // debris share the point between the blades, including on a direct seek.
     if(well.z>0.) {
         vec2 aspect=vec2(i.size.x/i.size.y,1.);
+        vec3 unbent=color;
         vec2 d=(i.uv-well.xy)*aspect;
         float r=length(d);
         vec2 dir=d/max(r,.0001);
         float age=well.w;
-        float time=age+1.7;
-        float build=smoothstep(.03,1.03,time);
-        float crush=1.-smoothstep(-.49,-.102,age);
+        float time=age+2.7;
+        float build=smoothstep(.18,1.95,time);
+        float crush=1.-smoothstep(-.66,-.092,age);
         float charge=smoothstep(0.,.31,time)*crush;
         float scale=well.z;
-        float radius=min(.304,scale*(.27+4.45*build))*charge;
+        float radius=min(.768,scale*(.23+15.31*build))*charge;
         float x=r/max(radius,.001);
         float flare=exp(-max(0.,age)*5.9)*smoothstep(-.032,.013,age);
-        float shock=max(0.,age)*34.*scale;
+        float shock=max(0.,age)*45.*scale;
         float waveLife=smoothstep(0.,.025,age)*(1.-smoothstep(.42,1.42,age));
         float turbulence=noise2(dir*9.+r*1.3-age*3.)-.5;
         float foam=noise2(dir*38.+r*11.-age*9.);
@@ -75,9 +76,9 @@ void screen(inout vec3 color, ScreenInput i) {
         float z=wave/w;
         float front=exp(-z*z)*waveLife;
         float tail=exp(-(z+2.76)*(z+2.76))*.43*waveLife;
-        float gravity=charge*(1.-smoothstep(.98,1.65,x));
+        float gravity=charge*(1.-smoothstep(.993,1.21,x));
         // Stretched and inverted copies of the skyline on the outer lip.
-        float force=gravity*radius*(1.43/max(.91,x))+.079*(front-tail);
+        float force=gravity*radius*(1.43/max(.91,x))+.058*(front-tail);
         vec2 bend=(dir+.39*gravity*vec2(-dir.y,dir.x))*force/aspect;
         vec2 sampleAt=clamp(i.uv-bend,vec2(.001),vec2(.999));
         vec3 lens=screenColor(sampleAt);
@@ -93,9 +94,9 @@ void screen(inout vec3 color, ScreenInput i) {
             float a=atan(d.y,d.x+.00001);
             float rough=noise2(dir*19.+x*4.-time*4.);
             float fizz=noise2(dir*81.+x*11.+time*12.);
-            float lip=x-1.+.014*(rough-.5);
-            float ring=exp(-abs(lip)*91.);
-            float halo=exp(-abs(lip)*6.7);
+            float lip=x-1.+.006*(rough-.5);
+            float ring=exp(-abs(lip)*125.);
+            float halo=exp(-abs(lip)*9.8);
             float twirl=a+x*3.6+time*3.8;
             vec2 arms=vec2(cos(twirl),sin(twirl));
             float grain=noise2(arms*9.+x*17.+time*12.);
@@ -104,31 +105,41 @@ void screen(inout vec3 color, ScreenInput i) {
             float jets=pow(noise2(dir*69.+time*2.),5.)*smoothstep(.71,1.,x)*exp(-abs(x-1.16)*2.);
             vec2 p1=d/max(radius,.001);
             vec2 s=vec2(p1.x*.957+p1.y*.29,p1.y*.957-p1.x*.29);
-            float eq=s.y-.124-.074*sin(s.x*2.+time*1.8)-.018*turbulence;
+            float eq=s.y+.116+.061*sin(s.x*2.+time*1.8)-.021*turbulence;
             float back=abs(eq+.98*sqrt(max(0.,1.28-.65*s.x*s.x)));
             float disk=min(abs(eq),back+.025);
-            float dust=noise2(vec2(s.x*3.-time*9.,disk*62.+time*4.));
-            float layers=noise2(vec2(s.x*6.-time*6.,disk*141.+dust*1.4));
-            float band=(.31+dust)*(.28+layers)*exp(-disk*13.)*(1.-smoothstep(.89,2.43,x));
-            float fire=pow(max(0.,rough),3.)*exp(-abs(lip-.095)*13.);
+            float dust=noise2(vec2(s.x*3.-time*6.,disk*82.+time*4.));
+            float layers=noise2(vec2(s.x*9.-time*4.,disk*172.+dust*1.4));
+            float band=(.31+dust)*(.28+layers)*exp(-disk*19.)*(1.-smoothstep(.89,2.43,x));
+            float fire=pow(max(0.,rough),2.)*exp(-abs(lip-.095)*13.);
             float rim=ring*(1.+.34*fizz)+halo*(.32+rough)*(.28+fizz);
             color*=1.-(.14+.32*(1.-smoothstep(1.,1.69,x)))*charge*build;
             color=mix(color,vec3(.001,.002,.009),charge*(1.-smoothstep(.976,1.003,x)));
-            color+=charge*(cold*(.69*rim+flow*1.85+jets*.93)
+            color+=charge*(cold*(.61*rim+flow*1.32+jets*.78)
                 +white*(ring*1.91+band*band*1.47)
                 +mix(hot,vec3(.17,.84,1.),smoothstep(-.76,.89,s.x))*(band*2.04+.11*halo)
-                +hot*(fire*1.5+.39*flow));
+                +hot*(fire*1.35+.52*flow));
+            // Fold narrow images of the accretion belt inside the rim.
+            float arc=exp(-abs(x-.815-.033*sin(3.*a+time*4.))*192.);
+            float echoes=exp(-abs(x-.908+.012*rough)*72.)*(.18+.62*fizz);
+            color+=charge*(cold*echoes*.27+mix(hot,cold,.5+.5*dir.x)*arc*.31)
+                *(.44+.42*sin(a*2.+time*4.));
         }
         // A contracting pressure shell outruns the collapsing horizon.
         // Hold the blackout briefly before driving the shock through the lens.
-        float pinch=smoothstep(-.53,-.23,age)*(1.-smoothstep(-.15,-.074,age));
-        float fold=r-(.08+(.64+scale*5.)*(1.-smoothstep(-.53,-.088,age)))*(1.+.043*turbulence);
+        float pinch=smoothstep(-.66,-.31,age)*(1.-smoothstep(-.15,-.074,age));
+        float fold=r-(.08+(1.03+scale*6.)*(1.-smoothstep(-.66,-.088,age)))*(1.+.043*turbulence);
         float line=exp(-abs(d.y)*205.-abs(d.x)*2.9);
         float flash=exp(-r*3.2)*flare;
         color+=pinch*(cold+white*foam)*exp(-abs(fold)*95.);
         color+=cold*(front*(.35+foam)+.49*tail+flash*1.51)
             +white*(.97*front*front*foam+.89*flash+line*(charge*build*.35+flare*4.1));
-        color*=1.-.84*smoothstep(-.26,-.092,age)*(1.-smoothstep(-.047,0.,age));
+        // The bike has already passed the field. Restore that foreground
+        // in projected metres before applying the global exposure dip.
+        vec2 bike=(i.uv-foreground.xy)*aspect/max(.0001,foreground.z);
+        float keep=1.-smoothstep(1.04,1.65,length(bike*vec2(.85,1.14)));
+        color=mix(color,unbent+vec3(.025,.081,.123)*charge,keep);
+        color*=1.-.82*smoothstep(-.26,-.092,age)*(1.-smoothstep(-.047,0.,age));
     }
     vec3 image = clamp((color - .18)*1.11 + .128, .0, 1.);
     float luma = dot(image, vec3(.27,.65,.08));

@@ -1,49 +1,75 @@
-// dotnet run website/bridge-media.cs from a Release checkout with ffmpeg on PATH.
-// These are breakdown media and the poster. The player always renders the live WebGPU export.
+// dotnet run website/bridge-media.cs -c Release with ffmpeg on PATH.
+// These are breakdown images and the poster. The player renders the live WebGPU export.
+#:project ../samples/BridgeWakes/Game.csproj
+#:project ../src/Mantis.Native/Mantis.Native.csproj
 #:property PublishAot=false
+using Mantis.Native;
+using Mantis.Rendering;
+using MantisProject;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+
 Directory.SetCurrentDirectory(Path.Combine(Path.GetDirectoryName(Here())!, ".."));
 var work = Directory.CreateDirectory(Path.Combine("artifacts", "bridge-" + Guid.NewGuid().ToString("N"))).FullName;
 var dest = Directory.CreateDirectory("website/static/images/bridge").FullName;
-const string project = "samples/BridgeWakes";
-const string cli = "src/Mantis.Cli/bin/Release/net11.0/mantis.dll";
-var built = false;
-void Capture(string name, int tick, string? pass = null)
-{
-    var output = Path.Combine(work, name + ".png");
-    Run("dotnet", [cli, "capture", "--project", project, "--tick", tick.ToString(),
-        "--width", "1920", "--height", "1080", "--quality", "cinematic", "--out", output,
-        .. (pass == null ? Array.Empty<string>() : new[] { "--pass", pass }),
-        .. (built ? new[] { "--no-build" } : Array.Empty<string>())]);
-    built = true;
-    Run("ffmpeg", "-loglevel", "error", "-y", "-i", output, "-c:v", "libwebp", "-quality", "92",
-        Path.Combine(dest, name + ".webp"));
-}
-Capture("poster", 1028);
-foreach (var (shot, tick, channel) in new[] { ("wheel", 95, "roughness"), ("crossing", 1120, "reflections"),
-    ("fold", 2136, "direct"), ("jump", 3704, "normals") })
-{
-    Capture(shot, tick);
-    Capture(channel, tick, channel);
-}
-// The scrolling feature uses the same camera and film clock as the premiere.
-foreach (var (name,tick) in new[] {
-    ("roar",2198), ("visor",310), ("trestle",1749), ("awaken",1817), ("salvo",2059),
-    ("armed",3442), ("release",3501), ("clear",3534), ("catch",3606), ("blast",3797),
-    ("failure",3848), ("fall",3878), ("landing",3932)
-}) Capture(name,tick);
-Capture("engine-light",3501,"direct");
-Capture("failure-normals",3848,"normals");
 
-static void Run(string exe, params string[] arguments)
+// Render all the stills during one replay. Both sides of a diagnostic comparison
+// share a simulation tick, with a clean temporal history for each exposure.
+const int width = 1920, height = 1080;
+var film = new ProjectGame();
+film.Reset();
+film.Output = new(width, height);
+using var host = new NativeHost(width, height, true, film.Title, "cinematic");
+Console.WriteLine(host.Driver);
+void Capture(string name, int tick, DebugView pass = DebugView.None)
 {
-    var start = new ProcessStartInfo(exe) { UseShellExecute = false };
-    foreach (string arg in arguments) start.ArgumentList.Add(arg);
-    foreach (string key in new[] { "MSBuildExtensionsPath", "MSBuildSDKsPath", "MSBUILD_EXE_PATH", "MSBuildLoadMicrosoftTargetsReadOnly" })
-        start.Environment.Remove(key);
-    using var process = Process.Start(start)!;
+    if (film.Tick > tick) throw new InvalidOperationException("Keep the stills in playback order");
+    while (film.Tick < tick)
+        if (!film.Step()) throw new InvalidOperationException($"Film ended before {name}");
+    var output = Path.Combine(work, name + ".png");
+    host.Debug = pass;
+    host.ResetHistory();
+    var scene = film.Draw(true, width / (float)height, 0);
+    // Exposures can be seconds apart. Never derive shutter motion from
+    // transforms left on the GPU by the previous still.
+    scene.MotionBlur = null;
+    host.Draw(scene, output);
+    Console.WriteLine($"{tick} {name}");
+    var webp = new ProcessStartInfo("ffmpeg") {
+        UseShellExecute = false,
+        ArgumentList = { "-loglevel", "error", "-y", "-i", output, "-c:v", "libwebp", "-quality", "92",
+            Path.Combine(dest, name + ".webp") }
+    };
+    using var process = Process.Start(webp)!;
     process.WaitForExit();
-    if (process.ExitCode != 0) throw new InvalidOperationException($"{exe} failed with {process.ExitCode}");
+    if (process.ExitCode != 0) throw new InvalidOperationException($"Failed to encode {name}");
 }
+
+Capture("wheel", 95);
+Capture("roughness", 95, DebugView.Roughness);
+Capture("visor", 310);
+Capture("poster", 1028);
+Capture("crossing", 1120);
+Capture("reflections", 1120, DebugView.Reflections);
+Capture("trestle", 1749);
+Capture("awaken", 1817);
+Capture("launcher", 1840);
+Capture("flight", 1944);
+Capture("salvo", 2059);
+Capture("fold", 2136);
+Capture("direct", 2136, DebugView.Direct);
+Capture("roar", 2198);
+Capture("armed", 3442);
+Capture("release", 3501);
+Capture("engine-light", 3501, DebugView.Direct);
+Capture("clear", 3534);
+Capture("catch", 3606);
+Capture("grip", 3650);
+Capture("jump", 3712);
+Capture("normals", 3712, DebugView.Normals);
+Capture("eclipse", 3740);
+Capture("pulse", 3828);
+Capture("empty", 3855);
+Capture("landing", 3932);
+
 static string Here([CallerFilePath] string path = "") => path;

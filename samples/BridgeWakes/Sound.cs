@@ -58,11 +58,10 @@ public sealed partial class ProjectGame
             "unlock" => ("lock",.82f,1.18f,-.11f),
             "eject" => ("launch1",.83f,1.42f,-.29f),
             "snap" => ("clang",.69f,.83f,-.12f),
-            "implode" => ("infall",.96f,.86f,0),
+            "implode" => ("infall",.81f,.57f,0),
             "shock" => ("backwash",1,1,0),
-            "rupture" => ("blast2",.84f,.81f,-.24f),
-            "meltdown" => ("blast0",.93f,.63f,.12f),
-            "wreck" => ("collapse",.94f,.72f,-.41f),
+            "engulf" => ("strain",.74f,.71f,-.2f),
+            "consumed" => ("infall",.77f,1.93f,-.32f),
             "land" => ("land",.96f,.9f,0),
             _ => ("",0,1,0)
         };
@@ -152,9 +151,9 @@ public sealed partial class ProjectGame
         float music=(.77f+.19f*S(9,19,t)-.43f*Pulse(30.32f,32.77f,37.19f,38.7f,t)
             -.13f*Pulse(47.71f,48.68f,52.79f,54.8f,t))*outGain;
         loops.Add("score",new(Cue("score"),Volume:music,Group:AudioGroup.Music) {StartOffset=t});
-        if(t>33 && t<RuptureTime+.3f)
+        if(t>33 && t<Consumed)
         {
-            float shorting=(.22f-.12f*close)*S(33,34.8f,t)*outGain*(1-.74f*flight)*(1-S(RuptureTime,RuptureTime+.3f,t));
+            float shorting=(.22f-.12f*close)*S(33,34.8f,t)*outGain*(1-.74f*flight)*(1-S(Engulf,Consumed,t));
             loops.Add("arcing",new(Cue("fault"),Volume:shorting,Pitch:.87f+.14f*Running(t))
                 {StartOffset=t-33,LowPass=12100-10600*close});
         }

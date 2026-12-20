@@ -194,6 +194,10 @@ internal sealed partial class Stage
                 var jet=pos-dir*(.019f+.192f*size);
                 float jetLength=Min(.014f+age*8.31f,.021f+size*(1.31f+14*S(.21f,.96f,age)+.27f*Cos(84*t)));
                 float width=.16f+.43f*size+4.19f*S(.18f,.92f,age);
+                // Keep the hot core visible on the crane over the viaduct.
+                float climb=Pulse(31.48f,31.83f,32.35f,32.74f,t);
+                width*=1+1.07f*climb;
+                jetLength*=1+1.37f*climb;
                 exhaust.Put(Span(jet,jet-dir*jetLength,width,width),
                     new Vector4(3.6f,2.1f,1.36f,1));
                 exhaust.Draw(scene,RenderPass.Transparent);

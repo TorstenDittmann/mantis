@@ -134,6 +134,15 @@ internal sealed partial class Stage
             Shading = backlight, Maps = new SurfaceMaps(Alpha:AlphaMode.Blend) { DoubleSided = true },
             Uv1 = m.Vertices.Select(v=>v.UV).ToArray()
         }), 48*2*3);
+        columns=Part("bridgeSupports",Truss(),4);
+        bearings=Part("bridgeBearings",Bearing(),2);
+        for(int j=0;j<2;j++)
+        {
+            int k=Sides[j];
+            columns.Put(Span(V(13,-25,k*8.3f),V(13,6,k*8.3f),3.3f,3.2f),2*j);
+            columns.Put(Span(V(36,-25,k*8.3f),V(36,6,k*8.3f),3.7f,3.32f),2*j+1);
+            bearings.Put(CreateScale(1.9f)*CreateTranslation(13,6,k*8.3f),j);
+        }
         hinge = Part("pivots", Bearing(), 8);
         truss = Part("pylons", Truss(), 10);
         blade = Part("blades", Scythe(), 2);
@@ -288,7 +297,7 @@ internal sealed partial class Stage
         var eye=cam.Eye+origin*X;
         var center=eye+forward*6.6f;
         var wind=V(-1.83f,-14,2.47f);
-        float speed=cam.Cut is 16 or 17 ? -16 : cam.Cut is 5 or 6 or 8 or 13 or 14 or 15 or 20 or 21 or 23 ? 0 : RoadSpeed(p.T);
+        float speed=cam.Cut is 16 or 17 ? -16 : cam.Cut is 5 or 6 or 8 or 13 or 14 or 15 or 20 or 23 ? 0 : RoadSpeed(p.T);
         float shutter=.016f*(1-.79f*(S(55.9f,57,p.T)-S(65.5f,66.5f,p.T)));
         var fall=wind-X*speed;
         var across=Unit(Vector3.Cross(forward,fall));
@@ -309,11 +318,11 @@ internal sealed partial class Stage
             }
             if(p.T is >=Infall and <WaveTime+1.5f)
             {
-                var radial=point-Trap;
+                var radial=point-Centre(p.T);
                 float r=radial.Length(), age=p.T-WaveTime;
                 float pull=Pulse(Infall,WaveTime-.14f,WaveTime,WaveTime+.48f,p.T);
-                float shock=(1-S(0,5,Abs(r-34*age)))*S(0,.16f,age);
-                point+=radial*(-.96f*pull*(1-S(9,21,r))+shock*4.5f/Max(1,r));
+                float shock=(1-S(0,5,Abs(r-44*age)))*S(0,.16f,age);
+                point+=radial*(-.96f*pull*(1-S(14,34,r))+shock*4.5f/Max(1,r));
             }
             float depth=Vector3.Dot(point-eye,forward);
             float fade=S(1.12f,4.4f,depth)*(1-S(12,16,Max(Abs(q.X),Max(Abs(q.Y),Abs(q.Z)))));
@@ -423,10 +432,10 @@ internal sealed partial class Stage
         var sun = Unit(V(.51f, .66f, -.74f));
         static float Flash(float seconds) => seconds < 0 ? 0 : Exp(-6 * seconds) * (.7f + .3f * Cos(43 * seconds));
         float lightning = Flash(t - 30.2f) + Flash(t - 45.47f) + Flash(t - 53.6f) + .41f * Flash(t - 7.72f);
-        bool close = cam.Cut is 0 or 1 or 2 or 3 or 7 or 9 or 10 or 11 or 18 or 19 or 22;
+        bool close = cam.Cut is 0 or 1 or 2 or 3 or 7 or 9 or 10 or 11 or 22 || cam.Cut==8 && t<31.68f;
         // Keep motion compensation but lock subpixel sampling for the tracked bike.
         scene.Temporal = temporal ? new TemporalAntialiasing(close ? .86f : .89f) { JitterScale = close ? 0 : .65f } : null;
-        scene.MotionBlur = !fast && close ? new MotionBlur(cam.Cut == 10 ? .12f : cam.Cut is 0 or 2 or 11 or 18 ? .109f : .26f) : null;
+        scene.MotionBlur = !fast && close ? new MotionBlur(cam.Cut == 10 ? .12f : cam.Cut is 0 or 2 or 11 ? .109f : .26f) : null;
         Vector3 hero = p.World(V(.72f, .51f, 0));
         // Shadow texels follow the vehicle instead of snapping to world-space
         // grid lines at speed. Keep the wide establishing views world-stable.
@@ -436,7 +445,7 @@ internal sealed partial class Stage
         scene.HdrExposure = -.82f;
         var forward = Unit(cam.Target-cam.Eye);
         float run = Math.Clamp((RoadSpeed(t)-10)/32f,0,1)*(1-S(55,57,t)+S(65.6f,67,t));
-        if (cam.Cut is 5 or 6 or 8 or 13 or 14 or 15 or 16 or 17 or 20 or 21 or 23) run = 0;
+        if (cam.Cut is 5 or 6 or 8 or 13 or 14 or 15 or 16 or 17 or 20 or 23) run = 0;
         var travel = new Vector4(forward.Z*run,run,forward.X,p.Seconds);
         scene.DepthOfField = !fast && cam.Cut is 0 or 1 or 2 ? new DepthOfField((cam.Eye - cam.Target).Length(), .83f, .009f) : null;
         scene.Environment = new(skyLight, 0, .866f);
@@ -477,12 +486,7 @@ internal sealed partial class Stage
         {
             Roadway(p);
             Chase(p);
-            if(t<RuptureTime)
-            {
-                TransformBridge(p);
-                Afterburn(cam,t);
-            }
-            else Wreck(p,cam);
+            Mantis(p,cam);
         }
         else
         {
@@ -493,7 +497,13 @@ internal sealed partial class Stage
         }
         Suspension(t);
         var well=Implosion(p,cam);
-        scene.Lens = new Lens(Vignette: .24f) { Screen = grade.With("travel",travel).With("pressure",pressure).With("well",well), Time = t };
+        var subject=Vector4.Zero;
+        if(well.Z>0)
+        {
+            var q=Vector4.Transform(new Vector4(hero,1),scene.ViewProjection);
+            subject=new(.5f+.5f*q.X/q.W,.5f-.5f*q.Y/q.W,.5f/(q.W*Tan(cam.Degrees*PI/360)),0);
+        }
+        scene.Lens = new Lens(Vignette: .24f) { Screen = grade.With("travel",travel).With("pressure",pressure).With("well",well).With("foreground",subject), Time = t };
         road.Draw(scene, RenderPass.Color);
         skyline.Draw(scene);
         scene.Batches.Add(dome.Bind(clouds, RenderPass.Color));
@@ -523,12 +533,12 @@ internal sealed partial class Stage
             lights[13]=t<Eject+.53f
                 ? LocalLight.Point(p.World(TailSocket-X*.21f+Y*.112f),V(.36f,2.87f,5.1f)
                     *(.16f*S(Eject-.67f,Eject-.1f,t)+3.61f*Pulse(Eject-.05f,Eject+.021f,Eject+.049f,Eject+.35f,t)),1.82f)
-                : LocalLight.Point(Trap+V(-1,1,0),V(297,711,915)*wave,34);
+                : LocalLight.Point(Centre(t)+V(-1,1,0),V(297,711,915)*wave,34);
             if(t>=Infall && age<-.094f)
             {
                 // Bounce off the near blade keeps the leather and rear rim readable.
                 float spill=Pulse(Infall,Infall+.53f,WaveTime-.41f,WaveTime-.094f,t);
-                lights[13]=LocalLight.Point(p.Rear+V(-1.3f,1.53f,1.51f),V(3.51f,14.7f,21.4f)*spill,6);
+                lights[13]=LocalLight.Point(p.Rear+V(-1.3f,1.53f,1.51f),V(6.1f,24.2f,38.6f)*spill,6);
             }
         }
         scene.LocalLights = lights;

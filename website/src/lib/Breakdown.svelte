@@ -58,27 +58,27 @@
     {
       topic: "Time & distortion",
       title: "Bait the claws.",
-      tick: 3704,
+      tick: 3712,
       shot: "jump",
       pass: "normals",
       label: "Surface normals",
       doc: "screen-shaders",
-      alt: "Both blades close on the imploding charge as the rider flies across the gap.",
+      alt: "The rider flies past a dark disk encircled by arcs of blue light.",
       copy: "At tick 3,606 the blades close on the charge just behind the rider. We hold for 0.8 seconds. Then the skyline bends around the charge as rain and steel spiral in. The colours on the left show which way each surface faces before the distortion.",
     },
     {
-      topic: "Destruction",
-      title: "Break it from within.",
-      tick: 3848,
-      shot: "failure",
-      pass: "failure-normals",
-      label: "Surface normals",
+      topic: "Singularity",
+      title: "Leave an empty span.",
+      tick: 3855,
+      shot: "empty",
+      pass: "grip",
+      label: "Before the pull",
       doc: "replay",
-      alt: "A chain of explosions rips the mantis apart behind the rider.",
-      copy: "We split the head and chest along irregular seams, keeping the scratches on every fragment. Eight blasts travel from the face to the reactor and down through the span. The wings shear away, the legs fold under the body and the wreck drops out of sight.",
+      alt: "The rider clears the gap. Only the bridge supports remain behind the bike.",
+      copy: "Drag back to the instant before the pull. Watch the steel piers on either side of the mantis. We kept those fixed and pulled every moving joint towards the same point between the claws. The last thing to go is the light.",
     },
   ];
-  let splits = $state([33, 35, 32, 19, 18, 27]);
+  let splits = $state([33, 35, 32, 19, 18, 47]);
   const samples = $derived(report?.samples ?? []);
   const intervals = $derived(samples.filter((v) => v[1] > 0));
   const fps = $derived(
@@ -139,6 +139,7 @@
       src={frame("roar")}
       alt="A ring of pressure bursts from the mantis as it screams."
       fetchpriority="high"
+      decoding="sync"
     />
     <div class="lead">
       <div class="kicker mono"><i></i>Behind the scenes</div>
@@ -156,7 +157,7 @@
 
   {#each cuts as cut, index (cut.shot)}
     <section data-study={cut.shot} id={cut.shot}>
-      <div class="intro">
+      <div class="chapter">
         <div>
           <div class="kicker mono">0{index + 1} <i></i> {cut.topic}</div>
           <h2>{cut.title}</h2>
@@ -176,12 +177,16 @@
             loading="lazy"
             class="pass"
             src={frame(cut.pass)}
-            alt={cut.label + " pass"}
+            alt={cut.shot === "empty"
+              ? "The mantis closes its claws on the charge."
+              : cut.label + " pass"}
             width="1920"
             height="1080"
           />
           <div class="key mono" aria-hidden="true">
-            <span>{cut.label}</span><span>Final frame</span>
+            <span>{cut.label}</span><span>
+              {cut.shot === "empty" ? "After the pull" : "Final frame"}
+            </span>
           </div>
           <div class="seam">
             <div class="handle">
@@ -196,12 +201,17 @@
             max="100"
             bind:value={splits[index]}
             aria-label={cut.topic + " comparison"}
-            aria-valuetext={splits[index] + "% " + cut.label + " pass"}
+            aria-valuetext={splits[index] + "% " + cut.label}
           />
         </div>
         <figcaption class="mono">
           <span>
-            {stamp(cut.tick)} <em>/ Tick {cut.tick.toLocaleString("en-US")}</em>
+            {#if cut.shot === "empty"}
+              {stamp(3650)} → {stamp(cut.tick)}
+            {:else}
+              {stamp(cut.tick)}
+              <em>/ Tick {cut.tick.toLocaleString("en-US")}</em>
+            {/if}
           </span>
           <span class="drag">↔ &nbsp; Drag to compare</span>
           <a href={source + cut.doc + ".md"}>Engine guide ↗</a>
@@ -237,18 +247,28 @@
           </div>
         </div>
       {:else if index === 2}
-        <div class="strip">
+        <div class="strip pair">
           {@render still("trestle", 1749, "The legs brace against the piers.")}
           {@render still("awaken", 1817, "The forelegs clear the rail.")}
-          {@render still("salvo", 2059, "A rocket tears through the armor.")}
         </div>
         <div class="aside">
-          <div class="mono kicker">00:36:15 <i></i> City lighting</div>
+          <div>
+            <div class="mono kicker">00:30:18 <i></i> Eight rockets, one shot</div>
+            <a class="pill" href="?salvo=1" data-sveltekit-reload>
+              <svg aria-hidden="true"><use href="#play" /></svg>Watch the volley
+            </a>
+          </div>
           <p>
-            When the mantis screams, the electrical surge races across the
-            rooftops. The windows go dark in waves. The navigation lamps stay
-            lit so you can still follow the traffic.
+            We start at the rider’s elbow. As the pods open, the camera swings
+            behind the bike and climbs past the cables. It follows the lead
+            rocket across the city, then circles the mantis as the volley hits
+            both flanks. The whole move takes 5.4 seconds.
           </p>
+        </div>
+        <div class="strip">
+          {@render still("launcher", 1840, "The first rocket fires.")}
+          {@render still("flight", 1944, "The volley clears the cables.")}
+          {@render still("salvo", 2059, "A rocket tears through the armor.")}
         </div>
       {:else if index === 3}
         <div class="strip">
@@ -263,22 +283,26 @@
             3606,
             "The claws meet behind the rear wheel.",
           )}
-          {@render still("blast", 3797, "The pressure wave reaches the head.")}
+          {@render still(
+            "eclipse",
+            3740,
+            "The dark center grows beyond the frame.",
+          )}
         </div>
       {:else}
         <div class="insert reverse">
           {@render still(
-            "fall",
-            3878,
-            "The burning wreck falls through the gap.",
+            "pulse",
+            3828,
+            "A pressure wave crosses the empty span.",
           )}
           <div>
-            <div class="kicker mono">The landing</div>
-            <h3>Leave room for the bike.</h3>
+            <div class="kicker mono">Sound &amp; light</div>
+            <h3>One last pulse.</h3>
             <p>
-              We checked the escape from the camera, frame by frame. A wing, a
-              leg and part of the abdomen crossed the rider’s silhouette. We
-              sent all three deeper into the gap.
+              As the ring closes, the engine drops back in the mix. A single
+              blue pulse sweeps past the rider. We hold the shot all the way
+              down to the front fork compressing on landing.
             </p>
           </div>
         </div>
@@ -378,7 +402,7 @@
   .rail,
   .slate,
   .links,
-  .intro,
+  .chapter,
   .aside,
   .still figcaption,
   .key,
@@ -554,7 +578,7 @@
     padding-top: clamp(86px, 9vw, 174px);
     scroll-margin-top: 32px;
   }
-  .intro,
+  .chapter,
   .comparison,
   .strip,
   .insert,
@@ -564,20 +588,20 @@
     width: var(--measure);
     margin-inline: auto;
   }
-  .intro,
+  .chapter,
   .aside {
     gap: 6%;
     align-items: start;
   }
-  .intro > div,
+  .chapter > div,
   .aside > div {
     width: 49%;
   }
-  .intro p,
+  .chapter p,
   .aside p {
     width: 45%;
   }
-  .intro p {
+  .chapter p {
     margin-top: 2px;
   }
   h2 {
@@ -589,6 +613,10 @@
     font-weight: 550;
     font-size: clamp(35px, 4.2vw, 75px);
     margin: 18px 0 0.46em -0.035em;
+  }
+  .still,
+  .comparison {
+    margin-bottom: 0;
   }
   .comparison {
     margin-top: clamp(34px, 4.2vw, 78px);
@@ -795,7 +823,8 @@
     padding: 40px 0;
   }
   .aside .kicker {
-    margin-top: 6px;
+    margin: 6px 0 22px;
+    flex-wrap: wrap;
   }
   .end h2 {
     width: 7ch;
@@ -828,6 +857,9 @@
     font-size: 17px;
   }
   .stats strong {
+    font: inherit;
+    font-weight: 700;
+    letter-spacing: inherit;
     color: #ff965a;
   }
   .graph {
@@ -837,6 +869,11 @@
     width: 100%;
     height: clamp(110px, 12vw, 210px);
     background: #121a21;
+  }
+  .graph figcaption {
+    display: grid;
+    grid-template-columns: 20% 20% 33.33% 1fr auto;
+    gap: 0;
   }
   .graph polyline {
     vector-effect: non-scaling-stroke;
@@ -872,7 +909,7 @@
         animation: grow linear both;
         animation-timeline: scroll(root);
       }
-      .intro,
+      .chapter,
       .still,
       .aside {
         animation: rise linear both;
@@ -887,13 +924,13 @@
     }
   }
   @media (max-width: 920px) {
-    .intro,
+    .chapter,
     .aside {
       flex-direction: column;
       gap: 20px;
     }
-    .intro p,
-    .intro > div,
+    .chapter p,
+    .chapter > div,
     .aside p,
     .aside > div {
       width: 100%;

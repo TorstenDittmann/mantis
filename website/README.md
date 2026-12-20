@@ -44,19 +44,21 @@ dotnet run preview.cs -- 4173
 
 Open [the premiere](http://127.0.0.1:4173/bridge-wakes.html) or select the first film on [the showcase](http://127.0.0.1:4173/showcase.html). The dedicated page waits for a play gesture. The same-origin player advances to the last tick once and holds it. The standalone export retains normal looping behavior. The poster and the six shot studies are included with the site. A clean build without the optional export shows the poster with an availability message.
 
+Start at [the rocket volley](http://127.0.0.1:4173/bridge-wakes.html?salvo=1) at 29.5 seconds or [the final jump](http://127.0.0.1:4173/bridge-wakes.html?jump=1) at 54.9 seconds. Replay returns to the selected starting point.
+
 Open [How we made it](http://127.0.0.1:4173/bridge-wakes.html?making=1) from the poster or use `?making=1` directly. The story needs no WebGPU adapter. It loads the images as you scroll, and each comparison supports dragging and the arrow keys. Opening it from the final frame adds a graph of this device’s frame intervals and render scale. Replay reuses the running player.
 
 For a short review, append `?jump=1` to start at 54.9 seconds. Replay returns to the same mark. The streaming premiere targets 16.67 ms per frame at an internal scale of 0.75 to 1, with temporal AA disabled and a lighter post-processing pass. Append `?quality=full` to use the standard effects.
 
 [bridge-textures.cs](bridge-textures.cs) embeds the coarser mip levels, keeping up to 512 pixels on the bike and rider and 256 elsewhere. It checks reconstruction against every supplied chain before export. [bridge-package.cs](bridge-package.cs) groups the mandatory WebAssembly modules into three compressed files. After the first frame, [bridge-stream.js](bridge-stream.js) fetches only the higher levels needed by this device, starting with the bike. A missing or corrupt detail file leaves the starter texture intact. Native builds keep all levels. Use `--stage artifacts/review/public` for a separate player directory. Omit `--stream` for a regular embedded WebAssembly player in an empty destination.
 
-The same 24 WebP images provide the poster, chapter frames and paired rendering passes in both builds. The live deployment includes no video files.
+The same 26 WebP images provide the poster, chapter frames, five paired rendering passes and the final before-and-after comparison in both builds. The live deployment includes no video files.
 
 During iteration, use [preview.cs](preview.cs). It serves files from the current build on loopback, supports video range requests and looks up newly fingerprinted modules after a rebuild. Reload the page once the build finishes. A running Vite preview can retain the previous module list and return 404s for the current page. Restart Vite after each build if using that server.
 
 For the regular embedded build only, to offer an optional recording, copy a 75-second 1080p60 MP4 of this cut to `website/static/public/bridge-wakes.mp4` before building. The poster, loading screen and error page then offer **Watch recording**. The recording only loads when requested. Without the page bundle, the static poster links directly to the standalone player. The normal sound and mute buttons always start WebGPU.
 
-After editing [the sample](../samples/BridgeWakes), regenerate the stills and paired diagnostic passes with `dotnet run website/bridge-media.cs` from the repository root. This requires the Release CLI, FFmpeg with libwebp and a Metal or Vulkan device. Prepare and check the assets first. Run `bun run build` after the media and game export are ready. The breakdown identifies the game by its exported WebAssembly filename fingerprint.
+After editing [the sample](../samples/BridgeWakes), regenerate the stills and paired diagnostic passes with `dotnet run website/bridge-media.cs -c Release` from the repository root. This captures the frames in a single replay and requires FFmpeg with libwebp and a Metal or Vulkan device. Prepare and check the assets first. Run `bun run build` after the media and game export are ready. The breakdown identifies the game by its exported WebAssembly filename fingerprint.
 
 With the build in place, set `CHROMIUM_PATH` to a Chrome executable and run the following at the repository root. Results go to `artifacts/bridge-results/`. Keep the GPU free of other rendering work during timing runs.
 

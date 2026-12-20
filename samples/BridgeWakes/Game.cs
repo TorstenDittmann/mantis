@@ -65,12 +65,11 @@ public sealed partial class ProjectGame : Game
         if (!last.Air && bike.Air) Emit(new("launch", "rear"));
         if (Tick == UnlockTick) Emit(new("unlock","tail"));
         if (Tick == EjectTick) Emit(new("eject", "tail"));
-        if (Tick == CrushTick) Emit(new("implode", "cell"));
-        if (Tick == BurstTick) Emit(new("shock", "cell"));
-        if (Tick == RuptureTick) Emit(new("rupture","head"));
-        if (Tick == ReactorTick) Emit(new("meltdown","thorax"));
-        if (Tick == FallTick) Emit(new("wreck","mantis"));
         if (last.Jaw < 1 && bike.Jaw >= 1) Emit(new("snap", "claws"));
+        if (Tick == CrushTick) Emit(new("implode", "cell"));
+        if (Tick == EngulfTick) Emit(new("engulf","mantis"));
+        if (Tick == GoneTick) Emit(new("consumed","mantis"));
+        if (Tick == BurstTick) Emit(new("shock", "cell"));
         if (last.Air && !bike.Air) Emit(new("land", "tires"));
         if (IsComplete) Emit(new("escaped", "rider"));
     }
@@ -82,7 +81,7 @@ public sealed partial class ProjectGame : Game
         ["shot"] = Camera.For(bike).Cut,
         ["fold"] = bike.Fold,
         ["wrecks"] = LostPanels(Tick),
-        ["destroyed"] = Tick>=ReactorTick?1:0,
+        ["destroyed"] = Tick>=GoneTick?1:0,
         ["gazePitch"] = Stage.Sight(bike).Pitch,
         ["gazeYaw"] = Stage.Sight(bike).Yaw,
         ["headY"] = SkullCenter(bike).Y,
@@ -397,37 +396,30 @@ internal readonly record struct Camera(Vector3 Eye, Vector3 Target, float Degree
             float u=S(28.84f,30.8f,t);
             return new(V(104+6*u,23+4*u,-10+14*u),V(145,25+2*u,0),52,20);
         }
-        if(t<30.98f)
-        {
-            float u=S(30.21f,31.21f,t);
-            return Track(V(.83f+.79f*u,1.16f-.38f*u,3.51f-.21f*u),V(1.06f+.54f*u,.69f,.39f),42+5*u,18);
-        }
-        if(t<31.91f)
-        {
-            float u=S(30.91f,31.99f,t);
-            return Track(V(-5.13f-2.31f*u,1.43f+.38f*u,-1.31f),V(8,3.8f+2.69f*u,.08f),60,19);
-        }
-        if(t<32.86f)
-        {
-            float u=FlightFraction(0,t);
-            var muzzle=At(Ignition[0]/60f).Rear+V(1.4f,.51f,.54f);
-            var end=Stage.AimPoint(0);
-            var dart=Vector3.Lerp(muzzle,end,Progress(u))+PlumeArc(0,u);
-            var track=V(14,-5-4*u,-9);
-            return new(dart+V(-53,12,-6),dart+track,56,21);
-        }
         if(t<35.69f)
         {
-            // Hold the bridge as a stable reference. Circle from the first
-            // wing through the front of the machine to the opposite flank.
+            // A continuous crane from the open launcher into the lead
+            // rocket's wake. Cross cable height before leaving the lane.
+            float turn=S(30.45f,31.86f,t), lift=S(31.56f,32.08f,t);
+            float chase=S(31.59f,32.42f,t), arc=S(32.50f,32.976f,t);
+            var chaseEye=p.Rear+V(.12f-6.64f*turn,1.11f+2.93f*turn+18*lift,3.21f-2.15f*turn);
+            var chaseAim=p.Rear+V(1.22f+3.32f*turn*turn,.49f+1.57f*turn*turn+19.8f*lift,.11f);
+            float f=FlightFraction(0,t);
+            var muzzle=At(Ignition[0]/60f).Rear+V(1.4f,.51f,.54f);
+            var lead=Vector3.Lerp(muzzle,Stage.AimPoint(0),Progress(f))+PlumeArc(0,f);
+            var pursuit=Vector3.Lerp(chaseEye,lead+V(-83,10,21),chase);
+            var track=Vector3.Lerp(chaseAim,lead+V(-20,-5-3*f,-8),S(31.64f,32.18f,t));
+            track+=Y*(.17f*Vector3.Distance(pursuit,track)*Pulse(31.5f,31.81f,32.1f,32.44f,t));
+            // Circle the same way as the fan of impacts, from right to left.
             float u=S(32.46f,35.37f,t);
             float angle=1.24f-2.61f*u;
             float shake=Jolt(t).Z;
             float fall=S(34.16f,35.43f,t);
             float radius=52+9*fall;
             var centre=V(151+7.52f*u,21.6f-5.13f*fall,0);
-            var eye=centre+V(-radius*Cos(angle),12.21f-11*u+.27f*shake,radius*Sin(angle));
-            return new(eye,centre+V(0,.13f*shake,.19f*shake),50,8);
+            var orbit=centre+V(-radius*Cos(angle),12.21f-11*u+.27f*shake,radius*Sin(angle));
+            return new(Vector3.Lerp(pursuit,orbit,arc),Vector3.Lerp(track,centre+V(0,.13f*shake,.19f*shake),arc),
+                42+17*turn+9*Pulse(31.45f,31.81f,32.02f,32.44f,t)-9*arc,8);
         }
         if(t<37.9f)
         {
@@ -496,22 +488,21 @@ internal readonly record struct Camera(Vector3 Eye, Vector3 Target, float Degree
             // diving under the motorcycle for the suspension rebound.
             float swingOut=S(56.14f,60.39f,t), crane=S(58.51f,59.82f,t)-S(60.09f,61.74f,t);
             float pinch=Pulse(57.76f,59.71f,60.49f,61.58f,t);
-            float reveal=S(60.31f,62.19f,t), dive=S(64.14f,65.53f,t);
+            float reveal=S(60.15f,61.56f,t), dive=S(64.23f,65.54f,t);
             float settle=S(64.51f,66.8f,t), blast=Recoil(t,WaveTime+.16f,4.27f);
             float grip=Recoil(t,Snare,5), rebound=Recoil(t,65.54f,4.4f);
             float angle=.33f+1.96f*swingOut;
             float r=4.51f-1.47f*Pulse(56.89f,58.28f,58.39f,59.73f,t);
             var close=V(.52f-Cos(angle)*r,1.13f-.45f*Sin(PI*swingOut)+3.48f*crane+.15f*grip,Sin(angle)*r);
             var aim=V(.89f-1.41f*pinch,.60f-.35f*crane+.07f*grip,-.24f*pinch);
-            float arc=S(60.52f,64.84f,t);
-            var wide=V(3.77f+2.71f*arc,1.47f-.21f*arc+.79f*blast,7.75f-5.15f*S(62.12f,64.02f,t));
-            var wideAim=V(-3.43f-4.1f*arc,2.03f+1.18f*arc+.37f*blast,-.28f);
-            float blow=Pulse(62.88f,63.64f,64.23f,65.24f,t);
-            float rumble=Recoil(t,RuptureTime+.14f)+1.32f*Recoil(t,Reactor+.12f);
-            wide+=V(.47f*blow,.36f*rumble-.53f*blow,1.12f*blow);
-            // Frame the whole disk, then follow the returning shock into the head.
-            float track=Pulse(Infall,Infall+.8f,WaveTime-.37f,WaveTime+.31f,t);
-            wideAim+=V(-.49f*blow,.52f*blow+.21f*rumble-.94f*track+.67f*blow,.09f*rumble);
+            // Keep the motorcycle on the right of the growing horizon.
+            // Arc back toward the empty bridge after the last glint.
+            float arc=S(63.26f,64.8f,t);
+            float track=Pulse(60.81f,62.01f,63.34f,64.28f,t);
+            var wide=V(2.67f+3.03f*arc,2.75f-1.45f*arc+.48f*blast,7.46f-4.08f*arc);
+            var wideAim=V(-5.27f-.65f*arc,2.49f-.76f*arc+.43f*blast,-.84f*track);
+            float shiver=Recoil(t,Consumed+.04f,6.5f);
+            wide+=V(.16f*shiver,.11f*shiver,.12f*shiver);
             var low=V(3.61f-1.89f*settle,-.39f+.92f*settle-.14f*rebound,2.12f+1.19f*settle);
             var eye=Vector3.Lerp(Vector3.Lerp(close,wide,reveal),low,dive);
             var focus=Vector3.Lerp(Vector3.Lerp(aim,wideAim,reveal),V(.61f,.39f,.02f),dive);
@@ -520,7 +511,7 @@ internal readonly record struct Camera(Vector3 Eye, Vector3 Target, float Degree
             float eject=S(57.92f,58.84f,t);
             eye=Vector3.Lerp(eye,V(-.36f+.63f*eject,.93f+.056f*kick,2.42f+.44f*eject),rack);
             focus=Vector3.Lerp(focus,V(.32f-.61f*eject,.514f-.136f*eject-.026f*kick,-.074f),rack);
-            float fov=51-6*pinch+12*reveal-18*dive+2*settle+2.4f*blast-8.9f*rack+.96f*kick;
+            float fov=51-6*pinch+7*reveal-13*dive-3.4f*track+2*settle+2.4f*blast-8.9f*rack+.96f*kick;
             return new(p.Rear+eye,p.Rear+focus,fov,10);
         }
         if (t < 71) return Track(V(3.5f, .24f, -1.3f - (t - 66.8f) * .54f), V(.41f, .39f, 0), 40, 11);

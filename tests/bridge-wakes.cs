@@ -251,6 +251,8 @@ static void CheckCloseUps(ProjectGame film)
             }
             DamageCheck(tick);
         }
+        if(tick is >=1818 and <2142)
+            Require(shot.CameraShot==8,$"Cut in the volley at {tick}");
         if(tick==1904)
             Require(Get(shot,"launcher").Instances.Length==2 &&
                 shot.Batches.Where(b=>b.Id=="rocket").Select(b=>b.Instances[0].Model).Distinct().Count()==8,
@@ -466,6 +468,7 @@ List<string> Verify(int hz)
     float braceGap = float.MaxValue, drumGap=float.MaxValue, shieldGap=float.MaxValue;
     int passTick = 0, dodgeTick = 0;
     bool left = false, landed = false;
+    Matrix4x4[]? piers = null;
     var channels=new AudioLoops();
     var engine=new float[4501];
     var motorLevel=new float[4501];
@@ -536,7 +539,7 @@ List<string> Verify(int hz)
     var attacks=events.Where(e=>!e.EndsWith(" grip") && !e.EndsWith(" shift") && !e.EndsWith(" stride") && !e.EndsWith(" rocket") && !e.EndsWith(" detonation")).ToList();
     Require(attacks.Take(4).SequenceEqual(["1509 grapple","1551 grapple","1597 blink","1665 foot"]) &&
         attacks.Contains("1818 arm"),"Missing climb or deployment");
-    Require(attacks.TakeLast(27).Take(16).SequenceEqual(["2124 charge", "2175 roar", "2577 shear",
+    Require(attacks.TakeLast(26).Take(16).SequenceEqual(["2124 charge", "2175 roar", "2577 shear",
         "2648 ricochet","2667 dodge","2735 shear","2754 thunder","2810 ricochet","2830 dodge",
         "2904 break", "2964 scrape", "2991 break", "3024 snag",
         "3105 break", "3153 impact", "3164 dodge"]), "Unexpected attack timing");
@@ -546,8 +549,8 @@ List<string> Verify(int hz)
     Console.WriteLine($"{hz} Hz: drum {drumGap:F3} m, deflector {shieldGap:F3} m.");
     Require(braceGap is > .55f and < 1.2f && dodgeTick is >= 3160 and <= 3166, "Missed the dodge");
     Console.WriteLine($"{hz} Hz: {braceGap:F3} m brace clearance at tick {dodgeTick}.");
-    Require(attacks.TakeLast(11).SequenceEqual(["3420 launch", "3435 unlock", "3492 eject", "3606 snap",
-        "3654 implode", "3756 shock", "3786 rupture", "3818 meltdown", "3864 wreck", "3932 land", "4500 escaped"]),
+    Require(attacks.TakeLast(10).SequenceEqual(["3420 launch", "3435 unlock", "3492 eject", "3606 snap",
+        "3654 implode", "3696 engulf", "3774 consumed", "3816 shock", "3932 land", "4500 escaped"]),
         "Unexpected stunt timing");
     Require(worst < .12f, $"Jump in roll velocity {worst} rad/s per tick");
     Require(trafficGap is > .30f and < 1, "Traffic intersects the rider or misses all close passes");
@@ -609,26 +612,33 @@ List<string> Verify(int hz)
         if(film.Tick is >=3615 and <3654)
             Require(scene.Batches.Any(b=>b.Id=="capacitor") && !scene.Batches.Any(b=>b.Id=="fluxTrails"),
                 "The charge must stay intact for a beat between the blades");
-        if(film.Tick is >=3670 and <3756)
+        if(film.Tick==3654)
+            piers = [Part("pylons",0),Part("pylons",1),Part("pylons",5),Part("pylons",6)];
+        if(film.Tick is >=3670 and <3809)
             Require(scene.Batches.First(s=>s.Id=="fluxTrails").Instances.Length>=500 && scene.Batches.First(s=>s.Id=="spall").Instances.Length>120,
                 "Missing inward material");
-        if(film.Tick>3786 || film.Tick==3786 && scene.Batches.All(b=>b.Id!="blades"))
+        if(film.Tick>3774 || film.Tick==3774 && scene.Batches.All(b=>b.Id!="blades"))
         {
-            Require(!scene.Batches.Any(b=>b.Id is "beacons" or "head" or "thorax" or "blades") &&
-                scene.Batches.Any(b=>b.Id=="bridgeSupports"), $"Intact mantis or missing piers at {film.Tick}");
-            if(film.Tick==3838)
-                foreach(var shell in new[]{"broken-head","broken-thorax"})
-                    Require(scene.Batches.Where(b=>b.Id==shell).Select(b=>b.Instances[0].Model.Translation)
-                        .Distinct().Count()>=4, $"Failed to shatter {shell}");
-            if(film.Tick is not (3796 or 3838))return;
+            Require(!scene.Batches.Any(b=>b.Id is "beacons" or "head" or "thorax" or "blades" or "segments" or "elytra"
+                or "talons" or "gearbox" or "fireball" or "soot" || b.Id?.StartsWith("broken-")==true) &&
+                scene.Batches.Any(b=>b.Id=="bridgeSupports" && b.Instances.Length==4),
+                $"The well must leave only the fixed piers at {film.Tick}");
+            Require(piers != null && piers.SequenceEqual(scene.Batches.First(b=>b.Id=="bridgeSupports")
+                .Instances.Select(i=>i.Model)), $"A fixed support moved during capture at {film.Tick}");
+            if(film.Tick>=3816)Require(scene.Batches.All(b=>b.Id is not ("spall" or "fluxTrails")),
+                "Fragments returned after the collapse");
+            return;
         }
+        if(film.Tick==3772)
+            foreach(var id in new[]{"head","thorax","elytra","segments","talons","blades"})
+                Require(scene.Batches.First(b=>b.Id==id).Instances.All(i=>
+                    Vector3.Distance(i.Model.Translation,new Vector3(5.8f,8.95f,-.23f))<.63f),
+                    $"The intact {id} failed to enter the well");
         for (int side = 0; side < 2; side++)
         {
-            var tip = Vector3.Transform(Vector3.UnitX, Part(film.Tick>=3796?"broken-blades":"blades", side));
+            var tip = Vector3.Transform(Vector3.UnitX, Part("blades", side));
             if(film.Tick==3606)Require(Vector3.Distance(Part("capacitor").Translation,tip)<.19f,"Missed the cell");
-            if(film.Tick==3756)Require(Math.Abs(tip.Z)<.08f,"Lost the grip before the shock");
-            if(film.Tick is 3796 or 3838)
-                Require(tip.Z*(side==0?-1:1)>(film.Tick==3796?11.5f:13.5f), "Severed claw failed to recoil");
+            if(film.Tick==3696)Require(Math.Abs(tip.Z)<.08f,"Lost the grip before the pull");
             if(film.Tick is >=3590 and <=3620)
             {
                 var uv=Vector4.Transform(new Vector4(tip,1),scene.ViewProjection);
