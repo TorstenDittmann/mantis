@@ -312,13 +312,19 @@ public class MeshOcclusionTests(ITestOutputHelper output)
         var other = Camera(eye, Vector3.UnitZ);
         var first = scene.ViewProjection;
         Assert.True(occluders.Occludes(scene, eye, min, max));
-        long start = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 50; i++)
+        void Frames()
         {
-            scene.ViewProjection = (i & 1) == 0 ? first : other;
-            occluders.Occludes(scene, eye, min, max);
-            occluders.Occludes(scene, eye, min, max);
+            for (int i = 0; i < 50; i++)
+            {
+                scene.ViewProjection = (i & 1) == 0 ? first : other;
+                occluders.Occludes(scene, eye, min, max);
+                occluders.Occludes(scene, eye, min, max);
+            }
         }
+        // Warm both camera paths first, so tiered compilation is not counted.
+        Frames();
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        Frames();
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - start);
         Assert.Equal(2, occluders.Stats.Tests);
     }

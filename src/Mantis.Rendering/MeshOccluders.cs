@@ -292,8 +292,8 @@ public sealed class MeshOccluders : IOccluder
         Span<(double X, double Y, double Z, double W)> a = stackalloc (double, double, double, double)[8];
         Span<(double X, double Y, double Z, double W)> b = stackalloc (double, double, double, double)[8];
         source.CopyTo(a);
-        int n = ClipPlane(a[..source.Length], b, static p => p.Z);
-        n = ClipPlane(b[..n], a, static p => p.W - MinW);
+        int n = ClipPlane(a[..source.Length], b, depth: true);
+        n = ClipPlane(b[..n], a, depth: false);
         if (n < 3) return;
 
         Span<double> x = stackalloc double[n], y = stackalloc double[n], z = stackalloc double[n];
@@ -374,14 +374,14 @@ public sealed class MeshOccluders : IOccluder
 
     private static int ClipPlane(ReadOnlySpan<(double X, double Y, double Z, double W)> input,
         Span<(double X, double Y, double Z, double W)> output,
-        Func<(double X, double Y, double Z, double W), double> distance)
+        bool depth)
     {
         int count = 0;
         for (int i = 0; i < input.Length; i++)
         {
             var p = input[i];
             var q = input[(i + 1) % input.Length];
-            double dp = distance(p), dq = distance(q);
+            double dp = depth ? p.Z : p.W - MinW, dq = depth ? q.Z : q.W - MinW;
             if (dp >= 0) output[count++] = p;
             if ((dp >= 0) != (dq >= 0))
             {
