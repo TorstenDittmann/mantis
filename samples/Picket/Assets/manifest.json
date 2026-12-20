@@ -1,1 +1,9 @@
-{}
+{
+  "sounds": {
+    "shot": "Sounds/shot.wav",
+    "hit": "Sounds/hit.wav",
+    "reload": "Sounds/reload.wav",
+    "steps": "Sounds/steps.wav",
+    "wind": "Sounds/wind.wav"
+  }
+}

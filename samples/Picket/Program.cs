@@ -6,12 +6,14 @@ using Picket;
 
 // Picket owns its loop: it reads raw platform events, maps them to its own actions, builds its own
 // command each tick and steps its own simulation. Mantis opens the window, draws the scene and
-// provides captures, frame profiling and asset reloads on request.
+// provides captures, frame profiling and asset reloads on request. Sound goes through LoopAudio: the host's
+// in a window, a headless one that never opens a device or decodes a clip otherwise. F9 mutes.
 //
 //   picket play [--script FILE] [--bindings FILE] [--bind A=B,...] [--swap A=B,...] [loop options]
 //   picket headless --frames N [--script FILE] [--bindings FILE] [--bind A=B,...] [--swap A=B,...]
 //
-// Loop options are those of LoopOptions.Parse, such as --lockstep, --frames, --capture and --profile.
+// Loop options are those of LoopOptions.Parse, such as --lockstep, --frames, --capture, --profile, --mute,
+// --record-audio and --audio-trace.
 try
 {
     string mode = args.FirstOrDefault() ?? "play";
@@ -32,28 +34,44 @@ try
     var sim = new Sim();
     var input = new ActionInput(map);
     var frame = new ActionFrame(map.Actions.Count);
-    void Step()
+    var sound = new Sound();
+    void Step(LoopAudio audio)
     {
         input.Sample(frame);
         sim.Step(Controls.Command(frame, map));
+        sound.Tick(sim, audio);
+    }
+    // Muting belongs to the player, not the simulation, so it is not an action and never reaches a command.
+    void Apply(Event e, LoopAudio audio)
+    {
+        if (e is { Kind: EventKind.KeyDown, Key: Key.F9, Repeat: false }) audio.ToggleMute();
+        else input.Apply(e);
     }
 
     JsonObject? report = null;
     if (mode == "headless")
     {
         int frames = loop.Frames ?? throw new ArgumentException("headless needs --frames.");
+        using var audio = new LoopAudio(loop, headless: true);
+        Sound.Configure(audio.Mixer);
         for (int f = 0; f < frames; f++)
         {
-            foreach (var e in script?.At(f) ?? []) input.Apply(e);
-            Step();
+            foreach (var e in script?.At(f) ?? []) Apply(e, audio);
+            Step(audio);
         }
+        report = new JsonObject { ["audio"] = audio.Report() };
     }
     else
     {
         using var host = new LoopHost(loop);
         var view = new View();
         view.Reset(sim);
-        host.AssetsReloaded += _ => view.Rebuild();
+        Sound.Configure(host.Audio.Mixer);
+        host.AssetsReloaded += _ =>
+        {
+            view.Rebuild();
+            sound.Rebuild();
+        };
         // Scripted runs inject events, so the pointer stays free for the test's X server.
         if (host.Window != null && script == null) host.Window.RelativeMouse = true;
         while (host.Running)
@@ -62,12 +80,12 @@ try
             int steps = host.BeginFrame();
             foreach (var e in host.Events)
             {
-                input.Apply(e);
+                Apply(e, host.Audio);
                 if (e.Kind == EventKind.FocusGained && host.Window != null && script == null) host.Window.RelativeMouse = true;
             }
             for (int i = 0; i < steps; i++)
             {
-                Step();
+                Step(host.Audio);
                 view.Advance(sim);
             }
             host.Present(view.Draw(sim, (float)host.Renderer.Width / host.Renderer.Height, host.Blend));

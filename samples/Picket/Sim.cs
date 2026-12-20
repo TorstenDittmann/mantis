@@ -77,6 +77,11 @@ public sealed record TickCommand
     }
 }
 
+/// <summary>Something that happened during a tick, for the presentation to show or play. Target is -1 unless a target fell.</summary>
+public readonly record struct SimEvent(SimEventKind Kind, int Target = -1);
+
+public enum SimEventKind { Shot, Empty, Hit, Reload, Jump, Land }
+
 /// <summary>A sentry walking a fenced yard with five pop-up targets, stepped at a fixed rate.</summary>
 public sealed class Sim
 {
@@ -104,6 +109,10 @@ public sealed class Sim
     public int Shots { get; private set; }
     public int Emote { get; private set; }
     public bool[] Hit { get; } = new bool[Targets.Length];
+    /// <summary>Metres moved on the ground during the last tick, for footsteps.</summary>
+    public double Moved { get; private set; }
+    /// <summary>What happened during the last tick, in order.</summary>
+    public List<SimEvent> Events { get; } = [];
     /// <summary>How often each button action was pressed, which a test reads to check every binding.</summary>
     public int[] Presses { get; } = new int[Enum.GetValues<Act>().Length];
     private ulong _hash = 14695981039346656037;
@@ -115,6 +124,8 @@ public sealed class Sim
     {
         foreach (byte b in command.Encode()) _hash = (_hash ^ b) * 1099511628211;
         Tick++;
+        Events.Clear();
+        Moved = 0;
         for (int i = 0; i < Presses.Length; i++)
             if (command.WasPressed((Act)i)) Presses[i]++;
         if (command.WasPressed(Act.Pause)) Paused = !Paused;
@@ -137,23 +148,36 @@ public sealed class Sim
                 case Act.Zeroing: Zeroing = Math.Clamp(Zeroing + trigger.Payload, 100, 800); break;
                 case Act.Emote: Emote = trigger.Payload; break;
             }
-        if (command.WasPressed(Act.Reload)) Ammo = 30;
+        if (command.WasPressed(Act.Reload))
+        {
+            Ammo = 30;
+            Events.Add(new(SimEventKind.Reload));
+        }
 
         double speed = Prone ? .8 : Crouched ? 1.6 : command.IsHeld(Act.Sprint) ? 6 : command.IsHeld(Act.Walk) ? 1.8 : 3.6;
         double mx = command.MoveX / 100.0, my = command.MoveY / 100.0;
         double length = Math.Max(1, Math.Sqrt(mx * mx + my * my));
         double sin = Math.Sin(Yaw), cos = Math.Cos(Yaw);
+        double x = X, z = Z;
         X = Math.Clamp(X + (mx * cos + my * sin) / length * speed * Dt, -10, 10);
         Z = Math.Clamp(Z + (my * cos - mx * sin) / length * speed * Dt, -4, 28);
-        if (command.WasPressed(Act.Jump) && Height == 0 && !Prone) _rise = 4.2;
+        if (Height == 0) Moved = Math.Sqrt((X - x) * (X - x) + (Z - z) * (Z - z));
+        if (command.WasPressed(Act.Jump) && Height == 0 && !Prone)
+        {
+            _rise = 4.2;
+            Events.Add(new(SimEventKind.Jump));
+        }
         if (Height > 0 || _rise > 0)
         {
             Height = Math.Max(0, Height + _rise * Dt);
             _rise = Height == 0 ? 0 : _rise - 9.8 * Dt;
+            if (Height == 0) Events.Add(new(SimEventKind.Land));
         }
 
+        if (command.WasPressed(Act.Fire) && Ammo == 0) Events.Add(new(SimEventKind.Empty));
         if (command.WasPressed(Act.Fire) && Ammo > 0)
         {
+            Events.Add(new(SimEventKind.Shot));
             Ammo--;
             Shots++;
             // The nearest standing target within a quarter metre of the line of fire falls.
@@ -166,7 +190,11 @@ public sealed class Sim
                 double along = dx * sin + dz * cos, across = Math.Abs(dx * cos - dz * sin);
                 if (along > 0 && across < .35 && along < bestDistance) (best, bestDistance) = (i, along);
             }
-            if (best >= 0) Hit[best] = true;
+            if (best >= 0)
+            {
+                Hit[best] = true;
+                Events.Add(new(SimEventKind.Hit, best));
+            }
         }
     }
 }
