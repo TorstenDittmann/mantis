@@ -120,7 +120,8 @@ public static class RenderGraph
         Motion = 256, Focus = 512, Occlusion = 1024, Reflect = 2048, Soft = 4096,
         Accumulation = 8192;
     private const int EarlyDepth = Prepass | Occlusion | Reflect, LateDepth = Fog | Focus | Soft | Accumulation;
-    private static readonly RenderPlan[] Plans = Enumerable.Range(0, 16384).Select(Build).ToArray();
+    // A game uses a handful of the possible plans, so each is built on first use. One key always gives one plan.
+    private static readonly RenderPlan?[] Plans = new RenderPlan?[16384];
 
     /// <summary>
     /// True when the camera depth prepass holds every opaque surface rather than only shadow casters:
@@ -359,7 +360,13 @@ public static class RenderGraph
             }
             if ((batch.Passes & RenderPass.Overlay) != 0) key |= Hud;
         }
-        return Plans[key];
+        return Volatile.Read(ref Plans[key]) ?? AddPlan(key);
+    }
+
+    private static RenderPlan AddPlan(int key)
+    {
+        var plan = Build(key);
+        return Interlocked.CompareExchange(ref Plans[key], plan, null) ?? plan;
     }
 
     internal static void ValidateMask(RenderPass mask)
