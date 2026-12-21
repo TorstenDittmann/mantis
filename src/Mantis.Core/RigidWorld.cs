@@ -16,7 +16,11 @@ public enum RigidMotion
 /// <summary>A read-only view of one body. Position is the body origin that its shapes are placed around.</summary>
 public readonly record struct RigidBodyState(
     RigidMotion Motion, Vector3 Position, Quaternion Orientation, Vector3 Velocity, Vector3 AngularVelocity,
-    Vector3 CenterOfMass, float Mass, bool Sleeping);
+    Vector3 CenterOfMass, float Mass, bool Sleeping)
+{
+    /// <summary>False while <see cref="RigidWorld.SetEnabled"/> keeps the body out of the world.</summary>
+    public bool Enabled { get; init; } = true;
+}
 
 /// <summary>Work and contact quality of the latest tick.</summary>
 public readonly record struct RigidStepStats(
@@ -27,7 +31,7 @@ public readonly record struct RigidStepStats(
 /// <see cref="Step"/> advances one fixed tick in a fixed order with scalar arithmetic, so the same
 /// inputs give bit-identical results on every runtime. Contacts use a soft-step solver with
 /// sub-steps, warm starting and relaxation. Speculative contacts sized to each body's motion
-/// prevent tunneling. Hinges, springs and ropes connect bodies and can break. Touching or connected
+/// prevent tunneling. Hinges, ball joints, springs and ropes connect bodies and can break. Touching or connected
 /// bodies sleep together as an island.
 /// </summary>
 public sealed partial class RigidWorld
@@ -171,7 +175,7 @@ public sealed partial class RigidWorld
         {
             ref readonly var b = ref Get(id);
             return new(b.Motion, b.Center - Rotate(b.Rotation, b.LocalCenter), b.Rotation, b.Velocity, b.AngularVelocity,
-                b.Center, b.Mass, b.Sleeping);
+                b.Center, b.Mass, b.Sleeping && !b.Disabled) { Enabled = !b.Disabled };
         }
     }
 
@@ -211,6 +215,49 @@ public sealed partial class RigidWorld
         PoseParts(id);
     }
 
+    /// <summary>
+    /// Take a body out of the world or put it back. A disabled body keeps its pose and velocity, but it
+    /// neither moves nor touches anything, and its joints hold nothing. Whatever rested on it wakes.
+    /// </summary>
+    public void SetEnabled(int id, bool enabled)
+    {
+        ref var b = ref Get(id);
+        if (b.Disabled != enabled) return;
+        if (enabled)
+        {
+            b.Disabled = false;
+            Wake(ref b);
+            // The reactions from before it left mean nothing in its new place.
+            foreach (ref var j in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_joints))
+                if (j.A == id || j.B == id) Clear(ref j);
+        }
+        else
+        {
+            for (int i = 0; i < _manifoldCount; i++)
+            {
+                ref readonly var m = ref _manifolds[i];
+                if (m.A == id) Wake(ref Get(m.B));
+                else if (m.B == id) Wake(ref Get(m.A));
+            }
+            b.Disabled = b.Sleeping = true;
+        }
+        WakeJoined(id);
+    }
+
+    /// <summary>Never collide two bodies with each other, such as neighboring limbs that overlap by design.</summary>
+    public void Ignore(int bodyA, int bodyB)
+    {
+        ref var a = ref Get(bodyA);
+        ref var b = ref Get(bodyB);
+        if (bodyA == bodyB) throw new ArgumentException("Expected two different bodies.");
+        ulong pair = PairKey(bodyA, bodyB);
+        if (_ignored.Contains(pair)) return;
+        _ignored.Add(pair);
+        _linked.Add(pair);
+        Wake(ref a);
+        Wake(ref b);
+    }
+
     /// <summary>FNV-1a over the bit patterns of every body's pose, velocity and sleep state and every joint's load.</summary>
     public ulong Digest()
     {
@@ -226,7 +273,7 @@ public sealed partial class RigidWorld
             Mix(b.Rotation.X); Mix(b.Rotation.Y); Mix(b.Rotation.Z); Mix(b.Rotation.W);
             Mix(b.Velocity.X); Mix(b.Velocity.Y); Mix(b.Velocity.Z);
             Mix(b.AngularVelocity.X); Mix(b.AngularVelocity.Y); Mix(b.AngularVelocity.Z);
-            hash = (hash ^ (b.Sleeping ? 1u : 0u)) * 1099511628211;
+            hash = (hash ^ (b.Disabled ? 2u : b.Sleeping ? 1u : 0u)) * 1099511628211;
         }
         foreach (var j in _joints)
         {
@@ -234,6 +281,8 @@ public sealed partial class RigidWorld
             Mix(j.AngularImpulse.X); Mix(j.AngularImpulse.Y); Mix(j.AngularImpulse.Z);
             Mix(j.SpringImpulse); Mix(j.LowerImpulse); Mix(j.UpperImpulse); Mix(j.FrictionImpulse); Mix(j.Angle);
             hash = (hash ^ (j.BrokenTick >= 0 ? 1u : 0u)) * 1099511628211;
+            if (j.DriveTorque == 0) continue;
+            Mix(j.DriveImpulse.X); Mix(j.DriveImpulse.Y); Mix(j.DriveImpulse.Z);
         }
         return hash;
     }
@@ -260,6 +309,8 @@ public sealed partial class RigidWorld
 
     private static void Wake(ref Body b)
     {
+        // A disabled body counts as asleep, so the solver and the islands skip it.
+        if (b.Disabled) return;
         b.Sleeping = false;
         b.SleepTime = 0;
     }
@@ -275,7 +326,7 @@ public sealed partial class RigidWorld
     private bool Moving(in Body b) => b.Motion switch
     {
         RigidMotion.Dynamic => !b.Sleeping,
-        RigidMotion.Kinematic => b.Velocity != Vector3.Zero || b.AngularVelocity != Vector3.Zero,
+        RigidMotion.Kinematic => !b.Disabled && (b.Velocity != Vector3.Zero || b.AngularVelocity != Vector3.Zero),
         _ => false
     };
 
@@ -306,7 +357,9 @@ public sealed partial class RigidWorld
         for (int i = 0; i < bodies.Length; i++) reach[i] = Reach(bodies[i], seconds) + SpeculativeDistance * .5f;
         var parts = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_parts);
         var minX = Scratch(ref _minX, parts.Length);
-        for (int i = 0; i < parts.Length; i++) minX[i] = parts[i].Min.X - reach[parts[i].Body];
+        // Disabled bodies sort past every other box, which ends each scan before it reaches them.
+        for (int i = 0; i < parts.Length; i++)
+            minX[i] = bodies[parts[i].Body].Disabled ? float.PositiveInfinity : parts[i].Min.X - reach[parts[i].Body];
         var order = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_order);
         for (int i = 1; i < order.Length; i++)
         {
@@ -329,7 +382,7 @@ public sealed partial class RigidWorld
         {
             var part = parts[order[i]];
             float grow = reach[part.Body];
-            bool moves = bodies[part.Body].Motion == RigidMotion.Dynamic;
+            bool moves = bodies[part.Body].Motion == RigidMotion.Dynamic && !bodies[part.Body].Disabled;
             boxes[i] = new()
             {
                 MinX = minX[order[i]], MaxX = part.Max.X + grow, MinY = part.Min.Y - grow, MaxY = part.Max.Y + grow,
@@ -478,9 +531,9 @@ public sealed partial class RigidWorld
         }
         foreach (ref readonly var j in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_joints))
         {
-            if (j.BrokenTick >= 0) continue;
             ref readonly var a = ref bodies[j.A];
             ref readonly var b = ref bodies[j.B];
+            if (j.BrokenTick >= 0 || a.Disabled || b.Disabled) continue;
             if (a.Motion == RigidMotion.Dynamic && b.Motion == RigidMotion.Dynamic) Union(j.A, j.B);
             else if (a.Motion == RigidMotion.Kinematic && Moving(a)) keepAwake[j.B] = true;
             else if (b.Motion == RigidMotion.Kinematic && Moving(b)) keepAwake[j.A] = true;
@@ -552,7 +605,7 @@ public sealed partial class RigidWorld
     {
         int count = 0;
         foreach (ref readonly var b in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bodies))
-            if (b.Sleeping) count++;
+            if (b.Sleeping && !b.Disabled) count++;
         return count;
     }
 
@@ -815,7 +868,7 @@ public sealed partial class RigidWorld
                 var other = _parts[p];
                 if (other.Min.X > max.X || other.Max.X < min.X || other.Min.Y > max.Y || other.Max.Y < min.Y ||
                     other.Min.Z > max.Z || other.Max.Z < min.Z) continue;
-                if (other.Body == i || fast[other.Body] && bodies[other.Body].Motion == RigidMotion.Dynamic || Linked(i, other.Body)) continue;
+                if (other.Body == i || bodies[other.Body].Disabled || fast[other.Body] && bodies[other.Body].Motion == RigidMotion.Dynamic || Linked(i, other.Body)) continue;
                 for (int k = f.FirstPart; k < f.FirstPart + f.PartCount; k++)
                 {
                     float t = TimeOfImpact(_parts[k].Probe, other, c0, q0, c1, q1, travel, toi, false);
@@ -861,7 +914,7 @@ public sealed partial class RigidWorld
         public Quaternion Rotation;
         public float Mass, InverseMass, Friction, Restitution, MinExtent, MaxExtent, SleepTime;
         public Mat3 InverseInertia, WorldInverseInertia;
-        public bool Sleeping, Solving;
+        public bool Sleeping, Solving, Disabled;
         public int FirstPart, PartCount;
         public Vector3 DeltaPosition;
         public Quaternion StartRotation, DeltaRotation;

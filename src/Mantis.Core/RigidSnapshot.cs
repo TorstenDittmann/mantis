@@ -5,11 +5,13 @@ namespace Mantis.Core;
 
 public sealed partial class RigidWorld
 {
-    private const uint SaveMagic = 0x3157524D; // "MRW1"
+    private const uint SaveMagic = 0x3257524D; // "MRW2"
+    // Written before ball joints, drives, disabled bodies and ignored pairs.
+    private const uint FirstMagic = 0x3157524D; // "MRW1"
 
     /// <summary>
     /// Save everything that changes over time: poses, velocities, sleep, gravity, the tick, contact
-    /// impulses and every joint with its definition, load and breakage. Shapes are not included. The
+    /// impulses, disabled bodies, ignored pairs and every joint with its definition, drive, load and breakage. Shapes are not included. The
     /// bytes are identical on every runtime.
     /// </summary>
     public byte[] Save()
@@ -20,7 +22,7 @@ public sealed partial class RigidWorld
         codec.Value(SaveMagic);
         codec.Value(_bodies.Count);
         codec.Value(Signature(_bodies.Count));
-        Transfer(codec, CollectionsMarshal.AsSpan(_bodies), CollectionsMarshal.AsSpan(_joints), this);
+        Transfer(codec, CollectionsMarshal.AsSpan(_bodies), CollectionsMarshal.AsSpan(_joints), this, false);
         writer.Write(Hash(stream.GetBuffer().AsSpan(0, (int)stream.Length)));
         return stream.ToArray();
     }
@@ -37,7 +39,8 @@ public sealed partial class RigidWorld
             throw new InvalidDataException("The rigid-body save is damaged.");
         using var reader = new BinaryReader(new MemoryStream(save[..^8].ToArray()));
         var codec = new Codec(null, reader);
-        if (reader.ReadUInt32() != SaveMagic) throw new InvalidDataException("This is not a supported rigid-body save.");
+        uint magic = reader.ReadUInt32();
+        if (magic is not (SaveMagic or FirstMagic)) throw new InvalidDataException("This is not a supported rigid-body save.");
         int count = reader.ReadInt32();
         if (count < 0 || count > _bodies.Count || reader.ReadUInt64() != Signature(count))
             throw new InvalidDataException("The save belongs to a world with other bodies or settings.");
@@ -49,7 +52,7 @@ public sealed partial class RigidWorld
             _parts.RemoveRange(parts, _parts.Count - parts);
             _order.RemoveAll(part => part >= parts);
         }
-        Transfer(codec, CollectionsMarshal.AsSpan(_bodies), default, this);
+        Transfer(codec, CollectionsMarshal.AsSpan(_bodies), default, this, magic == FirstMagic);
         for (int i = 0; i < _bodies.Count; i++) PoseParts(i);
         Relink();
     }
@@ -95,7 +98,7 @@ public sealed partial class RigidWorld
 
     // One field list for both directions, so a save and its restore cannot disagree. Values that the
     // next tick derives again, such as effective masses, are left out.
-    private static void Transfer(Codec codec, Span<Body> bodies, Span<JointData> joints, RigidWorld world)
+    private static void Transfer(Codec codec, Span<Body> bodies, Span<JointData> joints, RigidWorld world, bool first)
     {
         world.Tick = codec.Value(world.Tick);
         world.Gravity = codec.Value(world.Gravity);
@@ -110,6 +113,7 @@ public sealed partial class RigidWorld
             b.AngularVelocity = codec.Value(b.AngularVelocity);
             b.Sleeping = codec.Value(b.Sleeping);
             b.SleepTime = codec.Value(b.SleepTime);
+            b.Disabled = !first && codec.Value(b.Disabled);
         }
 
         int jointCount = codec.Value(joints.Length);
@@ -150,7 +154,20 @@ public sealed partial class RigidWorld
             j.Angle = codec.Value(j.Angle);
             j.Force = codec.Value(j.Force);
             j.Torque = codec.Value(j.Torque);
+            if (first) continue;
+            j.LocalCone = codec.Value(j.LocalCone);
+            j.Swing = codec.Value(j.Swing);
+            j.DriveRotation = codec.Value(j.DriveRotation);
+            j.DriveAngle = codec.Value(j.DriveAngle);
+            j.DriveHertz = codec.Value(j.DriveHertz);
+            j.DriveDamping = codec.Value(j.DriveDamping);
+            j.DriveTorque = codec.Value(j.DriveTorque);
+            j.DriveImpulse = codec.Value(j.DriveImpulse);
         }
+
+        int ignored = first ? 0 : codec.Value(world._ignored.Count);
+        if (codec.Reading) CollectionsMarshal.SetCount(world._ignored, ignored);
+        foreach (ref ulong pair in CollectionsMarshal.AsSpan(world._ignored)) pair = codec.Value(pair);
 
         // The latest contacts supply the next tick's warm start, and resting pairs reuse them whole.
         world._manifoldCount = codec.Value(world._manifoldCount);
