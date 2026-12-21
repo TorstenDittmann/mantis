@@ -186,6 +186,18 @@ jobs:
       - name: Compare soft transparent edges against the camera depth with a reference on Vulkan and WebGL
         if: matrix.shard == 'geometry'
         run: dotnet run tests/soft-smoke.cs
+      - name: Record the Glasshouse route, then find an injected missing shadow by frame and an injected expensive pass by stage
+        if: matrix.shard == 'geometry'
+        run: dotnet run tests/route-check-smoke.cs -- --out artifacts/route-check
+      - name: Keep the route records and comparisons
+        if: always() && matrix.shard == 'geometry'
+        uses: actions/upload-artifact@v7
+        with:
+          name: route-check
+          path: |
+            artifacts/route-check/records/*/record.json
+            artifacts/route-check/comparisons
+          if-no-files-found: ignore
       - name: Compare every debug capture pass with a reference and trace reversed normals to their OBJ file
         if: matrix.shard == 'geometry'
         run: dotnet run tests/debug-smoke.cs
@@ -236,6 +248,7 @@ jobs:
         if: matrix.shard == 'desktop'
         run: |
           dotnet run tests/hardware-reference.cs
+          dotnet run tests/route-check.cs
           for id in a b; do
             dotnet run tools/hardware_reference.cs -- capture artifacts/standalone-desktop/Desktop \
               --revision "$(git rev-parse HEAD)" --os "$(uname -smr)" \

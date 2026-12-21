@@ -76,6 +76,8 @@ Issues: [`IMPORT-01`](https://github.com/TorstenDittmann/mantis/issues/269) · [
 
 Issues: [`EDIT-01`](https://github.com/TorstenDittmann/mantis/issues/275) · [`EDIT-02`](https://github.com/TorstenDittmann/mantis/issues/276) · [`EDIT-03`](https://github.com/TorstenDittmann/mantis/issues/277) · [`EDIT-04`](https://github.com/TorstenDittmann/mantis/issues/278) · [`EDIT-05`](https://github.com/TorstenDittmann/mantis/issues/279)
 
+[Route checks](route-checks.md) record a showcase route at two revisions on one device and name the first changed frame and debug channel, or the first render stage that grew, keeping both hardware records with the comparison.
+
 #### Proposed command workflow
 
 These examples describe future CLI and equivalent structured MCP operations. The [current agent guide](agents.md) lists the interfaces available today. Use [frame profiling](render-profiling.md#inspect-one-frame) to inspect a submitted frame through the CLI or MCP.
@@ -160,4 +162,4 @@ Issues: [`SHOW-01`](https://github.com/TorstenDittmann/mantis/issues/311) · [`S
 - Check in a scene recipe, asset credits, build instructions, seed, input recording, camera bookmarks, time and weather settings. Specify the quality tier, enabled features, fallback behavior and any history warmup needed for a seek.
 - Reproduce gameplay without a display. Compare the state and event trace with native play and browser review at the same ticks. Check the actual web export and document visual differences between tiers.
 - Review fixed images and motion sequences against approved references per tier. Record tolerances, known artifacts and the reviewer’s decision. Include a fresh render and replay seek. An image match across backends alone cannot establish artistic quality.
-- Follow the [performance protocol](testing.md#performance) on named hardware. Archive build, GPU, driver, resolution, render scale, frame-time distribution, first-use stalls, pass costs, peak memory, uploads and download size. Keep the evidence tied to a revision and link it when closing the item.
+- Follow the [performance protocol](testing.md#performance) on named hardware. Archive build, GPU, driver, resolution, render scale, frame-time distribution, first-use stalls, pass costs, peak memory, uploads and download size. Keep the evidence tied to a revision and link it when closing the item. Check in a [route](route-checks.md#describe-a-route) for the scene so each change can be compared with the last good revision frame by frame and pass by pass.

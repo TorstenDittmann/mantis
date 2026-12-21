@@ -40,7 +40,7 @@ public static class Command
           mantis play --project DIR [--bind OLD=NEW,...|reset] [--swap FIRST=SECOND,...]
                       [--watch [--reload-captures DIR]] [--record-audio FILE.wav]
           mantis play [locked-gate|breach] [--view 2d|3d] [--from TRACE]
-          mantis sequence --project DIR --out DIR [--tick N] [--until N] [--stride N] [--from TRACE]
+          mantis sequence --project DIR --out DIR [--tick N] [--until N] [--stride N] [--from TRACE] [--pass NAME]
                           [--audio FILE.wav]
           mantis capture [locked-gate|breach] --out FILE.png [--tick N] [--view 2d|3d] [--from TRACE]
           mantis benchmark [--actors 100|1000] [--full] [--baseline FILE]
