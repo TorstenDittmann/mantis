@@ -92,7 +92,17 @@ public partial class GpuHost
         // A project vertex function replaces the engine's vertex stage and reads its parameters too. A shaded
         // mapped mesh without one uses the engine's mapped stage that also passes the instance data.
         bool shaded = surface != null && !depthOnly;
-        var vertex = vertexCode == null ? Shader(shaded && program == "mapped" ? "custommapped.vert" : $"{program}.vert", GPUShaderStage.Vertex)
+        // Prepared materials without their own vertex program need the matching engine
+        // interface. Older fragments receive the draw constants through flat varyings.
+        string vertexName = program;
+        if (shaded && vertexCode == null)
+        {
+            bool mappedSurface = program == "mapped";
+            string fragmentCode = mappedSurface ? surface!.MappedWgsl! : surface!.Wgsl;
+            vertexName = fragmentCode.Contains("struct MantisDraw {", StringComparison.Ordinal) ? "custom" : "legacy";
+            if (mappedSurface) vertexName += "mapped";
+        }
+        var vertex = vertexCode == null ? Shader($"{vertexName}.vert", GPUShaderStage.Vertex)
             : Shader(System.Text.Encoding.UTF8.GetBytes(vertexCode), GPUShaderStage.Vertex, 0, 2);
         nint fragment = 0;
         try

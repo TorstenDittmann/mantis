@@ -33,7 +33,7 @@ const int Width = 384, Height = 256;
 // every pixel. Float rounding moves a few edges by one pixel.
 const int Threshold = 8;
 const double EdgeShare = .004;
-string[] modes = ["gpu", "cpu", "rest"];
+string[] modes = ["gpu", "cpu", "rest", "shared"];
 
 return await Check.Run(async () =>
 {
@@ -58,7 +58,7 @@ return await Check.Run(async () =>
         var status = RenderProbe.Lines(RenderProbe.NativeWithInput(native, TimeSpan.FromSeconds(180), data, $"{Width}", $"{Height}", mode))[^1];
         Check.That((string?)status["temporal"] == "active", status.ToJsonString());
         // The moved surface needs its color, depth and motion programs; the still one only its color program.
-        Check.That((int)status["surfacePipelines"]! == (mode == "gpu" ? 3 : 1), (mode, status.ToJsonString()));
+        Check.That((int)status["surfacePipelines"]! == (mode is "gpu" or "shared" ? 3 : 1), (mode, status.ToJsonString()));
     }
     for (var i = 0; i < times.Length; i++)
         Agree([.. modes.Select(mode => File.ReadAllBytes(Path.Combine(native, $"{mode}-{i}.png")))], $"desktop {i}", output);
@@ -174,6 +174,8 @@ void Agree(byte[][] pngs, string label, string? output)
     var share = Differing(gpu, cpu);
     var worst = gpu.MaxChannelDifference(cpu);
     var moved = Differing(gpu, rest);
+    var shared = Differing(gpu, Rgb.FromPng(pngs[3]));
+    Check.That(shared <= EdgeShare, (label, "shared motion", shared));
     if (output is not null)
         for (var m = 0; m < modes.Length; m++)
             File.WriteAllBytes(Path.Combine(output, $"{label}-{modes[m]}.png"), pngs[m]);
@@ -199,6 +201,10 @@ void CompareMotion(string native)
         // Motion of a pixel in pixels between the frames; compare the first two channels.
         static bool Moves(float x, float y) => Math.Abs(x) * Width > .25 || Math.Abs(y) * Height > .25;
         var apart = gpu.Zip(cpu).Count(p => Moves(p.First[0] - p.Second[0], p.First[1] - p.Second[1]));
+        var shared = Motion(Path.Combine(native, $"shared-{i}.motion"));
+        Check.Equal(gpu.Length, shared.Length);
+        var changed = gpu.Zip(shared).Count(p => Moves(p.First[0] - p.Second[0], p.First[1] - p.Second[1]));
+        Check.That(changed <= EdgeShare * gpu.Length, ("shared motion differs from separate motion", i, changed));
         var moving = gpu.Count(g => Moves(g[0], g[1]));
         var stillPixels = rest.Count(r => Moves(r[0], r[1]));
         Check.That(stillPixels == 0, ("the unbent meadow should not move", stillPixels));

@@ -3,6 +3,7 @@ using System.Text;
 using N = Mantis.Gpu.Native;
 using W = Mantis.Gpu.Native.Gpu;
 
+            // The lit fragment reads the first vertex uniform directly for per-draw constants.
 namespace Mantis.Gpu;
 
 public static unsafe partial class Api
@@ -446,7 +447,7 @@ public static unsafe partial class Api
         {
             entries[i] = N.BindGroupLayoutEntry.Init;
             entries[i].Binding = (uint)i;
-            entries[i].Visibility = stage;
+            entries[i].Visibility = stage == N.ShaderStage.Vertex && i == 0 ? stage | N.ShaderStage.Fragment : stage;
             entries[i].Buffer = new N.BufferBindingLayout { Type = N.BufferBindingType.Uniform, HasDynamicOffset = 1 };
         }
         var descriptor = N.BindGroupLayoutDescriptor.Init;

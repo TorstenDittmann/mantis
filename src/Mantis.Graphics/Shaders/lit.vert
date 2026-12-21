@@ -1,4 +1,9 @@
 #version 450
+// Older prepared fragments still read the original flat attributes. Keep their two
+// built-in vertex programs available until the application next prepares its assets.
+#if !defined(WGPU) || defined(LEGACY_DRAW)
+#define FLAT_DRAW
+#endif
 #ifdef WEB
 precision highp float;
 #define VARY(n)
@@ -30,6 +35,9 @@ layout(set=1, binding=0, std140) uniform Camera {
     vec4 pbrRegion;
     // Mapped transmission fraction, index of refraction and thickness.
     vec4 pbrTransmission;
+#ifdef WGPU
+    vec4 pixelToNdc;
+#endif
 };
 #endif
 layout(location=0) in vec3 position;
@@ -117,7 +125,9 @@ layout(location=9) in vec2 uv1;
 // The cutout and color passes share these inputs, including instance alpha.
 VARY(0) out vec4 albedo;
 VARY(1) out vec4 coord;
+#if defined(SHADOW) || defined(FLAT_DRAW)
 VARY(11) flat out vec4 baseFactor;
+#endif
 VARY(14) flat out vec4 mapRegion;
 #elif !defined(SHADOW)
 VARY(0) out vec4 albedo;
@@ -126,16 +136,21 @@ VARY(1) out vec2 coord;
 #ifndef SHADOW
 VARY(2) out vec3 world;
 VARY(3) out vec3 surfaceNormal;
+#if defined(FLAT_DRAW) || defined(MAPPED)
 VARY(4) out vec3 shadowCoord;
+#endif
+#if defined(FLAT_DRAW) || defined(CUSTOM) || defined(MAPPED)
+VARY(7) flat out vec4 pointSource;
+#endif
+#ifdef FLAT_DRAW
+// Clip x, y and w, then the soft distance of a transparent draw (Batch.SoftDistance).
+VARY(10) out vec4 screenPosition;
 VARY(5) flat out vec4 camera;
 VARY(6) flat out vec4 sun;
-VARY(7) flat out vec4 pointSource;
 VARY(8) flat out vec4 fog;
 // The selector and linear output flag. Mapped programs append the index of refraction and thickness,
 // others the draw index and debug view of a debug capture.
 VARY(9) flat out vec4 surfaceMode;
-// Clip x, y and w, then the soft distance of a transparent draw (Batch.SoftDistance).
-VARY(10) out vec4 screenPosition;
 #ifndef MAPPED
 VARY(11) flat out vec4 baseFactor;
 #endif
@@ -143,6 +158,7 @@ VARY(12) flat out vec4 emissionNormal;
 VARY(13) flat out vec4 metalRoughOcclusion;
 #ifndef MAPPED
 VARY(14) flat out vec4 mapRegion;
+#endif
 #endif
 #endif
 
@@ -166,7 +182,9 @@ void main() {
     bool shaded = (int(pbrRegion.w) & 32) != 0;
     albedo = shaded ? vertexColor : vertexColor * tint;
     coord = vec4(uv, uv1);
+#if defined(SHADOW) || defined(FLAT_DRAW)
     baseFactor = pbrBase;
+#endif
     mapRegion = pbrRegion;
     // Carry reversed winding per instance, above the material's three flag bits.
     float orientation = determinant(mat3(model));
@@ -219,43 +237,45 @@ void main() {
     albedo = vertexColor * tint;
     coord = uv;
 #endif
-#ifdef MAPPED
-    surfaceMode = vec4(material.xy, pbrTransmission.yz);
-#else
-    surfaceMode = material;
-#endif
-    camera = eyeTime;
-    sun = sunExposure;
 #ifdef CUSTOM
     pointSource = tint;
 #elif defined(MAPPED)
     pointSource = shaded ? tint : flash;
-#else
+#elif defined(FLAT_DRAW)
     pointSource = flash;
 #endif
-    fog = haze;
 #ifdef INSTANCE_DATA
     surfaceData = instanceData;
 #endif
-    // The fourth transmission component is free in every program and carries the soft distance.
+#ifdef FLAT_DRAW
     screenPosition = vec4(gl_Position.xyw, pbrTransmission.w);
+    camera = eyeTime;
+    sun = sunExposure;
+    fog = haze;
 #ifndef MAPPED
     baseFactor = pbrBase;
+    mapRegion = pbrRegion;
+    surfaceMode = material;
+#else
+    surfaceMode = vec4(material.xy, pbrTransmission.yz);
 #endif
     emissionNormal = pbrEmissionNormal;
     metalRoughOcclusion = pbrFactors;
 #ifdef MAPPED
     // Mapped materials have no packed region, so its flag carries the transmission fraction.
     metalRoughOcclusion.w = pbrTransmission.x;
+#endif
+#endif
+#ifdef MAPPED
     // Bias toward the sun on either side of a thin double-sided surface.
     if (dot(n, sunExposure.xyz) < 0.) n = -n;
-#else
-    mapRegion = pbrRegion;
 #endif
+#if defined(FLAT_DRAW) || defined(MAPPED)
     shadowCoord = (lightViewProjection * vec4(p + n*.022, 1.)).xyz;
     shadowCoord.xy = shadowCoord.xy * .5 + .5;
 #ifndef WEB
     shadowCoord.y = 1. - shadowCoord.y;
+#endif
 #endif
 #endif
 #ifdef WEB

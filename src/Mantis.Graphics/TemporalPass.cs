@@ -99,7 +99,8 @@ public partial class GpuHost
         finally { UnmapGPUTransferBuffer(_device, _motionDownload); }
     }
 
-    private long TemporalBytes => (_motion != 0 ? 20L * RenderWidth * RenderHeight : 0)
+    private long TemporalBytes => (_motion != 0 ? 16L * RenderWidth * RenderHeight : 0)
+        + (_motionDepth != 0 ? 4L * RenderWidth * RenderHeight : 0)
         + (_history[0] != 0 ? 2L * RenderWidth * RenderHeight * (_historyShape.Format == FloatColor ? 8 : 4) : 0);
 
     // Jitter the camera for every pass of this frame. Returns the unjittered matrix to restore.
@@ -126,16 +127,22 @@ public partial class GpuHost
         if (!_motionActive) return;
         var shape = (RenderWidth, RenderHeight, _worldFormat);
         _freshHistory = false;
-        if (_motion != 0 && _historyShape == shape && (_history[0] != 0) == _temporalActive) return;
-        ReleaseTemporal(pipelines: false);
-        // The resolve writes the world format. Turning HDR on or off after temporal frames needs a new one.
-        if (_temporalPipeline != 0 && _temporalFormat != _worldFormat)
-        {
-            ReleaseGPUGraphicsPipeline(_device, _temporalPipeline);
-            _temporalPipeline = 0;
-        }
         try
         {
+            if (_motion != 0 && _historyShape == shape && (_history[0] != 0) == _temporalActive)
+            {
+                // A later frame can require separate motion without invalidating camera history.
+                if (!MotionInDepthPass && _motionDepth == 0)
+                    _motionDepth = Target(RenderWidth, RenderHeight, Depth, GPUTextureUsageFlags.DepthStencilTarget);
+                return;
+            }
+            ReleaseTemporal(pipelines: false);
+            // The resolve writes the world format. Turning HDR on or off after temporal frames needs a new one.
+            if (_temporalPipeline != 0 && _temporalFormat != _worldFormat)
+            {
+                ReleaseGPUGraphicsPipeline(_device, _temporalPipeline);
+                _temporalPipeline = 0;
+            }
             _motionPipeline = _motionPipeline != 0 ? _motionPipeline : CreateMotionPipeline(false);
             _mappedMotionPipeline = _mappedMotionPipeline != 0 ? _mappedMotionPipeline : CreateMotionPipeline(true);
             _temporalPipeline = _temporalPipeline != 0 ? _temporalPipeline
@@ -143,7 +150,8 @@ public partial class GpuHost
             _linearSampler = _linearSampler != 0 ? _linearSampler : LinearSampler();
             _motion = Target(RenderWidth, RenderHeight, FloatColor, SampledColor);
             _previousMotion = Target(RenderWidth, RenderHeight, FloatColor, SampledColor);
-            _motionDepth = Target(RenderWidth, RenderHeight, Depth, GPUTextureUsageFlags.DepthStencilTarget);
+            if (!MotionInDepthPass)
+                _motionDepth = Target(RenderWidth, RenderHeight, Depth, GPUTextureUsageFlags.DepthStencilTarget);
             if (_temporalActive)
             {
                 _history[0] = Target(RenderWidth, RenderHeight, _worldFormat, SampledColor);
@@ -307,22 +315,26 @@ public partial class GpuHost
     {
         public Matrix4x4 Current, Previous;
         public Vector4 JitterTime, Material, PbrBase, PbrRegion, Eye, PreviousEye;
+        public Matrix4x4 RasterProjection;
     }
 
-    // Opaque surfaces of the main camera, drawn again with their previous positions.
-    private void DrawMotion(nint commands, Scene scene)
+    // Write velocity for the main camera. With a shared prepass, late Hi-Z survivors
+    // load both attachments and keep the same current/previous frame pair.
+    private void DrawMotion(nint commands, Scene scene, bool late = false)
     {
         if (_motion == 0) return;
         // Keep the previous frame's vectors for the resolve.
-        (_motion, _previousMotion) = (_previousMotion, _motion);
+        if (!late) (_motion, _previousMotion) = (_previousMotion, _motion);
+        var load = late ? GPULoadOp.Load : GPULoadOp.Clear;
         ReadOnlySpan<GPUColorTargetInfo> colors = [new()
         {
-            Texture = _motion, LoadOp = GPULoadOp.Clear, StoreOp = GPUStoreOp.Store,
+            Texture = _motion, LoadOp = load, StoreOp = GPUStoreOp.Store,
             ClearColor = new FColor { R = 0, G = 0, B = 1, A = 0 }
         }];
         var depth = new GPUDepthStencilTargetInfo
         {
-            Texture = _motionDepth, ClearDepth = 1, LoadOp = GPULoadOp.Clear, StoreOp = GPUStoreOp.DontCare,
+            Texture = MotionInDepthPass ? WorldDepth : _motionDepth, ClearDepth = 1, LoadOp = load,
+            StoreOp = MotionInDepthPass ? GPUStoreOp.Store : GPUStoreOp.DontCare,
             StencilLoadOp = GPULoadOp.DontCare, StencilStoreOp = GPUStoreOp.DontCare
         };
         var pass = Require(BeginGPURenderPass(commands, colors, 1, depth));
@@ -334,7 +346,8 @@ public partial class GpuHost
                 Previous = _temporal.Previous,
                 JitterTime = new(_temporal.JitterNdc, _temporal.CurrentTime, _temporal.PreviousTime),
                 Eye = new(_temporal.CurrentEye, 0),
-                PreviousEye = new(_temporal.PreviousEye, 0)
+                PreviousEye = new(_temporal.PreviousEye, 0),
+                RasterProjection = scene.ViewProjection
             };
             nint bound = 0;
             Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[5];
@@ -345,6 +358,7 @@ public partial class GpuHost
                 var (mesh, instances) = batch;
                 if ((batch.Passes & RenderPass.Color) == 0 || instances.Length == 0 || mesh.Indices.Length == 0
                     || mesh.Surface == Surface.Smoke) continue;
+                if (MotionInDepthPass && HierarchicalDepthActive && (batch.Resident is { Occluder: false }) != late) continue;
                 // Blended shader materials and those that skip depth leave the vectors of the world behind them.
                 if (mesh.Shading is { } material && !material.State.WritesDepth(RenderPass.Color)) continue;
                 var maps = mesh.Maps;
@@ -359,7 +373,7 @@ public partial class GpuHost
                 if (maps != null) BindMaterial(pass, maps, true);
                 uniforms.Material = new(maps != null ? SurfaceMaps.ShaderId
                     : mesh.Material.HasValue && mesh.Surface != Surface.Sky ? PbrMaterial.ShaderId : (float)mesh.Surface,
-                    maps != null ? 1 : 0, 0, 0);
+                    maps != null ? 1 : 0, MotionInDepthPass ? 1 : 0, 0);
                 if (maps != null)
                 {
                     var pbr = maps.Uniforms(mesh.Material!.Value, mesh.Shading != null);
@@ -375,15 +389,14 @@ public partial class GpuHost
                     : new() { Buffer = PreviousBuffer(instances, i < replaced.Count ? replaced[i] : null) };
                 if (maps != null) bindings[4] = new() { Buffer = _buffers[mesh.Uv1!].Handle };
                 BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 5u : 4u);
-                BindGPUIndexBuffer(pass, new GPUBufferBinding { Buffer = _buffers[mesh.Indices].Handle },
+                BindGPUIndexBuffer(pass, new GPUBufferBinding { Buffer = _buffers[scene.Lighting.HasValue ? DepthIndices(mesh) : mesh.Indices].Handle },
                     GPUIndexElementSize.IndexElementSize32Bit);
                 if (indirect != null)
                 {
-                    DrawResident(pass, indirect, FrameStage.Motion);
+                    DrawResident(pass, indirect, MotionInDepthPass ? FrameStage.Depth : FrameStage.Motion);
                     continue;
                 }
-                _runs[0] = (0, instances.Length);
-                int runs = batch.Resident is { } page ? ResidentRuns(page, scene.ViewProjection, scene) : 1;
+                int runs = VisibleRuns(batch, scene.ViewProjection, scene, MotionInDepthPass && CullInstances);
                 int drawn = 0;
                 for (int run = 0; run < runs; run++)
                 {

@@ -15,6 +15,30 @@ public partial class GpuHost
     // True once this frame's prepass has filled the main camera's world depth attachment.
     private bool _worldDepthReady;
 
+    /// <summary>Whether the last frame wrote motion vectors in the camera depth prepass.</summary>
+    public bool MotionInDepthPass { get; private set; }
+
+    /// <summary>
+    /// Allow a single-sample full camera prepass to write motion vectors, avoiding a second
+    /// geometry pass. MSAA, sky geometry, material culling and legacy vertex programs fall back.
+    /// </summary>
+    public bool FuseMotion { get; set; }
+
+    private bool CanShareMotion(Scene scene)
+    {
+        if (!FuseMotion || !_motionActive || _multisampleDepth != 0 ||
+            !scene.Lighting.HasValue || !RenderGraph.DepthCoversOpaque(scene)) return false;
+        foreach (var batch in scene.Batches)
+        {
+            if ((batch.Passes & RenderPass.Color) == 0 || batch.Instances.Length == 0 ||
+                batch.Mesh.Indices.Length == 0) continue;
+            if (batch.Mesh.Surface == Surface.Sky || batch.Mesh.Ui != null || batch.Mesh.Shading is
+                { State.DepthTest: false } or { State.Cull: not MaterialCull.None } or
+                { Shader.Vertex.SupportsMotionDepth: false }) return false;
+        }
+        return true;
+    }
+
     private nint WorldDepth => _multisampleDepth != 0 ? _multisampleDepth : _depth;
 
     private GPUSampleCount LitSampleCount => LitSamples switch
@@ -29,8 +53,8 @@ public partial class GpuHost
     private void DrawSceneDepth(nint commands, Scene scene)
     {
         var samples = LitSampleCount;
-        if (_prepassPipeline == 0) _prepassPipeline = CreatePipeline("shadow", 0, depthOnly: true, samples: samples);
-        if (_prepassCutoutPipeline == 0 && HasMappedWorld(scene))
+        if (!MotionInDepthPass && _prepassPipeline == 0) _prepassPipeline = CreatePipeline("shadow", 0, depthOnly: true, samples: samples);
+        if (!MotionInDepthPass && _prepassCutoutPipeline == 0 && HasMappedWorld(scene))
             _prepassCutoutPipeline = CreatePipeline("cutout", 1, depthOnly: true, samples: samples);
         var depth = new GPUDepthStencilTargetInfo
         {
@@ -50,6 +74,11 @@ public partial class GpuHost
 
         void DrawDepth(bool late)
         {
+            if (MotionInDepthPass)
+            {
+                DrawMotion(commands, scene, late);
+                return;
+            }
             var pass = Require(BeginGPURenderPass(commands, nint.Zero, 0, depth));
             try
             {

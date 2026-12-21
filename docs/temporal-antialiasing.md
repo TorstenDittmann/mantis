@@ -41,12 +41,20 @@ A history reset draws one frame without jitter or blending, exactly as it looks 
 The render graph adds a `Motion` stage (ID 9) after the opaque and atmosphere stages. It writes the `MotionVectors` resource, which the post-process stage reads.
 
 1. The host shifts `Scene.ViewProjection` by the frame's jitter for every pass, including shadows, clusters and views, and restores the unjittered camera after the frame. Offsets follow the Halton (2, 3) sequence over eight frames. A multisampled world uses half the offset, since the samples already cover each pixel.
-2. The motion pass draws every batch flagged `Color`, except smoke, into an RGBA16F target with its own depth. It stores the change in normalized device coordinates since the previous frame, without jitter, the window depth and a coverage flag. Mapped alpha cutouts discard the same texels as the lit pass. Sky pixels store camera rotation only.
+2. By default the motion pass draws depth-writing `Color` batches, except smoke, into an RGBA16F target with its own depth. It stores the change in normalized device coordinates since the previous frame, without jitter, the window depth and a coverage flag. Mapped alpha cutouts discard the same texels as the lit pass. Sky pixels store camera rotation only.
 3. The resolve runs at the start of post-processing, before bloom and the tone curve. It takes the motion of the nearest surface in a 3 × 3 neighborhood, samples the history with a five-tap Catmull-Rom filter, clips it to the variance of the current neighborhood in YCoCg and blends with luminance weights. Pixels whose neighborhood is still keep half of their unclipped history, so features thinner than a pixel survive. Motion nearby, in this frame or around the history's position in the previous frame, clips fully, so moving objects leave no trail and newly revealed surfaces take the new color at once.
 
 [Motion blur](post-effects.md#motion-blur) reads the same motion vectors. With `Scene.MotionBlur` and no `Scene.Temporal`, the motion stage runs without jitter or history targets.
 
 Transparent batches have no motion of their own. They use the motion of the surface behind them, so fast glass or particles can smear. Water and surface functions that move vertices in the shader are not tracked.
+
+## Share camera depth
+
+Set `GpuHost.FuseMotion = true` to write velocity in an existing full, single-sample camera depth prepass. A lit scene using ambient occlusion or hierarchical depth is a good candidate. The shader uses the jittered camera matrix for coverage and the two unjittered cameras for velocity. With hierarchical depth the late draws load both depth and motion from the occluders. This can change rounding at moving edges.
+
+Check `GpuHost.MotionInDepthPass` after drawing. Multisampling, sky geometry, explicit material face culling and older prepared vertex programs keep the separate pass. Switching paths preserves temporal history. Run `mantis prepare` on the project to rebuild its surface programs after updating the engine.
+
+`GpuHost.ReuseDepthVertices` independently enables position sharing in the depth, shadow and motion passes. Static meshes with at least 20% repeated positions get a second index buffer. Masked surfaces, custom vertex functions, skinned meshes and meshes with vertex updates keep their original indices. Check `DepthIndexBytes` in the [profile](render-profiling.md) when weighing the memory cost.
 
 ## Check the status
 

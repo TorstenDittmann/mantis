@@ -45,6 +45,8 @@ public partial class GpuHost
             json.WriteNumber("uploadMs", t.UploadMs);
             json.WriteNumber("uploadedBytes", UploadedBytes);
             json.WriteNumber("geometryBytes", GeometryBytes);
+            json.WriteNumber("depthIndexBytes", DepthIndexBytes);
+            json.WriteBoolean("motionInDepthPass", MotionInDepthPass);
             json.WriteNumber("drawCalls", DrawCalls);
             json.WriteNumber("triangles", Triangles);
             json.WriteNumber("culledInstances", CulledInstances);
@@ -86,6 +88,7 @@ public partial class GpuHost
             json.WriteStartObject("passes");
             Pass(json, "shadow", FrameStage.Shadow, t.ShadowMs);
             Pass(json, "depth", FrameStage.Depth, t.DepthMs);
+            Pass(json, "motion", FrameStage.Motion, t.MotionMs);
             Pass(json, "views", FrameStage.Views, t.ViewsMs);
             Pass(json, "color", FrameStage.Opaque, t.ColorMs);
             Pass(json, "transparent", FrameStage.Transparent, t.TransparentMs);

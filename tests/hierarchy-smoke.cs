@@ -28,9 +28,9 @@ return await Check.Run(async () =>
 
 static void Compare(bool web, string folder, string quality, JsonNode[] reference, JsonNode[] direct, JsonNode[] culled)
 {
-    Check.Equal(19, reference.Length);
-    Check.Equal(19, direct.Length);
-    Check.Equal(19, culled.Length);
+    Check.Equal(24, reference.Length);
+    Check.Equal(24, direct.Length);
+    Check.Equal(24, culled.Length);
     var platform = web ? "web" : "native";
     var frames = new List<Rgb>();
     for (int i = 0; i < culled.Length; i++)
@@ -40,6 +40,22 @@ static void Compare(bool web, string folder, string quality, JsonNode[] referenc
         var cpu = Load(direct[i], "direct");
         var b = Load(culled[i], "hiz");
         frames.Add(b);
+        Check.Equal(0L, (long)direct[i]["depthIndexBytes"]!);
+        Check.That(!(bool)direct[i]["motionInDepthPass"]!);
+        if (i < 11 || i >= 19)
+            Check.Equal(36L * sizeof(uint), (long)culled[i]["depthIndexBytes"]!);
+        bool shared = i >= 19 && i != 22 && (int)culled[i]["quality"]!["samples"]! == 1;
+        Check.Equal(shared, (bool)culled[i]["motionInDepthPass"]!);
+        if (i >= 19)
+        {
+            // Temporal reprojection may round differently at the jittered pixel edge.
+            Check.That(b.MaxChannelDifference(cpu) <= 2, (platform, quality, i, b.MaxChannelDifference(cpu)));
+            Check.That(b.MaxChannelDifference(a) <= 2, (platform, quality, i, b.MaxChannelDifference(a)));
+            Check.That((long)direct[i]["passes"]!["motion"]!["drawCalls"]! > 0);
+            Check.Equal(shared, (long)culled[i]["passes"]!["motion"]!["drawCalls"]! == 0);
+            if (shared) Check.That((long)culled[i]["drawCalls"]! < (long)reference[i]["drawCalls"]!);
+            continue;
+        }
         Check.That(cpu.SameAs(b), (platform, quality, i, "selection", cpu.CountPixelsDifferingBy(b, 0), cpu.MaxChannelDifference(b)));
         Check.Equal(i != 9, (long)culled[i]["hierarchicalDepthBytes"]! > 0);
         if (i >= 11)

@@ -200,7 +200,9 @@ public partial class GpuHost : IDisposable
         _wantLayers = _cascades.Count != 0 && scene.SunShadows is { CacheStatic: true, ReuseTiles: true, LayeredDepth: true };
         MovingSunDepth = false;
         PrepareFrame(plan, scene, scene.HdrExposure.HasValue);
+        MotionInDepthPass = plan.Has(FrameStage.Depth) && CanShareMotion(scene);
         PrepareTemporal();
+        if (_motion == 0) MotionInDepthPass = false;
         PrepareAtmosphere(scene);
         PrepareAccumulation(plan);
         if (plan.Has(FrameStage.Shadow)) PrepareSunMap(plan);
@@ -230,7 +232,7 @@ public partial class GpuHost : IDisposable
         try
         {
             long before = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
-            Upload(commands, scene);
+            Upload(commands, scene, plan);
             CullResidents(commands);
             DeformSkins(commands, scene, plan);
             ClearNewViewImages(commands);
@@ -284,7 +286,7 @@ public partial class GpuHost : IDisposable
                         atmosphere = Elapsed(begin);
                         break;
                     case FrameStage.Motion:
-                        DrawMotion(commands, scene);
+                        if (!MotionInDepthPass) DrawMotion(commands, scene);
                         motion = Elapsed(begin);
                         break;
                     case FrameStage.Occlusion:
@@ -403,6 +405,7 @@ public partial class GpuHost : IDisposable
         public Lighting Lighting;
         public Vector4 Material;
         public PbrUniforms Pbr;
+        public Vector4 PixelToNdc;
     }
 
     private static void Push<T>(nint commands, in T value) where T : unmanaged
@@ -555,7 +558,8 @@ public partial class GpuHost : IDisposable
         var uniforms = new LitUniforms
         {
             Camera = active?.ViewProjection ?? scene.ViewProjection,
-            Lighting = active?.LightingFor(scene.Lighting.GetValueOrDefault()) ?? scene.Lighting.GetValueOrDefault()
+            Lighting = active?.LightingFor(scene.Lighting.GetValueOrDefault()) ?? scene.Lighting.GetValueOrDefault(),
+            PixelToNdc = new(2f / (active?.Target.Width ?? RenderWidth), -2f / (active?.Target.Height ?? RenderHeight), -1, 1)
         };
         bool shadow = required == RenderPass.Shadow;
         bool overlay = required == RenderPass.Overlay;
@@ -708,39 +712,12 @@ public partial class GpuHost : IDisposable
                 previousShading = shading;
                 previousSoft = soft;
             }
-            // The sky shader pins depth to w, beyond the far plane.
-            int runs = 1;
-            _runs[0] = (0, instances.Length);
             var indirect = active == null ? ResidentTargetFor(batch, residentView) : null;
-            if (batch.Resident is { } page)
+            int runs = indirect == null ? VisibleRuns(batch, volume, scene, cull, active) : 1;
+            if (runs == 0)
             {
-                // The compacted main camera list is shared by depth, opaque and motion.
-                if (indirect == null) runs = ResidentRuns(page, volume, scene, active);
-                if (runs == 0)
-                {
-                    CulledInstances += instances.Length;
-                    continue;
-                }
-            }
-            else if (cull && batch.Bounds is { } bounds)
-            {
-                // A vertex function moved the instances away from their transforms. Only the batch's own box holds them.
-                if (!Geometry.Visible(bounds.Min, bounds.Max, volume))
-                {
-                    CulledInstances += instances.Length;
-                    continue;
-                }
-            }
-            else if (cull && mesh.Surface != Surface.Sky)
-            {
-                var blocks = InstanceBlocks.Of(batch);
-                if (_runs.Length < (blocks.Count + 1) / 2) _runs = new (int, int)[blocks.Count];
-                runs = blocks.Visible(volume, instances.Length, _runs);
-                if (runs == 0)
-                {
-                    CulledInstances += instances.Length;
-                    continue;
-                }
+                CulledInstances += instances.Length;
+                continue;
             }
             bindings[0] = new() { Buffer = VertexBuffer(mesh) };
             bindings[1] = new() { Buffer = indirect?.Instances ?? _buffers[instances].Handle };
@@ -751,7 +728,7 @@ public partial class GpuHost : IDisposable
                 bindings[(int)buffers++] = new() { Buffer = indirect != null && batch.Data != null
                     ? indirect.Attributes : _buffers[batch.Data ?? _zeroData].Handle };
             BindGPUVertexBuffers(pass, 0, bindings, buffers);
-            BindGPUIndexBuffer(pass, new GPUBufferBinding { Buffer = _buffers[mesh.Indices].Handle },
+            BindGPUIndexBuffer(pass, new GPUBufferBinding { Buffer = _buffers[shadow && lit ? DepthIndices(mesh) : mesh.Indices].Handle },
                 GPUIndexElementSize.IndexElementSize32Bit);
             if (indirect != null)
             {
@@ -770,6 +747,20 @@ public partial class GpuHost : IDisposable
             Triangles += (long)(mesh.Indices.Length / 3) * drawn;
             CulledInstances += instances.Length - drawn;
         }
+    }
+
+    private int VisibleRuns(in Batch batch, in Matrix4x4 volume, Scene scene, bool cull, CameraView? view = null)
+    {
+        int count = batch.Instances.Length;
+        _runs[0] = (0, count);
+        if (batch.Resident is { } page) return ResidentRuns(page, volume, scene, view);
+        if (!cull) return 1;
+        // Only the explicit box holds instances displaced by a vertex function.
+        if (batch.Bounds is { } bounds) return Geometry.Visible(bounds.Min, bounds.Max, volume) ? 1 : 0;
+        if (batch.Mesh.Surface == Surface.Sky) return 1;
+        var blocks = InstanceBlocks.Of(batch);
+        if (_runs.Length < (blocks.Count + 1) / 2) _runs = new (int, int)[blocks.Count];
+        return blocks.Visible(volume, count, _runs);
     }
 
     private int ResidentRuns(ResidentPage page, in Matrix4x4 volume, Scene scene, CameraView? view = null)

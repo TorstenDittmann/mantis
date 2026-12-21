@@ -31,7 +31,10 @@ public static partial class Program
 
     private static Scene Frame(int i, bool hierarchy)
     {
-        if (i >= 11) return Buildings(i, hierarchy);
+        if (i is >= 11 and < 19) return Buildings(i, hierarchy);
+        // Return to the door with camera motion and temporal history. Exercise both
+        // Hi-Z draws, switch to separate motion for a frame, then share again.
+        if (i >= 19) Scene.Temporal = new TemporalAntialiasing(.9f);
         if (i == 0)
         {
             _wall = Walls.Add(Wall(false));
@@ -44,6 +47,7 @@ public static partial class Program
         if (i == 3) Walls.Remove(_wall);
         if (i == 4) _wall = Walls.Add(Wall(true));
         var eye = i switch { 5 => new Vector3(0, 0, -2), 6 => new Vector3(0, 0, -8), _ => new Vector3(0, 0, 5) };
+        if (i >= 19) eye.X = (i - 19) * .075f;
         var look = i switch { 6 => Vector3.UnitZ, 7 => Vector3.UnitX, _ => -Vector3.UnitZ };
         Scene.ViewProjection = Matrix4x4.CreateLookAt(eye, eye + look, Vector3.UnitY)
             * Matrix4x4.CreatePerspectiveFieldOfView(1, 1.5f, .1f, 50);
@@ -109,6 +113,8 @@ public static partial class Program
     public static string Render(string mode, int frame)
     {
         Renderer.Host.GpuDriven = mode != "direct";
+        Renderer.Host.ReuseDepthVertices = mode == "hiz";
+        Renderer.Host.FuseMotion = mode == "hiz" && frame != 22;
         Renderer.Render(Frame(frame, mode != "frustum"));
         return Renderer.Host.ProfileJson();
     }
@@ -117,8 +123,10 @@ public static partial class Program
     {
         using var host = new NativeHost(385, 257, true, "Hierarchy", args[1])
             { CaptureResidentCounts = true, GpuDriven = args[0] != "direct" };
-        for (int i = 0; i < 19; i++)
+        host.ReuseDepthVertices = args[0] == "hiz";
+        for (int i = 0; i < 24; i++)
         {
+            host.FuseMotion = args[0] == "hiz" && i != 22;
             if (i == 8) host.Resize(301, 201);
             host.Draw(Frame(i, args[0] != "frustum"), $"{args[0]}-{i}.png");
             Console.WriteLine(host.ProfileJson());
