@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using System.Text.Json.Nodes;
 using Mantis.Core;
 using Mantis.Game;
@@ -34,7 +35,7 @@ public sealed class ProjectGame : Game
     internal static readonly (int X, int Y)[] Ducks = [(1, 2), (4, 0), (6, 3)];
     internal static readonly (int X, int Y)[] Reefs = [(0, 0), (2, 1), (2, 3), (5, 2), (4, 4)];
 
-    private (int X, int Y) _boat;
+    private (int X, int Y) _boat, _lastBoat;
     private readonly bool[] _saved = new bool[Ducks.Length];
     private int _rescued, _signalUntil;
     private string _signal = "";
@@ -51,13 +52,14 @@ public sealed class ProjectGame : Game
 
     protected override void OnReset()
     {
-        _boat = (3, 2);
+        _boat = _lastBoat = (3, 2);
         Array.Clear(_saved);
         _rescued = _signalUntil = 0;
     }
 
     protected override void OnTick(GameInput input)
     {
+        _lastBoat = _boat;
         if (input == GameInput.None) return;
         if (input == GameInput.Use)
         {
@@ -124,7 +126,10 @@ public sealed class ProjectGame : Game
         }
     }
 
-    public override Scene Draw(bool is3D, float aspect, float yaw) =>
-        (_harbor ??= new Harbor()).Draw(_boat, _saved, Tick, Seed, is3D, aspect, yaw,
+    // Blend is how far the display is between the last two ticks. Draw moving things there, so motion is smooth at
+    // any frame rate: blend positions kept from the previous tick, and read clocks at TickAt(blend).
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) =>
+        (_harbor ??= new Harbor()).Draw(
+            Vector2.Lerp(new(_lastBoat.X, _lastBoat.Y), new(_boat.X, _boat.Y), blend), _saved, (float)TickAt(blend) / 60, Seed, is3D, aspect, yaw,
             IsComplete ? "ALL SAFE" : Tick < _signalUntil ? _signal : "RESCUE");
 }

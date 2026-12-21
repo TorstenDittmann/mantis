@@ -28,8 +28,11 @@ public sealed class GateView
         _shadow = g.Build();
     }
 
-    public Scene Draw(GateGame game, bool is3D, float aspect, float yaw, float time, string? feedback)
+    public Scene Draw(GateGame game, bool is3D, float aspect, float yaw, float blend, string? feedback)
     {
+        // Tiles and the gate state change on whole ticks. Floating, glowing and the opening bars move between them.
+        double tick = Math.Max(0, game.Tick - 1 + (double)blend);
+        float time = (float)tick / GateGame.TicksPerSecond;
         _scene.Batches.Clear();
         _glows.Clear();
         _sparks.Clear();
@@ -44,7 +47,7 @@ public sealed class GateView
         var state = game.State;
         // Retain a visible barrier right up to the tick that collision clears.
         float barrier = state.OpensAt is int end
-            ? Math.Clamp((end - game.Tick) / (float)game.Delay, 0, 1) : 1;
+            ? Math.Clamp((float)(end - tick) / game.Delay, 0, 1) : 1;
         if (is3D)
             DrawWorld(state, azimuth, time, barrier);
         else

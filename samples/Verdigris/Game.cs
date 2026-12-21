@@ -20,16 +20,18 @@ public sealed class ProjectGame : Game
     private Gallery? _gallery;
     private float _turn;
 
+    private static float Turn(float tick) => tick % Period * (Tau / Period);
+
     protected override void OnReset() => _turn = 0;
     protected override void OnTick(GameInput input)
     {
-        _turn = Tick % Period * (Tau / Period);
+        _turn = Turn(Tick);
         if (Tick % (Period / 2) == 0) Emit(new("reversed", "light"));
     }
 
     public override JsonObject State => new() { ["turn"] = Round(_turn, 5) };
 
-    public override Scene Draw(bool is3D, float aspect, float yaw) => (_gallery ??= new()).Draw(_turn, aspect);
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_gallery ??= new()).Draw(Turn((float)TickAt(blend)), aspect);
 }
 
 internal sealed class Gallery

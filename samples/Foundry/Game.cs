@@ -26,7 +26,7 @@ public sealed class ProjectGame : Game
         if (Tick % (Period / 2) == 0) Emit(new("reversed", "sun"));
     }
 
-    private static Vector3 Light(int tick)
+    private static Vector3 Light(double tick)
     {
         double a = tick % Period * (Math.Tau / Period);
         double x = -.89 * Math.Cos(a), y = .40 + .25 * Math.Sin(a), z = .84 + .17 * Math.Sin(a);
@@ -42,8 +42,8 @@ public sealed class ProjectGame : Game
         }
     };
 
-    public override Scene Draw(bool is3D, float aspect, float yaw) =>
-        (_studio ??= new()).Draw(_sun, aspect);
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) =>
+        (_studio ??= new()).Draw(Light(TickAt(blend)), aspect);
 }
 
 internal sealed partial class Studio

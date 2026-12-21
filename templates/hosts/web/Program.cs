@@ -389,9 +389,6 @@ internal static partial class Program
     public static bool Succeeded() => _session.Game.Succeeded;
 
     [JSExport]
-    public static bool Interpolates() => _session.Game.Interpolates;
-
-    [JSExport]
     public static void Draw(bool is3D, double aspect, double yaw, double blend)
     {
         _session.Game.Output = new(Renderer.OutputWidth, Renderer.OutputHeight);

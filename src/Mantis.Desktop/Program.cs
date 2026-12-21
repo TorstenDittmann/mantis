@@ -70,13 +70,13 @@ internal sealed class Desktop : IDisposable
         _host = new NativeHost(request.Width, request.Height, request.Mode != "play");
     }
 
-    private Scene DrawList()
+    private Scene DrawList(float blend = 1)
     {
         float aspect = (float)_host.Width / _host.Height;
         if (_tiles != null) return _tiles.Draw(_is3D, aspect, _yaw);
         if (_breach != null) return _breach.Draw(aspect, _yaw);
         var game = _session.Game;
-        return _view!.Draw(game, _is3D, aspect, _yaw, (float)game.Tick / GateGame.TicksPerSecond, _session.Feedback);
+        return _view!.Draw(game, _is3D, aspect, _yaw, blend, _session.Feedback);
     }
 
     public void Run()
@@ -188,7 +188,7 @@ internal sealed class Desktop : IDisposable
                 if (followReplay) _session.Step();
                 else _session.Step(commands.TryDequeue(out var action) ? action : GateInput.None);
             }
-            _host.Draw(DrawList());
+            _host.Draw(DrawList(_session.Game.IsComplete ? 1 : clock.Blend));
         }
     }
 

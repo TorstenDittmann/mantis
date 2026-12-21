@@ -34,7 +34,6 @@ internal sealed class Vault
     ];
 
     private readonly BodyIk _ik;
-    private readonly Bone[] _local;
     private readonly int _pelvis, _pelvisParent;
     private readonly Quaternion _palm, _parentRotation;
     private readonly Matrix4x4 _parentInverse;
@@ -46,7 +45,6 @@ internal sealed class Vault
             new("left foot", "thigh_l", "calf_l", "foot_l", Vector3.UnitZ), new("right foot", "thigh_r", "calf_r", "foot_r", Vector3.UnitZ),
             new("left hand", "upperarm_l", "lowerarm_l", "hand_l", new(.6f, -.5f, -.6f)), new("right hand", "upperarm_r", "lowerarm_r", "hand_r", new(-.6f, -.5f, -.6f))
         ]) { MaxHipShift = .12f };
-        _local = new Bone[model.Bones.Count];
         _pelvis = model.FindBone("pelvis");
         _pelvisParent = model.Bones[_pelvis].Parent;
         var parent = _pelvisParent < 0 ? Matrix4x4.Identity : bind.BoneWorld(_pelvisParent);
@@ -64,22 +62,22 @@ internal sealed class Vault
     /// <summary>How much of the pose is the vault. Outside its stretch of the street the run shows unchanged.</summary>
     public static float Weight(float past) => Ease((past - From) / .55f) * Ease((To - past) / .6f);
 
-    public void Solve(Animator run, SkinPose pose, Vector3 feet, float yaw)
+    /// <summary>Turn the run's bones into the vault, in place.</summary>
+    public void Solve(Span<Bone> run, Vector3 feet, float yaw)
     {
         float past = Wall - feet.Z, weight = Weight(past);
-        run.Evaluate(_local);
         // The motor's arc clears the bags. The figure itself is placed on the ground and lifted by the vault.
         var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw + PI);
         var ground = feet with { Y = 0 };
         var placement = Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(ground);
 
-        var hips = _local[_pelvis];
+        var hips = run[_pelvis];
         var parent = _pelvisParent < 0 ? Matrix4x4.Identity : Inverse(_parentInverse);
         var at = Vector3.Transform(hips.Translation, parent);
         var tilt = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Roll.Sample(past) * weight) *
             Quaternion.CreateFromAxisAngle(Vector3.UnitX, Pitch.Sample(past) * weight);
         at.Y = float.Lerp(at.Y, Hips.Sample(past), weight);
-        _local[_pelvis] = hips with
+        run[_pelvis] = hips with
         {
             Translation = Vector3.Transform(at, _parentInverse),
             Rotation = Quaternion.Normalize(Quaternion.Conjugate(_parentRotation) * tilt * _parentRotation * hips.Rotation)
@@ -90,7 +88,7 @@ internal sealed class Vault
         // The planted hand is fixed to the wall instead of the courier. On release the target itself travels to the hip,
         // so the torso straightens with it instead of springing up.
         var plant = Vector3.Lerp(new(feet.X + .4f, Top + .075f, Wall - .12f), Vector3.Transform(new(-.4f, 1.02f, -.12f), placement), release);
-        _ik.Solve(_local, pose, placement,
+        _ik.Solve(run, placement,
         [
             new(0, World(Lead)) { Weight = weight, Pole = Vector3.Transform(new(.35f, .35f, 1), turn) },
             new(1, World(Trail)) { Weight = weight, Pole = Vector3.Transform(new(.5f, .25f, 1), turn) },

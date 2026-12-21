@@ -21,7 +21,7 @@ public sealed class HotReloadTests
         public override bool IsComplete => Tick >= 900;
         public override Replay<GameInput> Replay { get; } = new([
             new(10, GameInput.East), new(20, GameInput.Use), new(200, GameInput.East), new(400, GameInput.Use)]);
-        public override Scene Draw(bool is3D, float aspect, float yaw) => new();
+        public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => new();
         public int Selected;
         public readonly bool[] Marked = new bool[3];
         protected override void OnReset() => (Selected, Marked[0], Marked[1], Marked[2]) = (Seed % 3, false, false, false);
@@ -67,7 +67,7 @@ public sealed class HotReloadTests
     {
         public override string Title => "Pilot";
         public override bool IsComplete => false;
-        public override Scene Draw(bool is3D, float aspect, float yaw) => new();
+        public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => new();
         public override Replay<PlayerCommand> CommandReplay { get; } = new([
             new(3, new(MoveX: .5, Pressed: PlayerButtons.Use)), new(50, new(LookX: .25))]);
         private double _x, _yaw;
@@ -246,7 +246,7 @@ public sealed class HotReloadTests
         public override string Title => "Tiny";
         public override bool IsComplete => false;
         public override Replay<GameInput> Replay { get; } = new([]);
-        public override Scene Draw(bool is3D, float aspect, float yaw) => new();
+        public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => new();
         public override JsonObject State => [];
         protected override void OnReset() { }
         protected override void OnTick(GameInput input) { }

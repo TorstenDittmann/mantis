@@ -46,6 +46,7 @@ public sealed partial class ProjectGame
             Fly((GameInput)action);
             if (IsComplete) throw new InvalidDataException("A finished flight cannot be docked.");
         }
+        _flew = false;
         _inputs.Append(tape);
         _saved = true;
     }
@@ -58,6 +59,7 @@ public sealed partial class ProjectGame
 
     protected override void OnTick(GameInput input)
     {
+        _flew = false;
         if (_docked)
         {
             if (input == GameInput.Use)

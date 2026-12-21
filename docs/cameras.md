@@ -36,7 +36,7 @@ public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
 }
 ```
 
-`Apply` sets `Scene.ViewProjection`, copies `Shot` into `Scene.CameraShot` and moves `Lighting.EyeTime` to the eye. `PoseAt(blend)` returns the pose between the previous tick and the last one for games that [interpolate](projects.md#smooth-motion-on-fast-displays). Read `Pose` for anything that needs the camera during a tick, such as aiming along the view.
+`Apply` sets `Scene.ViewProjection`, copies `Shot` into `Scene.CameraShot` and moves `Lighting.EyeTime` to the eye. `PoseAt(blend)` returns the pose between the previous tick and the last one, for [smooth motion](projects.md#smooth-motion-on-fast-displays). Read `Pose` for anything that needs the camera during a tick, such as aiming along the view.
 
 ## Rigs
 

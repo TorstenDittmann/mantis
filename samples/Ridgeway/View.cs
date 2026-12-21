@@ -34,9 +34,10 @@ internal sealed class View : IDisposable
         return new(Vector3.Lerp(rock, grass, Math.Clamp((normal.Y - .74f) * 7, 0, 1)), 1);
     }
 
-    public Scene Draw(ProjectGame game, float aspect)
+    public Scene Draw(ProjectGame game, float blend, float aspect)
     {
-        var target = game.Feet + new Vector3(7, 1, -2);
+        var feet = game.Feet(blend);
+        var target = feet + new Vector3(7, 1, -2);
         var eye = target + new Vector3(-30, 32, 17);
         // Stay above the hills between the camera and the courier.
         eye.Y = Max(eye.Y, game.Terrain.Height(eye.X, eye.Z) + 6);
@@ -52,7 +53,6 @@ internal sealed class View : IDisposable
 
         Hut(scene, game.Place(false), new(.75f, .3f, .2f, 1));
         Hut(scene, game.Place(true), new(.2f, .4f, .7f, 1));
-        var feet = game.Feet;
         Box(scene, feet + new Vector3(0, .8f, 0), new(1, 1.6f, 1), new(.9f, .75f, .2f, 1));
         Box(scene, feet + new Vector3(0, 1.95f, 0), new(.6f), new(.85f, .66f, .5f, 1));
         if (game.Outbound) Box(scene, feet + new Vector3(-.65f, 1.1f, 0), new(.4f, .8f, .8f), new(.45f, .28f, .16f, 1));

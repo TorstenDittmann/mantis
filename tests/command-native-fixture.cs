@@ -33,7 +33,7 @@ public sealed class ProjectGame : CommandGame
 
     private static void Key(Code key, bool down = true) => Send(down ? Event.KeyDown(key) : Event.KeyUp(key));
 
-    public override Scene Draw(bool is3D, float aspect, float yaw)
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         string? mode = Environment.GetEnvironmentVariable("MANTIS_PROBE");
         if (mode == null) return _scene;

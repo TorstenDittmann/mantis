@@ -3,7 +3,16 @@ using System.Numerics;
 namespace Mantis.Rendering;
 
 /// <summary>Local bind transform. A root has parent -1. Each parent must precede its children.</summary>
-public readonly record struct Bone(string Name, int Parent, Vector3 Translation, Quaternion Rotation, Vector3 Scale);
+public readonly record struct Bone(string Name, int Parent, Vector3 Translation, Quaternion Rotation, Vector3 Scale)
+{
+    /// <summary>Blend one bone's local transforms, from 0 to 1. The rotation takes the shorter arc.</summary>
+    public static Bone Lerp(Bone a, Bone b, float amount) => amount <= 0 ? a : amount >= 1 ? b : a with
+    {
+        Translation = Vector3.Lerp(a.Translation, b.Translation, amount),
+        Rotation = Quaternion.Normalize(Quaternion.Slerp(a.Rotation, b.Rotation, amount)),
+        Scale = Vector3.Lerp(a.Scale, b.Scale, amount)
+    };
+}
 
 /// <summary>Four indices into the skin's joint palette and their corresponding weights.</summary>
 public readonly record struct SkinWeights(int A, int B, int C, int D, Vector4 Weights);
@@ -414,17 +423,20 @@ public sealed class SkinPose
         if (!(weight >= 0 && weight <= 1)) throw new ArgumentOutOfRangeException(nameof(weight));
         _model.Sample(_local, first, firstSeconds, loop);
         _model.Sample(_other, second, secondSeconds, loop);
-        for (int i = 0; i < _local.Length; i++)
-        {
-            var a = _local[i];
-            var b = _other[i];
-            _local[i] = weight == 0 ? a : weight == 1 ? b : a with
-            {
-                Translation = Vector3.Lerp(a.Translation, b.Translation, weight),
-                Rotation = Quaternion.Normalize(Quaternion.Slerp(a.Rotation, b.Rotation, weight)),
-                Scale = Vector3.Lerp(a.Scale, b.Scale, weight)
-            };
-        }
+        for (int i = 0; i < _local.Length; i++) _local[i] = Bone.Lerp(_local[i], _other[i], weight);
+        Deform();
+    }
+
+    /// <summary>
+    /// Blend two sets of local transforms, such as the previous and the current tick's
+    /// <see cref="Animator.Evaluate(Span{Bone})"/>, for an interpolated Draw. Both need one entry per bone of this rig.
+    /// </summary>
+    public void Blend(ReadOnlySpan<Bone> from, ReadOnlySpan<Bone> to, float amount)
+    {
+        if (!(amount >= 0 && amount <= 1)) throw new ArgumentOutOfRangeException(nameof(amount));
+        if (from.Length != _local.Length || to.Length != _local.Length)
+            throw new ArgumentException("Expected one transform per bone.", from.Length != _local.Length ? nameof(from) : nameof(to));
+        for (int i = 0; i < _local.Length; i++) _local[i] = Bone.Lerp(from[i], to[i], amount);
         Deform();
     }
 

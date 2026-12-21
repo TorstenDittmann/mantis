@@ -24,7 +24,10 @@ public sealed partial class ProjectGame
         private readonly List<Instance> _blocks = [], _lights = [];
         private readonly Random _rng = new(461);
         private Matrix4x4 _local = Identity;
-        private float Time => _game.Tick / 60f;
+        // The moment this picture shows: the blended stance, the tick with its fraction, and the blend itself.
+        private Stance _view;
+        private float _tick, _blend;
+        private float Time => _tick / 60;
         private float Jitter(float strength) => (2 * _rng.NextSingle() - 1) * strength;
         private static Vector4 Color(int value, float alpha = 1) =>
             new((value >> 16) / 255f, ((value >> 8) & 255) / 255f, (value & 255) / 255f, alpha);
@@ -90,13 +93,16 @@ public sealed partial class ProjectGame
             _lights.Clear();
         }
 
-        public Scene Draw(float aspect)
+        public Scene Draw(float aspect, float blend)
         {
             var g = _game;
-            float bob = g._grounded ? Sin(g._stride * 2) * Min(g.Speed / 6, 1) : 0;
-            var eye = g.Eye + Vector3.UnitY * (.024f * bob + .004f * Sin(Time * 2.7f));
-            float fov = (63 + 5 * g._run - 16 * g._zoom) * PI / 180;
-            var view = CreateLookAt(eye, eye + g.Forward, Vector3.UnitY) * CreateRotationZ(g._tilt * .099f);
+            _view = Stance.Lerp(g._before, g.Now, blend);
+            _tick = (float)g.TickAt(blend);
+            _blend = blend;
+            float bob = g._grounded ? Sin(_view.Stride * 2) * Min(_view.Speed / 6, 1) : 0;
+            var eye = _view.Eye + Vector3.UnitY * (.024f * bob + .004f * Sin(Time * 2.7f));
+            float fov = (63 + 5 * _view.Run - 16 * _view.Zoom) * PI / 180;
+            var view = CreateLookAt(eye, eye + _view.Forward, Vector3.UnitY) * CreateRotationZ(_view.Tilt * .099f);
             var projection = CreatePerspectiveFieldOfView(fov, aspect, .031f, 270);
             var scene = new Scene
             {

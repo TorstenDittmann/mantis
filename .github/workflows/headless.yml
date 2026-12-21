@@ -74,6 +74,8 @@ jobs:
         run: dotnet run tests/agent-cancel-smoke.cs
       - name: Verify all showcase replays
         run: dotnet run tests/examples-smoke.cs
+      - name: Check that every showcase moves smoothly between ticks
+        run: dotnet run tests/smooth-motion-smoke.cs
       - name: Check Cloister's reverb transition and door occlusion headless
         run: dotnet run tests/cloister-smoke.cs -- --headless
       - name: Measure foot sliding and seek into animation fades

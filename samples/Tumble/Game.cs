@@ -37,6 +37,10 @@ public sealed class ProjectGame : Game
     ]);
     private readonly FootPlanter _feet;
     private readonly Bone[] _shown = new Bone[Rig.Bones.Count];
+    // The previous tick, for drawing: its pose, the balls and the camera's focus.
+    private readonly Bone[] _before = new Bone[Rig.Bones.Count];
+    private readonly JointPose[] _ballsBefore = new JointPose[3];
+    private Vector3 _focusBefore;
     private readonly SkinPose _pose = Rig.CreatePose(SkinningMode.Gpu);
     private readonly Vector3[] _joints = new Vector3[Rig.Bones.Count];
     private readonly int[] _balls = new int[3];
@@ -82,6 +86,8 @@ public sealed class ProjectGame : Game
         _thrown = _falls = _fastest = 0;
         _focus = new(0, .95f, 0);
         Pose();
+        _shown.CopyTo(_before, 0);
+        _focusBefore = _focus;
         _step = 0;
     }
 
@@ -97,6 +103,8 @@ public sealed class ProjectGame : Game
         _world.SetVelocity(_guard, (_motor.Feet - before) / Dt);
         Span<Vector3> speeds = stackalloc Vector3[_balls.Length];
         for (int i = 0; i < speeds.Length; i++) speeds[i] = _world[_balls[i]].Velocity;
+        // Read after the throw, so a new ball starts from the hand.
+        for (int i = 0; i < _balls.Length; i++) _ballsBefore[i] = At(i);
         _world.Step();
         if (upright)
         {
@@ -179,8 +187,27 @@ public sealed class ProjectGame : Game
         Emit(new("rise", "figure", rest.FaceUp ? "back" : "front"));
     }
 
+    private JointPose At(int ball) => new(_world[_balls[ball]].Position, _world[_balls[ball]].Orientation);
+
+    private static Matrix4x4 Local(Bone bone) =>
+        Matrix4x4.CreateFromQuaternion(bone.Rotation) * Matrix4x4.CreateTranslation(bone.Translation);
+
+    // Keep the last pose, but measured from this tick's placement. Rising moves the placement at once while the body
+    // stays where it lies, so blending the two placements would throw the body across the landing.
+    private void Rebase(Matrix4x4 last)
+    {
+        var hips = Local(_before[Hips]) * Local(_before[0]) * last;
+        Matrix4x4.Invert(Local(_shown[0]) * _placement, out var here);
+        _before[0] = _shown[0];
+        if (Matrix4x4.Decompose(hips * here, out _, out var turn, out var at))
+            _before[Hips] = _before[Hips] with { Translation = at, Rotation = turn };
+    }
+
     private void Pose()
     {
+        _shown.CopyTo(_before, 0);
+        _focusBefore = _focus;
+        var last = _placement;
         _animator.Update(Dt);
         _animator.Evaluate(_shown);
         var root = Matrix4x4.CreateRotationY(_yaw) * Matrix4x4.CreateTranslation(_motor.Feet);
@@ -195,6 +222,7 @@ public sealed class ProjectGame : Game
         _ragdoll.Apply(_shown, _placement);
         if (!limp) _ik.Solve(_shown, _placement, _feet.Goals);
         _ragdoll.Track(_shown, _placement);
+        Rebase(last);
 
         _ik.Solve(_shown, _pose, _placement, []);
         _step = 0;
@@ -246,9 +274,10 @@ public sealed class ProjectGame : Game
         }
     }
 
-    public override Scene Draw(bool is3D, float aspect, float yaw)
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         _view ??= new(Rig);
-        return _view.Draw(_ik, _shown, _placement, _balls.Take(_thrown).Select(b => new JointPose(_world[b].Position, _world[b].Orientation)), _focus, aspect);
+        return _view.Draw(_before, _shown, blend, _placement,
+            Enumerable.Range(0, _thrown).Select(i => JointPose.Lerp(_ballsBefore[i], At(i), blend)), Vector3.Lerp(_focusBefore, _focus, blend), aspect);
     }
 }

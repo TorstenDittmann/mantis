@@ -274,8 +274,8 @@ public sealed class Decal
         }
     }
 
-    /// <summary>Opacity at a tick from the fade in, the lifetime and any eviction, in [0, 1].</summary>
-    public float Opacity(int tick)
+    /// <summary>Opacity at a tick, which may be fractional, from the fade in, the lifetime and any eviction, in [0, 1].</summary>
+    public float Opacity(float tick)
     {
         float age = tick - Placed;
         float opacity = Material.FadeIn > 0 ? Math.Clamp(age / Material.FadeIn, 0, 1) : age >= 0 ? 1 : 0;
@@ -407,16 +407,16 @@ public sealed class DecalSet
     }
 
     /// <summary>
-    /// Expire finished decals and draw the rest at <paramref name="tick"/>. Each decal follows the current
+    /// Expire finished decals and draw the rest at <paramref name="tick"/>, which may be fractional. Each decal follows the current
     /// model matrix of its target batch in <paramref name="scene"/>. A decal whose target is absent this
     /// frame, for example culled, is skipped but kept. Decals draw in the transparent pass in placement
     /// order, after decals already submitted and before the scene's other transparent batches.
     /// <see cref="Scene.SortTransparent"/> leaves them in place. Returns the number of decals drawn.
     /// </summary>
-    public int Submit(Scene scene, int tick)
+    public int Submit(Scene scene, float tick)
     {
         ArgumentNullException.ThrowIfNull(scene);
-        Expire(tick);
+        Expire((int)MathF.Floor(tick));
         if (_decals.Count == 0) return 0;
         var batches = scene.Batches;
         _targets.Clear();

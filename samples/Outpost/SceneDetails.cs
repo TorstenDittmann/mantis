@@ -57,7 +57,7 @@ public sealed partial class ProjectGame
         private void Shutter()
         {
             var g = _game;
-            float up = 3.1f * g.Slide;
+            float up = 3.1f * g.SlideAt(_tick);
             _local = CreateTranslation(0, up, GateZ);
             float height = 3.4f - up;
             Box(0, height / 2, 0, 3.139f, height, .315f, Ink);
@@ -88,7 +88,7 @@ public sealed partial class ProjectGame
         {
             var g = _game;
             Shutter();
-            foreach (var (hook, pose) in g._lanterns.Poses())
+            foreach (var (hook, pose) in g._lanterns.Poses(_blend))
             {
                 // The rope is attached to the top of the lantern, wherever the swing has turned it.
                 var top = Vector3.Transform(new Vector3(0, .13f, 0), pose);
@@ -139,13 +139,13 @@ public sealed partial class ProjectGame
             // The cutter sits in camera space, below the sight line. Aim draws it
             // to the center. The pressure gauge responds to the same recoil as the tool.
             var g = _game;
-            float kick = Max(0, 1 - (g.Tick - g._fired) / 5f);
+            float kick = Math.Clamp(1 - (_tick - g._fired) / 5, 0, 1);
             float frame = Tan(fov / 2);
             float size = .064f * frame * Min(1, aspect + .18f);
-            float sway = .021f * Sin(g._stride) * Min(1, g.Speed / 5);
-            float dx = (Min(.647f, aspect * .451f) * (1 - g._zoom) + sway) * frame;
-            float dy = (-.558f - .16f * g._run + .189f * g._zoom + .052f * bob + .06f * kick) * frame;
-            _local = CreateScale(size) * CreateRotationX(.046f + kick * .12f - g._run * .159f)
+            float sway = .021f * Sin(_view.Stride) * Min(1, _view.Speed / 5);
+            float dx = (Min(.647f, aspect * .451f) * (1 - _view.Zoom) + sway) * frame;
+            float dy = (-.558f - .16f * _view.Run + .189f * _view.Zoom + .052f * bob + .06f * kick) * frame;
+            _local = CreateScale(size) * CreateRotationX(.046f + kick * .12f - _view.Run * .159f)
                 * CreateRotationY(.165f + sway) * CreateTranslation(dx * .122f, dy * .122f, -.125f + kick * .009f) * camera;
             Box(.123f, -1.28f, .54f, .72f, .791f, 2.06f, Orange, pitch: .381f);
             Box(.123f, -.798f, .437f, .82f, .693f, .726f, Black);

@@ -48,7 +48,7 @@ public sealed class ProjectGame : Game
     // The storeroom lamp reaches the cellar only while the panel is gone, so there is one bake for each state of the wall.
     public override IEnumerable<LightBake> LightBakes() => (_cellar ??= new()).Bakes();
 
-    public override Scene Draw(bool is3D, float aspect, float yaw) => (_cellar ??= new()).Draw(Phase, aspect);
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_cellar ??= new()).Draw(Phase, (float)(TickAt(blend) % Length), aspect);
 }
 
 /// <summary>When and where each mark lands. Every list is a fixed schedule, so any tick can be redrawn.</summary>
@@ -194,15 +194,16 @@ internal sealed class Cellar
         _grime.Add(_west, new(new(-3.1f, 2.2f, -3.8f), Vector3.UnitZ, new(.7f, 1.4f, .5f), PI), Looks.Grime, 0);
     }
 
-    public Scene Draw(int tick, float aspect)
+    // Marks land on whole ticks. The camera, the debris and every fade follow the time between ticks.
+    public Scene Draw(int tick, float time, float aspect)
     {
         Advance(tick);
-        float t = tick / (float)ProjectGame.Length, eased = t * t * (3 - 2 * t);
+        float t = time / (float)ProjectGame.Length, eased = t * t * (3 - 2 * t);
         var camera = CameraPose.Lerp(new(new(-4.6f, 2.3f, 6.4f), new(-.6f, .8f, -2.4f), 50 * PI / 180),
             new(new(3.4f, 1.9f, 5.6f), new(.3f, 1, -2.6f), 46 * PI / 180), eased);
         _scene.ViewProjection = camera.ViewProjection(aspect, .1f, 60);
         _scene.ClearColor = new(.02f, .02f, .025f, 1);
-        float seconds = tick / 60f;
+        float seconds = time / 60f;
         _scene.Lighting = new(Lighting.DirectionalShadow(new(0, 1, -2), Sun, 18), new(camera.Eye, seconds),
             new(Sun, 1.1f), default, new(0, 0, 0, 0));
         (_scene.BakedLight, var walls) = ProjectGame.PanelStanding(tick) ? _standing : _breached;
@@ -211,10 +212,10 @@ internal sealed class Cellar
         batches.AddRange(walls);
         _scene.SortTransparent(camera.Eye);
         // Older marks draw first. Grime lies under footprints, footprints under puddles.
-        _grime.Submit(_scene, tick);
-        _chips.Submit(_scene, tick);
-        _steps.Submit(_scene, tick);
-        _wet.Submit(_scene, tick);
+        _grime.Submit(_scene, time);
+        _chips.Submit(_scene, time);
+        _steps.Submit(_scene, time);
+        _wet.Submit(_scene, time);
         _impacts.Advance(seconds);
         _impacts.Draw(_scene);
         return _scene;

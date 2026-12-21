@@ -78,7 +78,7 @@ var graph = new AnimatorGraph(rig, [
 ], [body, upper]);
 ```
 
-Set parameters and call `animator.Update(1 / 60f)` in `OnTick`. Call `animator.Apply(pose)` when drawing, or in the tick when gameplay reads a joint. Use a pose with `SkinningMode.Gpu` for gameplay so it computes only the joint palette. `Evaluate(span)` copies the blended local transforms without deforming anything.
+Set parameters and call `animator.Update(1 / 60f)` in `OnTick`. Call `animator.Apply(pose)` in the tick when gameplay reads a joint, and [blend two ticks](#blend-between-ticks) when drawing. Use a pose with `SkinningMode.Gpu` for gameplay so it computes only the joint palette. `Evaluate(span)` copies the blended local transforms without deforming anything.
 
 - **Transitions.** Each update advances the active states and fades, then takes at most one transition per layer. Any-state transitions (`From` null) are checked first, in order, and never restart the current state. A transition fires when all of its conditions pass and, with `ExitTime`, once the source has played that many cycles since it began. A trigger stays set for one update.
 - **Cross-fades.** Weights follow a smoothstep over the duration and always sum to one. A transition that interrupts a fade starts from the current weights, so the pose never jumps. `MatchPhase` starts the target at the source's phase in its cycle, which keeps the feet in step from a walk into a crouch walk. A layer keeps up to eight fading states and drops the faintest beyond that.
@@ -172,6 +172,30 @@ ragdoll.Track(local, placement);
 - **Getting up.** `Rest` tells where the hips lie, which way the body will face, whether it lies on its back and for how long it has been still. Find a place with [`Physics3D.FindStanding`](physics.md#climb-hang-and-mantle), move the character's collider there, call `Rise` and start the clip for that side. The pose blends into the clip over `RiseTime`. If no place is free, stay down and try again. Give up waiting after a few seconds, because a jammed limb can keep twitching.
 - **Who touches the world.** The parts collide only while limp. Before and after, the game's own collider is the only authority: disable it on `Fall` and enable it on `Rise`. Blends, IK and drawing never move a body, and `Apply` may run any number of times. For a fall that is only for show, give the ragdoll a `RigidWorld` of its own with the static level in it.
 - **Replays.** Bodies start from a pose rounded to about a millimetre, because animation can differ in its last bits between runtimes. A value on the edge between two steps can still round apart, so do not rely on equal falls across platforms for lockstep play. Runs on one runtime are identical. Save `Capture` together with `RigidWorld.Save`.
+
+## Blend between ticks
+
+An animator advances once per tick, but [every game draws between ticks](projects.md#smooth-motion-on-fast-displays). Keep the local transforms of the last two ticks and blend them into a pose used only for drawing. Solve IK once per tick into the kept transforms, not again while drawing.
+
+```csharp
+private Bone[] _before = new Bone[rig.Bones.Count], _bones = new Bone[rig.Bones.Count];
+
+protected override void OnTick(GameInput input)
+{
+    animator.Update(1 / 60f);
+    (_before, _bones) = (_bones, _before);
+    animator.Evaluate(_bones);
+    ik.Solve(_bones.AsSpan(), placement, goals);          // Optional, in place.
+}
+
+public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
+{
+    drawn.Blend(_before, _bones, blend);                  // Then add the pose at a blended placement.
+    // ...
+}
+```
+
+Copy `_bones` into `_before` after a reset or a restored checkpoint. A clip that only depends on time needs no copies: sample it at `TickAt(blend) / 60`.
 
 ## Retarget clips
 

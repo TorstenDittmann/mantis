@@ -49,6 +49,10 @@ public readonly record struct JointPose(Vector3 Position, Quaternion Rotation)
 {
     public Matrix4x4 Matrix => Matrix4x4.CreateFromQuaternion(Rotation) * Matrix4x4.CreateTranslation(Position);
 
+    /// <summary>Blend two poses, from 0 to 1. The rotation takes the shorter arc.</summary>
+    public static JointPose Lerp(JointPose from, JointPose to, float amount) => amount <= 0 ? from : amount >= 1 ? to :
+        new(Vector3.Lerp(from.Position, to.Position, amount), Quaternion.Normalize(Quaternion.Slerp(from.Rotation, to.Rotation, amount)));
+
     /// <summary>Attach a joint at an offset in this joint's frame. Returns a world-space pose.</summary>
     public JointPose Child(Vector3 offset, float yaw = 0, float pitch = 0, float roll = 0) =>
         new(Position + Vector3.Transform(offset, Rotation),

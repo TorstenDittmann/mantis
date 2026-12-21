@@ -434,7 +434,7 @@ public sealed class RetargetTests
 
         public void RestoreCheckpoint(ReadOnlySpan<byte> data) => throw new NotSupportedException();
 
-        public override Scene Draw(bool is3D, float aspect, float yaw)
+        public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
         {
             Draws++;
             _animator!.Apply(_made.Rig.CreatePose());
