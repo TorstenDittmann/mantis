@@ -98,6 +98,7 @@ internal sealed class AgentTools
             });
             _tools["live"] = new("Build the watch-only live page into artifacts/agent/live for a static host. Returns its revision and the files that changed and were removed since the last call, so only those need to be uploaded.", new()
             {
+                ["update"] = new("boolean", "When only game code changed, write artifacts/agent/live-update.json for the open page to swap in and leave the page's files alone. The update field of the result is null when a full build was needed."),
                 ["note"] = new("string", "What this build changes, in up to 200 characters. Shown on the page.")
             });
             _tools["doctor"] = new("Check SDK, project and target prerequisites without a build. Reports omit paths and environment values.", new());
@@ -374,6 +375,7 @@ internal sealed class AgentTools
                 break;
             case "live":
                 command = ["live", "--out", CheckedPath("artifacts", "agent", "live")];
+                if (args["update"]?.GetValue<bool>() == true) command.AddRange(["--update", CheckedPath("artifacts", "agent", "live-update.json")]);
                 Option("note");
                 break;
             case "export_web":

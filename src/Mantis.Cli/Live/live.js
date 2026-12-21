@@ -1,5 +1,6 @@
 // The watch-only page of `mantis live`. Loads before main.js, which reads window.mantisLive.
-// It follows the replay, shows what changed and brings the next build to the same tick.
+// It follows the replay, shows what changed and swaps new game code into the running page. A change that needs
+// another build of the whole page replaces it at the same tick.
 const build = JSON.parse(document.getElementById('mantis-live').textContent);
 const hot = globalThis.claude?.hot, storage = 'mantis-live';
 
@@ -48,6 +49,10 @@ let kept = {};
 resume.then(data => { kept = data; });
 const live = window.mantisLive = {
     resume,
+    // The newest change since this page was built, or null. main.js starts with it and then sets swap.
+    update: null,
+    started,
+    swap: null,
     // main.js replaces this once the game runs. A build that fails to start keeps the last good moment.
     state: () => kept
 };
@@ -82,21 +87,23 @@ function line(tag, text) {
     element.textContent = text;
     return element;
 }
+// What the panel names: the build of this page, or the change that runs now.
+let shown = build;
 function show(status = 'ready', error = null) {
     panel.dataset.status = status;
-    const time = build.builtAt && new Date(build.builtAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const now = build.revision ? `Build ${build.revision}, ${time}` : 'No build yet';
-    summary.textContent = status === 'failed' ? `${now}. The newest change does not build.`
-        : status === 'building' ? `${now}. Building${build.revision ? ' a change' : ''}…`
+    const time = shown.builtAt && new Date(shown.builtAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const now = shown.revision ? `Build ${shown.revision}, ${time}` : 'No build yet';
+    summary.textContent = status === 'failed' ? `${now}. The newest change does not work.`
+        : status === 'building' ? `${now}. Building${shown.revision ? ' a change' : ''}…`
         : status === 'offline' ? `${now}. mantis live has stopped.` : now;
     body.replaceChildren();
     if (error) body.append(line('pre', error));
     else {
-        if (build.note) body.append(line('p', build.note));
-        if (build.edited?.length) {
+        if (shown.note) body.append(line('p', shown.note));
+        if (shown.edited?.length) {
             const list = document.createElement('ul');
-            for (const file of build.edited) list.append(line('li', file));
-            if (build.more) list.append(line('li', `and ${build.more} more`));
+            for (const file of shown.edited) list.append(line('li', file));
+            if (shown.more) list.append(line('li', `and ${shown.more} more`));
             body.append(line('p', 'Changed files'), list);
         }
     }
@@ -104,21 +111,111 @@ function show(status = 'ready', error = null) {
 }
 show();
 
-// Only the local server answers live.json. A hosted page is replaced by its host.
+// Swaps run one at a time. `tried` is the newest revision this page has handled, `assets` the newest asset set it uses.
+let tried = build.revision, assets = build.assets ?? 0, broken = false, problem = null;
+function started(update, error) {
+    tried = update.revision;
+    if (error) return failed(error);
+    shown = update;
+    assets = update.assets;
+    show();
+}
+function failed(error) {
+    console.error(error);
+    problem = error.message ?? String(error);
+    show('failed', problem);
+}
+// The page that hosts the game can refuse to load itself again. Then say what to do.
+function reload() {
+    keep();
+    if (build.watch) location.reload();
+    else failed(new Error('Reload the page to see the newest change.'));
+}
+async function swap(update) {
+    tried = update.revision;
+    problem = null;
+    // A game that stopped with an error cannot hand over. The next page starts with the newest code.
+    if (broken) return reload();
+    try {
+        if (!await live.swap({ code: update.code, assets: update.assets !== assets })) return reload();
+        shown = update;
+        assets = update.assets;
+        show();
+    } catch (error) {
+        failed(error);
+    }
+}
+addEventListener('error', event => {
+    if (!live.swap || !event.error) return;
+    broken = true;
+    failed(event.error);
+});
+
 if (build.watch) {
+    // The local server answers live.json with the newest revision and serves its code.
+    const status = async () => (await whole('./live.json', { cache: 'no-store' })).json();
+    const download = async state => {
+        const response = await whole(`./code/${state.revision}`, { cache: 'no-store' });
+        return response.ok ? { ...state, code: new Uint8Array(await response.arrayBuffer()) } : null;
+    };
+    const same = state => state.session === build.session && state.base === build.revision;
+    const ours = state => same(state) && state.revision > tried;
+    live.update = status().then(state => ours(state) ? download(state) : null).catch(() => null);
     let last = '';
     const poll = async () => {
         let state;
-        try { state = await (await whole('./live.json', { cache: 'no-store' })).json(); }
-        catch { state = { revision: build.revision, status: 'offline' }; }
-        if (state.revision !== build.revision && state.status !== 'offline') {
-            keep();
-            return location.reload();
+        try { state = await status(); }
+        catch { state = { status: 'offline' }; }
+        if (state.status !== 'offline' && !same(state)) return reload();
+        // While the first game still starts, main.js takes the update. Ask again afterwards.
+        if (live.swap && ours(state)) {
+            const update = await download(state).catch(() => null);
+            if (update) await swap(update);
+            last = '';
         }
-        const key = JSON.stringify(state);
-        if (key !== last) show(state.status, state.error);
+        const key = JSON.stringify([state.status, state.error, problem]);
+        if (key !== last) show(problem && state.status === 'ready' ? 'failed' : state.status, state.error ?? problem);
         last = key;
-        setTimeout(poll, 500);
+        setTimeout(poll, 250);
     };
     poll();
+} else if (globalThis.claude?.use) {
+    // A hosted page listens to the document that the agent writes after `mantis live --out DIR --update FILE`.
+    let waiting = null, busy = false, arrived;
+    const first = new Promise(resolve => { arrived = resolve; });
+    // The game does not wait for a slow or missing store. A late change is swapped in instead.
+    live.update = Promise.race([first, new Promise(resolve => setTimeout(resolve, 3000, null))]).then(() => {
+        const update = waiting;
+        waiting = null;
+        return update;
+    });
+    const decode = async data => ({
+        ...data,
+        code: new Uint8Array(await new Response(new Blob([Uint8Array.from(atob(data.code), c => c.charCodeAt(0))]).stream()
+            .pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
+    });
+    const next = async () => {
+        if (busy) return;
+        busy = true;
+        while (live.swap && waiting) {
+            const update = waiting;
+            waiting = null;
+            if (update.revision > tried) await swap(update);
+        }
+        busy = false;
+        if (waiting) setTimeout(next, 250);
+    };
+    claude.use('db').then(db => {
+        if (!db) return arrived();
+        db.doc('live/current').onSnapshot(async snapshot => {
+            const data = snapshot.exists ? snapshot.data() : null;
+            try {
+                if (data?.base === build.revision && data.revision > Math.max(tried, waiting?.revision ?? 0)) {
+                    waiting = await decode(data);
+                    next();
+                }
+            } catch (error) { failed(error); }
+            if (data || !snapshot.metadata.fromCache) arrived();
+        }, () => arrived());
+    }, () => arrived());
 }

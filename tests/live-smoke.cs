@@ -1,9 +1,10 @@
 // Watch a generated game through `mantis live` while its source changes, then host a build written with --out.
 // Usage: dotnet run tests/live-smoke.cs -- [--out NEW_DIRECTORY]
 //
-// The open page must reload by itself after an edit and continue near the tick it had, name the edited file, and
-// keep running through a syntax error that it reports. A second --out build must list only the files that differ,
-// and a pack above the size limit must load from its parts. --out keeps a picture of the page.
+// The open page must swap in code and assets at the tick it shows without loading again, name the edited file and
+// keep running through a syntax error and a game that cannot start. A project file edit must reload it at the same
+// tick. --out must write an update that a hosted page swaps in, list only the files that differ after a full build,
+// and cut a pack above the size limit into parts that load. --out here keeps a picture of the page.
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Collections.Concurrent;
@@ -27,7 +28,7 @@ return await Check.Run(async () =>
     // Separate copies, so the two halves can build at the same time.
     string watched = New(scratch.Path, "Watched"), hosted = New(scratch.Path, "Hosted");
     await Task.WhenAll(Watch(browser, watched, output), Host(browser, hosted, Path.Combine(scratch.Path, "site")));
-    Console.WriteLine("Passed live reload at the running tick, error report and recovery, changed files and split packs.");
+    Console.WriteLine("Passed swaps and a reload at the running tick, error report and recovery, hosted updates, changed files and split packs.");
 });
 
 string New(string folder, string name)
@@ -53,6 +54,13 @@ static async Task<IPage> Open(IBrowser browser, string url, List<string> errors)
     page.PageError += (_, error) => errors.Add(error);
     await page.GotoAsync(url);
     return page;
+}
+
+static async Task Same(IPage page, int tick)
+{
+    Check.Equal(tick, await page.EvaluateAsync<int>(Tick));
+    Check.Equal("Play", await page.GetAttributeAsync("#play", "title"));
+    Check.That(await page.EvaluateAsync<bool>("window.kept"), "the page loaded again");
 }
 
 static Task Running(IPage page, int revision) => page.WaitForFunctionAsync(
@@ -99,18 +107,37 @@ async Task Watch(IBrowser browser, string project, string? output)
         Check.That(run.Code == 0, run.Error);
 
         await page.ClickAsync("#play");
+        await page.EvaluateAsync("() => { window.kept = true; }");
         var before = await page.EvaluateAsync<int>(Tick);
         Edit(project, "RescueRange = 1", "RescueRange = 2");
-        Check.Json("""["Game.cs"]""", (await Next("built"))["changed"]);
+        Check.Json("""["Game.cs"]""", (await Next("swapped"))["changed"]);
         await Running(page, 2);
-        // The paused page returns to the very tick it showed, still paused.
-        Check.Equal(before, await page.EvaluateAsync<int>(Tick));
-        Check.Equal("Play", await page.GetAttributeAsync("#play", "title"));
+        // The paused page shows the new game at the very tick it had, still paused, without loading again.
+        await Same(page, before);
         Check.That((await page.InnerTextAsync("#live")).Contains("Game.cs"));
+        File.WriteAllText(Path.Combine(project, "Assets", "manifest.json"), """{ "materials": { "gate": "#ff8040" } }""");
+        Edit(project, "RescueRange = 2", "RescueRange = 1 + (int)Assets.Load(typeof(ProjectGame).Assembly).Material(\"gate\").X");
+        Edit(project, "const int RescueRange", "static readonly int RescueRange");
+        Check.Json("""["Assets/manifest.json","Game.cs"]""", (await Next("swapped"))["changed"]);
+        await Running(page, 3);
+        await Same(page, before);
+        // A page opened now starts with the newest code and assets.
+        var late = await Open(browser, url, errors);
+        await Running(late, 3);
+        await late.CloseAsync();
+
+        // A changed project file needs a new page, which returns to the tick.
+        var file = Path.Combine(project, "Game.csproj");
+        File.WriteAllText(file, File.ReadAllText(file).Replace("</Project>", "<!-- Edited --></Project>"));
+        await Next("built");
+        await Running(page, 4);
+        Check.That(await page.EvaluateAsync<bool>("window.kept === undefined"), "the page did not load again");
+        await page.EvaluateAsync("() => { window.kept = true; }");
+        await Same(page, before);
         if (output != null) await page.ScreenshotAsync(new() { Path = Path.Combine(output, "live.png") });
         await page.ClickAsync("#play");
 
-        Edit(project, "RescueRange = 2", "RescueRange = oops");
+        Edit(project, "RescueRange = 1 +", "RescueRange = oops +");
         var failed = (string)(await Next("failed"))["error"]!;
         Check.That(failed.Contains("Game.cs(") && failed.Contains("oops") && !failed.Contains(project), failed);
         await page.WaitForSelectorAsync("#live[data-status=failed] pre");
@@ -119,11 +146,18 @@ async Task Watch(IBrowser browser, string project, string? output)
         await page.WaitForFunctionAsync($"window.mantisRenderer.frames > {running + 5}");
 
         // Undoing the edit needs no build and clears the message.
-        Edit(project, "RescueRange = oops", "RescueRange = 2");
+        Edit(project, "RescueRange = oops +", "RescueRange = 1 +");
         await page.WaitForSelectorAsync("#live[data-status=ready]");
-        Edit(project, "RescueRange = 2", "RescueRange = 3");
-        Check.Equal(3, (int)(await Next("built"))["revision"]!);
-        await Running(page, 3);
+        // A game that compiles but cannot start never replaces the running one.
+        Edit(project, "\"gate\"", "\"door\"");
+        await Next("swapped");
+        Check.That(((string)(await Next("failed"))["error"]!).Contains("door"));
+        await page.WaitForSelectorAsync("#live[data-status=failed]");
+        await page.WaitForFunctionAsync($"window.mantisRenderer.frames > {await page.EvaluateAsync<int>("window.mantisRenderer.frames") + 5}");
+        Edit(project, "\"door\"", "\"gate\"");
+        Check.Equal(6, (int)(await Next("swapped"))["revision"]!);
+        await Running(page, 6);
+        Check.That(await page.EvaluateAsync<bool>("window.kept"), "the page loaded again after a code edit");
         Check.That(errors.Count == 0, string.Join('\n', errors));
 
         using var client = new HttpClient();
@@ -140,9 +174,11 @@ async Task Watch(IBrowser browser, string project, string? output)
 
 async Task Host(IBrowser browser, string project, string site)
 {
+    var update = site + "-update.json";
     JsonNode Build(string note)
     {
-        var result = Command.Run("dotnet", [Repo.Cli, "live", "--project", project, "--out", site, "--note", note], environment: environment);
+        var result = Command.Run("dotnet", [Repo.Cli, "live", "--project", project, "--out", site, "--update", update, "--note", note],
+            environment: environment);
         Check.That(result.Code == 0, result.Error);
         return JsonNode.Parse(result.Output)!;
     }
@@ -157,20 +193,48 @@ async Task Host(IBrowser browser, string project, string site)
 
     await using var server = await StaticSite.Start(site);
     var errors = new List<string>();
-    var page = await Open(browser, server.Url, errors);
+    // Stand in for the store of a Claude artifact. `send` delivers a document to the open page.
+    var context = await browser.NewContextAsync(new() { ViewportSize = new() { Width = 960, Height = 600 } });
+    await context.AddInitScriptAsync("""
+        window.claude = { use: async name => name !== 'db' ? null : { doc: path => ({ onSnapshot(next) {
+            const read = data => ({ exists: !!data, data: () => data, metadata: { fromCache: false } });
+            window.send = text => { localStorage.setItem(path, text); next(read(JSON.parse(text))); };
+            setTimeout(() => next(read(JSON.parse(localStorage.getItem(path)))), 20);
+            return () => {};
+        } }) } };
+        """);
+    var page = await context.NewPageAsync();
+    page.SetDefaultTimeout(120_000);
+    page.PageError += (_, error) => errors.Add(error);
+    await page.GotoAsync(server.Url);
     await Running(page, 1);
     Check.That((await page.InnerTextAsync("#live")).Contains("First </script> build"));
 
+    // A code edit leaves the hosted files alone and swaps into the open page.
     Edit(project, "RescueRange = 1", "RescueRange = 2");
-    var second = await Task.Run(() => Build("Longer reach"));
+    var small = await Task.Run(() => Build("Longer reach"));
+    Check.Equal(update, (string?)small["update"]);
+    Check.Equal(0, small["changed"]!.AsArray().Count);
+    Check.That(new FileInfo(update).Length < 100_000);
+    await page.EvaluateAsync("text => { window.kept = true; send(text); }", File.ReadAllText(update));
+    await Running(page, 2);
+    Check.That(await page.EvaluateAsync<bool>("window.kept") && (await page.InnerTextAsync("#live")).Contains("Longer reach"));
+    // A page opened later finds the update in the store.
+    await page.ReloadAsync();
+    await Running(page, 2);
+
+    // Another file needs a full build with the code edit in it.
+    File.WriteAllText(Path.Combine(project, "Game.csproj"), File.ReadAllText(Path.Combine(project, "Game.csproj")) + "<!-- Edited -->");
+    var second = await Task.Run(() => Build("New page"));
+    Check.Equal(null, (string?)second["update"]);
     var changed = second["changed"]!.AsArray().Select(f => (string)f!).ToArray();
     Check.That(changed.Length == 3 && changed.Contains("index.html") && changed.Contains("framework/dotnet.js")
         && changed.Any(f => f.StartsWith("framework/Game.")), second);
     Check.Equal(1, second["removed"]!.AsArray().Count);
-    // Static hosts replace the page. The next build continues where this one was.
+    // Static hosts replace the page. The update in the store belongs to the page before it.
     await page.ReloadAsync();
-    await Running(page, 2);
-    Check.That((await page.InnerTextAsync("#live")).Contains("Longer reach"));
+    await Running(page, 3);
+    Check.That((await page.InnerTextAsync("#live")).Contains("New page"));
     Check.That(errors.Count == 0, string.Join('\n', errors));
 
     var foreign = Path.Combine(project, "Assets");

@@ -46,7 +46,7 @@ The starter is a small boat rescue. Move next to each duckling and press Space. 
 
 Add `--watch` to `mantis play` to [hot reload](hot-reload.md) edited textures, models, materials and surface shaders without restarting. The game keeps its tick and state. A broken file leaves the last good version on screen.
 
-Use `mantis live` to keep a [browser page](live.md) open that also rebuilds after C# changes, for example while an agent works on the game.
+Use `mantis live` to keep a [browser page](live.md) open that swaps in C# and asset changes while the scene runs, for example while an agent works on the game.
 
 - `Game.cs` defines the game. `Harbor.cs` builds its scene. Replace both to create a different game.
 - `Game.csproj` references the C# API and embeds the files in `Assets/`. The generated `Mantis.local.props` points your IDE to the selected SDK. Successful builds with the installed tool refresh unmodified generated hints after an [SDK upgrade](upgrades.md). It is ignored by Git. On another machine, use the installed tool or set `MANTIS_ROOT` to a trusted checkout.

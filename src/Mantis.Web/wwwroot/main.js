@@ -47,7 +47,10 @@ function cinematic(game, anchor, paused, yaw, renderer) {
     canvas.setAttribute('aria-label', game.Title());
     let tick = anchor ? game.Seek(anchor) : 0;
     if (tick !== anchor && !live) throw new Error(`Film ended at tick ${tick}, before requested tick ${anchor}.`);
-    if (live) live.state = () => ({ tick, yaw });
+    if (live) {
+        live.state = () => ({ tick, yaw });
+        if (game.LoadUpdate) live.swap = swapper(game, renderer, live.state, now => { tick = now; });
+    }
     const widths = [768, 960, 1280, 1600, 1920];
     let level = renderer.software && !paused ? 0 : widths.length - 1;
     let previous = 0, remainder = 0, elapsed = 0, frames = 0, dirty = false;
@@ -532,6 +535,26 @@ function counted(dotnet) {
         });
 }
 
+// A `mantis live` page swaps the game's code while the last picture stays up. The new game follows the replay in
+// slices between frames, so the running one keeps moving, and takes over at the same tick.
+function swapper(game, renderer, view, moved) {
+    const pause = () => new Promise(resolve => document.hidden ? setTimeout(resolve, 50) : requestAnimationFrame(resolve));
+    return async ({ code, assets }) => {
+        if (assets) await game.MountAssetPacks(new URL('assets/', document.baseURI).href);
+        const last = game.LoadUpdate(code, assets, 0);
+        if (last < 0) return false;
+        const started = performance.now();
+        // Spend more of each frame when the new game falls behind.
+        while (!game.PrepareUpdate(Math.min(view().tick, last), 6 + (performance.now() - started) / 100)) await pause();
+        const { flat, yaw } = view();
+        const tick = game.ApplyUpdate(!flat, canvas.width / canvas.height, yaw);
+        renderer.drawn();
+        document.title = game.Cinematic() ? game.Title() : game.Title() + ' · Mantis';
+        moved(tick, last);
+        return true;
+    };
+}
+
 async function start() {
     const [{ dotnet }, { createRenderer }, trace] = await Promise.all([
         import('./_framework/dotnet.js'), import('./webgpu.js'), readTrace()
@@ -565,11 +588,20 @@ async function start() {
     runtime.setModuleImports('loading', {
         progress: (loaded, total) => progress(loaded >= total && total > 0 ? 'Starting' : 'Loading assets', loaded, total)
     });
+    // A change since the page's own build is newer than its Game assembly. Start with it.
+    const update = game.LoadUpdate ? await live?.update : null;
     if (game.MountAssetPacks) {
         await game.MountAssetPacks(new URL('assets/', document.baseURI).href);
         progress('Starting');
     }
-    const last = standalone && game.ConfigureLive
+    let last;
+    if (update) try {
+        last = game.LoadUpdate(update.code, true, setting);
+        live.started(update);
+    } catch (error) {
+        live.started(update, error);
+    }
+    last ??= standalone && game.ConfigureLive
         ? game.ConfigureLive(setting) : game.Configure(setting, trace ?? '');
     if (game.Seed) {
         const seed = game.Seed();
@@ -622,7 +654,7 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer
     $('[data-input=use]').textContent = action;
     canvas.setAttribute('aria-label', title + '. Move with the arrow keys. Space: ' + action + '.');
     const sounds = game.Seed && game.AudioOpen ? setupAudio(runtime, game) : null;
-    const end = Math.max(last, anchor);
+    let end = Math.max(last, anchor);
     let is3D = resume ? !resume.flat : params.get('view') !== '2d';
     let tick = game.Seek(anchor), completed = game.Completed();
     const autoplay = resume ? !resume.paused : params.get('replay') === '1';
@@ -787,7 +819,20 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer
         requestAnimationFrame(frame);
     }
 
-    if (resume) window.mantisLive.state = () => ({ tick, yaw, flat: !is3D, paused: !playing });
+    if (resume) {
+        const page = window.mantisLive;
+        page.state = () => ({ tick, yaw, flat: !is3D, paused: !playing });
+        if (game.LoadUpdate) page.swap = swapper(game, renderer, page.state, (now, length) => {
+            // The new game follows its replay, also when someone was playing.
+            sounds?.stop();
+            actions.length = 0;
+            live = false;
+            tick = now;
+            seek.max = end = length;
+            $('h1').textContent = game.Title();
+            update();
+        });
+    }
     if (tick !== anchor && !resume) throw new Error(`Replay ended at tick ${tick}, before requested tick ${anchor}.`);
     document.body.classList.remove('loading');
     notice.hidden = true;
