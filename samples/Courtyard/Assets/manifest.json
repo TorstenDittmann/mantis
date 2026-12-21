@@ -1,7 +1,6 @@
 {
   "scenes": {
-    "doorway": "courtyard.glb",
-    "wardrobe": "wardrobe.glb"
+    "doorway": "courtyard.glb"
   },
   "rigs": {
     "traveller": "traveller.glb"

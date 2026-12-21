@@ -12,7 +12,7 @@ namespace MantisProject;
 internal static class Architecture
 {
     private static readonly Vector3 X = Vector3.UnitX, Y = Vector3.UnitY, Z = Vector3.UnitZ;
-    private static readonly Vector3 Honey = Tone(0xd9c3a0), Pale = Tone(0xe4d8c2), Ochre = Tone(0xdcb27c), Rose = Tone(0xd3a083),
+    private static readonly Vector3 Honey = Tone(0xd6c6ac), Pale = Tone(0xe2dacb), Ochre = Tone(0xdab98c), Rose = Tone(0xd2a58e),
         Cream = Tone(0xe6d6b8), OakBrown = Tone(0x6d4a2f), DarkOak = Tone(0x4a3222), Shutter = Tone(0x4f6e68), Iron = Tone(0x4b4d50),
         Clay = Tone(0xb8693f), Dark = Tone(0x20201f);
 
@@ -28,13 +28,13 @@ internal static class Architecture
         Hall(m);
         Fountain(m);
         Greenery(m);
-        Furniture(m);
         Skyline(m);
         var batches = new List<Batch>();
         lantern = Finishes.Apply(new Mesh(lantern.Vertices, lantern.Indices) { Material = new(new(.32f, .3f, .28f, 1), .6f, .5f) },
             Finishes.Find(typeof(ProjectGame).Assembly, "iron"), .3f);
         m.Submit(batches);
         batches.Add(new(lantern, [.. Lamps.Select(p => new Instance(p, Vector4.One))]) { Id = "lanterns" });
+        Props.Place(batches);
         Shadows(batches);
         return batches;
     }
@@ -126,16 +126,16 @@ internal static class Architecture
         for (int j = 0; j < 27; j++)
         {
             float z = North + .3f + j * .6f, split = m.Range(-.35f, .35f);
-            Flag(m, new(-.9f, 0, z - .3f), new(split, 0, z + .3f), Honey * m.Range(.52f, .72f));
-            Flag(m, new(split, 0, z - .3f), new(.9f, 0, z + .3f), Honey * m.Range(.52f, .72f));
+            Flag(m, new(-.9f, 0, z - .3f), new(split, 0, z + .3f), Honey * m.Range(.5f, .68f));
+            Flag(m, new(split, 0, z - .3f), new(.9f, 0, z + .3f), Honey * m.Range(.5f, .68f));
         }
         // Two rings of wedge stones around the basin.
         foreach (var (r0, r1, count) in new[] { (1.5f, 1.94f, 26), (1.95f, 2.36f, 32) })
             for (int i = 0; i < count; i++)
             {
-                float a0 = i * Tau / count + .008f, a1 = (i + 1) * Tau / count - .008f;
+                float a0 = i * Tau / count + .003f, a1 = (i + 1) * Tau / count - .003f;
                 Vector3 P(float r, float a) => Level.Fountain + new Vector3(Sin(a) * r, .004f, Cos(a) * r);
-                m.Quad(Stuff.Flagstone, P(r0, a0), P(r1 - .012f, a0), P(r1 - .012f, a1), P(r0, a1), Y, Pale * m.Range(.5f, .68f));
+                m.Quad(Stuff.Flagstone, P(r0, a0), P(r1 - .006f, a0), P(r1 - .006f, a1), P(r0, a1), Y, Honey * m.Range(.46f, .66f));
             }
         // Passage and hall floors, on a bed of mortar.
         m.Quad(Stuff.Sett, new(-ArchHalf - .2f, -.03f, HallFront), new(ArchHalf + .2f, -.03f, HallFront), new(ArchHalf + .2f, -.03f, North + .1f), new(-ArchHalf - .2f, -.03f, North + .1f), Y, Tone(0x5d574c));
@@ -211,6 +211,10 @@ internal static class Architecture
         // Casement, set back in the reveal.
         const float back = -.2f;
         Put(Stuff.Pane, 0, 0, back - .03f, new(w, h, .01f), lit ? Tone(0x5b4a35) : Tone(0x1d2426));
+        // Net curtains, drawn to either side behind the glass.
+        foreach (int s in (ReadOnlySpan<int>)[-1, 1])
+            for (int i = 0; i < 5; i++)
+                Put(Stuff.Pane, s * (w / 2 - .03f - i * .06f), 0, back - .024f + .002f * (i % 2), new(.05f, h, .004f), Cream * m.Range(.22f, .34f));
         foreach (float u in (ReadOnlySpan<float>)[-w / 2 + .035f, 0, w / 2 - .035f]) Put(Stuff.Paint, u, 0, back, new(.07f, h, .05f), Cream * .8f, .006f);
         foreach (float v in (ReadOnlySpan<float>)[-h / 2 + .035f, -h / 6, h / 6, h / 2 - .035f]) Put(Stuff.Paint, 0, v, back, new(w, .05f, .045f), Cream * .8f, .006f);
     }
@@ -246,7 +250,17 @@ internal static class Architecture
         }
         var eave = normal * .38f + Y * .035f;
         var ridge = -normal * 1.9f + Y * .96f;
-        m.Quad(Stuff.Clay, a + eave, b + eave, b + ridge, a + ridge, Vector3.Normalize(Y * 2.2f + normal * .88f), Clay * .5f);
+        Slope(m, a + eave, b + eave, b + ridge, a + ridge, .62f);
+    }
+
+    // A roof of photographed tiles. The first two corners lie along the eave.
+    private static void Slope(Mason m, Vector3 a, Vector3 b, Vector3 c, Vector3 d, float shade)
+    {
+        var n = Vector3.Normalize(Vector3.Cross(b - a, d - a));
+        if (n.Y < 0) n = -n;
+        var tint = new Vector4(new Vector3(shade), 1);
+        float u = a.X + a.Z, width = Vector3.Distance(a, b), rise = Vector3.Distance(a, d);
+        m.Quad(Stuff.Roof, new(a, n, tint, new(u + .01f, .01f)), new(b, n, tint, new(u + width, .01f)), new(c, n, tint, new(u + width, -rise)), new(d, n, tint, new(u, -rise)));
     }
 
     // Half of a tapered barrel tile, open below.
@@ -464,14 +478,22 @@ internal static class Architecture
         m.Wall(Stuff.Plaster, origin, Z, -X, South - North, Eaves, [.. windows, shop, house], .24f, (u, v) => Mottle(u + 30, v, Rose));
         for (int i = 0; i < windows.Length; i++) Window(m, origin, Z, -X, windows[i], Tone(0x6d7f8a), i == 1 ? 1.2f : m.Range(2, 2.9f), i is 1 or 3);
         const float x = East + .2f;
-        m.Box(Stuff.Pane, new(x, .45f, 1.9f), new(x + .02f, 2.5f, 5.3f), Tone(0x2a2620));
+        m.Quad(Stuff.Glass, new(x, .45f, 1.9f), new(x, .45f, 5.3f), new(x, 2.5f, 5.3f), new(x, 2.5f, 1.9f), -X, Vector3.One);
+        // The display behind the glass: a boarded alcove with one shelf.
+        m.Box(Stuff.Oak, new(x, .4f, 1.85f), new(x + .85f, .5f, 5.35f), OakBrown);
+        m.Box(Stuff.Oak, new(x + .3f, 1.3f, 1.9f), new(x + .8f, 1.34f, 5.3f), OakBrown, .005f);
+        for (int i = 0; i < 17; i++) m.Box(Stuff.Paint, new(x + .8f, .45f, 1.9f + i * .2f + .002f), new(x + .83f, 2.6f, 1.9f + (i + 1) * .2f - .002f), Tone(0xb9a582) * m.Range(.85f, 1), .004f);
+        foreach (float z in (ReadOnlySpan<float>)[1.86f, 5.3f]) m.Box(Stuff.Paint, new(x, .45f, z), new(x + .85f, 2.6f, z + .04f), Tone(0xb9a582) * .9f);
+        m.Box(Stuff.Paint, new(x, 2.5f, 1.85f), new(x + .85f, 2.55f, 5.35f), Tone(0xb9a582) * .8f);
         for (int i = 0; i <= 4; i++) m.Box(Stuff.Paint, new(x - .08f, .45f, 1.9f + i * .85f - .04f), new(x + .02f, 2.5f, 1.9f + i * .85f + .04f), Tone(0x31483f), .008f);
         foreach (float y in (ReadOnlySpan<float>)[.45f, 1.95f, 2.42f]) m.Box(Stuff.Paint, new(x - .08f, y, 1.9f), new(x + .02f, y + .08f, 5.3f), Tone(0x31483f), .008f);
         m.Box(Stuff.Paint, new(East - .06f, 2.52f, 1.6f), new(East + .1f, 2.95f, 5.6f), Tone(0x2c4139), .015f);
         m.Box(Stuff.Limestone, new(East - .05f, 0, 1.8f), new(East + .24f, .46f, 5.4f), Honey * .6f, .015f);
+        m.Box(Stuff.Soot, new(x + .84f, .4f, 1.8f), new(x + .88f, 2.65f, 5.4f), Dark);
         // House door: vertical planks.
         for (int i = 0; i < 6; i++)
             m.Box(Stuff.Paint, new(East + .16f, .02f, -.3f + i * 1.1f / 6 + .003f), new(East + .21f, 2.35f, -.3f + (i + 1) * 1.1f / 6 - .003f), Tone(0x7a3b2e) * m.Range(.8f, 1), .006f);
+        m.Box(Stuff.Soot, new(East + .205f, 0, -.35f), new(East + .23f, 2.4f, .85f), Dark);
         m.Box(Stuff.Limestone, new(East - .18f, 0, -.5f), new(East + .2f, .14f, 1), Pale * .7f, .02f);
         foreach (float z in (ReadOnlySpan<float>)[-.41f, .91f]) m.Box(Stuff.Limestone, new(East - .05f, .1f, z - .1f), new(East + .1f, 2.5f, z + .1f), Pale * .8f, .015f);
         m.Box(Stuff.Limestone, new(East - .08f, 2.36f, -.6f), new(East + .1f, 2.62f, 1.1f), Pale * .82f, .015f);
@@ -517,6 +539,7 @@ internal static class Architecture
         m.Wall(Stuff.Plaster, origin, X, -Z, East - TerraceBack, Eaves, [.. windows, gate], .24f, (u, v) => Mottle(u + 60, v, Cream));
         foreach (var w in windows) Window(m, origin, X, -Z, w, Tone(0x7a5a43), m.Range(1.9f, 2.9f), false);
         // Carriage doors, shut.
+        m.Box(Stuff.Soot, new(-1.55f, 0, South + .215f), new(1.55f, 3.15f, South + .24f), Dark);
         for (int i = 0; i < 16; i++)
             m.Box(Stuff.Oak, new(-1.5f + i * 3 / 16f + .004f, .03f, South + .16f), new(-1.5f + (i + 1) * 3 / 16f - .004f, 3.1f, South + .22f), OakBrown * m.Range(.7f, 1.05f), .008f);
         foreach (float y in (ReadOnlySpan<float>)[.5f, 1.6f, 2.7f]) m.Box(Stuff.Iron, new(-1.45f, y, South + .13f), new(1.45f, y + .07f, South + .17f), Iron, .006f);
@@ -586,10 +609,9 @@ internal static class Architecture
             m.Turn(Stuff.Oak, new(x, 0, z), 10, OakBrown * .9f, false, (.045f, 0), (.045f, .1f), (.03f, .14f), (.05f, .4f), (.032f, .62f), (.05f, .66f), (.05f, .73f));
         m.Box(Stuff.Oak, new(.85f, .42f, -15.4f), new(2.55f, .47f, -15.1f), OakBrown, .012f);
         foreach (float x in (ReadOnlySpan<float>)[1, 2.4f]) m.Box(Stuff.Oak, new(x - .03f, 0, -15.36f), new(x + .03f, .42f, -15.14f), DarkOak, .008f);
-        // An open book and a jug on the table.
+        // An open book on the table.
         for (int s = -1; s <= 1; s += 2)
-            m.Block(Stuff.Linen, CreateRotationZ(s * .09f) * CreateTranslation(1.1f + s * .105f, .825f, -16.1f), new(.2f, .025f, .28f), Tone(0xd9cba9), .004f);
-        m.Turn(Stuff.Clay, new(2.35f, .8f, -16.45f), 18, Tone(0x5f7f86), false, (.05f, 0), (.09f, .06f), (.1f, .13f), (.06f, .21f), (.055f, .26f), (.07f, .28f));
+            m.Block(Stuff.Linen, CreateRotationZ(s * .09f) * CreateTranslation(1.42f + s * .105f, .825f, -15.95f), new(.2f, .025f, .28f), Tone(0xd9cba9), .004f);
         // The lantern that ends the visit: a brass foot, four posts and a cap around its wick.
         var lamp = Level.HallLamp with { Y = .8f };
         m.Turn(Stuff.Brass, lamp, 20, Tone(0xc79a4b), false, (.075f, 0), (.08f, .012f), (.06f, .03f), (.03f, .045f), (.02f, .19f), (.012f, .2f));
@@ -599,19 +621,12 @@ internal static class Architecture
             float a = i * PI / 2 + PI / 4;
             m.Beam(Stuff.Brass, lamp + new Vector3(Sin(a) * .068f, .02f, Cos(a) * .068f), lamp + new Vector3(Sin(a) * .078f, .44f, Cos(a) * .078f), .008f, .008f, Tone(0xc79a4b));
         }
-        // Dresser with plates.
-        m.Box(Stuff.Oak, new(-HallHalf, 0, -18.6f), new(-HallHalf + .5f, .9f, -16.9f), OakBrown * .8f, .02f);
-        m.Box(Stuff.Oak, new(-HallHalf, .9f, -18.55f), new(-HallHalf + .05f, 2.1f, -16.95f), OakBrown * .6f, .01f);
-        foreach (float y in (ReadOnlySpan<float>)[1.25f, 1.65f, 2.06f]) m.Box(Stuff.Oak, new(-HallHalf, y, -18.58f), new(-HallHalf + .28f, y + .035f, -16.92f), OakBrown * .9f, .008f);
-        for (int row = 0; row < 2; row++)
-        for (int i = 0; i < 6; i++)
-        {
-            var spin = CreateRotationZ(-PI / 2 + .2f) * CreateTranslation(-HallHalf + .09f, 1.42f + row * .4f, -18.35f + i * .24f);
-            m.Block(Stuff.Clay, CreateRotationY(.4f) * spin, new(.17f, .012f, .17f), i % 2 == 0 ? Tone(0xd8d2c0) : Tone(0x7d97a3), .005f);
-        }
+        // Firewood in the basket.
+        for (int i = 0; i < 4; i++)
+            m.Beam(Stuff.Oak, new(1.52f + i * .1f, .12f + .05f * (i & 1), HallBack + .25f), new(1.5f + i * .13f, .15f + .06f * (i & 1), HallBack + .62f), .085f, .08f, Tone(0x8a6c50), .025f);
         // A woven rug between the door and the table.
-        for (int i = 0; i < 12; i++)
-            m.Box(Stuff.Linen, new(-1.1f, .004f, -14.9f + i * .19f), new(1.1f, .018f, -14.9f + (i + 1) * .19f), i % 4 == 1 ? Tone(0xb79a6a) : i % 2 == 0 ? Tone(0x6e3a30) : Tone(0x4a5054));
+        for (int i = 0; i < 24; i++)
+            m.Box(Stuff.Linen, new(-1.1f, .004f, -14.9f + i * .095f), new(1.1f, .018f, -14.9f + (i + 1) * .095f), i % 6 == 1 ? Tone(0xb09a78) : i % 3 == 0 ? Tone(0x5c3a34) : Tone(0x74483c));
     }
 
     private static void Fountain(Mason m)
@@ -634,7 +649,7 @@ internal static class Architecture
 
     private static void Greenery(Mason m)
     {
-        Vector3[] ivy = [Tone(0x4f6b2c), Tone(0x3c5a26), Tone(0x64803a), Tone(0x2f4a22), Tone(0x7c8a3c)];
+        Vector3[] ivy = [new(.62f, .8f, .5f), new(.5f, .7f, .42f), new(.78f, .9f, .55f), new(.42f, .6f, .36f), new(.9f, .88f, .5f)];
         // Trellis: oak battens the traveller climbs, on the terrace wall.
         for (int i = 0; i <= 8; i++)
             m.Box(Stuff.Oak, new(West, .15f + i * .26f, TrellisNorth + .1f), new(West + .045f, .19f + i * .26f, TrellisSouth - .1f), OakBrown * m.Range(.7f, 1), .006f);
@@ -651,116 +666,33 @@ internal static class Architecture
                 var p = new Vector3(m.Range(min.X, max.X), m.Range(min.Y, max.Y), m.Range(min.Z, max.Z));
                 // Clumps: thin out where the noise is low.
                 float u = normal.X != 0 ? p.Z : p.X;
-                if (Noise(u * 1.4f, p.Y * 1.1f) < .36f + .25f * Abs((p.Y - min.Y) / (max.Y - min.Y) - .6f)) continue;
+                float across = (u - (normal.X != 0 ? min.Z : min.X)) / (normal.X != 0 ? max.Z - min.Z : max.X - min.X) * 2 - 1, up = (p.Y - min.Y) / (max.Y - min.Y) * 2 - 1;
+                float rim = across * across * across * across + .8f * up * up * up * up;
+                if (Noise(u * 1.1f + 3, p.Y * .8f) * .55f + Noise(u * 3.3f, p.Y * 2.1f) * .45f < .2f + .62f * rim + .2f * MathF.Max(0, -up) * Abs(across)) continue;
                 var n = Vector3.Normalize(normal + new Vector3(m.Range(-.5f, .5f), m.Range(-.1f, .7f), m.Range(-.5f, .5f)));
                 var hang = new Vector3(m.Range(-.6f, .6f) * (1 - Abs(normal.X)), -1, m.Range(-.6f, .6f) * (1 - Abs(normal.Z)));
-                float size = m.Range(.05f, .085f);
-                p += normal * m.Range(.03f, .13f);
-                m.Leaf(p, p + Vector3.Normalize(hang) * size + normal * .02f, n, size * .8f, ivy[(int)m.Range(0, 4.99f)] * m.Range(.7f, 1.25f));
+                float size = m.Range(.07f, .125f), depth = m.Range(.02f, .13f);
+                p += normal * depth;
+                // Leaves near the wall stand in the shade of the others.
+                m.Leaf(Stuff.Ivy, p, p + Vector3.Normalize(hang) * size + normal * .025f, n, size * 1.05f, ivy[(int)m.Range(0, 4.99f)] * m.Range(.75f, 1.15f) * (.45f + 4.6f * depth), IvyLeaves[i % 3]);
             }
         }
-        Ivy(new(West, .3f, 2.1f), new(West, 3.35f, 5.4f), X, 9500);
-        Ivy(new(West, .8f, -1.9f), new(West, 3.3f, -.1f), X, 4000);
-        Ivy(new(2.9f, 2.4f, North), new(8, 7, North), Z, 9500);
-        Ivy(new(East, 3, -7), new(East, 6.8f, -5.3f), -X, 4200);
+        Ivy(new(West, .3f, 2.1f), new(West, 3.35f, 5.4f), X, 7000);
+        Ivy(new(West, .8f, -1.9f), new(West, 3.3f, -.1f), X, 3000);
+        Ivy(new(2.9f, 2.4f, North), new(8, 7, North), Z, 7000);
+        Ivy(new(East, 3, -7), new(East, 6.8f, -5.3f), -X, 3200);
         // An olive in a stone bed.
         var tree = Level.Tree;
         foreach (var (dx, dz, sx, sz) in new[] { (0f, .66f, 1.5f, .18f), (0, -.66f, 1.5f, .18f), (.66f, 0, .18f, 1.14f), (-.66f, 0, .18f, 1.14f) })
             m.Block(Stuff.Limestone, CreateTranslation(tree + new Vector3(dx, .25f, dz)), new(sx, .5f, sz), Honey * .75f, .025f);
-        m.Quad(Stuff.Soot, tree + new Vector3(-.6f, .42f, -.6f), tree + new Vector3(.6f, .42f, -.6f), tree + new Vector3(.6f, .42f, .6f), tree + new Vector3(-.6f, .42f, .6f), Y, Tone(0x4a3a2b));
-        Olive(m, tree + Y * .4f);
-        // Potted plants.
-        foreach (var (p, r) in new[] { (new Vector3(-2.75f, 0, North + .55f), .3f), (new(2.95f, 0, North + .5f), .27f), (new(3.55f, 0, North + .42f), .19f),
-            (new(7.5f, 0, 6.2f), .28f), (new(7.55f, 0, -5.6f), .25f), (new(-7.5f, 0, 3.4f), .24f), (new(-11.1f, TerraceTop, -2), .3f), (new(-11.1f, TerraceTop, 1.4f), .3f), (new(-11.1f, TerraceTop, 7.6f), .3f) })
-        {
-            m.Turn(Stuff.Clay, p, 20, Clay * m.Range(.75f, 1), false, (r * .62f, 0), (r * .66f, .02f), (r * .95f, r * 1.25f), (r * 1.08f, r * 1.3f), (r * 1.08f, r * 1.5f), (r * .95f, r * 1.52f), (r * .9f, r * 1.3f));
-            m.Disc(Stuff.Soot, p + Y * r * 1.38f, r * .92f, 14, Tone(0x3b2d22));
-            int count = (int)(r * 420);
-            bool flowers = r > .22f;
-            for (int i = 0; i < count; i++)
-            {
-                float a = m.Range(0, Tau), lift = m.Range(.25f, 1.5f), reach = r * m.Range(.8f, 1.7f);
-                var root = p + Y * r * 1.4f + new Vector3(Sin(a), 0, Cos(a)) * r * m.Range(.1f, .7f);
-                var tip = p + Y * r * 1.4f + new Vector3(Sin(a) * reach * Cos(lift), reach * 1.35f * Sin(lift), Cos(a) * reach * Cos(lift));
-                m.Leaf(Vector3.Lerp(root, tip, .45f), tip, Vector3.Normalize(Y + .5f * (tip - p)), r * .24f, ivy[(int)m.Range(0, 4.99f)] * m.Range(.8f, 1.3f));
-                if (flowers && i % 5 == 0)
-                    for (int k = 0; k < 5; k++)
-                    {
-                        float b = k * Tau / 5;
-                        m.Leaf(tip, tip + new Vector3(Sin(b), .35f, Cos(b)) * .035f, Y, .03f, r > .29f ? Tone(0xc2334d) : Tone(0xe0d5ea));
-                    }
-            }
-        }
-    }
-
-    private static void Olive(Mason m, Vector3 foot)
-    {
-        var bark = Tone(0x7a6a58);
-        var crown = foot + Y * 2.9f;
-        Vector3[] trunk = [foot, foot + new Vector3(.06f, .6f, .03f), foot + new Vector3(-.04f, 1.2f, .08f), foot + new Vector3(.05f, 1.7f, .02f)];
-        m.Tube(Stuff.Oak, trunk, [.17f, .125f, .11f, .1f], 9, bark);
-        for (int i = 0; i < 7; i++)
-        {
-            float a = i * 2.4f, lean = m.Range(.5f, 1.05f);
-            var tip = trunk[3] + new Vector3(Sin(a) * lean, m.Range(.9f, 1.7f), Cos(a) * lean);
-            m.Tube(Stuff.Oak, [trunk[3] - Y * .1f, Vector3.Lerp(trunk[3], tip, .5f) + Y * .12f, tip], [.07f, .042f, .015f], 6, bark);
-        }
-        Vector3[] tones = [Tone(0x7f8f68), Tone(0x66784f), Tone(0x93a07c), Tone(0x586a45)];
-        for (int i = 0; i < 5200; i++)
-        {
-            // Leaves gather in puffs around the crown.
-            int puff = i % 13;
-            float pa = puff * 2.4f, pr = puff == 0 ? 0 : .55f + .3f * Noise(puff, 1);
-            var center = crown + new Vector3(Sin(pa) * pr * 1.15f, .5f * Noise(puff, 7) * 2 - .5f, Cos(pa) * pr * 1.15f);
-            var d = Vector3.Normalize(new Vector3(m.Range(-1, 1), m.Range(-1, 1), m.Range(-1, 1)) + new Vector3(.01f));
-            var p = center + d * .58f * Pow(m.Range(.1f, 1), .4f) * new Vector3(1, .75f, 1);
-            var tip = p + Vector3.Normalize(d + new Vector3(m.Range(-.7f, .7f), m.Range(-.8f, .5f), m.Range(-.7f, .7f))) * m.Range(.08f, .13f);
-            m.Leaf(p, tip, Vector3.Normalize(d + Y * .5f), .03f, tones[i % 4] * m.Range(.75f, 1.15f));
-        }
-    }
-
-    private static void Furniture(Mason m)
-    {
-        // Cafe table and two chairs under the awning.
-        var t = new Vector3(6.75f, 0, 3.5f);
-        m.Turn(Stuff.Iron, t, 24, Tone(0x5d6b62), false, (.05f, .02f), (.028f, .1f), (.028f, .68f), (.38f, .71f), (.39f, .72f), (.39f, .74f), (.01f, .742f));
-        for (int i = 0; i < 3; i++) m.Beam(Stuff.Iron, t + Y * .12f, t + new Vector3(Sin(i * Tau / 3) * .3f, .015f, Cos(i * Tau / 3) * .3f), .03f, .02f, Tone(0x5d6b62), .004f);
-        foreach (var (z, turn) in new[] { (2.75f, 0f), (4.25f, PI) })
-        {
-            var place = CreateRotationY(turn + .15f) * CreateTranslation(6.75f, 0, z);
-            void Bar(Vector3 a, Vector3 b, float w) => m.Beam(Stuff.Iron, Vector3.Transform(a, place), Vector3.Transform(b, place), w, w, Tone(0x5d6b62), .004f);
-            for (int i = 0; i < 6; i++) m.Block(Stuff.Oak, CreateTranslation(0, .45f, -.17f + i * .068f) * place, new(.38f, .018f, .056f), OakBrown * m.Range(.8f, 1.1f), .004f);
-            foreach (float x in (ReadOnlySpan<float>)[-.17f, .17f])
-            {
-                Bar(new(x, .44f, -.18f), new(x, 0, .2f), .018f);
-                Bar(new(x, .44f, .18f), new(x, 0, -.2f), .018f);
-                Bar(new(x, .44f, -.18f), new(x, .88f, -.26f), .018f);
-            }
-            for (int i = 0; i < 3; i++) m.Block(Stuff.Oak, CreateRotationX(-.18f) * CreateTranslation(0, .62f + i * .1f, -.21f - i * .018f) * place, new(.38f, .06f, .016f), OakBrown * m.Range(.8f, 1.1f), .004f);
-        }
-        m.Turn(Stuff.Clay, t + new Vector3(.08f, .74f, -.1f), 14, Tone(0xe2dccb), false, (.022f, 0), (.035f, .02f), (.04f, .06f), (.036f, .062f), (.02f, .02f));
-        // Barrels and a crate in the south-west corner.
-        foreach (var (x, z, s) in new[] { (-7.1f, 8.2f, 1f), (-6.45f, 8.35f, .9f) })
-        {
-            m.Turn(Stuff.Oak, new(x, 0, z), 20, OakBrown * .9f, false, (.27f * s, 0), (.32f * s, .22f * s), (.335f * s, .45f * s), (.32f * s, .68f * s), (.27f * s, .9f * s), (.24f * s, .9f * s), (.24f * s, .86f * s));
-            m.Disc(Stuff.Oak, new(x, .86f * s, z), .245f * s, 20, OakBrown * .8f);
-            foreach (float h in (ReadOnlySpan<float>)[.12f, .3f, .62f, .78f])
-                m.Turn(Stuff.Iron, new(x, h * s, z), 20, Iron, false, (Bulge(h) * s, -.02f), (Bulge(h) * s, .02f));
-        }
-        static float Bulge(float h) => .343f - .32f * (h - .45f) * (h - .45f) * 1.15f;
-        for (int i = 0; i < 4; i++)
-        {
-            m.Box(Stuff.Oak, new(-7.5f, .06f + i * .12f, 7.42f), new(-6.8f, .16f + i * .12f, 7.45f), OakBrown * m.Range(.8f, 1.15f), .006f);
-            m.Box(Stuff.Oak, new(-7.5f, .06f + i * .12f, 7.9f), new(-6.8f, .16f + i * .12f, 7.93f), OakBrown * m.Range(.8f, 1.15f), .006f);
-            m.Box(Stuff.Oak, new(-6.83f, .06f + i * .12f, 7.45f), new(-6.8f, .16f + i * .12f, 7.9f), OakBrown * m.Range(.8f, 1.15f), .006f);
-        }
-        m.Box(Stuff.Oak, new(-7.48f, .02f, 7.45f), new(-6.83f, .05f, 7.9f), DarkOak);
-        // The terrace table where the key hangs from a post, beside a bench.
+        m.Quad(Stuff.Earth, tree + new Vector3(-.6f, .42f, -.6f), tree + new Vector3(.6f, .42f, -.6f), tree + new Vector3(.6f, .42f, .6f), tree + new Vector3(-.6f, .42f, .6f), Y, Vector3.One);
+        // The terrace post that carries the key.
         m.Box(Stuff.Oak, new(-10.75f, TerraceTop, 4.55f), new(-10.65f, TerraceTop + 1.25f, 4.65f), DarkOak, .012f);
         m.Box(Stuff.Oak, new(-10.76f, TerraceTop + .85f, 4.42f), new(-10.64f, TerraceTop + 1.12f, 4.78f), OakBrown, .012f);
-        m.Box(Stuff.Oak, new(-11.45f, TerraceTop + .42f, 5.3f), new(-11, TerraceTop + .48f, 6.9f), OakBrown, .012f);
-        foreach (float z in (ReadOnlySpan<float>)[5.45f, 6.75f]) m.Box(Stuff.Oak, new(-11.42f, TerraceTop, z - .04f), new(-11.05f, TerraceTop + .42f, z + .04f), DarkOak, .01f);
     }
+
+    // Three leaves in the geranium's picture: left, top, right and bottom.
+    private static readonly Vector4[] IvyLeaves = [new(.005f, .005f, .46f, .33f), new(.52f, .005f, .81f, .25f), new(.44f, .37f, .82f, .64f)];
 
     private static void Skyline(Mason m)
     {
@@ -770,14 +702,30 @@ internal static class Architecture
         {
             var c = new Vector3(x, 0, z);
             m.Box(Stuff.Plaster, c + new Vector3(-w / 2, -4, -d / 2), c + new Vector3(w / 2, h, d / 2), wall * .85f);
+            float shade = m.Range(.62f, .85f);
             foreach (int s in (ReadOnlySpan<int>)[-1, 1])
-                m.Quad(Stuff.Clay, c + new Vector3(s * (w / 2 + .3f), h - .15f, -d / 2 - .3f), c + new Vector3(s * (w / 2 + .3f), h - .15f, d / 2 + .3f),
-                    c + new Vector3(0, h + w * .24f, d / 2 + .3f), c + new Vector3(0, h + w * .24f, -d / 2 - .3f), Vector3.Normalize(new(s * .48f, 1, 0)), Clay * m.Range(.6f, .85f));
+                Slope(m, c + new Vector3(s * (w / 2 + .3f), h - .15f, -d / 2 - .3f), c + new Vector3(s * (w / 2 + .3f), h - .15f, d / 2 + .3f),
+                    c + new Vector3(0, h + w * .24f, d / 2 + .3f), c + new Vector3(0, h + w * .24f, -d / 2 - .3f), shade);
+            // Ridge tiles, a chimney and the fascia under the eave.
+            m.Beam(Stuff.Clay, c + new Vector3(0, h + w * .24f, -d / 2 - .32f), c + new Vector3(0, h + w * .24f, d / 2 + .32f), .24f, .14f, Clay * .7f, .05f);
+            m.Box(Stuff.Plaster, c + new Vector3(w * .2f, h, d * .2f), c + new Vector3(w * .2f + .7f, h + w * .24f + .7f, d * .2f + .5f), wall * .7f, .02f);
+            m.Box(Stuff.Clay, c + new Vector3(w * .2f - .08f, h + w * .24f + .7f, d * .2f - .08f), c + new Vector3(w * .2f + .78f, h + w * .24f + .8f, d * .2f + .58f), Clay * .7f, .02f);
+            m.Box(Stuff.Limestone, c + new Vector3(w / 2 - .05f, h - .34f, -d / 2 - .1f), c + new Vector3(w / 2 + .12f, h - .1f, d / 2 + .1f), Pale * .75f);
             foreach (int s in (ReadOnlySpan<int>)[-1, 1])
                 m.Triangle(Stuff.Plaster, V(-w / 2, h, s), V(w / 2, h, s), V(0, h + w * .24f, s));
             Vertex V(float dx, float y, int s) => new(c + new Vector3(dx, y, s * d / 2), Z * s, new(wall * .85f, 1), default);
             for (float dz = -d / 2 + 1; dz < d / 2 - .5f; dz += 2)
-                m.Box(Stuff.Pane, c + new Vector3(w / 2, h - 2.1f, dz - .35f), c + new Vector3(w / 2 + .03f, h - .9f, dz + .35f), Tone(0x2b2f30));
+            {
+                // A framed window between open shutters.
+                var o = c + new Vector3(w / 2, h - 1.5f, dz);
+                var shutter = (w > 7.5f ? Shutter : Tone(0x7a5a43)) * m.Range(.8f, 1.1f);
+                m.Box(Stuff.Limestone, o + new Vector3(-.05f, -.72f, -.46f), o + new Vector3(.04f, .72f, .46f), Pale * .8f);
+                m.Box(Stuff.Pane, o + new Vector3(-.05f, -.6f, -.35f), o + new Vector3(.05f, .6f, .35f), Tone(0x39423f));
+                foreach (float v in (ReadOnlySpan<float>)[-.2f, .2f]) m.Box(Stuff.Paint, o + new Vector3(0, v - .02f, -.35f), o + new Vector3(.07f, v + .02f, .35f), Cream * .8f);
+                m.Box(Stuff.Paint, o + new Vector3(0, -.6f, -.025f), o + new Vector3(.07f, .6f, .025f), Cream * .8f);
+                foreach (int s in (ReadOnlySpan<int>)[-1, 1])
+                    for (int i = 0; i < 9; i++) m.Box(Stuff.Paint, o + new Vector3(0, -.62f + i * .138f, s * .6f - .19f), o + new Vector3(.07f, -.62f + i * .138f + .115f, s * .6f + .19f), shutter);
+            }
         }
         House(-20, 6, 7, 8, 3.4f, Cream);
         House(-22, -4, 8, 9, 4.2f, Rose);
@@ -793,20 +741,67 @@ internal static class Architecture
             m.Box(Stuff.Limestone, tower + new Vector3(sx * 1.45f - .4f, 12, sz * 1.45f - .4f), tower + new Vector3(sx * 1.45f + .4f, 14.6f, sz * 1.45f + .4f), Honey * .8f, .04f);
         m.Turn(Stuff.Brass, tower + Y * 12.7f, 14, Tone(0x8a7350), false, (.6f, 0), (.5f, .25f), (.36f, .8f), (.2f, 1));
         m.Box(Stuff.Limestone, tower + new Vector3(-2.15f, 14.6f, -2.15f), tower + new Vector3(2.15f, 15, 2.15f), Pale * .8f, .05f);
-        m.Turn(Stuff.Clay, tower + Y * 15, 4, Clay * .8f, true, (2.9f, 0), (.05f, 2.6f));
-        foreach (var (x, z, h) in new[] { (-15.2f, -1.5f, 8f), (-16f, 10.5f, 9f), (-24.5f, 2.2f, 8.5f), (-25, -8.5f, 9.5f), (-15.8f, 1.8f, 6.8f) })
+        for (int i = 0; i < 4; i++)
+        {
+            Vector3 P(int k, float r) => tower + new Vector3(Sin(k * PI / 2 + PI / 4) * r, 15, Cos(k * PI / 2 + PI / 4) * r);
+            var top = tower + Y * 17.6f;
+            Slope(m, P(i, 3.2f), P(i + 1, 3.2f), top + (P(i + 1, 3.2f) - P(i, 3.2f)) * .01f, top, .75f);
+        }
+        // Cypresses: overlapping branchlets that all reach upward around a narrow core.
+        foreach (var (x, z, h) in new[] { (-17.4f, -.6f, 7.6f), (-18, 10.8f, 8.6f), (-24.5f, 2.2f, 8.5f), (-25, -8.5f, 9.5f), (-17.8f, 2, 6.2f) })
         {
             m.Turn(Stuff.Oak, new(x, -4, z), 7, Tone(0x54483c), false, (.16f, 0), (.12f, 5));
-            var tone = Tone(0x3a4c2c);
-            for (int i = 0; i < 900; i++)
+            for (int i = 0; i < 1300; i++)
             {
-                float v = m.Range(0, 1), a = m.Range(0, Tau), r = .95f * Pow(1 - v, .6f) * MathF.Min(1, v * 7 + .35f);
-                var p = new Vector3(x + Sin(a) * r, -1 + v * (h + 1), z + Cos(a) * r);
-                m.Leaf(p, p + new Vector3(Sin(a) * .12f, .42f, Cos(a) * .12f), new(Sin(a), .2f, Cos(a)), .24f, tone * m.Range(.6f, 1.35f));
+                float v = m.Range(0, 1), a = m.Range(0, Tau);
+                float r = .82f * Pow(1 - v, .55f) * MathF.Min(1, v * 5 + .5f) * (1 + .16f * Sin(a * 3 + x + v * 9)), deep = m.Range(.55f, 1);
+                var outward = new Vector3(Sin(a), 0, Cos(a));
+                var p = new Vector3(x, -1.4f + v * (h + 1), z) + outward * r * deep;
+                float size = m.Range(.34f, .56f);
+                m.Leaf(Stuff.Cypress, p, p + Vector3.Normalize(outward * .3f + Y) * size, outward + new Vector3(m.Range(-.4f, .4f), .25f, m.Range(-.4f, .4f)), size * .7f,
+                    new Vector3(m.Range(.7f, 1), m.Range(.75f, 1), m.Range(.6f, .85f)) * (deep * 1.5f - .5f), new(.12f, 0, .88f, 1));
             }
         }
-        // Ground outside, below the terrace wall.
-        m.Quad(Stuff.Plaster, new(-60, -.5f, -50), new(TerraceBack - .3f, -.5f, -50), new(TerraceBack - .3f, -.5f, 50), new(-60, -.5f, 50), Y, Tone(0x7d8456) * .8f);
+        Land(m);
         m.Passes = RenderPass.Both;
+    }
+
+    // The country around the town: flat ground that rises into wooded hills. Single trees are only spots of color.
+    private static void Land(Mason m)
+    {
+        const int spokes = 72, rings = 16;
+        float Rise(float x, float z)
+        {
+            float r = Sqrt(x * x + z * z), far = Math.Clamp((r - 45) / 90, 0, 1);
+            return -4.2f + far * far * (3 - 2 * far) * (6 + 26 * Noise(x * .018f + 4, z * .018f + 9) + 7 * Noise(x * .06f, z * .06f));
+        }
+        Vertex At(int i, int j)
+        {
+            float a = i % spokes * Tau / spokes, r = 8 + 162 * Pow(j / (float)rings, 1.5f), x = Sin(a) * r, z = Cos(a) * r;
+            var n = Vector3.Normalize(new(Rise(x - 1, z) - Rise(x + 1, z), 2, Rise(x, z - 1) - Rise(x, z + 1)));
+            float field = Noise(x * .07f + 20, z * .07f), wood = Noise(x * .11f, z * .11f + 30);
+            var color = Vector3.Lerp(Tone(0x8a8a52), Tone(0x9f9462), field);
+            color = Vector3.Lerp(color, Tone(0x4a573f), Math.Clamp(wood * 3.2f - 1.2f, 0, 1));
+            return new(new(x, Rise(x, z), z), n, new(Vector3.Lerp(color * .5f, Tone(0x7b8a90), Math.Clamp(r / 300, 0, .5f)), 1), default);
+        }
+        for (int i = 0; i < spokes; i++)
+        for (int j = 0; j < rings; j++) m.Quad(Stuff.Soot, At(i, j), At(i, j + 1), At(i + 1, j + 1), At(i + 1, j));
+        for (int i = 0; i < 1700; i++)
+        {
+            float a = m.Range(0, Tau), r = 58 + 96 * Sqrt(m.Range(0, 1)), x = Sin(a) * r, z = Cos(a) * r;
+            if (Noise(x * .11f, z * .11f + 30) < m.Range(.3f, .75f)) continue;
+            float size = m.Range(1.1f, 2.3f), tall = m.Range(0, 1) < .2f ? 2.6f : m.Range(.8f, 1.2f);
+            if (tall > 2) size *= .5f;
+            // The crown is a handful of large branchlets. From here nothing smaller shows.
+            var color = Vector3.Lerp(new Vector3(.75f, .85f, .55f), new(1, 1, .8f), m.Range(0, 1));
+            var foot = new Vector3(x, Rise(x, z) - .3f, z);
+            for (int k = 0; k < 20; k++)
+            {
+                float b = k * 2.4f + a, lift = k / 20f;
+                var outward = new Vector3(Sin(b), 0, Cos(b));
+                var p = foot + (Y * lift * 1.5f * tall + outward * .8f * (1 - lift * .8f)) * size;
+                m.Leaf(Stuff.Cypress, p, p + (Y * (.5f + .35f * tall) + outward * .3f) * size, outward + Y * .5f, size * .95f, color * (.6f + .4f * lift), new(.12f, 0, .88f, 1));
+            }
+        }
     }
 }

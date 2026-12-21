@@ -164,14 +164,14 @@ internal sealed class View
         _scene.SunShadows = new() { Cascades = 4, Distance = 48, Resolution = 2048, Softness = c.Overcast ? .3f : .03f, ContactLength = .25f, CasterReach = 45 };
         _scene.HdrExposure = c.SunStops + c.PassageStops * now.Shade + c.HallStops * now.Indoors;
         _scene.Grading = c.Grading;
-        _scene.AmbientOcclusion = new(.6f, 1.1f);
+        _scene.AmbientOcclusion = new(.6f, 1.1f, 8);
         _scene.Reflections = c.Overcast ? new ScreenReflections(1, 18) : null;
         _scene.Bloom = new(1.6f, .35f, .65f);
         _scene.Temporal = new(.9f);
         _scene.ClearColor = new(c.Seen(c.Horizon), 1);
         _scene.Atmosphere = new()
         {
-            Density = c.FogDensity, Falloff = .06f, Ambient = c.Seen(c.Fog), SunIntensity = c.FogSun, Distance = 60, Anisotropy = .6f, LocalLights = .6f
+            Density = c.FogDensity, Falloff = .06f, Ambient = c.Seen(c.Fog), SunIntensity = c.FogSun, Distance = 60, Anisotropy = .6f, LocalLights = 0, Steps = 8
         };
         // Few of the built-in streaks, which are wide up close. Drizzle adds the fine ones.
         _scene.Weather = c.Weather?.Render(now.Tick + Mood.Soak, Level.Shelters);

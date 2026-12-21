@@ -28,7 +28,7 @@ internal static class Traveller
     /// </summary>
     public static (Mesh Mesh, RenderPass Passes)[] Dress(SkinPose pose)
     {
-        var looks = Files.Scene("wardrobe");
+        var looks = Scenes.Load("wardrobe");
         var parts = new (Mesh, RenderPass)[pose.Meshes.Count];
         for (int i = 0; i < parts.Length; i++)
         {

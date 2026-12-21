@@ -57,7 +57,7 @@ public static class Level
         Box(-HallHalf - .6f, HallTop, HallBack - .6f, HallHalf + .6f, HallTop + .5f, HallFront),
         Box(-1.3f, 0, HallBack, 1.3f, 2.2f, HallBack + .55f),
         Box(.75f, 0, -16.75f, 2.65f, .8f, -15.65f),
-        Box(-HallHalf, 0, -18.6f, -HallHalf + .5f, 2.1f, -16.9f),
+        Box(-4.16f, 0, HallBack, -2.14f, 2.2f, HallBack + .7f),
         // East and south ranges.
         Box(East, 0, North, East + 2, Eaves, South),
         Box(-13, 0, South, 10, Eaves, South + 2),
@@ -74,6 +74,10 @@ public static class Level
         Box(Tree.X - .14f, .5f, Tree.Z - .14f, Tree.X + .14f, 2, Tree.Z + .14f),
         Box(6.35f, 0, 3.1f, 7.15f, .74f, 3.9f),
         Box(-7.7f, 0, 7.5f, -6.1f, .95f, 8.7f),
+        // Clock, armchair and chair in the hall.
+        Box(3.03f, 0, HallBack, 3.67f, 2.2f, HallBack + .46f),
+        Box(-2.15f, 0, -17.6f, -1.35f, 1, -16.8f),
+        Box(2.8f, 0, -16.5f, 3.42f, 2, -15.9f),
         // The outer rail of the stair steps down with it.
         .. Enumerable.Range(0, Steps - 1).Select(i => Box(StairOuter - .02f, 0, StairFoot - (i + 1) * Tread, StairOuter + .16f,
             (i + 1) * Riser + .9f, StairFoot - i * Tread)),
