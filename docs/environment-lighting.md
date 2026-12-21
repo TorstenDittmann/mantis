@@ -34,7 +34,7 @@ scene.Environment = new EnvironmentLighting(studio, Rotation: MathF.PI / 2, Inte
 
 Assign a new `EnvironmentLighting` with the same map to change the angle or brightness each frame. Positive angles rotate the light field around +Y in radians. Intensity must be finite and nonnegative. Zero intensity disables indirect light while keeping the map loaded. Setting `scene.Environment = null` restores the original constant ambient term and releases the texture on the next draw.
 
-The environment illuminates PBR surfaces alongside the sun and [local lights](local-lights.md). It does not draw a visible sky, cast additional shadows or reflect objects elsewhere in the scene. Add [reflection probes and screen-space reflections](reflections.md) for local reflections. Enable [world HDR](hdr.md) to preserve bright reflections through exposure and tone mapping.
+The environment illuminates PBR surfaces alongside the sun and [local lights](local-lights.md). It does not draw a visible sky, cast additional shadows or reflect objects elsewhere in the scene. Add [reflection probes and screen-space reflections](reflections.md) for local reflections, or [bake indirect light](baked-light.md) for rooms the sky does not reach. Enable [world HDR](hdr.md) to preserve bright reflections through exposure and tone mapping.
 
 ## Estimate the cost
 

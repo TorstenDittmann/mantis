@@ -87,5 +87,11 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     /// </summary>
     public virtual Scene Draw(bool is3D, float aspect, float yaw, float blend) => Draw(is3D, aspect, yaw);
 
+    /// <summary>
+    /// Static geometry and lights to bake into lightmaps and probes. mantis bake calls it at tick 0 and writes
+    /// Assets/Baked/ID.mlight for each result. Read it back with <see cref="Assets.BakedLight"/>. See docs/baked-light.md.
+    /// </summary>
+    public virtual IEnumerable<LightBake> LightBakes() => [];
+
     public string Build => $"{typeof(FixedClock).Module.ModuleVersionId:N}/{typeof(Game).Module.ModuleVersionId:N}/{GetType().Module.ModuleVersionId:N}";
 }

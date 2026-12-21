@@ -42,7 +42,7 @@ public sealed class ResidentScene
     public bool RefineVertexBounds { get; init; }
 
     private readonly record struct Key(Mesh Mesh, RenderPass Passes, int Cascades, int Winding, bool Data,
-        bool Bounded, string? Id, ShadowVertexMotion Motion);
+        bool Bounded, string? Id, ShadowVertexMotion Motion, BakedLight? Baked, Vector3[]? Lightmap);
     private sealed record Cell(Batch Batch, float From, float Until, BatchBounds DistanceBox, int Blocks,
         LodRange? Parent, RangeMetric Metric);
     private sealed class Page(Key key)
@@ -138,6 +138,7 @@ public sealed class ResidentScene
         if (batch.Resident != null || mesh == null || mesh.Vertices.Length == 0 || mesh.Indices.Length == 0 ||
             instances is not { Length: > 0 and <= PageCapacity } || batch.Data != null && batch.Data.Length != instances.Length)
             throw new ArgumentException("Expected a nonempty source batch fitting one page, with matching instance data.");
+        batch.Lightmap?.Validate(batch);
         if (batch.Passes is not (RenderPass.Color or RenderPass.Both or RenderPass.Shadow) || batch.SoftDistance != 0 ||
             mesh.Surface is Surface.Sky or Surface.Smoke or Surface.Water || mesh.Ui != null || mesh.Maps is { Translucent: true } ||
             mesh.Shading is { State: var state } && (!state.DepthTest || !state.WritesDepth(RenderPass.Color)
@@ -178,7 +179,7 @@ public sealed class ResidentScene
         var (mesh, instances) = batch;
         var blocks = InstanceBlocks.Of(batch);
         var key = new Key(mesh, batch.Passes, batch.ShadowCascades, blocks.Orientation, batch.Data != null,
-            batch.Bounds != null, batch.Id, batch.ShadowMotion);
+            batch.Bounds != null, batch.Id, batch.ShadowMotion, batch.Lightmap?.Source, batch.Lightmap?.Coordinates);
         var cell = new Cell(batch, from, Math.Min(until, float.MaxValue), distanceBox ?? box, blocks.Count, parent, metric);
         // Validate first. An invalid replacement must leave the old registration intact.
         if (_locations.TryGetValue(handle, out var current) && current.Key == key)
@@ -226,6 +227,7 @@ public sealed class ResidentScene
     {
         var instances = new Instance[page.Count];
         var data = page.Key.Data ? new Vector4[page.Count] : null;
+        var charts = page.Key.Lightmap != null ? new Vector4[page.Count] : null;
         var records = new ResidentBlock[page.Blocks];
         // Store shared ancestor tests after the draw blocks in the same storage binding.
         // Flat registrations have no trailer. Index zero always denotes the end of a chain.
@@ -251,6 +253,7 @@ public sealed class ResidentScene
             var batch = cell.Batch;
             batch.Instances.CopyTo(instances, first);
             batch.Data?.CopyTo(data!, first);
+            batch.Lightmap?.Charts.CopyTo(charts!, first);
             var blocks = InstanceBlocks.Of(batch);
             int parent = ParentIndex(cell.Parent);
             for (int i = 0; i < blocks.Count; i++)
@@ -274,7 +277,7 @@ public sealed class ResidentScene
         var packed = new Batch(key.Mesh, instances)
         {
             Data = data, Passes = key.Passes, ShadowCascades = key.Cascades, Id = key.Id, StaticTransforms = true,
-            ShadowMotion = key.Motion
+            ShadowMotion = key.Motion, Lightmap = charts == null ? null : new(key.Baked!, key.Lightmap!, charts)
         };
         return packed with
         {

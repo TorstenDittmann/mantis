@@ -168,6 +168,7 @@ internal sealed partial class GameProject
         return args[0] switch
         {
             "benchmark" when args.Contains("--headless") => project.Invoke("headless", args, output, error, token),
+            "bake" => project.Invoke("headless", [.. args, "--project-directory", path], output, error, token),
             "run" or "check" or "audit" or "pick" => project.Invoke("headless", args, output, error, token),
             "play" or "capture" or "sequence" or "benchmark" => project.Invoke("desktop", args, output, error, token),
             _ => throw new ArgumentException("Unknown project operation. See --help.")

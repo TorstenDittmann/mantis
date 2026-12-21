@@ -68,6 +68,8 @@ jobs:
         run: dotnet run tests/project-smoke.cs
       - name: Audit replay frames and diagnose broken assets without a GPU
         run: dotnet run tests/audit-agent-smoke.cs
+      - name: Bake light through the CLI and MCP, edit a wall and compare the rebake byte for byte
+        run: dotnet run tests/bake-agent-smoke.cs
       - name: Cancel a build and race two agents on one project
         run: dotnet run tests/agent-cancel-smoke.cs
       - name: Verify all showcase replays

@@ -42,7 +42,7 @@ Issues: [`GFX-01`](https://github.com/TorstenDittmann/mantis/issues/242) · [`GF
 
 Issues: [`MAT-01`](https://github.com/TorstenDittmann/mantis/issues/247) · [`MAT-04`](https://github.com/TorstenDittmann/mantis/issues/248) · [`MAT-02`](https://github.com/TorstenDittmann/mantis/issues/249) · [`MAT-03`](https://github.com/TorstenDittmann/mantis/issues/250) · [`LIT-01`](https://github.com/TorstenDittmann/mantis/issues/251) · [`LIT-02`](https://github.com/TorstenDittmann/mantis/issues/252) · [`LIT-03`](https://github.com/TorstenDittmann/mantis/issues/253) · [`LIT-04`](https://github.com/TorstenDittmann/mantis/issues/254)
 
-Start with image-based lighting, then ambient occlusion, baked lightmaps and probes. Reserve dynamic bounce lighting for scenes that need it. Compare [Godot's GI options](https://docs.godotengine.org/en/stable/tutorials/3d/global_illumination/index.html), [Unity's probe volumes](https://docs.unity3d.com/6000.0/Documentation/Manual/urp/probevolumes-concept.html) and [Unreal's Lumen](https://dev.epicgames.com/documentation/unreal-engine/lumen-global-illumination-and-reflections-in-unreal-engine) against the same constraints on edits and moving objects.
+Start with image-based lighting, then ambient occlusion, baked lightmaps and probes. Reserve dynamic bounce lighting for scenes that need it. [Baked indirect light](baked-light.md) covers lightmaps and probes. Compare [Godot's GI options](https://docs.godotengine.org/en/stable/tutorials/3d/global_illumination/index.html), [Unity's probe volumes](https://docs.unity3d.com/6000.0/Documentation/Manual/urp/probevolumes-concept.html) and [Unreal's Lumen](https://dev.epicgames.com/documentation/unreal-engine/lumen-global-illumination-and-reflections-in-unreal-engine) against the same constraints on edits and moving objects.
 
 #### Image quality in motion
 
@@ -87,7 +87,6 @@ mantis import abandoned-house.glb
 mantis optimize abandoned-house
 mantis inspect materials
 mantis generate-lods
-mantis bake lighting
 mantis capture --material-preview weathered-brick
 mantis capture --pass indirect
 mantis inspect visibility

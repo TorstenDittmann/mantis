@@ -52,6 +52,7 @@ public sealed class AgentTests : IDisposable
             schemas["audit"]!.AsObject().Select(p => p.Key).Order());
         Assert.Equal(["bookmark", "height", "map", "noBuild", "runId", "seed", "tick", "view", "width", "x", "y", "yaw"],
             schemas["pick"]!.AsObject().Select(p => p.Key).Order());
+        Assert.Equal(["check", "force", "id", "noBuild"], schemas["bake"]!.AsObject().Select(p => p.Key).Order());
         Assert.Equal("number", schemas["pick"]["yaw"]!["type"]!.GetValue<string>());
         Assert.Equal(["delete", "height", "name", "tick", "view", "width", "yaw"],
             schemas["bookmark"]!.AsObject().Select(p => p.Key).Order());

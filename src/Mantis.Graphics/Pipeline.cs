@@ -102,6 +102,7 @@ public partial class GpuHost
             vertexName = fragmentCode.Contains("struct MantisDraw {", StringComparison.Ordinal) ? "custom" : "legacy";
             if (mappedSurface) vertexName += "mapped";
         }
+        if (variant.Lightmap) vertexName += "baked";
         var vertex = vertexCode == null ? Shader($"{vertexName}.vert", GPUShaderStage.Vertex)
             : Shader(System.Text.Encoding.UTF8.GetBytes(vertexCode), GPUShaderStage.Vertex, 0, 2);
         nint fragment = 0;
@@ -159,6 +160,21 @@ public partial class GpuHost
                 uint slot = mapped ? 3u : 2u;
                 buffers = [.. buffers, new() { Slot = slot, Pitch = 16, InputRate = GPUVertexInputRate.Instance }];
                 attributes = [.. attributes, Attribute(10, slot, 0)];
+            }
+            if (variant.Lightmap)
+            {
+                // BatchLightmap: coordinates per vertex, then the first chart of each instance.
+                uint slot = (uint)buffers.Length;
+                buffers =
+                [
+                    .. buffers, new() { Slot = slot, Pitch = 12, InputRate = GPUVertexInputRate.Vertex },
+                    new() { Slot = slot + 1, Pitch = 16, InputRate = GPUVertexInputRate.Instance }
+                ];
+                attributes =
+                [
+                    .. attributes, Attribute(11, slot, 0, GPUVertexElementFormat.Float3),
+                    Attribute(12, slot + 1, 0, GPUVertexElementFormat.Float2)
+                ];
             }
             var target = new GPUColorTargetDescription
             {
