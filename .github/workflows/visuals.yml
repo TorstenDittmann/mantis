@@ -159,6 +159,9 @@ jobs:
       - name: Match 117 clustered lamps with the analytic sum
         if: matrix.shard == 'lighting'
         run: dotnet run tests/many-lights-smoke.cs
+      - name: Verify program reuse as rain and local lights switch off
+        if: matrix.shard == 'lighting'
+        run: dotnet run tests/lighting-transitions.cs
       - name: Walk the Gaslight route past hundreds of lamps and compare with an uncapped sum
         if: matrix.shard == 'lighting'
         run: dotnet run tests/light-route-smoke.cs

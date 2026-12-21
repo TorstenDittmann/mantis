@@ -57,6 +57,8 @@ Submit static casters consistently. Culling shadow casters against the camera ch
 
 Each cascade uses 12 fixed Poisson taps with the radius given by `Softness`. Because the pattern is fixed to the shadow map, it moves with the ground rather than the screen. The normal offset is 1.4 texels and the constant depth bias 0.6 texels, so thin casters still reach the depth test. A wide filter on a tilted face would otherwise compare its outer taps with the face itself. The shader derives the receiver's depth slope in the map from screen derivatives of its world position. Each tap is compared with that plane at its own offset. The correction is limited to four filter radii at grazing angles.
 
+For physically based materials the shader tests the final normal after applying material and weather detail. A surface facing away from the sun receives no direct sun, so it can skip the cascade filter. Local lights, indirect light and emission still apply. The shadows debug view evaluates visibility on both sides. Re-run `mantis prepare` for custom surfaces to incorporate the updated shader.
+
 ## Reuse unchanged tiles
 
 Change `Scene.CameraShot` when cutting to another camera. After a held view, tile reuse can put
