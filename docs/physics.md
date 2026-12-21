@@ -54,7 +54,9 @@ if (step.Hands.Holding) PoseArms(step.Hands.Left, step.Hands.Right);
 
 Pass solids and platforms in the same order every tick, because a hold refers to its collider by index. `ClimbSettings` sets body proportions and speeds. `Traverse` and `Step` end any hold. Ramps still apply while walking but cannot be climbed.
 
-`HandContacts` lie on the held face, `HandSpacing` apart and centered in front of the shoulders. During a mantle they release once the shoulders rise beyond arm's length. A two-bone arm from each shoulder at `ShoulderHeight` with a total length of `ArmLength` therefore reaches every reported grip. The [climbing tests](../tests/Mantis.Tests/ClimbingTests.cs) solve that arm with `TwoBonePose` on every tick and require each grip to lie on a collider surface.
+`HandContacts` lie on the held face, `HandSpacing` apart and centered in front of the shoulders. During a mantle they release once the shoulders rise beyond arm's length. A two-bone arm from each shoulder at `ShoulderHeight` with a total length of `ArmLength` therefore reaches every reported grip. The [climbing tests](../tests/Mantis.Tests/ClimbingTests.cs) solve that arm with `TwoBonePose` on every tick and require each grip to lie on a collider surface. To pose a whole character, pass the grips to [full-body IK](animation.md#ladders-and-two-handed-objects).
+
+`Physics3D.FindGround` returns the highest walkable surface near a point across boxes, platforms and ramps, with its normal and velocity. [Foot placement](animation.md#foot-placement) uses it.
 
 ## Moving boxes
 
