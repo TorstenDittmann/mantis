@@ -394,6 +394,7 @@ public sealed class Animator
     {
         public int State;
         public double Time; // Normalized: 1 is one cycle. Unwrapped for looping states.
+        public double Before; // Time at the start of the current update.
         public float Weight, From;
     }
 
@@ -433,6 +434,12 @@ public sealed class Animator
     /// <summary>Seconds advanced since the last reset or restore.</summary>
     public double Time { get; private set; }
 
+    /// <summary>
+    /// Ground travel of the last <see cref="Update"/>, from the base layer's clips with
+    /// <see cref="MotionClip.Root"/>, blended by their weights. Zero after a reset or a restore.
+    /// </summary>
+    public RootStep RootDelta { get; private set; }
+
     /// <summary>Return every layer to its entry state and every parameter to its default.</summary>
     public void Reset()
     {
@@ -448,6 +455,7 @@ public sealed class Animator
             layer.Weight = _graph.Layers[l].Weight;
         }
         Time = 0;
+        RootDelta = default;
     }
 
     public float Get(string parameter) => _parameters[_graph.Parameter(parameter)];
@@ -510,6 +518,7 @@ public sealed class Animator
                 var state = compiled.States[entry.State];
                 float cycle = state.Motion?.Cycle(_parameters, _weights) ?? 0;
                 double step = cycle > 1e-6f ? seconds * state.Speed / cycle : state.Loop ? 0 : 1;
+                entry.Before = entry.Time;
                 entry.Time = state.Loop ? entry.Time + step : Math.Min(1, entry.Time + step);
             }
             if (layer.Fading)
@@ -517,10 +526,37 @@ public sealed class Animator
                 layer.Progress = Math.Min(1, layer.Progress + seconds / layer.Duration);
                 Fade(layer);
             }
+            if (l == 0) RootDelta = Travel(compiled, layer);
             if (Choose(compiled, layer) is { } transition) Begin(layer, transition);
         }
         for (int i = 0; i < _parameters.Length; i++)
             if (_graph.Parameters[i].Kind == ParameterKind.Trigger) _parameters[i] = 0;
+    }
+
+    private RootStep Travel(AnimatorGraph.CompiledLayer compiled, LayerRuntime layer)
+    {
+        var move = Vector2.Zero;
+        float turn = 0;
+        void Add(MotionClip clip, in Entry entry, float weight)
+        {
+            if (clip.Root == null || weight <= 0) return;
+            var step = clip.Root.Between(entry.Before, entry.Time);
+            move += step.Move * weight;
+            turn += step.Turn * weight;
+        }
+        for (int i = 0; i < layer.Count; i++)
+        {
+            ref readonly var entry = ref layer.Entries[i];
+            if (compiled.States[entry.State].Motion is not { } motion) continue;
+            if (motion.Points == null)
+            {
+                Add(motion.Clips[0], entry, entry.Weight);
+                continue;
+            }
+            motion.Weights(new(_parameters[motion.X], _parameters[motion.Y]), _weights);
+            for (int c = 0; c < motion.Clips.Length; c++) Add(motion.Clips[c], entry, entry.Weight * _weights[c]);
+        }
+        return new(move, turn);
     }
 
     private AnimatorGraph.CompiledTransition? Choose(AnimatorGraph.CompiledLayer compiled, LayerRuntime layer)
@@ -839,6 +875,7 @@ public sealed class Animator
                 entries.CopyTo(layer.Entries, 0);
             }
             Time = time;
+            RootDelta = default;
         }
         catch (EndOfStreamException)
         {
