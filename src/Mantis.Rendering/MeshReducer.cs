@@ -122,6 +122,16 @@ public static class MeshReducer
         }
     }
 
+    // A total order (including vertex indices) makes ties independent of hash
+    // order. Short edges win on flat surfaces, where plane errors are equal.
+    private readonly record struct Edge(double Cost, double LengthSquared, int From, int To) : IComparable<Edge>
+    {
+        public int CompareTo(Edge other) =>
+            Cost != other.Cost ? (Cost < other.Cost ? -1 : 1) :
+            LengthSquared != other.LengthSquared ? (LengthSquared < other.LengthSquared ? -1 : 1) :
+            From != other.From ? From.CompareTo(other.From) : To.CompareTo(other.To);
+    }
+
     private sealed class Reduction(Mesh mesh, Limits limits, CancellationToken token)
     {
         private readonly Vertex[] _vertices = mesh.Vertices;
@@ -150,9 +160,9 @@ public static class MeshReducer
                 _quadrics[c].Add(normal);
             }
 
-            // A total order (including vertex indices) makes ties independent of hash
-            // order. Short edges win on flat surfaces, where plane errors are equal.
-            List<(double Cost, double LengthSquared, int From, int To)> edges = new(_count);
+            List<Edge> edges = new(_count);
+            // Test every fan once. Later passes only revisit the vertices around a collapse.
+            Array.Fill(_busy, true);
             for (int pass = 0; pass < MaxPasses && _count / 3 >= target + 2; pass++)
             {
                 token.ThrowIfCancellationRequested();
@@ -165,7 +175,7 @@ public static class MeshReducer
                     var score = _quadrics[from].Score(_vertices[from].Position, _vertices[to].Position, _quadrics[to]);
                     // The mean squared distance to the planes both ends carry.
                     if (score.Cost > limits.MaxCost * Math.Max(1, _quadrics[from].Planes + _quadrics[to].Planes)) continue;
-                    edges.Add((score.Cost, score.LengthSquared, from, to));
+                    edges.Add(new(score.Cost, score.LengthSquared, from, to));
                 }
                 token.ThrowIfCancellationRequested();
                 edges.Sort();
@@ -239,7 +249,7 @@ public static class MeshReducer
             for (int i = 0; i < _vertices.Length; i++)
             {
                 if ((i & 4095) == 0) token.ThrowIfCancellationRequested();
-                if (!_fixed[i] && !ClosedFan(i)) _fixed[i] = true;
+                if (_busy[i] && !_fixed[i] && !ClosedFan(i)) _fixed[i] = true;
             }
         }
 
