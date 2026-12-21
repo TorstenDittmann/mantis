@@ -143,4 +143,4 @@ The [headless workflow](../.github/workflows/headless.yml) and [visual workflow]
 
 ## Hand off
 
-Record what changed, the command and result, any unresolved failures, and the next smallest verifiable step. Cite checklist IDs and permanent source paths. Keep temporary output and machine-specific directories out of the handoff. A later agent should be able to reproduce the behavior from a clean checkout.
+Record what changed, the command and result, any unresolved failures, and the next smallest verifiable step. Cite roadmap IDs and their issues and permanent source paths. Keep temporary output and machine-specific directories out of the handoff. A later agent should be able to reproduce the behavior from a clean checkout.

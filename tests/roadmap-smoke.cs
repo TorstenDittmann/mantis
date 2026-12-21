@@ -1,53 +1,56 @@
-// Exercise only disposable checklist copies, including the split between release and 3D work.
+// Exercise only disposable copies of the roadmap documents and handoffs.
 // Usage: dotnet run tests/roadmap-smoke.cs
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 
-const string Start = "<!-- progress:start -->", End = "<!-- progress:end -->";
 var repository = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(ThisFile())!, ".."));
 var tool = Path.Combine(repository, "tools", "roadmap.cs");
 var failures = 0;
 
-Test("update is bounded and repeatable", root =>
+Test("valid documents pass and stay unchanged", root =>
 {
     var (index, first, _) = Fixture(root);
-    var source = File.ReadAllBytes(first);
-    Expect(Run(root, "--check"), 1, "Stale");
-    var written = Run(root, "--write");
-    Expect(written, 0);
-    var saved = File.ReadAllText(index);
-    Assert(saved.StartsWith("Introduction\n") && saved.EndsWith("Conclusion\n"), "text outside the markers changed");
-    foreach (var row in new[] { "**Release criteria** | **6** | **6**", "**High-end 3D** | **5** | **5**", "**Total** | **11** | **11**" })
-        Assert(saved.Contains(row), $"missing {row}");
-    var again = Run(root, "--write");
+    var before = File.ReadAllText(index) + File.ReadAllText(first);
     var check = Run(root, "--check");
-    Expect(check, 0);
-    Assert(again.Output == check.Output && written.Output == check.Output, "summary is not repeatable");
-    Assert(saved == File.ReadAllText(index), "second write changed the index");
-    Assert(source.SequenceEqual(File.ReadAllBytes(first)), "checklist was modified");
+    Expect(check, 0, "valid");
+    Expect(Run(root, "--check"), 0);
+    Assert(before == File.ReadAllText(index) + File.ReadAllText(first), "check changed a document");
 });
 
-Test("invalid evidence and malformed IDs", root =>
+Test("checkboxes belong in GitHub issues", root =>
 {
     var (index, first, _) = Fixture(root);
+    foreach (var path in new[] { index, first })
+    {
+        var good = File.ReadAllText(path);
+        foreach (var box in new[] { "- [ ] `TEST-02` Pending\n", "- [x] `TEST-03` Done [test](../progress.md)\n", "  * [ ] nested\n" })
+        {
+            File.WriteAllText(path, good + box);
+            Expect(Run(root, "--check"), 1, "GitHub issues");
+        }
+        File.WriteAllText(path, good);
+    }
+    Expect(Run(root, "--check"), 0);
+});
+
+Test("broken links", root =>
+{
+    var (_, first, _) = Fixture(root);
     var good = File.ReadAllText(first);
     foreach (var (old, replacement, reason) in new[]
     {
-        ("NEXT-01", "TEST-11", "duplicate"), ("#guide", "#missing", "missing heading"),
-        ("progress.md", "missing.md", "missing target"), ("[x]", "[~]", "malformed"),
-        ("[test](../progress.md#guide)", "", "evidence"), ("[ ] ", "", "malformed"),
+        ("#guide", "#missing", "missing heading"), ("progress.md)", "missing.md)", "missing target"),
     })
     {
         File.WriteAllText(first, good.Replace(old, replacement));
-        Expect(Run(root, "--write"), 1, reason);
+        Expect(Run(root, "--check"), 1, reason);
     }
-    Assert(File.ReadAllText(index).Contains("\nold\n"), "a failed refresh wrote the index");
 });
 
 Test("handoff names and links", root =>
 {
     var (_, _, handoff) = Fixture(root);
-    Expect(Run(root, "--write"), 0);
+    Expect(Run(root, "--check"), 0);
     File.WriteAllText(handoff, "[gone](../missing.md)\n");
     Expect(Run(root, "--check"), 1, "missing target");
     File.Delete(handoff);
@@ -58,13 +61,6 @@ Test("handoff names and links", root =>
         Expect(Run(root, "--check"), 1, "handoff name");
         File.Delete(bad);
     }
-});
-
-Test("omitted release area fails even during refresh", root =>
-{
-    var (_, first, _) = Fixture(root);
-    File.Delete(first);
-    Expect(Run(root, "--write"), 1, "Expected release areas");
 });
 
 Console.WriteLine(failures == 0 ? "roadmap: all tests passed" : $"roadmap: {failures} failed");
@@ -94,19 +90,20 @@ void Test(string name, Action<string> body)
     var docs = Path.Combine(root, "docs");
     var areas = Directory.CreateDirectory(Path.Combine(docs, "roadmap")).FullName;
     var index = Path.Combine(docs, "roadmap.md");
-    File.WriteAllText(index, $"Introduction\n{Start}\nold\n{End}\nConclusion\n");
-    foreach (var guide in new[] { Path.Combine(root, "AGENTS.md"), Path.Combine(docs, "maintainers.md"), Path.Combine(docs, "progress.md") })
+    File.WriteAllText(index, "# Roadmap\n\nSee [the first area](roadmap/01-test.md).\n");
+    foreach (var guide in new[] { Path.Combine(root, "AGENTS.md"), Path.Combine(docs, "maintainers.md") })
         File.WriteAllText(guide, "# Guide\n");
+    File.WriteAllText(Path.Combine(docs, "progress.md"), "# Progress\n\n## Guide\n");
     var handoffs = Directory.CreateDirectory(Path.Combine(docs, "progress")).FullName;
     File.WriteAllText(Path.Combine(handoffs, "README.md"), "# Handoffs\n");
     var handoff = Path.Combine(handoffs, "2026-12-18-test-01.md");
     File.WriteAllText(handoff, "**TEST-01.** See [the guide](../progress.md#guide).\n");
-    for (var i = 1; i <= 11; i++)
-        File.WriteAllText(Path.Combine(areas, $"{i:00}-test.md"),
-            $"# Area {i}\n- [x] `TEST-{i:00}` Done [test](../progress.md#guide)\n" +
-            $"- [ ] `NEXT-{i:00}` Pending\n- [Guide](../progress.md)\n" +
-            "```md\n- [x] `TEST-01` Fenced example\n```\n");
-    return (index, Path.Combine(areas, "01-test.md"), handoff);
+    var first = Path.Combine(areas, "01-test.md");
+    File.WriteAllText(first,
+        "# Area\n\n`TEST-01` is tracked on GitHub. See [the guide](../progress.md#guide).\n" +
+        "- [Guide](../progress.md)\n" +
+        "```md\n- [x] `TEST-01` Fenced example\n```\n");
+    return (index, first, handoff);
 }
 
 (int Code, string Output) Run(string root, string mode)

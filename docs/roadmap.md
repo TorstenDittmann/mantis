@@ -6,32 +6,25 @@
 
 ## Where to start
 
-The [developer beta checklist](beta.md) focuses on the first session with an installed SDK and an agent. Its checklist is separate from the stable release and high-end 3D totals.
+The [developer beta checklist](beta.md) focuses on the first session with an installed SDK and an agent. It is a completed record, separate from the release and high-end 3D issues.
 
-Read the [latest handoffs](progress/README.md), choose a checklist below and follow the [maintainer guide](maintainers.md). The first open item in each checklist is a suggested next step. Parallel work is possible across areas. The counts describe checks of different sizes, so they cannot estimate release dates or percent readiness.
+Roadmap items are GitHub issues labelled [`roadmap`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3Aroadmap) and collected in the [Mantis roadmap project](https://github.com/users/TorstenDittmann/projects/2), which shows them by status (todo, in progress, done) and area. Each issue title starts with the item's stable ID, such as `DEV-09` or `LIT-03`, so search by ID. The documents in [roadmap/](roadmap/) keep each area's goal, guidance and evidence requirements, and list their items' issues. Read the [latest handoffs](progress/README.md), pick an open issue and follow the [maintainer guide](maintainers.md). Parallel work is possible across areas. Issue counts describe checks of different sizes, so they cannot estimate release dates or percent readiness.
 
-The first six checklists (01–06) define the release criteria. The next five (07–11) track high-end 3D development independently. The table reports the two subtotals separately and includes both in the final total.
+The first six areas (01–06, label `track: release`) define the release criteria. The next five (07–11, label `track: high-end 3d`) track high-end 3D development independently.
 
-<!-- progress:start -->
-
-| Area | Verified | Open | First open item |
-| --- | ---: | ---: | --- |
-| [Agent workflow and replay](roadmap/01-agent-workflow.md) | 9 | 1 | `DEV-09` |
-| [Playable games and input](roadmap/02-gameplay.md) | 13 | 1 | `PLAY-10` |
-| [Worlds and physics](roadmap/03-worlds.md) | 9 | 0 | — |
-| [Assets, animation and rendering](roadmap/04-assets.md) | 8 | 1 | `ART-08` |
-| [Multiplayer](roadmap/05-networking.md) | 7 | 0 | — |
-| [Release qualification](roadmap/06-release.md) | 7 | 3 | `REL-06` |
-| **Release criteria** | **53** | **6** | |
-| [High-end 3D rendering](roadmap/07-rendering.md) | 19 | 6 | `LIT-03` |
-| [3D asset production and agent tools](roadmap/08-production.md) | 11 | 2 | `IMPORT-04` |
-| [Environments and visual effects](roadmap/09-environments.md) | 3 | 9 | `ENV-01` |
-| [Characters, physics and gameplay systems](roadmap/10-characters.md) | 1 | 18 | `ANIM-02` |
-| [Playable 3D showcases](roadmap/11-showcases.md) | 0 | 7 | `SHOW-01` |
-| **High-end 3D** | **34** | **42** | |
-| **Total** | **87** | **48** | |
-
-<!-- progress:end -->
+| Area | Label |
+| --- | --- |
+| [Agent workflow and replay](roadmap/01-agent-workflow.md) | [`area: agent workflow`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3A%22area%3A%20agent%20workflow%22) |
+| [Playable games and input](roadmap/02-gameplay.md) | [`area: gameplay`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3A%22area%3A%20gameplay%22) |
+| [Worlds and physics](roadmap/03-worlds.md) | [`area: worlds`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3A%22area%3A%20worlds%22) |
+| [Assets, animation and rendering](roadmap/04-assets.md) | [`area: assets`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3A%22area%3A%20assets%22) |
+| [Multiplayer](roadmap/05-networking.md) | [`area: networking`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3A%22area%3A%20networking%22) |
+| [Release qualification](roadmap/06-release.md) | [`area: release`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3A%22area%3A%20release%22) |
+| [High-end 3D rendering](roadmap/07-rendering.md) | [`area: rendering`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3A%22area%3A%20rendering%22) |
+| [3D asset production and agent tools](roadmap/08-production.md) | [`area: production`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3A%22area%3A%20production%22) |
+| [Environments and visual effects](roadmap/09-environments.md) | [`area: environments`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3A%22area%3A%20environments%22) |
+| [Characters, physics and gameplay systems](roadmap/10-characters.md) | [`area: characters`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3A%22area%3A%20characters%22) |
+| [Playable 3D showcases](roadmap/11-showcases.md) | [`area: showcases`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3A%22area%3A%20showcases%22) |
 
 ## High-end 3D
 
@@ -57,20 +50,18 @@ These are proposed profiles and performance targets. Measure both image quality 
 
 Keep CPU-only simulation independent of all three profiles. A browser preview can use explicit visual fallbacks while native rendering evolves. Compare gameplay outcomes across hosts, and compare each tier’s images against its own references. Software rendering can validate visual behavior. Performance qualification needs physical GPUs.
 
-## How to update a checklist
+## Track roadmap work
 
-Keep the checklists as the source of truth. Give each area file a unique two-digit number followed by a hyphen. For example, the agent workflow file contains entries in this form.
+GitHub is the source of truth for status, so parallel branches never edit the same checklist lines. The documents here change only when an area's goal or guidance changes.
 
-```md
-- [x] `DEV-07` Recover from a compiler error in one MCP session. [Regression](../tests/agent-iteration-smoke.cs)
-- [ ] `DEV-09` Measure cold builds, warm edits, asset changes and late seeks.
-```
+1. **Start.** Add the `in progress` label to the issue, or link a pull request to it. Mention the ID in the branch, commits and handoff.
+2. **Partial progress.** Comment on the issue with what was demonstrated, the evidence links and what remains open. Keep the issue open.
+3. **Done.** Close the issue only after its stated behavior passes, with a comment linking the regression test, reproducible benchmark or reviewable result. A pull request that fully satisfies it can say `Closes #N`. When work covers only part of an item, keep it open.
+4. **New work.** Open an issue with the next free ID for the area in the title (`ID · Summary`), and the `roadmap`, area and track labels. Keep existing IDs stable so old handoffs remain useful.
+5. **Regression.** Reopen the issue, note the failing command and keep the earlier evidence in the thread. A green build alone cannot qualify untested devices.
 
-1. Keep each item on one line with a stable ID. Use `- [ ]` for open work and `- [x]` for demonstrated behavior. When work is partially complete, check only the demonstrated part and leave the remainder open. Keep existing IDs stable so old handoffs remain useful.
-2. Link each completed item to a regression test, reproducible benchmark or reviewable result. For open work, state what another agent should observe when it passes. Put blockers and the next experiment below the checklist.
-3. Record significant work as a new handoff file in [progress/](progress/README.md). Use `dotnet run tools/roadmap.cs -- --write` from the root to refresh this table and `dotnet run tools/roadmap.cs -- --check` to catch stale totals, malformed items, missing evidence links and missing local files. The tool never changes a checkbox.
-4. A regression reopens its item. Note the failing command and preserve the earlier evidence in the log. A green build alone cannot qualify untested devices.
+Record significant work as a new handoff file in [progress/](progress/README.md). `dotnet run tools/roadmap.cs -- --check` validates links and handoff names and rejects checkboxes in the roadmap documents.
 
 ## Release decision
 
-Review the six release checklists (01–06) against a single candidate revision. Preserve the CI results, platform measurements, package checksums, known limitations and upgrade results in the release record. An open release blocker keeps the engine in development. The high-end 3D checklists (07–11) can progress across releases. Assess migration separately after readiness.
+Review the six release areas (01–06) against a single candidate revision. Preserve the CI results, platform measurements, package checksums, known limitations and upgrade results in the release record. An open release blocker keeps the engine in development. The high-end 3D areas (07–11) can progress across releases. Assess migration separately after readiness.

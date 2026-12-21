@@ -1,6 +1,6 @@
 # Publishing the Mantis SDK
 
-[Release workflow](../.github/workflows/release.yml) · [GitHub Releases](https://github.com/TorstenDittmann/mantis/releases) · [Qualification checklist](roadmap/06-release.md)
+[Release workflow](../.github/workflows/release.yml) · [GitHub Releases](https://github.com/TorstenDittmann/mantis/releases) · [Qualification area](roadmap/06-release.md)
 
 **Pushing a new version tag publishes a public release after all checks pass.** A manual dry run tests the same candidate without creating a GitHub Release. Workflow logs and artifacts have the repository's usual visibility. The workflow never pushes to NuGet.
 

@@ -17,13 +17,7 @@ The [Threshold film](../../samples/Threshold) demonstrates the first doorway and
 
 ## Showcase checklist
 
-- [ ] `SHOW-01` **The Courtyard.** Complete the playable route above in all three conditions. Archive reviewed images, movement sequences, independent headless verification and hardware results against the first target.
-- [ ] `SHOW-02` **After the Rain.** Follow a wet cobblestone street at night and pass a row of lanterns. Check moving reflections, offscreen fallback, fog, wetness and local shadow stability with `GFX-07`, `LIT-02` and `SKY-02`.
-- [ ] `SHOW-03` **The Wilderness.** Traverse dense forest, a clearing and a mountain ridge, then return. Inspect wind, grass interaction, terrain seams and pop-in. Record streaming hitches and peak residency with `ENV-01`, `LAND-02`, `LAND-03` and `SCALE-03`.
-- [ ] `SHOW-04` **The Workshop.** Enter a detailed interior, swing a lamp, move tools and open a wall. Check bounced light, contact, room acoustics and recovery after the edit with `LIT-03`, `LIT-04`, `PHYS-02` and `AUDIO-01`.
-- [ ] `SHOW-05` **The Expedition.** Follow a clothed character across uneven ground, a climb and a cinematic close-up. Check contact, cloth, expression, camera continuity and player takeover with `ANIM-05`, `ANIM-06`, `ANIM-08` and `CAM-02`.
-- [ ] `SHOW-06` **The Storm.** Pilot a boat through waves, lightning and a collapsing pier. Synchronize thunder, spray, fire and debris. Inspect buoyancy and repeat the destruction with `ENV-03`, `SKY-02`, `PHYS-03` and `VFX-03`.
-- [ ] `SHOW-07` **The Metropolis.** Travel from a crowded street through traffic to a skyline view. Sweep crowd and vehicle density. Compare visible geometry, navigation, animated character cost, uploads and worst frames with `GFX-08`, `SCALE-02`, `ANIM-01`, `PHYS-04` and `AI-01`.
+Issues: [`SHOW-01`](https://github.com/TorstenDittmann/mantis/issues/311) · [`SHOW-02`](https://github.com/TorstenDittmann/mantis/issues/312) · [`SHOW-03`](https://github.com/TorstenDittmann/mantis/issues/313) · [`SHOW-04`](https://github.com/TorstenDittmann/mantis/issues/314) · [`SHOW-05`](https://github.com/TorstenDittmann/mantis/issues/315) · [`SHOW-06`](https://github.com/TorstenDittmann/mantis/issues/316) · [`SHOW-07`](https://github.com/TorstenDittmann/mantis/issues/317)
 
 ## Evidence for each showcase
 

@@ -42,7 +42,7 @@ jobs:
       - uses: jdx/mise-action@v5
         with:
           install_args: dotnet python
-      - name: Validate roadmap totals, evidence and handoff
+      - name: Validate roadmap documents and handoffs
         run: |
           dotnet run tools/roadmap.cs -- --check
           dotnet run tests/roadmap-smoke.cs

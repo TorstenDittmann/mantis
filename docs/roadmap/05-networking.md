@@ -4,15 +4,9 @@
 
 **Goal.** Two clients converge on a headless authority through lag, packet loss and rejoining. Keep single-player projects and browser reviews independent of a running server.
 
-## Checklist
+## Issues
 
-- [x] `NET-01` Round-trip a versioned command packet. Reject invalid lengths, fields, stale connections, duplicate commands and ticks outside the window. [Packet and authority tests](../../tests/Mantis.Tests/NetworkSessionTests.cs)
-- [x] `NET-02` Bound prediction history, reconcile each snapshot and reapply only unconfirmed local inputs. [Prediction tests](../../tests/Mantis.Tests/NetworkSessionTests.cs)
-- [x] `NET-03` Simulate two clients with jitter, loss, redundant input and reconnect. Compare the final state with a replay of accepted commands. [Convergence test](../../tests/Mantis.Tests/NetworkSessionTests.cs)
-- [x] `NET-04` Exchange commands and authority snapshots over loopback datagrams using independent endpoint bindings. [Loopback test](../../tests/Mantis.Tests/NetworkSessionTests.cs)
-- [x] `NET-05` Run an original headless authority and two clients as separate processes. Restart one client, reject old packets and compare the final authoritative replay and client hashes. [Relay](../../samples/Relay) and [process test](../../tests/relay-smoke.cs)
-- [x] `NET-06` Establish protocol compatibility, transport security, authentication, rate and queue limits for a deployed transport. Demonstrate invalid packets and unauthenticated clients cannot change authoritative state. [Private deployment](../../samples/PrivateRelay), [network and certificate lifecycle test](../../tests/private-relay-smoke.cs) and [loopback limits](../../tests/secure-relay-smoke.cs)
-- [x] `NET-07` Run a long loss, reconnect and overload test with bounded memory and actionable diagnostics. Verify offline exports work when the server is unavailable. [50-minute stress test](../../tests/Mantis.Tests/NetworkSoakTests.cs) and [offline browser takeover](../../tests/project-web-smoke.cs)
+[`NET-01`](https://github.com/TorstenDittmann/mantis/issues/225) · [`NET-02`](https://github.com/TorstenDittmann/mantis/issues/226) · [`NET-03`](https://github.com/TorstenDittmann/mantis/issues/227) · [`NET-04`](https://github.com/TorstenDittmann/mantis/issues/228) · [`NET-05`](https://github.com/TorstenDittmann/mantis/issues/229) · [`NET-06`](https://github.com/TorstenDittmann/mantis/issues/230) · [`NET-07`](https://github.com/TorstenDittmann/mantis/issues/231)
 
 ## Limits and next experiment
 
