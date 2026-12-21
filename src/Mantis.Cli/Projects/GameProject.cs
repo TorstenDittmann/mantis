@@ -146,6 +146,8 @@ internal sealed partial class GameProject
         if (args is ["mcp"])
             return AgentServer.Serve(Console.In, output, error, path, project: true);
         string source = FindEngine(path);
+        if (args is ["live", .. var live])
+            return Live(path, source, live, output, error, token);
 
         // Keep SDK staging, builds and their consumers together. Do not hold a project lock
         // while waiting on stdin or reading an immutable recording.
@@ -173,6 +175,27 @@ internal sealed partial class GameProject
             "play" or "capture" or "sequence" or "benchmark" => project.Invoke("desktop", args, output, error, token),
             _ => throw new ArgumentException("Unknown project operation. See --help.")
         };
+    }
+
+    /// <summary>Build the watch-only page once with --out, or keep building and serving it while sources change.</summary>
+    private static int Live(string path, string source, string[] args, TextWriter output, TextWriter error, CancellationToken token)
+    {
+        var options = LivePage.Parse(args);
+        var page = new LivePage(path, source == InstalledSdk.Source ? null : source, (directory, errors, cancel) =>
+        {
+            var project = new GameProject(path, source);
+            AssetPrep.CheckExport(path, "web", cancel);
+            // The same check as an export. A game that cannot load or draw never replaces a page that works.
+            using var failure = new StringWriter();
+            if (project.Invoke("headless", ["check"], TextWriter.Null, failure, cancel) != 0)
+                throw new InvalidDataException(failure.ToString().Trim() is { Length: > 0 } reason ? reason : "The game failed its check.");
+            // Interpreted code builds in seconds. Packs keep a code edit from sending every asset again.
+            bool packs = File.ReadAllText(project.ProjectFile).Contains("MantisAssetPacks", StringComparison.Ordinal);
+            project.Export(new("web", directory, [], packs, false, false), TextWriter.Null, errors, cancel);
+        });
+        if (options.Out == null) return page.Serve(options.Port, output, error, token);
+        using var lease = ProjectLease.Acquire(path, token);
+        return page.Write(options.Out, options.Note, output, error, token);
     }
 
     private static int ExportOwned(string path, string owned, string[] args, TextWriter output, TextWriter error, CancellationToken token)

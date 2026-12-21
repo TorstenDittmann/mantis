@@ -96,6 +96,10 @@ internal sealed class AgentTools
                     Choices: ["embedded", "packs"]),
                 ["archive"] = new("boolean", "Also write a .zip or .tar.gz per target. Needs target.")
             });
+            _tools["live"] = new("Build the watch-only live page into artifacts/agent/live for a static host. Returns its revision and the files that changed and were removed since the last call, so only those need to be uploaded.", new()
+            {
+                ["note"] = new("string", "What this build changes, in up to 200 characters. Shown on the page.")
+            });
             _tools["doctor"] = new("Check SDK, project and target prerequisites without a build. Reports omit paths and environment values.", new());
             _tools["check"] = new("Validate assets and both camera views. Return the initial render graph, HDR exposure, local lights, environment lighting, the state of baked light, PBR material factors, atlas regions, independent images, UV channels and samplers, object IDs and replay length.", new());
             _tools["bake"] = new("Trace indirect light on the CPU into Assets/Baked for every LightBake the game describes. Reports lightmap instances, probes, blocks traced and time. An unchanged bake is skipped and an edit traces only what it lights.", new()
@@ -367,6 +371,10 @@ internal sealed class AgentTools
                 Option("target");
                 Option("assets");
                 if (args["archive"]?.GetValue<bool>() == true) command.Add("--archive");
+                break;
+            case "live":
+                command = ["live", "--out", CheckedPath("artifacts", "agent", "live")];
+                Option("note");
                 break;
             case "export_web":
                 command = ["export", "web", "--out", Artifact("web", id)];

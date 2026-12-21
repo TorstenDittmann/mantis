@@ -2,6 +2,8 @@ const $ = selector => document.querySelector(selector);
 const canvas = $('canvas'), notice = $('#notice'), seek = $('#seek');
 const url = new URL(location.href), params = url.searchParams;
 const inputs = ['none', 'north', 'east', 'south', 'west', 'use'];
+// Set by live.js on a `mantis live` page, which follows the replay and hands its tick to the next build.
+const live = window.mantisLive;
 
 function fail(error) {
     console.error(error);
@@ -44,7 +46,8 @@ function cinematic(game, anchor, paused, yaw, renderer) {
     canvas.removeAttribute('tabindex');
     canvas.setAttribute('aria-label', game.Title());
     let tick = anchor ? game.Seek(anchor) : 0;
-    if (tick !== anchor) throw new Error(`Film ended at tick ${tick}, before requested tick ${anchor}.`);
+    if (tick !== anchor && !live) throw new Error(`Film ended at tick ${tick}, before requested tick ${anchor}.`);
+    if (live) live.state = () => ({ tick, yaw });
     const widths = [768, 960, 1280, 1600, 1920];
     let level = renderer.software && !paused ? 0 : widths.length - 1;
     let previous = 0, remainder = 0, elapsed = 0, frames = 0, dirty = false;
@@ -539,8 +542,9 @@ async function start() {
     const { Mantis } = await runtime.getAssemblyExports(config.mainAssemblyName);
     let game = Mantis.Web.Program;
     // Project games export their seed. The original room takes a gate delay.
+    const resume = await live?.resume;
     const setting = game.Seed ? number('seed', 0, -2147483648, 2147483647) : number('delay', 0, 1, 1000000);
-    const standalone = !trace && !params.has('tick') && params.get('replay') !== '1';
+    const standalone = !live && !trace && !params.has('tick') && params.get('replay') !== '1';
     // Rumble the controller the commands follow, where the Gamepad API offers dual-rumble.
     runtime.setModuleImports('gamepad', {
         rumble(strong, weak, duration) {
@@ -593,22 +597,23 @@ async function start() {
         game = stats.instrument(game);
     }
     const title = game.Title();
-    const anchor = number('tick', 0, 0, trace ? last : 36000);
-    const yaw = number('yaw', 0, -10000, 10000, false);
+    // An edit can shorten the replay. Continue from its last tick then.
+    const anchor = resume ? Math.min(resume.tick, last) : number('tick', 0, 0, trace ? last : 36000);
+    const yaw = resume ? resume.yaw : number('yaw', 0, -10000, 10000, false);
     document.title = film ? title : title + ' · Mantis';
     if (film && !paused && !trace && parent !== window && params.get('premiere') === '1')
         await premiere(game, runtime, stats, last);
     else if (film) cinematic(game, anchor, paused, yaw, stats);
     else {
         const controls = commands ? await import('./commands.js') : null;
-        play(game, runtime, trace, anchor, last, yaw, title, controls, stats);
+        play(game, runtime, trace, anchor, last, yaw, title, controls, stats, resume);
     }
     document.body.dataset.ready = 'true';
     performance.mark('mantis-ready');
     console.info('Mantis', { trace: params.get('trace'), runtime: config.mainAssemblyName, stats });
 }
 
-function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer) {
+function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer, resume) {
     const action = game.ActionLabel();
     const switchable = game.SupportsViewSwitch?.() ?? true;
     $('.views').hidden = !switchable;
@@ -618,10 +623,10 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer
     canvas.setAttribute('aria-label', title + '. Move with the arrow keys. Space: ' + action + '.');
     const sounds = game.Seed && game.AudioOpen ? setupAudio(runtime, game) : null;
     const end = Math.max(last, anchor);
-    let is3D = params.get('view') !== '2d';
+    let is3D = resume ? !resume.flat : params.get('view') !== '2d';
     let tick = game.Seek(anchor), completed = game.Completed();
-    const autoplay = params.get('replay') === '1';
-    let live = !trace && !params.has('tick') && !autoplay, playing = live || autoplay, dirty = true;
+    const autoplay = resume ? !resume.paused : params.get('replay') === '1';
+    let live = !resume && !trace && !params.has('tick') && !autoplay, playing = live || autoplay, dirty = true;
     params.delete('replay');
     let previous = 0, remainder = 0, drag = null;
     const actions = [], smooth = game.Interpolates?.() ?? false;
@@ -672,7 +677,8 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer
         params.set('view', is3D ? '3d' : '2d');
         params.set('yaw', yaw.toFixed(4));
         if (!live) params.set('tick', tick);
-        history.replaceState(null, '', url);
+        // A live page keeps its place itself, and its host may not allow a changed address.
+        if (!resume) history.replaceState(null, '', url);
     }
 
     function rewind(target, asPlayer, resume) {
@@ -747,7 +753,11 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer
                     steps--;
                 }
                 if (steps) tick = live && commands ? commands.advance(steps) : game.Advance(steps, live ? 0 : -1);
-                if (game.Completed() || (!live && tick === end)) update();
+                if (game.Completed() || (!live && tick === end)) {
+                    // Keep the scene moving for someone who only watches.
+                    if (resume && !live) rewind(0, false, true);
+                    else update();
+                }
                 dirty = true;
             }
         }
@@ -777,7 +787,8 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer
         requestAnimationFrame(frame);
     }
 
-    if (tick !== anchor) throw new Error(`Replay ended at tick ${tick}, before requested tick ${anchor}.`);
+    if (resume) window.mantisLive.state = () => ({ tick, yaw, flat: !is3D, paused: !playing });
+    if (tick !== anchor && !resume) throw new Error(`Replay ended at tick ${tick}, before requested tick ${anchor}.`);
     document.body.classList.remove('loading');
     notice.hidden = true;
     $('header').hidden = $('footer').hidden = false;

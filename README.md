@@ -73,6 +73,7 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. The same game r
 - [Deterministic replay](docs/replay.md) with seeded runs, [recorded inputs](docs/commands.md), [checkpoints](docs/checkpoints.md) and live takeover
 - [Headless tests](docs/testing.md) with state assertions, replay verification and an option to stop on a named event
 - [Recording comparisons](docs/replay.md#find-the-first-difference) that report the first changed tick, object, field and values
+- [A live browser page](docs/live.md) that reloads at the same tick after each change, for watching agents work
 - [Side-by-side reviews](docs/replay.md#review-a-change) with a shared timeline, event history and playable browser builds
 - [Object picking and camera bookmarks](docs/picking.md), [render pass captures and pixel inspection](docs/render-debug.md)
 - [CPU geometry audits](docs/geometry-audit.md) and [frame profiling](docs/render-profiling.md) with per-pass GPU timings on supported hardware

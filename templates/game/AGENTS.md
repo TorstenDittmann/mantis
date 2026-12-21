@@ -10,6 +10,7 @@ Use the same Mantis version as the project owner. Run `mantis --version` and `ma
 4. Edit the source. Rebuild with `run` using the same inputs. Omit `noBuild` after edits. A compiler error leaves the earlier run available. Fix the reported line and retry.
 5. Call `compare` with `before` and `after` run IDs. Inspect the first changed object at that tick in both runs. For a starter exercise, changing RescueRange from 1 to 2 moves the first successful rescue to tick 15.
 6. Use `export_web` for a browser review. Serve the returned directory over HTTP and open `?tick=15&view=2d`. Ask before sharing game content externally.
+7. If the owner wants to watch, they can run `mantis live` on this computer. From a container, call `live` with a `note` after each change, then update their private page with the returned `changed` and `removed` files.
 
 ## Without MCP
 

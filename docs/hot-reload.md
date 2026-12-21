@@ -13,7 +13,7 @@ mantis play --project MyGame --watch --from run.json --reload-captures artifacts
 
 `--watch` builds and starts the desktop player as `play` does. It then checks `Art/` and `Assets/` four times a second. After a change, it waits for one quiet check so a file saved in several writes is read once. With `Art/prepare.json`, it runs `prepare` for the target of the last preparation. Without a recipe, a hand-written `Assets/manifest.json` and its files are reloaded as they are. Only changed outputs reach the player.
 
-The command holds the project lock while it runs. Let it prepare, and don't start a separate `mantis prepare` for the same project. Close the window or press Escape to stop. C# changes still need a new `play`. The next build embeds the prepared assets as usual.
+The command holds the project lock while it runs. Let it prepare, and don't start a separate `mantis prepare` for the same project. Close the window or press Escape to stop. C# changes still need a new `play`, or [`mantis live`](live.md) in a browser. The next build embeds the prepared assets as usual.
 
 ## What a reload keeps
 
