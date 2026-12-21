@@ -35,6 +35,7 @@ public sealed class ProjectGame : Game
     private NavMesh _mesh = null!;
     private NavCrowd _crowd = null!;
     private CharacterMotor _courier = null!;
+    private Vector3 _before;
     private readonly List<PhysicsBox> _solids = [];
     private int _agent, _stage, _loaded, _evicted;
     private bool _outbound, _home, _ridgeLoaded;
@@ -46,7 +47,8 @@ public sealed class ProjectGame : Game
     public Terrain Terrain => _terrain;
     public VoxelWorld Voxels => _voxels;
     public NavAgent Courier => _crowd[_agent];
-    public Vector3 Feet => _courier.Feet;
+    /// <summary>The courier's feet between the previous tick (0) and the current one (1).</summary>
+    public Vector3 Feet(float blend) => Vector3.Lerp(_before, _courier.Feet, blend);
     public bool Outbound => _outbound;
     public int Stage => _stage;
     public Vector3 Place(bool depot) => On(depot ? Depot : Village);
@@ -73,6 +75,7 @@ public sealed class ProjectGame : Game
         _mesh = new(new(HalfSize + new Vector3(.01f, 0, .01f), StepHeight), CollectionsMarshal.AsSpan(_solids), terrain: _terrain);
         _crowd = new(_mesh);
         _courier = new(On(Village), HalfSize);
+        _before = _courier.Feet;
         _agent = _crowd.Add(_courier.Feet, Speed, radius: .5f);
         _stage = _loaded = _evicted = 0;
         _outbound = _ridgeLoaded = true;
@@ -82,6 +85,7 @@ public sealed class ProjectGame : Game
 
     protected override void OnTick(GameInput input)
     {
+        _before = _courier.Feet;
         if (input == GameInput.Use) Work();
         int before = _terrain.Count;
         var tiles = _terrain.Tiles.ToHashSet();
@@ -173,5 +177,5 @@ public sealed class ProjectGame : Game
     };
 
     private View? _view;
-    public override Scene Draw(bool is3D, float aspect, float yaw) => (_view ??= new(this)).Draw(this, aspect);
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_view ??= new(this)).Draw(this, blend, aspect);
 }

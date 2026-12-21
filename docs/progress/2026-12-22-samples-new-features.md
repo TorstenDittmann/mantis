@@ -11,14 +11,14 @@ Related work: LIT-03 baked light, VFX-03 impacts, AI behavior and navigation, jo
 | [Watchpost](../../samples/Watchpost) | The guard plans around walls. The replay ends at tick 820 instead of 816 |
 | [Breakwater](../../samples/Breakwater) | Guards decide with a behavior tree and report why. The replay is unchanged |
 | [Outpost](../../samples/Outpost) | Two lanterns on ropes, and a hangar room with the shutter as its portal |
-| [Crossing](../../samples/Crossing) | The courier is the skinned human built for the Courtyard, driven by an animation state machine. |
+| [Crossing](../../samples/Crossing) | The courier is the skinned human built for the Courtyard, driven by an animation state machine. He vaults the sandbags with full-body IK, one hand planted on the top bag. |
 | [Crossing](../../samples/Crossing), [First Light](../../samples/FirstLight) | Generated soundscapes through an audio environment |
 
 Tried and left out: baking Lamplighter darkened it, because its lanterns fade and cannot be baked. Impact effects in Starfall and Breakwater need `Scene.Lighting`, which changes how their unlit art is drawn.
 
 | Check | Result |
 | --- | --- |
-| `dotnet test -c Release` | 1,231 passed, 1 skipped |
+| `dotnet test -c Release` | 1,238 passed, 1 skipped |
 | `dotnet run tests/examples-smoke.cs` | Passed |
 | `threshold-smoke`, `clerestory-smoke`, `undercroft-smoke` with web exports, `cloister-smoke` | Passed |
 | `Mantis.ThresholdBench -- --check` | Zero bytes allocated over 960 frames |
