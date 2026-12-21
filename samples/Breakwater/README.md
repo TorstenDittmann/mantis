@@ -28,7 +28,7 @@ mantis export web --project samples/Breakwater --out artifacts/harbor
 
 ## How it works
 
-[Game.cs](Game.cs) runs four patrols, sight tests, timed damage and the objective at 60 Hz. The seed changes patrol timing. At seed 0 the scripted route hits the barricade at 102, breaches it at 121, stuns two guards at 178, takes the case at 387 and extracts with one heart at 729. A [behavior tree](../../docs/ai.md) picks whether a guard recovers, takes aim or walks its beat, and `decision` in its state says why. Inspect the player, mission, barricade, sentry, warden, watchman or courier by name.
+[Game.cs](Game.cs) runs four patrols, sight tests, timed damage and the objective at 60 ticks per second. The seed changes patrol timing. At seed 0 the scripted route hits the barricade at 102, breaches it at 121, stuns two guards at 178, takes the case at 387 and extracts with one heart at 729. A [behavior tree](../../docs/ai.md) picks whether a guard recovers, takes aim or walks its beat, and `decision` in its state says why. Inspect the player, mission, barricade, sentry, warden, watchman or courier by name.
 
 [Environment.cs](Environment.cs) builds the harbor from the collision grid and a [palette of models and colors](Assets/manifest.json). [Actors.cs](Actors.cs) renders the patrols, sight lines, breach debris and HUD. The camera and effects never advance the simulation. [Audio.cs](Audio.cs) maps events to cached effects.
 

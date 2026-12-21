@@ -103,6 +103,8 @@ Start with a small courtyard door containing glass, painted timber and a brass h
 
 Issues: [`ENV-01`](https://github.com/TorstenDittmann/mantis/issues/280) · [`LAND-01`](https://github.com/TorstenDittmann/mantis/issues/281) · [`LAND-02`](https://github.com/TorstenDittmann/mantis/issues/282) · [`LAND-03`](https://github.com/TorstenDittmann/mantis/issues/283)
 
+[Ridgeway](../samples/Ridgeway) is the reference for [heightmap terrain](terrain.md). A courier walks over seeded hills, through a cut that the player digs, and finds it unchanged after the ground was evicted.
+
 #### Atmosphere and weather
 
 Issues: [`ENV-02`](https://github.com/TorstenDittmann/mantis/issues/284) · [`SKY-01`](https://github.com/TorstenDittmann/mantis/issues/285) · [`SKY-02`](https://github.com/TorstenDittmann/mantis/issues/286)
@@ -132,6 +134,8 @@ Issues: [`ANIM-01`](https://github.com/TorstenDittmann/mantis/issues/292) · [`A
 #### Physics and traversal
 
 Issues: [`PHYS-01`](https://github.com/TorstenDittmann/mantis/issues/301) · [`PHYS-02`](https://github.com/TorstenDittmann/mantis/issues/302) · [`PHYS-03`](https://github.com/TorstenDittmann/mantis/issues/303) · [`PHYS-04`](https://github.com/TorstenDittmann/mantis/issues/304) · [`PHYS-05`](https://github.com/TorstenDittmann/mantis/issues/305)
+
+[Keystone](../samples/Keystone) is the reference for [breakable structures](structures.md). A hall holds without one pillar, falls without the second and is the same ruin after its area streams out and back.
 
 #### AI, sound and camera direction
 

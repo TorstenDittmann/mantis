@@ -1,5 +1,7 @@
 # Editable voxel worlds
 
+For open ground, use [heightmap terrain](terrain.md). Both work together in one scene.
+
 [Outpost's ice drifts](../samples/Outpost/Drifts.cs) use one grid for torch hits, movement collisions and rendering. Headless runs need only `Mantis.Core`. The optional mesh cache lives in `Mantis.Rendering`.
 
 ## Address cells

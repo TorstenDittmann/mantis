@@ -57,7 +57,7 @@ public sealed partial class RigidWorld
 
     public Vector3 Gravity { get; set; }
 
-    /// <summary>Solver sub-steps per tick. Four keeps tall stacks upright at 60 Hz.</summary>
+    /// <summary>Solver sub-steps per tick. Four keeps tall stacks upright at 60 ticks per second.</summary>
     public int Substeps { get; init; } = 4;
 
     /// <summary>Contact stiffness in hertz. Contacts with static bodies use twice this value.</summary>
@@ -83,6 +83,7 @@ public sealed partial class RigidWorld
     /// <summary>Resists rolling on contacts involving a sphere, as a lever arm in world units.</summary>
     public float RollingResistance { get; init; } = .02f;
 
+    /// <summary>Body slots in use, including removed ones. Ids run from zero.</summary>
     public int Count => _bodies.Count;
 
     public long Tick { get; private set; }
@@ -118,7 +119,11 @@ public sealed partial class RigidWorld
             inertia += i + (Mat3.Identity * Dot(d, d) - Mat3.Outer(d, d)) * m;
         }
 
-        int id = _bodies.Count;
+        int id = FreeBody(shapes.Length);
+        bool reused = id >= 0;
+        if (!reused) id = _bodies.Count;
+        int firstPart = reused ? _bodies[id].FirstPart : _parts.Count;
+        var free = inertia.Inverse();
         var body = new Body
         {
             Motion = motion,
@@ -129,11 +134,13 @@ public sealed partial class RigidWorld
             Restitution = restitution,
             Mass = mass,
             InverseMass = motion == RigidMotion.Dynamic ? 1 / mass : 0,
-            InverseInertia = motion == RigidMotion.Dynamic ? inertia.Inverse() : Mat3.Zero,
-            FirstPart = _parts.Count,
+            InverseInertia = motion == RigidMotion.Dynamic ? free : Mat3.Zero,
+            FreeInverseInertia = free,
+            FirstPart = firstPart,
             PartCount = shapes.Length
         };
         float inner = float.PositiveInfinity, outer = 0;
+        int slot = firstPart;
         foreach (var shape in shapes)
         {
             var part = new RigidPart
@@ -143,8 +150,13 @@ public sealed partial class RigidWorld
                 LocalPosition = shape.Position - center,
                 LocalRotation = shape.Rotation
             };
-            _order.Add(_parts.Count);
-            _parts.Add(part);
+            _order.Add(slot);
+            if (reused) _parts[slot++] = part;
+            else
+            {
+                _parts.Add(part);
+                slot++;
+            }
             if (shape.Hull is null)
             {
                 outer = MathF.Max(outer, Length(part.LocalPosition) + shape.Radius);
@@ -160,7 +172,12 @@ public sealed partial class RigidWorld
         }
         body.MaxExtent = outer;
         body.MinExtent = inner;
-        _bodies.Add(body);
+        if (reused)
+        {
+            _bodies[id] = body;
+            _removedBodies--;
+        }
+        else _bodies.Add(body);
         PoseParts(id);
         return id;
     }
@@ -254,7 +271,7 @@ public sealed partial class RigidWorld
 
     private ref Body Get(int id)
     {
-        if ((uint)id >= (uint)_bodies.Count) throw new ArgumentOutOfRangeException(nameof(id));
+        if (!Contains(id)) throw new ArgumentOutOfRangeException(nameof(id));
         return ref System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bodies)[id];
     }
 
@@ -610,6 +627,7 @@ public sealed partial class RigidWorld
             m.Static = a.InverseMass == 0 || b.InverseMass == 0;
             m.RollingMass = InverseOf((a.WorldInverseInertia.Trace + b.WorldInverseInertia.Trace) / 3);
             m.RollingImpulse = default;
+            m.Impulse = m.Speed = 0;
             for (int k = m.First; k < m.First + m.Count; k++)
             {
                 ref var p = ref _points[k];
@@ -619,6 +637,7 @@ public sealed partial class RigidWorld
                 p.AdjustedSeparation = p.Separation - Dot(p.AnchorB - p.AnchorA, m.Normal);
                 p.RelativeVelocity = Dot(m.Normal, RelativeVelocity(a, b, p.AnchorA, p.AnchorB));
                 p.MaxNormalImpulse = 0;
+                m.Speed = MathF.Max(m.Speed, -p.RelativeVelocity);
             }
         }
 
@@ -675,6 +694,7 @@ public sealed partial class RigidWorld
                 impulse = total - p.NormalImpulse;
                 p.NormalImpulse = total;
                 p.MaxNormalImpulse = MathF.Max(p.MaxNormalImpulse, impulse);
+                m.Impulse += impulse;
                 Apply(ref a, ref b, p.AnchorA, p.AnchorB, Scale(m.Normal, impulse));
             }
         }
@@ -747,6 +767,8 @@ public sealed partial class RigidWorld
             totalNormal += total;
             Apply(ref a, ref b, p.AnchorA, p.AnchorB, Scale(m.Normal, impulse));
         }
+        // The relaxed impulse is what this sub-step really applied.
+        if (!useBias) m.Impulse += totalNormal;
         for (int k = m.First; k < m.First + m.Count; k++)
         {
             ref var p = ref _points[k];
@@ -860,8 +882,9 @@ public sealed partial class RigidWorld
         public Vector3 LocalCenter, Center, Velocity, AngularVelocity;
         public Quaternion Rotation;
         public float Mass, InverseMass, Friction, Restitution, MinExtent, MaxExtent, SleepTime;
-        public Mat3 InverseInertia, WorldInverseInertia;
-        public bool Sleeping, Solving;
+        // FreeInverseInertia applies when the body is dynamic, whatever it is now.
+        public Mat3 InverseInertia, FreeInverseInertia, WorldInverseInertia;
+        public bool Sleeping, Solving, Removed;
         public int FirstPart, PartCount;
         public Vector3 DeltaPosition;
         public Quaternion StartRotation, DeltaRotation;
@@ -874,6 +897,8 @@ public sealed partial class RigidWorld
         public Vector3 Normal, Tangent1, Tangent2;
         public float Friction, Restitution, Rolling, RollingMass;
         public Vector3 RollingImpulse;
+        // The momentum exchanged over the tick and the fastest approach before it.
+        public float Impulse, Speed;
         public bool Active, Static;
     }
 

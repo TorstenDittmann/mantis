@@ -20,7 +20,11 @@ public readonly record struct NavBody
 }
 
 /// <summary>One walkable rectangle for the feet center. Height applies at Min. Gradient is rise per unit in X and Z.</summary>
-public readonly record struct NavSurface(Vector2 Min, Vector2 Max, float Height, Vector2 Gradient);
+public readonly record struct NavSurface(Vector2 Min, Vector2 Max, float Height, Vector2 Gradient)
+{
+    /// <summary>The surface follows the terrain instead of a plane. Read heights from <see cref="Core.Terrain.Height"/>.</summary>
+    public bool Terrain { get; init; }
+}
 
 /// <summary>
 /// The shortest route over the XZ plane, from the start to the end. When the goal cannot be reached,
@@ -32,9 +36,10 @@ public sealed record NavPath(IReadOnlyList<Vector3> Points, float Length, bool C
 /// Walkable surfaces for one body size, built from the boxes and ramps that the character motor collides with.
 /// Solids are grown by the body's half size, so a point on the mesh is a place where the whole body fits.
 /// The mesh is split into square tiles, and a change rebuilds only the tiles it touches. Results depend on the
-/// current geometry and not on the order of earlier changes. Queries share scratch memory: use one thread.
+/// current geometry and not on the order of earlier changes. Terrain, if given, is walkable where it is resident
+/// and not too steep, and its tiles and edits update the mesh without further calls. Queries share scratch memory: use one thread.
 /// </summary>
-public sealed partial class NavMesh
+public sealed partial class NavMesh : IDisposable
 {
     private const int MaxTiles = 1 << 20;
     private readonly Dictionary<(int X, int Z), Tile> _tiles = [];
@@ -52,7 +57,8 @@ public sealed partial class NavMesh
     public int TilesBuilt { get { Refresh(); return _tilesBuilt; } }
     private int _tilesBuilt;
 
-    public NavMesh(NavBody body, ReadOnlySpan<PhysicsBox> solids, ReadOnlySpan<WalkRamp> ramps = default, float tileSize = 8)
+    public NavMesh(NavBody body, ReadOnlySpan<PhysicsBox> solids, ReadOnlySpan<WalkRamp> ramps = default, float tileSize = 8,
+        Terrain? terrain = null)
     {
         if (body.HalfSize == default) throw new ArgumentException("Initialize the body.", nameof(body));
         if (!float.IsFinite(tileSize) || tileSize < 2 * MathF.Max(body.HalfSize.X, body.HalfSize.Z))
@@ -62,6 +68,13 @@ public sealed partial class NavMesh
         foreach (ref readonly var solid in solids) Assign(solid, null);
         foreach (ref readonly var ramp in ramps) Assign(ramp, null);
         _dirty.UnionWith(_tiles.Keys);
+        _terrain = terrain;
+        if (terrain is not null)
+        {
+            foreach (var t in terrain.Tiles)
+                MarkTerrain(new(t.X * TerrainTile.Size, t.Z * TerrainTile.Size, (t.X + 1) * TerrainTile.Size, (t.Z + 1) * TerrainTile.Size));
+            terrain.Changed += MarkTerrain;
+        }
         Refresh();
     }
 
@@ -124,7 +137,8 @@ public sealed partial class NavMesh
         {
             Refresh();
             return [.. _tiles.OrderBy(t => t.Key.Z).ThenBy(t => t.Key.X).SelectMany(t => t.Value.Cells).Select(c =>
-                new NavSurface(new(c.X0, c.Z0), new(c.X1, c.Z1), c.Height(c.X0, c.Z0), new(c.Gx, c.Gz)))];
+                new NavSurface(new(c.X0, c.Z0), new(c.X1, c.Z1), c.Height(c.X0, c.Z0), new(c.Gx, c.Gz))
+                    { Terrain = c.Patch is not null })];
         }
     }
 
@@ -200,6 +214,7 @@ public sealed partial class NavMesh
     {
         public readonly List<PhysicsBox> Solids = [];
         public readonly List<WalkRamp> Ramps = [];
+        public Patch? Patch;
         public Cell[] Cells = [];
     }
 
@@ -265,13 +280,15 @@ public sealed partial class NavMesh
             var bounds = new Rect(key.X * TileSize, key.Z * TileSize, (key.X + 1) * TileSize, (key.Z + 1) * TileSize);
             _tiles.TryGetValue(key, out var tile);
             var extra = _obstacles.Values.Where(o => !Grow(o).Clip(bounds).Empty).ToList();
-            if (tile is null && extra.Count == 0) continue;
+            var patch = _terrain is null ? null : Patch.Read(_terrain, bounds);
+            if (tile is null && extra.Count == 0 && patch is null) continue;
             tile ??= TileAt(key);
-            var cells = Decompose(bounds, [.. tile.Solids, .. extra], tile.Ramps);
+            var cells = Decompose(bounds, [.. tile.Solids, .. extra], tile.Ramps, patch);
             _tilesBuilt++;
-            bool same = cells.Length == tile.Cells.Length;
+            bool same = cells.Length == tile.Cells.Length && (patch?.Same(tile.Patch) ?? tile.Patch is null);
             for (int i = 0; same && i < cells.Length; i++) same = cells[i].Matches(tile.Cells[i]);
             if (same) continue;
+            tile.Patch = patch;
             tile.Cells = cells;
             foreach (var (x, z) in Around) relink.Add((key.X + x, key.Z + z));
         }
