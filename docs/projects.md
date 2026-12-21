@@ -113,7 +113,7 @@ A scene contains a camera matrix, clear color, an optional RGBA atlas and ordere
 
 ### Smooth motion on fast displays
 
-Gameplay always advances at a fixed 60 ticks per second, so replays, recordings and network sessions stay deterministic. The renderer is not capped: desktop play presents at the display's refresh rate and browser play draws with `requestAnimationFrame`. By default a game draws whole ticks, so a 144 Hz display shows each tick about 2.4 times.
+Gameplay always advances at a fixed 60 ticks per second, so replays, recordings and network sessions stay deterministic. The tick rate does not depend on the frame rate. Desktop play presents at the display's refresh rate. By default a game draws whole ticks, so a 144 Hz display shows each tick about 2.4 times. The browser player redraws such a game only when a tick, the camera or the canvas changes. With interpolation, it draws on every `requestAnimationFrame` the device can keep up with.
 
 To fill those frames, override `Interpolates` to return true and implement the four-argument `Draw`. The host passes the fraction of a tick elapsed since the last step. Keep the previous tick's presentation values, such as positions or the camera, in `OnReset` and `OnTick`, then blend them with `Vector3.Lerp` or `Quaternion.Slerp`. Interpolation shows the world up to one tick (16.7 ms) late. Paused, finished and pinned views, captures and headless tools draw with a blend of 1 or call the three-argument overload, so both must agree on the current tick. Never change gameplay state while drawing. [Astrolabe](../samples/Astrolabe) evaluates its camera track at a fractional tick.
 

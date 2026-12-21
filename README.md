@@ -14,7 +14,7 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. The same game r
 
 ### Gameplay and simulation
 
-- [Game loop](docs/projects.md#api) with a fixed 60 ticks per second, rendering at the display’s refresh rate and optional interpolation between ticks
+- [Game loop](docs/projects.md#api) with a fixed 60 ticks per second, independent of the frame rate, and optional interpolation for smooth motion on faster displays
 - [Custom desktop loop](docs/game-loop.md) with raw platform events and a configurable tick rate
 - [Physics](docs/physics.md) with swept box collisions, sliding, impacts and moving platforms
 - [Game AI](docs/ai.md) with behavior trees, sight and hearing checks, and decision traces that explain each change of action on a replay
