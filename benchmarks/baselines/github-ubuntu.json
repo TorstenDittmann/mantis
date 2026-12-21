@@ -1,0 +1,129 @@
+{
+  "schema": "mantis.iteration/1",
+  "revision": "e1dd0b78bff5976452e6ac136360607f65ae8996",
+  "cliSha256": "fb8c4cfe526b3e6390bd10023ccf7966a6f658a329c2e652328ddea6b914091f",
+  "environment": {
+    "label": "github-ubuntu",
+    "os": "Ubuntu 26.04.1 LTS",
+    "arch": "X64",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "affinity": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "quota": null,
+    "memory": null,
+    "processorCount": null,
+    "sdk": "11.0.101",
+    "runtimes": [
+      "Microsoft.NETCore.App 11.0.1"
+    ],
+    "configuration": "Release",
+    "sharedCompilation": false
+  },
+  "fixture": "30c9f365feac5200c2454a9cfbe0da60aff2e8d8089a331ee9b1e6ab6d19cfdf",
+  "trials": 7,
+  "warmups": 1,
+  "metrics": {
+    "create": {
+      "samplesMs": [
+        53.388,
+        54.795,
+        55.021,
+        54.162,
+        54.122,
+        54.484,
+        53.81
+      ],
+      "medianMs": 54.162,
+      "p95Ms": 55.021,
+      "madMs": 0.352
+    },
+    "coldBuild": {
+      "samplesMs": [
+        5732.767,
+        5516.13,
+        5754.321,
+        5612.748,
+        5722.173,
+        5544.609,
+        5685.012
+      ],
+      "medianMs": 5685.012,
+      "p95Ms": 5754.321,
+      "madMs": 69.309
+    },
+    "noChange": {
+      "samplesMs": [
+        2673.423,
+        2611.314,
+        2587.291,
+        2582.895,
+        2636.865,
+        2627.818,
+        2578.81
+      ],
+      "medianMs": 2611.314,
+      "p95Ms": 2673.423,
+      "madMs": 25.551
+    },
+    "edit": {
+      "samplesMs": [
+        4592.539,
+        4538.097,
+        4553.843,
+        4546.327,
+        4841.705,
+        4519.884,
+        4362.962
+      ],
+      "medianMs": 4546.327,
+      "p95Ms": 4841.705,
+      "madMs": 26.443
+    },
+    "assetChange": {
+      "samplesMs": [
+        169.275,
+        170.677,
+        169.827,
+        170,
+        168.718,
+        171.016,
+        168.75
+      ],
+      "medianMs": 169.827,
+      "p95Ms": 171.016,
+      "madMs": 0.85
+    },
+    "assetCached": {
+      "samplesMs": [
+        124.931,
+        125.5,
+        123.919,
+        124.34,
+        125.352,
+        123.789,
+        124.69
+      ],
+      "medianMs": 124.69,
+      "p95Ms": 125.5,
+      "madMs": 0.662
+    },
+    "inspectLate": {
+      "samplesMs": [
+        83.089,
+        81.742,
+        82.46,
+        82.131,
+        83.732,
+        82.381,
+        82.655
+      ],
+      "medianMs": 82.46,
+      "p95Ms": 83.732,
+      "madMs": 0.329
+    }
+  }
+}
