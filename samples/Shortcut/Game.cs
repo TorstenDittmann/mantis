@@ -16,6 +16,8 @@ public sealed class Porter(int id, int agent, NavCrowd crowd, BehaviorTree<Porte
     public int Deliveries { get; set; }
     public NavAgent Agent => crowd[agent];
     public bool ReachedGoal => Agent.Arrived;
+    /// <summary>Where the porter stood one tick ago, for drawing.</summary>
+    public Vector3 Before { get; set; } = crowd[agent].Position;
 
     // Everyone has a place of their own, so nobody waits for a spot that is taken.
     public Vector3 Pickup => new(-8.5f + id % 2, 0, -5 + id * .8f);
@@ -102,7 +104,11 @@ public sealed class ProjectGame : Game
     protected override void OnTick(GameInput input)
     {
         if (input == GameInput.Use) ChangeTheWall();
-        foreach (var porter in _porters) porter.Tree.Tick(porter, Tick);
+        foreach (var porter in _porters)
+        {
+            porter.Before = porter.Agent.Position;
+            porter.Tree.Tick(porter, Tick);
+        }
         _crowd.Step();
         foreach (var porter in _porters)
         {
@@ -166,5 +172,5 @@ public sealed class ProjectGame : Game
     }
 
     private View? _view;
-    public override Scene Draw(bool is3D, float aspect, float yaw) => (_view ??= new()).Draw(this, aspect);
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_view ??= new()).Draw(this, blend, aspect);
 }

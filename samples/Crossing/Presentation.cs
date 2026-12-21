@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 using Mantis.Rendering;
 using Mantis.Game;
 using static System.Numerics.Matrix4x4;
@@ -123,10 +124,11 @@ public sealed partial class ProjectGame
                 s.Add(_models.Mesh("barricade"), CreateTranslation(side * 2.67f, 0, 6));
         }
 
-        public Scene Draw(ProjectGame g, float aspect)
+        public Scene Draw(ProjectGame g, float blend, float aspect)
         {
-            var t = g.Seconds;
-            var p = g._courier.Feet;
+            var t = (float)g.TickAt(blend) * Physics3D.TickSeconds;
+            var stride = Stride.Lerp(g._before, g.Now, blend);
+            var p = stride.Feet;
             var camera = Shot(t, p, aspect);
             var light = Lighting.DirectionalShadow(new(p.X, 2, p.Z - 6), Sun, 46 + 18 * Crane.Sample(t));
             var scene = new Scene
@@ -134,19 +136,18 @@ public sealed partial class ProjectGame
                 Texture = _models.Atlas,
                 ViewProjection = camera.ViewProjection(aspect),
                 Lighting = new Lighting(light, new(camera.Eye, t), new(Sun, 1),
-                    new(0, 1.25f, -9, g._breach.Flash * 2.6f), new(1, .823f, .624f, .010f))
+                    new(0, 1.25f, -9, g._breach.FlashAt(blend) * 2.6f), new(1, .823f, .624f, .010f))
             };
             _world.AppendVisible(scene);
             Shapes s = _moving;
             s.Clear();
-            var v = g._courier.Velocity;
-            g._figure.Draw(scene, s, p, g._yaw, new Vector2(v.X, v.Z).Length(), t, Math.Clamp(p.Y * 1.5f, 0, 1));
+            g._figure.Draw(scene, s, blend, p, stride.Yaw, stride.Speed, t, Math.Clamp(p.Y * 1.5f, 0, 1));
             _village.Animate(s, t);
             _landscape.Animate(s, t);
             Flyover(s, t);
             var eye = camera.Eye;
             s.Box(eye.X, eye.Y, eye.Z, 360, 360, 360, 0xffffff, material: (int)Surface.Sky);
-            g._breach.Draw(s, t);
+            g._breach.Draw(s, t, blend);
             if (g._breach.Shell is { } shell) _impacts.Record(shell, Impact.Shell);
             _impacts.Advance(t);
             s.Add(Contact, CreateScale(1.31f, 1, 2.97f) * CreateRotationY(-.031f)

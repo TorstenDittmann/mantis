@@ -31,12 +31,12 @@ public sealed class ProjectGame : Game
         if (Tick % Walk == 0) Emit(new("sun", Tick % Length < Walk ? "noon" : "sunset"));
     }
 
-    public static bool Sunset(int tick) => tick % Length >= Walk;
+    public static bool Sunset(double tick) => tick % Length >= Walk;
 
     /// <summary>The same eased dolly in both halves, from the fence corner past the dial to the pergola.</summary>
-    public static CameraPose Path(int tick)
+    public static CameraPose Path(double tick)
     {
-        float t = tick % Walk / (float)Walk;
+        float t = (float)(tick % Walk / Walk);
         float eased = t * t * (3 - 2 * t);
         var from = new CameraPose(new(-7.5f, 1.75f, 8.5f), new(0, .9f, 0), 52 * PI / 180);
         var to = new CameraPose(new(6.8f, 2.3f, 3.2f), new(2.2f, .7f, -3.2f), 46 * PI / 180);
@@ -55,7 +55,7 @@ public sealed class ProjectGame : Game
     // One bake for each sun. The yard is the same, so both use the same batches. Run `mantis bake` after an edit.
     public override IEnumerable<LightBake> LightBakes() => (_yard ??= new()).Bakes();
 
-    public override Scene Draw(bool is3D, float aspect, float yaw) => (_yard ??= new()).Draw(_camera, Sunset(Tick), aspect);
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_yard ??= new()).Draw(Path(TickAt(blend)), Sunset(TickAt(blend)), aspect);
 }
 
 internal sealed class Yard

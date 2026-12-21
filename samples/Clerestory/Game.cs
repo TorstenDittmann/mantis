@@ -39,11 +39,11 @@ public sealed class ProjectGame : Game
     // Bounced light for the still parts of the set. Run `mantis bake` after moving them or the sun.
     public override IEnumerable<LightBake> LightBakes() => [(_library ??= new()).Bake()];
 
-    public override Scene Draw(bool is3D, float aspect, float yaw) => (_library ??= new()).Draw(_shot, aspect);
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_library ??= new()).Draw(Shot.At(TickAt(blend) % Period), aspect);
 
     internal readonly record struct Shot(float Phase, Vector3 Eye, Vector3 Target, float Stops)
     {
-        public static Shot At(int tick)
+        public static Shot At(double tick)
         {
             double a = tick * (Math.Tau / Period);
             float s = (float)Math.Sin(a), c = (float)Math.Cos(a);

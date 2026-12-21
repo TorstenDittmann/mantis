@@ -39,14 +39,14 @@ public sealed class ProjectGame : Game
         }
     };
 
-    public override Scene Draw(bool is3D, float aspect, float yaw) => (_reef ??= new()).Draw(_shot, aspect);
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_reef ??= new()).Draw(Shot.At(TickAt(blend)), aspect);
 }
 
 // Use one absolute clock for the animal, camera and current. The last frame joins the first.
 internal readonly record struct Shot(float Angle, float Phase, float Blend, Vector3 Center, Vector3 Eye,
     float Yaw, float Roll, float Pitch)
 {
-    public static Shot At(int tick)
+    public static Shot At(double tick)
     {
         double a = tick % 1440 * (Math.Tau / 1440);
         double phase = tick % 240 / 60d;

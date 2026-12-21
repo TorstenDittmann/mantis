@@ -52,7 +52,8 @@ try
     while (host.Running)
     {
         host.BeginFrame();
-        int frame = (int)((start + host.Ticks) % Route.Length);
+        // Blend is 1 offscreen, so a measured frame is always a whole frame of the route.
+        float frame = (float)(Math.Max(0, start + host.Ticks - 1 + (double)host.Blend) % Route.Length);
         long begin = Stopwatch.GetTimestamp();
         var scene = view.Draw(frame, (float)host.Renderer.Width / host.Renderer.Height, out var submitted);
         host.Present(scene);

@@ -9,10 +9,10 @@ public sealed partial class ProjectGame
 {
     private Quay? _quay;
 
-    public override Scene Draw(bool is3D, float aspect, float yaw)
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
-        var scene = (_quay ??= new Quay()).Draw(is3D, aspect, yaw, Tick);
-        DrawActors(scene, is3D, aspect, yaw);
+        var scene = (_quay ??= new Quay()).Draw(is3D, aspect, yaw, (float)TickAt(blend) / 60);
+        DrawActors(scene, is3D, aspect, blend);
         _quay.DrawGlows();
         return scene;
     }
@@ -78,7 +78,7 @@ public sealed partial class ProjectGame
             _halos = _glows.Build();
         }
 
-        public Scene Draw(bool is3D, float aspect, float yaw, int tick)
+        public Scene Draw(bool is3D, float aspect, float yaw, float time)
         {
             var target = new Vector3(8, is3D ? .31f : 0, 6);
             float azimuth = .30f + yaw;
@@ -91,7 +91,6 @@ public sealed partial class ProjectGame
             _scene.Add(_base, _fixed);
             _scene.Add(Geometry.Cube, _structures);
             _scene.Batches.AddRange(_scenery);
-            float time = tick / 60f;
             _scene.Add(_sea, CreateTranslation(.16f * MathF.Sin(time), 0, .035f * MathF.Cos(time)), Vector4.One);
             float angle = 1.28f * MathF.Cos(time * .57f);
             _scene.Add(_sweep, CreateRotationY(angle) * CreateTranslation(8, 2.75f, 0), Vector4.One);

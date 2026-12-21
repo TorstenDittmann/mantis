@@ -36,7 +36,7 @@ public sealed class ViewOrbitTests
         public override string Title => "Still";
         public override bool IsComplete => false;
         public override Replay<GameInput> Replay { get; } = new([]);
-        public override Scene Draw(bool is3D, float aspect, float yaw) => new();
+        public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => new();
         public override JsonObject State => [];
         protected override void OnReset() { }
         protected override void OnTick(GameInput input) { }

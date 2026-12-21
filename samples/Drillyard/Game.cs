@@ -42,6 +42,10 @@ public sealed class ProjectGame : Game, ICheckpointableGame
     // Rig-space joint rotations and positions of the previous tick, to measure how far a tick moves the pose.
     private readonly Quaternion[] _turns = new Quaternion[Rig.Bones.Count];
     private readonly Vector3[] _joints = new Vector3[Rig.Bones.Count];
+    // The pose and placement of the previous and the current tick. Draw blends them.
+    private Bone[] _before = new Bone[Rig.Bones.Count], _bones = new Bone[Rig.Bones.Count];
+    private Vector3 _lastPosition;
+    private float _lastYaw;
     private float _stepDegrees, _stepMeters;
     private Vector3 _position, _leftFoot, _rightFoot;
     private Vector2 _velocity;
@@ -139,12 +143,15 @@ public sealed class ProjectGame : Game, ICheckpointableGame
         _right.Clear();
         _printCount = 0;
         Probe();
+        Hold();
         Measure();
         _stepDegrees = _stepMeters = 0;
     }
 
     protected override void OnTick(GameInput input)
     {
+        (_before, _bones) = (_bones, _before);
+        (_lastPosition, _lastYaw) = (_position, _yaw);
         var drill = Drill[Segment(Tick)];
         var (target, turn, crouch) = (drill.Velocity, drill.Turn, drill.Crouch);
         if (drill.Name != _segment)
@@ -206,12 +213,21 @@ public sealed class ProjectGame : Game, ICheckpointableGame
 
     private void Print(Vector3 p) => _prints[_printCount++ % _prints.Length] = p;
 
-    internal Matrix4x4 Placement => Matrix4x4.CreateRotationY(_yaw) * Matrix4x4.CreateTranslation(_position);
+    private static Matrix4x4 Place(Vector3 position, float yaw) =>
+        Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(position);
+
+    // After a reset or a restored checkpoint there is no previous tick to blend from.
+    private void Hold()
+    {
+        _bones.CopyTo(_before, 0);
+        (_lastPosition, _lastYaw) = (_position, _yaw);
+    }
 
     private void Probe()
     {
-        _animator.Apply(_probe);
-        var placement = Placement;
+        _animator.Evaluate(_bones);
+        _probe.Blend(_bones, _bones, 1);
+        var placement = Place(_position, _yaw);
         _leftFoot = (_probe.BoneWorld(FootL) * placement).Translation;
         _rightFoot = (_probe.BoneWorld(FootR) * placement).Translation;
     }
@@ -325,12 +341,15 @@ public sealed class ProjectGame : Game, ICheckpointableGame
         _printCount = r.ReadInt32();
         for (int i = 0; i < _prints.Length; i++) _prints[i] = new(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
         Probe();
+        Hold();
     }
 
-    public override Scene Draw(bool is3D, float aspect, float yaw)
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         _yard ??= new(Rig);
         int count = Math.Min(_printCount, _prints.Length);
-        return _yard.Draw(_animator, Placement, _position, Tick / 60f, aspect, _prints.AsSpan(0, count));
+        var position = Vector3.Lerp(_lastPosition, _position, blend);
+        return _yard.Draw(_before, _bones, blend, Place(position, float.Lerp(_lastYaw, _yaw, blend)), position,
+            (float)TickAt(blend) / 60, aspect, _prints.AsSpan(0, count));
     }
 }

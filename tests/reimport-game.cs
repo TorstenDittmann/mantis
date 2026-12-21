@@ -89,7 +89,7 @@ public sealed class ProjectGame : Game
             throw new InvalidDataException($"Unexpected lamp position at tick {Tick}.");
     }
 
-    public override Scene Draw(bool is3D, float aspect, float yaw)
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         Vector3 aim = new(.3f, 1.45f, 0), eye = new(1.6f, 2.2f, 4), sun = Vector3.Normalize(new(-1, 2, 1));
         _scene.Lighting = new(Lighting.DirectionalShadow(aim, sun, 5), new(eye, 0), new(sun, 1), default, default);

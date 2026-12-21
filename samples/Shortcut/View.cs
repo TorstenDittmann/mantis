@@ -20,7 +20,7 @@ internal sealed class View
     private static Mesh Cube(Vector4 color, float roughness) =>
         new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(color, 0, roughness) };
 
-    public Scene Draw(ProjectGame game, float aspect)
+    public Scene Draw(ProjectGame game, float blend, float aspect)
     {
         var scene = new Scene
         {
@@ -57,14 +57,15 @@ internal sealed class View
         foreach (var porter in game.Crew)
         {
             var agent = porter.Agent;
+            var at = Vector3.Lerp(porter.Before, agent.Position, blend);
             var color = Hue(porter.Id);
-            Box(scene, _paint, agent.Position + new Vector3(0, .65f, 0), new(.5f, 1.3f, .4f), color);
-            Box(scene, _paint, agent.Position + new Vector3(0, 1.5f, 0), new(.34f), new(.85f, .66f, .5f, 1));
-            if (porter.Carrying) Box(scene, _paint, agent.Position + new Vector3(0, 1.85f, 0), new(.7f, .34f, .5f), new(.86f, .78f, .58f, 1));
+            Box(scene, _paint, at + new Vector3(0, .65f, 0), new(.5f, 1.3f, .4f), color);
+            Box(scene, _paint, at + new Vector3(0, 1.5f, 0), new(.34f), new(.85f, .66f, .5f, 1));
+            if (porter.Carrying) Box(scene, _paint, at + new Vector3(0, 1.85f, 0), new(.7f, .34f, .5f), new(.86f, .78f, .58f, 1));
             if (agent.Path is not { } path) continue;
             // Draw from the agent to the end, through the corners that are still ahead.
-            var from = agent.Position;
-            foreach (var to in path.Points.Skip(Ahead(path, agent.Position)))
+            var from = at;
+            foreach (var to in path.Points.Skip(Ahead(path, at)))
             {
                 Line(scene, from + new Vector3(0, .05f, 0), to + new Vector3(0, .05f, 0), color);
                 from = to;

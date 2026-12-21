@@ -60,11 +60,32 @@ public sealed partial class ProjectGame : CommandGame
         _shutter = _acoustics.AddPortal("shutter", new(0, 1.54f, GateZ), hangar, open: 0);
     }
 
-    private Vector3 Forward => new(Sin(_yaw) * Cos(_pitch), Sin(_pitch), -Cos(_yaw) * Cos(_pitch));
-    private Vector3 Right => new(Cos(_yaw), 0, Sin(_yaw));
-    private Vector3 Eye => _feet + new Vector3(0, _eyeHeight, 0) + Right * (.205f * _tilt);
+    /// <summary>The player's body and view on one tick. Draw blends the last two, so looking and walking stay smooth.</summary>
+    private readonly record struct Stance(Vector3 Feet, float Yaw, float Pitch, float Tilt, float EyeHeight, float Stride,
+        float Zoom, float Run, float Speed)
+    {
+        public Vector3 Forward => new(Sin(Yaw) * Cos(Pitch), Sin(Pitch), -Cos(Yaw) * Cos(Pitch));
+        public Vector3 Right => new(Cos(Yaw), 0, Sin(Yaw));
+        public Vector3 Eye => Feet + new Vector3(0, EyeHeight, 0) + Right * (.205f * Tilt);
+
+        public static Stance Lerp(Stance a, Stance b, float t)
+        {
+            if (t >= 1) return b;
+            float turn = (float)Math.IEEERemainder(b.Yaw - a.Yaw, Math.Tau);
+            return new(Vector3.Lerp(a.Feet, b.Feet, t), a.Yaw + turn * t, float.Lerp(a.Pitch, b.Pitch, t),
+                float.Lerp(a.Tilt, b.Tilt, t), float.Lerp(a.EyeHeight, b.EyeHeight, t), float.Lerp(a.Stride, b.Stride, t),
+                float.Lerp(a.Zoom, b.Zoom, t), float.Lerp(a.Run, b.Run, t), float.Lerp(a.Speed, b.Speed, t));
+        }
+    }
+
+    private Stance _before;
+    private Stance Now => new(_feet, _yaw, _pitch, _tilt, _eyeHeight, _stride, _zoom, _run, Speed);
+    private Vector3 Forward => Now.Forward;
+    private Vector3 Right => Now.Right;
+    private Vector3 Eye => Now.Eye;
     private float Speed => new Vector2(_velocity.X, _velocity.Z).Length();
-    private float Slide => _opened == 0 ? 0 : Math.Min(1, (Tick - _opened) / 20f);
+    private float Slide => SlideAt(Tick);
+    private float SlideAt(float tick) => _opened == 0 ? 0 : Math.Clamp((tick - _opened) / 20, 0, 1);
     private bool InReach => _feet.Z >= GateZ && _feet.Z <= GateZ + 2.5f && Abs(_feet.X) <= GateHalf;
 
     private bool FacingDoor()
@@ -86,11 +107,13 @@ public sealed partial class ProjectGame : CommandGame
         _fired = _rejected = -100;
         _ice.Reset();
         _lanterns.Reset();
+        _before = Now;
         Hear();
     }
 
     protected override void OnCommand(PlayerCommand command)
     {
+        _before = Now;
         _yaw = (float)Math.IEEERemainder((command.AbsoluteLook ? 0 : _yaw) + command.LookX, Math.Tau);
         _pitch = (float)Math.Clamp((command.AbsoluteLook ? 0 : _pitch) + command.LookY, -1.48, 1.48);
         _lean = (float)command.Lean;
@@ -289,5 +312,6 @@ public sealed partial class ProjectGame : CommandGame
     }
 
     private Station? _station;
-    public override Scene Draw(bool is3D, float aspect, float yaw) => (_station ??= new(this)).Draw(aspect);
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) =>
+        (_station ??= new(this)).Draw(aspect, blend);
 }

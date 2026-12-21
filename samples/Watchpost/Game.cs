@@ -101,10 +101,12 @@ public sealed class ProjectGame : Game
         _resumed = false;
         _path = null;
         _tree.Reset();
+        _before = Now;
     }
 
     protected override void OnTick(GameInput input)
     {
+        _before = Now;
         MoveIntruder(input);
         Perceive();
         var before = _tree.Active;
@@ -295,10 +297,24 @@ public sealed class ProjectGame : Game
         }
     }
 
-    private Yard? _yard;
-    public override Scene Draw(bool is3D, float aspect, float yaw) => (_yard ??= new()).Draw(this, aspect);
+    /// <summary>What moves in the picture. Draw blends the last two ticks.</summary>
+    internal readonly record struct Look(Vector3 Guard, Vector3 Intruder, float Yaw, Vector3 LastSeen, Vector3 SightPoint)
+    {
+        public static Look Lerp(Look a, Look b, float t) => t >= 1 ? b : new(Vector3.Lerp(a.Guard, b.Guard, t),
+            Vector3.Lerp(a.Intruder, b.Intruder, t), a.Yaw + Wrap(b.Yaw - a.Yaw) * t, Near(a.LastSeen, b.LastSeen, t),
+            Near(a.SightPoint, b.SightPoint, t));
 
-    internal float Yaw => _yaw;
+        // A first sighting or a sight line that lands on another wall jumps. Only a small step is motion.
+        private static Vector3 Near(Vector3 a, Vector3 b, float t) =>
+            Vector3.DistanceSquared(a, b) < .25f ? Vector3.Lerp(a, b, t) : b;
+    }
+
+    private Look _before;
+    private Look Now => new(_guard, _intruder, _yaw, _memory.LastSeen, _sight.Point);
+
+    private Yard? _yard;
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_yard ??= new()).Draw(this, Look.Lerp(_before, Now, blend), aspect);
+
     internal Noise? LastNoise => _heardNoise;
     internal TargetMemory Memory => _memory;
 }

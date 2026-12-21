@@ -85,7 +85,7 @@ public sealed partial class ProjectGame : CommandGame
     };
 
     partial void DriveWindow(float aspect, Scene scene);
-    public override Scene Draw(bool is3D, float aspect, float yaw)
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         var scene = new Scene();
         _hud.Begin(aspect);

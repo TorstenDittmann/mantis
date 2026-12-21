@@ -38,7 +38,7 @@ async function readTrace() {
 // During playback on hardware the canvas keeps its size and the renderer's dynamic resolution
 // follows the frame budget. A software renderer still steps the canvas size with the display's
 // recent frame cadence. Neither changes the 60 Hz simulation or the camera's field of view.
-// An interpolating film draws every display refresh, blending between ticks.
+// A playing film draws every display refresh, blending between ticks.
 function cinematic(game, anchor, paused, yaw, renderer) {
     document.body.className = 'cinematic';
     canvas.removeAttribute('tabindex');
@@ -47,8 +47,7 @@ function cinematic(game, anchor, paused, yaw, renderer) {
     if (tick !== anchor) throw new Error(`Film ended at tick ${tick}, before requested tick ${anchor}.`);
     const widths = [768, 960, 1280, 1600, 1920];
     let level = renderer.software && !paused ? 0 : widths.length - 1;
-    let previous = 0, remainder = 0, elapsed = 0, frames = 0, dirty = false;
-    const smooth = !paused && (game.Interpolates?.() ?? false);
+    let previous = 0, remainder = 0, elapsed = 0, frames = 0;
 
     function draw() {
         const w = Math.max(canvas.clientWidth, 1), h = Math.max(canvas.clientHeight, 1);
@@ -58,10 +57,9 @@ function cinematic(game, anchor, paused, yaw, renderer) {
             canvas.width = width;
             canvas.height = height;
         }
-        game.Draw(true, w / h, yaw, smooth ? remainder : 1);
+        game.Draw(true, w / h, yaw, paused ? 1 : remainder);
         renderer.drawn();
         document.body.dataset.tick = tick;
-        dirty = false;
     }
 
     function frame(time) {
@@ -84,23 +82,18 @@ function cinematic(game, anchor, paused, yaw, renderer) {
             tick = game.Animate(steps);
         }
         // Skip a draw while the device is behind. The simulation keeps its pace.
-        if ((steps || smooth || dirty) && !renderer.behind) draw();
-        else if (steps) dirty = true;
+        if (!renderer.behind) draw();
         requestAnimationFrame(frame);
     }
 
     // Drag to orbit, scroll or pinch to zoom, double-click or C to return to the film's camera.
-    // A smooth film redraws every refresh anyway. Otherwise draw once per gesture.
+    // A playing film redraws every refresh anyway. A paused one draws once per gesture.
     if (game.Orbits?.()) {
         canvas.style.touchAction = 'none';
         canvas.style.cursor = 'grab';
         const turn = (x, y, steps, reset) => {
             game.Orbit(x, y, steps, reset);
-            // While the device is behind, the next frame draws the latest camera instead.
-            if (paused || !smooth) {
-                if (renderer.behind) dirty = true;
-                else draw();
-            }
+            if (paused && !renderer.behind) draw();
         };
         const pointers = new Map();
         let spread = 0;
@@ -624,7 +617,7 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer
     let live = !trace && !params.has('tick') && !autoplay, playing = live || autoplay, dirty = true;
     params.delete('replay');
     let previous = 0, remainder = 0, drag = null;
-    const actions = [], smooth = game.Interpolates?.() ?? false;
+    const actions = [];
     seek.max = end;
     const commands = controls?.bindCommands(canvas, game, {
         active: () => live && playing,
@@ -758,9 +751,9 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer
             $('#tick').textContent = 'Tick ' + tick;
             if (!live) seek.value = tick;
         }
-        // Blend from the previous tick only while ticks are still arriving.
+        // Draw every refresh and blend from the previous tick while ticks are still arriving.
         const moving = playing && !completed && (live || tick < end);
-        if (smooth && moving) dirty = true;
+        if (moving) dirty = true;
         // Skip a draw while the device is behind. The simulation keeps its pace.
         if (dirty && !renderer.behind) {
             const scale = Math.min(2, devicePixelRatio, 2560 / canvas.clientWidth);
@@ -770,7 +763,7 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer
                 canvas.width = w;
                 canvas.height = h;
             }
-            game.Draw(is3D, w / h, yaw, smooth && moving ? remainder : 1);
+            game.Draw(is3D, w / h, yaw, moving ? remainder : 1);
             renderer.drawn();
             dirty = false;
         }

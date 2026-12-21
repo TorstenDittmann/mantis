@@ -9,8 +9,8 @@ public sealed partial class ProjectGame
 {
     private Crew? _crew;
 
-    private void DrawActors(Scene scene, bool is3D, float aspect, float yaw) =>
-        (_crew ??= new Crew(this)).Draw(scene, is3D, aspect);
+    private void DrawActors(Scene scene, bool is3D, float aspect, float blend) =>
+        (_crew ??= new Crew(this)).Draw(scene, is3D, aspect, blend);
 
     // Batch the helmets and suits independently of the stride and HUD.
     private sealed class Crew(ProjectGame game)
@@ -26,10 +26,14 @@ public sealed partial class ProjectGame
         private readonly List<Instance> _suits = [];
         private readonly List<Instance> _models = [], _glow = [], _hud = [];
         private Matrix4x4 _local, _screen;
-        private float Time => game.Tick / 60f;
+        // The tick this picture shows, with its fraction.
+        private float _tick;
+        private float Time => _tick / 60;
+        private float Since(int tick) => Math.Max(0, _tick - tick);
 
-        public void Draw(Scene scene, bool perspective, float aspect)
+        public void Draw(Scene scene, bool perspective, float aspect, float blend)
         {
+            _tick = (float)game.TickAt(blend);
             _suits.Clear();
             _models.Clear();
             _glow.Clear();
@@ -82,7 +86,7 @@ public sealed partial class ProjectGame
         private Vector3 Figure(int x, int z, int oldX, int oldZ, int movedAt, int facing, bool hero, bool stunned)
         {
             // A completed simulation stops ticking, including on the last move.
-            float t = game.IsComplete ? 1 : Math.Clamp((game.Tick - movedAt) / 6f, 0, 1);
+            float t = game.IsComplete ? 1 : Math.Min(Since(movedAt) / 6, 1);
             float stride = MathF.Sin(t * MathF.PI);
             t = t * t * (3 - 2 * t);
             var pos = new Vector3(oldX + (x - oldX) * t, 0, oldZ + (z - oldZ) * t);
@@ -142,7 +146,7 @@ public sealed partial class ProjectGame
                     Box(0, .885f, i * .29f, .53f, .025f, .125f, Gold, .39f, true);
                 return;
             }
-            float p = Math.Clamp((game.Tick - game.BreachTick) / 34f, 0, 1);
+            float p = Math.Min(Since(game.BreachTick) / 34, 1);
             for (int i = 0; i < 16; i++)
             {
                 float a = i * 2.4f, radius = .1f + .34f * p;
@@ -167,7 +171,7 @@ public sealed partial class ProjectGame
             _local = CreateTranslation(GoalX, 0, GoalY);
             if (game.HasIntel)
             {
-                Sparks((game.Tick - game.IntelTick) / 42f, Gold);
+                Sparks(Since(game.IntelTick) / 42, Gold);
                 return;
             }
             Box(0, .04f, 0, .96f, .02f, .96f, Gold, glow: true, alpha: .45f);
@@ -189,14 +193,14 @@ public sealed partial class ProjectGame
 
         private void Pulse()
         {
-            int age = game.Tick - game.PulseTick;
+            float age = Since(game.PulseTick);
             if (age >= 38) return;
             _local = CreateTranslation(game.PulseX, 0, game.PulseY);
             for (int x = -PulseRadius; x <= PulseRadius; x++)
                 for (int z = -PulseRadius; z <= PulseRadius; z++)
                 {
                     int d = Math.Abs(x) + Math.Abs(z);
-                    float t = (age - 5 * d) / 23f;
+                    float t = (age - 5 * d) / 23;
                     if (d > PulseRadius || t < 0 || t >= 1 || game.Solid(game.PulseX + x, game.PulseY + z)) continue;
                     Box(x, .1f, z, .92f, .015f, .92f, Cyan, glow: true, alpha: .56f * (1 - t));
                     Box(x, .14f + .75f * t, z, .1f, .23f, .1f, Ice, glow: true, alpha: 1 - t);
@@ -238,7 +242,7 @@ public sealed partial class ProjectGame
                 Rect(x - 1, y, 2, 6, Ice);
                 Rect(x - 1, y + 7, 2, 2, Ice);
             }
-            float hit = 1 - (game.Tick - game.HitTick) / 25f;
+            float hit = 1 - Since(game.HitTick) / 25;
             if (hit > 0)
             {
                 Rect(0, 0, w, h, Red, .17f * hit);

@@ -13,9 +13,13 @@ public sealed partial class ProjectGame
     private Matrix4x4 _screen;
     private readonly Vector3[] _stars = new Vector3[270];
     private int? _skySeed;
+    // How far the picture is through the last flight tick, and the flight time it shows. A docked flight stands still.
+    private float _part, _time;
 
-    public override Scene Draw(bool is3D, float aspect, float yaw)
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
+        _part = _flew ? blend : 1;
+        _time = _flightTick - 1 + _part;
         _scene ??= new Scene { Texture = Sky.Paint() };
         _scene.Batches.Clear();
         float height = Math.Max(720, 1080 / aspect);
@@ -80,7 +84,7 @@ public sealed partial class ProjectGame
         foreach (var s in _stars)
         {
             float x = (s.X - .5f) * w;
-            float y = (.5f - (s.Y + _flightTick * (.00045f + s.Z * s.Z * .003f)) % 1) * h;
+            float y = (.5f - (s.Y + _time * (.00045f + s.Z * s.Z * .003f)) % 1) * h;
             float size = .7f + 1.2f * s.Z;
             Billboard(Sky.Solid, x, y, .998f, size, size + 5 * MathF.Pow(s.Z, 9), Ink(0xb9defe, .21f + .58f * s.Z));
             if (s.Z < .945f) continue;
@@ -105,13 +109,15 @@ public sealed partial class ProjectGame
                 Beam(x, -231 + j * 43, -9, 1.5f, 12, Cyan, lane == _lane ? .24f : .085f);
         }
 
-        float t = _flightTick * .06f;
+        float px = float.Lerp(_lastX, _x, _part), py = float.Lerp(_lastY, _y, _part);
+        float bank = float.Lerp(_lastBank, _bank, _part);
+        float t = _time * .06f;
         for (int i = 0; i < _ships.Length; i++)
         {
             ref var ship = ref _ships[i];
             if (ship.HP <= 0) continue;
             bool boss = _wave == 3;
-            float x = ship.X, y = ship.Y;
+            var (x, y) = At(ship);
             Halo(x, y, -40, boss ? 600 : 161, boss ? 290 : 133, Pink, .64f);
             int offset = boss ? 104 : 23;
             for (int side = -1; side <= 1; side += 2)
@@ -124,23 +130,26 @@ public sealed partial class ProjectGame
             Add(boss ? Crown : Raider, model, ship.Flash > _flightTick ? tint * 1.8f : tint);
         }
 
-        float phase = (_flightTick - _pulse) / 41f;
-        if (phase < 1) Orbit(_x, _y, 2, phase * 482 + 10, 72, t, Cyan, 1 - phase);
+        float phase = Math.Max(0, _time - _pulse) / 41;
+        if (phase < 1) Orbit(px, py, 2, phase * 482 + 10, 72, t, Cyan, 1 - phase);
         if (_hull == 0) return;
         for (int side = -1; side <= 1; side += 2)
         {
             int engine = _wins > 0 || _flightTick < _double ? Amber : Cyan;
-            float x = _x + side * 15, y = _y - 26;
+            float x = px + side * 15, y = py - 26;
             Halo(x, y - 8, -6, 87, 160, engine);
             Halo(x, y - 6, -4, 17, 74 + 11 * MathF.Sin(t * 3), White);
             Beam(x, y - 4, 0, 6, 12, White, .9f);
         }
         if (_shield > _flightTick)
-            Orbit(_x, _y, -8, 55, 26, t * .55f, _flightTick - _hit < 36 ? Pink : Cyan);
-        Halo(_x, _y, -25, 167, 167, Cyan, .58f);
-        Add(Fighter, CreateRotationY(_bank * .047f) * CreateRotationZ(_bank * -.014f) *
-            CreateTranslation(_x, _y, 0), _flightTick - _hit < 7 ? Ink(Pink) : Vector4.One);
+            Orbit(px, py, -8, 55, 26, t * .55f, _flightTick - _hit < 36 ? Pink : Cyan);
+        Halo(px, py, -25, 167, 167, Cyan, .58f);
+        Add(Fighter, CreateRotationY(bank * .047f) * CreateRotationZ(bank * -.014f) *
+            CreateTranslation(px, py, 0), _flightTick - _hit < 7 ? Ink(Pink) : Vector4.One);
     }
+
+    private (float X, float Y) At(in Enemy ship) =>
+        (float.Lerp(ship.LastX, ship.X, _part), float.Lerp(ship.LastY, ship.Y, _part));
 
     private void Orbit(float x, float y, float z, float r, int n, float angle, int color, float alpha = 1)
     {
@@ -155,13 +164,13 @@ public sealed partial class ProjectGame
     {
         if (_wave == 3 && _ships[0].HP > 0)
         {
-            var crown = _ships[0];
-            Halo(crown.X, crown.Y, 34, 146, 146, Amber, .54f);
-            Orbit(crown.X, crown.Y, 37, 44, 14, _flightTick * .009f, Amber);
+            var (x, y) = At(_ships[0]);
+            Halo(x, y, 34, 146, 146, Amber, .54f);
+            Orbit(x, y, 37, 44, 14, _time * .009f, Amber);
         }
         foreach (var bolt in _bolts)
         {
-            float x = bolt.X, y = bolt.Y;
+            float x = bolt.X - bolt.Dx * (1 - _part), y = bolt.Y - bolt.Dy * (1 - _part);
             if (bolt.Dy > 0)
             {
                 int color = _flightTick < _double ? Amber : Cyan;
@@ -177,16 +186,17 @@ public sealed partial class ProjectGame
             }
         }
 
-        foreach (var (x, y) in _shards)
+        foreach (var shard in _shards)
         {
+            float x = shard.X, y = shard.Y + 4 * (1 - _part);
             Halo(x, y, 14, 104, 104, 0x21ffa4);
-            Orbit(x, y, 22, 19, 8, _flightTick * .064f, 0x54ffb8);
+            Orbit(x, y, 22, 19, 8, _time * .064f, 0x54ffb8);
             Beam(x, y, 23, 18, 5, 0xaaffd9);
             Beam(x, y, 23, 5, 18, 0xaaffd9);
         }
         foreach (var burst in _sparks)
         {
-            float age = (_flightTick - burst.Born) / 32f;
+            float age = Math.Max(0, _time - burst.Born) / 32;
             int color = burst.Friendly ? Pink : Amber;
             Halo(burst.X, burst.Y, 40, 169, 169, color, 1 - age);
             for (int j = 0; j < 9; j++)

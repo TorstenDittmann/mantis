@@ -197,7 +197,7 @@ partial class Program
         protected override void OnReset() => _copies = Seed == 17 ? 2 : 1;
         protected override void OnTick(GameInput input) { if (input == GameInput.East) _copies++; }
 
-        public override Scene Draw(bool is3D, float aspect, float yaw)
+        public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
         {
             var scene = new Scene();
             Vertex V(float x, float y) => new(new(x, y, .5f), Vector3.UnitZ, Vector4.One, default);

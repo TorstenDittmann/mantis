@@ -237,8 +237,8 @@ try
             ["pass"] = debug == DebugView.None ? null : RenderDebug.Name(debug), ["draws"] = draws, ["pixel"] = pixel
         };
     }
-    // Live play presents every display refresh. Between ticks, an interpolating game draws
-    // partway from the previous tick so 120 Hz and faster displays show smooth motion.
+    // Live play presents every display refresh. Between ticks, a frame shows the world partway
+    // from the previous tick, so the frame rate never depends on the tick rate.
     void DrawBlended(float blend)
     {
         (width, height) = (host.Width, host.Height);

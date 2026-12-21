@@ -18,7 +18,9 @@ internal sealed class Courier
         Left = Model.FindBone("ball_l"), Right = Model.FindBone("ball_r");
 
     private readonly Animator _animator = Graph.CreateAnimator();
-    private readonly SkinPose _pose = Model.CreatePose(SkinningMode.Gpu);
+    // The simulation reads the current tick's pose. Drawing blends the last two ticks into a pose of its own.
+    private readonly SkinPose _pose = Model.CreatePose(SkinningMode.Gpu), _drawn = Model.CreatePose(SkinningMode.Gpu);
+    private Bone[] _before = new Bone[Model.Bones.Count], _bones = new Bone[Model.Bones.Count];
     private readonly Matrix4x4 _chestRest, _neckRest;
     private readonly float _soleRest;
     private bool _leftDown, _rightDown;
@@ -51,7 +53,9 @@ internal sealed class Courier
     {
         _animator.Reset();
         _animator.Update(0);
-        _animator.Apply(_pose);
+        _animator.Evaluate(_bones);
+        _bones.CopyTo(_before, 0);
+        _pose.Blend(_bones, _bones, 1);
         _leftDown = _rightDown = true;
     }
 
@@ -62,7 +66,9 @@ internal sealed class Courier
         _animator.SetBool("grounded", grounded);
         _animator.SetBool("crouch", crouch);
         _animator.Update(1 / 60f);
-        _animator.Apply(_pose);
+        (_before, _bones) = (_bones, _before);
+        _animator.Evaluate(_bones);
+        _pose.Blend(_bones, _bones, 1);
         bool Down(int foot, ref bool down)
         {
             float height = _pose.BoneWorld(foot).M42 - _soleRest;
@@ -74,20 +80,21 @@ internal sealed class Courier
     }
 
     /// <summary>Add the figure to the scene and the gear to the shapes. Yaw zero faces negative Z.</summary>
-    public void Draw(Scene scene, Shapes s, Vector3 feet, float yaw, float speed, float seconds, float airborne)
+    public void Draw(Scene scene, Shapes s, float blend, Vector3 feet, float yaw, float speed, float seconds, float airborne)
     {
         _dressed ??= Dress();
+        _drawn.Blend(_before, _bones, blend);
         // The rig faces positive Z. The gear and the scarf face negative Z, as the game does.
         var root = CreateRotationY(yaw) * CreateTranslation(feet);
         var turned = CreateRotationY(MathF.PI);
         Instance[] here = [new(turned * root, Vector4.One)];
         foreach (var (mesh, passes) in _dressed) scene.Batches.Add(new(mesh, here) { Passes = passes, Id = "courier" });
 
-        var chest = turned * _chestRest * _pose.BoneWorld(Chest) * turned;
+        var chest = turned * _chestRest * _drawn.BoneWorld(Chest) * turned;
         float run = Math.Clamp(speed / 4.1f, 0, 1);
         s.Transform = CreateTranslation(0, 1.2f, .2f) * chest * root;
         s.Add(Files.Mesh("rucksack"), Identity);
-        var neck = CreateTranslation(0, 1.5f, .02f) * turned * _neckRest * _pose.BoneWorld(Neck) * turned;
+        var neck = CreateTranslation(0, 1.5f, .02f) * turned * _neckRest * _drawn.BoneWorld(Neck) * turned;
         Decompose(neck, out _, out var rotation, out var position);
         Scarf(s, root, new JointPose(position, rotation), run, seconds, .5f * MathF.Sin(seconds * 8) * run, airborne);
         s.Transform = Identity;
@@ -97,12 +104,12 @@ internal sealed class Courier
     private (Mesh, RenderPass)[] Dress()
     {
         var looks = Files.Scene("wardrobe");
-        var parts = new (Mesh, RenderPass)[_pose.Meshes.Count];
+        var parts = new (Mesh, RenderPass)[_drawn.Meshes.Count];
         for (int i = 0; i < parts.Length; i++)
         {
             var name = Model.Parts[i].Name;
             var look = looks.Primitives.Single(p => p.MaterialName == name).Mesh;
-            var bare = _pose.Meshes[i];
+            var bare = _drawn.Meshes[i];
             parts[i] = (new Mesh(bare.Vertices, bare.Indices)
             {
                 Surface = look.Surface, Material = look.Material, Maps = look.Maps, Skin = bare.Skin,

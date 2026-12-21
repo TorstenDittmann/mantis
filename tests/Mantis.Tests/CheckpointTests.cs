@@ -16,7 +16,7 @@ public sealed class CheckpointTests
         public override Replay<GameInput> Replay { get; } = new([
             new(2, GameInput.Use), new(3, GameInput.East), new(6, GameInput.Use), new(120, GameInput.Use),
             new(121, GameInput.North), new(241, GameInput.West), new(600, GameInput.Use)]);
-        public override Scene Draw(bool is3D, float aspect, float yaw) => new();
+        public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => new();
         public override JsonObject State => new() { ["player"] = new JsonObject { ["value"] = Value } };
         public int Value, Steps, Captures, RestoredTick, RestoredEvents;
         private readonly byte[] _scratch = new byte[sizeof(int)];
@@ -152,7 +152,7 @@ public sealed class CheckpointTests
         public override Replay<PlayerCommand> CommandReplay { get; } = new([
             new(2, new(.25, LookY: .1, Pressed: PlayerButtons.Jump, Held: PlayerButtons.Sprint, AbsoluteLook: true)),
             new(3, new(.5, Released: PlayerButtons.Jump))]);
-        public override Scene Draw(bool is3D, float aspect, float yaw) => new();
+        public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => new();
         public override JsonObject State => new() { ["player"] = new JsonObject { ["x"] = X } };
         protected override void OnReset() => X = 0;
         protected override void OnCommand(PlayerCommand command)

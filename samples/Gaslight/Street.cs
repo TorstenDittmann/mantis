@@ -6,7 +6,7 @@ namespace MantisProject;
 
 /// <summary>
 /// The lamps and camera route of a night market street, shared with the cross-host light test.
-/// Everything here depends only on the tick, so the test can rebuild any frame of the sample.
+/// Everything here depends only on the tick, which may be fractional, so the test can rebuild any frame of the sample.
 /// </summary>
 public static class Street
 {
@@ -25,7 +25,7 @@ public static class Street
     ];
 
     /// <summary>Lamps in a fixed order. The four swinging gate lanterns request shadows and come first.</summary>
-    public static LocalLight[] Lights(int tick, LocalLight[]? reuse = null)
+    public static LocalLight[] Lights(float tick, LocalLight[]? reuse = null)
     {
         var lights = reuse ?? new LocalLight[Count];
         int n = 0;
@@ -52,7 +52,7 @@ public static class Street
         // Garlands sag across the street every six meters. One in ten is dark, and the gap travels.
         for (int g = 0; g < Garlands; g++)
         {
-            bool dark = (tick / 30 + g) % 10 == 0;
+            bool dark = ((int)tick / 30 + g) % 10 == 0;
             for (int i = 0; i < GarlandLamps; i++)
             {
                 float x = -4 + .5f * i, sag = .6f * (1 - x * x / 16);
@@ -76,7 +76,7 @@ public static class Street
     /// Walk down the street at eye height, rise on a crane over the far end, then swing up to a high view
     /// of the whole street. Each move eases in and out.
     /// </summary>
-    public static CameraPose Camera(int tick)
+    public static CameraPose Camera(float tick)
     {
         tick = Math.Clamp(tick, 0, Length);
         float fov = 62 * PI / 180;

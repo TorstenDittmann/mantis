@@ -49,7 +49,7 @@ public sealed class ProjectGame : Game
         }
     }
 
-    public override Scene Draw(bool is3D, float aspect, float yaw) => (_square ??= new()).Draw(_shot, aspect);
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_square ??= new()).Draw(Shot.At(TickAt(blend)), aspect);
 }
 
 internal readonly record struct Shot(Vector3 Eye, Vector3 Lamp, float Swing, float Amber, float Blue, float Phase)
@@ -58,9 +58,9 @@ internal readonly record struct Shot(Vector3 Eye, Vector3 Lamp, float Swing, flo
     public const float Arm = 2.51f, Bearing = -.19f;
     public static readonly Vector3 Hook = new(-.6f, 4.67f, .09f);
 
-    public static Shot At(int tick)
+    public static Shot At(double tick)
     {
-        int t = tick % Length;
+        double t = tick % Length;
         double a = t * (Math.Tau / Length);
         // Five swings in 16 seconds. For a 2.51 m chain, 2π sqrt(L/g) ≈ 3.18 s.
         double swing = -.326 * Math.Cos(a * 5 + .32);
@@ -71,7 +71,7 @@ internal readonly record struct Shot(Vector3 Eye, Vector3 Lamp, float Swing, flo
             (float)(4.78 + .31 * Math.Cos(a)));
         float Fade(int start, int end)
         {
-            float u = Math.Clamp((t - start) / (float)(end - start), 0, 1);
+            float u = Math.Clamp((float)((t - start) / (end - start)), 0, 1);
             return u * u * (3 - 2 * u);
         }
         float amber = 1 - Fade(300, 420) + Fade(744, 840);

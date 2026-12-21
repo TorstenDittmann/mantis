@@ -5,6 +5,13 @@ using static System.MathF;
 
 namespace MantisProject;
 
+/// <summary>What a visitor looks like on one tick. Draw blends the last two.</summary>
+public readonly record struct Stance(Vector3 Position, float Speed, float Heading, float Walked)
+{
+    public static Stance Lerp(Stance a, Stance b, float t) => t >= 1 ? b : new(Vector3.Lerp(a.Position, b.Position, t),
+        float.Lerp(a.Speed, b.Speed, t), float.Lerp(a.Heading, b.Heading, t), float.Lerp(a.Walked, b.Walked, t));
+}
+
 /// <summary>One visitor. A behavior tree decides whether to browse a stall or walk to the next one.</summary>
 public sealed class Shopper(int id, int agent, float heading)
 {
@@ -17,6 +24,8 @@ public sealed class Shopper(int id, int agent, float heading)
     public float Heading = heading;
     /// <summary>Metres walked, which drives the stride.</summary>
     public float Walked;
+    /// <summary>The previous and the current tick, for drawing.</summary>
+    public Stance Before, Now;
     internal Crowd Crowd = null!;
     internal BehaviorTree<Shopper> Tree = null!;
 }
@@ -71,8 +80,12 @@ public sealed class Crowd
                 Action("walk to a stall", s => s.Crowd.Visit(s))));
             Choose(shopper, (int)((.5f - z) / 4));
         }
+        foreach (var shopper in Shoppers) shopper.Before = shopper.Now = Stand(shopper);
         _camera = _crowd.Add(Street.Camera(0).Eye with { Y = 0 }, 4, .8f);
     }
+
+    private Stance Stand(Shopper shopper) =>
+        new(this[shopper].Position, this[shopper].Velocity.Length(), shopper.Heading, shopper.Walked);
 
     /// <summary>Another stall within a short walk, on either side.</summary>
     private void Choose(Shopper shopper, int near)
@@ -122,6 +135,10 @@ public sealed class Crowd
         }
         else if (tick == 600) _crowd.Remove(_camera);
         _crowd.Step();
-        foreach (var shopper in Shoppers) shopper.Walked += _crowd[shopper.Agent].Velocity.Length() / 60;
+        foreach (var shopper in Shoppers)
+        {
+            shopper.Walked += _crowd[shopper.Agent].Velocity.Length() / 60;
+            (shopper.Before, shopper.Now) = (shopper.Now, Stand(shopper));
+        }
     }
 }

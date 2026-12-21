@@ -17,7 +17,7 @@ public sealed class BindingTests
         public override Replay<PlayerCommand> CommandReplay { get; } = new([
             new(1, new(Pressed: PlayerButtons.Jump, MoveY: 1)), new(2, new(Released: PlayerButtons.Jump))
         ]);
-        public override Scene Draw(bool is3D, float aspect, float yaw) => new();
+        public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => new();
         private int _height;
         protected override void OnReset() => _height = 0;
         protected override void OnCommand(PlayerCommand command)

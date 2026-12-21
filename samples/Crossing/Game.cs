@@ -19,6 +19,14 @@ public sealed partial class ProjectGame : Game
     private CharacterMotor _courier = null!;
     private bool _jumped, _vaulted, _passed, _arrived;
     private float _yaw;
+    /// <summary>The courier's motion on one tick. Draw blends the last two.</summary>
+    private readonly record struct Stride(Vector3 Feet, float Yaw, float Speed)
+    {
+        public static Stride Lerp(Stride a, Stride b, float t) => t >= 1 ? b
+            : new(Vector3.Lerp(a.Feet, b.Feet, t), float.Lerp(a.Yaw, b.Yaw, t), float.Lerp(a.Speed, b.Speed, t));
+    }
+    private Stride _before;
+    private Stride Now => new(_courier.Feet, _yaw, new Vector2(_courier.Velocity.X, _courier.Velocity.Z).Length());
     private float Seconds => Tick * Physics3D.TickSeconds;
     private readonly AnimationCurve _duck = new(new(10.7f, 0), new(11.65f, .58f),
         new(12.94f, .69f), new(13.13f, 1), new(14.16f, .88f), new(14.88f, 0));
@@ -31,12 +39,14 @@ public sealed partial class ProjectGame : Game
         _jumped = _vaulted = _passed = _arrived = false;
         _steps = 0;
         _figure.Reset();
+        _before = Now;
         Listen();
     }
 
     // The director only requests velocities and a jump. Contact resolution determines the actual route.
     protected override void OnTick(GameInput input)
     {
+        _before = Now;
         bool intact = !_breach.Open, quiet = _breach.Shell is null;
         _breach.Step(Tick);
         if (quiet && _breach.Shell is not null) Emit(new("fired", "wall"));
@@ -106,6 +116,6 @@ public sealed partial class ProjectGame : Game
     };
 
     private Presentation? _view;
-    public override Scene Draw(bool is3D, float aspect, float yaw) =>
-        (_view ??= new Presentation()).Draw(this, aspect);
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) =>
+        (_view ??= new Presentation()).Draw(this, blend, aspect);
 }

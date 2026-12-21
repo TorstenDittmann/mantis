@@ -67,7 +67,7 @@ public sealed class ProjectGame : Game
         _scene.Batches.Add(_needles[0]);
     }
 
-    public override Scene Draw(bool is3D, float aspect, float yaw)
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         _scene.ViewProjection = CreateLookAt(new(0, 0, 500), Vector3.Zero, Vector3.UnitY) *
             CreateOrthographic(360 * aspect, 360, 1, 1000);
