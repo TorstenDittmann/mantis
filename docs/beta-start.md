@@ -1,6 +1,6 @@
 # Mantis 0.4.0-beta.7
 
-Build a C# game with a coding agent on a CPU. The game you create can run a verified 60 Hz replay, switch between 2D and 3D and export to a browser with WebGPU. The [compatibility notes](beta-compatibility.md) cover upgrade, rollback and known issues.
+Build a C# game with a coding agent on a CPU. The game you create can run a verified, deterministic replay, switch between 2D and 3D and export to a browser with WebGPU. The [compatibility notes](beta-compatibility.md) cover upgrade, rollback and known issues.
 
 ## Install the local tool
 

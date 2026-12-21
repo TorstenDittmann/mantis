@@ -255,4 +255,20 @@ public class RigidBallTests
         int rope = world.AddRope(post, bar, Vector3.Zero, new(0, -.5f, 0));
         Assert.Throws<ArgumentException>(() => world.DriveJoint(rope, Quaternion.Identity, 1, 1, 1));
     }
+
+    [Fact]
+    public void AReusedBodyIdForgetsItsIgnoredPairs()
+    {
+        var world = new RigidWorld();
+        world.Add(RigidMotion.Static, [RigidShape.Box(new(5, .5f, 5))], new(0, -.5f, 0));
+        int low = world.Add(RigidMotion.Dynamic, [RigidShape.Box(new(.5f))], new(0, .5f, 0));
+        int high = world.Add(RigidMotion.Dynamic, [RigidShape.Box(new(.5f))], new(0, 3, 0));
+        world.Ignore(low, high);
+        world.SetEnabled(high, false);
+        world.Remove(high);
+        Assert.Equal(high, world.Add(RigidMotion.Dynamic, [RigidShape.Box(new(.5f))], new(0, 1.6f, 0)));
+        Assert.True(world[high].Enabled);
+        for (int i = 0; i < 120; i++) world.Step();
+        Assert.InRange(world[high].Position.Y, 1.45f, 1.55f);
+    }
 }

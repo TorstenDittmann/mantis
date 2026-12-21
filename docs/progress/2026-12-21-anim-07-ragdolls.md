@@ -10,10 +10,12 @@ The new [Tumble](../../samples/Tumble) sample falls down stairs, is knocked over
 
 Verification:
 
-- `dotnet test tests/Mantis.Tests -c Release`: @SUITE@
+- `dotnet test tests/Mantis.Tests -c Release`: 1,306 passed, 1 skipped, after merging the breakable structures.
 - `dotnet run tests/tumble-smoke.cs -- --web`: three falls and three recoveries. The largest movement of a joint is 0.17 m per tick and the largest joint gap 0.09 m. All 2101 tick digests match in Chromium WebAssembly.
-- `dotnet run tests/rigid-stress-web-smoke.cs` and `dotnet run tests/physics-web-smoke.cs`: passed.
+- `dotnet run -c Release --project benchmarks/Mantis.PhysicsBench -- --check`, `dotnet run tests/rigid-stress-web-smoke.cs` and `dotnet run tests/physics-web-smoke.cs`: passed.
 - Captures on Lavapipe show each fall and recovery.
+
+Rigid-world saves are now version 3. Versions 1 and 2 still load.
 
 Remaining gaps:
 

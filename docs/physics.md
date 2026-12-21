@@ -1,6 +1,6 @@
 # Moving contacts and character traversal
 
-Mantis uses world units per second, Y up and a default 60 Hz simulation tick. Use `System.Numerics` and `Mantis.Core`. A `PhysicsBox` is axis-aligned and stores its center and half extents. A `MovingBox` adds a velocity. Give every actor the same start-of-tick geometry, then advance platforms once after resolving the actors.
+Mantis uses world units per second, Y up and a default simulation rate of 60 ticks per second. Use `System.Numerics` and `Mantis.Core`. A `PhysicsBox` is axis-aligned and stores its center and half extents. A `MovingBox` adds a velocity. Give every actor the same start-of-tick geometry, then advance platforms once after resolving the actors.
 
 ## Carry a character on a moving platform
 
@@ -118,13 +118,22 @@ if (state.BrokenTick == world.Tick) world.RepairJoint(hinge);
 
 Joints use the sub-steps of the contact solver at `JointHertz`. A chain of light bodies holding one 50 times heavier stretches by less than 5 %. More `Substeps` stiffen it.
 
+### Change bodies while the world runs
+
+- `SetMotion(id, motion)` turns a static body into a dynamic one where it stands, or back. Whatever rests on it wakes.
+- `Remove(id)` takes a body and its joints out of the world, and `RemoveJoint(id)` takes out one joint. The id is invalid until a later body with the same number of shapes, or a later joint, uses it again. Check with `Contains(id)`.
+- `Sleep(id)` puts a dynamic body to rest at once.
+- `Contact(i)` for `i` below `ContactCount` returns the pairs that touched in the latest tick. `Impulse` is the momentum they exchanged, so a resting body reports its weight. `Speed` is the approach speed before the contact, which tells an impact from a rest.
+
+[Breakable structures](structures.md) build on these.
+
 ### Take bodies out of the world
 
 `SetEnabled(id, false)` removes a body from collisions and frees its joints without changing any id. What rested on it wakes. Put it back with `true`, usually after `SetPose` and `SetVelocity`. `Ignore(a, b)` turns off contacts between two bodies for good, such as limbs that overlap by design. `CastStatic(from, to, out hit)` finds the first static surface between two points. [Ragdolls](animation.md#ragdolls) are built from these.
 
 ### Save and rewind
 
-`Save()` returns the poses, velocities, sleep, gravity, tick, contact impulses and every joint with its definition, drive, load and breakage. It also keeps disabled bodies and ignored pairs. `Restore(bytes)` continues bit for bit. Shapes are not in the save, so a new process first adds the same bodies in the same order with the same world settings. Joints come from the save, so do not add them first. A restore in the running world removes bodies and joints added since the save. Damaged data or a different world throws `InvalidDataException` and changes nothing. The bytes are the same on every runtime. Saves from before ball joints still load.
+`Save()` returns the poses, velocities, motion types, removed and disabled bodies, ignored pairs, sleep, gravity, tick, contact impulses and every joint with its definition, drive, load and breakage. `Restore(bytes)` continues bit for bit. Shapes are not in the save, so a new process first adds the same bodies in the same order with the same world settings. Joints come from the save, so do not add them first. A restore in the running world removes bodies and joints added since the save. Damaged data or a different world throws `InvalidDataException` and changes nothing. The bytes are the same on every runtime. Saves from earlier versions still load.
 
 ### Stress scenes
 
