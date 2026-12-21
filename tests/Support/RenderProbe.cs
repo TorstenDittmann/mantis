@@ -64,8 +64,9 @@ public static class RenderProbe
     public static string NativeWithInput(string folder, TimeSpan timeout, string input, params string[] args) =>
         Run(folder, Path.GetDirectoryName(Path.GetFullPath(folder))!, timeout, capture: true, "dotnet", ["dist/Probe.dll", .. args], input);
 
-    /// <summary>Run a built native fixture in a private X display through xvfb-run, for tests that need a window.</summary>
+    /// <summary>Run a windowed fixture directly on macOS or on a private X display under Linux.</summary>
     public static string NativeWindow(string folder, TimeSpan timeout, params string[] args) =>
+        OperatingSystem.IsMacOS() ? Native(folder, timeout, args) :
         Run(folder, Path.GetDirectoryName(Path.GetFullPath(folder))!, timeout, capture: true, "xvfb-run",
             ["-a", "env", "MANTIS_VIDEO_DRIVER=x11", "dotnet", "dist/Probe.dll", .. args]);
 
