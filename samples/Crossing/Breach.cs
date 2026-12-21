@@ -8,7 +8,7 @@ namespace MantisProject;
 /// <summary>The roadblock and the single impact that removes its central section.</summary>
 internal sealed class Breach
 {
-    private const int Impact = 780;
+    public const int Impact = 780;
     // The shell is in flight for 0.4 s. The simulation records it when it is fired, so the presentation can draw its
     // trail from the recorded event alone.
     private const int Fired = Impact - 24;

@@ -15,9 +15,10 @@ public sealed partial class ProjectGame : Game
     public override Replay<GameInput> Replay { get; } = new([new(1920, GameInput.None)]);
 
     private readonly Breach _breach = new();
+    private readonly Courier _figure = new();
     private CharacterMotor _courier = null!;
     private bool _jumped, _vaulted, _passed, _arrived;
-    private float _distance, _yaw;
+    private float _yaw;
     private float Seconds => Tick * Physics3D.TickSeconds;
     private readonly AnimationCurve _duck = new(new(10.7f, 0), new(11.65f, .58f),
         new(12.94f, .69f), new(13.13f, 1), new(14.16f, .88f), new(14.88f, 0));
@@ -26,16 +27,21 @@ public sealed partial class ProjectGame : Game
     {
         _courier = new(new(0, 0, 32), new(.235f, .875f, .235f));
         _breach.Reset(Seed);
-        _distance = _yaw = 0;
+        _yaw = 0;
         _jumped = _vaulted = _passed = _arrived = false;
+        _steps = 0;
+        _figure.Reset();
+        Listen();
     }
 
     // The director only requests velocities and a jump. Contact resolution determines the actual route.
     protected override void OnTick(GameInput input)
     {
-        bool intact = !_breach.Open;
+        bool intact = !_breach.Open, quiet = _breach.Shell is null;
         _breach.Step(Tick);
+        if (quiet && _breach.Shell is not null) Emit(new("fired", "wall"));
         if (intact && _breach.Open) Emit(new("breached", "wall"));
+        if (Tick == Breach.Impact + 22) Emit(new("collapsed", "wall"));
 
         Span<PhysicsBox> solids = stackalloc PhysicsBox[7];
         solids[0] = new(new(0, -.5f, 0), new(80, .5f, 80));
@@ -57,12 +63,12 @@ public sealed partial class ProjectGame : Game
             _jumped = true;
             Emit(new("jumped", "courier"));
         }
-        _courier.Step(target, solids[..count], jump ? 4.9f : 0, 12);
+        _courier.Step(target, solids[..count], jump ? 4.6f : 0, 12);
         var feet = _courier.Feet;
-        _distance += Vector2.Distance(new(before.X, before.Z), new(feet.X, feet.Z));
         var v = _courier.Velocity;
         float facing = v.LengthSquared() > .14f ? MathF.Atan2(-v.X, -v.Z) : _arrived ? .75f : 0;
         _yaw += (facing - _yaw) * .09f;
+        if (_figure.Step(feet, _yaw, new Vector2(v.X, v.Z).Length(), _courier.Grounded, _duck.Sample(Seconds) > .35f)) Stepped();
 
         if (!_vaulted && _jumped && _courier.Grounded && feet.Z < 5.4f)
         {
@@ -79,6 +85,7 @@ public sealed partial class ProjectGame : Game
             _arrived = true;
             Emit(new("arrived", "courier"));
         }
+        Listen();
     }
 
     private static float Quantize(float value) => MathF.Round(value, 3);

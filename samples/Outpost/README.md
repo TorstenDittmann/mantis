@@ -33,7 +33,7 @@ The replay advances at 60 ticks per second. The player starts at (0, 0, 9), look
 | Tick | Expected observation |
 | --- | --- |
 | 60 | `door.inReach` is true. Take control and press F to open the gate early. |
-| 69 | `door.open` is true and the shutter starts to lift. |
+| 69 | `door.open` is true, the shutter starts to lift and jolts the two hanging lanterns. |
 | 137 | The player turns and strafes toward the case. |
 | 189 | `supplies.collected` is true. |
 | 225 | `player.grounded` is false as the player jumps. |
@@ -56,6 +56,8 @@ dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Outpo
 ```
 
 [Game.cs](Game.cs) defines the movement, collision checks, objectives, spatial audio and route. [Drifts.cs](Drifts.cs) uses one editable grid for collision, raycasts and visible geometry. [Station.cs](Station.cs) batches static scenery on first draw. Headless runs skip the rendering work.
+
+[Lanterns.cs](Lanterns.cs) hangs two lanterns from the lintel on [ropes](../../docs/joints.md) in a rigid body world that steps with the game, so a replay swings them the same way. The hangar is a room in an [audio environment](../../docs/audio.md#rooms-portals-and-reverb) and the shutter is its portal. The pad fan is muffled until the shutter lifts.
 
 ## Station art
 
