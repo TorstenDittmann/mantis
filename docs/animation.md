@@ -49,6 +49,49 @@ Create the pose with `rig.CreatePose(SkinningMode.Gpu)`, or set `pose.Mode` late
 - Picking, geometry audits and `GpuSkin.Deformed()` use a CPU copy computed only on request. Temporal antialiasing keeps the previous deformed buffer for motion vectors.
 - The CPU mode is the reference. Use it when a game reads deformed vertices every frame.
 
+## State machines
+
+An `AnimatorGraph` describes parameters and layered state machines for one rig. Build it once and call `CreateAnimator()` for each character. [Drillyard](../samples/Drillyard) drives a jointed mannequin through walking, strafing, running, jumping, crouching, reloading and backpedaling, all while turning.
+
+```csharp
+var move = new BlendSpace("vx", "vz", [
+    new("idle", Vector2.Zero),
+    new("walk_fwd", new(0, 1.4f)), new("walk_back", new(0, -1.4f)),
+    new("walk_left", new(1.4f, 0)), new("walk_right", new(-1.4f, 0)),
+    new("run_fwd", new(0, 3.6f))
+]) { MatchSpeed = true };
+var body = new AnimatorLayer("body",
+    [new("move", move), new("crouch", crouch), new("jump", new ClipMotion("jump")) { Loop = false }],
+    [
+        new("move", "crouch", .3f, Condition.IsTrue("crouch")) { MatchPhase = true },
+        new("crouch", "move", .3f, Condition.IsFalse("crouch")) { MatchPhase = true },
+        new("move", "jump", .15f, Condition.IsTrue("jump")),
+        new("jump", "move", .15f, Condition.IsTrue("grounded")) { ExitTime = .5f },
+    ]);
+var upper = new AnimatorLayer("upper",
+    [new("ready", null), new("reload", new ClipMotion("reload")) { Loop = false }],
+    [new("ready", "reload", .15f, Condition.IsTrue("reload")), new("reload", "ready", .25f) { ExitTime = .95f }])
+    { Mask = new BoneMask(rig, ("spine", .5f), ("chest", 1)) };
+var graph = new AnimatorGraph(rig, [
+    new("vx", ParameterKind.Float), new("vz", ParameterKind.Float), new("crouch", ParameterKind.Bool),
+    new("grounded", ParameterKind.Bool, 1), new("jump", ParameterKind.Trigger), new("reload", ParameterKind.Trigger)
+], [body, upper]);
+```
+
+Set parameters and call `animator.Update(1 / 60f)` in `OnTick`. Call `animator.Apply(pose)` when drawing, or in the tick when gameplay reads a joint. Use a pose with `SkinningMode.Gpu` for gameplay so it computes only the joint palette. `Evaluate(span)` copies the blended local transforms without deforming anything.
+
+- **Transitions.** Each update advances the active states and fades, then takes at most one transition per layer. Any-state transitions (`From` null) are checked first, in order, and never restart the current state. A transition fires when all of its conditions pass and, with `ExitTime`, once the source has played that many cycles since it began. A trigger stays set for one update.
+- **Cross-fades.** Weights follow a smoothstep over the duration and always sum to one. A transition that interrupts a fade starts from the current weights, so the pose never jumps. `MatchPhase` starts the target at the source's phase in its cycle, which keeps the feet in step from a walk into a crouch walk. A layer keeps up to eight fading states and drops the faintest beyond that.
+- **Blend spaces.** `Directional`, the default, interpolates by angle around the origin and by distance from it with polar gradient bands. Put the idle clip at the origin. `Cartesian` suits axes that are not directions. All clips play at one normalized time. With `MatchSpeed`, positions are root velocities and the blended cycle plays faster or slower until its speed equals the parameters. Along an axis the direction matches too. Between clips of different cycle lengths, the longer cycle pulls the direction toward itself, so give clips in one ring similar cycles.
+- **Layers.** The first layer overrides the bind pose. An upper layer replaces the result by its weight times a `BoneMask`. A state with a null motion lets the layers below show through, so fading into and out of it fades the layer. `LayerBlend.Additive` adds the layer's difference from the bind pose, such as a landing dip on any stance. `SetLayerWeight` scales a layer at runtime.
+- **Seeking.** `Capture()` returns every parameter, state, time and fade weight, and `Restore` resumes exactly. Store it from `ICheckpointableGame` so a [replay seek](projects.md) lands inside a fade with the same pose as an uninterrupted run.
+
+### Inspect foot sliding
+
+`FootSlide` measures a foot that should be planted. Feed it the foot's world position each tick. A foot is in contact while it is within `ContactHeight` of the ground and its height changes by less than a quarter of a unit per second. The meter reports the horizontal distance, peak speed and number of contact samples. Drillyard exposes both feet, the active states, their weights and the largest joint change per tick in its state, so `mantis inspect` and traces show sliding and transition pops.
+
+`dotnet run tests/drillyard-smoke.cs` replays the drill. It prints the slide for each segment and for its steady ticks: the same velocity and a single state, which excludes starts, stops and fades. On a steady stride, a planted foot slides only because the body turns about the root. Typical peaks are 0.1 to 0.28 m/s at 0.4 to 0.8 rad/s. Starts and stops reach 1.5 to 2.8 m/s on a few ticks, because a blend from idle to a stride moves a planted foot. Correcting that needs foot locking or IK, which is [`ANIM-05`](https://github.com/TorstenDittmann/mantis/issues/296), or dedicated start and stop clips. The test then checks that the largest joint change per tick within 30 ticks of a state change stays within 25% of the largest elsewhere. Finally it seeks through checkpoints into every fade, forward and back, and compares 45 following ticks with an uninterrupted run.
+
 ## Export limits
 
 Use a binary glTF 2.0 file with a single embedded buffer. The [static GLB rules](assets.md#format-limits) for triangle geometry, material colors and external resources also apply. Export up to 64 mesh nodes and 64 skins under one armature, with at most one million vertices and three million indices in total. A mesh node without a skin becomes a rigid part that follows its parent node, such as a helmet. Parts are named after the node, then the mesh, and appear in node order. Remove embedded textures, sparse accessors, morph targets and compression. Bind transforms must be representable as translation, rotation and scale.
@@ -62,6 +105,6 @@ Use a binary glTF 2.0 file with a single embedded buffer. The [static GLB rules]
 
 ## Regression checks
 
-Run `dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~AssetRigTests|FullyQualifiedName~SkinningTests|FullyQualifiedName~GpuSkinningTests'` for multi-mesh imports, palette order, malformed imports, interpolation, weighted positions, normals, bounds and buffer reuse. [Host comparison](../tests/pelagic-smoke.cs) exercises actual uploads, seeking and images. See [test setup](testing.md#visual-checks-without-hardware-acceleration) before running it. `dotnet run tests/skinning-smoke.cs` compares GPU and CPU deformation on Vulkan and in the browser at known poses, including silhouettes, motion vectors, culled skins and cached cascades, then measures a crowd. Pass `--crowd N` to change the default of 300 characters and `--out DIR` to keep the images.
+Run `dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~AssetRigTests|FullyQualifiedName~SkinningTests|FullyQualifiedName~GpuSkinningTests'` for multi-mesh imports, palette order, malformed imports, interpolation, weighted positions, normals, bounds and buffer reuse. [Host comparison](../tests/pelagic-smoke.cs) exercises actual uploads, seeking and images. See [test setup](testing.md#visual-checks-without-hardware-acceleration) before running it. Add `FullyQualifiedName~AnimatorTests` for blend weights, matched speeds, transitions, interrupted fades, masks, additive layers, snapshots and checkpointed seeks. `dotnet run tests/skinning-smoke.cs` compares GPU and CPU deformation on Vulkan and in the browser at known poses, including silhouettes, motion vectors, culled skins and cached cascades, then measures a crowd. Pass `--crowd N` to change the default of 300 characters and `--out DIR` to keep the images.
 
 CPU deformation costs CPU time and upload bandwidth for every vertex. On Lavapipe, 300 Pelagic mantas cost 77 ms of pose time and 149 MiB of uploads per frame on the CPU, against 3.2 ms and 263 KiB on the GPU, which keeps 149 MiB of deformed buffers resident instead. These are software numbers. Measure the target scene, actor count and hardware before setting a frame budget.
