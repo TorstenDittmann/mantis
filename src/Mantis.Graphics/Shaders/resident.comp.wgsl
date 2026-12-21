@@ -124,10 +124,13 @@ fn keep(b: Block, lane: u32) -> bool {
     return intersects(center, radius);
 }
 
-// Workgroup memory starts at zero. Each lane owns a unique bit.
+// Each lane owns a unique bit. Clear the masks explicitly: some Vulkan drivers (lavapipe) reuse
+// workgroup memory across workgroups without the zero initialization WGSL promises.
 var<workgroup> masks: array<atomic<u32>, 2>;
 @compute @workgroup_size(64)
 fn mark(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) lane: u32) {
+    if (lane < 2u) { atomicStore(&masks[lane], 0u); }
+    workgroupBarrier();
     if (keep(blocks[group.x], lane)) { atomicOr(&masks[lane >> 5u], 1u << (lane & 31u)); }
     workgroupBarrier();
     if (lane == 0u) {
