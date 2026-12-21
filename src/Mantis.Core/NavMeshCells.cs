@@ -1,0 +1,233 @@
+namespace Mantis.Core;
+
+public sealed partial class NavMesh
+{
+    private const float Tolerance = CharacterMotor.ContactTolerance;
+    private const float MinPortal = .001f; // Narrower openings are rounding gaps between touching solids.
+    private const float StepMargin = .05f; // The least depth of a tread, and the distance to keep from its corners.
+
+    /// <summary>A convex piece of the mesh: an XZ rectangle on a plane.</summary>
+    private sealed class Cell(Rect r, float px, float pz, float y, float gx, float gz, bool ramp)
+    {
+        public readonly float X0 = r.X0, Z0 = r.Z0, X1 = r.X1, Z1 = r.Z1, Gx = gx, Gz = gz;
+        public readonly bool Ramp = ramp;
+        public Link[] Links = [];
+        public int Mark;
+
+        public float Height(double x, double z) => (float)(y + (x - px) * Gx + (z - pz) * Gz);
+        public bool Contains(double x, double z) => x >= X0 && x <= X1 && z >= Z0 && z <= Z1;
+        public bool Matches(Cell c) => (X0, Z0, X1, Z1, Gx, Gz, Ramp) == (c.X0, c.Z0, c.X1, c.Z1, c.Gx, c.Gz, c.Ramp)
+            && Height(X0, Z0) == c.Height(X0, Z0);
+    }
+
+    /// <summary>
+    /// A one-way opening between two cells: the segment from Lo to Hi on the line X = At or Z = At.
+    /// Side is the direction of travel along the other axis.
+    /// </summary>
+    private sealed class Link(Cell from, Cell to, bool alongZ, float at, float lo, float hi, int side, bool climbs)
+    {
+        public readonly Cell From = from, To = to;
+        public readonly bool AlongZ = alongZ;
+        public readonly float At = at, Lo = lo, Hi = hi;
+        public readonly int Side = side;
+        public readonly bool Climbs = climbs;
+        public int CornerVersion = -1;
+        public bool LoCorner, HiCorner;
+    }
+
+    // Split every walking height inside the tile into rectangles where the grown solids leave room to stand.
+    private Cell[] Decompose(Rect tile, List<PhysicsBox> solids, List<WalkRamp> ramps)
+    {
+        float tall = 2 * Body.HalfSize.Y;
+        var cells = new List<Cell>();
+        var grown = solids.Select(Grow).ToArray();
+        var order = Enumerable.Range(0, solids.Count).Where(i => !grown[i].Clip(tile).Empty)
+            .OrderBy(i => solids[i].Max.Y).ToArray();
+        var floors = new List<Rect>();
+        var blocked = new List<Rect>();
+
+        for (int i = 0; i < order.Length;)
+        {
+            // Floors within the contact tolerance count as one, at the highest of them.
+            floors.Clear();
+            blocked.Clear();
+            float first = solids[order[i]].Max.Y, height = first;
+            for (; i < order.Length && solids[order[i]].Max.Y - first <= Tolerance; i++)
+            {
+                height = solids[order[i]].Max.Y;
+                floors.Add(grown[order[i]].Clip(tile));
+            }
+            foreach (int j in order)
+                if (solids[j].Max.Y > height && solids[j].Min.Y < height + tall - Tolerance) blocked.Add(grown[j].Clip(tile));
+            // The motor does not collide with the underside of a ramp, but a body has no business inside one.
+            foreach (var ramp in ramps)
+                Add(blocked, HeightBand(ramp, Footprint(ramp).Clip(tile), height, height + tall - Tolerance));
+            Fill(floors, blocked, r => cells.Add(new(r, 0, 0, height, 0, 0, false)));
+        }
+        foreach (var ramp in ramps)
+        {
+            floors.Clear();
+            blocked.Clear();
+            var area = Footprint(ramp).Clip(tile);
+            if (area.Empty) continue;
+            floors.Add(area);
+            foreach (int j in order)
+                Add(blocked, HeightBand(ramp, grown[j].Clip(area), solids[j].Min.Y - tall + Tolerance, solids[j].Max.Y));
+            foreach (var other in ramps)
+            {
+                var shared = Footprint(other).Clip(area);
+                if (other == ramp || shared.Empty) continue;
+                float low = float.PositiveInfinity, high = float.NegativeInfinity;
+                foreach (var (x, z) in new[] { (shared.X0, shared.Z0), (shared.X1, shared.Z0), (shared.X0, shared.Z1), (shared.X1, shared.Z1) })
+                {
+                    float gap = other.Height(new(x, 0, z)) - ramp.Height(new(x, 0, z));
+                    low = MathF.Min(low, gap);
+                    high = MathF.Max(high, gap);
+                }
+                if (high > Tolerance && low < tall - Tolerance) blocked.Add(shared);
+            }
+            Fill(floors, blocked, r => cells.Add(new(r, ramp.Min.X, ramp.Min.Y, ramp.BaseHeight, ramp.Gradient.X, ramp.Gradient.Y, true)));
+        }
+        return [.. cells];
+
+        static void Add(List<Rect> list, Rect r)
+        {
+            if (!r.Empty) list.Add(r);
+        }
+    }
+
+    // The part of an area where the ramp lies strictly between two heights. A ramp that rises along both axes
+    // has slanted contours, so any overlap returns the whole area.
+    private static Rect HeightBand(WalkRamp ramp, Rect area, float low, float high)
+    {
+        if (area.Empty) return default;
+        var (gx, gz) = (ramp.Gradient.X, ramp.Gradient.Y);
+        if (gx != 0 && gz != 0)
+        {
+            float a = ramp.Height(new(gx > 0 ? area.X0 : area.X1, 0, gz > 0 ? area.Z0 : area.Z1));
+            float b = ramp.Height(new(gx > 0 ? area.X1 : area.X0, 0, gz > 0 ? area.Z1 : area.Z0));
+            return b > low && a < high ? area : default;
+        }
+        if (gx == 0 && gz == 0) return ramp.BaseHeight > low && ramp.BaseHeight < high ? area : default;
+        float g = gx != 0 ? gx : gz, origin = gx != 0 ? ramp.Min.X : ramp.Min.Y;
+        float from = origin + (low - ramp.BaseHeight) / g, to = origin + (high - ramp.BaseHeight) / g;
+        if (g < 0) (from, to) = (to, from);
+        return area.Clip(gx != 0
+            ? new(from, float.NegativeInfinity, to, float.PositiveInfinity)
+            : new(float.NegativeInfinity, from, float.PositiveInfinity, to));
+    }
+
+    // Cover the floors minus the blocked areas with rectangles whose edges are edges of the input.
+    private static void Fill(List<Rect> floors, List<Rect> blocked, Action<Rect> add)
+    {
+        var xs = Edges(floors, blocked, r => r.X0, r => r.X1);
+        var zs = Edges(floors, blocked, r => r.Z0, r => r.Z1);
+        int w = xs.Length - 1, d = zs.Length - 1;
+        if (w < 1 || d < 1) return;
+        var free = new bool[w * d];
+        foreach (var r in floors) Paint(r, true);
+        foreach (var r in blocked) Paint(r, false);
+        for (int z = 0; z < d; z++)
+            for (int x = 0; x < w; x++)
+            {
+                if (!free[z * w + x]) continue;
+                int x1 = x + 1, z1 = z + 1;
+                while (x1 < w && free[z * w + x1]) x1++;
+                while (z1 < d && !free.AsSpan(z1 * w + x, x1 - x).Contains(false)) z1++;
+                for (int row = z; row < z1; row++) free.AsSpan(row * w + x, x1 - x).Clear();
+                add(new(xs[x], zs[z], xs[x1], zs[z1]));
+            }
+
+        void Paint(Rect r, bool value)
+        {
+            int x0 = Array.BinarySearch(xs, r.X0), x1 = Array.BinarySearch(xs, r.X1);
+            for (int z = Array.BinarySearch(zs, r.Z0), end = Array.BinarySearch(zs, r.Z1); z < end; z++)
+                free.AsSpan(z * w + x0, x1 - x0).Fill(value);
+        }
+
+        static float[] Edges(List<Rect> a, List<Rect> b, Func<Rect, float> low, Func<Rect, float> high) =>
+            [.. a.Concat(b).SelectMany(r => new[] { low(r), high(r) }).Distinct().Order()];
+    }
+
+    private void Connect((int X, int Z) key, Tile tile)
+    {
+        var links = new List<Link>();
+        var near = Around.SelectMany(o => _tiles.TryGetValue((key.X + o.X, key.Z + o.Z), out var t) ? t.Cells : []).ToArray();
+        foreach (var a in tile.Cells)
+        {
+            links.Clear();
+            foreach (var b in near)
+            {
+                if (a == b) continue;
+                if (a.X1 == b.X0) Join(a, b, true, a.X1, 1);
+                else if (a.X0 == b.X1) Join(a, b, true, a.X0, -1);
+                if (a.Z1 == b.Z0) Join(a, b, false, a.Z1, 1);
+                else if (a.Z0 == b.Z1) Join(a, b, false, a.Z0, -1);
+            }
+            a.Links = [.. links];
+        }
+
+        void Join(Cell a, Cell b, bool alongZ, float at, int side)
+        {
+            float lo = alongZ ? MathF.Max(a.Z0, b.Z0) : MathF.Max(a.X0, b.X0);
+            float hi = alongZ ? MathF.Min(a.Z1, b.Z1) : MathF.Min(a.X1, b.X1);
+            if (hi - lo < MinPortal) return;
+            // Keep the part of the shared edge where the change in height is a step the motor can take.
+            // The motor climbs onto solids, but reaches a ramp only from its own height or from above.
+            float up = b.Ramp ? Tolerance : Body.StepHeight + Tolerance, down = Body.StepHeight + Tolerance;
+            bool entry = b.Ramp && !a.Ramp;
+            float r0 = Rise(lo), r1 = Rise(hi);
+            float from = lo, to = hi;
+            if (!Limit(up - r0, up - r1) || !Limit(r0 + down, r1 + down)) return;
+            // Stay clear of the height where the opening ends. The motor misses a ramp by more than its tolerance.
+            if (from > lo) from += StepMargin;
+            if (to < hi) to -= StepMargin;
+            if (to - from < MinPortal || !Treads()) return;
+            float margin = MathF.Min(StepMargin, (to - from) / 4);
+            if (Meets(from, Rise(from), -1)) from += margin;
+            if (Meets(to, Rise(to), 1)) to -= margin;
+            links.Add(new(a, b, alongZ, at, from, to, side, entry || MathF.Max(Rise(from), Rise(to)) > Tolerance));
+
+            // Whether a step up is deep enough to land on. The motor cannot climb two risers in one tick.
+            bool Treads()
+            {
+                float middle = (from + to) / 2;
+                if (b.Ramp || Rise(middle) <= Tolerance) return true;
+                var (x, z) = alongZ ? (at + side * StepMargin, middle) : (middle, at + side * StepMargin);
+                return Array.Exists(near, c => c.Contains(x, z) && MathF.Abs(c.Height(x, z) - b.Height(x, z)) <= Tolerance);
+            }
+
+            // Whether a third height touches the end of a step or of the way onto a ramp. The motor takes one step at
+            // a time, so a path must not climb two at the point where they meet, or cut the corner of a ramp.
+            bool Meets(float t, float rise, int outward)
+            {
+                if (!entry && MathF.Abs(rise) <= Tolerance) return false;
+                const float probe = .01f;
+                float beyond = t + outward * probe;
+                Cell? Probe(Cell like, float across)
+                {
+                    var (x, z) = alongZ ? (at + across, beyond) : (beyond, at + across);
+                    float level = like.Height(x, z);
+                    Cell? found = null;
+                    foreach (var c in near)
+                        if (c.Contains(x, z) && MathF.Abs(c.Height(x, z) - level) <= 2 * Body.StepHeight + probe &&
+                            (found is null || MathF.Abs(c.Height(x, z) - level) < MathF.Abs(found.Height(x, z) - level))) found = c;
+                    return found is not null && (found.Gx, found.Gz) == (like.Gx, like.Gz) &&
+                        MathF.Abs(found.Height(x, z) - level) <= Tolerance ? like : found;
+                }
+                Cell? before = Probe(a, -side * probe), after = Probe(b, side * probe);
+                return (before ?? after) is not null && (before != a || after != b);
+            }
+
+            float Rise(float t) => alongZ ? b.Height(at, t) - a.Height(at, t) : b.Height(t, at) - a.Height(t, at);
+
+            bool Limit(float f0, float f1)
+            {
+                if (f0 < 0 && f1 < 0) return false;
+                if (f0 < 0) from = MathF.Max(from, lo + (hi - lo) * (f0 / (f0 - f1)));
+                else if (f1 < 0) to = MathF.Min(to, lo + (hi - lo) * (f0 / (f0 - f1)));
+                return true;
+            }
+        }
+    }
+}

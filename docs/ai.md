@@ -73,4 +73,4 @@ mantis inspect --project samples/Watchpost watchpost.json decision --tick 500
 
 ## Limits
 
-Sight and hearing use straight lines against axis-aligned boxes. Hearing does not route sound around corners. Agents in the sample steer straight at their goal and slide along walls. Path finding around obstacles belongs to navigation meshes ([`AI-01`](https://github.com/TorstenDittmann/mantis/issues/306)).
+Sight and hearing use straight lines against axis-aligned boxes. Hearing does not route sound around corners. Agents in the sample steer straight at their goal and slide along walls. To find a way around obstacles, use a [navigation mesh and crowd](navigation.md).
