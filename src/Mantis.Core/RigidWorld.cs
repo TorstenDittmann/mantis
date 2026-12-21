@@ -57,7 +57,7 @@ public sealed partial class RigidWorld
 
     public Vector3 Gravity { get; set; }
 
-    /// <summary>Solver sub-steps per tick. Four keeps tall stacks upright at 60 Hz.</summary>
+    /// <summary>Solver sub-steps per tick. Four keeps tall stacks upright at 60 ticks per second.</summary>
     public int Substeps { get; init; } = 4;
 
     /// <summary>Contact stiffness in hertz. Contacts with static bodies use twice this value.</summary>
