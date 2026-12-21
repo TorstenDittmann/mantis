@@ -426,7 +426,7 @@ internal static class GltfPack
         if (BinaryPrimitives.ReadInt32BigEndian(data[16..]) is < 1 or > PreparedTexture.MaxSize ||
             BinaryPrimitives.ReadInt32BigEndian(data[20..]) is < 1 or > PreparedTexture.MaxSize)
             throw new InvalidDataException("PNG dimensions must be between 1 and 8192 pixels.");
-        bool convert = data[24] != 8 || data[25] is not (2 or 6) || data[28] != 0;
+        bool convert = data[24] != 8 || data[25] is not (2 or 3 or 6) || data[28] != 0;
         bool pixels = false;
         for (int offset = 8; offset <= data.Length - 12;)
         {
@@ -436,7 +436,7 @@ internal static class GltfPack
             var type = data.Slice(offset + 4, 4);
             if (type.SequenceEqual("acTL"u8) || type.SequenceEqual("fcTL"u8) || type.SequenceEqual("fdAT"u8))
                 throw new InvalidDataException("Animated PNG images are unsupported.");
-            if (type.SequenceEqual("tRNS"u8))
+            if (type.SequenceEqual("tRNS"u8) && data[25] != 3)
             {
                 if (data[24] == 16 && data[25] == 2)
                     throw new InvalidDataException("Export 16-bit RGB PNGs with a transparency key as RGBA to preserve alpha.");

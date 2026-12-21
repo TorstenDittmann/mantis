@@ -27,6 +27,24 @@ Draw the scene as usual. These sources of motion get correct motion vectors with
 - Animated meshes that rewrite their vertices and call `Mesh.MarkVerticesChanged()`, including [skinned meshes](animation.md).
 - Foliage sway from `Surface.Foliage`, using the previous `Lighting.EyeTime.W`.
 
+## Reconstruct at output resolution
+
+On the WebGPU renderer, enable temporal upscaling on the host and enable temporal AA on each lit scene. The default host keeps the existing spatial scale path.
+
+```csharp
+host.TemporalUpscaling = true;
+host.Resolution = new ResolutionSettings(null, .75f, .75f);
+scene.Temporal = new TemporalAntialiasing();
+```
+
+This example shades 1440 × 810 for a 1920 × 1080 output. Color and motion use the smaller grid. The resolve maps each output pixel to a jittered 3 × 3 input neighborhood and reprojects the unjittered coordinate into full-size history. Velocity disagreement, depth changes and local color bounds limit old samples on moving edges. The output receives grading and the HUD directly. Two HDR history images cost about 32 MiB at 1080p.
+
+Inspect `host.TemporalUpscalingActive` after drawing. Native resolution, disabled temporal AA, automatic exposure, depth of field and motion blur retain their existing paths. A scale change or cut discards old samples, so frequent changes can reduce stability. Thin moving edges and newly uncovered areas can appear softer than native. Keep jitter enabled for subpixel coverage.
+
+For a repeatable windowed comparison, `host.SetFixedOutput(1920, 1080)` pins the final image even if the OS constrains the window. Only the presentation blit fits the drawable. Use `host.SetFixedOutput(0, 0)` to resume following the window. Offscreen hosts use `Resize`.
+
+Run `dotnet run tests/temporal-upscale.cs` on a hardware device for scale, history, HUD, resize and disocclusion checks.
+
 ## Reset the history
 
 A history reset draws one frame without jitter or blending, exactly as it looks without TAA, and starts again. Hosts reset automatically on the first frame, a resize, a change between HDR and RGBA8 storage, a failed frame and when TAA is turned back on. Two cases need the game or host:
@@ -52,7 +70,7 @@ Transparent batches have no motion of their own. They use the motion of the surf
 
 Set `GpuHost.FuseMotion = true` to write velocity in an existing full, single-sample camera depth prepass. A lit scene using ambient occlusion or hierarchical depth is a good candidate. The shader uses the jittered camera matrix for coverage and the two unjittered cameras for velocity. With hierarchical depth the late draws load both depth and motion from the occluders. This can change rounding at moving edges.
 
-Check `GpuHost.MotionInDepthPass` after drawing. Multisampling, sky geometry, explicit material face culling and older prepared vertex programs keep the separate pass. Switching paths preserves temporal history. Run `mantis prepare` on the project to rebuild its surface programs after updating the engine.
+Check `GpuHost.MotionInDepthPass` after drawing. Multisampling, depth-writing sky geometry, explicit material face culling and older prepared vertex programs keep the separate pass. A custom sky with `DepthWrite = false` participates in neither depth nor motion and allows the world to share the prepass. Switching paths preserves temporal history. Run `mantis prepare` on the project to rebuild its surface programs after updating the engine.
 
 `GpuHost.ReuseDepthVertices` independently enables position sharing in the depth, shadow and motion passes. Static meshes with at least 20% repeated positions get a second index buffer. Masked surfaces, custom vertex functions, skinned meshes and meshes with vertex updates keep their original indices. Check `DepthIndexBytes` in the [profile](render-profiling.md) when weighing the memory cost.
 

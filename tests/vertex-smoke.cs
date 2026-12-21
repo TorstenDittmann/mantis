@@ -40,12 +40,13 @@ return await Check.Run(async () =>
     var output = RenderProbe.OutDirectory(args, "vertex-smoke.cs");
     using var scratch = new RenderProbe.Scratch("mantis-vertex-");
     var root = scratch.Path;
-    var (moved, still) = Prepare(root);
+    var (moved, still, sky) = Prepare(root);
     Diagnostics(root);
     var fixture = new JsonObject
     {
         ["Moved"] = Convert.ToBase64String(moved),
         ["Still"] = Convert.ToBase64String(still),
+        ["Sky"] = Convert.ToBase64String(sky),
         ["Wind"] = new JsonArray(.35, 2.4, 0, 0),
         ["Lift"] = .06,
         ["Times"] = new JsonArray([.. times.Select(t => JsonValue.Create(t))]),
@@ -58,14 +59,15 @@ return await Check.Run(async () =>
         var status = RenderProbe.Lines(RenderProbe.NativeWithInput(native, TimeSpan.FromSeconds(180), data, $"{Width}", $"{Height}", mode))[^1];
         Check.That((string?)status["temporal"] == "active", status.ToJsonString());
         // The moved surface needs its color, depth and motion programs; the still one only its color program.
-        Check.That((int)status["surfacePipelines"]! == (mode is "gpu" or "shared" ? 3 : 1), (mode, status.ToJsonString()));
+        // One extra colour pipeline for the sky, with no depth or motion variants.
+        Check.That((int)status["surfacePipelines"]! == (mode is "gpu" or "shared" ? 4 : 2), (mode, status.ToJsonString()));
     }
     for (var i = 0; i < times.Length; i++)
         Agree([.. modes.Select(mode => File.ReadAllBytes(Path.Combine(native, $"{mode}-{i}.png")))], $"desktop {i}", output);
     CompareMotion(native);
     // Multisampled, the camera depth prepass needs the moved depth program at four samples too.
     var cinematic = RenderProbe.Lines(RenderProbe.NativeWithInput(native, TimeSpan.FromSeconds(180), data, $"{Width}", $"{Height}", "gpu", "cinematic"))[^1];
-    Check.That((int)cinematic["samples"]! == 4 && (int)cinematic["surfacePipelines"]! == 4, cinematic.ToJsonString());
+    Check.That((int)cinematic["samples"]! == 4 && (int)cinematic["surfacePipelines"]! == 5, cinematic.ToJsonString());
     RenderProbe.Build(browser, "vertex", web: true);
     var pngs = await RenderProbe.WebGpu(browser, "vertex",
         [.. modes.Select(mode => (mode, (object?)new JsonObject { ["width"] = Width, ["height"] = Height, ["fixture"] = fixture.DeepClone(), ["mode"] = mode }))]);
@@ -83,6 +85,7 @@ static JsonObject Recipe(JsonObject? parameters) => new()
             ["parameters"] = parameters ?? new JsonObject { ["wind"] = new JsonArray(.35, 2.4), ["lift"] = new JsonArray(.06) },
         },
         ["still"] = "blade.glsl",
+        ["sky"] = new JsonObject { ["source"] = "sky.glsl", ["lighting"] = "unlit" },
     },
 };
 
@@ -94,6 +97,8 @@ static string Project(string root, string vertex = Vertex, JsonObject? parameter
     Directory.CreateDirectory(Path.Combine(folder, "Art"));
     File.WriteAllText(Path.Combine(folder, "Game.csproj"), "<Project />");
     File.WriteAllText(Path.Combine(folder, "Art", "blade.glsl"), Surface);
+    File.WriteAllText(Path.Combine(folder, "Art", "sky.glsl"),
+        "void unlit(inout Unlit u, SurfaceInput i) { u.color = vec3(.2, .32, .44); u.alpha = 1.; }");
     File.WriteAllText(Path.Combine(folder, "Art", "sway.glsl"), vertex);
     recipe ??= Recipe(parameters);
     recipe["license"] = "Test fixture";
@@ -101,12 +106,12 @@ static string Project(string root, string vertex = Vertex, JsonObject? parameter
     return folder;
 }
 
-static (byte[] Moved, byte[] Still) Prepare(string root)
+static (byte[] Moved, byte[] Still, byte[] Sky) Prepare(string root)
 {
     var folder = Project(root);
     var report = Cli.Json("prepare", "--project", folder);
     Check.That((string?)report["status"] == "prepared"
-        && report["surfacesCompiled"]!.AsArray().Select(n => (string)n!).Order().SequenceEqual(["moved", "still"]), report.ToJsonString());
+        && report["surfacesCompiled"]!.AsArray().Select(n => (string)n!).Order().SequenceEqual(["moved", "sky", "still"]), report.ToJsonString());
     var manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, "Assets", "manifest.json")))!;
     string Prepared(string name) => Path.Combine(folder, "Assets", (string)manifest["surfaces"]![name]!);
     var moved = JsonNode.Parse(System.IO.File.ReadAllText(Prepared("moved")))!;
@@ -137,7 +142,7 @@ static (byte[] Moved, byte[] Still) Prepare(string root)
     System.IO.File.WriteAllText(sway, Vertex);
     Cli.Output("prepare", "--project", folder);
     Console.WriteLine("prepare: seven vertex programs, reused without tools, recompiled on edit");
-    return (System.IO.File.ReadAllBytes(Prepared("moved")), System.IO.File.ReadAllBytes(Prepared("still")));
+    return (File.ReadAllBytes(Prepared("moved")), File.ReadAllBytes(Prepared("still")), File.ReadAllBytes(Prepared("sky")));
 }
 
 static void Rejected(string root, string fragment, string vertex = Vertex, JsonObject? parameters = null, JsonObject? recipe = null)

@@ -2,8 +2,8 @@
 // Usage: dotnet run tests/scene-assets-smoke.cs -- [--package Mantis.Cli.Local.VERSION.nupkg] [--pillow]
 //
 // Without --package it uses the Release CLI of this checkout. With it, it installs that local tool package.
-// --pillow also exercises offline JPEG and palette PNG conversion, which needs Python 3 with Pillow on PATH
-// for the CLI itself.
+// --pillow also exercises JPEG conversion and indexed PNG preservation in the same model.
+// Only the JPEG requires Python 3 with Pillow on PATH.
 #:project Support/Mantis.TestSupport.csproj
 #:package SkiaSharp@3.119.1
 #:package SkiaSharp.NativeAssets.Linux.NoDependencies@3.119.1
@@ -204,7 +204,7 @@ void Exercise(string work)
         .Where(p => !baseline.TryGetValue(p, out var a) || !incremental.TryGetValue(p, out var b) || a != b).ToList();
     Check.That(changed.Count == 0, $"Cold and incremental outputs differ in {string.Join(", ", changed)}");
     Console.WriteLine("Verified scene dependency tracking, rollback, cached and cold builds, CLI and MCP."
-        + (convert ? " JPEG and palette conversion verified." : ""));
+        + (convert ? " JPEG conversion and indexed PNG preservation verified." : ""));
 }
 
 // Produce loose glTF without leaving any image bytes in the geometry file.
@@ -288,9 +288,11 @@ Dictionary<string, string> Inspect(string art, string assets, JsonNode prepared,
             var raw = File.ReadAllBytes(Path.Combine(art, "loose", (string)origin["uri"]!));
             if (converted)
             {
-                // An 8-bit RGB or RGBA PNG with the same pixels.
+                // Preserve the indexed fixture byte for byte. JPEG conversion still
+                // produces RGB or RGBA. Independently verify decoded pixels below.
                 Check.That(encoded.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) && encoded[24] == 8
-                    && encoded[25] is 2 or 6, origin);
+                    && (i == 3 ? encoded[25] == 3 : encoded[25] is 2 or 6), origin);
+                if (i == 3) Check.That(encoded.AsSpan().SequenceEqual(raw), origin);
                 var (pw, ph, pixels) = Decode(encoded);
                 var (rw, rh, reference) = Decode(raw);
                 Check.That(pw == rw && ph == rh, origin);

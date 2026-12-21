@@ -84,7 +84,7 @@ jobs:
       - uses: jdx/mise-action@v5
         with:
           install_args: dotnet python
-      - name: Install Pillow for the CLI's JPEG and palette PNG conversion
+      - name: Install Pillow for the CLI's JPEG conversion
         run: python3 -m pip install Pillow
       - name: Test tag checks and simulate GitHub publication
         run: dotnet run tests/release.cs

@@ -7,7 +7,7 @@ namespace Mantis.Game;
 
 public sealed partial class Assets
 {
-    /// <summary>Read a static 8-bit RGB or RGBA PNG. The caller retains ownership of the stream.</summary>
+    /// <summary>Read a static 8-bit RGB, RGBA or indexed PNG. The caller retains ownership of the stream.</summary>
     public static Atlas ReadPng(Stream stream) => ReadPng(stream, 4096);
 
     /// <summary>Read a PNG up to maxSize pixels on each side, at most 8192 for offline texture preparation.</summary>
@@ -21,6 +21,8 @@ public sealed partial class Assets
             throw new InvalidDataException("Invalid PNG signature.");
 
         int width = 0, height = 0, channels = 0;
+        byte[]? palette = null;
+        bool transparency = false, started = false;
         using var compressed = new MemoryStream();
         Span<byte> checksum = stackalloc byte[4];
         while (true)
@@ -45,22 +47,42 @@ public sealed partial class Assets
             switch (kind)
             {
                 case "IHDR":
-                    if (width != 0 || size != 13 || data[8] != 8 || data[9] is not (2 or 6) ||
+                    if (width != 0 || size != 13 || data[8] != 8 || data[9] is not (2 or 3 or 6) ||
                         data[10] != 0 || data[11] != 0 || data[12] != 0)
-                        throw new InvalidDataException("Expected a non-interlaced, 8-bit RGB or RGBA PNG.");
+                        throw new InvalidDataException("Expected a non-interlaced, 8-bit RGB, RGBA or indexed PNG.");
                     width = BinaryPrimitives.ReadInt32BigEndian(data);
                     height = BinaryPrimitives.ReadInt32BigEndian(data[4..]);
                     if (width < 1 || width > maxSize || height < 1 || height > maxSize)
                         throw new InvalidDataException($"PNG dimensions must be between 1 and {maxSize} pixels.");
-                    channels = data[9] == 6 ? 4 : 3;
+                    channels = data[9] switch { 3 => 1, 6 => 4, _ => 3 };
+                    break;
+                case "PLTE" when channels == 1:
+                    if (started || palette != null || size is < 3 or > 768 || size % 3 != 0)
+                        throw new InvalidDataException("Invalid indexed PNG palette.");
+                    palette = new byte[size / 3 * 4];
+                    for (int i = 0; i < size / 3; i++)
+                    {
+                        data.Slice(i * 3, 3).CopyTo(palette.AsSpan(i * 4));
+                        palette[i * 4 + 3] = 255;
+                    }
+                    break;
+                case "tRNS" when channels == 1:
+                    if (started || transparency || palette == null || size > palette.Length / 4)
+                        throw new InvalidDataException("Invalid indexed PNG transparency.");
+                    // A short alpha table leaves the remaining colours opaque.
+                    for (int i = 0; i < size; i++) palette[i * 4 + 3] = data[i];
+                    transparency = true;
                     break;
                 case "IDAT":
+                    if (channels == 1 && palette == null)
+                        throw new InvalidDataException("Missing indexed PNG palette.");
+                    started = true;
                     break;
                 case "IEND":
                     if (size != 0 || compressed.Length == 0 || stream.ReadByte() != -1)
                         throw new InvalidDataException("Invalid PNG ending or missing pixel data.");
                     compressed.Position = 0;
-                    return Pixels(compressed, width, height, channels);
+                    return Pixels(compressed, width, height, channels, palette);
                 case "PLTE": // Optional suggested palette for truecolor images.
                     break;
                 default:
@@ -71,7 +93,7 @@ public sealed partial class Assets
         }
     }
 
-    private static Atlas Pixels(Stream compressed, int width, int height, int channels)
+    private static Atlas Pixels(Stream compressed, int width, int height, int channels, byte[]? palette)
     {
         using var zlib = new ZLibStream(compressed, CompressionMode.Decompress);
         var rgba = new byte[width * height * 4];
@@ -81,7 +103,7 @@ public sealed partial class Assets
         {
             int filter = zlib.ReadByte();
             zlib.ReadExactly(row);
-            // Reverse the per-row byte predictor before expanding RGB to RGBA.
+            // Filtering applies to the indices themselves, before looking up RGBA.
             for (int i = 0; i < row.Length; i++)
             {
                 int left = i < channels ? 0 : row[i - channels];
@@ -100,6 +122,14 @@ public sealed partial class Assets
             int offset = y * width * 4;
             if (channels == 4)
                 row.CopyTo(rgba, offset);
+            else if (palette != null)
+                for (int x = 0; x < width; x++)
+                {
+                    int entry = row[x] * 4;
+                    if (entry >= palette.Length)
+                        throw new InvalidDataException("Pixel outside the indexed PNG palette.");
+                    palette.AsSpan(entry, 4).CopyTo(rgba.AsSpan(offset + x * 4));
+                }
             else
                 for (int x = 0; x < width; x++)
                 {

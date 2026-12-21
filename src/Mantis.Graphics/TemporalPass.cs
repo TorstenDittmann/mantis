@@ -15,7 +15,13 @@ public partial class GpuHost
     private nint _motion, _previousMotion, _motionDepth, _motionPipeline, _mappedMotionPipeline, _temporalPipeline;
     private GPUTextureFormat _temporalFormat;
     private readonly nint[] _history = new nint[2];
-    private (int Width, int Height, GPUTextureFormat Format) _historyShape;
+    private (int Width, int Height, int OutputWidth, int OutputHeight, GPUTextureFormat Format) _historyShape;
+    /// <summary>Resolve jittered samples into output-resolution history when the world is scaled.
+    /// Requires temporal AA. Effects that need matching depth or exposure targets use the spatial fallback.</summary>
+    public bool TemporalUpscaling { get; set; }
+    /// <summary>Whether the last frame reconstructed directly at output resolution.</summary>
+    public bool TemporalUpscalingActive { get; private set; }
+    private bool _reconstruct;
     private int _historyIndex;
     // Motion vectors run for temporal anti-aliasing or motion blur. Only anti-aliasing keeps a history.
     private bool _freshHistory, _motionActive, _temporalActive;
@@ -101,13 +107,16 @@ public partial class GpuHost
 
     private long TemporalBytes => (_motion != 0 ? 16L * RenderWidth * RenderHeight : 0)
         + (_motionDepth != 0 ? 4L * RenderWidth * RenderHeight : 0)
-        + (_history[0] != 0 ? 2L * RenderWidth * RenderHeight * (_historyShape.Format == FloatColor ? 8 : 4) : 0);
+        + (_history[0] != 0 ? 2L * _historyShape.OutputWidth * _historyShape.OutputHeight * (_historyShape.Format == FloatColor ? 8 : 4) : 0);
 
     // Jitter the camera for every pass of this frame. Returns the unjittered matrix to restore.
     private Matrix4x4? BeginTemporal(RenderPlan plan, Scene scene)
     {
         _motionActive = plan.Has(FrameStage.Motion);
         _temporalActive = _motionActive && scene.Temporal.HasValue;
+        TemporalUpscalingActive = false;
+        _reconstruct = TemporalUpscaling && _temporalActive && _output != 0 &&
+            scene.AutoExposure == null && scene.DepthOfField == null && scene.MotionBlur == null;
         if (!_motionActive)
         {
             _temporal.Stop();
@@ -125,7 +134,8 @@ public partial class GpuHost
     private void PrepareTemporal()
     {
         if (!_motionActive) return;
-        var shape = (RenderWidth, RenderHeight, _worldFormat);
+        int w = _reconstruct ? Width : RenderWidth, h = _reconstruct ? Height : RenderHeight;
+        var shape = (RenderWidth, RenderHeight, w, h, _worldFormat);
         _freshHistory = false;
         try
         {
@@ -154,8 +164,8 @@ public partial class GpuHost
                 _motionDepth = Target(RenderWidth, RenderHeight, Depth, GPUTextureUsageFlags.DepthStencilTarget);
             if (_temporalActive)
             {
-                _history[0] = Target(RenderWidth, RenderHeight, _worldFormat, SampledColor);
-                _history[1] = Target(RenderWidth, RenderHeight, _worldFormat, SampledColor);
+                _history[0] = Target(w, h, _worldFormat, SampledColor);
+                _history[1] = Target(w, h, _worldFormat, SampledColor);
             }
             _historyShape = shape;
             _freshHistory = true;
@@ -441,7 +451,9 @@ public partial class GpuHost
             ];
             BindGPUFragmentSamplers(pass, 0, textures, 4);
             var feedback = scene.Temporal.GetValueOrDefault().Feedback;
-            Push(commands, new PostUniforms(new(feedback, exposure > 0 ? exposure : 1, reset ? 1 : 0, 0), default));
+            var jitter = _temporal.Jitter;
+            Push(commands, new PostUniforms(new(feedback, exposure > 0 ? exposure : 1, reset ? 1 : 0, _reconstruct ? 1 : 0),
+                new(jitter.X, -jitter.Y, 0, 0)));
             DrawGPUPrimitives(pass, 3, 1, 0, 0);
             DrawCalls++;
             Triangles++;
