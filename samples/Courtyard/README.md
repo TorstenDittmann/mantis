@@ -76,12 +76,12 @@ Rain uses few of the engine's own streaks, because they are wide close to the ca
 
 ## Files
 
-- [Level.cs](Level.cs) holds the measurements in meters, the colliders and the sheltered boxes. [Architecture.cs](Architecture.cs) builds the masonry, timber, ironwork, planting and furniture with [Mason.cs](Mason.cs).
-- [View.cs](View.cs) draws the scene and [Traveller.cs](Traveller.cs) builds the skinned figure, its clips and the animation graph.
+- [Level.cs](Level.cs) holds the measurements in meters, the colliders and the sheltered boxes. [Architecture.cs](Architecture.cs) builds the masonry, timber, ironwork, ivy and the country beyond with [Mason.cs](Mason.cs). [Props.cs](Props.cs) places the scanned plants and furniture.
+- [View.cs](View.cs) draws the scene and [Traveller.cs](Traveller.cs) dresses the skinned figure and holds its animation graph. [Scenes.cs](Scenes.cs) loads the large scenes when they are first drawn, so a headless run never decodes a texture.
 - [Sounds.cs](Sounds.cs) synthesizes the fountain, rain, fire, footsteps and mechanisms.
 - [Route.cs](Route.cs) is the recorded input, written as legs. [Game.cs](Game.cs) holds the rules, cameras and state.
 
-**Provenance.** Everything here is made for Mantis and ships under the repository's [MIT license](../../LICENSE), except the font. `courtyard.glb`, the door and its arch, and `lantern.glb` come from [Threshold](../Threshold/README.md), where their generator is kept. The plaster, limestone, oak, iron and linen finishes are generated from [Art/finishes.json](Art/finishes.json) with pinned seeds. The interface uses Noto Sans under the [SIL Open Font License](Assets/ui-OFL.txt).
+**Provenance.** The code, the layout of the square, the sounds and the two models from [Threshold](../Threshold/README.md), `courtyard.glb` and `lantern.glb`, are made for Mantis and ship under the repository's [MIT license](../../LICENSE). The traveller, plants, furniture and photographed surfaces are CC0. [ASSETS.md](ASSETS.md) names every source and the commands that rebuild the files. The iron and linen finishes are generated from [Art/finishes.json](Art/finishes.json) with pinned seeds. The interface uses Noto Sans under the [SIL Open Font License](Assets/ui-OFL.txt).
 
 ## Known limits
 

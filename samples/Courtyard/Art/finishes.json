@@ -2,9 +2,6 @@
   "size": 2048,
   "web": { "size": 512 },
   "finishes": {
-    "plaster": { "pattern": "plaster", "seed": 311, "relief": 0.9, "wear": 0.8 },
-    "limestone": { "pattern": "stone", "seed": 312, "relief": 1.2, "wear": 0.8 },
-    "oak": { "pattern": "grain", "seed": 313, "relief": 1.0, "wear": 0.7 },
     "iron": { "pattern": "cast", "seed": 314, "relief": 0.8, "wear": 0.8 },
     "linen": { "pattern": "cloth", "seed": 315, "scale": 2, "relief": 0.8, "wear": 0.4 }
   },
