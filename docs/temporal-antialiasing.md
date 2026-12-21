@@ -62,6 +62,8 @@ The render graph adds a `Motion` stage (ID 9) after the opaque and atmosphere st
 2. By default the motion pass draws depth-writing `Color` batches, except smoke, into an RGBA16F target with its own depth. It stores the change in normalized device coordinates since the previous frame, without jitter, the window depth and a coverage flag. Mapped alpha cutouts discard the same texels as the lit pass. Sky pixels store camera rotation only.
 3. The resolve runs at the start of post-processing, before bloom and the tone curve. It takes the motion of the nearest surface in a 3 × 3 neighborhood, samples the history with a five-tap Catmull-Rom filter, clips it to the variance of the current neighborhood in YCoCg and blends with luminance weights. Pixels whose neighborhood is still keep half of their unclipped history, so features thinner than a pixel survive. Motion nearby, in this frame or around the history's position in the previous frame, clips fully, so moving objects leave no trail and newly revealed surfaces take the new color at once.
 
+At native resolution the resolve checks current motion first. If it already reaches a quarter pixel, history is fully clipped. If clipping did not change history, the weight has no effect. In either case the shader skips nine previous-frame motion samples and up to 96 more samples on rings of radius 3, 6 and 12 pixels. Otherwise it checks the previous 3 × 3 neighborhood and stops the ring search as soon as it finds motion that requires full clipping. The [upscaling path](#reconstruct-at-output-resolution) uses a separate filter.
+
 [Motion blur](post-effects.md#motion-blur) reads the same motion vectors. With `Scene.MotionBlur` and no `Scene.Temporal`, the motion stage runs without jitter or history targets.
 
 Transparent batches have no motion of their own. They use the motion of the surface behind them, so fast glass or particles can smear. Water and surface functions that move vertices in the shader are not tracked.
@@ -80,7 +82,7 @@ Check `GpuHost.MotionInDepthPass` after drawing. Multisampling, depth-writing sk
 
 ## Cost
 
-The motion pass draws the opaque geometry once more with a small shader. The resolve reads about 50 texels per pixel. Memory per pixel is two RGBA16F motion targets, a 32-bit depth and two history targets in the world format: 36 bytes with HDR and 28 bytes without. A 1920 × 1080 HDR frame adds about 75 MB. `NativeHost.TargetBytes` and the profile's `textures.targetBytes` include it. Hardware timings are not measured yet.
+The motion pass draws the opaque geometry once more with a small shader. Memory per pixel is two RGBA16F motion targets, a 32-bit depth and two history targets in the world format: 36 bytes with HDR and 28 bytes without. A 1920 × 1080 HDR frame adds about 75 MB. `NativeHost.TargetBytes` and the profile's `textures.targetBytes` include it.
 
 ## Verify
 
@@ -92,7 +94,7 @@ The [temporal test](../tests/temporal-smoke.cs) draws a [fixture](../tests/tempo
 
 - Motion vectors against a CPU projection at camera, rigid, replaced-array, cutout and deformed-vertex probes.
 - Railing and foliage error against a 4 × 4 supersampled reference after 24 still frames, and frame-to-frame flicker against plain jitter.
-- A box sweeping across a wall: the wall behind the box in every frame against the plain wall, so trails and newly revealed surfaces show.
+- The wall exposed by a moving box against the plain wall, including a fast sweep and sudden stop.
 - Camera cuts, replay seeks, resizes and turning TAA off and on: the reset frame must equal the same frame drawn without TAA, and the reported reason must match. A camera jump without a new shot must differ.
 
-[`TemporalTests`](../tests/Mantis.Tests/TemporalTests.cs) cover jitter, history resets, replaced arrays and render graph plans. Metal shaders are generated with SPIRV-Cross and have not been run on Apple hardware.
+[`TemporalTests`](../tests/Mantis.Tests/TemporalTests.cs) cover jitter, history resets, replaced arrays and render graph plans. The desktop renderer uses WGSL through WebGPU on Metal.

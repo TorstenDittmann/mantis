@@ -20,7 +20,8 @@ internal sealed partial class AssetPrep
     private sealed record SurfaceRecipe(string Source, SurfaceParameter[] Parameters,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Vertex = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Lighting = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SurfaceTexture[]? Textures = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SurfaceTexture[]? Textures = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Defines = null);
     // A texture a surface declares: its GLSL name and "2d", "color" or "3d".
     private sealed record SurfaceTexture(string Name, string Kind);
     // Project globals: named vec4 values and up to two 2D textures every material can read.
@@ -52,12 +53,15 @@ internal sealed partial class AssetPrep
             var parameters = new List<SurfaceParameter>();
             var textures = new List<SurfaceTexture>();
             string? vertex = null, lighting = null;
+            string[]? defines = null;
             if (value.ValueKind == JsonValueKind.Object)
             {
                 foreach (var key in value.EnumerateObject())
                     if (key.Name is not ("source" or "parameters")
-                        && !(key.Name is "vertex" or "lighting" or "textures" && kind == ShaderKind.Surface))
+                        && !(key.Name is "vertex" or "lighting" or "textures" or "defines" && kind == ShaderKind.Surface))
                         throw Error($"Unknown setting '{path}.{key.Name}'.");
+                if (value.TryGetProperty("defines", out var flags))
+                    defines = ReadDefines(path + ".defines", flags);
                 if (value.TryGetProperty("lighting", out var mode))
                 {
                     lighting = Value(path + ".lighting", mode) switch
@@ -111,9 +115,26 @@ internal sealed partial class AssetPrep
                 if (parameters.Any(p => p.Name == texture.Name))
                     throw Error($"Rename '{path}.textures.{texture.Name}'. A parameter has that name.");
             entries.Add(entry.Name, new SurfaceRecipe(source, [.. parameters], vertex, lighting,
-                textures.Count == 0 ? null : [.. textures]));
+                textures.Count == 0 ? null : [.. textures], defines));
         }
         return entries;
+    }
+
+    // Only flags in a separate namespace. Never interpolate arbitrary recipe text into GLSL.
+    private static string[]? ReadDefines(string path, JsonElement flags)
+    {
+        if (flags.ValueKind != JsonValueKind.Array || flags.GetArrayLength() > 32)
+            throw Error($"Expected an array of at most 32 flags in '{path}'.");
+        var names = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var flag in flags.EnumerateArray())
+        {
+            string name = Value(path, flag);
+            if (name.Length is < 1 or > 32 || !char.IsAsciiLetterUpper(name[0])
+                || !name.All(c => char.IsAsciiLetterUpper(c) || char.IsAsciiDigit(c)))
+                throw Error($"Use 1 to 32 uppercase ASCII letters or digits starting with a letter in '{path}'.");
+            if (!names.Add(name)) throw Error($"Duplicate flag '{name}' in '{path}'.");
+        }
+        return names.Count == 0 ? null : [.. names];
     }
 
     private static void CheckName(string path, string name, ShaderKind kind)
@@ -224,7 +245,8 @@ internal sealed partial class AssetPrep
                 }));
             bool unlit = recipe.Lighting == "unlit";
             if (unlit) hash = Digest(Encode(new { hash, lighting = recipe.Lighting }));
-            // Textures and globals change the compiled code. Surfaces without them keep their names.
+            // Only include optional shader inputs in the cache key when present.
+            if (recipe.Defines != null) hash = Digest(Encode(new { hash, recipe.Defines }));
             if (recipe.Textures != null) hash = Digest(Encode(new { hash, recipe.Textures }));
             if (globals != null) hash = Digest(Encode(new { hash, globals }));
             string name = $"Prepared/{hash}.surface";
@@ -240,14 +262,15 @@ internal sealed partial class AssetPrep
                 unlit ? ShaderKind.Unlit : ShaderKind.Surface);
             _shaderTools ??= ShaderTools.Resolve(token, project);
             var names = recipe.Parameters.Select(p => p.Name).ToArray();
-            string body = GlobalMacros(globals, true) + TextureDeclarations(recipe.Textures) + ShaderTools.Body(text, names);
+            string defines = string.Concat((recipe.Defines ?? []).Select(name => $"#define MATERIAL_{name} 1\n"));
+            string body = defines + GlobalMacros(globals, true) + TextureDeclarations(recipe.Textures) + ShaderTools.Body(text, names);
             // A material with its own textures draws without SurfaceMaps, whose maps fill those slots.
             var (wgsl, mappedWgsl) = _shaderTools.Compile(body, recipe.Source, token, unlit, mapped: recipe.Textures == null);
             SurfaceVertex? vertex = null;
             if (recipe.Vertex != null)
             {
                 string vertexText = ShaderTools.ValidateVertexSource(_inputs[recipe.Vertex], recipe.Vertex);
-                vertex = _shaderTools.CompileVertex(GlobalMacros(globals, false) + ShaderTools.Body(vertexText, names),
+                vertex = _shaderTools.CompileVertex(defines + GlobalMacros(globals, false) + ShaderTools.Body(vertexText, names),
                     recipe.Vertex, token);
             }
             var shader = new SurfaceShader(id, names,

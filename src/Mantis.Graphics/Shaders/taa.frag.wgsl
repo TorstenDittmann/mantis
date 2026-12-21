@@ -493,16 +493,16 @@ fn main_1() {
     var param_22: vec3<f32>;
     var param_23: vec3<f32>;
     var origin: vec2<i32>;
+    var y_2: i32;
+    var x_2: i32;
+    var m_2: vec4<f32>;
     var ring: i32;
     var radius: f32;
     var k: i32;
     var angle: f32;
     var offset_1: vec2<i32>;
-    var m_2: vec4<f32>;
-    var n: vec4<f32>;
-    var y_2: i32;
-    var x_2: i32;
     var m_3: vec4<f32>;
+    var n: vec4<f32>;
     var result: vec3<f32>;
     var param_24: vec3<f32>;
     var param_25: vec3<f32>;
@@ -512,9 +512,10 @@ fn main_1() {
     var phi_927_: bool;
     var phi_934_: bool;
     var phi_941_: bool;
-    var phi_1076_: bool;
-    var phi_1092_: bool;
-    var phi_1148_: bool;
+    var phi_1002_: bool;
+    var phi_1060_: bool;
+    var phi_1152_: bool;
+    var phi_1168_: bool;
 
     let _e116 = textureDimensions(sceneColorTexture, 0i);
     size_3 = vec2<i32>(_e116);
@@ -702,142 +703,155 @@ fn main_1() {
     param_23 = _e286;
     let _e287 = clipToBox_u0028_vf3_u003b_vf3_u003b_vf3_u003b((&param_21), (&param_22), (&param_23));
     past_1 = _e287;
-    let _e288 = previous;
-    let _e289 = size_3;
-    origin = vec2<i32>((_e288 * vec2<f32>(_e289)));
-    ring = 0i;
-    loop {
-        let _e293 = ring;
-        if (_e293 < 3i) {
-            let _e295 = ring;
-            radius = (3f * f32((1i << u32(_e295))));
-            k = 0i;
-            loop {
-                let _e300 = k;
-                if (_e300 < 16i) {
-                    let _e302 = k;
-                    angle = (f32(_e302) * 0.3926991f);
-                    let _e305 = angle;
-                    let _e307 = angle;
-                    let _e310 = radius;
-                    offset_1 = vec2<i32>(round((vec2<f32>(cos(_e305), sin(_e307)) * _e310)));
-                    let _e314 = p_2;
-                    let _e315 = offset_1;
-                    let _e317 = size_3;
-                    let _e321 = textureLoad(motionVectorsTexture, clamp((_e314 + _e315), vec2<i32>(0i, 0i), (_e317 - vec2(1i))), 0i);
-                    m_2 = _e321;
-                    let _e322 = origin;
-                    let _e323 = offset_1;
-                    let _e325 = size_3;
-                    let _e329 = textureLoad(previousMotionTexture, clamp((_e322 + _e323), vec2<i32>(0i, 0i), (_e325 - vec2(1i))), 0i);
-                    n = _e329;
-                    let _e331 = m_2[3u];
-                    let _e332 = (_e331 > 0.75f);
-                    phi_1076_ = _e332;
-                    if _e332 {
-                        let _e333 = m_2;
-                        let _e335 = pixels;
-                        let _e338 = radius;
-                        phi_1076_ = (length((_e333.xy * _e335)) >= (_e338 - 2f));
+    let _e288 = moving;
+    let _e289 = (_e288 < 0.25f);
+    phi_1002_ = _e289;
+    if _e289 {
+        let _e290 = raw;
+        let _e291 = past_1;
+        phi_1002_ = any((_e290 != _e291));
+    }
+    let _e295 = phi_1002_;
+    if _e295 {
+        let _e296 = previous;
+        let _e297 = size_3;
+        origin = vec2<i32>((_e296 * vec2<f32>(_e297)));
+        y_2 = -1i;
+        loop {
+            let _e301 = y_2;
+            if (_e301 <= 1i) {
+                x_2 = -1i;
+                loop {
+                    let _e303 = x_2;
+                    if (_e303 <= 1i) {
+                        let _e305 = origin;
+                        let _e306 = x_2;
+                        let _e307 = y_2;
+                        let _e310 = size_3;
+                        let _e314 = textureLoad(previousMotionTexture, clamp((_e305 + vec2<i32>(_e306, _e307)), vec2<i32>(0i, 0i), (_e310 - vec2(1i))), 0i);
+                        m_2 = _e314;
+                        let _e315 = moving;
+                        let _e316 = m_2;
+                        let _e318 = pixels;
+                        let _e322 = m_2[3u];
+                        let _e326 = m_2[3u];
+                        let _e327 = (_e326 > 0f);
+                        phi_1060_ = _e327;
+                        if _e327 {
+                            let _e329 = m_2[3u];
+                            phi_1060_ = (_e329 < 0.75f);
+                        }
+                        let _e332 = phi_1060_;
+                        moving = max(_e315, ((length((_e316.xy * _e318)) * step(0.75f, _e322)) + (select(0f, 1f, _e332) * 4f)));
+                        continue;
+                    } else {
+                        break;
                     }
-                    let _e342 = phi_1076_;
-                    if _e342 {
-                        moving = 1f;
+                    continuing {
+                        let _e337 = x_2;
+                        x_2 = (_e337 + 1i);
                     }
-                    let _e344 = n[3u];
-                    let _e345 = (_e344 > 0.75f);
-                    phi_1092_ = _e345;
-                    if _e345 {
-                        let _e346 = n;
-                        let _e348 = pixels;
-                        let _e351 = radius;
-                        phi_1092_ = (length((_e346.xy * _e348)) >= (_e351 - 2f));
-                    }
-                    let _e355 = phi_1092_;
-                    if _e355 {
-                        moving = 1f;
-                    }
-                    continue;
-                } else {
-                    break;
                 }
-                continuing {
-                    let _e356 = k;
-                    k = (_e356 + 1i);
-                }
+                continue;
+            } else {
+                break;
             }
-            continue;
-        } else {
-            break;
+            continuing {
+                let _e339 = y_2;
+                y_2 = (_e339 + 1i);
+            }
         }
-        continuing {
-            let _e358 = ring;
-            ring = (_e358 + 1i);
+        ring = 0i;
+        loop {
+            let _e341 = ring;
+            let _e343 = moving;
+            if ((_e341 < 3i) && (_e343 < 0.25f)) {
+                let _e346 = ring;
+                radius = (3f * f32((1i << u32(_e346))));
+                k = 0i;
+                loop {
+                    let _e351 = k;
+                    let _e353 = moving;
+                    if ((_e351 < 16i) && (_e353 < 0.25f)) {
+                        let _e356 = k;
+                        angle = (f32(_e356) * 0.3926991f);
+                        let _e359 = angle;
+                        let _e361 = angle;
+                        let _e364 = radius;
+                        offset_1 = vec2<i32>(round((vec2<f32>(cos(_e359), sin(_e361)) * _e364)));
+                        let _e368 = p_2;
+                        let _e369 = offset_1;
+                        let _e371 = size_3;
+                        let _e375 = textureLoad(motionVectorsTexture, clamp((_e368 + _e369), vec2<i32>(0i, 0i), (_e371 - vec2(1i))), 0i);
+                        m_3 = _e375;
+                        let _e376 = origin;
+                        let _e377 = offset_1;
+                        let _e379 = size_3;
+                        let _e383 = textureLoad(previousMotionTexture, clamp((_e376 + _e377), vec2<i32>(0i, 0i), (_e379 - vec2(1i))), 0i);
+                        n = _e383;
+                        let _e385 = m_3[3u];
+                        let _e386 = (_e385 > 0.75f);
+                        phi_1152_ = _e386;
+                        if _e386 {
+                            let _e387 = m_3;
+                            let _e389 = pixels;
+                            let _e392 = radius;
+                            phi_1152_ = (length((_e387.xy * _e389)) >= (_e392 - 2f));
+                        }
+                        let _e396 = phi_1152_;
+                        if _e396 {
+                            moving = 1f;
+                        }
+                        let _e398 = n[3u];
+                        let _e399 = (_e398 > 0.75f);
+                        phi_1168_ = _e399;
+                        if _e399 {
+                            let _e400 = n;
+                            let _e402 = pixels;
+                            let _e405 = radius;
+                            phi_1168_ = (length((_e400.xy * _e402)) >= (_e405 - 2f));
+                        }
+                        let _e409 = phi_1168_;
+                        if _e409 {
+                            moving = 1f;
+                        }
+                        continue;
+                    } else {
+                        break;
+                    }
+                    continuing {
+                        let _e410 = k;
+                        k = (_e410 + 1i);
+                    }
+                }
+                continue;
+            } else {
+                break;
+            }
+            continuing {
+                let _e412 = ring;
+                ring = (_e412 + 1i);
+            }
         }
     }
-    y_2 = -1i;
-    loop {
-        let _e360 = y_2;
-        if (_e360 <= 1i) {
-            x_2 = -1i;
-            loop {
-                let _e362 = x_2;
-                if (_e362 <= 1i) {
-                    let _e364 = origin;
-                    let _e365 = x_2;
-                    let _e366 = y_2;
-                    let _e369 = size_3;
-                    let _e373 = textureLoad(previousMotionTexture, clamp((_e364 + vec2<i32>(_e365, _e366)), vec2<i32>(0i, 0i), (_e369 - vec2(1i))), 0i);
-                    m_3 = _e373;
-                    let _e374 = moving;
-                    let _e375 = m_3;
-                    let _e377 = pixels;
-                    let _e381 = m_3[3u];
-                    let _e385 = m_3[3u];
-                    let _e386 = (_e385 > 0f);
-                    phi_1148_ = _e386;
-                    if _e386 {
-                        let _e388 = m_3[3u];
-                        phi_1148_ = (_e388 < 0.75f);
-                    }
-                    let _e391 = phi_1148_;
-                    moving = max(_e374, ((length((_e375.xy * _e377)) * step(0.75f, _e381)) + (select(0f, 1f, _e391) * 4f)));
-                    continue;
-                } else {
-                    break;
-                }
-                continuing {
-                    let _e396 = x_2;
-                    x_2 = (_e396 + 1i);
-                }
-            }
-            continue;
-        } else {
-            break;
-        }
-        continuing {
-            let _e398 = y_2;
-            y_2 = (_e398 + 1i);
-        }
-    }
-    let _e400 = raw;
-    let _e401 = past_1;
-    let _e402 = moving;
-    past_1 = mix(_e400, _e401, vec3(mix(0.5f, 1f, clamp((_e402 * 4f), 0f, 1f))));
-    let _e408 = now_1;
-    param_24 = _e408;
-    let _e409 = toYCoCg_u0028_vf3_u003b((&param_24));
-    let _e410 = past_1;
-    let _e412 = blend_1[0u];
-    result = mix(_e409, _e410, vec3(_e412));
-    let _e415 = result;
-    param_25 = _e415;
-    let _e416 = fromYCoCg_u0028_vf3_u003b((&param_25));
-    param_26 = _e416;
-    let _e417 = fromWeighted_u0028_vf3_u003b((&param_26));
-    let _e418 = max(_e417, vec3<f32>(0f, 0f, 0f));
-    let _e420 = current[3u];
-    pixel = vec4<f32>(_e418.x, _e418.y, _e418.z, _e420);
+    let _e414 = raw;
+    let _e415 = past_1;
+    let _e416 = moving;
+    past_1 = mix(_e414, _e415, vec3(mix(0.5f, 1f, clamp((_e416 / 0.25f), 0f, 1f))));
+    let _e422 = now_1;
+    param_24 = _e422;
+    let _e423 = toYCoCg_u0028_vf3_u003b((&param_24));
+    let _e424 = past_1;
+    let _e426 = blend_1[0u];
+    result = mix(_e423, _e424, vec3(_e426));
+    let _e429 = result;
+    param_25 = _e429;
+    let _e430 = fromYCoCg_u0028_vf3_u003b((&param_25));
+    param_26 = _e430;
+    let _e431 = fromWeighted_u0028_vf3_u003b((&param_26));
+    let _e432 = max(_e431, vec3<f32>(0f, 0f, 0f));
+    let _e434 = current[3u];
+    pixel = vec4<f32>(_e432.x, _e432.y, _e432.z, _e434);
     return;
 }
 

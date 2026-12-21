@@ -173,6 +173,24 @@ public sealed class AssetPrepTests : IDisposable
         Assert.False(Directory.Exists(FileAt("Assets/Prepared")));
     }
 
+    [Theory]
+    [InlineData("null")]
+    [InlineData("true")]
+    [InlineData("[1]")]
+    [InlineData("[\"WIND\",\"WIND\"]")]
+    [InlineData("[\"A\\n#error\"]")]
+    [InlineData("[\"1BAD\"]")]
+    [InlineData("[\"WIND_MODE\"]")]
+    [InlineData("[\"wind\"]")]
+    [InlineData("[\"ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567\"]")]
+    public void InvalidSurfaceDefinesAreRejectedBeforeReadingSources(string flags)
+    {
+        File.WriteAllText(FileAt("Art/prepare.json"),
+            "{\"surfaces\":{\"grass\":{\"source\":\"blade.glsl\",\"defines\":" + flags + "}}}");
+        Assert.Contains("surfaces.grass.defines", CommandResult(2));
+        Assert.False(Directory.Exists(FileAt("Assets/Prepared")));
+    }
+
     [Fact]
     public void CancelledEnvironmentPreparationLeavesTheLastReceiptIntact()
     {
