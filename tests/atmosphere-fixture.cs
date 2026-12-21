@@ -16,7 +16,7 @@ namespace Mantis.Probe;
 // (0 single map, 1 cascades), clouds, time in ticks, HDR.
 internal static partial class Program
 {
-    internal const int Clear = 0, Fog = 1, Smoke = 2, Dark = 3;
+    internal const int Clear = 0, Fog = 1, Smoke = 2, Dark = 3, SunlessClear = 4, Sunless = 5, SunlessLamp = 6;
     private static readonly Mesh Stone = new(Geometry.Cube.Vertices, Geometry.Cube.Indices)
     {
         Material = new PbrMaterial(new(.3f, .3f, .3f, 1), 0, 1)
@@ -38,24 +38,26 @@ internal static partial class Program
     {
         int variant = f[0], steps = f[1], cascades = f[2], clouds = f[3], ticks = f[4], hdr = f[5];
         float seconds = ticks / 60f;
+        // An indoor scene has a zero sun direction. Its default-material wall also reads the cloud shadow.
+        bool sunless = variant >= SunlessClear;
         var result = new Scene
         {
             ViewProjection = Matrix4x4.CreateLookAt(Eye, new(0, 1.4f, 0), Vector3.UnitY)
                 * Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 3, (float)width / height, .1f, 60),
             Lighting = new Lighting(Lighting.DirectionalShadow(new(0, 0, 0), ToSun, 30, 2048),
-                new(Eye, seconds), new(ToSun, 1), default, default),
+                new(Eye, seconds), new(sunless ? default : ToSun, 1), default, default),
             ClearColor = new(.2f, .25f, .3f, 1),
             HdrExposure = hdr != 0 ? 0 : null,
         };
         if (cascades != 0)
             result.SunShadows = new SunShadows { Cascades = 3, Distance = 40, Resolution = 1024, ContactLength = 0 };
-        if (variant != Clear)
+        if (variant is not (Clear or SunlessClear))
         {
             result.Atmosphere = new Atmosphere
             {
                 Density = variant == Smoke ? .01f : .06f, Falloff = 0, Albedo = new(.9f, .9f, .9f), Anisotropy = .5f,
-                SunIntensity = variant == Dark ? 0 : 1, Ambient = new(.02f, .02f, .025f), Distance = 40, Steps = steps,
-                LocalLights = variant == Smoke ? 1 : 0,
+                SunIntensity = variant == Dark ? 0 : 1, Ambient = sunless ? new(.1f, .2f, .2f) : new(.02f, .02f, .025f), Distance = 40, Steps = steps,
+                LocalLights = variant is Smoke or SunlessLamp ? 1 : 0,
                 Volumes = variant == Smoke
                     ? [new FogVolume(new(-2, 1.2f, 3), 1.4f, 1.5f, new(.6f, .6f, .6f)) { Drift = new(0, .4f, .1f) }]
                     : [],
@@ -65,7 +67,7 @@ internal static partial class Program
                     : null
             };
         }
-        if (variant == Smoke)
+        if (variant is Smoke or SunlessLamp)
             result.LocalLights = [LocalLight.Point(new(2.5f, 1, 3), new(4, 2, .6f), 4, false)];
         // The sky dome stays out of the depth prepass, so the fog reaches its full distance there.
         // HDR needs physical materials, so HDR frames show the clear color instead.
@@ -73,7 +75,7 @@ internal static partial class Program
         var floor = Matrix4x4.CreateScale(80, 1, 80) * Matrix4x4.CreateTranslation(0, -.5f, 0);
         // A floor without shadows still stops the fog: the depth prepass draws it with an atmosphere.
         result.Batches.Add(new(Stone, [new(floor, Vector4.One)]) { Passes = RenderPass.Color });
-        result.Add(Stone, Wall.Select(w => new Instance(
+        result.Add(sunless ? Geometry.Cube : Stone, Wall.Select(w => new Instance(
             Matrix4x4.CreateScale(w.Size) * Matrix4x4.CreateTranslation(w.Center), Vector4.One)).ToArray());
         return result;
     }

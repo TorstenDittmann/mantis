@@ -1,6 +1,6 @@
 // Check volumetric fog on SDL and the web at a sunlit doorway: light shafts against a ray-marched
 // reference with analytic occlusion, every quality tier, cloud shadows in motion, smoke, a local
-// light, HDR output, repeatability and the cost of each tier.
+// light, scenes without a sun direction, HDR output, repeatability and the cost of each tier.
 // Usage: dotnet run tests/atmosphere-smoke.cs -- [--out NEW_DIRECTORY] [--repeats TIMED_DRAWS_PER_FRAME]
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
@@ -9,7 +9,7 @@ using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 const int Width = 240, Height = 160;
-const int Clear = 0, Fog = 1, Smoke = 2, Dark = 3;
+const int Clear = 0, Fog = 1, Smoke = 2, Dark = 3, SunlessClear = 4, Sunless = 5, SunlessLamp = 6;
 // variant, steps (zero for the host tier), cascades, clouds, ticks, HDR
 int[][] frames =
 [
@@ -17,6 +17,7 @@ int[][] frames =
     [Dark, 48, 1, 0, 0, 0], [Fog, 48, 0, 0, 0, 0], [Clear, 48, 0, 0, 0, 0],
     [Fog, 48, 1, 1, 0, 0], [Fog, 48, 1, 1, 1, 0], [Fog, 48, 1, 1, 120, 0], [Fog, 48, 1, 1, 0, 0],
     [Smoke, 48, 1, 0, 0, 0], [Clear, 48, 1, 0, 0, 1], [Fog, 48, 1, 0, 0, 1], [Fog, 0, 1, 0, 0, 0],
+    [SunlessClear, 48, 0, 0, 0, 0], [Sunless, 48, 0, 0, 0, 0], [Sunless, 48, 0, 1, 0, 0], [SunlessLamp, 48, 0, 0, 0, 0],
 ];
 (int Steps, int Index)[] tiers = [(12, 3), (24, 2), (48, 1)];
 // Reference blocks may differ from the GPU by this much per channel, in 8-bit steps, by step count.
@@ -28,7 +29,7 @@ var toSun = new Vector3D(-.35, .45, -1).Normalized();
     (new(-3.5, 3, 0), new(5, 6, .4)), (new(3.5, 3, 0), new(5, 6, .4)), (new(0, 4.5, 0), new(2, 3, .4)),
 ];
 const double Density = .06, Albedo = .9, G = .5, Distance = 40, Far = 60;
-double[] ambient = [.02, .02, .025];
+double[] ambient = [.02, .02, .025], indoor = [.1, .2, .2];
 var (rays, forward) = Rays();
 
 return await Check.Run(async () =>
@@ -46,18 +47,19 @@ return await Check.Run(async () =>
             repeats = int.Parse(args[++i]);
         else
             Check.That(false, "usage: atmosphere-smoke.cs [--out NEW_DIRECTORY] [--repeats TIMED_DRAWS_PER_FRAME]");
-    var sun = Reference(1);
-    var dark = Reference(0);
+    var sun = Reference(1, ambient);
+    var dark = Reference(0, ambient);
+    var sunless = Reference(0, indoor);
     using var scratch = new RenderProbe.Scratch("mantis-atmosphere-");
     string native = Path.Combine(scratch.Path, "native"), browser = Path.Combine(scratch.Path, "browser");
     RenderProbe.Build(native, "atmosphere", web: false);
     var lines = RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromSeconds(900),
         [$"{Width}", $"{Height}", "review", $"{repeats}", .. frames.Select(f => string.Join(",", f))]));
-    var sdl = Verify(native, lines, output, true, sun, dark);
+    var sdl = Verify(native, lines, output, true, sun, dark, sunless);
     RenderProbe.Build(browser, "atmosphere", web: true);
     var page = new { width = Width, height = Height, frames, repeats, quality = "review" };
     var web = Verify(native, [.. (await RenderProbe.WebGpu(browser, "atmosphere", [("doorway", page)]))["doorway"]!.AsArray().Select(r => r!)],
-        output, false, sun, dark);
+        output, false, sun, dark, sunless);
     Parity(sdl, web);
 });
 
@@ -105,7 +107,7 @@ static double BoxHit(Vector3D origin, Vector3D direction, Vector3D center, Vecto
 bool Lit(Vector3D point) => wall.All(w => !double.IsFinite(BoxHit(point, toSun, w.Center, w.Size)));
 
 // Scattered linear light and transmittance with a fine midpoint march of the same medium.
-Model Reference(double sunScale, int samples = 600)
+Model Reference(double sunScale, double[] ambient, int samples = 600)
 {
     var scattered = new double[Width * Height * 3];
     var transmittance = new double[Width * Height];
@@ -207,7 +209,7 @@ static double[] Floats(Rgb image) => [.. image.Pixels.Select(v => (double)v)];
 
 static double PixelMax(double[] a, double[] b, int p) => Enumerable.Range(0, 3).Max(c => Math.Abs(a[p * 3 + c] - b[p * 3 + c]));
 
-List<Rgb> Verify(string nativeDir, JsonNode[] results, string? output, bool native, Model model, Model dark)
+List<Rgb> Verify(string nativeDir, JsonNode[] results, string? output, bool native, Model model, Model dark, Model sunless)
 {
     var name = native ? "sdl" : "web";
     var images = new List<Rgb>();
@@ -219,7 +221,7 @@ List<Rgb> Verify(string nativeDir, JsonNode[] results, string? output, bool nati
         Check.That(image.Width == Width && image.Height == Height, (name, n, image.Width, image.Height));
         images.Add(image);
         var frame = frames[n];
-        var fog = frame[0] != Clear;
+        var fog = frame[0] is not (Clear or SunlessClear);
         var stages = result["stages"]!.AsArray().Select(s => ((string)s!).ToLowerInvariant()).ToList();
         // Fog reads the opaque pass's depth, so it needs no prepass.
         Check.That(stages.Contains("atmosphere") == fog && !stages.Contains("depth"), (name, n, string.Join(",", stages)));
@@ -278,6 +280,15 @@ List<Rgb> Verify(string nativeDir, JsonNode[] results, string? output, bool nati
         Enumerable.Range(light.Y - 3, 7).SelectMany(y => Enumerable.Range(light.X - 3, 7).Select(x => image[(y * Width + x) * 3 + c])).Average())];
     var (near, plain) = (Around(smoke), Around(arrays[0]));
     Check.That(near[0] > plain[0] + 10 && near[0] - plain[0] > near[2] - plain[2], (name, "lantern", string.Join(",", near), string.Join(",", plain)));
+
+    // A zero sun direction leaves the sky's and the lamps' light in the fog, and clouds cast no shadow.
+    var sunlessError = BlockErrors(Blocks(arrays[16], 3), Blocks(Composite(arrays[15], sunless), 3), mask).Max();
+    Check.That(sunlessError <= tolerance[48], (name, "zero sun", sunlessError));
+    reports.Add($"zero sun {sunlessError:0.00}");
+    var clouds = Enumerable.Range(0, pixels).Where(p => SurfaceAt(rays[p]).Solid).Count(p => PixelMax(arrays[17], arrays[16], p) > 1);
+    Check.That(clouds <= pixels / 1000, (name, "zero sun clouds", clouds));
+    var (lamp, unlamped) = (Around(arrays[18]), Around(arrays[16]));
+    Check.That(lamp[0] > unlamped[0] + 10, (name, "zero sun lamp", string.Join(",", lamp), string.Join(",", unlamped)));
 
     // HDR fogs the linear world before grading.
     var hdr = Enumerable.Range(0, pixels).Count(p => PixelMax(arrays[13], arrays[12], p) > 20);

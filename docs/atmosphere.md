@@ -29,7 +29,7 @@ Set `Lighting.Haze.W` to zero when you use the atmosphere. Otherwise surfaces re
 | `Falloff` | 0.12 | Exponential density falloff per unit above `Height`. Zero gives uniform fog. |
 | `Albedo` | (0.9, 0.92, 0.95) | Share of extinguished light that is scattered, per channel. |
 | `Anisotropy` | 0.55 | Henyey-Greenstein asymmetry in [-0.9, 0.9]. Positive values brighten fog when the camera looks toward a light. |
-| `SunIntensity` | 1 | Scale for scattered sunlight. Zero removes light shafts. |
+| `SunIntensity` | 1 | Scale for scattered sunlight. Zero removes light shafts. A scene whose sun direction is zero scatters no sunlight either. |
 | `Ambient` | (0.05, 0.06, 0.075) | Unshadowed linear sky light scattered in every direction. |
 | `LocalLights` | 1 | Scale for scattered point and spot lights. |
 | `Distance` | 80 | Longest marched path. Surfaces and sky beyond it get the fog of this distance. |
@@ -77,7 +77,7 @@ Clouds at 48 steps measured 296 ms. A smoke volume with a lantern doubled the 48
 
 ## Verify
 
-`AtmosphereTests` cover the plan, validation and the uniform layout. The [doorway test](../tests/atmosphere-smoke.cs) renders a wall with a sunlit doorway on the desktop and in the browser. It integrates the same fog for every pixel on the CPU, with 600 samples and analytic occlusion by the wall, and composes it over the host's own fog-free frame. It compares 4 × 4 blocks at 12, 24 and 48 steps, without sunlight and with the single map. It then checks the shafts, cloud shadows and their motion, exact repeats, smoke, a lantern, HDR and desktop against browser, and prints the median frame time for each tier.
+`AtmosphereTests` cover the plan, validation and the uniform layout. The [doorway test](../tests/atmosphere-smoke.cs) renders a wall with a sunlit doorway on the desktop and in the browser. It integrates the same fog for every pixel on the CPU, with 600 samples and analytic occlusion by the wall, and composes it over the host's own fog-free frame. It compares 4 × 4 blocks at 12, 24 and 48 steps, without sunlight and with the single map. It then checks the shafts, cloud shadows and their motion, exact repeats, smoke, a lantern, scenes without a sun direction, HDR and desktop against browser, and prints the median frame time for each tier.
 
 ```sh
 dotnet run tests/atmosphere-smoke.cs -- --out artifacts/atmosphere
