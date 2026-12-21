@@ -49,7 +49,7 @@ Run `dotnet run tests/temporal-upscale.cs` on a hardware device for scale, histo
 
 A history reset draws one frame without jitter or blending, exactly as it looks without TAA, and starts again. Hosts reset automatically on the first frame, a resize, a change between HDR and RGBA8 storage, a failed frame and when TAA is turned back on. Two cases need the game or host:
 
-- **Camera cuts.** Increase `Scene.CameraShot` when the camera jumps to a new shot. A teleport or a scripted cut otherwise blends the old view into the new one until motion clipping removes it.
+- **Camera cuts.** Increase `Scene.CameraShot` when the camera jumps to a new shot. A teleport or a scripted cut otherwise blends the old view into the new one until motion clipping removes it. A [camera director](cameras.md#blend-and-cut) does this on every `Cut`.
 - **Replay seeks.** Call `NativeHost.ResetHistory()` or `WebRenderer.ResetHistory()` after `GameSession.Seek`. The desktop and web host templates already do this.
 
 `NativeHost.TemporalResets` and `TemporalResetReason` report the count and the last reason: `start`, `resize`, `format`, `cut`, `request`, `settings` or `failure`. The same values come from `WebRenderer.TemporalResets` and `TemporalResetReason`.
