@@ -23,6 +23,9 @@ public sealed partial class SurfaceShader
     // An unlit sky: the mesh follows the camera and sits on the far plane, like Surface.Sky.
     public const int SkyShaderId = 12;
 
+    /// <summary>False for code from an SDK that kept only the environment in its texture.</summary>
+    internal bool ReadsBakedLight { get; }
+
     private readonly Vector4[] _defaults;
     private readonly string[] _names;
 
@@ -62,6 +65,7 @@ public sealed partial class SurfaceShader
         Parameters = Array.AsReadOnly(_names);
         _defaults = [.. defaults];
         Wgsl = wgsl;
+        ReadsBakedLight = wgsl.Contains("bakedLight", StringComparison.Ordinal);
         Glsl = glsl;
         MappedWgsl = mappedWgsl;
         Vertex = vertex;

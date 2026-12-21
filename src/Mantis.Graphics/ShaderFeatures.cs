@@ -23,13 +23,14 @@ internal enum UnusedFeatures
     ScreenOcclusion = 1 << 6,
     Probes = 1 << 7,
     Transmission = 1 << 8,
-    DebugViews = 1 << 9
+    DebugViews = 1 << 9,
+    BakedLight = 1 << 10
 }
 
 public partial class GpuHost
 {
     // The texture view dimension is a binding contract, even when MANTIS_SPECIALIZE=0.
-    private readonly record struct ShaderVariant(UnusedFeatures Unused, bool LayeredSun)
+    private readonly record struct ShaderVariant(UnusedFeatures Unused, bool LayeredSun, bool Lightmap = false)
     {
         public uint DepthArraySlots => LayeredSun ? 1u << 1 : 0;
     }
@@ -110,6 +111,7 @@ public partial class GpuHost
         if ((int)data[reflections + 8] <= 0) unused |= UnusedFeatures.Probes;
         if (data[reflections + 12] < .5f) unused |= UnusedFeatures.ScreenOcclusion;
         if (data[reflections + 13] < .5f) unused |= UnusedFeatures.ScreenReflections;
+        if (data[reflections + 48 + 2] < .5f) unused |= UnusedFeatures.BakedLight;
         if (_debug == DebugView.None) unused |= UnusedFeatures.DebugViews;
         return unused;
     }
@@ -119,22 +121,24 @@ public partial class GpuHost
         _specializable[pipeline] = create;
 
     // The program to bind for this pass. Programs that cannot be specialized come back unchanged.
-    private nint Specialized(nint pipeline)
+    // Lightmapped batches bring two more vertex attributes, so they need their own vertex stage.
+    private nint Specialized(nint pipeline, bool lightmap = false)
     {
-        if (_variant == default || !_specializable.TryGetValue(pipeline, out var create)) return pipeline;
-        if (_specialized.TryGetValue((pipeline, _variant), out var handle)) return handle;
+        var variant = _variant with { Lightmap = lightmap };
+        if (variant == default || !_specializable.TryGetValue(pipeline, out var create)) return pipeline;
+        if (_specialized.TryGetValue((pipeline, variant), out var handle)) return handle;
 
         // A dry interval or the last light leaving the view should not compile
         // another copy of every material. Those branches already test the
         // frame uniforms. Only reuse in the richer -> simpler direction and
         // keep the exact binding layout, including the sun's array dimension.
-        var disabled = _variant.Unused & (UnusedFeatures.Weather | UnusedFeatures.LocalLights);
+        var disabled = variant.Unused & (UnusedFeatures.Weather | UnusedFeatures.LocalLights);
         for (var subset = disabled; subset != 0; subset = (subset - 1) & disabled)
         {
-            var richer = _variant with { Unused = _variant.Unused & ~subset };
+            var richer = variant with { Unused = variant.Unused & ~subset };
             if (_specialized.TryGetValue((pipeline, richer), out handle)) return handle;
         }
-        _specialized.Add((pipeline, _variant), handle = create(_variant));
+        _specialized.Add((pipeline, variant), handle = create(variant));
         return handle;
     }
 

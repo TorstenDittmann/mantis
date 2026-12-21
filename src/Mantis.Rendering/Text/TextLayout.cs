@@ -100,9 +100,9 @@ public sealed class TextLayout
         float lineHeight = style.LineHeight is { } multiple ? multiple * style.Size : (primary.Ascender - primary.Descender + primary.LineGap) * em;
         float baselineOffset = (lineHeight - ascent - descent) / 2 + ascent;
 
-        var glyphs = new List<PlacedGlyph>();
+        var glyphs = new List<PlacedGlyph>(Text.Length);
         var lines = new List<TextLine>();
-        var advances = new List<float>();
+        var advances = new List<float>(Text.Length);
         int colorIndex = 0;
         Vector4 ColorAt(int index)
         {
@@ -281,5 +281,34 @@ public sealed class TextLayout
         if (IsSpace(before)) return before != 0x00A0;
         if ((before is '-' or 0x2010 or 0x2013 or 0x2014 or '/') && char.IsLetterOrDigit((char)Math.Min(after, 0xFFFF))) return true;
         return IsIdeographic(before) || IsIdeographic(after);
+    }
+}
+
+/// <summary>
+/// The last few layouts a widget asked for. One update measures at the available width and then arranges and
+/// draws at the content width, so a single layout would be rebuilt several times per frame.
+/// </summary>
+internal sealed class TextLayoutCache
+{
+    private readonly record struct Entry(IReadOnlyList<TextSpan>? Spans, TextLayout Layout);
+    // Most recent first.
+    private readonly List<Entry> _recent = new(Capacity);
+    private const int Capacity = 3;
+
+    public TextLayout Get(string text, TextStyle style, float width, IReadOnlyList<TextSpan>? spans = null)
+    {
+        for (int i = 0; i < _recent.Count; i++)
+        {
+            var (from, layout) = _recent[i];
+            if (!ReferenceEquals(from, spans) || !layout.MaxWidth.Equals(width) || layout.Text != text
+                || !layout.Style.Equals(style)) continue;
+            for (; i > 0; i--) _recent[i] = _recent[i - 1];
+            _recent[0] = new(from, layout);
+            return layout;
+        }
+        var created = spans != null ? TextLayout.Create(spans, style, width) : TextLayout.Create(text, style, width);
+        if (_recent.Count == Capacity) _recent.RemoveAt(Capacity - 1);
+        _recent.Insert(0, new(spans, created));
+        return created;
     }
 }

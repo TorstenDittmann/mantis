@@ -1,5 +1,5 @@
-// PHYS-01. Run every rigid-body stress scene on the CPU, then replay all of them in WebAssembly.
-// The browser must match every tick's digest exactly. Prints the WebAssembly cost per tick.
+// PHYS-01 and PHYS-02. Run every rigid-body stress scene on the CPU, then replay all of them in WebAssembly.
+// The browser must match every tick's digest and every scene's save bytes exactly. Prints the WebAssembly cost per tick.
 // Usage: dotnet run tests/rigid-stress-web-smoke.cs
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
@@ -31,7 +31,8 @@ return await Check.Run(async () =>
     var data = File.ReadAllBytes(recording);
     var frames = JsonNode.Parse(data)!["frames"]!.AsArray();
     var scenes = frames[^1]!["state"]!["done"]!.AsObject();
-    Check.Equal(6, scenes.Count);
+    Check.Equal(8, scenes.Count);
+    Check.Equal(8, frames[^1]!["state"]!["saves"]!.AsObject().Count);
     foreach (var (name, scene) in scenes)
     {
         Check.That((int)scene!["tunneled"]! == 0, scene.ToJsonString());
@@ -80,7 +81,7 @@ static async Task Replay(string url, JsonArray frames, bool aot)
                     ticks = []
                 }
             }
-            return JSON.stringify({ digests, cost })
+            return JSON.stringify({ digests, cost, saves: JSON.parse(game.Snapshot()).state.saves })
         }
         """, frames.Count - 1))!;
     Check.That(errors.Count == 0, string.Join('\n', errors));
@@ -89,6 +90,8 @@ static async Task Replay(string url, JsonArray frames, bool aot)
     for (int i = 0; i < frames.Count; i++)
         Check.That((string?)digests[i] == (string?)frames[i]!["state"]!["run"]!["digest"], (i, (string?)digests[i], frames[i]!["state"]!.ToJsonString()));
     Console.WriteLine($"Matched {frames.Count} tick digests exactly in Chromium WebAssembly ({(aot ? "AOT" : "interpreter")}).");
+    Check.That(JsonNode.DeepEquals(result["saves"], frames[^1]!["state"]!["saves"]), result["saves"]!.ToJsonString());
+    Console.WriteLine("Matched the save of every scene byte for byte.");
     foreach (var (scene, ticks) in result["cost"]!.AsObject())
     {
         var t = ticks!.AsArray().Select(n => (double)n!).Order().ToArray();

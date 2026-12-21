@@ -1,0 +1,302 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+
+namespace Mantis.Core;
+
+/// <summary>
+/// One member of a <see cref="NavCrowd"/>. Velocity is the motion of the last tick in units per second.
+/// Arrived means it stands at its goal. A goal that cannot be reached leaves Path.Complete false.
+/// </summary>
+public readonly record struct NavAgent(Vector3 Position, Vector3 Velocity, Vector3? Goal, NavPath? Path, bool Arrived);
+
+/// <summary>
+/// Moves agents along shortest paths on a mesh while they avoid each other. Agents plan again when the mesh
+/// changes and never leave it, so they cannot cross geometry. Each agent assumes that the other takes half of
+/// the evasion (ORCA, van den Berg et al. 2011). Agents are processed in the order they were added.
+/// </summary>
+public sealed class NavCrowd(NavMesh mesh)
+{
+    private const int MaxNeighbors = 10;
+    private const float Skin = .001f;
+
+    private struct Member
+    {
+        public bool Used, Arrived, Stale, Outside;
+        public Vector3 Position, Velocity, Foot;
+        public Vector3? Goal;
+        public NavPath? Path;
+        public int Next, Version;
+        public float Speed, Radius;
+        public Vector2 Wanted, Chosen;
+    }
+
+    /// <summary>The half plane of velocities to the left of a line.</summary>
+    private readonly record struct HalfPlane(Vector2 Point, Vector2 Direction);
+
+    private readonly List<Member> _members = [];
+    private readonly List<(float X, int Index)> _order = []; // Sorted by X to find neighbors.
+    private readonly List<(float Distance, int Index)> _near = [];
+    private readonly List<HalfPlane> _planes = [];
+    private int _planner;
+
+    public NavMesh Mesh { get; } = mesh ?? throw new ArgumentNullException(nameof(mesh));
+
+    /// <summary>How far ahead agents look for collisions, in seconds. Larger values start evading earlier.</summary>
+    public float Horizon { get; set; } = 1.5f;
+
+    /// <summary>The distance to the goal at which an agent counts as arrived.</summary>
+    public float ArriveDistance { get; set; } = .1f;
+
+    /// <summary>The most paths to plan in one tick. The rest wait their turn and keep following their old path.</summary>
+    public int PlansPerTick { get; set; } = 8;
+
+    /// <summary>
+    /// Add an agent and return its id. Two agents keep their radii apart. The default radius is the larger
+    /// horizontal half size of the mesh's body.
+    /// </summary>
+    public int Add(Vector3 position, float speed, float? radius = null)
+    {
+        float r = radius ?? MathF.Max(Mesh.Body.HalfSize.X, Mesh.Body.HalfSize.Z);
+        if (!Physics3D.Finite(position)) throw new ArgumentOutOfRangeException(nameof(position));
+        if (!(speed >= 0) || !float.IsFinite(speed)) throw new ArgumentOutOfRangeException(nameof(speed));
+        if (!(r > 0) || !float.IsFinite(r)) throw new ArgumentOutOfRangeException(nameof(radius));
+        _members.Add(new() { Used = true, Position = position, Speed = speed, Radius = r });
+        return _members.Count - 1;
+    }
+
+    public void Remove(int id) => At(id) = default;
+
+    public NavAgent this[int id]
+    {
+        get
+        {
+            ref var m = ref At(id);
+            return new(m.Position, m.Velocity, m.Goal, m.Path, m.Arrived);
+        }
+    }
+
+    /// <summary>Walk to a point. Setting the same goal again changes nothing, so an AI action can call this every tick.</summary>
+    public void SetGoal(int id, Vector3 goal)
+    {
+        if (!Physics3D.Finite(goal)) throw new ArgumentOutOfRangeException(nameof(goal));
+        ref var m = ref At(id);
+        if (m.Goal == goal) return;
+        m.Goal = goal;
+        m.Path = null;
+        m.Arrived = false;
+    }
+
+    /// <summary>Stand still, but keep making room for others.</summary>
+    public void ClearGoal(int id)
+    {
+        ref var m = ref At(id);
+        (m.Goal, m.Path, m.Arrived) = (null, null, false);
+    }
+
+    public void SetSpeed(int id, float speed)
+    {
+        if (!(speed >= 0) || !float.IsFinite(speed)) throw new ArgumentOutOfRangeException(nameof(speed));
+        At(id).Speed = speed;
+    }
+
+    /// <summary>
+    /// Set an agent's position. A game that moves a <see cref="CharacterMotor"/> with the agent's velocity calls
+    /// this with the motor's feet after every tick.
+    /// </summary>
+    public void Place(int id, Vector3 position)
+    {
+        if (!Physics3D.Finite(position)) throw new ArgumentOutOfRangeException(nameof(position));
+        At(id).Position = position;
+    }
+
+    /// <summary>Advance every agent by one tick.</summary>
+    public void Step(float seconds = Physics3D.TickSeconds)
+    {
+        if (!float.IsFinite(seconds) || seconds <= 0) throw new ArgumentOutOfRangeException(nameof(seconds));
+        var members = CollectionsMarshal.AsSpan(_members);
+        Plan(members);
+        float widest = 0, fastest = 0;
+        _order.Clear();
+        for (int i = 0; i < members.Length; i++)
+        {
+            ref var m = ref members[i];
+            if (!m.Used) continue;
+            // An obstacle placed on an agent leaves it farther off the mesh than rounding does.
+            m.Outside = !Mesh.Nearest(m.Position, NavMesh.StartDistance, out m.Foot) || Flat(m.Foot - m.Position) > NavMesh.EdgeDistance;
+            if (!m.Outside) m.Position = m.Foot;
+            m.Wanted = Steer(ref m, i, seconds);
+            widest = MathF.Max(widest, m.Radius);
+            fastest = MathF.Max(fastest, m.Speed);
+            _order.Add((m.Position.X, i));
+        }
+        _order.Sort();
+        for (int slot = 0; slot < _order.Count; slot++)
+        {
+            ref var m = ref members[_order[slot].Index];
+            m.Chosen = Avoid(members, slot, m.Radius + widest + (m.Speed + fastest) * Horizon, seconds);
+        }
+        foreach (var (_, i) in _order)
+        {
+            ref var m = ref members[i];
+            var before = m.Position;
+            if (m.Outside)
+            {
+                // Walk out at its own speed.
+                float distance = Flat(m.Foot - before), reach = m.Speed * seconds;
+                m.Position = distance <= reach ? m.Foot : before + (m.Foot - before) * (reach / distance);
+            }
+            else m.Position = Mesh.Slide(before, m.Chosen * seconds);
+            m.Velocity = (m.Position - before) / seconds;
+            m.Arrived = m.Goal is not null && m.Path is { Complete: true } path &&
+                Flat(path.Points[^1] - m.Position) <= ArriveDistance;
+        }
+    }
+
+    private ref Member At(int id)
+    {
+        if (id < 0 || id >= _members.Count || !_members[id].Used) throw new ArgumentOutOfRangeException(nameof(id));
+        return ref CollectionsMarshal.AsSpan(_members)[id];
+    }
+
+    // Plan for agents with a new goal, a changed mesh or a blocked path, taking turns when there are many.
+    private void Plan(Span<Member> members)
+    {
+        int left = Math.Max(1, PlansPerTick), version = Mesh.Version;
+        for (int n = 0; n < members.Length && left > 0; n++)
+        {
+            int i = (_planner + n) % members.Length;
+            ref var m = ref members[i];
+            if (!m.Used || m.Goal is not { } goal || (m.Path is not null && m.Version == version && !m.Stale)) continue;
+            m.Path = Mesh.FindPath(m.Position, goal);
+            (m.Next, m.Version, m.Stale) = (1, version, false);
+            if (--left == 0) _planner = i + 1;
+        }
+    }
+
+    private Vector2 Steer(ref Member m, int index, float seconds)
+    {
+        if (m.Path is not { } path || path.Points.Count < 2) return default;
+        // Go to the farthest corner in sight. Evasion can push an agent off its line or past a corner.
+        while (m.Next + 1 < path.Points.Count && Mesh.Walkable(m.Position, path.Points[m.Next + 1])) m.Next++;
+        var target = path.Points[m.Next];
+        float dx = target.X - m.Position.X, dz = target.Z - m.Position.Z;
+        float distance = MathF.Sqrt(dx * dx + dz * dz);
+        if (m.Next + 1 < path.Points.Count && distance <= Skin)
+        {
+            m.Next++;
+            target = path.Points[m.Next];
+            (dx, dz) = (target.X - m.Position.X, target.Z - m.Position.Z);
+            distance = MathF.Sqrt(dx * dx + dz * dz);
+        }
+        if (distance <= Skin) return default;
+        if (!Mesh.Walkable(m.Position, target)) m.Stale = true;
+        float speed = MathF.Min(m.Speed, distance / seconds) / distance;
+        // Two agents walking straight at each other need a reason to pick a side.
+        float lean = distance > 1 ? .01f + .001f * (index % 7) : 0;
+        return new((dx - dz * lean) * speed, (dz + dx * lean) * speed);
+    }
+
+    private Vector2 Avoid(ReadOnlySpan<Member> members, int slot, float range, float seconds)
+    {
+        int self = _order[slot].Index;
+        ref readonly var m = ref members[self];
+        _near.Clear();
+        for (int direction = -1; direction <= 1; direction += 2)
+            for (int s = slot + direction; s >= 0 && s < _order.Count; s += direction)
+            {
+                ref readonly var other = ref members[_order[s].Index];
+                float dx = other.Position.X - m.Position.X, dz = other.Position.Z - m.Position.Z;
+                if (MathF.Abs(dx) > range) break;
+                float distance = dx * dx + dz * dz;
+                if (distance <= range * range && MathF.Abs(other.Position.Y - m.Position.Y) < 2 * Mesh.Body.HalfSize.Y)
+                    _near.Add((distance, _order[s].Index));
+            }
+        if (_near.Count == 0) return m.Wanted;
+        _near.Sort();
+        _planes.Clear();
+        for (int i = 0; i < Math.Min(MaxNeighbors, _near.Count); i++)
+            _planes.Add(Reciprocal(m, members[_near[i].Index], self < _near[i].Index, seconds));
+
+        if (Closest(m.Wanted, m.Speed, 0, out var velocity)) return velocity;
+        // Too crowded to avoid everyone. Find the smallest violation that every neighbor shares.
+        float low = 0, high = m.Speed;
+        while (!Closest(m.Wanted, m.Speed, high, out velocity) && high < 1e6f) (low, high) = (high, high * 2 + 1);
+        for (int i = 0; i < 12; i++)
+        {
+            float middle = (low + high) * .5f;
+            if (Closest(m.Wanted, m.Speed, middle, out var tighter)) (high, velocity) = (middle, tighter);
+            else low = middle;
+        }
+        return velocity;
+    }
+
+    // The velocities that avoid one neighbor for the whole horizon, if it takes the other half of the change.
+    private HalfPlane Reciprocal(in Member m, in Member other, bool first, float seconds)
+    {
+        var offset = new Vector2(other.Position.X - m.Position.X, other.Position.Z - m.Position.Z);
+        var relative = new Vector2(m.Velocity.X - other.Velocity.X, m.Velocity.Z - other.Velocity.Z);
+        float radius = m.Radius + other.Radius, squared = Dot(offset, offset);
+        Vector2 direction, change;
+        bool touching = squared <= radius * radius;
+        // The forbidden velocities form a cone cut off by a circle at offset / time.
+        float time = touching ? seconds : MathF.Max(Horizon, seconds);
+        var w = relative - offset / time;
+        float along = Dot(w, offset), length = MathF.Sqrt(Dot(w, w));
+        if (touching || (along < 0 && along * along > radius * radius * length * length))
+        {
+            var unit = length > 1e-6f ? w / length : new Vector2(first ? 1 : -1, 0);
+            direction = new(unit.Y, -unit.X);
+            change = unit * (radius / time - length);
+        }
+        else
+        {
+            float leg = MathF.Sqrt(squared - radius * radius);
+            direction = Cross(offset, w) > 0
+                ? new Vector2(offset.X * leg - offset.Y * radius, offset.X * radius + offset.Y * leg) / squared
+                : new Vector2(-offset.X * leg - offset.Y * radius, offset.X * radius - offset.Y * leg) / squared;
+            change = direction * Dot(relative, direction) - relative;
+        }
+        return new(new Vector2(m.Velocity.X, m.Velocity.Z) + change * .5f, direction);
+    }
+
+    // The velocity closest to the wanted one within the speed limit and every half plane, moved out by a slack.
+    private bool Closest(Vector2 wanted, float speed, float slack, out Vector2 result)
+    {
+        float length = MathF.Sqrt(Dot(wanted, wanted));
+        result = length > speed ? wanted * (speed / length) : wanted;
+        for (int i = 0; i < _planes.Count; i++)
+        {
+            var (point, direction) = Shift(_planes[i], slack);
+            if (Cross(direction, result - point) >= -1e-5f) continue;
+            // The best point now lies on this line, between the speed limit and the earlier planes.
+            float middle = -Dot(point, direction), offset = Cross(direction, point);
+            float half = speed * speed - offset * offset;
+            if (half < 0) return false;
+            half = MathF.Sqrt(half);
+            float low = middle - half, high = middle + half;
+            for (int j = 0; j < i; j++)
+            {
+                var (otherPoint, otherDirection) = Shift(_planes[j], slack);
+                float slope = Cross(otherDirection, direction), start = Cross(otherDirection, point - otherPoint);
+                if (MathF.Abs(slope) < 1e-6f)
+                {
+                    if (start < -1e-5f) return false;
+                    continue;
+                }
+                if (slope > 0) low = MathF.Max(low, -start / slope);
+                else high = MathF.Min(high, -start / slope);
+                if (low > high) return false;
+            }
+            result = point + direction * Math.Clamp(Dot(wanted - point, direction), low, high);
+        }
+        return true;
+
+        static HalfPlane Shift(HalfPlane plane, float slack) =>
+            plane with { Point = plane.Point + new Vector2(plane.Direction.Y, -plane.Direction.X) * slack };
+    }
+
+    // Written out so that every runtime adds in the same order.
+    private static float Dot(Vector2 a, Vector2 b) => a.X * b.X + a.Y * b.Y;
+    private static float Cross(Vector2 a, Vector2 b) => a.X * b.Y - a.Y * b.X;
+    private static float Flat(Vector3 v) => MathF.Sqrt(v.X * v.X + v.Z * v.Z);
+}

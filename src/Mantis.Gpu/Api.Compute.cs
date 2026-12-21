@@ -135,12 +135,13 @@ public static unsafe partial class Api
         Span<nint> natives = stackalloc nint[count];
         for (int i = 0; i < count; i++) natives[i] = Get<Buffer>(buffers[i]).Handle;
         var commands = pass.Commands;
-        var key = new GroupKey(pipeline.GroupLayout, natives);
-        if (!commands.GroupCache.TryGetValue(key, out var group))
+        var groups = commands.GroupCache.GetAlternateLookup<GroupItems>();
+        var key = new GroupItems(pipeline.GroupLayout, natives);
+        if (!groups.TryGetValue(key, out var group))
         {
             group = ComputeBindings(commands.Device, pipeline, natives);
             commands.Groups.Add(group);
-            commands.GroupCache[key] = group;
+            groups[key] = group;
         }
         W.ComputePassEncoderSetBindGroup(pass.Handle, 0, group);
     }

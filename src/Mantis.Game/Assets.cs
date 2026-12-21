@@ -80,6 +80,7 @@ public sealed partial class Assets
     private readonly Dictionary<string, ParticleEffect> _particles = new(StringComparer.Ordinal);
     private readonly Dictionary<string, SoundClip> _sounds = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Font> _fonts = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, BakedLight?> _bakedLights = new(StringComparer.Ordinal);
     private readonly List<AssetInfo> _metadata = [];
     private readonly List<string> _globalNames = [];
     private readonly List<Vector4> _globalDefaults = [];
@@ -104,6 +105,22 @@ public sealed partial class Assets
     public ResolveShader Resolve(string id) => Lookup(static a => a._resolves, "resolve", id);
     /// <summary>A particle effect from the manifest's particles section. Start emitters from it. See docs/particles.md.</summary>
     public ParticleEffect Particles(string id) => Lookup(static a => a._particles, "particle effect", id);
+    /// <summary>
+    /// Light that mantis bake wrote to Assets/Baked/ID.mlight, or null before the first bake, so a game can draw
+    /// without it. It needs no manifest entry. See docs/baked-light.md.
+    /// </summary>
+    public BakedLight? BakedLight(string id)
+    {
+        lock (_bakedLights)
+        {
+            if (_bakedLights.TryGetValue(id, out var known)) return known;
+            string path = Rendering.BakedLight.PathFor(id);
+            bool baked;
+            using (var stream = _source.Open(path)) baked = stream != null;
+            return _bakedLights[id] = baked ? Decode(id, path, _source.Open, Rendering.BakedLight.Load) : null;
+        }
+    }
+
     /// <summary>
     /// An Ogg Vorbis or WAV sound from the manifest's sounds section. Loading reads only headers:
     /// short clips decode on first playback and long ones stream. See docs/audio.md.

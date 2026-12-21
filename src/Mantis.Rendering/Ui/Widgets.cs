@@ -9,7 +9,7 @@ public sealed class Label : UiElement
     private string _text;
     private IReadOnlyList<TextSpan>? _spans;
     private TextLayout? _layout;
-    private (string Text, IReadOnlyList<TextSpan>? Spans, TextStyle Style, float Width) _key;
+    private readonly TextLayoutCache _layouts = new();
 
     public Label(string text = "", TextStyle? style = null)
     {
@@ -52,11 +52,7 @@ public sealed class Label : UiElement
     {
         var style = Resolved();
         if (!Wrap && Align == TextAlign.Left || !float.IsFinite(width) || width <= 0) width = float.PositiveInfinity;
-        var key = (_text, _spans, style, width);
-        if (_layout != null && _key.Text == key._text && ReferenceEquals(_key.Spans, key._spans) && _key.Style.Equals(style)
-            && _key.Width.Equals(width)) return _layout;
-        _key = key;
-        return _layout = _spans != null ? TextLayout.Create(_spans, style, width) : TextLayout.Create(_text, style, width);
+        return _layout = _layouts.Get(_text, style, width, _spans);
     }
 
     protected override Vector2 MeasureContent(Vector2 available)
@@ -404,7 +400,8 @@ public sealed class ScrollArea : UiElement
 public sealed class Dropdown : UiElement
 {
     private readonly Label _label;
-    private string[] _options;
+    private readonly string[] _options;
+    private (TextStyle Style, float Width)? _widest;
     private int _selected;
 
     public Dropdown(IEnumerable<string> options, int selected = 0)
@@ -442,7 +439,11 @@ public sealed class Dropdown : UiElement
 
     protected override Vector2 MeasureContent(Vector2 available)
     {
-        float widest = _options.Max(o => TextLayout.Create(o, _label.Resolved()).Width);
+        // The options never change, and color does not change their width.
+        var style = _label.Resolved() with { Color = Vector4.One };
+        if (_widest is not { } known || !known.Style.Equals(style))
+            _widest = known = (style, _options.Max(o => TextLayout.Create(o, style).Width));
+        float widest = known.Width;
         float arrow = Theme.Text.Size;
         var text = base.MeasureContent(available);
         return new(widest + Theme.Spacing + arrow, text.Y);
@@ -536,7 +537,7 @@ public sealed class TextField : UiElement
     private int _caret;
     private float _blink, _scrollX, _scrollY, _width = float.PositiveInfinity;
     private TextLayout? _layout;
-    private (string, TextStyle, float) _key;
+    private readonly TextLayoutCache _layouts = new(), _placeholders = new();
 
     public TextField(string text = "", bool multiline = false)
     {
@@ -581,10 +582,8 @@ public sealed class TextField : UiElement
     {
         var style = Theme.Text with { Color = Theme.Field.Text };
         if (!Multiline || !float.IsFinite(width)) width = float.PositiveInfinity;
-        var text = _text.ToString();
-        if (_layout != null && _key.Item1 == text && _key.Item2.Equals(style) && _key.Item3.Equals(width)) return _layout;
-        _key = (text, style, width);
-        return _layout = TextLayout.Create(text, style, MathF.Max(1, width));
+        var text = _layout != null && _text.Equals(_layout.Text) ? _layout.Text : _text.ToString();
+        return _layout = _layouts.Get(text, style, MathF.Max(1, width));
     }
 
     protected override Vector2 MeasureContent(Vector2 available)
@@ -614,7 +613,7 @@ public sealed class TextField : UiElement
         var layout = Build(content.Width);
         hud.PushClip(content);
         if (_text.Length == 0 && Placeholder.Length > 0)
-            hud.Text(TextLayout.Create(Placeholder, Theme.Text with { Color = Theme.Placeholder }, Multiline ? content.Width : float.PositiveInfinity),
+            hud.Text(_placeholders.Get(Placeholder, Theme.Text with { Color = Theme.Placeholder }, Multiline ? content.Width : float.PositiveInfinity),
                 content.X, content.Y, new Vector4(1, 1, 1, opacity));
         else
             hud.Text(layout, content.X - _scrollX, content.Y - _scrollY, new Vector4(1, 1, 1, opacity * (IsEnabled ? 1 : .5f)));

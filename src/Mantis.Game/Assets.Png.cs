@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
+using System.Numerics;
 using System.Text;
 using Mantis.Rendering;
 
@@ -104,21 +105,7 @@ public sealed partial class Assets
             int filter = zlib.ReadByte();
             zlib.ReadExactly(row);
             // Filtering applies to the indices themselves, before looking up RGBA.
-            for (int i = 0; i < row.Length; i++)
-            {
-                int left = i < channels ? 0 : row[i - channels];
-                int above = previous[i];
-                int prediction = filter switch
-                {
-                    0 => 0,
-                    1 => left,
-                    2 => above,
-                    3 => (left + above) >> 1,
-                    4 => Paeth(left, above, i < channels ? 0 : previous[i - channels]),
-                    _ => throw new InvalidDataException($"Invalid PNG filter {filter}.")
-                };
-                row[i] = unchecked((byte)(row[i] + prediction));
-            }
+            Unfilter(filter, row, previous, channels);
             int offset = y * width * 4;
             if (channels == 4)
                 row.CopyTo(rgba, offset);
@@ -143,32 +130,74 @@ public sealed partial class Assets
         return new Atlas(width, height, rgba);
     }
 
+    // One loop per filter, so the choice is made per row and not per byte. The first pixel has nothing to its left.
+    private static void Unfilter(int filter, Span<byte> row, ReadOnlySpan<byte> previous, int channels)
+    {
+        previous = previous[..row.Length];
+        var first = row[..channels];
+        switch (filter)
+        {
+            case 0:
+                return;
+            case 1:
+                for (int i = channels; i < row.Length; i++) row[i] += row[i - channels];
+                return;
+            case 2:
+                int at = 0;
+                for (; at <= row.Length - Vector<byte>.Count; at += Vector<byte>.Count)
+                    (new Vector<byte>(row[at..]) + new Vector<byte>(previous[at..])).CopyTo(row[at..]);
+                for (; at < row.Length; at++) row[at] += previous[at];
+                return;
+            case 3:
+                for (int i = 0; i < first.Length; i++) first[i] += (byte)(previous[i] >> 1);
+                for (int i = channels; i < row.Length; i++) row[i] += (byte)((row[i - channels] + previous[i]) >> 1);
+                return;
+            case 4:
+                for (int i = 0; i < first.Length; i++) first[i] += previous[i];
+                for (int i = channels; i < row.Length; i++)
+                    row[i] += (byte)Paeth(row[i - channels], previous[i], previous[i - channels]);
+                return;
+            default:
+                throw new InvalidDataException($"Invalid PNG filter {filter}.");
+        }
+    }
+
     private static int Paeth(int left, int above, int diagonal)
     {
-        int p = left + above - diagonal;
-        int a = Math.Abs(p - left), b = Math.Abs(p - above), c = Math.Abs(p - diagonal);
+        int a = Math.Abs(above - diagonal), b = Math.Abs(left - diagonal), c = Math.Abs(left + above - 2 * diagonal);
         return a <= b && a <= c ? left : b <= c ? above : diagonal;
     }
 
     private static readonly uint[] CrcTable = MakeCrcTable();
 
+    // Eight tables: entry [k * 256 + b] is the checksum of byte b followed by k zero bytes.
     private static uint[] MakeCrcTable()
     {
-        var table = new uint[256];
-        for (uint i = 0; i < table.Length; i++)
+        var table = new uint[8 * 256];
+        for (uint i = 0; i < 256; i++)
         {
             uint value = i;
             for (int bit = 0; bit < 8; bit++)
                 value = (value >> 1) ^ ((value & 1) == 0 ? 0 : 0xedb88320u);
             table[i] = value;
         }
+        for (int i = 256; i < table.Length; i++) table[i] = table[table[i - 256] & 255] ^ (table[i - 256] >> 8);
         return table;
     }
 
     private static uint UpdateCrc(uint crc, ReadOnlySpan<byte> bytes)
     {
+        ReadOnlySpan<uint> table = CrcTable;
+        for (; bytes.Length >= 8; bytes = bytes[8..])
+        {
+            uint low = crc ^ BinaryPrimitives.ReadUInt32LittleEndian(bytes), high = BinaryPrimitives.ReadUInt32LittleEndian(bytes[4..]);
+            crc = table[(int)(7 * 256 + (low & 255))] ^ table[(int)(6 * 256 + (low >> 8 & 255))]
+                ^ table[(int)(5 * 256 + (low >> 16 & 255))] ^ table[(int)(4 * 256 + (low >> 24))]
+                ^ table[(int)(3 * 256 + (high & 255))] ^ table[(int)(2 * 256 + (high >> 8 & 255))]
+                ^ table[(int)(256 + (high >> 16 & 255))] ^ table[(int)(high >> 24)];
+        }
         foreach (byte value in bytes)
-            crc = CrcTable[(crc ^ value) & 255] ^ (crc >> 8);
+            crc = table[(int)((crc ^ value) & 255)] ^ (crc >> 8);
         return crc;
     }
 }

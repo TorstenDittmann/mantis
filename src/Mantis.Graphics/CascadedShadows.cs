@@ -13,7 +13,7 @@ public partial class GpuHost
     // Local lights followed by the cascades, the clouds and the weather, pushed as one fragment uniform block.
     // Reflection data follows them, see ReflectionBuffer.
     private readonly float[] _fragmentData = new float[LocalLightBuffer.Floats + CascadeBuffer.Floats + 8
-        + WeatherBuffer.Floats + ReflectionBuffer.Floats];
+        + WeatherBuffer.Floats + ReflectionBuffer.Floats + BakedLight.Floats];
     private nint _sceneDepth;
     private int _shadowWidth, _shadowHeight;
     private bool _wantLayers;
@@ -82,6 +82,9 @@ public partial class GpuHost
         _reflections.SetPass(view == null && _occlusion != 0 && pass == RenderPass.Color,
             main && pass is RenderPass.Color or RenderPass.Transparent);
         _reflections.Data.CopyTo(_fragmentData, LocalLightBuffer.Floats + CascadeBuffer.Floats + 8 + WeatherBuffer.Floats);
+        var baked = _fragmentData.AsSpan(_fragmentData.Length - BakedLight.Floats);
+        baked.Clear();
+        if (_bakedLight != null && _environmentMap != null) _bakedLight.Write(baked, _environmentMap);
         return MemoryMarshal.AsBytes(_fragmentData.AsSpan());
     }
 

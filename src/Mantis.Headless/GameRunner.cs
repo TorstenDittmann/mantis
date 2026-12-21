@@ -25,6 +25,11 @@ public static class GameRunner
                 return GeometryCommand.Run(options, game, output);
             if (args is ["pick", .. var picking])
                 return PickCommand.Run(picking, game, assets, output);
+            if (args is ["bake", .. var baking])
+            {
+                _ = new GameSession(game);
+                return BakeCommand.Run(baking, game, output);
+            }
             if (args is ["check"])
             {
                 var session = new GameSession(game);
@@ -119,12 +124,12 @@ public static class GameRunner
                 static string[] Resources(FrameResource mask) => Enum.GetValues<FrameResource>()
                     .Where(r => (mask & r) != 0)
                     .Select(r => JsonNamingPolicy.CamelCase.ConvertName(r.ToString())).ToArray();
-                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, mappedMaterials, shaderMaterials, hdrExposure, bloom, temporal, postEffects, reflections, localLights, environment,
+                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, mappedMaterials, shaderMaterials, hdrExposure, bloom, temporal, postEffects, reflections, localLights, environment, bakedLight = BakeCommand.Status(game, assets),
                     assets = assets.Metadata.Concat(assets.LoadAllGroups().SelectMany(g => g.Metadata.Select(m => m with { Group = g.Group }))).ToArray(), replayTicks = session.LastTick, format = TraceData.FormatFor(game), objects = game.State.Select(p => p.Key) }));
                 return 0;
             }
             if (args.Length == 0 || args[0] != "run")
-                throw new ArgumentException("Expected check, audit, pick, benchmark --headless, or run [options].");
+                throw new ArgumentException("Expected check, audit, pick, bake, benchmark --headless, or run [options].");
             return Run(args, game, create, output, Console.Error);
         }
         catch (Exception ex)

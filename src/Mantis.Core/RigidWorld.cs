@@ -27,9 +27,10 @@ public readonly record struct RigidStepStats(
 /// <see cref="Step"/> advances one fixed tick in a fixed order with scalar arithmetic, so the same
 /// inputs give bit-identical results on every runtime. Contacts use a soft-step solver with
 /// sub-steps, warm starting and relaxation. Speculative contacts sized to each body's motion
-/// prevent tunneling. Touching bodies sleep together as an island.
+/// prevent tunneling. Hinges, springs and ropes connect bodies and can break. Touching or connected
+/// bodies sleep together as an island.
 /// </summary>
-public sealed class RigidWorld
+public sealed partial class RigidWorld
 {
     /// <summary>Allowed overlap in world units. Contacts within this distance count as touching.</summary>
     public const float LinearSlop = .005f;
@@ -45,6 +46,12 @@ public sealed class RigidWorld
     private int _manifoldCount, _pointCount, _previousManifoldCount;
     private readonly Dictionary<ulong, int> _previous = [];
     private int[] _parent = [];
+    // Scratch that grows with the world, so a large one steps without allocating.
+    private float[] _reach = [], _least = [], _minX = [];
+    private bool[] _keepAwake = [], _rootAwake = [], _fast = [];
+    private SweepBox[] _boxes = [];
+    private int[] _dynamic = [], _solving = [];
+    private int _solvingCount;
 
     public RigidWorld(Vector3? gravity = null) => Gravity = gravity ?? new Vector3(0, -9.81f, 0);
 
@@ -200,10 +207,11 @@ public sealed class RigidWorld
         b.Rotation = RigidMath.Normalize(orientation);
         b.Center = position + Rotate(b.Rotation, b.LocalCenter);
         Wake(ref b);
+        if (_joints.Count > 0) WakeJoined(id);
         PoseParts(id);
     }
 
-    /// <summary>FNV-1a over the bit patterns of every body's pose, velocity and sleep state.</summary>
+    /// <summary>FNV-1a over the bit patterns of every body's pose, velocity and sleep state and every joint's load.</summary>
     public ulong Digest()
     {
         ulong hash = 14695981039346656037;
@@ -212,13 +220,20 @@ public sealed class RigidWorld
             uint bits = BitConverter.SingleToUInt32Bits(value);
             for (int i = 0; i < 4; i++) hash = (hash ^ (bits >> (8 * i) & 0xFF)) * 1099511628211;
         }
-        foreach (var b in _bodies)
+        foreach (ref readonly var b in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bodies))
         {
             Mix(b.Center.X); Mix(b.Center.Y); Mix(b.Center.Z);
             Mix(b.Rotation.X); Mix(b.Rotation.Y); Mix(b.Rotation.Z); Mix(b.Rotation.W);
             Mix(b.Velocity.X); Mix(b.Velocity.Y); Mix(b.Velocity.Z);
             Mix(b.AngularVelocity.X); Mix(b.AngularVelocity.Y); Mix(b.AngularVelocity.Z);
             hash = (hash ^ (b.Sleeping ? 1u : 0u)) * 1099511628211;
+        }
+        foreach (var j in _joints)
+        {
+            Mix(j.PointImpulse.X); Mix(j.PointImpulse.Y); Mix(j.PointImpulse.Z);
+            Mix(j.AngularImpulse.X); Mix(j.AngularImpulse.Y); Mix(j.AngularImpulse.Z);
+            Mix(j.SpringImpulse); Mix(j.LowerImpulse); Mix(j.UpperImpulse); Mix(j.FrictionImpulse); Mix(j.Angle);
+            hash = (hash ^ (j.BrokenTick >= 0 ? 1u : 0u)) * 1099511628211;
         }
         return hash;
     }
@@ -253,7 +268,7 @@ public sealed class RigidWorld
 
     private void PoseParts(int id)
     {
-        var b = _bodies[id];
+        ref readonly var b = ref System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bodies)[id];
         for (int i = b.FirstPart; i < b.FirstPart + b.PartCount; i++) _parts[i].Pose(b.Center, b.Rotation);
     }
 
@@ -287,15 +302,18 @@ public sealed class RigidWorld
         _manifoldCount = _pointCount = 0;
 
         // Sweep and prune along X. Insertion sort keeps the nearly sorted order cheap and deterministic.
-        Span<float> reach = bodies.Length <= 1024 ? stackalloc float[bodies.Length] : new float[bodies.Length];
+        var reach = Scratch(ref _reach, bodies.Length);
         for (int i = 0; i < bodies.Length; i++) reach[i] = Reach(bodies[i], seconds) + SpeculativeDistance * .5f;
+        var parts = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_parts);
+        var minX = Scratch(ref _minX, parts.Length);
+        for (int i = 0; i < parts.Length; i++) minX[i] = parts[i].Min.X - reach[parts[i].Body];
         var order = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_order);
         for (int i = 1; i < order.Length; i++)
         {
             int item = order[i];
-            float key = MinX(item, reach);
+            float key = minX[item];
             int j = i - 1;
-            while (j >= 0 && (MinX(order[j], reach) > key || MinX(order[j], reach) == key && order[j] > item))
+            while (j >= 0 && (minX[order[j]] > key || minX[order[j]] == key && order[j] > item))
             {
                 order[j + 1] = order[j];
                 j--;
@@ -303,27 +321,44 @@ public sealed class RigidWorld
             order[j + 1] = item;
         }
 
-        int pairs = 0, deep = 0;
+        // Copy the grown boxes in sweep order, so the scan reads one array instead of every part and body.
+        var boxes = Scratch(ref _boxes, order.Length);
+        var dynamic = Scratch(ref _dynamic, order.Length);
+        int dynamics = 0;
+        for (int i = 0; i < order.Length; i++)
+        {
+            var part = parts[order[i]];
+            float grow = reach[part.Body];
+            bool moves = bodies[part.Body].Motion == RigidMotion.Dynamic;
+            boxes[i] = new()
+            {
+                MinX = minX[order[i]], MaxX = part.Max.X + grow, MinY = part.Min.Y - grow, MaxY = part.Max.Y + grow,
+                MinZ = part.Min.Z - grow, MaxZ = part.Max.Z + grow, Body = part.Body, Dynamic = moves
+            };
+            if (moves) dynamic[dynamics++] = i;
+        }
+
+        int pairs = 0, deep = 0, nextDynamic = 0;
         float penetration = 0;
         Span<ManifoldPoint> found = stackalloc ManifoldPoint[4];
         for (int i = 0; i < order.Length; i++)
         {
-            var first = _parts[order[i]];
-            float growA = reach[first.Body];
-            float maxX = first.Max.X + growA;
-            for (int j = i + 1; j < order.Length; j++)
+            ref readonly var box = ref boxes[i];
+            while (nextDynamic < dynamics && dynamic[nextDynamic] <= i) nextDynamic++;
+            // Two bodies that are not dynamic never collide, so scenery scans only the dynamic parts after it.
+            int last = box.Dynamic ? order.Length - i - 1 : dynamics - nextDynamic;
+            for (int step = 0; step < last; step++)
             {
-                var second = _parts[order[j]];
-                float growB = reach[second.Body];
-                if (second.Min.X - growB > maxX) break;
-                if (first.Body == second.Body) continue;
-                if (first.Min.Y - growA > second.Max.Y + growB || second.Min.Y - growB > first.Max.Y + growA ||
-                    first.Min.Z - growA > second.Max.Z + growB || second.Min.Z - growB > first.Max.Z + growA) continue;
-                var (a, b) = first.Body < second.Body ? (first, second) : (second, first);
-                var (partA, partB) = first.Body < second.Body ? (order[i], order[j]) : (order[j], order[i]);
+                int j = box.Dynamic ? i + 1 + step : dynamic[nextDynamic + step];
+                ref readonly var next = ref boxes[j];
+                if (next.MinX > box.MaxX) break;
+                if (box.MinY > next.MaxY || next.MinY > box.MaxY || box.MinZ > next.MaxZ || next.MinZ > box.MaxZ
+                    || box.Body == next.Body) continue;
+                var (partA, partB) = box.Body < next.Body ? (order[i], order[j]) : (order[j], order[i]);
+                RigidPart a = parts[partA], b = parts[partB];
+                if (Linked(a.Body, b.Body)) continue;
                 ref readonly var bodyA = ref bodies[a.Body];
                 ref readonly var bodyB = ref bodies[b.Body];
-                if (bodyA.Motion != RigidMotion.Dynamic && bodyB.Motion != RigidMotion.Dynamic) continue;
                 pairs++;
                 ulong key = (ulong)(uint)partA << 32 | (uint)partB;
                 bool active = Moving(bodyA) || Moving(bodyB);
@@ -349,7 +384,19 @@ public sealed class RigidWorld
         Stats = new RigidStepStats(pairs, _manifoldCount, points, 0, 0, penetration, deep);
     }
 
-    private float MinX(int part, ReadOnlySpan<float> reach) => _parts[part].Min.X - reach[_parts[part].Body];
+    // One part's box, grown by its body's reach.
+    private struct SweepBox
+    {
+        public float MinX, MaxX, MinY, MaxY, MinZ, MaxZ;
+        public int Body;
+        public bool Dynamic;
+    }
+
+    private static Span<T> Scratch<T>(ref T[] array, int count)
+    {
+        if (array.Length < count) array = new T[Math.Max(count, array.Length * 2)];
+        return array.AsSpan(0, count);
+    }
 
     private void Carry(int old)
     {
@@ -412,13 +459,13 @@ public sealed class RigidWorld
         _manifolds[_manifoldCount++] = manifold;
     }
 
-    // Union touching dynamic bodies. Any moving member wakes its whole island. Returns the awake count.
+    // Union touching and connected dynamic bodies. Any moving member wakes its whole island. Returns the awake count.
     private int UpdateIslands()
     {
         var bodies = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bodies);
         if (_parent.Length < bodies.Length) _parent = new int[Math.Max(bodies.Length, _parent.Length * 2)];
         for (int i = 0; i < bodies.Length; i++) _parent[i] = i;
-        Span<bool> keepAwake = bodies.Length <= 1024 ? stackalloc bool[bodies.Length] : new bool[bodies.Length];
+        var keepAwake = Scratch(ref _keepAwake, bodies.Length);
         keepAwake.Clear();
         for (int i = 0; i < _manifoldCount; i++)
         {
@@ -429,7 +476,16 @@ public sealed class RigidWorld
             else if (a.Motion == RigidMotion.Kinematic && Moving(a)) keepAwake[m.B] = true;
             else if (b.Motion == RigidMotion.Kinematic && Moving(b)) keepAwake[m.A] = true;
         }
-        Span<bool> rootAwake = bodies.Length <= 1024 ? stackalloc bool[bodies.Length] : new bool[bodies.Length];
+        foreach (ref readonly var j in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_joints))
+        {
+            if (j.BrokenTick >= 0) continue;
+            ref readonly var a = ref bodies[j.A];
+            ref readonly var b = ref bodies[j.B];
+            if (a.Motion == RigidMotion.Dynamic && b.Motion == RigidMotion.Dynamic) Union(j.A, j.B);
+            else if (a.Motion == RigidMotion.Kinematic && Moving(a)) keepAwake[j.B] = true;
+            else if (b.Motion == RigidMotion.Kinematic && Moving(b)) keepAwake[j.A] = true;
+        }
+        var rootAwake = Scratch(ref _rootAwake, bodies.Length);
         rootAwake.Clear();
         for (int i = 0; i < bodies.Length; i++)
             if (bodies[i].Motion == RigidMotion.Dynamic && (!bodies[i].Sleeping || keepAwake[i])) rootAwake[Find(i)] = true;
@@ -467,7 +523,7 @@ public sealed class RigidWorld
     private int Sleep(float seconds)
     {
         var bodies = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bodies);
-        Span<float> least = bodies.Length <= 1024 ? stackalloc float[bodies.Length] : new float[bodies.Length];
+        var least = Scratch(ref _least, bodies.Length);
         least.Fill(float.PositiveInfinity);
         float limit = SleepVelocity * SleepVelocity;
         for (int i = 0; i < bodies.Length; i++)
@@ -495,7 +551,7 @@ public sealed class RigidWorld
     private int CountSleeping()
     {
         int count = 0;
-        foreach (var b in _bodies)
+        foreach (ref readonly var b in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bodies))
             if (b.Sleeping) count++;
         return count;
     }
@@ -522,7 +578,11 @@ public sealed class RigidWorld
         float hertz = MathF.Min(ContactHertz, .25f / h);
         var soft = Softness.Make(hertz, ContactDampingRatio, h);
         var hard = Softness.Make(2 * hertz, ContactDampingRatio, h);
+        var firm = Softness.Make(MathF.Min(JointHertz, .25f / h), JointDampingRatio, h);
+        var joints = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_joints);
 
+        var solving = Scratch(ref _solving, bodies.Length);
+        _solvingCount = 0;
         for (int i = 0; i < bodies.Length; i++)
         {
             ref var b = ref bodies[i];
@@ -531,7 +591,11 @@ public sealed class RigidWorld
             b.DeltaRotation = Quaternion.Identity;
             b.WorldInverseInertia = b.Motion == RigidMotion.Dynamic && !b.Sleeping ? WorldInverseInertia(b) : Mat3.Zero;
             b.Solving = b.Motion == RigidMotion.Dynamic ? !b.Sleeping : Moving(b);
+            if (b.Solving) solving[_solvingCount++] = i;
         }
+        solving = solving[.._solvingCount];
+
+        PrepareJoints(bodies);
 
         // Prepare: masses and approach speeds. Points between resting bodies are skipped.
         int active = 0;
@@ -560,21 +624,25 @@ public sealed class RigidWorld
 
         for (int step = 0; step < Substeps; step++)
         {
-            for (int i = 0; i < bodies.Length; i++)
+            foreach (int i in solving)
             {
                 ref var b = ref bodies[i];
-                if (b.Motion != RigidMotion.Dynamic || !b.Solving) continue;
+                if (b.Motion != RigidMotion.Dynamic) continue;
                 b.Velocity = Scale(b.Velocity + Scale(Gravity, h), 1 / (1 + h * LinearDamping));
                 b.AngularVelocity = Scale(b.AngularVelocity, 1 / (1 + h * AngularDamping));
             }
+            // Joints go first, so contacts have the last word and nothing is pulled through a wall.
+            foreach (ref var j in joints)
+                if (j.Active) WarmStart(ref j, bodies);
             for (int i = 0; i < _manifoldCount; i++)
                 if (_manifolds[i].Active) WarmStart(ref _manifolds[i], bodies);
+            foreach (ref var j in joints)
+                if (j.Active) SolveJoint(ref j, bodies, h, inverseH, true, firm);
             for (int i = 0; i < _manifoldCount; i++)
                 if (_manifolds[i].Active) SolveContact(ref _manifolds[i], bodies, inverseH, true, soft, hard);
-            for (int i = 0; i < bodies.Length; i++)
+            foreach (int i in solving)
             {
                 ref var b = ref bodies[i];
-                if (!b.Solving) continue;
                 // Bound rotation per sub-step so first-order quaternion integration stays accurate.
                 float spin = Length(b.AngularVelocity) * h;
                 if (spin > .25f * MathF.PI) b.AngularVelocity = Scale(b.AngularVelocity, .25f * MathF.PI / spin);
@@ -584,9 +652,12 @@ public sealed class RigidWorld
                 b.Rotation = Integrate(b.Rotation, b.AngularVelocity, h);
                 b.DeltaRotation = Multiply(b.Rotation, Conjugate(b.StartRotation));
             }
+            foreach (ref var j in joints)
+                if (j.Active) SolveJoint(ref j, bodies, h, inverseH, false, firm);
             for (int i = 0; i < _manifoldCount; i++)
                 if (_manifolds[i].Active) SolveContact(ref _manifolds[i], bodies, inverseH, false, soft, hard);
         }
+        FinishJoints(seconds);
 
         for (int i = 0; i < _manifoldCount; i++)
         {
@@ -714,20 +785,20 @@ public sealed class RigidWorld
     private void Continuous()
     {
         var bodies = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bodies);
-        Span<bool> fast = bodies.Length <= 1024 ? stackalloc bool[bodies.Length] : new bool[bodies.Length];
+        var fast = Scratch(ref _fast, bodies.Length);
         fast.Clear();
         int count = 0;
-        for (int i = 0; i < bodies.Length; i++)
+        var solving = _solving.AsSpan(0, _solvingCount);
+        foreach (int i in solving)
         {
             ref readonly var b = ref bodies[i];
-            if (!b.Solving) continue;
             PoseParts(i);
             if (b.Motion != RigidMotion.Dynamic) continue;
             float travel = Length(b.DeltaPosition) + TurnBound(b.DeltaRotation) * b.MaxExtent;
             if (travel > .5f * b.MinExtent) (fast[i], count) = (true, count + 1);
         }
         if (count == 0) return;
-        for (int i = 0; i < bodies.Length; i++)
+        foreach (int i in solving)
         {
             if (!fast[i]) continue;
             ref var f = ref bodies[i];
@@ -742,9 +813,9 @@ public sealed class RigidWorld
             for (int p = 0; p < _parts.Count; p++)
             {
                 var other = _parts[p];
-                if (other.Body == i || fast[other.Body] && bodies[other.Body].Motion == RigidMotion.Dynamic) continue;
                 if (other.Min.X > max.X || other.Max.X < min.X || other.Min.Y > max.Y || other.Max.Y < min.Y ||
                     other.Min.Z > max.Z || other.Max.Z < min.Z) continue;
+                if (other.Body == i || fast[other.Body] && bodies[other.Body].Motion == RigidMotion.Dynamic || Linked(i, other.Body)) continue;
                 for (int k = f.FirstPart; k < f.FirstPart + f.PartCount; k++)
                 {
                     float t = TimeOfImpact(_parts[k].Probe, other, c0, q0, c1, q1, travel, toi, false);

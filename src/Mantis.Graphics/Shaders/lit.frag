@@ -120,6 +120,7 @@ uniform vec4 cloudMotion;
 uniform vec4 weatherData[20];
 uniform mat4 reflectionMatrices[4];
 uniform vec4 reflectionData[12];
+uniform vec4 bakedLight[4];
 #else
 // Matches LocalLightBuffer, CascadeBuffer, the clouds of AtmosphereBuffer and WeatherBuffer. Cascade
 // fields are zero without SunShadows, cloud fields without Atmosphere.Clouds and weather without Weather.
@@ -141,6 +142,9 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     // inverse, then reflection settings, history, probe header, pass flags and two vectors per probe.
     mat4 reflectionMatrices[4];
     vec4 reflectionData[12];
+    // Matches BakedLight.Write: origin and size of the lightmap in the environment atlas, probe grid corner and
+    // first probe row, probe spacing and chart table row, then probe counts and the environment's tile pitch.
+    vec4 bakedLight[4];
 };
 #endif
 #ifndef MAPPED
@@ -159,7 +163,10 @@ VARY(7) flat in vec4 pointSource;
 #endif
 #ifdef WGPU
 vec4 screenPosition;
+// A position in a lightmap chart and the chart's number, or a negative number for none.
+VARY(5) in vec3 lightmapCoord;
 #else
+#define lightmapCoord vec3(0., 0., -1.)
 // Clip x, y and w, then the soft distance of a transparent draw.
 VARY(10) in vec4 screenPosition;
 VARY(5) flat in vec4 camera;
@@ -252,6 +259,7 @@ FEATURE(6, NO_SCREEN_OCCLUSION)
 FEATURE(7, NO_PROBES)
 FEATURE(8, NO_TRANSMISSION)
 FEATURE(9, NO_DEBUG_VIEWS)
+FEATURE(10, NO_BAKED_LIGHT)
 
 // The sky pins its depth to w, the far plane. Rasterizers may land that one or two ulps below 1:
 // lavapipe from Mesa 26 divides as z * (1 / w). Anything this deep is sky.
@@ -926,13 +934,95 @@ float screenOcclusion() {
     return texelFetch(ambientOcclusion, ivec2(gl_FragCoord.xy), 0).r;
 }
 
+// Baked indirect light. LightBaker writes the layout, and BakedLight packs it beside the environment.
+vec4 bakedTexel(int x, int y) {
+    return texelFetch(environmentMap, ivec2(bakedLight[0].xy) + ivec2(x, y), 0);
+}
+
+// Irradiance / pi from this surface's lightmap. The stored direction bends it toward a normal map.
+vec3 lightmapLight(vec3 n) {
+    int chart = int(lightmapCoord.z + .5), width = int(bakedLight[0].z);
+    vec4 place = bakedTexel(chart % width, int(bakedLight[2].w) + chart / width);
+    // Texel centers sit on the chart's edges, so charts that share an edge agree along it.
+    vec2 at = bakedLight[0].xy + place.xy + .5 + clamp(lightmapCoord.xy, vec2(0.), vec2(1.)) * (place.zw - 1.);
+    vec2 size = vec2(textureSize(environmentMap, 0));
+    vec3 light = textureLod(environmentMap, at / size, 0.).rgb;
+    vec3 from = textureLod(environmentMap, (at + vec2(0., bakedLight[0].w)) / size, 0.).xyz;
+    float flatLight = 1. + max(dot(from, unitOr(surfaceNormal, n)), 0.);
+    return light * clamp((1. + dot(from, n)) / flatLight, 0., 2.);
+}
+
+vec2 octahedral(vec3 d) {
+    vec3 a = abs(d);
+    vec2 p = d.xy / (a.x + a.y + a.z);
+    if (d.z < 0.) p = (1. - abs(p.yx)) * vec2(p.x >= 0. ? 1. : -1., p.y >= 0. ? 1. : -1.);
+    return p * .5 + .5;
+}
+
+// Irradiance / pi from the eight probes around a point, and how far the grid applies. Each probe knows its
+// mean distance to surfaces, so one behind a wall counts for almost nothing.
+vec4 probeLight(vec3 n, vec3 v) {
+    ivec3 count = ivec3(bakedLight[3].xyz);
+    if (count.x < 1) return vec4(0.);
+    vec3 spacing = bakedLight[2].xyz, last = vec3(count - 1);
+    vec3 cell = (world - bakedLight[1].xyz) / spacing;
+    vec3 beyond = max(max(-cell, cell - last), vec3(0.));
+    // Keep the outermost probes for half a cell past the volume, then fade to the environment.
+    float inside = min(2. - 2. * max(beyond.x, max(beyond.y, beyond.z)), 1.);
+    if (inside <= 0.) return vec4(0.);
+    // Test visibility from a point in front of the surface, clear of its own distances.
+    float nearest = min(spacing.x, min(spacing.y, spacing.z));
+    vec3 from = world + (.6 * n + .4 * v) * .25 * nearest;
+    ivec3 low = ivec3(clamp(floor(cell), vec3(0.), last));
+    vec3 part = clamp(cell - vec3(low), vec3(0.), vec3(1.));
+    int columns = int(bakedLight[0].z) / 8;
+    vec4 across = vec4(1., n);
+    vec3 light = vec3(0.);
+    float total = 0.;
+    for (int i = 0; i < 8; i++) {
+        ivec3 corner = ivec3(i & 1, (i >> 1) & 1, i >> 2);
+        vec3 share = mix(1. - part, part, vec3(corner));
+        float weight = share.x * share.y * share.z;
+        if (weight < 1e-4) continue;
+        ivec3 at = min(low + corner, count - 1);
+        int index = (at.z * count.y + at.y) * count.x + at.x;
+        int x = index % columns * 8, y = int(bakedLight[1].w) + index / columns * 9;
+        vec3 probe = bakedLight[1].xyz + vec3(at) * spacing;
+        // Prefer probes in front of the surface.
+        float facing = .5 * dot(unitOr(probe - world, n), n) + .5;
+        weight *= facing * facing + .05;
+        vec3 away = from - probe;
+        float range = length(away);
+        vec2 tile = vec2(float(x), float(y + 1)) + 1. + octahedral(unitOr(away, n)) * 6.;
+        vec2 moments = textureLod(environmentMap, (bakedLight[0].xy + tile) / vec2(textureSize(environmentMap, 0)), 0.).rg;
+        if (range > moments.x) {
+            float variance = abs(moments.y - moments.x * moments.x), past = range - moments.x;
+            float seen = variance / max(variance + past * past, 1e-8);
+            weight *= max(seen * seen * seen, 1e-4);
+        }
+        if (bakedTexel(x + 3, y).x < .5) weight *= 1e-3;
+        light += weight * max(vec3(dot(bakedTexel(x, y), across), dot(bakedTexel(x + 1, y), across),
+            dot(bakedTexel(x + 2, y), across)), vec3(0.));
+        total += weight;
+    }
+    return vec4(light / max(total, 1e-12), inside);
+}
+
+// Baked irradiance / pi and its share against the environment.
+vec4 bakedIrradiance(vec3 n, vec3 v) {
+    if (NO_BAKED_LIGHT || bakedLight[0].z < .5) return vec4(0.);
+    if (lightmapCoord.z > -.5) return vec4(lightmapLight(n), 1.);
+    return probeLight(n, v);
+}
+
 vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n, vec3 v, out vec3 reflection) {
     float intensity = localLights[0].y;
     reflection = vec3(0.);
     vec4 traced = screenReflection(n, v, roughness);
     ao *= screenOcclusion();
+    vec4 baked = bakedIrradiance(n, v);
     if (intensity < 0.) {
-        vec3 ambient = .12 * base * (1. - metallic);
+        vec3 ambient = mix(vec3(.12), baked.rgb, baked.a) * base * (1. - metallic);
         if (traced.a > 0.) {
             // Without an environment LUT, use an analytic fit of the split-sum terms.
             float nv = clamp(dot(n, v), 0., 1.);
@@ -949,6 +1039,11 @@ vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n,
     float layers = ATLAS_LAYERS;
     vec2 grid = vec2(faces, 8. * layers);
     float pitch = float(textureSize(environmentMap, 0).x) / faces;
+    // Baked light shares the texture, so its size no longer tells the environment's.
+    if (bakedLight[3].w > 0.) {
+        pitch = bakedLight[3].w;
+        grid = vec2(textureSize(environmentMap, 0)) / pitch;
+    }
     vec3 r = reflect(-v, n);
     // Probes take their weight from what earlier probes left. The scene environment fills the rest.
     vec3 prefiltered = vec3(0.), irradianceOverPi = vec3(0.);
@@ -967,6 +1062,13 @@ vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n,
     if (rest > 0.) {
         prefiltered += rest * intensity * layerSpecular(environmentFace(r, pitch), 0., roughness, grid);
         irradianceOverPi += rest * intensity * layerDiffuse(environmentFace(n, pitch), 0., grid);
+    }
+    if (baked.a > 0.) {
+        // The environment does not know about walls. Where the bake is darker, so are its reflections.
+        const vec3 luminance = vec3(.2126, .7152, .0722);
+        float dark = min(1., dot(baked.rgb, luminance) / max(dot(irradianceOverPi, luminance), 1e-4));
+        prefiltered *= mix(1., dark, baked.a);
+        irradianceOverPi = mix(irradianceOverPi, baked.rgb, baked.a);
     }
     prefiltered = mix(prefiltered, traced.rgb, traced.a);
 
