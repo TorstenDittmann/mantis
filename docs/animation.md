@@ -144,6 +144,35 @@ goals[1] = right.Update(holding ? wheel.Child(new(-.2f, 0, 0)) : null, 1 / 60f);
 
 `dotnet run tests/scramble-smoke.cs` replays the course and prints foot slip, the gap of planted feet, how far a sole sinks into the ground, the error of reachable goals and the largest joint movement per tick for each section.
 
+## Ragdolls
+
+A `Ragdoll` hands a character's pose to rigid bodies on an impact and back to its animation afterward. [Tumble](../samples/Tumble) falls down stairs, is hit again while it gets up and walks on.
+
+```csharp
+var ragdoll = new Ragdoll(world, rig,
+[
+    new("hips", RigidShape.Box(new(.14f, .09f, .09f), new(0, .92f, 0))),
+    new("chest", RigidShape.Box(new(.18f, .22f, .11f), new(0, 1.3f, 0))) { Swing = .5f, Twist = .4f },
+    RagdollPart.Limb("thigh.L", new(.1f, .88f, 0), new(.1f, .48f, 0), .06f, .06f) with { Swing = 1.1f, Cone = new(.25f, -.7f, .7f) },
+    RagdollPart.Limb("shin.L", new(.1f, .46f, 0), new(.1f, .08f, 0), .05f, .05f) with { Axis = Vector3.UnitX, Upper = 2.4f },
+    // ...
+]);
+
+// Each tick:
+if (hit) { ragdoll.Fall(); ragdoll.Push(impulse, point); }
+world.Step();
+animator.Evaluate(local);
+ragdoll.Apply(local, placement);
+if (ragdoll.Mode != RagdollMode.Limp) ik.Solve(local, placement, planter.Goals);
+ragdoll.Track(local, placement);
+```
+
+- **Parts.** Give shapes, axes and directions in rig space, as they lie in the bind pose. A part hangs from the nearest part above it. `Axis` makes a hinge for a knee or elbow. The others are ball joints with a cone, which leans toward `Cone`, and a twist. Placements may only turn and move.
+- **Falling.** `Fall` starts the bodies in the last shown pose at its speed, so nothing jumps. It works while walking and at any moment of getting up. The muscles hold the pose for `BraceTime` and then go limp. `Aim` points them at another pose, such as a flailing clip. A limb that the shown pose put inside a static body starts on its near side.
+- **Getting up.** `Rest` tells where the hips lie, which way the body will face, whether it lies on its back and for how long it has been still. Find a place with [`Physics3D.FindStanding`](physics.md#climb-hang-and-mantle), move the character's collider there, call `Rise` and start the clip for that side. The pose blends into the clip over `RiseTime`. If no place is free, stay down and try again. Give up waiting after a few seconds, because a jammed limb can keep twitching.
+- **Who touches the world.** The parts collide only while limp. Before and after, the game's own collider is the only authority: disable it on `Fall` and enable it on `Rise`. Blends, IK and drawing never move a body, and `Apply` may run any number of times. For a fall that is only for show, give the ragdoll a `RigidWorld` of its own with the static level in it.
+- **Replays.** Bodies start from a pose rounded to about a millimetre, because animation can differ in its last bits between runtimes. A value on the edge between two steps can still round apart, so do not rely on equal falls across platforms for lockstep play. Runs on one runtime are identical. Save `Capture` together with `RigidWorld.Save`.
+
 ## Retarget clips
 
 A `Retargeter` turns the clips of one skeleton into clips of another with different proportions, bone names, bind pose and local axes. It runs once, when the game loads. The result is ordinary clips that work with poses, blend spaces and layers.
@@ -204,6 +233,6 @@ Use a binary glTF 2.0 file with a single embedded buffer. The [static GLB rules]
 
 ## Regression checks
 
-Run `dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~AssetRigTests|FullyQualifiedName~SkinningTests|FullyQualifiedName~GpuSkinningTests'` for multi-mesh imports, palette order, malformed imports, interpolation, weighted positions, normals, bounds and buffer reuse. [Host comparison](../tests/pelagic-smoke.cs) exercises actual uploads, seeking and images. See [test setup](testing.md#visual-checks-without-hardware-acceleration) before running it. Add `FullyQualifiedName~BodyIkTests` for limb solving, reach, planting, ladders and snapshots, and `FullyQualifiedName~AnimatorTests` for blend weights, matched speeds, transitions, interrupted fades, masks, additive layers, snapshots and checkpointed seeks. Add `FullyQualifiedName~RetargetTests` for retargeted distance, planted feet, bind poses, root motion against a wall and movement that does not depend on drawing. `dotnet run tests/skinning-smoke.cs` compares GPU and CPU deformation on Vulkan and in the browser at known poses, including silhouettes, motion vectors, culled skins and cached cascades, then measures a crowd. Pass `--crowd N` to change the default of 300 characters and `--out DIR` to keep the images.
+Run `dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~AssetRigTests|FullyQualifiedName~SkinningTests|FullyQualifiedName~GpuSkinningTests'` for multi-mesh imports, palette order, malformed imports, interpolation, weighted positions, normals, bounds and buffer reuse. [Host comparison](../tests/pelagic-smoke.cs) exercises actual uploads, seeking and images. See [test setup](testing.md#visual-checks-without-hardware-acceleration) before running it. Add `FullyQualifiedName~BodyIkTests` for limb solving, reach, planting, ladders and snapshots, and `FullyQualifiedName~AnimatorTests` for blend weights, matched speeds, transitions, interrupted fades, masks, additive layers, snapshots and checkpointed seeks. Add `FullyQualifiedName~RagdollTests` for falls on every stair, interrupted recovery, standing places and the split between contacts and show, and run `dotnet run tests/tumble-smoke.cs` for the whole course. Add `FullyQualifiedName~RetargetTests` for retargeted distance, planted feet, bind poses, root motion against a wall and movement that does not depend on drawing. `dotnet run tests/skinning-smoke.cs` compares GPU and CPU deformation on Vulkan and in the browser at known poses, including silhouettes, motion vectors, culled skins and cached cascades, then measures a crowd. Pass `--crowd N` to change the default of 300 characters and `--out DIR` to keep the images.
 
 CPU deformation costs CPU time and upload bandwidth for every vertex. On Lavapipe, 300 Pelagic mantas cost 77 ms of pose time and 149 MiB of uploads per frame on the CPU, against 3.2 ms and 263 KiB on the GPU, which keeps 149 MiB of deformed buffers resident instead. These are software numbers. Measure the target scene, actor count and hardware before setting a frame budget.

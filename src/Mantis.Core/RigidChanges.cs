@@ -44,7 +44,8 @@ public sealed partial class RigidWorld
         WakeTouching(id);
         for (int i = 0; i < _joints.Count; i++)
             if (!_joints[i].Removed && (_joints[i].A == id || _joints[i].B == id)) RemoveJoint(i);
-        // A new body in this slot must not inherit the contact impulses.
+        // A new body in this slot must not inherit the ignored pairs and the contact impulses.
+        if (_ignored.RemoveAll(pair => (int)(pair >> 32) == id || (int)(uint)pair == id) > 0) Relink();
         int kept = 0;
         for (int i = 0; i < _manifoldCount; i++)
             if (_manifolds[i].A != id && _manifolds[i].B != id) _manifolds[kept++] = _manifolds[i];
@@ -52,6 +53,7 @@ public sealed partial class RigidWorld
         SetMass(ref b, RigidMotion.Static);
         b.Velocity = b.AngularVelocity = Vector3.Zero;
         b.Sleeping = false;
+        b.Disabled = false;
         b.Removed = true;
         _removedBodies++;
         int first = b.FirstPart, end = first + b.PartCount;
