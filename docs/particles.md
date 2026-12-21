@@ -1,6 +1,6 @@
 # Particle emitters
 
-[Accumulate and resolve](accumulation.md) · [Surface shaders](surface-shaders.md) · [Soft transparent edges](render-graph.md#soften-transparent-edges) · [Prepare assets](preparation.md)
+[Impact effects](impacts.md) · [Accumulate and resolve](accumulation.md) · [Surface shaders](surface-shaders.md) · [Soft transparent edges](render-graph.md#soften-transparent-edges) · [Prepare assets](preparation.md)
 
 Sparks, smoke, dust, debris and embers are many small particles that are born, move for a while and die. Mantis runs them as **emitters**: a reusable `ParticleEffect` describes where and how often particles spawn, how they move and how they look over their life, and each running `ParticleEmitter` keeps a bounded pool of them. The CPU writes a particle once, when it spawns. The engine's particle program then moves it on the GPU in closed form, with drag, wind, gravity and one bounce, and resizes, recolors and fades it by age. Nothing changes per particle per frame on the CPU, and the same seed always spawns the same particles, so emitters are safe to rebuild from recorded events and replays.
 
