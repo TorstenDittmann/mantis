@@ -133,6 +133,8 @@ Issues: [`ANIM-01`](https://github.com/TorstenDittmann/mantis/issues/292) · [`A
 
 Issues: [`PHYS-01`](https://github.com/TorstenDittmann/mantis/issues/301) · [`PHYS-02`](https://github.com/TorstenDittmann/mantis/issues/302) · [`PHYS-03`](https://github.com/TorstenDittmann/mantis/issues/303) · [`PHYS-04`](https://github.com/TorstenDittmann/mantis/issues/304) · [`PHYS-05`](https://github.com/TorstenDittmann/mantis/issues/305)
 
+[Keystone](../samples/Keystone) is the reference for [breakable structures](structures.md). A hall holds without one pillar, falls without the second and is the same ruin after its area streams out and back.
+
 #### AI, sound and camera direction
 
 Issues: [`AI-01`](https://github.com/TorstenDittmann/mantis/issues/306) · [`AI-02`](https://github.com/TorstenDittmann/mantis/issues/307) · [`AUDIO-01`](https://github.com/TorstenDittmann/mantis/issues/308) · [`CAM-01`](https://github.com/TorstenDittmann/mantis/issues/309) · [`CAM-02`](https://github.com/TorstenDittmann/mantis/issues/310)
