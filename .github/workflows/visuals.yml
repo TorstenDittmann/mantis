@@ -246,6 +246,9 @@ jobs:
       - name: Fetch asset packs in the browser and match the embedded export
         if: matrix.shard == 'web'
         run: dotnet run tests/packs-web-smoke.cs
+      - name: Swap edits into a live page at its tick and host a build in parts with an update
+        if: matrix.shard == 'web'
+        run: dotnet run tests/live-smoke.cs
       - name: Cross-fade and bend looping sounds in the browser
         if: matrix.shard == 'web'
         run: dotnet run tests/loops-web-smoke.cs
