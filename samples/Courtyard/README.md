@@ -2,7 +2,7 @@
 
 [3D plan](../../docs/high-end-3d.md#the-courtyard) · [Route test](../../tests/courtyard-smoke.cs) · [Route check](../../tools/routes/courtyard.json)
 
-[![The square, the arch, the door and the hall in daylight, at sunset and in rain](../../docs/courtyard.jpg)](../../docs/courtyard.jpg)
+[![The square in daylight, the terrace at sunset, the arch in rain and the hall at sunset](../../docs/courtyard.jpg)](../../docs/courtyard.jpg)
 
 A small European square to walk, climb and look around in. The way to the lantern in the hall is locked, and the key hangs on a terrace above the square. Climb the trellis, take the key, come down the stair, draw the bolt on the gate, walk through the shaded arch, unlock the door and light the lantern.
 
@@ -70,9 +70,9 @@ The [route file](../../tools/routes/courtyard.json) pins 1920 × 1080 at the sta
 
 The renderer's sun is white and has a fixed strength. [Mood.cs](Mood.cs) therefore gets the color and brightness of the sunlight from the white balance and the exposure. Every other light, the sky, the lamps and the fog are written down as they should look in the image and divided by the same factor. The low orange sun at sunset is this white balance, not a colored sun.
 
-Light inside comes from environment maps baked at startup for the square, the passage and the hall, plus the lamps and the fire. There is no baked or bounced light between surfaces, so a wall does not pick up color from the paving in front of it.
+Light inside comes from environment maps baked at startup for the square, the passage and the hall, plus the lamps and the fire. There is no baked or bounced light between surfaces, so a wall does not pick up color from the paving in front of it. [Baked light](../../docs/baked-light.md) can add it later. The lamps outside cast no shadows, because their twelve shadow views cost about 6 ms per frame on an Apple M3 Pro.
 
-Rain uses few of the engine's own streaks, because they are wide close to the camera, and draws fine ones as thin transparent boxes. They wrap around the camera and stop at the arch and the hall.
+Rain draws its streaks as thin transparent quads instead of the engine's own, which are wide close to the camera. They wrap around the camera and stop at the arch and the hall. The gray sky has no haze, because the ray march for it hardly shows across the square.
 
 ## Files
 
@@ -87,4 +87,5 @@ Rain uses few of the engine's own streaks, because they are wide close to the ca
 
 - Feet are not fitted to the stair treads, so a foot can cut slightly into a step on the way down.
 - The first frame after a camera cut has no history. In rain its reflections appear one frame later.
-- Frame time is not qualified. The target is 1920 × 1080 at the standard preset with p95 at or below 16.67 ms on an Apple M3 Pro. Software renderers cannot show that.
+- Frame time misses the target of p95 at or below 16.67 ms at 1920 × 1080, standard preset, on an Apple M3 Pro. Commit 1c9b761 measured a p95 of 21.5 ms in daylight, 29.5 ms at sunset and 33.4 ms in rain over the full route. Later commits removed the lamps' shadows and the haze in rain and are not measured yet.
+- The first frame takes about 2.5 seconds on that Mac, because it decodes the textures and bakes the environment maps.

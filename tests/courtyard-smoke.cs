@@ -123,7 +123,7 @@ void Weather(string where, Rgb[] shots)
     double open = Change(shots[2], shots[3], 0, 330, 190, 360), covered = Change(shots[2], shots[3], 270, 245, 380, 270);
     double inside = shots[4].MeanDifference(shots[5]);
     Console.WriteLine($"Rain against dry stone on the {where}: open paving {open:0.0}, flagstones under the arch {covered:0.0}, at the door {inside:0.00} of 255");
-    // Rain also thickens the haze, so a little changes everywhere. Water on the stone changes far more.
+    // Falling drops and reflections change a little everywhere. Water on the stone changes far more.
     Check.That(open > 12 && covered < open / 4 && inside < open / 4, (open, covered, inside));
     for (int i = 0; i < 4; i++)
     for (int j = 0; j < i; j++) Check.That(shots[i].MeanDifference(shots[j]) > 3, (conditions[i], conditions[j]));
