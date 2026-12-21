@@ -21,6 +21,7 @@ Remaining gaps:
 
 - In an earlier random run of 600 pairs of falls on stairs, two left a limb slightly inside a step for more than a second and one arm stayed jammed. Games should cap the wait for `Rest.Still`, as the sample does.
 - A ragdoll starts from rounded animation, so a value on the edge between two steps can still make a fall differ between runtimes.
+- Rigid bodies do not collide with [terrain](../terrain.md) yet, so ragdolls need boxes to land on.
 - The parts do not collide with other characters' colliders in a special way, and there is no partial ragdoll, such as one limp arm on a walking body.
 
 Next action: use the falls in a playable sample with hits from other characters.
