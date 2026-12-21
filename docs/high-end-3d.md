@@ -76,6 +76,8 @@ Issues: [`IMPORT-01`](https://github.com/TorstenDittmann/mantis/issues/269) · [
 
 Issues: [`EDIT-01`](https://github.com/TorstenDittmann/mantis/issues/275) · [`EDIT-02`](https://github.com/TorstenDittmann/mantis/issues/276) · [`EDIT-03`](https://github.com/TorstenDittmann/mantis/issues/277) · [`EDIT-04`](https://github.com/TorstenDittmann/mantis/issues/278) · [`EDIT-05`](https://github.com/TorstenDittmann/mantis/issues/279)
 
+[Route checks](route-checks.md) record a showcase route at two revisions on one device and name the first changed frame and debug channel, or the first render stage that grew, keeping both hardware records with the comparison.
+
 #### Proposed command workflow
 
 These examples describe future CLI and equivalent structured MCP operations. The [current agent guide](agents.md) lists the interfaces available today. Use [frame profiling](render-profiling.md#inspect-one-frame) to inspect a submitted frame through the CLI or MCP.
@@ -118,6 +120,8 @@ Issues: [`VFX-01`](https://github.com/TorstenDittmann/mantis/issues/289) · [`VF
 
 Start with [The Crossing](../samples/Crossing). Recreate one smoke burst through the reusable emitter API and use the existing breach tick as a timing reference. Let gameplay own damaging impacts and collision. Reconstruct cosmetic effects from recorded events with a documented warmup window where necessary.
 
+[Impact effects](impacts.md) rebuild a projectile's trail, spark ribbons, particles, a decal, debris, a shock ring and a flash from one recorded event at any time. The Crossing's breach uses them, and the [replay check](../tests/impacts-smoke.cs) seeks and cuts through a wall impact on the desktop and in the browser.
+
 ### Characters, physics and gameplay systems
 
 **Goal.** A character can climb, carry equipment, respond to an impact and navigate a changing environment. Test motion and contact in gameplay, close-ups and crowds. Evaluate established open-source physics and navigation libraries against licensing, replay behavior, CPU-only deployment, target support and measured cost.
@@ -135,6 +139,8 @@ Issues: [`PHYS-01`](https://github.com/TorstenDittmann/mantis/issues/301) · [`P
 Issues: [`AI-01`](https://github.com/TorstenDittmann/mantis/issues/306) · [`AI-02`](https://github.com/TorstenDittmann/mantis/issues/307) · [`AUDIO-01`](https://github.com/TorstenDittmann/mantis/issues/308) · [`CAM-01`](https://github.com/TorstenDittmann/mantis/issues/309) · [`CAM-02`](https://github.com/TorstenDittmann/mantis/issues/310)
 
 Use [Pelagic](../samples/Pelagic) as the small CPU skinning reference. [Drillyard](../samples/Drillyard) exercises [state machines, blend spaces and layers](animation.md#state-machines) on a procedural mannequin. Follow with a licensed humanoid rig and an uneven path for [The Expedition](#showcase-checklist). Preserve headless access to any joint or root transform needed by the simulation.
+
+[Watchpost](../samples/Watchpost) is the reference for [behavior trees, perception and decision traces](ai.md). A guard hears a noise, loses sight of the intruder behind a wall and resumes its patrol, and `inspect` shows the rule and observations behind each transition on the recorded trace.
 
 ### Playable 3D showcases
 
@@ -160,4 +166,4 @@ Issues: [`SHOW-01`](https://github.com/TorstenDittmann/mantis/issues/311) · [`S
 - Check in a scene recipe, asset credits, build instructions, seed, input recording, camera bookmarks, time and weather settings. Specify the quality tier, enabled features, fallback behavior and any history warmup needed for a seek.
 - Reproduce gameplay without a display. Compare the state and event trace with native play and browser review at the same ticks. Check the actual web export and document visual differences between tiers.
 - Review fixed images and motion sequences against approved references per tier. Record tolerances, known artifacts and the reviewer’s decision. Include a fresh render and replay seek. An image match across backends alone cannot establish artistic quality.
-- Follow the [performance protocol](testing.md#performance) on named hardware. Archive build, GPU, driver, resolution, render scale, frame-time distribution, first-use stalls, pass costs, peak memory, uploads and download size. Keep the evidence tied to a revision and link it when closing the item.
+- Follow the [performance protocol](testing.md#performance) on named hardware. Archive build, GPU, driver, resolution, render scale, frame-time distribution, first-use stalls, pass costs, peak memory, uploads and download size. Keep the evidence tied to a revision and link it when closing the item. Check in a [route](route-checks.md#describe-a-route) for the scene so each change can be compared with the last good revision frame by frame and pass by pass.

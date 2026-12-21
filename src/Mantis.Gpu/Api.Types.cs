@@ -6,6 +6,8 @@ public static partial class Api
 {
     public enum GPUShaderFormat : uint { Invalid = 0, WGSL = 1 }
     public enum GPUShaderStage { Vertex, Fragment }
+    /// <summary>What a stubbed window surface reports instead of an image: a zero-sized drawable, a timeout or occlusion.</summary>
+    public enum GPUSwapchainStub { None, ZeroSize, Timeout, Occluded }
     public enum GPUPrimitiveType { TriangleList, TriangleStrip, LineList, LineStrip, PointList }
     public enum GPUCullMode { None, Front, Back }
     public enum GPUFrontFace { CounterClockwise, Clockwise }

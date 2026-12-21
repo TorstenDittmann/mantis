@@ -9,6 +9,9 @@ namespace MantisProject;
 internal sealed class Breach
 {
     private const int Impact = 780;
+    // The shell is in flight for 0.4 s. The simulation records it when it is fired, so the presentation can draw its
+    // trail from the recorded event alone.
+    private const int Fired = Impact - 24;
     private const float Z = -9, Edge = 2.25f;
     private static readonly Vector3 Origin = new(0, 1.25f, Z);
     private static readonly Vector3 Gravity = new(0, -9.81f, 0);
@@ -41,6 +44,10 @@ internal sealed class Breach
     private readonly Fleck[] _spray = new Fleck[112];
     private int _count;
     public bool Open { get; private set; }
+    /// <summary>The recorded shell, from the tick it is fired. Its effects are rebuilt from this alone.</summary>
+    public ImpactEvent? Shell { get; private set; }
+    private uint _seed, _sidesSeed;
+    private Mesh? _sides;
     public int Moving { get; private set; }
     public float Flash { get; private set; }
     public Vector3 Marker => _pieces[28].Body.Center;
@@ -60,6 +67,9 @@ internal sealed class Breach
     public void Reset(int seed)
     {
         Open = false;
+        Shell = null;
+        _seed = (uint)seed;
+        if (_sidesSeed != _seed) _sides = null;
         Flash = 0;
         _count = Moving = 0;
         _stones.Clear();
@@ -123,6 +133,9 @@ internal sealed class Breach
 
     public void Step(int tick)
     {
+        // It strikes the near face of the wall, which the camera sees, falling steeply from beyond it.
+        if (Shell == null && tick >= Fired)
+            Shell = new ImpactEvent(Impact, Impact / 60f, Origin + new Vector3(0, 0, .42f), Vector3.UnitZ, new(-7, -31, 3), _seed);
         if (tick < Impact) return;
         if (!Open)
         {
@@ -147,18 +160,7 @@ internal sealed class Breach
     {
         DrawWall(s);
         float age = seconds - Impact / 60f;
-        if (!Open)
-        {
-            // A brief descending streak leads the eye to the impact point.
-            if (age is > -.4f and < 0)
-            {
-                Vector3 path = new(7, 31, -3);
-                var point = Origin - age * path;
-                s.Beam(point, point + path * .008f, .135f, .135f, 0x423e32);
-                s.Beam(point + path * .008f, point + path * .054f, .04f, .04f, 0xffcf88, 3);
-            }
-            return;
-        }
+        if (!Open) return;
         foreach (ref readonly var p in _pieces.AsSpan())
         {
             var model = CreateScale(p.Body.HalfSize * 2) * CreateFromQuaternion(p.Body.Orientation);
@@ -168,11 +170,50 @@ internal sealed class Breach
         if (age < 6) DrawBlast(s, MathF.Max(age, 0));
     }
 
+    /// <summary>
+    /// The two sections that survive the breach, merged into one batch with an ID, so the impact's scorch decal can
+    /// project onto their faces.
+    /// </summary>
+    public Batch Sides => new(_sides ??= BuildSides(), [new(Matrix4x4.Identity, Vector4.One)]) { Id = "wall" };
+
+    private Mesh BuildSides()
+    {
+        _sidesSeed = _seed;
+        var vertices = new List<Vertex>();
+        var indices = new List<uint>();
+        void Add(float x, float y, float z, float w, float h, float d, int rgb)
+        {
+            var model = CreateScale(w, h, d) * CreateTranslation(x, y, z);
+            var color = new Vector4((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, 1);
+            uint start = (uint)vertices.Count;
+            foreach (var v in Geometry.Cube.Vertices)
+                vertices.Add(v with
+                {
+                    Position = Vector3.Transform(v.Position, model),
+                    Normal = Vector3.Normalize(Vector3.TransformNormal(v.Normal, model)), Color = v.Color * color
+                });
+            foreach (uint i in Geometry.Cube.Indices) indices.Add(start + i);
+        }
+        for (int side = -1; side <= 1; side += 2)
+            Add(side * 3.625f, 1.4f, Z, 2.75f, 2.78f, .713f, 0x554b42);
+        int index = 0;
+        foreach (var stone in _stones)
+        {
+            index++;
+            if (stone.Breaks) continue;
+            var p = stone.Position;
+            var d = stone.Size;
+            Add(p.X, p.Y, p.Z, d.X, d.Y, d.Z, stone.Tint);
+            if (index % 3 == 0)
+                Add(p.X - .054f, p.Y + .106f, p.Z + d.Z * .5f, d.X * .44f, .037f, .013f, index % 2 == 0 ? 0x907c63 : 0xb8aa8e);
+        }
+        return new Mesh([.. vertices], [.. indices]);
+    }
+
     private void DrawWall(Shapes s)
     {
         for (int side = -1; side <= 1; side += 2)
         {
-            s.Box(side * 3.625f, 1.4f, Z, 2.75f, 2.78f, .713f, 0x554b42);
             // Split timber braces, rusty fixings, chipped warning paint and fragments of coping.
             float x = side * 3.74f;
             s.Box(x, 1.46f, Z + .48f, .19f, 2.96f, .17f, 0x684332, roll: side * .045f, material: 6);
@@ -211,7 +252,7 @@ internal sealed class Breach
         foreach (var stone in _stones)
         {
             index++;
-            if (Open && stone.Breaks) continue;
+            if (Open || !stone.Breaks) continue;
             var p = stone.Position;
             var d = stone.Size;
             s.Box(p.X, p.Y, p.Z, d.X, d.Y, d.Z, stone.Tint);
@@ -236,18 +277,9 @@ internal sealed class Breach
                     i % 3 == 0 ? 0xffed97 : 0xfd772d, 3);
             }
         }
-        for (int i = 0; i < _spray.Length; i++)
+        for (int i = 0; i < 50; i++)
         {
             ref readonly var f = ref _spray[i];
-            if (age < f.Life)
-            {
-                var spark = Origin + f.Velocity * age + Gravity * (.5f * age * age);
-                float width = f.Size * (1 - age / f.Life);
-                if (spark.Y > 0 && MathF.Abs(spark.X) < 5)
-                    s.Beam(spark, spark - (f.Velocity + Gravity * age) * .027f, width, width,
-                        age < .19f ? 0xffe59b : 0xff8c32, 3);
-            }
-            if (i >= 50) continue;
             bool dust = i >= 30;
             float life = f.Life * (dust ? 2.1f : 4.9f);
             if (age >= life) continue;

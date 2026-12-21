@@ -17,6 +17,7 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. The same game r
 - [Game loop](docs/projects.md#api) with fixed 60 Hz updates and optional interpolation at the display’s refresh rate
 - [Custom desktop loop](docs/game-loop.md) with raw platform events and a configurable tick rate
 - [Physics](docs/physics.md) with swept box collisions, sliding, impacts and moving platforms
+- [Game AI](docs/ai.md) with behavior trees, sight and hearing checks, and decision traces that explain each change of action on a replay
 - Character movement over steps and ramps, including momentum when jumping off a platform
 - [Editable voxel worlds](docs/voxels.md) with raycasts, collision queries, chunk streaming and persistent edits
 - [Multiplayer](docs/network.md) with server authority, input validation, client prediction and reconciliation
@@ -31,7 +32,7 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. The same game r
 - [Cascaded sun shadows](docs/sun-shadows.md), contact shadows and shadow maps for [point lights and spotlights](docs/local-lights.md)
 - [Image-based lighting](docs/environment-lighting.md), [reflection probes](docs/reflections.md), screen-space reflections and ambient occlusion
 - [Fog](docs/atmosphere.md), clouds, light shafts and [weather](docs/weather.md) including rain, puddles, snow and lightning
-- [GPU particles](docs/particles.md), [projected decals](docs/decals.md) and [accumulation layers](docs/accumulation.md) for water and smoke
+- [GPU particles](docs/particles.md), [impact and destruction effects](docs/impacts.md), [projected decals](docs/decals.md) and [accumulation layers](docs/accumulation.md) for water and smoke
 - [HDR](docs/hdr.md), tone mapping, bloom, auto exposure, [color grading](docs/post-effects.md), depth of field and motion blur
 - MSAA, [temporal anti-aliasing](docs/temporal-antialiasing.md) and [dynamic resolution](docs/dynamic-resolution.md)
 - [Level of detail and occlusion culling](docs/visibility.md), static shadow caching and [pipeline caching](docs/pipeline-cache.md)

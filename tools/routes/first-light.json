@@ -1,0 +1,18 @@
+{
+  "format": "mantis.route/1",
+  "name": "first-light",
+  "project": "../../samples/FirstLight",
+  "quality": "standard",
+  "width": 1920,
+  "height": 1080,
+  "passes": ["shadows", "direct"],
+  "segments": [
+    { "name": "forest", "tick": 300, "until": 420, "stride": 60 },
+    { "name": "knight", "tick": 776, "until": 836, "stride": 30 },
+    { "name": "falls", "tick": 1350, "until": 1410, "stride": 30 },
+    { "name": "sunrise", "tick": 1830, "until": 1890, "stride": 30 }
+  ],
+  "tolerance": [2, 2, 2, 0],
+  "failedPixels": 0,
+  "timing": { "ratio": 0.25, "minMs": 1.0 }
+}

@@ -166,6 +166,12 @@ public static unsafe partial class Api
     /// <summary>wgpu-native's extension status for a window that is covered, minimized or not yet on screen.</summary>
     private const N.SurfaceGetCurrentTextureStatus Occluded = (N.SurfaceGetCurrentTextureStatus)0x00030001;
 
+    /// <summary>
+    /// Make a window's surface report no image, as a minimized, covered or busy window does, so tests can check
+    /// what a host does without a drawable on any machine. <see cref="GPUSwapchainStub.None"/> restores the surface.
+    /// </summary>
+    public static void SetGPUSwapchainStub(nint window, GPUSwapchainStub stub) => Get<Window>(window).Stub = stub;
+
     /// <summary>Acquire the window's next image. A minimized, covered or busy window yields no texture and still succeeds.</summary>
     public static bool WaitAndAcquireGPUSwapchainTexture(nint commandBuffer, nint window, out nint swapchainTexture,
         out uint swapchainTextureWidth, out uint swapchainTextureHeight)
@@ -174,11 +180,12 @@ public static unsafe partial class Api
         var owned = Get<Window>(window);
         swapchainTexture = 0;
         commands.WindowFrame = true;
-        var (width, height) = owned.Size();
+        var (width, height) = owned.Stub == GPUSwapchainStub.ZeroSize ? (0u, 0u) : owned.Size();
         swapchainTextureWidth = width;
         swapchainTextureHeight = height;
         if (width == 0 || height == 0) return true;
         if (width != owned.Width || height != owned.Height) Configure(commands.Device, owned, width, height);
+        if (owned.Stub is GPUSwapchainStub.Timeout or GPUSwapchainStub.Occluded) return true;
         var current = N.SurfaceTexture.Init;
         for (int attempt = 0; attempt < 2; attempt++)
         {

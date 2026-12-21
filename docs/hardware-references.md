@@ -67,6 +67,8 @@ Between the two commands, preserve the printed `reviewSha256` in an independentl
 
 A supplied benchmark populates `profile` on each side and `measurementDelta` gives candidate minus reference in bytes and milliseconds. A missing measurement set is null. Process peak working set includes CPU allocations. Geometry capacity, atlas bytes and estimated render attachment bytes describe engine resources. Summing them does not measure physical GPU residency. The first frame excludes process startup. Record startup, download size, physical memory pressure and any agreed budget results independently in the candidate record.
 
+To compare a whole showcase route rather than one frame, and to find the first frame or render stage a revision changed, use [route checks](route-checks.md).
+
 A future browser collector should pin the exported artifact, browser build, renderer string, canvas size, [browser profile](render-profiling.md#browser), replay snapshot and image from the same draw. Keep those records separate. The desktop importer expects a native desktop receipt.
 
 Run `dotnet run tests/hardware-reference.cs` for [synthetic checks](../tests/hardware-reference.cs) of image thresholds, metadata, review pins, simulated capture arguments and timing correlation.

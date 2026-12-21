@@ -110,7 +110,7 @@ dotnet run tests/pelagic-smoke.cs
 dotnet run tests/physics-web-smoke.cs
 ```
 
-To compare fixed desktop frames, see [hardware references](hardware-references.md). The software job also captures the standalone player twice and checks every RGBA value.
+To compare fixed desktop frames, see [hardware references](hardware-references.md). To find the first frame or pass a revision changed along a showcase route, see [route checks](route-checks.md). The software job also captures the standalone player twice and checks every RGBA value.
 
 The [HDR fixture](hdr.md#verify-the-result) checks exposure, linear blending, the tone curve, tint, transfer to sRGB, unchanged HUD pixels and the RGBA8 path with HDR off. [Clerestory](../samples/Clerestory) varies exposure through a 16-second camera loop.
 

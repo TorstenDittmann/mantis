@@ -42,6 +42,40 @@ void surface(inout Surface s, SurfaceInput i) {
 
 The template also provides `hash21(vec2)` and `noise2(vec2)` value noise, `cameraPosition()`, and `sceneDistance(vec2)` and `sceneColor(vec2)` for [scene reads](#read-the-scene-behind). Do not use `#version`, `#extension`, `#include`, `#line` or `#pragma`. Keep the source ASCII and under 64 KiB. Avoid names that begin with `mantis`. Write code that is valid in both GLSL 4.50 and GLSL ES 3.00. Preparation checks both.
 
+## Specialize a procedural surface
+
+When every instance in a draw uses the same kind of detail, prepare a named surface
+for each path. Each entry can reuse the same source and select code with `defines`.
+
+```json
+{
+  "surfaces": {
+    "plain": { "source": "stone.glsl" },
+    "veined": { "source": "stone.glsl", "defines": ["VEINS"] }
+  }
+}
+```
+
+```glsl
+void surface(inout Surface s, SurfaceInput i) {
+#ifdef MATERIAL_VEINS
+    float vein = noise2(i.position.xz * 12.);
+    s.baseColor *= mix(.65, 1., smoothstep(.02, .06, abs(vein - .5)));
+#endif
+}
+```
+
+The plain shader omits the noise calculation entirely. Select the prepared surface
+by name when creating its material. Keep a runtime branch for details that vary
+within a draw. Each extra surface costs preparation time, storage and potentially
+another GPU pipeline. Mantis compiles only the entries you declare.
+
+Each flag becomes `#define MATERIAL_<FLAG> 1` in the lit or unlit fragment function
+and any associated vertex function, including depth, shadow and motion passes.
+Use up to 32 unique names of 1–32 uppercase ASCII letters and digits, starting
+with a letter. Order is irrelevant. An empty list behaves like an omitted list.
+Flags use no material parameter slots.
+
 ## Declare parameters
 
 Add the function to `Art/prepare.json`. Each surface can declare up to four named parameters. Each parameter is a `vec4` in the shader. Write one to four numbers. Missing components are zero. Declaration order is the uniform order.

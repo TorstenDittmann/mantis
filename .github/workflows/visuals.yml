@@ -37,7 +37,7 @@ jobs:
       fail-fast: false
       matrix:
         # input: native frames, MCP sequences, command replay, input devices, menus, windows and profiles.
-        # export: cross-platform export, world budgets and the standalone desktop player.
+        # export: cross-platform export, world budgets, the standalone desktop player and route regression checks.
         # web: WebAssembly physics, browser hosts, recorded-run takeover, asset packs, looping sounds and detached bundles.
         # geometry: eviction, residency, visibility, the render graph, audits, mesh detail, debug passes and animation.
         # materials: PBR, prepared surface, vertex, unlit, input, screen and resolve functions, particles,
@@ -127,11 +127,14 @@ jobs:
       - name: Prepare a resolve function and compare accumulated splats, depth tests and soft fades with a reference on Vulkan and WebGPU
         if: matrix.shard == 'materials'
         run: dotnet run tests/accumulation-smoke.cs
-      - name: Check the embedded particle program, match GPU particles with the CPU model and stress concurrent emitters on Vulkan and WebGPU
+      - name: Check the embedded particle and impact programs, match GPU particles with the CPU model and stress concurrent emitters on Vulkan and WebGPU
         if: matrix.shard == 'materials'
         run: |
           dotnet run tools/particle-shaders.cs -- --check
           dotnet run tests/particles-smoke.cs
+      - name: Replay a wall impact with seeks and camera cuts and match every frame with a cold render on Vulkan and WebGPU
+        if: matrix.shard == 'geometry'
+        run: dotnet run tests/impacts-smoke.cs
       - name: Hot reload a texture, model, material and shader in a running game, then repair a shader error
         if: matrix.shard == 'materials'
         run: dotnet run tests/hot-reload-smoke.cs
@@ -165,6 +168,9 @@ jobs:
       - name: Match 117 clustered lamps with the analytic sum
         if: matrix.shard == 'lighting'
         run: dotnet run tests/many-lights-smoke.cs
+      - name: Verify program reuse as rain and local lights switch off
+        if: matrix.shard == 'lighting'
+        run: dotnet run tests/lighting-transitions.cs
       - name: Walk the Gaslight route past hundreds of lamps and compare with an uncapped sum
         if: matrix.shard == 'lighting'
         run: dotnet run tests/light-route-smoke.cs
@@ -192,6 +198,18 @@ jobs:
       - name: Compare soft transparent edges against the camera depth with a reference on Vulkan and WebGL
         if: matrix.shard == 'materials'
         run: dotnet run tests/soft-smoke.cs
+      - name: Record the Glasshouse route, then find an injected missing shadow by frame and an injected expensive pass by stage
+        if: matrix.shard == 'export'
+        run: dotnet run tests/route-check-smoke.cs -- --out artifacts/route-check
+      - name: Keep the route records and comparisons
+        if: always() && matrix.shard == 'export'
+        uses: actions/upload-artifact@v7
+        with:
+          name: route-check
+          path: |
+            artifacts/route-check/records/*/record.json
+            artifacts/route-check/comparisons
+          if-no-files-found: ignore
       - name: Compare every debug capture pass with a reference and trace reversed normals to their OBJ file
         if: matrix.shard == 'geometry'
         run: dotnet run tests/debug-smoke.cs
@@ -248,6 +266,7 @@ jobs:
         if: matrix.shard == 'export'
         run: |
           dotnet run tests/hardware-reference.cs
+          dotnet run tests/route-check.cs
           for id in a b; do
             dotnet run tools/hardware_reference.cs -- capture artifacts/standalone-desktop/Desktop \
               --revision "$(git rev-parse HEAD)" --os "$(uname -smr)" \

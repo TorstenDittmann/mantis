@@ -37,13 +37,13 @@ public static partial class HardwareReference
     // A driver string can rule a device out. It cannot attest to a physical GPU.
     [GeneratedRegex(@"llvmpipe|lavapipe|swiftshader|softpipe|software|\bwarp\b|basic render|virtualbox|virgl|virtio|vmware|\bcpu\b|\blvp\b|swrast",
         RegexOptions.IgnoreCase)]
-    private static partial Regex Software();
+    internal static partial Regex Software();
 
     [GeneratedRegex(@"\b(unknown|unavailable|n/a|none|generic|unspecified)\b", RegexOptions.IgnoreCase)]
     private static partial Regex Unknown();
 
     [GeneratedRegex(@"^(?:SDL|WebGPU wgpu-native) \d+(?:\.\d+){2,3} / (vulkan|metal|d3d12) / (.+)\z", RegexOptions.IgnoreCase)]
-    private static partial Regex Driver();
+    internal static partial Regex Driver();
 
     /// <summary>Runs a player command and returns its standard output. Tests replace it.</summary>
     public static Func<IReadOnlyList<string>, byte[]> Runner { get; set; } = Execute;

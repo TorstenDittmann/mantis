@@ -41,9 +41,25 @@ public partial class GpuHost
     /// </summary>
     public GPUPipelineStats Pipelines => GetGPUPipelineStats(_device);
 
+    /// <summary>
+    /// The longest a frame spends compiling recorded pipelines during a deferred warm-up, after it was submitted.
+    /// </summary>
+    public const double DeferredWarmupBudgetMs = 2;
+
+    /// <summary>
+    /// True when MANTIS_PIPELINE_WARMUP=deferred: the cache compiles recorded pipelines a few per frame after each
+    /// submission instead of all of them before the first frame. The default, eager, compiles them when the host opens.
+    /// </summary>
+    public static bool DeferredPipelineWarmup =>
+        string.Equals(Environment.GetEnvironmentVariable("MANTIS_PIPELINE_WARMUP"), "deferred", StringComparison.OrdinalIgnoreCase);
+
     // Open the cache and compile what earlier runs on this device recorded, before any pipeline is created.
     private void OpenPipelineCache(bool windowed)
     {
-        if (PipelineCacheFolder(windowed) is { } folder) OpenGPUPipelineCache(_device, folder, CacheSessions);
+        if (PipelineCacheFolder(windowed) is { } folder)
+            OpenGPUPipelineCache(_device, folder, CacheSessions, DeferredPipelineWarmup);
     }
+
+    // Spend a little of each frame on a deferred warm-up. Cheap once it finished or when it never started.
+    private void WarmPipelines() => WarmGPUPipelines(_device, DeferredWarmupBudgetMs);
 }

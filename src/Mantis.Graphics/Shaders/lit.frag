@@ -315,13 +315,19 @@ float cascadeVisibility(int i, vec3 p, vec3 n, vec3 dpdx, vec3 dpdy) {
     float limit = 4. * radius * texel * size / cascadeDepths[i];
     float z = c.z - .6 * texel / cascadeDepths[i] - min(length(slope) / size, limit);
     vec2 lo = vec2(.5 / size), hi = vec2(1.) - lo;
+    // Each comparison is independent. Constant indices keep the Poisson
+    // disk out of dynamically indexed private storage on the GPU.
     float v = 0.;
-    for (int k = 0; k < 12; k++) {
-        vec2 offset = poisson[k] * radius;
-        vec2 q = clamp(uv + offset, lo, hi);
-        float plane = z + clamp(dot(slope, offset), -limit, limit);
-        v += step(plane, textureLod(shadowMap, vec2((float(i) + q.x) / count, q.y), 0.).r);
-    }
+#define SUN_TAP(K) { \
+    vec2 offset = poisson[K] * radius; \
+    vec2 q = clamp(uv + offset, lo, hi); \
+    float plane = z + clamp(dot(slope, offset), -limit, limit); \
+    v += step(plane, textureLod(shadowMap, vec2((float(i) + q.x) / count, q.y), 0.).r); \
+}
+    SUN_TAP(0) SUN_TAP(1) SUN_TAP(2) SUN_TAP(3)
+    SUN_TAP(4) SUN_TAP(5) SUN_TAP(6) SUN_TAP(7)
+    SUN_TAP(8) SUN_TAP(9) SUN_TAP(10) SUN_TAP(11)
+#undef SUN_TAP
     return v / 12.;
 }
 
@@ -1155,8 +1161,15 @@ vec4 physicalColor() {
 #endif
     vec3 v = unitOr(camera.xyz - world, n);
     vec3 l = unitOr(sun.xyz, vec3(0.));
-    float shadow = sunVisibility(unitOr(surfaceNormal, n), dpdx, dpdy, depthSlope);
-    vec3 direct = directBrdf(shadedBase, metallic, roughness, n, v, l) * shadow;
+    // Use the final material/weather normal for the BRDF gate, and the
+    // original geometric normal for the receiver bias. Keep full visibility
+    // in the shadows debug view and uniform flow for implicit single-map LOD.
+    float shadow = 1.;
+    vec3 direct = vec3(0.);
+    if (NO_CASCADES || cascadeView.w < .5 || dot(n, l) > 0. || debugView() == DEBUG_SHADOWS) {
+        shadow = sunVisibility(unitOr(surfaceNormal, n), dpdx, dpdy, depthSlope);
+        if (shadow > 0.) direct = directBrdf(shadedBase, metallic, roughness, n, v, l) * shadow;
+    }
     // Clustered forward shading. The host lists the lights that can reach each
     // screen tile and distance slice, so the loop visits only nearby sources.
     int first = 0, count = 0;
