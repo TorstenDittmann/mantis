@@ -66,7 +66,11 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory artifacts/review
 
 Exit 1 from compare means behavior changed. The review index always names the latest comparison. Each pinned page carries immutable evidence. The report works without the capture or the web build. For two playable revisions, export the old game before editing and pass its directory as `--before-web`. The player checks the entire recorded state and event stream before you can take over. An incompatible replay stops with the first mismatching tick.
 
-For quick independent trials after a successful build, `mantis run --no-build` reuses that host. Omit this switch after editing. `mantis benchmark --headless` measures replay logic, checks the final snapshot after each trial and reports median and 95th percentile times. `mantis benchmark --frames 120 --view 3d` measures native frames. Neither result forecasts performance on other hardware.
+For quick independent trials after a successful build, `mantis run --no-build` reuses that host. Omit this switch after editing.
+
+Without that switch, a command still skips the build when no input or output changed since the last one. It compares the size and time of every game and engine source file, the project files, the environment, the SDK and the Git commit. A project with a custom target, a linked file or a path outside the game folder always runs the build.
+
+`mantis benchmark --headless` measures replay logic, checks the final snapshot after each trial and reports median and 95th percentile times. `mantis benchmark --frames 120 --view 3d` measures native frames. Neither result forecasts performance on other hardware.
 
 ## Ship a build
 
