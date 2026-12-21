@@ -1,0 +1,18 @@
+{
+  "schema": "mantis.iteration-budgets/1",
+  "runners": {
+    "github-ubuntu": {
+      "description": "GitHub-hosted ubuntu-latest, 4 vCPU. Ceilings are about twice the recorded medians, so they only catch large regressions on a shared runner.",
+      "baseline": "baselines/github-ubuntu.json",
+      "medianMs": {
+        "create": 300,
+        "coldBuild": 15000,
+        "noChange": 8000,
+        "edit": 12000,
+        "assetChange": 1000,
+        "assetCached": 750,
+        "inspectLate": 500
+      }
+    }
+  }
+}
