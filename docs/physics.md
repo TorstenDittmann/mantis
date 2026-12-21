@@ -42,13 +42,54 @@ A ramp is a one-way walking plane over an XZ rectangle. Its height is `baseHeigh
 - `Physics3D.MovePair(ref a, massA, ref b, massB, restitution: .5f)` advances **both** boxes for one full tick. It solves one isolated frictionless collision and apportions normal impulse and overlap correction by mass. Avoid calling it once per neighbor because that advances a body several times. A dense interacting stack needs a separate multi-body solver.
 - `PhysicsBody.Step` remains the independent debris solver with rotation, damping and a conservative enclosing box against static scenery.
 
+## Rigid bodies
+
+`RigidWorld` simulates spheres, convex hulls and compound bodies made of several shapes. Each `Step` advances one fixed tick. Bodies are static, kinematic or dynamic. Mass, center of mass and inertia follow from the shapes and their densities.
+
+```csharp
+var world = new RigidWorld();
+world.Add(RigidMotion.Static, [RigidShape.Box(new(20, .5f, 20))], new(0, -.5f, 0));
+var rock = ConvexHull.FromPoints([new(-.3f, 0, -.2f), new(.3f, 0, -.2f), new(0, 0, .3f), new(0, .4f, 0)]);
+int crate = world.Add(RigidMotion.Dynamic, [RigidShape.Box(new(.5f))], new(0, 4, 0));
+int stool = world.Add(RigidMotion.Dynamic,
+    [RigidShape.Box(new(.5f, .05f, .5f), new(0, .5f, 0)), RigidShape.Convex(rock, new(0, .2f, 0))], new(2, 3, 0));
+world.ApplyImpulse(crate, new(2, 0, 0), world[crate].CenterOfMass + Vector3.UnitY * .5f);
+for (int tick = 0; tick < 120; tick++) world.Step();
+var pose = world[crate]; // Position, Orientation, Velocity, Sleeping...
+```
+
+- `ConvexHull.FromPoints` merges coplanar triangles into polygon faces and keeps at most 64 vertices. Share one hull between bodies.
+- Contacts come from a separating-axis test with face clipping (up to four points per shape pair). Each tick runs four sub-steps of a soft contact solver with warm starting and relaxation, so tall stacks stand without jitter.
+- Speculative contacts cover each body's motion up to half its thinnest shape. A body that moves farther is swept from its start pose to its end pose against everything except other fast bodies and stopped at the first touch. A body that already touches a surface sweeps a small sphere at its centroid, so a spinning plank cannot pass through a thin wall. Two fast bodies crossing each other within one tick are not swept against each other.
+- Touching dynamic bodies form islands. An island sleeps after every member has stayed below `SleepVelocity` for `SleepSeconds`. An impulse, a new velocity, a teleport, a moving kinematic body or an awake body in contact wakes the whole island.
+- The solver uses scalar arithmetic in a fixed order and avoids trigonometry. The same inputs give bit-identical results in .NET on Linux, Windows and macOS and in WebAssembly. `Digest()` hashes every pose and velocity for replay checks. `Stats` reports pairs, contact points and the deepest overlap found at the start of the tick.
+
+### Stress scenes
+
+`RigidStress.Create(name)` builds one of six repeatable scenes and measures it every tick. `Report()` returns the deepest penetration, the number of bodies that passed through a solid, the tick from which every body stayed asleep, the drift of resting bodies and the digest.
+
+| Scene | Content | Penetration (max) | Tunneled | Settled at tick | .NET x64 mean / p95 ms | Chromium WebAssembly AOT mean / p95 ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| `stack` | 16 unit boxes in a column | 0.0094 | 0 | 49 | 0.059 / 0.55 | 0.037 / 0.2 |
+| `pyramid` | 78 boxes, 12 wide | 0.0028 | 0 | 38 | 0.11 / 1.25 | 0.26 / 2.3 |
+| `hulls` | 64 random hulls, boxes and spheres dropped into a bin | 0.105 | 0 | 658 | 0.29 / 1.28 | 0.43 / 1.6 |
+| `compound` | 40 brackets, dumbbells, stools and crosses | 0.041 | 0 | 256 | 0.11 / 0.77 | 0.19 / 1.2 |
+| `bullets` | 15 spheres, cubes and tumbling planks at 100–1,800 units/s against a 2.5 cm wall | 0.28 | 0 | — | 0.016 / 0.06 | 0.04 / 0.1 |
+| `impact` | A heavy ball at 60 units/s through a 16-box tower | 0.083 | 0 | 858 | 0.021 / 0.11 | 0.038 / 0.2 |
+
+Penetration is in world units, measured before each solve. The pile scenes reach it briefly when tumbling bodies land on an edge. The bullet scene reaches it when a plank spinning at over 180 rad/s strikes the wall. The column and the pyramid never overlap by more than 0.01 units. The column drifts less than 0.01 units and the pyramid less than 0.003. Times are per tick on a shared cloud Linux x64 vCPU and in headless Chromium on the same machine, which rounds `performance.now()` to 0.1 ms. The pyramid's p95 reflects the first second, before it sleeps. The desktop player uses the same .NET runtime as the headless host.
+
 ## Verify a change
 
 The sweep chooses earliest time of impact with stable input order breaking ties. Keep collider order deterministic across replays. The solver limits a move to eight iterations in narrow gaps and stops at the last resolved position. Exact parallel face contact allows sliding. A character uses `0.0001` world units for support and stair comparisons. Use local coordinates around the simulated area to keep float precision within this scale.
 
 ```sh
-dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~PhysicsTests|FullyQualifiedName~TraversalTests'
+dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~PhysicsTests|FullyQualifiedName~TraversalTests|FullyQualifiedName~Rigid'
 dotnet run tests/physics-web-smoke.cs
+dotnet run -c Release --project benchmarks/Mantis.PhysicsBench -- --check
+dotnet run tests/rigid-stress-web-smoke.cs
 ```
+
+The [stress tests](../tests/Mantis.Tests/RigidStressTests.cs) bound penetration, settling and drift in every scene and compare each final digest with one recorded on Linux x64, so the Windows and macOS runs in CI prove identical results. The [benchmark](../benchmarks/Mantis.PhysicsBench/Program.cs) prints the metrics and CPU cost for the current runtime as JSON lines and fails if a scene tunnels or a repeat differs. The [WebAssembly check](../tests/rigid-stress-web-smoke.cs) records all 4,320 ticks on the CPU, replays them in Chromium, compares every tick's digest and prints the browser cost per scene. A change to the solver that alters results must update the recorded digests.
 
 The [C# tests](../tests/Mantis.Tests/TraversalTests.cs) include 1,800 units/s relative impacts, elevator reversals, insufficient headroom and uphill and downhill walking. The [WebAssembly probe](../tests/physics-web-smoke.cs) repeats three analytic cases along six signed axes at ten offsets. It checks positions and velocities to an absolute tolerance of 0.00001 on the CPU and compares every browser snapshot against that recording. See the [browser setup](testing.md#visual-checks-without-hardware-acceleration).
