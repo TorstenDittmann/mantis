@@ -142,6 +142,8 @@ def finish(g, folder, model, doc, m):
     if slot:
         ao, rough, metal = image(slot).split()
         if 'rough' in doc['images'][doc['textures'][slot['index']]['source']]['uri']: ao, metal = None, None
+        # Leaves shade each other, so a wet one does not mirror the whole sky.
+        if cut or model == 'flower_gazania': ao = Image.new('L', rough.size, 110)
         packed = surface(size // 2, rough, ao, metal)
     else: packed = surface(4, pbr.get('roughnessFactor', .5))
     nor = image(m.get('normalTexture'))
