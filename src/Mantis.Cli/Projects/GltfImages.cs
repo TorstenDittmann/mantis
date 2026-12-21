@@ -10,7 +10,7 @@ internal static class GltfImages
 {
     private const string Missing = "JPEG and non-baseline PNG conversion requires Python 3 with Pillow " +
         "available in isolated mode (python3 -I, or python -I on Windows). Alternatively use static " +
-        "non-interlaced 8-bit RGB or RGBA PNGs.";
+        "non-interlaced 8-bit indexed, RGB or RGBA PNGs.";
 
     public static byte[] Normalize(byte[] bytes, string mimeType)
     {

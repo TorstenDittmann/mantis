@@ -20,7 +20,7 @@ public partial class GpuHost
 
     /// <summary>
     /// Allow a single-sample full camera prepass to write motion vectors, avoiding a second
-    /// geometry pass. MSAA, sky geometry, material culling and legacy vertex programs fall back.
+    /// geometry pass. MSAA, depth-writing skies, material culling and legacy vertex programs fall back.
     /// </summary>
     public bool FuseMotion { get; set; }
 
@@ -32,6 +32,9 @@ public partial class GpuHost
         {
             if ((batch.Passes & RenderPass.Color) == 0 || batch.Instances.Length == 0 ||
                 batch.Mesh.Indices.Length == 0) continue;
+            // Both the camera prepass and the standalone motion pass skip these
+            // draws. A colour-only sky must not force a second pass over the world.
+            if (batch.Mesh.Shading is { } material && !material.State.WritesDepth(RenderPass.Color)) continue;
             if (batch.Mesh.Surface == Surface.Sky || batch.Mesh.Ui != null || batch.Mesh.Shading is
                 { State.DepthTest: false } or { State.Cull: not MaterialCull.None } or
                 { Shader.Vertex.SupportsMotionDepth: false }) return false;

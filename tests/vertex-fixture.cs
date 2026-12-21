@@ -14,7 +14,7 @@ namespace Mantis.Probe;
 
 // Moved has the surface function and a vertex function. Still has only the same surface function.
 // Wind holds the default "wind" parameter: strength, frequency and two unused components.
-internal sealed record Fixture(string Moved, string Still, float[] Wind, float Lift, float[] Times);
+internal sealed record Fixture(string Moved, string Still, string Sky, float[] Wind, float Lift, float[] Times);
 
 [JsonSerializable(typeof(Fixture))]
 internal partial class FixtureJson : JsonSerializerContext { }
@@ -26,7 +26,7 @@ internal static partial class Program
     // draws it with the surface alone; "rest" draws them unbent. Shadows, ambient occlusion and
     // contact shadows read the camera depth prepass, and temporal anti-aliasing draws motion vectors,
     // so the gpu and cpu frames agree only if the vertex function runs in every pass.
-    private static SurfaceShader? _moved, _still;
+    private static SurfaceShader? _moved, _still, _sky;
     private static readonly Dictionary<int, Vertex[]> _bent = [];
     private static readonly Dictionary<int, Mesh> _meshes = [];
 
@@ -70,6 +70,7 @@ internal static partial class Program
         var fixture = JsonSerializer.Deserialize(input, FixtureJson.Default.Fixture)!;
         _moved ??= SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(fixture.Moved)));
         _still ??= SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(fixture.Still)));
+        _sky ??= SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(fixture.Sky)));
         var wind = new Vector4(fixture.Wind[0], fixture.Wind[1], fixture.Wind[2], fixture.Wind[3]);
         float time = fixture.Times[frame];
         var eye = new Vector3(0, 1.6f, 3.2f);
@@ -92,6 +93,10 @@ internal static partial class Program
         scene.Batches.Add(new(new Mesh(plate, [0, 2, 1, 0, 3, 2]) { Material = new PbrMaterial(new(.42f, .36f, .3f, 1), 0, .8f) },
             [new(Matrix4x4.Identity, Vector4.One)]));
         var factors = new PbrMaterial(new(1, 1, 1, 1), 0, .55f);
+        // A background with no depth writes belongs in neither depth nor motion.
+        var sky = _sky.CreateMaterial(factors, new MaterialState { DepthWrite = false, Fog = false });
+        var cube = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Surface = Surface.Sky, Shading = sky };
+        scene.Batches.Add(new Batch(cube, [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Color });
         var blades = Blades();
         if (mode is "gpu" or "shared")
         {

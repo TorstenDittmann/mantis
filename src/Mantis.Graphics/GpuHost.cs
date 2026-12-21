@@ -303,6 +303,8 @@ public partial class GpuHost : IDisposable
                         KeepReflectionHistory(commands);
                         nint world = _motionActive ? ResolveTemporal(commands, scene, exposure) : _postColor;
                         if (world != _postColor) _activeEffects.Add("temporal");
+                        upscaled = TemporalUpscalingActive = _reconstruct && world != _postColor;
+                        if (upscaled) _activeEffects.Add("temporal-upscale");
                         world = DrawEffects(commands, scene, world);
                         nint glow = scene.Bloom is { } bloom ? DrawBloom(commands, world, bloom, exposure, ExposureMap) : 0;
                         if (glow != 0) _activeEffects.Add("bloom");
@@ -310,7 +312,7 @@ public partial class GpuHost : IDisposable
                         if (graded) _activeEffects.Add("grading");
                         Span<float> grade = stackalloc float[PostEffectData.GradeFloats];
                         PostEffectData.FillGrade(grade, graded ? scene.Grading : null);
-                        DrawPost(commands, world, _color, _postPipeline, new(
+                        DrawPost(commands, world, upscaled ? Output : _color, _postPipeline, new(
                             new(scene.PostTint ?? Vector3.One, exposure), (scene.Lens ?? new()).Uniforms,
                             new(glow != 0 ? scene.Bloom!.Value.Intensity : 0, ExposureMap != 0 ? 1 : 0, 0, 0))
                             {
@@ -324,7 +326,7 @@ public partial class GpuHost : IDisposable
                     }
                     case FrameStage.Hud:
                         // Menus and the HUD draw at the output size over the scaled world.
-                        upscaled = Upscale(commands);
+                        if (!upscaled) upscaled = Upscale(commands);
                         // Debug captures inspect the world only.
                         if (_debug == DebugView.None) Render(commands, scene, RenderPass.Overlay);
                         overlay = Elapsed(begin);
@@ -786,7 +788,7 @@ public partial class GpuHost : IDisposable
             Source = new() { Texture = Output, W = (uint)Width, H = (uint)Height },
             Destination = new() { Texture = screen, W = width, H = height },
             LoadOp = GPULoadOp.DontCare,
-            Filter = GPUFilter.Nearest
+            Filter = _fixedOutput && (Width > width || Height > height) ? GPUFilter.Linear : GPUFilter.Nearest
         });
     }
 

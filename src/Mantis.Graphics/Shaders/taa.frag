@@ -24,6 +24,7 @@ layout(set = 2, binding = 2) uniform sampler2D motionVectors;
 layout(set = 2, binding = 3) uniform sampler2D previousMotion;
 layout(location = 0) flat in vec4 blend;
 layout(location = 1) in vec2 texCoord;
+layout(location = 2) flat in vec4 sampleOffset;
 // SDL textures start at the top row. Positive Y in normalized device coordinates points up.
 const float rowDirection = -.5;
 #endif
@@ -74,8 +75,66 @@ vec3 clipToBox(vec3 value, vec3 low, vec3 high) {
     return largest > 1. ? center + offset / largest : value;
 }
 
+#ifndef WEB
+// The projection shifts geometry by sampleOffset render pixels. Look up the
+// current sample there, but reproject the unjittered output pixel into history.
+vec4 reconstruct(vec2 uv, ivec2 size) {
+    vec2 pos = uv * vec2(size) + sampleOffset.xy;
+    ivec2 p = ivec2(floor(pos));
+    vec3 lo = vec3(1e9), hi = vec3(-1e9), sum = vec3(0.);
+    float weight = 0.;
+    vec4 motion = vec4(0.);
+    float nearest = 2.;
+    for (int y = -1; y <= 1; y++)
+        for (int x = -1; x <= 1; x++) {
+            ivec2 q = p + ivec2(x,y);
+            ivec2 at = clamp(q, ivec2(0), size - 1);
+            vec3 c = neighbor(at, size);
+            lo = min(lo, c);
+            hi = max(hi, c);
+            // Smooth support across texel boundaries avoids ringing on silhouettes.
+            vec2 delta = vec2(q) + .5 - pos;
+            float d = dot(delta, delta);
+            float t = max(0., 1. - d / 2.25);
+            float w = t * t * t;
+            sum += c * w;
+            weight += w;
+            vec4 m = texelFetch(motionVectors, at, 0);
+            if (m.w > 0. && m.z < nearest) {
+                motion = m;
+                nearest = m.z;
+            }
+        }
+    vec3 now = clamp(sum / max(weight, 1e-4), lo, hi);
+    vec2 prev = uv - motion.xy * vec2(.5, rowDirection);
+    if (blend.z < .5 && (motion.w == 0. || motion.w >= .75) &&
+        all(greaterThanEqual(prev, vec2(0.))) && all(lessThan(prev, vec2(1.)))) {
+        vec4 old = texelFetch(previousMotion, ivec2(prev * vec2(size)), 0);
+        // Reject uncovered edges and crossing objects without searching distant rings.
+        float mismatch = length((motion.xy - old.xy) * vec2(size) * .5);
+        float trust = 1. - smoothstep(.5, 3., mismatch);
+        if ((old.w > 0.) != (motion.w > 0.) || abs(old.z - motion.z) > .01) trust = 0.;
+        vec3 past = toYCoCg(toWeighted(history(prev, vec2(textureSize(historyColor, 0)))));
+        vec3 clipped = clamp(past, lo, hi);
+        // Prefer frames whose jitter location landed near this output pixel.
+        vec2 phase = fract(pos) - .5;
+        float fresh = (1. - blend.x) * mix(1.4, .65, smoothstep(0., .38, dot(phase, phase)));
+        float reactive = smoothstep(.04, .2, abs(past.x - clipped.x));
+        now = mix(now, clipped, min(blend.x * 1.05, clamp(1. - fresh, 0., .97)) * trust * (1. - reactive));
+    }
+    float alpha = texelFetch(sceneColor, clamp(p, ivec2(0), size - 1), 0).a;
+    return vec4(max(fromWeighted(fromYCoCg(now)), vec3(0.)), alpha);
+}
+#endif
+
 void main() {
     ivec2 size = textureSize(sceneColor, 0);
+#ifndef WEB
+    if (blend.w > .5) {
+        pixel = reconstruct(texCoord, size);
+        return;
+    }
+#endif
     ivec2 p = ivec2(gl_FragCoord.xy);
     vec4 current = texelFetch(sceneColor, p, 0);
     // A reset frame shows the new frame alone, exactly as it would look without TAA.

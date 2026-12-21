@@ -10,8 +10,29 @@ public partial class GpuHost
     /// <summary>Resize the targets to the window's current drawable size, for hosts without resize events.</summary>
     public void FollowWindow() => RefreshWindowSize();
 
+    private bool _fixedOutput;
+
+    /// <summary>Keep an exact output raster for benchmarks regardless of window constraints.
+    /// Only the final presentation blit fits the drawable. Pass zeroes to follow the window again.</summary>
+    public void SetFixedOutput(int width, int height)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_window == null) throw new InvalidOperationException("Use Resize for offscreen hosts.");
+        if (width == 0 && height == 0)
+        {
+            _fixedOutput = false;
+            RefreshWindowSize();
+            return;
+        }
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        if (width != Width || height != Height) ResizeTargets(width, height);
+        _fixedOutput = true;
+    }
+
     protected void RefreshWindowSize()
     {
+        if (_fixedOutput) return;
         var (pixelsWide, pixelsHigh) = WindowPixels();
         int width = (int)pixelsWide, height = (int)pixelsHigh;
         if (width <= 0 || height <= 0 || (width == Width && height == Height)) return;
