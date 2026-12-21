@@ -85,7 +85,9 @@ internal sealed class AgentTools
                 ["quality"] = Quality,
                 ["view"] = View,
                 ["width"] = new("integer", "Image width in pixels, 320 to 4096."),
-                ["height"] = new("integer", "Image height in pixels, 180 to 4096.")
+                ["height"] = new("integer", "Image height in pixels, 180 to 4096."),
+                ["pass"] = new("string", "Draw one debug channel of the lit world on every frame. Motion needs a capture per tick.",
+                    Choices: [.. Mantis.Rendering.RenderDebug.Passes.Where(p => p != "motion")])
             });
             _tools["export_desktop"] = new("Publish a self-contained game for this desktop platform, or for each listed target from this machine.", new()
             {
@@ -329,6 +331,7 @@ internal sealed class AgentTools
                     command.AddRange(["--from", Trace("runId"), "--out", sequenceOut]);
                     Option("until");
                     Option("stride");
+                    Option("pass");
                     if (args["audio"]?.GetValue<bool>() == true) command.AddRange(["--audio", Path.Combine(sequenceOut, "audio.wav")]);
                 }
                 Option("tick");

@@ -48,7 +48,10 @@ try
     int frames = mode == "benchmark" ? Number("--frames", 120, 1, 36_000) : 0;
     string? path = null;
     // A debug pass draws one channel of the lit world, such as normals or object IDs. See docs/render-debug.md.
-    var debug = mode == "capture" && Take("--pass") is { } pass ? RenderDebug.Parse(pass) : DebugView.None;
+    // A sequence draws the channel on every frame. Motion needs the tick before each frame, so it stays a capture.
+    var debug = mode is "capture" or "sequence" && Take("--pass") is { } pass ? RenderDebug.Parse(pass) : DebugView.None;
+    if (mode == "sequence" && debug == DebugView.Motion)
+        throw new ArgumentException("Capture motion one tick at a time. A sequence accepts the other debug passes.");
     int pixelX = mode == "capture" ? Number("--x", -1, 0, 4095) : -1;
     int pixelY = mode == "capture" ? Number("--y", -1, 0, 4095) : -1;
     if ((pixelX < 0) != (pixelY < 0)) throw new ArgumentException("Use --x and --y together.");
@@ -285,6 +288,7 @@ try
             ["start"] = tick, ["last"] = tick + (count - 1) * stride, ["stride"] = stride, ["frames"] = count,
             ["litFrames"] = litFrames,
             ["ticksPerSecond"] = ProjectGame.TicksPerSecond, ["driver"] = host.Driver, ["quality"] = Settings(),
+            ["pass"] = debug == DebugView.None ? null : RenderDebug.Name(debug),
             ["audio"] = recorder == null ? null : new JsonObject
             {
                 ["path"] = soundPath, ["sampleRate"] = recorder.SampleRate, ["frames"] = recorder.Frames,

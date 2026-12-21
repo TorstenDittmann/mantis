@@ -31,6 +31,12 @@ A debug capture draws only the main camera of a lit 3D scene. It turns off HDR, 
 
 Legacy surfaces without a `PbrMaterial` shade in display colors. They report their vertex and atlas color as albedo, the sun and sky terms of the default surface as direct and indirect light, and no reflections. The sky reports only its object ID and overdraw. A capture rejects a scene without `Scene.Lighting` and one with more than 16,384 draws.
 
+A `sequence` takes `--pass` too and draws the channel on every frame it writes. Its receipt names the pass. Motion is the exception, because each of its frames needs the tick before it. [Route checks](route-checks.md) use sequences of `shadows` and other channels to say which channel changed first.
+
+```sh
+mantis sequence --project samples/Glasshouse --tick 0 --until 120 --stride 30 --pass shadows --out shadows
+```
+
 ## Trace a pixel to its file
 
 Add `--x` and `--y` to any pass. The receipt's `debug.pixel` gives the pixel's bytes and, from a second object ID frame of the same tick, the draw under it.

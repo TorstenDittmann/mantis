@@ -138,5 +138,6 @@ On First Light's gorge shot (RTX 5050 Laptop, 1280x720, 4x MSAA, 600 frames from
 - [Five-stage fixture](../tests/framegraph-smoke.cs) checks submitted work and attachment sizes on both backends, including instanced draws, a post triangle and pass removal.
 - [Native MCP](../tests/commands-smoke.cs) checks the three presets, verifies the PNG receipt and compares a profiled run to a capture of the archived tick.
 - [Browser commands](../tests/command-web-smoke.cs) verifies actual samples, pass reports and the same snapshot at tick 69 on each preset.
+- [Route checks](route-checks.md) benchmark every segment of a showcase route at two revisions and name the first stage that grew.
 
 See [testing](testing.md) for the host commands.
