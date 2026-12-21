@@ -1,4 +1,6 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics;
 
 namespace Mantis.Core;
 
@@ -69,10 +71,12 @@ public static partial class Physics3D
         {
             var delta = velocity * remaining;
             var first = new Hit(2, 0, 0, Vector3.Zero);
+            var path = new Path(delta);
             foreach (ref readonly var solid in solids)
             {
                 // Expand the static box by the moving half extents, then sweep its center as a point.
                 Vector3 min = solid.Min - halfSize, max = solid.Max + halfSize;
+                if (path.Misses(center, min, max)) continue;
                 if (Sweep(center, delta, min, max, out var hit) && hit.Time < first.Time)
                     first = hit;
             }
@@ -169,6 +173,22 @@ public static partial class Physics3D
     }
 
     internal static bool Finite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
+
+    /// <summary>
+    /// Rejects boxes beside a segment in one comparison per side. It keeps every box within rounding of the
+    /// segment, so the exact test decides those and results do not change.
+    /// </summary>
+    internal readonly struct Path(Vector3 delta)
+    {
+        // Four lanes, because reading back a spilled three-lane vector stalls on every box.
+        private readonly Vector128<float> _low = Vector3.Min(delta, Vector3.Zero).AsVector128(),
+            _high = Vector3.Max(delta, Vector3.Zero).AsVector128();
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool Misses(Vector3 start, Vector3 min, Vector3 max) =>
+            Vector128.GreaterThanAny((min - start).AsVector128() * .9999f, _high)
+            || Vector128.LessThanAny((max - start).AsVector128() * .9999f, _low);
+    }
 
     private readonly record struct Hit(float Time, int Axis, float Plane, Vector3 Normal);
 

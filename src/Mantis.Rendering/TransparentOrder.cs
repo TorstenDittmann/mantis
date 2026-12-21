@@ -1,5 +1,7 @@
+using System.Buffers;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace Mantis.Rendering;
 
@@ -25,36 +27,45 @@ public static class TransparentOrder
         ArgumentNullException.ThrowIfNull(batches);
         if (!float.IsFinite(eye.X) || !float.IsFinite(eye.Y) || !float.IsFinite(eye.Z))
             throw new ArgumentException("Expected a finite eye position.", nameof(eye));
-        int total = batches.Count;
-        Span<int> slots = total <= 512 ? stackalloc int[total] : new int[total];
-        int count = 0;
-        for (int i = 0; i < total; i++)
-            if ((batches[i].Passes & RenderPass.Transparent) != 0 && batches[i].Instances.Length != 0
-                && !DecalProjector.IsDecal(batches[i].Mesh))
-                slots[count++] = i;
-        if (count < 2) return false;
-        slots = slots[..count];
-        Span<float> distances = count <= 512 ? stackalloc float[count] : new float[count];
-        Span<int> order = count <= 512 ? stackalloc int[count] : new int[count];
-        Span<int> layers = count <= 512 ? stackalloc int[count] : new int[count];
-        for (int i = 0; i < count; i++)
+        int total = batches.Count, count = 0;
+        var rented = total <= 256 ? null : ArrayPool<Entry>.Shared.Rent(total);
+        try
         {
-            distances[i] = Vector3.DistanceSquared(Position(batches[slots[i]]), eye);
-            layers[i] = batches[slots[i]].Mesh.Shading?.State.Order ?? 0;
-            order[i] = i;
+            Span<Entry> entries = rented ?? stackalloc Entry[256];
+            var all = CollectionsMarshal.AsSpan(batches);
+            for (int i = 0; i < total; i++)
+            {
+                ref readonly var batch = ref all[i];
+                if ((batch.Passes & RenderPass.Transparent) == 0 || batch.Instances.Length == 0
+                    || DecalProjector.IsDecal(batch.Mesh)) continue;
+                entries[count] = new(batch.Mesh.Shading?.State.Order ?? 0, Vector3.DistanceSquared(Position(batch), eye), count, i);
+                count++;
+            }
+            return count > 1 && Reorder(all, entries[..count]);
         }
-        // Insertion sort keeps ties in order and suits the few, mostly sorted layers of a frame.
-        bool changed = false;
-        for (int i = 1; i < count; i++)
-        {
-            int item = order[i], j = i - 1;
-            for (; j >= 0 && (layers[order[j]] > layers[item]
-                || layers[order[j]] == layers[item] && distances[order[j]] < distances[item]); j--)
-                order[j + 1] = order[j];
-            if (j + 1 != i) changed = true;
-            order[j + 1] = item;
-        }
-        if (!changed) return false;
+        finally { if (rented != null) ArrayPool<Entry>.Shared.Return(rented); }
+    }
+
+    // A transparent batch: what it sorts by, its place among the transparent batches and its place in the list.
+    private readonly record struct Entry(int Layer, float Distance, int Order, int Slot) : IComparable<Entry>
+    {
+        // The submitted order breaks ties, which keeps an unstable sort stable.
+        public int CompareTo(Entry other) =>
+            Layer != other.Layer ? Layer.CompareTo(other.Layer)
+            : Distance != other.Distance ? other.Distance.CompareTo(Distance) : Order.CompareTo(other.Order);
+    }
+
+    private static bool Reorder(Span<Batch> batches, Span<Entry> entries)
+    {
+        int count = entries.Length, sorted = 1;
+        while (sorted < count && entries[sorted - 1].CompareTo(entries[sorted]) < 0) sorted++;
+        // Most frames keep the previous order.
+        if (sorted == count) return false;
+        Span<int> slots = count <= 256 ? stackalloc int[count] : new int[count];
+        Span<int> order = count <= 256 ? stackalloc int[count] : new int[count];
+        for (int i = 0; i < count; i++) slots[i] = entries[i].Slot;
+        entries.Sort();
+        for (int i = 0; i < count; i++) order[i] = entries[i].Order;
         // Apply the permutation in place, one cycle at a time, without allocating.
         for (int start = 0; start < count; start++)
         {
@@ -81,10 +92,24 @@ public static class TransparentOrder
     public static Vector3 Position(Batch batch)
     {
         var center = LocalCenter(batch.Mesh);
+        var instances = batch.Instances;
+        if (instances.Length < CachedInstances) return Mean(instances, center);
+        var mean = Means.GetValue(instances, static _ => new MeanCenter());
+        if (!mean.Valid || mean.Revision != batch.InstanceRevision || mean.Center != center)
+            (mean.Valid, mean.Revision, mean.Center, mean.Value) = (true, batch.InstanceRevision, center, Mean(instances, center));
+        return mean.Value;
+    }
+
+    private const int CachedInstances = 64;
+    private sealed class MeanCenter { public bool Valid; public ulong Revision; public Vector3 Center, Value; }
+    private static readonly ConditionalWeakTable<Instance[], MeanCenter> Means = new();
+
+    private static Vector3 Mean(Instance[] instances, Vector3 center)
+    {
+        if (instances.Length == 0) return center;
         var sum = Vector3.Zero;
-        foreach (ref readonly var instance in batch.Instances.AsSpan())
-            sum += Vector3.Transform(center, instance.Model);
-        return batch.Instances.Length == 0 ? center : sum / batch.Instances.Length;
+        foreach (ref readonly var instance in instances.AsSpan()) sum += Vector3.Transform(center, instance.Model);
+        return sum / instances.Length;
     }
 
     // Cached per vertex array and revision, so a sort costs one pass over each changed mesh.
