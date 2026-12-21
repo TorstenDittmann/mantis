@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 
 namespace Mantis.Rendering;
 
@@ -6,6 +7,31 @@ public static class Geometry
 {
     /// <summary>A centered unit cube with outward face normals and a white tint.</summary>
     public static Mesh Cube { get; } = MakeCube();
+
+    /// <summary>
+    /// A flat-shaded mesh of a collision hull, such as a piece of a <see cref="Structure"/>. Texture coordinates are
+    /// measured in world units across each face.
+    /// </summary>
+    public static Mesh Hull(ConvexHull hull, PbrMaterial? material = null)
+    {
+        ArgumentNullException.ThrowIfNull(hull);
+        var vertices = new List<Vertex>();
+        var indices = new List<uint>();
+        for (int f = 0; f < hull.FaceCount; f++)
+        {
+            var face = hull.Face(f, out var normal);
+            var across = Vector3.Normalize(Vector3.Cross(MathF.Abs(normal.Y) > .9f ? Vector3.UnitZ : Vector3.UnitY, normal));
+            var up = Vector3.Cross(normal, across);
+            uint first = (uint)vertices.Count;
+            foreach (int v in face)
+            {
+                var p = hull.Points[v];
+                vertices.Add(new(p, normal, Vector4.One, new(Vector3.Dot(p, across), -Vector3.Dot(p, up))));
+            }
+            for (uint i = 1; i + 1 < face.Length; i++) indices.AddRange([first, first + i, first + i + 1]);
+        }
+        return new Mesh([.. vertices], [.. indices]) { Material = material };
+    }
 
     /// <summary>
     /// Conservatively test a world-space box against a view-projection matrix with clip depth [0, w].
