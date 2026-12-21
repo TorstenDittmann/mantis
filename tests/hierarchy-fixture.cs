@@ -31,6 +31,7 @@ public static partial class Program
 
     private static Scene Frame(int i, bool hierarchy)
     {
+        if (i >= 24) return Projected(i, hierarchy);
         if (i is >= 11 and < 19) return Buildings(i, hierarchy);
         // Return to the door with camera motion and temporal history. Exercise both
         // Hi-Z draws, switch to separate motion for a frame, then share again.
@@ -105,6 +106,57 @@ public static partial class Program
         return Scene;
     }
 
+    private static readonly LodHierarchy Row = new();
+    private static readonly ResidentScene Pair = new();
+
+    // Compare against a hand-selected scene. Distinct colours expose a wrong level, including
+    // a stale compacted list when only the error tolerance changes. Both rows cast shadows.
+    private static Scene Projected(int i, bool hierarchy)
+    {
+        Vector4 red = new(1, .1f, .1f, 1), blue = new(.1f, .1f, 1, 1);
+        Instance Small(Vector4 color) => Box(-1, 1, 0, .6f, .6f, color);
+        Instance Large(Vector4 color) => Box(1, 1, 0, 1.2f, 1.2f, color);
+        Instance Half(float x) => Box(x, -1, 0, 1, 1, red);
+        var merged = Box(0, -1, 0, 2, 1, blue);
+        if (hierarchy && i == 24)
+        {
+            BatchBounds unit = new(new(-.5f), new(.5f));
+            Pair.Add(new(Cube, [Small(red), Large(red)]), [ResidentRange.Detail(unit, 0, .045f, true)]);
+            Pair.Add(new(Cube, [Small(blue), Large(blue)]), [ResidentRange.Detail(unit, .045f, perInstance: true)]);
+            int a = Row.Add(new(Cube, [Half(-.5f)])), b = Row.Add(new(Cube, [Half(.5f)]));
+            Row.GroupByError([a, b], .05f, _ => new(Cube, [merged]));
+        }
+        Scene.Batches.Clear();
+        Scene.Temporal = null;
+        Scene.AmbientOcclusion = null;
+        Scene.HierarchicalDepth = false;
+        Scene.LodPixelError = i switch { 24 => 0, 25 or 27 => 1, _ => 2 };
+        Scene.SunShadows = new SunShadows
+        {
+            Cascades = 1, Resolution = 256, Distance = 16, LodTexelError = i == 31 ? 2 : 0
+        };
+        var eye = new Vector3(0, 0, 6);
+        Scene.ViewProjection = Matrix4x4.CreateLookAt(eye, Vector3.Zero, Vector3.UnitY)
+            * (i == 27 ? Matrix4x4.CreateOrthographic(6, 4, .1f, 30) :
+                Matrix4x4.CreateOrthographic(12, 8, .1f, 30));
+        Scene.Lighting = new(Lighting.DirectionalShadow(Vector3.Zero, Vector3.UnitZ, 20),
+            new(eye, 0), new(Vector3.UnitZ, 1.5f), default, default);
+        if (hierarchy)
+        {
+            Pair.AppendTo(Scene);
+            Row.AppendTo(Scene);
+        }
+        else
+        {
+            bool coarse = i == 26 || i >= 28;
+            Scene.Batches.Add(new(Cube, [Small(coarse || i == 25 ? blue : red), Large(coarse ? blue : red)])
+                { Passes = RenderPass.Color });
+            Scene.Batches.Add(new(Cube, coarse ? [merged] : [Half(-.5f), Half(.5f)]) { Passes = RenderPass.Color });
+            Scene.Batches.Add(new(Cube, [Small(red), Large(red), Half(-.5f), Half(.5f)]) { Passes = RenderPass.Shadow });
+        }
+        return Scene;
+    }
+
 #if WEB
     private static readonly WebRenderer Renderer = new();
     public static void Main() { }
@@ -113,6 +165,7 @@ public static partial class Program
     public static string Render(string mode, int frame)
     {
         Renderer.Host.GpuDriven = mode != "direct";
+        Renderer.Host.GpuDrivenShadows = frame >= 24 && mode == "hiz";
         Renderer.Host.ReuseDepthVertices = mode == "hiz";
         Renderer.Host.FuseMotion = mode == "hiz" && frame != 22;
         Renderer.Render(Frame(frame, mode != "frustum"));
@@ -124,11 +177,16 @@ public static partial class Program
         using var host = new NativeHost(385, 257, true, "Hierarchy", args[1])
             { CaptureResidentCounts = true, GpuDriven = args[0] != "direct" };
         host.ReuseDepthVertices = args[0] == "hiz";
-        for (int i = 0; i < 24; i++)
+        for (int i = 0; i < 34; i++)
         {
+            host.GpuDrivenShadows = i >= 24 && args[0] == "hiz";
             host.FuseMotion = args[0] == "hiz" && i != 22;
             if (i == 8) host.Resize(301, 201);
-            host.Draw(Frame(i, args[0] != "frustum"), $"{args[0]}-{i}.png");
+            // Double both render dimensions without changing the matrix or pixel budget.
+            // The manual reference uses the mixed levels from the one-pixel frame.
+            if (i == 33) host.Resize(602, 402);
+            int frame = i == 33 && args[0] == "frustum" ? 25 : i;
+            host.Draw(Frame(frame, args[0] != "frustum"), $"{args[0]}-{i}.png");
             Console.WriteLine(host.ProfileJson());
         }
     }

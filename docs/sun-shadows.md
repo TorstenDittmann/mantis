@@ -67,9 +67,13 @@ When the last moving caster leaves, lighting immediately samples layer zero alon
 
 Set `LayeredDepth = false` to compare with the copy path at the same quality. That path restores the sampled atlas before drawing a moving overlay and once when the overlay disappears. Four 2048² tiles cost 64 MiB per restore. Compare total frame time on your target GPU, including the cost of sampling the layers.
 
-Ranged [resident pages](visibility.md#resident-shadow-casters) can enter this cache. A changed eye invalidates their range selection. A custom vertex program stays dynamic by default. Only set `Batch.ShadowMotion` to `ShadowVertexMotion.Fixed` if the silhouette depends solely on immutable geometry, instances and material, or to `Eye` if it also depends on the camera position. Material replacement invalidates this depth. Keep time, wind, light and other frame-dependent displacements dynamic. Supply conservative `Batch.Bounds` for displacement outside the mesh bounds. These hints never freeze dynamic arrays, skinning or built-in sway.
+Distance-limited [resident pages](visibility.md#resident-shadow-casters) can enter this cache. A changed eye invalidates their range selection. A custom vertex program stays dynamic by default. Only set `Batch.ShadowMotion` to `ShadowVertexMotion.Fixed` if the silhouette depends solely on immutable geometry, instances and material, or to `Eye` if it also depends on the camera position. Material replacement invalidates this depth. Keep time, wind, light and other frame-dependent displacements dynamic. Supply conservative `Batch.Bounds` for displacement outside the mesh bounds. These hints never freeze dynamic arrays, skinning or built-in sway.
 
 ## Cheaper casters in far cascades
+
+Set `SunShadows.LodTexelError` to select [resident levels by projected error](visibility.md#screen-space-error) independently for each cascade. For example, a budget of 2 allows two shadow texels of geometric deviation. The renderer uses the fitted light projection and tile resolution. Changing this budget invalidates cached depth. A projected range alone has no eye dependence, so moving the camera inside a stable cascade can reuse the selection and depth. Distance ranges and eye-dependent vertex programs still depend on the eye.
+
+The default of zero, single-map shadows and local lights keep the finest projected level. The main camera's pixel budget cannot hide a caster. Use separate `RenderPass.Shadow` registrations to supply different error estimates or dedicated shadow geometry.
 
 Far cascades spread each texel over more of the world, so detail that the near cascades need is lost there. `Batch.ShadowCascades` limits a batch to some cascades: bit i is cascade i, nearest first, and the default `Batch.AllCascades` is every cascade. Submit the detailed mesh for the near cascades and a reduced copy for the far ones:
 

@@ -210,7 +210,7 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     /// Live cutouts still redraw. SunShadows.ReuseTiles can also admit ranged pages and
     /// custom vertex functions with an explicit ShadowMotion contract.
     /// </summary>
-    public bool StaticShadow => Resident is not { Ranged: true } && InstanceRevision == 0 && Mesh.VertexRevision == 0 && Mesh.Skin == null
+    public bool StaticShadow => Resident is not { UsesDistance: true } && InstanceRevision == 0 && Mesh.VertexRevision == 0 && Mesh.Skin == null
         && Mesh.Shading?.Shader.Vertex == null
         && !(Mesh.Surface == Surface.Foliage && Mesh.Maps == null && Mesh.Shading == null && Mesh.Material == null);
 }
@@ -236,6 +236,14 @@ public sealed class Scene
     /// resident occluders draw depth first. The remaining pages test the hierarchical maximum depth.
     /// </summary>
     public bool HierarchicalDepth { get; set; }
+
+    /// <summary>Allowed projected geometric error in render pixels for screen-space detail ranges.
+    /// Zero selects their finest geometry. Distance ranges and shadow maps are independent.</summary>
+    public float LodPixelError
+    {
+        get;
+        set => field = value >= 0 && float.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    } = 1;
     /// <summary>Optional diffuse and specular illumination. A null environment retains constant ambient light.</summary>
     public EnvironmentLighting? Environment { get; set; }
     /// <summary>Up to 1024 local sources for PBR materials, four of them shadowed. Assign before selecting visible clusters.</summary>

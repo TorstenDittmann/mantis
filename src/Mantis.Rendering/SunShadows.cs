@@ -25,6 +25,9 @@ public sealed record SunShadows
     public float ContactLength { get; init; } = .3f;
     /// <summary>Edge length of each cascade's depth tile in pixels. A power of two from 256 to 2048.</summary>
     public int Resolution { get; init; } = 1024;
+    /// <summary>Allowed deviation in each cascade's texels for projected resident LOD.
+    /// Zero (the default) keeps the finest geometry regardless of the camera's pixel budget.</summary>
+    public float LodTexelError { get; init; }
     /// <summary>Space behind each slice, toward the sun, from which casters still reach it.</summary>
     public float CasterReach { get; init; } = 40;
     /// <summary>Snap cascade origins to whole texels and quantize their size. Disable only to measure shimmer.</summary>
@@ -62,6 +65,8 @@ public sealed record SunShadows
             throw new ArgumentOutOfRangeException(nameof(Softness), "Expected a softness radius in [0, 10] world units.");
         if (!(ContactLength is >= 0 and <= 10))
             throw new ArgumentOutOfRangeException(nameof(ContactLength), "Expected a contact length in [0, 10] world units.");
+        if (!(LodTexelError >= 0 && float.IsFinite(LodTexelError)))
+            throw new ArgumentOutOfRangeException(nameof(LodTexelError));
         if (Resolution is < 256 or > 2048 || (Resolution & (Resolution - 1)) != 0)
             throw new ArgumentOutOfRangeException(nameof(Resolution), "Expected a power of two from 256 to 2048.");
         if (!float.IsFinite(CasterReach) || CasterReach < 0)

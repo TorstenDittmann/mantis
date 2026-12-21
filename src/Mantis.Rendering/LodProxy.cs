@@ -2,9 +2,69 @@ using System.Numerics;
 
 namespace Mantis.Rendering;
 
-/// <summary>Builders for distant, repeated geometry. Use a project builder for authored silhouettes.</summary>
+/// <summary>Builders for distant geometry. Use a project builder for authored silhouettes.</summary>
 public static class LodProxy
 {
+    /// <summary>
+    /// Snap a static triangle mesh to a local grid and drop collapsed triangles. Retains corner
+    /// attributes. Returns null if no smaller, nonempty mesh remains. MaxDisplacement measures
+    /// vertex movement before removing faces. Thin features can disappear, creases can change and
+    /// independently snapped borders can separate. Inspect silhouettes before choosing thresholds.
+    /// </summary>
+    public static (Mesh Mesh, float MaxDisplacement)? SnapToGrid(Mesh source, float step)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (!(step > 0 && float.IsFinite(step))) throw new ArgumentOutOfRangeException(nameof(step));
+        if (source.Skin != null || source.Ui != null || source.VertexRevision != 0 ||
+            source.Indices.Length % 3 != 0 || source.Uv1 != null && source.Uv1.Length != source.Vertices.Length)
+            throw new ArgumentException("Expected a static triangle mesh with matching attributes.", nameof(source));
+
+        var grid = new Vector3[source.Vertices.Length];
+        var remap = new uint[grid.Length];
+        Array.Fill(remap, uint.MaxValue);
+        float maxSquared = 0;
+        for (int i = 0; i < grid.Length; i++)
+        {
+            var p = source.Vertices[i].Position;
+            grid[i] = Vector3.Round(p / step) * step;
+            maxSquared = MathF.Max(maxSquared, Vector3.DistanceSquared(p, grid[i]));
+        }
+        if (!float.IsFinite(maxSquared)) throw new ArgumentException("Expected finite grid positions.");
+
+        var vertices = new List<Vertex>();
+        List<Vector2>? uv = source.Uv1 == null ? null : [];
+        var indices = new List<uint>();
+        for (int i = 0; i < source.Indices.Length; i += 3)
+        {
+            uint a = source.Indices[i], b = source.Indices[i + 1], c = source.Indices[i + 2];
+            if (a >= grid.Length || b >= grid.Length || c >= grid.Length)
+                throw new ArgumentException("Mesh index out of bounds.", nameof(source));
+            if (Geometry.Degenerate(grid[a], grid[b], grid[c])) continue;
+            Add(a);
+            Add(b);
+            Add(c);
+        }
+        if (indices.Count == 0 || indices.Count == source.Indices.Length) return null;
+        var mesh = new Mesh([.. vertices], [.. indices])
+        {
+            Surface = source.Surface, Material = source.Material, Shading = source.Shading,
+            Maps = source.Maps, Uv1 = uv?.ToArray()
+        };
+        if (source.Source is { } provenance) mesh.Describe(provenance);
+        return (mesh, MathF.Sqrt(maxSquared));
+
+        void Add(uint index)
+        {
+            if (remap[index] == uint.MaxValue)
+            {
+                remap[index] = (uint)vertices.Count;
+                vertices.Add(source.Vertices[index] with { Position = grid[index] });
+                uv?.Add(source.Uv1![index]);
+            }
+            indices.Add(remap[index]);
+        }
+    }
+
     private struct Cluster(Instance first, Vector3 min, Vector3 max)
     {
         public Instance First = first;

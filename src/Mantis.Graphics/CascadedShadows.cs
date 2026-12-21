@@ -191,6 +191,7 @@ public partial class GpuHost
     private readonly StageStats[] _cachedStats = new StageStats[SunShadows.MaxCascades];
     private nint _staticMap, _fillPipeline;
     private int _staticValid, _staticRedraws;
+    private float _cachedTexelError;
     private bool _allChangedLastFrame;
     private bool _sampledStatic, _movingCasters, _countedStatic, _culledStatic;
     private Vector3 _lastShadowEye;
@@ -238,7 +239,7 @@ public partial class GpuHost
                 var mesh = batch.Mesh;
                 bool mapped = mesh.Maps != null;
                 var vertex = mesh.Shading?.Shader.Vertex == null ? null : mesh.Shading;
-                bool ranged = batch.Resident is { Ranged: true } || vertex != null && batch.ShadowMotion == ShadowVertexMotion.Eye;
+                bool ranged = batch.Resident is { UsesDistance: true } || vertex != null && batch.ShadowMotion == ShadowVertexMotion.Eye;
                 var key = new StaticCaster(mesh.Vertices, mesh.Indices, batch.Instances, mesh.Maps, mapped ? mesh.Uv1 : null,
                     mapped ? mesh.Material : null, mapped && mesh.Shading != null, batch.ShadowCascades & Batch.AllCascades,
                     vertex, ranged ? eye : null, tiles ? CasterBounds(batch) : null);
@@ -288,6 +289,9 @@ public partial class GpuHost
             for (int i = 0; i < _cascades.Count; i++) _staticMatrices[i] = _cascades.Matrix(i);
             return false;
         }
+        // The same light fit may select different resident meshes after a budget change.
+        if (_cachedTexelError != scene.SunShadows!.LodTexelError) _staticValid = 0;
+        _cachedTexelError = scene.SunShadows.LodTexelError;
         // A diagnostic enabled on a warm cache needs a fresh indirect count for each tile.
         bool count = CaptureResidentCounts && !OperatingSystem.IsBrowser();
         if ((count && !_countedStatic) || CullInstances != _culledStatic) _staticValid = 0;

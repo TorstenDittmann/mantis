@@ -219,6 +219,7 @@ public static class ScenePicker
     {
         private const int Slots = MaxLayers + 1;
         private readonly Scene _scene;
+        private readonly LodProjection _lod;
         private readonly int _width, _height, _left, _top, _columns, _rows;
         private readonly Entry[] _world, _overlay;
         private readonly byte[] _worldCount, _overlayCount;
@@ -230,6 +231,7 @@ public static class ScenePicker
         public Walk(Scene scene, int width, int height, int left, int top, int columns, int rows)
         {
             _scene = scene;
+            _lod = LodProjection.Create(scene.ViewProjection, width, height, scene.LodPixelError);
             _width = width;
             _height = height;
             _left = left;
@@ -313,13 +315,14 @@ public static class ScenePicker
             int nextBlock = 0;
             for (int instance = 0; instance < batch.Instances.Length; instance++)
             {
-                if (batch.Resident is { Ranged: true } page && nextBlock < page.BlockCount &&
-                    instance == page.Blocks[nextBlock].First)
+                if (batch.Resident is { Ranged: true } page)
                 {
-                    ref readonly var block = ref page.Blocks[nextBlock++];
-                    if (!page.InRange(block, new(camera.X, camera.Y, camera.Z)))
+                    if (nextBlock + 1 < page.BlockCount && instance == page.Blocks[nextBlock + 1].First) nextBlock++;
+                    ref readonly var block = ref page.Blocks[nextBlock];
+                    if ((page.PerInstance || instance == block.First) &&
+                        !page.InRange(block, new(camera.X, camera.Y, camera.Z), _lod, instance))
                     {
-                        instance += block.Count - 1;
+                        if (!page.PerInstance) instance += block.Count - 1;
                         continue;
                     }
                 }

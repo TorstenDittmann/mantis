@@ -2,11 +2,12 @@ using System.Numerics;
 
 namespace Mantis.Rendering;
 
-internal sealed record LodRange(BatchBounds Box, float From, float Until, LodRange? Parent);
+internal sealed record LodRange(BatchBounds Box, float From, float Until, LodRange? Parent,
+    RangeMetric Metric = RangeMetric.Distance);
 
 /// <summary>
 /// A forest of immutable resident batches. A group replaces all its descendants with one proxy
-/// beyond its switch distance. Every level stays uploaded. Camera motion requires no tree rebuild.
+/// at its distance or projected error threshold. Every level stays uploaded. Camera motion requires no tree rebuild.
 /// </summary>
 public sealed class LodHierarchy
 {
@@ -18,6 +19,7 @@ public sealed class LodHierarchy
         public Func<IReadOnlyList<Batch>, Batch>? Build;
         public BatchBounds? DistanceBox;
         public BatchBounds Bounds;
+        public RangeMetric Metric;
         public float From, Until = float.MaxValue;
         public int Depth, Registration;
         public Batch Batch;
@@ -48,10 +50,24 @@ public sealed class LodHierarchy
     /// </summary>
     public int Group(IEnumerable<int> children, float from, Func<IReadOnlyList<Batch>, Batch> buildProxy,
         BatchBounds? distanceBox = null, float until = float.PositiveInfinity)
+        => Group(children, from, buildProxy, distanceBox, until, RangeMetric.Distance);
+
+    /// <summary>
+    /// Replace the descendants when the supplied total world-space deviation from the leaves
+    /// projects to at most Scene.LodPixelError at the nearest depth of their bounds. Light maps
+    /// keep the children by default. Optional until clips the subtree by distance as in Group.
+    /// </summary>
+    public int GroupByError(IEnumerable<int> children, float worldError, Func<IReadOnlyList<Batch>, Batch> buildProxy,
+        float until = float.PositiveInfinity)
+        => Group(children, worldError, buildProxy, null, until, RangeMetric.WorldError);
+
+    private int Group(IEnumerable<int> children, float from, Func<IReadOnlyList<Batch>, Batch> buildProxy,
+        BatchBounds? distanceBox, float until, RangeMetric metric)
     {
         ArgumentNullException.ThrowIfNull(children);
         ArgumentNullException.ThrowIfNull(buildProxy);
-        if (!(from > 0 && from < until && from < float.MaxValue)) throw new ArgumentOutOfRangeException(nameof(from));
+        if (!(from > 0 && from < float.MaxValue && until > 0 && (metric != RangeMetric.Distance || from < until)))
+            throw new ArgumentOutOfRangeException(nameof(from));
         if (distanceBox is { } box && !ResidentScene.Valid(box)) throw new ArgumentException("Invalid switch bounds.");
         var roots = new List<Node>();
         var seen = new HashSet<int>();
@@ -66,7 +82,7 @@ public sealed class LodHierarchy
         var node = new Node(checked(++_next))
         {
             Children = roots, Build = buildProxy, Depth = roots.Max(c => c.Depth) + 1,
-            DistanceBox = distanceBox, From = from, Until = Math.Min(until, float.MaxValue)
+            DistanceBox = distanceBox, From = from, Until = Math.Min(until, float.MaxValue), Metric = metric
         };
         _nodes.Add(node.Id, node);
         foreach (var root in roots)
@@ -160,7 +176,7 @@ public sealed class LodHierarchy
     }
 
     // A group and its children share the very same box and threshold. Exactly one side wins
-    // the boundary, even if a child's own switch uses a completely different distance origin.
+    // the boundary, even if a child's own switch uses a different metric or reference box.
     private void Register(Node node, LodRange? ancestors)
     {
         if (node.Until < float.MaxValue) ancestors = new(node.Bounds, 0, node.Until, ancestors);
@@ -168,8 +184,8 @@ public sealed class LodHierarchy
         if (node.Children != null)
         {
             var box = node.DistanceBox ?? node.Bounds;
-            range = new(box, node.From, float.MaxValue, ancestors);
-            var near = new LodRange(box, 0, node.From, ancestors);
+            range = new(box, node.From, float.MaxValue, ancestors, node.Metric);
+            var near = new LodRange(box, 0, node.From, ancestors, node.Metric);
             foreach (var child in node.Children) Register(child, near);
         }
         if (!node.Dirty && node.Range == range) return;
