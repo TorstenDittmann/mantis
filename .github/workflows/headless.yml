@@ -70,6 +70,8 @@ jobs:
         run: dotnet run tests/agent-cancel-smoke.cs
       - name: Verify all showcase replays
         run: dotnet run tests/examples-smoke.cs
+      - name: Measure foot sliding and seek into animation fades
+        run: dotnet run tests/drillyard-smoke.cs
       - name: Verify one simulated hour and inspect late ticks
         run: dotnet run tests/trace-soak.cs
 
