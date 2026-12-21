@@ -16,7 +16,7 @@ The [driver](../../tests/private-relay-smoke.cs) builds the project and prints a
 
 A separate local process generates a temporary signing authority and short-lived participant certificates. It passes the leaf identities and public trust material through a pipe. The signing key never leaves that process. A server receives only its own leaf key, the root certificate and a public client grant. A player receives only its own leaf key and the public root. Treat the Docker host and test orchestrator as trusted. Do not log or retain the issuance stream.
 
-Both ends negotiate TLS 1.3 and ALPN `mantis/1`. The server name is `relay`. The application handshake checks the command version, 60 Hz tick rate and build identifier. The server limits simultaneous sessions to four and admissions and per-slot requests to eight per second. The input queue holds two ticks for one authenticated slot. The four-byte snapshot is the authoritative score.
+Both ends negotiate TLS 1.3 and ALPN `mantis/1`. The server name is `relay`. The application handshake checks the command version, tick rate (60 per second) and build identifier. The server limits simultaneous sessions to four and admissions and per-slot requests to eight per second. The input queue holds two ticks for one authenticated slot. The four-byte snapshot is the authoritative score.
 
 ## Read the evidence
 

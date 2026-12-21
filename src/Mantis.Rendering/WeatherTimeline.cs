@@ -66,7 +66,7 @@ public sealed record WeatherRates
 }
 
 /// <summary>
-/// A seeded, seekable weather schedule for a fixed 60 Hz simulation. Conditions, gusts and lightning
+/// A seeded, seekable weather schedule for a simulation at a fixed 60 ticks per second. Conditions, gusts and lightning
 /// are pure functions of the seed and tick. Surface water and snow integrate tick by tick from tick
 /// zero, with cached checkpoints, so a seek and an uninterrupted run report the same state. Gameplay
 /// reads it in Tick, plays thunder on its event tick and passes <see cref="Render"/> to the scene.
