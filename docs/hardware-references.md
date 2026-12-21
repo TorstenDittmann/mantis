@@ -1,6 +1,6 @@
 # Compare fixed desktop frames
 
-Use the [reference tool](../tools/hardware_reference.cs) to collect a repeatable desktop capture for [ART-08](roadmap/04-assets.md) and preserve measurements for [REL-06](roadmap/06-release.md). Only capture needs a renderer. Import, review and comparison run offline with the .NET SDK.
+Use the [reference tool](../tools/hardware_reference.cs) to collect a repeatable desktop capture for [ART-08](maintainers.md#assets-animation-and-rendering) and preserve measurements for [REL-06](releases.md#release-criteria). Only capture needs a renderer. Import, review and comparison run offline with the .NET SDK.
 
 A match means the pixels met the stated bounds for one view. Device support, performance budgets and release approval require separate decisions. The scripts and fixtures here supply no physical-device results.
 

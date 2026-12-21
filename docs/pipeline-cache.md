@@ -1,6 +1,6 @@
 # Pipeline cache
 
-[Render profiling](render-profiling.md) · [Shader specialization](progress/2026-12-19-shader-specialization.md) · [Roadmap `SCALE-04`](roadmap/07-rendering.md#dense-worlds)
+[Render profiling](render-profiling.md) · [Shader specialization](progress/2026-12-19-shader-specialization.md) · [Roadmap `SCALE-04`](high-end-3d.md#dense-worlds)
 
 The renderer compiles a pipeline the first time it draws with one: a lit program with the features a pass leaves out, a surface shader, bloom, fog. The first frame of each new effect used to stall while the driver compiled. The pipeline cache records every pipeline a game compiles on a device. The next run on the same device compiles them all while the host opens, before the first frame, and hands them out when the renderer asks.
 

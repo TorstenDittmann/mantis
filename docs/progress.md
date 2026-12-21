@@ -1,6 +1,6 @@
 # Progress and handoff
 
-[Roadmap and checklists](roadmap.md) · [Contributor instructions](../AGENTS.md) · [Test selection](maintainers.md#select-tests-by-change)
+[Roadmap and checklists](https://github.com/users/TorstenDittmann/projects/2) · [Contributor instructions](../AGENTS.md) · [Test selection](maintainers.md#select-tests-by-change)
 
 The checklists track current status. Handoffs record what was verified at each milestone, tied to the revision or fixture tested.
 
@@ -98,7 +98,7 @@ The Release suite passed 645 tests on Linux with `MANTIS_TEST_PILLOW=1`. The [pi
 
 **ART-01 through ART-07 · [Sample gallery](https://github.com/TorstenDittmann/mantis/blob/3b903967d9445baf5beb9b61b77fa565c3f8f13e/README.md#showcase).** The 14 visual samples now include 120 original Sculta sources. Thirteen samples load 119 checked-in GLBs. [Astrolabe](../samples/Astrolabe) prepares its named scene separately. Follow the [regeneration guide](sculta.md#edit-a-sample-model) and keep third-party credits, the Pelagic skeleton, the Threshold import fixtures and the original gameplay traces intact. The [visual workflow](../.github/workflows/visuals.yml) compares the checked-in GLBs with fresh compiler output.
 
-The Release suite passed 639 tests on Linux. Native software Vulkan captures covered all 14 samples, including the key pickup and single-chunk breach. The new [arcade](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/index.html) and [Crossing](https://clever-tree-13ae.yeet.page/crossing-f63246fdf301/index.html) links point to versioned WebGL builds. These captures are for visual review. ART-08 and the [showcase qualification checklist](roadmap/11-showcases.md) still need physical device evidence. The gallery changes follow the beta.2 tag.
+The Release suite passed 639 tests on Linux. Native software Vulkan captures covered all 14 samples, including the key pickup and single-chunk breach. The new [arcade](https://genius-moon-46e5.yeet.page/arcade-6e8e4ba67293/index.html) and [Crossing](https://clever-tree-13ae.yeet.page/crossing-f63246fdf301/index.html) links point to versioned WebGL builds. These captures are for visual review. ART-08 and the [showcase qualification checklist](high-end-3d.md#playable-3d-showcases) still need physical device evidence. The gallery changes follow the beta.2 tag.
 
 **REL-07 · [Published beta.2 and rebuild evidence](beta-2-record.md).** All 11 jobs passed on the annotated tag. Both release assets matched the tested workflow artifact. Two independent local packages differed only by ZIP timestamps. The normalized kit matched all 783,838 bytes of the published distribution. Hardware qualification and stable release review remain open.
 
@@ -114,7 +114,7 @@ The Release suite passed 639 tests on Linux. Native software Vulkan captures cov
 
 - BETA-01 and BETA-02 fix the dev.20 installation guide and unify version reporting. The [installed package test](../tests/sdk-smoke.cs) passed on Debian 13 x64, .NET 10.0.405, with no display. The CLI and project MCP server diagnose a stale engine override without revealing the path. New projects include [agent instructions](../templates/game/AGENTS.md). Linux passed 639 Release tests with Pillow enabled.
 - BETA-03 passed the [automated first session](../tests/agent-iteration-smoke.cs). In Tidepool, seed 17 completed at tick 210. The compiler reported CS0103 at Game.cs(32,37). The original recording stayed byte-identical. After repair the first difference was goal.rescued at tick 15. Chromium 156 with SwiftShader matched that tick and switched to live play offline.
-- BETA-04 compared 211 states after [dev.20 upgrade recovery and rollback](upgrades.md). Both comparisons were equal. Web and desktop exports retained their license notices. BETA-05 adds [known issues](beta-compatibility.md#known-issues) and a [report form](../.github/ISSUE_TEMPLATE/beta-bug.yml). Fixed-runner budgets, device testing, tagging and the [release audit](roadmap/06-release.md) remain open.
+- BETA-04 compared 211 states after [dev.20 upgrade recovery and rollback](upgrades.md). Both comparisons were equal. Web and desktop exports retained their license notices. BETA-05 adds [known issues](beta-compatibility.md#known-issues) and a [report form](../.github/ISSUE_TEMPLATE/beta-bug.yml). Fixed-runner budgets, device testing, tagging and the [release audit](releases.md#release-criteria) remain open.
 
 ## Development SDK 0.4.0-dev.20
 
@@ -268,7 +268,7 @@ The Release build and 311 unit tests passed on Linux. The local tool package inc
 
 ## High-end 3D roadmap
 
-The [high-end 3D plan](roadmap.md#high-end-3d) adds 75 open checks across five tracks. Release criteria remain in checklists 01–06. Start the graphics work with the [courtyard doorway](roadmap/11-showcases.md#the-courtyard) and capture one material under two sun directions for `GFX-02`. All quality targets await hardware measurements. The roadmap totals and local links passed `python3 tools/roadmap.py --check`.
+The [high-end 3D plan](high-end-3d.md) adds 75 open checks across five tracks. Release criteria remain in checklists 01–06. Start the graphics work with the [courtyard doorway](high-end-3d.md#the-courtyard) and capture one material under two sun directions for `GFX-02`. All quality targets await hardware measurements. The roadmap totals and local links passed `python3 tools/roadmap.py --check`.
 
 ## Development SDK 0.4.0-dev.4
 

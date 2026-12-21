@@ -33,7 +33,7 @@ Across five 1600 × 900 TAA captures, 51 of 7.2 million pixels changed by more t
 
 - Run `sh src/Mantis.Graphics/Shaders/compile.sh` with the pinned tools. Refresh Verdigris and First Light with `mantis prepare` and confirm `prepare --check`.
 - Run `dotnet run tests/hierarchy-smoke.cs` for the camera-depth split, MSAA fallback, motion toggling and index byte counts on desktop and browser. Run `dotnet run tests/vertex-smoke.cs` to compare a displaced meadow with separate motion and a CPU bend. Run `dotnet run tests/temporal-smoke.cs` for motion and history resets.
-- The external scene is kept out of the repository and the test dependencies. See the [candidate record](../roadmap/06-release.md#candidate-record) for the wider release requirements.
+- The external scene is kept out of the repository and the test dependencies. See the [candidate record](../releases.md#candidate-record) for the wider release requirements.
 
 ### Verification
 

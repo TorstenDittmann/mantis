@@ -1,6 +1,6 @@
 # Windows Vulkan hardware record, 2026-12-18
 
-First physical-GPU evidence for the 0.4.0-beta.5 candidate, collected on one Windows laptop. This record follows the [candidate record](../roadmap/06-release.md#candidate-record) fields. It ticks no roadmap checkbox and approves no budget. One machine cannot establish a minimum device specification.
+First physical-GPU evidence for the 0.4.0-beta.5 candidate, collected on one Windows laptop. This record follows the [candidate record](../releases.md#candidate-record) fields. It ticks no roadmap checkbox and approves no budget. One machine cannot establish a minimum device specification.
 
 ## Revision
 

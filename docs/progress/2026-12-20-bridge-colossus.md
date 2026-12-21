@@ -1,6 +1,6 @@
 **The Bridge Wakes · Colossus**
 
-[CAM-02, ANIM-05 and PHYS-03](../roadmap/10-characters.md) remain open. The [sample](../../samples/BridgeWakes) runs on main at [1c475d4](https://github.com/TorstenDittmann/mantis/commit/1c475d46b84b5168f27cb76231131d0d87187472). The premiere uses the renderer’s pending submissions to limit the queue and waits for them before showing the end screen.
+[CAM-02, ANIM-05 and PHYS-03](../high-end-3d.md#characters-physics-and-gameplay-systems) remain open. The [sample](../../samples/BridgeWakes) runs on main at [1c475d4](https://github.com/TorstenDittmann/mantis/commit/1c475d46b84b5168f27cb76231131d0d87187472). The premiere uses the renderer’s pending submissions to limit the queue and waits for them before showing the end screen.
 
 [Colossus.cs](../../samples/BridgeWakes/Art/Colossus.cs) positions four support legs and two arms with fixed link lengths. The neck follows a curved path. Wing cases open above a segmented abdomen. At tick 2175 the jaw, rotor, lights, mist, rain displacement and projected pressure fronts follow a synthesized roar. One arm drives through the deck at 2904. At 3024 the other hits a mounted brace that spins into the lane. The rider dodges at 3164. [Collapse.cs](../../samples/BridgeWakes/Art/Collapse.cs) separates 38 pieces at staggered times, leaving five attached. The contact timing and initial velocities are directed. The sample does not solve structural stresses or simulate collisions between the pieces.
 
@@ -10,4 +10,4 @@
 * The [site check and build](../../website/README.md#the-bridge-wakes) passed. `dotnet run tests/bridge-browser.cs -- website/build` exercised Chrome WebGPU on macOS with an accelerated clock. All 24 replay checkpoints matched. Sound, visibility, pause, replay, forced load failures and reduced scale passed. The four shot studies include the new roar.
 * `dotnet build -c Release` and `LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 MANTIS_TEST_PILLOW=1 dotnet test -c Release --no-build` passed all 977 tests.
 
-The sample has a directed timeline and rig. General gameplay control, skeletal constraints, persistent damage and navigation changes remain open. Review moving rain and the rider on more devices before the full pacing runs. Sustained performance, mobile WebGPU and other browsers remain unqualified. See the [candidate record](../roadmap/06-release.md#candidate-record).
+The sample has a directed timeline and rig. General gameplay control, skeletal constraints, persistent damage and navigation changes remain open. Review moving rain and the rider on more devices before the full pacing runs. Sustained performance, mobile WebGPU and other browsers remain unqualified. See the [candidate record](../releases.md#candidate-record).

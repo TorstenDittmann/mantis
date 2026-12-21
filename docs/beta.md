@@ -1,6 +1,6 @@
 # Mantis developer beta
 
-[Roadmap](roadmap.md) · [Handoff](progress.md) · [Project guide](projects.md) · [MCP guide](agents.md)
+[Roadmap](https://github.com/users/TorstenDittmann/projects/2) · [Handoff](progress.md) · [Project guide](projects.md) · [MCP guide](agents.md)
 
 **0.4.0-beta.6 developer kit.** Build a C# game outside the engine checkout, debug it on a CPU and export a playable browser review. Start with the [kit guide](beta-start.md) or [build the kit](maintainers.md#developer-beta). Linux x64 with .NET 11 is the primary target. Read the [platform limits](beta-compatibility.md) before testing other systems.
 
@@ -27,4 +27,4 @@ Use the [release rehearsal](releases.md#rehearse-without-publishing) for testing
 
 ## After the beta
 
-Track physical GPU references, controller and audio qualification, stable-runner budgets and the tagged candidate audit under [stable release qualification](roadmap/06-release.md). Keep advanced rendering work on the [3D roadmap](roadmap/07-rendering.md). No Man’s Village migration waits for production readiness.
+Track physical GPU references, controller and audio qualification, stable-runner budgets and the tagged candidate audit under [stable release qualification](releases.md#release-criteria). Keep advanced rendering work on the [3D roadmap](high-end-3d.md#high-end-3d-rendering). No Man’s Village migration waits for production readiness.

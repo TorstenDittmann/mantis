@@ -1,6 +1,6 @@
 # Windows WebGPU hardware record, 2026-12-20
 
-Physical-GPU evidence for the next release candidate on the WebGPU desktop host, from the same Windows laptop as the [SDL GPU record](windows-vulkan-2026-12-18.md). That earlier record describes the SDL renderer that main has since replaced. This record follows the [candidate record](../roadmap/06-release.md#candidate-record) fields. It ticks no roadmap checkbox and approves no budget. One machine does not establish a minimum device specification.
+Physical-GPU evidence for the next release candidate on the WebGPU desktop host, from the same Windows laptop as the [SDL GPU record](windows-vulkan-2026-12-18.md). That earlier record describes the SDL renderer that main has since replaced. This record follows the [candidate record](../releases.md#candidate-record) fields. It ticks no roadmap checkbox and approves no budget. One machine does not establish a minimum device specification.
 
 ## Revision and fix
 

@@ -1,6 +1,6 @@
 # Mantis 0.4.0-beta.2 release record
 
-[GitHub prerelease](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.2) · [Tagged workflow](https://github.com/TorstenDittmann/mantis/actions/runs/50167718063) · [Installation](beta-start.md) · [Upgrade and rollback](beta-compatibility.md) · [Release checklist](roadmap/06-release.md)
+[GitHub prerelease](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.2) · [Tagged workflow](https://github.com/TorstenDittmann/mantis/actions/runs/50167718063) · [Installation](beta-start.md) · [Upgrade and rollback](beta-compatibility.md) · [Release checklist](releases.md#release-criteria)
 
 The annotated tag `v0.4.0-beta.2` resolves to [9754819f90648acb2615de0fc0de20ffe123b12a](https://github.com/TorstenDittmann/mantis/commit/9754819f90648acb2615de0fc0de20ffe123b12a). This unsigned developer beta is the first published kit from the release workflow. The beta.1 tag remains unchanged. Its [onboarding trial](beta-record.md) is a separate record.
 

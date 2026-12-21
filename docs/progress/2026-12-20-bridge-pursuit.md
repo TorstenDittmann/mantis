@@ -1,6 +1,6 @@
 **The Bridge Wakes · Pursuit**
 
-[CAM-02, ANIM-05 and PHYS-03](../roadmap/10-characters.md) remain open. This is a directed 75-second film on [1c475d4](https://github.com/TorstenDittmann/mantis/commit/1c475d46b84b5168f27cb76231131d0d87187472). See the [shot list](../../samples/BridgeWakes/README.md#the-four-beats) and [build instructions](../../website/README.md#the-bridge-wakes).
+[CAM-02, ANIM-05 and PHYS-03](../high-end-3d.md#characters-physics-and-gameplay-systems) remain open. This is a directed 75-second film on [1c475d4](https://github.com/TorstenDittmann/mantis/commit/1c475d46b84b5168f27cb76231131d0d87187472). See the [shot list](../../samples/BridgeWakes/README.md#the-four-beats) and [build instructions](../../website/README.md#the-bridge-wakes).
 
 [Hunt.cs](../../samples/BridgeWakes/Hunt.cs) animates a 144 m charge. The legs solve toward alternating foot plants on the outer tracks. Each running strike knocks a different road fixture toward the rider. [Colossus.cs](../../samples/BridgeWakes/Art/Colossus.cs) separates the jaw from the intake and holds the antennae clear of the plates. [Salvo.cs](../../samples/BridgeWakes/Salvo.cs) sends eight rockets from two deploying pods into the moving face. The camera travels up and around the jump to show the heated tips converging behind the rear tire.
 

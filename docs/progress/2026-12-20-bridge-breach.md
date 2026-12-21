@@ -1,6 +1,6 @@
 **The Bridge Wakes · Breach**
 
-[CAM-02, ANIM-05 and PHYS-03](../roadmap/10-characters.md) remain open. This directed sequence builds on [b7f32ae](https://github.com/TorstenDittmann/mantis/commit/b7f32aee4b0ca6a81eb57f12e378531cb51878d3). See the [sample checks](../../samples/BridgeWakes/README.md#reproduce) and [premiere setup](../../website/README.md#the-bridge-wakes).
+[CAM-02, ANIM-05 and PHYS-03](../high-end-3d.md#characters-physics-and-gameplay-systems) remain open. This directed sequence builds on [b7f32ae](https://github.com/TorstenDittmann/mantis/commit/b7f32aee4b0ca6a81eb57f12e378531cb51878d3). See the [sample checks](../../samples/BridgeWakes/README.md#reproduce) and [premiere setup](../../website/README.md#the-bridge-wakes).
 
 * [Tracking.cs](../../samples/BridgeWakes/Tracking.cs) adds uneven lateral sweeps, brief holds and a second lean before the pounce. The head turns toward the animated helmet independently of thorax roll. The roar lifts the gaze. As the rider passes underneath, a steering limit keeps the head clear of the collar.
 * [Armor.cs](../../samples/BridgeWakes/Armor.cs) mounts a plate and two edge pieces at each of eight joints. [Salvo.cs](../../samples/BridgeWakes/Salvo.cs) uses the same moving mounts to target the wing cases, forelegs, thorax and cheeks on both sides. The 24 pieces inherit motion from the joint and tumble independently. Moving rods, spinning fans, plumbing and intermittent arcs remain visible after the strikes.

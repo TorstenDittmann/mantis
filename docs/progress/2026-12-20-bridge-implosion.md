@@ -1,6 +1,6 @@
 # The Bridge Wakes · Implosion
 
-[CAM-02](../roadmap/10-characters.md) remains open. The directed film has a new final stunt and can start while detailed textures are still in flight. The shared build is [live on Yeet](https://cool-bird-8ce9.yeet.page/). [Jump review](https://cool-bird-8ce9.yeet.page/?jump=1) starts at tick 3294.
+[CAM-02](../high-end-3d.md#characters-physics-and-gameplay-systems) remains open. The directed film has a new final stunt and can start while detailed textures are still in flight. The shared build is [live on Yeet](https://cool-bird-8ce9.yeet.page/). [Jump review](https://cool-bird-8ce9.yeet.page/?jump=1) starts at tick 3294.
 
 ## Release and catch
 

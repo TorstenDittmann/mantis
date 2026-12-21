@@ -1,6 +1,6 @@
 # Contact shadows and shared camera depth
 
-[`LIT-01` and `GFX-06`](../roadmap/07-rendering.md) · [Sun shadows](../sun-shadows.md#contact-shadows) · [Temporal anti-aliasing](../temporal-antialiasing.md#share-camera-depth)
+[`LIT-01` and `GFX-06`](../high-end-3d.md#high-end-3d-rendering) · [Sun shadows](../sun-shadows.md#contact-shadows) · [Temporal anti-aliasing](../temporal-antialiasing.md#share-camera-depth)
 
 A short contact ray aimed toward a low sun could sample its own receiver at distance. This darkened a broad region that moved with the eye. The lit shader now fades unresolved rays, reconstructs hits at texel centres and rejects the receiver plane. A raster-depth check also covers large triangles clipped by the frustum.
 

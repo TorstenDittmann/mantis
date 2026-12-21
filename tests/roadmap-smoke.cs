@@ -1,4 +1,4 @@
-// Exercise only disposable copies of the roadmap documents and handoffs.
+// Exercise only disposable copies of the roadmap guides and handoffs.
 // Usage: dotnet run tests/roadmap-smoke.cs
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -23,7 +23,7 @@ Test("checkboxes belong in GitHub issues", root =>
     foreach (var path in new[] { index, first })
     {
         var good = File.ReadAllText(path);
-        foreach (var box in new[] { "- [ ] `TEST-02` Pending\n", "- [x] `TEST-03` Done [test](../progress.md)\n", "  * [ ] nested\n" })
+        foreach (var box in new[] { "- [ ] `TEST-02` Pending\n", "- [x] `TEST-03` Done [test](progress.md)\n", "  * [ ] nested\n" })
         {
             File.WriteAllText(path, good + box);
             Expect(Run(root, "--check"), 1, "GitHub issues");
@@ -31,6 +31,16 @@ Test("checkboxes belong in GitHub issues", root =>
         File.WriteAllText(path, good);
     }
     Expect(Run(root, "--check"), 0);
+});
+
+Test("roadmap Markdown stays removed", root =>
+{
+    Fixture(root);
+    var old = Directory.CreateDirectory(Path.Combine(root, "docs", "roadmap")).FullName;
+    Expect(Run(root, "--check"), 1, "docs/roadmap is gone");
+    Directory.Delete(old);
+    File.WriteAllText(Path.Combine(root, "docs", "roadmap.md"), "# Roadmap\n");
+    Expect(Run(root, "--check"), 1, "docs/roadmap is gone");
 });
 
 Test("broken links", root =>
@@ -87,21 +97,19 @@ void Test(string name, Action<string> body)
 
 (string Index, string First, string Handoff) Fixture(string root)
 {
-    var docs = Path.Combine(root, "docs");
-    var areas = Directory.CreateDirectory(Path.Combine(docs, "roadmap")).FullName;
-    var index = Path.Combine(docs, "roadmap.md");
-    File.WriteAllText(index, "# Roadmap\n\nSee [the first area](roadmap/01-test.md).\n");
-    foreach (var guide in new[] { Path.Combine(root, "AGENTS.md"), Path.Combine(docs, "maintainers.md") })
-        File.WriteAllText(guide, "# Guide\n");
+    var docs = Directory.CreateDirectory(Path.Combine(root, "docs")).FullName;
+    var index = Path.Combine(docs, "maintainers.md");
+    File.WriteAllText(index, "# Maintainers\n\nSee [the plan](high-end-3d.md#area).\n");
+    File.WriteAllText(Path.Combine(root, "AGENTS.md"), "# Guide\n");
     File.WriteAllText(Path.Combine(docs, "progress.md"), "# Progress\n\n## Guide\n");
     var handoffs = Directory.CreateDirectory(Path.Combine(docs, "progress")).FullName;
     File.WriteAllText(Path.Combine(handoffs, "README.md"), "# Handoffs\n");
     var handoff = Path.Combine(handoffs, "2026-12-18-test-01.md");
     File.WriteAllText(handoff, "**TEST-01.** See [the guide](../progress.md#guide).\n");
-    var first = Path.Combine(areas, "01-test.md");
+    var first = Path.Combine(docs, "high-end-3d.md");
     File.WriteAllText(first,
-        "# Area\n\n`TEST-01` is tracked on GitHub. See [the guide](../progress.md#guide).\n" +
-        "- [Guide](../progress.md)\n" +
+        "# Plan\n\n## Area\n\n`TEST-01` is tracked on GitHub. See [the guide](progress.md#guide).\n" +
+        "- [Guide](progress.md)\n" +
         "```md\n- [x] `TEST-01` Fenced example\n```\n");
     return (index, first, handoff);
 }

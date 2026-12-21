@@ -1,4 +1,4 @@
-// Validate the roadmap documents and handoffs. Roadmap items live as GitHub issues.
+// Validate the roadmap guides and handoffs. Roadmap items live as GitHub issues.
 // Usage: dotnet run tools/roadmap.cs -- [--check] [--root <repository>]
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
@@ -98,9 +98,12 @@ static partial class Roadmap
     public static string Check(string root)
     {
         var docs = Path.Combine(root, "docs");
-        string[] areas = [.. Directory.GetFiles(Path.Combine(docs, "roadmap"), "*.md").Order(StringComparer.Ordinal)];
-        string[] roadmap = [Path.Combine(docs, "roadmap.md"), .. areas];
-        foreach (var path in roadmap)
+        if (Path.Exists(Path.Combine(docs, "roadmap")) || Path.Exists(Path.Combine(docs, "roadmap.md")))
+            Fail("docs/roadmap is gone. Track roadmap items as GitHub issues labelled roadmap");
+        // Pages that describe roadmap areas. They hold goals and guidance, never status.
+        string[] plans = [.. new[] { "maintainers.md", "releases.md", "high-end-3d.md" }
+            .Select(name => Path.Combine(docs, name)).Where(Path.Exists)];
+        foreach (var path in plans)
         {
             var lines = Prose(Read(path)).Split('\n');
             for (var number = 1; number <= lines.Length; number++)
@@ -109,8 +112,8 @@ static partial class Roadmap
         }
         IEnumerable<string> guides =
         [
-            Path.Combine(root, "AGENTS.md"), Path.Combine(docs, "maintainers.md"), Path.Combine(docs, "progress.md"),
-            .. Directory.GetFiles(docs, "beta*.md").Order(StringComparer.Ordinal), .. roadmap,
+            Path.Combine(root, "AGENTS.md"), Path.Combine(docs, "progress.md"),
+            .. Directory.GetFiles(docs, "beta*.md").Order(StringComparer.Ordinal), .. plans,
         ];
         foreach (var path in guides)
             ValidateLinks(root, path, Read(path));
@@ -123,6 +126,6 @@ static partial class Roadmap
             ValidateLinks(root, path, Read(path));
             handoffs++;
         }
-        return $"roadmap: {roadmap.Length} documents and {handoffs} handoff files are valid";
+        return $"roadmap: {plans.Length} guides and {handoffs} handoff files are valid";
     }
 }

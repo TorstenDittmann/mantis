@@ -1,6 +1,6 @@
 **Sun cascades keep static casters cached and draw only moving casters each frame**
 
-Follows [LIT-01](../roadmap/07-rendering.md#materials-lighting-and-shadows). Every caster used to be drawn into every cascade every frame.
+Follows [LIT-01](../high-end-3d.md#materials-lighting-and-shadows). Every caster used to be drawn into every cascade every frame.
 
 - [SunShadows](../../src/Mantis.Rendering/SunShadows.cs) gains `CacheMargin` (default 0.1) and `CacheStatic` (default on). Each map is 10% wider than its slice and holds still until the slice reaches the margin. The scene keeps the last maps, so culling and both hosts fit the same ones. A temporal frame fits the unjittered camera the game culled with. A new sun direction or new settings refit every map. `CacheMargin = 0` gives the earlier maps.
 - `Batch.StaticShadow` is true for immutable instances, unchanged vertices and no vertex sway. A static caster that arrives with the same arrays in two consecutive frames is drawn into a second atlas, per cascade, only when that cascade's map or the static set changes. Each frame copies that atlas into the sampled one and draws the moving casters on top. A hand-written [fill.vert.wgsl](../../src/Mantis.Graphics/Shaders/fill.vert.wgsl) resets one tile. Profiles add `redrawn` and `cachedTriangles` per cascade.

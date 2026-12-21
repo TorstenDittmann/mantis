@@ -38,6 +38,6 @@ The three-pixel preset averaged 74.8 FPS and passed 54 of 60 short intervals. It
 ### Verification
 
 - Run `dotnet test -c Release` and [the hierarchy fixture](../../tests/hierarchy-smoke.cs) with `dotnet run tests/hierarchy-smoke.cs`. The fixture compares hand-selected levels with CPU and indirect draws, changes only the budget, zooms, resizes a native target and exercises cached and redrawn sun tiles.
-- Keep the external workload out of the engine test dependencies. See the [candidate record](../roadmap/06-release.md#candidate-record) for broader qualification.
+- Keep the external workload out of the engine test dependencies. See the [candidate record](../releases.md#candidate-record) for broader qualification.
 - On macOS the Release build and all 1,047 unit tests passed. Outpost completed at tick 270. Sample replays, the roadmap and prepared asset checks passed. Native Metal and Chrome WebGPU matched manual selection in the new fixture at review and cinematic quality. The resident, camera views, cached cascade, frame graph and standalone browser export checks passed with the macOS launchers. Windows and Linux remain unverified.
 - Inspect hard switches during sustained motion before adopting the coarse preset in a game. Use a frame capture on target hardware to verify presentation pacing and compact-buffer headroom.

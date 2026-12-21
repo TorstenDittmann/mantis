@@ -1,6 +1,6 @@
 # Fonts and text
 
-[HUDs and interfaces](ui.md) · [Game assets](assets.md) · [Roadmap items PLAY-13 and PLAY-14](roadmap/02-gameplay.md)
+[HUDs and interfaces](ui.md) · [Game assets](assets.md) · [Roadmap items PLAY-13 and PLAY-14](maintainers.md#playable-games-and-input)
 
 Mantis reads TrueType and OpenType fonts and lays out Unicode text in C#. The desktop and browser hosts draw the same glyphs from a shared distance-field atlas, so a German, Russian or Chinese line looks the same on both. Layout runs on the CPU, so headless tests can measure, wrap and hit-test text without a GPU.
 

@@ -6,7 +6,7 @@ Enable `SunShadows.ReuseTiles` with the default `CacheStatic` and `LayeredDepth`
 
 ## Measurements
 
-Local results on an Apple M3 Pro, outside the [candidate record](../roadmap/06-release.md#candidate-record). The [same external district](2026-12-20-resident-shadows.md) used Metal, 1600 × 900 offscreen, standard quality, four 2048² cascades, GPU-driven camera and shadow draws, hierarchical depth and detail, and temporal antialiasing off. The two modes differ only in `LayeredDepth`. Each row uses the median of three run means with 20 warm-up and 84 measured frames per mode per view. The copy path ran first in rounds one and three and second in round two. Capture and count readback were excluded.
+Local results on an Apple M3 Pro, outside the [candidate record](../releases.md#candidate-record). The [same external district](2026-12-20-resident-shadows.md) used Metal, 1600 × 900 offscreen, standard quality, four 2048² cascades, GPU-driven camera and shadow draws, hierarchical depth and detail, and temporal antialiasing off. The two modes differ only in `LayeredDepth`. Each row uses the median of three run means with 20 warm-up and 84 measured frames per mode per view. The copy path ran first in rounds one and three and second in round two. Capture and count readback were excluded.
 
 | View | Copy (ms) | Layers (ms) | Change | Layers (FPS) | Sun copy (MiB/frame) |
 | --- | ---: | ---: | ---: | ---: | ---: |
