@@ -1,5 +1,6 @@
 // Measure the headless developer workflow using fresh generated games and real CLI processes.
-// Usage: dotnet run benchmarks/iteration.cs -- [--trials N] [--runner LABEL] [--baseline FILE] [--out FILE]
+// Usage: dotnet run benchmarks/iteration.cs -- [--trials N] [--runner LABEL] [--baseline FILE | --reference CLI] [--budgets FILE]
+//        [--out FILE] [--summary FILE]
 #:project ../tests/Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Diagnostics;
@@ -10,7 +11,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
-const string Usage = "Usage: dotnet run benchmarks/iteration.cs -- [--trials N] [--runner LABEL] [--baseline FILE] [--out FILE]";
+const string Usage = "Usage: dotnet run benchmarks/iteration.cs -- [--trials N] [--runner LABEL] [--baseline FILE | --reference CLI] "
+    + "[--budgets FILE] [--out FILE] [--summary FILE]";
 var environment = new Dictionary<string, string>
 {
     ["DOTNET_NOLOGO"] = "1", ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1", ["DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE"] = "true",
@@ -19,7 +21,7 @@ var environment = new Dictionary<string, string>
 string[] unset = ["DISPLAY", "WAYLAND_DISPLAY", "MANTIS_ROOT"];
 
 int trials = 5;
-string? runner = null, baseline = null, output = null;
+string? runner = null, baseline = null, referenceCli = null, budgets = null, output = null, summary = null;
 for (var i = 0; i < args.Length; i++)
 {
     string Value() => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"{args[i]} needs a value");
@@ -30,7 +32,10 @@ for (var i = 0; i < args.Length; i++)
             case "--trials" when int.TryParse(Value(), out var n) && n is >= 1 and <= 100: trials = n; break;
             case "--runner": runner = Value(); break;
             case "--baseline": baseline = Path.GetFullPath(Value()); break;
+            case "--reference": referenceCli = Path.GetFullPath(Value()); break;
+            case "--budgets": budgets = Path.GetFullPath(Value()); break;
             case "--out": output = Path.GetFullPath(Value()); break;
+            case "--summary": summary = Path.GetFullPath(Value()); break;
             default: return Refuse($"Unexpected argument {args[i]}. Trials must be 1 to 100.");
         }
     }
@@ -39,26 +44,56 @@ for (var i = 0; i < args.Length; i++)
         return Refuse(e.Message);
     }
 }
-if (baseline is not null && (runner is null || trials < 5))
+if (baseline is not null && referenceCli is not null)
+    return Refuse("Compare with either a saved baseline or a reference CLI, not both.");
+if ((baseline ?? referenceCli) is not null && (runner is null || trials < 5))
     return Refuse("Comparison requires --runner and at least five trials.");
+if (budgets is not null && runner is null)
+    return Refuse("Budget checks require --runner.");
+if (referenceCli is not null && !File.Exists(referenceCli))
+    return Refuse("The reference CLI does not exist. Build it in Release first.");
 if (output is not null && Path.Exists(output))
     return Refuse("Choose a new path for --out.");
 
 try
 {
     var reference = baseline is null ? null : JsonNode.Parse(File.ReadAllBytes(baseline));
+    var ceilings = budgets is null ? null : JsonNode.Parse(File.ReadAllBytes(budgets));
     var folder = Directory.CreateTempSubdirectory("Mantis timing ").FullName;
     JsonObject report;
     try
     {
-        report = Measure(folder);
+        var reports = Measure(folder, referenceCli is null ? [Repo.Cli] : [referenceCli, Repo.Cli]);
+        report = reports[^1];
+        if (referenceCli is not null)
+            report["reference"] = reference = reports[0];
     }
     finally
     {
         Directory.Delete(folder, recursive: true);
     }
+    var regressions = new JsonArray();
+    var unstable = false;
     if (reference is not null)
-        report["regressions"] = Iteration.Compare(reference, report);
+    {
+        try
+        {
+            regressions = Iteration.Compare(reference, report);
+        }
+        catch (UnstableTimings e)
+        {
+            // Keep the raw samples. An inconclusive comparison is neither a pass nor a regression.
+            report["inconclusive"] = e.Message;
+            unstable = true;
+        }
+    }
+    if (ceilings is not null)
+        foreach (var failure in Iteration.Ceilings(ceilings, report))
+            regressions.Add(failure);
+    if (reference is not null || ceilings is not null)
+        report["regressions"] = regressions;
+    if (summary is not null)
+        File.AppendAllText(summary, Markdown(report));
     var payload = report.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
     if (output is not null)
     {
@@ -68,10 +103,15 @@ try
     }
     else
         Console.WriteLine(payload);
-    if (report["regressions"] is JsonArray { Count: > 0 } regressions)
+    if (regressions.Count > 0)
     {
         Console.Error.WriteLine(regressions.ToJsonString());
         return 1;
+    }
+    if (unstable)
+    {
+        Console.Error.WriteLine($"Inconclusive. {report["inconclusive"]}");
+        return 3;
     }
     return 0;
 }
@@ -95,17 +135,20 @@ static void Require(bool ok, string message)
         throw new BudgetError(message);
 }
 
-string FixtureHash()
+// The checkout that a Release CLI was built from: src/Mantis.Cli/bin/Release/<framework>/mantis.dll.
+static string RootOf(string cli) => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(cli)!, "..", "..", "..", "..", ".."));
+
+static string FixtureHash(string root)
 {
-    var game = Path.Combine(Repo.Root, "templates", "game");
-    string[] files = [Path.Combine(Repo.Tests, "trace-soak-fixture.cs"), Path.Combine(game, "Game.csproj"),
+    var game = Path.Combine(root, "templates", "game");
+    string[] files = [Path.Combine(root, "tests", "trace-soak-fixture.cs"), Path.Combine(game, "Game.csproj"),
         Path.Combine(game, "Assets", "manifest.json"), .. Directory.GetFiles(game, "*.cs")];
-    var relative = files.Select(f => Path.GetRelativePath(Repo.Root, f).Replace('\\', '/')).Order(StringComparer.Ordinal);
+    var relative = files.Select(f => Path.GetRelativePath(root, f).Replace('\\', '/')).Order(StringComparer.Ordinal);
     using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
     foreach (var name in relative)
     {
         digest.AppendData([.. Encoding.UTF8.GetBytes(name), 0]);
-        digest.AppendData(SHA256.HashData(File.ReadAllBytes(Path.Combine(Repo.Root, name))));
+        digest.AppendData(SHA256.HashData(File.ReadAllBytes(Path.Combine(root, name))));
     }
     return Convert.ToHexStringLower(digest.GetHashAndReset());
 }
@@ -150,39 +193,56 @@ static byte[] Sprite(int phase)
     return PngWriter.Encode(256, 256, pixels);
 }
 
-JsonObject Measure(string folder)
+// Measure each CLI on this machine in one session. With two CLIs, trials alternate in ABBA order so that drift
+// in machine load affects both alike, and both reports share the environment and fixture by construction.
+JsonObject[] Measure(string folder, string[] clis)
 {
-    Require(File.Exists(Repo.Cli), "Build the Release CLI first.");
+    foreach (var cli in clis)
+        Require(File.Exists(cli), $"Build the Release CLI first: {cli}");
+    var fixture = FixtureHash(Repo.Root);
+    foreach (var cli in clis)
+        Require(FixtureHash(RootOf(cli)) == fixture, "The reference checkout has different fixtures. Compare like with like.");
     var machine = Environment(runner);
-    var times = Iteration.Metrics.ToDictionary(k => k, _ => new List<double>());
+    var times = clis.Select(_ => Iteration.Metrics.ToDictionary(k => k, _ => new List<double>())).ToArray();
     File.Copy(Path.Combine(Repo.Root, "global.json"), Path.Combine(folder, "global.json"));
 
-    JsonNode Invoke(string? metric, params object[] options)
+    JsonNode Invoke(int which, string? metric, params object[] options)
     {
         var clock = Stopwatch.StartNew();
-        var result = Command.Run("dotnet", [Repo.Cli, .. options], folder, environment, timeout: TimeSpan.FromSeconds(240), unset: unset);
+        var result = Command.Run("dotnet", [clis[which], .. options], folder, environment, timeout: TimeSpan.FromSeconds(240), unset: unset);
         var ms = clock.Elapsed.TotalMilliseconds;
         Require(result.Code == 0, $"{options[0]} failed. {result.Error} {result.Output[..Math.Min(1500, result.Output.Length)]}");
         if (metric is not null)
-            times[metric].Add(Math.Round(ms, 3));
+            times[which][metric].Add(Math.Round(ms, 3));
         return JsonNode.Parse(result.Output)!;
     }
 
-    // Creating the archive is setup. The reported lookup includes CLI startup.
-    string game = Path.Combine(folder, "Endurance"), archive = Path.Combine(folder, "hour");
-    Directory.CreateDirectory(game);
-    File.Copy(Path.Combine(Repo.Root, "templates", "game", "Game.csproj"), Path.Combine(game, "Game.csproj"));
-    File.Copy(Path.Combine(Repo.Tests, "trace-soak-fixture.cs"), Path.Combine(game, "Game.cs"));
-    CopyTree(Path.Combine(Repo.Root, "templates", "game", "Assets"), Path.Combine(game, "Assets"));
-    var trace = Invoke(null, "run", "--project", game, "--verify", "--expect-complete", "--segments", archive);
-    Require((bool)trace["verified"]! && (int)trace["tick"]! == 216000 && (int)trace["state"]!["agent"]!["pulses"]! == 900,
-        "Endurance recording failed");
+    // Creating each archive is setup. The reported lookup includes CLI startup.
+    var archives = new string[clis.Length];
+    for (var c = 0; c < clis.Length; c++)
+    {
+        string game = Path.Combine(folder, $"Endurance {c}");
+        archives[c] = Path.Combine(folder, $"hour {c}");
+        Directory.CreateDirectory(game);
+        File.Copy(Path.Combine(Repo.Root, "templates", "game", "Game.csproj"), Path.Combine(game, "Game.csproj"));
+        File.Copy(Path.Combine(Repo.Tests, "trace-soak-fixture.cs"), Path.Combine(game, "Game.cs"));
+        CopyTree(Path.Combine(Repo.Root, "templates", "game", "Assets"), Path.Combine(game, "Assets"));
+        var trace = Invoke(c, null, "run", "--project", game, "--verify", "--expect-complete", "--segments", archives[c]);
+        Require((bool)trace["verified"]! && (int)trace["tick"]! == 216000 && (int)trace["state"]!["agent"]!["pulses"]! == 900,
+            "Endurance recording failed");
+    }
 
     for (var i = 0; i <= trials; i++)
     {
         Console.Error.WriteLine(i == 0 ? "Warmup" : $"Trial {i}/{trials}");
-        var project = Path.Combine(folder, i.ToString(), "Duck Patrol");
-        var created = Invoke("create", "new", project);
+        var order = Enumerable.Range(0, clis.Length);
+        foreach (var c in i % 2 == 0 ? order : order.Reverse())
+            Trial(c, Path.Combine(folder, $"{i}-{c}", "Duck Patrol"));
+    }
+
+    void Trial(int c, string project)
+    {
+        var created = Invoke(c, "create", "new", project);
         Require((string?)created["title"] == "Duck Patrol", "Unexpected project title");
         var source = Path.Combine(project, "Game.cs");
         var original = File.ReadAllText(source);
@@ -191,7 +251,7 @@ JsonObject Measure(string folder)
         string Run(string metric, bool rescued)
         {
             var path = Path.Combine(Path.GetDirectoryName(project)!, metric + ".json");
-            var outcome = Invoke(metric, "run", "--project", project, "--seed", 17, "--verify", "--expect-complete", "--save", path);
+            var outcome = Invoke(c, metric, "run", "--project", project, "--seed", 17, "--verify", "--expect-complete", "--save", path);
             Require((bool)outcome["verified"]! && (bool)outcome["succeeded"]! && (int)outcome["tick"]! == 210, $"Invalid run in {metric}");
             var frames = JsonNode.Parse(File.ReadAllBytes(path))!["frames"]!;
             Require((bool?)frames[15]!["state"]!["duck-1"]!["rescued"] == rescued, $"Stale behavior in {metric}");
@@ -208,32 +268,62 @@ JsonObject Measure(string folder)
         File.WriteAllText(Path.Combine(art, "prepare.json"), """{"sprites":{"tile":"tile.png"},"license":"MIT"}""");
         File.WriteAllBytes(Path.Combine(art, "tile.png"), Sprite(0));
         object[] prepare = ["prepare", "--project", project];
-        var initial = Invoke(null, prepare);
+        var initial = Invoke(c, null, prepare);
         var atlas = Path.Combine(project, "Assets", "Prepared", "atlas.png");
         var before = File.ReadAllBytes(atlas);
         File.WriteAllBytes(Path.Combine(art, "tile.png"), Sprite(1));
-        var changed = Invoke("assetChange", prepare);
+        var changed = Invoke(c, "assetChange", prepare);
         Require(!(bool)changed["cached"]! && !(bool)changed["atlasReused"]!
             && JsonNode.DeepEquals(changed["changed"], new JsonArray("tile.png"))
             && (string?)changed["fingerprint"] != (string?)initial["fingerprint"] && !File.ReadAllBytes(atlas).SequenceEqual(before),
             "Changed sprite did not rebuild the atlas");
-        var cached = Invoke("assetCached", prepare);
+        var cached = Invoke(c, "assetCached", prepare);
         Require((bool)cached["cached"]! && (string?)cached["fingerprint"] == (string?)changed["fingerprint"], "Asset cache miss");
-        var late = Invoke("inspectLate", "inspect", archive, "marker", "--tick", 215999);
+        var late = Invoke(c, "inspectLate", "inspect", archives[c], "marker", "--tick", 215999);
         Require(JsonNode.DeepEquals(late["lastChange"], JsonNode.Parse("""{"tick": 240, "previous": {"active": false}}""")),
             "Incorrect late marker");
     }
 
-    var revision = Command.Run("git", ["rev-parse", "HEAD"], timeout: TimeSpan.FromSeconds(30));
-    var metrics = new JsonObject();
-    foreach (var (key, values) in times)
-        metrics[key] = Iteration.Summary(values[1..]);
-    return new JsonObject
+    return [.. clis.Select((cli, c) =>
     {
-        ["schema"] = Iteration.Schema, ["revision"] = revision.Code == 0 ? revision.Output.Trim() : null,
-        ["cliSha256"] = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Repo.Cli))), ["environment"] = machine,
-        ["fixture"] = FixtureHash(), ["trials"] = trials, ["warmups"] = 1, ["metrics"] = metrics,
-    };
+        var revision = Command.Run("git", ["-C", RootOf(cli), "rev-parse", "HEAD"], timeout: TimeSpan.FromSeconds(30));
+        var metrics = new JsonObject();
+        foreach (var (key, values) in times[c])
+            metrics[key] = Iteration.Summary(values[1..]);
+        return new JsonObject
+        {
+            ["schema"] = Iteration.Schema, ["revision"] = revision.Code == 0 ? revision.Output.Trim() : null,
+            ["cliSha256"] = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(cli))), ["environment"] = machine.DeepClone(),
+            ["fixture"] = fixture, ["trials"] = trials, ["warmups"] = 1, ["metrics"] = metrics,
+        };
+    })];
+}
+
+// A table for a CI job summary or a pull request: candidate medians, the reference and the ceilings that applied.
+static string Markdown(JsonObject report)
+{
+    var reference = report["reference"];
+    var failed = (report["regressions"] as JsonArray ?? []).Select(r => (string)r!["metric"]!).ToHashSet();
+    var text = new StringBuilder($"### Iteration timings on {report["environment"]!["label"]}\n\n");
+    text.Append(reference is null ? "| Metric | Median ms | MAD ms |\n| --- | ---: | ---: |\n"
+        : "| Metric | Reference ms | Candidate ms | Change |\n| --- | ---: | ---: | ---: |\n");
+    foreach (var name in Iteration.Metrics)
+    {
+        var now = report["metrics"]![name]!;
+        var mark = failed.Contains(name) ? " ❌" : "";
+        if (reference is null)
+            text.Append($"| `{name}`{mark} | {now["medianMs"]} | {now["madMs"]} |\n");
+        else
+        {
+            double before = (double)reference["metrics"]![name]!["medianMs"]!, after = (double)now["medianMs"]!;
+            text.Append($"| `{name}`{mark} | {before} | {after} | {(after / before - 1) * 100:+0.0;-0.0}% |\n");
+        }
+    }
+    if (report["inconclusive"] is { } note)
+        text.Append($"\nInconclusive: {note}\n");
+    if (report["regressions"] is JsonArray { Count: > 0 } regressions)
+        text.Append($"\nOver budget: `{regressions.ToJsonString()}`\n");
+    return text.Append('\n').ToString();
 }
 
 static void CopyTree(string source, string target)
