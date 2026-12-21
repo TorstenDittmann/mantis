@@ -138,9 +138,27 @@ return await Check.Run(() =>
         Check.That(Same(State(frames, 0), State(frames, 720)) && (string?)State(frames, 480)["panel"] == "breached", "Undercroft");
         Check.Equal("420:breached 540:rebuilt", Timeline(frames));
     }
+    {
+        // The guard hears the can, chases the intruder, loses sight at the east wall, searches and resumes its patrol.
+        var (_, frames) = Replay("Watchpost", 816);
+        Check.Equal("1:patrol route 30:walk to noise 41:chase intruder 386:search last sighting 536:patrol route",
+            string.Join(" ", frames.SelectMany(f => f!["events"]!.AsArray().Where(e => (string?)e!["kind"] == "decision")
+                .Select(e => $"{f["tick"]}:{e!["objectId"]}"))));
+        var lost = State(frames, 386)["decision"]!;
+        Check.That((string?)lost["rule"] == "remembers intruder" &&
+            ((string?)lost["observations"]![0]!)!.Contains("blocked by the east wall"), lost);
+        // Inspect finds the transition and the one before it on the recorded trace, without rerunning the game.
+        var inspect = Command.Run("dotnet", [Repo.Cli, "inspect", "--project", Path.Combine(Repo.Root, "samples", "Watchpost"),
+            Path.Combine(scratch.Path, "watchpost.json"), "decision", "--tick", 500], Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
+        Check.That(inspect.Code == 0, inspect.Error);
+        var change = JsonNode.Parse(inspect.Output)!["lastChange"]!;
+        Check.That((int)change["tick"]! == 386 && (string?)change["previous"]!["to"] == "chase intruder", change);
+        var resumed = State(frames, 536)["decision"]!;
+        Check.That((string?)resumed["rule"] == "otherwise" && resumed["observations"]!.ToJsonString().Contains("151 ticks ago"), resumed);
+    }
     // The generators for these films previously collapsed whole rows of triangles.
     foreach (var name in new[] { "Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold",
-        "Verdigris", "Meridian", "Gaslight", "Undercroft" })
+        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost" })
     {
         var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", name), "--no-build", "--tick", 60],
             Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
@@ -149,7 +167,7 @@ return await Check.Run(() =>
         Check.That(!Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (name, report["issues"]));
     }
     Console.WriteLine("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, " +
-        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight and Undercroft.");
+        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight, Undercroft and Watchpost.");
     return Task.CompletedTask;
 });
 

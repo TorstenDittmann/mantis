@@ -1,0 +1,168 @@
+using System.Numerics;
+
+namespace Mantis.Core;
+
+/// <summary>Why a sight check passed or failed. Checks run in this order and stop at the first failure.</summary>
+public enum SightResult { Seen, OutOfRange, OutsideView, Occluded }
+
+/// <summary>A view cone. Range is in metres. HalfAngle is in radians from the forward direction, up to π.</summary>
+public readonly record struct SightCone
+{
+    public float Range { get; }
+    public float HalfAngle { get; }
+
+    public SightCone(float range, float halfAngle)
+    {
+        if (!(range > 0) || !float.IsFinite(range)) throw new ArgumentOutOfRangeException(nameof(range));
+        if (!(halfAngle >= 0 && halfAngle <= MathF.PI)) throw new ArgumentOutOfRangeException(nameof(halfAngle));
+        Range = range;
+        HalfAngle = halfAngle;
+    }
+}
+
+/// <summary>
+/// The observation behind a sight check: the distance and angle off the forward direction to the target,
+/// and for <see cref="SightResult.Occluded"/> the index of the first blocking box and where the line meets it.
+/// <see cref="Occluder"/> is -1 when nothing blocks the line.
+/// </summary>
+public readonly record struct Sighting(SightResult Result, float Distance, float Angle, int Occluder, Vector3 Point)
+{
+    public bool Seen => Result == SightResult.Seen;
+}
+
+/// <summary>A sound made at a tick. Radius is the distance in metres at which it fades to silence in the open.</summary>
+public readonly record struct Noise(Vector3 Position, float Radius, int Tick);
+
+/// <summary>
+/// The observation behind a hearing check. Loudness falls linearly from 1 at the source to 0 at the
+/// muffled radius. Walls counts the boxes crossed by the straight line from the source to the listener.
+/// </summary>
+public readonly record struct Hearing(bool Heard, float Distance, float Loudness, int Walls);
+
+/// <summary>
+/// Deterministic sight and hearing against axis-aligned boxes, for game AI inside a fixed tick.
+/// These checks only read their arguments, so a replay reproduces every observation.
+/// </summary>
+public static class Perception
+{
+    /// <summary>
+    /// Check whether an eye facing forward sees a target point: within range, inside the cone and with no
+    /// occluder crossing the line between them. Boxes that contain the eye or the target do not occlude.
+    /// </summary>
+    public static Sighting Look(Vector3 eye, Vector3 forward, SightCone cone, Vector3 target,
+        ReadOnlySpan<PhysicsBox> occluders)
+    {
+        if (!Physics3D.Finite(eye) || !Physics3D.Finite(target) || !Physics3D.Finite(forward) || forward == Vector3.Zero)
+            throw new ArgumentException("Expected a finite eye, target and non-zero forward direction.");
+        var offset = target - eye;
+        float distance = offset.Length();
+        float angle = distance == 0 ? 0 : MathF.Acos(Math.Clamp(Vector3.Dot(offset / distance, Vector3.Normalize(forward)), -1, 1));
+        if (distance > cone.Range) return new(SightResult.OutOfRange, distance, angle, -1, default);
+        if (angle > cone.HalfAngle) return new(SightResult.OutsideView, distance, angle, -1, default);
+        if (Raycast(eye, target, occluders, out int index, out float fraction))
+            return new(SightResult.Occluded, distance, angle, index, eye + offset * fraction);
+        return new(SightResult.Seen, distance, angle, -1, default);
+    }
+
+    /// <summary>
+    /// Check whether a listener hears a noise. Each box the sound passes through multiplies its radius by
+    /// <paramref name="muffling"/>, so 0.5 halves the reach behind one wall and quarters it behind two.
+    /// </summary>
+    public static Hearing Listen(Vector3 ear, Noise noise, ReadOnlySpan<PhysicsBox> occluders, float muffling = .5f)
+    {
+        if (!(muffling >= 0 && muffling <= 1)) throw new ArgumentOutOfRangeException(nameof(muffling));
+        if (!(noise.Radius >= 0) || !float.IsFinite(noise.Radius)) throw new ArgumentOutOfRangeException(nameof(noise));
+        if (!Physics3D.Finite(ear) || !Physics3D.Finite(noise.Position))
+            throw new ArgumentException("Expected finite positions.");
+        float distance = Vector3.Distance(ear, noise.Position);
+        int walls = Crossings(noise.Position, ear, occluders);
+        float reach = noise.Radius * MathF.Pow(muffling, walls);
+        float loudness = reach > 0 ? MathF.Max(0, 1 - distance / reach) : 0;
+        return new(loudness > 0, distance, loudness, walls);
+    }
+
+    /// <summary>
+    /// Find the first box crossed by the segment from one point to another. Returns its index and the
+    /// fraction of the segment at which the line enters it. Boxes containing either end are skipped,
+    /// so an agent standing against or inside a box still sees out of it.
+    /// </summary>
+    public static bool Raycast(Vector3 from, Vector3 to, ReadOnlySpan<PhysicsBox> boxes, out int index, out float fraction)
+    {
+        index = -1;
+        fraction = float.PositiveInfinity;
+        var delta = to - from;
+        for (int i = 0; i < boxes.Length; i++)
+            if (Enter(from, delta, boxes[i], out float t) && t < fraction)
+            {
+                fraction = t;
+                index = i;
+            }
+        if (index < 0) fraction = 1;
+        return index >= 0;
+    }
+
+    private static int Crossings(Vector3 from, Vector3 to, ReadOnlySpan<PhysicsBox> boxes)
+    {
+        int count = 0;
+        var delta = to - from;
+        foreach (ref readonly var box in boxes)
+            if (Enter(from, delta, box, out _)) count++;
+        return count;
+    }
+
+    // Slab test. A box counts only when the open segment passes through its interior and neither end lies inside.
+    private static bool Enter(Vector3 from, Vector3 delta, in PhysicsBox box, out float enter)
+    {
+        enter = 0;
+        var min = box.Min;
+        var max = box.Max;
+        if (Inside(from, min, max) || Inside(from + delta, min, max)) return false;
+        float low = 0, high = 1;
+        for (int axis = 0; axis < 3; axis++)
+        {
+            float d = delta[axis], p = from[axis];
+            if (d == 0)
+            {
+                if (p <= min[axis] || p >= max[axis]) return false;
+                continue;
+            }
+            float a = (min[axis] - p) / d, b = (max[axis] - p) / d;
+            if (a > b) (a, b) = (b, a);
+            low = MathF.Max(low, a);
+            high = MathF.Min(high, b);
+            if (low >= high) return false;
+        }
+        enter = low;
+        return true;
+    }
+
+    private static bool Inside(Vector3 p, Vector3 min, Vector3 max) =>
+        p.X > min.X && p.Y > min.Y && p.Z > min.Z && p.X < max.X && p.Y < max.Y && p.Z < max.Z;
+}
+
+/// <summary>
+/// What an agent remembers about one target: where and when it last saw it. Copy the struct to checkpoint it.
+/// </summary>
+public record struct TargetMemory
+{
+    public bool Known { get; private set; }
+    public Vector3 LastSeen { get; private set; }
+    public int LastSeenTick { get; private set; }
+
+    /// <summary>Record a sighting. A target that is not seen keeps its last known position.</summary>
+    public void Observe(in Sighting sighting, Vector3 target, int tick)
+    {
+        if (!sighting.Seen) return;
+        Known = true;
+        LastSeen = target;
+        LastSeenTick = tick;
+    }
+
+    /// <summary>Ticks since the last sighting, or int.MaxValue when the target was never seen.</summary>
+    public readonly int Age(int tick) => Known ? tick - LastSeenTick : int.MaxValue;
+
+    /// <summary>Whether the target was seen within the last <paramref name="ticks"/> ticks.</summary>
+    public readonly bool Recalls(int tick, int ticks) => Age(tick) <= ticks;
+
+    public void Forget() => this = default;
+}
