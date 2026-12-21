@@ -362,6 +362,13 @@ public partial class GpuHost
                 // Blended shader materials and those that skip depth leave the vectors of the world behind them.
                 if (mesh.Shading is { } material && !material.State.WritesDepth(RenderPass.Color)) continue;
                 var maps = mesh.Maps;
+                var indirect = ResidentTargetFor(batch);
+                int runs = indirect == null ? VisibleRuns(batch, scene.ViewProjection, scene, MotionInDepthPass && CullInstances) : 1;
+                if (runs == 0)
+                {
+                    CulledInstances += instances.Length;
+                    continue;
+                }
                 var moved = mesh.Shading?.Shader.Vertex != null ? mesh.Shading : null;
                 nint wanted = moved != null ? SurfacePipeline(moved.Shader, SurfaceProgram.Motion, maps != null)
                     : maps != null ? _mappedMotionPipeline : _motionPipeline;
@@ -382,7 +389,6 @@ public partial class GpuHost
                 Push(commands, uniforms);
                 if (moved != null) PushVertexSurface(commands, moved);
                 bindings[0] = new() { Buffer = VertexBuffer(mesh) };
-                var indirect = ResidentTargetFor(batch);
                 bindings[1] = new() { Buffer = indirect?.Instances ?? _buffers[instances].Handle };
                 bindings[2] = new() { Buffer = PreviousVertexBuffer(mesh) };
                 bindings[3] = batch.StaticTransforms ? bindings[1]
@@ -396,7 +402,6 @@ public partial class GpuHost
                     DrawResident(pass, indirect, MotionInDepthPass ? FrameStage.Depth : FrameStage.Motion);
                     continue;
                 }
-                int runs = VisibleRuns(batch, scene.ViewProjection, scene, MotionInDepthPass && CullInstances);
                 int drawn = 0;
                 for (int run = 0; run < runs; run++)
                 {

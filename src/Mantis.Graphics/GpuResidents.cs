@@ -59,6 +59,7 @@ public partial class GpuHost
 
     private readonly Dictionary<(ResidentPage Page, int View), ResidentTarget> _residentTargets = [];
     private readonly List<ResidentTarget> _residentFrame = [];
+    private readonly HashSet<ResidentPage> _shadowPages = [];
     private readonly nint[] _residentKernels = new nint[3];
     private nint _residentDownload;
 
@@ -66,6 +67,7 @@ public partial class GpuHost
     {
         foreach (var target in _residentFrame) target.Active = false;
         _residentFrame.Clear();
+        _shadowPages.Clear();
         IndirectDrawCalls = ShadowIndirectDrawCalls = 0;
         HierarchicalDepthActive = false;
         ResidentCandidates = ResidentScratchBytes = 0;
@@ -81,6 +83,7 @@ public partial class GpuHost
             PrepareResident(scene, batch, page, MainView, scene.ViewProjection);
         }
         if (!GpuDrivenShadows || (batch.Passes & RenderPass.Shadow) == 0 || scene.Lighting is not { } light) return;
+        if (UploadCacheLimit > 0) _shadowPages.Add(page);
         if (_cascades.Count == 0)
             PrepareResident(scene, batch, page, 0, light.LightViewProjection);
         for (int i = 0; i < _cascades.Count; i++)
@@ -152,16 +155,11 @@ public partial class GpuHost
     }
 
     private ResidentTarget? ResidentTargetFor(in Batch batch, int view = MainView) =>
-        batch.Resident is { } page && GpuDriven && CullInstances ? _residentTargets.GetValueOrDefault((page, view)) : null;
+        batch.Resident is { } page && GpuDriven && CullInstances &&
+        _residentTargets.TryGetValue((page, view), out var target) && target.Active ? target : null;
 
     private void CullResidents(nint commands)
     {
-        foreach (var (page, target) in _residentTargets)
-            if (!target.Active)
-            {
-                ReleaseResident(target);
-                _residentTargets.Remove(page);
-            }
         PrepareHierarchy();
         if (_residentFrame.Count == 0) return;
 
@@ -304,6 +302,7 @@ public partial class GpuHost
     private void ReleaseResidents()
     {
         foreach (var target in _residentTargets.Values) ReleaseResident(target);
+        _shadowPages.Clear();
         _residentTargets.Clear();
         _residentFrame.Clear();
         ReleaseHierarchy();

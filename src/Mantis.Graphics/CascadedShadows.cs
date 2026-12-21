@@ -195,6 +195,8 @@ public partial class GpuHost
     private bool _allChangedLastFrame;
     private bool _sampledStatic, _movingCasters, _countedStatic, _culledStatic;
     private Vector3 _lastShadowEye;
+    private int? _lastShadowShot;
+    private bool _eyeWasMoving;
 
     /// <summary>Cached sun depth sufficed without a draw or copy, even if an overlay just left.</summary>
     public bool ReusedSunDepth { get; private set; }
@@ -213,9 +215,9 @@ public partial class GpuHost
     public StageStats CachedCascadeStats(int cascade) => cascade is >= 0 and < SunShadows.MaxCascades
         ? _cachedStats[cascade] : throw new ArgumentOutOfRangeException(nameof(cascade));
 
-    // Decide which casters come from the static atlas and which cascades redraw it. A caster joins
-    // once it arrives with the same arrays in two consecutive frames, so a pose submitted as a new
-    // array each frame stays moving. False draws every caster every frame.
+    // A caster normally joins after two consecutive frames with the same arrays.
+    // Only known static transforms can join immediately on a cut from a held view.
+    // False draws every caster every frame.
     private bool PrepareStaticCascades(Scene scene)
     {
         _batchCached.Clear();
@@ -228,6 +230,12 @@ public partial class GpuHost
         // Streaming a new caster into a moving view should not evict a whole tile. Overlay
         // arrivals until the eye holds still. Departures always invalidate the old depth.
         bool moving = tiles && _cachedCasters.Count != 0 && eye != _lastShadowEye;
+        // Predict another hold after a cut from a stationary view. Putting known
+        // static arrivals in the overlay would redraw the same tiles on promotion.
+        // During travel keep the overlay policy to avoid churn on the very next step.
+        bool cut = tiles && !_eyeWasMoving && _lastShadowShot.HasValue && scene.CameraShot != _lastShadowShot;
+        _eyeWasMoving = moving;
+        _lastShadowShot = tiles ? scene.CameraShot : null;
         _lastShadowEye = eye;
         _movingCasters = false;
         foreach (var batch in scene.Batches)
@@ -244,7 +252,7 @@ public partial class GpuHost
                     mapped ? mesh.Material : null, mapped && mesh.Shading != null, batch.ShadowCascades & Batch.AllCascades,
                     vertex, ranged ? eye : null, tiles ? CasterBounds(batch) : null);
                 _nextCasters.Add(key);
-                if ((moving ? _cachedCasters : _seenCasters).Contains(key))
+                if ((cut && batch.StaticTransforms) || (moving ? _cachedCasters : _seenCasters).Contains(key))
                 {
                     cached = true;
                     _keptCasters.Add(key);
@@ -281,7 +289,7 @@ public partial class GpuHost
         // Compare fits independently of validity so a stable frame can refill the atlas.
         for (int i = 0; i < _cascades.Count; i++)
             if (_staticMatrices[i] != _cascades.Matrix(i)) changed |= 1 << i;
-        StaticCascadeBypassed = _allChangedLastFrame && changed == all;
+        StaticCascadeBypassed = !cut && _allChangedLastFrame && changed == all;
         _allChangedLastFrame = changed == all;
         if (StaticCascadeBypassed)
         {
@@ -361,7 +369,12 @@ public partial class GpuHost
         _cachedCasters.Clear();
         _nextCasters.Clear();
         _keptCasters.Clear();
-        if (forget) _seenCasters.Clear();
+        if (forget)
+        {
+            _lastShadowShot = null;
+            _eyeWasMoving = false;
+            _seenCasters.Clear();
+        }
     }
 
     // A depth-only triangle over the viewport at the far plane, written whatever depth it covers.

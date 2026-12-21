@@ -36,7 +36,7 @@ public partial class GpuHost
     }
 
     // Called during uploads for every lit batch with a shader material.
-    private void KeepShaded(in Batch batch, ShaderMaterial shading)
+    private void KeepShaded(in Batch batch, ShaderMaterial shading, bool preload = false)
     {
         KeepImage(White, false);
         var shader = shading.Shader;
@@ -45,13 +45,14 @@ public partial class GpuHost
             var texture = shading.TextureAt(i);
             if (shader.Textures[i].Kind == MaterialTextureKind.Volume)
             {
+                if (preload) continue;
                 var volume = texture as VolumeTexture ?? VolumeTexture.White;
                 _neededVolumes.Add(volume);
                 _neededSamplers.Add(VolumeSampler(volume));
             }
             else KeepImage(texture as TextureMap ?? White, shader.Textures[i].Kind == MaterialTextureKind.Color);
         }
-        if (batch.Data == null) _zeroNeeded = Math.Max(_zeroNeeded, batch.Instances.Length);
+        if (!preload && batch.Data == null) _zeroNeeded = Math.Max(_zeroNeeded, batch.Instances.Length);
     }
 
     private void KeepGlobals(MaterialGlobals? globals)

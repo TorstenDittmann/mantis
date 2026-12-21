@@ -45,6 +45,8 @@ public partial class GpuHost
             json.WriteNumber("uploadMs", t.UploadMs);
             json.WriteNumber("uploadedBytes", UploadedBytes);
             json.WriteNumber("geometryBytes", GeometryBytes);
+            json.WriteNumber("uploadCacheBytes", UploadCacheBytes);
+            json.WriteNumber("uploadCacheHits", UploadCacheHits);
             json.WriteNumber("depthIndexBytes", DepthIndexBytes);
             json.WriteBoolean("motionInDepthPass", MotionInDepthPass);
             json.WriteNumber("drawCalls", DrawCalls);

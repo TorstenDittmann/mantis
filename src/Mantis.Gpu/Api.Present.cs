@@ -173,6 +173,7 @@ public static unsafe partial class Api
         var commands = Get<CommandBuffer>(commandBuffer);
         var owned = Get<Window>(window);
         swapchainTexture = 0;
+        commands.WindowFrame = true;
         var (width, height) = owned.Size();
         swapchainTextureWidth = width;
         swapchainTextureHeight = height;

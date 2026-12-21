@@ -5,8 +5,9 @@
 using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
-const int Empty = 0, Grid = 1, Mip = 2, Shadow = 3, Local = 4;
-int[] frames = [Empty, Grid, Grid, Mip, Mip, Grid, Shadow, Shadow, Local, Local, Empty, Grid, Empty];
+const int Empty = 0, Grid = 1, Mip = 2, Shadow = 3, Local = 4, Away = 5;
+int[] frames = [Empty, Grid, Grid, Mip, Mip, Grid, Shadow, Shadow, Local, Local, Empty, Grid, Empty,
+    Grid, Away, Mip, Away, Grid, Empty];
 (int R, int G, int B) blue = (0, 0, 255), red = (255, 0, 0), green = (0, 255, 0);
 (int R, int G, int B)[] paint = [(198, 31, 22), (23, 205, 80), (34, 79, 218), (235, 175, 41)];
 (int R, int G, int B)[] baseColor = [(180, 96, 61), (142, 110, 219), (40, 178, 203), (224, 157, 99)];
@@ -156,14 +157,14 @@ Dictionary<int, Rgb> Verify(string folder, JsonNode[] results, string? output, b
         // Three RGBA 2x2 textures, two 1x1 data maps, and an optional 1x1 mip.
         // The mip stays resident after changing the sampler back to nearest.
         // Both kinds of shadow scene retain only the grid's coverage texture.
-        var live = mode == Empty ? 0 : mode is Grid or Mip ? 5 : 1;
-        hasMip = mode == Mip || (mode == Grid && hasMip);
-        var expected = live switch { 0 => 0, 1 => 16, _ => 56 + (hasMip ? 4 : 0) };
+        var live = mode == Empty ? 0 : mode is Grid or Mip or Away ? 5 : 1;
+        hasMip = mode == Mip || (mode is Grid or Away && hasMip);
+        var expected = mode == Away ? 0 : live switch { 0 => 0, 1 => 16, _ => 56 + (hasMip ? 4 : 0) };
         Check.That((int)data["bytes"]! == expected, (host, i, data.ToJsonString()));
         Check.That((int)data["faces"]! == (mode == Local ? 6 : 0), (host, i, data.ToJsonString()));
-        if (i > 0 && (mode == previous || mode == Empty || (previous, mode) == (Mip, Grid)))
+        if (i > 0 && (mode == previous || mode is Empty or Away || previous is Mip or Away && mode == Grid))
             Check.That((int)data["upload"]! == 0, (host, i, data.ToJsonString()));
-        if ((previous, mode) == (Grid, Mip)) // The image is recreated with room for its mip.
+        if (previous is Grid or Away && mode == Mip) // Even a retained texture must be upgraded.
             Check.That((int)data["upload"]! == 16, (host, i, data.ToJsonString()));
         previous = mode;
         if (web)
@@ -175,6 +176,7 @@ Dictionary<int, Rgb> Verify(string folder, JsonNode[] results, string? output, b
             data.Remove("mipped");
             Check.That(pair == (live, mipped), (i, data.ToJsonString(), live, mipped));
         }
+        if (mode == Away) mode = Empty;
         if (shots.TryGetValue(mode, out var shot))
             Check.That(shot.SameAs(rgb), (host, i, "repeat changed"));
         else

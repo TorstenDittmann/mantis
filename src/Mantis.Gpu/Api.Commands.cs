@@ -14,6 +14,14 @@ public static unsafe partial class Api
     public static nint AcquireGPUCommandBuffer(nint device)
     {
         var owner = Get<Device>(device);
+        // Metal may return no drawable for a covered window. In that case acquisition
+        // provides no back pressure, yet every frame still submits its world passes.
+        // Wait only for the oldest of three submissions, leaving the others in flight.
+        if (OperatingSystem.IsMacOS() && owner.WindowSubmissions.Count >= 3)
+        {
+            ulong oldest = owner.WindowSubmissions.Dequeue();
+            N.Wgpu.DevicePoll(owner.Handle, 1, &oldest);
+        }
         var descriptor = N.CommandEncoderDescriptor.Init;
         var commands = new CommandBuffer { Device = owner, Encoder = W.DeviceCreateCommandEncoder(owner.Handle, &descriptor) };
         if (commands.Encoder == 0) return 0;
@@ -62,7 +70,9 @@ public static unsafe partial class Api
             nint finished = W.CommandEncoderFinish(commands.Encoder, &descriptor);
             if (finished != 0)
             {
-                W.QueueSubmit(device.Queue, 1, &finished);
+                if (OperatingSystem.IsMacOS() && commands.WindowFrame)
+                    device.WindowSubmissions.Enqueue(N.Wgpu.QueueSubmitForIndex(device.Queue, 1, &finished));
+                else W.QueueSubmit(device.Queue, 1, &finished);
                 W.CommandBufferRelease(finished);
                 commands.Timing?.Submitted();
                 commands.Timing = null;

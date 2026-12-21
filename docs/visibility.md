@@ -56,6 +56,36 @@ With `GpuHost.GpuDriven` enabled (the default), the main camera tests block boun
 
 Set `GpuDriven = false` for a direct CPU comparison with the same pages. `CullInstances = false` also selects direct draws and retains distance and projected detail selection. Secondary cameras always test their own volumes on the CPU. See [resident profiling](render-profiling.md#resident-draws) for memory and counter limits.
 
+## Loading the next view
+
+The renderer normally releases uploads as soon as a batch leaves the scene. For a route that revisits
+the same cells, set a budget on the host. It keeps recently used static buffers and 2D material images
+until the least recently used entries must make room. The default budget is zero.
+
+```csharp
+host.UploadCacheLimit = 128L << 20;
+host.Preload(destination.Batches);
+host.Draw(current);
+```
+
+`Preload` copies the batch list, so a game can reuse the scene builder. Call it during loading with
+the same immutable arrays, images and lighting mode the destination will use. The next draw prepares
+the geometry, direct bounds, applicable depth indices and material images, including mip chains.
+It renders only `current`. The request adds no visibility tests to subsequent frames and cannot
+add a caster, change a pick or seed temporal history. UI, skins, revised vertices and dynamic
+transforms are skipped. Generate procedural placements at load time too.
+
+Preloading is synchronous. Requests count as active for the upload draw and can increase peak
+staging memory. On subsequent draws `UploadCacheBytes` counts extra inactive storage, charging at
+least 256 bytes per entry. Add it to active geometry and material bytes when budgeting. The
+cache holds references to the source arrays and images, and excludes driver overhead and copies in
+flight. `UploadCacheHits` counts resources restored without a transfer on the latest draw. Check
+`uploadedBytes`, `uploadCacheBytes` and `uploadCacheHits` in the frame profile. Lowering the budget,
+including setting it to zero, takes effect on the next draw. Disposal releases everything.
+
+For a known camera path, sample the cell sets at loading time. For free movement, start with
+the budget alone. The first visit to a new cell will still pay its upload cost.
+
 ## Screen-space error
 
 Set `scene.LodPixelError` to the allowed displacement in **render pixels**. The default is one. Zero keeps the source level of every projected range. Only registrations with projected thresholds use this budget. Existing distance switches and explicit reach limits keep their world units.
@@ -107,6 +137,11 @@ casters.Add(new Batch(proxy, placements) { Passes = RenderPass.Shadow },
 ```
 
 Group nearby cells together so lights can reject entire pages. Each participating light needs its own compact buffer. `GpuHost.ShadowScratchLimit` defaults to 64 MiB. Additional lists fall back to direct CPU block draws. Set the limit to zero to test this fallback. For a custom vertex function, opt into per-instance tests with `ResidentScene.RefineVertexBounds` only if each transformed mesh box still encloses the result. An explicit `Batch.Bounds` always disables this refinement. [Tile reuse](sun-shadows.md#reuse-unchanged-tiles) is independent of GPU culling.
+
+When the [upload cache](#loading-the-next-view) is enabled, spare shadow scratch can hold the compact
+buffers and bindings of inactive light views for pages still submitted. Active views always get the
+first allocation. Inactive lists count against `ShadowScratchLimit` and `ShadowScratchBytes`. They
+do no work until needed again, and leaving the scene releases their scratch.
 
 ## Hierarchical depth
 

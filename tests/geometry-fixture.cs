@@ -117,6 +117,50 @@ internal static partial class Program
         scene.Batches.Clear();
         Draw();
 
+#if WEB
+        var device = renderer.Host;
+#else
+        var device = host;
+#endif
+        // The next camera shares topology with the first. Warm it once without drawing
+        // it, leave both cameras, then edit a mesh while it is out of sight.
+        scene.ClearColor = new(0, 0, 0, 1);
+        Batch left = new(Pose(-.5f, new(1, 0, 0, 1)), leftGroup), right = new(rightPose, rightGroup);
+        device.UploadCacheLimit = 5 * 256;
+        device.Preload([right, right]);
+        scene.Batches.Add(left);
+        Cached(5, 0, 0, 460, red, 0);
+        scene.Batches.Clear();
+        Cached(0, 5, 0, 0);
+        scene.Batches.Add(right);
+        Cached(3, 2, 3, 0, 0, green);
+        for (int i = 0; i < left.Mesh.Vertices.Length; i++)
+            left.Mesh.Vertices[i] = left.Mesh.Vertices[i] with { Color = new(0, 0, 1, 1) };
+        left.Mesh.MarkVerticesChanged();
+        scene.Batches.Add(left);
+        Cached(5, 0, 1, 144, blue, green);
+        scene.Batches.Clear();
+        Cached(0, 4, 0, 0); // Revised vertices are not retained.
+        device.UploadCacheLimit = 256;
+        Cached(0, 1, 0, 0);
+        device.UploadCacheLimit = 0;
+        Cached(0, 0, 0, 0);
+
+        void Cached(int active, int idle, int hits, int uploaded, int a = -1, int b = -1)
+        {
+#if WEB
+            renderer.Render(scene);
+            Check(frame, active + idle, uploaded, a, b);
+#else
+            host.Draw(scene, a < 0 ? null : $"{frame}-{a:x6}-{b:x6}.png");
+#endif
+            if (device.UploadCacheBytes != idle * 256 || device.UploadCacheHits != hits ||
+                device.GeometryBuffers != active || device.UploadedBytes != uploaded)
+                throw new Exception($"Frame {frame}, {device.GeometryBuffers} active, {device.UploadCacheBytes} cached, " +
+                    $"{device.UploadCacheHits} hits, {device.UploadedBytes} uploaded.");
+            frame++;
+        }
+
         Mesh Pose(float x, Vector4 color) => new([
             new(new(x - .4f, -.75f, .5f), default, color, default),
             new(new(x + .4f, -.75f, .5f), default, color, default),
