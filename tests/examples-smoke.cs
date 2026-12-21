@@ -138,6 +138,12 @@ return await Check.Run(() =>
         Check.That(Same(State(frames, 0), State(frames, 720)) && (string?)State(frames, 480)["panel"] == "breached", "Undercroft");
         Check.Equal("420:breached 540:rebuilt", Timeline(frames));
     }
+    {
+        // The walk ends in the vestry with the door open. tests/cloister-smoke.cs checks the acoustics on the way.
+        var (_, frames) = Replay("Cloister", 1080);
+        Check.That((string?)State(frames, 1080)["listener"]!["room"] == "vestry" && (double)State(frames, 1080)["door"]!["open"]! == 1,
+            State(frames, 1080));
+    }
     // The generators for these films previously collapsed whole rows of triangles.
     foreach (var name in new[] { "Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold",
         "Verdigris", "Meridian", "Gaslight", "Undercroft", "Cloister" })
