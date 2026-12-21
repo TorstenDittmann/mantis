@@ -7,7 +7,7 @@ Install the .NET 11 SDK. Games can live in their own repositories. The Mantis to
 Extract the [developer beta kit](beta-start.md) or place the exact Mantis package in a local directory named `packages`. From a working directory outside the Mantis checkout, install the tool and run a new game.
 
 ```sh
-dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.6
+dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.7
 ./tools/mantis --version
 ./tools/mantis doctor --json
 ./tools/mantis new Tidepool

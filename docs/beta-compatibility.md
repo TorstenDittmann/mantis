@@ -1,6 +1,10 @@
 # Developer beta compatibility
 
-The 0.4.0-beta.6 testing scope is a C# game outside the engine checkout, a local stdio MCP server, headless simulation, and browser review. Both hosts now render through WebGPU. The platform notes below were recorded for beta.4 and have not all been rechecked on WebGPU. Use a stable .NET 11 SDK. The CLI is a framework-dependent .NET tool. A runtime by itself cannot build games.
+The 0.4.0-beta.7 testing scope is a C# game outside the engine checkout, a local stdio MCP server, headless simulation, and browser review. Both hosts now render through WebGPU. The platform notes below were recorded for beta.4 and have not all been rechecked on WebGPU. Use a stable .NET 11 SDK. The CLI is a framework-dependent .NET tool. A runtime by itself cannot build games.
+
+## From beta.6
+
+Update the tool and run `mantis prepare` for projects with custom surfaces before comparing renders. Keep shader sources and prepared assets together. Surface variants can now specialize material branches at preparation time. See the [material guide](materials.md) for details.
 
 ## Platform scope
 
@@ -8,7 +12,7 @@ The 0.4.0-beta.6 testing scope is a C# game outside the engine checkout, a local
 | --- | --- | --- |
 | Linux x64 | Primary headless and web export target | The Linux CI workflow builds with .NET SDK 11.0.101 and tests the installed tool on Ubuntu. |
 | Windows and macOS | Preview | CI covers building, tests, installed-tool use and packaging. Report the exact OS and architecture with any failure. |
-| Web review | Chromium desktop with WebAssembly and WebGL 2 | Local test browser is Chromium 156 on Linux with SwiftShader. Check HTTP media types and audio activation. Other browsers and mobile devices need separate checks. |
+| Web review | Chromium desktop with WebAssembly and WebGPU | Local test browser is Chromium 156 on Linux with SwiftShader. Check HTTP media types and audio activation. Other browsers and mobile devices need separate checks. |
 | Native desktop | Preview | WebGPU through wgpu-native: Vulkan on Linux, Vulkan or Direct3D 12 on Windows, Metal on macOS. Windows and input come from Mantis.Platform (X11 on Linux). Physical frame rates, memory budgets, device input and audio remain unqualified. |
 
 Desktop play, native capture and rendering profiles require a suitable graphics device or a working software renderer. Headless checks, replays and export do not require a browser or GPU. A GLB is a supported model input. Only projects rebuilding .sculta text need an external Sculta installation.
@@ -27,7 +31,7 @@ Stop running players and MCP servers. Keep the previous package. Back up the pro
 
 ```sh
 ./tools/mantis run --project Tidepool --seed 17 --verify --expect-complete --save previous.json
-dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.6 --allow-downgrade
+dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.7 --allow-downgrade
 ./tools/mantis --version
 ./tools/mantis doctor --project Tidepool --json
 # Run ./tools/mantis prepare --project Tidepool here if the game has Art/prepare.json.
@@ -36,7 +40,7 @@ dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --ve
 ./tools/mantis compare previous.json candidate.json
 ```
 
-NuGet sorts beta.6 before dev.20 at the same numeric version. The explicit downgrade flag applies to this pinned transition. A new install in a fresh tools directory also works. Restart MCP after switching versions. Repeating check repairs incomplete generated SDK files after an interrupted build.
+NuGet sorts beta.7 before dev.20 at the same numeric version. The explicit downgrade flag applies to this pinned transition. A new install in a fresh tools directory also works. Restart MCP after switching versions. Repeating check repairs incomplete generated SDK files after an interrupted build.
 
 ## Roll back without overwriting the candidate
 
