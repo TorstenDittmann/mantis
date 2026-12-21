@@ -1,0 +1,817 @@
+using System.Numerics;
+using static Mantis.Core.RigidMath;
+
+namespace Mantis.Core;
+
+public enum RigidMotion
+{
+    /// <summary>Never moves. Collides with dynamic bodies.</summary>
+    Static,
+    /// <summary>Moves at a velocity set by the game and pushes dynamic bodies without reacting.</summary>
+    Kinematic,
+    /// <summary>Moves under gravity, impulses and contacts.</summary>
+    Dynamic
+}
+
+/// <summary>A read-only view of one body. Position is the body origin that its shapes are placed around.</summary>
+public readonly record struct RigidBodyState(
+    RigidMotion Motion, Vector3 Position, Quaternion Orientation, Vector3 Velocity, Vector3 AngularVelocity,
+    Vector3 CenterOfMass, float Mass, bool Sleeping);
+
+/// <summary>Work and contact quality of the latest tick.</summary>
+public readonly record struct RigidStepStats(
+    int Pairs, int Manifolds, int Points, int Awake, int Sleeping, float MaxPenetration, int DeepPoints);
+
+/// <summary>
+/// A deterministic rigid-body world of spheres, convex hulls and compound bodies. One call to
+/// <see cref="Step"/> advances one fixed tick in a fixed order with scalar arithmetic, so the same
+/// inputs give bit-identical results on every runtime. Contacts use a soft-step solver with
+/// sub-steps, warm starting and relaxation. Speculative contacts sized to each body's motion
+/// prevent tunneling. Touching bodies sleep together as an island.
+/// </summary>
+public sealed class RigidWorld
+{
+    /// <summary>Allowed overlap in world units. Contacts within this distance count as touching.</summary>
+    public const float LinearSlop = .005f;
+    public const float SpeculativeDistance = 4 * LinearSlop;
+
+    private readonly List<Body> _bodies = [];
+    private readonly List<RigidPart> _parts = [];
+    private readonly List<int> _order = [];
+    private Manifold[] _manifolds = new Manifold[64];
+    private Point[] _points = new Point[256];
+    private Manifold[] _previousManifolds = new Manifold[64];
+    private Point[] _previousPoints = new Point[256];
+    private int _manifoldCount, _pointCount, _previousManifoldCount;
+    private readonly Dictionary<ulong, int> _previous = [];
+    private int[] _parent = [];
+
+    public RigidWorld(Vector3? gravity = null) => Gravity = gravity ?? new Vector3(0, -9.81f, 0);
+
+    public Vector3 Gravity { get; set; }
+
+    /// <summary>Solver sub-steps per tick. Four keeps tall stacks upright at 60 Hz.</summary>
+    public int Substeps { get; init; } = 4;
+
+    /// <summary>Contact stiffness in hertz. Contacts with static bodies use twice this value.</summary>
+    public float ContactHertz { get; init; } = 30;
+
+    public float ContactDampingRatio { get; init; } = 10;
+
+    /// <summary>The fastest a contact separates overlapping bodies, in world units per second.</summary>
+    public float MaxPushVelocity { get; init; } = 3;
+
+    /// <summary>Impacts slower than this do not bounce.</summary>
+    public float RestitutionThreshold { get; init; } = 1;
+
+    /// <summary>A body slower than this, at its center and its farthest point, can fall asleep.</summary>
+    public float SleepVelocity { get; init; } = .05f;
+
+    public float SleepSeconds { get; init; } = .5f;
+
+    public float LinearDamping { get; init; }
+
+    public float AngularDamping { get; init; } = .05f;
+
+    /// <summary>Resists rolling on contacts involving a sphere, as a lever arm in world units.</summary>
+    public float RollingResistance { get; init; } = .02f;
+
+    public int Count => _bodies.Count;
+
+    public long Tick { get; private set; }
+
+    public RigidStepStats Stats { get; private set; }
+
+    /// <summary>Add a body. Its center of mass and inertia follow from the shapes and their densities.</summary>
+    public int Add(RigidMotion motion, ReadOnlySpan<RigidShape> shapes, Vector3 position, Quaternion? orientation = null,
+        float friction = .6f, float restitution = 0)
+    {
+        if (shapes.IsEmpty) throw new ArgumentException("A body needs at least one shape.", nameof(shapes));
+        if (!Physics3D.Finite(position)) throw new ArgumentOutOfRangeException(nameof(position));
+        var rotation = orientation ?? Quaternion.Identity;
+        if (!RigidMath.Finite(rotation) || !(rotation.LengthSquared() > 0)) throw new ArgumentOutOfRangeException(nameof(orientation));
+        if (!float.IsFinite(friction) || friction < 0) throw new ArgumentOutOfRangeException(nameof(friction));
+        if (!float.IsFinite(restitution) || restitution is < 0 or > 1) throw new ArgumentOutOfRangeException(nameof(restitution));
+        rotation = RigidMath.Normalize(rotation);
+
+        float mass = 0;
+        Vector3 moment = default;
+        foreach (var shape in shapes)
+        {
+            var (m, c, _) = shape.MassProperties();
+            mass += m;
+            moment += Scale(c, m);
+        }
+        var center = Scale(moment, 1 / mass);
+        var inertia = Mat3.Zero;
+        foreach (var shape in shapes)
+        {
+            var (m, c, i) = shape.MassProperties();
+            var d = c - center;
+            inertia += i + (Mat3.Identity * Dot(d, d) - Mat3.Outer(d, d)) * m;
+        }
+
+        int id = _bodies.Count;
+        var body = new Body
+        {
+            Motion = motion,
+            LocalCenter = center,
+            Center = position + Rotate(rotation, center),
+            Rotation = rotation,
+            Friction = friction,
+            Restitution = restitution,
+            Mass = mass,
+            InverseMass = motion == RigidMotion.Dynamic ? 1 / mass : 0,
+            InverseInertia = motion == RigidMotion.Dynamic ? inertia.Inverse() : Mat3.Zero,
+            FirstPart = _parts.Count,
+            PartCount = shapes.Length
+        };
+        float inner = float.PositiveInfinity, outer = 0;
+        foreach (var shape in shapes)
+        {
+            var part = new RigidPart
+            {
+                Shape = shape,
+                Body = id,
+                LocalPosition = shape.Position - center,
+                LocalRotation = shape.Rotation
+            };
+            _order.Add(_parts.Count);
+            _parts.Add(part);
+            if (shape.Hull is null)
+            {
+                outer = MathF.Max(outer, Length(part.LocalPosition) + shape.Radius);
+                inner = MathF.Min(inner, shape.Radius);
+            }
+            else
+            {
+                foreach (var v in shape.Hull.Vertices)
+                    outer = MathF.Max(outer, Length(part.LocalPosition + Rotate(shape.Rotation, v)));
+                for (int f = 0; f < shape.Hull.Normals.Length; f++)
+                    inner = MathF.Min(inner, shape.Hull.Offsets[f] - Dot(shape.Hull.Normals[f], shape.Hull.Centroid));
+            }
+        }
+        body.MaxExtent = outer;
+        body.MinExtent = inner;
+        _bodies.Add(body);
+        PoseParts(id);
+        return id;
+    }
+
+    public RigidBodyState this[int id]
+    {
+        get
+        {
+            ref readonly var b = ref Get(id);
+            return new(b.Motion, b.Center - Rotate(b.Rotation, b.LocalCenter), b.Rotation, b.Velocity, b.AngularVelocity,
+                b.Center, b.Mass, b.Sleeping);
+        }
+    }
+
+    /// <summary>Set linear and angular velocity in world space. A static body ignores the call.</summary>
+    public void SetVelocity(int id, Vector3 velocity, Vector3 angularVelocity = default)
+    {
+        ref var b = ref Get(id);
+        if (!Physics3D.Finite(velocity) || !Physics3D.Finite(angularVelocity)) throw new ArgumentException("Expected finite velocities.");
+        if (b.Motion == RigidMotion.Static) return;
+        b.Velocity = velocity;
+        b.AngularVelocity = angularVelocity;
+        Wake(ref b);
+    }
+
+    /// <summary>Apply a world-space impulse at a world point, or at the center of mass.</summary>
+    public void ApplyImpulse(int id, Vector3 impulse, Vector3? point = null)
+    {
+        ref var b = ref Get(id);
+        if (!Physics3D.Finite(impulse) || point is { } p && !Physics3D.Finite(p)) throw new ArgumentException("Expected a finite impulse.");
+        if (b.Motion != RigidMotion.Dynamic) return;
+        b.Velocity += Scale(impulse, b.InverseMass);
+        if (point is { } at)
+            b.AngularVelocity += WorldInverseInertia(b).Transform(Cross(at - b.Center, impulse));
+        Wake(ref b);
+    }
+
+    /// <summary>Teleport a body. Contacts are rebuilt on the next tick.</summary>
+    public void SetPose(int id, Vector3 position, Quaternion orientation)
+    {
+        ref var b = ref Get(id);
+        if (!Physics3D.Finite(position) || !RigidMath.Finite(orientation) || !(orientation.LengthSquared() > 0))
+            throw new ArgumentException("Expected a finite pose.");
+        b.Rotation = RigidMath.Normalize(orientation);
+        b.Center = position + Rotate(b.Rotation, b.LocalCenter);
+        Wake(ref b);
+        PoseParts(id);
+    }
+
+    /// <summary>FNV-1a over the bit patterns of every body's pose, velocity and sleep state.</summary>
+    public ulong Digest()
+    {
+        ulong hash = 14695981039346656037;
+        void Mix(float value)
+        {
+            uint bits = BitConverter.SingleToUInt32Bits(value);
+            for (int i = 0; i < 4; i++) hash = (hash ^ (bits >> (8 * i) & 0xFF)) * 1099511628211;
+        }
+        foreach (var b in _bodies)
+        {
+            Mix(b.Center.X); Mix(b.Center.Y); Mix(b.Center.Z);
+            Mix(b.Rotation.X); Mix(b.Rotation.Y); Mix(b.Rotation.Z); Mix(b.Rotation.W);
+            Mix(b.Velocity.X); Mix(b.Velocity.Y); Mix(b.Velocity.Z);
+            Mix(b.AngularVelocity.X); Mix(b.AngularVelocity.Y); Mix(b.AngularVelocity.Z);
+            hash = (hash ^ (b.Sleeping ? 1u : 0u)) * 1099511628211;
+        }
+        return hash;
+    }
+
+    /// <summary>Advance one fixed tick.</summary>
+    public void Step(float seconds = Physics3D.TickSeconds)
+    {
+        if (!float.IsFinite(seconds) || seconds <= 0) throw new ArgumentOutOfRangeException(nameof(seconds));
+        if (Substeps < 1) throw new InvalidOperationException("Use at least one sub-step.");
+        Collide(seconds);
+        int awake = UpdateIslands();
+        Solve(seconds);
+        Continuous();
+        int sleeping = Sleep(seconds);
+        Stats = Stats with { Awake = awake - sleeping, Sleeping = CountSleeping() };
+        Tick++;
+    }
+
+    private ref Body Get(int id)
+    {
+        if ((uint)id >= (uint)_bodies.Count) throw new ArgumentOutOfRangeException(nameof(id));
+        return ref System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bodies)[id];
+    }
+
+    private static void Wake(ref Body b)
+    {
+        b.Sleeping = false;
+        b.SleepTime = 0;
+    }
+
+    private static Mat3 WorldInverseInertia(in Body b) => b.InverseInertia.Rotated(Mat3.FromQuaternion(b.Rotation));
+
+    private void PoseParts(int id)
+    {
+        var b = _bodies[id];
+        for (int i = b.FirstPart; i < b.FirstPart + b.PartCount; i++) _parts[i].Pose(b.Center, b.Rotation);
+    }
+
+    private bool Moving(in Body b) => b.Motion switch
+    {
+        RigidMotion.Dynamic => !b.Sleeping,
+        RigidMotion.Kinematic => b.Velocity != Vector3.Zero || b.AngularVelocity != Vector3.Zero,
+        _ => false
+    };
+
+    // Speculative reach: the farthest any point of the body travels this tick at its current velocity,
+    // capped at half its thinnest part. Faster motion is caught by the continuous pass instead, which
+    // avoids phantom contacts between fast bodies that pass each other.
+    private float Reach(in Body b, float seconds) =>
+        Moving(b) ? MathF.Min((Length(b.Velocity) + Length(b.AngularVelocity) * b.MaxExtent) * seconds, .5f * b.MinExtent) : 0;
+
+    // Bound on the rotation angle of a unit quaternion's turn: θ = 2·asin(|xyz|) ≤ π·|xyz| for θ ≤ π.
+    // The factor 1.3 covers the uneven angular rate of normalized linear interpolation.
+    private static float TurnBound(Quaternion q) => 1.3f * MathF.PI * MathF.Sqrt(q.X * q.X + q.Y * q.Y + q.Z * q.Z);
+
+    private void Collide(float seconds)
+    {
+        var bodies = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bodies);
+
+        // Swap buffers. The previous tick's points supply warm-start impulses.
+        (_manifolds, _previousManifolds) = (_previousManifolds, _manifolds);
+        (_points, _previousPoints) = (_previousPoints, _points);
+        _previousManifoldCount = _manifoldCount;
+        _previous.Clear();
+        for (int i = 0; i < _previousManifoldCount; i++) _previous[_previousManifolds[i].Key] = i;
+        _manifoldCount = _pointCount = 0;
+
+        // Sweep and prune along X. Insertion sort keeps the nearly sorted order cheap and deterministic.
+        Span<float> reach = bodies.Length <= 1024 ? stackalloc float[bodies.Length] : new float[bodies.Length];
+        for (int i = 0; i < bodies.Length; i++) reach[i] = Reach(bodies[i], seconds) + SpeculativeDistance * .5f;
+        var order = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_order);
+        for (int i = 1; i < order.Length; i++)
+        {
+            int item = order[i];
+            float key = MinX(item, reach);
+            int j = i - 1;
+            while (j >= 0 && (MinX(order[j], reach) > key || MinX(order[j], reach) == key && order[j] > item))
+            {
+                order[j + 1] = order[j];
+                j--;
+            }
+            order[j + 1] = item;
+        }
+
+        int pairs = 0, deep = 0;
+        float penetration = 0;
+        Span<ManifoldPoint> found = stackalloc ManifoldPoint[4];
+        for (int i = 0; i < order.Length; i++)
+        {
+            var first = _parts[order[i]];
+            float growA = reach[first.Body];
+            float maxX = first.Max.X + growA;
+            for (int j = i + 1; j < order.Length; j++)
+            {
+                var second = _parts[order[j]];
+                float growB = reach[second.Body];
+                if (second.Min.X - growB > maxX) break;
+                if (first.Body == second.Body) continue;
+                if (first.Min.Y - growA > second.Max.Y + growB || second.Min.Y - growB > first.Max.Y + growA ||
+                    first.Min.Z - growA > second.Max.Z + growB || second.Min.Z - growB > first.Max.Z + growA) continue;
+                var (a, b) = first.Body < second.Body ? (first, second) : (second, first);
+                var (partA, partB) = first.Body < second.Body ? (order[i], order[j]) : (order[j], order[i]);
+                ref readonly var bodyA = ref bodies[a.Body];
+                ref readonly var bodyB = ref bodies[b.Body];
+                if (bodyA.Motion != RigidMotion.Dynamic && bodyB.Motion != RigidMotion.Dynamic) continue;
+                pairs++;
+                ulong key = (ulong)(uint)partA << 32 | (uint)partB;
+                bool active = Moving(bodyA) || Moving(bodyB);
+                if (!active)
+                {
+                    // Both rest. Keep their contacts so a wake-up starts from the stored impulses.
+                    if (_previous.TryGetValue(key, out int old)) Carry(old);
+                    continue;
+                }
+                float margin = SpeculativeDistance + Reach(bodyA, seconds) + Reach(bodyB, seconds);
+                int count = RigidCollision.Collide(a, b, margin, found, out var normal);
+                if (count == 0) continue;
+                for (int k = 0; k < count; k++)
+                {
+                    penetration = MathF.Max(penetration, -found[k].Separation);
+                    if (found[k].Separation < -.1f) deep++;
+                }
+                AddManifold(key, a.Body, b.Body, normal, found[..count], a.Shape.Hull is null || b.Shape.Hull is null);
+            }
+        }
+        int points = 0;
+        for (int i = 0; i < _manifoldCount; i++) points += _manifolds[i].Count;
+        Stats = new RigidStepStats(pairs, _manifoldCount, points, 0, 0, penetration, deep);
+    }
+
+    private float MinX(int part, ReadOnlySpan<float> reach) => _parts[part].Min.X - reach[_parts[part].Body];
+
+    private void Carry(int old)
+    {
+        ref var m = ref _previousManifolds[old];
+        EnsureCapacity(m.Count);
+        var copy = m;
+        copy.First = _pointCount;
+        Array.Copy(_previousPoints, m.First, _points, _pointCount, m.Count);
+        _pointCount += m.Count;
+        _manifolds[_manifoldCount++] = copy;
+    }
+
+    private void EnsureCapacity(int points)
+    {
+        if (_manifoldCount == _manifolds.Length) Array.Resize(ref _manifolds, _manifolds.Length * 2);
+        if (_pointCount + points > _points.Length) Array.Resize(ref _points, Math.Max(_points.Length * 2, _pointCount + points));
+    }
+
+    private void AddManifold(ulong key, int a, int b, Vector3 normal, ReadOnlySpan<ManifoldPoint> found, bool round)
+    {
+        EnsureCapacity(found.Length);
+        ref readonly var bodyA = ref System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bodies)[a];
+        ref readonly var bodyB = ref System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bodies)[b];
+        var (t1, t2) = Basis(normal);
+        var manifold = new Manifold
+        {
+            Key = key, A = a, B = b, Normal = normal, Tangent1 = t1, Tangent2 = t2,
+            First = _pointCount, Count = found.Length,
+            Friction = MathF.Sqrt(bodyA.Friction * bodyB.Friction),
+            Restitution = MathF.Max(bodyA.Restitution, bodyB.Restitution),
+            Rolling = round ? RollingResistance : 0
+        };
+        bool matched = _previous.TryGetValue(key, out int old);
+        for (int k = 0; k < found.Length; k++)
+        {
+            var p = new Point
+            {
+                AnchorA = found[k].Position - bodyA.Center,
+                AnchorB = found[k].Position - bodyB.Center,
+                Separation = found[k].Separation,
+                Id = found[k].Id
+            };
+            if (matched)
+            {
+                ref readonly var m = ref _previousManifolds[old];
+                for (int q = m.First; q < m.First + m.Count; q++)
+                {
+                    ref readonly var before = ref _previousPoints[q];
+                    if (before.Id != p.Id) continue;
+                    p.NormalImpulse = before.NormalImpulse;
+                    // Re-express friction in the new tangent basis.
+                    var friction = Scale(m.Tangent1, before.TangentImpulse1) + Scale(m.Tangent2, before.TangentImpulse2);
+                    p.TangentImpulse1 = Dot(friction, t1);
+                    p.TangentImpulse2 = Dot(friction, t2);
+                    break;
+                }
+            }
+            _points[_pointCount++] = p;
+        }
+        _manifolds[_manifoldCount++] = manifold;
+    }
+
+    // Union touching dynamic bodies. Any moving member wakes its whole island. Returns the awake count.
+    private int UpdateIslands()
+    {
+        var bodies = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bodies);
+        if (_parent.Length < bodies.Length) _parent = new int[Math.Max(bodies.Length, _parent.Length * 2)];
+        for (int i = 0; i < bodies.Length; i++) _parent[i] = i;
+        Span<bool> keepAwake = bodies.Length <= 1024 ? stackalloc bool[bodies.Length] : new bool[bodies.Length];
+        keepAwake.Clear();
+        for (int i = 0; i < _manifoldCount; i++)
+        {
+            ref readonly var m = ref _manifolds[i];
+            ref readonly var a = ref bodies[m.A];
+            ref readonly var b = ref bodies[m.B];
+            if (a.Motion == RigidMotion.Dynamic && b.Motion == RigidMotion.Dynamic) Union(m.A, m.B);
+            else if (a.Motion == RigidMotion.Kinematic && Moving(a)) keepAwake[m.B] = true;
+            else if (b.Motion == RigidMotion.Kinematic && Moving(b)) keepAwake[m.A] = true;
+        }
+        Span<bool> rootAwake = bodies.Length <= 1024 ? stackalloc bool[bodies.Length] : new bool[bodies.Length];
+        rootAwake.Clear();
+        for (int i = 0; i < bodies.Length; i++)
+            if (bodies[i].Motion == RigidMotion.Dynamic && (!bodies[i].Sleeping || keepAwake[i])) rootAwake[Find(i)] = true;
+        int awake = 0;
+        for (int i = 0; i < bodies.Length; i++)
+        {
+            ref var b = ref bodies[i];
+            if (b.Motion != RigidMotion.Dynamic) continue;
+            if (keepAwake[i]) b.SleepTime = 0;
+            if (rootAwake[Find(i)])
+            {
+                if (b.Sleeping) Wake(ref b);
+                awake++;
+            }
+        }
+        return awake;
+    }
+
+    private int Find(int i)
+    {
+        while (_parent[i] != i) i = _parent[i] = _parent[_parent[i]];
+        return i;
+    }
+
+    private void Union(int a, int b)
+    {
+        a = Find(a);
+        b = Find(b);
+        if (a == b) return;
+        if (a < b) _parent[b] = a;
+        else _parent[a] = b;
+    }
+
+    // Islands sleep together once every member has been slow for SleepSeconds.
+    private int Sleep(float seconds)
+    {
+        var bodies = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bodies);
+        Span<float> least = bodies.Length <= 1024 ? stackalloc float[bodies.Length] : new float[bodies.Length];
+        least.Fill(float.PositiveInfinity);
+        float limit = SleepVelocity * SleepVelocity;
+        for (int i = 0; i < bodies.Length; i++)
+        {
+            ref var b = ref bodies[i];
+            if (b.Motion != RigidMotion.Dynamic || b.Sleeping) continue;
+            float spin = Length(b.AngularVelocity) * b.MaxExtent;
+            if (Dot(b.Velocity, b.Velocity) > limit || spin * spin > limit) b.SleepTime = 0;
+            else b.SleepTime += seconds;
+            int root = Find(i);
+            least[root] = MathF.Min(least[root], b.SleepTime);
+        }
+        int slept = 0;
+        for (int i = 0; i < bodies.Length; i++)
+        {
+            ref var b = ref bodies[i];
+            if (b.Motion != RigidMotion.Dynamic || b.Sleeping || least[Find(i)] < SleepSeconds) continue;
+            b.Sleeping = true;
+            b.Velocity = b.AngularVelocity = Vector3.Zero;
+            slept++;
+        }
+        return slept;
+    }
+
+    private int CountSleeping()
+    {
+        int count = 0;
+        foreach (var b in _bodies)
+            if (b.Sleeping) count++;
+        return count;
+    }
+
+    private readonly record struct Softness(float BiasRate, float MassScale, float ImpulseScale)
+    {
+        public static Softness Make(float hertz, float zeta, float h)
+        {
+            if (hertz == 0) return new(0, 1, 0);
+            float omega = 2 * MathF.PI * hertz;
+            float a1 = 2 * zeta + h * omega;
+            float a2 = h * omega * a1;
+            float a3 = 1 / (1 + a2);
+            return new(omega / a1, a2 * a3, a3);
+        }
+    }
+
+    // Soft step (Catto, Solver2D): per sub-step integrate velocities, warm start, solve with
+    // soft bias, integrate positions and relax without bias. Restitution follows the sub-steps.
+    private void Solve(float seconds)
+    {
+        var bodies = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bodies);
+        float h = seconds / Substeps, inverseH = 1 / h;
+        float hertz = MathF.Min(ContactHertz, .25f / h);
+        var soft = Softness.Make(hertz, ContactDampingRatio, h);
+        var hard = Softness.Make(2 * hertz, ContactDampingRatio, h);
+
+        for (int i = 0; i < bodies.Length; i++)
+        {
+            ref var b = ref bodies[i];
+            b.DeltaPosition = default;
+            b.StartRotation = b.Rotation;
+            b.DeltaRotation = Quaternion.Identity;
+            b.WorldInverseInertia = b.Motion == RigidMotion.Dynamic && !b.Sleeping ? WorldInverseInertia(b) : Mat3.Zero;
+            b.Solving = b.Motion == RigidMotion.Dynamic ? !b.Sleeping : Moving(b);
+        }
+
+        // Prepare: masses and approach speeds. Points between resting bodies are skipped.
+        int active = 0;
+        for (int i = 0; i < _manifoldCount; i++)
+        {
+            ref var m = ref _manifolds[i];
+            ref readonly var a = ref bodies[m.A];
+            ref readonly var b = ref bodies[m.B];
+            m.Active = (a.Motion == RigidMotion.Dynamic && a.Solving) || (b.Motion == RigidMotion.Dynamic && b.Solving);
+            if (!m.Active) continue;
+            active++;
+            m.Static = a.InverseMass == 0 || b.InverseMass == 0;
+            m.RollingMass = InverseOf((a.WorldInverseInertia.Trace + b.WorldInverseInertia.Trace) / 3);
+            m.RollingImpulse = default;
+            for (int k = m.First; k < m.First + m.Count; k++)
+            {
+                ref var p = ref _points[k];
+                p.NormalMass = InverseOf(EffectiveMass(a, b, p.AnchorA, p.AnchorB, m.Normal));
+                p.TangentMass1 = InverseOf(EffectiveMass(a, b, p.AnchorA, p.AnchorB, m.Tangent1));
+                p.TangentMass2 = InverseOf(EffectiveMass(a, b, p.AnchorA, p.AnchorB, m.Tangent2));
+                p.AdjustedSeparation = p.Separation - Dot(p.AnchorB - p.AnchorA, m.Normal);
+                p.RelativeVelocity = Dot(m.Normal, RelativeVelocity(a, b, p.AnchorA, p.AnchorB));
+                p.MaxNormalImpulse = 0;
+            }
+        }
+
+        for (int step = 0; step < Substeps; step++)
+        {
+            for (int i = 0; i < bodies.Length; i++)
+            {
+                ref var b = ref bodies[i];
+                if (b.Motion != RigidMotion.Dynamic || !b.Solving) continue;
+                b.Velocity = Scale(b.Velocity + Scale(Gravity, h), 1 / (1 + h * LinearDamping));
+                b.AngularVelocity = Scale(b.AngularVelocity, 1 / (1 + h * AngularDamping));
+            }
+            for (int i = 0; i < _manifoldCount; i++)
+                if (_manifolds[i].Active) WarmStart(ref _manifolds[i], bodies);
+            for (int i = 0; i < _manifoldCount; i++)
+                if (_manifolds[i].Active) SolveContact(ref _manifolds[i], bodies, inverseH, true, soft, hard);
+            for (int i = 0; i < bodies.Length; i++)
+            {
+                ref var b = ref bodies[i];
+                if (!b.Solving) continue;
+                // Bound rotation per sub-step so first-order quaternion integration stays accurate.
+                float spin = Length(b.AngularVelocity) * h;
+                if (spin > .25f * MathF.PI) b.AngularVelocity = Scale(b.AngularVelocity, .25f * MathF.PI / spin);
+                var move = Scale(b.Velocity, h);
+                b.Center += move;
+                b.DeltaPosition += move;
+                b.Rotation = Integrate(b.Rotation, b.AngularVelocity, h);
+                b.DeltaRotation = Multiply(b.Rotation, Conjugate(b.StartRotation));
+            }
+            for (int i = 0; i < _manifoldCount; i++)
+                if (_manifolds[i].Active) SolveContact(ref _manifolds[i], bodies, inverseH, false, soft, hard);
+        }
+
+        for (int i = 0; i < _manifoldCount; i++)
+        {
+            ref var m = ref _manifolds[i];
+            if (!m.Active || m.Restitution == 0) continue;
+            ref var a = ref bodies[m.A];
+            ref var b = ref bodies[m.B];
+            for (int k = m.First; k < m.First + m.Count; k++)
+            {
+                ref var p = ref _points[k];
+                if (p.RelativeVelocity > -RestitutionThreshold || p.MaxNormalImpulse == 0) continue;
+                float vn = Dot(m.Normal, RelativeVelocity(a, b, p.AnchorA, p.AnchorB));
+                float impulse = -p.NormalMass * (vn + m.Restitution * p.RelativeVelocity);
+                float total = MathF.Max(p.NormalImpulse + impulse, 0);
+                impulse = total - p.NormalImpulse;
+                p.NormalImpulse = total;
+                p.MaxNormalImpulse = MathF.Max(p.MaxNormalImpulse, impulse);
+                Apply(ref a, ref b, p.AnchorA, p.AnchorB, Scale(m.Normal, impulse));
+            }
+        }
+    }
+
+    private static float InverseOf(float k) => k > 0 ? 1 / k : 0;
+
+    private static float EffectiveMass(in Body a, in Body b, Vector3 ra, Vector3 rb, Vector3 axis)
+    {
+        var ca = Cross(ra, axis);
+        var cb = Cross(rb, axis);
+        return a.InverseMass + b.InverseMass + Dot(ca, a.WorldInverseInertia.Transform(ca)) + Dot(cb, b.WorldInverseInertia.Transform(cb));
+    }
+
+    private static Vector3 RelativeVelocity(in Body a, in Body b, Vector3 ra, Vector3 rb) =>
+        b.Velocity + Cross(b.AngularVelocity, rb) - a.Velocity - Cross(a.AngularVelocity, ra);
+
+    private static void Apply(ref Body a, ref Body b, Vector3 ra, Vector3 rb, Vector3 impulse)
+    {
+        if (a.InverseMass > 0)
+        {
+            a.Velocity -= Scale(impulse, a.InverseMass);
+            a.AngularVelocity -= a.WorldInverseInertia.Transform(Cross(ra, impulse));
+        }
+        if (b.InverseMass > 0)
+        {
+            b.Velocity += Scale(impulse, b.InverseMass);
+            b.AngularVelocity += b.WorldInverseInertia.Transform(Cross(rb, impulse));
+        }
+    }
+
+    private void WarmStart(ref Manifold m, Span<Body> bodies)
+    {
+        ref var a = ref bodies[m.A];
+        ref var b = ref bodies[m.B];
+        for (int k = m.First; k < m.First + m.Count; k++)
+        {
+            ref readonly var p = ref _points[k];
+            var impulse = Scale(m.Normal, p.NormalImpulse) + Scale(m.Tangent1, p.TangentImpulse1) + Scale(m.Tangent2, p.TangentImpulse2);
+            Apply(ref a, ref b, p.AnchorA, p.AnchorB, impulse);
+        }
+    }
+
+    private void SolveContact(ref Manifold m, Span<Body> bodies, float inverseH, bool useBias, Softness soft, Softness hard)
+    {
+        ref var a = ref bodies[m.A];
+        ref var b = ref bodies[m.B];
+        var softness = m.Static ? hard : soft;
+        float totalNormal = 0;
+        for (int k = m.First; k < m.First + m.Count; k++)
+        {
+            ref var p = ref _points[k];
+            // Current separation from the sub-step displacement of both anchors.
+            var d = b.DeltaPosition - a.DeltaPosition + (Rotate(b.DeltaRotation, p.AnchorB) - Rotate(a.DeltaRotation, p.AnchorA));
+            float s = Dot(d, m.Normal) + p.AdjustedSeparation;
+            float bias = 0, massScale = 1, impulseScale = 0;
+            if (s > 0) bias = s * inverseH;
+            else if (useBias)
+            {
+                bias = MathF.Max(softness.BiasRate * s, -MaxPushVelocity);
+                massScale = softness.MassScale;
+                impulseScale = softness.ImpulseScale;
+            }
+            float vn = Dot(m.Normal, RelativeVelocity(a, b, p.AnchorA, p.AnchorB));
+            float impulse = -p.NormalMass * massScale * (vn + bias) - impulseScale * p.NormalImpulse;
+            float total = MathF.Max(p.NormalImpulse + impulse, 0);
+            impulse = total - p.NormalImpulse;
+            p.NormalImpulse = total;
+            p.MaxNormalImpulse = MathF.Max(p.MaxNormalImpulse, impulse);
+            totalNormal += total;
+            Apply(ref a, ref b, p.AnchorA, p.AnchorB, Scale(m.Normal, impulse));
+        }
+        for (int k = m.First; k < m.First + m.Count; k++)
+        {
+            ref var p = ref _points[k];
+            float limit = m.Friction * p.NormalImpulse;
+            var dv = RelativeVelocity(a, b, p.AnchorA, p.AnchorB);
+            float t1 = p.TangentImpulse1 - p.TangentMass1 * Dot(dv, m.Tangent1);
+            float t2 = p.TangentImpulse2 - p.TangentMass2 * Dot(dv, m.Tangent2);
+            float length = MathF.Sqrt(t1 * t1 + t2 * t2);
+            if (length > limit)
+            {
+                float scale = length > 0 ? limit / length : 0;
+                t1 *= scale;
+                t2 *= scale;
+            }
+            var impulse = Scale(m.Tangent1, t1 - p.TangentImpulse1) + Scale(m.Tangent2, t2 - p.TangentImpulse2);
+            p.TangentImpulse1 = t1;
+            p.TangentImpulse2 = t2;
+            Apply(ref a, ref b, p.AnchorA, p.AnchorB, impulse);
+        }
+        if (m.Rolling > 0)
+        {
+            var total = m.RollingImpulse - Scale(b.AngularVelocity - a.AngularVelocity, m.RollingMass);
+            float limit = m.Rolling * totalNormal, length = Length(total);
+            if (length > limit) total = Scale(total, length > 0 ? limit / length : 0);
+            var delta = total - m.RollingImpulse;
+            m.RollingImpulse = total;
+            if (a.InverseMass > 0) a.AngularVelocity -= a.WorldInverseInertia.Transform(delta);
+            if (b.InverseMass > 0) b.AngularVelocity += b.WorldInverseInertia.Transform(delta);
+        }
+    }
+
+    // Continuous collision for bodies that moved farther than their speculative reach. Each one is
+    // swept from its start pose to its end pose against every other body at its end pose, except
+    // other fast bodies, and stopped at the first time of impact. It keeps its velocity, so the
+    // next tick's contacts resolve the impact.
+    private void Continuous()
+    {
+        var bodies = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bodies);
+        Span<bool> fast = bodies.Length <= 1024 ? stackalloc bool[bodies.Length] : new bool[bodies.Length];
+        fast.Clear();
+        int count = 0;
+        for (int i = 0; i < bodies.Length; i++)
+        {
+            ref readonly var b = ref bodies[i];
+            if (!b.Solving) continue;
+            PoseParts(i);
+            if (b.Motion != RigidMotion.Dynamic) continue;
+            float travel = Length(b.DeltaPosition) + TurnBound(b.DeltaRotation) * b.MaxExtent;
+            if (travel > .5f * b.MinExtent) (fast[i], count) = (true, count + 1);
+        }
+        if (count == 0) return;
+        for (int i = 0; i < bodies.Length; i++)
+        {
+            if (!fast[i]) continue;
+            ref var f = ref bodies[i];
+            Vector3 c0 = f.Center - f.DeltaPosition, c1 = f.Center;
+            var q0 = f.StartRotation;
+            var q1 = f.Rotation;
+            if (q0.X * q1.X + q0.Y * q1.Y + q0.Z * q1.Z + q0.W * q1.W < 0) q1 = new(-q1.X, -q1.Y, -q1.Z, -q1.W);
+            float travel = Length(f.DeltaPosition) + TurnBound(f.DeltaRotation) * f.MaxExtent;
+            var reach = new Vector3(f.MaxExtent + LinearSlop);
+            Vector3 min = Vector3.Min(c0, c1) - reach, max = Vector3.Max(c0, c1) + reach;
+            float toi = 1;
+            for (int p = 0; p < _parts.Count; p++)
+            {
+                var other = _parts[p];
+                if (other.Body == i || fast[other.Body] && bodies[other.Body].Motion == RigidMotion.Dynamic) continue;
+                if (other.Min.X > max.X || other.Max.X < min.X || other.Min.Y > max.Y || other.Max.Y < min.Y ||
+                    other.Min.Z > max.Z || other.Max.Z < min.Z) continue;
+                for (int k = f.FirstPart; k < f.FirstPart + f.PartCount; k++)
+                {
+                    float t = TimeOfImpact(_parts[k].Probe, other, c0, q0, c1, q1, travel, toi, false);
+                    // Already touching: contacts handle the surface, but the centroid must not cross it.
+                    if (t < 0) t = TimeOfImpact(_parts[k].Core, other, c0, q0, c1, q1, travel, toi, true);
+                    if (t >= 0) toi = MathF.Min(toi, t);
+                }
+            }
+            if (toi >= 1) continue;
+            f.Center = c0 + Scale(c1 - c0, toi);
+            f.Rotation = Lerp(q0, q1, toi);
+            PoseParts(i);
+        }
+    }
+
+    private static Quaternion Lerp(Quaternion a, Quaternion b, float t) => RigidMath.Normalize(new Quaternion(
+        a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t, a.Z + (b.Z - a.Z) * t, a.W + (b.W - a.W) * t));
+
+    // Conservative advancement with a lower bound on the separation. Returns 1 when the sweep
+    // misses before the limit, or -1 when the shapes already touch at the start. A core sweep
+    // starts touching by design. It may sink one slop into a surface, and once inside no deeper.
+    private static float TimeOfImpact(RigidPart probe, RigidPart other, Vector3 c0, Quaternion q0, Vector3 c1,
+        Quaternion q1, float travel, float limit, bool core)
+    {
+        if (!(travel > 0)) return 1;
+        float t = 0, stop = LinearSlop;
+        for (int iteration = 0; iteration < 32; iteration++)
+        {
+            probe.Pose(c0 + Scale(c1 - c0, t), Lerp(q0, q1, t));
+            float distance = RigidCollision.Separation(probe, other);
+            if (iteration == 0 && core) stop = distance > 0 ? MathF.Min(distance, LinearSlop) - LinearSlop : distance;
+            else if (distance <= stop) return iteration == 0 ? -1 : t;
+            t += (distance - stop + .5f * LinearSlop) / travel;
+            if (t >= limit) return 1;
+        }
+        return t;
+    }
+
+    private struct Body
+    {
+        public RigidMotion Motion;
+        public Vector3 LocalCenter, Center, Velocity, AngularVelocity;
+        public Quaternion Rotation;
+        public float Mass, InverseMass, Friction, Restitution, MinExtent, MaxExtent, SleepTime;
+        public Mat3 InverseInertia, WorldInverseInertia;
+        public bool Sleeping, Solving;
+        public int FirstPart, PartCount;
+        public Vector3 DeltaPosition;
+        public Quaternion StartRotation, DeltaRotation;
+    }
+
+    private struct Manifold
+    {
+        public ulong Key;
+        public int A, B, First, Count;
+        public Vector3 Normal, Tangent1, Tangent2;
+        public float Friction, Restitution, Rolling, RollingMass;
+        public Vector3 RollingImpulse;
+        public bool Active, Static;
+    }
+
+    private struct Point
+    {
+        public Vector3 AnchorA, AnchorB;
+        public float Separation, AdjustedSeparation, RelativeVelocity;
+        public float NormalImpulse, TangentImpulse1, TangentImpulse2, MaxNormalImpulse;
+        public float NormalMass, TangentMass1, TangentMass2;
+        public uint Id;
+    }
+}
