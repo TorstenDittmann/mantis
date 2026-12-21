@@ -399,12 +399,33 @@ public sealed class LoopHost : IDisposable
             ["reloads"] = new JsonArray([.. Reloads.Select(r => r.DeepClone())]),
             ["audio"] = Audio.Report()
         };
+        // Startup through the first usable frame, and whether frames reached the window.
+        foreach (var (name, section) in Sections(json =>
+        {
+            Renderer.WriteStartup(json);
+            Renderer.WritePipelines(json);
+            if (Window != null) Renderer.WritePresentation(json);
+        }))
+            report[name] = section;
         if (Options.Profile)
             report["profile"] = new JsonObject
             {
                 ["frameMs"] = Stats(_frameMs), ["submissionMs"] = Stats(_submitMs), ["waitMs"] = Stats(_waitMs)
             };
         return report;
+    }
+
+    private static IEnumerable<(string Name, JsonNode? Value)> Sections(Action<System.Text.Json.Utf8JsonWriter> write)
+    {
+        var buffer = new MemoryStream();
+        using (var json = new System.Text.Json.Utf8JsonWriter(buffer))
+        {
+            json.WriteStartObject();
+            write(json);
+            json.WriteEndObject();
+        }
+        foreach (var (name, value) in JsonNode.Parse(buffer.ToArray())!.AsObject())
+            yield return (name, value?.DeepClone());
     }
 
     private static JsonObject? Stats(List<double> samples)

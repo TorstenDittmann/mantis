@@ -140,20 +140,77 @@ public partial class GpuHost
             json.WriteNumber("bytes", LocalLightBytes);
             json.WriteNumber("buildMs", LocalLightBuildMs);
             json.WriteEndObject();
-            // Totals since the host started. compiled and compileMs count pipelines built when first drawn.
-            var pipelines = Pipelines;
-            json.WriteStartObject("pipelines");
-            json.WriteBoolean("cache", pipelines.Enabled);
-            json.WriteNumber("warmed", pipelines.Warmed);
-            json.WriteNumber("warmMs", pipelines.WarmMs);
-            json.WriteNumber("hits", pipelines.Hits);
-            json.WriteNumber("compiled", pipelines.Compiled);
-            json.WriteNumber("compileMs", pipelines.CompileMs);
-            if (pipelines.Invalidated is null) json.WriteNull("invalidated"); else json.WriteString("invalidated", pipelines.Invalidated);
-            json.WriteEndObject();
+            WritePipelines(json);
+            WriteStartup(json);
+            if (Windowed) WritePresentation(json);
             json.WriteEndObject();
         }
         return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
+    }
+
+    /// <summary>
+    /// The pipeline cache's counters as a JSON object named pipelines. Totals since the host started: compiled and
+    /// compileMs count pipelines built when first drawn, served and unused split the warmed ones by whether a frame used them.
+    /// </summary>
+    public void WritePipelines(Utf8JsonWriter json)
+    {
+        var pipelines = Pipelines;
+        json.WriteStartObject("pipelines");
+        json.WriteBoolean("cache", pipelines.Enabled);
+        json.WriteNumber("warmed", pipelines.Warmed);
+        json.WriteNumber("warmMs", pipelines.WarmMs);
+        json.WriteNumber("hits", pipelines.Hits);
+        json.WriteNumber("compiled", pipelines.Compiled);
+        json.WriteNumber("compileMs", pipelines.CompileMs);
+        if (pipelines.Invalidated is null) json.WriteNull("invalidated"); else json.WriteString("invalidated", pipelines.Invalidated);
+        json.WriteNumber("served", pipelines.Served);
+        json.WriteNumber("unused", pipelines.Unused);
+        json.WriteNumber("pending", pipelines.Pending);
+        json.WriteBoolean("deferred", pipelines.Deferred);
+        json.WriteNumber("maxCompileMs", pipelines.MaxCompileMs);
+        json.WriteNumber("slowCompiles", pipelines.SlowCompiles);
+        json.WriteEndObject();
+    }
+
+    /// <summary>The host's <see cref="Startup"/> timings as a JSON object named startup, in milliseconds.</summary>
+    public void WriteStartup(Utf8JsonWriter json)
+    {
+        var s = Startup;
+        json.WriteStartObject("startup");
+        Number(json, "processMs", s.ProcessMs);
+        json.WriteNumber("deviceMs", Math.Round(s.DeviceMs, 3));
+        json.WriteNumber("pipelineCacheMs", Math.Round(s.PipelineCacheMs, 3));
+        json.WriteNumber("hostMs", Math.Round(s.HostMs, 3));
+        Number(json, "firstDrawMs", s.FirstDrawMs);
+        json.WriteNumber("firstDrawCompiled", s.FirstDrawCompiled);
+        json.WriteNumber("firstDrawCompileMs", Math.Round(s.FirstDrawCompileMs, 3));
+        Number(json, "firstPresentMs", s.FirstPresentMs);
+        Number(json, "processToFirstPresentMs", s.ProcessToFirstPresentMs);
+        json.WriteEndObject();
+    }
+
+    /// <summary>The window's <see cref="Presentation"/> counts as a JSON object named presentation.</summary>
+    public void WritePresentation(Utf8JsonWriter json)
+    {
+        var p = Presentation;
+        json.WriteStartObject("presentation");
+        json.WriteNumber("presented", p.Presented);
+        json.WriteNumber("missed", p.Missed);
+        json.WriteNumber("skipped", p.Skipped);
+        json.WriteNumber("submissions", p.Submissions);
+        json.WriteNumber("visibleDrawCalls", p.VisibleDrawCalls);
+        json.WriteNumber("hiddenDrawCalls", p.HiddenDrawCalls);
+        json.WriteNumber("restores", p.Restores);
+        Number(json, "lastRestoreMs", p.LastRestoreMs);
+        json.WriteNumber("maxRestoreMs", Math.Round(p.MaxRestoreMs, 3));
+        json.WriteBoolean("lost", DrawableLost);
+        json.WriteEndObject();
+    }
+
+    private static void Number(Utf8JsonWriter json, string name, double? value)
+    {
+        if (value is double v) json.WriteNumber(name, Math.Round(v, 3));
+        else json.WriteNull(name);
     }
 
     private void Pass(Utf8JsonWriter json, string name, FrameStage stage, double? ms)

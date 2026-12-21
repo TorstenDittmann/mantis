@@ -15,6 +15,9 @@ namespace Mantis.Gpu;
 // recipe format discards the whole cache.
 public static unsafe partial class Api
 {
+    /// <summary>A compile at first use longer than one 60 Hz frame is an outlier.</summary>
+    private const double SlowCompileMs = 1000.0 / 60;
+
     /// <summary>Raise when the recipe encoding or key changes, so older caches are discarded.</summary>
     private const int RecipeFormat = 2;
 
@@ -31,14 +34,27 @@ public static unsafe partial class Api
         public int Loaded { get; init; }
         /// <summary>Entries dropped when the cache opened: unused for too many sessions, missing shader text or failed to compile.</summary>
         public int Pruned { get; init; }
-        /// <summary>Pipelines compiled ahead of use when the cache opened, and the time it took.</summary>
+        /// <summary>Pipelines compiled ahead of use, and the time it took: when the cache opened, or since then for a deferred warm-up.</summary>
         public int Warmed { get; init; }
         public double WarmMs { get; init; }
         /// <summary>Pipelines the renderer asked for that came from the warm cache.</summary>
         public int Hits { get; init; }
+        /// <summary>Distinct warmed pipelines the renderer asked for. The rest, <see cref="Unused"/>, were compiled for nothing so far.</summary>
+        public int Served { get; init; }
+        public int Unused => Math.Max(0, Warmed - Served);
+        /// <summary>Recorded pipelines a deferred warm-up has yet to compile. Always zero for an eager warm-up.</summary>
+        public int Pending { get; init; }
+        /// <summary>True when the cache compiles recorded pipelines between frames instead of when it opens.</summary>
+        public bool Deferred { get; init; }
         /// <summary>Pipelines compiled when the renderer first asked for them, and the time spent compiling them and their shader modules.</summary>
         public int Compiled { get; init; }
         public double CompileMs { get; init; }
+        /// <summary>
+        /// The longest single compile at first use, and how many took longer than a 60 Hz frame. The browser compiles
+        /// asynchronously, so it reports neither.
+        /// </summary>
+        public double MaxCompileMs { get; init; }
+        public int SlowCompiles { get; init; }
         /// <summary>Shader modules reused from the cache and compiled at use.</summary>
         public int ModulesReused { get; init; }
         public int ModulesCompiled { get; init; }
@@ -50,8 +66,8 @@ public static unsafe partial class Api
 
     private sealed class PipelineCounters
     {
-        public int Hits, Compiled, ModulesReused, ModulesCompiled, Loaded, Pruned, Warmed;
-        public double CompileMs, WarmMs;
+        public int Hits, Compiled, ModulesReused, ModulesCompiled, Loaded, Pruned, Warmed, SlowCompiles;
+        public double CompileMs, WarmMs, MaxCompileMs;
         public string? Invalidated, Error;
     }
 
@@ -71,7 +87,10 @@ public static unsafe partial class Api
         // Pipelines compiled when the cache opened, by key, and shader modules by the hash of their text.
         public readonly Dictionary<string, nint> Warm = [];
         public readonly Dictionary<string, nint> Modules = [];
-        public bool Dirty;
+        // Keys a deferred warm-up has yet to compile, in order, and the warm keys handed out at least once.
+        public readonly Queue<string> Pending = [];
+        public readonly HashSet<string> Served = [];
+        public bool Deferred, Dirty;
         public string Shaders => Path.Combine(Directory, "shaders");
         public string Index => Path.Combine(Directory, "index.json");
     }
@@ -81,8 +100,10 @@ public static unsafe partial class Api
     /// and compile every pipeline it recorded for this adapter before returning. Entries that no session used
     /// for <paramref name="keepSessions"/> sessions are dropped first. Call it right after creating the device,
     /// before any shader or pipeline. In the browser the page owns the cache (see gpu.js) and this only reports it.
+    /// With <paramref name="deferWarmup"/> nothing is compiled yet: <see cref="WarmGPUPipelines"/> compiles the
+    /// recorded pipelines a few at a time, and a pipeline asked for first is compiled where it is used.
     /// </summary>
-    public static GPUPipelineStats OpenGPUPipelineCache(nint device, string root, int keepSessions = 4)
+    public static GPUPipelineStats OpenGPUPipelineCache(nint device, string root, int keepSessions = 4, bool deferWarmup = false)
     {
         var owner = Get<Device>(device);
         if (W.IsBrowser || owner.Cache != null) return GetGPUPipelineStats(device);
@@ -112,23 +133,44 @@ public static unsafe partial class Api
             cache.Entries.Remove(key);
             counters.Pruned++;
         }
-        long start = Stopwatch.GetTimestamp();
-        foreach (var (key, entry) in cache.Entries.ToArray())
-        {
-            var handle = Precompile(owner, cache, entry);
-            if (handle != 0) cache.Warm[key] = handle;
-            else
-            {
-                cache.Entries.Remove(key);
-                counters.Pruned++;
-            }
-        }
-        counters.Warmed = cache.Warm.Count;
-        counters.WarmMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        cache.Deferred = deferWarmup;
+        foreach (var key in cache.Entries.Keys) cache.Pending.Enqueue(key);
+        if (!deferWarmup) WarmGPUPipelines(device, double.PositiveInfinity);
         RemoveUnusedShaders(cache);
         cache.Dirty = true;
         FlushGPUPipelineCache(device);
         return GetGPUPipelineStats(device);
+    }
+
+    /// <summary>
+    /// Compile recorded pipelines that a deferred warm-up has not reached yet, until about
+    /// <paramref name="budgetMs"/> passed. Returns how many remain. Cheap when none do.
+    /// </summary>
+    public static int WarmGPUPipelines(nint device, double budgetMs)
+    {
+        var owner = Get<Device>(device);
+        if (owner.Cache is not { } cache || cache.Pending.Count == 0) return 0;
+        var counters = owner.Pipelines;
+        long start = Stopwatch.GetTimestamp();
+        while (cache.Pending.TryDequeue(out var key))
+        {
+            // Pipelines compiled at first use in the meantime, or pruned, need nothing more.
+            if (cache.Entries.TryGetValue(key, out var entry) && !cache.Warm.ContainsKey(key) && !cache.Served.Contains(key))
+            {
+                var handle = Precompile(owner, cache, entry);
+                if (handle != 0) cache.Warm[key] = handle;
+                else
+                {
+                    cache.Entries.Remove(key);
+                    counters.Pruned++;
+                    cache.Dirty = true;
+                }
+            }
+            if (Stopwatch.GetElapsedTime(start).TotalMilliseconds >= budgetMs) break;
+        }
+        counters.Warmed = cache.Warm.Count;
+        counters.WarmMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        return cache.Pending.Count;
     }
 
     /// <summary>Write the cache index if pipelines were recorded or used since the last write. Cheap otherwise.</summary>
@@ -186,8 +228,13 @@ public static unsafe partial class Api
             Warmed = c.Warmed,
             WarmMs = c.WarmMs,
             Hits = c.Hits,
+            Served = owner.Cache?.Served.Count(owner.Cache.Warm.ContainsKey) ?? 0,
+            Pending = owner.Cache?.Pending.Count ?? 0,
+            Deferred = owner.Cache?.Deferred ?? false,
             Compiled = c.Compiled,
             CompileMs = c.CompileMs,
+            MaxCompileMs = c.MaxCompileMs,
+            SlowCompiles = c.SlowCompiles,
             ModulesReused = c.ModulesReused,
             ModulesCompiled = c.ModulesCompiled,
             Entries = owner.Cache?.Entries.Count ?? 0,
@@ -212,6 +259,9 @@ public static unsafe partial class Api
             Warmed = Int("warmed"),
             WarmMs = Number("warmMs"),
             Hits = Int("hits"),
+            Served = Int("served"),
+            Pending = Int("pending"),
+            Deferred = root.TryGetProperty("deferred", out var deferred) && deferred.GetBoolean(),
             // The browser compiles off the calling thread, so only the page knows which pipelines were new.
             Compiled = Int("compiled"),
             CompileMs = local.CompileMs,
@@ -498,6 +548,7 @@ public static unsafe partial class Api
             var (vertexTextures, fragmentTextures, _) = Layouts(pipeline, fragmentSignature, vertexSignature);
             W.RenderPipelineAddRef(warm);
             device.Pipelines.Hits++;
+            cache.Served.Add(key);
             if (cache.Entries.TryGetValue(key, out var used) && used.Idle != 0)
             {
                 used.Idle = 0;
@@ -507,9 +558,14 @@ public static unsafe partial class Api
         }
         long start = Stopwatch.GetTimestamp();
         var variant = Compile(pipeline, fragmentSignature, vertexSignature);
-        device.Pipelines.CompileMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        device.Pipelines.CompileMs += ms;
         if (variant == null) return null;
         device.Pipelines.Compiled++;
+        device.Pipelines.MaxCompileMs = Math.Max(device.Pipelines.MaxCompileMs, ms);
+        if (ms > SlowCompileMs) device.Pipelines.SlowCompiles++;
+        // A deferred warm-up skips a recipe compiled here.
+        if (key != null) cache!.Served.Add(key);
         if (key != null)
         {
             cache!.Entries[key] = new CacheEntry

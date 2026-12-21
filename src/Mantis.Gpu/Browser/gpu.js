@@ -279,8 +279,12 @@ const CACHE_FORMAT = 1;
 const cache = {
     enabled: false, store: null, keep: 4, invalidated: null, error: null,
     loaded: 0, pruned: 0, warmed: 0, warmMs: 0, hits: 0, compiled: 0, modulesReused: 0, modulesCompiled: 0,
+    // Pipelines still compiling ahead of use while a deferred warm-up runs.
+    pending: 0, deferred: false,
     // Recipe JSON -> sessions since last use. Hash -> { code, module }. Recipe JSON -> compiled pipeline.
     entries: new Map(), modules: new Map(), warm: new Map(),
+    // Recipe JSON of warmed pipelines the page asked for, at least once.
+    served: new Set(),
     key: '', driver: '', dirty: false, saving: null,
 };
 // Shader module -> hash of its WGSL; bind group layout -> entries; pipeline layout -> its groups' entries.
@@ -324,7 +328,7 @@ const openDatabase = () => {
     return databaseRequest(request);
 };
 
-async function openCache(keep) {
+async function openCache(keep, defer) {
     const start = performance.now();
     const info = adapter.info ?? {};
     cache.key = [info.vendor, info.architecture, info.device].map(part => part ?? '').join('|');
@@ -361,8 +365,11 @@ async function openCache(keep) {
         return;
     }
     cache.enabled = true;
-    // Compile everything in parallel. A recipe that no longer compiles is dropped.
-    await Promise.all([...cache.entries.keys()].map(async key => {
+    cache.deferred = defer;
+    cache.pending = cache.entries.size;
+    // Compile everything in parallel. A recipe that no longer compiles is dropped. A deferred warm-up lets the page
+    // start meanwhile; a pipeline asked for before its compile finished is compiled again where it is first used.
+    const warming = Promise.all([...cache.entries.keys()].map(async key => {
         const recipe = JSON.parse(key);
         try {
             const descriptor = {
@@ -371,16 +378,22 @@ async function openCache(keep) {
                 vertex: { ...recipe.vertex, module: cache.modules.get(recipe.vertex.module).module },
             };
             if (recipe.fragment) descriptor.fragment = { ...recipe.fragment, module: cache.modules.get(recipe.fragment.module).module };
-            cache.warm.set(key, await device.createRenderPipelineAsync(descriptor));
+            const pipeline = await device.createRenderPipelineAsync(descriptor);
+            // A deferred warm-up keeps only pipelines nobody compiled at use in the meantime.
+            if (!cache.served.has(key)) cache.warm.set(key, pipeline);
         } catch {
             cache.entries.delete(key);
             cache.pruned++;
+        } finally {
+            cache.pending--;
         }
-    }));
-    cache.warmed = cache.warm.size;
-    cache.warmMs = performance.now() - start;
-    cache.dirty = true;
-    await saveCache();
+    })).then(() => {
+        cache.warmed = cache.warm.size;
+        cache.warmMs = performance.now() - start;
+        cache.dirty = true;
+        return saveCache();
+    });
+    if (!defer) await warming;
 }
 
 // Write the record when pipelines were recorded or used since the last write. Only one write runs at a time.
@@ -428,6 +441,7 @@ const pipelineStats = () => JSON.stringify({
     invalidated: cache.invalidated, loaded: cache.loaded, pruned: cache.pruned, warmed: cache.warmed,
     warmMs: cache.warmMs, hits: cache.hits, compiled: cache.compiled, modulesReused: cache.modulesReused,
     modulesCompiled: cache.modulesCompiled, entries: cache.entries.size, error: cache.error,
+    served: [...cache.served].filter(key => cache.warm.has(key)).length, pending: cache.pending, deferred: cache.deferred,
 });
 
 /** The pipeline cache counters, as C# reads them through Api.GetGPUPipelineStats. */
@@ -600,6 +614,7 @@ const imports = {
         const warm = key && cache.warm.get(key);
         if (warm) {
             cache.hits++;
+            cache.served.add(key);
             if (cache.entries.get(key) !== 0) {
                 cache.entries.set(key, 0);
                 cache.dirty = true;
@@ -608,6 +623,8 @@ const imports = {
         }
         cache.compiled++;
         if (key) {
+            // Marks a recipe a deferred warm-up has not finished, so its late result is not kept as unused.
+            cache.served.add(key);
             cache.entries.set(key, 0);
             cache.dirty = true;
         }
@@ -679,7 +696,8 @@ const imports = {
 /**
  * Open the adapter and device before .NET starts, then register the imports. Call once per page.
  * pipelineCache: false turns the pipeline cache off; { keep: n } prunes entries unused for n page loads (default 4).
- * With the cache on, every pipeline an earlier load recorded is compiled before this returns.
+ * With the cache on, every pipeline an earlier load recorded is compiled before this returns, unless
+ * { defer: true } lets them compile in the background while the page starts.
  * Returns the device, or null when the browser has no WebGPU.
  */
 export async function install(dotnetRuntime, target, { pipelineCache = true, ...options } = {}) {
@@ -705,7 +723,7 @@ export async function install(dotnetRuntime, target, { pipelineCache = true, ...
             errors.push(`Device lost: ${info.message}`);
         });
         if (pipelineCache && typeof indexedDB !== 'undefined')
-            await openCache(Number.isInteger(pipelineCache.keep) ? pipelineCache.keep : 4);
+            await openCache(Number.isInteger(pipelineCache.keep) ? pipelineCache.keep : 4, pipelineCache.defer === true);
     }
     runtime.setModuleImports('mantis-gpu', imports);
     return device ?? null;
