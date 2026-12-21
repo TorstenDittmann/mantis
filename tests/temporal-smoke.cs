@@ -56,6 +56,11 @@ static Shot[] Study()
     // A still camera while the box sweeps over the wall: what the box uncovers has no motion of its own.
     for (var i = 1; i < 11; i++)
         shots.Add(moving with { Name = $"sweep-{i}", Box = moving.Box + .1 * i });
+    // A quarter world unit spans 11.6 pixels here. The far ring must catch
+    // the newly exposed strip even where the local wall has zero velocity.
+    var fast = moving with { Box = moving.Box + 1.25 };
+    shots.Add(fast with { Name = "fast" });
+    shots.Add(fast with { Name = "stopped" });
     shots.Add(moving with { Name = "sweep-reference", Feedback = null, Box = moving.Box + 1 });
     shots.AddRange(Enumerable.Range(0, 5).Select(i => new Shot($"pose-a-{i}")));
     var poseB = new Shot("", Camera: (-.3, .5), Cut: 1);
@@ -163,6 +168,13 @@ void Verify(JsonNode[] frames, Picture[] images, string label)
     for (var y = top; y < bottom; y++)
         for (var x = 2; x < 40; x++)
             Check.That(sweep.At(x, y) == wall, (label, x, y, sweep.At(x, y), wall));
+    // After the sudden stop, only the previous motion texture sees the sweep.
+    int oldEdge = Column(-.12 - .25 - .11, 3.7), newEdge = Column(.13 - .25 - .11, 3.7);
+    foreach (var name in new[] { "fast", "stopped" })
+    {
+        var exposed = Image(name).Deviation((oldEdge + 1, top, newEdge - 3, bottom), wall);
+        Check.That(exposed.Max <= 6 && exposed.Mean <= 1, (label, name, exposed.Max, exposed.Mean));
+    }
     var trail = 0.0;
     for (var i = 1; i < 11; i++)
     {
