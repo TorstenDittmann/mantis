@@ -11,6 +11,12 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. You write a gam
 
 ## Features
 
+| 3D with editable voxels | 2D sprites |
+| :---: | :---: |
+| ![First-person view of a snowy outpost built from voxels](docs/outpost.jpg) | ![A spaceship fires at an enemy above a planet](docs/starfall.png) |
+| **Point and spot lights with shadows** | **Skeletal animation** |
+| ![A lantern lights a courtyard at night](docs/lamplighter.jpg) | ![A manta ray swims over a coral reef](docs/pelagic.jpg) |
+
 - **Physics:** rigid bodies, breakable joints, character movement and climbing
 - **Game AI:** behavior trees, sight and hearing, navigation meshes and crowds
 - **Worlds:** editable voxels with streaming and saved edits
@@ -127,7 +133,11 @@ Record a run, change the code and record it again. `compare` finds the first tic
 {"equal":false,"difference":{"tick":15,"objectId":"goal","field":"rescued","expected":0,"actual":1}}
 ```
 
-`mantis inspect after.json duck-1 --tick 15` then shows that object's fields, its last change and the events on that tick. Coding agents get the same tools through the [MCP server](docs/agents.md), so they can build a game, run it and check their own changes. [Connect your client](docs/beta-start.md#connect-an-agent) to try it.
+`mantis review` puts both runs side by side on one timeline.
+
+![Two runs of the starter game at tick 15. The first misses the duck and the second rescues it](docs/tick-review.webp)
+
+`mantis inspect after.json duck-1 --tick 15` shows that object's fields, its last change and the events on that tick. Coding agents get the same tools through the [MCP server](docs/agents.md), so they can build a game, run it and check their own changes. [Connect your client](docs/beta-start.md#connect-an-agent) to try it.
 
 ## Use the CLI
 
