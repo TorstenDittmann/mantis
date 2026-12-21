@@ -79,7 +79,7 @@ Noise is most of the cost of a tile. WebAssembly has not been measured.
 ## Limits
 
 - A heightmap has one height per position. Use [voxels](voxels.md) or meshes for caves and overhangs.
-- `RigidWorld`, `PhysicsBody` and moving boxes do not collide with terrain yet.
+- `RigidWorld`, `PhysicsBody` and moving boxes do not collide with terrain yet. A [ragdoll](animation.md#ragdolls) therefore falls through it, and `Physics3D.FindStanding` does not look for it.
 - Detail levels switch at once. Keep `LodPixelError` near one pixel to hide it.
 - Heights are limited to ±8,192 units and positions to ±131,072 units.
 - Coarse levels also cast the shadows.

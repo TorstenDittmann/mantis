@@ -10,19 +10,26 @@ public enum RigidJointKind
     /// <summary>Pulls two anchors toward a rest length, with optional length limits.</summary>
     Spring,
     /// <summary>Keeps two anchors within a length. It goes slack below that length and never pushes.</summary>
-    Rope
+    Rope,
+    /// <summary>Holds one point together. The bodies swing within a cone and twist within limits.</summary>
+    Ball
 }
 
 /// <summary>
 /// A read-only view of one joint. Force and torque are the mean reaction over the latest tick.
 /// Drift is the constraint error in world units: the gap between the two sides of a hinge, or how
 /// far a rope or spring exceeds its length limits. AngularDrift is the hinge's axis misalignment
-/// or limit overshoot in radians, whichever is larger. A broken joint reports its error but holds nothing.
+/// or limit overshoot in radians, whichever is larger. A ball joint's Angle is its swing from the middle of its
+/// cone, its Axis is body B's axis, and AngularDrift is how far it exceeds its limits. A broken joint reports its error but holds nothing.
 /// Reseating means that a repaired joint is still pulling its bodies together.
 /// </summary>
 public readonly record struct RigidJointState(
     RigidJointKind Kind, int BodyA, int BodyB, Vector3 AnchorA, Vector3 AnchorB, Vector3 Axis, float Angle, float Length,
-    float Force, float Torque, float Drift, float AngularDrift, bool Broken, long BrokenTick, bool Reseating);
+    float Force, float Torque, float Drift, float AngularDrift, bool Broken, long BrokenTick, bool Reseating)
+{
+    /// <summary>A ball joint's turn about its axis, from -π to π.</summary>
+    public float Twist { get; init; }
+}
 
 public sealed partial class RigidWorld
 {
@@ -32,6 +39,8 @@ public sealed partial class RigidWorld
     private readonly List<JointData> _joints = [];
     // Body pairs whose contacts are disabled by an intact joint.
     private readonly HashSet<ulong> _linked = [];
+    // Pairs that never collide, in the order they were given.
+    private readonly List<ulong> _ignored = [];
     private int _removedJoints;
 
     /// <summary>Joint stiffness in hertz. It is capped at a quarter of the sub-step rate.</summary>
@@ -126,6 +135,7 @@ public sealed partial class RigidWorld
             drift = length;
             turn = MathF.Max(Length(AxisError(axis, Rotate(b.Rotation, j.LocalAxisB))), MathF.Max(j.Lower - angle, angle - j.Upper));
         }
+        else if (j.Kind == RigidJointKind.Ball) return BallState(j, a, b, pa, pb, length);
         else drift = MathF.Max(0, MathF.Max(j.Lower - length, length - j.Upper));
         return new(j.Kind, j.A, j.B, pa, pb, axis, angle, length, j.Force, j.Torque, drift, turn, j.BrokenTick >= 0, j.BrokenTick, j.Reseating);
     }
@@ -208,15 +218,21 @@ public sealed partial class RigidWorld
     {
         j.BrokenTick = tick;
         j.Reseating = false;
-        j.PointImpulse = j.AngularImpulse = default;
-        j.SpringImpulse = j.LowerImpulse = j.UpperImpulse = j.FrictionImpulse = 0;
+        Clear(ref j);
         Wake(ref Get(j.A));
         Wake(ref Get(j.B));
+    }
+
+    private static void Clear(ref JointData j)
+    {
+        j.PointImpulse = j.AngularImpulse = j.DriveImpulse = default;
+        j.SpringImpulse = j.LowerImpulse = j.UpperImpulse = j.FrictionImpulse = 0;
     }
 
     private void Relink()
     {
         _linked.Clear();
+        _linked.UnionWith(_ignored);
         foreach (var j in _joints)
             if (!j.Collide && j.BrokenTick < 0) _linked.Add(PairKey(j.A, j.B));
     }
@@ -242,7 +258,7 @@ public sealed partial class RigidWorld
         {
             ref readonly var a = ref bodies[j.A];
             ref readonly var b = ref bodies[j.B];
-            j.Active = j.BrokenTick < 0 && (a.Motion == RigidMotion.Dynamic && a.Solving || b.Motion == RigidMotion.Dynamic && b.Solving);
+            j.Active = j.BrokenTick < 0 && !a.Disabled && !b.Disabled && (a.Motion == RigidMotion.Dynamic && a.Solving || b.Motion == RigidMotion.Dynamic && b.Solving);
             j.LinearSum = j.AngularSum = default;
         }
     }
@@ -322,7 +338,12 @@ public sealed partial class RigidWorld
             var axis = Rotate(a.Rotation, j.LocalAxisA);
             // The axis turned since the impulse was found. Keep only the part that is still perpendicular.
             j.AngularImpulse -= Scale(axis, Dot(axis, j.AngularImpulse));
-            ApplyAngular(ref a, ref b, j.AngularImpulse + Scale(axis, j.FrictionImpulse + j.LowerImpulse - j.UpperImpulse));
+            ApplyAngular(ref a, ref b, j.AngularImpulse + Scale(axis, j.FrictionImpulse + j.LowerImpulse - j.UpperImpulse + j.DriveImpulse.X));
+            Apply(ref a, ref b, ra, rb, j.PointImpulse);
+        }
+        else if (j.Kind == RigidJointKind.Ball)
+        {
+            ApplyAngular(ref a, ref b, BallImpulse(j, a, b));
             Apply(ref a, ref b, ra, rb, j.PointImpulse);
         }
         else
@@ -363,6 +384,7 @@ public sealed partial class RigidWorld
         Vector3 ra = Rotate(a.Rotation, j.LocalAnchorA), rb = Rotate(b.Rotation, j.LocalAnchorB);
         var d = b.Center - a.Center + (rb - ra);
         if (j.Kind == RigidJointKind.Hinge) SolveHinge(ref j, ref a, ref b, ra, rb, d, h, inverseH, useBias, soft);
+        else if (j.Kind == RigidJointKind.Ball) SolveBall(ref j, ref a, ref b, ra, rb, d, h, inverseH, useBias, soft);
         else
         {
             float length = Length(d);
@@ -407,6 +429,18 @@ public sealed partial class RigidWorld
         var hold = Scale(pointMass.Transform(Cross(turnB, rb) + Cross(turnA, ra)), -1);
         float axialMass = InverseOf(Dot(axis, turnA + turnB + a.WorldInverseInertia.Transform(Cross(ra, hold)) +
             b.WorldInverseInertia.Transform(Cross(rb, hold))));
+        if (j.DriveTorque > 0)
+        {
+            // Measured from the latest angle, so a drive that crosses a half turn stays continuous.
+            float error = HingeAngle(j, a, b, axis, j.Angle) - j.DriveAngle, limit = j.DriveTorque * h;
+            var drive = Softness.Make(j.DriveHertz, j.DriveDamping, h);
+            float speed = Dot(axis, b.AngularVelocity - a.AngularVelocity);
+            float total = j.DriveImpulse.X - axialMass * drive.MassScale * (speed + drive.BiasRate * error) -
+                drive.ImpulseScale * j.DriveImpulse.X;
+            total = MathF.Max(-limit, MathF.Min(limit, total));
+            ApplyAxial(ref j, ref a, ref b, ra, rb, axis, hold, total - j.DriveImpulse.X);
+            j.DriveImpulse.X = total;
+        }
         if (j.Friction > 0)
         {
             float limit = j.Friction * h;
@@ -451,7 +485,7 @@ public sealed partial class RigidWorld
         Apply(ref a, ref b, ra, rb, impulse);
         if (useBias) return;
         j.LinearSum += j.PointImpulse;
-        j.AngularSum += j.AngularImpulse + Scale(axis, j.FrictionImpulse + j.LowerImpulse - j.UpperImpulse);
+        j.AngularSum += j.AngularImpulse + Scale(axis, j.FrictionImpulse + j.LowerImpulse - j.UpperImpulse + j.DriveImpulse.X);
     }
 
     // Velocity change at the shared point per unit impulse, one column per axis.
@@ -477,6 +511,15 @@ public sealed partial class RigidWorld
         public bool Collide, Active, Reseating, Removed;
         public long BrokenTick;
         public Vector3 PointImpulse, AngularImpulse, LinearSum, AngularSum;
+        // A drive pulls body B toward a rotation in body A's frame, or a hinge toward an angle.
+        public Quaternion DriveRotation;
+        public float DriveAngle, DriveHertz, DriveDamping, DriveTorque;
+        // A hinge keeps its drive impulse in X.
+        public Vector3 DriveImpulse;
+        // A ball joint's cone, in body A's frame. Its swing impulse is SpringImpulse, its twist limits are
+        // Lower and Upper, and its friction is AngularImpulse.
+        public Vector3 LocalCone;
+        public float Swing;
         public float SpringImpulse, LowerImpulse, UpperImpulse, FrictionImpulse, Angle, Force, Torque;
     }
 }

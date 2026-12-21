@@ -431,7 +431,7 @@ public sealed partial class CharacterMotor
         return Free(columnMin, columnMax, solids, platforms, elapsed) && Free(slabMin, slabMax, solids, platforms, elapsed);
     }
 
-    private static bool Free(Vector3 min, Vector3 max, ReadOnlySpan<PhysicsBox> solids,
+    internal static bool Free(Vector3 min, Vector3 max, ReadOnlySpan<PhysicsBox> solids,
         ReadOnlySpan<MovingBox> platforms, float elapsed)
     {
         foreach (ref readonly var solid in solids)

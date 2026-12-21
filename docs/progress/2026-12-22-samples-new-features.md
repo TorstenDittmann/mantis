@@ -18,7 +18,7 @@ Tried and left out: baking Lamplighter darkened it, because its lanterns fade an
 
 | Check | Result |
 | --- | --- |
-| `dotnet test -c Release` | 1,238 passed, 1 skipped |
+| `dotnet test -c Release` | 1,259 passed, 1 skipped |
 | `dotnet run tests/examples-smoke.cs` | Passed |
 | `threshold-smoke`, `clerestory-smoke`, `undercroft-smoke` with web exports, `cloister-smoke` | Passed |
 | `Mantis.ThresholdBench -- --check` | Zero bytes allocated over 960 frames |
