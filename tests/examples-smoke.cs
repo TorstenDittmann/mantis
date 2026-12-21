@@ -224,9 +224,25 @@ return await Check.Run(() =>
             }
         Check.That(hall >= 12 && gate >= 6, (hall, gate));
     }
+    {
+        // The courier turns back from its detour once the cut is open, and the cut survives eviction.
+        var (_, frames) = Replay("Ridgeway", 2153);
+        Check.Equal("60:dug 120:broken 1099:evicted 1109:delivered 1378:restored 2153:returned", string.Join(" ",
+            frames.SelectMany(f => f!["events"]!.AsArray().Select(e => $"{f["tick"]}:{e!["kind"]}"))));
+        int crossed = 0;
+        for (int tick = 2; tick < frames.Count; tick++)
+        {
+            var (was, now) = (State(frames, tick - 1)["courier"]!, State(frames, tick)["courier"]!);
+            Check.That((bool)now["grounded"]! && Math.Abs((double)now["y"]! - (double)now["ground"]!) < .002, (tick, now));
+            if ((double)was["x"]! < 0 == (double)now["x"]! < 0) continue;
+            Check.That(Math.Abs((double)now["z"]!) < 2, (tick, now));
+            crossed++;
+        }
+        Check.Equal(2, crossed);
+    }
     // The generators for these films previously collapsed whole rows of triangles.
     foreach (var name in new[] { "Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold",
-        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Cloister" })
+        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Cloister", "Ridgeway" })
     {
         var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", name), "--no-build", "--tick", 60],
             Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
@@ -235,7 +251,7 @@ return await Check.Run(() =>
         Check.That(!Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (name, report["issues"]));
     }
     Console.WriteLine("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, " +
-        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Cloister and the Drillyard drill.");
+        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Cloister, Ridgeway and the Drillyard drill.");
     return Task.CompletedTask;
 });
 

@@ -6,17 +6,18 @@ public sealed partial class NavMesh
     private const float MinPortal = .001f; // Narrower openings are rounding gaps between touching solids.
     private const float StepMargin = .05f; // The least depth of a tread, and the distance to keep from its corners.
 
-    /// <summary>A convex piece of the mesh: an XZ rectangle on a plane.</summary>
-    private sealed class Cell(Rect r, float px, float pz, float y, float gx, float gz, bool ramp)
+    /// <summary>A convex piece of the mesh: an XZ rectangle on a plane or on the terrain.</summary>
+    private sealed class Cell(Rect r, float px, float pz, float y, float gx, float gz, bool ramp, Patch? patch = null)
     {
         public readonly float X0 = r.X0, Z0 = r.Z0, X1 = r.X1, Z1 = r.Z1, Gx = gx, Gz = gz;
         public readonly bool Ramp = ramp;
+        public readonly Patch? Patch = patch;
         public Link[] Links = [];
         public int Mark;
 
-        public float Height(double x, double z) => (float)(y + (x - px) * Gx + (z - pz) * Gz);
+        public float Height(double x, double z) => (float)(Patch?.Height(x, z) ?? y + (x - px) * Gx + (z - pz) * Gz);
         public bool Contains(double x, double z) => x >= X0 && x <= X1 && z >= Z0 && z <= Z1;
-        public bool Matches(Cell c) => (X0, Z0, X1, Z1, Gx, Gz, Ramp) == (c.X0, c.Z0, c.X1, c.Z1, c.Gx, c.Gz, c.Ramp)
+        public bool Matches(Cell c) => (X0, Z0, X1, Z1, Gx, Gz, Ramp, Patch is null) == (c.X0, c.Z0, c.X1, c.Z1, c.Gx, c.Gz, c.Ramp, c.Patch is null)
             && Height(X0, Z0) == c.Height(X0, Z0);
     }
 
@@ -36,7 +37,7 @@ public sealed partial class NavMesh
     }
 
     // Split every walking height inside the tile into rectangles where the grown solids leave room to stand.
-    private Cell[] Decompose(Rect tile, List<PhysicsBox> solids, List<WalkRamp> ramps)
+    private Cell[] Decompose(Rect tile, List<PhysicsBox> solids, List<WalkRamp> ramps, Patch? patch)
     {
         float tall = 2 * Body.HalfSize.Y;
         var cells = new List<Cell>();
@@ -57,6 +58,9 @@ public sealed partial class NavMesh
                 height = solids[order[i]].Max.Y;
                 floors.Add(grown[order[i]].Clip(tile));
             }
+            if (patch is not null)
+                foreach (var floor in floors)
+                    Separate(patch, height, height, floor, null, blocked);
             foreach (int j in order)
                 if (solids[j].Max.Y > height && solids[j].Min.Y < height + tall - Tolerance) blocked.Add(grown[j].Clip(tile));
             // The motor does not collide with the underside of a ramp, but a body has no business inside one.
@@ -86,9 +90,36 @@ public sealed partial class NavMesh
                 }
                 if (high > Tolerance && low < tall - Tolerance) blocked.Add(shared);
             }
+            if (patch is not null)
+                foreach (var quad in patch.Quads(area))
+                    if (Overlap(patch, ramp, quad).High > Tolerance) blocked.Add(quad);
             Fill(floors, blocked, r => cells.Add(new(r, ramp.Min.X, ramp.Min.Y, ramp.BaseHeight, ramp.Gradient.X, ramp.Gradient.Y, true)));
         }
+        if (patch is not null)
+        {
+            floors.Clear();
+            blocked.Clear();
+            floors.AddRange(patch.Quads(tile));
+            blocked.AddRange(patch.Steep(tile));
+            foreach (int j in order) Separate(patch, solids[j].Min.Y, solids[j].Max.Y, grown[j].Clip(tile), blocked, null);
+            foreach (var ramp in ramps)
+                foreach (var quad in patch.Quads(Footprint(ramp).Clip(tile)))
+                {
+                    var (low, high) = Overlap(patch, ramp, quad);
+                    if (low < -Tolerance && high > Tolerance - tall) blocked.Add(quad);
+                }
+            Fill(floors, blocked, r => cells.Add(new(r, 0, 0, 0, 0, 0, false, patch)));
+        }
         return [.. cells];
+
+        // How far the terrain rises above a ramp inside a quad.
+        static (double Low, double High) Overlap(Patch patch, WalkRamp ramp, Rect quad)
+        {
+            var (low, high) = patch.Heights(quad);
+            float a = ramp.Height(new(quad.X0, 0, quad.Z0)), b = ramp.Height(new(quad.X1, 0, quad.Z0));
+            float c = ramp.Height(new(quad.X0, 0, quad.Z1)), d = ramp.Height(new(quad.X1, 0, quad.Z1));
+            return (low - MathF.Max(MathF.Max(a, b), MathF.Max(c, d)), high - MathF.Min(MathF.Min(a, b), MathF.Min(c, d)));
+        }
 
         static void Add(List<Rect> list, Rect r)
         {
@@ -152,6 +183,7 @@ public sealed partial class NavMesh
     private void Connect((int X, int Z) key, Tile tile)
     {
         var links = new List<Link>();
+        var breaks = new List<float>();
         var near = Around.SelectMany(o => _tiles.TryGetValue((key.X + o.X, key.Z + o.Z), out var t) ? t.Cells : []).ToArray();
         foreach (var a in tile.Cells)
         {
@@ -176,17 +208,53 @@ public sealed partial class NavMesh
             // The motor climbs onto solids, but reaches a ramp only from its own height or from above.
             float up = b.Ramp ? Tolerance : Body.StepHeight + Tolerance, down = Body.StepHeight + Tolerance;
             bool entry = b.Ramp && !a.Ramp;
-            float r0 = Rise(lo), r1 = Rise(hi);
             float from = lo, to = hi;
-            if (!Limit(up - r0, up - r1) || !Limit(r0 + down, r1 + down)) return;
-            // Stay clear of the height where the opening ends. The motor misses a ramp by more than its tolerance.
-            if (from > lo) from += StepMargin;
-            if (to < hi) to -= StepMargin;
-            if (to - from < MinPortal || !Treads()) return;
-            float margin = MathF.Min(StepMargin, (to - from) / 4);
-            if (Meets(from, Rise(from), -1)) from += margin;
-            if (Meets(to, Rise(to), 1)) to -= margin;
-            links.Add(new(a, b, alongZ, at, from, to, side, entry || MathF.Max(Rise(from), Rise(to)) > Tolerance));
+            // Two pieces of terrain always meet at the same height.
+            if (a.Patch is null == b.Patch is null)
+            {
+                if (Limit()) Open();
+                return;
+            }
+            // Between a solid and terrain the difference in height bends at every quad. Join the pieces that touch.
+            breaks.Clear();
+            breaks.Add(lo);
+            (a.Patch ?? b.Patch)!.Breaks(alongZ, at, lo, hi, breaks);
+            breaks.Add(hi);
+            breaks.Sort();
+            float start = float.NaN, end = float.NaN;
+            for (int i = 1; i < breaks.Count; i++)
+            {
+                (from, to) = (breaks[i - 1], breaks[i]);
+                if (from == to || !Limit()) continue;
+                if (from != end)
+                {
+                    Emit();
+                    start = from;
+                }
+                end = to;
+            }
+            Emit();
+
+            void Emit()
+            {
+                if (float.IsNaN(start)) return;
+                var piece = (from, to);
+                (from, to) = (start, end);
+                Open();
+                (from, to) = piece;
+            }
+
+            void Open()
+            {
+                // Stay clear of the height where the opening ends. The motor misses a ramp by more than its tolerance.
+                if (from > lo) from += StepMargin;
+                if (to < hi) to -= StepMargin;
+                if (to - from < MinPortal || !Treads()) return;
+                float margin = MathF.Min(StepMargin, (to - from) / 4);
+                if (Meets(from, Rise(from), -1)) from += margin;
+                if (Meets(to, Rise(to), 1)) to -= margin;
+                links.Add(new(a, b, alongZ, at, from, to, side, entry || Highest() > Tolerance));
+            }
 
             // Whether a step up is deep enough to land on. The motor cannot climb two risers in one tick.
             bool Treads()
@@ -221,12 +289,28 @@ public sealed partial class NavMesh
 
             float Rise(float t) => alongZ ? b.Height(at, t) - a.Height(at, t) : b.Height(t, at) - a.Height(t, at);
 
-            bool Limit(float f0, float f1)
+            float Highest()
             {
-                if (f0 < 0 && f1 < 0) return false;
-                if (f0 < 0) from = MathF.Max(from, lo + (hi - lo) * (f0 / (f0 - f1)));
-                else if (f1 < 0) to = MathF.Min(to, lo + (hi - lo) * (f0 / (f0 - f1)));
-                return true;
+                float most = MathF.Max(Rise(from), Rise(to));
+                if (a.Patch is null != b.Patch is null)
+                    foreach (float t in breaks)
+                        if (t > from && t < to) most = MathF.Max(most, Rise(t));
+                return most;
+            }
+
+            // Shorten a stretch over which the rise is linear to where the motor can take it.
+            bool Limit()
+            {
+                float t0 = from, t1 = to, r0 = Rise(t0), r1 = Rise(t1);
+                return Cut(up - r0, up - r1) && Cut(r0 + down, r1 + down);
+
+                bool Cut(float f0, float f1)
+                {
+                    if (f0 < 0 && f1 < 0) return false;
+                    if (f0 < 0) from = MathF.Max(from, t0 + (t1 - t0) * (f0 / (f0 - f1)));
+                    else if (f1 < 0) to = MathF.Min(to, t0 + (t1 - t0) * (f0 / (f0 - f1)));
+                    return true;
+                }
             }
         }
     }
