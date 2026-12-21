@@ -1,6 +1,6 @@
 # Moving contacts and character traversal
 
-Mantis uses world units per second, Y up and a default 60 Hz simulation tick. Use `System.Numerics` and `Mantis.Core`. A `PhysicsBox` is axis-aligned and stores its center and half extents. A `MovingBox` adds a velocity. Give every actor the same start-of-tick geometry, then advance platforms once after resolving the actors.
+Mantis uses world units per second, Y up and a default simulation rate of 60 ticks per second. Use `System.Numerics` and `Mantis.Core`. A `PhysicsBox` is axis-aligned and stores its center and half extents. A `MovingBox` adds a velocity. Give every actor the same start-of-tick geometry, then advance platforms once after resolving the actors.
 
 ## Carry a character on a moving platform
 

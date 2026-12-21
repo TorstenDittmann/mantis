@@ -1,6 +1,6 @@
 namespace Mantis.Game;
 
-/// <summary>Run one deterministic 60 Hz tick. States must be immutable, including nested references.</summary>
+/// <summary>Run one deterministic tick, 1/60 second. States must be immutable, including nested references.</summary>
 public delegate TState NetworkStep<TState>(TState state, int tick, ReadOnlySpan<PlayerCommand> inputs)
     where TState : struct;
 
