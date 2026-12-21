@@ -1,6 +1,6 @@
 # Rebuild the development SDK
 
-Use this check for the package portion of [REL-07](roadmap/06-release.md). It runs MSBuild from the specified local Git revision, so choose a trusted commit or tag. On Linux use Git and a .NET 11 SDK compatible with the revision's `global.json`. Choose a new output directory.
+Use this check for the package portion of [REL-07](releases.md#release-criteria). It runs MSBuild from the specified local Git revision, so choose a trusted commit or tag. On Linux use Git and a .NET 11 SDK compatible with the revision's `global.json`. Choose a new output directory.
 
 ```sh
 dotnet run tests/reproducibility.cs

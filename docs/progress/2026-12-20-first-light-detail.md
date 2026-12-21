@@ -6,7 +6,7 @@ Run `dotnet run --project samples/FirstLight/Checks -c Release -- detail` to che
 
 ## Timings
 
-Local M3 Pro measurements outside the [candidate record](../roadmap/06-release.md#candidate-record). Two independent offscreen Metal hosts, 1920 × 1080 Standard, scale 1, AO and three 2048² cascades. Seek each to tick 1500 with seed and yaw zero, warm six draws each, then time step through draw at ticks 1501–1740. Alternate which host draws first each tick and reverse the starting order for run 2. The paired runs control for drift but differ from single-host playback. Nearest-rank times in ms.
+Local M3 Pro measurements outside the [candidate record](../releases.md#candidate-record). Two independent offscreen Metal hosts, 1920 × 1080 Standard, scale 1, AO and three 2048² cascades. Seek each to tick 1500 with seed and yaw zero, warm six draws each, then time step through draw at ticks 1501–1740. Alternate which host draws first each tick and reverse the starting order for run 2. The paired runs control for drift but differ from single-host playback. Nearest-rank times in ms.
 
 | Run | Full p95 | Reduced p95 | Full p99 | Reduced p99 | Full CPU submission p95 | Reduced CPU submission p95 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

@@ -87,7 +87,7 @@ Use the same revision and seed for each pair of desktop and browser observations
 | Allow sound, retry, start another rescue, then toggle mute | Only new effects sound. Mute silences both channels. Check both speakers and headphones when available. | Pending |
 | Resize, change display scale and return from background | Canvas fills the available area, the HUD remains legible and held inputs clear. | Pending |
 
-Record an unsupported or untested configuration explicitly. An automated permission test covers fallback behavior. Only a person listening to the output and using the hardware can confirm the physical checks in [PLAY-10](roadmap/02-gameplay.md).
+Record an unsupported or untested configuration explicitly. An automated permission test covers fallback behavior. Only a person listening to the output and using the hardware can confirm the physical checks in [PLAY-10](maintainers.md#playable-games-and-input).
 
 ## Check window and controller features
 

@@ -6,7 +6,7 @@
 
 The profiler now reports the static triangles that survived culling when each tile was filled. The fixture separates near and far poles and checks that each tile draws and reuses as many triangles in total as it draws with caching disabled.
 
-Local M3 Pro results outside the [candidate record](../roadmap/06-release.md#candidate-record). Run the [First Light route](https://github.com/TorstenDittmann/mantis/issues/117) at 1920 × 1080 Standard, scale 1, three 2048 tiles and AO. Seek to tick 1500 with seed and yaw zero, warm with six draws, then time each step through offscreen draw for ticks 1501–1740. Nearest-rank frame times in ms, order AB, BA, AB. These timings predate the profiler correction.
+Local M3 Pro results outside the [candidate record](../releases.md#candidate-record). Run the [First Light route](https://github.com/TorstenDittmann/mantis/issues/117) at 1920 × 1080 Standard, scale 1, three 2048 tiles and AO. Seek to tick 1500 with seed and yaw zero, warm with six draws, then time each step through offscreen draw for ticks 1501–1740. Nearest-rank frame times in ms, order AB, BA, AB. These timings predate the profiler correction.
 
 | Run | Before p95 | After p95 | Before p99 | After p99 |
 | --- | ---: | ---: | ---: | ---: |

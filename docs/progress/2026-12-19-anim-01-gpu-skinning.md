@@ -1,4 +1,4 @@
-**Rigs load several mesh parts and can deform on the GPU, with bounds that culling and cached shadows trust.** This closes `ANIM-01` in [characters](../roadmap/10-characters.md).
+**Rigs load several mesh parts and can deform on the GPU, with bounds that culling and cached shadows trust.** This closes `ANIM-01` in [characters](../high-end-3d.md#characters-physics-and-gameplay-systems).
 
 A rig is now a list of `SkinPart`s. Every mesh node in the active scene becomes a part, in node order: a skinned node uses its skin's palette, and a node without a skin becomes a rigid part bound to its parent node. Up to 64 mesh nodes and 64 skins, one million vertices and three million indices load. `AssetInfo.Parts` names the parts, and `SkinPose.Meshes` and `AddTo` draw them with one shared instance array. The old single-mesh constructor and `pose.Mesh` still work.
 

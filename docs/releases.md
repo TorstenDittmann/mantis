@@ -1,6 +1,6 @@
 # Publishing the Mantis SDK
 
-[Release workflow](../.github/workflows/release.yml) · [GitHub Releases](https://github.com/TorstenDittmann/mantis/releases) · [Qualification checklist](roadmap/06-release.md)
+[Release workflow](../.github/workflows/release.yml) · [GitHub Releases](https://github.com/TorstenDittmann/mantis/releases) · [Qualification area](#release-criteria)
 
 **Pushing a new version tag publishes a public release after all checks pass.** A manual dry run tests the same candidate without creating a GitHub Release. Workflow logs and artifacts have the repository's usual visibility. The workflow never pushes to NuGet.
 
@@ -30,7 +30,7 @@ For a local check, use the .NET 11 SDK and Bash on Linux. Run `dotnet run tests/
 
 ## Publish
 
-Only run these commands for an approved release from a clean checkout of the intended commit. The final command triggers publication. Check the [release criteria](roadmap.md#release-decision) before selecting a stable version.
+Only run these commands for an approved release from a clean checkout of the intended commit. The final command triggers publication. Check the [release criteria](#release-criteria) before selecting a stable version.
 
 ```sh
 tag=$(dotnet run tools/release_tag.cs) &&
@@ -42,4 +42,17 @@ After both workflows succeed, the release job downloads the tested artifact by I
 
 ## Recover from a failure
 
-A failed check prevents publication. For transient infrastructure failures, rerun the workflow for the original tag. For a code fix, prepare a new version and tag. Inspect GitHub Releases for a draft if an upload was interrupted. Check its tag, commit and both assets before deciding how to recover. A moved tag, deleted tag, branch push or manual rehearsal cannot replace a published version. Record the release URL, exact commit, SDK version and digest in the [candidate record](roadmap/06-release.md#candidate-record).
+A failed check prevents publication. For transient infrastructure failures, rerun the workflow for the original tag. For a code fix, prepare a new version and tag. Inspect GitHub Releases for a draft if an upload was interrupted. Check its tag, commit and both assets before deciding how to recover. A moved tag, deleted tag, branch push or manual rehearsal cannot replace a published version. Record the release URL, exact commit, SDK version and digest in the [candidate record](#candidate-record).
+
+## Release criteria
+
+Review the six release areas (01–06) against a single candidate revision. Preserve the CI results, platform measurements, package checksums, known limitations and upgrade results in the release record. An open release blocker keeps the engine in development. The high-end 3D areas (07–11) can progress across releases. Assess migration separately after readiness. The items are GitHub issues labelled `track: release`.
+
+**Goal.** Another developer can reproduce a candidate, install and upgrade it, and verify its performance and compatibility on the supported platforms.
+
+The [release workflow](../.github/workflows/release.yml) implements the build and publication path for REL-07. Follow the [dry run and tagging guide](releases.md). Repeat the [candidate record](#candidate-record) for any stable release.
+
+## Candidate record
+
+
+First [rebuild the same revision twice](reproducibility.md) to compare the original packages and verify notices. Use `--emit-release` to normalize the unsigned SDK, then verify the bytes of the distribution copy with `--verify`. For [fixed desktop captures](hardware-references.md), keep the device and review records with each reference. For a candidate, add a Markdown record to the repository and link it from the [handoff](progress.md). Include the commit, package versions and hashes, clean installation and upgrade commands, CI links and outstanding issues. Record each hardware test with OS, driver, adapter, resolution, quality, workload, sample count, median, p95, worst frame, memory, uploads, startup time and download bytes. Explicitly identify unavailable measurements. Software rendering does not establish a minimum device specification.

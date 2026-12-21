@@ -12,7 +12,7 @@ On Apple M3 Pro, native Metal and Chrome WebGPU passed. Within each host the 23 
 
 ## Measurements
 
-Local comparison outside the [candidate record](../roadmap/06-release.md#candidate-record). The [same external district](2026-12-20-hierarchical-visibility.md) used 1600 × 900, standard quality, four 2048² sun tiles, hierarchical depth and detail, and no temporal antialiasing. Each cell is the median of three run means in milliseconds. Each run used 84 offscreen frames after 20 warm-up frames per view. Mode order was forward, reversed and rotated. Capture and diagnostic count readback were separate. The baseline keeps the existing static cache. The CPU pages mode groups tree casters for direct drawing. GPU uses the same pages with light culling. Cache keeps the original batches with stable vertex declarations and tile reuse. The combined mode enables both options.
+Local comparison outside the [candidate record](../releases.md#candidate-record). The [same external district](2026-12-20-hierarchical-visibility.md) used 1600 × 900, standard quality, four 2048² sun tiles, hierarchical depth and detail, and no temporal antialiasing. Each cell is the median of three run means in milliseconds. Each run used 84 offscreen frames after 20 warm-up frames per view. Mode order was forward, reversed and rotated. Capture and diagnostic count readback were separate. The baseline keeps the existing static cache. The CPU pages mode groups tree casters for direct drawing. GPU uses the same pages with light culling. Cache keeps the original batches with stable vertex declarations and tile reuse. The combined mode enables both options.
 
 | View | Baseline | Pages | GPU | Cache | Both | Frame time change |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

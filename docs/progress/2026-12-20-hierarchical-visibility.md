@@ -12,7 +12,7 @@ The terrace used eight houses at 6 units, two merged proxies at 8 and 13.99, the
 
 ## Measurements
 
-Local comparison outside the [candidate record](../roadmap/06-release.md#candidate-record). Same external district as the [resident baseline](2026-12-20-resident-scene.md), Apple M3 Pro on Metal, macOS 27.2.1, wgpu-native 29.0.1.1, standard quality, 1600 × 900, four 2048² cascades, effects on and TAA off. Each cell lists GPU frustum, then Hi-Z, then Hi-Z plus nested detail. The last mode also moves crown cells into resident pages. It uses 2 m bins for distant crown blocks and building clusters. Shadow submissions remain independent. No external project or assets are required by Mantis.
+Local comparison outside the [candidate record](../releases.md#candidate-record). Same external district as the [resident baseline](2026-12-20-resident-scene.md), Apple M3 Pro on Metal, macOS 27.2.1, wgpu-native 29.0.1.1, standard quality, 1600 × 900, four 2048² cascades, effects on and TAA off. Each cell lists GPU frustum, then Hi-Z, then Hi-Z plus nested detail. The last mode also moves crown cells into resident pages. It uses 2 m bins for distant crown blocks and building clusters. Shadow submissions remain independent. No external project or assets are required by Mantis.
 
 | View | Offscreen frame (ms) | Opaque triangles (M) | GPU opaque pass (ms) | GPU shadows (ms) |
 | --- | ---: | ---: | ---: | ---: |

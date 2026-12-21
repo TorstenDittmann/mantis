@@ -1,6 +1,6 @@
 **The Bridge Wakes · Instinct**
 
-[CAM-02, ANIM-05 and PHYS-03](../roadmap/10-characters.md) remain open. This is a 24-shot film with scene-specific joint motion, contacts and damage. The [shot list](../../samples/BridgeWakes/README.md#the-four-beats) covers the new staging. The final WebGPU build uses [055f501](https://github.com/TorstenDittmann/mantis/commit/055f5015986cf5154edf0a114802e1c7c1f8837f).
+[CAM-02, ANIM-05 and PHYS-03](../high-end-3d.md#characters-physics-and-gameplay-systems) remain open. This is a 24-shot film with scene-specific joint motion, contacts and damage. The [shot list](../../samples/BridgeWakes/README.md#the-four-beats) covers the new staging. The final WebGPU build uses [055f501](https://github.com/TorstenDittmann/mantis/commit/055f5015986cf5154edf0a114802e1c7c1f8837f).
 
 * [Anatomy.cs](../../samples/BridgeWakes/Anatomy.cs) places the grasping legs high on a long front segment. Opposing spines close against the folded blades. Four walking legs support the body. [Hunt.cs](../../samples/BridgeWakes/Hunt.cs) sends the middle and hind feet forward in succession on each side. The descent of the feet, the two gripping hooks, and the 144 m charge drive persistent damage in [Damage.cs](../../samples/BridgeWakes/Damage.cs). A crossing and two supports moved out of the path of the climb.
 * The first launch moved from 53.3 s to 30.6 s. A tracking shot leads into a single close-up that covers every detonation from 33.0 to 34.88 s. [Salvo.cs](../../samples/BridgeWakes/Salvo.cs) leaves the burn marks in place through the roar.

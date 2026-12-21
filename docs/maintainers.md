@@ -1,6 +1,6 @@
 # Maintainer guide
 
-Use this guide when changing the engine. For game authors, start with [projects](projects.md). For MCP client setup, use [agents](agents.md). For the current plan, read the [roadmap](roadmap.md) and [handoff](progress.md).
+Use this guide when changing the engine. For game authors, start with [projects](projects.md). For MCP client setup, use [agents](agents.md). For the current plan, read the [roadmap](https://github.com/users/TorstenDittmann/projects/2) and [handoff](progress.md).
 
 ## Find the owning code
 
@@ -143,4 +143,82 @@ The [headless workflow](../.github/workflows/headless.yml) and [visual workflow]
 
 ## Hand off
 
-Record what changed, the command and result, any unresolved failures, and the next smallest verifiable step. Cite checklist IDs and permanent source paths. Keep temporary output and machine-specific directories out of the handoff. A later agent should be able to reproduce the behavior from a clean checkout.
+Record what changed, the command and result, any unresolved failures, and the next smallest verifiable step. Cite roadmap IDs and their issues and permanent source paths. Keep temporary output and machine-specific directories out of the handoff. A later agent should be able to reproduce the behavior from a clean checkout.
+
+## Track roadmap work
+
+Roadmap items are GitHub issues labelled [`roadmap`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3Aroadmap) and collected in the [Mantis roadmap project](https://github.com/users/TorstenDittmann/projects/2), which shows them by status (todo, in progress, done) and area. Each issue title starts with the item's stable ID, such as `DEV-09` or `LIT-03`, so search by ID. Read the [latest handoffs](progress/README.md), pick an open issue and follow the [maintainer guide](maintainers.md). Parallel work is possible across areas. Issue counts describe checks of different sizes, so they cannot estimate release dates or percent readiness.
+
+Areas 01–06 (`track: release`) define the [release criteria](releases.md#release-criteria). Areas 07–11 (`track: high-end 3d`) follow the [high-end 3D plan](high-end-3d.md).
+
+| Area | Label |
+| --- | --- |
+| [Agent workflow and replay](#agent-workflow-and-replay) | [`area: agent workflow`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3A%22area%3A%20agent%20workflow%22) |
+| [Playable games and input](#playable-games-and-input) | [`area: gameplay`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3A%22area%3A%20gameplay%22) |
+| [Worlds and physics](#worlds-and-physics) | [`area: worlds`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3A%22area%3A%20worlds%22) |
+| [Assets, animation and rendering](#assets-animation-and-rendering) | [`area: assets`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3A%22area%3A%20assets%22) |
+| [Multiplayer](#multiplayer) | [`area: networking`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3A%22area%3A%20networking%22) |
+| [Release qualification](releases.md#release-criteria) | [`area: release`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3A%22area%3A%20release%22) |
+| [High-end 3D rendering](high-end-3d.md#high-end-3d-rendering) | [`area: rendering`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3A%22area%3A%20rendering%22) |
+| [3D asset production and agent tools](high-end-3d.md#3d-asset-production-and-agent-tools) | [`area: production`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3A%22area%3A%20production%22) |
+| [Environments and visual effects](high-end-3d.md#environments-and-visual-effects) | [`area: environments`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3A%22area%3A%20environments%22) |
+| [Characters, physics and gameplay systems](high-end-3d.md#characters-physics-and-gameplay-systems) | [`area: characters`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3A%22area%3A%20characters%22) |
+| [Playable 3D showcases](high-end-3d.md#playable-3d-showcases) | [`area: showcases`](https://github.com/TorstenDittmann/mantis/issues?q=is%3Aissue%20label%3A%22area%3A%20showcases%22) |
+
+GitHub is the source of truth for status, so parallel branches never edit the same checklist lines. The goal and guidance pages change only when an area's plan changes.
+
+1. **Start.** Add the `in progress` label to the issue, or link a pull request to it. Mention the ID in the branch, commits and handoff.
+2. **Partial progress.** Comment on the issue with what was demonstrated, the evidence links and what remains open. Keep the issue open.
+3. **Done.** Close the issue only after its stated behavior passes, with a comment linking the regression test, reproducible benchmark or reviewable result. A pull request that fully satisfies it can say `Closes #N`. When work covers only part of an item, keep it open.
+4. **New work.** Open an issue with the next free ID for the area in the title (`ID · Summary`), and the `roadmap`, area and track labels. Keep existing IDs stable so old handoffs remain useful.
+5. **Regression.** Reopen the issue, note the failing command and keep the earlier evidence in the thread. A green build alone cannot qualify untested devices.
+
+Record significant work as a new handoff file in [progress/](progress/README.md). `dotnet run tools/roadmap.cs -- --check` validates links and handoff names and rejects checkboxes in the guides.
+
+## Area guidance
+
+Goals and guidance for the release areas. The [release qualification](releases.md#release-criteria) and [high-end 3D](high-end-3d.md) areas have their own pages.
+
+### Agent workflow and replay
+
+**Goal.** A coding agent can change a game, reproduce a bad tick and produce evidence without a display or editor.
+
+#### Next experiment
+
+[The workflow benchmark](iteration.md) measures first builds and warm edits in Duck Patrol, compares changed and cached asset preparation and inspects a quiet object at tick 215,999. The [budget tests](../tests/iteration-budget.cs) reject mismatched baselines and excessive noise. DEV-09 remains open until a stable runner produces a repeatable baseline and can enforce it. Keep shared CI timings informational.
+
+### Playable games and input
+
+**Goal.** The same game supports a complete session through native and browser hosts, with accessible controls and recoverable local progress.
+
+#### What to preserve in playable games
+
+Map devices to logical commands at the host boundary. The simulation consumes recorded commands. Keep edge events single-use across catch-up ticks. Use [the desktop input adapter](../src/Mantis.Native/Inputs.cs) and [browser input adapter](../src/Mantis.Web/wwwroot/commands.js) to reproduce a binding conflict.
+
+### Worlds and physics
+
+**Goal.** A game can traverse, change and revisit a large world within known resource limits, with repeatable collision and visibility results.
+
+#### Keep coverage current
+
+Use the [traversal benchmark](world-budgets.md) to compare geometry and staging limits as walls change. Verify uploads return to zero on a steady frame. Keep editable geometry separate from any coarse representation. The loader treats missing chunks as air and retains edits only when [sparse persistence](voxels.md#keep-edits-across-eviction) is enabled.
+
+### Assets, animation and rendering
+
+**Goal.** Prepare the same game content reproducibly, inspect it without a GPU and render it consistently on both hosts.
+
+#### Compare a capture
+
+Collect [desktop reference bundles](hardware-references.md) with a device record, tolerance and review hash. Use [render profiles](render-profiling.md) to pin the preset and report actual samples and shadow resolution. Keep software verification separate from reviewed hardware captures. For ART-08, record adapter, OS, driver, output size, tick, gameplay state, exposure and an explicit tolerance alongside each reference.
+
+#### What to preserve in assets
+
+Keep the prepared format explicit. The runtime currently accepts a single skinned mesh, four influences per vertex and one texture atlas. Preserve static imports while extending the format. Use [Pelagic](../samples/Pelagic) to detect stale deformation and [The Crossing](../samples/Crossing) for lit geometry, shadows and static GLB regression coverage.
+
+### Multiplayer
+
+**Goal.** Two clients converge on a headless authority through lag, packet loss and rejoining. Keep single-player projects and browser reviews independent of a running server.
+
+#### Limits and next experiment
+
+[Relay](../samples/Relay) uses a private test protocol on loopback. The test assigns endpoints locally. Its connection IDs distinguish sessions and carry no proof of identity. Keep it on loopback. The optional [mutual TLS transport](transport.md) uses independent short-lived identities and a versioned handshake. [SecureRelay](../tests/secure-relay-smoke.cs) exercises it on loopback. The [private bridge deployment](../samples/PrivateRelay) qualifies known, managed clients on a single Docker host. It verifies rejection, recovery and certificate replacement between separate network namespaces. Internet service, distributed hosts, browser networking and performance across a WAN remain unqualified.

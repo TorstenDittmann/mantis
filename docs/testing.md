@@ -1,6 +1,6 @@
 # Testing Mantis
 
-Use the [maintainer guide](maintainers.md#select-tests-by-change) to choose additional checks. To validate checklist IDs, evidence links and totals in the [roadmap](roadmap.md), run `dotnet run tools/roadmap.cs -- --check`.
+Use the [maintainer guide](maintainers.md#select-tests-by-change) to choose additional checks. To validate links and handoff names in the [roadmap](https://github.com/users/TorstenDittmann/projects/2) documents, run `dotnet run tools/roadmap.cs -- --check`.
 
 ## Correctness
 

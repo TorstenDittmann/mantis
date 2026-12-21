@@ -1,6 +1,6 @@
 # The Bridge Wakes · One volley and an empty span
 
-[CAM-02](../roadmap/10-characters.md) remains open. The [75-second film](https://smart-sun-179d.yeet.page/) uses a camera path and event sequence specific to this scene. Start at the [rockets](https://smart-sun-179d.yeet.page/?salvo=1) or the [final jump](https://smart-sun-179d.yeet.page/?jump=1). Replay returns to the same point.
+[CAM-02](../high-end-3d.md#characters-physics-and-gameplay-systems) remains open. The [75-second film](https://smart-sun-179d.yeet.page/) uses a camera path and event sequence specific to this scene. Start at the [rockets](https://smart-sun-179d.yeet.page/?salvo=1) or the [final jump](https://smart-sun-179d.yeet.page/?jump=1). Replay returns to the same point.
 
 ## Staging
 

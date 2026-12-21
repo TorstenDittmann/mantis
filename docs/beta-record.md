@@ -46,4 +46,4 @@ The [iteration benchmark](iteration.md) started a new CLI for each operation. Ea
 | [Test merge CI](https://github.com/TorstenDittmann/mantis/actions/runs/50158275565/job/154673965463) | 6.50 s | 2.74 s | 4.72 s | 93 ms |
 | Local shared worker | 36.52 s | 16.61 s | 83.11 s | 1,087 ms |
 
-These are single observations. No performance threshold was evaluated. Long builds can be silent during an MCP request. Allow for a cold compile when setting timeouts. Progress reporting for long builds and measurement on a fixed runner remain useful follow-ups. Desktop hardware, GPU frame times, device memory, audio and physical controller support still need [release qualification](roadmap/06-release.md).
+These are single observations. No performance threshold was evaluated. Long builds can be silent during an MCP request. Allow for a cold compile when setting timeouts. Progress reporting for long builds and measurement on a fixed runner remain useful follow-ups. Desktop hardware, GPU frame times, device memory, audio and physical controller support still need [release qualification](releases.md#release-criteria).

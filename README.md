@@ -2,7 +2,7 @@
 
 Mantis is an open-source **C# game engine for 2D and 3D games**. The same game runs on Windows, macOS, Linux and the web. You can run the simulation without a GPU and inspect any tick through the CLI or an MCP client.
 
-[Quickstart](#quickstart) · [Download the beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.6) · [C# API](docs/projects.md#api) · [MCP setup](docs/beta-start.md#connect-an-agent) · [Roadmap](docs/roadmap.md)
+[Quickstart](#quickstart) · [Download the beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.6) · [C# API](docs/projects.md#api) · [MCP setup](docs/beta-start.md#connect-an-agent) · [Roadmap](https://github.com/users/TorstenDittmann/projects/2)
 
 ![An armored character in a red cape against a foggy, forested ridge](docs/readme/lighting.webp)
 

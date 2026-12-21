@@ -1,6 +1,6 @@
 # macOS Metal hardware record, 2026-12-20
 
-Physical-GPU evidence for the WebGPU desktop host on Apple silicon through wgpu-native's Metal backend. It is the first run of the Metal shader path on Apple hardware. This record follows the [candidate record](../roadmap/06-release.md#candidate-record) fields and the layout of the [Windows WebGPU record](windows-webgpu-2026-12-20.md). It ticks no roadmap checkbox and approves no budget. One machine does not establish a minimum device specification.
+Physical-GPU evidence for the WebGPU desktop host on Apple silicon through wgpu-native's Metal backend. It is the first run of the Metal shader path on Apple hardware. This record follows the [candidate record](../releases.md#candidate-record) fields and the layout of the [Windows WebGPU record](windows-webgpu-2026-12-20.md). It ticks no roadmap checkbox and approves no budget. One machine does not establish a minimum device specification.
 
 ## Revision and fixes
 
