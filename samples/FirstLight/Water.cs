@@ -196,30 +196,38 @@ partial class Film
             float a = 2 * u - 1, b = 1 - 2 * v;
             return V(5 + 24 * a + 43 * a * a * a, -34, -32 + 16 * b + 47 * b * b * b);
         });
-        Parallel.For(0, mesh.Vertices.Length, i =>
+        const int Row = 343;
+        var hits = strikes.ToArray();
+        Parallel.For(0, mesh.Vertices.Length / Row, row =>
+        {
+            for (int i = row * Row; i < (row + 1) * Row; i++) Ripple(i);
+        });
+        Add(mesh, 6, [one]);
+
+        void Ripple(int i)
         {
             var v = mesh.Vertices[i]; var q = v.Position;
             float sum = 0, d = 0; Vector3 velocity = Vector3.Zero;
             Vector2 harmonic = Vector2.Zero;
-            if (q.Z < -4 && q.Z > -60 && Abs(q.X - 6) < 42) foreach (var (hit, power, phase) in strikes)
+            if (q.Z < -4 && q.Z > -60 && Abs(q.X - 6) < 42) foreach (ref readonly var strike in hits.AsSpan())
             {
-                var diff = q - hit;
+                var diff = q - strike.point;
                 float dd = diff.LengthSquared();
                 if (dd > 484) continue;
                 float len = Sqrt(.012f + dd);
-                float w = power / (1 + .095f * dd * dd) * S(22, 13, len);
+                float w = strike.power / (1 + .095f * dd * dd) * S(22, 13, len);
                 // Superpose time-delayed waves. Store the sine/cosine pair
                 // so interference from hundreds of impacts costs one dot
                 // product per vertex at runtime, with no angle wrapping.
-                float lag = phase + PulseFrequency * len / WaveSpeed;
-                harmonic += w * new Vector2(Cos(lag), Sin(lag));
+                float lag = strike.phase + PulseFrequency * len / WaveSpeed;
+                var (sine, cosine) = SinCos(lag);
+                harmonic += w * new Vector2(cosine, sine);
                 velocity += diff * (w / len);
                 sum += w; d += len * w;
             }
             float radius = d / (sum + .000001f);
             var dir = velocity / (sum + .000001f);
             mesh.Vertices[i] = new(q, Y, new(dir.X, dir.Z, Min(1, sum * .121f), radius), harmonic / (sum + .000001f));
-        });
-        Add(mesh, 6, [one]);
+        }
     }
 }

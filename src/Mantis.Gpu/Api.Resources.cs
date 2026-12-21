@@ -690,7 +690,7 @@ public static unsafe partial class Api
                 fragment.TargetCount = (nuint)pipeline.Targets.Length;
                 fragment.Targets = targets;
                 descriptor.Fragment = &fragment;
-                handle = PopScopes(device, PushScopes(device) ? W.DeviceCreateRenderPipeline(device.Handle, &descriptor) : 0, W.RenderPipelineRelease);
+                handle = PopScopes(device, PushScopes(device) ? W.DeviceCreateRenderPipeline(device.Handle, &descriptor, mayWait: true) : 0, W.RenderPipelineRelease);
             }
         }
         if (handle == 0) return null;

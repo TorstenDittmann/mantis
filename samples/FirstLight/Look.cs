@@ -188,7 +188,7 @@ partial class Film
         var source = mesh.Vertices;
         var vertices = new List<Vertex>(source.Length);
         var uv1 = new List<Vector2>(source.Length);
-        var copies = new Dictionary<long, uint>();
+        var copies = new uint[source.Length * 3]; // One more than the copy of a vertex for each axis, or 0.
         var indices = new uint[mesh.Indices.Length];
         for (int i = 0; i < indices.Length; i += 3)
         {
@@ -197,14 +197,14 @@ partial class Film
             for (int k = 0; k < 3; k++)
             {
                 uint at = mesh.Indices[i + k];
-                long key = at * 3L + axis;
-                if (!copies.TryGetValue(key, out uint copy))
+                ref uint copy = ref copies[at * 3 + axis];
+                if (copy == 0)
                 {
-                    copies[key] = copy = (uint)vertices.Count;
+                    copy = (uint)vertices.Count + 1;
                     vertices.Add(source[at] with { Color = Vector4.One });
                     uv1.Add(project(source[at].Position, axis));
                 }
-                indices[i + k] = copy;
+                indices[i + k] = copy - 1;
             }
         }
         return (vertices.ToArray(), indices, uv1.ToArray());
@@ -304,6 +304,7 @@ partial class Film
                 if (kind == 1) { LayFloor(b); continue; }
                 fixedBatches.Add(b with { Mesh = Dress(b.Mesh) });
             }
+            PrepareProxies(fixedBatches);
         }
         // The boots darken the earth where they press into it.
         scene.Batches.Clear();

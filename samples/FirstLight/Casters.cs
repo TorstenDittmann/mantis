@@ -39,20 +39,37 @@ partial class Film
         return full != null ? largest.GetValueOrDefault(full, 1) : 1;
     }
 
+    // Reduce every caster together at load, so none of them stalls a later shot.
+    void PrepareProxies(List<Batch> batches)
+    {
+        var meshes = batches.Where(b => (b.Passes & RenderPass.Shadow) != 0).Select(b => b.Mesh)
+            .Concat(cells.Where(c => !Undergrowth(c.Kind)).Select(c => c.Distant ?? c.Mesh))
+            .Distinct().Where(Reducible).ToArray();
+        // The scales fill a shared table on first use.
+        var limits = Array.ConvertAll(meshes, ProxyLimit);
+        var reduced = new Mesh[meshes.Length];
+        Parallel.For(0, meshes.Length, i => reduced[i] = MeshReducer.ShadowProxy(meshes[i], ProxyShare, limits[i]));
+        for (int i = 0; i < meshes.Length; i++) KeepProxy(meshes[i], reduced[i]);
+    }
+
+    bool Reducible(Mesh mesh) =>
+        mesh.Shading?.Shader.Vertex == null && mesh.Indices.Length / 3 is >= ProxyMinimum and <= MeshReducer.MaxTriangles &&
+        kinds.GetValueOrDefault(mesh) is 2 or 4 or 15 or 18;
+
+    float ProxyLimit(Mesh mesh) => ProxyDeviation / Max(LargestScale(mesh), 1e-3f);
+
+    Mesh? KeepProxy(Mesh mesh, Mesh? proxy)
+    {
+        if (proxy?.Indices.Length >= mesh.Indices.Length * .9f) proxy = null;
+        if (proxy != null) kinds[proxy] = kinds[mesh];
+        return proxies[mesh] = proxy;
+    }
+
     // A depth-only copy, or null for meshes that move in their vertex function, cut out in their maps or are small.
     Mesh? ProxyOf(Mesh mesh)
     {
         if (proxies.TryGetValue(mesh, out var done)) return done;
-        Mesh? proxy = null;
-        int triangles = mesh.Indices.Length / 3;
-        if (mesh.Shading?.Shader.Vertex == null && triangles >= ProxyMinimum && triangles <= MeshReducer.MaxTriangles &&
-            kinds.GetValueOrDefault(mesh) is 2 or 4 or 15 or 18)
-        {
-            proxy = MeshReducer.ShadowProxy(mesh, ProxyShare, ProxyDeviation / Max(LargestScale(mesh), 1e-3f));
-            if (proxy.Indices.Length >= mesh.Indices.Length * .9f) proxy = null;
-            else kinds[proxy] = kinds[mesh];
-        }
-        return proxies[mesh] = proxy;
+        return KeepProxy(mesh, Reducible(mesh) ? MeshReducer.ShadowProxy(mesh, ProxyShare, ProxyLimit(mesh)) : null);
     }
 
     // Add a caster with its detailed mesh in the near cascades and its proxy in the far one.
