@@ -21,6 +21,8 @@ internal sealed partial class AssetPrep
         int Anisotropy, long DiskBytes, long DownloadBytes, long FallbackGpuBytes, TextureFormatCost[] Formats);
 
     private readonly Dictionary<string, TextureCost> _textureCosts = new(StringComparer.Ordinal);
+    // Download sizes are only reported, so they are measured while later textures encode.
+    private readonly Dictionary<string, Task<long>> _downloads = new(StringComparer.Ordinal);
     private readonly List<string> _texturesEncoded = [];
     private long _textureBytes;
 
@@ -102,13 +104,24 @@ internal sealed partial class AssetPrep
         texture.Save(output);
         if (output.Length > TextureFileLimit) throw Error($"A prepared texture from Art/{scene} exceeds 1 GiB.");
         if ((_textureBytes += output.Length) > TextureLimit) throw Error("Prepared textures exceed 2 GiB.");
-        _outputs[name] = output.ToArray();
+        byte[] bytes = output.ToArray();
+        _outputs[name] = bytes;
+        _downloads[name] = Task.Run(() => Compressed(bytes), token);
         _texturesEncoded.Add(name);
         _textureCosts[name] = new TextureCost(scene, use.Name, use.Role.ToString().ToLowerInvariant(), [source.Width, source.Height],
-            width, height, texture.Levels, settings.Anisotropy, output.Length, Compressed(_outputs[name]),
+            width, height, texture.Levels, settings.Anisotropy, output.Length, 0,
             PreparedTexture.ChainBytes(TextureFormat.Rgba8, width, height),
             chains.Select(c => new TextureFormatCost(FormatName(c.Format), c.Data.Length, c.Data.Length)).ToArray());
         return hash + ".mtex";
+    }
+
+    private void FinishDownloads(CancellationToken token)
+    {
+        foreach (var (name, size) in _downloads)
+        {
+            size.Wait(token);
+            _textureCosts[name] = _textureCosts[name] with { DownloadBytes = size.Result };
+        }
     }
 
     private byte[] ReadTexture(string name)
