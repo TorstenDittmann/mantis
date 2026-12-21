@@ -27,6 +27,7 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. The same game r
 ### Rendering
 
 - Shared [WebGPU renderer](docs/render-graph.md) for desktop and browser, with 2D sprites, 3D meshes and instancing
+- [Camera rigs](docs/cameras.md) with follow and aim constraints, wall avoidance, blends and cuts
 - [Multiple cameras](docs/camera-views.md), render textures, picture-in-picture views and lens effects
 - [Cascaded sun shadows](docs/sun-shadows.md), contact shadows and shadow maps for [point lights and spotlights](docs/local-lights.md)
 - [Image-based lighting](docs/environment-lighting.md), [reflection probes](docs/reflections.md), screen-space reflections and ambient occlusion
