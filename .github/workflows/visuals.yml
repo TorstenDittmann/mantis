@@ -201,6 +201,9 @@ jobs:
       - name: Repeat fast moving contacts in WebAssembly
         if: matrix.shard == 'desktop'
         run: dotnet run tests/physics-web-smoke.cs
+      - name: Replay every rigid-body stress scene in WebAssembly
+        if: matrix.shard == 'desktop'
+        run: dotnet run tests/rigid-stress-web-smoke.cs
       - name: Check MCP, pinned replay links and browser takeover
         if: matrix.shard == 'desktop'
         run: dotnet run tests/web-smoke.cs
