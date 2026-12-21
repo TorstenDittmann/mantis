@@ -15,9 +15,10 @@ public sealed partial class ProjectGame : Game
     public override Replay<GameInput> Replay { get; } = new([new(1920, GameInput.None)]);
 
     private readonly Breach _breach = new();
+    private readonly Courier _figure = new();
     private CharacterMotor _courier = null!;
     private bool _jumped, _vaulted, _passed, _arrived;
-    private float _distance, _yaw;
+    private float _yaw;
     private float Seconds => Tick * Physics3D.TickSeconds;
     private readonly AnimationCurve _duck = new(new(10.7f, 0), new(11.65f, .58f),
         new(12.94f, .69f), new(13.13f, 1), new(14.16f, .88f), new(14.88f, 0));
@@ -26,9 +27,10 @@ public sealed partial class ProjectGame : Game
     {
         _courier = new(new(0, 0, 32), new(.235f, .875f, .235f));
         _breach.Reset(Seed);
-        _distance = _yaw = 0;
+        _yaw = 0;
         _jumped = _vaulted = _passed = _arrived = false;
         _steps = 0;
+        _figure.Reset();
         Listen();
     }
 
@@ -63,9 +65,8 @@ public sealed partial class ProjectGame : Game
         }
         _courier.Step(target, solids[..count], jump ? 4.9f : 0, 12);
         var feet = _courier.Feet;
-        _distance += Vector2.Distance(new(before.X, before.Z), new(feet.X, feet.Z));
-        Steps();
         var v = _courier.Velocity;
+        if (_figure.Step(new Vector2(v.X, v.Z).Length(), _courier.Grounded, _duck.Sample(Seconds) > .35f)) Stepped();
         float facing = v.LengthSquared() > .14f ? MathF.Atan2(-v.X, -v.Z) : _arrived ? .75f : 0;
         _yaw += (facing - _yaw) * .09f;
 

@@ -30,7 +30,7 @@ The headless commands require no display or graphics device. They validate the e
 | 423–481 | Jump, clearance above the barricade and ground contact |
 | 780 | The central collision volume opens and 144 fragments receive impulses |
 | 982 | The courier clears the opening |
-| 1092–1114 | The courier’s goggles, sleeve chevrons and pack beside the canvas-covered truck |
+| 1092–1114 | The courier’s face, jacket and pack beside the canvas-covered truck |
 | 1260 | The two-tier fountain and the fanlight above the church doors |
 | 1393 | Arrival at the square |
 | 1815 | Close pass over the rooftops |
@@ -48,7 +48,7 @@ ffmpeg -framerate 20 -i artifacts/frames/%06d.png -c:v libx264 -crf 16 -pix_fmt 
 ## Inside the demo
 
 - [Game.cs](Game.cs) requests velocities and a jump from the character motor. It emits gameplay events independently of the camera.
-- [Presentation.cs](Presentation.cs) combines a retained static world with animated batches and a camera track. [Scout.cs](Scout.cs) uses a distance-based gait, two-bone IK and a hierarchy of rigid parts.
+- [Presentation.cs](Presentation.cs) combines a retained static world with animated batches and a camera track. [Courier.cs](Courier.cs) dresses a skinned human figure and drives its clips with an [animation state machine](../../docs/animation.md#state-machines): a speed blend from idle to sprint, a crouch behind the wall and a jump. The boots in that pose trigger the footsteps.
 - [Breach.cs](Breach.cs) removes the center of a barrier and launches fragments. Debris collides with static scenery. Debris pieces do not collide with each other. The simulation records the shell when it is fired. [Impact.cs](Impact.cs) rebuilds its trail, sparks, embers, dust, chips, the scorch on the surviving wall and a shock ring from that one [impact event](../../docs/impacts.md), so a seek or a camera cut never plays it twice.
 - [Soundscape.cs](Soundscape.cs) follows the camera with generated sounds: river, wind, boots, the shell, falling rubble, the fountain and the aircraft. The street is two rooms of an [audio environment](../../docs/audio.md#rooms-portals-and-reverb) with the wall between them, so the fountain is muffled until the shell opens the gap. In a browser, click once to allow sound.
-- The [asset guide](ASSETS.md) shows how to edit the 28 original [Sculta models](Art) and credits eight CC0 models. The game loads the prepared assets from the checkout. This original village scene is separate from the planned No Man’s Village port.
+- The [asset guide](ASSETS.md) shows how to edit the 18 original [Sculta models](Art) and credits eight CC0 models. The game loads the prepared assets from the checkout. This original village scene is separate from the planned No Man’s Village port.

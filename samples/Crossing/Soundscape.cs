@@ -50,12 +50,10 @@ public sealed partial class ProjectGame
         _acoustics.Update(shot.Eye);
     }
 
-    /// <summary>Boots touch the ground twice in each stride of the gait that Scout draws.</summary>
-    private void Steps()
+    private void Stepped()
     {
-        int steps = (int)(_distance / Scout.Stride * 2);
-        if (steps != _steps && _courier.Grounded) Emit(new("step", "courier"));
-        _steps = steps;
+        _steps++;
+        Emit(new("step", "courier"));
     }
 
     private SpatialSound Place(SpatialSound sound) => _acoustics.Place(sound, _listener.Position);

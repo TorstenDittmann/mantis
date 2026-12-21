@@ -14,7 +14,6 @@ public sealed partial class ProjectGame
         private readonly Assets _models = Assets.Load(typeof(ProjectGame).Assembly);
         private readonly Village _village;
         private readonly Landscape _landscape;
-        private readonly Scout _scout;
         private readonly Shapes _moving = new();
         private readonly StaticGeometry _world;
         // Survives seeks and resets with the presentation. The simulation records the shell again after every reset.
@@ -24,7 +23,6 @@ public sealed partial class ProjectGame
 
         public Presentation()
         {
-            _scout = new Scout(_models);
             _village = new Village(_models);
             _landscape = new Landscape(_models);
             var s = new Shapes();
@@ -142,8 +140,7 @@ public sealed partial class ProjectGame
             Shapes s = _moving;
             s.Clear();
             var v = g._courier.Velocity;
-            _scout.Draw(s, p, g._yaw, new Vector2(v.X, v.Z).Length(), g._distance, t,
-                Math.Clamp(p.Y * 1.5f, 0, 1), g._duck.Sample(t));
+            g._figure.Draw(scene, s, p, g._yaw, new Vector2(v.X, v.Z).Length(), t, Math.Clamp(p.Y * 1.5f, 0, 1));
             _village.Animate(s, t);
             _landscape.Animate(s, t);
             Flyover(s, t);
