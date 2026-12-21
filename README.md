@@ -2,6 +2,10 @@
 
 Mantis is an open-source **C# game engine for 2D and 3D games**. You write a game as ordinary C# code, and the same code runs on Windows, macOS, Linux and in the browser. There is no editor to install. Everything works from the command line, for you and for coding agents.
 
+[![A rider on a red motorcycle launches a rocket on a rain-soaked bridge in a neon city](website/static/images/bridge/launcher.webp)](https://smart-sun-179d.yeet.page/)
+
+*Rendered in real time by Mantis. Select the image to watch the 75-second film in your browser. It needs WebGPU and contains flashing lights.*
+
 - **Fixed simulation, free frame rate.** Game logic advances at 60 ticks per second. Rendering follows the display.
 - **Deterministic by design.** The same seed and inputs replay the same game, so you can rewind to any tick and compare two versions of your code.
 - **Runs without a screen.** Simulate, test and inspect a game on a CPU, on your machine or in CI.
