@@ -32,6 +32,7 @@ public sealed partial class RigidWorld
     private readonly List<JointData> _joints = [];
     // Body pairs whose contacts are disabled by an intact joint.
     private readonly HashSet<ulong> _linked = [];
+    private int _removedJoints;
 
     /// <summary>Joint stiffness in hertz. It is capped at a quarter of the sub-step rate.</summary>
     public float JointHertz { get; init; } = 60;
@@ -44,7 +45,7 @@ public sealed partial class RigidWorld
     /// </summary>
     public float MaxJointCorrection { get; init; } = 4;
 
-    /// <summary>Joints ever added, including broken ones. Ids run from zero.</summary>
+    /// <summary>Joint slots in use, including broken and removed joints. Ids run from zero.</summary>
     public int JointCount => _joints.Count;
 
     /// <summary>
@@ -155,6 +156,16 @@ public sealed partial class RigidWorld
         Relink();
     }
 
+    /// <summary>Remove a joint for good. A later joint may use its id again.</summary>
+    public void RemoveJoint(int id)
+    {
+        ref var j = ref GetJoint(id);
+        if (j.BrokenTick < 0) Break(ref j, Tick);
+        j.Removed = true;
+        _removedJoints++;
+        Relink();
+    }
+
     private JointData Connect(RigidJointKind kind, int bodyA, int bodyB, Vector3 anchorA, Vector3 anchorB, float breakForce, bool collide)
     {
         ref readonly var a = ref Get(bodyA);
@@ -174,16 +185,22 @@ public sealed partial class RigidWorld
 
     private int Store(in JointData joint)
     {
-        _joints.Add(joint);
+        int id = _removedJoints > 0 ? _joints.FindIndex(j => j.Removed) : _joints.Count;
+        if (id < _joints.Count)
+        {
+            _joints[id] = joint;
+            _removedJoints--;
+        }
+        else _joints.Add(joint);
         Wake(ref Get(joint.A));
         Wake(ref Get(joint.B));
-        Relink();
-        return _joints.Count - 1;
+        if (!joint.Collide) _linked.Add(PairKey(joint.A, joint.B));
+        return id;
     }
 
     private ref JointData GetJoint(int id)
     {
-        if ((uint)id >= (uint)_joints.Count) throw new ArgumentOutOfRangeException(nameof(id));
+        if ((uint)id >= (uint)_joints.Count || _joints[id].Removed) throw new ArgumentOutOfRangeException(nameof(id));
         return ref System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_joints)[id];
     }
 
@@ -236,7 +253,7 @@ public sealed partial class RigidWorld
         bool broke = false;
         for (int i = 0; i < _joints.Count; i++)
         {
-            ref var j = ref GetJoint(i);
+            ref var j = ref System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_joints)[i];
             if (j.BrokenTick >= 0)
             {
                 j.Force = j.Torque = 0;
@@ -456,7 +473,8 @@ public sealed partial class RigidWorld
         public Vector3 LocalAnchorA, LocalAnchorB, LocalAxisA, LocalAxisB, LocalReferenceA, LocalReferenceB;
         // Limits are an angle for a hinge and a length otherwise.
         public float Lower, Upper, RestLength, Hertz, DampingRatio, Friction, BreakForce, BreakTorque;
-        public bool Collide, Active, Reseating;
+        // A removed joint also counts as broken.
+        public bool Collide, Active, Reseating, Removed;
         public long BrokenTick;
         public Vector3 PointImpulse, AngularImpulse, LinearSum, AngularSum;
         public float SpringImpulse, LowerImpulse, UpperImpulse, FrictionImpulse, Angle, Force, Torque;

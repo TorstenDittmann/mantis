@@ -21,7 +21,6 @@ public sealed class ConvexHull
     // Each undirected edge once: endpoints and the faces on either side.
     internal readonly (int A, int B, int Left, int Right)[] Edges;
     internal readonly Vector3 Centroid;
-    internal readonly float Volume;
     // Second moment ∫ r rᵀ dV about the centroid, at unit density.
     internal readonly Mat3 Covariance;
 
@@ -101,7 +100,17 @@ public sealed class ConvexHull
     /// <summary>Vertices of the hull in its local frame.</summary>
     public ReadOnlySpan<Vector3> Points => Vertices;
 
+    /// <summary>Volume in cubic world units.</summary>
+    public float Volume { get; }
+
     public int FaceCount => Normals.Length;
+
+    /// <summary>One flat face: indices into <see cref="Points"/>, counter-clockwise seen from outside, and its normal.</summary>
+    public ReadOnlySpan<int> Face(int index, out Vector3 normal)
+    {
+        normal = Normals[index];
+        return FaceVertices.AsSpan(FaceStart[index], FaceStart[index + 1] - FaceStart[index]);
+    }
 
     public int EdgeCount => Edges.Length;
 
@@ -257,6 +266,87 @@ public sealed class ConvexHull
         }
         if (vertices.Count > MaxVertices)
             throw new ArgumentException($"The hull has {vertices.Count} vertices. Simplify it to {MaxVertices} or fewer.", nameof(points));
+        return new ConvexHull([.. vertices], faces);
+    }
+
+    /// <summary>The same hull with every vertex moved.</summary>
+    internal ConvexHull Moved(Vector3 by)
+    {
+        var faces = new List<int[]>(FaceCount);
+        for (int f = 0; f < FaceCount; f++) faces.Add(Face(f, out _).ToArray());
+        return new ConvexHull([.. Vertices.Select(v => v + by)], faces);
+    }
+
+    /// <summary>
+    /// The part behind a plane, or null when nothing solid is left. Faces share their cut vertices, so the result is
+    /// closed however the plane runs. Vertices within the tolerance of the plane stay where they are.
+    /// </summary>
+    internal ConvexHull? Cut(Vector3 normal, float offset, float tolerance = 1e-4f)
+    {
+        var height = new float[Vertices.Length];
+        bool above = false, below = false;
+        for (int i = 0; i < height.Length; i++)
+        {
+            height[i] = Dot(normal, Vertices[i]) - offset;
+            above |= height[i] > tolerance;
+            below |= height[i] < -tolerance;
+        }
+        if (!below) return null;
+        if (!above) return this;
+
+        var vertices = new List<Vector3>();
+        var kept = new Dictionary<int, int>();
+        var crossings = new Dictionary<(int, int), int>();
+        int Keep(int v)
+        {
+            if (kept.TryGetValue(v, out int index)) return index;
+            vertices.Add(Vertices[v]);
+            return kept[v] = vertices.Count - 1;
+        }
+        int Cross(int inside, int outside)
+        {
+            if (height[inside] >= -tolerance) return Keep(inside);
+            if (crossings.TryGetValue((inside, outside), out int index)) return index;
+            float t = height[inside] / (height[inside] - height[outside]);
+            vertices.Add(Vertices[inside] + Scale(Vertices[outside] - Vertices[inside], t));
+            return crossings[(inside, outside)] = vertices.Count - 1;
+        }
+        var faces = new List<int[]>();
+        var rim = new Dictionary<int, int>();
+        for (int f = 0; f < FaceCount; f++)
+        {
+            var face = Face(f, out _);
+            var loop = new List<int>();
+            int leave = -1, enter = -1;
+            void Append(int v)
+            {
+                if (loop.Count == 0 || loop[^1] != v) loop.Add(v);
+            }
+            for (int i = 0; i < face.Length; i++)
+            {
+                int a = face[i], b = face[(i + 1) % face.Length];
+                bool insideA = height[a] <= tolerance, insideB = height[b] <= tolerance;
+                if (insideA) Append(Keep(a));
+                if (insideA && !insideB) Append(leave = Cross(a, b));
+                if (!insideA && insideB) Append(enter = Cross(b, a));
+            }
+            if (leave >= 0 && enter >= 0 && leave != enter) rim[enter] = leave;
+            if (loop.Count > 1 && loop[0] == loop[^1]) loop.RemoveAt(loop.Count - 1);
+            if (loop.Count >= 3) faces.Add([.. loop]);
+        }
+        if (rim.Count < 3) return null;
+        int start = rim.Keys.Min();
+        var cap = new List<int> { start };
+        for (int v = rim[start]; v != start && cap.Count <= rim.Count; v = rim[v]) cap.Add(v);
+        faces.Add([.. cap]);
+        // Drop vertices that only touched the plane from outside of every face.
+        var used = faces.SelectMany(f => f).Distinct().Order().ToArray();
+        if (used.Length < vertices.Count)
+        {
+            var renumber = used.Select((v, i) => (v, i)).ToDictionary(p => p.v, p => p.i);
+            vertices = [.. used.Select(v => vertices[v])];
+            faces = [.. faces.Select(f => f.Select(v => renumber[v]).ToArray())];
+        }
         return new ConvexHull([.. vertices], faces);
     }
 

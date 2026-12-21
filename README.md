@@ -18,6 +18,7 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. The same game r
 - [Custom desktop loop](docs/game-loop.md) with raw platform events and a configurable tick rate
 - [Physics](docs/physics.md) with swept box collisions, sliding, impacts and moving platforms
 - [Game AI](docs/ai.md) with behavior trees, sight and hearing checks, and decision traces that explain each change of action on a replay
+- [Breakable structures](docs/structures.md) that carry their own weight, collapse when they lose a support and stay broken when an area streams out and back
 - [Navigation meshes and crowds](docs/navigation.md) with shortest paths, local updates when walls break or doors close, and agents that avoid each other
 - Character movement over steps and ramps, including momentum when jumping off a platform
 - [Editable voxel worlds](docs/voxels.md) with raycasts, collision queries, chunk streaming and persistent edits
