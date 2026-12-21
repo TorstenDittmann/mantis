@@ -62,6 +62,8 @@ jobs:
         run: dotnet run -c Release --project benchmarks/Mantis.ThresholdBench -- --check
       - name: Check the tile workload
         run: dotnet run -c Release --no-build --project benchmarks/Mantis.Benchmarks -- --actors 100
+      - name: Measure rigid-body contact quality and cost
+        run: dotnet run -c Release --project benchmarks/Mantis.PhysicsBench -- --check
       - name: Create and edit a game outside the engine
         run: dotnet run tests/project-smoke.cs
       - name: Audit replay frames and diagnose broken assets without a GPU
@@ -72,6 +74,8 @@ jobs:
         run: dotnet run tests/examples-smoke.cs
       - name: Check Cloister's reverb transition and door occlusion headless
         run: dotnet run tests/cloister-smoke.cs -- --headless
+      - name: Measure foot sliding and seek into animation fades
+        run: dotnet run tests/drillyard-smoke.cs
       - name: Verify one simulated hour and inspect late ticks
         run: dotnet run tests/trace-soak.cs
 
@@ -239,6 +243,8 @@ jobs:
           dotnet run tests/sdk-smoke.cs -- artifacts/packages
       - name: Verify Outpost without a display
         run: dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Outpost --verify --expect-complete
+      - name: Measure rigid-body contact quality and cost on this runtime
+        run: dotnet run -c Release --project benchmarks/Mantis.PhysicsBench -- --check
       - name: Exercise window modes, monitors, pointer, clipboard and rumble on the desktop
         run: dotnet run tests/window-smoke.cs
       - name: Package the native player

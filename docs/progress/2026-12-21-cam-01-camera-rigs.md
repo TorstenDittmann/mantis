@@ -1,0 +1,9 @@
+**CAM-01 · Camera rigs, constraints, collision avoidance, blends and cuts** ([#309](https://github.com/TorstenDittmann/mantis/issues/309))
+
+`CameraDirector` runs reusable `CameraRig`s on the fixed tick: a damped follow constraint, an aim constraint that locks an orbit or a fixed eye onto a target, sphere-swept wall avoidance, eased blends between live rigs and cuts. A cut snaps all smoothing, advances `Shot`, and `Apply` writes it to `Scene.CameraShot`, so temporal anti-aliasing and motion blur reset with reason `cut`. `CameraProbes` adapts `PhysicsBox` lists, a world-space `MeshCollider`, a `VoxelWorld` or any raycast. See the [camera rig guide](../cameras.md).
+
+The clearance sphere never drops below the near plane at 21:9, so the near plane cannot cut into a wall. The eye moves in at once and recovers with a half-life. A shoulder offset stops one centimeter short of contact. Without that skin, the following sweep started touching the jamb and flipped between free and blocked on every tick: the doorway test reported 47 swings in three turns.
+
+Verification: `dotnet test tests/Mantis.Tests -c Release --filter FullyQualifiedName~CameraRigTests` (10 passed). The [doorway test](../../tests/Mantis.Tests/CameraRigTests.cs) orbits three turns around a subject in a 0.9 m doorway with box and mesh obstacles, for an orbit and an over-the-shoulder rig. It checks the eye clearance and the four near-plane corners on every tick, rejects back-and-forth swings of the collision distance within two ticks, and checks that a cut resets `TemporalHistory` while a blend does not.
+
+Not covered: no rendered capture of the doorway orbit on the desktop or browser hosts. The director only sets `ViewProjection`, `CameraShot` and the lighting eye, which the hosts already consume. Next: use a rig in a sample with a third-person character and record a moving review.

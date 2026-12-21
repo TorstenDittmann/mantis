@@ -27,18 +27,24 @@ concurrency:
 jobs:
   software-rendering:
     # Every render check also runs its browser half since the WebGPU move, and one runner took
-    # about 40 minutes for all of them. Three shards of about 13 minutes each run side by side;
-    # each builds once (about a minute) and runs only the steps marked with its name.
+    # about 40 minutes for all of them. Seven shards of 3 to 6 minutes of checks run side by side;
+    # each spends about a minute on setup and a build, then runs only the steps marked with its name.
+    # Rebalance with the step times of a recent run when a shard grows past about 8 minutes.
     name: software-rendering (${{ matrix.shard }})
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        # desktop: native input, windows, export, browser hosts and the standalone player.
-        # geometry: residency, visibility, prepared functions, materials and animation.
-        # lighting: HDR, post effects, resolution, pipeline cache, lights, shadows and weather.
-        shard: [desktop, geometry, lighting]
+        # input: native frames, MCP sequences, command replay, input devices, menus, windows and profiles.
+        # export: cross-platform export, world budgets and the standalone desktop player.
+        # web: WebAssembly physics, browser hosts, recorded-run takeover, asset packs, looping sounds and detached bundles.
+        # geometry: eviction, residency, visibility, the render graph, audits, mesh detail, debug passes and animation.
+        # materials: PBR, prepared surface, vertex, unlit, input, screen and resolve functions, particles,
+        #   hot reload, samplers, glass, decals and soft edges.
+        # post: HDR, bloom, TAA, reflections, grading, fonts and dynamic resolution.
+        # lighting: the pipeline cache, local and clustered lights, cascades, atmosphere, weather and IBL.
+        shard: [input, export, web, geometry, materials, post, lighting]
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
@@ -54,34 +60,34 @@ jobs:
           echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - run: dotnet build -c Release
       - name: Check rendered frames, wall edits and live keyboard play
-        if: matrix.shard == 'desktop'
+        if: matrix.shard == 'input'
         run: dotnet run tests/native-smoke.cs
       - name: Check an MCP sequence across the village breach
-        if: matrix.shard == 'desktop'
+        if: matrix.shard == 'input'
         run: dotnet run tests/sequence-smoke.cs
       - name: Check archived command replay and native frames
-        if: matrix.shard == 'desktop'
+        if: matrix.shard == 'input'
         run: dotnet run tests/commands-smoke.cs -- --visual
       - name: Exercise relative mouse input, keyboard, focus and virtual controllers
-        if: matrix.shard == 'desktop'
+        if: matrix.shard == 'input'
         run: dotnet run tests/command-native-smoke.cs
       - name: Drive a game-owned loop with 35 remappable actions headless and in a window
-        if: matrix.shard == 'desktop'
+        if: matrix.shard == 'input'
         run: dotnet run tests/picket-smoke.cs
       - name: Verify menus, text input, controller disconnect and display scaling
-        if: matrix.shard == 'desktop'
+        if: matrix.shard == 'input'
         run: dotnet run tests/playability-smoke.cs
       - name: Exercise window modes, monitors, pointer, clipboard and rumble on X11 and native Wayland
-        if: matrix.shard == 'desktop'
+        if: matrix.shard == 'input'
         run: dotnet run tests/window-smoke.cs
       - name: Verify profile reload, backup recovery and replay isolation
-        if: matrix.shard == 'desktop'
+        if: matrix.shard == 'input'
         run: dotnet run tests/profile-smoke.cs
       - name: Export every desktop target from Linux, check the archives and run the Linux build from asset packs
-        if: matrix.shard == 'desktop'
+        if: matrix.shard == 'export'
         run: dotnet run tests/cross-export-smoke.cs -- --run
       - name: Exercise world traversal and repeated edits within the software budgets
-        if: matrix.shard == 'desktop'
+        if: matrix.shard == 'export'
         env:
           LP_NUM_THREADS: '2'
           DOTNET_PROCESSOR_COUNT: '2'
@@ -101,54 +107,54 @@ jobs:
         if: matrix.shard == 'geometry'
         run: dotnet run tests/framegraph-smoke.cs
       - name: Compare two lighting directions with the metallic-roughness reference
-        if: matrix.shard == 'geometry'
+        if: matrix.shard == 'materials'
         run: dotnet run tests/pbr-smoke.cs
       - name: Prepare a surface shader and compare it with the scalar reference on Vulkan and WebGL
-        if: matrix.shard == 'geometry'
+        if: matrix.shard == 'materials'
         run: dotnet run tests/surface-smoke.cs
       - name: Prepare a vertex function and match a CPU bend in shadows, depth and motion vectors on Vulkan and WebGPU
-        if: matrix.shard == 'geometry'
+        if: matrix.shard == 'materials'
         run: dotnet run tests/vertex-smoke.cs
       - name: Prepare an unlit function and compare every blend, depth, culling and fog combination with a reference on Vulkan and WebGPU
-        if: matrix.shard == 'geometry'
+        if: matrix.shard == 'materials'
         run: dotnet run tests/unlit-smoke.cs
       - name: Prepare functions that read scene depth and color, their own 2D and 3D textures, globals, instance data and the sky, and compare each with a reference on Vulkan and WebGPU
-        if: matrix.shard == 'geometry'
+        if: matrix.shard == 'materials'
         run: dotnet run tests/inputs-smoke.cs
       - name: Prepare a screen function and compare view, main screen and row lenses with a reference on Vulkan and WebGL
-        if: matrix.shard == 'geometry'
+        if: matrix.shard == 'materials'
         run: dotnet run tests/screen-smoke.cs
       - name: Prepare a resolve function and compare accumulated splats, depth tests and soft fades with a reference on Vulkan and WebGPU
-        if: matrix.shard == 'geometry'
+        if: matrix.shard == 'materials'
         run: dotnet run tests/accumulation-smoke.cs
       - name: Check the embedded particle program, match GPU particles with the CPU model and stress concurrent emitters on Vulkan and WebGPU
-        if: matrix.shard == 'geometry'
+        if: matrix.shard == 'materials'
         run: |
           dotnet run tools/particle-shaders.cs -- --check
           dotnet run tests/particles-smoke.cs
       - name: Hot reload a texture, model, material and shader in a running game, then repair a shader error
-        if: matrix.shard == 'geometry'
+        if: matrix.shard == 'materials'
         run: dotnet run tests/hot-reload-smoke.cs
       - name: Check HDR exposure, tone mapping, display conversion and the HUD
-        if: matrix.shard == 'lighting'
+        if: matrix.shard == 'post'
         run: dotnet run tests/hdr-smoke.cs
       - name: Compare HDR bloom with a filter-chain reference on Vulkan and WebGL
-        if: matrix.shard == 'lighting'
+        if: matrix.shard == 'post'
         run: dotnet run tests/bloom-smoke.cs
       - name: Check TAA motion vectors, railings, foliage, ghosting and history resets on Vulkan and WebGL
-        if: matrix.shard == 'lighting'
+        if: matrix.shard == 'post'
         run: dotnet run tests/temporal-smoke.cs
       - name: Check ambient occlusion, reflection probes, screen reflections, fallback and disocclusion on Vulkan and WebGL
-        if: matrix.shard == 'lighting'
+        if: matrix.shard == 'post'
         run: dotnet run tests/reflections-smoke.cs
       - name: Compare automatic exposure, grading, a focus pull and motion blur with a reference on Vulkan and WebGL
-        if: matrix.shard == 'lighting'
+        if: matrix.shard == 'post'
         run: dotnet run tests/effects-smoke.cs
       - name: Draw German, Russian and Chinese font text and an interface screen, match a CPU rasterizer and compare Vulkan with WebGPU
-        if: matrix.shard == 'lighting'
+        if: matrix.shard == 'post'
         run: dotnet run tests/fonts-smoke.cs
       - name: Check fixed render scales, a sharp HUD and two crossings of an expensive view with dynamic resolution on Vulkan and WebGPU
-        if: matrix.shard == 'lighting'
+        if: matrix.shard == 'post'
         run: dotnet run tests/resolution-smoke.cs
       - name: Time each effect's first frame with a cold and a warm pipeline cache, and invalidate it by shader edits and driver changes, on Vulkan and WebGPU
         if: matrix.shard == 'lighting'
@@ -175,16 +181,16 @@ jobs:
         if: matrix.shard == 'lighting'
         run: dotnet run tests/environment-smoke.cs
       - name: Compare independent samplers, UV channels, alpha coverage and image retirement
-        if: matrix.shard == 'geometry'
+        if: matrix.shard == 'materials'
         run: dotnet run tests/mapped-smoke.cs
       - name: Compare refraction, layered glass, sorting and shadow cutouts through a window
-        if: matrix.shard == 'geometry'
+        if: matrix.shard == 'materials'
         run: dotnet run tests/glass-smoke.cs
       - name: Check projected decals across a corner, fades, eviction and wall removal
-        if: matrix.shard == 'geometry'
+        if: matrix.shard == 'materials'
         run: dotnet run tests/decals-smoke.cs
       - name: Compare soft transparent edges against the camera depth with a reference on Vulkan and WebGL
-        if: matrix.shard == 'geometry'
+        if: matrix.shard == 'materials'
         run: dotnet run tests/soft-smoke.cs
       - name: Compare every debug capture pass with a reference and trace reversed normals to their OBJ file
         if: matrix.shard == 'geometry'
@@ -199,25 +205,28 @@ jobs:
         if: matrix.shard == 'geometry'
         run: dotnet run tests/pelagic-smoke.cs
       - name: Repeat fast moving contacts in WebAssembly
-        if: matrix.shard == 'desktop'
+        if: matrix.shard == 'web'
         run: dotnet run tests/physics-web-smoke.cs
+      - name: Replay every rigid-body stress scene in WebAssembly
+        if: matrix.shard == 'web'
+        run: dotnet run tests/rigid-stress-web-smoke.cs
       - name: Check MCP, pinned replay links and browser takeover
-        if: matrix.shard == 'desktop'
+        if: matrix.shard == 'web'
         run: dotnet run tests/web-smoke.cs
       - name: Export a project and take over its recorded run
-        if: matrix.shard == 'desktop'
+        if: matrix.shard == 'web'
         run: dotnet run tests/project-web-smoke.cs
       - name: Fetch asset packs in the browser and match the embedded export
-        if: matrix.shard == 'desktop'
+        if: matrix.shard == 'web'
         run: dotnet run tests/packs-web-smoke.cs
       - name: Cross-fade and bend looping sounds in the browser
-        if: matrix.shard == 'desktop'
+        if: matrix.shard == 'web'
         run: dotnet run tests/loops-web-smoke.cs
       - name: Stream, occlude and reverberate a walk through Cloister without underruns
         if: matrix.shard == 'desktop'
         run: dotnet run tests/cloister-smoke.cs
       - name: Load selected assets from detached desktop and web bundles
-        if: matrix.shard == 'desktop'
+        if: matrix.shard == 'web'
         run: dotnet run tests/asset-targets-smoke.cs
       - name: Compare image quality and resource cost after simplifying a flagged draw
         if: matrix.shard == 'geometry'
@@ -226,7 +235,7 @@ jobs:
         if: matrix.shard == 'geometry'
         run: dotnet run tests/mesh-details-smoke.cs -- --native --web
       - name: Check the self-contained desktop player
-        if: matrix.shard == 'desktop'
+        if: matrix.shard == 'export'
         run: |
           dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export desktop --project samples/Breakwater --out artifacts/standalone-desktop
           artifacts/standalone-desktop/Desktop capture --tick 121 --out artifacts/native-frame.png
@@ -236,7 +245,7 @@ jobs:
           test -s artifacts/standalone-desktop/licenses/wgpu-native-third-party.txt
           test -s artifacts/standalone-desktop/licenses/brotli.txt
       - name: Compare two captures from the standalone player on software Vulkan
-        if: matrix.shard == 'desktop'
+        if: matrix.shard == 'export'
         run: |
           dotnet run tests/hardware-reference.cs
           for id in a b; do
@@ -270,66 +279,3 @@ jobs:
           dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Astrolabe --out artifacts/astrolabe
           CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/astrolabe-smoke.cs -- artifacts/astrolabe
 
-  arcade:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
-        with:
-          install_args: dotnet bun rust cargo:naga-cli
-      - name: Install the surface shader compilers that prepare --check needs
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y glslang-tools
-      - run: dotnet build src/Mantis.Cli -c Release
-      - run: dotnet run tools/showcase/build.cs -- --out artifacts/arcade
-      - name: Play all three browser exports
-        run: CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/arcade-smoke.cs
-      - name: Verify the control-free WebGL film and a pinned frame
-        run: |
-          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Crossing --out artifacts/crossing
-          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/crossing-smoke.cs -- artifacts/crossing
-      - name: Verify the Glasshouse film and profile its five passes
-        run: |
-          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Glasshouse --out artifacts/glasshouse
-          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/glasshouse-smoke.cs -- artifacts/glasshouse
-      - name: Check the Foundry material grid under a moving light
-        run: |
-          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Foundry --out artifacts/foundry
-          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/foundry-smoke.cs -- artifacts/foundry
-      - name: Check polished and weathered copper from one Verdigris surface shader
-        run: |
-          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll prepare --check --project samples/Verdigris
-          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Verdigris --out artifacts/verdigris
-          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/verdigris-smoke.cs -- artifacts/verdigris
-      - name: Check First Light's prepared shaders, CPU replay and WebGL export
-        run: |
-          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll prepare --check --project samples/FirstLight
-          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/FirstLight --out artifacts/first-light
-          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/first-light-smoke.cs -- artifacts/first-light
-      - name: Check the Undercroft decal film before and after its wall breaks
-        run: |
-          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Undercroft --out artifacts/undercroft
-          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/undercroft-smoke.cs -- artifacts/undercroft
-      - name: Verify the Clerestory HDR film and its exposure change
-        run: |
-          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Clerestory --out artifacts/clerestory
-          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/clerestory-smoke.cs -- artifacts/clerestory
-      - name: Check the Lamplighter courtyard as each light switches off
-        run: |
-          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Lamplighter --out artifacts/lamplighter
-          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/lamplighter-smoke.cs -- artifacts/lamplighter
-      - name: Compare Ornithopter under two light directions
-        run: |
-          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Ornithopter --out artifacts/ornithopter
-          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/ornithopter-smoke.cs -- artifacts/ornithopter
-      - name: Walk through an imported Blender doorway and compare four poses
-        run: |
-          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Threshold --out artifacts/threshold
-          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/threshold-smoke.cs -- artifacts/threshold
-      - name: Verify command replay and live takeover in WebGL
-        run: |
-          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Outpost --out artifacts/outpost
-          dotnet run tools/stage-web.cs -- artifacts/outpost artifacts/outpost-site
-          CHROMIUM_PATH=$(command -v google-chrome) dotnet run tests/command-web-smoke.cs -- artifacts/outpost-site

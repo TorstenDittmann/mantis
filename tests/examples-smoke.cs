@@ -73,6 +73,15 @@ return await Check.Run(() =>
         Check.Equal(expected, Timeline(frames));
     }
     {
+        // Foot sliding and seeks into fades are measured by tests/drillyard-smoke.cs.
+        var (end, frames) = Replay("Drillyard", 1380);
+        Check.Equal("600:jump 600:state 618:state 639:land 639:state 720:drill 748:state 900:drill 900:state 924:reload",
+            Timeline(frames).Split(' ').Where(e => int.Parse(e.Split(':')[0]) is >= 600 and <= 924).Aggregate((a, b) => a + " " + b));
+        Check.Equal("reload", (string?)State(frames, 940)["runner"]!["upper"]);
+        Check.Equal(2, State(frames, 752)["runner"]!["blend"]!.AsObject().Count);
+        Check.That((bool)end["state"]!["feet"]!["left"]!["planted"]! && (string?)end["state"]!["runner"]!["state"] == "move", end["state"]);
+    }
+    {
         var (_, frames) = Replay("Glasshouse", 960);
         Loops("Glasshouse", frames, 480);
         Check.Equal("480:approached 960:returned", Timeline(frames));
@@ -155,7 +164,7 @@ return await Check.Run(() =>
         Check.That(!Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (name, report["issues"]));
     }
     Console.WriteLine("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, " +
-        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight, Undercroft and Cloister.");
+        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight, Undercroft, Cloister and the Drillyard drill.");
     return Task.CompletedTask;
 });
 
