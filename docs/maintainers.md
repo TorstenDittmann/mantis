@@ -185,7 +185,7 @@ Goals and guidance for the release areas. The [release qualification](releases.m
 
 #### Next experiment
 
-[The workflow benchmark](iteration.md) measures first builds and warm edits in Duck Patrol, compares changed and cached asset preparation and inspects a quiet object at tick 215,999. The [budget tests](../tests/iteration-budget.cs) reject mismatched baselines and excessive noise. DEV-09 remains open until a stable runner produces a repeatable baseline and can enforce it. Keep shared CI timings informational.
+[The workflow benchmark](iteration.md) measures first builds and warm edits in Duck Patrol, compares changed and cached asset preparation and inspects a quiet object at tick 215,999. The [budget tests](../tests/iteration-budget.cs) reject mismatched baselines and excessive noise. CI [enforces the budgets](iteration.md#in-ci) on every pull request by measuring the base and candidate CLIs together on one runner and by checking agreed [ceilings](../benchmarks/iteration-budgets.json). Next, record a baseline on dedicated hardware for release records.
 
 ### Playable games and input
 
