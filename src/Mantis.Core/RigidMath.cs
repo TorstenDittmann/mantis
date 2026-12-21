@@ -60,6 +60,28 @@ internal static class RigidMath
         return (t1, Cross(n, t1));
     }
 
+    /// <summary>
+    /// The angle of (x, y) in radians, from basic arithmetic only. MathF.Atan2 differs between platforms.
+    /// The polynomial is the single-precision arctangent of the Cephes library, accurate to about 2e-7.
+    /// </summary>
+    public static float Atan2(float y, float x)
+    {
+        float ax = MathF.Abs(x), ay = MathF.Abs(y);
+        float high = MathF.Max(ax, ay);
+        if (!(high > 0)) return 0;
+        float t = MathF.Min(ax, ay) / high, angle = 0;
+        if (t > .41421356f)
+        {
+            t = (t - 1) / (t + 1);
+            angle = .25f * MathF.PI;
+        }
+        float z = t * t;
+        angle += (((8.05374449538e-2f * z - 1.38776856032e-1f) * z + 1.99777106478e-1f) * z - 3.33329491539e-1f) * z * t + t;
+        if (ay > ax) angle = .5f * MathF.PI - angle;
+        if (x < 0) angle = MathF.PI - angle;
+        return y < 0 ? -angle : angle;
+    }
+
     public static bool Finite(Quaternion q) =>
         float.IsFinite(q.X) && float.IsFinite(q.Y) && float.IsFinite(q.Z) && float.IsFinite(q.W);
 }
