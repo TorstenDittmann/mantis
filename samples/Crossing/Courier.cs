@@ -21,6 +21,7 @@ internal sealed class Courier
     private readonly SkinPose _pose = Model.CreatePose(SkinningMode.Gpu);
     private readonly Matrix4x4 _chestRest, _neckRest;
     private readonly float _soleRest;
+    private readonly Vault _vault;
     private bool _leftDown, _rightDown;
     private (Mesh Mesh, RenderPass Passes)[]? _dressed;
 
@@ -29,6 +30,7 @@ internal sealed class Courier
         // How far each bone has moved since the bind pose. Gear is placed on the standing figure and follows that.
         Invert(_pose.BoneWorld(Chest), out _chestRest);
         Invert(_pose.BoneWorld(Neck), out _neckRest);
+        _vault = new(Model, _pose);
         _soleRest = _pose.BoneWorld(Left).M42;
     }
 
@@ -36,13 +38,12 @@ internal sealed class Courier
     {
         var run = new BlendSpace("vx", "vz", [new("idle", default), new("walk", new(0, 1.5f)), new("run", new(0, 3.4f)), new("sprint", new(0, 9.4f))]) { MatchSpeed = true };
         var crouch = new BlendSpace("vx", "vz", [new("crouch_idle", default), new("crouch", new(0, .76f))]) { MatchSpeed = true };
-        Condition airborne = Condition.IsFalse("grounded"), grounded = Condition.IsTrue("grounded"), low = Condition.IsTrue("crouch"), up = Condition.IsFalse("crouch");
+        Condition low = Condition.IsTrue("crouch"), up = Condition.IsFalse("crouch");
         return new(Model,
-            [new("vx", ParameterKind.Float), new("vz", ParameterKind.Float), new("grounded", ParameterKind.Bool, 1), new("crouch", ParameterKind.Bool)],
+            [new("vx", ParameterKind.Float), new("vz", ParameterKind.Float), new("crouch", ParameterKind.Bool)],
             [new AnimatorLayer("body",
-                [new("run", run), new("crouch", crouch), new("air", new ClipMotion("air"))],
+                [new("run", run), new("crouch", crouch)],
                 [
-                    new("run", "air", .14f, airborne), new("air", "run", .16f, grounded), new("crouch", "air", .14f, airborne),
                     new("run", "crouch", .28f, low), new("crouch", "run", .32f, up)
                 ])]);
     }
@@ -56,13 +57,13 @@ internal sealed class Courier
     }
 
     /// <summary>Advance one tick. Returns true when a boot comes down.</summary>
-    public bool Step(float speed, bool grounded, bool crouch)
+    public bool Step(Vector3 feet, float yaw, float speed, bool grounded, bool crouch)
     {
         _animator.SetFloat("vz", speed);
-        _animator.SetBool("grounded", grounded);
         _animator.SetBool("crouch", crouch);
         _animator.Update(1 / 60f);
-        _animator.Apply(_pose);
+        if (Vault.Weight(Vault.Wall - feet.Z) > 0) _vault.Solve(_animator, _pose, feet, yaw);
+        else _animator.Apply(_pose);
         bool Down(int foot, ref bool down)
         {
             float height = _pose.BoneWorld(foot).M42 - _soleRest;
@@ -78,7 +79,7 @@ internal sealed class Courier
     {
         _dressed ??= Dress();
         // The rig faces positive Z. The gear and the scarf face negative Z, as the game does.
-        var root = CreateRotationY(yaw) * CreateTranslation(feet);
+        var root = CreateRotationY(yaw) * CreateTranslation(feet with { Y = 0 });
         var turned = CreateRotationY(MathF.PI);
         Instance[] here = [new(turned * root, Vector4.One)];
         foreach (var (mesh, passes) in _dressed) scene.Batches.Add(new(mesh, here) { Passes = passes, Id = "courier" });
