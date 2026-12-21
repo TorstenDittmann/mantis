@@ -90,7 +90,7 @@ Use [`mantis audit --project Tidepool --tick 15`](geometry-audit.md) to inspect 
 
 For continuous movement, switch to [CommandGame](commands.md). [Outpost](../samples/Outpost) uses combined analog input, a fixed first-person camera, editable [voxel terrain](voxels.md) and [spatial sound](audio.md). Other optional engine features include [replay checkpoints](checkpoints.md), [profiles and saves](saves.md) and [HUD and menus](ui.md).
 
-The public entry point is `MantisProject.ProjectGame`, a class with a parameterless constructor inheriting `Mantis.Game.Game`. The host constructs and resets the game, reads its authored replay and advances it at 60 Hz.
+The public entry point is `MantisProject.ProjectGame`, a class with a parameterless constructor inheriting `Mantis.Game.Game`. The host constructs and resets the game, reads its authored replay and advances it at 60 ticks per second.
 
 | Member | Responsibility |
 | --- | --- |
@@ -113,7 +113,7 @@ A scene contains a camera matrix, clear color, an optional RGBA atlas and ordere
 
 ### Smooth motion on fast displays
 
-Gameplay always advances at a fixed 60 Hz, so replays, recordings and network sessions stay deterministic. The renderer is not capped: desktop play presents at the display's refresh rate and browser play draws with `requestAnimationFrame`. By default a game draws whole ticks, so a 144 Hz display shows each tick about 2.4 times.
+Gameplay always advances at a fixed 60 ticks per second, so replays, recordings and network sessions stay deterministic. The renderer is not capped: desktop play presents at the display's refresh rate and browser play draws with `requestAnimationFrame`. By default a game draws whole ticks, so a 144 Hz display shows each tick about 2.4 times.
 
 To fill those frames, override `Interpolates` to return true and implement the four-argument `Draw`. The host passes the fraction of a tick elapsed since the last step. Keep the previous tick's presentation values, such as positions or the camera, in `OnReset` and `OnTick`, then blend them with `Vector3.Lerp` or `Quaternion.Slerp`. Interpolation shows the world up to one tick (16.7 ms) late. Paused, finished and pinned views, captures and headless tools draw with a blend of 1 or call the three-argument overload, so both must agree on the current tick. Never change gameplay state while drawing. [Astrolabe](../samples/Astrolabe) evaluates its camera track at a fractional tick.
 
