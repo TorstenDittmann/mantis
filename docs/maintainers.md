@@ -76,6 +76,7 @@ Use the smallest relevant C# test while iterating, for example `dotnet test test
 | Older traces and generated projects | `dotnet run tests/compatibility-smoke.cs` and the [source and trace matrix](compatibility.md) |
 | Physics, traversal or streaming | [Contact regressions](physics.md#verify-a-change), `dotnet run tests/physics-web-smoke.cs`, `dotnet run tests/rigid-stress-web-smoke.cs` and [district replay](../tests/Mantis.Tests/VoxelEditTests.cs) |
 | Behavior trees or perception | [AI guide](ai.md), `BehaviorTests` and the Watchpost block of `dotnet run tests/examples-smoke.cs` |
+| Breakable structures | [Structure guide](structures.md), `StructureTests`, `RigidChangeTests`, the Keystone block of `dotnet run tests/examples-smoke.cs` and `dotnet run tests/keystone-smoke.cs` |
 | Navigation meshes or crowds | [Navigation guide](navigation.md), `NavMeshTests` and the Shortcut block of `dotnet run tests/examples-smoke.cs` |
 | Heightmap terrain | [Terrain guide](terrain.md), `TerrainTests`, `TerrainGeometryTests`, `NavMeshTests`, `dotnet run tests/terrain-smoke.cs` and the Ridgeway block of `dotnet run tests/examples-smoke.cs` |
 | Network protocol and sessions | `dotnet run tests/relay-smoke.cs`, [mutual TLS](transport.md) with `dotnet run tests/secure-relay-smoke.cs`, [loss and overload test](../tests/Mantis.Tests/NetworkSoakTests.cs) and `dotnet run tests/project-web-smoke.cs` for offline takeover |
