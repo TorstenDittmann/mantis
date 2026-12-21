@@ -1,6 +1,0 @@
-units("mm")
-Wrist = cone(42,46,63,segs=30,at=(0,0,-10)) | color(0.28,0.16,0.11)
-Palm = box(83,102,85) | bevel(all,27) | move(0,0,-61) | color(0.46,0.24,0.15)
-Patch = box(25,92,62) | bevel(all,11) | move(30,0,-66) | color(0.57,0.32,0.17)
-Fingers = box(71,24,42) | bevel(all,10) | move(-9,-37,-95) | array(4,(0,25,0)) | color(0.32,0.18,0.11)
-Thumb = box(44,41,76) | bevel(all,17) | rot(14,10,0) | move(-34,41,-60) | color(0.46,0.25,0.14)

@@ -40,6 +40,8 @@ All models are original Mantis artwork under the repository’s [MIT license](..
 
 [Game.cs](Game.cs) sets the manual exposure on every frame. All world geometry uses physically based materials. The sun casts real shadows from the columns and arches. [Windows.cs](Windows.cs) generates the colored glass and lamp panes from a palette of linear radiances encoded into an emissive map. The material scales that map by 12 so bright colors can exceed 1 before tone mapping.
 
+The light that bounces off the walls, floor and shelves is [baked](../../docs/baked-light.md) from the sun and the two reading lamps. Run `mantis bake --project samples/Clerestory` after changing the set or those lights. It takes about five minutes on four cores.
+
 [Lighting.cs](Lighting.cs) paints the broad bands of refracted color and warm lamp pools into the floor's emissive texture. A transparent mesh carries the shafts, lamp halos and drifting dust. These are authored effects. Four point lights supplement the sun. Two light the manuscript from the floor lamps, one lights the rose and one adds warm light over the tables.
 
 [Manuscript.cs](Manuscript.cs) generates the illuminated initial, solar diagram, ruled margins and lines of ink on two curved pages. [Books.cs](Books.cs) and [Masonry.cs](Masonry.cs) assemble the library once, then reuse the same instance buffers throughout the loop.

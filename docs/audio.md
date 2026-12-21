@@ -207,7 +207,7 @@ A device underruns when it asks for samples that are not ready and plays silence
 
 ## Record the sound
 
-`mantis sequence --project DIR --out DIR --audio run.wav` mixes the same range offline into a 48 kHz, 32-bit float stereo WAV, at exactly 800 frames per 60 Hz tick, so the frames and sound line up when encoded together:
+`mantis sequence --project DIR --out DIR --audio run.wav` mixes the same range offline into a 48 kHz, 32-bit float stereo WAV, at exactly 800 audio frames per tick, so the frames and sound line up when encoded together:
 
 ```sh
 mantis sequence --project . --from trace.json --out frames --audio frames/audio.wav

@@ -40,7 +40,7 @@ public sealed partial class ProjectGame : CommandGame
     private Ammo _ammo;
     private Verdict _verdict;
 
-    public override string Title => "Keystone";
+    public override string Title => "Tumbledown";
     public override bool SupportsViewSwitch => false;
     public override bool Interpolates => true;
     public override string ActionLabel => "Fire";

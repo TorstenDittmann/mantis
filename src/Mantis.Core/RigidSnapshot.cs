@@ -5,11 +5,14 @@ namespace Mantis.Core;
 
 public sealed partial class RigidWorld
 {
-    private const uint SaveMagic = 0x3157524D; // "MRW1"
+    // Version 1 had no removed slots and kept each body's motion in the signature. Version 2 had no ball joints,
+    // drives, disabled bodies and ignored pairs.
+    private const uint FirstSaveMagic = 0x3157524D, SecondSaveMagic = 0x3257524D, SaveMagic = 0x3357524D; // "MRW1" to "MRW3"
+    private const int SaveVersion = 3;
 
     /// <summary>
-    /// Save everything that changes over time: poses, velocities, sleep, gravity, the tick, contact
-    /// impulses and every joint with its definition, load and breakage. Shapes are not included. The
+    /// Save everything that changes over time: poses, velocities, motion types, removed and disabled bodies, ignored
+    /// pairs, sleep, gravity, the tick, contact impulses and every joint with its definition, drive, load and breakage. Shapes are not included. The
     /// bytes are identical on every runtime.
     /// </summary>
     public byte[] Save()
@@ -19,7 +22,7 @@ public sealed partial class RigidWorld
         var codec = new Codec(writer, null);
         codec.Value(SaveMagic);
         codec.Value(_bodies.Count);
-        codec.Value(Signature(_bodies.Count));
+        codec.Value(Signature(_bodies.Count, false));
         Transfer(codec, CollectionsMarshal.AsSpan(_bodies), CollectionsMarshal.AsSpan(_joints), this);
         writer.Write(Hash(stream.GetBuffer().AsSpan(0, (int)stream.Length)));
         return stream.ToArray();
@@ -36,10 +39,15 @@ public sealed partial class RigidWorld
         if (save.Length < 24 || Hash(save[..^8]) != MemoryMarshal.Read<ulong>(save[^8..]))
             throw new InvalidDataException("The rigid-body save is damaged.");
         using var reader = new BinaryReader(new MemoryStream(save[..^8].ToArray()));
-        var codec = new Codec(null, reader);
-        if (reader.ReadUInt32() != SaveMagic) throw new InvalidDataException("This is not a supported rigid-body save.");
+        int version = reader.ReadUInt32() switch
+        {
+            FirstSaveMagic => 1,
+            SecondSaveMagic => 2,
+            SaveMagic => SaveVersion,
+            _ => throw new InvalidDataException("This is not a supported rigid-body save.")
+        };
         int count = reader.ReadInt32();
-        if (count < 0 || count > _bodies.Count || reader.ReadUInt64() != Signature(count))
+        if (count < 0 || count > _bodies.Count || reader.ReadUInt64() != Signature(count, version == 1))
             throw new InvalidDataException("The save belongs to a world with other bodies or settings.");
 
         if (count < _bodies.Count)
@@ -47,10 +55,10 @@ public sealed partial class RigidWorld
             int parts = _bodies[count].FirstPart;
             _bodies.RemoveRange(count, _bodies.Count - count);
             _parts.RemoveRange(parts, _parts.Count - parts);
-            _order.RemoveAll(part => part >= parts);
         }
+        var codec = new Codec(null, reader, version);
         Transfer(codec, CollectionsMarshal.AsSpan(_bodies), default, this);
-        for (int i = 0; i < _bodies.Count; i++) PoseParts(i);
+        ListParts();
         Relink();
     }
 
@@ -62,7 +70,7 @@ public sealed partial class RigidWorld
     }
 
     // Identifies the settings and the first bodies with their shapes.
-    private ulong Signature(int count)
+    private ulong Signature(int count, bool motion)
     {
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
@@ -74,7 +82,7 @@ public sealed partial class RigidWorld
         for (int i = 0; i < count; i++)
         {
             var b = _bodies[i];
-            codec.Value((int)b.Motion);
+            if (motion) codec.Value((int)b.Motion);
             codec.Value(b.Friction);
             codec.Value(b.Restitution);
             codec.Value(b.PartCount);
@@ -104,12 +112,20 @@ public sealed partial class RigidWorld
             codec.Value(s.Sleeping), codec.Value(s.MaxPenetration), codec.Value(s.DeepPoints));
         foreach (ref var b in bodies)
         {
+            if (codec.Version < 2) b.Removed = false;
+            else
+            {
+                b.Removed = codec.Value(b.Removed);
+                var motion = (RigidMotion)codec.Value((int)b.Motion);
+                if (codec.Reading) SetMass(ref b, motion);
+            }
             b.Center = codec.Value(b.Center);
             b.Rotation = codec.Value(b.Rotation);
             b.Velocity = codec.Value(b.Velocity);
             b.AngularVelocity = codec.Value(b.AngularVelocity);
             b.Sleeping = codec.Value(b.Sleeping);
             b.SleepTime = codec.Value(b.SleepTime);
+            b.Disabled = codec.Version >= 3 && codec.Value(b.Disabled);
         }
 
         int jointCount = codec.Value(joints.Length);
@@ -150,7 +166,21 @@ public sealed partial class RigidWorld
             j.Angle = codec.Value(j.Angle);
             j.Force = codec.Value(j.Force);
             j.Torque = codec.Value(j.Torque);
+            if (codec.Version >= 2) j.Removed = codec.Value(j.Removed);
+            if (codec.Version < 3) continue;
+            j.LocalCone = codec.Value(j.LocalCone);
+            j.Swing = codec.Value(j.Swing);
+            j.DriveRotation = codec.Value(j.DriveRotation);
+            j.DriveAngle = codec.Value(j.DriveAngle);
+            j.DriveHertz = codec.Value(j.DriveHertz);
+            j.DriveDamping = codec.Value(j.DriveDamping);
+            j.DriveTorque = codec.Value(j.DriveTorque);
+            j.DriveImpulse = codec.Value(j.DriveImpulse);
         }
+
+        int ignored = codec.Version < 3 ? 0 : codec.Value(world._ignored.Count);
+        if (codec.Reading) CollectionsMarshal.SetCount(world._ignored, ignored);
+        foreach (ref ulong pair in CollectionsMarshal.AsSpan(world._ignored)) pair = codec.Value(pair);
 
         // The latest contacts supply the next tick's warm start, and resting pairs reuse them whole.
         world._manifoldCount = codec.Value(world._manifoldCount);
@@ -175,6 +205,9 @@ public sealed partial class RigidWorld
             m.Friction = codec.Value(m.Friction);
             m.Restitution = codec.Value(m.Restitution);
             m.Rolling = codec.Value(m.Rolling);
+            if (codec.Version < 2) continue;
+            m.Impulse = codec.Value(m.Impulse);
+            m.Speed = codec.Value(m.Speed);
         }
         foreach (ref var p in world._points.AsSpan(0, world._pointCount))
         {
@@ -189,8 +222,11 @@ public sealed partial class RigidWorld
     }
 
     // Writes each value, or reads its replacement. BinaryWriter is little-endian everywhere.
-    private readonly struct Codec(BinaryWriter? writer, BinaryReader? reader)
+    private readonly struct Codec(BinaryWriter? writer, BinaryReader? reader, int version = SaveVersion)
     {
+        /// <summary>The version whose layout the data has.</summary>
+        public int Version => version;
+
         public bool Reading => reader is not null;
 
         public int Value(int v)

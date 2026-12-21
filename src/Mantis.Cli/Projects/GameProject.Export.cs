@@ -68,6 +68,11 @@ internal sealed partial class GameProject
                 "to its EmbeddedResource, as in a new project, to export asset packs.");
         string project = Prepare(options.Platform);
         string[] properties = packs ? ["-p:MantisAssetPacks=true"] : [];
+        // Compile a generated desktop host ahead of time, so its first frames do not wait for the JIT. Pass this only
+        // here, because in the host project it would add the compiler package to every development build's restore.
+        if (options.Platform == "desktop" && _owned == null &&
+            !File.ReadAllText(ProjectFile).Contains("<PublishReadyToRun>false<", StringComparison.OrdinalIgnoreCase))
+            properties = [.. properties, "-p:PublishReadyToRun=true"];
         string assets = Path.Combine(_path, "Assets");
         if (options.Targets.Length == 0)
         {

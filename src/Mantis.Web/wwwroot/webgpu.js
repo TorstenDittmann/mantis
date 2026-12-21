@@ -1,5 +1,5 @@
 // Connects the page canvas to the shared C# renderer. gpu.js opens the WebGPU device; Mantis.Graphics draws.
-import { install, adapterName, readTexture, live, pipelineCacheStats, flushPipelineCache } from './gpu.js';
+import { install, adapterName, readTexture, live, pipelineCacheStats, flushPipelineCache, compiled, compileState } from './gpu.js';
 
 const qualities = ['auto', 'review', 'standard', 'cinematic'];
 
@@ -9,12 +9,14 @@ const qualities = ['auto', 'review', 'standard', 'cinematic'];
  * cache in IndexedDB and compile what earlier visits used before returning; capturing pages, such as tests,
  * do not unless pipelineCache is true or { keep: n }. { defer: true } returns before the recorded pipelines
  * finish compiling, to compare startup with the default eager warm-up.
+ * background: true compiles new pipelines without freezing the browser. A frame that needs one is then held back:
+ * draw it again through settle(), or once compiling is false.
  */
 export async function createRenderer(canvas, runtime, { cinematic = false, quality = 'auto', profile = false, capture = false,
-    pipelineCache = !capture, resolution = '', playback = false } = {}) {
+    pipelineCache = !capture, resolution = '', playback = false, background = false } = {}) {
     if (!qualities.includes(quality))
         throw new Error('Invalid quality. Expected auto, review, standard or cinematic.');
-    const device = await install(runtime, canvas, { pipelineCache });
+    const device = await install(runtime, canvas, { pipelineCache, background });
     if (!device) throw new Error('WebGPU is unavailable. Use a browser with WebGPU enabled.');
     const adapter = adapterName();
     const software = /swiftshader|llvmpipe|lavapipe|software/i.test(adapter);
@@ -78,6 +80,27 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
             const done = () => inFlight.delete(work);
             const work = device.queue.onSubmittedWorkDone().then(done, done);
             inFlight.add(work);
+        },
+        /** True after a frame was held back until the pipelines it needs have compiled. */
+        get compiling() {
+            const { started, finished, held } = compileState();
+            return held && finished < started;
+        },
+        /** True when the last frame was not shown because it needed a pipeline that was still compiling. */
+        get held() { return compileState().held; },
+        /** Call draw until it shows a complete frame. progress gets the pipelines compiled and requested so far. */
+        settle: async (draw, progress) => {
+            for (;;) {
+                draw();
+                if (!compileState().held) return;
+                let waiting = true;
+                const ready = compiled().then(() => { waiting = false; });
+                while (waiting) {
+                    const { started, finished } = compileState();
+                    progress?.(finished, started);
+                    await Promise.race([ready, new Promise(resolve => setTimeout(resolve, 100))]);
+                }
+            }
         },
         /** Frames passed to drawn() since the page opened. */
         get frames() { return frames; },

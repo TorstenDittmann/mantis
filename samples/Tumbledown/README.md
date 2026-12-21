@@ -1,6 +1,6 @@
-# Keystone
+# Tumbledown
 
-[![Two arches falling after the kegs go off](../../docs/keystone.jpg)](https://brilliant-moon-60ec.yeet.page/index.html)
+[![Two arches falling after the kegs go off](../../docs/tumbledown.jpg)](https://brilliant-moon-60ec.yeet.page/index.html)
 
 [Play in a browser](https://brilliant-moon-60ec.yeet.page/index.html) · [Watch the gold run](https://brilliant-moon-60ec.yeet.page/index.html?replay=1) · [Inspect the collapse](https://brilliant-moon-60ec.yeet.page/index.html?tick=480)
 
@@ -23,8 +23,8 @@ From the repository root, check the built-in run on a CPU, then play in a native
 
 ```sh
 dotnet build src/Mantis.Cli -c Release
-dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Keystone --verify --expect-complete --save keystone.json
-dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll play --project samples/Keystone
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Tumbledown --verify --expect-complete --save keystone.json
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll play --project samples/Tumbledown
 ```
 
 ## Inspect the run
@@ -55,7 +55,7 @@ Save this array as `load.json`. It turns the gun a quarter radian to the right a
 ```
 
 ```sh
-dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Keystone --replay load.json --until 1 --verify --expect 'cannon.ammo="powder"'
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Tumbledown --replay load.json --until 1 --verify --expect 'cannon.ammo="powder"'
 ```
 
 The [examples test](../../tests/examples-smoke.cs) builds the replays for both ways of losing.
@@ -73,4 +73,4 @@ The [examples test](../../tests/examples-smoke.cs) builds the replays for both w
 
 ## Art
 
-The [Sculta sources](Art) and their compiled GLBs are original Mantis artwork under the [MIT license](../../LICENSE). `dotnet run tools/sample_models.cs -- --project Keystone --write` rebuilds them after an edit. The interface uses [Space Grotesk](Assets/space-grotesk-LICENSE.txt) under the SIL Open Font License.
+The [Sculta sources](Art) and their compiled GLBs are original Mantis artwork under the [MIT license](../../LICENSE). `dotnet run tools/sample_models.cs -- --project Tumbledown --write` rebuilds them after an edit. The interface uses [Space Grotesk](Assets/space-grotesk-LICENSE.txt) under the SIL Open Font License.

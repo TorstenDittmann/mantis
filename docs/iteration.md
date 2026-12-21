@@ -17,7 +17,7 @@ Each operation starts the real Release CLI. Timings include process startup, hos
 | --- | --- | --- |
 | `create` | Generate Duck Patrol | Project title and editable source |
 | `coldBuild` | First build and verified replay of the fresh project | Seed 17, 210 ticks, first duck still waiting at tick 15 |
-| `noChange` | Repeat with no edits | Same build identity and behavior |
+| `noChange` | Repeat with no edits, which skips the build | Same build identity and behavior |
 | `edit` | Rebuild after changing `RescueRange` from 1 to 2 | New build identity and first duck rescued at tick 15 |
 | `assetChange` | Prepare after replacing a 256×256 PNG | Dependency hash and atlas bytes changed |
 | `assetCached` | Repeat preparation with identical inputs | Cache hit and same fingerprint |

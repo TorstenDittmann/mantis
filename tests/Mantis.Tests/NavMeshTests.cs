@@ -308,6 +308,122 @@ public class NavMeshTests
         }
     }
 
+    // ---- Terrain.
+
+    private static readonly TerrainNoise Rough = new(17, 0, new(24, 5, 3), new(18, 4, 2, Ridged: true));
+
+    [Fact]
+    public void EditingTerrainOpensARouteAndEvictionClosesIt()
+    {
+        // A steep ridge along Z. Its only pass is far to the north.
+        var terrain = new Terrain((x, z) => 6 * Math.Max(0, 1 - MathF.Abs(x) / 4) * Math.Clamp((z + 40) / 6, 0, 1));
+        terrain.Stream(default, 70);
+        var mesh = new NavMesh(Body, [], terrain: terrain);
+        Vector3 from = new(-10, 0, 10), to = new(10, 0, 10);
+        var around = mesh.FindPath(from, to)!;
+        Assert.True(around.Complete);
+        Assert.True(around.Length > 90);
+        int version = mesh.Version, built = mesh.TilesBuilt;
+
+        terrain.Grade(new(-6, 0, 10), new(6, 0, 10), 2, 4);
+        Assert.Equal(20, mesh.FindPath(from, to)!.Length, 3);
+        Assert.NotEqual(version, mesh.Version);
+        Assert.InRange(mesh.TilesBuilt - built, 1, 9);
+        // A wall across the cut and a door in it work as on any floor.
+        var wall = Box(-.5f, -1, -99, .5f, 9, 99);
+        mesh.Update(wall, [wall]);
+        Assert.False(mesh.FindPath(from, to)!.Complete);
+        mesh.Update(wall, []);
+        int door = mesh.AddObstacle(Box(-.5f, 0, 5, .5f, 3, 15));
+        Assert.True(mesh.FindPath(from, to)!.Length > 90);
+        mesh.RemoveObstacle(door);
+
+        terrain.Stream(new(1000, 0), 40);
+        Assert.DoesNotContain(mesh.Surfaces, s => s.Min.X < 900);
+        Assert.Null(mesh.FindPath(from, to));
+        terrain.Stream(default, 70);
+        Assert.Equal(20, mesh.FindPath(from, to)!.Length, 3);
+
+        built = mesh.TilesBuilt;
+        mesh.Dispose();
+        terrain.Deform(new(0, 10), 4, 9);
+        Assert.Equal(built, mesh.TilesBuilt);
+    }
+
+    [Fact]
+    public void TerrainUpdatesEqualAFreshBuild()
+    {
+        var random = new Random(5);
+        var terrain = new Terrain(Rough.Height);
+        var solids = Clutter(random, 14, false);
+        for (int i = 0; i < solids.Length; i++)
+            solids[i] = solids[i] with { Center = solids[i].Center + Vector3.UnitY * terrain.Height(solids[i].Center.X, solids[i].Center.Z) };
+        var mesh = new NavMesh(Body, solids, terrain: terrain);
+        for (int step = 0; step < 12; step++)
+        {
+            terrain.Stream(new(step * 9 - 40, step * 4 - 20), 24, maxLoads: 3);
+            terrain.Deform(new(random.NextSingle() * 24 - 12, random.NextSingle() * 24 - 12), 3, random.NextSingle() * 6 - 3);
+            var fresh = new NavMesh(Body, solids, terrain: terrain);
+            Assert.Equal(fresh.Surfaces, mesh.Surfaces);
+            for (int i = 0; i < 6; i++)
+            {
+                Vector3 At(float x, float z) => new(x, terrain.Height(x, z), z);
+                var from = At(random.NextSingle() * 24 - 12, random.NextSingle() * 24 - 12);
+                var to = At(random.NextSingle() * 24 - 12, random.NextSingle() * 24 - 12);
+                Assert.Equal(fresh.FindPath(from, to)?.Points, mesh.FindPath(from, to)?.Points);
+            }
+        }
+    }
+
+    [Fact]
+    public void AMotorCanWalkEveryPathOverTerrainAndSolids()
+    {
+        int walked = 0, detours = 0;
+        for (int seed = 0; seed < 40; seed++)
+        {
+            var random = new Random(seed);
+            float Next(float min, float max) => min + random.NextSingle() * (max - min);
+            var noise = new TerrainNoise((ulong)seed, 0, new(24, 4, 3), new(18, 3, 2, Ridged: true));
+            var terrain = new Terrain(noise.Height, seed % 2 == 0 ? 1 : .75f);
+            terrain.Stream(default, 40);
+            var solids = new List<PhysicsBox>();
+            for (int i = 0; i < 24; i++)
+            {
+                // Slabs that the ground cuts through, walls and beams.
+                float x = Next(-16, 14), z = Next(-16, 14), w = Next(.5f, 5), d = Next(.5f, 5), y = terrain.Height(x + w / 2, z + d / 2);
+                solids.Add(i % 3 == 0 ? Box(x, y - 2, z, x + w, y + 3, z + d) : i % 5 == 0 ? Box(x, y + 1.8f, z, x + w, y + 2.2f, z + d)
+                    : Box(x, y - 2, z, x + w, y + Next(-.3f, .5f), z + d));
+            }
+            var level = solids.ToArray();
+            var mesh = new NavMesh(new(Body.HalfSize + new Vector3(.01f, 0, .01f), Body.StepHeight), level, terrain: terrain);
+            for (int i = 0; i < 6; i++)
+            {
+                Vector3 At() { float x = Next(-16, 16), z = Next(-16, 16); return new(x, terrain.Height(x, z), z); }
+                Vector3 from = At(), goal = At();
+                if (!mesh.Nearest(from, .5f, out from) || !mesh.Nearest(goal, .5f, out goal)) continue;
+                var crowd = new NavCrowd(mesh);
+                int id = crowd.Add(from, 2);
+                crowd.SetGoal(id, goal);
+                var motor = new CharacterMotor(from + new Vector3(0, .3f, 0), Body.HalfSize);
+                for (int settle = 0; settle < 30; settle++) motor.Traverse(default, level, terrain: terrain);
+                crowd.Place(id, motor.Feet);
+                for (int tick = 0; tick < 2400 && !crowd[id].Arrived; tick++)
+                {
+                    crowd.Step();
+                    if (tick == 0 && !crowd[id].Path!.Complete) break;
+                    var v = crowd[id].Velocity;
+                    motor.Traverse(new(v.X, v.Z), level, stepHeight: Body.StepHeight, acceleration: 1000, terrain: terrain);
+                    crowd.Place(id, motor.Feet);
+                }
+                if (!crowd[id].Path!.Complete) continue;
+                Assert.True(crowd[id].Arrived, $"seed {seed} pair {i}: stuck at {motor.Feet} on {string.Join(" ", crowd[id].Path!.Points)}");
+                walked++;
+                if (mesh.FindPath(from, goal)!.Points.Count > 2) detours++;
+            }
+        }
+        Assert.True(walked > 100 && detours > 60, $"{walked} {detours}");
+    }
+
     // ---- Crowds.
 
     private static float Closest(NavCrowd crowd, int count)
