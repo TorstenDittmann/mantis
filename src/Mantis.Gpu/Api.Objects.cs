@@ -12,6 +12,8 @@ public static unsafe partial class Api
         public readonly Queue<ulong> WindowSubmissions = new();
         public string Backend = "unknown", Name = "unknown", Description = "";
         public uint UniformAlignment = 256;
+        public readonly Stack<UniformChunkBuffer> UniformPool = [];
+        public uint StagingChunk = SmallStagingChunk;
         public ulong MaxUniformBinding = 65536;
         public uint MaxTextureSize = 8192;
         public bool Bc, Astc;
@@ -148,23 +150,45 @@ public static unsafe partial class Api
         public GPUSwapchainStub Stub;
     }
 
+    // CPU scratch, its GPU buffer and the bind groups over that buffer. Command buffers borrow one at a time.
+    private sealed class UniformChunkBuffer(nint buffer, byte[] data)
+    {
+        public readonly nint Buffer = buffer;
+        public readonly byte[] Data = data;
+        public readonly Dictionary<GroupKey, nint> Groups = new(GroupComparer.Instance);
+    }
+
+    // The last data pushed to a slot, and where the current buffer holds it.
+    private struct UniformSlot
+    {
+        public byte[]? Data;
+        public int Length, PlacedSize;
+        public UniformChunkBuffer? Placed;
+        public uint Offset;
+        public readonly int Size => (Math.Max(Length, UniformFloor) + 15) & ~15;
+    }
+
+    private sealed class UniformStage
+    {
+        public readonly UniformSlot[] Slots = new UniformSlot[4];
+        public int Version;
+    }
+
     private sealed class CommandBuffer
     {
         public bool WindowFrame;
         public Device Device = null!;
         public nint Encoder;
         public readonly List<(nint Buffer, nint Memory, uint Capacity, uint Used)> Staging = [];
-        public readonly byte[][] VertexUniforms = new byte[4][], FragmentUniforms = new byte[4][];
-        public readonly int[] VertexLengths = new int[4], FragmentLengths = new int[4];
-        public int UniformVersion;
-        public nint UniformBuffer;
-        public byte[] UniformData = [];
+        public readonly UniformStage VertexUniforms = new(), FragmentUniforms = new();
+        public UniformChunkBuffer? Uniforms;
         public int UniformUsed;
         public readonly List<nint> Groups = [];
-        public readonly Dictionary<GroupKey, nint> GroupCache = [];
+        public readonly Dictionary<GroupKey, nint> GroupCache = new(GroupComparer.Instance);
         public readonly List<(Window Window, Texture Texture)> Presents = [];
         public readonly List<nint> PresentHandles = [];
-        public readonly List<nint> Released = [];
+        // Full chunks that earlier draws of this command buffer still read.
+        public readonly List<UniformChunkBuffer> FilledUniforms = [];
         public TimingFrame? Timing;
         public int TimingSlot = -1;
     }
@@ -178,7 +202,7 @@ public static unsafe partial class Api
         public readonly GPUTextureSamplerBinding[] FragmentTextures = new GPUTextureSamplerBinding[16];
         public readonly GPUTextureSamplerBinding[] VertexTextures = new GPUTextureSamplerBinding[16];
         public bool TexturesDirty = true;
-        public int UniformVersion = -1;
+        public int VertexVersion = -1, FragmentVersion = -1;
         public uint SampleCount;
     }
 
@@ -188,23 +212,37 @@ public static unsafe partial class Api
     }
 
     // A bind group key: its layout and up to sixteen bound objects.
-    private readonly struct GroupKey(nint layout, ReadOnlySpan<nint> items) : IEquatable<GroupKey>
+    private sealed class GroupKey(nint layout, nint[] items)
     {
-        private readonly nint _layout = layout;
-        private readonly nint[] _items = items.ToArray();
-        private readonly int _hash = Hash(layout, items);
+        public readonly nint Layout = layout;
+        public readonly nint[] Items = items;
+    }
 
-        private static int Hash(nint layout, ReadOnlySpan<nint> items)
+    // The same key without an array, so finding an existing group allocates nothing.
+    private readonly ref struct GroupItems(nint layout, ReadOnlySpan<nint> items)
+    {
+        public readonly nint Layout = layout;
+        public readonly ReadOnlySpan<nint> Items = items;
+    }
+
+    private sealed class GroupComparer : IEqualityComparer<GroupKey>, IAlternateEqualityComparer<GroupItems, GroupKey>
+    {
+        public static readonly GroupComparer Instance = new();
+
+        public bool Equals(GroupKey? a, GroupKey? b) =>
+            ReferenceEquals(a, b) || a != null && b != null && a.Layout == b.Layout && a.Items.AsSpan().SequenceEqual(b.Items);
+        public bool Equals(GroupItems alternate, GroupKey other) =>
+            alternate.Layout == other.Layout && alternate.Items.SequenceEqual(other.Items);
+        public int GetHashCode(GroupKey key) => GetHashCode(new GroupItems(key.Layout, key.Items));
+        public GroupKey Create(GroupItems alternate) => new(alternate.Layout, alternate.Items.ToArray());
+
+        public int GetHashCode(GroupItems key)
         {
             var hash = new HashCode();
-            hash.Add(layout);
-            foreach (var item in items) hash.Add(item);
+            hash.Add(key.Layout);
+            foreach (var item in key.Items) hash.Add(item);
             return hash.ToHashCode();
         }
-
-        public bool Equals(GroupKey other) => _layout == other._layout && _items.AsSpan().SequenceEqual(other._items);
-        public override bool Equals(object? obj) => obj is GroupKey other && Equals(other);
-        public override int GetHashCode() => _hash;
     }
 
     private static nint Handle(object value) => GCHandle.ToIntPtr(GCHandle.Alloc(value));
