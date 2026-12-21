@@ -10,7 +10,7 @@ Copy [courtyard.glb](../samples/Threshold/Assets/courtyard.glb) to a new project
 { "scenes": { "entrance": "courtyard.glb" } }
 ```
 
-A direct GLB needs one embedded buffer and embedded static 8-bit RGB or RGBA PNGs. The `meshes` section still flattens an untextured GLB for earlier games. The [rig loader](animation.md) handles animated skeletons separately.
+A direct GLB needs one embedded buffer and embedded static, non-interlaced 8-bit RGB, RGBA or indexed PNGs. The `meshes` section still flattens an untextured GLB for earlier games. The [rig loader](animation.md) handles animated skeletons separately.
 
 For a named material override on one node, use [`ModelScene.WithMaterial`](reimport.md#keep-game-bindings-in-c). The original model and its other instances keep their factors.
 
@@ -37,7 +37,7 @@ Use one [manifest workflow](preparation.md) per project. Preparation protects ha
 
 The CLI writes self-contained files under `Assets/Prepared/<sha256>.glb`. Each scene in `metadata.json` records its importer format, source paths and output path. Editing a referenced image changes its source hash. Only the affected scenes appear in `scenesPacked`. The CLI validates the resulting manifest through the same loader used by games before publishing it. A failed validation leaves the previous assets in place.
 
-The .NET path handles ordinary 8-bit RGB and RGBA PNGs on its own. For JPEG, grayscale, indexed, interlaced or other supported PNG inputs, install Pillow for the Python 3 interpreter on PATH. Verify with `python3 -I -c "from PIL import Image"` or `python -I` on Windows. Only offline preparation calls that interpreter. It converts to static RGBA8. Animated images and 16-bit RGB PNGs with a transparency key require re-export as static RGBA. The latter can lose alpha if two 16-bit colors become identical at 8 bits.
+The .NET path handles 8-bit RGB, RGBA and indexed PNGs directly. Palette entries without a `tRNS` value stay opaque. For JPEG, grayscale, packed 1/2/4-bit indexed, interlaced or other supported PNG inputs, install Pillow for the Python 3 interpreter on PATH. Verify with `python3 -I -c "from PIL import Image"` or `python -I` on Windows. Only offline preparation calls that interpreter. It converts to static RGBA8. Animated images and 16-bit RGB PNGs with a transparency key require re-export as static RGBA. The latter can lose alpha if two 16-bit colors become identical at 8 bits.
 
 ## Move a named node
 

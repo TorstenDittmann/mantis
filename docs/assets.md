@@ -47,7 +47,7 @@ The example uses `Mantis.Game` and `System.Numerics`. Treat shared mesh arrays a
 
 | Entry | Supported data |
 | --- | --- |
-| `atlas` | One non-interlaced, 8-bit RGB or RGBA PNG, 1–4096 pixels on each axis. RGB becomes opaque RGBA. Convert indexed, grayscale or animated images to static RGBA before import. |
+| `atlas` | One non-interlaced, 8-bit RGB, RGBA or indexed PNG, 1–4096 pixels on each axis. RGB becomes opaque RGBA. Palette transparency is preserved. Convert lower bit depths, grayscale or animated images to static RGBA before import. |
 | [`scenes`](gltf.md) (.glb) | Static glTF scenes with hierarchy, independent textures, samplers and multiple materials. Prepare external images before loading. |
 | [`environments`](preparation.md#bake-a-lighting-panorama) (.mibl) | A prepared lighting map for a PBR scene. Read `assets.Environment(id)` and share the map across draws. |
 | [`prefabs`](prefabs.md) (.json) | Static mesh and sprite compositions, including nested references with transforms and local material overrides. Inspect leaf IDs through `assets.Prefab(id).Parts`. |

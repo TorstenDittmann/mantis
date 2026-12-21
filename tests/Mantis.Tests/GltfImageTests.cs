@@ -16,6 +16,32 @@ public sealed class GltfImageTests
     private const string Animation = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAACGFjVEwAAAACAAAAAPONk3AAAAAaZmNUTAAAAAAAAAACAAAAAQAAAAAAAAAAAAAAAQAAyBxwKAAAABFJREFUeJxjZGJh42BgYPoPAAGNARfs+1P9AAAAGmZjVEwAAAABAAAAAgAAAAEAAAAAAAAAAAAAAAEAAFNvmvwAAAAVZmRBVAAAAAJ4nGP8z8Dwn4GBgQEADQUCAA3d+qwAAAAASUVORK5CYII=";
     private const string Jpeg = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAIBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAv/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AT//Z";
 
+    // 3x2 indexed strips. Sub on the first row, Up on the second, two alpha
+    // entries for three colours. The last colour must default to opaque.
+    [Fact]
+    public void ReadsEightBitPaletteAfterUndoingRowFilters()
+    {
+        var bytes = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAMAAACqqpYoAAAACVBMVEUKFB4oMjxGUFoWrIR0AAAAAnRSTlMAfsEukQMAAAATSURBVHgBAQgA9/8BAAEBAgIA/gEnAQbldEbVAAAAAElFTkSuQmCC");
+        Assert.Same(bytes, GltfImages.Normalize(bytes, "image/png"));
+        using var stream = new MemoryStream(bytes, false);
+        var atlas = Assets.ReadPng(stream);
+        Assert.Equal((3, 2), (atlas.Width, atlas.Height));
+        Assert.Equal(new byte[] {
+            10, 20, 30, 0, 40, 50, 60, 126, 70, 80, 90, 255,
+            70, 80, 90, 255, 40, 50, 60, 126, 10, 20, 30, 0
+        }, atlas.Pixels);
+    }
+
+    [Theory]
+    [InlineData("iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAMAAACqqpYoAAAAE0lEQVR4AQEIAPf/AQABAQICAP4BJwEG5XRG1QAAAABJRU5ErkJggg==", "palette")]
+    [InlineData("iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAMAAACqqpYoAAAACVBMVEUKFB4oMjxGUFoWrIR0AAAAAnRSTlMAfsEukQMAAAATSURBVHgBAQgA9/8BAAECAgIA/QErAQaSQ/mkAAAAAElFTkSuQmCC", "palette")]
+    [InlineData("iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAMAAACqqpYoAAAACVBMVEUKFB4oMjxGUFoWrIR0AAAABHRSTlMAAQIDGW4/lQAAABNJREFUeAEBCAD3/wEAAQECAgD+AScBBuV0RtUAAAAASUVORK5CYII=", "transparency")]
+    public void RejectsMissingPaletteInvalidIndexAndExcessAlpha(string source, string detail)
+    {
+        using var stream = new MemoryStream(Convert.FromBase64String(source), false);
+        Assert.Contains(detail, Assert.Throws<InvalidDataException>(() => Assets.ReadPng(stream)).Message);
+    }
+
     [Theory]
     [InlineData(Rgb)]
     [InlineData(Rgba)]
