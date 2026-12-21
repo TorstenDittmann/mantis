@@ -27,7 +27,7 @@ await using var server = new TlsAuthority<World>(
     initial, slots: 2, step: Simulate, codec: codec, window: 12);
 ```
 
-The listener starts immediately on the explicit `IPEndPoint`. Use `server.EndPoint` for the assigned port. Drive `server.Step()` from the host's 60 Hz scheduler. A client can queue an input, but cannot advance the clock or submit a new state. Never block a tick on a network round trip. Monitor `server.Completion` for listener faults and dispose asynchronously on shutdown. Keep certificates alive until the listener has stopped.
+The listener starts immediately on the explicit `IPEndPoint`. Use `server.EndPoint` for the assigned port. Drive `server.Step()` from the host's scheduler at 60 ticks per second. A client can queue an input, but cannot advance the clock or submit a new state. Never block a tick on a network round trip. Monitor `server.Completion` for listener faults and dispose asynchronously on shutdown. Keep certificates alive until the listener has stopped.
 
 ```csharp
 using var client = await TlsPlayer<World>.ConnectAsync(
@@ -47,7 +47,7 @@ An accepted receipt means the command entered the authority's queue. The returne
 - Use a private certificate authority dedicated to this deployment. Issue separate short-lived server and client identities with the appropriate extended key usage. Server identities need a subject alternative name matching the client's expected DNS name. Provision private keys out of band, keep the CA signing key off the game server, and protect each player's key separately.
 - Each side checks the certificate chain against the configured root. The client checks the server name. The authority also checks the SHA-256 fingerprint of the complete client leaf against its grant list. Only one active session may hold a slot. Slot assignment comes exclusively from this list. A reconnect receives a new connection ID.
 - The private-CA policy disables issuer downloads and online revocation checks. Rotate short-lived credentials and restart with updated grants to revoke access and close existing connections. This implementation assumes a managed population of known clients. It does not include enrollment, an account service or automated revocation.
-- Both ends require TLS 1.3 with ALPN `mantis/1`. Renegotiation and session resumption are disabled. The application hello binds the wire version, [command version](network.md), 60 Hz tick rate and an explicit nonempty build GUID. Change that GUID when simulation rules, content or snapshot encoding become incompatible. This identifier checks compatibility, never provenance.
+- Both ends require TLS 1.3 with ALPN `mantis/1`. Renegotiation and session resumption are disabled. The application hello binds the wire version, [command version](network.md), tick rate (60 per second) and an explicit nonempty build GUID. Change that GUID when simulation rules, content or snapshot encoding become incompatible. This identifier checks compatibility, never provenance.
 
 ## Limits and operations
 
