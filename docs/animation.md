@@ -92,6 +92,53 @@ Set parameters and call `animator.Update(1 / 60f)` in `OnTick`. Call `animator.A
 
 `dotnet run tests/drillyard-smoke.cs` replays the drill. It prints the slide for each segment and for its steady ticks: the same velocity and a single state, which excludes starts, stops and fades. On a steady stride, a planted foot slides only because the body turns about the root. Typical peaks are 0.1 to 0.28 m/s at 0.4 to 0.8 rad/s. Starts and stops reach 1.5 to 2.8 m/s on a few ticks, because a blend from idle to a stride moves a planted foot. Correcting that needs foot locking or IK, which is [`ANIM-05`](https://github.com/TorstenDittmann/mantis/issues/296), or dedicated start and stop clips. The test then checks that the largest joint change per tick within 30 ticks of a state change stays within 25% of the largest elsewhere. Finally it seeks through checkpoints into every fade, forward and back, and compares 45 following ticks with an uninterrupted run.
 
+## Retarget clips
+
+A `Retargeter` turns the clips of one skeleton into clips of another with different proportions, bone names, bind pose and local axes. It runs once, when the game loads. The result is ordinary clips that work with poses, blend spaces and layers.
+
+```csharp
+var map = new RetargetMap("hips",
+    new RetargetLimb("thigh.L", "shin.L", "foot.L") { Plant = true },
+    new RetargetLimb("thigh.R", "shin.R", "foot.R") { Plant = true },
+    new RetargetLimb("arm.L", "forearm.L", "hand.L"),
+    new RetargetLimb("arm.R", "forearm.R", "hand.R"))
+{
+    Root = "root",
+    // Leave Bones out to pair bones with equal names.
+    Bones = [new("root", "Root"), new("hips", "Pelvis"), new("thigh.L", "LeftUpLeg"), /* ... */]
+};
+var retargeter = new Retargeter(adult, child, map);
+SkinnedModel rig = retargeter.Apply(out RetargetReport[] reports, "walk", "run");
+```
+
+`Apply` returns the target rig with the converted clips added to its own. Without names it converts every clip. Build the `AnimatorGraph` and the poses from the returned rig.
+
+- **Pose.** Every paired bone turns as far from its bind pose as the source bone does. Limbs listed in the map also point the way the source's limbs do, so one rig can bind in a T-pose and the other in an A-pose. Unpaired bones keep their bind pose relative to their parent.
+- **Distance.** `Scale` is the ratio of the planted limbs' lengths. Hip motion, root travel and strides scale by it, so multiply gameplay speeds and blend space positions by `retargeter.Scale`. A leg half as long then walks half as fast at the same cadence. Set `Scale` in the map to keep another distance.
+- **Feet.** A limb with `Plant` is solved so that its end follows the source's path at the target's size. A foot that stands still in the source stands still on the target, at the height of the target's own bind pose. Stance width follows the target's hips. While the body turns, a planted foot can slide by the turn rate times the difference in stance width.
+- **Report.** If the legs cannot reach, the hips drop by one distance for the whole clip, up to `MaxHipDrop`. `HipDrop` gives that distance and `FootError` the largest one still missing at a foot.
+
+Both rigs must be Y up, face +Z and stand on the same ground height in their bind poses. Bones with children need a uniform bind scale. Scale tracks are not converted. Hands follow the arm's direction and do not hold on to a prop of a different size. A long or short foot keeps its ankle planted, so its toes can slide while the heel lifts.
+
+## Root motion
+
+`RootMotion.Extract` takes the horizontal travel and the turn of one bone out of a clip. The clip then plays in place, and the animator reports how far each update travels.
+
+```csharp
+MotionClip walk = RootMotion.Extract(rig, clip, "root");
+// Build a rig and an AnimatorGraph from the extracted clips, then in OnTick:
+_animator.Update(1 / 60f);
+RootStep step = _animator.RootDelta;
+RootContact contact = _motor.Follow(step, _yaw, solids);
+_yaw += step.Turn;
+```
+
+- `RootDelta` blends the base layer's clips by their weights, including blend spaces and cross-fades. A clip without extracted travel contributes none. Upper layers never move the character.
+- `Follow` walks a `CharacterMotor` by the step with the usual [collisions, platforms, ramps and stairs](physics.md). `Requested` and `Moved` show how much of the step a wall blocked. Use it on the ground. In the air, keep calling `Traverse` so a jump keeps its momentum.
+- Height, pitch and roll stay in the pose. Use `RootCurve.Uniform` when the travel is on the hips. The root then moves at a steady rate and the pose keeps the sway.
+- Update the animator in the tick, not while drawing. The movement is then the same in a headless run and a replay. `Capture` and `Restore` cover the animator. Save the motor's state and the heading yourself.
+- Extract before or after a retarget. Extracted travel scales with the clip.
+
 ## Export limits
 
 Use a binary glTF 2.0 file with a single embedded buffer. The [static GLB rules](assets.md#format-limits) for triangle geometry, material colors and external resources also apply. Export up to 64 mesh nodes and 64 skins under one armature, with at most one million vertices and three million indices in total. A mesh node without a skin becomes a rigid part that follows its parent node, such as a helmet. Parts are named after the node, then the mesh, and appear in node order. Remove embedded textures, sparse accessors, morph targets and compression. Bind transforms must be representable as translation, rotation and scale.
@@ -105,6 +152,6 @@ Use a binary glTF 2.0 file with a single embedded buffer. The [static GLB rules]
 
 ## Regression checks
 
-Run `dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~AssetRigTests|FullyQualifiedName~SkinningTests|FullyQualifiedName~GpuSkinningTests'` for multi-mesh imports, palette order, malformed imports, interpolation, weighted positions, normals, bounds and buffer reuse. [Host comparison](../tests/pelagic-smoke.cs) exercises actual uploads, seeking and images. See [test setup](testing.md#visual-checks-without-hardware-acceleration) before running it. Add `FullyQualifiedName~AnimatorTests` for blend weights, matched speeds, transitions, interrupted fades, masks, additive layers, snapshots and checkpointed seeks. `dotnet run tests/skinning-smoke.cs` compares GPU and CPU deformation on Vulkan and in the browser at known poses, including silhouettes, motion vectors, culled skins and cached cascades, then measures a crowd. Pass `--crowd N` to change the default of 300 characters and `--out DIR` to keep the images.
+Run `dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~AssetRigTests|FullyQualifiedName~SkinningTests|FullyQualifiedName~GpuSkinningTests'` for multi-mesh imports, palette order, malformed imports, interpolation, weighted positions, normals, bounds and buffer reuse. [Host comparison](../tests/pelagic-smoke.cs) exercises actual uploads, seeking and images. See [test setup](testing.md#visual-checks-without-hardware-acceleration) before running it. Add `FullyQualifiedName~AnimatorTests` for blend weights, matched speeds, transitions, interrupted fades, masks, additive layers, snapshots and checkpointed seeks. Add `FullyQualifiedName~RetargetTests` for retargeted distance, planted feet, bind poses, root motion against a wall and movement that does not depend on drawing. `dotnet run tests/skinning-smoke.cs` compares GPU and CPU deformation on Vulkan and in the browser at known poses, including silhouettes, motion vectors, culled skins and cached cascades, then measures a crowd. Pass `--crowd N` to change the default of 300 characters and `--out DIR` to keep the images.
 
 CPU deformation costs CPU time and upload bandwidth for every vertex. On Lavapipe, 300 Pelagic mantas cost 77 ms of pose time and 149 MiB of uploads per frame on the CPU, against 3.2 ms and 263 KiB on the GPU, which keeps 149 MiB of deformed buffers resident instead. These are software numbers. Measure the target scene, actor count and hardware before setting a frame budget.

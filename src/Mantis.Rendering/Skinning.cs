@@ -270,6 +270,14 @@ public sealed class SkinnedModel
         return found >= 0 ? found : throw new KeyNotFoundException($"Unknown bone '{name}'.");
     }
 
+    /// <summary>Whether a bone is below another in the hierarchy.</summary>
+    internal bool Descends(int bone, int ancestor)
+    {
+        // Parents precede their children.
+        while (bone > ancestor) bone = _bones[bone].Parent;
+        return bone == ancestor;
+    }
+
     public SkinPose CreatePose(SkinningMode mode = SkinningMode.Cpu) => new(this, mode);
 }
 
