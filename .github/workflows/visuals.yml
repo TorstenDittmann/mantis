@@ -186,6 +186,9 @@ jobs:
       - name: Check image-based lighting across polished, rough and matte surfaces
         if: matrix.shard == 'lighting'
         run: dotnet run tests/environment-smoke.cs
+      - name: Walk from sunlight into a room with baked light and check bounce color, leaks, seams and a repaint
+        if: matrix.shard == 'lighting'
+        run: dotnet run tests/baked-light-smoke.cs
       - name: Compare independent samplers, UV channels, alpha coverage and image retirement
         if: matrix.shard == 'materials'
         run: dotnet run tests/mapped-smoke.cs

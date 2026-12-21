@@ -61,6 +61,15 @@ layout(location=8) in vec4 tint;
 layout(location=10) in vec4 instanceData;
 VARY(15) flat out vec4 surfaceData;
 #endif
+// Baked light: a position in a lightmap chart and the chart's number, or a negative number for none.
+#if !defined(SHADOW) && !defined(FLAT_DRAW)
+VARY(5) out vec3 lightmapCoord;
+#ifdef LIGHTMAP
+layout(location=11) in vec3 lightmapUV;
+// The number of the instance's first chart, or -1.
+layout(location=12) in vec2 lightmapCharts;
+#endif
+#endif
 #ifdef VERTEX
 // A project vertex function follows this template, after its parameter macros. It moves world
 // positions and normals in the color, shadow, depth and motion programs alike. See docs/surface-shaders.md.
@@ -229,6 +238,13 @@ void main() {
 #endif
     world = p;
     surfaceNormal = n;
+#ifndef FLAT_DRAW
+#ifdef LIGHTMAP
+    lightmapCoord = lightmapCharts.x < 0. ? vec3(0., 0., -1.) : vec3(lightmapUV.xy, lightmapUV.z + lightmapCharts.x);
+#else
+    lightmapCoord = vec3(0., 0., -1.);
+#endif
+#endif
 #if defined(CUSTOM) && !defined(MAPPED)
     // Surface functions receive the instance color separately as a parameter.
     albedo = vertexColor;

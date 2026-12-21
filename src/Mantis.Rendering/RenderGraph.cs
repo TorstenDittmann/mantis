@@ -311,6 +311,11 @@ public static class RenderGraph
                         : $"Surface '{shading.Shader.Name}' was prepared before surface " +
                         "shaders could read SurfaceMaps. Run mantis prepare with the current SDK.");
             }
+            batch.Lightmap?.Validate(batch);
+            if (scene.BakedLight != null && batch.Mesh.Shading is { Shader: { Unlit: false } lit } && scene.Lighting.HasValue
+                && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 && !lit.ReadsBakedLight)
+                throw new ArgumentException($"Surface '{lit.Name}' was prepared before surface shaders could read " +
+                    "Scene.BakedLight. Run mantis prepare with the current SDK.");
             if (batch.Data is { } data && data.Length != batch.Instances.Length)
                 throw new ArgumentException($"Batch.Data holds {data.Length} entries for {batch.Instances.Length} instances.");
             if (batch.Mesh is { Surface: Surface.Sky, Shading: { } sky } && (!sky.Shader.Unlit || batch.Mesh.Maps != null))

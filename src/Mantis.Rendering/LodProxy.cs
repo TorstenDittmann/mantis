@@ -121,6 +121,6 @@ public static class LodProxy
             instances[i++] = !bin.Merged ? bin.First :
                 new(Matrix4x4.CreateScale(scale) * Matrix4x4.CreateTranslation(offset), bin.First.Color);
         }
-        return first with { Instances = instances };
+        return first with { Instances = instances, Lightmap = null };
     }
 }
