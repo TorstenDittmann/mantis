@@ -51,61 +51,7 @@ dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --v
 
 ## How it works
 
-A game is one class. `OnTick` changes the world, `State` describes it and `Draw` turns it into a scene. This complete example drops a crate onto a platform and pushes it off at tick 60.
-
-```csharp
-using System.Numerics;
-using System.Text.Json.Nodes;
-using Mantis.Core;
-using Mantis.Game;
-using Mantis.Rendering;
-
-namespace MantisProject;
-
-public sealed class ProjectGame : Game
-{
-    private readonly Scene _scene = new();
-    private RigidWorld _world = new();
-    private int _crate;
-
-    public override string Title => "Crate drop";
-    public override Replay<GameInput> Replay { get; } = new([new(60, GameInput.Use), new(180, GameInput.None)]);
-    public override bool IsComplete => _world[_crate].Position.Y < -5;
-
-    protected override void OnReset()
-    {
-        _world = new();
-        _world.Add(RigidMotion.Static, [RigidShape.Box(new(3, .5f, 3))], new(0, -.5f, 0));
-        _crate = _world.Add(RigidMotion.Dynamic, [RigidShape.Box(new(.5f))], new(0, 4, 0));
-    }
-
-    protected override void OnTick(GameInput input)
-    {
-        if (input == GameInput.Use)
-        {
-            _world.ApplyImpulse(_crate, new(8, 0, 0), _world[_crate].CenterOfMass);
-            Emit(new("pushed", "crate"));
-        }
-        _world.Step();
-    }
-
-    public override JsonObject State => new()
-    {
-        ["crate"] = new JsonObject { ["x"] = _world[_crate].Position.X, ["y"] = _world[_crate].Position.Y }
-    };
-
-    public override Scene Draw(bool is3D, float aspect, float yaw)
-    {
-        var crate = _world[_crate];
-        var camera = Matrix4x4.CreateLookAt(is3D ? new(6, 5, 8) : new(0, 1, 10), Vector3.Zero, Vector3.UnitY);
-        _scene.ViewProjection = camera * Matrix4x4.CreateOrthographic(12 * aspect, 12, .1f, 40);
-        _scene.Batches.Clear();
-        _scene.Add(Geometry.Cube, Matrix4x4.CreateScale(6, 1, 6) * Matrix4x4.CreateTranslation(0, -.5f, 0), new(.3f, .5f, .4f, 1));
-        _scene.Add(Geometry.Cube, Matrix4x4.CreateFromQuaternion(crate.Orientation) * Matrix4x4.CreateTranslation(crate.Position), new(.9f, .6f, .2f, 1));
-        return _scene;
-    }
-}
-```
+A game is one class. `OnTick` changes the world, `State` describes it and `Draw` turns it into a scene.
 
 Hosts drive that class. The desktop and browser players feed it live input, and the headless host feeds it a recorded replay. Because drawing never changes the game, all of them reach the same state at the same tick. The [API guide](docs/projects.md#api) lists every member. A game with its own simulation or netcode can [own the main loop](docs/game-loop.md) instead.
 
@@ -127,10 +73,6 @@ Record a run, change the code and record it again. `compare` finds the first tic
 ./tools/mantis run --project MyGame --verify --save before.json
 ./tools/mantis run --project MyGame --verify --save after.json
 ./tools/mantis compare before.json after.json
-```
-
-```json
-{"equal":false,"difference":{"tick":15,"objectId":"goal","field":"rescued","expected":0,"actual":1}}
 ```
 
 `mantis review` puts both runs side by side on one timeline.
