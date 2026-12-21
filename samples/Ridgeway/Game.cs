@@ -1,0 +1,177 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text.Json.Nodes;
+using Mantis.Core;
+using Mantis.Game;
+using Mantis.Rendering;
+
+namespace MantisProject;
+
+/// <summary>
+/// A courier carries mail from a village to a depot and back over seeded hills. A steep ridge forces a detour until
+/// the player digs a cut through it. The cut uncovers an old voxel wall, which the player then breaks. Ground
+/// loads around the courier, so the ridge is evicted while it is at the depot and has to come back with the cut.
+/// </summary>
+public sealed class ProjectGame : Game
+{
+    public const float Radius = 70, Speed = 8, Cell = .5f;
+    private const float CutFloor = 3;
+    public static readonly Vector3 HalfSize = new(.5f, .8f, .5f);
+    private const float StepHeight = .3f;
+    private static readonly Vector2 Village = new(-34, 0), Depot = new(104, 6);
+    private static readonly TerrainNoise Hills = new(1201, 2, new(70, 5, 3), new(9, .4f, 2));
+
+    // The ridge ends at a pass in the north.
+    private static float Height(float x, float z)
+    {
+        double side = Math.Clamp(1 - Math.Abs(x - 3 * Hills.Height(0, z) * .2) / 11, 0, 1);
+        double end = Math.Clamp((44 - z) / 9, 0, 1);
+        return (float)(Hills.Height(x, z) + 15 * side * side * (3 - 2 * side) * end * end * (3 - 2 * end));
+    }
+
+    private Terrain _terrain = null!;
+    private VoxelWorld _voxels = null!;
+    private NavMesh _mesh = null!;
+    private NavCrowd _crowd = null!;
+    private CharacterMotor _courier = null!;
+    private readonly List<PhysicsBox> _solids = [];
+    private int _agent, _stage, _loaded, _evicted;
+    private bool _outbound, _home, _ridgeLoaded;
+    private string _cut = "";
+
+    public override string Title => "Ridgeway";
+    public override bool SupportsViewSwitch => false;
+    public override string ActionLabel => _stage switch { 0 => "Dig through the ridge", 1 => "Break the wall", _ => "" };
+    public Terrain Terrain => _terrain;
+    public VoxelWorld Voxels => _voxels;
+    public NavAgent Courier => _crowd[_agent];
+    public Vector3 Feet => _courier.Feet;
+    public bool Outbound => _outbound;
+    public int Stage => _stage;
+    public Vector3 Place(bool depot) => On(depot ? Depot : Village);
+
+    public override bool IsComplete => _home;
+    public override Replay<GameInput> Replay { get; } = new([new(60, GameInput.Use), new(120, GameInput.Use), new(3600, GameInput.None)]);
+
+    private Vector3 On(Vector2 p) => new(p.X, _terrain.Height(p.X, p.Y), p.Y);
+
+    protected override void OnReset()
+    {
+        _view?.Dispose();
+        _view = null;
+        _terrain = new(Height, capacity: 64);
+        _terrain.Stream(Village, Radius);
+        // The wall stands on the floor of the future cut, deep inside the ridge.
+        _voxels = new(Cell);
+        int floor = (int)(CutFloor / Cell);
+        for (int y = floor - 2; y < floor + 7; y++)
+            for (int z = -11; z < 11; z++)
+                for (int x = 0; x < 2; x++) _voxels.Set(x, y, z, (byte)(1 + (x * 5 + y * 3 + z * 7 & 1)));
+        _solids.Clear();
+        _voxels.Query(PhysicsBox.FromBounds(new(-50), new(50)), _solids);
+        _mesh = new(new(HalfSize + new Vector3(.01f, 0, .01f), StepHeight), CollectionsMarshal.AsSpan(_solids), terrain: _terrain);
+        _crowd = new(_mesh);
+        _courier = new(On(Village), HalfSize);
+        _agent = _crowd.Add(_courier.Feet, Speed, radius: .5f);
+        _stage = _loaded = _evicted = 0;
+        _outbound = _ridgeLoaded = true;
+        _home = false;
+        _cut = "";
+    }
+
+    protected override void OnTick(GameInput input)
+    {
+        if (input == GameInput.Use) Work();
+        int before = _terrain.Count;
+        var tiles = _terrain.Tiles.ToHashSet();
+        // One tile per tick spreads the cost. The radius leaves far more ground than a tick of walking needs.
+        _terrain.Stream(new(_courier.Feet.X, _courier.Feet.Z), Radius, maxLoads: 1);
+        int loaded = _terrain.Tiles.Count(t => !tiles.Contains(t));
+        _loaded += loaded;
+        _evicted += before + loaded - _terrain.Count;
+        CheckTheRidge();
+
+        _crowd.SetGoal(_agent, Place(_outbound));
+        _crowd.Step();
+        var go = Courier.Velocity;
+        // Gather the voxels around the body for this tick's move.
+        _solids.Clear();
+        var reach = HalfSize + new Vector3(.5f);
+        var center = _courier.Feet + Vector3.UnitY * HalfSize.Y;
+        _voxels.Query(PhysicsBox.FromBounds(center - reach, center + reach), _solids);
+        _courier.Traverse(new(go.X, go.Z), CollectionsMarshal.AsSpan(_solids), stepHeight: StepHeight, acceleration: 60, terrain: _terrain);
+        _crowd.Place(_agent, _courier.Feet);
+
+        var goal = Place(_outbound);
+        if (Vector2.Distance(new(goal.X, goal.Z), new(_courier.Feet.X, _courier.Feet.Z)) > .5f) return;
+        Emit(new(_outbound ? "delivered" : "returned", "courier"));
+        if (!_outbound) _home = true;
+        _outbound = false;
+    }
+
+    private void Work()
+    {
+        if (_stage == 0)
+        {
+            _terrain.Grade(new(-14, CutFloor, 0), new(14, CutFloor, 0), 4, 8);
+            Emit(new("dug", "ridge"));
+        }
+        else if (_stage == 1)
+        {
+            var hole = PhysicsBox.FromBounds(new(0, CutFloor - 1, -2), new(1, CutFloor + 4, 2));
+            // One row below the ground too, so no brick shares its plane.
+            for (int y = (int)(CutFloor / Cell) - 1; y < (int)(CutFloor / Cell) + 7; y++)
+                for (int z = -4; z < 4; z++)
+                    for (int x = 0; x < 2; x++) _voxels.Set(x, y, z, 0);
+            // Terrain updates the navigation mesh by itself. Voxels are solids, so pass the ones around the hole.
+            var (min, max) = _mesh.UpdateBounds(hole);
+            _solids.Clear();
+            _voxels.Query(PhysicsBox.FromBounds(new(min.X, -50, min.Y), new(max.X, 50, max.Y)), _solids);
+            _mesh.Update(hole, CollectionsMarshal.AsSpan(_solids));
+            Emit(new("broken", "wall"));
+        }
+        else return;
+        _stage++;
+        _cut = Digest();
+    }
+
+    // The ridge tiles must come back exactly as they were left.
+    private static readonly TerrainTile[] Ridge = [new(-1, -1), new(0, -1), new(-1, 0), new(0, 0)];
+
+    private void CheckTheRidge()
+    {
+        bool loaded = Ridge.All(_terrain.Contains);
+        if (loaded == _ridgeLoaded) return;
+        if (loaded || !Ridge.Any(_terrain.Contains))
+        {
+            _ridgeLoaded = loaded;
+            Emit(new(loaded ? Digest() == _cut ? "restored" : "damaged" : "evicted", "ridge"));
+        }
+    }
+
+    private string Digest()
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var tile in Ridge) hash.AppendData(MemoryMarshal.AsBytes(_terrain.Samples(tile)));
+        return Convert.ToHexString(hash.GetHashAndReset())[..16];
+    }
+
+    public override JsonObject State => new()
+    {
+        ["courier"] = new JsonObject
+        {
+            ["x"] = MathF.Round(_courier.Feet.X, 3), ["y"] = MathF.Round(_courier.Feet.Y, 3), ["z"] = MathF.Round(_courier.Feet.Z, 3),
+            ["ground"] = MathF.Round(_terrain.Height(_courier.Feet.X, _courier.Feet.Z), 3), ["grounded"] = _courier.Grounded,
+            ["errand"] = _outbound ? "to the depot" : "home", ["route"] = MathF.Round(Courier.Path?.Length ?? 0, 2),
+        },
+        ["terrain"] = new JsonObject
+        {
+            ["tiles"] = _terrain.Count, ["loaded"] = _loaded, ["evicted"] = _evicted, ["edits"] = _terrain.EditCount, ["cut"] = _cut,
+        },
+        ["mesh"] = new JsonObject { ["version"] = _mesh.Version, ["tilesBuilt"] = _mesh.TilesBuilt },
+    };
+
+    private View? _view;
+    public override Scene Draw(bool is3D, float aspect, float yaw) => (_view ??= new(this)).Draw(this, aspect);
+}

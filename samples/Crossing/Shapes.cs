@@ -21,14 +21,12 @@ internal sealed class Shapes
     private static readonly Dictionary<string, (string Finish, float Tile, float Metal, float Roughness)> Dressing = new()
     {
         ["airscrew"] = ("grain", .4f, 0, .55f), ["awning"] = ("plaster", .8f, 0, .85f), ["barricade"] = ("grain", .6f, 0, .8f),
-        ["basin"] = ("stone", 1.2f, 0, .8f), ["boot"] = ("leather", .25f, 0, .7f), ["case-straps"] = ("leather", .3f, 0, .7f),
-        ["cooperage"] = ("grain", .6f, 0, .75f), ["corner-irons"] = ("cast", .3f, .7f, .45f), ["courier"] = ("leather", .3f, 0, .7f),
-        ["dial"] = ("cast", .8f, .5f, .4f), ["fanlight"] = ("cast", .6f, .5f, .45f), ["forearm"] = ("cloth", .2f, 0, .85f),
-        ["gaiter"] = ("cloth", .2f, 0, .85f), ["glove"] = ("leather", .15f, 0, .65f), ["jacket"] = ("cloth", .25f, 0, .85f),
+        ["basin"] = ("stone", 1.2f, 0, .8f), ["case-straps"] = ("leather", .3f, 0, .7f),
+        ["cooperage"] = ("grain", .6f, 0, .75f), ["corner-irons"] = ("cast", .3f, .7f, .45f),
+        ["dial"] = ("cast", .8f, .5f, .4f), ["fanlight"] = ("cast", .6f, .5f, .45f),
         ["kestrel"] = ("brushed", .6f, .6f, .4f), ["lampstand"] = ("cast", .5f, .6f, .45f), ["lantern"] = ("cast", .3f, .6f, .4f),
-        ["rucksack"] = ("cloth", .3f, 0, .85f), ["scarf"] = ("cloth", .2f, 0, .9f), ["sleeve"] = ("cloth", .2f, 0, .85f),
-        ["sling"] = ("leather", .25f, 0, .7f), ["steeple"] = ("stone", 1.5f, 0, .8f), ["thigh"] = ("cloth", .25f, 0, .85f),
-        ["transport"] = ("brushed", .8f, .5f, .5f), ["tuning"] = ("cast", .3f, .6f, .45f), ["webbing"] = ("cloth", .2f, 0, .85f)
+        ["rucksack"] = ("cloth", .3f, 0, .85f), ["scarf"] = ("cloth", .2f, 0, .9f), ["steeple"] = ("stone", 1.5f, 0, .8f),
+        ["transport"] = ("brushed", .8f, .5f, .5f), ["tuning"] = ("cast", .3f, .6f, .45f)
     };
 
     private static Dictionary<Mesh, Mesh>? _dressed;

@@ -1,0 +1,281 @@
+using System.Numerics;
+
+namespace Mantis.Core;
+
+/// <summary>Coordinates of a square of 32 × 32 terrain quads, in tiles.</summary>
+public readonly record struct TerrainTile(int X, int Z)
+{
+    public const int Size = 32;
+    /// <summary>Samples per row of a tile: one more than its quads, and one extra on both sides.</summary>
+    public const int Stride = Size + 3;
+
+    /// <summary>The tile that owns a quad. The shift rounds toward negative infinity.</summary>
+    public static TerrainTile FromQuad(int x, int z) => new(x >> 5, z >> 5);
+}
+
+/// <summary>
+/// A rectangle on the height lattice, in cells, whose surface changed. An edit reaches into every tile it touches.
+/// Otherwise the area is one whole tile that was loaded, evicted or restored.
+/// </summary>
+public readonly record struct TerrainArea(int X0, int Z0, int X1, int Z1, bool Edit = false);
+
+/// <summary>A ray hit. The normal is zero when the ray did not come from above the surface.</summary>
+public readonly record struct TerrainHit(float Distance, Vector3 Position, Vector3 Normal);
+
+/// <summary>
+/// Heightmap terrain from a pure height function, kept in a bounded set of tiles with edits on top. Every quad is
+/// two triangles split along the diagonal from its low to its high corner. Collision, rays, navigation and the
+/// nearest detail level all use those triangles. Load, edit and query on the simulation thread.
+/// </summary>
+public sealed partial class Terrain
+{
+    private const int Stride = TerrainTile.Stride;
+    /// <summary>Heights beyond this have too little float precision for contacts.</summary>
+    public const float MaxHeight = 8192;
+    /// <summary>The farthest sample from the origin along X and Z, in world units.</summary>
+    public const float MaxExtent = 131072;
+
+    // The extra samples around a tile let it compute its normals without a neighbor.
+    private sealed class Data
+    {
+        public readonly float[] Heights = new float[Stride * Stride];
+        public float Min, Max;
+
+        public void Measure()
+        {
+            (Min, Max) = (float.PositiveInfinity, float.NegativeInfinity);
+            for (int z = 0; z <= TerrainTile.Size; z++)
+                foreach (float h in Heights.AsSpan((z + 1) * Stride + 1, TerrainTile.Size + 1))
+                    (Min, Max) = (MathF.Min(Min, h), MathF.Max(Max, h));
+        }
+    }
+
+    private readonly Func<float, float, float> _source;
+    private readonly Dictionary<TerrainTile, Data> _tiles = [];
+
+    /// <param name="height">World height at a world XZ position. Must return the same value every time.</param>
+    /// <param name="cellSize">Width of a quad, a multiple of 1/64. Tile edges are then exact.</param>
+    /// <param name="capacity">Most tiles that can be resident at once.</param>
+    /// <param name="editCapacity">Most samples that can differ from the height function, in all tiles together.</param>
+    /// <param name="maxSlope">Steepest rise per unit that a character can walk on. One is 45°.</param>
+    public Terrain(Func<float, float, float> height, float cellSize = 1, int capacity = 256, int editCapacity = 65536, float maxSlope = 1)
+    {
+        ArgumentNullException.ThrowIfNull(height);
+        if (!(cellSize > 0 && cellSize <= 1024) || cellSize * 64 != MathF.Floor(cellSize * 64))
+            throw new ArgumentOutOfRangeException(nameof(cellSize), "Expected a multiple of 1/64 up to 1024.");
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
+        ArgumentOutOfRangeException.ThrowIfNegative(editCapacity);
+        if (!(maxSlope >= 0) || !float.IsFinite(maxSlope)) throw new ArgumentOutOfRangeException(nameof(maxSlope));
+        _source = height;
+        CellSize = cellSize;
+        Capacity = capacity;
+        EditCapacity = editCapacity;
+        MaxSlope = maxSlope;
+        _limit = (int)(MaxExtent / cellSize);
+    }
+
+    private readonly int _limit;
+
+    public float CellSize { get; }
+    /// <summary>Width of a tile in world units.</summary>
+    public float TileSize => TerrainTile.Size * CellSize;
+    public float MaxSlope { get; }
+    public int Capacity { get; }
+    public int Count => _tiles.Count;
+    /// <summary>The resident tiles, in no particular order.</summary>
+    public IEnumerable<TerrainTile> Tiles => _tiles.Keys;
+
+    /// <summary>Raised after tiles load, unload or change. Handlers should only mark caches dirty.</summary>
+    public event Action<TerrainArea>? Changed;
+
+    public bool Contains(TerrainTile tile) => _tiles.ContainsKey(tile);
+
+    /// <summary>Generate a tile and apply its edits. Returns false if it was already resident.</summary>
+    public bool Load(TerrainTile tile)
+    {
+        if (_tiles.ContainsKey(tile)) return false;
+        int x0 = checked(tile.X * TerrainTile.Size), z0 = checked(tile.Z * TerrainTile.Size);
+        if (!InRange(x0 - 1, z0 - 1) || !InRange(x0 + TerrainTile.Size + 1, z0 + TerrainTile.Size + 1))
+            throw new ArgumentOutOfRangeException(nameof(tile), "The tile exceeds the terrain extent.");
+        if (Count >= Capacity) throw new InvalidOperationException("Terrain capacity reached. Unload a tile before loading another.");
+        var data = new Data();
+        Fill(tile, data);
+        _tiles.Add(tile, data);
+        Changed?.Invoke(AreaOf(tile));
+        return true;
+    }
+
+    /// <summary>Evict a tile. Its edits stay.</summary>
+    public bool Unload(TerrainTile tile)
+    {
+        if (!_tiles.Remove(tile)) return false;
+        Changed?.Invoke(AreaOf(tile));
+        return true;
+    }
+
+    /// <summary>
+    /// Keep exactly the tiles within a radius of a position. Evicts the others, then loads up to
+    /// <paramref name="maxLoads"/> missing tiles, nearest first. Returns how many are still missing. The result
+    /// depends only on the calls, so it is safe to call from a tick.
+    /// </summary>
+    public int Stream(Vector2 center, float radius, int maxLoads = int.MaxValue)
+    {
+        if (!float.IsFinite(center.X) || !float.IsFinite(center.Y)) throw new ArgumentOutOfRangeException(nameof(center));
+        if (!(radius >= 0) || !float.IsFinite(radius)) throw new ArgumentOutOfRangeException(nameof(radius));
+        ArgumentOutOfRangeException.ThrowIfNegative(maxLoads);
+        if (Math.Max(Math.Abs(center.X), Math.Abs(center.Y)) + (double)radius > 2 * MaxExtent)
+            throw new ArgumentOutOfRangeException(nameof(radius), "The window exceeds the terrain extent.");
+        int x0 = Floor(center.X - (double)radius), x1 = Floor(center.X + (double)radius);
+        int z0 = Floor(center.Y - (double)radius), z1 = Floor(center.Y + (double)radius);
+        // A disc covers more than three quarters of its square, less the tiles it only cuts.
+        if ((x1 - x0 - 1d) * (z1 - z0 - 1d) * .5 > Capacity) throw TooLarge();
+        var wanted = new List<(double Distance, TerrainTile Tile)>();
+        for (int z = z0; z <= z1; z++)
+            for (int x = x0; x <= x1; x++)
+                if (Away(new(x, z)) is var d && d <= (double)radius * radius) wanted.Add((d, new(x, z)));
+        if (wanted.Count > Capacity) throw TooLarge();
+        foreach (var tile in _tiles.Keys.Where(t => Away(t) > (double)radius * radius).OrderBy(t => (t.Z, t.X)).ToArray()) Unload(tile);
+        int missing = 0;
+        foreach (var (_, tile) in wanted.OrderBy(w => (w.Distance, w.Tile.Z, w.Tile.X)))
+        {
+            if (_tiles.ContainsKey(tile)) continue;
+            if (maxLoads > 0)
+            {
+                maxLoads--;
+                Load(tile);
+            }
+            else missing++;
+        }
+        return missing;
+
+        int Floor(double v) => (int)Math.Floor(v / TileSize);
+
+        double Away(TerrainTile t)
+        {
+            double low = (double)t.X * TileSize - center.X, far = (double)t.Z * TileSize - center.Y;
+            double dx = Math.Max(0, Math.Max(low, -low - TileSize)), dz = Math.Max(0, Math.Max(far, -far - TileSize));
+            return dx * dx + dz * dz;
+        }
+
+        static ArgumentException TooLarge() => new("The requested radius needs more tiles than the terrain capacity.");
+    }
+
+    /// <summary>Height of a lattice sample, including edits. Reads the height function if its tile is not resident.</summary>
+    public float Sample(int x, int z)
+    {
+        if (_tiles.TryGetValue(TerrainTile.FromQuad(x, z), out var data)) return data.Heights[Offset(x, z)];
+        return _edits.TryGetValue((x, z), out var edit) ? edit.Height : Source(x, z);
+    }
+
+    /// <summary>Surface height at a world XZ position, whether or not its tile is resident.</summary>
+    public float Height(float x, float z)
+    {
+        var (u, v) = Lattice(x, z);
+        int ix = (int)Math.Floor(u), iz = (int)Math.Floor(v);
+        return new TerrainFace(Sample(ix, iz), Sample(ix + 1, iz), Sample(ix, iz + 1), Sample(ix + 1, iz + 1),
+            u - ix >= v - iz, ix, iz, CellSize).Height(u, v);
+    }
+
+    /// <summary>The surface under a position. False where no tile is resident.</summary>
+    public bool FindSurface(float x, float z, out float height, out Vector3 normal)
+    {
+        var (u, v) = Lattice(x, z);
+        int ix = (int)Math.Floor(u), iz = (int)Math.Floor(v);
+        bool found = Face(ix, iz, u - ix >= v - iz, out var face);
+        height = found ? face.Height(u, v) : 0;
+        normal = found ? face.Normal : default;
+        return found;
+    }
+
+    /// <summary>
+    /// Borrow the heights of a tile until the next change: 35 × 35 samples, X fastest, starting one sample before
+    /// its low corner. Empty for a tile that is not resident.
+    /// </summary>
+    public ReadOnlySpan<float> Samples(TerrainTile tile) => _tiles.GetValueOrDefault(tile)?.Heights;
+
+    /// <summary>Lowest and highest sample of a resident tile, or zeros.</summary>
+    public (float Low, float High) Range(TerrainTile tile) => _tiles.TryGetValue(tile, out var data) ? (data.Min, data.Max) : default;
+
+    /// <summary>The triangle of a quad on the side of high X (lower) or high Z.</summary>
+    internal bool Face(int x, int z, bool lower, out TerrainFace face)
+    {
+        if (!_tiles.TryGetValue(TerrainTile.FromQuad(x, z), out var data))
+        {
+            face = default;
+            return false;
+        }
+        int i = Offset(x, z);
+        var h = data.Heights;
+        face = new(h[i], h[i + 1], h[i + Stride], h[i + Stride + 1], lower, x, z, CellSize);
+        return true;
+    }
+
+    internal bool Walkable(in TerrainFace face) => face.Gx * face.Gx + face.Gz * face.Gz <= (double)MaxSlope * MaxSlope;
+
+    internal (double U, double V) Lattice(double x, double z)
+    {
+        double u = x / CellSize, v = z / CellSize;
+        if (!(Math.Abs(u) < _limit && Math.Abs(v) < _limit)) throw new ArgumentException("Expected a position inside the terrain extent.");
+        return (u, v);
+    }
+
+    internal static int Offset(int x, int z) => ((z & 31) + 1) * Stride + (x & 31) + 1;
+    private static TerrainArea AreaOf(TerrainTile t) =>
+        new(t.X * TerrainTile.Size, t.Z * TerrainTile.Size, (t.X + 1) * TerrainTile.Size, (t.Z + 1) * TerrainTile.Size);
+    private bool InRange(int x, int z) => Math.Max(Math.Abs((long)x), Math.Abs((long)z)) <= _limit;
+
+    private float Source(int x, int z)
+    {
+        float h = _source(x * CellSize, z * CellSize);
+        // A bad source would otherwise surface much later as a lost character.
+        if (!(MathF.Abs(h) <= MaxHeight)) throw new InvalidDataException($"The height function returned {h} at sample ({x}, {z}).");
+        return h;
+    }
+
+    private void Fill(TerrainTile tile, Data data)
+    {
+        int x0 = tile.X * TerrainTile.Size - 1, z0 = tile.Z * TerrainTile.Size - 1, i = 0;
+        for (int z = 0; z < Stride; z++)
+            for (int x = 0; x < Stride; x++)
+                data.Heights[i++] = _edits.Count != 0 && _edits.TryGetValue((x0 + x, z0 + z), out var edit)
+                    ? edit.Height : Source(x0 + x, z0 + z);
+        data.Measure();
+    }
+}
+
+/// <summary>The plane of one terrain triangle in lattice coordinates. Gradients are world rise per world unit.</summary>
+internal readonly struct TerrainFace
+{
+    private readonly double _u, _v, _h, _cell;
+    public readonly double Gx, Gz;
+
+    // Anchored at the corner that only this triangle has, so both triangles of a quad agree on their diagonal.
+    public TerrainFace(float h00, float h10, float h01, float h11, bool lower, int x, int z, float cell)
+    {
+        _cell = cell;
+        if (lower)
+        {
+            (_u, _v, _h) = (x + 1, z, h10);
+            Gx = ((double)h10 - h00) / cell;
+            Gz = ((double)h11 - h10) / cell;
+        }
+        else
+        {
+            (_u, _v, _h) = (x, z + 1, h01);
+            Gx = ((double)h11 - h01) / cell;
+            Gz = ((double)h01 - h00) / cell;
+        }
+    }
+
+    public double Exact(double u, double v) => _h + ((u - _u) * Gx + (v - _v) * Gz) * _cell;
+    public float Height(double u, double v) => (float)Exact(u, v);
+    public double Rise(Vector3 velocity) => velocity.X * Gx + velocity.Z * Gz;
+    public Vector3 Normal
+    {
+        get
+        {
+            double scale = 1 / Math.Sqrt(Gx * Gx + Gz * Gz + 1);
+            return new((float)(-Gx * scale), (float)scale, (float)(-Gz * scale));
+        }
+    }
+}

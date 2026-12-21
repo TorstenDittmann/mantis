@@ -14,6 +14,8 @@ An 18-second listening walk. It starts in a windy courtyard beside a fountain, w
 
 The organ and the voice are Ogg Vorbis recordings marked `stream` in the [manifest](Assets/manifest.json). Each voice decodes them in small buffers as it plays. The wind, the fountain, the footsteps and the door are generated clips. [Game.cs](Game.cs) builds an [`AudioEnvironment`](../../src/Mantis.Game/AudioEnvironment.cs) with the hall, the vestry, the arch and the door, updates it from the listener each tick and passes every positioned sound through `Place`. The game's state shows the listener's room, the blended reverb, the door and the path, distance and occlusion of the organ, the voice and the wind on every tick.
 
+The light that bounces between the walls is [baked](../../docs/baked-light.md) from the sun and the two lamps. Run `mantis bake --project samples/Cloister` after moving a wall or a light.
+
 ## Run and listen
 
 Build the CLI with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll`.

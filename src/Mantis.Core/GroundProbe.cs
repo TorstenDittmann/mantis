@@ -9,11 +9,11 @@ public static partial class Physics3D
 {
     /// <summary>
     /// Find the highest walkable surface at a point's XZ position, from <paramref name="up"/> above the point to
-    /// <paramref name="down"/> below it. Boxes count by their top faces. Platform bounds are read as they are,
+    /// <paramref name="down"/> below it. Boxes count by their top faces, and terrain counts at any slope. Platform bounds are read as they are,
     /// so pass the positions of the moment you ask about.
     /// </summary>
     public static bool FindGround(Vector3 point, float up, float down, ReadOnlySpan<PhysicsBox> solids,
-        ReadOnlySpan<MovingBox> platforms, ReadOnlySpan<WalkRamp> ramps, out GroundHit hit)
+        ReadOnlySpan<MovingBox> platforms, ReadOnlySpan<WalkRamp> ramps, out GroundHit hit, Terrain? terrain = null)
     {
         if (!Finite(point)) throw new ArgumentException("Expected a finite point.", nameof(point));
         if (!(up >= 0 && float.IsFinite(up))) throw new ArgumentOutOfRangeException(nameof(up));
@@ -30,6 +30,8 @@ public static partial class Physics3D
             float height = ramp.Contains(point) ? ramp.Height(point) : float.NegativeInfinity;
             if (height >= low && height <= high && height > best.Height) best = new(height, ramp.Normal);
         }
+        if (terrain is not null && terrain.FindSurface(point.X, point.Z, out float surface, out var normal) &&
+            surface >= low && surface <= high && surface > best.Height) best = new(surface, normal);
         bool found = best.Height >= low;
         hit = found ? best : default;
         return found;

@@ -16,6 +16,7 @@ public sealed class ProjectGame : Game
 {
     private Market? _market;
     private CameraPose _camera;
+    private Crowd _crowd = null!;
 
     public override string Title => "Gaslight";
     public override bool Cinematic => true;
@@ -23,10 +24,16 @@ public sealed class ProjectGame : Game
     public override bool IsComplete => Tick >= Street.Length;
     public override Replay<GameInput> Replay { get; } = new([new(Street.Length, GameInput.None)]);
 
-    protected override void OnReset() => _camera = Street.Camera(0);
+    protected override void OnReset()
+    {
+        _camera = Street.Camera(0);
+        _crowd = new(Seed);
+    }
+
     protected override void OnTick(GameInput input)
     {
         _camera = Street.Camera(Tick);
+        _crowd.Step(Tick);
         if (Tick == 600) Emit(new("crane", "rise"));
         if (Tick == 900) Emit(new("overview", "street"));
     }
@@ -37,13 +44,18 @@ public sealed class ProjectGame : Game
         {
             ["x"] = Round(_camera.Eye.X, 3), ["y"] = Round(_camera.Eye.Y, 3), ["z"] = Round(_camera.Eye.Z, 3)
         },
-        ["darkGarland"] = DarkGarland(Tick)
+        ["darkGarland"] = DarkGarland(Tick),
+        ["crowd"] = new JsonObject
+        {
+            ["browsing"] = _crowd.Shoppers.Count(s => Tick < s.BrowseUntil),
+            ["walked"] = Round(_crowd.Shoppers.Sum(s => s.Walked), 2)
+        }
     };
 
     /// <summary>The first dark garland, counted from the near end of the street.</summary>
     public static int DarkGarland(int tick) => (10 - tick / 30 % 10) % 10;
 
-    public override Scene Draw(bool is3D, float aspect, float yaw) => (_market ??= new()).Draw(Tick, _camera, aspect);
+    public override Scene Draw(bool is3D, float aspect, float yaw) => (_market ??= new()).Draw(Tick, _camera, _crowd, aspect);
 }
 
 internal sealed class Market
@@ -106,6 +118,7 @@ internal sealed class Market
         _scene.Batches.Add(_lanterns.Bind(Cube(Glow(new(1, .72f, .4f))), RenderPass.Color));
         _scene.Batches.Add(_lit.Bind(Cube(Glow(new(1, .8f, .55f))), RenderPass.Color));
         _scene.Batches.Add(_unlit.Bind(Cube(glass), RenderPass.Color));
+        Visitors();
 
         void Box(PbrMaterial material, Vector3 center, Vector3 size, RenderPass passes = RenderPass.Both) =>
             Add(material, CreateScale(size) * CreateTranslation(center), passes);
@@ -127,8 +140,72 @@ internal sealed class Market
     private static PbrMaterial Glow(Vector3 color) => new(new(.1f, .1f, .1f, 1), 0, .5f, color * 1.4f);
     private static Mesh Cube(PbrMaterial material) => new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = material };
 
-    public Scene Draw(int tick, CameraPose camera, float aspect)
+    // Coat, hat, head and legs of each visitor. Two meshes for the whole crowd keep it to a few draw calls.
+    private static readonly Vector4[] Coats =
+        [new(.2f, .1f, .09f, 1), new(.08f, .12f, .2f, 1), new(.16f, .13f, .09f, 1), new(.09f, .15f, .1f, 1), new(.21f, .19f, .16f, 1)];
+    private readonly DynamicInstances _coats = new(Crowd.Count), _heads = new(Crowd.Count), _dark = new(Crowd.Count * 4);
+
+    private static Mesh Lathe(PbrMaterial material, params (float Radius, float Height)[] profile)
     {
+        const int sides = 16;
+        List<Vertex> vertices = [];
+        List<uint> indices = [];
+        for (int i = 1; i < profile.Length; i++)
+        {
+            var (a, b) = (profile[i - 1], profile[i]);
+            for (int j = 0; j <= sides; j++)
+            {
+                var outward = new Vector3(Sin(j * Tau / sides), 0, Cos(j * Tau / sides));
+                var normal = Vector3.Normalize(outward * (b.Height - a.Height) + Vector3.UnitY * (a.Radius - b.Radius));
+                uint k = (uint)vertices.Count;
+                vertices.Add(new(outward * a.Radius + Vector3.UnitY * a.Height, normal, Vector4.One, default));
+                vertices.Add(new(outward * b.Radius + Vector3.UnitY * b.Height, normal, Vector4.One, default));
+                if (j == 0) continue;
+                if (a.Radius > 0) indices.AddRange([k - 2, k, k + 1]);
+                if (b.Radius > 0) indices.AddRange([k - 2, k + 1, k - 1]);
+            }
+        }
+        return new(vertices.ToArray(), indices.ToArray()) { Material = material };
+    }
+
+    private void Visitors()
+    {
+        // The coat is wider than deep. Shoulders at 1.42 m, a chin at 1.46 m.
+        var coat = Lathe(new(Vector4.One, 0, .9f), (0, .34f), (.27f, .34f), (.2f, .95f), (.235f, 1.3f), (.17f, 1.42f), (.06f, 1.47f), (.055f, 1.52f));
+        var head = Lathe(new(new(.42f, .27f, .19f, 1), 0, .6f), (0, 1.46f), (.07f, 1.48f), (.1f, 1.57f), (.095f, 1.66f), (0, 1.72f));
+        var hat = Lathe(new(new(.05f, .045f, .045f, 1), 0, .85f), (0, 0), (1, 0), (1, .08f), (.62f, .1f), (.56f, 1), (0, 1.04f));
+        _scene.Batches.Add(_coats.Bind(coat, RenderPass.Both));
+        _scene.Batches.Add(_heads.Bind(head, RenderPass.Color));
+        _scene.Batches.Add(_dark.Bind(hat, RenderPass.Color));
+    }
+
+    private void Place(Crowd crowd)
+    {
+        foreach (var s in crowd.Shoppers)
+        {
+            var agent = crowd[s];
+            float pace = Min(1, agent.Velocity.Length() / .5f), stride = s.Walked * 4.4f;
+            float bob = .018f * pace * Abs(Sin(stride));
+            float height = .94f + .13f * (s.Id * 7 % 11 / 10f);
+            var body = CreateScale(height) * CreateRotationY(s.Heading) * CreateTranslation(agent.Position + Vector3.UnitY * bob);
+            _coats[s.Id] = new(CreateScale(1.08f, 1, .8f) * CreateRotationY(.05f * pace * Sin(stride)) * body, Coats[s.Id % Coats.Length]);
+            _heads[s.Id] = new(body, Vector4.One);
+            // A brimmed hat for some, a cap for the others, then two boots.
+            float brim = s.Id % 3 == 0 ? .17f : .112f;
+            _dark[s.Id * 4] = new(CreateScale(brim, .13f, brim) * CreateTranslation(0, 1.63f, 0) * body, Vector4.One);
+            _dark[s.Id * 4 + 1] = new(CreateScale(.62f * .17f, .13f, .62f * .17f) * CreateTranslation(0, 1.63f, 0) * body, Vector4.One);
+            for (int foot = 0; foot < 2; foot++)
+            {
+                float side = foot * 2 - 1, step = pace * Sin(stride + foot * PI);
+                _dark[s.Id * 4 + 2 + foot] = new(CreateScale(.062f, .4f, .075f) * CreateRotationX(-.45f * step) *
+                    CreateTranslation(.09f * side, .02f + .05f * Max(0, step), .13f * step) * body, Vector4.One);
+            }
+        }
+    }
+
+    public Scene Draw(int tick, CameraPose camera, Crowd crowd, float aspect)
+    {
+        Place(crowd);
         _scene.ViewProjection = camera.ViewProjection(aspect, .1f, Street.FarPlane);
         _scene.Lighting = new(Lighting.DirectionalShadow(new(0, 0, -59), Street.Moon, 130), new(camera.Eye, 0),
             new(Street.Moon, Street.Exposure), default, default);

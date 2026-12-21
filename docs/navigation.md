@@ -39,6 +39,14 @@ Use `Update` for permanent changes. In a voxel world, collect the solids from th
 
 `Version` changes only when the walkable surfaces do. Plan again when it differs from the version you planned with. The result depends on the current geometry and not on the order of the changes.
 
+## Walk on terrain
+
+```csharp
+var mesh = new NavMesh(body, solids, ramps, terrain: terrain);
+```
+
+The mesh covers the resident tiles of a [`Terrain`](terrain.md) wherever a character can walk, joined with the floors that solids add. Loading, evicting and editing terrain updates the mesh by itself, so call `Update` only for solids and ramps. Dispose the mesh if the terrain outlives it. `Surfaces` marks pieces of terrain with `Terrain`, because they are not flat.
+
 ## Move a crowd
 
 ```csharp
@@ -85,10 +93,12 @@ Long paths across a large level are the expensive part. WebAssembly has not been
 
 ## Limits
 
-- Solids are axis-aligned boxes and ramps. `RigidWorld` bodies are not included. Add a box obstacle for one that has come to rest.
+- Solids are axis-aligned boxes and ramps. `RigidWorld` bodies are not included. Add a box obstacle for one that has come to rest. `StructureObstacles` does that for [breakable structures](structures.md#send-agents-around-the-debris).
 - Like the motor, an agent can stand with its center up to half its width beyond a ledge. Pass the mesh an extra box as a railing to keep agents back.
 - Agents do not jump, climb or drop farther than the step height.
 - Steps need treads at least 0.05 deep. In a stress run with 6,846 motor walks through random blocks, three got stuck where edges of several blocks lay within a few centimetres of each other.
+- Routes do not lead from terrain onto a ramp unless both have the same height there. Shape the ground instead, or use steps.
+- Where a solid's top crosses the ground, the crossing is decided once per terrain quad. A quad where the two differ by more than a step blocks both. In a stress run with 5,133 motor walks over terrain and random slabs, three got stuck at such a crossing.
 - A ramp that rises along both X and Z blocks a larger area than necessary where it meets a solid.
 - Agents avoid neighbors through thin walls too, and a dense crowd meeting head-on in a narrow opening can jam.
 

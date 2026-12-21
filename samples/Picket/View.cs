@@ -18,6 +18,19 @@ public sealed class View
     private Mesh _turf = null!;
     private (double X, double Z, double Height, double Yaw, double Pitch, int Lean, bool Low) _previous, _current;
 
+    // Splinters from a hit target. Each hit is recorded with the tick it happened on, and the effects rebuild from that.
+    private static readonly ImpactEffect Splinters = new()
+    {
+        Ribbons = new ImpactRibbons { Count = 14, Lifetime = new(.12f, .35f), Speed = new(3, 8), Width = .02f },
+        Debris = new ImpactDebris(Geometry.Cube)
+        {
+            Count = 22, Size = new(.02f, .08f), Speed = new(1.5f, 4.5f), Lifetime = new(2.5f, 4), Floor = 0,
+            Colors = [Color(0xc23b22), Color(0x8a6a3d), Color(0xf2e8d0)]
+        }
+    };
+    private readonly ImpactEffects _impacts = new();
+    private int _tick;
+
     public View() => Rebuild();
 
     /// <summary>Rebuild cached geometry, for example after the assets changed.</summary>
@@ -44,6 +57,14 @@ public sealed class View
     {
         _previous = _current;
         _current = (sim.X, sim.Z, sim.Height, sim.Yaw, sim.Pitch, sim.Lean, sim.Crouched || sim.Prone);
+        _tick = sim.Tick;
+        foreach (var item in sim.Events)
+        {
+            if (item.Kind != SimEventKind.Hit || item.Target < 0) continue;
+            var (x, z) = Sim.Targets[item.Target];
+            _impacts.Record(new((ulong)item.Target, _tick / (float)Sim.TicksPerSecond, new((float)x, 1.45f, (float)z - .04f), -Vector3.UnitZ,
+                Seed: (uint)item.Target), Splinters);
+        }
     }
 
     public void Reset(Sim sim)
@@ -64,8 +85,10 @@ public sealed class View
         var up = Vector3.Normalize(Vector3.UnitY - right * (_current.Lean * .12f));
         float fov = sim.Aiming ? .6f : 1.15f;
         _scene.ViewProjection = CreateLookAt(position, position + forward, up) * CreatePerspectiveFieldOfView(fov, aspect, .05f, 120);
+        // The view shows the time between the last two ticks.
+        float seconds = Math.Max(0, _tick - 1 + blend) / Sim.TicksPerSecond;
         // The turf is a material draw, which reads the eye and the exposure from the scene's lighting.
-        _scene.Lighting = new(Lighting.DirectionalShadow(new(0, 0, 12), Sun, 40), new(position, 0), new(Sun, 1), default, default);
+        _scene.Lighting = new(Lighting.DirectionalShadow(new(0, 0, 12), Sun, 40), new(position, seconds), new(Sun, 1), default, default);
 
         _scene.Batches.Clear();
         _scene.Add(_turf, CreateScale(24, .1f, 36) * CreateTranslation(0, -.05f, 12), Vector4.One);
@@ -88,6 +111,8 @@ public sealed class View
         var model = CreateScale(.07f, .09f, .6f) * CreateRotationX((float)-pitch) * CreateRotationY((float)yaw) * CreateTranslation(hold);
         _parts.Add(new(model, Color(colors[sim.Weapon - 1])));
         _scene.Add(Geometry.Cube, [.. _parts]);
+        _impacts.Advance(seconds);
+        _impacts.Draw(_scene);
         return _scene;
     }
 
