@@ -212,6 +212,13 @@ public static unsafe partial class Api
         }
     }
 
+    /// <summary>
+    /// Whether the commands recorded since the last call left out draws because a browser page was still compiling
+    /// their pipelines. Such a frame is incomplete and should not be shown. Always false on the desktop, which
+    /// compiles a pipeline where it is first used.
+    /// </summary>
+    public static bool TakeGPUHeldDraws() => W.IsBrowser && N.Browser.TakeHeldDraws();
+
     /// <summary>Pipeline creation counters for the device. In the browser they come from the page's cache.</summary>
     public static GPUPipelineStats GetGPUPipelineStats(nint device)
     {

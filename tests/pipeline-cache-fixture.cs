@@ -155,6 +155,9 @@ internal static partial class Program
     }
 
     [JSExport]
+    public static void Reset() => Renderer.ResetHistory();
+
+    [JSExport]
     public static string Effects() => string.Join(",", Renderer.Host.ActiveEffects);
 
     // The renderer's counters: in the browser they come from the page's cache in gpu.js.
