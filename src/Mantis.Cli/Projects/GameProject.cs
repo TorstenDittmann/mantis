@@ -281,8 +281,20 @@ internal sealed partial class GameProject
         if (skip >= 0) args = [.. args[..skip], .. args[(skip + 1)..]];
         else
         {
-            Hosts.Dotnet(["build", project, "-c", "Release", "--nologo", "-v:q", $"-p:MantisRoot={_root}"], token: token);
-            if (_installed) InstalledSdk.RefreshHint(_path, _root);
+            // A game-owned host is an arbitrary project. MSBuild decides whether that one is up to date.
+            string host = Path.GetDirectoryName(project)!;
+            var stamp = _owned == null ? BuildStamp.Read(_path, host, _root) : null;
+            if (stamp is not { Current: true })
+            {
+                if (_owned == null) BuildStamp.Clear(host);
+                // Without reusable nodes, each parallel build starts new processes that cost more than they save.
+                bool alone = token.CanBeCanceled || Environment.GetEnvironmentVariable("MSBUILDDISABLENODEREUSE") == "1";
+                Hosts.Dotnet(["build", project, "-c", "Release", "--nologo", "-v:q", $"-p:MantisRoot={_root}",
+                    .. alone ? ["-m:1"] : Array.Empty<string>(),
+                    .. stamp is { Restored: true } ? ["--no-restore"] : Array.Empty<string>()], token: token);
+                stamp?.Write();
+                if (_installed) InstalledSdk.RefreshHint(_path, _root);
+            }
         }
         token.ThrowIfCancellationRequested();
         string dll = Path.Combine(Path.GetDirectoryName(project)!, "bin", "Release", _owned == null ? Framework : OwnedHost.Framework(_owned),

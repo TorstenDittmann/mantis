@@ -206,6 +206,7 @@ internal sealed partial class AssetPrep(string project)
                     message = message.Replace("Assets/" + name, "Art/" + source, StringComparison.Ordinal);
                 throw Error(message);
             }
+            FinishDownloads(token);
             // Cache hits visit paths in a different order from cold builds.
             files = _outputs.OrderBy(f => f.Key, StringComparer.Ordinal).ToDictionary(f => f.Key, f => Digest(f.Value));
             _outputs[Report] = Encode(new Metadata(Format, key, textureKey, sheet, license, _dependencies, files)

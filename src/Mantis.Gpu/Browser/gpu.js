@@ -269,6 +269,53 @@ const retire = id => {
     if (drop(id) && object?.destroy && !canvasTextures.has(object)) retired.push(object);
 };
 
+// Chrome compiles a pipeline from createRenderPipeline on the main thread of its GPU process, which also draws every
+// other tab and the browser's own interface, so a scene with dozens of programs froze the whole browser. A page that
+// compiles in the background gets a Pending entry in the handle table instead, and createRenderPipelineAsync replaces
+// it once compiled. A draw with a pending pipeline is left out and marks its frame as held: the host does not present
+// that frame, and the page draws again after compiled() resolves. Shader modules parse on the same thread, so they
+// are created just before their pipeline, a few at a time.
+const COMPILE_LIMIT = Math.max(2, Math.min(4, (globalThis.navigator?.hardwareConcurrency ?? 4) - 2));
+class Pending { failed = false; }
+class ShaderSource {
+    constructor(code, label) { this.code = code; this.label = label; }
+    get module() { return this.created ??= device.createShaderModule({ label: this.label, code: this.code }); }
+}
+const compiling = {
+    background: false, queue: [], running: 0, started: 0, finished: 0, waiting: [],
+    // Whether the frame being recorded left out a draw, whether the last finished one did, and the pass doing so.
+    skipped: false, held: false, pass: 0,
+};
+const native = descriptor => ({
+    ...descriptor,
+    vertex: { ...descriptor.vertex, module: descriptor.vertex.module.module },
+    fragment: descriptor.fragment && { ...descriptor.fragment, module: descriptor.fragment.module.module },
+});
+function pump() {
+    while (compiling.running < COMPILE_LIMIT && compiling.queue.length) {
+        const { create, resolve, reject } = compiling.queue.shift();
+        compiling.running++;
+        // The descriptor is built here, so its shader modules are not created before their turn.
+        new Promise(done => done(device.createRenderPipelineAsync(create()))).then(resolve, reject).finally(() => {
+            compiling.running--;
+            compiling.finished++;
+            pump();
+            if (compiling.finished === compiling.started) for (const done of compiling.waiting.splice(0)) done();
+        });
+    }
+}
+const compile = create => new Promise((resolve, reject) => {
+    compiling.started++;
+    compiling.queue.push({ create, resolve, reject });
+    pump();
+});
+
+/** Resolves once every pipeline requested so far has compiled. */
+export const compiled = () => compiling.finished === compiling.started ? Promise.resolve()
+    : new Promise(resolve => compiling.waiting.push(resolve));
+/** Background compilation: pipelines requested and finished, and whether the last frame was held back for one. */
+export const compileState = () => ({ started: compiling.started, finished: compiling.finished, held: compiling.held });
+
 // The pipeline cache, the browser half of Api.PipelineCache.cs. Every render pipeline the page creates is recorded
 // as a recipe: its state as JSON, with shader modules named by a hash of their WGSL and layouts by their entries.
 // The next page load on the same adapter and browser build compiles every recorded pipeline with
@@ -354,7 +401,7 @@ async function openCache(keep, defer) {
                 const recipe = JSON.parse(key);
                 for (const h of [recipe.vertex.module, recipe.fragment?.module])
                     if (h && !cache.modules.has(h)) {
-                        const module = device.createShaderModule({ code: record.modules[h] });
+                        const module = new ShaderSource(record.modules[h]);
                         recipes.set(module, h);
                         cache.modules.set(h, { code: record.modules[h], module });
                     }
@@ -367,18 +414,17 @@ async function openCache(keep, defer) {
     cache.enabled = true;
     cache.deferred = defer;
     cache.pending = cache.entries.size;
-    // Compile everything in parallel. A recipe that no longer compiles is dropped. A deferred warm-up lets the page
+    // Compile everything, a few at a time so other tabs keep drawing. A recipe that no longer compiles is dropped. A deferred warm-up lets the page
     // start meanwhile; a pipeline asked for before its compile finished is compiled again where it is first used.
     const warming = Promise.all([...cache.entries.keys()].map(async key => {
         const recipe = JSON.parse(key);
         try {
-            const descriptor = {
+            const pipeline = await compile(() => native({
                 ...recipe,
                 layout: device.createPipelineLayout({ bindGroupLayouts: recipe.layout.map(entries => device.createBindGroupLayout({ entries })) }),
                 vertex: { ...recipe.vertex, module: cache.modules.get(recipe.vertex.module).module },
-            };
-            if (recipe.fragment) descriptor.fragment = { ...recipe.fragment, module: cache.modules.get(recipe.fragment.module).module };
-            const pipeline = await device.createRenderPipelineAsync(descriptor);
+                fragment: recipe.fragment && { ...recipe.fragment, module: cache.modules.get(recipe.fragment.module).module },
+            }));
             // A deferred warm-up keeps only pipelines nobody compiled at use in the meantime.
             if (!cache.served.has(key)) cache.warm.set(key, pipeline);
         } catch {
@@ -560,7 +606,7 @@ const imports = {
         const code = text(chain, L.ShaderSourceWGSL.code);
         if (!cache.enabled) {
             cache.modulesCompiled++;
-            return put(device.createShaderModule({ label: text(p, L.ShaderModuleDescriptor.label), code }));
+            return put(new ShaderSource(code, text(p, L.ShaderModuleDescriptor.label)));
         }
         const h = hash(code);
         const shared = cache.modules.get(h);
@@ -569,7 +615,7 @@ const imports = {
             return put(shared.module);
         }
         cache.modulesCompiled++;
-        const module = device.createShaderModule({ label: text(p, L.ShaderModuleDescriptor.label), code });
+        const module = new ShaderSource(code, text(p, L.ShaderModuleDescriptor.label));
         // A colliding hash keeps the first module; this one is used but not cached.
         if (!shared) {
             recipes.set(module, h);
@@ -608,7 +654,7 @@ const imports = {
         return put(layout);
     },
     pipelineLayoutRelease: release,
-    deviceCreateRenderPipeline: (_, p) => {
+    deviceCreateRenderPipeline: (_, p, mayWait) => {
         const descriptor = renderPipeline(p);
         const key = cache.enabled ? recipeOf(descriptor) : null;
         const warm = key && cache.warm.get(key);
@@ -628,7 +674,24 @@ const imports = {
             cache.entries.set(key, 0);
             cache.dirty = true;
         }
-        return put(device.createRenderPipeline(descriptor));
+        if (!mayWait || !compiling.background) return put(device.createRenderPipeline(native(descriptor)));
+        const pending = new Pending(), id = put(pending);
+        compile(() => native(descriptor)).then(pipeline => {
+            // C# may have released the handle meanwhile, and another object may use its number.
+            if (objects[id] === pending) objects[id] = pipeline;
+        }, error => {
+            // C# throws this at its next submit. Its draws stay left out without holding frames back.
+            pending.failed = true;
+            console.error('WebGPU:', error.message);
+            errors.push(error.message);
+        });
+        return id;
+    },
+    // Whether the frame recorded since the last call left out draws whose pipeline was still compiling.
+    takeHeldDraws: () => {
+        compiling.held = compiling.skipped;
+        compiling.skipped = false;
+        return compiling.held;
     },
     renderPipelineRelease: release,
 
@@ -651,7 +714,7 @@ const imports = {
         return put(device.createComputePipeline({
             label: text(p, L.ComputePipelineDescriptor.label),
             layout: get(u32(p, L.ComputePipelineDescriptor.layout)) ?? 'auto',
-            compute: { module: get(u32(compute, L.ComputeState.module)), entryPoint: text(compute, L.ComputeState.entryPoint) },
+            compute: { module: get(u32(compute, L.ComputeState.module)).module, entryPoint: text(compute, L.ComputeState.entryPoint) },
         }));
     },
     commandEncoderBeginComputePass: (encoder, p) =>
@@ -661,7 +724,16 @@ const imports = {
     computePassEncoderDispatchWorkgroups: (pass, x, y, z) => get(pass).dispatchWorkgroups(x, y, z),
     computePassEncoderEnd: pass => get(pass).end(),
 
-    renderPassEncoderSetPipeline: (pass, pipeline) => get(pass).setPipeline(get(pipeline)),
+    renderPassEncoderSetPipeline: (pass, pipeline) => {
+        const target = get(pipeline);
+        if (target instanceof Pending) {
+            compiling.pass = pass;
+            if (!target.failed) compiling.skipped = true;
+            return;
+        }
+        compiling.pass = 0;
+        get(pass).setPipeline(target);
+    },
     renderPassEncoderSetBindGroup: (pass, index, group, count, offsets) => {
         const dynamic = count ? new Uint32Array(runtime.localHeapViewU8().buffer, offsets, count) : undefined;
         get(pass).setBindGroup(index, get(group), dynamic ?? []);
@@ -672,12 +744,19 @@ const imports = {
         get(pass).setIndexBuffer(get(buffer), named('IndexFormat', indexFormat), offset, size < 0 ? undefined : size),
     renderPassEncoderSetViewport: (pass, x, y, width, height, minDepth, maxDepth) =>
         get(pass).setViewport(x, y, width, height, minDepth, maxDepth),
-    renderPassEncoderDraw: (pass, vertices, instances, firstVertex, firstInstance) =>
-        get(pass).draw(vertices, instances, firstVertex, firstInstance),
-    renderPassEncoderDrawIndexed: (pass, indices, instances, firstIndex, baseVertex, firstInstance) =>
-        get(pass).drawIndexed(indices, instances, firstIndex, baseVertex, firstInstance),
-    renderPassEncoderDrawIndexedIndirect: (pass, buffer, offset) => get(pass).drawIndexedIndirect(get(buffer), offset),
-    renderPassEncoderEnd: pass => get(pass).end(),
+    renderPassEncoderDraw: (pass, vertices, instances, firstVertex, firstInstance) => {
+        if (compiling.pass !== pass) get(pass).draw(vertices, instances, firstVertex, firstInstance);
+    },
+    renderPassEncoderDrawIndexed: (pass, indices, instances, firstIndex, baseVertex, firstInstance) => {
+        if (compiling.pass !== pass) get(pass).drawIndexed(indices, instances, firstIndex, baseVertex, firstInstance);
+    },
+    renderPassEncoderDrawIndexedIndirect: (pass, buffer, offset) => {
+        if (compiling.pass !== pass) get(pass).drawIndexedIndirect(get(buffer), offset);
+    },
+    renderPassEncoderEnd: pass => {
+        compiling.pass = 0;
+        get(pass).end();
+    },
     renderPassEncoderRelease: release,
 
     queueWriteBuffer: (queue, buffer, offset, data, size) =>
@@ -698,9 +777,12 @@ const imports = {
  * pipelineCache: false turns the pipeline cache off; { keep: n } prunes entries unused for n page loads (default 4).
  * With the cache on, every pipeline an earlier load recorded is compiled before this returns, unless
  * { defer: true } lets them compile in the background while the page starts.
+ * background: true compiles new pipelines without blocking the browser. The page must then draw again, after
+ * compiled() resolves, whenever compileState().held is true. Without it a frame waits for its pipelines.
  * Returns the device, or null when the browser has no WebGPU.
  */
-export async function install(dotnetRuntime, target, { pipelineCache = true, ...options } = {}) {
+export async function install(dotnetRuntime, target, { pipelineCache = true, background = false, ...options } = {}) {
+    compiling.background = background;
     runtime = dotnetRuntime;
     canvas = target;
     adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance', ...options });
