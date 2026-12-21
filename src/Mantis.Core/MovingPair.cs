@@ -4,7 +4,7 @@ namespace Mantis.Core;
 
 public static partial class Physics3D
 {
-    private static void Validate(in MovingBox box)
+    internal static void Validate(in MovingBox box)
     {
         var half = box.Bounds.HalfSize;
         if (!Finite(box.Velocity) || !Finite(box.Bounds.Center) || !Finite(half) ||
