@@ -66,7 +66,11 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory artifacts/review
 
 Exit 1 from compare means behavior changed. The review index always names the latest comparison. Each pinned page carries immutable evidence. The report works without the capture or the web build. For two playable revisions, export the old game before editing and pass its directory as `--before-web`. The player checks the entire recorded state and event stream before you can take over. An incompatible replay stops with the first mismatching tick.
 
-For quick independent trials after a successful build, `mantis run --no-build` reuses that host. Omit this switch after editing. `mantis benchmark --headless` measures replay logic, checks the final snapshot after each trial and reports median and 95th percentile times. `mantis benchmark --frames 120 --view 3d` measures native frames. Neither result forecasts performance on other hardware.
+For quick independent trials after a successful build, `mantis run --no-build` reuses that host. Omit this switch after editing.
+
+Without that switch, a command still skips the build when no input or output changed since the last one. It compares the size and time of every game and engine source file, the project files, the environment, the SDK and the Git commit. A project with a custom target, a linked file or a path outside the game folder always runs the build.
+
+`mantis benchmark --headless` measures replay logic, checks the final snapshot after each trial and reports median and 95th percentile times. `mantis benchmark --frames 120 --view 3d` measures native frames. Neither result forecasts performance on other hardware.
 
 ## Ship a build
 
@@ -78,7 +82,7 @@ mantis export web --out artifacts/site
 
 Without `--target`, a desktop export targets the operating system and architecture running the CLI. It produces a self-contained .NET executable called Desktop (Desktop.exe on Windows), the wgpu-native library and the required notices. With `--target`, one machine exports every listed runtime: `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-arm64`, `osx-x64` and `osx`, a universal macOS app for both architectures. `all` exports Windows x64, both Linux targets and all three macOS variants. Each target gets a folder with the matching wgpu-native library, the game's native libraries and its asset packs, and `--archive` adds a `.zip` or `.tar.gz` that keeps executable permissions. macOS targets are `.app` bundles with `Info.plist`, an icon and an ad-hoc signature. The [shipping guide](shipping.md) covers names, versions, icons, store SDKs, code signing and notarisation.
 
-The executable is trimmed, so it carries only the parts of the .NET runtime the game uses. The starter game's executable is about 16 MB instead of 79 MB. Game code that serializes with reflection, such as `JsonSerializer.Serialize` on an anonymous object, breaks in a trimmed build and in the browser. Use `System.Text.Json.Nodes` or a source-generated `JsonSerializerContext` instead. The build reports such code as a trim warning. Keep the directory together. No SDK or engine checkout is required to play. A compatible graphics driver is still required.
+The executable is trimmed, so it carries only the parts of the .NET runtime the game uses. The game and engine are also compiled ahead of time, so the first frames do not wait for the JIT compiler. The starter game shows its first frame in about a third of the time, and its executable is about 30 MB instead of 17 MB. Set `<PublishReadyToRun>false</PublishReadyToRun>` in `Game.csproj` for the smaller file. Game code that serializes with reflection, such as `JsonSerializer.Serialize` on an anonymous object, breaks in a trimmed build and in the browser. Use `System.Text.Json.Nodes` or a source-generated `JsonSerializerContext` instead. The build reports such code as a trim warning. Keep the directory together. No SDK or engine checkout is required to play. A compatible graphics driver is still required.
 
 Both targets embed `Assets/` in the game assembly unless the project has [`Assets/packs.json`](assets.md#ship-assets-in-packs). Then the export writes asset packs beside the game instead, and the game starts without decoding every asset first. `--assets embedded` or `--assets packs` overrides the choice. The JSON result reports `assets`.
 

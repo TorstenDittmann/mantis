@@ -87,10 +87,18 @@ partial class Film
         var v = new Vertex[(w + 1) * (h + 1)];
         uint[] tri = new uint[w * h * 6];
         var p = new Vector3[v.Length];
-        for (int j = 0; j <= h; j++) for (int i = 0; i <= w; i++)
-            p[j * (w + 1) + i] = fn((float)i / w, (float)j / h);
-        int k = 0;
-        for (int j = 0; j <= h; j++) for (int i = 0; i <= w; i++)
+        // Each row writes its own vertices and triangles, and fn depends on nothing else.
+        Parallel.For(0, h + 1, j =>
+        {
+            for (int i = 0; i <= w; i++) p[j * (w + 1) + i] = fn((float)i / w, (float)j / h);
+        });
+        Parallel.For(0, h + 1, j =>
+        {
+            int k = j * w * 6;
+            for (int i = 0; i <= w; i++) Finish(i, j, ref k);
+        });
+        return new(v, tri);
+        void Finish(int i, int j, ref int k)
         {
             int idx = j * (w + 1) + i;
             Vector3 Dx(int n) => p[j * (w + 1) + Math.Clamp(i + n, 0, w)] - p[idx];
@@ -104,11 +112,10 @@ partial class Film
             }
             float ambient = Exp(-.55f * Shade(2) - .31f * Shade(6) - .23f * Shade(18));
             v[idx] = new(p[idx], normal, Vector4.One, new(ambient, 0));
-            if (i == w || j == h) continue;
+            if (i == w || j == h) return;
             uint a = (uint)idx, b = a + (uint)w + 1;
             tri[k++] = a; tri[k++] = b; tri[k++] = a + 1; tri[k++] = a + 1; tri[k++] = b; tri[k++] = b + 1;
         }
-        return new(v, tri);
     }
     void Gorge(Dictionary<string, Mesh> wild, List<Instance> firs, List<Instance> stones)
     {
