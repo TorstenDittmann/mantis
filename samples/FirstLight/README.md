@@ -4,7 +4,7 @@
 
 First Light is a silent real-time Mantis scene. An armoured wanderer walks out of a misty forest, stops at the edge of a gorge and watches the sun come up over a waterfall. The camera settles on the sunrise after about 33 seconds. Water, mist, hair, cloth and foliage keep moving while the camera holds.
 
-It is an ordinary Mantis project. The same code runs on the standard desktop host through WebGPU, with Vulkan on Windows and Linux and Metal on macOS, and in the WebGPU browser export. Gameplay, the camera, walking, the cape and the hair run in the fixed 60 Hz simulation. The renderer draws every display refresh and interpolates between ticks.
+It is an ordinary Mantis project. The same code runs on the standard desktop host through WebGPU, with Vulkan on Windows and Linux and Metal on macOS, and in the WebGPU browser export. Gameplay, the camera, walking, the cape and the hair run in the simulation at a fixed 60 ticks per second. The renderer draws every display refresh and interpolates between ticks.
 
 ## Run
 
