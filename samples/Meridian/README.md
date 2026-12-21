@@ -28,4 +28,4 @@ mantis export web --project samples/Meridian --out artifacts/meridian
 
 `check` lists the `shadow`, `depth` and `opaque` stages. Ticks 240 and 720 show the same camera position at noon and at sunset. In the benchmark, `passes.shadow.cascades` lists draw calls and triangles for each cascade. In a browser export with `?profile=1`, read the same field from `window.mantisProfile`.
 
-All geometry is built from scaled cubes in [Game.cs](Game.cs). To compare stability, set `StableTexels = false` in `Yard.Draw` and watch the fence and wire shadows crawl while the camera moves.
+All geometry is built from scaled cubes in [Game.cs](Game.cs). Its bounced light is [baked](../../docs/baked-light.md) once for each sun and switches with it. Run `mantis bake --project samples/Meridian` after moving either. To compare stability, set `StableTexels = false` in `Yard.Draw` and watch the fence and wire shadows crawl while the camera moves.

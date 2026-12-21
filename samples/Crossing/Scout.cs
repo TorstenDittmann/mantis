@@ -7,7 +7,7 @@ namespace MantisProject;
 /// <summary>A distance-driven gait. Poses are sampled directly, even after a seek or camera cut.</summary>
 internal sealed partial class Scout(Assets models)
 {
-    private const float Stride = 2.80f;
+    public const float Stride = 2.80f;
 
     // From heel strike to toe-off, the sole moves back exactly as fast as the ground.
     private static readonly AnimationCurve Travel = new(

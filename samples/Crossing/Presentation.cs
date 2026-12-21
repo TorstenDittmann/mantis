@@ -66,17 +66,25 @@ public sealed partial class ProjectGame
             Put("cart", "awning", 4.77f, 0, -32.86f, -.21f);
         }
 
+        private const float Heading = 1.14f;
+        private static float Pass(int i) => 30.3f + i * .61f;
+
+        /// <summary>Where an aircraft is, or null before it appears.</summary>
+        internal static Vector3? Aircraft(int i, float time)
+        {
+            float elapsed = time - Pass(i);
+            return time < 29.65f || elapsed < -.65f ? null : new Vector3(10 + i * 5, 23.1f + i * 3, -22 - i * 7)
+                - new Vector3(Sin(Heading), -.065f, Cos(Heading)) * (42 * elapsed);
+        }
+
         private void Flyover(Shapes s, float time)
         {
             if (time < 29.65f) return;
-            const float heading = 1.14f;
             for (int i = 0; i < 2; i++)
             {
-                float elapsed = time - 30.3f - i * .61f;
-                if (elapsed < -.65f) continue;
-                var position = new Vector3(10 + i * 5, 23.1f + i * 3, -22 - i * 7)
-                    - new Vector3(Sin(heading), -.065f, Cos(heading)) * (42 * elapsed);
-                s.Transform = CreateFromYawPitchRoll(heading, .067f, .27f * Sin(1.8f * elapsed) - .26f)
+                if (Aircraft(i, time) is not { } position) continue;
+                float elapsed = time - Pass(i);
+                s.Transform = CreateFromYawPitchRoll(Heading, .067f, .27f * Sin(1.8f * elapsed) - .26f)
                     * CreateTranslation(position);
                 s.Add(_models.Mesh("kestrel"), Identity);
                 s.Add(_models.Mesh("airscrew"), CreateRotationZ(-time * 97) * CreateTranslation(0, 0, -4.25f));
@@ -169,7 +177,7 @@ public sealed partial class ProjectGame
             return scene;
         }
 
-        private static CameraPose Shot(float t, Vector3 p, float aspect)
+        internal static CameraPose Shot(float t, Vector3 p, float aspect)
         {
             static CameraPose Frame(Vector3 eye, Vector3 aim, float fov) => new(eye, aim, fov * PI / 180);
             static CameraPose Move(CameraPose a, CameraPose b, float u) => CameraPose.Lerp(a, b, Math.Clamp(u, 0, 1));

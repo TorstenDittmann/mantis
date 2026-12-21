@@ -55,7 +55,9 @@ return await Check.Run(() =>
     }
     {
         var (end, frames) = Replay("Crossing", 1920, "--expect", "courier.arrived=true");
-        Check.Equal("jumped vaulted breached crossed arrived", string.Join(" ", Events(frames).Select(e => (string)e["kind"]!)));
+        var kinds = Events(frames).Select(e => (string)e["kind"]!).ToList();
+        Check.Equal("jumped vaulted fired breached collapsed crossed arrived", string.Join(" ", kinds.Where(k => k != "step")));
+        Check.That(kinds.Count(k => k == "step") is > 35 and < 70, kinds.Count(k => k == "step"));
         var runner = State(frames, 450)["courier"]!;
         Check.That(!(bool)runner["grounded"]! && (double)runner["y"]! > 1 && Math.Abs((double)runner["z"]! - 6) < .1, runner);
         Check.That((bool)State(frames, 481)["courier"]!["grounded"]!, "landed");
@@ -141,6 +143,9 @@ return await Check.Run(() =>
         Check.Equal("0,9,8,0", string.Join(",", new[] { 0, 30, 60, 300 }.Select(t => (int)State(frames, t)["darkGarland"]!)));
         Check.That((double)State(frames, 0)["camera"]!["z"]! > 0 && 0 > (double)State(frames, 600)["camera"]!["z"]!, "camera path");
         Check.Equal("600:crane 900:overview", Timeline(frames));
+        // Visitors keep walking and stop at the stalls.
+        var crowd = State(frames, 1200)["crowd"]!;
+        Check.That((int)crowd["browsing"]! is > 5 and < 56 && (double)crowd["walked"]! > 400, crowd);
     }
     {
         var (_, frames) = Replay("Undercroft", 720);
@@ -155,11 +160,11 @@ return await Check.Run(() =>
     }
     {
         // The guard hears the can, chases the intruder, loses sight at the east wall, searches and resumes its patrol.
-        var (_, frames) = Replay("Watchpost", 816);
-        Check.Equal("1:patrol route 30:walk to noise 41:chase intruder 386:search last sighting 536:patrol route",
+        var (_, frames) = Replay("Watchpost", 820);
+        Check.Equal("1:patrol route 30:walk to noise 41:chase intruder 387:search last sighting 537:patrol route",
             string.Join(" ", frames.SelectMany(f => f!["events"]!.AsArray().Where(e => (string?)e!["kind"] == "decision")
                 .Select(e => $"{f["tick"]}:{e!["objectId"]}"))));
-        var lost = State(frames, 386)["decision"]!;
+        var lost = State(frames, 387)["decision"]!;
         Check.That((string?)lost["rule"] == "remembers intruder" &&
             ((string?)lost["observations"]![0]!)!.Contains("blocked by the east wall"), lost);
         // Inspect finds the transition and the one before it on the recorded trace, without rerunning the game.
@@ -167,8 +172,8 @@ return await Check.Run(() =>
             Path.Combine(scratch.Path, "watchpost.json"), "decision", "--tick", 500], Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
         Check.That(inspect.Code == 0, inspect.Error);
         var change = JsonNode.Parse(inspect.Output)!["lastChange"]!;
-        Check.That((int)change["tick"]! == 386 && (string?)change["previous"]!["to"] == "chase intruder", change);
-        var resumed = State(frames, 536)["decision"]!;
+        Check.That((int)change["tick"]! == 387 && (string?)change["previous"]!["to"] == "chase intruder", change);
+        var resumed = State(frames, 537)["decision"]!;
         Check.That((string?)resumed["rule"] == "otherwise" && resumed["observations"]!.ToJsonString().Contains("151 ticks ago"), resumed);
     }
     {

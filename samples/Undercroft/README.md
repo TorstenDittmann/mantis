@@ -10,8 +10,12 @@ A 12-second film of a cellar that collects marks. Every mark is a [projected dec
 | Footprints | 30–324 | 22 boot prints along a diagonal walk. The set keeps 14. Older prints fade out over three seconds after eviction |
 | Puddles | 60, 250, 470 | Dark, glossy patches under the dripping pipe. Each dries over four seconds |
 | Chips | 120–300 | Five craters with dents from a normal map. The set keeps four, so the first fades out at tick 300 |
-| Breach | 420 | The plaster panel disappears with its chips and shows the lit storeroom behind it |
+| Breach | 420 | The plaster panel bursts into dust and rubble, takes its chips with it and shows the lit storeroom behind it |
 | Rebuilt | 540 | The panel returns clean. A new chip lands at tick 600 |
+
+Every chip and the breach also play an [impact effect](../../docs/impacts.md) with sparks, dust and falling crumbs. The game records each impact once with its tick, so any tick rebuilds the same pieces. The rubble is gone before the panel returns.
+
+The bounced light is [baked](../../docs/baked-light.md) twice, once with the panel standing and once with the storeroom lamp shining through the gap. Run `mantis bake --project samples/Undercroft` after moving a wall or a lamp.
 
 ## Run and inspect
 

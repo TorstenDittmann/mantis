@@ -2,7 +2,7 @@
 
 [![The knight on the overlook above the falls at sunrise](../../docs/first-light.jpg)](Film.cs)
 
-First Light is a silent real-time Mantis scene. An armoured wanderer walks out of a misty forest, stops at the edge of a gorge and watches the sun come up over a waterfall. The camera settles on the sunrise after about 33 seconds. Water, mist, hair, cloth and foliage keep moving while the camera holds.
+First Light is a real-time Mantis scene. An armoured wanderer walks out of a misty forest, stops at the edge of a gorge and watches the sun come up over a waterfall. The camera settles on the sunrise after about 33 seconds. Water, mist, hair, cloth and foliage keep moving while the camera holds.
 
 It is an ordinary Mantis project. The same code runs on the standard desktop host through WebGPU, with Vulkan on Windows and Linux and Metal on macOS, and in the WebGPU browser export. Gameplay, the camera, walking, the cape and the hair run in the fixed 60 Hz simulation. The renderer draws every display refresh and interpolates between ticks.
 
@@ -38,6 +38,10 @@ dotnet run --project Checks -c Release -- motion
 - `contacts` tests separation between the convex hulls of selected armour parts throughout the sequence. Contacts.cs lists the pieces and bonded assemblies. It also checks that planted boots meet the trail and the scabbard stays above it. Add `fast` to sample every 15th tick.
 - `motion` reports knee flexion, hair tip and hem travel relative to the chest.
 - `detail` checks the closed fir and frond meshes, shadow vertex positions, resolution changes and camera return trips.
+
+## Sound
+
+[Soundscape.cs](Soundscape.cs) plays generated wind, boots and falling water from the film's camera. The gorge is a room in an [audio environment](../../docs/audio.md#rooms-portals-and-reverb). Its rim is a portal that opens as the camera nears the edge, so the forest hides the falls until the knight reaches the overlook. In a browser, click once to allow sound.
 
 ## Water and spray
 

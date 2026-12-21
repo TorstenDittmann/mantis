@@ -28,14 +28,18 @@ public sealed partial class ProjectGame : Game
         _breach.Reset(Seed);
         _distance = _yaw = 0;
         _jumped = _vaulted = _passed = _arrived = false;
+        _steps = 0;
+        Listen();
     }
 
     // The director only requests velocities and a jump. Contact resolution determines the actual route.
     protected override void OnTick(GameInput input)
     {
-        bool intact = !_breach.Open;
+        bool intact = !_breach.Open, quiet = _breach.Shell is null;
         _breach.Step(Tick);
+        if (quiet && _breach.Shell is not null) Emit(new("fired", "wall"));
         if (intact && _breach.Open) Emit(new("breached", "wall"));
+        if (Tick == Breach.Impact + 22) Emit(new("collapsed", "wall"));
 
         Span<PhysicsBox> solids = stackalloc PhysicsBox[7];
         solids[0] = new(new(0, -.5f, 0), new(80, .5f, 80));
@@ -60,6 +64,7 @@ public sealed partial class ProjectGame : Game
         _courier.Step(target, solids[..count], jump ? 4.9f : 0, 12);
         var feet = _courier.Feet;
         _distance += Vector2.Distance(new(before.X, before.Z), new(feet.X, feet.Z));
+        Steps();
         var v = _courier.Velocity;
         float facing = v.LengthSquared() > .14f ? MathF.Atan2(-v.X, -v.Z) : _arrived ? .75f : 0;
         _yaw += (facing - _yaw) * .09f;
@@ -79,6 +84,7 @@ public sealed partial class ProjectGame : Game
             _arrived = true;
             Emit(new("arrived", "courier"));
         }
+        Listen();
     }
 
     private static float Quantize(float value) => MathF.Round(value, 3);
