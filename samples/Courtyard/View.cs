@@ -161,7 +161,9 @@ internal sealed class View
         _scene.ViewProjection = camera.ViewProjection(aspect, .05f, 400);
         _scene.CameraShot = now.Shot;
         _scene.Lighting = new(Lighting.DirectionalShadow(new(0, 0, 0), c.Sun, 60), new(camera.Eye, now.Seconds), new(c.Sun, 1), default, default);
-        _scene.SunShadows = new() { Cascades = 4, Distance = 48, Resolution = 2048, Softness = c.Overcast ? .3f : .03f, ContactLength = .25f, CasterReach = 45 };
+        // An overcast sky leaves hardly any direct sun, so its shadows need no detail.
+        _scene.SunShadows = c.Overcast ? new() { Cascades = 2, Distance = 30, Resolution = 1024, Softness = .3f, CasterReach = 45 }
+            : new() { Cascades = 4, Distance = 48, Resolution = 2048, Softness = .03f, ContactLength = .25f, CasterReach = 45 };
         _scene.HdrExposure = c.SunStops + c.PassageStops * now.Shade + c.HallStops * now.Indoors;
         _scene.Grading = c.Grading;
         _scene.AmbientOcclusion = new(.6f, 1.1f, 8);
