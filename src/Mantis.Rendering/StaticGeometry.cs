@@ -9,7 +9,7 @@ namespace Mantis.Rendering;
 public sealed class StaticGeometry
 {
     private readonly record struct Cluster(Batch Batch, Vector3 Min, Vector3 Max);
-    private readonly record struct Item(Instance Instance, Vector3 Center, Vector3 Radius);
+    private readonly record struct Item(Instance Instance, Vector3 Center, Vector3 Radius, Vector4 Chart);
     private readonly List<Cluster> _clusters = [];
 
     public StaticGeometry(IEnumerable<Batch> batches, int clusterSize = 256)
@@ -42,7 +42,8 @@ public sealed class StaticGeometry
                 var extents = Vector3.Abs(new Vector3(m.M11, m.M12, m.M13)) * radius.X
                     + Vector3.Abs(new Vector3(m.M21, m.M22, m.M23)) * radius.Y
                     + Vector3.Abs(new Vector3(m.M31, m.M32, m.M33)) * radius.Z;
-                items[i] = new Item(instance, Vector3.Transform(center, m), extents + wind);
+                items[i] = new Item(instance, Vector3.Transform(center, m), extents + wind,
+                    batch.Lightmap?.Charts[i] ?? default);
             }
             Partition(batch, items, clusterSize);
         }
@@ -91,6 +92,12 @@ public sealed class StaticGeometry
             for (int i = 0; i < items.Length; i++)
                 instances[i] = items[i].Instance;
             batch = batch with { Instances = instances };
+            if (batch.Lightmap is { } lightmap)
+            {
+                var charts = new Vector4[items.Length];
+                for (int i = 0; i < items.Length; i++) charts[i] = items[i].Chart;
+                batch = batch with { Lightmap = lightmap.With(charts) };
+            }
         }
         _clusters.Add(new Cluster(batch, min, max));
     }

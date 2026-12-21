@@ -22,6 +22,7 @@ public partial class GpuHost
     private Atlas? _texture;
     private EnvironmentAtlas? _environmentMap;
     private nint _environment, _environmentSampler;
+    private BakedLight? _bakedLight;
 
     /// <summary>Size of the uploaded RGBA16F environment, excluding driver padding.</summary>
     public long EnvironmentBytes => (_environmentMap?.Pixels.LongLength ?? 0) * sizeof(ushort);
@@ -61,6 +62,7 @@ public partial class GpuHost
         if (changed && (atlas.Width <= 0 || atlas.Height <= 0 || size != checked(atlas.Width * atlas.Height * 4)))
             throw new ArgumentException("The atlas must contain one RGBA8 pixel per texel.");
 
+        _bakedLight = scene.Lighting.HasValue ? scene.BakedLight : null;
         var map = _reflections.Atlas(scene);
         bool uploadMap = map != null && map != _environmentMap;
         if (map == null && _environment != 0) ReleaseEnvironment();
@@ -104,7 +106,8 @@ public partial class GpuHost
                 {
                     var target = _residentFrame[i];
                     Queue(target.Camera, target.Revision);
-                    if (target.HasData) Queue(batch.Data!);
+                    if (target.Data is { } attributes)
+                        Queue(attributes, attributes == batch.Data ? InstanceData.RevisionOf(attributes) : 0);
                 }
             }
             if (mesh.Skin is { } skin)
@@ -113,6 +116,11 @@ public partial class GpuHost
                 Queue(skin.Weights);
                 Queue(skin.Palette, skin.Revision);
                 QueueSkin(skin);
+            }
+            if (batch.Lightmap is { } lightmap && lightmap.Source == _bakedLight)
+            {
+                Queue(lightmap.Coordinates);
+                Queue(lightmap.Charts);
             }
             bool shaded = mesh.Shading != null && scene.Lighting.HasValue;
             if (mesh.Maps is { } maps)
@@ -192,7 +200,7 @@ public partial class GpuHost
             if (_visible.Contains(array)) continue;
             _buffers.Remove(array);
             if (UploadCacheLimit > 0 && (array is uint[] || buffer.Revision == 0 && array is
-                Vertex[] or Instance[] or System.Numerics.Vector2[] or System.Numerics.Vector4[] or ResidentBlock[]) &&
+                Vertex[] or Instance[] or System.Numerics.Vector2[] or System.Numerics.Vector3[] or System.Numerics.Vector4[] or ResidentBlock[]) &&
                 Retain(new(new(array), buffer, default))) continue;
             if (_pending.Count != 0 && _retired.Count < 64) _retired.Add((array, buffer.Handle));
             else ReleaseGPUBuffer(_device, buffer.Handle);
@@ -378,6 +386,7 @@ public partial class GpuHost
                 ReadOnlySpan<byte> source = array switch
                 {
                     System.Numerics.Vector2[] uv => MemoryMarshal.AsBytes(uv.AsSpan()),
+                    System.Numerics.Vector3[] places => MemoryMarshal.AsBytes(places.AsSpan()),
                     System.Numerics.Vector4[] data => MemoryMarshal.AsBytes(data.AsSpan()),
                     Vertex[] v => MemoryMarshal.AsBytes(v.AsSpan()),
                     Instance[] i => MemoryMarshal.AsBytes(i.AsSpan()),

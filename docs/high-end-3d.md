@@ -42,7 +42,7 @@ Issues: [`GFX-01`](https://github.com/TorstenDittmann/mantis/issues/242) · [`GF
 
 Issues: [`MAT-01`](https://github.com/TorstenDittmann/mantis/issues/247) · [`MAT-04`](https://github.com/TorstenDittmann/mantis/issues/248) · [`MAT-02`](https://github.com/TorstenDittmann/mantis/issues/249) · [`MAT-03`](https://github.com/TorstenDittmann/mantis/issues/250) · [`LIT-01`](https://github.com/TorstenDittmann/mantis/issues/251) · [`LIT-02`](https://github.com/TorstenDittmann/mantis/issues/252) · [`LIT-03`](https://github.com/TorstenDittmann/mantis/issues/253) · [`LIT-04`](https://github.com/TorstenDittmann/mantis/issues/254)
 
-Start with image-based lighting, then ambient occlusion, baked lightmaps and probes. Reserve dynamic bounce lighting for scenes that need it. Compare [Godot's GI options](https://docs.godotengine.org/en/stable/tutorials/3d/global_illumination/index.html), [Unity's probe volumes](https://docs.unity3d.com/6000.0/Documentation/Manual/urp/probevolumes-concept.html) and [Unreal's Lumen](https://dev.epicgames.com/documentation/unreal-engine/lumen-global-illumination-and-reflections-in-unreal-engine) against the same constraints on edits and moving objects.
+Start with image-based lighting, then ambient occlusion, baked lightmaps and probes. Reserve dynamic bounce lighting for scenes that need it. [Baked indirect light](baked-light.md) covers lightmaps and probes. Compare [Godot's GI options](https://docs.godotengine.org/en/stable/tutorials/3d/global_illumination/index.html), [Unity's probe volumes](https://docs.unity3d.com/6000.0/Documentation/Manual/urp/probevolumes-concept.html) and [Unreal's Lumen](https://dev.epicgames.com/documentation/unreal-engine/lumen-global-illumination-and-reflections-in-unreal-engine) against the same constraints on edits and moving objects.
 
 #### Image quality in motion
 
@@ -87,7 +87,6 @@ mantis import abandoned-house.glb
 mantis optimize abandoned-house
 mantis inspect materials
 mantis generate-lods
-mantis bake lighting
 mantis capture --material-preview weathered-brick
 mantis capture --pass indirect
 mantis inspect visibility
@@ -138,9 +137,11 @@ Issues: [`PHYS-01`](https://github.com/TorstenDittmann/mantis/issues/301) · [`P
 
 Issues: [`AI-01`](https://github.com/TorstenDittmann/mantis/issues/306) · [`AI-02`](https://github.com/TorstenDittmann/mantis/issues/307) · [`AUDIO-01`](https://github.com/TorstenDittmann/mantis/issues/308) · [`CAM-01`](https://github.com/TorstenDittmann/mantis/issues/309) · [`CAM-02`](https://github.com/TorstenDittmann/mantis/issues/310)
 
-Use [Pelagic](../samples/Pelagic) as the small CPU skinning reference. [Drillyard](../samples/Drillyard) exercises [state machines, blend spaces and layers](animation.md#state-machines) on a procedural mannequin. Follow with a licensed humanoid rig and an uneven path for [The Expedition](#showcase-checklist). Preserve headless access to any joint or root transform needed by the simulation.
+Use [Pelagic](../samples/Pelagic) as the small CPU skinning reference. [Drillyard](../samples/Drillyard) exercises [state machines, blend spaces and layers](animation.md#state-machines) on a procedural mannequin. [Scramble](../samples/Scramble) puts [full-body IK and foot placement](animation.md#full-body-ik) on stairs, rubble and a ladder. Follow with a licensed humanoid rig and an uneven path for [The Expedition](#showcase-checklist). Preserve headless access to any joint or root transform needed by the simulation.
 
 [Watchpost](../samples/Watchpost) is the reference for [behavior trees, perception and decision traces](ai.md). A guard hears a noise, loses sight of the intruder behind a wall and resumes its patrol, and `inspect` shows the rule and observations behind each transition on the recorded trace.
+
+[Shortcut](../samples/Shortcut) is the reference for [navigation meshes and crowds](navigation.md). Porters change their route when a wall breaks and again when a gate closes.
 
 ### Playable 3D showcases
 

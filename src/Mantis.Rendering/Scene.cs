@@ -194,6 +194,11 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     /// </summary>
     public Vector4[]? Data { get; init; }
     /// <summary>
+    /// Baked indirect light on this batch's surfaces, set by <see cref="BakedLight.Apply(IEnumerable{Batch})"/>. It draws only while
+    /// <see cref="Scene.BakedLight"/> is the light it came from.
+    /// </summary>
+    public BatchLightmap? Lightmap { get; init; }
+    /// <summary>
     /// The sun cascades this batch casts into: bit i for cascade i, nearest first. All by default. Submit a detailed
     /// mesh for the near cascades and a cheaper proxy, such as <see cref="MeshReducer.ShadowProxy"/>, for the far
     /// ones, whose texels are wider. Local light shadows ignore it. See docs/sun-shadows.md.
@@ -246,6 +251,12 @@ public sealed class Scene
     } = 1;
     /// <summary>Optional diffuse and specular illumination. A null environment retains constant ambient light.</summary>
     public EnvironmentLighting? Environment { get; set; }
+    /// <summary>
+    /// Optional indirect light from an offline bake. PBR surfaces with a <see cref="Batch.Lightmap"/> read their
+    /// lightmap, and other PBR surfaces read the irradiance probes, in place of the diffuse light of
+    /// Environment. Reflections keep using Environment and fade where the bake is darker. See docs/baked-light.md.
+    /// </summary>
+    public BakedLight? BakedLight { get; set; }
     /// <summary>Up to 1024 local sources for PBR materials, four of them shadowed. Assign before selecting visible clusters.</summary>
     public LocalLight[] LocalLights { get; set; } = [];
     /// <summary>

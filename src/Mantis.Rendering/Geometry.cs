@@ -13,17 +13,22 @@ public static class Geometry
     /// </summary>
     public static bool Visible(Vector3 min, Vector3 max, in Matrix4x4 viewProjection)
     {
-        int mask = 63;
-        for (int i = 0; i < 8 && mask != 0; i++)
+        // Every clip plane is linear in the position, so its largest value over the box adds up the larger
+        // product per axis. The box is outside a plane when even that value is negative.
+        var w = new Vector4(viewProjection.M14, viewProjection.M24, viewProjection.M34, viewProjection.M44);
+        var x = new Vector4(viewProjection.M11, viewProjection.M21, viewProjection.M31, viewProjection.M41);
+        var y = new Vector4(viewProjection.M12, viewProjection.M22, viewProjection.M32, viewProjection.M42);
+        var z = new Vector4(viewProjection.M13, viewProjection.M23, viewProjection.M33, viewProjection.M43);
+        var center = new Vector4((min + max) * .5f, 1);
+        var radius = new Vector4((max - min) * .5f, 0);
+        return !(Outside(w + x) || Outside(w - x) || Outside(w + y) || Outside(w - y) || Outside(z) || Outside(w - z));
+
+        // Rounding must never hide a box that touches the plane.
+        bool Outside(Vector4 plane)
         {
-            var corner = new Vector3((i & 1) == 0 ? min.X : max.X,
-                (i & 2) == 0 ? min.Y : max.Y, (i & 4) == 0 ? min.Z : max.Z);
-            Vector4 p = Vector4.Transform(corner, viewProjection);
-            mask &= (p.X < -p.W ? 1 : 0) | (p.X > p.W ? 2 : 0)
-                | (p.Y < -p.W ? 4 : 0) | (p.Y > p.W ? 8 : 0)
-                | (p.Z < 0 ? 16 : 0) | (p.Z > p.W ? 32 : 0);
+            float reach = Vector4.Dot(center, plane) + Vector4.Dot(radius, Vector4.Abs(plane));
+            return reach < 0 && reach < -1e-6f * (Vector4.Dot(Vector4.Abs(center) + radius, Vector4.Abs(plane)));
         }
-        return mask == 0;
     }
 
     /// <summary>

@@ -43,7 +43,7 @@ mantis sequence --project samples/Crossing --tick 0 --until 1919 --stride 3 --wi
 ffmpeg -framerate 20 -i artifacts/frames/%06d.png -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart artifacts/crossing.mp4
 ```
 
-`sequence` runs the simulation at 60 Hz, visiting every tick and submitting only the requested frames. It keeps the host and static GPU buffers alive. Its receipt records the actual first and last ticks, stride, frame count, build and seed. Pass `--from artifacts/crossing.json` to verify a saved run before rendering. Use the [MCP sequence tool](../../docs/agents.md) to request a short interval by run ID.
+`sequence` runs the simulation at 60 ticks per second, visiting every tick and submitting only the requested frames. It keeps the host and static GPU buffers alive. Its receipt records the actual first and last ticks, stride, frame count, build and seed. Pass `--from artifacts/crossing.json` to verify a saved run before rendering. Use the [MCP sequence tool](../../docs/agents.md) to request a short interval by run ID.
 
 ## Inside the demo
 

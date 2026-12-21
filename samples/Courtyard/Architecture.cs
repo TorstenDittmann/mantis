@@ -795,12 +795,12 @@ internal static class Architecture
             // The crown is a handful of large branchlets. From here nothing smaller shows.
             var color = Vector3.Lerp(new Vector3(.75f, .85f, .55f), new(1, 1, .8f), m.Range(0, 1));
             var foot = new Vector3(x, Rise(x, z) - .3f, z);
-            for (int k = 0; k < 20; k++)
+            for (int k = 0; k < 13; k++)
             {
-                float b = k * 2.4f + a, lift = k / 20f;
+                float b = k * 2.4f + a, lift = k / 13f;
                 var outward = new Vector3(Sin(b), 0, Cos(b));
                 var p = foot + (Y * lift * 1.5f * tall + outward * .8f * (1 - lift * .8f)) * size;
-                m.Leaf(Stuff.Cypress, p, p + (Y * (.5f + .35f * tall) + outward * .3f) * size, outward + Y * .5f, size * .95f, color * (.6f + .4f * lift), new(.12f, 0, .88f, 1));
+                m.Leaf(Stuff.Cypress, p, p + (Y * (.5f + .35f * tall) + outward * .3f) * size, outward + Y * .5f, size * 1.15f, color * (.6f + .4f * lift), new(.12f, 0, .88f, 1));
             }
         }
     }

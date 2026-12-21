@@ -81,11 +81,17 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     /// <summary>
     /// Draw part of the way from the previous tick to the current one. A blend of 0 shows the
     /// previous tick's state and 1 shows the current tick, as the other overload does. The
-    /// simulation stays at 60 Hz. Keep the previous tick's presentation state, such as positions
+    /// simulation stays at 60 ticks per second. Keep the previous tick's presentation state, such as positions
     /// or a camera, in OnReset and OnTick. Never change gameplay state here. Override together
     /// with <see cref="Interpolates"/>.
     /// </summary>
     public virtual Scene Draw(bool is3D, float aspect, float yaw, float blend) => Draw(is3D, aspect, yaw);
+
+    /// <summary>
+    /// Static geometry and lights to bake into lightmaps and probes. mantis bake calls it at tick 0 and writes
+    /// Assets/Baked/ID.mlight for each result. Read it back with <see cref="Assets.BakedLight"/>. See docs/baked-light.md.
+    /// </summary>
+    public virtual IEnumerable<LightBake> LightBakes() => [];
 
     public string Build => $"{typeof(FixedClock).Module.ModuleVersionId:N}/{typeof(Game).Module.ModuleVersionId:N}/{GetType().Module.ModuleVersionId:N}";
 }

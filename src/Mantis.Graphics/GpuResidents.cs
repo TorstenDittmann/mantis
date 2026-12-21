@@ -39,7 +39,9 @@ public partial class GpuHost
     {
         public readonly Batch Batch = batch;
         public readonly int View = view;
-        public bool HasData => View == MainView && Batch.Data != null;
+        // The one attribute that culling compacts with the instances: project data or lightmap charts.
+        public Vector4[]? Data => View == MainView ? Batch.Data ?? Batch.Lightmap?.Charts : null;
+        public bool HasData => Data != null;
         public readonly Vector4[] Camera = new Vector4[11];
         public Matrix4x4 Projection;
         public Vector3 Eye;
@@ -156,6 +158,8 @@ public partial class GpuHost
 
     private ResidentTarget? ResidentTargetFor(in Batch batch, int view = MainView) =>
         batch.Resident is { } page && GpuDriven && CullInstances &&
+        // Pages with both attributes draw their visible blocks directly.
+        !(view == MainView && batch.Data != null && batch.Lightmap != null) &&
         _residentTargets.TryGetValue((page, view), out var target) && target.Active ? target : null;
 
     private void CullResidents(nint commands)
@@ -187,7 +191,7 @@ public partial class GpuHost
                 // for pages with no attributes. The unused binding is read-only.
                 target.Bindings = Require(CreateGPUComputeBindings(_device, _residentKernels[0],
                     [_buffers[target.Camera].Handle, _buffers[batch.Resident!.Blocks].Handle, source,
-                     target.HasData ? _buffers[batch.Data!].Handle : source,
+                     target.HasData ? _buffers[target.Data!].Handle : source,
                      target.Late ? _hierarchy : _buffers[target.Camera].Handle,
                      target.Arguments, target.Instances, target.Attributes]));
             }

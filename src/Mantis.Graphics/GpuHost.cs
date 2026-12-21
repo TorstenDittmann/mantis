@@ -609,7 +609,7 @@ public partial class GpuHost : IDisposable
         ShaderMaterial? previousShading = null;
         SurfaceMaps? previousMaps = null;
         nint bound = pipeline;
-        Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[4];
+        Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[6];
         ShaderMaterial? boundTextures = null;
         // Debug captures name each draw of the main camera's color passes.
         bool debug = _debug != DebugView.None && lit && !shadow && !camera && active == null;
@@ -697,7 +697,9 @@ public partial class GpuHost : IDisposable
                     state, faces)
                 : maps != null ? MappedProgram(required, camera, FacesOf(batch, maps)) : pipeline;
             if (mesh.Ui != null) wanted = UiPipeline;
-            wanted = Specialized(wanted);
+            // A lightmap belongs to one bake. Its batch reads the probes of any other.
+            bool lightmapped = lit && !shadow && batch.Lightmap is { } applied && applied.Source == scene.BakedLight;
+            wanted = Specialized(lightmapped && wanted == pipeline ? _litPipeline : wanted, lightmapped);
             if (wanted != bound)
             {
                 BindGPUGraphicsPipeline(pass, wanted);
@@ -756,6 +758,11 @@ public partial class GpuHost : IDisposable
             if (own && !shadow)
                 bindings[(int)buffers++] = new() { Buffer = indirect != null && batch.Data != null
                     ? indirect.Attributes : _buffers[batch.Data ?? _zeroData].Handle };
+            if (lightmapped)
+            {
+                bindings[(int)buffers++] = new() { Buffer = _buffers[batch.Lightmap!.Coordinates].Handle };
+                bindings[(int)buffers++] = new() { Buffer = indirect != null ? indirect.Attributes : _buffers[batch.Lightmap.Charts].Handle };
+            }
             BindGPUVertexBuffers(pass, 0, bindings, buffers);
             BindGPUIndexBuffer(pass, new GPUBufferBinding { Buffer = _buffers[shadow && lit ? DepthIndices(mesh) : mesh.Indices].Handle },
                 GPUIndexElementSize.IndexElementSize32Bit);

@@ -95,13 +95,37 @@ public sealed partial class VoxelWorld
         double limit = (double)distance / CellSize;
         var p = origin / CellSize;
         Span<double> d = [direction.X / length, direction.Y / length, direction.Z / length];
-        Span<int> cell = stackalloc int[3];
-        Span<double> next = stackalloc double[3];
         bool found = false;
-        foreach (var (chunk, cells) in _chunks)
+        // Only chunks around the segment can hold a hit. Look them up when they are fewer than the resident
+        // ones, and otherwise filter the resident ones, so a ray many kilometres long stays bounded.
+        Span<int> from = stackalloc int[3], to = stackalloc int[3];
+        double span = 1;
+        for (int axis = 0; axis < 3; axis++)
         {
-            // Clip against resident chunks first. Cost is bounded even for a ray many kilometres
-            // long or a sparse world, with no per-cell dictionary lookups in the inner loop.
+            double a = p[axis], b = a + d[axis] * limit;
+            from[axis] = int.CreateSaturating(Math.Floor(Math.Min(a, b) / VoxelChunk.Size) - 1);
+            to[axis] = int.CreateSaturating(Math.Floor(Math.Max(a, b) / VoxelChunk.Size) + 1);
+            span *= (double)to[axis] - from[axis] + 1;
+        }
+        if (span < _chunks.Count && Math.Max(to[0], Math.Max(to[1], to[2])) < int.MaxValue)
+        {
+            for (int z = from[2]; z <= to[2]; z++)
+                for (int y = from[1]; y <= to[1]; y++)
+                    for (int x = from[0]; x <= to[0]; x++)
+                        if (_chunks.TryGetValue(new(x, y, z), out var cells)) Trace(new(x, y, z), cells, d, ref hit);
+        }
+        else
+            foreach (var (chunk, cells) in _chunks)
+                if (chunk.X >= from[0] && chunk.X <= to[0] && chunk.Y >= from[1] && chunk.Y <= to[1]
+                    && chunk.Z >= from[2] && chunk.Z <= to[2]) Trace(chunk, cells, d, ref hit);
+        return found;
+
+        // Chunks cover disjoint parts of the ray, so the order they are tried in does not matter.
+        void Trace(VoxelChunk chunk, byte[] cells, ReadOnlySpan<double> d, ref VoxelHit hit)
+        {
+            Span<int> cell = stackalloc int[3];
+            Span<double> next = stackalloc double[3];
+            // Clip against the chunk first, with no per-cell dictionary lookups in the inner loop.
             var start = new Vector3(chunk.X, chunk.Y, chunk.Z) * VoxelChunk.Size;
             double enter = 0, exit = double.PositiveInfinity;
             int face = -1;
@@ -121,7 +145,7 @@ public sealed partial class VoxelWorld
                 }
                 exit = Math.Min(exit, (d[axis] > 0 ? high : low) / d[axis]);
             }
-            if (enter > limit || enter >= exit) continue;
+            if (enter > limit || enter >= exit) return;
 
             for (int axis = 0; axis < 3; axis++)
             {
@@ -161,6 +185,5 @@ public sealed partial class VoxelWorld
                 }
             }
         }
-        return found;
     }
 }

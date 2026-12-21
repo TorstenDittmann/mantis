@@ -20,6 +20,7 @@ public static class Command
           mantis new DIR [--title NAME]
           mantis prepare --project DIR [--target universal|web|desktop] [--check]
           mantis finishes --project DIR [--target desktop|web] [--size N] [--check]
+          mantis bake --project DIR [--id NAME] [--check | --force] [--no-build]
           mantis check --project DIR
           mantis audit --project DIR [--from TRACE | --seed N] [--tick N] [--view 2d|3d]
                        [--width N] [--height N] [--no-build]
@@ -79,6 +80,9 @@ public static class Command
         --bookmark NAME    Use a saved camera with pick, audit or capture.
         finishes           Bake Art/finishes.json detail maps: 4K BC for desktop, 1K BC+ASTC for web.
                            Play, capture and export run it automatically when stale.
+        bake               Trace indirect light for static surfaces and probes into Assets/Baked, on the CPU.
+                           Only changed parts are traced again. --check returns 1 for missing or stale light.
+        --force            Trace everything again, without the cache in obj/.
         prepare            Pack assets for universal (default), web or desktop. --check returns 1 for stale outputs.
         --target           Export each runtime from this machine: win-x64, win-arm64, linux-x64, linux-arm64,
                            osx-arm64, osx-x64 or osx (universal app). all exports all but win-arm64.

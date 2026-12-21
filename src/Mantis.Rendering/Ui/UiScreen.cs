@@ -16,6 +16,7 @@ public sealed class UiScreen
     private UiElement? _tooltipSource;
     private float _tooltipTime;
     private Vector2 _tooltipAt;
+    private readonly TextLayoutCache _tooltips = new();
     private readonly Dictionary<UiElement, UiElement?> _returnFocus = [];
 
     public UiScreen(UiTheme theme, UiElement root)
@@ -172,9 +173,15 @@ public sealed class UiScreen
             else Focused?.OnText(text);
 
         Tweens.Advance(input.DeltaTime);
-        foreach (var field in Active.Descendants().OfType<TextField>()) field.Tick(input.DeltaTime);
+        TickFields(Active, input.DeltaTime);
         Tooltip(input.DeltaTime);
         Layout();
+    }
+
+    private static void TickFields(UiElement element, float seconds)
+    {
+        if (element is TextField field) field.Tick(seconds);
+        for (int i = 0; i < element.Children.Count; i++) TickFields(element.Children[i], seconds);
     }
 
     private void Pointer(UiInput input)
@@ -391,7 +398,7 @@ public sealed class UiScreen
         }
         if (ActiveTooltip is { } text)
         {
-            var layout = TextLayout.Create(text, Theme.Text with { Size = Theme.Text.Size * .85f }, MathF.Min(240, hud.Width * .5f));
+            var layout = _tooltips.Get(text, Theme.Text with { Size = Theme.Text.Size * .85f }, MathF.Min(240, hud.Width * .5f));
             var pad = Theme.ControlPadding;
             float w = layout.Width + pad.Horizontal, h = layout.Height + pad.Vertical;
             float x = Math.Clamp(_tooltipAt.X, 0, MathF.Max(0, hud.Width - w)), y = _tooltipAt.Y;

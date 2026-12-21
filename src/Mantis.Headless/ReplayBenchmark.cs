@@ -4,7 +4,7 @@ using Mantis.Game;
 
 namespace Mantis.Headless;
 
-/// <summary>Times only the project's 60 Hz logic. Check the final state outside the measured loop.</summary>
+/// <summary>Times only the project's tick logic. Check the final state outside the measured loop.</summary>
 internal static class ReplayBenchmark
 {
     public static int Run(Game.Game game, TextWriter output)

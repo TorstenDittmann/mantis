@@ -17,6 +17,7 @@ public sealed class BoneTrack
     internal int Bone { get; }
     internal TrackPath Path { get; }
     internal float End => _times[^1];
+    internal IReadOnlyList<float> Times => _times;
 
     public BoneTrack(int bone, TrackPath path, Interpolation interpolation, float[] times, Vector4[] values)
     {
@@ -99,7 +100,10 @@ public sealed class MotionClip
     private readonly BoneTrack[] _tracks;
     public string Name { get; }
     public float Duration { get; }
+    /// <summary>Ground travel taken out of the tracks by <see cref="RootMotion.Extract"/>, or null.</summary>
+    public RootMotion? Root { get; internal init; }
     internal int LastBone { get; }
+    internal IReadOnlyList<BoneTrack> Tracks => _tracks;
 
     public MotionClip(string name, BoneTrack[] tracks)
     {
@@ -127,5 +131,18 @@ public sealed class MotionClip
             if (seconds < 0) seconds += Duration;
         }
         foreach (var track in _tracks) track.Apply(pose, seconds);
+    }
+    /// <summary>Every key time of the tracks and a regular grid, from zero to the duration.</summary>
+    internal float[] KeyTimes(float keysPerSecond)
+    {
+        if (!(keysPerSecond > 0 && keysPerSecond <= 1000)) throw new ArgumentOutOfRangeException(nameof(keysPerSecond));
+        int grid = Math.Max(1, (int)MathF.Ceiling(Duration * keysPerSecond));
+        var sorted = _tracks.SelectMany(t => t.Times).Concat(Enumerable.Range(0, grid).Select(i => Duration * i / grid)).Order();
+        var times = new List<float> { 0 };
+        // Drop near-duplicates. The last key is exactly the duration.
+        foreach (float t in sorted)
+            if (t - times[^1] > 1e-4f && Duration - t > 1e-4f) times.Add(t);
+        if (Duration > 0) times.Add(Duration);
+        return [.. times];
     }
 }

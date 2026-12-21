@@ -15,6 +15,8 @@ public class RigidStressTests
     [InlineData("compound", .1f,         900,       -1,       10015531675926509536UL)]
     [InlineData("bullets",  .35f,        -1,        -1,       636143359679711028UL)]
     [InlineData("impact",   .12f,        1200,      -1,       6998300985567358597UL)]
+    [InlineData("load",     .02f,        1800,      -1,       11400121421298855818UL)]
+    [InlineData("door",     .05f,        1200,      -1,       17501330399505043212UL)]
     public void SceneStaysStableAndReproducible(string name, float penetration, int settleBy, float drift, ulong digest)
     {
         var run = RigidStress.Create(name);
@@ -29,5 +31,21 @@ public class RigidStressTests
         }
         if (drift >= 0) Assert.InRange(report.MaxDrift, 0, drift);
         Assert.Equal(digest, report.Digest);
+    }
+
+    // PHYS-02. Each scene breaks one joint under load, repairs it and must end with every joint in place.
+    [Theory]
+    //                  drift  angle  at end  recovered
+    [InlineData("load", .06f,  0f,    .003f,  2)]
+    [InlineData("door", .04f,  .01f,  .001f,  1)]
+    public void JointsStayTogetherBreakAndRecover(string name, float drift, float angle, float atEnd, int recovered)
+    {
+        var run = RigidStress.Create(name);
+        run.Run();
+        var report = run.Report();
+        Assert.InRange(report.MaxJointDrift, 0, drift);
+        Assert.InRange(report.MaxJointAngle, 0, angle);
+        Assert.InRange(report.JointErrorAtEnd, 0, atEnd);
+        Assert.Equal((1, recovered), (report.Breaks, report.Recovered));
     }
 }

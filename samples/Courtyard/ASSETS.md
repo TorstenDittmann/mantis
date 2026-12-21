@@ -41,7 +41,7 @@ All of these come from [Poly Haven](https://polyhaven.com/license).
 
 The ivy uses the leaves of `potted_plant_01`. The cypress branchlet is drawn by [Art/scenery.py](Art/scenery.py).
 
-[Art/props.py](Art/props.py) reduces the scans, from 1.6 million triangles to 66,000 for the olive, and turns single leaves into flat cards. [Art/scenery.py](Art/scenery.py) removes the photographs' own color where the masonry sets it, shrinks the textures and packs two scenes. To rebuild:
+[Art/props.py](Art/props.py) reduces the scans, from 1.6 million triangles to 53,000 for the olive, and turns single leaves into flat cards. [Art/scenery.py](Art/scenery.py) removes the photographs' own color where the masonry sets it, shrinks the textures and packs two scenes. To rebuild:
 
 ```sh
 cd samples/Courtyard/Art
