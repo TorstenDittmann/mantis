@@ -101,6 +101,8 @@ static async Task CheckPages(string project, JsonNode site, JsonNode report, str
     await page.Locator("#switch").ClickAsync();
     await page.Keyboard.PressAsync("Space");
     await Expect(page.Locator("#mode")).ToHaveTextAsync("Cleared", new() { Timeout = 20000 });
+    // The page asks to resume once its worklet module has loaded, which can take longer than the rescue.
+    await page.WaitForFunctionAsync("attempts > 0");
     await True("contexts === 1 && attempts === 1 && !started()");
     await page.EvaluateAsync("denySound()");
     var mute = page.Locator("#mute");
@@ -145,6 +147,8 @@ static async Task CheckPages(string project, JsonNode site, JsonNode report, str
     await page.Context.SetOfflineAsync(true);
     await True("!navigator.onLine");
     await page.Locator("#switch").ClickAsync();
+    // Sounds before the worklet opens are dropped on purpose.
+    await page.WaitForFunctionAsync("window.mantisAudio() && audio.state === 'running'");
     await page.Keyboard.PressAsync("Space");
     await Expect(page.Locator("#mode")).ToHaveTextAsync("Cleared", new() { Timeout = 20000 });
     await page.WaitForFunctionAsync("started() > 0 && peaks.some(p => p > 0)");
