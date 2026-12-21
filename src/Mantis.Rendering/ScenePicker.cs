@@ -309,8 +309,20 @@ public static class ScenePicker
             bool shadedTint = maps != null && mesh.Shading != null;
             // Overlays and unlit worlds use the basic shader, which discards texels below 1% alpha.
             bool discard = !shaded && stage != SkyStage;
+            var camera = _scene.Lighting.GetValueOrDefault().EyeTime;
+            int nextBlock = 0;
             for (int instance = 0; instance < batch.Instances.Length; instance++)
             {
+                if (batch.Resident is { Ranged: true } page && nextBlock < page.BlockCount &&
+                    instance == page.Blocks[nextBlock].First)
+                {
+                    ref readonly var block = ref page.Blocks[nextBlock++];
+                    if (!page.InRange(block, new(camera.X, camera.Y, camera.Z)))
+                    {
+                        instance += block.Count - 1;
+                        continue;
+                    }
+                }
                 var item = batch.Instances[instance];
                 var model = item.Model;
                 if (!Finite(model)) continue;

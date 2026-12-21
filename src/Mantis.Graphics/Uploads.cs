@@ -83,6 +83,7 @@ public partial class GpuHost
         _keepOrder.Clear();
         _uiNeeded.Clear();
         EndSkinFrame();
+        BeginResidentFrame();
         GeometryBytes = 0;
         foreach (var batch in scene.Batches)
         {
@@ -93,6 +94,13 @@ public partial class GpuHost
             Queue(mesh.Indices);
             NoteIndexOrder(mesh, batch.Passes, scene.Lighting.HasValue);
             Queue(instances, batch.InstanceRevision);
+            if (batch.Resident is { } page && GpuDriven && CullInstances)
+            {
+                var target = PrepareResident(scene, batch, page);
+                Queue(page.Blocks);
+                Queue(target.Camera, target.Revision);
+                if (batch.Data is { } attributes) Queue(attributes);
+            }
             if (mesh.Skin is { } skin)
             {
                 // The bind vertices above are the input. The palette is all that changes per pose.
@@ -253,7 +261,8 @@ public partial class GpuHost
             {
                 uint[] => GPUBufferUsageFlags.Index,
                 // Vertices may be the bind pose of a GPU skin, which the compute pass reads.
-                Vertex[] => GPUBufferUsageFlags.Vertex | GPUBufferUsageFlags.Storage,
+                Vertex[] or Instance[] or System.Numerics.Vector4[] => GPUBufferUsageFlags.Vertex | GPUBufferUsageFlags.Storage,
+                ResidentBlock[] => GPUBufferUsageFlags.Storage,
                 System.Numerics.Matrix4x4[] or SkinWeights[] => GPUBufferUsageFlags.Storage,
                 _ => GPUBufferUsageFlags.Vertex
             }
@@ -294,6 +303,7 @@ public partial class GpuHost
                     System.Numerics.Vector4[] data => MemoryMarshal.AsBytes(data.AsSpan()),
                     Vertex[] v => MemoryMarshal.AsBytes(v.AsSpan()),
                     Instance[] i => MemoryMarshal.AsBytes(i.AsSpan()),
+                    ResidentBlock[] blocks => MemoryMarshal.AsBytes(blocks.AsSpan()),
                     uint[] indices => MemoryMarshal.AsBytes(UploadOrder(indices).AsSpan()),
                     System.Numerics.Matrix4x4[] palette => MemoryMarshal.AsBytes(palette.AsSpan()),
                     SkinWeights[] weights => MemoryMarshal.AsBytes(weights.AsSpan()),

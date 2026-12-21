@@ -8,8 +8,8 @@ public enum FrameStage
 {
     Shadow = 1, Opaque, Transparent, PostProcess, Hud,
     /// <summary>
-    /// Camera depth prepass for passes that read depth before or during the opaque pass: contact
-    /// shadows, ambient occlusion and reflections. The opaque pass continues on the same depth
+    /// Camera depth prepass for hierarchical depth, contact shadows, ambient occlusion and
+    /// reflections. The opaque pass continues on the same depth
     /// attachment. Plans whose depth readers all run later have no prepass: the opaque pass
     /// provides the camera depth.
     /// </summary>
@@ -113,13 +113,13 @@ public static class RenderGraph
         FrameResource.SceneDepth | FrameResource.ViewColor | FrameResource.FoggedColor |
         FrameResource.RefractionColor | FrameResource.MotionVectors | FrameResource.AmbientOcclusion |
         FrameResource.AccumulationLayer | FrameResource.ResolvedColor;
-    // Motion turns on the motion stage for temporal anti-aliasing or motion blur. Contact shadows,
+    // Motion turns on the motion stage for temporal anti-aliasing or motion blur. Hi-Z, contact shadows,
     // occlusion and reflections read the camera depth before or during the opaque pass, so they add
     // the depth prepass. Fog, soft edges, depth of field (Focus) and the accumulation and resolve stages read it afterwards.
-    private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8, Contact = 16, Views = 32, Fog = 64, Refract = 128,
+    private const int Lit = 1, Alpha = 2, Post = 4, Hud = 8, Prepass = 16, Views = 32, Fog = 64, Refract = 128,
         Motion = 256, Focus = 512, Occlusion = 1024, Reflect = 2048, Soft = 4096,
         Accumulation = 8192;
-    private const int EarlyDepth = Contact | Occlusion | Reflect, LateDepth = Fog | Focus | Soft | Accumulation;
+    private const int EarlyDepth = Prepass | Occlusion | Reflect, LateDepth = Fog | Focus | Soft | Accumulation;
     private static readonly RenderPlan[] Plans = Enumerable.Range(0, 16384).Select(Build).ToArray();
 
     /// <summary>
@@ -132,7 +132,7 @@ public static class RenderGraph
     {
         ArgumentNullException.ThrowIfNull(scene);
         // Occlusion and reflections need every opaque surface too.
-        if (scene.Atmosphere != null || scene.DepthOfField != null || scene.AmbientOcclusion != null
+        if (scene.HierarchicalDepth || scene.Atmosphere != null || scene.DepthOfField != null || scene.AmbientOcclusion != null
             || scene.Reflections != null || scene.Resolve != null) return true;
         foreach (var batch in scene.Batches)
             if ((batch.SoftDistance > 0 || batch.Mesh.Shading?.Shader.ReadsSceneDepth == true)
@@ -162,7 +162,7 @@ public static class RenderGraph
         {
             if (!scene.Lighting.HasValue) throw new ArgumentException("Sun shadows require Scene.Lighting.");
             cascades.Validate();
-            if (cascades.ContactLength > 0) key |= Contact;
+            if (cascades.ContactLength > 0) key |= Prepass;
         }
         ArgumentNullException.ThrowIfNull(scene.Texture);
         if (scene.Texture.Feed != null)
@@ -288,6 +288,9 @@ public static class RenderGraph
         }
         foreach (var batch in scene.Batches)
         {
+            batch.Resident?.Validate(batch, scene);
+            if (scene.HierarchicalDepth && scene.Lighting.HasValue && batch.Resident is { Occluder: false })
+                key |= Prepass;
             ValidateMask(batch.Passes);
             if ((uint)batch.Mesh.Surface > (uint)Surface.Sky)
                 throw new ArgumentException($"Unknown surface {batch.Mesh.Surface}.");

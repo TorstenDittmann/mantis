@@ -21,7 +21,12 @@ public static unsafe partial class Api
         public ComputePipeline? Pipeline;
     }
 
-    public static nint CreateGPUComputePipeline(nint device, string wgsl, string entrypoint, uint readOnlyBuffers, uint readWriteBuffers)
+    public static nint CreateGPUComputePipeline(nint device, string wgsl, string entrypoint, uint readOnlyBuffers, uint readWriteBuffers) =>
+        CreateGPUComputePipeline(device, wgsl, entrypoint, readOnlyBuffers, readWriteBuffers, null);
+
+    // A depth reduction kernel uses one additional unfiltered texture after the storage buffers.
+    internal static nint CreateGPUComputePipeline(nint device, string wgsl, string entrypoint, uint readOnlyBuffers,
+        uint readWriteBuffers, bool? multisampledDepth)
     {
         var owner = Get<Device>(device);
         uint count = readOnlyBuffers + readWriteBuffers;
@@ -41,7 +46,7 @@ public static unsafe partial class Api
             module = PopScopes(owner, PushScopes(owner) ? W.DeviceCreateShaderModule(owner.Handle, &descriptor) : 0, W.ShaderModuleRelease);
         }
         if (module == 0) return 0;
-        var entries = stackalloc N.BindGroupLayoutEntry[(int)count];
+        var entries = stackalloc N.BindGroupLayoutEntry[(int)count + 1];
         for (int i = 0; i < count; i++)
         {
             entries[i] = N.BindGroupLayoutEntry.Init;
@@ -51,6 +56,18 @@ public static unsafe partial class Api
             {
                 Type = i < readOnlyBuffers ? N.BufferBindingType.ReadOnlyStorage : N.BufferBindingType.Storage
             };
+        }
+        if (multisampledDepth is bool ms)
+        {
+            entries[count] = N.BindGroupLayoutEntry.Init;
+            entries[count].Binding = count;
+            entries[count].Visibility = N.ShaderStage.Compute;
+            entries[count].Texture = new N.TextureBindingLayout
+            {
+                SampleType = N.TextureSampleType.UnfilterableFloat, ViewDimension = N.TextureViewDimension._2D,
+                Multisampled = ms ? 1u : 0u
+            };
+            count++;
         }
         var groupDescriptor = N.BindGroupLayoutDescriptor.Init;
         groupDescriptor.EntryCount = count;
@@ -121,22 +138,61 @@ public static unsafe partial class Api
         var key = new GroupKey(pipeline.GroupLayout, natives);
         if (!commands.GroupCache.TryGetValue(key, out var group))
         {
-            var entries = stackalloc N.BindGroupEntry[count];
-            for (int i = 0; i < count; i++)
-            {
-                entries[i] = N.BindGroupEntry.Init;
-                entries[i].Binding = (uint)i;
-                entries[i].Buffer = natives[i];
-            }
-            var descriptor = N.BindGroupDescriptor.Init;
-            descriptor.Layout = pipeline.GroupLayout;
-            descriptor.EntryCount = (nuint)count;
-            descriptor.Entries = entries;
-            group = W.DeviceCreateBindGroup(commands.Device.Handle, &descriptor);
+            group = ComputeBindings(commands.Device, pipeline, natives);
             commands.Groups.Add(group);
             commands.GroupCache[key] = group;
         }
         W.ComputePassEncoderSetBindGroup(pass.Handle, 0, group);
+    }
+
+    internal static void BindDepthReduction(nint computePass, nint buffer, nint depth)
+    {
+        var pass = Get<ComputePass>(computePass);
+        var pipeline = pass.Pipeline ?? throw new InvalidOperationException("Bind a depth pipeline first.");
+        var group = ComputeBindings(pass.Commands.Device, pipeline, [Get<Buffer>(buffer).Handle], Get<Texture>(depth).View);
+        pass.Commands.Groups.Add(group);
+        W.ComputePassEncoderSetBindGroup(pass.Handle, 0, group);
+    }
+
+    private static nint ComputeBindings(Device device, ComputePipeline pipeline, ReadOnlySpan<nint> natives, nint view = 0)
+    {
+        int count = natives.Length + (view == 0 ? 0 : 1);
+        var entries = stackalloc N.BindGroupEntry[count];
+        for (int i = 0; i < natives.Length; i++)
+        {
+            entries[i] = N.BindGroupEntry.Init;
+            entries[i].Binding = (uint)i;
+            entries[i].Buffer = natives[i];
+        }
+        if (view != 0)
+        {
+            entries[natives.Length] = N.BindGroupEntry.Init;
+            entries[natives.Length].Binding = (uint)natives.Length;
+            entries[natives.Length].TextureView = view;
+        }
+        var descriptor = N.BindGroupDescriptor.Init;
+        descriptor.Layout = pipeline.GroupLayout;
+        descriptor.EntryCount = (nuint)count;
+        descriptor.Entries = entries;
+        return W.DeviceCreateBindGroup(device.Handle, &descriptor);
+    }
+
+    // Long-lived bindings for a fixed set of buffers. The owner must release this group with the buffers.
+    internal static nint CreateGPUComputeBindings(nint device, nint pipeline, ReadOnlySpan<nint> buffers)
+    {
+        var program = Get<ComputePipeline>(pipeline);
+        if (buffers.Length != program.ReadOnly + program.ReadWrite) throw new ArgumentException("Wrong storage buffer count.");
+        Span<nint> natives = stackalloc nint[buffers.Length];
+        for (int i = 0; i < buffers.Length; i++) natives[i] = Get<Buffer>(buffers[i]).Handle;
+        return ComputeBindings(Get<Device>(device), program, natives);
+    }
+
+    internal static void BindGPUComputeBindings(nint pass, nint bindings) =>
+        W.ComputePassEncoderSetBindGroup(Get<ComputePass>(pass).Handle, 0, bindings);
+
+    internal static void ReleaseGPUComputeBindings(nint bindings)
+    {
+        if (bindings != 0) W.BindGroupRelease(bindings);
     }
 
     public static void DispatchGPUCompute(nint computePass, uint groupCountX, uint groupCountY, uint groupCountZ) =>

@@ -37,7 +37,7 @@ public partial class GpuHost : IDisposable
     public int RenderHeight { get; private set; }
     public string Driver { get; }
     public int DrawCalls { get; private set; }
-    /// <summary>Submitted triangles over all passes, including instances and the post triangle.</summary>
+    /// <summary>Submitted triangles over all passes. Indirect work requires CaptureResidentCounts.</summary>
     public long Triangles { get; private set; }
     /// <summary>
     /// Test each block of <see cref="InstanceBlocks.Size"/> instances against every pass's own projection:
@@ -45,7 +45,7 @@ public partial class GpuHost : IDisposable
     /// MANTIS_CULL_INSTANCES=0 turns it off for comparisons.
     /// </summary>
     public bool CullInstances { get; set; } = Environment.GetEnvironmentVariable("MANTIS_CULL_INSTANCES") != "0";
-    /// <summary>Instances left out of passes by block culling in the last draw, summed over all passes.</summary>
+    /// <summary>Instances culled across passes. Indirect work requires CaptureResidentCounts.</summary>
     public long CulledInstances { get; private set; }
     private (int First, int Count)[] _runs = new (int, int)[64];
 
@@ -94,7 +94,7 @@ public partial class GpuHost : IDisposable
             (RenderWidth, RenderHeight) = ResolutionSettings.Size(Width, Height, _resolution.Scale);
             RenderScale = _resolution.Scale;
             _color = Target(RenderWidth, RenderHeight, Rgba, GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler);
-            _depth = Target(RenderWidth, RenderHeight, Depth, GPUTextureUsageFlags.DepthStencilTarget);
+            _depth = Target(RenderWidth, RenderHeight, Depth, GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler);
             ResizeOutput();
             _sampler = Require(CreateGPUSampler(_device, new GPUSamplerCreateInfo
             {
@@ -227,6 +227,7 @@ public partial class GpuHost : IDisposable
         {
             long before = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
             Upload(commands, scene);
+            CullResidents(commands);
             DeformSkins(commands, scene, plan);
             ClearNewViewImages(commands);
             if (plan.Has(FrameStage.Shadow)) UploadLocalLights(commands);
@@ -332,6 +333,7 @@ public partial class GpuHost : IDisposable
                 EndGPUCopyPass(pass);
             }
             motionCapture = DownloadMotion(commands);
+            DownloadResidentCounts(commands);
             if (_window != null)
             {
                 Present(commands);
@@ -343,10 +345,18 @@ public partial class GpuHost : IDisposable
             CancelGPUCommandBuffer(commands);
             // Nothing queued by this frame reached the device.
             ReleaseUploads();
+            ReleaseResidents();
             throw;
         }
 
-        Check(SubmitGPUCommandBuffer(commands));
+        try { Check(SubmitGPUCommandBuffer(commands)); }
+        catch
+        {
+            // The next draw must recreate any uploads and visibility lists from the failed frame.
+            ReleaseResidents();
+            ReleaseUploads();
+            throw;
+        }
         PaceFrame();
         // Record pipelines this frame compiled for the next run. Writes nothing when none were new.
         FlushGPUPipelineCache(_device);
@@ -371,6 +381,7 @@ public partial class GpuHost : IDisposable
                 };
             _gpuStagesReady = _gpuTiming && TryGetGPUTimings(_device, _gpuStageMs, out _gpuTickNs);
         }
+        ReadResidentCounts();
         if (download && !DebugMotion)
             SaveImage(pngPath);
         if (motionCapture) ReadMotion();
@@ -531,7 +542,7 @@ public partial class GpuHost : IDisposable
     // depth prepass draws the casters visible in the color pass with the camera matrix, at the
     // lit sample count, into the attachment the opaque pass then continues on.
     private void DrawBatches(nint commands, nint pass, Scene scene, RenderPass required, nint pipeline,
-        Matrix4x4? light = null, bool camera = false, Casters casters = Casters.All, int cascade = -1)
+        Matrix4x4? light = null, bool camera = false, Casters casters = Casters.All, int cascade = -1, bool late = false)
     {
         var active = required == RenderPass.Shadow ? null : _activeCamera;
         var uniforms = new LitUniforms
@@ -578,6 +589,7 @@ public partial class GpuHost : IDisposable
         foreach (var batch in scene.Batches)
         {
             index++;
+            if (camera && HierarchicalDepthActive && (batch.Resident is { Occluder: false }) != late) continue;
             if (fogDepth ? (batch.Passes & RenderPass.Color) == 0
                 : (batch.Passes & required) == 0 || camera && (batch.Passes & RenderPass.Color) == 0) continue;
             var (mesh, instances) = batch;
@@ -685,7 +697,18 @@ public partial class GpuHost : IDisposable
             // The sky shader pins depth to w, beyond the far plane.
             int runs = 1;
             _runs[0] = (0, instances.Length);
-            if (cull && batch.Bounds is { } bounds)
+            var indirect = active == null && (!shadow || camera) ? ResidentTargetFor(batch) : null;
+            if (batch.Resident is { } page)
+            {
+                // The compacted main camera list is shared by depth, opaque and motion.
+                if (indirect == null) runs = ResidentRuns(page, volume, scene, active);
+                if (runs == 0)
+                {
+                    CulledInstances += instances.Length;
+                    continue;
+                }
+            }
+            else if (cull && batch.Bounds is { } bounds)
             {
                 // A vertex function moved the instances away from their transforms. Only the batch's own box holds them.
                 if (!Geometry.Visible(bounds.Min, bounds.Max, volume))
@@ -706,15 +729,21 @@ public partial class GpuHost : IDisposable
                 }
             }
             bindings[0] = new() { Buffer = VertexBuffer(mesh) };
-            bindings[1] = new() { Buffer = _buffers[instances].Handle };
+            bindings[1] = new() { Buffer = indirect?.Instances ?? _buffers[instances].Handle };
             if (maps != null) bindings[2] = new() { Buffer = _buffers[mesh.Uv1!].Handle };
             uint buffers = maps != null ? 3u : 2u;
             // Shaded color programs read Batch.Data, or zeros, as a second vec4 per instance.
             if (own && !shadow)
-                bindings[(int)buffers++] = new() { Buffer = _buffers[batch.Data ?? _zeroData].Handle };
+                bindings[(int)buffers++] = new() { Buffer = indirect != null && batch.Data != null
+                    ? indirect.Attributes : _buffers[batch.Data ?? _zeroData].Handle };
             BindGPUVertexBuffers(pass, 0, bindings, buffers);
             BindGPUIndexBuffer(pass, new GPUBufferBinding { Buffer = _buffers[mesh.Indices].Handle },
                 GPUIndexElementSize.IndexElementSize32Bit);
+            if (indirect != null)
+            {
+                DrawResident(pass, indirect, camera ? FrameStage.Depth : FrameStage.Opaque);
+                continue;
+            }
             int drawn = 0;
             for (int run = 0; run < runs; run++)
             {
@@ -726,6 +755,13 @@ public partial class GpuHost : IDisposable
             Triangles += (long)(mesh.Indices.Length / 3) * drawn;
             CulledInstances += instances.Length - drawn;
         }
+    }
+
+    private int ResidentRuns(ResidentPage page, in Matrix4x4 volume, Scene scene, CameraView? view = null)
+    {
+        if (_runs.Length < page.BlockCount) _runs = new (int, int)[page.BlockCount];
+        var eye = scene.Lighting.GetValueOrDefault().EyeTime;
+        return page.Visible(volume, view?.Eye ?? new(eye.X, eye.Y, eye.Z), CullInstances, _runs);
     }
 
     private void Present(nint commands)
@@ -781,6 +817,7 @@ public partial class GpuHost : IDisposable
             ReleaseUploads();
             ReleaseUi(pipeline: true);
             ReleaseSkins(pipeline: true);
+            ReleaseResidents();
             ReleaseLighting();
             ReleaseTarget(_postColor);
             ReleaseTarget(_refractionColor);

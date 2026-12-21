@@ -368,16 +368,32 @@ public partial class GpuHost
                 Push(commands, uniforms);
                 if (moved != null) PushVertexSurface(commands, moved);
                 bindings[0] = new() { Buffer = VertexBuffer(mesh) };
-                bindings[1] = new() { Buffer = _buffers[instances].Handle };
+                var indirect = ResidentTargetFor(batch);
+                bindings[1] = new() { Buffer = indirect?.Instances ?? _buffers[instances].Handle };
                 bindings[2] = new() { Buffer = PreviousVertexBuffer(mesh) };
-                bindings[3] = new() { Buffer = PreviousBuffer(instances, i < replaced.Count ? replaced[i] : null) };
+                bindings[3] = batch.StaticTransforms ? bindings[1]
+                    : new() { Buffer = PreviousBuffer(instances, i < replaced.Count ? replaced[i] : null) };
                 if (maps != null) bindings[4] = new() { Buffer = _buffers[mesh.Uv1!].Handle };
                 BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 5u : 4u);
                 BindGPUIndexBuffer(pass, new GPUBufferBinding { Buffer = _buffers[mesh.Indices].Handle },
                     GPUIndexElementSize.IndexElementSize32Bit);
-                DrawGPUIndexedPrimitives(pass, (uint)mesh.Indices.Length, (uint)instances.Length, 0, 0, 0);
-                DrawCalls++;
-                Triangles += (long)(mesh.Indices.Length / 3) * instances.Length;
+                if (indirect != null)
+                {
+                    DrawResident(pass, indirect, FrameStage.Motion);
+                    continue;
+                }
+                _runs[0] = (0, instances.Length);
+                int runs = batch.Resident is { } page ? ResidentRuns(page, scene.ViewProjection, scene) : 1;
+                int drawn = 0;
+                for (int run = 0; run < runs; run++)
+                {
+                    var (first, count) = _runs[run];
+                    DrawGPUIndexedPrimitives(pass, (uint)mesh.Indices.Length, (uint)count, 0, 0, (uint)first);
+                    drawn += count;
+                    DrawCalls++;
+                }
+                Triangles += (long)(mesh.Indices.Length / 3) * drawn;
+                CulledInstances += instances.Length - drawn;
             }
         }
         finally { EndGPURenderPass(pass); }

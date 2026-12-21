@@ -125,7 +125,8 @@ public sealed class LodGroup
         }
         bool distant = levelIndex != 0;
         if (distant)
-            scene.Batches.Add(new Batch(_reductions[levelIndex - 1].Mesh, _full.Instances) { Passes = cameraPass, Id = _full.Id });
+            scene.Batches.Add(new Batch(_reductions[levelIndex - 1].Mesh, _full.Instances)
+                { Passes = cameraPass, Id = _full.Id, StaticTransforms = _full.StaticTransforms });
         var fullPasses = distant ? passes & RenderPass.Shadow : passes;
         if (fullPasses != RenderPass.None) scene.Batches.Add(_full with { Passes = fullPasses });
         return new(passes, distant, occluded) { Level = levelIndex };

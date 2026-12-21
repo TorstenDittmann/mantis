@@ -122,13 +122,13 @@ public sealed class TemporalHistory
     private string? _pending;
     // The vertex and instance arrays of each batch in the last submitted frame.
     // A GPU pose shares its bind vertices with every other pose of the rig, so it is keyed by its skin.
-    private readonly List<(object Vertices, Instance[] Instances)> _last = [];
+    private readonly List<(object? Vertices, Instance[] Instances)> _last = [];
     private readonly List<Instance[]?> _replaced = [];
 
     /// <summary>
     /// Per batch of this frame, the instance array drawn at the same position in the previous frame
     /// when the game replaced the array instead of updating it: same mesh vertices, same instance
-    /// count, different array. Null where the array is unchanged, new or of another shape.
+    /// count, different array. Null for static transforms and where the array is unchanged, new or of another shape.
     /// Hosts read the replaced array as the previous transforms.
     /// </summary>
     public IReadOnlyList<Instance[]?> ReplacedInstances => _replaced;
@@ -174,7 +174,7 @@ public sealed class TemporalHistory
         {
             var (mesh, instances) = batches[i];
             Instance[]? previous = null;
-            if (reason == null && i < _last.Count && !ReferenceEquals(_last[i].Instances, instances)
+            if (reason == null && !batches[i].StaticTransforms && i < _last.Count && !ReferenceEquals(_last[i].Instances, instances)
                 && ReferenceEquals(_last[i].Vertices, (object?)mesh.Skin ?? mesh.Vertices) && _last[i].Instances.Length == instances.Length)
                 previous = _last[i].Instances;
             _replaced.Add(previous);
@@ -204,7 +204,12 @@ public sealed class TemporalHistory
         _valid = true;
         _last.Clear();
         if (_batches != null)
-            foreach (var (mesh, instances) in _batches) _last.Add(((object?)mesh.Skin ?? mesh.Vertices, instances));
+            foreach (var batch in _batches)
+            {
+                // Static pages can be repacked and change slots when cells leave the scene. Never use
+                // such a slot as the previous pose of an unrelated draw with the same mesh and count.
+                _last.Add(batch.StaticTransforms ? (null, []) : ((object?)batch.Mesh.Skin ?? batch.Mesh.Vertices, batch.Instances));
+            }
         _batches = null;
     }
 
