@@ -1,4 +1,7 @@
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using Mantis.Rendering;
 
 namespace Mantis.Cli;
@@ -55,25 +58,33 @@ internal static class TextureEncoder
     // Principal axis of the block colors through their mean. Fewer than four channels ignore the rest.
     private static void Axis(ReadOnlySpan<byte> texels, int channels, Span<float> mean, Span<float> axis)
     {
-        mean.Clear();
+        // Sums run texel by texel in every lane, so results match one channel at a time.
+        var mask = Vector128.LessThan(Vector128.Create(0, 1, 2, 3), Vector128.Create(channels)).AsSingle();
+        Span<Vector128<float>> centred = stackalloc Vector128<float>[16];
+        var sum = Vector128<float>.Zero;
         for (int i = 0; i < 16; i++)
-            for (int c = 0; c < channels; c++) mean[c] += texels[4 * i + c] / 16f;
-        Span<float> cov = stackalloc float[16];
+        {
+            centred[i] = Vector128.Create((float)texels[4 * i], texels[4 * i + 1], texels[4 * i + 2], texels[4 * i + 3]) & mask;
+            sum += centred[i] / 16f;
+        }
+        sum.CopyTo(mean);
+        Vector128<float> c0 = default, c1 = default, c2 = default, c3 = default;
         for (int i = 0; i < 16; i++)
-            for (int a = 0; a < channels; a++)
-                for (int b = 0; b < channels; b++)
-                    cov[a * 4 + b] += (texels[4 * i + a] - mean[a]) * (texels[4 * i + b] - mean[b]);
+        {
+            var d = centred[i] - sum;
+            c0 += d * d[0]; c1 += d * d[1]; c2 += d * d[2]; c3 += d * d[3];
+        }
+        Span<float> diagonal = [c0[0], c1[1], c2[2], c3[3]];
         // Power iteration from the largest diagonal entry. Uniform blocks keep a zero axis.
         axis.Clear();
         int start = 0;
-        for (int c = 1; c < channels; c++) if (cov[c * 5] > cov[start * 5]) start = c;
+        for (int c = 1; c < channels; c++) if (diagonal[c] > diagonal[start]) start = c;
         axis[start] = 1;
         Span<float> next = stackalloc float[4];
         for (int iteration = 0; iteration < 8; iteration++)
         {
-            next.Clear();
-            for (int a = 0; a < channels; a++)
-                for (int b = 0; b < channels; b++) next[a] += cov[a * 4 + b] * axis[b];
+            // The matrix is symmetric, so its rows are also its columns.
+            (Vector128<float>.Zero + c0 * axis[0] + c1 * axis[1] + c2 * axis[2] + c3 * axis[3]).CopyTo(next);
             float length = 0;
             for (int c = 0; c < channels; c++) length += next[c] * next[c];
             if (length < 1e-12f) { axis.Clear(); return; }
@@ -186,28 +197,40 @@ internal static class TextureEncoder
         }
     }
 
-    // Nearest palette entry for each texel by squared RGBA distance.
+    // Nearest palette entry for each texel by squared RGBA distance. The first of equal entries wins.
     private static long Assign(ReadOnlySpan<byte> texels, ReadOnlySpan<int> palette, int count, Span<int> indices)
     {
+        // Eight entries per vector, one vector per channel. Short palettes repeat entry zero, which never wins a tie.
+        Span<Vector256<int>> lanes = stackalloc Vector256<int>[8];
+        var scalars = MemoryMarshal.Cast<Vector256<int>, int>(lanes);
+        for (int k = 0; k < 16; k++)
+            for (int c = 0; c < 4; c++) scalars[(k >> 3) * 32 + c * 8 + (k & 7)] = palette[(k < count ? 4 * k : 0) + c];
+        var order = Vector256.Create(0, 1, 2, 3, 4, 5, 6, 7);
         long total = 0;
         for (int i = 0; i < 16; i++)
         {
-            int best = 0;
-            long bestError = long.MaxValue;
-            for (int k = 0; k < count; k++)
-            {
-                long error = 0;
-                for (int c = 0; c < 4; c++)
-                {
-                    int d = palette[4 * k + c] - texels[4 * i + c];
-                    error += d * d;
-                }
-                if (error < bestError) { bestError = error; best = k; }
-            }
-            indices[i] = best;
-            total += bestError;
+            var r = Vector256.Create((int)texels[4 * i]);
+            var g = Vector256.Create((int)texels[4 * i + 1]);
+            var b = Vector256.Create((int)texels[4 * i + 2]);
+            var a = Vector256.Create((int)texels[4 * i + 3]);
+            // The low four bits hold the entry, so the smallest key is the nearest entry with the lowest index.
+            var best = Keys(lanes[0], lanes[1], lanes[2], lanes[3], r, g, b, a) | order;
+            if (count > 8) best = Vector256.Min(best, Keys(lanes[4], lanes[5], lanes[6], lanes[7], r, g, b, a) | (order + Vector256.Create(8)));
+            var half = Vector128.Min(best.GetLower(), best.GetUpper());
+            half = Vector128.Min(half, Vector128.Shuffle(half, Vector128.Create(2, 3, 0, 1)));
+            int key = Math.Min(half[0], half[1]);
+            indices[i] = key & 15;
+            total += key >> 4;
         }
         return total;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static Vector256<int> Keys(Vector256<int> pr, Vector256<int> pg, Vector256<int> pb, Vector256<int> pa,
+            Vector256<int> r, Vector256<int> g, Vector256<int> b, Vector256<int> a)
+        {
+            pr -= r; pg -= g; pb -= b; pa -= a;
+            return (pr * pr + pg * pg + pb * pb + pa * pa) << 4;
+        }
     }
 
     private static void Bc4(ReadOnlySpan<byte> texels, int channel, Span<byte> block)
