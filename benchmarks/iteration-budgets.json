@@ -1,0 +1,18 @@
+{
+  "schema": "mantis.iteration-budgets/1",
+  "runners": {
+    "github-ubuntu": {
+      "description": "GitHub-hosted ubuntu-latest, 4 vCPU. Set on 2026-12-21 from the stored baseline, measured by the iteration CI job over 7 trials. Each ceiling is about twice the recorded median, so it only catches large regressions on a shared runner.",
+      "baseline": "baselines/github-ubuntu.json",
+      "medianMs": {
+        "create": 120,
+        "coldBuild": 12000,
+        "noChange": 6000,
+        "edit": 9000,
+        "assetChange": 400,
+        "assetCached": 300,
+        "inspectLate": 200
+      }
+    }
+  }
+}
