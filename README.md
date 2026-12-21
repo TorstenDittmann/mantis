@@ -2,7 +2,7 @@
 
 Mantis is an open-source **C# game engine for 2D and 3D games**. The same game runs on Windows, macOS, Linux and the web. You can run the simulation without a GPU and inspect any tick through the CLI or an MCP client.
 
-[Quickstart](#quickstart) · [Download the beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.5) · [C# API](docs/projects.md#api) · [MCP setup](docs/beta-start.md#connect-an-agent) · [Roadmap](docs/roadmap.md)
+[Quickstart](#quickstart) · [Download the beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.6) · [C# API](docs/projects.md#api) · [MCP setup](docs/beta-start.md#connect-an-agent) · [Roadmap](docs/roadmap.md)
 
 ![An armored character in a red cape against a foggy, forested ridge](docs/readme/lighting.webp)
 
@@ -82,10 +82,10 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. The same game r
 
 ## Quickstart
 
-Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.5), [verify the ZIP](docs/beta-start.md#install-the-local-tool) and run these commands in the extracted folder.
+Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.6), [verify the ZIP](docs/beta-start.md#install-the-local-tool) and run these commands in the extracted folder.
 
 ```sh
-dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.5
+dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.6
 ./tools/mantis new MyGame
 ./tools/mantis run --project MyGame --verify --expect-complete --save run.json
 ```
