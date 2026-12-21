@@ -30,7 +30,7 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. The same game r
 - [Cascaded sun shadows](docs/sun-shadows.md), contact shadows and shadow maps for [point lights and spotlights](docs/local-lights.md)
 - [Image-based lighting](docs/environment-lighting.md), [reflection probes](docs/reflections.md), screen-space reflections and ambient occlusion
 - [Fog](docs/atmosphere.md), clouds, light shafts and [weather](docs/weather.md) including rain, puddles, snow and lightning
-- [GPU particles](docs/particles.md), [projected decals](docs/decals.md) and [accumulation layers](docs/accumulation.md) for water and smoke
+- [GPU particles](docs/particles.md), [impact and destruction effects](docs/impacts.md), [projected decals](docs/decals.md) and [accumulation layers](docs/accumulation.md) for water and smoke
 - [HDR](docs/hdr.md), tone mapping, bloom, auto exposure, [color grading](docs/post-effects.md), depth of field and motion blur
 - MSAA, [temporal anti-aliasing](docs/temporal-antialiasing.md) and [dynamic resolution](docs/dynamic-resolution.md)
 - [Level of detail and occlusion culling](docs/visibility.md), static shadow caching and [pipeline caching](docs/pipeline-cache.md)

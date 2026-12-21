@@ -17,6 +17,8 @@ public sealed partial class ProjectGame
         private readonly Scout _scout;
         private readonly Shapes _moving = new();
         private readonly StaticGeometry _world;
+        // Survives seeks and resets with the presentation. The simulation records the shell again after every reset.
+        private readonly ImpactEffects _impacts = new(decals: 4);
         private static readonly Vector3 Sun = Vector3.Normalize(new(.32f, .61f, -.91f));
         private static readonly AnimationCurve Crane = new(new(23, 0), new(28, .46f, .18f), new(32, 1, .035f));
 
@@ -140,6 +142,8 @@ public sealed partial class ProjectGame
             var eye = camera.Eye;
             s.Box(eye.X, eye.Y, eye.Z, 360, 360, 360, 0xffffff, material: (int)Surface.Sky);
             g._breach.Draw(s, t);
+            if (g._breach.Shell is { } shell) _impacts.Record(shell, Impact.Shell);
+            _impacts.Advance(t);
             s.Add(Contact, CreateScale(1.31f, 1, 2.97f) * CreateRotationY(-.031f)
                 * CreateTranslation(2.84f, .014f, -16.65f), 0x121220, (int)Surface.Smoke, .84f);
             s.Add(Contact, CreateScale(1.12f, 1, 1.6f) * CreateTranslation(4.92f, .014f, -33.48f),
@@ -160,6 +164,8 @@ public sealed partial class ProjectGame
                 }
             }
             s.Submit(scene);
+            scene.Batches.Add(g._breach.Sides);
+            _impacts.Draw(scene);
             return scene;
         }
 

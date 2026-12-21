@@ -118,6 +118,8 @@ Issues: [`VFX-01`](https://github.com/TorstenDittmann/mantis/issues/289) · [`VF
 
 Start with [The Crossing](../samples/Crossing). Recreate one smoke burst through the reusable emitter API and use the existing breach tick as a timing reference. Let gameplay own damaging impacts and collision. Reconstruct cosmetic effects from recorded events with a documented warmup window where necessary.
 
+[Impact effects](impacts.md) rebuild a projectile's trail, spark ribbons, particles, a decal, debris, a shock ring and a flash from one recorded event at any time. The Crossing's breach uses them, and the [replay check](../tests/impacts-smoke.cs) seeks and cuts through a wall impact on the desktop and in the browser.
+
 ### Characters, physics and gameplay systems
 
 **Goal.** A character can climb, carry equipment, respond to an impact and navigate a changing environment. Test motion and contact in gameplay, close-ups and crowds. Evaluate established open-source physics and navigation libraries against licensing, replay behavior, CPU-only deployment, target support and measured cost.

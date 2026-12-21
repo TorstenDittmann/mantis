@@ -121,11 +121,14 @@ jobs:
       - name: Prepare a resolve function and compare accumulated splats, depth tests and soft fades with a reference on Vulkan and WebGPU
         if: matrix.shard == 'geometry'
         run: dotnet run tests/accumulation-smoke.cs
-      - name: Check the embedded particle program, match GPU particles with the CPU model and stress concurrent emitters on Vulkan and WebGPU
+      - name: Check the embedded particle and impact programs, match GPU particles with the CPU model and stress concurrent emitters on Vulkan and WebGPU
         if: matrix.shard == 'geometry'
         run: |
           dotnet run tools/particle-shaders.cs -- --check
           dotnet run tests/particles-smoke.cs
+      - name: Replay a wall impact with seeks and camera cuts and match every frame with a cold render on Vulkan and WebGPU
+        if: matrix.shard == 'geometry'
+        run: dotnet run tests/impacts-smoke.cs
       - name: Hot reload a texture, model, material and shader in a running game, then repair a shader error
         if: matrix.shard == 'geometry'
         run: dotnet run tests/hot-reload-smoke.cs
