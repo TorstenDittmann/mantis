@@ -1,30 +1,63 @@
-import { copyFile, mkdir } from "node:fs/promises";
-await mkdir("static/public", { recursive: true });
-await copyFile("../LICENSE", "static/public/LICENSE.txt");
-await copyFile(
-  "../samples/FirstLight/CREDITS.md",
-  "static/public/first-light-credits.txt",
-);
-await copyFile(
-  "../samples/BridgeWakes/CREDITS.md",
-  "static/public/bridge-credits.txt",
-);
-// A fresh checkout can render the landing page before the optional native capture.
-import { constants } from "node:fs";
-try {
-  await copyFile(
-    "../docs/first-light.jpg",
-    "static/public/first-light.jpg",
-    constants.COPYFILE_EXCL,
-  );
-} catch (error) {
-  if (error.code !== "EEXIST") throw error;
+// Everything the site serves lives in website/. Only link the optional
+// captures and players present in this build.
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+const assets = "static/public/";
+
+// `bun run build` fetches the five prebuilt WebGPU players from the
+// website-players release when this checkout has none. A local export from
+// export.cs takes precedence. Set MANTIS_PLAYERS=skip to build with posters
+// only, or MANTIS_PLAYERS_URL to use another
+// archive with a .sha256 file beside it.
+const release =
+  "https://github.com/TorstenDittmann/mantis/releases/download/website-players/website-players.tar.gz";
+if (
+  process.argv.includes("--players") &&
+  process.env.MANTIS_PLAYERS !== "skip" &&
+  !existsSync(assets + "armor/index.html") &&
+  !existsSync(assets + "films")
+)
+  await fetchPlayers(process.env.MANTIS_PLAYERS_URL ?? release);
+
+async function fetchPlayers(url) {
+  console.log(`Downloading the scene players from ${url}`);
+  const archive = await download(url);
+  const expected = (await download(url + ".sha256")).toString().split(/\s/)[0];
+  const actual = createHash("sha256").update(archive).digest("hex");
+  if (expected !== actual)
+    throw new Error(`Player archive checksum ${actual} does not match ${expected}`);
+  mkdirSync(assets, { recursive: true });
+  // Unpack beside the destination and move the players in once complete.
+  const work = mkdtempSync(assets + ".players-");
+  try {
+    writeFileSync(work + "/players.tar.gz", archive);
+    const tar = spawnSync("tar", ["-xzf", "players.tar.gz"], { cwd: work, stdio: "inherit" });
+    if (tar.status !== 0) throw new Error("Could not unpack the player archive");
+    for (const name of ["armor", "films", "players.json"])
+      if (existsSync(`${work}/${name}`)) renameSync(`${work}/${name}`, assets + name);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+async function download(url) {
+  const response = await fetch(url);
+  if (!response.ok)
+    throw new Error(
+      `${url} returned ${response.status}. Set MANTIS_PLAYERS=skip to build without the scene players.`,
+    );
+  return Buffer.from(await response.arrayBuffer());
 }
 
-// Only link captures and players present in this build. A checkout without
-// native renders can still serve the posters and the nine feature clips.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-const assets = "static/public/";
 const players = ["armor"];
 if (existsSync(assets + "films")) {
   for (const name of readdirSync(assets + "films"))

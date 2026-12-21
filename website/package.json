@@ -7,7 +7,7 @@
     "build": "bun --bun vite build",
     "preview": "bun --bun vite preview",
     "check": "bun --bun svelte-kit sync && bun --bun svelte-check --tsconfig ./tsconfig.json",
-    "prebuild": "bun prepare.mjs",
+    "prebuild": "bun prepare.mjs --players",
     "predev": "bun prepare.mjs",
     "precheck": "bun prepare.mjs"
   },

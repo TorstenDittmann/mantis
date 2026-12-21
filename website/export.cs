@@ -1,6 +1,7 @@
 // Build the site-local cinema players. Run from any directory.
-// Usage: dotnet run website/export.cs -- [--reuse] [--bridge] [--stream] [--stage directory]
+// Usage: dotnet run website/export.cs -- [--reuse] [--bridge|--no-bridge] [--stream] [--stage directory]
 // --reuse patches existing exports without rebuilding the CLI or exporting again.
+// --no-bridge exports the other four players, for pairing with a streaming premiere.
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 
@@ -37,14 +38,14 @@ if (args.Contains("--stream") && !reuse)
         Directory.Move(dest, Path.Combine(work, "previous"));
     }
     Directory.Move(ready, dest);
-    File.Copy("LICENSE", Path.Combine(publicFolder, "LICENSE.txt"), true);
-    File.Copy("samples/BridgeWakes/CREDITS.md", Path.Combine(publicFolder, "bridge-credits.txt"), true);
+    RefreshNotices();
     Console.WriteLine($"Staged streaming player in {dest}");
     return 0;
 }
 if (!reuse)
     Run("build", "src/Mantis.Cli", "-c", "Release");
 string[] films = args.Contains("--bridge") ? ["BridgeWakes"]
+    : args.Contains("--no-bridge") ? ["Pelagic", "Ornithopter", "Clerestory", "FirstLight"]
     : ["BridgeWakes", "Pelagic", "Ornithopter", "Clerestory", "FirstLight"];
 foreach (var name in films)
 {
@@ -124,8 +125,16 @@ foreach (var name in films)
     js = js.Replace("function fail(error) {", "function fail(error) {\n    parent.postMessage('film-error', location.origin);");
     File.WriteAllText(player, js);
 }
-File.Copy("LICENSE", Path.Combine(publicFolder, "LICENSE.txt"), overwrite: true);
+RefreshNotices();
 return 0;
+
+// The site serves its own copies so website/ builds without the rest of the repository.
+static void RefreshNotices()
+{
+    File.Copy("LICENSE", "website/static/LICENSE.txt", true);
+    File.Copy("samples/FirstLight/CREDITS.md", "website/static/credits/first-light.txt", true);
+    File.Copy("samples/BridgeWakes/CREDITS.md", "website/static/credits/bridge-wakes.txt", true);
+}
 
 static void Run(params string[] arguments)
 {

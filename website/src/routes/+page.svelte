@@ -41,7 +41,7 @@
       loop
       playsinline
       preload="none"
-      poster="public/first-light.jpg"
+      poster="images/first-light.jpg"
       aria-hidden="true"
       disablepictureinpicture
     >

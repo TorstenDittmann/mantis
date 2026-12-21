@@ -21,8 +21,8 @@
 {@render children()}
 <footer class="wrap">
   <a class="brand" href="./"><img src="mark.svg" alt="" />Mantis</a>
-  <a href="public/first-light-credits.txt">Credits</a><a
-    href="public/LICENSE.txt"
+  <a href="credits/first-light.txt">Credits</a><a
+    href="LICENSE.txt"
   >
     MIT license
   </a>

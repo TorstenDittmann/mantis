@@ -374,7 +374,7 @@
     </div>
   </div>
   <div class="links">
-    <a href="public/bridge-credits.txt">Credits ↗</a>
+    <a href="credits/bridge-wakes.txt">Credits ↗</a>
     <a href={source + "render-debug.md"}>Render passes ↗</a>
     <a href="#start">Back to top ↑</a>
   </div>

@@ -1,0 +1,69 @@
+name: Website players
+
+# Export the five WebGPU scene players for the website and publish them as one
+# archive on the website-players release. `bun run build` in website/ downloads
+# that archive, so the site builds from website/ alone.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - samples/BridgeWakes/**
+      - samples/Pelagic/**
+      - samples/Ornithopter/**
+      - samples/Clerestory/**
+      - samples/FirstLight/**
+      - src/**
+      - website/export.cs
+      - website/bridge-*.cs
+      - website/bridge-stream.js
+      - .github/workflows/website-players.yml
+
+permissions:
+  contents: read
+
+env:
+  MISE_DOTNET_ROOT: ${{ github.workspace }}/../.mise-dotnet
+
+# One export at a time; a newer push replaces any queued run.
+concurrency:
+  group: website-players
+  cancel-in-progress: false
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: dotnet
+      - run: dotnet workload install wasm-tools
+      - name: Export the four scene players and the streaming premiere
+        run: |
+          dotnet run website/export.cs -- --no-bridge --stage artifacts/players
+          dotnet run website/export.cs -- --bridge --stream --stage artifacts/players
+      - name: Pack the players
+        run: |
+          cd artifacts/players
+          test -f armor/index.html
+          for film in BridgeWakes Pelagic Ornithopter Clerestory; do test -f "films/$film/index.html"; done
+          printf '{"commit":"%s","created":"%s"}\n' "$GITHUB_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > players.json
+          tar -czf ../website-players.tar.gz armor films players.json
+          cd ..
+          sha256sum website-players.tar.gz > website-players.tar.gz.sha256
+          ls -l website-players.tar.gz
+      - name: Publish to the website-players release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view website-players > /dev/null 2>&1; then
+            gh release create website-players --prerelease --latest=false --target "$GITHUB_SHA" \
+              --title "Website players" \
+              --notes "Prebuilt WebGPU scene players for the website. Rebuilt by the Website players workflow; website/ downloads them during bun run build."
+          fi
+          gh release upload website-players --clobber \
+            artifacts/website-players.tar.gz artifacts/website-players.tar.gz.sha256

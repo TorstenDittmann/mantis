@@ -344,7 +344,7 @@
         </a>
       {/if}
       <span>Real-time 3D · Contains lightning flashes</span>
-      <a href="public/bridge-credits.txt">Credits</a>
+      <a href="credits/bridge-wakes.txt">Credits</a>
     </div>
   {/if}
 </main>

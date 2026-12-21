@@ -12,22 +12,29 @@ bun run check
 bun run dev
 ```
 
-A clean checkout has all nine feature clips. The hero and scene pages show posters when the local captures or players are absent. The Bun scripts run `prepare.mjs` to copy the license, credits and fallback poster and detect available media. Restart the dev server after generating media.
+## Build the site
 
-## Generate the full site
-
-Use .NET 11 and Bash. The native capture also requires FFmpeg with libx264 and a Vulkan or Metal GPU. Reuse existing captures by skipping the first command.
+The site builds from `website/` alone. The license, both credits files, the First Light poster, fonts, images and the nine feature clips are committed here. `bun run build` downloads the five prebuilt WebGPU players from the [website-players release](https://github.com/TorstenDittmann/mantis/releases/tag/website-players) into `static/public/` when that folder has none, and checks the archive against its `.sha256` file. A local export from `export.cs` takes precedence. Set `MANTIS_PLAYERS=skip` to build with posters only, or `MANTIS_PLAYERS_URL` to use another archive with a `.sha256` file beside it. `bun run dev` and `bun run check` never download. The scene pages show posters while the players are absent. `static/public/players.json` records the commit the downloaded players were exported from. Restart the dev server after adding media.
 
 ```sh
-bash capture.sh
-dotnet run export.cs
+bun install --frozen-lockfile
 bun run build
 python3 -m http.server 4173 --directory build --bind 127.0.0.1
 ```
 
-Publish the contents of `build/` at the site root over HTTPS. Serve `.wasm` as `application/wasm` and enable compression for the framework files. No Node server or SPA fallback is needed. The extracted build archive can be served directly with `python3 -m http.server 4173 --bind 127.0.0.1`.
+Publish the contents of `build/` at the site root over HTTPS. Serve `.wasm` as `application/wasm` and enable compression for the framework files. No Node server or SPA fallback is needed.
 
-The [First Light](../samples/FirstLight) capture produces a 3200 × 1612 landscape montage and a 1440 × 1612 portrait crop. The export script builds all five WebGPU players, including the manually launched knight scene, and adds pause and readiness hooks to their generated copies. Keep `static/public/` and `build/` out of Git. The gallery uses the definitions in [scenes.ts](src/lib/scenes.ts) to link to the prerendered scene pages. Each scene opens a single same-origin player.
+## Regenerate the players and media
+
+The [Website players workflow](../.github/workflows/website-players.yml) exports the four scene players and the streaming premiere and replaces the release archive. It runs on pushes to `main` that touch the engine, these samples or the export scripts, and from the Actions tab. To export locally instead, use .NET 11 with the wasm-tools workload from the repository root. The native hero capture also requires Bash, FFmpeg with libx264 and a Vulkan or Metal GPU, and is optional.
+
+```sh
+dotnet run website/export.cs -- --no-bridge
+dotnet run website/export.cs -- --bridge --stream
+bash website/capture.sh
+```
+
+`export.cs` also refreshes `static/LICENSE.txt` and the files in `static/credits/` from the repository. `capture.sh` writes the hero clips to `static/public/` and replaces the committed poster `static/images/first-light.jpg`. The [First Light](../samples/FirstLight) capture produces a 3200 × 1612 landscape montage and a 1440 × 1612 portrait crop. The export script adds pause and readiness hooks to the generated players, including the manually launched knight scene. Keep `static/public/` and `build/` out of Git. The gallery uses the definitions in [scenes.ts](src/lib/scenes.ts) to link to the prerendered scene pages. Each scene opens a single same-origin player.
 
 ## The Bridge Wakes
 

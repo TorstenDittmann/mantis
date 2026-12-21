@@ -10,7 +10,7 @@ export const scenes = [
   {
     slug: "armor",
     name: "First Light",
-    poster: "public/first-light.jpg",
+    poster: "images/first-light.jpg",
     feature: "Armor, cloth and waterfalls",
     description:
       "Walk with the knight through the forest to the falls and watch the sun rise over the gorge.",

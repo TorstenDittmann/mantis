@@ -24,6 +24,7 @@ ffmpeg -loglevel error -y -framerate 30 -i "$out/frame-%05d.png" \
     -map '[wide]' -pix_fmt yuv420p -c:v libx264 -crf 20 -preset fast -movflags +faststart "$out/first-light.mp4" \
     -map '[tall]' -pix_fmt yuv420p -c:v libx264 -crf 19 -preset fast -movflags +faststart "$out/portrait.mp4"
 ffmpeg -loglevel error -y -ss 0.3 -i "$out/first-light.mp4" -frames:v 1 -q:v 2 "$out/first-light.jpg"
-mv "$out"/{first-light.mp4,portrait.mp4,first-light.jpg} static/public/
+mv "$out"/{first-light.mp4,portrait.mp4} static/public/
+mv "$out/first-light.jpg" static/images/first-light.jpg
 rm -rf "$out"
-cp ../samples/FirstLight/CREDITS.md static/public/first-light-credits.txt
+cp ../samples/FirstLight/CREDITS.md static/credits/first-light.txt
