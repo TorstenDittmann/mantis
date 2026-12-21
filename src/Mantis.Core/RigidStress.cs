@@ -5,34 +5,53 @@ namespace Mantis.Core;
 /// <summary>Contact quality measured over one stress scenario.</summary>
 public readonly record struct RigidStressReport(
     string Name, int Bodies, int Ticks, float MaxPenetration, int Tunneled, int SettledTick, int SleepingAtEnd,
-    float MaxDrift, float MaxSpeedAtEnd, int MaxPoints, ulong Digest);
+    float MaxDrift, float MaxSpeedAtEnd, int MaxPoints, ulong Digest)
+{
+    /// <summary>The largest error of any holding joint in world units, apart from the time a repair takes.</summary>
+    public float MaxJointDrift { get; init; }
+
+    /// <summary>The largest hinge misalignment or limit overshoot in radians, apart from the time a repair takes.</summary>
+    public float MaxJointAngle { get; init; }
+
+    /// <summary>The largest error of any holding joint at the end, in world units or radians.</summary>
+    public float JointErrorAtEnd { get; init; }
+
+    /// <summary>Joints that broke under load.</summary>
+    public int Breaks { get; init; }
+
+    /// <summary>Repaired joints that pulled their bodies back into place.</summary>
+    public int Recovered { get; init; }
+}
 
 /// <summary>
 /// Repeatable rigid-body stress scenes: a tall stack, a pyramid, a pile of random convex hulls,
-/// a pile of compound bodies, projectiles against thin walls and a heavy impact into a resting stack.
+/// a pile of compound bodies, projectiles against thin walls, a heavy impact into a resting stack, a
+/// suspended load and swinging doors. The last two overload their joints, break them and repair them.
 /// Each tick records penetration, tunneling and sleep, and the final digest shows reproducibility.
 /// </summary>
 public sealed class RigidStress
 {
-    public static IReadOnlyList<string> Names { get; } = ["stack", "pyramid", "hulls", "compound", "bullets", "impact"];
+    public static IReadOnlyList<string> Names { get; } = ["stack", "pyramid", "hulls", "compound", "bullets", "impact", "load", "door"];
 
     private readonly List<int> _tracked = [];
     private readonly List<Vector3> _start = [];
     private readonly Func<RigidStress, int, bool>? _escaped;
     private readonly HashSet<int> _tunneled = [];
-    private readonly Action<RigidStress>? _event;
-    private readonly int _eventTick;
+    private readonly (int Tick, Action<RigidStress> Run)[] _events;
+    private readonly HashSet<int> _reseating = [];
+    private float _jointDrift, _jointAngle;
+    private int _breaks, _recovered;
     private float _penetration;
     private int _settled = -1, _maxPoints;
 
-    private RigidStress(string name, int ticks, Func<RigidStress, int, bool>? escaped = null, int eventTick = -1,
-        Action<RigidStress>? onEvent = null)
+    private RigidStress(string name, int ticks, Func<RigidStress, int, bool>? escaped = null,
+        (int Tick, Action<RigidStress> Run)[]? events = null, RigidWorld? world = null)
     {
         Name = name;
         Ticks = ticks;
         _escaped = escaped;
-        _eventTick = eventTick;
-        _event = onEvent;
+        _events = events ?? [];
+        World = world ?? new();
     }
 
     public string Name { get; }
@@ -41,7 +60,7 @@ public sealed class RigidStress
 
     public int Tick { get; private set; }
 
-    public RigidWorld World { get; } = new();
+    public RigidWorld World { get; }
 
     public bool IsComplete => Tick >= Ticks;
 
@@ -56,13 +75,29 @@ public sealed class RigidStress
         "compound" => Compound(),
         "bullets" => Bullets(),
         "impact" => Impact(),
+        "load" => Load(),
+        "door" => Door(),
         _ => throw new ArgumentException($"Unknown scenario '{name}'. Use {string.Join(", ", Names)}.", nameof(name))
     };
+
+    /// <summary>
+    /// Build a scene again and continue from a <see cref="RigidWorld.Save"/> taken after the given tick. The
+    /// world matches the original run from there on. The report covers only the ticks since the save.
+    /// </summary>
+    public static RigidStress Resume(string name, int tick, ReadOnlySpan<byte> save)
+    {
+        var run = Create(name);
+        if (tick < 0 || tick > run.Ticks) throw new ArgumentOutOfRangeException(nameof(tick));
+        run.World.Restore(save);
+        run.Tick = tick;
+        return run;
+    }
 
     public void Step()
     {
         if (IsComplete) return;
-        if (Tick == _eventTick) _event!(this);
+        foreach (var (tick, action) in _events)
+            if (tick == Tick) action(this);
         World.Step();
         Tick++;
         var stats = World.Stats;
@@ -72,10 +107,29 @@ public sealed class RigidStress
         if (_escaped is not null)
             for (int i = 0; i < _tracked.Count; i++)
                 if (_escaped(this, i)) _tunneled.Add(i);
+        MeasureJoints();
         bool resting = true;
         foreach (int id in _tracked) resting &= World[id].Sleeping;
         if (!resting) _settled = -1;
         else if (_settled < 0) _settled = Tick;
+    }
+
+    private void MeasureJoints()
+    {
+        for (int i = 0; i < World.JointCount; i++)
+        {
+            var joint = World.Joint(i);
+            if (joint.BrokenTick == World.Tick) _breaks++;
+            if (joint.Broken) continue;
+            if (joint.Reseating)
+            {
+                _reseating.Add(i);
+                continue;
+            }
+            if (_reseating.Remove(i)) _recovered++;
+            _jointDrift = MathF.Max(_jointDrift, joint.Drift);
+            _jointAngle = MathF.Max(_jointAngle, joint.AngularDrift);
+        }
     }
 
     public void Run()
@@ -85,7 +139,7 @@ public sealed class RigidStress
 
     public RigidStressReport Report()
     {
-        float drift = 0, speed = 0;
+        float drift = 0, speed = 0, error = 0;
         int sleeping = 0;
         for (int i = 0; i < _tracked.Count; i++)
         {
@@ -95,8 +149,17 @@ public sealed class RigidStress
             speed = MathF.Max(speed, body.Velocity.Length());
             if (body.Sleeping) sleeping++;
         }
+        for (int i = 0; i < World.JointCount; i++)
+        {
+            var joint = World.Joint(i);
+            if (!joint.Broken) error = MathF.Max(error, MathF.Max(joint.Drift, joint.AngularDrift));
+        }
         return new(Name, _tracked.Count, Tick, _penetration, _tunneled.Count, _settled, sleeping, drift, speed, _maxPoints,
-            World.Digest());
+            World.Digest())
+        {
+            MaxJointDrift = _jointDrift, MaxJointAngle = _jointAngle, JointErrorAtEnd = error,
+            Breaks = _breaks, Recovered = _recovered
+        };
     }
 
     private int Track(int id)
@@ -242,14 +305,107 @@ public sealed class RigidStress
     private static RigidStress Impact()
     {
         int ball = -1;
-        var run = new RigidStress("impact", 1200, Outside(12), eventTick: 120,
-            onEvent: r => r.World.SetVelocity(ball, new(60, 0, 0)));
+        var run = new RigidStress("impact", 1200, Outside(12), events: [(120, r => r.World.SetVelocity(ball, new(60, 0, 0)))]);
         run.Bin(12);
         for (int i = 0; i < 8; i++)
             for (int j = 0; j < 2; j++)
                 run.Track(run.World.Add(RigidMotion.Dynamic, [RigidShape.Box(new(.5f))], new(0, .5f + i, j - .5f)));
         ball = run.Track(run.World.Add(RigidMotion.Dynamic, [RigidShape.Sphere(.6f, density: 20)], new(-8, .6f, 0),
             restitution: .2f));
+        return run;
+    }
+
+    // A crate hangs from a gantry by a spring hook and a rope, beside a weight on a chain of ropes. Both
+    // swing, a falling ball overloads the crate's rope, and a repair hoists the crate from the floor.
+    private static RigidStress Load()
+    {
+        int crate = -1, weight = -1, ball = -1, rope = -1, link = -1, pin = -1;
+        var run = new RigidStress("load", 1800, Outside(12), events:
+        [
+            (120, r =>
+            {
+                r.World.ApplyImpulse(crate, new(2 * r.World[crate].Mass, 0, 0));
+                r.World.ApplyImpulse(weight, new(0, 0, 4 * r.World[weight].Mass));
+            }),
+            (360, r =>
+            {
+                r.World.BreakJoint(pin);
+                r.World.SetVelocity(ball, new(0, -20, 0));
+            }),
+            (420, r => r.World.BreakJoint(link)),
+            (720, r =>
+            {
+                r.World.RepairJoint(rope);
+                r.World.RepairJoint(link);
+            })
+        ], world: new RigidWorld { LinearDamping = .8f, AngularDamping = .5f });
+        var world = run.World;
+        run.Bin(12, 8);
+        int beam = world.Add(RigidMotion.Static, [RigidShape.Box(new(5, .25f, .25f))], new(0, 9, 0));
+
+        int hook = run.Track(world.Add(RigidMotion.Dynamic, [RigidShape.Sphere(.2f, density: 8)], new(-3, 7.5f, 0)));
+        crate = run.Track(world.Add(RigidMotion.Dynamic, [RigidShape.Box(new(.6f), density: 2)], new(-3, 3.5f, 0)));
+        world.AddSpring(beam, hook, new(-3, 8.75f, 0), new(-3, 7.5f, 0), hertz: 2, dampingRatio: .3f, minLength: .5f, maxLength: 2.5f);
+        // Twelve times the crate's weight.
+        rope = world.AddRope(hook, crate, new(-3, 7.5f, 0), new(-3, 4.1f, 0), breakForce: 12 * 9.81f * world[crate].Mass);
+        // The ball waits on a rope of its own until that is cut.
+        ball = run.Track(world.Add(RigidMotion.Dynamic, [RigidShape.Sphere(.5f, density: 8)], new(-2.1f, 7, 0)));
+        pin = world.AddRope(beam, ball, new(-2.1f, 8.75f, 0), new(-2.1f, 7.5f, 0));
+
+        int previous = beam;
+        var top = new Vector3(3, 8.75f, 0);
+        for (int i = 0; i < 8; i++)
+        {
+            var at = top - new Vector3(0, .5f, 0);
+            int bead = run.Track(world.Add(RigidMotion.Dynamic, [RigidShape.Sphere(.12f, density: 8)], at));
+            int joint = world.AddRope(previous, bead, top, at);
+            if (i == 4) link = joint;
+            (previous, top) = (bead, at);
+        }
+        weight = run.Track(world.Add(RigidMotion.Dynamic, [RigidShape.Box(new(.4f), density: 1)], top - new Vector3(0, .9f, 0)));
+        world.AddRope(previous, weight, top, top - new Vector3(0, .5f, 0));
+        return run;
+    }
+
+    // Two doors slam into their stops. A heavy ball then tears the first one off its hinge, while the
+    // second one takes the same blow and holds. A repair hangs the first door again.
+    private static RigidStress Door()
+    {
+        int weak = -1, strong = -1, hinge = -1;
+        int[] balls = [-1, -1];
+        // Along the face, toward open for a positive speed.
+        void Push(RigidStress r, float speed)
+        {
+            foreach (int door in (ReadOnlySpan<int>)[weak, strong])
+            {
+                var body = r.World[door];
+                r.World.ApplyImpulse(door, RigidMath.Scale(RigidMath.Rotate(body.Orientation, Vector3.UnitZ), speed * body.Mass), body.CenterOfMass);
+            }
+        }
+        var run = new RigidStress("door", 1500, Outside(10), events:
+        [
+            (60, r => Push(r, 4)),
+            (180, r => Push(r, -6)),
+            (300, r =>
+            {
+                foreach (int ball in balls) r.World.SetVelocity(ball, new(0, 2, -30));
+            }),
+            (720, r => r.World.RepairJoint(hinge)),
+            (900, r => Push(r, 4))
+        ]);
+        run.Bin(10);
+        for (int i = 0; i < 2; i++)
+        {
+            float x = i * 6 - 3;
+            int frame = run.World.Add(RigidMotion.Static, [RigidShape.Box(new(.1f, 1.2f, .1f))], new(x - .6f, 1.2f, 0));
+            int door = run.Track(run.World.Add(RigidMotion.Dynamic, [RigidShape.Box(new(.5f, 1.1f, .04f), density: 4)], new(x, 1.15f, 0)));
+            // Zero is closed. The hinge stops at 6° behind the frame and 115° open.
+            int joint = run.World.AddHinge(frame, door, new(x - .5f, 1.15f, 0), -Vector3.UnitY, lower: -.1f, upper: 2,
+                friction: .2f, breakForce: i == 0 ? 400 : float.PositiveInfinity);
+            balls[i] = run.Track(run.World.Add(RigidMotion.Dynamic, [RigidShape.Sphere(.25f, density: 8)], new(x + .2f, .25f, 5)));
+            if (i == 0) (weak, hinge) = (door, joint);
+            else strong = door;
+        }
         return run;
     }
 
