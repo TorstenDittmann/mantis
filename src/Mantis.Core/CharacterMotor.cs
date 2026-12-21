@@ -27,6 +27,7 @@ public sealed partial class CharacterMotor
         float acceleration = 16, float gravity = 9.81f, float seconds = Physics3D.TickSeconds)
     {
         var velocity = Accelerate(targetVelocity, acceleration, gravity, jumpSpeed, seconds);
+        Release();
         var offset = Vector3.UnitY * HalfSize.Y;
         var center = Feet + offset;
         var contact = Physics3D.Move(ref center, ref velocity, HalfSize, solids, seconds);

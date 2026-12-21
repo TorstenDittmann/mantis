@@ -56,6 +56,7 @@ public sealed partial class CharacterMotor
     {
         if (stepHeight < 0 || !float.IsFinite(stepHeight)) throw new ArgumentOutOfRangeException(nameof(stepHeight));
         var desired = Accelerate(targetVelocity, acceleration, gravity, jumpSpeed, seconds);
+        Release();
         var offset = Vector3.UnitY * HalfSize.Y;
         var start = Feet + offset;
         var center = start;
