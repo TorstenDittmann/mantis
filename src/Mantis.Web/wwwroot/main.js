@@ -258,8 +258,15 @@ class MantisMix extends AudioWorkletProcessor {
         this.queue = [];
         this.offset = 0;
         this.queued = 0;
+        // An underrun is a run of quanta that found the queue empty after blocks had arrived.
+        this.primed = false;
+        this.starving = false;
+        this.underruns = 0;
+        this.starved = 0;
+        this.reported = 0;
         this.port.onmessage = ({ data }) => {
-            if (data === 'flush') { this.queue = []; this.offset = 0; this.queued = 0; return; }
+            if (data === 'flush') { this.queue = []; this.offset = 0; this.queued = 0; this.primed = false; return; }
+            this.primed = true;
             this.queue.push(data);
             this.queued += data.length / 2;
             while (this.queued > sampleRate / 2 && this.queue.length > 1) {
@@ -270,14 +277,26 @@ class MantisMix extends AudioWorkletProcessor {
     }
     process(inputs, outputs) {
         const [left, right] = outputs[0];
+        let short = 0;
         for (let i = 0; i < left.length; i++) {
             const block = this.queue[0];
-            if (!block) { left[i] = right[i] = 0; continue; }
+            if (!block) { left[i] = right[i] = 0; short++; continue; }
             left[i] = block[this.offset];
             right[i] = block[this.offset + 1];
             this.offset += 2;
             this.queued--;
             if (this.offset >= block.length) { this.queue.shift(); this.offset = 0; }
+        }
+        if (short && this.primed) {
+            if (!this.starving) this.underruns++;
+            this.starved += short;
+        }
+        this.starving = short > 0 && this.primed;
+        // Report at most ten times a second, and only after something changed.
+        if (this.underruns !== this.reported && currentFrame - (this.sentAt ?? -sampleRate) >= sampleRate / 10) {
+            this.reported = this.underruns;
+            this.sentAt = currentFrame;
+            this.port.postMessage({ underruns: this.underruns, starved: this.starved });
         }
         return true;
     }
@@ -287,9 +306,11 @@ registerProcessor('mantis-mix', MantisMix);
 
 function setupAudio(runtime, game, external = false) {
     const button = $('#mute');
-    // Mix about 80 ms ahead of the audio clock, in at most 8192 frames per call.
-    const ahead = .08, trace = params.has('audiotrace');
-    let context, node, open = false, muted = false, resuming = false, sent = 0, pump = 0;
+    // Mix about 80 ms ahead of the audio clock, in at most 8192 frames per call. Each underrun the worklet
+    // reports adds 40 ms of lead, up to 240 ms, so a page that keeps stalling trades latency for continuity.
+    const trace = params.has('audiotrace'), lead = { min: .08, max: .24, step: .04 };
+    let context, node, open = false, muted = false, resuming = false, sent = 0, pump = 0, ahead = lead.min;
+    const health = { underruns: 0, starvedFrames: 0, resyncs: 0 };
 
     function audible() {
         return open && context.state === 'running' && !muted && !document.hidden;
@@ -326,7 +347,10 @@ function setupAudio(runtime, game, external = false) {
         if (!audible()) return;
         const rate = context.sampleRate, now = context.currentTime * rate;
         // After a stall the queue has drained. Start again from the clock rather than fall behind.
-        if (sent < now) sent = now;
+        if (sent < now) {
+            if (sent > 0) health.resyncs++;
+            sent = now;
+        }
         let wanted = Math.floor(now + ahead * rate - sent);
         while (wanted >= 128) {
             const frames = Math.min(wanted, 8192), at = game.AudioMix(frames) >>> 2;
@@ -343,6 +367,13 @@ function setupAudio(runtime, game, external = false) {
         const url = URL.createObjectURL(new Blob([mixProcessor], { type: 'text/javascript' }));
         try { await context.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
         node = new AudioWorkletNode(context, 'mantis-mix', { numberOfInputs: 0, outputChannelCount: [2] });
+        // A new context brings a new worklet whose counts start again from zero.
+        const base = { ...health };
+        node.port.onmessage = ({ data }) => {
+            if (base.underruns + data.underruns > health.underruns) ahead = Math.min(lead.max, ahead + lead.step);
+            health.underruns = base.underruns + data.underruns;
+            health.starvedFrames = base.starvedFrames + data.starved;
+        };
         node.connect(context.destination);
         game.AudioOpen(context.sampleRate, trace);
         open = true;
@@ -370,7 +401,8 @@ function setupAudio(runtime, game, external = false) {
         } finally { resuming = false; }
     }
     // Tests read the mixer's counters and, with ?audiotrace, its commands.
-    window.mantisAudio = () => open ? JSON.parse(game.AudioStatus()) : null;
+    // Underruns count the times the worklet ran dry while playing, and lead is the current mix-ahead in seconds.
+    window.mantisAudio = () => open ? { ...JSON.parse(game.AudioStatus()), ...health, lead: ahead } : null;
     if (typeof AudioContext !== 'function' || typeof AudioWorkletNode !== 'function') return null;
 
     if (external) {

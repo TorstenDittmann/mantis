@@ -114,6 +114,8 @@ internal sealed unsafe partial class AlsaOutput : ThreadedOutput
                 if (n < 0)
                 {
                     // Recover from underruns and suspends. Anything else ends playback.
+                    const int BrokenPipe = -32;
+                    if (n == BrokenPipe) Underrun();
                     if (snd_pcm_recover(_pcm, (int)n, 1) < 0) return false;
                     continue;
                 }

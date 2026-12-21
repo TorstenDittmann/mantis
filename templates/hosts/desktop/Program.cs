@@ -333,7 +333,8 @@ try
         ["startup"] = Section(host.WriteStartup), ["pipelines"] = Section(host.WritePipelines),
         ["presentation"] = host.Windowed ? Section(host.WritePresentation) : null,
         ["audio"] = audio == null ? null : new JsonObject { ["driver"] = audio.Driver, ["muted"] = audio.Muted,
-        ["sampleRate"] = audio.SampleRate, ["clipsQueued"] = audio.ClipsQueued, ["loopsStarted"] = audio.LoopsStarted }
+        ["sampleRate"] = audio.SampleRate, ["clipsQueued"] = audio.ClipsQueued, ["loopsStarted"] = audio.LoopsStarted,
+        ["underruns"] = audio.Underruns }
     }.ToJsonString();
     output.WriteLine(path == null ? Receipt() : Capture(path, Receipt, Draw));
     return 0;

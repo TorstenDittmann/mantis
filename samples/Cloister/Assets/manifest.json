@@ -1,0 +1,6 @@
+{
+  "sounds": {
+    "organ": { "path": "Sounds/organ.ogg", "stream": true },
+    "voice": { "path": "Sounds/voice.ogg", "stream": true }
+  }
+}
