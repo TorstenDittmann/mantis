@@ -106,6 +106,20 @@ def spray():
     return im
 
 
+def clean(p, n, uv, t):
+    """Drop triangles without an area and vertices without a use, and give every vertex a unit normal."""
+    p = p.astype(np.float32)
+    face = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
+    keep = np.linalg.norm(face, axis=1) > 1e-9
+    t, face = t[keep], face[keep]
+    n = n.copy()
+    lost = np.linalg.norm(n, axis=1) < .5
+    for i in range(3): n[t[:, i][lost[t[:, i]]]] = face[lost[t[:, i]]]
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    used, back = np.unique(t, return_inverse=True)
+    return p[used], n[used], uv[used], back.reshape(-1, 3)
+
+
 def props(folder, shapes, out):
     g, made = Glb(), {}
     for path in sorted(glob.glob(f'{shapes}/*.npz')):
@@ -115,7 +129,7 @@ def props(folder, shapes, out):
         parts = []
         for mat in sorted({k.split('/')[0] for k in z.files if '/' in k}):
             if mat not in made: made[mat] = finish(g, folder, model, doc, next(m for m in doc['materials'] if m['name'] == mat))
-            parts.append((z[mat + '/p'], z[mat + '/n'], z[mat + '/uv'], z[mat + '/t'], made[mat]))
+            parts.append((*clean(*(z[f'{mat}/{k}'] for k in ('p', 'n', 'uv', 't'))), made[mat]))
         g.mesh(name, parts)
     g.save(out)
 
