@@ -1,6 +1,10 @@
 {
   "scenes": {
-    "doorway": "courtyard.glb"
+    "doorway": "courtyard.glb",
+    "wardrobe": "wardrobe.glb"
+  },
+  "rigs": {
+    "traveller": "traveller.glb"
   },
   "meshes": {
     "lantern": "lantern.glb"

@@ -37,13 +37,14 @@ public sealed class ProjectGame : CommandGame
 
     private readonly CharacterMotor _start = new(Start, Body);
     private readonly Animator _animator = Traveller.Graph.CreateAnimator();
-    private readonly SkinPose _pose = Traveller.Model.CreatePose();
+    private readonly SkinPose _pose = Traveller.Model.CreatePose(SkinningMode.Gpu);
     private readonly PhysicsBox[] _world = [.. Level.Solids, Level.Gate, Level.DoorShut];
     private readonly AudioEnvironment _acoustics;
     private readonly AcousticPortal _doorway;
     private readonly CameraDirector _camera;
     private CharacterMotor _motor;
     private View? _view;
+    private (Mesh Mesh, RenderPass Passes)[]? _figure;
     private Hud? _hud;
     private Typeface? _face;
     private TextLayout? _words, _letter;
@@ -216,7 +217,7 @@ public sealed class ProjectGame : CommandGame
     {
         _animator.Apply(_pose);
         var place = Placement(1);
-        (_handL, _handR) = (_pose.BoneWorld(Traveller.HandL) * place, _pose.BoneWorld(Traveller.HandR) * place);
+        (_handL, _handR) = (_pose.BoneWorld(Traveller.GripL) * place, _pose.BoneWorld(Traveller.GripR) * place);
     }
 
     private Matrix4x4 Placement(float blend) =>
@@ -380,7 +381,9 @@ public sealed class ProjectGame : CommandGame
         float lamp = _lampTick == 0 ? 0 : Ease((Tick - 1 + blend - _lampTick - 14) / 30);
         var scene = _view.Draw(new(_condition, (Tick - 1 + blend) * Dt, Tick, _camera.PoseAt(blend), _camera.Shot, Swing(_doorTick, 75), Swing(_gateTick, 50), _key, lamp,
             float.Lerp(_shadeBefore, _shade, blend), float.Lerp(_indoorsBefore, _indoors, blend)), aspect);
-        _pose.AddTo(scene, Placement(blend), Vector4.One);
+        _figure ??= Traveller.Dress(_pose);
+        Instance[] here = [new(Placement(blend), Vector4.One)];
+        foreach (var (mesh, passes) in _figure) scene.Batches.Add(new(mesh, here) { Passes = passes, Id = "traveller" });
         Interface(scene, aspect);
         return scene;
     }
