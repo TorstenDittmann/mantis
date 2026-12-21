@@ -138,6 +138,8 @@ Issues: [`AI-01`](https://github.com/TorstenDittmann/mantis/issues/306) · [`AI-
 
 Use [Pelagic](../samples/Pelagic) as the small CPU skinning reference. [Drillyard](../samples/Drillyard) exercises [state machines, blend spaces and layers](animation.md#state-machines) on a procedural mannequin. Follow with a licensed humanoid rig and an uneven path for [The Expedition](#showcase-checklist). Preserve headless access to any joint or root transform needed by the simulation.
 
+[Watchpost](../samples/Watchpost) is the reference for [behavior trees, perception and decision traces](ai.md). A guard hears a noise, loses sight of the intruder behind a wall and resumes its patrol, and `inspect` shows the rule and observations behind each transition on the recorded trace.
+
 ### Playable 3D showcases
 
 **Goal.** Keep seven original, redistributable scenes as permanent visual and performance regression tests. Each scene should exercise reusable engine APIs, support a repeatable route and let a reviewer take control. Judge the art direction, composition, material detail and motion alongside technical results.

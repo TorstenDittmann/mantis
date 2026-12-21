@@ -1,0 +1,76 @@
+# Behavior trees, perception and decision traces
+
+[Engine overview](../README.md) · [Watchpost sample](../samples/Watchpost) · [Tests](../tests/Mantis.Tests/BehaviorTests.cs)
+
+`Mantis.Core` gives game AI three deterministic pieces: a behavior tree that picks an action every tick, sight and hearing checks against the same `PhysicsBox` geometry used for collisions, and a decision trace that records the rule and observations behind each change of action. All three run inside `OnTick` and only read their arguments, so a replay reproduces every decision and `mantis inspect` can explain one without rerunning the game.
+
+![A guard hears a can, chases the intruder, loses sight at the east wall and resumes its patrol](watchpost.jpg)
+
+## Build a tree
+
+Conditions are the rules a trace reports. Actions are the leaves that move the agent and return `Running`, `Success` or `Failure`. A selector tries its children in order until one succeeds or runs. A sequence stops at the first child that fails or runs.
+
+```csharp
+using static Mantis.Core.Behavior<Guard>;
+
+var tree = new BehaviorTree<Guard>(Selector("guard",
+    Sequence("pursue",
+        Condition("sees intruder", g => g.Sight.Seen, g => g.DescribeSight()),
+        Action("chase intruder", g => g.Chase())),
+    Sequence("search",
+        Condition("remembers intruder", g => g.Memory.Recalls(g.Tick, 150), g => g.DescribeMemory()),
+        Action("search last sighting", g => g.Search())),
+    Action("patrol route", g => g.Patrol())));
+
+// In OnTick, after perception:
+tree.Tick(guard, Tick);
+if (tree.Changed) Emit(new("decision", tree.Active));
+```
+
+The tree is evaluated from the root on every tick and keeps no per-node progress. Store progress, such as a waypoint index, on the agent so a checkpoint or replay restores it. Node names must be unique within a tree, and a node can belong to only one tree. `Save` and `Restore` copy the tree's active action and last transition for [checkpoints](checkpoints.md). `Reset` returns it to tick zero.
+
+## Sense the world
+
+`Perception.Look` checks range, then the view cone, then the line of sight. The result says which check failed. For `Occluded` it gives the index of the first blocking box and the point where the line meets it. A box that contains the eye or the target never blocks the view, so an agent can stand in a doorway.
+
+```csharp
+var cone = new SightCone(range: 9, halfAngle: 50 * MathF.PI / 180);
+var sight = Perception.Look(eye, forward, cone, target, walls);
+memory.Observe(sight, target, Tick); // TargetMemory keeps the last sighting.
+
+var heard = Perception.Listen(ear, new Noise(position, radius: 16, Tick), walls, muffling: .5f);
+```
+
+`Listen` counts the boxes between the noise and the listener. Each one multiplies the noise radius by `muffling`. Loudness falls from 1 at the source to 0 at the muffled radius. `TargetMemory` is a value type that remembers where and when a target was last seen. `Recalls(tick, ticks)` is a convenient rule for "still searching".
+
+## Read decisions on a replay
+
+`tree.Transition` holds the last change of action:
+
+| Field | Meaning |
+| --- | --- |
+| `Tick`, `From`, `To` | When the running action changed, and between which actions |
+| `Path` | The branch from the root to the new action, such as `guard/search/search last sighting` |
+| `Rule` | The last condition that passed on that branch, or `otherwise` when only earlier branches failing led there |
+| `Checks` | Every condition evaluated that tick, in order, with whether it passed and what it observed |
+
+The observation callbacks run only on a transition, so a steady tick allocates nothing. Put the transition in the game state as its own object. It then changes only on a transition, and `inspect` reports the previous one as `lastChange`. The output below is abridged:
+
+```sh
+mantis run --project samples/Watchpost --verify --expect-complete --save watchpost.json
+mantis inspect --project samples/Watchpost watchpost.json decision --tick 500
+```
+
+```json
+{"objectId":"decision","tick":500,
+ "fields":{"tick":386,"from":"chase intruder","to":"search last sighting","rule":"remembers intruder",
+   "observations":["sees intruder: no (line to (10.0, -3.0) blocked by the east wall at (8.2, -2.5))",
+                   "remembers intruder: yes (last seen at (10.0, -3.0) 1 tick ago, recall 150)"]},
+ "lastChange":{"tick":386,"previous":{"from":"walk to noise","to":"chase intruder","rule":"sees intruder"}}}
+```
+
+`compare` finds the first tick at which two runs decided differently, and `step` walks through the ticks around it. Through MCP, use the same `inspect` call with `{"runId":"A","objectId":"decision","tick":500}`.
+
+## Limits
+
+Sight and hearing use straight lines against axis-aligned boxes. Hearing does not route sound around corners. Agents in the sample steer straight at their goal and slide along walls. Path finding around obstacles belongs to navigation meshes ([`AI-01`](https://github.com/TorstenDittmann/mantis/issues/306)).
