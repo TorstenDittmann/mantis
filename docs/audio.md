@@ -26,7 +26,7 @@ private static readonly Assets Files = Assets.Load(typeof(ProjectGame).Assembly)
 private static readonly SoundClip Door = Files.Sound("door"), Theme = Files.Sound("theme");
 ```
 
-Loading reads only each file's headers and keeps the encoded bytes, so a project with hundreds of recordings loads quickly and headless runs stay cheap. A clip of up to 12 seconds decodes once, on its first playback, and keeps its samples. A longer clip streams: each voice decodes it in small buffers as it plays, and the clip never holds every sample. Set `stream` to choose either way. Call `Preload()` on a clip, or on every value of `Assets.Sounds`, during a loading screen to move the first decode out of play. The [loader test](../tests/Mantis.Tests/AudioFileTests.cs) loads 300 clips and checks that only their encoded bytes are held.
+Loading reads only each file's headers and keeps the encoded bytes, so a project with hundreds of recordings loads quickly and headless runs stay cheap. A clip of up to 12 seconds decodes once, on its first playback, and keeps its samples. A longer clip streams: each voice decodes it in small buffers as it plays, and the clip never holds every sample. A streaming voice holds a window of 1,032 decoded frames when the clip's rate matches the device's, enough for one 128-frame chunk at the highest pitch, scaled by the ratio of the two rates otherwise, plus its decoder's state. A four-minute music bed costs a voice about as much memory as a footstep. Set `stream` to choose either way. Call `Preload()` on a clip, or on every value of `Assets.Sounds`, during a loading screen to move the first decode out of play. The [loader test](../tests/Mantis.Tests/AudioFileTests.cs) loads 300 clips and checks that only their encoded bytes are held.
 
 A looping recording plays from its start offset to the end of its loop region, then repeats the region. The region comes from `loopStart` and `loopEnd` in seconds, then from `LOOPSTART` with `LOOPLENGTH` or `LOOPEND` comments in a Vorbis file, then from the first loop of a WAV sampler chunk, and covers the whole clip otherwise. `clip.WithLoop(start, end)` makes a variant in code that shares the samples. `StartOffset`, pitch and every mixing control work on recordings as they do on generated clips.
 
@@ -168,6 +168,43 @@ loops.Add("car", new(Engine, _carPosition, MaxDistance: 120)
 });
 ```
 
+## Rooms, portals and reverb
+
+An `AudioEnvironment` describes the spaces of a level as boxes with their own acoustics and the openings between them. It adds an `acoustics` bus with a `Reverb` that follows the listener, and rewrites positioned sounds for where the listener stands. Build it in the constructor and update it in a tick, like any other mix setting. The [Cloister sample](../samples/Cloister/Game.cs) walks from a courtyard through an arch into a stone hall, then opens a door to a vestry where a voice is speaking.
+
+```csharp
+private readonly AudioEnvironment _acoustics;
+private readonly AcousticPortal _door;
+
+public ProjectGame()
+{
+    _acoustics = new AudioEnvironment(Audio) { Blend = 2.5f };
+    var hall = _acoustics.AddRoom("hall", new(-6, 0, -14), new(6, 8, 6), RoomAcoustics.Hall);
+    var vestry = _acoustics.AddRoom("vestry", new(6, 0, -10), new(11, 3.5f, -4), RoomAcoustics.Room);
+    _acoustics.AddPortal("arch", new(0, 1.8f, 6), hall);            // to the outdoors
+    _door = _acoustics.AddPortal("door", new(6, 1.1f, -7), vestry, hall, open: 0);
+}
+
+protected override void OnTick(GameInput input)
+{
+    _door.Open = _doorSwing;           // 0 shut, 1 wide open
+    _acoustics.Update(_eye);           // blend the reverb for the listener
+}
+
+public override void Loops(AudioLoops loops) =>
+    loops.Add("voice", _acoustics.Place(new(Voice, _speaker, Group: AudioGroup.Dialogue), _eye));
+```
+
+`Update` weighs each room by how deep the listener stands inside it, across `Blend` units around its walls, and gives the rest to `Outdoors`. Walking through the arch grows the hall's tail over about a second instead of switching it at the threshold, and standing in a doorway between two rooms mixes their two reverbs. Floors and ceilings bound a room without blending, so a listener on the floor is still deep inside. `RoomAcoustics.Outdoors`, `Room` and `Hall` are starting points. Any `RoomSize`, `Damping` and `Wet` from 0 to 1 works.
+
+`Place` returns the sound to play. A sound in the listener's own space is unchanged apart from its bus. A sound in another space searches up to three portals for the most open path. With no open path it gets `WallOcclusion`, 1 by default: half the gain and a 600 Hz low-pass. Through open portals the occlusion falls to `PortalLoss` per portal, 0.15 by default, and the sound moves so that it arrives from the first portal on the listener's side, at the length of the path around the walls. A half-open door sits between the two. The stronger of the sound's own `Occlusion` and the computed one applies, a sound with its own `Bus` keeps it, and a sound without a position passes through untouched, so non-diegetic music stays dry. `Trace` returns the same path, distance and occlusion for a HUD, a test or the game's state.
+
+Everything here is a function of the rooms, the portals' openness and the positions, so replays send the same commands. The environment adds one bus and changes its reverb's settings, which glide within a block. Up to 32 rooms and 64 portals fit. Rooms are axis-aligned boxes. Give a curved or diagonal space several boxes, with open portals between them.
+
+## Underruns
+
+A device underruns when it asks for samples that are not ready and plays silence instead. `NativeAudio.Underruns`, the `underruns` field of `LoopAudio.Report()` and of the desktop receipt's `audio` object count them: an underrun reported by ALSA, a dummy device that fell behind the clock, or any block that took longer to mix than to play. The browser host counts the times its AudioWorklet ran dry while playing. Read them from `mantisAudio()` as `underruns`, `starvedFrames` and `resyncs`. Each underrun moves the page's mix-ahead 40 ms further, from 80 ms up to 240 ms, which `lead` reports in seconds. The [Cloister regression](../tests/cloister-smoke.cs) plays the walk twice in headless Chromium and requires no underrun, then blocks the main thread for 400 ms and requires the stall to be counted.
+
 ## Record the sound
 
 `mantis sequence --project DIR --out DIR --audio run.wav` mixes the same range offline into a 48 kHz, 32-bit float stereo WAV, at exactly 800 frames per 60 Hz tick, so the frames and sound line up when encoded together:
@@ -187,7 +224,7 @@ Create a `SoundMixer` at the output rate, call `AudioPlayer.Advance(game)` on a 
 
 The mixer interpolates with a cubic Hermite curve and ramps gain, pitch, filter cutoff and bus volume across each 512-frame block, so per-tick changes never click. One-shots use slots 0 to 255, of which the game's voice limit are used, and loops slots 256 to 271, so `AudioPlayer.SlotCount` is 272. A damaged stream stops its own voice and counts in `DecodeErrors`.
 
-The [browser host](../src/Mantis.Web/wwwroot/main.js) creates the same mixer at the AudioContext's rate. Every 20 ms it mixes enough frames to stay about 80 ms ahead of the audio clock and posts them to an AudioWorklet, which plays them in order. After a stall it starts again from the clock instead of falling behind. The mixer refuses new voices while the page is muted, hidden or waiting for permission. Add `audiotrace=1` to the page address to record every command for tests. The [browser regression](../tests/loops-web-smoke.cs) plays the Outpost replay twice and checks the cross-fade, the fan's rise, the release when the replay ends, identical commands across runs and mixed samples reaching the worklet.
+The [browser host](../src/Mantis.Web/wwwroot/main.js) creates the same mixer at the AudioContext's rate. Every 20 ms it mixes enough frames to stay about 80 ms ahead of the audio clock and posts them to an AudioWorklet, which plays them in order and keeps at most half a second queued. After a stall it starts again from the clock instead of falling behind, and each [underrun](#underruns) adds lead. The mixer refuses new voices while the page is muted, hidden or waiting for permission. Add `audiotrace=1` to the page address to record every command for tests. The [browser regression](../tests/loops-web-smoke.cs) plays the Outpost replay twice and checks the cross-fade, the fan's rise, the release when the replay ends, identical commands across runs and mixed samples reaching the worklet.
 
 Hosts that pass callbacks instead of a mixer keep working. They receive mono 24 kHz sample arrays, skip recordings at other rates, stereo and streamed clips, and ignore buses. A callback without the offset parameter starts every voice at the top. The [unit tests](../tests/Mantis.Tests/SoundMixerTests.cs) cover bus routing, every effect, voice stealing by priority, streaming against a full decode and identical mixes across replays.
 

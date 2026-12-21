@@ -140,7 +140,7 @@ return await Check.Run(() =>
     }
     // The generators for these films previously collapsed whole rows of triangles.
     foreach (var name in new[] { "Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold",
-        "Verdigris", "Meridian", "Gaslight", "Undercroft" })
+        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Cloister" })
     {
         var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", name), "--no-build", "--tick", 60],
             Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
@@ -149,7 +149,7 @@ return await Check.Run(() =>
         Check.That(!Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (name, report["issues"]));
     }
     Console.WriteLine("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, " +
-        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight and Undercroft.");
+        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight, Undercroft and Cloister.");
     return Task.CompletedTask;
 });
 

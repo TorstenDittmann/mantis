@@ -70,6 +70,8 @@ jobs:
         run: dotnet run tests/agent-cancel-smoke.cs
       - name: Verify all showcase replays
         run: dotnet run tests/examples-smoke.cs
+      - name: Check Cloister's reverb transition and door occlusion headless
+        run: dotnet run tests/cloister-smoke.cs -- --headless
       - name: Verify one simulated hour and inspect late ticks
         run: dotnet run tests/trace-soak.cs
 

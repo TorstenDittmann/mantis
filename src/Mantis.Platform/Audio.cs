@@ -32,6 +32,12 @@ public sealed class AudioDevice : IDisposable
     /// <summary>Hold this lock while changing state that the mixer reads.</summary>
     public object Sync => _output.Sync;
 
+    /// <summary>
+    /// Times the device ran short of samples: a driver-reported underrun, or a mix that took longer than the
+    /// audio it produced, which leaves the device nothing to play.
+    /// </summary>
+    public int Underruns => _output.Underruns;
+
     /// <summary>Open and start the default output, or return null when no device is available.</summary>
     public static AudioDevice? Open(int sampleRate, int channels, AudioMixer mixer)
     {
@@ -79,11 +85,23 @@ internal abstract class AudioOutput(int sampleRate, int channels, AudioMixer mix
     public readonly object Sync = new();
     public int SampleRate { get; } = sampleRate;
     public int Channels { get; } = channels;
+    private int _underruns;
+    private bool _warm;
+    public int Underruns => Volatile.Read(ref _underruns);
 
     protected void Mix(Span<float> interleaved)
     {
+        long start = Stopwatch.GetTimestamp();
         lock (Sync) mixer(interleaved);
+        // A block that took longer to mix than to play has starved the device, whatever its buffering.
+        double seconds = Stopwatch.GetElapsedTime(start).TotalSeconds;
+        // The first block compiles the mixer and plays before the device has started its clock.
+        if (_warm && seconds > (double)interleaved.Length / Channels / SampleRate) Underrun();
+        _warm = true;
     }
+
+    /// <summary>Count one underrun, from the driver or from a late mix.</summary>
+    protected void Underrun() => Interlocked.Increment(ref _underruns);
 
     public abstract void Dispose();
 }
@@ -138,6 +156,12 @@ internal sealed class DummyOutput : ThreadedOutput
         _frames += block.Length / Channels;
         double ahead = (double)_frames / SampleRate - _clock.Elapsed.TotalSeconds;
         if (ahead > 0) Thread.Sleep(TimeSpan.FromSeconds(ahead));
+        else if (ahead < -(double)AudioDevice.BlockFrames / SampleRate)
+        {
+            // A real device would have played silence. Count it and continue from the clock.
+            Underrun();
+            _frames = (long)(_clock.Elapsed.TotalSeconds * SampleRate);
+        }
         return true;
     }
 

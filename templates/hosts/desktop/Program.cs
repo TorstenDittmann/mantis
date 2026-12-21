@@ -323,7 +323,8 @@ try
         ["rendererBuild"] = typeof(NativeHost).Module.ModuleVersionId, ["quality"] = Settings(),
         ["measurements"] = measurements, ["debug"] = Inspection(),
         ["audio"] = audio == null ? null : new JsonObject { ["driver"] = audio.Driver, ["muted"] = audio.Muted,
-        ["sampleRate"] = audio.SampleRate, ["clipsQueued"] = audio.ClipsQueued, ["loopsStarted"] = audio.LoopsStarted }
+        ["sampleRate"] = audio.SampleRate, ["clipsQueued"] = audio.ClipsQueued, ["loopsStarted"] = audio.LoopsStarted,
+        ["underruns"] = audio.Underruns }
     }.ToJsonString();
     output.WriteLine(path == null ? Receipt() : Capture(path, Receipt, Draw));
     return 0;

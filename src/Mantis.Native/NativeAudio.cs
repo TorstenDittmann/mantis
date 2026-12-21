@@ -21,6 +21,8 @@ public sealed class NativeAudio(int sampleRate = NativeAudio.DefaultRate, int sl
     public int ClipsQueued { get { lock (Sync) return _mixer.ClipsStarted; } }
     public int LoopsStarted { get { lock (Sync) return _mixer.LoopsStarted; } }
     public int SampleRate => _mixer.SampleRate;
+    /// <summary>Times the device ran short of samples, from the driver or a late mix. Zero before it opens.</summary>
+    public int Underruns => _device?.Underruns ?? 0;
     public string? Driver { get; private set; }
 
     // Before the device opens nothing else touches the mixer, but a lock keeps the rules simple.

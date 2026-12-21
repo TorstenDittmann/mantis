@@ -213,6 +213,9 @@ jobs:
       - name: Cross-fade and bend looping sounds in the browser
         if: matrix.shard == 'desktop'
         run: dotnet run tests/loops-web-smoke.cs
+      - name: Stream, occlude and reverberate a walk through Cloister without underruns
+        if: matrix.shard == 'desktop'
+        run: dotnet run tests/cloister-smoke.cs
       - name: Load selected assets from detached desktop and web bundles
         if: matrix.shard == 'desktop'
         run: dotnet run tests/asset-targets-smoke.cs

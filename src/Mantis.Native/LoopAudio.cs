@@ -186,6 +186,7 @@ public sealed class LoopAudio : IDisposable
         {
             ["headless"] = Headless, ["driver"] = Driver, ["sampleRate"] = SampleRate, ["muted"] = Muted, ["ticks"] = _ticks,
             ["clipsQueued"] = _device?.ClipsQueued ?? 0, ["loopsStarted"] = _device?.LoopsStarted ?? 0,
+            ["underruns"] = _device?.Underruns ?? 0,
             ["stolen"] = Stolen, ["dropped"] = Dropped, ["rumbles"] = _rumbles
         };
         if (_voices is { Logging: true } voices)
