@@ -36,6 +36,10 @@ A blocked, grounded walker can try an upward, horizontal and downward sweep over
 
 A ramp is a one-way walking plane over an XZ rectangle. Its height is `baseHeight + dot((x,z) - min, gradient)`. The example rises one unit per two units of horizontal travel along X. The maximum gradient magnitude is one (45°). The contact point is the center of the feet. Undersides and vertical sides are open. Model walls and ceilings with separate boxes. Ramps apply to character traversal only.
 
+## Terrain
+
+`Traverse`, `Move`, `FindGround` and root motion's `Follow` take an optional [`Terrain`](terrain.md#walk-and-climb). It supports the feet like a ramp and follows the ground uphill and downhill.
+
 ## Climb, hang and mantle
 
 `CharacterMotor.Move` adds holds to walking. It takes a `TraversalInput` with a world-space XZ velocity and `Jump`, `Grab` and `Drop` buttons, and returns the contact, the `TraversalMode`, a `TraversalEvent` and the hand contacts.
