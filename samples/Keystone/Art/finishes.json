@@ -1,0 +1,10 @@
+{
+  "size": 2048,
+  "finishes": {
+    "ashlar": { "pattern": "stone", "seed": 71, "scale": 1, "relief": 1.2, "wear": 0.6 },
+    "ground": { "pattern": "plaster", "seed": 72, "scale": 2, "relief": 1.4, "wear": 0.7 },
+    "bronze": { "pattern": "cast", "seed": 73, "scale": 1.5, "relief": 0.18, "wear": 0.7 }
+  },
+  "web": { "size": 512 },
+  "license": "Original procedural finishes by the project authors, MIT"
+}

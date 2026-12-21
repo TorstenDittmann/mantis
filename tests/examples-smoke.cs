@@ -171,9 +171,32 @@ return await Check.Run(() =>
         var resumed = State(frames, 536)["decision"]!;
         Check.That((string?)resumed["rule"] == "otherwise" && resumed["observations"]!.ToJsonString().Contains("151 ticks ago"), resumed);
     }
+    {
+        var (end, frames) = Replay("Keystone", 1307, "--expect", "result.medal=\"gold\"");
+        var kinds = Events(frames).Select(e => (string)e["kind"]!).ToList();
+        Check.That(kinds.Count(k => k == "fired") == 2 && kinds.Count(k => k == "exploded") == 4 && kinds[^1] == "won", string.Join(" ", kinds));
+        // The arches must stand on their own until the first ball lands.
+        Check.That((int)State(frames, 324)["viaduct"]!["down"]! == 0 && (bool)State(frames, 324)["viaduct"]!["calm"]!, State(frames, 324)["viaduct"]);
+        Check.That((int)end["state"]!["viaduct"]!["percent"]! >= 70 && (bool)end["state"]!["chapel"]!["standing"]!, end["state"]);
+        // Hold the trigger from each starting tick for the given time, aiming at fixed angles.
+        string Shots(string name, string aim, int hold, params int[] starts)
+        {
+            var path = Path.Combine(scratch.Path, name);
+            var entries = starts.SelectMany(start => Enumerable.Range(0, hold + 1).Select(i =>
+                $$$"""{"tick":{{{start + i}}},"input":{{{{aim}}},"absoluteLook":true{{{(i == 0 ? ",\"pressed\":[\"fire\"]" : "")}}}{{{(i < hold ? ",\"held\":[\"fire\"]" : ",\"released\":[\"fire\"]")}}}}}"""));
+            File.WriteAllText(path, $"[{string.Join(",", entries)}]");
+            return path;
+        }
+        // A tap costs nothing. Five shots away from the viaduct lose, and so does one through the third arch into the bell tower.
+        Run("Keystone", 0, "--no-build", "--replay", Shots("tap.json", "\"lookX\":0", 5, 1), "--until", 60, "--verify", "--expect", "ammunition.fired=0");
+        Run("Keystone", 0, "--no-build", "--replay", Shots("wasted.json", "\"lookX\":-0.8,\"lookY\":-0.3", 12, 1, 90, 180, 270, 360),
+            "--until", 1200, "--verify", "--expect", "result.verdict=\"out-of-shots\"");
+        Run("Keystone", 0, "--no-build", "--replay", Shots("tower.json", "\"lookX\":0.13255,\"lookY\":0.08457", 80, 1),
+            "--until", 900, "--verify", "--expect", "result.verdict=\"bell-fell\"");
+    }
     // The generators for these films previously collapsed whole rows of triangles.
     foreach (var name in new[] { "Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold",
-        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Cloister" })
+        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Cloister", "Keystone" })
     {
         var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", name), "--no-build", "--tick", 60],
             Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
@@ -182,7 +205,7 @@ return await Check.Run(() =>
         Check.That(!Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (name, report["issues"]));
     }
     Console.WriteLine("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, " +
-        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight, Undercroft, Watchpost, Cloister and the Drillyard drill.");
+        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight, Undercroft, Watchpost, Cloister, Keystone and the Drillyard drill.");
     return Task.CompletedTask;
 });
 

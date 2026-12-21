@@ -1,0 +1,10 @@
+# Powder keg centered on the origin, one metre tall.
+def oak(s) = s | mat("Oak",color=(.42,.23,.11))
+def iron(s) = s | mat("Iron",color=(.07,.07,.08))
+def red(s) = s | mat("Warning red",color=(.62,.07,.035))
+Lower = oak(cone(.29,.36,.5,segs=24,z0=-.5))
+Upper = oak(cone(.36,.29,.5,segs=24,z0=0))
+Band = red(cyl(.368,.24,segs=32,z0=-.12))
+Hoops = iron(cyl(.345,.05,segs=32,z0=-.3) | array(2,(0,0,.55)))
+Rims = iron(cyl(.31,.05,segs=32,z0=-.47) | array(2,(0,0,.89)))
+Bung = iron(cyl(.05,.05,segs=12,z0=.49))
