@@ -38,6 +38,18 @@ public partial class GpuHost
         long now = Stopwatch.GetTimestamp();
         long last = _lastPresent;
         _lastPresent = now;
+        if (!_presents.Present(now))
+        {
+            // The first frame after frames that found no window image. Its interval includes them, so it measures
+            // no rendering cost. After a pause, as when a window was minimized, both controllers measure afresh.
+            if (last != 0 && Stopwatch.GetElapsedTime(last, now).TotalMilliseconds > PauseMs)
+            {
+                _intervalCount = 0;
+                _settle = SettleFrames;
+                _resolution.Restart();
+            }
+            return;
+        }
         if (last == 0) return;
         double interval = Stopwatch.GetElapsedTime(last, now).TotalMilliseconds;
         TrackResolution(interval);

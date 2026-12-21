@@ -78,7 +78,9 @@ public partial class GpuHost : IDisposable
             Height = height;
             _device = Require(CreateGPUDevice(GPUShaderFormat.WGSL, false, null));
             Driver = $"WebGPU wgpu-native {GetGPUVersion()} / {GetGPUDeviceDriver(_device)} / {GetGPUDeviceName(_device)}";
+            _deviceMs = SinceCreated;
             OpenPipelineCache(window != null);
+            _cacheMs = SinceCreated - _deviceMs;
             AntialiasLitScenes = quality == "auto" ? DefaultMultisampling(Driver) : quality == "cinematic";
             AdaptSamples = window != null && quality == "auto" && Environment.GetEnvironmentVariable("MANTIS_MSAA") is null;
             _resolution = new(DefaultResolution(window != null, quality, SoftwareDriver(Driver)));
@@ -105,6 +107,7 @@ public partial class GpuHost : IDisposable
                 AddressModeW = GPUSamplerAddressMode.ClampToEdge
             }));
             _pipeline = CreatePipeline("scene", 1);
+            _hostMs = SinceCreated;
         }
         catch
         {
@@ -146,6 +149,11 @@ public partial class GpuHost : IDisposable
     public RenderPlan LastPlan { get; private set; } = RenderGraph.ForScene(new Scene());
     public bool LastFrameLit { get; private set; }
 
+    /// <summary>
+    /// Draw the scene, present it in a windowed host and write <paramref name="pngPath"/> when given. While a window
+    /// has no image to present, frames draw nothing unless they capture: they wait briefly and ask the surface again,
+    /// so a minimized or covered window costs neither world encoding nor submissions. See <see cref="Presentation"/>.
+    /// </summary>
     public void Draw(Scene scene, string? pngPath = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -160,11 +168,21 @@ public partial class GpuHost : IDisposable
         StaticCascadeBypassed = false;
         ReusedSunDepth = false;
         StaticCascadeCopyBytes = 0;
-        ApplySampleCap();
-        ApplyRenderScale();
-        RenderDebug.Saved? debug = _debug != DebugView.None ? RenderDebug.Apply(scene, _debug) : null;
-        try { DrawScene(scene, pngPath, start); }
-        finally { debug?.Restore(scene); }
+        if (_window != null && _presents.Lost && !ExplicitCapture(pngPath) && !ProbeDrawable())
+        {
+            LastTimings = default;
+            return;
+        }
+        BeginStartupFrame();
+        try
+        {
+            ApplySampleCap();
+            ApplyRenderScale();
+            RenderDebug.Saved? debug = _debug != DebugView.None ? RenderDebug.Apply(scene, _debug) : null;
+            try { DrawScene(scene, pngPath, start); }
+            finally { debug?.Restore(scene); }
+        }
+        finally { CancelProbe(); }
     }
 
     private void DrawScene(Scene scene, string? pngPath, long start)
@@ -231,8 +249,8 @@ public partial class GpuHost : IDisposable
             _gpuTimingTried = true;
             _gpuTiming = EnableGPUTimings(_device, true);
         }
-        nint commands = Require(AcquireGPUCommandBuffer(_device));
-        bool motionCapture = false;
+        nint commands = FrameCommands();
+        bool motionCapture = false, shown = false;
         try
         {
             long before = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
@@ -346,11 +364,7 @@ public partial class GpuHost : IDisposable
             }
             motionCapture = DownloadMotion(commands);
             DownloadResidentCounts(commands);
-            if (_window != null)
-            {
-                Present(commands);
-                TrackPresentedFrame();
-            }
+            if (_window != null) shown = Present(commands);
         }
         catch
         {
@@ -371,6 +385,15 @@ public partial class GpuHost : IDisposable
             ReleaseUploads();
             throw;
         }
+        EndStartupFrame(shown);
+        if (_window != null)
+        {
+            CountSubmission(shown);
+            // Only frames that reached the window are pacing samples.
+            if (shown) TrackPresentedFrame();
+            else _presents.Miss(Stopwatch.GetTimestamp(), skipped: false);
+        }
+        WarmPipelines();
         PaceFrame();
         // Record pipelines this frame compiled for the next run. Writes nothing when none were new.
         FlushGPUPipelineCache(_device);
@@ -779,10 +802,18 @@ public partial class GpuHost : IDisposable
         return page.Visible(volume, view?.Eye ?? new(eye.X, eye.Y, eye.Z), CullInstances, _runs, lod);
     }
 
-    private void Present(nint commands)
+    // Blit the output to the window's image. Returns false when the window had none: minimized, covered or busy.
+    private bool Present(nint commands)
     {
-        Check(WaitAndAcquireGPUSwapchainTexture(commands, _surface, out var screen, out var width, out var height));
-        if (screen == 0) return; // Minimized.
+        nint screen;
+        uint width, height;
+        if (_probeScreen != 0)
+        {
+            (screen, width, height) = (_probeScreen, _probeWidth, _probeHeight);
+            _probeScreen = 0;
+        }
+        else Check(WaitAndAcquireGPUSwapchainTexture(commands, _surface, out screen, out width, out height));
+        if (screen == 0) return false;
         BlitGPUTexture(commands, new GPUBlitInfo
         {
             Source = new() { Texture = Output, W = (uint)Width, H = (uint)Height },
@@ -790,6 +821,7 @@ public partial class GpuHost : IDisposable
             LoadOp = GPULoadOp.DontCare,
             Filter = _fixedOutput && (Width > width || Height > height) ? GPUFilter.Linear : GPUFilter.Nearest
         });
+        return true;
     }
 
     private unsafe void SaveImage(string? path)

@@ -7,7 +7,8 @@ const qualities = ['auto', 'review', 'standard', 'cinematic'];
  * Open WebGPU for the canvas before .NET draws its first frame. Returns the renderer facts the page uses.
  * Films ask for the cinematic quality when the page leaves it automatic. Pages that present keep a pipeline
  * cache in IndexedDB and compile what earlier visits used before returning; capturing pages, such as tests,
- * do not unless pipelineCache is true or { keep: n }.
+ * do not unless pipelineCache is true or { keep: n }. { defer: true } returns before the recorded pipelines
+ * finish compiling, to compare startup with the default eager warm-up.
  */
 export async function createRenderer(canvas, runtime, { cinematic = false, quality = 'auto', profile = false, capture = false,
     pipelineCache = !capture, resolution = '', playback = false } = {}) {

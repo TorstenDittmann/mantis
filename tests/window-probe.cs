@@ -5,6 +5,7 @@
 #:project ../src/Mantis.Native/Mantis.Native.csproj
 #:property PublishAot=false
 using System.Diagnostics;
+using static Mantis.Gpu.Api;
 using Mantis.Native;
 using Mantis.Platform;
 using Mantis.Rendering;
@@ -156,6 +157,57 @@ static void Present()
     Frames(10);
     Check.Equal((320, 200), (host.Width, host.Height));
     Console.WriteLine($"Presented with {host.Driver} windowed and fullscreen, capped at 20 fps in {clock.ElapsedMilliseconds} ms per 10 frames");
+    LoseDrawable(host);
+}
+
+// A window without an image, as when it is minimized, covered or busy, skips the world after the first frame that
+// finds none, probes again with a growing wait, still writes captures and does not sample pacing until it is back.
+static void LoseDrawable(NativeHost host)
+{
+    var scene = new Scene();
+    foreach (var stub in new[] { GPUSwapchainStub.Occluded, GPUSwapchainStub.Timeout, GPUSwapchainStub.ZeroSize })
+    {
+        host.Draw(scene);
+        var before = host.Presentation;
+        Check.That(!host.DrawableLost, stub);
+        host.SurfaceStub = stub;
+        // The frame that finds no image was already recorded, so it is submitted without being shown.
+        host.Draw(scene);
+        var lost = host.Presentation;
+        Check.That(host.DrawableLost, stub);
+        Check.Equal(before.Submissions + 1, lost.Submissions);
+        Check.Equal(before.Missed + 1, lost.Missed);
+        Check.Equal(before.Presented, lost.Presented);
+        // Later frames neither draw nor submit, and wait longer between probes up to the limit.
+        var clock = Stopwatch.StartNew();
+        for (int i = 0; i < 8; i++) host.Draw(scene);
+        double hiddenMs = clock.Elapsed.TotalMilliseconds;
+        var hidden = host.Presentation;
+        Check.Equal(lost.Submissions, hidden.Submissions);
+        Check.Equal(lost.Skipped + 8, hidden.Skipped);
+        Check.Equal(0, host.DrawCalls);
+        // 16, 32, 64 and 100 ms waits from the frame that found no image, then 100 ms each.
+        Check.That(hiddenMs >= 16 + 32 + 64 + 5 * 100 - 20, hiddenMs);
+        // A capture while hidden still draws, submits and writes its image.
+        string png = Path.Combine(Path.GetTempPath(), $"mantis-hidden-{Environment.ProcessId}-{stub}.png");
+        try
+        {
+            host.Draw(scene, png);
+            Check.That(File.Exists(png), png);
+        }
+        finally { File.Delete(png); }
+        Check.Equal(hidden.Submissions + 1, host.Presentation.Submissions);
+        Check.That(host.DrawableLost, stub);
+        // Restoring the surface shows the next frame within one probe interval.
+        host.SurfaceStub = GPUSwapchainStub.None;
+        host.Draw(scene);
+        var restored = host.Presentation;
+        Check.That(!host.DrawableLost, stub);
+        Check.Equal(hidden.Presented + 1, restored.Presented);
+        Check.Equal(hidden.Restores + 1, restored.Restores);
+        Check.That(restored.LastRestoreMs is < 150, restored);
+        Console.WriteLine($"Lost the drawable by {stub}: 8 frames skipped in {hiddenMs:0} ms, restored after {restored.LastRestoreMs:0.0} ms");
+    }
 }
 
 static void Settle(Window window)

@@ -305,8 +305,12 @@ try
         output.WriteLine(receipt);
         return 0;
     }
+    // MANTIS_STARTUP_FRAMES=N ends play after N frames reached the window, for timing launches. See docs/pipeline-cache.md.
+    int startupFrames = mode == "play" && int.TryParse(Environment.GetEnvironmentVariable("MANTIS_STARTUP_FRAMES"),
+        CultureInfo.InvariantCulture, out int n) && n > 0 ? n : 0;
+    var startupIntervals = new List<double>();
     if (audio != null) Play(audio);
-    JsonObject? measurements = mode == "benchmark" ? Measure() : null;
+    JsonObject? measurements = mode == "benchmark" ? Measure() : startupFrames > 0 ? StartupRun() : null;
     string Receipt() => new JsonObject
     {
         ["scenario"] = game.Title, ["path"] = path, ["view"] = is3D ? "3d" : "2d", ["yaw"] = yaw, ["width"] = width,
@@ -322,6 +326,8 @@ try
         ["staticCascadeCopyBytes"] = host.StaticCascadeCopyBytes,
         ["rendererBuild"] = typeof(NativeHost).Module.ModuleVersionId, ["quality"] = Settings(),
         ["measurements"] = measurements, ["debug"] = Inspection(),
+        ["startup"] = Section(host.WriteStartup), ["pipelines"] = Section(host.WritePipelines),
+        ["presentation"] = host.Windowed ? Section(host.WritePresentation) : null,
         ["audio"] = audio == null ? null : new JsonObject { ["driver"] = audio.Driver, ["muted"] = audio.Muted,
         ["sampleRate"] = audio.SampleRate, ["clipsQueued"] = audio.ClipsQueued, ["loopsStarted"] = audio.LoopsStarted }
     }.ToJsonString();
@@ -337,6 +343,7 @@ try
             () => (is3D, (float)host.Width / host.Height, yaw), fresh => game = fresh, game.Title);
         var timer = Stopwatch.StartNew();
         var previous = timer.Elapsed;
+        var shown = TimeSpan.Zero;
         bool Editing() => !follow && game is CommandGame { WantsTextInput: true, IsComplete: false };
         bool editing = Editing();
         while (true)
@@ -436,7 +443,41 @@ try
             if (held) sound.HoldLoops();
             if (reloader?.Poll(timer.Elapsed) is { } outcome) reloader.Present(outcome, held ? 1 : clock.Blend);
             else DrawBlended(held ? 1 : clock.Blend);
+            if (startupFrames > 0)
+            {
+                long presented = host.Presentation.Presented;
+                if (presented > 1) startupIntervals.Add((timer.Elapsed - shown).TotalMilliseconds);
+                if (presented > 0) shown = timer.Elapsed;
+                if (presented >= startupFrames) return;
+            }
         }
+    }
+
+    // The frames after the first one shown in a startup run: where first-use compiles and uploads land in play.
+    JsonObject StartupRun()
+    {
+        var sorted = startupIntervals.Order().ToArray();
+        double At(double q) => sorted.Length == 0 ? 0 : sorted[Math.Clamp((int)Math.Ceiling(q * sorted.Length) - 1, 0, sorted.Length - 1)];
+        double median = At(.5);
+        return new JsonObject
+        {
+            ["frames"] = startupFrames, ["intervals"] = sorted.Length, ["medianMs"] = median, ["p95Ms"] = At(.95),
+            ["p99Ms"] = At(.99), ["worstMs"] = sorted.Length == 0 ? 0 : sorted[^1],
+            // Frames more than twice the median and over a 60 Hz frame, such as a pipeline compiled at first use.
+            ["stalls"] = sorted.Count(ms => ms > Math.Max(2 * median, 1000.0 / 60))
+        };
+    }
+
+    static JsonNode? Section(Action<Utf8JsonWriter> write)
+    {
+        var buffer = new MemoryStream();
+        using (var json = new Utf8JsonWriter(buffer))
+        {
+            json.WriteStartObject();
+            write(json);
+            json.WriteEndObject();
+        }
+        return JsonNode.Parse(buffer.ToArray())!.AsObject().Single().Value?.DeepClone();
     }
 
     JsonObject Measure()
