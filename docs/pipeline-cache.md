@@ -10,6 +10,14 @@ During play the renderer first looks for an exact program match. If rain clears 
 
 Run `dotnet run tests/lighting-transitions.cs` to compare both orders and check the number of compiled programs.
 
+## Compiling in the browser
+
+Chrome runs `createRenderPipeline` on the main thread of its GPU process. That thread also draws every other tab and the browser's own interface, so a scene that asked for dozens of programs on its first frame froze the whole browser, not only its own tab. The page now compiles with `createRenderPipelineAsync`, two to four pipelines at a time, and creates each shader module just before its pipeline.
+
+A frame that needs a pipeline that is still compiling is held: its uploads reach the device, but the canvas keeps the previous picture. `GpuHost.HeldFrame` is true, and the page draws again once the pipelines are ready. While a scene loads, the notice counts the shaders. During play, films and games wait on their last picture when a new effect appears, and the premiere player keeps its clock and sound running. A held frame restarts the temporal, reflection and exposure histories, as a camera cut does.
+
+`createRenderer` does this with `background: true`, which the page sets unless it captures. Its `settle(draw)` repeats a draw until a complete frame shows. Capturing pages and `createRenderer` without the option block as before, so every frame they read is complete. The desktop compiles where a pipeline is first used and stalls only its own window.
+
 ## What is cached
 
 A pipeline is recorded as a recipe: the SHA-256 of its vertex and fragment WGSL and its fixed-function state, including the sample types of its bound textures. The recipe is the key. Specialized lit programs, project surface shaders and every engine pass are cached the same way, because each one is its own WGSL text.

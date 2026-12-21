@@ -148,6 +148,12 @@ public partial class GpuHost : IDisposable
     }
     public RenderPlan LastPlan { get; private set; } = RenderGraph.ForScene(new Scene());
     public bool LastFrameLit { get; private set; }
+    /// <summary>
+    /// True when the last frame was not shown because a browser page is still compiling pipelines it draws with. The
+    /// canvas keeps the frame before it. Draw again once the page's renderer reports them compiled. Always false on the
+    /// desktop and on pages that capture.
+    /// </summary>
+    public bool HeldFrame { get; private set; }
 
     /// <summary>
     /// Draw the scene, present it in a windowed host and write <paramref name="pngPath"/> when given. While a window
@@ -181,6 +187,14 @@ public partial class GpuHost : IDisposable
             RenderDebug.Saved? debug = _debug != DebugView.None ? RenderDebug.Apply(scene, _debug) : null;
             try { DrawScene(scene, pngPath, start); }
             finally { debug?.Restore(scene); }
+            // What later frames would reuse from an incomplete one starts again. Its uploads are complete and stay.
+            if (HeldFrame)
+            {
+                // Redraw every cached shadow tile, but keep which casters are known to stand still.
+                _staticValid = 0;
+                _sampledStatic = false;
+                ResetHistory();
+            }
         }
         finally { CancelProbe(); }
     }
@@ -197,7 +211,7 @@ public partial class GpuHost : IDisposable
         try
         {
             DrawPlan(scene, plan, pngPath, start, fitCamera);
-            submittedFrame = true;
+            submittedFrame = !HeldFrame;
         }
         finally
         {
@@ -364,7 +378,8 @@ public partial class GpuHost : IDisposable
             }
             motionCapture = DownloadMotion(commands);
             DownloadResidentCounts(commands);
-            if (_window != null) shown = Present(commands);
+            HeldFrame = TakeGPUHeldDraws();
+            if (_window != null && !HeldFrame) shown = Present(commands);
         }
         catch
         {
@@ -391,7 +406,7 @@ public partial class GpuHost : IDisposable
             CountSubmission(shown);
             // Only frames that reached the window are pacing samples.
             if (shown) TrackPresentedFrame();
-            else _presents.Miss(Stopwatch.GetTimestamp(), skipped: false);
+            else if (!HeldFrame) _presents.Miss(Stopwatch.GetTimestamp(), skipped: false);
         }
         WarmPipelines();
         PaceFrame();

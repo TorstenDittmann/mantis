@@ -39,7 +39,7 @@ async function readTrace() {
 // follows the frame budget. A software renderer still steps the canvas size with the display's
 // recent frame cadence. Neither changes the 60 Hz simulation or the camera's field of view.
 // A playing film draws every display refresh, blending between ticks.
-function cinematic(game, anchor, paused, yaw, renderer) {
+async function cinematic(game, anchor, paused, yaw, renderer) {
     document.body.className = 'cinematic';
     canvas.removeAttribute('tabindex');
     canvas.setAttribute('aria-label', game.Title());
@@ -63,6 +63,12 @@ function cinematic(game, anchor, paused, yaw, renderer) {
     }
 
     function frame(time) {
+        // Hold the film on its last picture while the next one's shaders compile.
+        if (renderer.compiling) {
+            previous = 0;
+            requestAnimationFrame(frame);
+            return;
+        }
         // Slow software rendering may present just a few frames per second.
         // Advance every intervening tick, bounding catch-up after a tab sleeps.
         const delta = previous ? Math.min(2000, time - previous) : 0;
@@ -93,7 +99,8 @@ function cinematic(game, anchor, paused, yaw, renderer) {
         canvas.style.cursor = 'grab';
         const turn = (x, y, steps, reset) => {
             game.Orbit(x, y, steps, reset);
-            if (paused && !renderer.behind) draw();
+            // While a film plays, the next frame draws the latest camera.
+            if (paused) renderer.settle(draw).catch(fail);
         };
         const pointers = new Map();
         let spread = 0;
@@ -132,9 +139,9 @@ function cinematic(game, anchor, paused, yaw, renderer) {
             if (e.key.toLowerCase() === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey) turn(0, 0, 0, true);
         });
     }
-    draw();
+    await renderer.settle(draw, shaders);
     notice.hidden = true;
-    if (paused) window.addEventListener('resize', draw);
+    if (paused) window.addEventListener('resize', () => renderer.settle(draw).catch(fail));
     else requestAnimationFrame(frame);
 }
 
@@ -170,8 +177,13 @@ async function premiere(game, runtime, renderer, last) {
             if (steps > 0 && !game.Completed()) tick = game.Advance(Math.min(steps, last - tick), -1);
             // Triple buffer on hardware so a late queue callback needn't cost a refresh.
             // Slow software adapters still complete one frame before the next.
-            if (renderer.inFlight < (renderer.software ? 1 : 3)) {
+            if (!renderer.compiling && renderer.inFlight < (renderer.software ? 1 : 3)) {
                 draw();
+                // The last picture stays up while this one's shaders compile. The clock and the sound carry on.
+                if (renderer.held) {
+                    pending = requestAnimationFrame(frame);
+                    return;
+                }
                 const now = performance.now();
                 const interval = lastDraw === undefined ? 0 : now - lastDraw;
                 samples.push([tick, interval, game.PlaybackScale(interval)]);
@@ -207,17 +219,17 @@ async function premiere(game, runtime, renderer, last) {
     // poster up. Advance normally so the mixer and history also run. Audio is detached.
     for (const sample of [Math.floor(last * .61), Math.floor(last * .8), 0]) {
         tick = game.Seek(sample);
-        draw();
+        await renderer.settle(draw, shaders);
         await renderer.idle();
     }
     for (let i = 0; i < Math.min(12, last); i++) {
         await new Promise(requestAnimationFrame);
         tick = game.Advance(1, -1);
-        draw();
+        await renderer.settle(draw, shaders);
         await renderer.idle();
     }
     tick = game.Seek(0);
-    draw();
+    await renderer.settle(draw, shaders);
     await renderer.idle();
     notice.hidden = true;
     window.mantisFilm = {
@@ -459,6 +471,9 @@ function progress(text, loaded = 0, total = 0) {
     $('#loaded').textContent = text;
 }
 
+// Shaders compile in the background before the first frame shows.
+const shaders = (done, total) => progress(`Preparing shaders ${done} of ${total}`);
+
 // Fetch the runtime's WebAssembly through a reader that counts bytes against the boot config's payload sizes.
 // A fetch with integrity metadata hands over the body only once all of it has arrived, so the page checks
 // the same hash itself. Resources without a size or a supported hash take the runtime's own fetch.
@@ -579,7 +594,9 @@ async function start() {
     // MANTIS_RENDER_SCALE do on the desktop.
     const resolution = params.has('budget') || params.has('scale')
         ? `${params.get('budget') ?? ''}|${params.get('scale') ?? ''}` : '';
-    const stats = await createRenderer(canvas, runtime, { cinematic: film, quality, profile, capture, resolution, playback: film && !paused });
+    const stats = await createRenderer(canvas, runtime, { cinematic: film, quality, profile, capture, resolution, playback: film && !paused,
+        // A capture waits for each frame instead, so every frame it reads is complete.
+        background: !capture });
     window.mantisRenderer = stats;
     if (profile) {
         Mantis.Web.WebRenderer.EnableProfiling();
@@ -591,17 +608,17 @@ async function start() {
     document.title = film ? title : title + ' · Mantis';
     if (film && !paused && !trace && parent !== window && params.get('premiere') === '1')
         await premiere(game, runtime, stats, last);
-    else if (film) cinematic(game, anchor, paused, yaw, stats);
+    else if (film) await cinematic(game, anchor, paused, yaw, stats);
     else {
         const controls = commands ? await import('./commands.js') : null;
-        play(game, runtime, trace, anchor, last, yaw, title, controls, stats);
+        await play(game, runtime, trace, anchor, last, yaw, title, controls, stats);
     }
     document.body.dataset.ready = 'true';
     performance.mark('mantis-ready');
     console.info('Mantis', { trace: params.get('trace'), runtime: config.mainAssemblyName, stats });
 }
 
-function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer) {
+async function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer) {
     const action = game.ActionLabel();
     const switchable = game.SupportsViewSwitch?.() ?? true;
     $('.views').hidden = !switchable;
@@ -728,6 +745,9 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer
             dirty = true;
         }
         if (live && playing) commands?.poll();
+        // Hold the game on its last picture while the next one's shaders compile.
+        const compiling = renderer.compiling;
+        if (compiling) previous = 0;
         if (playing && previous) {
             // Fixed 60 Hz gameplay, independent of display refresh rate.
             remainder += Math.min(time - previous, 250) * .06;
@@ -744,7 +764,7 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer
                 dirty = true;
             }
         }
-        previous = time;
+        previous = compiling ? 0 : time;
         // The tick readout follows the simulation, also while a slow device skips draws.
         if (shownTick !== tick) {
             shownTick = tick;
@@ -755,22 +775,26 @@ function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer
         const moving = playing && !completed && (live || tick < end);
         if (moving) dirty = true;
         // Skip a draw while the device is behind. The simulation keeps its pace.
-        if (dirty && !renderer.behind) {
-            const scale = Math.min(2, devicePixelRatio, 2560 / canvas.clientWidth);
-            const w = Math.max(1, Math.round(canvas.clientWidth * scale));
-            const h = Math.max(1, Math.round(canvas.clientHeight * scale));
-            if (canvas.width !== w || canvas.height !== h) {
-                canvas.width = w;
-                canvas.height = h;
-            }
-            game.Draw(is3D, w / h, yaw, moving ? remainder : 1);
-            renderer.drawn();
-            dirty = false;
-        }
+        if (dirty && !compiling && !renderer.behind) draw(moving);
         requestAnimationFrame(frame);
     }
 
+    function draw(moving = false) {
+        const scale = Math.min(2, devicePixelRatio, 2560 / canvas.clientWidth);
+        const w = Math.max(1, Math.round(canvas.clientWidth * scale));
+        const h = Math.max(1, Math.round(canvas.clientHeight * scale));
+        if (canvas.width !== w || canvas.height !== h) {
+            canvas.width = w;
+            canvas.height = h;
+        }
+        game.Draw(is3D, w / h, yaw, moving ? remainder : 1);
+        renderer.drawn();
+        // A held frame showed nothing. Draw it again once its shaders have compiled.
+        dirty = renderer.held;
+    }
+
     if (tick !== anchor) throw new Error(`Replay ended at tick ${tick}, before requested tick ${anchor}.`);
+    await renderer.settle(draw, shaders);
     document.body.classList.remove('loading');
     notice.hidden = true;
     $('header').hidden = $('footer').hidden = false;
