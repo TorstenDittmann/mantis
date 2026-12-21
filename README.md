@@ -47,7 +47,7 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. The same game r
 
 - [Asset import](docs/assets.md#format-limits) for glTF 2.0 (GLB), OBJ, MagicaVoxel (VOX) and PNG sprite atlases
 - [Nested prefabs](docs/prefabs.md), named model parts, [Blender reimport](docs/reimport.md) and [procedural modeling with Sculta](docs/sculta.md)
-- [Skeletal animation](docs/animation.md) with clip blending, CPU or GPU skinning and [two-bone inverse kinematics](src/Mantis.Rendering/Animation.cs)
+- [Skeletal animation](docs/animation.md) with clip blending, CPU or GPU skinning and [full-body IK](docs/animation.md#full-body-ik) with foot placement
 - [Physically based materials](docs/materials.md) with metallic, roughness, normal and emissive maps, [transparency and refraction](docs/surface-maps.md)
 - Custom GLSL [vertex and surface shaders](docs/surface-shaders.md), [screen effects](docs/screen-shaders.md) and per-instance material parameters
 - [Texture compression](docs/preparation.md), [procedural texture baking](docs/finishes.md), [mesh simplification and ray colliders](docs/mesh-details.md)
