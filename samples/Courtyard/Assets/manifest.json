@@ -1,0 +1,11 @@
+{
+  "scenes": {
+    "doorway": "courtyard.glb"
+  },
+  "meshes": {
+    "lantern": "lantern.glb"
+  },
+  "fonts": {
+    "ui": "ui.ttf"
+  }
+}

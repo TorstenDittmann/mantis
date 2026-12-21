@@ -42,7 +42,7 @@ jobs:
         # geometry: eviction, residency, visibility, the render graph, audits, mesh detail, debug passes and animation.
         # materials: PBR, prepared surface, vertex, unlit, input, screen and resolve functions, particles,
         #   hot reload, samplers, glass, decals and soft edges.
-        # post: HDR, bloom, TAA, reflections, grading, fonts and dynamic resolution.
+        # post: HDR, bloom, TAA, reflections, grading, fonts, dynamic resolution and The Courtyard's route.
         # lighting: the pipeline cache, local and clustered lights, cascades, atmosphere, weather and IBL.
         shard: [input, export, web, geometry, materials, post, lighting]
     steps:
@@ -159,6 +159,9 @@ jobs:
       - name: Check fixed render scales, a sharp HUD and two crossings of an expensive view with dynamic resolution on Vulkan and WebGPU
         if: matrix.shard == 'post'
         run: dotnet run tests/resolution-smoke.cs
+      - name: Compare The Courtyard in daylight, at sunset, in rain and dry on the desktop and in the browser
+        if: matrix.shard == 'post'
+        run: dotnet run tests/courtyard-smoke.cs
       - name: Time each effect's first frame with a cold and a warm pipeline cache, and invalidate it by shader edits and driver changes, on Vulkan and WebGPU
         if: matrix.shard == 'lighting'
         run: dotnet run tests/pipeline-cache-smoke.cs

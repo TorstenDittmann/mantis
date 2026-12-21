@@ -1,0 +1,90 @@
+# The Courtyard
+
+[3D plan](../../docs/high-end-3d.md#the-courtyard) · [Route test](../../tests/courtyard-smoke.cs) · [Route check](../../tools/routes/courtyard.json)
+
+[![The square, the arch, the door and the hall in daylight, at sunset and in rain](../../docs/courtyard.jpg)](../../docs/courtyard.jpg)
+
+A small European square to walk, climb and look around in. The way to the lantern in the hall is locked, and the key hangs on a terrace above the square. Climb the trellis, take the key, come down the stair, draw the bolt on the gate, walk through the shaded arch, unlock the door and light the lantern.
+
+One recorded route plays the whole visit in 45 seconds. It runs in daylight, at sunset and in rain with the same input, so any tick can be compared across them. The scene joins the engine's weather, shadows, lamps, reflections, room acoustics, climbing, camera rigs and skeletal animation, and adds no engine code of its own.
+
+| Ticks | Where | What to look for |
+| --- | --- | --- |
+| 1–70 | Square | The fixed view from the far edge |
+| 71–396 | Follow | Across the square to the trellis |
+| 397–555 | Trellis | Each hand stays on its batten while the body rises. At the top the traveller pulls up onto the terrace |
+| 751 | Terrace | The key, then along the balustrade and down the stair |
+| 1403 | Gate | The bolt and the swinging gate |
+| 1775–2066 | Square and arch | Wet setts at a grazing angle, lamps in the paving, dry flagstones under cover |
+| 2067–2323 | Door | Contact shadows, the brass handle and glass, and the hall through the open door |
+| 2324–2731 | Hall | Window light and firelight, then the lantern |
+
+## Run it
+
+Build the CLI with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll`. The seed picks the light and weather.
+
+| Seed | Condition |
+| --- | --- |
+| 0 | Daylight |
+| 1 | Sunset |
+| 2 | Rain, 150 seconds after it started, so the paving is soaked |
+| 3 | The rain's light on dry stone, the reference for the wet surfaces |
+
+```sh
+mantis play --project samples/Courtyard --seed 2
+mantis run --project samples/Courtyard --seed 2 --verify --expect-complete --save rain.json
+mantis inspect --project samples/Courtyard rain.json hands --tick 450
+mantis export web --project samples/Courtyard --out artifacts/courtyard
+dotnet run tests/courtyard-smoke.cs -- --headless
+```
+
+`run`, `inspect` and the headless test need no GPU, window or sound device. Add `?seed=1` to the exported page for sunset.
+
+| Action | Keyboard and mouse |
+| --- | --- |
+| Walk, run | WASD, Shift |
+| Look | Mouse |
+| Climb | Walk into the trellis. C lets go |
+| Take, open, light | F |
+| Next light or weather | R |
+| Follow camera or the fixed cameras | Tab |
+
+The fixed cameras hand over as the traveller walks: the far edge of the square, under the arch, beside the door and the hall.
+
+## Compare images
+
+Screen reflections and temporal anti-aliasing read the previous frames. A single `capture` has none, so its wet paving misses the lamps. Capture a short sequence and use its last frame. Eight frames of history are enough:
+
+```sh
+mantis sequence --project samples/Courtyard --seed 2 --tick 1852 --until 1860 --quality standard \
+  --width 1920 --height 1080 --out artifacts/courtyard-rain
+mantis sequence --project samples/Courtyard --seed 3 --tick 1852 --until 1860 --quality standard \
+  --width 1920 --height 1080 --out artifacts/courtyard-dry
+```
+
+The [route file](../../tools/routes/courtyard.json) pins 1920 × 1080 at the standard preset, the rain seed and five segments with their tolerance. Use it with the [route tool](../../docs/route-checks.md) to compare two revisions on one device.
+
+[The route test](../../tests/courtyard-smoke.cs) replays all four seeds and requires identical events, positions and hands on every tick. It then renders the arch and the door on the desktop and in Chromium at 640 × 360 and the review preset. The open paving must differ clearly between rain and dry stone, the flagstones under the arch less than a quarter as much, and the two hosts by less than 3/255 on average.
+
+## Light
+
+The renderer's sun is white and has a fixed strength. [Mood.cs](Mood.cs) therefore gets the color and brightness of the sunlight from the white balance and the exposure. Every other light, the sky, the lamps and the fog are written down as they should look in the image and divided by the same factor. The low orange sun at sunset is this white balance, not a colored sun.
+
+Light inside comes from environment maps baked at startup for the square, the passage and the hall, plus the lamps and the fire. There is no baked or bounced light between surfaces, so a wall does not pick up color from the paving in front of it.
+
+Rain uses few of the engine's own streaks, because they are wide close to the camera, and draws fine ones as thin transparent boxes. They wrap around the camera and stop at the arch and the hall.
+
+## Files
+
+- [Level.cs](Level.cs) holds the measurements in meters, the colliders and the sheltered boxes. [Architecture.cs](Architecture.cs) builds the masonry, timber, ironwork, planting and furniture with [Mason.cs](Mason.cs).
+- [View.cs](View.cs) draws the scene and [Traveller.cs](Traveller.cs) builds the skinned figure, its clips and the animation graph.
+- [Sounds.cs](Sounds.cs) synthesizes the fountain, rain, fire, footsteps and mechanisms.
+- [Route.cs](Route.cs) is the recorded input, written as legs. [Game.cs](Game.cs) holds the rules, cameras and state.
+
+**Provenance.** Everything here is made for Mantis and ships under the repository's [MIT license](../../LICENSE), except the font. `courtyard.glb`, the door and its arch, and `lantern.glb` come from [Threshold](../Threshold/README.md), where their generator is kept. The plaster, limestone, oak, iron and linen finishes are generated from [Art/finishes.json](Art/finishes.json) with pinned seeds. The interface uses Noto Sans under the [SIL Open Font License](Assets/ui-OFL.txt).
+
+## Known limits
+
+- Feet are not fitted to the stair treads, so a foot can cut slightly into a step on the way down.
+- The first frame after a camera cut has no history. In rain its reflections appear one frame later.
+- Frame time is not qualified. The target is 1920 × 1080 at the standard preset with p95 at or below 16.67 ms on an Apple M3 Pro. Software renderers cannot show that.
