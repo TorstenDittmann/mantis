@@ -1,0 +1,13 @@
+**ANIM-02 · [State machines, blend spaces and layer masks](https://github.com/TorstenDittmann/mantis/issues/293)**
+
+[`Animator`](../../src/Mantis.Rendering/Animator.cs) adds layered state machines over the existing clips. Parameters are floats, bools and one-update triggers. Transitions take conditions, an exit time, a duration and optional phase matching. Cross-fades use smoothstep weights, and an interrupting transition continues from the current weights. Directional blend spaces use polar gradient bands and optionally match their playback speed to the velocity parameters. Upper layers override through a per-bone `BoneMask` or add their difference from the bind pose. `Capture` and `Restore` snapshot every time and weight, so checkpointed replay seeks land inside a fade with the same pose. `FootSlide` measures horizontal travel of a planted foot. See [the animation guide](../animation.md#state-machines).
+
+The new [Drillyard](../../samples/Drillyard) sample generates an original 17-bone mannequin and 19 clips in code, with IK-authored strides. Its 1,380-tick drill walks, strafes, runs, jumps, crouch-walks, reloads on the move through a masked layer, backpedals and pivots, always turning. It exposes foot contacts, slide totals, state weights and the largest joint change per tick.
+
+Verification on Linux:
+
+- `dotnet test tests/Mantis.Tests -c Release --filter FullyQualifiedName~AnimatorTests`: 13 passed. They cover blend weights, matched speeds, transitions, interrupted fades, masks, additive layers, snapshots and a `GameSession` that seeks through checkpoints into fades.
+- `dotnet run tests/drillyard-smoke.cs` passed. At a steady velocity, peak slide stayed between 0.1 and 0.28 m/s while turning at 0.4 to 0.8 rad/s. Idle and rest did not slide. Starts and stops reached 1.5 to 2.8 m/s for a few ticks, because a blend from idle into a stride moves the planted foot. The largest joint change within 30 ticks of a state change was 11.9° per tick, against 9.9° in ordinary running. Fifteen seeks into fades, forward and back, matched an uninterrupted run for 45 ticks each.
+- `dotnet run tests/examples-smoke.cs` passed with the new Drillyard replay. Captures at ticks 120 to 1240 rendered on Mesa Lavapipe. The browser export was not tested.
+
+Remaining for ANIM-02 or its follow-ups: sliding at starts, stops and turns needs foot locking or IK ([`ANIM-05`](https://github.com/TorstenDittmann/mantis/issues/296)) or dedicated clips ([`ANIM-04`](https://github.com/TorstenDittmann/mantis/issues/295)). Blend spaces match speed exactly, but only match direction exactly along an axis or between clips with similar cycles. There is no root motion extraction yet. A licensed humanoid rig should repeat the drill.

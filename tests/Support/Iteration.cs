@@ -3,12 +3,16 @@ using System.Text.Json.Nodes;
 namespace Mantis.TestSupport;
 
 /// <summary>A report that cannot be measured or compared: invalid samples, a mismatched baseline or noisy timings.</summary>
-public sealed class BudgetError(string message) : Exception(message);
+public class BudgetError(string message) : Exception(message);
+
+/// <summary>Valid timings too noisy to compare. The run is inconclusive, not failed: repeat it on a quieter machine.</summary>
+public sealed class UnstableTimings(string message) : BudgetError(message);
 
 /// <summary>Timing summaries and budget comparisons for benchmarks/iteration.cs.</summary>
 public static class Iteration
 {
     public const string Schema = "mantis.iteration/1";
+    public const string BudgetSchema = "mantis.iteration-budgets/1";
     public static readonly string[] Metrics = ["create", "coldBuild", "noChange", "edit", "assetChange", "assetCached", "inspectLate"];
 
     private static void Require(bool ok, string message)
@@ -73,12 +77,38 @@ public static class Iteration
             foreach (var result in new[] { old, fresh })
             {
                 Require(result["samplesMs"]!.AsArray().Count == count, $"Incorrect trial count for {name}");
-                Require((double)result["madMs"]! <= (double)result["medianMs"]! * .15, $"Unstable {name} timings. Repeat on a quiet runner.");
+                if ((double)result["madMs"]! > (double)result["medianMs"]! * .15)
+                    throw new UnstableTimings($"Unstable {name} timings. Repeat on a quiet runner.");
             }
             // CLI startup and short file operations have a larger fixed component of scheduling noise.
             var limit = Math.Round((double)old["medianMs"]! * 1.20 + 25, 3);
             if ((double)fresh["medianMs"]! > limit)
                 failures.Add(new JsonObject { ["metric"] = name, ["allowedMs"] = limit, ["observedMs"] = fresh["medianMs"]!.DeepClone() });
+        }
+        return failures;
+    }
+
+    /// <summary>
+    /// Check each median against the agreed ceiling for the report's runner class and return the metrics over budget.
+    /// Ceilings are absolute, so they catch large regressions even where two runs cannot be compared closely.
+    /// </summary>
+    public static JsonArray Ceilings(JsonNode budgets, JsonNode report)
+    {
+        Require((string?)budgets["schema"] == BudgetSchema && (string?)report["schema"] == Schema, "Incompatible budget or report schema");
+        var label = report["environment"]?["label"] is JsonValue l && l.TryGetValue<string>(out var s) && s.Length > 0 ? s : null;
+        Require(label is not null, "Budget checks require a named runner");
+        var ceilings = budgets["runners"]?[label!]?["medianMs"] as JsonObject;
+        Require(ceilings is not null, $"No agreed budgets for runner {label}");
+        var failures = new JsonArray();
+        foreach (var name in Metrics)
+        {
+            Require(ceilings![name] is JsonValue c && c.TryGetValue<double>(out var limit) && limit > 0, $"Missing budget for {name}");
+            var fresh = Summary(report["metrics"]?[name]?["samplesMs"]);
+            if ((double)fresh["medianMs"]! > (double)ceilings[name]!)
+                failures.Add(new JsonObject
+                {
+                    ["metric"] = name, ["rule"] = "ceiling", ["allowedMs"] = ceilings[name]!.DeepClone(), ["observedMs"] = fresh["medianMs"]!.DeepClone(),
+                });
         }
         return failures;
     }
