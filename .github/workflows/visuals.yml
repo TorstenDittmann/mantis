@@ -37,7 +37,7 @@ jobs:
       fail-fast: false
       matrix:
         # input: native frames, MCP sequences, command replay, input devices, menus, windows and profiles.
-        # export: cross-platform export, world budgets and the standalone desktop player.
+        # export: cross-platform export, world budgets, the standalone desktop player and route regression checks.
         # web: WebAssembly physics, browser hosts, recorded-run takeover, asset packs, looping sounds and detached bundles.
         # geometry: eviction, residency, visibility, the render graph, audits, mesh detail, debug passes and animation.
         # materials: PBR, prepared surface, vertex, unlit, input, screen and resolve functions, particles,
@@ -193,10 +193,10 @@ jobs:
         if: matrix.shard == 'materials'
         run: dotnet run tests/soft-smoke.cs
       - name: Record the Glasshouse route, then find an injected missing shadow by frame and an injected expensive pass by stage
-        if: matrix.shard == 'geometry'
+        if: matrix.shard == 'export'
         run: dotnet run tests/route-check-smoke.cs -- --out artifacts/route-check
       - name: Keep the route records and comparisons
-        if: always() && matrix.shard == 'geometry'
+        if: always() && matrix.shard == 'export'
         uses: actions/upload-artifact@v7
         with:
           name: route-check
