@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Mantis.Graphics;
 using Mantis.Rendering;
 #if WEB
 using System.Runtime.InteropServices.JavaScript;
@@ -60,6 +61,10 @@ internal static partial class Program
         return [.. indices];
     }
 
+    // Keep the floor fixed and rebuild the other casters. The warm cache must recreate both
+    // 2D and array bindings, including those of the fog and prepared material pipelines.
+    private static readonly Instance[] Floor = [new(Matrix4x4.Identity, Vector4.One)];
+    private static readonly Scene Courtyard = new() { ClearColor = new(.35f, .45f, .6f, 1) };
     private static readonly Mesh Ground = new(
         [
             new(new(-8, 0, 6), Vector3.UnitY, Vector4.One, new(0, 0)), new(new(8, 0, 6), Vector3.UnitY, Vector4.One, new(1, 0)),
@@ -72,22 +77,21 @@ internal static partial class Program
     {
         var on = new HashSet<string>(_fixture.Effects.Take(step + 1));
         var eye = new Vector3(.4f * frame * .01f, 2.2f, 5.5f);
-        var scene = new Scene
-        {
-            ViewProjection = Matrix4x4.CreateLookAt(eye, new(0, .8f, -2), Vector3.UnitY)
-                * Matrix4x4.CreatePerspectiveFieldOfView(.9f, 1.5f, .1f, 60),
-            Lighting = new Lighting(Matrix4x4.Identity, new(eye, .5f + frame * .02f),
-                new(Vector3.Normalize(new Vector3(-.6f, .7f, .35f)), 2.2f), default, default),
-            ClearColor = new(.35f, .45f, .6f, 1)
-        };
-        scene.Batches.Add(new(Ground, [new(Matrix4x4.Identity, Vector4.One)]));
+        // Retain the fitted sun projections across camera motion, as a game would.
+        var scene = Courtyard;
+        scene.Batches.Clear();
+        scene.ViewProjection = Matrix4x4.CreateLookAt(eye, new(0, .8f, -2), Vector3.UnitY)
+            * Matrix4x4.CreatePerspectiveFieldOfView(.9f, 1.5f, .1f, 60);
+        scene.Lighting = new Lighting(Matrix4x4.Identity, new(eye, .5f + frame * .02f),
+            new(Vector3.Normalize(new Vector3(-.6f, .7f, .35f)), 2.2f), default, default);
+        scene.Batches.Add(new(Ground, Floor));
         scene.Batches.Add(new(Stone, [
             new(Matrix4x4.CreateScale(1.2f, 2.4f, 1.2f) * Matrix4x4.CreateTranslation(-2, 1.2f, -2), Vector4.One),
             new(Matrix4x4.CreateScale(4, .3f, 1) * Matrix4x4.CreateTranslation(1.5f, .15f, -4), Vector4.One)
         ]));
         scene.Batches.Add(new(Metal, [new(Matrix4x4.CreateScale(1) * Matrix4x4.CreateRotationY(.6f) * Matrix4x4.CreateTranslation(1.2f, .5f, -1), Vector4.One)]));
         if (on.Contains("cascades"))
-            scene.SunShadows = new SunShadows { Cascades = 2, Distance = 20, Resolution = 1024, ContactLength = .2f };
+            scene.SunShadows = new SunShadows { Cascades = 2, Distance = 20, Resolution = 1024, ContactLength = .2f, ReuseTiles = true };
         if (on.Contains("localLights"))
             scene.LocalLights =
             [
@@ -127,6 +131,12 @@ internal static partial class Program
         return scene;
     }
 
+    private static void CheckLayers(GpuHost host, int step)
+    {
+        if (_fixture.Effects[step] == "surface" && !host.MovingSunDepth)
+            throw new InvalidOperationException("Expected the prepared surface and fog to sample both sun layers.");
+    }
+
 #if WEB
     private static readonly WebRenderer Renderer = new();
     public static void Main() { }
@@ -138,7 +148,11 @@ internal static partial class Program
     public static int Steps() => _fixture.Effects.Length;
 
     [JSExport]
-    public static void Render(int step, int frame) => Renderer.Render(Build(step, frame));
+    public static void Render(int step, int frame)
+    {
+        Renderer.Render(Build(step, frame));
+        CheckLayers(Renderer.Host, step);
+    }
 
     [JSExport]
     public static string Effects() => string.Join(",", Renderer.Host.ActiveEffects);
@@ -172,6 +186,7 @@ internal static partial class Program
             host.Draw(Build(step, 0));
             double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             var after = host.Pipelines;
+            CheckLayers(host, step);
             host.Draw(Build(step, 1), $"{step}.png");
             Console.WriteLine(JsonSerializer.Serialize(new Step(_fixture.Effects[step], ms, after.Compiled - before.Compiled,
                 after.Hits - before.Hits, after.CompileMs - before.CompileMs, [.. host.ActiveEffects]), ProbeJson.Default.Step));

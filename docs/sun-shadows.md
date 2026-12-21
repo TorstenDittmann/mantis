@@ -29,6 +29,7 @@ Without `SunShadows` the hosts keep the single map in `Lighting.LightViewProject
 | `CacheMargin` | 0.1 | Extra map radius around each slice, as a fraction of the slice. A map holds still until its slice reaches the margin. Zero refits every frame. |
 | `CacheStatic` | true | Keep static casters in a second atlas and redraw them only when their map or the static caster set changes. |
 | `ReuseTiles` | false | With `CacheStatic`, invalidate only affected tiles and reuse the sampled depth when complete. |
+| `LayeredDepth` | true | With `CacheStatic` and `ReuseTiles`, render moving casters in a separate depth layer. |
 
 ## How the cascades stay stable
 
@@ -60,7 +61,11 @@ Each cascade uses 12 fixed Poisson taps with the radius given by `Softness`. Bec
 
 Set `scene.SunShadows = new SunShadows { ReuseTiles = true }` to narrow invalidation to changed projections and tiles touched by added or removed casters. A replacement checks both old and new bounds and cascade masks. While the eye moves, new casters draw immediately over a populated cache and join the static set once the eye stops. A removed caster invalidates its old tiles immediately.
 
-When every caster is cached and the sampled atlas is still complete, `GpuHost.ReusedSunDepth` is true. That frame skips the entire sun draw and copy. A moving overlay, including one left from the previous frame, requires a fresh copy when using the cache. At four 2048² tiles this costs 64 MiB per frame. Local maps still draw independently.
+With tile reuse, the default `LayeredDepth` keeps cached depth in layer zero of a 2D texture array. The moving pass clears and draws only layer one. Lit surfaces and fog use the nearer of the two depths at each shadow tap before filtering. This costs a second depth sample per tap while both layers contribute. The array uses the same texture slot as the single map.
+
+When the last moving caster leaves, lighting immediately samples layer zero alone. If no cached tile changed, `GpuHost.ReusedSunDepth` is true and the renderer skips the entire sun draw. Local maps still draw independently. Full redraws on a cache miss or bypass use layer zero alone.
+
+Set `LayeredDepth = false` to compare with the copy path at the same quality. That path restores the sampled atlas before drawing a moving overlay and once when the overlay disappears. Four 2048² tiles cost 64 MiB per restore. Compare total frame time on your target GPU, including the cost of sampling the layers.
 
 Ranged [resident pages](visibility.md#resident-shadow-casters) can enter this cache. A changed eye invalidates their range selection. A custom vertex program stays dynamic by default. Only set `Batch.ShadowMotion` to `ShadowVertexMotion.Fixed` if the silhouette depends solely on immutable geometry, instances and material, or to `Eye` if it also depends on the camera position. Material replacement invalidates this depth. Keep time, wind, light and other frame-dependent displacements dynamic. Supply conservative `Batch.Bounds` for displacement outside the mesh bounds. These hints never freeze dynamic arrays, skinning or built-in sway.
 
@@ -86,7 +91,7 @@ Depth bias can detach a shadow from the object that casts it. With `ContactLengt
 
 ## Memory and profiles
 
-The atlas holds `Cascades × Resolution` by `Resolution` 32-bit depth texels. Four 1024 tiles take 16 MiB. The static cache adds a second atlas of the same size while any static caster is present. Reducing the count replaces the atlas, so a disabled cascade frees its tile. Removing `SunShadows` restores the square map. The depth prepass adds one full-resolution depth target, which is released when contact shadows are off.
+The atlas holds `Cascades × Resolution` by `Resolution` 32-bit depth texels. Four 1024² tiles take 16 MiB. The copy path adds another atlas of the same size while static casters are cached. The layered path allocates both layers up front, even before a caster qualifies for caching. Four 2048² tiles use 128 MiB in either case once the cache is populated. Reducing the cascade count replaces the atlas. Removing `SunShadows` restores the square map. The depth prepass adds one full-resolution depth target, which is released when contact shadows are off.
 
 Each cascade draws only the casters inside its own projection. Both hosts test every block of 64 instances against the cascade's matrix and skip the rest, see [instance blocks](visibility.md#instance-blocks-per-pass). The static cache culls the same way, so a held map keeps its culled set until it moves. [Resident pages](visibility.md#resident-scenes) keep this independent caster test even when the main camera uses GPU culling. With `GpuDrivenShadows` each selected light receives a separate indirect command per intersecting page. Ranged pages require `ReuseTiles` for caching. `passes.shadow.cascades` lists draw calls and triangles per cascade in atlas order on both hosts. With the static cache these count what was drawn this frame. `redrawn` tells whether the static casters were drawn again and `cachedTriangles` how many triangles the cascade reused. `GpuHost.StaticCascadeRedraws` and `CachedCascadeStats` report the same. The shadow totals also include local light faces. Indirect triangles require native count readback. `passes.depth` reports the prepass, and `shadowCascades` the active count. See [frame profiling](render-profiling.md).
 
@@ -98,4 +103,4 @@ Each cascade draws only the casters inside its own projection. Both hosts test e
 dotnet run tests/cascades-smoke.cs -- --out artifacts/cascades
 ```
 
-A second scene compares resident CPU draws with uncached depth against GPU shadow lists with tile reuse. It checks full sun depth and colour on both hosts, including edits, streaming, a moving caster, budget fallback, range changes, local lights and the single-map path. See [measurements and coverage](progress/2026-12-20-resident-shadows.md).
+A second scene compares resident CPU draws with uncached depth against GPU shadow lists with tile reuse. It checks full sun depth and colour on both hosts, including edits, streaming, a moving caster, budget fallback, range changes, local lights and the single-map path. It switches between copy and array layouts in fog and checks that removing a moving caster leaves no stale depth. See [resident shadow measurements](progress/2026-12-20-resident-shadows.md) and [layered depth results](progress/2026-12-20-layered-sun-depth.md).

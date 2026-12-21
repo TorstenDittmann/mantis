@@ -357,7 +357,8 @@ public static unsafe partial class Api
                 w.Write(shader.Samplers);
                 w.Write(shader.Uniforms);
                 w.Write(shader.Multisampled);
-                w.Write(shader.Volumes);
+                // 16 texture slots per stage. Earlier recipes have zeroes in the high half.
+                w.Write(shader.Volumes | (shader.DepthArrays << 16));
             }
             var i = pipeline.Info;
             w.Write((int)i.PrimitiveType);
@@ -408,7 +409,8 @@ public static unsafe partial class Api
                 Samplers = r.ReadUInt32(),
                 Uniforms = r.ReadUInt32(),
                 Multisampled = r.ReadUInt32(),
-                Volumes = r.ReadUInt32(),
+                Volumes = r.ReadUInt16(),
+                DepthArrays = r.ReadUInt16(),
                 Stage = s == 0 ? GPUShaderStage.Vertex : GPUShaderStage.Fragment
             };
             if (!cache.Modules.TryGetValue(hash, out shader.Module))

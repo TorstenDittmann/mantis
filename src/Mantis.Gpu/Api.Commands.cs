@@ -123,6 +123,8 @@ public static unsafe partial class Api
         var commands = Get<CopyPass>(copyPass).Commands;
         var transfer = Get<TransferBuffer>(source.TransferBuffer);
         var texture = Get<Texture>(destination.Texture);
+        if (texture.ArrayView != 0)
+            throw new NotSupportedException("Populate depth array layers with render passes or texture copies.");
         var (rowBytes, rows) = Footprint(texture.Format, destination.W, destination.H);
         var (sourceRowBytes, sourceRows) = Footprint(texture.Format,
             source.PixelsPerRow != 0 ? source.PixelsPerRow : destination.W, source.RowsPerLayer != 0 ? source.RowsPerLayer : destination.H);
@@ -187,12 +189,12 @@ public static unsafe partial class Api
         var from = new N.TexelCopyTextureInfo
         {
             Texture = Get<Texture>(source.Texture).Handle, MipLevel = source.MipLevel,
-            Origin = new N.Origin3D { X = source.X, Y = source.Y }, Aspect = N.TextureAspect.All
+            Origin = new N.Origin3D { X = source.X, Y = source.Y, Z = source.Layer }, Aspect = N.TextureAspect.All
         };
         var to = new N.TexelCopyTextureInfo
         {
             Texture = Get<Texture>(destination.Texture).Handle, MipLevel = destination.MipLevel,
-            Origin = new N.Origin3D { X = destination.X, Y = destination.Y }, Aspect = N.TextureAspect.All
+            Origin = new N.Origin3D { X = destination.X, Y = destination.Y, Z = destination.Layer }, Aspect = N.TextureAspect.All
         };
         var size = new N.Extent3D { Width = w, Height = h, DepthOrArrayLayers = Math.Max(d, 1) };
         W.CommandEncoderCopyTextureToTexture(commands.Encoder, &from, &to, &size);
@@ -218,6 +220,8 @@ public static unsafe partial class Api
     {
         var commands = Get<CopyPass>(copyPass).Commands;
         var texture = Get<Texture>(source.Texture);
+        if (source.Layer != 0 && (texture.ArrayView == 0 || source.Layer >= texture.Layers))
+            throw new ArgumentOutOfRangeException(nameof(source));
         var transfer = Get<TransferBuffer>(destination.TransferBuffer);
         var (rowBytes, rows) = Footprint(texture.Format, source.W, source.H);
         uint aligned = (rowBytes + 255) & ~255u;
@@ -228,7 +232,7 @@ public static unsafe partial class Api
         var from = new N.TexelCopyTextureInfo
         {
             Texture = texture.Handle, MipLevel = source.MipLevel,
-            Origin = new N.Origin3D { X = source.X, Y = source.Y },
+            Origin = new N.Origin3D { X = source.X, Y = source.Y, Z = source.Layer },
             Aspect = texture.Depth ? N.TextureAspect.DepthOnly : N.TextureAspect.All
         };
         var to = new N.TexelCopyBufferInfo
@@ -354,7 +358,7 @@ public static unsafe partial class Api
         {
             var texture = Get<Texture>(depth.Texture);
             samples = texture.Samples;
-            depthAttachment.View = texture.View;
+            depthAttachment.View = texture.DepthLayer(depth.Layer);
             depthAttachment.DepthLoadOp = Load(depth.LoadOp);
             depthAttachment.DepthStoreOp = depth.StoreOp == GPUStoreOp.Store ? N.StoreOp.Store : N.StoreOp.Discard;
             depthAttachment.DepthClearValue = depth.ClearDepth;
@@ -459,8 +463,8 @@ public static unsafe partial class Api
         var device = commands.Device;
         if (pass.TexturesDirty || pass.Variant == null)
         {
-            var variant = Build(pipeline, Signature(pipeline.Fragment.Samplers, pass.FragmentTextures),
-                Signature(pipeline.Vertex.Samplers, pass.VertexTextures))
+            var variant = Build(pipeline, Signature(pipeline.Fragment, pass.FragmentTextures),
+                Signature(pipeline.Vertex, pass.VertexTextures))
                 ?? throw new InvalidOperationException($"Pipeline variant failed: {GetError()}");
             if (variant != pass.Variant)
             {
@@ -469,9 +473,9 @@ public static unsafe partial class Api
                 pass.UniformVersion = -1;
             }
             W.RenderPassEncoderSetBindGroup(pass.Handle, 0,
-                TextureGroup(commands, variant.VertexTextures, pass.VertexTextures, pipeline.Vertex.Samplers), 0, null);
+                TextureGroup(commands, variant.VertexTextures, pass.VertexTextures, pipeline.Vertex), 0, null);
             W.RenderPassEncoderSetBindGroup(pass.Handle, 2,
-                TextureGroup(commands, variant.FragmentTextures, pass.FragmentTextures, pipeline.Fragment.Samplers), 0, null);
+                TextureGroup(commands, variant.FragmentTextures, pass.FragmentTextures, pipeline.Fragment), 0, null);
             pass.TexturesDirty = false;
         }
         if (pass.UniformVersion != commands.UniformVersion)
@@ -525,8 +529,9 @@ public static unsafe partial class Api
         W.RenderPassEncoderSetBindGroup(pass.Handle, group, bindGroup, count, offsets);
     }
 
-    private static nint TextureGroup(CommandBuffer commands, nint layout, GPUTextureSamplerBinding[] bindings, uint count)
+    private static nint TextureGroup(CommandBuffer commands, nint layout, GPUTextureSamplerBinding[] bindings, Shader shader)
     {
+        uint count = shader.Samplers;
         var device = commands.Device;
         if (count == 0) return device.EmptyGroup;
         Span<nint> items = stackalloc nint[(int)count * 2];
@@ -536,7 +541,7 @@ public static unsafe partial class Api
                 throw new InvalidOperationException($"Sampler slot {i} is unbound.");
             var texture = Get<Texture>(bindings[i].Texture);
             var sampler = Get<Sampler>(bindings[i].Sampler);
-            items[2 * i] = texture.View;
+            items[2 * i] = (shader.DepthArrays & (1u << i)) == 0 ? texture.View : texture.ArrayView;
             // An unfilterable texture takes a nearest sampler with the same wrapping.
             items[2 * i + 1] = texture.Unfilterable && sampler.Filtering ? Unfiltered(device, sampler.Address) : sampler.Handle;
         }

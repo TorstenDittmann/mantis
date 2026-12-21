@@ -101,7 +101,7 @@ These sizes describe engine-owned resources. Physical residency and device-wide 
 
 Compare `GpuHost.GpuDriven = false` with the default on the same placements. For native workload counts only, set `GpuHost.CaptureResidentCounts = true`. It copies the counts into one transfer buffer and waits for them. Leave it off when timing frames. Browsers never block for this readback. GPU render-stage timestamps exclude the compute passes, so compare end-to-end frame times too.
 
-For [cached sun shadows](sun-shadows.md#reuse-unchanged-tiles), `reusedSunDepth` means the sampled atlas needed neither a copy nor a draw. Local lights can still contribute draws. `staticCascadeCopyBytes` measures requested copies and `staticCascadeBypassed` indicates a full redraw after repeated invalidation. Enable native count capture before warming the cache to include indirect triangles in `cachedTriangles`. Enabling it later forces a refill.
+For [cached sun shadows](sun-shadows.md#reuse-unchanged-tiles), `layeredSunDepth` means the sun atlas has two layers. `movingSunDepth` means lighting samples both this frame. `reusedSunDepth` means the sun needed neither a copy nor a draw. Local lights can still contribute draws. `staticCascadeCopyBytes` measures requested copies and `staticCascadeBypassed` indicates a full redraw after repeated invalidation. Enable native count capture before warming the cache to include indirect triangles in `cachedTriangles`. Enabling it later forces a refill.
 
 ## Browser
 

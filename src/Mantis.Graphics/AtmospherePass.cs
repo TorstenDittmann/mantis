@@ -33,7 +33,8 @@ public partial class GpuHost
         var pass = Require(BeginGPURenderPass(commands, colors, 1, nint.Zero));
         try
         {
-            BindGPUGraphicsPipeline(pass, _fogPipeline);
+            _variant = new(UnusedFeatures.None, MovingSunDepth);
+            BindGPUGraphicsPipeline(pass, Specialized(_fogPipeline));
             ReadOnlySpan<GPUTextureSamplerBinding> textures =
             [
                 SceneDepthBinding,
@@ -54,7 +55,7 @@ public partial class GpuHost
 
     private void ReleaseAtmosphere()
     {
-        if (_fogPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _fogPipeline);
+        if (_fogPipeline != 0) ReleasePipeline(_fogPipeline);
         _fogPipeline = 0;
     }
 }

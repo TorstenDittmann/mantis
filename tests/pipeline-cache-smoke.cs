@@ -231,11 +231,15 @@ async Task Web(string root, JsonObject original, JsonObject edited, string? outp
             () => new Promise((resolve, reject) => {
                 const open = indexedDB.open('mantis-pipelines', 1);
                 open.onsuccess = () => {
-                    const store = open.result.transaction('adapters', 'readwrite').objectStore('adapters');
-                    const all = store.openCursor();
+                    // Keep the page alive until the new driver stamp is committed. Exhausting
+                    // the cursor alone still lets a closing tab abort the write.
+                    const transaction = open.result.transaction('adapters', 'readwrite');
+                    transaction.oncomplete = () => { open.result.close(); resolve(); };
+                    transaction.onabort = () => reject(transaction.error);
+                    const all = transaction.objectStore('adapters').openCursor();
                     all.onsuccess = () => {
                         const cursor = all.result;
-                        if (!cursor) return resolve();
+                        if (!cursor) return;
                         cursor.update({ ...cursor.value, driver: cursor.value.driver + ' (older driver)' });
                         cursor.continue();
                     };

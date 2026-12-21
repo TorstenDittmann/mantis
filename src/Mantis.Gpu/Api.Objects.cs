@@ -45,6 +45,24 @@ public static unsafe partial class Api
         public bool Volume;
         public uint Layers = 1;
         public nint[]? LevelViews;
+        public nint ArrayView;
+        public nint[]? LayerViews;
+
+        public nint DepthLayer(uint index)
+        {
+            if (index == 0) return View;
+            if (ArrayView == 0 || index >= Layers) throw new ArgumentOutOfRangeException(nameof(index));
+            LayerViews ??= new nint[Layers];
+            if (LayerViews[index] == 0)
+            {
+                var info = N.TextureViewDescriptor.Init;
+                info.Dimension = N.TextureViewDimension._2D;
+                info.BaseArrayLayer = index;
+                info.ArrayLayerCount = 1;
+                LayerViews[index] = N.Gpu.TextureCreateView(Handle, &info);
+            }
+            return LayerViews[index];
+        }
 
         public nint LevelView(uint level)
         {
@@ -91,7 +109,7 @@ public static unsafe partial class Api
     {
         public nint Module;
         public GPUShaderStage Stage;
-        public uint Samplers, Uniforms, Multisampled, Volumes;
+        public uint Samplers, Uniforms, Multisampled, Volumes, DepthArrays;
         public string Entry = "main";
         // The SHA-256 of the WGSL text, kept only while a pipeline cache is open.
         public string? Hash;

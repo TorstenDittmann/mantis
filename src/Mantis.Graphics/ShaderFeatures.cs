@@ -28,12 +28,17 @@ internal enum UnusedFeatures
 
 public partial class GpuHost
 {
-    // The lit, mapped and surface programs that can be specialized, and the arguments that rebuild them.
-    private readonly Dictionary<nint, Func<UnusedFeatures, nint>> _specializable = [];
-    private readonly Dictionary<(nint Pipeline, UnusedFeatures Unused), nint> _specialized = [];
-    private UnusedFeatures _unused;
+    // The texture view dimension is a binding contract, even when MANTIS_SPECIALIZE=0.
+    private readonly record struct ShaderVariant(UnusedFeatures Unused, bool LayeredSun)
+    {
+        public uint DepthArraySlots => LayeredSun ? 1u << 1 : 0;
+    }
 
-    /// <summary>Specialized lit programs currently resident, beside the general ones.</summary>
+    private readonly Dictionary<nint, Func<ShaderVariant, nint>> _specializable = [];
+    private readonly Dictionary<(nint Pipeline, ShaderVariant Variant), nint> _specialized = [];
+    private ShaderVariant _variant;
+
+    /// <summary>Specialized surface and fog programs resident alongside the general ones.</summary>
     public int SpecializedPipelines => _specialized.Count;
 
     /// <summary>
@@ -47,10 +52,34 @@ public partial class GpuHost
     private static readonly Regex FeatureConstant =
         new(@"@id\((\d+)\) override (NO_[A-Z_]+): bool = (?:true|false);", RegexOptions.CultureInvariant);
 
-    internal static byte[] SpecializeShader(byte[] code, UnusedFeatures unused)
+    // The generated shaders use slot 1 for sun depth. Adapt this one binding when the light
+    // has two layers. Do it here so existing prepared materials need no new texture slot or
+    // asset rebuild. Single-map visibility uses the first layer. Each cascade tap must take
+    // the nearer depth *before* the shader filters the comparison results.
+    private static readonly Regex SunTexture = new(@"var\s+shadowMapTexture\s*:\s*texture_2d<f32>\s*;");
+    private static readonly Regex SunTap = new(@"\btextureSample(Level)?\(\s*shadowMapTexture\s*,\s*shadowMapSampler\s*,\s*");
+
+    internal static byte[] SpecializeShader(byte[] code, UnusedFeatures unused, bool layeredSun = false)
     {
         string text = Encoding.UTF8.GetString(code);
-        if (!text.Contains("override NO_", StringComparison.Ordinal)) return code;
+        if (layeredSun && SunTexture.IsMatch(text))
+        {
+            text = SunTexture.Replace(text, "var shadowMapTexture: texture_2d_array<f32>;");
+            text = SunTap.Replace(text, m => m.Groups[1].Success ? "sampleSunLayers(" : "sampleSunBase(")
+                + """
+
+                fn sampleSunBase(uv: vec2f) -> vec4f {
+                    return textureSampleLevel(shadowMapTexture, shadowMapSampler, uv, 0, 0f);
+                }
+
+                fn sampleSunLayers(uv: vec2f, level: f32) -> vec4f {
+                    let fixedDepth = textureSampleLevel(shadowMapTexture, shadowMapSampler, uv, 0, level);
+                    let movingDepth = textureSampleLevel(shadowMapTexture, shadowMapSampler, uv, 1, level);
+                    return min(fixedDepth, movingDepth);
+                }
+                """;
+        }
+        else if (!text.Contains("override NO_", StringComparison.Ordinal)) return code;
         text = FeatureConstant.Replace(text, m =>
         {
             bool off = ((int)unused & (1 << int.Parse(m.Groups[1].ValueSpan))) != 0;
@@ -85,16 +114,16 @@ public partial class GpuHost
         return unused;
     }
 
-    // Remember how to rebuild a general lit program with some features left out.
-    private void RegisterSpecializable(nint pipeline, Func<UnusedFeatures, nint> create) =>
+    // Remember how to rebuild a program with another feature set or sun texture layout.
+    private void RegisterSpecializable(nint pipeline, Func<ShaderVariant, nint> create) =>
         _specializable[pipeline] = create;
 
     // The program to bind for this pass. Programs that cannot be specialized come back unchanged.
     private nint Specialized(nint pipeline)
     {
-        if (_unused == UnusedFeatures.None || !_specializable.TryGetValue(pipeline, out var create)) return pipeline;
-        if (!_specialized.TryGetValue((pipeline, _unused), out var handle))
-            _specialized.Add((pipeline, _unused), handle = create(_unused));
+        if (_variant == default || !_specializable.TryGetValue(pipeline, out var create)) return pipeline;
+        if (!_specialized.TryGetValue((pipeline, _variant), out var handle))
+            _specialized.Add((pipeline, _variant), handle = create(_variant));
         return handle;
     }
 
