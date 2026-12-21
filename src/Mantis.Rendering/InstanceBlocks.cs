@@ -33,6 +33,8 @@ public sealed class InstanceBlocks
     private static readonly ConditionalWeakTable<Vertex[], MeshBounds> Meshes = new();
     private static readonly ConditionalWeakTable<Instance[], InstanceBlocks> Cache = new();
 
+    // Blocks of further meshes that draw the same instances, such as the parts of a model.
+    private ConditionalWeakTable<Vertex[], InstanceBlocks>? _others;
     private Vertex[] _vertices = [];
     private GpuSkin? _skin;
     private ulong _vertexRevision, _instanceRevision, _skinRevision;
@@ -60,6 +62,11 @@ public sealed class InstanceBlocks
     {
         var instances = batch.Instances;
         var blocks = Cache.GetValue(instances, static _ => new InstanceBlocks());
+        if (blocks._valid && !ReferenceEquals(blocks._vertices, batch.Mesh.Vertices))
+        {
+            blocks._others ??= new();
+            blocks = blocks._others.GetValue(batch.Mesh.Vertices, static _ => new InstanceBlocks());
+        }
         blocks.Refresh(batch.Mesh, instances, batch.InstanceRevision);
         return blocks;
     }
@@ -89,7 +96,7 @@ public sealed class InstanceBlocks
 
         var bounds = Bounds(mesh);
         var pad = sway ? FoliageSway : Vector3.Zero;
-        var (c, r) = (bounds.Center, bounds.Radius);
+        var (c, r, empty) = bounds;
         // Read the matrices in place. Dynamic arrays refresh every frame they change.
         var models = MemoryMarshal.Cast<Instance, float>(instances.AsSpan());
         const int Stride = 20;
@@ -108,7 +115,7 @@ public sealed class InstanceBlocks
             var min = new Vector3(float.PositiveInfinity);
             var max = new Vector3(float.NegativeInfinity);
             int end = Math.Min(instances.Length, (block + 1) * Size);
-            for (int i = block * Size; i < end && !bounds.Empty; i++)
+            for (int i = block * Size; i < end && !empty; i++)
             {
                 var m = models.Slice(i * Stride, 16);
                 var x = new Vector3(m[0], m[1], m[2]);
@@ -120,7 +127,7 @@ public sealed class InstanceBlocks
                 max = Vector3.Max(max, center + extent);
             }
             // A non-finite transform cannot be bounded. Keep it visible rather than guess.
-            if (!float.IsFinite(min.X + min.Y + min.Z + max.X + max.Y + max.Z) && !bounds.Empty)
+            if (!float.IsFinite(min.X + min.Y + min.Z + max.X + max.Y + max.Z) && !empty)
             {
                 min = new Vector3(float.NegativeInfinity);
                 max = new Vector3(float.PositiveInfinity);
@@ -132,20 +139,17 @@ public sealed class InstanceBlocks
 
     internal static (Vector3 Center, Vector3 Radius) LocalBounds(Mesh mesh)
     {
-        var bounds = Bounds(mesh);
-        return (bounds.Center, bounds.Radius);
+        var (center, radius, _) = Bounds(mesh);
+        return (center, radius);
     }
 
-    private static MeshBounds Bounds(Mesh mesh)
+    private static (Vector3 Center, Vector3 Radius, bool Empty) Bounds(Mesh mesh)
     {
         // A GPU pose keeps the bind vertices. Its animated bounds come from the joint palette.
         if (mesh.Skin is { } skin)
-            return new MeshBounds
-            {
-                Center = (skin.Min + skin.Max) * .5f, Radius = (skin.Max - skin.Min) * .5f, Revision = skin.Revision
-            };
+            return ((skin.Min + skin.Max) * .5f, (skin.Max - skin.Min) * .5f, false);
         var bounds = Meshes.GetValue(mesh.Vertices, static _ => new MeshBounds { Revision = ulong.MaxValue });
-        if (bounds.Revision == mesh.VertexRevision) return bounds;
+        if (bounds.Revision == mesh.VertexRevision) return (bounds.Center, bounds.Radius, bounds.Empty);
         var min = new Vector3(float.PositiveInfinity);
         var max = new Vector3(float.NegativeInfinity);
         foreach (ref readonly var vertex in mesh.Vertices.AsSpan())
@@ -157,7 +161,7 @@ public sealed class InstanceBlocks
         bounds.Center = (min + max) * .5f;
         bounds.Radius = (max - min) * .5f;
         bounds.Revision = mesh.VertexRevision;
-        return bounds;
+        return (bounds.Center, bounds.Radius, bounds.Empty);
     }
 
     /// <summary>

@@ -91,12 +91,14 @@ public static class Perception
         index = -1;
         fraction = float.PositiveInfinity;
         var delta = to - from;
+        var path = new Physics3D.Path(delta);
         for (int i = 0; i < boxes.Length; i++)
-            if (Enter(from, delta, boxes[i], out float t) && t < fraction)
-            {
-                fraction = t;
-                index = i;
-            }
+        {
+            Vector3 min = boxes[i].Min, max = boxes[i].Max;
+            if (path.Misses(from, min, max) || !Enter(from, delta, min, max, out float t) || !(t < fraction)) continue;
+            fraction = t;
+            index = i;
+        }
         if (index < 0) fraction = 1;
         return index >= 0;
     }
@@ -105,17 +107,19 @@ public static class Perception
     {
         int count = 0;
         var delta = to - from;
+        var path = new Physics3D.Path(delta);
         foreach (ref readonly var box in boxes)
-            if (Enter(from, delta, box, out _)) count++;
+        {
+            Vector3 min = box.Min, max = box.Max;
+            if (!path.Misses(from, min, max) && Enter(from, delta, min, max, out _)) count++;
+        }
         return count;
     }
 
     // Slab test. A box counts only when the open segment passes through its interior and neither end lies inside.
-    private static bool Enter(Vector3 from, Vector3 delta, in PhysicsBox box, out float enter)
+    private static bool Enter(Vector3 from, Vector3 delta, Vector3 min, Vector3 max, out float enter)
     {
         enter = 0;
-        var min = box.Min;
-        var max = box.Max;
         if (Inside(from, min, max) || Inside(from + delta, min, max)) return false;
         float low = 0, high = 1;
         for (int axis = 0; axis < 3; axis++)
