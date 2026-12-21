@@ -85,7 +85,7 @@ Long paths across a large level are the expensive part. WebAssembly has not been
 
 ## Limits
 
-- Solids are axis-aligned boxes and ramps. `RigidWorld` bodies are not included. Add a box obstacle for one that has come to rest.
+- Solids are axis-aligned boxes and ramps. `RigidWorld` bodies are not included. Add a box obstacle for one that has come to rest. `StructureObstacles` does that for [breakable structures](structures.md#send-agents-around-the-debris).
 - Like the motor, an agent can stand with its center up to half its width beyond a ledge. Pass the mesh an extra box as a railing to keep agents back.
 - Agents do not jump, climb or drop farther than the step height.
 - Steps need treads at least 0.05 deep. In a stress run with 6,846 motor walks through random blocks, three got stuck where edges of several blocks lay within a few centimetres of each other.
