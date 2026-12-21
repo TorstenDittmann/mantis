@@ -13,6 +13,8 @@ A 20-second stress route through a night market lit by 888 local lights. The cam
 | Inner strings | 242 | 1.9 m | Every meter, 1.5 m above the street |
 | Garlands | 340 | 2.6 m | 20 garlands across the street. One in ten is dark, and the gap moves every half second |
 
+56 visitors stroll between the stalls. Each one runs a [behavior tree](../../docs/ai.md) that browses a stall for a few seconds and then picks another. A [navigation mesh and crowd](../../docs/navigation.md) keep them out of the stalls, out of each other and out of the camera's way. They draw as three instanced batches. The seed changes who goes where. [Crowd.cs](Crowd.cs) holds their decisions, and `crowd` in the state counts who is browsing.
+
 The lamps and the camera path live in [Street.cs](Street.cs). The [route test](../../tests/light-route-smoke.cs) compiles the same file, so it checks the sample's real lamps.
 
 ## Run and measure

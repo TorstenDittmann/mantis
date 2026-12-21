@@ -1,1 +1,6 @@
-<Project Sdk="Microsoft.NET.Sdk" />
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- Ragdolls start and drive bodies with the solver's portable arithmetic. -->
+    <InternalsVisibleTo Include="Mantis.Rendering" />
+  </ItemGroup>
+</Project>

@@ -131,4 +131,37 @@ internal static class Looks
         h = (h ^ (h >> 13)) * 1274126177;
         return (h ^ (h >> 16)) / (float)uint.MaxValue;
     }
+
+    private static readonly Mesh Rubble = new(Geometry.Cube.Vertices, Geometry.Cube.Indices)
+    {
+        Material = new PbrMaterial(new(.5f, .46f, .4f, 1), 0, .9f)
+    };
+    private static readonly Vector4[] Shades = [Vector4.One, new(.8f, .78f, .75f, 1), new(.62f, .58f, .54f, 1)];
+
+    private static ParticleEffect Dust(int count, float size, float life) => new()
+    {
+        Capacity = count, Bursts = [new(0, count)], Lifetime = new(life * .6f, life), Shape = ParticleShape.Sphere,
+        ShapeSize = new(size * .6f), Spread = 1.2f, Speed = new(.3f, 1.4f), Gravity = new(0, -.15f, 0), Drag = 2,
+        Size = new(size * .5f, size), SizeCurve = new(.5f, 1, 1.4f, 1.7f), Opacity = new(0, .32f, .18f, 0),
+        StartColor = new(.5f, .46f, .4f), EndColor = new(.55f, .51f, .46f), Look = ParticleLook.Lit, SoftDistance = .4f
+    };
+
+    /// <summary>One blow against the panel: a few sparks, a puff and crumbs that fall to the flags.</summary>
+    public static readonly ImpactEffect Strike = new()
+    {
+        Ribbons = new ImpactRibbons { Count = 9, Lifetime = new(.15f, .4f), Speed = new(2, 5), Width = .014f },
+        Particles = [new(Dust(10, .3f, .8f), Lift: .05f)],
+        Debris = new ImpactDebris(Rubble) { Count = 9, Size = new(.02f, .055f), Speed = new(.6f, 2.2f), Lifetime = new(1.2f, 2), Floor = 0, Colors = Shades }
+    };
+
+    /// <summary>The panel bursts into the cellar. The last pieces are gone before it is rebuilt two seconds later.</summary>
+    public static readonly ImpactEffect Collapse = new()
+    {
+        Particles = [new(Dust(56, 1.1f, 1.8f), Lift: .2f)],
+        Debris = new ImpactDebris(Rubble)
+        {
+            Count = 110, Size = new(.05f, .2f), Speed = new(1, 5), Spread = 1.25f, Lifetime = new(1.55f, 1.9f), Fade = .4f, Floor = 0, Colors = Shades
+        },
+        Distortion = new ImpactDistortion { Duration = .35f, Radius = 2.4f, Strength = .05f }
+    };
 }

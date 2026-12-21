@@ -25,7 +25,7 @@ public partial class Film : Game
     Vector3[] initial = [], previous = [];
     protected override void OnReset()
     {
-        canBlend = false; Direct();
+        canBlend = false; Direct(); Listen();
         if (jumping) return;
         Rig();
         if (initial.Length == 0)
@@ -51,7 +51,9 @@ public partial class Film : Game
     protected override void OnTick(GameInput input)
     {
         Direct();
+        Listen();
         if (jumping) return;
+        Footfall();
         cloth.CopyTo(pastStep, 0); canBlend = true;
         Rig(); StepCloth();
     }

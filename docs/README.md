@@ -1,0 +1,75 @@
+# Mantis documentation
+
+New to Mantis? [Install the beta](beta-start.md), then read [Build your own game](projects.md). To let a coding agent work on your game, [set up the MCP server](agents.md).
+
+## Gameplay and simulation
+
+- [Game loop](projects.md#api) with a fixed 60 ticks per second, independent of the frame rate, and optional interpolation for smooth motion on faster displays
+- [Custom desktop loop](game-loop.md) with raw platform events and a configurable tick rate
+- [Rigid-body physics](physics.md#rigid-bodies) with spheres, convex hulls and compound shapes, plus [hinges, springs and ropes](physics.md#joints) that can break. The same inputs give bit-identical results on desktop and in WebAssembly
+- [Character movement](physics.md) over steps, ramps and moving platforms, with [climbing, hanging and mantling](physics.md#climb-hang-and-mantle)
+- [Game AI](ai.md) with behavior trees, sight and hearing checks, and decision traces that explain each change of action on a replay
+- [Seeded heightmap terrain](terrain.md) with streaming, digging, saved edits and detail levels that meet without cracks
+- [Breakable structures](structures.md) that carry their own weight, collapse when they lose a support and stay broken when an area streams out and back
+- [Navigation meshes and crowds](navigation.md) with shortest paths, local updates when walls break or doors close, and agents that avoid each other
+- [Editable voxel worlds](voxels.md) with raycasts, collision queries, chunk streaming and persistent edits
+- [Multiplayer](network.md) with server authority, input validation, client prediction and reconciliation
+- Optional [TCP transport](transport.md) with mutual TLS for native clients and headless servers
+- [Player profiles](saves.md) with save migration and recovery from a backup
+
+## Rendering
+
+- Shared [WebGPU renderer](render-graph.md) for desktop and browser, with 2D sprites, 3D meshes and instancing
+- [Camera rigs](cameras.md) with follow and aim constraints, wall avoidance, blends and cuts
+- [Multiple cameras](camera-views.md), render textures, picture-in-picture views and lens effects
+- [Cascaded sun shadows](sun-shadows.md), contact shadows and shadow maps for [point lights and spotlights](local-lights.md)
+- [Image-based lighting](environment-lighting.md), [reflection probes](reflections.md), screen-space reflections and ambient occlusion
+- [Baked indirect light](baked-light.md) with lightmaps for static surfaces and probes for moving objects
+- [Fog](atmosphere.md), clouds, light shafts and [weather](weather.md) including rain, puddles, snow and lightning
+- [GPU particles](particles.md), [impact and destruction effects](impacts.md), [projected decals](decals.md) and [accumulation layers](accumulation.md) for water and smoke
+- [HDR](hdr.md), tone mapping, bloom, auto exposure, [color grading](post-effects.md), depth of field and motion blur
+- MSAA, [temporal anti-aliasing](temporal-antialiasing.md) and [dynamic resolution](dynamic-resolution.md)
+- [Level of detail and occlusion culling](visibility.md), static shadow caching and [pipeline caching](pipeline-cache.md)
+
+## Assets, materials and animation
+
+- [Asset import](assets.md#format-limits) for glTF 2.0 (GLB), OBJ, MagicaVoxel (VOX) and PNG sprite atlases
+- [Nested prefabs](prefabs.md), named model parts, [Blender reimport](reimport.md) and [procedural modeling with Sculta](sculta.md)
+- [Skeletal animation](animation.md) on the CPU or GPU, with layered [state machines and blend spaces](animation.md#state-machines)
+- [Full-body IK](animation.md#full-body-ik) with foot placement, [retargeting](animation.md#retarget-clips) between skeletons and [root motion](animation.md#root-motion)
+- [Physically based materials](materials.md) with metallic, roughness, normal and emissive maps, [transparency and refraction](surface-maps.md)
+- Custom GLSL [vertex and surface shaders](surface-shaders.md), [screen effects](screen-shaders.md) and per-instance material parameters
+- [Texture compression](preparation.md), [procedural texture baking](finishes.md), [mesh simplification and ray colliders](mesh-details.md)
+- Desktop [hot reload](hot-reload.md) for meshes, textures, materials and shaders without losing the current tick or camera
+
+## Input, UI and audio
+
+- [Remappable controls](bindings.md) for keyboard, mouse and gamepad, plus controller rumble and browser touch controls
+- [Desktop windows](../src/Mantis.Platform/README.md) with monitor selection, fullscreen modes, mouse capture, clipboard and text input
+- [HUDs and menus](ui.md) with layouts, themes, form controls, dialogs and keyboard or gamepad navigation
+- [TTF, OTF, WOFF and WOFF2 fonts](fonts.md) with fallback faces, text wrapping and CJK line breaking
+- [Spatial audio](audio.md) with WAV and Ogg Vorbis streaming, distance attenuation, occlusion and Doppler shift
+- [Rooms, portals and reverb](audio.md#rooms-portals-and-reverb) that change how sounds carry through a level
+- [Mixer buses](audio.md#buses-and-effects) with reverb, delay, filters, compression and limiting
+
+## Replay, testing and debugging
+
+- [Deterministic replay](replay.md) with seeded runs, [recorded inputs](commands.md), [checkpoints](checkpoints.md) and live takeover
+- [Headless tests](testing.md) with state assertions, replay verification and an option to stop on a named event
+- [Recording comparisons](replay.md#find-the-first-difference) that report the first changed tick, object, field and values
+- [A live browser page](live.md) that swaps in code and asset edits while the scene runs, for watching agents work
+- [Side-by-side reviews](replay.md#review-a-change) with a shared timeline, event history and playable browser builds
+- [Object picking and camera bookmarks](picking.md), [render pass captures and pixel inspection](render-debug.md)
+- [CPU geometry audits](geometry-audit.md) and [frame profiling](render-profiling.md) with per-pass GPU timings on supported hardware
+- [MCP server](agents.md) for coding agents to build, run, inspect, compare and export projects
+
+## Distribution
+
+- [Self-contained desktop builds](shipping.md) for Windows, macOS and Linux, with cross-platform packaging
+- [Static web exports](projects.md#ship-a-build) with WebAssembly, WebGPU and optional ahead-of-time compilation
+- [Embedded assets or external packs](assets.md#ship-assets-in-packs) with background loading
+
+## Project
+
+- [Beta compatibility](beta-compatibility.md), [known problems and reports](beta-feedback.md) and [releases](releases.md)
+- [Maintainer guide](maintainers.md) and [testing](testing.md)

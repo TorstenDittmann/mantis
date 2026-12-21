@@ -138,6 +138,9 @@ public sealed class ProjectGame : Game
         ["organ"] = Heard(Organ), ["voice"] = Heard(Speaker), ["wind"] = Heard(Wind)
     };
 
+    // Sunlight through the arch and the lamps' bounces. Run `mantis bake` after moving a wall, a lamp or the sun.
+    public override IEnumerable<LightBake> LightBakes() => [(_view ??= new()).Bake()];
+
     public override Scene Draw(bool is3D, float aspect, float yaw) => (_view ??= new()).Draw(_pose, Swing(Tick), aspect);
 }
 
@@ -180,7 +183,14 @@ internal sealed class Cloister
 {
     private static readonly Vector3 Sun = Vector3.Normalize(new(.45f, .8f, .4f));
     private readonly Scene _scene = new();
+    private static readonly LocalLight[] Lamps =
+    [
+        LocalLight.Point(new(0, 6, -4), new Vector3(9, 7, 5), 14),
+        LocalLight.Point(new(0, 5, -11), new Vector3(7, 5.5f, 4), 10),
+        LocalLight.Point(new(8.6f, 3, -7), new Vector3(4, 3, 2), 6)
+    ];
     private readonly List<Batch> _fixed = [];
+    private readonly Batch[] _lit;
     private readonly Mesh _leaf;
 
     public Cloister()
@@ -224,11 +234,20 @@ internal sealed class Cloister
         Box(stone, ProjectGame.Fountain with { Y = 1 }, new(.3f, 1.4f, .3f));
 
         _leaf = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = oak };
+        _scene.LocalLights = Lamps;
+        _scene.BakedLight = Assets.Load(typeof(ProjectGame).Assembly).BakedLight("cloister");
+        _lit = _scene.BakedLight?.Apply(_fixed) ?? [.. _fixed];
 
         void Box(PbrMaterial material, Vector3 center, Vector3 size) =>
             _fixed.Add(new(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = material },
                 [new Instance(CreateScale(size) * CreateTranslation(center), Vector4.One)]));
     }
+
+    /// <summary>The walls take lightmaps. The door leaf moves, so it reads the probes and is left out.</summary>
+    public LightBake Bake() => new LightBake("cloister")
+    {
+        Sun = Sun, LocalLights = Lamps, ProbeVolume = new(new(-5.5f, .3f, -13), new(10.5f, 3.2f, 14)), ProbeSpacing = 2
+    }.Add(_fixed);
 
     public Scene Draw(Walk.Pose pose, float swing, float aspect)
     {
@@ -237,14 +256,8 @@ internal sealed class Cloister
         _scene.ViewProjection = camera.ViewProjection(aspect, .1f, 120);
         _scene.ClearColor = new(.5f, .66f, .84f, 1);
         _scene.Lighting = new(Lighting.DirectionalShadow(new(0, 0, 0), Sun, 50), new(eye, 0), new(Sun, 1), default, new(0, 0, 0, 0));
-        _scene.LocalLights =
-        [
-            LocalLight.Point(new(0, 6, -4), new Vector3(9, 7, 5), 14),
-            LocalLight.Point(new(0, 5, -11), new Vector3(7, 5.5f, 4), 10),
-            LocalLight.Point(new(8.6f, 3, -7), new Vector3(4, 3, 2), 6)
-        ];
         _scene.Batches.Clear();
-        _scene.Batches.AddRange(_fixed);
+        _scene.Batches.AddRange(_lit);
         // The leaf hangs on its north jamb and swings into the vestry.
         var leaf = CreateScale(.08f, 2.2f, 1.2f) * CreateTranslation(0, 1.1f, .6f) * CreateRotationY(swing * PI / 2)
             * CreateTranslation(6.04f, 0, -7.6f);

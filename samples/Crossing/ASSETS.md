@@ -1,14 +1,16 @@
 # The Crossing assets
 
+## The courier
+
+[traveller.glb](Assets/traveller.glb) and [wardrobe.glb](Assets/wardrobe.glb) are the figure, clips and textures of the Courtyard sample's traveller. Every source is public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The body, skeleton, skin, eyes, hair, jacket and trousers come from the [MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) through [MPFB](https://extensions.blender.org/add-ons/mpfb/), by the MakeHuman team. The [ankle boots](https://static.makehumancommunity.org/assets/assetpacks/shoes01.html) are by MRT (toigo) and the [cap](https://static.makehumancommunity.org/assets/assetpacks/hats01.html) by jujube. The clips are from the [Universal Animation Library](https://opengameart.org/content/universal-animation-library) by Quaternius. The figure stands 1.8 m tall, faces +Z and has 53 bones and about 67,000 triangles.
+
 ## Original Sculta models
 
-The 28 [Sculta-Pipe programs](Art) and their matching GLBs are original Mantis artwork under the [MIT license](../../LICENSE). The [manifest](Assets/manifest.json) loads one flat mesh for each program. A joint can move all its buckles, seams and other details with a single transform. Mantis uses the exported base colors with its own lighting and shared atlas.
+The 18 [Sculta-Pipe programs](Art) and their matching GLBs are original Mantis artwork under the [MIT license](../../LICENSE). The [manifest](Assets/manifest.json) loads one flat mesh for each program. A joint can move all its buckles, seams and other details with a single transform. Mantis uses the exported base colors with its own lighting and shared atlas.
 
 | Models | How the scene uses them |
 | --- | --- |
-| [courier](Art/courier.sculta), [jacket](Art/jacket.sculta), [webbing](Art/webbing.sculta), [scarf](Art/scarf.sculta) | [Scout](Scout.cs) turns the helmet and goggles with the gaze. The jacket follows the spine and the belt follows the hips. [ScoutGear](ScoutGear.cs) animates the eyes and both scarf tails. |
-| [sleeve](Art/sleeve.sculta), [forearm](Art/forearm.sculta), [glove](Art/glove.sculta), [thigh](Art/thigh.sculta), [gaiter](Art/gaiter.sculta), [boot](Art/boot.sculta) | Arms and legs reuse the same meshes on both sides. The sole is 84 mm below the ankle pivot, matching the animated stride. |
-| [rucksack](Art/rucksack.sculta), [sling](Art/sling.sculta) | The pack carries the blanket and enamel cup. The slung rifle swings with a second joint. |
+| [scarf](Art/scarf.sculta), [rucksack](Art/rucksack.sculta) | [Courier](Courier.cs) ties the scarf to the neck, animates its two tails and straps the pack to the chest. |
 | [transport](Art/transport.sculta), [awning](Art/awning.sculta) | The canvas tilt, spare wheel and insignia mount on the truck. A striped canopy covers the cart’s cargo. |
 | [tuning](Art/tuning.sculta), [case-straps](Art/case-straps.sculta), [corner-irons](Art/corner-irons.sculta) | The radio has a whip antenna and headphones. The small cases have webbing and brass clasps. Corner shoes reinforce the stacked crates. |
 | [cooperage](Art/cooperage.sculta), [barricade](Art/barricade.sculta) | Studded hoops and brass taps fit the barrels. Two sets of warning boards brace the ends of the sandbag wall. |
@@ -22,14 +24,14 @@ Run these commands from the engine root. Change `model` to the stem of any file 
 
 ```sh
 bun install --cwd tools/sculta --frozen-lockfile --ignore-scripts
-model=courier
+model=kestrel
 bun tools/sculta/node_modules/sculta-3d/bin/sculta.mjs eval --strict --scene --json \
   --out "samples/Crossing/Assets/$model.glb" "samples/Crossing/Art/$model.sculta"
 mantis check --project samples/Crossing
-mantis capture --project samples/Crossing --tick 1114 --out artifacts/courier.png
+mantis capture --project samples/Crossing --tick 1856 --out artifacts/kestrel.png
 ```
 
-Each program declares metres or millimetres. The exported GLB uses metres and Y up. Sculta’s +Y becomes −Z in the game, the forward direction of both the courier and the aircraft.
+Each program declares metres or millimetres. The exported GLB uses metres and Y up. Sculta’s +Y becomes −Z in the game, the forward direction of the aircraft and the gear.
 
 ## Third-party models
 

@@ -88,6 +88,22 @@ public sealed partial class ProjectGame
         {
             var g = _game;
             Shutter();
+            foreach (var (hook, pose) in g._lanterns.Poses())
+            {
+                // The rope is attached to the top of the lantern, wherever the swing has turned it.
+                var top = Vector3.Transform(new Vector3(0, .13f, 0), pose);
+                var cord = hook - top;
+                _local = CreateScale(.012f, cord.Length(), .012f) * CreateRotationX(Atan2(cord.Z, cord.Y)) *
+                    CreateRotationZ(-Atan2(cord.X, new Vector2(cord.Y, cord.Z).Length())) * CreateTranslation((hook + top) / 2);
+                Box(0, 0, 0, 1, 1, 1, Black);
+                _local = pose;
+                Box(0, .12f, 0, .2f, .025f, .2f, Ink);
+                Box(0, -.12f, 0, .2f, .025f, .2f, Ink);
+                Box(0, 0, 0, .13f, .22f, .13f, Glow, glow: true);
+                for (int i = 0; i < 4; i++)
+                    Box(i < 2 ? -.085f : .085f, 0, i % 2 == 0 ? -.085f : .085f, .02f, .23f, .02f, Ink);
+                _local = Identity;
+            }
             for (int side = -1; side <= 1; side += 2)
                 Place("fan", CreateRotationZ(side * Time * 2.2f) * CreateTranslation(side * 3.45f, 1.378f, GateZ + .718f));
             if (g._pickup == 0)

@@ -1,0 +1,389 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using Mantis.Core;
+using Mantis.Rendering;
+using Xunit;
+
+namespace Mantis.Tests;
+
+public class TerrainTests
+{
+    private static readonly TerrainNoise Hills = new(280, 0, new(90, 14, 4), new(40, 6, 3, Ridged: true));
+    private static readonly Vector3 Half = new(.25f, .85f, .25f);
+
+    private static Terrain Load(Func<float, float, float> height, float cell = 1, float radius = 60, float maxSlope = 1)
+    {
+        var terrain = new Terrain(height, cell, maxSlope: maxSlope);
+        terrain.Stream(default, radius);
+        return terrain;
+    }
+
+    private static byte[] Bytes(Terrain terrain) => SHA256.HashData([.. terrain.Tiles.OrderBy(t => (t.Z, t.X)).SelectMany(t =>
+        MemoryMarshal.AsBytes(terrain.Samples(t)).ToArray())]);
+
+    [Fact]
+    public void ASeedGivesTheSameHeightsOnEveryRuntime()
+    {
+        // Recorded on Linux x64. The other platforms in CI must produce the same bits.
+        Assert.Equal("A5EF7FB72F04F13C", Convert.ToHexString(Bytes(Load(Hills.Height)))[..16]);
+        Assert.NotEqual(Hills.Height(3, 4), new TerrainNoise(281, 0, new(90, 14, 4), new(40, 6, 3, true)).Height(3, 4));
+        Assert.Equal(5, new TerrainNoise(1, 5).Height(-3, 8));
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(.75f)]
+    public void NeighborsStoreIdenticalSamplesAndTheSurfaceHasNoSeam(float cell)
+    {
+        var terrain = Load(Hills.Height, cell);
+        terrain.Deform(new(32 * cell, 32 * cell), 6, 3); // Across the corner of four tiles.
+        for (int z = -40; z < 40; z++)
+            foreach (int border in new[] { -32, 0, 32 })
+                for (int k = -1; k <= 1; k++)
+                {
+                    float expected = terrain.Sample(border + k, z);
+                    Assert.Equal(expected, At(new((border >> 5) - 1, z >> 5), border + k, z));
+                    Assert.Equal(expected, At(new(border >> 5, z >> 5), border + k, z));
+                }
+        var random = new Random(4);
+        for (int i = 0; i < 2000; i++)
+        {
+            float x = random.NextSingle() * 60 - 30, z = random.NextSingle() * 60 - 30;
+            Assert.True(terrain.FindSurface(x, z, out float height, out var normal));
+            Assert.Equal(height, terrain.Height(x, z));
+            Assert.InRange(terrain.Height(x + 1e-3f, z) - height, -.01f, .01f);
+            Assert.Equal(1, normal.Length(), 5);
+        }
+
+        float At(TerrainTile tile, int x, int z) =>
+            terrain.Samples(tile)[(z - tile.Z * 32 + 1) * 35 + x - tile.X * 32 + 1];
+    }
+
+    [Fact]
+    public void EditsSurviveEvictionAndRestoreIntoAnotherTerrain()
+    {
+        var terrain = Load(Hills.Height, radius: 40);
+        var original = Bytes(terrain);
+        Assert.True(terrain.Deform(new(31, 1), 5, -4) > 50);
+        terrain.Grade(new(-20, 3, -20), new(10, 5, -8), 2, 5);
+        Assert.Equal(3, terrain.Height(-20, -20), 3);
+        var edited = Bytes(terrain);
+        Assert.NotEqual(original, edited);
+        var saved = terrain.CaptureEdits();
+
+        terrain.Stream(new(500, 500), 40);
+        Assert.False(terrain.FindSurface(31, 1, out _, out _));
+        Assert.Equal(3, terrain.Height(-20, -20), 3); // Evicted ground keeps its height.
+        terrain.Set(-20, -20, 7); // It can be edited too.
+        terrain.Set(-20, -20, 3);
+        terrain.Stream(default, 40, maxLoads: 3);
+        Assert.Equal(3, terrain.Count);
+        Assert.Equal(0, terrain.Stream(default, 40));
+        Assert.Equal(edited, Bytes(terrain));
+        Assert.Equal(saved, terrain.CaptureEdits());
+
+        var other = Load(Hills.Height, radius: 40);
+        other.Set(0, 0, 9);
+        other.RestoreEdits(saved);
+        Assert.Equal(edited, Bytes(other));
+        Assert.Equal(saved, other.CaptureEdits());
+        other.RestoreEdits(new Terrain(Hills.Height).CaptureEdits());
+        Assert.Equal(original, Bytes(other));
+    }
+
+    [Fact]
+    public void BadSavesAndEditsChangeNothing()
+    {
+        var terrain = new Terrain(Hills.Height, capacity: 9, editCapacity: 10);
+        terrain.Load(default);
+        terrain.Set(1, 1, 50);
+        var saved = terrain.CaptureEdits();
+        var before = Bytes(terrain);
+        Assert.Throws<InvalidOperationException>(() => terrain.Deform(new(8, 8), 4, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => terrain.Set(2, 2, float.NaN));
+        Assert.Throws<InvalidDataException>(() => terrain.RestoreEdits(saved.AsSpan(..^1)));
+        Assert.Throws<InvalidDataException>(() => new Terrain((_, _) => 0).RestoreEdits(saved));
+        Assert.Throws<ArgumentException>(() => terrain.Stream(default, 100));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Terrain(Hills.Height, .3f));
+        Assert.Throws<InvalidDataException>(() => new Terrain((_, _) => float.NaN).Load(default));
+        Assert.Equal(before, Bytes(terrain));
+        Assert.Equal(saved, terrain.CaptureEdits());
+        // Returning a sample to its source releases its slot.
+        terrain.Set(1, 1, Hills.Height(1, 1));
+        Assert.Equal(0, terrain.EditCount);
+        Assert.Equal(1, terrain.Count);
+    }
+
+    [Fact]
+    public void RaysHitTheTrianglesAndStopAtTheirDistance()
+    {
+        var terrain = Load(Hills.Height, .5f, 30);
+        var random = new Random(7);
+        int hits = 0;
+        for (int i = 0; i < 3000; i++)
+        {
+            var origin = new Vector3(random.NextSingle() * 40 - 20, 30, random.NextSingle() * 40 - 20);
+            var direction = new Vector3(random.NextSingle() - .5f, -.1f - random.NextSingle(), random.NextSingle() - .5f);
+            if (i % 5 == 0) direction = new(0, -2, 0);
+            if (!terrain.Raycast(origin, direction, 500, out var hit)) continue;
+            hits++;
+            Assert.Equal(terrain.Height(hit.Position.X, hit.Position.Z), hit.Position.Y, 2);
+            Assert.True(Vector3.Dot(hit.Normal, direction) < 0);
+            // Nothing earlier along the ray was below the ground.
+            var unit = Vector3.Normalize(direction);
+            for (float t = 0; t < hit.Distance - .01f; t += .3f)
+            {
+                var p = origin + unit * t;
+                if (terrain.FindSurface(p.X, p.Z, out float height, out _)) Assert.True(p.Y > height - .01f);
+            }
+            Assert.False(terrain.Raycast(origin, direction, hit.Distance - .05f, out _));
+        }
+        Assert.InRange(hits, 2000, 3000);
+        Assert.True(terrain.Raycast(new(0, -100, 0), Vector3.UnitX, 5, out var inside));
+        Assert.Equal((0f, Vector3.Zero), (inside.Distance, inside.Normal));
+        Assert.False(terrain.Raycast(new(0, 100, 0), Vector3.UnitY, 1e9f, out _));
+        Assert.False(terrain.Raycast(new(1e6f, 100, 0), Vector3.UnitZ, 1e30f, out _));
+    }
+
+    [Fact]
+    public void AWalkerStaysOnTheGroundUphillDownhillAndAcrossSeams()
+    {
+        var terrain = Load(Hills.Height, radius: 90, maxSlope: 100);
+        var random = new Random(11);
+        foreach (float speed in new[] { 1.5f, 6, 40 })
+            for (int run = 0; run < 12; run++)
+            {
+                float x = random.NextSingle() * 40 - 20, z = random.NextSingle() * 40 - 20;
+                var walker = new CharacterMotor(new(x, terrain.Height(x, z) + .5f, z), Half);
+                float angle = random.NextSingle() * MathF.Tau;
+                var go = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * speed;
+                for (int tick = 0; tick < 90; tick++)
+                {
+                    bool landed = walker.Grounded;
+                    var from = walker.Feet;
+                    walker.Traverse(go, [], terrain: terrain, acceleration: 1e6f);
+                    if (!landed) continue;
+                    Assert.True(walker.Grounded);
+                    Assert.Equal(terrain.Height(walker.Feet.X, walker.Feet.Z), walker.Feet.Y, .001f);
+                    Assert.Equal(speed / 60, Vector2.Distance(new(from.X, from.Z), new(walker.Feet.X, walker.Feet.Z)), .001f);
+                }
+                Assert.True(walker.Grounded);
+            }
+    }
+
+    [Fact]
+    public void SteepGroundStopsTheClimbAndLetsTheBodySlide()
+    {
+        // Flat, then a 60 degree bank from x = 4 to x = 10, then flat again.
+        var terrain = Load((x, _) => 1.75f * Math.Clamp(x - 4, 0, 6));
+        var walker = new CharacterMotor(new(0, 0, .3f), Half);
+        for (int tick = 0; tick < 240; tick++) walker.Traverse(new(4, 1), [], terrain: terrain);
+        Assert.Equal(4, walker.Feet.X, 2);
+        Assert.Equal(0, walker.Feet.Y, 2);
+        Assert.InRange(walker.Feet.Z, 3, 5); // Free along the bank.
+        Assert.True(walker.Grounded);
+
+        walker = new(new(8, 12, 0), Half);
+        for (int tick = 0; tick < 60; tick++)
+        {
+            Assert.False(walker.Grounded && walker.Feet.X > 4.1f);
+            walker.Traverse(new(4, 0), [], terrain: terrain, jumpSpeed: 5);
+        }
+        for (int tick = 0; tick < 1200; tick++) walker.Traverse(default, [], terrain: terrain);
+        Assert.Equal(0, walker.Feet.Y, 2);
+        Assert.True(walker.Grounded);
+    }
+
+    [Fact]
+    public void JumpsLandingsEditsAndSolidsShareTheGround()
+    {
+        var terrain = Load((x, _) => .3f * x);
+        // A slab whose top the slope passes through at x = 5, and a wall on it.
+        PhysicsBox[] solids = [PhysicsBox.FromBounds(new(2, 0, -2), new(8, 1.5f, 2)), PhysicsBox.FromBounds(new(9, 0, -2), new(9.5f, 6, 2))];
+        var walker = new CharacterMotor(new(-1, 0, 0), Half);
+        bool onSlab = false;
+        for (int tick = 0; tick < 400; tick++)
+        {
+            walker.Traverse(new(3, 0), solids, terrain: terrain, stepHeight: 1);
+            onSlab |= MathF.Abs(walker.Feet.Y - 1.5f) < 1e-4f && walker.Feet.X is > 2 and < 5;
+        }
+        Assert.True(onSlab);
+        Assert.Equal(8.75f, walker.Feet.X, 3);
+        Assert.Equal(.3f * 8.75f, walker.Feet.Y, 3);
+
+        float ground = walker.Feet.Y;
+        walker.Traverse(default, solids, jumpSpeed: 5, terrain: terrain);
+        Assert.False(walker.Grounded);
+        Assert.True(walker.Feet.Y > ground);
+        for (int tick = 0; tick < 80; tick++) walker.Traverse(default, solids, terrain: terrain);
+        Assert.True(walker.Grounded);
+        Assert.Equal(terrain.Height(walker.Feet.X, walker.Feet.Z), walker.Feet.Y, .001f);
+
+        // Raised ground lifts the feet, and lowered ground lets them fall.
+        terrain.Deform(new(walker.Feet.X, walker.Feet.Z), 6, 2);
+        walker.Traverse(default, solids, terrain: terrain);
+        Assert.Equal(terrain.Height(walker.Feet.X, walker.Feet.Z), walker.Feet.Y, .001f);
+        Assert.True(Physics3D.FindGround(walker.Feet, .1f, .1f, [], [], [], out var hit, terrain));
+        Assert.Equal(walker.Feet.Y, hit.Height, 3);
+        Assert.False(Physics3D.FindGround(walker.Feet, .1f, .1f, [], [], [], out _));
+        // Without resident ground there is nothing to stand on.
+        terrain.Stream(new(1000, 0), 1);
+        walker.Traverse(default, [], terrain: terrain);
+        Assert.False(walker.Grounded);
+    }
+
+    [Fact]
+    public void AClimberUsesTerrainAsItsFloor()
+    {
+        var terrain = Load((x, _) => .1f * x);
+        PhysicsBox[] solids = [PhysicsBox.FromBounds(new(1, -1, -3), new(3, 8, 3))];
+        var climber = new CharacterMotor(default, Half);
+        for (int tick = 0; tick < 60; tick++) climber.Move(new(new(3, 0), Grab: tick > 40), solids, terrain: terrain);
+        Assert.Equal(TraversalMode.Climbing, climber.Mode);
+        TraversalStep step = default;
+        for (int tick = 0; tick < 200 && climber.Mode == TraversalMode.Climbing; tick++) step = climber.Move(new(new(-1, 0)), solids, terrain: terrain);
+        Assert.Equal(TraversalEvent.Released, step.Event);
+        Assert.Equal(terrain.Height(climber.Feet.X, 0), climber.Feet.Y, .001f);
+    }
+}
+
+public class TerrainGeometryTests
+{
+    private static readonly TerrainNoise Hills = new(280, 0, new(90, 14, 4), new(40, 6, 3, Ridged: true));
+
+    private static LodProjection Camera(Vector3 eye, Vector3 target, float pixels = 1)
+    {
+        var view = Matrix4x4.CreateLookAt(eye, target, Vector3.UnitY) * Matrix4x4.CreatePerspectiveFieldOfView(1, 16 / 9f, .1f, 2000);
+        return LodProjection.Create(view, 1920, 1080, pixels);
+    }
+
+    // The border of a tile in world space, counting only edges that belong to a single triangle.
+    private static HashSet<(Vertex, Vertex)> Border(Batch batch, int side, float size, out float area)
+    {
+        var edges = new HashSet<(uint, uint)>();
+        area = 0;
+        var v = batch.Mesh.Vertices;
+        var origin = batch.Instances[0].Model.Translation;
+        for (int i = 0; i < batch.Mesh.Indices.Length; i += 3)
+        {
+            uint a = batch.Mesh.Indices[i], b = batch.Mesh.Indices[i + 1], c = batch.Mesh.Indices[i + 2];
+            var normal = Vector3.Cross(v[b].Position - v[a].Position, v[c].Position - v[a].Position);
+            Assert.True(normal.Y > 0); // Never folded, always facing up.
+            area += normal.Y / 2;
+            foreach (var edge in new[] { (a, b), (b, c), (c, a) })
+                if (!edges.Remove((edge.Item2, edge.Item1))) Assert.True(edges.Add(edge));
+        }
+        var result = new HashSet<(Vertex, Vertex)>();
+        foreach (var (a, b) in edges)
+        {
+            Vector3 p = v[a].Position, q = v[b].Position;
+            bool on = side switch { 0 => p.X == 0 && q.X == 0, 1 => p.X == size && q.X == size, 2 => p.Z == 0 && q.Z == 0, _ => p.Z == size && q.Z == size };
+            Assert.True(p.X == 0 && q.X == 0 || p.X == size && q.X == size || p.Z == 0 && q.Z == 0 || p.Z == size && q.Z == size);
+            if (!on) continue;
+            Vertex World(uint i) => v[i] with { Position = v[i].Position + origin };
+            result.Add(side is 1 or 2 ? (World(a), World(b)) : (World(b), World(a)));
+        }
+        return result;
+    }
+
+    [Fact]
+    public void TilesOfEveryLevelMeetInTheSameVertices()
+    {
+        // Rough ground beside flat ground puts very different levels next to each other.
+        var terrain = new Terrain((x, z) => Hills.Height(x, z) * Math.Clamp(x / 40, 0, 1), .5f);
+        terrain.Stream(default, 90);
+        terrain.Deform(new(16, 16), 5, 4);
+        using var geometry = new TerrainGeometry(terrain, (p, n) => new(p, n.Y));
+        var random = new Random(3);
+        var pairs = new HashSet<int>();
+        for (int view = 0; view < 25; view++)
+        {
+            var eye = new Vector3(random.NextSingle() * 120 - 60, 30, random.NextSingle() * 120 - 60);
+            var camera = Camera(eye, eye + new Vector3(random.NextSingle() - .5f, -.4f, random.NextSingle() - .5f), 1 + view);
+            foreach (var tile in terrain.Tiles)
+            {
+                int level = geometry.Level(tile, camera);
+                foreach (var (side, other) in new[] { (1, new TerrainTile(tile.X + 1, tile.Z)), (3, new TerrainTile(tile.X, tile.Z + 1)) })
+                {
+                    var edge = Border(geometry.Get(tile, camera), side, terrain.TileSize, out float area);
+                    Assert.Equal(terrain.TileSize * terrain.TileSize, area, .01f);
+                    if (!terrain.Contains(other)) continue;
+                    int second = geometry.Level(other, camera);
+                    pairs.Add(Math.Abs(level - second));
+                    // Same positions, normals, colors and texture coordinates.
+                    Assert.Equal(32 >> Math.Max(level, second), edge.Count);
+                    Assert.Subset(edge, Border(geometry.Get(other, camera), side - 1, terrain.TileSize, out _));
+                }
+            }
+        }
+        Assert.True(pairs.Count >= 5, string.Join(" ", pairs));
+    }
+
+    [Fact]
+    public void LevelsStayWithinThePixelErrorAndTheNearestIsTheCollisionSurface()
+    {
+        var terrain = new Terrain(Hills.Height);
+        terrain.Stream(default, 200);
+        using var geometry = new TerrainGeometry(terrain, (_, _) => Vector4.One);
+        var camera = Camera(new(0, 30, 0), new(0, 0, 60));
+        Assert.Contains(0, terrain.Tiles.Select(t => geometry.Level(t, camera)));
+        var coarse = Camera(new(0, 30, 0), new(0, 0, 60), 30);
+        Assert.All(terrain.Tiles, t => Assert.True(geometry.Level(t, coarse) >= geometry.Level(t, camera)));
+        Assert.Contains(terrain.Tiles, t => geometry.Level(t, coarse) >= 3);
+        Assert.All(terrain.Tiles, t => Assert.Equal(0, geometry.Level(t, default)));
+
+        var random = new Random(1);
+        foreach (var tile in terrain.Tiles.Where(t => Math.Abs(t.X) < 3 && Math.Abs(t.Z) < 3))
+        {
+            var batch = geometry.Get(tile, default);
+            var collider = MeshCollider.Build(batch.Mesh);
+            var origin = batch.Instances[0].Model.Translation;
+            for (int i = 0; i < 40; i++)
+            {
+                float x = random.NextSingle() * 32, z = random.NextSingle() * 32;
+                Assert.True(collider.Raycast(new(x, 100, z), -Vector3.UnitY, 300, out var hit));
+                Assert.Equal(terrain.Height(x + origin.X, z + origin.Z), hit.Position.Y, .001f);
+            }
+        }
+    }
+
+    [Fact]
+    public void MeshesAreReusedUntilTheirGroundChanges()
+    {
+        var terrain = new Terrain(Hills.Height);
+        terrain.Stream(default, 80);
+        using var geometry = new TerrainGeometry(terrain, (_, _) => Vector4.One) { Material = new PbrMaterial(Vector4.One, 0, .9f) };
+        var scene = new Scene { ViewProjection = Matrix4x4.CreateLookAt(new(0, 40, 0), new(0, 0, 60), Vector3.UnitY) *
+            Matrix4x4.CreatePerspectiveFieldOfView(1, 16 / 9f, .1f, 500) };
+        Batch[] Draw()
+        {
+            scene.Batches.Clear();
+            int triangles = geometry.AppendVisible(scene, 1920, 1080);
+            Assert.Equal(triangles, scene.Batches.Where(b => (b.Passes & RenderPass.Color) != 0).Sum(b => b.Mesh.Indices.Length / 3));
+            return [.. scene.Batches];
+        }
+        var first = Draw();
+        Assert.InRange(first.Count(b => (b.Passes & RenderPass.Color) != 0), 1, terrain.Count - 1);
+        Assert.All(first.Zip(Draw()), p => Assert.True(p.First.Mesh == p.Second.Mesh && p.First.Instances == p.Second.Instances));
+
+        // An edit inside one tile replaces only that tile, and one at a corner replaces four.
+        Assert.Equal(1, Replaced(() => terrain.Set(48, 48, 5)));
+        Assert.Equal(4, Replaced(() => terrain.Set(32, 32, 5)));
+        Assert.Equal(2, Replaced(() => terrain.Set(48, 33, 5))); // The neighbor's normals.
+        Assert.Equal(1, Replaced(() => { terrain.Unload(default); terrain.Load(default); }));
+        var before = geometry.Get(default, default);
+        var vertices = before.Mesh.Vertices.ToArray();
+        terrain.Stream(new(900, 0), 40);
+        Assert.True(geometry.CachedTiles <= terrain.Count);
+        terrain.Stream(default, 80);
+        Assert.Equal(vertices, geometry.Get(default, default).Mesh.Vertices);
+
+        int Replaced(Action edit)
+        {
+            var old = terrain.Tiles.ToDictionary(t => t, t => geometry.Get(t, default).Mesh.Vertices);
+            edit();
+            return terrain.Tiles.Count(t => geometry.Get(t, default).Mesh.Vertices != old[t]);
+        }
+    }
+}
