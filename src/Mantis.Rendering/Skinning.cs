@@ -375,6 +375,15 @@ public sealed class SkinPose
             { Surface = p.Mesh.Surface, Material = p.Mesh.Material, Shading = p.Mesh.Shading, Skin = new GpuSkin(p) })];
     }
 
+    internal SkinnedModel Model => _model;
+
+    /// <summary>Replace the local transforms, such as an <see cref="Animator"/>'s blend, and deform.</summary>
+    internal void SetLocal(ReadOnlySpan<Bone> local)
+    {
+        local.CopyTo(_local);
+        Deform();
+    }
+
     public Matrix4x4 BoneWorld(int index) => (uint)index < _world.Length
         ? _world[index] : throw new ArgumentOutOfRangeException(nameof(index));
 
