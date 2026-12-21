@@ -14,11 +14,16 @@ const string Surface = """
     // The instance color tints each blade.
     void surface(inout Surface s, SurfaceInput i) {
         s.baseColor *= i.instance.rgb;
+    #ifdef MATERIAL_VEINS
+        s.baseColor *= .5 + .5 * noise2(i.uv * 32.);
+    #endif
     }
 
     """;
 const string Vertex = """
-    // Bend each blade from its root with the wind. Matches Bend in vertex-fixture.cs.
+    #if !defined(MATERIAL_WIND)
+    #error Missing wind variant
+    #endif
     void vertex(inout Vertex v, VertexInput i) {
         float h = i.local.y;
         float phase = i.time * wind.y + i.origin.x * .7 + i.origin.z * .3;
@@ -81,7 +86,7 @@ static JsonObject Recipe(JsonObject? parameters) => new()
     {
         ["moved"] = new JsonObject
         {
-            ["source"] = "blade.glsl", ["vertex"] = "sway.glsl",
+            ["source"] = "blade.glsl", ["vertex"] = "sway.glsl", ["defines"] = new JsonArray("WIND"),
             ["parameters"] = parameters ?? new JsonObject { ["wind"] = new JsonArray(.35, 2.4), ["lift"] = new JsonArray(.06) },
         },
         ["still"] = "blade.glsl",
@@ -127,12 +132,37 @@ static (byte[] Moved, byte[] Still, byte[] Sky) Prepare(string root)
     Check.That(((string)moved["vertex"]!["glsl"]!).Contains("#define wind surfaceParameters[0]"), "wind define");
     Check.That(!still.AsObject().ContainsKey("vertex"), string.Join(",", still.AsObject().Select(p => p.Key)));
 
+    const string wind = "#define MATERIAL_WIND 1";
+    Check.That(((string)moved["glsl"]!).Contains(wind) && ((string)moved["vertex"]!["glsl"]!).Contains(wind),
+        "Both stages receive the flag");
+    Check.That(!((string)still["glsl"]!).Contains(wind), "Flags are local to a recipe");
+
     // A verified unchanged preparation needs no compiler.
     var bare = new Dictionary<string, string> { ["PATH"] = "/nonexistent", ["MANTIS_GLSLANG"] = "", ["MANTIS_NAGA"] = "" };
     var (code, stdout, stderr) = Cli.Run(bare, "prepare", "--project", folder);
     Check.That(code == 0, (stdout, stderr));
     report = JsonNode.Parse(stdout)!;
     Check.That((string?)report["status"] == "current" && report["shaderTools"] is null, report.ToJsonString());
+
+    // A flag edit invalidates one prepared file. Reordering the same flags changes nothing.
+    var path = Path.Combine(folder, "Art", "prepare.json");
+    string original = File.ReadAllText(path);
+    var spec = JsonNode.Parse(original)!;
+    var variant = spec["surfaces"]!["moved"]!;
+    variant["defines"] = new JsonArray("WIND", "VEINS");
+    File.WriteAllText(path, spec.ToJsonString());
+    report = Cli.Json("prepare", "--project", folder);
+    Check.Equal("""["moved"]""", report["surfacesCompiled"]!.ToJsonString());
+    var updated = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, "Assets", "manifest.json")))!;
+    var veined = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, "Assets", (string)updated["surfaces"]!["moved"]!)))!;
+    foreach (string stage in new[] { "wgsl", "mappedWgsl" })
+        Check.That((string)veined[stage]! != (string)moved[stage]!, $"Flag changed {stage}");
+    variant["defines"] = new JsonArray("VEINS", "WIND");
+    File.WriteAllText(path, spec.ToJsonString());
+    report = Cli.Json("prepare", "--project", folder);
+    Check.Equal("current", (string)report["status"]!);
+    File.WriteAllText(path, original);
+    Cli.Output("prepare", "--project", folder);
 
     // Editing only the vertex function recompiles the surface that uses it.
     var sway = Path.Combine(folder, "Art", "sway.glsl");
@@ -155,7 +185,7 @@ static void Rejected(string root, string fragment, string vertex = Vertex, JsonO
 
 static void Diagnostics(string root)
 {
-    Rejected(root, "Art/sway.glsl:6:", vertex: Vertex.Replace("lift.x * h", "lift.x * height"));
+    Rejected(root, "Art/sway.glsl:8:", vertex: Vertex.Replace("lift.x * h", "lift.x * height"));
     Rejected(root, "must define 'void vertex(inout Vertex v, VertexInput i)'", vertex: "void main() {}\n");
     Rejected(root, "line 1: remove '#version'", vertex: "#version 450\n" + Vertex);
     Rejected(root, "Rename 'surfaces.moved.parameters.model'", parameters: new JsonObject { ["model"] = new JsonArray(1) });

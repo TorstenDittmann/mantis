@@ -1,0 +1,55 @@
+// dotnet run tests/lighting-transitions.cs
+// A backlit surface still receives local lights, weather and ambient lighting.
+// Disabling transient effects must not compile a new program for each subset.
+#:project ../src/Mantis.Native/Mantis.Native.csproj
+#:property PublishAot=false
+using System.Numerics;
+using Mantis.Native;
+using Mantis.Rendering;
+
+var eye = new Vector3(0, 0, 4);
+var sun = -Vector3.UnitZ;
+var scene = new Scene
+{
+    ViewProjection = Matrix4x4.CreateLookAt(eye, Vector3.Zero, Vector3.UnitY)
+        * Matrix4x4.CreatePerspectiveFieldOfView(1, 1, .1f, 20),
+    Lighting = new Lighting(Lighting.DirectionalShadow(Vector3.Zero, sun, 10, 512),
+        new(eye, 0), new(sun, 1), default, default),
+    SunShadows = new() { Cascades = 2, Distance = 12, Resolution = 512 },
+    ClearColor = new(0, 0, 0, 1)
+};
+Vertex Corner(float x, float y) => new(new(x, y, 0), Vector3.UnitZ, Vector4.One, default);
+var mesh = new Mesh([Corner(-1,-1), Corner(1,-1), Corner(1,1), Corner(-1,1)], [0,1,2,0,2,3])
+{
+    Material = new PbrMaterial(new(.55f, .5f, .45f, 1), 0, .8f)
+};
+scene.Batches.Add(new(mesh, [new(Matrix4x4.Identity, Vector4.One)]));
+LocalLight[] lamp = [LocalLight.Point(new(0,0,2), new(3,1,0), 5)];
+var weather = new Weather { Wetness = .8f, Lightning = .25f };
+
+byte[] Read(NativeHost host, int mask)
+{
+    scene.Weather = (mask & 1) == 0 ? null : weather;
+    scene.LocalLights = (mask & 2) == 0 ? [] : lamp;
+    return host.Read(scene).ToArray();
+}
+
+var reference = new byte[4][];
+using (var cold = new NativeHost(128, 128, true, "Lighting subsets", "standard"))
+    for (int mask = 0; mask < 4; mask++) reference[mask] = Read(cold, mask);
+for (int mask = 1; mask < 4; mask++)
+    if (reference[mask].SequenceEqual(reference[0])) throw new Exception($"Missing lighting for {mask}");
+
+using var warm = new NativeHost(128, 128, true, "Lighting reuse", "standard");
+Read(warm, 3);
+int initial = warm.SpecializedPipelines;
+foreach (int mask in new[] { 0, 1, 2, 3, 2, 0 })
+{
+    var pixels = Read(warm, mask);
+    for (int i = 0; i < pixels.Length; i++)
+        if (Math.Abs(pixels[i] - reference[mask][i]) > 1)
+            throw new Exception($"Lighting mismatch for {mask} at byte {i}");
+    if (warm.SpecializedPipelines != initial)
+        throw new Exception($"Compiled an unnecessary variant for {mask}");
+}
+Console.WriteLine($"All lighting subsets matched within 1/255. Specialized pipeline count stayed at {initial}.");

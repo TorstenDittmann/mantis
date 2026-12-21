@@ -184,24 +184,30 @@ void main() {
     // the wall a moving box uncovers takes its own color at once. A surface up to 12 pixels away
     // that moved at least as far as its distance, in this frame or the previous one, may have
     // uncovered this pixel recently.
-    ivec2 origin = ivec2(previous * vec2(size));
-    for (int ring = 0; ring < 3; ring++) {
-        float radius = 3. * float(1 << ring);
-        for (int k = 0; k < 16; k++) {
-            float angle = float(k) * .3926991;
-            ivec2 offset = ivec2(round(vec2(cos(angle), sin(angle)) * radius));
-            vec4 m = texelFetch(motionVectors, clamp(p + offset, ivec2(0), size - 1), 0);
-            vec4 n = texelFetch(previousMotion, clamp(origin + offset, ivec2(0), size - 1), 0);
-            if (m.w > .75 && length(m.xy * pixels) >= radius - 2.) moving = 1.;
-            if (n.w > .75 && length(n.xy * pixels) >= radius - 2.) moving = 1.;
+    // Once the weight saturates, further motion cannot increase it. Check the
+    // previous 3x3 before the 96 ring taps. If clipping left history unchanged
+    // the weight has no effect, even in a completely still neighborhood.
+    const float fullClip = .25;
+    if (moving < fullClip && any(notEqual(raw, past))) {
+        ivec2 origin = ivec2(previous * vec2(size));
+        for (int y = -1; y <= 1; y++)
+            for (int x = -1; x <= 1; x++) {
+                vec4 m = texelFetch(previousMotion, clamp(origin + ivec2(x, y), ivec2(0), size - 1), 0);
+                moving = max(moving, length(m.xy * pixels) * step(.75, m.w) + float(m.w > 0. && m.w < .75) * 4.);
+            }
+        for (int ring = 0; ring < 3 && moving < fullClip; ring++) {
+            float radius = 3. * float(1 << ring);
+            for (int k = 0; k < 16 && moving < fullClip; k++) {
+                float angle = float(k) * .3926991;
+                ivec2 offset = ivec2(round(vec2(cos(angle), sin(angle)) * radius));
+                vec4 m = texelFetch(motionVectors, clamp(p + offset, ivec2(0), size - 1), 0);
+                vec4 n = texelFetch(previousMotion, clamp(origin + offset, ivec2(0), size - 1), 0);
+                if (m.w > .75 && length(m.xy * pixels) >= radius - 2.) moving = 1.;
+                if (n.w > .75 && length(n.xy * pixels) >= radius - 2.) moving = 1.;
+            }
         }
     }
-    for (int y = -1; y <= 1; y++)
-        for (int x = -1; x <= 1; x++) {
-            vec4 m = texelFetch(previousMotion, clamp(origin + ivec2(x, y), ivec2(0), size - 1), 0);
-            moving = max(moving, length(m.xy * pixels) * step(.75, m.w) + float(m.w > 0. && m.w < .75) * 4.);
-        }
-    past = mix(raw, past, mix(STILL_CLIP, 1., clamp(moving * 4., 0., 1.)));
+    past = mix(raw, past, mix(STILL_CLIP, 1., clamp(moving / fullClip, 0., 1.)));
     vec3 result = mix(toYCoCg(now), past, blend.x);
     pixel = vec4(max(fromWeighted(fromYCoCg(result)), vec3(0.)), current.a);
 }

@@ -1,0 +1,7 @@
+**Native temporal clipping.** Follow-up to [NEXT-03](https://github.com/TorstenDittmann/mantis/issues/266). The [native TAA resolve](../temporal-antialiasing.md#how-it-is-drawn) skips motion searches when the clip weight has saturated or both candidate colors are identical. Otherwise it checks the previous local neighborhood before searching farther away. The ring radii, sample positions, coverage checks, blend weights and scaled reconstruction path are unchanged.
+
+Rebuild with `sh src/Mantis.Graphics/Shaders/compile.sh`. Run `dotnet run tests/temporal-smoke.cs` to compare the revealed wall with a plain wall during a slow sweep, an 11.6-pixel jump and a sudden stop. The test also exercises thin detail, cutouts, moving vertices and history resets on desktop and browser. Run `dotnet run tests/temporal-upscale.cs` for the separate output reconstruction path.
+
+On an Apple M3 Pro, an external 1920 × 1080 native gameplay replay measured 5.001 and 4.974 ms for post-processing before the change and 3.245 and 2.897 ms after it. The two optimized runs were bracketed by the two controls. All seven pairs of PNG captures matched byte for byte. These are full post-process stage timings from GPU timestamps. They include other effects.
+
+The cost still depends on motion. Pixels with uncertain history in a still neighborhood can require every tap. Compare both stationary and moving cameras with timestamp queries enabled, then measure normal playback separately. See the [hardware record](../releases.md#candidate-record) for platform qualification.

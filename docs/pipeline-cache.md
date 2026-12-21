@@ -4,6 +4,12 @@
 
 The renderer compiles a pipeline the first time it draws with one: a lit program with the features a pass leaves out, a surface shader, bloom, fog. The first frame of each new effect used to stall while the driver compiled. The pipeline cache records every pipeline a game compiles on a device. The next run on the same device compiles them all while the host opens, before the first frame, and hands them out when the renderer asks.
 
+## Weather and local lights
+
+During play the renderer first looks for an exact program match. If rain clears or the last lamp leaves the view, a program that already supports those effects can use its existing uniform checks to skip them. This avoids compiling a new family of programs on a dry or unlit frame. The texture layout and all other feature choices must match. Turning an effect on for the first time may still require compilation.
+
+Run `dotnet run tests/lighting-transitions.cs` to compare both orders and check the number of compiled programs.
+
 ## What is cached
 
 A pipeline is recorded as a recipe: the SHA-256 of its vertex and fragment WGSL and its fixed-function state, including the sample types of its bound textures. The recipe is the key. Specialized lit programs, project surface shaders and every engine pass are cached the same way, because each one is its own WGSL text.

@@ -122,8 +122,19 @@ public partial class GpuHost
     private nint Specialized(nint pipeline)
     {
         if (_variant == default || !_specializable.TryGetValue(pipeline, out var create)) return pipeline;
-        if (!_specialized.TryGetValue((pipeline, _variant), out var handle))
-            _specialized.Add((pipeline, _variant), handle = create(_variant));
+        if (_specialized.TryGetValue((pipeline, _variant), out var handle)) return handle;
+
+        // A dry interval or the last light leaving the view should not compile
+        // another copy of every material. Those branches already test the
+        // frame uniforms. Only reuse in the richer -> simpler direction and
+        // keep the exact binding layout, including the sun's array dimension.
+        var disabled = _variant.Unused & (UnusedFeatures.Weather | UnusedFeatures.LocalLights);
+        for (var subset = disabled; subset != 0; subset = (subset - 1) & disabled)
+        {
+            var richer = _variant with { Unused = _variant.Unused & ~subset };
+            if (_specialized.TryGetValue((pipeline, richer), out handle)) return handle;
+        }
+        _specialized.Add((pipeline, _variant), handle = create(_variant));
         return handle;
     }
 
