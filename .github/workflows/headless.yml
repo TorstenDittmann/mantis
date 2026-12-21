@@ -70,6 +70,8 @@ jobs:
         run: dotnet run tests/agent-cancel-smoke.cs
       - name: Verify all showcase replays
         run: dotnet run tests/examples-smoke.cs
+      - name: Measure foot sliding and seek into animation fades
+        run: dotnet run tests/drillyard-smoke.cs
       - name: Verify one simulated hour and inspect late ticks
         run: dotnet run tests/trace-soak.cs
 
@@ -159,6 +161,63 @@ jobs:
         run: dotnet run tests/game-loop-smoke.cs
       - name: Check timing comparisons
         run: dotnet run tests/iteration-budget.cs
+
+  # Timing budgets for the headless edit loop (DEV-09). A pull request builds the CLI of its base
+  # commit and measures both on this one runner, interleaved, so the comparison does not depend on
+  # which shared machine the job lands on. Every run also checks the agreed absolute ceilings.
+  iteration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: dotnet
+      - run: dotnet build src/Mantis.Cli -c Release
+      - name: Build the base commit's CLI on the same runner
+        id: reference
+        if: github.event_name == 'pull_request'
+        run: |
+          # The checkout is the merge commit, so its first parent is the base branch.
+          if git diff --quiet HEAD^1 HEAD -- tests/trace-soak-fixture.cs templates/game; then
+            git worktree add ../reference HEAD^1
+            dotnet build ../reference/src/Mantis.Cli -c Release
+            echo "cli=$(cd ../reference && pwd)/src/Mantis.Cli/bin/Release/net11.0/mantis.dll" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::The benchmark fixtures changed, so only the absolute ceilings apply."
+          fi
+      - name: Measure create, build, edit, asset and late-seek timings against the budgets
+        env:
+          REFERENCE: ${{ steps.reference.outputs.cli }}
+        run: |
+          mkdir -p artifacts/iteration
+          measure() {
+            dotnet run benchmarks/iteration.cs -- --runner github-ubuntu --trials 7 --budgets benchmarks/iteration-budgets.json \
+              ${REFERENCE:+--reference "$REFERENCE"} --out "artifacts/iteration/$1.json" --summary "$GITHUB_STEP_SUMMARY"
+          }
+          set +e
+          measure report; code=$?
+          if [ "$code" = 1 ]; then
+            # Confirm a regression on the same machine before failing.
+            echo "::warning::Timings exceeded a budget. Measuring again to confirm."
+            measure confirm; code=$?
+          fi
+          cat artifacts/iteration/*.json
+          if [ "$code" = 3 ]; then
+            echo "::warning::Timings were too noisy for a relative comparison. The ceilings still passed."
+            code=0
+          fi
+          exit "$code"
+      - name: Keep the timing reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: iteration-timings
+          path: artifacts/iteration/
+          if-no-files-found: warn
+          retention-days: 90
 
   desktop:
     strategy:

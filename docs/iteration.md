@@ -27,6 +27,23 @@ The first build is cold for game and host output only. The engine, SDK, package 
 
 ## Enforce a comparison
 
+A comparison is only meaningful between timings taken on the same machine under the same conditions. There are two ways to get them.
+
+### Against a reference CLI in the same session
+
+Build the reference revision's CLI in a second checkout, then measure both in one session. Trials alternate in ABBA order, so drift in machine load affects both alike, and the two reports share one environment by construction. Both checkouts must have identical benchmark fixtures.
+
+```sh
+git worktree add ../reference main
+dotnet build ../reference/src/Mantis.Cli -c Release
+dotnet build src/Mantis.Cli -c Release
+dotnet run benchmarks/iteration.cs -- --runner lab-linux --trials 7 --reference ../reference/src/Mantis.Cli/bin/Release/net11.0/mantis.dll --out /tmp/pair.json
+```
+
+The report is the candidate's, with the reference report under `reference`. This is what CI runs on every pull request.
+
+### Against a saved baseline
+
 Choose a stable machine and give it a consistent local label. Reserve the same CPUs for the two runs. Use a fixed power setting, the same .NET SDK, and no concurrent builds or downloads. On Linux, for example, choose CPUs available on that machine. Run the first command after building the reference revision and the second after rebuilding the candidate.
 
 ```sh
@@ -36,8 +53,27 @@ taskset -c 2,3 dotnet run benchmarks/iteration.cs -- --runner lab-linux --trials
 
 Use new paths. The report includes raw milliseconds, median, nearest-rank p95 and median absolute deviation (MAD), plus environment details, CLI hash, fixture digest and Git revision when available. Review the raw trials, particularly with fewer than 20 observations. CPU affinity alone cannot prove exclusive machine access.
 
-- **Exit 0** means the measurement and behavior checks passed. With a baseline it also means every median met its budget.
-- **Exit 1** identifies regressions in the report. The provisional per-operation ceiling is the reference median × 1.20 plus 25 ms for process scheduling. Confirm a regression on the same machine before attributing it to a code change.
-- **Exit 2** means a failed workload, incompatible baseline, invalid samples or unstable run. Comparison requires matching environment and fixtures, at least five measured trials, an explicit runner label and MAD at most 15% of the median for each metric in both reports.
+### Budgets
 
-The [CI job](../.github/workflows/headless.yml) checks [budget decisions](../tests/iteration-budget.cs) using known inputs. It does not run the benchmark, because one-trial timings on a shared runner are informational only. A release record needs repeatable measurements and approved budgets on a stable runner.
+Two budgets apply, and each run reports which one failed.
+
+- **Relative.** Each candidate median must stay within the reference median × 1.20 plus 25 ms for process scheduling. Comparison requires matching environment and fixtures, at least five measured trials, an explicit runner label and MAD at most 15% of the median for each metric in both reports.
+- **Ceilings.** `--budgets benchmarks/iteration-budgets.json` checks each median against the agreed absolute ceiling for the runner label. [The budget file](../benchmarks/iteration-budgets.json) lists ceilings per runner class and links the [stored baseline](../benchmarks/baselines/github-ubuntu.json) they were set from. Ceilings are about twice the recorded medians, so they catch large regressions even on a shared machine. A runner without agreed ceilings fails closed. To change a ceiling, measure again on that runner class, commit the new report next to the old one and explain the change in the pull request.
+
+`--summary FILE` appends a Markdown table of medians, and the change against the reference, to a file such as a CI job summary.
+
+- **Exit 0** means the measurement and behavior checks passed and every requested budget was met.
+- **Exit 1** identifies regressions in the report, with `rule: ceiling` on absolute failures. Confirm a regression on the same machine before attributing it to a code change.
+- **Exit 2** means a failed workload, incompatible baseline, mismatched fixtures or invalid samples.
+- **Exit 3** means the timings were valid but too noisy for a relative comparison. The report keeps the raw samples and the reason under `inconclusive`. Ceilings still applied.
+
+## In CI
+
+The `iteration` job in the [headless workflow](../.github/workflows/headless.yml) runs on `ubuntu-latest` with the `github-ubuntu` label and seven trials.
+
+- On a pull request it builds the CLI of the base commit on the same runner and compares the two in one session, then checks the ceilings. When the pull request changes the benchmark fixtures, only the ceilings apply.
+- On `main` it measures the merged revision against the ceilings. Its report is the comparable record for that revision.
+- A budget failure is measured once more on the same runner, and the job fails only if the second run fails too. An inconclusive comparison is a warning.
+- Each report is kept as the `iteration-timings` artifact for 90 days, and the medians appear in the job summary.
+
+The [budget tests](../tests/iteration-budget.cs) check these decisions using known inputs, and that the committed budget file names every metric. A hosted runner varies from job to job, which is why relative budgets in CI compare two builds measured together rather than against a stored report. A release record still needs repeatable measurements on dedicated hardware.
