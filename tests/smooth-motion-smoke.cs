@@ -45,8 +45,8 @@ static string Watch(string name, string dll)
     session.ConfigureCheckpoints(maxCount: 0);
     Picture Take(float blend) => new(game.Draw(true, 16f / 9, 0, blend));
 
-    // Sample a prime stride, so the ticks do not line up with a film's shots or a game's timers.
-    int stride = Math.Max(7, session.LastTick / 13 | 1), moving = 0;
+    // An odd stride keeps the ticks from lining up with a film's shots or a game's timers.
+    int stride = Math.Max(7, session.LastTick / 9 | 1), moving = 0;
     while (game.Tick < session.LastTick)
     {
         bool sampled = (game.Tick + 1) % stride == 0;

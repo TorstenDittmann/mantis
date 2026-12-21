@@ -78,7 +78,7 @@ var graph = new AnimatorGraph(rig, [
 ], [body, upper]);
 ```
 
-Set parameters and call `animator.Update(1 / 60f)` in `OnTick`. Call `animator.Apply(pose)` when drawing, or in the tick when gameplay reads a joint. Use a pose with `SkinningMode.Gpu` for gameplay so it computes only the joint palette. `Evaluate(span)` copies the blended local transforms without deforming anything.
+Set parameters and call `animator.Update(1 / 60f)` in `OnTick`. Call `animator.Apply(pose)` in the tick when gameplay reads a joint, and [blend two ticks](#blend-between-ticks) when drawing. Use a pose with `SkinningMode.Gpu` for gameplay so it computes only the joint palette. `Evaluate(span)` copies the blended local transforms without deforming anything.
 
 - **Transitions.** Each update advances the active states and fades, then takes at most one transition per layer. Any-state transitions (`From` null) are checked first, in order, and never restart the current state. A transition fires when all of its conditions pass and, with `ExitTime`, once the source has played that many cycles since it began. A trigger stays set for one update.
 - **Cross-fades.** Weights follow a smoothstep over the duration and always sum to one. A transition that interrupts a fade starts from the current weights, so the pose never jumps. `MatchPhase` starts the target at the source's phase in its cycle, which keeps the feet in step from a walk into a crouch walk. A layer keeps up to eight fading states and drops the faintest beyond that.
@@ -143,6 +143,30 @@ goals[1] = right.Update(holding ? wheel.Child(new(-.2f, 0, 0)) : null, 1 / 60f);
 `Ladder.Hold` gives each limb a rung from the climber's height alone, so climbing down reverses climbing up. Give a hand and the opposite foot phase 0 and the other two .5. For a plain wall or ledge, pass the [`HandContacts`](physics.md#climb-hang-and-mantle) of `CharacterMotor.Move` to the reaches instead. Use `rung.Over(planted)` to layer a ladder goal over a planted foot, which blends between them while the climber steps on or off.
 
 `dotnet run tests/scramble-smoke.cs` replays the course and prints foot slip, the gap of planted feet, how far a sole sinks into the ground, the error of reachable goals and the largest joint movement per tick for each section.
+
+## Blend between ticks
+
+An animator advances once per tick, but [every game draws between ticks](projects.md#smooth-motion-on-fast-displays). Keep the local transforms of the last two ticks and blend them into a pose used only for drawing. Solve IK once per tick into the kept transforms, not again while drawing.
+
+```csharp
+private Bone[] _before = new Bone[rig.Bones.Count], _bones = new Bone[rig.Bones.Count];
+
+protected override void OnTick(GameInput input)
+{
+    animator.Update(1 / 60f);
+    (_before, _bones) = (_bones, _before);
+    animator.Evaluate(_bones);
+    ik.Solve(_bones.AsSpan(), placement, goals);          // Optional, in place.
+}
+
+public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
+{
+    drawn.Blend(_before, _bones, blend);                  // Then add the pose at a blended placement.
+    // ...
+}
+```
+
+Copy `_bones` into `_before` after a reset or a restored checkpoint. A clip that only depends on time needs no copies: sample it at `TickAt(blend) / 60`.
 
 ## Retarget clips
 
