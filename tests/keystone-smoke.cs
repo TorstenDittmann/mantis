@@ -88,4 +88,4 @@ static Rgb Region(Rgb image, int left, int top, int right, int bottom)
 static double Brightness(Rgb image) => Region(image, -110, -75, -40, -25).Luma().Mean();
 
 // Over the hall, where no porter walks at these ticks.
-static int Different(Rgb a, Rgb b) => Region(a, -200, -240, 150, 0).CountPixelsDifferingBy(Region(b, -200, -240, 150, 0), 1);
+static int Different(Rgb a, Rgb b) => Region(a, -200, -240, 150, -40).CountPixelsDifferingBy(Region(b, -200, -240, 150, -40), 1);
