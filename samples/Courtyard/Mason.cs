@@ -336,7 +336,7 @@ internal sealed class Mason
         Stuff.Clay => (new(Vector4.One, 0, .85f), "flagstone", .9f),
         Stuff.Roof => (new(Vector4.One, 0, .95f), "roof", 3.4f),
         Stuff.Earth => (new(Vector4.One, 0, 1), "earth", 1.2f),
-        Stuff.Ivy => (new(Vector4.One, 0, .7f), "ivy", 1),
+        Stuff.Ivy => (new(Vector4.One, 0, .95f), "ivy", 1),
         Stuff.Cypress => (new(Vector4.One, 0, .9f), "cypress", 1),
         Stuff.Linen => (new(Vector4.One, 0, .9f), "linen", .5f),
         Stuff.Pane => (new(Vector4.One, 0, .06f), null, 1),

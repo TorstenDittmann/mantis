@@ -237,6 +237,8 @@ internal static class Architecture
         float length = Vector3.Distance(a, b);
         m.Block(Stuff.Limestone, turn with { Translation = (a + b) / 2 + normal * .06f - Y * .16f }, new(length, .16f, .16f), Pale * .8f, .02f);
         m.Block(Stuff.Limestone, turn with { Translation = (a + b) / 2 + normal * .13f - Y * .02f }, new(length, .13f, .3f), Pale * .85f, .02f);
+        // Mortar closes the hollow behind the tiles.
+        m.Block(Stuff.Clay, turn with { Translation = (a + b) / 2 + normal * .14f + Y * .075f }, new(length, .13f, .3f), Clay * .35f);
         // Clay tiles in two staggered courses along the eaves, then the plain slope behind them.
         for (int i = 0; i * .23f < length; i++)
         {
@@ -296,7 +298,7 @@ internal static class Architecture
             new(X0(4.1f), 1.05f, X0(5.2f), 2.75f), new(X0(-10.3f), 3.3f, X0(-9.3f), 4.7f)
         ];
         var arch = new Opening(X0(-ArchHalf), 0, X0(ArchHalf), ArchCrown);
-        m.Wall(Stuff.Plaster, origin, X, Z, East - TerraceBack, Eaves, [.. windows, arch], 0, (u, v) => Mottle(u, v, Ochre));
+        m.Wall(Stuff.Plaster, origin, X, Z, East - TerraceBack, Eaves, [.. windows, arch], .24f, (u, v) => Mottle(u, v, Ochre));
         foreach (var w in windows)
             for (int s = 0; s < 1; s++)
                 Window(m, origin, X, Z, w, Shutter, w.V0 < 2 ? 2.6f : m.Range(1.9f, 2.9f), w.V0 > 4.8f);
@@ -667,6 +669,8 @@ internal static class Architecture
                 // Clumps: thin out where the noise is low.
                 float u = normal.X != 0 ? p.Z : p.X;
                 float across = (u - (normal.X != 0 ? min.Z : min.X)) / (normal.X != 0 ? max.Z - min.Z : max.X - min.X) * 2 - 1, up = (p.Y - min.Y) / (max.Y - min.Y) * 2 - 1;
+                // The gardener keeps the windows clear.
+                if (normal.Z != 0 && p.X < 5.85f && (p.Y > 4.6f || p.Y < 2.95f)) continue;
                 float rim = across * across * across * across + .8f * up * up * up * up;
                 if (Noise(u * 1.1f + 3, p.Y * .8f) * .55f + Noise(u * 3.3f, p.Y * 2.1f) * .45f < .2f + .62f * rim + .2f * MathF.Max(0, -up) * Abs(across)) continue;
                 var n = Vector3.Normalize(normal + new Vector3(m.Range(-.5f, .5f), m.Range(-.1f, .7f), m.Range(-.5f, .5f)));

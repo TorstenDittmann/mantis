@@ -163,27 +163,25 @@ internal sealed class View
         _scene.Lighting = new(Lighting.DirectionalShadow(new(0, 0, 0), c.Sun, 60), new(camera.Eye, now.Seconds), new(c.Sun, 1), default, default);
         // An overcast sky leaves hardly any direct sun, so its shadows need no detail.
         _scene.SunShadows = c.Overcast ? new() { Cascades = 2, Distance = 30, Resolution = 1024, Softness = .3f, CasterReach = 45 }
-            : new() { Cascades = 4, Distance = 48, Resolution = 2048, Softness = .03f, ContactLength = .25f, CasterReach = 45 };
+            : new() { Cascades = 4, Distance = 48, Resolution = 2048, Softness = .05f, ContactLength = .25f, CasterReach = 45 };
         _scene.HdrExposure = c.SunStops + c.PassageStops * now.Shade + c.HallStops * now.Indoors;
         _scene.Grading = c.Grading;
-        _scene.AmbientOcclusion = new(.6f, 1.1f, 8);
-        _scene.Reflections = c.Overcast ? new ScreenReflections(1, 18) : null;
+        _scene.AmbientOcclusion = new(.6f, 1.1f, 6);
+        _scene.Reflections = c.Overcast && now.Indoors < .98f ? new ScreenReflections(1, 12, 16, MaxRoughness: .45f) : null;
         _scene.Bloom = new(1.6f, .35f, .65f);
         _scene.Temporal = new(.9f);
         _scene.ClearColor = new(c.Seen(c.Horizon), 1);
-        _scene.Atmosphere = new()
+        // The haze of an overcast day hardly shows across the square, so it does without the ray march.
+        _scene.Atmosphere = c.Overcast ? null : new()
         {
             Density = c.FogDensity, Falloff = .06f, Ambient = c.Seen(c.Fog), SunIntensity = c.FogSun, Distance = 60, Anisotropy = .6f, LocalLights = 0, Steps = 8
         };
-        // Few of the built-in streaks, which are wide up close. Drizzle adds the fine ones.
+        // Without an atmosphere the weather wets the surfaces and ripples the puddles. Drizzle draws the rain itself.
         _scene.Weather = c.Weather?.Render(now.Tick + Mood.Soak, Level.Shelters);
         if (_scene.Weather is { } weather)
-        {
-            _scene.Weather = weather with { Rain = weather.Rain * .16f };
             Drizzle(c, weather, camera.Eye, now.Seconds);
-        }
 
-        // Lamps breathe a little. The hall lamp starts when the traveller lights it.
+        // Lamps breathe a little. Six shadow views each would cost more than the whole picture, so they cast none. The hall lamp starts when the traveller lights it.
         var lights = new List<LocalLight>();
         for (int i = 0; i < Architecture.Lamps.Length; i++)
         {
@@ -191,7 +189,7 @@ internal sealed class View
             float power = c.Lamps * Flicker(now.Seconds, i);
             _wicks[i] = new(CreateScale(power > 0 ? .8f : .001f) * CreateTranslation(at), Vector4.One);
             if (power <= 0) continue;
-            lights.Add(LocalLight.Point(at + new Vector3(0, .02f, 0), c.Seen(new Vector3(1, .56f, .24f) * 2.1f * power), 9, shadows: i < 2 && now.Indoors < .5f));
+            lights.Add(LocalLight.Point(at + new Vector3(0, .02f, 0), c.Seen(new Vector3(1, .56f, .24f) * 2.1f * power), 6.5f));
         }
         float lamp = now.Lamp * Flicker(now.Seconds, 9);
         _wicks[Architecture.Lamps.Length] = new(CreateScale(MathF.Max(.001f, now.Lamp)) * CreateTranslation(Level.HallLamp + new Vector3(0, .06f, 0)), Vector4.One);
