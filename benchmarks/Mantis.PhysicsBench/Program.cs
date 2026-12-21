@@ -1,4 +1,4 @@
-// PHYS-01. Run every rigid-body stress scene three times on this runtime and print one JSON
+// PHYS-01 and PHYS-02. Run every rigid-body stress scene three times on this runtime and print one JSON
 // line per scene: contact quality, the reproducibility digest and the CPU cost per tick.
 // Usage: dotnet run -c Release --project benchmarks/Mantis.PhysicsBench [-- --check]
 using System.Diagnostics;
@@ -45,7 +45,8 @@ foreach (var name in RigidStress.Names)
         ["os"] = RuntimeInformation.OSDescription, ["architecture"] = RuntimeInformation.ProcessArchitecture.ToString(),
         ["bodies"] = r.Bodies, ["ticks"] = r.Ticks, ["maxPenetration"] = r.MaxPenetration, ["tunneled"] = r.Tunneled,
         ["settledTick"] = r.SettledTick, ["sleepingAtEnd"] = r.SleepingAtEnd, ["maxDrift"] = r.MaxDrift,
-        ["maxPoints"] = r.MaxPoints, ["digest"] = r.Digest.ToString("x16"), ["reproducible"] = reproducible,
+        ["maxPoints"] = r.MaxPoints, ["maxJointDrift"] = r.MaxJointDrift, ["maxJointAngle"] = r.MaxJointAngle,
+        ["breaks"] = r.Breaks, ["recovered"] = r.Recovered, ["digest"] = r.Digest.ToString("x16"), ["reproducible"] = reproducible,
         ["meanMs"] = Math.Round(times.Average(), 4), ["p95Ms"] = Math.Round(times[(int)(times.Count * .95)], 4),
         ["maxMs"] = Math.Round(times[^1], 4)
     }.ToJsonString(new JsonSerializerOptions { WriteIndented = false }));
