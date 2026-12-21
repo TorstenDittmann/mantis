@@ -188,8 +188,13 @@ public sealed class SurfaceShaderTests
             "void surface(inout Surface s, SurfaceInput i) {}", MappedWgsl, Vertex());
         var cube = Geometry.Cube;
         Assert.True(new Batch(new Mesh(cube.Vertices, cube.Indices) { Shading = plain.CreateMaterial(Copper) }, at).StaticShadow);
-        // The engine cannot tell whether a vertex function reads time, so every one counts as moving.
-        Assert.False(new Batch(new Mesh(cube.Vertices, cube.Indices) { Shading = moving.CreateMaterial(Copper) }, at).StaticShadow);
+        // Only a declared motion contract can put a custom vertex program into the extended cache.
+        var batch = new Batch(new Mesh(cube.Vertices, cube.Indices) { Shading = moving.CreateMaterial(Copper) }, at);
+        Assert.False(batch.StaticShadow);
+        Assert.False(Mantis.Graphics.GpuHost.CanCache(batch, true));
+        Assert.False(Mantis.Graphics.GpuHost.CanCache(batch with { ShadowMotion = ShadowVertexMotion.Fixed }, false));
+        Assert.True(Mantis.Graphics.GpuHost.CanCache(batch with { ShadowMotion = ShadowVertexMotion.Fixed }, true));
+        Assert.True(Mantis.Graphics.GpuHost.CanCache(batch with { ShadowMotion = ShadowVertexMotion.Eye }, true));
     }
 
     [Fact]

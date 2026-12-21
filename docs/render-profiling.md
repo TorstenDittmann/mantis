@@ -94,9 +94,14 @@ These sizes describe engine-owned resources. Physical residency and device-wide 
 | `residentScratchBytes` | Extra storage for compacted instances, attributes, visibility masks, draw arguments and hierarchical depth. Source buffers, block records, ancestor ranges and camera data are in `geometryBytes`. |
 | `hierarchicalDepthBytes` | Portion of resident scratch used for the [depth pyramid](visibility.md#hierarchical-depth). Zero when inactive. Eight rounded-up levels plus a 72-byte header use 1,921,100 bytes at 1600 × 900. |
 | `residentVisible` | Number of surviving main-camera instances, or null without readback. |
+| `shadowScratchBytes` | Portion of resident scratch used for [light lists](visibility.md#resident-shadow-casters). Lists can stay allocated on a cache hit. |
+| `shadowIndirectDrawCalls` | Subset of indirect commands issued to sun and local maps. |
+| `shadowCandidates`, `shadowVisible` | Source and surviving instances for issued indirect shadow draws, counted per light view. The survivor count requires native readback. |
 | `trianglesIncludeIndirect` | When false, frame and pass triangle totals and the culled instance counter cover direct work only. |
 
 Compare `GpuHost.GpuDriven = false` with the default on the same placements. For native workload counts only, set `GpuHost.CaptureResidentCounts = true`. It copies the counts into one transfer buffer and waits for them. Leave it off when timing frames. Browsers never block for this readback. GPU render-stage timestamps exclude the compute passes, so compare end-to-end frame times too.
+
+For [cached sun shadows](sun-shadows.md#reuse-unchanged-tiles), `reusedSunDepth` means the sampled atlas needed neither a copy nor a draw. Local lights can still contribute draws. `staticCascadeCopyBytes` measures requested copies and `staticCascadeBypassed` indicates a full redraw after repeated invalidation. Enable native count capture before warming the cache to include indirect triangles in `cachedTriangles`. Enabling it later forces a refill.
 
 ## Browser
 

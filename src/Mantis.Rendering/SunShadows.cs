@@ -41,6 +41,10 @@ public sealed record SunShadows
     /// the moving casters. Costs one more atlas of memory. Disable to draw every caster every frame.
     /// </summary>
     public bool CacheStatic { get; init; } = true;
+    /// <summary>With CacheStatic, restrict caster invalidation to intersecting cascades and
+    /// reuse the sampled atlas when no overlay needs drawing or erasing. Ranged resident pages
+    /// and explicitly stable vertex programs can participate. Off by default.</summary>
+    public bool ReuseTiles { get; init; }
 
     internal void Validate()
     {

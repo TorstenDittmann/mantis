@@ -142,6 +142,17 @@ public enum RenderPass
     Accumulate = 16
 }
 
+/// <summary>Inputs that can change a custom vertex program's shadow silhouette between frames.</summary>
+public enum ShadowVertexMotion
+{
+    /// <summary>Time, wind or other frame inputs can move vertices. Always redraw.</summary>
+    Dynamic,
+    /// <summary>Only the immutable mesh, material and instances determine the silhouette.</summary>
+    Fixed,
+    /// <summary>The silhouette also depends on the world-space eye, for example distance-faded cards.</summary>
+    Eye
+}
+
 /// <summary>Arrays are immutable by default. For frequent changes use DynamicInstances.Bind.</summary>
 public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
 {
@@ -153,6 +164,9 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     /// ResidentScene sets this automatically. Leave it false for moving objects.
     /// </summary>
     public bool StaticTransforms { get; init; }
+    /// <summary>Opt a custom vertex program into SunShadows.ReuseTiles. The default redraws
+    /// every frame. Does not override skinning, dynamic arrays or built-in foliage motion.</summary>
+    public ShadowVertexMotion ShadowMotion { get; init; }
     /// <summary>
     /// Soft edge of a transparent draw in world units, zero for a hard edge. Alpha fades out over this
     /// distance in front of opaque geometry, so mist, smoke and light shafts do not show a seam where
@@ -190,10 +204,11 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     /// <summary>Zero for immutable arrays. Dynamic arrays share their revision across all batches.</summary>
     public ulong InstanceRevision => DynamicInstances.RevisionOf(Instances);
     /// <summary>
-    /// True when the hosts may keep this caster in a cached sun cascade: its instance array is
+    /// Eligible for the default sun cache when its instance array is
     /// immutable, its vertices were never marked changed, it is not skinned on the GPU, the vertex program
     /// does not sway it, it has no vertex function and its resident page has no distance ranges.
-    /// Other casters are drawn into the cascades every frame.
+    /// Live cutouts still redraw. SunShadows.ReuseTiles can also admit ranged pages and
+    /// custom vertex functions with an explicit ShadowMotion contract.
     /// </summary>
     public bool StaticShadow => Resident is not { Ranged: true } && InstanceRevision == 0 && Mesh.VertexRevision == 0 && Mesh.Skin == null
         && Mesh.Shading?.Shader.Vertex == null

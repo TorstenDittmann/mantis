@@ -50,11 +50,28 @@ district.AppendTo(scene);
 
 The range includes `from` and excludes `until`. It uses the nearest point of the box to `Lighting.EyeTime.xyz` or the secondary view's own eye. Omit both distances for unlimited visibility. The default box encloses the cell. Use `Batch.Bounds` to cover custom vertex displacement. Keep the source arrays immutable. Use `Replace(handle, batch, ...)` with the new interval and box, or `Remove(handle)` to stream a cell out. Do this for each level.
 
-Append once per frame, even when the district is offscreen. Pages group cells by shared mesh, pass mask, cascade mask, winding, explicit bounds, data layout and object ID. Each holds up to 65,536 instances or 4,096 blocks. A changed cell repacks its affected pages on the next append. Omitted pages release their GPU storage. Picking refers to the packed batch and its original instance offset, independent of GPU compaction. Use explicit IDs for distinct objects. Grouping can change the order of coincident surfaces and automatic draw IDs. Keep order-sensitive geometry, animated meshes and frequently edited arrays on ordinary batches.
+Append once per frame, even when the district is offscreen. Pages group cells by shared mesh, pass mask, cascade mask, vertex motion, winding, explicit bounds, data layout and object ID. Each holds up to 65,536 instances or 4,096 blocks. A changed cell repacks its affected pages on the next append. Omitted pages release their GPU storage. Picking refers to the packed batch and its original instance offset, independent of GPU compaction. Use explicit IDs for distinct objects. Grouping can change the order of coincident surfaces and automatic draw IDs. Keep order-sensitive geometry, animated meshes and frequently edited arrays on ordinary batches.
 
 With `GpuHost.GpuDriven` enabled (the default), the main camera tests block bounds, refines ordinary rigid mesh bounds per instance, and compacts transforms, tints and extra data in source order. Depth, opaque colour and motion share one indexed indirect command per participating page. Distance and frustum decisions can be reused while the camera holds still. No visibility readback is needed.
 
-Set `GpuDriven = false` for a direct CPU comparison with the same pages. `CullInstances = false` also selects direct draws and retains distance selection. Shadow maps and secondary cameras always test their own volumes on the CPU. `RenderPass.Both` applies the same distance interval to shadows, so ranged pages cannot use the static shadow cache. For independent detail or reach use colour pages plus ordinary shadow batches. See [resident profiling](render-profiling.md#resident-draws) for memory and counter limits.
+Set `GpuDriven = false` for a direct CPU comparison with the same pages. `CullInstances = false` also selects direct draws and retains distance selection. Secondary cameras always test their own volumes on the CPU. See [resident profiling](render-profiling.md#resident-draws) for memory and counter limits.
+
+## Resident shadow casters
+
+Enable `GpuHost.GpuDrivenShadows` with `GpuDriven` and `CullInstances` to prepare separate indirect lists for the fitted sun map, each selected sun cascade and each shadowed local face. The CPU rejects whole pages outside the light volume. The GPU tests the remaining blocks, distance ranges and eligible instances against the light projection. Camera occlusion never removes a shadow caster. The eye still selects the detail level.
+
+`RenderPass.Both` shares the camera's placements and distance intervals. Use `RenderPass.Shadow` for independent reach or proxy meshes. Supply up to 16 simultaneous ranges to `Add` or `Replace`. This example switches meshes 40 units from a group and drops both meshes 120 units from the cell.
+
+```cs
+var casters = new ResidentScene();
+var reach = new ResidentRange(cellBounds, Until: 120);
+casters.Add(new Batch(detail, placements) { Passes = RenderPass.Shadow },
+    [reach, new ResidentRange(groupBounds, Until: 40)]);
+casters.Add(new Batch(proxy, placements) { Passes = RenderPass.Shadow },
+    [reach, new ResidentRange(groupBounds, From: 40)]);
+```
+
+Group nearby cells together so lights can reject entire pages. Each participating light needs its own compact buffer. `GpuHost.ShadowScratchLimit` defaults to 64 MiB. Additional lists fall back to direct CPU block draws. Set the limit to zero to test this fallback. For a custom vertex function, opt into per-instance tests with `ResidentScene.RefineVertexBounds` only if each transformed mesh box still encloses the result. An explicit `Batch.Bounds` always disables this refinement. [Tile reuse](sun-shadows.md#reuse-unchanged-tiles) is independent of GPU culling.
 
 ## Hierarchical depth
 

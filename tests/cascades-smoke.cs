@@ -8,7 +8,8 @@ using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 const int Width = 241, Height = 161;
-const int Yard = 0, Pan = 1, Contact = 2, Budget = 3, Cache = 4, Masked = 5;
+const int Yard = 0, Pan = 1, Contact = 2, Budget = 3, Cache = 4, Masked = 5, Retained = 6;
+const int DistrictSteps = 23;
 const int CacheSteps = 15;
 const int Noon = 0, Sunset = 1;
 // scene, sun, cascades, stable texels, contact shadows, camera step or local shadow budget
@@ -23,6 +24,8 @@ int[][] frames =
     .. new[] { 1, 0 }.SelectMany(cached => Enumerable.Range(0, CacheSteps).Select(step => new[] { Cache, Sunset, 4, 1, cached, step })),
     // The yard at noon with its casters split between the near cascade and the rest, then in the near one only.
     [Masked, Noon, 4, 1, 0, 0], [Masked, Noon, 4, 1, 0, 1],
+    .. new[] { 0, 1 }.SelectMany(gpu => Enumerable.Range(0, DistrictSteps)
+        .Select(step => new[] { Retained, Noon, step == 16 ? 0 : 4, 1, gpu, step })),
 ];
 var firstCache = Array.FindIndex(frames, f => f.SequenceEqual([Cache, Sunset, 4, 1, 1, 0]));
 (double[] Center, double[] Size)[] casters =
@@ -51,7 +54,13 @@ return await Check.Run(async () =>
     for (var n = 0; n < sdl.Length; n++)
     {
         foreach (var key in new[] { "cascades", "bypassed", "copyBytes", "faces", "dropped", "targets", "bytes", "releases", "depth" })
+        {
+            // The browser does not read back indirect instance counts.
+            if (key == "cascades" && frames[n][0] == Retained) continue;
             Check.That(JsonNode.DeepEquals(sdl[n][key], web[n][key]), ("counters", n, key, sdl[n][key]?.ToJsonString(), web[n][key]?.ToJsonString()));
+        }
+        foreach (var key in new[] { "reused", "indirect", "scratch", "candidates" })
+            Check.That(JsonNode.DeepEquals(sdl[n][key], web[n][key]), (n, key));
         // One depth atlas per cascade set and a depth target with contact shadows stay live.
         Check.That((int)web[n]["live"]! >= 1, ("live depth textures", n, (int)web[n]["live"]!));
     }
@@ -268,6 +277,47 @@ void Verify(string nativeDir, JsonNode[] results, string? output, bool native)
         var image = RenderProbe.Frame(result, !native, nativeFile, output, $"{name}-{n:00}");
         Check.That(image.Width == Width && image.Height == Height, (name, n, image.Width, image.Height));
         images.Add(image);
+        if (scene == Retained)
+        {
+            if (contact == 0) continue;
+            var reference = results[n - DistrictSteps];
+            Check.That(image.SameAs(images[n - DistrictSteps]), (name, parameter, "resident shadow image"));
+            Check.That((string)result["depthHash"]! == (string)reference["depthHash"]!, (name, parameter, "resident depth"));
+            if (parameter is 2 or 6 or 12 or 22)
+            {
+                Check.That((bool)result["reused"]!, (name, parameter, "no sun reuse"));
+                Check.Equal(0L, (long)result["copyBytes"]!);
+                if (parameter != 12) Check.Equal(0, (int)result["indirect"]!);
+            }
+            if (parameter is 3 or 4 or 5 or 7 or 9 or 10 or 14 or 15 or 16 or 17 or 19 or 20 or 21)
+                Check.That(!(bool)result["reused"]!, (name, parameter, "stale sun"));
+            if (parameter is 19 or 20)
+            {
+                Check.That(result["cascades"]!.AsArray().All(t => !(bool)t!["redrawn"]!), (name, parameter, "streaming arrival"));
+                Check.Equal(1, (int)result["indirect"]!);
+            }
+            if (parameter is 7 or 8 or 9 or 21)
+            {
+                var tiles = result["cascades"]!.AsArray();
+                Check.That((bool)tiles[0]!["redrawn"]! && tiles.Skip(1).All(t => !(bool)t!["redrawn"]!), (name, parameter, "edit mask"));
+            }
+            if (parameter is 0 or 12 or 16)
+            {
+                Check.That((int)result["indirect"]! > 0, (name, parameter, "expected shadow draws"));
+                if (native)
+                {
+                    long visible = (long)result["visible"]!;
+                    Check.That(visible > 0 && visible < (long)result["candidates"]!, (name, parameter, visible));
+                    Check.Equal(visible * 12, (long)result["shadowTriangles"]!);
+                }
+            }
+            if (parameter == 13)
+            {
+                Check.Equal(0L, (long)result["scratch"]!);
+                Check.Equal(0, (int)result["indirect"]!);
+            }
+            continue;
+        }
         var splits = result["splits"]!.AsArray().Select(s => s!).ToArray();
         var fars = splits.Select(s => (double)s["far"]!).ToArray();
         Check.That(fars.Length == count && fars.Zip(fars.Skip(1)).All(p => p.First < p.Second), result.ToJsonString());

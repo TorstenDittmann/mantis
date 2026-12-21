@@ -3,9 +3,12 @@ using System.Runtime.InteropServices;
 
 namespace Mantis.Rendering;
 
+/// <summary>A half-open distance interval measured from the closest point of a world box.</summary>
+public readonly record struct ResidentRange(BatchBounds Box, float From = 0, float Until = float.PositiveInfinity);
+
 /// <summary>
 /// Retained, opaque placements. Register immutable batches once. Each frame, after clearing Scene.Batches,
-/// call AppendTo. Batches sharing a mesh, pass mask, winding, ID and data layout share an upload and draw.
+/// call AppendTo. Compatible batches share an upload and draw per light or camera.
 /// Keep order-sensitive draws and moving instances on the ordinary batch path.
 /// </summary>
 public sealed class ResidentScene
@@ -18,7 +21,12 @@ public sealed class ResidentScene
     /// and roofs. Keep smaller details in a separate, ordinary ResidentScene.</summary>
     public bool Occluder { get; init; }
 
-    private readonly record struct Key(Mesh Mesh, RenderPass Passes, int Cascades, int Winding, bool Data, bool Bounded, string? Id);
+    /// <summary>Allow individual instance tests for custom vertex programs that never move a
+    /// vertex outside that instance's transformed mesh bounds. Explicit Batch.Bounds still wins.</summary>
+    public bool RefineVertexBounds { get; init; }
+
+    private readonly record struct Key(Mesh Mesh, RenderPass Passes, int Cascades, int Winding, bool Data,
+        bool Bounded, string? Id, ShadowVertexMotion Motion);
     private sealed record Cell(Batch Batch, float From, float Until, BatchBounds DistanceBox, int Blocks, LodRange? Parent);
     private sealed class Page(Key key)
     {
@@ -46,6 +54,30 @@ public sealed class ResidentScene
         int handle = checked(++_next);
         Insert(handle, batch, from, until, distanceBox);
         return handle;
+    }
+
+    /// <summary>Require all intervals, for example a shadow mesh switch and its containing cell's reach.</summary>
+    public int Add(Batch batch, ReadOnlySpan<ResidentRange> ranges) => SetLevel(0, batch, Chain(ranges));
+
+    /// <summary>Replace a registration and all its distance tests.</summary>
+    public void Replace(int handle, Batch batch, ReadOnlySpan<ResidentRange> ranges)
+    {
+        if (!_locations.ContainsKey(handle)) throw new ArgumentOutOfRangeException(nameof(handle));
+        SetLevel(handle, batch, Chain(ranges));
+    }
+
+    private static LodRange? Chain(ReadOnlySpan<ResidentRange> ranges)
+    {
+        if (ranges.Length > 16) throw new ArgumentException("Expected at most 16 intervals.", nameof(ranges));
+        LodRange? result = null;
+        for (int i = ranges.Length - 1; i >= 0; i--)
+        {
+            var (box, from, until) = ranges[i];
+            if (!Valid(box) || !(from >= 0 && from < until && from < float.MaxValue))
+                throw new ArgumentException("Expected ordered bounds and 0 <= from < until.", nameof(ranges));
+            result = new(box, from, Math.Min(until, float.MaxValue), result);
+        }
+        return result;
     }
 
     /// <summary>Replace one registration. Only affected pages are rebuilt on the next AppendTo.</summary>
@@ -88,7 +120,7 @@ public sealed class ResidentScene
         if (batch.Resident != null || mesh == null || mesh.Vertices.Length == 0 || mesh.Indices.Length == 0 ||
             instances is not { Length: > 0 and <= PageCapacity } || batch.Data != null && batch.Data.Length != instances.Length)
             throw new ArgumentException("Expected a nonempty source batch fitting one page, with matching instance data.");
-        if (batch.Passes is not (RenderPass.Color or RenderPass.Both) || batch.SoftDistance != 0 ||
+        if (batch.Passes is not (RenderPass.Color or RenderPass.Both or RenderPass.Shadow) || batch.SoftDistance != 0 ||
             mesh.Surface is Surface.Sky or Surface.Smoke or Surface.Water || mesh.Ui != null || mesh.Maps is { Translucent: true } ||
             mesh.Shading is { State: var state } && (!state.DepthTest || !state.WritesDepth(RenderPass.Color)
                 || state.Blend is not (MaterialBlend.Pass or MaterialBlend.Opaque)))
@@ -126,7 +158,8 @@ public sealed class ResidentScene
         if (!Valid(distanceBox ?? box)) throw new ArgumentException("Expected finite ordered bounds.");
         var (mesh, instances) = batch;
         var blocks = InstanceBlocks.Of(batch);
-        var key = new Key(mesh, batch.Passes, batch.ShadowCascades, blocks.Orientation, batch.Data != null, batch.Bounds != null, batch.Id);
+        var key = new Key(mesh, batch.Passes, batch.ShadowCascades, blocks.Orientation, batch.Data != null,
+            batch.Bounds != null, batch.Id, batch.ShadowMotion);
         var cell = new Cell(batch, from, Math.Min(until, float.MaxValue), distanceBox ?? box, blocks.Count, parent);
         // Validate first. An invalid replacement must leave the old registration intact.
         if (_locations.TryGetValue(handle, out var current) && current.Key == key)
@@ -192,6 +225,7 @@ public sealed class ResidentScene
             return index;
         }
         bool ranged = false;
+        Vector3 low = new(float.PositiveInfinity), high = new(float.NegativeInfinity);
         int first = 0, index = 0;
         foreach (var cell in page.Cells.Values)
         {
@@ -204,6 +238,8 @@ public sealed class ResidentScene
             for (int i = 0; i < blocks.Count; i++)
             {
                 var bounds = batch.Bounds ?? new BatchBounds(blocks.Min(i), blocks.Max(i));
+                low = Vector3.Min(low, bounds.Min);
+                high = Vector3.Max(high, bounds.Max);
                 int offset = i * InstanceBlocks.Size;
                 int count = Math.Min(InstanceBlocks.Size, batch.Instances.Length - offset);
                 records[index++] = new(bounds.Min, first + offset, bounds.Max, count | (parent << 8),
@@ -219,12 +255,14 @@ public sealed class ResidentScene
         var key = page.Key;
         var packed = new Batch(key.Mesh, instances)
         {
-            Data = data, Passes = key.Passes, ShadowCascades = key.Cascades, Id = key.Id, StaticTransforms = true
+            Data = data, Passes = key.Passes, ShadowCascades = key.Cascades, Id = key.Id, StaticTransforms = true,
+            ShadowMotion = key.Motion
         };
         return packed with
         {
-            Resident = new ResidentPage(packed, records, page.Blocks, Occluder, ranged, !key.Bounded && key.Mesh.Surface != Surface.Foliage
-                && key.Mesh.Shading?.Shader.Vertex == null)
+            Resident = new ResidentPage(packed, records, page.Blocks, new(low, high), Occluder, ranged,
+                !key.Bounded && key.Mesh.Surface != Surface.Foliage
+                && (RefineVertexBounds || key.Mesh.Shading?.Shader.Vertex == null))
         };
     }
 }
@@ -245,10 +283,13 @@ internal readonly record struct ResidentBlock(Vector3 Min, int First, Vector3 Ma
     }
 }
 
-internal sealed class ResidentPage(Batch packed, ResidentBlock[] blocks, int blockCount, bool occluder, bool ranged, bool refine)
+internal sealed class ResidentPage(Batch packed, ResidentBlock[] blocks, int blockCount, BatchBounds bounds,
+    bool occluder, bool ranged, bool refine)
 {
     internal readonly ResidentBlock[] Blocks = blocks;
     internal readonly int BlockCount = blockCount;
+    internal readonly BatchBounds Bounds = bounds;
+    internal bool Intersects(in Matrix4x4 volume) => Geometry.Visible(Bounds.Min, Bounds.Max, volume);
     internal readonly bool Occluder = occluder;
     internal readonly bool Ranged = ranged;
     internal readonly bool Refine = refine;

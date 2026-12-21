@@ -28,6 +28,7 @@ Without `SunShadows` the hosts keep the single map in `Lighting.LightViewProject
 | `StableTexels` | true | Snap maps to whole texels. Turn it off only to measure shimmer. |
 | `CacheMargin` | 0.1 | Extra map radius around each slice, as a fraction of the slice. A map holds still until its slice reaches the margin. Zero refits every frame. |
 | `CacheStatic` | true | Keep static casters in a second atlas and redraw them only when their map or the static caster set changes. |
+| `ReuseTiles` | false | With `CacheStatic`, invalidate only affected tiles and reuse the sampled depth when complete. |
 
 ## How the cascades stay stable
 
@@ -39,13 +40,13 @@ The fit is deterministic. The desktop host, the browser host and the CPU culling
 
 ## Cache static casters
 
-Each frame used to redraw every caster into every cascade. With `CacheStatic` the hosts split the casters:
+With the default `CacheStatic` settings the hosts split the casters into two groups.
 
 - A caster is static when `Batch.StaticShadow` is true (immutable instance array, vertices never marked changed, no vertex sway and no [vertex function](surface-shaders.md)) and the same vertex, index and instance arrays were also submitted in the previous frame. A pose submitted as a new array every frame therefore stays moving.
-- Static casters are drawn into a second depth atlas. A cascade redraws its tile only when its map changed. Any change to the static set, such as a culled cluster entering or leaving, redraws every tile.
+- Static casters are drawn into a second depth atlas. A changed map redraws its tile. Any change to the static set, such as a culled cluster entering or leaving, redraws every tile.
 - Frames that use the cache copy that atlas into the sampled atlas and draw the moving casters on top.
 
-Shadows read geometry, instances and cutout inputs, so changing a mesh's surface shader instance on the same arrays keeps the cache. Cached frames match uncached frames pixel for pixel.
+Shadows read geometry, instances and cutout inputs, so changing a colour-only program on the same arrays keeps the cache. A cutout using a live render texture stays in the moving pass.
 
 When all tiles change twice in a row, as with a turning sun, the renderer draws all casters directly into the sampled atlas and skips the copy. It keeps the static atlas allocated but invalid. As soon as any tile holds with the same caster set, the renderer refills the whole atlas. Subsequent frames can reuse unchanged tiles.
 
@@ -54,6 +55,14 @@ Check `staticCascadeBypassed` and `staticCascadeCopyBytes` in the frame profile.
 Submit static casters consistently. Culling shadow casters against the camera changes the static set as the camera moves and redraws every tile. `StaticGeometry` and `VoxelGeometry` select shadow casters with the same held maps, so their selection only changes when a map moves.
 
 Each cascade uses 12 fixed Poisson taps with the radius given by `Softness`. Because the pattern is fixed to the shadow map, it moves with the ground rather than the screen. The normal offset is 1.4 texels and the constant depth bias 0.6 texels, so thin casters still reach the depth test. A wide filter on a tilted face would otherwise compare its outer taps with the face itself. The shader derives the receiver's depth slope in the map from screen derivatives of its world position. Each tap is compared with that plane at its own offset. The correction is limited to four filter radii at grazing angles.
+
+## Reuse unchanged tiles
+
+Set `scene.SunShadows = new SunShadows { ReuseTiles = true }` to narrow invalidation to changed projections and tiles touched by added or removed casters. A replacement checks both old and new bounds and cascade masks. While the eye moves, new casters draw immediately over a populated cache and join the static set once the eye stops. A removed caster invalidates its old tiles immediately.
+
+When every caster is cached and the sampled atlas is still complete, `GpuHost.ReusedSunDepth` is true. That frame skips the entire sun draw and copy. A moving overlay, including one left from the previous frame, requires a fresh copy when using the cache. At four 2048² tiles this costs 64 MiB per frame. Local maps still draw independently.
+
+Ranged [resident pages](visibility.md#resident-shadow-casters) can enter this cache. A changed eye invalidates their range selection. A custom vertex program stays dynamic by default. Only set `Batch.ShadowMotion` to `ShadowVertexMotion.Fixed` if the silhouette depends solely on immutable geometry, instances and material, or to `Eye` if it also depends on the camera position. Material replacement invalidates this depth. Keep time, wind, light and other frame-dependent displacements dynamic. Supply conservative `Batch.Bounds` for displacement outside the mesh bounds. These hints never freeze dynamic arrays, skinning or built-in sway.
 
 ## Cheaper casters in far cascades
 
@@ -79,7 +88,7 @@ Depth bias can detach a shadow from the object that casts it. With `ContactLengt
 
 The atlas holds `Cascades × Resolution` by `Resolution` 32-bit depth texels. Four 1024 tiles take 16 MiB. The static cache adds a second atlas of the same size while any static caster is present. Reducing the count replaces the atlas, so a disabled cascade frees its tile. Removing `SunShadows` restores the square map. The depth prepass adds one full-resolution depth target, which is released when contact shadows are off.
 
-Each cascade draws only the casters inside its own projection. Both hosts test every block of 64 instances against the cascade's matrix and skip the rest, see [instance blocks](visibility.md#instance-blocks-per-pass). The static cache culls the same way, so a held map keeps its culled set until it moves. [Resident pages](visibility.md#resident-scenes) keep this independent caster test even when the main camera uses GPU culling. Pages with distance ranges bypass the static cache. `passes.shadow.cascades` lists draw calls and triangles per cascade in atlas order on both hosts. With the static cache these count what was drawn this frame. `redrawn` tells whether the static casters were drawn again and `cachedTriangles` how many triangles the cascade reused. `GpuHost.StaticCascadeRedraws` and `CachedCascadeStats` report the same. The shadow totals also include local light faces. `passes.depth` reports the prepass, and `shadowCascades` the active count. See [frame profiling](render-profiling.md).
+Each cascade draws only the casters inside its own projection. Both hosts test every block of 64 instances against the cascade's matrix and skip the rest, see [instance blocks](visibility.md#instance-blocks-per-pass). The static cache culls the same way, so a held map keeps its culled set until it moves. [Resident pages](visibility.md#resident-scenes) keep this independent caster test even when the main camera uses GPU culling. With `GpuDrivenShadows` each selected light receives a separate indirect command per intersecting page. Ranged pages require `ReuseTiles` for caching. `passes.shadow.cascades` lists draw calls and triangles per cascade in atlas order on both hosts. With the static cache these count what was drawn this frame. `redrawn` tells whether the static casters were drawn again and `cachedTriangles` how many triangles the cascade reused. `GpuHost.StaticCascadeRedraws` and `CachedCascadeStats` report the same. The shadow totals also include local light faces. Indirect triangles require native count readback. `passes.depth` reports the prepass, and `shadowCascades` the active count. See [frame profiling](render-profiling.md).
 
 ## Verify
 
@@ -89,4 +98,4 @@ Each cascade draws only the casters inside its own projection. Both hosts test e
 dotnet run tests/cascades-smoke.cs -- --out artifacts/cascades
 ```
 
-Both renderers in that test are software implementations. Hardware cost per cascade has not been measured yet.
+A second scene compares resident CPU draws with uncached depth against GPU shadow lists with tile reuse. It checks full sun depth and colour on both hosts, including edits, streaming, a moving caster, budget fallback, range changes, local lights and the single-map path. See [measurements and coverage](progress/2026-12-20-resident-shadows.md).

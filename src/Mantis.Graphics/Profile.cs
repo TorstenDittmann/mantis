@@ -48,12 +48,17 @@ public partial class GpuHost
             json.WriteNumber("drawCalls", DrawCalls);
             json.WriteNumber("triangles", Triangles);
             json.WriteNumber("culledInstances", CulledInstances);
-            if (ResidentCandidates > 0)
+            if (ResidentCandidates > 0 || ShadowScratchBytes > 0)
             {
                 json.WriteNumber("indirectDrawCalls", IndirectDrawCalls);
                 json.WriteNumber("residentCandidates", ResidentCandidates);
                 json.WriteNumber("residentScratchBytes", ResidentScratchBytes);
                 json.WriteNumber("hierarchicalDepthBytes", HierarchicalDepthBytes);
+                json.WriteNumber("shadowScratchBytes", ShadowScratchBytes);
+                json.WriteNumber("shadowIndirectDrawCalls", ShadowIndirectDrawCalls);
+                json.WriteNumber("shadowCandidates", ShadowCandidates);
+                if (ShadowVisible is long casters) json.WriteNumber("shadowVisible", casters);
+                else json.WriteNull("shadowVisible");
                 if (ResidentVisible is long visible) json.WriteNumber("residentVisible", visible);
                 else json.WriteNull("residentVisible");
                 json.WriteBoolean("trianglesIncludeIndirect", ResidentVisible.HasValue);
@@ -115,6 +120,7 @@ public partial class GpuHost
             json.WriteNumber("atmosphereSteps", AtmosphereSteps);
             json.WriteNumber("shadowCascades", ShadowCascades);
             json.WriteBoolean("staticCascadeBypassed", StaticCascadeBypassed);
+            json.WriteBoolean("reusedSunDepth", ReusedSunDepth);
             json.WriteNumber("staticCascadeCopyBytes", StaticCascadeCopyBytes);
             json.WriteNumber("localShadowFaces", LocalShadowFaces);
             json.WriteNumber("localShadowsDropped", LocalShadowsDropped);
