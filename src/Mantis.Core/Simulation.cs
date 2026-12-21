@@ -2,7 +2,7 @@ namespace Mantis.Core;
 
 /// <summary>
 /// A fixed-step world. Tick zero is the initial state. Each call to Step advances one
-/// 60 Hz tick without consulting a clock, so each host can choose its own pacing.
+/// tick (1/60 second) without consulting a clock, so each host can choose its own pacing.
 /// </summary>
 public abstract class Simulation<TInput, TState, TEvent>
     where TInput : struct
