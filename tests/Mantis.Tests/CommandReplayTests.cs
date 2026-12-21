@@ -17,7 +17,7 @@ public sealed class CommandReplayTests : IDisposable
     {
         public override string Title => "Flight recorder";
         public override bool IsComplete => false;
-        public override Scene Draw(bool is3D, float aspect, float yaw) => new();
+        public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => new();
         public override Replay<PlayerCommand> CommandReplay { get; } = new([
             new(1, new(MoveX: .7, MoveY: 1, LookX: .0625, Lean: -.25,
                 Held: Aim | Sprint, Pressed: Interact | Jump, Released: Jump)),

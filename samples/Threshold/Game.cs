@@ -37,17 +37,20 @@ public sealed class ProjectGame : Game
         }
     };
 
-    public override Scene Draw(bool is3D, float aspect, float yaw) =>
-        (_garden ??= new(Assets.Load(typeof(ProjectGame).Assembly))).Draw(_shot, aspect);
+    // Bounced light for the still parts of the set. Run `mantis bake` after moving them or the sun.
+    public override IEnumerable<LightBake> LightBakes() => [(_garden ??= new(Assets.Load(typeof(ProjectGame).Assembly))).Bake()];
+
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) =>
+        (_garden ??= new(Assets.Load(typeof(ProjectGame).Assembly))).Draw(Shot.At(TickAt(blend)), aspect);
 }
 
 internal readonly record struct Shot(Vector3 Eye, Vector3 Aim, float Phase, float Angle)
 {
     public const int Length = 960, Start = 72, FullOpen = 219;
 
-    public static Shot At(int tick)
+    public static Shot At(double tick)
     {
-        int t = tick % Length;
+        double t = tick % Length;
         double phase = t * (Math.Tau / Length);
         double u = .5 - .5 * Math.Cos(phase);
         double z = 4.44 - 6.68 * u;
@@ -56,7 +59,7 @@ internal readonly record struct Shot(Vector3 Eye, Vector3 Aim, float Phase, floa
         double y = 1.59 - .284 * u + .114 * Math.Sin(2 * phase);
         var eye = new Vector3((float)x, (float)y, (float)z);
         var aim = new Vector3(0, (float)(1.645 - .501 * u), (float)(-.21 - 5.64 * u));
-        double a = Math.Clamp((Math.Min(t, Length - t) - Start) / (double)(FullOpen - Start), 0, 1);
+        double a = Math.Clamp((Math.Min(t, Length - t) - Start) / (FullOpen - Start), 0, 1);
         return new(eye, aim, (float)phase, (float)(-.5 * Math.PI * a * a * (3 - 2 * a)));
     }
 }
@@ -79,6 +82,7 @@ internal sealed partial class Garden
     private readonly Mesh _inlay;
     private readonly DynamicInstances _leaf = new(1);
     private readonly Matrix4x4 _worldToHinge;
+    private readonly Batch[] _still;
     private readonly int _hinge, _fixed;
     private readonly Matrix4x4 _closed;
     private readonly Random _rng = new(1286);
@@ -105,7 +109,31 @@ internal sealed partial class Garden
         foreach (var part in _parts)
             _scene.Batches.Add(new(part.Mesh, part.Items.ToArray()) { Passes = part.Passes });
         _parts.Clear();
+        _still = [.. _scene.Batches];
+        _scene.BakedLight = assets.BakedLight("threshold");
+        if (_scene.BakedLight is { } baked)
+        {
+            _scene.Batches.Clear();
+            _scene.Batches.AddRange(baked.Apply(_still));
+        }
         _fixed = _scene.Batches.Count;
+    }
+
+    /// <summary>
+    /// Flat masonry takes lightmaps. Turned pots, carvings and leaves read the probes, and so does the door, which
+    /// moves and is left out. The paving is drawn without a shadow but still reflects the sun.
+    /// </summary>
+    public LightBake Bake()
+    {
+        var bake = new LightBake("threshold")
+        {
+            Sun = Sun, Environment = _scene.Environment, Texture = _scene.Texture!, LocalLights = _scene.LocalLights!,
+            ProbeVolume = new(new(-3.5f, .15f, -8.5f), new(3.5f, 3.6f, 4.8f)), ProbeSpacing = 1
+        };
+        foreach (var batch in _still)
+            if ((batch.Passes & RenderPass.Color) != 0)
+                bake.Add(batch with { Passes = RenderPass.Both }, lightmap: batch.Mesh.Vertices.Length <= 24);
+        return bake;
     }
 
     // The fanlight bends the garden behind it. An exporter's KHR_materials_transmission,

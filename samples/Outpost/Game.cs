@@ -42,6 +42,10 @@ public sealed partial class ProjectGame : CommandGame
         .. Cargo
     ];
 
+    // The hangar beyond the shutter is a room. Its fan reaches the player through the shutter, muffled while that is shut.
+    private readonly AudioEnvironment _acoustics;
+    private readonly AcousticPortal _shutter;
+    private readonly Lanterns _lanterns = new();
     private readonly Drifts _ice = new();
     private readonly List<PhysicsBox> _solids = new(512);
     private Vector3 _feet, _velocity;
@@ -49,11 +53,39 @@ public sealed partial class ProjectGame : CommandGame
     private int _opened, _pickup, _fired, _rejected;
     private bool _grounded, _crouch, _sprint, _extracted;
 
-    private Vector3 Forward => new(Sin(_yaw) * Cos(_pitch), Sin(_pitch), -Cos(_yaw) * Cos(_pitch));
-    private Vector3 Right => new(Cos(_yaw), 0, Sin(_yaw));
-    private Vector3 Eye => _feet + new Vector3(0, _eyeHeight, 0) + Right * (.205f * _tilt);
+    public ProjectGame()
+    {
+        _acoustics = new AudioEnvironment(Audio) { Blend = 1.5f };
+        var hangar = _acoustics.AddRoom("hangar", new(-4, 0, -13.5f), new(4, 5, GateZ), RoomAcoustics.Room);
+        _shutter = _acoustics.AddPortal("shutter", new(0, 1.54f, GateZ), hangar, open: 0);
+    }
+
+    /// <summary>The player's body and view on one tick. Draw blends the last two, so looking and walking stay smooth.</summary>
+    private readonly record struct Stance(Vector3 Feet, float Yaw, float Pitch, float Tilt, float EyeHeight, float Stride,
+        float Zoom, float Run, float Speed)
+    {
+        public Vector3 Forward => new(Sin(Yaw) * Cos(Pitch), Sin(Pitch), -Cos(Yaw) * Cos(Pitch));
+        public Vector3 Right => new(Cos(Yaw), 0, Sin(Yaw));
+        public Vector3 Eye => Feet + new Vector3(0, EyeHeight, 0) + Right * (.205f * Tilt);
+
+        public static Stance Lerp(Stance a, Stance b, float t)
+        {
+            if (t >= 1) return b;
+            float turn = (float)Math.IEEERemainder(b.Yaw - a.Yaw, Math.Tau);
+            return new(Vector3.Lerp(a.Feet, b.Feet, t), a.Yaw + turn * t, float.Lerp(a.Pitch, b.Pitch, t),
+                float.Lerp(a.Tilt, b.Tilt, t), float.Lerp(a.EyeHeight, b.EyeHeight, t), float.Lerp(a.Stride, b.Stride, t),
+                float.Lerp(a.Zoom, b.Zoom, t), float.Lerp(a.Run, b.Run, t), float.Lerp(a.Speed, b.Speed, t));
+        }
+    }
+
+    private Stance _before;
+    private Stance Now => new(_feet, _yaw, _pitch, _tilt, _eyeHeight, _stride, _zoom, _run, Speed);
+    private Vector3 Forward => Now.Forward;
+    private Vector3 Right => Now.Right;
+    private Vector3 Eye => Now.Eye;
     private float Speed => new Vector2(_velocity.X, _velocity.Z).Length();
-    private float Slide => _opened == 0 ? 0 : Math.Min(1, (Tick - _opened) / 20f);
+    private float Slide => SlideAt(Tick);
+    private float SlideAt(float tick) => _opened == 0 ? 0 : Math.Clamp((tick - _opened) / 20, 0, 1);
     private bool InReach => _feet.Z >= GateZ && _feet.Z <= GateZ + 2.5f && Abs(_feet.X) <= GateHalf;
 
     private bool FacingDoor()
@@ -74,10 +106,14 @@ public sealed partial class ProjectGame : CommandGame
         _opened = _pickup = 0;
         _fired = _rejected = -100;
         _ice.Reset();
+        _lanterns.Reset();
+        _before = Now;
+        Hear();
     }
 
     protected override void OnCommand(PlayerCommand command)
     {
+        _before = Now;
         _yaw = (float)Math.IEEERemainder((command.AbsoluteLook ? 0 : _yaw) + command.LookX, Math.Tau);
         _pitch = (float)Math.Clamp((command.AbsoluteLook ? 0 : _pitch) + command.LookY, -1.48, 1.48);
         _lean = (float)command.Lean;
@@ -88,6 +124,7 @@ public sealed partial class ProjectGame : CommandGame
             if (FacingDoor())
             {
                 _opened = Tick;
+                _lanterns.Jolt();
                 Emit(new("opened", "door"));
             }
             else
@@ -110,6 +147,8 @@ public sealed partial class ProjectGame : CommandGame
 
         _ice.Query(new(_feet + Vector3.UnitY, new(.62f, 1.32f, .62f)), _solids);
         Move(command, CollectionsMarshal.AsSpan(_solids));
+        _lanterns.Step();
+        Hear();
 
         if (_pickup == 0 && Vector3.DistanceSquared(_feet, Case with { Y = 0 }) < 1.21f)
         {
@@ -121,6 +160,12 @@ public sealed partial class ProjectGame : CommandGame
             _extracted = true;
             Emit(new("extracted", "extraction"));
         }
+    }
+
+    private void Hear()
+    {
+        _shutter.Open = Slide;
+        _acoustics.Update(Eye);
     }
 
     private float TorchRange()
@@ -194,6 +239,7 @@ public sealed partial class ProjectGame : CommandGame
         },
         ["door"] = new JsonObject { ["open"] = _opened != 0, ["slide"] = Q(Slide), ["inReach"] = FacingDoor() },
         ["supplies"] = new JsonObject { ["collected"] = _pickup != 0 },
+        ["lanterns"] = _lanterns.State,
         ["ice"] = new JsonObject { ["removed"] = _ice.Removed },
         ["extraction"] = new JsonObject { ["complete"] = _extracted }
     };
@@ -228,10 +274,12 @@ public sealed partial class ProjectGame : CommandGame
     public override SpatialSound? SpatialSoundFor(GameEvent item) => item.Kind switch
     {
         "opened" => new(Sounds.Door, new Vector3(0, 1.54f, GateZ), ReferenceDistance: 2),
-        "collected" => new(Sounds.Supply, Case, ReferenceDistance: 1.6f),
+        "collected" => Place(new(Sounds.Supply, Case, ReferenceDistance: 1.6f)),
         "extracted" => new(Sounds.Success, Pad, ReferenceDistance: 2, Group: AudioGroup.UI),
         _ => base.SpatialSoundFor(item)
     };
+
+    private SpatialSound Place(SpatialSound sound) => _acoustics.Place(sound, Eye);
 
     // Wind outside gives way to the hangar's hum as the shutter opens. The pad's fan idles low
     // and spins up once the supply case is collected. Volume and pitch follow tick state only.
@@ -241,8 +289,8 @@ public sealed partial class ProjectGame : CommandGame
         if (outside > 0) loops.Add("wind", new(Sounds.Wind, Volume: .6f * outside, Group: AudioGroup.Ambience));
         if (inside > 0) loops.Add("hangar", new(Sounds.Hangar, Volume: .7f * inside, Group: AudioGroup.Ambience));
         float spin = _pickup == 0 ? 0 : Math.Min(1, (Tick - _pickup) / 45f);
-        loops.Add("fan", new(Sounds.Fan, Pad + new Vector3(0, 1, 0), Volume: .6f + .4f * spin,
-            ReferenceDistance: 2, MaxDistance: 30, Group: AudioGroup.Ambience, Pitch: .6f + .4f * spin));
+        loops.Add("fan", Place(new(Sounds.Fan, Pad + new Vector3(0, 1, 0), Volume: .6f + .4f * spin,
+            ReferenceDistance: 2, MaxDistance: 30, Group: AudioGroup.Ambience, Pitch: .6f + .4f * spin)));
     }
 
     public override SoundClip? SoundFor(GameEvent item) => item.Kind switch
@@ -264,5 +312,6 @@ public sealed partial class ProjectGame : CommandGame
     }
 
     private Station? _station;
-    public override Scene Draw(bool is3D, float aspect, float yaw) => (_station ??= new(this)).Draw(aspect);
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) =>
+        (_station ??= new(this)).Draw(aspect, blend);
 }

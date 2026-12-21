@@ -101,7 +101,7 @@ public sealed partial class CharacterMotor
     /// </summary>
     public TraversalStep Move(TraversalInput input, ReadOnlySpan<PhysicsBox> solids,
         ReadOnlySpan<MovingBox> platforms = default, ReadOnlySpan<WalkRamp> ramps = default,
-        ClimbSettings? settings = null, float seconds = Physics3D.TickSeconds)
+        ClimbSettings? settings = null, float seconds = Physics3D.TickSeconds, Terrain? terrain = null)
     {
         var s = settings ?? ClimbSettings.Default;
         s.Validate(HalfSize);
@@ -112,21 +112,21 @@ public sealed partial class CharacterMotor
 
         var step = Mode switch
         {
-            TraversalMode.Climbing => ClimbTick(input, solids, platforms, ramps, s, seconds),
-            TraversalMode.Hanging => HangTick(input, solids, platforms, ramps, s, seconds),
-            TraversalMode.Mantling => MantleTick(input, solids, platforms, ramps, s, seconds, TraversalEvent.None),
-            _ => WalkTick(input, solids, platforms, ramps, s, seconds, TraversalEvent.None, true)
+            TraversalMode.Climbing => ClimbTick(input, solids, platforms, ramps, terrain, s, seconds),
+            TraversalMode.Hanging => HangTick(input, solids, platforms, ramps, terrain, s, seconds),
+            TraversalMode.Mantling => MantleTick(input, solids, platforms, ramps, terrain, s, seconds, TraversalEvent.None),
+            _ => WalkTick(input, solids, platforms, ramps, terrain, s, seconds, TraversalEvent.None, true)
         };
         Hands = HandsAt(solids, platforms, s, seconds);
         return step with { Mode = Mode, Hands = Hands };
     }
 
     private TraversalStep WalkTick(TraversalInput input, ReadOnlySpan<PhysicsBox> solids,
-        ReadOnlySpan<MovingBox> platforms, ReadOnlySpan<WalkRamp> ramps, ClimbSettings s, float seconds,
+        ReadOnlySpan<MovingBox> platforms, ReadOnlySpan<WalkRamp> ramps, Terrain? terrain, ClimbSettings s, float seconds,
         TraversalEvent previous, bool grab)
     {
         var contact = Traverse(input.Move, solids, platforms, ramps, s.StepHeight,
-            input.Jump ? s.JumpSpeed : 0, s.Acceleration, s.Gravity, seconds);
+            input.Jump ? s.JumpSpeed : 0, s.Acceleration, s.Gravity, seconds, terrain);
         var result = new TraversalStep(contact, Mode, previous, default);
         if (!grab || !input.Grab || !FindGrab(input.Move, solids, platforms, s, seconds,
                 out var normal, out int index, out bool moving, out bool ledge))
@@ -147,10 +147,10 @@ public sealed partial class CharacterMotor
     }
 
     private TraversalStep HangTick(TraversalInput input, ReadOnlySpan<PhysicsBox> solids,
-        ReadOnlySpan<MovingBox> platforms, ReadOnlySpan<WalkRamp> ramps, ClimbSettings s, float seconds)
+        ReadOnlySpan<MovingBox> platforms, ReadOnlySpan<WalkRamp> ramps, Terrain? terrain, ClimbSettings s, float seconds)
     {
-        if (!HoldValid(solids, platforms)) return Let(TraversalEvent.Interrupted, input, solids, platforms, ramps, s, seconds);
-        if (input.Drop) return Let(TraversalEvent.Released, input, solids, platforms, ramps, s, seconds);
+        if (!HoldValid(solids, platforms)) return Let(TraversalEvent.Interrupted, input, solids, platforms, ramps, terrain, s, seconds);
+        if (input.Drop) return Let(TraversalEvent.Released, input, solids, platforms, ramps, terrain, s, seconds);
         var normal = WallNormal;
         var box = Collider(_held, _heldMoving, solids, platforms, 0);
         var carrier = HeldVelocity(platforms);
@@ -163,7 +163,7 @@ public sealed partial class CharacterMotor
             if (MantlePathClear(normal, box, solids, platforms, 0))
             {
                 Mode = TraversalMode.Mantling;
-                return MantleTick(input, solids, platforms, ramps, s, seconds, TraversalEvent.MantleStarted);
+                return MantleTick(input, solids, platforms, ramps, terrain, s, seconds, TraversalEvent.MantleStarted);
             }
             ev = TraversalEvent.Blocked;
             side = 0;
@@ -173,7 +173,7 @@ public sealed partial class CharacterMotor
         var start = Feet + Vector3.UnitY * HalfSize.Y;
         var center = start;
         var velocity = carrier + tangent * Math.Clamp(side, -s.ShimmySpeed, s.ShimmySpeed);
-        var contact = Physics3D.SweepWorld(ref center, ref velocity, HalfSize, solids, platforms, ramps, seconds);
+        var contact = Physics3D.SweepWorld(ref center, ref velocity, HalfSize, solids, platforms, ramps, terrain, seconds);
         if (MathF.Abs(center.Y - (start.Y + carrier.Y * seconds)) > ProbeTolerance)
         {
             // A descending ledge lowered the feet onto a floor, or something pressed down on the body.
@@ -196,10 +196,10 @@ public sealed partial class CharacterMotor
     }
 
     private TraversalStep ClimbTick(TraversalInput input, ReadOnlySpan<PhysicsBox> solids,
-        ReadOnlySpan<MovingBox> platforms, ReadOnlySpan<WalkRamp> ramps, ClimbSettings s, float seconds)
+        ReadOnlySpan<MovingBox> platforms, ReadOnlySpan<WalkRamp> ramps, Terrain? terrain, ClimbSettings s, float seconds)
     {
-        if (!HoldValid(solids, platforms)) return Let(TraversalEvent.Interrupted, input, solids, platforms, ramps, s, seconds);
-        if (input.Drop) return Let(TraversalEvent.Released, input, solids, platforms, ramps, s, seconds);
+        if (!HoldValid(solids, platforms)) return Let(TraversalEvent.Interrupted, input, solids, platforms, ramps, terrain, s, seconds);
+        if (input.Drop) return Let(TraversalEvent.Released, input, solids, platforms, ramps, terrain, s, seconds);
         var normal = WallNormal;
         var carrier = HeldVelocity(platforms);
         var tangent = Vector3.Cross(Vector3.UnitY, normal);
@@ -209,7 +209,7 @@ public sealed partial class CharacterMotor
         var start = Feet + Vector3.UnitY * HalfSize.Y;
         var center = start;
         var velocity = carrier + tangent * side + Vector3.UnitY * up;
-        var contact = Physics3D.SweepWorld(ref center, ref velocity, HalfSize, solids, platforms, ramps, seconds);
+        var contact = Physics3D.SweepWorld(ref center, ref velocity, HalfSize, solids, platforms, ramps, terrain, seconds);
         if (contact.Grounded && up < 0)
         {
             // Stepping off the bottom of the wall onto a floor.
@@ -239,10 +239,10 @@ public sealed partial class CharacterMotor
     }
 
     private TraversalStep MantleTick(TraversalInput input, ReadOnlySpan<PhysicsBox> solids,
-        ReadOnlySpan<MovingBox> platforms, ReadOnlySpan<WalkRamp> ramps, ClimbSettings s, float seconds,
+        ReadOnlySpan<MovingBox> platforms, ReadOnlySpan<WalkRamp> ramps, Terrain? terrain, ClimbSettings s, float seconds,
         TraversalEvent ev)
     {
-        if (!HoldValid(solids, platforms)) return Let(TraversalEvent.Interrupted, input, solids, platforms, ramps, s, seconds);
+        if (!HoldValid(solids, platforms)) return Let(TraversalEvent.Interrupted, input, solids, platforms, ramps, terrain, s, seconds);
         var normal = WallNormal;
         var box = Collider(_held, _heldMoving, solids, platforms, 0);
         var carrier = HeldVelocity(platforms);
@@ -256,7 +256,7 @@ public sealed partial class CharacterMotor
         // Slide forward exactly on the top so the sweep treats it as parallel contact.
         if (!raising) start.Y = box.Max.Y + HalfSize.Y;
         if (input.Drop && ev == TraversalEvent.None)
-            return CancelMantle(input, raising, solids, platforms, ramps, s, seconds);
+            return CancelMantle(input, raising, solids, platforms, ramps, terrain, s, seconds);
 
         // Rise first and move forward only once the feet clear the edge, so the path never cuts the corner.
         float travel = s.MantleSpeed * seconds;
@@ -265,7 +265,7 @@ public sealed partial class CharacterMotor
             : -normal * MathF.Min(MathF.Abs(start[axis] - goal), travel);
         var center = start;
         var velocity = carrier + relative / seconds;
-        var contact = Physics3D.SweepWorld(ref center, ref velocity, HalfSize, solids, platforms, ramps, seconds);
+        var contact = Physics3D.SweepWorld(ref center, ref velocity, HalfSize, solids, platforms, ramps, terrain, seconds);
         var intended = start + (carrier * seconds + relative);
         if (Vector3.DistanceSquared(center, intended) > ProbeTolerance * ProbeTolerance)
         {
@@ -295,29 +295,29 @@ public sealed partial class CharacterMotor
     }
 
     private TraversalStep CancelMantle(TraversalInput input, bool raising, ReadOnlySpan<PhysicsBox> solids,
-        ReadOnlySpan<MovingBox> platforms, ReadOnlySpan<WalkRamp> ramps, ClimbSettings s, float seconds)
+        ReadOnlySpan<MovingBox> platforms, ReadOnlySpan<WalkRamp> ramps, Terrain? terrain, ClimbSettings s, float seconds)
     {
         var box = Collider(_held, _heldMoving, solids, platforms, 0);
         if (raising && GripDistance(WallNormal, box, s) <= s.ArmLength + ProbeTolerance)
         {
             // Lower back to the hang this tick and keep riding the ledge.
             Mode = TraversalMode.Hanging;
-            var step = HangTick(input with { Move = default, Drop = false }, solids, platforms, ramps, s, seconds);
+            var step = HangTick(input with { Move = default, Drop = false }, solids, platforms, ramps, terrain, s, seconds);
             return step with { Event = step.Event == TraversalEvent.None ? TraversalEvent.Cancelled : step.Event };
         }
-        return Let(TraversalEvent.Cancelled, input, solids, platforms, ramps, s, seconds);
+        return Let(TraversalEvent.Cancelled, input, solids, platforms, ramps, terrain, s, seconds);
     }
 
     // Let go and walk (usually fall) for the rest of this tick, inheriting the hold's motion.
     private TraversalStep Let(TraversalEvent ev, TraversalInput input, ReadOnlySpan<PhysicsBox> solids,
-        ReadOnlySpan<MovingBox> platforms, ReadOnlySpan<WalkRamp> ramps, ClimbSettings s, float seconds)
+        ReadOnlySpan<MovingBox> platforms, ReadOnlySpan<WalkRamp> ramps, Terrain? terrain, ClimbSettings s, float seconds)
     {
         var carrier = HoldValid(solids, platforms) ? HeldVelocity(platforms) : Velocity;
         Detach();
         Velocity = carrier;
         Grounded = false;
         _carrier = default;
-        return WalkTick(input with { Jump = false }, solids, platforms, ramps, s, seconds, ev, false);
+        return WalkTick(input with { Jump = false }, solids, platforms, ramps, terrain, s, seconds, ev, false);
     }
 
     private TraversalStep Fall(TraversalEvent ev, Vector3 start, Vector3 center, PhysicsContact contact, float seconds)
@@ -431,7 +431,7 @@ public sealed partial class CharacterMotor
         return Free(columnMin, columnMax, solids, platforms, elapsed) && Free(slabMin, slabMax, solids, platforms, elapsed);
     }
 
-    private static bool Free(Vector3 min, Vector3 max, ReadOnlySpan<PhysicsBox> solids,
+    internal static bool Free(Vector3 min, Vector3 max, ReadOnlySpan<PhysicsBox> solids,
         ReadOnlySpan<MovingBox> platforms, float elapsed)
     {
         foreach (ref readonly var solid in solids)

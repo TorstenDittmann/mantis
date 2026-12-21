@@ -38,9 +38,9 @@ protected override void OnTick(GameInput input)
         Emit(new(e.Kind == WeatherEventKind.Thunder ? "thunder" : "lightning", e.Strike.ToString()));
 }
 
-public override Scene Draw(bool is3D, float aspect, float yaw)
+public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
 {
-    // ...
+    // ... Drops fall with Lighting.EyeTime, so set its W to TickAt(blend) / 60 ...
     scene.Weather = _weather.Render(Tick, [new WeatherShelter(new(-4, 2.6f, -3), new(-.5f, 2.8f, 1))]);
     scene.Atmosphere = new Atmosphere { Density = .01f };
     return scene;

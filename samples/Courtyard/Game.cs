@@ -38,6 +38,9 @@ public sealed class ProjectGame : CommandGame
     private readonly CharacterMotor _start = new(Start, Body);
     private readonly Animator _animator = Traveller.Graph.CreateAnimator();
     private readonly SkinPose _pose = Traveller.Model.CreatePose(SkinningMode.Gpu);
+    // The picture blends the joints of the last two ticks in a pose of its own.
+    private readonly SkinPose _drawn = Traveller.Model.CreatePose(SkinningMode.Gpu);
+    private Bone[] _bonesBefore = new Bone[Traveller.Model.Bones.Count], _bones = new Bone[Traveller.Model.Bones.Count];
     private readonly PhysicsBox[] _world = [.. Level.Solids, Level.Gate, Level.DoorShut];
     private readonly AudioEnvironment _acoustics;
     private readonly AcousticPortal _doorway;
@@ -72,7 +75,6 @@ public sealed class ProjectGame : CommandGame
     public override string Title => "The Courtyard";
     public override bool SupportsViewSwitch => false;
     public override string ActionLabel => "Interact";
-    public override bool Interpolates => true;
     /// <summary>The visit ends four seconds after the lantern is lit.</summary>
     public override bool IsComplete => _lampTick > 0 && Tick >= _lampTick + 240;
     public override Replay<PlayerCommand> CommandReplay { get; } = Route.Record();
@@ -98,6 +100,7 @@ public sealed class ProjectGame : CommandGame
         (_shade, _indoors) = Cover(_camera.Pose.Eye);
         (_shadeBefore, _indoorsBefore) = (_shade, _indoors);
         Pose();
+        _bones.CopyTo(_bonesBefore, 0);
         _acoustics.Update(_camera.Pose.Eye);
     }
 
@@ -215,6 +218,8 @@ public sealed class ProjectGame : CommandGame
 
     private void Pose()
     {
+        (_bonesBefore, _bones) = (_bones, _bonesBefore);
+        _animator.Evaluate(_bones);
         _animator.Apply(_pose);
         var place = Placement(1);
         (_handL, _handR) = (_pose.BoneWorld(Traveller.GripL) * place, _pose.BoneWorld(Traveller.GripR) * place);
@@ -264,7 +269,7 @@ public sealed class ProjectGame : CommandGame
         Emit(new(near.Thing, near.Thing is "locked" ? "door" : near.Thing is "bolted" ? "gate" : near.Thing));
     }
 
-    private float Swing(int since, int length) => since == 0 ? 0 : Ease((Tick - since - 12) / (float)length);
+    private float Swing(int since, int length, float blend = 1) => since == 0 ? 0 : Ease((float)(TickAt(blend) - since - 12) / length);
 
     // How far the eye stands in the passage and in the hall.
     private static (float Shade, float Indoors) Cover(Vector3 eye)
@@ -368,8 +373,6 @@ public sealed class ProjectGame : CommandGame
         return false;
     }
 
-    public override Scene Draw(bool is3D, float aspect, float yaw) => Draw(is3D, aspect, yaw, 1);
-
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         if (_view == null)
@@ -378,10 +381,12 @@ public sealed class ProjectGame : CommandGame
             _view = new(files);
             _face = new(files.Font("ui"));
         }
-        float lamp = _lampTick == 0 ? 0 : Ease((Tick - 1 + blend - _lampTick - 14) / 30);
-        var scene = _view.Draw(new(_condition, (Tick - 1 + blend) * Dt, Tick, _camera.PoseAt(blend), _camera.Shot, Swing(_doorTick, 75), Swing(_gateTick, 50), _key, lamp,
+        double tick = TickAt(blend);
+        float lamp = _lampTick == 0 ? 0 : Ease((float)(tick - _lampTick - 14) / 30);
+        var scene = _view.Draw(new(_condition, (float)(tick / TicksPerSecond), Tick, _camera.PoseAt(blend), _camera.Shot, Swing(_doorTick, 75, blend), Swing(_gateTick, 50, blend), _key, lamp,
             float.Lerp(_shadeBefore, _shade, blend), float.Lerp(_indoorsBefore, _indoors, blend)), aspect);
-        _figure ??= Traveller.Dress(_pose);
+        _figure ??= Traveller.Dress(_drawn);
+        _drawn.Blend(_bonesBefore, _bones, blend);
         Instance[] here = [new(Placement(blend), Vector4.One)];
         foreach (var (mesh, passes) in _figure) scene.Batches.Add(new(mesh, here) { Passes = passes, Id = "traveller" });
         Interface(scene, aspect);

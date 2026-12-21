@@ -45,7 +45,7 @@ public sealed class ProjectGame : Game
         ["selection"] = new JsonObject { ["index"] = _selected, ["marked"] = new JsonArray(_marked.Select(m => (JsonNode)m).ToArray()) }
     };
 
-    public override Scene Draw(bool is3D, float aspect, float yaw) => (_yard ??= new()).Draw(_selected, _marked, aspect, yaw);
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_yard ??= new()).Draw(_selected, _marked, aspect, yaw);
 }
 
 internal sealed class Yard

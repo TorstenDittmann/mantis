@@ -21,13 +21,15 @@ public sealed partial class ProjectGame : Game, IProfileGame
     private readonly List<(int X, int Y)> _shards = new(8);
     private int _lane, _deck, _x, _y, _bank, _hull, _wave, _entered, _left, _nextWave;
     private int _score, _combo, _lastKill, _kills, _pulse, _shield, _double, _hit, _pickup;
-    private bool _won;
+    private int _lastX, _lastY, _lastBank;
+    private bool _won, _flew;
 
     private struct Enemy(string id, int lane, int y, int hp)
     {
         public readonly string Id = id;
         public readonly int Home = lane * Lane, BaseY = y;
         public int X = lane * Lane, Y = y, HP = hp, Flash;
+        public int LastX = lane * Lane, LastY = y;
     }
 
     private readonly record struct Bolt(int X, int Y, int Dx, int Dy);
@@ -45,7 +47,8 @@ public sealed partial class ProjectGame : Game, IProfileGame
         _lastKill = _pulse = _hit = _pickup = -1000;
         _hull = Hull;
         _y = -218;
-        _won = false;
+        (_lastX, _lastY, _lastBank) = (_x, _y, _bank);
+        _won = _flew = false;
         _bolts.Clear();
         _shards.Clear();
         _sparks.Clear();
@@ -74,6 +77,8 @@ public sealed partial class ProjectGame : Game, IProfileGame
     private void Fly(GameInput input)
     {
         _flightTick++;
+        _flew = true;
+        (_lastX, _lastY, _lastBank) = (_x, _y, _bank);
         if (_nextWave == _flightTick) Spawn(_wave + 1);
         switch (input)
         {
@@ -121,6 +126,7 @@ public sealed partial class ProjectGame : Game, IProfileGame
         {
             ref Enemy ship = ref _ships[i];
             if (ship.HP <= 0) continue;
+            (ship.LastX, ship.LastY) = (ship.X, ship.Y);
             if (_wave == 3)
             {
                 ship.X = Sweep(t * 2 + Lane * 2, Lane * 2);
@@ -141,6 +147,8 @@ public sealed partial class ProjectGame : Game, IProfileGame
                     else _bolts.Add(new(ship.X, ship.Y - 18, 0, -4));
                 }
             }
+            // A wave appears in place. It has no earlier position to move from.
+            if (t == 0) (ship.LastX, ship.LastY) = (ship.X, ship.Y);
         }
     }
 

@@ -1,0 +1,7 @@
+**Atmosphere without a sun direction.** Follow-up to [SKY-01](https://github.com/TorstenDittmann/mantis/issues/285).
+
+A scene with a zero sun direction, such as an interior, drew its fog black. [fog.frag](../../src/Mantis.Graphics/Shaders/fog.frag) normalized the zero vector, and the resulting NaN erased the ambient light, local lights and volumes while the fog still dimmed the world. The shader now treats a zero direction as no sun: no scattered sunlight, no sunlit clouds and no cloud shadow. [lit.frag](../../src/Mantis.Graphics/Shaders/lit.frag) had the same unguarded value in `sunVisibility`. With a cloud layer it turned default-material surfaces flat gray, and it is fixed the same way. Games no longer need a tiny stand-in sun direction.
+
+The `lit.frag` change alters the template digest, so the prepared surfaces of Bridge Wakes, First Light, Picket and Verdigris and the engine's particle program were prepared again. Projects with their own surface shaders should run `prepare` with this version.
+
+`dotnet run tests/atmosphere-smoke.cs` now renders the doorway with a zero sun direction, on its own, under clouds and with a lamp. The fog stays within 0.7/255 of the CPU reference on lavapipe and SwiftShader. The same check is off by 107/255 with the earlier shaders. The weather, cascade and render graph checks and the unit suite also pass. Apple and Windows hardware were not tested.

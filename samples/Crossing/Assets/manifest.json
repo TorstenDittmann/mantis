@@ -7,19 +7,13 @@
     "barrel": "barrel.glb",
     "barricade": "barricade.glb",
     "basin": "basin.glb",
-    "boot": "boot.glb",
     "cart": "cart.glb",
     "case-straps": "case-straps.glb",
     "cooperage": "cooperage.glb",
     "corner-irons": "corner-irons.glb",
-    "courier": "courier.glb",
     "crate": "crate.glb",
     "dial": "dial.glb",
     "fanlight": "fanlight.glb",
-    "forearm": "forearm.glb",
-    "gaiter": "gaiter.glb",
-    "glove": "glove.glb",
-    "jacket": "jacket.glb",
     "kestrel": "kestrel.glb",
     "lampstand": "lampstand.glb",
     "lantern": "lantern.glb",
@@ -28,14 +22,16 @@
     "rucksack": "rucksack.glb",
     "sandbags": "sandbags.glb",
     "scarf": "scarf.glb",
-    "sleeve": "sleeve.glb",
-    "sling": "sling.glb",
     "spitfire": "spitfire.vox",
     "steeple": "steeple.glb",
-    "thigh": "thigh.glb",
     "transport": "transport.glb",
     "truck": "truck.glb",
-    "tuning": "tuning.glb",
-    "webbing": "webbing.glb"
+    "tuning": "tuning.glb"
+  },
+  "scenes": {
+    "wardrobe": "wardrobe.glb"
+  },
+  "rigs": {
+    "traveller": "traveller.glb"
   }
 }

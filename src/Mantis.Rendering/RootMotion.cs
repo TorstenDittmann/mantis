@@ -197,13 +197,13 @@ public static class RootMotionPhysics
     /// </summary>
     public static RootContact Follow(this CharacterMotor motor, RootStep step, float yaw, ReadOnlySpan<PhysicsBox> solids,
         ReadOnlySpan<MovingBox> platforms = default, ReadOnlySpan<WalkRamp> ramps = default, float stepHeight = 0,
-        float gravity = 9.81f, float seconds = Physics3D.TickSeconds)
+        float gravity = 9.81f, float seconds = Physics3D.TickSeconds, Terrain? terrain = null)
     {
         ArgumentNullException.ThrowIfNull(motor);
         if (!float.IsFinite(yaw)) throw new ArgumentOutOfRangeException(nameof(yaw));
         var velocity = step.Velocity(yaw, seconds);
         var before = motor.Feet;
-        var contact = motor.Traverse(velocity, solids, platforms, ramps, stepHeight, acceleration: 1e9f, gravity: gravity, seconds: seconds);
+        var contact = motor.Traverse(velocity, solids, platforms, ramps, stepHeight, acceleration: 1e9f, gravity: gravity, seconds: seconds, terrain: terrain);
         var moved = motor.Feet - before;
         return new(contact, velocity * seconds, new(moved.X, moved.Z));
     }

@@ -67,6 +67,8 @@ For [agent-authored Sculta models](sculta.md), set `MANTIS_SCULTA` on the projec
 
 For [surface shaders](surface-shaders.md), the project server needs glslang and SPIRV-Cross on `PATH`, or `MANTIS_GLSLANG` and `MANTIS_SPIRV_CROSS` set before launch. Edit the `.glsl` file in `Art/`, call `prepare` and read `surfacesCompiled`. A compile error names `Art/file.glsl:LINE` and keeps the last good assets. Then call `check` and read `shaderMaterials["3d"]` before comparing the same tick with `run`. An unchanged recipe needs neither compiler.
 
+To let a person follow your work in a browser, call `live` with `{"note":"What changed"}` after each change. It writes a watch-only page to `artifacts/agent/live` and names the files to upload. Add `"update":true` when the host has a store, and a code edit becomes one small document that the open page swaps in. See [watch a game while agents change it](live.md).
+
 MCP does not watch files. When a person is playing with `mantis play --watch`, an agent can edit `Art/` instead of calling `prepare`. Read the [hot reload](hot-reload.md) JSON lines for `reloaded` or `rejected` and the error line. Add `--reload-captures DIR` to see the first frame after each outcome without the window.
 
 For [baked indirect light](baked-light.md), call `bake` with `{"check":true}` to see whether the stored light is `current`, `stale` or `missing`, and with `{}` to trace what changed. Compare `blocksTraced` with `blocks`, and check that few `invalidProbes` sit where characters walk. Bake again after moving static geometry or the sun. `check` reports the same states under `bakedLight`.

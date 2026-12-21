@@ -60,14 +60,19 @@ internal sealed partial class GameProject
         return new(platform, output, list, assets == null ? null : assets == "packs", archive, aot);
     }
 
-    private int Export(ExportOptions options, TextWriter output, TextWriter error, CancellationToken token)
+    private int Export(ExportOptions options, TextWriter output, TextWriter error, CancellationToken token, params string[] extra)
     {
         bool packs = options.Packs ?? File.Exists(Path.Combine(_path, "Assets", AssetGroups.FileName));
         if (packs && !File.ReadAllText(ProjectFile).Contains("MantisAssetPacks", StringComparison.Ordinal))
             throw new ArgumentException($"{Path.GetFileName(ProjectFile)} embeds Assets/ in every build. Add Condition=\"'$(MantisAssetPacks)' != 'true'\" " +
                 "to its EmbeddedResource, as in a new project, to export asset packs.");
         string project = Prepare(options.Platform);
-        string[] properties = packs ? ["-p:MantisAssetPacks=true"] : [];
+        string[] properties = [.. extra, .. packs ? (string[])["-p:MantisAssetPacks=true"] : []];
+        // Compile a generated desktop host ahead of time, so its first frames do not wait for the JIT. Pass this only
+        // here, because in the host project it would add the compiler package to every development build's restore.
+        if (options.Platform == "desktop" && _owned == null &&
+            !File.ReadAllText(ProjectFile).Contains("<PublishReadyToRun>false<", StringComparison.OrdinalIgnoreCase))
+            properties = [.. properties, "-p:PublishReadyToRun=true"];
         string assets = Path.Combine(_path, "Assets");
         if (options.Targets.Length == 0)
         {

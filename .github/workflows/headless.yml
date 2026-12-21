@@ -74,6 +74,8 @@ jobs:
         run: dotnet run tests/agent-cancel-smoke.cs
       - name: Verify all showcase replays
         run: dotnet run tests/examples-smoke.cs
+      - name: Check that every showcase moves smoothly between ticks
+        run: dotnet run tests/smooth-motion-smoke.cs
       - name: Check Cloister's reverb transition and door occlusion headless
         run: dotnet run tests/cloister-smoke.cs -- --headless
       - name: Walk The Courtyard's route in daylight, at sunset and in rain headless
@@ -82,6 +84,8 @@ jobs:
         run: dotnet run tests/drillyard-smoke.cs
       - name: Check foot and hand contacts on stairs, rubble and a ladder
         run: dotnet run tests/scramble-smoke.cs
+      - name: Fall down stairs, interrupt the recovery and check who touches the world
+        run: dotnet run tests/tumble-smoke.cs
       - name: Verify one simulated hour and inspect late ticks
         run: dotnet run tests/trace-soak.cs
 

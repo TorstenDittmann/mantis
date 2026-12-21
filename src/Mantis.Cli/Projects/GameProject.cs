@@ -146,6 +146,8 @@ internal sealed partial class GameProject
         if (args is ["mcp"])
             return AgentServer.Serve(Console.In, output, error, path, project: true);
         string source = FindEngine(path);
+        if (args is ["live", .. var live])
+            return Live(path, source, live, output, error, token);
 
         // Keep SDK staging, builds and their consumers together. Do not hold a project lock
         // while waiting on stdin or reading an immutable recording.
@@ -173,6 +175,53 @@ internal sealed partial class GameProject
             "play" or "capture" or "sequence" or "benchmark" => project.Invoke("desktop", args, output, error, token),
             _ => throw new ArgumentException("Unknown project operation. See --help.")
         };
+    }
+
+    /// <summary>Build the watch-only page once with --out, or keep building and serving it while sources change.</summary>
+    private static int Live(string path, string source, string[] args, TextWriter output, TextWriter error, CancellationToken token)
+    {
+        var options = LivePage.Parse(args);
+        var page = new LivePage(path, source == InstalledSdk.Source ? null : source, new LiveBuilder(path, source));
+        if (options.Out == null) return page.Serve(options.Port, output, error, token);
+        using var lease = ProjectLease.Acquire(path, token);
+        return page.Write(options.Out, options.Update, options.Note, output, error, token);
+    }
+
+    private sealed class LiveBuilder(string path, string source) : LivePage.Builder
+    {
+        // Packs keep a code edit from sending every asset again.
+        private readonly bool _packs = File.ReadAllText(Path.Combine(path, "Game.csproj")).Contains("MantisAssetPacks", StringComparison.Ordinal);
+
+        public void Check(CancellationToken token)
+        {
+            using var failure = new StringWriter();
+            if (new GameProject(path, source).Invoke("headless", ["check"], TextWriter.Null, failure, token) != 0)
+                throw new InvalidDataException(failure.ToString().Trim() is { Length: > 0 } reason ? reason : "The game failed its check.");
+        }
+
+        // Interpreted code builds in seconds, and only interpreted code can be swapped.
+        public void Export(string directory, TextWriter error, CancellationToken token)
+        {
+            AssetPrep.CheckExport(path, "web", token);
+            new GameProject(path, source).Export(new("web", directory, [], _packs, false, false), TextWriter.Null, error, token,
+                "-p:MantisLive=true");
+        }
+
+        public byte[] Compile(CancellationToken token)
+        {
+            var project = new GameProject(path, source);
+            string[] properties = _packs ? ["-p:MantisAssetPacks=true"] : [];
+            // About a second with the shared compiler, which a cancelable build does not use. The export has restored the project.
+            Hosts.Dotnet(["build", project.ProjectFile, "-c", "Release", "--no-restore", "--nologo", "-v:q", $"-p:MantisRoot={project._root}", .. properties]);
+            token.ThrowIfCancellationRequested();
+            return File.ReadAllBytes(Path.Combine(path, "bin", "Release", Framework, "Game.dll"));
+        }
+
+        public void Pack(string directory, CancellationToken token)
+        {
+            AssetPrep.CheckExport(path, "web", token);
+            if (_packs) Mantis.Game.AssetPacks.Write(Path.Combine(path, "Assets"), directory);
+        }
     }
 
     private static int ExportOwned(string path, string owned, string[] args, TextWriter output, TextWriter error, CancellationToken token)
@@ -232,8 +281,20 @@ internal sealed partial class GameProject
         if (skip >= 0) args = [.. args[..skip], .. args[(skip + 1)..]];
         else
         {
-            Hosts.Dotnet(["build", project, "-c", "Release", "--nologo", "-v:q", $"-p:MantisRoot={_root}"], token: token);
-            if (_installed) InstalledSdk.RefreshHint(_path, _root);
+            // A game-owned host is an arbitrary project. MSBuild decides whether that one is up to date.
+            string host = Path.GetDirectoryName(project)!;
+            var stamp = _owned == null ? BuildStamp.Read(_path, host, _root) : null;
+            if (stamp is not { Current: true })
+            {
+                if (_owned == null) BuildStamp.Clear(host);
+                // Without reusable nodes, each parallel build starts new processes that cost more than they save.
+                bool alone = token.CanBeCanceled || Environment.GetEnvironmentVariable("MSBUILDDISABLENODEREUSE") == "1";
+                Hosts.Dotnet(["build", project, "-c", "Release", "--nologo", "-v:q", $"-p:MantisRoot={_root}",
+                    .. alone ? ["-m:1"] : Array.Empty<string>(),
+                    .. stamp is { Restored: true } ? ["--no-restore"] : Array.Empty<string>()], token: token);
+                stamp?.Write();
+                if (_installed) InstalledSdk.RefreshHint(_path, _root);
+            }
         }
         token.ThrowIfCancellationRequested();
         string dll = Path.Combine(Path.GetDirectoryName(project)!, "bin", "Release", _owned == null ? Framework : OwnedHost.Framework(_owned),

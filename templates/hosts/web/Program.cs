@@ -74,6 +74,76 @@ internal static partial class Program
         return _session.LastTick;
     }
 
+#if MANTIS_LIVE
+    // The page of `mantis live` replaces the game's assembly while it runs. The device, the renderer and unchanged
+    // assets stay. The running game keeps drawing until the new one has reached its tick and drawn a frame.
+    private static System.Reflection.Assembly _code = typeof(ProjectGame).Assembly, _nextCode = null!;
+    private static GameSession? _next;
+
+    /// <summary>
+    /// Create the game from a newly built Game.dll and return its last tick, or -1 when the page has to load again
+    /// because its controls would differ. Before Configure, this game becomes the first one.
+    /// </summary>
+    [JSExport]
+    public static int LoadUpdate(byte[] code, bool assets, int seed)
+    {
+        _next = null;
+        var assembly = _nextCode = System.Reflection.Assembly.Load(code);
+        if (!assets && _session != null) Assets.Replace(assembly, Assets.Load(_code));
+        var (game, next) = Named(() =>
+        {
+            var game = (Mantis.Game.Game)Activator.CreateInstance(assembly.GetType(typeof(ProjectGame).FullName!, throwOnError: true)!)!;
+            return (game, new GameSession(game, _session?.Game.Seed ?? seed));
+        });
+        if (_session?.Game is { } running)
+        {
+            if (game is CommandGame != running is CommandGame || game.Cinematic != running.Cinematic || game.Orbits != running.Orbits
+                || game.Interpolates != running.Interpolates || game.SupportsViewSwitch != running.SupportsViewSwitch) return -1;
+            game.ViewerOrbit = running.ViewerOrbit;
+            _next = next;
+        }
+        else
+        {
+            next.Seek(0);
+            (_session, _code) = (next, assembly);
+        }
+        return next.LastTick;
+    }
+
+    /// <summary>Follow the replay toward a tick for some milliseconds. Returns true once the new game is there.</summary>
+    [JSExport]
+    public static bool PrepareUpdate(int tick, double milliseconds) => Named(() =>
+    {
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        // The running replay started again. Follow it from the start too.
+        if (_next!.Game.Tick > tick || _next.Game.Tick == 0) _next.Seek(0);
+        while (_next.Game.Tick < tick && timer.Elapsed.TotalMilliseconds < milliseconds)
+            if (!_next.Step()) return true;
+        return _next.Game.Tick >= tick;
+    });
+
+    /// <summary>Draw the new game and make it the running one. A game that cannot draw leaves the old one in place.</summary>
+    [JSExport]
+    public static int ApplyUpdate(bool is3D, double aspect, double yaw) => Named(() =>
+    {
+        var next = _next!;
+        _next = null;
+        next.Game.Output = new(Renderer.OutputWidth, Renderer.OutputHeight);
+        var scene = next.Game.Draw(is3D, (float)aspect, (float)yaw, 1);
+        Renderer.ResetHistory();
+        Renderer.Render(scene);
+        (_session, _code) = (next, _nextCode);
+        return next.Game.Tick;
+    });
+
+    // Report the cause, such as an engine member that this page's build left out, not the type or constructor around it.
+    private static T Named<T>(Func<T> run)
+    {
+        try { return run(); }
+        catch (Exception e) when (e.InnerException != null) { throw new InvalidOperationException(e.GetBaseException().Message, e); }
+    }
+#endif
+
     [JSExport]
     public static int Seed() => _session.Game.Seed;
 
@@ -387,9 +457,6 @@ internal static partial class Program
 
     [JSExport]
     public static bool Succeeded() => _session.Game.Succeeded;
-
-    [JSExport]
-    public static bool Interpolates() => _session.Game.Interpolates;
 
     [JSExport]
     public static void Draw(bool is3D, double aspect, double yaw, double blend)

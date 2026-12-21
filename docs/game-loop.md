@@ -33,7 +33,7 @@ while (host.Running)
 Console.WriteLine(host.Report());
 ```
 
-`BeginFrame` collects every platform event since the previous frame, in order, including `Quit`, `CloseRequested`, focus changes and gamepad hot-plugs. It resizes the render targets before returning, opens new gamepads and returns how many fixed ticks the wall clock owes. After a stall it returns at most `MaxCatchUpTicks` (8 by default) and counts the rest in `DroppedTicks`. `Blend` is how far the clock has moved past the last tick, from 0 to 1: draw the scene that far from the previous tick's presentation state, as [interpolating games](projects.md#smooth-motion-on-fast-displays) do. `Present` draws a `Scene` and presents it.
+`BeginFrame` collects every platform event since the previous frame, in order, including `Quit`, `CloseRequested`, focus changes and gamepad hot-plugs. It resizes the render targets before returning, opens new gamepads and returns how many fixed ticks the wall clock owes. After a stall it returns at most `MaxCatchUpTicks` (8 by default) and counts the rest in `DroppedTicks`. `Blend` is how far the clock has moved past the last tick, from 0 to 1: draw the scene that far from the previous tick's presentation state, as [every `Game`](projects.md#smooth-motion-on-fast-displays) does. `Present` draws a `Scene` and presents it.
 
 `host.Renderer` is the `NativeHost`, so its settings and statistics, such as `Width`, `Driver`, `DrawCalls` and `CullInstances`, are available. `host.Window` is the `Mantis.Platform.Window`, or null offscreen. Set `RelativeMouse` for mouse look and `TextInput` while a text field has focus. `host.Audio` plays sound, as described [below](#sound-and-rumble). Use the loop on the main thread, which macOS requires for windows.
 

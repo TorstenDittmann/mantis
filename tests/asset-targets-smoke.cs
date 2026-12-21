@@ -282,7 +282,7 @@ partial class Program
             }
         };
 
-        public override Scene Draw(bool is3D, float aspect, float yaw)
+        public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
         {
             var scene = new Scene { Texture = _assets.Atlas };
             var scale = Matrix4x4.CreateScale(1, 2, 1);

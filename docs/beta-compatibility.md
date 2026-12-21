@@ -6,6 +6,15 @@ The 0.4.0-beta.7 testing scope is a C# game outside the engine checkout, a local
 
 Update the tool and run `mantis prepare` for projects with custom surfaces before comparing renders. Keep shader sources and prepared assets together. Surface variants can now specialize material branches at preparation time. See the [material guide](materials.md) for details.
 
+## From beta.7
+
+`Game.Draw` now takes a fourth argument and every game draws between ticks. `Interpolates` is gone, and a game cannot opt out. A project that does not compile against the new SDK needs two changes:
+
+1. Replace `Draw(bool is3D, float aspect, float yaw)` with `Draw(bool is3D, float aspect, float yaw, float blend)`, and delete any `Interpolates` override.
+2. Use `blend` for whatever moves. See [smooth motion](projects.md#smooth-motion-on-fast-displays). A game that ignores it looks as it did before.
+
+Rules, replays, recordings and captures do not change. The tick rate is still 60 ticks per second.
+
 ## Platform scope
 
 | Target | Beta scope | Evidence and remaining limits |

@@ -36,6 +36,10 @@ A blocked, grounded walker can try an upward, horizontal and downward sweep over
 
 A ramp is a one-way walking plane over an XZ rectangle. Its height is `baseHeight + dot((x,z) - min, gradient)`. The example rises one unit per two units of horizontal travel along X. The maximum gradient magnitude is one (45°). The contact point is the center of the feet. Undersides and vertical sides are open. Model walls and ceilings with separate boxes. Ramps apply to character traversal only.
 
+## Terrain
+
+`Traverse`, `Move`, `FindGround` and root motion's `Follow` take an optional [`Terrain`](terrain.md#walk-and-climb). It supports the feet like a ramp and follows the ground uphill and downhill.
+
 ## Climb, hang and mantle
 
 `CharacterMotor.Move` adds holds to walking. It takes a `TraversalInput` with a world-space XZ velocity and `Jump`, `Grab` and `Drop` buttons, and returns the contact, the `TraversalMode`, a `TraversalEvent` and the hand contacts.
@@ -56,7 +60,7 @@ Pass solids and platforms in the same order every tick, because a hold refers to
 
 `HandContacts` lie on the held face, `HandSpacing` apart and centered in front of the shoulders. During a mantle they release once the shoulders rise beyond arm's length. A two-bone arm from each shoulder at `ShoulderHeight` with a total length of `ArmLength` therefore reaches every reported grip. The [climbing tests](../tests/Mantis.Tests/ClimbingTests.cs) solve that arm with `TwoBonePose` on every tick and require each grip to lie on a collider surface. To pose a whole character, pass the grips to [full-body IK](animation.md#ladders-and-two-handed-objects).
 
-`Physics3D.FindGround` returns the highest walkable surface near a point across boxes, platforms and ramps, with its normal and velocity. [Foot placement](animation.md#foot-placement) uses it.
+`Physics3D.FindGround` returns the highest walkable surface near a point across boxes, platforms and ramps, with its normal and velocity. [Foot placement](animation.md#foot-placement) uses it. `Physics3D.FindStanding` returns the nearest place where a character's box fits, has ground under it and can be reached in a straight line. It finds the spot beside a table for someone lying under it, and never one behind a wall.
 
 ## Moving boxes
 
@@ -108,6 +112,8 @@ if (state.BrokenTick == world.Tick) world.RepairJoint(hinge);
 ```
 
 - **Hinge.** Holds a point and an axis. The angle starts at zero and counts full turns. `lower` and `upper` stop it without a bounce, and `friction` is a torque that resists turning. Hinged bodies do not collide with each other while the hinge holds, unless `collide` is true.
+- **Ball.** `AddBall` holds a point, like a shoulder. The axis runs along body B. It swings up to `swing` radians from the middle of `cone` and twists between `lowerTwist` and `upperTwist`, which stay within half a turn. `Angle` reports the swing and `Twist` the twist.
+- **Drive.** `DriveJoint` pulls a hinge or ball joint toward a pose like a muscle, as a damped spring that never exceeds `maxTorque`. The rotation is body B's orientation in body A's frame. Zero hertz only resists motion, and zero torque lets the joint hang.
 - **Spring.** Pulls toward `restLength` with a frequency and a damping ratio, so the response does not depend on mass. A hanging load sags by `g / (2π · hertz)²`. `minLength` and `maxLength` are hard stops.
 - **Rope.** Limits the distance between two anchors and is slack below it. A rope that bends is a chain of small bodies connected by ropes.
 - **Load and breakage.** `Force` and `Torque` are the mean reaction over the latest tick in mass · units/s² and mass · units²/s². A joint breaks at the end of a tick in which they exceed `breakForce` or `breakTorque`. `BreakJoint` cuts one directly. A joint keeps its id when it breaks.
@@ -116,9 +122,22 @@ if (state.BrokenTick == world.Tick) world.RepairJoint(hinge);
 
 Joints use the sub-steps of the contact solver at `JointHertz`. A chain of light bodies holding one 50 times heavier stretches by less than 5 %. More `Substeps` stiffen it.
 
+### Change bodies while the world runs
+
+- `SetMotion(id, motion)` turns a static body into a dynamic one where it stands, or back. Whatever rests on it wakes.
+- `Remove(id)` takes a body and its joints out of the world, and `RemoveJoint(id)` takes out one joint. The id is invalid until a later body with the same number of shapes, or a later joint, uses it again. Check with `Contains(id)`.
+- `Sleep(id)` puts a dynamic body to rest at once.
+- `Contact(i)` for `i` below `ContactCount` returns the pairs that touched in the latest tick. `Impulse` is the momentum they exchanged, so a resting body reports its weight. `Speed` is the approach speed before the contact, which tells an impact from a rest.
+
+[Breakable structures](structures.md) build on these.
+
+### Take bodies out of the world
+
+`SetEnabled(id, false)` removes a body from collisions and frees its joints without changing any id. What rested on it wakes. Put it back with `true`, usually after `SetPose` and `SetVelocity`. `Ignore(a, b)` turns off contacts between two bodies for good, such as limbs that overlap by design. `CastStatic(from, to, out hit)` finds the first static surface between two points. [Ragdolls](animation.md#ragdolls) are built from these.
+
 ### Save and rewind
 
-`Save()` returns the poses, velocities, sleep, gravity, tick, contact impulses and every joint with its definition, load and breakage. `Restore(bytes)` continues bit for bit. Shapes are not in the save, so a new process first adds the same bodies in the same order with the same world settings. Joints come from the save, so do not add them first. A restore in the running world removes bodies and joints added since the save. Damaged data or a different world throws `InvalidDataException` and changes nothing. The bytes are the same on every runtime.
+`Save()` returns the poses, velocities, motion types, removed and disabled bodies, ignored pairs, sleep, gravity, tick, contact impulses and every joint with its definition, drive, load and breakage. `Restore(bytes)` continues bit for bit. Shapes are not in the save, so a new process first adds the same bodies in the same order with the same world settings. Joints come from the save, so do not add them first. A restore in the running world removes bodies and joints added since the save. Damaged data or a different world throws `InvalidDataException` and changes nothing. The bytes are the same on every runtime. Saves from earlier versions still load.
 
 ### Stress scenes
 
@@ -155,6 +174,6 @@ dotnet run -c Release --project benchmarks/Mantis.PhysicsBench -- --check
 dotnet run tests/rigid-stress-web-smoke.cs
 ```
 
-The [stress tests](../tests/Mantis.Tests/RigidStressTests.cs) bound penetration, settling and drift in every scene and compare each final digest with one recorded on Linux x64, so the Windows and macOS runs in CI prove identical results. The [joint tests](../tests/Mantis.Tests/RigidJointTests.cs) check limits, spring frequency, breakage and repair, and restore saves into newly built worlds. The [benchmark](../benchmarks/Mantis.PhysicsBench/Program.cs) prints the metrics and CPU cost for the current runtime as JSON lines and fails if a scene tunnels or a repeat differs. The [WebAssembly check](../tests/rigid-stress-web-smoke.cs) records all 7,620 ticks on the CPU, replays them in Chromium, compares every tick's digest and each scene's save and prints the browser cost per scene. A change to the solver that alters results must update the recorded digests.
+The [stress tests](../tests/Mantis.Tests/RigidStressTests.cs) bound penetration, settling and drift in every scene and compare each final digest with one recorded on Linux x64, so the Windows and macOS runs in CI prove identical results. The [joint tests](../tests/Mantis.Tests/RigidJointTests.cs) check limits, spring frequency, breakage and repair, and restore saves into newly built worlds. The [benchmark](../benchmarks/Mantis.PhysicsBench/Program.cs) prints the metrics and CPU cost for the current runtime as JSON lines and fails if a scene tunnels or a repeat differs. The [ball joint tests](../tests/Mantis.Tests/RigidBallTests.cs) cover cones, twist, drives, disabled bodies, rays and saves. The [WebAssembly check](../tests/rigid-stress-web-smoke.cs) records all 7,620 ticks on the CPU, replays them in Chromium, compares every tick's digest and each scene's save and prints the browser cost per scene. A change to the solver that alters results must update the recorded digests.
 
 The [C# tests](../tests/Mantis.Tests/TraversalTests.cs) include 1,800 units/s relative impacts, elevator reversals, insufficient headroom and uphill and downhill walking. The [climbing tests](../tests/Mantis.Tests/ClimbingTests.cs) repeat successful, blocked, cancelled and interrupted mantles on a rising and sliding block twice and require identical traces. The [WebAssembly probe](../tests/physics-web-smoke.cs) repeats three analytic cases along six signed axes at ten offsets. It checks positions and velocities to an absolute tolerance of 0.00001 on the CPU and compares every browser snapshot against that recording. See the [browser setup](testing.md#visual-checks-without-hardware-acceleration).

@@ -55,7 +55,9 @@ return await Check.Run(() =>
     }
     {
         var (end, frames) = Replay("Crossing", 1920, "--expect", "courier.arrived=true");
-        Check.Equal("jumped vaulted breached crossed arrived", string.Join(" ", Events(frames).Select(e => (string)e["kind"]!)));
+        var kinds = Events(frames).Select(e => (string)e["kind"]!).ToList();
+        Check.Equal("jumped vaulted fired breached collapsed crossed arrived", string.Join(" ", kinds.Where(k => k != "step")));
+        Check.That(kinds.Count(k => k == "step") is > 35 and < 70, kinds.Count(k => k == "step"));
         var runner = State(frames, 450)["courier"]!;
         Check.That(!(bool)runner["grounded"]! && (double)runner["y"]! > 1 && Math.Abs((double)runner["z"]! - 6) < .1, runner);
         Check.That((bool)State(frames, 481)["courier"]!["grounded"]!, "landed");
@@ -141,6 +143,9 @@ return await Check.Run(() =>
         Check.Equal("0,9,8,0", string.Join(",", new[] { 0, 30, 60, 300 }.Select(t => (int)State(frames, t)["darkGarland"]!)));
         Check.That((double)State(frames, 0)["camera"]!["z"]! > 0 && 0 > (double)State(frames, 600)["camera"]!["z"]!, "camera path");
         Check.Equal("600:crane 900:overview", Timeline(frames));
+        // Visitors keep walking and stop at the stalls.
+        var crowd = State(frames, 1200)["crowd"]!;
+        Check.That((int)crowd["browsing"]! is > 5 and < 56 && (double)crowd["walked"]! > 400, crowd);
     }
     {
         var (_, frames) = Replay("Undercroft", 720);
@@ -160,11 +165,11 @@ return await Check.Run(() =>
     }
     {
         // The guard hears the can, chases the intruder, loses sight at the east wall, searches and resumes its patrol.
-        var (_, frames) = Replay("Watchpost", 816);
-        Check.Equal("1:patrol route 30:walk to noise 41:chase intruder 386:search last sighting 536:patrol route",
+        var (_, frames) = Replay("Watchpost", 820);
+        Check.Equal("1:patrol route 30:walk to noise 41:chase intruder 387:search last sighting 537:patrol route",
             string.Join(" ", frames.SelectMany(f => f!["events"]!.AsArray().Where(e => (string?)e!["kind"] == "decision")
                 .Select(e => $"{f["tick"]}:{e!["objectId"]}"))));
-        var lost = State(frames, 386)["decision"]!;
+        var lost = State(frames, 387)["decision"]!;
         Check.That((string?)lost["rule"] == "remembers intruder" &&
             ((string?)lost["observations"]![0]!)!.Contains("blocked by the east wall"), lost);
         // Inspect finds the transition and the one before it on the recorded trace, without rerunning the game.
@@ -172,8 +177,8 @@ return await Check.Run(() =>
             Path.Combine(scratch.Path, "watchpost.json"), "decision", "--tick", 500], Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
         Check.That(inspect.Code == 0, inspect.Error);
         var change = JsonNode.Parse(inspect.Output)!["lastChange"]!;
-        Check.That((int)change["tick"]! == 386 && (string?)change["previous"]!["to"] == "chase intruder", change);
-        var resumed = State(frames, 536)["decision"]!;
+        Check.That((int)change["tick"]! == 387 && (string?)change["previous"]!["to"] == "chase intruder", change);
+        var resumed = State(frames, 537)["decision"]!;
         Check.That((string?)resumed["rule"] == "otherwise" && resumed["observations"]!.ToJsonString().Contains("151 ticks ago"), resumed);
     }
     {
@@ -198,9 +203,56 @@ return await Check.Run(() =>
         Check.That(gate >= 6 && breach >= 12, (gate, breach));
         Check.That((int)State(frames, 1487)["mesh"]!["tilesBuilt"]! - (int)State(frames, 0)["mesh"]!["tilesBuilt"]! <= 4, "local updates");
     }
+    {
+        // The hall stands without one pillar and falls without the second. Nobody walks into the rubble, and the ruin is
+        // the same after it was streamed out.
+        var (_, frames) = Replay("Keystone", 2040);
+        Check.Equal("300:lit 377:fired 445:settled 900:lit 920:fired 1309:settled 1500:left 1560:returned", string.Join(" ",
+            frames.SelectMany(f => f!["events"]!.AsArray().Where(e => (string?)e!["kind"] != "delivered").Select(e => $"{f["tick"]}:{e!["kind"]}"))));
+        JsonNode HallAt(int tick) => State(frames, tick)["hall"]!;
+        Check.That((int)HallAt(0)["loose"]! == 0 && (double)HallAt(0)["stress"]! < .5, HallAt(0));
+        // The first blast costs one pillar. The others carry more.
+        Check.That((int)HallAt(899)["loose"]! < 8 && (double)HallAt(899)["stress"]! is > .8 and < 1, HallAt(899));
+        Check.That((int)HallAt(1309)["loose"]! > 50 && (int)HallAt(1309)["standing"]! > 10, HallAt(1309));
+        Check.Equal((string?)HallAt(1499)["stones"], (string?)HallAt(1560)["stones"]);
+        Check.That(HallAt(1499)["stones"] is not null && HallAt(1530)["stones"] is null, "streaming");
+        Check.Equal((int)State(frames, 1499)["mesh"]!["surfaces"]!, (int)State(frames, 1560)["mesh"]!["surfaces"]!);
+        int hall = 0, gate = 0;
+        for (int tick = 1; tick < frames.Count; tick++)
+            for (int i = 0; i < 6; i++)
+            {
+                var (was, now) = (State(frames, tick - 1)[$"porter-{i}"]!, State(frames, tick)[$"porter-{i}"]!);
+                Check.That((bool)now["reachable"]! && (double)now["y"]! == 0, (tick, i, now));
+                double x = (double)now["x"]!, z = (double)now["z"]!;
+                // The danger area is empty from each blast until the last stone rests.
+                bool closed = tick is (>= 377 and < 445) or (>= 920 and < 1309);
+                Check.That(!closed || Math.Abs(x) >= 6.09 || z is <= -6.49 or >= .09, (tick, i, now));
+                if ((double)was["x"]! < 0 == x < 0) continue;
+                if (z < -1.2) hall++;
+                else gate++;
+                Check.That(z < -1.2 == tick < 920, (tick, i, now));
+            }
+        Check.That(hall >= 12 && gate >= 6, (hall, gate));
+    }
+    {
+        // The courier turns back from its detour once the cut is open, and the cut survives eviction.
+        var (_, frames) = Replay("Ridgeway", 2153);
+        Check.Equal("60:dug 120:broken 1099:evicted 1109:delivered 1378:restored 2153:returned", string.Join(" ",
+            frames.SelectMany(f => f!["events"]!.AsArray().Select(e => $"{f["tick"]}:{e!["kind"]}"))));
+        int crossed = 0;
+        for (int tick = 2; tick < frames.Count; tick++)
+        {
+            var (was, now) = (State(frames, tick - 1)["courier"]!, State(frames, tick)["courier"]!);
+            Check.That((bool)now["grounded"]! && Math.Abs((double)now["y"]! - (double)now["ground"]!) < .002, (tick, now));
+            if ((double)was["x"]! < 0 == (double)now["x"]! < 0) continue;
+            Check.That(Math.Abs((double)now["z"]!) < 2, (tick, now));
+            crossed++;
+        }
+        Check.Equal(2, crossed);
+    }
     // The generators for these films previously collapsed whole rows of triangles.
     foreach (var name in new[] { "Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold",
-        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Cloister", "Courtyard" })
+        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Cloister", "Courtyard", "Ridgeway" })
     {
         var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", name), "--no-build", "--tick", 60],
             Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
@@ -209,7 +261,7 @@ return await Check.Run(() =>
         Check.That(!Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (name, report["issues"]));
     }
     Console.WriteLine("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, " +
-        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Cloister and the Drillyard drill.");
+        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Cloister, Ridgeway and the Drillyard drill.");
     return Task.CompletedTask;
 });
 

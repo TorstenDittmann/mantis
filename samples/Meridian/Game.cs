@@ -31,12 +31,12 @@ public sealed class ProjectGame : Game
         if (Tick % Walk == 0) Emit(new("sun", Tick % Length < Walk ? "noon" : "sunset"));
     }
 
-    public static bool Sunset(int tick) => tick % Length >= Walk;
+    public static bool Sunset(double tick) => tick % Length >= Walk;
 
     /// <summary>The same eased dolly in both halves, from the fence corner past the dial to the pergola.</summary>
-    public static CameraPose Path(int tick)
+    public static CameraPose Path(double tick)
     {
-        float t = tick % Walk / (float)Walk;
+        float t = (float)(tick % Walk / Walk);
         float eased = t * t * (3 - 2 * t);
         var from = new CameraPose(new(-7.5f, 1.75f, 8.5f), new(0, .9f, 0), 52 * PI / 180);
         var to = new CameraPose(new(6.8f, 2.3f, 3.2f), new(2.2f, .7f, -3.2f), 46 * PI / 180);
@@ -52,7 +52,10 @@ public sealed class ProjectGame : Game
         }
     };
 
-    public override Scene Draw(bool is3D, float aspect, float yaw) => (_yard ??= new()).Draw(_camera, Sunset(Tick), aspect);
+    // One bake for each sun. The yard is the same, so both use the same batches. Run `mantis bake` after an edit.
+    public override IEnumerable<LightBake> LightBakes() => (_yard ??= new()).Bakes();
+
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_yard ??= new()).Draw(Path(TickAt(blend)), Sunset(TickAt(blend)), aspect);
 }
 
 internal sealed class Yard
@@ -60,6 +63,8 @@ internal sealed class Yard
     private static readonly Vector3 Noon = Vector3.Normalize(new(.3f, 1, -.35f));
     private static readonly Vector3 Dusk = Vector3.Normalize(new(-.8f, .17f, -.45f));
     private readonly Scene _scene = new();
+    private readonly List<Batch> _still = [];
+    private readonly (BakedLight? Light, Batch[] Batches) _noon, _dusk;
 
     public Yard()
     {
@@ -106,16 +111,40 @@ internal sealed class Yard
         Box(stone, new(-2.6f, .22f, 2.4f), new(1.6f, .44f, .45f));
         Box(stone, new(-1.2f, .2f, -4), new(.4f, .4f, .4f));
 
+        var assets = Assets.Load(typeof(ProjectGame).Assembly);
+        _noon = Lit("noon");
+        _dusk = Lit("sunset");
+
+        (BakedLight?, Batch[]) Lit(string id)
+        {
+            var light = assets.BakedLight(id);
+            return (light, light?.Apply(_still) ?? [.. _still]);
+        }
+
         void Box(PbrMaterial material, Vector3 center, Vector3 size, RenderPass passes = RenderPass.Both) =>
             Add(material, CreateScale(size) * CreateTranslation(center), passes);
 
         void Add(PbrMaterial material, Matrix4x4 model, RenderPass passes = RenderPass.Both) =>
-            _scene.Batches.Add(new(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = material },
+            _still.Add(new(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = material },
                 [new Instance(model, Vector4.One)]) { Passes = passes });
+    }
+
+    /// <summary>The gravel receives light without casting a shadow, but it still bounces the sun under the pergola.</summary>
+    public IEnumerable<LightBake> Bakes()
+    {
+        foreach (var (id, sun) in new[] { ("noon", Noon), ("sunset", Dusk) })
+        {
+            var bake = new LightBake(id) { Sun = sun };
+            foreach (var batch in _still) bake.Add(batch with { Passes = RenderPass.Both });
+            yield return bake;
+        }
     }
 
     public Scene Draw(CameraPose camera, bool sunset, float aspect)
     {
+        (_scene.BakedLight, var batches) = sunset ? _dusk : _noon;
+        _scene.Batches.Clear();
+        _scene.Batches.AddRange(batches);
         var sun = sunset ? Dusk : Noon;
         _scene.ViewProjection = camera.ViewProjection(aspect, .1f, 90);
         _scene.ClearColor = sunset ? new(.62f, .38f, .26f, 1) : new(.46f, .66f, .86f, 1);

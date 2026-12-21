@@ -25,7 +25,7 @@ public partial class Film : Game
     Vector3[] initial = [], previous = [];
     protected override void OnReset()
     {
-        canBlend = false; Direct();
+        canBlend = false; Direct(); Listen();
         if (jumping) return;
         Rig();
         if (initial.Length == 0)
@@ -51,7 +51,9 @@ public partial class Film : Game
     protected override void OnTick(GameInput input)
     {
         Direct();
+        Listen();
         if (jumping) return;
+        Footfall();
         cloth.CopyTo(pastStep, 0); canBlend = true;
         Rig(); StepCloth();
     }
@@ -59,20 +61,19 @@ public partial class Film : Game
     // Keep the interpolation out of solver history and test contacts at the sampled pose.
     public Scene Sample(float progress, float aspect)
     {
-        if (!canBlend || progress >= 1) return Draw(true, aspect, 0);
+        if (!canBlend || progress >= 1) return View(aspect);
         Direct((Tick - 1 + progress) / 60f);
         Rig();
         var state = cloth;
         for (int i = 0; i < state.Length; i++) preview[i] = L(pastStep[i], state[i], progress);
         cloth = preview;
         Constrain(false);
-        var view = Draw(true, aspect, 0);
+        var view = View(aspect);
         cloth = state;
         // Leave the presentation fields at the current tick, so a snapshot never sees a drawn frame.
         Direct(); Rig();
         return view;
     }
-    public override bool Interpolates => true;
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => Sample(blend, aspect);
     const float Speed = .916f, Cadence = 1.36f, StopAt = 18.5f;
     static float Advance(float t)
@@ -158,7 +159,7 @@ public partial class Film : Game
     }
     public Film() { BuildForest(); Hero(); }
     static Vector3 radial(float a) => V(Sin(a), 0, Cos(a));
-    public override Scene Draw(bool is3D, float aspect, float yaw)
+    Scene View(float aspect)
     {
         Vector3 from = eye;
         if (ViewerOrbit != default)

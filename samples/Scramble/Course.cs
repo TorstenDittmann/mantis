@@ -81,7 +81,7 @@ internal sealed class View
         _fixed = _scene.Batches.Count;
     }
 
-    public Scene Draw(ReadOnlySpan<Bone> animated, BodyIk ik, ReadOnlySpan<IkGoal> goals, Matrix4x4 placement, JointPose wheel, float aspect)
+    public Scene Draw(Bone[] before, Bone[] now, float blend, Matrix4x4 placement, JointPose wheel, float aspect)
     {
         _scene.Batches.RemoveRange(_fixed, _scene.Batches.Count - _fixed);
         var at = placement.Translation;
@@ -89,7 +89,7 @@ internal sealed class View
         var eye = focus + new Vector3(3.1f, .55f, -1.7f);
         _scene.ViewProjection = new CameraPose(eye, focus, .72f).ViewProjection(aspect, .05f, 60);
         _scene.Lighting = new(Lighting.DirectionalShadow(focus with { Y = at.Y + .5f }, Sun, 5), new(eye, 0), new(Sun, 1), default, default);
-        ik.Solve(animated, _pose, placement, goals);
+        _pose.Blend(before, now, blend);
         _pose.AddTo(_scene, placement, Vector4.One);
         _scene.Batches.Add(new(_wheel, [new(wheel.Matrix, Vector4.One)]));
         return _scene;
