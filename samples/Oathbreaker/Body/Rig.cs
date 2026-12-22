@@ -57,7 +57,9 @@ internal static class Rig
 /// <summary>Where one foot stands: the point under the ankle, its heading, and how far the heel is raised over the ball.</summary>
 internal record struct Sole(Vector3 At, float Yaw, float Heel)
 {
-    public static Sole Lerp(Sole a, Sole b, float t) => new(Vector3.Lerp(a.At, b.At, t), a.Yaw + Turn.Wrap(b.Yaw - a.Yaw) * t, float.Lerp(a.Heel, b.Heel, t));
+    /// <summary>One for a foot in the air, which follows its leg. A foot on the ground, at zero, holds the hips back instead.</summary>
+    public float Loose { get; init; }
+    public static Sole Lerp(Sole a, Sole b, float t) => new(Vector3.Lerp(a.At, b.At, t), a.Yaw + Turn.Wrap(b.Yaw - a.Yaw) * t, float.Lerp(a.Heel, b.Heel, t)) { Loose = float.Lerp(a.Loose, b.Loose, t) };
 }
 
 internal static class Turn

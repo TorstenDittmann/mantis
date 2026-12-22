@@ -14,6 +14,7 @@
 #:include ../../Outside/*.cs
 #:include ../../Night/*.cs
 #:include ../../Sound/*.cs
+#:include ../../Story/*.cs
 using System.Diagnostics;
 using System.Numerics;
 using MantisProject;
@@ -48,7 +49,7 @@ foreach (string name in wanted)
 
 World Stage(string name, int seed)
 {
-    var world = new World(name == "crypt" ? null : new([new Pen()])); world.Reset(); world.Foes.Clear(); Pack.Forget(world);
+    var world = new World(name == "crypt" ? null : new([new Pen()])); world.Reset(new("arena", default, 0)); world.Foes.Clear(); Pack.Forget(world);
     world.Hero = new("hero", name == "crypt" ? new(15.5f, Layout.CryptFloor, -10) : new(0, 0, 5), MathF.PI);
     void Add(string id, Kind kind, Vector3 at, Func<Post, int, Mind> mind, Post? post = null) => world.Foes.Add(new(id, at, 0, kind) { Mind = mind(post ?? new(at, 0) { Sees = 30 }, seed * 31 + world.Foes.Count) });
     switch (name)
@@ -57,7 +58,7 @@ World Stage(string name, int seed)
         case "thrall": Add("thrall-1", Thralls.Hook, new(0, 0, -3), (p, s) => new ThrallMind(p, s)); break;
         case "thralls": Add("thrall-1", Thralls.Hook, new(0, 0, -3), (p, s) => new ThrallMind(p, s)); Add("thrall-2", Thralls.Fork, new(2, 0, -4), (p, s) => new ThrallMind(p, s)); Add("thrall-3", Thralls.Torch, new(-2, 0, -4), (p, s) => new ThrallMind(p, s)); break;
         case "strigoi": Add("strigoi-1", Strigoi.Kind, new(0, 0, -4), (p, s) => new StrigoiMind(p, s)); break;
-        case "crypt": { var all = new World(); all.Reset(); foreach (var foe in all.Foes.Where(f => f.Id.StartsWith("strigoi"))) world.Foes.Add(foe); break; }
+        case "crypt": { var all = new World(); all.Reset(new("crypt", default, 0)); foreach (var foe in all.Foes.Where(f => f.Id.StartsWith("strigoi"))) world.Foes.Add(foe); break; }
         default: throw new ArgumentException($"No fight '{name}'.");
     }
     return world;
