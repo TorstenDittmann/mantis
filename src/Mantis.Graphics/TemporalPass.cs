@@ -454,7 +454,7 @@ public partial class GpuHost
             var replaced = _temporal.ReplacedInstances;
             for (int i = 0; i < scene.Batches.Count; i++)
             {
-                var batch = scene.Batches[i];
+                ref readonly var batch = ref CollectionsMarshal.AsSpan(scene.Batches)[i];
                 var (mesh, instances) = batch;
                 if ((batch.Passes & RenderPass.Color) == 0 || instances.Length == 0 || mesh.IndexCount == 0
                     || mesh.Surface == Surface.Smoke) continue;

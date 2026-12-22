@@ -353,6 +353,8 @@ public static unsafe partial class Api
         foreach (var source in owner.CompactModules.Values) source.Release();
         foreach (var window in owner.Windows.ToArray()) ReleaseSurface(owner, window);
         while (owner.UniformPool.TryPop(out var chunk)) ReleaseUniforms(chunk);
+        foreach (var group in owner.TextureGroups.Values) W.BindGroupRelease(group);
+        owner.TextureGroups.Clear();
         foreach (var layout in owner.UniformLayouts.Values) W.BindGroupLayoutRelease(layout);
         foreach (var layout in owner.TextureLayouts.Values) W.BindGroupLayoutRelease(layout);
         foreach (var layout in owner.PipelineLayouts.Values) W.PipelineLayoutRelease(layout);

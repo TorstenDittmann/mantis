@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace Mantis.Rendering;
 
@@ -137,7 +138,7 @@ public static class RenderGraph
         // Occlusion and reflections need every opaque surface too.
         if (scene.HierarchicalDepth || scene.Atmosphere != null || scene.DepthOfField != null || scene.AmbientOcclusion != null
             || scene.Reflections != null || scene.Resolve != null) return true;
-        foreach (var batch in scene.Batches)
+        foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
             if ((batch.SoftDistance > 0 || batch.Mesh.Shading?.Shader.ReadsSceneDepth == true)
                 && (batch.Passes & RenderPass.Transparent) != 0 &&
                 batch.Instances.Length != 0 && batch.Mesh.IndexCount != 0) return true;
@@ -307,7 +308,7 @@ public static class RenderGraph
                 throw new ArgumentOutOfRangeException(nameof(scene.PostTint), "Expected finite RGB values in [0, 1].");
             key |= Post;
         }
-        foreach (var batch in scene.Batches)
+        foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
         {
             batch.Resident?.Validate(batch, scene);
             if (scene.HierarchicalDepth && scene.Lighting.HasValue && batch.Resident is { Occluder: false }

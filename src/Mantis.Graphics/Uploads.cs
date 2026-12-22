@@ -95,8 +95,8 @@ public partial class GpuHost
         bool depthGeometry = ReuseDepthVertices && scene.Lighting.HasValue &&
             (plan.Has(FrameStage.Depth) || plan.Has(FrameStage.Shadow) || _motionActive || scene.LocalLights.Length > 0);
         // Meshes can share vertices, so learn what all of them need before the first one is queued.
-        if (CompactGeometry) foreach (var batch in scene.Batches) RequirePrecision(batch.Mesh);
-        foreach (var batch in scene.Batches)
+        if (CompactGeometry) foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches)) RequirePrecision(batch.Mesh);
+        foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
         {
             var (mesh, instances) = batch;
             if (instances.Length == 0 || mesh.IndexCount == 0)

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Mantis.Rendering;
 using static Mantis.Gpu.Api;
@@ -552,7 +553,7 @@ internal sealed class PoseHash
     {
         var camera = scene.ViewProjection;
         ulong world = Seed;
-        foreach (var batch in scene.Batches)
+        foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
         {
             if (batch.Passes == RenderPass.Overlay || batch.Instances.Length == 0) continue;
             world = Mix(world, Known(batch.Instances, batch.InstanceRevision));
