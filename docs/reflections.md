@@ -44,7 +44,7 @@ A ray falls back to the probes and then the environment when it:
 
 ### Reset the history
 
-Hosts reset the reflection history on the first frame, a resize, a change between HDR and RGBA8 storage, a camera cut (`Scene.CameraShot`), a call to `NativeHost.ResetHistory()` or `WebRenderer.ResetHistory()`, a change of reflection settings and a failed frame. A reset frame draws exactly as it would without SSR, with probes and the environment only, and tracing resumes on the next frame. The desktop and web templates already call `ResetHistory()` after a replay seek. `NativeHost.ReflectionResets` and `ReflectionResetReason` report the count and the last reason (`start`, `resize`, `format`, `cut`, `request`, `settings` or `failure`), as do `WebRenderer.ReflectionResets` and `ReflectionResetReason`.
+Hosts reset the reflection history on the first frame, a new output size or fixed scale, a change between HDR and RGBA8 storage, a camera cut (`Scene.CameraShot`), a call to `NativeHost.ResetHistory()` or `WebRenderer.ResetHistory()`, a change of reflection settings and a failed frame. A reset frame draws exactly as it would without SSR, with probes and the environment only, and tracing resumes on the next frame. When [dynamic resolution](dynamic-resolution.md) moves the scale, tracing continues with the previous frame at its old size. The desktop and web templates already call `ResetHistory()` after a replay seek. `NativeHost.ReflectionResets` and `ReflectionResetReason` report the count and the last reason (`start`, `resize`, `format`, `cut`, `request`, `settings` or `failure`), as do `WebRenderer.ReflectionResets` and `ReflectionResetReason`.
 
 ## Check the status
 

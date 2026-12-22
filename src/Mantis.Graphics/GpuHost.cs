@@ -226,6 +226,7 @@ public partial class GpuHost : IDisposable
         finally
         {
             EndReflections(submittedFrame);
+            _keepHistory = _outputResized = false;
             if (submittedFrame) _wind.Submitted();
             if (unjittered is { } camera)
             {
@@ -252,7 +253,7 @@ public partial class GpuHost : IDisposable
         if (_motion == 0) MotionInDepthPass = false;
         PrepareAtmosphere(scene);
         PrepareAccumulation(plan);
-        if (plan.Has(FrameStage.Shadow)) PrepareSunMap(plan);
+        if (plan.Has(FrameStage.Shadow)) PrepareSunMap(plan, scene);
         if (_cascades.Count == 0 && (_staticMap != 0 || _seenCasters.Count != 0)) ReleaseStaticCascades();
         PrepareReflections(plan, scene);
         _localLights.Update(scene, _refractionColor != 0);
@@ -283,6 +284,7 @@ public partial class GpuHost : IDisposable
         try
         {
             long before = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
+            StretchTemporal(commands);
             Upload(commands, scene, plan);
             CullResidents(commands);
             DeformSkins(commands, scene, plan);
