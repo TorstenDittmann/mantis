@@ -164,6 +164,31 @@ public class DaySkyTests
             Assert.True(Vector3.Distance(expected, actual) < tolerance * expected.Length(), $"{expected} against {actual}");
     }
 
+    [Theory]
+    [InlineData(65.3f, 0)]
+    [InlineData(21.1f, .17f)]
+    [InlineData(3.5f, 0)]
+    [InlineData(.5f, .05f)]
+    [InlineData(-3.5f, 0)]
+    [InlineData(-8.5f, .4f)]
+    public void BlendedTablesMatchTheAirBetweenThem(float elevation, float haze)
+    {
+        var air = new AirModel(haze, new(.22f, .2f, .17f));
+        foreach (var _ in air.Build()) { }
+        var parts = new SkyTables(new(.22f, .2f, .17f), 8).Around(elevation, haze);
+        float level = SkyTables.Level(parts), sine = MathF.Sin(elevation * Degree);
+        foreach (int y in new[] { 4, 16, 32, 47 })
+            foreach (int x in new[] { 0, 8, 31 })
+            {
+                float t = y / 47f;
+                var (exact, mist) = air.Look(MathF.Sin(t * t * MathF.PI / 2), MathF.PI * x / 31, sine);
+                Vector3 blended = default;
+                foreach (var (node, share) in parts) blended += level * share * (node.Air[y * 32 + x] + node.Mist[y * 32 + x]);
+                exact += mist;
+                Assert.True(Vector3.Distance(exact, blended) < (elevation < -6 ? .25f : .1f) * exact.Length() + .02f * level, $"{exact} against {blended} at {x}, {y}");
+            }
+    }
+
     [Fact]
     public void WeatherCoversTheSky()
     {

@@ -1,6 +1,6 @@
 # Fog, light shafts and clouds
 
-[Render plan](render-graph.md) · [Sun shadows](sun-shadows.md) · [Local lights](local-lights.md) · [HDR](hdr.md) · [Doorway test](../tests/atmosphere-smoke.cs)
+[Render plan](render-graph.md) · [Sun shadows](sun-shadows.md) · [Local lights](local-lights.md) · [HDR](hdr.md) · [Day and night](day-night.md) · [Doorway test](../tests/atmosphere-smoke.cs)
 
 Sunlight through a doorway lights a beam of fog on the far side of the wall. Fog in the wall's shadow is lit only by the sky. `Scene.Atmosphere` adds this light to a lit scene. It also adds local smoke, glows around lanterns, and a moving cloud layer that shadows the ground and the fog.
 
@@ -29,7 +29,7 @@ Set `Lighting.Haze.W` to zero when you use the atmosphere. Otherwise surfaces re
 | `Falloff` | 0.12 | Exponential density falloff per unit above `Height`. Zero gives uniform fog. |
 | `Albedo` | (0.9, 0.92, 0.95) | Share of extinguished light that is scattered, per channel. |
 | `Anisotropy` | 0.55 | Henyey-Greenstein asymmetry in [-0.9, 0.9]. Positive values brighten fog when the camera looks toward a light. |
-| `SunIntensity` | 1 | Scale for scattered sunlight. Zero removes light shafts. A scene whose sun direction is zero scatters no sunlight either. |
+| `SunIntensity` | 1 | Scale for scattered sunlight, on top of the color in `Scene.SunLight`. Zero removes light shafts. A scene whose sun direction is zero scatters no sunlight either. |
 | `Ambient` | (0.05, 0.06, 0.075) | Unshadowed linear sky light scattered in every direction. |
 | `LocalLights` | 1 | Scale for scattered point and spot lights. |
 | `Distance` | 80 | Longest marched path. Surfaces and sky beyond it get the fog of this distance. |

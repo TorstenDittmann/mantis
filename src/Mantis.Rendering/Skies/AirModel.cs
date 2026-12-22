@@ -18,14 +18,17 @@ internal sealed class AirModel
     private static readonly float Tangent = MathF.Sqrt(Top * Top - Ground * Ground);
 
     private readonly float _mie;
+    private readonly Vector3 _albedo;
     private readonly Vector3[] _transmittance = new Vector3[TransmittanceWidth * TransmittanceHeight];
     private readonly Vector3[] _multiple = new Vector3[ScatterWidth * ScatterHeight];
 
     /// <param name="haze">Extra haze in [0, 1]. Zero is clear air and one a dense haze with twenty times its particles.</param>
     /// <param name="albedo">Color of the ground, which lights the air from below.</param>
-    public AirModel(float haze, Vector3 albedo)
+    public AirModel(float haze, Vector3 albedo) => (_mie, _albedo) = (1 + 19 * haze, albedo);
+
+    /// <summary>Fill the tables that <see cref="Look"/> reads, one piece per step. <see cref="Through"/> works without them.</summary>
+    public IEnumerable<int> Build()
     {
-        _mie = 1 + 19 * haze;
         for (int y = 0; y < TransmittanceHeight; y++)
             for (int x = 0; x < TransmittanceWidth; x++)
             {
@@ -33,13 +36,15 @@ internal sealed class AirModel
                 float near = Top - r, d = near + (rho + Tangent - near) * x / (TransmittanceWidth - 1);
                 float mu = d <= 0 ? 1 : Math.Clamp((Tangent * Tangent - rho * rho - d * d) / (2 * r * d), -1, 1);
                 _transmittance[y * TransmittanceWidth + x] = Through(r, mu);
+                if (x % 64 == 63) yield return 0;
             }
         for (int y = 0; y < ScatterHeight; y++)
             for (int x = 0; x < ScatterWidth; x++)
             {
                 float s = 2f * x / (ScatterWidth - 1) - 1;
                 float r = Ground + .01f + (Top - Ground - .02f) * y / (ScatterHeight - 1);
-                _multiple[y * ScatterWidth + x] = Multiple(r, s * MathF.Abs(s), albedo);
+                _multiple[y * ScatterWidth + x] = Multiple(r, s * MathF.Abs(s), _albedo);
+                yield return 0;
             }
     }
 

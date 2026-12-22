@@ -85,21 +85,18 @@ public sealed record DaySkySettings
 /// </summary>
 public sealed class DaySky
 {
-    // Table columns run from the body's azimuth to the opposite one, rows from the horizon to the zenith.
-    // sky.glsl repeats the sizes.
-    private const int Columns = 32, Rows = 48;
-    private const int PanoramaWidth = 128, PanoramaHeight = 64;
-    private const float Degree = MathF.PI / 180;
+    private const int Columns = SkyTables.Columns, Rows = SkyTables.Rows;
+    private const float Darkest = SkyTables.Darkest, Degree = MathF.PI / 180;
     // Light of the night sky without a moon. sky.glsl repeats it.
     private static readonly Vector3 Airglow = new(.0002f, .00028f, .0005f);
     // The real disc is about 46,000 times brighter than the surfaces it lights, which no exposure here can show.
     private const float DiscBrightness = 100, MoonBrightness = 1.5f;
 
     private static readonly Lazy<SurfaceShader> Shader = new(Load);
-    private static readonly Dictionary<int, EnvironmentMap.Filter> Filters = [];
 
-    // One light's sky for a unit of light above the air.
-    internal sealed record Table(int Step, float Haze, Vector3[] Air, Vector3[] Mist, Vector3 Irradiance, float Peak, float Level);
+    // One light's sky for a brightness of one. Level gives the brightness for one unit of light above the air.
+    internal sealed record Table(int Step, float Haze, Vector3[] Air, Vector3[] Mist, Vector3 Irradiance, float Peak,
+        (SkyTables.Node Node, float Share)[] Parts, float Level);
     internal readonly record struct Glow(Table Table, Vector3 Axis, Vector3 Color, float Strength, float Phase)
     {
         public Vector3 Irradiance => Table.Irradiance * Color * Strength;
@@ -109,16 +106,21 @@ public sealed class DaySky
 
     private AirModel? _air;
     private float _airHaze = -1;
+    private readonly SkyTables _tables;
+    private double _hours = -1;
+    private Vector2 _heights;
     private Table? _sun, _moon;
     private (Table Sun, Table Moon) _imageKey;
     private TextureMap? _high, _low;
     private object? _environmentKey;
     private EnvironmentMap? _environment;
+    private (int, (int Texel, float X, float Y)[]?) _turn;
 
     public DaySky(DaySkySettings? settings = null)
     {
         Settings = settings ?? new();
         Settings.Validate();
+        _tables = new(Settings.Ground, Settings.EnvironmentSize);
     }
 
     public DaySkySettings Settings { get; }
@@ -139,6 +141,7 @@ public sealed class DaySky
         var sunGlow = Solve(ref _sun, sun, Vector3.One, Settings.SunIntensity, 1);
         // A half moon sends far less than half the light of a full one.
         var moonGlow = Solve(ref _moon, moon, Settings.MoonColor, Settings.MoonIntensity, lit * lit);
+        Ahead(hours, new(Elevation(sun), Elevation(moon)), haze);
         var light = Balance(sunGlow, moonGlow, weather.Clouds);
         var axis = light.Moonlit ? moon : sun;
 
@@ -222,77 +225,64 @@ public sealed class DaySky
 
     private Glow Solve(ref Table? table, Vector3 axis, Vector3 color, float intensity, float phase)
     {
-        // Below 20 degrees under the horizon no light reaches the air above it.
         float elevation = MathF.Max(Elevation(axis), Darkest);
         int step = (int)MathF.Round(elevation / Settings.Step);
         if (table is not { } current || current.Step != step || current.Haze != _airHaze) table = Fill(step);
         if (elevation <= Darkest) return new(table, axis, color, 0, phase);
-        // Between steps, follow the exact brightness overhead and low in front of the light.
-        float ratio = table.Level > 0 ? Math.Clamp(Level(MathF.Sin(elevation * Degree)) / table.Level, .5f, 2) : 1;
-        return new(table, axis, color, intensity * phase * ratio, phase);
+        // Between steps, the colors wait and the brightness follows the light.
+        return new(table, axis, color, intensity * phase * SkyTables.Level(_tables.Around(elevation, _airHaze)), phase);
     }
-
-    private const float Darkest = -20;
-
-    private float Level(float sine) => Brightness(_air!.Look(.98f, 0, sine, 12).Air + _air.Look(.2f, .5f, sine, 12).Air);
 
     private Table Fill(int step)
     {
-        float sine = MathF.Sin(step * Settings.Step * Degree), peak = 1e-12f;
+        var parts = _tables.Around(MathF.Max(step * Settings.Step, Darkest), _airHaze);
         var air = new Vector3[Columns * Rows];
         var mist = new Vector3[Columns * Rows];
-        Vector3 irradiance = default;
-        float total = 0;
-        for (int y = 0; y < Rows; y++)
+        Vector3 irradiance = default, most = new(1e-12f);
+        foreach (var (node, share) in parts)
         {
-            float t = (float)y / (Rows - 1), up = MathF.Sin(t * t * MathF.PI / 2);
-            // The solid angle of a ring grows with the elevation it spans.
-            float ring = up * MathF.Cos(t * t * MathF.PI / 2) * t;
-            for (int x = 0; x < Columns; x++)
+            irradiance += share * node.Irradiance;
+            for (int i = 0; i < air.Length; i++)
             {
-                float turn = MathF.PI * x / (Columns - 1);
-                var (a, m) = _air!.Look(up, turn, sine);
-                (air[y * Columns + x], mist[y * Columns + x]) = (a, m);
-                peak = MathF.Max(peak, MathF.Max(Largest(a), Largest(m)));
-                float along = MathF.Sqrt(1 - up * up) * MathF.Cos(turn) * MathF.Sqrt(1 - sine * sine) + up * sine;
-                float weight = ring * (x is 0 or Columns - 1 ? .5f : 1);
-                irradiance += weight * (a + m * Forward(along));
-                total += weight;
+                air[i] += share * node.Air[i];
+                mist[i] += share * node.Mist[i];
             }
         }
-        return new(step, _airHaze, air, mist, irradiance / total, peak, Level(sine));
-
-        static float Largest(Vector3 v) => MathF.Max(v.X, MathF.Max(v.Y, v.Z));
+        for (int i = 0; i < air.Length; i++) most = Vector3.Max(most, Vector3.Max(air[i], mist[i]));
+        return new(step, _airHaze, air, mist, irradiance, MathF.Max(most.X, MathF.Max(most.Y, most.Z)), parts, SkyTables.Level(parts));
     }
 
-    // Henyey-Greenstein with g = 0.8, relative to an even spread. sky.glsl has the same.
-    private static float Forward(float along)
+    // While time runs, build what the next elevations need in small pieces. It never changes a result, only when
+    // the work happens.
+    private void Ahead(double hours, Vector2 heights, float haze)
     {
-        float b = 1.64f - 1.6f * along;
-        return .36f / (b * MathF.Sqrt(b));
+        if (hours == _hours) return;
+        if (_hours >= 0)
+        {
+            var moved = Vector2.Abs(heights - _heights);
+            if (heights.X > Darkest - 2) _tables.Prepare(heights.X, heights.X > _heights.X, haze);
+            if (heights.Y > Darkest - 2) _tables.Prepare(heights.Y, heights.Y > _heights.Y, haze);
+            // A table takes about a hundred pieces. A clock that runs fast needs more of them per frame.
+            _tables.Work(2 + (int)MathF.Min(250 * MathF.Max(moved.X, moved.Y), 22));
+        }
+        (_hours, _heights) = (hours, heights);
     }
 
-    private static Vector3 Scatter(in Glow glow, Vector3 d)
-    {
-        if (glow.Strength == 0) return default;
-        float lengths = MathF.Sqrt((d.X * d.X + d.Z * d.Z) * (glow.Axis.X * glow.Axis.X + glow.Axis.Z * glow.Axis.Z));
-        float turn = lengths > 1e-7f ? MathF.Acos(Math.Clamp((d.X * glow.Axis.X + d.Z * glow.Axis.Z) / lengths, -1, 1)) / MathF.PI : .5f;
-        float up = MathF.Sqrt(MathF.Asin(Math.Clamp(d.Y, 0, 1)) / (MathF.PI / 2));
-        return glow.Color * glow.Strength * (AirModel.Bilinear(glow.Table.Air, Columns, Rows, turn, up)
-            + AirModel.Bilinear(glow.Table.Mist, Columns, Rows, turn, up) * Forward(Vector3.Dot(d, glow.Axis)));
-    }
+    private static Vector3 Scatter(in Glow glow, Vector3 d) => glow.Strength == 0 ? default
+        : glow.Color * glow.Strength * SkyTables.Scatter(glow.Table.Air, glow.Table.Mist, glow.Axis, d);
 
     // Everything but the discs and stars, as in sky.glsl.
     private static Vector3 Radiance(in Glow sun, in Glow moon, Vector3 overcast, float cover, Vector3 ground, Vector3 d)
     {
-        var seen = Vector3.Normalize(new Vector3(d.X, MathF.Max(d.Y, 0) + 1e-5f, d.Z));
-        var c = Scatter(sun, seen) + Scatter(moon, seen) + Airglow * (1.6667f - seen.Y);
-        c = Vector3.Lerp(c, overcast * ((1 + 2 * seen.Y) / 3), cover);
-        return Vector3.Lerp(c, ground, WeatherShelter.SmoothStep(0, .2f, -d.Y));
+        var seen = SkyTables.Seen(d);
+        var c = Scatter(sun, seen) + Scatter(moon, seen) + Airglow * SkyTables.Airglow(seen.Y);
+        c = Vector3.Lerp(c, overcast * SkyTables.Overcast(seen.Y), cover);
+        return Vector3.Lerp(c, ground, SkyTables.Land(d.Y));
     }
 
     // The map holds the sky of the stored tables with the sun's azimuth at +X and a brightness of one. Everything in
     // it follows from the key, so the way a game reached a time does not show. Turn and scale it to the exact light.
+    // Light adds up, so blend maps that were filtered before instead of filtering each new sky.
     private EnvironmentLighting Reflect(in Glow sun, in Glow moon, float lit, float clouds, float level)
     {
         float azimuth = MathF.Atan2(sun.Axis.Z, sun.Axis.X), grid = Degree * MathF.Max(2 * Settings.Step, .5f);
@@ -308,22 +298,42 @@ public sealed class DaySky
             var there = Stored(moon.Table, apart * grid, Settings.MoonColor, Settings.MoonIntensity, phase);
             var light = Balance(here, there, key.Item5 / 64);
             float unit = 1 / Brightness(light.Sky);
-            var panorama = new Vector3[PanoramaWidth * PanoramaHeight];
-            for (int y = 0; y < PanoramaHeight; y++)
-            {
-                var (sin, cos) = MathF.SinCos((.5f - (y + .5f) / PanoramaHeight) * MathF.PI);
-                for (int x = 0; x < PanoramaWidth; x++)
+            var map = new Vector3[_tables.Shapes.Length];
+            float open = 1 - light.Cover;
+            // Leave out a light that adds less than one part in 500, such as the moon by day.
+            float all = Brightness(light.Clear) / 500;
+            if (Brightness(here.Irradiance) > all)
+                foreach (var (node, share) in sun.Table.Parts)
                 {
-                    var (s, c) = MathF.SinCos(((x + .5f) / PanoramaWidth - .5f) * MathF.Tau);
-                    panorama[y * PanoramaWidth + x] = unit * Radiance(here, there, light.Overcast, light.Cover, light.Ground,
-                        new(cos * c, sin, cos * s));
+                    float scale = unit * open * here.Strength * share;
+                    for (int i = 0; i < map.Length; i++) map[i] += scale * node.Reflection[i];
+                }
+            if (Brightness(there.Irradiance) > all)
+            {
+                if (_turn.Item1 != apart || _turn.Item2 == null) _turn = (apart, _tables.Filter.Turn(apart * grid));
+                int across = Settings.EnvironmentSize + 2;
+                foreach (var (node, share) in moon.Table.Parts)
+                {
+                    var scale = unit * open * there.Strength * share * there.Color;
+                    for (int at = 0; at < map.Length; at += _tables.Filter.Texels)
+                    {
+                        var row = node.Reflection.AsSpan(at, _tables.Filter.Texels);
+                        for (int i = 0; i < row.Length; i++)
+                        {
+                            var (texel, x, y) = _turn.Item2![i];
+                            map[at + i] += scale * Vector3.Lerp(Vector3.Lerp(row[texel], row[texel + 1], x),
+                                Vector3.Lerp(row[texel + across], row[texel + across + 1], x), y);
+                        }
+                    }
                 }
             }
-            EnvironmentMap.Filter? filter;
-            lock (Filters)
-                if (!Filters.TryGetValue(Settings.EnvironmentSize, out filter))
-                    Filters[Settings.EnvironmentSize] = filter = new(Settings.EnvironmentSize, 64, PanoramaWidth, PanoramaHeight);
-            _environment = filter.Apply(panorama);
+            Vector3 glow = unit * open * Airglow, gray = unit * light.Cover * light.Overcast, land = unit * light.Ground;
+            for (int i = 0; i < map.Length; i++)
+            {
+                var shape = _tables.Shapes[i];
+                map[i] += glow * shape.X + gray * shape.Y + land * shape.Z;
+            }
+            _environment = _tables.Filter.Map(map);
             _environmentKey = key;
         }
         return new EnvironmentLighting(_environment!, -azimuth, level);
@@ -332,11 +342,12 @@ public sealed class DaySky
         {
             float elevation = table.Step * Settings.Step;
             var (s, c) = MathF.SinCos(elevation * Degree);
-            return new(table, new(c * MathF.Cos(turn), s, c * MathF.Sin(turn)), color, elevation <= Darkest ? 0 : intensity * phase, phase);
+            return new(table, new(c * MathF.Cos(turn), s, c * MathF.Sin(turn)), color,
+                elevation <= Darkest ? 0 : intensity * phase * table.Level, phase);
         }
     }
 
-    private static float Brightness(Vector3 c) => Vector3.Dot(c, new(.2126f, .7152f, .0722f));
+    private static float Brightness(Vector3 c) => SkyTables.Brightness(c);
 
     // Both tables as 16-bit values split over two images.
     private (TextureMap High, TextureMap Low) Images(Table sun, Table moon)

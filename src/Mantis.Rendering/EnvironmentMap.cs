@@ -105,12 +105,17 @@ public sealed class EnvironmentMap
         private readonly EnvironmentMap _template;
         // One run of panorama texels per output texel, in Store order, for the rows from first reflection to diffuse.
         private readonly int[][] _taps = new int[6][];
+        private readonly Vector3[] _normals;
         private readonly float[][] _weights = new float[6][];
 
         public Filter(int size, int samples, int width, int height)
         {
             (_width, _height) = (width, height);
             _template = Bake(1, 1, [Vector3.Zero], size, samples);
+            _normals = new Vector3[6 * (size + 2) * (size + 2)];
+            for (int face = 0, i = 0; face < 6; face++)
+                for (int y = -1; y <= size; y++)
+                    for (int x = -1; x <= size; x++) _normals[i++] = Direction(face, (2 * x + 1f) / size - 1, (2 * y + 1f) / size - 1);
             var sequence = Hammersley(samples);
             for (int row = 1; row <= 6; row++)
             {
@@ -125,7 +130,7 @@ public sealed class EnvironmentMap
                 float total = diffuse ? kernel.Count : kernel.Sum(l => l.Z);
                 _weights[row - 1] = [.. kernel.Select(l => (diffuse ? 1 : l.Z) / total)];
                 var taps = new List<int>();
-                foreach (var (_, _, _, n) in Texels(size))
+                foreach (var n in _normals)
                 {
                     var up = MathF.Abs(n.Y) > .999f ? Vector3.UnitZ : Vector3.UnitY;
                     var tangent = Vector3.Normalize(Vector3.Cross(up, n));
@@ -142,33 +147,73 @@ public sealed class EnvironmentMap
             }
         }
 
-        public EnvironmentMap Apply(ReadOnlySpan<Vector3> radiance)
+        /// <summary>Rows of filtered light: mirror reflections, five rougher ones and diffuse light.</summary>
+        public const int Rows = 7;
+        /// <summary>Texels in one row, padding included.</summary>
+        public int Texels => _normals.Length;
+
+        /// <summary>Filter one face of one row into an array of <see cref="Rows"/> times <see cref="Texels"/> colors.</summary>
+        public void Face(ReadOnlySpan<Vector3> radiance, int row, int face, Span<Vector3> destination)
         {
             if (radiance.Length != _width * _height) throw new ArgumentException("Expected one value per panorama texel.");
-            var map = new EnvironmentMap(_template.Size);
-            _template.Pixels.CopyTo(map.Pixels, 0);
-            foreach (var (face, x, y, n) in Texels(map.Size)) map.Store(face, 0, x, y, Sample(_width, _height, radiance, n));
-            for (int row = 1; row <= 6; row++)
+            int count = Texels / 6, first = face * count;
+            destination = destination.Slice(row * Texels + first, count);
+            if (row == 0)
             {
-                ReadOnlySpan<int> taps = _taps[row - 1];
-                ReadOnlySpan<float> weights = _weights[row - 1];
-                foreach (var (face, x, y, _) in Texels(map.Size))
-                {
-                    Vector3 sum = default;
-                    for (int i = 0; i < weights.Length; i++) sum += radiance[taps[i]] * weights[i];
-                    taps = taps[weights.Length..];
-                    map.Store(face, row, x, y, sum);
-                }
+                for (int i = 0; i < count; i++) destination[i] = Sample(_width, _height, radiance, _normals[first + i]);
+                return;
             }
-            return map;
+            ReadOnlySpan<float> weights = _weights[row - 1];
+            ReadOnlySpan<int> taps = _taps[row - 1].AsSpan(first * weights.Length, count * weights.Length);
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 sum = default;
+                for (int k = 0; k < weights.Length; k++) sum += radiance[taps[k]] * weights[k];
+                taps = taps[weights.Length..];
+                destination[i] = sum;
+            }
         }
 
-        private static IEnumerable<(int Face, int X, int Y, Vector3 Normal)> Texels(int size)
+        /// <summary>Texels to blend for light turned about +Y, with the shares of the next column and row.</summary>
+        public (int Texel, float X, float Y)[] Turn(float angle)
         {
-            for (int face = 0; face < 6; face++)
-                for (int y = -1; y <= size; y++)
-                    for (int x = -1; x <= size; x++)
-                        yield return (face, x, y, Direction(face, (2 * x + 1f) / size - 1, (2 * y + 1f) / size - 1));
+            var (s, c) = MathF.SinCos(angle);
+            int size = _template.Size, pitch = size + 2;
+            return [.. _normals.Select(n =>
+            {
+                float x = n.X * c + n.Z * s, y = n.Y, z = n.Z * c - n.X * s;
+                float ax = MathF.Abs(x), ay = MathF.Abs(y), az = MathF.Abs(z);
+                // The inverse of Direction.
+                var (face, u, v) = ax >= ay && ax >= az ? (x > 0 ? 0 : 1, -z / x, -y / ax)
+                    : ay >= az ? (y > 0 ? 2 : 3, x / ay, z / y)
+                    : (z > 0 ? 4 : 5, x / z, -y / az);
+                u = (u + 1) * size / 2 + .5f;
+                v = (v + 1) * size / 2 + .5f;
+                int left = Math.Min((int)u, size), top = Math.Min((int)v, size);
+                return ((face * pitch + top) * pitch + left, u - left, v - top);
+            })];
+        }
+
+        /// <summary>A map of filtered colors.</summary>
+        public EnvironmentMap Map(ReadOnlySpan<Vector3> light)
+        {
+            var map = new EnvironmentMap(_template.Size);
+            _template.Pixels.CopyTo(map.Pixels, 0);
+            int pitch = map.Size + 2, at = 0;
+            for (int row = 0; row < Rows; row++)
+                for (int face = 0; face < 6; face++)
+                    for (int y = -1; y <= map.Size; y++)
+                    {
+                        int offset = ((row * pitch + y + 1) * map.Width + face * pitch) * 4;
+                        for (int x = 0; x < pitch; x++, offset += 4)
+                        {
+                            var color = light[at++];
+                            map.Pixels[offset] = (Half)color.X;
+                            map.Pixels[offset + 1] = (Half)color.Y;
+                            map.Pixels[offset + 2] = (Half)color.Z;
+                        }
+                    }
+            return map;
         }
     }
 
