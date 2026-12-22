@@ -34,7 +34,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private readonly Bodies _bodies = new();
     private CameraDirector _camera = null!;
     private Eye _eye = null!;
-    private Armoury? _armoury; private Paces? _paces;
+    private Armoury? _armoury; private Paces? _paces; private Cabinet? _cabinet;
     internal World World => _world;
     internal Tale Tale => _tale;
     public GameProfile Profile => _tale.Profile;
@@ -99,6 +99,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         if (Studio.Stage == "sheet") return Sheet.At((int)Tick, aspect);
         if (Studio.Stage == "paces") { var paces = new Scene(); (_paces ??= new()).To((int)Tick); _paces.Draw(paces, _armoury ??= new(), blend, aspect); return paces; }
         if (Studio.Stage == "armoury") return (_armoury ??= new()).Draw((float)TickAt(blend), aspect);
+        if (Studio.Stage is { } stage && stage.StartsWith("foes:")) return (_cabinet ??= new(stage)).Draw((float)TickAt(blend), aspect);
         var scene = _scene; scene.Batches.Clear(); scene.LocalLights = []; float drawn = blend;
         // Nothing moves between two ticks of a world that stands still.
         if (_tale.Still) blend = 1;

@@ -26,7 +26,7 @@ internal sealed class Sheet
     private static readonly Mesh Box = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .8f) };
 
     /// <summary>All kinds that a sheet can show. A piece adds its own.</summary>
-    public static readonly Dictionary<string, Func<Kind>> Kinds = new() { ["knight"] = () => Swordsman.Kind, ["partner"] = Spar.Partner };
+    public static readonly Dictionary<string, Func<Kind>> Kinds = new() { ["knight"] = () => Swordsman.Kind, ["partner"] = Spar.Partner, ["strigoi"] = () => Strigoi.Kind, ["thrall-hook"] = () => Thralls.Hook, ["thrall-fork"] = () => Thralls.Fork, ["thrall-torch"] = () => Thralls.Torch, ["ilie"] = () => Brothers.Gate, ["matei"] = () => Brothers.Tower, ["toma"] = () => Brothers.Office };
 
     private Sheet(string whole)
     {
@@ -53,7 +53,7 @@ internal sealed class Sheet
             row?.Play(self, t); var push = name == "turn" ? new Intent(Face: new Vector3(-20, 0, -20)) : will; self.Step(world, push); if (t < from) continue;
             if (t < from + (to - from) * next / (float)Math.Max(1, count - 1) || next >= count) continue;
             next++; var place = self.PlacementAt(1) * Matrix4x4.CreateTranslation(travels ? -self.Feet : -start);
-            foreach (var pose in Plain ? [Dummy.Model(!kind.Paired).CreatePose()] : Bodies.Of(kind, SkinningMode.Cpu)) { pose.SetLocal(self.Bones); _bodies.Add((pose, place, next - 1)); }
+            foreach (var pose in Plain ? [Dummy.Model(!kind.Paired).CreatePose()] : Bodies.Of(kind, kind.Name == "strigoi" ? SkinningMode.Gpu : SkinningMode.Cpu)) { pose.SetLocal(self.Bones); _bodies.Add((pose, place, next - 1)); }
         }
         _wide = (count - 1) * _gap;
     }

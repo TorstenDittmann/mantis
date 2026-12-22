@@ -12,12 +12,15 @@ internal sealed class Bot(float skill, uint seed) : IMind
     private uint _state = seed * 2654435761u + 77; private Fighter? _seen; private Move? _reading; private int _answerAt = -1, _wait = 40, _guardFor, _chain; private Answer _answer; private float _circle = 1;
     private enum Answer : byte { None, Parry, Dodge, Block }
 
+    /// <summary>Whom it takes notice of. Everybody, unless this says otherwise.</summary>
+    public Func<Fighter, bool> Heeds { get; init; } = _ => true;
+
     public float Next() { _state ^= _state << 13; _state ^= _state >> 17; _state ^= _state << 5; return (_state & 0xffffff) / 16777216f; }
     private float Bell() => Next() + Next() + Next() - 1.5f;
 
     public Intent Think(Fighter self, World world)
     {
-        var foe = self == world.Hero ? world.Foes.Where(f => f.Alive).MinBy(f => Vector3.DistanceSquared(f.Feet, self.Feet)) : world.Hero;
+        var foe = self == world.Hero ? world.Foes.Where(f => f.Alive && Heeds(f)).MinBy(f => Vector3.DistanceSquared(f.Feet, self.Feet)) : world.Hero;
         if (foe is not { Alive: true }) return default;
         self.Target = foe; if (_seen != foe) (_seen, _reading) = (foe, null);
         var to = foe.Feet - self.Feet; float far = new Vector2(to.X, to.Z).Length(); var way = far > .01f ? new Vector2(to.X, to.Z) / far : Vector2.UnitY; var side = new Vector2(way.Y, -way.X); var will = new Intent(Face: foe.Middle, Pace: Pace.Run);

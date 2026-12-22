@@ -245,7 +245,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
             if (foe.Id == "matei") Speak("matei-2"); if (foe.Id == "toma") Speak("toma-2");
         }
         foreach (string id in (string[])["matei", "toma"])
-            if (world.Foes.Find(f => f.Id == id) is { Alive: true } foe && Vector3.Distance(foe.Feet, world.Hero.Feet) < 9 && Once(id + "-met")) Speak(id + "-1");
+            if (world.Foes.Find(f => f.Id == id) is { Alive: true } foe && Vector3.Distance(foe.Feet, world.Hero.Feet) < 9 && MantisProject.Player.Sees(world, world.Hero, foe) && Once(id + "-met")) Speak(id + "-1");
         foreach (var cue in world.Cues)
         {
             if (cue.Name == "bell" && Once("said-bell")) Speak("bell-1");

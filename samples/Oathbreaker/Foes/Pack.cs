@@ -1,0 +1,120 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using Mantis.Core;
+using static System.MathF;
+
+namespace MantisProject;
+
+/// <summary>
+/// What all vampires of one world share: the map they walk by, the noises they hear, who has been told about the knight, and
+/// whose turn it is to attack. One or two strike at a time. The others wait, and the longest wait and the best place win the next turn.
+/// </summary>
+internal sealed class Pack
+{
+    private static readonly ConditionalWeakTable<World, Pack> All = [];
+    public static Pack Of(World world) => All.GetValue(world, w => new(w));
+    /// <summary>Begin again, after the world was reset.</summary>
+    public static void Forget(World world) => All.Remove(world);
+
+    private readonly World _world; private int _tick = -1; private readonly PhysicsBox[] _solids;
+    private NavMesh? _map; private NavCrowd? _crowd; private readonly Dictionary<Fighter, int> _walkers = []; private readonly Dictionary<Fighter, (Vector3 Goal, float Speed)> _goals = [];
+    private readonly List<(Fighter Who, int Since)> _turns = []; private readonly Dictionary<Fighter, (float Score, int Waits, int Asked)> _asks = []; private int _rest;
+    private readonly List<Noise> _noises = [], _told = [];
+    private readonly Random _luck = new(1476);
+
+    private Pack(World world) { _world = world; _solids = [.. world.Level.Solids]; }
+
+    public IReadOnlyList<Noise> Noises => _noises;
+    /// <summary>How many may strike at the same time.</summary>
+    public int Most { get; set; } = 2;
+
+    /// <summary>Bring everything up to this tick. The first vampire that thinks does it for all.</summary>
+    public void Tick()
+    {
+        if (_tick == _world.Tick) return; _tick = _world.Tick; Listen(); Turns(); if (_goals.Count > 0) Walk();
+    }
+
+    // ------------------------------------------------------------------ noises
+
+    /// <summary>A call that the others hear, such as a shriek.</summary>
+    public void Call(Vector3 at, float radius) => _told.Add(new(at, radius, _tick));
+
+    private void Listen()
+    {
+        _noises.Clear(); _noises.AddRange(_told); _told.Clear(); var hero = _world.Hero;
+        foreach (var cue in _world.Cues)
+        {
+            float far = cue.Name switch { "step" => 1 + 11 * Max(0, cue.Strength - .35f), "land" => 5 + 5 * cue.Strength, "swing" => 6, "clash" or "parry" or "clang" => 16, "hit" => 11, "bell" => 90, "gate" => 40, "door" => 12, "rubble" => 25, "drink" or "heal" => 4, _ => 0 };
+            if (far > 0 && (cue.Who == hero.Id || cue.By == hero.Id || cue.Who == null)) _noises.Add(new(cue.At, far, _tick));
+        }
+    }
+
+    // ------------------------------------------------------------------ turns
+
+    /// <summary>Ask for the next turn to attack. A higher score is a better place to attack from.</summary>
+    /// <returns>Whether it may attack now.</returns>
+    public bool Ask(Fighter who, float score)
+    {
+        foreach (var turn in _turns) if (turn.Who == who) return true;
+        var old = _asks.GetValueOrDefault(who); _asks[who] = (score, old.Waits + 1, _tick); return false;
+    }
+    public bool Has(Fighter who) { foreach (var turn in _turns) if (turn.Who == who) return true; return false; }
+    /// <summary>The attack is over, or it gave up. The next one waits a moment.</summary>
+    public void Done(Fighter who, int rest = 0)
+    {
+        if (_turns.RemoveAll(t => t.Who == who) == 0) return; _asks.Remove(who); _rest = Math.Max(_rest, rest > 0 ? rest : 16 + _luck.Next(38));
+    }
+
+    private void Turns()
+    {
+        if (_rest > 0) _rest--; _turns.RemoveAll(t => !t.Who.Alive || t.Who.Doing is Doing.Broken || _tick - t.Since > 260 && t.Who.Doing != Doing.Moving);
+        // Nobody joins in while the knight lies on the ground or is held by somebody.
+        if (_rest > 0 || _turns.Count >= Most || _world.Hero.Doing is Doing.Caught or Doing.Dead) return;
+        Fighter? best = null; float most = float.NegativeInfinity;
+        foreach (var (who, ask) in _asks) { if (_tick - ask.Asked > 2 || !who.Alive) continue; float score = ask.Score + ask.Waits / 90f; if (score > most) (most, best) = (score, who); }
+        if (best == null) return;
+        // The second one joins later than the first, so that two blows never fall in the same moment.
+        if (_turns.Count > 0 && _tick - _turns[^1].Since < 48) return;
+        _turns.Add((best, _tick)); _asks.Remove(best);
+    }
+
+    // ------------------------------------------------------------------ ways
+
+    private readonly List<Fighter> _gone = [];
+    public NavMesh Map
+    {
+        get
+        {
+            if (_map != null) return _map;
+            return _map = new(new(new(.34f, .92f, .34f), .36f), CollectionsMarshal.AsSpan(_world.Level.Solids), CollectionsMarshal.AsSpan(_world.Level.Ramps), 6);
+        }
+    }
+
+    /// <summary>Walk to a place around everything that stands in the way. Returns the direction for this tick, up to length one.</summary>
+    public Vector2 Way(Fighter who, Vector3 goal, float speed)
+    {
+        _crowd ??= new(Map) { Horizon = .8f, ArriveDistance = .15f, PlansPerTick = 3 };
+        if (!_walkers.TryGetValue(who, out int id)) _walkers[who] = id = _crowd.Add(who.Feet, speed, .42f * who.Kind.Scale);
+        // Small changes of the goal are not worth a new plan.
+        if (!_goals.TryGetValue(who, out var old) || Vector3.Distance(old.Goal, goal) > .45f) { _goals[who] = old = (goal, speed); _crowd.SetGoal(id, goal); }
+        _crowd.SetSpeed(id, speed); var v = _crowd[id].Velocity; var way = new Vector2(v.X, v.Z) / speed; return way.LengthSquared() > 1 ? Vector2.Normalize(way) : way;
+    }
+    /// <summary>Whether a straight walk leads there.</summary>
+    public bool Straight(Vector3 from, Vector3 to) => Map.Walkable(from, to);
+
+    private void Walk()
+    {
+        var solids = _world.Level.Solids;
+        for (int i = 0; i < _solids.Length && i < solids.Count; i++)
+            if (_solids[i] != solids[i])
+            {
+                // A pillar fell or a door opened.
+                Vector3 min = Vector3.Min(_solids[i].Min, solids[i].Min), max = Vector3.Max(_solids[i].Max, solids[i].Max); if (solids[i].Center.Y < -500) (min, max) = (_solids[i].Min, _solids[i].Max); else if (_solids[i].Center.Y < -500) (min, max) = (solids[i].Min, solids[i].Max);
+                _solids[i] = solids[i]; _map!.Update(PhysicsBox.FromBounds(min, max), CollectionsMarshal.AsSpan(solids), CollectionsMarshal.AsSpan(_world.Level.Ramps));
+            }
+        _gone.Clear(); foreach (var (who, id) in _walkers) if (who.Alive) _crowd!.Place(id, who.Feet); else { _crowd!.Remove(id); _gone.Add(who); }
+        foreach (var who in _gone) { _walkers.Remove(who); _goals.Remove(who); }
+        _crowd!.Step();
+    }
+}

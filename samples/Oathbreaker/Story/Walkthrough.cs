@@ -50,7 +50,7 @@ internal static class Walkthrough
 }
 
 /// <summary>Sees what a player sees and answers with buttons.</summary>
-internal sealed class Walker(ProjectGame game, bool down, bool brisk)
+internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skill = .95f, int seed = 7)
 {
     // Where to walk, in order. The way starts over from the nearest reachable point after a death.
     private static readonly Vector3[] Road = [new(.4f, RoadLow, 150), new(.2f, RoadHigh, 86), new(-1.2f, BridgeHeight, 72), new(-1.2f, BridgeHeight, 62), new(0, BridgeHeight, 50), new(0, 0, 36), new(0, 0, 21)];
@@ -62,6 +62,7 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk)
     private int _next, _stuck, _tick; private Vector3 _was; private PlayerButtons _held;
     /// <summary>Nothing has moved for a long time.</summary>
     public bool Lost => _stuck > 60 * 40;
+    public Vector3 Goal => _way[_next];
 
     public PlayerCommand Next()
     {
@@ -87,7 +88,7 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk)
         while (_next < _way.Length - 1 && Passed(feet)) _next++;
         var goal = _way[_next]; PlayerButtons want = 0; bool runs = false;
         if (tale.Choosing) { if (!down) return _tick % 30 < 5 ? PlayerButtons.Interact : 0; if (world.Foes.Find(f => f.Id == "radu") is { } lord) { goal = lord.Feet; if (Vector3.Distance(goal, feet) < 2.4f) return _tick % 30 < 5 ? PlayerButtons.Fire : 0; } }
-        else if (world.Foes.Where(f => f.Alive && f.Mind != null && Abs(f.Feet.Y - feet.Y) < 2 && Vector3.Distance(f.Feet, feet) < 9).MinBy(f => Vector3.Distance(f.Feet, feet)) is { } foe)
+        else if (world.Foes.Where(Heeds).MinBy(f => Vector3.Distance(f.Feet, feet)) is { } foe)
         {
             // The fight's own bot decides, and its will is pressed on the player's buttons. It may not touch the game itself.
             var was = hero.Target; var will = _bot.Think(hero, world); hero.Target = was; Face(foe.Feet - feet, yaw, ref turn); move = Stick(new(will.Move.X, 0, will.Move.Y), yaw); if (will.Pace == Pace.Walk) move *= .5f;
@@ -101,7 +102,9 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk)
         if (goal.Y - feet.Y > 1.5f && _stuck > 20) want |= _tick % 40 < 6 ? PlayerButtons.Jump : 0;
         return want;
     }
-    private readonly Bot _bot = new(.95f, 7); private int _pressed;
+    // Foes behind a wall or on another floor do not matter yet.
+    private bool Heeds(Fighter foe) { var hero = game.World.Hero; return foe.Alive && foe.Mind != null && Abs(foe.Feet.Y - hero.Feet.Y) < 2 && Vector3.Distance(foe.Feet, hero.Feet) < 9 && Player.Sees(game.World, hero, foe); }
+    private Bot? _fights; private Bot _bot => _fights ??= new(skill, (uint)seed) { Heeds = Heeds }; private int _pressed;
 
     private static Vector2 Stick(Vector3 way, float yaw) { var view = Turn.Heading(yaw); return new(Vector3.Dot(way, new(-view.Z, 0, view.X)), Vector3.Dot(way, view)); }
 

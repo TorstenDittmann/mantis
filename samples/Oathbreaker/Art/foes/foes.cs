@@ -1,0 +1,23 @@
+#!/usr/bin/env dotnet
+// Sculpt the vampires of Oathbreaker: clay for flesh, a loom for cloth, functions for steel, and the skin that binds them to the skeleton.
+// Usage: dotnet run -c Release samples/Oathbreaker/Art/foes/foes.cs -- [--near | --far] [NAME...]   Names: strigoi, thrall, brother, radu
+#:project ../../../../src/Mantis.Game/Mantis.Game.csproj
+#:property PublishAot=false
+#:include ../../Body/Rig.cs
+#:include ../../Foes/Frames.cs
+#:include Clay.cs
+#:include Mesher.cs
+#:include Kiln.cs
+#:include Sheet.cs
+#:include Loom.cs
+#:include Body.cs
+#:include Strigoi.cs
+using System.Runtime.CompilerServices;
+
+var here = Path.GetDirectoryName(Here())!;
+var names = args.Where(a => !a.StartsWith('-')).ToArray(); bool Wanted(string name) => names.Length == 0 || names.Contains(name);
+bool near = !args.Contains("--far"), far = !args.Contains("--near");
+if (Wanted("strigoi")) Cast("strigoi", Strigoi.Fire);
+void Cast(string name, Action<string, float, string> fire) { if (near) fire(here, 1, name); if (far) fire(here, .16f, name + "_far"); }
+
+static string Here([CallerFilePath] string path = "") => path;
