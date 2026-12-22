@@ -16,6 +16,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Multiplayer](network.md) with server authority, input validation, client prediction and reconciliation
 - Optional [TCP transport](transport.md) with mutual TLS for native clients and headless servers
 - [Player profiles](saves.md) with save migration and recovery from a backup
+- [Crash reports](crash-reports.md) that name the error, versions and hardware, and play the crash again from its inputs
 
 ## Rendering
 

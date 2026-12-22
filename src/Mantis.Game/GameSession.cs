@@ -10,6 +10,8 @@ public sealed partial class GameSession
     private readonly Replay<PlayerCommand>? _commands;
     private int _next;
     private bool _branched;
+    // Left set by a tick that threw, whose input is not in the history yet.
+    private bool _stepping;
     public Game Game { get; private set; }
     public int LastTick { get; private set; }
     public GameInput LastInput { get; private set; }
@@ -52,7 +54,7 @@ public sealed partial class GameSession
             LastInput = GameInput.None;
             LastCommand = default;
         }
-        _branched = false;
+        _branched = _stepping = false;
         RestartHistory();
         while (Game.Tick < tick && Step()) { }
         return Game.Tick;
@@ -76,7 +78,9 @@ public sealed partial class GameSession
             _next++;
         }
         LastInput = input ?? GameInput.None;
+        _stepping = true;
         bool stepped = Game.Step(LastInput);
+        _stepping = false;
         if (stepped) RecordInput();
         if (stepped && !_branched) RememberCheckpoint();
         return stepped;
@@ -101,7 +105,9 @@ public sealed partial class GameSession
             _next++;
         }
         LastCommand = command.GetValueOrDefault();
+        _stepping = true;
         bool stepped = ((CommandGame)Game).StepValidated(LastCommand);
+        _stepping = false;
         if (stepped) RecordInput();
         if (stepped && !_branched) RememberCheckpoint();
         return stepped;
