@@ -90,7 +90,7 @@ internal sealed class Bodies
 {
     private readonly Dictionary<Fighter, Mantis.Rendering.SkinPose> _poses = [];
     /// <summary>Models by the name of the kind. A kind without one shows the jointed figure.</summary>
-    public static readonly Dictionary<string, Func<Mantis.Rendering.SkinnedModel>> Models = [];
+    public static readonly Dictionary<string, Func<Mantis.Rendering.SkinnedModel>> Models = new() { ["knight"] = () => Suit.Of("knight").Model };
 
     public void Draw(Mantis.Rendering.Scene scene, World world, float blend)
     {

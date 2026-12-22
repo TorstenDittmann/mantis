@@ -125,7 +125,7 @@ internal static class Skeleton
         {
             var chest = turn[Rig.Chest];
             var rest = Shoulder(turn, at, local, clavicle, grip, side);
-            var natural = Vector3.Transform(Vector3.Normalize(new Vector3(side * (.55f + elbow), -.80f + .7f * elbow, -.45f)), chest);
+            var natural = Vector3.Transform(Vector3.Normalize(new Vector3(side * (.34f + elbow), -.80f + .7f * elbow, -.55f)), chest);
             // Look for the grip angle that lines the hand up with the forearm.
             float slide = -.45f; Quaternion hand = default; Vector3 wrist = default; TwoBonePose bent = default; Vector3 pole = natural;
             for (int i = 0; i < 3; i++)
@@ -180,9 +180,13 @@ internal static class Skeleton
 
         void Cops(Span<Quaternion> turn, Span<Vector3> at, Span<Bone> local, int clavicle, Quaternion straight)
         {
-            bool isLeft = clavicle == Rig.ClavL;
-            Set(turn, at, local, isLeft ? Rig.CopL : Rig.CopR, Quaternion.Slerp(turn[clavicle], turn[clavicle + 1], .45f));
+            bool isLeft = clavicle == Rig.ClavL; var rest = turn[clavicle];
+            // Plates on the shoulder follow where the arm points, not how it turns about itself.
+            var swing = Quaternion.Normalize(Turn.Arc(Vector3.Transform(-Vector3.UnitY, rest), Vector3.Transform(-Vector3.UnitY, turn[clavicle + 1])) * rest);
+            Set(turn, at, local, isLeft ? Rig.CopL : Rig.CopR, Quaternion.Slerp(rest, swing, .42f));
+            Set(turn, at, local, isLeft ? Rig.LameL : Rig.LameR, swing);
             Set(turn, at, local, isLeft ? Rig.CouterL : Rig.CouterR, Quaternion.Slerp(turn[clavicle + 1], straight, .5f));
+            Set(turn, at, local, isLeft ? Rig.CubitL : Rig.CubitR, straight);
         }
     }
 
