@@ -7,6 +7,7 @@
 // Usage: dotnet run tests/light-route-smoke.cs -- [--out NEW_DIRECTORY] [--hardware]
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
+using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Mantis.TestSupport;
