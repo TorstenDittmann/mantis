@@ -16,8 +16,7 @@ public partial class GpuHost
     public string? HdrReason { get; private set; }
 
     private readonly LocalLightBuffer _localLights = new();
-    private nint _localAtlas, _lightData, _lightTransfer;
-    private int _lightDataRows;
+    private nint _localAtlas;
     /// <summary>Lights inside the view and their light-cluster pairs in the most recent frame.</summary>
     public int VisibleLocalLights => _localLights.VisibleLights;
     public int LocalLightAssignments => _localLights.Assignments;
@@ -46,49 +45,8 @@ public partial class GpuHost
         }
     }
 
-    // Copy this frame's light records and cluster lists into a nearest-sampled RGBA32F texture.
     private void UploadLocalLights(nint commands) =>
-        LocalLightBytes = UploadLights(commands, _localLights, ref _lightData, ref _lightTransfer, ref _lightDataRows);
-
-    // Camera views keep their own copy, since the clusters follow each camera.
-    private unsafe int UploadLights(nint commands, LocalLightBuffer lights, ref nint texture, ref nint transfer,
-        ref int capacity)
-    {
-        int rows = lights.TextureRows;
-        if (rows == 0) return 0;
-        const int rowBytes = LocalLightBuffer.TextureWidth * 16;
-        if (rows > capacity)
-        {
-            ReleaseLightData(ref texture, ref transfer, ref capacity);
-            capacity = (rows + 15) / 16 * 16;
-            texture = Texture(LocalLightBuffer.TextureWidth, capacity,
-                GPUTextureFormat.R32G32B32A32Float, GPUTextureUsageFlags.Sampler);
-            transfer = Transfer(capacity * rowBytes, GPUTransferBufferUsage.Upload);
-        }
-        int bytes = rows * rowBytes;
-        var mapped = Require(MapGPUTransferBuffer(_device, transfer, true));
-        try
-        {
-            MemoryMarshal.AsBytes(lights.Texels.AsSpan()).Slice(0, bytes).CopyTo(new Span<byte>((void*)mapped, bytes));
-        }
-        finally { UnmapGPUTransferBuffer(_device, transfer); }
-        var pass = Require(BeginGPUCopyPass(commands));
-        // Shaders read only the rows written this frame, so cycling may discard the rest.
-        UploadToGPUTexture(pass, new GPUTextureTransferInfo { TransferBuffer = transfer },
-            Region(texture, LocalLightBuffer.TextureWidth, rows), true);
-        EndGPUCopyPass(pass);
-        return bytes;
-    }
-
-    private void ReleaseLightData() => ReleaseLightData(ref _lightData, ref _lightTransfer, ref _lightDataRows);
-
-    private void ReleaseLightData(ref nint texture, ref nint transfer, ref int capacity)
-    {
-        if (texture != 0) ReleaseGPUTexture(_device, texture);
-        if (transfer != 0) ReleaseGPUTransferBuffer(_device, transfer);
-        texture = transfer = 0;
-        capacity = 0;
-    }
+        LocalLightBytes = UploadLights(commands, _localLights, _lightData);
 
     private nint _postColor, _postPipeline, _alphaPipeline, _litAlphaPipeline;
     // Single-sample copy of the opaque world for transmissive materials, in the world format.
@@ -160,7 +118,7 @@ public partial class GpuHost
         ReleaseCulled(_cutoutCulled);
         ReleaseTarget(_localAtlas);
         _localAtlas = 0;
-        ReleaseLightData();
+        ReleaseLightData(_lightData);
         ReleaseTarget(_shadowMap);
         _shadowPipeline = _shadowMap = 0;
         LayeredSunDepth = false;
