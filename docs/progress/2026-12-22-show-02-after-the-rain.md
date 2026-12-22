@@ -16,4 +16,21 @@ Desktop and browser differ by 0.39 to 0.67 of 255 on average over four frames
 
 `mantis audit` reports no errors or warnings in 490,000 triangles.
 
-Open before #312 can close: frame times on a hardware GPU with the [route file](../../tools/routes/after-the-rain.json), and Torsten Dittmann's approval of the look.
+## Frame times
+
+Commit 496180d on an Apple M3 Pro (14-core GPU), macOS 27.2.1, mains power, wgpu-native 29.0.1.1 on Metal. Offscreen benchmark at 1920 × 1080, standard quality, 2,900 frames per run, with a browser and other apps open. Times are in milliseconds, and the target is a p95 of 16.67.
+
+| Condition (seed) | Median | p95 | p99 | Worst | First frame | Fog, average |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| After the rain (0) | 40.2 | 45.5 | 46.9 | 59.8 | 4130 | 22.5 |
+| Rain (1) | 42.1 | 48.1 | 49.5 | 56.9 | 1182 | 24.3 |
+| Mist (2) | 39.2 | 45.4 | 45.7 | 50.3 | 1271 | 22.1 |
+| Dry (3) | 36.0 | 42.0 | 43.2 | 48.5 | 2438 | 22.1 |
+
+The rain row is a repeat. Its first run had a p95 of 67.3 and a worst frame of 148.3, and the cause was not found. The other conditions ran once.
+
+In the wet scenes the opaque pass averages 7 to 7.5, occlusion 3.2 and post-processing 2. The fog marches 24 steps at full resolution, so a cheaper march is the first thing to try. The halos of distant lanterns also show a fine dot pattern when enlarged.
+
+## Still open
+
+Before #312 can close: a p95 within the target, and Torsten Dittmann's approval of the look.

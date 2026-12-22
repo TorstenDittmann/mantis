@@ -78,7 +78,7 @@ The [route test](../../tests/after-rain-smoke.cs) replays all four seeds and req
 
 ## Known limits
 
-- Frame times have not been measured on a hardware GPU.
+- It misses 60 FPS at 1080p on an Apple M3 Pro: p95 is 42 to 48 ms, and the fog takes 22 to 24 ms of each frame. The [handoff](../../docs/progress/2026-12-22-show-02-after-the-rain.md#frame-times) has every number.
 - The first frame after a camera cut has no history, so its reflections come from the probes alone.
 - The swinging lanterns and the baker's window cast no shadows, because a scene has four shadowed lights.
 - Small bright specks flicker on the wet setts close to the camera.
