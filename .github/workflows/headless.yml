@@ -92,6 +92,8 @@ jobs:
         run: dotnet run tests/scramble-smoke.cs
       - name: Fall down stairs, interrupt the recovery and check who touches the world
         run: dotnet run tests/tumble-smoke.cs
+      - name: Watch, skip and seek a cutscene and compare the game after it
+        run: dotnet run tests/portcullis-smoke.cs
       - name: Verify one simulated hour and inspect late ticks
         run: dotnet run tests/trace-soak.cs
 

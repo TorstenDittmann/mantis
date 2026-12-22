@@ -1,5 +1,5 @@
 <script lang="ts">
-  const version = "0.4.0-beta.9";
+  const version = "0.4.0-beta.11";
   const release =
     "https://github.com/TorstenDittmann/mantis/releases/tag/v" + version;
   const install = `dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version ${version}`;

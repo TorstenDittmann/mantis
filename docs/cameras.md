@@ -2,7 +2,7 @@
 
 `CameraDirector` runs a game's main camera on the fixed tick. It follows a subject, aims at it or at a locked target, keeps the eye out of walls, blends between rigs and cuts to new shots. Everything it does derives from ticks and their inputs, so a replay produces the same camera on the desktop, in the browser and headless.
 
-For extra cameras drawn into textures, such as a CCTV monitor, see [camera views](camera-views.md).
+For cutscenes with several shots, use a [cinematic timeline](timeline.md) on top of the director. For extra cameras drawn into textures, such as a CCTV monitor, see [camera views](camera-views.md).
 
 ## Follow a character
 
@@ -97,6 +97,10 @@ camera.Cut(null, new CameraFocus(spawnPoint));         // Respawn: same rig, new
 A blend moves the eye in a straight line and turns the view between the two rigs over the given seconds, with `Linear`, `Smooth` (the default), `In` or `Out` easing. Both rigs keep following the focus during the blend, so a running subject stays in frame. A blend keeps the shot. Cut instead when a wall lies between the two cameras, since the straight path would cross it.
 
 A cut snaps every smoothed value to the new rig, so the first frame of the shot is the settled camera, not a swoop from the old one. It increments `Shot`. `PreviousPose` equals `Pose` after a cut, so an interpolated draw does not blend across it, and `Apply` writes the new shot to `Scene.CameraShot`. [Temporal anti-aliasing](temporal-antialiasing.md#reset-the-history) and motion blur then start a new history instead of smearing the last shot into the first frame. Cut on any jump the history should not follow, such as a teleport.
+
+## Show a scripted pose
+
+`Show(pose)` after `Tick` replaces the picture of that tick, for a camera that no rig describes. The rig keeps following its focus underneath and shows again on the next `Tick`. Pass `cut: true` on the first and last tick of such a shot. The [timeline](timeline.md#shots) does this for you.
 
 ## Test
 
