@@ -8,14 +8,15 @@ using static System.MathF;
 namespace MantisProject;
 
 /// <summary>An opening in a wall in metres along it and up. An arched one is round or pointed above <paramref name="Spring"/>.</summary>
-internal readonly record struct Gap(float From, float To, float Bottom, float Top, float Spring = 1e9f, bool Pointed = true)
+/// <param name="Radius">Set for a pointed arch of two true arcs of that radius.</param>
+internal readonly record struct Gap(float From, float To, float Bottom, float Top, float Spring = 1e9f, bool Pointed = true, float Radius = 0)
 {
     /// <summary>Where the opening begins and ends at a height, or an empty span.</summary>
     public (float From, float To) At(float height)
     {
         if (height < Bottom || height > Top) return (0, 0);
         float middle = (From + To) / 2, half = (To - From) / 2; if (height <= Spring) return (From, To);
-        float t = (height - Spring) / (Top - Spring), wide = Pointed ? half * (1 - Pow(t, 1.75f)) : half * Sqrt(Max(0, 1 - t * t));
+        float t = (height - Spring) / (Top - Spring), wide = Radius > 0 ? Max(0, Sqrt(Max(0, Radius * Radius - (height - Spring) * (height - Spring))) - (Radius - half)) : Pointed ? half * (1 - Pow(t, 1.75f)) : half * Sqrt(Max(0, 1 - t * t));
         return (middle - wide, middle + wide);
     }
 }
@@ -145,6 +146,29 @@ internal sealed class Masonry
     }
     public void Block(Vector3 low, Vector3 high, uint seed, float bevel = .02f, float rough = .008f, float chips = .3f, float sky = 1, ShaderMaterial? look = null, float open = 1) =>
         Block((low + high) / 2, high - low, Quaternion.Identity, seed, bevel, rough, chips, sky, look, open);
+
+    /// <summary>
+    /// The wedge stones of an arch. <paramref name="across"/> points along the span and <paramref name="axis"/> through the wall; the ring lies on top of
+    /// <paramref name="half"/> metres of clear opening. A radius larger than that makes the arch pointed. Angles count from each springing up and are in radians.
+    /// </summary>
+    /// <param name="rows">Stones behind each other through the wall.</param>
+    public void Arch(Vector3 centre, Vector3 across, Vector3 axis, float half, float ring, float deep, int rows, uint seed, float radius = 0, float stone = .42f, float fromLeft = 0, float fromRight = 0, float toLeft = 9, float toRight = 9, float sky = 1, ShaderMaterial? look = null, float bevel = .02f, float chips = .25f, Func<int, int, bool>? gone = null)
+    {
+        if (radius < half) radius = half; float peak = Acos((radius - half) / radius); int number = 0;
+        foreach (int side in (int[])[-1, 1])
+        {
+            float from = side < 0 ? fromLeft : fromRight, to = Min(peak, side < 0 ? toLeft : toRight); int count = Math.Max(1, (int)MathF.Round((to - from) * radius / stone)); var middle = centre - across * side * (radius - half);
+            for (int k = 0; k < count; k++) for (int r = 0; r < rows; r++)
+            {
+                number++; if (gone != null && gone(side * (k + 1), r)) continue; float a0 = from + (to - from) * k / count, a1 = from + (to - from) * (k + 1) / count, am = (a0 + a1) / 2, each = deep / rows; var dice = new Dice((int)seed, number); float proud = dice.Swing(.008f), slip = dice.Swing(.008f);
+                var size = new Vector3((a1 - a0) * (radius + ring / 2) - .012f, ring - .01f, each - .012f); float zed = -deep / 2 + (r + .5f) * each + slip; var at = middle + across * side * Cos(am) * (radius + ring / 2) + new Vector3(0, Sin(am) * (radius + ring / 2), 0) + axis * zed; float tone = dice.Next();
+                Vector3 Place(Vector3 p) { float a = am + p.X / (radius + ring / 2), far = radius + ring / 2 + p.Y + proud; return middle + across * side * Cos(a) * far + new Vector3(0, Sin(a) * far, 0) + axis * (zed + p.Z); }
+                // Keep the winding right on both sides of the arch.
+                bool mirror = Vector3.Dot(Vector3.Cross(across, Vector3.UnitY), axis) * side < 0 ? false : true; uint s = seed * 131 + (uint)number;
+                Work(at, (shape, level) => shape.Hew(size, mirror ? p => Place(p with { X = -p.X, }) : Place, new(1, .5f, tone, sky), s, level, bevel, .007f, chips), look);
+            }
+        }
+    }
 
     /// <summary>The dark inside of a wall behind its stones. It throws the wall's shadow and hides what lies behind.</summary>
     public void Core(Vector3 low, Vector3 high)

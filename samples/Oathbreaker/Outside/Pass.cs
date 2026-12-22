@@ -25,12 +25,15 @@ internal static class Pass
         float corner = 9 * Pow(Relief.Smooth(CliffEnd + 9, CliffEnd - 3, z), 2.4f);
         return new(-RoadHalf - .75f - bay - back - corner, y, z);
     }
+    /// <summary>A point high on the cliff, for what grows there.</summary>
+    public static Vector3 CrestAt(float z, float v) => Crag.Break(Cliff, CliffDepth, CliffBlocks, CliffSeed, false, Math.Clamp((CliffStart - z) / (CliffStart - CliffEnd + 3), 0, 1), v).At;
     private static float CliffDepth(float u, float v) => 1.5f + 3.4f * Relief.Smooth(.18f, .55f, v);
     private const float CliffBlocks = 5.2f; private const int CliffSeed = 31;
 
     /// <summary>How far the cliff stands into the road at a man's height, for every metre of it from the top of the road down.</summary>
     public static float[] Face()
     {
+        if (_face != null) return _face;
         var face = new float[(int)(RoadStart - CliffEnd)]; Array.Fill(face, -9f); const int across = 460;
         Parallel.For(0, across + 1, () => { var a = new float[face.Length]; Array.Fill(a, -9f); return a; }, (i, _, mine) =>
         {
@@ -42,8 +45,9 @@ internal static class Pass
             }
             return mine;
         }, mine => { lock (face) for (int k = 0; k < face.Length; k++) face[k] = Max(face[k], mine[k]); });
-        return face;
+        return _face = face;
     }
+    private static float[]? _face;
 
     public static void Rocks(ResidentScene land)
     {
@@ -54,7 +58,7 @@ internal static class Pass
             s => Crag.Sheet(s, 90, 40, (u, v) => { float a = u * 1.0f; return Vector3.Lerp(new(-10 - 46 * a, -125, CliffEnd - 4 + 3 * Sin(a * 9)), new(-13 - 46 * a, 8 + 26 * a, CliffEnd + 9 + 12 * a), Pow(v, .92f)); }, (_, _) => 6, 11, 41),
             s => Crag.Sheet(s, 110, 40, (u, v) => { float z = CliffStart + 20 + (CliffEnd - 2 - CliffStart - 20) * u; return new(-13 - 70 * v, Crest(Math.Clamp(z, 84, 196)) - 3 + 62 * v * (.6f + .4f * Sin(z * .05f)), z); }, (_, _) => 8, 13, 43),
             // Under the road's edge the rock drops into the gorge.
-            s => Crag.Sheet(s, 200, 80, (u, v) => { float z = CliffStart + (CliffEnd - 4 - CliffStart) * u, top = Road(z) - .25f, y = top - 118 * Pow(1 - v, 1.5f), down = top - y; return new(RoadEast + .2f + .30f * down + 1.6f * Relief.Smooth(0, 5, down) - 8 * Pow(Relief.Smooth(CliffEnd + 6, CliffEnd - 4, z), 2), y, z); }, (_, v) => .5f + 7.5f * Relief.Smooth(1, .82f, v), 9, 47),
+            s => Crag.Sheet(s, 200, 80, (u, v) => { float z = CliffStart + (CliffEnd - 4 - CliffStart) * u, top = Road(z) - .16f, y = top - 118 * Pow(1 - v, 1.5f), down = top - y; return new(RoadEast - .8f + 1.35f * Relief.Smooth(0, .5f, down) + .30f * down + 1.3f * Relief.Smooth(.4f, 5, down) - 8 * Pow(Relief.Smooth(CliffEnd + 6, CliffEnd - 4, z), 2), y, z); }, (_, v) => .12f + 7.8f * Relief.Smooth(.985f, .82f, v), 9, 47),
             s => Crag.Sheet(s, 40, 60, (u, v) => { float x = -13 + 18 * u, top = RoadHigh - .6f, y = top - 118 * Pow(1 - v, 1.5f), down = top - y; return new(x, y, CliffEnd + .5f - .12f * down - 1.2f * Relief.Smooth(0, 4, down)); }, (_, v) => .4f + 6 * Relief.Smooth(1, .8f, v), 8, 53),
             // The way back is buried.
             s => { var dice = new Dice(71); for (int k = 0; k < 26; k++) { float size = dice.Range(1.2f, 4.6f); Crag.Boulder(s, new(dice.Range(-5, 7), RoadLow + dice.Range(-.6f, 2.6f), dice.Range(170.6f, 180)), new Vector3(size, size * dice.Range(.6f, .95f), size * dice.Range(.7f, 1.1f)), 500 + k, 0); } },
@@ -97,9 +101,9 @@ internal static class Pass
         return new(x, Road(z) + .02f - .055f * rut * (.6f + .4f * lumps) + .016f * lumps + bank, z);
     }
 
-    public static void Ground(ResidentScene land)
+    public static void Ground(Shape shape)
     {
-        const float west = -7.2f, east = RoadEast + .35f, step = .24f; int nx = (int)((east - west) / step), nz = (int)((CliffStart - CliffEnd) / step); var shape = new Shape(); var made = new Vertex[(nx + 1) * (nz + 1)];
+        const float west = -7.2f, east = RoadEast + .35f, step = .24f; int nx = (int)((east - west) / step), nz = (int)((CliffStart - CliffEnd) / step); int first = shape.Vertices.Count, firstIndex = shape.Indices.Count; var made = new Vertex[(nx + 1) * (nz + 1)];
         Parallel.For(0, nz + 1, j =>
         {
             for (int i = 0; i <= nx; i++)
@@ -109,7 +113,7 @@ internal static class Pass
                 made[j * (nx + 1) + i] = new(p, Vector3.UnitY, new(.55f + .45f * Relief.Smooth(-4.6f, -1.5f, x), Math.Clamp(deep, 0, 1), 0, 1), default);
             }
         });
-        shape.Vertices.AddRange(made); for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) { uint a = (uint)(j * (nx + 1) + i); shape.Quad(a, a + 1, a + 2 + (uint)nx, a + 1 + (uint)nx); }
-        shape.Soften(0, 0); land.Add(new Batch(shape.Finish(StoneLook.Ground), [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Color });
+        shape.Vertices.AddRange(made); for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) { uint a = (uint)(first + j * (nx + 1) + i); shape.Quad(a, a + 1, a + 2 + (uint)nx, a + 1 + (uint)nx); }
+        shape.Soften(first, firstIndex);
     }
 }
