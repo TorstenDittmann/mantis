@@ -12,7 +12,7 @@ namespace MantisProject;
 /// </summary>
 public sealed class ProjectGame : CommandGame
 {
-    public ProjectGame() : base(256) { }
+    public ProjectGame() : base(256) => _sound = new(Audio);
     public override string Title => "Oathbreaker";
     public override bool SupportsViewSwitch => false;
     public override bool IsComplete => _world.Facts.Contains("freed");
@@ -20,7 +20,7 @@ public sealed class ProjectGame : CommandGame
 
     private readonly World _world = new();
     private readonly Night _night = new();
-    private readonly Soundscape _sound = new();
+    private readonly Soundscape _sound;
     private readonly List<LocalLight> _lights = [];
     private CameraDirector _camera = null!;
     private Armoury? _armoury;
@@ -28,7 +28,7 @@ public sealed class ProjectGame : CommandGame
 
     protected override void OnReset()
     {
-        _world.Reset();
+        _world.Reset(); _sound.Reset(_world);
         _camera = new(CameraRig.Orbit(3.6f, 1.55f) with { FieldOfView = .92f, Radius = .18f }, new(_world.Hero.Feet), yaw: _world.Hero.Yaw + PI, pitch: .16f, obstacles: CameraProbes.Boxes(_world.Level.Solids));
     }
 
@@ -40,10 +40,12 @@ public sealed class ProjectGame : CommandGame
         _world.Advance(new(flat, (input.Held & PlayerButtons.Sprint) != 0 ? Pace.Sprint : Pace.Run));
         _camera.Tick(new(_world.Hero.Feet));
         for (int i = 0; i < _world.Cues.Count; i++) Emit(new(_world.Cues[i].Name, i.ToString(), _world.Cues[i].Who));
+        _sound.Tick(_world, _camera.Pose.Eye);
+        for (int i = 0; i < _sound.Now.Count; i++) Emit(new("sound", i.ToString()));
     }
 
     public override AudioListener Listener => new(_camera.Pose.Eye, Vector3.Normalize(Vector3.Cross(_camera.Pose.Target - _camera.Pose.Eye, Vector3.UnitY)));
-    public override SpatialSound? SpatialSoundFor(GameEvent item) => int.TryParse(item.ObjectId, out int i) && i < _world.Cues.Count ? _sound.For(_world, _world.Cues[i]) : null;
+    public override SpatialSound? SpatialSoundFor(GameEvent item) => item.Kind == "sound" && int.TryParse(item.ObjectId, out int i) && i < _sound.Now.Count ? _sound.Now[i] : null;
     public override void Loops(AudioLoops loops) => _sound.Loops(_world, loops);
 
     public override JsonObject State => new()
