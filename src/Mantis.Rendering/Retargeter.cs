@@ -170,7 +170,7 @@ public sealed class Retargeter
     public MotionClip Retarget(MotionClip clip, out RetargetReport report, float keysPerSecond = 60)
     {
         ArgumentNullException.ThrowIfNull(clip);
-        if (clip.LastBone >= _source.Bones.Count) throw new ArgumentException("The clip belongs to another rig.", nameof(clip));
+        if (clip.LastBone >= _source.Bones.Count || clip.LastMorph >= _source.Morphs.Count) throw new ArgumentException("The clip belongs to another rig.", nameof(clip));
         var times = clip.KeyTimes(keysPerSecond);
         var local = new Bone[_source.Bones.Count];
         var poses = new JointSpace[times.Length];
@@ -225,7 +225,16 @@ public sealed class Retargeter
         for (int t = 0; t < _from.Length; t++)
             if (_from[t] >= 0) tracks.Add(new(t, TrackPath.Rotation, Interpolation.Linear, times, rotations[t]));
         report = new(clip.Name, drop, error, times.Length);
-        return new MotionClip(clip.Name, [.. tracks]) { Root = clip.Root?.Scaled(Scale) };
+        // Faces of both rigs share their expressions by name. Shapes the target lacks have nothing to move.
+        var morphs = new List<MorphTrack>();
+        foreach (var track in clip.Morphs)
+        {
+            int morph = -1;
+            for (int i = 0; i < _target.Morphs.Count && morph < 0; i++)
+                if (_target.Morphs[i] == _source.Morphs[track.Morph]) morph = i;
+            if (morph >= 0) morphs.Add(track.For(morph));
+        }
+        return new MotionClip(clip.Name, [.. tracks], [.. morphs]) { Root = clip.Root?.Scaled(Scale) };
     }
 
     private static IEnumerable<(int, int)> SameNames(SkinnedModel source, SkinnedModel target)

@@ -68,6 +68,9 @@ static JsonArray Headless(string project, string folder)
     var receipt = Cli.Json(["run", "--project", project, "--verify", "--expect-complete", "--save", trace]);
     Check.That((bool)receipt["verified"]! && (bool)receipt["completed"]! && (int)receipt["tick"]! == End, receipt["tick"]);
     var frames = JsonNode.Parse(File.ReadAllText(trace))!["frames"]!.AsArray();
+    // Without current files the browser would draw the far trees itself, for minutes.
+    var baked = Cli.Json(["bake", "--check", "--project", project, "--no-build"])["impostors"]!.AsArray();
+    Check.That(baked.Count == 4 && baked.All(i => (string?)i!["status"] == "current"), baked);
     // The scan stops at its work limit in a forest this large, which counts as a failure. What it does read must be sound.
     var scan = Command.Run("dotnet", [Repo.Cli, "audit", "--project", project, "--no-build", "--tick", "60"], Repo.Root, timeout: TimeSpan.FromSeconds(120));
     var audit = JsonNode.Parse(scan.Output)!["audit"]!;

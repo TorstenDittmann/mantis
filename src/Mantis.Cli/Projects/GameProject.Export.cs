@@ -82,14 +82,14 @@ internal sealed partial class GameProject
         if (options.Platform == "desktop" && _owned == null &&
             !File.ReadAllText(ProjectFile).Contains("<PublishReadyToRun>false<", StringComparison.OrdinalIgnoreCase))
             properties = [.. properties, "-p:PublishReadyToRun=true"];
-        string assets = Path.Combine(_path, "Assets");
         if (options.Targets.Length == 0)
         {
             return Hosts.Export(options.Platform, options.Out, output, project, _root, token, options.Aot, error, properties,
                 directory =>
                 {
-                    if (packs) AssetPacks.Write(assets, Path.Combine(directory, AssetPacks.Folder));
-                    if (files) Link(Path.Combine(directory, "index.html"), AssetFiles.Write(assets, Path.Combine(directory, AssetPacks.Folder)));
+                    if (packs) ReadAssets(assets => AssetPacks.Write(assets, Path.Combine(directory, AssetPacks.Folder)), token);
+                    if (files) ReadAssets(assets => Link(Path.Combine(directory, "index.html"),
+                        AssetFiles.Write(assets, Path.Combine(directory, AssetPacks.Folder))), token);
                 },
                 kind, Executable);
         }
@@ -100,6 +100,37 @@ internal sealed partial class GameProject
     private bool ReadsResources() => Directory.EnumerateFiles(_path, "*.cs", SearchOption.AllDirectories)
         .Where(f => !Path.GetRelativePath(_path, f).Replace('\\', '/').Split('/').Any(part => part is "obj" or "bin" or "Art"))
         .Any(f => File.ReadAllText(f).Contains("GetManifestResourceStream", StringComparison.Ordinal));
+
+    /// <summary>
+    /// Pass on the folder with everything that a development build embeds below Assets/. That is the project's own folder,
+    /// unless the project names its resources itself, for example to take in the assets of another game.
+    /// </summary>
+    private void ReadAssets(Action<string> read, CancellationToken token)
+    {
+        if (!File.ReadAllText(ProjectFile).Contains("LogicalName=\"Assets/", StringComparison.Ordinal))
+        {
+            read(Path.Combine(_path, "Assets"));
+            return;
+        }
+        // Without MantisAssetPacks, because that takes the resources out of the project.
+        using var project = JsonDocument.Parse(Hosts.Dotnet(["msbuild", ProjectFile, "-getItem:EmbeddedResource", "-p:Configuration=Release",
+            $"-p:MantisRoot={_root}"], token: token));
+        string stage = Directory.CreateTempSubdirectory("mantis-assets-").FullName;
+        try
+        {
+            foreach (var item in project.RootElement.GetProperty("Items").GetProperty("EmbeddedResource").EnumerateArray())
+            {
+                if (!item.TryGetProperty("LogicalName", out var name) || name.GetString()?.Replace('\\', '/') is not { } path ||
+                    !path.StartsWith("Assets/", StringComparison.Ordinal)) continue;
+                string copy = Path.GetFullPath(Path.Combine(stage, path[7..]));
+                if (!copy.StartsWith(stage + Path.DirectorySeparatorChar, StringComparison.Ordinal)) throw new InvalidDataException($"Invalid asset path '{path}'.");
+                Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+                File.Copy(item.GetProperty("FullPath").GetString()!, copy);
+            }
+            read(stage);
+        }
+        finally { Directory.Delete(stage, true); }
+    }
 
     // The page names its index, so a new release never pairs with the index of an earlier one from a cache.
     private static void Link(string page, string index)
@@ -127,7 +158,7 @@ internal sealed partial class GameProject
             if (packs)
             {
                 packFolder = Path.Combine(stage, "packs");
-                AssetPacks.Write(Path.Combine(_path, "Assets"), packFolder);
+                ReadAssets(assets => AssetPacks.Write(assets, packFolder), token);
             }
             var results = new JsonArray();
             foreach (string target in options.Targets)

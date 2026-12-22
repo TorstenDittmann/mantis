@@ -17,10 +17,15 @@ public sealed class LightBake
 
     public LightBake(string id)
     {
+        CheckId(id);
+        Id = id;
+    }
+
+    internal static void CheckId(string id)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         if (id.Length > 64 || id.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_')))
             throw new ArgumentException("Expected up to 64 letters, digits, '-' or '_'.", nameof(id));
-        Id = id;
     }
 
     /// <summary>Unit direction to the sun. Zero turns it off. Copy it from Lighting.SunExposure.</summary>

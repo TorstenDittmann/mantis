@@ -1,0 +1,177 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+
+namespace Mantis.Rendering;
+
+/// <summary>
+/// One shape a rig part can blend toward, such as "jawOpen" or "smile": how far each vertex moves at weight 1.
+/// Parts that name the same shape share its weight, so a jaw can move a face, its teeth and a beard together.
+/// Without normals, the shape's normals follow from its triangles. See docs/faces.md.
+/// </summary>
+public sealed record MorphTarget(string Name, Vector3[] Positions, Vector3[]? Normals = null)
+{
+    /// <summary>The weight of the shape in the bind pose.</summary>
+    public float Default { get; init; }
+}
+
+/// <summary>
+/// The shapes of one part, stored by vertex and without the vertices a shape leaves alone. The CPU deformation
+/// and the compute shader read the same table.
+/// </summary>
+internal sealed class MorphSet
+{
+    /// <summary>Words of a table entry: the shape's index, the position offset and the normal offset.</summary>
+    internal const int Stride = 7;
+    private const int MaxEntries = 4_000_000;
+    internal static readonly uint[] EmptyTable = [0];
+    internal static readonly float[] EmptyWeights = [0];
+
+    // The offsets of one shape over the vertices of one joint. Boxes include zero, the vertices it leaves alone.
+    private readonly record struct Reach(int Joint, int Shape, Vector3 Min, Vector3 Max);
+
+    internal readonly string[] Names;
+    internal readonly float[] Defaults;
+    /// <summary>One start per vertex and a final end, then the entries. Floats are stored as their bits.</summary>
+    internal readonly uint[] Table;
+    private readonly Reach[] _reach;
+    private readonly int _entries;
+
+    internal MorphSet(Mesh mesh, SkinWeights[] skin, MorphTarget[] targets)
+    {
+        var vertices = mesh.Vertices;
+        Names = new string[targets.Length];
+        Defaults = new float[targets.Length];
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        var counts = new int[vertices.Length + 1];
+        var normals = new Vector3[targets.Length][];
+        var (low, high) = (new Vector3(float.PositiveInfinity), new Vector3(float.NegativeInfinity));
+        foreach (ref readonly var v in vertices.AsSpan())
+        {
+            low = Vector3.Min(low, v.Position);
+            high = Vector3.Max(high, v.Position);
+        }
+        // Exporters leave rounding noise on vertices that a shape does not move.
+        float still = 1e-6f * (high - low).Length();
+        for (int t = 0; t < targets.Length; t++)
+        {
+            var target = targets[t];
+            if (target == null || string.IsNullOrWhiteSpace(target.Name) || !names.Add(target.Name))
+                throw new ArgumentException("Expected uniquely named shapes.", nameof(targets));
+            if (target.Positions?.Length != vertices.Length || target.Normals != null && target.Normals.Length != vertices.Length)
+                throw new ArgumentException($"Shape '{target.Name}' needs one offset per vertex.", nameof(targets));
+            if (!float.IsFinite(target.Default)) throw new ArgumentException($"Shape '{target.Name}' needs a finite default weight.", nameof(targets));
+            Names[t] = target.Name;
+            Defaults[t] = target.Default;
+            normals[t] = target.Normals ?? Turn(mesh, target.Positions);
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                if (!SkinnedModel.Finite(target.Positions[i]) || !SkinnedModel.Finite(normals[t][i]))
+                    throw new ArgumentException($"Shape '{target.Name}' has a nonfinite offset.", nameof(targets));
+                if (Moves(t, i)) counts[i + 1]++;
+            }
+        }
+        for (int i = 0; i < vertices.Length; i++) counts[i + 1] = checked(counts[i] + counts[i + 1]);
+        int total = counts[^1];
+        if (total > MaxEntries) throw new ArgumentException($"The shapes move more than {MaxEntries:N0} vertices in total.", nameof(targets));
+        _entries = counts.Length;
+        Table = new uint[_entries + total * Stride];
+        MemoryMarshal.Cast<int, uint>(counts).CopyTo(Table);
+
+        var reach = new Dictionary<(int, int), (Vector3 Min, Vector3 Max)>();
+        int next = _entries;
+        for (int i = 0; i < vertices.Length; i++)
+        for (int t = 0; t < targets.Length; t++)
+        {
+            if (!Moves(t, i)) continue;
+            var (p, n) = (targets[t].Positions[i], normals[t][i]);
+            Table[next++] = (uint)t;
+            foreach (float f in (ReadOnlySpan<float>)[p.X, p.Y, p.Z, n.X, n.Y, n.Z]) Table[next++] = BitConverter.SingleToUInt32Bits(f);
+            void Include(int joint, float weight)
+            {
+                if (weight == 0) return;
+                var box = reach.GetValueOrDefault((joint, t));
+                reach[(joint, t)] = (Vector3.Min(box.Min, p), Vector3.Max(box.Max, p));
+            }
+            ref readonly var w = ref skin[i];
+            Include(w.A, 1);
+            Include(w.B, w.Weights.Y);
+            Include(w.C, w.Weights.Z);
+            Include(w.D, w.Weights.W);
+        }
+        _reach = [.. reach.Select(r => new Reach(r.Key.Item1, r.Key.Item2, r.Value.Min, r.Value.Max))];
+
+        bool Moves(int t, int i) => targets[t].Positions[i].Length() > still || normals[t][i].LengthSquared() > 1e-8f;
+    }
+
+    /// <summary>Move one bind vertex. The normal is not normalized, because skinning does that.</summary>
+    internal void Apply(int vertex, ReadOnlySpan<float> weights, ref Vector3 position, ref Vector3 normal)
+    {
+        var (p, n) = (position, normal);
+        for (uint e = Table[vertex]; e < Table[vertex + 1]; e++)
+        {
+            var entry = Table.AsSpan(_entries + (int)e * Stride, Stride);
+            float weight = weights[(int)entry[0]];
+            if (weight == 0) continue;
+            var offset = MemoryMarshal.Cast<uint, Vector3>(entry[1..]);
+            p += offset[0] * weight;
+            n += offset[1] * weight;
+        }
+        position = p;
+        // A zero normal marks an unlit vertex. Opposing shapes that cancel a normal keep the authored one.
+        if (normal != Vector3.Zero && n.LengthSquared() > 1e-12f) normal = n;
+    }
+
+    /// <summary>Grow each joint's bind box by what the weighted shapes can add to it.</summary>
+    internal void Expand(ReadOnlySpan<float> weights, Span<Vector3> min, Span<Vector3> max)
+    {
+        foreach (ref readonly var r in _reach.AsSpan())
+        {
+            float weight = weights[r.Shape];
+            if (weight == 0) continue;
+            min[r.Joint] += Vector3.Min(r.Min * weight, r.Max * weight);
+            max[r.Joint] += Vector3.Max(r.Min * weight, r.Max * weight);
+        }
+    }
+
+    // How a shape without normals turns the authored ones: each follows the rotation of the smooth surface around
+    // it. Vertices split along a texture seam share that surface. Lips that touch at rest and part do not.
+    private static Vector3[] Turn(Mesh mesh, Vector3[] offsets)
+    {
+        var vertices = mesh.Vertices;
+        var groups = new Dictionary<(Vector3, Vector3), int>();
+        var group = new int[vertices.Length];
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            var key = (vertices[i].Position, offsets[i]);
+            if (!groups.TryGetValue(key, out group[i])) groups.Add(key, group[i] = groups.Count);
+        }
+        var before = new Vector3[groups.Count];
+        var after = new Vector3[groups.Count];
+        var indices = mesh.Indices;
+        for (int i = 0; i + 2 < indices.Length; i += 3)
+        {
+            int a = (int)indices[i], b = (int)indices[i + 1], c = (int)indices[i + 2];
+            Vector3 pa = vertices[a].Position, pb = vertices[b].Position, pc = vertices[c].Position;
+            var rest = Vector3.Cross(pb - pa, pc - pa);
+            var moved = Vector3.Cross(pb + offsets[b] - pa - offsets[a], pc + offsets[c] - pa - offsets[a]);
+            foreach (int v in (ReadOnlySpan<int>)[a, b, c])
+            {
+                before[group[v]] += rest;
+                after[group[v]] += moved;
+            }
+        }
+        var result = new Vector3[vertices.Length];
+        for (int i = 0; i < result.Length; i++)
+        {
+            var (from, to, normal) = (before[group[i]], after[group[i]], vertices[i].Normal);
+            if (from == to || normal == Vector3.Zero) continue;
+            float scale = from.Length() * to.Length();
+            if (!(scale > 0 && float.IsFinite(scale))) continue;
+            // The shortest rotation between two directions. Opposite ones have none.
+            var turn = new Quaternion(Vector3.Cross(from, to), scale + Vector3.Dot(from, to));
+            if (!(turn.LengthSquared() > 1e-12f * scale * scale)) continue;
+            result[i] = Vector3.Transform(normal, Quaternion.Normalize(turn)) - normal;
+        }
+        return result;
+    }
+}

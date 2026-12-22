@@ -194,12 +194,14 @@ public sealed partial class Assets
         }
 
         private void Append(JsonElement primitive, Matrix4x4 world, Matrix4x4 normals,
-            List<SkinWeights>? weights = null, int paletteSize = 0, Slot? mapped = null, List<Vector2>? secondary = null)
+            List<SkinWeights>? weights = null, int paletteSize = 0, Slot? mapped = null, List<Vector2>? secondary = null,
+            ShapeReader? shapes = null)
         {
             var attributes = primitive.GetProperty("attributes");
-            if (Number(primitive, "mode", 4) != 4 || primitive.TryGetProperty("targets", out _) ||
-                primitive.TryGetProperty("extensions", out _))
-                throw new InvalidDataException("Expected uncompressed GLB triangles without morph targets.");
+            if (Number(primitive, "mode", 4) != 4 || primitive.TryGetProperty("extensions", out _))
+                throw new InvalidDataException("Expected uncompressed GLB triangles.");
+            if (shapes == null && primitive.TryGetProperty("targets", out var targets) && targets.GetArrayLength() != 0)
+                throw new InvalidDataException("Use rigs for a model with morph targets.");
             foreach (var attribute in attributes.EnumerateObject())
             {
                 if (!attribute.Name.StartsWith("JOINTS_", StringComparison.Ordinal) &&
@@ -210,6 +212,7 @@ public sealed partial class Assets
             var position = Accessor(attributes.GetProperty("POSITION"), "POSITION");
             Channel Optional(string field) => attributes.TryGetProperty(field, out var index)
                 ? Accessor(index, field, position.Count) : default;
+            if (shapes != null) AppendShapes(primitive, position.Count, shapes);
             var normal = Optional("NORMAL");
             var uv = Optional("TEXCOORD_0");
             var color = Optional("COLOR_0");
@@ -294,6 +297,7 @@ public sealed partial class Assets
                 "WEIGHTS_0" => dimensions == 4 && (floats || normalized && type is 5121 or 5123),
                 "time" => dimensions == 1 && floats,
                 "rotation" => dimensions == 4 && (floats || normalized && type is 5120 or 5121 or 5122 or 5123),
+                "weights" => dimensions == 1 && (floats || normalized && type is 5120 or 5121 or 5122 or 5123),
                 "indices" => dimensions == 1 && !normalized && type is 5121 or 5123 or 5125,
                 "COLOR_0" => dimensions is 3 or 4 && (floats || normalized && type is 5121 or 5123),
                 "TEXCOORD_0" or "TEXCOORD_1" => dimensions == 2 && (floats || normalized && type is 5121 or 5123),
@@ -303,11 +307,16 @@ public sealed partial class Assets
             if (!valid || count <= 0 || expected != 0 && count != expected)
                 throw new InvalidDataException($"Invalid GLB {field} format or count.");
 
-            var view = _views[accessor.GetProperty("bufferView").GetInt32()];
+            return Range(accessor.GetProperty("bufferView"), Number(accessor, "byteOffset"), count, type, dimensions, field);
+        }
+
+        private Channel Range(JsonElement index, int offset, int count, int type, int dimensions, string field)
+        {
+            var view = _views[index.GetInt32()];
             int component = type is 5120 or 5121 ? 1 : type is 5122 or 5123 ? 2 : 4;
             int size = dimensions * component;
             int stride = Number(view, "byteStride", size);
-            int baseOffset = Number(view, "byteOffset"), offset = Number(accessor, "byteOffset");
+            int baseOffset = Number(view, "byteOffset");
             int length = view.GetProperty("byteLength").GetInt32();
             if (view.GetProperty("buffer").GetInt32() != 0 || stride < size || stride > 252 || stride % component != 0 ||
                 baseOffset < 0 || offset < 0 || length <= 0 || baseOffset > _bufferSize - length ||
