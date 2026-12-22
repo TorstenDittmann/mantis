@@ -12,10 +12,18 @@ public sealed record Weather
 {
     public const int MaxShelters = 8;
 
-    /// <summary>Falling rain in [0, 1]. Drives streaks, haze and ripples in puddles.</summary>
+    /// <summary>Falling rain in [0, 1]. Drives haze, and streaks and ripples unless they are set themselves.</summary>
     public float Rain { get; init; }
-    /// <summary>Falling snow in [0, 1]. Drives flakes and haze.</summary>
+    /// <summary>Falling snow in [0, 1]. Drives haze, and flakes unless they are set themselves.</summary>
     public float Snow { get; init; }
+    /// <summary>Drawn rain streaks in [0, 1]. Null follows <see cref="Rain"/>. Zero lets a game draw its own drops.</summary>
+    public float? Streaks { get; init; }
+    /// <summary>Drawn snowflakes in [0, 1]. Null follows <see cref="Snow"/>. Zero lets a game draw its own flakes.</summary>
+    public float? Flakes { get; init; }
+    /// <summary>Raindrop rings in puddles in [0, 1]. Null follows <see cref="Rain"/>.</summary>
+    public float? Ripples { get; init; }
+    /// <summary>Linear color multiplied into the light of streaks and flakes. Above one brightens them.</summary>
+    public Vector3 DropColor { get; init; } = Vector3.One;
     /// <summary>Surface water in open air in [0, 1]: darker porous bases and smoother, glossier surfaces.</summary>
     public float Wetness { get; init; }
     /// <summary>Standing water in open air in [0, 1]. Puddles cover flat ground and grow with the level.</summary>
@@ -28,6 +36,11 @@ public sealed record Weather
     public float ShelteredSnow { get; init; }
     /// <summary>Horizontal wind in world units per second on X and Z. Precipitation slants with it.</summary>
     public Vector2 Wind { get; init; }
+    /// <summary>
+    /// The wind that tilts <see cref="Map"/>. Null follows <see cref="Wind"/>. Leave gusts out of it, because each new
+    /// slant redraws the whole map. <see cref="WeatherTimeline.Render"/> sets the mean wind.
+    /// </summary>
+    public Vector2? SteadyWind { get; init; }
     /// <summary>Linear lightning flash added to every physical surface and to falling rain. Zero for none.</summary>
     public float Lightning { get; init; }
     /// <summary>Linear color of the lightning flash.</summary>
@@ -40,6 +53,17 @@ public sealed record Weather
     /// </summary>
     public WeatherShelter[] Shelters { get; init; } = [];
 
+    /// <summary>
+    /// Shelter from the scene's own geometry, on top of <see cref="Shelters"/>. <see cref="RainMap.Update(Scene, bool)"/>
+    /// sets it.
+    /// </summary>
+    public RainMap? Map { get; init; }
+
+    // Which slants the picture needs. Wet ground stays dry under a roof after the rain has stopped.
+    internal bool UsesRain => Rain > 0 || Streaks > 0 || Ripples > 0 || Wetness > 0 || Puddles > 0 || ShelteredWetness > 0
+        || Lightning > 0;
+    internal bool UsesSnow => Snow > 0 || Flakes > 0 || SnowCover > 0 || ShelteredSnow > 0;
+
     /// <summary>Speed of falling rain and snow, in world units per second, which sets their slant in wind.</summary>
     public float FallSpeed => Rain + Snow <= 0 ? RainSpeed : (RainSpeed * Rain + SnowSpeed * Snow) / (Rain + Snow);
     public const float RainSpeed = 9, SnowSpeed = 1.4f;
@@ -48,11 +72,23 @@ public sealed record Weather
     /// How sheltered a point is, from 0 in open air to 1 under cover, with the soft edge the shaders use.
     /// Gameplay can use it to decide whether a character stays dry.
     /// </summary>
-    public float Cover(Vector3 point)
+    public float Cover(Vector3 point) => Cover(point, Vector3.UnitY);
+
+    /// <summary>
+    /// How sheltered a point on a surface with this normal is. The outside of a wall is as open as the ground in
+    /// front of it. Where both rain and snow fall, <see cref="Map"/> weighs its two answers by how much of each falls.
+    /// </summary>
+    public float Cover(Vector3 point, Vector3 normal)
     {
         float cover = 0, fall = FallSpeed;
         foreach (var shelter in Shelters) cover = MathF.Max(cover, shelter.Cover(point, Wind / fall));
-        return cover;
+        if (Map is not { } map || !UsesRain && !UsesSnow) return cover;
+        float rain = Rain, snow = Snow;
+        if (rain + snow <= 0) (rain, snow) = UsesRain ? (1, 0) : (0, 1);
+        float mapped = 0;
+        if (rain > 0) mapped += rain * map.Cover(Precipitation.Rain, point, normal);
+        if (snow > 0) mapped += snow * map.Cover(Precipitation.Snow, point, normal);
+        return MathF.Max(cover, mapped / (rain + snow));
     }
 
     internal void Validate()
@@ -61,8 +97,15 @@ public sealed record Weather
         if (!Unit(Rain) || !Unit(Snow) || !Unit(Wetness) || !Unit(Puddles) || !Unit(SnowCover) ||
             !Unit(ShelteredWetness) || !Unit(ShelteredSnow))
             throw new ArgumentOutOfRangeException(nameof(Rain), "Expected rain, snow, wetness, puddles and snow cover in [0, 1].");
+        if (!Unit(Streaks ?? 0) || !Unit(Flakes ?? 0) || !Unit(Ripples ?? 0))
+            throw new ArgumentOutOfRangeException(nameof(Streaks), "Expected streaks, flakes and ripples in [0, 1].");
+        var d = DropColor;
+        if (!(d.X is >= 0 and <= 1000) || !(d.Y is >= 0 and <= 1000) || !(d.Z is >= 0 and <= 1000))
+            throw new ArgumentOutOfRangeException(nameof(DropColor), "Expected a drop color in [0, 1000].");
         if (!float.IsFinite(Wind.X) || !float.IsFinite(Wind.Y) || Wind.Length() > 100)
             throw new ArgumentOutOfRangeException(nameof(Wind), "Expected a finite wind up to 100 units per second.");
+        if (SteadyWind is { } steady && (!float.IsFinite(steady.X) || !float.IsFinite(steady.Y) || steady.Length() > 100))
+            throw new ArgumentOutOfRangeException(nameof(SteadyWind), "Expected a finite wind up to 100 units per second.");
         if (!(Lightning is >= 0 and <= 1000))
             throw new ArgumentOutOfRangeException(nameof(Lightning), "Expected a lightning flash in [0, 1000].");
         var c = LightningColor;
@@ -108,20 +151,31 @@ public readonly record struct WeatherShelter(Vector3 Min, Vector3 Max)
 /// <summary>
 /// Shared native and browser uniform data for weather, std140 like the lit and fog shaders: surface
 /// terms in open air and rain, sheltered terms with the flash and shelter count, wind with snow and
-/// the puddle size, the flash color with the fall speed, then two vectors per shelter.
+/// the puddle size, the flash color with the fall speed, two vectors per shelter, then the drop color
+/// with the ripples and the drawn streaks and flakes.
 /// </summary>
 public sealed class WeatherBuffer
 {
-    public const int Vectors = 4 + 2 * Weather.MaxShelters;
+    public const int Vectors = 4 + 2 * Weather.MaxShelters + 2;
     public const int Floats = 4 * Vectors;
     public float[] Data { get; } = new float[Floats];
+    /// <summary>
+    /// The first texel and slant of the rain and then of the snow heights of <see cref="Weather.Map"/>, followed by their
+    /// spacing, texels per side and which of the two are drawn. Surface shaders of an older SDK do not read it.
+    /// </summary>
+    public float[] Heights { get; } = new float[HeightFloats];
+    internal const int HeightFloats = 12;
     /// <summary>True when the last update found Scene.Weather on a lit scene.</summary>
     public bool Active { get; private set; }
+    /// <summary>The heights that the last update described, if any are drawn.</summary>
+    public RainMap? Map { get; private set; }
 
     public void Update(Scene scene)
     {
         Array.Clear(Data);
+        Array.Clear(Heights);
         Active = false;
+        Map = null;
         if (scene.Weather is not { } w || scene.Lighting is null) return;
         Active = true;
         Write(0, new(w.Wetness, w.Puddles, w.SnowCover, w.Rain));
@@ -133,6 +187,14 @@ public sealed class WeatherBuffer
             Write(16 + 8 * i, new(w.Shelters[i].Min, 0));
             Write(20 + 8 * i, new(w.Shelters[i].Max, 0));
         }
+        Write(Floats - 8, new(w.DropColor, w.Ripples ?? w.Rain));
+        Write(Floats - 4, new(w.Streaks ?? w.Rain, w.Flakes ?? w.Snow, 0, 0));
+        if (w.Map is not { } map || !map.Layers[0].Valid && !map.Layers[1].Valid) return;
+        Map = map;
+        for (int i = 0; i < 2; i++)
+            if (map.Layers[i] is { Valid: true } layer)
+                new Vector4(layer.X, layer.Z, layer.Slant.X, layer.Slant.Y).CopyTo(Heights, 4 * i);
+        new Vector4(map.Spacing, map.Texels, map.Layers[0].Valid ? 1 : 0, map.Layers[1].Valid ? 1 : 0).CopyTo(Heights, 8);
     }
 
     private void Write(int offset, Vector4 v) =>

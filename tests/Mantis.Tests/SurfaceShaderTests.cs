@@ -230,6 +230,25 @@ public sealed class SurfaceShaderTests
     }
 
     [Fact]
+    public void VertexFunctionsBindOnlyTheTexturesTheyName()
+    {
+        MaterialTextureSlot[] own = [new("cloud", MaterialTextureKind.Volume), new("height", MaterialTextureKind.Data)];
+        MaterialTextureSlot[] globals = [new("heat", MaterialTextureKind.Data), new("tint", MaterialTextureKind.Color)];
+        Assert.Equal("", AssetPrep.VertexTextures("v.position.y += wind.x; // not height\n", own, globals));
+        // The volume stays with the surface function.
+        string text = AssetPrep.VertexTextures("textureLod(height, p, 0.) + textureLod(tint, p, 0.) + cloud", own, globals);
+        Assert.Contains("binding=2) uniform texture2D mantisVertexTexture1;", text);
+        Assert.Contains("#define height sampler2D(mantisVertexTexture1, mantisVertexSampler1)", text);
+        Assert.Contains("binding=10) uniform texture2D mantisVertexTexture5;", text);
+        Assert.DoesNotContain("cloud", text);
+        Assert.DoesNotContain("heat ", text);
+
+        Assert.False(Vertex().ReadsTextures);
+        string reads = "@group(0) @binding(2) var t: texture_2d<f32>;\n" + VertexWgsl;
+        Assert.True(new SurfaceVertex("g", reads, reads, reads, reads, reads, reads, reads).ReadsTextures);
+    }
+
+    [Fact]
     public void VertexSourceChecksRunBeforeAnyCompiler()
     {
         const string ok = "void vertex(inout Vertex v, VertexInput i) { v.position.y += .1; }\n";
@@ -312,6 +331,84 @@ public sealed class SurfaceShaderTests
             Encoding.ASCII.GetBytes("void surface(inout Surface s, SurfaceInput i) {}"), "beam.glsl", ShaderKind.Unlit));
         Assert.Contains("void unlit(inout Unlit u, SurfaceInput i)", error.Message);
         Assert.Throws<InvalidDataException>(() => ShaderTools.ValidateSource(Encoding.ASCII.GetBytes(ok), "beam.glsl"));
+    }
+
+    [Fact]
+    public void ARainMapNeedsCurrentShaderCode()
+    {
+        Scene With(string wgsl, bool unlit = false)
+        {
+            var shader = new SurfaceShader("patina", [], [], wgsl, unlit
+                ? "void unlit(inout Unlit u, SurfaceInput i) {}" : "void surface(inout Surface s, SurfaceInput i) {}", unlit: unlit);
+            var mesh = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Shading = shader.CreateMaterial(Copper) };
+            return new()
+            {
+                Lighting = new Lighting(Matrix4x4.Identity, default, new(0, 1, 0, 1), default, default),
+                Weather = new Weather { Rain = 1 }, Batches = { new(mesh, One) }
+            };
+        }
+        // Rain with boxes alone keeps older assets working, and unlit functions stay dry.
+        RenderGraph.ForScene(With(Wgsl));
+        foreach (var scene in new[] { With("var<private> rainMap: f32; " + Wgsl), With(Wgsl, unlit: true), With(Wgsl) })
+        {
+            new RainMap(256).Update(scene, wait: true);
+            if (scene.Batches[0].Mesh.Shading!.Shader is { Unlit: false, ReadsRainMap: false })
+                Assert.Contains("Weather.Map", Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene)).Message);
+            else RenderGraph.ForScene(scene);
+        }
+    }
+
+    [Fact]
+    public void HazeColorsAndHighlightScalesNeedCurrentShaderCode()
+    {
+        const string current = "var<private> hazeColors: f32; " + Wgsl;
+        Scene With(string wgsl, bool unlit = false, bool fog = true)
+        {
+            var shader = new SurfaceShader("patina", [], [], wgsl, unlit
+                ? "void unlit(inout Unlit u, SurfaceInput i) {}" : "void surface(inout Surface s, SurfaceInput i) {}", unlit: unlit);
+            var mesh = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices)
+                { Shading = shader.CreateMaterial(Copper, new MaterialState { Fog = fog }) };
+            return new()
+            {
+                Lighting = new Lighting(Matrix4x4.Identity, default, new(0, 1, 0, 1), default, new(.5f, .5f, .5f, .1f)),
+                Batches = { new(mesh, One) }
+            };
+        }
+        // Untouched defaults keep older assets working.
+        RenderGraph.ForScene(With(Wgsl));
+        foreach (bool unlit in new[] { false, true })
+        {
+            var old = With(Wgsl, unlit);
+            old.HazeAway = new(.5f, .5f, .5f);
+            Assert.Contains("Scene.HazeAway", Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(old)).Message);
+            old.Lighting = old.Lighting!.Value with { Haze = default };
+            RenderGraph.ForScene(old);
+            var ready = With(current, unlit);
+            ready.HazeGlow = Vector3.Zero;
+            RenderGraph.ForScene(ready);
+        }
+        var clear = With(Wgsl, unlit: true, fog: false);
+        clear.HazeGlow = Vector3.Zero;
+        RenderGraph.ForScene(clear);
+
+        var dull = LocalLight.Point(default, Vector3.One, 2) with { Specular = 0 };
+        var lamp = With(Wgsl);
+        lamp.LocalLights = [dull with { Specular = 1, Scatter = 0 }];
+        RenderGraph.ForScene(lamp);
+        lamp.LocalLights = [dull];
+        Assert.Contains("LocalLight.Specular", Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(lamp)).Message);
+        var effect = With(Wgsl, unlit: true);
+        effect.LocalLights = [dull];
+        RenderGraph.ForScene(effect);
+        var now = With(current);
+        now.LocalLights = [dull];
+        RenderGraph.ForScene(now);
+
+        foreach (var bad in new[] { new Vector3(-.1f, 0, 0), new Vector3(0, float.NaN, 0), new Vector3(0, 0, float.PositiveInfinity) })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(new Scene { HazeAway = bad }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(new Scene { HazeGlow = bad }));
+        }
     }
 
     [Fact]

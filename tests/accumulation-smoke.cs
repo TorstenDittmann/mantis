@@ -44,11 +44,12 @@ const string Source = """
     """;
 // The first splat's vertex function: the instance sits away from its place with half its value. The
 // shift is scaled by the eye's distance from the wall plane, 8, so a wrong eye misplaces the splat.
+// Its value also passes through a texture that holds a fifth, which the shift's w makes up for.
 const string Mover = """
     // Test vertex function for the accumulation layer.
     void vertex(inout Vertex v, VertexInput i) {
         v.position += shift.xyz * (i.eye.z / 8.);
-        v.color = i.color * i.instance * shift.w;
+        v.color = i.color * i.instance * shift.w * textureLod(fifth, i.uv, 0.).g;
     }
 
     """;
@@ -108,6 +109,7 @@ static string Project(string root, string source = Source, JsonObject? parameter
             ["mover"] = new JsonObject
             {
                 ["source"] = "plain.glsl", ["vertex"] = "mover.glsl", ["parameters"] = new JsonObject { ["shift"] = new JsonArray(0, 0, 0, 1) },
+                ["textures"] = new JsonObject { ["fifth"] = "2d" },
             },
         },
         ["license"] = "Test fixture",
