@@ -36,13 +36,16 @@ double[] eye = [0, 0, 2.65];
 // Each light is a sun with exposure, an eye and the haze color and extinction.
 // Haze starts 3 units from the eye, so the hazy lights view the grid from farther away.
 // The third one looks toward the sun to cover the in-scattered glow. The last
-// has no sun, so its dark haze keeps its own color instead of the sky blue.
+// has no sun, so its dark haze keeps its own color instead of the sky blue. Then a red evening sets both haze
+// colors of the scene, and a gray moonlit fog makes them match the haze with no glow.
 Light[] lights =
 [
     .. suns.Select(sun => new Light(sun, eye, [0, 0, 0, 0])),
     new(suns[0], [.3, -.2, 4.9], [.91, .835, .69, .41]),
     new([-.18, .31, -.93, 1.08], [-.25, .35, 5.6], [.62, .71, .83, .27]),
     new([0, 0, 0, 1.15], [.2, .1, 5.3], [.07, .045, .1, .38]),
+    new([-.18, .31, -.93, 1.08], [-.25, .35, 5.6], [.62, .31, .2, .27], [.42, .12, .16], [.2, .55, .05]),
+    new([-.18, .31, -.93, 1.08], [-.25, .35, 5.6], [.4, .41, .42, .27], [.4, .41, .42], [0, 0, 0]),
 ];
 double[] gold = [1, .725, .386];
 double[] vertexTint = [.93, .82, .97, 1], instanceTint = [.88, 1, .78, 1];
@@ -89,7 +92,8 @@ static JsonArray Numbers(IEnumerable<double> values) => [.. values.Select(v => J
 JsonObject Grid() => new()
 {
     ["Columns"] = Columns,
-    ["Lights"] = new JsonArray([.. lights.Select(l => new JsonObject { ["Sun"] = Numbers(l.Sun), ["Eye"] = Numbers(l.Eye), ["Haze"] = Numbers(l.Haze) })]),
+    ["Lights"] = new JsonArray([.. lights.Select(l => new JsonObject { ["Sun"] = Numbers(l.Sun), ["Eye"] = Numbers(l.Eye), ["Haze"] = Numbers(l.Haze),
+        ["Away"] = l.Away is null ? null : Numbers(l.Away), ["Glow"] = l.Glow is null ? null : Numbers(l.Glow) })]),
     ["VertexTint"] = Numbers(vertexTint),
     ["InstanceTint"] = Numbers(instanceTint),
     ["Maps"] = new JsonArray([.. maps.Select(block => new JsonArray([.. block.Select(m =>
@@ -170,10 +174,11 @@ double[] Haze(double[] rgb, Light light, double[] eye, double[] world)
     var glow = .42 * Math.Pow(toward, 38) + .29 * Math.Pow(toward, 7);
     // Without a sun the haze keeps its color. With one, it turns sky blue away from the sun.
     var away = sun.Any(c => c != 0) ? .74 * (1 - Math.Pow(toward, 4)) : 0;
-    double[] sky = [.53, .645, .728];
+    var sky = light.Away ?? [.53, .645, .728];
+    var halo = light.Glow ?? gold;
     return [.. rgb.Select((c, i) =>
     {
-        var far = light.Haze[i] + (sky[i] - light.Haze[i]) * away + gold[i] * glow;
+        var far = light.Haze[i] + (sky[i] - light.Haze[i]) * away + halo[i] * glow;
         return c + (Linear(255 * far) - c) * air;
     })];
 }
@@ -255,4 +260,4 @@ static byte[] Png(Rgb image)
 record Tile(string Name, double[] Base, double Metal, double Rough, double[]? Glow = null, int Block = -1, double[]? Uv = null,
     double Scale = 1, double Occlusion = 1, bool ZeroNormal = false);
 
-record Light(double[] Sun, double[] Eye, double[] Haze);
+record Light(double[] Sun, double[] Eye, double[] Haze, double[]? Away = null, double[]? Glow = null);

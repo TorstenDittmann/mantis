@@ -190,14 +190,15 @@ vec3 localScatter(vec3 p, float range, ivec2 tile, vec3 ray, float g) {
         float ratio = d2 / r2;
         float cutoff = max(0., 1. - ratio * ratio);
         float attenuation = cutoff * cutoff / max(d2, .01);
+        // The cosine of the inner cone, then LocalLight.Scatter in z.
+        vec4 settings = lightTexel(4 * i + 3);
         if (intensity.w > .5) {
             vec4 cone = lightTexel(4 * i + 2);
-            float outer = lightTexel(4 * i + 3).x;
             float angle = dot(cone.xyz, -toward);
             if (angle <= cone.w) continue;
-            if (outer > cone.w) attenuation *= smoothstep(cone.w, outer, angle);
+            if (settings.x > cone.w) attenuation *= smoothstep(cone.w, settings.x, angle);
         }
-        sum += intensity.rgb * attenuation * phase(g, dot(ray, toward));
+        sum += intensity.rgb * settings.z * attenuation * phase(g, dot(ray, toward));
     }
     return sum;
 }

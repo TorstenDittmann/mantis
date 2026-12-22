@@ -27,6 +27,14 @@ scene.LocalLights[1] = scene.LocalLights[1] with { Intensity = Vector3.Zero };
 
 The second line switches off the spotlight without changing any shadow slot. A scene accepts up to 1,024 local lights. At most four of them may request shadows, including disabled ones, and each such request keeps its atlas row in array order. Shadows default to off. An empty array is the default. Only PBR surfaces receive local lighting. The legacy flash and non-PBR surface effects keep their existing behavior.
 
+Two more values set how a light looks rather than how far it reaches:
+
+```csharp
+scene.LocalLights[0] = scene.LocalLights[0] with { Scatter = .05f, Specular = 0 };
+```
+
+`Scatter` is its share in the fog and `Specular` the strength of its highlight. Both are 1 by default. See [intensity, range and cone](#choose-intensity-range-and-cone).
+
 ## Light many lamps
 
 Every lamp, strip segment and sign can be its own `LocalLight`. Each frame the host sorts the lights into a clustered grid: 16 × 9 screen tiles times 24 distance slices from the eye, spaced exponentially out to the farthest lit point. A pixel only evaluates the lights listed for its cluster, so a hall of a hundred small lamps costs a few lights per pixel rather than a hundred. Lights with zero intensity or outside the view are skipped. With a perspective camera the host also trims each light to the tile cones its sphere can reach. The light records and cluster lists travel to the GPU as one RGBA32F texture, 256 texels wide, uploaded every lit frame on the desktop and in the browser.
@@ -65,7 +73,9 @@ On software Vulkan (llvmpipe) at 320 × 180 the whole route took a median of 19.
 
 - Intensity is a nonnegative linear RGB vector. At distance `d` and range `r`, irradiance before incidence and visibility scales with `max(0, 1 - (d/r)^4)^2 / max(d², 0.0001)`. Range must be at least 0.01. A fragment at the light center has no defined direction and receives no contribution.
 - A spotlight points outward from its source. Its direction is normalized when packing uniforms. The two angles are half angles in radians, with `0 ≤ inner < outer < π/2`. The cone fades smoothly between the cosines of the two angles.
-- The same metallic-roughness response applies to sunlight and local illumination. `SunExposure.W` scales their sum, ambient and emission. Use `Scene.HdrExposure` for manual exposure before tone mapping.
+- `Specular` scales the light's highlight and leaves its diffuse light alone. It is 1 by default. Set it to 0 for lamps and fires whose reflection should not glint on every wet cobble. Metals have no diffuse light, so a light with `Specular = 0` does not show on them. A project surface prepared by an older SDK needs `mantis prepare` before it can draw with another value than 1.
+- `Scatter` scales the light in [fog](atmosphere.md), on top of `Atmosphere.LocalLights`. It is 1 by default. A lamp in a room can use 0.05 while the street lamps outside keep their glow. It also scales the light on falling rain and snow.
+- The same metallic-roughness response applies to sunlight and local illumination. `SunExposure.W` scales their sum, ambient and emission, so [dim the sun with `Scene.SunLight`](materials.md#dim-the-sun-or-moon) instead. Use `Scene.HdrExposure` for manual exposure before tone mapping.
 
 ## Budget shadows
 
@@ -80,7 +90,7 @@ The atlas holds six columns by four rows. The engine releases it on the first fr
 
 ## Inspect and verify
 
-Run `mantis check --project samples/Lamplighter` or call MCP `check` with `{}`. Read `localLights["3d"]` for the authored positions, ranges, RGB intensities, spot parameters and shadow requests at tick zero. For actual work, inspect `measurements.lastFrame.localShadowFaces` in a native [profile](render-profiling.md) or `window.mantisProfile.localShadowFaces` in the browser. The shadow pass counts include the sun. The local face count excludes it.
+Run `mantis check --project samples/Lamplighter` or call MCP `check` with `{}`. Read `localLights["3d"]` for the authored positions, ranges, RGB intensities, scatter, specular, spot parameters and shadow requests at tick zero. For actual work, inspect `measurements.lastFrame.localShadowFaces` in a native [profile](render-profiling.md) or `window.mantisProfile.localShadowFaces` in the browser. The shadow pass counts include the sun. The local face count excludes it.
 
 ```sh
 dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~LocalLightTests'
