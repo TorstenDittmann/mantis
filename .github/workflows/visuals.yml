@@ -177,6 +177,9 @@ jobs:
       - name: Draw German, Russian and Chinese font text and an interface screen, match a CPU rasterizer and compare Vulkan with WebGPU
         if: matrix.shard == 'post'
         run: dotnet run tests/fonts-smoke.cs
+      - name: Compare interface lines, routes, arcs, rings and polygons with an exact reference at 1x and 2x on Vulkan and WebGPU
+        if: matrix.shard == 'post'
+        run: dotnet run tests/shapes-smoke.cs
       - name: Check fixed render scales, a sharp HUD and two crossings of an expensive view with dynamic resolution on Vulkan and WebGPU
         if: matrix.shard == 'post'
         run: dotnet run tests/resolution-smoke.cs
