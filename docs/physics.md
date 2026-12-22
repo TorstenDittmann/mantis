@@ -70,7 +70,7 @@ Pass solids and platforms in the same order every tick, because a hold refers to
 
 ## Rigid bodies
 
-`RigidWorld` simulates spheres, convex hulls and compound bodies made of several shapes. Each `Step` advances one fixed tick. Bodies are static, kinematic or dynamic. Mass, center of mass and inertia follow from the shapes and their densities. [Tumbledown](../samples/Tumbledown) is a playable example: a viaduct of about 150 loose stones that stands until you shoot it.
+`RigidWorld` simulates spheres, convex hulls and compound bodies made of several shapes. Each `Step` advances one fixed tick. Bodies are static, kinematic or dynamic. Mass, center of mass and inertia follow from the shapes and their densities. [Tumbledown](../samples/Tumbledown) is a playable example: eight demolition puzzles built from loose stones, ropes and hinges.
 
 ```csharp
 var world = new RigidWorld();

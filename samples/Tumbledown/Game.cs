@@ -366,7 +366,10 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             var (red, blue) = (_level.Count(Banner.Red), _level.Count(Banner.Blue));
             return new()
             {
-                ["level"] = _level.Index + 1,
+                ["level"] = new JsonObject
+                {
+                    ["number"] = _level.Index + 1, ["percent"] = _level.Percent, ["kegs"] = _level.Kegs.Count, ["calm"] = _calm >= 40
+                },
                 ["cannon"] = new JsonObject
                 {
                     ["x"] = Q(_slide), ["yaw"] = Q(Snap(_yaw)), ["pitch"] = Q(Snap(_pitch)), ["power"] = Q(Power),
@@ -379,9 +382,6 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
                     ["x"] = Q(last.Position.X), ["y"] = Q(last.Position.Y), ["z"] = Q(last.Position.Z)
                 },
                 ["banners"] = new JsonObject { ["red"] = red.Left, ["blue"] = blue.Left },
-                ["percent"] = _level.Percent,
-                ["kegs"] = _level.Kegs.Count,
-                ["calm"] = _calm >= 40,
                 ["result"] = new JsonObject
                 {
                     ["verdict"] = _verdict switch
@@ -390,7 +390,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
                     },
                     ["medal"] = _verdict == Verdict.Won ? MedalName(Medal) : null
                 },
-                ["medals"] = new JsonArray([.. _best.Select(m => (JsonNode)m)]),
+                ["medals"] = new JsonObject(_best.Select((m, i) => KeyValuePair.Create($"level-{i + 1}", (JsonNode?)m))),
                 ["world"] = new JsonObject { ["digest"] = world.Digest().ToString("x16") }
             };
         }

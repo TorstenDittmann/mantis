@@ -1,75 +1,89 @@
 # Tumbledown
 
-[![Two arches falling after the kegs go off](../../docs/tumbledown.jpg)](https://brilliant-moon-60ec.yeet.page/index.html)
+[![The Viaduct with half its stones on the ground, the chapel still standing and seven gold medals won](../../docs/tumbledown.jpg)](https://cool-fish-049a.yeet.page/index.html)
 
-[Play in a browser](https://brilliant-moon-60ec.yeet.page/index.html) · [Watch the gold run](https://brilliant-moon-60ec.yeet.page/index.html?replay=1) · [Inspect the collapse](https://brilliant-moon-60ec.yeet.page/index.html?tick=480)
+[Play in a browser](https://cool-fish-049a.yeet.page/index.html) · [Watch the gold run](https://cool-fish-049a.yeet.page/index.html?replay=1)
 
-A condemned viaduct crosses a gorge. Bring it down with a cannon and five shots, and leave the chapel behind it standing.
+Eight small demolition puzzles and one cannon. Bring down everything that flies a red banner, and keep everything that flies a blue one standing.
 
-No stone is fixed to another. Each arch stands because its wedges press on each other, and each pier stands because the arches on both sides push it equally. Knock out one arch and its neighbor starts to push the pier over.
+| Level | Shots | Gold | The puzzle |
+| --- | --- | --- | --- |
+| The Stacks | 4 iron | 2 | Two towers. A high hit topples, a low hit only shoves. |
+| Dominoes | 2 iron | 1 | The banner is behind a wall that no shot moves. |
+| Good Neighbour | 3 iron | 1 | A top-heavy tower with two cottages in its shadow. |
+| Hang Time | 2 iron | 1 | An iron ball is tied back beside its target. |
+| Powder Trail | 1 iron | 1 | Scattered kegs, and one of them starts the chain. |
+| Drawbridge | 2 iron, 1 powder | 2 | The gate is shut, and it hangs from two ropes. |
+| The Scales | 2 iron | 1 | A weight, a beam and a boulder. |
+| The Viaduct | 2 iron, 1 powder | 2 | Drop 70% of it without hitting the chapel. |
 
 | Controls | Action |
 | --- | --- |
 | Mouse | Aim |
-| Left mouse or Space | Hold for power, release to fire. A quick tap cancels. |
-| R or F | Switch between iron balls and powder shells |
+| Left mouse or Space | Hold for power, release to fire. A quick tap cancels. After a win, go on to the next level. |
 | A / D | Slide the gun along its rail |
+| F | Switch between iron balls and powder shells |
+| R | Start the level again at once |
+| Q / E | Move between open levels |
 | Right mouse | Zoom in and aim more finely |
-| Backspace | Start again |
+| Backspace | Start the game again |
 
-You win when at least 70% of the arch stones, deck and parapets lie below the arch springing. One or two shots earn gold, three earn silver and more earn bronze. You lose when the bell tower falls, or when you are out of shots and too much still stands. The three kegs beside the middle pier are worth a look.
+Dots show the path of your last shot, so the next one can be a correction. One shot more than gold earns silver and any other win earns bronze. The first three levels are open from the start, and each win opens the next. The best medals are kept in a [profile](../../docs/saves.md).
 
 From the repository root, check the built-in run on a CPU, then play in a native window.
 
 ```sh
 dotnet build src/Mantis.Cli -c Release
-dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Tumbledown --verify --expect-complete --save keystone.json
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Tumbledown --verify --expect-complete --save tumbledown.json
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll play --project samples/Tumbledown
 ```
 
 ## Inspect the run
 
-The run fires twice and advances at 60 ticks per second.
+The run earns gold in all eight levels with 11 shots, at 60 ticks per second.
 
 | Tick | Expected observation |
 | --- | --- |
-| 1 | The opening camera crosses the gorge. `viaduct.down` is 0 and stays there until the arches fall. |
-| 325 | The gun fires an iron ball at the kegs. `ammunition.fired` is 1. |
-| 362 | The first keg explodes. The others follow at ticks 371 and 376. |
-| 420 | The middle pier is gone and two arches hang in the air. |
-| 520 | `viaduct.percent` is 46. |
-| 789 | A powder shell explodes against the last pier. |
-| 1107 | The rubble has been still for 45 ticks, 73% is down, and `result.medal` is `gold`. |
-| 1307 | `mantis run --expect-complete` succeeds. |
+| 1 | The camera shows both towers. `banners.red` is 2. |
+| 554 | The second banner of The Stacks falls and time slows for a moment. |
+| 1004 | One shot sets off the dominoes. The banner falls at tick 1337. |
+| 2299 | The ball cuts the rope in Hang Time and the weight swings. |
+| 2900 | The first of seven kegs explodes in Powder Trail. The last follows at 2958. |
+| 3461 | A shell parts the ropes of the drawbridge. The next ball flies through the open gate. |
+| 4442 | The weight drops on the beam in The Scales and the boulder goes over the wall. |
+| 5252 | The kegs behind the middle pier explode. |
+| 5871 | The Viaduct is won and every entry in `medals` is 3. |
+| 6021 | `mantis run --expect-complete` succeeds. |
 
-`world.digest` covers the pose and velocity of every body. `mantis compare` therefore finds the first tick at which any stone differs, without storing about 150 poses a tick.
+`world.digest` covers the pose and velocity of every body. `mantis compare` therefore finds the first tick at which any stone differs, without storing every pose.
 
 ## Try another command
 
-Save this array as `load.json`. It turns the gun a quarter radian to the right and loads a powder shell.
+Save this array as `level.json`. It moves on to the second level.
 
 ```json
 [
-  {"tick":1,"input":{"lookX":0.25,"absoluteLook":true,"pressed":["reload"]}}
+  {"tick":10,"input":{"lean":1}}
 ]
 ```
 
 ```sh
-dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Tumbledown --replay load.json --until 1 --verify --expect 'cannon.ammo="powder"'
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Tumbledown --replay level.json --until 10 --verify --expect 'level.number=2'
 ```
 
-The [examples test](../../tests/examples-smoke.cs) builds the replays for both ways of losing.
+The [examples test](../../tests/examples-smoke.cs) builds the replays for running out of shots, a fallen blue banner, a retry and the level choice.
 
 ## How it works
 
-- [Viaduct.cs](Viaduct.cs) builds the [rigid world](../../docs/physics.md#rigid-bodies): 36 convex wedges, three piers, the deck, the chapel tower and the ground.
-- [Blast.cs](Blast.cs) finds impacts. `RigidWorld` reports no contacts, so a body was struck when its velocity changed by more than gravity explains in one tick. At most three stones a tick become events.
-- [Exact.cs](Exact.cs) turns aim angles into directions with plain arithmetic. `MathF.Sin` may differ in the last bit between runtimes, and a collapse would amplify that until a browser no longer matched a desktop recording.
-- [Game.cs](Game.cs) holds the rules, [Route.cs](Route.cs) the built-in run and [View.cs](View.cs) the camera.
+- [Levels.cs](Levels.cs) lists the eight levels and [Level.cs](Level.cs) has the pieces they are built from. A piece is one [rigid body](../../docs/physics.md#rigid-bodies) with a look and perhaps a banner. Hinges carry the drawbridge and the beam, and ropes carry the weights.
+- [Game.cs](Game.cs) holds the gun and the rules. Each level is stepped until it settles and then put to sleep. `RigidWorld.Save` keeps that state, so a retry restores it exactly.
+- [Blast.cs](Blast.cs) pushes on whatever an explosion reaches, and picks the loudest contacts of a tick for sound and dust.
+- [Exact.cs](Exact.cs) turns angles into directions with plain arithmetic. `MathF.Sin` may differ in the last bit between runtimes, and a collapse would amplify that until a browser no longer matched a desktop recording.
+- [Route.cs](Route.cs) is the built-in run and [View.cs](View.cs) the camera.
 - [Stage.cs](Stage.cs), [Landscape.cs](Landscape.cs) and [Effects.cs](Effects.cs) draw the scene. Smoke, sparks and scorch marks are rebuilt from recorded blows and never feed back into the rules.
 - [Sounds.cs](Sounds.cs) synthesizes every sound at startup. The recorded force of a blow sets its volume and pitch.
 
-`RigidWorld` cannot rewind, so a backward seek simulates the run again from the start.
+To add a level, write a method in `Levels.cs` that names it, sets the shots and places the pieces.
 
 ## Art
 

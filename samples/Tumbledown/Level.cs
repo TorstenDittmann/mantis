@@ -109,7 +109,7 @@ internal sealed partial class Level
         var at = from;
         for (int i = 1; i <= beads; i++)
         {
-            var next = Vector3.Lerp(from, to, i / (beads + 1f));
+            var next = from + (to - from) * (i / (beads + 1f));
             int bead = Add(Look.Link, [RigidShape.Sphere(.16f, density: 9)], next, new(.32f), Quaternion.Identity);
             Links.Add(bead);
             if (pulley >= 0) _pulleys[bead] = pulley;
@@ -143,7 +143,7 @@ internal sealed partial class Level
     public bool Fallen(in Piece piece)
     {
         var body = World[piece.Id];
-        var up = Vector3.Transform(Vector3.UnitY, body.Orientation);
+        var up = Exact.Rotate(Vector3.UnitY, body.Orientation);
         return body.Position.Y < piece.Home.Y - 1 || up.Y < .6f
             || piece.Banner == Banner.Blue && Vector3.DistanceSquared(body.Position, piece.Home) > 1.4f;
     }

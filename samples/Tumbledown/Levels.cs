@@ -136,11 +136,11 @@ internal sealed partial class Level
         var (s, c) = Exact.SinCos(9 * Math.PI / 180 / 2);
         var lean = new Quaternion((float)s, 0, 0, (float)c);
         int sill = Fixed(Look.Oak, new(0, .15f, front + 1.35f), new(4.6f, .3f, .5f));
-        int bridge = Box(Look.Bridge, foot + Vector3.Transform(new(0, tall / 2, 0), lean), new(3.8f, tall, .35f), 1, turn: lean);
+        int bridge = Box(Look.Bridge, foot + Exact.Rotate(new(0, tall / 2, 0), lean), new(3.8f, tall, .35f), 1, turn: lean);
         World.AddHinge(sill, bridge, foot, Vector3.UnitX);
         foreach (int side in (ReadOnlySpan<int>)[-1, 1])
         {
-            var from = foot + Vector3.Transform(new(side * 1.6f, tall - .5f, .2f), lean);
+            var from = foot + Exact.Rotate(new(side * 1.6f, tall - .5f, .2f), lean);
             Rope(bridge, lintel, from, new(side * 1.6f, 9.6f, front + 1.05f), 3);
         }
         Tower(0, front - 7, 2, 4, 1.1f, Banner.Red);
@@ -157,9 +157,8 @@ internal sealed partial class Level
         int post = Fixed(Look.Plinth, new(axle.X, pivot / 2 - .15f, z), new(.8f, pivot - .3f, 1.6f));
         // The long arm holds the boulder on the ground. The weight hangs over the short one.
         const float longArm = 6.2f, shortArm = 3;
-        double tilt = Math.Asin((pivot - .35f) / longArm);
-        var turn = Exact.Roll(tilt);
-        Vector3 Along(float x, float y) => axle + Vector3.Transform(new(x, y, 0), turn);
+        var turn = Exact.Rise((pivot - .35f) / longArm);
+        Vector3 Along(float x, float y) => axle + Exact.Rotate(new(x, y, 0), turn);
         int beam = Add(Look.Scale, [RigidShape.Box(new((longArm + shortArm) / 2, .2f, .9f), density: .6f),
             RigidShape.Box(new(.12f, .3f, .9f), new(-(longArm + shortArm) / 2 + .15f, .5f, 0), density: .6f),
             RigidShape.Box(new(.12f, .3f, .9f), new(-(longArm + shortArm) / 2 + 2.1f, .5f, 0), density: .6f)],
