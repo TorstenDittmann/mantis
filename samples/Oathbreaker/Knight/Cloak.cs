@@ -18,6 +18,8 @@ internal sealed record Drape(float Top, float Fall, float Pins, float Hem, float
 {
     /// <summary>rgb of the side that lies on his back, roughness.</summary>
     public Vector4 Lining { get; init; } = new(.070f, .0055f, .006f, .9f);
+    /// <summary>How much light shines through it.</summary>
+    public float Sheer { get; init; }
     /// <summary>Points along the hem, like the wing of a bat, and how far they hang below it in metres.</summary>
     public int Points { get; init; }
     public float Dag { get; init; }
@@ -28,7 +30,7 @@ internal sealed record Drape(float Top, float Fall, float Pins, float Hem, float
     /// <summary>The lord's: black velvet as long as he is tall, lined with crimson silk, cut to open into wings.</summary>
     public static readonly Drape Lord = new(1.485f, 1.36f, .190f, 1.25f, .22f, 5, new(.0065f, .0060f, .0085f, .78f), new(.38f, .20f, .05f, .8f))
     {
-        Lining = new(.20f, .006f, .010f, .42f), Points = 9, Dag = .13f, Wings = [("wings", 27, 39, 60), ("unveil", 42, 60, 84)],
+        Lining = new(.24f, .007f, .010f, .42f), Sheer = 2.4f, Points = 9, Dag = .13f, Wings = [("wings", 27, 39, 60), ("unveil", 42, 60, 84)],
     };
 }
 
@@ -66,7 +68,7 @@ internal sealed class Cloak
         {
             uint a = Point(i, j, 1), b = Point(i + 1, j, -1), c = Point(i, j + 1, 1), d = Point(i + 1, j + 1, -1); indices.AddRange((i + j) % 2 == 0 ? [a, c, b, b, c, d] : [a, c, d, a, d, b]);
         }
-        var look = Assets.Load(typeof(ProjectGame).Assembly).Surface("wool").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f)).With("dye", cut.Cloth).With("thread", cut.Border).With("rags", new Vector4(cut.Torn, cut.Seed, cut.Fall, 0)).With("lining", cut.Lining);
+        var look = Assets.Load(typeof(ProjectGame).Assembly).Surface("wool").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f)).With("dye", cut.Cloth).With("thread", cut.Border).With("rags", new Vector4(cut.Torn, cut.Seed, cut.Fall, cut.Sheer)).With("lining", cut.Lining);
         // Wind the triangles so that their front looks away from the back they hang on.
         var first = Vector3.Cross(vertices[(int)indices[1]].Position - vertices[(int)indices[0]].Position, vertices[(int)indices[2]].Position - vertices[(int)indices[0]].Position);
         if (Vector3.Dot(first, vertices[(int)indices[0]].Normal) < 0) for (int t = 0; t < indices.Count; t += 3) (indices[t + 1], indices[t + 2]) = (indices[t + 2], indices[t + 1]);

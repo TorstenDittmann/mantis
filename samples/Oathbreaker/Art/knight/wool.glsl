@@ -3,7 +3,7 @@
 //   dye     rgb of the wool, roughness
 //   thread  rgb of the embroidered border, how much of it is left
 //   lining  rgb of the side toward the body, roughness
-//   rags    how torn it is, a seed, its length
+//   rags    how torn it is, a seed, its length, how much light shines through
 void surface(inout Surface s, SurfaceInput i) {
     vec2 p = i.color.xy; vec3 n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n;
     float broad = noise2(p * 7. + rags.y) * .6 + noise2(p * 19. + rags.y) * .4, fine = mix(.5, noise2(p * 130.), 1. - smoothstep(.3, .9, length(fwidth(p)) * 130.));
@@ -23,5 +23,5 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 lift = (r1 * dot(slope, mx) + r2 * dot(slope, my)) * sign(det) / max(abs(det), 1e-14); lift *= min(1., .8 / max(length(lift), 1e-6)); s.normal = normalize(n - lift);
     // The nap stands off the cloth and catches light along every edge.
     float down = pow(1. - clamp(abs(dot(n, i.view)), 0., 1.), 3.); wool += (wool * 2.5 + vec3(.012)) * down * (1. - gold);
-    s.baseColor = wool; s.alpha = 1.; s.metallic = gold * .7; s.roughness = mix(yarn.w, .42, gold); s.occlusion = mix(.75, 1., broad);
+    s.baseColor = wool; s.alpha = 1.; s.metallic = gold * .7; s.roughness = mix(yarn.w, .42, gold); s.occlusion = mix(.75, 1., broad); s.translucency = lining.rgb * rags.w * (.7 + .6 * broad) * (1. - gold);
 }
