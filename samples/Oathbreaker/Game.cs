@@ -29,12 +29,16 @@ public sealed class ProjectGame : CommandGame
     // One scene for the whole game, so that the hosts keep shadow maps between frames.
     private readonly Scene _scene = new();
     private CameraDirector _camera = null!;
-    private Armoury? _armoury;
+    private Armoury? _armoury; private Yard? _yard;
     internal World World => _world;
 
     protected override void OnReset()
     {
+<<<<<<< HEAD
         _world.Reset(); _player.Reset(); _night.Reset();
+=======
+        _world.Reset(); _player.Reset(); _bodies.Reset();
+>>>>>>> origin/torsten/project-thread-rx315s
         _camera = new(CameraRig.Orbit(3.6f, 1.55f) with { FieldOfView = .92f, Radius = .18f }, new(_world.Hero.Feet), yaw: _world.Hero.Yaw + PI, pitch: .16f, obstacles: CameraProbes.Boxes(_world.Level.Solids));
     }
 
@@ -42,6 +46,7 @@ public sealed class ProjectGame : CommandGame
     {
         _camera.Turn((float)-input.LookX, (float)-input.LookY);
         _world.Advance(_player.Read(_world, input, _camera.Yaw + PI));
+        _bodies.Tick(_world, _night.Wind(_world, (float)Tick / 60));
         _camera.Tick(new(_world.Hero.Feet));
         _night.Tick(_world);
         for (int i = 0; i < _world.Cues.Count; i++) Emit(new(_world.Cues[i].Name, i.ToString(), _world.Cues[i].Who));
@@ -60,6 +65,7 @@ public sealed class ProjectGame : CommandGame
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         if (Studio.Stage == "sheet") return Sheet.At((int)Tick, aspect);
+        if (Studio.Stage == "yard") { var yard = new Scene(); (_yard ??= new()).To((int)Tick); _yard.Draw(yard, _armoury ??= new(), blend, aspect); return yard; }
         if (Studio.Stage == "armoury") return (_armoury ??= new()).Draw((float)TickAt(blend), aspect);
         var scene = _scene; scene.Batches.Clear(); scene.LocalLights = [];
         var pose = Studio.Eye ?? _camera.PoseAt(blend);

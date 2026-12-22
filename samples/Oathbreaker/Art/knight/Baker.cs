@@ -43,8 +43,10 @@ static class Baker
             }
         // Light is measured with the arms and legs a little apart, so that they do not shade each other for good.
         var stand = Stand(); var posed = parts.Select(p => Move(p, stand)).ToArray();
-        var tree = new Tree([.. posed.SelectMany(p => p.Index.Select(i => p.Position[i]))]);
-        var colors = parts.Select((p, k) => Masks(p, posed[k], k, tree, rays)).ToArray();
+        Tree Around(Func<Part, bool> which) => new([.. posed.Where(which).SelectMany(p => p.Index.Select(i => p.Position[i]))]);
+        // What he carries moves on its own, so it neither shades him nor is shaded by him.
+        var body = Around(p => p.Model != "arms"); var arms = parts.Any(p => p.Model == "arms") ? Around(p => p.Model == "arms") : body;
+        var colors = parts.Select((p, k) => Masks(p, posed[k], k, p.Model == "arms" ? arms : body, rays)).ToArray();
         // Nobody ever sees the inside of a plate where no light gets in.
         int all = parts.Sum(p => p.Index.Length / 3);
         for (int k = 0; k < parts.Count; k++)
@@ -102,7 +104,7 @@ static class Baker
             Set(side > 0 ? Rig.ArmL : Rig.ArmR, 0, side * .62f); Set(side > 0 ? Rig.CopL : Rig.CopR, 0, side * .28f); Set(side > 0 ? Rig.ForeL : Rig.ForeR, -.35f, 0); Set(side > 0 ? Rig.CouterL : Rig.CouterR, -.18f, 0); Set(side > 0 ? Rig.LameL : Rig.LameR, 0, side * .62f); Set(side > 0 ? Rig.CubitL : Rig.CubitR, -.35f, 0);
             Set(side > 0 ? Rig.ThighL : Rig.ThighR, 0, side * .16f); Set(side > 0 ? Rig.TassetL : Rig.TassetR, 0, side * .14f);
         }
-        var world = new JointPose[Rig.Count]; Rig.Resolve(local, Matrix4x4.Identity, world);
+        var world = new JointPose[Rig.Count]; Rig.Resolve(local, default, 0, 1, world);
         return [.. world.Select((w, i) => Matrix4x4.CreateTranslation(-Rig.At(i)) * w.Matrix)];
     }
     static Part Move(Part part, Matrix4x4[] bones)
@@ -309,7 +311,7 @@ static class Baker
             nodes.Add(node);
         }
         int inverse = Store([.. Rig.InverseBind], 5126, "MAT4", Rig.Count);
-        static string Kind(string part) => part.StartsWith("body_") ? part.Split('_')[1].Split('.')[0] : part[..part.IndexOf('_')] is var kind && kind is "brass" or "band" or "leather" ? kind : part == "cloth_cap" ? "cap" : "steel";
+        static string Kind(string part) => part.StartsWith("body_") ? part.Split('_')[1].Split('.')[0] : part[..part.IndexOf('_')] is var kind && kind is "brass" or "band" or "leather" or "blade" or "shield" ? kind : part == "cloth_cap" ? "cap" : "steel";
         foreach (var kind in Enumerable.Range(0, parts.Count).GroupBy(k => Kind(parts[k].Name)))
         {
             int offset = 0; var index = new List<uint>(); foreach (int k in kind) { index.AddRange(parts[k].Index.Select(i => (uint)(i + offset))); offset += parts[k].Position.Length; }

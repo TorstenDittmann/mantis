@@ -64,6 +64,44 @@
           0.8
         ]
       }
+    },
+    "shield": {
+      "source": "knight/shield.glsl",
+      "parameters": {
+        "frame": [
+          0.195,
+          1.39,
+          0.56,
+          0.74
+        ]
+      },
+      "textures": {
+        "paint": "2d",
+        "relief": "2d"
+      }
+    },
+    "wool": {
+      "source": "knight/wool.glsl",
+      "parameters": {
+        "dye": [
+          0.15,
+          0.012,
+          0.012,
+          0.92
+        ],
+        "thread": [
+          0.3,
+          0.19,
+          0.07,
+          0.55
+        ],
+        "rags": [
+          0.7,
+          1,
+          1,
+          0
+        ]
+      }
     }
   },
   "rigs": {
