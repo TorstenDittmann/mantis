@@ -9,10 +9,16 @@ namespace MantisProject;
 /// <param name="By">The id of the one who caused it, if that was somebody else.</param>
 internal readonly record struct Cue(string Name, Vector3 At, Vector3 Direction = default, float Strength = 1, string? Who = null, string? By = null);
 
+/// <summary>Where the knight comes back to after death, and what the castle remembers of the way there.</summary>
+internal sealed record Rest(string Name, Vector3 Feet, float Yaw, params string[] Facts);
+
+/// <summary>The cutscene that is on screen, for light, sound and places that take part in it.</summary>
+internal readonly record struct Staging(string Name, int Tick, int Length);
+
 /// <summary>Everything the rules of the game read and change. It advances 60 times a second and never looks at the picture.</summary>
 internal sealed class World
 {
-    public World(Level? level = null) { Level = level ?? new([new Outside(), new Inside()]); }
+    public World(Level? level = null) { Level = level ?? new(Yard.Chosen ? [new Yard()] : [new Outside(), new Inside()]); }
     public Level Level { get; }
     public int Tick { get; private set; }
     /// <summary>The player, and everyone who fights the player.</summary>
@@ -22,17 +28,27 @@ internal sealed class World
     public IEnumerable<Fighter> Fighters { get { yield return Hero; for (int i = 0; i < Foes.Count; i++) yield return Foes[i]; } }
     /// <summary>The vampires never hurt each other.</summary>
     public bool Hostile(Fighter a, Fighter b) => (a == Hero) != (b == Hero);
+    /// <summary>The sun over the last fight.</summary>
+    public Daybreak Dawn { get; } = new();
     /// <summary>What happened during this tick. Sound, effects, rumble and the camera follow these.</summary>
     public List<Cue> Cues { get; } = [];
-    /// <summary>Story facts, such as "portcullis-fell" or "chapel-open".</summary>
-    public HashSet<string> Facts { get; } = [];
+    /// <summary>Story facts, such as "portcullis-fell" or "chapel-open". See Story/README.md. A place that a fact changes lays itself out by it.</summary>
+    public HashSet<string> Facts => Level.Facts;
+    /// <summary>What plays instead of the game, or null. Minds rest meanwhile, and everyone follows <see cref="Directions"/>.</summary>
+    public Staging? Staged { get; set; }
+    public Dictionary<Fighter, Intent> Directions { get; } = [];
+    /// <summary>What the player chose in the menu. Rules never read it.</summary>
+    public Settings Settings { get; } = new();
 
-    public void Reset()
+    /// <summary>Begin again at a place, with the facts that were true there.</summary>
+    public void Reset(Rest from)
     {
-        (Tick, _) = (0, 0); Cues.Clear(); Facts.Clear(); Foes.Clear(); Level.Reset();
-        var stage = Layout.Stages.FirstOrDefault(s => s.Name == Studio.Stage, Layout.Stages[0]);
-        Hero = new Fighter("hero", stage.Feet, stage.Yaw);
-        Cast.Place(this);
+        Tick = 0; Staged = null; Cues.Clear(); Facts.Clear(); Foes.Clear(); Directions.Clear();
+        Facts.UnionWith(from.Facts); Level.Reset(); Dawn.Reset();
+        Hero = new Fighter("hero", from.Feet, from.Yaw);
+        if (!Yard.Chosen) Cast.Place(this); Spar.Place(this);
+        // Whoever fell before the last brazier stays down.
+        Foes.RemoveAll(f => Facts.Contains(f.Id + "-fell"));
     }
 
     public void Advance(in Intent hero)
@@ -40,8 +56,8 @@ internal sealed class World
         Tick++; Cues.Clear();
         foreach (var place in Level.Places) place.Tick(this);
         Hero.Step(this, hero);
-        foreach (var foe in Foes) foe.Step(this, foe.Alive ? foe.Mind?.Think(foe, this) ?? default : default);
-        Clash.Resolve(this);
+        foreach (var foe in Foes) foe.Step(this, !foe.Alive ? default : Staged == null ? foe.Mind?.Think(foe, this) ?? default : Directions.GetValueOrDefault(foe));
+        Clash.Resolve(this); Dawn.Tick(this);
     }
 
     public void Say(string name, Vector3 at, Vector3 direction = default, float strength = 1, string? who = null, string? by = null) => Cues.Add(new(name, at, direction, strength, who, by));
@@ -60,11 +76,15 @@ internal sealed class Level(Place[] places)
     /// <summary>Axis-aligned and always in the same order. A door or a broken pillar replaces its entry instead of removing it.</summary>
     public List<PhysicsBox> Solids { get; } = [];
     public List<WalkRamp> Ramps { get; } = [];
+    /// <summary>The same facts as <see cref="World.Facts"/>, for <see cref="Place.Lay"/> after the knight returns.</summary>
+    public HashSet<string> Facts { get; } = [];
+    /// <summary>Holes in roofs, as boxes in the plane of the roof. Whoever breaks a roof adds one, and snow, moon and sun come in.</summary>
+    public List<(Vector3 Min, Vector3 Max)> Holes { get; } = [];
     public static readonly PhysicsBox Nowhere = new(new(0, -900, 0), new(.01f));
 
     public void Reset()
     {
-        Solids.Clear(); Ramps.Clear();
+        Solids.Clear(); Ramps.Clear(); Holes.Clear();
         foreach (var place in Places) { place.Reset(); place.Lay(this); }
     }
 
@@ -82,8 +102,8 @@ internal sealed class Level(Place[] places)
         Physics3D.FindGround(feet, up, down, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(Solids), [], System.Runtime.InteropServices.CollectionsMarshal.AsSpan(Ramps), out hit);
 }
 
-/// <summary>Where the picture is taken from.</summary>
-internal readonly record struct Sight(Vector3 Eye, Vector3 Forward, float Tick, float Blend, List<LocalLight> Lights)
+/// <summary>Where the picture is taken from, and what lights it. Add a flame to <paramref name="Fires"/> rather than a lamp: Night draws it and its light.</summary>
+internal readonly record struct Sight(Vector3 Eye, Vector3 Forward, float Tick, float Blend, List<LocalLight> Lights, List<Fire> Fires)
 {
     public float Seconds => Tick / 60;
 }

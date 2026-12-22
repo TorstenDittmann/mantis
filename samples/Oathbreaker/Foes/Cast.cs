@@ -1,7 +1,33 @@
+using System.Numerics;
+using static System.MathF;
+using static MantisProject.Layout;
+
 namespace MantisProject;
 
-/// <summary>Who waits where. The vampires fill this in.</summary>
+/// <summary>Who waits where.</summary>
 internal static class Cast
 {
-    public static void Place(World world) { }
+    public static void Place(World world)
+    {
+        Pack.Forget(world);
+        // The pass: a first thrall alone on the road, then three at the head of the bridge.
+        Thrall(world, "thrall-1", Thralls.Hook, new(1.2f, Road(128), 128), 0, 101);
+        Thrall(world, "thrall-2", Thralls.Fork, new(-1.6f, Road(103), 103), .3f, 102); Thrall(world, "thrall-3", Thralls.Torch, new(1.0f, Road(101), 101), -.2f, 103); Thrall(world, "thrall-4", Thralls.Hook, new(-.2f, Road(98), 98), 0, 104);
+        // The ward: Ilie, the Keeper of the Gate.
+        Brother(world, "ilie", Brothers.Gate, new(0, 0, 8), 0, 201, (new(-WardHalf, -1, WardNorth), new(WardHalf, 3, WardSouth)));
+        // The walls and the tower: villagers on the walkway, Matei below the bell.
+        Thrall(world, "thrall-5", Thralls.Fork, new(-23.4f, Walk, -4), 0, 105); Thrall(world, "thrall-6", Thralls.Hook, new(-23.6f, Walk, -7), .1f, 106);
+        Brother(world, "matei", Brothers.Tower, new(-25, Walk, -16), .4f, 202, (new(TowerWest, Walk - 1, TowerNorth), new(TowerEast, Walk + 3, TowerSouth + 4)));
+        // The crypt: they sleep between the graves and hang from the ceiling.
+        Sleeper(world, "strigoi-1", new(17.5f, CryptFloor, -17), PI, 301); Sleeper(world, "strigoi-2", new(5.5f, CryptFloor, -21), PI / 2, 302); Hanger(world, "strigoi-3", new(12, CryptCeiling, -24), PI, 303);
+        Sleeper(world, "strigoi-4", new(-6.5f, CryptFloor, -31), PI / 2, 304); Hanger(world, "strigoi-5", new(-2, CryptCeiling, -29), 0, 305);
+        // The chapel: Toma, the Reader of the Office.
+        Brother(world, "toma", Brothers.Office, new(0, 0, -34), 0, 203, (new(-ChapelHalf, -1, ChapelNorth), new(ChapelHalf, 3, ChapelSouth)));
+    }
+
+    private static float Road(float z) => float.Lerp(RoadHigh, RoadLow, Math.Clamp((z - RoadTop) / (RoadFoot - RoadTop), 0, 1));
+    private static void Thrall(World world, string id, Kind kind, Vector3 at, float yaw, int seed) => world.Foes.Add(new(id, at, yaw, kind) { Mind = new ThrallMind(new(at, yaw), seed) });
+    private static void Brother(World world, string id, Kind kind, Vector3 at, float yaw, int seed, (Vector3, Vector3) room) => world.Foes.Add(new(id, at, yaw, kind) { Mind = new BrotherMind(new(at, yaw) { Sees = 17, Room = room }, seed) });
+    private static void Sleeper(World world, string id, Vector3 at, float yaw, int seed) => world.Foes.Add(new(id, at, yaw, Strigoi.Kind) { Mind = new StrigoiMind(new(at, yaw) { Hears = .8f }, seed) });
+    private static void Hanger(World world, string id, Vector3 at, float yaw, int seed) => world.Foes.Add(new(id, at, yaw, Strigoi.Kind) { Mind = new StrigoiMind(new(at, yaw) { Hears = .7f, Hangs = -Vector3.UnitY, Sees = 9, View = 100 }, seed) });
 }
