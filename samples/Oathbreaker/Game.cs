@@ -19,7 +19,8 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     public override CommandBindings Bindings => Player.Bindings;
     public override bool IsComplete => _tale.Phase == Phase.Over && _tale.Age > 150;
     public override Replay<PlayerCommand> CommandReplay => Walkthrough.Replay;
-    internal float CameraYaw => _eye.Yaw;
+    internal float StickYaw => _eye.Way;
+    internal CameraPose View => _camera.Pose;
 
     private readonly World _world = new();
     private readonly Tale _tale;
@@ -32,6 +33,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private readonly Scene _scene = new();
     private readonly Player _player = new();
     private readonly Bodies _bodies = new();
+    private readonly Smear _smear = new();
     private CameraDirector _camera = null!;
     private Eye _eye = null!;
     private Armoury? _armoury; private Paces? _paces; private Cabinet? _cabinet;
@@ -41,7 +43,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
 
     protected override void OnReset()
     {
-        _tale.Reset(); _bodies.Reset(); _night.Reset(); _sound.Reset(_world); LookNorth();
+        _tale.Reset(); _bodies.Reset(); _smear.Reset(); _night.Reset(); _sound.Reset(_world); LookNorth();
     }
 
     // Behind the knight, wherever that is now.
@@ -58,14 +60,14 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         if (_tale.Moved) LookNorth();
         if (_tale.Still) { Announce(); return; }
         _tale.Perform();
-        _world.Advance(_tale.Will ?? Spar.Play(_world) ?? _player.Read(_world, input, _eye.Yaw));
-        _bodies.Tick(_world, Night.Air(_world.Hero.Feet, _world.Tick)); _night.Tick(_world);
+        _world.Advance(_tale.Will ?? Spar.Play(_world) ?? _player.Read(_world, input, _eye.Way));
+        _bodies.Tick(_world, Night.Air(_world.Hero.Feet, _world.Tick)); _smear.Tick(_world); _night.Tick(_world);
         _tale.Marked = _player.Lock; _tale.Follow(input);
         if (_tale.Moved) LookNorth();
         else
         {
             // Behind a cutscene the view waits at the knight's back.
-            if (_tale.Covered) _eye.Behind(_world.Hero); else _eye.Tick(_world, _player.Lock ?? (Spar.Playing ? _world.Hero.Target : null), (float)-input.LookX, (float)-input.LookY);
+            if (_tale.Covered) _eye.Behind(_world.Hero); else _eye.Tick(_world, _player.Watched ?? (Spar.Playing ? _world.Hero.Target : null), (float)-input.LookX, (float)-input.LookY);
             _camera.Tick(new(_world.Hero.Feet)); _camera.Show(_eye.Pose);
         }
         _tale.Direct(_camera); Studio.Prompt(_world); Studio.Hammer(_world);
@@ -81,6 +83,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
 
     public override AudioListener Listener => new(_camera.Pose.Eye, Vector3.Normalize(Vector3.Cross(_camera.Pose.Target - _camera.Pose.Eye, Vector3.UnitY)));
     public override SpatialSound? SpatialSoundFor(GameEvent item) => item.Kind == "sound" && int.TryParse(item.ObjectId, out int i) && i < _sound.Now.Count ? _sound.Now[i] : null;
+    public override Rumble? RumbleFor(GameEvent item) => item.Kind != "sound" && int.TryParse(item.ObjectId, out int i) && i < _world.Cues.Count ? Shake.For(_world, i) : null;
     public override void Loops(AudioLoops loops) => _sound.Loops(_world, loops);
 
     public override JsonObject State => new()
@@ -112,7 +115,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         scene.DepthOfField = Studio.Eye == null ? _tale.Lens(blend) : null;
         foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
         if (Studio.Grey) Studio.DrawSolids(scene, _world.Level);
-        _bodies.Draw(scene, _world, blend, sight.Eye);
+        _bodies.Draw(scene, _world, blend, sight.Eye); _smear.Draw(scene, _world, blend);
         _night.Finish(scene, _world, sight);
         if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _tale, drawn);
         Studio.Count(scene);
