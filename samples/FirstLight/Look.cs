@@ -228,17 +228,19 @@ partial class Film
             (edge < .45f ? trail : banks).AddRange(mesh.Indices.AsSpan(i, 3));
         }
         var shader = ShadingOf(1)!;
-        Mesh Lay(Mesh part, float pick, string set, Func<Vector3, Vector2> uv)
+        // Every tile of a part shares its material.
+        ShaderMaterial trailLook = shader.With("pick", 0f), banksLook = shader.With("pick", 1f);
+        Mesh Lay(Mesh part, ShaderMaterial shading, string set, Func<Vector3, Vector2> uv)
         {
             var look = new Mesh(part.Vertices, part.Indices)
             {
-                Shading = shader.With("pick", pick), Maps = Set(set), Uv1 = part.Vertices.Select(v => uv(v.Position)).ToArray()
+                Shading = shading, Maps = Set(set), Uv1 = part.Vertices.Select(v => uv(v.Position)).ToArray()
             };
             kinds[look] = 1;
             return look;
         }
-        yield return (new(vertices, trail.ToArray()), m => Lay(m, 0, "ground", p => new Vector2(p.X, p.Z) * .53f));
-        yield return (new(vertices, banks.ToArray()), m => Lay(m, 1, "leaves", p => new Vector2(p.Z + p.X * .53f, p.X - p.Z * .53f) * .43f));
+        yield return (new(vertices, trail.ToArray()), m => Lay(m, trailLook, "ground", p => new Vector2(p.X, p.Z) * .53f));
+        yield return (new(vertices, banks.ToArray()), m => Lay(m, banksLook, "leaves", p => new Vector2(p.Z + p.X * .53f, p.X - p.Z * .53f) * .43f));
     }
 
     // A dome seen from inside. It follows the camera and draws only in the colour pass.

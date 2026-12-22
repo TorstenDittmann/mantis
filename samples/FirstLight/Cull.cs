@@ -53,11 +53,16 @@ partial class Film
                     foreach (var tile in Tiles(part, FloorTile)) work.Add((b, kind, tile, GroundErrors, dress, floor));
         }
         var reduced = Reductions(work.Select(w => (w.Source, w.Errors)).ToArray());
+        var terrain = new List<Level[]>();
         for (int i = 0; i < reduced.Length; i++)
         {
             var (batch, kind, source, errors, dress, into) = work[i];
-            AddCells(into, LevelsOf(source, reduced[i], errors, dress), batch.Instances, source, kind);
+            var levels = LevelsOf(source, reduced[i], errors, dress);
+            AddCells(into, levels, batch.Instances, source, kind);
+            if (errors == GroundErrors) terrain.Add(levels);
+            else if (!Undergrowth(kind)) AddStanding(levels, batch.Instances);
         }
+        AddTerrain(terrain);
     }
 
     static float ScaleOf(Matrix4x4 m) =>
@@ -120,25 +125,19 @@ partial class Film
         ViewPlanes(scene.ViewProjection);
         // Metres that one unit of allowed error covers, per metre of distance.
         float allowed = DetailPixels * 2 * Tan(fov * PI / 360) / (Output.Height > 0 ? Output.Height : 1080);
+        // The boots darken the earth where they press into it.
+        var worn = new Dictionary<ShaderMaterial, ShaderMaterial>();
+        ShaderMaterial Worn(ShaderMaterial look) => worn.TryGetValue(look, out var steps) ? steps
+            : worn[look] = look.With("feet", new Vector4(feet.X, feet.Z, 0, 0)).With("left", leftSole).With("right", rightSole);
         foreach (var cell in floor)
         {
-            if (InView(cell.Center, cell.Radius))
-            {
-                // The boots darken the earth where they press into it.
-                var look = LevelAt(cell).Color;
-                var worn = look.Shading!.With("feet", new Vector4(feet.X, feet.Z, 0, 0)).With("left", leftSole).With("right", rightSole);
-                scene.Batches.Add(new(new(look.Vertices, look.Indices) { Shading = worn, Maps = look.Maps, Uv1 = look.Uv1 }, cell.Rest) { Passes = RenderPass.Color });
-            }
-            AddCasters(cell.Levels, cell.Rest, cell.Scale);
+            if (!InView(cell.Center, cell.Radius)) continue;
+            var look = LevelAt(cell).Color;
+            scene.Batches.Add(new(new(look.Vertices, look.Indices) { Shading = Worn(look.Shading!), Maps = look.Maps, Uv1 = look.Uv1 }, cell.Rest) { Passes = RenderPass.Color });
         }
         foreach (var cell in cells)
-        {
             if (InView(cell.Center, cell.Radius)) scene.Batches.Add(new(LevelAt(cell).Color, cell.Rest) { Passes = RenderPass.Color });
-            // The low sun throws shadows a long way, so off-screen casters stay at any distance. The renderer skips
-            // those outside a cascade, and a set that never changes lets it keep the depth of a map that holds still.
-            if (!Undergrowth(cell.Kind))
-                AddCasters(cell.Levels, cell.Rest, cell.Scale);
-        }
+        scene.Batches.AddRange(FullDetail ? standingFull : standing);
 
         // Measure at the near edge of the cell and at its largest instance.
         Level LevelAt(Cell cell) => FullDetail ? cell.Levels[0]
