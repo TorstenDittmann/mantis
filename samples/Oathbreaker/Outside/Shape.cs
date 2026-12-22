@@ -69,7 +69,7 @@ internal sealed class Shape
     /// <param name="level">0 for a block at arm's length, 1 across a yard, 2 far away.</param>
     /// <param name="rough">Depth of the hollows and bumps in metres.</param>
     /// <param name="chips">Chance that a corner is gone.</param>
-    public void Hew(Vector3 size, Func<Vector3, Vector3> place, Skin skin, uint seed, int level, float bevel = .018f, float rough = .006f, float chips = .3f, float cell = .11f)
+    public void Hew(Vector3 size, Func<Vector3, Vector3> place, Skin skin, uint seed, int level, float bevel = .018f, float rough = .006f, float chips = .3f, float cell = .15f)
     {
         var dice = new Dice(seed); var half = size * .5f; float r = Min(bevel, .3f * Min(size.X, Min(size.Y, size.Z))); int noise = (int)(seed & 0xffff);
         float[] Lines(float h) { if (level >= 2) return [-h, h]; if (level == 1) return [-h, -h + r * 1.3f, h - r * 1.3f, h];

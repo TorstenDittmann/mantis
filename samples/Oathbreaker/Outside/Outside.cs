@@ -9,30 +9,46 @@ namespace MantisProject;
 internal sealed partial class Outside : Place
 {
     private Masonry? _stone;
+    private Keep? _keep;
+    private ResidentScene? _land;
+    private readonly Gatehouse _gate = new();
+    private readonly BellTower _tower = new();
 
     public override void Lay(Level level) => LaySolids(level);
+    public override void Reset() => _tower.Reset();
+    public override void Tick(World world) { _gate.Tick(world); _tower.Tick(world); }
+    public override string? Offer(World world, Vector3 feet, float yaw) => BellTower.Offer(feet);
+    public override void Use(World world, Vector3 feet, float yaw) => BellTower.Use(world, feet);
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         if (scene.LodPixelError == 0) scene.LodPixelError = 1;
-        var stone = _stone ??= Build(world);
-        stone.AppendTo(scene);
+        if (_land == null) Build();
+        _keep!.AppendTo(scene); _land!.AppendTo(scene); _stone!.AppendTo(scene); _gate.Draw(scene, sight, sight.Blend); _tower.Draw(scene, sight, sight.Blend);
+        foreach (var c in PassThings.Cairns) sight.Fires.Add(new(Flame.Blue, new(c.X, Pass.Road(c.Z) + .50f, c.Z), 1.15f));
+        Sanctuary.Lights(sight);
+        foreach (var c in Ward.Candles) sight.Fires.Add(new(Flame.Candle, c + new Vector3(0, .1f, 0)));
     }
 
-    private static Masonry Build(World world)
+    private void Build()
     {
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        var stone = new Masonry(StoneLook.Weathered) { Light = new(world.Level.Solids) };
-        var way = new Masonry.Way(3, p => p.Y < 1.6f ? .8f : .06f, p => p.Y > 7 ? .06f : .004f, p => Relief.Smooth(1.2f, 0, p.Y) * .6f);
-        stone.Wall(new(WardHalf, WardSouth), new(GateHalf, WardSouth), 0, Walk, way);
-        stone.Wall(new(-WardHalf, WardSouth), new(-WardHalf, TowerSouth), 0, Walk, way);
-        stone.Wall(new(-WardHalf, -12), new(-ChapelHalf, -12), 0, 12, way);
-        stone.Core(new(-WardHalf - WallThick, -2, TowerSouth), new(-WardHalf - .12f, Walk - .1f, WardSouth));
-        stone.Core(new(-WardHalf, -2, -14), new(-ChapelHalf, 12, -12.12f));
-        var dice = new Dice(5);
-        for (int i = 0; i < 9; i++) stone.Block(new Vector3(-8 + i * 1.3f, .3f + .1f * (i % 3), 6), new(.5f + .1f * (i % 4), .5f, .6f), Quaternion.CreateFromYawPitchRoll(dice.Range(0, 6), dice.Swing(.3f), dice.Swing(.3f)), (uint)(i + 60));
-        stone.Finish();
-        Console.Error.WriteLine($"outside: {stone.StoneCount} stones, {stone.Triangles:N0} triangles, {clock.ElapsedMilliseconds} ms");
-        return stone;
+        var clock = System.Diagnostics.Stopwatch.StartNew(); var far = new Gothic(); var land = new ResidentScene();
+        // Only walls and ground keep light away. Things that stand about would darken themselves.
+        var stone = new Masonry(StoneLook.Weathered) { Light = new(_walls) };
+        PassThings.Build(stone); Crossing.Build(stone, far); Gatehouse.Build(stone);
+        Curtain.Build(stone); Ward.Build(stone); BellTower.Build(stone); Sanctuary.Build(stone, far);
+        long laid = clock.ElapsedMilliseconds; stone.Finish(); long finished = clock.ElapsedMilliseconds;
+        Pass.Rocks(land); PassThings.Firs(land);
+        var ground = new Shape(); Pass.Ground(ground); Crossing.Ground(ground); Gatehouse.Ground(ground); Ward.Ground(ground); Curtain.Ground(ground); BellTower.Ground(ground); land.Add(new Batch(ground.Finish(StoneLook.Ground), [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Color });
+        Distant(far, land); _keep = new(); _stone = stone; _land = land;
+        if (Environment.GetEnvironmentVariable("OATH_COUNT") != null) Console.Error.WriteLine($"outside: {stone.StoneCount} stones, {stone.Triangles:N0} triangles; laid {laid} ms, finished {finished} ms, all {clock.ElapsedMilliseconds} ms");
+    }
+
+    // The parts that nobody reaches, with painted joints.
+    private static void Distant(Gothic g, ResidentScene land)
+    {
+        void Add(Shape s, ShaderMaterial look) { if (s.Vertices.Count > 0) land.Add(new Batch(s.Finish(look), [new(Matrix4x4.Identity, Vector4.One)])); }
+        Add(g.Walls, StoneLook.Courses.With("tone", new Vector4(.145f, .145f, .145f, .9f)).With("other", new Vector4(.19f, .175f, .15f, .8f))); Add(g.Dark, StoneLook.Courses.With("tone", new Vector4(.02f, .02f, .02f, 1)).With("other", new Vector4(.02f, .02f, .02f, 0)));
+        Add(g.Roofs, StoneLook.Courses.With("tone", new Vector4(.055f, .06f, .072f, .62f)).With("other", new Vector4(.075f, .07f, .072f, .6f)).With("span", new Vector4(3, .8f, .34f, .7f)));
     }
 }

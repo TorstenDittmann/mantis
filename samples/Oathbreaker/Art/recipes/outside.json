@@ -1,20 +1,37 @@
 {
-  "scenes": { "outside_maps": "outside/maps.glb" },
+  "scenes": {"outside_maps": "outside/maps.glb"},
   "surfaces": {
     "outside_stone": {
       "source": "outside/stone.glsl",
-      "parameters": { "tone": [0.20, 0.195, 0.185, 0.86], "other": [0.255, 0.235, 0.20, 0.7], "coat": [1, 0.6, 0.8, 0.9], "span": [0.95, 1, 0.42, 1.5] },
-      "textures": { "ashlar": "2d" }
+      "parameters": {"tone": [0.2, 0.195, 0.185, 0.86], "other": [0.255, 0.235, 0.2, 0.7], "coat": [1, 0.6, 0.8, 0.9], "span": [0.95, 1, 0.42, 1.5]},
+      "textures": {"ashlar": "2d"}
     },
     "outside_courses": {
       "source": "outside/stone.glsl", "defines": ["COURSES"],
-      "parameters": { "tone": [0.20, 0.195, 0.185, 0.86], "other": [0.255, 0.235, 0.20, 0.7], "coat": [1, 0.6, 0.8, 0.9], "span": [1.9, 1, 0.42, 1.5] },
-      "textures": { "ashlar": "2d" }
+      "parameters": {"tone": [0.2, 0.195, 0.185, 0.86], "other": [0.255, 0.235, 0.2, 0.7], "coat": [1, 0.6, 0.8, 0.9], "span": [1.9, 1, 0.42, 1.5]},
+      "textures": {"ashlar": "2d"}
     },
     "outside_rock": {
       "source": "outside/rock.glsl",
-      "parameters": { "tone": [0.105, 0.108, 0.115, 0.88], "other": [0.17, 0.155, 0.135, 0.8], "coat": [1, 0.4, 0.8, 0.9], "span": [9, 2.6, 1, 0] },
-      "textures": { "cliff": "2d", "ashlar": "2d" }
+      "parameters": {"tone": [0.105, 0.108, 0.115, 0.88], "other": [0.17, 0.155, 0.135, 0.8], "coat": [1, 0.4, 0.8, 0.9], "span": [9, 2.6, 1, 0]},
+      "textures": {"cliff": "2d", "ashlar": "2d"}
+    },
+    "outside_snow": {
+      "source": "outside/snow.glsl",
+      "parameters": {"earth": [0.055, 0.047, 0.04, 0.85], "white": [0.74, 0.79, 0.86, 1], "setts": [0.34, 0.22, 1, 0.6]},
+      "textures": {"cliff": "2d", "ashlar": "2d"}
+    },
+    "outside_timber": {
+      "source": "outside/timber.glsl",
+      "parameters": {"tone": [0.115, 0.078, 0.05, 0.82], "other": [0.155, 0.15, 0.142, 0.85], "coat": [1, 0.35, 0.6, 0.9]}
+    },
+    "outside_iron": {
+      "source": "outside/timber.glsl", "defines": ["IRON"],
+      "parameters": {"tone": [0.09, 0.092, 0.1, 0.46], "other": [0.12, 0.052, 0.024, 0.8], "coat": [1, 0, 0.6, 0.7]}
+    },
+    "outside_cloth": {
+      "source": "outside/cloth.glsl",
+      "parameters": {"tone": [0.14, 0.012, 0.014, 0.9], "other": [0.2, 0.075, 0.06, 0.6], "coat": [1, 1, 0.6, 0.8]}
     }
   }
 }
