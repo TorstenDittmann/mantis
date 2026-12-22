@@ -186,7 +186,7 @@ public partial class GpuHost
         foreach (var target in _residentFrame) ResidentScratchBytes += target.Bytes;
         ShareResidents(commands);
         foreach (var list in _residentLists)
-            ResidentScratchBytes += list.Sources.Buffer.Bytes + list.Blocks.Buffer.Bytes + list.Data.Buffer.Bytes;
+            ResidentScratchBytes += list.Sources.Buffer.UsedBytes + list.Blocks.Buffer.UsedBytes + list.Data.Buffer.UsedBytes;
         CompactResidents(commands, late: false);
     }
 

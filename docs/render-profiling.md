@@ -105,7 +105,7 @@ These sizes describe engine-owned resources. Physical residency and device-wide 
 | Field | Meaning |
 | --- | --- |
 | `indirectDrawCalls` | Number of indexed indirect commands across the frame. |
-| `residentScratchBytes` | Extra storage for compacted instances, attributes, visibility masks, draw arguments and hierarchical depth, plus the copies of instances and block records that all pages of a list share. Source buffers, block records, ancestor ranges and camera data are in `geometryBytes`. |
+| `residentScratchBytes` | Extra storage for compacted instances, attributes, visibility masks, draw arguments and hierarchical depth, plus the copies of instances and block records that all pages of a list share. The shared buffers keep room for as many pages as were ever loaded together, which is not included. Source buffers, block records, ancestor ranges and camera data are in `geometryBytes`. |
 | `hierarchicalDepthBytes` | Portion of resident scratch used for the [depth pyramid](visibility.md#hierarchical-depth). Zero when inactive. Eight rounded-up levels plus a 72-byte header use 1,921,100 bytes at 1600 × 900. |
 | `residentVisible` | Number of surviving main-camera instances, or null without readback. |
 | `shadowScratchBytes` | Portion of resident scratch used for [light lists](visibility.md#resident-shadow-casters). Lists can stay allocated on a cache hit. |
