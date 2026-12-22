@@ -40,6 +40,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Nested prefabs](prefabs.md), named model parts, [Blender reimport](reimport.md) and [procedural modeling with Sculta](sculta.md)
 - [Skeletal animation](animation.md) on the CPU or GPU, with layered [state machines and blend spaces](animation.md#state-machines)
 - [Full-body IK](animation.md#full-body-ik) with foot placement, [retargeting](animation.md#retarget-clips) between skeletons and [root motion](animation.md#root-motion)
+- [Cloth](cloth.md) for flags, coats and nets, with wind, collision and a cheap form far away
 - [Physically based materials](materials.md) with metallic, roughness, normal and emissive maps, [transparency and refraction](surface-maps.md)
 - Custom GLSL [vertex and surface shaders](surface-shaders.md), [screen effects](screen-shaders.md) and per-instance material parameters
 - [Texture compression](preparation.md), [procedural texture baking](finishes.md), [mesh simplification and ray colliders](mesh-details.md)
