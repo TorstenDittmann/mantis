@@ -77,7 +77,8 @@ return await Check.Run(async () =>
     Check.Equal("Grid", Phase(blind));
     Ride(blind, 230, Hold(0, 1));
     Check.Equal("Race", Phase(blind));
-    Ride(blind, 1500, Hold(.4, 1), heard);
+    Ride(blind, 1100, Hold(0, 1), heard);
+    Ride(blind, 400, Hold(1, 1), heard);
     Check.That((int)blind.State["crashes"]! > 0 && heard.IsSupersetOf(["scrape", "crash", "respawn"]), blind.State.ToJsonString());
     Check.That(Number(blind, "s") > 700, "no crash ends the race");
     Ride(blind, 1, Hold(0, 0, pressed: PlayerButtons.Pause));

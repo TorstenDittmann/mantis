@@ -244,7 +244,7 @@ internal sealed partial class Stage
         var jolt = V(0, .055f * Sin(61 * t) + .03f * Sin(97 * t), .05f * Sin(53 * t + 1)) * shake
             + V(0, .0035f * Sin(37 * t), .003f * Sin(29 * t)) * fast * fast;
         var ground = V(p.Rear.X, Radius + f.ChaseHeight, 0);
-        float roll = .16f * p.Bank;
+        float roll = .1f * p.Bank;
         if (f.Phase is Phase.Grid)
         {
             // Around the bike and onto its tail as the lights count down.

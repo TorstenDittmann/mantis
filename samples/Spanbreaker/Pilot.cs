@@ -5,8 +5,9 @@ internal static class Pilot
 {
     public static float Steer(in Rider a, float aim)
     {
-        float want = Math.Clamp((aim - a.Z) * 2.7f, -11, 11);
-        return Math.Clamp(want / Max(3, Min(13.5f, .32f * a.Speed)), -1, 1);
+        // Look a little ahead, because the bike answers late.
+        float want = (aim - a.Z - .28f * a.Drift) * 3.4f;
+        return Math.Clamp(want / Max(3, Min(Rider.Across, .3f * a.Speed)), -1, 1);
     }
 
     /// <summary>Score nine lines across the road by how soon something blocks them.</summary>
@@ -27,7 +28,8 @@ internal static class Pilot
             for (int i = 0; i < 9; i++)
             {
                 float line = Line(i);
-                bool across = ahead < 4.6f && (z - now) * (z - line) < 0;
+                // Too close to cut in front of or to swing behind before getting there.
+                bool across = (ahead < 3.6f || closing > 8 && time < .16f * Abs(z - now) + .22f) && (z - now) * (z - line) < 0;
                 float room = Abs(line - z) - width;
                 if (across) cost[i] += weight * 3;
                 if (room < .45f) cost[i] += weight * (.45f - Max(room, -.3f)) / (.35f + time);

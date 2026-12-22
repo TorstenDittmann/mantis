@@ -36,7 +36,7 @@ internal static class Queue
         var cars = new List<Car>();
         int free = 1, left = 0, right = 0;
         double closed = Course.At(1, -640);
-        for (double meet = 300; meet < closed; meet += (level switch { 0 => 62, 1 => 53, _ => 46 }) + rng.NextSingle() * (meet < 1500 ? 34 : 24))
+        for (double meet = 300; meet < closed; meet += (level switch { 0 => 78, 1 => 66, _ => 56 }) + rng.NextSingle() * (meet < 1500 ? 34 : 24))
         {
             double start = meet - Car.Cruise * (meet / 54 + 3);
             foreach (int lane in Row(rng, ref free, meet < 900 ? 1 : 2))
@@ -48,8 +48,8 @@ internal static class Queue
                     Car.Cruise, stop, toLeft ? -4.05f : 4.05f, 0, rng.Next(64)));
             }
         }
-        double last = Course.At(2, -170);
-        for (double s = Course.At(2, -2290); s < last; s += 64 + rng.NextSingle() * 34)
+        double last = Course.At(2, -390);
+        for (double s = Course.At(2, -2290); s < last; s += 78 + rng.NextSingle() * 34)
             foreach (int lane in Row(rng, ref free, 2))
             {
                 float turn = (rng.NextSingle() - .5f) * (rng.Next(3) == 0 ? 1.3f : .25f);

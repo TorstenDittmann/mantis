@@ -252,7 +252,7 @@ internal sealed class Race
         a.Z = a.Fell ? 0 : Math.Clamp(a.Z, -3.7f, 3.7f);
         a.Fell = a.Air = false;
         a.Y = Course.Deck(a.X, Film) ?? 0;
-        a.Rise = a.Drift = a.Lean = a.Nose = 0;
+        a.Rise = a.Drift = a.Lean = a.Nose = a.Bars = 0;
         a.Speed = 32;
         a.Down = 0;
         a.Safe = 2.4f;
@@ -323,7 +323,7 @@ internal sealed class Race
             float along = car.HalfLength + 1.05f - Abs(ahead), across = car.Width + .3f - side;
             if (along <= 0 || across <= 0) continue;
             float carSpeed = car.Speed * (1 - halt) * (1 - halt), closing = me.Speed - carSpeed;
-            if (across < .42f && along > .5f || closing < 9)
+            if (across < .42f || closing < 9)
             {
                 // A glancing blow. Slide off its flank, and pay for it once.
                 float away = me.Z >= z ? 1 : -1;
