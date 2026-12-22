@@ -92,11 +92,20 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
         else if (world.Foes.Where(Heeds).MinBy(f => Vector3.Distance(f.Feet, feet)) is { } foe)
         {
             // The fight's own bot decides, and its will is pressed on the player's buttons. It may not touch the game itself.
-            var was = hero.Target; var will = _bot.Think(hero, world); hero.Target = was; Face(foe.Feet - feet, yaw, ref turn); move = Stick(new(will.Move.X, 0, will.Move.Y), yaw); if (will.Pace == Pace.Walk) move *= .5f;
+            var was = hero.Target; var will = _bot.Think(hero, world); hero.Target = was; move = Stick(new(will.Move.X, 0, will.Move.Y), yaw); if (will.Pace == Pace.Walk) move *= .5f;
+            // Locked on, the view follows by itself. Before that the player looks at the foe and then clicks.
+            if (tale.Marked == null) { Face(foe.Feet - feet, yaw, ref turn); if (Vector3.Dot(Vector3.Normalize(foe.Feet - feet), Turn.Heading(yaw)) > .8f && _tick % 6 == 0) lean = -1; }
             if (will.Guard) want |= PlayerButtons.Aim; if (will.Pace == Pace.Sprint && will.Move != default) want |= PlayerButtons.Sprint;
-            bool again = _tick - _pressed > 4; if (again && will.Act != Act.None) { _pressed = _tick; switch (will.Act) { case Act.Light: want |= PlayerButtons.Fire; break; case Act.Heavy: lean = 1; break; case Act.Dodge: want |= PlayerButtons.Jump; break; case Act.Bash: want |= PlayerButtons.Vault; break; case Act.Heal: want |= PlayerButtons.Reload; break; } }
+            // A finger must leave a button before it can press it again, so a wish may wait a moment.
+            if (will.Act != Act.None) (_wish, _wished) = (will.Act, _tick); if (_wish == Act.None) return want; if (_tick - _wished > 8) { _wish = Act.None; return want; }
+            var button = _wish switch { Act.Light => PlayerButtons.Fire, Act.Dodge => PlayerButtons.Jump, Act.Bash => PlayerButtons.Vault, Act.Heal => PlayerButtons.Reload, _ => PlayerButtons.None };
+            if ((_held & button) != 0 || lean < 0 || _wish == Act.Heavy && _leant) { _leant = false; return want; }
+            if (_wish == Act.Heavy) lean = 1; _leant = lean > 0; want |= button; _wish = Act.None;
             return want;
         }
+        if (tale.Marked is { Alive: true } && _tick % 6 == 0) lean = -1;
+        // In the hall he goes to the lord, wherever that one has gone.
+        if (!tale.Choosing && world.Facts.Contains("radu-risen") && world.Foes.Find(f => f.Id == "radu") is { Alive: true } risen) goal = risen.Feet;
         var way = goal - feet; way.Y = 0; runs = way.Length() > 6; if (way.Length() < .1f) return want; way = Vector3.Normalize(way);
         // Turn the view along the way first, and walk relative to it as a player does.
         Face(way, yaw, ref turn); move = Stick(way, yaw); if (runs && hero.Stamina > 30) want |= PlayerButtons.Sprint;
@@ -105,7 +114,7 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
     }
     // Foes behind a wall or on another floor do not matter yet.
     private bool Heeds(Fighter foe) { var hero = game.World.Hero; return foe.Alive && foe.Mind != null && Abs(foe.Feet.Y - hero.Feet.Y) < 2 && Vector3.Distance(foe.Feet, hero.Feet) < 9 && Player.Sees(game.World, hero, foe); }
-    private Bot? _fights; private Bot _bot => _fights ??= new(skill, (uint)seed) { Heeds = Heeds }; private int _pressed;
+    private Bot? _fights; private Bot _bot => _fights ??= new(skill, (uint)seed) { Heeds = Heeds }; private Act _wish; private int _wished; private bool _leant;
 
     private static Vector2 Stick(Vector3 way, float yaw) { var view = Turn.Heading(yaw); return new(Vector3.Dot(way, new(-view.Z, 0, view.X)), Vector3.Dot(way, view)); }
 

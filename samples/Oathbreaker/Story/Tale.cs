@@ -63,6 +63,8 @@ internal sealed class Tale(World world, AudioMixer mixer)
     public Lesson? Lesson { get; private set; }
     public int LessonSince { get; private set; }
     public int RestedAt { get; private set; } = -999;
+    /// <summary>When the tale last remembered the way by itself.</summary>
+    public int KeptAt { get; private set; } = -999;
     /// <summary>Whether the last movement came from a stick, so that prompts show the right buttons.</summary>
     public bool Pad { get; private set; }
     /// <summary>Whether Radu kneels and the player has to choose.</summary>
@@ -108,7 +110,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
 
     private void Begin(Rest rest)
     {
-        world.Reset(_rest = rest); if (_hand.Find("radu") is { } radu) radu.Kneels = true;
+        world.Reset(_rest = rest); if (_hand.Find("radu") is { } radu) { radu.Kneels = true; if (world.Facts.Contains("radu-risen")) _hand.Put(radu, new(0, HallFloor, -86), 0); }
         _player.Stop(); Cutscene = null; _waiting.Clear();
         (Line, Reading, Offer, Lesson, Choosing, _skip, _afterFight, Page, Moved) = (null, null, null, null, false, 0, 0, null, true);
         (Stage, StageSince) = (Where(world.Hero.Feet), Clock); Task = Doing(); Enter(Phase.Play); Gauges.Reset(world.Hero);
@@ -176,7 +178,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
             Cutscene = null; world.Staged = null; world.Directions.Clear();
             foreach (var body in world.Fighters) (body.Acting, body.Untouchable) = (null, false);
             if (_player.Jumped) { scene.End?.Invoke(_hand); Moved = true; }
-            if (scene.Name == "rest") RestedAt = Clock; else world.Facts.Add(scene.Name);
+            if (scene.Name == "rest") RestedAt = Clock; else { world.Facts.Add(scene.Name); Passed(scene.Name); }
             if (scene.Name is "mercy" or "sun") { Enter(Phase.Credits); return; }
             if (scene.Name == "opening") (Stage, StageSince) = ("", Clock);
         }
@@ -244,7 +246,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
         {
             if (foe.Alive || foe.Id == "radu" || !Once(foe.Id + "-fell")) continue;
             if (foe.Id == "ilie") { Speak("ilie-4", "ilie-5", "ilie-6", "ward-1"); Task = Doing(); StageSince = Clock; }
-            if (foe.Id == "matei") Speak("matei-2"); if (foe.Id == "toma") Speak("toma-2");
+            if (foe.Id is "ilie" or "matei") Passed(foe.Id + "-fell"); if (foe.Id == "matei") Speak("matei-2"); if (foe.Id == "toma") Speak("toma-2");
         }
         foreach (string id in (string[])["matei", "toma"])
             if (world.Foes.Find(f => f.Id == id) is { Alive: true } foe && Vector3.Distance(foe.Feet, world.Hero.Feet) < 9 && MantisProject.Player.Sees(world, world.Hero, foe) && Once(id + "-met")) Speak(id + "-1");
@@ -298,6 +300,13 @@ internal sealed class Tale(World world, AudioMixer mixer)
             Offer = offer; if (use) place.Use(world, feet, hero.Yaw);
             return;
         }
+    }
+
+    // Nobody has to win twice. The tale remembers by itself what was hard, and a fire on the way also heals.
+    private void Passed(string what)
+    {
+        Vector3? back = what switch { "gate" => new(0, 0, 30), "ilie" => new(0, 0, 21), "ilie-fell" => new(0, 0, 14), "matei-fell" => new(-25, Walk, -10), "doors" => new(0, 0, -36), "throne" => new(0, HallFloor, -64), "dawn" => new(0, HallFloor, -70), _ => null };
+        if (back is not { } feet) return; _rest = new(what, feet, MathF.PI, [.. world.Facts.Order(StringComparer.Ordinal)]); KeptAt = Clock; Save();
     }
 
     private void RestHere(string name)

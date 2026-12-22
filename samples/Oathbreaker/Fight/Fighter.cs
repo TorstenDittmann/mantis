@@ -542,7 +542,7 @@ internal sealed class Fighter
         }
         if (was < pair.Wound && At >= pair.Wound)
         {
-            Health -= pair.Damage; Stance = Kind.Stance; world.Say("hit", Middle, by.Heading, 2.5f, Id, by.Id); by.Stop(9, .05f); Stop(9, .05f);
+            Health = Max(Health - pair.Damage, Min(Health, Floor)); Stance = Kind.Stance; world.Say("hit", Middle, by.Heading, 2.5f, Id, by.Id); by.Stop(9, .05f); Stop(9, .05f);
         }
         if (Health <= 0 && At >= pair.Loose) { _partner = null; by._partner = null; Fell(world, by.Heading * 2.5f, by.Id); return; }
         if (At >= pair.Theirs.Length) { _partner = null; _pair = null; Free(8); }

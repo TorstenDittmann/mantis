@@ -199,6 +199,7 @@ internal sealed class Overlay
             Shade(x + (text + wide) / 2, y, (text + wide) * 2, 90, .45f * alpha); Key(x, y, tale.Pad ? lesson.PadKeys : lesson.Keys, alpha); Say(x + wide + 14, y - 15, lesson.Text, 23, Bone, alpha);
             Hair(x + (text + wide) / 2, y + 23, (text + wide) * .6f, Brass, .8f * alpha);
         }
+        float kept = Swell(tale.Clock - tale.KeptAt - 30, 130, 30, 60); if (kept > 0) { float x = W - 64 - Say(W - 64, H - 58, "The way is kept", 17, Ash, kept, 1, Italic); Lozenge(x - 14, H - 47, 3.4f + .8f * Sin(_t * 5), new(Brass, kept)); }
         float rested = Swell(tale.Clock - tale.RestedAt, 110, 20, 60); if (rested > 0) { Shade(W / 2, H * .3f, 620, 110, .45f * rested); Say(W / 2, H * .3f - 20, "Rested", 34, Brass, rested, .5f, Capitals, .12f); Hair(W / 2, H * .3f + 27, 130, Brass, rested, true); }
     }
 
@@ -245,7 +246,7 @@ internal sealed class Overlay
     {
         Fill(new(.006f, .003f, .004f), .30f * gone + .70f * Rise(60, 150, tale.Age)); float a = Rise(24, 80, tale.Age), y = H * .43f;
         Say(W / 2, y - 26, Script.Died, 52, Vector3.Lerp(Blood * 1.35f, Bone, .12f), a, .5f, Capitals, .10f + .0003f * tale.Age); Hair(W / 2, y + 46, 60 + 1.1f * tale.Age, Blood * 1.3f, a, true);
-        Prompt(W / 2, H * .74f, tale.Pad ? "A" : "Space", "Return to the last brazier", Rise(75, 110, tale.Age) * .9f, 20);
+        Prompt(W / 2, H * .74f, tale.Pad ? "A" : "Space", "Get up", Rise(75, 110, tale.Age) * .9f, 20);
     }
 
     // ---------------------------------------------------------------- menus
