@@ -31,7 +31,7 @@ internal static class Spar
 
     public static void Place(World world)
     {
-        _bot = Skill == null ? null : new(Number(Skill), 5); if (At != null) world.Hero.Place(At.Length > 2 ? new(At[0], At[1], At[2]) : new(At[0], 0, At[1]), world.Hero.Yaw); if (Foes == null) return;
+        _bot = Skill == null ? null : new(Number(Skill), 5) { Heeds = f => MathF.Abs(f.Feet.Y - world.Hero.Feet.Y) < 3 && Vector3.Distance(f.Feet, world.Hero.Feet) < 25 }; if (At != null) world.Hero.Place(At.Length > 2 ? new(At[0], At[1], At[2]) : new(At[0], 0, At[1]), world.Hero.Yaw); if (Foes == null) return;
         world.Foes.Clear(); int count = Foes.Length > 1 ? int.Parse(Foes[1]) : 1; float skill = Foes.Length > 2 ? Number(Foes[2]) : .5f; var kind = Sheet.Kinds[Foes[0]]();
         for (int i = 0; i < count; i++)
         {

@@ -30,8 +30,11 @@ internal sealed class Eye
     public void Tick(World world, Fighter? target, float lookX, float lookY)
     {
         const float dt = 1 / 60f; var hero = world.Hero; bool still = Abs(lookX) + Abs(lookY) < 1e-4f; _quiet = still ? _quiet + dt : 0;
-        _locked = Turn.Damp(_locked, target != null ? 1 : 0, .13f, dt);
-        var feet = hero.PlacementAt(1).Translation; float far = Vector3.Distance(_pivot with { Y = 0 }, feet with { Y = 0 });
+        // A riposte is watched from the side and from near by, with a lock or without one.
+        if (hero.Partner != null) target = hero.Partner; _near = Turn.Damp(_near, hero.Partner != null ? 1 : 0, hero.Partner != null ? .11f : .28f, dt); _locked = Turn.Damp(_locked, target != null ? 1 : 0, .13f, dt);
+        var feet = hero.PlacementAt(1).Translation; bool lies = hero.Doing is Doing.Down or Doing.Dead; _low = Turn.Damp(_low, lies ? 1 : 0, lies ? .25f : .45f, dt);
+        // Whoever lies on the ground is where his body is.
+        if (_low > .01f) feet = Vector3.Lerp(feet, hero.Middle with { Y = feet.Y }, _low); float far = Vector3.Distance(_pivot with { Y = 0 }, feet with { Y = 0 });
         _pivot = far > 6 ? feet : new(Turn.Damp(_pivot.X, feet.X, .055f, dt), Turn.Damp(_pivot.Y, feet.Y, .11f, dt), Turn.Damp(_pivot.Z, feet.Z, .055f, dt));
         if (target != null) { Frame(world, hero, target); if (!still) Yaw = Turn.Wrap(Yaw + lookX * .15f); }
         else
@@ -42,7 +45,7 @@ internal sealed class Eye
             bool runs = hero.Soles.Speed > hero.Kind.Run + .6f; float aside = Aside(world, hero, runs ? .40f : .52f, out bool fights); _distance = Turn.Damp(_distance, runs ? 3.75f : 3.35f, .35f, dt); _tall = Turn.Damp(_tall, fights ? 1.72f : 1.54f, .3f, dt); _side = Turn.Damp(_side, aside, fights ? .22f : .40f, dt);
         }
         if (hero.Doomed) { Watch(hero); return; }
-        _field = Turn.Damp(_field, hero.Soles.Speed > hero.Kind.Run + .6f ? .93f : .85f, .25f, dt);
+        _field = Turn.Damp(_field, hero.Soles.Speed > hero.Kind.Run + .6f ? .93f : .85f - .10f * _near, float.Lerp(.25f, .10f, _near), dt);
         foreach (var cue in world.Cues) Feel(cue, hero);
         _push.Tick(dt); _turn.Tick(dt); Place(hero);
     }
@@ -57,7 +60,7 @@ internal sealed class Eye
     private Vector3? _brink; private Vector3 _sight;
 
     // How far from the knight's spine the view on the foe has to pass, so that neither helmet nor shoulders cover him.
-    private const float Clear = .60f;
+    private const float Clear = .62f;
 
     // Stand beside the line from the knight to the foe and look at a point between both.
     private void Frame(World world, Fighter hero, Fighter foe)
@@ -66,14 +69,14 @@ internal sealed class Eye
         int others = 0; bool blows = Strikes(hero); foreach (var other in world.Foes) if (other.Alive && Vector3.DistanceSquared(other.Feet, hero.Feet) < 30) { if (other != foe && other.Mind != null) others++; blows |= Strikes(other); }
         // Where it stands now, seen from the knight.
         var flat = Turn.Heading(Yaw) * (_distance * Cos(Pitch)) - new Vector3(-Cos(Yaw), 0, Sin(Yaw)) * _side; float bearing = Atan2(flat.X, flat.Z), radius = Max(.5f, flat.Length()), tall = _tall + Sin(Pitch) * _distance, lean = Turn.Wrap(Yaw - bearing);
-        float back = 2.65f + .16f * Math.Clamp(apart - 1.5f, 0, 8) + .5f * (size - 1) + .22f * Math.Min(others, 3), aside = Min(1.75f, Clear * size * (apart + back) / apart), least = Atan2(aside, back), wide = Sqrt(aside * aside + back * back);
+        float back = 2.65f + .9f * _low - .75f * _near + .16f * Math.Clamp(apart - 1.5f, 0, 8) + .5f * (size - 1) + .22f * Math.Min(others, 3), aside = Min(2.1f, Clear * size * (apart + back) / apart), least = Atan2(aside, back) + .22f * _near, wide = Sqrt(aside * aside + back * back);
         float turn = Room(course, bearing, least, wide, 2.05f, blows), off = Turn.Wrap(course + turn - bearing);
         // Slow when the foe is near and swings around quickly, so that a dodge past him does not whip the picture round.
-        float haste = .693f / float.Lerp(.15f, .10f, Turn.Smooth(1.2f, 4, apart)); _swing = Turn.Damp(_swing, Math.Clamp(off * haste, -3.4f, 3.4f), .035f, dt); bearing += _swing * dt; radius = Turn.Damp(radius, wide, .26f, dt); tall = Turn.Damp(tall, 2.05f + .25f * (size - 1) + .08f * Math.Min(others, 3), .28f, dt);
-        var eye = -Turn.Heading(bearing) * radius; var middle = Turn.Heading(course) * (apart * .62f); var see = middle - eye; float height = float.Lerp(1.22f, foe.Middle.Y - .08f - _pivot.Y, .6f); lean = Turn.Damp(lean, Turn.Wrap(Atan2(see.X, see.Z) - bearing), .10f, dt);
+        float haste = .693f / float.Lerp(.15f, .10f, Turn.Smooth(1.2f, 4, apart)); _swing = Turn.Damp(_swing, Math.Clamp(off * haste, -3.4f, 3.4f), .035f, dt); bearing += _swing * dt; radius = Turn.Damp(radius, wide, .26f, dt); tall = Turn.Damp(tall, 2.05f - .30f * _near + .25f * (size - 1) + .08f * Math.Min(others, 3), .20f, dt);
+        var eye = -Turn.Heading(bearing) * radius; var middle = Turn.Heading(course) * (Min(apart, 5) * float.Lerp(.62f, .34f, _low)); var see = middle - eye; float height = float.Lerp(float.Lerp(1.22f, .35f, _low), foe.Middle.Y - .08f - _pivot.Y, float.Lerp(.6f, .4f, _low)); lean = Turn.Damp(lean, Turn.Wrap(Atan2(see.X, see.Z) - bearing), .10f, dt);
         Pitch = Turn.Damp(Pitch, Math.Clamp(Atan2(tall - height, new Vector2(see.X, see.Z).Length()), -.45f, .75f), .16f, dt); Yaw = Turn.Wrap(bearing + lean); _distance = radius * Cos(lean) / Cos(Pitch); _side = radius * Sin(-lean); _tall = tall - Sin(Pitch) * _distance;
     }
-    private float _swing, _course; private int _hand = 1; private float _open;
+    private float _swing, _course, _low, _near; private int _hand = 1; private float _open;
     private static bool Strikes(Fighter one) => one.Doing == Doing.Moving && one.Motion is { Cuts.Length: > 0 } move && one.At < move.Cuts[^1].To;
 
     /// <summary>The heading that the stick's forward means: towards the foe with a lock, and else along the view.</summary>

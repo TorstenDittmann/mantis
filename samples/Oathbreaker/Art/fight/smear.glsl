@@ -7,7 +7,7 @@ void unlit(inout Unlit u, SurfaceInput i) {
     float sheet = pow(w, 2.2) * smoothstep(.10, .85, hair + .35 * w - .30 * age) * left * left;
     float lip = exp(-pow((w - .965) / mix(.022, .008, age), 2.)) * left;
     float fresh = exp(-age * 9.);
-    vec3 steel = mix(vec3(.46, .58, .80), vec3(1., .97, .90), fresh), blood = mix(vec3(.62, .045, .030), vec3(1., .42, .26), fresh);
+    vec3 steel = mix(vec3(.46, .58, .80), vec3(1., .97, .90), fresh), blood = mix(vec3(.34, .040, .028), vec3(.80, .36, .24), fresh);
     u.color = mix(steel, blood, i.instance.z) * (sheet * .42 + lip * .85 + fresh * pow(w, 1.5) * .20) * mix(i.instance.y, i.instance.w, i.uv.x) * smoothstep(0., .12, w) * smoothstep(1., .985, w);
     u.alpha = 0.;
 }

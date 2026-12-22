@@ -67,7 +67,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         else
         {
             // Behind a cutscene the view waits at the knight's back.
-            if (_tale.Covered) _eye.Behind(_world.Hero); else _eye.Tick(_world, _player.Lock ?? (Spar.Playing ? _world.Hero.Target : null), (float)-input.LookX, (float)-input.LookY);
+            if (_tale.Covered) _eye.Behind(_world.Hero); else _eye.Tick(_world, _player.Watched ?? (Spar.Playing ? _world.Hero.Target : null), (float)-input.LookX, (float)-input.LookY);
             _camera.Tick(new(_world.Hero.Feet)); _camera.Show(_eye.Pose);
         }
         _tale.Direct(_camera); Studio.Prompt(_world); Studio.Hammer(_world);

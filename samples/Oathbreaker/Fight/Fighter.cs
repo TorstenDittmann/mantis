@@ -80,6 +80,8 @@ internal sealed class Fighter
     public bool Alive => Doing is not (Doing.Dead or Doing.Kneeling);
 
     public Doing Doing { get; private set; }
+    /// <summary>The other one of a riposte or a bite, or null.</summary>
+    public Fighter? Partner => _partner;
     /// <summary>The climb it is in, or null.</summary>
     public Climb? Climb => _climb;
     /// <summary>The ticks since <see cref="Doing"/> last changed.</summary>
