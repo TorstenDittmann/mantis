@@ -51,7 +51,7 @@ public sealed class FrameTrace
     /// <summary>The slow moments kept, and the frames kept on each side of one.</summary>
     public const int Moments = 8, Around = 8;
     // GPU results trail their frame by at most this many frames, so a slow moment is copied out this much later.
-    private const int GpuDelay = 8;
+    private const int GpuDelay = 12;
 
     internal enum Result : byte { Presented, Offscreen, Missed, Skipped, Held }
 

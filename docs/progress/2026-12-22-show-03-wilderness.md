@@ -31,4 +31,6 @@ All pass on Linux with Lavapipe and headless Chromium.
 
 **Remaining.** Nothing was timed on real hardware, so frame times, streaming hitches and memory there are open, and so is a review of the look. The mountains beyond the loaded ground are plain, and an interpreted build in the browser takes minutes to start.
 
-**Next.** Run `mantis benchmark` and the route check on the Mac, place the plants of new tiles on a worker, and tune `Valley.TreeSpacing` with the measured times.
+*Later the same day:* [it was timed on an M3 Pro](2026-12-22-wilderness-timings.md).
+
+**Next.** Run the route check on the Mac, and tune `Valley.TreeSpacing` with the measured times.

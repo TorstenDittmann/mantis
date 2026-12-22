@@ -8,6 +8,10 @@ namespace Mantis.Gpu;
 // passes, and each pass then writes a timestamp at its start and end. The results reach the CPU
 // a few frames later through a mapped buffer, so reading them never waits for the GPU.
 //
+// A second command buffer reads the timestamps back, and is submitted only once the GPU has finished
+// the frame. On Metal, reading them within the frame's own command buffer returned an old or empty end for
+// its last pass. See https://github.com/gfx-rs/wgpu/issues/11237.
+//
 // wgpu-native exposes no timestamp period, and backends differ in what one tick means. Rather
 // than assume nanoseconds, the host calibrates: the first pass of each frame starts on the GPU a
 // steady distance after the CPU submitted it, so over a second the GPU ticks between two frames
@@ -17,7 +21,8 @@ public static unsafe partial class Api
     /// <summary>Slots a host can attribute passes to, from 0.</summary>
     public const int GPUTimingSlotCount = 16;
     private const int TimedPassLimit = 256;
-    private const int TimingFramesInFlight = 4;
+    // Up to three frames wait for the GPU, and a frame's readback then queues behind the ones submitted meanwhile.
+    private const int TimingFramesInFlight = 8;
 
     private sealed class Timing
     {
@@ -54,7 +59,7 @@ public static unsafe partial class Api
 
     private sealed class TimingFrame
     {
-        public const int Free = 0, Recording = 1, Mapping = 2, Mapped = 3, Failed = 4;
+        public const int Free = 0, Recording = 1, Drawing = 2, Drawn = 3, Mapping = 4, Mapped = 5, Failed = 6;
         public nint QuerySet, Resolved, Readback;
         public readonly int[] Slots = new int[TimedPassLimit];
         public int Count;
@@ -73,17 +78,34 @@ public static unsafe partial class Api
             return (uint)(2 * Count++);
         }
 
-        public void Resolve(nint encoder)
-        {
-            if (Count == 0) return;
-            N.Wgpu.CommandEncoderResolveQuerySet(encoder, QuerySet, 0, (uint)(2 * Count), Resolved, 0);
-            N.Wgpu.CommandEncoderCopyBufferToBuffer(encoder, Resolved, 0, Readback, 0, (ulong)(16 * Count));
-        }
-
-        public void Submitted()
+        // The frame is on its way to the GPU. Its timestamps are read once that is done.
+        public void Submitted(nint queue)
         {
             if (Count == 0) { State = Free; return; }
             SubmittedAt = Stopwatch.GetTimestamp();
+            State = Drawing;
+            N.Wgpu.QueueOnSubmittedWorkDone(queue, new N.QueueWorkDoneCallbackInfo
+            {
+                Mode = N.CallbackMode.AllowSpontaneous,
+                Callback = (nint)(delegate* unmanaged<N.QueueWorkDoneStatus, N.StringView, void*, void*, void>)&TimingDrawn,
+                Userdata1 = (void*)GCHandle.ToIntPtr(Self)
+            });
+        }
+
+        // Copy a drawn frame's timestamps to the buffer the CPU reads.
+        public void ReadBack(nint device, nint queue)
+        {
+            var encoding = N.CommandEncoderDescriptor.Init;
+            nint encoder = N.Wgpu.DeviceCreateCommandEncoder(device, &encoding);
+            if (encoder == 0) { State = Failed; return; }
+            N.Wgpu.CommandEncoderResolveQuerySet(encoder, QuerySet, 0, (uint)(2 * Count), Resolved, 0);
+            N.Wgpu.CommandEncoderCopyBufferToBuffer(encoder, Resolved, 0, Readback, 0, (ulong)(16 * Count));
+            var finishing = N.CommandBufferDescriptor.Init;
+            nint finished = N.Wgpu.CommandEncoderFinish(encoder, &finishing);
+            N.Wgpu.CommandEncoderRelease(encoder);
+            if (finished == 0) { State = Failed; return; }
+            N.Wgpu.QueueSubmit(queue, 1, &finished);
+            N.Wgpu.CommandBufferRelease(finished);
             State = Mapping;
             N.Wgpu.BufferMapAsync(Readback, N.MapMode.Read, 0, (nuint)(16 * Count), new N.BufferMapCallbackInfo
             {
@@ -99,6 +121,14 @@ public static unsafe partial class Api
             Count = 0;
             State = Free;
         }
+    }
+
+    // Runs inside a poll or a submission, so it only notes the state. Submitting from here could re-enter wgpu.
+    [UnmanagedCallersOnly]
+    private static void TimingDrawn(N.QueueWorkDoneStatus status, N.StringView message, void* user, void* _)
+    {
+        if (GCHandle.FromIntPtr((nint)user).Target is TimingFrame frame)
+            frame.State = status == N.QueueWorkDoneStatus.Success ? TimingFrame.Drawn : TimingFrame.Failed;
     }
 
     [UnmanagedCallersOnly]
@@ -174,7 +204,7 @@ public static unsafe partial class Api
         {
             N.Wgpu.DevicePoll(owner.Handle, 0, null);
             N.Wgpu.InstanceProcessEvents(owner.Instance);
-            Collect(timing);
+            Collect(owner, timing);
         }
         tickNanoseconds = timing.TickNanoseconds;
         if (!timing.Done.TryDequeue(out var done)) return false;
@@ -206,7 +236,7 @@ public static unsafe partial class Api
         if (owner.Timing is not { } timing) return false;
         N.Wgpu.DevicePoll(owner.Handle, 0, null);
         N.Wgpu.InstanceProcessEvents(owner.Instance);
-        Collect(timing);
+        Collect(owner, timing);
         tickNanoseconds = timing.TickNanoseconds;
         if (!timing.Have || timing.TickNanoseconds <= 0) return false;
         for (int i = 0; i < Math.Min(milliseconds.Length, GPUTimingSlotCount); i++)
@@ -220,9 +250,17 @@ public static unsafe partial class Api
     public static double GetGPUTimingLoss(nint device, int slot) =>
         Get<Device>(device).Timing is { Read: > 0 } timing ? (double)timing.Incomplete[slot] / timing.Read : 0;
 
-    // Read every mapped frame, oldest submission first, and keep the newest as the result.
-    private static void Collect(Timing timing)
+    // Ask for the timestamps of every frame the GPU has finished.
+    private static void ReadBackDrawn(Device device, Timing timing)
     {
+        foreach (var frame in timing.Frames)
+            if (frame.State == TimingFrame.Drawn) frame.ReadBack(device.Handle, device.Queue);
+    }
+
+    // Read every mapped frame, oldest submission first, and keep the newest as the result.
+    private static void Collect(Device device, Timing timing)
+    {
+        ReadBackDrawn(device, timing);
         var ready = timing.Frames.Where(f => f.State is TimingFrame.Mapped or TimingFrame.Failed)
             .OrderBy(f => f.SubmittedAt).ToArray();
         Span<ulong> sums = stackalloc ulong[GPUTimingSlotCount], overlaps = stackalloc ulong[GPUTimingSlotCount];
@@ -332,8 +370,8 @@ public static unsafe partial class Api
     private static void ReleaseTiming(Device device)
     {
         if (device.Timing is not { } timing) return;
-        // Let pending maps report back before their frames' handles go away.
-        for (int i = 0; i < 1000 && timing.Frames.Any(f => f?.State == TimingFrame.Mapping); i++)
+        // Let pending callbacks report back before their frames' handles go away.
+        for (int i = 0; i < 1000 && timing.Frames.Any(f => f?.State is TimingFrame.Drawing or TimingFrame.Mapping); i++)
         {
             N.Wgpu.DevicePoll(device.Handle, 1, null);
             N.Wgpu.InstanceProcessEvents(device.Instance);
