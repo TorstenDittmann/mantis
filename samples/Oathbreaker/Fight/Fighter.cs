@@ -558,7 +558,11 @@ internal sealed class Fighter
     private Outcome Take(World world, Fighter by, Cut cut, float power, in Touch touch)
     {
         if (Doing == Doing.Down) return Outcome.Missed;
-        if (Doing == Doing.Moving && Motion is { } move && At >= move.Safe.From && At < move.Safe.To) { world.Say("evade", Middle, by.Heading, 1, Id, by.Id); return Outcome.Missed; }
+        if (Doing == Doing.Moving && Motion is { } move && At >= move.Safe.From && At < move.Safe.To)
+        {
+            // Whoever slips a blow by a hair has it hang in the air for a moment, and gets time and breath to answer it.
+            world.Say("evade", Middle, by.Heading, 1, Id, by.Id); if (Kind.Moves.ContainsKey("answer") && _answers == 0) { by.Stop(6, .3f); _answers = 34; Stamina = Min(Kind.Stamina, Stamina + 8); } return Outcome.Missed;
+        }
         var toward = by.Feet - Feet; float off = Abs(Turn.Wrap(Atan2(toward.X, toward.Z) - Yaw)) * 180 / PI; bool covered = _guardUp > 0 && off < Kind.GuardArc;
         var push = Vector3.Normalize((-toward with { Y = 0 }) + new Vector3(1e-5f, 0, 0)); Target ??= by; float stance = cut.Stance * power; _calmFor = 0;
         if (covered && Parrying && (cut.Traits & Traits.NoParry) == 0)
@@ -592,7 +596,7 @@ internal sealed class Fighter
         return Outcome.Hit;
     }
     private Vector3 _shove;
-    /// <summary>A blow has just been caught on the shield, and the next one now answers it at once.</summary>
+    /// <summary>A blow has just been caught on the shield or slipped by a hair, and the next one now answers it at once.</summary>
     public bool Answers => _answers > 0; private int _answers;
 
     // A guard meets the blade on the shield and not inside the arm behind it.
