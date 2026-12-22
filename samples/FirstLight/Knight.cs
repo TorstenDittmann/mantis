@@ -454,7 +454,7 @@ partial class Film
     }
     void Pose()
     {
-        foreach (var (mesh, i) in armour) scene.Add(Dress(mesh), bones[i], Vector4.One);
+        foreach (var (mesh, i) in armour) AddArmour(mesh, bones[i]);
         for (int i = 0; i < W * N; i++)
         {
             int x = i % W, j = i / W;
