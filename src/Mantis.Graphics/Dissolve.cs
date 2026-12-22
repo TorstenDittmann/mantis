@@ -18,7 +18,7 @@ public partial class GpuHost
     private const string PartSlot = "@location(13)";
     private const string PartInput = PartSlot + " @interpolate(flat) mantisPart: vec3<f32>";
 
-    private static readonly Regex Entry = new(@"fn main\((.*?)\) (?:-> (.*?) )?\{\n", RegexOptions.Singleline | RegexOptions.CultureInvariant);
+    private static readonly Regex Entry = new(@"fn main\((.*?)\) (?:-> (.*?) )?\{\r?\n", RegexOptions.Singleline | RegexOptions.CultureInvariant);
     private static readonly Regex ModelRow = new(@"= ((?:previousModel|model)[012]_);", RegexOptions.CultureInvariant);
     private static readonly Regex PixelInput = new(@"@builtin\(position\) (\w+):", RegexOptions.CultureInvariant);
 

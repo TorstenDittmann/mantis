@@ -81,9 +81,13 @@ public sealed class ShaderFeatureTests
         Assert.DoesNotContain("sampleSunLayers(", single);
     }
 
-    [Fact]
-    public void EveryProgramOfAResidentPageCanDissolve()
+    // Windows checkouts can have the other line ends.
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public void EveryProgramOfAResidentPageCanDissolve(string end)
     {
+        string Embedded(string name) => ShaderFeatureTests.Embedded(name).ReplaceLineEndings(end);
         foreach (var (name, inputs) in new[]
         {
             ("lit", 1), ("mapped", 1), ("custom", 1), ("custommapped", 1), ("litbaked", 1), ("scene", 1), ("shadow", 1),
@@ -100,7 +104,7 @@ public sealed class ShaderFeatureTests
             { "lit", "mapped", "scene", "shadow", "cutout", "impostor", "impostordepth", "motion", "motionmapped", "impostormotion" })
         {
             string code = GpuHost.DissolveFragment(Embedded(name + ".frag"));
-            Assert.Matches(@"fn main\(.*@location\(13\).*\{\n    mantisDissolve\(\w+\.xy, mantisPart\);", code);
+            Assert.Matches(@"fn main\(.*@location\(13\).*\{\r?\n    mantisDissolve\(\w+\.xy, mantisPart\);", code);
         }
         // Surfaces that were prepared for an early engine fill the slot.
         Assert.Throws<InvalidOperationException>(() => GpuHost.DissolveVertex(Embedded("legacy.vert")));
