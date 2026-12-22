@@ -30,6 +30,9 @@ internal static class StoneLook
     public static readonly ShaderMaterial Iron = Store.Surface("outside_iron").CreateMaterial(new PbrMaterial(Vector4.One, 1, .5f));
     public static readonly ShaderMaterial Bark = Wood.With("tone", new Vector4(.052f, .042f, .036f, .9f)).With("other", new Vector4(.085f, .082f, .08f, .8f));
     public static readonly ShaderMaterial Rope = Wood.With("tone", new Vector4(.13f, .10f, .07f, .95f)).With("other", new Vector4(.17f, .15f, .125f, .8f));
+    /// <summary>Oak that went through a fire, and the pale shafts of arrows.</summary>
+    public static readonly ShaderMaterial Charred = Wood.With("tone", new Vector4(.022f, .019f, .018f, .8f)).With("other", new Vector4(.055f, .052f, .05f, .6f));
+    public static readonly ShaderMaterial Shaft = Wood.With("tone", new Vector4(.30f, .25f, .18f, .8f)).With("other", new Vector4(.36f, .34f, .30f, .6f)).With("coat", new Vector4(0, 0, .3f, .2f));
     /// <summary>Cloth in the lord's red, and waxed leather.</summary>
     public static readonly ShaderMaterial Banner = Store.Surface("outside_cloth").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f));
     public static readonly ShaderMaterial Leather = Banner.With("tone", new Vector4(.035f, .026f, .021f, .62f)).With("other", new Vector4(.10f, .085f, .07f, .8f)).With("coat", new Vector4(1, 0, .5f, .7f));
@@ -37,6 +40,8 @@ internal static class StoneLook
     public static readonly ShaderMaterial Rubble = Weathered.With("tone", new Vector4(.145f, .145f, .145f, .9f)).With("other", new Vector4(.19f, .175f, .15f, .8f)).With("coat", new Vector4(1, .9f, .8f, 1));
     public static readonly ShaderMaterial Slate = Weathered.With("tone", new Vector4(.062f, .066f, .078f, .66f)).With("other", new Vector4(.085f, .078f, .08f, .9f)).With("coat", new Vector4(1.15f, .5f, .9f, .6f));
     public static readonly ShaderMaterial Coal = Rock.With("tone", new Vector4(.018f, .016f, .015f, .8f)).With("other", new Vector4(.05f, .045f, .04f, .7f)).With("coat", Vector4.Zero);
+    /// <summary>Bell bronze that has gone green.</summary>
+    public static readonly ShaderMaterial Bronze = Iron.With("tone", new Vector4(.21f, .145f, .07f, .42f)).With("other", new Vector4(.055f, .10f, .078f, .95f));
     /// <summary>Ground under snow. The vertex color says how deep it lies and whether setts are below.</summary>
     public static readonly ShaderMaterial Ground = Store.Surface("outside_snow").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f)).With("ashlar", Ashlar).With("cliff", Cliff);
 }

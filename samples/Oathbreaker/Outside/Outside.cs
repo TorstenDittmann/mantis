@@ -12,16 +12,21 @@ internal sealed partial class Outside : Place
     private Keep? _keep;
     private ResidentScene? _land;
     private readonly Gatehouse _gate = new();
+    private readonly BellTower _tower = new();
 
     public override void Lay(Level level) => LaySolids(level);
-    public override void Tick(World world) => _gate.Tick(world);
+    public override void Reset() => _tower.Reset();
+    public override void Tick(World world) { _gate.Tick(world); _tower.Tick(world); }
+    public override string? Offer(World world, Vector3 feet, float yaw) => BellTower.Offer(feet);
+    public override void Use(World world, Vector3 feet, float yaw) => BellTower.Use(world, feet);
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         if (scene.LodPixelError == 0) scene.LodPixelError = 1;
         if (_land == null) Build();
-        _keep!.AppendTo(scene); _land!.AppendTo(scene); _stone!.AppendTo(scene); _gate.Draw(scene, sight, sight.Blend);
+        _keep!.AppendTo(scene); _land!.AppendTo(scene); _stone!.AppendTo(scene); _gate.Draw(scene, sight, sight.Blend); _tower.Draw(scene, sight, sight.Blend);
         foreach (var c in PassThings.Cairns) sight.Fires.Add(new(Flame.Blue, new(c.X, Pass.Road(c.Z) + .50f, c.Z), 1.15f));
+        foreach (var c in Ward.Candles) sight.Fires.Add(new(Flame.Candle, c + new Vector3(0, .1f, 0)));
     }
 
     private void Build()
@@ -30,12 +35,10 @@ internal sealed partial class Outside : Place
         // Only walls and ground keep light away. Things that stand about would darken themselves.
         var stone = new Masonry(StoneLook.Weathered) { Light = new(_walls) };
         PassThings.Build(stone); Crossing.Build(stone, far); Gatehouse.Build(stone);
-        var way = new Masonry.Way(3, p => p.Y < 1.6f ? .8f : .06f, p => p.Y > 7 ? .06f : .004f, p => Relief.Smooth(1.2f, 0, p.Y) * .6f);
-        stone.Wall(new(-WardHalf, WardSouth), new(-WardHalf, TowerSouth), 0, Walk, way);
-        stone.Core(new(-WardHalf - WallThick, -2, TowerSouth), new(-WardHalf - .12f, Walk - .1f, WardSouth));
+        Curtain.Build(stone); Ward.Build(stone); BellTower.Build(stone); Sanctuary.Build(stone, far);
         long laid = clock.ElapsedMilliseconds; stone.Finish(); long finished = clock.ElapsedMilliseconds;
         Pass.Rocks(land); PassThings.Firs(land);
-        var ground = new Shape(); Pass.Ground(ground); Crossing.Ground(ground); Gatehouse.Ground(ground); land.Add(new Batch(ground.Finish(StoneLook.Ground), [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Color });
+        var ground = new Shape(); Pass.Ground(ground); Crossing.Ground(ground); Gatehouse.Ground(ground); Ward.Ground(ground); Curtain.Ground(ground); BellTower.Ground(ground); land.Add(new Batch(ground.Finish(StoneLook.Ground), [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Color });
         Distant(far, land); _keep = new(); _stone = stone; _land = land;
         Console.Error.WriteLine($"outside: {stone.StoneCount} stones, {stone.Triangles:N0} triangles; laid {laid} ms, finished {finished} ms, all {clock.ElapsedMilliseconds} ms");
     }

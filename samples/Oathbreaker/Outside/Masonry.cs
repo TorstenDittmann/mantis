@@ -69,7 +69,8 @@ internal sealed class Masonry
     /// <param name="Boss">Share of rough bosses at a height.</param>
     /// <param name="Loss">How likely a stone is missing at a point.</param>
     /// <param name="Wet">Damp from 0 to 1 at a point.</param>
-    public sealed record Way(int Seed = 1, Func<Vector3, float>? Boss = null, Func<Vector3, float>? Loss = null, Func<Vector3, float>? Wet = null, float Sky = 1, ShaderMaterial? Look = null);
+    /// <param name="Scale">Two or three lays larger stones, for walls that are only seen from afar.</param>
+    public sealed record Way(int Seed = 1, Func<Vector3, float>? Boss = null, Func<Vector3, float>? Loss = null, Func<Vector3, float>? Wet = null, float Sky = 1, ShaderMaterial? Look = null, int Scale = 1);
 
     /// <summary>
     /// A wall face from <paramref name="foot"/> along a path. <paramref name="path"/> gives the place and the outward normal for a distance
@@ -78,9 +79,9 @@ internal sealed class Masonry
     public void Face(float length, float bottom, float top, Func<float, (Vector3 At, Vector3 Out)> path, Way way, params ReadOnlySpan<Gap> gaps)
     {
         List<float> before = [], now = []; List<(float, float)> runs = [];
-        for (int k = CourseAt(bottom + .001f); Joint(k) < top - .001f; k++)
+        int big = way.Scale; for (int k = CourseAt(bottom + .001f); Joint(k) < top - .001f; k += big)
         {
-            float low = Max(bottom, Joint(k)), high = Min(top, Joint(k + 1)), tall = high - low, middle = (low + high) / 2; if (tall < .07f) continue;
+            float low = Max(bottom, Joint(k)), high = Min(top, Joint(k + big)), tall = high - low, middle = (low + high) / 2; if (tall < .07f) continue;
             var dice = new Dice(way.Seed, k, 91); (before, now) = (now, before); now.Clear();
             runs.Clear(); runs.Add((0, length));
             foreach (var gap in gaps)
@@ -94,16 +95,16 @@ internal sealed class Masonry
                 while (u < end - .02f)
                 {
                     float left = end - u, wide = left;
-                    if (left > 1.05f)
+                    if (left > 1.05f * big)
                         for (int attempt = 0; attempt < 5; attempt++)
                         {
-                            wide = Lengths[dice.Pick(4)] * dice.Range(.9f, 1.12f) * Math.Clamp(tall / Tall, .75f, 1.1f); if (left - wide < .32f) wide = left * .5f;
+                            wide = Lengths[dice.Pick(4)] * big * dice.Range(.9f, 1.12f) * Math.Clamp(tall / Tall / big, .75f, 1.1f); if (left - wide < .32f * big) wide = left * .5f;
                             float joint = u + wide; bool clear = true; foreach (float j in before) if (Abs(j - joint) < .09f) clear = false; if (clear) break;
                         }
-                    else if (left > .8f && dice.Chance(.6f)) wide = left * dice.Range(.42f, .58f);
+                    else if (left > .8f * big && dice.Chance(.6f)) wide = left * dice.Range(.42f, .58f);
                     var (at, n) = path(u + wide / 2); at.Y = middle; now.Add(u + wide); u += wide;
                     if (way.Loss != null && dice.Next() < way.Loss(at)) continue;
-                    bool boss = way.Boss != null && dice.Next() < way.Boss(at); int size = 0; for (int i = 1; i < 4; i++) if (Abs(Lengths[i] - wide) < Abs(Lengths[size] - wide)) size = i;
+                    bool boss = way.Boss != null && dice.Next() < way.Boss(at); int size = 0; for (int i = 1; i < 4; i++) if (Abs(Lengths[i] * big - wide) < Abs(Lengths[size] * big - wide)) size = i;
                     int kind = (size * Variants + dice.Pick(Variants)) * 2 + (boss ? 1 : 0);
                     var up = Vector3.UnitY; var along = Vector3.Cross(up, n); float turn = dice.Chance(.5f) ? PI : 0;
                     var spin = Matrix4x4.CreateScale(wide / Lengths[size], tall / Tall, 1) * Matrix4x4.CreateRotationZ(turn + dice.Swing(.006f)) * Matrix4x4.CreateTranslation(0, 0, dice.Swing(.007f) - (dice.Chance(.04f) ? .02f : 0));

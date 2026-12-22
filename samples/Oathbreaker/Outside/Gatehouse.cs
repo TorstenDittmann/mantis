@@ -105,21 +105,13 @@ internal sealed class Gatehouse
         var north = Kit.Line(new(Wide, GateNorth), new(-Wide, GateNorth)); var holes = new List<Gap> { Door(Wide), Head(Wide) }; uint n = 1400;
         st.Arch(new(0, Spring, GateNorth + .38f), Vector3.UnitX, Vector3.UnitZ, GateHalf, ring, 1.0f, 2, 1401, bevel: .03f, stone: .44f); foreach (int s in (int[])[-1, 1]) for (int k = 0; k < 7; k++) { float h = Spring / 7, w = (k & 1) == 0 ? .74f : .5f; st.Block(new Vector3(s * (GateHalf + w / 2 - .01f), (k + .5f) * h, GateNorth + .32f), new(w, h - .012f, .92f), Quaternion.Identity, (uint)(1410 + k + (s > 0 ? 20 : 0)), .028f, .012f, .45f); }
         foreach (float u in (float[])[4.1f, 8.2f, 18.8f, 22.9f]) holes.Add(Kit.Slit(st, north, u, 9.8f, ++n)); foreach (float u in (float[])[3.2f, 23.8f]) holes.Add(Kit.Slit(st, north, u, 2.6f, ++n));
-        foreach (float x in (float[])[-4.6f, 0, 4.6f]) { holes.Add(new(Wide + x - .62f - .28f, Wide + x + .62f + .28f, 7.6f, 9.6f)); holes.Add(new(Wide + x - .62f - .28f, Wide + x + .62f + .28f, 9.6f, 9.6f + 1.35f, 9.6f, true, 1.55f)); Pointed(st, new(x, 7.6f, GateNorth), -Vector3.UnitZ, .62f, 2.0f, 1.27f, 1450 + (uint)(x * 4 + 40)); }
+        foreach (float x in (float[])[-4.6f, 0, 4.6f]) { Kit.Opening(holes, Wide - x, 7.6f, .62f, 2, 1.27f); Kit.Pointed(st, new(x, 7.6f, GateNorth), -Vector3.UnitZ, .62f, 2.0f, 1.27f, 1450 + (uint)(x * 4 + 40)); }
         st.Wall(new(Wide, GateNorth), new(-Wide, GateNorth), -.4f, Roof, way with { Seed = 44 }, [.. holes]); Kit.String(st, north, 0, 2 * Wide, 6.7f, 1480); Kit.Battlement(st, north, 0, 2 * Wide, Roof + .35f, 1490, over: .38f, loss: .3f);
         foreach (int s in (int[])[-1, 1]) { var side = s < 0 ? Kit.Line(new(-Wide, GateNorth), new(-Wide, TowerZ)) : Kit.Line(new(Wide, TowerZ), new(Wide, GateNorth)); st.Wall(new(s * Wide, s < 0 ? GateNorth : TowerZ), new(s * Wide, s < 0 ? TowerZ : GateNorth), -8, Roof, way with { Seed = 50 + s }); Kit.Corner(st, s * Wide, GateNorth, -s, 1, -.4f, Roof, (uint)(1500 + s)); Kit.Battlement(st, side, 0, TowerZ - GateNorth, Roof + .35f, (uint)(1520 + s), over: .38f, loss: .3f); }
         st.Core(new(-Wide + .13f, -8, GateNorth + .13f), new(-GateHalf - .5f, Roof, TowerZ)); st.Core(new(GateHalf + .5f, -8, GateNorth + .13f), new(Wide - .13f, Roof, TowerZ)); st.Core(new(-GateTowerX, -2, TowerZ - .1f), new(-GateHalf - .5f, Roof, GateSouth - .13f)); st.Core(new(GateHalf + .5f, -2, TowerZ - .1f), new(GateTowerX, Roof, GateSouth - .13f)); st.Core(new(-GateHalf - .5f, GateTall + .55f, GateNorth + .13f), new(GateHalf + .5f, Roof, GateSouth - .13f));
         Kit.Brazier(st, Hearth, 1600, 0);
         foreach (int s in (int[])[-1, 1]) Kit.Torch(st, new(s * 3.45f, 2.75f, GateSouth), Vector3.UnitZ, (uint)(1610 + s));
         Hangings(st);
-    }
-
-    /// <summary>A pointed blind window: two orders of stone around a dark niche, for walls that keep the weather out.</summary>
-    public static void Pointed(Masonry st, Vector3 sill, Vector3 outward, float half, float jamb, float rise, uint seed, float deep = .55f)
-    {
-        var along = Vector3.Cross(Vector3.UnitY, outward); float radius = (half * half + rise * rise) / (2 * half); var turn = Quaternion.CreateFromRotationMatrix(new(along.X, along.Y, along.Z, 0, 0, 1, 0, 0, outward.X, outward.Y, outward.Z, 0, 0, 0, 0, 1));
-        st.Arch(sill + new Vector3(0, jamb, 0) - outward * (deep / 2 - .05f), along, outward, half, .30f, deep, 1, seed, radius, .3f); foreach (int s in (int[])[-1, 1]) for (int k = 0; k < 5; k++) { float h = jamb / 5; st.Block(sill + along * s * (half + .14f) + new Vector3(0, (k + .5f) * h, 0) - outward * (deep / 2 - .05f), new(.29f, h - .01f, deep), turn, seed * 3 + (uint)(k + (s > 0 ? 9 : 0)), .022f, .008f, .3f); }
-        st.Block(sill - new Vector3(0, .13f, 0) - outward * (deep / 2 - .12f), new(half * 2 + .9f, .26f, deep + .12f), turn, seed * 3 + 30, .026f, .01f, .4f);
     }
 
     private static void Balcony(Masonry st, Vector3 at)
