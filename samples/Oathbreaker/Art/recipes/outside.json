@@ -1,0 +1,20 @@
+{
+  "scenes": { "outside_maps": "outside/maps.glb" },
+  "surfaces": {
+    "outside_stone": {
+      "source": "outside/stone.glsl",
+      "parameters": { "tone": [0.20, 0.195, 0.185, 0.86], "other": [0.255, 0.235, 0.20, 0.7], "coat": [1, 0.6, 0.8, 0.9], "span": [0.95, 1, 0.42, 1.5] },
+      "textures": { "ashlar": "2d" }
+    },
+    "outside_courses": {
+      "source": "outside/stone.glsl", "defines": ["COURSES"],
+      "parameters": { "tone": [0.20, 0.195, 0.185, 0.86], "other": [0.255, 0.235, 0.20, 0.7], "coat": [1, 0.6, 0.8, 0.9], "span": [1.9, 1, 0.42, 1.5] },
+      "textures": { "ashlar": "2d" }
+    },
+    "outside_rock": {
+      "source": "outside/rock.glsl",
+      "parameters": { "tone": [0.105, 0.108, 0.115, 0.88], "other": [0.17, 0.155, 0.135, 0.8], "coat": [1, 0.4, 0.8, 0.9], "span": [9, 2.6, 1, 0] },
+      "textures": { "cliff": "2d", "ashlar": "2d" }
+    }
+  }
+}
