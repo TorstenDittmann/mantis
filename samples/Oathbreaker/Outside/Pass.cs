@@ -79,18 +79,21 @@ internal static class Pass
     private static readonly Vector2[] Outline = [new(-26.2f, 36), new(-15, 36), new(-14.4f, 43.4f), new(-8.6f, 44.4f), new(-7.4f, 51.2f), new(7.4f, 51.2f), new(8.6f, 44.4f), new(14.4f, 43.4f), new(15, 36), new(26.2f, 36), new(26.4f, 8), new(26, -18), new(25, -44), new(20, -54), new(19, -78), new(18, -104), new(0, -106), new(-18, -104), new(-19, -76), new(-18, -48), new(-17.5f, -26), new(-30.6f, -22), new(-30.6f, -10.5f), new(-26.4f, -8)];
     private static void Mount(Shape shape)
     {
-        var run = new float[Outline.Length + 1]; for (int i = 0; i < Outline.Length; i++) run[i + 1] = run[i] + Vector2.Distance(Outline[i], Outline[(i + 1) % Outline.Length]); float all = run[^1];
-        (Vector2 At, Vector2 Out) Rim(float u)
+        var run = new float[Outline.Length + 1]; for (int i = 0; i < Outline.Length; i++) run[i + 1] = run[i] + Vector2.Distance(Outline[i], Outline[(i + 1) % Outline.Length]); float all = run[^1], front = run[9];
+        Vector2 On(float t) { t = (t % all + all) % all; int i = 0; while (run[i + 1] < t && i < Outline.Length - 1) i++; return Vector2.Lerp(Outline[i], Outline[(i + 1) % Outline.Length], (t - run[i]) / (run[i + 1] - run[i])); }
+        // Deeper down the outline grows round. Pushed outward as it is, the rock would fold over itself in the corners beside the bridge.
+        Vector2 Round(float t, float reach) { if (reach < .05f) return On(t); var sum = Vector2.Zero; float weight = 0; for (int k = -4; k <= 4; k++) { float w = 1 - k * k / 25f; sum += w * On(t + k * reach / 4); weight += w; } return sum / weight; }
+        (Vector2 At, Vector2 Out) Rim(float t, float down)
         {
-            Vector2 On(float t) { t = (t % 1 + 1) % 1 * all; int i = 0; while (run[i + 1] < t && i < Outline.Length - 1) i++; return Vector2.Lerp(Outline[i], Outline[(i + 1) % Outline.Length], (t - run[i]) / (run[i + 1] - run[i])); }
-            var at = On(u); var d = On(u + .012f) - On(u - .012f); d = Vector2.Normalize(d); return (at, new(-d.Y, d.X));
+            float reach = 9 * Relief.Smooth(.3f, 7, down); var d = Vector2.Normalize(Round(t + 2.6f, reach) - Round(t - 2.6f, reach)); return (Round(t, reach), new(-d.Y, d.X));
         }
         static float Top(Vector2 p) => p.Y > 37 && Abs(p.X) < 14 ? float.Lerp(-1.2f, -5.2f, Relief.Smooth(42, 50, p.Y)) : p.Y < -40 ? -1.5f : -2.2f;
-        Crag.Sheet(shape, 330, 92, (u, v) =>
+        // Half of all cells go to the front, where the player walks past.
+        Crag.Sheet(shape, 480, 92, (u, v) =>
         {
-            var (at, o) = Rim(u); float top = Top(at), down = 122 * Pow(1 - v, 1.45f), spread = .16f * down + 1.8f * Relief.Smooth(0, 3, down) + 3 * Relief.Noise(new(at.X * .07f, down * .04f, at.Y * .07f), 3) * Relief.Smooth(2, 12, down) - 1.6f * Relief.Smooth(1.2f, 0, down);
+            float down = 122 * Pow(1 - v, 1.45f), t = u < .5f ? u * 2 * front : front + (u * 2 - 1) * (all - front); var (at, o) = Rim(t, down); float top = Top(On(t)), spread = .16f * down + 1.8f * Relief.Smooth(0, 3, down) + 3 * Relief.Noise(new(at.X * .07f, down * .04f, at.Y * .07f), 3) * Relief.Smooth(2, 12, down) - 1.6f * Relief.Smooth(1.2f, 0, down);
             return new(at.X + o.X * spread, top - down, at.Y + o.Y * spread);
-        }, (_, v) => .5f + 7 * Relief.Smooth(1, .8f, v), 9, 61, closed: true);
+        }, (u, v) => .5f + (u is > .06f and < .44f ? 4.5f : 7) * Relief.Smooth(1, .8f, v), 7, 61, closed: true);
     }
 
     // ---------------------------------------------------------------- snow on the road
