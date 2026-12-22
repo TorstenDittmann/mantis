@@ -15,6 +15,8 @@ internal sealed class Night
     private readonly ShaderMaterial _sky;
     private readonly ScreenEffect _film;
     private readonly EnvironmentMap _open = Skies.Bake(Skies.Night);
+    // The morning: its light outside and in the hall, made on the first step of the dawn, and the last step between night and day.
+    private EnvironmentMap? _day, _lit; private (int Step, EnvironmentMap Open, ReflectionProbe Hall) _morning;
     private readonly ReflectionProbe[] _rooms;
     private readonly Fires _fires;
     private readonly Effects _effects;
@@ -83,13 +85,19 @@ internal sealed class Night
     /// <summary>Called when everything solid is in the picture: flames, effects and the lamps, then the order of what one can see through.</summary>
     public void Finish(Scene scene, World world, in Sight sight)
     {
-        var mood = Mood.At(sight.Eye); bool open = world.Facts.Contains("roof-open");
-        _shade.Draw(scene, sight.Blend); if (world.Hero.Feet.Z < HallSouth) _shade.Beam(sight.Lights, 2.4f);
+        var mood = Mood.At(sight.Eye); var holes = world.Level.Holes;
+        _shade.Draw(scene, sight.Blend); if (world.Hero.Feet.Z < HallSouth) _shade.Beam(sight.Lights, 2.4f * (1 - Skies.Smooth(0, .3f, world.Dawn.Up)));
         _effects.Bats(scene, sight); _effects.Ground(scene, sight); _mist.Draw(scene, world, sight, 1);
-        _snow.Draw(scene, sight, _wind.At(sight.Eye), open && sight.Eye.Z < HallSouth ? .7f : mood.Snow, open, Roofs);
+        _snow.Draw(scene, sight, _wind.At(sight.Eye), holes.Count > 0 && sight.Eye.Z < HallSouth ? .7f : mood.Snow, holes, Roofs);
         _fires.Draw(scene, sight, _wind); _effects.Air(scene, sight, _wind);
         scene.LocalLights = [.. sight.Lights];
         scene.SortTransparent(sight.Eye);
+    }
+
+    private (int, EnvironmentMap, ReflectionProbe) Morning(float day, int step)
+    {
+        _day ??= Skies.Bake(Skies.Dawn); _lit ??= Skies.Bake(Skies.Room(new(.16f, .095f, .060f), new(.12f, .11f, .13f), (new(.1f, .45f, -1), .45f, new(2.2f, 1.15f, .55f)), (new(.1f, 1, -.3f), .5f, new(.55f, .50f, .55f))));
+        return (step, Skies.Between(_open, _day, day), _rooms[2] with { Map = Skies.Between(_rooms[2].Map, _lit, day) });
     }
 
     /// <summary>Called first: the light, the air and the sky at the eye.</summary>
@@ -97,13 +105,30 @@ internal sealed class Night
     {
         var mood = Mood.At(sight.Eye); float time = sight.Seconds; var (toKey, open) = Key(sight.Eye);
         scene.ClearColor = new(.004f, .006f, .012f, 1);
+        // The sun takes over from the moon while its light is still nothing, so no shadow jumps.
+        float up = float.Lerp(world.Dawn.Before, world.Dawn.Up, sight.Blend), day = Skies.Smooth(.06f, .7f, up);
+        if (up > 0)
+        {
+            toKey = up < .06f ? toKey : Daybreak.ToSun(up); open = 1; var sun = Vector3.Lerp(new(3.4f, 1.25f, .38f), new(5.4f, 3.7f, 2.2f), Skies.Smooth(.2f, 1, up));
+            mood = mood with
+            {
+                Moon = up < .06f ? mood.Moon * (1 - up / .06f) : sun * Skies.Smooth(.06f, .34f, up), Exposure = float.Lerp(mood.Exposure, .30f, day), Air = Vector3.Lerp(mood.Air, new(.045f, .028f, .020f), day), Shafts = float.Lerp(mood.Shafts, .30f, day),
+                Fog = float.Lerp(mood.Fog, .026f, day), Red = mood.Red * (1 - day), Warmth = float.Lerp(mood.Warmth, .10f, day), Contrast = float.Lerp(mood.Contrast, 1.05f, day), Vignette = mood.Vignette * (1 - .4f * day),
+            };
+        }
         scene.HdrExposure = mood.Exposure;
         scene.SunLight = mood.Moon * open;
         scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Forward * 14, toKey, 60), new(sight.Eye, time), new(toKey, 1), default, default);
         // The moon stands low and the castle tall, so casters reach far.
         scene.SunShadows = new SunShadows { Cascades = 4, Distance = 90, Resolution = 2048, Softness = .035f, ContactLength = .3f, CasterReach = 130, ReuseTiles = true, SplitBlend = .82f };
-        scene.Environment = new EnvironmentLighting(_open, 0, mood.Fill);
-        scene.ReflectionProbes.Clear(); scene.ReflectionProbes.AddRange(_rooms);
+        var hall = _rooms[2]; var around = _open;
+        if (up > 0)
+        {
+            int step = (int)MathF.Round(day * 24); if (_morning.Step != step || _morning.Open == null) _morning = Morning(step / 24f, step);
+            (around, hall) = (_morning.Open, _morning.Hall);
+        }
+        scene.Environment = new EnvironmentLighting(around, 0, mood.Fill);
+        scene.ReflectionProbes.Clear(); scene.ReflectionProbes.AddRange([_rooms[0], _rooms[1], hall, _rooms[3]]);
         scene.LocalShadowBudget = 36;
 
         var wind = WindField.Steady(mood.Wind, mood.Gusts, time); scene.Wind = _wind = wind;
@@ -112,7 +137,7 @@ internal sealed class Night
         scene.Atmosphere = new Atmosphere
         {
             Density = mood.Fog, Height = mood.Floor, Falloff = mood.Thin, Distance = mood.Reach, Ambient = mood.Air, SunIntensity = mood.Shafts, LocalLights = mood.Halos,
-            Anisotropy = .62f, Albedo = new(.88f, .92f, .97f), HalfResolution = true,
+            Anisotropy = .62f, Albedo = new(.88f, .92f, .97f), HalfResolution = !Still, Steps = Still ? 64 : 0,
         };
         scene.AmbientOcclusion = new AmbientOcclusion(.8f, 1.5f) { HalfResolution = true };
         scene.Bloom = new Bloom(1.05f, .42f, .74f, .55f);
@@ -120,7 +145,7 @@ internal sealed class Night
         scene.Temporal = Still ? null : new TemporalAntialiasing(.9f) { ShareDepth = true };
         scene.Lens = new Lens { Screen = _film.With("look", new Vector4(.022f, mood.Vignette, 0, 0)), Time = time };
 
-        var sky = _sky.With("moon", new Vector4(ToMoon, .0785f)).With("rise", new Vector4(ToDawn, 0)).With("tide", new Vector4(mood.Red, mood.Cover, 1, 1));
+        var sky = _sky.With("moon", new Vector4(ToMoon, .0785f)).With("rise", new Vector4(Daybreak.ToSun(up), Skies.Smooth(0, .5f, up))).With("tide", new Vector4(mood.Red, mood.Cover, 1, 1));
         scene.Batches.Add(new(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Surface = Surface.Sky, Shading = sky }, [new(Matrix4x4.CreateScale(100), Vector4.One)]) { Passes = RenderPass.Color, Id = "sky" });
     }
 }

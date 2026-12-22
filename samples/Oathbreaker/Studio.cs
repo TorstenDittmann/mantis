@@ -11,11 +11,13 @@ namespace MantisProject;
 ///   OATH_GREY=1                   draw the solids as plain boxes
 ///   OATH_STAGE=sheet              contact sheets of movements, see <see cref="Sheet"/>
 ///   OATH_CUE=clash,parry          say these cues in turn, one a second from tick 20, at chest height a step before the player
+///   OATH_DAWN=0.6                 the morning, from 0 to 1, without the story that leads to it
 /// </summary>
 internal static class Studio
 {
     public static readonly string? Stage = Environment.GetEnvironmentVariable("OATH_STAGE");
     public static readonly bool Grey = Environment.GetEnvironmentVariable("OATH_GREY") is "1";
+    public static readonly float? Dawn = float.TryParse(Environment.GetEnvironmentVariable("OATH_DAWN"), CultureInfo.InvariantCulture, out float up) ? up : null;
     public static readonly CameraPose? Eye = Read(Environment.GetEnvironmentVariable("OATH_EYE"));
 
     private static readonly string[] Cues = Environment.GetEnvironmentVariable("OATH_CUE")?.Split(',') ?? [];
