@@ -215,8 +215,8 @@ internal sealed class Overlay
     {
         if (tale.Line is not { } line || !tale.World.Settings.Subtitles || tale.Paused) return;
         float age = tale.Clock - tale.LineSince, alpha = Rise(0, 9, age) * (1 - Rise(line.Length - 14, line.Length, age)); if (alpha <= .004f) return;
-        // Between the gauges on the left and the edge, below the knight's feet.
-        float most = tale.Cutscene != null ? 820 : 600; var words = Lay(line.Text, 25, Plain, 0, TextAlign.Center, most); float y = H - (tale.Cutscene != null ? 112 : 58) - words.Height;
+        // In play between the gauges on the left and the edge, below the knight's feet. In a cutscene on the black bar, so that no word lies on a face.
+        float most = tale.Cutscene != null ? 820 : 600; var words = Lay(line.Text, 25, Plain, 0, TextAlign.Center, most); float y = H - (tale.Cutscene != null ? 22 : 58) - words.Height;
         Shade(W / 2, y + words.Height / 2 - 6, words.Width * 1.5f + 160, words.Height + 90, .5f * alpha); Say(W / 2, y - 25, line.Who, 17, Brass, .95f * alpha, .5f, Capitals, .08f); Say(W / 2, y, line.Text, 25, Bone, alpha, .5f, width: most);
     }
 
