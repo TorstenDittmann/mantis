@@ -16,7 +16,7 @@ internal sealed class Player
 
     /// <summary>
     /// Mouse left strikes and held strikes hard, E strikes hard at once, mouse right guards, space dodges or climbs, shift
-    /// sprints, Q locks on, R drinks and F acts. On a pad light is the right shoulder, heavy the right trigger, guard the
+    /// sprints, C or control walks softly, Q locks on, R drinks and F acts. On a pad light is the right shoulder, heavy the right trigger, guard the
     /// left shoulder and lock on a click of the right stick.
     /// </summary>
     public static readonly CommandBindings Bindings = CommandBindings.Default
@@ -42,10 +42,10 @@ internal sealed class Player
         bool heavy = input.Lean > .5, strikes = Held(PlayerButtons.Fire); var act = Act.None; _held = strikes || heavy ? _held + 1 : 0;
         if (Down(PlayerButtons.Fire)) act = Act.Light; else if (strikes && _held == HoldFor || heavy && _held == 1) act = Act.Heavy;
         if (Down(PlayerButtons.Jump)) act = Act.Dodge; else if (Down(PlayerButtons.Reload)) act = Act.Heal; else if (Down(PlayerButtons.Vault)) act = Act.Bash;
-        _sprintHeld = Held(PlayerButtons.Sprint); var pace = _sprintHeld && move != default ? Pace.Sprint : move.Length() < .55f ? Pace.Walk : Pace.Run;
+        _sprintHeld = Held(PlayerButtons.Sprint); var pace = _sprintHeld && move != default ? Pace.Sprint : move.Length() < .55f || Held(PlayerButtons.Crouch) ? Pace.Walk : Pace.Run;
 
         // Without a lock the blow still finds the foe that the stick, or else the camera, points at.
-        if (Lock == null && (act is Act.Light or Act.Heavy or Act.Bash || Held(PlayerButtons.Aim) || hero.Target is not { Alive: true })) hero.Target = Nearest(world, hero, move != default ? new(move.X, 0, move.Y) : hero.Heading, 4.2f, .2f);
+        if (Lock == null && (act is Act.Light or Act.Heavy or Act.Bash || Held(PlayerButtons.Aim) || hero.Target is not { Alive: true })) hero.Target = Aimed(world, hero, move != default ? new(move.X, 0, move.Y) : hero.Heading);
         else if (Lock != null) hero.Target = Lock;
         bool faces = Lock != null || hero.Target is { Alive: true } near && Vector3.Distance(near.Feet, hero.Feet) < 4.5f && (hero.Doing == Doing.Moving && hero.Motion is { Cuts.Length: > 0 } || Held(PlayerButtons.Aim));
         return new(pace == Pace.Walk && move != default ? move / Max(.55f, move.Length()) * Min(1, move.Length() / .55f) : move, pace, faces ? hero.Target?.Middle : null, act, Held(PlayerButtons.Aim), strikes || heavy, Held(PlayerButtons.Jump));
@@ -70,6 +70,9 @@ internal sealed class Player
         }
         if (next != null) { Lock = next; _flick = 18; }
     }
+
+    /// <summary>The foe that a blow in this direction is meant for.</summary>
+    public static Fighter? Aimed(World world, Fighter hero, Vector3 way) => Nearest(world, hero, way, 4.2f, .2f);
 
     private static Fighter? Nearest(World world, Fighter hero, Vector3 way, float far, float front)
     {

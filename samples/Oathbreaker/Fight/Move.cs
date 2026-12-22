@@ -169,6 +169,10 @@ internal sealed record Pair(Move Mine, Move Theirs, float Distance, int Wound, f
 {
     /// <summary>The tick at which the second body is let go. If the wound killed it, it falls then.</summary>
     public int Loose { get; init; } = Wound;
+    /// <summary>The second body looks the same way, because it is taken from behind.</summary>
+    public bool Behind { get; init; }
+    /// <summary>The second body stays where it lies, and the first one steps up to it.</summary>
+    public bool Lies { get; init; }
     /// <summary>Which way it throws a body that dies of it, in metres a second as the attacker sees it.</summary>
     public Vector3 Throws { get; init; } = new(0, 0, 2.5f);
 }

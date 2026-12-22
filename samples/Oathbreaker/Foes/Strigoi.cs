@@ -102,6 +102,11 @@ internal static class Strigoi
         At(0, Low), At(10, B(V(0, .70f, -.10f), V(0, 30, 0), V(0, 62, 0), V(0, 50, 0), new(V(.34f, .60f, .30f), V(.2f, -.9f, .3f), V(-1, 0, 0), .5f, .5f), new(V(-.34f, .60f, .30f), V(-.2f, -.9f, .3f), V(1, 0, 0), .5f, .5f), .1f)),
         At(18, B(V(0, .84f, -.04f), V(0, 8, 0), V(0, 20, 0), V(0, -8, 0), new(V(.62f, .92f, .10f), V(.7f, -.4f, .4f), V(-.2f, 0, 1), .8f, .1f), new(V(-.62f, .92f, .10f), V(-.7f, -.4f, .4f), V(.2f, 0, 1), .8f, .1f), 1.0f)), At(38, B(V(.02f, .82f, -.02f), V(0, 10, 0), V(5, 26, 3), V(6, -4, 10), new(V(.60f, .86f, .14f), V(.7f, -.4f, .5f), V(-.2f, 0, 1), .8f, 0), new(V(-.62f, .90f, .12f), V(-.7f, -.4f, .5f), V(.2f, 0, 1), .8f, 0), .95f)), At(58, Low));
 
+    private static readonly Beast Asleep = Prowl.Curled(0), Pinned = B(V(0, .20f, -.14f), V(-6, 0, 0), V(8, 34, 4), V(10, -40, 12), new(V(.52f, .42f, .40f), V(.7f, .1f, .7f), V(-.3f, -.9f, .3f), .9f, -.25f), new(V(-.50f, .36f, .46f), V(-.6f, .1f, .8f), V(.3f, -.9f, .3f), .9f, -.25f), 1.0f, new(V(.20f, 0, .40f), .3f, .1f), new(V(-.17f, 0, .28f), -.3f, .3f));
+    /// <summary>The sword comes down through it in its sleep.</summary>
+    public static readonly Move Staked = Draw(new("staked", 84) { Notes = [new(27, "hiss", 1.2f, Rig.Head)] },
+        At(0, Asleep, 1), At(26, Asleep, 1, true), At(29, Pinned, 1), At(35, Pinned with { Chest = V(4, 42, -6) * (PI / 180), Head = V(-14, -30, -16) * (PI / 180), PalmL = V(.44f, .58f, .36f), PalmR = V(-.40f, .22f, .52f) }, 1), At(42, Pinned with { Jaw = .8f }, 1), At(56, Pinned with { Hips = V(0, .19f, -.12f), Chest = V(10, 66, 4) * (PI / 180), Head = V(14, 34, 10) * (PI / 180), PalmL = V(.36f, .10f, .50f), PalmR = V(-.34f, .08f, .52f), Jaw = .4f, GripL = .3f, GripR = .3f }, 1), At(84, Pinned with { Hips = V(0, .18f, -.10f), Chest = V(12, 78, 6) * (PI / 180), Head = V(16, 60, 12) * (PI / 180), PalmL = V(.34f, .06f, .56f), PalmR = V(-.32f, .06f, .58f), Jaw = .3f, GripL = .4f, GripR = .4f }, 1));
+
     private static Move Draw(Move move, params Take.Shot[] shots) { Take.All[move.Name] = new(shots); return move; }
 
     // The shared stances describe the same bent body, so that a blow throws it from where it stood.

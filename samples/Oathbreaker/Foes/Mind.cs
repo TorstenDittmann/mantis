@@ -106,7 +106,7 @@ internal abstract class Mind : IMind
             _notice += heard.Loudness * Post.Hears * .5f; if (heard.Loudness > .1f) { _memory.Observe(new(SightResult.Seen, Distance, 0, -1, default), hero.Feet, World.Tick); _lostAt = World.Tick; }
         }
         if (Self.Doing is MantisProject.Doing.Reeling or MantisProject.Doing.Broken or MantisProject.Doing.Caught) { _notice = 1; _memory.Observe(new(SightResult.Seen, Distance, 0, -1, default), hero.Feet, World.Tick); }
-        if (!Knows && _notice >= 1 && Allowed(hero.Feet)) { Knows = true; _notice = 1; Woke(); Pack.Call(Self.Feet, 13); }
+        if (!Knows && _notice >= 1 && Allowed(hero.Feet)) { Knows = true; _notice = 1; Woke(); if (Self.Doing != MantisProject.Doing.Caught) Pack.Call(Self.Feet, 13); }
         if (Knows && (_memory.Age(World.Tick) > 360 || !Allowed(hero.Feet) && !Near(hero.Feet))) { Knows = false; _notice = .4f; _lostAt = World.Tick; Pack.Done(Self); _plan = null; }
     }
     private bool _seen;

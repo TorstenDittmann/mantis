@@ -337,7 +337,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
         var was = Lesson;
         if (Lesson is { } now)
         {
-            bool learnt = (input.Pressed & now.Buttons) != 0 && Clock - LessonSince > 20 || now == Lesson.Lock && input.Lean < -.5 || now == Lesson.Answer && world.Hero.Motion?.Name == "answer" || now == Lesson.Plunge && (world.Hero.Plunges || world.Hero.Feet.Y < 2.5f) || now == Lesson.Look && Math.Abs(input.LookX) + Math.Abs(input.LookY) > .02 && Clock - LessonSince > 90 || now == Lesson.Walk && Math.Abs(input.MoveX) + Math.Abs(input.MoveY) > .3 && Clock - LessonSince > 60;
+            bool learnt = (input.Pressed & now.Buttons) != 0 && Clock - LessonSince > 20 || now == Lesson.Lock && input.Lean < -.5 || now == Lesson.Answer && world.Hero.Motion?.Name == "answer" || now == Lesson.Stake && world.Hero.Motion?.Name == "stake" || now == Lesson.Soft && Sleeper(2.4f) || (now == Lesson.Soft || now == Lesson.Stake) && !Sleeper(12) || now == Lesson.Plunge && (world.Hero.Plunges || world.Hero.Feet.Y < 2.5f) || now == Lesson.Look && Math.Abs(input.LookX) + Math.Abs(input.LookY) > .02 && Clock - LessonSince > 90 || now == Lesson.Walk && Math.Abs(input.MoveX) + Math.Abs(input.MoveY) > .3 && Clock - LessonSince > 60;
             if (learnt || Clock - LessonSince > 720) { world.Facts.Add("learnt-" + now.Id); Lesson = null; }
         }
         if (Lesson == null)
@@ -349,6 +349,8 @@ internal sealed class Tale(World world, AudioMixer mixer)
             else if (Stage == "pass" && Wants(Lesson.Look)) Lesson = Lesson.Look;
             else if (vitals.Health < vitals.HealthMost * .45f && vitals.Flasks > 0 && Wants(Lesson.Drink)) Lesson = Lesson.Drink;
             else if (hero.Feet.Y > 2.5f && Wants(Lesson.Plunge) && world.Foes.Any(f => f.Alive && hero.Feet.Y - f.Feet.Y is > 2.5f and < 9 && Vector2.Distance(new(f.Feet.X, f.Feet.Z), new(hero.Feet.X, hero.Feet.Z)) < 9)) Lesson = Lesson.Plunge;
+            else if (Sleeper(9) && Wants(Lesson.Soft)) Lesson = Lesson.Soft;
+            else if (Sleeper(2.4f) && Wants(Lesson.Stake)) Lesson = Lesson.Stake;
             else if (near < 6 && Wants(Lesson.Strike)) Lesson = Lesson.Strike;
             else if (near < 6 && Wants(Lesson.Dodge)) Lesson = Lesson.Dodge;
             else if (duel && Wants(Lesson.Lock)) Lesson = Lesson.Lock;
@@ -359,6 +361,8 @@ internal sealed class Tale(World world, AudioMixer mixer)
         }
         if (Lesson != was) LessonSince = Clock;
     }
+
+    private bool Sleeper(float near) => world.Foes.Any(f => f.Asleep && Vector3.Distance(f.Feet, world.Hero.Feet) < near);
 
     // ---------------------------------------------------------------- menus
 
@@ -430,5 +434,6 @@ internal sealed record Lesson(string Id, string Text, string Keys, string PadKey
         Lock = new("lock", "Face him", "Q", "R3", 0), Guard = new("guard", "Hold to guard", "mouse-right", "LB", PlayerButtons.Aim),
         Parry = new("parry", "Guard as the blow lands to turn it", "mouse-right", "LB", PlayerButtons.Aim), Heavy = new("heavy", "Hold for a heavy blow. It breaks a guard", "mouse-left", "RT", PlayerButtons.Fire),
         Drink = new("drink", "Drink", "R", "X", PlayerButtons.Reload),
+        Soft = new("soft", "Walk softly, it sleeps", "C", "B", 0), Stake = new("stake", "Strike it in its sleep", "mouse-left", "RB", 0),
         Answer = new("answer", "Strike right after a caught blow", "mouse-left", "RB", 0), Plunge = new("plunge", "Leap down on him and strike in the fall", "mouse-left", "RB", 0);
 }
