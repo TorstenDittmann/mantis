@@ -19,14 +19,15 @@ public sealed partial class Assets
         private static bool UnitColor(Vector4 c) => c.X is >= 0 and <= 1 && c.Y is >= 0 and <= 1 &&
             c.Z is >= 0 and <= 1 && c.W is >= 0 and <= 1;
 
-        private Slot[] SceneMaterials(SceneBudget budget)
+        // With a list for skipped images, a texture that cannot be read is left out and described there.
+        private Slot[] SceneMaterials(SceneBudget budget, List<string>? skipped = null)
         {
             var images = Table(root, "images");
             var textures = Table(root, "textures");
             var samplers = Table(root, "samplers");
             if (images.Length > 4096 || textures.Length > 4096 || samplers.Length > 4096 || _materials.Length > 4096)
                 throw new InvalidDataException("Limit glTF images, textures, samplers and materials to 4096 each.");
-            var decoded = SceneImages(images, budget);
+            var decoded = SceneImages(images, budget, skipped);
             var settings = new (int S, int T, int Min, int Mag)[samplers.Length];
             for (int i = 0; i < samplers.Length; i++)
             {
@@ -39,7 +40,7 @@ public sealed partial class Assets
                 settings[i] = (s, t, min, mag);
             }
 
-            var maps = new TextureMap[textures.Length];
+            var maps = new TextureMap?[textures.Length];
             for (int i = 0; i < textures.Length; i++)
             {
                 var texture = textures[i];
@@ -47,9 +48,10 @@ public sealed partial class Assets
                 if (source < 0) throw new InvalidDataException($"Missing core glTF image source for texture {i}.");
                 int sampler = OptionalIndex(texture, "sampler", settings.Length);
                 var spec = sampler < 0 ? (S: 10497, T: 10497, Min: 9987, Mag: 9729) : settings[sampler];
+                if (decoded[source] is not { } atlas) continue;
                 // Prepared textures carry the anisotropy chosen in the recipe for mip-filtered samplers.
-                int anisotropy = decoded[source].Prepared is { } prepared && spec.Min >= 9984 ? prepared.Anisotropy : 1;
-                maps[i] = new TextureMap(decoded[source], 0, spec.S, spec.T, spec.Min, spec.Mag, anisotropy);
+                int anisotropy = atlas.Prepared is { } prepared && spec.Min >= 9984 ? prepared.Anisotropy : 1;
+                maps[i] = new TextureMap(atlas, 0, spec.S, spec.T, spec.Min, spec.Mag, anisotropy);
             }
 
             var slots = new Slot[_materials.Length];
@@ -65,23 +67,34 @@ public sealed partial class Assets
             return slots;
         }
 
-        private Atlas[] SceneImages(JsonElement[] images, SceneBudget budget)
+        private Atlas?[] SceneImages(JsonElement[] images, SceneBudget budget, List<string>? skipped)
         {
             // Several textures may use one image with different sampler or UV settings.
             var cache = new Dictionary<(int, int, string), Atlas>();
-            var result = new Atlas[images.Length];
+            var result = new Atlas?[images.Length];
             for (int i = 0; i < images.Length; i++)
+            {
+                try { result[i] = Read(i); }
+                catch (InvalidDataException) when (skipped != null)
+                {
+                    string kind = images[i].TryGetProperty("mimeType", out var tag) ? $" ({tag.GetString()})" : "";
+                    skipped.Add($"Skipped glTF image {i}{kind}. Rigs keep embedded, non-interlaced 8-bit PNGs of up to 4096 pixels " +
+                        "per side and 128 MiB of decoded pixels in total.");
+                }
+            }
+            return result;
+
+            Atlas Read(int i)
             {
                 var image = images[i];
                 string? mime = image.TryGetProperty("mimeType", out var tag) ? tag.GetString() : null;
                 if (mime == PreparedMime && image.TryGetProperty("uri", out var uri) && !image.TryGetProperty("bufferView", out _))
                 {
-                    try { result[i] = ReadPreparedImage(uri.GetString() ?? "", budget); }
+                    try { return ReadPreparedImage(uri.GetString() ?? "", budget); }
                     catch (Exception e) when (e is InvalidDataException or IOException or ArgumentException)
                     {
                         throw new InvalidDataException($"glTF image {i} (prepared texture). {e.Message}");
                     }
-                    continue;
                 }
                 if (image.TryGetProperty("uri", out _) || !image.TryGetProperty("bufferView", out _))
                     throw new InvalidDataException($"glTF image {i} requires an embedded bufferView. Prepare external assets first.");
@@ -104,12 +117,11 @@ public sealed partial class Assets
                     }
                     cache.Add(key, atlas);
                 }
-                result[i] = atlas;
+                return atlas;
             }
-            return result;
         }
 
-        private static Slot SceneSlot(string name, JsonElement material, TextureMap[] textures)
+        private static Slot SceneSlot(string name, JsonElement material, TextureMap?[] textures)
         {
             static float Factor(JsonElement obj, string key, float fallback = 1, float max = 1, float min = 0)
             {
@@ -127,7 +139,7 @@ public sealed partial class Assets
                 if (index < 0) throw new InvalidDataException($"Missing texture index in {key}.");
                 int uv = Number(info, "texCoord");
                 if (uv is not (0 or 1)) throw new InvalidDataException($"Unsupported texCoord {uv} in {key}.");
-                return uv == 0 ? textures[index] : textures[index] with { TexCoord = 1 };
+                return uv == 0 || textures[index] is not { } map ? textures[index] : map with { TexCoord = 1 };
             }
 
             Vector4 color = Vector4.One;
@@ -176,8 +188,12 @@ public sealed partial class Assets
                 if (extensions.TryGetProperty("KHR_materials_volume", out var volume))
                     thickness = Factor(volume, "thicknessFactor", 0, float.MaxValue);
             }
+            var glow = Map(material, "emissiveTexture");
+            // These factors scale a texture. Without the texture they would turn the whole surface to metal or light.
+            if (metallicRoughness == null && pbr.ValueKind == JsonValueKind.Object && pbr.TryGetProperty("metallicRoughnessTexture", out _)) metal = 0;
+            if (glow == null && material.TryGetProperty("emissiveTexture", out _)) emission = Vector3.Zero;
             var maps = new SurfaceMaps(baseColor, Map(material, "normalTexture"), metallicRoughness,
-                Map(material, "occlusionTexture"), Map(material, "emissiveTexture"), opacity,
+                Map(material, "occlusionTexture"), glow, opacity,
                 Factor(material, "alphaCutoff", .5f, float.MaxValue),
                 material.TryGetProperty("doubleSided", out var both) && both.GetBoolean())
             {

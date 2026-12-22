@@ -13,7 +13,7 @@ Rigid-world saves are now version 4. Versions 1 to 3 still load.
 
 Verification on Linux x64:
 
-- `dotnet test tests/Mantis.Tests -c Release`: 1,385 passed, 1 skipped. `RigidTerrainTests` compares sliding with the analytic distance and covers ledges, crests, rough ground, shots at up to 1,800 units/s, digging, streaming and saves. `RagdollTests` adds five falls on hills.
+- `dotnet test tests/Mantis.Tests -c Release`: 1,402 passed, 1 skipped. `RigidTerrainTests` compares sliding with the analytic distance and covers ledges, crests, rough ground, shots at up to 1,800 units/s, digging, streaming and saves. `RagdollTests` adds five falls on hills.
 - `dotnet run tests/rigid-stress-web-smoke.cs`: all 8,821 tick digests and every scene's save match in Chromium WebAssembly with AOT, including the new `hills` scene. The digests of the older scenes did not change.
 - A throwaway run dropped 2,880 random bodies on 48 terrains with four cell sizes. None sank through. Nine were still awake after 2,000 ticks, apart from rolling balls.
 

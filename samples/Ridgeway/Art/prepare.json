@@ -1,0 +1,9 @@
+{
+  "surfaces": {
+    "ground": {
+      "source": "ground.glsl",
+      "textures": { "weights": "2d", "turf": "color", "stone": "color", "earth": "color" }
+    }
+  },
+  "license": "Original surface function by the Mantis authors, MIT"
+}

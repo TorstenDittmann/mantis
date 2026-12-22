@@ -177,6 +177,54 @@ public sealed class SoundMixerTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new Delay { Time = 3 });
     }
 
+    [Theory]
+    [InlineData(24_000)]
+    [InlineData(44_100)]
+    [InlineData(48_000)]
+    public void DelayTimesNextToAWholeSampleEchoOnEveryTripRoundTheBuffer(int rate)
+    {
+        const int spacing = 1000, block = 480;
+        foreach (int whole in new[] { 50, 192, 1023, 4096, 9600, rate + 1, 2 * rate - 1 })
+        foreach (float samples in new[] { MathF.BitDecrement(whole), whole, MathF.BitIncrement(whole), whole + .5f })
+        {
+            var delay = new Delay { Time = samples / rate, Feedback = 0, Wet = 1, Dry = 0 };
+            var processor = delay.Create(rate);
+            processor.Configure(delay);
+            // Seven seconds of clicks, more than three trips round the two-second buffer.
+            var sound = new float[2 * (7 * rate / block * block)];
+            for (int i = 0; i < sound.Length / 2; i += spacing) sound[2 * i] = sound[2 * i + 1] = 1;
+            for (int at = 0; at < sound.Length; at += 2 * block) processor.Process(sound.AsSpan(at, 2 * block), block);
+
+            float late = delay.Time * rate;
+            int before = (int)MathF.Floor(late);
+            float part = late - before;
+            for (int i = before; i + 1 < sound.Length / 2; i += spacing)
+            {
+                Assert.Equal(1 - part, sound[2 * i], 5);
+                Assert.Equal(part, sound[2 * i + 3], 5);
+            }
+        }
+    }
+
+    [Fact]
+    public void DelayMixesAtATimeJustPastAWholeSampleAndWhileItGlides()
+    {
+        var layout = new AudioMixer();
+        var echo = new Delay { Time = MathF.BitIncrement(192f) / 48_000, Dry = 0, Wet = 1, Feedback = 0 };
+        layout.Master.Effects.Add(echo);
+        var mixer = new SoundMixer(48_000);
+        mixer.Configure(layout);
+        // This time used to read one past the end of the buffer on the second trip round it.
+        Assert.Equal(0, Peak(Render(mixer, 30 * 4800)));
+
+        for (int i = 0; i < 1000; i++)
+        {
+            echo.Time = .001f + 1.999f * (.5f + .5f * MathF.Sin(i * .037f));
+            mixer.Configure(layout);
+            Assert.Equal(0, Peak(Render(mixer, 480)));
+        }
+    }
+
     [Fact]
     public void ReverbTailsOutliveTheVoiceAndRoomSizeChangesAtRuntime()
     {

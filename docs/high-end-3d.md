@@ -103,7 +103,7 @@ Start with a small courtyard door containing glass, painted timber and a brass h
 
 Issues: [`ENV-01`](https://github.com/TorstenDittmann/mantis/issues/280) · [`LAND-01`](https://github.com/TorstenDittmann/mantis/issues/281) · [`LAND-02`](https://github.com/TorstenDittmann/mantis/issues/282) · [`LAND-03`](https://github.com/TorstenDittmann/mantis/issues/283)
 
-[Ridgeway](../samples/Ridgeway) is the reference for [heightmap terrain](terrain.md). A courier walks over seeded hills, through a cut that the player digs, and finds it unchanged after the ground was evicted.
+[Ridgeway](../samples/Ridgeway) is the reference for [heightmap terrain](terrain.md). A courier walks over seeded hills, through a cut that the player digs, and finds it unchanged after the ground was evicted. Its road, riverbed and rock faces are [blended materials](terrain.md#blend-ground-materials) that gameplay can read too.
 
 #### Atmosphere and weather
 
@@ -160,7 +160,7 @@ Build a small photorealistic European courtyard first. Start with one doorway, a
 3. Record the same route in daylight, at sunset and in rain. Check the wet stone at grazing angles, rain under cover, lamp reflections and distant edges in motion. Retain a dry reference for the same camera and tick.
 4. Aim first for native 1080p at 60 FPS on the agreed mid-range GPU, with p95 frame time at or below 16.67 ms. Pin quality and render scale, report cold stalls separately and publish the actual measurements. This intermediate target precedes the broader Standard target.
 
-The [Threshold film](../samples/Threshold) demonstrates the first doorway and a repeatable path through its arch. [Fog and light shafts](atmosphere.md) are available for step 2 and are verified at a [test doorway](../tests/atmosphere-smoke.cs). [Rain, snow and wet surfaces](weather.md) are available for step 3 and are verified in a [test yard](../tests/weather-smoke.cs). The playable square, the recorded rain route and hardware measurements remain open.
+The [Threshold film](../samples/Threshold) demonstrates the first doorway and a repeatable path through its arch. [Fog and light shafts](atmosphere.md) are available for step 2 and are verified at a [test doorway](../tests/atmosphere-smoke.cs). [Rain, snow and wet surfaces](weather.md) are available for step 3 and are verified in a [test yard](../tests/weather-smoke.cs). [The Courtyard sample](../samples/Courtyard) is the playable square: one recorded route runs in daylight, at sunset, in rain and on dry stone under the same rain light. Its performance target is measured on an Apple M3 Pro. The hardware measurements and the approval of its reference images remain open.
 
 #### Showcase checklist
 
