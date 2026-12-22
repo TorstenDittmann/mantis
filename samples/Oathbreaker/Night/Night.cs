@@ -143,7 +143,10 @@ internal sealed class Night
         scene.Bloom = new Bloom(1.05f, .42f, .74f, .55f);
         scene.Grading = new ColorGrading(mood.Warmth, 0, mood.Contrast, mood.Saturation) { Lift = new(.002f, .004f, .010f) };
         scene.Temporal = Still ? null : new TemporalAntialiasing(.9f) { ShareDepth = true };
-        scene.Lens = new Lens { Screen = _film.With("look", new Vector4(.022f, mood.Vignette, 0, 0)), Time = time };
+        // Wounds close in from the rim, faster than the heart can calm down, and near death the color drains away.
+        float low = 1 - Skies.Smooth(.12f, .42f, world.Hero.Health / world.Hero.HealthMost), beat = MathF.Pow(.5f + .5f * MathF.Sin(time * 7.2f), 3) * low;
+        if (up > 0 && !world.Hero.Alive) low = 0;
+        scene.Lens = new Lens { Screen = _film.With("look", new Vector4(.022f, mood.Vignette, 0, 0)).With("hurt", new Vector4(MathF.Min(1, .85f * _effects.Hurt + .34f * low + .20f * beat), .75f * low, .8f * _effects.Hurt + .5f * _effects.Shine, 0)), Time = time };
 
         var sky = _sky.With("moon", new Vector4(ToMoon, .0785f)).With("rise", new Vector4(Daybreak.ToSun(up), Skies.Smooth(0, .5f, up))).With("tide", new Vector4(mood.Red, mood.Cover, 1, 1));
         scene.Batches.Add(new(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Surface = Surface.Sky, Shading = sky }, [new(Matrix4x4.CreateScale(100), Vector4.One)]) { Passes = RenderPass.Color, Id = "sky" });

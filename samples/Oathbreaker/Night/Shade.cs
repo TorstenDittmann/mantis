@@ -21,7 +21,7 @@ internal sealed class Shade
         public readonly Fighter Owner = owner;
         public readonly Bone[] Now = owner.Bones.ToArray(), Before = owner.Bones.ToArray(), Next = new Bone[Rig.Count];
         public Vector3 At = owner.Feet, AtBefore = owner.Feet; public float Yaw = owner.Yaw, YawBefore = owner.Yaw, Reach;
-        public SkinPose? Pose;
+        public SkinPose? Pose; public float Stands;
     }
     private readonly List<Ghost> _ghosts = [];
 
@@ -34,8 +34,24 @@ internal sealed class Shade
         {
             if (!Leads(foe)) continue;
             var ghost = _ghosts.Find(g => g.Owner == foe); if (ghost == null) _ghosts.Add(ghost = new(foe));
-            Foresee(ghost, foe, world.Tick);
+            if (world.Facts.Contains("shadow-stands") && !world.Facts.Contains("radu-stands")) Rise(ghost, foe); else { ghost.Stands = 0; Foresee(ghost, foe, world.Tick); }
         }
+    }
+
+    // Before the fight he sits and his shadow gets up. It stands on the wall behind the throne, thrown there by a low light in front of the steps,
+    // and later it lifts an arm and calls him.
+    private static readonly Vector3 Lamp = new(6.2f, Layout.HallFloor + .55f, -87.5f), Wall = new(-7, Layout.HallFloor + 2.6f, Layout.HallNorth);
+    private static readonly Pose Calls = new Key(0) { Fist = new(.70f, 1.50f, .16f), ElbowL = 0, Head = new(-38, 4, 0) }.On(Stances.Calm);
+
+    private static void Rise(Ghost ghost, Fighter lord)
+    {
+        ghost.Now.CopyTo(ghost.Before, 0); ghost.Stands++; var kind = lord.Kind; float up = Skies.Smooth(0, 95, ghost.Stands), calls = Skies.Smooth(190, 265, ghost.Stands);
+        var pose = Pose.Lerp(kind.Calm, Calls, calls); var (left, right) = kind.CalmFeet; Span<Bone> stands = new Bone[Rig.Count];
+        Skeleton.Solve(pose, new(new(left.X, Rig.Ankle, left.Y), left.Z * PI / 180, 0), new(new(right.X, Rig.Ankle, right.Y), right.Z * PI / 180, 0), kind.Paired, stands, kind.Arms, kind.Legs);
+        for (int i = 0; i < Rig.Count; i++) ghost.Now[i] = Bone.Lerp(lord.Bones[i], stands[i], up);
+        // So near the light that its shadow is three times his height.
+        var at = Vector3.Lerp(Lamp, Wall, .33f) - new Vector3(0, .9f * (1 - up), 0);
+        (ghost.AtBefore, ghost.YawBefore) = ghost.Stands <= 1 ? (at, 0) : (ghost.At, ghost.Yaw); (ghost.At, ghost.Yaw) = (at, .25f);
     }
 
     private static void Foresee(Ghost ghost, Fighter lord, int tick)
@@ -74,6 +90,10 @@ internal sealed class Shade
     {
         foreach (var g in _ghosts)
         {
+            if (g.Stands > 0)
+            {
+                var way = Vector3.Normalize(Wall + new Vector3(0, 2.6f, 0) - Lamp); lights.Add(LocalLight.Spot(Lamp, new Vector3(150, 66, 21) * Skies.Smooth(0, 70, g.Stands), 32, way, .30f, .52f, true) with { Scatter = .12f }); continue;
+            }
             var from = Layout.RoseWindow + new Vector3(0, -.5f, 1.4f); var to = g.Owner.Middle - from; float far = to.Length(); if (far < 2 || strength <= 0) continue;
             float wide = Atan(2.6f / far); lights.Add(LocalLight.Spot(from, new Vector3(.62f, .74f, 1) * (strength * far * far), far + 26, to / far, wide * .55f, Min(wide * 1.5f, 1.2f), true) with { Scatter = .09f });
         }
