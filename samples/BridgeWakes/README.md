@@ -4,11 +4,13 @@ A rider crosses a rain-slick suspension bridge through the upper floors of a neo
 
 [![The rider approaching the suspension bridge](../../website/static/images/bridge/poster.webp)](../../website/README.md#the-bridge-wakes)
 
+[Spanbreaker](../Spanbreaker) is a race across the same bridge. It compiles the source in this folder, so check it after an edit here with `dotnet run tests/spanbreaker-smoke.cs`.
+
 Open `/bridge-wakes.html` on the [built site](../../website/README.md#the-bridge-wakes). Choose **Play with sound** or **Play muted**. The 75-second film includes lightning flashes. Space pauses or resumes when focus is outside a button, and M toggles sound. Moving the pointer or using the keyboard reveals the controls. A hidden tab suspends playback. The last frame stays on screen until you replay or open **How we made it**.
 
 ## The four beats
 
-[Game.cs](Game.cs) owns the replay and the 21 shots. The clock advances at 60 ticks per second. Each listed tick starts a new shot. The final state is tick 4500.
+[Game.cs](Game.cs) owns the replay and [Stunt.cs](Stunt.cs) the ride and the 21 shots. The clock advances at 60 ticks per second. Each listed tick starts a new shot. The final state is tick 4500.
 
 | Film time | Cut ticks | Action and cues |
 | --- | --- | --- |
@@ -28,7 +30,7 @@ Open `/bridge-wakes.html` on the [built site](../../website/README.md#the-bridge
 * [Interchange.cs](Art/Interchange.cs) uses two circular tracks for the approach and departure. The train follows the tangent between its bogies. Its arrival times use the same simulation clock as the bike. Under the deck, piers carry maintenance balconies and tie the foot tracks into the lower roads.
 * The city groups whole primitives by material, block and side of the road. The camera tests the actual extents of each group with a margin for jitter. This keeps hidden districts out of the depth, colour and velocity passes. The lift bay lies beyond the far plane for the opening shots, so the engine draws its suspension cables and leaves the creature and its debris until the first low shot.
 * The scream at 36.25 seconds sends a single power surge along the [roof lights](Art/grid.glsl). Nearby windows, apartments and signs lose power and recover in stages. Red navigation lamps and vehicle lights stay on.
-* [Traffic.cs](Art/Traffic.cs) schedules 27 vehicles on the bridge, two parallel trains, an aerial lane and 360 instanced cars on four secondary lanes. Cars brake as the deck opens. [Game.cs](Game.cs) integrates the bike’s acceleration to a peak of 42.2 m/s. Each lane change joins the previous one with continuous velocity, acceleration and jerk. The bike stays banked through a reversal. The direction of travel sets the steering angle and lateral acceleration sets the lean. The rider counters with a head turn. The cars follow directed paths. The reported clearance uses conservative plan-view bounds.
+* [Traffic.cs](Art/Traffic.cs) schedules 27 vehicles on the bridge, two parallel trains, an aerial lane and 360 instanced cars on four secondary lanes. Cars brake as the deck opens. [Stunt.cs](Stunt.cs) integrates the bike’s acceleration to a peak of 42.2 m/s. Each lane change joins the previous one with continuous velocity, acceleration and jerk. The bike stays banked through a reversal. The direction of travel sets the steering angle and lateral acceleration sets the lean. The rider counters with a head turn. The cars follow directed paths. The reported clearance uses conservative plan-view bounds.
 * [Hunt.cs](Hunt.cs) plants two feet against the piers, then hands their support to the outer pair as the hooks take the load. The hip rolls and eight abdominal links follow at different delays. Once on the bridge, the machine moves 144 m. The four feet take six strides each. A middle leg reaches first and the hind leg on the same side follows a quarter second later. The opposite side repeats the sequence half a cycle later. Each planted foot holds its world position. [Reaction.cs](Reaction.cs) offsets the two recovery steps, shifts weight onto the new footholds and compresses the body after each landing. Red optics signal the transition to a lower, faster run.
 * [Supports.cs](Supports.cs) sends a buckle along the cables from each overloaded rail. Two hangers tear, leaving their cables swinging. The loose drum and direction board follow ballistic arcs, bounce and skid. Their trajectories and the rider’s lane changes share the replay clock.
 * [Damage.cs](Damage.cs) ties the two hooks, four boarding steps, two catches and 24 running steps to the track. By the end, 90 panels have torn loose or bent away from their supports. Damage stays in place when the camera cuts.

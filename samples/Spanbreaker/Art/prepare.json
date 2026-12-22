@@ -1,0 +1,9 @@
+{
+  "surfaces": { "livery": { "source": "livery.glsl" } },
+  "fonts": { "display": "ChakraPetch-BoldItalic.ttf", "label": "ChakraPetch-SemiBold.ttf" },
+  "license": "Original work for Mantis, MIT",
+  "licenses": {
+    "ChakraPetch-BoldItalic.ttf": "OFL-1.1, Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git)",
+    "ChakraPetch-SemiBold.ttf": "OFL-1.1, Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git)"
+  }
+}

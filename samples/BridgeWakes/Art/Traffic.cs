@@ -3,7 +3,7 @@ namespace MantisProject;
 
 // Passing times are shared by the choreography, the mix and the clearance check.
 // The queue slows to a stop before the opening in the bridge.
-internal sealed class Traffic
+internal sealed partial class Traffic
 {
     internal readonly record struct Car(string Model, float Pass, float Lane)
     {
