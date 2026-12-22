@@ -16,7 +16,29 @@ var foliage = new TerrainFoliage(terrain,
         { Reach = 260, Shadow = far.Shadow, ShadowReach = 110, Sway = 1.2f });
 ```
 
-Bake once, when the game starts. The meshes stand on the origin with Y up and have [PBR materials](materials.md). The result depends only on the inputs, and nothing is written to disk. A build from [`mantis live`](live.md) interprets the game, where a bake can take many seconds. Fewer `Samples` or a smaller `Size` shorten it.
+Bake once, when the game starts. The meshes stand on the origin with Y up and have [PBR materials](materials.md). The result depends only on the inputs.
+
+## Bake ahead of time
+
+A bake takes about a second per tree on a desktop. In a browser it can take many seconds, and minutes when the game is interpreted, as in a build from [`mantis live`](live.md) or with `--no-aot`. Let `mantis bake` do it instead. Give each impostor a name and list it in your [game](projects.md):
+
+```csharp
+public override IEnumerable<ImpostorBake> ImpostorBakes() => [Pine];
+private static readonly ImpostorBake Pine = new("pine", [Trunk, Crown], new() { Sway = new(.7f, 6.4f, 1.5f) });
+
+// Where the game creates its trees:
+var far = assets.Impostor(Pine);
+```
+
+```sh
+mantis bake --project MyGame
+```
+
+The command writes `Assets/Baked/pine.impostor`. Commit it. The next build embeds it, and exports ship it. The picture is the same as from a bake at the start. A file holds the three textures without loss and is 0.6 to 5.4 MB in [Ridgeway](../samples/Ridgeway) and [the Wilderness](../samples/Wilderness), which a browser has to download.
+
+`mantis bake` skips files that are current, and `--check` only reports them. `mantis check` lists their state under `impostors`. When a file is missing, or the options or the shape of the meshes changed since, the game draws the impostor at the start as before. That check does not notice a changed texture, material or `Shade`, so run `mantis bake` after such an edit. Processors can round generated meshes differently, so `--check` can report a file from another kind of machine as stale. The game still uses it.
+
+Fewer `Samples` or a smaller `Size` shorten a bake.
 
 ## What the card shows
 

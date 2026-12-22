@@ -68,7 +68,7 @@ public delegate void ImpostorShade(Mesh mesh, ref ImpostorSample sample);
 /// many small parts. <see cref="Mesh"/> is a card of a few triangles that turns towards the eye. It blends the nearest
 /// views and takes light, shadows, weather, haze, wind and motion vectors like the mesh it stands for.
 /// </summary>
-public sealed class Impostor
+public sealed partial class Impostor
 {
     // Strips of the card, each as wide as the views need it.
     private const int Bands = 6;
@@ -180,17 +180,22 @@ public sealed class Impostor
         if (!texels.Any(static t => t.Alpha > 0)) throw new ArgumentException("No view shows the meshes.", nameof(meshes));
 
         var (color, surface, rough) = Encode(texels, columns, rows, tw, th, options.Season != null);
-        static Atlas Image(int w, int h, TextureRole role, byte[] data) =>
-            new(new PreparedTexture(w, h, role, 1, [new TextureChain(TextureFormat.Rgba8, w, h, data)]));
-        impostor.Color = Image(width, height, TextureRole.Color, color);
-        impostor.Surface = Image(width, height, TextureRole.Data, surface);
-        impostor.Material = Image(width / 2, height / 2, TextureRole.Data, rough);
-        impostor.MaterialMap = new(impostor.Material, 0, 33071, 33071);
-        impostor.ColorMap = new(impostor.Color, 0, 33071, 33071);
-        impostor.SurfaceMap = new(impostor.Surface, 0, 33071, 33071);
+        impostor.SetImages(Image(width, height, TextureRole.Color, color), Image(width, height, TextureRole.Data, surface),
+            Image(width / 2, height / 2, TextureRole.Data, rough));
         impostor.Mesh = impostor.Card(texels, min, max, new PbrMaterial(Vector4.One, 1, 1) { Translucency = thin, TranslucencyDepth = reach });
         impostor.Shadow = impostor.Hull(texels, min.Y, max.Y);
         return impostor;
+    }
+
+    private static Atlas Image(int width, int height, TextureRole role, byte[] data) =>
+        new(new PreparedTexture(width, height, role, 1, [new TextureChain(TextureFormat.Rgba8, width, height, data)]));
+
+    private void SetImages(Atlas color, Atlas surface, Atlas material)
+    {
+        (Color, Surface, Material) = (color, surface, material);
+        ColorMap = new(color, 0, 33071, 33071);
+        SurfaceMap = new(surface, 0, 33071, 33071);
+        MaterialMap = new(material, 0, 33071, 33071);
     }
 
     // The right, up and towards-the-eye axes of a view, then its half height and half depth. Matches impostor.glsl.
