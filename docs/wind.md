@@ -1,6 +1,6 @@
 # Wind
 
-[Weather](weather.md) · [Vertex functions](surface-shaders.md#move-vertices) · [Terrain plants](terrain.md#scatter-plants) · [Particles](particles.md) · [Test](../tests/wind-smoke.cs)
+[Weather](weather.md) · [Vertex functions](surface-shaders.md#move-vertices) · [Terrain plants](terrain.md#scatter-plants) · [Particles](particles.md) · [Cloth](cloth.md) · [Test](../tests/wind-smoke.cs)
 
 One `WindField` drives everything that the air moves. It has a mean velocity and gusts that travel over the ground with it, so a gust bends a field, then the hedge behind it, then the tree. The field is a pure function of its values, so the same tick always shows the same picture, also after a seek.
 
@@ -37,13 +37,14 @@ scene.Weather = weather.Render(Tick) with { Wind = weather.Conditions(Tick, eye)
 
 ## Bend plants
 
-Two functions are available in every [vertex function](surface-shaders.md#move-vertices). The engine adds them only to functions that call them.
+Three functions are available in every [vertex function](surface-shaders.md#move-vertices). The engine adds them only to functions that call them.
 
 | Function | Result |
 | --- | --- |
 | `vec3 windAt(vec3 position, float time)` | The wind velocity at a world position, equal to `WindField.At` |
 | `void windBend(inout Vertex v, VertexInput i, vec4 amount, float rate)` | Bends a plant whose root is the instance's origin |
 | `void windBend(inout Vertex v, vec3 root, vec4 amount, float rate, float time)` | The same for a root you name, for example in a mesh that holds a whole hedge |
+| `void windFlag(inout Vertex v, VertexInput i, float rate)` | Streams a [flag that is too far away for cloth](cloth.md#far-away) |
 
 `amount` says how far this vertex moves, in world units, in a wind of 10 units per second:
 

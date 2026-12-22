@@ -113,11 +113,11 @@ internal static partial class WindFunctions
     internal static string For(string source)
     {
         var names = ShaderTools.Identifiers(source).ToHashSet(StringComparer.Ordinal);
-        return (names.Contains("windAt") || names.Contains("windBend")) && !Defined().IsMatch(ShaderTools.WithoutComments(source))
+        return (names.Contains("windAt") || names.Contains("windBend") || names.Contains("windFlag")) && !Defined().IsMatch(ShaderTools.WithoutComments(source))
             ? _source.Value : "";
     }
 
-    [GeneratedRegex(@"\b(void|float|vec[234])\s+(windAt|windBend)\s*\(")]
+    [GeneratedRegex(@"\b(void|float|vec[234])\s+(windAt|windBend|windFlag)\s*\(")]
     private static partial Regex Defined();
 }
 
