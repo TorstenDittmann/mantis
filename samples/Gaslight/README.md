@@ -8,7 +8,7 @@ A 20-second stress route through a night market lit by 888 local lights. The cam
 
 | Lamps | Count | Range | Notes |
 | --- | ---: | ---: | --- |
-| Gate lanterns | 4 | 6.5 m | Swing every frame and request shadows: 24 shadow faces per frame |
+| Gate lanterns | 4 | 6.5 m | Swing every frame and request shadows: up to 24 shadow faces per frame |
 | Stall lanterns | 302 | 1.8 m | Every 80 cm along both sides, 1.1 m above the street |
 | Inner strings | 242 | 1.9 m | Every meter, 1.5 m above the street |
 | Garlands | 340 | 2.6 m | 20 garlands across the street. One in ten is dark, and the gap moves every half second |

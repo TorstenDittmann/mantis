@@ -101,7 +101,7 @@ The lit shader marches eight steps toward the sun in screen space. A visible cas
 
 ## Budget local shadows
 
-`Scene.LocalShadowBudget` caps local shadow projections per frame. A point light costs six and a spotlight one. Shadowed lights closest to the eye, measured to their range, keep their shadows first. Ties keep array order. A light that does not fit still lights the scene without a shadow. Read `LocalShadowsDropped` on the desktop or `localShadowsDropped` in a browser profile. The default of 24 fits every slot.
+`Scene.LocalShadowBudget` caps the shadow projections of point lights and spotlights. See [how lights compete for it](local-lights.md#budget-shadows).
 
 ## Memory and profiles
 

@@ -31,7 +31,7 @@ public partial class GpuHost
     /// <summary>Submissions to one cascade in the last draw. Cascades beyond ShadowCascades report zero.</summary>
     public StageStats CascadeStats(int cascade) => cascade is >= 0 and < SunShadows.MaxCascades
         ? _cascadeStats[cascade] : throw new ArgumentOutOfRangeException(nameof(cascade));
-    /// <summary>Shadowed local lights that exceeded Scene.LocalShadowBudget in the last draw.</summary>
+    /// <summary>Local lights in view that asked for a shadow and exceeded Scene.LocalShadowBudget in the last draw.</summary>
     public int LocalShadowsDropped => _localLights.ShadowsDropped;
     /// <summary>Edge lengths of the sun depth target: one tile per cascade, or the square single map.</summary>
     public (int Width, int Height) SunShadowSize => (_shadowWidth, _shadowHeight);
@@ -184,7 +184,7 @@ public partial class GpuHost
     // function or a changed cutout input can change the silhouette.
     private readonly record struct StaticCaster(Vertex[] Vertices, uint[] Indices, Instance[] Instances,
         SurfaceMaps? Maps, Vector2[]? Uv1, PbrMaterial? Material, bool Shaded, int Cascades,
-        ShaderMaterial? VertexProgram, Vector3? Eye, BatchBounds? Bounds)
+        ShaderMaterial? VertexProgram, Vector3? Eye, BatchBounds? Bounds, ulong Images)
     {
         // Array identity distributes the keys. Equality still checks every cutout and depth input.
         public override int GetHashCode() => HashCode.Combine(Vertices, Indices, Instances, Cascades);
@@ -259,7 +259,7 @@ public partial class GpuHost
                 bool ranged = batch.Resident is { UsesDistance: true } || vertex != null && batch.ShadowMotion == ShadowVertexMotion.Eye;
                 var key = new StaticCaster(mesh.Vertices, mesh.Indices, batch.Instances, mesh.Maps, mapped ? mesh.Uv1 : null,
                     mapped ? mesh.Material : null, mapped && mesh.Shading != null, batch.ShadowCascades & Batch.AllCascades,
-                    vertex, ranged ? eye : null, tiles ? CasterBounds(batch) : null);
+                    vertex, ranged ? eye : null, tiles ? CasterBounds(batch) : null, CasterImages(mesh, vertex, scene.Globals));
                 _nextCasters.Add(key);
                 if ((cut && batch.StaticTransforms) || (moving ? _cachedCasters : _seenCasters).Contains(key))
                 {
@@ -319,6 +319,19 @@ public partial class GpuHost
         for (int i = 0; i < _cascades.Count; i++)
             if ((_staticRedraws & (1 << i)) == 0) _cachedStats[i] = _staticStats[i];
         return true;
+    }
+
+    // Revisions only grow, so their sum changes when any image that shapes this caster's shadow does:
+    // the alpha of a cutout and the textures a vertex function may read.
+    internal static ulong CasterImages(Mesh mesh, ShaderMaterial? vertex, MaterialGlobals? globals)
+    {
+        ulong sum = mesh.Maps is { Alpha: not AlphaMode.Opaque, BaseColor: { } color } ? color.Image.Revision : 0;
+        if (vertex == null) return sum;
+        for (int i = 0; i < vertex.Shader.Textures.Count; i++)
+            if (vertex.TextureAt(i) is TextureMap map) sum += map.Image.Revision;
+        for (int i = 0; i < (globals?.Textures.Count ?? 0); i++)
+            if (globals!.TextureAt(i) is { } map) sum += map.Image.Revision;
+        return sum;
     }
 
     internal static bool CanCache(in Batch batch, bool tiles)

@@ -273,41 +273,6 @@ public sealed class SunShadowTests
     }
 
     [Fact]
-    public void LocalShadowBudgetKeepsTheNearestCastersFirst()
-    {
-        var eye = new Vector3(0, 6, 14);
-        var scene = new Scene
-        {
-            Lighting = new Lighting(Matrix4x4.Identity, new(eye, 0), new(Vector3.UnitY, 1), default, default),
-            LocalLights =
-            [
-                LocalLight.Point(new(3, 2, -10), new(1, 1, 1), 6, true),
-                LocalLight.Point(new(-1, 2, 2), new(1, 1, 1), 6, true),
-                LocalLight.Spot(new(0, 4, 0), new(1, 1, 1), 8, -Vector3.UnitY, .3f, .6f, true),
-                LocalLight.Point(new(0, 2, 12), new(1, 1, 1), 2)
-            ]
-        };
-        var buffer = new LocalLightBuffer();
-        foreach (var (budget, faces, dropped, granted) in new[]
-        {
-            (24, 13, 0, new[] { 1f, 2, 3, 0 }), (7, 7, 1, new[] { 0f, 2, 3, 0 }),
-            (6, 1, 2, new[] { 0f, 0, 3, 0 }), (0, 0, 3, new[] { 0f, 0, 0, 0 })
-        })
-        {
-            scene.LocalShadowBudget = budget;
-            RenderGraph.ForScene(scene);
-            buffer.Update(scene);
-            Assert.Equal(faces, buffer.ShadowFaces);
-            Assert.Equal(dropped, buffer.ShadowsDropped);
-            // Each light's settings hold its shadow slot plus one when granted and zero otherwise.
-            // Slots follow the requests, so a dropped light never moves another light's row.
-            Assert.Equal(granted, Enumerable.Range(0, 4).Select(i => buffer.Texels[16 * i + 13]).ToArray());
-        }
-        scene.LocalShadowBudget = -1;
-        Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(scene));
-    }
-
-    [Fact]
     public void CascadesSelectCastersForStaticClusters()
     {
         var eye = new Vector3(0, 3, 10);

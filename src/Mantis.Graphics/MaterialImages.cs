@@ -14,6 +14,7 @@ public partial class GpuHost
         public SamplerKey(TextureMap map) : this(map.WrapS, map.WrapT, map.MinFilter, map.MagFilter, map.Anisotropy) { }
     }
     // Chain is the uploaded prepared encoding, or null for runtime pixels with GPU-generated mips.
+    // Revision is that of the runtime pixels it holds.
     private readonly record struct ImageTexture(nint Handle, int Levels, long Bytes, TextureChain? Chain, ulong Revision = 0);
     private readonly Dictionary<ImageKey, ImageTexture> _images = [];
     private System.Runtime.CompilerServices.ConditionalWeakTable<Atlas, PreparedTexture>? _refinements;
@@ -155,14 +156,16 @@ public partial class GpuHost
                 _newImages.Add((key, size));
                 size = checked(size + image.Pixels.Length);
             }
-            else if (texture.Revision != image.Revision)
+            else
             {
-                _images[key] = texture = texture with { Revision = image.Revision };
-                size = checked((size + 15) & ~15);
-                _newImages.Add((key, size));
-                size = checked(size + image.Pixels.Length);
+                if (cachedImage) UploadCacheHits++;
+                if (texture.Revision != image.Revision)
+                {
+                    PatchChanges(ref size, texture.Handle, image.Pixels, image.Width, image.Height, 4, image.Changes,
+                        texture.Revision, mips: texture.Levels > 1);
+                    _images[key] = texture with { Revision = image.Revision };
+                }
             }
-            else if (cachedImage) UploadCacheHits++;
             MaterialBytes += texture.Bytes;
         }
     }
