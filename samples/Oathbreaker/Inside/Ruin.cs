@@ -1,0 +1,257 @@
+using System.Numerics;
+using Mantis.Core;
+using static System.MathF;
+using static MantisProject.Layout;
+
+namespace MantisProject;
+
+/// <summary>
+/// How the great hall comes down. A pillar cracks at the first heavy blow and breaks at the second. Its drums topple, the vault above it
+/// follows stone by stone, and what lands stays: it is ground to climb, cover to hide behind, and never a wall around anybody. The rules
+/// run this and the picture only reads it.
+/// </summary>
+internal sealed class Ruin
+{
+    /// <summary>So many pillars carry the roof. When they are gone the morning can come in.</summary>
+    public const int Enough = 6;
+
+    /// <summary>A stone that has left its place.</summary>
+    public sealed class Loose
+    {
+        public required string Name; public required Matrix4x4 Shape; public required Vector4 Tint; public required int Body; public required Vector3[] Points; public Vector3 Was, At; public Quaternion Turned, Turn;
+        public bool Rests, Landed; public int Born, Slow; public bool Fixed; public float Bulk, Last;
+        public Matrix4x4 Place(float blend) => Shape * Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(Turned, Turn, blend)) * Matrix4x4.CreateTranslation(Vector3.Lerp(Was, At, blend));
+    }
+
+    private readonly int[] _hurt = new int[10], _fell = new int[10], _posts = new int[10], _struck = new int[10];
+    private readonly List<(int Due, Stone Stone)> _waiting = [];
+    private readonly Dictionary<Fighter, int> _hit = [];
+    private RigidWorld? _physics; private int _time, _calm, _firstPatch, _loud; private Level _level = null!; private uint _dice;
+
+    /// <summary>Counts up whenever everything is whole again.</summary>
+    public int Age { get; private set; }
+    /// <summary>Stones that are no longer where the masons put them, in the order in which they went.</summary>
+    public List<Stone> Gone { get; } = [];
+    public List<Loose> Pieces { get; } = [];
+    /// <summary>0 for a whole pillar, 1 for a cracked one and 2 for a fallen one.</summary>
+    public int State(int pillar) => _hurt[pillar];
+    /// <summary>Whether the roof over a pillar has opened.</summary>
+    public bool Open(int pillar) => _hurt[pillar] == 2 && _time - _fell[pillar] > 75;
+    public int Fallen => _hurt.Count(h => h == 2);
+
+    public void Reset() { if (Gone.Count > 0 || _hurt.Any(h => h > 0)) Age++; Array.Clear(_hurt); Array.Clear(_struck); _waiting.Clear(); Gone.Clear(); Pieces.Clear(); _hit.Clear(); _physics = null; _time = 0; _calm = 0; _dice = 77; }
+    private float Dice() { _dice = _dice * 1664525 + 1013904223; return (_dice >> 8) / 16777216f; }
+    private Vector3 Dice3() => new(Dice() * 2 - 1, Dice() * 2 - 1, Dice() * 2 - 1);
+
+    /// <summary>What one bumps into: pillars with their feet, and room for the rubble.</summary>
+    public void Lay(Level level)
+    {
+        _level = level;
+        for (int p = 0; p < 10; p++)
+        {
+            var foot = HallStones.Foot(p); void Post(float x, float deep, float bottom, float top) => level.Box(foot.X - x, foot.X + x, HallFloor + bottom, HallFloor + top, foot.Z - deep, foot.Z + deep);
+            Post(.99f, .42f, 0, .42f); Post(.42f, .99f, 0, .42f); Post(.72f, .72f, 0, .42f); Post(.90f, .30f, .42f, 1.06f); Post(.30f, .90f, .42f, 1.06f); _posts[p] = level.Solids.Count; Post(.66f, .66f, .42f, HallPlan.Spring);
+        }
+        _firstPatch = level.Solids.Count; for (int i = 0; i < Patches; i++) level.Solids.Add(Level.Nowhere);
+    }
+
+    // ------------------------------------------------------------------ breaking
+
+    public bool Strike(World world, Vector3 at, Vector3 direction, float force)
+    {
+        if (at.Y < HallFloor || at.Y > HallFloor + 5) return false;
+        for (int p = 0; p < 10; p++)
+        {
+            var foot = HallStones.Foot(p); if (_hurt[p] == 2 || Vector2.Distance(new(at.X, at.Z), new(foot.X, foot.Z)) > 1.35f) continue;
+            // One swing is one blow, however many ticks it takes to pass through.
+            if (_time - _struck[p] < 24 && _struck[p] > 0) return true; _struck[p] = Math.Max(1, _time); var way = direction with { Y = 0 }; way = way.LengthSquared() > 1e-4f ? Vector3.Normalize(way) : Vector3.UnitZ;
+            if (_hurt[p]++ == 0) { world.Say("rubble", at, -way, 1); for (int i = 0; i < 5; i++) Chip(at - way * .15f + Dice3() * .25f, -way * (1.2f + 2 * Dice()) + Dice3() * 1.4f, .42f + .3f * Dice()); }
+            else Topple(world, p, at, way);
+            return true;
+        }
+        return false;
+    }
+
+    private void Topple(World world, int pillar, Vector3 at, Vector3 way)
+    {
+        var physics = Physics(); _fell[pillar] = _time; _level.Solids[_posts[pillar]] = Box(HallStones.Foot(pillar), .50f, .42f, HallPlan.Base); physics.SetEnabled(_pillars[pillar], false); world.Say("break", at, way, 2);
+        foreach (var stone in HallStones.All) if ((stone.Hangs & 1 << pillar) != 0 && !Gone.Contains(stone) && !_waiting.Any(w => w.Stone == stone))
+        {
+            float y = stone.Place.M42 - HallFloor;
+            if (!stone.Name.StartsWith("course") && stone.Name != "capital") { _waiting.Add((_time + Math.Max(1, (int)(stone.Late * 60)), stone)); continue; }
+            // The drums that the blow meets burst. Those above lose their footing and lean the way the blow went.
+            float reach = Abs(y + .3f - (at.Y - HallFloor)); Gone.Add(stone); var push = way * (.5f + .16f * y) + Dice3() * .25f;
+            if (reach < 1.0f) { for (int i = 0; i < 2; i++) Quarter(stone, i * 2 + (Dice() > .5f ? 1 : 0), way * (3.2f + 2 * Dice()) + Dice3() * .8f, Dice3() * 2); for (int i = 0; i < 4; i++) Chip(stone.Place.Translation + new Vector3(0, .3f, 0) + Dice3() * .4f, way * (3 + 4 * Dice()) + Dice3() * 2.2f, .7f + .5f * Dice()); }
+            else Free(stone, push, Vector3.Cross(Vector3.UnitY, way) * (.10f + .05f * y) + Dice3() * .05f);
+        }
+        _waiting.Sort((a, b) => a.Due != b.Due ? a.Due.CompareTo(b.Due) : a.Stone.Index.CompareTo(b.Stone.Index)); _calm = 0;
+        if (Fallen >= Enough) world.Facts.Add("roof-open");
+    }
+    private static PhysicsBox Box(Vector3 foot, float half, float bottom, float top) => PhysicsBox.FromBounds(new(foot.X - half, HallFloor + bottom, foot.Z - half), new(foot.X + half, HallFloor + top, foot.Z + half));
+
+    // ------------------------------------------------------------------ bodies
+
+    private readonly int[] _pillars = new int[10];
+    private RigidWorld Physics()
+    {
+        if (_physics != null) return _physics; var w = _physics = new RigidWorld { SleepVelocity = .16f, SleepSeconds = .25f, Substeps = 2, LinearDamping = .15f, AngularDamping = .9f, RollingResistance = .12f };
+        int Still(float west, float east, float bottom, float top, float north, float south) => w.Add(RigidMotion.Static, [RigidShape.Box(new((east - west) / 2, (top - bottom) / 2, (south - north) / 2))], new((west + east) / 2, (bottom + top) / 2, (north + south) / 2), friction: .8f);
+        Still(-17, 17, HallFloor - 2, HallFloor, HallNorth - 2, HallSouth + 2); Still(-6, 6, HallFloor, HallFloor + .4f, HallNorth, DaisSouth); Still(-5, 5, HallFloor + .4f, HallFloor + .8f, HallNorth, DaisSouth - 1); Still(-4, 4, HallFloor + .8f, DaisHeight, HallNorth, DaisSouth - 2);
+        foreach (int s in (int[])[-1, 1]) { Still(s < 0 ? -17 : 15, s < 0 ? -15 : 17, 0, 30, HallNorth - 2, HallSouth + 2); Still(s < 0 ? -15 : 14.58f, s < 0 ? -14.58f : 15, HallFloor, HallFloor + .5f, HallNorth, HallSouth); } Still(-17, 17, 0, 30, HallNorth - 2, HallNorth); Still(-17, 17, 0, 30, HallSouth, HallSouth + 2);
+        for (int p = 0; p < 10; p++) { var f = HallStones.Foot(p); Still(f.X - .92f, f.X + .92f, HallFloor, HallFloor + .4f, f.Z - .92f, f.Z + .92f); Still(f.X - .74f, f.X + .74f, HallFloor + .4f, HallFloor + HallPlan.Base, f.Z - .74f, f.Z + .74f); _pillars[p] = Still(f.X - .66f, f.X + .66f, HallFloor + HallPlan.Base, HallFloor + HallPlan.Spring, f.Z - .66f, f.Z + .66f); }
+        return w;
+    }
+
+    // A few points on the outside of a carving stand for it when it falls.
+    private static readonly Dictionary<string, Vector3[]> Hulls = [];
+    private static Vector3[] Points(string name)
+    {
+        if (Hulls.TryGetValue(name, out var known)) return known; var kit = Fittings.Load("hall").TryGetValue(name, out var c) || Fittings.Load("rubble").TryGetValue(name, out c) ? c : Fittings.Load("fittings")[name]; var from = kit!.Levels[^1].Vertices; var picks = new HashSet<int>();
+        for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { if (Abs(x) + Abs(y) + Abs(z) is 0 or 2) continue; var way = new Vector3(x, y, z); int best = 0; float far = float.MinValue; for (int i = 0; i < from.Length; i++) { float d = Vector3.Dot(from[i].Position, way); if (d > far) (far, best) = (d, i); } picks.Add(best); }
+        return Hulls[name] = [.. picks.Order().Select(i => from[i].Position)];
+    }
+
+    private Loose Add(string name, Matrix4x4 shape, Vector3 origin, Vector4 tint, Quaternion turn, Vector3 velocity, Vector3 spin, float shrink = .94f)
+    {
+        var points = Points(name).Select(p => Vector3.Transform(p, shape)).ToArray(); var middle = points.Aggregate(Vector3.Add) / points.Length; Vector3 low = points.Aggregate(Vector3.Min), high = points.Aggregate(Vector3.Max);
+        // The origin moves to the middle of the stone, so that it turns about itself.
+        shape.Translation -= middle; for (int i = 0; i < points.Length; i++) points[i] -= middle; origin += Vector3.Transform(middle, turn); var size = high - low;
+        int body = Physics().Add(RigidMotion.Dynamic, [RigidShape.Convex(ConvexHull.FromPoints([.. points.Select(p => p * shrink)]), density: 2.2f)], origin, turn, .75f, .04f); _physics!.SetVelocity(body, velocity, spin);
+        var made = new Loose { Name = name, Shape = shape, Tint = tint, Body = body, Points = points, Was = origin, At = origin, Turned = turn, Turn = turn, Born = _time, Bulk = size.X * size.Y * size.Z }; Pieces.Add(made); return made;
+    }
+    private static Matrix4x4 Linear(Matrix4x4 m) { m.Translation = default; return m; }
+    // Whatever burns goes out as it falls.
+    private void Free(Stone stone, Vector3 velocity, Vector3 spin) => Add(stone.Name, Linear(stone.Place), stone.Place.Translation, stone.Tint with { W = 0 }, Quaternion.Identity, velocity, spin, stone.Name.StartsWith("course") ? .985f : .90f);
+    private void Quarter(Stone stone, int which, Vector3 velocity, Vector3 spin) => Add($"quarter{which & 1}", Matrix4x4.CreateRotationY(which * PI / 2) * Linear(stone.Place), stone.Place.Translation, stone.Tint, Quaternion.Identity, velocity, spin, .93f);
+    private void Chip(Vector3 at, Vector3 velocity, float size)
+    {
+        var axis = Vector3.Normalize(Dice3() + new Vector3(0, .01f, 0)); Add($"shard{(int)(Dice() * 5.99f)}", Matrix4x4.CreateScale(size) * Matrix4x4.CreateFromAxisAngle(axis, Dice() * 6), at, new(Dice(), .05f, .3f, 0), Quaternion.Identity, velocity, Dice3() * 5, .9f);
+    }
+
+    /// <summary>A stone hits the ground harder than mortar can bear.</summary>
+    private void Shatter(Loose loose, Vector3 velocity, Vector3 spin)
+    {
+        int parts = loose.Name.StartsWith("course") ? 4 : loose.Name.Contains("shell") ? 3 : loose.Name.Contains("rib") || loose.Name.Contains("arch") || loose.Name.Contains("arcade") || loose.Name.StartsWith("stilt_slim") ? 2 : 0; if (parts == 0) return;
+        _physics!.Remove(loose.Body); Pieces.Remove(loose); var spread = velocity with { Y = Abs(velocity.Y) * .12f } * .8f;
+        if (loose.Name.StartsWith("course"))
+        {
+            // The quarters lie where the drum was. Its shape has been moved to its middle, which for a drum is half its height up.
+            for (int i = 0; i < 4; i++) { float a = i * PI / 2; var part = Matrix4x4.CreateRotationY(a) * loose.Shape; var made = Add($"quarter{i & 1}", part, loose.At, loose.Tint, loose.Turn, spread, spin * .5f, .9f); _physics.SetVelocity(made.Body, spread + Vector3.Normalize(made.At - loose.At + new Vector3(0, .01f, 0)) * (.7f + .8f * Dice()), spin * .5f + Dice3() * .8f); }
+            return;
+        }
+        if (loose.Name.Contains("shell"))
+        {
+            for (int i = 0; i < parts; i++) { var at = loose.At + Vector3.Transform(loose.Points[(i * 5 + 2) % loose.Points.Length] * .55f, loose.Turn); Chip(at with { Y = Max(at.Y, HallFloor + .3f) }, spread + Dice3() * 1.1f, 1.15f + .6f * Dice()); } return;
+        }
+        // Ribs come apart at their joints.
+        string bit = loose.Name.Contains("arcade") ? "bit_heavy" : loose.Name.Contains("nave_arch") ? "bit_broad" : "bit_slim"; Vector3 a0 = default, b0 = default; float far = 0; foreach (var p in loose.Points) foreach (var q in loose.Points) if (Vector3.DistanceSquared(p, q) > far) (far, a0, b0) = (Vector3.DistanceSquared(p, q), p, q);
+        var along = Vector3.Normalize(b0 - a0); var side = Vector3.Normalize(Vector3.Cross(along, Abs(along.Y) > .9f ? Vector3.UnitX : Vector3.UnitY)); var third = Vector3.Cross(side, along); var turn = new Matrix4x4(side.X, side.Y, side.Z, 0, along.X, along.Y, along.Z, 0, third.X, third.Y, third.Z, 0, 0, 0, 0, 1);
+        for (int i = 0; i < parts; i++) { var made = Add(bit, turn, loose.At, loose.Tint, loose.Turn, default, default, .92f); var at = loose.At + Vector3.Transform(Vector3.Lerp(a0, b0, .27f + .46f * i), loose.Turn); at.Y = Max(at.Y, HallFloor + .25f); _physics.SetPose(made.Body, at, loose.Turn); (made.Was, made.At) = (at, at); _physics.SetVelocity(made.Body, spread + Dice3() * .9f, spin * .4f + Dice3() * 1.5f); }
+    }
+
+    // ------------------------------------------------------------------ every tick
+
+    public void Tick(World world)
+    {
+        _time++; if (_physics == null) return;
+        int next = 0; while (next < _waiting.Count && _waiting[next].Due <= _time) { var stone = _waiting[next++].Stone; Gone.Add(stone); Free(stone, Dice3() * new Vector3(.35f, .1f, .35f), Dice3() * .35f); } if (next > 0) { _waiting.RemoveRange(0, next); _calm = 0; if (_time % 7 == 0) world.Say("rubble", Pieces[^1].At, -Vector3.UnitY, .8f); }
+        for (int p = 0; p < 10; p++) if (_hurt[p] == 2 && _time - _fell[p] == 76) { var foot = HallStones.Foot(p); bool west = foot.X < 0; _level.Holes.Add((new(west ? -13.5f : 1.2f, 21.5f, foot.Z - 3.6f), new(west ? -1.2f : 13.5f, 22.5f, foot.Z + 3.6f))); }
+        if (_calm > 240 && _waiting.Count == 0) return;
+        _physics.Step(); bool stirs = false; _loud = Math.Max(0, _loud - 1);
+        for (int i = 0; i < Pieces.Count; i++)
+        {
+            var loose = Pieces[i]; if (loose.Fixed) { (loose.Was, loose.Turned) = (loose.At, loose.Turn); continue; } var body = _physics[loose.Body]; (loose.Was, loose.Turned) = (loose.At, loose.Turn); (loose.At, loose.Turn) = (body.Position, body.Orientation); loose.Rests = body.Sleeping; if (body.Sleeping) continue; stirs = true;
+            float speed = body.Velocity.Length(); if (speed > 3.2f && body.Velocity.Y < -1) Crush(world, loose, body.Velocity);
+            // Contacts tell how hard it landed: the speed it had a moment ago is gone.
+            if (!loose.Landed && loose.Last - speed > 2.6f && _time - loose.Born > 4)
+            {
+                loose.Landed = true; float weight = Math.Clamp(loose.Bulk * loose.Last * .16f, .2f, 2); if (_loud == 0 && weight > .35f) { world.Say("rubble", loose.At with { Y = Max(HallFloor, loose.At.Y - .3f) }, Vector3.UnitY, weight); _loud = 3; }
+                if (loose.Last > 5.5f && (!loose.Name.StartsWith("course") || Dice() < .62f)) { Shatter(loose, body.Velocity, body.AngularVelocity); if (!Pieces.Contains(loose)) { i--; continue; } }
+            }
+            // Whatever only trembles any more comes to rest, and what has lain long enough becomes part of the ground.
+            loose.Slow = speed < .55f && loose.Landed ? loose.Slow + 1 : 0; if (loose.Slow > 40) { _physics.SetMotion(loose.Body, RigidMotion.Static); loose.Rests = loose.Fixed = true; }
+            loose.Last = speed;
+        }
+        _calm = stirs || _waiting.Count > 0 ? 0 : _calm + 1; if (_calm == 2 || stirs && _time % 24 == 0) Settle(world);
+    }
+
+    private void Crush(World world, Loose loose, Vector3 velocity)
+    {
+        foreach (var fighter in world.Fighters)
+        {
+            if (!fighter.Alive || _hit.TryGetValue(fighter, out int last) && _time - last < 45) continue; var to = loose.At - fighter.Feet; float reach = .32f + .5f * Cbrt(loose.Bulk) * .6f; if (to.Y < 0 || to.Y > 2.1f || to.X * to.X + to.Z * to.Z > reach * reach) continue;
+            _hit[fighter] = _time; var way = (fighter.Feet - loose.At) with { Y = 0 } + velocity with { Y = 0 } * .3f; fighter.Crush(world, Vector3.Normalize(way + new Vector3(1e-4f, 0, 0)), Math.Clamp(9 + 11 * loose.Bulk * velocity.Length() / 8, 10, 38));
+        }
+    }
+
+    // ------------------------------------------------------------------ the ground that is left
+
+    private const int Patches = 420, Wide = 60, Deep = 104; private const float Cell = .5f, Rise = .20f;
+    private static int At(int x, int z) => z * Wide + x;
+    private static Vector2 Middle(int c) => new(-HallHalf + (c % Wide + .5f) * Cell, HallSouth - (c / Wide + .5f) * Cell);
+    private static readonly float[] Base = new float[Wide * Deep];
+    private readonly float[] _height = new float[Wide * Deep]; private readonly bool[] _kept = new bool[Wide * Deep];
+    private static readonly (int X, int Z)[] Ways = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+
+    static Ruin()
+    {
+        for (int c = 0; c < Base.Length; c++) { var m = Middle(c); float h = 0; if (m.Y < DaisSouth && Abs(m.X) < 6) h = .4f; if (m.Y < DaisSouth - 1 && Abs(m.X) < 5) h = .8f; if (m.Y < DaisSouth - 2 && Abs(m.X) < 4) h = 1.2f; if (Abs(m.X) > 14.5f) h = Max(h, .5f); Base[c] = h; }
+    }
+
+    /// <summary>
+    /// Turn what lies still into ground: a map of half metres that rises in steps low enough to walk, merged into boxes. Then make sure that
+    /// everyone alive can reach the open floor. Where stones close somebody in, the smallest way through them crumbles.
+    /// </summary>
+    private void Settle(World world)
+    {
+        Array.Clear(_height); foreach (var loose in Pieces) if (loose.Fixed || _physics![loose.Body].Velocity.LengthSquared() < .12f) Spread(loose, (c, top) => _height[c] = Max(_height[c], top));
+        for (int c = 0; c < _height.Length; c++) { float over = _height[c] - Base[c]; _height[c] = over < .13f ? 0 : Rise * Round(over / Rise); }
+        // Nobody stands inside a stone.
+        Array.Clear(_kept); foreach (var f in world.Fighters) if (f.Alive) Clear(f.Feet, .62f, f.Feet.Y - HallFloor);
+        OpenWays(world);
+        for (int i = Pieces.Count - 1; i >= 0; i--) { var loose = Pieces[i]; bool crumble = false; if (loose.Fixed || _physics![loose.Body].Velocity.LengthSquared() < .12f) Spread(loose, (c, top) => crumble |= _kept[c] && top > Base[c] + _height[c] + .30f); if (crumble) { _physics!.Remove(loose.Body); Pieces.RemoveAt(i); if (_loud == 0) { world.Say("rubble", loose.At, Vector3.UnitY, .3f); _loud = 2; } } }
+        // Neighbours of one height become one box.
+        int patch = _firstPatch, last = _firstPatch + Patches; var done = new bool[_height.Length];
+        for (int z = 0; z < Deep; z++) for (int x = 0; x < Wide; x++)
+        {
+            int c = At(x, z); if (done[c] || _height[c] <= 0) continue; float h = _height[c], floor = Base[c]; bool Same(int k) => !done[k] && _height[k] == h && Base[k] == floor; int wide = 1; while (x + wide < Wide && Same(At(x + wide, z))) wide++; int deep = 1;
+            while (z + deep < Deep) { bool all = true; for (int k = 0; k < wide && all; k++) all = Same(At(x + k, z + deep)); if (!all) break; deep++; }
+            for (int b = 0; b < deep; b++) for (int a = 0; a < wide; a++) done[At(x + a, z + b)] = true; if (patch >= last) continue;
+            float west = -HallHalf + x * Cell, south = HallSouth - z * Cell; _level.Solids[patch++] = PhysicsBox.FromBounds(new(west, HallFloor + floor, south - deep * Cell), new(west + wide * Cell, HallFloor + floor + h, south));
+        }
+        while (patch < last) _level.Solids[patch++] = Level.Nowhere;
+    }
+
+    /// <summary>The cells under a stone and how high it reaches there above the floor.</summary>
+    private static void Spread(Loose loose, Action<int, float> each)
+    {
+        Vector3 low = new(1e9f), high = new(-1e9f); foreach (var p in loose.Points) { var q = Vector3.Transform(p, loose.Turn); low = Vector3.Min(low, q); high = Vector3.Max(high, q); }
+        // A tilted stone is thinner at its ends, so the box around it is drawn in a little.
+        low = low * .80f + loose.At; high = high * .86f + loose.At; float top = high.Y - HallFloor; if (top > 3.4f) return; int x0 = Math.Max(0, (int)Round((low.X + HallHalf) / Cell)), x1 = Math.Min(Wide, (int)Round((high.X + HallHalf) / Cell)), z0 = Math.Max(0, (int)Round((HallSouth - high.Z) / Cell)), z1 = Math.Min(Deep, (int)Round((HallSouth - low.Z) / Cell));
+        for (int z = z0; z < z1; z++) for (int x = x0; x < x1; x++) each(At(x, z), top);
+    }
+    private void Clear(Vector3 at, float reach, float top)
+    {
+        for (int c = 0; c < _height.Length; c++) if (Vector2.DistanceSquared(Middle(c), new(at.X, at.Z)) < reach * reach) { _height[c] = Min(_height[c], Max(0, Rise * Floor((top - Base[c] + .05f) / Rise))); _kept[c] = true; }
+    }
+
+    private void OpenWays(World world)
+    {
+        // A cell can be walked when a body fits there: none of its neighbours stands more than one step above it.
+        var flat = new bool[_height.Length]; float Level(int c) => Base[c] + _height[c]; bool Post(int c) { var m = Middle(c); for (int p = 0; p < 10; p++) { var f = HallStones.Foot(p); if (Abs(m.X - f.X) < 1.2f && Abs(m.Y - f.Z) < 1.2f) return true; } return Abs(m.X) > 14.5f; }
+        var post = _posted ??= [.. Enumerable.Range(0, Base.Length).Select(Post)]; void Flatten() { for (int z = 0; z < Deep; z++) for (int x = 0; x < Wide; x++) { int c = At(x, z); bool ok = !post[c]; foreach (var (dx, dz) in Ways) { int u = x + dx, v = z + dz; if (u < 0 || v < 0 || u >= Wide || v >= Deep) { ok &= u < 0 || u >= Wide ? false : true; continue; } ok &= Level(At(u, v)) - Level(c) < .45f; } flat[c] = ok; } }
+        for (int round = 0; round < 6; round++)
+        {
+            Flatten(); var from = new int[_height.Length]; var cost = new float[_height.Length]; Array.Fill(cost, float.MaxValue); Array.Fill(from, -1); var queue = new PriorityQueue<int, float>(); int door = At(Wide / 2, 3); cost[door] = 0; queue.Enqueue(door, 0);
+            while (queue.TryDequeue(out int c, out float price)) { if (price > cost[c]) continue; int x = c % Wide, z = c / Wide; foreach (var (dx, dz) in Ways) { int u = x + dx, v = z + dz; if (u < 0 || v < 0 || u >= Wide || v >= Deep) continue; int k = At(u, v); if (post[k]) continue; float step = Abs(Level(k) - Level(c)), pay = price + 1 + (flat[k] && step < .45f ? 0 : 6 + 12 * _height[k]); if (pay < cost[k]) { cost[k] = pay; from[k] = c; queue.Enqueue(k, pay); } } }
+            // Everyone alive, the throne and both long sides of the hall have to be within reach.
+            bool closed = false; void Reach(Vector3 point)
+            {
+                int c = At(Math.Clamp((int)((point.X + HallHalf) / Cell), 1, Wide - 2), Math.Clamp((int)((HallSouth - point.Z) / Cell), 0, Deep - 1)); if (cost[c] == float.MaxValue) return; bool blocked = false; for (int k = c; from[k] >= 0; k = from[k]) blocked |= !flat[k] || Abs(Level(k) - Level(from[k])) >= .45f; if (!blocked) return; closed = true;
+                for (int k = c; from[k] >= 0; k = from[k]) if (!flat[k] || Abs(Level(k) - Level(from[k])) >= .45f) { int x = k % Wide, z = k / Wide; for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) { int u = x + a, v = z + b; if (u < 0 || v < 0 || u >= Wide || v >= Deep) continue; int n = At(u, v); if (_height[n] > Rise) _height[n] = Rise; _kept[n] = true; } }
+            }
+            foreach (var f in world.Fighters) if (f.Alive && f.Feet.Z < HallSouth && f.Feet.Z > HallNorth) Reach(f.Feet); Reach(new(0, 0, -93)); foreach (float z in (float[])[-60, -76, -92]) foreach (int side in (int[])[-1, 1]) Reach(new(side * 11.5f, 0, z)); if (!closed) return;
+        }
+    }
+    private static bool[]? _posted;
+}

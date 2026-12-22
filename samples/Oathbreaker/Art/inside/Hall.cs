@@ -38,10 +38,10 @@ static class Hall
                 yard.Cut($"{name}{i}", HallVault.Shell(vault, seeds, i, seed + i), low - new Vector3(.05f, .1f, .05f), high + new Vector3(.05f, 1.1f, .05f), .0165f, ShellLevels, far: .5f, edge: .03f);
             }
         }
-        Shells("nave_shell", HallPlan.Nave, [new(1.0f, 2.9f), new(1.2f, .9f), new(3.4f, 3.2f), new(3.3f, 1.1f), new(5.6f, 3.5f), new(5.7f, .9f), new(7.2f, 2.5f)], 20);
-        Shells("aisle_shell", HallPlan.Aisle, [new(.8f, 2.9f), new(.9f, .9f), new(2.6f, 1.0f), new(2.5f, 2.9f)], 40);
-        Shells("choir_shell", HallPlan.Choir, [new(1.0f, 4.4f), new(1.2f, 1.3f), new(3.4f, 4.8f), new(3.3f, 1.6f), new(5.6f, 5.2f), new(5.7f, 1.4f), new(7.1f, 3.7f)], 60);
-        Shells("choir_aisle_shell", HallPlan.ChoirAisle, [new(.8f, 4.4f), new(.9f, 1.4f), new(2.6f, 1.5f), new(2.5f, 4.4f)], 80);
+        Shells("nave_shell", HallPlan.Nave, HallPlan.Seeds["nave"], 20);
+        Shells("aisle_shell", HallPlan.Aisle, HallPlan.Seeds["aisle"], 40);
+        Shells("choir_shell", HallPlan.Choir, HallPlan.Seeds["choir"], 60);
+        Shells("choir_aisle_shell", HallPlan.ChoirAisle, HallPlan.Seeds["choir_aisle"], 80);
         Wall(yard);
         yard.Pack("hall");
         if (yard.Looking && yard.Done.ContainsKey("wall_head") && yard.Done.ContainsKey("tracery"))
@@ -68,5 +68,15 @@ static class Hall
         yard.Cut("rose", HallWall.Net(Tracery.Wheel, p => p.Length() - Tracery.Rose - .04f, .15f, 2), new(-4.56f, -4.56f, -.17f), new(4.56f, 4.56f, .17f), .0125f, [42000, 11000, 2400], far: .5f);
         for (int i = 0; i < 4; i++) yard.Cut($"floor{i}", HallWall.Slabs(i + 1, i == 1), new(-2.01f, -.13f, -2.01f), new(2.01f, .02f, 2.01f), .0125f, [6500, 1600, 300], hidden: (p, n) => p.Y < -.05f);
         yard.Cut("dais", HallWall.Dais(1), new(0, 0, 0), new(6.05f, 1.22f, 8.05f), .0150f, [22000, 5600, 1200], hidden: (p, n) => p.Y < .01f || p.X < .01f && n.X < -.8f || p.Z < .01f && n.Z < -.8f);
+    }
+
+    /// <summary>What a pillar and a vault break into.</summary>
+    public static void Rubble(Yard yard)
+    {
+        for (int i = 0; i < 2; i++) yard.Cut($"quarter{i}", HallStone.Quarter(i + 1), new(-.1f, 0, -.1f), new(.76f, HallPlan.Drum, .76f), .0115f, [2600, 800, 220]);
+        for (int i = 0; i < 6; i++) yard.Cut($"shard{i}", HallStone.Shard(i + 1), new(-.42f), new(.42f), .0125f, [1500, 460, 120]);
+        foreach (var (name, kind) in ((string, HallVault.Rib)[])[("bit_slim", HallVault.Rib.Slim), ("bit_broad", HallVault.Rib.Broad), ("bit_heavy", HallVault.Rib.Heavy)])
+            yard.Cut(name, HallVault.Bit(kind, 7), new(-HallVault.Deep(kind), 0, -HallVault.Wide(kind)), new(.07f, .56f, HallVault.Wide(kind)), .0115f, [2000, 620, 170]);
+        yard.Pack("rubble"); yard.Show();
     }
 }
