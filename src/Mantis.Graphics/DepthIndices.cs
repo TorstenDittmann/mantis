@@ -35,7 +35,7 @@ public partial class GpuHost
         // Masks read color and UVs. Deformation can separate coincident vertices, including
         // in the previous frame used by the motion pass. Recheck revisions on every use.
         if (mesh.Vertices.Length < 6 || mesh.Skin != null || mesh.VertexRevision != 0 ||
-            mesh.Shading?.Shader.Vertex != null || mesh.Maps?.Alpha == AlphaMode.Mask) return mesh.Indices;
+            mesh.Shading?.Shader.Vertex != null || mesh.Impostor != null || mesh.Maps?.Alpha == AlphaMode.Mask) return mesh.Indices;
         return DepthVariants.GetOrAdd(mesh.Vertices, static _ => new())
             .GetOrAdd(mesh.Indices, WeldPositions, mesh.Vertices);
     }

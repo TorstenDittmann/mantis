@@ -13,6 +13,7 @@ public partial class GpuHost
     private readonly TemporalHistory _temporal = new();
     // Motion vectors with their own depth, and two history images in the world format that swap each frame.
     private nint _motion, _previousMotion, _motionDepth, _motionPipeline, _mappedMotionPipeline, _farMotionPipeline, _temporalPipeline;
+    private nint _impostorMotionPipeline;
     private GPUTextureFormat _temporalFormat;
     private readonly nint[] _history = new nint[2];
     private (int Width, int Height, int OutputWidth, int OutputHeight, GPUTextureFormat Format) _historyShape;
@@ -210,7 +211,8 @@ public partial class GpuHost
         if (_mappedMotionPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _mappedMotionPipeline);
         if (_farMotionPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _farMotionPipeline);
         if (_temporalPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _temporalPipeline);
-        _motionPipeline = _mappedMotionPipeline = _farMotionPipeline = _temporalPipeline = 0;
+        if (_impostorMotionPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _impostorMotionPipeline);
+        _impostorMotionPipeline = _motionPipeline = _mappedMotionPipeline = _farMotionPipeline = _temporalPipeline = 0;
     }
 
     private void ReleasePreviousBuffers()
@@ -262,15 +264,15 @@ public partial class GpuHost
         return _buffers[current].Handle;
     }
 
-    private nint CreateMotionPipeline(bool mapped, string? vertexCode = null)
+    private nint CreateMotionPipeline(bool mapped, string? vertexCode = null, bool impostor = false)
     {
-        string program = mapped ? "motionmapped" : "motion";
+        string program = impostor ? "impostormotion" : mapped ? "motionmapped" : "motion";
         var vertex = vertexCode == null ? Shader($"{program}.vert", GPUShaderStage.Vertex)
             : VertexFunction(vertexCode);
         nint fragment = 0;
         try
         {
-            fragment = Shader($"{program}.frag", GPUShaderStage.Fragment, mapped ? 1u : 0u);
+            fragment = Shader($"{program}.frag", GPUShaderStage.Fragment, impostor ? 2u : mapped ? 1u : 0u);
             var info = new GPUGraphicsPipelineCreateInfo
             {
                 VertexShader = vertex,
@@ -357,6 +359,7 @@ public partial class GpuHost
         public Matrix4x4 Current, Previous;
         public Vector4 JitterTime, Material, PbrBase, PbrRegion, Eye, PreviousEye;
         public Matrix4x4 RasterProjection;
+        public ImpostorUniforms Impostor;
     }
 
     // Write velocity for the main camera. With a shared prepass, late Hi-Z survivors
@@ -421,7 +424,9 @@ public partial class GpuHost
                 }
                 var moved = mesh.Shading?.Shader.Vertex != null ? mesh.Shading : null;
                 nint wanted = moved != null ? SurfacePipeline(moved.Shader, SurfaceProgram.Motion, maps != null)
-                    : maps != null ? _mappedMotionPipeline : _motionPipeline;
+                    : maps != null ? _mappedMotionPipeline
+                    : mesh.Impostor == null ? _motionPipeline
+                    : _impostorMotionPipeline = _impostorMotionPipeline != 0 ? _impostorMotionPipeline : CreateMotionPipeline(false, impostor: true);
                 if (wanted != bound)
                 {
                     BindGPUGraphicsPipeline(pass, wanted);
@@ -435,6 +440,11 @@ public partial class GpuHost
                 {
                     var pbr = maps.Uniforms(mesh.Material!.Value, mesh.Shading != null);
                     (uniforms.PbrBase, uniforms.PbrRegion) = (pbr.BaseColor, pbr.Region);
+                }
+                if (mesh.Impostor is { } impostor)
+                {
+                    BindImpostor(pass, impostor, 0);
+                    uniforms.Impostor = impostor.Uniforms;
                 }
                 Push(commands, uniforms);
                 if (moved != null)

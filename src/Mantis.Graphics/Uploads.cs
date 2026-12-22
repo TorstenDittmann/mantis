@@ -80,6 +80,7 @@ public partial class GpuHost
         _neededVolumes.Clear();
         _newVolumes.Clear();
         _zeroNeeded = 0;
+        _impostors = false;
         _globals = scene.Lighting.HasValue ? scene.Globals : null;
         KeepGlobals(_globals);
         _changedThisFrame.Clear();
@@ -122,6 +123,7 @@ public partial class GpuHost
                 Queue(lightmap.Coordinates);
                 Queue(lightmap.Charts);
             }
+            if (mesh.Impostor is { } impostor) KeepImpostor(impostor);
             bool shaded = mesh.Shading != null && scene.Lighting.HasValue;
             if (mesh.Maps is { } maps)
             {
@@ -183,6 +185,7 @@ public partial class GpuHost
                 Queue(mesh.Uv1!);
                 KeepMaps(maps, 0);
             }
+            if (mesh.Impostor is { } impostor) KeepImpostor(impostor);
             if (mesh.Shading is { } shading && scene.Lighting.HasValue)
             {
                 KeepShaded(batch, shading, preload: true);

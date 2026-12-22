@@ -59,6 +59,8 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
     /// pose, and hosts draw the vertices they deform with this skin instead.
     /// </summary>
     public GpuSkin? Skin { get; init; }
+    /// <summary>The views that this card shows, or null for an ordinary mesh. See <see cref="Rendering.Impostor"/>.</summary>
+    public Impostor? Impostor { get; internal init; }
     public Vertex[] Vertices { get; } = vertices;
     public uint[] Indices { get; } = indices;
 

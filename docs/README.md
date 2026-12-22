@@ -32,6 +32,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Fire, smoke and explosions](fire-and-smoke.md), [GPU particles](particles.md), [impact and destruction effects](impacts.md), [projected decals](decals.md) and [accumulation layers](accumulation.md) for water and smoke
 - [HDR](hdr.md), tone mapping, bloom, auto exposure, [color grading](post-effects.md), depth of field and motion blur
 - MSAA, [temporal anti-aliasing](temporal-antialiasing.md) and [dynamic resolution](dynamic-resolution.md)
+- [Impostors](impostors.md) that show distant trees as lit pictures on a few triangles
 - [Level of detail and occlusion culling](visibility.md), [breakable parts](visibility.md#breakable-parts), static shadow caching and [pipeline caching](pipeline-cache.md)
 
 ## Assets, materials and animation
@@ -40,7 +41,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Nested prefabs](prefabs.md), named model parts, [Blender reimport](reimport.md) and [procedural modeling with Sculta](sculta.md)
 - [Skeletal animation](animation.md) on the CPU or GPU, with layered [state machines and blend spaces](animation.md#state-machines)
 - [Full-body IK](animation.md#full-body-ik) with foot placement, [retargeting](animation.md#retarget-clips) between skeletons and [root motion](animation.md#root-motion)
-- [Physically based materials](materials.md) with metallic, roughness, normal and emissive maps, [transparency and refraction](surface-maps.md)
+- [Physically based materials](materials.md) with metallic, roughness, normal and emissive maps, [light through leaves and cloth](materials.md#let-light-through-leaves-and-cloth), [transparency and refraction](surface-maps.md)
 - Custom GLSL [vertex and surface shaders](surface-shaders.md), [screen effects](screen-shaders.md) and per-instance material parameters
 - [Texture compression](preparation.md), [procedural texture baking](finishes.md), [mesh simplification and ray colliders](mesh-details.md)
 - Desktop [hot reload](hot-reload.md) for meshes, textures, materials and shaders without losing the current tick or camera

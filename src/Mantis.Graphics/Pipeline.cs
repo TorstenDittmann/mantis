@@ -178,9 +178,9 @@ public partial class GpuHost
             }
             var target = new GPUColorTargetDescription
             {
-                Format = format ?? (program is "lit" or "mapped" or "custom" ? _worldFormat : Rgba),
+                Format = format ?? (program is "lit" or "mapped" or "custom" or "impostor" ? _worldFormat : Rgba),
                 // Fog adds scattered light and keeps alpha times the transmittance of the world behind it.
-                BlendState = _debug == DebugView.Overdraw && !post && program is "lit" or "mapped" or "custom"
+                BlendState = _debug == DebugView.Overdraw && !post && program is "lit" or "mapped" or "custom" or "impostor"
                     ? DebugBlend() : blend is { } chosen ? MaterialBlendState(chosen) : new()
                 {
                     EnableBlend = !post || fog,
@@ -194,7 +194,7 @@ public partial class GpuHost
             };
             ReadOnlySpan<GPUColorTargetDescription> targets = depthOnly ? [] : [target];
             nint pipeline = Require(CreateGPUGraphicsPipeline(_device, info, buffers, attributes, targets));
-            if (variant == default && screen == null && !depthOnly && program is "lit" or "mapped" or "custom" or "fog")
+            if (variant == default && screen == null && !depthOnly && program is "lit" or "mapped" or "custom" or "impostor" or "fog")
                 RegisterSpecializable(pipeline, features => CreatePipeline(program, samplers, depthOnly, samples,
                     transparent, post, surface, format, fog, screen, vertexCode, cull, features, material));
             return pipeline;
@@ -247,7 +247,9 @@ public partial class GpuHost
             "fog.frag" => 2,
             "ssao.frag" => 1,
             "effects.frag" => 1,
-            "lit.frag" or "mapped.frag" => 1,
+            "lit.frag" or "mapped.frag" or "impostor.frag" => 1,
+            // The draw, an unused slot and the wind.
+            "impostor.vert" or "impostordepth.vert" or "impostormotion.vert" => 3,
             _ => stage == GPUShaderStage.Vertex ? 1u : 0
         };
         return Shader(code, stage, samplers, uniforms, multisampled, depthArrays: variant.DepthArraySlots);

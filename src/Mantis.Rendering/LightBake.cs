@@ -76,7 +76,7 @@ public sealed class LightBake
 
     /// <summary>True for geometry that a lightmap can cover: physical materials whose vertices never move.</summary>
     internal static bool Lightmappable(Batch batch) =>
-        batch.Mesh is { Material: not null, Skin: null, VertexRevision: 0, Ui: null } mesh && batch.InstanceRevision == 0
+        batch.Mesh is { Material: not null, Skin: null, VertexRevision: 0, Ui: null, Impostor: null } mesh && batch.InstanceRevision == 0
         && mesh.Shading?.Shader.Vertex == null && mesh.Maps is not ({ DoubleSided: true } or { Alpha: not AlphaMode.Opaque });
 
     internal void Validate()

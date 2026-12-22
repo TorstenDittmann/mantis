@@ -37,6 +37,7 @@ layout(set=1, binding=0, std140) uniform Camera {
     vec4 pbrTransmission;
 #ifdef WGPU
     vec4 pixelToNdc;
+    vec4 pbrThin;
 #endif
 };
 #endif

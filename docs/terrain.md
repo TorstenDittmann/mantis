@@ -102,7 +102,7 @@ foliage.Append(scene);
 
 Tiles within a layer's `Reach` are placed once and stay on the GPU, in a [resident scene](visibility.md). A compute pass picks the visible plants and a level for each, by its error in pixels. Edits place the plants of the changed tiles again. `Append` places every missing tile at once. Pass `maxTiles` to spread very dense plants over frames, but then plants are missing for some frames after the camera jumps. Four things keep a forest cheap:
 
-- **Levels.** The second number of a level is its error in world units, as in [mesh details](mesh-details.md).
+- **Levels.** The second number of a level is its error in world units, as in [mesh details](mesh-details.md). The last one can be an [impostor](impostors.md).
 - **Thinning.** Up to `Dense` × `Reach` all plants are drawn. From there to `Reach` they disappear one by one.
 - **Shadows.** Only `Shadow` casts, on tiles within `ShadowReach`. Without a vertex function on that mesh, the sun's maps are only drawn again when the camera moves far enough or tiles change. `SwayingShadow` takes over the nearest `SwayCascades` sun cascades with a mesh that bends in the wind.
 - **Reach per layer.** Grass can end long before trees.

@@ -59,6 +59,8 @@ public partial class GpuHost
         if (!MotionInDepthPass && _prepassPipeline == 0) _prepassPipeline = CreatePipeline("shadow", 0, depthOnly: true, samples: samples);
         if (!MotionInDepthPass && _prepassCutoutPipeline == 0 && HasMappedWorld(scene))
             _prepassCutoutPipeline = CreatePipeline("cutout", 1, depthOnly: true, samples: samples);
+        if (!MotionInDepthPass && _prepassImpostorPipeline == 0 && _impostors)
+            _prepassImpostorPipeline = CreatePipeline("impostordepth", 2, depthOnly: true, samples: samples);
         var depth = new GPUDepthStencilTargetInfo
         {
             Texture = WorldDepth, ClearDepth = 1, LoadOp = GPULoadOp.Clear, StoreOp = GPUStoreOp.Store,
@@ -162,7 +164,8 @@ public partial class GpuHost
     {
         if (_prepassPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _prepassPipeline);
         if (_prepassCutoutPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _prepassCutoutPipeline);
-        _prepassPipeline = _prepassCutoutPipeline = 0;
+        if (_prepassImpostorPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _prepassImpostorPipeline);
+        _prepassPipeline = _prepassCutoutPipeline = _prepassImpostorPipeline = 0;
         ReleaseCulled(_prepassCutoutCulled);
     }
 

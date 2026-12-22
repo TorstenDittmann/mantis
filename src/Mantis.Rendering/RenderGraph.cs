@@ -330,8 +330,13 @@ public static class RenderGraph
                         ? $"Surface '{shading.Shader.Name}' declares textures, so it draws without SurfaceMaps. Bind its own textures instead."
                         : $"Surface '{shading.Shader.Name}' was prepared before surface " +
                         "shaders could read SurfaceMaps. Run mantis prepare with the current SDK.");
+                if (material.Translucency != default && batch.Mesh.Shading is { Shader.ReadsTranslucency: false } opaque)
+                    throw new ArgumentException($"Surface '{opaque.Shader.Name}' was prepared before surface shaders could read " +
+                        "PbrMaterial.Translucency. Run mantis prepare with the current SDK.");
             }
             batch.Lightmap?.Validate(batch);
+            if (batch.Mesh.Impostor != null && (batch.Passes & ~RenderPass.Color) != 0)
+                throw new ArgumentException("An impostor's card draws only in RenderPass.Color. Cast its shadow with Impostor.Shadow.");
             if (scene.BakedLight != null && batch.Mesh.Shading is { Shader: { Unlit: false } lit } && scene.Lighting.HasValue
                 && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 && !lit.ReadsBakedLight)
                 throw new ArgumentException($"Surface '{lit.Name}' was prepared before surface shaders could read " +
