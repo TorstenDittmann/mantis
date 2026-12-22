@@ -16,7 +16,9 @@ internal enum Flame : byte { Candle, Torch, Brazier, Blue }
 /// <param name="Size">One is a candle's flame of 5 cm, a torch's of 45 cm, a brazier's of 80 cm.</param>
 /// <param name="Lit">From 0, out, to 1.</param>
 /// <param name="Light">Scale of the light it throws. Zero for flames in the background.</param>
-internal readonly record struct Fire(Flame Kind, Vector3 At, float Size = 1, float Lit = 1, float Light = 1);
+/// <param name="Key">A number of its own for a flame that somebody carries, so that it stays the same flame wherever it goes.</param>
+/// <param name="Lean">How far the wind of its own way bends it, in metres.</param>
+internal readonly record struct Fire(Flame Kind, Vector3 At, float Size = 1, float Lit = 1, float Light = 1, uint Key = 0, Vector3 Lean = default);
 
 /// <summary>Draws every flame of the frame and lights the world with them.</summary>
 internal sealed class Fires
@@ -51,8 +53,8 @@ internal sealed class Fires
         float time = sight.Seconds; var sheets = new Instance[fires.Count];
         for (int i = 0; i < fires.Count; i++)
         {
-            var fire = fires[i]; var (wide, tall, light, range) = Look(fire.Kind); uint seed = Seed(fire.At); float lit = Math.Clamp(fire.Lit, 0, 1), grown = fire.Size * (.35f + .65f * lit);
-            var air = fire.Kind == Flame.Candle ? Vector3.Zero : wind.At(fire.At) * (.045f * tall * fire.Size);
+            var fire = fires[i]; var (wide, tall, light, range) = Look(fire.Kind); uint seed = fire.Key > 0 ? fire.Key * 2654435761u >> 8 : Seed(fire.At); float lit = Math.Clamp(fire.Lit, 0, 1), grown = fire.Size * (.35f + .65f * lit);
+            var air = fire.Kind == Flame.Candle ? Vector3.Zero : wind.At(fire.At) * (.045f * tall * fire.Size); if (fire.Key > 0) { air += fire.Lean; float most = tall * fire.Size * 1.1f; if (air.Length() > most) air *= most / air.Length(); }
             // The third axis carries the lean, since a sheet has no depth.
             var place = Matrix4x4.CreateScale(wide * grown, tall * grown, 1); (place.M31, place.M32, place.M33) = (air.X, 0, air.Z);
             place.Translation = fire.At - new Vector3(0, fire.Kind == Flame.Candle ? .004f : .05f * tall * grown, 0);
@@ -85,12 +87,14 @@ internal sealed class Fires
 
     private void Embers(Scene scene, in Fire fire, uint seed, float time, WindField wind)
     {
-        if (!_embers.TryGetValue(fire.At, out var entry))
+        var place = fire.Key > 0 ? new Vector3(fire.Key, -1e6f, 0) : fire.At;
+        if (!_embers.TryGetValue(place, out var entry))
         {
             var kind = fire.Kind == Flame.Blue ? Cold : fire.Kind == Flame.Torch ? Gold with { Rate = 6, ShapeSize = new(.06f) } : Gold;
             entry.Embers = new ParticleEmitter(kind, seed, fire.At + new Vector3(0, .1f, 0), -10) { Wind = wind.At(fire.At) };
         }
-        _embers[fire.At] = (entry.Embers, _frame); entry.Embers.Advance(time); entry.Embers.Draw(scene);
+        if (fire.Key > 0) entry.Embers.Position = fire.At + new Vector3(0, .1f, 0);
+        _embers[place] = (entry.Embers, _frame); entry.Embers.Advance(time); entry.Embers.Draw(scene);
     }
 
     private static uint Seed(Vector3 p) => unchecked(((uint)(int)(p.X * 100) * 73856093u ^ (uint)(int)(p.Y * 100) * 19349663u ^ (uint)(int)(p.Z * 100) * 83492791u) * 2654435761u >> 8);

@@ -52,6 +52,12 @@ sealed class Loom
     }
     int Across => _closed ? _columns : _columns + 1;
 
+    /// <summary>Sew the front of the first row to its back, so that a tube becomes a sack.</summary>
+    public Loom Sewn()
+    {
+        for (int i = 0; i < _columns; i++) { int k = ((_columns / 2 - i) % _columns + _columns) % _columns; if (i < k) _threads.Insert(_threads.Count * i / _columns, (i, k, .003f, 1)); } return this;
+    }
+
     public Loom Settle(Mould body, int ticks = 260, Func<Vector3, float>? also = null)
     {
         var clock = Stopwatch.StartNew(); const int Sub = 6; const float dt = 1 / 60f / Sub; int n = _at.Length, W = Across; var threads = _threads.ToArray(); float cell = 0; for (int i = 0; i < 200; i++) cell += threads[i * 7 % threads.Length].Long / 200;
