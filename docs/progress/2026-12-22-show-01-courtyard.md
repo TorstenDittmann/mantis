@@ -18,4 +18,4 @@ The target is a p95 of 16.67 ms, so **all three miss it**. In rain the largest s
 
 [docs/courtyard](../courtyard) holds 20 reference images and three motion clips, rendered with Lavapipe from commit fb2860e. A fresh seek to tick 2003 in rain reproduced its image exactly.
 
-Open for #311: the reviewer's decision on the reference images and clips. Bounced light from `mantis bake` is a possible replacement for ambient occlusion.
+Torsten Dittmann approved the images and clips on 2026-12-22, which completes #311. Bounced light from `mantis bake` is a possible replacement for ambient occlusion.
