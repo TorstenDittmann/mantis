@@ -8,6 +8,8 @@ Leave the simulation clock running. When `PlayerButtons.Pause` appears in `Press
 
 For the default [bindings](bindings.md), the fixture uses Pause, arrows and Space on the keyboard, or Start, the left stick and the south button on a controller. The menu's Restart action resets the world clock. The host's Backspace shortcut restarts the whole live session. Browser playback pause stops the simulation clock entirely.
 
+Escape closes a desktop window by default. Override `CommandGame.EscapePauses` to return true and the desktop host sends Escape to the game as `PlayerButtons.Pause`, and the browser does the same when the player releases the pointer. Such a game needs its own way out: offer an entry that makes `IsComplete` true, and the window closes. [Oathbreaker](../samples/Oathbreaker/Story/Menus.cs) does this from its title.
+
 ## Edit one line
 
 Override `CommandGame.WantsTextInput` to return true while an in-game field is active. Render the draft and edit it in `OnCommand`. Include the draft, editing flag, menu focus and any navigation latch in checkpoints if your game uses them. An example with `System.Text` and a draft stored as `List<Rune>` follows.

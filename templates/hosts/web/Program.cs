@@ -298,7 +298,8 @@ internal static partial class Program
             ["storage"] = CommandBindings.StorageKey(game.BindingId),
             ["defaults"] = game.Bindings.ToJson(),
             ["buttons"] = buttons,
-            ["choices"] = choices
+            ["choices"] = choices,
+            ["escapePauses"] = game.EscapePauses
         }.ToJsonString();
     }
 

@@ -52,6 +52,14 @@ public sealed class LocalShadowTests
 
         scene.LocalShadowBudget = -1;
         Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(scene));
+        scene.LocalShadowBudget = 24;
+        foreach (int size in new[] { 0, 128, 256, 512 }) { scene.LocalShadowSize = size; RenderGraph.ForScene(scene); }
+        foreach (int size in new[] { -1, 64, 300, 1024 })
+        {
+            scene.LocalShadowSize = size;
+            Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(scene));
+        }
+        scene.LocalShadowSize = 0;
         // More than the atlas can hold is the same as all of it.
         scene.LocalShadowBudget = int.MaxValue;
         scene.LocalLights = [.. Enumerable.Range(0, 40).Select(i => Lamp(i % 5 - 2, -2 * i))];

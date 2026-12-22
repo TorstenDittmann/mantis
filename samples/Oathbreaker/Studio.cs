@@ -6,17 +6,43 @@ namespace MantisProject;
 
 /// <summary>
 /// Switches for people who build the game. They change nothing unless they are set.
-///   OATH_STAGE=hall               start in a place named in <see cref="Layout.Stages"/>, or "armoury" for the knight's equipment
+///   OATH_STAGE=hall               start in a place named in <see cref="Layout.Stages"/>, a cutscene of Story/Cutscenes.cs, or "armoury" for the knight's equipment
 ///   OATH_EYE=x,y,z:x,y,z:degrees  take the picture from a point toward another one
+///   OATH_RUN=down                 play the whole game by itself, down through the crypt or up over the walls, see Story/Walkthrough.cs
+///   OATH_KEYS=70:down,80:jump     press buttons at these ticks: names of PlayerButtons, or up, down, left and right for the stick. "80-200:up" holds one
 ///   OATH_GREY=1                   draw the solids as plain boxes
-///   OATH_STAGE=yard               one fighter who moves about under lamps, see <see cref="Yard"/>
+///   OATH_STAGE=paces              one fighter who moves about under lamps, see <see cref="Paces"/>
 ///   OATH_STAGE=sheet              contact sheets of movements, see <see cref="Sheet"/>
+///   OATH_STAGE=yard               a plain court to practise fighting and climbing in, see <see cref="Yard"/>
+///   OATH_CUE=clash,parry          say these cues in turn, one a second from tick 20, at chest height a step before the player
+///   OATH_BREAK=3,4                break these pillars of the great hall in turn, one a second from tick 10
+///   OATH_DAWN=0.6                 the morning, from 0 to 1, without the story that leads to it
 /// </summary>
 internal static class Studio
 {
     public static readonly string? Stage = Environment.GetEnvironmentVariable("OATH_STAGE");
+    public static readonly string? Run = Environment.GetEnvironmentVariable("OATH_RUN");
+    public static readonly string? Keys = Environment.GetEnvironmentVariable("OATH_KEYS");
     public static readonly bool Grey = Environment.GetEnvironmentVariable("OATH_GREY") is "1";
+    public static readonly float? Dawn = float.TryParse(Environment.GetEnvironmentVariable("OATH_DAWN"), CultureInfo.InvariantCulture, out float up) ? up : null;
     public static readonly CameraPose? Eye = Read(Environment.GetEnvironmentVariable("OATH_EYE"));
+
+    private static readonly string[] Cues = Environment.GetEnvironmentVariable("OATH_CUE")?.Split(',') ?? [];
+
+    private static readonly int[] Breaks = [.. Environment.GetEnvironmentVariable("OATH_BREAK")?.Split(',').Select(int.Parse) ?? []];
+    /// <summary>Strike the pillars of OATH_BREAK twice each, from the nave outward.</summary>
+    public static void Hammer(World world)
+    {
+        for (int i = 0; i < Breaks.Length; i++) for (int blow = 0; blow < 2; blow++) if (world.Tick == 10 + i * 60 + blow * 30) { var foot = HallStones.Foot(Breaks[i]); float way = MathF.Sign(foot.X); world.Strike(foot + new Vector3(-way * .7f, 1.4f, .1f), new(way, 0, .15f), 30); }
+    }
+
+    /// <summary>Say the cues of OATH_CUE, to look at an effect before anyone causes it.</summary>
+    public static void Prompt(World world)
+    {
+        if (Cues.Length == 0 || world.Tick < 20 || (world.Tick - 20) % 60 != 0) return;
+        string name = Cues[(world.Tick - 20) / 60 % Cues.Length]; var hero = world.Hero; var ahead = new Vector3(MathF.Sin(hero.Yaw), 0, MathF.Cos(hero.Yaw));
+        world.Say(name, hero.Feet + ahead * 1.2f + new Vector3(0, name is "land" or "fall" or "step" or "ash" ? 0 : 1.2f, 0), Vector3.Cross(Vector3.UnitY, ahead), 1, name is "step" ? "hero" : "foe");
+    }
 
     private static CameraPose? Read(string? text)
     {

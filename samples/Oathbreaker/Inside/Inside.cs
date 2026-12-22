@@ -1,3 +1,4 @@
+using System.Numerics;
 using Mantis.Rendering;
 using static MantisProject.Layout;
 
@@ -32,11 +33,22 @@ internal sealed class Inside : Place
         level.Box(-AnteHalf - 1, -AnteHalf, 0, 9, AnteNorth, ChapelNorth); level.Box(AnteHalf, AnteHalf + 1, 0, 9, AnteNorth, ChapelNorth);
         // The great hall.
         level.Box(-HallHalf, HallHalf, HallFloor - 1, HallFloor, HallNorth, HallSouth); level.Box(-HallHalf - 1, -HallHalf, HallFloor, HallTall, HallNorth, HallSouth); level.Box(HallHalf, HallHalf + 1, HallFloor, HallTall, HallNorth, HallSouth);
-        level.Box(-HallHalf, HallHalf, HallFloor, HallTall, HallNorth - 1, HallNorth); level.Box(-HallHalf, -2.5f, HallFloor, HallTall, HallSouth, HallSouth + .9f); level.Box(2.5f, HallHalf, HallFloor, HallTall, HallSouth, HallSouth + .9f); level.Box(-2.5f, 2.5f, 9, HallTall, HallSouth, HallSouth + .9f);
+        level.Box(-HallHalf, HallHalf, HallFloor, HallTall, HallNorth - 1, HallNorth); 
+        // The great door narrows in steps, as its arch does.
+        foreach (int side in (int[])[-1, 1]) foreach (var (at, back) in ((float, float)[])[(2.5f, .62f), (3.02f, .37f), (3.36f, .10f), (3.55f, 0)]) level.Box(side < 0 ? -HallHalf : at, side < 0 ? -at : HallHalf, HallFloor, HallTall, HallSouth + back, HallSouth + .9f);
+        level.Box(-2.5f, 2.5f, 9, HallTall, HallSouth, HallSouth + .9f);
         level.Box(-6, 6, HallFloor, HallFloor + .4f, HallNorth, DaisSouth); level.Box(-5, 5, HallFloor + .4f, HallFloor + .8f, HallNorth, DaisSouth - 1); level.Box(-4, 4, HallFloor + .8f, DaisHeight, HallNorth, DaisSouth - 2);
-        foreach (float z in PillarZ) foreach (int side in (int[])[-1, 1])
-            level.Box(side * PillarX - PillarHalf, side * PillarX + PillarHalf, HallFloor, HallTall, z - PillarHalf, z + PillarHalf);
+        GreatHall.Lay(level); _ruin.Lay(level);
     }
 
-    public override void Draw(Scene scene, World world, in Sight sight) { }
+    private readonly Ruin _ruin = new();
+    public override void Reset() => _ruin.Reset();
+    public override void Tick(World world) => _ruin.Tick(world);
+    public override bool Strike(World world, Vector3 at, Vector3 direction, float force) => _ruin.Strike(world, at, direction, force);
+
+    private GreatHall? _hall;
+    public override void Draw(Scene scene, World world, in Sight sight)
+    {
+        if (sight.Eye.Z < HallSouth + 14) (_hall ??= new(_ruin)).Draw(scene, world, sight);
+    }
 }
