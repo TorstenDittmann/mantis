@@ -1,0 +1,32 @@
+{
+  "format": "mantis.prepare/1",
+  "fingerprint": "c1fe1991a6211cb47aa0f4fa4ede2f6710777f03f4c028709cf1c262be7a89d7",
+  "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
+  "atlas": null,
+  "license": "Original work for Mantis, MIT",
+  "dependencies": {
+    "ChakraPetch-BoldItalic.ttf": {
+      "sha256": "49323d173d967db2053b732b9d28769e6dcf57630e4afd62402d18eae07160bb",
+      "bytes": 73772,
+      "license": "OFL-1.1, Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git)"
+    },
+    "ChakraPetch-SemiBold.ttf": {
+      "sha256": "e0e258884d8693693c1476e2457c558117658b4b0ee606268724f91aa3b8e113",
+      "bytes": 71600,
+      "license": "OFL-1.1, Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git)"
+    },
+    "livery.glsl": {
+      "sha256": "d0c121965d3fbe410f126f60bb16a20acffeee7baa21b1c093249a5d3f739122",
+      "bytes": 478,
+      "license": null
+    }
+  },
+  "files": {
+    "Prepared/39fcdc0383f37e91af6a294dc309cb549d403e810a61057e02694567154fdf78.surface": "d965fdd9cdba2714f017cd40c2aeb277b4e25dfde5d34f55adab270d265f1836",
+    "Prepared/49323d173d967db2053b732b9d28769e6dcf57630e4afd62402d18eae07160bb.ttf": "49323d173d967db2053b732b9d28769e6dcf57630e4afd62402d18eae07160bb",
+    "Prepared/e0e258884d8693693c1476e2457c558117658b4b0ee606268724f91aa3b8e113.ttf": "e0e258884d8693693c1476e2457c558117658b4b0ee606268724f91aa3b8e113",
+    "manifest.json": "71e58abc61e60b2a17b8e39546e824d64955e8e5c7e432ed545283f2a9adbc32"
+  },
+  "toolVersion": "0.4.0-beta.7",
+  "target": "universal"
+}

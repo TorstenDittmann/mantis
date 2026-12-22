@@ -512,9 +512,27 @@ const downloads = {
 const site = $('meta[name=mantis-assets]')?.content;
 let assets = null;
 
+// Upload and compile what the game says it will show, so its first appearance does not stall play.
+async function prepareLooks(game) {
+    const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+    let total = 0, left;
+    while ((left = game.PrepareLook?.(true, Math.max(1, canvas.clientWidth) / Math.max(1, canvas.clientHeight)) ?? -1) >= 0) {
+        total = left;
+        progress('Preparing');
+        await pause(0);
+    }
+    if (total === 0) return;
+    while ((left = game.BuildLooks()) > 0) {
+        shaders(total - left, total);
+        await pause(50);
+    }
+}
+
 // Draw until a frame is complete. A captured or paused picture also waits for every texture to be sharp, so it is
 // the same on each visit. A running scene starts with previews and sharpens as it plays.
 async function present(game, renderer, draw, complete, redraw = () => {}) {
+    // Captures draw one picture and a live page starts often. Neither waits for what comes later.
+    if (!capturing && !live) await prepareLooks(game);
     await renderer.settle(draw, shaders);
     if (!assets) return;
     if (complete)

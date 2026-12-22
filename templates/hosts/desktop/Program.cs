@@ -277,6 +277,36 @@ try
         var scene = game.Draw(is3D, (float)width / height, yaw, blend);
         host.Draw(scene);
     }
+    // Build and upload what the game says it will show behind a loading bar, so its first appearance does not stall play.
+    // Returns false when the player closes the window meanwhile.
+    bool PrepareLooks()
+    {
+        var hud = new Hud();
+        bool Bar(float done)
+        {
+            foreach (var input in host.PollInputs(false))
+                if (input.Name == "quit" || input.Name == "escape" && input.Value != 0) return false;
+            float aspect = (float)host.Width / host.Height;
+            var scene = new Scene { ClearColor = new(.02f, .027f, .06f, 1) };
+            hud.Begin(aspect);
+            hud.Meter(new(hud.Width / 2 - 80, hud.Height / 2 - 1, 160, 2), done, new(1, 1, 1, .12f), new(1, .94f, .8f, 1));
+            hud.AppendTo(scene);
+            host.Draw(scene);
+            return true;
+        }
+        game.Output = new(host.Width, host.Height);
+        foreach (var look in game.Looks(is3D, (float)host.Width / host.Height))
+        {
+            // Keep what the looks upload until play shows it, and between two visits to the same place.
+            host.UploadCacheLimit = 256L << 20;
+            host.Prepare(look);
+            if (!Bar(0)) return false;
+        }
+        int total = host.PendingPipelines;
+        for (int left = total; left > 0; left = host.BuildPrepared())
+            if (!Bar(1 - (float)left / total)) return false;
+        return true;
+    }
     bool follow = game.Cinematic || from != null || mode != "play";
     if (mode == "sequence")
     {
@@ -379,6 +409,7 @@ try
 
     void Play(NativeAudio? sound)
     {
+        if (!PrepareLooks()) return;
         var effects = sound == null ? null : new AudioPlayer(sound);
         var pending = new Queue<GameInput>();
         var clock = new FixedClock(ProjectGame.TicksPerSecond);
