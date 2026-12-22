@@ -132,6 +132,9 @@ internal sealed record Move(string Name, int Length)
     public (int From, int To) Steady { get; init; }
     /// <summary>The tick at which the body waits while the button is held, and for how many ticks at most. The blow gains up to its own damage again.</summary>
     public (int At, int Most) Charge { get; init; }
+    /// <summary>For a blow out of a fall: the tick from which the body waits until the ground is near. <see cref="Alights"/> ticks later it lands. The blow gains up to its own damage again with the depth of the fall.</summary>
+    public int Falls { get; init; }
+    public const int Alights = 4;
     /// <summary>For a grab: what the attacker and the one in its hands do together, and how far apart they stand.</summary>
     public Pair? Pair { get; init; }
     /// <summary>The way follows the direction that is asked for, or leads backward without one, while the body keeps facing its foe.</summary>
@@ -147,7 +150,7 @@ internal sealed record Move(string Name, int Length)
         int T(int at) => (int)Round(at * by);
         return this with
         {
-            Length = T(Length), Next = T(Next), Free = T(Free), Aim = T(Aim), Safe = (T(Safe.From), T(Safe.To)), Steady = (T(Steady.From), T(Steady.To)), Charge = (T(Charge.At), Charge.Most),
+            Length = T(Length), Next = T(Next), Free = T(Free), Aim = T(Aim), Safe = (T(Safe.From), T(Safe.To)), Steady = (T(Steady.From), T(Steady.To)), Charge = (T(Charge.At), Charge.Most), Falls = T(Falls),
             Keys = [.. Keys.Select(k => k with { At = k.At * by })], Way = [.. Way.Select(w => w with { At = w.At * by })],
             Steps = [.. Steps.Select(s => s with { Lift = s.Lift * by, Land = s.Land * by })], Cuts = [.. Cuts.Select(c => c with { From = T(c.From), To = Max(T(c.From) + 1, T(c.To)) })],
             Notes = [.. Notes.Select(n => n with { At = T(n.At) })],

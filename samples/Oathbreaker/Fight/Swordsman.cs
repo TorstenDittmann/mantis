@@ -136,6 +136,25 @@ internal static class Swordsman
         ],
     };
 
+    /// <summary>Down from above with the whole weight behind the blade, and onto one knee.</summary>
+    public static readonly Move Plunge = new("plunge", 58)
+    {
+        Cost = 18, Falls = 10, Steady = (0, 24), Next = 42, Free = 44, Aim = 10, Turn = 9, Then = [(Act.Light, "cut2"), (Act.Heavy, "heavy")],
+        Cuts = [new(13, 19, 46, 52) { Stop = 11, Push = .9f, Heft = Heft.Fell, Traits = Traits.NoBlock | Traits.NoParry }],
+        Steps = [new(Foot.Right, 34, 45, -.15f, -.06f, -40)],
+        Keys =
+        [
+            new(5) { Hips = V(-.02f, .860f, -.02f), Pelvis = V(-20, -4, 0), Chest = V(-30, -10, 3), Head = V(0, 26, 0), Grip = V(-.30f, 1.74f, -.04f), Tip = V(-.30f, .52f, -.80f), Fist = V(.26f, 1.36f, .42f), Board = V(.5f, -.3f, .8f), ElbowR = .7f },
+            new(10) { Hips = V(0, .800f, -.03f), Pelvis = V(-16, -4, 0), Chest = V(-20, -16, 1), Head = V(0, 34, 0), Grip = V(-.14f, 1.86f, -.02f), Tip = V(.02f, .30f, -.95f), Fist = V(.34f, 1.30f, .36f), Board = V(.7f, -.3f, .6f), ElbowR = .85f, Still = true },
+            new(13) { Hips = V(.01f, .800f, .06f), Pelvis = V(-8, 8, 0), Chest = V(-8, 12, 0), Head = V(0, 22, 0), Grip = V(-.10f, 1.72f, .42f), Tip = V(-.02f, .88f, .46f), Fist = V(.36f, 1.16f, .22f), ElbowR = .5f },
+            new(15) { Hips = V(.01f, .700f, .10f), Pelvis = V(2, 18, 0), Chest = V(2, 34, 0), Head = V(0, 8, 0), Grip = V(-.06f, 1.18f, .66f), Tip = V(.01f, -.02f, 1), Fist = V(.40f, .98f, .04f), Board = V(.9f, 0, .1f) },
+            new(18) { Hips = V(.01f, .560f, .06f), Pelvis = V(4, 26, 0), Chest = V(6, 50, 0), Head = V(0, 6, 0), Grip = V(-.04f, .54f, .62f), Tip = V(.05f, -.52f, .85f), Fist = V(.44f, .90f, -.14f), Board = V(1, .1f, -.2f), ElbowR = .1f },
+            new(24) { Hips = V(.01f, .545f, .05f), Chest = V(8, 52, 0), Head = V(0, 0, 0), Grip = V(-.03f, .50f, .58f), Tip = V(.08f, -.47f, .88f), Fist = V(.44f, .88f, -.14f), Still = true },
+            new(33) { Hips = V(.01f, .600f, .04f), Pelvis = V(0, 22, 0), Chest = V(0, 44, 0), Head = V(0, 14, 0), Grip = V(-.08f, .62f, .54f), Tip = V(.10f, -.30f, .95f), Fist = V(.36f, .92f, .06f), Board = V(.9f, .1f, .3f) },
+            new(43) { Hips = V(0, .840f, .02f), Pelvis = V(-16, 9, 0), Chest = V(-22, 18, 0), Head = V(0, 6, 0), Grip = V(-.32f, .94f, .34f), Tip = V(-.05f, .28f, .95f), Fist = V(.22f, 1.10f, .30f) },
+        ],
+    };
+
     /// <summary>A low, quick step any way. For most of it no blade finds the body.</summary>
     public static readonly Move Dodge = new("dodge", 28)
     {
@@ -201,7 +220,7 @@ internal static class Swordsman
     public static readonly Kind Kind = new("knight")
     {
         Health = 100, Stamina = 100, Stance = 70, Weight = 1, Skin = Stuff.Steel, Flasks = 4,
-        Moves = MantisProject.Kind.Book(Cut1, Cut2, Cut3, Heavy, Rush, Bash, Thrust, Dodge, Drink, Riposte with { Pair = new(Riposte, Run_Through, 1.02f, 31, 90) { Loose = 70 } }),
+        Moves = MantisProject.Kind.Book(Cut1, Cut2, Cut3, Heavy, Rush, Bash, Thrust, Plunge, Dodge, Drink, Riposte with { Pair = new(Riposte, Run_Through, 1.02f, 31, 90) { Loose = 70 } }),
         Openers = new Dictionary<(Act, When), string>
         {
             [(Act.Light, When.Stand)] = "cut1", [(Act.Light, When.Sprint)] = "rush", [(Act.Light, When.Guard)] = "bash", [(Act.Light, When.Dodge)] = "cut2", [(Act.Bash, When.Stand)] = "bash",

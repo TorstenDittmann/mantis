@@ -189,7 +189,7 @@ internal sealed class Fighter
             if (Doing != Doing.Climbing) Decide(world, will);
             if (Doing == Doing.Climbing) { Climbs(world, will); Finish(world, will, rate, carried: true); return; }
             Vector3 go = Doing switch { Doing.Moving => Perform(world, will, rate), Doing.Reeling or Doing.Broken => Stagger(rate), Doing.Free or Doing.Falling => Walk(will), _ => _velocity * .8f };
-            Travel(world, go, rate); if (Doing == Doing.Falling && Motor.Grounded) Landed(world, will);
+            Travel(world, go, rate); if (Motor.Grounded) { if (Doing == Doing.Falling) Landed(world, will); else if (Plunges) Alighted(world); }
         }
         // Stairs lift the feet at once and the body smoothly.
         _slack = Turn.Damp(_slack, default, .05f, 1 / 60f); _root = Feet + _slack with { Y = 0 }; _root.Y = Abs(Feet.Y - _rootBefore.Y) > .6f ? Feet.Y : Turn.Damp(_rootBefore.Y, Feet.Y, Motor.Grounded ? .045f : .004f, 1 / 60f);
@@ -233,6 +233,44 @@ internal sealed class Fighter
         if (fall > (will.Move.LengthSquared() > .2f ? 10.4f : 8.4f)) { _hips.Kick(Vector3.Transform(_velocity, Turn.Yaw(-Yaw)) * .30f); Begin(fall > 12 ? Climb.Landing : Climb.Alights, 3); return; }
     }
 
+    // ------------------------------------------------------------------ a blow out of a fall
+
+    /// <summary>On the way down with the sword raised, before the feet touch the ground.</summary>
+    public bool Plunges => Doing == Doing.Moving && Motion is { Falls: > 0 } && !_alit;
+    /// <summary>Whom a blow from above comes down on.</summary>
+    public Fighter? Prey => Doing == Doing.Moving && Motion is { Falls: > 0 } ? _prey : null;
+    private bool _alit; private float _deep, _owes; private Fighter? _prey;
+
+    // Whom a blow out of the air can reach: the one asked for, or else whoever is nearest to where the body comes down.
+    private Fighter? Below(World world)
+    {
+        Fighter? best = null; float least = 3.4f; var way = _velocity with { Y = 0 };
+        foreach (var foe in world.Fighters)
+        {
+            float drop = Feet.Y - foe.Feet.Y; if (foe == this || !foe.Alive || !world.Hostile(this, foe) || foe.Untouchable || drop < 1) continue;
+            float far = ((foe.Feet - Feet - way * Reaches(drop)) with { Y = 0 }).Length() - (foe == Target ? 1.5f : 0); if (far < least) (least, best) = (far, foe);
+        }
+        return best;
+    }
+
+    // Seconds until the body has fallen so far.
+    private float Reaches(float drop) { float v = Max(0, -Motor.Velocity.Y); return (Sqrt(v * v + 36 * Max(0, drop)) - v) / 18; }
+
+    // Steer through the air so that the blade comes down on the foe and the feet beside him.
+    private Vector3 Plunge(in Intent will)
+    {
+        if (_prey is not { Alive: true } foe) return _velocity + new Vector3(will.Move.X, 0, will.Move.Y) * .04f;
+        var to = (foe.Feet - Feet) with { Y = 0 }; float far = to.Length(); if (far > .1f) TurnTo(Atan2(to.X, to.Z), 12);
+        var want = far > .01f ? to / far * Math.Clamp((far - .80f * foe.Kind.Scale) / Max(Reaches(Feet.Y - foe.Feet.Y), 1 / 30f), -2, 6) : default;
+        var change = want - _velocity; return change.Length() > .6f ? _velocity + Vector3.Normalize(change) * .6f : want;
+    }
+
+    private void Alighted(World world)
+    {
+        float fall = Max(0, -_fallSpeed); _alit = true; if (At < Motion!.Falls + Move.Alights) { At = Motion.Falls + Move.Alights; Bridged(1.5f); }
+        _soles.Stamp(Feet.Y); world.Say("land", Feet, -Vector3.UnitY, Math.Clamp(fall / 11, .4f, 1.3f), Id); _sinks = -Min(fall, 18) * .3f; _owes = _struck.Count > 0 ? 0 : Max(0, fall - 12) * 9; _velocity = default;
+    }
+
     // ------------------------------------------------------------------ climbing
 
     // Who asks to climb from below a scaffold steps back into the open first, with the eyes on its edge.
@@ -267,6 +305,7 @@ internal sealed class Fighter
 
     private Move? Choose(World world, in Intent will)
     {
+        if (Doing == Doing.Falling && !Doomed && _wanted is Act.Light or Act.Heavy && Kind.Moves.TryGetValue("plunge", out var plunge) && !world.Level.Ground(Feet, 0, 1.4f, out _)) { _prey = Below(world); return plunge; }
         if (!Motor.Grounded && Since > 6) return null;
         // A light blow lets go early enough to slip away from the next one.
         bool slips = Doing == Doing.Reeling && _wanted == Act.Dodge && !_reel.Heavy && _reel.At >= 11;
@@ -296,7 +335,7 @@ internal sealed class Fighter
 
     private void Begin(Move move, float halfLife)
     {
-        Bridged(halfLife); Motion = move; At = 0; Become(Doing.Moving); _travelled = default; _ordered = 0; _struck.Clear(); _charged = 0; _backward = 0; _guardUp = 0; _warp = 1; _course = 0; _entry = _velocity;
+        Bridged(halfLife); Motion = move; At = 0; Become(Doing.Moving); _travelled = default; _ordered = 0; _struck.Clear(); _charged = 0; _backward = 0; _guardUp = 0; _warp = 1; _course = 0; _entry = _velocity; _alit = false; _deep = Feet.Y; _owes = 0;
         Stamina = Max(-Kind.Stamina * .15f, Stamina - move.Cost); if (move.Cost > 0) _windedFor = Stamina <= 0 ? 60 : Math.Max(_windedFor, 0); _rest = move.Cost > 0 ? move.Length + 14 : _rest;
         if (move.Reach > 0 && Target is { Alive: true } foe && move.Cuts.Length > 0)
         {
@@ -378,7 +417,7 @@ internal sealed class Fighter
             if (up < 0 && level.Ground(feet, .5f, .02f, out var ground)) feet.Y = ground.Height;
             Motor = new(feet, Motor.HalfSize); Rise(level); return;
         }
-        Motor.Traverse(new(go.X * rate, go.Z * rate), CollectionsMarshal.AsSpan(level.Solids), [], CollectionsMarshal.AsSpan(level.Ramps), stepHeight: .35f, acceleration: Doing == Doing.Falling ? 30 : 4000, gravity: 18);
+        Motor.Traverse(new(go.X * rate, go.Z * rate), CollectionsMarshal.AsSpan(level.Solids), [], CollectionsMarshal.AsSpan(level.Ramps), stepHeight: .35f, acceleration: Doing == Doing.Falling ? 30 : Plunges ? 60 : 4000, gravity: 18);
         Rise(level);
         // What a wall took away does not come back when the wall ends.
         var kept = Motor.Velocity; if (rate > .9f && new Vector2(kept.X, kept.Z).LengthSquared() < go.LengthSquared() * .8f) _velocity = kept with { Y = 0 };
@@ -413,6 +452,10 @@ internal sealed class Fighter
         float was = At; bool waits = move.Charge.Most > 0 && will.Hold && At >= move.Charge.At && _charged < move.Charge.Most;
         if (waits) { At = move.Charge.At; if (_charged++ == move.Charge.Most / 2) world.Say("charge", _world[Rig.Sword].Position, default, 1, Id); }
         else At += rate;
+        if (Plunges && At > move.Falls) At = !world.Level.Ground(Feet, 0, Max(1, -Motor.Velocity.Y) * Move.Alights / 60 + .1f, out _) ? move.Falls : Min(At, move.Falls + Move.Alights);
+        if (_owes > 0 && At > move.Cuts[^1].To + 1) { world.Say("hurt", Middle, Vector3.UnitY, _owes / 36, Id); Health -= _owes; _owes = 0; if (Health <= 0) { Fell(world, default, null); return default; } }
+        // A blade that finds nobody strikes the stones.
+        if (move.Falls > 0 && _struck.Count == 0 && was < move.Falls + 8 && At >= move.Falls + 8) { var sword = _world[Rig.Sword]; world.Say("clang", (sword.Position + Vector3.Transform(Kind.Weapon.To * Kind.Scale, sword.Rotation)) with { Y = Feet.Y + .02f }, Vector3.UnitY, 1, Id); }
         for (int i = 0; i < move.Notes.Length; i++) { var note = move.Notes[i]; if (note.At > was && note.At <= At || note.At == 0 && was == 0 && rate > 0 && At > 0) world.Say(note.Cue, _world[note.Bone].Position, Heading, note.Strength, Id); }
         foreach (var cut in move.Cuts)
         {
@@ -425,6 +468,7 @@ internal sealed class Fighter
             TurnTo(move.Steered && At < move.Next ? _bound : Atan2(will.Move.X, will.Move.Y), move.Turn); if (move.Steered) _course = Turn.Wrap(_bound - Yaw);
         }
         if (move.Sip.At > 0 && was < move.Sip.At && At >= move.Sip.At && Flasks > 0) { Flasks--; Health = Min(Kind.Health, Health + Kind.Health * move.Sip.Share); world.Say("heal", Middle, default, 1, Id); }
+        if (Plunges) return Plunge(will);
         var travel = film.Travel(At); int until = move.Cuts.Length > 0 ? move.Cuts[0].From + 1 : 0; var ahead = travel - _travelled; _travelled = travel; if (At <= until) ahead.Z *= _warp;
         if (move.Way.Any(w => w.Up > 0) && travel.Y + Abs(ahead.Y) > .001f) _up = ahead.Y * 60 * Kind.Scale;
         // The steps of the move, in the order of their lift.
@@ -446,8 +490,8 @@ internal sealed class Fighter
         return (_root + (Vector3.Transform(new Vector3(step.Left, 0, step.Forward - ahead), Turn.Yaw(Yaw)) + Vector3.Transform(rest with { Y = 0 } + Vector3.UnitZ * ahead, Turn.Yaw(Yaw + _course))) * Kind.Scale, Yaw + step.Yaw * PI / 180);
     }
 
-    /// <summary>How hard the blow of this moment is: a charged one up to twice.</summary>
-    private float Power => Motion is { Charge.Most: > 0 } move ? 1 + (float)_charged / move.Charge.Most : 1;
+    /// <summary>How hard the blow of this moment is: a charged one, and one from high above, up to twice.</summary>
+    private float Power => Motion is { Charge.Most: > 0 } move ? 1 + (float)_charged / move.Charge.Most : Motion is { Falls: > 0 } ? 1 + Math.Clamp((_deep - Feet.Y - 2) / 6, 0, 1) : 1;
 
     /// <summary>Sweep the edges that cut in this tick against everyone who may be hit. Called after every body has moved.</summary>
     public void Cuts(World world)
@@ -463,6 +507,7 @@ internal sealed class Fighter
                 if (!Clash.Sweep(edge, was, now, Kind.Scale, other, out var touch)) continue;
                 _struck.Add((other, c)); var outcome = other.Take(world, this, cut, Power, touch);
                 if (outcome == Outcome.Missed) continue;
+                _owes = 0; // The foe breaks the fall.
                 if (outcome == Outcome.Hit && (cut.Traits & Traits.Grab) != 0 && move.Pair != null) { Seize(world, other, move.Pair); return; }
                 if (outcome == Outcome.Parried) { Thrown(world, other); return; }
                 if (outcome == Outcome.Blocked) { if (cut.Heft < Heft.Heavy) { Stop(cut.Stop, 0); _backward = 6; } else Stop(cut.Stop, .15f); }
@@ -634,7 +679,7 @@ internal sealed class Fighter
         _calm = Turn.Damp(_calm, ready ? 0 : 1, ready ? .05f : .28f, seconds); _dash = Turn.Damp(_dash, _soles.Speed > Kind.Run + .5f ? 1 : 0, .09f, seconds); _guardWeight = Turn.Damp(_guardWeight, _guardUp > 0 ? 1 : 0, _guardUp > 0 ? .020f : .055f, 1 / 60f);
         var moved = (Feet - Before) * 60; bool busy = Doing is Doing.Moving or Doing.Reeling or Doing.Broken or Doing.Caught or Doing.Kneeling or Doing.Dead or Doing.Down;
         if (_climb is { Walks: false } up) for (int i = 0; i < 2; i++) { var (at, yaw, heel) = up.Foot(i); _soles.Put(i, at, yaw, heel); }
-        else _soles.Step(world, this, _root, Yaw, moved, busy, !Motor.Grounded && (Doing == Doing.Falling || _up != null), _calm, rate);
+        else _soles.Step(world, this, _root, Yaw, moved, busy, !Motor.Grounded && (Doing == Doing.Falling || _up != null || Plunges), _calm, rate);
 
         Pose Now(float ahead) => Doing switch
         {
@@ -653,7 +698,7 @@ internal sealed class Fighter
         _hips.Tick(seconds); _lean.Tick(seconds); _arm.Tick(seconds); _shield.Tick(seconds);
         pose = pose.Lean(_hips.Value, _lean.Value, .8f); pose.Grip += _arm.Value * .5f; pose.Fist += _shield.Value * .5f;
         // Strike higher or lower at a foe on a stair.
-        float height = Doing == Doing.Moving && Target is { } aimed && Vector3.Distance(aimed.Feet, Feet) < 4 ? Math.Clamp(aimed.Middle.Y - (Feet.Y + 1.33f * Kind.Scale), -.45f, .45f) : 0;
+        float height = Doing == Doing.Moving && !Plunges && Target is { } aimed && Vector3.Distance(aimed.Feet, Feet) < 4 ? Math.Clamp(aimed.Middle.Y - (Feet.Y + 1.33f * Kind.Scale), -.45f, .45f) : 0;
         _aimHeight = Turn.Damp(_aimHeight, height, .06f, seconds); pose.Grip.Y += _aimHeight * .7f; pose.Chest.Y -= _aimHeight * .35f;
         Look(ref pose, will, seconds); pose.Hips.Y += _drop = Turn.Damp(_drop, _soles.Drop(_root), .05f, seconds);
         Pack(ref pose);

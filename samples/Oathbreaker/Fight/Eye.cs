@@ -31,11 +31,12 @@ internal sealed class Eye
     {
         const float dt = 1 / 60f; var hero = world.Hero; bool still = Abs(lookX) + Abs(lookY) < 1e-4f; _quiet = still ? _quiet + dt : 0;
         // A riposte is watched from the side and from near by, with a lock or without one.
-        if (hero.Partner != null) target = hero.Partner; _near = Turn.Damp(_near, hero.Partner != null ? 1 : 0, hero.Partner != null ? .11f : .28f, dt); _locked = Turn.Damp(_locked, target != null ? 1 : 0, .13f, dt);
+        if (hero.Partner != null) target = hero.Partner; else target ??= hero.Prey; _near = Turn.Damp(_near, hero.Partner != null ? 1 : 0, hero.Partner != null ? .11f : .28f, dt); _locked = Turn.Damp(_locked, target != null ? 1 : 0, .13f, dt);
         var feet = hero.PlacementAt(1).Translation; bool lies = hero.Doing is Doing.Down or Doing.Dead; _low = Turn.Damp(_low, lies ? 1 : 0, lies ? .25f : .45f, dt);
         // Whoever lies on the ground is where his body is.
         if (_low > .01f) feet = Vector3.Lerp(feet, hero.Middle with { Y = feet.Y }, _low); float far = Vector3.Distance(_pivot with { Y = 0 }, feet with { Y = 0 });
-        _pivot = far > 6 ? feet : new(Turn.Damp(_pivot.X, feet.X, .055f, dt), Turn.Damp(_pivot.Y, feet.Y, .11f, dt), Turn.Damp(_pivot.Z, feet.Z, .055f, dt));
+        // Stairs move it slowly. In a long fall it stays with him.
+        float behind = (_pivot.Y - feet.Y) / .5f; _pivot = far > 6 ? feet : new(Turn.Damp(_pivot.X, feet.X, .055f, dt), Turn.Damp(_pivot.Y, feet.Y, .11f / (1 + behind * behind), dt), Turn.Damp(_pivot.Z, feet.Z, .055f, dt));
         if (target != null) { Frame(world, hero, target); if (!still) Yaw = Turn.Wrap(Yaw + lookX * .15f); }
         else
         {
@@ -135,6 +136,12 @@ internal sealed class Eye
         float free = Clamp(_walls(origin, way, most, Skin), most);
         // Feel for walls beside the way back and come in gently before one of them blocks the view.
         float ahead = free; foreach (float turn in (ReadOnlySpan<float>)[-.30f, .30f]) ahead = Min(ahead, Max(1.6f, Clamp(_walls(origin, Vector3.Transform(way, Turn.Yaw(turn)), most, Skin), most) + .5f));
+        if (hero.Doing == Doing.Falling || hero.Plunges)
+        {
+            // The ledge behind one who falls must not come between. Feel for it below his feet, before it does.
+            float Below(float height) { var from = _pivot + Vector3.UnitY * height; var line = origin + way * most - from; float whole = line.Length(); return Clamp(_walls(from, line / whole, whole, .12f), whole) / whole * most; }
+            ahead = Min(ahead, Max(1.3f, Below(-.9f))); free = Min(free, Max(.9f, Below(.8f)));
+        }
         _reach = _cut ? free : Min(free, Turn.Damp(_reach, ahead, ahead < _reach ? .14f : .32f, 1 / 60f)); _cut = false;
         var eye = origin + way * _reach; var push = _push.Value; float length = push.Length(); if (length > 1e-4f) eye += push / length * Clamp(_walls(eye, push / length, length, .05f), length);
         Pose = new(eye, eye + forward * Max(1, _reach), _field + .10f * tight) { Roll = _turn.Value.Z * .6f };
