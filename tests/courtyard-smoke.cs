@@ -157,6 +157,8 @@ async Task<Rgb[]> Browse(string folder, (int Seed, int Tick)[] shots, JsonArray[
             }
             """))!;
         Check.That(JsonNode.DeepEquals(snapshot, runs[seed][tick]), $"{conditions[seed]} at tick {tick}: {snapshot}");
+        // The first frame fills the window. The page draws again once its bars have taken their part.
+        await page.WaitForFunctionAsync($"!window.mantisRenderer.busy && document.querySelector('canvas').height === {Height}");
         images[i] = await Browser.Frame(page);
         Check.Equal((Width, Height), (images[i].Width, images[i].Height));
         Check.That(errors.Count == 0, string.Join('\n', errors));
