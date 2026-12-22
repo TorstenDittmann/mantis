@@ -52,8 +52,7 @@ internal sealed class View : IDisposable
             SunShadows = new SunShadows { Distance = 120 },
         };
         _ground.AppendVisible(scene, (int)(1080 * aspect), 1080);
-        // Place all plants in the first frame, then a few tiles per frame as the courier moves.
-        _plants.Append(scene, _plants.Plants == 0 ? int.MaxValue : 3);
+        _plants.Append(scene);
         _wall.AppendVisible(scene);
 
         Hut(scene, game.Place(false), new(.75f, .3f, .2f, 1));
