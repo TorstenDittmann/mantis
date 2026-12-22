@@ -13,7 +13,10 @@ public partial class GpuHost
     // Local lights followed by the cascades, the clouds and the weather, pushed as one fragment uniform block.
     // Reflection data follows them, see ReflectionBuffer.
     private readonly float[] _fragmentData = new float[LocalLightBuffer.Floats + CascadeBuffer.Floats + 8
-        + WeatherBuffer.Floats + ReflectionBuffer.Floats + BakedLight.Floats];
+        + WeatherBuffer.Floats + ReflectionBuffer.Floats + BakedLight.Floats + SkyLightFloats];
+    // The color of sunlight and the tint of baked light, which end the block.
+    private const int SkyLightFloats = 8;
+    private readonly float[] _skyLight = [1, 1, 1, 0, 1, 1, 1, 0];
     private nint _sceneDepth;
     private int _shadowWidth, _shadowHeight;
     private bool _wantLayers;
@@ -82,9 +85,10 @@ public partial class GpuHost
         _reflections.SetPass(view == null && _occlusion != 0 && pass == RenderPass.Color,
             main && pass is RenderPass.Color or RenderPass.Transparent);
         _reflections.Data.CopyTo(_fragmentData, LocalLightBuffer.Floats + CascadeBuffer.Floats + 8 + WeatherBuffer.Floats);
-        var baked = _fragmentData.AsSpan(_fragmentData.Length - BakedLight.Floats);
+        var baked = _fragmentData.AsSpan(_fragmentData.Length - SkyLightFloats - BakedLight.Floats, BakedLight.Floats);
         baked.Clear();
         if (_bakedLight != null && _environmentMap != null) _bakedLight.Write(baked, _environmentMap);
+        _skyLight.CopyTo(_fragmentData, _fragmentData.Length - SkyLightFloats);
         return MemoryMarshal.AsBytes(_fragmentData.AsSpan());
     }
 

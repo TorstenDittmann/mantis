@@ -237,6 +237,12 @@ public sealed class Scene
     /// <summary>Opt in to a lit, shadow-mapped world. Null preserves the basic textured pipeline.</summary>
     public Lighting? Lighting { get; set; }
     /// <summary>
+    /// Linear color and brightness of direct sunlight on physical materials, in fog and on clouds. One lights a
+    /// white surface that faces the sun to a radiance of one. <see cref="DaySky"/> sets it for the time of day.
+    /// Legacy display-color surfaces ignore it.
+    /// </summary>
+    public Vector3 SunLight { get; set; } = Vector3.One;
+    /// <summary>
     /// Use this frame's opaque depth to cull resident pages. Lit scenes only. Ordinary batches and
     /// resident occluders draw depth first. The remaining pages test the hierarchical maximum depth.
     /// </summary>
@@ -257,6 +263,11 @@ public sealed class Scene
     /// Environment. Reflections keep using Environment and fade where the bake is darker. See docs/baked-light.md.
     /// </summary>
     public BakedLight? BakedLight { get; set; }
+    /// <summary>
+    /// Linear scale of all baked light. A bake holds one position of the sun, so a scene whose sun moves dims and
+    /// tints it here. <see cref="DaySky.Frame.BakedTint"/> gives the value for a time of day.
+    /// </summary>
+    public Vector3 BakedLightTint { get; set; } = Vector3.One;
     /// <summary>Up to 1024 local sources for PBR materials, four of them shadowed. Assign before selecting visible clusters.</summary>
     public LocalLight[] LocalLights { get; set; } = [];
     /// <summary>

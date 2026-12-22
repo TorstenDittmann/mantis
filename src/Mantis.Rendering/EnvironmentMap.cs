@@ -95,6 +95,83 @@ public sealed class EnvironmentMap
         return map;
     }
 
+    /// <summary>
+    /// A fixed set of samples that filters many panoramas of one size quickly, for skies that change while a game
+    /// runs. It reads the nearest texel per sample, so it suits smooth radiance.
+    /// </summary>
+    internal sealed class Filter
+    {
+        private readonly int _width, _height;
+        private readonly EnvironmentMap _template;
+        // One run of panorama texels per output texel, in Store order, for the rows from first reflection to diffuse.
+        private readonly int[][] _taps = new int[6][];
+        private readonly float[][] _weights = new float[6][];
+
+        public Filter(int size, int samples, int width, int height)
+        {
+            (_width, _height) = (width, height);
+            _template = Bake(1, 1, [Vector3.Zero], size, samples);
+            var sequence = Hammersley(samples);
+            for (int row = 1; row <= 6; row++)
+            {
+                bool diffuse = row == 6;
+                var kernel = new List<Vector3>();
+                foreach (var sample in sequence)
+                {
+                    var h = Ggx(sample, diffuse ? 1 : row * .2f);
+                    var l = diffuse ? h : 2 * h.Z * h - Vector3.UnitZ;
+                    if (l.Z > 0) kernel.Add(l);
+                }
+                float total = diffuse ? kernel.Count : kernel.Sum(l => l.Z);
+                _weights[row - 1] = [.. kernel.Select(l => (diffuse ? 1 : l.Z) / total)];
+                var taps = new List<int>();
+                foreach (var (_, _, _, n) in Texels(size))
+                {
+                    var up = MathF.Abs(n.Y) > .999f ? Vector3.UnitZ : Vector3.UnitY;
+                    var tangent = Vector3.Normalize(Vector3.Cross(up, n));
+                    var bitangent = Vector3.Cross(n, tangent);
+                    foreach (var l in kernel)
+                    {
+                        var d = tangent * l.X + bitangent * l.Y + n * l.Z;
+                        int x = (int)((.5f + MathF.Atan2(d.Z, d.X) / MathF.Tau) * width);
+                        int y = (int)((.5f - MathF.Asin(Math.Clamp(d.Y, -1, 1)) / MathF.PI) * height);
+                        taps.Add(Math.Clamp(y, 0, height - 1) * width + Math.Clamp(x, 0, width - 1));
+                    }
+                }
+                _taps[row - 1] = [.. taps];
+            }
+        }
+
+        public EnvironmentMap Apply(ReadOnlySpan<Vector3> radiance)
+        {
+            if (radiance.Length != _width * _height) throw new ArgumentException("Expected one value per panorama texel.");
+            var map = new EnvironmentMap(_template.Size);
+            _template.Pixels.CopyTo(map.Pixels, 0);
+            foreach (var (face, x, y, n) in Texels(map.Size)) map.Store(face, 0, x, y, Sample(_width, _height, radiance, n));
+            for (int row = 1; row <= 6; row++)
+            {
+                ReadOnlySpan<int> taps = _taps[row - 1];
+                ReadOnlySpan<float> weights = _weights[row - 1];
+                foreach (var (face, x, y, _) in Texels(map.Size))
+                {
+                    Vector3 sum = default;
+                    for (int i = 0; i < weights.Length; i++) sum += radiance[taps[i]] * weights[i];
+                    taps = taps[weights.Length..];
+                    map.Store(face, row, x, y, sum);
+                }
+            }
+            return map;
+        }
+
+        private static IEnumerable<(int Face, int X, int Y, Vector3 Normal)> Texels(int size)
+        {
+            for (int face = 0; face < 6; face++)
+                for (int y = -1; y <= size; y++)
+                    for (int x = -1; x <= size; x++)
+                        yield return (face, x, y, Direction(face, (2 * x + 1f) / size - 1, (2 * y + 1f) / size - 1));
+        }
+    }
+
     private static Vector3 Direction(int face, float s, float t) => Vector3.Normalize(face switch
     {
         0 => new(1, -t, -s), 1 => new(-1, -t, s),

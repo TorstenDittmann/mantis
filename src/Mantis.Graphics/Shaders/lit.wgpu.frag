@@ -143,6 +143,7 @@ uniform vec4 weatherData[20];
 uniform mat4 reflectionMatrices[4];
 uniform vec4 reflectionData[12];
 uniform vec4 bakedLight[4];
+uniform vec4 skyLight[2];
 #else
 // Matches LocalLightBuffer, CascadeBuffer, the clouds of AtmosphereBuffer and WeatherBuffer. Cascade
 // fields are zero without SunShadows, cloud fields without Atmosphere.Clouds and weather without Weather.
@@ -167,6 +168,8 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     // Matches BakedLight.Write: origin and size of the lightmap in the environment atlas, probe grid corner and
     // first probe row, probe spacing and chart table row, then probe counts and the environment's tile pitch.
     vec4 bakedLight[4];
+    // Scene.SunLight and Scene.BakedLightTint.
+    vec4 skyLight[2];
 };
 #endif
 #ifndef MAPPED
@@ -1034,8 +1037,9 @@ vec4 probeLight(vec3 n, vec3 v) {
 // Baked irradiance / pi and its share against the environment.
 vec4 bakedIrradiance(vec3 n, vec3 v) {
     if (NO_BAKED_LIGHT || bakedLight[0].z < .5) return vec4(0.);
-    if (lightmapCoord.z > -.5) return vec4(lightmapLight(n), 1.);
-    return probeLight(n, v);
+    vec4 tint = vec4(skyLight[1].rgb, 1.);
+    if (lightmapCoord.z > -.5) return tint * vec4(lightmapLight(n), 1.);
+    return tint * probeLight(n, v);
 }
 
 vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n, vec3 v, out vec3 reflection) {
@@ -1293,7 +1297,7 @@ vec4 physicalColor() {
     vec3 direct = vec3(0.);
     if (NO_CASCADES || cascadeView.w < .5 || dot(n, l) > 0. || debugView() == DEBUG_SHADOWS) {
         shadow = sunVisibility(unitOr(surfaceNormal, n), dpdx, dpdy, depthSlope);
-        if (shadow > 0.) direct = directBrdf(shadedBase, metallic, roughness, n, v, l) * shadow;
+        if (shadow > 0.) direct = skyLight[0].rgb * directBrdf(shadedBase, metallic, roughness, n, v, l) * shadow;
     }
     // Clustered forward shading. The host lists the lights that can reach each
     // screen tile and distance slice, so the loop visits only nearby sources.
