@@ -140,7 +140,7 @@ internal static class Swordsman
     public static readonly Move Dodge = new("dodge", 28)
     {
         Cost = 17, Next = 15, Free = 18, Aim = 28, Turn = 8, Safe = (1, 14), Steered = true,
-        Way = [new(2, .24f), new(6, 1.10f), new(13, 2.05f), new(20, 2.30f)], Steps = [new(Foot.Left, 0, 9, .15f, .22f, 6), new(Foot.Right, 3, 14, -.17f, -.24f, -40)], Notes = [new(1, "dodge")],
+        Way = [new(4, .30f), new(9, 1.04f), new(15, 1.84f), new(23, 2.35f)], Steps = [new(Foot.Left, 0, 9, .15f, .22f, 6), new(Foot.Right, 3, 14, -.17f, -.24f, -40)], Notes = [new(1, "dodge")],
         Keys =
         [
             new(5) { Hips = V(-.01f, .790f, -.02f), Pelvis = V(-24, 10, 0), Chest = V(-30, 22, 0), Grip = V(-.42f, .98f, .10f), Tip = V(-.10f, .46f, .88f), Fist = V(.12f, 1.14f, .38f) },
