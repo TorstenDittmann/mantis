@@ -55,8 +55,8 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
     // Where to walk, in order. The way starts over from the nearest reachable point after a death.
     private static readonly Vector3[] Road = [new(.4f, RoadLow, 150), new(.2f, RoadHigh, 86), new(-1.2f, BridgeHeight, 72), new(-1.2f, BridgeHeight, 62), new(0, BridgeHeight, 50), new(0, 0, 36), new(0, 0, 21)];
     private static readonly Vector3[] Down = [new(9, 0, 8), new(15.5f, 0, 6), new(15.5f, CryptFloor, -9.5f), new(11, CryptFloor, -18), new(7, CryptFloor, -22.6f), new(7, 0, -37.6f), new(0, 0, -38.4f)];
-    private static readonly Vector3[] Up = [new(-20.6f, 0, 6), new(-23.4f, Walk, 6), new(-23.4f, Walk, -11), new(-25, Walk, -16), new(-12, Walk, -16), new(-8, Gallery, -16), new(-5, 0, -18), new(0, 0, -38.4f)];
-    private static readonly Vector3[] Hall = [new(0, 0, -42), new(0, HallFloor, -50), new(0, HallFloor, -64), new(0, HallFloor, -84)];
+    private static readonly Vector3[] Up = [new(-20.6f, 0, 7.4f), new(-21.6f, Ledges[0], 7.4f), new(-21.6f, Ledges[1], 4.4f), new(-23.4f, Walk, 4.4f), new(-23.4f, Walk, -11), new(-23.4f, Walk, -13.4f), new(-25, Walk, -16), new(-12, Walk, -16), new(-8, Gallery, -16), new(-5, 0, -18), new(0, 0, -38.4f)];
+    private static readonly Vector3[] Hall = [new(-3.4f, 0, -36.9f), new(0, 0, -38.6f), new(0, 0, -42), new(0, HallFloor, -50), new(0, HallFloor, -64), new(0, HallFloor, -84)];
 
     private readonly Vector3[] _way = [.. Road, .. down ? Down : Up, .. Hall];
     private int _next = -1, _stuck, _tick; private Vector3 _was; private PlayerButtons _held;
@@ -84,9 +84,11 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
 
     private PlayerButtons Play(Tale tale, ref Vector2 move, ref double turn, ref double lean)
     {
-        var world = game.World; var hero = world.Hero; var feet = hero.Feet; float yaw = game.CameraYaw;
+        var world = game.World; var hero = world.Hero; var feet = hero.Feet; float yaw = game.StickYaw;
         if (_next < 0) _next = Enumerable.Range(0, _way.Length).MinBy(i => Vector3.Distance(_way[i], feet) + 9 * Abs(_way[i].Y - feet.Y));
         while (_next < _way.Length - 1 && Passed(feet)) _next++;
+        // Fallen off a climb: begin again below.
+        while (_next > 0 && hero.Doing == Doing.Free && _way[_next].Y - feet.Y > Climb.Tallest && _way[_next - 1].Y > feet.Y + 1) _next--;
         var goal = _way[_next]; PlayerButtons want = 0; bool runs = false;
         if (tale.Choosing) { if (!down) return _tick % 30 < 5 ? PlayerButtons.Interact : 0; if (world.Foes.Find(f => f.Id == "radu") is { } lord) { goal = lord.Feet; if (Vector3.Distance(goal, feet) < 2.4f) return _tick % 30 < 5 ? PlayerButtons.Fire : 0; } }
         else if (world.Foes.Where(Heeds).MinBy(f => Vector3.Distance(f.Feet, feet)) is { } foe)
@@ -104,12 +106,14 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
             return want;
         }
         if (tale.Marked is { Alive: true } && _tick % 6 == 0) lean = -1;
+        // A fire on the way fills what the fight has emptied.
+        if (tale.Offer == "Rest" && (hero.Flasks < hero.FlasksMost || hero.Health < hero.HealthMost * .8f)) return _tick % 20 < 5 ? PlayerButtons.Interact : 0;
         // In the hall he goes to the lord, wherever that one has gone.
         if (!tale.Choosing && world.Facts.Contains("radu-risen") && world.Foes.Find(f => f.Id == "radu") is { Alive: true } risen) goal = risen.Feet;
         var way = goal - feet; way.Y = 0; runs = way.Length() > 6; if (way.Length() < .1f) return want; way = Vector3.Normalize(way);
         // Turn the view along the way first, and walk relative to it as a player does.
         Face(way, yaw, ref turn); move = Stick(way, yaw); if (runs && hero.Stamina > 30) want |= PlayerButtons.Sprint;
-        if (goal.Y - feet.Y > 1.5f && _stuck > 20) want |= _tick % 40 < 6 ? PlayerButtons.Jump : 0;
+        if (goal.Y - feet.Y > 1.5f && (_stuck > 20 || (goal - feet) is var up && new Vector2(up.X, up.Z).Length() < 3.2f)) want |= _tick % 14 < 4 ? PlayerButtons.Jump : 0;
         return want;
     }
     // Foes behind a wall or on another floor do not matter yet.

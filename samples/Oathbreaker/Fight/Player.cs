@@ -26,7 +26,10 @@ internal sealed class Player
 
     /// <summary>The foe the player is locked on, or null.</summary>
     public Fighter? Lock { get; private set; }
-    public void Reset() => (_held, _leant, Lock, _flick, _unseen) = (0, false, null, 0, 0);
+    /// <summary>Whom the camera follows: the one locked on, and for a moment longer the one who just fell.</summary>
+    public Fighter? Watched => Lock ?? (_mourns > 0 ? _fallen : null);
+    private Fighter? _fallen; private int _mourns;
+    public void Reset() => (_held, _leant, Lock, _flick, _unseen, _mourns) = (0, false, null, 0, 0, 0);
 
     /// <param name="yaw">The heading of the camera's view.</param>
     public Intent Read(World world, in PlayerCommand input, float yaw)
@@ -50,11 +53,11 @@ internal sealed class Player
 
     private void LockOn(World world, Fighter hero, in PlayerCommand input, Vector3 view, Vector3 right)
     {
-        bool lean = input.Lean < -.5, pressed = lean && !_leant; _leant = lean; if (_flick > 0) _flick--;
+        bool lean = input.Lean < -.5, pressed = lean && !_leant; _leant = lean; if (_flick > 0) _flick--; if (_mourns > 0) _mourns--;
         if (pressed) { Lock = Lock == null ? Nearest(world, hero, view, 16, .35f) : null; return; }
         if (Lock == null) return;
         // Let go of the dead, the far and those long behind a wall. The next one near takes the place of a dead one.
-        if (!Lock.Alive) { Lock = Nearest(world, hero, view, 8, -.2f); return; }
+        if (!Lock.Alive) { (_fallen, _mourns) = (Lock, 70); Lock = Nearest(world, hero, view, 8, -.2f); return; }
         _unseen = Sees(world, hero, Lock) ? 0 : _unseen + 1; if (_unseen > 150 || Vector3.Distance(Lock.Feet, hero.Feet) > 22) { Lock = null; return; }
         // A flick of the camera goes to the next foe on that side.
         if (Math.Abs(input.LookX) < .055 || _flick > 0) return;
@@ -155,6 +158,7 @@ internal sealed class Bodies
                 if (chosen == last && shades && seen == RenderPass.Color) Show(last, RenderPass.Both); else { Show(chosen, seen); if (shades && seen == RenderPass.Color) Show(last, RenderPass.Shadow); }
             }
             if (_cloaks.TryGetValue(fighter, out var cloak)) cloak.Draw(scene, blend, fighter.Ash);
+            Flask.Draw(scene, fighter, blend);
         }
     }
 }

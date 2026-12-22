@@ -23,8 +23,10 @@ internal static class Carriage
         pose.Hips += hips; pose.Pelvis += new Vector3(open - turn, lean * .6f, tilt - across * .05f * moving); pose.Chest += new Vector3(turn * .9f + open * .15f, lean, -tilt * .6f - across * .04f * moving);
         pose.Head += new Vector3(0, -lean * .3f, 0);
         // The arms swing against the legs, less when they are ready to fight.
-        float swing = (float.Lerp(.055f, .16f, run) * calm + .035f * (1 - calm)) * moving * ahead, bounce = .4f * hips.Y;
-        pose.Grip += new Vector3(0, bounce + Abs(swing) * .25f, swing * Cos(phase)); pose.Fist += new Vector3(.02f * run, bounce, -swing * .55f * Cos(phase));
+        float loose = Max(calm, dash), swing = float.Lerp(float.Lerp(.03f, .07f, run), float.Lerp(.055f, .17f, run), loose) * moving * ahead, bounce = .4f * hips.Y, fore = swing * Cos(phase + .25f);
+        pose.Grip += new Vector3(.12f * Max(0, fore), bounce + Abs(fore) * .28f, fore); pose.Fist += new Vector3(.02f * run - .20f * Max(0, -fore), bounce + Abs(fore) * .2f, -fore * .70f);
+        // Sword and shield hang on arms that turn at the shoulder.
+        pose.Blade = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -fore * 1.5f) * pose.Blade; pose.Board = Quaternion.CreateFromAxisAngle(Vector3.UnitX, fore * .8f) * pose.Board;
         pose.Grip += hips with { Y = 0 }; pose.Fist += hips with { Y = 0 };
         if (guard > 0) pose = Pose.Lerp(pose, Guarded(kind, pose), guard);
         // Breath, and the small unrest of a body that carries thirty kilos of steel.
