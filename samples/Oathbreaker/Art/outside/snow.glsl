@@ -22,10 +22,16 @@ float pressed(vec2 u, float wheels) {
     return abs(rut) > abs(d) ? rut : d;
 }
 
+// Single crystals that face the light and the eye. Each lies in a cell of a few millimetres and flashes in one direction only.
+float glint(vec2 p, vec3 view, float away) {
+    float size = exp2(floor(log2(max(away, .8)))) * .0040; vec2 g = p / size, k = floor(g); if (hash21(k) < .72) return 0.;
+    vec2 way = vec2(hash21(k + 31.7), hash21(k + 77.1)) * 2. - 1.; return smoothstep(.20, .0, length(way - view.xz)) * smoothstep(.46, .24, length(fract(g) - .5)) * smoothstep(15., 5., away);
+}
+
 void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.position, n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n;
     float open = i.color.x, deep = i.color.y, paved = i.color.z, sky = i.color.w, away = distance(p, cameraPosition()), close = smoothstep(30., 8., away);
-    vec4 a = texture(cliff, p.xz / 2.3), b = texture(ashlar, p.zx / .8), c = texture(cliff, p.zx / 11.);
+    vec4 a = texture(cliff, p.xz / 2.3), b = texture(ashlar, p.zx / .8);
     // Setts lie in rows across the way, each a little out of line.
     vec2 q = vec2(p.x / setts.x, p.z / setts.y); float row = floor(q.y); q.x += .5 * mod(row, 2.) + .21 * sin(row * 7.3); vec2 cell = vec2(floor(q.x), row), f = fract(q) - .5;
     float h1 = hash21(cell), h2 = hash21(cell + 17.3); vec2 d = .5 - abs(f); float rim = min(d.x * setts.x, d.y * setts.y) - .012 * noise2(p.xz * 23.);
@@ -38,15 +44,18 @@ void surface(inout Surface s, SurfaceInput i) {
     // Snow fills what lies low first.
     float cover = sky * smoothstep(.0, .24, deep * 1.25 - .62 * relief * (1. - .6 * smoothstep(.55, .9, deep)) + .34 * (noise2(p.xz * 1.7) - .5) + .20 * (noise2(p.xz * 6.1) - .5));
     float drift = noise2(p.xz * vec2(.55, 1.6) + 3.) * .6 + noise2(p.xz * vec2(1.9, 5.3)) * .4; const float e = .06;
-    vec2 at = p.xz; float r0 = noise2(at * vec2(1.1, 2.3)) + .5 * noise2(at * 13.);
-    vec2 ripple = vec2(noise2((at + vec2(e, 0.)) * vec2(1.1, 2.3)) + .5 * noise2((at + vec2(e, 0.)) * 13.) - r0, noise2((at + vec2(0., e)) * vec2(1.1, 2.3)) + .5 * noise2((at + vec2(0., e)) * 13.) - r0) / e;
-    vec3 crust = vec3(ripple.x, 0., ripple.y) * .017 * white.w * (.25 + .75 * close) + .10 * vec3(c.x * 2. - 1., 0., c.y * 2. - 1.) + .05 * close * vec3(b.x * 2. - 1., 0., b.y * 2. - 1.);
+    // The wind has drawn ripples in some places and left a crust of grains and crumbs everywhere.
+    vec2 at = p.xz + .30 * vec2(noise2(p.xz * .9), noise2(p.zx * .9 + 7.)), long_ = vec2(2.3, 6.1); float drawn = smoothstep(.42, .72, noise2(p.xz * .37 + 2.)) * .55, r0 = 1.3 * noise2(at * .9) + drawn * noise2(at * long_ + 5.);
+    vec2 ripple = vec2(1.3 * noise2((at + vec2(e, 0.)) * .9) + drawn * noise2((at + vec2(e, 0.)) * long_ + 5.) - r0, 1.3 * noise2((at + vec2(0., e)) * .9) + drawn * noise2((at + vec2(0., e)) * long_ + 5.) - r0) / e;
+    vec4 grain = texture(ashlar, p.xz / .37), crumb = texture(ashlar, (p.zx + p.xz * vec2(.5, -.5)) / 1.3); float near_ = smoothstep(14., 3., away);
+    vec3 crust = vec3(ripple.x, 0., ripple.y) * .024 * white.w * (.35 + .65 * close) + .22 * close * vec3(crumb.x * 2. - 1., 0., crumb.y * 2. - 1.) + .38 * near_ * vec3(grain.x * 2. - 1., 0., grain.y * 2. - 1.);
     // Boots and wheels. Far away only their shade is left.
     float hollow = 0.; if (i.uv.y > .5 && abs(i.uv.x) < 1.6) {
         float keep = smoothstep(26., 12., away) * cover, wheels = smoothstep(trail.y - 1.5, trail.y + 1.5, p.z); hollow = pressed(i.uv, wheels); const float g = .012;
         vec2 fall = vec2(pressed(i.uv + vec2(g, 0.), wheels) - hollow, pressed(i.uv + vec2(0., g), wheels) - hollow) * trail.w / g; crust += clamp(vec3(fall.x, 0., -fall.y) * -1., -1.4, 1.4) * keep; hollow = max(hollow, 0.) * cover * smoothstep(60., 14., away);
     }
-    vec3 snow = white.rgb * (.90 + .14 * drift) * (1. - .30 * hollow); snow = mix(snow, earth.rgb * 2.2 + .10, setts.w * smoothstep(.75, .2, deep) * (.4 + .5 * a.a));
+    vec3 snow = white.rgb * (.90 + .14 * drift) * (1. - .22 * close * (1. - crumb.b) - .20 * near_ * (1. - grain.b)) * (1. - .30 * hollow); snow = mix(snow, earth.rgb * 2.2 + .10, setts.w * smoothstep(.75, .2, deep) * (.4 + .5 * a.a));
+    snow *= 1. + 5. * glint(p.xz, i.view, away) * smoothstep(.5, .9, cover);
     s.baseColor = mix(color, snow, cover); s.alpha = 1.; s.metallic = 0.;
     s.roughness = mix(mix(earth.w, .55 + .3 * b.b, stone), .78, cover);
     s.normal = normalize(n - mix(slope * (1. - .5 * cover), crust, cover));

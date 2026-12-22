@@ -67,8 +67,26 @@ internal static class PassThings
             return at + Vector3.Transform(p with { Y = up }, tilt);
         }, new(1, .5f, .3f), 881, level, .035f, .012f, .5f, .04f));
         foreach (var c in Cairns) Cairn(stone, c with { Y = Road(c.Z) }, (int)(c.Z * 3));
+        // Rocks and dead thorn along the foot of the cliff, where nobody treads.
+        foreach (var (x, z, size) in Fallen) { int number = (int)(z * 13); float y = Pass.Snow(x, z).Y; stone.Work(new(x, y, z), (s, level) => Crag.Boulder(s, new(x, y + size * .16f, z), new(size, size * .78f, size * .9f), number, level), StoneLook.Rock); }
+        foreach (var (x, z, size) in Thorns) Thorn(stone, Pass.Snow(x, z) - new Vector3(0, .06f, 0), size, (uint)(z * 17));
         BuildCoach(stone);
     }
+
+    private static readonly (float X, float Z, float Size)[] Fallen = [(-6.7f, 84.9f, 1.05f), (-5.3f, 85.1f, .46f), (-6.95f, 87.6f, 1.5f), (-6.2f, 88.9f, .5f), (-6.6f, 92.4f, 1.2f), (-5.6f, 93.4f, .42f), (-5.35f, 106.9f, .8f), (-5.0f, 109.9f, .42f), (-5.7f, 137.2f, 1.0f), (-5.3f, 141.6f, .5f)];
+    private static readonly (float X, float Z, float Size)[] Thorns = [(-5.8f, 84.75f, .9f), (-6.0f, 87.9f, 1.15f), (-5.4f, 91.4f, .8f), (-5.2f, 107.9f, .9f), (-5.45f, 139.1f, 1.1f), (-5.1f, 140.6f, .7f)];
+    // Dead thorn: canes that start together, arch outward and fork. The wind has laid them over a little.
+    private static void Thorn(Masonry stone, Vector3 foot, float size, uint seed) => stone.Work(foot + new Vector3(0, .4f, 0), (s, level) =>
+    {
+        var dice = new Dice((int)seed, 4);
+        for (int k = 0; k < 15; k++)
+        {
+            float a = k * 2.4f + dice.Swing(.4f), reach = size * dice.Range(.35f, .75f), tall = size * dice.Range(.55f, 1.05f); var o = new Vector3(Sin(a), 0, Cos(a)); var lean = new Vector3(.12f, 0, .05f) * size; var skin = new Skin(1, .5f, dice.Next());
+            Vector3 b = foot + o * reach * .22f + new Vector3(0, tall * .5f, 0), c = foot + o * reach * .62f + lean + new Vector3(0, tall * .9f, 0), d = foot + o * reach * 1.15f + lean * 2 + new Vector3(0, tall * dice.Range(.7f, 1), 0);
+            Timber.Round(s, level, [foot + o * .05f, b, c, d], .011f * size, .003f, seed + (uint)k, skin, .12f, .002f);
+            if (level < 2) for (int j = 0; j < 2; j++) { var at = Vector3.Lerp(b, c, dice.Range(.1f, 1)); var way = Vector3.Normalize(o + new Vector3(dice.Swing(1.1f), dice.Range(.2f, 1.1f), dice.Swing(1.1f))); Timber.Round(s, level, [at, at + way * size * .16f + new Vector3(0, .02f, 0), at + way * size * dice.Range(.24f, .40f)], .006f * size, .002f, seed + 40 + (uint)(k * 2 + j), skin, .10f, .001f); }
+        }
+    }, StoneLook.Cane);
 
     private static void Cairn(Masonry stone, Vector3 at, int seed) => stone.Work(at, (s, level) =>
     {
