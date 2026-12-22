@@ -17,6 +17,13 @@ public readonly record struct TemporalAntialiasing(float Feedback = .9f)
     /// <summary>Fraction of the normal camera offset. Zero retains reprojection without moving the projection.</summary>
     public float JitterScale { get; init; } = 1;
 
+    /// <summary>
+    /// Write motion vectors together with the camera's depth, so the opaque geometry is drawn once less. It takes effect
+    /// in single-sample scenes that draw depth first and changes rounding at moving edges.
+    /// See docs/temporal-antialiasing.md#share-camera-depth.
+    /// </summary>
+    public bool ShareDepth { get; init; }
+
     /// <summary>The largest history weight. One would keep the first frame forever.</summary>
     public const float MaxFeedback = .98f;
     /// <summary>Sub-pixel offsets in one jitter cycle, from the Halton (2, 3) sequence.</summary>

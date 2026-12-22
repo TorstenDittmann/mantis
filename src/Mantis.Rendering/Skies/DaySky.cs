@@ -458,7 +458,9 @@ public sealed class DaySky
             var s = _sky.Settings;
             var (high, low) = _sky.Images(_sun.Table, _moon.Table);
             var factors = new PbrMaterial(new(SunDisc, 1), 0, 1);
-            var material = Shader.Value.CreateMaterial(factors, new() { Blend = MaterialBlend.Opaque, Fog = false })
+            // The dome lies on the cleared far plane, so it has no depth to write. Without it the world can share one pass
+            // for depth and motion.
+            var material = Shader.Value.CreateMaterial(factors, new() { Blend = MaterialBlend.Opaque, Fog = false, DepthWrite = false })
                 .With("sunAxis", new Vector4(SunDirection, _sun.Strength * _sun.Table.Peak))
                 .With("moonAxis", new Vector4(MoonDirection, _moon.Strength * _moon.Table.Peak))
                 .With("overcast", new Vector4(Overcast, cover ?? Cover))
