@@ -11,6 +11,7 @@ using Mantis.TestSupport;
 const int Width = 240, Height = 160;
 const int Clear = 0, Fog = 1, Smoke = 2, Dark = 3, SunlessClear = 4, Sunless = 5, SunlessLamp = 6;
 const int HalfScatter = 7, HalfLights = 8, NoScatter = 9, NoLights = 10;
+const int SpotFog = 11, SpotClear = 12, LampClear = 13, SteppedLamp = 14;
 // variant, steps (zero for the host tier), cascades, clouds, ticks, HDR, half resolution, temporal frames
 int[][] frames =
 [
@@ -21,7 +22,9 @@ int[][] frames =
     [SunlessClear, 48, 0, 0, 0, 0], [Sunless, 48, 0, 0, 0, 0], [Sunless, 48, 0, 1, 0, 0], [SunlessLamp, 48, 0, 0, 0, 0],
     [HalfScatter, 48, 0, 0, 0, 0], [HalfLights, 48, 0, 0, 0, 0], [NoScatter, 48, 0, 0, 0, 0], [NoLights, 48, 0, 0, 0, 0],
     [Fog, 48, 1, 0, 0, 0, 1], [Fog, 24, 1, 0, 0, 0, 1], [Fog, 12, 1, 0, 0, 0, 1], [Smoke, 48, 1, 0, 0, 0, 1],
-    [Fog, 48, 1, 1, 0, 1, 1], [Fog, 48, 1, 1, 0, 1], [SunlessLamp, 12, 0, 0, 0, 0, 0, 1], [SunlessLamp, 12, 0, 0, 0, 0, 0, 32], [SunlessLamp, 256, 0, 0, 0, 0],
+    [Fog, 48, 1, 1, 0, 1, 1], [Fog, 48, 1, 1, 0, 1], [SteppedLamp, 12, 0, 0, 0, 0, 0, 1], [SteppedLamp, 12, 0, 0, 0, 0, 0, 32], [SteppedLamp, 256, 0, 0, 0, 0],
+    [SunlessLamp, 12, 0, 0, 0, 0], [LampClear, 0, 0, 0, 0, 0], [SpotFog, 12, 0, 0, 0, 0], [SpotClear, 0, 0, 0, 0, 0],
+    [SunlessLamp, 12, 0, 0, 0, 0, 1], [SpotFog, 12, 0, 0, 0, 0, 1],
 ];
 (int Steps, int Index)[] tiers = [(12, 3), (24, 2), (48, 1)];
 // Reference blocks may differ from the GPU by this much per channel, in 8-bit steps, by step count.
@@ -35,6 +38,7 @@ var toSun = new Vector3D(-.35, .45, -1).Normalized();
 const double Density = .06, Albedo = .9, G = .5, Distance = 40, Far = 60;
 double[] ambient = [.02, .02, .025], indoor = [.1, .2, .2];
 var (rays, forward) = Rays();
+Model lampModel = LampReference(false), spotModel = LampReference(true);
 
 return await Check.Run(async () =>
 {
@@ -142,6 +146,50 @@ Model Reference(double sunScale, double[] ambient, int samples = 600)
     return new(scattered, transmittance, visible);
 }
 
+// Fog without sun round a point light or a spotlight, which match the fixture's lamp and spot.
+Model LampReference(bool spot, int samples = 3000)
+{
+    var source = spot ? new Vector3D(2.5, 2.5, 3) : new Vector3D(2.5, 1, 3);
+    var axis = new Vector3D(-.5, -1, .2).Normalized();
+    double[] intensity = [4, 2, .6];
+    const double range = 4;
+    double falloff = spot ? .25 : 0, inner = Math.Cos(.4), outer = Math.Cos(.8);
+    var scattered = new double[Width * Height * 3];
+    var transmittance = new double[Width * Height];
+    Parallel.For(0, Width * Height, p =>
+    {
+        var ray = rays[p];
+        var dt = SurfaceAt(ray).Length / samples;
+        var clear = 1.0;
+        for (var k = 0; k < samples; k++)
+        {
+            var at = eye + ray * ((k + .5) * dt);
+            var density = Density * Math.Exp(-falloff * Math.Max(at.Y, 0));
+            var toward = source - at;
+            var d2 = Vector3D.Dot(toward, toward);
+            var light = 0.0;
+            if (d2 < range * range)
+            {
+                toward = toward.Normalized();
+                var cutoff = 1 - d2 * d2 / (range * range * range * range);
+                light = cutoff * cutoff / Math.Max(d2, .01) * (1 - G * G)
+                    / (4 * Math.PI * Math.Pow(1 + G * G - 2 * G * Vector3D.Dot(ray, toward), 1.5));
+                if (spot)
+                {
+                    var x = Math.Clamp((-Vector3D.Dot(axis, toward) - outer) / (inner - outer), 0, 1);
+                    light *= x * x * (3 - 2 * x);
+                }
+            }
+            var fade = Math.Exp(-density * dt);
+            for (var c = 0; c < 3; c++)
+                scattered[p * 3 + c] += clear * Albedo * (indoor[c] + intensity[c] * light) * (1 - fade);
+            clear *= fade;
+        }
+        transmittance[p] = clear;
+    });
+    return new(scattered, transmittance, []);
+}
+
 static double Srgb(double c)
 {
     c = Math.Clamp(c, 0, 1);
@@ -225,7 +273,7 @@ List<Rgb> Verify(string nativeDir, JsonNode[] results, string? output, bool nati
         Check.That(image.Width == Width && image.Height == Height, (name, n, image.Width, image.Height));
         images.Add(image);
         var frame = frames[n];
-        var fog = frame[0] is not (Clear or SunlessClear);
+        var fog = frame[0] is not (Clear or SunlessClear or SpotClear or LampClear);
         var stages = result["stages"]!.AsArray().Select(s => ((string)s!).ToLowerInvariant()).ToList();
         // Fog reads the opaque pass's depth, so it needs no prepass.
         Check.That(stages.Contains("atmosphere") == fog && !stages.Contains("depth"), (name, n, string.Join(",", stages)));
@@ -322,7 +370,18 @@ List<Rgb> Verify(string nativeDir, JsonNode[] results, string? output, bool nati
         reports.Add($"half against full {over} px over 8, mean {apart.Average():0.00}");
     }
 
-    // Twelve steps show as a grid in the lamp's core. Temporal anti-aliasing moves them and averages it away.
+    // A lamp's glow without volumes is summed for each lamp, so few steps match the reference for every pixel.
+    foreach (var (kind, index, clear, expected) in new[]
+        { ("lamp", 32, 33, lampModel), ("spot", 34, 35, spotModel), ("half resolution lamp", 36, 33, lampModel), ("half resolution spot", 37, 35, spotModel) })
+    {
+        var composite = Composite(arrays[clear], expected);
+        var errors = Enumerable.Range(0, pixels).Select(p => PixelMax(arrays[index], composite, p)).ToArray();
+        var over = errors.Count(e => e > 4);
+        Check.That(over <= pixels / 500 && errors.Average() < 1, (name, kind, over, errors.Average(), errors.Max()));
+        reports.Add($"{kind} {over} px over 4, mean {errors.Average():0.00}");
+    }
+
+    // With volumes the lamps are stepped. Twelve steps show as a grid in the lamp's core. Temporal anti-aliasing moves them and averages it away.
     double Grid(double[] image) => Enumerable.Range(light.Y - 4, 9).SelectMany(y => Enumerable.Range(light.X - 4, 9).Select(x =>
         PixelMax(image, arrays[31], y * Width + x))).Average();
     var (grid, smooth) = (Grid(arrays[29]), Grid(arrays[30]));

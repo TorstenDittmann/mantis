@@ -46,7 +46,9 @@ All motion follows `Lighting.EyeTime.W`. Pass the tick's game time, not a wall c
 
 The plan adds `Atmosphere`, which runs after transparent draws and before post-processing. It reads the camera depth, which the opaque pass provides, or the `Depth` prepass when contact shadows, occlusion or reflections need one anyway. One full-screen triangle marches each view ray from the eye to that depth or to `Distance`. Each sample adds the fog, the volumes, sunlight from the shadow map, cloud transmittance, sky light and the local lights listed in the pixel's light cluster. Light scattered over a step is integrated against that step's extinction. The pass blends `world × transmittance + scattered light` over the world.
 
-A screen-locked dither offsets the first sample of each pixel. A still camera sees the same offsets every frame, so fog does not flicker. Neighboring pixels cover the gaps between steps, which leaves fine grain at 12 steps instead of bands. With [temporal anti-aliasing](temporal-antialiasing.md) the offset moves by eighths of a step from frame to frame, so the grain round bright lamps averages away. The sun's shadow and the cloud shadow are only looked up when sunlight reaches the fog, so a scene with `SunIntensity` 0 does not pay for them.
+A screen-locked dither offsets the first sample of each pixel. A still camera sees the same offsets every frame, so fog does not flicker. Neighboring pixels cover the gaps between steps, which leaves fine grain at 12 steps instead of bands. With [temporal anti-aliasing](temporal-antialiasing.md) the offset moves by eighths of a step from frame to frame, so the grain averages away. The sun's shadow and the cloud shadow are only looked up when sunlight reaches the fog, so a scene with `SunIntensity` 0 does not pay for them.
+
+The glow of [local lights](local-lights.md) needs no steps in an atmosphere without `Volumes`. Each lamp near the ray is summed on its own with five samples, spread by the angle at which the lamp sees the ray, so its halo is smooth at any step count. Without sunlight in the fog, sky light needs no steps either, and `Steps` has no effect. Shelters from rain and snow still need steps for the haze. With a volume, lamps are sampled at every step, and few steps show as grain close to a lamp.
 
 Sky pixels beyond the fog also march the cloud slab with half the steps. Clouds fade out near the horizon.
 
@@ -69,7 +71,7 @@ Edges of light shafts and of lamp beams get about a pixel softer, and the grain 
 
 ## Cost
 
-Each sample takes one shadow map tap. Clouds add three noise lookups, a volume adds two and a local light adds one record read. The march runs at full resolution unless `HalfResolution` is set.
+Each sample takes one shadow map tap. Clouds add three noise lookups, a volume adds two and, with volumes, a local light adds one record read. The march runs at full resolution unless `HalfResolution` is set.
 
 Median frame times at 1280 × 720 for the [doorway](../tests/atmosphere-fixture.cs) on llvmpipe 20.1 (software Vulkan, review quality, cascades), measured on the earlier SDL host:
 
@@ -84,7 +86,7 @@ Clouds at 48 steps measured 296 ms. A smoke volume with a lantern doubled the 48
 
 ## Verify
 
-`AtmosphereTests` cover the plan, validation and the uniform layout. The [doorway test](../tests/atmosphere-smoke.cs) renders a wall with a sunlit doorway on the desktop and in the browser. It integrates the same fog for every pixel on the CPU, with 600 samples and analytic occlusion by the wall, and composes it over the host's own fog-free frame. It compares 4 × 4 blocks at 12, 24 and 48 steps, without sunlight and with the single map. It holds half resolution to the same reference and compares it with full resolution pixel by pixel. It checks that temporal anti-aliasing removes the grid of steps in a lamp's glow. It then checks the shafts, cloud shadows and their motion, exact repeats, smoke, a lantern, scenes without a sun direction, HDR and desktop against browser, and prints the median frame time for each tier.
+`AtmosphereTests` cover the plan, validation and the uniform layout. The [doorway test](../tests/atmosphere-smoke.cs) renders a wall with a sunlit doorway on the desktop and in the browser. It integrates the same fog for every pixel on the CPU, with 600 samples and analytic occlusion by the wall, and composes it over the host's own fog-free frame. It compares 4 × 4 blocks at 12, 24 and 48 steps, without sunlight and with the single map. It holds half resolution to the same reference and compares it with full resolution pixel by pixel. It integrates a lamp and a spotlight on the CPU and compares every pixel. It checks that temporal anti-aliasing reduces the grid of steps in the glow of a lamp beside a volume. It then checks the shafts, cloud shadows and their motion, exact repeats, smoke, a lantern, scenes without a sun direction, HDR and desktop against browser, and prints the median frame time for each tier.
 
 ```sh
 dotnet run tests/atmosphere-smoke.cs -- --out artifacts/atmosphere

@@ -330,6 +330,92 @@ vec3 linearToSrgb(vec3 c) {
     return mix(1.055 * pow(c, vec3(1. / 2.4)) - .055, 12.92 * c, lessThanEqual(c, vec3(.0031308)));
 }
 
+// Extinction of the height fog summed from the eye over t units.
+float fogDepth(vec3 eye, vec3 ray, float t) {
+    float k = FOG_SHAPE.y, from = eye.y - FOG_SHAPE.x, rise = ray.y * t, to = from + rise;
+    // The difference below loses its digits on a level ray, where the middle stands for the whole.
+    if (abs(rise) * k < .01) return FOG_COLOR.w * exp(-k * max(from + .5 * rise, 0.)) * t;
+    float a = from > 0. ? (1. - exp(-k * from)) / k : from;
+    float b = to > 0. ? (1. - exp(-k * to)) / k : to;
+    return FOG_COLOR.w * (b - a) / ray.y;
+}
+
+// The part of a ray inside a cone from a light. Nothing is left where the end comes before the start.
+vec2 clipCone(vec2 span, vec3 from, vec3 ray, vec3 axis, float cosine) {
+    float along = dot(axis, ray), start = dot(axis, from), c2 = cosine * cosine;
+    float a = along * along - c2, b = along * start - c2 * dot(ray, from), c = start * start - c2 * dot(from, from);
+    if (abs(a) < 1e-5) a = a < 0. ? -1e-5 : 1e-5;
+    float root = b * b - a * c;
+    if (root <= 0.) return a < 0. ? vec2(1., 0.) : span;
+    root = sqrt(root);
+    float first = (-b - root) / a, second = (-b + root) / a;
+    float lo = min(first, second), hi = max(first, second);
+    if (a < 0.) return start + along * .5 * (lo + hi) > 0. ? vec2(max(span.x, lo), min(span.y, hi)) : vec2(1., 0.);
+    return along > 0. ? vec2(max(span.x, hi), span.y) : vec2(span.x, min(span.y, lo));
+}
+
+// Light that the lamps of this tile scatter toward the eye over limit units. Each lamp is summed over the angle
+// at which it sees the ray, where inverse-square light is even, so five samples do and leave no pattern.
+// The hazes are the extinction of rain and snow in the open, and thinner is what they add on average along the ray.
+vec3 lampGlow(vec3 eye, vec3 ray, float limit, ivec2 tile, float rainHaze, float snowHaze, float thinner) {
+    const float at[5] = float[5](-.9061798, -.5384693, 0., .5384693, .9061798);
+    const float share[5] = float[5](.2369269, .4786287, .5688889, .4786287, .2369269);
+    vec4 grid = localLights[1], slices = localLights[2];
+    float g = FOG_SHAPE.z;
+    vec3 sum = vec3(0.);
+    for (int slice = 0; slice < int(grid.z); slice++) {
+        if (slice > 0 && slices.x * exp(float(slice) / slices.y) > limit) break;
+        int cluster = (slice * int(grid.y) + tile.y) * int(grid.x) + tile.x;
+        vec4 ranges = lightTexel(int(grid.w) + cluster / 2);
+        vec2 entry = (cluster & 1) == 0 ? ranges.xy : ranges.zw;
+        int first = int(entry.x), count = int(entry.y);
+        for (int k = 0; k < count; k++) {
+            int item = first + k;
+            int i = int(lightTexel(int(slices.z) + item / 4)[item & 3]);
+            vec4 source = lightTexel(4 * i);
+            vec3 from = eye - source.xyz;
+            float middle = -dot(from, ray), r2 = source.w * source.w;
+            float near2 = max(dot(from, from) - middle * middle, 0.);
+            if (near2 >= r2) continue;
+            float reach = sqrt(r2 - near2);
+            vec2 span = vec2(max(middle - reach, 0.), min(middle + reach, limit));
+            if (span.y <= span.x) continue;
+            // A lamp is listed in every slice it reaches. Count it where the ray enters its range.
+            float enter = mix(span.x, span.y, .001);
+            int home = enter <= slices.x ? 0 : int(floor(log(enter / slices.x) * slices.y));
+            if (home != slice) continue;
+            vec4 settings = lightTexel(4 * i + 3), intensity = lightTexel(4 * i + 1), cone = vec4(0.);
+            if (settings.z <= 0.) continue;
+            bool spot = intensity.w > .5;
+            if (spot) {
+                cone = lightTexel(4 * i + 2);
+                if (cone.w > 0.) span = clipCone(span, from, ray, cone.xyz, cone.w);
+                if (span.y <= span.x) continue;
+            }
+            // Light stops growing within .1 units of a lamp.
+            float h = max(sqrt(near2), .1);
+            float a = atan((span.x - middle) / h), b = atan((span.y - middle) / h);
+            float total = 0.;
+            for (int n = 0; n < 5; n++) {
+                float x = h * tan(.5 * (a + b) + .5 * (b - a) * at[n]), t = middle + x;
+                float d2 = max(near2 + x * x, 1e-8), ratio = min(d2 / r2, 1.), cosine = -x * inversesqrt(d2);
+                vec3 p = eye + ray * t;
+                float light = (1. - ratio * ratio) * (1. - ratio * ratio) * (h * h + x * x) / (h * max(d2, .01));
+                if (spot) {
+                    float angle = dot(cone.xyz, p - source.xyz) * inversesqrt(d2);
+                    light *= settings.x > cone.w ? smoothstep(cone.w, settings.x, angle) : step(cone.w, angle);
+                }
+                float fog = FOG_COLOR.w * exp(-FOG_SHAPE.y * max(p.y - FOG_SHAPE.x, 0.));
+                if (rainHaze > 0.) fog += rainHaze * (1. - airCover(p, 0));
+                if (snowHaze > 0.) fog += snowHaze * (1. - airCover(p, 1));
+                total += share[n] * light * fog * exp(-fogDepth(eye, ray, t) - thinner * t) * phase(g, cosine);
+            }
+            sum += intensity.rgb * settings.z * total * .5 * (b - a);
+        }
+    }
+    return FOG_LIGHT.y * FOG_COLOR.rgb * sum;
+}
+
 // Marches the fog and the volumes over limit units from the eye. Neighbors differ in offset, which hides the steps.
 void march(vec3 eye, vec3 ray, vec3 l, float limit, float offset, ivec2 tile,
            out vec3 scattered, out float transmittance) {
@@ -341,6 +427,18 @@ void march(vec3 eye, vec3 ray, vec3 l, float limit, float offset, ivec2 tile,
     float sunPhase = pi * (dot(l, l) > 0. ? FOG_LIGHT.x : 0.) * phase(g, dot(ray, l));
     bool sunlit = sunPhase > 0. && any(greaterThan(SUN_LIGHT, vec3(0.)));
     float rainHaze = .012 * WEATHER_OPEN.w, snowHaze = .03 * WEATHER_WIND.z;
+    bool lamps = FOG_LIGHT.y > 0. && localLights[0].x > .5;
+    // Without volumes the extinction near a lamp is known, so its glow needs no steps.
+    bool direct = lamps && volumes == 0;
+    bool covered = rainHaze + snowHaze > 0. && (WEATHER_COVER.w > 0. || WEATHER_MAP.z + WEATHER_MAP.w > .5);
+    if (!sunlit && volumes == 0 && !covered) {
+        // Sky light alone needs none either.
+        float haze = rainHaze + snowHaze;
+        transmittance = exp(-fogDepth(eye, ray, limit) - haze * limit);
+        scattered = FOG_COLOR.rgb * AMBIENT.rgb * (1. - transmittance);
+        if (direct) scattered += lampGlow(eye, ray, limit, tile, rainHaze, snowHaze, haze);
+        return;
+    }
     scattered = vec3(0.);
     transmittance = 1.;
     for (int k = 0; k < 256; k++) {
@@ -370,11 +468,16 @@ void march(vec3 eye, vec3 ray, vec3 l, float limit, float offset, ivec2 tile,
         float sun = sunlit ? sunShadow(p) : 0.;
         if (clouds && sun > 0.) sun *= cloudShadow(p, l, time, CLOUD_LAYER, CLOUD_MOTION);
         vec3 light = sunPhase * sun * SUN_LIGHT + AMBIENT.rgb;
-        if (FOG_LIGHT.y > 0.) light += FOG_LIGHT.y * localScatter(p, t, tile, ray, g);
+        if (lamps && !direct) light += FOG_LIGHT.y * localScatter(p, t, tile, ray, g);
         float fade = exp(-extinction * dt);
         // Integrate constant in-scattering over the step against its own extinction.
         scattered += transmittance * albedo * light * (1. - fade) / extinction;
         transmittance *= fade;
+    }
+    if (direct) {
+        float haze = rainHaze + snowHaze <= 0. ? 0.
+            : max(-log(max(transmittance, 1e-20)) - fogDepth(eye, ray, limit), 0.) / limit;
+        scattered += lampGlow(eye, ray, limit, tile, rainHaze, snowHaze, haze);
     }
 }
 
