@@ -745,7 +745,7 @@ public sealed class Animator
     private void Sample(MotionClip clip, double phase)
     {
         _graph.Model.Reset(_scratch);
-        clip.Apply(_scratch, (float)(phase * clip.Duration), loop: false);
+        clip.Sample(_scratch, (float)(phase * clip.Duration), loop: false);
     }
 
     private float _total;

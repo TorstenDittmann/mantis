@@ -206,6 +206,8 @@ public sealed class SkinnedModel
     public IReadOnlyList<SkinPart> Parts { get; }
     public IReadOnlyList<Bone> Bones { get; }
     public IReadOnlyList<MotionClip> Clips { get; }
+    /// <summary>What a loader left out of this rig, such as a texture it cannot read. Empty for a complete import.</summary>
+    public IReadOnlyList<string> Diagnostics { get; init; } = [];
     /// <summary>Vertices of all parts.</summary>
     public int VertexCount { get; }
     /// <summary>Triangles of all parts.</summary>
@@ -263,7 +265,7 @@ public sealed class SkinnedModel
         if (!_byName.TryGetValue(name, out var clip))
             throw new ArgumentException($"Unknown motion clip '{name}'.", nameof(name));
         Reset(pose);
-        clip.Apply(pose, seconds, loop);
+        clip.Sample(pose, seconds, loop);
     }
 
     /// <summary>Resolve a unique pose node by name, including sockets outside the joint palette.</summary>
@@ -387,16 +389,29 @@ public sealed class SkinPose
         var parts = _model.Parts;
         if (mode == SkinningMode.Cpu)
             return _cpu ??= [.. parts.Select(p => new Mesh(new Vertex[p.Mesh.Vertices.Length], p.Mesh.Indices)
-                { Surface = p.Mesh.Surface, Material = p.Mesh.Material, Shading = p.Mesh.Shading })];
+                {
+                Surface = p.Mesh.Surface, Material = p.Mesh.Material, Shading = p.Mesh.Shading,
+                Maps = p.Mesh.Maps, Uv1 = p.Mesh.Uv1
+            })];
         return _gpu ??= [.. parts.Select(p => new Mesh(p.Mesh.Vertices, p.Mesh.Indices)
-            { Surface = p.Mesh.Surface, Material = p.Mesh.Material, Shading = p.Mesh.Shading, Skin = new GpuSkin(p) })];
+            {
+                Surface = p.Mesh.Surface, Material = p.Mesh.Material, Shading = p.Mesh.Shading,
+                Maps = p.Mesh.Maps, Uv1 = p.Mesh.Uv1, Skin = new GpuSkin(p)
+        })];
     }
 
     internal SkinnedModel Model => _model;
 
-    /// <summary>Replace the local transforms, such as an <see cref="Animator"/>'s blend, and deform.</summary>
-    internal void SetLocal(ReadOnlySpan<Bone> local)
+    /// <summary>
+    /// Replace the local transforms and deform, for a pose from an <see cref="Animator"/> or from a game's own blending.
+    /// Pass one entry per bone in <see cref="SkinnedModel.Bones"/> order, with the rig's parents and unit rotations.
+    /// </summary>
+    public void SetLocal(ReadOnlySpan<Bone> local)
     {
+        if (local.Length != _local.Length) throw new ArgumentException("Expected one transform per bone.", nameof(local));
+        for (int i = 0; i < local.Length; i++)
+            if (local[i].Parent != _local[i].Parent)
+                throw new ArgumentException($"Bone {i} has another parent than in the rig. Change copies of SkinnedModel.Bones.", nameof(local));
         local.CopyTo(_local);
         Deform();
     }
@@ -448,7 +463,13 @@ public sealed class SkinPose
     {
         ArgumentNullException.ThrowIfNull(scene);
         Instance[] instances = [new(placement, color)];
-        foreach (var mesh in _meshes) scene.Batches.Add(new Batch(mesh, instances) { Passes = passes });
+        foreach (var mesh in _meshes)
+        {
+            // Blended and refractive materials draw in the transparent pass and cast no shadow.
+            var pass = mesh.Maps is not { Translucent: true } ? passes
+                : (passes & (RenderPass.Color | RenderPass.Transparent)) != 0 ? RenderPass.Transparent : RenderPass.None;
+            scene.Batches.Add(new Batch(mesh, instances) { Passes = pass });
+        }
     }
 
     private void Deform()

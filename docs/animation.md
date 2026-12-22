@@ -39,6 +39,30 @@ scene.Add(_manta.Mesh, Matrix4x4.Identity, Vector4.One);
 - A rig with several mesh parts exposes them as `pose.Meshes` in node order. `pose.Mesh` is the first part. Call `pose.AddTo(scene, placement, color)` to add every part with one shared instance array.
 - Keep gameplay state, collision and events in the fixed tick. A draw can be skipped entirely during headless replay. If gameplay needs a joint position, sample it from simulation time in the tick.
 
+## Keep the textures of a rig
+
+Embedded 8-bit RGB, RGBA or indexed PNG textures stay on the rig's meshes with the factors, samplers and alpha mode of their glTF material, as in a [scene](gltf.md). Every pose carries them in `Mesh.Maps`. Such a mesh needs a [lit scene](materials.md#start-with-constant-factors). Primitives of one node that use a textured material become a part for each such material. The first part keeps the node's name and the others append the material's name. `AddTo` puts a blended or refractive part in the transparent pass.
+
+A texture that cannot be read, such as a JPEG, is left out instead of failing the load. `rig.Diagnostics` and the asset metadata from `mantis check` name the image. The surface then shows its base color factor. `prepare` copies a rig unchanged, so convert its images to PNG when exporting.
+
+To load a rig without a manifest, call `Assets.ReadRig(stream)`. It takes the same files as the `rigs` section and leaves the stream open.
+
+## Pose a rig yourself
+
+`Sample` and `Blend` cover one or two clips and an [animator](#state-machines) covers layered states. For blending rules of your own, work on local transforms and hand the result to a pose.
+
+```csharp
+Bone[] local = [.. rig.Bones];                          // Start from the bind pose.
+walk.Sample(local, seconds);                            // Writes every channel of the clip.
+Bone[] over = [.. local];
+wave.Sample(over, waveSeconds, loop: false);            // Bones that the clip does not move keep the walk.
+foreach (int bone in wave.Tracks.Select(t => t.Bone).Distinct())
+    local[bone] = Bone.Lerp(local[bone], over[bone], weight);
+pose.SetLocal(local);
+```
+
+`walk` and `wave` are entries of `rig.Clips`. `MotionClip.Sample` changes only the clip's own channels, which `MotionClip.Tracks` lists by bone index and path. `SkinPose.SetLocal` takes one transform per bone in `rig.Bones` order and works in both skinning modes. Keep the parents of `rig.Bones` and unit rotations. In a game, keep the arrays and the list of bones in fields instead of creating them every frame.
+
 ## Skin on the GPU
 
 Create the pose with `rig.CreatePose(SkinningMode.Gpu)`, or set `pose.Mode` later. Sampling then computes only the joint palette on the CPU. Each mesh part keeps its bind vertices and weights on the GPU, and a compute pass writes the deformed vertices once per frame for every pose whose palette changed. Nothing else changes in your draw code.
@@ -246,7 +270,7 @@ _yaw += step.Turn;
 
 ## Export limits
 
-Use a binary glTF 2.0 file with a single embedded buffer. The [static GLB rules](assets.md#format-limits) for triangle geometry, material colors and external resources also apply. Export up to 64 mesh nodes and 64 skins under one armature, with at most one million vertices and three million indices in total. A mesh node without a skin becomes a rigid part that follows its parent node, such as a helmet. Parts are named after the node, then the mesh, and appear in node order. Remove embedded textures, sparse accessors, morph targets and compression. Bind transforms must be representable as translation, rotation and scale.
+Use a binary glTF 2.0 file with a single embedded buffer. The [static GLB rules](assets.md#format-limits) for triangle geometry, material colors and external resources also apply. Export up to 64 mesh nodes and 64 skins under one armature, with at most one million vertices and three million indices in total. A mesh node without a skin becomes a rigid part that follows its parent node, such as a helmet. Parts are named after the node, then the mesh, and appear in node order. Export [textures](#keep-the-textures-of-a-rig) as embedded PNGs. Remove sparse accessors, morph targets and compression. Bind transforms must be representable as translation, rotation and scale.
 
 | Data | Contract |
 | --- | --- |
@@ -257,6 +281,6 @@ Use a binary glTF 2.0 file with a single embedded buffer. The [static GLB rules]
 
 ## Regression checks
 
-Run `dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~AssetRigTests|FullyQualifiedName~SkinningTests|FullyQualifiedName~GpuSkinningTests'` for multi-mesh imports, palette order, malformed imports, interpolation, weighted positions, normals, bounds and buffer reuse. [Host comparison](../tests/pelagic-smoke.cs) exercises actual uploads, seeking and images. See [test setup](testing.md#visual-checks-without-hardware-acceleration) before running it. Add `FullyQualifiedName~BodyIkTests` for limb solving, reach, planting, ladders and snapshots, and `FullyQualifiedName~AnimatorTests` for blend weights, matched speeds, transitions, interrupted fades, masks, additive layers, snapshots and checkpointed seeks. Add `FullyQualifiedName~RagdollTests` for falls on every stair, interrupted recovery, standing places and the split between contacts and show, and run `dotnet run tests/tumble-smoke.cs` for the whole course. Add `FullyQualifiedName~RetargetTests` for retargeted distance, planted feet, bind poses, root motion against a wall and movement that does not depend on drawing. `dotnet run tests/skinning-smoke.cs` compares GPU and CPU deformation on Vulkan and in the browser at known poses, including silhouettes, motion vectors, culled skins and cached cascades, then measures a crowd. Pass `--crowd N` to change the default of 300 characters and `--out DIR` to keep the images.
+Run `dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~AssetRigTests|FullyQualifiedName~SkinningTests|FullyQualifiedName~GpuSkinningTests'` for multi-mesh and textured imports, palette order, malformed imports, interpolation, weighted positions, normals, bounds and buffer reuse. [Host comparison](../tests/pelagic-smoke.cs) exercises actual uploads, seeking and images. See [test setup](testing.md#visual-checks-without-hardware-acceleration) before running it. Add `FullyQualifiedName~BodyIkTests` for limb solving, reach, planting, ladders and snapshots, and `FullyQualifiedName~AnimatorTests` for blend weights, matched speeds, transitions, interrupted fades, masks, additive layers, snapshots and checkpointed seeks. Add `FullyQualifiedName~RagdollTests` for falls on every stair, interrupted recovery, standing places and the split between contacts and show, and run `dotnet run tests/tumble-smoke.cs` for the whole course. Add `FullyQualifiedName~RetargetTests` for retargeted distance, planted feet, bind poses, root motion against a wall and movement that does not depend on drawing. `dotnet run tests/skinning-smoke.cs` compares GPU and CPU deformation on Vulkan and in the browser at known poses, including silhouettes, motion vectors, culled skins and cached cascades, then measures a crowd. Pass `--crowd N` to change the default of 300 characters and `--out DIR` to keep the images.
 
 CPU deformation costs CPU time and upload bandwidth for every vertex. On Lavapipe, 300 Pelagic mantas cost 77 ms of pose time and 149 MiB of uploads per frame on the CPU, against 3.2 ms and 263 KiB on the GPU, which keeps 149 MiB of deformed buffers resident instead. These are software numbers. Measure the target scene, actor count and hardware before setting a frame budget.

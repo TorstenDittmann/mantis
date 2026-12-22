@@ -230,7 +230,7 @@ Collect [desktop reference bundles](hardware-references.md) with a device record
 
 #### What to preserve in assets
 
-Keep the prepared format explicit. The runtime currently accepts a single skinned mesh, four influences per vertex and one texture atlas. Preserve static imports while extending the format. Use [Pelagic](../samples/Pelagic) to detect stale deformation and [The Crossing](../samples/Crossing) for lit geometry, shadows and static GLB regression coverage.
+Keep the prepared format explicit. The runtime currently accepts four influences per vertex and one texture atlas, plus the textures of scenes and rigs. Preserve static imports while extending the format. Use [Pelagic](../samples/Pelagic) to detect stale deformation and [The Crossing](../samples/Crossing) for lit geometry, shadows and static GLB regression coverage.
 
 ### Multiplayer
 
