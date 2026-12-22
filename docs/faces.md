@@ -73,7 +73,7 @@ var expressions = new Dictionary<string, FaceShape>(FaceShapes.ArKitExpressions)
 var face = new FaceRig(rig, expressions);
 ```
 
-`_shapes.Act("greeting", new(0, null), new(.4f, "smile"), new(2, null))` bakes timed expressions into a clip for an animator or a cutscene.
+`_shapes.Act("greeting", new(0, null), new(.4f, "smile"), new(2, null))` bakes timed expressions into a clip for an animator or a [cutscene](timeline.md#characters).
 
 ## Dialogue
 
