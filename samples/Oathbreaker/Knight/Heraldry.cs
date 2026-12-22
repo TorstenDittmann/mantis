@@ -59,7 +59,7 @@ internal static class Heraldry
             for (int x = 0; x < wide; x++)
             {
                 var p = new Vector2((x + .5f) / wide, (y + .5f) / wide); int i = y * wide + x; float nx = x / unit, ny = y / unit;
-                float bird = float.MaxValue; var m = p with { X = Abs(p.X - .5f) }; foreach (var part in Half) bird = Min(bird, Distance(part, m)); bird = Min(bird, Distance(Head, p with { X = p.X - .5f }));
+                float bird = Raven(p);
                 float inside = Math.Clamp(.5f - bird * wide / 2.2f, 0, 1), outline = Math.Clamp(1.4f - Abs(bird) * wide / (2.4f * unit), 0, 1);
                 float worn = Math.Clamp((Noise(broad, nx * .7f, ny * .7f) - .56f) * 5 + (Noise(fine, nx, ny) - .5f) * 1.6f, 0, 1);
                 float gone = Math.Clamp(scrape[i] * 1.5f - .25f * Noise(fine, nx * 2, ny * 2), 0, 1), slash = Math.Clamp(cut[i] * 1.6f, 0, 1), leather = Noise(fine, nx * 1.7f, ny * 1.7f), grain = Noise(fibre, nx * 5.5f, ny * .32f);
@@ -82,6 +82,11 @@ internal static class Heraldry
             }
         });
         return (new(wide, tall, paint), new(wide, tall, shape));
+    }
+    /// <summary>How far a point lies from the outline of the raven of Radu's house, negative inside. The field is one unit wide and its Y runs down.</summary>
+    public static float Raven(Vector2 p)
+    {
+        float bird = Distance(Head, p with { X = p.X - .5f }); var m = p with { X = Abs(p.X - .5f) }; foreach (var part in Half) bird = Min(bird, Distance(part, m)); return bird;
     }
     private static byte Byte(float x) => (byte)Math.Clamp((int)Round(x * 255), 0, 255);
 

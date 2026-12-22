@@ -289,7 +289,7 @@ internal sealed class Masonry
             }
             foreach (int g in wide) foreach (var s in built[g]) Bytes += s == null ? 0 : s.Vertices.Count * 48L + s.Indices.Count * 4L;
             if (far.Vertices.Count == 0) continue; var mesh = far.Finish(look); if (look != StoneLook.Shade) _near.Add(new Batch(mesh, one) { Passes = RenderPass.Color }, [ResidentRange.Detail(around, Rough)]);
-            if (look != StoneLook.Kettle) _near.Add(new Batch(mesh, one) { Passes = RenderPass.Shadow });
+            if (look != StoneLook.Kettle) _near.Add(new Batch(mesh, one) { Passes = RenderPass.Shadow, ShadowMotion = ShadowVertexMotion.Fixed });
         }
         // Arrows are too thin for shadow maps, and the short rays that shade contacts would step right over them. So they are drawn after everything else.
         _late = [.. late.Where(p => p.Value.Vertices.Count > 0).OrderBy(p => p.Key == StoneLook.Shaft).Select(p => new Batch(p.Value.Finish(p.Key), one) { Passes = RenderPass.Transparent })];

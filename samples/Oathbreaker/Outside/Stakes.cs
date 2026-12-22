@@ -15,9 +15,9 @@ internal static class Stakes
     // Cloaks of three houses, bleached and stiff with frost, and the black of the birds.
     private static readonly ShaderMaterial[] Cloaks =
     [
-        StoneLook.Banner.With("tone", new Vector4(.085f, .078f, .070f, .9f)).With("other", new Vector4(.14f, .125f, .105f, .8f)).With("coat", new Vector4(.45f, 1, .6f, .8f)),
-        StoneLook.Banner.With("tone", new Vector4(.035f, .042f, .062f, .9f)).With("other", new Vector4(.085f, .088f, .10f, .8f)).With("coat", new Vector4(.45f, 1, .6f, .8f)),
-        StoneLook.Banner.With("tone", new Vector4(.105f, .014f, .014f, .9f)).With("other", new Vector4(.13f, .062f, .050f, .8f)).With("coat", new Vector4(.45f, 1, .6f, .8f)),
+        StoneLook.Flag.With("tone", new Vector4(.085f, .078f, .070f, .9f)).With("other", new Vector4(.14f, .125f, .105f, .8f)).With("coat", new Vector4(.45f, 1, .6f, .8f)),
+        StoneLook.Flag.With("tone", new Vector4(.035f, .042f, .062f, .9f)).With("other", new Vector4(.085f, .088f, .10f, .8f)).With("coat", new Vector4(.45f, 1, .6f, .8f)),
+        StoneLook.Flag.With("tone", new Vector4(.105f, .014f, .014f, .9f)).With("other", new Vector4(.13f, .062f, .050f, .8f)).With("coat", new Vector4(.45f, 1, .6f, .8f)),
     ];
     private static readonly ShaderMaterial Feather = StoneLook.Banner.With("tone", new Vector4(.008f, .008f, .011f, .5f)).With("other", new Vector4(.016f, .016f, .022f, .6f)).With("coat", Vector4.Zero);
 

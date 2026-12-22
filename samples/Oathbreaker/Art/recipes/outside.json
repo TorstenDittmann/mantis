@@ -43,6 +43,15 @@
     "outside_cloth": {
       "source": "outside/cloth.glsl",
       "parameters": {"tone": [0.14, 0.012, 0.014, 0.9], "other": [0.2, 0.075, 0.06, 0.6], "coat": [1, 1, 0.6, 0.8]}
+    },
+    "outside_flag": {
+      "source": "outside/cloth.glsl", "vertex": "outside/flag.vert.glsl",
+      "parameters": {"tone": [0.14, 0.012, 0.014, 0.9], "other": [0.2, 0.075, 0.06, 0.6], "coat": [1, 1, 0.6, 0.8]}
+    },
+    "outside_standard": {
+      "source": "outside/cloth.glsl", "vertex": "outside/flag.vert.glsl", "defines": ["DEVICE"],
+      "parameters": {"tone": [0.14, 0.012, 0.014, 0.9], "other": [0.2, 0.075, 0.06, 0.6], "coat": [0.6, 1, 0.5, 0.8], "field": [1.45, 0.75, 1.72, 0.12]},
+      "textures": {"device": "2d"}
     }
   }
 }

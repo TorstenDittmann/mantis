@@ -37,6 +37,16 @@ internal static class StoneLook
     public static readonly ShaderMaterial Shaft = Wood.With("tone", new Vector4(.30f, .25f, .18f, .8f)).With("other", new Vector4(.36f, .34f, .30f, .6f)).With("coat", new Vector4(0, 0, .3f, .2f));
     /// <summary>Cloth in the lord's red, and waxed leather.</summary>
     public static readonly ShaderMaterial Banner = Store.Surface("outside_cloth").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f));
+    /// <summary>The same cloth where the wind moves it, see Art/outside/flag.vert.glsl. Lay the UV down from the seam.</summary>
+    public static readonly ShaderMaterial Flag = Store.Surface("outside_flag").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f));
+    /// <summary>The lord's standard: his raven in black on red, between two black hems.</summary>
+    public static readonly ShaderMaterial Standard = Store.Surface("outside_standard").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f)).With("device", new TextureMap(Device(256), WrapS: 33071, WrapT: 33071, Anisotropy: 4));
+    // The distance to the raven's outline: a half on it, more inside.
+    private static Atlas Device(int size)
+    {
+        var data = new byte[size * size * 4]; Parallel.For(0, size, y => { for (int x = 0; x < size; x++) { byte near = (byte)(255 * Math.Clamp(.5f - 4 * Heraldry.Raven(new Vector2(x + .5f, y + .5f) / size), 0, 1)); int i = 4 * (y * size + x); (data[i], data[i + 1], data[i + 2], data[i + 3]) = (near, near, near, 255); } });
+        return new(size, size, data);
+    }
     public static readonly ShaderMaterial Leather = Banner.With("tone", new Vector4(.035f, .026f, .021f, .62f)).With("other", new Vector4(.10f, .085f, .07f, .8f)).With("coat", new Vector4(1, 0, .5f, .7f));
     /// <summary>Leaded glass with candles behind it, see Art/outside/glass.glsl.</summary>
     public static readonly ShaderMaterial Glass = Store.Surface("outside_glass").CreateMaterial(new PbrMaterial(Vector4.One, 0, .2f));
