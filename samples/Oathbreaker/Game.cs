@@ -115,6 +115,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         _bodies.Draw(scene, _world, blend, sight.Eye);
         _night.Finish(scene, _world, sight);
         if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _tale, drawn);
+        Studio.Count(scene);
         return scene;
     }
 }
