@@ -117,7 +117,7 @@ uniform vec4 cascadeView;
 uniform vec4 cascadeSettings;
 uniform vec4 cloudLayer;
 uniform vec4 cloudMotion;
-uniform vec4 weatherData[20];
+uniform vec4 weatherData[22];
 uniform mat4 reflectionMatrices[4];
 uniform vec4 reflectionData[12];
 uniform vec4 bakedLight[4];
@@ -138,7 +138,7 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 cascadeSettings;
     vec4 cloudLayer;
     vec4 cloudMotion;
-    vec4 weatherData[20];
+    vec4 weatherData[22];
     // Matches ReflectionBuffer: this frame's camera and inverse, the previous frame's camera and
     // inverse, then reflection settings, history, probe header, pass flags and two vectors per probe.
     mat4 reflectionMatrices[4];
@@ -476,11 +476,12 @@ float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy, vec2 depthSlope) {
 
 // Weather, shared with fog.frag: open wetness, puddles, open snow and rain; sheltered wetness,
 // sheltered snow, lightning and shelter count; wind, falling snow and puddle size; flash color and
-// fall speed; then the corners of each shelter box.
+// fall speed; the corners of each shelter box; then drop color and ripples, drawn streaks and flakes.
 #define WEATHER_OPEN weatherData[0]
 #define WEATHER_COVER weatherData[1]
 #define WEATHER_WIND weatherData[2]
 #define WEATHER_FLASH weatherData[3]
+#define WEATHER_RIPPLES weatherData[20].w
 
 // From 0 in open air to 1 below a shelter. Follow the slanted path of a drop up to each box.
 float shelterCover(vec3 p) {
@@ -527,7 +528,7 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
     float wet = mix(WEATHER_OPEN.x, WEATHER_COVER.x, cover);
     float snow = mix(WEATHER_OPEN.z, WEATHER_COVER.y, cover);
     float puddles = WEATHER_OPEN.y * (1. - cover);
-    float rain = WEATHER_OPEN.w * (1. - cover);
+    float rings = WEATHER_RIPPLES * (1. - cover);
     float up = clamp(geometric.y, 0., 1.);
     vec2 xz = world.xz / max(WEATHER_WIND.w, .001);
     float pattern = .62 * noise2(xz) + .26 * noise2(xz * 2.7 + 3.1) + .12 * noise2(xz * 7.3 + 1.7);
@@ -545,7 +546,7 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
         metallic = mix(metallic, 0., water);
         roughness = mix(roughness, .02, water);
         ao = mix(ao, 1., water);
-        vec2 slope = rain > 0. ? rain * ripples(world.xz, camera.w) : vec2(0.);
+        vec2 slope = rings > 0. ? rings * ripples(world.xz, camera.w) : vec2(0.);
         n = normalize(mix(n, normalize(vec3(-slope.x, 1., -slope.y)), water));
     }
     if (snow > 0.) {
