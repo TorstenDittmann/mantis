@@ -42,7 +42,7 @@
         </p>
         <div class="actions">
           <a class="button light" href="#install">Get started</a>
-          <a class="button clear" href="#play">Play a game</a>
+          <a class="button clear" href="#game">Play a game</a>
         </div>
       </div>
     </div>
@@ -82,7 +82,7 @@
     </div>
   </section>
 
-  <section class="page part" id="play">
+  <section class="page part" id="game">
     <h2>Play Tumbledown</h2>
     <p class="lead">
       Knock down everything with a red banner, and leave the blue ones standing.
