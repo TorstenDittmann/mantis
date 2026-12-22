@@ -282,11 +282,16 @@ public partial class GpuHost
             foreach (var (source, offset, bytes, existing, revision, form) in _pending)
             {
                 bool reuse = existing.Handle != 0 && existing.Bytes == bytes;
-                var handle = reuse ? existing.Handle : TakeBuffer(source, bytes);
-                _buffers[source] = new(handle, revision, bytes, form);
                 // The previous pose must have the layout that this frame's draws use.
-                if (reuse && existing.Form == form) KeepPrevious(pass, source, existing.Handle, bytes);
-                else if (existing.Handle != 0 && !reuse) ReleaseGPUBuffer(_device, existing.Handle);
+                var handle = !reuse ? TakeBuffer(source, bytes)
+                    : existing.Form == form ? KeepPrevious(source, existing.Handle, bytes) : existing.Handle;
+                _buffers[source] = new(handle, revision, bytes, form);
+                if (existing.Handle != 0 && !reuse)
+                {
+                    ReleaseGPUBuffer(_device, existing.Handle);
+                    // An earlier pose of another size has no place to go back to.
+                    if (_previousBuffers.Remove(source, out var earlier)) ReleaseGPUBuffer(_device, earlier);
+                }
                 // Every replacement covers the entire buffer. Cycle its backing
                 // storage when an earlier frame still has this handle in flight.
                 UploadToGPUBuffer(pass, new GPUTransferBufferLocation { TransferBuffer = _staging, Offset = (uint)offset },

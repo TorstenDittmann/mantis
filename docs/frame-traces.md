@@ -50,7 +50,7 @@ A frame runs from the end of one draw to the end of the next. `phaseMs` divides 
 | `prepare`, `upload`, `record` | Setting up targets and lights, uploading, and recording render passes |
 | `acquire` | Waiting for the window's next image, which blocks while the display or the GPU is behind |
 | `queueWait` | Waiting for earlier GPU work: the limit of three queued frames on macOS, or the idle wait offscreen |
-| `submit`, `present` | Handing the commands to the queue, and the present call |
+| `submit`, `present` | Handing the commands to the queue, and the present call. With `MANTIS_SUBMIT_THREAD=1` they only hold the hand-over, and waiting for the frame before counts as `acquire` |
 | `pace` | Sleeping for the frame rate cap, or before asking a hidden window again |
 | `finish` | Storing new pipelines and writing captures |
 | `host` | Everything else. In a browser this includes the wait for the next animation frame |

@@ -88,8 +88,10 @@ internal sealed class Cloak
         return 0;
     }
 
-    public void Tick(Fighter wearer, WindField wind)
+    /// <summary>One tick. Far away the cloth only follows his back, which costs next to nothing.</summary>
+    public void Tick(Fighter wearer, WindField wind, bool near = true)
     {
+        _cloth.Simulate = near;
         float scale = wearer.Kind.Scale; var chest = wearer.Joint(Rig.Chest); var bind = Rig.At(Rig.Chest);
         // The pins follow the chest. Farther down the cloth would hang straight behind him however he bends, and it may only stray so far from
         // there, so that it never flies over his head.
@@ -123,7 +125,9 @@ internal sealed class Cloak
             _body[n++] = Bar(At(Rig.Chest, side * .075f, .13f, -.006f), At(Rig.Hips, side * .085f, -.02f, -.018f), .128f, .150f);
             _body[n++] = Bar(At(cop, side * -.02f, .0f, 0), At(arm, 0, -.13f, 0), .115f, .082f);
             _body[n++] = Bar(At(arm, 0, -.13f, 0), At(fore, 0, 0, 0), .075f, .072f);
-            _body[n++] = Bar(At(fore, 0, 0, 0), At(hand, 0, 0, 0), .072f, .055f);
+            // A fist that he keeps behind his back is thicker, because the cloth must never slip past it in a lunge.
+            float behind = Turn.Smooth(.06f, .15f, -Vector3.Transform(wearer.Joint(hand).Position - chest.Position, Quaternion.Inverse(chest.Rotation)).Z / scale);
+            _body[n++] = Bar(At(fore, 0, 0, 0), At(hand, 0, -.05f * behind, 0), .072f + .020f * behind, .055f + .060f * behind);
             _body[n++] = Bar(At(Rig.Hips, side * .10f, -.05f, -.01f), At(shin, 0, 0, 0), .135f, .082f);
             _body[n++] = Bar(At(shin, 0, 0, 0), At(foot, 0, .02f, 0), .085f, .062f);
             _body[n++] = Bar(At(foot, 0, -.03f, -.03f), At(foot, 0, -.05f, .14f), .055f, .05f);

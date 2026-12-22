@@ -53,7 +53,7 @@ internal sealed class Sheet
             row?.Play(self, t); var push = name == "turn" ? new Intent(Face: new Vector3(-20, 0, -20)) : will; self.Step(world, push); if (t < from) continue;
             if (t < from + (to - from) * next / (float)Math.Max(1, count - 1) || next >= count) continue;
             next++; var place = self.PlacementAt(1) * Matrix4x4.CreateTranslation(travels ? -self.Feet : -start);
-            foreach (var pose in Plain ? [Dummy.Model(!kind.Paired).CreatePose()] : Bodies.Of(kind, kind.Name == "strigoi" ? SkinningMode.Gpu : SkinningMode.Cpu)) { pose.SetLocal(self.Bones); _bodies.Add((pose, place, next - 1)); }
+            foreach (var pose in Plain ? [Dummy.Model(!kind.Paired).CreatePose()] : Bodies.Of(kind, SkinningMode.Gpu, count <= 4)) { pose.SetLocal(self.Bones); _bodies.Add((pose, place, next - 1)); }
         }
         _wide = (count - 1) * _gap;
     }

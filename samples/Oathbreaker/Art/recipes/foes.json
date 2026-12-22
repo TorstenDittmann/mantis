@@ -1,7 +1,11 @@
 {
   "rigs": {
     "strigoi": "foes/strigoi.glb", "strigoi_far": "foes/strigoi_far.glb",
-    "thrall-hook": "foes/thrall-hook.glb", "thrall-fork": "foes/thrall-fork.glb", "thrall-torch": "foes/thrall-torch.glb"
+    "thrall-hook": "foes/thrall-hook.glb", "thrall-fork": "foes/thrall-fork.glb", "thrall-torch": "foes/thrall-torch.glb",
+    "thrall-hook_far": "foes/thrall-hook_far.glb", "thrall-fork_far": "foes/thrall-fork_far.glb", "thrall-torch_far": "foes/thrall-torch_far.glb",
+    "ilie": "foes/ilie.glb", "ilie_mid": "foes/ilie_mid.glb", "ilie_far": "foes/ilie_far.glb",
+    "matei": "foes/matei.glb", "matei_mid": "foes/matei_mid.glb", "matei_far": "foes/matei_far.glb",
+    "toma": "foes/toma.glb", "toma_mid": "foes/toma_mid.glb", "toma_far": "foes/toma_far.glb"
   },
   "surfaces": {
     "foes_flesh": {
@@ -13,6 +17,10 @@
       "source": "foes/cloth.glsl",
       "parameters": { "thread": [0.150, 0.130, 0.102, 0.93], "dirt": [0.024, 0.018, 0.013, 0.85], "blood": [0.045, 0.004, 0.003, 0.55], "span": [30, 1, 0.5, 0.35] },
       "textures": { "weave": "2d" }
+    },
+    "foes_plate": {
+      "source": "foes/plate.glsl",
+      "parameters": { "bare": [0.2, 0.19, 0.18, 0.4], "rust": [0.09, 0.034, 0.012, 0.6], "years": [0.5, 0, 0, 0.8], "sort": [0, 0, 0, 0] }
     },
     "foes_gear": {
       "source": "foes/gear.glsl",

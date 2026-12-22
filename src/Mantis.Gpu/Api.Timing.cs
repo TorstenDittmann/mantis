@@ -370,6 +370,7 @@ public static unsafe partial class Api
     private static void ReleaseTiming(Device device)
     {
         if (device.Timing is not { } timing) return;
+        Drain(device);
         // Let pending callbacks report back before their frames' handles go away.
         for (int i = 0; i < 1000 && timing.Frames.Any(f => f?.State is TimingFrame.Drawing or TimingFrame.Mapping); i++)
         {

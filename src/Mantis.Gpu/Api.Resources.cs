@@ -277,6 +277,8 @@ public static unsafe partial class Api
             transfer.Pending.Clear();
             return Fail("The browser cannot wait for a readback. Read the canvas instead.");
         }
+        // A buffer must not be mapped before the frame that writes it is submitted.
+        Drain(device);
         bool ok = true;
         foreach (var readback in transfer.Pending)
         {
