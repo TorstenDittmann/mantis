@@ -85,7 +85,7 @@ The home page uses stills and short clips of the samples, drawn by the native re
 | `water`, `Water.mp4` | [Tidewater](../samples/Tidewater) | Seed 0, ticks 2260 to 2420, stride 2 | standard, 960 × 600 |
 | `physics`, `Vehicle.mp4` | [Overland](../samples/Overland) | Seed 0, ticks 1010 to 1170, stride 2 | standard, 960 × 600 |
 | `tumbledown` | [Tumbledown](../samples/Tumbledown) | Seed 0, tick 5322 | standard, 1920 × 1080 |
-| `agent`, `Tumbledown.mp4` | [Tumbledown](../samples/Tumbledown) | Seed 0, about 100 ticks around one shot in each level, stride 3 | standard, 960 × 600 |
+| `views`, `views-small` | [Courtyard](../samples/Courtyard) | Seed 0, tick 1700. From left to right `square-daylight`, then captures with `--pass depth`, `albedo` and `normals` | standard, 2560 × 1440 |
 
 `destruction`, `voxels` and `sprites` are crops of `tumbledown.jpg`, `outpost.jpg` and `starfall.png` in [docs](../docs). `animation`, `cloth` and `materials` are the first frames of their clips. The clips are 800 pixels wide.
 

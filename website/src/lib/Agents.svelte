@@ -1,43 +1,32 @@
-<script lang="ts">
-  import { watchVisibility } from "./visibility";
-
-  function play(video: HTMLVideoElement) {
-    return watchVisibility(video, (shown, reduced) => {
-      if (shown && !reduced) video.play().catch(() => {});
-      else video.pause();
-    });
-  }
-</script>
-
 <figure>
-  <video
-    src="previews/Tumbledown.mp4"
-    poster="images/agent.webp"
-    width="960"
-    height="600"
-    muted
-    loop
-    playsinline
-    preload="none"
-    aria-label="A cannon knocks down stone towers, walls and a viaduct, one level after another"
-    {@attach play}
-  ></video>
-  <figcaption>The agent's test run through all eight levels.</figcaption>
+  <img
+    src="images/views.webp"
+    srcset="images/views-small.webp 1280w, images/views.webp 2400w"
+    sizes="min(1200px, 100vw)"
+    width="2400"
+    height="1350"
+    loading="lazy"
+    alt="A town square split into four strips: the finished frame, the distance to everything, the plain colors and the direction each surface faces"
+  />
+  <figcaption aria-hidden="true">
+    <span>Frame</span>
+    <span>Distance</span>
+    <span>Color</span>
+    <span>Direction</span>
+  </figcaption>
 </figure>
 
 <style>
-  figure {
-    margin: 0;
-  }
-  video {
-    display: block;
+  img {
     width: 100%;
     height: auto;
     border-radius: 6px;
   }
   figcaption {
-    padding-top: 12px;
-    font-size: 16px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin-top: 14px;
+    font-size: clamp(14px, 1.4vw, 17px);
     color: var(--muted);
   }
 </style>

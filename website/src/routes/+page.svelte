@@ -64,21 +64,18 @@
 
   <section class="agents">
     <div class="page part">
-      <div>
-        <h2>Work with a coding agent</h2>
-        <p>
-          A coding agent wrote Tumbledown, the game below. It can play the game
-          without opening a window, take screenshots and look up any object to
-          check its own work.
-        </p>
-        <p>
-          <a
-            href="https://github.com/TorstenDittmann/mantis/blob/main/docs/agents.md"
-            >Set up your agent</a
-          >
-        </p>
-      </div>
-      <Agents />
+      <h2>Your coding agent sees more than the picture</h2>
+      <p class="lead">
+        It can ask for the finished frame, the distance to everything, the plain
+        colors and the direction each surface faces.
+      </p>
+      <div class="views"><Agents /></div>
+      <p>
+        <a
+          href="https://github.com/TorstenDittmann/mantis/blob/main/docs/agents.md"
+          >Set up your agent</a
+        >
+      </p>
     </div>
   </section>
 
@@ -203,16 +200,8 @@
   .agents {
     background: var(--panel);
   }
-  .agents .page {
-    display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    gap: clamp(32px, 5vw, 80px);
-    align-items: center;
-  }
-  .agents p {
-    margin-top: 18px;
-    max-width: 32em;
-    text-wrap: pretty;
+  .views {
+    margin: 36px 0 28px;
   }
   .part > .lead {
     margin-top: 12px;
@@ -255,7 +244,6 @@
     }
   }
   @media (max-width: 900px) {
-    .agents .page,
     .install {
       grid-template-columns: minmax(0, 1fr);
     }
