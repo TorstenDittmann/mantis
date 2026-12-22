@@ -27,7 +27,7 @@ public sealed record Atmosphere
     public float SunIntensity { get; init; } = 1;
     /// <summary>Unshadowed linear sky radiance scattered by the fog, independent of the sun.</summary>
     public Vector3 Ambient { get; init; } = new(.05f, .06f, .075f);
-    /// <summary>Scale for scattered local lights. Fog does not use local shadow maps.</summary>
+    /// <summary>Scale for scattered local lights, times each light's <see cref="LocalLight.Scatter"/>. Fog does not use local shadow maps.</summary>
     public float LocalLights { get; init; } = 1;
     /// <summary>Longest marched path from the eye. Surfaces and sky beyond it get the fog of this distance.</summary>
     public float Distance { get; init; } = 80;

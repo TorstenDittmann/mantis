@@ -8,13 +8,14 @@ using Mantis.TestSupport;
 // Odd dimensions put the world origin exactly at the middle pixel center.
 const int Width = 193, Height = 129;
 const int Red = 1, Green = 2, Blue = 4, All = 7;
-// Enabled mask, shadow mask, position of the moving block (0 removes it).
-(int Enabled, int Shadows, int Caster)[] frames =
+// Enabled mask, shadow mask, position of the moving block (0 removes it), LocalLight.Specular in percent.
+(int Enabled, int Shadows, int Caster, int Highlight)[] frames =
 [
-    (0, 0, 0), (Red, 0, 0), (Green, 0, 0), (Blue, 0, 0), (All, 0, 0),
-    (All, All, 0), (All, All, Red), (All, All, Green), (All, All, Blue),
-    (All, Red, Blue), (Blue, All, Blue), (Green, Green, Green),
-    (0, All, 0), (Red, Red, Red), (All, 0, Red), (0, 0, 0),
+    (0, 0, 0, 100), (Red, 0, 0, 100), (Green, 0, 0, 100), (Blue, 0, 0, 100), (All, 0, 0, 100),
+    (All, All, 0, 100), (All, All, Red, 100), (All, All, Green, 100), (All, All, Blue, 100),
+    (All, Red, Blue, 100), (Blue, All, Blue, 100), (Green, Green, Green, 100),
+    (0, All, 0, 100), (Red, Red, Red, 100), (All, 0, Red, 100), (0, 0, 0, 100),
+    (All, 0, 0, 0), (All, 0, 0, 600),
 ];
 // Each source has its own channel. The three shadow probes lie on rays through
 // the block centers on the -Y and +Z point-light faces and the spotlight axis.
@@ -36,10 +37,10 @@ return await Check.Run(async () =>
     string native = Path.Combine(scratch.Path, "native"), browser = Path.Combine(scratch.Path, "browser");
     RenderProbe.Build(native, "local-lights", web: false);
     var lines = RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromSeconds(90),
-        [Width.ToString(), Height.ToString(), .. frames.Select(f => $"{f.Enabled},{f.Shadows},{f.Caster}")]));
+        [Width.ToString(), Height.ToString(), .. frames.Select(f => $"{f.Enabled},{f.Shadows},{f.Caster},{f.Highlight}")]));
     Verify(native, lines, output, native: true);
     RenderProbe.Build(browser, "local-lights", web: true);
-    var request = new { width = Width, height = Height, frames = frames.Select(f => new[] { f.Enabled, f.Shadows, f.Caster }).ToArray() };
+    var request = new { width = Width, height = Height, frames = frames.Select(f => new[] { f.Enabled, f.Shadows, f.Caster, f.Highlight }).ToArray() };
     var results = await RenderProbe.WebGpu(browser, "local-lights", [("courtyard", request)]);
     Verify(native, [.. results["courtyard"]!.AsArray().Select(r => r!)], output, native: false);
 });
@@ -52,11 +53,11 @@ static int Encode(double radiance)
 
 static double Hypot(double a, double b, double c) => Math.Sqrt(a * a + b * b + c * c);
 
-int[] Reference((double X, double Z) point, int enabled, int shadows, int caster)
+int[] Reference((double X, double Z) point, int enabled, int shadows, int caster, int highlight)
 {
     var (x, z) = point;
     var camera = Hypot(x, 10, z);
-    double Reflected(double lx, double ly, double lz)
+    double Reflected(double lx, double ly, double lz, double highlight = 1)
     {
         // The stone is a .25 dielectric with roughness 1. GGX distribution
         // reduces to 1/pi and its correlated visibility to 1/(2*(N.V + N.L)).
@@ -64,7 +65,7 @@ int[] Reference((double X, double Z) point, int enabled, int shadows, int caster
         var vl = (-x * lx + 10 * ly - z * lz) / camera;
         var vh = Math.Sqrt((1 + vl) / 2);
         var fresnel = .04 + .96 * Math.Pow(1 - vh, 5);
-        return ly * ((1 - fresnel) * .25 + fresnel / (2 * (nv + ly))) / Math.PI;
+        return ly * ((1 - fresnel) * .25 + highlight * fresnel / (2 * (nv + ly))) / Math.PI;
     }
     // Ambient plus overhead sunlight of radiance pi. The block never covers
     // any camera probe or its vertical ray to the sun.
@@ -90,7 +91,7 @@ int[] Reference((double X, double Z) point, int enabled, int shadows, int caster
                 incoming *= t * t * (3 - 2 * t);
             }
         }
-        pixel[channel] = Encode(daylight + incoming * Reflected(dx / d, py / d, dz / d));
+        pixel[channel] = Encode(daylight + incoming * Reflected(dx / d, py / d, dz / d, highlight / 100.0));
     }
     return pixel;
 }
@@ -103,7 +104,7 @@ void Verify(string nativeDir, JsonNode[] results, string? output, bool native)
     Check.Equal(frames.Length, results.Length);
     for (var i = 0; i < frames.Length; i++)
     {
-        var ((enabled, shadows, caster), result) = (frames[i], results[i]);
+        var ((enabled, shadows, caster, highlight), result) = (frames[i], results[i]);
         var active = enabled & shadows;
         var faces = new[] { (Red, 6), (Green, 6), (Blue, 1) }.Where(p => (active & p.Item1) != 0).Sum(p => p.Item2);
         if (live && faces == 0)
@@ -124,7 +125,7 @@ void Verify(string nativeDir, JsonNode[] results, string? output, bool native)
         foreach (var point in probes)
         {
             var (r, g, b) = image.Pixel(Width / 2 + (int)Math.Round(16 * point.X), Height / 2 + (int)Math.Round(16 * point.Z));
-            var target = Reference(point, enabled, shadows, caster);
+            var target = Reference(point, enabled, shadows, caster, highlight);
             var error = new[] { Math.Abs(r - target[0]), Math.Abs(g - target[1]), Math.Abs(b - target[2]) }.Max();
             Check.That(error <= 3, (name, i, frames[i], point, (r, g, b), string.Join(",", target)));
             worst = Math.Max(worst, error);

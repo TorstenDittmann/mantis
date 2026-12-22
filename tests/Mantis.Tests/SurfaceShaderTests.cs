@@ -334,6 +334,59 @@ public sealed class SurfaceShaderTests
     }
 
     [Fact]
+    public void HazeColorsAndHighlightScalesNeedCurrentShaderCode()
+    {
+        const string current = "var<private> hazeColors: f32; " + Wgsl;
+        Scene With(string wgsl, bool unlit = false, bool fog = true)
+        {
+            var shader = new SurfaceShader("patina", [], [], wgsl, unlit
+                ? "void unlit(inout Unlit u, SurfaceInput i) {}" : "void surface(inout Surface s, SurfaceInput i) {}", unlit: unlit);
+            var mesh = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices)
+                { Shading = shader.CreateMaterial(Copper, new MaterialState { Fog = fog }) };
+            return new()
+            {
+                Lighting = new Lighting(Matrix4x4.Identity, default, new(0, 1, 0, 1), default, new(.5f, .5f, .5f, .1f)),
+                Batches = { new(mesh, One) }
+            };
+        }
+        // Untouched defaults keep older assets working.
+        RenderGraph.ForScene(With(Wgsl));
+        foreach (bool unlit in new[] { false, true })
+        {
+            var old = With(Wgsl, unlit);
+            old.HazeAway = new(.5f, .5f, .5f);
+            Assert.Contains("Scene.HazeAway", Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(old)).Message);
+            old.Lighting = old.Lighting!.Value with { Haze = default };
+            RenderGraph.ForScene(old);
+            var ready = With(current, unlit);
+            ready.HazeGlow = Vector3.Zero;
+            RenderGraph.ForScene(ready);
+        }
+        var clear = With(Wgsl, unlit: true, fog: false);
+        clear.HazeGlow = Vector3.Zero;
+        RenderGraph.ForScene(clear);
+
+        var dull = LocalLight.Point(default, Vector3.One, 2) with { Specular = 0 };
+        var lamp = With(Wgsl);
+        lamp.LocalLights = [dull with { Specular = 1, Scatter = 0 }];
+        RenderGraph.ForScene(lamp);
+        lamp.LocalLights = [dull];
+        Assert.Contains("LocalLight.Specular", Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(lamp)).Message);
+        var effect = With(Wgsl, unlit: true);
+        effect.LocalLights = [dull];
+        RenderGraph.ForScene(effect);
+        var now = With(current);
+        now.LocalLights = [dull];
+        RenderGraph.ForScene(now);
+
+        foreach (var bad in new[] { new Vector3(-.1f, 0, 0), new Vector3(0, float.NaN, 0), new Vector3(0, 0, float.PositiveInfinity) })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(new Scene { HazeAway = bad }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(new Scene { HazeGlow = bad }));
+        }
+    }
+
+    [Fact]
     public void TexturesRoundTripBindByKindAndSceneReadsAreDetected()
     {
         MaterialTextureSlot[] slots = [new("ramp", MaterialTextureKind.Data), new("tint", MaterialTextureKind.Color),

@@ -14,9 +14,9 @@ public partial class GpuHost
     // Reflection data follows them, see ReflectionBuffer.
     private readonly float[] _fragmentData = new float[LocalLightBuffer.Floats + CascadeBuffer.Floats + 8
         + WeatherBuffer.Floats + ReflectionBuffer.Floats + BakedLight.Floats + SkyLightFloats];
-    // The color of sunlight and the tint of baked light, which end the block.
-    private const int SkyLightFloats = 8;
-    private readonly float[] _skyLight = [1, 1, 1, 0, 1, 1, 1, 0];
+    // The color of sunlight, the tint of baked light and the two haze colors, which end the block.
+    private const int SkyLightFloats = 16;
+    private readonly float[] _skyLight = new float[SkyLightFloats];
     private nint _sceneDepth;
     private int _shadowWidth, _shadowHeight;
     private bool _wantLayers;
