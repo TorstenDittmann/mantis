@@ -23,9 +23,11 @@ internal sealed class Feet(Kind kind)
         // What set the foot off: a gait, a small step or a move.
         public Why Why;
     }
-    public enum Why : byte { None, Gait, Settle, Move }
+    public enum Why : byte { None, Gait, Settle, Move, Drag }
 
     private readonly One[] _feet = new One[2];
+    // How far each heel really is up: a leg that is stretched to its end raises it.
+    private readonly float[] _raised = new float[2];
     private float _phase, _seconds; private bool _walked;
     private Vector3 _velocity, _course;
     public ref readonly One Left => ref _feet[0];
@@ -60,7 +62,7 @@ internal sealed class Feet(Kind kind)
     /// <summary>Tell a foot to step where a move wants it. The place is in the body's frame at the landing.</summary>
     public void Order(int foot, float ticks, Vector3 to, float yaw, float height)
     {
-        ref var f = ref _feet[foot]; Lift(ref f, Why.Move, ticks, height, 0); (f.To, f.ToYaw) = (to, yaw);
+        ref var f = ref _feet[foot]; Lift(ref f, Why.Move, ticks, height, 0); if (f.Flown == 0) f.FromHeel = _raised[foot]; (f.To, f.ToYaw) = (to, yaw);
     }
     public void Aim(int foot, Vector3 to, float yaw) { ref var f = ref _feet[foot]; if (f.Up) (f.To, f.ToYaw) = (to, yaw); }
 
@@ -86,6 +88,7 @@ internal sealed class Feet(Kind kind)
         float s = kind.Scale; _seconds += rate / 60; _course = Turn.Damp(_course, velocity with { Y = 0 }, .022f, 1 / 60f); var flat = _course; float speed = flat.Length() / s; Speed = speed;
         _velocity = Turn.Damp(_velocity, Vector3.Transform(flat, Turn.Yaw(-yaw)) / s, .035f, rate / 60);
         bool gait = !busy && !airborne && speed > .3f;
+        for (int i = 0; i < 2; i++) _raised[i] = Max(_feet[i].Heel, Asin(Math.Clamp(-Vector3.Transform(Vector3.UnitZ, self.Joint(i == 0 ? Rig.FootL : Rig.FootR).Rotation).Y, -1, 1)));
         Moving = Turn.Damp(Moving, gait ? 1 : 0, gait ? .05f : .06f, rate / 60);
         if (airborne)
         {
@@ -99,7 +102,7 @@ internal sealed class Feet(Kind kind)
             return;
         }
         if (gait) Walk(world, self, root, yaw, flat, speed, calm, rate);
-        else Settle(world, self, root, yaw, busy, calm, rate);
+        else Settle(world, self, root, yaw, velocity, busy, calm, rate);
         _walked = gait; for (int i = 0; i < 2; i++) Swing(world, self, ref _feet[i], i, root, rate);
     }
 
@@ -149,7 +152,7 @@ internal sealed class Feet(Kind kind)
         }
     }
 
-    private void Settle(World world, Fighter self, Vector3 root, float yaw, bool busy, float calm, float rate)
+    private void Settle(World world, Fighter self, Vector3 root, float yaw, Vector3 velocity, bool busy, float calm, float rate)
     {
         float s = kind.Scale; Span<float> need = stackalloc float[2];
         for (int i = 0; i < 2; i++)
@@ -158,8 +161,18 @@ internal sealed class Feet(Kind kind)
             // The walk ended with this foot in the air. Bring it home at once.
             if (f.Up && f.Why == Why.Gait) { f.Why = Why.Settle; f.Left = Max(5, Min(f.Left, 11 * (1 - f.Done))); }
             // It turns home on its way and does not jump there.
+            if (f.Up && f.Why == Why.Drag) { var rest = home + (f.From - f.Set - (home - root)) with { Y = 0 } * .5f; (f.To, f.ToYaw) = (rest, turn); need[i] = 0; continue; }
             if (f.Up) { if (f.Why == Why.Settle) { f.To = Turn.Damp(f.To, home, .04f, rate / 60); f.ToYaw += Turn.Wrap(turn - f.ToYaw) * .25f; } f.Tuck *= .85f; need[i] = 0; continue; }
             f.Heel = Turn.Damp(f.Heel, 0, .04f, rate / 60);
+            // A lunge takes the foot behind it along before the leg is stretched to its end.
+            if (busy)
+            {
+                var hip = self.Joint(i == 0 ? Rig.ThighL : Rig.ThighR).Position; var ball = f.At + Vector3.Transform(new(0, .02f, Rig.Ball * s), Turn.Yaw(f.Yaw)); float reach = ((Rig.Thigh + Rig.Shin) * kind.Legs + .13f) * s;
+                if (Vector3.Distance(hip + velocity * (2.5f / 60 * rate), ball) > reach && Vector3.Dot(velocity, hip - ball) > 0)
+                {
+                    Lift(ref f, Why.Drag, 10, .025f, 0); f.FromHeel = _raised[i]; f.Set = root; f.Share = 1; f.Go = default; (f.To, f.ToYaw) = (f.At, turn); need[i] = 0; continue;
+                }
+            }
             float far = Vector3.Distance(f.At with { Y = 0 }, home with { Y = 0 }) / s, twist = Abs(Turn.Wrap(f.Yaw - turn));
             need[i] = busy ? Max(far / .62f, twist / 1.25f) : Max(far / .11f, twist / .42f);
         }
@@ -179,7 +192,7 @@ internal sealed class Feet(Kind kind)
         float s = kind.Scale; f.Flown += rate; f.Done += (1 - f.Done) * Min(1, rate / Max(.01f, f.Left)); f.Left -= rate; if (f.Left < .01f) f.Done = 1; float u = f.Done, e = Ease(u);
         var to = Ground(world.Level, f.To, root.Y); var at = Vector3.Lerp(f.From, to, e);
         // In a run the foot swings through under the body. From place to place alone it would hang back first and then wait ahead.
-        f.Carry = f.Why == Why.Gait ? ((root - f.Set) * (1 - e) - f.Go * (Max(0, f.Left) / 60 * e)) with { Y = 0 } * f.Share : f.Carry * .7f; at += f.Carry;
+        f.Carry = f.Share > 0 && f.Why is Why.Gait or Why.Drag ? ((root - f.Set) * (1 - e) - f.Go * (Max(0, f.Left) / 60 * e)) with { Y = 0 } * f.Share : f.Carry * .7f; at += f.Carry;
         float lift = Sin(PI * Pow(u, .8f)); float rise = Max(0, to.Y - f.From.Y);
         // A running foot whips up behind before the knee drives it forward.
         float whip = f.Tuck * .30f * Turn.Smooth(0, .32f, u) * (1 - Turn.Smooth(.42f, .88f, u));

@@ -130,6 +130,8 @@ internal sealed class Fighter
     private Vector3 _rootBefore;
     /// <summary>The local transforms after this tick and the one before, for <see cref="SkinPose.Blend(ReadOnlySpan{Bone}, ReadOnlySpan{Bone}, float)"/>.</summary>
     public ReadOnlySpan<Bone> Bones => _bones;
+    /// <summary>How far the legs hold the hips back from where the pose wants them, for judging whether the steps of a move come in time.</summary>
+    public Vector3 Strain => _last[2];
     public ReadOnlySpan<Bone> BonesBefore => _before;
     /// <summary>Where a bone is in the world after this tick, and where it was.</summary>
     public JointPose Joint(int bone) => _world[bone];
@@ -280,7 +282,7 @@ internal sealed class Fighter
 
     private void Begin(Move move, float halfLife)
     {
-        Bridged(halfLife); Motion = move; At = 0; Become(Doing.Moving); _travelled = default; _ordered = 0; _struck.Clear(); _charged = 0; _backward = 0; _guardUp = 0; _warp = 1; _course = 0;
+        Bridged(halfLife); Motion = move; At = 0; Become(Doing.Moving); _travelled = default; _ordered = 0; _struck.Clear(); _charged = 0; _backward = 0; _guardUp = 0; _warp = 1; _course = 0; _entry = _velocity;
         Stamina = Max(-Kind.Stamina * .15f, Stamina - move.Cost); if (move.Cost > 0) _windedFor = Stamina <= 0 ? 60 : Math.Max(_windedFor, 0); _rest = move.Cost > 0 ? move.Length + 14 : _rest;
         if (move.Reach > 0 && Target is { Alive: true } foe && move.Cuts.Length > 0)
         {
@@ -409,13 +411,19 @@ internal sealed class Fighter
         while (_ordered < move.Steps.Length && move.Steps[_ordered].Lift <= At) { var s = move.Steps[_ordered++]; var (to, yaw) = Landing(film, s); _soles.Order((int)s.Foot, s.Land - s.Lift, to, yaw, s.Height); }
         for (int i = 0; i < _ordered; i++) if (move.Steps[i].Land > At) { var s = move.Steps[i]; var (to, yaw) = Landing(film, s); _soles.Aim((int)s.Foot, to, yaw); }
         if (At >= move.Length) { Free(move.Length > 20 ? 7 : 4); return default; }
-        return Vector3.Transform(ahead with { Y = 0 }, Turn.Yaw(Yaw + _course)) * (60 * Kind.Scale / Max(rate, .01f));
+        var go = Vector3.Transform(ahead with { Y = 0 }, Turn.Yaw(Yaw + _course)) * (60 * Kind.Scale / Max(rate, .01f)); if (At > Glide) return go;
+        // The speed of the run goes over into the move. Of a dodge it keeps only what already went that way.
+        float left = 1 - At / Glide; if (!move.Steered) return go + (_entry - go) * (left * left); var way = Turn.Heading(_bound); return go + way * Max(0, Vector3.Dot(_entry - go, way) * left);
     }
+
+    private const float Glide = 6; private Vector3 _entry;
 
     private (Vector3 At, float Yaw) Landing(Film film, Step step)
     {
         var rest = film.Travel(step.Land) - film.Travel(At); int until = film.Move.Cuts.Length > 0 ? film.Move.Cuts[0].From + 1 : 0; if (At <= until) rest.Z *= _warp;
-        return (_root + (Vector3.Transform(new Vector3(step.Left, 0, step.Forward), Turn.Yaw(Yaw)) + Vector3.Transform(rest with { Y = 0 }, Turn.Yaw(Yaw + _course))) * Kind.Scale, Yaw + step.Yaw * PI / 180);
+        // The feet of a dodge lead the way it goes and not the way the body looks.
+        float ahead = film.Move.Steered ? step.Forward * .7f : 0;
+        return (_root + (Vector3.Transform(new Vector3(step.Left, 0, step.Forward - ahead), Turn.Yaw(Yaw)) + Vector3.Transform(rest with { Y = 0 } + Vector3.UnitZ * ahead, Turn.Yaw(Yaw + _course))) * Kind.Scale, Yaw + step.Yaw * PI / 180);
     }
 
     /// <summary>How hard the blow of this moment is: a charged one up to twice.</summary>
