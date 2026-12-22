@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices.JavaScript;
 using Mantis.Game;
+using Mantis.Graphics;
 using System.Text.Json.Nodes;
 using MantisProject;
 
@@ -320,6 +321,7 @@ internal static partial class Program
     [JSExport]
     public static int Animate(int ticks)
     {
+        Renderer.Trace?.Enter(FramePhase.Simulation);
         for (int i = 0; i < ticks; i++)
         {
             _session.Step();
@@ -329,7 +331,7 @@ internal static partial class Program
                 Renderer.ResetHistory();
             }
         }
-        return _session.Game.Tick;
+        return Stepped(ticks);
     }
 
     [JSExport]
@@ -368,6 +370,8 @@ internal static partial class Program
     [JSExport]
     public static int Advance(int ticks, int action)
     {
+        int before = _session.Game.Tick;
+        Renderer.Trace?.Enter(FramePhase.Simulation);
         for (int i = 0; i < ticks; i++)
         {
             if (!_session.Step(action < 0 ? null : (GameInput)action))
@@ -376,13 +380,15 @@ internal static partial class Program
             if (action > 0)
                 action = (int)GameInput.None;
         }
-        return _session.Game.Tick;
+        return Stepped(_session.Game.Tick - before);
     }
 
     [JSExport]
     public static int AdvanceCommands(int ticks, double x, double y, double lean,
         double mouseX, double mouseY, double stickX, double stickY, int held, int pressed, int released)
     {
+        int before = _session.Game.Tick;
+        Renderer.Trace?.Enter(FramePhase.Simulation);
         // Stick deflection applies each tick. Consume relative mouse movement
         // and button edges once, even if the host is catching up several ticks.
         var continuous = new PlayerCommand(x, y, stickX, stickY, lean, (PlayerButtons)held);
@@ -398,8 +404,25 @@ internal static partial class Program
             if (command.Text.Value != 0 && !WantsTextInput()) Text.Clear();
             PlayEvents();
         }
-        return _session.Game.Tick;
+        return Stepped(_session.Game.Tick - before);
     }
+
+    // Count the steps in the frame trace. What follows until the draw is the page's own time.
+    private static int Stepped(int steps)
+    {
+        int tick = _session.Game.Tick;
+        Renderer.Trace?.Stepped(tick, steps);
+        Renderer.Trace?.Enter(FramePhase.Host);
+        return tick;
+    }
+
+    /// <summary>The page drew nothing for a refresh because the device was behind.</summary>
+    [JSExport]
+    public static void TraceSkippedDraw() => Renderer.Trace?.SkippedDraw();
+
+    /// <summary>The frame trace as JSON, as `mantis play --trace` writes it, or empty before the first frame. See docs/frame-traces.md.</summary>
+    [JSExport]
+    public static string FrameTraceJson() => Renderer.Trace == null ? "" : Renderer.Host.TraceJson();
 
     // Sound runs through the same C# mixer as the desktop host. JavaScript asks for blocks at the
     // AudioContext's rate and plays them from an AudioWorklet. Nothing plays until the page opens audio.
@@ -537,6 +560,9 @@ internal static partial class Program
     public static void Draw(bool is3D, double aspect, double yaw, double blend)
     {
         _session.Game.Output = new(Renderer.OutputWidth, Renderer.OutputHeight);
-        Renderer.Render(_session.Game.Draw(is3D, (float)aspect, (float)yaw, (float)Math.Clamp(blend, 0, 1)));
+        float at = (float)Math.Clamp(blend, 0, 1);
+        Renderer.Trace?.Blended(at);
+        Renderer.Trace?.Enter(FramePhase.Scene);
+        Renderer.Render(_session.Game.Draw(is3D, (float)aspect, (float)yaw, at));
     }
 }
