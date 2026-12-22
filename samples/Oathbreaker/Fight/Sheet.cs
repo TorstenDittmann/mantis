@@ -9,6 +9,7 @@ namespace MantisProject;
 /// bodies at even times, seen from the front quarter above and from the right side below. Several names, separated by commas, show one after the
 /// other, one for each tick, so that <c>mantis sequence</c> draws them all in one go. OATH_MOVE may also be
 /// "walk", "run", "sprint", "strafe", "back", "reel", "crush", "broken", "guard", "stand", "turn" or a kind and a move, as in "brother/heavy".
+/// "story/kneel" shows a gesture of the cutscenes, and "story/brother/kneel" the same with another body.
 /// OATH_SPAN=from,to limits the ticks, and OATH_POSES sets how many bodies there are.
 /// </summary>
 internal sealed class Sheet
@@ -28,9 +29,9 @@ internal sealed class Sheet
 
     private Sheet(string whole)
     {
-        var parts = whole.Split('/'); var kind = Kinds[parts.Length > 1 ? parts[0] : "knight"](); string name = parts[^1];
-        var level = new Level([new Floor()]); level.Reset(); var world = new World(level); world.Hero = new("hero", default, 0, kind) { Ready = name is not ("calm" or "walk" or "run" or "sprint") };
-        var self = world.Hero; var move = kind.Moves.GetValueOrDefault(name) ?? (name == "run_through" ? Swordsman.Run_Through : null); int length = move?.Length ?? 60, settle = name is "walk" or "run" or "sprint" or "strafe" or "back" or "turn" ? 90 : 20;
+        bool acted = whole.StartsWith("story/"); if (acted) whole = whole[6..]; var parts = whole.Split('/'); var row = acted ? Gestures.Row(parts[^1]) : null; var kind = Kinds[parts.Length > 1 ? parts[0] : "knight"](); string name = parts[^1];
+        var level = new Level([new Floor()]); level.Reset(); var world = new World(level); world.Hero = new("hero", default, 0, kind) { Ready = !acted && name is not ("calm" or "walk" or "run" or "sprint") };
+        var self = world.Hero; var move = kind.Moves.GetValueOrDefault(name) ?? (name == "run_through" ? Swordsman.Run_Through : null); int length = row?.Length ?? move?.Length ?? 60, settle = name is "walk" or "run" or "sprint" or "strafe" or "back" or "turn" ? 90 : 20;
         Intent will = name switch
         {
             "walk" => new(new(0, 1), Pace.Walk), "run" => new(new(0, 1), Pace.Run), "sprint" => new(new(0, 1), Pace.Sprint), "strafe" => new(new(1, 0), Pace.Run, new Vector3(0, 0, 900)), "back" => new(new(0, -1), Pace.Run, new Vector3(0, 0, 900)),
@@ -46,7 +47,7 @@ internal sealed class Sheet
         for (int t = 0; t <= to; t++)
         {
             if (t == 0 && name is "reel" or "crush" or "broken") { if (t == 0) self.Knock(world, name == "reel" ? Heft.Light : Heft.Heavy, -Vector3.UnitZ, Vector3.UnitX, name == "broken"); }
-            var push = name == "turn" ? new Intent(Face: new Vector3(-20, 0, -20)) : will; self.Step(world, push); if (t < from) continue;
+            row?.Play(self, t); var push = name == "turn" ? new Intent(Face: new Vector3(-20, 0, -20)) : will; self.Step(world, push); if (t < from) continue;
             if (t < from + (to - from) * next / (float)Math.Max(1, count - 1) || next >= count) continue;
             var pose = Dummy.Model(!kind.Paired).CreatePose(); pose.SetLocal(self.Bones); next++;
             _bodies.Add((pose, self.PlacementAt(1) * Matrix4x4.CreateTranslation(travels ? -self.Feet : -start)));
