@@ -80,4 +80,33 @@ public sealed class ShaderFeatureTests
         Assert.Contains("var shadowMapTexture: texture_2d<f32>;", single);
         Assert.DoesNotContain("sampleSunLayers(", single);
     }
+
+    // Windows checkouts can have the other line ends.
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public void EveryProgramOfAResidentPageCanDissolve(string end)
+    {
+        string Embedded(string name) => ShaderFeatureTests.Embedded(name).ReplaceLineEndings(end);
+        foreach (var (name, inputs) in new[]
+        {
+            ("lit", 1), ("mapped", 1), ("custom", 1), ("custommapped", 1), ("litbaked", 1), ("scene", 1), ("shadow", 1),
+            ("cutout", 1), ("impostor", 1), ("impostordepth", 1), ("mappedbaked", 1), ("custombaked", 1),
+            ("custommappedbaked", 1), ("motion", 2), ("motionmapped", 2), ("impostormotion", 2),
+        })
+        {
+            string code = GpuHost.DissolveVertex(Embedded(name + ".vert"));
+            Assert.True(Regex.Count(code, @"= vec4<f32>\((?:previousModel|model)[012]_\.xyz, 0f\);") == 3 * inputs, name);
+            Assert.True(Regex.Count(code, @"@location\(13\) @interpolate\(flat\)") == 1, name);
+            Assert.Contains(", vec3<f32>(model0_.w, model1_.w, model2_.w));", code);
+        }
+        foreach (string name in new[]
+            { "lit", "mapped", "scene", "shadow", "cutout", "impostor", "impostordepth", "motion", "motionmapped", "impostormotion" })
+        {
+            string code = GpuHost.DissolveFragment(Embedded(name + ".frag"));
+            Assert.Matches(@"fn main\(.*@location\(13\).*\{\r?\n    mantisDissolve\(\w+\.xy, mantisPart\);", code);
+        }
+        // Surfaces that were prepared for an early engine fill the slot.
+        Assert.Throws<InvalidOperationException>(() => GpuHost.DissolveVertex(Embedded("legacy.vert")));
+    }
 }

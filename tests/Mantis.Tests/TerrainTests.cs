@@ -348,6 +348,88 @@ public class TerrainGeometryTests
         }
     }
 
+    // The height of the drawn surface over a grid of points inside a tile.
+    private static float[] Surface(Batch batch)
+    {
+        const int Count = 24;
+        var collider = MeshCollider.Build(batch.Mesh);
+        var heights = new float[Count * Count];
+        for (int i = 0; i < heights.Length; i++)
+        {
+            Assert.True(collider.Raycast(new((i % Count + .37f) * 32 / Count, 200, (i / Count + .61f) * 32 / Count), -Vector3.UnitY, 400, out var hit));
+            heights[i] = hit.Position.Y;
+        }
+        return heights;
+    }
+
+    [Fact]
+    public void TheSurfaceMovesInSmallStepsAcrossEveryLevel()
+    {
+        var terrain = new Terrain(Hills.Height);
+        terrain.Stream(default, 100);
+        using var geometry = new TerrainGeometry(terrain, (p, n) => new(p, n.Y));
+        var tile = new TerrainTile(0, 0);
+        var truth = Surface(geometry.Get(tile, default));
+        float[]? last = null;
+        var levels = new HashSet<int>();
+        var meshes = new HashSet<Mesh>();
+        // Back away while the allowed error grows by at most one percent a step.
+        for (float distance = 20; distance < 40000; distance *= 1.01f)
+        {
+            var eye = new Vector3(16, 30, 16 - distance);
+            var camera = LodProjection.Create(Matrix4x4.CreateLookAt(eye, eye + Vector3.UnitZ, Vector3.UnitY) *
+                Matrix4x4.CreatePerspectiveFieldOfView(1, 16 / 9f, .1f, 100000), 1920, 1080, 1);
+            float allowed = camera.AllowedError(new(new(0, terrain.Range(tile).Low, 0), new(32, terrain.Range(tile).High, 32)));
+            levels.Add(geometry.Level(tile, camera));
+            var batch = geometry.Get(tile, camera);
+            meshes.Add(batch.Mesh);
+            var heights = Surface(batch);
+            for (int i = 0; i < heights.Length; i++)
+            {
+                // Farther neighbors pull on the edges a little more.
+                Assert.InRange(MathF.Abs(heights[i] - truth[i]), 0, allowed * 1.1f + .001f);
+                // A whole level at once would move by up to the allowed error.
+                if (last != null) Assert.InRange(MathF.Abs(heights[i] - last[i]), 0, allowed * .2f + .001f);
+            }
+            last = heights;
+        }
+        Assert.Equal(TerrainGeometry.Levels, levels.Count);
+        Assert.InRange(meshes.Count, 40, 300);
+    }
+
+    [Fact]
+    public void ShadowsDoNotDependOnTheCamera()
+    {
+        var terrain = new Terrain(Hills.Height);
+        terrain.Stream(default, 200);
+        using var geometry = new TerrainGeometry(terrain, (_, _) => Vector4.One);
+        Dictionary<Vector3, Batch> Casters(Vector3 eye)
+        {
+            var scene = new Scene
+            {
+                ViewProjection = Matrix4x4.CreateLookAt(eye, eye + new Vector3(0, -.3f, 1), Vector3.UnitY) *
+                    Matrix4x4.CreatePerspectiveFieldOfView(1, 16 / 9f, .1f, 2000),
+                Lighting = new(Lighting.DirectionalShadow(default, Vector3.Normalize(new(.4f, 1, .2f)), 150), new(eye, 0),
+                    new(Vector3.Normalize(new(.4f, 1, .2f)), 1), default, default),
+            };
+            geometry.AppendVisible(scene, 1920, 1080);
+            Assert.All(scene.Batches, b => Assert.NotEqual(RenderPass.Both, b.Passes));
+            Assert.All(scene.Batches.Where(b => b.Passes == RenderPass.Shadow), b => Assert.True(b.StaticShadow));
+            return scene.Batches.Where(b => b.Passes == RenderPass.Shadow).ToDictionary(b => b.Instances[0].Model.Translation);
+        }
+        var first = Casters(new(0, 30, -20));
+        var second = Casters(new(60, 90, -300));
+        Assert.InRange(first.Count, 9, terrain.Count);
+        Assert.Equal(first.Count, second.Count);
+        Assert.All(first, c => Assert.Same(c.Value.Mesh, second[c.Key].Mesh));
+
+        int fine = first.Values.Sum(b => b.Mesh.IndexCount);
+        geometry.ShadowError = 1;
+        int coarse = Casters(default).Values.Sum(b => b.Mesh.IndexCount);
+        Assert.True(coarse < fine / 2, $"{coarse} {fine} {first.Count}");
+        Assert.Throws<ArgumentOutOfRangeException>(() => geometry.ShadowError = -1);
+    }
+
     [Fact]
     public void MeshesAreReusedUntilTheirGroundChanges()
     {

@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Mantis.Rendering;
 
 internal sealed record LodRange(BatchBounds Box, float From, float Until, LodRange? Parent,
-    RangeMetric Metric = RangeMetric.Distance);
+    RangeMetric Metric = RangeMetric.Distance, bool Blend = false);
 
 /// <summary>
 /// A forest of immutable resident batches. A group replaces all its descendants with one proxy

@@ -137,8 +137,9 @@ public partial class GpuHost
             if (mappedSurface) vertexName += "mapped";
         }
         if (variant.Lightmap) vertexName += "baked";
-        var vertex = vertexCode == null ? Shader($"{vertexName}.vert", GPUShaderStage.Vertex)
-            : VertexFunction(vertexCode);
+        var onlyDissolve = new ShaderVariant { Dissolve = variant.Dissolve };
+        var vertex = vertexCode == null ? Shader($"{vertexName}.vert", GPUShaderStage.Vertex, variant: onlyDissolve)
+            : VertexFunction(vertexCode, variant.Dissolve);
         nint fragment = 0;
         try
         {
@@ -234,7 +235,8 @@ public partial class GpuHost
             };
             ReadOnlySpan<GPUColorTargetDescription> targets = depthOnly ? [] : [target];
             nint pipeline = Require(CreateGPUGraphicsPipeline(_device, info, buffers, attributes, targets));
-            if (variant == default && screen == null && !depthOnly && program is "lit" or "mapped" or "custom" or "impostor" or "fog")
+            if (variant == default && screen == null &&
+                program is "scene" or "lit" or "mapped" or "custom" or "impostor" or "fog" or "shadow" or "cutout" or "impostordepth")
                 RegisterSpecializable(pipeline, features => BuildPipeline(program, samplers, depthOnly, samples,
                     transparent, post, surface, format, fog, screen, vertexCode, cull, features, material));
             return pipeline;
@@ -280,6 +282,7 @@ public partial class GpuHost
         byte[] code = new byte[stream.Length];
         stream.ReadExactly(code);
         if (variant != default) code = SpecializeShader(code, variant.Unused, variant.LayeredSun);
+        if (variant.Dissolve) code = DissolveShader(code, stage);
         uint uniforms = name switch
         {
             "fog.vert" or "fill.vert" => 0,
@@ -300,6 +303,7 @@ public partial class GpuHost
     {
         byte[] code = System.Text.Encoding.UTF8.GetBytes(mapped ? surface.MappedWgsl! : surface.Wgsl);
         if (variant != default) code = SpecializeShader(code, variant.Unused, variant.LayeredSun);
+        if (variant.Dissolve) code = DissolveShader(code, GPUShaderStage.Fragment);
         // A function's 3D textures fill some of slots 10 to 13.
         uint volumes = 0;
         for (int i = 0; i < surface.Textures.Count; i++)

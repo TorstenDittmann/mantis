@@ -6,23 +6,34 @@ namespace Mantis.Rendering;
 /// <summary>
 /// Draws the resident tiles of a <see cref="Terrain"/>. Each tile picks the coarsest of six grids whose error stays
 /// below the scene's <see cref="Scene.LodPixelError"/>. The edge of a tile uses only the vertices that its coarser
-/// neighbor has, so tiles always meet in the same vertices and there are no cracks. Meshes are built when first
-/// drawn and reused until the tile changes.
+/// neighbor has, so tiles always meet in the same vertices and there are no cracks. Before a tile changes its grid, its
+/// vertices move to where the next grid has its surface, so the change does not show. Shadows come from grids that do
+/// not depend on the camera.
 /// </summary>
 public sealed class TerrainGeometry : IDisposable
 {
     /// <summary>Grids per tile, with quads 1, 2, 4, 8, 16 and 32 cells wide.</summary>
     public const int Levels = 6;
     private const int Size = TerrainTile.Size, Stride = TerrainTile.Stride;
+    // Vertices move in this many steps, each at most a sixteenth of the allowed error. A tile between two grids gets new
+    // vertices only when it reaches another step.
+    private const int Steps = 16;
 
     private sealed class Entry
     {
         public readonly Vertex[]?[] Vertices = new Vertex[Levels][];
         public readonly float[] Errors = new float[Levels];
         public Vector3 Min, Max;
-        public Batch Batch;
+        public readonly Drawn Color = new(), Shadow = new();
+        public Instance[]? Instances;
         public ShaderMaterial? Shading;
-        public int Key = -1;
+    }
+
+    // What a tile last drew, and the grids of itself and its neighbors that it was made for.
+    private sealed class Drawn
+    {
+        public Batch Batch;
+        public long Key = -1;
     }
 
     private readonly Terrain _terrain;
@@ -95,6 +106,16 @@ public sealed class TerrainGeometry : IDisposable
         }
     } = 2;
 
+    /// <summary>
+    /// Largest height error in world units of the grids that cast shadows. They are the same wherever the camera is, so
+    /// shadows hold still and the sun's maps can be reused.
+    /// </summary>
+    public float ShadowError
+    {
+        get;
+        set => field = value >= 0 && float.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    } = .02f;
+
     public int CachedTiles => _tiles.Count;
 
     /// <summary>Drop all cached meshes and weights, for example after changing what the color function or a mask returns.</summary>
@@ -109,7 +130,7 @@ public sealed class TerrainGeometry : IDisposable
 
     private void Restyle()
     {
-        foreach (var entry in _tiles.Values) (entry.Key, entry.Shading) = (-1, null);
+        foreach (var entry in _tiles.Values) (entry.Color.Key, entry.Shadow.Key, entry.Shading) = (-1, -1, null);
     }
 
     private void Invalidate(TerrainArea area)
@@ -137,12 +158,14 @@ public sealed class TerrainGeometry : IDisposable
         foreach (var tile in _terrain.Tiles)
         {
             var entry = Get(tile);
-            var passes = Geometry.Visible(entry.Min, entry.Max, scene.ViewProjection) ? RenderPass.Color : RenderPass.None;
-            if (scene.VisibleToLight(entry.Min, entry.Max)) passes |= RenderPass.Shadow;
-            if (passes == RenderPass.None) continue;
-            var batch = Build(tile, entry, projection);
-            scene.Batches.Add(batch with { Passes = passes });
-            if ((passes & RenderPass.Color) != 0) triangles += batch.Mesh.IndexCount / 3;
+            if (Geometry.Visible(entry.Min, entry.Max, scene.ViewProjection))
+            {
+                var batch = Build(tile, entry, entry.Color, projection);
+                scene.Batches.Add(batch with { Passes = RenderPass.Color });
+                triangles += batch.Mesh.IndexCount / 3;
+            }
+            if (scene.VisibleToLight(entry.Min, entry.Max))
+                scene.Batches.Add(Build(tile, entry, entry.Shadow, null) with { Passes = RenderPass.Shadow });
         }
         return triangles;
     }
@@ -151,39 +174,98 @@ public sealed class TerrainGeometry : IDisposable
     public int Level(TerrainTile tile, in LodProjection projection)
     {
         if (!_terrain.Contains(tile)) throw new ArgumentException("The tile is not resident.", nameof(tile));
+        return Step(tile, projection) / Steps;
+    }
+
+    // The grid in steps: how far the vertices have moved towards the next one is the rest. Null stands for the shadows.
+    private int Step(TerrainTile tile, in LodProjection? projection)
+    {
         var entry = Get(tile);
-        float allowed = projection.AllowedError(new(entry.Min, entry.Max));
+        float allowed = projection?.AllowedError(new(entry.Min, entry.Max)) ?? ShadowError;
         int level = Levels - 1;
         while (level > 0 && entry.Errors[level] > allowed) level--;
-        return level;
+        if (projection == null || level == Levels - 1) return level * Steps;
+        // Moving that part of the way adds the same part of the next grid's error, which stays below the allowed one.
+        float next = entry.Errors[level + 1], from = MathF.Max(next / 2, entry.Errors[level]);
+        return level * Steps + Math.Clamp((int)((allowed - from) / (next - from) * Steps), 0, Steps - 1);
     }
 
     /// <summary>The mesh of a resident tile for a camera, with its edges matched to the resident neighbors.</summary>
     public Batch Get(TerrainTile tile, in LodProjection projection)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        return Build(tile, Get(tile), projection);
+        var entry = Get(tile);
+        return Build(tile, entry, entry.Color, projection);
     }
 
-    private Batch Build(TerrainTile tile, Entry entry, in LodProjection projection)
+    private Batch Build(TerrainTile tile, Entry entry, Drawn drawn, in LodProjection? projection)
     {
-        int level = Level(tile, projection), key = level;
+        int step = Step(tile, projection), level = step / Steps, shape = level;
+        long key = step;
+        Span<int> sides = stackalloc int[4];
+        bool moved = step % Steps != 0;
         for (int side = 0; side < 4; side++)
         {
             var neighbor = new TerrainTile(tile.X + (side == 0 ? -1 : side == 1 ? 1 : 0), tile.Z + (side == 2 ? -1 : side == 3 ? 1 : 0));
-            int other = _terrain.Contains(neighbor) ? Math.Max(level, Level(neighbor, projection)) : level;
-            key = key * Levels + other;
+            // Both tiles of an edge take the same step there.
+            int other = sides[side] = _terrain.Contains(neighbor) ? Math.Max(step, Step(neighbor, projection)) : step;
+            key = key * (Levels * Steps) + other;
+            shape = shape * Levels + other / Steps;
+            moved |= other % Steps != 0;
         }
-        if (entry.Key == key) return entry.Batch;
-        if (!_indices.TryGetValue(key, out var indices)) _indices.Add(key, indices = Index(key));
+        if (drawn.Key == key) return drawn.Batch;
+        if (!_indices.TryGetValue(shape, out var indices)) _indices.Add(shape, indices = Index(shape));
         var origin = new Vector3((float)((double)tile.X * _terrain.TileSize), 0, (float)((double)tile.Z * _terrain.TileSize));
-        var mesh = new Mesh(entry.Vertices[level] ??= Vertices(tile, 1 << level), indices) { Material = Material, Shading = Shade(tile, entry) };
+        var vertices = entry.Vertices[level] ??= Vertices(tile, 1 << level);
+        var mesh = new Mesh(moved ? Move(vertices, step, sides) : vertices, indices) { Material = Material, Shading = Shade(tile, entry) };
+        // These vertices last for a few frames. Hosts spend no time on packing or sorting ones that change.
+        if (moved) mesh.MarkVerticesChanged();
         // Keep the instance array, because hosts recognize unchanged buffers by identity.
-        var instances = entry.Batch.Instances ?? [new Instance(Matrix4x4.CreateTranslation(origin), Materials == null ? Vector4.One : WeightTransform(origin))];
-        entry.Batch = new Batch(mesh, instances) { StaticTransforms = true };
-        entry.Key = key;
-        return entry.Batch;
+        entry.Instances ??= [new Instance(Matrix4x4.CreateTranslation(origin), Materials == null ? Vector4.One : WeightTransform(origin))];
+        drawn.Batch = new Batch(mesh, entry.Instances) { StaticTransforms = true };
+        drawn.Key = key;
+        return drawn.Batch;
     }
+
+    // Move the vertices that the next grid does not have onto its surface. On an edge they slide along it to the vertex
+    // where Index joins them once the edge changes its grid, and both tiles do the same there.
+    private static Vertex[] Move(Vertex[] grid, int step, ReadOnlySpan<int> sides)
+    {
+        int level = step / Steps, quads = Size >> level;
+        float part = (float)(step % Steps) / Steps;
+        var moved = new Vertex[grid.Length];
+        for (int z = 0; z <= quads; z++)
+            for (int x = 0; x <= quads; x++)
+            {
+                var vertex = Edge(x, z, sides);
+                if (part > 0 && x > 0 && z > 0 && x < quads && z < quads && ((x | z) & 1) != 0)
+                    // The next grid splits its quads along the same diagonal, so the middle lies between two of its corners.
+                    vertex = Mix(vertex, Mix(Edge(x & -2, z & -2, sides), Edge(x + 1 & -2, z + 1 & -2, sides), .5f), part);
+                moved[z * (quads + 1) + x] = vertex;
+            }
+        return moved;
+
+        Vertex Edge(int x, int z, ReadOnlySpan<int> sides)
+        {
+            int row = quads + 1;
+            if (z != 0 && z != quads && (x == 0 || x == quads)) return Slide(x, row, z, sides[x == 0 ? 0 : 1]);
+            if (x != 0 && x != quads && (z == 0 || z == quads)) return Slide(z * row, 1, x, sides[z == 0 ? 2 : 3]);
+            return grid[z * row + x];
+        }
+
+        // The vertex at a place along an edge, joined like Index does and on its way to the one before it.
+        Vertex Slide(int start, int stride, int at, int edge)
+        {
+            int span = 1 << (edge / Steps - level);
+            at &= -span;
+            var vertex = grid[start + at * stride];
+            return (at & span) == 0 ? vertex : Mix(vertex, grid[start + (at - span) * stride], (float)(edge % Steps) / Steps);
+        }
+    }
+
+    // Not normalized, because this is what a triangle has between its corners.
+    private static Vertex Mix(in Vertex a, in Vertex b, float t) => new(Vector3.Lerp(a.Position, b.Position, t),
+        Vector3.Lerp(a.Normal, b.Normal, t), Vector4.Lerp(a.Color, b.Color, t), Vector2.Lerp(a.UV, b.UV, t));
 
     // Weights lie on the tile's edges too, at the centers of the outer texels. Neighbors compute the same values there,
     // so filtering needs no border and leaves no seam.
@@ -198,24 +280,55 @@ public sealed class TerrainGeometry : IDisposable
     {
         if (Materials is not { } materials || Shading is not { } shading) return Shading;
         if (entry.Shading != null) return entry.Shading;
-        int detail = WeightDetail, side = Size * detail + 1, at = 0;
+        int detail = WeightDetail, side = Size * detail + 1;
         var samples = _terrain.Samples(tile);
-        var pixels = new byte[side * side * 4];
+        var shares = new Vector4[side * side];
         for (int z = 0; z < side; z++)
             for (int x = 0; x < side; x++)
             {
                 int i = Math.Min(x / detail, Size - 1), j = Math.Min(z / detail, Size - 1);
                 Terrain.Smooth(samples, i, j, (float)(x - i * detail) / detail, (float)(z - j * detail) / detail, _terrain.CellSize,
                     out float height, out var gradient);
-                var weights = materials.Blend((float)((tile.X * Size + (double)x / detail) * _terrain.CellSize),
-                    (float)((tile.Z * Size + (double)z / detail) * _terrain.CellSize), height, gradient.Length()) * 255 + new Vector4(.5f);
-                for (int k = 0; k < 4; k++) pixels[at++] = (byte)weights[k];
+                shares[z * side + x] = materials.Blend((float)((tile.X * Size + (double)x / detail) * _terrain.CellSize),
+                    (float)((tile.Z * Size + (double)z / detail) * _terrain.CellSize), height, gradient.Length());
             }
-        var image = new Atlas(side, side, pixels);
-        return entry.Shading = shading.With("weights", new TextureMap(image, 0, ClampToEdge, ClampToEdge, Linear, Linear));
+        var pixels = new byte[PreparedTexture.ChainBytes(TextureFormat.Rgba8, side, side)];
+        for (int size = side, at = 0; size > 0; at += size * size * 4, size /= 2) Shrink(shares, side, size, pixels.AsSpan(at));
+        var image = new Atlas(new PreparedTexture(side, side, TextureRole.Data, 1, [new(TextureFormat.Rgba8, side, side, pixels)]));
+        return entry.Shading = shading.With("weights", new TextureMap(image, 0, ClampToEdge, ClampToEdge, Trilinear, Linear, 4));
     }
 
-    private const int ClampToEdge = 33071, Linear = 9729;
+    // Average the weights into a smaller image. Its outer texels take only the weights on the tile's edge, which the
+    // neighbor has too, so every level meets its neighbor without a seam.
+    private static void Shrink(Vector4[] shares, int side, int size, Span<byte> pixels)
+    {
+        // Average along x for each row, then along z.
+        var rows = size == side ? shares : new Vector4[side * size];
+        if (size != side)
+            for (int z = 0; z < side; z++)
+                for (int x = 0; x < size; x++) rows[z * size + x] = Average(shares, z * side, 1, x);
+        int at = 0;
+        for (int z = 0; z < size; z++)
+            for (int x = 0; x < size; x++)
+            {
+                var weights = (size == side ? rows[z * size + x] : Average(rows, x, size, z)) * 255 + new Vector4(.5f);
+                for (int k = 0; k < 4; k++) pixels[at++] = (byte)weights[k];
+            }
+
+        Vector4 Average(Vector4[] from, int start, int stride, int texel)
+        {
+            // An image this small has no inside.
+            if (size > 2 && texel == 0) return from[start];
+            if (size > 2 && texel == size - 1) return from[start + (side - 1) * stride];
+            float scale = (float)side / size, low = texel * scale, high = low + scale;
+            var sum = Vector4.Zero;
+            for (int i = (int)low; i < side && i < high; i++)
+                sum += from[start + i * stride] * (MathF.Min(high, i + 1) - MathF.Max(low, i));
+            return sum / scale;
+        }
+    }
+
+    private const int ClampToEdge = 33071, Linear = 9729, Trilinear = 9987;
 
     private Entry Get(TerrainTile tile)
     {

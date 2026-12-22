@@ -304,17 +304,19 @@ public partial class GpuHost
         return Pooled(new(program, VertexCode: vertexCode), () => BuildMotionPipeline(program, mapped, vertexCode, surface, impostor));
     }
 
-    private nint BuildMotionPipeline(string program, bool mapped, string? vertexCode, string? surface, bool impostor)
+    private nint BuildMotionPipeline(string program, bool mapped, string? vertexCode, string? surface, bool impostor,
+        ShaderVariant variant = default)
     {
-        var vertex = vertexCode == null ? Shader($"{program}.vert", GPUShaderStage.Vertex)
-            : VertexFunction(vertexCode);
+        var vertex = vertexCode == null ? Shader($"{program}.vert", GPUShaderStage.Vertex, variant: variant)
+            : VertexFunction(vertexCode, variant.Dissolve);
         nint fragment = 0;
         try
         {
-            fragment = Shader($"{program}.frag", GPUShaderStage.Fragment, impostor ? 2u : mapped ? 1u : 0u);
+            fragment = Shader($"{program}.frag", GPUShaderStage.Fragment, impostor ? 2u : mapped ? 1u : 0u, variant: variant);
             var info = new GPUGraphicsPipelineCreateInfo
             {
-                Name = ProgramName(program, surface, GPUSampleCount.SampleCount1, null),
+                Name = ProgramName(program, surface, GPUSampleCount.SampleCount1, null, features: FeatureNames(variant)),
+                AtFirstDraw = variant != default,
                 VertexShader = vertex,
                 FragmentShader = fragment,
                 PrimitiveType = GPUPrimitiveType.TriangleList,
@@ -356,7 +358,10 @@ public partial class GpuHost
             // A vertex function also reads the previous instance color.
             if (vertexCode != null) attributes = [.. attributes, Attribute(15, 3, 64)];
             ReadOnlySpan<GPUColorTargetDescription> targets = [new() { Format = FloatColor }];
-            return Require(CreateGPUGraphicsPipeline(_device, info, buffers, attributes, targets));
+            nint pipeline = Require(CreateGPUGraphicsPipeline(_device, info, buffers, attributes, targets));
+            if (variant == default)
+                RegisterSpecializable(pipeline, copy => BuildMotionPipeline(program, mapped, vertexCode, surface, impostor, copy));
+            return pipeline;
         }
         finally
         {
@@ -504,7 +509,15 @@ public partial class GpuHost
                 BindGeometry(pass, mesh, scene.Lighting.HasValue ? DepthIndices(mesh) : mesh.IndexStore);
                 if (indirect != null)
                 {
-                    DrawResident(pass, indirect, MotionInDepthPass ? FrameStage.Depth : FrameStage.Motion);
+                    var stage = MotionInDepthPass ? FrameStage.Depth : FrameStage.Motion;
+                    DrawResident(pass, indirect, stage);
+                    if (indirect.Blends)
+                    {
+                        BindGPUGraphicsPipeline(pass, bound = Specialized(wanted, dissolve: true, depth: true));
+                        bindings[1].Offset = bindings[3].Offset = indirect.FadeOffset * 80;
+                        BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 5u : 4u);
+                        DrawResident(pass, indirect, stage, dissolving: true);
+                    }
                     continue;
                 }
                 int drawn = 0;

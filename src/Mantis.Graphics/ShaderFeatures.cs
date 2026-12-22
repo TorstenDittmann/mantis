@@ -30,7 +30,7 @@ internal enum UnusedFeatures
 public partial class GpuHost
 {
     // The texture view dimension is a binding contract, even when MANTIS_SPECIALIZE=0.
-    private readonly record struct ShaderVariant(UnusedFeatures Unused, bool LayeredSun, bool Lightmap = false)
+    private readonly record struct ShaderVariant(UnusedFeatures Unused, bool LayeredSun, bool Lightmap = false, bool Dissolve = false)
     {
         public uint DepthArraySlots => LayeredSun ? 1u << 1 : 0;
     }
@@ -56,6 +56,7 @@ public partial class GpuHost
         var names = Enum.GetValues<UnusedFeatures>().Where(f => f != 0 && (variant.Unused & f) == 0).Select(f => f.ToString());
         if (variant.LayeredSun) names = names.Append("MovingSunShadows");
         if (variant.Lightmap) names = names.Append("Lightmap");
+        if (variant.Dissolve) names = names.Append("Dissolve");
         string kept = string.Join(" + ", names);
         return kept.Length == 0 ? "no features" : kept;
     }
@@ -136,10 +137,14 @@ public partial class GpuHost
 
     // The program to bind for this pass. Programs that cannot be specialized come back unchanged.
     // Lightmapped batches bring two more vertex attributes, so they need their own vertex stage.
-    private nint Specialized(nint pipeline, bool lightmap = false)
+    // Depth and motion programs only have a copy for instances that dissolve.
+    private nint Specialized(nint pipeline, bool lightmap = false, bool dissolve = false, bool depth = false)
     {
-        var variant = _variant with { Lightmap = lightmap };
-        if (variant == default || !_specializable.TryGetValue(pipeline, out var create)) return pipeline;
+        var variant = (depth ? default : _variant) with { Lightmap = lightmap, Dissolve = dissolve };
+        if (variant == default) return pipeline;
+        if (!_specializable.TryGetValue(pipeline, out var create))
+            // Without its copy both levels would fill every pixel.
+            return dissolve ? throw new InvalidOperationException("This program cannot dissolve.") : pipeline;
         if (_specialized.TryGetValue((pipeline, variant), out var handle)) return handle;
 
         // A dry interval or the last light leaving the view should not compile
