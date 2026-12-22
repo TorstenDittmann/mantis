@@ -53,6 +53,11 @@ static string Watch(string name, string dll)
         var before = sampled ? Take(1) : null;
         if (!session.Step()) break;
         if (!sampled) continue;
+        // A game may spread new ground or plants over several draws. Compare once this tick's are all there.
+        Picture last, settled = Take(1);
+        int draws = 0;
+        do (last, settled) = (settled, Take(1));
+        while (!settled.Same(last) && ++draws < 60);
         Picture start = Take(0), half = Take(.5f), end = Take(1), capture = new(game.Draw(true, 16f / 9, 0));
         string at = $"{name} tick {game.Tick}";
         Check.That(end.Same(capture), at + ": a capture must draw the whole tick");
