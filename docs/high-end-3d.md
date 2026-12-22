@@ -113,7 +113,7 @@ Issues: [`ENV-02`](https://github.com/TorstenDittmann/mantis/issues/284) · [`SK
 
 #### Water
 
-[First Light](../samples/FirstLight#water-and-spray) demonstrates rock deflection, breaking waves and foam at a plunge pool on the standard desktop and browser hosts. The sample uses fixed terrain and a steady current. The shared engine, underwater and interactive checks below remain open.
+[Water](water.md) covers ENV-03 and WATER-01. [Tidewater](../samples/Tidewater) sends crates down a river into a cove, where the tide lifts a boat and the camera crosses the waterline. Its [test](../tests/water-smoke.cs) compares low and high tide, the view under water, and the tracks of a crate, a boat and a splash across frame rates. [First Light](../samples/FirstLight#water-and-spray) shows breaking waves at a plunge pool with its own shaders.
 
 Issues: [`ENV-03`](https://github.com/TorstenDittmann/mantis/issues/287) · [`WATER-01`](https://github.com/TorstenDittmann/mantis/issues/288)
 
@@ -140,6 +140,8 @@ Issues: [`ANIM-01`](https://github.com/TorstenDittmann/mantis/issues/292) · [`A
 Issues: [`PHYS-01`](https://github.com/TorstenDittmann/mantis/issues/301) · [`PHYS-02`](https://github.com/TorstenDittmann/mantis/issues/302) · [`PHYS-03`](https://github.com/TorstenDittmann/mantis/issues/303) · [`PHYS-04`](https://github.com/TorstenDittmann/mantis/issues/304) · [`PHYS-05`](https://github.com/TorstenDittmann/mantis/issues/305)
 
 [Keystone](../samples/Keystone) is the reference for [breakable structures](structures.md). A hall holds without one pillar, falls without the second and is the same ruin after its area streams out and back.
+
+[Overland](../samples/Overland) is the reference for [wheeled vehicles](physics.md#drive-a-vehicle). A pickup carries loose crates over mounds, through a riverbed with stones and over a hill. The recorded controls give the same drive at every frame rate.
 
 #### AI, sound and camera direction
 

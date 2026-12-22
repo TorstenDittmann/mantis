@@ -88,6 +88,8 @@ struct Vertex {
     vec4 color;
 };
 struct VertexInput {
+    vec3 local;
+    vec3 localNormal;
     vec3 origin;
     float time;
 };

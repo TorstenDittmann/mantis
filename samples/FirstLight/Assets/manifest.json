@@ -5,21 +5,21 @@
     "wild": "Prepared/f4ac973ffddcdb9ae3da0fb700af75684fac2d975418748adb42c913ed471f90.glb"
   },
   "surfaces": {
-    "bark": "Prepared/87321940a30b9f44fbd125dda3df2a5becdda8d167a3ecf6a942026ba073cd4e.surface",
-    "bloom": "Prepared/1700b17ec1cc1cb5b78ffb3fd6750dc32f587ef31412202c78d06ece0d7a3ae0.surface",
-    "conifer": "Prepared/b617e066fcd76e60a0ef88f2ae77143a39ac5f38c3d99e54683bea27133fe44a.surface",
-    "foliage": "Prepared/a2eb175eb261c50478a9d1edb955bbf1a62fc1382c422166d87f18b817df8f70.surface",
-    "ground": "Prepared/049b18fe57b7aac6a4db109fff1a1279f8a66c60dbd38e34808a06ce94577c67.surface",
-    "hair": "Prepared/82f163d13da572725306e3d5c60bc8ebd6d4dfda39449171c60ed55e183c7bd0.surface",
-    "lining": "Prepared/da5a77f0e87af290660f6dbc4c0197d034235593ddcf5bb42cdcc6f86e12dc29.surface",
-    "litter": "Prepared/0355ca85189d861d5d23631efb78c28d4d51c6c298eadabe0b5ec6e3a82a2d14.surface",
-    "parcels": "Prepared/bdda1ff4e9f16ccab7f70604572cb88e84ccfa1c4ea7d57d79d07dc271fc05b0.surface",
-    "rock": "Prepared/c60db13c8215b636dc81d25de08fcc70bfb4366f8a7314a0ba13d6ad1660146d.surface",
-    "sky": "Prepared/a7a687705434d6c4a88e7d5f4df12312bdfc7e38756ee8106fa6c9f3ae1c90b2.surface",
-    "spray": "Prepared/6be5c7140e74d18d94579ba947ac6d61ff87be550be082867e3f3cf709a007e2.surface",
-    "steel": "Prepared/b295afe0c9019426b85401292754228d07cbef6952acdf3762b0c58078d060f3.surface",
-    "water": "Prepared/fd455b8d0db82fe723aa9f0a4265f4ae1737df60dd9d46562cbdeed4e483c71f.surface",
-    "wool": "Prepared/0c823fff255af1769d2dbee92c2218fd62dc1cee8383436e278ead7b059217d0.surface"
+    "bark": "Prepared/e3024e7e2891f5edf00583f6bc2bd8d3b484471e39e40d9b724655fdf0b76c4c.surface",
+    "bloom": "Prepared/2b2d2edc8cb917379c2b0c4495ca7476caf35b09aaaff0e5f2e1159c326e7f44.surface",
+    "conifer": "Prepared/98ebcb662575f5a3047c98d3ab7c847df648a494da17a30349295ffd92695cca.surface",
+    "foliage": "Prepared/b8ab6952c5a2b14f1a801c61dbc81ffc2021a92fbbb847007ce6209375af058a.surface",
+    "ground": "Prepared/548ae46cab3f78a8726c64661e29f1558a80a6d7c3d330e1cbec30f9eda9edc5.surface",
+    "hair": "Prepared/0f9d7b3ae61b70dfbf604da55591432bb46ea8544e9154020b9ba9776c8dca90.surface",
+    "lining": "Prepared/fbde38ccdfd9cec8c8ff910caa0020a9fdf4f02842b2dc3053db5d7aa87e694e.surface",
+    "litter": "Prepared/54fd3f50b36201c0de5ab49c932ec725d0a32b10c2e05438a78e106cdf02abb1.surface",
+    "parcels": "Prepared/4a8432d2a164578c615d9cbbd77e14146fd04d692576e63a7aa82180f84a8ec5.surface",
+    "rock": "Prepared/9003f3e5a65792dc120a339e02f7a3c446bcdee699cd1a88d8c85a60697db346.surface",
+    "sky": "Prepared/abbf466eda2a2d02748685fd896a385d27fa6cbec7cbbb998cd80dcbb73c9d20.surface",
+    "spray": "Prepared/daa5bd8eade7621f28b82cc8c8ef38b3c4c31e718591bfc8e71cc2e410a97dc7.surface",
+    "steel": "Prepared/4afe305f3d3cf18fe38d7f3323f1eace58956ecda3f2e1f35520023ba7ddc274.surface",
+    "water": "Prepared/0287e9e98c99bfbbcb19c8f73f38a50793075cf575748a8b43e230625789eb6d.surface",
+    "wool": "Prepared/eb9a83a6e7e34d716266506525153dcd68333ae7ddcacbe0b781879c3592c9df.surface"
   },
   "screens": {
     "grade": "Prepared/04dc6c688774bb5f220c07e9c53bf1cea7d08dafd3cf2e0fdd014726fea5e4f3.screen"

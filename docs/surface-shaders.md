@@ -324,7 +324,7 @@ var mist = assets.Surface("mist").CreateMaterial(new PbrMaterial(Vector4.One, 0,
     .With("cloud", VolumeTexture.FromSlices(cloudSlices, 32));
 ```
 
-A `TextureMap` carries its sampler: wrap modes and filters as in glTF. A [`VolumeTexture`](../src/Mantis.Rendering/MaterialInputs.cs) holds RGBA8 texels up to 256 on each edge, trilinear by default and repeating on every axis. `FromSlices` stacks the slices of a tall image, so a 32 × 1024 PNG becomes 32 slices of 32 × 32. An unbound texture samples white. A surface with textures draws without `SurfaceMaps`, whose maps use the same slots.
+A `TextureMap` carries its sampler: wrap modes and filters as in glTF. A [`VolumeTexture`](../src/Mantis.Rendering/MaterialInputs.cs) holds RGBA8 texels up to 256 on each edge, trilinear by default and repeating on every axis. `FromSlices` stacks the slices of a tall image, so a 32 × 1024 PNG becomes 32 slices of 32 × 32. An unbound texture samples white. To change a picture often, write into `Atlas.Pixels` and call `MarkPixelsChanged`, which copies them into the same GPU texture. To upload only [the part that changed](surface-maps.md#change-part-of-an-image), call `Update`. A surface with textures draws without `SurfaceMaps`, whose maps use the same slots.
 
 ## Share global values
 

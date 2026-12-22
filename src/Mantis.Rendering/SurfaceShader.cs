@@ -29,6 +29,8 @@ public sealed partial class SurfaceShader
     internal bool ReadsSunLight { get; }
     /// <summary>False for code from an SDK with fixed haze colors and highlights of full strength.</summary>
     internal bool ReadsHazeColors { get; }
+    /// <summary>False for a program that finds local shadows in the fixed atlas of four rows.</summary>
+    internal bool ReadsShadowPool { get; }
     /// <summary>Whether the prepared code can read the heights of <see cref="Weather.Map"/>.</summary>
     internal bool ReadsRainMap { get; }
     // PbrMaterial.Translucency, from the draw block.
@@ -77,6 +79,7 @@ public sealed partial class SurfaceShader
         ReadsSunLight = wgsl.Contains("skyLight", StringComparison.Ordinal);
         ReadsHazeColors = wgsl.Contains("hazeColors", StringComparison.Ordinal);
         ReadsTranslucency = unlit || wgsl.Contains("drawThin", StringComparison.Ordinal);
+        ReadsShadowPool = wgsl.Contains("localShadowMatrix", StringComparison.Ordinal);
         ReadsRainMap = wgsl.Contains("rainMap", StringComparison.Ordinal);
         Glsl = glsl;
         MappedWgsl = mappedWgsl;
@@ -350,7 +353,7 @@ public sealed class SurfaceVertex
     /// <summary>True when the function reads the surface's own or the project's global 2D textures.</summary>
     public bool ReadsTextures { get; }
 
-    /// <summary>True when the function reads Scene.Wind or Scene.PlantContacts through windAt or windBend.</summary>
+    /// <summary>True when the function reads Scene.Wind or Scene.PlantContacts through windAt, windBend or windFlag.</summary>
     public bool ReadsWind { get; }
 
     // The wind block follows the pass's own block and the surface parameters.

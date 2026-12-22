@@ -82,6 +82,20 @@ internal static class RigidMath
         return y < 0 ? -angle : angle;
     }
 
+    /// <summary>
+    /// A turn about a unit axis by up to half a turn either way, from basic arithmetic only. The polynomials are
+    /// the single-precision sine and cosine of the Cephes library.
+    /// </summary>
+    public static Quaternion Turn(Vector3 axis, float angle)
+    {
+        // A quarter of the angle stays within the range of the polynomials. The double-angle formulas give the half.
+        float x = .25f * angle, z = x * x;
+        float s = ((-1.9515295891e-4f * z + 8.3321608736e-3f) * z - 1.6666654611e-1f) * z * x + x;
+        float c = ((2.443315711809948e-5f * z - 1.388731625493765e-3f) * z + 4.166664568298827e-2f) * z * z - .5f * z + 1;
+        float sin = 2 * s * c, cos = 1 - 2 * s * s;
+        return Normalize(new Quaternion(axis.X * sin, axis.Y * sin, axis.Z * sin, cos));
+    }
+
     public static bool Finite(Quaternion q) =>
         float.IsFinite(q.X) && float.IsFinite(q.Y) && float.IsFinite(q.Z) && float.IsFinite(q.W);
 }

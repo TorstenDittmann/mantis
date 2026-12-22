@@ -1,0 +1,11 @@
+{
+  "meshes": {
+    "barrel": "barrel.glb",
+    "belfry": "belfry.glb",
+    "carriage": "carriage.glb",
+    "keg": "keg.glb",
+    "nave": "nave.glb",
+    "pine": "pine.glb"
+  },
+  "fonts": { "hud": "space-grotesk.woff2" }
+}

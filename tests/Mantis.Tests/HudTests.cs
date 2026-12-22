@@ -224,6 +224,129 @@ public class HudTests
         Assert.Equal(revision, page.Revision);
     }
 
+    [Fact]
+    public void ShapesShareOneDrawWithPanelsAndKeepTheirOrderAndClip()
+    {
+        var hud = new Hud(200, 100);
+        hud.Begin(2);
+        hud.Panel(new(0, 0, 200, 100), new PanelStyle(new(0, 0, 0, .5f)));
+        hud.PushClip(new(0, 0, 100, 100));
+        hud.Line(new(10, 10), new(60, 40), 2, Vector4.One);
+        hud.Line(new(120, 10), new(160, 40), 2, Vector4.One);
+        hud.Ring(new(50, 50), 20, 3, Vector4.One);
+        hud.PopClip();
+        hud.Arc(new(50, 50), 20, 0, 1, 3, Vector4.One, LineCap.Round);
+        var ui = Batch(hud).Instances;
+        // The second line lies outside the clip rectangle.
+        Assert.Equal([0, -12, -16, -18], ui.Select(i => i.Model.M31));
+        Assert.Equal(new Vector4(10, 10, 60, 40), Row(ui[1].Model, 0));
+        Assert.Equal(new Vector4(-12, 1, 200, 100), Row(ui[1].Model, 2));
+        Assert.Equal(new Vector4(-1, 1, 0, -1), Row(ui[1].Model, 3));
+        Assert.Equal(new Vector4(-1, 1, 1, -1), Row(ui[3].Model, 3));
+    }
+
+    [Fact]
+    public void PolylineSegmentsKnowTheirNeighborsAndSkipRepeatedPoints()
+    {
+        var hud = new Hud(100, 100);
+        hud.Begin(1);
+        hud.Polyline([new(10, 10), new(10, 10), new(50, 10), new(50, 50), new(10, 50)], 4, Vector4.One);
+        hud.Polyline([new(10, 10), new(50, 10), new(50, 50), new(10, 10)], 4, Vector4.One, closed: true, LineCap.Round);
+        var ui = Batch(hud).Instances;
+        // Flags: 1 = a segment before, 2 = one after, 4 = flat ends.
+        Assert.Equal([-14, -15, -13, -11, -11, -11], ui.Select(i => i.Model.M31));
+        Assert.Equal(new Vector4(10, 10, 10, 50), Row(ui[1].Model, 1));
+        // A closed line's first segment follows its last.
+        Assert.Equal(new Vector4(50, 50, 50, 50), Row(ui[3].Model, 1));
+        hud.Begin(1);
+        hud.Polyline([], 4, Vector4.One);
+        hud.Polyline([new(10, 10)], 4, Vector4.One);
+        hud.Polyline([new(10, 10), new(20, 20)], 0, Vector4.One);
+        hud.Polyline([new(10, 10), new(20, 20)], 4, Vector4.Zero);
+        var scene = new Scene();
+        hud.AppendTo(scene);
+        Assert.Empty(scene.Batches);
+        // A round dot is a line without length.
+        hud.Line(new(10, 10), new(10, 10), 4, Vector4.One, LineCap.Round);
+        Assert.Single(Batch(hud).Instances);
+    }
+
+    public static TheoryData<float[]> Outlines => new()
+    {
+        new float[] { 10, 10, 60, 10, 60, 50, 10, 50 },
+        // A comb with collinear corners.
+        new float[] { 10, 10, 90, 10, 90, 60, 70, 60, 70, 30, 60, 30, 60, 60, 40, 60, 40, 30, 30, 30, 30, 60, 10, 60 },
+        new float[] { 50, 5, 58, 38, 90, 40, 62, 55, 75, 90, 50, 66, 20, 88, 36, 54, 8, 38, 42, 36 },
+        // A spiral.
+        new float[] { 10, 10, 90, 10, 90, 90, 20, 90, 20, 30, 70, 30, 70, 70, 40, 70, 40, 50, 50, 50, 50, 60, 60, 60, 60, 40, 30, 40, 30, 80, 80, 80, 80, 20, 10, 20 }
+    };
+
+    [Theory]
+    [MemberData(nameof(Outlines))]
+    public void PolygonTrianglesCoverTheOutlineExactlyOnceInEitherDirection(float[] values)
+    {
+        var points = Enumerable.Range(0, values.Length / 2).Select(i => new Vector2(values[i * 2], values[i * 2 + 1])).ToArray();
+        var hud = new Hud(100, 100);
+        foreach (var outline in new[] { points, points.Reverse().ToArray() })
+        {
+            hud.Begin(1);
+            hud.Polygon(outline, Vector4.One);
+            var ui = Batch(hud).Instances;
+            var triangles = ui.Where(i => i.Model.M31 < -50).Select(i => new[] { Unplace(i.Model.M11, i.Model.M12),
+                Unplace(i.Model.M13, i.Model.M14), Unplace(i.Model.M21, i.Model.M22) }).ToArray();
+            Assert.Equal(points.Length - 2, triangles.Length);
+            Assert.Equal(points.Length, ui.Count(i => i.Model.M31 == -20));
+            for (int y = 0; y < 50; y++)
+                for (int x = 0; x < 50; x++)
+                {
+                    var p = new Vector2(x * 2 + .77f, y * 2 + .59f);
+                    Assert.Equal(Inside(points, p) ? 1 : 0, triangles.Count(t => Inside(t, p)));
+                }
+        }
+
+        static Vector2 Unplace(float x, float y) => new((x + 1) * 50, (1 - y) * 50);
+
+        static bool Inside(Vector2[] outline, Vector2 p)
+        {
+            bool inside = false;
+            for (int i = 0, j = outline.Length - 1; i < outline.Length; j = i++)
+                if (outline[i].Y > p.Y != outline[j].Y > p.Y && p.X < (outline[j].X - outline[i].X) * (p.Y - outline[i].Y) /
+                    (outline[j].Y - outline[i].Y) + outline[i].X) inside = !inside;
+            return inside;
+        }
+    }
+
+    [Fact]
+    public void PolygonEdgesMoveOutwardByOnePixelAndCrossedOutlinesStillEnd()
+    {
+        var hud = new Hud(100, 100);
+        hud.Begin(1);
+        hud.Polygon([new(20, 20), new(20, 60), new(60, 60), new(60, 20)], Vector4.One);
+        var corner = Batch(hud).Instances.First(i => i.Model.M31 == -20 && i.Model.M11 == -.6f && i.Model.M12 == .6f);
+        Assert.Equal(new Vector2(-1, -1), new Vector2(corner.Model.M21, corner.Model.M22));
+        hud.Begin(1);
+        hud.Polygon([new(50, 10), new(70, 80), new(10, 35), new(90, 35), new(30, 80)], Vector4.One);
+        Assert.Equal(8, Batch(hud).Instances.Length);
+        hud.Begin(1);
+        hud.Polygon([new(10, 10), new(20, 20), new(30, 30)], Vector4.One);
+        var scene = new Scene();
+        hud.AppendTo(scene);
+        Assert.Empty(scene.Batches);
+    }
+
+    [Fact]
+    public void ShapesRejectBadNumbers()
+    {
+        var hud = new Hud();
+        Assert.Throws<ArgumentOutOfRangeException>(() => hud.Line(default, Vector2.One, -1, Vector4.One));
+        Assert.Throws<ArgumentException>(() => hud.Line(default, new(float.NaN, 1), 1, Vector4.One));
+        Assert.Throws<ArgumentOutOfRangeException>(() => hud.Line(default, Vector2.One, 1, new(float.NaN)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => hud.Line(default, Vector2.One, 1, Vector4.One, (LineCap)7));
+        Assert.Throws<ArgumentOutOfRangeException>(() => hud.Ring(default, -1, 1, Vector4.One));
+        Assert.Throws<ArgumentOutOfRangeException>(() => hud.Arc(default, 1, 0, float.PositiveInfinity, 1, Vector4.One));
+        Assert.Throws<ArgumentException>(() => hud.Polygon([default, Vector2.One], Vector4.One));
+    }
+
     private static Vector4 Row(Matrix4x4 m, int row) => row switch
     {
         0 => new(m.M11, m.M12, m.M13, m.M14),

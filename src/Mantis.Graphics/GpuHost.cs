@@ -257,7 +257,7 @@ public partial class GpuHost : IDisposable
         PrepareReflections(plan, scene);
         _localLights.Update(scene, _refractionColor != 0);
         _wind.Update(scene);
-        PrepareLocalShadows();
+        PrepareLocalShadows(scene);
         PrepareViews(scene);
         PrepareEffects(plan, scene);
         _activeEffects.Clear();
@@ -598,34 +598,6 @@ public partial class GpuHost : IDisposable
         }
     }
 
-    private void DrawLocalShadows(nint commands, Scene scene)
-    {
-        var depth = new GPUDepthStencilTargetInfo
-        {
-            Texture = _localAtlas, ClearDepth = 1, LoadOp = GPULoadOp.Clear, StoreOp = GPUStoreOp.Store,
-            StencilLoadOp = GPULoadOp.DontCare, StencilStoreOp = GPUStoreOp.DontCare
-        };
-        var pass = Require(BeginGPURenderPass(commands, nint.Zero, 0, depth));
-        try
-        {
-            // One clear for the entire atlas. A spotlight uses the first tile of its row.
-            for (int i = 0; i < LocalShadowFaces; i++)
-            {
-                // A previous face may have ended with a mapped cutout.
-                BindGPUGraphicsPipeline(pass, _shadowPipeline);
-                int tile = _localLights.Tiles[i];
-                SetGPUViewport(pass, new GPUViewport
-                {
-                    X = tile % LocalLightBuffer.Columns * TileSize,
-                    Y = tile / LocalLightBuffer.Columns * TileSize,
-                    W = TileSize, H = TileSize, MinDepth = 0, MaxDepth = 1
-                });
-                DrawBatches(commands, pass, scene, RenderPass.Shadow, _shadowPipeline, _localLights.Matrix(tile), localTile: tile);
-            }
-        }
-        finally { EndGPURenderPass(pass); }
-    }
-
     // Static draws only the casters kept in the static cascade atlas, Moving all others.
     private enum Casters { All, Static, Moving }
 
@@ -699,7 +671,7 @@ public partial class GpuHost : IDisposable
                 {
                     BindGPUGraphicsPipeline(pass, UiPipeline);
                     bound = UiPipeline;
-                    Push(commands, Matrix4x4.Identity);
+                    Push(commands, UiCamera);
                 }
                 if (!ReferenceEquals(boundUi, ui))
                 {
@@ -712,6 +684,7 @@ public partial class GpuHost : IDisposable
                 // Return to the scene atlas for the basic overlay program.
                 ReadOnlySpan<GPUTextureSamplerBinding> atlas = [new() { Texture = _atlas, Sampler = _sampler }];
                 BindGPUFragmentSamplers(pass, 0, atlas, 1);
+                Push(commands, Matrix4x4.Identity);
                 boundUi = null;
             }
             if (casters != Casters.All && _batchCached[index] != (casters == Casters.Static))
