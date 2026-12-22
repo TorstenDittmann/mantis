@@ -57,7 +57,9 @@ public class ResidentRangeTests
                 held.Add((start, count));
             }
         }
+        Assert.Equal(held.Sum(h => h.Count), ranges.Used);
         foreach (var (start, count) in held) ranges.Give(start, count);
+        Assert.Equal(0, ranges.Used);
         Assert.Equal(0, ranges.End);
     }
 }

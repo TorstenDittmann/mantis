@@ -14,10 +14,13 @@ public partial class GpuHost
     {
         private readonly List<(int Start, int Count)> _free = [];
         public int End { get; private set; }
+        /// <summary>Elements given out and not returned.</summary>
+        public int Used { get; private set; }
 
         public int Take(int count)
         {
             if (count == 0) return 0;
+            Used += count;
             for (int i = 0; i < _free.Count; i++)
             {
                 var (start, room) = _free[i];
@@ -34,6 +37,7 @@ public partial class GpuHost
         public void Give(int start, int count)
         {
             if (count == 0) return;
+            Used -= count;
             int at = 0;
             while (at < _free.Count && _free[at].Start < start) at++;
             _free.Insert(at, (start, count));
@@ -64,6 +68,8 @@ public partial class GpuHost
         public nint Handle;
         public long Capacity;
         public long Bytes => Capacity * Stride;
+        // Without the room kept for later pages.
+        public long UsedBytes => (long)Ranges.Used * Stride;
     }
 
     private sealed class SharedSource
