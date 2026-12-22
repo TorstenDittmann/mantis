@@ -13,7 +13,7 @@ static class Lines
         ("ilie-2", "ilie", 4.3, "DH AX W ER1 D W AA Z F IY1 D EH M . Y UW W AO1 R IH T AA N Y AO R B R AW1"),
         ("ilie-3", "ilie", 3.0, "DH EH1 N AY M AH1 S T K IY1 P DH AX G EY1 T"),
         ("ilie-parry", "ilie", 3.3, "Y UW K EH1 P T Y AO R R IH1 S T L UW1 S . G UH1 D"),
-        ("ilie-4", "ilie", 2.4, "IH1 Z DH AX W AO1 T SH OW1 V ER"),
+        ("ilie-4", "ilie", 2.4, "IH1 Z DH AX W AA1 CH OW1 V ER"),
         ("ilie-5", "knight", 3.3, "IH T IH Z OW1 V ER , IH1 L IY EH . S T AE1 N D D AW1 N"),
         ("ilie-6", "ilie", 3.7, "DH EH1 N S AH1 M W AH N EH1 L S K AE1 N HH OW1 L D DH AX D AO1 R"),
         ("ward-1", "radu", 5.3, "HH IY AE1 S K T F AO R Y UW1 EH1 V R IY IY1 V N IH NG . AY T OW1 L D HH IH M Y UW W ER OW1 N L IY L EY1 T"),
@@ -27,7 +27,7 @@ static class Lines
         ("toma-2", "toma", 3.7, "AA M EH1 N . HH AW SH AO1 R T IH T IH1 Z , AE F T ER AO1 L"),
         ("doors-1", "radu", 1.9, "L EH1 T HH IH M IH1 N"),
         ("hall-1", "radu", 4.1, "AY HH EH1 L D DH IH S P AE1 S , AX G EH N S T F AO1 R T IY TH AW1 Z AX N D M EH1 N"),
-        ("hall-2", "radu", 6.0, "AY HH EH1 L D IH T AX G EH N S T HH AH1 NG G ER . AY HH EH1 L D IH T AX G EH N S T G AA1 D , HH UW W AO1 N T AX D IH T B AE1 K"),
+        ("hall-2", "radu", 6.0, "AY HH EH1 L D IH T AX G EH N S T ' HH AH1 NG G ER . AY HH EH1 L D IH T AX G EH N S T G AA1 D , HH UW W AO1 N T AX D IH T B AE1 K"),
         ("hall-3", "radu", 4.8, "EH1 V R IY TH IH NG AY S W AO1 R , AY K EH1 P T . Y UW1 S W AO1 R IH T B IY S AY1 D M IY"),
         ("hall-4", "radu", 3.5, "K AH1 M , DH EH1 N . K IY1 P Y AO R L AE1 S T W ER1 D"),
         ("duel-1", "radu", 4.1, "Y AO R G AA1 R D . Y UW D R AA1 P IH T W EH N Y UW AA R S AA1 R IY"),
@@ -40,7 +40,7 @@ static class Lines
         ("kneel-2", "radu", 3.4, "N OW1 W AH N EH1 V ER K EY1 M , T UW R IX L IY1 V M IY"),
         ("kneel-3", "radu", 1.9, "R IX L IY1 V M IY1"),
         ("mercy-1", "knight", 3.0, "M AY L AO1 R D . Y UW AA R R IX L IY1 V D"),
-        ("sun-1", "radu", 3.6, "DH EH1 N S T EY1 AX L IH1 T AX L . W AO1 T SH W IH DH M IY1"),
+        ("sun-1", "radu", 3.6, "DH EH1 N S T EY1 AX L IH1 T AX L . W AA1 CH W IH DH M IY1"),
         ("sun-2", "radu", 4.6, "L UH1 K . IH T L AY1 Z D AW1 N B IX HH AY1 N D M IY , L AY K EH1 N IY W AH N Z"),
     ];
 
@@ -51,7 +51,7 @@ static class Lines
     public static double[] Speak(Dice dice, string who, double seconds, string sounds)
     {
         double most = seconds * .88; int seed = dice.Pick(int.MaxValue);
-        var (size, pace, low, rattle, helmet) = who switch { "radu" => (.95, 1.45, 46, .17, 0), "ilie" => (1.0, 1.36, 66, .34, .6), "matei" => (.96, 1.42, 52, .36, .6), "toma" => (1.05, 1.36, 72, .30, .6), _ => (.99, 1.4, 74, .3, .35) };
+        var (size, pace, low, rattle, helmet) = who switch { "radu" => (.95, 1.45, 46, .26, 0), "ilie" => (1.0, 1.36, 66, .34, .6), "matei" => (.96, 1.42, 52, .36, .6), "toma" => (1.05, 1.36, 72, .30, .6), _ => (.99, 1.4, 74, .3, .35) };
         var y = Voices.Say(new(seed), sounds, 90, 0, 1, pace, 0, size, most).Level(1); var throat = Voices.Say(new(seed), sounds, low, 1, .8, pace, .85, size, most).Level(1); y.Mix(throat.Low(2600), 0, rattle);
         return y.Behind(helmet).Level(1);
     }

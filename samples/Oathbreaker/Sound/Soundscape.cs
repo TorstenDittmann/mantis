@@ -10,8 +10,8 @@ namespace MantisProject;
 /// changes nothing in the world, so a run is the same with and without it.
 /// <para>Cues it knows, with strength from 0 to 1 and beyond, and who for the one who does it or takes it:</para>
 /// <list type="bullet">
-/// <item>swing, clash (a guard holds), block, clang and scrape (steel on stone), parry, break, hit, bash, evade, raise, salute, reel, seize, bite, drain</item>
-/// <item>step, leap, land, slide, kneel, death, fall, drop, breath, groan, hiss, shriek, roar, wake, drink, whoosh, veil, wings</item>
+/// <item>swing, clash (a guard holds), block, clang and scrape (steel on stone), parry, break, hit, bash, evade, raise, salute, reel, hurt, seize, bite, drain</item>
+/// <item>step, jump, grab, heave, letgo, plunge, leap, land, slide, kneel, death, fall, drop, breath, groan, hiss, shriek, roar, wake, drink, heal, whoosh, veil, wings</item>
 /// <item>bell, gate (it lets go below strength 1), door or hall-open, rubble, collapse or a break without a fighter, glass, flame, burn, howl, bat, wind, draw, chisel</item>
 /// <item>voice (who is the line), rest, page, died, menu-open, menu-close, menu-move, menu-turn, menu-choose</item>
 /// </list>
@@ -196,6 +196,14 @@ internal sealed class Soundscape
             case "bite": Play("flesh", at, .9f, 4, 30, 1.15f, priority: 4); Throat(cue.Who, "hurt", at, .8f, 3); break;
             case "drain": Play("drink", at, .7f, 3, 25, .8f); break;
             case "step": Step(at, s, cue.Who); break;
+            case "jump": Play("step_" + Rooms.Under(at), at, .6f, 4, 30, 1.1f); if (kind != Body.Flesh) Play("harness", at, .55f, 4, 30); if (Chance(.6f)) Throat(cue.Who, "effort", at, .4f); break;
+            case "grab": Play("grab", at, Math.Clamp(.25f + .75f * s, 0, 1), 4, 30, priority: rank); if (s > .8f) Throat(cue.Who, "effort", at, .6f, 2); break;
+            case "heave": Throat(cue.Who, "effort", at, .4f + .3f * s, 2); Play("harness", at, .7f, 4, 30, .92f); Play("mail", at, .25f, 4, 25, .85f); break;
+            case "letgo": Play("grab", at, .4f, 4, 25, .8f); Play("harness", at, .4f, 4, 25); break;
+            case "plunge": Play("plunge", at, kind == Body.Flesh ? .7f : 1, 8, 120, kind == Body.Flesh ? 1.15f : 1, priority: 6); break;
+            // What the flask does.
+            case "hurt": Throat(cue.Who, "hurt", at, Math.Clamp(.4f + .4f * s, 0, 1), 5); break;
+            case "heal": Play("exhale", at + Vector3.UnitY * .5f, .55f, 4, 20, .9f); break;
             case "leap": Play("swing_shield", at, .7f, 4, 40, .85f); if (kind != Body.Flesh) Play("harness", at, .6f, 4, 30); break;
             case "land":
                 Play("step_" + Rooms.Under(at), at, Math.Clamp(.5f + .6f * s, 0, 1), 4, 40, .82f);
@@ -261,9 +269,10 @@ internal sealed class Soundscape
         if (cue.Who is not { } id || Takes.Get("say_" + id.Replace("-", "")) is not { } clip) return;
         _spokenUntil = _clock + (int)(clip.Frames * 60L / clip.Rate) + 12; string word = id[..id.IndexOf('-')]; bool brother = word is "ilie" or "matei" or "toma" && id != "ilie-5", knight = id is "ilie-5" or "mercy-1";
         if (brother || knight) { _now.Add(_rooms.Place(new(clip, cue.At + Vector3.UnitY * 1.7f, 1, 7, 60, AudioGroup.Dialogue) { Priority = 12 }, _ear)); return; }
-        if (word is "hall" or "duel" or "pillars" or "dawn" or "kneel" or "sun") { _now.Add(_rooms.Place(new(clip, cue.At + Vector3.UnitY * 1.7f, 1, 14, 120, AudioGroup.Dialogue) { Priority = 12 }, _ear)); _now.Add(new(clip, null, .22f, Group: AudioGroup.Dialogue) { Priority = 12, Bus = _walls.Name }); return; }
-        _now.Add(new(clip, null, .62f, Group: AudioGroup.Dialogue) { Priority = 12, Bus = _walls.Name });
-        for (int side = -1; side <= 1; side += 2) _later.Add((_clock + (side < 0 ? 3 : 5), new(clip, _ear + new Vector3(side * 5, 2, side), .5f, 5, 40, AudioGroup.Dialogue, side < 0 ? .985f : 1.01f) { Priority = 11, Bus = _walls.Name }));
+        if (word is "hall" or "duel" or "pillars" or "dawn" or "kneel" or "sun") { _now.Add(_rooms.Place(new(clip, cue.At + Vector3.UnitY * 1.7f, .7f, 14, 120, AudioGroup.Dialogue) { Priority = 12 }, _ear)); _now.Add(new(clip, null, .60f, Group: AudioGroup.Dialogue) { Priority = 12 }); return; }
+        // Close and dry for the words, and from the stone for the rest.
+        _now.Add(new(clip, null, .72f, Group: AudioGroup.Dialogue) { Priority = 12 });
+        for (int side = -1; side <= 1; side += 2) _later.Add((_clock + (side < 0 ? 3 : 5), new(clip, _ear + new Vector3(side * 5, 2, side), .34f, 5, 40, AudioGroup.Dialogue, side < 0 ? .985f : 1.01f) { Priority = 11, Bus = _walls.Name }));
     }
 
     private void Step(Vector3 at, float strength, string? who)
@@ -309,7 +318,8 @@ internal sealed class Soundscape
         ("swing", .4f, "hero", 40), ("swing", .5f, "hero", 40), ("swing", .5f, "hero", 40), ("swing", 1, "hero", 55), ("swing", 1.5f, "brother", 60), ("swing", .5f, "strigoi", 45), ("swing", 1.5f, "radu", 70),
         ("clash", .4f, "hero", 45), ("clash", .5f, "hero", 45), ("clash", .5f, "hero", 45), ("clash", 1, "hero", 70), ("clash", 1, "hero", 80), ("block", .5f, "hero", 50), ("block", 1, "hero", 70),
         ("parry", 1, "hero", 80), ("parry", 1, "hero", 80), ("parry", 1, "hero", 80), ("parry", 1, "hero", 80), ("parry", 1, "hero", 140), ("break", 1, "brother", 110), ("hit", .5f, "thrall", 45), ("hit", 1, "thrall", 45), ("hit", .5f, "brother", 45), ("hit", 1, "hero", 70), ("bash", 1, "hero", 50),
-        ("step", .5f, "hero", 30), ("step", .5f, "hero", 30), ("step", 1, "hero", 24), ("step", 1, "hero", 24), ("land", 1, "hero", 60), ("fall", 1, "brother", 110), ("rubble", .5f, "", 120), ("rubble", 1.4f, "", 160),
+        ("step", .5f, "hero", 30), ("step", .5f, "hero", 30), ("step", 1, "hero", 24), ("step", 1, "hero", 24), ("land", 1, "hero", 60), ("jump", 1, "hero", 40), ("grab", 1, "hero", 40), ("grab", .3f, "hero", 30), ("grab", .3f, "hero", 30), ("heave", 1, "hero", 60), ("letgo", .6f, "hero", 40), ("hurt", 1, "hero", 70), ("plunge", 1, "hero", 150), ("heal", 1, "hero", 60),
+        ("fall", 1, "brother", 110), ("rubble", .5f, "", 120), ("rubble", 1.4f, "", 160),
     ];
     private void Demonstrate(World world)
     {

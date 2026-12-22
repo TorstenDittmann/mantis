@@ -46,19 +46,20 @@ static class Voices
     // ---------------------------------------------------------------- speech
 
     enum Kind { Vowel, Soft, Nose, Hiss, Stop, Rest }
-    sealed record Sound(Kind Kind, double Ms, double F1, double F2, double F3, double Voice = 1, double F1b = 0, double F2b = 0, double F3b = 0, double HissHz = 0, double HissQ = 1, double Hiss = 0);
+    sealed record Sound(Kind Kind, double Ms, double F1, double F2, double F3, double Voice = 1, double F1b = 0, double F2b = 0, double F3b = 0, double HissHz = 0, double HissQ = 1, double Hiss = 0, double Tail = 0);
     static readonly Dictionary<string, Sound> Sounds = new()
     {
         ["IY"] = new(Kind.Vowel, 130, 290, 2270, 2980), ["IH"] = new(Kind.Vowel, 95, 410, 1950, 2550), ["EH"] = new(Kind.Vowel, 110, 560, 1800, 2500), ["AE"] = new(Kind.Vowel, 145, 690, 1690, 2440), ["AA"] = new(Kind.Vowel, 150, 740, 1130, 2450), ["AO"] = new(Kind.Vowel, 150, 580, 890, 2430),
         ["UH"] = new(Kind.Vowel, 95, 450, 1060, 2280), ["UW"] = new(Kind.Vowel, 130, 320, 960, 2250), ["AH"] = new(Kind.Vowel, 105, 630, 1210, 2450), ["ER"] = new(Kind.Vowel, 140, 480, 1320, 1680), ["AX"] = new(Kind.Vowel, 58, 500, 1450, 2480), ["IX"] = new(Kind.Vowel, 58, 420, 1780, 2500),
         ["EY"] = new(Kind.Vowel, 150, 480, 1950, 2550, 1, 330, 2230, 2850), ["OW"] = new(Kind.Vowel, 155, 540, 1020, 2350, 1, 390, 820, 2280), ["AY"] = new(Kind.Vowel, 170, 740, 1200, 2480, 1, 400, 2030, 2600), ["AW"] = new(Kind.Vowel, 170, 740, 1300, 2460, 1, 430, 920, 2300), ["OY"] = new(Kind.Vowel, 175, 530, 880, 2380, 1, 380, 1950, 2520),
         ["W"] = new(Kind.Soft, 65, 300, 640, 2200, .85), ["Y"] = new(Kind.Soft, 60, 275, 2230, 2960, .85), ["L"] = new(Kind.Soft, 70, 370, 1080, 2720, .85), ["R"] = new(Kind.Soft, 70, 330, 1120, 1530, .85),
-        ["M"] = new(Kind.Nose, 75, 270, 1050, 2200, .75), ["N"] = new(Kind.Nose, 70, 270, 1600, 2550, .75), ["NG"] = new(Kind.Nose, 80, 280, 2150, 2700, .75),
+        ["M"] = new(Kind.Nose, 95, 270, 1050, 2200, .75), ["N"] = new(Kind.Nose, 78, 270, 1600, 2550, .75), ["NG"] = new(Kind.Nose, 80, 280, 2150, 2700, .75),
         ["S"] = new(Kind.Hiss, 110, 330, 1720, 2550, 0, HissHz: 6600, HissQ: 1.5, Hiss: .5), ["Z"] = new(Kind.Hiss, 80, 300, 1720, 2550, .55, HissHz: 6400, HissQ: 1.4, Hiss: .3), ["SH"] = new(Kind.Hiss, 115, 320, 1850, 2600, 0, HissHz: 3300, HissQ: 1.3, Hiss: .5), ["ZH"] = new(Kind.Hiss, 80, 300, 1850, 2600, .55, HissHz: 3200, HissQ: 1.2, Hiss: .3),
-        ["F"] = new(Kind.Hiss, 95, 340, 1050, 2250, 0, HissHz: 5200, HissQ: .5, Hiss: .20), ["V"] = new(Kind.Hiss, 60, 290, 1050, 2250, .7, HissHz: 4800, HissQ: .5, Hiss: .09), ["TH"] = new(Kind.Hiss, 95, 330, 1350, 2550, 0, HissHz: 6200, HissQ: .5, Hiss: .15), ["DH"] = new(Kind.Hiss, 45, 290, 1350, 2550, .75, HissHz: 5800, HissQ: .5, Hiss: .06), ["HH"] = new(Kind.Hiss, 65, 0, 0, 0, 0),
-        ["P"] = new(Kind.Stop, 105, 300, 860, 2150, 0, HissHz: 1100, HissQ: .7, Hiss: .5), ["T"] = new(Kind.Stop, 95, 300, 1780, 2650, 0, HissHz: 4600, HissQ: .9, Hiss: .7), ["K"] = new(Kind.Stop, 105, 300, 1900, 2350, 0, HissHz: 2000, HissQ: 1.8, Hiss: .8),
+        ["F"] = new(Kind.Hiss, 95, 340, 1050, 2250, 0, HissHz: 5200, HissQ: .5, Hiss: .20), ["V"] = new(Kind.Hiss, 60, 290, 1050, 2250, .7, HissHz: 4800, HissQ: .5, Hiss: .09), ["TH"] = new(Kind.Hiss, 95, 330, 1350, 2550, 0, HissHz: 6200, HissQ: .5, Hiss: .15), ["DH"] = new(Kind.Hiss, 45, 290, 1350, 2550, .75, HissHz: 5800, HissQ: .5, Hiss: .06), ["HH"] = new(Kind.Hiss, 92, 0, 0, 0, 0),
+        ["P"] = new(Kind.Stop, 105, 300, 860, 2150, 0, HissHz: 1100, HissQ: .7, Hiss: .5), ["T"] = new(Kind.Stop, 95, 300, 1780, 2650, 0, HissHz: 4600, HissQ: .9, Hiss: .7), ["K"] = new(Kind.Stop, 118, 300, 1900, 2350, 0, HissHz: 2000, HissQ: 1.8, Hiss: 1.0),
+        ["CH"] = new(Kind.Stop, 165, 310, 1820, 2600, 0, HissHz: 3300, HissQ: 1.2, Hiss: .75, Tail: 42), ["JH"] = new(Kind.Stop, 140, 290, 1820, 2600, .4, HissHz: 3200, HissQ: 1.2, Hiss: .7, Tail: 40),
         ["B"] = new(Kind.Stop, 75, 260, 860, 2150, .4, HissHz: 900, HissQ: .7, Hiss: .4), ["D"] = new(Kind.Stop, 70, 260, 1780, 2650, .4, HissHz: 3900, HissQ: .9, Hiss: .5), ["G"] = new(Kind.Stop, 75, 260, 1900, 2300, .4, HissHz: 1900, HissQ: 1.8, Hiss: .6),
-        [","] = new(Kind.Rest, 190, 480, 1400, 2450, 0), ["."] = new(Kind.Rest, 380, 480, 1400, 2450, 0),
+        ["'"] = new(Kind.Rest, 55, 480, 1400, 2450, 0), [","] = new(Kind.Rest, 190, 480, 1400, 2450, 0), ["."] = new(Kind.Rest, 380, 480, 1400, 2450, 0),
     };
 
     /// <summary>
@@ -67,7 +68,7 @@ static class Voices
     /// </summary>
     public static double[] Say(Dice dice, string line, double pitch, double voice, double breath, double pace, double rough = 0, double size = 1, double most = 99)
     {
-        var parts = new List<(Sound Sound, int Stress, double Ms)>(); foreach (string word in line.Replace("CH", "T SH").Replace("JH", "D ZH").Split((char[])[' ', '/'], StringSplitOptions.RemoveEmptyEntries)) { string name = word.TrimEnd('0', '1', '2'); int stress = word.Length > name.Length ? word[^1] - '0' : 0; var s = Sounds[name]; double ms = s.Ms * (s.Kind == Kind.Vowel ? stress switch { 1 => 1.22, 2 => 1.0, _ => .82 } : 1); parts.Add((s, stress, ms)); }
+        var parts = new List<(Sound Sound, int Stress, double Ms)>(); foreach (string word in line.Split((char[])[' ', '/'], StringSplitOptions.RemoveEmptyEntries)) { string name = word.TrimEnd('0', '1', '2'); int stress = word.Length > name.Length ? word[^1] - '0' : 0; var s = Sounds[name]; double ms = s.Ms * (s.Kind == Kind.Vowel ? stress switch { 1 => 1.22, 2 => 1.0, _ => .82 } : 1); parts.Add((s, stress, ms)); }
         // The last syllable before a pause is drawn out.
         for (int i = 0; i < parts.Count; i++) if (i + 1 == parts.Count || parts[i + 1].Sound.Kind == Kind.Rest) for (int j = i; j >= 0 && j > i - 5 && parts[j].Sound.Kind != Kind.Rest; j--) { bool vowel = parts[j].Sound.Kind == Kind.Vowel; parts[j] = parts[j] with { Ms = parts[j].Ms * (vowel ? 1.5 : 1.18) }; if (vowel) break; }
         double total = parts.Sum(p => p.Ms) * pace / 1000; if (total > most) pace *= most / total;
@@ -82,11 +83,16 @@ static class Voices
             if (s.Kind == Kind.Rest) { phrase = starts[i + 1]; phraseEnd = 0; } if (phraseEnd == 0) { int j = i; while (j < parts.Count && (parts[j].Sound.Kind != Kind.Rest || j == i)) j++; phraseEnd = starts[Min(j, parts.Count)]; }
             // Glide from one mouth to the next around the border between them.
             var (a1, a2, a3) = Mouth(i, false); var (b1, b2, b3) = Mouth(i, true); double inside = s.F1b > 0 ? Dsp.Ease((u - .25) / .6) : 0; double f1 = a1 + (b1 - a1) * inside, f2 = a2 + (b2 - a2) * inside, f3 = a3 + (b3 - a3) * inside;
-            double reach = Min(42 * Sqrt(pace), length); if (i > 0 && fromStart < reach) { var (p1, p2, p3) = Mouth(i - 1, true); double w = .5 - .5 * Dsp.Ease(fromStart / reach); f1 += (p1 - f1) * w; f2 += (p2 - f2) * w; f3 += (p3 - f3) * w; } if (i + 1 < parts.Count && toEnd < reach) { var (q1, q2, q3) = Mouth(i + 1, false); double w = .5 - .5 * Dsp.Ease(toEnd / reach); f1 += (q1 - f1) * w; f2 += (q2 - f2) * w; f3 += (q3 - f3) * w; }
+            double reach = Min(42 * Sqrt(pace), length);
+            // Lips and tongue let go of an m or an n all at once. The first resonance jumps, or it would be a w.
+            double Snap(int a, int b) => parts[a].Sound.Kind == Kind.Nose || parts[b].Sound.Kind == Kind.Nose ? .3 : 1;
+            if (i > 0 && fromStart < reach) { var (p1, p2, p3) = Mouth(i - 1, true); double w = .5 - .5 * Dsp.Ease(fromStart / reach); f1 += (p1 - f1) * (.5 - .5 * Dsp.Ease(fromStart / reach / Snap(i - 1, i))); f2 += (p2 - f2) * w; f3 += (p3 - f3) * w; } if (i + 1 < parts.Count && toEnd < reach) { var (q1, q2, q3) = Mouth(i + 1, false); double w = .5 - .5 * Dsp.Ease(toEnd / reach); f1 += (q1 - f1) * (.5 - .5 * Dsp.Ease(toEnd / reach / Snap(i, i + 1))); f2 += (q2 - f2) * w; f3 += (q3 - f3) * w; }
             // The tune of a tired man: it falls through the phrase, lifts a little on what matters and sinks at the end.
             double way = Clamp((n - phrase) / Max(1, phraseEnd - phrase), 0, 1); double want = s.Kind == Kind.Vowel ? stress == 1 ? 1 : stress == 2 ? .45 : 0 : accent * .985; accent += .05 * (want - accent);
             double hz = pitch * (1.13 - .20 * way - (way > .85 ? .10 * (way - .85) / .15 : 0)) * (1 + .15 * accent) * (1 + .02 * sway[n * Step]);
             double loudV = s.Voice, loudH = 0, air = 1, b1w = 70, hissHz = Max(200, s.HissHz), hissQ = s.HissQ;
+            // K and g break open where the next vowel begins.
+            if (s.Kind == Kind.Stop && s.F2 == 1900) hissHz = f2 > 1700 ? 2750 : f2 * 1.12;
             switch (s.Kind)
             {
                 case Kind.Vowel: loudV = .82 + .22 * (stress == 1 ? 1 : 0); break;
@@ -96,7 +102,7 @@ static class Voices
                 case Kind.Stop:
                     // Closed, then a burst, then the breath that follows it.
                     double shut = length * 2 * (s.Voice > 0 ? .66 : .5), after = fromStart - shut; bool last = i + 1 >= parts.Count || parts[i + 1].Sound.Kind is Kind.Rest;
-                    if (after < 0) { loudV = s.Voice * .35; air = 0; b1w = 300; } else { loudH = s.Hiss * Exp(-after / (s.Voice > 0 ? 6 : 11)); loudV = s.Voice > 0 ? .7 : 0; air = s.Voice > 0 ? .5 : last ? .5 * Exp(-after / 30) : 1.15; }
+                    if (after < 0) { loudV = s.Voice * .35; air = 0; b1w = 300; } else { loudH = s.Hiss * Exp(-after / (s.Tail > 0 ? s.Tail : s.Voice > 0 ? 6 : 11)); loudV = s.Voice > 0 ? .7 : 0; air = s.Voice > 0 ? .5 : last ? .5 * Exp(-after / 30) : 1.15; }
                     break;
             }
             double edge = Min(1, Min(n - lead + 6, count - n) / 14.0); if (n >= starts[^1]) { loudV *= Max(0, 1 - (n - starts[^1]) / 28); air *= Max(0, 1 - (n - starts[^1]) / 45); loudH = 0; } if (n < lead) { loudV = 0; loudH = 0; }
@@ -134,16 +140,23 @@ static class Voices
     public static double[] Effort(Dice dice, double hz, double power, double size, double rough)
     {
         double s = dice.Between(.22, .32) + .16 * power, top = hz * (1.2 + .5 * power) * dice.Between(.94, 1.08), wide = dice.Between(1080, 1500);
-        return Cry(dice, s, C((0, hz * .8), (.16, top), (.4, top * .86), (1, hz * .55)), C((0, 0), (.12, .10 + .45 * power), (.35, .25 * power), (.6, .04), (1, 0)), C((0, .2), (.1, 1.2), (.45, 1.6), (1, 0)), C((0, 1), (.2, .55 + .4 * rough), (.5, 1), (1, 1)), C((0, .15), (.15, .5 + .5 * power), (.6, .45), (1, .2)), wide, size, .35, .09).Mix(Steel.Snap(dice, 300, 1800, .012, .06), 0, .05);
+        return Cry(dice, s, C((0, hz * .8), (.16, top), (.4, top * .86), (1, hz * .55)), C((0, 0), (.12, .10 + .45 * power), (.35, .25 * power), (.6, .04), (1, 0)), C((0, .2), (.1, 1.2), (.45, 1.6), (1, 0)), C((0, .5), (.2, .12 + .5 * rough), (.5, .5), (1, .8)), C((0, .15), (.15, .5 + .5 * power), (.6, .45), (1, .2)), wide, size, .1, .04).Mix(Steel.Snap(dice, 300, 1800, .012, .06), 0, .05);
     }
     public static double[] Hurt(Dice dice, double hz, double power, double size, double rough)
     {
         double s = dice.Between(.34, .5) + .25 * power, top = hz * dice.Between(1.5, 2.0), wide = dice.Between(1150, 1550);
-        return Cry(dice, s, C((0, hz), (.09, top), (.35, top * .78), (1, hz * .6)), C((0, .1), (.08, .8), (.3, .5), (.6, .15), (1, 0)), C((0, .5), (.1, 1.2), (.5, 1.7), (1, .2)), C((0, 1), (.12, .45 + .4 * rough), (.45, .9), (1, 1)), C((0, .3), (.12, .95), (.5, .6), (1, .25)), wide, size, .35, .10);
+        return Cry(dice, s, C((0, hz), (.09, top), (.35, top * .78), (1, hz * .6)), C((0, .1), (.08, .8), (.3, .5), (.6, .15), (1, 0)), C((0, .5), (.1, 1.2), (.5, 1.7), (1, .2)), C((0, .5), (.12, .10 + .5 * rough), (.45, .4), (1, .8)), C((0, .3), (.12, .95), (.5, .6), (1, .25)), wide, size, .1, .045);
     }
     public static double[] Dying(Dice dice, double hz, double size, double rough, double wet)
     {
-        double s = dice.Between(1.3, 1.9); return Cry(dice, s, C((0, hz * 1.5), (.15, hz * 1.3), (.6, hz * .8), (1, hz * .5)), C((0, .3), (.06, 1), (.4, .5), (.75, .22), (1, 0)), C((0, .6), (.4, .8), (.8, 1), (1, 0)), C((0, rough), (.5, rough + .3), (1, 1)), C((0, .5), (.1, .9), (1, .25)), 1200, size, wet);
+        double s = dice.Between(1.3, 1.9); return Cry(dice, s, C((0, hz * 1.5), (.15, hz * 1.3), (.6, hz * .8), (1, hz * .5)), C((0, .3), (.06, 1), (.4, .5), (.75, .22), (1, 0)), C((0, .6), (.4, .8), (.8, 1), (1, 0)), C((0, .5 * rough), (.5, .5 * rough + .1), (1, .9)), C((0, .4), (.08, .95), (.5, .7), (1, .25)), 1250, size, .5 * wet, .035);
+    }
+    /// <summary>Somebody falls and there is no ground. The cry gets smaller, and the air takes over.</summary>
+    public static double[] Plunge(Dice dice, double hz, double size)
+    {
+        double s = dice.Between(1.7, 2.1); var y = Cry(dice, s, C((0, hz * 1.4), (.08, hz * 2.7), (.35, hz * 2.4), (1, hz * 1.5)), C((0, .2), (.05, 1), (.5, .8), (1, .3)), C((0, .9), (.5, .7), (1, .5)), C((0, .4), (.12, .06), (1, .2)), C((0, .4), (.07, 1), (.5, .85), (1, .6)), 1250, size, 0, .035).Level(1);
+        double fall = s + .3; for (int i = 0; i < y.Length; i++) { double u = (double)i / y.Length; y[i] *= Pow(1 - .93 * u, 1.6); } var low = 0.0; for (int i = 0; i < y.Length; i++) { double k = .75 - .62 * i / y.Length; low += k * (y[i] - low); y[i] = low; }
+        return Dsp.New(fall).Mix(y).Mix(Steel.Gust(dice, fall, 300, 900, .5).Level(1), 0, .22).Fade(.002, .3);
     }
     /// <summary>In and out, behind a visor.</summary>
     public static double[] Pant(Dice dice, bool inward, double force)
@@ -167,7 +180,7 @@ static class Voices
         return y.High(300).Low(11000);
     }
     /// <summary>Low and wet, with the ribs in it.</summary>
-    public static double[] Growl(Dice dice, double seconds, double hz, double size) { var x = Cry(dice, seconds, C((0, hz), (.3, hz * 1.25), (1, hz * .8)), C((0, 0), (.15, 1), (.7, .8), (1, 0)), C((0, .5), (.5, .8), (1, .6)), C((0, .9), (1, 1)), C((0, .15), (.4, .5), (1, .2)), 1000, size, .6, .05); return x.Level(1).Drive(2).Low(4200); }
+    public static double[] Growl(Dice dice, double seconds, double hz, double size) { var x = Cry(dice, seconds, C((0, hz), (.3, hz * 1.6), (1, hz * .7)), C((0, 0), (.15, 1), (.7, .8), (1, 0)), C((0, 1), (.5, 1.3), (1, 1)), C((0, .9), (.3, .55), (1, .95)), C((0, .15), (.3, .75), (1, .25)), 900, size, .35, .04); return x.Level(1).Drive(2.2).Low(5000); }
     /// <summary>Teeth: quick dry clicks, for those who crawl on ceilings.</summary>
     public static double[] Clicks(Dice dice) { var y = Dsp.New(.9); double at = 0, gap = .045; while (at < .7) { y.Mix(Dsp.Ring(Steel.Chatter(dice, .006, 1, .001, .00012), .05, [new(dice.Between(1100, 1500), .012, 1), new(dice.Between(2300, 2900), .009, .8), new(4300, .006, .4)]).Level(1), at, dice.Between(.4, 1) * (1 - at)); at += gap * dice.Between(.7, 1.4); gap *= dice.Between(.85, 1.12); } return y; }
     /// <summary>One who sleeps in a stone box, and has not needed air for years.</summary>
