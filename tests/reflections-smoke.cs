@@ -21,6 +21,7 @@ Shot[] shots =
 [
     new("base", a),
     new("occlusion", a, Occlusion: true),
+    new("occlusion-half", a, Occlusion: true, Half: true),
     new("trace-reset", a, Reflections: true),
     new("trace", a, Reflections: true),
     new("seek", a, Reflections: true, Seek: true),
@@ -126,14 +127,19 @@ Dictionary<string, Picture> Verify(Frame[] frames, string name, string? output)
     Check.That((int)status["probe0"]["probes"]! == 2 && (int)status["base"]["probes"]! == 0, status["probe0"].ToJsonString());
 
     // Contact occlusion: the floor beside the block darkens, open floor and the block's top do not.
-    var (plain, occluded, report) = (images["base"], images["occlusion"], reports["base"]);
-    var contactPoint = Point(report, "contact");
-    var contact = plain.At(contactPoint).Zip(occluded.At(contactPoint), (x, y) => x - y).Average();
-    Check.That(contact >= 4, (name, "contact", contact));
-    foreach (var point in new[] { "open", "top", "wall" })
+    var (plain, report) = (images["base"], reports["base"]);
+    var contacts = new List<double>();
+    foreach (var occluded in new[] { images["occlusion"], images["occlusion-half"] })
     {
-        var change = plain.At(Point(report, point)).Zip(occluded.At(Point(report, point)), (x, y) => Math.Abs(x - y)).Max();
-        Check.That(change <= 2, (name, point, change));
+        var contactPoint = Point(report, "contact");
+        var contact = plain.At(contactPoint).Zip(occluded.At(contactPoint), (x, y) => x - y).Average();
+        Check.That(contact >= 4, (name, "contact", contact));
+        contacts.Add(contact);
+        foreach (var point in new[] { "open", "top", "wall" })
+        {
+            var change = plain.At(Point(report, point)).Zip(occluded.At(Point(report, point)), (x, y) => Math.Abs(x - y)).Max();
+            Check.That(change <= 2, (name, point, change));
+        }
     }
 
     // A reset frame draws exactly like a frame without reflections.
@@ -202,7 +208,7 @@ Dictionary<string, Picture> Verify(Frame[] frames, string name, string? output)
         if (i > 0)
             Check.That(S($"pan{i}", "reflections") == "active", status[$"pan{i}"].ToJsonString());
     }
-    Console.WriteLine($"{name}: {frames.Length} frames, contact {contact:0.0}/255 darker, mirror {covered:0.00} covered, probe error {probeError:0.0000}");
+    Console.WriteLine($"{name}: {frames.Length} frames, contact {contacts[0]:0.0} and {contacts[1]:0.0} at half resolution /255 darker, mirror {covered:0.00} covered, probe error {probeError:0.0000}");
     return images;
 }
 
@@ -238,14 +244,14 @@ static double Quantile(IEnumerable<double> values, double q)
 record Camera(double[] Eye, double[] Target);
 
 record Shot(string Name, Camera Camera, bool Occlusion = false, bool Reflections = false, bool Probes = false, double Shift = 0,
-    double[]? Occluder = null, bool Mirror = true, bool Hdr = false, bool Seek = false, bool Temporal = false)
+    double[]? Occluder = null, bool Mirror = true, bool Hdr = false, bool Seek = false, bool Temporal = false, bool Half = false)
 {
     public JsonObject Json() => new()
     {
         ["Name"] = Name,
         ["Eye"] = new JsonArray([.. Camera.Eye.Select(v => JsonValue.Create(v))]),
         ["Target"] = new JsonArray([.. Camera.Target.Select(v => JsonValue.Create(v))]),
-        ["Occlusion"] = Occlusion, ["Reflections"] = Reflections, ["Probes"] = Probes, ["ProbeShift"] = Shift,
+        ["Occlusion"] = Occlusion, ["Half"] = Half, ["Reflections"] = Reflections, ["Probes"] = Probes, ["ProbeShift"] = Shift,
         ["Occluder"] = Occluder is null ? null : new JsonArray([.. Occluder.Select(v => JsonValue.Create(v))]),
         ["Mirror"] = Mirror, ["Hdr"] = Hdr, ["Seek"] = Seek, ["Temporal"] = Temporal,
     };

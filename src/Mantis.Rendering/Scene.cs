@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -20,11 +21,10 @@ public sealed record MeshSource(string Asset, string? Part = null, string? Mater
 /// <summary>Reusable geometry with immutable indices and optional in-place vertex updates.</summary>
 public sealed class Mesh(Vertex[] vertices, uint[] indices)
 {
-    // A surface variant can wrap the same vertices. Revision ownership follows the
-    // buffer, and the weak key lets the last mesh release its storage normally.
-    private sealed class Version { public ulong Value; }
-    private static readonly ConditionalWeakTable<Vertex[], Version> Versions = new();
-    private readonly Version _revision = Versions.GetValue(vertices, static _ => new Version());
+    // A surface variant can wrap the same arrays. Revisions and dropped copies follow the
+    // array, and its weak key lets the last mesh release its storage normally.
+    private readonly GeometryStore<Vertex> _vertices = GeometryStore<Vertex>.Of(vertices);
+    private readonly GeometryStore<uint>? _indices = indices == null ? null : GeometryStore<uint>.Of(indices);
 
     // Provenance follows the buffers, so a material variant or a recolored copy of an asset's
     // vertices still reports its source. Keys are weak and never keep geometry alive.
@@ -58,15 +58,86 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
     /// pose, and hosts draw the vertices they deform with this skin instead.
     /// </summary>
     public GpuSkin? Skin { get; init; }
-    public Vertex[] Vertices { get; } = vertices;
-    public uint[] Indices { get; } = indices;
+    /// <summary>The views that this card shows, or null for an ordinary mesh. See <see cref="Rendering.Impostor"/>.</summary>
+    public Impostor? Impostor { get; internal init; }
+    /// <summary>The vertices. After <see cref="DropCpuCopy"/> this reloads them or throws.</summary>
+    public Vertex[] Vertices => _vertices.Dropped == null ? _vertices.Load() : Read("Something needs").Vertices;
+    /// <summary>The indices, three per triangle. After <see cref="DropCpuCopy"/> this reloads them or throws.</summary>
+    public uint[] Indices => _indices == null ? null! : _indices.Dropped == null ? _indices.Load() : ReadIndices("Something needs");
+
+    /// <summary>Number of vertices, also without a CPU copy.</summary>
+    public int VertexCount => _vertices.Length;
+    /// <summary>Number of indices, also without a CPU copy.</summary>
+    public int IndexCount => _indices?.Length ?? 0;
+    /// <summary>Whether <see cref="DropCpuCopy"/> gave up this mesh's vertices or indices.</summary>
+    public bool CpuCopyDropped => _vertices.Dropped != null || _indices?.Dropped != null;
+
+    /// <summary>Whether Vertices and Indices return data.</summary>
+    internal bool CpuCopyReadable => _vertices.Dropped is null or { Reload: not null } && _indices?.Dropped is null or { Reload: not null };
+
+    internal GeometryStore<Vertex> VertexStore => _vertices;
+    internal GeometryStore<uint> IndexStore => _indices ?? throw new InvalidOperationException("The mesh has no indices.");
+
+    /// <summary>
+    /// Keep the vertex and index arrays compressed, without loss, at about a third of their size. Everything that reads
+    /// them keeps working: <see cref="Vertices"/> and <see cref="Indices"/> expand the arrays when they are read, which
+    /// takes a few milliseconds per megabyte, and let go of them again a few seconds later. The compression happens on
+    /// a background thread a few seconds after the call. The memory is only freed when the game holds no reference to
+    /// the arrays either. Browser builds have no background thread and keep the arrays as they are.
+    /// </summary>
+    public void CompressCpuCopy()
+    {
+        if (Skin != null) throw new InvalidOperationException("A skinned mesh needs its CPU copy.");
+        if (VertexRevision != 0) throw new InvalidOperationException("A mesh whose vertices change in place needs its CPU copy.");
+        var store = IndexStore;
+        if (CpuCopyDropped || _vertices.Compact && store.Compact) return;
+        _vertices.Compact = store.Compact = true;
+        GeometryCompression.Later(_vertices);
+        GeometryCompression.Later(store);
+    }
+
+    /// <summary>
+    /// Give up the vertex and index arrays, which are usually most of a static mesh's memory. The renderer lets go of
+    /// them once they are on the GPU. Until then, meshes that nothing draws yet wait compressed. Drawing, culling and
+    /// shadows need nothing else. From this call on, on every host, code that reads <see cref="Vertices"/> or
+    /// <see cref="Indices"/> gets the arrays from <paramref name="reload"/>, or an exception that names the mesh when there is none. That covers picking, decals, colliders, simplification
+    /// and light baking. This applies to every mesh that wraps the same arrays. The memory is only freed when the game
+    /// holds no reference to the arrays either.
+    /// <para>
+    /// With <paramref name="reload"/>, the GPU buffers are released and loaded again like those of any other mesh. The
+    /// function must return equal data each time and may run on any thread. Without it the renderer keeps the buffers
+    /// for as long as the mesh lives, and a second renderer cannot draw the mesh.
+    /// </para>
+    /// </summary>
+    public void DropCpuCopy(Func<(Vertex[] Vertices, uint[] Indices)>? reload = null)
+    {
+        if (Skin != null) throw new InvalidOperationException("A skinned mesh needs its CPU copy.");
+        if (VertexRevision != 0) throw new InvalidOperationException("A mesh whose vertices change in place needs its CPU copy.");
+        var store = IndexStore;
+        if (_vertices.Dropped is { } earlier && ReferenceEquals(earlier, store.Dropped))
+        {
+            earlier.Reload = reload ?? earlier.Reload;
+            return;
+        }
+        // Culling keeps the bounds, so measure them while the vertices are here.
+        InstanceBlocks.LocalBounds(this);
+        var dropped = new DroppedGeometry(VertexCount, IndexCount, Source is { } source ? source.Part ?? source.Asset : null) { Reload = reload };
+        _vertices.Dropped ??= dropped;
+        store.Dropped ??= dropped;
+        GeometryCompression.Later(_vertices);
+        GeometryCompression.Later(store);
+    }
+
+    // The vertices and indices can have been dropped with different meshes, which reload one of the two arrays.
+    private (Vertex[] Vertices, uint[] Indices) Read(string why) => _vertices.Dropped!.Read(why);
+    private uint[] ReadIndices(string why) => _indices!.Dropped!.Read(why).Indices;
 
     /// <summary>
     /// The asset this geometry came from, or null for generated geometry. Meshes that wrap the same
     /// vertex array, or copy vertices but keep the index array, report the same source.
     /// </summary>
     public MeshSource? Source =>
-        Sources.TryGetValue(Vertices, out var source) || Sources.TryGetValue(Indices, out source) ? source : null;
+        Sources.TryGetValue(_vertices, out var source) || _indices != null && Sources.TryGetValue(_indices, out source) ? source : null;
 
     /// <summary>
     /// Record where this mesh's buffers came from. The first description of a buffer is kept, so
@@ -76,18 +147,25 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentException.ThrowIfNullOrWhiteSpace(source.Asset);
-        Sources.TryAdd(Vertices, source);
-        Sources.TryAdd(Indices, source);
+        Sources.TryAdd(_vertices, source);
+        if (_indices != null) Sources.TryAdd(_indices, source);
     }
 
     /// <summary>Changes are shared by all meshes wrapping the same vertex array.</summary>
-    public ulong VertexRevision => _revision.Value;
+    public ulong VertexRevision => _vertices.Revision;
 
     /// <summary>
     /// Call after modifying Vertices, before submitting the scene. Multiple updates between draws
     /// require just one upload. Use a new mesh to change topology or resize either array.
     /// </summary>
-    public void MarkVerticesChanged() => _revision.Value++;
+    public void MarkVerticesChanged()
+    {
+        if (_vertices.Dropped != null)
+            throw new InvalidOperationException("DropCpuCopy gave up these vertices, so they cannot change. Use a new mesh.");
+        if (_vertices.Compact)
+            throw new InvalidOperationException("CompressCpuCopy packed these vertices, so they cannot change. Use a new mesh.");
+        _vertices.Revision++;
+    }
 }
 
 public sealed class Atlas
@@ -99,6 +177,7 @@ public sealed class Atlas
         Width = width;
         Height = height;
         _pixels = pixels;
+        Changes = new(width, height);
     }
 
     /// <summary>
@@ -110,6 +189,7 @@ public sealed class Atlas
         Prepared = prepared;
         Width = prepared.Width;
         Height = prepared.Height;
+        Changes = new(Width, Height);
     }
 
     public int Width { get; }
@@ -118,6 +198,45 @@ public sealed class Atlas
     public PreparedTexture? Prepared { get; }
     /// <summary>The render texture this image stands for. Hosts bind its GPU image instead of these pixels.</summary>
     public RenderTexture? Feed { get; internal init; }
+    /// <summary>Changes whenever <see cref="Update"/> or <see cref="MarkPixelsChanged()"/> reports new pixels.</summary>
+    public ulong Revision => Changes.Revision;
+    internal ImageChanges Changes { get; }
+
+    /// <summary>
+    /// Replace a rectangle of texels between draws. Pixels holds its RGBA8 rows from the top, each stride
+    /// bytes after the one before, or tightly packed when stride is zero. Hosts upload about that area and
+    /// rebuild the same part of the smaller mip levels. Prepared images and render textures cannot change.
+    /// </summary>
+    public void Update(ImageRegion region, ReadOnlySpan<byte> pixels, int stride = 0)
+    {
+        CheckMutable();
+        Changes.Write(_pixels!, 4, region, pixels, stride);
+    }
+
+    /// <summary>
+    /// Call after writing into Pixels. Hosts then copy the whole image again into the same GPU texture, so a
+    /// picture that changes every frame needs no new Atlas.
+    /// </summary>
+    public void MarkPixelsChanged()
+    {
+        CheckMutable();
+        Changes.Mark();
+    }
+
+    /// <summary>Call after writing into Pixels inside one rectangle. Hosts upload about that area.</summary>
+    public void MarkPixelsChanged(ImageRegion region)
+    {
+        CheckMutable();
+        Changes.Mark(region);
+    }
+
+    private void CheckMutable()
+    {
+        if (Prepared != null) throw new InvalidOperationException("A prepared image cannot change. Create an Atlas from RGBA8 pixels.");
+        if (Feed != null) throw new InvalidOperationException("Hosts draw a render texture. Its pixels cannot change.");
+        if (ReferenceEquals(this, White)) throw new InvalidOperationException("Atlas.White is shared and cannot change.");
+    }
+
     public static Atlas White { get; } = new(1, 1, [255, 255, 255, 255]);
 }
 
@@ -158,6 +277,8 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
 {
     public RenderPass Passes { get; init; } = RenderPass.Both;
     internal ResidentPage? Resident { get; init; }
+    // Draw only while a resident placement does. Decals set it, so a mark hides with the level it lies on.
+    internal ResidentVisibility? Shown { get; init; }
     /// <summary>
     /// The instances stay in place even when visibility changes the batch's draw slot. Exclude these
     /// transforms from motion history matching in both directions. Camera and vertex motion still apply.
@@ -243,6 +364,18 @@ public sealed class Scene
     /// </summary>
     public Vector3 SunLight { get; set; } = Vector3.One;
     /// <summary>
+    /// Display color of the haze away from the sun, a pale blue by default. The haze shades from the color in
+    /// <see cref="Lighting.Haze"/> toward the sun to 74% of this one. Set it to that color for the same haze all round.
+    /// Without a sun direction it has no effect.
+    /// </summary>
+    public Vector3 HazeAway { get; set; } = DefaultHazeAway;
+    /// <summary>
+    /// Display color added to the haze around the sun, gold by default. Zero turns the glow off, for example around a
+    /// moon.
+    /// </summary>
+    public Vector3 HazeGlow { get; set; } = DefaultHazeGlow;
+    internal static readonly Vector3 DefaultHazeAway = new(.53f, .645f, .728f), DefaultHazeGlow = new(1, .725f, .386f);
+    /// <summary>
     /// Use this frame's opaque depth to cull resident pages. Lit scenes only. Ordinary batches and
     /// resident occluders draw depth first. The remaining pages test the hierarchical maximum depth.
     /// </summary>
@@ -268,7 +401,7 @@ public sealed class Scene
     /// tints it here. <see cref="DaySky.Frame.BakedTint"/> gives the value for a time of day.
     /// </summary>
     public Vector3 BakedLightTint { get; set; } = Vector3.One;
-    /// <summary>Up to 1024 local sources for PBR materials, four of them shadowed. Assign before selecting visible clusters.</summary>
+    /// <summary>Up to 1024 local sources for PBR materials. Any of them may ask for a shadow. Assign before selecting visible clusters.</summary>
     public LocalLight[] LocalLights { get; set; } = [];
     /// <summary>
     /// Opt into cascaded sun shadows fitted to ViewProjection. Null keeps the single map in
@@ -276,10 +409,12 @@ public sealed class Scene
     /// </summary>
     public SunShadows? SunShadows { get; set; }
     /// <summary>
-    /// Most local shadow projections per frame: six per point light, one per spotlight. Lights nearest the
-    /// eye keep their shadows first. Others still light the scene unshadowed. See LocalShadowsDropped.
+    /// Most local shadow projections per frame: six per point light, one per spotlight, at most
+    /// <see cref="LocalLight.ShadowFaceLimit"/>. The lights that are brightest and largest on screen win. A shadow
+    /// fades out as its light comes close to losing its place, so none pops. The others still light the scene
+    /// unshadowed. The shadow atlas grows with a budget above the default 24. See docs/local-lights.md#budget-shadows.
     /// </summary>
-    public int LocalShadowBudget { get; set; } = LocalLight.ShadowLimit * LocalLightBuffer.Columns;
+    public int LocalShadowBudget { get; set; } = LocalLightBuffer.MinRows * LocalLightBuffer.Columns;
 
     private readonly ShadowCascade[] _fitted = new ShadowCascade[SunShadows.MaxCascades];
     private (Matrix4x4 Camera, Vector3 Eye, Vector3 Sun, SunShadows Settings) _fitKey;
@@ -334,6 +469,16 @@ public sealed class Scene
     /// terms apply to physical materials. Falling precipitation draws with the Atmosphere. See docs/weather.md.
     /// </summary>
     public Weather? Weather { get; set; }
+    /// <summary>
+    /// The wind that vertex functions read with windAt and windBend, usually <see cref="WeatherTimeline.Wind"/> for the
+    /// drawn tick. Null is still air. Requires Lighting, whose EyeTime.W holds the seconds. See docs/wind.md.
+    /// </summary>
+    public WindField? Wind { get; set; }
+    /// <summary>
+    /// What pushes plants aside in windBend, at most <see cref="Mantis.Core.PlantContacts.Limit"/>. A
+    /// <see cref="Mantis.Core.PlantContacts"/> keeps them over time.
+    /// </summary>
+    public PlantContact[] PlantContacts { get; set; } = [];
     /// <summary>
     /// Optional project resolve function. It runs on every pixel of the main camera after the
     /// transparent pass, reads the layer that RenderPass.Accumulate batches add into, and blends its
@@ -397,6 +542,11 @@ public sealed class Scene
     public Matrix4x4 ViewProjection { get; set; } = Matrix4x4.Identity;
     public Atlas Texture { get; set; } = Atlas.White;
     public List<Batch> Batches { get; } = [];
+    /// <summary>
+    /// Batches that hosts upload with this frame without drawing them, by who asked. ResidentGroups replaces its
+    /// own entry each frame until the swap that draws them.
+    /// </summary>
+    internal Dictionary<object, List<Batch>> Upcoming { get; } = [];
     public void Add(Mesh mesh, Instance[] instances) => Batches.Add(new(mesh, instances));
     public void Add(Mesh mesh, Matrix4x4 model, Vector4 color) => Add(mesh, [new Instance(model, color)]);
     /// <summary>

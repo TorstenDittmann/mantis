@@ -31,7 +31,7 @@ public static class Command
                      [--verify] [--save PATH | --segments DIR] [--expect-complete] [--expect OBJECT.FIELD=JSON]
                      [--json | --trace] [--no-build]
           mantis benchmark --project DIR --headless
-          mantis benchmark --project DIR [--frames N] [--quality auto|review|standard|cinematic]
+          mantis benchmark --project DIR [--frames N] [--quality auto|review|standard|cinematic] [--windowed] [--trace FILE.json]
           mantis capture --project DIR --out FILE.png [--tick N] [--quality PRESET] [--pass NAME] [--x X --y Y]
           mantis step --from TRACE --tick N [--by M]
           mantis run [locked-gate] [--until TICK] [--delay TICKS] [--replay FILE]
@@ -40,6 +40,7 @@ public static class Command
           mantis inspect TRACE OBJECT --tick N
           mantis play --project DIR [--bind OLD=NEW,...|reset] [--swap FIRST=SECOND,...]
                       [--watch [--reload-captures DIR]] [--record-audio FILE.wav]
+                      [--trace FILE.json]
           mantis play [locked-gate|breach] [--view 2d|3d] [--from TRACE]
           mantis sequence --project DIR --out DIR [--tick N] [--until N] [--stride N] [--from TRACE] [--pass NAME]
                           [--audio FILE.wav]
@@ -69,6 +70,8 @@ public static class Command
         --until            Stop after this tick. Defaults to the last input.
         --segments DIR     Save project frames in indexed segments up to tick 216000.
                            Single-file --save and --trace support up to tick 36000.
+        --windowed         Benchmark the replay in real time in a window instead of one frame per tick offscreen.
+        --trace FILE       Write where the time of the frames around the slowest ones went.
         --delay            Ticks between using the key and moving through the gate.
         --stop             Stop after the first matching event, e.g. gate-opened.
         --before-png FILE  Include a native capture of the earlier run in a review.

@@ -1,0 +1,21 @@
+{
+  "format": "mantis.route/1",
+  "name": "after-the-rain",
+  "project": "../../samples/AfterTheRain",
+  "quality": "standard",
+  "width": 1920,
+  "height": 1080,
+  "seed": 0,
+  "passes": ["shadows", "direct"],
+  "segments": [
+    { "name": "start", "tick": 60, "until": 120, "stride": 30 },
+    { "name": "shop", "tick": 760, "until": 820, "stride": 30 },
+    { "name": "paving", "tick": 1020, "until": 1080, "stride": 30 },
+    { "name": "lantern", "tick": 1580, "until": 1640, "stride": 30 },
+    { "name": "bend", "tick": 1920, "until": 1980, "stride": 30 },
+    { "name": "tower", "tick": 2640, "until": 2700, "stride": 30 }
+  ],
+  "tolerance": [2, 2, 2, 0],
+  "failedPixels": 0,
+  "timing": { "ratio": 0.25, "minMs": 1.0 }
+}

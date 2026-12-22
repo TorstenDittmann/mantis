@@ -14,6 +14,8 @@ SAMPLER(0) uniform sampler2D sceneDepth;
 SAMPLER(1) uniform sampler2D shadowMap;
 // RGBA32F light records, cluster ranges and light indices. See LocalLightBuffer.
 SAMPLER(2) uniform sampler2D localLightData;
+// Scattered light and transmittance of one ray for each 2x2 pixels, for the blend pass.
+SAMPLER(3) uniform sampler2D marched;
 #ifdef WEB
 uniform vec4 localLights[3];
 uniform mat4 cascadeMatrices[4];
@@ -22,10 +24,11 @@ uniform vec4 cascadeTexels;
 uniform vec4 cascadeDepths;
 uniform vec4 cascadeView;
 uniform mat4 fogMatrices[2];
-uniform vec4 fogData[33];
+uniform vec4 fogData[49];
 uniform vec4 weatherData[22];
+uniform vec4 rainMap[3];
 #else
-// The same block as lit.frag. Its cloud fields are skipped here.
+// The same block as lit.frag. This program skips the fields it does not name below.
 layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 localLights[3];
     mat4 localMatrices[24];
@@ -40,11 +43,17 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 cloudLayer;
     vec4 cloudMotion;
     vec4 weatherData[22];
+    mat4 reflectionMatrices[4];
+    vec4 reflectionData[12];
+    vec4 bakedLight[4];
+    vec4 skyLight[2];
+    vec4 hazeColors[2];
+    vec4 rainMap[3];
 };
 // Matches AtmosphereBuffer.
 layout(set=3, binding=1, std140) uniform Fog {
     mat4 fogMatrices[2];
-    vec4 fogData[33];
+    vec4 fogData[49];
 };
 #endif
 layout(location=0) out vec4 pixel;
@@ -52,7 +61,8 @@ layout(location=0) out vec4 pixel;
 // fogMatrices: inverse camera, single sun map. fogData: eye and time, sun and exposure,
 // albedo and density, height, falloff, anisotropy and distance, sun scale, local scale,
 // steps and linear output, ambient and volume count, cloud layer, cloud motion, then
-// center and radius, albedo and density, drift for each volume. Scene.SunLight comes last.
+// five vectors for each volume: center and bounding radius, albedo and density, drift and
+// billows, inverse rotation, half extents and softness. Scene.SunLight comes last, then the pass.
 #define EYE fogData[0]
 #define SUN fogData[1]
 #define FOG_COLOR fogData[2]
@@ -61,7 +71,12 @@ layout(location=0) out vec4 pixel;
 #define AMBIENT fogData[5]
 #define CLOUD_LAYER fogData[6]
 #define CLOUD_MOTION fogData[7]
-#define SUN_LIGHT fogData[32].rgb
+#define VOLUME(v, field) fogData[8 + 5 * (v) + (field)]
+#define SUN_LIGHT fogData[48].rgb
+// 0 marches and blends every pixel, 1 marches one ray for each 2x2 pixels, 2 blends those over the world.
+#define PASS int(fogData[48].w)
+// Moves the first sample of every ray while temporal anti-aliasing averages frames, in eighths of a step.
+#define PHASE fract(fogData[48].w)
 const float pi = 3.141592653589793;
 // The sky pins its depth to w, the far plane. Rasterizers may land that one or two ulps below 1:
 // lavapipe from Mesa 26 divides as z * (1 / w). Anything this deep is sky.
@@ -103,6 +118,7 @@ float cloudShadow(vec3 p, vec3 l, float time, vec4 layer, vec4 motion) {
 #define WEATHER_FLASH weatherData[3]
 #define WEATHER_DROPS weatherData[20]
 #define WEATHER_DRAWN weatherData[21]
+#define WEATHER_MAP rainMap[2]
 
 float shelterCover(vec3 p) {
     int count = int(WEATHER_COVER.w);
@@ -121,6 +137,34 @@ float shelterCover(vec3 p) {
     return cover;
 }
 
+// Heights of the scene along falling rain (0) or snow (1). See Mantis.Rendering.RainMap, whose Cover must agree.
+// Four neighbors along x share a texel, in the columns to the right of the light records.
+float rainHeight(ivec2 at, int layer) {
+    int side = int(WEATHER_MAP.y);
+    at &= side - 1;
+    return texelFetch(localLightData, ivec2(256 + layer * (side >> 2) + (at.x >> 2), at.y), 0)[at.x & 3];
+}
+
+float mapCover(vec3 p, vec3 n, int layer) {
+    if ((layer == 0 ? WEATHER_MAP.z : WEATHER_MAP.w) < .5) return 0.;
+    vec4 window = rainMap[layer];
+    // Raise the point along the drop's path and move it sideways, so a slope does not shelter itself.
+    vec2 at = (p.xz + window.zw * p.y) / WEATHER_MAP.x + 1.5 * n.xz - .5;
+    float height = p.y + 1.5 * WEATHER_MAP.x * n.y;
+    vec2 first = floor(at), inside = first - window.xy;
+    if (any(lessThan(inside, vec2(0.))) || any(greaterThanEqual(inside, vec2(WEATHER_MAP.y - 1.)))) return 0.;
+    ivec2 texel = ivec2(first);
+    vec2 f = at - first;
+    vec4 above = vec4(rainHeight(texel, layer), rainHeight(texel + ivec2(1, 0), layer),
+        rainHeight(texel + ivec2(0, 1), layer), rainHeight(texel + ivec2(1, 1), layer));
+    vec4 covered = vec4(greaterThan(above, vec4(height)));
+    return mix(mix(covered.x, covered.y, f.x), mix(covered.z, covered.w, f.x), f.y);
+}
+// A point in the air, for falling rain (0) or snow (1).
+float airCover(vec3 p, int layer) {
+    return max(shelterCover(p), mapCover(p, vec3(0., 1., 0.), layer));
+}
+
 vec3 unitOr(vec3 v, vec3 fallback) {
     float length2 = dot(v, v);
     return length2 > 1e-20 ? v * inversesqrt(length2) : fallback;
@@ -132,7 +176,8 @@ float phase(float g, float c) {
 }
 
 // Screen-locked interleaved gradient noise. A still camera sees the same sample offsets every
-// frame, so the march never flickers, and neighbors cover the gaps between steps.
+// frame, so the march never flickers, and neighbors cover the gaps between steps. PHASE moves
+// them only where temporal anti-aliasing averages the frames.
 float dither(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
 
 float sunShadow(vec3 p) {
@@ -190,16 +235,62 @@ vec3 localScatter(vec3 p, float range, ivec2 tile, vec3 ray, float g) {
         float ratio = d2 / r2;
         float cutoff = max(0., 1. - ratio * ratio);
         float attenuation = cutoff * cutoff / max(d2, .01);
+        // The cosine of the inner cone, then LocalLight.Scatter in z.
+        vec4 settings = lightTexel(4 * i + 3);
         if (intensity.w > .5) {
             vec4 cone = lightTexel(4 * i + 2);
-            float outer = lightTexel(4 * i + 3).x;
             float angle = dot(cone.xyz, -toward);
             if (angle <= cone.w) continue;
-            if (outer > cone.w) attenuation *= smoothstep(cone.w, outer, angle);
+            if (settings.x > cone.w) attenuation *= smoothstep(cone.w, settings.x, angle);
         }
-        sum += intensity.rgb * attenuation * phase(g, dot(ray, toward));
+        sum += intensity.rgb * settings.z * attenuation * phase(g, dot(ray, toward));
     }
     return sum;
+}
+
+vec3 turn(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+
+// Extinction of one volume at a point. Exactly zero outside a sphere's radius or a box's faces.
+float volumeDensity(int v, vec3 p, float time) {
+    vec4 sphere = VOLUME(v, 0), motion = VOLUME(v, 2), box = VOLUME(v, 4);
+    vec3 local = p - sphere.xyz;
+    float r2 = dot(local, local) / (sphere.w * sphere.w), density = VOLUME(v, 1).w;
+    if (r2 >= 1. || density <= 0.) return 0.;
+    if (box.x > 0.) {
+        vec3 inside = box.xyz - abs(turn(VOLUME(v, 3), local));
+        if (any(lessThanEqual(inside, vec3(0.)))) return 0.;
+        vec3 edge = smoothstep(vec3(0.), max(min(box.xyz, box.w), 1e-6), inside);
+        density *= edge.x * edge.y * edge.z;
+    } else density *= (1. - r2) * (1. - r2);
+    if (motion.w > 0.) {
+        // Two crossed noise planes give billows that drift with the volume's wind.
+        vec3 w = (local - motion.xyz * time) * (3. / sphere.w);
+        float billow = .5 * (noise2(w.xz + 1.7) + noise2(w.xy * 1.3 + 4.1));
+        density *= mix(1., .3 + 1.4 * billow, motion.w);
+    }
+    return density;
+}
+
+// The part of a view ray inside one box, up to a limit. The end lies before the start for a miss.
+vec2 boxPart(int v, vec3 eye, vec3 ray, float limit) {
+    vec3 size = VOLUME(v, 4).xyz;
+    vec3 from = turn(VOLUME(v, 3), eye - VOLUME(v, 0).xyz), along = turn(VOLUME(v, 3), ray);
+    along = mix(along, vec3(1e-6), lessThan(abs(along), vec3(1e-6)));
+    vec3 a = (-size - from) / along, b = (size - from) / along;
+    vec3 near = min(a, b), far = max(a, b);
+    return vec2(max(max(near.x, near.y), max(near.z, 0.)), min(min(far.x, far.y), min(far.z, limit)));
+}
+
+// The part of a view ray from the first box it enters to the last one it leaves, up to a limit.
+vec2 boxSpan(vec3 eye, vec3 ray, float limit, int volumes) {
+    vec2 span = vec2(limit, 0.);
+    for (int v = 0; v < 8; v++) {
+        if (v >= volumes) break;
+        if (VOLUME(v, 4).x <= 0.) continue;
+        vec2 part = boxPart(v, eye, ray, limit);
+        if (part.y > part.x) span = vec2(min(span.x, part.x), max(span.y, part.y));
+    }
+    return span;
 }
 
 // Light on a drop: the sky from all around with lightning, the sun and the lamps at its place.
@@ -255,7 +346,7 @@ vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 l, ivec2 til
                 float a = max(1. - across, 0.) * clamp(5. * along * (1. - along), 0., 1.) * min(real / drawn, 1.);
                 // Sheets fade out before a surface behind them, so they leave no line on the ground.
                 a *= STREAK * (.5 + hash21(cell + 11.9)) * smoothstep(0., .1 * radius, dist - t);
-                if (a > 0. && shelterCover(p) <= .5)
+                if (a > 0. && airCover(p, 0) <= .5)
                     glow += a * seen * dropLight(p, t, ray, l, time, tile, clouds, .6);
             }
         }
@@ -270,7 +361,7 @@ vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 l, ivec2 til
                 center.x += .06 * sin(time * 1.7 + 6.28 * hash21(cell + 4.4));
                 float r = length(vec2(x, y) - center) / (.012 + .004 * radius);
                 float a = (1. - smoothstep(.5, 1., r)) * .85;
-                if (a > 0. && shelterCover(p) <= .5) {
+                if (a > 0. && airCover(p, 1) <= .5) {
                     sum += a * (1. - covered) * .9 * dropLight(p, t, ray, l, time, tile, clouds, 1.);
                     covered += a * (1. - covered);
                 }
@@ -285,13 +376,263 @@ vec3 linearToSrgb(vec3 c) {
     return mix(1.055 * pow(c, vec3(1. / 2.4)) - .055, 12.92 * c, lessThanEqual(c, vec3(.0031308)));
 }
 
-void main() {
-    ivec2 size = textureSize(sceneDepth, 0);
-    ivec2 texel = min(ivec2(gl_FragCoord.xy), size - 1);
-    vec2 ndc = (gl_FragCoord.xy / vec2(size)) * 2. - 1.;
+// Extinction of the height fog summed from the eye over t units.
+float fogDepth(vec3 eye, vec3 ray, float t) {
+    float k = FOG_SHAPE.y, from = eye.y - FOG_SHAPE.x, rise = ray.y * t, to = from + rise;
+    // The difference below loses its digits on a level ray, where the middle stands for the whole.
+    if (abs(rise) * k < .01) return FOG_COLOR.w * exp(-k * max(from + .5 * rise, 0.)) * t;
+    float a = from > 0. ? (1. - exp(-k * from)) / k : from;
+    float b = to > 0. ? (1. - exp(-k * to)) / k : to;
+    return FOG_COLOR.w * (b - a) / ray.y;
+}
+
+// The part of a ray inside a cone from a light. Nothing is left where the end comes before the start.
+vec2 clipCone(vec2 span, vec3 from, vec3 ray, vec3 axis, float cosine) {
+    float along = dot(axis, ray), start = dot(axis, from), c2 = cosine * cosine;
+    float a = along * along - c2, b = along * start - c2 * dot(ray, from), c = start * start - c2 * dot(from, from);
+    if (abs(a) < 1e-5) a = a < 0. ? -1e-5 : 1e-5;
+    float root = b * b - a * c;
+    if (root <= 0.) return a < 0. ? vec2(1., 0.) : span;
+    root = sqrt(root);
+    float first = (-b - root) / a, second = (-b + root) / a;
+    float lo = min(first, second), hi = max(first, second);
+    if (a < 0.) return start + along * .5 * (lo + hi) > 0. ? vec2(max(span.x, lo), min(span.y, hi)) : vec2(1., 0.);
+    return along > 0. ? vec2(max(span.x, hi), span.y) : vec2(span.x, min(span.y, lo));
+}
+
+// Light that the lamps of this tile scatter toward the eye over limit units. Each lamp is summed over the angle
+// at which it sees the ray, where inverse-square light is even, so five samples do and leave no pattern.
+// The hazes are the extinction of rain and snow in the open. Early and late hold what haze and volumes add to the
+// extinction from the eye to each eighth of the ray.
+vec3 lampGlow(vec3 eye, vec3 ray, float limit, ivec2 tile, float rainHaze, float snowHaze, vec4 early, vec4 late) {
+    const float at[5] = float[5](-.9061798, -.5384693, 0., .5384693, .9061798);
+    const float share[5] = float[5](.2369269, .4786287, .5688889, .4786287, .2369269);
+    vec4 grid = localLights[1], slices = localLights[2];
+    float g = FOG_SHAPE.z;
+    vec3 sum = vec3(0.);
+    for (int slice = 0; slice < int(grid.z); slice++) {
+        if (slice > 0 && slices.x * exp(float(slice) / slices.y) > limit) break;
+        int cluster = (slice * int(grid.y) + tile.y) * int(grid.x) + tile.x;
+        vec4 ranges = lightTexel(int(grid.w) + cluster / 2);
+        vec2 entry = (cluster & 1) == 0 ? ranges.xy : ranges.zw;
+        int first = int(entry.x), count = int(entry.y);
+        for (int k = 0; k < count; k++) {
+            int item = first + k;
+            int i = int(lightTexel(int(slices.z) + item / 4)[item & 3]);
+            vec4 source = lightTexel(4 * i);
+            vec3 from = eye - source.xyz;
+            float middle = -dot(from, ray), r2 = source.w * source.w;
+            float near2 = max(dot(from, from) - middle * middle, 0.);
+            if (near2 >= r2) continue;
+            float reach = sqrt(r2 - near2);
+            vec2 span = vec2(max(middle - reach, 0.), min(middle + reach, limit));
+            if (span.y <= span.x) continue;
+            // A lamp is listed in every slice it reaches. Count it where the ray enters its range.
+            float enter = mix(span.x, span.y, .001);
+            int home = enter <= slices.x ? 0 : int(floor(log(enter / slices.x) * slices.y));
+            if (home != slice) continue;
+            vec4 settings = lightTexel(4 * i + 3), intensity = lightTexel(4 * i + 1), cone = vec4(0.);
+            if (settings.z <= 0.) continue;
+            bool spot = intensity.w > .5;
+            if (spot) {
+                cone = lightTexel(4 * i + 2);
+                if (cone.w > 0.) span = clipCone(span, from, ray, cone.xyz, cone.w);
+                if (span.y <= span.x) continue;
+            }
+            // Light stops growing within .1 units of a lamp.
+            float h = max(sqrt(near2), .1);
+            float a = atan((span.x - middle) / h), b = atan((span.y - middle) / h);
+            float total = 0.;
+            for (int n = 0; n < 5; n++) {
+                float x = h * tan(.5 * (a + b) + .5 * (b - a) * at[n]), t = middle + x;
+                float d2 = max(near2 + x * x, 1e-8), ratio = min(d2 / r2, 1.), cosine = -x * inversesqrt(d2);
+                vec3 p = eye + ray * t;
+                float light = (1. - ratio * ratio) * (1. - ratio * ratio) * (h * h + x * x) / (h * max(d2, .01));
+                if (spot) {
+                    float angle = dot(cone.xyz, p - source.xyz) * inversesqrt(d2);
+                    light *= settings.x > cone.w ? smoothstep(cone.w, settings.x, angle) : step(cone.w, angle);
+                }
+                float fog = FOG_COLOR.w * exp(-FOG_SHAPE.y * max(p.y - FOG_SHAPE.x, 0.));
+                if (rainHaze > 0.) fog += rainHaze * (1. - airCover(p, 0));
+                if (snowHaze > 0.) fog += snowHaze * (1. - airCover(p, 1));
+                float eighth = clamp(8. * t / limit, 0., 7.999);
+                int part = int(eighth);
+                float before = part == 0 ? 0. : part <= 4 ? early[part - 1] : late[part - 5];
+                float after = part < 4 ? early[part] : late[part - 4];
+                float thicker = mix(before, after, fract(eighth));
+                total += share[n] * light * fog * exp(-fogDepth(eye, ray, t) - thicker) * phase(g, cosine);
+            }
+            sum += intensity.rgb * settings.z * total * .5 * (b - a);
+        }
+    }
+    return FOG_LIGHT.y * FOG_COLOR.rgb * sum;
+}
+
+// Marches the fog and the volumes over limit units from the eye. Neighbors differ in offset, which hides the steps.
+void march(vec3 eye, vec3 ray, vec3 l, float limit, float offset, ivec2 tile,
+           out vec3 scattered, out float transmittance) {
+    float time = EYE.w, g = FOG_SHAPE.z;
+    int steps = max(int(FOG_LIGHT.z), 1);
+    int volumes = int(AMBIENT.w);
+    bool clouds = CLOUD_LAYER.y > 0. && CLOUD_MOTION.w > 0.;
+    float sunPhase = pi * (dot(l, l) > 0. ? FOG_LIGHT.x : 0.) * phase(g, dot(ray, l));
+    bool sunlit = sunPhase > 0. && any(greaterThan(SUN_LIGHT, vec3(0.)));
+    float rainHaze = .012 * WEATHER_OPEN.w, snowHaze = .03 * WEATHER_WIND.z;
+    bool lamps = FOG_LIGHT.y > 0. && localLights[0].x > .5, halos = lamps && FOG_COLOR.w + rainHaze + snowHaze > 0.;
+    bool covered = rainHaze + snowHaze > 0. && (WEATHER_COVER.w > 0. || WEATHER_MAP.z + WEATHER_MAP.w > .5);
+    if (!sunlit && volumes == 0 && !covered) {
+        // Sky light in even fog needs no steps.
+        float haze = rainHaze + snowHaze;
+        transmittance = exp(-fogDepth(eye, ray, limit) - haze * limit);
+        scattered = FOG_COLOR.rgb * AMBIENT.rgb * (1. - transmittance);
+        if (halos) scattered += lampGlow(eye, ray, limit, tile, rainHaze, snowHaze,
+            haze * limit * vec4(.125, .25, .375, .5), haze * limit * vec4(.625, .75, .875, 1.));
+        return;
+    }
+    // A room is short next to the whole path. Up to half the samples go where the ray crosses boxes, fewer for a
+    // crossing shorter than a step, so the picture changes smoothly as the span opens. Without boxes all steps are equal.
+    vec2 span = boxSpan(eye, ray, limit, volumes);
+    float even = limit / float(steps), crossed = max(span.y - span.x, 0.);
+    float extra = .5 * (1. - crossed / limit) * crossed / (crossed + even);
+    // Samples per unit outside and inside the span, as shares of the total, and the shares used up at its ends.
+    float sparse = (1. - extra) / limit, dense = crossed > 0. ? sparse + extra / crossed : sparse;
+    float enter = crossed > 0. ? span.x * sparse : 2., leave = enter + crossed * dense;
+    scattered = vec3(0.);
+    transmittance = 1.;
+    // Extinction beside the height fog, summed from the eye to each eighth of the ray.
+    vec4 early = vec4(0.), late = vec4(0.);
+    float thicker = 0.;
+    for (int k = 0; k < 256; k++) {
+        if (k >= steps) break;
+        float share = (float(k) + offset) / float(steps), t = share / sparse, dt = even;
+        if (extra > 0.) {
+            bool within = share >= enter && share < leave;
+            if (share >= enter) t = within ? span.x + (share - enter) / dense : span.y + (share - leave) / sparse;
+            dt = 1. / (float(steps) * (within ? dense : sparse));
+        }
+        vec3 p = eye + ray * t;
+        float fog = FOG_COLOR.w * exp(-FOG_SHAPE.y * max(p.y - FOG_SHAPE.x, 0.));
+        float base = fog;
+        // Falling rain and snow thicken the air outside shelters.
+        if (rainHaze > 0.) fog += rainHaze * (1. - airCover(p, 0));
+        if (snowHaze > 0.) fog += snowHaze * (1. - airCover(p, 1));
+        float extinction = fog;
+        vec3 smoke = vec3(0.);
+        for (int v = 0; v < 8; v++) {
+            if (v >= volumes) break;
+            float density = volumeDensity(v, p, time);
+            if (density <= 0.) continue;
+            vec4 material = VOLUME(v, 1);
+            extinction += density;
+            smoke += material.rgb * density;
+        }
+        if (extinction <= 1e-7) continue;
+        float sun = sunlit ? sunShadow(p) : 0.;
+        if (clouds && sun > 0.) sun *= cloudShadow(p, l, time, CLOUD_LAYER, CLOUD_MOTION);
+        vec3 light = sunPhase * sun * SUN_LIGHT + AMBIENT.rgb;
+        vec3 source = (FOG_COLOR.rgb * fog + smoke) * light;
+        // Lamps light the volumes here. Their glow in the fog itself comes from lampGlow.
+        if (lamps && any(greaterThan(smoke, vec3(0.)))) source += smoke * FOG_LIGHT.y * localScatter(p, t, tile, ray, g);
+        float fade = exp(-extinction * dt);
+        // Integrate constant in-scattering over the step against its own extinction.
+        scattered += transmittance * source * (1. - fade) / extinction;
+        transmittance *= fade;
+        thicker += (extinction - base) * dt;
+        vec4 passed = vec4(t + .5 * dt);
+        early = mix(early, vec4(thicker), greaterThanEqual(limit * vec4(.125, .25, .375, .5), passed));
+        late = mix(late, vec4(thicker), greaterThanEqual(limit * vec4(.625, .75, .875, 2.), passed));
+    }
+    if (halos) scattered += lampGlow(eye, ray, limit, tile, rainHaze, snowHaze, early, late);
+}
+
+vec2 ndcAt(vec2 position, ivec2 size) {
+    vec2 ndc = position / vec2(size) * 2. - 1.;
 #ifndef WEB
     ndc.y = -ndc.y;
 #endif
+    return ndc;
+}
+
+// The direction and length of one of the rays that stand for 2 x 2 pixels, as the first pass marched it.
+vec4 marchedRay(ivec2 at, ivec2 size) {
+    ivec2 texel = 2 * at;
+    vec4 hit = fogMatrices[0] * vec4(ndcAt(vec2(texel) + 1., size), texelFetch(sceneDepth, texel, 0).r, 1.);
+    vec3 path = hit.xyz / hit.w - EYE.xyz;
+    float dist = length(path);
+    return dist > 1e-5 && dist < 1e30 ? vec4(path / dist, min(dist, FOG_SHAPE.w)) : vec4(0.);
+}
+
+// Boxes have sharp faces. Two rays share their fog only when they cross the same boxes over nearly the same length.
+bool sameBoxes(vec3 eye, vec3 ray, float limit, vec4 other) {
+    int volumes = int(AMBIENT.w);
+    for (int v = 0; v < 8; v++) {
+        if (v >= volumes) break;
+        if (VOLUME(v, 4).x <= 0.) continue;
+        vec2 a = boxPart(v, eye, ray, limit), b = boxPart(v, eye, other.xyz, other.w);
+        if (a.y <= a.x && b.y <= b.x) continue;
+        if (a.y <= a.x || b.y <= b.x) return false;
+        if (max(abs(a.x - b.x), abs(a.y - b.y)) * VOLUME(v, 1).w > .05) return false;
+    }
+    return true;
+}
+
+// Largest extinction that the fog and the volumes can have between two distances on a ray.
+float densest(vec3 eye, vec3 ray, float near, float far) {
+    float low = min(eye.y + ray.y * near, eye.y + ray.y * far);
+    float sum = FOG_COLOR.w * exp(-FOG_SHAPE.y * max(low - FOG_SHAPE.x, 0.)) + .012 * WEATHER_OPEN.w + .03 * WEATHER_WIND.z;
+    int volumes = int(AMBIENT.w);
+    for (int v = 0; v < 8; v++) {
+        if (v >= volumes) break;
+        if (VOLUME(v, 4).x > 0.) {
+            vec2 part = boxPart(v, eye, ray, far);
+            if (part.y > max(part.x, near)) sum += 1.7 * VOLUME(v, 1).w;
+            continue;
+        }
+        vec4 sphere = VOLUME(v, 0);
+        vec3 local = sphere.xyz - eye;
+        float middle = dot(local, ray), r2 = sphere.w * sphere.w;
+        float inside = r2 - (dot(local, local) - middle * middle);
+        if (inside <= 0.) continue;
+        float reach = sqrt(inside), depth = inside / r2;
+        if (middle - reach < far && middle + reach > near) sum += 1.7 * depth * depth * VOLUME(v, 1).w;
+    }
+    return sum;
+}
+
+// The fog of a pixel from the marched pixels around it. Pixels that end at another distance count only when
+// little fog lies between the two ends. False when none is left, as on a leaf thinner than two pixels.
+bool blendMarched(ivec2 texel, ivec2 size, vec3 eye, vec3 ray, float limit, out vec4 fog) {
+    const float tolerance = .02;
+    ivec2 last = (size - 1) >> 1, first = (texel - 1) >> 1;
+    // Rays pass between four pixels, so every pixel lies a quarter of the way from its nearest ray to the next.
+    vec2 f = .75 - .5 * vec2(texel & 1);
+    vec4 weights = vec4((1. - f.x) * (1. - f.y), f.x * (1. - f.y), (1. - f.x) * f.y, f.x * f.y);
+    ivec2 across = min(first + 1, last);
+    first = max(first, ivec2(0));
+    ivec2 right = ivec2(across.x, first.y), below = ivec2(first.x, across.y);
+    vec4 a = marchedRay(first, size), b = marchedRay(right, size), c = marchedRay(below, size), d = marchedRay(across, size);
+    vec4 ends = vec4(a.w, b.w, c.w, d.w);
+    float near = min(limit, min(min(ends.x, ends.y), min(ends.z, ends.w)));
+    float far = max(limit, max(max(ends.x, ends.y), max(ends.z, ends.w)));
+    float density = densest(eye, ray, near, far);
+    // On a slope the ends differ but their mean fits.
+    if ((far - near) * density > .25 || abs(dot(weights, ends) - limit) * density > tolerance)
+        weights *= vec4(lessThanEqual(abs(ends - limit) * density, vec4(tolerance)));
+    if (AMBIENT.w > 0.) weights *= vec4(sameBoxes(eye, ray, limit, a), sameBoxes(eye, ray, limit, b),
+        sameBoxes(eye, ray, limit, c), sameBoxes(eye, ray, limit, d));
+    float sum = dot(weights, vec4(1.));
+    if (sum <= 0.) return false;
+    fog = (weights.x * texelFetch(marched, first, 0) + weights.y * texelFetch(marched, right, 0)
+        + weights.z * texelFetch(marched, below, 0) + weights.w * texelFetch(marched, across, 0)) / sum;
+    return true;
+}
+
+void main() {
+    ivec2 size = textureSize(sceneDepth, 0);
+    // A pixel of the smaller image covers four. Its ray passes between them and ends at the depth of the first.
+    ivec2 texel = min(PASS == 1 ? 2 * ivec2(gl_FragCoord.xy) : ivec2(gl_FragCoord.xy), size - 1);
+    vec2 position = PASS == 1 ? vec2(texel) + 1. : gl_FragCoord.xy;
+    vec2 ndc = ndcAt(position, size);
     float d = texelFetch(sceneDepth, texel, 0).r;
     bool sky = d >= SKY_DEPTH;
     vec4 hit = fogMatrices[0] * vec4(ndc, d, 1.);
@@ -305,54 +646,31 @@ void main() {
         return;
     }
     vec3 ray = path / dist;
-    float time = EYE.w, g = FOG_SHAPE.z;
+    float time = EYE.w;
     float limit = min(dist, FOG_SHAPE.w);
     int steps = max(int(FOG_LIGHT.z), 1);
     // Count rows from the bottom on both hosts so SDL and WebGL march the same offsets.
+    // The smaller image counts its own pixels, because the noise only covers the steps between direct neighbors.
     vec2 rows = gl_FragCoord.xy;
 #ifndef WEB
-    rows.y = float(size.y) - rows.y;
+    rows.y = float(PASS == 1 ? (size.y + 1) / 2 : size.y) - rows.y;
 #endif
-    float dt = limit / float(steps), offset = dither(rows);
+    float offset = fract(dither(rows) + PHASE);
     vec4 grid = localLights[1];
     ivec2 tile = ivec2(clamp(floor((.5 * ndc + .5) * grid.xy), vec2(0.), max(grid.xy - 1., vec2(0.))));
-    int volumes = int(AMBIENT.w);
     bool clouds = CLOUD_LAYER.y > 0. && CLOUD_MOTION.w > 0.;
-    float sunPhase = pi * sunScale * phase(g, dot(ray, l));
-    float haze = .012 * WEATHER_OPEN.w + .03 * WEATHER_WIND.z;
-    vec3 scattered = vec3(0.);
-    float transmittance = 1.;
-    for (int k = 0; k < 256; k++) {
-        if (k >= steps) break;
-        float t = (float(k) + offset) * dt;
-        vec3 p = eye + ray * t;
-        float fog = FOG_COLOR.w * exp(-FOG_SHAPE.y * max(p.y - FOG_SHAPE.x, 0.));
-        // Falling rain and snow thicken the air outside shelters.
-        if (haze > 0.) fog += haze * (1. - shelterCover(p));
-        float extinction = fog;
-        vec3 albedo = FOG_COLOR.rgb * fog;
-        for (int v = 0; v < 8; v++) {
-            if (v >= volumes) break;
-            vec4 sphere = fogData[8 + 3 * v], material = fogData[9 + 3 * v];
-            vec3 local = p - sphere.xyz;
-            float r2 = dot(local, local) / (sphere.w * sphere.w);
-            if (r2 >= 1. || material.w <= 0.) continue;
-            // Two crossed noise planes give billows that drift with the volume's wind.
-            vec3 w = (local - fogData[10 + 3 * v].xyz * time) * (3. / sphere.w);
-            float billow = .5 * (noise2(w.xz + 1.7) + noise2(w.xy * 1.3 + 4.1));
-            float density = material.w * (1. - r2) * (1. - r2) * (.3 + 1.4 * billow);
-            extinction += density;
-            albedo += material.rgb * density;
-        }
-        if (extinction <= 1e-7) continue;
-        float sun = sunShadow(p);
-        if (clouds && sun > 0.) sun *= cloudShadow(p, l, time, CLOUD_LAYER, CLOUD_MOTION);
-        vec3 light = sunPhase * sun * SUN_LIGHT + AMBIENT.rgb;
-        if (FOG_LIGHT.y > 0.) light += FOG_LIGHT.y * localScatter(p, t, tile, ray, g);
-        float fade = exp(-extinction * dt);
-        // Integrate constant in-scattering over the step against its own extinction.
-        scattered += transmittance * albedo * light * (1. - fade) / extinction;
-        transmittance *= fade;
+    vec3 scattered;
+    float transmittance;
+    vec4 blended = vec4(0.);
+    if (PASS == 2 && blendMarched(texel, size, eye, ray, limit, blended)) {
+        scattered = blended.rgb;
+        transmittance = blended.a;
+    } else {
+        march(eye, ray, l, limit, offset, tile, scattered, transmittance);
+    }
+    if (PASS == 1) {
+        pixel = vec4(clamp(scattered, 0., 65504.), transmittance);
+        return;
     }
     float clearing = transmittance;
     if (sky && clouds && ray.y > .01) {

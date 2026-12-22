@@ -1,0 +1,101 @@
+// Draw leafy trees as meshes and as baked impostors from the same eyes: front lit, back lit, from above, under snow, at
+// night and in the wind with temporal anti-aliasing. Compare their outlines, colors, shadows and motion, on the desktop
+// and in the browser. Then check how much light two sheets reflect and pass on.
+// Usage: dotnet run tests/impostor-smoke.cs -- [--out NEW_DIRECTORY]
+#:project Support/Mantis.TestSupport.csproj
+#:property PublishAot=false
+using System.Text.Json.Nodes;
+using Mantis.TestSupport;
+
+string[] modes = ["empty", "mesh", "impostor"];
+string[] views = ["front", "back", "above", "snow", "night", "sway"];
+
+return await Check.Run(async () =>
+{
+    var output = RenderProbe.OutDirectory(args, "impostor-smoke.cs");
+    using var scratch = new RenderProbe.Scratch("mantis-impostor-");
+    string native = Path.Combine(scratch.Path, "native"), browser = Path.Combine(scratch.Path, "browser");
+    RenderProbe.Build(native, "impostor", web: false);
+    RenderProbe.Build(browser, "impostor", web: true);
+    var lines = modes.ToDictionary(m => m, m => RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromMinutes(2), m)));
+    // A wood of 2,400 trees. Times vary between machines, so only the triangles are checked.
+    var wood = new[] { "wood-mesh", "wood-simple", "wood-card" }.ToDictionary(m => m, m => RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromMinutes(2), m))[0]);
+    foreach (var (mode, report) in wood)
+    {
+        Console.WriteLine($"desktop {mode}: {Triangles(report)} triangles, {(double)report["ms"]!:0.0} ms on {report["driver"]}");
+        RenderProbe.Frame(report, false, Path.Combine(native, $"{mode}.png"), output, mode);
+    }
+    Check.That(Triangles(wood["wood-card"]) * 10 < Triangles(wood["wood-simple"]), "expected a tenth of the simplest meshes' triangles");
+    Moves(lines["mesh"][10]["motion"]!.AsArray(), lines["impostor"][10]["motion"]!.AsArray());
+    Verify(lines, false);
+    var pages = await RenderProbe.WebGpu(browser, "impostor", modes.Select(m => (m, (object?)new { mode = m })));
+    Verify(modes.ToDictionary(m => m, m => pages[m]!.AsArray().Select(r => r!).ToArray()), true);
+
+    void Verify(Dictionary<string, JsonNode[]> results, bool web)
+    {
+        var host = web ? "browser" : "desktop";
+        var shots = results.ToDictionary(r => r.Key, r => r.Value.Select((report, i) =>
+            RenderProbe.Frame(report, web, Path.Combine(native, $"{r.Key}-{i}.png"), output, $"{host}-{r.Key}-{i}")).ToArray());
+        for (int i = 0; i < 11; i++)
+        {
+            var (empty, mesh, card) = (shots["empty"][i], shots["mesh"][i], shots["impostor"][i]);
+            var view = views[Math.Min(i, 5)];
+            int either = 0, both = 0;
+            var sums = new double[6];
+            for (int y = 0; y < mesh.Height; y++)
+                for (int x = 0; x < mesh.Width; x++)
+                {
+                    var (a, b) = (mesh.Pixel(x, y), card.Pixel(x, y));
+                    bool one = Differs(a, empty.Pixel(x, y)), two = Differs(b, empty.Pixel(x, y));
+                    if (one || two) either++;
+                    if (!one || !two) continue;
+                    both++;
+                    (sums[0], sums[1], sums[2]) = (sums[0] + a.R, sums[1] + a.G, sums[2] + a.B);
+                    (sums[3], sums[4], sums[5]) = (sums[3] + b.R, sums[4] + b.G, sums[5] + b.B);
+                }
+            Check.That(both > 2500, (host, view, "expected trees in view", both));
+            double overlap = (double)both / either, worst = Enumerable.Range(0, 3).Max(c => Math.Abs(sums[c] - sums[c + 3])) / both;
+            if (i < 6) Console.WriteLine($"{host} {view}: outlines overlap {overlap:P0}, mean color differs by {worst:0.0} of 255");
+            Check.That(overlap > .75, (host, view, "the outlines differ", overlap));
+            Check.That(worst < 10, (host, view, "the colors differ", worst));
+
+            // Trees and their shadows.
+            static bool Differs((byte R, byte G, byte B) p, (byte R, byte G, byte B) q) =>
+                Math.Abs(p.R - q.R) + Math.Abs(p.G - q.G) + Math.Abs(p.B - q.B) > 24;
+        }
+        var sheets = (Front: shots["mesh"][11], Back: shots["mesh"][12]);
+        var full = Light(sheets.Front.Pixel(100, 100));
+        var dark = Light(sheets.Back.Pixel(100, 100));
+        var reflected = Light(sheets.Front.Pixel(380, 100));
+        var passed = Light(sheets.Back.Pixel(380, 100));
+        double[] share = [.6, .3, 0];
+        // Ambient light also arrives from both sides.
+        for (int c = 0; c < 3; c++)
+        {
+            double sun = full[c] - dark[c], ambient = dark[c] * (1 + share[c]);
+            Check.That(Math.Abs((reflected[c] - ambient) / sun - 1) < .05, (host, c, "a thin sheet reflects less", (reflected[c] - ambient) / sun));
+            Check.That(Math.Abs((passed[c] - ambient) / sun - share[c]) < .05, (host, c, "a thin sheet passes the wrong share", (passed[c] - ambient) / sun));
+        }
+    }
+
+    static int Triangles(JsonNode report) => (int)report["passes"]!["color"]!["triangles"]!;
+
+    static double[] Light((byte R, byte G, byte B) p) => [Linear(p.R), Linear(p.G), Linear(p.B)];
+    static double Linear(byte v) => v <= 10 ? v / 255.0 / 12.92 : Math.Pow((v / 255.0 + .055) / 1.055, 2.4);
+
+    // The camera moves sideways, so nearer pixels move further. Where both show a surface at the same depth, they agree.
+    static void Moves(JsonArray mesh, JsonArray card)
+    {
+        int near = 0;
+        double error = 0, moved = 0;
+        foreach (var (a, b) in mesh.Zip(card))
+        {
+            if (Math.Abs((float)a![2]! - (float)b![2]!) > .002f || (float)a[2]! >= 1) continue;
+            near++;
+            error += Math.Abs((float)a[0]! - (float)b[0]!) * 240;
+            moved += Math.Abs((float)a[0]!) * 240;
+        }
+        Console.WriteLine($"desktop motion: {moved / near:0.00} pixels, differs by {error / near:0.000}");
+        Check.That(near > 5000 && moved / near > .5 && error / near < .05, (near, moved / near, error / near));
+    }
+});

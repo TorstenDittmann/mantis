@@ -13,10 +13,10 @@ public partial class GpuHost
     // Local lights followed by the cascades, the clouds and the weather, pushed as one fragment uniform block.
     // Reflection data follows them, see ReflectionBuffer.
     private readonly float[] _fragmentData = new float[LocalLightBuffer.Floats + CascadeBuffer.Floats + 8
-        + WeatherBuffer.Floats + ReflectionBuffer.Floats + BakedLight.Floats + SkyLightFloats];
-    // The color of sunlight and the tint of baked light, which end the block.
-    private const int SkyLightFloats = 8;
-    private readonly float[] _skyLight = [1, 1, 1, 0, 1, 1, 1, 0];
+        + WeatherBuffer.Floats + ReflectionBuffer.Floats + BakedLight.Floats + SkyLightFloats + WeatherBuffer.HeightFloats];
+    // The color of sunlight, the tint of baked light and the two haze colors. The rain map ends the block.
+    private const int SkyLightFloats = 16;
+    private readonly float[] _skyLight = new float[SkyLightFloats];
     private nint _sceneDepth;
     private int _shadowWidth, _shadowHeight;
     private bool _wantLayers;
@@ -31,7 +31,7 @@ public partial class GpuHost
     /// <summary>Submissions to one cascade in the last draw. Cascades beyond ShadowCascades report zero.</summary>
     public StageStats CascadeStats(int cascade) => cascade is >= 0 and < SunShadows.MaxCascades
         ? _cascadeStats[cascade] : throw new ArgumentOutOfRangeException(nameof(cascade));
-    /// <summary>Shadowed local lights that exceeded Scene.LocalShadowBudget in the last draw.</summary>
+    /// <summary>Local lights in view that asked for a shadow and exceeded Scene.LocalShadowBudget in the last draw.</summary>
     public int LocalShadowsDropped => _localLights.ShadowsDropped;
     /// <summary>Edge lengths of the sun depth target: one tile per cascade, or the square single map.</summary>
     public (int Width, int Height) SunShadowSize => (_shadowWidth, _shadowHeight);
@@ -48,7 +48,7 @@ public partial class GpuHost
     }
 
     // A changed cascade count or resolution replaces the atlas, so a removed cascade frees its tile.
-    private void PrepareSunMap(RenderPlan plan)
+    private void PrepareSunMap(RenderPlan plan, Scene scene)
     {
         if (_shadowMap != 0 && (WantedSunMap != (_shadowWidth, _shadowHeight) || LayeredSunDepth != _wantLayers))
         {
@@ -60,7 +60,10 @@ public partial class GpuHost
         }
         // The prepass or the opaque pass provides the sampled camera depth.
         bool sceneDepth = plan.Produces(FrameResource.SceneDepth);
-        if (!sceneDepth || _sceneDepth != 0 && (_sceneWidth, _sceneHeight) != (RenderWidth, RenderHeight))
+        // Reflections compare with last frame's depth at any size. The prepass swaps the two images before it draws,
+        // so keep the old one here and give the other this frame's size. See PrepareReflections.
+        bool keep = _keepHistory && _previousSceneDepth != 0 && scene.Reflections.HasValue && plan.Has(FrameStage.Depth);
+        if (!sceneDepth || !keep && _sceneDepth != 0 && (_sceneWidth, _sceneHeight) != (RenderWidth, RenderHeight))
         {
             ReleaseTarget(_sceneDepth);
             _sceneDepth = 0;
@@ -85,10 +88,12 @@ public partial class GpuHost
         _reflections.SetPass(view == null && _occlusion != 0 && pass == RenderPass.Color,
             main && pass is RenderPass.Color or RenderPass.Transparent);
         _reflections.Data.CopyTo(_fragmentData, LocalLightBuffer.Floats + CascadeBuffer.Floats + 8 + WeatherBuffer.Floats);
-        var baked = _fragmentData.AsSpan(_fragmentData.Length - SkyLightFloats - BakedLight.Floats, BakedLight.Floats);
+        int tail = _fragmentData.Length - WeatherBuffer.HeightFloats - SkyLightFloats;
+        var baked = _fragmentData.AsSpan(tail - BakedLight.Floats, BakedLight.Floats);
         baked.Clear();
         if (_bakedLight != null && _environmentMap != null) _bakedLight.Write(baked, _environmentMap);
-        _skyLight.CopyTo(_fragmentData, _fragmentData.Length - SkyLightFloats);
+        _skyLight.CopyTo(_fragmentData, tail);
+        _weather.Heights.CopyTo(_fragmentData, tail + SkyLightFloats);
         return MemoryMarshal.AsBytes(_fragmentData.AsSpan());
     }
 
@@ -100,6 +105,8 @@ public partial class GpuHost
     private void DrawCascades(nint commands, Scene scene)
     {
         bool cached = PrepareStaticCascades(scene);
+        // Plan for something that starts to move, such as the first actor on a still stage.
+        if (_planMovers) _movingCasters = true;
         // Layer zero is independent of the previous moving overlay. The single-layer path
         // instead restores static depth after any frame that had a moving overlay.
         MovingSunDepth = cached && LayeredSunDepth && _movingCasters;
@@ -119,7 +126,8 @@ public partial class GpuHost
                 {
                     if ((_staticRedraws & (1 << i)) == 0) continue;
                     SetGPUViewport(pass, new GPUViewport { X = i * size, Y = 0, W = size, H = size, MinDepth = 0, MaxDepth = 1 });
-                    if (!all)
+                    // Planning clears a tile as well, since a later frame may redraw only some of them.
+                    if (!all || _preparing)
                     {
                         // Reset this tile to the far plane. Load keeps the other tiles.
                         BindGPUGraphicsPipeline(pass, _fillPipeline);
@@ -180,9 +188,9 @@ public partial class GpuHost
 
     // Compare arrays by reference. Colour-only program changes keep the depth, while a vertex
     // function or a changed cutout input can change the silhouette.
-    private readonly record struct StaticCaster(Vertex[] Vertices, uint[] Indices, Instance[] Instances,
+    private readonly record struct StaticCaster(GeometryStore Vertices, GeometryStore Indices, Instance[] Instances,
         SurfaceMaps? Maps, Vector2[]? Uv1, PbrMaterial? Material, bool Shaded, int Cascades,
-        ShaderMaterial? VertexProgram, Vector3? Eye, BatchBounds? Bounds)
+        ShaderMaterial? VertexProgram, Vector3? Eye, BatchBounds? Bounds, ulong Images)
     {
         // Array identity distributes the keys. Equality still checks every cutout and depth input.
         public override int GetHashCode() => HashCode.Combine(Vertices, Indices, Instances, Cascades);
@@ -255,9 +263,9 @@ public partial class GpuHost
                 bool mapped = mesh.Maps != null;
                 var vertex = mesh.Shading?.Shader.Vertex == null ? null : mesh.Shading;
                 bool ranged = batch.Resident is { UsesDistance: true } || vertex != null && batch.ShadowMotion == ShadowVertexMotion.Eye;
-                var key = new StaticCaster(mesh.Vertices, mesh.Indices, batch.Instances, mesh.Maps, mapped ? mesh.Uv1 : null,
+                var key = new StaticCaster(mesh.VertexStore, mesh.IndexStore, batch.Instances, mesh.Maps, mapped ? mesh.Uv1 : null,
                     mapped ? mesh.Material : null, mapped && mesh.Shading != null, batch.ShadowCascades & Batch.AllCascades,
-                    vertex, ranged ? eye : null, tiles ? CasterBounds(batch) : null);
+                    vertex, ranged ? eye : null, tiles ? CasterBounds(batch) : null, CasterImages(mesh, vertex, scene.Globals));
                 _nextCasters.Add(key);
                 if ((cut && batch.StaticTransforms) || (moving ? _cachedCasters : _seenCasters).Contains(key))
                 {
@@ -319,6 +327,19 @@ public partial class GpuHost
         return true;
     }
 
+    // Revisions only grow, so their sum changes when any image that shapes this caster's shadow does:
+    // the alpha of a cutout and the textures a vertex function may read.
+    internal static ulong CasterImages(Mesh mesh, ShaderMaterial? vertex, MaterialGlobals? globals)
+    {
+        ulong sum = mesh.Maps is { Alpha: not AlphaMode.Opaque, BaseColor: { } color } ? color.Image.Revision : 0;
+        if (vertex == null) return sum;
+        for (int i = 0; i < vertex.Shader.Textures.Count; i++)
+            if (vertex.TextureAt(i) is TextureMap map) sum += map.Image.Revision;
+        for (int i = 0; i < (globals?.Textures.Count ?? 0); i++)
+            if (globals!.TextureAt(i) is { } map) sum += map.Image.Revision;
+        return sum;
+    }
+
     internal static bool CanCache(in Batch batch, bool tiles)
     {
         var mesh = batch.Mesh;
@@ -363,7 +384,7 @@ public partial class GpuHost
     // Mirrors the shadow filter in DrawBatches.
     private bool CastsSunShadow(in Batch batch) => (batch.Passes & RenderPass.Shadow) != 0
         && (batch.ShadowCascades & ((1 << _cascades.Count) - 1)) != 0
-        && batch.Instances.Length != 0 && batch.Mesh.Indices.Length != 0
+        && batch.Instances.Length != 0 && batch.Mesh.IndexCount != 0
         && batch.Mesh.Surface is not (Surface.Water or Surface.Smoke or Surface.Sky);
 
     private void ReleaseStaticCascades(bool forget = true)
@@ -385,7 +406,9 @@ public partial class GpuHost
     }
 
     // A depth-only triangle over the viewport at the far plane, written whatever depth it covers.
-    private nint CreateFillPipeline()
+    private nint CreateFillPipeline() => Pooled(new("fill"), BuildFillPipeline);
+
+    private nint BuildFillPipeline()
     {
         var vertex = Shader("fill.vert", GPUShaderStage.Vertex);
         nint fragment = 0;
@@ -394,6 +417,7 @@ public partial class GpuHost
             fragment = Shader("shadow.frag", GPUShaderStage.Fragment);
             var info = new GPUGraphicsPipelineCreateInfo
             {
+                Name = "shadow fill",
                 VertexShader = vertex,
                 FragmentShader = fragment,
                 PrimitiveType = GPUPrimitiveType.TriangleList,
@@ -416,7 +440,7 @@ public partial class GpuHost
         ReleaseTarget(_sceneDepth);
         _sceneDepth = 0;
         ReleaseStaticCascades();
-        if (_fillPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _fillPipeline);
+        if (_fillPipeline != 0) ReleasePipeline(_fillPipeline);
         _fillPipeline = 0;
     }
 

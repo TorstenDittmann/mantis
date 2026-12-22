@@ -58,6 +58,12 @@ public static unsafe partial class Api
         /// <summary>Shader modules reused from the cache and compiled at use.</summary>
         public int ModulesReused { get; init; }
         public int ModulesCompiled { get; init; }
+        /// <summary>
+        /// Pipelines compiled ahead of their first draw by <see cref="BuildGPUPlannedPipelines"/>, and the time it took.
+        /// <see cref="Compiled"/> leaves them out, except in the browser, where the page counts both.
+        /// </summary>
+        public int Prepared { get; init; }
+        public double PreparedMs { get; init; }
         /// <summary>Entries the cache holds now.</summary>
         public int Entries { get; init; }
         /// <summary>The last error reading or writing the cache folder, which turns the cache off.</summary>
@@ -66,8 +72,9 @@ public static unsafe partial class Api
 
     private sealed class PipelineCounters
     {
-        public int Hits, Compiled, ModulesReused, ModulesCompiled, Loaded, Pruned, Warmed, SlowCompiles;
-        public double CompileMs, WarmMs, MaxCompileMs;
+        public int Hits, Compiled, ModulesReused, ModulesCompiled, Loaded, Pruned, Warmed, SlowCompiles, Prepared;
+        public double CompileMs, WarmMs, MaxCompileMs, PreparedMs;
+        public readonly List<GPUPipelineBuild> Builds = [];
         public string? Invalidated, Error;
     }
 
@@ -86,7 +93,10 @@ public static unsafe partial class Api
         public readonly Dictionary<string, CacheEntry> Entries = [];
         // Pipelines compiled when the cache opened, by key, and shader modules by the hash of their text.
         public readonly Dictionary<string, nint> Warm = [];
+        // Lock Modules to use it, since builder threads share it.
         public readonly Dictionary<string, nint> Modules = [];
+        // Shader text read for recorded recipes, until the warm-up finished.
+        public readonly Dictionary<string, ShaderSource> Sources = [];
         // Keys a deferred warm-up has yet to compile, in order, and the warm keys handed out at least once.
         public readonly Queue<string> Pending = [];
         public readonly HashSet<string> Served = [];
@@ -143,34 +153,83 @@ public static unsafe partial class Api
     }
 
     /// <summary>
-    /// Compile recorded pipelines that a deferred warm-up has not reached yet, until about
-    /// <paramref name="budgetMs"/> passed. Returns how many remain. Cheap when none do.
+    /// Compile recorded pipelines that a deferred warm-up has not reached yet, on other threads. This call only hands
+    /// them over and takes the finished ones, for about <paramref name="budgetMs"/>, so a slow driver does not hold the
+    /// frame. With an infinite budget it returns when all are ready. Returns how many remain. Cheap when none do.
     /// </summary>
     public static int WarmGPUPipelines(nint device, double budgetMs)
     {
         var owner = Get<Device>(device);
-        if (owner.Cache is not { } cache || cache.Pending.Count == 0) return 0;
+        var builder = owner.Builder;
+        if (owner.Cache is not { } cache || cache.Pending.Count + builder.Warming.Count == 0) return 0;
         var counters = owner.Pipelines;
+        bool wait = double.IsPositiveInfinity(budgetMs);
         long start = Stopwatch.GetTimestamp();
-        while (cache.Pending.TryDequeue(out var key))
+        double before = counters.WarmMs;
+        foreach (var job in builder.Warming.Values.Where(j => j.Done).ToArray()) FinishWarm(owner, cache, job);
+        while ((wait || builder.Warming.Count < 4 * builder.Limit) && cache.Pending.TryDequeue(out var key))
         {
             // Pipelines compiled at first use in the meantime, or pruned, need nothing more.
             if (cache.Entries.TryGetValue(key, out var entry) && !cache.Warm.ContainsKey(key) && !cache.Served.Contains(key))
             {
-                var handle = Precompile(owner, cache, entry);
-                if (handle != 0) cache.Warm[key] = handle;
+                Pipeline? pipeline = null;
+                try { pipeline = FromRecipe(owner, cache, entry.Recipe); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                if (pipeline == null) Prune(owner, cache, key);
                 else
                 {
-                    cache.Entries.Remove(key);
-                    counters.Pruned++;
-                    cache.Dirty = true;
+                    var job = new PipelineJob(pipeline, entry.Fragment, entry.Vertex, Layouts(pipeline, entry.Fragment, entry.Vertex)) { Key = key };
+                    builder.Warming.Add(key, job);
+                    builder.Start(job);
                 }
             }
             if (Stopwatch.GetElapsedTime(start).TotalMilliseconds >= budgetMs) break;
         }
-        counters.Warmed = cache.Warm.Count;
-        counters.WarmMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-        return cache.Pending.Count;
+        if (wait)
+        {
+            foreach (var job in builder.Warming.Values.ToArray())
+            {
+                job.Finish();
+                FinishWarm(owner, cache, job);
+            }
+            // Several threads worked on it, so report what the caller waited.
+            counters.WarmMs = before + Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        }
+        int left = cache.Pending.Count + builder.Warming.Count;
+        if (left == 0) DropSources(cache);
+        return left;
+    }
+
+    private static void FinishWarm(Device device, PipelineCache cache, PipelineJob job)
+    {
+        device.Builder.Warming.Remove(job.Key!);
+        device.Pipelines.WarmMs += job.Ms;
+        if (job.Handle == 0) Prune(device, cache, job.Key!);
+        else cache.Warm[job.Key!] = job.Handle;
+        device.Pipelines.Warmed = cache.Warm.Count;
+    }
+
+    private static void Prune(Device device, PipelineCache cache, string key)
+    {
+        cache.Entries.Remove(key);
+        device.Pipelines.Pruned++;
+        cache.Dirty = true;
+    }
+
+    private static void DropSources(PipelineCache cache)
+    {
+        foreach (var source in cache.Sources.Values) source.Release();
+        cache.Sources.Clear();
+    }
+
+    // A draw wants a pipeline the deferred warm-up handed over. Finish that one instead of compiling it twice.
+    private static void TakeWarm(Device device, PipelineCache cache, string key)
+    {
+        if (!device.Builder.Warming.TryGetValue(key, out var job)) return;
+        long start = Stopwatch.GetTimestamp();
+        job.Finish();
+        device.Pipelines.CompileMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        FinishWarm(device, cache, job);
     }
 
     /// <summary>Write the cache index if pipelines were recorded or used since the last write. Cheap otherwise.</summary>
@@ -219,6 +278,13 @@ public static unsafe partial class Api
     /// </summary>
     public static bool TakeGPUHeldDraws() => W.IsBrowser && N.Browser.TakeHeldDraws();
 
+    /// <summary>
+    /// Pipelines compiled at first use since the device opened, and the time that took, without the cost of
+    /// <see cref="GetGPUPipelineStats"/>. The browser compiles on its own threads, so it reports only the time of the calls.
+    /// </summary>
+    public static (int Compiled, double CompileMs) GetGPUPipelineCompiles(nint device) =>
+        Get<Device>(device).Pipelines is var c ? (c.Compiled, c.CompileMs) : default;
+
     /// <summary>Pipeline creation counters for the device. In the browser they come from the page's cache.</summary>
     public static GPUPipelineStats GetGPUPipelineStats(nint device)
     {
@@ -236,7 +302,7 @@ public static unsafe partial class Api
             WarmMs = c.WarmMs,
             Hits = c.Hits,
             Served = owner.Cache?.Served.Count(owner.Cache.Warm.ContainsKey) ?? 0,
-            Pending = owner.Cache?.Pending.Count ?? 0,
+            Pending = (owner.Cache?.Pending.Count ?? 0) + owner.Builder.Warming.Count,
             Deferred = owner.Cache?.Deferred ?? false,
             Compiled = c.Compiled,
             CompileMs = c.CompileMs,
@@ -244,6 +310,8 @@ public static unsafe partial class Api
             SlowCompiles = c.SlowCompiles,
             ModulesReused = c.ModulesReused,
             ModulesCompiled = c.ModulesCompiled,
+            Prepared = c.Prepared,
+            PreparedMs = c.PreparedMs,
             Entries = owner.Cache?.Entries.Count ?? 0,
             Error = c.Error
         };
@@ -272,6 +340,8 @@ public static unsafe partial class Api
             // The browser compiles off the calling thread, so only the page knows which pipelines were new.
             Compiled = Int("compiled"),
             CompileMs = local.CompileMs,
+            Prepared = local.Prepared,
+            PreparedMs = local.PreparedMs,
             ModulesReused = Int("modulesReused"),
             ModulesCompiled = Int("modulesCompiled"),
             Entries = Int("entries"),
@@ -347,40 +417,41 @@ public static unsafe partial class Api
         return Hash(data);
     }
 
-    // A shader module for this WGSL. With a cache, identical text shares one module and its text is stored.
-    private static nint Module(Device device, ReadOnlySpan<byte> code, out string? hash)
+    // A shader module for this WGSL, and the time it took. With a cache, identical text shares one module and its text
+    // is stored. Builder threads call this too. A module a warm-up loads for a recorded recipe counts as neither new nor reused.
+    private static nint Module(Device device, ReadOnlySpan<byte> code, string? hash, out double ms, bool recorded = false)
     {
-        hash = null;
+        ms = 0;
         var cache = device.Cache;
-        if (cache != null)
-        {
-            hash = Hash(code);
-            if (cache.Modules.TryGetValue(hash, out var shared))
-            {
-                W.ShaderModuleAddRef(shared);
-                device.Pipelines.ModulesReused++;
-                return shared;
-            }
-        }
+        if (cache != null && hash != null)
+            lock (cache.Modules)
+                if (cache.Modules.TryGetValue(hash, out var shared))
+                {
+                    W.ShaderModuleAddRef(shared);
+                    if (!recorded) Interlocked.Increment(ref device.Pipelines.ModulesReused);
+                    return shared;
+                }
         long start = Stopwatch.GetTimestamp();
         nint module = CompileModule(device, code);
-        device.Pipelines.CompileMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         if (module == 0) return 0;
-        device.Pipelines.ModulesCompiled++;
+        if (!recorded) Interlocked.Increment(ref device.Pipelines.ModulesCompiled);
         if (cache != null && hash != null)
-        {
-            try
+            lock (cache.Modules)
             {
-                string path = ShaderPath(cache, hash);
-                if (!File.Exists(path)) WriteAtomic(path, code.ToArray());
+                // Another thread may have compiled the same text meanwhile.
+                if (!cache.Modules.TryAdd(hash, module)) return module;
+                W.ShaderModuleAddRef(module);
+                try
+                {
+                    string path = ShaderPath(cache, hash);
+                    if (!File.Exists(path)) WriteAtomic(path, code.ToArray());
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    device.Pipelines.Error = e.Message;
+                }
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                device.Pipelines.Error = e.Message;
-            }
-            W.ShaderModuleAddRef(module);
-            cache.Modules[hash] = module;
-        }
         return module;
     }
 
@@ -470,14 +541,14 @@ public static unsafe partial class Api
                 DepthArrays = r.ReadUInt16(),
                 Stage = s == 0 ? GPUShaderStage.Vertex : GPUShaderStage.Fragment
             };
-            if (!cache.Modules.TryGetValue(hash, out shader.Module))
+            // Entries share most of their shaders, so read each file once.
+            if (!cache.Sources.TryGetValue(hash, out var source))
             {
                 byte[] code = File.ReadAllBytes(ShaderPath(cache, hash));
                 if (Hash(code) != hash) return null;
-                shader.Module = CompileModule(device, code);
-                if (shader.Module == 0) return null;
-                cache.Modules[hash] = shader.Module;
+                cache.Sources.Add(hash, source = new(code, hash) { Recorded = true });
             }
+            shader.Source = source;
             shaders[s] = shader;
         }
         var info = new GPUGraphicsPipelineCreateInfo { PrimitiveType = (GPUPrimitiveType)r.ReadInt32() };
@@ -530,26 +601,13 @@ public static unsafe partial class Api
         return pipeline;
     }
 
-    // Compile one recorded pipeline. Returns 0 when its shaders are gone or no longer compile.
-    private static nint Precompile(Device device, PipelineCache cache, CacheEntry entry)
-    {
-        try
-        {
-            var pipeline = FromRecipe(device, cache, entry.Recipe);
-            return pipeline == null ? 0 : Compile(pipeline, entry.Fragment, entry.Vertex)?.Handle ?? 0;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return 0;
-        }
-    }
-
     // The variant for these signatures: from the warm cache, or compiled now and recorded.
     private static Variant? Obtain(Pipeline pipeline, ulong fragmentSignature, ulong vertexSignature)
     {
         var device = pipeline.Device;
         var cache = device.Cache;
         string? key = cache != null && pipeline.Recipe != null ? Key(pipeline.Recipe, fragmentSignature, vertexSignature) : null;
+        if (key != null) TakeWarm(device, cache!, key);
         if (key != null && cache!.Warm.TryGetValue(key, out var warm))
         {
             var (vertexTextures, fragmentTextures, _) = Layouts(pipeline, fragmentSignature, vertexSignature);
@@ -563,32 +621,52 @@ public static unsafe partial class Api
             }
             return new Variant { Handle = warm, VertexTextures = vertexTextures, FragmentTextures = fragmentTextures };
         }
+        var (vertexLayout, fragmentLayout, layout) = Layouts(pipeline, fragmentSignature, vertexSignature);
+        double fragmentMs = 0;
+        nint vertexModule = LoadVertexModule(pipeline, LayoutOf(vertexSignature), out double vertexMs);
+        nint fragmentModule = vertexModule == 0 ? 0 : LoadModule(device, pipeline.Fragment, out fragmentMs);
         long start = Stopwatch.GetTimestamp();
-        var variant = Compile(pipeline, fragmentSignature, vertexSignature);
+        nint handle = fragmentModule == 0 ? 0 : Compile(pipeline, layout, LayoutOf(vertexSignature), vertexModule, fragmentModule);
         double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-        device.Pipelines.CompileMs += ms;
-        if (variant == null) return null;
-        device.Pipelines.Compiled++;
-        device.Pipelines.MaxCompileMs = Math.Max(device.Pipelines.MaxCompileMs, ms);
-        if (ms > SlowCompileMs) device.Pipelines.SlowCompiles++;
+        if (vertexModule != 0) W.ShaderModuleRelease(vertexModule);
+        if (fragmentModule != 0) W.ShaderModuleRelease(fragmentModule);
+        double modules = vertexMs + fragmentMs;
+        device.Pipelines.CompileMs += modules;
+        if (handle == 0) return null;
+        CountFirstUse(device.Pipelines, ms);
+        Record(pipeline, fragmentSignature, vertexSignature, ms + modules, prepared: false);
+        return new Variant { Handle = handle, VertexTextures = vertexLayout, FragmentTextures = fragmentLayout };
+    }
+
+    private static void CountFirstUse(PipelineCounters counters, double ms)
+    {
+        counters.Compiled++;
+        counters.CompileMs += ms;
+        counters.MaxCompileMs = Math.Max(counters.MaxCompileMs, ms);
+        if (ms > SlowCompileMs) counters.SlowCompiles++;
+    }
+
+    // Report a pipeline this run compiled and remember its recipe for the next one.
+    private static void Record(Pipeline pipeline, ulong fragmentSignature, ulong vertexSignature, double ms, bool prepared)
+    {
+        pipeline.Device.Pipelines.Builds.Add(new(pipeline.Info.Name ?? "unnamed", ms, prepared));
+        if (pipeline.Device.Cache is not { } cache || pipeline.Recipe == null) return;
+        string key = Key(pipeline.Recipe, fragmentSignature, vertexSignature);
         // A deferred warm-up skips a recipe compiled here.
-        if (key != null) cache!.Served.Add(key);
-        if (key != null)
+        cache.Served.Add(key);
+        cache.Entries[key] = new CacheEntry
         {
-            cache!.Entries[key] = new CacheEntry
-            {
-                VertexShader = pipeline.Vertex.Hash!, FragmentShader = pipeline.Fragment.Hash!,
-                Recipe = pipeline.Recipe!, Fragment = fragmentSignature, Vertex = vertexSignature
-            };
-            cache.Dirty = true;
-        }
-        return variant;
+            VertexShader = pipeline.Vertex.Hash!, FragmentShader = pipeline.Fragment.Hash!,
+            Recipe = pipeline.Recipe, Fragment = fragmentSignature, Vertex = vertexSignature
+        };
+        cache.Dirty = true;
     }
 
     private static void CloseCache(Device device)
     {
         if (device.Cache is not { } cache) return;
         foreach (var handle in cache.Warm.Values) W.RenderPipelineRelease(handle);
+        DropSources(cache);
         foreach (var module in cache.Modules.Values) W.ShaderModuleRelease(module);
         cache.Warm.Clear();
         cache.Modules.Clear();

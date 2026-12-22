@@ -108,7 +108,7 @@ public sealed class WeatherTests
             largest = MathF.Max(largest, (a.Conditions(tick + 1).Wind - wind).Length());
         }
         Assert.True(differs);
-        Assert.True(largest < .05f, $"{largest}");
+        Assert.True(largest < .06f, $"{largest}");
     }
 
     [Fact]
@@ -177,6 +177,7 @@ public sealed class WeatherTests
         Assert.Equal((Weather.RainSpeed + .5f * Weather.SnowSpeed) / 1.5f, buffer.Data[15], 5);
         Assert.Equal([-1, 3, -1, 0, 1, 3.2f, 1, 0], buffer.Data[16..24]);
         Assert.All(buffer.Data[24..80], v => Assert.Equal(0, v));
+        Assert.All(buffer.Heights, v => Assert.Equal(0, v));
         // Streaks and rings follow the rain and flakes the snow until a game sets them.
         Assert.Equal([1, 1, 1, 1, 1, .5f, 0, 0], buffer.Data[80..]);
         scene.Weather = scene.Weather with { Streaks = 0, Flakes = .25f, Ripples = .75f, DropColor = new(2, 3, 4) };

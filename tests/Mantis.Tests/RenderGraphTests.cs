@@ -6,6 +6,7 @@ using Stage = Mantis.Rendering.FrameStage;
 
 namespace Mantis.Tests;
 
+[Collection(nameof(AllocationTests))]
 public sealed class RenderGraphTests
 {
     private const Resource External = Resource.Geometry | Resource.Atlas;

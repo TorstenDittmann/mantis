@@ -49,7 +49,7 @@ public sealed record SurfaceMaps(TextureMap? BaseColor = null, TextureMap? Norma
     {
         if (!scene.Lighting.HasValue || batch.Mesh.Material is not { Region: null })
             throw new ArgumentException("Surface maps require a lit PBR material without a packed atlas region.");
-        if (batch.Mesh.Uv1?.Length != batch.Mesh.Vertices.Length)
+        if (batch.Mesh.Uv1?.Length != batch.Mesh.VertexCount)
             throw new ArgumentException("Mapped vertices require one secondary UV pair each.");
         if ((uint)Alpha > (uint)AlphaMode.Blend || !float.IsFinite(Cutoff) || Cutoff < 0)
             throw new ArgumentException("Invalid material alpha mode or cutoff.");

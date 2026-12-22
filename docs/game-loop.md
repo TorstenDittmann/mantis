@@ -124,12 +124,15 @@ Focus loss leaves sound playing, as in the generated desktop host, while `Action
 | `--capture FILE.png` | Write a frame to a new PNG with a JSON receipt beside it |
 | `--capture-frame N` | The frame to capture, counted from 0. Defaults to the last of `--frames`. |
 | `--profile` | Time every frame and add statistics to the report |
+| `--trace FILE.json` | Write a [frame trace](frame-traces.md) on exit: where the time of the frames around the slowest ones went |
 | `--reload SIGNAL` | Reload assets from the signal file of `mantis play --watch` |
 | `--watch-assets DIR` | Reload assets whenever a file under DIR changes |
 | `--reload-captures DIR` | Capture the frame after each reload outcome to `DIR/reload-NNNNNN.png`, named by the revision, and record it in the outcome |
 | `--mute` | Start with sound muted |
 | `--record-audio FILE.wav` | Write what the audio device plays to a new WAV file |
 | `--audio-trace FILE.json` | Write every voice command and add their hash to the report, as [above](#sound-and-rumble) |
+
+Two choices have no option on the command line. `LoopOptions.AntialiasLitScenes` turns multisampling on or off for every lit scene; left null, the [quality preset](render-profiling.md#choose-quality) decides. `host.Renderer.Prepare(scene)` builds the shaders of a scene [before it shows](pipeline-cache.md#prepare-what-a-game-will-need), so new weather does not stall play.
 
 `host.Capture(path)` captures the next presented frame from game code, for example on a screenshot key. `host.Report()` returns frames, ticks, dropped ticks, the driver, draw calls, triangles, captures, reload outcomes and the audio report. With `--profile` it adds the mean, median, 95th percentile and maximum of the frame time, the renderer's CPU submission time and its wait for the GPU:
 

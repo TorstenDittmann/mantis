@@ -31,7 +31,7 @@ public partial class GpuHost
         foreach (var batch in scene.Batches)
         {
             if ((batch.Passes & RenderPass.Color) == 0 || batch.Instances.Length == 0 ||
-                batch.Mesh.Indices.Length == 0) continue;
+                batch.Mesh.IndexCount == 0) continue;
             // Both the camera prepass and the standalone motion pass skip these
             // draws. A colour-only sky must not force a second pass over the world.
             if (batch.Mesh.Shading is { } material && !material.State.WritesDepth(RenderPass.Color)) continue;
@@ -59,6 +59,8 @@ public partial class GpuHost
         if (!MotionInDepthPass && _prepassPipeline == 0) _prepassPipeline = CreatePipeline("shadow", 0, depthOnly: true, samples: samples);
         if (!MotionInDepthPass && _prepassCutoutPipeline == 0 && HasMappedWorld(scene))
             _prepassCutoutPipeline = CreatePipeline("cutout", 1, depthOnly: true, samples: samples);
+        if (!MotionInDepthPass && _prepassImpostorPipeline == 0 && _impostors)
+            _prepassImpostorPipeline = CreatePipeline("impostordepth", 2, depthOnly: true, samples: samples);
         var depth = new GPUDepthStencilTargetInfo
         {
             Texture = WorldDepth, ClearDepth = 1, LoadOp = GPULoadOp.Clear, StoreOp = GPUStoreOp.Store,
@@ -137,6 +139,7 @@ public partial class GpuHost
             fragment = Shader("depth.frag", GPUShaderStage.Fragment, 1, multisampled: 1);
             var info = new GPUGraphicsPipelineCreateInfo
             {
+                Name = "depth resolve",
                 VertexShader = vertex,
                 FragmentShader = fragment,
                 PrimitiveType = GPUPrimitiveType.TriangleList,
@@ -160,15 +163,16 @@ public partial class GpuHost
     // The prepass programs follow the lit sample count, so they go with the lit color programs.
     private void ReleasePrepass()
     {
-        if (_prepassPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _prepassPipeline);
-        if (_prepassCutoutPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _prepassCutoutPipeline);
-        _prepassPipeline = _prepassCutoutPipeline = 0;
+        if (_prepassPipeline != 0) ReleasePipeline(_prepassPipeline);
+        if (_prepassCutoutPipeline != 0) ReleasePipeline(_prepassCutoutPipeline);
+        if (_prepassImpostorPipeline != 0) ReleasePipeline(_prepassImpostorPipeline);
+        _prepassPipeline = _prepassCutoutPipeline = _prepassImpostorPipeline = 0;
         ReleaseCulled(_prepassCutoutCulled);
     }
 
     private void ReleaseDepthResolve()
     {
-        if (_depthResolvePipeline != 0) ReleaseGPUGraphicsPipeline(_device, _depthResolvePipeline);
+        if (_depthResolvePipeline != 0) ReleasePipeline(_depthResolvePipeline);
         _depthResolvePipeline = 0;
     }
 }

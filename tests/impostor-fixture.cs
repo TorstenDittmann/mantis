@@ -1,0 +1,233 @@
+using System.Numerics;
+using System.Text.Json.Nodes;
+using Mantis.Core;
+using Mantis.Rendering;
+#if WEB
+using System.Runtime.InteropServices.JavaScript;
+using Mantis.Web;
+[assembly: System.Runtime.Versioning.SupportedOSPlatform("browser")]
+#else
+using Mantis.Native;
+#endif
+
+namespace Mantis.Probe;
+
+// A leafy tree as a mesh and as an impostor in the same places, and thin sheets in front of a light. See impostor-smoke.cs.
+public static partial class Program
+{
+    private const int Width = 480, Height = 270;
+    private static readonly PbrMaterial Leaf = new(Vector4.One, 0, .75f) { Translucency = new(.45f, .5f, .2f), TranslucencyDepth = 1.5f };
+    private static readonly Mesh Trunk = MakeTrunk(), Crown = MakeCrown(Leaf, 700);
+    private static readonly Vector3 Sway = new(1.2f, 6, 1.5f);
+    private static readonly Impostor Card = Impostor.Bake([Trunk, Crown], new() { Columns = 16, Rows = 4, Elevation = 1.2f, Size = 256, Sway = Sway });
+    private static readonly Mesh Ground = Quad(new(-200, 0, 200), new(400, 0, 0), new(0, 0, -400), new(new(.25f, .24f, .2f, 1), 0, 1));
+
+    private static Mesh Quad(Vector3 at, Vector3 right, Vector3 up, PbrMaterial material)
+    {
+        var n = Vector3.Normalize(Vector3.Cross(right, up));
+        return new([new(at, n, Vector4.One, default), new(at + right, n, Vector4.One, default), new(at + right + up, n, Vector4.One, default), new(at + up, n, Vector4.One, default)],
+            [0, 1, 2, 0, 2, 3]) { Material = material };
+    }
+
+    private static Mesh MakeTrunk()
+    {
+        var vertices = new List<Vertex>();
+        var indices = new List<uint>();
+        for (int i = 0; i <= 10; i++)
+        {
+            var (sin, cos) = MathF.SinCos(MathF.Tau * i / 10);
+            Vector3 n = new(cos, 0, -sin);
+            uint k = (uint)vertices.Count;
+            vertices.Add(new(n * .22f, n, Vector4.One, default));
+            vertices.Add(new(n * .1f + new Vector3(0, 4, 0), n, Vector4.One, default));
+            if (i < 10) indices.AddRange([k, k + 2, k + 3, k, k + 3, k + 1]);
+        }
+        return new([.. vertices], [.. indices]) { Material = new PbrMaterial(new(.22f, .14f, .08f, 1), 0, .95f) };
+    }
+
+    // Cards with four leaves each in an egg around the upper trunk.
+    private static Mesh MakeCrown(PbrMaterial material, int cards)
+    {
+        const int size = 64;
+        var pixels = new byte[size * size * 4];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = (x + .5f) / size * 2 - 1, v = (y + .5f) / size * 2 - 1, a = MathF.Atan2(v, u), r = MathF.Sqrt(u * u + v * v);
+                bool leaf = r < .25f + .7f * MathF.Pow(MathF.Abs(MathF.Cos(2 * a)), 1.5f);
+                float vein = MathF.Abs(MathF.Sin(2 * a)) < .1f ? 1.25f : 1;
+                int at = 4 * (y * size + x);
+                (pixels[at], pixels[at + 1], pixels[at + 2], pixels[at + 3]) = ((byte)(90 * vein), (byte)(140 * vein), (byte)(45 * vein), (byte)(leaf ? 255 : 0));
+            }
+        var random = new Random(8);
+        float half = .28f * MathF.Sqrt(700f / cards);
+        var vertices = new List<Vertex>();
+        var indices = new List<uint>();
+        for (int i = 0; i < cards; i++)
+        {
+            float up = 2 * random.NextSingle() - 1, turn = MathF.Tau * random.NextSingle(), away = MathF.Pow(random.NextSingle(), .4f);
+            float flat = MathF.Sqrt(1 - up * up);
+            var o = new Vector3(flat * MathF.Cos(turn), up, flat * MathF.Sin(turn));
+            var at = new Vector3(0, 4, 0) + o * away * new Vector3(1.7f, 2, 1.7f);
+            var n = Vector3.Normalize(o + new Vector3(random.NextSingle() - .5f, random.NextSingle() - .2f, random.NextSingle() - .5f) * 1.4f);
+            var right = Vector3.Normalize(Vector3.Cross(MathF.Abs(n.Y) < .9f ? Vector3.UnitY : Vector3.UnitX, n)) * half;
+            var top = Vector3.Normalize(Vector3.Cross(n, right)) * half;
+            uint k = (uint)vertices.Count;
+            vertices.Add(new(at - right - top, n, Vector4.One, new(0, 1)));
+            vertices.Add(new(at + right - top, n, Vector4.One, new(1, 1)));
+            vertices.Add(new(at + right + top, n, Vector4.One, new(1, 0)));
+            vertices.Add(new(at - right + top, n, Vector4.One, new(0, 0)));
+            indices.AddRange([k, k + 1, k + 2, k, k + 2, k + 3]);
+        }
+        return new([.. vertices], [.. indices])
+        {
+            Material = material, Uv1 = new Vector2[vertices.Count],
+            Maps = new(new TextureMap(new Atlas(size, size, pixels), 0, 33071, 33071), Alpha: AlphaMode.Mask, DoubleSided: true)
+        };
+    }
+
+    // Name, eye, target, direction to the sun.
+    private static readonly (string Name, Vector3 Eye, Vector3 Sun)[] Views =
+    [
+        ("front", new(2, 3, 26), new(.3f, .6f, .75f)), ("back", new(-3, 3, 26), new(.1f, .5f, -.85f)),
+        ("above", new(18, 17, 14), new(-.6f, .7f, .2f)), ("snow", new(-20, 5, 16), new(.2f, .7f, .6f)),
+        ("night", new(10, 4, 23), default), ("sway", new(-14, 5, 21), new(.7f, .6f, .3f)),
+    ];
+    private static readonly Batch[] MeshTrees, CardTrees;
+
+    static Program()
+    {
+        Instance[] trees = [Tree(new(-5.5f, 0, 0), .9f, .4f, new(1, 1, 1)), Tree(new(0, 0, -1), 1.1f, 2.1f, new(1.1f, .9f, .7f)), Tree(new(5.5f, 0, 1), .8f, 4, new(.8f, 1, .9f))];
+        // All levels of a plant share a caster, as in TerrainFoliage.
+        var caster = new Batch(Card.Shadow, trees) { Passes = RenderPass.Shadow };
+        MeshTrees = [new(Trunk, trees) { Passes = RenderPass.Color }, new(Crown, trees) { Passes = RenderPass.Color }, caster];
+        CardTrees = [new(Card.Mesh, trees) { Passes = RenderPass.Color }, caster];
+        static Instance Tree(Vector3 at, float scale, float turn, Vector3 tint) =>
+            new(Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at), new(tint, 1));
+    }
+
+    private static Scene Look(string mode, int view, int step)
+    {
+        var (name, eye, sun) = Views[view];
+        float time = step / 30f;
+        if (name == "sway") eye += new Vector3(.12f * step, 0, 0);
+        if (sun != default) sun = Vector3.Normalize(sun);
+        var target = new Vector3(0, 2.8f, 0);
+        var scene = new Scene
+        {
+            ViewProjection = Matrix4x4.CreateLookAt(eye, target, Vector3.UnitY) * Matrix4x4.CreatePerspectiveFieldOfView(.55f, (float)Width / Height, .5f, 120),
+            Lighting = new(Lighting.DirectionalShadow(default, sun == default ? Vector3.UnitY : sun, 14), new(eye, time), new(sun, 1), default, new(.5f, .6f, .75f, .004f)),
+            SunShadows = sun == default ? null : new() { Cascades = 2, Distance = 60, Resolution = 1024, ContactLength = 0 },
+            ClearColor = new(.45f, .58f, .75f, 1),
+        };
+        if (name == "snow") scene.Weather = new() { SnowCover = .75f, Wetness = .3f };
+        if (name == "night") scene.LocalLights = [LocalLight.Point(new(1, 1.5f, 3.5f), new(60, 45, 25), 16), LocalLight.Point(new(-3, 3, -5), new(20, 50, 90), 14)];
+        if (name == "sway")
+        {
+            scene.Wind = new() { Velocity = new(9, 3), Travel = new(9 * time, 3 * time) };
+            scene.Temporal = new();
+        }
+        scene.Batches.Add(new(Ground, [new(Matrix4x4.Identity, Vector4.One)]));
+        if (mode != "empty") scene.Batches.AddRange(mode == "mesh" ? MeshTrees : CardTrees);
+        return scene;
+    }
+
+    // A wood that begins where a tree is 60 pixels high, drawn with the leafy meshes, with few large leaves as the
+    // simplest mesh, or with cards.
+    private static Scene Wood(string mode, int step)
+    {
+        const int across = 60, deep = 40;
+        var random = new Random(5);
+        var trees = new Instance[across * deep];
+        for (int i = 0; i < trees.Length; i++)
+        {
+            float x = (i % across - across / 2 + random.NextSingle()) * 5, z = -(i / across + random.NextSingle()) * 5;
+            trees[i] = new(Matrix4x4.CreateScale(.8f + .5f * random.NextSingle()) * Matrix4x4.CreateRotationY(7 * random.NextSingle())
+                * Matrix4x4.CreateTranslation(x, 0, z), new(.8f + .3f * random.NextSingle(), 1, .8f, 1));
+        }
+        var eye = new Vector3(.5f * step, 14, 75);
+        var sun = Vector3.Normalize(new(.4f, .6f, .5f));
+        var scene = new Scene
+        {
+            ViewProjection = Matrix4x4.CreateLookAt(eye, new(0, 0, -30), Vector3.UnitY) * Matrix4x4.CreatePerspectiveFieldOfView(.6f, 16 / 9f, 1, 400),
+            Lighting = new(Lighting.DirectionalShadow(default, sun, 200), new(eye, 0), new(sun, 1), default, new(.5f, .6f, .75f, .002f)),
+            SunShadows = new() { Cascades = 1, Distance = 60, Resolution = 512, ContactLength = 0 },
+            ClearColor = new(.45f, .58f, .75f, 1),
+        };
+        scene.Batches.Add(new(Ground, [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Color });
+        Mesh[] meshes = mode switch { "wood-mesh" => [Trunk, Crown], "wood-simple" => [Trunk, Simple], _ => [Card.Mesh] };
+        foreach (var mesh in meshes) scene.Batches.Add(new(mesh, trees) { Passes = RenderPass.Color, StaticTransforms = true });
+        return scene;
+    }
+    private static readonly Mesh Simple = MakeCrown(Leaf, 80);
+
+    // Two sheets that face the camera: one passes light and one does not. The sun shines from the camera or from behind.
+    private static Scene Sheets(bool behind)
+    {
+        var sun = Vector3.Normalize(new(0, 0, behind ? -1 : 1));
+        var scene = new Scene
+        {
+            ViewProjection = Matrix4x4.CreateOrthographicOffCenter(-2, 2, -1, 1, 1, 20) with { M43 = 0 },
+            Lighting = new(Matrix4x4.CreateScale(.01f), new(0, 0, 100, 0), new(sun, 1), default, default),
+        };
+        scene.ViewProjection = Matrix4x4.CreateLookAt(new(0, 0, 10), default, Vector3.UnitY) * Matrix4x4.CreateOrthographicOffCenter(-2, 2, -1, 1, 1, 20);
+        var plain = new PbrMaterial(new(.5f, .5f, .5f, 1), 0, 1);
+        var one = new Instance[] { new(Matrix4x4.Identity, Vector4.One) };
+        scene.Batches.Add(new(Quad(new(-2, -1, 0), new(2, 0, 0), new(0, 2, 0), plain), one) { Passes = RenderPass.Color });
+        scene.Batches.Add(new(Quad(new(0, -1, 0), new(2, 0, 0), new(0, 2, 0), plain with { Translucency = new(.6f, .3f, 0) }), one) { Passes = RenderPass.Color });
+        return scene;
+    }
+
+    /// <summary>Six views with six steps in the last, then the sheets.</summary>
+    private const int Shots = 13;
+    private static Scene Frame(string mode, int i) => i < 5 ? Look(mode, i, 0) : i < 11 ? Look(mode, 5, i - 5) : Sheets(i == 12);
+#if WEB
+    private static readonly WebRenderer Renderer = new();
+    public static void Main() { }
+
+    [JSExport]
+    public static string Render(string mode, int frame)
+    {
+        Renderer.Render(Frame(mode, frame));
+        return Renderer.Host.ProfileJson();
+    }
+#else
+    public static void Main(string[] args)
+    {
+        if (args[0].StartsWith("wood"))
+        {
+            // Offscreen frames wait for the device, so a frame takes as long as its drawing. Moving the eye keeps nothing.
+            using var wide = new NativeHost(1920, 1080, true, "Wood", "review");
+            var scenes = Enumerable.Range(0, 24).Select(i => Wood(args[0], i)).ToArray();
+            foreach (var scene in scenes[..4]) wide.Draw(scene, null);
+            var times = new List<double>();
+            foreach (var scene in scenes[4..])
+            {
+                long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                wide.Draw(scene, null);
+                times.Add(System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+            }
+            times.Sort();
+            wide.Draw(scenes[0], $"{args[0]}.png");
+            var result = JsonNode.Parse(wide.ProfileJson())!;
+            result["ms"] = times[times.Count / 2];
+            Console.WriteLine(result.ToJsonString());
+            return;
+        }
+        using var host = new NativeHost(Width, Height, true, "Impostors", "review") { CaptureMotion = true };
+        for (int i = 0; i < Shots; i++)
+        {
+            host.Draw(Frame(args[0], i), $"{args[0]}-{i}.png");
+            var report = JsonNode.Parse(host.ProfileJson())!;
+            if (i == 10)
+            {
+                // The mean motion of the pixels that both modes cover is compared.
+                var motion = host.MotionVectors!;
+                report["motion"] = new JsonArray([.. Enumerable.Range(0, motion.Length / 4).Where(p => p % 7 == 0)
+                    .Select(p => (JsonNode)new JsonArray(motion[4 * p], motion[4 * p + 1], motion[4 * p + 2]))]);
+            }
+            Console.WriteLine(report.ToJsonString());
+        }
+    }
+#endif
+}

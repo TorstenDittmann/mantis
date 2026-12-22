@@ -113,7 +113,7 @@ Issues: [`ENV-02`](https://github.com/TorstenDittmann/mantis/issues/284) · [`SK
 
 #### Water
 
-[First Light](../samples/FirstLight#water-and-spray) demonstrates rock deflection, breaking waves and foam at a plunge pool on the standard desktop and browser hosts. The sample uses fixed terrain and a steady current. The shared engine, underwater and interactive checks below remain open.
+[Water](water.md) covers ENV-03 and WATER-01. [Tidewater](../samples/Tidewater) sends crates down a river into a cove, where the tide lifts a boat and the camera crosses the waterline. Its [test](../tests/water-smoke.cs) compares low and high tide, the view under water, and the tracks of a crate, a boat and a splash across frame rates. [First Light](../samples/FirstLight#water-and-spray) shows breaking waves at a plunge pool with its own shaders.
 
 Issues: [`ENV-03`](https://github.com/TorstenDittmann/mantis/issues/287) · [`WATER-01`](https://github.com/TorstenDittmann/mantis/issues/288)
 
@@ -122,6 +122,8 @@ Issues: [`ENV-03`](https://github.com/TorstenDittmann/mantis/issues/287) · [`WA
 Issues: [`VFX-01`](https://github.com/TorstenDittmann/mantis/issues/289) · [`VFX-02`](https://github.com/TorstenDittmann/mantis/issues/290) · [`VFX-03`](https://github.com/TorstenDittmann/mantis/issues/291)
 
 Start with [The Crossing](../samples/Crossing). Recreate one smoke burst through the reusable emitter API and use the existing breach tick as a timing reference. Let gameplay own damaging impacts and collision. Reconstruct cosmetic effects from recorded events with a documented warmup window where necessary.
+
+[Fire, smoke and explosions](fire-and-smoke.md) are ready to use, and [Tinderbox](../samples/Tinderbox) blows up a breakable store with them. The [render check](../tests/vfx-smoke.cs) draws every effect against white and black walls.
 
 [Impact effects](impacts.md) rebuild a projectile's trail, spark ribbons, particles, a decal, debris, a shock ring and a flash from one recorded event at any time. The Crossing's breach uses them, and the [replay check](../tests/impacts-smoke.cs) seeks and cuts through a wall impact on the desktop and in the browser.
 
@@ -138,6 +140,8 @@ Issues: [`ANIM-01`](https://github.com/TorstenDittmann/mantis/issues/292) · [`A
 Issues: [`PHYS-01`](https://github.com/TorstenDittmann/mantis/issues/301) · [`PHYS-02`](https://github.com/TorstenDittmann/mantis/issues/302) · [`PHYS-03`](https://github.com/TorstenDittmann/mantis/issues/303) · [`PHYS-04`](https://github.com/TorstenDittmann/mantis/issues/304) · [`PHYS-05`](https://github.com/TorstenDittmann/mantis/issues/305)
 
 [Keystone](../samples/Keystone) is the reference for [breakable structures](structures.md). A hall holds without one pillar, falls without the second and is the same ruin after its area streams out and back.
+
+[Overland](../samples/Overland) is the reference for [wheeled vehicles](physics.md#drive-a-vehicle). A pickup carries loose crates over mounds, through a riverbed with stones and over a hill. The recorded controls give the same drive at every frame rate.
 
 #### AI, sound and camera direction
 
@@ -167,6 +171,8 @@ The [Threshold film](../samples/Threshold) demonstrates the first doorway and a 
 #### Showcase checklist
 
 Issues: [`SHOW-01`](https://github.com/TorstenDittmann/mantis/issues/311) · [`SHOW-02`](https://github.com/TorstenDittmann/mantis/issues/312) · [`SHOW-03`](https://github.com/TorstenDittmann/mantis/issues/313) · [`SHOW-04`](https://github.com/TorstenDittmann/mantis/issues/314) · [`SHOW-05`](https://github.com/TorstenDittmann/mantis/issues/315) · [`SHOW-06`](https://github.com/TorstenDittmann/mantis/issues/316) · [`SHOW-07`](https://github.com/TorstenDittmann/mantis/issues/317)
+
+[After the Rain](../samples/AfterTheRain) covers SHOW-02. One recorded walk down a wet street passes eight lanterns after the rain, in rain, in mist and on dry stone. Its [test](../tests/after-rain-smoke.cs) checks moving reflections, the offscreen fallback, wetness, fog and steady shadows. It [misses 60 FPS](../samples/AfterTheRain/README.md#known-limits) at 1080p on an Apple M3 Pro.
 
 #### Evidence for each showcase
 

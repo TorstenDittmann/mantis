@@ -259,14 +259,13 @@ partial class Film
     // The original film filled the shadows with a cool sky term, (.57 + .56 n.y) times a blue that
     // greys toward the sunrise, and lit everything else with a strong key. A sky whose radiance
     // rises linearly toward the zenith gives exactly that irradiance. Dark ridges below the
-    // horizon give metal something to reflect. Baked once per step of the sunrise.
-    readonly EnvironmentMap?[] fills = new EnvironmentMap?[9];
+    // horizon give metal something to reflect. Only the sky's color changes during the sunrise, so one
+    // bake at load gives every step.
+    EnvironmentMap[]? fills;
+    const int FillSteps = 9;
     EnvironmentMap Fill(int step)
     {
-        if (fills[step] is { } done) return done;
-        float warm = step / (fills.Length - 1f);
-        // The grade warms the whole frame at dawn. The fill stays cool, as in the film.
-        var tint = L(V(.143f, .246f, .377f), V(.154f, .15f, .19f) / V(1.1f, .98f, .84f), warm);
+        if (fills != null) return fills[step];
         const int width = 128, height = 64;
         var sky = new Vector3[width * height];
         for (int y = 0; y < height; y++)
@@ -274,10 +273,13 @@ partial class Film
         {
             float up = Cos(PI * (y + .5f) / height), az = Tau * (x + .5f) / width;
             float crest = .04f + .03f * Sin(az * 3.1f) + .015f * Sin(az * 11.3f + 1.7f);
-            float shade = 1.2f * Max(0, .57f + .84f * up) * (up > crest ? 1 : .55f);
-            sky[y * width + x] = tint * shade;
+            sky[y * width + x] = new(1.2f * Max(0, .57f + .84f * up) * (up > crest ? 1 : .55f));
         }
-        return fills[step] = EnvironmentMap.Bake(width, height, sky, size: 32, samples: 96);
+        var white = EnvironmentMap.Bake(width, height, sky, size: 32, samples: 96);
+        // The grade warms the whole frame at dawn. The fill stays cool, as in the film.
+        fills = [.. Enumerable.Range(0, FillSteps).Select(i =>
+            white.Tinted(L(V(.143f, .246f, .377f), V(.154f, .15f, .19f) / V(1.1f, .98f, .84f), i / (FillSteps - 1f))))];
+        return fills[step];
     }
 
     // Spray hangs where the falls strike the ledge and the pool, thin enough to see the rock through it.
@@ -315,7 +317,7 @@ partial class Film
         var sky = dome.Shading!.With("tone", new Vector4(dawn, 1, 0, 0));
         scene.Batches.Add(new(new Mesh(dome.Vertices, dome.Indices) { Shading = sky }, [new(CreateScale(320) * CreateTranslation(from), Vector4.One)]) { Passes = RenderPass.Color });
         scene.Batches.AddRange(fixedBatches);
-        Cull(from);
+        Cull(from, aspect);
         Animate(from);
         if (time < 21 || time > 26.5f) scene.Batches.Add(motes!.Bind(moteMesh!, RenderPass.Transparent) with { SoftDistance = .2f });
         if (time > 27 && flock != null) scene.Batches.Add(new(flock, [one]) { Passes = RenderPass.Color });
@@ -329,7 +331,7 @@ partial class Film
         scene.Lighting = new(light, new(from, time), new(sun, key), new(feet, 0), new(haze, 0));
         scene.SunShadows = new() { Cascades = 3, Distance = 64, Resolution = 2048 };
         // Exposure scales every light, so the fill is divided by it to keep the film's key-to-fill ratio.
-        scene.Environment = new(Fill((int)MathF.Round(dawn * (fills.Length - 1))), Intensity: 1 / key);
+        scene.Environment = new(Fill((int)MathF.Round(dawn * (FillSteps - 1))), Intensity: 1 / key);
         // The film darkened creases, roots and the ground under stones with screen-space occlusion.
         scene.AmbientOcclusion = new AmbientOcclusion(.6f, 1.6f);
         scene.Atmosphere = new Atmosphere
@@ -338,7 +340,7 @@ partial class Film
             Albedo = V(.88f, .92f, .96f),
             SunIntensity = float.Lerp(.8f, .6f, dawn),
             Ambient = L(V(.05f, .075f, .1f), V(.05f, .042f, .036f), dawn),
-            Distance = 90, Volumes = mist
+            Distance = 90, Volumes = mist, HalfResolution = true
         };
         scene.HdrExposure = .2f;
         scene.Bloom = new Bloom(1.1f, .35f, .72f, .5f);

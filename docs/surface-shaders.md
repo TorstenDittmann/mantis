@@ -28,6 +28,7 @@ void surface(inout Surface s, SurfaceInput i) {
 | `float metallic`, `float roughness` | Factors × packed ORM map or surface metallic-roughness map | Clamped. Roughness has a 0.045 floor. |
 | `float occlusion` | Ambient occlusion with `OcclusionStrength` applied | Clamped to [0, 1]. Scales ambient and environment light. |
 | `vec3 emissive` | Emission factor × packed or surface emissive map | Negative values become zero. |
+| `vec3 translucency` | [`Translucency`](materials.md#let-light-through-leaves-and-cloth) of the factors | Clamped to [0, 1]. Set zero for bark next to leaves. |
 
 | `SurfaceInput i` field | Meaning |
 | --- | --- |
@@ -195,6 +196,10 @@ The engine compiles the function into every program that draws the mesh: the col
 
 Each vertex function is compiled offline with the surface. `prepare` writes seven WGSL vertex programs into the same prepared file and recompiles the surface when either source changes. A compile error names the vertex file and line. Surfaces without a vertex function prepare exactly as before, and their prepared files keep their names. Parameter names `model` and `previousModel` are reserved when a vertex function is present, because the vertex templates define them as macros. Do not declare globals in the vertex file with names the engine vertex templates use, such as `world` or `camera`. The compiler reports such a collision at the line.
 
+### Bend with the wind
+
+`windAt` and `windBend` read the scene's [wind](wind.md), so plants need no sway formula of their own. `windBend` moves a trunk, its branches and its leaves by amounts you give per vertex, and lets grass yield to bodies and blasts.
+
 ### Read textures in a vertex function
 
 A vertex function can read the `"2d"` and `"color"` [textures the surface declares](#bind-textures) and the project's [global textures](#share-global-values) by name. Give the level explicitly with `textureLod`. The picture below holds the height where rain stops, and each splash sits on it:
@@ -319,7 +324,7 @@ var mist = assets.Surface("mist").CreateMaterial(new PbrMaterial(Vector4.One, 0,
     .With("cloud", VolumeTexture.FromSlices(cloudSlices, 32));
 ```
 
-A `TextureMap` carries its sampler: wrap modes and filters as in glTF. A [`VolumeTexture`](../src/Mantis.Rendering/MaterialInputs.cs) holds RGBA8 texels up to 256 on each edge, trilinear by default and repeating on every axis. `FromSlices` stacks the slices of a tall image, so a 32 × 1024 PNG becomes 32 slices of 32 × 32. An unbound texture samples white. A surface with textures draws without `SurfaceMaps`, whose maps use the same slots.
+A `TextureMap` carries its sampler: wrap modes and filters as in glTF. A [`VolumeTexture`](../src/Mantis.Rendering/MaterialInputs.cs) holds RGBA8 texels up to 256 on each edge, trilinear by default and repeating on every axis. `FromSlices` stacks the slices of a tall image, so a 32 × 1024 PNG becomes 32 slices of 32 × 32. An unbound texture samples white. To change a picture often, write into `Atlas.Pixels` and call `MarkPixelsChanged`, which copies them into the same GPU texture. To upload only [the part that changed](surface-maps.md#change-part-of-an-image), call `Update`. A surface with textures draws without `SurfaceMaps`, whose maps use the same slots.
 
 ## Share global values
 

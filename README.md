@@ -11,7 +11,7 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. You write a gam
 - **Runs without a screen.** Simulate, test and inspect a game on a CPU, on your machine or in CI.
 - **One renderer.** Desktop and browser share a WebGPU renderer written in C#.
 
-[Features](#features) · [Quickstart](#quickstart) · [How it works](#how-it-works) · [Documentation](docs/README.md) · [Download the beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.9) · [Roadmap](https://github.com/users/TorstenDittmann/projects/2)
+[Features](#features) · [Quickstart](#quickstart) · [How it works](#how-it-works) · [Documentation](docs/README.md) · [Download the beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.10) · [Roadmap](https://github.com/users/TorstenDittmann/projects/2)
 
 ## Features
 
@@ -23,25 +23,25 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. You write a gam
 
 - **Physics:** rigid bodies, breakable joints and structures, character movement and climbing
 - **Game AI:** behavior trees, sight and hearing, navigation meshes and crowds
-- **Worlds:** heightmap terrain and editable voxels, with streaming and saved edits
+- **Worlds:** heightmap terrain and editable voxels, with streaming and saved edits, and seas and rivers that things float on
 - **Multiplayer:** server authority, client prediction and reconciliation
 - **Rendering:** 2D sprites and 3D meshes, PBR materials, HDR and custom shaders
 - **Lighting:** real-time shadows, reflections, baked indirect light, fog and weather
-- **Effects:** GPU particles, decals, bloom, depth of field and motion blur
+- **Effects:** [fire, smoke and explosions](docs/fire-and-smoke.md), GPU particles, decals, bloom, depth of field and motion blur
 - **Animation:** state machines, blend spaces, full-body IK and retargeting
 - **Audio:** spatial sound, room acoustics, reverb and mixer buses
 - **Input and UI:** keyboard, mouse, gamepad and touch, with menus and HUDs
 - **Assets:** glTF, OBJ and MagicaVoxel import with hot reload on desktop
 - **Debugging:** deterministic replay, tick-by-tick comparison and frame profiling
 
-The [documentation](docs/README.md) has a guide for each of these. Joints, breakable structures, terrain, full-body IK, retargeting, navigation meshes and baked light are included in beta.9.
+The [documentation](docs/README.md) has a guide for each of these. Joints, breakable structures, terrain, water, full-body IK, retargeting, navigation meshes and baked light are included in beta.10.
 
 ## Quickstart
 
-Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.9), [verify the ZIP](docs/beta-start.md#install-the-local-tool) and run these commands in the extracted folder.
+Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.10), [verify the ZIP](docs/beta-start.md#install-the-local-tool) and run these commands in the extracted folder.
 
 ```sh
-dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.9
+dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.10
 ./tools/mantis new MyGame
 ./tools/mantis play --project MyGame --watch
 ```

@@ -11,6 +11,9 @@ public partial class GpuHost
     private bool _rescale;
     private nint _output, _outputDepth;
     private long _drawStart;
+    // The controller moved the scale since the last drawn frame, so its history is stretched instead of dropped.
+    // A new output size or new settings still start again.
+    private bool _keepHistory, _outputResized;
 
     // At scale 1 the world's own color and depth targets are the output.
     private nint Output => _output != 0 ? _output : _color;
@@ -66,6 +69,7 @@ public partial class GpuHost
     private void ApplyRenderScale()
     {
         if (!_rescale && MathF.Abs(_resolution.Scale - RenderScale) < 1e-4f) return;
+        _keepHistory = !_rescale && !_outputResized;
         _rescale = false;
         RenderScale = _resolution.Scale;
         var (width, height) = ResolutionSettings.Size(Width, Height, RenderScale);

@@ -69,7 +69,7 @@ public partial class GpuHost
     {
         foreach (var (volume, handle) in _volumes)
         {
-            if (_neededVolumes.Contains(volume)) continue;
+            if (_preparing || _neededVolumes.Contains(volume)) continue;
             ReleaseGPUTexture(_device, handle);
             _volumes.Remove(volume);
         }

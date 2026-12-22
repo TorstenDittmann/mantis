@@ -15,6 +15,8 @@ public interface IGpuWindow : IDisposable
     SurfaceSource Surface();
     /// <summary>The drawable size in pixels, or zero while minimized.</summary>
     (uint Width, uint Height) Pixels();
+    /// <summary>The refresh rate of the display the window is on, in Hz, or null when unknown.</summary>
+    double? RefreshRate => null;
 }
 
 /// <summary>Draws scenes with WebGPU on the calling thread. Use one host at a time.</summary>
@@ -84,7 +86,8 @@ public partial class GpuHost : IDisposable
             _deviceMs = SinceCreated;
             OpenPipelineCache(window != null);
             _cacheMs = SinceCreated - _deviceMs;
-            AntialiasLitScenes = quality == "auto" ? DefaultMultisampling(Driver) : quality == "cinematic";
+            _antialias = quality == "auto" ? DefaultMultisampling(Driver) : quality == "cinematic";
+            _antialiasFixed = quality != "auto" || Environment.GetEnvironmentVariable("MANTIS_MSAA") is "0" or "1";
             AdaptSamples = window != null && quality == "auto" && Environment.GetEnvironmentVariable("MANTIS_MSAA") is null;
             _resolution = new(DefaultResolution(window != null, quality, SoftwareDriver(Driver)));
 
@@ -177,9 +180,11 @@ public partial class GpuHost : IDisposable
         StaticCascadeBypassed = false;
         ReusedSunDepth = false;
         StaticCascadeCopyBytes = 0;
+        _trace.Enter(FramePhase.Prepare, _drawStart);
         if (_window != null && _presents.Lost && !ExplicitCapture(pngPath) && !ProbeDrawable())
         {
             LastTimings = default;
+            EndTrace(FrameTrace.Result.Skipped);
             return;
         }
         BeginStartupFrame();
@@ -187,6 +192,7 @@ public partial class GpuHost : IDisposable
         {
             ApplySampleCap();
             ApplyRenderScale();
+            TracePose(scene);
             RenderDebug.Saved? debug = _debug != DebugView.None ? RenderDebug.Apply(scene, _debug) : null;
             try { DrawScene(scene, pngPath, start); }
             finally { debug?.Restore(scene); }
@@ -202,9 +208,12 @@ public partial class GpuHost : IDisposable
         finally { CancelProbe(); }
     }
 
+    private readonly WindBuffer _wind = new();
+
     private void DrawScene(Scene scene, string? pngPath, long start)
     {
         var plan = RenderGraph.ForScene(scene);
+        ChooseSamples(scene);
         // Every pass of a temporal frame, the light clusters included, sees the jittered camera. The cascades
         // are fitted to the unjittered camera the game culled with, so their maps can stay cached.
         var fitCamera = scene.ViewProjection;
@@ -214,11 +223,13 @@ public partial class GpuHost : IDisposable
         try
         {
             DrawPlan(scene, plan, pngPath, start, fitCamera);
-            submittedFrame = !HeldFrame;
+            submittedFrame = _preparing || !HeldFrame;
         }
         finally
         {
             EndReflections(submittedFrame);
+            _keepHistory = _outputResized = false;
+            if (submittedFrame) _wind.Submitted();
             if (unjittered is { } camera)
             {
                 scene.ViewProjection = camera;
@@ -244,11 +255,13 @@ public partial class GpuHost : IDisposable
         if (_motion == 0) MotionInDepthPass = false;
         PrepareAtmosphere(scene);
         PrepareAccumulation(plan);
-        if (plan.Has(FrameStage.Shadow)) PrepareSunMap(plan);
+        if (plan.Has(FrameStage.Shadow)) PrepareSunMap(plan, scene);
         if (_cascades.Count == 0 && (_staticMap != 0 || _seenCasters.Count != 0)) ReleaseStaticCascades();
         PrepareReflections(plan, scene);
         _localLights.Update(scene, _refractionColor != 0);
-        PrepareLocalShadows();
+        _anyLocalLights = scene.LocalLights.Length > 0;
+        _wind.Update(scene);
+        PrepareLocalShadows(scene);
         PrepareViews(scene);
         PrepareEffects(plan, scene);
         _activeEffects.Clear();
@@ -256,35 +269,47 @@ public partial class GpuHost : IDisposable
         // Without a prepass the opaque pass keeps its depth for the passes that sample it later.
         bool opaqueDepth = !plan.Has(FrameStage.Depth) && plan.Produces(FrameResource.SceneDepth);
         bool download = pngPath is not null || KeepPixels;
-        if (!download) Pixels = null;
+        if (_preparing) download = false;
+        else if (!download) Pixels = null;
         if (download && _download == 0)
             _download = Transfer(checked(Width * Height * 4), GPUTransferBufferUsage.Download);
         bool upscaled = false;
 
-        if (ProfileFrames && !_gpuTimingTried)
+        if ((ProfileFrames || _trace.Detailed) && !_gpuTimingTried && !_preparing)
         {
             _gpuTimingTried = true;
             _gpuTiming = EnableGPUTimings(_device, true);
         }
+        _trace.Enter(FramePhase.QueueWait);
         nint commands = FrameCommands();
+        _trace.Enter(FramePhase.Upload);
+        bool timing = _gpuTiming && !_preparing;
+        if (timing) SetGPUTimingFrame(commands, _trace.Frame);
         bool motionCapture = false, shown = false;
         try
         {
             long before = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
+            StretchTemporal(commands);
             Upload(commands, scene, plan);
             CullResidents(commands);
             DeformSkins(commands, scene, plan);
             ClearNewViewImages(commands);
+            // Every vertex function that reads the wind shares this slot for the whole frame.
+            PushGPUVertexUniformData(commands, 2, _wind.Bytes, (uint)_wind.Bytes.Length);
+            // Cards read the wind too, but not the parameters of a vertex function before it.
+            if (_impostors) PushGPUVertexUniformData(commands, 1, new byte[16], 16);
+            RainMapBytes = 0;
             if (plan.Has(FrameStage.Shadow)) UploadLocalLights(commands);
             else LocalLightBytes = 0;
             UploadViewLights(commands, scene);
             if (ProfileFrames) upload = Stopwatch.GetElapsedTime(before).TotalMilliseconds;
+            _trace.Enter(FramePhase.Record);
             foreach (var stage in plan.Stages)
             {
                 int calls = DrawCalls;
                 long triangles = Triangles;
                 long begin = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
-                if (_gpuTiming) SetGPUTimingSlot(commands, (int)stage);
+                if (timing) SetGPUTimingSlot(commands, (int)stage);
                 switch (stage)
                 {
                     case FrameStage.Shadow:
@@ -370,7 +395,7 @@ public partial class GpuHost : IDisposable
                 }
                 _stats[(int)stage] = new(DrawCalls - calls, Triangles - triangles);
             }
-            if (_gpuTiming) SetGPUTimingSlot(commands, -1);
+            if (timing) SetGPUTimingSlot(commands, -1);
             if (!upscaled) Upscale(commands);
             if (download && !DebugMotion)
             {
@@ -379,10 +404,14 @@ public partial class GpuHost : IDisposable
                     new GPUTextureTransferInfo { TransferBuffer = _download });
                 EndGPUCopyPass(pass);
             }
-            motionCapture = DownloadMotion(commands);
-            DownloadResidentCounts(commands);
-            HeldFrame = TakeGPUHeldDraws();
-            if (_window != null && !HeldFrame) shown = Present(commands);
+            if (!_preparing)
+            {
+                motionCapture = DownloadMotion(commands);
+                DownloadResidentCounts(commands);
+                HeldFrame = TakeGPUHeldDraws();
+            }
+            _trace.Enter(FramePhase.Acquire);
+            if (_window != null && !HeldFrame && !_preparing) shown = Present(commands);
         }
         catch
         {
@@ -394,7 +423,13 @@ public partial class GpuHost : IDisposable
             throw;
         }
 
-        try { Check(SubmitGPUCommandBuffer(commands)); }
+        _trace.Enter(FramePhase.Submit);
+        long presentTicks = 0;
+        try
+        {
+            Check(SubmitGPUCommandBuffer(commands, out presentTicks));
+            EndUploads();
+        }
         catch
         {
             // The next draw must recreate any uploads and visibility lists from the failed frame.
@@ -403,6 +438,11 @@ public partial class GpuHost : IDisposable
             ReleaseUploads();
             throw;
         }
+        // A planned frame only submits its uploads. Nothing was shown, so it is no sample of anything.
+        if (_preparing) return;
+        _presentedAt = Stopwatch.GetTimestamp();
+        _trace.Enter(FramePhase.Finish, _presentedAt);
+        _trace.Move(FramePhase.Submit, FramePhase.Present, presentTicks);
         EndStartupFrame(shown);
         if (_window != null)
         {
@@ -412,7 +452,9 @@ public partial class GpuHost : IDisposable
             else if (!HeldFrame) _presents.Miss(Stopwatch.GetTimestamp(), skipped: false);
         }
         WarmPipelines();
+        _trace.Enter(FramePhase.Pace);
         PaceFrame();
+        _trace.Enter(FramePhase.Finish);
         // Record pipelines this frame compiled for the next run. Writes nothing when none were new.
         FlushGPUPipelineCache(_device);
         LastPlan = plan;
@@ -420,7 +462,12 @@ public partial class GpuHost : IDisposable
         long submitted = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
         // A fence wait includes queueing and synchronization. It is not a GPU timer.
         bool wait = _window == null || download || motionCapture;
-        if (wait) Check(WaitForGPUIdle(_device));
+        if (wait)
+        {
+            _trace.Enter(FramePhase.QueueWait);
+            Check(WaitForGPUIdle(_device));
+            _trace.Enter(FramePhase.Finish);
+        }
         // Offscreen frames wait for the device, so their duration is the frame's cost.
         // A browser page cannot block, so its offscreen frames report their cost through RecordFrameTime.
         if (_window == null && wait && !OperatingSystem.IsBrowser())
@@ -441,6 +488,8 @@ public partial class GpuHost : IDisposable
             SaveImage(pngPath);
         if (motionCapture) ReadMotion();
         if (download && DebugMotion) SaveMotion(pngPath);
+        EndTrace(HeldFrame ? FrameTrace.Result.Held : _window == null ? FrameTrace.Result.Offscreen
+            : shown ? FrameTrace.Result.Presented : FrameTrace.Result.Missed);
     }
 
     // Matches the shared std140 vertex block. Both passes use the same
@@ -453,6 +502,8 @@ public partial class GpuHost : IDisposable
         public Vector4 Material;
         public PbrUniforms Pbr;
         public Vector4 PixelToNdc;
+        public Vector4 Thin;
+        public ImpostorUniforms Impostor;
     }
 
     private static void Push<T>(nint commands, in T value) where T : unmanaged
@@ -461,13 +512,20 @@ public partial class GpuHost : IDisposable
         PushGPUVertexUniformData(commands, 0, bytes, (uint)bytes.Length);
     }
 
-    // Frames without local lights never read it. Bind a valid texture regardless.
+    // Frames without local lights never read it. Bind a texture of the same format regardless: another one would
+    // need another copy of every lit program, compiled when the first lamp or rain map arrives.
     private GPUTextureSamplerBinding LightData
     {
         get
         {
-            var texture = _activeView != null ? _activeView.LightData : _lightData;
-            return new() { Texture = texture == 0 ? _atlas : texture, Sampler = _sampler };
+            var texture = (_activeView?.LightData ?? _lightData).Texture;
+            if (texture == 0)
+            {
+                if (_noLightData == 0)
+                    _noLightData = Texture(1, 1, GPUTextureFormat.R32G32B32A32Float, GPUTextureUsageFlags.Sampler);
+                texture = _noLightData;
+            }
+            return new() { Texture = texture, Sampler = _sampler };
         }
     }
 
@@ -563,34 +621,6 @@ public partial class GpuHost : IDisposable
         }
     }
 
-    private void DrawLocalShadows(nint commands, Scene scene)
-    {
-        var depth = new GPUDepthStencilTargetInfo
-        {
-            Texture = _localAtlas, ClearDepth = 1, LoadOp = GPULoadOp.Clear, StoreOp = GPUStoreOp.Store,
-            StencilLoadOp = GPULoadOp.DontCare, StencilStoreOp = GPUStoreOp.DontCare
-        };
-        var pass = Require(BeginGPURenderPass(commands, nint.Zero, 0, depth));
-        try
-        {
-            // One clear for the entire atlas. A spotlight uses the first tile of its row.
-            for (int i = 0; i < LocalShadowFaces; i++)
-            {
-                // A previous face may have ended with a mapped cutout.
-                BindGPUGraphicsPipeline(pass, _shadowPipeline);
-                int tile = _localLights.Tiles[i];
-                SetGPUViewport(pass, new GPUViewport
-                {
-                    X = tile % LocalLightBuffer.Columns * TileSize,
-                    Y = tile / LocalLightBuffer.Columns * TileSize,
-                    W = TileSize, H = TileSize, MinDepth = 0, MaxDepth = 1
-                });
-                DrawBatches(commands, pass, scene, RenderPass.Shadow, _shadowPipeline, _localLights.Matrix(tile), localTile: tile);
-            }
-        }
-        finally { EndGPURenderPass(pass); }
-    }
-
     // Static draws only the casters kept in the static cascade atlas, Moving all others.
     private enum Casters { All, Static, Moving }
 
@@ -615,7 +645,8 @@ public partial class GpuHost : IDisposable
             uniforms.Lighting = uniforms.Lighting with { LightViewProjection = projection };
         // Each pass keeps only the instance blocks inside the volume it rasterizes. Clipping drops
         // everything outside it anyway, so the image does not change.
-        bool cull = CullInstances && !overlay;
+        // Planning looks at the whole scene, since the camera may turn to any of it.
+        bool cull = CullInstances && !overlay && !_preparing;
         var volume = shadow && !camera ? uniforms.Lighting.LightViewProjection
             : camera ? scene.ViewProjection : uniforms.Camera;
         int residentView = !shadow || camera ? MainView :
@@ -629,6 +660,7 @@ public partial class GpuHost : IDisposable
         nint bound = pipeline;
         Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[6];
         ShaderMaterial? boundTextures = null, boundVertexTextures = null;
+        Impostor? previousImpostor = null;
         // Debug captures name each draw of the main camera's color passes.
         bool debug = _debug != DebugView.None && lit && !shadow && !camera && active == null;
         if (debug) uniforms.Material.W = (float)_debug;
@@ -653,7 +685,7 @@ public partial class GpuHost : IDisposable
             if (fogDepth ? (batch.Passes & RenderPass.Color) == 0
                 : (batch.Passes & required) == 0 || camera && (batch.Passes & RenderPass.Color) == 0) continue;
             var (mesh, instances) = batch;
-            if (instances.Length == 0 || mesh.Indices.Length == 0)
+            if (instances.Length == 0 || mesh.IndexCount == 0)
                 continue;
             // Interface meshes draw only in the overlay, with their own program and texture.
             if (mesh.Ui is { } ui)
@@ -663,7 +695,7 @@ public partial class GpuHost : IDisposable
                 {
                     BindGPUGraphicsPipeline(pass, UiPipeline);
                     bound = UiPipeline;
-                    Push(commands, Matrix4x4.Identity);
+                    Push(commands, UiCamera);
                 }
                 if (!ReferenceEquals(boundUi, ui))
                 {
@@ -676,6 +708,7 @@ public partial class GpuHost : IDisposable
                 // Return to the scene atlas for the basic overlay program.
                 ReadOnlySpan<GPUTextureSamplerBinding> atlas = [new() { Texture = _atlas, Sampler = _sampler }];
                 BindGPUFragmentSamplers(pass, 0, atlas, 1);
+                Push(commands, Matrix4x4.Identity);
                 boundUi = null;
             }
             if (casters != Casters.All && _batchCached[index] != (casters == Casters.Static))
@@ -701,6 +734,12 @@ public partial class GpuHost : IDisposable
             if (camera && shading != null && !state.WritesDepth(RenderPass.Color)) continue;
             var indirect = active == null ? ResidentTargetFor(batch, residentView) : null;
             int runs = indirect == null ? VisibleRuns(batch, volume, scene, cull, active, residentView) : 1;
+            if (runs == 0 && _preparing)
+            {
+                // Detail for another distance, or a page this view does not see. The program is what counts.
+                _runs[0] = (0, instances.Length);
+                runs = 1;
+            }
             if (runs == 0)
             {
                 CulledInstances += instances.Length;
@@ -713,7 +752,8 @@ public partial class GpuHost : IDisposable
                 ? SurfacePipeline(shading!.Shader, shadow ? camera ? SurfaceProgram.Prepass : SurfaceProgram.Shadow
                     : required == RenderPass.Transparent ? SurfaceProgram.Transparent : SurfaceProgram.Color, maps != null,
                     state, faces)
-                : maps != null ? MappedProgram(required, camera, FacesOf(batch, maps)) : pipeline;
+                : maps != null ? MappedProgram(required, camera, FacesOf(batch, maps))
+                : mesh.Impostor != null ? camera ? _prepassImpostorPipeline : _impostorPipeline : pipeline;
             if (mesh.Ui != null) wanted = UiPipeline;
             // A lightmap belongs to one bake. Its batch reads the probes of any other.
             bool lightmapped = lit && !shadow && batch.Lightmap is { } applied && applied.Source == scene.BakedLight;
@@ -742,6 +782,18 @@ public partial class GpuHost : IDisposable
                 BindVertexTextures(pass, shading!);
                 boundVertexTextures = shading;
             }
+            if (mesh.Impostor != previousImpostor)
+            {
+                if (mesh.Impostor is { } impostor)
+                {
+                    BindImpostor(pass, impostor, camera ? 0 : LitSamplers);
+                    uniforms.Impostor = impostor.Uniforms;
+                    // A surface material binds its own images to the same slots.
+                    boundTextures = null;
+                }
+                previousImpostor = mesh.Impostor;
+                previous = null;
+            }
             float soft = softPass ? batch.SoftDistance : 0;
             if (lit && (debug || previous != mesh.Surface || previousMaterial != mesh.Material || previousShading != shading ||
                 previousSoft != soft))
@@ -752,6 +804,7 @@ public partial class GpuHost : IDisposable
                 // Shadow cutouts of a shaded mesh also leave out the instance color.
                 uniforms.Pbr = maps != null ? maps.Uniforms(mesh.Material!.Value, lit && mesh.Shading != null)
                     : mesh.Material?.Uniforms ?? default;
+                uniforms.Thin = mesh.Material is { } thin ? new(thin.Translucency, thin.TranslucencyDepth) : default;
                 // The free fourth transmission component carries the soft distance to every lit program.
                 uniforms.Pbr = uniforms.Pbr with { Transmission = uniforms.Pbr.Transmission with { W = soft } };
                 // Unlit functions ignore the metallic, roughness and occlusion factors. The first two carry
@@ -787,8 +840,7 @@ public partial class GpuHost : IDisposable
                 bindings[(int)buffers++] = new() { Buffer = indirect != null ? indirect.Attributes : _buffers[batch.Lightmap.Charts].Handle };
             }
             BindGPUVertexBuffers(pass, 0, bindings, buffers);
-            BindGPUIndexBuffer(pass, new GPUBufferBinding { Buffer = _buffers[shadow && lit ? DepthIndices(mesh) : mesh.Indices].Handle },
-                GPUIndexElementSize.IndexElementSize32Bit);
+            BindGeometry(pass, mesh, shadow && lit ? DepthIndices(mesh) : mesh.IndexStore);
             if (indirect != null)
             {
                 indirect.StaticDraw = casters == Casters.Static;
@@ -799,11 +851,11 @@ public partial class GpuHost : IDisposable
             for (int run = 0; run < runs; run++)
             {
                 var (first, count) = _runs[run];
-                DrawGPUIndexedPrimitives(pass, (uint)mesh.Indices.Length, (uint)count, 0, 0, (uint)first);
+                DrawGPUIndexedPrimitives(pass, (uint)mesh.IndexCount, (uint)count, 0, 0, (uint)first);
                 DrawCalls++;
                 drawn += count;
             }
-            Triangles += (long)(mesh.Indices.Length / 3) * drawn;
+            Triangles += (long)(mesh.IndexCount / 3) * drawn;
             CulledInstances += instances.Length - drawn;
         }
     }
@@ -814,6 +866,11 @@ public partial class GpuHost : IDisposable
         int count = batch.Instances.Length;
         _runs[0] = (0, count);
         if (batch.Resident is { } page) return ResidentRuns(page, volume, scene, view, residentView);
+        if (batch.Shown is { } shown)
+        {
+            var (eye, lod) = Detail(volume, scene, view, residentView);
+            if (!shown.InRange(eye, lod)) return 0;
+        }
         if (!cull) return 1;
         // Only the explicit box holds instances displaced by a vertex function.
         if (batch.Bounds is { } bounds) return Geometry.Visible(bounds.Min, bounds.Max, volume) ? 1 : 0;
@@ -826,10 +883,16 @@ public partial class GpuHost : IDisposable
     private int ResidentRuns(ResidentPage page, in Matrix4x4 volume, Scene scene, CameraView? view, int residentView)
     {
         if (_runs.Length < page.MaxRuns) _runs = new (int, int)[page.MaxRuns];
+        var (eye, lod) = Detail(volume, scene, view, residentView);
+        return page.Visible(volume, eye, CullInstances, _runs, lod);
+    }
+
+    // The eye and error budget that select resident detail for one view.
+    private (Vector3 Eye, LodProjection Lod) Detail(in Matrix4x4 volume, Scene scene, CameraView? view, int residentView)
+    {
         var eye = scene.Lighting.GetValueOrDefault().EyeTime;
-        var lod = view == null ? ProjectionFor(residentView) :
-            LodProjection.Create(volume, view.Target.Width, view.Target.Height, scene.LodPixelError);
-        return page.Visible(volume, view?.Eye ?? new(eye.X, eye.Y, eye.Z), CullInstances, _runs, lod);
+        return (view?.Eye ?? new(eye.X, eye.Y, eye.Z), view == null ? ProjectionFor(residentView) :
+            LodProjection.Create(volume, view.Target.Width, view.Target.Height, scene.LodPixelError));
     }
 
     // Blit the output to the window's image. Returns false when the window had none: minimized, covered or busy.
@@ -891,7 +954,7 @@ public partial class GpuHost : IDisposable
             WaitForGPUIdle(_device);
             if (_claimed) ReleaseWindowFromGPUDevice(_device, _surface);
             if (_download != 0) ReleaseGPUTransferBuffer(_device, _download);
-            ReleaseUploads();
+            ReleaseUploads(closing: true);
             ReleaseUi(pipeline: true);
             ReleaseSkins(pipeline: true);
             ReleaseResidents();
@@ -906,10 +969,11 @@ public partial class GpuHost : IDisposable
             ReleaseViews();
             ReleaseScreens();
             ReleaseAccumulation();
-            if (_postPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _postPipeline);
-            if (_alphaPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _alphaPipeline);
-            if (_pipeline != 0) ReleaseGPUGraphicsPipeline(_device, _pipeline);
+            if (_postPipeline != 0) ReleasePipeline(_postPipeline);
+            if (_alphaPipeline != 0) ReleasePipeline(_alphaPipeline);
+            if (_pipeline != 0) ReleasePipeline(_pipeline);
             ReleaseDepthResolve();
+            ReleasePrograms();
             if (_sampler != 0) ReleaseGPUSampler(_device, _sampler);
             ReleaseOutput();
             if (_depth != 0) ReleaseTarget(_depth);

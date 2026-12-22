@@ -12,7 +12,9 @@ public enum RigidJointKind
     /// <summary>Keeps two anchors within a length. It goes slack below that length and never pushes.</summary>
     Rope,
     /// <summary>Holds one point together. The bodies swing within a cone and twist within limits.</summary>
-    Ball
+    Ball,
+    /// <summary>Lets a wheel spin about its axle and slide along a sprung suspension axis that it can steer about.</summary>
+    Wheel
 }
 
 /// <summary>
@@ -20,7 +22,8 @@ public enum RigidJointKind
 /// Drift is the constraint error in world units: the gap between the two sides of a hinge, or how
 /// far a rope or spring exceeds its length limits. AngularDrift is the hinge's axis misalignment
 /// or limit overshoot in radians, whichever is larger. A ball joint's Angle is its swing from the middle of its
-/// cone, its Axis is body B's axis, and AngularDrift is how far it exceeds its limits. A broken joint reports its error but holds nothing.
+/// cone, its Axis is body B's axis, and AngularDrift is how far it exceeds its limits. A wheel's Angle is its steering, its Axis is the axle and its Length
+/// is the suspension travel. A broken joint reports its error but holds nothing.
 /// Reseating means that a repaired joint is still pulling its bodies together.
 /// </summary>
 public readonly record struct RigidJointState(
@@ -136,6 +139,7 @@ public sealed partial class RigidWorld
             turn = MathF.Max(Length(AxisError(axis, Rotate(b.Rotation, j.LocalAxisB))), MathF.Max(j.Lower - angle, angle - j.Upper));
         }
         else if (j.Kind == RigidJointKind.Ball) return BallState(j, a, b, pa, pb, length);
+        else if (j.Kind == RigidJointKind.Wheel) return WheelJointState(j, a, b, pa, pb);
         else drift = MathF.Max(0, MathF.Max(j.Lower - length, length - j.Upper));
         return new(j.Kind, j.A, j.B, pa, pb, axis, angle, length, j.Force, j.Torque, drift, turn, j.BrokenTick >= 0, j.BrokenTick, j.Reseating);
     }
@@ -260,6 +264,9 @@ public sealed partial class RigidWorld
             ref readonly var b = ref bodies[j.B];
             j.Active = j.BrokenTick < 0 && !a.Disabled && !b.Disabled && (a.Motion == RigidMotion.Dynamic && a.Solving || b.Motion == RigidMotion.Dynamic && b.Solving);
             j.LinearSum = j.AngularSum = default;
+            if (j.Kind != RigidJointKind.Wheel || !j.Active) continue;
+            bodies[j.A].Wheeled = bodies[j.B].Wheeled = true;
+            bodies[j.B].Rolling = b.PartCount == 1 && _parts[b.FirstPart].Shape.Hull is null;
         }
     }
 
@@ -346,6 +353,7 @@ public sealed partial class RigidWorld
             ApplyAngular(ref a, ref b, BallImpulse(j, a, b));
             Apply(ref a, ref b, ra, rb, j.PointImpulse);
         }
+        else if (j.Kind == RigidJointKind.Wheel) WarmStartWheel(ref j, ref a, ref b, ra, rb);
         else
         {
             var d = b.Center - a.Center + (rb - ra);
@@ -385,6 +393,7 @@ public sealed partial class RigidWorld
         var d = b.Center - a.Center + (rb - ra);
         if (j.Kind == RigidJointKind.Hinge) SolveHinge(ref j, ref a, ref b, ra, rb, d, h, inverseH, useBias, soft);
         else if (j.Kind == RigidJointKind.Ball) SolveBall(ref j, ref a, ref b, ra, rb, d, h, inverseH, useBias, soft);
+        else if (j.Kind == RigidJointKind.Wheel) SolveWheel(ref j, ref a, ref b, ra, rb, d, h, inverseH, useBias, soft);
         else
         {
             float length = Length(d);
@@ -420,7 +429,6 @@ public sealed partial class RigidWorld
         bool useBias, Softness soft)
     {
         var axis = Rotate(a.Rotation, j.LocalAxisA);
-        var inertia = a.WorldInverseInertia + b.WorldInverseInertia;
         // An impulse about the axis moves the anchors apart, because the bodies turn about their centers.
         // Pair it with the point impulse that prevents that, so a stop sees the inertia about the hinge
         // itself. Solving the two in turn would take many sub-steps and rebound.
@@ -463,8 +471,25 @@ public sealed partial class RigidWorld
                 -SolveLimit(ref j.UpperImpulse, j.Upper - j.Angle, speed, axialMass, inverseH, useBias, soft));
         }
 
+        AlignAxle(ref j, ref a, ref b, axis, useBias, soft);
+
         float massScale = useBias ? soft.MassScale : 1, impulseScale = useBias ? soft.ImpulseScale : 0;
-        // Align the axes with a 2×2 block perpendicular to axis A.
+        // Hold the point last, because a separated hinge is the most visible error.
+        var velocity = RelativeVelocity(a, b, ra, rb);
+        if (useBias) velocity += Correction(d, soft.BiasRate);
+        var impulse = Scale(pointMass.Transform(velocity), -massScale) - Scale(j.PointImpulse, impulseScale);
+        j.PointImpulse += impulse;
+        Apply(ref a, ref b, ra, rb, impulse);
+        if (useBias) return;
+        j.LinearSum += j.PointImpulse;
+        j.AngularSum += j.AngularImpulse + Scale(axis, j.FrictionImpulse + j.LowerImpulse - j.UpperImpulse + j.DriveImpulse.X);
+    }
+
+    // Align axis B with an axis given in world space, by a 2×2 block perpendicular to it.
+    private void AlignAxle(ref JointData j, ref Body a, ref Body b, Vector3 axis, bool useBias, Softness soft)
+    {
+        float massScale = useBias ? soft.MassScale : 1, impulseScale = useBias ? soft.ImpulseScale : 0;
+        var inertia = a.WorldInverseInertia + b.WorldInverseInertia;
         var (t1, t2) = Basis(axis);
         var spin = b.AngularVelocity - a.AngularVelocity;
         if (useBias) spin += Correction(AxisError(axis, Rotate(b.Rotation, j.LocalAxisB)), soft.BiasRate);
@@ -476,16 +501,6 @@ public sealed partial class RigidWorld
             Scale(j.AngularImpulse, impulseScale);
         j.AngularImpulse += turn;
         ApplyAngular(ref a, ref b, turn);
-
-        // Hold the point last, because a separated hinge is the most visible error.
-        var velocity = RelativeVelocity(a, b, ra, rb);
-        if (useBias) velocity += Correction(d, soft.BiasRate);
-        var impulse = Scale(pointMass.Transform(velocity), -massScale) - Scale(j.PointImpulse, impulseScale);
-        j.PointImpulse += impulse;
-        Apply(ref a, ref b, ra, rb, impulse);
-        if (useBias) return;
-        j.LinearSum += j.PointImpulse;
-        j.AngularSum += j.AngularImpulse + Scale(axis, j.FrictionImpulse + j.LowerImpulse - j.UpperImpulse + j.DriveImpulse.X);
     }
 
     // Velocity change at the shared point per unit impulse, one column per axis.
@@ -520,6 +535,9 @@ public sealed partial class RigidWorld
         // Lower and Upper, and its friction is AngularImpulse.
         public Vector3 LocalCone;
         public float Swing;
+        // A wheel's suspension axis is LocalReferenceA, its axle is LocalAxisA before steering by DriveAngle, its
+        // travel limits are Lower and Upper and its brake is Friction. The motor torque is DriveTorque.
+        public float Stiffness, Damping, Preload, MotorSpeed;
         public float SpringImpulse, LowerImpulse, UpperImpulse, FrictionImpulse, Angle, Force, Torque;
     }
 }

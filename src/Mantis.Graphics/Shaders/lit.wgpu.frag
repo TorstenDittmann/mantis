@@ -27,12 +27,24 @@ layout(set=1, binding=0, std140) uniform MantisDraw {
     vec4 drawRegion;
     vec4 drawTransmission;
     vec4 pixelToNdc;
+    // Light that passes through a thin surface relative to its base color, then how deep it reaches into a crown.
+    vec4 drawThin;
+#ifdef IMPOSTOR
+    vec4 impostorCenter;
+    vec4 impostorShape;
+    vec4 impostorTile;
+    vec4 impostorSway;
+#endif
 };
 vec4 surfaceMode;
 vec4 metalRoughOcclusion;
 #ifndef MAPPED
 vec4 mapRegion;
 #endif
+#endif
+
+#ifndef WGPU
+#define drawThin vec4(0.)
 #endif
 
 #ifdef MAPPED
@@ -111,6 +123,14 @@ layout(set=2, binding=14) uniform texture2D reflectionHistoryTexture; layout(set
 #define reflectionHistory sampler2D(reflectionHistoryTexture, reflectionHistorySampler)
 layout(set=2, binding=16) uniform texture2D previousDepthTexture; layout(set=2, binding=17) uniform sampler previousDepthSampler;
 #define previousDepth sampler2D(previousDepthTexture, previousDepthSampler)
+#ifdef IMPOSTOR
+layout(set=2, binding=18) uniform texture2D impostorColorTexture; layout(set=2, binding=19) uniform sampler impostorColorSampler;
+#define impostorColor sampler2D(impostorColorTexture, impostorColorSampler)
+layout(set=2, binding=20) uniform texture2D impostorSurfaceTexture; layout(set=2, binding=21) uniform sampler impostorSurfaceSampler;
+#define impostorSurface sampler2D(impostorSurfaceTexture, impostorSurfaceSampler)
+layout(set=2, binding=22) uniform texture2D impostorMaterialTexture; layout(set=2, binding=23) uniform sampler impostorMaterialSampler;
+#define impostorMaterial sampler2D(impostorMaterialTexture, impostorMaterialSampler)
+#endif
 #ifdef CUSTOM
 // The opaque world copy, for surface and unlit functions that call sceneColor. A stand-in when absent.
 // Slots 10 to 13 hold the material's own textures, which the prepared body declares.
@@ -144,6 +164,8 @@ uniform mat4 reflectionMatrices[4];
 uniform vec4 reflectionData[12];
 uniform vec4 bakedLight[4];
 uniform vec4 skyLight[2];
+uniform vec4 hazeColors[2];
+uniform vec4 rainMap[3];
 #else
 // Matches LocalLightBuffer, CascadeBuffer, the clouds of AtmosphereBuffer and WeatherBuffer. Cascade
 // fields are zero without SunShadows, cloud fields without Atmosphere.Clouds and weather without Weather.
@@ -170,14 +192,34 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 bakedLight[4];
     // Scene.SunLight and Scene.BakedLightTint.
     vec4 skyLight[2];
+    // Scene.HazeAway and Scene.HazeGlow.
+    vec4 hazeColors[2];
+    // Matches WeatherBuffer.Heights: first texel and slant of the rain and of the snow heights, then their spacing,
+    // texels per side and which of the two are drawn.
+    vec4 rainMap[3];
 };
 #endif
+#ifdef IMPOSTOR
+// impostor.vert places a card, and impostor.glsl finds the mesh behind each of its pixels.
+VARY(0) flat in vec3 instanceTint;
+VARY(1) in vec3 cardWorld;
+VARY(2) in vec3 swayed;
+VARY(3) flat in vec4 turn0;
+VARY(4) flat in vec4 turn1;
+VARY(5) flat in vec4 turn2;
+float impostorAt(out vec3 color, out vec3 normal, out vec4 material, out vec3 point);
+vec4 albedo;
+vec2 coord;
+vec3 world, surfaceNormal;
+vec4 bakedMaterial;
+#else
 #ifndef MAPPED
 VARY(0) in vec4 albedo;
 VARY(1) in vec2 coord;
 #endif
 VARY(2) in vec3 world;
 VARY(3) in vec3 surfaceNormal;
+#endif
 #if !defined(WGPU) || defined(MAPPED)
 VARY(4) in vec3 shadowCoord;
 #endif
@@ -188,8 +230,12 @@ VARY(7) flat in vec4 pointSource;
 #endif
 #ifdef WGPU
 vec4 screenPosition;
+#ifdef IMPOSTOR
+#define lightmapCoord vec3(0., 0., -1.)
+#else
 // A position in a lightmap chart and the chart's number, or a negative number for none.
 VARY(5) in vec3 lightmapCoord;
+#endif
 #else
 #define lightmapCoord vec3(0., 0., -1.)
 // Clip x, y and w, then the soft distance of a transparent draw.
@@ -251,6 +297,7 @@ struct Surface {
     float roughness;
     float occlusion;
     vec3 emissive;
+    vec3 translucency;
 };
 #ifdef UNLIT
 // An unlit function sets the color in linear light and its coverage. The engine applies exposure,
@@ -477,8 +524,9 @@ vec3 unitOr(vec3 v, vec3 fallback) {
     return length2 > 1e-20 ? v * inversesqrt(length2) : fallback;
 }
 
-// Take the derivatives before any alpha test discards a pixel of the quad.
-float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy, vec2 depthSlope) {
+// Take the derivatives before any alpha test discards a pixel of the quad. Light that passes through leaves
+// starts a distance closer to the sun, so that the front of a crown does not shade its whole back.
+float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy, vec2 depthSlope, float through) {
     // Zero without a sun, where clouds cast no shadow.
     vec3 l = unitOr(sun.xyz, vec3(0.));
     float clouds = cloudShadow(world, l, camera.w, cloudLayer, cloudMotion);
@@ -489,10 +537,18 @@ float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy, vec2 depthSlope) {
         vec3 shadowCoord = (drawLightProjection * vec4(world + surfaceNormal * .022, 1.)).xyz;
         shadowCoord.xy = shadowCoord.xy * vec2(.5, -.5) + .5;
 #endif
+#ifdef WGPU
+        if (through > 0.) return visibility(shadowCoord + (drawLightProjection * vec4(l * through, 0.)).xyz * vec3(.5, -.5, 1.)) * clouds;
+#endif
         return visibility(shadowCoord) * clouds;
     }
     // Bias toward the sun on either side of a thin double-sided surface.
     vec3 b = dot(n, l) < 0. ? -n : n;
+    if (through > 0.) return cascadedVisibility(world + l * through, b, dpdx, dpdy) * clouds;
+#ifdef IMPOSTOR
+    // The camera depth holds the card instead of the leaves, so it says nothing about contact.
+    return cascadedVisibility(world, b, dpdx, dpdy) * clouds;
+#endif
     return cascadedVisibility(world, b, dpdx, dpdy) * contactShadow(world, b, l, dpdx, dpdy, depthSlope) * clouds;
 }
 
@@ -504,6 +560,7 @@ float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy, vec2 depthSlope) {
 #define WEATHER_WIND weatherData[2]
 #define WEATHER_FLASH weatherData[3]
 #define WEATHER_RIPPLES weatherData[20].w
+#define WEATHER_MAP rainMap[2]
 
 // From 0 in open air to 1 below a shelter. Follow the slanted path of a drop up to each box.
 float shelterCover(vec3 p) {
@@ -523,6 +580,29 @@ float shelterCover(vec3 p) {
     return cover;
 }
 
+// Heights of the scene along falling rain (0) or snow (1). See Mantis.Rendering.RainMap, whose Cover must agree.
+// Four neighbors along x share a texel, in the columns to the right of the light records.
+float rainHeight(ivec2 at, int layer) {
+    int side = int(WEATHER_MAP.y);
+    at &= side - 1;
+    return texelFetch(localLightData, ivec2(256 + layer * (side >> 2) + (at.x >> 2), at.y), 0)[at.x & 3];
+}
+
+float mapCover(vec3 p, vec3 n, int layer) {
+    if ((layer == 0 ? WEATHER_MAP.z : WEATHER_MAP.w) < .5) return 0.;
+    vec4 window = rainMap[layer];
+    // Raise the point along the drop's path and move it sideways, so a slope does not shelter itself.
+    vec2 at = (p.xz + window.zw * p.y) / WEATHER_MAP.x + 1.5 * n.xz - .5;
+    float height = p.y + 1.5 * WEATHER_MAP.x * n.y;
+    vec2 first = floor(at), inside = first - window.xy;
+    if (any(lessThan(inside, vec2(0.))) || any(greaterThanEqual(inside, vec2(WEATHER_MAP.y - 1.)))) return 0.;
+    ivec2 texel = ivec2(first);
+    vec2 f = at - first;
+    vec4 above = vec4(rainHeight(texel, layer), rainHeight(texel + ivec2(1, 0), layer),
+        rainHeight(texel + ivec2(0, 1), layer), rainHeight(texel + ivec2(1, 1), layer));
+    vec4 covered = vec4(greaterThan(above, vec4(height)));
+    return mix(mix(covered.x, covered.y, f.x), mix(covered.z, covered.w, f.x), f.y);
+}
 // Expanding rings from raindrops on standing water: one drop per cell per second, at a seeded
 // place and time. Returns the horizontal slope of the water surface.
 vec2 ripples(vec2 xz, float time) {
@@ -542,13 +622,19 @@ vec2 ripples(vec2 xz, float time) {
     return slope * .5;
 }
 
+// Share of this pixel under snow, which light does not pass through.
+float snowCover = 0.;
+
 // Wet surfaces darken porous bases, gain gloss and pool into puddles on flat ground. Snow
 // settles on upward faces. Lightning arrives as a flash of light from the sky.
 void applyWeather(inout vec3 base, inout float metallic, inout float roughness, inout float ao, inout vec3 n,
                   vec3 geometric) {
-    float cover = shelterCover(world);
+    float boxes = shelterCover(world);
+    float cover = max(boxes, mapCover(world, geometric, 0));
     float wet = mix(WEATHER_OPEN.x, WEATHER_COVER.x, cover);
-    float snow = mix(WEATHER_OPEN.z, WEATHER_COVER.y, cover);
+    float snow = 0.;
+    if (WEATHER_OPEN.z + WEATHER_COVER.y > 0.)
+        snow = mix(WEATHER_OPEN.z, WEATHER_COVER.y, max(boxes, mapCover(world, geometric, 1)));
     float puddles = WEATHER_OPEN.y * (1. - cover);
     float rings = WEATHER_RIPPLES * (1. - cover);
     float up = clamp(geometric.y, 0., 1.);
@@ -572,8 +658,15 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
         n = normalize(mix(n, normalize(vec3(-slope.x, 1., -slope.y)), water));
     }
     if (snow > 0.) {
-        float lying = smoothstep(.35, .8, up) * smoothstep(1. - snow - .1, 1. - snow + .1, 1. - .5 * pattern
+#ifdef IMPOSTOR
+        // The average of many leaves faces up less than the leaves that catch the snow.
+        float level = smoothstep(.1, .7, up);
+#else
+        float level = smoothstep(.35, .8, up);
+#endif
+        float lying = level * smoothstep(1. - snow - .1, 1. - snow + .1, 1. - .5 * pattern
             - .5 * noise2(world.xz * 9.1));
+        snowCover = lying;
         base = mix(base, vec3(.88, .9, .93), lying);
         metallic = mix(metallic, 0., lying);
         roughness = mix(roughness, .7, lying);
@@ -586,7 +679,8 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
 vec3 lightningLight(vec3 base, float metallic, float ao, vec3 n) {
     float flash = WEATHER_COVER.z;
     if (NO_WEATHER || flash <= 0.) return vec3(0.);
-    float open = 1. - .75 * shelterCover(world);
+    float cover = max(shelterCover(world), mapCover(world, unitOr(surfaceNormal, vec3(0., 1., 0.)), 0));
+    float open = 1. - .75 * cover;
     return flash * open * WEATHER_FLASH.rgb * base * (1. - metallic) * ao * (.35 + .65 * max(n.y, 0.));
 }
 
@@ -665,7 +759,7 @@ vec3 sceneColor(vec2 uv) {
 }
 #endif
 
-// Each shadow slot owns one atlas row. Point lights use +X, -X, +Y, -Y, +Z, -Z.
+// A shadowed point light owns one row of the atlas, a spotlight one tile. Point lights use +X, -X, +Y, -Y, +Z, -Z.
 int pointFace(vec3 ray) {
     vec3 a = abs(ray);
     if (a.x >= a.y && a.x >= a.z) return ray.x >= 0. ? 0 : 1;
@@ -677,9 +771,18 @@ vec4 lightTexel(int index) {
     return texelFetch(localLightData, ivec2(index & 255, index >> 8), 0);
 }
 
-float localVisibility(int slot, bool spot, vec3 position, vec3 l, float distanceToLight, float outerCos) {
+// The projection of one tile of the shadow atlas. The matrices follow the light records.
+mat4 localShadowMatrix(int tile) {
+    int at = 4 * int(localLights[0].x) + 4 * tile;
+    return mat4(lightTexel(at), lightTexel(at + 1), lightTexel(at + 2), lightTexel(at + 3));
+}
+
+// The setting holds the slot plus one and, as its fraction, how much of the shadow has faded away. Slot n starts
+// in row n % rows and column n / rows, so a slot below the row count begins a row. See LocalShadowSlots.
+float localVisibility(float setting, bool spot, vec3 position, vec3 l, float distanceToLight, float outerCos) {
     vec2 size = vec2(textureSize(localShadowMap, 0));
-    vec2 tile = size / vec2(6., 4.);
+    vec2 tile = vec2(size.x / 6.);
+    int slot = int(setting) - 1, rows = int(size.y / tile.y + .5);
     // Bias in world units proportional to a projected texel. A constant depth
     // offset can detach shadows far from the light under perspective projection.
     float footprint = 2. * distanceToLight / tile.x;
@@ -689,7 +792,8 @@ float localVisibility(int slot, bool spot, vec3 position, vec3 l, float distance
     if (nl < 0.) normal = -normal;
     vec3 receiver = world + footprint * (normal * sqrt(max(0., 1. - nl * nl)) + .125 * l);
     int face = spot ? 0 : pointFace(receiver - position);
-    vec4 clip = localMatrices[6 * slot + face] * vec4(receiver, 1.);
+    ivec2 cell = ivec2(slot / rows + face, slot % rows);
+    vec4 clip = localShadowMatrix(6 * cell.y + cell.x) * vec4(receiver, 1.);
     if (clip.w <= 0.) return 1.;
     vec3 p = clip.xyz / clip.w;
     if (p.z < 0. || p.z > 1. || any(greaterThan(abs(p.xy), vec2(1.00001)))) return 1.;
@@ -701,7 +805,7 @@ float localVisibility(int slot, bool spot, vec3 position, vec3 l, float distance
     // before adding the tile origin so adjacent lights cannot leak across edges.
     vec2 texel = uv * tile - .5;
     vec2 first = floor(texel) + .5;
-    vec2 origin = tile * vec2(float(face), float(slot));
+    vec2 origin = tile * vec2(cell);
     vec2 lo = (origin + clamp(first, vec2(.5), tile - .5)) / size;
     vec2 hi = (origin + clamp(first + 1., vec2(.5), tile - .5)) / size;
     vec2 f = fract(texel);
@@ -710,7 +814,7 @@ float localVisibility(int slot, bool spot, vec3 position, vec3 l, float distance
     float b = step(z, textureLod(localShadowMap, vec2(hi.x, lo.y), 0.).r);
     float c = step(z, textureLod(localShadowMap, vec2(lo.x, hi.y), 0.).r);
     float d = step(z, textureLod(localShadowMap, hi, 0.).r);
-    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    return mix(mix(mix(a, b, f.x), mix(c, d, f.x), f.y), 1., fract(setting));
 }
 
 // Debug captures replace the shaded color with one channel. Values match Mantis.Rendering.DebugView.
@@ -783,7 +887,8 @@ vec3 mappedNormal(vec3 n, vec3 sampleRGB) {
 
 // Metallic-roughness BRDF from the glTF Sample Viewer model. Perceptual roughness
 // maps to GGX alpha. The height-correlated Smith term already includes 1/(4 NoL NoV).
-vec3 directBrdf(vec3 base, float metallic, float roughness, vec3 n, vec3 v, vec3 l) {
+// Highlight scales the specular lobe alone. The sun uses one, a local light its own scale.
+vec3 directBrdf(vec3 base, float metallic, float roughness, float highlight, vec3 n, vec3 v, vec3 l) {
     const float pi = 3.141592653589793;
     vec3 h = unitOr(v + l, n);
     float nl = clamp(dot(n, l), 0., 1.);
@@ -795,7 +900,7 @@ vec3 directBrdf(vec3 base, float metallic, float roughness, vec3 n, vec3 v, vec3
     float f = (1. - nh * nh) + a2 * nh * nh;
     float distribution = a2 / (pi * f * f);
     float smith = nl * sqrt(nv * nv * (1. - a2) + a2) + nv * sqrt(nl * nl * (1. - a2) + a2);
-    float specular = smith > 0. ? distribution * (.5 / smith) : 0.;
+    float specular = smith > 0. ? highlight * distribution * (.5 / smith) : 0.;
     float schlick = pow(1. - vh, 5.);
     vec3 dielectric = mix(base / pi, vec3(specular), .04 + .96 * schlick);
     vec3 metal = mix(base, vec3(1.), schlick) * specular;
@@ -1108,12 +1213,17 @@ vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n,
     return reflection + ao * irradianceOverPi * base * (1. - metallic) * (1. - f);
 }
 
-// Haze color along a view ray. With a sun, it shades from a sky blue away from
-// the sun to the haze color toward it. A zero sun direction means no sun, so the
+// Haze color along a view ray. With a sun, it shades from Scene.HazeAway, a sky blue by
+// default, to the haze color toward the sun. A zero sun direction means no sun, so the
 // haze keeps its own color, such as a dark indoor or night fog.
 vec3 hazeColor(float light) {
     float away = dot(sun.xyz, sun.xyz) > 1e-20 ? .74 * (1. - pow(light, 4.)) : 0.;
-    return mix(fog.rgb, vec3(.53,.645,.728), away);
+    return mix(fog.rgb, hazeColors[0].rgb, away);
+}
+
+// The glow that Scene.HazeGlow adds to the haze around the sun.
+vec3 hazeGlow(float light) {
+    return hazeColors[1].rgb * (.42 * pow(light, 38.) + .29 * pow(light, 7.));
 }
 
 // Legacy extinction and in-scattering, so physical and legacy surfaces fade
@@ -1124,8 +1234,7 @@ vec3 applyHaze(vec3 c) {
     float dist = length(path);
     float light = max(0., dot(path / max(dist, .001), sun.xyz));
     float air = 1. - exp(-fog.w * max(0., dist - 3.) * (.86 + .14 * clamp(1. - world.y * .05, 0., 1.)));
-    vec3 airColor = hazeColor(light);
-    airColor += gold * (.42 * pow(light, 38.) + .29 * pow(light, 7.));
+    vec3 airColor = hazeColor(light) + hazeGlow(light);
     return mix(c, srgbToLinear(airColor), air);
 }
 
@@ -1202,7 +1311,7 @@ vec4 unlitColor() {
         float dist = length(path);
         float light = max(0., dot(path / max(dist, .001), sun.xyz));
         float air = 1. - exp(-fog.w * max(0., dist - 3.) * (.86 + .14 * clamp(1. - world.y * .05, 0., 1.)));
-        vec3 airColor = srgbToLinear(hazeColor(light) + gold * (.42 * pow(light, 38.) + .29 * pow(light, 7.)));
+        vec3 airColor = srgbToLinear(hazeColor(light) + hazeGlow(light));
         c = blend == 0 ? mix(c, airColor, air) : blend == 2 ? c * (1. - air) + airColor * (a * air) : c * (1. - air);
     }
     c *= sun.w;
@@ -1217,7 +1326,12 @@ vec4 physicalColor() {
     vec3 emission = emissionNormal.rgb;
     vec3 orm = vec3(1.);
     vec3 n = unitOr(surfaceNormal, vec3(0., 1., 0.));
+#ifdef IMPOSTOR
+    // Neighboring pixels may show different leaves. The card itself is smooth.
+    vec3 dpdx = dFdx(cardWorld), dpdy = dFdy(cardWorld);
+#else
     vec3 dpdx = dFdx(world), dpdy = dFdy(world);
+#endif
     vec2 depthSlope = vec2(dFdx(gl_FragCoord.z), dFdy(gl_FragCoord.z));
 #ifdef MAPPED
     // Hardware decodes sRGB for base and emissive. Derive the tangent frame
@@ -1249,10 +1363,13 @@ vec4 physicalColor() {
         emission *= srgbToLinear(texture(atlas, uv + tile).rgb);
     }
 #endif
+#ifdef IMPOSTOR
+    orm = bakedMaterial.rgb;
+#endif
 #ifdef CUSTOM
     // Start from the factors and maps, then let the project rewrite any channel.
     Surface s = Surface(base.rgb, base.a, n, clamp(metalRoughOcclusion.x * orm.b, 0., 1.),
-        clamp(metalRoughOcclusion.y * orm.g, 0., 1.), mix(1., orm.r, metalRoughOcclusion.z), emission);
+        clamp(metalRoughOcclusion.y * orm.g, 0., 1.), mix(1., orm.r, metalRoughOcclusion.z), emission, drawThin.rgb);
     vec3 geometric = unitOr(surfaceNormal, vec3(0., 1., 0.));
 #ifdef MAPPED
     vec2 uv0 = coord.xy, uv1 = coord.zw;
@@ -1267,10 +1384,15 @@ vec4 physicalColor() {
     float metallic = clamp(s.metallic, 0., 1.);
     float roughness = clamp(s.roughness, .045, 1.);
     float ao = clamp(s.occlusion, 0., 1.);
+    vec3 thin = clamp(s.translucency, 0., 1.);
 #else
     float metallic = clamp(metalRoughOcclusion.x * orm.b, 0., 1.);
     float roughness = clamp(metalRoughOcclusion.y * orm.g, .045, 1.);
     float ao = mix(1., orm.r, metalRoughOcclusion.z);
+    vec3 thin = drawThin.rgb;
+#ifdef IMPOSTOR
+    thin *= bakedMaterial.a;
+#endif
 #endif
     bool weather = WEATHER_COVER.w > 0. || dot(WEATHER_OPEN, WEATHER_OPEN) + WEATHER_COVER.x + WEATHER_COVER.y > 0.;
     if (NO_WEATHER) weather = false;
@@ -1287,6 +1409,11 @@ vec4 physicalColor() {
 #else
     vec3 shadedBase = base.rgb;
 #endif
+    // A thin surface also lights its far side. The two sides never return more light than arrived.
+    thin *= (1. - metallic) * (1. - snowCover);
+    bool translucent = any(greaterThan(thin, vec3(0.)));
+    shadedBase /= max(vec3(1.), shadedBase * (1. + thin));
+    vec3 farBase = shadedBase * thin;
     vec3 v = unitOr(camera.xyz - world, n);
     vec3 l = unitOr(sun.xyz, vec3(0.));
     // Use the final material/weather normal for the BRDF gate, and the
@@ -1294,9 +1421,13 @@ vec4 physicalColor() {
     // in the shadows debug view and uniform flow for implicit single-map LOD.
     float shadow = 1.;
     vec3 direct = vec3(0.);
-    if (NO_CASCADES || cascadeView.w < .5 || dot(n, l) > 0. || debugView() == DEBUG_SHADOWS) {
-        shadow = sunVisibility(unitOr(surfaceNormal, n), dpdx, dpdy, depthSlope);
-        if (shadow > 0.) direct = skyLight[0].rgb * directBrdf(shadedBase, metallic, roughness, n, v, l) * shadow;
+    if (NO_CASCADES || cascadeView.w < .5 || dot(n, l) > 0. || translucent || debugView() == DEBUG_SHADOWS) {
+        shadow = sunVisibility(unitOr(surfaceNormal, n), dpdx, dpdy, depthSlope, translucent && dot(n, l) < 0. ? drawThin.w : 0.);
+        if (shadow > 0.) {
+            direct = directBrdf(shadedBase, metallic, roughness, 1., n, v, l);
+            if (translucent) direct += farBase * (.96 * max(-dot(n, l), 0.));
+            direct *= skyLight[0].rgb * shadow;
+        }
     }
     // Clustered forward shading. The host lists the lights that can reach each
     // screen tile and distance slice, so the loop visits only nearby sources.
@@ -1328,7 +1459,7 @@ vec4 physicalColor() {
         float d2 = dot(delta, delta), r2 = source.w * source.w;
         if (d2 <= 1e-20 || d2 >= r2) continue;
         vec3 toward = delta * inversesqrt(d2);
-        if (dot(n, toward) <= 0.) continue;
+        if (dot(n, toward) <= 0. && !translucent) continue;
         float ratio = d2 / r2;
         float cutoff = max(0., 1. - ratio * ratio);
         float attenuation = cutoff * cutoff / max(d2, .0001);
@@ -1340,13 +1471,20 @@ vec4 physicalColor() {
             if (angle <= cone.w) continue;
             if (settings.x > cone.w) attenuation *= smoothstep(cone.w, settings.x, angle);
         }
-        if (settings.y > .5) attenuation *= localVisibility(int(settings.y) - 1, spot, source.xyz, toward, sqrt(d2), cone.w);
+        if (settings.y > .5) attenuation *= localVisibility(settings.y, spot, source.xyz, toward, sqrt(d2), cone.w);
         // directBrdf includes the sun's pi radiance. Local intensity is in linear units.
-        direct += directBrdf(shadedBase, metallic, roughness, n, v, toward)
-                  * intensity.rgb * (attenuation / 3.141592653589793);
+        vec3 reflected = directBrdf(shadedBase, metallic, roughness, settings.w, n, v, toward);
+        if (translucent) reflected += farBase * (.96 * max(-dot(n, toward), 0.));
+        direct += reflected * intensity.rgb * (attenuation / 3.141592653589793);
     }
     vec3 reflection;
     vec3 ambient = indirectLight(shadedBase, metallic, roughness, ao, n, v, reflection);
+    if (translucent) {
+        // The diffuse light that arrives on the far side.
+        vec3 mirrored;
+        vec3 behind = indirectLight(farBase, 0., 1., ao, -n, v, mirrored);
+        ambient += behind - mirrored;
+    }
     // A lightning flash lights the surface directly, so the debug passes count it with the sun.
     vec3 flash = lightningLight(shadedBase, metallic, ao, n);
     int view = debugView();
@@ -1389,7 +1527,17 @@ void main() {
         pixel.a *= edge;
         if (unlitBlend() == 2) pixel.rgb *= edge;
     }
-#elif defined(MAPPED) || defined(CUSTOM)
+#elif defined(MAPPED) || defined(CUSTOM) || defined(IMPOSTOR)
+#ifdef IMPOSTOR
+    vec3 local, facing;
+    // The depth prepass keeps pixels from .5. Never leave out one of those here.
+    if (impostorAt(albedo.rgb, facing, bakedMaterial, local) < .49) discard;
+    albedo = vec4(albedo.rgb * instanceTint, 1.);
+    mat3 turn = mat3(turn0.xyz, turn1.xyz, turn2.xyz);
+    world = vec3(turn0.w, turn1.w, turn2.w) + turn * (impostorCenter.xyz + local) + swayed;
+    vec3 lengths = vec3(dot(turn[0], turn[0]), dot(turn[1], turn[1]), dot(turn[2], turn[2]));
+    surfaceNormal = unitOr(turn * (facing / max(lengths, vec3(.0000001))), vec3(0., 1., 0.));
+#endif
     pixel = physicalColor();
     // Debug captures report the surface itself, without the soft fade.
     if (debugView() == 0) pixel.a *= softEdge();
@@ -1417,7 +1565,7 @@ void main() {
     vec3 n = normalize(surfaceNormal);
     vec3 h = normalize(sun.xyz-ray);
     vec3 rgb = base.rgb;
-    float shadow = sunVisibility(n, dFdx(world), dFdy(world), vec2(dFdx(gl_FragCoord.z), dFdy(gl_FragCoord.z)));
+    float shadow = sunVisibility(n, dFdx(world), dFdy(world), vec2(dFdx(gl_FragCoord.z), dFdy(gl_FragCoord.z)), 0.);
     float daylight = max(0.,dot(n,sun.xyz));
     if (view != 0) {
         // Legacy surfaces shade in display space. Report their base color, the sun and sky terms of the
@@ -1475,7 +1623,7 @@ void main() {
     float air = 1.-exp(-fog.w*max(0.,dist-3.)*(.86+.14*clamp(1.-world.y*.05,.0,1.)));
     vec3 airColor = hazeColor(light);
     c = mix(c,airColor,air);
-    c += gold*(.42*pow(light,38.)+.29*pow(light,7.))*(air+.055);
+    c += hazeGlow(light)*(air+.055);
     pixel = vec4(grade(c,ndc),base.a*softEdge());
 #endif
 }

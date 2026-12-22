@@ -43,7 +43,7 @@ var road = TerrainPath.Follow(hills.Height, [new(-34, 0), new(14, 52), new(104, 
 var terrain = new Terrain((x, z) => road.Shape(x, z, river.Shape(x, z, hills.Height(x, z))));
 ```
 
-A `TerrainPath` is a line with a bed, and shoulders that blend into the ground. `Follow` draws a smooth curve through the points and averages the ground's height along it. With `downhill` it never rises. `depth` hollows the bed out. The constructor takes exact points instead.
+A `TerrainPath` is a line with a bed, and shoulders that blend into the ground. `Follow` draws a smooth curve through the points and averages the ground's height along it. With `downhill` it never rises. `depth` hollows the bed out. The constructor takes exact points instead. `Find` returns the closest point of the line with its direction and slope. A [river](water.md#add-a-river) fills the bed.
 
 `Shape` makes the path part of the generated ground, which costs no edits. `terrain.Carve(path)` cuts it while the game runs and uses one edit slot per changed sample. Both use world coordinates, so tile borders do not show in height, collision or color. `Coverage` returns how much a point belongs to the path. Keep the radius of bends larger than `Reach`, or the inside of the bend gets a step.
 
@@ -102,9 +102,9 @@ foliage.Append(scene);
 
 Tiles within a layer's `Reach` are placed once and stay on the GPU, in a [resident scene](visibility.md). A compute pass picks the visible plants and a level for each, by its error in pixels. Edits place the plants of the changed tiles again. `Append` places every missing tile at once. Pass `maxTiles` to spread very dense plants over frames, but then plants are missing for some frames after the camera jumps. Four things keep a forest cheap:
 
-- **Levels.** The second number of a level is its error in world units, as in [mesh details](mesh-details.md).
+- **Levels.** The second number of a level is its error in world units, as in [mesh details](mesh-details.md). The last one can be an [impostor](impostors.md).
 - **Thinning.** Up to `Dense` × `Reach` all plants are drawn. From there to `Reach` they disappear one by one.
-- **Shadows.** Only `Shadow` casts, on tiles within `ShadowReach`. Without a vertex function on that mesh, the sun's maps are only drawn again when the camera moves far enough or tiles change.
+- **Shadows.** Only `Shadow` casts, on tiles within `ShadowReach`. Without a vertex function on that mesh, the sun's maps are only drawn again when the camera moves far enough or tiles change. `SwayingShadow` takes over the nearest `SwayCascades` sun cascades with a mesh that bends in the wind.
 - **Reach per layer.** Grass can end long before trees.
 
 With a surface shader, `i.instance.rgb` is the plant's `Tint` and `i.instance.w` the distance at which it disappears. [Ridgeway's vertex function](../samples/Ridgeway/Art/sway.glsl) uses it to shrink plants before they go. Set `Sway` to the largest distance that the function moves a vertex away from the resting plant.

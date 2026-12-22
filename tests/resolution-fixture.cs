@@ -104,6 +104,7 @@ internal static partial class Program
     {
         using var host = new NativeHost(Width, Height, true, "Resolution", "review") { KeepPixels = true };
         if (args[0] == "fixed") Fixed(host, args[1..]);
+        else if (args[0] == "history") History(host);
         else Cross(host, args[1..]);
     }
 
@@ -127,6 +128,41 @@ internal static partial class Program
                 }));
             }
         }
+    }
+
+    // A glossy floor under the tiles that shows them by screen-space reflection, metered automatically. The controller
+    // lowers the scale and raises it again on made-up frame times, so the changes land on the same frames every run.
+    private static void History(NativeHost host)
+    {
+        var scene = Look(1);
+        scene.Reflections = new ScreenReflections();
+        scene.AutoExposure = new AutoExposure();
+        scene.Batches.Add(new(Quad(new(0, -4, 8), Vector3.UnitX * 12, Vector3.UnitZ * 12, Vector3.UnitY, Vector4.One,
+            new PbrMaterial(new(.9f, .9f, .9f, 1), 1, .08f)), [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Color });
+        host.Resolution = new(1000, .5f, 1);
+        byte[]? previous = null;
+        for (int frame = 0; frame < 48; frame++)
+        {
+            if (frame == 16) while (host.ScaleDrops == 0) host.RecordFrameTime(1900);
+            if (frame == 32) while (host.ScaleRaises == 0) host.RecordFrameTime(300);
+            host.Draw(scene);
+            var pixels = host.Pixels!;
+            Console.WriteLine(JsonSerializer.Serialize(new
+            {
+                frame, scale = host.RenderScale, change = previous == null ? 0 : Difference(pixels, previous),
+                temporalFrame = host.TemporalFrame, temporalResets = host.TemporalResets,
+                reflections = host.ReflectionStatus, reflectionResets = host.ReflectionResets, targets = host.TargetCount
+            }));
+            previous = pixels;
+        }
+        // Settings that the game changes still start again, and so does a new output size.
+        host.Resolution = new(null, .75f, .75f);
+        host.Draw(scene);
+        Console.WriteLine(JsonSerializer.Serialize(new { frame = "settings", temporalFrame = host.TemporalFrame, reflections = host.ReflectionStatus }));
+        host.Draw(scene);
+        host.Resize(Width / 2, Height / 2);
+        host.Draw(scene);
+        Console.WriteLine(JsonSerializer.Serialize(new { frame = "resize", temporalFrame = host.TemporalFrame, reflections = host.ReflectionStatus }));
     }
 
     // Measure both views at full scale, then cross the expensive view twice with a budget between them.

@@ -57,6 +57,7 @@ public partial class GpuHost
         var (renderWidth, renderHeight) = ResolutionSettings.Size(width, height, RenderScale);
         ResizeWorld(renderWidth, renderHeight);
         (Width, Height) = (width, height);
+        (_outputResized, _keepHistory) = (true, false);
         if (_download != 0) ReleaseGPUTransferBuffer(_device, _download);
         _download = 0;
         ResizeOutput();
@@ -83,7 +84,7 @@ public partial class GpuHost
         ReleaseTarget(_postColor);
         _postColor = 0;
         ReleaseBloom();
-        ReleaseEffects();
+        ReleaseEffects(keepExposure: true);
         (_color, _depth) = (color, depth);
         (RenderWidth, RenderHeight) = (width, height);
         if (_multisampleColor == 0) return;

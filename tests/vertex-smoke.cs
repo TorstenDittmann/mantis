@@ -51,7 +51,7 @@ const int Width = 384, Height = 256;
 // every pixel. Float rounding moves a few edges by one pixel.
 const int Threshold = 8;
 const double EdgeShare = .004;
-string[] modes = ["gpu", "cpu", "rest", "shared", "read"];
+string[] modes = ["gpu", "cpu", "rest", "shared", "read", "compact"];
 
 return await Check.Run(async () =>
 {
@@ -79,7 +79,7 @@ return await Check.Run(async () =>
         Check.That((string?)status["temporal"] == "active", status.ToJsonString());
         // The moved surface needs its color, depth and motion programs; the still one only its color program.
         // One extra colour pipeline for the sky, with no depth or motion variants.
-        Check.That((int)status["surfacePipelines"]! == (mode is "gpu" or "shared" or "read" ? 4 : 2), (mode, status.ToJsonString()));
+        Check.That((int)status["surfacePipelines"]! == (mode is "gpu" or "shared" or "read" or "compact" ? 4 : 2), (mode, status.ToJsonString()));
     }
     for (var i = 0; i < times.Length; i++)
         Agree([.. modes.Select(mode => File.ReadAllBytes(Path.Combine(native, $"{mode}-{i}.png")))], $"desktop {i}", output);
@@ -244,6 +244,8 @@ void Agree(byte[][] pngs, string label, string? output)
     Check.That(shared <= EdgeShare, (label, "shared motion", shared));
     var read = Differing(gpu, Rgb.FromPng(pngs[4]));
     Check.That(read <= EdgeShare, (label, "the bend read from textures", read));
+    var compact = Differing(gpu, Rgb.FromPng(pngs[5]));
+    Check.That(compact <= EdgeShare / 4, (label, "the bend of packed vertices", compact));
     if (output is not null)
         for (var m = 0; m < modes.Length; m++)
             File.WriteAllBytes(Path.Combine(output, $"{label}-{modes[m]}.png"), pngs[m]);
@@ -274,6 +276,7 @@ void CompareMotion(string native)
         var changed = gpu.Zip(shared).Count(p => Moves(p.First[0] - p.Second[0], p.First[1] - p.Second[1]));
         Check.That(changed <= EdgeShare * gpu.Length, ("shared motion differs from separate motion", i, changed));
         var read = gpu.Zip(Motion(Path.Combine(native, $"read-{i}.motion"))).Count(p => Moves(p.First[0] - p.Second[0], p.First[1] - p.Second[1]));
+        Check.That(gpu.Zip(Motion(Path.Combine(native, $"compact-{i}.motion"))).All(p => p.First.SequenceEqual(p.Second)), ("motion vectors of packed vertices differ", i));
         Check.That(read <= EdgeShare * gpu.Length, ("motion vectors of the bend read from textures differ", i, read));
         var moving = gpu.Count(g => Moves(g[0], g[1]));
         var stillPixels = rest.Count(r => Moves(r[0], r[1]));

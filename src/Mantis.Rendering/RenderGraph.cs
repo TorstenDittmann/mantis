@@ -140,7 +140,7 @@ public static class RenderGraph
         foreach (var batch in scene.Batches)
             if ((batch.SoftDistance > 0 || batch.Mesh.Shading?.Shader.ReadsSceneDepth == true)
                 && (batch.Passes & RenderPass.Transparent) != 0 &&
-                batch.Instances.Length != 0 && batch.Mesh.Indices.Length != 0) return true;
+                batch.Instances.Length != 0 && batch.Mesh.IndexCount != 0) return true;
         return false;
     }
 
@@ -153,19 +153,31 @@ public static class RenderGraph
         if (!Light(scene.BakedLightTint))
             throw new ArgumentOutOfRangeException(nameof(scene.BakedLightTint), "Expected a finite nonnegative tint.");
         bool tinted = scene.SunLight != Vector3.One || scene.BakedLight != null && scene.BakedLightTint != Vector3.One;
+        if (!Light(scene.HazeAway))
+            throw new ArgumentOutOfRangeException(nameof(scene.HazeAway), "Expected a finite nonnegative haze color.");
+        if (!Light(scene.HazeGlow))
+            throw new ArgumentOutOfRangeException(nameof(scene.HazeGlow), "Expected a finite nonnegative glow color.");
+        bool hazed = scene.Lighting is { Haze.W: > 0 }
+            && (scene.HazeAway != Scene.DefaultHazeAway || scene.HazeGlow != Scene.DefaultHazeGlow);
         ArgumentNullException.ThrowIfNull(scene.LocalLights);
         if (scene.LocalLights.Length > LocalLight.Limit)
             throw new ArgumentException($"A scene accepts at most {LocalLight.Limit} local lights.");
         int shadows = 0;
         foreach (ref readonly var light in scene.LocalLights.AsSpan())
             if (light.Shadows) shadows++;
-        if (shadows > LocalLight.ShadowLimit)
-            throw new ArgumentException($"At most {LocalLight.ShadowLimit} local lights can request shadows.");
         if (scene.LocalLights.Length != 0 && !scene.Lighting.HasValue)
             throw new ArgumentException("Local lights require Scene.Lighting.");
-        foreach (ref readonly var light in scene.LocalLights.AsSpan()) light.Validate();
+        bool dulled = false;
+        foreach (ref readonly var light in scene.LocalLights.AsSpan())
+        {
+            light.Validate();
+            dulled |= light.Specular != 1;
+        }
         if (scene.LocalShadowBudget < 0)
             throw new ArgumentOutOfRangeException(nameof(scene.LocalShadowBudget), "Expected a nonnegative shadow budget.");
+        // Surfaces prepared for the fixed atlas of four rows find one light per row there and no others.
+        bool pooled = shadows > LocalLightBuffer.MinRows ||
+            shadows > 0 && scene.LocalShadowBudget > LocalLightBuffer.MinRows * LocalLightBuffer.Columns;
         if (scene.SunShadows is { } cascades)
         {
             if (!scene.Lighting.HasValue) throw new ArgumentException("Sun shadows require Scene.Lighting.");
@@ -208,6 +220,7 @@ public static class RenderGraph
             if (!scene.Lighting.HasValue) throw new ArgumentException("Weather requires Scene.Lighting.");
             weather.Validate();
         }
+        WindBuffer.Validate(scene);
         if (scene.Lens is { } lens)
         {
             lens.Validate();
@@ -318,8 +331,13 @@ public static class RenderGraph
                         ? $"Surface '{shading.Shader.Name}' declares textures, so it draws without SurfaceMaps. Bind its own textures instead."
                         : $"Surface '{shading.Shader.Name}' was prepared before surface " +
                         "shaders could read SurfaceMaps. Run mantis prepare with the current SDK.");
+                if (material.Translucency != default && batch.Mesh.Shading is { Shader.ReadsTranslucency: false } opaque)
+                    throw new ArgumentException($"Surface '{opaque.Shader.Name}' was prepared before surface shaders could read " +
+                        "PbrMaterial.Translucency. Run mantis prepare with the current SDK.");
             }
             batch.Lightmap?.Validate(batch);
+            if (batch.Mesh.Impostor != null && (batch.Passes & ~RenderPass.Color) != 0)
+                throw new ArgumentException("An impostor's card draws only in RenderPass.Color. Cast its shadow with Impostor.Shadow.");
             if (scene.BakedLight != null && batch.Mesh.Shading is { Shader: { Unlit: false } lit } && scene.Lighting.HasValue
                 && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 && !lit.ReadsBakedLight)
                 throw new ArgumentException($"Surface '{lit.Name}' was prepared before surface shaders could read " +
@@ -328,6 +346,25 @@ public static class RenderGraph
                 && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 && !colored.ReadsSunLight)
                 throw new ArgumentException($"Surface '{colored.Name}' was prepared before surface shaders could read " +
                     "Scene.SunLight. Run mantis prepare with the current SDK.");
+            if (pooled && batch.Mesh.Shading is { Shader: { Unlit: false, ReadsShadowPool: false } fixedAtlas }
+                && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
+                throw new ArgumentException($"Surface '{fixedAtlas.Name}' was prepared before more than four local " +
+                    "lights could ask for shadows. Run mantis prepare with the current SDK.");
+            if (scene.Weather?.Map != null && batch.Mesh.Shading is { Shader: { Unlit: false, ReadsRainMap: false } sheltered }
+                && scene.Lighting.HasValue && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
+                throw new ArgumentException($"Surface '{sheltered.Name}' was prepared before surface shaders could read " +
+                    "Weather.Map. Run mantis prepare with the current SDK.");
+            if ((hazed || dulled) && batch.Mesh.Shading is { Shader.ReadsHazeColors: false } fixedLook
+                && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
+            {
+                var (shader, state) = (fixedLook.Shader, fixedLook.State);
+                if (hazed && (!shader.Unlit || state.Fog))
+                    throw new ArgumentException($"Surface '{shader.Name}' was prepared before surface shaders could read " +
+                        "Scene.HazeAway and Scene.HazeGlow. Run mantis prepare with the current SDK.");
+                if (dulled && !shader.Unlit)
+                    throw new ArgumentException($"Surface '{shader.Name}' was prepared before surface shaders could read " +
+                        "LocalLight.Specular. Run mantis prepare with the current SDK.");
+            }
             if (batch.Data is { } data && data.Length != batch.Instances.Length)
                 throw new ArgumentException($"Batch.Data holds {data.Length} entries for {batch.Instances.Length} instances.");
             if (batch.Mesh is { Surface: Surface.Sky, Shading: { } sky } && (!sky.Shader.Unlit || batch.Mesh.Maps != null))
@@ -355,7 +392,7 @@ public static class RenderGraph
                 if (!scene.Lighting.HasValue)
                     throw new ArgumentException("A soft transparent draw requires Scene.Lighting.");
             }
-            if (batch.Instances.Length == 0 || batch.Mesh.Indices.Length == 0) continue;
+            if (batch.Instances.Length == 0 || batch.Mesh.IndexCount == 0) continue;
             // Soft edges compare against the camera depth of every opaque surface.
             if (batch.SoftDistance > 0) key |= Soft;
             // Functions that read the camera depth or the opaque world do so in the transparent pass.

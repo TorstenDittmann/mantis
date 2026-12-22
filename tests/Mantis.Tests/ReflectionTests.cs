@@ -185,6 +185,16 @@ public sealed class ReflectionTests
     }
 
     [Fact]
+    public void HalfResolutionOcclusionTracesEverySecondPixel()
+    {
+        var buffer = new ReflectionBuffer();
+        var scene = Lit();
+        scene.AmbientOcclusion = new AmbientOcclusion(.25f) { HalfResolution = true };
+        buffer.Begin(scene, 8, 8, 0, null);
+        Assert.Equal(2, buffer.Occlusion[39]);
+    }
+
+    [Fact]
     public void HistoryResetsOnStartResizeFormatCutRequestAndSettings()
     {
         var buffer = new ReflectionBuffer();
@@ -216,6 +226,15 @@ public sealed class ReflectionTests
         scene.Reflections = new ScreenReflections(Steps: 0);
         Assert.Equal("settings", Step(width: 16, format: 1));
         Assert.Equal(16, (int)buffer.Data[66]);
+
+        // A host that can read history of another size keeps tracing when only the size changes.
+        int resets = buffer.Resets;
+        buffer.Begin(scene, 12, 8, 1, "review", rescaled: true);
+        Assert.True(buffer.Tracing);
+        buffer.End(true);
+        Assert.Equal(resets, buffer.Resets);
+        Assert.Null(Step(width: 12, format: 1));
+        Assert.Equal("resize", Step(width: 16, format: 1));
 
         // A failed frame starts over. A host that just created its images discards the frame.
         buffer.Begin(scene, 16, 8, 1, "cinematic");
@@ -258,6 +277,7 @@ public sealed class ReflectionTests
         Assert.Equal([1f, 2f, 3f, .5f, 4f, 5f, 6f, 2f], buffer.Data.AsSpan(80, 8).ToArray());
         Assert.Equal(12, (int)buffer.Occlusion[34]);
         Assert.Equal(.25f, buffer.Occlusion[32]);
+        Assert.Equal(1, buffer.Occlusion[39]);
 
         buffer.SetPass(occlusion: true, reflections: true);
         Assert.Equal([1f, 1f], buffer.Data.AsSpan(ReflectionBuffer.FlagsOffset, 2).ToArray());

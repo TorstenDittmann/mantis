@@ -2,7 +2,7 @@
 
 [Roadmap](https://github.com/users/TorstenDittmann/projects/2) · [Handoff](progress.md) · [Project guide](projects.md) · [MCP guide](agents.md)
 
-**0.4.0-beta.9 developer kit.** Build a C# game outside the engine checkout, debug it on a CPU and export a playable browser review. Start with the [kit guide](beta-start.md) or [build the kit](maintainers.md#developer-beta). Linux x64 with .NET 11 is the primary target. Read the [platform limits](beta-compatibility.md) before testing other systems.
+**0.4.0-beta.10 developer kit.** Build a C# game outside the engine checkout, debug it on a CPU and export a playable browser review. Start with the [kit guide](beta-start.md) or [build the kit](maintainers.md#developer-beta). Linux x64 with .NET 11 is the primary target. Read the [platform limits](beta-compatibility.md) before testing other systems.
 
 ## Upgrading from beta.7
 
@@ -10,7 +10,7 @@ Add the fourth parameter `float blend` to `Game.Draw` overrides and remove any `
 
 ## Acceptance checklist
 
-The results below are for the [beta.1 trial](beta-record.md). See the [beta.2 release record](beta-2-record.md) for the first complete publication cycle. Check the matching release for the beta.9 download and SHA-256.
+The results below are for the [beta.1 trial](beta-record.md). See the [beta.2 release record](beta-2-record.md) for the first complete publication cycle. Check the matching release for the beta.10 download and SHA-256.
 
 - [x] **BETA-01 · Install and identify the SDK.** The [kit builder](../tools/beta_kit.cs) bundles the tool, checksum inventory, MIT license, notices and MCP setup. The [installation regression](../tests/sdk-smoke.cs) uses an empty tool cache. The CLI and MCP handshake both returned 0.4.0-beta.1. Two clean builds differed only in ZIP dates and matched after normalization.
 - [x] **BETA-02 · Diagnose setup without running game code.** [Doctor](projects.md#check-setup) inspects host files, .NET selection and project presence. [Tests](../tests/sdk-smoke.cs) cover a healthy CPU-only machine, a missing SDK on PATH, an absent project and a stale MANTIS_ROOT through CLI and MCP. Reports omit paths.

@@ -49,8 +49,8 @@ public static class GameRunner
                 {
                     var scene = game.Draw(depth, 16f / 9f, 0);
                     if (scene.Texture.Pixels.LongLength != 4L * scene.Texture.Width * scene.Texture.Height
-                        || scene.Batches.Any(b => b.Mesh.Indices.Length % 3 != 0
-                            || b.Mesh.Indices.Any(i => i >= b.Mesh.Vertices.Length)))
+                        || scene.Batches.Any(b => b.Mesh.IndexCount % 3 != 0
+                            || !b.Mesh.CpuCopyDropped && b.Mesh.Indices.Any(i => i >= b.Mesh.VertexCount)))
                         throw new InvalidDataException("Invalid scene texture or mesh indices.");
                     var view = depth ? "3d" : "2d";
                     renderGraph[view] = RenderGraph.ForScene(scene).Nodes.ToArray().Select(node => new
@@ -113,7 +113,7 @@ public static class GameRunner
                         kind = l.IsSpot ? "spot" : "point",
                         position = new[] { l.Position.X, l.Position.Y, l.Position.Z },
                         intensity = new[] { l.Intensity.X, l.Intensity.Y, l.Intensity.Z },
-                        range = l.Range, shadows = l.Shadows,
+                        range = l.Range, shadows = l.Shadows, scatter = l.Scatter, specular = l.Specular,
                         direction = l.IsSpot ? new[] { l.Direction.X, l.Direction.Y, l.Direction.Z } : null,
                         innerAngle = l.IsSpot ? l.InnerAngle : (float?)null,
                         outerAngle = l.IsSpot ? l.OuterAngle : (float?)null
@@ -349,7 +349,7 @@ public static class GameRunner
             return new
             {
                 baseColor = new[] { c.X, c.Y, c.Z, c.W }, metallic = mat.Metallic, roughness = mat.Roughness,
-                emissive = new[] { e.X, e.Y, e.Z }, normalScale = mat.NormalScale, occlusionStrength = mat.OcclusionStrength,
+                emissive = new[] { e.X, e.Y, e.Z }, translucency = new[] { mat.Translucency.X, mat.Translucency.Y, mat.Translucency.Z }, normalScale = mat.NormalScale, occlusionStrength = mat.OcclusionStrength,
                 region = mat.Region is { } r ? new[] { r.X, r.Y, r.Z, r.W } : null
             };
         }

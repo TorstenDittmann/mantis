@@ -32,6 +32,13 @@ public sealed record FoliageLayer(TerrainScatter Scatter, params FoliageLevel[] 
     /// </summary>
     public Mesh? Shadow { get; init; }
     public float ShadowReach { get; init; } = 60;
+    /// <summary>
+    /// Casts moving shadows into the nearest <see cref="SwayCascades"/> sun cascades in place of <see cref="Shadow"/>,
+    /// which keeps the others. Lights other than the sun draw both. Use a coarse mesh whose vertex function bends it like the visible levels.
+    /// </summary>
+    public Mesh? SwayingShadow { get; init; }
+    /// <summary>Sun cascades, nearest first, that <see cref="SwayingShadow"/> covers.</summary>
+    public int SwayCascades { get; init; } = 1;
     /// <summary>Linear RGB for each plant, or null for white. Surface shaders read it as i.instance.rgb.</summary>
     public Func<ScatterPoint, Vector3>? Tint { get; init; }
 }
@@ -64,7 +71,7 @@ public sealed class TerrainFoliage : IDisposable
     {
         public readonly FoliageLayer Layer = layer;
         public readonly BatchBounds Box = Bounds(layer);
-        public readonly bool Fades = layer.Levels.All(l => l.Meshes.All(m => m.Shading != null));
+        public readonly bool Fades = layer.Levels.All(l => l.Meshes.All(m => m.Shading != null || m.Impostor != null));
         // Few plants per tile share buffers over a larger area, so that far trees do not cost one draw per tile.
         public readonly int GroupShift = layer.Reach > 4 * tileSize ? 2 : 1;
         public readonly Dictionary<TerrainTile, Patch> Patches = [];
@@ -74,8 +81,10 @@ public sealed class TerrainFoliage : IDisposable
         {
             Vector3 min = new(float.PositiveInfinity), max = new(float.NegativeInfinity);
             foreach (var mesh in layer.Levels.SelectMany(l => l.Meshes))
-                foreach (ref readonly var v in mesh.Vertices.AsSpan())
-                    (min, max) = (Vector3.Min(min, v.Position), Vector3.Max(max, v.Position));
+            {
+                var (low, high) = InstanceBlocks.LocalBox(mesh);
+                (min, max) = (Vector3.Min(min, low), Vector3.Max(max, high));
+            }
             return new(min, max);
         }
     }
@@ -99,6 +108,8 @@ public sealed class TerrainFoliage : IDisposable
             for (int i = 1; i < levels.Length; i++)
                 if (!(levels[i].Error > levels[i - 1].Error && float.IsFinite(levels[i].Error)))
                     throw new ArgumentException("Expected levels in order of growing error.", nameof(layers));
+            if (layer.SwayingShadow != null && (layer.Shadow == null || layer.SwayCascades is < 1 or > SunShadows.MaxCascades))
+                throw new ArgumentException("A swaying shadow needs a still one for the other cascades, and one to four cascades.", nameof(layers));
             if (!(layer.Reach > 0 && float.IsFinite(layer.Reach) && layer.Dense is >= 0 and <= 1 && layer.Tilt is >= 0 and <= 1 &&
                 layer.Sway >= 0 && float.IsFinite(layer.Sway) && layer.ShadowReach >= 0))
                 throw new ArgumentException("Expected finite foliage distances and shares from 0 to 1.", nameof(layers));
@@ -280,7 +291,14 @@ public sealed class TerrainFoliage : IDisposable
                     }
                 }
                 if (layer.Shadow is not { } shadow) continue;
-                casters.Add(new Batch(shadow, chunk) { Passes = RenderPass.Shadow, StaticTransforms = true });
+                int near = layer.SwayingShadow == null ? 0 : (1 << layer.SwayCascades) - 1;
+                casters.Add(new Batch(shadow, chunk) { Passes = RenderPass.Shadow, StaticTransforms = true, ShadowCascades = Batch.AllCascades & ~near });
+                patch.Bytes += chunk.Length * 80L;
+                if (layer.SwayingShadow is not { } swaying) continue;
+                casters.Add(new Batch(swaying, chunk)
+                {
+                    Passes = RenderPass.Shadow, StaticTransforms = true, ShadowCascades = near, Bounds = layer.Sway > 0 ? box : null,
+                });
                 patch.Bytes += chunk.Length * 80L;
             }
         }

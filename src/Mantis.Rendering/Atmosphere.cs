@@ -11,7 +11,10 @@ namespace Mantis.Rendering;
 /// </summary>
 public sealed record Atmosphere
 {
+    /// <summary>Fog volumes drawn in one frame. Of a longer list, those that matter most on screen.</summary>
     public const int MaxVolumes = 8;
+    /// <summary>Fog volumes a scene may list.</summary>
+    public const int VolumeLimit = 1024;
 
     /// <summary>Extinction per unit at <see cref="Height"/>. Zero leaves only the volumes and clouds.</summary>
     public float Density { get; init; } = .02f;
@@ -27,13 +30,22 @@ public sealed record Atmosphere
     public float SunIntensity { get; init; } = 1;
     /// <summary>Unshadowed linear sky radiance scattered by the fog, independent of the sun.</summary>
     public Vector3 Ambient { get; init; } = new(.05f, .06f, .075f);
-    /// <summary>Scale for scattered local lights. Fog does not use local shadow maps.</summary>
+    /// <summary>Scale for scattered local lights, times each light's <see cref="LocalLight.Scatter"/>. Fog does not use local shadow maps.</summary>
     public float LocalLights { get; init; } = 1;
     /// <summary>Longest marched path from the eye. Surfaces and sky beyond it get the fog of this distance.</summary>
     public float Distance { get; init; } = 80;
     /// <summary>Samples per pixel along the view ray. Zero selects the host's quality tier: 12, 24 or 48.</summary>
     public int Steps { get; init; }
-    /// <summary>Spherical smoke volumes, at most <see cref="MaxVolumes"/>.</summary>
+    /// <summary>
+    /// March one ray for each 2 x 2 pixels and blend the pixels from the four rays around them, about a quarter
+    /// of the samples. Pixels where all four rays end behind or in front of too much fog are marched on their own.
+    /// Edges of light shafts and lamp beams get about a pixel softer. Clouds, rain and snow keep full resolution.
+    /// </summary>
+    public bool HalfResolution { get; init; }
+    /// <summary>
+    /// Spheres and boxes of fog or smoke, at most <see cref="VolumeLimit"/>. Each frame draws up to
+    /// <see cref="MaxVolumes"/> of them and fades the ones near that limit.
+    /// </summary>
     public FogVolume[] Volumes { get; init; } = [];
     /// <summary>Optional moving cloud layer. It shadows lit surfaces and the fog.</summary>
     public CloudLayer? Clouds { get; init; }
@@ -72,8 +84,8 @@ public sealed record Atmosphere
         if (Steps is < 0 or > 256)
             throw new ArgumentOutOfRangeException(nameof(Steps), "Expected zero or up to 256 steps.");
         ArgumentNullException.ThrowIfNull(Volumes);
-        if (Volumes.Length > MaxVolumes)
-            throw new ArgumentException($"An atmosphere accepts at most {MaxVolumes} volumes.", nameof(Volumes));
+        if (Volumes.Length > VolumeLimit)
+            throw new ArgumentException($"An atmosphere accepts at most {VolumeLimit} volumes.", nameof(Volumes));
         foreach (var volume in Volumes)
         {
             var c = volume.Center;
@@ -82,18 +94,43 @@ public sealed record Atmosphere
                 !Unit(volume.Albedo.X) || !Unit(volume.Albedo.Y) || !Unit(volume.Albedo.Z))
                 throw new ArgumentException("Expected a finite volume center, positive radius, density in [0, 100] " +
                     "and albedo in [0, 1].", nameof(Volumes));
+            if (!float.IsFinite(volume.Drift.X) || !float.IsFinite(volume.Drift.Y) || !float.IsFinite(volume.Drift.Z) ||
+                !Unit(volume.Billows))
+                throw new ArgumentException("Expected a finite volume drift and billows in [0, 1].", nameof(Volumes));
+            if (!volume.IsBox) continue;
+            var half = volume.HalfExtents;
+            if (!(half.X > 0) || !(half.Y > 0) || !(half.Z > 0) || !(volume.Softness is >= 0 and <= 100000) ||
+                !(MathF.Abs(volume.Rotation.LengthSquared() - 1) < 1e-3f))
+                throw new ArgumentException("Expected a box volume with positive half extents, a unit rotation and a " +
+                    "nonnegative softness.", nameof(Volumes));
         }
         Clouds?.Validate();
     }
 }
 
 /// <summary>
-/// A sphere of smoke whose density fades to zero at its radius. Billows drift with
-/// <see cref="Drift"/> in units per second, so a seeked frame shows the same shape.
+/// A sphere of smoke whose density fades to zero at its radius, or a box from <see cref="Box"/> for the air of a room.
+/// Billows drift with <see cref="Drift"/> in units per second, so a seeked frame shows the same shape.
 /// </summary>
 public readonly record struct FogVolume(Vector3 Center, float Radius, float Density, Vector3 Albedo)
 {
     public Vector3 Drift { get; init; } = new(0, .3f, 0);
+    /// <summary>How uneven the density is, from 0 for even air to 1 for smoke.</summary>
+    public float Billows { get; init; } = 1;
+    /// <summary>Half the size of a box along its own axes. Zero for a sphere.</summary>
+    public Vector3 HalfExtents { get; private init; }
+    /// <summary>Turns a box around its center.</summary>
+    public Quaternion Rotation { get; init; } = Quaternion.Identity;
+    /// <summary>Distance inside each face of a box over which its density rises from zero.</summary>
+    public float Softness { get; init; }
+    public bool IsBox => HalfExtents != Vector3.Zero;
+
+    /// <summary>
+    /// A box of even fog, such as the dust in a room. Nothing lies outside its faces. The density rises to its full
+    /// value over <paramref name="softness"/> units inside them.
+    /// </summary>
+    public static FogVolume Box(Vector3 center, Vector3 halfExtents, float density, Vector3 albedo, float softness = .25f) =>
+        new(center, halfExtents.Length(), density, albedo) { HalfExtents = halfExtents, Softness = softness, Billows = 0 };
 }
 
 /// <summary>
@@ -135,20 +172,29 @@ public sealed record CloudLayer
 /// <summary>
 /// Shared native and browser uniform data for the atmosphere pass, std140 like fog.frag: the inverse
 /// camera, the single sun map, eye and time, sun and exposure, fog color and density, fog shape,
-/// lighting, ambient with the volume count, the cloud layer and motion, then three vectors per volume and
-/// the color of sunlight.
+/// lighting, ambient with the volume count, the cloud layer and motion, then <see cref="VolumeFloats"/> numbers per
+/// volume and the color of sunlight with the pass.
 /// The cloud vectors also follow the cascades in the lit block, so surfaces get the same cloud shadows.
 /// </summary>
 public sealed class AtmosphereBuffer
 {
-    public const int Floats = 64 + 12 * Atmosphere.MaxVolumes + 4;
+    /// <summary>Center and bounding radius, albedo and density, drift and billows, inverse rotation, half extents and softness.</summary>
+    public const int VolumeFloats = 20;
+    public const int Floats = 64 + VolumeFloats * Atmosphere.MaxVolumes + 4;
     /// <summary>Offset of the two cloud vectors.</summary>
     public const int CloudOffset = 56;
     /// <summary>Offset of the step count, filled in by a host when the scene leaves it at zero.</summary>
     public const int StepsOffset = 50;
     /// <summary>Offset of the output flag: one when the world stores linear HDR color.</summary>
     public const int LinearOffset = 51;
+    /// <summary>
+    /// Offset of the pass: 0 marches and blends every pixel, 1 marches one ray for each 2 x 2 pixels
+    /// and 2 blends those over the world. <see cref="Update"/> writes 0. The fraction moves the first sample of
+    /// every ray, see <see cref="PhaseOf"/>.
+    /// </summary>
+    public const int PassOffset = Floats - 1;
     public float[] Data { get; } = new float[Floats];
+    private readonly FogVolumeSlots _volumes = new();
     /// <summary>True when the last update found Scene.Atmosphere.</summary>
     public bool Active { get; private set; }
 
@@ -168,19 +214,25 @@ public sealed class AtmosphereBuffer
         Write(40, new Vector4(fog.Albedo, fog.Density));
         Write(44, new Vector4(fog.Height, fog.Falloff, fog.Anisotropy, fog.Distance));
         Write(48, new Vector4(fog.SunIntensity, fog.LocalLights, fog.Steps, 0));
-        Write(52, new Vector4(fog.Ambient, fog.Volumes.Length));
+        _volumes.Update(scene, fog);
+        Write(52, new Vector4(fog.Ambient, _volumes.Count));
         if (fog.Clouds is { } c)
         {
             Write(CloudOffset, new Vector4(c.Base, c.Thickness, c.Coverage, c.Density));
             Write(CloudOffset + 4, new Vector4(c.Wind, c.FeatureSize, c.Shadow));
         }
         Write(Floats - 4, new Vector4(scene.SunLight, 0));
-        for (int i = 0; i < fog.Volumes.Length; i++)
+        for (int i = 0; i < _volumes.Count; i++)
         {
-            var v = fog.Volumes[i];
-            Write(64 + 12 * i, new Vector4(v.Center, v.Radius));
-            Write(68 + 12 * i, new Vector4(v.Albedo, v.Density));
-            Write(72 + 12 * i, new Vector4(v.Drift, 0));
+            var v = fog.Volumes[_volumes.Drawn[i]];
+            int at = 64 + VolumeFloats * i;
+            Write(at, new Vector4(v.Center, v.Radius));
+            Write(at + 4, new Vector4(v.Albedo, v.Density * _volumes.Strength[i]));
+            Write(at + 8, new Vector4(v.Drift, v.Billows));
+            if (!v.IsBox) continue;
+            var turn = Quaternion.Conjugate(Quaternion.Normalize(v.Rotation));
+            Write(at + 12, new Vector4(turn.X, turn.Y, turn.Z, turn.W));
+            Write(at + 16, new Vector4(v.HalfExtents, v.Softness));
         }
     }
 
@@ -191,6 +243,12 @@ public sealed class AtmosphereBuffer
         if (Data[StepsOffset] == 0) Data[StepsOffset] = Atmosphere.StepsFor(quality);
         Data[LinearOffset] = linear ? 1 : 0;
     }
+
+    /// <summary>
+    /// Share of a step by which a frame of temporal anti-aliasing moves the first sample. Eight frames, one round
+    /// of the camera's jitter, cover the step evenly, and each frame lands far from the one before.
+    /// </summary>
+    public static float PhaseOf(int frame) => ((frame & 1) << 2 | frame & 2 | (frame & 4) >> 2) / 8f;
 
     private void Write(int offset, Vector4 v) =>
         (Data[offset], Data[offset + 1], Data[offset + 2], Data[offset + 3]) = (v.X, v.Y, v.Z, v.W);

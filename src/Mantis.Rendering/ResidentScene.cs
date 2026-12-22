@@ -41,21 +41,28 @@ public sealed class ResidentScene
     /// vertex outside that instance's transformed mesh bounds. Explicit Batch.Bounds still wins.</summary>
     public bool RefineVertexBounds { get; init; }
 
-    private readonly record struct Key(Mesh Mesh, RenderPass Passes, int Cascades, int Winding, bool Data,
+    internal readonly record struct Key(Mesh Mesh, RenderPass Passes, int Cascades, int Winding, bool Data,
         bool Bounded, string? Id, ShadowVertexMotion Motion, BakedLight? Baked, Vector3[]? Lightmap);
-    private sealed record Cell(Batch Batch, float From, float Until, BatchBounds DistanceBox, int Blocks,
+    internal sealed record Cell(Batch Batch, float From, float Until, BatchBounds DistanceBox, int Blocks,
         LodRange? Parent, RangeMetric Metric);
-    private sealed class Page(Key key)
+    internal sealed class Page(Key key)
     {
         public readonly Key Key = key;
-        public readonly SortedDictionary<int, Cell> Cells = [];
+        // Ordinary handles sort before the cells of a ResidentGroups, whose slots hold the group above the entry.
+        public readonly SortedDictionary<long, Cell> Cells = [];
         public int Count, Blocks;
         public Batch? Packed;
         public bool Fits(Cell cell) => Count + cell.Batch.Instances.Length <= PageCapacity && Blocks + cell.Blocks <= MaxBlocks;
     }
     private readonly Dictionary<Key, List<Page>> _pages = [];
-    private readonly Dictionary<int, Page> _locations = [];
+    private readonly Dictionary<long, Page> _locations = [];
     private int _next;
+
+    // The groups that own cells here. While they repack pages in the background, draws use _held.
+    private ResidentGroups? _owner;
+    private List<Batch>? _held;
+    // Every page in draw order, or null after an edit.
+    private List<Page>? _order;
 
     /// <summary>Number of active registrations.</summary>
     public int Count => _locations.Count;
@@ -106,7 +113,14 @@ public sealed class ResidentScene
 
     public bool Remove(int handle)
     {
+        Settle();
+        return Take(handle);
+    }
+
+    internal bool Take(long handle)
+    {
         if (!_locations.Remove(handle, out var page)) return false;
+        _order = null;
         var cell = page.Cells[handle];
         page.Count -= cell.Batch.Instances.Length;
         page.Blocks -= cell.Blocks;
@@ -135,7 +149,7 @@ public sealed class ResidentScene
     internal static BatchBounds Validate(Batch batch)
     {
         var (mesh, instances) = batch;
-        if (batch.Resident != null || mesh == null || mesh.Vertices.Length == 0 || mesh.Indices.Length == 0 ||
+        if (batch.Resident != null || mesh == null || mesh.VertexCount == 0 || mesh.IndexCount == 0 ||
             instances is not { Length: > 0 and <= PageCapacity } || batch.Data != null && batch.Data.Length != instances.Length)
             throw new ArgumentException("Expected a nonempty source batch fitting one page, with matching instance data.");
         batch.Lightmap?.Validate(batch);
@@ -157,15 +171,7 @@ public sealed class ResidentScene
                 !float.IsFinite(m.M41) || !float.IsFinite(m.M42) || !float.IsFinite(m.M43))
                 throw new ArgumentException("Expected finite affine instance transforms.");
         }
-        var blocks = InstanceBlocks.Of(batch);
-        var min = new Vector3(float.PositiveInfinity);
-        var max = new Vector3(float.NegativeInfinity);
-        for (int i = 0; i < blocks.Count; i++)
-        {
-            min = Vector3.Min(min, blocks.Min(i));
-            max = Vector3.Max(max, blocks.Max(i));
-        }
-        var box = batch.Bounds ?? new BatchBounds(min, max);
+        var box = batch.Bounds ?? InstanceBlocks.Of(batch).Box;
         if (!Valid(box)) throw new ArgumentException("Expected finite ordered bounds.");
         return box;
     }
@@ -176,16 +182,22 @@ public sealed class ResidentScene
         if (!(from >= 0 && from < until)) throw new ArgumentException("Expected 0 <= from < until.");
         var box = Validate(batch);
         if (!Valid(distanceBox ?? box)) throw new ArgumentException("Expected finite ordered bounds.");
-        var (mesh, instances) = batch;
         var blocks = InstanceBlocks.Of(batch);
-        var key = new Key(mesh, batch.Passes, batch.ShadowCascades, blocks.Orientation, batch.Data != null,
+        var key = new Key(batch.Mesh, batch.Passes, batch.ShadowCascades, blocks.Orientation, batch.Data != null,
             batch.Bounds != null, batch.Id, batch.ShadowMotion, batch.Lightmap?.Source, batch.Lightmap?.Coordinates);
         var cell = new Cell(batch, from, Math.Min(until, float.MaxValue), distanceBox ?? box, blocks.Count, parent, metric);
         // Validate first. An invalid replacement must leave the old registration intact.
+        Settle();
+        Put(handle, key, cell);
+    }
+
+    internal void Put(long handle, in Key key, Cell cell)
+    {
+        int instances = cell.Batch.Instances.Length;
         if (_locations.TryGetValue(handle, out var current) && current.Key == key)
         {
             var old = current.Cells[handle];
-            int count = current.Count - old.Batch.Instances.Length + instances.Length;
+            int count = current.Count - old.Batch.Instances.Length + instances;
             int size = current.Blocks - old.Blocks + cell.Blocks;
             if (count <= PageCapacity && size <= MaxBlocks)
             {
@@ -196,34 +208,82 @@ public sealed class ResidentScene
                 return;
             }
         }
-        Remove(handle);
+        Take(handle);
         if (!_pages.TryGetValue(key, out var pages)) _pages[key] = pages = [];
         var page = pages.Find(p => p.Fits(cell));
         if (page == null) pages.Add(page = new Page(key));
         page.Cells.Add(handle, cell);
-        page.Count += instances.Length;
-        page.Blocks += blocks.Count;
+        _order = null;
+        page.Count += instances;
+        page.Blocks += cell.Blocks;
         page.Packed = null;
         _locations.Add(handle, page);
     }
+
+    // An edit made while groups repack in the background finishes their swap first, so one page never needs two packs.
+    private void Settle()
+    {
+        if (_held != null) _owner!.Settle();
+    }
+
+    internal bool Claimable(ResidentGroups owner) => _owner == null || _owner == owner;
+    internal void Claim(ResidentGroups owner)
+    {
+        if (_owner != owner) _order = null;
+        _owner = owner;
+    }
+
+    /// <summary>Keep drawing today's pages until <see cref="Show"/>, whatever changes.</summary>
+    internal void Hold()
+    {
+        var shown = new List<Batch>();
+        foreach (var page in Ordered()) shown.Add(page.Packed ??= Pack(page));
+        _held = shown;
+    }
+
+    internal void Show() => _held = null;
+
+    internal IEnumerable<Page> Unpacked()
+    {
+        foreach (var page in Ordered())
+            if (page.Packed == null) yield return page;
+    }
+
+    // The order pages were created in depends on which groups changed before. Their lowest handle does not, so a
+    // seek that skips those changes breaks depth ties the same way.
+    private List<Page> Ordered()
+    {
+        if (_order != null) return _order;
+        var pages = _pages.Values.SelectMany(static list => list);
+        return _order = [.. _owner == null ? pages : pages.OrderBy(static page => page.Cells.Keys.First())];
+    }
+
+    internal Cell? Find(int handle) => _locations.TryGetValue(handle, out var page) ? page.Cells[handle] : null;
+
+    // The cells of a scratch scene that a ResidentPart filled, in the order they were added.
+    internal (Key Key, Cell Cell)[] Cells() =>
+        [.. _locations.OrderBy(static item => item.Key).Select(static item => (item.Value.Key, item.Value.Cells[item.Key]))];
 
     /// <summary>Append pages, including offscreen ones, so the renderer retains their buffers.</summary>
     public void AppendTo(Scene scene)
     {
         ArgumentNullException.ThrowIfNull(scene);
-        foreach (var pages in _pages.Values)
-        foreach (var page in pages)
+        if (_held != null)
+            foreach (var batch in _held) Append(batch);
+        else
+            foreach (var page in Ordered()) Append(page.Packed ??= Pack(page));
+
+        void Append(in Batch batch)
         {
-            if (page.Key.Mesh.VertexRevision != 0)
+            if (batch.Mesh.VertexRevision != 0)
                 throw new InvalidOperationException("A resident mesh changed. Replace it with immutable geometry.");
-            var batch = page.Packed ??= Pack(page);
             if (batch.Resident!.UsesDistance && scene.Lighting == null)
                 throw new InvalidOperationException("Resident distance ranges require lighting with a camera position.");
             scene.Batches.Add(batch);
         }
     }
 
-    private Batch Pack(Page page)
+    internal Batch Pack(Page page)
     {
         var instances = new Instance[page.Count];
         var data = page.Key.Data ? new Vector4[page.Count] : null;
@@ -281,7 +341,7 @@ public sealed class ResidentScene
         };
         return packed with
         {
-            Resident = new ResidentPage(packed, records, page.Blocks, new(low, high), Occluder,
+            Resident = new ResidentPage(this, packed, records, page.Blocks, new(low, high), Occluder,
                 !key.Bounded && key.Mesh.Surface != Surface.Foliage
                 && (RefineVertexBounds || key.Mesh.Shading?.Shader.Vertex == null))
         };
@@ -311,10 +371,39 @@ internal readonly record struct ResidentBlock(Vector3 Min, int First, Vector3 Ma
     }
 }
 
-internal sealed class ResidentPage(Batch packed, ResidentBlock[] blocks, int blockCount, BatchBounds bounds,
+/// <summary>The range tests of one placement, for a draw that must show and hide with it.</summary>
+internal sealed record ResidentVisibility(BatchBounds Box, float From, float Until, RangeMetric Metric, LodRange? Parent, Matrix4x4 Model)
+{
+    // The model only matters to per-instance error, so other placements with equal ranges compare equal.
+    internal static ResidentVisibility? Of(ResidentScene.Cell cell, in Matrix4x4 model) =>
+        cell is { From: 0, Until: float.MaxValue, Parent: null } ? null :
+        new(cell.DistanceBox, cell.From, cell.Until, cell.Metric, cell.Parent, PerInstance(cell) ? model : Matrix4x4.Identity);
+
+    private static bool PerInstance(ResidentScene.Cell cell)
+    {
+        bool local = cell.Metric == RangeMetric.LocalError;
+        for (var range = cell.Parent; range != null; range = range.Parent) local |= range.Metric == RangeMetric.LocalError;
+        return local;
+    }
+
+    internal bool InRange(Vector3 eye, in LodProjection lod)
+    {
+        if (!Test(Box, From, Until, Metric, eye, lod)) return false;
+        for (var range = Parent; range != null; range = range.Parent)
+            if (!Test(range.Box, range.From, range.Until, range.Metric, eye, lod)) return false;
+        return true;
+    }
+
+    private bool Test(BatchBounds box, float from, float until, RangeMetric metric, Vector3 eye, in LodProjection lod) =>
+        new ResidentBlock(default, 0, default, ResidentBlock.Pack(0, 0, metric), box.Min, from, box.Max, until).InRange(eye, lod, Model);
+}
+
+internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBlock[] blocks, int blockCount, BatchBounds bounds,
     bool occluder, bool refine)
 {
+    internal readonly ResidentScene Owner = owner;
     internal readonly ResidentBlock[] Blocks = blocks;
+    internal Instance[] Instances => packed.Instances;
     internal readonly int BlockCount = blockCount;
     internal readonly BatchBounds Bounds = bounds;
     internal bool Intersects(in Matrix4x4 volume) => Geometry.Visible(Bounds.Min, Bounds.Max, volume);

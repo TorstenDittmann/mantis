@@ -13,6 +13,7 @@ public partial class GpuHost
     private readonly TemporalHistory _temporal = new();
     // Motion vectors with their own depth, and two history images in the world format that swap each frame.
     private nint _motion, _previousMotion, _motionDepth, _motionPipeline, _mappedMotionPipeline, _farMotionPipeline, _temporalPipeline;
+    private nint _impostorMotionPipeline;
     private GPUTextureFormat _temporalFormat;
     private readonly nint[] _history = new nint[2];
     private (int Width, int Height, int OutputWidth, int OutputHeight, GPUTextureFormat Format) _historyShape;
@@ -22,12 +23,14 @@ public partial class GpuHost
     /// <summary>Whether the last frame reconstructed directly at output resolution.</summary>
     public bool TemporalUpscalingActive { get; private set; }
     private bool _reconstruct;
+    // Last frame's motion and history at the old render size, until StretchTemporal copies them to the new one.
+    private nint _oldMotion, _oldHistory;
     private int _historyIndex;
     // Motion vectors run for temporal anti-aliasing or motion blur. Only anti-aliasing keeps a history.
     private bool _freshHistory, _motionActive, _temporalActive;
     // Contents of vertex and instance buffers before this frame's upload replaced them in place.
-    private readonly Dictionary<Array, nint> _previousBuffers = [];
-    private readonly HashSet<Array> _changedThisFrame = [];
+    private readonly Dictionary<object, nint> _previousBuffers = [];
+    private readonly HashSet<object> _changedThisFrame = [];
 
     /// <summary>Temporal anti-aliasing state: off, active, or fallback when the targets could not be allocated.</summary>
     public string TemporalStatus { get; private set; } = "off";
@@ -128,7 +131,7 @@ public partial class GpuHost
         // Multisampling already covers the pixel. Narrower jitter keeps edges from spreading over two pixels.
         // Motion blur alone does not jitter.
         scene.ViewProjection = _temporal.Begin(scene, RenderWidth, RenderHeight, scene.HdrExposure.HasValue ? 1 : 0,
-            !_temporalActive ? 0 : AntialiasLitScenes && LitSamples > 1 ? .5f : 1);
+            !_temporalActive ? 0 : _multisample && LitSamples > 1 ? .5f : 1, _keepHistory);
         return unjittered;
     }
 
@@ -147,11 +150,18 @@ public partial class GpuHost
                     _motionDepth = Target(RenderWidth, RenderHeight, Depth, GPUTextureUsageFlags.DepthStencilTarget);
                 return;
             }
-            ReleaseTemporal(pipelines: false);
+            bool stretch = _keepHistory && _temporalActive && !_temporal.Reset && _motion != 0 && _history[0] != 0
+                && _historyShape.Format == _worldFormat;
+            if (stretch)
+            {
+                (_oldMotion, _oldHistory) = (_motion, _history[_historyIndex]);
+                _motion = _history[_historyIndex] = 0;
+            }
+            ReleaseTemporal(pipelines: false, keepOld: stretch);
             // The resolve writes the world format. Turning HDR on or off after temporal frames needs a new one.
             if (_temporalPipeline != 0 && _temporalFormat != _worldFormat)
             {
-                ReleaseGPUGraphicsPipeline(_device, _temporalPipeline);
+                ReleasePipeline(_temporalPipeline);
                 _temporalPipeline = 0;
             }
             _motionPipeline = _motionPipeline != 0 ? _motionPipeline : CreateMotionPipeline(false);
@@ -170,7 +180,7 @@ public partial class GpuHost
                 _history[1] = Target(w, h, _worldFormat, SampledColor);
             }
             _historyShape = shape;
-            _freshHistory = true;
+            _freshHistory = !stretch;
             TemporalStatus = _temporalActive ? "active" : "off";
         }
         catch (InvalidOperationException)
@@ -179,6 +189,30 @@ public partial class GpuHost
             ReleaseTemporal(pipelines: false);
             TemporalStatus = _temporalActive ? "fallback" : "off";
         }
+    }
+
+    // Bring last frame's motion and history to a new render size, before any stage reads or replaces them.
+    private void StretchTemporal(nint commands)
+    {
+        if (_oldHistory == 0) return;
+        Stretch(_oldMotion, _motion, RenderWidth, RenderHeight, GPUFilter.Nearest);
+        Stretch(_oldHistory, _history[_historyIndex], _historyShape.OutputWidth, _historyShape.OutputHeight, GPUFilter.Linear);
+        ReleaseOldTemporal();
+
+        void Stretch(nint source, nint target, int width, int height, GPUFilter filter) => BlitGPUTexture(commands, new GPUBlitInfo
+        {
+            Source = new() { Texture = source },
+            Destination = new() { Texture = target, W = (uint)width, H = (uint)height },
+            LoadOp = GPULoadOp.DontCare,
+            Filter = filter
+        });
+    }
+
+    private void ReleaseOldTemporal()
+    {
+        ReleaseTarget(_oldMotion);
+        ReleaseTarget(_oldHistory);
+        _oldMotion = _oldHistory = 0;
     }
 
     private nint LinearSampler() => Require(CreateGPUSampler(_device, new GPUSamplerCreateInfo
@@ -191,8 +225,9 @@ public partial class GpuHost
     }));
 
     // A resize keeps the pipelines and the previous buffers. Turning TAA off or disposing drops them.
-    private void ReleaseTemporal(bool pipelines = false)
+    private void ReleaseTemporal(bool pipelines = false, bool keepOld = false)
     {
+        if (!keepOld) ReleaseOldTemporal();
         ReleaseTarget(_motion);
         ReleaseTarget(_previousMotion);
         ReleaseTarget(_motionDepth);
@@ -206,11 +241,12 @@ public partial class GpuHost
             TemporalStatus = "off";
         }
         if (!pipelines) return;
-        if (_motionPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _motionPipeline);
-        if (_mappedMotionPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _mappedMotionPipeline);
-        if (_farMotionPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _farMotionPipeline);
-        if (_temporalPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _temporalPipeline);
-        _motionPipeline = _mappedMotionPipeline = _farMotionPipeline = _temporalPipeline = 0;
+        if (_motionPipeline != 0) ReleasePipeline(_motionPipeline);
+        if (_mappedMotionPipeline != 0) ReleasePipeline(_mappedMotionPipeline);
+        if (_farMotionPipeline != 0) ReleasePipeline(_farMotionPipeline);
+        if (_temporalPipeline != 0) ReleasePipeline(_temporalPipeline);
+        if (_impostorMotionPipeline != 0) ReleasePipeline(_impostorMotionPipeline);
+        _impostorMotionPipeline = _motionPipeline = _mappedMotionPipeline = _farMotionPipeline = _temporalPipeline = 0;
     }
 
     private void ReleasePreviousBuffers()
@@ -225,9 +261,9 @@ public partial class GpuHost
 
     // Before a changed vertex or instance array replaces its buffer, copy the old contents aside.
     // The motion pass reads them as the previous frame's positions.
-    private void KeepPrevious(nint pass, Array source, nint existing, int bytes)
+    private void KeepPrevious(nint pass, object source, nint existing, int bytes)
     {
-        if (!_motionActive || _motion == 0 || existing == 0 || source is not (Vertex[] or Instance[])) return;
+        if (!_motionActive || _motion == 0 || existing == 0 || source is not (GeometryStore<Vertex> or Instance[])) return;
         if (!_previousBuffers.TryGetValue(source, out var copy))
         {
             copy = Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo
@@ -244,7 +280,7 @@ public partial class GpuHost
     // A copy is only the previous frame's data on the frame that changed the array.
     private void EndPreviousBuffers()
     {
-        List<Array>? stale = null;
+        List<object>? stale = null;
         foreach (var (array, handle) in _previousBuffers)
             if (!_buffers.ContainsKey(array))
             {
@@ -254,7 +290,7 @@ public partial class GpuHost
         if (stale != null) foreach (var array in stale) _previousBuffers.Remove(array);
     }
 
-    private nint PreviousBuffer(Array current, Array? replaced)
+    private nint PreviousBuffer(object current, object? replaced)
     {
         if (replaced != null && !ReferenceEquals(replaced, current) && _buffers.TryGetValue(replaced, out var old))
             return old.Handle;
@@ -262,17 +298,23 @@ public partial class GpuHost
         return _buffers[current].Handle;
     }
 
-    private nint CreateMotionPipeline(bool mapped, string? vertexCode = null)
+    private nint CreateMotionPipeline(bool mapped, string? vertexCode = null, string? surface = null, bool impostor = false)
     {
-        string program = mapped ? "motionmapped" : "motion";
+        string program = impostor ? "impostormotion" : mapped ? "motionmapped" : "motion";
+        return Pooled(new(program, VertexCode: vertexCode), () => BuildMotionPipeline(program, mapped, vertexCode, surface, impostor));
+    }
+
+    private nint BuildMotionPipeline(string program, bool mapped, string? vertexCode, string? surface, bool impostor)
+    {
         var vertex = vertexCode == null ? Shader($"{program}.vert", GPUShaderStage.Vertex)
             : VertexFunction(vertexCode);
         nint fragment = 0;
         try
         {
-            fragment = Shader($"{program}.frag", GPUShaderStage.Fragment, mapped ? 1u : 0u);
+            fragment = Shader($"{program}.frag", GPUShaderStage.Fragment, impostor ? 2u : mapped ? 1u : 0u);
             var info = new GPUGraphicsPipelineCreateInfo
             {
+                Name = ProgramName(program, surface, GPUSampleCount.SampleCount1, null),
                 VertexShader = vertex,
                 FragmentShader = fragment,
                 PrimitiveType = GPUPrimitiveType.TriangleList,
@@ -285,7 +327,8 @@ public partial class GpuHost
                 {
                     EnableDepthTest = true, EnableDepthWrite = true, CompareOp = GPUCompareOp.LessOrEqual
                 },
-                TargetInfo = new() { HasDepthStencilTarget = true, DepthStencilFormat = Depth }
+                TargetInfo = new() { HasDepthStencilTarget = true, DepthStencilFormat = Depth },
+                FirstLayout = WorldLayout
             };
             uint vertexPitch = (uint)Unsafe.SizeOf<Vertex>(), instancePitch = (uint)Unsafe.SizeOf<Instance>();
             GPUVertexBufferDescription[] buffers =
@@ -332,6 +375,7 @@ public partial class GpuHost
             fragment = Shader("motion.frag", GPUShaderStage.Fragment);
             var info = new GPUGraphicsPipelineCreateInfo
             {
+                Name = "farmotion",
                 VertexShader = vertex,
                 FragmentShader = fragment,
                 PrimitiveType = GPUPrimitiveType.TriangleList,
@@ -357,6 +401,7 @@ public partial class GpuHost
         public Matrix4x4 Current, Previous;
         public Vector4 JitterTime, Material, PbrBase, PbrRegion, Eye, PreviousEye;
         public Matrix4x4 RasterProjection;
+        public ImpostorUniforms Impostor;
     }
 
     // Write velocity for the main camera. With a shared prepass, late Hi-Z survivors
@@ -406,7 +451,7 @@ public partial class GpuHost
             {
                 var batch = scene.Batches[i];
                 var (mesh, instances) = batch;
-                if ((batch.Passes & RenderPass.Color) == 0 || instances.Length == 0 || mesh.Indices.Length == 0
+                if ((batch.Passes & RenderPass.Color) == 0 || instances.Length == 0 || mesh.IndexCount == 0
                     || mesh.Surface == Surface.Smoke) continue;
                 if (MotionInDepthPass && HierarchicalDepthActive && (batch.Resident is { Occluder: false }) != late) continue;
                 // Blended shader materials and those that skip depth leave the vectors of the world behind them.
@@ -421,7 +466,9 @@ public partial class GpuHost
                 }
                 var moved = mesh.Shading?.Shader.Vertex != null ? mesh.Shading : null;
                 nint wanted = moved != null ? SurfacePipeline(moved.Shader, SurfaceProgram.Motion, maps != null)
-                    : maps != null ? _mappedMotionPipeline : _motionPipeline;
+                    : maps != null ? _mappedMotionPipeline
+                    : mesh.Impostor == null ? _motionPipeline
+                    : _impostorMotionPipeline = _impostorMotionPipeline != 0 ? _impostorMotionPipeline : CreateMotionPipeline(false, impostor: true);
                 if (wanted != bound)
                 {
                     BindGPUGraphicsPipeline(pass, wanted);
@@ -436,6 +483,11 @@ public partial class GpuHost
                     var pbr = maps.Uniforms(mesh.Material!.Value, mesh.Shading != null);
                     (uniforms.PbrBase, uniforms.PbrRegion) = (pbr.BaseColor, pbr.Region);
                 }
+                if (mesh.Impostor is { } impostor)
+                {
+                    BindImpostor(pass, impostor, 0);
+                    uniforms.Impostor = impostor.Uniforms;
+                }
                 Push(commands, uniforms);
                 if (moved != null)
                 {
@@ -449,8 +501,7 @@ public partial class GpuHost
                     : new() { Buffer = PreviousBuffer(instances, i < replaced.Count ? replaced[i] : null) };
                 if (maps != null) bindings[4] = new() { Buffer = _buffers[mesh.Uv1!].Handle };
                 BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 5u : 4u);
-                BindGPUIndexBuffer(pass, new GPUBufferBinding { Buffer = _buffers[scene.Lighting.HasValue ? DepthIndices(mesh) : mesh.Indices].Handle },
-                    GPUIndexElementSize.IndexElementSize32Bit);
+                BindGeometry(pass, mesh, scene.Lighting.HasValue ? DepthIndices(mesh) : mesh.IndexStore);
                 if (indirect != null)
                 {
                     DrawResident(pass, indirect, MotionInDepthPass ? FrameStage.Depth : FrameStage.Motion);
@@ -460,11 +511,11 @@ public partial class GpuHost
                 for (int run = 0; run < runs; run++)
                 {
                     var (first, count) = _runs[run];
-                    DrawGPUIndexedPrimitives(pass, (uint)mesh.Indices.Length, (uint)count, 0, 0, (uint)first);
+                    DrawGPUIndexedPrimitives(pass, (uint)mesh.IndexCount, (uint)count, 0, 0, (uint)first);
                     drawn += count;
                     DrawCalls++;
                 }
-                Triangles += (long)(mesh.Indices.Length / 3) * drawn;
+                Triangles += (long)(mesh.IndexCount / 3) * drawn;
                 CulledInstances += instances.Length - drawn;
             }
         }

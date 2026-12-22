@@ -12,15 +12,13 @@ namespace Mantis.Rendering;
 /// </summary>
 public static class TransparentOrder
 {
-    private sealed class Center { public ulong Revision; public Vector3 Value; }
-    private static readonly ConditionalWeakTable<Vertex[], Center> Centers = new();
 
     /// <summary>
     /// Stably sort the transparent batches of <paramref name="batches"/> from the farthest to the nearest
     /// <paramref name="eye"/>. A batch sorts by the mean world position of its instances' bounding-box
-    /// centers. Equal distances keep the submitted order. A shader material's <see cref="MaterialState.Order"/>
-    /// comes first: lower values draw first, and the distance sort applies within one value. Returns true when
-    /// the order changed.
+    /// centers, or by the center of <see cref="Batch.Bounds"/> when it has them. Equal distances keep the submitted
+    /// order. A shader material's <see cref="MaterialState.Order"/> comes first: lower values draw first, and the
+    /// distance sort applies within one value. Returns true when the order changed.
     /// </summary>
     public static bool Sort(List<Batch> batches, Vector3 eye)
     {
@@ -91,6 +89,8 @@ public static class TransparentOrder
     /// <summary>The world position that <see cref="Sort"/> compares for a batch.</summary>
     public static Vector3 Position(Batch batch)
     {
+        // Particle instances hold launch data rather than placements. Their batch says where they are.
+        if (batch.Bounds is { } bounds) return (bounds.Min + bounds.Max) * .5f;
         var center = LocalCenter(batch.Mesh);
         var instances = batch.Instances;
         if (instances.Length < CachedInstances) return Mean(instances, center);
@@ -112,21 +112,10 @@ public static class TransparentOrder
         return sum / instances.Length;
     }
 
-    // Cached per vertex array and revision, so a sort costs one pass over each changed mesh.
+    // The bounds are cached per vertex array and revision, so a sort costs one pass over each changed mesh.
     private static Vector3 LocalCenter(Mesh mesh)
     {
         if (mesh.Skin is { } skin) return (skin.Min + skin.Max) * .5f;
-        var vertices = mesh.Vertices;
-        var cached = Centers.GetValue(vertices, static _ => new Center { Revision = ulong.MaxValue });
-        if (cached.Revision == mesh.VertexRevision) return cached.Value;
-        Vector3 min = new(float.PositiveInfinity), max = new(float.NegativeInfinity);
-        foreach (ref readonly var vertex in vertices.AsSpan())
-        {
-            min = Vector3.Min(min, vertex.Position);
-            max = Vector3.Max(max, vertex.Position);
-        }
-        cached.Value = vertices.Length == 0 ? Vector3.Zero : (min + max) * .5f;
-        cached.Revision = mesh.VertexRevision;
-        return cached.Value;
+        return mesh.VertexCount == 0 ? Vector3.Zero : InstanceBlocks.LocalBounds(mesh).Center;
     }
 }

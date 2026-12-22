@@ -84,7 +84,7 @@ public partial class GpuHost
             {
                 if (batch.Passes != RenderPass.Accumulate) continue;
                 var (mesh, instances) = batch;
-                if (instances.Length == 0 || mesh.Indices.Length == 0) continue;
+                if (instances.Length == 0 || mesh.IndexCount == 0) continue;
                 // A surface's vertex function moves the vertices and sets the value they add.
                 var moved = mesh.Shading;
                 nint wanted = moved != null ? SurfacePipeline(moved.Shader, SurfaceProgram.Accumulate, false)
@@ -109,11 +109,10 @@ public partial class GpuHost
                 bindings[0] = new() { Buffer = VertexBuffer(mesh) };
                 bindings[1] = new() { Buffer = _buffers[instances].Handle };
                 BindGPUVertexBuffers(pass, 0, bindings, 2);
-                BindGPUIndexBuffer(pass, new GPUBufferBinding { Buffer = _buffers[mesh.Indices].Handle },
-                    GPUIndexElementSize.IndexElementSize32Bit);
-                DrawGPUIndexedPrimitives(pass, (uint)mesh.Indices.Length, (uint)instances.Length, 0, 0, 0);
+                BindGeometry(pass, mesh, mesh.IndexStore);
+                DrawGPUIndexedPrimitives(pass, (uint)mesh.IndexCount, (uint)instances.Length, 0, 0, 0);
                 DrawCalls++;
-                Triangles += (long)(mesh.Indices.Length / 3) * instances.Length;
+                Triangles += (long)(mesh.IndexCount / 3) * instances.Length;
             }
         }
         finally { EndGPURenderPass(pass); }
@@ -175,7 +174,7 @@ public partial class GpuHost
             if (_surfaceFrame - entry.Frame > EvictionFrames) _staleResolves.Add(key);
         foreach (var key in _staleResolves)
         {
-            ReleaseGPUGraphicsPipeline(_device, _resolvePipelines[key].Handle);
+            ReleasePipeline(_resolvePipelines[key].Handle);
             _resolvePipelines.Remove(key);
         }
         _staleResolves.Clear();
@@ -185,10 +184,10 @@ public partial class GpuHost
     {
         ReleaseTarget(_accumulation);
         _accumulation = 0;
-        if (_accumulatePipeline != 0) ReleaseGPUGraphicsPipeline(_device, _accumulatePipeline);
+        if (_accumulatePipeline != 0) ReleasePipeline(_accumulatePipeline);
         if (_accumulationSampler != 0) ReleaseGPUSampler(_device, _accumulationSampler);
         _accumulatePipeline = _accumulationSampler = 0;
-        foreach (var entry in _resolvePipelines.Values) ReleaseGPUGraphicsPipeline(_device, entry.Handle);
+        foreach (var entry in _resolvePipelines.Values) ReleasePipeline(entry.Handle);
         _resolvePipelines.Clear();
     }
 
@@ -204,7 +203,10 @@ public partial class GpuHost
 
     // Instanced world vertices, no depth attachment, additive half-float output. A prepared vertex
     // function's accumulate program replaces the engine vertex stage and reads its parameters too.
-    private nint AccumulatePipeline(string? vertexCode)
+    private nint AccumulatePipeline(string? vertexCode, string? surface = null) =>
+        Pooled(new("accumulate", VertexCode: vertexCode), () => BuildAccumulatePipeline(vertexCode, surface));
+
+    private nint BuildAccumulatePipeline(string? vertexCode, string? surface)
     {
         nint vertex = vertexCode == null ? EngineShader("accum.vert", GPUShaderStage.Vertex, 0, 1)
             : VertexFunction(vertexCode), fragment = 0;
@@ -213,6 +215,7 @@ public partial class GpuHost
             fragment = EngineShader("accum.frag", GPUShaderStage.Fragment, 1, 1);
             var info = new GPUGraphicsPipelineCreateInfo
             {
+                Name = ProgramName("accumulate", surface, GPUSampleCount.SampleCount1, null),
                 VertexShader = vertex,
                 FragmentShader = fragment,
                 PrimitiveType = GPUPrimitiveType.TriangleList,
@@ -255,7 +258,10 @@ public partial class GpuHost
     }
 
     // The atmosphere's full-screen vertex stage with a prepared resolve fragment, premultiplied over the world.
-    private nint FullScreenPipeline(ResolveShader shader)
+    private nint FullScreenPipeline(ResolveShader shader) =>
+        Pooled(new("resolve", Format: _worldFormat, Shader: shader), () => BuildFullScreenPipeline(shader));
+
+    private nint BuildFullScreenPipeline(ResolveShader shader)
     {
         nint vertex = EngineShader("fog.vert", GPUShaderStage.Vertex, 0, 0), fragment = 0;
         try
@@ -268,6 +274,7 @@ public partial class GpuHost
             }
             var info = new GPUGraphicsPipelineCreateInfo
             {
+                Name = ProgramName("resolve", shader.Name, GPUSampleCount.SampleCount1, _worldFormat),
                 VertexShader = vertex,
                 FragmentShader = fragment,
                 PrimitiveType = GPUPrimitiveType.TriangleList,

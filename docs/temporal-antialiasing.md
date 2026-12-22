@@ -39,7 +39,7 @@ scene.Temporal = new TemporalAntialiasing();
 
 This example shades 1440 × 810 for a 1920 × 1080 output. Color and motion use the smaller grid. The resolve maps each output pixel to a jittered 3 × 3 input neighborhood and reprojects the unjittered coordinate into full-size history. Velocity disagreement, depth changes and local color bounds limit old samples on moving edges. The output receives grading and the HUD directly. Two HDR history images cost about 32 MiB at 1080p.
 
-Inspect `host.TemporalUpscalingActive` after drawing. Native resolution, disabled temporal AA, automatic exposure, depth of field and motion blur retain their existing paths. A scale change or cut discards old samples, so frequent changes can reduce stability. Thin moving edges and newly uncovered areas can appear softer than native. Keep jitter enabled for subpixel coverage.
+Inspect `host.TemporalUpscalingActive` after drawing. Native resolution, disabled temporal AA, automatic exposure, depth of field and motion blur retain their existing paths. A cut or new resolution settings discard old samples. A scale change by the controller stretches them, which softens the picture for a few frames. Thin moving edges and newly uncovered areas can appear softer than native. Keep jitter enabled for subpixel coverage.
 
 For a repeatable windowed comparison, `host.SetFixedOutput(1920, 1080)` pins the final image even if the OS constrains the window. Only the presentation blit fits the drawable. Use `host.SetFixedOutput(0, 0)` to resume following the window. Offscreen hosts use `Resize`.
 
@@ -47,7 +47,7 @@ Run `dotnet run tests/temporal-upscale.cs` on a hardware device for scale, histo
 
 ## Reset the history
 
-A history reset draws one frame without jitter or blending, exactly as it looks without TAA, and starts again. Hosts reset automatically on the first frame, a resize, a change between HDR and RGBA8 storage, a failed frame and when TAA is turned back on. Two cases need the game or host:
+A history reset draws one frame without jitter or blending, exactly as it looks without TAA, and starts again. Hosts reset automatically on the first frame, a new output size or fixed scale, a change between HDR and RGBA8 storage, a failed frame and when TAA is turned back on. Two cases need the game or host:
 
 - **Camera cuts.** Increase `Scene.CameraShot` when the camera jumps to a new shot. A teleport or a scripted cut otherwise blends the old view into the new one until motion clipping removes it. A [camera director](cameras.md#blend-and-cut) does this on every `Cut`.
 - **Replay seeks.** Call `NativeHost.ResetHistory()` or `WebRenderer.ResetHistory()` after `GameSession.Seek`. The desktop and web host templates already do this.
@@ -58,7 +58,7 @@ A history reset draws one frame without jitter or blending, exactly as it looks 
 
 The render graph adds a `Motion` stage (ID 9) after the opaque and atmosphere stages. It writes the `MotionVectors` resource, which the post-process stage reads.
 
-1. The host shifts `Scene.ViewProjection` by the frame's jitter for every pass, including shadows, clusters and views, and restores the unjittered camera after the frame. Offsets follow the Halton (2, 3) sequence over eight frames. A multisampled world uses half the offset, since the samples already cover each pixel.
+1. The host shifts `Scene.ViewProjection` by the frame's jitter for every pass, including shadows, clusters and views, and restores the unjittered camera after the frame. Offsets follow the Halton (2, 3) sequence over eight frames. The auto preset does not multisample such a scene. A world that is multisampled by choice uses half the offset, since the samples already cover each pixel.
 2. By default the motion pass draws depth-writing `Color` batches, except smoke, into an RGBA16F target with its own depth. It stores the change in normalized device coordinates since the previous frame, without jitter, the window depth and a coverage flag. Mapped alpha cutouts discard the same texels as the lit pass. Pixels that no surface covers, such as a sky that skips depth, store the motion of a point infinitely far away, which follows the camera's rotation alone. An orthographic camera leaves them without motion.
 3. The resolve runs at the start of post-processing, before bloom and the tone curve. It takes the motion of the nearest surface in a 3 × 3 neighborhood, samples the history with a five-tap Catmull-Rom filter, clips it to the variance of the current neighborhood in YCoCg and blends with luminance weights. Pixels whose neighborhood is still keep half of their unclipped history, so features thinner than a pixel survive. Motion nearby, in this frame or around the history's position in the previous frame, clips fully, so moving objects leave no trail and newly revealed surfaces take the new color at once.
 

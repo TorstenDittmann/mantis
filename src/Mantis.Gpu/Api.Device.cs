@@ -345,10 +345,12 @@ public static unsafe partial class Api
     public static void DestroyGPUDevice(nint device)
     {
         var owner = Get<Device>(device);
+        owner.Builder.Close();
         WaitForGPUIdle(device);
         ReleaseTiming(owner);
         FlushGPUPipelineCache(device);
         CloseCache(owner);
+        foreach (var source in owner.CompactModules.Values) source.Release();
         foreach (var window in owner.Windows.ToArray()) ReleaseSurface(owner, window);
         while (owner.UniformPool.TryPop(out var chunk)) ReleaseUniforms(chunk);
         foreach (var layout in owner.UniformLayouts.Values) W.BindGroupLayoutRelease(layout);

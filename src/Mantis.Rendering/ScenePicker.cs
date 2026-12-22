@@ -312,6 +312,7 @@ public static class ScenePicker
             // Overlays and unlit worlds use the basic shader, which discards texels below 1% alpha.
             bool discard = !shaded && stage != SkyStage;
             var camera = _scene.Lighting.GetValueOrDefault().EyeTime;
+            if (batch.Shown is { } shown && !shown.InRange(new(camera.X, camera.Y, camera.Z), _lod)) return;
             int nextBlock = 0;
             for (int instance = 0; instance < batch.Instances.Length; instance++)
             {

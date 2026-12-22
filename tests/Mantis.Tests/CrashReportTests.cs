@@ -57,7 +57,13 @@ public sealed class CrashReportTests : IDisposable
         {
             Console.Error.WriteLine("Loaded the range");
             reporter.Details = () => new JsonObject { ["level"] = "range", ["file"] = "/home/jane/maps/range.map" };
-            for (int i = 0; i < 5; i++) reporter.Frame(i);
+            var frames = reporter.Trace = new Mantis.Graphics.FrameTrace(0);
+            for (int i = 0; i < 5; i++)
+            {
+                reporter.Frame(i);
+                frames.Stepped(i, 1);
+                frames.End(new() { Result = Mantis.Graphics.FrameTrace.Result.Presented });
+            }
             var error = Assert.Throws<IndexOutOfRangeException>(() =>
             {
                 for (int i = 1; i < 100; i++) session.StepCommand(i % 5 == 0 ? Fire : default);
@@ -75,7 +81,8 @@ public sealed class CrashReportTests : IDisposable
         Assert.Equal(session.Game.Build, (string?)report["game"]!["build"]);
         Assert.StartsWith("0.", (string?)report["mantis"]!["version"]);
         Assert.Equal("~/maps/range.map", (string?)report["details"]!["file"]);
-        Assert.Equal(4, report["frames"]!["recentMs"]!.AsArray().Count);
+        Assert.Equal(5, (int)report["frames"]!["drawn"]!);
+        Assert.Equal([0, 1, 2, 3, 4], report["frames"]!["recent"]!.AsArray().Select(f => (int)f!["tick"]!));
         Assert.Contains("Loaded the range", report["log"]!.AsArray().Select(line => (string)line!));
         Assert.Equal([5, 10, 15, 20], report["replay"]!["inputs"]!.AsArray().Select(i => (int)i!["tick"]!));
 
@@ -144,6 +151,19 @@ public sealed class CrashReportTests : IDisposable
         Assert.Single(Directory.GetFiles(_work, "audio-*"));
         for (int i = 0; i < 20; i++) reporter.Report(new AudioFault($"effect {i}", new InvalidOperationException("Other")));
         Assert.Equal(3, Directory.GetFiles(_work, "audio-*").Length);
+    }
+
+    [Fact]
+    public void FaultsInTheSameMillisecondEachKeepTheirReport()
+    {
+        for (int run = 0; run < 50; run++)
+        {
+            string folder = Path.Combine(_work, $"{run}");
+            using var reporter = new CrashReporter("Trap", folder: folder);
+            for (int i = 0; i < 3; i++)
+                Assert.NotNull(reporter.Report(new AudioFault($"effect {i}", new InvalidOperationException("Burst"))));
+            Assert.Equal(3, Directory.GetFiles(folder, "audio-*.json").Length);
+        }
     }
 
     [Theory]
