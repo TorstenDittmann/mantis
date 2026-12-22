@@ -101,6 +101,9 @@ sealed class Smith
         }
         Write(name, text.Append("],t=").Append(N(thickness)).Append(closed ? ",closed=true)" : ")").Append(operations).ToString(), 40);
     }
+    /// <summary>A solid along the Z axis of the game, given as rings of X and Y around <paramref name="at"/>.</summary>
+    public void Solid(string name, int columns, double[] places, Func<double, double, (double X, double Y)> ring, P at, double smooth = 34) => Write(name, "loft([" + string.Join(",\n", places.Select(z =>
+        $"({N(z)},[{string.Join(",", Enumerable.Range(0, columns).Select(i => ring((double)i / columns, z)).Select(p => $"({N(p.X)},{N(p.Y)})"))}])")) + $"]) | rot(90,0,0) | move({N(at.X)},{N(at.Y)},{N(at.Z)})", smooth);
     public void Save(string folder, string name, string? render, bool compile = true)
     {
         string path = Path.Combine(folder, name + ".sculta");
