@@ -145,6 +145,7 @@ uniform vec4 reflectionData[12];
 uniform vec4 bakedLight[4];
 uniform vec4 skyLight[2];
 uniform vec4 hazeColors[2];
+uniform vec4 rainMap[3];
 #else
 // Matches LocalLightBuffer, CascadeBuffer, the clouds of AtmosphereBuffer and WeatherBuffer. Cascade
 // fields are zero without SunShadows, cloud fields without Atmosphere.Clouds and weather without Weather.
@@ -173,6 +174,9 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 skyLight[2];
     // Scene.HazeAway and Scene.HazeGlow.
     vec4 hazeColors[2];
+    // Matches WeatherBuffer.Heights: first texel and slant of the rain and of the snow heights, then their spacing,
+    // texels per side and which of the two are drawn.
+    vec4 rainMap[3];
 };
 #endif
 #ifndef MAPPED
@@ -507,6 +511,7 @@ float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy, vec2 depthSlope) {
 #define WEATHER_WIND weatherData[2]
 #define WEATHER_FLASH weatherData[3]
 #define WEATHER_RIPPLES weatherData[20].w
+#define WEATHER_MAP rainMap[2]
 
 // From 0 in open air to 1 below a shelter. Follow the slanted path of a drop up to each box.
 float shelterCover(vec3 p) {
@@ -526,6 +531,29 @@ float shelterCover(vec3 p) {
     return cover;
 }
 
+// Heights of the scene along falling rain (0) or snow (1). See Mantis.Rendering.RainMap, whose Cover must agree.
+// Four neighbors along x share a texel, in the columns to the right of the light records.
+float rainHeight(ivec2 at, int layer) {
+    int side = int(WEATHER_MAP.y);
+    at &= side - 1;
+    return texelFetch(localLightData, ivec2(256 + layer * (side >> 2) + (at.x >> 2), at.y), 0)[at.x & 3];
+}
+
+float mapCover(vec3 p, vec3 n, int layer) {
+    if ((layer == 0 ? WEATHER_MAP.z : WEATHER_MAP.w) < .5) return 0.;
+    vec4 window = rainMap[layer];
+    // Raise the point along the drop's path and move it sideways, so a slope does not shelter itself.
+    vec2 at = (p.xz + window.zw * p.y) / WEATHER_MAP.x + 1.5 * n.xz - .5;
+    float height = p.y + 1.5 * WEATHER_MAP.x * n.y;
+    vec2 first = floor(at), inside = first - window.xy;
+    if (any(lessThan(inside, vec2(0.))) || any(greaterThanEqual(inside, vec2(WEATHER_MAP.y - 1.)))) return 0.;
+    ivec2 texel = ivec2(first);
+    vec2 f = at - first;
+    vec4 above = vec4(rainHeight(texel, layer), rainHeight(texel + ivec2(1, 0), layer),
+        rainHeight(texel + ivec2(0, 1), layer), rainHeight(texel + ivec2(1, 1), layer));
+    vec4 covered = vec4(greaterThan(above, vec4(height)));
+    return mix(mix(covered.x, covered.y, f.x), mix(covered.z, covered.w, f.x), f.y);
+}
 // Expanding rings from raindrops on standing water: one drop per cell per second, at a seeded
 // place and time. Returns the horizontal slope of the water surface.
 vec2 ripples(vec2 xz, float time) {
@@ -549,9 +577,12 @@ vec2 ripples(vec2 xz, float time) {
 // settles on upward faces. Lightning arrives as a flash of light from the sky.
 void applyWeather(inout vec3 base, inout float metallic, inout float roughness, inout float ao, inout vec3 n,
                   vec3 geometric) {
-    float cover = shelterCover(world);
+    float boxes = shelterCover(world);
+    float cover = max(boxes, mapCover(world, geometric, 0));
     float wet = mix(WEATHER_OPEN.x, WEATHER_COVER.x, cover);
-    float snow = mix(WEATHER_OPEN.z, WEATHER_COVER.y, cover);
+    float snow = 0.;
+    if (WEATHER_OPEN.z + WEATHER_COVER.y > 0.)
+        snow = mix(WEATHER_OPEN.z, WEATHER_COVER.y, max(boxes, mapCover(world, geometric, 1)));
     float puddles = WEATHER_OPEN.y * (1. - cover);
     float rings = WEATHER_RIPPLES * (1. - cover);
     float up = clamp(geometric.y, 0., 1.);
@@ -589,7 +620,8 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
 vec3 lightningLight(vec3 base, float metallic, float ao, vec3 n) {
     float flash = WEATHER_COVER.z;
     if (NO_WEATHER || flash <= 0.) return vec3(0.);
-    float open = 1. - .75 * shelterCover(world);
+    float cover = max(shelterCover(world), mapCover(world, unitOr(surfaceNormal, vec3(0., 1., 0.)), 0));
+    float open = 1. - .75 * cover;
     return flash * open * WEATHER_FLASH.rgb * base * (1. - metallic) * ao * (.35 + .65 * max(n.y, 0.));
 }
 

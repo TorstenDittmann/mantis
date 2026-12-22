@@ -44,4 +44,17 @@ public sealed class GpuTimingTests
         Assert.Equal(0UL, sums[4]);
         Assert.Equal(100UL, sums[5]);
     }
+
+    [Fact]
+    public void AFrameMissingATimestampIsNotWhole()
+    {
+        ulong newest = 0;
+        Assert.True(Api.AllWritten([1000, 1100, 1050, 1200], ref newest));
+        // The second pass still holds the values of the buffer's last use.
+        Assert.False(Api.AllWritten([2000, 2100, 1050, 1200], ref newest));
+        Assert.False(Api.AllWritten([3000, 3100, 3050, 0], ref newest));
+        Assert.False(Api.AllWritten([4000, 4100, 4050, 4040], ref newest));
+        Assert.True(Api.AllWritten([5000, 5100, 5050, 5200], ref newest));
+        Assert.Equal(5200UL, newest);
+    }
 }
