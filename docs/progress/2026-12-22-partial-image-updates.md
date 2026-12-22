@@ -1,6 +1,6 @@
 **Partial image updates**
 
-- `UiTexture` and `Atlas` have `Update(region, pixels)` and `MarkChanged(region)`. Hosts upload about the changed area, and rebuild the same part of a material image's smaller mip levels. No Man's Village needs this for the map in the player's hands, which it replaces whole a few times a second.
+- `UiTexture` and `Atlas` have `Update(region, pixels)`. After writing to the pixels directly, call `UiTexture.MarkChanged(region)` or `Atlas.MarkPixelsChanged(region)`. Hosts upload about the changed area, and rebuild the same part of a material image's smaller mip levels. No Man's Village needs this for the map in the player's hands, which it replaces whole a few times a second.
 - [ImageChanges](../../src/Mantis.Rendering/ImageRegion.cs) keeps up to 16 changed rectangles with their revisions, so every host catches up from the revision it holds. When the list is full, the two rectangles that fit together best join.
 - [ImagePatches.cs](../../src/Mantis.Graphics/ImagePatches.cs) copies the rectangles for interface textures, material images and the scene atlas. New glyphs now upload without the rest of their page.
 - A cutout's cached sun shadow, and one that a vertex function shapes with textures, redraws when the image changes.

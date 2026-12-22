@@ -9,6 +9,8 @@ namespace Mantis.Core;
 /// </summary>
 public sealed class TerrainPath
 {
+    // Distance from the start, unit direction and fall per unit at each point.
+    private readonly (double Along, double Dx, double Dz, double Slope)[] _frames;
     private readonly record struct Segment(double X, double Y, double Z, double Dx, double Dy, double Dz, double Inverse);
 
     private readonly Segment[] _segments;
@@ -48,6 +50,52 @@ public sealed class TerrainPath
                 }
         }
         foreach (var (key, list) in cells) _cells.Add(key, [.. list]);
+
+        // A point turns halfway between its segments, so direction and slope change smoothly along the path.
+        _frames = new (double, double, double, double)[points.Length];
+        double along = 0;
+        for (int i = 0; i < points.Length; i++)
+        {
+            ref readonly var before = ref _segments[Math.Max(0, i - 1)];
+            ref readonly var after = ref _segments[Math.Min(_segments.Length - 1, i)];
+            double a = Math.Sqrt(before.Dx * before.Dx + before.Dz * before.Dz), b = Math.Sqrt(after.Dx * after.Dx + after.Dz * after.Dz);
+            double x = before.Dx / a + after.Dx / b, z = before.Dz / a + after.Dz / b, length = Math.Sqrt(x * x + z * z);
+            if (length < 1e-9) (x, z, length) = (after.Dx, after.Dz, b);
+            _frames[i] = (along, x / length, z / length, -(before.Dy + after.Dy) / (a + b));
+            if (i < _segments.Length) along += b;
+        }
+        Length = (float)along;
+    }
+
+    /// <summary>Length of the center line, seen from above.</summary>
+    public float Length { get; }
+
+    /// <summary>The center line at one of its points.</summary>
+    public TerrainPathPoint At(int index)
+    {
+        var (along, dx, dz, slope) = _frames[index];
+        return new(0, Points[index].Y, (float)along, new((float)dx, (float)dz), (float)slope);
+    }
+
+    /// <summary>
+    /// Find the closest point of the center line with the direction and the slope there. Returns false beyond
+    /// <see cref="Reach"/>.
+    /// </summary>
+    public bool Find(float x, float z, out TerrainPathPoint point)
+    {
+        if (!Nearest(x, z, out double distance, out double height, out int index, out double t))
+        {
+            point = default;
+            return false;
+        }
+        var (a, b) = (_frames[index], _frames[index + 1]);
+        double dx = a.Dx + t * (b.Dx - a.Dx), dz = a.Dz + t * (b.Dz - a.Dz), length = Math.Sqrt(dx * dx + dz * dz);
+        ref readonly var s = ref _segments[index];
+        // Positive to the right of the direction, seen from above.
+        double side = (z - s.Z) * s.Dx - (x - s.X) * s.Dz;
+        point = new((float)(side < 0 ? -distance : distance), (float)height, (float)(a.Along + t * (b.Along - a.Along)),
+            new((float)(dx / length), (float)(dz / length)), (float)(a.Slope + t * (b.Slope - a.Slope)));
+        return true;
     }
 
     public IReadOnlyList<Vector3> Points { get; }
@@ -113,9 +161,12 @@ public sealed class TerrainPath
         return found;
     }
 
-    private bool Nearest(double x, double z, out double distance, out double height)
+    private bool Nearest(double x, double z, out double distance, out double height) =>
+        Nearest(x, z, out distance, out height, out _, out _);
+
+    private bool Nearest(double x, double z, out double distance, out double height, out int index, out double at)
     {
-        (distance, height) = (double.PositiveInfinity, 0);
+        (distance, height, index, at) = (double.PositiveInfinity, 0, 0, 0);
         if (!_cells.TryGetValue((Cell(x), Cell(z)), out var near)) return false;
         double best = (double)Reach * Reach;
         bool found = false;
@@ -127,7 +178,7 @@ public sealed class TerrainPath
             pz -= t * s.Dz;
             double square = px * px + pz * pz;
             if (square >= best) continue;
-            (best, height, found) = (square, s.Y + t * s.Dy, true);
+            (best, height, index, at, found) = (square, s.Y + t * s.Dy, i, t, true);
         }
         if (found) distance = Math.Sqrt(best);
         return found;
@@ -164,6 +215,12 @@ public sealed class TerrainPath
                     if (Cell(x * size) == cx && Cell(z * size) == cz) yield return (x, z);
     }
 }
+
+/// <summary>
+/// A place on the center line of a <see cref="TerrainPath"/>. Side is the distance of the queried point, positive to
+/// the right of the direction. Slope is the fall per unit of length, positive downhill.
+/// </summary>
+public readonly record struct TerrainPathPoint(float Side, float Height, float Along, Vector2 Direction, float Slope);
 
 public sealed partial class Terrain
 {

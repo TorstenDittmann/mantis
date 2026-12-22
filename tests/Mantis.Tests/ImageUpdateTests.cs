@@ -109,13 +109,13 @@ public class ImageUpdateTests
     {
         var image = new Atlas(4, 4, new byte[64]);
         Assert.Throws<ArgumentOutOfRangeException>(() => image.Update(new(3, 0, 2, 1), new byte[8]));
-        Assert.Throws<ArgumentOutOfRangeException>(() => image.MarkChanged(new ImageRegion(-1, 0, 1, 1)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => image.MarkChanged(new ImageRegion(2, 0, int.MaxValue, 1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => image.MarkPixelsChanged(new ImageRegion(-1, 0, 1, 1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => image.MarkPixelsChanged(new ImageRegion(2, 0, int.MaxValue, 1)));
         Assert.Throws<ArgumentException>(() => image.Update(new(0, 0, 2, 2), new byte[15]));
         Assert.Throws<ArgumentOutOfRangeException>(() => image.Update(new(0, 0, 2, 2), new byte[64], stride: 4));
         Assert.Equal(0ul, image.Revision);
-        Assert.Throws<InvalidOperationException>(() => Atlas.White.MarkChanged());
-        Assert.Throws<InvalidOperationException>(() => new RenderTexture(8, 8).Image.MarkChanged());
+        Assert.Throws<InvalidOperationException>(() => Atlas.White.MarkPixelsChanged());
+        Assert.Throws<InvalidOperationException>(() => new RenderTexture(8, 8).Image.MarkPixelsChanged());
     }
 
     [Fact]

@@ -57,7 +57,7 @@ sheet.Update(new ImageRegion(128, 64, 32, 16), pixels);
 ```
 
 - `pixels` holds the rows from the top. Pass a `stride` in bytes when the rows come from a wider image.
-- To draw into `Pixels` yourself, call `MarkChanged(region)` afterwards, or `MarkChanged()` for the whole image. If a worker draws the picture, let it fill its own buffer and call `Update` on the thread that draws.
+- To draw into `Pixels` yourself, call `MarkPixelsChanged(region)` afterwards, or `MarkPixelsChanged()` for the whole image. If a worker draws the picture, let it fill its own buffer and call `Update` on the thread that draws.
 - Several changes before a draw upload together. Neighboring rectangles join, and with many scattered ones a few unchanged texels between them upload too.
 - The scene's `Texture` and the textures of surface functions change the same way. A cutout's cached shadow follows its image.
 - Images with prepared levels, render textures and `Atlas.White` cannot change and throw. Baked light keeps the colors it was baked with.

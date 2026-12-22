@@ -121,7 +121,7 @@ public sealed class Atlas
     public PreparedTexture? Prepared { get; }
     /// <summary>The render texture this image stands for. Hosts bind its GPU image instead of these pixels.</summary>
     public RenderTexture? Feed { get; internal init; }
-    /// <summary>Changes whenever <see cref="Update"/> or <see cref="MarkChanged()"/> reports new pixels.</summary>
+    /// <summary>Changes whenever <see cref="Update"/> or <see cref="MarkPixelsChanged()"/> reports new pixels.</summary>
     public ulong Revision => Changes.Revision;
     internal ImageChanges Changes { get; }
 
@@ -136,18 +136,21 @@ public sealed class Atlas
         Changes.Write(_pixels!, 4, region, pixels, stride);
     }
 
-    /// <summary>Call after changing Pixels inside one rectangle.</summary>
-    public void MarkChanged(ImageRegion region)
-    {
-        CheckMutable();
-        Changes.Mark(region);
-    }
-
-    /// <summary>Call after changing any number of Pixels. Hosts upload the whole image again.</summary>
-    public void MarkChanged()
+    /// <summary>
+    /// Call after writing into Pixels. Hosts then copy the whole image again into the same GPU texture, so a
+    /// picture that changes every frame needs no new Atlas.
+    /// </summary>
+    public void MarkPixelsChanged()
     {
         CheckMutable();
         Changes.Mark();
+    }
+
+    /// <summary>Call after writing into Pixels inside one rectangle. Hosts upload about that area.</summary>
+    public void MarkPixelsChanged(ImageRegion region)
+    {
+        CheckMutable();
+        Changes.Mark(region);
     }
 
     private void CheckMutable()

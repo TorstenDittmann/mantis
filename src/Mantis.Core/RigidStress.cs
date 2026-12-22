@@ -32,7 +32,7 @@ public readonly record struct RigidStressReport(
 /// </summary>
 public sealed class RigidStress
 {
-    public static IReadOnlyList<string> Names { get; } = ["stack", "pyramid", "hulls", "compound", "bullets", "impact", "load", "door", "hills"];
+    public static IReadOnlyList<string> Names { get; } = ["stack", "pyramid", "hulls", "compound", "bullets", "impact", "load", "door", "hills", "water"];
 
     private readonly List<int> _tracked = [];
     private readonly List<Vector3> _start = [];
@@ -43,6 +43,7 @@ public sealed class RigidStress
     // Terrain is not part of a save, so its edits are kept apart from the other events.
     private Terrain? _terrain;
     private (int Tick, Action<Terrain> Run)[] _digs = [];
+    private Buoyancy? _floats;
     private float _jointDrift, _jointAngle;
     private int _breaks, _recovered;
     private float _penetration;
@@ -82,6 +83,7 @@ public sealed class RigidStress
         "load" => Load(),
         "door" => Door(),
         "hills" => Hills(),
+        "water" => Sea(),
         _ => throw new ArgumentException($"Unknown scenario '{name}'. Use {string.Join(", ", Names)}.", nameof(name))
     };
 
@@ -95,6 +97,8 @@ public sealed class RigidStress
         if (tick < 0 || tick > run.Ticks) throw new ArgumentOutOfRangeException(nameof(tick));
         foreach (var (at, dig) in run._digs)
             if (at < tick) dig(run._terrain!);
+        // The waves follow from the tick, and this scene has no ripples at the start of a resumed run.
+        for (int i = 0; run._floats is { } floats && i < tick; i++) floats.Water.Step();
         run.World.Restore(save);
         run.Tick = tick;
         return run;
@@ -107,6 +111,8 @@ public sealed class RigidStress
             if (tick == Tick) action(this);
         foreach (var (tick, dig) in _digs)
             if (tick == Tick) dig(_terrain!);
+        _floats?.Water.Step();
+        _floats?.Step();
         World.Step();
         Tick++;
         var stats = World.Stats;
@@ -445,6 +451,35 @@ public sealed class RigidStress
             float x = i % 8 * 2.5f - 8.75f, z = i / 8 * 2.5f - 8.75f;
             int id = run.Track(run.World.Add(RigidMotion.Dynamic, shapes, new(x, terrain.Height(x, z) + 2 + i % 3, z), random.Rotation()));
             run.World.SetVelocity(id, new(random.Range(-4, 4), random.Range(-10, 0), random.Range(-4, 4)));
+        }
+        return run;
+    }
+
+    // Crates, balls, planks and a boat fall into a rough sea in front of a beach and drift ashore.
+    private static RigidStress Sea()
+    {
+        var terrain = new Terrain((x, z) => -6 + MathF.Max(0, x + 10) * .25f, 1);
+        var water = new Water(0, new WaterWaves(new(1, .2f), 18, 1.1f), new WaterBed(new(-64, -64), 128, terrain.Height, 129));
+        var run = new RigidStress("water", 1200, (r, i) =>
+        {
+            var p = r.World[r._tracked[i]].CenterOfMass;
+            return p.Y < terrain.Height(p.X, p.Z);
+        });
+        run._floats = new(run.World, water);
+        run.World.AddTerrain(terrain);
+        var random = new Lcg(0x57415445);
+        for (int i = 0; i < 30; i++)
+        {
+            float density = random.Range(.2f, 1.3f);
+            RigidShape[] shapes = (i % 4) switch
+            {
+                0 => [RigidShape.Box(new(random.Range(.3f, .8f), random.Range(.2f, .6f), random.Range(.3f, .6f)), density: density)],
+                1 => [RigidShape.Sphere(random.Range(.2f, .6f), density: density)],
+                2 => [RigidShape.Box(new(1.4f, .06f, .2f), density: .5f)],
+                _ => [RigidShape.Box(new(1.2f, .15f, .5f), density: .3f), RigidShape.Box(new(.1f, .5f, .1f), new(0, .6f, 0), density: .3f)]
+            };
+            int id = run.Track(run.World.Add(RigidMotion.Dynamic, shapes, new(i % 6 * 3 - 20, 2 + i % 3, i / 6 * 3 - 6), random.Rotation()));
+            run.World.SetVelocity(id, new(random.Range(-3, 3), random.Range(-8, 0), random.Range(-3, 3)));
         }
         return run;
     }
