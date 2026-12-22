@@ -58,11 +58,11 @@ internal sealed class Eye
     // Nobody falls with him. The camera steps to the brink and looks after him.
     private void Watch(Fighter hero)
     {
-        const float dt = 1 / 60f; var eye = Pose.Eye; if (_brink == null) (_brink, _sight) = (hero.Before.Y, Vector3.Normalize(Pose.Target - eye)); var goal = new Vector3(hero.Feet.X, Max(_brink.Value + 2.1f, hero.Feet.Y + 2.1f), hero.Feet.Z) - Turn.Heading(Yaw) * .9f;
+        const float dt = 1 / 60f; var eye = Pose.Eye; if (_brink == null) (_brink, _sight) = (hero.Feet + Vector3.UnitY * 2.6f - Turn.Heading(Yaw) * .9f, Vector3.Normalize(Pose.Target - eye)); var goal = _brink.Value;
         var step = new Vector3(Turn.Damp(eye.X, goal.X, .30f, dt), Turn.Damp(eye.Y, goal.Y, .30f, dt), Turn.Damp(eye.Z, goal.Z, .30f, dt)) - eye; float far = step.Length(); if (far > 1e-4f) eye += step / far * Clamp(_walls(eye, step / far, far, .20f), far);
         _sight = Vector3.Normalize(Vector3.Lerp(_sight, Vector3.Normalize(hero.Middle - eye), 1 - Pow(2, -dt / .07f))); Pose = new(eye, eye + _sight * 3, _field) { Roll = Pose.Roll * .95f };
     }
-    private float? _brink; private Vector3 _sight;
+    private Vector3? _brink; private Vector3 _sight;
 
     // With a wall behind the knight the camera swings to the side where there is room, instead of creeping into the armour.
     private float Room(float course, float open)

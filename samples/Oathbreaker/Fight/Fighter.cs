@@ -319,6 +319,7 @@ internal sealed class Fighter
         var facing = will.Face is { } point ? new Vector2(point.X - Feet.X, point.Z - Feet.Z) : will.Move; bool sprint = will.Pace == Pace.Sprint && _windedFor == 0 && will.Move != default;
         if (sprint) facing = will.Move;
         if (facing.LengthSquared() > .01f) TurnTo(Atan2(facing.X, facing.Y), Kind.Turning);
+        if (Doomed) return _velocity * .955f;
         if (Doing == Doing.Falling) return _velocity + new Vector3(will.Move.X, 0, will.Move.Y) * .04f;
         float speed = sprint ? Kind.Sprint : will.Pace == Pace.Walk ? Kind.Walk : Kind.Run;
         var want = new Vector3(will.Move.X, 0, will.Move.Y);
