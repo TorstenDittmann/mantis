@@ -59,7 +59,7 @@
     left: 50%;
     top: 50%;
     transform: translate(-50%, -50%);
-    background: var(--green);
+    background: var(--paper);
     color: var(--ink);
     font-weight: 650;
   }
@@ -73,7 +73,7 @@
     white-space: nowrap;
   }
   button:hover {
-    background: white;
+    background: var(--green);
   }
   p {
     padding: 12px 18px;

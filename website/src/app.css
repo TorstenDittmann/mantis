@@ -35,16 +35,16 @@
 
 :root {
   color-scheme: light;
-  --green: #9cd741;
-  --ink: #12190b;
-  --paper: #f4f6ee;
-  --soft: #56604a;
+  --green: #a9d36c;
+  --ink: #151713;
+  --paper: #f5f5f2;
+  --soft: #5b5e57;
   --display: "Anybody", "Arial Black", Arial, sans-serif;
   --text: "Instrument Sans", Arial, "Helvetica Neue", sans-serif;
   --code: "Martian Mono", "SFMono-Regular", Consolas, monospace;
   --gutter: clamp(18px, 4vw, 72px);
   font: 17px/1.5 var(--text);
-  background: var(--green);
+  background: var(--paper);
   color: var(--ink);
   scroll-behavior: smooth;
 }
@@ -132,7 +132,7 @@ h2 {
   min-height: 52px;
   padding: 0 24px;
   background: var(--ink);
-  color: var(--green);
+  color: var(--paper);
   font-weight: 650;
   text-decoration: none;
 }
@@ -147,7 +147,7 @@ h2 {
 }
 .button.line:hover {
   background: var(--ink);
-  color: var(--green);
+  color: var(--paper);
 }
 code,
 pre {

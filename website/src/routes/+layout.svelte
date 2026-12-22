@@ -56,7 +56,7 @@
     font-stretch: 116%;
     letter-spacing: -0.05em;
     margin: 0.16em 0 -0.03em -0.04em;
-    color: var(--green);
+    color: var(--paper);
     white-space: nowrap;
   }
 </style>

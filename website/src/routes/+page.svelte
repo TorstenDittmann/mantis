@@ -133,8 +133,8 @@
     margin-top: clamp(32px, 3.6vw, 64px);
   }
   .starter {
-    background: #14509e;
-    color: white;
+    background: var(--ink);
+    color: var(--paper);
   }
   .install {
     display: grid;

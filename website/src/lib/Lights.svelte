@@ -164,7 +164,7 @@
   .choices {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    background: var(--green);
+    background: var(--paper);
     color: var(--ink);
   }
   button {
@@ -172,7 +172,7 @@
     font-weight: 650;
   }
   button:hover {
-    background: #b4ea5d;
+    background: var(--green);
   }
   button[aria-pressed="true"] {
     background: var(--ink);
