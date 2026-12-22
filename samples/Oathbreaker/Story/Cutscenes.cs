@@ -134,48 +134,57 @@ internal static class Cutscenes
         End = hand => { hand.Put(hand.Hero, new(0, HallFloor, -66), MathF.PI); hand.Put(hand.Find("radu"), new(0, HallFloor, -88), 0); },
     };
 
+    // The hall lies in ruins by now, in a heap that nobody can foresee. The end of the story is played in the choir, where it is lowest, and the
+    // stones between a mark and its camera are carried away on the cut. Cameras in the nave look over the rest.
+    private static readonly Vector3 LordMark = new(0, HallFloor, -88.4f), KnightMark = new(-.95f, HallFloor, -87.15f), Duel = new(-1.6f, HallFloor, -84.6f);
+    private static readonly float KnightYaw = MathF.Atan2(LordMark.X - KnightMark.X, LordMark.Z - KnightMark.Z), DuelYaw = MathF.Atan2(LordMark.X - Duel.X, LordMark.Z - Duel.Z);
+    private static readonly CameraPose Beside = Lens(new(0, HallFloor + 2.7f, -78.5f), new(-.4f, HallFloor + 2.1f, -90), 36), Above = Lens(new(0, HallFloor + 6.8f, -58), new(0, HallFloor + 6.6f, -98), 40);
+
     /// <summary>The last pillar takes the roof with it, and there is a morning behind it.</summary>
     public static readonly Cutscene Dawn = new("dawn", 560, new(0, "dawn"), new(556, "radu-burns"))
     {
         Shots = new(
-            Rail(0, 230, Lens(new(3, HallFloor + .7f, -60), new(0, 11, -92), 48), Lens(new(3, HallFloor + .7f, -60), new(0, 15, -98), 44)),
-            Still(230, new(-3.2f, HallFloor + 1.7f, -79), new(.4f, HallFloor + 1.9f, -86), 26),
+            Rail(0, 230, Lens(new(3, HallFloor + 2.7f, -61), new(0, 11, -92), 48), Lens(new(3, HallFloor + 2.7f, -61), new(0, 15, -98), 44)),
+            // He looks into it. It is on his face before it is in his words.
+            Rail(230, 560, Lens(LordMark + new Vector3(1.5f, 1.25f, -3.1f), LordMark + new Vector3(0, 1.78f, 0), 30), Lens(LordMark + new Vector3(1.1f, 1.35f, -2.5f), LordMark + new Vector3(0, 1.82f, 0), 28)),
             TimelineShot.Live(559)),
         Speech = Say((180, "dawn-1"), (340, "dawn-2")),
-        Play = (hand, t) => { hand.Stand(hand.Hero, new(0, 0, -99)); hand.Stand(hand.Find("radu"), new(0, 0, -99)); },
+        Focus = t => t is >= 230 and < 559 ? (3.2f, .008f) : (40, 0),
+        Play = (hand, t) =>
+        {
+            var radu = hand.Find("radu"); if (t == 229) { hand.Room(LordMark, LordMark + new Vector3(1.5f, 0, -3.1f)); hand.Room(LordMark, Duel, 1); hand.Put(radu, LordMark, MathF.PI); hand.Put(hand.Hero, Duel, DuelYaw); }
+            hand.Stand(hand.Hero, t < 229 ? new Vector3(0, 0, -99) : LordMark); hand.Stand(radu, new(0, 0, -99)); if (radu != null) radu.Ready = t is < 229 or > 520; if (t >= 229) hand.Do(radu, Gestures.LookUp, t - 236, 1 - Stagehand.Ease(520, 556, t));
+        },
+        End = hand => { hand.Room(LordMark, Duel, 1); hand.Put(hand.Hero, Duel, DuelYaw); hand.Put(hand.Find("radu"), LordMark, MathF.Atan2(Duel.X - LordMark.X, Duel.Z - LordMark.Z)); },
     };
-
-    // Radu kneels toward the window with the morning on his face, and the knight stands behind his shoulder.
-    private static readonly Vector3 LordMark = new(0, HallFloor, -86), KnightMark = new(-.95f, HallFloor, -84.75f);
-    private static readonly float KnightYaw = MathF.Atan2(LordMark.X - KnightMark.X, LordMark.Z - KnightMark.Z);
 
     /// <summary>The knight does it.</summary>
     public static readonly Cutscene Mercy = new("mercy", 1240, new(366, "swing") { Cosmetic = true }, new(370, "radu-freed"), new(1236, "freed"))
     {
         Shots = new(
             // Both faces, lit by the window they look at.
-            Rail(0, 262, Lens(new(1.9f, HallFloor + 1.05f, -90.4f), new(-.35f, HallFloor + 1.22f, -85.6f), 27), Lens(new(1.7f, HallFloor + 1.05f, -90.1f), new(-.35f, HallFloor + 1.25f, -85.6f), 25), CameraEase.Linear),
+            Rail(0, 262, Lens(LordMark + new Vector3(1.9f, 1.2f, -3.9f), LordMark + new Vector3(-.35f, 1.22f, .4f), 27), Lens(LordMark + new Vector3(1.7f, 1.2f, -3.6f), LordMark + new Vector3(-.35f, 1.25f, .4f), 25), CameraEase.Linear),
             // Black against the morning.
-            Still(262, new(5.4f, HallFloor + .55f, -76.5f), new(-.3f, HallFloor + 2.1f, -86), 33),
-            Rail(500, 1240, Lens(new(0, HallFloor + 1.3f, -63), new(0, HallFloor + 5, -98), 38), Lens(new(0, HallFloor + 1.3f, -54), new(0, HallFloor + 7, -98), 38))),
+            Still(262, LordMark + new Vector3(2.6f, .85f, 5.4f), LordMark + new Vector3(-.45f, 1.75f, .3f), 42),
+            Rail(500, 1240, Beside, Above)),
         Speech = Say((50, "mercy-1")),
         Cards = new(Show(720, 370, Script.EndMercy, Script.EndMercyMeans)),
         Black = Dark((0, 0), (1120, 0), (1230, 1)),
-        Play = (hand, t) => { if (t == 0) { hand.Put(hand.Find("radu"), LordMark, MathF.PI); hand.Put(hand.Hero, KnightMark, KnightYaw); } hand.Stand(hand.Hero); hand.Do(hand.Hero, Gestures.Relieve, t - 184, Stagehand.Ease(150, 184, t)); if (t < 370) hand.Do(hand.Find("radu"), Gestures.Kneel, 120); },
+        Play = (hand, t) => { if (t == 0) { hand.Room(LordMark, LordMark + new Vector3(1.9f, 0, -3.9f)); hand.Room(KnightMark, LordMark, 1); hand.Room(LordMark, LordMark + new Vector3(2.6f, 0, 5.4f)); hand.Put(hand.Find("radu"), LordMark, MathF.PI); hand.Put(hand.Hero, KnightMark, KnightYaw); } hand.Stand(hand.Hero); hand.Do(hand.Hero, Gestures.Relieve, t - 184, Stagehand.Ease(150, 184, t)); if (t < 370) hand.Do(hand.Find("radu"), Gestures.Kneel, 120); },
     };
 
     /// <summary>The knight kneels down beside him and watches the sun come up.</summary>
     public static readonly Cutscene Sun = new("sun", 1420, new(700, "radu-freed"), new(1416, "freed"))
     {
         Shots = new(
-            Rail(0, 380, Lens(new(1.9f, HallFloor + 1.05f, -90.4f), new(-.45f, HallFloor + 1.10f, -85.9f), 28), Lens(new(1.7f, HallFloor + 1.0f, -90.1f), new(-.45f, HallFloor + 1.0f, -85.9f), 26), CameraEase.Linear),
+            Rail(0, 380, Lens(LordMark + new Vector3(1.9f, 1.2f, -3.9f), LordMark + new Vector3(-.45f, 1.10f, .1f), 28), Lens(LordMark + new Vector3(1.7f, 1.15f, -3.6f), LordMark + new Vector3(-.45f, 1.0f, .1f), 26), CameraEase.Linear),
             // The two shadows on the floor, side by side, and one of them has only now learnt to follow.
-            Rail(380, 720, Lens(new(.2f, HallFloor + 2.4f, -79.6f), new(-.45f, HallFloor + .5f, -86), 34), Lens(new(.2f, HallFloor + 2.0f, -79.2f), new(-.45f, HallFloor + 1.0f, -86), 34)),
-            Rail(720, 1420, Lens(new(-.4f, HallFloor + 1.3f, -66), new(0, HallFloor + 5, -98), 36), Lens(new(-.4f, HallFloor + 1.3f, -56), new(0, HallFloor + 7, -98), 36))),
+            Rail(380, 720, Lens(LordMark + new Vector3(.2f, 2.4f, 6.4f), LordMark + new Vector3(-.45f, .5f, 0), 34), Lens(LordMark + new Vector3(.2f, 2.0f, 6.8f), LordMark + new Vector3(-.45f, 1.0f, 0), 34)),
+            Rail(720, 1420, Beside, Above)),
         Speech = Say((60, "sun-1"), (400, "sun-2")),
         Cards = new(Show(900, 380, Script.EndSun, Script.EndSunMeans)),
         Black = Dark((0, 0), (1300, 0), (1410, 1)),
-        Play = (hand, t) => { if (t == 0) { hand.Put(hand.Find("radu"), LordMark, MathF.PI); hand.Put(hand.Hero, LordMark + new Vector3(-1.05f, 0, .1f), MathF.PI); } hand.Stand(hand.Hero); hand.Do(hand.Hero, Gestures.Kneel, t - 170, Stagehand.Ease(150, 174, t)); hand.Do(hand.Find("radu"), Gestures.Kneel, 120); },
+        Play = (hand, t) => { if (t == 0) { hand.Room(LordMark, LordMark + new Vector3(1.9f, 0, -3.9f)); hand.Room(LordMark, LordMark + new Vector3(-1.05f, 0, .1f), 1); hand.Room(LordMark + new Vector3(-.4f, 0, 0), LordMark + new Vector3(0, 0, 4)); hand.Put(hand.Find("radu"), LordMark, MathF.PI); hand.Put(hand.Hero, LordMark + new Vector3(-1.05f, 0, .1f), MathF.PI); } hand.Stand(hand.Hero); hand.Do(hand.Hero, Gestures.Kneel, t - 170, Stagehand.Ease(150, 174, t)); hand.Do(hand.Find("radu"), Gestures.Kneel, 120); },
     };
 
     public static readonly Cutscene[] All = [Opening, Castle, Gate, Ilie, Doors, Throne, Dawn, Mercy, Sun];

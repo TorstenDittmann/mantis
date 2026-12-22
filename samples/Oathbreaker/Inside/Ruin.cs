@@ -188,7 +188,7 @@ internal sealed class Ruin
 
     // ------------------------------------------------------------------ the ground that is left
 
-    private const int Patches = 420, Wide = 60, Deep = 104; private const float Cell = .5f, Rise = .20f;
+    private const int Patches = 1300, Wide = 60, Deep = 104; private const float Cell = .5f, Rise = .20f;
     private static int At(int x, int z) => z * Wide + x;
     private static Vector2 Middle(int c) => new(-HallHalf + (c % Wide + .5f) * Cell, HallSouth - (c / Wide + .5f) * Cell);
     private static readonly float[] Base = new float[Wide * Deep];
@@ -232,6 +232,18 @@ internal sealed class Ruin
         low = low * .80f + loose.At; high = high * .86f + loose.At; float top = high.Y - HallFloor; if (top > 3.4f) return; int x0 = Math.Max(0, (int)Round((low.X + HallHalf) / Cell)), x1 = Math.Min(Wide, (int)Round((high.X + HallHalf) / Cell)), z0 = Math.Max(0, (int)Round((HallSouth - high.Z) / Cell)), z1 = Math.Min(Deep, (int)Round((HallSouth - low.Z) / Cell));
         for (int z = z0; z < z1; z++) for (int x = x0; x < x1; x++) each(At(x, z), top);
     }
+    /// <summary>Take away what lies between two points of the floor, so that a scene has room there. Do it on a cut, because nothing falls or sounds.</summary>
+    public void Room(World world, Vector3 from, Vector3 to, float reach)
+    {
+        if (_physics == null) return; var (a, b) = (new Vector2(from.X, from.Z), new Vector2(to.X, to.Z)); var way = b - a; bool any = false;
+        for (int i = Pieces.Count - 1; i >= 0; i--)
+        {
+            var loose = Pieces[i]; var at = new Vector2(loose.At.X, loose.At.Z); float along = Math.Clamp(Vector2.Dot(at - a, way) / Max(1e-4f, way.LengthSquared()), 0, 1);
+            if (Vector2.Distance(at, a + way * along) > reach + .4f * Cbrt(loose.Bulk) || loose.At.Y > HallFloor + 4) continue; _physics.Remove(loose.Body); Pieces.RemoveAt(i); any = true;
+        }
+        if (any) Settle(world);
+    }
+
     private void Clear(Vector3 at, float reach, float top)
     {
         for (int c = 0; c < _height.Length; c++) if (Vector2.DistanceSquared(Middle(c), new(at.X, at.Z)) < reach * reach) { _height[c] = Min(_height[c], Max(0, Rise * Floor((top - Base[c] + .05f) / Rise))); _kept[c] = true; }

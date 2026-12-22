@@ -110,7 +110,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
 
     private void Begin(Rest rest)
     {
-        world.Reset(_rest = rest); if (_hand.Find("radu") is { } radu) { radu.Kneels = true; if (world.Facts.Contains("radu-risen")) _hand.Put(radu, new(0, HallFloor, -86), 0); }
+        world.Reset(_rest = rest); if (_hand.Find("radu") is { } radu) { radu.Kneels = true; if (world.Facts.Contains("radu-risen")) _hand.Put(radu, new(0, HallFloor, -88.4f), 0); }
         _player.Stop(); Cutscene = null; _waiting.Clear();
         (Line, Reading, Offer, Lesson, Choosing, _skip, _afterFight, Page, Moved) = (null, null, null, null, false, 0, 0, null, true);
         (Stage, StageSince) = (Where(world.Hero.Feet), Clock); Task = Doing(); Enter(Phase.Play); Gauges.Reset(world.Hero);
@@ -305,7 +305,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
     // Nobody has to win twice. The tale remembers by itself what was hard, and a fire on the way also heals.
     private void Passed(string what)
     {
-        Vector3? back = what switch { "gate" => new(0, 0, 30), "ilie" => new(0, 0, 21), "ilie-fell" => new(0, 0, 14), "matei-fell" => new(-25, Walk, -10), "doors" => new(0, 0, -36), "throne" => new(0, HallFloor, -64), "dawn" => new(0, HallFloor, -70), _ => null };
+        Vector3? back = what switch { "gate" => new(0, 0, 30), "ilie" => new(0, 0, 21), "ilie-fell" => new(0, 0, 14), "matei-fell" => new(-25, Walk, -10), "doors" => new(0, 0, -36), "throne" => new(0, HallFloor, -64), "dawn" => new(-1.6f, HallFloor, -84.6f), _ => null };
         if (back is not { } feet) return; _rest = new(what, feet, MathF.PI, [.. world.Facts.Order(StringComparer.Ordinal)]); KeptAt = Clock; Save();
     }
 
