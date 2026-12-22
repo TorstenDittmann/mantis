@@ -153,6 +153,19 @@ public sealed class CrashReportTests : IDisposable
         Assert.Equal(3, Directory.GetFiles(_work, "audio-*").Length);
     }
 
+    [Fact]
+    public void FaultsInTheSameMillisecondEachKeepTheirReport()
+    {
+        for (int run = 0; run < 50; run++)
+        {
+            string folder = Path.Combine(_work, $"{run}");
+            using var reporter = new CrashReporter("Trap", folder: folder);
+            for (int i = 0; i < 3; i++)
+                Assert.NotNull(reporter.Report(new AudioFault($"effect {i}", new InvalidOperationException("Burst"))));
+            Assert.Equal(3, Directory.GetFiles(folder, "audio-*.json").Length);
+        }
+    }
+
     [Theory]
     [InlineData("/home/jane", "Missing '/home/jane/Games/a.png'", "Missing '~/Games/a.png'")]
     [InlineData("/home/jane", "/home/janet/x and /home/jane", "~/x and ~")]

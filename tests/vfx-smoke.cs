@@ -1,0 +1,115 @@
+// Draw every effect of EffectLibrary before a wall that is half white and half black, by day and by night, on the
+// desktop and in the browser. Each frame is compared with the same view without the effect:
+//   fire       lights up the flames and the floor beside them on both halves
+//   smoke      dark smoke darkens the white half and steam brightens the black half
+//   intersect  a partition through the middle of a ball of smoke shows about half of it, one behind shows all, one before none
+//   haze       moves the tiles of both halves and leaves their mean brightness alone
+//   blast      burns, then cools to dark smoke
+//   the rest   shows against both halves
+// Desktop and browser frames must agree. Unit tests cover seeks (VisualEffectTests) and impacts-smoke covers replays.
+// Usage: dotnet run tests/vfx-smoke.cs -- [--out NEW_DIRECTORY]
+#:project Support/Mantis.TestSupport.csproj
+#:property PublishAot=false
+using System.Text.Json.Nodes;
+using Mantis.TestSupport;
+
+const int Width = 384, Height = 256;
+const string Quality = "review";
+(string Kind, double Time, bool Day)[] shots =
+[
+    ("fire", 3, true), ("fire", 3, false), ("smoke", 5, true), ("behind", 2, true), ("through", 2, true), ("before", 2, true),
+    ("haze", 3, true), ("blast", 1.12, false), ("blast", 1.9, true), ("blast", 3.6, true), ("sparks", 1.1, true), ("sparks", 1.1, false),
+    ("dust", 1.8, true), ("motes", 3, true)
+];
+// Views without an effect, for the comparisons.
+(string Kind, bool Day)[] empty = [("none", true), ("none", false), ("behind", true), ("through", true), ("before", true)];
+
+return await Check.Run(async () =>
+{
+    var output = RenderProbe.OutDirectory(args, "vfx-smoke.cs");
+    using var scratch = new RenderProbe.Scratch("mantis-vfx-");
+    JsonObject Step(string kind, double time, bool draw, bool day) => new() { ["Kind"] = kind, ["Time"] = time, ["Draw"] = draw, ["Day"] = day };
+    var steps = new JsonArray([.. empty.Select(e => Step(e.Kind, 2, false, e.Day)), .. shots.Select(s => Step(s.Kind, s.Time, true, s.Day))]);
+    var fixture = new JsonObject { ["Steps"] = steps };
+    string native = Path.Combine(scratch.Path, "native"), browser = Path.Combine(scratch.Path, "browser");
+
+    RenderProbe.Build(native, "vfx", web: false);
+    var lines = RenderProbe.Lines(RenderProbe.NativeWithInput(native, TimeSpan.FromSeconds(240), fixture.ToJsonString(), $"{Width}", $"{Height}", Quality));
+    Check.Equal(steps.Count, lines.Length);
+    var desktop = Enumerable.Range(0, steps.Count).Select(i => Rgb.Load(Path.Combine(native, $"{i}.png"))).ToArray();
+    Save(desktop, "desktop");
+    Judge(desktop, "desktop");
+
+    RenderProbe.Build(browser, "vfx", web: true);
+    var web = (await RenderProbe.WebGpu(browser, "vfx",
+        [("vfx", new JsonObject { ["width"] = Width, ["height"] = Height, ["fixture"] = fixture.DeepClone(), ["quality"] = Quality })]))["vfx"]!;
+    var page = web["frames"]!.AsArray().Select(f => Rgb.FromPng(Convert.FromBase64String((string)f!))).ToArray();
+    Save(page, "browser");
+    Judge(page, "browser");
+    for (var i = 0; i < steps.Count; i++)
+    {
+        foreach (var key in (string[])["alive", "lights"])
+            Check.Equal((int?)lines[i][key], (int?)web["stats"]![i]![key]);
+        double mean = desktop[i].MeanDifference(page[i]), share = (double)desktop[i].CountPixelsDifferingBy(page[i], 24) / (Width * Height);
+        Console.WriteLine($"{Name(i)}: desktop and browser differ by {mean:0.00} levels on average and by over 24 on {share:0.00%} of pixels");
+        Check.That(mean < 1.5 && share < .01, ("desktop and browser", Name(i), mean, share));
+    }
+
+    string Name(int i) => $"{i:00}-{steps[i]!["Kind"]}-{steps[i]!["Time"]}s-{((bool)steps[i]!["Day"]! ? "day" : "night")}{((bool)steps[i]!["Draw"]! ? "" : "-empty")}";
+
+    void Save(Rgb[] frames, string host)
+    {
+        if (output is null) return;
+        for (var i = 0; i < frames.Length; i++) File.WriteAllBytes(Path.Combine(output, $"{Name(i)}-{host}.png"), frames[i].Png());
+    }
+});
+
+void Judge(Rgb[] frames, string host)
+{
+    Rgb Shot(string kind, double time, bool day) => frames[empty.Length + Array.IndexOf(shots, (kind, time, day))];
+    Rgb Empty(string kind, bool day) => frames[Array.FindIndex(empty, e => e.Kind == kind && e.Day == day) is >= 0 and var i ? i : day ? 0 : 1];
+    // The white half of the wall and floor, and the black half.
+    Rgb Half(Rgb frame, bool white) => white ? frame.Crop(20, 0, Width / 2, Height) : frame.Crop(Width / 2, 0, Width - 20, Height);
+    static double Luma((double R, double G, double B) c) => .2126 * c.R + .7152 * c.G + .0722 * c.B;
+    // Share of a half that the effect changes, and by how many levels it changes the half on average.
+    (double Changed, double Shift) Effect(string kind, double time, bool day, bool white, int threshold = 6)
+    {
+        Rgb with = Half(Shot(kind, time, day), white), without = Half(Empty(kind, day), white);
+        var result = ((double)with.CountPixelsDifferingBy(without, threshold) / (with.Width * with.Height), Luma(with.Mean()) - Luma(without.Mean()));
+        Console.WriteLine($"{host} {kind} at {time} s by {(day ? "day" : "night")} on {(white ? "white" : "black")}: changes {result.Item1:0.00%}, mean {result.Item2:+0.00;-0.00}");
+        return result;
+    }
+    void Holds(bool condition, string what) => Check.That(condition, (host, what));
+
+    foreach (var white in (bool[])[true, false])
+    {
+        foreach (var day in (bool[])[true, false])
+        {
+            Holds(Effect("fire", 3, day, white) is { Changed: > .1 }, "the fire shows");
+            var flames = Half(Shot("fire", 3, day), white);
+            int hot = 0;
+            for (var y = 0; y < Height; y++)
+                for (var x = 0; x < flames.Width; x++)
+                    if (flames.Pixel(x, y) is { R: > 215 } p && p.R - p.B > 60) hot++;
+            Console.WriteLine($"{host} fire on {(white ? "white" : "black")}: {hot} flame pixels");
+            Holds(hot > 80, "the flames glow");
+        }
+        Holds(Effect("fire", 3, false, white).Shift > 1.5, "the fire lights the night");
+        Holds(Effect("smoke", 5, true, white).Changed > .25, "the smoke shows");
+        // Hot air moves the edges of the tiles and gives off nothing.
+        Holds(Effect("haze", 3, true, white, 3) is { Changed: > .004, Shift: > -.4 and < .4 }, "the haze bends the view");
+        foreach (var day in (bool[])[true, false]) Holds(Effect("sparks", 1.1, day, white, 60).Changed > .0005, "the sparks show");
+        Holds(Effect("dust", 1.8, true, white).Changed > .05, "the dust shows");
+        Holds(Effect("motes", 3, true, white, 3).Changed > .0002, "the motes show");
+        Holds(Effect("blast", 1.12, false, white).Shift > 15, "the blast lights the night");
+    }
+    Holds(Effect("smoke", 5, true, true).Shift < -3, "dark smoke darkens a white wall");
+    Holds(Effect("smoke", 5, true, false).Shift > 3, "steam brightens a black wall");
+    Holds(Luma(Shot("blast", 1.9, true).Crop(150, 80, 234, 200).Mean()) > Luma(Shot("blast", 3.6, true).Crop(150, 80, 234, 200).Mean()) + 20, "the fireball cools");
+
+    // The ball of smoke is as thick as what is in front of the partition.
+    double Seen(string kind) => Shot(kind, 2, true).Crop(20, 0, Width / 2, Height).MeanDifference(Empty(kind, true).Crop(20, 0, Width / 2, Height));
+    double all = Seen("behind"), half = Seen("through"), none = Seen("before");
+    Console.WriteLine($"{host} smoke against a partition: {all:0.00} levels before it, {half:0.00} half through it, {none:0.00} behind it");
+    Holds(half < all * .85 && half > all * .3, "the partition cuts through the smoke");
+}

@@ -24,8 +24,9 @@ uniform vec4 cascadeView;
 uniform mat4 fogMatrices[2];
 uniform vec4 fogData[33];
 uniform vec4 weatherData[22];
+uniform vec4 rainMap[3];
 #else
-// The same block as lit.frag. Its cloud fields are skipped here.
+// The same block as lit.frag. This program skips the fields it does not name below.
 layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 localLights[3];
     mat4 localMatrices[24];
@@ -40,6 +41,12 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 cloudLayer;
     vec4 cloudMotion;
     vec4 weatherData[22];
+    mat4 reflectionMatrices[4];
+    vec4 reflectionData[12];
+    vec4 bakedLight[4];
+    vec4 skyLight[2];
+    vec4 hazeColors[2];
+    vec4 rainMap[3];
 };
 // Matches AtmosphereBuffer.
 layout(set=3, binding=1, std140) uniform Fog {
@@ -103,6 +110,7 @@ float cloudShadow(vec3 p, vec3 l, float time, vec4 layer, vec4 motion) {
 #define WEATHER_FLASH weatherData[3]
 #define WEATHER_DROPS weatherData[20]
 #define WEATHER_DRAWN weatherData[21]
+#define WEATHER_MAP rainMap[2]
 
 float shelterCover(vec3 p) {
     int count = int(WEATHER_COVER.w);
@@ -119,6 +127,34 @@ float shelterCover(vec3 p) {
         cover = max(cover, smoothstep(-edge, edge, inside));
     }
     return cover;
+}
+
+// Heights of the scene along falling rain (0) or snow (1). See Mantis.Rendering.RainMap, whose Cover must agree.
+// Four neighbors along x share a texel, in the columns to the right of the light records.
+float rainHeight(ivec2 at, int layer) {
+    int side = int(WEATHER_MAP.y);
+    at &= side - 1;
+    return texelFetch(localLightData, ivec2(256 + layer * (side >> 2) + (at.x >> 2), at.y), 0)[at.x & 3];
+}
+
+float mapCover(vec3 p, vec3 n, int layer) {
+    if ((layer == 0 ? WEATHER_MAP.z : WEATHER_MAP.w) < .5) return 0.;
+    vec4 window = rainMap[layer];
+    // Raise the point along the drop's path and move it sideways, so a slope does not shelter itself.
+    vec2 at = (p.xz + window.zw * p.y) / WEATHER_MAP.x + 1.5 * n.xz - .5;
+    float height = p.y + 1.5 * WEATHER_MAP.x * n.y;
+    vec2 first = floor(at), inside = first - window.xy;
+    if (any(lessThan(inside, vec2(0.))) || any(greaterThanEqual(inside, vec2(WEATHER_MAP.y - 1.)))) return 0.;
+    ivec2 texel = ivec2(first);
+    vec2 f = at - first;
+    vec4 above = vec4(rainHeight(texel, layer), rainHeight(texel + ivec2(1, 0), layer),
+        rainHeight(texel + ivec2(0, 1), layer), rainHeight(texel + ivec2(1, 1), layer));
+    vec4 covered = vec4(greaterThan(above, vec4(height)));
+    return mix(mix(covered.x, covered.y, f.x), mix(covered.z, covered.w, f.x), f.y);
+}
+// A point in the air, for falling rain (0) or snow (1).
+float airCover(vec3 p, int layer) {
+    return max(shelterCover(p), mapCover(p, vec3(0., 1., 0.), layer));
 }
 
 vec3 unitOr(vec3 v, vec3 fallback) {
@@ -190,14 +226,15 @@ vec3 localScatter(vec3 p, float range, ivec2 tile, vec3 ray, float g) {
         float ratio = d2 / r2;
         float cutoff = max(0., 1. - ratio * ratio);
         float attenuation = cutoff * cutoff / max(d2, .01);
+        // The cosine of the inner cone, then LocalLight.Scatter in z.
+        vec4 settings = lightTexel(4 * i + 3);
         if (intensity.w > .5) {
             vec4 cone = lightTexel(4 * i + 2);
-            float outer = lightTexel(4 * i + 3).x;
             float angle = dot(cone.xyz, -toward);
             if (angle <= cone.w) continue;
-            if (outer > cone.w) attenuation *= smoothstep(cone.w, outer, angle);
+            if (settings.x > cone.w) attenuation *= smoothstep(cone.w, settings.x, angle);
         }
-        sum += intensity.rgb * attenuation * phase(g, dot(ray, toward));
+        sum += intensity.rgb * settings.z * attenuation * phase(g, dot(ray, toward));
     }
     return sum;
 }
@@ -255,7 +292,7 @@ vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 l, ivec2 til
                 float a = max(1. - across, 0.) * clamp(5. * along * (1. - along), 0., 1.) * min(real / drawn, 1.);
                 // Sheets fade out before a surface behind them, so they leave no line on the ground.
                 a *= STREAK * (.5 + hash21(cell + 11.9)) * smoothstep(0., .1 * radius, dist - t);
-                if (a > 0. && shelterCover(p) <= .5)
+                if (a > 0. && airCover(p, 0) <= .5)
                     glow += a * seen * dropLight(p, t, ray, l, time, tile, clouds, .6);
             }
         }
@@ -270,7 +307,7 @@ vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 l, ivec2 til
                 center.x += .06 * sin(time * 1.7 + 6.28 * hash21(cell + 4.4));
                 float r = length(vec2(x, y) - center) / (.012 + .004 * radius);
                 float a = (1. - smoothstep(.5, 1., r)) * .85;
-                if (a > 0. && shelterCover(p) <= .5) {
+                if (a > 0. && airCover(p, 1) <= .5) {
                     sum += a * (1. - covered) * .9 * dropLight(p, t, ray, l, time, tile, clouds, 1.);
                     covered += a * (1. - covered);
                 }
@@ -319,7 +356,7 @@ void main() {
     int volumes = int(AMBIENT.w);
     bool clouds = CLOUD_LAYER.y > 0. && CLOUD_MOTION.w > 0.;
     float sunPhase = pi * sunScale * phase(g, dot(ray, l));
-    float haze = .012 * WEATHER_OPEN.w + .03 * WEATHER_WIND.z;
+    float rainHaze = .012 * WEATHER_OPEN.w, snowHaze = .03 * WEATHER_WIND.z;
     vec3 scattered = vec3(0.);
     float transmittance = 1.;
     for (int k = 0; k < 256; k++) {
@@ -328,7 +365,8 @@ void main() {
         vec3 p = eye + ray * t;
         float fog = FOG_COLOR.w * exp(-FOG_SHAPE.y * max(p.y - FOG_SHAPE.x, 0.));
         // Falling rain and snow thicken the air outside shelters.
-        if (haze > 0.) fog += haze * (1. - shelterCover(p));
+        if (rainHaze > 0.) fog += rainHaze * (1. - airCover(p, 0));
+        if (snowHaze > 0.) fog += snowHaze * (1. - airCover(p, 1));
         float extinction = fog;
         vec3 albedo = FOG_COLOR.rgb * fog;
         for (int v = 0; v < 8; v++) {

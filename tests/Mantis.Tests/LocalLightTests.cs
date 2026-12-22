@@ -60,6 +60,10 @@ public sealed class LocalLightTests
             Point with { Range = MathF.BitDecrement(.01f) },
             Point with { Range = float.NaN },
             Point with { Range = float.PositiveInfinity },
+            Point with { Scatter = -.1f },
+            Point with { Scatter = float.NaN },
+            Spot with { Specular = -.1f },
+            Spot with { Specular = float.PositiveInfinity },
             Spot with { Direction = Vector3.Zero },
             Spot with { Direction = new(1, 1, float.NegativeInfinity) },
             Spot with { InnerAngle = -.1f },
@@ -93,13 +97,13 @@ public sealed class LocalLightTests
         Assert.Equal(new Vector4(3, -2, 5, 14), fields[0]);
         Assert.Equal(new Vector4(9, 8, 7, 0), fields[1]);
         Assert.Equal(Vector4.Zero, fields[2]);
-        Assert.Equal(new Vector4(0, 1, 0, 0), fields[3]);
+        Assert.Equal(new Vector4(0, 1, 1, 1), fields[3]);
         Assert.Equal(0f, fields[7].Y);
         Assert.Equal(new Vector4(-4, 5, 6, 18), fields[8]);
         Assert.Equal(new Vector4(1, 2, 3, 1), fields[9]);
         Assert.Equal(new Vector4(0, -1, 0, MathF.Cos(.6f)), fields[10]);
         // The second shadow request takes slot 1. A dimmed source keeps slot 2 but draws nothing.
-        Assert.Equal(new Vector4(MathF.Cos(.2f), 2, 0, 0), fields[11]);
+        Assert.Equal(new Vector4(MathF.Cos(.2f), 2, 1, 1), fields[11]);
         Assert.Equal(0f, fields[15].Y);
         Assert.Equal(new[] { 0, 1, 2, 3, 4, 5, 6 }, buffer.Tiles[..buffer.ShadowFaces]);
         var matrices = MemoryMarshal.Cast<float, Matrix4x4>(buffer.Data.AsSpan(12));
@@ -116,6 +120,22 @@ public sealed class LocalLightTests
         Assert.Equal(1f, buffer.Data[0]);
         Assert.Equal(new[] { 0 }, buffer.Tiles[..buffer.ShadowFaces]);
         AssertCentered(buffer.Matrix(0), Spot.Position - 3 * Vector3.UnitY);
+    }
+
+    [Fact]
+    public void ScatterAndSpecularDefaultToOneAndFollowTheirLight()
+    {
+        Assert.Equal((1f, 1f), (Point.Scatter, Point.Specular));
+        Assert.Equal((1f, 1f), (Spot.Scatter, Spot.Specular));
+        var plain = new LocalLight { Range = 1 };
+        Assert.Equal((1f, 1f), (plain.Scatter, plain.Specular));
+        var scene = Lit(Point with { Scatter = .05f }, Spot with { Specular = 0 });
+        RenderGraph.ForScene(scene);
+        var buffer = new LocalLightBuffer();
+        buffer.Update(scene);
+        var fields = MemoryMarshal.Cast<float, Vector4>(buffer.Texels.AsSpan());
+        Assert.Equal(new Vector4(0, 1, .05f, 1), fields[3]);
+        Assert.Equal(new Vector4(MathF.Cos(.2f), 2, 1, 0), fields[7]);
     }
 
     private static Vector4 Header(LocalLightBuffer buffer, int index) =>

@@ -13,10 +13,10 @@ public partial class GpuHost
     // Local lights followed by the cascades, the clouds and the weather, pushed as one fragment uniform block.
     // Reflection data follows them, see ReflectionBuffer.
     private readonly float[] _fragmentData = new float[LocalLightBuffer.Floats + CascadeBuffer.Floats + 8
-        + WeatherBuffer.Floats + ReflectionBuffer.Floats + BakedLight.Floats + SkyLightFloats];
-    // The color of sunlight and the tint of baked light, which end the block.
-    private const int SkyLightFloats = 8;
-    private readonly float[] _skyLight = [1, 1, 1, 0, 1, 1, 1, 0];
+        + WeatherBuffer.Floats + ReflectionBuffer.Floats + BakedLight.Floats + SkyLightFloats + WeatherBuffer.HeightFloats];
+    // The color of sunlight, the tint of baked light and the two haze colors. The rain map ends the block.
+    private const int SkyLightFloats = 16;
+    private readonly float[] _skyLight = new float[SkyLightFloats];
     private nint _sceneDepth;
     private int _shadowWidth, _shadowHeight;
     private bool _wantLayers;
@@ -85,10 +85,12 @@ public partial class GpuHost
         _reflections.SetPass(view == null && _occlusion != 0 && pass == RenderPass.Color,
             main && pass is RenderPass.Color or RenderPass.Transparent);
         _reflections.Data.CopyTo(_fragmentData, LocalLightBuffer.Floats + CascadeBuffer.Floats + 8 + WeatherBuffer.Floats);
-        var baked = _fragmentData.AsSpan(_fragmentData.Length - SkyLightFloats - BakedLight.Floats, BakedLight.Floats);
+        int tail = _fragmentData.Length - WeatherBuffer.HeightFloats - SkyLightFloats;
+        var baked = _fragmentData.AsSpan(tail - BakedLight.Floats, BakedLight.Floats);
         baked.Clear();
         if (_bakedLight != null && _environmentMap != null) _bakedLight.Write(baked, _environmentMap);
-        _skyLight.CopyTo(_fragmentData, _fragmentData.Length - SkyLightFloats);
+        _skyLight.CopyTo(_fragmentData, tail);
+        _weather.Heights.CopyTo(_fragmentData, tail + SkyLightFloats);
         return MemoryMarshal.AsBytes(_fragmentData.AsSpan());
     }
 
