@@ -54,38 +54,17 @@ jobs:
       - uses: jdx/mise-action@v5
         with:
           install_args: dotnet rust cargo:naga-cli
-      # The Ubuntu mirror sometimes serves less than 100 kB/s, which spent a job's whole time on 101 MB of
-      # packages. Keep the packages in the Actions cache, and download Weston's 70 MB only where a check runs it.
-      - name: List the software rendering and browser test packages
-        id: packages
-        run: |
-          packages="libvulkan1 mesa-vulkan-drivers xvfb xauth xdotool x11-xserver-utils glslang-tools ${{ matrix.shard == 'input' && 'weston' || '' }}"
-          mkdir -p "$HOME/apt-archives/partial"
-          sudo apt-get update -qq
-          files=$(sudo apt-get install -y --print-uris $packages | grep "^'" | cut -d' ' -f2 | sort)
-          echo "install=$packages" >> "$GITHUB_OUTPUT"
-          echo "hash=$(echo "$files" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-      - name: Restore downloaded packages
-        id: archives
-        uses: actions/cache/restore@v5
-        with:
-          path: ~/apt-archives/*.deb
-          key: apt-${{ steps.packages.outputs.hash }}
       - name: Install software rendering and browser test dependencies
         run: |
-          sudo apt-get install -y -o Dir::Cache::archives="$HOME/apt-archives" ${{ steps.packages.outputs.install }}
+          sudo apt-get update -qq
+          sudo apt-get install -y libvulkan1 mesa-vulkan-drivers xvfb xauth xdotool x11-xserver-utils glslang-tools
           driver=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
           test -f "$driver"
           echo "VK_DRIVER_FILES=$driver" >> "$GITHUB_ENV"
           echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
-      # Save before the checks, so that a failed check keeps the packages too.
-      - name: Keep downloaded packages
-        if: steps.archives.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@v5
-        with:
-          path: ~/apt-archives/*.deb
-          key: apt-${{ steps.packages.outputs.hash }}
+      - name: Install Weston for the Wayland window check
+        if: matrix.shard == 'input'
+        run: sudo apt-get install -y weston
       - run: dotnet build -c Release
       - name: Check rendered frames, wall edits and live keyboard play
         if: matrix.shard == 'input'
