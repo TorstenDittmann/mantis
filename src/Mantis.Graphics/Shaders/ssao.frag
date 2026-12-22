@@ -132,8 +132,14 @@ float trace(ivec2 traced) {
 float blur(ivec2 p) {
     float depth = depthAt(p);
     if (depth >= SKY_DEPTH) return 1.;
-    vec3 eye = occlusionData[1].xyz;
-    float reference = distance(eye, positionAt(p, depth));
+    // Distance along the view direction. The x and y of a pixel do not change it, with a perspective or an
+    // orthographic camera, so it is a ratio of two lines in the stored depth and each neighbor stays cheap.
+    mat4 unproject = occlusionMatrices[1];
+    vec3 forward = normalize(cross(unproject[0].xyz, unproject[1].xyz));
+    vec2 slope = vec2(dot(forward, unproject[2].xyz - occlusionData[1].xyz * unproject[2].w), unproject[2].w);
+    vec2 start = vec2(dot(forward, unproject[3].xyz - occlusionData[1].xyz * unproject[3].w), unproject[3].w);
+    vec2 along = start + slope * depth;
+    float reference = along.x / along.y, tolerance = .05 * abs(reference) + .02;
     float sum = 0., weight = 0.;
     // The traced pixel nearest to this one, and its block of sixteen rotations around this one.
     ivec2 middle = (p + stride() / 2) / stride(), last = textureSize(rawOcclusion, 0) - 1;
@@ -143,8 +149,8 @@ float blur(ivec2 p) {
             ivec2 q = min(traced * stride(), size() - 1);
             float d = depthAt(q);
             if (d >= SKY_DEPTH) continue;
-            float range = distance(eye, positionAt(q, d));
-            if (abs(range - reference) > .05 * reference + .02) continue;
+            along = start + slope * d;
+            if (abs(along.x / along.y - reference) > tolerance) continue;
             sum += texelFetch(rawOcclusion, traced, 0).r;
             weight += 1.;
         }

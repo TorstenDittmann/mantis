@@ -333,7 +333,7 @@ partial class Film
         // Exposure scales every light, so the fill is divided by it to keep the film's key-to-fill ratio.
         scene.Environment = new(Fill((int)MathF.Round(dawn * (FillSteps - 1))), Intensity: 1 / key);
         // The film darkened creases, roots and the ground under stones with screen-space occlusion.
-        scene.AmbientOcclusion = new AmbientOcclusion(.6f, 1.6f);
+        scene.AmbientOcclusion = new AmbientOcclusion(.6f, 1.6f) { HalfResolution = true };
         scene.Atmosphere = new Atmosphere
         {
             Density = float.Lerp(.009f, .005f, dawn), Height = .3f, Falloff = .09f, Anisotropy = .5f,
