@@ -147,7 +147,7 @@ internal sealed class Fighter
     public void Place(Vector3 feet, float yaw)
     {
         Motor = new(feet, Bulk()); Before = _root = _rootBefore = feet; Yaw = YawBefore = yaw; _velocity = default; _soles.Reset(feet, yaw, null, !Ready);
-        Motion = null; At = 0; Become(Alive ? Doing.Free : Doing); _bridge.Clear(); _bridging = false; _calm = Ready ? 0 : 1; _dash = _guardWeight = 0; (_guardUp, _wantedFor, _stopFor) = (0, 0, 0); _reel = default; _fall = null; _climb = null; _slack = default; _sink = _sinks = 0; _packed = 0; _hips.Value = _hips.Speed = _lean.Value = _lean.Speed = _arm.Value = _arm.Speed = _shield.Value = _shield.Speed = default;
+        Motion = null; At = 0; Become(Alive ? Doing.Free : Doing); _bridge.Clear(); _bridging = false; _calm = Ready ? 0 : 1; _dash = _guardWeight = 0; (_guardUp, _wantedFor, _stopFor, _answers) = (0, 0, 0, 0); _reel = default; _fall = null; _climb = null; _slack = default; _sink = _sinks = 0; _packed = 0; _hips.Value = _hips.Speed = _lean.Value = _lean.Speed = _arm.Value = _arm.Speed = _shield.Value = _shield.Speed = default;
         _last.AsSpan().Clear(); _shown = _shownBefore = Carriage.Of(Kind, _soles, _calm, 0, 0, _seconds); Solve(null); _bones.CopyTo(_before, 0); _world.CopyTo(_worldBefore, 0);
     }
 
@@ -324,6 +324,7 @@ internal sealed class Fighter
             }
         }
         else next = Kind.Open(_wanted, Situation(will));
+        if (_wanted == Act.Heavy && Answers && Kind.Moves.TryGetValue("answer", out var answer)) { next = answer; _answers = 0; }
         if (_wanted == Act.Light && Riposte() is { } victim) { Seize(world, victim, Kind.Moves["riposte"].Pair!); return null; }
         if (next == null || next.Cost > 0 && Stamina <= 0) return null;
         return next;
@@ -362,7 +363,7 @@ internal sealed class Fighter
     private void Regain()
     {
         if (_rest > 0) _rest--; else Stamina = Min(Kind.Stamina, Stamina + Kind.StaminaBack / 60 * (_guardUp > 0 ? .45f : 1));
-        if (_windedFor > 0) _windedFor--; if (_shaken > 0) _shaken--; if (_firm > 0) _firm--; if (_scrape > 0) _scrape--;
+        if (_windedFor > 0) _windedFor--; if (_shaken > 0) _shaken--; if (_answers > 0) _answers--; if (_firm > 0) _firm--; if (_scrape > 0) _scrape--;
         if (Doing is not (Doing.Broken or Doing.Caught) && _calmFor > 90) Stance = Min(Kind.Stance, Stance + Kind.StanceBack / 60); _calmFor++;
     }
     private int _calmFor;
@@ -554,7 +555,7 @@ internal sealed class Fighter
         {
             var at = Meeting(touch); world.Say("clash", at, touch.Way, Math.Clamp(cut.Damage * power / 22, .3f, 2), Id, by.Id); Stop(cut.Stop, 0); Stamina -= cut.Damage * power * .85f; _rest = 40;
             var local = Vector3.Transform(push, Turn.Yaw(-Yaw)); _shield.Kick(local * 2.2f + new Vector3(0, .3f, 0)); _hips.Kick(local * 1.1f); _lean.Kick(new(0, -.9f, 0)); _shove += push * cut.Push * .8f;
-            if (Stamina <= 0) { Stance -= stance; _windedFor = 80; if (Stance <= 0) Break(world, by, push); else Throw(world, Heft.Heavy, push, touch.Way, by); }
+            _answers = 32; if (Stamina <= 0) { _answers = 0; Stance -= stance; _windedFor = 80; if (Stance <= 0) Break(world, by, push); else Throw(world, Heft.Heavy, push, touch.Way, by); }
             return Outcome.Blocked;
         }
         // Struck in the back or while open it hurts more.
@@ -576,6 +577,8 @@ internal sealed class Fighter
         return Outcome.Hit;
     }
     private Vector3 _shove;
+    /// <summary>A blow has just been caught on the shield, and a heavy one now answers it at once.</summary>
+    public bool Answers => _answers > 0; private int _answers;
 
     // A guard meets the blade on the shield and not inside the arm behind it.
     private Vector3 Meeting(in Touch touch)

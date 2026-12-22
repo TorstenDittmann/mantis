@@ -136,6 +136,22 @@ internal static class Swordsman
         ],
     };
 
+    /// <summary>Right out of a caught blow: the shield throws the foe's blade up and the point goes in below it.</summary>
+    public static readonly Move Answer = new("answer", 42)
+    {
+        Cost = 16, Next = 26, Free = 28, Aim = 9, Turn = 12, Reach = 1.62f, Steady = (0, 14), Then = [(Act.Light, "cut2"), (Act.Heavy, "heavy")],
+        Cuts = [new(9, 13, 28, 40) { Stop = 8, Push = 1, Heft = Heft.Heavy }], Way = [new(2, .04f), new(11, .66f), new(18, .74f)],
+        Steps = [new(Foot.Left, 1, 9, .13f, .42f, 4), new(Foot.Right, 16, 27, -.15f, -.22f, -40)],
+        Keys =
+        [
+            new(4) { Hips = V(-.04f, .800f, -.04f), Pelvis = V(-38, 6, 0), Chest = V(-54, 10, 5), Grip = V(-.44f, 1.02f, -.14f), Tip = V(.16f, .16f, .97f), Edge = V(.80f, -.6f, 0), Fist = V(.06f, 1.46f, .50f), Board = V(.05f, .45f, .9f), ElbowR = .25f, ElbowL = .4f },
+            new(8) { Hips = V(-.01f, .800f, .06f), Pelvis = V(-18, 9, 0), Chest = V(-22, 14, 2), Grip = V(-.30f, 1.08f, .30f), Tip = V(.10f, .20f, .97f), Edge = V(.80f, -.6f, 0), Fist = V(.18f, 1.52f, .42f), Board = V(.35f, .55f, .75f), ElbowL = .5f },
+            new(11) { Hips = V(.02f, .800f, .18f), Pelvis = V(6, 11, 0), Chest = V(24, 18, -3), Grip = V(-.05f, 1.26f, .88f), Tip = V(.02f, .16f, .98f), Edge = V(.80f, -.6f, 0), Fist = V(.33f, 1.36f, .14f), Board = V(.8f, .35f, .5f), ElbowR = .1f },
+            new(16) { Hips = V(.02f, .805f, .17f), Chest = V(25, 18, -3), Grip = V(-.05f, 1.27f, .84f), Tip = V(.02f, .14f, .98f), Edge = V(.80f, -.6f, 0), Fist = V(.33f, 1.30f, .10f) },
+            new(27) { Hips = V(0, .860f, .06f), Chest = V(-12, 12, 0), Grip = V(-.32f, 1.12f, .30f), Tip = V(.08f, .26f, .96f), Edge = V(.2f, -.95f, .1f), Fist = V(.17f, 1.18f, .32f), Board = V(.3f, .1f, .95f) },
+        ],
+    };
+
     /// <summary>Down from above with the whole weight behind the blade, and onto one knee.</summary>
     public static readonly Move Plunge = new("plunge", 58)
     {
@@ -220,7 +236,7 @@ internal static class Swordsman
     public static readonly Kind Kind = new("knight")
     {
         Health = 100, Stamina = 100, Stance = 70, Weight = 1, Skin = Stuff.Steel, Flasks = 4,
-        Moves = MantisProject.Kind.Book(Cut1, Cut2, Cut3, Heavy, Rush, Bash, Thrust, Plunge, Dodge, Drink, Riposte with { Pair = new(Riposte, Run_Through, 1.02f, 31, 90) { Loose = 70 } }),
+        Moves = MantisProject.Kind.Book(Cut1, Cut2, Cut3, Heavy, Rush, Bash, Thrust, Answer, Plunge, Dodge, Drink, Riposte with { Pair = new(Riposte, Run_Through, 1.02f, 31, 90) { Loose = 70 } }),
         Openers = new Dictionary<(Act, When), string>
         {
             [(Act.Light, When.Stand)] = "cut1", [(Act.Light, When.Sprint)] = "rush", [(Act.Light, When.Guard)] = "bash", [(Act.Light, When.Dodge)] = "cut2", [(Act.Bash, When.Stand)] = "bash",
