@@ -340,7 +340,7 @@ partial class Film
             Albedo = V(.88f, .92f, .96f),
             SunIntensity = float.Lerp(.8f, .6f, dawn),
             Ambient = L(V(.05f, .075f, .1f), V(.05f, .042f, .036f), dawn),
-            Distance = 90, Volumes = mist
+            Distance = 90, Volumes = mist, HalfResolution = true
         };
         scene.HdrExposure = .2f;
         scene.Bloom = new Bloom(1.1f, .35f, .72f, .5f);

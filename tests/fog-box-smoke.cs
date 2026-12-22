@@ -11,13 +11,15 @@ const int Width = 192, Height = 128, Block = 4;
 const int Clear = 0, Dust = 1, Dark = 2, Outdoors = 3, Crowded = 4;
 const int Inside = 0, Street = 1, NextRoom = 2, Walk = 10, WalkSteps = 51;
 // camera, variant, steps
-int[][] frames =
+int[][] views =
 [
     [Inside, Clear, 0], [Inside, Dust, 48], [Inside, Dust, 24], [Inside, Dust, 12], [Inside, Dark, 24], [Inside, Outdoors, 24],
     [Inside, Crowded, 24], [Inside, Dust, 24],
     [Street, Clear, 0], [Street, Dust, 24], [Street, Outdoors, 24], [NextRoom, Clear, 0], [NextRoom, Dust, 24],
     .. Enumerable.Range(0, WalkSteps).SelectMany(i => new int[][] { [Walk + i, Clear, 0], [Walk + i, Dust, 24] })
 ];
+// The same views again with one ray for each 2 x 2 pixels.
+int[][] frames = [.. views, .. views.Select(f => new[] { f[0], f[1], f[2], 1 })];
 // Largest difference of a block from the reference per channel, in 8-bit steps, by step count.
 var tolerance = new Dictionary<int, double> { [48] = 3, [24] = 4, [12] = 7 };
 // Everything is in the axes of the house, which the fixture turns in the world.
@@ -47,11 +49,13 @@ return await Check.Run(async () =>
     var lines = RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromSeconds(600),
         [$"{Width}", $"{Height}", .. frames.Select(f => string.Join(",", f))]));
     var desktop = Load(lines, native, web: false, output);
-    Verify("desktop", desktop);
+    Verify("desktop", desktop[..views.Length], half: false);
+    Verify("desktop, half resolution", desktop[views.Length..], half: true);
     RenderProbe.Build(browser, "fog-box", web: true);
     var result = (await RenderProbe.WebGpu(browser, "fog-box", [("room", new { width = Width, height = Height, frames })]))["room"]!;
     var web = Load([.. result.AsArray().Select(r => r!)], native, web: true, output);
-    Verify("browser", web);
+    Verify("browser", web[..views.Length], half: false);
+    Verify("browser, half resolution", web[views.Length..], half: true);
     int worst = 0;
     for (int n = 0; n < frames.Length; n++)
     {
@@ -68,9 +72,9 @@ Rgb[] Load(JsonNode[] results, string native, bool web, string? output)
     return [.. results.Select((r, n) => RenderProbe.Frame(r, web, Path.Combine(native, $"{n}.png"), output, $"{(web ? "web" : "desktop")}-{n:000}"))];
 }
 
-int Find(int camera, int variant, int steps) => Array.FindIndex(frames, f => f[0] == camera && f[1] == variant && f[2] == steps);
+int Find(int camera, int variant, int steps) => Array.FindIndex(views, f => f[0] == camera && f[1] == variant && f[2] == steps);
 
-void Verify(string host, Rgb[] images)
+void Verify(string host, Rgb[] images, bool half)
 {
     double[] Image(int camera, int variant, int steps) => [.. images[Find(camera, variant, steps)].Pixels.Select(v => (double)v)];
     var clear = Image(Inside, Clear, 0);
@@ -79,12 +83,13 @@ void Verify(string host, Rgb[] images)
     foreach (int steps in new[] { 48, 24, 12 })
     {
         double error = Error(Image(Inside, Dust, steps), expected, mask);
-        Check.That(error <= tolerance[steps], (host, steps, error));
+        // Half resolution spreads the sharp side of a shaft over a pixel and averages fewer rays in each block.
+        Check.That(error <= tolerance[steps] + (half ? 3 : 0), (host, steps, error));
         report.Add($"{steps} steps {error:0.0}");
     }
     double dark = Error(Image(Inside, Dark, 24), Reference(Inside, clear, sun: false, outdoors: false).Image, mask);
     double both = Error(Image(Inside, Outdoors, 24), Reference(Inside, clear, sun: true, outdoors: true).Image, mask);
-    Check.That(dark <= 2 && both <= tolerance[24] + 1, (host, dark, both));
+    Check.That(dark <= 2 && both <= tolerance[24] + (half ? 3 : 1), (host, dark, both));
 
     // The shafts: blocks of sunlit dust stand out from the shaded dust beside them.
     var (lit, shaded) = (Blocks(Image(Inside, Dust, 24)), Blocks(Image(Inside, Dark, 24)));
