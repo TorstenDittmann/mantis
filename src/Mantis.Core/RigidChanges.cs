@@ -60,6 +60,8 @@ public sealed partial class RigidWorld
         b.Sleeping = false;
         b.Disabled = false;
         b.Removed = true;
+        // The slot may get a new body before the next step.
+        if (_forced.Remove(id)) (b.Forced, b.Force, b.Torque) = (false, Vector3.Zero, Vector3.Zero);
         if (b.Terrain is not null) _groundSeen = -1;
         _removedBodies++;
         int first = b.FirstPart, end = first + b.PartCount;

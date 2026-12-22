@@ -705,6 +705,11 @@ public sealed partial class RigidWorld
             {
                 ref var b = ref bodies[i];
                 if (b.Motion != RigidMotion.Dynamic) continue;
+                if (b.Forced)
+                {
+                    b.Velocity += Scale(b.Force, h * b.InverseMass);
+                    b.AngularVelocity += b.WorldInverseInertia.Transform(Scale(b.Torque, h));
+                }
                 b.Velocity = Scale(b.Velocity + Scale(Gravity, h), 1 / (1 + h * LinearDamping));
                 b.AngularVelocity = Scale(b.AngularVelocity, 1 / (1 + h * AngularDamping));
             }
@@ -734,6 +739,7 @@ public sealed partial class RigidWorld
             for (int i = 0; i < _manifoldCount; i++)
                 if (_manifolds[i].Active) SolveContact(ref _manifolds[i], bodies, inverseH, false, soft, hard);
         }
+        ClearForces(bodies);
         FinishJoints(seconds);
 
         for (int i = 0; i < _manifoldCount; i++)
@@ -987,12 +993,14 @@ public sealed partial class RigidWorld
         public float Mass, InverseMass, Friction, Restitution, MinExtent, MaxExtent, SleepTime;
         // FreeInverseInertia applies when the body is dynamic, whatever it is now.
         public Mat3 InverseInertia, FreeInverseInertia, WorldInverseInertia;
-        public bool Sleeping, Solving, Removed, Disabled;
+        public bool Sleeping, Solving, Removed, Disabled, Forced;
         // A mounted round wheel this tick. Its spin leaves the shape where it is, so contacts do not turn with it. It
         // meets bumps in stride: only its center is swept, and contacts lift the rest out within a few ticks.
         public bool Rolling;
         // Part of a vehicle this tick: a chassis or a wheel.
         public bool Wheeled;
+        // Constant over the next step, then zero.
+        public Vector3 Force, Torque;
         public int FirstPart, PartCount;
         public Vector3 DeltaPosition;
         public Quaternion StartRotation, DeltaRotation;

@@ -14,5 +14,6 @@
     <!-- The jointed figure with its ragdoll parts and get-up clips. -->
     <Compile Include="../../samples/Tumble/Figure.cs" Link="Tumble/Figure.cs" />
     <None Include="../fixtures/fonts/*" LinkBase="fonts" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../fixtures/jpeg/*" LinkBase="jpeg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
