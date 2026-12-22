@@ -14,7 +14,7 @@ void screen(inout vec3 color, ScreenInput i) {
     color = mix(color, vec3(luma) * vec3(.93, .97, 1.05), hurt.y * .65);
     // Blood creeps in from the rim, uneven like breath on glass.
     float vein = noise2(i.uv * vec2(9., 6.)) * .6 + noise2(i.uv * vec2(31., 19.) + 4.) * .4;
-    float wash = smoothstep(.22, .85, r2 * 1.7 + (vein - .5) * .35) * hurt.x;
+    float wash = smoothstep(.34, 1.05, r2 * 1.7 + (vein - .5) * .35) * hurt.x;
     color = mix(color, vec3(.20, .004, .004) + color * vec3(.45, .05, .05), clamp(wash, 0., .9));
     float grain = hash21(i.pixel + fract(i.time * 7.13) * 91.7) + hash21(i.pixel * 1.3 + fract(i.time * 5.31) * 57.1) - 1.;
     color += grain * look.x * (1. - abs(2. * luma - .8) * .6);
