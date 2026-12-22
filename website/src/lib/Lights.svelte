@@ -63,7 +63,7 @@
     aspect-ratio: 2;
     overflow: hidden;
     border-radius: 6px;
-    background: var(--mist);
+    background: var(--panel);
   }
   img {
     position: absolute;
@@ -84,7 +84,7 @@
     display: flex;
     padding: 4px;
     border-radius: 8px;
-    background: white;
+    background: #0f181ed9;
   }
   button {
     min-height: 44px;
@@ -94,12 +94,12 @@
     font-weight: 500;
   }
   button:hover {
-    background: var(--mist);
+    background: #ffffff1f;
   }
   [aria-pressed="true"],
   [aria-pressed="true"]:hover {
-    background: var(--ink);
-    color: white;
+    background: white;
+    color: var(--ground);
   }
   figcaption {
     padding-top: 18px;

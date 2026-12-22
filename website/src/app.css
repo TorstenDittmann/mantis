@@ -19,17 +19,19 @@
 }
 
 :root {
-  color-scheme: light;
-  /* Taken from the opening picture: slate, mist and the red cape. */
-  --ink: #14212a;
-  --muted: #53626c;
-  --mist: #edf1f3;
-  --line: #d5dde1;
-  --red: #a62a2e;
+  color-scheme: dark;
+  /* Taken from the opening picture: night slate, mist and the red cape. */
+  --ground: #0f181e;
+  --panel: #18242c;
+  --ink: #e8eef1;
+  --muted: #a2b1ba;
+  --line: #26353f;
+  --red: #b2343a;
+  --rose: #f0959a;
   --page: min(1200px, 100% - 2 * clamp(20px, 5vw, 64px));
   --gap: clamp(72px, 9vw, 128px);
   font: 17px/1.6 "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif;
-  background: white;
+  background: var(--ground);
   color: var(--ink);
   scroll-behavior: smooth;
 }
@@ -63,7 +65,7 @@ a {
   text-underline-offset: 4px;
 }
 a:hover {
-  color: var(--red);
+  color: var(--rose);
 }
 button {
   font: inherit;
@@ -130,15 +132,16 @@ h3 {
   transition: background 0.15s;
 }
 .button:hover {
-  background: #8a1f23;
+  background: #c8444a;
   color: white;
 }
 .button.light {
   background: white;
-  color: var(--ink);
+  color: var(--ground);
 }
 .button.light:hover {
-  background: var(--mist);
+  background: #d9e2e7;
+  color: var(--ground);
 }
 .button.clear {
   background: #14212a66;

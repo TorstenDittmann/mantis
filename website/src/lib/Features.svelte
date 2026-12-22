@@ -118,7 +118,7 @@
     aspect-ratio: 8/5;
     overflow: hidden;
     border-radius: 6px;
-    background: var(--mist);
+    background: var(--panel);
   }
   img,
   video {

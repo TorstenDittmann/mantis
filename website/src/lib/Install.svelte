@@ -67,8 +67,7 @@
     align-items: start;
     margin-top: 12px;
     border-radius: 6px;
-    background: var(--ink);
-    color: white;
+    background: var(--panel);
   }
   pre {
     flex: 1;
@@ -84,7 +83,7 @@
     padding: 0 16px;
     font-size: 15px;
     font-weight: 500;
-    color: #c6d2d9;
+    color: var(--muted);
   }
   button:hover {
     color: white;

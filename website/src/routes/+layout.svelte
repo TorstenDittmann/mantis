@@ -33,7 +33,6 @@
 <style>
   footer {
     border-top: 1px solid var(--line);
-    background: white;
   }
   nav {
     display: flex;

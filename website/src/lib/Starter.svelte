@@ -70,7 +70,7 @@
     border-radius: 6px;
     width: max-content;
     max-width: calc(100% - 32px);
-    background: white;
+    background: var(--ground);
   }
   @media (max-width: 640px) {
     .game {

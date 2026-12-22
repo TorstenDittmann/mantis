@@ -45,9 +45,6 @@
   }
   img {
     width: 28px;
-    filter: brightness(0);
-  }
-  .over img {
     filter: brightness(0) invert(1);
   }
   .over a:hover {

@@ -105,7 +105,7 @@
     height: min(56.25vw, 82svh);
     min-height: 320px;
     overflow: hidden;
-    background: var(--ink);
+    background: var(--panel);
   }
   img,
   iframe {
@@ -136,16 +136,18 @@
     min-height: 56px;
     border-radius: 6px;
     background: white;
+    color: var(--ground);
   }
   button:hover {
-    background: var(--mist);
+    background: #d9e2e7;
   }
   .launch {
     padding: 0 24px;
     background: var(--red);
+    color: white;
   }
   .launch:hover {
-    background: #8a1f23;
+    background: #c8444a;
   }
   figcaption {
     display: grid;

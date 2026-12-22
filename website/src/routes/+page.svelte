@@ -149,9 +149,16 @@
   .hero img {
     object-position: 88% 50%;
   }
+  .hero::after {
+    content: "";
+    position: absolute;
+    inset: 62% 0 0;
+    background: linear-gradient(transparent, var(--ground));
+  }
   .hero .page,
   .film .page {
     position: relative;
+    z-index: 1;
   }
   .words {
     width: min(48%, 560px);
@@ -182,7 +189,7 @@
     max-width: 44em;
   }
   .agents {
-    background: var(--mist);
+    background: var(--panel);
   }
   .agents .page {
     display: grid;
@@ -212,7 +219,6 @@
     background: linear-gradient(transparent, #0b1016cc);
   }
   .film .page {
-    z-index: 1;
     padding-bottom: clamp(36px, 5vw, 64px);
   }
   .film p {
@@ -248,16 +254,13 @@
       height: min(100svh, 1100px);
     }
     .hero::after {
-      content: "";
-      position: absolute;
       inset: 30% 0 0;
-      background: linear-gradient(transparent, #14212ae6 60%);
+      background: linear-gradient(transparent, #0f181ee6 60%, var(--ground));
     }
     .hero img {
       object-position: 30% 0;
     }
     .hero .page {
-      z-index: 1;
       padding-bottom: 32px;
     }
     .words {
