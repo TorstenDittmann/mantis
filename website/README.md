@@ -1,6 +1,6 @@
-# Mantis landing page
+# Mantis website
 
-SvelteKit, Svelte 5 and strict TypeScript. The static adapter prerenders the homepage, showcase and five scene pages into `build/`. Existing `.html` links work on a plain file server.
+SvelteKit, Svelte 5 and strict TypeScript. The static adapter prerenders the home page, showcase and five scene pages into `build/`. Existing `.html` links work on a plain file server.
 
 ## Develop
 
@@ -12,14 +12,13 @@ bun run check
 bun run dev
 ```
 
-A clean checkout has all nine feature clips. The hero and scene pages show posters when the local captures or players are absent. The Bun scripts run `prepare.mjs` to copy the license, credits and fallback poster and detect available media. Restart the dev server after generating media.
+A clean checkout has every still and clip on the home page. The game on the home page and the scene pages show pictures when their players have not been exported. The Bun scripts run `prepare.mjs` to copy the license, credits and fallback poster and detect the exported players. Restart the dev server after exporting one.
 
 ## Generate the full site
 
-Use .NET 11 and Bash. The native capture also requires FFmpeg with libx264 and a Vulkan or Metal GPU. Reuse existing captures by skipping the first command.
+Use .NET 11.
 
 ```sh
-bash capture.sh
 dotnet run export.cs
 bun run build
 python3 -m http.server 4173 --directory build --bind 127.0.0.1
@@ -27,7 +26,7 @@ python3 -m http.server 4173 --directory build --bind 127.0.0.1
 
 Publish the contents of `build/` at the site root over HTTPS. Serve `.wasm` as `application/wasm` and enable compression for the framework files. No Node server or SPA fallback is needed. The extracted build archive can be served directly with `python3 -m http.server 4173 --bind 127.0.0.1`.
 
-The [First Light](../samples/FirstLight) capture produces a 3200 × 1612 landscape montage and a 1440 × 1612 portrait crop. The export script builds all five WebGPU players, including the manually launched knight scene, and adds pause and readiness hooks to their generated copies. Keep `static/public/` and `build/` out of Git. The gallery uses the definitions in [scenes.ts](src/lib/scenes.ts) to link to the prerendered scene pages. Each scene opens a single same-origin player.
+The export script builds the game on the home page and all five WebGPU scenes, and adds pause and readiness hooks to the generated scene players. The game is [Tumbledown](../samples/Tumbledown), compiled ahead of time, which needs the .NET `wasm-tools` workload. Use `dotnet run export.cs -- --game` to build only that. The script adds [game.css](game.css), which hides the player's debugging controls. Keep `static/public/` and `build/` out of Git. The gallery uses the definitions in [scenes.ts](src/lib/scenes.ts) to link to the prerendered scene pages. Each scene opens a single same-origin player.
 
 ## The Bridge Wakes
 
@@ -74,10 +73,22 @@ Pass `--port 4173` to the first command to check an already running preview on l
 
 The first command tests the actual controls, clock, audio, replay, shot studies and fallback states. It also checks the existing Pelagic controls when installed. The second runs one new Chrome session with three uninterrupted playbacks at 1920 × 1080. It returns a failing exit code if any beat misses the [frame pacing target](../samples/BridgeWakes#measuring-playback). The third records the renderer’s internal dimensions on a separate run.
 
+## Home page pictures
+
+The home page uses stills and short clips of the samples, drawn by the native renderer. Scale them down and save them as WebP in `static/images/` or as MP4 in `static/previews/`.
+
+| Files | Sample | Seed and ticks | Preset and size |
+| --- | --- | --- | --- |
+| `knight`, `knight-small`, `knight-tall` | [First Light](../samples/FirstLight) | Resized and cropped from [hero.webp](../docs/hero.webp) | 3360 × 1440 |
+| `square-daylight`, `square-sunset`, `square-rain` | [Courtyard](../samples/Courtyard) | Seeds 0, 1 and 2, tick 1700 | standard, 2560 × 1440 |
+| `fire`, `Fire.mp4` | [Tinderbox](../samples/Tinderbox) | Seed 0, ticks 344 to 500, stride 2 | cinematic, 960 × 600 |
+| `water`, `Water.mp4` | [Tidewater](../samples/Tidewater) | Seed 0, ticks 2260 to 2420, stride 2 | standard, 960 × 600 |
+| `physics`, `Vehicle.mp4` | [Overland](../samples/Overland) | Seed 0, ticks 1010 to 1170, stride 2 | standard, 960 × 600 |
+| `tumbledown` | [Tumbledown](../samples/Tumbledown) | Seed 0, tick 5322 | standard, 1920 × 1080 |
+| `views`, `views-small` | [Courtyard](../samples/Courtyard) | Seed 0, tick 1700. From left to right `square-daylight`, then captures with `--pass depth`, `albedo` and `normals` | standard, 2560 × 1440 |
+
+`destruction`, `voxels` and `sprites` are crops of `tumbledown.jpg`, `outpost.jpg` and `starfall.png` in [docs](../docs). `animation`, `cloth` and `materials` are the first frames of their clips. The clips are 800 pixels wide.
+
 ## Credits
 
-DM Sans sets the interface text and Space Grotesk sets the hero heading. Font licenses are in `static/fonts/`. The Apple and Linux marks come from Simple Icons 16.32.0 (CC0).
-
-## Bento previews
-
-Six WebGL scenes use 960 × 630 review captures from c36cf51. Tide switches cameras in the starter game, and Cloth uses a native knight sequence. The 1200 × 960 clip for Reload calls GameSession.Reload at ticks 60 and 155 with different patina settings on a single Verdigris vessel. The two poster halves show its polished and weathered finishes. The page requests a single clip on hover or keyboard focus, suspends the hero, and restores the still on exit. Reduced motion keeps stills in place.
+Hanken Grotesk sets the site. The Bridge Wakes page uses DM Sans and Space Grotesk. All are under the SIL Open Font License, with the license files in `static/fonts/`.

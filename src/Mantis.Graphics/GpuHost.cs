@@ -481,7 +481,7 @@ public partial class GpuHost : IDisposable
                     TransparentMs = transparent, PostProcessMs = post, DepthMs = depthPass, ViewsMs = views,
                     AtmosphereMs = atmosphere, MotionMs = motion, OcclusionMs = occlusion, AccumulationMs = accumulation
                 };
-            _gpuStagesReady = _gpuTiming && TryGetGPUTimings(_device, _gpuStageMs, out _gpuTickNs);
+            _gpuStagesReady = _gpuTiming && TryGetGPUTimings(_device, _gpuStageMs, _gpuOverlapMs, out _gpuTickNs);
         }
         ReadResidentCounts();
         if (download && !DebugMotion)

@@ -9,6 +9,7 @@ public partial class GpuHost
     // frames on a device that offers them. Results arrive a few frames late. See Api.Timing.cs.
     private bool _gpuTimingTried, _gpuTiming, _gpuStagesReady;
     private readonly double[] _gpuStageMs = new double[GPUTimingSlotCount];
+    private readonly double[] _gpuOverlapMs = new double[GPUTimingSlotCount];
     private double _gpuTickNs;
 
     /// <summary>
@@ -26,4 +27,12 @@ public partial class GpuHost
     /// <summary>GPU milliseconds of a stage's render passes in a recent frame, or null when not measured.</summary>
     public double? GpuStageMs(FrameStage stage) =>
         _gpuStagesReady && (int)stage < GPUTimingSlotCount && LastPlan.Has(stage) ? _gpuStageMs[(int)stage] : null;
+
+    /// <summary>
+    /// GPU milliseconds a stage's render passes ran while earlier passes had not ended, or null when not measured.
+    /// <see cref="GpuStageMs"/> leaves them out. A tile-based GPU runs a pass's vertex work then, so shortening the
+    /// passes before it moves this time into the stage instead of saving it.
+    /// </summary>
+    public double? GpuOverlapMs(FrameStage stage) =>
+        _gpuStagesReady && (int)stage < GPUTimingSlotCount && LastPlan.Has(stage) ? _gpuOverlapMs[(int)stage] : null;
 }

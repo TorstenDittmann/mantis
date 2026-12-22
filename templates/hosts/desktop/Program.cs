@@ -581,6 +581,7 @@ try
         double lastSimulation = 0, lastScene = 0;
         // GPU time per frame stage from timestamp queries. Results trail the frame by a few frames.
         var gpuTotals = new double[(int)Enum.GetValues<FrameStage>().Max() + 1];
+        var gpuOverlaps = new double[gpuTotals.Length];
         var gpuFrames = new int[gpuTotals.Length];
         System.Numerics.Matrix4x4 camera = default;
         start = Stopwatch.GetTimestamp();
@@ -619,7 +620,11 @@ try
             if (profile.AtmosphereMs is double f) { fog += f; fogFrames++; }
             if (profile.OverlayMs is double o) { overlay += o; overlays++; }
             foreach (var stage in host.LastPlan.Stages)
-                if (host.GpuStageMs(stage) is double g) { gpuTotals[(int)stage] += g; gpuFrames[(int)stage]++; }
+                if (host.GpuStageMs(stage) is double g)
+                {
+                    gpuTotals[(int)stage] += g; gpuFrames[(int)stage]++;
+                    gpuOverlaps[(int)stage] += host.GpuOverlapMs(stage) ?? 0;
+                }
             totalUploadBytes += host.UploadedBytes;
             clusterMs += host.LocalLightBuildMs;
             mostVisible = Math.Max(mostVisible, host.VisibleLocalLights);
@@ -731,6 +736,7 @@ try
             ["submissionMs"] = submission / frames, ["waitMs"] = wait / frames, ["uploadMs"] = upload / frames,
             ["gpuStatus"] = host.GpuTimingStatus, ["gpuReason"] = gpuReason, ["gpuTickNs"] = host.GpuTickNanoseconds,
             ["gpuStages"] = GpuStages(stage => GpuAverage(stage)),
+            ["gpuOverlaps"] = GpuStages(stage => gpuFrames[(int)stage] == 0 ? null : gpuOverlaps[(int)stage] / gpuFrames[(int)stage]),
             ["localLights"] = new JsonObject
             {
                 ["buildMs"] = clusterMs / frames, ["visible"] = mostVisible, ["assignments"] = mostAssignments,

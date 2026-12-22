@@ -1,0 +1,16 @@
+
+/* The home page. The game fills the frame, and only its own controls remain. */
+body:not(.loading) { display: grid; grid-template-rows: minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); overflow: hidden; }
+body, main, .loading main { background: #18242c; }
+header { position: absolute; z-index: 1; top: 0; left: 50%; transform: translateX(-50%); width: auto; padding: 14px; border: 0; background: none; }
+header .brand, header h1, #keys, .views, .transport, .hints { display: none !important; }
+header nav button { background: #0f181ea8; border-radius: 6px; }
+footer { padding: 0; border: 0; background: none; }
+@media (pointer: coarse) {
+    footer { padding: 8px; }
+    .live .touch { position: static; display: flex; justify-content: space-between; width: 100%; max-width: none; }
+    .pad, .actions { display: flex; gap: 6px; }
+    .pad [data-input=north], .pad [data-input=south], [data-command=Jump] { display: none; }
+    .pad button, .commands .touch .actions button { height: 48px; min-width: 52px; border-radius: 6px; background: #26353f; color: #e8eef1; }
+    .commands .touch .actions [data-command=Fire] { order: 1; background: #b2343a; }
+}

@@ -1,315 +1,279 @@
 <script lang="ts">
-  import media from "$lib/media.json";
-  import Platforms from "$lib/Platforms.svelte";
+  import Agents from "$lib/Agents.svelte";
+  import Features from "$lib/Features.svelte";
+  import Game from "$lib/Game.svelte";
   import Header from "$lib/Header.svelte";
-  import Preview from "$lib/Preview.svelte";
-  import { watchVisibility } from "$lib/visibility";
-  import { onMount } from "svelte";
-  let hero: HTMLVideoElement;
-  let current = $state<string | null>(null);
-  let tick = $state(15);
-  let results = $derived(
-    [45, 15].map((threshold) =>
-      tick >= threshold ? "Rescued" : tick < 15 ? "Waiting" : "Missed",
-    ),
-  );
-  let visible = $state(false);
-  onMount(() =>
-    watchVisibility(hero, (shown, reduced) => (visible = shown && !reduced)),
-  );
-  $effect(() => {
-    if (media.hero && visible && !current)
-      void hero.play().catch(() => {
-        /* Keep the poster if autoplay is blocked. */
-      });
-    else hero.pause();
-    return () => hero.pause();
-  });
+  import Install from "$lib/Install.svelte";
+  import Lights from "$lib/Lights.svelte";
 </script>
 
-<svelte:head><title>Mantis — Open source C# game engine</title></svelte:head>
-<svelte:window
-  onkeydown={(event) => {
-    if (event.key === "Escape") current = null;
-  }}
-/>
+<svelte:head>
+  <title>Mantis, an open-source game engine</title>
+  <meta
+    name="description"
+    content="Mantis is an open-source game engine for the agentic era. Write 2D and 3D games in C# for Windows, macOS, Linux and the browser."
+  />
+</svelte:head>
+
+<Header over />
 <main>
-  <section class="hero" id="home">
-    <video
-      bind:this={hero}
-      muted
-      loop
-      playsinline
-      preload="none"
-      poster="public/first-light.jpg"
-      aria-hidden="true"
-      disablepictureinpicture
-    >
-      {#if media.portrait}
-        <source
-          media="(max-aspect-ratio: 8/9)"
-          src="public/portrait.mp4"
-          type="video/mp4"
-        />
-      {/if}
-      {#if media.hero}<source
-          src="public/first-light.mp4"
-          type="video/mp4"
-        />{/if}
-    </video>
-    <Header />
-    <div class="intro wrap">
-      <h1>An open-source game engine<br />for the agentic era.</h1>
-      <div class="actions">
-        <a
-          class="cta"
-          href="https://github.com/TorstenDittmann/mantis/blob/main/docs/beta-start.md"
-        >
-          Get started <svg><use href="#arrow" /></svg>
-        </a>
-        <a class="ghost" href="showcase.html">
-          <svg><use href="#play" /></svg>View showcase
-        </a>
+  <section class="hero">
+    <picture>
+      <source
+        media="(max-aspect-ratio: 1/1)"
+        srcset="images/knight-tall.webp"
+      />
+      <img
+        src="images/knight.webp"
+        srcset="images/knight-small.webp 1680w, images/knight.webp 3360w"
+        sizes="max(100vw, 210svh)"
+        width="3360"
+        height="1440"
+        fetchpriority="high"
+        alt="An armored knight in a red cape looks out over a misty, forested gorge"
+      />
+    </picture>
+    <div class="page">
+      <div class="words">
+        <h1>An open-source game engine for the agentic era</h1>
+        <p>
+          Write 2D and 3D games in C#, yourself or with a coding agent. They run
+          on Windows, macOS, Linux and in the browser.
+        </p>
+        <div class="actions">
+          <a class="button light" href="#install">Get started</a>
+          <a class="button clear" href="#game">Play a game</a>
+        </div>
       </div>
     </div>
-    <div class="bar wrap">
-      <a class="scroll" href="#features">
-        <svg class="down"><use href="#arrow" /></svg> Scroll to explore
-      </a>
+  </section>
+
+  <section class="page part" id="features">
+    <h2>Features</h2>
+    <div class="lights"><Lights /></div>
+    <Features />
+    <p class="more">
+      Mantis also has terrain, game AI, multiplayer, spatial audio, menus,
+      gamepad and touch input, and save files.
+      <a
+        href="https://github.com/TorstenDittmann/mantis/blob/main/docs/README.md"
+        >Browse the guides</a
+      >
+    </p>
+  </section>
+
+  <section class="agents">
+    <div class="page part">
+      <h2>Your coding agent sees more than the picture</h2>
+      <p class="lead">
+        It can ask for the finished frame, the distance to everything, the plain
+        colors and the direction each surface faces.
+      </p>
+      <div class="views"><Agents /></div>
+      <p>
+        <a
+          href="https://github.com/TorstenDittmann/mantis/blob/main/docs/agents.md"
+          >Set up your agent</a
+        >
+      </p>
     </div>
   </section>
-  <section class="wrap section" id="features">
-    <small>Engine features</small>
-    <h2>From code to playable worlds.</h2>
-    <div class="grid">
-      <Preview class="wide art light" clip="Clerestory" bind:current>
-        {#snippet children(video)}
-          <img class="poster" src="images/Clerestory.webp" alt="" />
-          {@render video()}
-          <h3>HDR lighting</h3>
-          <p>Tone mapping, exposure control and real-time shadows.</p>
-        {/snippet}
-      </Preview>
-      <Preview class="wide art motion" clip="Ornithopter" bind:current>
-        {#snippet children(video)}
-          <img class="poster" src="images/Ornithopter.webp" alt="" />
-          {@render video()}
-          <h3>PBR materials</h3>
-          <p>Metallic and roughness maps with image-based lighting.</p>
-        {/snippet}
-      </Preview>
-      <Preview class="art reef" clip="Pelagic" bind:current>
-        {#snippet children(video)}
-          <img class="poster" src="images/Pelagic.webp" alt="" />
-          {@render video()}
-          <h3>Skeletal animation</h3>
-          <p>Blend animation clips on skinned meshes.</p>
-        {/snippet}
-      </Preview>
-      <Preview class="art model" clip="Astrolabe" bind:current>
-        {#snippet children(video)}
-          <img class="poster" src="images/Astrolabe.webp" alt="" />
-          {@render video()}
-          <h3>Procedural modeling</h3>
-          <p>Generate GLB meshes from Sculta source.</p>
-        {/snippet}
-      </Preview>
-      <Preview class="art lamps" clip="Lamplighter" bind:current>
-        {#snippet children(video)}
-          <img class="poster" src="images/Lamplighter.webp" alt="" />
-          {@render video()}
-          <h3>Local light shadows</h3>
-          <p>Cast dynamic shadows from point lights and spotlights.</p>
-        {/snippet}
-      </Preview>
-      <Preview class="view-card" clip="Tide" bind:current>
-        {#snippet children(video)}
-          <div class="camera-pair">
-            <div>
-              <img
-                src="images/tidepool-2d.jpg"
-                loading="lazy"
-                alt="Tidepool viewed from above"
-              /><b>2D</b>
-            </div>
-            <div>
-              <img
-                src="images/tidepool-3d.jpg"
-                loading="lazy"
-                alt="The same Tidepool board in perspective"
-              /><b>3D</b>
-            </div>
-            {@render video()}
-          </div>
-          <h3>2D and 3D cameras</h3>
-          <p>One simulation, two projections. Tidepool at tick 30.</p>
-        {/snippet}
-      </Preview>
-      <Platforms />
-      <Preview class="art cloth" clip="Cloth" bind:current>
-        {#snippet children(video)}
-          <img class="poster" src="images/cloth.jpg" alt="" />
-          {@render video()}
-          <h3>Cloth simulation</h3>
-          <p>Resolve cape collisions against moving armor.</p>
-        {/snippet}
-      </Preview>
-      <Preview class="art glass" clip="Glasshouse" bind:current>
-        {#snippet children(video)}
-          <img class="poster" src="images/Glasshouse.webp" alt="" />
-          {@render video()}
-          <h3>Color grading</h3>
-          <p>Shift the scene from warm to cool in post-processing.</p>
-        {/snippet}
-      </Preview>
-      <Preview class="art patina" clip="Reload" bind:current>
-        {#snippet children(video)}
-          <img class="poster" src="images/Reload.jpg" alt="" />
-          <img class="poster aged" src="images/Patina.jpg" alt="" />
-          {@render video()}
-          <h3>Asset hot reload</h3>
-          <p>Swap materials without restarting the scene.</p>
-        {/snippet}
-      </Preview>
-      <article class="audio-card">
-        <div class="wave" aria-hidden="true">
-          <svg viewBox="0 0 368 130">
-            <path d="M4 62.0v6.0" />
-            <path d="M9 52.9v24.2" />
-            <path d="M14 50.1v29.7" />
-            <path d="M19 55.8v18.3" />
-            <path d="M24 59.0v12.0" />
-            <path d="M29 55.0v19.9" />
-            <path d="M34 59.1v11.8" />
-            <path d="M39 61.2v7.6" />
-            <path d="M44 55.8v18.5" />
-            <path d="M49 41.9v46.3" />
-            <path d="M54 40.1v49.8" />
-            <path d="M59 60.6v8.7" />
-            <path d="M64 26.2v77.6" />
-            <path d="M69 12.5v104.9" />
-            <path d="M74 36.2v57.6" />
-            <path d="M79 46.1v37.8" />
-            <path d="M84 22.9v84.2" />
-            <path d="M89 33.3v63.5" />
-            <path d="M94 57.3v15.4" />
-            <path d="M99 57.3v15.4" />
-            <path d="M104 57.6v14.8" />
-            <path d="M109 51.1v27.8" />
-            <path d="M114 60.3v9.4" />
-            <path d="M119 38.4v53.2" />
-            <path d="M124 30.9v68.2" />
-            <path d="M129 47.2v35.6" />
-            <path d="M134 51.7v26.6" />
-            <path d="M139 39.1v51.8" />
-            <path d="M144 45.3v39.4" />
-            <path d="M149 59.3v11.4" />
-            <path d="M154 56.1v17.7" />
-            <path d="M159 56.5v17.0" />
-            <path d="M164 60.5v8.9" />
-            <path d="M169 61.9v6.2" />
-            <path d="M174 58.9v12.1" />
-            <path d="M179 55.3v19.5" />
-            <path d="M184 57.2v15.5" />
-            <path d="M189 56.0v17.9" />
-            <path d="M194 43.1v43.8" />
-            <path d="M199 41.4v47.2" />
-            <path d="M204 57.7v14.7" />
-            <path d="M209 43.0v44.0" />
-            <path d="M214 33.3v63.4" />
-            <path d="M219 45.4v39.1" />
-            <path d="M224 59.4v11.2" />
-            <path d="M229 54.3v21.5" />
-            <path d="M234 59.9v10.3" />
-            <path d="M239 56.0v18.0" />
-            <path d="M244 50.5v29.0" />
-            <path d="M249 25.4v79.2" />
-            <path d="M254 23.4v83.1" />
-            <path d="M259 55.7v18.5" />
-            <path d="M264 26.6v76.8" />
-            <path d="M269 11.9v106.1" />
-            <path d="M274 34.0v61.9" />
-            <path d="M279 55.7v18.6" />
-            <path d="M284 39.4v51.3" />
-            <path d="M289 46.5v37.0" />
-            <path d="M294 59.3v11.3" />
-            <path d="M299 61.7v6.6" />
-            <path d="M304 55.7v18.7" />
-            <path d="M309 53.6v22.8" />
-            <path d="M314 60.9v8.2" />
-            <path d="M319 52.9v24.3" />
-            <path d="M324 49.1v31.8" />
-            <path d="M329 54.5v21.0" />
-            <path d="M334 59.5v11.0" />
-            <path d="M339 52.0v26.1" />
-            <path d="M344 51.8v26.4" />
-            <path d="M349 58.6v12.8" />
-            <path d="M354 58.1v13.9" />
-            <path d="M359 57.2v15.5" />
-            <path d="M364 62.0v6.0" />
-          </svg>
-          <div><span>L</span><span>R</span></div>
-        </div>
-        <h3>Spatial audio</h3>
-        <p>Equal-power stereo panning and distance attenuation.</p>
-      </article>
-      <article>
-        <div class="code">
-          <b>Game.cs</b>
-          <pre><em>protected override void</em>
-OnTick(GameInput input)
-&#123;
-  <em>if</em> (input == GameInput.Use)
-    Interact();
-&#125;</pre>
-        </div>
-        <h3>C# development</h3>
-        <p>Build and run C# games with the .NET 11 CLI.</p>
-      </article>
-      <article>
-        <div class="compare">
-          <div class="pair">
-            <b>Tidepool</b><output for="scrub">Tick {tick}</output>
-          </div>
-          {#each results as result, i (i)}
-            <div class={["lane", { saved: result === "Rescued" }]}>
-              <span>Range {i + 1}</span><b>{result}</b>
-            </div>
-          {/each}
-          <input
-            type="range"
-            id="scrub"
-            min="0"
-            max="45"
-            bind:value={tick}
-            aria-label="Tidepool replay tick"
-            aria-valuetext={`Tick ${tick}. Range 1: ${results[0]}. Range 2: ${results[1]}`}
-          />
-          <div class="pair">
-            <span>0</span><span>15</span><span>30</span><span>45</span>
-          </div>
-        </div>
-        <h3>Deterministic replay</h3>
-        <p>Compare seeded runs at the first divergent tick.</p>
-      </article>
-      <article>
-        <div class="terminal example">
-          <b>Terminal</b><code>
-            <em>$</em> mantis run --project Tidepool --seed 17 --verify
-          </code><em>✓ Replay verified</em>
-        </div>
-        <h3>Headless simulation</h3>
-        <p>Run fixed-step simulations on the CPU in CI.</p>
-      </article>
-      <article>
-        <div class="agent example">
-          <span>Which duck did I rescue first?</span><code>
-            <em>↳ inspect</em> &nbsp; duck-1
-          </code><span>Duck 1 at tick 45.</span>
-        </div>
-        <h3>MCP integration</h3>
-        <p>Build, replay and inspect game state from a coding agent.</p>
-      </article>
+
+  <section class="page part" id="game">
+    <h2>Play Tumbledown</h2>
+    <p class="lead">
+      Knock down everything with a red banner, and leave the blue ones standing.
+      <span class="mouse"
+        >Aim with the mouse, hold the left button for power and let go to fire.</span
+      >
+      <span class="touch"
+        >Drag to aim, hold Fire for power and let go to shoot.</span
+      >
+    </p>
+    <div class="game"><Game /></div>
+  </section>
+
+  <section class="film">
+    <img
+      src="images/bridge/poster.webp"
+      loading="lazy"
+      alt="A rider on a red motorcycle passes a taxi on a bridge at night"
+    />
+    <div class="page">
+      <h2>The Bridge Wakes</h2>
+      <p>A 75-second film, drawn live in your browser.</p>
+      <div class="actions">
+        <a class="button light" href="bridge-wakes.html">Watch the film</a>
+        <a class="button clear" href="showcase.html">See all scenes</a>
+      </div>
     </div>
+  </section>
+
+  <section class="page part install" id="install">
+    <div>
+      <h2>Get started</h2>
+      <p class="lead">
+        Mantis is in beta and free under the MIT license. The <a
+          href="https://github.com/TorstenDittmann/mantis/blob/main/docs/beta-start.md"
+          >beta guide</a
+        > has more detail.
+      </p>
+    </div>
+    <Install />
   </section>
 </main>
+
+<style>
+  .touch {
+    display: none;
+  }
+  @media (pointer: coarse) {
+    .mouse {
+      display: none;
+    }
+    .touch {
+      display: inline;
+    }
+  }
+  .hero,
+  .film {
+    position: relative;
+    display: flex;
+    overflow: hidden;
+    background: #2b3a46;
+    color: white;
+  }
+  .hero {
+    align-items: center;
+    height: clamp(600px, 92svh, 1000px);
+  }
+  .hero img,
+  .film img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .hero img {
+    object-position: 88% 50%;
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    inset: 62% 0 0;
+    background: linear-gradient(transparent, var(--ground));
+  }
+  .hero .page,
+  .film .page {
+    position: relative;
+    z-index: 1;
+  }
+  .words {
+    width: min(48%, 560px);
+    margin-left: auto;
+    text-shadow: 0 1px 24px #14212a80;
+  }
+  .words p {
+    margin-top: 20px;
+    font-size: 20px;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 30px;
+    text-shadow: none;
+  }
+  .part {
+    padding-block: var(--gap);
+  }
+  .lights {
+    margin-top: 32px;
+  }
+  .more {
+    margin-top: clamp(44px, 5vw, 64px);
+    max-width: 44em;
+  }
+  .agents {
+    background: var(--panel);
+  }
+  .views {
+    margin: 36px 0 28px;
+  }
+  .part > .lead {
+    margin-top: 12px;
+  }
+  .game {
+    margin-top: 32px;
+  }
+  .film {
+    align-items: end;
+    height: clamp(480px, 80svh, 820px);
+  }
+  .film::after {
+    content: "";
+    position: absolute;
+    inset: 40% 0 0;
+    background: linear-gradient(transparent, #0b1016cc);
+  }
+  .film .page {
+    padding-bottom: clamp(36px, 5vw, 64px);
+  }
+  .film p {
+    margin-top: 8px;
+    font-size: 19px;
+  }
+  .film .actions {
+    margin-top: 22px;
+  }
+  .install {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 32px clamp(32px, 5vw, 80px);
+  }
+  .install .lead {
+    margin-top: 12px;
+  }
+  /* Wide windows show the whole picture, so the text moves clear of the knight. */
+  @media (min-aspect-ratio: 19/10) {
+    .words {
+      transform: translateX(clamp(0px, 30vw - 360px, 8vw));
+    }
+  }
+  @media (max-width: 900px) {
+    .install {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-aspect-ratio: 1/1) {
+    .hero {
+      align-items: end;
+      height: min(100svh, 1100px);
+    }
+    .hero::after {
+      inset: 30% 0 0;
+      background: linear-gradient(transparent, #0f181ee6 60%, var(--ground));
+    }
+    .hero img {
+      object-position: 30% 0;
+    }
+    .hero .page {
+      padding-bottom: 32px;
+    }
+    .words {
+      width: auto;
+      max-width: 560px;
+      margin-left: 0;
+    }
+    .words p {
+      margin-top: 14px;
+      font-size: 18px;
+    }
+    .actions {
+      margin-top: 22px;
+    }
+  }
+</style>

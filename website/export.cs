@@ -1,5 +1,5 @@
 // Build the site-local cinema players. Run from any directory.
-// Usage: dotnet run website/export.cs -- [--reuse] [--bridge] [--stream] [--stage directory]
+// Usage: dotnet run website/export.cs -- [--reuse] [--game] [--bridge] [--stream] [--stage directory]
 // --reuse patches existing exports without rebuilding the CLI or exporting again.
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -44,6 +44,20 @@ if (args.Contains("--stream") && !reuse)
 }
 if (!reuse)
     Run("build", "src/Mantis.Cli", "-c", "Release");
+// The home page embeds this game, compiled ahead of time so its physics keep up.
+if (!reuse && !args.Contains("--bridge"))
+{
+    var game = Path.Combine(publicFolder, "game");
+    Run(cli, "export", "web", "--project", "samples/Tumbledown", "--aot", "--out", game);
+    File.AppendAllText(Path.Combine(game, "style.css"), File.ReadAllText("website/game.css"));
+    // The generic interact button changes the ammunition in this game.
+    var frame = Path.Combine(game, "index.html");
+    const string Interact = "data-command=\"Interact\">Interact<";
+    var markup = File.ReadAllText(frame);
+    if (!markup.Contains(Interact)) throw new InvalidOperationException("Review the touch buttons");
+    File.WriteAllText(frame, markup.Replace(Interact, "data-command=\"Interact\">Ammo<"));
+    if (args.Contains("--game")) return 0;
+}
 string[] films = args.Contains("--bridge") ? ["BridgeWakes"]
     : ["BridgeWakes", "Pelagic", "Ornithopter", "Clerestory", "FirstLight"];
 foreach (var name in films)
