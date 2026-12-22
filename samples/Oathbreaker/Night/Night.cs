@@ -90,10 +90,11 @@ internal sealed class Night
         var mood = Mood.At(sight.Eye); var holes = world.Level.Holes;
         _shade.Draw(scene, sight.Blend); if (world.Hero.Feet.Z < HallSouth) _shade.Beam(sight.Lights, 2.4f * (1 - Skies.Smooth(0, .3f, world.Dawn.Up)));
         _effects.Bats(scene, sight); _effects.Ground(scene, sight); _mist.Draw(scene, world, sight, 1);
-        _snow.Draw(scene, sight, _wind.At(sight.Eye), holes.Count > 0 && sight.Eye.Z < HallSouth ? .7f : mood.Snow, holes, Roofs);
+        _snow.Draw(scene, sight, _wind.At(sight.Eye), holes.Count > 0 && sight.Eye.Z < HallSouth ? .7f : mood.Snow, holes, Roofs); _snow.Dust(scene, sight, mood.Dust);
         _fires.Draw(scene, sight, _wind); _effects.Air(scene, sight, _wind); Accompany(sight, world, mood.Company);
         Edges(sight, world, mood.Edge * (1 - Skies.Smooth(.1f, .5f, world.Dawn.Up)));
         if (sight.Eye.Z < HallSouth + 14) Vault(sight.Lights, 1 - Skies.Smooth(0, .4f, world.Dawn.Up));
+        Snowlight(sight, scene.SunLight * (24 * (1 - Skies.Smooth(0, .3f, world.Dawn.Up))));
         scene.LocalLights = [.. sight.Lights];
         scene.SortTransparent(sight.Eye);
     }
@@ -126,6 +127,14 @@ internal sealed class Night
     {
         var patch = RoseWindow - ToRose * ((RoseWindow.Y - HallFloor) / ToRose.Y); if (night > 0) lights.Add(LocalLight.Spot(patch, new Vector3(9, 8.8f, 11.5f) * night, 34, Vector3.Normalize(new(.08f, 1, -.05f)), .75f, 1.40f) with { Scatter = 0, Specular = 0 });
         foreach (float z in (ReadOnlySpan<float>)[-60, -76]) lights.Add(LocalLight.Point(new(0, HallFloor + 9.2f, z), new(5.6f, 2.6f, 1.0f), 17) with { Scatter = 0, Specular = 0 });
+    }
+
+    // The ward's snow throws the moonlight back up at the walls, brightest at their feet. Its lamps lie deep below the ground, so nobody comes near one, and
+    // what faces upward gets nothing from them.
+    private static void Snowlight(in Sight sight, Vector3 light)
+    {
+        float near = 1 - Skies.Smooth(2, 14, Vector3.Distance(sight.Eye, Vector3.Clamp(sight.Eye, new(-WardHalf - 2, 0, WardNorth), new(WardHalf + 2, 16, GateNorth)))); if (near <= 0) return;
+        foreach (var at in (ReadOnlySpan<Vector3>)[new(-13, -5.5f, 5), new(1, -5.5f, 3), new(-7, -5.5f, 19)]) sight.Lights.Add(LocalLight.Point(at, light * near, 26) with { Scatter = 0, Specular = 0 });
     }
 
     private static float Noise(float x) { float i = MathF.Floor(x), f = x - i; f = f * f * (3 - 2 * f); return Hash(i) + (Hash(i + 1) - Hash(i)) * f; static float Hash(float n) { float s = MathF.Sin(n * 127.1f) * 43758.547f; return s - MathF.Floor(s); } }
