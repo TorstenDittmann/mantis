@@ -26,6 +26,11 @@ internal sealed class Suit
         var steel = assets.Surface("plate").CreateMaterial(new PbrMaterial(Vector4.One, 1, .3f)).With("grain", grain).With("bare", tarnish.Bare).With("patina", tarnish.Patina).With("wear", tarnish.Wear);
         var brass = steel.With("bare", new Vector4(.62f, .40f, .17f, .32f)).With("patina", new Vector4(.075f, .058f, .036f, .8f)).With("wear", new Vector4(1, .05f, tarnish.Wear.Z, 0));
         var band = assets.Surface("band").CreateMaterial(new PbrMaterial(Vector4.One, 1, .3f)).With("grain", grain).With("oath", new TextureMap(Inscription.Bake(160), WrapS: 33071, WrapT: 33071, Anisotropy: 8));
+        // A blade is wiped after every fight, so it stays brighter than the plates.
+        var blade = steel.With("bare", new Vector4(.52f, .525f, .54f, .17f)).With("patina", new Vector4(.075f, .070f, .066f, .7f)).With("wear", new Vector4(1, .25f * tarnish.Wear.Y, tarnish.Wear.Z, 0));
+        var (paint, shape) = Heraldry.Bake(1024);
+        var shield = assets.Surface("shield").CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f)).With("paint", new TextureMap(paint, WrapS: 33071, WrapT: 33071, Anisotropy: 8)).With("relief", new TextureMap(shape, WrapS: 33071, WrapT: 33071, Anisotropy: 8))
+            .With("frame", new Vector4(Rig.At(Rig.Shield).X, Rig.At(Rig.Shield).Y + Heraldry.Top, Heraldry.Wide, Heraldry.Tall));
         var under = assets.Surface("under");
         var mail = under.CreateMaterial(new PbrMaterial(Vector4.One, 1, .4f)).With("fabric", new Vector4(0, 0, 0, 0));
         var cloth = under.CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f)).With("fabric", new Vector4(1, 0, 0, 0)).With("tint", new Vector4(.055f, .040f, .034f, .9f));
@@ -39,7 +44,7 @@ internal sealed class Suit
             {
                 "band" => new Mesh(part.Mesh.Vertices, part.Mesh.Indices) { Shading = band },
                 "cap" => new Mesh([.. part.Mesh.Vertices.Select(v => v with { Color = Vector4.One })], part.Mesh.Indices) { Material = new PbrMaterial(new(.006f, .006f, .006f, 1), 0, .95f) },
-                "brass" => Dressed(part.Mesh, brass), "mail" => Dressed(part.Mesh, mail), "cloth" => Dressed(part.Mesh, cloth), "leather" => Dressed(part.Mesh, leather),
+                "brass" => Dressed(part.Mesh, brass), "blade" => Dressed(part.Mesh, blade), "shield" => Dressed(part.Mesh, shield), "mail" => Dressed(part.Mesh, mail), "cloth" => Dressed(part.Mesh, cloth), "leather" => Dressed(part.Mesh, leather),
                 _ => Dressed(part.Mesh, steel),
             };
             return new SkinPart(part.Name, mesh, joints, Rig.InverseBind, bound.Meshes[i].Skin!.Weights);
