@@ -213,7 +213,8 @@ public partial class GpuHost
         // even when a scene change retires thousands of unrelated chunks at once.
         foreach (var (array, buffer) in _buffers)
         {
-            if (_visible.Contains(array)) continue;
+            // Planning a scene must not cost the shown one its uploads. The next draw releases what it does not use.
+            if (_preparing || _visible.Contains(array)) continue;
             _buffers.Remove(array);
             if (Pin(array, buffer)) continue;
             if (UploadCacheLimit > 0 && (array is GeometryStore<uint> || buffer.Revision == 0 && array is

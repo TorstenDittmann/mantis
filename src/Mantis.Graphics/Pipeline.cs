@@ -15,14 +15,37 @@ public partial class GpuHost
     public int LitSamples { get; private set; } = 1;
     private nint _shadowMap, _shadowPipeline, _litPipeline, _multisampleColor, _multisampleDepth;
 
-    /// <summary>Request multisampling on lit color passes. Shadow maps and unlit scenes remain single-sampled.</summary>
-    public bool AntialiasLitScenes { get; init; }
+    /// <summary>
+    /// Request multisampling on lit color passes. Shadow maps and unlit scenes remain single-sampled. The auto preset's
+    /// own choice leaves out scenes with <see cref="Scene.Temporal"/>, which smooth their edges already. Setting this,
+    /// the cinematic preset or MANTIS_MSAA decides for every scene.
+    /// </summary>
+    public bool AntialiasLitScenes
+    {
+        get => _antialias;
+        init => (_antialias, _antialiasFixed) = (value, true);
+    }
+    private readonly bool _antialias, _antialiasFixed;
+    // What the last lit scene got.
+    private bool _multisample;
 
-    // A software rasterizer may spend several times longer on multisampled frames.
+    // Before anything of the frame depends on the sample count. An unlit scene leaves the choice alone, and both sets of
+    // programs stay in the pool, so a scene that switches back compiles nothing.
+    private void ChooseSamples(Scene scene)
+    {
+        if (!scene.Lighting.HasValue) return;
+        bool wanted = _antialias && (_antialiasFixed || !scene.Temporal.HasValue);
+        if (wanted == _multisample) return;
+        _multisample = wanted;
+        if (_litPipeline != 0) ReleaseLitColor();
+    }
+
+    // A software rasterizer may spend several times longer on multisampled frames. MANTIS_MSAA=auto makes the choice
+    // hardware gets there too, for tests.
     private static bool DefaultMultisampling(string driver) =>
         Environment.GetEnvironmentVariable("MANTIS_MSAA") switch
         {
-            "1" => true,
+            "1" or "auto" => true,
             "0" => false,
             _ => !SoftwareDriver(driver)
         };
@@ -40,7 +63,7 @@ public partial class GpuHost
         if (_litPipeline != 0) return;
         if (_shadowMap == 0) AllocateSunMap();
         if (_shadowPipeline == 0) _shadowPipeline = CreatePipeline("shadow", 0, depthOnly: true);
-        if (AntialiasLitScenes && _debug == DebugView.None)
+        if (_multisample && _debug == DebugView.None)
         {
             if (_sampleCap >= 4 && TryMultisample(GPUSampleCount.SampleCount4)) return;
             if (_sampleCap >= 2 && TryMultisample(GPUSampleCount.SampleCount2)) return;
@@ -86,8 +109,19 @@ public partial class GpuHost
     private nint CreatePipeline(string program, uint samplers, bool depthOnly = false,
         GPUSampleCount samples = GPUSampleCount.SampleCount1, bool transparent = false, bool post = false,
         SurfaceShader? surface = null, GPUTextureFormat? format = null, bool fog = false, ScreenShader? screen = null,
-        string? vertexCode = null, GPUCullMode cull = GPUCullMode.None, ShaderVariant variant = default,
-        MaterialState? material = null)
+        string? vertexCode = null, GPUCullMode cull = GPUCullMode.None, MaterialState? material = null)
+    {
+        var output = format ?? (program is "lit" or "mapped" or "custom" ? _worldFormat : Rgba);
+        var key = new ProgramKey(program, samples, depthOnly ? default : output, (object?)surface ?? screen, vertexCode,
+            transparent, cull, material, depthOnly, _debug == DebugView.Overdraw, samplers, post, fog);
+        return Pooled(key, () => BuildPipeline(program, samplers, depthOnly, samples, transparent, post, surface,
+            output, fog, screen, vertexCode, cull, default, material));
+    }
+
+    // Compile a general program or one of its specialized copies, which belong to it and are kept with it.
+    private nint BuildPipeline(string program, uint samplers, bool depthOnly, GPUSampleCount samples, bool transparent,
+        bool post, SurfaceShader? surface, GPUTextureFormat format, bool fog, ScreenShader? screen,
+        string? vertexCode, GPUCullMode cull, ShaderVariant variant, MaterialState? material)
     {
         // A project vertex function replaces the engine's vertex stage and reads its parameters too. A shaded
         // mapped mesh without one uses the engine's mapped stage that also passes the instance data.
@@ -119,6 +153,11 @@ public partial class GpuHost
             bool depthWrite = !post && (material?.WritesDepth(pass) ?? !transparent);
             var info = new GPUGraphicsPipelineCreateInfo
             {
+                Name = ProgramName(program, surface?.Name ?? screen?.Name, samples, depthOnly ? null : format,
+                    transparent, cull, FeatureNames(variant)),
+                // The general program already proved the state, and lit programs bind depth and data textures that the
+                // validated variant would not fit.
+                AtFirstDraw = variant != default,
                 VertexShader = vertex,
                 FragmentShader = fragment,
                 PrimitiveType = GPUPrimitiveType.TriangleList,
@@ -179,7 +218,7 @@ public partial class GpuHost
             }
             var target = new GPUColorTargetDescription
             {
-                Format = format ?? (program is "lit" or "mapped" or "custom" ? _worldFormat : Rgba),
+                Format = format,
                 // Fog adds scattered light and keeps alpha times the transmittance of the world behind it.
                 BlendState = _debug == DebugView.Overdraw && !post && program is "lit" or "mapped" or "custom"
                     ? DebugBlend() : blend is { } chosen ? MaterialBlendState(chosen) : new()
@@ -196,7 +235,7 @@ public partial class GpuHost
             ReadOnlySpan<GPUColorTargetDescription> targets = depthOnly ? [] : [target];
             nint pipeline = Require(CreateGPUGraphicsPipeline(_device, info, buffers, attributes, targets));
             if (variant == default && screen == null && !depthOnly && program is "lit" or "mapped" or "custom" or "fog")
-                RegisterSpecializable(pipeline, features => CreatePipeline(program, samplers, depthOnly, samples,
+                RegisterSpecializable(pipeline, features => BuildPipeline(program, samplers, depthOnly, samples,
                     transparent, post, surface, format, fog, screen, vertexCode, cull, features, material));
             return pipeline;
         }

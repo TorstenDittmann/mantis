@@ -21,6 +21,12 @@ public sealed record LoopOptions
     public int Height { get; init; } = 720;
     /// <summary>auto, review, standard or cinematic, as for <c>mantis play --quality</c>.</summary>
     public string Quality { get; init; } = "auto";
+    /// <summary>
+    /// Multisample lit scenes (true) or not (false) for the whole run, over the preset and MANTIS_MSAA. Null lets the
+    /// preset decide: auto multisamples on hardware, except scenes with <see cref="Scene.Temporal"/>, and stops when
+    /// frames stay over budget.
+    /// </summary>
+    public bool? AntialiasLitScenes { get; init; }
     public int TicksPerSecond { get; init; } = 60;
     /// <summary>Draw into offscreen targets without opening a window, for captures and tests.</summary>
     public bool Offscreen { get; init; }
@@ -233,10 +239,15 @@ public sealed class LoopHost : IDisposable
         // throws, so the error still leaves a report.
         if (options.CrashReports && !options.Offscreen)
             Crashes = new CrashReporter(options.Title, options.AssetAssembly, options.CrashFolder);
-        Renderer = new NativeHost(options.Width, options.Height, options.Offscreen, options.Title, options.Quality)
-        {
-            ProfileFrames = options.Profile
-        };
+        Renderer = options.AntialiasLitScenes is { } antialias
+            ? new NativeHost(options.Width, options.Height, options.Offscreen, options.Title, options.Quality)
+            {
+                ProfileFrames = options.Profile, AntialiasLitScenes = antialias, AdaptSamples = false
+            }
+            : new NativeHost(options.Width, options.Height, options.Offscreen, options.Title, options.Quality)
+            {
+                ProfileFrames = options.Profile
+            };
         Crashes?.Attach(Renderer);
         Renderer.Trace.Detailed = options.Trace != null;
         if (options.CapturePath != null)

@@ -130,7 +130,7 @@ public partial class GpuHost
         // Multisampling already covers the pixel. Narrower jitter keeps edges from spreading over two pixels.
         // Motion blur alone does not jitter.
         scene.ViewProjection = _temporal.Begin(scene, RenderWidth, RenderHeight, scene.HdrExposure.HasValue ? 1 : 0,
-            !_temporalActive ? 0 : AntialiasLitScenes && LitSamples > 1 ? .5f : 1, _keepHistory);
+            !_temporalActive ? 0 : _multisample && LitSamples > 1 ? .5f : 1, _keepHistory);
         return unjittered;
     }
 
@@ -160,7 +160,7 @@ public partial class GpuHost
             // The resolve writes the world format. Turning HDR on or off after temporal frames needs a new one.
             if (_temporalPipeline != 0 && _temporalFormat != _worldFormat)
             {
-                ReleaseGPUGraphicsPipeline(_device, _temporalPipeline);
+                ReleasePipeline(_temporalPipeline);
                 _temporalPipeline = 0;
             }
             _motionPipeline = _motionPipeline != 0 ? _motionPipeline : CreateMotionPipeline(false);
@@ -240,10 +240,10 @@ public partial class GpuHost
             TemporalStatus = "off";
         }
         if (!pipelines) return;
-        if (_motionPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _motionPipeline);
-        if (_mappedMotionPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _mappedMotionPipeline);
-        if (_farMotionPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _farMotionPipeline);
-        if (_temporalPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _temporalPipeline);
+        if (_motionPipeline != 0) ReleasePipeline(_motionPipeline);
+        if (_mappedMotionPipeline != 0) ReleasePipeline(_mappedMotionPipeline);
+        if (_farMotionPipeline != 0) ReleasePipeline(_farMotionPipeline);
+        if (_temporalPipeline != 0) ReleasePipeline(_temporalPipeline);
         _motionPipeline = _mappedMotionPipeline = _farMotionPipeline = _temporalPipeline = 0;
     }
 
@@ -296,7 +296,10 @@ public partial class GpuHost
         return _buffers[current].Handle;
     }
 
-    private nint CreateMotionPipeline(bool mapped, string? vertexCode = null)
+    private nint CreateMotionPipeline(bool mapped, string? vertexCode = null, string? surface = null) =>
+        Pooled(new(mapped ? "motionmapped" : "motion", VertexCode: vertexCode), () => BuildMotionPipeline(mapped, vertexCode, surface));
+
+    private nint BuildMotionPipeline(bool mapped, string? vertexCode, string? surface)
     {
         string program = mapped ? "motionmapped" : "motion";
         var vertex = vertexCode == null ? Shader($"{program}.vert", GPUShaderStage.Vertex)
@@ -307,6 +310,7 @@ public partial class GpuHost
             fragment = Shader($"{program}.frag", GPUShaderStage.Fragment, mapped ? 1u : 0u);
             var info = new GPUGraphicsPipelineCreateInfo
             {
+                Name = ProgramName(program, surface, GPUSampleCount.SampleCount1, null),
                 VertexShader = vertex,
                 FragmentShader = fragment,
                 PrimitiveType = GPUPrimitiveType.TriangleList,
@@ -367,6 +371,7 @@ public partial class GpuHost
             fragment = Shader("motion.frag", GPUShaderStage.Fragment);
             var info = new GPUGraphicsPipelineCreateInfo
             {
+                Name = "farmotion",
                 VertexShader = vertex,
                 FragmentShader = fragment,
                 PrimitiveType = GPUPrimitiveType.TriangleList,

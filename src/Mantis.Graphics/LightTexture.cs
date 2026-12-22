@@ -20,6 +20,7 @@ public partial class GpuHost
     }
 
     private readonly LightTexture _lightData = new();
+    private nint _noLightData;
 
     /// <summary>Heights of <see cref="RainMap"/> copied to the GPU this frame, in bytes.</summary>
     public int RainMapBytes { get; private set; }

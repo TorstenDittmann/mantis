@@ -105,6 +105,8 @@ public partial class GpuHost
     private void DrawCascades(nint commands, Scene scene)
     {
         bool cached = PrepareStaticCascades(scene);
+        // Plan for something that starts to move, such as the first actor on a still stage.
+        if (_planMovers) _movingCasters = true;
         // Layer zero is independent of the previous moving overlay. The single-layer path
         // instead restores static depth after any frame that had a moving overlay.
         MovingSunDepth = cached && LayeredSunDepth && _movingCasters;
@@ -124,7 +126,8 @@ public partial class GpuHost
                 {
                     if ((_staticRedraws & (1 << i)) == 0) continue;
                     SetGPUViewport(pass, new GPUViewport { X = i * size, Y = 0, W = size, H = size, MinDepth = 0, MaxDepth = 1 });
-                    if (!all)
+                    // Planning clears a tile as well, since a later frame may redraw only some of them.
+                    if (!all || _preparing)
                     {
                         // Reset this tile to the far plane. Load keeps the other tiles.
                         BindGPUGraphicsPipeline(pass, _fillPipeline);
@@ -403,7 +406,9 @@ public partial class GpuHost
     }
 
     // A depth-only triangle over the viewport at the far plane, written whatever depth it covers.
-    private nint CreateFillPipeline()
+    private nint CreateFillPipeline() => Pooled(new("fill"), BuildFillPipeline);
+
+    private nint BuildFillPipeline()
     {
         var vertex = Shader("fill.vert", GPUShaderStage.Vertex);
         nint fragment = 0;
@@ -412,6 +417,7 @@ public partial class GpuHost
             fragment = Shader("shadow.frag", GPUShaderStage.Fragment);
             var info = new GPUGraphicsPipelineCreateInfo
             {
+                Name = "shadow fill",
                 VertexShader = vertex,
                 FragmentShader = fragment,
                 PrimitiveType = GPUPrimitiveType.TriangleList,
@@ -434,7 +440,7 @@ public partial class GpuHost
         ReleaseTarget(_sceneDepth);
         _sceneDepth = 0;
         ReleaseStaticCascades();
-        if (_fillPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _fillPipeline);
+        if (_fillPipeline != 0) ReleasePipeline(_fillPipeline);
         _fillPipeline = 0;
     }
 

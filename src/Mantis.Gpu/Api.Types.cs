@@ -142,6 +142,13 @@ public static partial class Api
 
     public struct GPUGraphicsPipelineCreateInfo
     {
+        /// <summary>What reports call this pipeline. It is not part of its identity.</summary>
+        public string? Name;
+        /// <summary>
+        /// Compile at the first draw, for the textures bound there, instead of also compiling a variant now to validate
+        /// the state. For a pipeline whose state another one already proved.
+        /// </summary>
+        public bool AtFirstDraw;
         public nint VertexShader, FragmentShader;
         public GPUPrimitiveType PrimitiveType;
         public GPURasterizerState RasterizerState;

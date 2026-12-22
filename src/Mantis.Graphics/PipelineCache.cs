@@ -42,7 +42,8 @@ public partial class GpuHost
     public GPUPipelineStats Pipelines => GetGPUPipelineStats(_device);
 
     /// <summary>
-    /// The longest a frame spends compiling recorded pipelines during a deferred warm-up, after it was submitted.
+    /// About how long a frame spends handing recorded pipelines to other threads during a deferred warm-up, after it
+    /// was submitted. No frame waits for one to compile.
     /// </summary>
     public const double DeferredWarmupBudgetMs = 2;
 

@@ -67,6 +67,7 @@ public sealed class FrameTrace
         public int Compiled, DrawCalls;
         public long UploadedBytes;
         public double CompileMs;
+        public string[]? CompiledNames;
         public float Scale;
     }
 
@@ -464,6 +465,12 @@ public sealed class FrameTrace
         json.WriteEndObject();
         json.WriteNumber("compiled", frame.Facts.Compiled);
         Number(json, "compileMs", frame.Facts.CompileMs);
+        if (frame.Facts.CompiledNames is { } names)
+        {
+            json.WriteStartArray("pipelines");
+            foreach (string name in names) json.WriteStringValue(name);
+            json.WriteEndArray();
+        }
         Number(json, "jitMs", SpanMs(frame.Jit));
         Number(json, "gcPauseMs", SpanMs(frame.GcPause));
         json.WriteStartArray("collections");
@@ -580,7 +587,7 @@ public partial class GpuHost
 {
     private readonly FrameTrace _trace = new(Stopwatch.GetTimestamp());
     private PoseHash? _poses;
-    private int _tracedCompiles;
+    private int _tracedCompiles, _tracedBuilds;
     private double _tracedCompileMs;
     private long _presentedAt;
 
@@ -605,8 +612,13 @@ public partial class GpuHost
     {
         if (!Tracing) return;
         var (compiled, compileMs) = GetGPUPipelineCompiles(_device);
+        // Pipelines built ahead of use are not this frame's doing.
+        string[]? names = compiled == _tracedCompiles ? null
+            : [.. BuiltPipelines.Skip(_tracedBuilds).Where(b => !b.Prepared).Select(b => b.Name)];
+        _tracedBuilds = BuiltPipelines.Count;
         _trace.End(new()
         {
+            CompiledNames = names,
             Result = result, PresentedAt = result == FrameTrace.Result.Presented ? _presentedAt : 0,
             Compiled = compiled - _tracedCompiles, CompileMs = compileMs - _tracedCompileMs,
             UploadedBytes = UploadedBytes, DrawCalls = DrawCalls, Scale = RenderScale

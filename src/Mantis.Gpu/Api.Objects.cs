@@ -35,8 +35,13 @@ public static unsafe partial class Api
         public string AdapterKey = "unknown", DriverStamp = "";
         public PipelineCache? Cache;
         public readonly PipelineCounters Pipelines = new();
-        // Vertex modules rewritten for compact vertices, by the hash of the original text.
-        public readonly Dictionary<(string Hash, GPUVertexLayout Layout), nint> CompactModules = [];
+        // Pipelines found but not compiled yet. See Api.Prepare.cs.
+        public readonly PipelinePlan Plan = new();
+        // Threads that compile pipelines while frames continue. See Api.Builder.cs.
+        public readonly PipelineBuilder Builder = new();
+        // Vertex modules rewritten for compact vertices, by the hash of the original text. Lock it to use it, since builder
+        // threads share it.
+        public readonly Dictionary<(string Hash, GPUVertexLayout Layout), ShaderSource> CompactModules = [];
     }
 
     private sealed class Texture
@@ -118,6 +123,8 @@ public static unsafe partial class Api
         public string Entry = "main";
         // The SHA-256 of the WGSL text, kept only while a pipeline cache is open.
         public string? Hash;
+        // Set instead of Module for a shader that loads its module when a pipeline needs it. See Api.Builder.cs.
+        public ShaderSource? Source;
         // The WGSL text of a vertex stage, from which compact layouts are derived.
         public byte[]? Code;
     }
@@ -134,6 +141,7 @@ public static unsafe partial class Api
         public readonly Dictionary<(ulong, ulong), Variant> Variants = [];
         // Shader identities and fixed-function state, when a pipeline cache is open.
         public byte[]? Recipe;
+        public bool Released;
         // Whether it draws engine vertices, which can be compact.
         public bool DrawsVertices;
     }
