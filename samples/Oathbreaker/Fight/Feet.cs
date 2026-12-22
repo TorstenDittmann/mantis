@@ -130,7 +130,7 @@ internal sealed class Feet(Kind kind)
                 Lift(ref f, Why.Gait, 6, .05f, 0);
             }
             // A late foot goes on into its next step from where it is.
-            if (!stands && f.Late) Lift(ref f, Why.Gait, 6, f.High, f.Tuck);
+            if (!stands && f.Late || f.Why != Why.Gait && f.Done > .12f) Lift(ref f, Why.Gait, 6, f.High, f.Tuck);
             f.Late = stands; f.Why = Why.Gait; f.Left = stands ? Min(f.Left, 5) : Max(3, (1 - p) * cycle * 60); f.ToYaw = toe + side * .10f;
             f.To = root + across + flat * (stands ? (duty * .5f - p) * cycle : (1 - p) * cycle + reach);
             f.High += (float.Lerp(.055f, .13f, Math.Clamp((speed - 1.2f) / 3.5f, 0, 1)) - f.High) * .3f; f.Tuck += (Turn.Smooth(1.8f, 5, speed) * Max(.25f, Vector3.Dot(ahead, facing)) - f.Tuck) * .3f;
