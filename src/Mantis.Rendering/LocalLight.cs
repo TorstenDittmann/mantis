@@ -9,11 +9,18 @@ public readonly record struct LocalLight
 {
     /// <summary>Sources per scene. A clustered grid limits each pixel to the sources whose range reaches it.</summary>
     public const int Limit = 1024;
-    /// <summary>Sources that may request shadows. Each one reserves a row of the shadow atlas.</summary>
-    public const int ShadowLimit = 4;
+    /// <summary>
+    /// Most shadow projections one frame can hold: six per point light, one per spotlight. Any number of sources
+    /// may ask. <see cref="Scene.LocalShadowBudget"/> sets how many projections a scene spends.
+    /// </summary>
+    public const int ShadowFaceLimit = 96;
     public Vector3 Position { get; init; }
     public Vector3 Intensity { get; init; }
     public float Range { get; init; }
+    /// <summary>
+    /// Ask for a shadow. The lights that matter most on screen get one, see <see cref="Scene.LocalShadowBudget"/>.
+    /// Leave it off for a light that lives a few frames, such as a muzzle flash, which would push out another.
+    /// </summary>
     public bool Shadows { get; init; }
     public bool IsSpot { get; private init; }
     public Vector3 Direction { get; init; }
@@ -68,14 +75,21 @@ public readonly record struct LocalLight
 
 /// <summary>
 /// Reusable light data shared by native and browser hosts. Update after validating a scene.
-/// <see cref="Data"/> is a small uniform block: a header, the cluster grid, then six shadow matrices per shadow slot.
+/// <see cref="Data"/> is a small uniform block: a header, the cluster grid, then the first 24 shadow matrices.
 /// <see cref="Texels"/> is an RGBA32F texture <see cref="TextureWidth"/> texels wide. It holds four texels per light,
-/// one (first, count) range per cluster packed two to a texel, then light indices packed four to a texel.
+/// four per tile of the shadow atlas while any light has a shadow, one (first, count) range per cluster packed two to
+/// a texel, then light indices packed four to a texel.
 /// </summary>
-public sealed class LocalLightBuffer
+/// <param name="shadows">
+/// The buffer of the main camera, whose shadow maps this one reads. Null for a buffer that places its own.
+/// </param>
+public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
 {
+    /// <summary>Tiles across the shadow atlas, one per face of a point light.</summary>
     public const int Columns = 6;
-    public const int Rows = LocalLight.ShadowLimit;
+    /// <summary>Fewest rows of the shadow atlas. A larger <see cref="Scene.LocalShadowBudget"/> adds rows.</summary>
+    public const int MinRows = 4;
+    public const int MaxRows = LocalLight.ShadowFaceLimit / Columns;
     /// <summary>Screen tiles across and down NDC, and distance slices from the eye.</summary>
     public const int TilesX = 16, TilesY = 9, Slices = 24;
     public const int Clusters = TilesX * TilesY * Slices;
@@ -86,13 +100,10 @@ public sealed class LocalLightBuffer
     /// </summary>
     public const int MaxTextureRows = 2048;
     private const int MatrixOffset = 4 * 3;
-    // The std140 block in lit.frag has three header vectors, then six matrices per shadow slot.
-    public const int Floats = MatrixOffset + Columns * Rows * 16;
+    // The std140 block in lit.frag has three header vectors, then the matrices of the first four atlas rows. Surfaces
+    // prepared before the atlas could grow read those. Current programs read every matrix from Texels.
+    public const int Floats = MatrixOffset + Columns * MinRows * 16;
     public float[] Data { get; } = new float[Floats];
-    public int[] Tiles { get; } = new int[Columns * Rows];
-    public int ShadowFaces { get; private set; }
-    /// <summary>Shadowed lights that did not fit Scene.LocalShadowBudget in the last update.</summary>
-    public int ShadowsDropped { get; private set; }
     /// <summary>RGBA32F texel data. Only the first <see cref="TextureRows"/> rows are meaningful.</summary>
     public float[] Texels { get; private set; } = [];
     public int TextureRows { get; private set; }
@@ -122,49 +133,23 @@ public sealed class LocalLightBuffer
         new (Vector3, float, float, float)[TilesX * TilesY];
     // Per light and slice: the reach plus a margin, with its cosine and sine, so tile tests need no arc cosine.
     private float[] _reach = [], _reachCos = [], _reachSin = [];
-    private readonly bool[] _granted = new bool[LocalLight.Limit];
+    private readonly LocalShadowSlots _shadows = shadows?._shadows ?? new();
+    private readonly bool _places = shadows == null;
 
-    // Rank casters by the distance from the eye to their range, then by index, and admit
-    // each one whose faces still fit. A point light costs six projections, a spotlight one.
-    private void Grant(Scene scene)
-    {
-        var lights = scene.LocalLights;
-        Array.Clear(_granted);
-        if (scene.LocalShadowBudget < 0)
-            throw new ArgumentOutOfRangeException(nameof(scene.LocalShadowBudget), "Expected a nonnegative shadow budget.");
-        Span<int> order = stackalloc int[Rows];
-        Span<float> distance = stackalloc float[Rows];
-        int casters = 0;
-        var sun = scene.Lighting.GetValueOrDefault();
-        var eye = new Vector3(sun.EyeTime.X, sun.EyeTime.Y, sun.EyeTime.Z);
-        for (int i = 0; i < lights.Length && casters < Rows; i++)
-        {
-            if (!lights[i].Casts) continue;
-            float d = MathF.Max(0, Vector3.Distance(eye, lights[i].Position) - lights[i].Range);
-            int at = casters++;
-            while (at > 0 && distance[at - 1] > d)
-            {
-                order[at] = order[at - 1];
-                distance[at] = distance[at - 1];
-                at--;
-            }
-            order[at] = i;
-            distance[at] = d;
-        }
-        int budget = scene.LocalShadowBudget;
-        foreach (int i in order[..casters])
-        {
-            int faces = lights[i].IsSpot ? 1 : Columns;
-            if (faces <= budget)
-            {
-                _granted[i] = true;
-                budget -= faces;
-            }
-            else ShadowsDropped++;
-        }
-    }
+    /// <summary>Atlas tiles with a shadow this frame, in light order. Only the first <see cref="ShadowFaces"/> count.</summary>
+    public int[] Tiles => _shadows.Tiles;
+    /// <summary>Rows of the shadow atlas.</summary>
+    public int ShadowRows => _shadows.Rows;
+    public int ShadowFaces => _shadows.Faces;
+    /// <summary>Lights in view that asked for a shadow and did not fit Scene.LocalShadowBudget in the last update.</summary>
+    public int ShadowsDropped => _shadows.Dropped;
+    /// <summary>How much of one light's shadow shows, from zero without a place to one.</summary>
+    public float ShadowStrength(int light) => _shadows.Strength(light);
+    /// <summary>The index in Scene.LocalLights that one entry of <see cref="Tiles"/> belongs to.</summary>
+    internal int TileLight(int entry) => _shadows.TileLights[entry];
 
-    public Matrix4x4 Matrix(int tile) => MemoryMarshal.Cast<float, Matrix4x4>(Data.AsSpan(MatrixOffset))[tile];
+    /// <summary>The projection of one atlas tile.</summary>
+    public Matrix4x4 Matrix(int tile) => _shadows.Matrices[tile];
 
     public void Update(Scene scene) => Update(scene, false);
 
@@ -193,8 +178,7 @@ public sealed class LocalLightBuffer
     private void Build(Scene scene, Matrix4x4 viewProjection, Vector3 eye)
     {
         var lights = scene.LocalLights;
-        ShadowFaces = ShadowsDropped = 0;
-        Grant(scene);
+        if (_places) _shadows.Update(scene);
         Array.Clear(Data, 0, MatrixOffset);
         Data[0] = Lights = lights.Length;
         // The spare header components control IBL. Zero intensity removes ambient light.
@@ -207,39 +191,25 @@ public sealed class LocalLightBuffer
         VisibleLights = Assignments = TextureRows = PeakClusterLights = Overflow = 0;
         if (lights.Length == 0) return;
 
-        int headerStart = 4 * lights.Length, indexStart = headerStart + Clusters / 2;
+        int matrixTexels = ShadowFaces == 0 ? 0 : 4 * Columns * ShadowRows;
+        int headerStart = 4 * lights.Length + matrixTexels, indexStart = headerStart + Clusters / 2;
         Reserve(indexStart);
         var texels = MemoryMarshal.Cast<float, Vector4>(Texels.AsSpan());
-        var matrices = MemoryMarshal.Cast<float, Matrix4x4>(Data.AsSpan(MatrixOffset));
-        int slot = 0;
+        if (matrixTexels != 0)
+        {
+            var matrices = _shadows.Matrices.AsSpan(0, Columns * ShadowRows);
+            MemoryMarshal.Cast<Matrix4x4, Vector4>(matrices).CopyTo(texels[(4 * lights.Length)..]);
+            matrices[..(Columns * MinRows)].CopyTo(MemoryMarshal.Cast<float, Matrix4x4>(Data.AsSpan(MatrixOffset)));
+        }
         for (int i = 0; i < lights.Length; i++)
         {
             ref readonly var light = ref lights[i];
-            // Slots follow the shadow requests, so dimming a source never moves another source's row.
-            int shadow = light.Shadows ? slot++ : -1;
             var axis = light.IsSpot ? Vector3.Normalize(light.Direction) : Vector3.Zero;
             texels[4 * i] = new(light.Position, light.Range);
             texels[4 * i + 1] = new(light.Intensity, light.IsSpot ? 1 : 0);
             texels[4 * i + 2] = new(axis, light.IsSpot ? MathF.Cos(light.OuterAngle) : 0);
-            texels[4 * i + 3] = new(light.IsSpot ? MathF.Cos(light.InnerAngle) : 0, _granted[i] ? shadow + 1 : 0,
+            texels[4 * i + 3] = new(light.IsSpot ? MathF.Cos(light.InnerAngle) : 0, _shadows.Setting(i),
                 light.Scatter, light.Specular);
-            if (!_granted[i]) continue;
-
-            float fov = light.IsSpot ? light.OuterAngle * 2 : MathF.PI / 2;
-            var projection = Matrix4x4.CreatePerspectiveFieldOfView(fov, 1, MathF.Min(.02f, light.Range * .005f), light.Range);
-            for (int face = 0; face < (light.IsSpot ? 1 : Columns); face++)
-            {
-                var forward = light.IsSpot ? axis : face switch
-                {
-                    0 => Vector3.UnitX, 1 => -Vector3.UnitX,
-                    2 => Vector3.UnitY, 3 => -Vector3.UnitY,
-                    4 => Vector3.UnitZ, _ => -Vector3.UnitZ
-                };
-                var up = MathF.Abs(forward.Y) > .99f ? Vector3.UnitZ : Vector3.UnitY;
-                int tile = shadow * Columns + face;
-                Tiles[ShadowFaces++] = tile;
-                matrices[tile] = Matrix4x4.CreateLookTo(light.Position, forward, up) * projection;
-            }
         }
 
         float far = 0;

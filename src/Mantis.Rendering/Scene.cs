@@ -324,7 +324,7 @@ public sealed class Scene
     /// tints it here. <see cref="DaySky.Frame.BakedTint"/> gives the value for a time of day.
     /// </summary>
     public Vector3 BakedLightTint { get; set; } = Vector3.One;
-    /// <summary>Up to 1024 local sources for PBR materials, four of them shadowed. Assign before selecting visible clusters.</summary>
+    /// <summary>Up to 1024 local sources for PBR materials. Any of them may ask for a shadow. Assign before selecting visible clusters.</summary>
     public LocalLight[] LocalLights { get; set; } = [];
     /// <summary>
     /// Opt into cascaded sun shadows fitted to ViewProjection. Null keeps the single map in
@@ -332,10 +332,12 @@ public sealed class Scene
     /// </summary>
     public SunShadows? SunShadows { get; set; }
     /// <summary>
-    /// Most local shadow projections per frame: six per point light, one per spotlight. Lights nearest the
-    /// eye keep their shadows first. Others still light the scene unshadowed. See LocalShadowsDropped.
+    /// Most local shadow projections per frame: six per point light, one per spotlight, at most
+    /// <see cref="LocalLight.ShadowFaceLimit"/>. The lights that are brightest and largest on screen win. A shadow
+    /// fades out as its light comes close to losing its place, so none pops. The others still light the scene
+    /// unshadowed. The shadow atlas grows with a budget above the default 24. See docs/local-lights.md#budget-shadows.
     /// </summary>
-    public int LocalShadowBudget { get; set; } = LocalLight.ShadowLimit * LocalLightBuffer.Columns;
+    public int LocalShadowBudget { get; set; } = LocalLightBuffer.MinRows * LocalLightBuffer.Columns;
 
     private readonly ShadowCascade[] _fitted = new ShadowCascade[SunShadows.MaxCascades];
     private (Matrix4x4 Camera, Vector3 Eye, Vector3 Sun, SunShadows Settings) _fitKey;

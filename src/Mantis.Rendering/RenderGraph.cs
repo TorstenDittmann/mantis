@@ -165,8 +165,6 @@ public static class RenderGraph
         int shadows = 0;
         foreach (ref readonly var light in scene.LocalLights.AsSpan())
             if (light.Shadows) shadows++;
-        if (shadows > LocalLight.ShadowLimit)
-            throw new ArgumentException($"At most {LocalLight.ShadowLimit} local lights can request shadows.");
         if (scene.LocalLights.Length != 0 && !scene.Lighting.HasValue)
             throw new ArgumentException("Local lights require Scene.Lighting.");
         bool dulled = false;
@@ -177,6 +175,9 @@ public static class RenderGraph
         }
         if (scene.LocalShadowBudget < 0)
             throw new ArgumentOutOfRangeException(nameof(scene.LocalShadowBudget), "Expected a nonnegative shadow budget.");
+        // Surfaces prepared for the fixed atlas of four rows find one light per row there and no others.
+        bool pooled = shadows > LocalLightBuffer.MinRows ||
+            shadows > 0 && scene.LocalShadowBudget > LocalLightBuffer.MinRows * LocalLightBuffer.Columns;
         if (scene.SunShadows is { } cascades)
         {
             if (!scene.Lighting.HasValue) throw new ArgumentException("Sun shadows require Scene.Lighting.");
@@ -340,6 +341,10 @@ public static class RenderGraph
                 && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 && !colored.ReadsSunLight)
                 throw new ArgumentException($"Surface '{colored.Name}' was prepared before surface shaders could read " +
                     "Scene.SunLight. Run mantis prepare with the current SDK.");
+            if (pooled && batch.Mesh.Shading is { Shader: { Unlit: false, ReadsShadowPool: false } fixedAtlas }
+                && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
+                throw new ArgumentException($"Surface '{fixedAtlas.Name}' was prepared before more than four local " +
+                    "lights could ask for shadows. Run mantis prepare with the current SDK.");
             if (scene.Weather?.Map != null && batch.Mesh.Shading is { Shader: { Unlit: false, ReadsRainMap: false } sheltered }
                 && scene.Lighting.HasValue && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
                 throw new ArgumentException($"Surface '{sheltered.Name}' was prepared before surface shaders could read " +

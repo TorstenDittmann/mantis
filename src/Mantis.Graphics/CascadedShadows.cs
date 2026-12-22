@@ -31,7 +31,7 @@ public partial class GpuHost
     /// <summary>Submissions to one cascade in the last draw. Cascades beyond ShadowCascades report zero.</summary>
     public StageStats CascadeStats(int cascade) => cascade is >= 0 and < SunShadows.MaxCascades
         ? _cascadeStats[cascade] : throw new ArgumentOutOfRangeException(nameof(cascade));
-    /// <summary>Shadowed local lights that exceeded Scene.LocalShadowBudget in the last draw.</summary>
+    /// <summary>Local lights in view that asked for a shadow and exceeded Scene.LocalShadowBudget in the last draw.</summary>
     public int LocalShadowsDropped => _localLights.ShadowsDropped;
     /// <summary>Edge lengths of the sun depth target: one tile per cascade, or the square single map.</summary>
     public (int Width, int Height) SunShadowSize => (_shadowWidth, _shadowHeight);

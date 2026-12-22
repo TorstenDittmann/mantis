@@ -195,6 +195,9 @@ jobs:
       - name: Match 117 clustered lamps with the analytic sum
         if: matrix.shard == 'lighting'
         run: dotnet run tests/many-lights-smoke.cs
+      - name: Keep, fade and redraw the shadows of 30 street lamps and match a fresh seek
+        if: matrix.shard == 'lighting'
+        run: dotnet run tests/shadow-pool-smoke.cs
       - name: Verify program reuse as rain and local lights switch off
         if: matrix.shard == 'lighting'
         run: dotnet run tests/lighting-transitions.cs
