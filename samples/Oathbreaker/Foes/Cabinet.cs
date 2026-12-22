@@ -18,7 +18,7 @@ internal sealed class Cabinet
     public Cabinet(string stage)
     {
         var words = stage.Split(':'); string who = words.Length > 1 ? words[1] : "strigoi", how = words.Length > 2 ? words[2] : "-"; var wardrobe = Wardrobe.Shared;
-        var frame = who.StartsWith("strigoi") ? Frame.Strigoi : Frame.Man; _pose = wardrobe.Body(who, frame).CreatePose(SkinningMode.Gpu); _tall = 1.86f;
+        var frame = who.StartsWith("strigoi") ? Frame.Strigoi : who.StartsWith("thrall") ? Frame.Plain : Frame.Man; _pose = wardrobe.Body(who, frame).CreatePose(SkinningMode.Gpu); _tall = 1.86f;
         var local = frame.Bind.ToArray(); if (how != "-" && Studies.Of(how) is { } beast) beast.Solve(frame, local); _pose.SetLocal(local);
         var floor = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.020f, .019f, .019f, 1), 0, 1) };
         _scene.Add(floor, [new(Matrix4x4.CreateScale(16, .1f, 16) * Matrix4x4.CreateTranslation(0, -.05f, 0), Vector4.One), new(Matrix4x4.CreateScale(16, .1f, 16) * Matrix4x4.CreateTranslation(0, 6, 0), Vector4.One),

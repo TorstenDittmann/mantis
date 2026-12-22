@@ -23,6 +23,16 @@ internal sealed class Wardrobe
         _looks["foes_bone"] = flesh.With("pale", new Vector4(.30f, .24f, .15f, .34f)).With("dead", new Vector4(.028f, .020f, .014f, .9f)).With("look", new Vector4(.35f, 0, .5f, 1));
         _looks["foes_eye"] = flesh.With("pale", new Vector4(.05f, .012f, .006f, .12f)).With("look", new Vector4(0, 0, 0, 9));
         _looks["foes_linen"] = cloth;
+        ShaderMaterial Cloth(Vector3 thread, float tiles, float deep, float fuzz, float vary, float dirt = .85f) => cloth.With("thread", new Vector4(thread, .94f)).With("span", new Vector4(tiles, deep, fuzz, vary)).With("dirt", new Vector4(.022f, .016f, .012f, dirt));
+        _looks["foes_wool"] = Cloth(new(.052f, .041f, .031f), 14, 1.0f, .8f, .28f); _looks["foes_breeches"] = Cloth(new(.026f, .023f, .022f), 16, .9f, .7f, .25f); _looks["foes_wraps"] = Cloth(new(.118f, .101f, .078f), 15, 1.1f, .7f, .3f);
+        _looks["foes_sack"] = Cloth(new(.150f, .108f, .062f), 9, 1.5f, .3f, .5f); _looks["foes_shawl"] = Cloth(new(.068f, .013f, .010f), 13, 1.1f, .9f, .3f); _looks["foes_straw"] = Cloth(new(.150f, .108f, .050f), 6, 1.2f, .1f, .6f, .85f); _looks["foes_fleece"] = Cloth(new(.120f, .100f, .076f), 40, .5f, 1.3f, .4f); _looks["foes_coat"] = Cloth(new(.024f, .027f, .034f), 14, 1.0f, .8f, .28f); _looks["foes_hemp"] = Cloth(new(.040f, .028f, .020f), 15, 1.0f, .6f, .3f);
+        var iron = assets.Surface("foes_gear").CreateMaterial(new PbrMaterial(Vector4.One, 1, .5f));
+        _looks["foes_iron"] = iron; _looks["foes_bronze"] = iron.With("tone", new Vector4(.250f, .150f, .060f, .42f)).With("other", new Vector4(.045f, .062f, .048f, .7f));
+        _looks["foes_wood"] = iron.With("tone", new Vector4(.130f, .082f, .045f, .62f)).With("other", new Vector4(.038f, .022f, .012f, .9f)).With("look", new Vector4(1, 0, 1, .7f));
+        _looks["foes_mask"] = iron.With("tone", new Vector4(.190f, .125f, .068f, .60f)).With("other", new Vector4(.050f, .028f, .015f, .8f)).With("paint", new Vector4(.150f, .014f, .010f, .62f)).With("look", new Vector4(1, 1, 1, .6f));
+        _looks["foes_leather"] = iron.With("tone", new Vector4(.034f, .018f, .011f, .56f)).With("other", new Vector4(.020f, .014f, .010f, .85f)).With("look", new Vector4(2, 0, 1, .8f));
+        _looks["foes_ember"] = iron.With("tone", new Vector4(.012f, .010f, .009f, .95f)).With("look", new Vector4(3, 0, 1, 0));
+        _looks["foes_horn"] = flesh.With("pale", new Vector4(.120f, .092f, .062f, .42f)).With("dead", new Vector4(.022f, .016f, .012f, .9f)).With("look", new Vector4(.35f, 0, .3f, 1));
         _looks["foes_rope"] = cloth.With("thread", new Vector4(.17f, .115f, .058f, .95f)).With("span", new Vector4(3.4f, 1.6f, .3f, 0));
     }
 
@@ -34,7 +44,7 @@ internal sealed class Wardrobe
         if (_bodies.TryGetValue(name, out var made)) return made; var rig = _assets.Rig(name); var source = rig.CreatePose(SkinningMode.Gpu); var parts = new SkinPart[rig.Parts.Count];
         for (int k = 0; k < parts.Length; k++)
         {
-            var part = rig.Parts[k]; bool woven = part.Name is "foes_linen" or "foes_rope" or "foes_wool" or "foes_velvet";
+            var part = rig.Parts[k]; bool woven = part.Name is "foes_linen" or "foes_rope" or "foes_wool" or "foes_breeches" or "foes_wraps" or "foes_sack" or "foes_shawl" or "foes_straw" or "foes_fleece" or "foes_coat" or "foes_hemp";
             int[] joints = [.. part.Palette.Select(b => Array.FindIndex(frame.Joints, j => j.Name == rig.Bones[b].Name))];
             var weights = source.Meshes[k].Skin!.Weights; var used = new int[joints.Length]; var palette = new List<int>();
             // Keep only the bones that carry something, so that far away hands do not widen the bounds.

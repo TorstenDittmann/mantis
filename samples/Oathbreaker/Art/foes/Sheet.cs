@@ -6,9 +6,10 @@ static class Sheet
 {
     /// <summary>
     /// A sheet with a thickness. u runs across and v along it, both from 0 to 1. Cloth is cut where keep falls below zero,
-    /// so torn hems have real edges and real shadows.
+    /// so torn hems have real edges and real shadows. Where it is not lined it has no side toward the body, which nobody sees
+    /// (u runs from the front to the left and v down).
     /// </summary>
-    public static Hide Cut(int columns, int rows, Func<float, float, Vector3> shape, float thick, Func<float, float, float>? keep = null, bool closed = false, Func<float, float>? rowAt = null)
+    public static Hide Cut(int columns, int rows, Func<float, float, Vector3> shape, float thick, Func<float, float, float>? keep = null, bool closed = false, Func<float, float>? rowAt = null, Func<float, float, bool>? lined = null)
     {
         const float E = .002f; Vector3 At(float u, float v) => shape(closed ? u - Floor(u) : Math.Clamp(u, 0, 1), Math.Clamp(v, 0, 1));
         // Metres across and along, so that a weave keeps its size.
@@ -28,7 +29,7 @@ static class Sheet
         var same = new int[n]; for (int i = 0; i < n; i++) same[i] = i; if (closed) { var seam = new Dictionary<int, int>(); for (int i = 0; i < n; i++) if (uv[i].X < 1e-6f) seam[(int)Round(uv[i].Y * 1e5f)] = i; for (int i = 0; i < n; i++) if (uv[i].X > 1 - 1e-6f && seam.TryGetValue((int)Round(uv[i].Y * 1e5f), out int s)) same[i] = s; }
         var P = new List<Vector3>(); var N = new List<Vector3>(); var T = new List<Vector2>(); var I = new List<int>();
         for (int side = 0; side < 2; side++) for (int i = 0; i < n; i++) { float s = side == 0 ? 1 : -1; P.Add(at[i] + normal[i] * (s * thick / 2)); N.Add(normal[i] * s); T.Add(new(uv[i].X * wide, uv[i].Y * tall)); }
-        for (int t = 0; t < tri.Count; t += 3) { I.AddRange([tri[t], tri[t + 1], tri[t + 2]]); I.AddRange([n + tri[t], n + tri[t + 2], n + tri[t + 1]]); }
+        for (int t = 0; t < tri.Count; t += 3) { I.AddRange([n + tri[t], n + tri[t + 2], n + tri[t + 1]]); if (lined == null || lined(uv[tri[t]].X, uv[tri[t]].Y)) I.AddRange([tri[t], tri[t + 1], tri[t + 2]]); }
         var edges = new Dictionary<(int, int), (int, int)>();
         for (int t = 0; t < tri.Count; t += 3) for (int k = 0; k < 3; k++) { int a = tri[t + k], b = tri[t + (k + 1) % 3]; var (x, y) = (same[a], same[b]); if (!edges.Remove((y, x))) edges[(x, y)] = (a, b); }
         foreach (var (a, b) in edges.Values)

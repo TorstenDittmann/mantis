@@ -90,7 +90,8 @@ internal sealed class Bodies
 {
     private readonly Dictionary<Fighter, Mantis.Rendering.SkinPose> _poses = [];
     /// <summary>Models by the name of the kind. A kind without one shows the jointed figure.</summary>
-    public static readonly Dictionary<string, Func<Mantis.Rendering.SkinnedModel>> Models = new() { ["knight"] = () => Suit.Of("knight").Model, ["strigoi"] = () => Wardrobe.Shared.Body("strigoi", Frame.Strigoi), ["ilie"] = Brothers.Suit, ["toma"] = Brothers.Suit, ["matei"] = Brothers.Suit };
+    public static readonly Dictionary<string, Func<Mantis.Rendering.SkinnedModel>> Models = new() { ["knight"] = () => Suit.Of("knight").Model, ["strigoi"] = () => Wardrobe.Shared.Body("strigoi", Frame.Strigoi), ["ilie"] = Brothers.Suit, ["toma"] = Brothers.Suit, ["matei"] = Brothers.Suit,
+        ["thrall-hook"] = () => Wardrobe.Shared.Body("thrall-hook", Frame.Plain), ["thrall-fork"] = () => Wardrobe.Shared.Body("thrall-fork", Frame.Plain), ["thrall-torch"] = () => Wardrobe.Shared.Body("thrall-torch", Frame.Plain) };
     public static Mantis.Rendering.SkinnedModel Of(Kind kind) => Models.TryGetValue(kind.Name, out var model) ? model() : Dummy.Model(!kind.Paired);
     /// <summary>Cloaks by the name of the kind.</summary>
     public static readonly Dictionary<string, Drape> Cuts = new() { ["knight"] = Drape.Knight };

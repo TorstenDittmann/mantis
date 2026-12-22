@@ -1,5 +1,8 @@
 {
-  "rigs": { "strigoi": "foes/strigoi.glb", "strigoi_far": "foes/strigoi_far.glb" },
+  "rigs": {
+    "strigoi": "foes/strigoi.glb", "strigoi_far": "foes/strigoi_far.glb",
+    "thrall-hook": "foes/thrall-hook.glb", "thrall-fork": "foes/thrall-fork.glb", "thrall-torch": "foes/thrall-torch.glb"
+  },
   "surfaces": {
     "foes_flesh": {
       "source": "foes/flesh.glsl",
@@ -10,6 +13,10 @@
       "source": "foes/cloth.glsl",
       "parameters": { "thread": [0.150, 0.130, 0.102, 0.93], "dirt": [0.024, 0.018, 0.013, 0.85], "blood": [0.045, 0.004, 0.003, 0.55], "span": [30, 1, 0.5, 0.35] },
       "textures": { "weave": "2d" }
+    },
+    "foes_gear": {
+      "source": "foes/gear.glsl",
+      "parameters": { "tone": [0.155, 0.150, 0.145, 0.50], "other": [0.150, 0.052, 0.018, 0.95], "paint": [0.026, 0.0025, 0.002, 0.36], "look": [0, 0, 1, 1] }
     }
   }
 }
