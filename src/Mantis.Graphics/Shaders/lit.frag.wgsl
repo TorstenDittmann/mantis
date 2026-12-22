@@ -2357,14 +2357,14 @@ fn bakedIrradiance_u0028_vf3_u003b_vf3_u003b(n_10: ptr<function, vec3<f32>>, v_5
     var param_90: vec3<f32>;
     var param_91: vec3<f32>;
     var param_92: vec3<f32>;
-    var phi_5237_: bool;
+    var phi_5241_: bool;
 
-    phi_5237_ = NO_BAKED_LIGHT;
+    phi_5241_ = NO_BAKED_LIGHT;
     if !(NO_BAKED_LIGHT) {
         let _e390 = unnamed.bakedLight[0i][2u];
-        phi_5237_ = (_e390 < 0.5f);
+        phi_5241_ = (_e390 < 0.5f);
     }
-    let _e393 = phi_5237_;
+    let _e393 = phi_5241_;
     if _e393 {
         return vec4<f32>(0f, 0f, 0f, 0f);
     }
@@ -2389,14 +2389,14 @@ fn bakedIrradiance_u0028_vf3_u003b_vf3_u003b(n_10: ptr<function, vec3<f32>>, v_5
 }
 
 fn screenOcclusion_u0028_() -> f32 {
-    var phi_4718_: bool;
+    var phi_4722_: bool;
 
-    phi_4718_ = NO_SCREEN_OCCLUSION;
+    phi_4722_ = NO_SCREEN_OCCLUSION;
     if !(NO_SCREEN_OCCLUSION) {
         let _e384 = unnamed.reflectionData[3i][0u];
-        phi_4718_ = (_e384 < 0.5f);
+        phi_4722_ = (_e384 < 0.5f);
     }
-    let _e387 = phi_4718_;
+    let _e387 = phi_4722_;
     if _e387 {
         return 1f;
     }
@@ -2420,17 +2420,19 @@ fn screenReflection_u0028_vf3_u003b_vf3_u003b_f1_u003b(n_11: ptr<function, vec3<
     var settings: vec4<f32>;
     var history: vec4<f32>;
     var r_1: vec3<f32>;
+    var fade_1: f32;
     var reach_2: f32;
     var thickness: f32;
     var steps: i32;
     var eyeDistance: f32;
     var start_1: vec3<f32>;
+    var origin_1: vec4<f32>;
+    var along: vec4<f32>;
     var last_1: f32;
     var found: f32;
     var k_1: i32;
     var f_3: f32;
     var t_3: f32;
-    var q_15: vec3<f32>;
     var clip_1: vec4<f32>;
     var ndc_4: vec3<f32>;
     var d_5: f32;
@@ -2471,350 +2473,353 @@ fn screenReflection_u0028_vf3_u003b_vf3_u003b_f1_u003b(n_11: ptr<function, vec3<
     var phi_4130_: bool;
     var phi_4138_: bool;
     var phi_4145_: bool;
-    var phi_4249_: bool;
-    var phi_4270_: bool;
+    var phi_4278_: bool;
+    var phi_4299_: bool;
 
-    let _e435 = unnamed.reflectionData[0i];
-    settings = _e435;
-    let _e438 = unnamed.reflectionData[1i];
-    history = _e438;
+    let _e437 = unnamed.reflectionData[0i];
+    settings = _e437;
+    let _e440 = unnamed.reflectionData[1i];
+    history = _e440;
     phi_4123_ = NO_SCREEN_REFLECTIONS;
     if !(NO_SCREEN_REFLECTIONS) {
-        let _e443 = unnamed.reflectionData[3i][1u];
-        phi_4123_ = (_e443 < 0.5f);
+        let _e445 = unnamed.reflectionData[3i][1u];
+        phi_4123_ = (_e445 < 0.5f);
     }
-    let _e446 = phi_4123_;
-    phi_4130_ = _e446;
-    if !(_e446) {
-        let _e449 = history[2u];
-        phi_4130_ = (_e449 < 0.5f);
+    let _e448 = phi_4123_;
+    phi_4130_ = _e448;
+    if !(_e448) {
+        let _e451 = history[2u];
+        phi_4130_ = (_e451 < 0.5f);
     }
-    let _e452 = phi_4130_;
-    phi_4138_ = _e452;
-    if !(_e452) {
-        let _e454 = (*roughness_2);
-        let _e456 = history[0u];
-        phi_4138_ = (_e454 >= _e456);
+    let _e454 = phi_4130_;
+    phi_4138_ = _e454;
+    if !(_e454) {
+        let _e456 = (*roughness_2);
+        let _e458 = history[0u];
+        phi_4138_ = (_e456 >= _e458);
     }
-    let _e459 = phi_4138_;
-    phi_4145_ = _e459;
-    if !(_e459) {
-        let _e462 = settings[0u];
-        phi_4145_ = (_e462 <= 0f);
+    let _e461 = phi_4138_;
+    phi_4145_ = _e461;
+    if !(_e461) {
+        let _e464 = settings[0u];
+        phi_4145_ = (_e464 <= 0f);
     }
-    let _e465 = phi_4145_;
-    if _e465 {
+    let _e467 = phi_4145_;
+    if _e467 {
         return vec4<f32>(0f, 0f, 0f, 0f);
     }
-    let _e466 = (*v_6);
-    let _e468 = (*n_11);
-    r_1 = reflect(-(_e466), _e468);
-    let _e471 = settings[1u];
-    reach_2 = _e471;
-    let _e473 = settings[3u];
-    thickness = _e473;
-    let _e475 = settings[2u];
-    steps = i32(_e475);
-    let _e478 = unnamed_1.camera;
-    let _e480 = world_1;
-    eyeDistance = distance(_e478.xyz, _e480);
-    let _e482 = world_1;
-    let _e483 = (*n_11);
-    let _e484 = eyeDistance;
-    start_1 = (_e482 + (_e483 * max(0.01f, (0.002f * _e484))));
+    let _e468 = (*v_6);
+    let _e470 = (*n_11);
+    r_1 = reflect(-(_e468), _e470);
+    let _e473 = history[0u];
+    let _e476 = history[0u];
+    let _e477 = (*roughness_2);
+    let _e480 = r_1;
+    let _e481 = (*v_6);
+    fade_1 = ((1f - smoothstep((0.7f * _e473), _e476, _e477)) * (1f - smoothstep(0.55f, 0.9f, dot(_e480, _e481))));
+    let _e486 = fade_1;
+    if (_e486 <= 0f) {
+        return vec4<f32>(0f, 0f, 0f, 0f);
+    }
+    let _e489 = settings[1u];
+    reach_2 = _e489;
+    let _e491 = settings[3u];
+    thickness = _e491;
+    let _e493 = settings[2u];
+    steps = i32(_e493);
+    let _e496 = unnamed_1.camera;
+    let _e498 = world_1;
+    eyeDistance = distance(_e496.xyz, _e498);
+    let _e500 = world_1;
+    let _e501 = (*n_11);
+    let _e502 = eyeDistance;
+    start_1 = (_e500 + (_e501 * max(0.01f, (0.002f * _e502))));
+    let _e509 = unnamed.reflectionMatrices[0i];
+    let _e510 = start_1;
+    origin_1 = (_e509 * vec4<f32>(_e510.x, _e510.y, _e510.z, 1f));
+    let _e518 = unnamed.reflectionMatrices[0i];
+    let _e519 = r_1;
+    along = (_e518 * vec4<f32>(_e519.x, _e519.y, _e519.z, 0f));
     last_1 = 0f;
     found = -1f;
     k_1 = 1i;
     loop {
-        let _e489 = k_1;
-        if (_e489 <= 64i) {
-            let _e491 = k_1;
-            let _e492 = steps;
-            if (_e491 > _e492) {
+        let _e525 = k_1;
+        if (_e525 <= 64i) {
+            let _e527 = k_1;
+            let _e528 = steps;
+            if (_e527 > _e528) {
                 break;
             }
-            let _e494 = k_1;
-            let _e496 = steps;
-            f_3 = (f32(_e494) / f32(_e496));
-            let _e499 = reach_2;
-            let _e500 = f_3;
-            let _e502 = f_3;
-            t_3 = ((_e499 * _e500) * _e502);
-            let _e504 = start_1;
-            let _e505 = r_1;
-            let _e506 = t_3;
-            q_15 = (_e504 + (_e505 * _e506));
-            let _e511 = unnamed.reflectionMatrices[0i];
-            let _e512 = q_15;
-            clip_1 = (_e511 * vec4<f32>(_e512.x, _e512.y, _e512.z, 1f));
-            let _e519 = clip_1[3u];
-            if (_e519 <= 0f) {
+            let _e530 = k_1;
+            let _e532 = steps;
+            f_3 = (f32(_e530) / f32(_e532));
+            let _e535 = reach_2;
+            let _e536 = f_3;
+            let _e538 = f_3;
+            t_3 = ((_e535 * _e536) * _e538);
+            let _e540 = origin_1;
+            let _e541 = along;
+            let _e542 = t_3;
+            clip_1 = (_e540 + (_e541 * _e542));
+            let _e546 = clip_1[3u];
+            if (_e546 <= 0f) {
                 break;
             }
-            let _e521 = clip_1;
-            let _e524 = clip_1[3u];
-            ndc_4 = (_e521.xyz / vec3(_e524));
-            let _e527 = ndc_4;
-            let _e531 = any((abs(_e527.xy) > vec2<f32>(1f, 1f)));
-            phi_4249_ = _e531;
-            if !(_e531) {
-                let _e534 = ndc_4[2u];
-                phi_4249_ = (_e534 > 1f);
+            let _e548 = clip_1;
+            let _e551 = clip_1[3u];
+            ndc_4 = (_e548.xyz / vec3(_e551));
+            let _e554 = ndc_4;
+            let _e558 = any((abs(_e554.xy) > vec2<f32>(1f, 1f)));
+            phi_4278_ = _e558;
+            if !(_e558) {
+                let _e561 = ndc_4[2u];
+                phi_4278_ = (_e561 > 1f);
             }
-            let _e537 = phi_4249_;
-            if _e537 {
+            let _e564 = phi_4278_;
+            if _e564 {
                 break;
             }
-            let _e538 = ndc_4;
-            param_93 = _e538;
-            let _e539 = historyUV_u0028_vf3_u003b((&param_93));
-            let _e540 = textureSampleLevel(sceneDepthTexture, sceneDepthSampler, _e539, 0f);
-            d_5 = _e540.x;
-            let _e542 = d_5;
-            let _e543 = (_e542 < 0.9999998f);
-            phi_4270_ = _e543;
-            if _e543 {
-                let _e544 = d_5;
-                let _e546 = ndc_4[2u];
-                phi_4270_ = (_e544 < _e546);
+            let _e565 = ndc_4;
+            param_93 = _e565;
+            let _e566 = historyUV_u0028_vf3_u003b((&param_93));
+            let _e567 = textureSampleLevel(sceneDepthTexture, sceneDepthSampler, _e566, 0f);
+            d_5 = _e567.x;
+            let _e569 = d_5;
+            let _e570 = (_e569 < 0.9999998f);
+            phi_4299_ = _e570;
+            if _e570 {
+                let _e571 = d_5;
+                let _e573 = ndc_4[2u];
+                phi_4299_ = (_e571 < _e573);
             }
-            let _e549 = phi_4270_;
-            if _e549 {
-                let _e552 = unnamed.reflectionMatrices[1i];
-                let _e553 = ndc_4;
-                let _e554 = _e553.xy;
-                let _e555 = d_5;
-                h_1 = (_e552 * vec4<f32>(_e554.x, _e554.y, _e555, 1f));
-                let _e561 = unnamed_1.camera;
-                let _e563 = q_15;
-                let _e566 = unnamed_1.camera;
-                let _e568 = h_1;
-                let _e571 = h_1[3u];
-                gap_2 = (distance(_e561.xyz, _e563) - distance(_e566.xyz, (_e568.xyz / vec3(_e571))));
-                let _e576 = gap_2;
-                let _e577 = thickness;
-                let _e578 = t_3;
-                let _e579 = last_1;
-                if (_e576 < (_e577 + (_e578 - _e579))) {
-                    let _e583 = t_3;
-                    found = _e583;
+            let _e576 = phi_4299_;
+            if _e576 {
+                let _e579 = unnamed.reflectionMatrices[1i];
+                let _e580 = ndc_4;
+                let _e581 = _e580.xy;
+                let _e582 = d_5;
+                h_1 = (_e579 * vec4<f32>(_e581.x, _e581.y, _e582, 1f));
+                let _e588 = unnamed_1.camera;
+                let _e590 = start_1;
+                let _e591 = r_1;
+                let _e592 = t_3;
+                let _e597 = unnamed_1.camera;
+                let _e599 = h_1;
+                let _e602 = h_1[3u];
+                gap_2 = (distance(_e588.xyz, (_e590 + (_e591 * _e592))) - distance(_e597.xyz, (_e599.xyz / vec3(_e602))));
+                let _e607 = gap_2;
+                let _e608 = thickness;
+                let _e609 = t_3;
+                let _e610 = last_1;
+                if (_e607 < (_e608 + (_e609 - _e610))) {
+                    let _e614 = t_3;
+                    found = _e614;
                     break;
                 }
             }
-            let _e584 = t_3;
-            last_1 = _e584;
+            let _e615 = t_3;
+            last_1 = _e615;
             continue;
         } else {
             break;
         }
         continuing {
-            let _e585 = k_1;
-            k_1 = (_e585 + 1i);
+            let _e616 = k_1;
+            k_1 = (_e616 + 1i);
         }
     }
-    let _e587 = found;
-    if (_e587 < 0f) {
+    let _e618 = found;
+    if (_e618 < 0f) {
         return vec4<f32>(0f, 0f, 0f, 0f);
     }
-    let _e589 = last_1;
-    lo_3 = _e589;
-    let _e590 = found;
-    hi_3 = _e590;
+    let _e620 = last_1;
+    lo_3 = _e620;
+    let _e621 = found;
+    hi_3 = _e621;
     k_2 = 0i;
     loop {
-        let _e591 = k_2;
-        if (_e591 < 6i) {
-            let _e593 = lo_3;
-            let _e594 = hi_3;
-            mid = (0.5f * (_e593 + _e594));
-            let _e599 = unnamed.reflectionMatrices[0i];
-            let _e600 = start_1;
-            let _e601 = r_1;
-            let _e602 = mid;
-            let _e604 = (_e600 + (_e601 * _e602));
-            clip_2 = (_e599 * vec4<f32>(_e604.x, _e604.y, _e604.z, 1f));
-            let _e610 = clip_2;
-            let _e613 = clip_2[3u];
-            ndc_5 = (_e610.xyz / vec3(_e613));
-            let _e616 = ndc_5;
-            param_94 = _e616;
-            let _e617 = historyUV_u0028_vf3_u003b((&param_94));
-            let _e618 = textureSampleLevel(sceneDepthTexture, sceneDepthSampler, _e617, 0f);
-            d_6 = _e618.x;
-            let _e620 = d_6;
-            let _e622 = ndc_5[2u];
-            if (_e620 < _e622) {
-                let _e624 = mid;
-                hi_3 = _e624;
+        let _e622 = k_2;
+        if (_e622 < 6i) {
+            let _e624 = lo_3;
+            let _e625 = hi_3;
+            mid = (0.5f * (_e624 + _e625));
+            let _e628 = origin_1;
+            let _e629 = along;
+            let _e630 = mid;
+            clip_2 = (_e628 + (_e629 * _e630));
+            let _e633 = clip_2;
+            let _e636 = clip_2[3u];
+            ndc_5 = (_e633.xyz / vec3(_e636));
+            let _e639 = ndc_5;
+            param_94 = _e639;
+            let _e640 = historyUV_u0028_vf3_u003b((&param_94));
+            let _e641 = textureSampleLevel(sceneDepthTexture, sceneDepthSampler, _e640, 0f);
+            d_6 = _e641.x;
+            let _e643 = d_6;
+            let _e645 = ndc_5[2u];
+            if (_e643 < _e645) {
+                let _e647 = mid;
+                hi_3 = _e647;
             } else {
-                let _e625 = mid;
-                lo_3 = _e625;
+                let _e648 = mid;
+                lo_3 = _e648;
             }
             continue;
         } else {
             break;
         }
         continuing {
-            let _e626 = k_2;
-            k_2 = (_e626 + 1i);
+            let _e649 = k_2;
+            k_2 = (_e649 + 1i);
         }
     }
-    let _e630 = unnamed.reflectionMatrices[0i];
-    let _e631 = start_1;
-    let _e632 = r_1;
-    let _e633 = hi_3;
-    let _e635 = (_e631 + (_e632 * _e633));
-    clip_3 = (_e630 * vec4<f32>(_e635.x, _e635.y, _e635.z, 1f));
-    let _e641 = clip_3;
-    let _e644 = clip_3[3u];
-    ndc_6 = (_e641.xyz / vec3(_e644));
-    let _e647 = ndc_6;
-    param_95 = _e647;
-    let _e648 = historyUV_u0028_vf3_u003b((&param_95));
-    uv_5 = _e648;
-    let _e649 = uv_5;
-    let _e650 = textureSampleLevel(sceneDepthTexture, sceneDepthSampler, _e649, 0f);
-    d_7 = _e650.x;
-    let _e652 = d_7;
-    if (_e652 >= 0.9999998f) {
+    let _e651 = origin_1;
+    let _e652 = along;
+    let _e653 = hi_3;
+    clip_3 = (_e651 + (_e652 * _e653));
+    let _e656 = clip_3;
+    let _e659 = clip_3[3u];
+    ndc_6 = (_e656.xyz / vec3(_e659));
+    let _e662 = ndc_6;
+    param_95 = _e662;
+    let _e663 = historyUV_u0028_vf3_u003b((&param_95));
+    uv_5 = _e663;
+    let _e664 = uv_5;
+    let _e665 = textureSampleLevel(sceneDepthTexture, sceneDepthSampler, _e664, 0f);
+    d_7 = _e665.x;
+    let _e667 = d_7;
+    if (_e667 >= 0.9999998f) {
         return vec4<f32>(0f, 0f, 0f, 0f);
     }
-    let _e656 = unnamed.reflectionMatrices[1i];
-    let _e657 = ndc_6;
-    let _e658 = _e657.xy;
-    let _e659 = d_7;
-    h_2 = (_e656 * vec4<f32>(_e658.x, _e658.y, _e659, 1f));
-    let _e664 = h_2;
-    let _e667 = h_2[3u];
-    hit_2 = (_e664.xyz / vec3(_e667));
-    let _e672 = unnamed.reflectionMatrices[2i];
-    let _e673 = hit_2;
-    before = (_e672 * vec4<f32>(_e673.x, _e673.y, _e673.z, 1f));
-    let _e680 = before[3u];
-    if (_e680 <= 0f) {
+    let _e671 = unnamed.reflectionMatrices[1i];
+    let _e672 = ndc_6;
+    let _e673 = _e672.xy;
+    let _e674 = d_7;
+    h_2 = (_e671 * vec4<f32>(_e673.x, _e673.y, _e674, 1f));
+    let _e679 = h_2;
+    let _e682 = h_2[3u];
+    hit_2 = (_e679.xyz / vec3(_e682));
+    let _e687 = unnamed.reflectionMatrices[2i];
+    let _e688 = hit_2;
+    before = (_e687 * vec4<f32>(_e688.x, _e688.y, _e688.z, 1f));
+    let _e695 = before[3u];
+    if (_e695 <= 0f) {
         return vec4<f32>(0f, 0f, 0f, 0f);
     }
-    let _e682 = before;
-    let _e685 = before[3u];
-    previous_1 = (_e682.xyz / vec3(_e685));
-    let _e688 = previous_1;
-    if any((abs(_e688.xy) > vec2<f32>(1f, 1f))) {
-        return vec4<f32>(0f, 0f, 0f, 0f);
-    }
-    let _e693 = previous_1;
-    param_96 = _e693;
-    let _e694 = historyUV_u0028_vf3_u003b((&param_96));
-    back = _e694;
-    let _e695 = back;
-    let _e696 = textureSampleLevel(previousDepthTexture, previousDepthSampler, _e695, 0f);
-    pd = _e696.x;
-    let _e698 = pd;
-    if (_e698 >= 0.9999998f) {
-        return vec4<f32>(0f, 0f, 0f, 0f);
-    }
-    let _e702 = unnamed.reflectionMatrices[3i];
+    let _e697 = before;
+    let _e700 = before[3u];
+    previous_1 = (_e697.xyz / vec3(_e700));
     let _e703 = previous_1;
-    let _e704 = _e703.xy;
-    let _e705 = pd;
-    ph = (_e702 * vec4<f32>(_e704.x, _e704.y, _e705, 1f));
-    let _e710 = thickness;
-    let _e713 = unnamed_1.camera;
-    let _e715 = hit_2;
-    tolerance = max((0.5f * _e710), (0.02f * distance(_e713.xyz, _e715)));
-    let _e719 = ph;
-    let _e722 = ph[3u];
-    let _e725 = hit_2;
-    let _e727 = tolerance;
-    if (distance((_e719.xyz / vec3(_e722)), _e725) > _e727) {
+    if any((abs(_e703.xy) > vec2<f32>(1f, 1f))) {
         return vec4<f32>(0f, 0f, 0f, 0f);
     }
-    let _e729 = textureDimensions(reflectionHistoryTexture, 0i);
-    size_4 = vec2<f32>(vec2<i32>(_e729));
-    let _e732 = size_4;
-    limit_1 = (vec2(1f) - (vec2(0.5f) / _e732));
-    let _e737 = back;
-    let _e738 = size_4;
-    let _e741 = limit_1;
-    let _e743 = textureSampleLevel(reflectionHistoryTexture, reflectionHistorySampler, clamp(_e737, (vec2(0.5f) / _e738), _e741), 0f);
-    c_8 = _e743.xyz;
-    let _e745 = (*roughness_2);
-    let _e746 = (*roughness_2);
-    let _e748 = hi_3;
-    let _e751 = unnamed_1.camera;
-    let _e753 = hit_2;
-    spread = min((((_e745 * _e746) * _e748) / max(distance(_e751.xyz, _e753), 0.1f)), 0.05f);
-    let _e758 = spread;
-    let _e760 = size_4[1u];
-    if ((_e758 * _e760) >= 1f) {
-        let _e763 = spread;
-        let _e765 = size_4[1u];
-        let _e768 = size_4[0u];
-        let _e770 = spread;
-        o = vec2<f32>(((_e763 * _e765) / _e768), _e770);
-        let _e772 = back;
-        let _e773 = o;
-        let _e775 = size_4;
-        let _e778 = limit_1;
-        let _e780 = textureSampleLevel(reflectionHistoryTexture, reflectionHistorySampler, clamp((_e772 + _e773), (vec2(0.5f) / _e775), _e778), 0f);
-        let _e782 = c_8;
-        c_8 = (_e782 + _e780.xyz);
-        let _e784 = back;
-        let _e785 = o;
-        let _e787 = size_4;
-        let _e790 = limit_1;
-        let _e792 = textureSampleLevel(reflectionHistoryTexture, reflectionHistorySampler, clamp((_e784 - _e785), (vec2(0.5f) / _e787), _e790), 0f);
-        let _e794 = c_8;
-        c_8 = (_e794 + _e792.xyz);
-        let _e796 = back;
-        let _e798 = o[0u];
-        let _e800 = o[1u];
-        let _e804 = size_4;
-        let _e807 = limit_1;
-        let _e809 = textureSampleLevel(reflectionHistoryTexture, reflectionHistorySampler, clamp((_e796 + vec2<f32>(_e798, -(_e800))), (vec2(0.5f) / _e804), _e807), 0f);
-        let _e811 = c_8;
-        c_8 = (_e811 + _e809.xyz);
-        let _e813 = back;
-        let _e815 = o[0u];
-        let _e818 = o[1u];
-        let _e821 = size_4;
-        let _e824 = limit_1;
-        let _e826 = textureSampleLevel(reflectionHistoryTexture, reflectionHistorySampler, clamp((_e813 + vec2<f32>(-(_e815), _e818)), (vec2(0.5f) / _e821), _e824), 0f);
-        let _e828 = c_8;
-        c_8 = (_e828 + _e826.xyz);
-        let _e830 = c_8;
-        c_8 = (_e830 * 0.2f);
+    let _e708 = previous_1;
+    param_96 = _e708;
+    let _e709 = historyUV_u0028_vf3_u003b((&param_96));
+    back = _e709;
+    let _e710 = back;
+    let _e711 = textureSampleLevel(previousDepthTexture, previousDepthSampler, _e710, 0f);
+    pd = _e711.x;
+    let _e713 = pd;
+    if (_e713 >= 0.9999998f) {
+        return vec4<f32>(0f, 0f, 0f, 0f);
     }
-    let _e833 = surfaceMode[1u];
-    if (_e833 < 0.5f) {
-        let _e835 = c_8;
-        param_97 = _e835;
-        let _e836 = srgbToLinear_u0028_vf3_u003b((&param_97));
-        c_8 = _e836;
+    let _e717 = unnamed.reflectionMatrices[3i];
+    let _e718 = previous_1;
+    let _e719 = _e718.xy;
+    let _e720 = pd;
+    ph = (_e717 * vec4<f32>(_e719.x, _e719.y, _e720, 1f));
+    let _e725 = thickness;
+    let _e728 = unnamed_1.camera;
+    let _e730 = hit_2;
+    tolerance = max((0.5f * _e725), (0.02f * distance(_e728.xyz, _e730)));
+    let _e734 = ph;
+    let _e737 = ph[3u];
+    let _e740 = hit_2;
+    let _e742 = tolerance;
+    if (distance((_e734.xyz / vec3(_e737)), _e740) > _e742) {
+        return vec4<f32>(0f, 0f, 0f, 0f);
     }
-    let _e839 = unnamed_1.sun[3u];
-    let _e841 = c_8;
-    c_8 = (_e841 / vec3(max(_e839, 0.000001f)));
-    let _e844 = uv_5;
-    let _e845 = uv_5;
-    let _e849 = back;
-    let _e850 = back;
-    edge_2 = min(min(_e844, (vec2(1f) - _e845)), min(_e849, (vec2(1f) - _e850)));
-    let _e856 = edge_2[0u];
-    let _e858 = edge_2[1u];
-    confidence = smoothstep(0f, 0.06f, min(_e856, _e858));
-    let _e861 = hi_3;
-    let _e862 = reach_2;
-    let _e866 = confidence;
-    confidence = (_e866 * (1f - smoothstep(0.75f, 1f, (_e861 / _e862))));
-    let _e869 = history[0u];
-    let _e872 = history[0u];
-    let _e873 = (*roughness_2);
-    let _e876 = confidence;
-    confidence = (_e876 * (1f - smoothstep((0.7f * _e869), _e872, _e873)));
-    let _e878 = r_1;
-    let _e879 = (*v_6);
+    let _e744 = textureDimensions(reflectionHistoryTexture, 0i);
+    size_4 = vec2<f32>(vec2<i32>(_e744));
+    let _e747 = size_4;
+    limit_1 = (vec2(1f) - (vec2(0.5f) / _e747));
+    let _e752 = back;
+    let _e753 = size_4;
+    let _e756 = limit_1;
+    let _e758 = textureSampleLevel(reflectionHistoryTexture, reflectionHistorySampler, clamp(_e752, (vec2(0.5f) / _e753), _e756), 0f);
+    c_8 = _e758.xyz;
+    let _e760 = (*roughness_2);
+    let _e761 = (*roughness_2);
+    let _e763 = hi_3;
+    let _e766 = unnamed_1.camera;
+    let _e768 = hit_2;
+    spread = min((((_e760 * _e761) * _e763) / max(distance(_e766.xyz, _e768), 0.1f)), 0.05f);
+    let _e773 = spread;
+    let _e775 = size_4[1u];
+    if ((_e773 * _e775) >= 1f) {
+        let _e778 = spread;
+        let _e780 = size_4[1u];
+        let _e783 = size_4[0u];
+        let _e785 = spread;
+        o = vec2<f32>(((_e778 * _e780) / _e783), _e785);
+        let _e787 = back;
+        let _e788 = o;
+        let _e790 = size_4;
+        let _e793 = limit_1;
+        let _e795 = textureSampleLevel(reflectionHistoryTexture, reflectionHistorySampler, clamp((_e787 + _e788), (vec2(0.5f) / _e790), _e793), 0f);
+        let _e797 = c_8;
+        c_8 = (_e797 + _e795.xyz);
+        let _e799 = back;
+        let _e800 = o;
+        let _e802 = size_4;
+        let _e805 = limit_1;
+        let _e807 = textureSampleLevel(reflectionHistoryTexture, reflectionHistorySampler, clamp((_e799 - _e800), (vec2(0.5f) / _e802), _e805), 0f);
+        let _e809 = c_8;
+        c_8 = (_e809 + _e807.xyz);
+        let _e811 = back;
+        let _e813 = o[0u];
+        let _e815 = o[1u];
+        let _e819 = size_4;
+        let _e822 = limit_1;
+        let _e824 = textureSampleLevel(reflectionHistoryTexture, reflectionHistorySampler, clamp((_e811 + vec2<f32>(_e813, -(_e815))), (vec2(0.5f) / _e819), _e822), 0f);
+        let _e826 = c_8;
+        c_8 = (_e826 + _e824.xyz);
+        let _e828 = back;
+        let _e830 = o[0u];
+        let _e833 = o[1u];
+        let _e836 = size_4;
+        let _e839 = limit_1;
+        let _e841 = textureSampleLevel(reflectionHistoryTexture, reflectionHistorySampler, clamp((_e828 + vec2<f32>(-(_e830), _e833)), (vec2(0.5f) / _e836), _e839), 0f);
+        let _e843 = c_8;
+        c_8 = (_e843 + _e841.xyz);
+        let _e845 = c_8;
+        c_8 = (_e845 * 0.2f);
+    }
+    let _e848 = surfaceMode[1u];
+    if (_e848 < 0.5f) {
+        let _e850 = c_8;
+        param_97 = _e850;
+        let _e851 = srgbToLinear_u0028_vf3_u003b((&param_97));
+        c_8 = _e851;
+    }
+    let _e854 = unnamed_1.sun[3u];
+    let _e856 = c_8;
+    c_8 = (_e856 / vec3(max(_e854, 0.000001f)));
+    let _e859 = uv_5;
+    let _e860 = uv_5;
+    let _e864 = back;
+    let _e865 = back;
+    edge_2 = min(min(_e859, (vec2(1f) - _e860)), min(_e864, (vec2(1f) - _e865)));
+    let _e870 = fade_1;
+    let _e872 = edge_2[0u];
+    let _e874 = edge_2[1u];
+    confidence = (_e870 * smoothstep(0f, 0.06f, min(_e872, _e874)));
+    let _e878 = hi_3;
+    let _e879 = reach_2;
     let _e883 = confidence;
-    confidence = (_e883 * (1f - smoothstep(0.55f, 0.9f, dot(_e878, _e879))));
+    confidence = (_e883 * (1f - smoothstep(0.75f, 1f, (_e878 / _e879))));
     let _e885 = c_8;
     let _e886 = max(_e885, vec3<f32>(0f, 0f, 0f));
     let _e887 = confidence;
@@ -2835,7 +2840,7 @@ fn indirectLight_u0028_vf3_u003b_f1_u003b_f1_u003b_f1_u003b_vf3_u003b_vf3_u003b_
     var nv: f32;
     var c0_: vec4<f32>;
     var c1_: vec4<f32>;
-    var q_16: vec4<f32>;
+    var q_15: vec4<f32>;
     var a004_: f32;
     var ab: vec2<f32>;
     var layers: f32;
@@ -2921,15 +2926,15 @@ fn indirectLight_u0028_vf3_u003b_f1_u003b_f1_u003b_f1_u003b_vf3_u003b_vf3_u003b_
             let _e481 = (*roughness_3);
             let _e482 = c0_;
             let _e484 = c1_;
-            q_16 = ((_e482 * _e481) + _e484);
-            let _e487 = q_16[0u];
-            let _e489 = q_16[0u];
+            q_15 = ((_e482 * _e481) + _e484);
+            let _e487 = q_15[0u];
+            let _e489 = q_15[0u];
             let _e491 = nv;
-            let _e496 = q_16[0u];
-            let _e499 = q_16[1u];
+            let _e496 = q_15[0u];
+            let _e499 = q_15[1u];
             a004_ = ((min((_e487 * _e489), exp2((-9.28f * _e491))) * _e496) + _e499);
             let _e501 = a004_;
-            let _e503 = q_16;
+            let _e503 = q_15;
             ab = ((vec2<f32>(-1.04f, 1.04f) * _e501) + _e503.zw);
             let _e506 = traced;
             let _e509 = traced[3u];
@@ -3179,7 +3184,7 @@ fn localVisibility_u0028_f1_u003b_b1_u003b_vf3_u003b_vf3_u003b_f1_u003b_f1_u003b
     var uv_6: vec2<f32>;
     var texel_2: vec2<f32>;
     var first_1: vec2<f32>;
-    var origin_1: vec2<f32>;
+    var origin_2: vec2<f32>;
     var lo_4: vec2<f32>;
     var hi_4: vec2<f32>;
     var f_5: vec2<f32>;
@@ -3290,13 +3295,13 @@ fn localVisibility_u0028_f1_u003b_b1_u003b_vf3_u003b_vf3_u003b_f1_u003b_f1_u003b
     first_1 = (floor(_e548) + vec2(0.5f));
     let _e552 = tile_2;
     let _e553 = cell_1;
-    origin_1 = (_e552 * vec2<f32>(_e553));
-    let _e556 = origin_1;
+    origin_2 = (_e552 * vec2<f32>(_e553));
+    let _e556 = origin_2;
     let _e557 = first_1;
     let _e558 = tile_2;
     let _e563 = size_5;
     lo_4 = ((_e556 + clamp(_e557, vec2<f32>(0.5f, 0.5f), (_e558 - vec2(0.5f)))) / _e563);
-    let _e565 = origin_1;
+    let _e565 = origin_2;
     let _e566 = first_1;
     let _e569 = tile_2;
     let _e574 = size_5;
@@ -3928,11 +3933,11 @@ fn physicalColor_u0028_() -> vec4<f32> {
     var radiance: vec3<f32>;
     var param_236: vec3<f32>;
     var param_237: vec3<f32>;
-    var phi_5924_: bool;
-    var phi_6013_: bool;
-    var phi_6021_: bool;
-    var phi_6029_: bool;
-    var phi_6044_: bool;
+    var phi_5928_: bool;
+    var phi_6017_: bool;
+    var phi_6025_: bool;
+    var phi_6033_: bool;
+    var phi_6048_: bool;
 
     let _e524 = unnamed_1.baseFactor;
     let _e525 = albedo_1;
@@ -4012,15 +4017,15 @@ fn physicalColor_u0028_() -> vec4<f32> {
     thin = _e622.xyz;
     let _e627 = unnamed.weatherData[1i][3u];
     let _e628 = (_e627 > 0f);
-    phi_5924_ = _e628;
+    phi_5928_ = _e628;
     if !(_e628) {
         let _e632 = unnamed.weatherData[0i];
         let _e635 = unnamed.weatherData[0i];
         let _e640 = unnamed.weatherData[1i][0u];
         let _e645 = unnamed.weatherData[1i][1u];
-        phi_5924_ = (((dot(_e632, _e635) + _e640) + _e645) > 0f);
+        phi_5928_ = (((dot(_e632, _e635) + _e640) + _e645) > 0f);
     }
-    let _e649 = phi_5924_;
+    let _e649 = phi_5928_;
     weather = _e649;
     if NO_WEATHER {
         weather = false;
@@ -4089,27 +4094,27 @@ fn physicalColor_u0028_() -> vec4<f32> {
     l_5 = _e705;
     shadow_1 = 1f;
     direct_1 = vec3<f32>(0f, 0f, 0f);
-    phi_6013_ = NO_CASCADES;
+    phi_6017_ = NO_CASCADES;
     if !(NO_CASCADES) {
         let _e709 = unnamed.cascadeView[3u];
-        phi_6013_ = (_e709 < 0.5f);
+        phi_6017_ = (_e709 < 0.5f);
     }
-    let _e712 = phi_6013_;
-    phi_6021_ = _e712;
+    let _e712 = phi_6017_;
+    phi_6025_ = _e712;
     if !(_e712) {
         let _e714 = n_16;
         let _e715 = l_5;
-        phi_6021_ = (dot(_e714, _e715) > 0f);
+        phi_6025_ = (dot(_e714, _e715) > 0f);
     }
-    let _e719 = phi_6021_;
+    let _e719 = phi_6025_;
     let _e720 = translucent;
     let _e721 = (_e719 || _e720);
-    phi_6029_ = _e721;
+    phi_6033_ = _e721;
     if !(_e721) {
         let _e723 = debugView_u0028_();
-        phi_6029_ = (_e723 == 9i);
+        phi_6033_ = (_e723 == 9i);
     }
-    let _e726 = phi_6029_;
+    let _e726 = phi_6033_;
     if _e726 {
         let _e727 = surfaceNormal_1;
         param_177 = _e727;
@@ -4117,13 +4122,13 @@ fn physicalColor_u0028_() -> vec4<f32> {
         param_178 = _e728;
         let _e729 = unitOr_u0028_vf3_u003b_vf3_u003b((&param_177), (&param_178));
         let _e730 = translucent;
-        phi_6044_ = _e730;
+        phi_6048_ = _e730;
         if _e730 {
             let _e731 = n_16;
             let _e732 = l_5;
-            phi_6044_ = (dot(_e731, _e732) < 0f);
+            phi_6048_ = (dot(_e731, _e732) < 0f);
         }
-        let _e736 = phi_6044_;
+        let _e736 = phi_6048_;
         if _e736 {
             let _e739 = unnamed_1.drawThin[3u];
             local_20 = _e739;
@@ -4560,7 +4565,7 @@ fn main_1() {
     var param_272: f32;
     var param_273: vec3<f32>;
     var param_274: vec2<f32>;
-    var phi_7057_: bool;
+    var phi_7061_: bool;
 
     snowCover = 0f;
     let _e454 = gl_FragCoord_1;
@@ -4817,12 +4822,12 @@ fn main_1() {
                 c_10 = ((_e788 * (_e789 + (_e791 * _e790))) * _e795);
                 let _e797 = kind;
                 let _e798 = (_e797 == 4f);
-                phi_7057_ = _e798;
+                phi_7061_ = _e798;
                 if _e798 {
                     let _e800 = n_17[1u];
-                    phi_7057_ = (_e800 > 0.8f);
+                    phi_7061_ = (_e800 > 0.8f);
                 }
-                let _e803 = phi_7057_;
+                let _e803 = phi_7061_;
                 if _e803 {
                     let _e804 = world_1;
                     param_270 = (_e804.xz * 0.54f);
