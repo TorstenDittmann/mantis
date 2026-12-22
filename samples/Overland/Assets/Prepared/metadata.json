@@ -1,0 +1,31 @@
+{
+  "format": "mantis.prepare/1",
+  "fingerprint": "7a70422b8cf88c383493cec578614cde56d4eb3cf54b4b1223fe6920c73a768c",
+  "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
+  "atlas": null,
+  "license": "Original surface functions by the Mantis authors, MIT",
+  "dependencies": {
+    "ground.glsl": {
+      "sha256": "6421bce7142b27b5fc7f183fdbcd5b421befba3646ac321363363abfc75070b9",
+      "bytes": 2416,
+      "license": null
+    },
+    "plant.glsl": {
+      "sha256": "dc1b9017f31b5256348d1546cb3d06d17ffe8c7b3b93f43c9bbf827b7d3819fe",
+      "bytes": 448,
+      "license": null
+    },
+    "sway.glsl": {
+      "sha256": "8927c8dcf737440d55dc5e13c71a647ba1b8e99964cf4da6eb4ed91a77d3d85a",
+      "bytes": 637,
+      "license": null
+    }
+  },
+  "files": {
+    "Prepared/03e53d6794caec17e8279e52f6aa272ec91d5b6b7ae4d575dc4479648326149c.surface": "fc2d72582121068f390f6c443f3dcede093546a032aa5d8a43ba8d5a913de4c9",
+    "Prepared/1a07d5efe426a6575038eb94b668b9628f1bcdae4545595a7b59a17f508d9de0.surface": "ca52905f5827c4fefbc78ac4e7d3ba59f005e1c5c17bc4ca594ec33d5017bb68",
+    "manifest.json": "6d8800165786345b2de140c84a0a49ceaf5b1fa0615277b0d0c9344e71e02041"
+  },
+  "toolVersion": "0.4.0-beta.7",
+  "target": "universal"
+}

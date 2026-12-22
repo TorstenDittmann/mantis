@@ -102,6 +102,8 @@ JsonArray[] Headless(string project, string folder)
     }
     Replay(0);
     Parallel.For(1, conditions.Length, new ParallelOptions { MaxDegreeOfParallelism = 2 }, Replay);
+    var audit = Cli.Json(["audit", "--project", project, "--no-build", "--tick", "60"])["audit"]!;
+    Check.That((int)audit["errors"]! == 0 && (int)audit["warnings"]! == 0 && !(bool)audit["incomplete"]!, audit["issues"]!);
 
     static JsonObject At(JsonArray run, int tick) => run[tick]!["state"]!.AsObject();
     string[] Events(JsonArray run) => [.. run.SelectMany(f => f!["events"]!.AsArray()).Where(e => (string?)e!["kind"] is not ("step" or "camera"))

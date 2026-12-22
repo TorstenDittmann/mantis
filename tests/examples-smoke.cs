@@ -187,6 +187,52 @@ return await Check.Run(() =>
         Check.That((string?)resumed["rule"] == "otherwise" && resumed["observations"]!.ToJsonString().Contains("151 ticks ago"), resumed);
     }
     {
+        // Eight levels, eight golds. The untouched level must not lose a stone before the first ball lands.
+        var (end, frames) = Replay("Tumbledown", 6021, "--expect", "medals.level-8=3");
+        var events = Events(frames).ToList();
+        Check.Equal(8, events.Count(e => (string?)e["kind"] == "won" && (string?)e["reason"] == "gold"));
+        Check.That(end["state"]!["medals"]!.AsObject().All(m => (int)m.Value! == 3), end["state"]);
+        Check.That(events.Count(e => (string?)e["kind"] is "lost" or "rejected") == 0, "no failures");
+        for (int tick = 0; tick < 212; tick++) Check.That((int)State(frames, tick)["banners"]!["red"]! == 2 && (bool?)State(frames, tick)["result"]!["medal"] is null, tick);
+
+        // A browser has no fused multiply-add, so one library call in a level can build another world there. Without hardware
+        // intrinsics .NET rounds like a browser. Every tick must still match.
+        var plain = Path.Combine(scratch.Path, "tumbledown-plain.json");
+        var rounded = Command.Run("dotnet", [Repo.Cli, "run", "--project", Path.Combine(Repo.Root, "samples", "Tumbledown"), "--no-build", "--save", plain],
+            Repo.Root, new Dictionary<string, string> { ["DOTNET_EnableHWIntrinsic"] = "0" }, timeout: TimeSpan.FromSeconds(180), unset: unset);
+        Check.That(rounded.Code == 0, rounded.Error);
+        var other = JsonNode.Parse(File.ReadAllText(plain))!["frames"]!.AsArray();
+        int differs = Enumerable.Range(0, frames.Count).FirstOrDefault(t => !Same(frames[t], other[t]), -1);
+        Check.Equal(-1, differs);
+
+        // Each step is a command held from its tick for a number of ticks.
+        string Script(string name, params (int Tick, int Ticks, string Input, string Press)[] steps)
+        {
+            var path = Path.Combine(scratch.Path, name);
+            var entries = steps.SelectMany(step => Enumerable.Range(0, step.Ticks).Select(i =>
+                $$$"""{"tick":{{{step.Tick + i}}},"input":{{{{(i == 0 && step.Press != "" ? $"\"pressed\":[\"{step.Press}\"]," : "")}}}{{{step.Input}}}}}"""));
+            File.WriteAllText(path, $"[{string.Join(",", entries)}]");
+            return path;
+        }
+        const string away = "\"lookX\":-0.8,\"lookY\":0.1,\"absoluteLook\":true";
+        void Play(string replay, int until, params (string Path, string Value)[] expect)
+        {
+            var state = Run("Tumbledown", 0, "--no-build", "--replay", replay, "--until", until, "--verify")["state"]!;
+            foreach (var (path, value) in expect)
+                Check.Equal(value, path.Split('.').Aggregate(state, (node, name) => node[name]!).ToString());
+        }
+        // A tap costs nothing. Four shots at the cliff lose the first level, and R starts it again.
+        Play(Script("tap.json", (1, 5, away + ",\"held\":[\"fire\"]", "fire"), (6, 1, away, "")), 60, ("ammunition.fired", "0"));
+        (int, int, string, string)[] wasted = [.. new[] { 1, 120, 240, 360 }.Select(t => (t, 12, away + ",\"held\":[\"fire\"]", "fire"))];
+        Play(Script("wasted.json", wasted), 1100, ("result.verdict", "out-of-shots"));
+        Play(Script("retry.json", [.. wasted, (1101, 1, away, "reload")]), 1102, ("result.verdict", "none"), ("ammunition.iron", "4"), ("level.number", "1"), ("banners.red", "2"));
+        // E moves on to the open levels and stops at the first closed one.
+        Play(Script("levels.json", (10, 1, "\"lean\":1", ""), (30, 1, "\"lean\":1", ""), (50, 1, "\"lean\":1", "")), 60, ("level.number", "3"), ("banners.blue", "2"));
+        // Knocking a cottage about loses the third level.
+        Play(Script("cottage.json", (10, 1, "\"lean\":1", ""), (30, 1, "\"lean\":1", ""), (60, 70, "\"lookX\":0.156,\"lookY\":-0.137,\"absoluteLook\":true,\"held\":[\"fire\"]", "fire")),
+            500, ("result.verdict", "blue-fell"));
+    }
+    {
         // Porters use the gate, then the breach. Once the gate closes, nobody passes where it stands.
         var (_, frames) = Replay("Shortcut", 1487);
         Check.Equal("300:breached 660:closed", string.Join(" ", frames.SelectMany(f => f!["events"]!.AsArray()
@@ -271,6 +317,31 @@ return await Check.Run(() =>
             Check.Equal(ground, (string)State(frames, tick)["courier"]!["on"]!);
     }
     {
+        // The truck delivers its whole load. The mounds twist the suspension from stop to stop, no tire pulls harder than
+        // its load and grip allow, and the riverbed is crossed on gravel.
+        var (_, frames) = Replay("Overland", 2311);
+        Check.Equal("passed passed passed passed passed passed delivered", string.Join(" ",
+            frames.SelectMany(f => f!["events"]!.AsArray().Select(e => (string)e!["kind"]!))));
+        double twist = 0;
+        for (int tick = 0; tick < frames.Count; tick++)
+        {
+            var state = State(frames, tick);
+            Check.That((double)state["truck"]!["upright"]! > .7 && (int)state["load"]!["aboard"]! == 6, (tick, state["truck"]));
+            double[] travel = [.. Enumerable.Range(0, 4).Select(i => (double)state[$"wheel-{i}"]!["travel"]!)];
+            twist = Math.Max(twist, Math.Abs(travel[0] - travel[1] - travel[2] + travel[3]) / 2);
+            for (int i = 0; i < 4; i++)
+            {
+                var wheel = state[$"wheel-{i}"]!;
+                Check.That(travel[i] is > -.2 and < .22, (tick, i, wheel));
+                Check.That((bool)wheel["grounded"]! ? (double)wheel["traction"]! <= 1.4 * (double)wheel["load"]! + 1 : (double)wheel["load"]! == 0, (tick, i, wheel));
+            }
+        }
+        Check.That(twist > .28, twist);
+        Check.That((double)State(frames, 2311)["truck"]!["along"]! > 244 && Math.Abs((double)State(frames, 2311)["truck"]!["speed"]!) < .1, "parked");
+        foreach (var (tick, ground) in new[] { (1, "dirt"), (1100, "gravel"), (1300, "dirt") })
+            Check.Equal(ground, (string)State(frames, tick)["truck"]!["on"]!);
+    }
+    {
         // The river carries the crates to the cove, the tide lifts the boat, and the boulder splashes.
         var (_, frames) = Replay("Tidewater", 2879);
         var events = frames.SelectMany(f => f!["events"]!.AsArray().Select(e => (Tick: (int)f["tick"]!, Kind: (string)e!["kind"]!, Id: (string)e["objectId"]!))).ToArray();
@@ -291,7 +362,7 @@ return await Check.Run(() =>
     }
     // The generators for these films previously collapsed whole rows of triangles.
     foreach (var name in new[] { "Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold",
-        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Tinderbox", "Cloister", "Courtyard", "AfterTheRain", "Ridgeway", "Tidewater" })
+        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Tinderbox", "Cloister", "Courtyard", "Ridgeway", "Overland", "Tidewater", "Tumbledown" })
     {
         var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", name), "--no-build", "--tick", 60],
             Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
@@ -300,7 +371,7 @@ return await Check.Run(() =>
         Check.That(!Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (name, report["issues"]));
     }
     Console.WriteLine("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, " +
-        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Tinderbox, Cloister, Courtyard, After the Rain, Ridgeway, Tidewater and the Drillyard drill.");
+        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Tinderbox, Cloister, Courtyard, Ridgeway, Overland, Tidewater, Tumbledown and the Drillyard drill.");
     return Task.CompletedTask;
 });
 

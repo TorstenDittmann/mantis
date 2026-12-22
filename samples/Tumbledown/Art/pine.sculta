@@ -1,0 +1,9 @@
+# Highland pine, about four metres tall.
+def needle(s) = s | mat("Needles",color=(.075,.15,.07))
+def tip(s) = s | mat("Young needles",color=(.13,.22,.085))
+Trunk = cyl(.13,1.1,segs=7,z0=-.2) | mat("Bark",color=(.2,.13,.085))
+Skirt = needle(cone(1.05,.25,1.35,segs=11,z0=.6))
+Lower = tip(cone(.9,.18,1.25,segs=10,z0=1.25) | rot(0,0,17))
+Middle = needle(cone(.72,.12,1.15,segs=9,z0=1.95) | rot(0,0,40))
+Upper = tip(cone(.52,.06,1.0,segs=8,z0=2.65) | rot(0,0,9))
+Crown = needle(cone(.32,.01,.95,segs=7,z0=3.3) | rot(0,0,28))

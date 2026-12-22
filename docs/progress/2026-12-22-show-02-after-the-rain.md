@@ -10,7 +10,7 @@ The scene joins screen reflections with four computed probes (GFX-07), eleven la
 Wet against dry stone: paving 13.9, walls 3.2 of 255. The darkest tenth is 13 in clear air and 33 in mist
 The walk changes wet paving by 3.3 and dry paving by 1.0 of 255
 Lanterns offscreen: the picture averages 55.6 33.6 17.9 with traced reflections and 56.9 34.9 19.0 without
-The shadow handover changes the picture by 3.45, the ticks around it by up to 4.31 of 255
+Between two lanterns a tick changes the picture by 3.44 of 255, and at most by 4.32
 Desktop and browser differ by 0.39 to 0.67 of 255 on average over four frames
 ```
 
