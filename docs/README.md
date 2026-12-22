@@ -62,6 +62,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [A live browser page](live.md) that swaps in code and asset edits while the scene runs, for watching agents work
 - [Side-by-side reviews](replay.md#review-a-change) with a shared timeline, event history and playable browser builds
 - [Object picking and camera bookmarks](picking.md), [render pass captures and pixel inspection](render-debug.md)
+- [Frame traces](frame-traces.md) that explain why a window or page stuttered
 - [CPU geometry audits](geometry-audit.md) and [frame profiling](render-profiling.md) with per-pass GPU timings on supported hardware
 - [MCP server](agents.md) for coding agents to build, run, inspect, compare and export projects
 

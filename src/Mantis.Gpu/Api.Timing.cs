@@ -29,6 +29,9 @@ public static unsafe partial class Api
         // Calibration: CPU submit time and first GPU tick of recent frames, oldest first.
         public readonly Queue<(long Cpu, ulong Gpu)> Samples = new();
         public double TickNanoseconds;
+        // Results by the frame number the host gave, oldest first, until it takes them.
+        public readonly Queue<(long Frame, ulong[] Ticks)> Done = new();
+        public ulong[] Spare = [];
 
         public TimingFrame? Take()
         {
@@ -37,6 +40,7 @@ public static unsafe partial class Api
                 {
                     frame.State = TimingFrame.Recording;
                     frame.Count = 0;
+                    frame.Number = -1;
                     return frame;
                 }
             return null;
@@ -49,6 +53,7 @@ public static unsafe partial class Api
         public nint QuerySet, Resolved, Readback;
         public readonly int[] Slots = new int[TimedPassLimit];
         public int Count;
+        public long Number = -1;
         public long SubmittedAt;
         public volatile int State;
         public GCHandle Self;
@@ -142,6 +147,39 @@ public static unsafe partial class Api
         Get<CommandBuffer>(commandBuffer).TimingSlot = slot;
     }
 
+    /// <summary>Number the frame a command buffer draws, so <see cref="TakeGPUFrameTicks"/> can say whose times it returns.</summary>
+    public static void SetGPUTimingFrame(nint commandBuffer, long frame)
+    {
+        if (Get<CommandBuffer>(commandBuffer).Timing is { } timing) timing.Number = frame;
+    }
+
+    /// <summary>
+    /// Take the next numbered frame's GPU ticks per slot, oldest first, without waiting. Returns false when none has
+    /// arrived. A frame drawn while every timing buffer was in flight never arrives. The tick length is zero until a
+    /// second of frames has calibrated it.
+    /// </summary>
+    public static bool TakeGPUFrameTicks(nint device, Span<ulong> ticks, out long frame, out double tickNanoseconds)
+    {
+        var owner = Get<Device>(device);
+        (frame, tickNanoseconds) = (-1, 0);
+        if (owner.Timing is not { } timing) return false;
+        if (timing.Done.Count == 0)
+        {
+            N.Wgpu.DevicePoll(owner.Handle, 0, null);
+            N.Wgpu.InstanceProcessEvents(owner.Instance);
+            Collect(timing);
+        }
+        tickNanoseconds = timing.TickNanoseconds;
+        if (!timing.Done.TryDequeue(out var done)) return false;
+        done.Ticks.CopyTo(ticks);
+        frame = done.Frame;
+        timing.Spare = done.Ticks;
+        return true;
+    }
+
+    /// <summary>The calibrated length of one GPU timestamp tick in nanoseconds, or zero before calibration.</summary>
+    public static double GetGPUTickNanoseconds(nint device) => Get<Device>(device).Timing?.TickNanoseconds ?? 0;
+
     /// <summary>
     /// The GPU milliseconds each slot's passes took in the most recent frame whose timestamps have
     /// arrived, and the calibrated length of one timestamp tick in nanoseconds. False until the
@@ -176,6 +214,15 @@ public static unsafe partial class Api
             {
                 ulong first = ExclusiveTicks(new ReadOnlySpan<ulong>(ticks, 2 * frame.Count), frame.Slots.AsSpan(0, frame.Count), sums);
                 sums.CopyTo(timing.LatestTicks);
+                if (frame.Number >= 0)
+                {
+                    // A host that never takes results reuses the oldest.
+                    var ticksOf = timing.Done.Count >= 2 * TimingFramesInFlight ? timing.Done.Dequeue().Ticks
+                        : timing.Spare.Length > 0 ? timing.Spare : new ulong[GPUTimingSlotCount];
+                    if (ReferenceEquals(ticksOf, timing.Spare)) timing.Spare = [];
+                    sums.CopyTo(ticksOf);
+                    timing.Done.Enqueue((frame.Number, ticksOf));
+                }
                 timing.Have = true;
                 timing.LatestSubmit = frame.SubmittedAt;
                 if (first != ulong.MaxValue) Calibrate(timing, frame.SubmittedAt, first);

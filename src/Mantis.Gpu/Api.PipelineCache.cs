@@ -219,6 +219,13 @@ public static unsafe partial class Api
     /// </summary>
     public static bool TakeGPUHeldDraws() => W.IsBrowser && N.Browser.TakeHeldDraws();
 
+    /// <summary>
+    /// Pipelines compiled at first use since the device opened, and the time that took, without the cost of
+    /// <see cref="GetGPUPipelineStats"/>. The browser compiles on its own threads, so it reports only the time of the calls.
+    /// </summary>
+    public static (int Compiled, double CompileMs) GetGPUPipelineCompiles(nint device) =>
+        Get<Device>(device).Pipelines is var c ? (c.Compiled, c.CompileMs) : default;
+
     /// <summary>Pipeline creation counters for the device. In the browser they come from the page's cache.</summary>
     public static GPUPipelineStats GetGPUPipelineStats(nint device)
     {
