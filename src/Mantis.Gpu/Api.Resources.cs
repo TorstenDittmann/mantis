@@ -327,8 +327,15 @@ public static unsafe partial class Api
             code = source;
             length = source.Length;
         }
-        nint module = Module(owner, code, out var hash);
-        if (module == 0) return 0;
+        nint module = 0;
+        string? hash = null;
+        byte[]? text = null;
+        if (owner.Plan.Recording)
+        {
+            text = code.ToArray();
+            if (owner.Cache != null) hash = Hash(code);
+        }
+        else if ((module = Module(owner, code, out hash)) == 0) return 0;
         return Handle(new Shader
         {
             Module = module,
@@ -339,7 +346,8 @@ public static unsafe partial class Api
             Volumes = info.VolumeSlots,
             DepthArrays = info.DepthArraySlots,
             Entry = entrypoint,
-            Hash = hash
+            Hash = hash,
+            Code = text
         });
     }
 
@@ -350,7 +358,7 @@ public static unsafe partial class Api
     {
         if (shader == 0) return;
         // Pipelines keep their own reference to the module.
-        W.ShaderModuleRelease(Get<Shader>(shader).Module);
+        if (Get<Shader>(shader).Module is not 0 and var module) W.ShaderModuleRelease(module);
         Free(shader);
     }
 
@@ -361,8 +369,10 @@ public static unsafe partial class Api
         var owner = Get<Device>(device);
         var vertex = Get<Shader>(info.VertexShader);
         var fragment = Get<Shader>(info.FragmentShader);
-        W.ShaderModuleAddRef(vertex.Module);
-        W.ShaderModuleAddRef(fragment.Module);
+        if (vertex.Module != 0) W.ShaderModuleAddRef(vertex.Module);
+        else vertex = vertex.Copy();
+        if (fragment.Module != 0) W.ShaderModuleAddRef(fragment.Module);
+        else fragment = fragment.Copy();
         var pipeline = new Pipeline
         {
             Device = owner,
@@ -379,6 +389,8 @@ public static unsafe partial class Api
         pipeline.Recipe = owner.Cache != null ? Recipe(pipeline) : null;
         // Validate the default variant now, so an unsupported pipeline fails at creation like SDL.
         var handle = Handle(pipeline);
+        // While planning, only the variants that draws ask for are compiled, and later.
+        if (owner.Plan.Recording || info.AtFirstDraw) return handle;
         if (Build(pipeline, DefaultSignature(fragment), DefaultSignature(vertex)) == null)
         {
             ReleaseGPUGraphicsPipeline(device, handle);
@@ -393,8 +405,9 @@ public static unsafe partial class Api
         var owned = Get<Pipeline>(pipeline);
         foreach (var variant in owned.Variants.Values) W.RenderPipelineRelease(variant.Handle);
         owned.Variants.Clear();
-        W.ShaderModuleRelease(owned.Vertex.Module);
-        W.ShaderModuleRelease(owned.Fragment.Module);
+        owned.Released = true;
+        if (owned.Vertex.Module != 0) W.ShaderModuleRelease(owned.Vertex.Module);
+        if (owned.Fragment.Module != 0) W.ShaderModuleRelease(owned.Fragment.Module);
         Free(pipeline);
     }
 

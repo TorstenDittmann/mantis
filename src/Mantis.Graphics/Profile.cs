@@ -169,6 +169,18 @@ public partial class GpuHost
         json.WriteBoolean("deferred", pipelines.Deferred);
         json.WriteNumber("maxCompileMs", pipelines.MaxCompileMs);
         json.WriteNumber("slowCompiles", pipelines.SlowCompiles);
+        json.WriteNumber("prepared", pipelines.Prepared);
+        json.WriteNumber("preparedMs", pipelines.PreparedMs);
+        // The builds that hurt most, by name. BuiltPipelines has them all.
+        json.WriteStartArray("slowest");
+        foreach (var build in BuiltPipelines.Where(b => !b.Prepared).OrderByDescending(b => b.Ms).Take(8))
+        {
+            json.WriteStartObject();
+            json.WriteString("name", build.Name);
+            json.WriteNumber("ms", Math.Round(build.Ms, 3));
+            json.WriteEndObject();
+        }
+        json.WriteEndArray();
         json.WriteEndObject();
     }
 

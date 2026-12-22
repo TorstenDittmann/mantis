@@ -35,6 +35,8 @@ public static unsafe partial class Api
         public string AdapterKey = "unknown", DriverStamp = "";
         public PipelineCache? Cache;
         public readonly PipelineCounters Pipelines = new();
+        // Pipelines found but not compiled yet. See Api.Prepare.cs.
+        public readonly PipelinePlan Plan = new();
     }
 
     private sealed class Texture
@@ -116,6 +118,11 @@ public static unsafe partial class Api
         public string Entry = "main";
         // The SHA-256 of the WGSL text, kept only while a pipeline cache is open.
         public string? Hash;
+        // The WGSL text while Module is still 0, for a shader created while planning.
+        public byte[]? Code;
+
+        // A pipeline that loads the module itself needs an object of its own to hold it.
+        public Shader Copy() => (Shader)MemberwiseClone();
     }
 
     private sealed class Pipeline
@@ -130,6 +137,7 @@ public static unsafe partial class Api
         public readonly Dictionary<(ulong, ulong), Variant> Variants = [];
         // Shader identities and fixed-function state, when a pipeline cache is open.
         public byte[]? Recipe;
+        public bool Released;
     }
 
     private sealed class Variant

@@ -1,0 +1,11 @@
+**Shader builds no longer stall play.** Fixes three reports from a game built on Mantis.
+
+- **A frame without lighting threw every lit program away.** Programs now go back to a [pool](../../src/Mantis.Graphics/PipelinePool.cs) keyed by shader, state, target format and sample count, so a menu between two lit frames compiles nothing. The same covers changes of the sample count and surface shaders that leave a scene and return.
+- **A window with temporal anti-aliasing built every shader twice.** The auto preset no longer multisamples a scene with `Scene.Temporal`. The choice follows each lit scene, so a game that turns TAA off gets MSAA back. `LoopOptions.AntialiasLitScenes` decides in code what only `MANTIS_MSAA` could before.
+- **A game could not build its shaders ahead of time.** [`GpuHost.Prepare(scene)`](../pipeline-cache.md#prepare-what-a-game-will-need) finds what a scene needs without showing it, and `BuildPrepared` builds it a few milliseconds at a time with the count left. It covers what is behind the camera, moving casters and camera cuts. `BuiltPipelines`, the frame trace and the profile name each pipeline.
+
+Testing found two more. The first lamp or rain map changed the format of a bound texture, which compiled every lit program again; a frame without lamps now binds a placeholder of the same format. And every specialized lit program compiled twice, once to validate it with textures it never draws with; it now compiles once, at its first draw.
+
+Verification on Lavapipe: `dotnet run tests/shader-stalls.cs` prepares three skies (25 pipelines). A menu, rain, fog, a camera turn and a change of anti-aliasing then compile nothing, and pixels match an unprepared run within 1/255. `dotnet run tests/pipeline-cache-smoke.cs` prepares its 13 steps on the desktop and in Chromium with SwiftShader. Lavapipe finishes part of its own compilation at a pipeline's first draw, so the first prepared frame still costs more there. No GPU, Mac or real window was tested.
+
+Limits: a window without TAA that misses its frame budget still builds single-sampled programs when adaptive multisampling gives up. Set `AntialiasLitScenes` to avoid that. Related: [#132](https://github.com/TorstenDittmann/mantis/issues/132).

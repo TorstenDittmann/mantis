@@ -16,7 +16,7 @@ namespace Mantis.Probe;
 
 // Surface is a prepared surface file, base64. Effects lists the steps to draw, in order.
 internal sealed record Fixture(string Surface, string[] Effects);
-internal sealed record Step(string Effect, double Ms, int Compiled, int Hits, double CompileMs, string[] Active);
+internal sealed record Step(string Effect, double Ms, int Compiled, int Hits, double CompileMs, string[] Active, string[] Built);
 internal sealed record Opened(double OpenMs, bool Cache, int Loaded, int Pruned, int Warmed, double WarmMs, string? Invalidated, string? Directory);
 internal sealed record Totals(int Compiled, int Hits, double CompileMs, int Entries, int ModulesReused, int ModulesCompiled, string? Error);
 
@@ -80,6 +80,11 @@ internal static partial class Program
         // Retain the fitted sun projections across camera motion, as a game would.
         var scene = Courtyard;
         scene.Batches.Clear();
+        // Prepare looks at every step before the first one draws.
+        (scene.SunShadows, scene.AmbientOcclusion, scene.Reflections, scene.Temporal) = (null, null, null, null);
+        (scene.HdrExposure, scene.Bloom, scene.AutoExposure, scene.Grading) = (null, null, null, null);
+        (scene.DepthOfField, scene.MotionBlur, scene.Atmosphere, scene.Weather) = (null, null, null, null);
+        scene.LocalLights = [];
         scene.ViewProjection = Matrix4x4.CreateLookAt(eye, new(0, .8f, -2), Vector3.UnitY)
             * Matrix4x4.CreatePerspectiveFieldOfView(.9f, 1.5f, .1f, 60);
         scene.Lighting = new Lighting(Matrix4x4.Identity, new(eye, .5f + frame * .02f),
@@ -144,6 +149,17 @@ internal static partial class Program
     [JSExport]
     public static void Setup(string json) => _fixture = JsonSerializer.Deserialize(json, ProbeJson.Default.Fixture)!;
 
+    // Find the pipelines of every step, then build them. Both return how many are left.
+    [JSExport]
+    public static int Prepare()
+    {
+        for (int step = 0; step < _fixture.Effects.Length; step++) Renderer.Host.Prepare(Build(step, 0));
+        return Renderer.Host.PendingPipelines;
+    }
+
+    [JSExport]
+    public static int BuildPrepared() => Renderer.Host.BuildPrepared();
+
     [JSExport]
     public static int Steps() => _fixture.Effects.Length;
 
@@ -170,7 +186,7 @@ internal static partial class Program
 #else
     // Arguments: width, height, the cache folder or "off", and the sessions an unused entry survives. Prints one
     // line when the host opens, one per step and the totals. Each step draws its first frame timed, then a second
-    // frame saved as <step>.png.
+    // frame saved as <step>.png. A fifth argument prepares every step first.
     public static void Main(string[] args)
     {
         int width = int.Parse(args[0]), height = int.Parse(args[1]);
@@ -182,9 +198,15 @@ internal static partial class Program
         var p = host.Pipelines;
         Console.WriteLine(JsonSerializer.Serialize(new Opened(Stopwatch.GetElapsedTime(open).TotalMilliseconds, p.Enabled,
             p.Loaded, p.Pruned, p.Warmed, p.WarmMs, p.Invalidated, p.Directory), ProbeJson.Default.Opened));
+        if (args.Length > 4)
+        {
+            for (int step = 0; step < _fixture.Effects.Length; step++) host.Prepare(Build(step, 0));
+            if (host.BuildPrepared(double.PositiveInfinity) != 0) throw new InvalidOperationException("Pipelines are left to build.");
+        }
         for (int step = 0; step < _fixture.Effects.Length; step++)
         {
             var before = host.Pipelines;
+            int built = host.BuiltPipelines.Count;
             long start = Stopwatch.GetTimestamp();
             host.Draw(Build(step, 0));
             double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
@@ -192,7 +214,8 @@ internal static partial class Program
             CheckLayers(host, step);
             host.Draw(Build(step, 1), $"{step}.png");
             Console.WriteLine(JsonSerializer.Serialize(new Step(_fixture.Effects[step], ms, after.Compiled - before.Compiled,
-                after.Hits - before.Hits, after.CompileMs - before.CompileMs, [.. host.ActiveEffects]), ProbeJson.Default.Step));
+                after.Hits - before.Hits, after.CompileMs - before.CompileMs, [.. host.ActiveEffects],
+                [.. host.BuiltPipelines.Skip(built).Select(b => b.Name)]), ProbeJson.Default.Step));
         }
         p = host.Pipelines;
         Console.WriteLine(JsonSerializer.Serialize(new Totals(p.Compiled, p.Hits, p.CompileMs, p.Entries, p.ModulesReused, p.ModulesCompiled, p.Error),

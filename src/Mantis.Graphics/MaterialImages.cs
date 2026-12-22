@@ -87,7 +87,7 @@ public partial class GpuHost
     {
         foreach (var (key, sampler) in _samplers)
         {
-            if (_neededSamplers.Contains(key)) continue;
+            if (_preparing || _neededSamplers.Contains(key)) continue;
             ReleaseGPUSampler(_device, sampler);
             _samplers.Remove(key);
         }
@@ -96,7 +96,7 @@ public partial class GpuHost
 
         foreach (var (key, image) in _images)
         {
-            if (_neededImages.ContainsKey(key)) continue;
+            if (_preparing || _neededImages.ContainsKey(key)) continue;
             _images.Remove(key);
             if (UploadCacheLimit <= 0 || !Retain(new(new(key.Image, key.Srgb), default, image)))
                 ReleaseGPUTexture(_device, image.Handle);

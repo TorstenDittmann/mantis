@@ -58,6 +58,12 @@ public static unsafe partial class Api
         /// <summary>Shader modules reused from the cache and compiled at use.</summary>
         public int ModulesReused { get; init; }
         public int ModulesCompiled { get; init; }
+        /// <summary>
+        /// Pipelines compiled ahead of their first draw by <see cref="BuildGPUPlannedPipelines"/>, and the time it took.
+        /// <see cref="Compiled"/> leaves them out, except in the browser, where the page counts both.
+        /// </summary>
+        public int Prepared { get; init; }
+        public double PreparedMs { get; init; }
         /// <summary>Entries the cache holds now.</summary>
         public int Entries { get; init; }
         /// <summary>The last error reading or writing the cache folder, which turns the cache off.</summary>
@@ -66,8 +72,10 @@ public static unsafe partial class Api
 
     private sealed class PipelineCounters
     {
-        public int Hits, Compiled, ModulesReused, ModulesCompiled, Loaded, Pruned, Warmed, SlowCompiles;
-        public double CompileMs, WarmMs, MaxCompileMs;
+        public int Hits, Compiled, ModulesReused, ModulesCompiled, Loaded, Pruned, Warmed, SlowCompiles, Prepared;
+        public double CompileMs, WarmMs, MaxCompileMs, PreparedMs;
+        public bool Preparing;
+        public readonly List<GPUPipelineBuild> Builds = [];
         public string? Invalidated, Error;
     }
 
@@ -251,6 +259,8 @@ public static unsafe partial class Api
             SlowCompiles = c.SlowCompiles,
             ModulesReused = c.ModulesReused,
             ModulesCompiled = c.ModulesCompiled,
+            Prepared = c.Prepared,
+            PreparedMs = c.PreparedMs,
             Entries = owner.Cache?.Entries.Count ?? 0,
             Error = c.Error
         };
@@ -279,6 +289,8 @@ public static unsafe partial class Api
             // The browser compiles off the calling thread, so only the page knows which pipelines were new.
             Compiled = Int("compiled"),
             CompileMs = local.CompileMs,
+            Prepared = local.Prepared,
+            PreparedMs = local.PreparedMs,
             ModulesReused = Int("modulesReused"),
             ModulesCompiled = Int("modulesCompiled"),
             Entries = Int("entries"),
@@ -570,12 +582,16 @@ public static unsafe partial class Api
             }
             return new Variant { Handle = warm, VertexTextures = vertexTextures, FragmentTextures = fragmentTextures };
         }
+        double modules = device.Pipelines.CompileMs;
+        if (!LoadModule(device, pipeline.Vertex) || !LoadModule(device, pipeline.Fragment)) return null;
+        modules = device.Pipelines.CompileMs - modules;
         long start = Stopwatch.GetTimestamp();
         var variant = Compile(pipeline, fragmentSignature, vertexSignature);
         double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         device.Pipelines.CompileMs += ms;
         if (variant == null) return null;
         device.Pipelines.Compiled++;
+        device.Pipelines.Builds.Add(new(pipeline.Info.Name ?? "unnamed", ms + modules, device.Pipelines.Preparing));
         device.Pipelines.MaxCompileMs = Math.Max(device.Pipelines.MaxCompileMs, ms);
         if (ms > SlowCompileMs) device.Pipelines.SlowCompiles++;
         // A deferred warm-up skips a recipe compiled here.

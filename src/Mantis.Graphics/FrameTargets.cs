@@ -112,13 +112,15 @@ public partial class GpuHost
     private void ReleaseLighting()
     {
         ReleaseLitColor();
-        if (_shadowPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _shadowPipeline);
-        if (_cutoutPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _cutoutPipeline);
+        if (_shadowPipeline != 0) ReleasePipeline(_shadowPipeline);
+        if (_cutoutPipeline != 0) ReleasePipeline(_cutoutPipeline);
         _cutoutPipeline = 0;
         ReleaseCulled(_cutoutCulled);
         ReleaseTarget(_localAtlas);
         _localAtlas = 0;
         ReleaseLightData(_lightData);
+        if (_noLightData != 0) ReleaseGPUTexture(_device, _noLightData);
+        _noLightData = 0;
         ReleaseTarget(_shadowMap);
         _shadowPipeline = _shadowMap = 0;
         LayeredSunDepth = false;

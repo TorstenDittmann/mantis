@@ -340,6 +340,8 @@ internal static unsafe partial class Browser
     public static partial nint DeviceCreatePipelineLayout(nint device, nint descriptor);
     [JSImport("deviceCreateRenderPipeline", Module)]
     public static partial nint DeviceCreateRenderPipeline(nint device, nint descriptor, bool mayWait);
+    [JSImport("compilingPipelines", Module)]
+    public static partial int CompilingPipelines();
     [JSImport("takeHeldDraws", Module)]
     public static partial bool TakeHeldDraws();
     [JSImport("deviceCreateSampler", Module)]

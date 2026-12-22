@@ -687,6 +687,8 @@ const imports = {
         });
         return id;
     },
+    // Pipelines requested in the background that have not finished compiling.
+    compilingPipelines: () => compiling.background ? compiling.started - compiling.finished : 0,
     // Whether the frame recorded since the last call left out draws whose pipeline was still compiling.
     takeHeldDraws: () => {
         compiling.held = compiling.skipped;
