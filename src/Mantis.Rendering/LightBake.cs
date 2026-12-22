@@ -25,6 +25,8 @@ public sealed class LightBake
 
     /// <summary>Unit direction to the sun. Zero turns it off. Copy it from Lighting.SunExposure.</summary>
     public Vector3 Sun { get; init; }
+    /// <summary>Linear color and brightness of the sun. Copy it from <see cref="Scene.SunLight"/>.</summary>
+    public Vector3 SunLight { get; init; } = Vector3.One;
     /// <summary>The scene's environment. Null bakes the constant ambient light that such a scene draws with.</summary>
     public EnvironmentLighting? Environment { get; init; }
     /// <summary>Local lights that never change. Their bounces are baked. Leave out lights that flicker or move.</summary>
@@ -82,6 +84,8 @@ public sealed class LightBake
         static bool Finite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
         if (!Finite(Sun) || Sun != Vector3.Zero && MathF.Abs(Sun.Length() - 1) > .01f)
             throw new ArgumentException($"Light bake '{Id}': expected a unit sun direction or zero.");
+        if (!Finite(SunLight) || SunLight.X < 0 || SunLight.Y < 0 || SunLight.Z < 0)
+            throw new ArgumentException($"Light bake '{Id}': expected finite nonnegative sunlight.");
         if (!(TexelsPerMeter is > 0 and <= 64)) throw new ArgumentException($"Light bake '{Id}': expected TexelsPerMeter in (0, 64].");
         if (Samples is < 16 or > 65536) throw new ArgumentException($"Light bake '{Id}': expected Samples in [16, 65536].");
         if (Bounces is < 1 or > 16) throw new ArgumentException($"Light bake '{Id}': expected Bounces in [1, 16].");

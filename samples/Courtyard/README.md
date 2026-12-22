@@ -81,11 +81,14 @@ Rain draws its streaks as thin transparent quads instead of the engine's own, wh
 - [Sounds.cs](Sounds.cs) synthesizes the fountain, rain, fire, footsteps and mechanisms.
 - [Route.cs](Route.cs) is the recorded input, written as legs. [Game.cs](Game.cs) holds the rules, cameras and state.
 
+**Reference images.** [docs/courtyard](../../docs/courtyard) holds one 1280 × 720 image per seed at ticks 460, 1860, 2003, 2240 and 2600, and a clip per condition of the climb, the arch and the door. Lavapipe rendered them from commit fb2860e with the standard preset, and Torsten Dittmann approved them on 2026-12-22. Each image needs eight ticks of history, so render it with `mantis sequence --project samples/Courtyard --seed 2 --tick 1995 --until 2003 --width 1280 --height 720 --out DIR` and compare the last frame. A second run on the same machine gave identical pixels. Between desktop and browser the route test allows an average difference of 3/255.
+
 **Provenance.** The code, the layout of the square, the sounds and the two models from [Threshold](../Threshold/README.md), `courtyard.glb` and `lantern.glb`, are made for Mantis and ship under the repository's [MIT license](../../LICENSE). `Art/lantern.sculta` rebuilds the lantern, and the doorway comes from [create_door.py](../Threshold/Art/create_door.py). The traveller, plants, furniture and photographed surfaces are CC0. [ASSETS.md](ASSETS.md) names every source and the commands that rebuild the files. The iron and linen finishes are generated from [Art/finishes.json](Art/finishes.json) with pinned seeds. The interface uses Noto Sans under the [SIL Open Font License](Assets/ui-OFL.txt).
 
 ## Known limits
 
 - Feet are not fitted to the stair treads, so a foot can cut slightly into a step on the way down.
 - The first frame after a camera cut has no history. In rain its reflections appear one frame later.
-- Frame time misses the target of p95 at or below 16.67 ms at 1920 × 1080, standard preset, on an Apple M3 Pro. Commit 1c9b761 measured a p95 of 21.5 ms in daylight, 29.5 ms at sunset and 33.4 ms in rain over the full route. Later commits removed the lamps' shadows and the haze in rain and are not measured yet.
+- Frame time misses the target of p95 at or below 16.67 ms at 1920 × 1080, standard preset, on an Apple M3 Pro. Commit 1c9b761 measured a p95 of 21.5 ms in daylight, 29.5 ms at sunset and 33.4 ms in rain over the full route. Later commits removed the lamps' shadows and the haze in rain. They were not measured. Torsten Dittmann accepted the frame rate after playing commit 7e93ae1 on that Mac.
+- In rain, small bright specks flicker on the wet setts close to the camera.
 - The first frame takes about 2.5 seconds on that Mac, because it decodes the textures and bakes the environment maps.

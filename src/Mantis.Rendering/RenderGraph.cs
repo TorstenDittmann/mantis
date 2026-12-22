@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Mantis.Rendering;
 
 /// <summary>
@@ -146,6 +148,11 @@ public static class RenderGraph
     {
         ArgumentNullException.ThrowIfNull(scene);
         int key = scene.Lighting.HasValue ? Lit : 0;
+        if (!Light(scene.SunLight))
+            throw new ArgumentOutOfRangeException(nameof(scene.SunLight), "Expected finite nonnegative sunlight.");
+        if (!Light(scene.BakedLightTint))
+            throw new ArgumentOutOfRangeException(nameof(scene.BakedLightTint), "Expected a finite nonnegative tint.");
+        bool tinted = scene.SunLight != Vector3.One || scene.BakedLight != null && scene.BakedLightTint != Vector3.One;
         ArgumentNullException.ThrowIfNull(scene.LocalLights);
         if (scene.LocalLights.Length > LocalLight.Limit)
             throw new ArgumentException($"A scene accepts at most {LocalLight.Limit} local lights.");
@@ -317,6 +324,10 @@ public static class RenderGraph
                 && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 && !lit.ReadsBakedLight)
                 throw new ArgumentException($"Surface '{lit.Name}' was prepared before surface shaders could read " +
                     "Scene.BakedLight. Run mantis prepare with the current SDK.");
+            if (tinted && batch.Mesh.Shading is { Shader: { Unlit: false } colored } && scene.Lighting.HasValue
+                && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 && !colored.ReadsSunLight)
+                throw new ArgumentException($"Surface '{colored.Name}' was prepared before surface shaders could read " +
+                    "Scene.SunLight. Run mantis prepare with the current SDK.");
             if (batch.Data is { } data && data.Length != batch.Instances.Length)
                 throw new ArgumentException($"Batch.Data holds {data.Length} entries for {batch.Instances.Length} instances.");
             if (batch.Mesh is { Surface: Surface.Sky, Shading: { } sky } && (!sky.Shader.Unlit || batch.Mesh.Maps != null))
@@ -366,6 +377,8 @@ public static class RenderGraph
             if ((batch.Passes & RenderPass.Overlay) != 0) key |= Hud;
         }
         return Volatile.Read(ref Plans[key]) ?? AddPlan(key);
+
+        static bool Light(Vector3 c) => c.X is >= 0 and <= 65504 && c.Y is >= 0 and <= 65504 && c.Z is >= 0 and <= 65504;
     }
 
     private static RenderPlan AddPlan(int key)

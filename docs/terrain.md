@@ -75,6 +75,53 @@ void surface(inout Surface s, SurfaceInput i) {
 
 Every tile gets its own small weight texture with two texels per quad (`WeightDetail`). The weights come from the full grid, so they stay the same at every detail level, and neighboring tiles hold the same values on their shared edge. A tile's weights are computed again after an edit. Call `Clear` when a mask changes without one. Three textures remain for the ground itself, and two more can be [globals](surface-shaders.md#share-global-values). [Ridgeway's function](../samples/Ridgeway/Art/ground.glsl) blends by detail height, projects rock from the sides and mixes two texture sizes to hide repetition from afar.
 
+## Scatter plants
+
+```csharp
+var pines = new TerrainScatter(seed: 3, spacing: 3.2f, (position, slope) =>
+    slope > .6f || road.Coverage(position.X, position.Z) > 0 ? 0 : groves.Height(position.X, position.Z))
+    { MinScale = .7f, MaxScale = 1.5f };
+var trees = new List<ScatterPoint>();
+pines.Collect(terrain, from, to, trees);      // For collision, navigation or gameplay.
+```
+
+A `TerrainScatter` offers one place per cell of a world grid. The density function decides with a chance from 0 to 1 whether something stands there. Return 0 on roads, water and building sites. The result depends only on the seed, the density and the ground. A tile finds the same plants whenever it loads, and drawing and gameplay agree.
+
+`TerrainFoliage` draws them:
+
+```csharp
+var foliage = new TerrainFoliage(terrain,
+    new FoliageLayer(grass, new FoliageLevel(0, tuft), new FoliageLevel(.02f, simpleTuft))
+        { Reach = 75, Dense = .35f, Tilt = 1, Sway = .11f },
+    new FoliageLayer(pines, new FoliageLevel(0, pine), new FoliageLevel(.05f, lowPine), new FoliageLevel(.14f, farPine))
+        { Reach = 260, Dense = .7f, Shadow = cone, ShadowReach = 110 });
+
+// Each frame, after setting the scene's camera and lighting. Places up to 3 new tiles per frame.
+foliage.Append(scene, maxTiles: 3);
+```
+
+Tiles within a layer's `Reach` are placed once and stay on the GPU, in a [resident scene](visibility.md). A compute pass picks the visible plants and a level for each, by its error in pixels. Edits place the plants of the changed tiles again. Four things keep a forest cheap:
+
+- **Levels.** The second number of a level is its error in world units, as in [mesh details](mesh-details.md).
+- **Thinning.** Up to `Dense` × `Reach` all plants are drawn. From there to `Reach` they disappear one by one.
+- **Shadows.** Only `Shadow` casts, on tiles within `ShadowReach`. Without a vertex function on that mesh, the sun's maps are only drawn again when the camera moves far enough or tiles change.
+- **Reach per layer.** Grass can end long before trees.
+
+With a surface shader, `i.instance.rgb` is the plant's `Tint` and `i.instance.w` the distance at which it disappears. [Ridgeway's vertex function](../samples/Ridgeway/Art/sway.glsl) uses it to shrink plants before they go. Set `Sway` to the largest distance that the function moves a vertex away from the resting plant.
+
+### What it saves
+
+`tests/foliage-smoke.cs` walks through a forest with 37,777 plants on a 200 m wide terrain. The numbers are means over four stops, for a 480 × 270 image and three shadow cascades, including the ground:
+
+| | Draws | Color triangles | Shadow triangles | Transforms | GPU lists |
+| --- | --- | --- | --- | --- | --- |
+| All plants in plain batches | 104 | 196,719 | 187,433 | 3.0 MB | none |
+| `TerrainFoliage`, one level, same picture | 97 | 150,109 | 128,441 | 3.1 MB | 3.0 MB |
+| With levels, thinning and simple shadows | 110 | 24,189 | 73,354 | 3.0 MB | 2.9 MB |
+| The same, selected on the CPU | 363 | 31,777 | 73,354 | 3.0 MB | none |
+
+The first two rows give identical pixels, as do the last two. While the camera holds still, nothing is uploaded and no shadow is drawn. The CPU keeps the transforms twice. Each level stores its own copy of them, so prefer two levels for dense grass.
+
 ## Walk and climb
 
 ```csharp
@@ -119,6 +166,8 @@ Measured in .NET on a shared cloud Linux x64 machine with eight octaves of noise
 | Trace a ray of up to 300 units | 0.013 ms |
 | Append 94 visible tiles with cached meshes | 0.1 ms |
 
+Placing 55,938 plants of two layers in one frame took 75 ms. While moving with one new tile per frame, `TerrainFoliage.Append` took 0.2 ms on average and up to 4.4 ms.
+
 Noise is most of the cost of a tile. Weights for four materials add 0.24 ms per tile when it is first drawn or changes, and 17 KB. WebAssembly has not been measured.
 
 ## Limits
@@ -129,6 +178,7 @@ Noise is most of the cost of a tile. Weights for four materials add 0.24 ms per 
 - Detail levels switch at once. Keep `LodPixelError` near one pixel to hide it.
 - Heights are limited to ±8,192 units and positions to ±131,072 units.
 - Coarse levels also cast the shadows.
+- Plants without a vertex function that shrinks them pop at their distance, and detail levels of plants switch at once.
 - Weight textures have no mip levels. From very far away, a path narrower than a pixel can flicker.
 
 ## Verify a change
@@ -137,6 +187,7 @@ Noise is most of the cost of a tile. Weights for four materials add 0.24 ms per 
 dotnet test tests/Mantis.Tests -c Release --filter "FullyQualifiedName~Terrain|FullyQualifiedName~NavMeshTests"
 dotnet run tests/terrain-smoke.cs
 dotnet run tests/ground-smoke.cs
+dotnet run tests/foliage-smoke.cs
 dotnet run tests/examples-smoke.cs
 ```
 
