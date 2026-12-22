@@ -22,8 +22,8 @@ internal static partial class Program
     internal const int HalfScatter = 7, HalfLights = 8, NoScatter = 9, NoLights = 10;
     // A spotlight in fog that thins with height, the same without fog, and the lamp without fog.
     internal const int SpotFog = 11, SpotClear = 12, LampClear = 13;
-    // The lamp stepped along the ray, as any volume makes it, even one out of sight.
-    internal const int SteppedLamp = 14;
+    // The lamp inside a ball of even smoke, which is stepped, and the lamp in fog with a volume too thin to see.
+    internal const int SteppedLamp = 14, FaintVolume = 15;
     private static readonly Mesh Stone = new(Geometry.Cube.Vertices, Geometry.Cube.Indices)
     {
         Material = new PbrMaterial(new(.3f, .3f, .3f, 1), 0, 1)
@@ -64,12 +64,13 @@ internal static partial class Program
         {
             result.Atmosphere = new Atmosphere
             {
-                Density = variant == Smoke ? .01f : .06f, Falloff = variant == SpotFog ? .25f : 0, Albedo = new(.9f, .9f, .9f), Anisotropy = .5f,
+                Density = variant == Smoke ? .01f : variant == SteppedLamp ? 0 : .06f, Falloff = variant == SpotFog ? .25f : 0, Albedo = new(.9f, .9f, .9f), Anisotropy = .5f,
                 SunIntensity = variant == Dark ? 0 : 1, Ambient = sunless ? new(.1f, .2f, .2f) : new(.02f, .02f, .025f), Distance = 40, Steps = steps, HalfResolution = half,
-                LocalLights = variant is Smoke or SunlessLamp or HalfScatter or NoScatter or SpotFog or SteppedLamp ? 1 : variant == HalfLights ? .5f : 0,
+                LocalLights = variant is Smoke or SunlessLamp or HalfScatter or NoScatter or SpotFog or SteppedLamp or FaintVolume ? 1 : variant == HalfLights ? .5f : 0,
                 Volumes = variant == Smoke
                     ? [new FogVolume(new(-2, 1.2f, 3), 1.4f, 1.5f, new(.6f, .6f, .6f)) { Drift = new(0, .4f, .1f) }]
-                    : variant == SteppedLamp ? [new FogVolume(new(0, -500, 0), 1, 1, Vector3.One)] : [],
+                    : variant == SteppedLamp ? [new FogVolume(new(2.5f, 1, 3), 3, .1f, new(.9f, .9f, .9f)) { Billows = 0 }]
+                    : variant == FaintVolume ? [new FogVolume(new(0, 1, 3), 2, 1e-4f, Vector3.One)] : [],
                 Clouds = clouds != 0
                     ? new CloudLayer { Coverage = .5f, Base = 40, Thickness = 20, Density = .05f, FeatureSize = 3,
                                        Wind = new(3, 1), Shadow = 1 }

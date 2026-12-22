@@ -31,8 +31,8 @@ return await Check.Run(async () =>
     var data = File.ReadAllBytes(recording);
     var frames = JsonNode.Parse(data)!["frames"]!.AsArray();
     var scenes = frames[^1]!["state"]!["done"]!.AsObject();
-    Check.Equal(10, scenes.Count);
-    Check.Equal(10, frames[^1]!["state"]!["saves"]!.AsObject().Count);
+    Check.Equal(11, scenes.Count);
+    Check.Equal(11, frames[^1]!["state"]!["saves"]!.AsObject().Count);
     foreach (var (name, scene) in scenes)
     {
         Check.That((int)scene!["tunneled"]! == 0, scene.ToJsonString());
