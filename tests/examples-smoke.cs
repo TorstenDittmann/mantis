@@ -164,6 +164,11 @@ return await Check.Run(() =>
         Check.That((bool)end["state"]!["terrace"]!["reached"]! && (bool)end["state"]!["lantern"]!["lit"]!, end["state"]);
     }
     {
+        // The walk ends at the tower with all eight lanterns burning. tests/after-rain-smoke.cs repeats it in every weather.
+        var (end, _) = Replay("AfterTheRain", 2905);
+        Check.That((int)end["state"]!["lanterns"]!["passed"]! == 8 && (int)end["state"]!["lanterns"]!["lit"]! == 8, end["state"]);
+    }
+    {
         // The guard hears the can, chases the intruder, loses sight at the east wall, searches and resumes its patrol.
         var (_, frames) = Replay("Watchpost", 820);
         Check.Equal("1:patrol route 30:walk to noise 41:chase intruder 387:search last sighting 537:patrol route",
@@ -255,7 +260,7 @@ return await Check.Run(() =>
     }
     // The generators for these films previously collapsed whole rows of triangles.
     foreach (var name in new[] { "Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold",
-        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Cloister", "Courtyard", "Ridgeway" })
+        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Cloister", "Courtyard", "AfterTheRain", "Ridgeway" })
     {
         var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", name), "--no-build", "--tick", 60],
             Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
@@ -264,7 +269,7 @@ return await Check.Run(() =>
         Check.That(!Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (name, report["issues"]));
     }
     Console.WriteLine("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, " +
-        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Cloister, Courtyard, Ridgeway and the Drillyard drill.");
+        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Cloister, Courtyard, After the Rain, Ridgeway and the Drillyard drill.");
     return Task.CompletedTask;
 });
 
