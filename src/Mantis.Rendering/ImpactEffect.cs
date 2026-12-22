@@ -271,13 +271,13 @@ public sealed record ImpactFlash(float Intensity = 3, float Duration = .45f, flo
 /// <param name="Shadows">Whether the light asks for one of the scene's shadow slots.</param>
 public sealed record ImpactLight(Vector3 Intensity, float Range, float Duration = .5f, float Lift = .5f, bool Shadows = false)
 {
-    internal static bool Valid(Vector3 intensity, float range) => intensity.X is >= 0 and <= 1e5f && intensity.Y is >= 0 and <= 1e5f
-        && intensity.Z is >= 0 and <= 1e5f && range is >= .01f and <= 1e4f;
+    internal static bool Valid(Vector3 intensity, float range) => intensity.X is >= 0 and <= 1e8f && intensity.Y is >= 0 and <= 1e8f
+        && intensity.Z is >= 0 and <= 1e8f && range is >= .01f and <= 1e4f;
 
     internal void Validate()
     {
         if (!Valid(Intensity, Range) || !(Duration is > 0 and <= 60) || !float.IsFinite(Lift))
-            throw new ArgumentException("Expected light channels in [0, 100000], a range in [0.01, 10000], a duration in (0, 60] and a finite lift.");
+            throw new ArgumentException("Expected light channels in [0, 1e8], a range in [0.01, 10000], a duration in (0, 60] and a finite lift.");
     }
 }
 

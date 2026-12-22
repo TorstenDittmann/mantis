@@ -22,8 +22,8 @@ internal partial class FixtureJson : JsonSerializerContext { }
 internal static partial class Program
 {
     // A tiled floor before a tiled wall whose left half is near white and right half near black, with a post on each
-    // side. Every effect of EffectLibrary plays in front of both halves. "wall" sends smoke through a thin partition, to
-    // show where its volume meets solid geometry. "haze" draws hot air alone.
+    // side. Every effect of EffectLibrary plays in front of both halves. "behind", "through" and "before" put a partition
+    // behind, through the middle of and in front of one ball of smoke, to show where its volume meets solid geometry. "haze" draws hot air alone.
     private const float BlastTime = 1;
     private static readonly VisualEffect Fire = EffectLibrary.Fire(1), Oil = EffectLibrary.Smoke(.8f, .06f), Steam = EffectLibrary.Smoke(.8f, .85f);
     private static readonly ParticleEffect Haze = EffectLibrary.Haze(1.4f);
@@ -31,7 +31,8 @@ internal static partial class Program
     private static readonly ParticleEffect Motes = EffectLibrary.Motes(new(3, 1.5f, 1), 400);
     private static readonly ParticleEffect Still = new()
     {
-        Capacity = 2, Bursts = [new(0, 1)], Lifetime = 10, Speed = 0, Gravity = Vector3.Zero, Size = 1.6f, Opacity = .95f, Look = ParticleLook.Puff, Erosion = 0
+        Capacity = 2, Bursts = [new(0, 1)], Lifetime = 10, Speed = 0, Gravity = Vector3.Zero, Size = 1.6f, Opacity = .8f, StartColor = Vector3.One,
+        EndColor = Vector3.One, Look = ParticleLook.Puff, Erosion = 0
     };
 
     private static Mesh Box(Vector3 color, float roughness = .9f) =>
@@ -76,7 +77,8 @@ internal static partial class Program
         scene.Batches.Add(new(Paint, _tiles ??= Tiles()));
         Put(scene, new(-2.9f, 1, .4f), new(.25f, 2, .25f), .4f);
         Put(scene, new(2.9f, 1, .4f), new(.25f, 2, .25f), .4f);
-        if (step.Kind == "wall") Put(scene, new(-1.6f, .8f, 0), new(1.2f, 1.6f, .06f), .3f);
+        if (step.Kind is "behind" or "through" or "before")
+            Put(scene, new(-1.6f, .9f, step.Kind == "behind" ? -.9f : step.Kind == "through" ? 0 : .9f), new(2, 1.8f, .06f), .3f);
         _stats = $"{{\"kind\":\"{step.Kind}\",\"time\":{time}";
         if (!step.Draw) return scene;
 
@@ -110,7 +112,7 @@ internal static partial class Program
         {
             case "fire": Lasting(Fire, 1, new(-1.6f, 0, 0)); Lasting(Fire, 2, new(1.6f, 0, 0)); break;
             case "smoke": Lasting(Steam, 1, new(-2.6f, 0, 0)); Lasting(Oil, 2, new(-1, 0, 0)); Lasting(Steam, 3, new(1, 0, 0)); Lasting(Oil, 4, new(2.6f, 0, 0)); break;
-            case "wall": Loose(Still, 5, new(-1.6f, .9f, 0), 0); break;
+            case "behind" or "through" or "before": Loose(Still, 5, new(-1.6f, .9f, 0), 0); break;
             case "haze": Loose(Haze, 1, new(-1.6f, 0, 0)); Loose(Haze, 2, new(1.6f, 0, 0)); break;
             case "blast": Blast(Explosion, new Vector3(0, 0, 0)); break;
             case "sparks": Blast(Sparks, new(-1.5f, .6f, 0), new(1.5f, .6f, 0)); break;

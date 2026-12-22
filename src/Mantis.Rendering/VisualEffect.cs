@@ -51,7 +51,7 @@ public sealed record VisualEffect
         }
         if (Light is { } light && (!ImpactLight.Valid(light.Intensity, light.Range) || !ImpactRibbons.Finite(light.Offset)
             || !(light.Flicker is >= 0 and <= 1)))
-            throw new ArgumentException("Expected light channels in [0, 100000], a range in [0.01, 10000], a finite offset and a flicker in [0, 1].", nameof(Light));
+            throw new ArgumentException("Expected light channels in [0, 1e8], a range in [0.01, 10000], a finite offset and a flicker in [0, 1].", nameof(Light));
     }
 }
 

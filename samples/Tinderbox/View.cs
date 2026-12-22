@@ -84,9 +84,9 @@ internal sealed class View
         }
         _ash?.Advance(Max(seconds, _ash.Start));
         _ash?.Draw(scene);
-        // Smoke far away draws before smoke near by, and heat haze before both.
-        scene.SortTransparent(camera.Eye);
         _impacts.Draw(scene);
+        // Heat haze first, then smoke far away before smoke near by.
+        scene.SortTransparent(camera.Eye);
         scene.LocalLights = [.. lights];
         return scene;
     }

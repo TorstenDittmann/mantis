@@ -4,9 +4,10 @@ namespace Mantis.Rendering;
 
 /// <summary>
 /// Ready-made fire, smoke, explosions, sparks, embers, dust and drifting motes. Each method builds an ordinary immutable
-/// effect for a size in world units, taking one unit as a meter: keep the result in a static field, start as many copies as you like, and adjust it with
-/// <c>with</c>. Lasting effects run in a <see cref="VisualEmitter"/>. Blasts are <see cref="ImpactEffect"/>s that
-/// <see cref="ImpactEffects"/> rebuilds from a recorded event. See docs/fire-and-smoke.md.
+/// effect for a size from 0.01 to 100 world units, taking one unit as a meter: keep the result in a static field, start as
+/// many copies as you like, and adjust it with <c>with</c>. Lasting effects run in a <see cref="VisualEmitter"/>. Blasts
+/// are <see cref="ImpactEffect"/>s that <see cref="ImpactEffects"/> rebuilds from a recorded event. See
+/// docs/fire-and-smoke.md.
 /// </summary>
 public static class EffectLibrary
 {
@@ -253,6 +254,6 @@ public static class EffectLibrary
 
     private static void Check(float size)
     {
-        if (!(size is >= .01f and <= 1000)) throw new ArgumentOutOfRangeException(nameof(size), "Expected a size from 0.01 to 1000 units.");
+        if (!(size is >= .01f and <= 100)) throw new ArgumentOutOfRangeException(nameof(size), "Expected a size from 0.01 to 100 units.");
     }
 }

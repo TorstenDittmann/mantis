@@ -1,10 +1,12 @@
 # Particle emitters
 
-[Impact effects](impacts.md) · [Accumulate and resolve](accumulation.md) · [Surface shaders](surface-shaders.md) · [Soft transparent edges](render-graph.md#soften-transparent-edges) · [Prepare assets](preparation.md)
+[Fire, smoke and explosions](fire-and-smoke.md) · [Impact effects](impacts.md) · [Accumulate and resolve](accumulation.md) · [Surface shaders](surface-shaders.md) · [Soft transparent edges](render-graph.md#soften-transparent-edges) · [Prepare assets](preparation.md)
 
 Sparks, smoke, dust, debris and embers are many small particles that are born, move for a while and die. Mantis runs them as **emitters**: a reusable `ParticleEffect` describes where and how often particles spawn, how they move and how they look over their life, and each running `ParticleEmitter` keeps a bounded pool of them. The CPU writes a particle once, when it spawns. The engine's particle program then moves it on the GPU in closed form, with drag, wind, gravity and one bounce, and resizes, recolors and fades it by age. Nothing changes per particle per frame on the CPU, and the same seed always spawns the same particles, so emitters are safe to rebuild from recorded events and replays.
 
 Particles are presentation. Gameplay still owns damage, impacts and collision with the world. Start emitters from events in your game state and draw them from `Draw`.
+
+For ready-made fire, smoke, sparks and dust, start with [`EffectLibrary`](fire-and-smoke.md).
 
 ## Start an emitter
 
@@ -100,9 +102,15 @@ var dust = Assets.Load(typeof(ProjectGame).Assembly).Particles("dust");
 | `size`, `sizeCurve` | Width in world units, and its multiplier over the life | 0.1, 1 |
 | `opacity` | Opacity over the life, 0 to 1 | [1, 1, 1, 0] |
 | `startColor`, `endColor` | Linear colors mixed over the life. End channels go up to 16. | white |
-| `look` | `glow`, `lit` or `accumulate` | glow |
+| `look` | `glow`, `lit`, `accumulate`, `puff` or `haze` | glow |
 | `softDistance` | Fade near opaque geometry in world units, as [soft edges](render-graph.md#soften-transparent-edges) | 0 |
 | `stretch` | Seconds of motion a particle stretches along as seen from the eye, up to four widths | 0 |
+| `heat` | How hot a puff burns over the life, 0 (smoke) to 1 (white-hot) | 0 |
+| `heatColor` | Linear light of the hottest gas, 0 to 1000 | 3.6 |
+| `erosion` | How far a puff has worn into wisps at the end of its life, 0 to 1 | 0.6 |
+| `billows` | Lumps across a puff or ripples across haze, 0.25 to 8 | 2 |
+| `translucency` | How freely light passes through a puff, 0 (soot) to 1 (steam) | 0.4 |
+| `bend` | Largest shift of the world behind haze, as a fraction of the particle's size, 0 to 1 | 0.1 |
 | `collision` | `{ "normal", "offset", "restitution", "friction", "kill" }`, a plane `dot(normal, p) = offset` | none |
 
 A `license` string is allowed and ignored.
@@ -117,6 +125,8 @@ A collision plane is solved once on the CPU when the particle spawns. A particle
 
 - **Glow** draws soft round discs in the transparent pass that emit their color. In an HDR scene, colors above 1 bloom.
 - **Lit** draws the same discs lit by the sun, local lights and the environment, with a rounded normal so they shade like small puffs.
+- **Puff** draws balls of noisy, lit gas with thickness, for [smoke and fire](fire-and-smoke.md#make-your-own).
+- **Haze** bends the opaque world behind it, for [hot air](fire-and-smoke.md#make-your-own). It draws before other transparent layers when you call `Scene.SortTransparent`.
 - **Accumulate** splats into the [accumulation layer](accumulation.md) instead. Each particle adds its color times its opacity to RGB and its opacity to alpha, weighted by the footprint. The scene needs a resolve function, for example:
 
 ```glsl
@@ -126,7 +136,7 @@ void resolve(inout vec4 color, ResolveInput i) {
 }
 ```
 
-Transparent particles of one emitter are not sorted. Soft discs hide most of the order, but dense lit smoke reads better through the accumulation layer, where order never matters. `SoftDistance` fades particles where they meet the ground or a wall.
+Puffs draw from the farthest to the nearest. The other particles of one emitter are not sorted: soft discs hide most of the order, and in the accumulation layer it never matters. `SoftDistance` fades particles where they meet the ground or a wall.
 
 ## Limits
 
@@ -134,7 +144,7 @@ Transparent particles of one emitter are not sorted. Soft discs hide most of the
 - The pool's instance array uploads whenever a particle spawns, 80 bytes per slot. Choose capacities close to the particles alive at once, or use `Detail`.
 - Wind, gravity and the collision plane are fixed for each particle at its spawn. A gust affects particles spawned after it.
 - Times are single-precision seconds. Keep the scene clock within a few hours of zero, or restart it between levels.
-- The particle program is prepared ahead of time and embedded in `Mantis.Rendering`, so projects need no shader compilers. Maintainers regenerate it with `dotnet run tools/particle-shaders.cs` after editing [motion.glsl](../src/Mantis.Rendering/Particles/motion.glsl) or [surface.glsl](../src/Mantis.Rendering/Particles/surface.glsl).
+- The particle program is prepared ahead of time and embedded in `Mantis.Rendering`, so projects need no shader compilers. Maintainers regenerate it with `dotnet run tools/particle-shaders.cs` after editing the GLSL in [Particles](../src/Mantis.Rendering/Particles).
 
 ## Verify
 
