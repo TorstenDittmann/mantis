@@ -60,11 +60,13 @@ internal sealed class Level(Place[] places)
     /// <summary>Axis-aligned and always in the same order. A door or a broken pillar replaces its entry instead of removing it.</summary>
     public List<PhysicsBox> Solids { get; } = [];
     public List<WalkRamp> Ramps { get; } = [];
+    /// <summary>Holes in roofs, as boxes in the plane of the roof. Whoever breaks a roof adds one, and snow, moon and sun come in.</summary>
+    public List<(Vector3 Min, Vector3 Max)> Holes { get; } = [];
     public static readonly PhysicsBox Nowhere = new(new(0, -900, 0), new(.01f));
 
     public void Reset()
     {
-        Solids.Clear(); Ramps.Clear();
+        Solids.Clear(); Ramps.Clear(); Holes.Clear();
         foreach (var place in Places) { place.Reset(); place.Lay(this); }
     }
 

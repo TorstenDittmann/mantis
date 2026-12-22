@@ -43,7 +43,7 @@ public sealed class ProjectGame : CommandGame
         _camera.Turn((float)-input.LookX, (float)-input.LookY);
         _world.Advance(_player.Read(_world, input, _camera.Yaw + PI));
         _bodies.Tick(_world, _night.Wind(_world, (float)Tick / 60));
-        _camera.Tick(new(_world.Hero.Feet)); Studio.Prompt(_world);
+        _camera.Tick(new(_world.Hero.Feet)); Studio.Prompt(_world); Studio.Hammer(_world);
         _night.Tick(_world);
         for (int i = 0; i < _world.Cues.Count; i++) Emit(new(_world.Cues[i].Name, i.ToString(), _world.Cues[i].Who));
     }
