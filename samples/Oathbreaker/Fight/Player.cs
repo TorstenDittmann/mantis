@@ -98,7 +98,7 @@ internal sealed class Bodies
         foreach (var fighter in world.Fighters)
         {
             if (!_poses.TryGetValue(fighter, out var pose)) _poses[fighter] = pose = (Models.TryGetValue(fighter.Kind.Name, out var model) ? model() : Dummy.Model(!fighter.Kind.Paired)).CreatePose(Mantis.Rendering.SkinningMode.Gpu);
-            pose.Blend(fighter.BonesBefore, fighter.Bones, blend); pose.AddTo(scene, fighter.PlacementAt(blend), Vector4.One);
+            pose.Blend(fighter.BonesBefore, fighter.Bones, blend); pose.AddTo(scene, fighter.PlacementAt(blend), Vector4.One, Shade.Leads(fighter) ? Mantis.Rendering.RenderPass.Color : Mantis.Rendering.RenderPass.Both);
         }
     }
 }

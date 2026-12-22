@@ -20,6 +20,7 @@ internal sealed class Night
     private readonly Effects _effects;
     private readonly Snowfall _snow;
     private readonly Mist _mist;
+    private readonly Shade _shade = new();
     private WindField _wind = WindField.Steady(default, 0, 0);
 
     public Night()
@@ -70,19 +71,20 @@ internal sealed class Night
         return false;
     }
 
-    public void Reset() { _effects.Reset(); _snow.Reset(); _mist.Reset(); }
+    public void Reset() { _effects.Reset(); _snow.Reset(); _mist.Reset(); _shade.Reset(); }
 
     /// <summary>Called after every tick with what happened in it.</summary>
     public void Tick(World world)
     {
         var at = world.Hero.Feet + new Vector3(0, 1.6f, 0); var mood = Mood.At(at); var wind = WindField.Steady(mood.Wind, mood.Gusts, world.Tick / 60.0);
-        _effects.Tick(world); _effects.Drift(world, wind, mood.Snow); _snow.Tick(wind.At(at)); _mist.Tick(world);
+        _effects.Tick(world); _effects.Drift(world, wind, mood.Snow); _snow.Tick(wind.At(at)); _mist.Tick(world); _shade.Tick(world);
     }
 
     /// <summary>Called when everything solid is in the picture: flames, effects and the lamps, then the order of what one can see through.</summary>
     public void Finish(Scene scene, World world, in Sight sight)
     {
         var mood = Mood.At(sight.Eye); bool open = world.Facts.Contains("roof-open");
+        _shade.Draw(scene, sight.Blend); if (world.Hero.Feet.Z < HallSouth) _shade.Beam(sight.Lights, 2.4f);
         _effects.Bats(scene, sight); _effects.Ground(scene, sight); _mist.Draw(scene, world, sight, 1);
         _snow.Draw(scene, sight, _wind.At(sight.Eye), open && sight.Eye.Z < HallSouth ? .7f : mood.Snow, open, Roofs);
         _fires.Draw(scene, sight, _wind); _effects.Air(scene, sight, _wind);
