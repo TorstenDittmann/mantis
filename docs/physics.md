@@ -90,6 +90,10 @@ var pose = world[crate]; // Position, Orientation, Velocity, Sleeping...
 - Touching dynamic bodies form islands. An island sleeps after every member has stayed below `SleepVelocity` for `SleepSeconds`. An impulse, a new velocity, a teleport, a moving kinematic body or an awake body in contact wakes the whole island.
 - The solver uses scalar arithmetic in a fixed order and avoids trigonometry. The same inputs give bit-identical results in .NET on Linux, Windows and macOS and in WebAssembly. `Digest()` hashes every pose and velocity for replay checks. `Stats` reports pairs, contact points and the deepest overlap found at the start of the tick.
 
+### Push and float
+
+`ApplyForce(id, force, point)` and `ApplyTorque(id, torque)` push a body for one tick, like a motor or wind. They act over all sub-steps, wake a sleeping body and are cleared after `Step`, so a save never holds them. [`Buoyancy`](water.md#float-things) uses them to float bodies on [water](water.md).
+
 ### Stand on terrain
 
 ```csharp
@@ -153,7 +157,7 @@ Joints use the sub-steps of the contact solver at `JointHertz`. A chain of light
 
 ### Stress scenes
 
-`RigidStress.Create(name)` builds one of nine repeatable scenes and measures it every tick. `Report()` returns the deepest penetration, the number of bodies that passed through a solid, the tick from which every body stayed asleep, the drift of resting bodies, the largest joint error and the digest. `RigidStress.Resume` continues a scene from a save.
+`RigidStress.Create(name)` builds one of ten repeatable scenes and measures it every tick. `Report()` returns the deepest penetration, the number of bodies that passed through a solid, the tick from which every body stayed asleep, the drift of resting bodies, the largest joint error and the digest. `RigidStress.Resume` continues a scene from a save.
 
 | Scene | Content | Penetration (max) | Tunneled | Settled at tick | .NET x64 mean / p95 ms | Chromium WebAssembly AOT mean / p95 ms |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -166,6 +170,7 @@ Joints use the sub-steps of the contact solver at `JointHertz`. A chain of light
 | `load` | A crate on a spring hook and a weight on a chain: swing, overload, repair | 0.0046 | 0 | 1667 | 0.017 / 0.03 | 0.029 / 0.1 |
 | `door` | Two doors slammed and struck by heavy balls at 30 units/s, one torn off and repaired | 0.035 | 0 | 951 | 0.006 / 0.02 | 0.014 / 0.1 |
 | `hills` | 60 boxes, balls, rocks and brackets thrown onto rough terrain, with a pit dug under them later | 0.083 | 0 | 914 | 0.85 / 2.4 | 1.8 / 4.0 |
+| `water` | 30 crates, balls, planks and boats dropped into a rough [sea](water.md) in front of a beach | 0.118 | 0 | — | 0.48 / 0.57 | 0.84 / 1.2 |
 
 Penetration is in world units, measured before each solve. The pile scenes reach it briefly when tumbling bodies land on an edge. The bullet scene reaches it when a plank spinning at over 180 rad/s strikes the wall. The column and the pyramid never overlap by more than 0.01 units. The column drifts less than 0.01 units and the pyramid less than 0.003. Times are per tick on a shared cloud Linux x64 vCPU and in headless Chromium on the same machine, which rounds `performance.now()` to 0.1 ms. The pyramid's p95 reflects the first second, before it sleeps. The desktop player uses the same .NET runtime as the headless host.
 
@@ -187,6 +192,6 @@ dotnet run -c Release --project benchmarks/Mantis.PhysicsBench -- --check
 dotnet run tests/rigid-stress-web-smoke.cs
 ```
 
-The [stress tests](../tests/Mantis.Tests/RigidStressTests.cs) bound penetration, settling and drift in every scene and compare each final digest with one recorded on Linux x64, so the Windows and macOS runs in CI prove identical results. The [joint tests](../tests/Mantis.Tests/RigidJointTests.cs) check limits, spring frequency, breakage and repair, and restore saves into newly built worlds. The [benchmark](../benchmarks/Mantis.PhysicsBench/Program.cs) prints the metrics and CPU cost for the current runtime as JSON lines and fails if a scene tunnels or a repeat differs. The [terrain tests](../tests/Mantis.Tests/RigidTerrainTests.cs) cover seams, slopes, ledges, rough ground, fast impacts, digging, streaming and saves. The [ball joint tests](../tests/Mantis.Tests/RigidBallTests.cs) cover cones, twist, drives, disabled bodies, rays and saves. The [WebAssembly check](../tests/rigid-stress-web-smoke.cs) records all 8,820 ticks on the CPU, replays them in Chromium, compares every tick's digest and each scene's save and prints the browser cost per scene. A change to the solver that alters results must update the recorded digests.
+The [stress tests](../tests/Mantis.Tests/RigidStressTests.cs) bound penetration, settling and drift in every scene and compare each final digest with one recorded on Linux x64, so the Windows and macOS runs in CI prove identical results. The [joint tests](../tests/Mantis.Tests/RigidJointTests.cs) check limits, spring frequency, breakage and repair, and restore saves into newly built worlds. The [benchmark](../benchmarks/Mantis.PhysicsBench/Program.cs) prints the metrics and CPU cost for the current runtime as JSON lines and fails if a scene tunnels or a repeat differs. The [terrain tests](../tests/Mantis.Tests/RigidTerrainTests.cs) cover seams, slopes, ledges, rough ground, fast impacts, digging, streaming and saves. The [ball joint tests](../tests/Mantis.Tests/RigidBallTests.cs) cover cones, twist, drives, disabled bodies, rays and saves. The [WebAssembly check](../tests/rigid-stress-web-smoke.cs) records all 10,020 ticks on the CPU, replays them in Chromium, compares every tick's digest and each scene's save and prints the browser cost per scene. A change to the solver that alters results must update the recorded digests.
 
 The [C# tests](../tests/Mantis.Tests/TraversalTests.cs) include 1,800 units/s relative impacts, elevator reversals, insufficient headroom and uphill and downhill walking. The [climbing tests](../tests/Mantis.Tests/ClimbingTests.cs) repeat successful, blocked, cancelled and interrupted mantles on a rising and sliding block twice and require identical traces. The [WebAssembly probe](../tests/physics-web-smoke.cs) repeats three analytic cases along six signed axes at ten offsets. It checks positions and velocities to an absolute tolerance of 0.00001 on the CPU and compares every browser snapshot against that recording. See the [browser setup](testing.md#visual-checks-without-hardware-acceleration).
