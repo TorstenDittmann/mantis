@@ -75,9 +75,9 @@ internal static class Skeleton
     /// <param name="paired">The left hand holds the end of the grip instead of a shield.</param>
     /// <param name="arms">The length of the arms against the bind pose.</param>
     /// <param name="legs">The length of the legs against the bind pose.</param>
-    /// <param name="elbows">Where both elbows pointed in the last tick, right first, for a body in motion. It keeps them from flipping over when two answers are equally good.</param>
+    /// <param name="last">What the last tick leaves to this one, for a body in motion: where both elbows pointed, right first, so that they do not flip over when two answers are equally good, and how far the legs held the hips back, so that these do not snap out of it.</param>
     /// <param name="span">Where along the weapon a paired left hand holds it, in metres from the right one.</param>
-    public static void Solve(in Pose pose, Sole left, Sole right, bool paired, Span<Bone> local, float arms = 1, float legs = 1, Span<Vector3> elbows = default, Packed packed = default, float span = -.155f)
+    public static void Solve(in Pose pose, Sole left, Sole right, bool paired, Span<Bone> local, float arms = 1, float legs = 1, Span<Vector3> last = default, Packed packed = default, float span = -.155f)
     {
         float upperArm = Rig.UpperArm * arms, forearm = Rig.Forearm * arms, thighLong = Rig.Thigh * legs, shinLong = Rig.Shin * legs;
         Span<Quaternion> turn = stackalloc Quaternion[Rig.Count]; Span<Vector3> at = stackalloc Vector3[Rig.Count];
@@ -94,7 +94,7 @@ internal static class Skeleton
         }
         turn[0] = Quaternion.Identity; local[0] = Rig.Bind[0];
         Quaternion pelvis = Turn.About(pose.Pelvis), chest = Turn.About(pose.Chest), head = Turn.About(pose.Head);
-        var hips = Within(pose.Hips); turn[Rig.Hips] = pelvis; at[Rig.Hips] = hips; local[Rig.Hips] = Rig.Bind[Rig.Hips] with { Translation = hips, Rotation = pelvis };
+        var held = last.Length > 2 ? last[2] : default; var hips = Within(pose.Hips, ref held); if (last.Length > 2) last[2] = held; turn[Rig.Hips] = pelvis; at[Rig.Hips] = hips; local[Rig.Hips] = Rig.Bind[Rig.Hips] with { Translation = hips, Rotation = pelvis };
         Set(turn, at, local, Rig.Spine, Quaternion.Slerp(pelvis, chest, .30f));
         Set(turn, at, local, Rig.Belly, Quaternion.Slerp(pelvis, chest, .68f));
         Set(turn, at, local, Rig.Chest, chest);
@@ -130,35 +130,35 @@ internal static class Skeleton
         }
 
         // The hips give way to a leg that is stretched to its end, so a long step pulls the body down and no foot leaves its place.
-        Vector3 Within(Vector3 hips)
+        Vector3 Within(Vector3 hips, ref Vector3 held)
         {
-            float longest = (thighLong + shinLong) * .992f; var wanted = hips;
+            float longest = (thighLong + shinLong) * .992f; var wanted = hips; hips += held * .80f;
             for (int pass = 0; pass < 4; pass++) for (int i = 0; i < 2; i++)
             {
                 var sole = i == 0 ? left : right; var joint = Vector3.Transform(Rig.Bind[i == 0 ? Rig.ThighL : Rig.ThighR].Translation, pelvis); float heel = Max(sole.Heel, Raised);
                 var ankle = sole.At + Vector3.Transform(new Vector3(0, .02f, Rig.Ball) + Vector3.Transform(new(0, Rig.Ankle - .02f, -Rig.Ball), Quaternion.CreateFromAxisAngle(Vector3.UnitX, heel)), Turn.Yaw(sole.Yaw));
-                var stretch = hips + joint - ankle; float far = stretch.Length(); if (far > longest) hips -= stretch * ((far - longest) / far);
+                var stretch = hips + joint - ankle; float far = stretch.Length(); if (far > longest) hips -= stretch * ((far - longest) / far * (1 - sole.Loose));
             }
-            var moved = hips - wanted; float most = .30f; return moved.Length() > most ? wanted + moved * (most / moved.Length()) : hips;
+            held = hips - wanted; const float Most = .30f; if (held.Length() > Most) held *= Most / held.Length(); return wanted + held;
         }
 
         // Sword arm. The hand sits on the grip and the grip slides a little in the fist, so the wrist never breaks.
-        Sword(turn, at, local, Rig.ClavR, pose.Grip, pose.Blade, pose.ElbowR, -1, elbows.Length > 0 ? elbows[..1] : default);
+        Sword(turn, at, local, Rig.ClavR, pose.Grip, pose.Blade, pose.ElbowR, -1, last.Length > 0 ? last[..1] : default);
         Set(turn, at, local, Rig.Sword, pose.Blade);
         if (paired)
         {
             var blade = pose.Blade; var pommel = at[Rig.Sword] + Vector3.Transform(new(0, 0, span), blade);
-            Sword(turn, at, local, Rig.ClavL, pommel, blade, pose.ElbowL, 1, elbows.Length > 0 ? elbows[1..] : default);
+            Sword(turn, at, local, Rig.ClavL, pommel, blade, pose.ElbowL, 1, last.Length > 0 ? last[1..2] : default);
             Set(turn, at, local, Rig.Shield, turn[Rig.ForeL]);
         }
         else
         {
-            bool free = packed.Shield > .5f; Board(turn, at, local, pose, elbows.Length > 0 && !free ? elbows[1..] : default);
+            bool free = packed.Shield > .5f; Board(turn, at, local, pose, last.Length > 0 && !free ? last[1..2] : default);
             if (packed.Shield > 0)
             {
                 // Between the arm that carries the board and the free one.
                 Quaternion clavicle = turn[Rig.ClavL], upper = turn[Rig.ArmL], fore = turn[Rig.ForeL], hand = turn[Rig.HandL], strap = Turn.Between(fore, turn[Rig.Shield]);
-                Sword(turn, at, local, Rig.ClavL, pose.Fist, packed.Palm, pose.ElbowL, 1, elbows.Length > 0 && free ? elbows[1..] : default);
+                Sword(turn, at, local, Rig.ClavL, pose.Fist, packed.Palm, pose.ElbowL, 1, last.Length > 0 && free ? last[1..2] : default);
                 Set(turn, at, local, Rig.ClavL, Quaternion.Slerp(clavicle, turn[Rig.ClavL], packed.Shield)); Set(turn, at, local, Rig.ArmL, Quaternion.Slerp(upper, turn[Rig.ArmL], packed.Shield)); Set(turn, at, local, Rig.ForeL, Quaternion.Slerp(fore, turn[Rig.ForeL], packed.Shield)); Set(turn, at, local, Rig.HandL, Quaternion.Slerp(hand, turn[Rig.HandL], packed.Shield));
                 Set(turn, at, local, Rig.Shield, turn[Rig.ForeL] * strap); Stow(turn, at, local, Rig.Shield, Rig.Chest, Packed.Back, Packed.BackTurn, packed.Shield);
                 Cops(turn, at, local, Rig.ClavL, turn[Rig.ForeL]);

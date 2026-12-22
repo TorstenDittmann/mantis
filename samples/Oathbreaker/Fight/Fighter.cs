@@ -41,7 +41,7 @@ internal sealed class Fighter
     private readonly Feet _soles;
     private readonly Bone[] _bones, _before;
     private readonly JointPose[] _world = new JointPose[Rig.Count], _worldBefore = new JointPose[Rig.Count];
-    private readonly Vector3[] _elbows = new Vector3[2];
+    private readonly Vector3[] _last = new Vector3[3];
     private Pose _shown, _shownBefore; private Bridge _bridge; private bool _bridging; private float _bridgeFor = 3;
     private Spring _hips = new(3.4f, .55f), _lean = new(2.9f, .45f), _arm = new(4.5f, .5f), _shield = new(5, .5f);
     private Vector3 _root, _velocity; private float _calm = 1, _dash, _guardWeight, _seconds, _aimHeight;
@@ -144,7 +144,7 @@ internal sealed class Fighter
     {
         Motor = new(feet, Bulk()); Before = _root = _rootBefore = feet; Yaw = YawBefore = yaw; _velocity = default; _soles.Reset(feet, yaw, null, !Ready);
         Motion = null; At = 0; Become(Alive ? Doing.Free : Doing); _bridge.Clear(); _bridging = false; _calm = Ready ? 0 : 1; _dash = _guardWeight = 0; (_guardUp, _wantedFor, _stopFor) = (0, 0, 0); _reel = default; _fall = null; _climb = null; _slack = default; _sink = _sinks = 0; _packed = 0; _hips.Value = _hips.Speed = _lean.Value = _lean.Speed = _arm.Value = _arm.Speed = _shield.Value = _shield.Speed = default;
-        _elbows.AsSpan().Clear(); _shown = _shownBefore = Carriage.Of(Kind, _soles, _calm, 0, 0, _seconds); Solve(null); _bones.CopyTo(_before, 0); _world.CopyTo(_worldBefore, 0);
+        _last.AsSpan().Clear(); _shown = _shownBefore = Carriage.Of(Kind, _soles, _calm, 0, 0, _seconds); Solve(null); _bones.CopyTo(_before, 0); _world.CopyTo(_worldBefore, 0);
     }
 
     /// <summary>Set the body somewhere in this tick, for a kind that moves itself on walls or ceilings.</summary>
@@ -673,7 +673,7 @@ internal sealed class Fighter
         Sole left = _soles.Sole(0, _root, Yaw), right = _soles.Sole(1, _root, Yaw);
         if (Acting is { } acting) { if (acting.Left is { } l) left = MantisProject.Sole.Lerp(left, l, acting.Weight); if (acting.Right is { } r) right = MantisProject.Sole.Lerp(right, r, acting.Weight); }
         if (Doing == Doing.Kneeling) { right.Heel = Max(right.Heel, 1.1f * Turn.Smooth(Since / 26f)); }
-        Skeleton.Solve(_shown, left, right, Kind.Paired, _bones, Kind.Arms, Kind.Legs, _elbows, Hands, Kind.Span);
+        Skeleton.Solve(_shown, left, right, Kind.Paired, _bones, Kind.Arms, Kind.Legs, _last, Hands, Kind.Span);
         if (world != null) Kind.Shape?.Invoke(this, world, _bones);
         Rig.Resolve(_bones, _root, Yaw, Kind.Scale, _world);
     }
