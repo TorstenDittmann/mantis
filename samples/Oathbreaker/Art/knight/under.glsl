@@ -1,5 +1,5 @@
 // What a knight wears under steel. The vertex color carries the point on the unposed body in metres, UV the light that reaches it.
-//   fabric    0 riveted mail, 1 quilted linen, 2 leather
+//   fabric    0 riveted mail, 1 quilted linen, 2 leather; then how black the mail is
 //   tint    rgb, roughness
 float speck(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float smudge(vec2 p) {
@@ -48,7 +48,7 @@ void surface(inout Surface s, SurfaceInput i) {
     s.normal = n; s.alpha = 1.;
     if (fabric.x < .5) {
         float up = mix(.55, clamp(h / .0013, 0., 1.), fade);
-        s.baseColor = mix(vec3(.012, .010, .009), mix(vec3(.30, .29, .28), vec3(.40, .385, .37), tone), up * up); s.metallic = mix(.2, 1., up); s.roughness = mix(.85, .40, up * mix(.7, 1., tone));
+        s.baseColor = mix(vec3(.012, .010, .009), mix(vec3(.30, .29, .28), vec3(.40, .385, .37), tone) * (1. - fabric.y), up * up); s.metallic = mix(.2, 1., up); s.roughness = mix(.85, .40, up * mix(.7, 1., tone));
         s.occlusion = open * mix(.25, 1., up);
     } else {
         s.baseColor = tint.rgb * mix(.6, 1.35, tone); s.metallic = 0.; s.roughness = tint.a * mix(.9, 1.1, tone); s.occlusion = open;

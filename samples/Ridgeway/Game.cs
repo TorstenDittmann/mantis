@@ -239,5 +239,6 @@ public sealed class ProjectGame : Game
     };
 
     private View? _view;
+    public override IEnumerable<ImpostorBake> ImpostorBakes() => [Plants.FarPine];
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_view ??= new(this)).Draw(this, blend, aspect, (float)(TickAt(blend) / 60), Weather.Wind(TickAt(blend)));
 }

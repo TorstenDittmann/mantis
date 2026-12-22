@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Mantis.Rendering;
 using static Mantis.Gpu.Api;
@@ -552,11 +553,11 @@ internal sealed class PoseHash
     {
         var camera = scene.ViewProjection;
         ulong world = Seed;
-        foreach (var batch in scene.Batches)
+        foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
         {
             if (batch.Passes == RenderPass.Overlay || batch.Instances.Length == 0) continue;
             world = Mix(world, Known(batch.Instances, batch.InstanceRevision));
-            if (batch.Mesh.Skin is { } skin) world = Mix(world, Hash<System.Numerics.Matrix4x4>(skin.Palette));
+            if (batch.Mesh.Skin is { } skin) world = Mix(world, Hash<System.Numerics.Matrix4x4>(skin.Palette) ^ (skin.Morphs ? Hash<float>(skin.MorphWeights) : 0));
             // Vertices without a CPU copy never change, so which ones they are is enough.
             world = Mix(world, batch.Mesh.CpuCopyDropped ? (ulong)RuntimeHelpers.GetHashCode(batch.Mesh.VertexStore)
                 : Known(batch.Mesh.Vertices, batch.Mesh.VertexRevision));

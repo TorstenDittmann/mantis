@@ -10,7 +10,7 @@ internal sealed class RaceHud
         Hot = new(1, .33f, .2f, 1), Gold = new(1, .77f, .27f, 1), Ink = new(.015f, .025f, .045f, .62f), Faint = new(.5f, .68f, .85f, .28f);
 
     private readonly Hud _hud = new(1280, 720);
-    private readonly Typeface _display = new(Kit.Assets.Font("display")), _label = new(Kit.Assets.Font("label"));
+    private readonly Typeface _display = new(Kit.Own.Font("display")), _label = new(Kit.Own.Font("label"));
     private readonly Dictionary<(string, float, bool), TextLayout> _layouts = [];
     private readonly int[] _order = new int[Race.Field];
 

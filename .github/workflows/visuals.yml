@@ -156,6 +156,9 @@ jobs:
       - name: Bend a field, a hedge and a tree in the wind and match the same bend in C#, a seek and cached far shadows on Vulkan and WebGPU
         if: matrix.shard == 'materials'
         run: dotnet run tests/wind-smoke.cs
+      - name: Take trees and a meadow through the year and match Season in C#, impostors and kept shadows on Vulkan and WebGPU
+        if: matrix.shard == 'materials'
+        run: dotnet run tests/season-smoke.cs
       - name: Blow a flag, a coat and a net, teleport the coat, seek, and match the flag to the last bit on Vulkan and WebGPU
         if: matrix.shard == 'materials'
         run: dotnet run tests/cloth-smoke.cs

@@ -38,6 +38,11 @@ public sealed record FoliageLayer(TerrainScatter Scatter, params FoliageLevel[] 
     public Mesh? Shadow { get; init; }
     public float ShadowReach { get; init; } = 60;
     /// <summary>
+    /// What moves <see cref="Shadow"/>. With <see cref="ShadowVertexMotion.Fixed"/> its vertex function may shed leaves with
+    /// seasonLeaf and the sun's shadow maps still only draw again when tiles come or go or a share of the leaves does.
+    /// </summary>
+    public ShadowVertexMotion ShadowMotion { get; init; }
+    /// <summary>
     /// Casts moving shadows into the nearest <see cref="SwayCascades"/> sun cascades in place of <see cref="Shadow"/>,
     /// which keeps the others. Lights other than the sun draw both. Use a coarse mesh whose vertex function bends it like the visible levels.
     /// </summary>
@@ -476,7 +481,7 @@ public sealed class TerrainFoliage : IDisposable
                 }
                 if (layer.Shadow is not { } shadow) continue;
                 int near = layer.SwayingShadow == null ? 0 : (1 << layer.SwayCascades) - 1;
-                plan.Casters.Add(new Batch(shadow, chunk) { Passes = RenderPass.Shadow, StaticTransforms = true, ShadowCascades = Batch.AllCascades & ~near });
+                plan.Casters.Add(new Batch(shadow, chunk) { Passes = RenderPass.Shadow, StaticTransforms = true, ShadowCascades = Batch.AllCascades & ~near, ShadowMotion = layer.ShadowMotion });
                 plan.Bytes += chunk.Length * 80L;
                 if (layer.SwayingShadow is not { } swaying) continue;
                 plan.Casters.Add(new Batch(swaying, chunk)
