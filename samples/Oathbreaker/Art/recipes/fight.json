@@ -1,0 +1,9 @@
+{
+  "surfaces": {
+    "fight_smear": {
+      "source": "fight/smear.glsl",
+      "vertex": "fight/smear.vert.glsl",
+      "lighting": "unlit"
+    }
+  }
+}
