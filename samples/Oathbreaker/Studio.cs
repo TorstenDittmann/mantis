@@ -9,6 +9,7 @@ namespace MantisProject;
 ///   OATH_STAGE=hall               start in a place named in <see cref="Layout.Stages"/>, or "armoury" for the knight's equipment
 ///   OATH_EYE=x,y,z:x,y,z:degrees  take the picture from a point toward another one
 ///   OATH_GREY=1                   draw the solids as plain boxes
+///   OATH_STAGE=yard               one fighter who moves about under lamps, see <see cref="Yard"/>
 ///   OATH_STAGE=sheet              contact sheets of movements, see <see cref="Sheet"/>
 ///   OATH_CUE=clash,parry          say these cues in turn, one a second from tick 20, at chest height a step before the player
 ///   OATH_DAWN=0.6                 the morning, from 0 to 1, without the story that leads to it

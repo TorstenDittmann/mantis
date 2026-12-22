@@ -75,10 +75,13 @@ internal sealed class Night
 
     public void Reset() { _effects.Reset(); _snow.Reset(); _mist.Reset(); _shade.Reset(); }
 
+    /// <summary>The wind that somebody who stands here feels in a tick.</summary>
+    public static WindField Air(Vector3 feet, int tick) { var mood = Mood.At(feet + new Vector3(0, 1.6f, 0)); return WindField.Steady(mood.Wind, mood.Gusts, tick / 60.0); }
+
     /// <summary>Called after every tick with what happened in it.</summary>
     public void Tick(World world)
     {
-        var at = world.Hero.Feet + new Vector3(0, 1.6f, 0); var mood = Mood.At(at); var wind = WindField.Steady(mood.Wind, mood.Gusts, world.Tick / 60.0);
+        var at = world.Hero.Feet + new Vector3(0, 1.6f, 0); var mood = Mood.At(at); var wind = Air(world.Hero.Feet, world.Tick);
         _effects.Tick(world); _effects.Drift(world, wind, mood.Snow); _snow.Tick(wind.At(at)); _mist.Tick(world); _shade.Tick(world);
     }
 
@@ -89,9 +92,18 @@ internal sealed class Night
         _shade.Draw(scene, sight.Blend); if (world.Hero.Feet.Z < HallSouth) _shade.Beam(sight.Lights, 2.4f * (1 - Skies.Smooth(0, .3f, world.Dawn.Up)));
         _effects.Bats(scene, sight); _effects.Ground(scene, sight); _mist.Draw(scene, world, sight, 1);
         _snow.Draw(scene, sight, _wind.At(sight.Eye), holes.Count > 0 && sight.Eye.Z < HallSouth ? .7f : mood.Snow, holes, Roofs);
-        _fires.Draw(scene, sight, _wind); _effects.Air(scene, sight, _wind);
+        _fires.Draw(scene, sight, _wind); _effects.Air(scene, sight, _wind); Accompany(sight, world, mood.Company);
         scene.LocalLights = [.. sight.Lights];
         scene.SortTransparent(sight.Eye);
+    }
+
+    // The moon stands ahead of him for most of the way, so his back would be black. A weak wide light over the eye's left shoulder shows cloak and
+    // steel. It reaches him and whoever fights him, and hardly the walls. Far from him, as in a cutscene, there is none.
+    private static void Accompany(in Sight sight, World world, Vector3 light)
+    {
+        var to = world.Hero.PlacementAt(sight.Blend).Translation + new Vector3(0, 1.3f, 0); float far = Vector3.Distance(sight.Eye, to), near = 1 - Skies.Smooth(5, 9, far); if (near <= 0 || far < .4f) return;
+        var left = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, sight.Forward) + new Vector3(0, 1e-4f, 0)); var from = sight.Eye + left * .9f + new Vector3(0, 1.0f, 0); var way = to - from; float length = way.Length();
+        sight.Lights.Add(LocalLight.Spot(from, light * (near * length * length), length + 5.5f, way / length, .16f, .62f) with { Scatter = 0, Specular = .45f });
     }
 
     private (int, EnvironmentMap, ReflectionProbe) Morning(float day, int step)
@@ -129,7 +141,7 @@ internal sealed class Night
         }
         scene.Environment = new EnvironmentLighting(around, 0, mood.Fill);
         scene.ReflectionProbes.Clear(); scene.ReflectionProbes.AddRange([_rooms[0], _rooms[1], hall, _rooms[3]]);
-        scene.LocalShadowBudget = 36;
+        scene.LocalShadowBudget = 36; scene.LocalShadowSize = 512;
 
         var wind = WindField.Steady(mood.Wind, mood.Gusts, time); scene.Wind = _wind = wind;
         var here = wind.At(sight.Eye);

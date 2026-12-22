@@ -91,6 +91,23 @@ internal sealed class Bodies
     private readonly Dictionary<Fighter, Mantis.Rendering.SkinPose> _poses = [];
     /// <summary>Models by the name of the kind. A kind without one shows the jointed figure.</summary>
     public static readonly Dictionary<string, Func<Mantis.Rendering.SkinnedModel>> Models = new() { ["knight"] = () => Suit.Of("knight").Model };
+    /// <summary>Cloaks by the name of the kind.</summary>
+    public static readonly Dictionary<string, Drape> Cuts = new() { ["knight"] = Drape.Knight };
+    private readonly Dictionary<Fighter, Cloak> _cloaks = [];
+
+    /// <summary>Everybody's cloak hangs still again.</summary>
+    public void Reset() => _cloaks.Clear();
+
+    /// <summary>Let the cloaks swing after everybody moved.</summary>
+    public void Tick(World world, Mantis.Core.WindField wind)
+    {
+        foreach (var fighter in world.Fighters)
+        {
+            if (!Cuts.TryGetValue(fighter.Kind.Name, out var cut)) continue;
+            if (!_cloaks.TryGetValue(fighter, out var cloak)) _cloaks[fighter] = cloak = new(cut);
+            cloak.Tick(fighter, wind);
+        }
+    }
 
     public void Draw(Mantis.Rendering.Scene scene, World world, float blend)
     {
@@ -99,6 +116,7 @@ internal sealed class Bodies
         {
             if (!_poses.TryGetValue(fighter, out var pose)) _poses[fighter] = pose = (Models.TryGetValue(fighter.Kind.Name, out var model) ? model() : Dummy.Model(!fighter.Kind.Paired)).CreatePose(Mantis.Rendering.SkinningMode.Gpu);
             pose.Blend(fighter.BonesBefore, fighter.Bones, blend); pose.AddTo(scene, fighter.PlacementAt(blend), Vector4.One, Shade.Leads(fighter) ? Mantis.Rendering.RenderPass.Color : Mantis.Rendering.RenderPass.Both);
+            if (_cloaks.TryGetValue(fighter, out var cloak)) cloak.Draw(scene, blend);
         }
     }
 }
