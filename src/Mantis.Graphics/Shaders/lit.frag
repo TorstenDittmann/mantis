@@ -962,11 +962,13 @@ vec4 screenReflection(vec3 n, vec3 v, float roughness) {
     vec3 start = world + n * max(.01, .002 * eyeDistance);
     // The ray is a line in clip space too, so a step costs one multiply and add instead of a matrix.
     vec4 origin = reflectionMatrices[0] * vec4(start, 1.), along = reflectionMatrices[0] * vec4(r, 0.);
+    // Steps may differ by pixel and frame, for temporal anti-aliasing to average.
+    float early = history.y < 0. ? 0. : fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * history.y, vec2(.06711056, .00583715))));
     float last = 0., found = -1.;
     for (int k = 1; k <= 64; k++) {
         if (k > steps) break;
         // Quadratic spacing keeps short contacts precise and still reaches far.
-        float f = float(k) / float(steps), t = reach * f * f;
+        float f = (float(k) - early) / float(steps), t = reach * f * f;
         vec4 clip = origin + along * t;
         if (clip.w <= 0.) break;
         vec3 ndc = clip.xyz / clip.w;
