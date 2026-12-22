@@ -145,7 +145,7 @@ internal sealed class Bodies
                 var chosen = far < Near ? whole : far < Middle ? mid : last;
                 if (chosen == last) Show(last, shades ? RenderPass.Both : RenderPass.Color); else { Show(chosen, RenderPass.Color); if (shades) Show(last, RenderPass.Shadow); }
             }
-            if (_cloaks.TryGetValue(fighter, out var cloak)) cloak.Draw(scene, blend);
+            if (_cloaks.TryGetValue(fighter, out var cloak)) cloak.Draw(scene, blend, far < Near);
         }
     }
 }
