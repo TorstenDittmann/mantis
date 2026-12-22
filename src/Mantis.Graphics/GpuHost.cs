@@ -275,6 +275,7 @@ public partial class GpuHost : IDisposable
             CullResidents(commands);
             DeformSkins(commands, scene, plan);
             ClearNewViewImages(commands);
+            RainMapBytes = 0;
             if (plan.Has(FrameStage.Shadow)) UploadLocalLights(commands);
             else LocalLightBytes = 0;
             UploadViewLights(commands, scene);
@@ -466,7 +467,7 @@ public partial class GpuHost : IDisposable
     {
         get
         {
-            var texture = _activeView != null ? _activeView.LightData : _lightData;
+            var texture = (_activeView?.LightData ?? _lightData).Texture;
             return new() { Texture = texture == 0 ? _atlas : texture, Sampler = _sampler };
         }
     }

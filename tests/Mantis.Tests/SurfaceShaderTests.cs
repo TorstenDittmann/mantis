@@ -334,6 +334,31 @@ public sealed class SurfaceShaderTests
     }
 
     [Fact]
+    public void ARainMapNeedsCurrentShaderCode()
+    {
+        Scene With(string wgsl, bool unlit = false)
+        {
+            var shader = new SurfaceShader("patina", [], [], wgsl, unlit
+                ? "void unlit(inout Unlit u, SurfaceInput i) {}" : "void surface(inout Surface s, SurfaceInput i) {}", unlit: unlit);
+            var mesh = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Shading = shader.CreateMaterial(Copper) };
+            return new()
+            {
+                Lighting = new Lighting(Matrix4x4.Identity, default, new(0, 1, 0, 1), default, default),
+                Weather = new Weather { Rain = 1 }, Batches = { new(mesh, One) }
+            };
+        }
+        // Rain with boxes alone keeps older assets working, and unlit functions stay dry.
+        RenderGraph.ForScene(With(Wgsl));
+        foreach (var scene in new[] { With("var<private> rainMap: f32; " + Wgsl), With(Wgsl, unlit: true), With(Wgsl) })
+        {
+            new RainMap(256).Update(scene, wait: true);
+            if (scene.Batches[0].Mesh.Shading!.Shader is { Unlit: false, ReadsRainMap: false })
+                Assert.Contains("Weather.Map", Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene)).Message);
+            else RenderGraph.ForScene(scene);
+        }
+    }
+
+    [Fact]
     public void HazeColorsAndHighlightScalesNeedCurrentShaderCode()
     {
         const string current = "var<private> hazeColors: f32; " + Wgsl;
