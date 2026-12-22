@@ -13,6 +13,8 @@ namespace MantisProject;
 internal static class Brothers
 {
     private static Vector3 V(float x, float y, float z) => new(x, y, z);
+    /// <summary>The knight's own armour after a hundred winters without a polish.</summary>
+    public static SkinnedModel Suit() => MantisProject.Suit.Of("knight", new(new(.20f, .175f, .155f, .40f), new(.050f, .030f, .020f, .95f), new(1, .25f, .9f, .5f))).Model;
 
     // ------------------------------------------------------------------ Ilie, the greatsword
 
