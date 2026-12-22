@@ -90,14 +90,15 @@ internal sealed class Bodies
 {
     private readonly Dictionary<Fighter, Mantis.Rendering.SkinPose> _poses = [];
     /// <summary>Models by the name of the kind. A kind without one shows the jointed figure.</summary>
-    public static readonly Dictionary<string, Func<Mantis.Rendering.SkinnedModel>> Models = new() { ["knight"] = () => Suit.Of("knight").Model };
+    public static readonly Dictionary<string, Func<Mantis.Rendering.SkinnedModel>> Models = new() { ["knight"] = () => Suit.Of("knight").Model, ["strigoi"] = () => Wardrobe.Shared.Body("strigoi", Frame.Strigoi) };
+    public static Mantis.Rendering.SkinnedModel Of(Kind kind) => Models.TryGetValue(kind.Name, out var model) ? model() : Dummy.Model(!kind.Paired);
 
     public void Draw(Mantis.Rendering.Scene scene, World world, float blend)
     {
         if (_poses.Count > 0 && !_poses.ContainsKey(world.Hero)) _poses.Clear();
         foreach (var fighter in world.Fighters)
         {
-            if (!_poses.TryGetValue(fighter, out var pose)) _poses[fighter] = pose = (Models.TryGetValue(fighter.Kind.Name, out var model) ? model() : Dummy.Model(!fighter.Kind.Paired)).CreatePose(Mantis.Rendering.SkinningMode.Gpu);
+            if (!_poses.TryGetValue(fighter, out var pose)) _poses[fighter] = pose = Of(fighter.Kind).CreatePose(Mantis.Rendering.SkinningMode.Gpu);
             pose.Blend(fighter.BonesBefore, fighter.Bones, blend); pose.AddTo(scene, fighter.PlacementAt(blend), Vector4.One);
         }
     }

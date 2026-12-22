@@ -40,6 +40,13 @@ internal record struct Beast
         return this with { Hips = M(Hips), Pelvis = A(Pelvis), Chest = A(Chest), Head = A(Head), PalmL = M(PalmR), PalmR = M(PalmL), HandL = Q(HandR), HandR = Q(HandL), ElbowL = ElbowR, ElbowR = ElbowL, SoleL = S(SoleR), SoleR = S(SoleL), GripL = GripR, GripR = GripL };
     }
 
+    /// <summary>The same body as a pose with a weapon and a shield describes it, for blows and falls that every fighter shares.</summary>
+    public static Beast Of(in Pose pose, in Sole left, in Sole right)
+    {
+        var facing = Turn.About(pose.Chest); var chest = pose.Hips + Vector3.Transform(new(0, .42f, 0), facing); Quaternion Reach(Vector3 palm, bool l) => Hand(Vector3.Normalize(palm - chest + new Vector3(0, -.25f, .15f)), Vector3.Transform(new(l ? -1 : 1, -.2f, -.2f), facing), l);
+        return new() { Hips = pose.Hips, Pelvis = pose.Pelvis, Chest = pose.Chest, Head = pose.Head, PalmL = pose.Fist, PalmR = pose.Grip, HandL = Reach(pose.Fist, true), HandR = Reach(pose.Grip, false), ElbowL = pose.ElbowL + .35f, ElbowR = pose.ElbowR + .35f, SoleL = left, SoleR = right, Jaw = .2f, GripL = .2f, GripR = .2f };
+    }
+
     /// <summary>Turn the pose into the local transforms of a skeleton.</summary>
     public readonly void Solve(Frame frame, Span<Bone> local)
     {

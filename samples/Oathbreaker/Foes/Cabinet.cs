@@ -17,9 +17,9 @@ internal sealed class Cabinet
 
     public Cabinet(string stage)
     {
-        var words = stage.Split(':'); string who = words.Length > 1 ? words[1] : "strigoi", how = words.Length > 2 ? words[2] : "-"; var assets = Assets.Load(typeof(ProjectGame).Assembly); var wardrobe = new Wardrobe(assets);
+        var words = stage.Split(':'); string who = words.Length > 1 ? words[1] : "strigoi", how = words.Length > 2 ? words[2] : "-"; var wardrobe = Wardrobe.Shared;
         var frame = who.StartsWith("strigoi") ? Frame.Strigoi : Frame.Man; _pose = wardrobe.Body(who, frame).CreatePose(SkinningMode.Gpu); _tall = 1.86f;
-        var local = frame.Bind.ToArray(); if (how != "-" && Stances.Of(how) is { } beast) beast.Solve(frame, local); _pose.SetLocal(local);
+        var local = frame.Bind.ToArray(); if (how != "-" && Studies.Of(how) is { } beast) beast.Solve(frame, local); _pose.SetLocal(local);
         var floor = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.020f, .019f, .019f, 1), 0, 1) };
         _scene.Add(floor, [new(Matrix4x4.CreateScale(16, .1f, 16) * Matrix4x4.CreateTranslation(0, -.05f, 0), Vector4.One), new(Matrix4x4.CreateScale(16, .1f, 16) * Matrix4x4.CreateTranslation(0, 6, 0), Vector4.One),
             new(Matrix4x4.CreateScale(.1f, 12, 16) * Matrix4x4.CreateTranslation(-8, 0, 0), Vector4.One), new(Matrix4x4.CreateScale(.1f, 12, 16) * Matrix4x4.CreateTranslation(8, 0, 0), Vector4.One), new(Matrix4x4.CreateScale(16, 12, .1f) * Matrix4x4.CreateTranslation(0, 0, -8), Vector4.One), new(Matrix4x4.CreateScale(16, 12, .1f) * Matrix4x4.CreateTranslation(0, 0, 8), Vector4.One)]); _pose.AddTo(_scene, Matrix4x4.Identity, Vector4.One);
@@ -34,7 +34,7 @@ internal sealed class Cabinet
 }
 
 /// <summary>Poses to judge a sculpture by.</summary>
-internal static class Stances
+internal static class Studies
 {
     public static Beast? Of(string name) => name switch
     {

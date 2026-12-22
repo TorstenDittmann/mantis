@@ -58,7 +58,8 @@ internal static class Skeleton
     /// <param name="paired">The left hand holds the end of the grip instead of a shield.</param>
     /// <param name="arms">The length of the arms against the bind pose.</param>
     /// <param name="legs">The length of the legs against the bind pose.</param>
-    public static void Solve(in Pose pose, Sole left, Sole right, bool paired, Span<Bone> local, float arms = 1, float legs = 1)
+    /// <param name="span">Where along the weapon a paired left hand holds it, in metres from the right one.</param>
+    public static void Solve(in Pose pose, Sole left, Sole right, bool paired, Span<Bone> local, float arms = 1, float legs = 1, float span = -.155f)
     {
         float upperArm = Rig.UpperArm * arms, forearm = Rig.Forearm * arms, thighLong = Rig.Thigh * legs, shinLong = Rig.Shin * legs;
         Span<Quaternion> turn = stackalloc Quaternion[Rig.Count]; Span<Vector3> at = stackalloc Vector3[Rig.Count];
@@ -115,7 +116,7 @@ internal static class Skeleton
         Set(turn, at, local, Rig.Sword, pose.Blade);
         if (paired)
         {
-            var blade = pose.Blade; var pommel = at[Rig.Sword] + Vector3.Transform(new(0, 0, -.155f), blade);
+            var blade = pose.Blade; var pommel = at[Rig.Sword] + Vector3.Transform(new(0, 0, span), blade);
             Sword(turn, at, local, Rig.ClavL, pommel, blade, pose.ElbowL, 1);
             Set(turn, at, local, Rig.Shield, turn[Rig.ForeL]);
         }

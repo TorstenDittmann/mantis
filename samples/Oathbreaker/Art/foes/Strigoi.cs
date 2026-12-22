@@ -187,8 +187,8 @@ static class Strigoi
             float drip = Smooth(.05f, .015f, Abs(p.X + .012f * Sin(p.Y * 31))) * Smooth(1.30f, 1.50f, p.Y) * Smooth(1.66f, 1.62f, p.Y) * (p.Z > 0 ? 1 : 0) * (.4f + .8f * Cloud(p * V(60, 9, 60), 3)); float hands = far ? Smooth(.72f, .60f, hung.Y) * Smooth(.35f, .62f, Cloud(p * 30, 3)) : 0;
             return Clamp01(.5f - .42f * Max(arm, foot) * (.6f + .6f * Cloud(p * 14, 3)) + .5f * Clamp01(Max(blood * 1.2f, Max(drip, hands * 1.3f))));
         }
-        kiln.Clay("body", "foes_flesh", body, .0036f, 58000, care: p => Abs(p.X) > .19f && p.Y > .5f && Vector3.Transform(p, p.X > 0 ? hangL : hangR).Y < .80f ? 5 : p.Y > 1.15f ? 2.2f : 1, paint: Paint);
-        kiln.Clay("head", "foes_flesh", head, .0022f, 15000, ["head", "jaw", "neck"], .022f, paint: Paint);
+        kiln.Clay("body", "foes_flesh", body, .0036f, 42000, care: p => Abs(p.X) > .19f && p.Y > .5f && Vector3.Transform(p, p.X > 0 ? hangL : hangR).Y < .80f ? 5 : p.Y > 1.15f ? 2.2f : 1, paint: Paint);
+        kiln.Clay("head", "foes_flesh", head, .0022f, 13000, ["head", "jaw", "neck"], .022f, paint: Paint);
         foreach (int s in (int[])[-1, 1]) kiln.Add("eye" + s, "foes_eye", Sheet.Loft(12, 6, (u, v) => { float a = u * Tau, b = v * PI; return V(.0265f * s, 1.731f, .0628f) + V(Cos(a) * Sin(b), Sin(a) * Sin(b), -Cos(b)) * .0092f; }, .2f, true, true), ["head"]);
         kiln.Add("teeth", "foes_bone", Teeth(), ["head", "jaw"], .008f, (p, n) => .8f * Smooth(.004f, .0f, Abs(Abs(p.Y - 1.650f) - .030f)));
         void Hung(string part, string surface, Hide hide, string[] bones, Func<Vector3, Vector3, float> paint) => kiln.Add(part, surface, hide.Moved(kiln.Lifted(bones[0])), bones, paint: paint);
@@ -210,7 +210,7 @@ static class Strigoi
 
     static void Cloth(Kiln kiln, Clay body, Clay head, Clay armL, Clay armR)
     {
-        var skin = Mould.Of(body, .0075f); var skull = Mould.Of(head, .005f, .06f); float Both(Vector3 p) => Min(skin.At(p), skull.At(p)); int N(int n) => kiln.Lines(n);
+        var skin = Mould.Of(body, .0075f); var skull = Mould.Of(head, .005f, .06f); float Both(Vector3 p) => Min(skin.At(p), skull.At(p)); int N(int n) => kiln.Lines((int)(n * .82f));
         // The bandage that bound his jaw: under the chin and over the crown, slack since it tore.
         float Chin(Vector3 p) => Melt(skull.At(p), new Egg(V(0, 1.70f, .005f), V(.055f, .085f, .035f)).At(p), .02f);
         kiln.Add("jawband", "foes_linen", Body.Wound(Chin, V(0, 1.712f, -.022f), V(0, 1.712f, .030f), 2.2f, .034f, .0016f, 3, .2f, .5f, N(40)), ["head", "jaw"], .02f, (p, n) => Smooth(1.70f, 1.62f, p.Y) * .9f);

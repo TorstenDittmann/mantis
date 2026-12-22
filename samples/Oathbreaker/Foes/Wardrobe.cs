@@ -8,11 +8,13 @@ namespace MantisProject;
 /// <summary>The bodies of the vampires as they come from the kiln, dressed in their surfaces.</summary>
 internal sealed class Wardrobe
 {
+    private static Wardrobe? _shared;
+    public static Wardrobe Shared => _shared ??= new(Assets.Load(typeof(ProjectGame).Assembly));
     private readonly Assets _assets;
     private readonly Dictionary<string, ShaderMaterial> _looks = [];
     private readonly Dictionary<string, SkinnedModel> _bodies = [];
 
-    public Wardrobe(Assets assets)
+    private Wardrobe(Assets assets)
     {
         _assets = assets; var skin = new TextureMap(Tiles.Skin(512, 3), Anisotropy: 8); var weave = new TextureMap(Tiles.Weave(512, 5), Anisotropy: 8);
         var flesh = assets.Surface("foes_flesh").CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f)).With("hide", skin);
