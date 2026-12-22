@@ -1,0 +1,84 @@
+// Rain and snow in a village without shelter boxes: a room whose roof opens, an archway, a turned roof and 56 more.
+// Looking straight down, each pixel of the ground must be as wet as Weather.Cover says there, in the native and browser
+// hosts. No drop falls in the closed room, and frames repeat after others.
+// Usage: dotnet run tests/rain-map-smoke.cs -- [--out NEW_DIRECTORY | --measure]
+#:project Support/Mantis.TestSupport.csproj
+#:property PublishAot=false
+using System.Text.Json.Nodes;
+using Mantis.TestSupport;
+
+const int Width = 360, Height = 288;
+const int Dry = 0, Open = 1, Mapped = 2, Inside = 3, InsideRain = 4, Outside = 5;
+// state, snow, wind in tenths, camera (0 near, 1 the whole village), open roof, wait
+List<int[]> frames = [];
+int Add(params int[] frame)
+{
+    frames.Add(frame);
+    return frames.Count - 1;
+}
+var plans = new List<(int Dry, int Open, int Map, int Snow, int Wind, int Camera, int Hole)>();
+foreach (var (snow, wind, camera, hole) in new[] { (0, 0, 0, 0), (0, 0, 0, 1), (0, 0, 1, 1), (0, 60, 0, 1), (1, 15, 0, 1), (1, 15, 1, 0) })
+    plans.Add((Add(Dry, snow, wind, camera, hole, 1), Add(Open, snow, wind, camera, hole, 1), Add(Mapped, snow, wind, camera, hole, 1),
+        snow, wind, camera, hole));
+int closed = Add(Inside, 0, 0, 0, 0, 1), closedRain = Add(InsideRain, 0, 0, 0, 0, 1);
+int open = Add(Inside, 0, 0, 0, 1, 1), openRain = Add(InsideRain, 0, 0, 0, 1, 1);
+// Play on without waiting, then look back.
+for (int i = 0; i < 6; i++) Add(Mapped, i % 2, 10 * i, 0, i / 2 % 2, 0);
+int again = Add(Mapped, 0, 60, 0, 1, 1), outside = Add(Outside, 0, 20, 0, 1, 1);
+
+return await Check.Run(async () =>
+{
+    using var scratch = new RenderProbe.Scratch("mantis-rain-map-");
+    string native = Path.Combine(scratch.Path, "native"), web = Path.Combine(scratch.Path, "web");
+    RenderProbe.Build(native, "rain-map", web: false);
+    if (args is ["--measure"])
+    {
+        foreach (var bricks in new[] { "0", "20000" })
+            Console.Write(RenderProbe.Native(native, TimeSpan.FromMinutes(3), "measure", bricks));
+        return;
+    }
+    var output = RenderProbe.OutDirectory(args, "rain-map-smoke.cs");
+    var desktop = Verify(native, false, output,
+        RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromMinutes(3), [$"{Width}", $"{Height}", .. frames.Select(f => string.Join(",", f))])));
+    RenderProbe.Build(web, "rain-map", web: true);
+    var results = await RenderProbe.WebGpu(web, "rain-map", [("village", new { width = Width, height = Height, frames })]);
+    var browser = Verify(web, true, output, [.. results["village"]!.AsArray().Select(n => n!)]);
+    foreach (var plan in plans)
+        Check.That(desktop[plan.Map].CountPixelsDifferingBy(browser[plan.Map], 24) < Width * Height / 200, (plan, "native and web differ"));
+});
+
+Rgb[] Verify(string folder, bool isWeb, string? output, JsonNode[] results)
+{
+    var platform = isWeb ? "web" : "native";
+    Check.Equal(frames.Count, results.Length);
+    var images = results.Select((r, i) => RenderProbe.Frame(r, isWeb, Path.Combine(folder, $"{i}.png"), output, $"{platform}-{i}")).ToArray();
+    foreach (var plan in plans)
+    {
+        var (dry, wet, map) = (images[plan.Dry], images[plan.Open], images[plan.Map]);
+        var cover = (string)results[plan.Map]["cover"]!;
+        int covered = 0, uncovered = 0, edges = 0, told = 0;
+        for (int p = 0; p < cover.Length; p++)
+        {
+            int Off(Rgb from) => Enumerable.Range(0, 3).Max(c => Math.Abs(from.Pixels[p * 3 + c] - map.Pixels[p * 3 + c]));
+            if (cover[p] == '2') { edges++; continue; }
+            // Under cover the ground keeps its dry color, elsewhere it is as wet as without any shelter.
+            Check.That(Off(cover[p] == '1' ? dry : wet) <= 1, (platform, plan, p % Width, p / Width, cover[p]));
+            if (cover[p] == '1') covered++;
+            else uncovered++;
+            if (Off(cover[p] == '1' ? wet : dry) > 8) told++;
+        }
+        Check.That(covered > 5000 && uncovered > 20000 && edges < cover.Length / 4, (platform, plan, covered, uncovered, edges));
+        Check.That(told > .9 * (covered + uncovered), (platform, plan, told, "wet and dry ground look alike"));
+        Console.WriteLine($"{platform}: {(plan.Snow == 1 ? "snow" : "rain")}, wind {plan.Wind / 10.0}, {(plan.Hole == 1 ? "open" : "closed")} roof: "
+            + $"{covered} covered and {uncovered} open pixels agree with Weather.Cover");
+    }
+    // The hole itself: the middle of the room is dry before and wet after.
+    char Middle(int index) => ((string)results[index]["cover"]!)[Height / 2 * Width + Width / 2];
+    Check.Equal(('1', '0'), (Middle(plans[0].Map), Middle(plans[1].Map)));
+    Check.That(images[closed].SameAs(images[closedRain]), (platform, "rain falls in a closed room", images[closed].CountPixelsDifferingBy(images[closedRain], 0)));
+    int drops = images[open].CountPixelsDifferingBy(images[openRain], 4);
+    Check.That(drops > 200, (platform, drops, "no rain falls through the hole"));
+    Check.That(images[again].SameAs(images[plans[3].Map]), (platform, "a frame differs after a seek"));
+    Check.That(images[outside].CountPixelsDifferingBy(images[open], 8) > 1000, (platform, "empty picture"));
+    return images;
+}
