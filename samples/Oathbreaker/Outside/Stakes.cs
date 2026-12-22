@@ -31,14 +31,16 @@ internal static class Stakes
 
     public static void Rock(Shape shape)
     {
-        float half = Vector3.Distance(East, West) / 2 + 3; var middle = (East + West) / 2;
-        Crag.Sheet(shape, 170, 74, (u, v) =>
+        float half = Vector3.Distance(East, West) / 2 + 3; var middle = (East + West) / 2; int first = shape.Vertices.Count;
+        Crag.Sheet(shape, 200, 140, (u, v) =>
         {
-            float a = u * Tau, cap = Relief.Smooth(.80f, .995f, v), rim = 1 - cap, down = 118 * Pow(1 - Min(1, v / .80f), 1.4f), out_ = .20f * down + 1.6f * Relief.Smooth(0, 4, down);
+            float a = u * Tau, cap = Relief.Smooth(.84f, .995f, v), rim = 1 - cap, down = 118 * Pow(1 - Min(1, v / .84f), 2.1f), out_ = .20f * down + 1.6f * Relief.Smooth(0, 4, down);
             // An oval with a blunt end toward the castle.
             float c = Cos(a), s = -Sin(a), l = Sign(c) * Pow(Abs(c), .75f) * rim, w = s * rim; float t = .5f + l * half / (2 * (half - 3)); var p = middle + Along * (l * half + c * out_) + Across * (w * (Breadth + 1.2f) + s * out_);
             return p with { Y = Crest(Math.Clamp(t, -.1f, 1.1f), Math.Clamp(w, -1, 1)) - down };
-        }, (_, v) => .35f + 5.2f * Relief.Smooth(.86f, .66f, v), 6.5f, 97, closed: true);
+        }, (_, v) => .35f + 4.6f * Relief.Smooth(.89f, .74f, v), 6.5f, 97, closed: true);
+        // The wind sweeps the steep sides nearly bare.
+        for (int k = first; k < shape.Vertices.Count; k++) { var v = shape.Vertices[k]; shape.Vertices[k] = v with { Color = v.Color with { W = float.Lerp(.16f, 1, Relief.Smooth(-10, -3.5f, v.Position.Y + 2.4f * Relief.Noise(v.Position * .22f, 3))) } }; }
     }
 
     // ---------------------------------------------------------------- where they stand
