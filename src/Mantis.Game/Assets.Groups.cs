@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using Mantis.Rendering;
 
 namespace Mantis.Game;
 
@@ -155,7 +156,7 @@ public sealed partial class Assets
     {
         get { lock (_loads) return _loads.Values.Where(l => l.IsCompleted).Select(l => l.Group).ToArray(); }
     }
-    /// <summary>Where the files come from: embedded, directory, packs or callback.</summary>
+    /// <summary>Where the files come from: embedded, directory, packs, files or callback.</summary>
     public string Source => _source.Kind;
 
     /// <summary>
@@ -280,6 +281,8 @@ internal abstract class AssetSource
     public virtual bool Remote => false;
     public virtual Task FetchAsync(string group, Action<double> progress, CancellationToken token) => Task.CompletedTask;
     public virtual void Release(string group) { }
+    /// <summary>A prepared texture was decoded. Sources that ship only its smaller levels then offer the others.</summary>
+    public virtual void Loaded(string path, Atlas image) { }
 }
 
 internal sealed class CallbackSource(byte[] manifest, Func<string, Stream?> open) : AssetSource

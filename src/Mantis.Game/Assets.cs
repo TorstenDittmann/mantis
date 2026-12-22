@@ -152,7 +152,16 @@ public sealed partial class Assets
     /// assembly's embedded resources, or from asset packs beside the executable when the game was exported
     /// with packs. Both give the same IDs. Groups declared in Assets/packs.json load later with <see cref="LoadGroup"/>.
     /// </summary>
-    public static Assets Load(Assembly assembly) => Cache.GetValue(assembly, static source =>
+    public static Assets Load(Assembly assembly) => Cache.GetValue(assembly, static source => Load(SourceOf(source)));
+
+    /// <summary>
+    /// Open any file under Assets/ of a game, such as raw data without a manifest entry, or null when it does not
+    /// exist. This works for embedded assets and for every kind of export. A file of a group opens once the group
+    /// has loaded.
+    /// </summary>
+    public static Stream? Open(Assembly assembly, string path) => SourceOf(assembly).Open(path);
+
+    internal static AssetSource SourceOf(Assembly source)
     {
         var resources = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (string name in source.GetManifestResourceNames())
@@ -162,9 +171,9 @@ public sealed partial class Assets
                 throw new InvalidDataException($"Duplicate game resource '{path}'.");
         }
         if (!resources.ContainsKey("manifest.json") && AssetPacks.Find() is { } packs)
-            return Load(packs);
-        return Load(new ResourceSource(source, resources));
-    });
+            return packs;
+        return new ResourceSource(source, resources);
+    }
 
     /// <summary>
     /// Load manifest.json and the files it names from a directory, such as a project's Assets
@@ -322,6 +331,7 @@ public sealed partial class Assets
                             // Prepared textures sit beside the GLB and are shared by every scene that names them.
                             string folder = scenePath[..(scenePath.LastIndexOf('/') + 1)];
                             sceneBudget.Open = name => open(folder + name);
+                            sceneBudget.Loaded = (name, image) => _source.Loaded(folder + name, image);
                             sceneBudget.Used.Clear();
                             model = Decode(id, scenePath, open, stream => ReadScene(stream, sceneBudget));
                             sceneFiles.Add(scenePath, model);

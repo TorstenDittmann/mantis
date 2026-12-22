@@ -37,16 +37,21 @@ public sealed partial class Assets
         public long TextureBytes = 2L << 30;
         /// <summary>Resolves prepared texture names relative to the GLB. Null for self-contained scenes.</summary>
         public Func<string, Stream?>? Open;
+        /// <summary>Receives each prepared texture once.</summary>
+        public Action<string, Atlas>? Loaded;
         public readonly Dictionary<string, Atlas> Textures = new(StringComparer.Ordinal);
         public readonly List<string> Used = [];
     }
+
+    internal static bool PreparedImageName(string name) =>
+        name.Length == 69 && name.EndsWith(".mtex", StringComparison.Ordinal) && name[..64].All(char.IsAsciiHexDigitLower);
 
     // Names come from the GLB, so accept only the content-addressed form that preparation writes.
     private static Atlas ReadPreparedImage(string uri, SceneBudget budget)
     {
         if (budget.Open == null)
             throw new InvalidDataException("Load prepared textures through the asset manifest or a sibling resolver.");
-        if (uri.Length != 69 || !uri.EndsWith(".mtex", StringComparison.Ordinal) || !uri[..64].All(char.IsAsciiHexDigitLower))
+        if (!PreparedImageName(uri))
             throw new InvalidDataException($"Invalid prepared texture name '{uri}'.");
         if (!budget.Used.Contains(uri)) budget.Used.Add(uri);
         if (budget.Textures.TryGetValue(uri, out var cached)) return cached;
@@ -55,6 +60,7 @@ public sealed partial class Assets
         budget.TextureBytes -= texture.Chains.Sum(c => (long)c.Data.Length);
         var atlas = new Atlas(texture);
         budget.Textures.Add(uri, atlas);
+        budget.Loaded?.Invoke(uri, atlas);
         return atlas;
     }
 

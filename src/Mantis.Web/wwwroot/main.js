@@ -4,6 +4,7 @@ const url = new URL(location.href), params = url.searchParams;
 const inputs = ['none', 'north', 'east', 'south', 'west', 'use'];
 // Set by live.js on a `mantis live` page, which follows the replay and hands its tick to the next build.
 const live = window.mantisLive;
+const capturing = params.get('capture') === '1';
 
 function fail(error) {
     console.error(error);
@@ -142,7 +143,10 @@ async function cinematic(game, anchor, paused, yaw, renderer) {
             if (e.key.toLowerCase() === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey) turn(0, 0, 0, true);
         });
     }
-    await renderer.settle(draw, shaders);
+    await present(game, renderer, draw, paused || capturing, () => {
+        // A film that plays draws again anyway.
+        if (paused) renderer.settle(draw).catch(fail);
+    });
     if (live && game.LoadUpdate) live.swap = swapper(game, renderer, live.state, now => {
         tick = now;
         // The old picture stays up while shaders that only the new game uses compile.
@@ -239,6 +243,7 @@ async function premiere(game, runtime, renderer, last) {
     tick = game.Seek(0);
     await renderer.settle(draw, shaders);
     await renderer.idle();
+    assets?.follow(game, () => {});
     notice.hidden = true;
     window.mantisFilm = {
         get tick() { return tick; },
@@ -482,23 +487,52 @@ function progress(text, loaded = 0, total = 0) {
 // Shaders compile in the background before the first frame shows.
 const shaders = (done, total) => progress(`Preparing shaders ${done} of ${total}`);
 
+// Bytes of everything the page needs before it can start, across the runtime and the assets. The bar waits until
+// each part has named its files, so it never moves backwards.
+const downloads = {
+    parts: new Map(), unknown: 0, queued: false,
+    set(name, loaded, total) {
+        this.parts.set(name, { loaded: Math.min(loaded, total), total });
+        if (this.queued) return;
+        this.queued = true;
+        requestAnimationFrame(() => this.report());
+    },
+    report() {
+        this.queued = false;
+        if (this.unknown) return;
+        let loaded = 0, total = 0;
+        for (const part of this.parts.values()) loaded += part.loaded, total += part.total;
+        if (loaded >= total) progress('Starting');
+        else progress('Loading', loaded, total);
+    }
+};
+
+// Exports with separate assets name their index in the page. Their files download beside the runtime.
+const site = $('meta[name=mantis-assets]')?.content;
+let assets = null;
+
+// Draw until a frame is complete. A captured or paused picture also waits for every texture to be sharp, so it is
+// the same on each visit. A running scene starts with previews and sharpens as it plays.
+async function present(game, renderer, draw, complete, redraw = () => {}) {
+    await renderer.settle(draw, shaders);
+    if (!assets) return;
+    if (complete)
+        // The first frame can load more textures. Forget frames that were drawn with previews.
+        while (await assets.complete(game, (loaded, total) => progress('Loading textures', loaded, total))) {
+            game.ResetHistory();
+            await renderer.settle(draw, shaders);
+        }
+    assets.follow(game, redraw);
+}
+
 // Fetch the runtime's WebAssembly through a reader that counts bytes against the boot config's payload sizes.
 // A fetch with integrity metadata hands over the body only once all of it has arrived, so the page checks
 // the same hash itself. Resources without a size or a supported hash take the runtime's own fetch.
 function counted(dotnet) {
     const algorithms = { sha256: 'SHA-256', sha384: 'SHA-384', sha512: 'SHA-512' };
-    const sizes = new Map(), caches = new Map(), received = new Map();
-    let total = 0, queued = false;
-    const report = () => {
-        queued = false;
-        let loaded = 0;
-        for (const [name, bytes] of received) loaded += Math.min(bytes, sizes.get(name));
-        if (loaded >= total) progress('Starting');
-        else progress('Loading', loaded, total);
-    };
-    const schedule = () => {
-        if (!queued) queued = true, requestAnimationFrame(report);
-    };
+    const sizes = new Map(), caches = new Map();
+    const received = (name, bytes) => downloads.set('runtime/' + name, bytes, sizes.get(name));
+    downloads.unknown++;
     async function download(name, url, integrity, cache) {
         const response = await fetch(url, { cache, credentials: 'same-origin' });
         if (!response.ok || !response.body) return response;
@@ -507,14 +541,12 @@ function counted(dotnet) {
         for (let part; !(part = await reader.read()).done;) {
             chunks.push(part.value);
             size += part.value.length;
-            received.set(name, size);
-            schedule();
+            received(name, size);
         }
         const body = new Uint8Array(size);
         let offset = 0;
         for (const chunk of chunks) body.set(chunk, offset), offset += chunk.length;
-        received.set(name, sizes.get(name));
-        schedule();
+        received(name, sizes.get(name));
         if (integrity) {
             const split = integrity.indexOf('-');
             const digest = new Uint8Array(await crypto.subtle.digest(algorithms[integrity.slice(0, split)], body));
@@ -534,9 +566,10 @@ function counted(dotnet) {
                     if (!(resource.payloadSize > 0)) continue;
                     sizes.set(resource.name, resource.payloadSize);
                     caches.set(resource.name, resource.cache ?? (config.disableNoCacheFetch ? undefined : 'no-cache'));
-                    total += resource.payloadSize;
+                    received(resource.name, 0);
                 }
-            if (total) report();
+            downloads.unknown--;
+            if (sizes.size) downloads.report();
         } })
         .withResourceLoader((type, name, url, integrity) => {
             if (!sizes.has(name) || !globalThis.crypto?.subtle) return undefined;
@@ -566,6 +599,21 @@ function swapper(game, renderer, view, moved) {
 }
 
 async function start() {
+    if (site) {
+        downloads.unknown++;
+        assets = (async () => {
+            const { openAssets } = await import('./assets.js');
+            let known = false;
+            const opened = openAssets(new URL(site, document.baseURI), (file, loaded, total) => {
+                if (!known) known = true, downloads.unknown--;
+                downloads.set('assets/' + file, loaded, total);
+            });
+            await opened.core;
+            return opened;
+        })();
+        // Awaited below, after the runtime. Show a failed download at once.
+        assets.catch(fail);
+    }
     const [{ dotnet }, { createRenderer }, trace] = await Promise.all([
         import('./_framework/dotnet.js'), import('./webgpu.js'), readTrace()
     ]);
@@ -600,7 +648,13 @@ async function start() {
     });
     // A change since the page's own build is newer than its Game assembly. Start with it.
     const update = game.LoadUpdate ? await live?.update : null;
-    if (game.MountAssetPacks) {
+    if (assets) {
+        assets = await assets;
+        runtime.setModuleImports('assets', assets.imports);
+        game.MountAssetFiles(await assets.core);
+        window.mantisAssets = assets.status;
+        progress('Starting');
+    } else if (game.MountAssetPacks) {
         await game.MountAssetPacks(new URL('assets/', document.baseURI).href);
         progress('Starting');
     }
@@ -627,7 +681,7 @@ async function start() {
     const quality = params.get('quality') ?? 'auto';
     // capture=1 draws offscreen and keeps each frame readable through window.mantisRenderer.png() and pixels(),
     // for tests in headless browsers that cannot read a WebGPU canvas. Players see the canvas.
-    const capture = params.get('capture') === '1';
+    const capture = capturing;
     // budget=16.7 or budget=off and scale=0.5-1 or scale=0.75 set dynamic resolution, as MANTIS_FRAME_BUDGET and
     // MANTIS_RENDER_SCALE do on the desktop.
     const resolution = params.has('budget') || params.has('scale')
@@ -839,7 +893,7 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
 
     if (resume) window.mantisLive.state = () => ({ tick, yaw, flat: !is3D, paused: !playing });
     if (tick !== anchor && !resume) throw new Error(`Replay ended at tick ${tick}, before requested tick ${anchor}.`);
-    await renderer.settle(draw, shaders);
+    await present(game, renderer, draw, capturing, () => { dirty = true; });
     if (resume) {
         const page = window.mantisLive;
         if (game.LoadUpdate) page.swap = swapper(game, renderer, page.state, (now, length) => {

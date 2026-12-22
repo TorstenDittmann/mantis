@@ -5,6 +5,7 @@ using Xunit;
 
 namespace Mantis.Tests;
 
+[Collection("asset packs")]
 public sealed class AssetPackTests : IDisposable
 {
     private const string Triangle = "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
@@ -240,13 +241,13 @@ public sealed class AssetPackTests : IDisposable
     {
         var all = GameProject.ParseExport(["export", "desktop", "--out", "x", "--target", "all", "--archive", "--assets", "packs"], null);
         Assert.Equal(["win-x64", "linux-x64", "linux-arm64", "osx-arm64", "osx-x64", "osx"], all.Targets);
-        Assert.True(all.Packs);
+        Assert.Equal("packs", all.Assets);
         Assert.True(all.Archive);
         var one = GameProject.ParseExport(["export", "desktop", "--out", "x", "--target", "osx,win-x64"], null);
         Assert.Equal(["osx", "win-x64"], one.Targets);
-        Assert.Null(one.Packs);
+        Assert.Null(one.Assets);
         var web = GameProject.ParseExport(["export", "web", "--out", "x", "--assets", "embedded", "--no-aot"], null);
-        Assert.False(web.Packs);
+        Assert.Equal("embedded", web.Assets);
         Assert.False(web.Aot);
         Assert.Throws<ArgumentException>(() => GameProject.ParseExport(["export", "desktop", "--out", "x", "--target", "amiga"], null));
         Assert.Throws<ArgumentException>(() => GameProject.ParseExport(["export", "desktop", "--out", "x", "--archive"], null));
