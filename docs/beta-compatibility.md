@@ -1,6 +1,6 @@
 # Developer beta compatibility
 
-The 0.4.0-beta.8 testing scope is a C# game outside the engine checkout, a local stdio MCP server, headless simulation, and browser review. Both hosts now render through WebGPU. The platform notes below were recorded for beta.4 and have not all been rechecked on WebGPU. Use a stable .NET 11 SDK. The CLI is a framework-dependent .NET tool. A runtime by itself cannot build games.
+The 0.4.0-beta.9 testing scope is a C# game outside the engine checkout, a local stdio MCP server, headless simulation, and browser review. Both hosts now render through WebGPU. The platform notes below were recorded for beta.4 and have not all been rechecked on WebGPU. Use a stable .NET 11 SDK. The CLI is a framework-dependent .NET tool. A runtime by itself cannot build games.
 
 ## From beta.6
 
@@ -40,7 +40,7 @@ Stop running players and MCP servers. Keep the previous package. Back up the pro
 
 ```sh
 ./tools/mantis run --project Tidepool --seed 17 --verify --expect-complete --save previous.json
-dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.8 --allow-downgrade
+dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.9 --allow-downgrade
 ./tools/mantis --version
 ./tools/mantis doctor --project Tidepool --json
 # Run ./tools/mantis prepare --project Tidepool here if the game has Art/prepare.json.
@@ -49,7 +49,7 @@ dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --ve
 ./tools/mantis compare previous.json candidate.json
 ```
 
-NuGet sorts beta.8 before dev.20 at the same numeric version. The explicit downgrade flag applies to this pinned transition. A new install in a fresh tools directory also works. Restart MCP after switching versions. Repeating check repairs incomplete generated SDK files after an interrupted build.
+NuGet sorts beta.9 before dev.20 at the same numeric version. The explicit downgrade flag applies to this pinned transition. A new install in a fresh tools directory also works. Restart MCP after switching versions. Repeating check repairs incomplete generated SDK files after an interrupted build.
 
 ## Roll back without overwriting the candidate
 
