@@ -28,6 +28,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Baked indirect light](baked-light.md) with lightmaps for static surfaces and probes for moving objects
 - [Day and night](day-night.md): a physical sky, sun, moon, stars and exposure from the hour and the weather
 - [Fog](atmosphere.md), clouds, light shafts and [weather](weather.md) including rain, puddles, snow and lightning
+- [Wind](wind.md) whose gusts cross grass, trees and smoke in turn, and grass that yields to bodies and blasts
 - [Fire, smoke and explosions](fire-and-smoke.md), [GPU particles](particles.md), [impact and destruction effects](impacts.md), [projected decals](decals.md) and [accumulation layers](accumulation.md) for water and smoke
 - [HDR](hdr.md), tone mapping, bloom, auto exposure, [color grading](post-effects.md), depth of field and motion blur
 - MSAA, [temporal anti-aliasing](temporal-antialiasing.md) and [dynamic resolution](dynamic-resolution.md)
@@ -39,6 +40,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Nested prefabs](prefabs.md), named model parts, [Blender reimport](reimport.md) and [procedural modeling with Sculta](sculta.md)
 - [Skeletal animation](animation.md) on the CPU or GPU, with layered [state machines and blend spaces](animation.md#state-machines)
 - [Full-body IK](animation.md#full-body-ik) with foot placement, [retargeting](animation.md#retarget-clips) between skeletons and [root motion](animation.md#root-motion)
+- [Cloth](cloth.md) for flags, coats and nets, with wind, collision and a cheap form far away
 - [Physically based materials](materials.md) with metallic, roughness, normal and emissive maps, [transparency and refraction](surface-maps.md)
 - Custom GLSL [vertex and surface shaders](surface-shaders.md), [screen effects](screen-shaders.md) and per-instance material parameters
 - [Texture compression](preparation.md), [procedural texture baking](finishes.md), [mesh simplification and ray colliders](mesh-details.md)

@@ -102,6 +102,25 @@ internal static class VertexTemplates
     };
 }
 
+/// <summary>The wind functions a vertex function can call. Only functions that name one include them.</summary>
+internal static partial class WindFunctions
+{
+    private static readonly Lazy<string> _source = new(() => ShaderKind.ReadResource("wind.glsl", "wind"));
+
+    internal static string Digest => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(_source.Value)));
+
+    /// <summary>The text to put before a vertex function, or nothing. A project may define functions with these names.</summary>
+    internal static string For(string source)
+    {
+        var names = ShaderTools.Identifiers(source).ToHashSet(StringComparer.Ordinal);
+        return (names.Contains("windAt") || names.Contains("windBend") || names.Contains("windFlag")) && !Defined().IsMatch(ShaderTools.WithoutComments(source))
+            ? _source.Value : "";
+    }
+
+    [GeneratedRegex(@"\b(void|float|vec[234])\s+(windAt|windBend|windFlag)\s*\(")]
+    private static partial Regex Defined();
+}
+
 /// <summary>
 /// Optional offline compilers for project surface, screen and resolve functions. glslangValidator checks
 /// the native and WebGL forms and emits SPIR-V. naga translates the module to WGSL for WebGPU.
@@ -127,7 +146,9 @@ internal sealed partial class ShaderTools
     internal static IReadOnlySet<string> ReservedNames => ShaderKind.Surface.ReservedNames;
 
     internal static IEnumerable<string> Identifiers(string template) =>
-        Identifier().Matches(Comment().Replace(template, " ")).Select(m => m.Value);
+        Identifier().Matches(WithoutComments(template)).Select(m => m.Value);
+
+    internal static string WithoutComments(string source) => Comment().Replace(source, " ");
 
     internal static ShaderTools Resolve(CancellationToken token, string project)
     {

@@ -25,6 +25,10 @@ public partial class GpuHost
         AddressModeW = GPUSamplerAddressMode.ClampToEdge
     }));
 
+    // Overlays draw at depth zero, which leaves the third column free for the target's size in pixels.
+    // Shapes need it to place their soft edges. See ui.vert.wgsl.
+    private System.Numerics.Matrix4x4 UiCamera => System.Numerics.Matrix4x4.Identity with { M31 = Width, M32 = Height };
+
     private void PrepareUi(ref int size)
     {
         foreach (var (texture, resident) in _uiTextures)

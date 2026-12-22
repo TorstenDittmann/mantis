@@ -44,8 +44,9 @@ public class AssetRigTests
 
     // A textured model adds UV0 as accessor 8 and the image as buffer view 9, used by its only material.
     private static MemoryStream Model(Action<JsonObject>? mutate = null, bool wide = false,
-        int rotation = 5126, bool extraBind = false, bool textured = false)
+        int rotation = 5126, bool extraBind = false, bool textured = false, byte[]? picture = null)
     {
+        picture ??= Png;
         var root = JsonNode.Parse(Source)!.AsObject();
         using var binary = new MemoryStream();
         using var w = new BinaryWriter(binary);
@@ -93,8 +94,8 @@ public class AssetRigTests
         if (textured)
         {
             Add(3, "VEC2", () => Floats(0,0, 1,0, .25f,.5f));
-            views.Add(JsonSerializer.SerializeToNode(new { buffer = 0, byteOffset = (int)binary.Position, byteLength = Png.Length }));
-            w.Write(Png);
+            views.Add(JsonSerializer.SerializeToNode(new { buffer = 0, byteOffset = (int)binary.Position, byteLength = picture.Length }));
+            w.Write(picture);
             while (binary.Position % 4 != 0) w.Write((byte)0);
             root["images"] = JsonNode.Parse("""[{"bufferView":9,"mimeType":"image/png"}]""");
             root["textures"] = JsonNode.Parse("""[{"source":0}]""");
@@ -207,10 +208,36 @@ public class AssetRigTests
     }
 
     [Fact]
+    public void RigsAndScenesReadEmbeddedJpegs()
+    {
+        byte[] jpeg = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "jpeg", "progressive-420.jpg"));
+        void Tag(JsonObject d) => d["images"]![0]!["mimeType"] = "image/jpeg";
+        using var glb = Model(Tag, textured: true, picture: jpeg);
+        var rig = Assets.ReadRig(glb);
+        Assert.Empty(rig.Diagnostics);
+        var image = rig.Mesh.Maps!.BaseColor!.Image;
+        Assert.Equal((41, 27), (image.Width, image.Height));
+
+        using var still = Model(d =>
+        {
+            Tag(d);
+            d.Remove("skins");
+            d.Remove("animations");
+            d["nodes"]![1]!.AsObject().Remove("skin");
+            var attributes = d["meshes"]![0]!["primitives"]![0]!["attributes"]!.AsObject();
+            attributes.Remove("JOINTS_0");
+            attributes.Remove("WEIGHTS_0");
+        }, textured: true, picture: jpeg);
+        var scene = Assets.ReadScene(still);
+        Assert.Equal(image.Pixels, Assert.Single(scene.Primitives).Mesh.Maps!.BaseColor!.Image.Pixels);
+    }
+
+    [Fact]
     public void UnreadableTexturesAreSkippedWithADiagnostic()
     {
         var assets = Import(d =>
         {
+            // The bytes are a PNG.
             d["images"]![0]!["mimeType"] = "image/jpeg";
             // Without their texture, these factors would make the surface metal and glowing.
             d["materials"]![0]!["emissiveFactor"] = new JsonArray(1, 1, 1);

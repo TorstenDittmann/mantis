@@ -56,7 +56,7 @@ The example uses `Mantis.Game` and `System.Numerics`. Treat shared mesh arrays a
 | [`meshes`](mesh-details.md) (.mlod) | Prepared static levels, signed tangents and an optional local-space ray collider. Use `assets.Details(id)` for the full chain. `assets.Mesh(id)` returns level zero. |
 | `meshes` (.obj) | OBJ positions (`v`), optional UVs (`vt`) and normals (`vn`), triangles and convex quads. Positive and relative indices are supported. Groups are flattened. Export normals for smooth surfaces. Missing normals use the triangle normal. Disable material library export and apply a tint in C#. |
 | `meshes` (.glb) | Static binary glTF 2.0 with a single embedded buffer. The loader flattens the active scene, applies node transforms and accepts indexed or unindexed triangles. Normals, UV0, vertex colors and material base color are supported. Bake textures into the scene atlas and remap UV0 before export. Embedded images, external resources, required extensions, compression, morph targets, skins and clips are unsupported. |
-| `rigs` (.glb) | Skinned and rigid meshes under one skeleton, up to four influences per vertex, named clips and embedded PNG textures. See [skeletal animation](animation.md) for bind transforms, export limits and blending. |
+| `rigs` (.glb) | Skinned and rigid meshes under one skeleton, up to four influences per vertex, named clips and embedded PNG or JPEG textures. See [skeletal animation](animation.md) for bind transforms, export limits and blending. |
 | `meshes` (.vox) | MagicaVoxel 150 with one SIZE, XYZI and RGBA chunk. Coordinates keep their original axes, centered on the size box. Index zero is empty. The loader removes internal faces and merges adjacent coplanar faces with matching palette indices. |
 | [`fonts`](fonts.md) (.ttf, .otf, .woff, .woff2) | One font face per ID, with TrueType or CFF outlines, including CID-keyed CJK fonts. Read `assets.Font(id)` and combine faces into a `Typeface`. Collections load their first face. |
 | `materials` | RGBA multipliers written as `#RRGGBB` or `#RRGGBBAA`. Alpha defaults to 255. |
@@ -72,6 +72,18 @@ OBJ texture coordinates use a bottom-left origin and the loader flips V for the 
 
 `Assets.Metadata` exposes each asset's kind, stable ID, source and relevant details such as pixel bounds, triangle counts or tint. For in-memory tests, `Assets.Load(manifestStream, open)` accepts a callback that maps a relative path to a fresh stream or returns `null` for a missing asset. The loader closes each returned stream. The caller owns the manifest stream.
 
+## Read a picture yourself
+
+`Assets.ReadPng` and `Assets.ReadJpeg` turn a stream into an `Atlas` with RGBA8 pixels, for pictures without a manifest entry such as a loading screen. Neither needs a graphics device, so a background thread can call them.
+
+```csharp
+using var file = Assets.Open(typeof(ProjectGame).Assembly, "loading/harbor.jpg")!;
+Atlas picture = Assets.ReadJpeg(file);
+```
+
+`ReadJpeg` reads baseline and progressive files with 8 bits per channel, in grayscale, YCbCr or RGB, up to 4,096 pixels on each side. Pass a second argument to raise or lower that limit, up to 8,192. The result is opaque and within 3 of 255 levels of libjpeg in the tests. It ignores embedded color profiles and the EXIF orientation, so save photos upright and in sRGB. CMYK, 12-bit, lossless and arithmetic-coded files throw an `InvalidDataException`, and so do files that are cut short.
+
+JPEG suits photos and painted pictures. Keep PNG for normal maps, masks, pixel art and anything with transparency.
 
 ## Ship assets in packs
 
