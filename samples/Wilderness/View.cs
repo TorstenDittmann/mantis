@@ -20,6 +20,8 @@ internal sealed class View : IDisposable
     private readonly Batch[] _cairn;
     private readonly MaterialGlobals _globals;
     private readonly Scene _scene = new();
+    private readonly DetailStream _details = new() { Ahead = Valley.Ahead };
+    private bool _started;
 
     public View(ProjectGame game)
     {
@@ -37,6 +39,7 @@ internal sealed class View : IDisposable
             [new(Identity, Vector4.One)]) { Passes = RenderPass.Color, Id = "land" };
         _cairn = Cairn();
         _scene.Globals = _globals;
+        _scene.Details = _details;
         _scene.ClearColor = new(.5f, .6f, .7f, 1);
         _scene.SunShadows = new SunShadows { Cascades = 4, Distance = 130, Resolution = 2048, Softness = .05f, CasterReach = 60, ContactLength = 0 };
         _scene.AmbientOcclusion = new(.6f, 1.1f, 6) { HalfResolution = true };
@@ -53,8 +56,11 @@ internal sealed class View : IDisposable
         _plants.Dispose();
     }
 
-    public Scene Draw(ProjectGame game, CameraPose camera, int shot, float aspect, double tick)
+    public Scene Draw(ProjectGame game, CameraPose camera, int shot, float aspect, double tick, bool wait)
     {
+        // A capture or a seek shows every plant, and so does the first frame.
+        _details.Wait = wait || !_started;
+        _started = true;
         var sky = Sky.At(Hour);
         float seconds = (float)(tick / 60);
         _scene.Batches.Clear();

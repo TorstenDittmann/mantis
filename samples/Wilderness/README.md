@@ -46,7 +46,7 @@ The fixed cameras are the bookmarks for comparing pictures: `trailhead`, `ferns`
 
 **Ground.** [Valley.cs](Valley.cs) is a function from a position to a height, so nothing about the valley is stored. [Terrain](../../docs/terrain.md) keeps the tiles within 224 m of the traveller and loads at most one per tick. The state counts them: `terrain.tiles`, `peak`, `loaded`, `evicted` and `behind`, the most tiles that ever waited. Needles, moss, rock and the trail are photographs that blend by the height of their detail.
 
-**Plants.** Every fir, fern, tuft and stone comes from a seed and the ground below it, so a tile that returns has the same trees. The game reads the same places for collisions. A fir is a scan with 6,000 to 11,000 triangles next to the camera, two simpler meshes behind it and an [impostor](../../docs/impostors.md) in the distance. `Valley.TreeSpacing` is the one number to raise when the forest costs too much.
+**Plants.** Every fir, fern, tuft and stone comes from a seed and the ground below it, so a tile that returns has the same trees. The game reads the same places for collisions. Worker threads place the plants of a new tile before it comes into reach. A fir is a scan with 6,000 to 11,000 triangles next to the camera, two simpler meshes behind it and an [impostor](../../docs/impostors.md) in the distance. `Valley.TreeSpacing` is the one number to raise when the forest costs too much.
 
 **Wind.** One [wind field](../../docs/weather.md) moves trunks, branches, needles, ferns and grass, so a gust crosses the clearing visibly. Shadows of the nearest trees sway too. Those farther away stand still, so their shadow maps are drawn only when the camera has moved far enough.
 
