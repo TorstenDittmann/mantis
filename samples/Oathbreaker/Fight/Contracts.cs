@@ -16,3 +16,6 @@ internal enum Pace : byte { Walk, Run, Sprint }
 
 /// <summary>What drives a foe.</summary>
 internal interface IMind { Intent Think(Fighter self, World world); }
+
+/// <summary>A pose that a cutscene lays over whatever a body does, by weight. Without soles the feet keep their own gait.</summary>
+internal readonly record struct Acting(Pose Pose, float Weight, Sole? Left = null, Sole? Right = null);

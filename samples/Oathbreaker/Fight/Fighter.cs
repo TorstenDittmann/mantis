@@ -10,13 +10,18 @@ internal sealed class Fighter(string id, Vector3 feet, float yaw)
 {
     public string Id { get; } = id;
     public IMind? Mind { get; init; }
-    public CharacterMotor Motor { get; } = new(feet, new(.32f, .93f, .32f));
+    public CharacterMotor Motor { get; private set; } = new(feet, new(.32f, .93f, .32f));
     public Vector3 Feet => Motor.Feet;
     public Vector3 Before { get; private set; } = feet;
     public float Yaw { get; private set; } = yaw;
     public float YawBefore { get; private set; } = yaw;
     public float Health { get; set; } = 100;
     public bool Alive => Health > 0;
+    /// <summary>A pose that a cutscene lays over the body, or null.</summary>
+    public Acting? Acting { get; set; }
+
+    /// <summary>Put the body on a mark at once.</summary>
+    public void Place(Vector3 feet, float yaw) { Motor = new(feet, new(.32f, .93f, .32f)); (Before, Yaw, YawBefore) = (feet, yaw, yaw); }
 
     public void Step(World world, in Intent will)
     {

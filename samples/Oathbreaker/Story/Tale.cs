@@ -1,0 +1,415 @@
+using System.Numerics;
+using System.Text.Json.Nodes;
+using Mantis.Core;
+using Mantis.Game;
+using Mantis.Rendering;
+using static MantisProject.Layout;
+
+namespace MantisProject;
+
+internal enum Phase : byte { Title, Play, Dead, Credits, Over }
+
+/// <summary>
+/// Makes one game of the pieces: title, stages, cutscenes, words, braziers, death, two endings and the menus. It runs
+/// on ticks and commands alone, so a replay tells the same tale. <see cref="Overlay"/> draws what it says.
+/// </summary>
+internal sealed class Tale(World world, AudioMixer mixer)
+{
+    private const PlayerButtons Yes = PlayerButtons.Jump | PlayerButtons.Fire | PlayerButtons.Interact | PlayerButtons.Use, No = PlayerButtons.Crouch | PlayerButtons.Aim, Hold = PlayerButtons.Pause | PlayerButtons.Inventory;
+    public const int SkipTicks = 32, DeathTicks = 200, RestReach = 2;
+
+    private readonly TimelinePlayer _player = new();
+    private readonly Stagehand _hand = new(world);
+    private readonly Queue<Line> _waiting = [];
+    private Rest _rest = null!;
+    private PlayerCommand _last;
+    private int _steer, _repeat, _skip, _afterFight;
+    private float _drag;
+
+    public World World => world;
+    public Phase Phase { get; private set; }
+    /// <summary>Ticks since the phase began.</summary>
+    public int Age { get; private set; }
+    /// <summary>Ticks since the game was started, which never stand still. The interface moves by it.</summary>
+    public int Clock { get; private set; }
+    public bool Paused { get; private set; }
+    /// <summary>The world stands still in this tick.</summary>
+    public bool Still => Paused || Phase is Phase.Credits or Phase.Over;
+    /// <summary>The knight stands somewhere else than a tick ago, so the camera must cut.</summary>
+    public bool Moved { get; private set; }
+    public Cutscene? Cutscene { get; private set; }
+    public TimelinePlayer Player => _player;
+    /// <summary>How far the skip button has been held, from 0 to 1.</summary>
+    public float Skipping => _skip / (float)SkipTicks;
+    public int SkipShown { get; private set; } = -999;
+
+    /// <summary>The open menu page and the line in focus.</summary>
+    public Page? Page { get; private set; }
+    public int Focus { get; private set; }
+
+    public string Stage { get; private set; } = "";
+    public int StageSince { get; private set; }
+    /// <summary>What the knight means to do now.</summary>
+    public string Task { get; private set; } = "";
+    public Line? Line { get; private set; }
+    public int LineSince { get; private set; }
+    public Inscribed? Reading { get; private set; }
+    public int ReadingSince { get; private set; }
+    /// <summary>What the interact button does here, or null.</summary>
+    public string? Offer { get; private set; }
+    /// <summary>What to teach now, or null. See <see cref="Lesson"/>.</summary>
+    public Lesson? Lesson { get; private set; }
+    public int LessonSince { get; private set; }
+    public int RestedAt { get; private set; } = -999;
+    /// <summary>Whether the last movement came from a stick, so that prompts show the right buttons.</summary>
+    public bool Pad { get; private set; }
+    /// <summary>Whether Radu kneels and the player has to choose.</summary>
+    public bool Choosing { get; private set; }
+    public bool Mercy { get; private set; }
+    public int Deaths { get; private set; }
+    public Gauges Gauges { get; } = new();
+    public GameProfile Profile { get; } = new("oathbreaker", 1);
+
+    public void Reset()
+    {
+        (Clock, Deaths, _last, Page, Paused, Mercy, Pad) = (0, 0, default, null, false, false, false);
+        world.Settings.Read(Profile.Current?.Data["settings"] as JsonObject); Mix();
+        var stage = Stages.FirstOrDefault(s => s.Name == Studio.Stage); var scene = Cutscenes.All.FirstOrDefault(c => c.Name == Studio.Stage);
+        if (stage.Name != null) { Begin(new(stage.Name, stage.Feet, stage.Yaw, Known(stage.Name))); return; }
+        if (scene != null) { Begin(Before(scene)); Start(scene); return; }
+        Begin(Beginning()); Enter(Phase.Title); Open(Page.Title);
+    }
+
+    private static Rest Beginning() => new(Stages[0].Name, Stages[0].Feet, Stages[0].Yaw);
+    // Whoever starts in the middle has done what leads there.
+    private static string[] Known(string stage) => stage switch
+    {
+        "pass" => [], "bridge" => ["castle"], "ward" => ["castle", "gate", "portcullis-fell"], "chapel" => ["castle", "gate", "portcullis-fell", "ilie", "ilie-met", "ilie-fell"],
+        "hall" => ["castle", "gate", "portcullis-fell", "ilie", "ilie-met", "ilie-fell", "toma-fell", "chapel-open", "doors", "hall-open"],
+        _ => ["castle", "gate", "portcullis-fell", "ilie", "ilie-met", "ilie-fell"],
+    };
+    private static Rest Before(Cutscene scene)
+    {
+        string stage = scene.Name switch { "opening" or "castle" => "pass", "gate" => "bridge", "ilie" => "ward", "doors" => "chapel", _ => "hall" };
+        var (_, feet, yaw) = Stages.First(s => s.Name == stage); string[] facts = Known(stage);
+        if (scene.Name is "dawn" or "mercy" or "sun") facts = [.. facts, "throne", "radu-stands", "radu-risen", "shadow-stands"];
+        if (scene.Name is "mercy" or "sun") facts = [.. facts, "dawn", "radu-burns", "radu-kneels"];
+        return new(stage, feet, yaw, facts);
+    }
+
+    private void Enter(Phase phase) => (Phase, Age, SkipShown) = (phase, 0, -999);
+
+    private void Begin(Rest rest)
+    {
+        world.Reset(_rest = rest); _player.Stop(); Cutscene = null; _waiting.Clear();
+        (Line, Reading, Offer, Lesson, Choosing, _skip, _afterFight, Page, Moved) = (null, null, null, null, false, 0, 0, null, true);
+        (Stage, StageSince) = (Where(world.Hero.Feet), Clock); Task = Doing(); Enter(Phase.Play); Gauges.Reset(world.Hero);
+    }
+
+    // ---------------------------------------------------------------- one tick
+
+    /// <summary>
+    /// Take what belongs to menus and cutscenes out of the player's command. Call it first in every tick. The world
+    /// advances afterwards unless <see cref="Still"/>.
+    /// </summary>
+    public PlayerCommand Read(PlayerCommand input)
+    {
+        Clock++; Age++; Moved = false; world.Cues.Clear();
+        double x = Math.Abs(input.MoveX), y = Math.Abs(input.MoveY);
+        if (x + y > 0) Pad = x is not (0 or 1) && Math.Abs(x - Math.Sqrt(.5)) > .01 || y is not (0 or 1) && Math.Abs(y - Math.Sqrt(.5)) > .01;
+        var pressed = input.Pressed; var last = _last; _last = input;
+        if (Page != null) { Menu(input, last); return default; }
+        switch (Phase)
+        {
+            case Phase.Title: return default;
+            case Phase.Dead:
+                if (Age > DeathTicks || Age > 70 && (pressed & Yes) != 0) { var rest = _rest; Begin(rest); }
+                return default;
+            case Phase.Credits:
+                if (Age > 90 && (pressed & (Yes | No | Hold)) != 0 || Age > CreditsTicks) { Begin(Beginning()); Enter(Phase.Title); Open(Page.End); }
+                return default;
+            case Phase.Over: return default;
+        }
+        if ((pressed & Hold) != 0) { Paused = true; Open(Page.Pause); world.Say("menu-open", world.Hero.Feet); return default; }
+        if (Cutscene != null)
+        {
+            // Any button shows the hint. Holding it skips, so nobody loses a scene by accident.
+            if ((pressed & (Yes | No)) != 0) SkipShown = Clock;
+            _skip = (input.Held & (PlayerButtons.Jump | PlayerButtons.Interact)) != 0 ? _skip + 1 : 0;
+            if (_skip >= SkipTicks) { _player.Skip(); _skip = 0; }
+            return default;
+        }
+        double speed = world.Settings.LookSpeed;
+        return input with { LookX = input.LookX * speed, LookY = input.LookY * speed * (world.Settings.Invert ? -1 : 1) };
+    }
+
+    /// <summary>Play the cutscene on, before the world advances, so that bodies take their marks in this tick.</summary>
+    public void Perform()
+    {
+        if (Cutscene is not { } scene) return;
+        _player.Advance(); world.Directions.Clear();
+        if (_player.Playing) scene.Play?.Invoke(_hand, _player.Tick);
+        world.Staged = new(scene.Name, _player.Tick, scene.Timeline.Length);
+    }
+
+    /// <summary>The knight's will in a cutscene.</summary>
+    public Intent? Will => Cutscene == null && Phase == Phase.Play ? null : world.Directions.GetValueOrDefault(world.Hero);
+
+    /// <summary>Look at what has just happened and tell on. Call it after the world has advanced.</summary>
+    public void Follow(PlayerCommand input)
+    {
+        if (Cutscene is { } scene)
+        {
+            foreach (var cue in _player.Cues) { if (!cue.Cosmetic) world.Facts.Add(cue.Name); world.Say(cue.Name, world.Hero.Feet); }
+            Speak(scene);
+            if (_player.Playing) return;
+            // Bodies jump to where the scene leaves them. The tick itself already happened.
+            Cutscene = null; world.Staged = null; world.Directions.Clear();
+            foreach (var body in world.Foes) body.Acting = null; world.Hero.Acting = null;
+            if (_player.Jumped) { scene.End?.Invoke(_hand); Moved = true; }
+            world.Facts.Add(scene.Name);
+            if (scene.Name is "mercy" or "sun") { Enter(Phase.Credits); return; }
+            if (scene.Name == "opening") (Stage, StageSince) = ("", Clock);
+        }
+        if (Phase != Phase.Play) return;
+        Talk(); Travel(); Fights(input); Things(input); Teach(input); Gauges.Tick(world);
+        if (!world.Hero.Alive) { Enter(Phase.Dead); Deaths++; Line = null; _waiting.Clear(); Reading = null; Offer = null; Lesson = null; world.Say("died", world.Hero.Feet); }
+    }
+
+    /// <summary>Put the shots of a cutscene or the title on top of the game's camera, which has ticked already.</summary>
+    public void Direct(CameraDirector camera)
+    {
+        if (Phase == Phase.Title) { camera.Show(Cutscenes.Title(Clock), Age <= 1); return; }
+        _player.Direct(camera, (_shown ??= Cutscenes.Opening).Shots);
+    }
+    private Cutscene? _shown;
+
+    private void Start(Cutscene scene)
+    {
+        Cutscene = _shown = scene; _player.Play(scene.Timeline); _skip = 0; SkipShown = -999; (Line, Reading, Offer, Lesson) = (null, null, null, null); _waiting.Clear();
+        world.Staged = new(scene.Name, 0, scene.Timeline.Length);
+    }
+
+    // ---------------------------------------------------------------- the way through
+
+    public static string Where(Vector3 feet)
+    {
+        if (feet.Y < -1.5f && feet.Z < StairSouth && feet.Z > CryptNorth - 1) return "crypt";
+        if (feet.Z > BridgeSouth) return "pass"; if (feet.Z > WardSouth) return "bridge";
+        if (feet.Y > Gallery - 1.6f && feet.X < -ChapelHalf - .9f) return feet.Z > TowerSouth ? "walls" : "tower";
+        if (feet.Z > ChapelSouth) return "ward"; return feet.Z > AnteNorth + 6 ? "chapel" : "hall";
+    }
+
+    private void Travel()
+    {
+        var feet = world.Hero.Feet; string here = Where(feet);
+        if (here != Stage)
+        {
+            // The chapel opens as a place when somebody stands on its floor or its gallery, not on the stair.
+            (Stage, StageSince) = (here, Clock); Task = Doing();
+            if (here == "walls" && Once("said-walls")) Speak("walls-1");
+            if (here == "crypt" && Once("said-crypt")) Speak("crypt-1");
+        }
+        bool Reached(string fact, bool when) => when && !world.Facts.Contains(fact);
+        if (Reached("castle", feet.Z < 128)) Start(Cutscenes.Castle);
+        else if (feet.Z < 104 && Once("said-road")) Speak("road-1");
+        else if (feet.Z < BridgeSouth - 3 && Once("said-bridge")) Speak("bridge-1");
+        else if (Reached("gate", feet.Z < Portcullis - 1.4f && feet.Z > WardSouth && feet.Y > -1)) Start(Cutscenes.Gate);
+        else if (Reached("ilie", feet.Z < 23.5f && feet.Z > ChapelSouth && Math.Abs(feet.X) < 9 && feet.Y is > -.5f and < 2)) Start(Cutscenes.Ilie);
+        else if (Reached("throne", feet.Z < -62 && Stage == "hall")) Start(Cutscenes.Throne);
+    }
+
+    private string Doing() => Stage == "ward" && world.Facts.Contains("ilie-fell") ? Script.WayOn : Script.Stages.GetValueOrDefault(Stage).Task ?? "";
+    private bool Once(string fact) => world.Facts.Add(fact);
+
+    // ---------------------------------------------------------------- fights
+
+    private void Fights(PlayerCommand input)
+    {
+        foreach (var foe in world.Foes)
+        {
+            if (foe.Alive || foe.Id == "radu" || !Once(foe.Id + "-fell")) continue;
+            if (foe.Id == "ilie") { Speak("ilie-4", "ilie-5", "ilie-6", "ward-1"); Task = Doing(); StageSince = Clock; }
+            if (foe.Id == "matei") Speak("matei-2"); if (foe.Id == "toma") Speak("toma-2");
+        }
+        foreach (string id in (string[])["matei", "toma"])
+            if (world.Foes.Find(f => f.Id == id) is { Alive: true } foe && Vector3.Distance(foe.Feet, world.Hero.Feet) < 9 && Once(id + "-met")) Speak(id + "-1");
+        foreach (var cue in world.Cues)
+        {
+            if (cue.Name == "bell" && Once("said-bell")) Speak("bell-1");
+            if (cue.Name == "wake" && Once("said-woke")) Speak("crypt-2");
+            if (cue.Name == "parry" && cue.Who == "hero" && world.Facts.Contains("ilie") && !world.Facts.Contains("ilie-fell") && Once("said-parry")) Speak("ilie-parry");
+        }
+        // The chapel is won when nobody in it stands. Then the doors open.
+        if (Stage == "chapel" && world.Hero.Feet.Y < 2 && !world.Facts.Contains("doors"))
+        {
+            bool quiet = !world.Foes.Any(f => f.Alive && Where(f.Feet) == "chapel"); _afterFight = quiet ? _afterFight + 1 : 0;
+            if (_afterFight > 170 && Line == null) Start(Cutscenes.Doors);
+        }
+        if (world.Foes.Find(f => f.Id == "radu") is not { } radu) return;
+        if (world.Facts.Contains("radu-risen") && radu.Health < Vitals.Of(radu).HealthMost * .84f && Once("said-duel")) Speak("duel-1");
+        if (world.Facts.Contains("radu-smashes") && Once("said-pillars")) Speak("pillars-1", "pillars-2");
+        if (world.Facts.Contains("roof-open") && !world.Facts.Contains("dawn")) { Start(Cutscenes.Dawn); return; }
+        if (!radu.Alive && Once("radu-kneels")) Speak("kneel-1", "kneel-2", "kneel-3");
+        Choosing = world.Facts.Contains("radu-kneels") && Line == null && _waiting.Count == 0;
+        if (!Choosing) return;
+        bool near = Vector3.Distance(world.Hero.Feet, radu.Feet) < 3.4f;
+        if (near && (input.Pressed & PlayerButtons.Fire) != 0) { Mercy = true; Start(Cutscenes.Mercy); }
+        else if ((input.Pressed & PlayerButtons.Interact) != 0) { Mercy = false; Start(Cutscenes.Sun); }
+    }
+
+    // ---------------------------------------------------------------- braziers, writings and doors
+
+    private void Things(PlayerCommand input)
+    {
+        bool use = (input.Pressed & PlayerButtons.Interact) != 0; var hero = world.Hero; var feet = hero.Feet; Offer = null;
+        if (Choosing) return;
+        if (Reading is { } open) { if (use || Vector3.Distance(open.At, feet) > 3.2f) { Reading = null; use = false; } else return; }
+        bool danger = world.Foes.Any(f => f.Alive && f.Mind != null && Vector3.Distance(f.Feet, feet) < 7);
+        foreach (var (name, at, yaw) in Braziers)
+        {
+            if (Vector3.Distance(at, feet) > RestReach || danger) continue;
+            Offer = "Rest"; if (!use) return;
+            RestHere(name, feet, hero.Yaw); return;
+        }
+        foreach (var writing in Script.Writings)
+        {
+            if (Vector3.Distance(writing.At, feet) > 1.7f || danger) continue;
+            Offer = "Read"; if (use) { (Reading, ReadingSince) = (writing, Clock); world.Facts.Add("read-" + writing.Id); world.Say("page", writing.At); }
+            return;
+        }
+        foreach (var place in world.Level.Places)
+        {
+            if (place.Offer(world, feet, hero.Yaw) is not { } offer) continue;
+            Offer = offer; if (use) place.Use(world, feet, hero.Yaw);
+            return;
+        }
+    }
+
+    private void RestHere(string name, Vector3 feet, float yaw)
+    {
+        Vitals.Fill(world.Hero); RestedAt = Clock; world.Facts.Add("rested-" + name); world.Say("rest", feet, who: name);
+        _rest = new(name, feet, yaw, [.. world.Facts.Order(StringComparer.Ordinal)]); Save();
+    }
+
+    // ---------------------------------------------------------------- words
+
+    /// <summary>Say lines one after another, once the present one has ended.</summary>
+    public void Speak(params string[] ids) { foreach (string id in ids) _waiting.Enqueue(Script.Lines[id]); }
+
+    private void Talk()
+    {
+        if (Line != null && Clock - LineSince < Line.Length + 18) return;
+        Line = null; if (_waiting.Count > 0) Voice(_waiting.Dequeue());
+    }
+    private void Speak(Cutscene scene)
+    {
+        Line? now = null; foreach (var line in _player.Sample(scene.Speech)) now = line.Item;
+        if (now == Line) return; if (now == null) Line = null; else Voice(now);
+    }
+    private void Voice(Line line)
+    {
+        (Line, LineSince) = (line, Clock);
+        var who = world.Foes.Find(f => string.Equals(f.Id, line.Who, StringComparison.OrdinalIgnoreCase));
+        world.Say("voice", who?.Feet ?? world.Hero.Feet, strength: line.Length / 60f, who: line.Id);
+    }
+
+    // ---------------------------------------------------------------- lessons
+
+    // Each lesson shows when it is needed for the first time and goes when it has been learnt.
+    private void Teach(PlayerCommand input)
+    {
+        var was = Lesson;
+        if (Lesson is { } now)
+        {
+            bool learnt = (input.Pressed & now.Buttons) != 0 && Clock - LessonSince > 20 || now == Lesson.Lock && Math.Abs(input.Lean) > .5 || now == Lesson.Look && Math.Abs(input.LookX) + Math.Abs(input.LookY) > .02 && Clock - LessonSince > 90 || now == Lesson.Walk && Math.Abs(input.MoveX) + Math.Abs(input.MoveY) > .3 && Clock - LessonSince > 60;
+            if (learnt || Clock - LessonSince > 720) { world.Facts.Add("learnt-" + now.Id); Lesson = null; }
+        }
+        if (Lesson == null)
+        {
+            var hero = world.Hero; float near = world.Foes.Where(f => f.Alive).Select(f => Vector3.Distance(f.Feet, hero.Feet)).DefaultIfEmpty(99).Min(); var vitals = Vitals.Of(hero);
+            bool Wants(Lesson lesson) => !world.Facts.Contains("learnt-" + lesson.Id);
+            bool duel = world.Facts.Contains("ilie") && !world.Facts.Contains("ilie-fell") && Stage == "ward";
+            if (Stage == "pass" && Wants(Lesson.Walk)) Lesson = Lesson.Walk;
+            else if (Stage == "pass" && Wants(Lesson.Look)) Lesson = Lesson.Look;
+            else if (vitals.Health < vitals.HealthMost * .45f && vitals.Flasks > 0 && Wants(Lesson.Drink)) Lesson = Lesson.Drink;
+            else if (near < 6 && Wants(Lesson.Strike)) Lesson = Lesson.Strike;
+            else if (near < 6 && Wants(Lesson.Dodge)) Lesson = Lesson.Dodge;
+            else if (duel && Wants(Lesson.Lock)) Lesson = Lesson.Lock;
+            else if (duel && Wants(Lesson.Guard)) Lesson = Lesson.Guard;
+            else if (duel && Wants(Lesson.Parry)) Lesson = Lesson.Parry;
+            else if (duel && Wants(Lesson.Heavy)) Lesson = Lesson.Heavy;
+        }
+        if (Lesson != was) LessonSince = Clock;
+    }
+
+    // ---------------------------------------------------------------- menus
+
+    private void Open(Page page) { Page = page; Focus = 0; _steer = 0; _repeat = 0; _drag = 0; Rows = page.Rows(this); }
+    public Row[] Rows { get; private set; } = [];
+    private Page? _under;
+
+    private void Menu(PlayerCommand input, PlayerCommand last)
+    {
+        // The title waits until its first picture stands.
+        if (Phase == Phase.Title && Page == Page.Title && Clock < 50) return;
+        int steer = input.MoveY > .55 ? -1 : input.MoveY < -.55 ? 1 : 0, turn = input.MoveX > .55 ? 1 : input.MoveX < -.55 ? -1 : 0, held = steer != 0 ? steer : 2 * turn, go = 0;
+        if (held != _steer) (go, _repeat) = (held, 0); else if (held != 0 && ++_repeat > 22 && _repeat % 7 == 0) go = held;
+        _steer = held;
+        // The mouse has no pointer in a game that locks it, so its way up and down moves the focus.
+        if (!Pad) { _drag -= (float)input.LookY; if (Math.Abs(_drag) > .16f) { if (go == 0) go = Math.Sign(_drag); _drag = 0; } }
+        if (go is 1 or -1) { do Focus = (Focus + go + Rows.Length) % Rows.Length; while (!Rows[Focus].Enabled); world.Say("menu-move", world.Hero.Feet); }
+        var row = Rows[Focus];
+        if (go is 2 or -2 && row.Turn != null) { row.Turn(go / 2); Changed(); world.Say("menu-turn", world.Hero.Feet); }
+        if ((input.Pressed & Yes) != 0) { world.Say("menu-choose", world.Hero.Feet); if (row.Choose != null) row.Choose(); else if (row.Turn != null) { row.Turn(1); Changed(); } }
+        else if ((input.Pressed & (No | Hold)) != 0) Back();
+    }
+
+    private void Changed() { Mix(); Rows = Page!.Rows(this); }
+    private void Mix()
+    {
+        static float Gain(int step) => MathF.Pow(step / (float)Settings.Steps, 1.6f);
+        var s = world.Settings; mixer[AudioGroup.Effects] = mixer[AudioGroup.Ambience] = mixer[AudioGroup.UI] = Gain(s.Sound); mixer[AudioGroup.Music] = Gain(s.Music); mixer[AudioGroup.Dialogue] = Gain(s.Voices);
+    }
+
+    public void Back()
+    {
+        if (Page == Page.Options || Page == Page.Controls) { bool settings = Page == Page.Options; Open(_under ?? Page.Pause); Focus = Math.Max(0, Array.FindIndex(Rows, r => r.Text == (settings ? "Settings" : "Controls"))); Save(); }
+        else if (Page == Page.Pause) { Page = null; Paused = false; world.Say("menu-close", world.Hero.Feet); }
+    }
+    public void Show(Page page) { _under = Page; Open(page); }
+    public void NewGame() { Begin(Beginning()); Deaths = 0; Start(Cutscenes.Opening); }
+    public bool CanContinue => Profile.Current?.Data["rest"] is JsonObject;
+    public void Continue()
+    {
+        if (Profile.Current?.Data["rest"] is not JsonObject r) { NewGame(); return; }
+        float N(string key) => (float)(double)r[key]!;
+        Begin(new((string)r["name"]!, new(N("x"), N("y"), N("z")), N("yaw"), [.. r["facts"]!.AsArray().Select(f => (string)f!)]));
+    }
+    public void Return() { Paused = false; Begin(_rest); }
+    public void ToTitle() { Paused = false; Begin(Beginning()); Enter(Phase.Title); Open(Page.Title); }
+    public void Leave() { Page = null; Enter(Phase.Over); }
+
+    private void Save()
+    {
+        if (!Profile.Enabled) return;
+        var data = new JsonObject { ["settings"] = world.Settings.Write() };
+        if (_rest.Name != "pass" || _rest.Facts.Length > 0)
+            data["rest"] = new JsonObject { ["name"] = _rest.Name, ["x"] = (double)_rest.Feet.X, ["y"] = (double)_rest.Feet.Y, ["z"] = (double)_rest.Feet.Z, ["yaw"] = (double)_rest.Yaw, ["facts"] = new JsonArray([.. _rest.Facts.Select(f => JsonValue.Create(f))]) };
+        else if (Profile.Current?.Data["rest"] is { } old) data["rest"] = old.DeepClone();
+        try { Profile.Save(data); } catch (IOException) { }
+    }
+
+    public const int CreditsTicks = 60 * 34;
+}
+
+/// <summary>One thing to learn: what the prompt says and the buttons that show it has been understood.</summary>
+internal sealed record Lesson(string Id, string Text, string Keys, string PadKeys, PlayerButtons Buttons)
+{
+    public static readonly Lesson
+        Walk = new("walk", "Walk", "W A S D", "LS", 0), Look = new("look", "Look", "mouse", "RS", 0),
+        Strike = new("strike", "Strike", "mouse-left", "RB", PlayerButtons.Fire), Dodge = new("dodge", "Step aside", "Space", "A", PlayerButtons.Jump),
+        Lock = new("lock", "Face him", "Q", "R3", PlayerButtons.Prone), Guard = new("guard", "Hold to guard", "mouse-right", "LB", PlayerButtons.Aim),
+        Parry = new("parry", "Guard as the blow lands to turn it", "mouse-right", "LB", PlayerButtons.Aim), Heavy = new("heavy", "Hold for a heavy blow. It breaks a guard", "mouse-left", "RT", PlayerButtons.Fire),
+        Drink = new("drink", "Drink", "R", "X", PlayerButtons.Reload);
+}

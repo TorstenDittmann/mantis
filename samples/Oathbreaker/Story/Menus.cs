@@ -1,0 +1,40 @@
+namespace MantisProject;
+
+/// <summary>A line of a menu. Choosing it does something, and turning it left or right changes a value.</summary>
+internal sealed record Row(string Text, Action? Choose = null, string? Value = null, Action<int>? Turn = null, bool Enabled = true);
+
+/// <summary>A page of the menu. Its lines are made anew whenever a value changes.</summary>
+internal sealed record Page(string Name, Func<Tale, Row[]> Rows)
+{
+    private static Row Amount(string text, int value, Action<int> set) => new(text, Value: $"{value}", Turn: d => set(Math.Clamp(value + d, 0, Settings.Steps)));
+    private static Row Switch(string text, bool value, Action<bool> set) => new(text, Value: value ? "On" : "Off", Turn: _ => set(!value));
+
+    public static readonly Page Options = new("Settings", tale =>
+    {
+        var s = tale.World.Settings; string[] details = ["Plain", "Fine", "Cinematic"];
+        return
+        [
+            Amount("Sound", s.Sound, v => s.Sound = v), Amount("Music", s.Music, v => s.Music = v), Amount("Voices", s.Voices, v => s.Voices = v),
+            Switch("Subtitles", s.Subtitles, v => s.Subtitles = v), Amount("Look speed", s.Look, v => s.Look = v), Switch("Look upside down", s.Invert, v => s.Invert = v),
+            Switch("Camera shake", s.Shake, v => s.Shake = v), new("Detail", Value: details[s.Detail], Turn: d => s.Detail = Math.Clamp(s.Detail + d, 0, 2)), new("Back", tale.Back),
+        ];
+    });
+
+    public static readonly Page Controls = new("Controls", tale => [new("Back", tale.Back)]);
+
+    public static readonly Page Title = new("Title", tale =>
+        [.. (Row[])(tale.CanContinue ? [new("Go on", tale.Continue)] : []), new("Begin", tale.NewGame), new("Settings", () => tale.Show(Options)), new("Controls", () => tale.Show(Controls)), new("Leave", tale.Leave)]);
+
+    public static readonly Page Pause = new("Pause", tale =>
+        [new("Go on", tale.Back), new("Back to the last brazier", tale.Return), new("Settings", () => tale.Show(Options)), new("Controls", () => tale.Show(Controls)), new("Leave for the title", tale.ToTitle)]);
+
+    /// <summary>After the credits: once more, or enough.</summary>
+    public static readonly Page End = new("End", tale => [new("Begin again", tale.NewGame), new("Return to the title", tale.ToTitle), new("Close the book", tale.Leave)]);
+
+    /// <summary>What every button does, for the page of controls and the prompts. See the Fight piece for the rules.</summary>
+    public static readonly (string Does, string Keys, string PadKeys)[] Buttons =
+    [
+        ("Walk", "W A S D", "LS"), ("Look", "mouse", "RS"), ("Strike", "mouse-left", "RB"), ("Heavy blow", "mouse-left hold", "RT"), ("Guard, or parry in time", "mouse-right", "LB"),
+        ("Step aside, climb", "Space", "A"), ("Run", "Shift", "L3"), ("Face a foe", "Q", "R3"), ("Drink", "R", "X"), ("Use, rest, read", "F", "Y"), ("Pause", "Tab", "Start"),
+    ];
+}
