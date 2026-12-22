@@ -105,9 +105,19 @@ internal sealed class Climb
 
     /// <summary>Look for the nearest edge ahead that can be held, with room to stand on it.</summary>
     /// <param name="way">The direction of the walk, of length one.</param>
-    public static bool Find(Level level, CharacterMotor motor, Vector2 way, float most, float tallest, out Ledge found)
+    public static bool Find(Level level, CharacterMotor motor, Vector2 way, float most, float tallest, out Ledge found) => Find(level, motor, motor.Feet, way, most, tallest, out found);
+
+    /// <summary>Whether a body stands below a floor that it could climb from outside.</summary>
+    public static bool Under(Level level, CharacterMotor motor, Vector2 way)
     {
-        found = default; float best = float.PositiveInfinity; var feet = motor.Feet; var half = motor.HalfSize; var solids = CollectionsMarshal.AsSpan(level.Solids);
+        var feet = motor.Feet; if (!level.Solids.Any(b => b.Min.Y > feet.Y + 1.9f && b.Max.Y < feet.Y + Tallest && Abs(feet.X - b.Center.X) < b.HalfSize.X + .3f && Abs(feet.Z - b.Center.Z) < b.HalfSize.Z + .3f)) return false;
+        for (float back = .3f; back < 1.4f; back += .2f) if (Find(level, motor, feet - new Vector3(way.X, 0, way.Y) * back, way, .30f, Tallest, out var ledge) && ledge.Edge.Y > feet.Y + 1.9f) return true;
+        return false;
+    }
+
+    private static bool Find(Level level, CharacterMotor motor, Vector3 feet, Vector2 way, float most, float tallest, out Ledge found)
+    {
+        found = default; float best = float.PositiveInfinity; var half = motor.HalfSize; var solids = CollectionsMarshal.AsSpan(level.Solids);
         foreach (ref readonly var box in solids)
         {
             Vector3 min = box.Min, max = box.Max; float rise = max.Y - feet.Y; if (rise < Least || rise > tallest) continue;

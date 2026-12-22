@@ -170,8 +170,9 @@ internal sealed class Fighter
 
     // ------------------------------------------------------------------ one tick
 
-    public void Step(World world, in Intent will)
+    public void Step(World world, in Intent asked)
     {
+        var will = Outside(world, asked);
         (Before, YawBefore, _rootBefore) = (Feet, Yaw, _root); _bones.CopyTo(_before, 0); _world.CopyTo(_worldBefore, 0); _shownBefore = _shown; Since++;
         float rate = 1; if (_stopFor > 0) { _stopFor--; rate = _stopRate; }
         _seconds += rate / 60; Regain();
@@ -231,6 +232,17 @@ internal sealed class Fighter
     }
 
     // ------------------------------------------------------------------ climbing
+
+    // Who asks to climb from below a scaffold steps back into the open first, with the eyes on its edge.
+    private Intent Outside(World world, in Intent will)
+    {
+        if (_underFor == 0 && will.Climb && will.Act == Act.Dodge && will.Face == null && Doing == Doing.Free && will.Move.LengthSquared() > .2f && Climb.Under(world.Level, Motor, Vector2.Normalize(will.Move))) (_under, _underFor) = (Vector2.Normalize(will.Move), 50);
+        if (_underFor == 0) return will;
+        if (Doing != Doing.Free || Vector2.Dot(will.Move, _under) < -.3f) { _underFor = 0; return will; }
+        if (Climb.Find(world.Level, Motor, _under, .5f, Climb.Tallest, out var ledge) && ledge.Gap > .06f) { _underFor = 0; return will with { Act = Act.Dodge, Move = _under, Climb = true, Face = null }; }
+        _underFor--; return new(-_under, Pace.Run, Middle + new Vector3(_under.X, .2f, _under.Y) * 3);
+    }
+    private Vector2 _under; private int _underFor;
 
     // Is there an edge ahead that the hands can reach?
     private bool Wall(World world, in Intent will)
@@ -353,6 +365,8 @@ internal sealed class Fighter
             var out_ = far > .01f ? apart / far : -Heading; float into = -Vector3.Dot(go, out_); if (into > 0) own = go += out_ * into; away += out_ * Min(2.4f, (least - far) * 9);
         }
         var level = world.Level; _velocity = own; go += away;
+        // The push of a blow slides out as soon as the blow lets go.
+        if (_shove.LengthSquared() > 1e-5f) { var slide = _shove * (.16f * 60); _shove *= 1 - .16f * rate; go += world.Hero == this ? Brink(level, slide) : slide; }
         if (_up == null && (Doing == Doing.Moving || world.Hero == this && Doing is Doing.Reeling or Doing.Broken)) { go = Brink(level, go); if (go == default) _velocity = default; }
         if (_up is { } up)
         {
@@ -360,13 +374,17 @@ internal sealed class Fighter
             var center = Feet + Vector3.UnitY * Motor.HalfSize.Y; var velocity = go + Vector3.UnitY * up; Physics3D.Move(ref center, ref velocity, Motor.HalfSize, CollectionsMarshal.AsSpan(level.Solids));
             var feet = center - Vector3.UnitY * Motor.HalfSize.Y;
             if (up < 0 && level.Ground(feet, .5f, .02f, out var ground)) feet.Y = ground.Height;
-            Motor = new(feet, Motor.HalfSize); return;
+            Motor = new(feet, Motor.HalfSize); Rise(level); return;
         }
         Motor.Traverse(new(go.X * rate, go.Z * rate), CollectionsMarshal.AsSpan(level.Solids), [], CollectionsMarshal.AsSpan(level.Ramps), stepHeight: .35f, acceleration: Doing == Doing.Falling ? 30 : 4000, gravity: 18);
+        Rise(level);
         // What a wall took away does not come back when the wall ends.
         var kept = Motor.Velocity; if (rate > .9f && new Vector2(kept.X, kept.Z).LengthSquared() < go.LengthSquared() * .8f) _velocity = kept with { Y = 0 };
     }
     private float? _up;
+
+    // Stairs are planes without thickness, and whoever comes below one would fall through.
+    private void Rise(Level level) { if (!Motor.Grounded && level.Ground(Feet, .5f, 0, out var ground) && ground.Height > Feet.Y + .0005f) Motor = new(Feet with { Y = ground.Height }, Motor.HalfSize); }
 
     // A blow, a dodge or a shove of the player ends at the brink of a deep drop. Only a step of one's own leads over it.
     private Vector3 Brink(Level level, Vector3 go)
@@ -591,7 +609,7 @@ internal sealed class Fighter
         if (_partner is not { } by || _pair is not { } pair || by.Motion != pair.Mine) { _partner = null; _pair = null; Free(5); return; }
         float was = At; At = by.At; float close = Turn.Smooth(Since / 13f); var mark = by.Feet + by.Heading * pair.Distance * (Kind.Scale + by.Kind.Scale) / 2; float yaw = by.Yaw + PI;
         var center = Feet + Vector3.UnitY * Motor.HalfSize.Y; var velocity = (Vector3.Lerp(Feet, mark, close) - Feet) with { Y = 0 } * 60; Physics3D.Move(ref center, ref velocity, Motor.HalfSize, CollectionsMarshal.AsSpan(world.Level.Solids));
-        Motor = new(center - Vector3.UnitY * Motor.HalfSize.Y, Motor.HalfSize); Yaw = Turn.Wrap(Yaw + Turn.Wrap(yaw - Yaw) * Max(.22f, close)); _velocity = default; var film = Kind.Film(pair.Theirs);
+        Motor = new(center - Vector3.UnitY * Motor.HalfSize.Y, Motor.HalfSize); if (world.Level.Ground(Feet, .5f, .3f, out var floor)) Motor = new(Feet with { Y = floor.Height }, Motor.HalfSize); Yaw = Turn.Wrap(Yaw + Turn.Wrap(yaw - Yaw) * Max(.22f, close)); _velocity = default; var film = Kind.Film(pair.Theirs);
         for (int i = 0; i < pair.Theirs.Steps.Length; i++)
         {
             var s = pair.Theirs.Steps[i]; if (s.Lift > At || s.Land <= At && i < _ordered) continue;
@@ -610,10 +628,6 @@ internal sealed class Fighter
 
     private void Finish(World world, in Intent will, float rate, bool carried)
     {
-        if (_shove.LengthSquared() > 1e-5f && !carried && Doing is not (Doing.Dead or Doing.Down))
-        {
-            var part = _shove * .16f; _shove -= part; var center = Feet + Vector3.UnitY * Motor.HalfSize.Y; var velocity = part * 60; if (Motor.Grounded) { Physics3D.Move(ref center, ref velocity, Motor.HalfSize, CollectionsMarshal.AsSpan(world.Level.Solids)); var feet = center - Vector3.UnitY * Motor.HalfSize.Y; Motor = new(feet, Motor.HalfSize); Motor.Traverse(default, CollectionsMarshal.AsSpan(world.Level.Solids), [], CollectionsMarshal.AsSpan(world.Level.Ramps)); }
-        }
         float seconds = rate / 60; bool ready = Ready || Target is { Alive: true } foe && Vector3.Distance(foe.Feet, Feet) < 9 || Doing != Doing.Free || _guardUp > 0;
         _calm = Turn.Damp(_calm, ready ? 0 : 1, ready ? .05f : .28f, seconds); _dash = Turn.Damp(_dash, _soles.Speed > Kind.Run + .5f ? 1 : 0, .09f, seconds); _guardWeight = Turn.Damp(_guardWeight, _guardUp > 0 ? 1 : 0, _guardUp > 0 ? .020f : .055f, 1 / 60f);
         var moved = (Feet - Before) * 60; bool busy = Doing is Doing.Moving or Doing.Reeling or Doing.Broken or Doing.Caught or Doing.Kneeling or Doing.Dead or Doing.Down;
