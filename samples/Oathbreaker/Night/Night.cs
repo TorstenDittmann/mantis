@@ -158,10 +158,12 @@ internal sealed class Night
         float up = float.Lerp(world.Dawn.Before, world.Dawn.Up, sight.Blend), day = Skies.Smooth(.06f, .7f, up);
         if (up > 0)
         {
-            toKey = up < .06f ? toKey : Daybreak.ToSun(up); open = 1; var sun = Vector3.Lerp(new(3.4f, 1.25f, .38f), new(5.4f, 3.7f, 2.2f), Skies.Smooth(.2f, 1, up));
+            toKey = up < .06f ? toKey : Daybreak.ToSun(up); open = 1; var sun = Vector3.Lerp(new(3.4f, 1.25f, .38f), new(5.4f, 3.7f, 2.2f), Skies.Smooth(.2f, 1, up)); bool late = up > 1;
+            // In the endings two people kneel in the sunlight, and the colors of the glass lie around them, so there is less of it.
+            if (late) sun *= .5f;
             mood = mood with
             {
-                Moon = up < .06f ? mood.Moon * (1 - up / .06f) : sun * Skies.Smooth(.06f, .34f, up), Exposure = float.Lerp(mood.Exposure, .30f, day), Air = Vector3.Lerp(mood.Air, new(.045f, .028f, .020f), day), Shafts = float.Lerp(mood.Shafts, .30f, day),
+                Moon = up < .06f ? mood.Moon * (1 - up / .06f) : sun * Skies.Smooth(.06f, .34f, up), Exposure = float.Lerp(mood.Exposure, .30f, day), Air = Vector3.Lerp(mood.Air, new(.045f, .028f, .020f), day), Shafts = float.Lerp(mood.Shafts, late ? .52f : .30f, day),
                 Fog = float.Lerp(mood.Fog, .026f, day), Red = mood.Red * (1 - day), Warmth = float.Lerp(mood.Warmth, .10f, day), Contrast = float.Lerp(mood.Contrast, 1.05f, day), Vignette = mood.Vignette * (1 - .4f * day),
             };
         }
