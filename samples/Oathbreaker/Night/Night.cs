@@ -52,8 +52,9 @@ internal sealed class Night
     // Everything the player sees while walking north is lit from behind. Past the gate the moonlight therefore comes in higher and from
     // the side, and in the great hall straight down the middle through the rose window. The light sinks to nothing where it turns, which
     // happens in the gate's passage and on the dark stairs, so no shadow is seen to jump.
-    /// <summary>To the moon as the ward and the chapel see it, high in the north-east. It falls through the chapel's eastern windows.</summary>
-    public static readonly Vector3 ToSide = Vector3.Normalize(new(.70f, .56f, -.45f));
+    /// <summary>To the moon as the ward and the chapel see it, high in the north-east. It falls through the chapel's eastern windows onto the
+    /// floor of its nave.</summary>
+    public static readonly Vector3 ToSide = Vector3.Normalize(new(.57f, .70f, -.43f));
     /// <summary>To the moon as the great hall sees it, through the rose window. The hall's stone takes the color of the panes along this way.</summary>
     public static readonly Vector3 ToRose = Vector3.Normalize(new(.10f, .36f, -.93f));
     private static (Vector3 To, float Open) Key(Vector3 eye)
@@ -95,6 +96,7 @@ internal sealed class Night
         Edges(sight, world, mood.Edge * (1 - Skies.Smooth(.1f, .5f, world.Dawn.Up)));
         if (sight.Eye.Z < HallSouth + 14) Blind.Draw(scene);
         if (sight.Eye.Z < HallSouth + 14) Vault(sight.Lights, 1 - Skies.Smooth(0, .4f, world.Dawn.Up));
+        Naveshine(sight, scene.SunLight * (1 - Skies.Smooth(0, .3f, world.Dawn.Up)));
         Snowlight(sight, scene.SunLight * (24 * (1 - Skies.Smooth(0, .3f, world.Dawn.Up))));
         scene.LocalLights = [.. sight.Lights];
         scene.SortTransparent(sight.Eye);
@@ -132,6 +134,13 @@ internal sealed class Night
     {
         var patch = RoseWindow - ToRose * ((RoseWindow.Y - HallFloor) / ToRose.Y); if (night > 0) lights.Add(LocalLight.Spot(patch, new Vector3(9, 8.8f, 11.5f) * night, 34, Vector3.Normalize(new(.08f, 1, -.05f)), .75f, 1.40f) with { Scatter = 0, Specular = 0 });
         foreach (float z in (ReadOnlySpan<float>)[-60, -76]) lights.Add(LocalLight.Point(new(0, HallFloor + 9.2f, z), new(5.6f, 2.6f, 1.0f), 17) with { Scatter = 0, Specular = 0 });
+    }
+
+    // The moonlight on the chapel's floor and western wall comes back to the piers, the galleries and the beams of the roof.
+    private static void Naveshine(in Sight sight, Vector3 light)
+    {
+        float near = 1 - Skies.Smooth(0, 5, Vector3.Distance(sight.Eye, Vector3.Clamp(sight.Eye, new(-ChapelHalf, 0, ChapelNorth), new(ChapelHalf, ChapelTall, ChapelSouth)))); if (near <= 0) return;
+        foreach (var (at, k) in (ReadOnlySpan<(Vector3, float)>)[(new(0, -4.5f, -20), 14), (new(0, -4.5f, -33), 14), (new(-15, 10.5f, -19), 13), (new(-15, 10.5f, -32), 13)]) sight.Lights.Add(LocalLight.Point(at, light * (near * k), 27) with { Scatter = 0, Specular = 0 });
     }
 
     // The ward's snow throws the moonlight back up at the walls, brightest at their feet. Its lamps lie deep below the ground, so nobody comes near one, and

@@ -20,6 +20,8 @@ internal sealed class Effects
 {
     private const int MostMarks = 360;
     // Boxes in metres: kind of mark, middle, up, ahead, width over length, length, depth, seed, opacity, start.
+    // Added to the opacity of blood that fell on snow.
+    private const float Soaked = 1;
     private readonly record struct Mark(int Kind, Vector3 At, Vector3 Up, Vector3 Ahead, float Wide, float Long, float Depth, float Seed, float Opacity, float Start);
     private readonly record struct Glint(int Kind, Matrix4x4 Place, float Start, float Span, float Seed, float Strength);
     private readonly record struct Swarm(Vector3 At, float Start, int Count, uint Seed);
@@ -117,7 +119,7 @@ internal sealed class Effects
             var go = Vector3.Transform(Flat(way), Quaternion.CreateFromAxisAngle(Vector3.UnitY, swing));
             if (Hit(world.Level, at, go, reach + .3f) is { } wall) { Lay(new(0, wall.At - new Vector3(0, .1f * reach, 0), wall.Normal, -Vector3.UnitY, .8f, size, .25f, Unit(k), .95f, now + .06f)); continue; }
             var to = at + go * reach; if (!world.Level.Ground(to, .3f, 3, out var ground)) continue;
-            Lay(new(0, to with { Y = ground.Height }, ground.Normal, go, .6f + .4f / (1 + reach), size, .18f, Unit(k), .95f, now + Sqrt(2 * Max(at.Y - ground.Height, .05f) / 9.81f) * .8f));
+            Lay(new(0, to with { Y = ground.Height }, ground.Normal, go, .6f + .4f / (1 + reach), size, .18f, Unit(k), InSnow(to) ? Soaked + .95f : .95f, now + Sqrt(2 * Max(at.Y - ground.Height, .05f) / 9.81f) * .8f));
         }
     }
 

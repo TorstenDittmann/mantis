@@ -1,5 +1,5 @@
 // Marks that lie on whatever solid the box holds: blood, boot prints, ash and scars. Each pixel looks up the world behind it.
-// i.instance: kind plus seed, opacity, start in seconds, width by length. i.data: the center and the depth.
+// i.instance: kind plus seed, opacity and one more where snow soaks it up, start in seconds, width by length. i.data: the center and the depth.
 float markCell(vec2 p, float seed, float thick) {
     // Drops of their own around the splash, fewer and smaller farther out.
     vec2 g = p * 6., c = floor(g); float best = 0.;
@@ -38,16 +38,18 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 d = at - i.data.xyz; vec2 p = vec2(dot(d, side) * scale / wide, dot(d, ahead) * scale); float h = dot(d, up) / max(i.data.w, 1e-3);
     int kind = int(floor(i.instance.x)); float seed = fract(i.instance.x), age = max(i.time - i.instance.z, 0.);
     vec3 flat_ = cross(fx, fy); float slope = length(flat_) > 0. ? abs(dot(flat_ / length(flat_), up)) : 1.;
-    float cover = i.instance.y * smoothstep(1., .55, abs(h)) * smoothstep(.25, .6, slope) * step(max(abs(p.x), abs(p.y)), 1.);
+    float soaked = step(1.5, i.instance.y), cover = (i.instance.y - soaked) * smoothstep(1., .55, abs(h)) * smoothstep(.25, .6, slope) * step(max(abs(p.x), abs(p.y)), 1.);
     s.metallic = 0.; s.emissive = vec3(0.); s.occlusion = 1.; s.normal = up; s.alpha = 0.;
     if (cover <= .002) return;
     if (kind == 0) {
         float grown = 1. - .75 * exp(-age * 5.), t = markBlood(p, seed, grown), e = .035;
         vec2 g = vec2(markBlood(p + vec2(e, 0.), seed, grown), markBlood(p + vec2(0., e), seed, grown)) - t;
         s.baseColor = mix(vec3(.44, .016, .012), vec3(.150, .0055, .0045), smoothstep(.15, .8, t));
-        s.roughness = mix(.13, .38, 1. - exp(-age * .03));
-        s.normal = normalize(up - (side * g.x + ahead * g.y) * 1.1);
+        s.roughness = mix(.32, .50, 1. - exp(-age * .03));
+        s.normal = normalize(up - (side * g.x + ahead * g.y) * 1.1 * (1. - soaked));
         s.alpha = cover * smoothstep(.04, .30, t) * .96;
+        // Snow drinks it: matt, dark in the middle and pink where it runs out.
+        if (soaked > 0.) { s.baseColor = mix(vec3(.66, .19, .18), vec3(.140, .0050, .0045), smoothstep(.10, .62, t)); s.roughness = .92; s.alpha = cover * smoothstep(.0, .34, t) * .97; }
     } else if (kind <= 3) {
         // A print presses down what is there, snow or wet stone, so it only shades the picture behind it.
         float t = markHeight(kind, p, seed), e = .06;
