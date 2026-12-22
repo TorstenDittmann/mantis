@@ -57,6 +57,8 @@ This time is part of `submissionMs`. To measure throughput, drain queued work at
 a complete route and check that the window stayed visible. An individual submit time cannot tell
 you when the display showed that frame.
 
+On Windows and Linux, `MANTIS_SUBMIT_THREAD=1` finishes, submits and presents window frames on a thread of its own, so the game can record the next frame meanwhile. It is off by default. It holds one frame at a time, and an error in a frame is reported with the next one. `submissionMs` then leaves that work out.
+
 The offscreen benchmark cannot show stutter. To find out why a window or a page missed a frame, record a [frame trace](frame-traces.md).
 
 ## Inspect one frame

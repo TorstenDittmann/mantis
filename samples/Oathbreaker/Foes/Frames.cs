@@ -30,6 +30,9 @@ internal sealed class Frame
     /// <summary>Everyone who can wear the knight's armour, with a jaw and fingers for those who show them.</summary>
     public static readonly Frame Man = Of(joints => { joints.Add(("jaw", Rig.Head, new(0, 1.690f, .012f))); Hands(joints, .923f, .085f, .040f, .195f); });
 
+    /// <summary>The shared skeleton and nothing more.</summary>
+    public static readonly Frame Plain = Of(_ => { });
+
     private static void Move(List<(string Name, int Parent, Vector3 At)> joints, int i, Vector3 at) => joints[i] = joints[i] with { At = at };
     private static void Hands(List<(string Name, int Parent, Vector3 At)> joints, float wrist, float palm, float bone, float x)
     {

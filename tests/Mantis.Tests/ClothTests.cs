@@ -242,6 +242,31 @@ public sealed class ClothTests
     }
 
     [Fact]
+    public void LeavingOutFarCollidersNeverChangesTheResult()
+    {
+        // The solver leaves out far limbs among the first 64 colliders and always asks the ones after them.
+        var far = Enumerable.Repeat(ClothCollider.Sphere(new(0, -900, 0), .1f), 64).ToArray();
+        var cloth = new Cloth(Sheet, Pole, new() { Weight = .2f });
+        var asked = new Cloth(Sheet, Pole, new() { Weight = .2f });
+        for (int tick = 0; tick < 400; tick++)
+        {
+            // Twelve limbs whirl through the cloth, change their thickness and jump now and then.
+            var limbs = new ClothCollider[12];
+            for (int k = 0; k < limbs.Length; k++)
+            {
+                var (sin, cos) = MathF.SinCos(tick * (.05f + .03f * k) + k + (tick / 97) * 2);
+                var from = new Vector3(.75f + .7f * cos, -.5f + .06f * k, .6f * sin);
+                limbs[k] = ClothCollider.Capsule(from, from + new Vector3(.3f * sin, -.4f, .3f * cos), .05f + .04f * MathF.Abs(sin), .06f);
+            }
+            var place = Matrix4x4.CreateRotationY(.4f * MathF.Sin(tick * .13f));
+            var wind = WindField.Steady(new(4, 9), 1, tick / 60.0);
+            cloth.Step(Place(Sheet, place), wind, limbs);
+            asked.Step(Place(Sheet, place), wind, [.. far, .. limbs]);
+            Assert.Equal(Points(asked), Points(cloth));
+        }
+    }
+
+    [Fact]
     public void LightClothStaysTogetherInAStormAndRepeatsExactly()
     {
         var cloth = new Cloth(Sheet, Pole, new() { Weight = .03f, Steps = 2 });

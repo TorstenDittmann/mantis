@@ -3,7 +3,7 @@ using System.Numerics;
 namespace MantisProject;
 
 /// <summary>The flames on the things that the quarry carves to burn.</summary>
-internal static class Burning
+internal static class Candlelight
 {
     /// <summary>Every flame of a brazier, a candle tree, a crown or a hill of wax that stands at this place.</summary>
     public static IEnumerable<Fire> Of(string name, Matrix4x4 place)

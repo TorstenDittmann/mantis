@@ -68,6 +68,11 @@ public sealed class Cloth
     // Scratch.
     private readonly Vector3[] _start, _goal, _normal, _air;
     private ClothCollider[] _now = [], _last = [];
+    // Which of the first 64 colliders a point can meet in this tick while it stays within a distance of where it was asked.
+    private readonly ulong[] _near;
+    private readonly Vector3[] _asked;
+    private readonly float[] _stray;
+    private float[] _shift = [];
 
     /// <param name="design">The cut, which many cloths can share.</param>
     /// <param name="slack">
@@ -92,6 +97,7 @@ public sealed class Cloth
         }
         (_at, _speed, _target, _shown, _before) = (new Vector3[count], new Vector3[count], new Vector3[count], new Vector3[count], new Vector3[count]);
         (_start, _goal, _normal, _air) = (new Vector3[count], new Vector3[count], new Vector3[count], new Vector3[count]);
+        (_near, _asked, _stray) = (new ulong[count], new Vector3[count], new float[count]);
 
         // Distances along the cloth from the nearest attached point.
         _anchor = new int[count];
@@ -307,6 +313,20 @@ public sealed class Cloth
         if (_now.Length != colliders.Length) (_now, _last) = (new ClothCollider[colliders.Length], new ClothCollider[colliders.Length]);
         bool met = _colliders.Length == colliders.Length;
         for (int c = 0; c < colliders.Length; c++) _now[c] = met ? _colliders[c] : colliders[c];
+        if (_shift.Length != colliders.Length) _shift = new float[colliders.Length];
+        for (int c = 0; c < colliders.Length; c++)
+        {
+            _shift[c] = 0;
+            if (!met || _colliders[c].Kind != colliders[c].Kind) continue;
+            ref readonly var from = ref _colliders[c];
+            ref readonly var to = ref colliders[c];
+            _shift[c] = MathF.Max(RigidMath.Length(to.A - from.A), RigidMath.Length(to.B - from.B)) + MathF.Max(0, MathF.Max(from.RadiusA, from.RadiusB) - MathF.Max(to.RadiusA, to.RadiusB));
+        }
+        for (int i = 0; i < _at.Length; i++)
+        {
+            _stray[i] = room + RigidMath.Length(_speed[i]) / 40;
+            Look(i, _at[i], colliders, room);
+        }
         float catches = .6f * _settings.Drag * h / _settings.Weight;
 
         for (int step = 1; step <= steps; step++)
@@ -363,16 +383,29 @@ public sealed class Cloth
                 // Cloth cannot be farther from where it is attached than its own length.
                 if (_anchor[i] >= 0) p = Within(p, _goal[_anchor[i]], 1.01f * _reach[i]);
                 if (float.IsFinite(slack)) p = Within(p, _goal[i], slack);
+                if (Strayed(i, p)) Look(i, p, colliders, room);
+                ulong left = _near[i];
                 for (int c = 0; c < colliders.Length; c++)
                 {
+                    if (c < 64)
+                    {
+                        if (left == 0) { c = 63; continue; }
+                        c = BitOperations.TrailingZeroCount(left);
+                        left &= left - 1;
+                    }
                     float depth = _now[c].Depth(p, room, out var normal);
                     if (!(depth > 0)) continue;
                     p += RigidMath.Scale(normal, depth);
-                    if (_settings.Friction == 0) continue;
-                    var slide = p - _start[i] - Drift(_last[c], _now[c], p);
-                    slide -= RigidMath.Scale(normal, RigidMath.Dot(slide, normal));
-                    float moved = RigidMath.Length(slide);
-                    if (moved > 0) p -= RigidMath.Scale(slide, MathF.Min(1, _settings.Friction * depth / moved));
+                    if (_settings.Friction > 0)
+                    {
+                        var slide = p - _start[i] - Drift(_last[c], _now[c], p);
+                        slide -= RigidMath.Scale(normal, RigidMath.Dot(slide, normal));
+                        float moved = RigidMath.Length(slide);
+                        if (moved > 0) p -= RigidMath.Scale(slide, MathF.Min(1, _settings.Friction * depth / moved));
+                    }
+                    if (c >= 64 || !Strayed(i, p)) continue;
+                    Look(i, p, colliders, room);
+                    left = c == 63 ? 0 : _near[i] & ~0ul << c + 1;
                 }
                 _at[i] = p;
             }
@@ -384,6 +417,34 @@ public sealed class Cloth
                 _speed[i] = fast > MaxSpeed ? RigidMath.Scale(speed, MaxSpeed / fast) : speed;
             }
         }
+    }
+
+    private bool Strayed(int i, Vector3 p)
+    {
+        var way = p - _asked[i];
+        return RigidMath.Dot(way, way) > _stray[i] * _stray[i];
+    }
+
+    // Leave out the limbs that are too far away to matter. The answer holds until the point strays, so it never changes
+    // the result.
+    private void Look(int i, Vector3 p, ReadOnlySpan<ClothCollider> colliders, float room)
+    {
+        ulong near = 0;
+        for (int c = 0; c < Math.Min(64, colliders.Length); c++)
+        {
+            ref readonly var to = ref colliders[c];
+            if (to.Kind == ClothCollider.Shape.Capsule)
+            {
+                var along = to.B - to.A;
+                var past = p - to.A;
+                float length = RigidMath.Dot(along, along);
+                if (length > 0) past -= RigidMath.Scale(along, Math.Clamp(RigidMath.Dot(past, along) / length, 0, 1));
+                float reach = 1.001f * (MathF.Max(to.RadiusA, to.RadiusB) + room + _stray[i] + _shift[c]);
+                if (RigidMath.Dot(past, past) > reach * reach) continue;
+            }
+            near |= 1ul << c;
+        }
+        (_near[i], _asked[i]) = (near, p);
     }
 
     // How far a collider carried what touches it during one step.

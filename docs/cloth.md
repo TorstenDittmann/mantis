@@ -118,6 +118,8 @@ One tick on one core of the Linux container used for development, a flag in a st
 
 Short runs vary, as the first row shows. 200 points are enough for a flag or a coat that is not in close-up. Drawing uploads the changed vertices each frame.
 
+A body with many limbs costs less than their number suggests: each point only asks the capsules that it can reach in the tick, which never changes the result. The cloaks in [Oathbreaker](../samples/Oathbreaker), with 17 limbs under them, take a third less time that way.
+
 ## Verify
 
 `ClothTests` cover hanging and streaming, stretch, resting on a ball, a box and the ground, friction, teleports, pauses, saved states, the fade to the far form, a coat on a running rig in both skinning modes, storms and validation. [The cloth test](../tests/cloth-smoke.cs) draws a flag, a coat and a net. A seek must draw the same image, the browser must simulate the same flag to the last bit, `windFlag` must match its C# formula, and motion vectors must follow without a streak at a teleport.

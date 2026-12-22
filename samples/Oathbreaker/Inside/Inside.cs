@@ -4,7 +4,7 @@ using static MantisProject.Layout;
 
 namespace MantisProject;
 
-/// <summary>The crypt, the chapel, the stairs and the great hall. So far only plain solids.</summary>
+/// <summary>The crypt, the chapel, the stairs and the great hall.</summary>
 internal sealed class Inside : Place
 {
     public override void Lay(Level level)
@@ -25,6 +25,8 @@ internal sealed class Inside : Place
     }
 
     private readonly Ruin _ruin = new(); private readonly Crypt _crypt = new(); private readonly Chapel _chapel = new();
+    /// <summary>The state of the great hall, for a mind that wants to know which pillars still stand.</summary>
+    public Ruin Ruin => _ruin;
     public override void Reset() { _ruin.Reset(); _crypt.Reset(); _chapel.Reset(); }
     public override void Tick(World world) { _ruin.Tick(world); _crypt.Tick(world); _chapel.Tick(world); }
     public override bool Strike(World world, Vector3 at, Vector3 direction, float force) => _ruin.Strike(world, at, direction, force);

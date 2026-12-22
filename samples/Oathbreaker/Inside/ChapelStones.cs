@@ -29,7 +29,7 @@ internal static class ChapelStones
     /// <summary>Set a stone. Soot lies thicker the higher it stands.</summary>
     private static void Stone(string name, Matrix4x4 place, float soot = 0, float dust = .35f, float wet = 0) => (_stairs ? Stairs : All).Add(new(Cell(place.M41, place.M43), name, place, new(Any(place.M41, place.M42, place.M43), soot + .30f * Math.Clamp((place.M42 - 3) / 12, 0, 1), dust, wet)));
     private static void Thing(string name, Matrix4x4 place, float burnt = 0, float dust = .4f, float lit = 0) => (_stairs ? Stairs : All).Add(new(Cell(place.M41, place.M43), name, place, new(Any(place.M43, place.M41, place.M42), burnt, dust, lit)));
-    private static void Light(string name, Matrix4x4 place, float bright = 1.5f) { Thing(name, place, 0, .1f, 1); foreach (var fire in Burning.Of(name, place)) (_stairs ? StairFlames : Flames).Add(fire with { Light = fire.Light * bright }); }
+    private static void Light(string name, Matrix4x4 place, float bright = 1.5f) { Thing(name, place, 0, .1f, 1); foreach (var fire in Candlelight.Of(name, place)) (_stairs ? StairFlames : Flames).Add(fire with { Light = fire.Light * bright }); }
     /// <summary>A piece that runs along a wall: side -1 is the western wall, looking east, 1 the eastern.</summary>
     private static Matrix4x4 Beside(int side, float x, float y, float z) => CreateRotationY(side < 0 ? PI / 2 : -PI / 2) * CreateTranslation(side * x, y, z);
     private static readonly Matrix4x4 Mirror = CreateScale(-1, 1, 1);
