@@ -65,6 +65,12 @@ internal sealed class Feet(Kind kind)
     /// <summary>Set a foot down somewhere at once, as when a body gets up from where it lay.</summary>
     public void Put(int foot, Vector3 at, float yaw, float heel) => _feet[foot] = new() { At = at, Yaw = yaw, Heel = heel };
 
+    /// <summary>Both feet reach the ground after a fall.</summary>
+    public void Land(World world, Vector3 root)
+    {
+        for (int i = 0; i < 2; i++) { ref var f = ref _feet[i]; var to = Ground(world.Level, f.At, root.Y); if (f.At.Y < to.Y + .01f) { f.At = to; continue; } Lift(ref f, Why.Move, 2 + i, 0, 0); (f.To, f.ToYaw) = (to, f.Yaw); }
+    }
+
     private static void Lift(ref One f, Why why, float ticks, float height, float tuck)
     {
         f.Up = true; f.Why = why; f.From = f.At; f.FromYaw = f.Yaw; f.FromHeel = f.Heel; f.Late = false; f.Done = 0; f.Left = Max(2, ticks); f.High = height; f.Tuck = tuck;
