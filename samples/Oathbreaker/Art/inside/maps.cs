@@ -134,6 +134,8 @@ static float[] Cracks(int cells, int seed)
     return Each(i => { float w = (bend[i] - .5f) * .9f; var c = Cell((i % N) * (float)cells / N + w, (i / N) * (float)cells / N + w, p, cells); float wide = .035f * Shape.Smooth(.38f, .62f, keep[i]); return wide < .002f ? 0 : Max(0, 1 - (c.Next - c.Near) / wide); });
 }
 
+// Steps of four are finer than what is left after compression for the GPU, and make the file half as large.
+byte Even(float x) => (byte)(Byte(x) & 0xfc | 2);
 byte[] Encode(float[] h, float tile, string name)
 {
     float step = tile / N, low = h.Min(), high = h.Max(); var pixels = new byte[N * N * 4]; var sorted = (float[])h.Clone(); Array.Sort(sorted); low = sorted[N * N / 200]; high = sorted[N * N - N * N / 200];
@@ -141,11 +143,11 @@ byte[] Encode(float[] h, float tile, string name)
     {
         float H(int a, int b) => h[Wrap(y + b) * N + Wrap(x + a)];
         float sx = (H(1, 0) - H(-1, 0)) / (2 * step), sy = (H(0, 1) - H(0, -1)) / (2 * step); int at = (y * N + x) * 4;
-        pixels[at] = Byte(.5f + sx * .5f); pixels[at + 1] = Byte(.5f + sy * .5f); pixels[at + 2] = Byte((h[y * N + x] - low) / (high - low)); pixels[at + 3] = 255;
+        pixels[at] = Even(.5f + sx * .5f); pixels[at + 1] = Even(.5f + sy * .5f); pixels[at + 2] = Even((h[y * N + x] - low) / (high - low)); pixels[at + 3] = 255;
     } });
     var bitmap = new SKBitmap(new SKImageInfo(N, N, SKColorType.Rgba8888, SKAlphaType.Opaque)); Marshal.Copy(pixels, 0, bitmap.GetPixels(), pixels.Length);
-    if (shots != null) { Directory.CreateDirectory(shots); using var png = SKImage.FromBitmap(bitmap).Encode(SKEncodedImageFormat.Png, 90); File.WriteAllBytes(Path.Combine(shots, name + ".png"), png.ToArray()); }
-    using var stream = new MemoryStream(); using var pixmap = bitmap.PeekPixels(); using var writer = new SKManagedWStream(stream); pixmap.Encode(writer, new SKJpegEncoderOptions(88, SKJpegEncoderDownsample.Downsample444, SKJpegEncoderAlphaOption.Ignore)); writer.Flush(); return stream.ToArray();
+    using var png = SKImage.FromBitmap(bitmap).Encode(SKEncodedImageFormat.Png, 100); byte[] data = png.ToArray();
+    if (shots != null) { Directory.CreateDirectory(shots); File.WriteAllBytes(Path.Combine(shots, name + ".png"), data); } return data;
 }
 byte[] Painted(byte[] pixels, int wide, int tall, string name)
 {
@@ -171,7 +173,7 @@ static void Write(string path, string[] names, byte[][] images, int reliefs)
         ["materials"] = All(i => i >= reliefs ? new JsonObject { ["name"] = names[i], ["alphaMode"] = "MASK", ["pbrMetallicRoughness"] = new JsonObject { ["baseColorTexture"] = new JsonObject { ["index"] = i, ["texCoord"] = 1 } } } : new JsonObject { ["name"] = names[i], ["pbrMetallicRoughness"] = new JsonObject { ["metallicRoughnessTexture"] = new JsonObject { ["index"] = i, ["texCoord"] = 1 } } }),
         ["accessors"] = new JsonArray(new JsonObject { ["bufferView"] = 0, ["componentType"] = 5126, ["count"] = 4, ["type"] = "VEC3", ["min"] = new JsonArray(0, 0, 0), ["max"] = new JsonArray(1, 1, 0) },
             new JsonObject { ["bufferView"] = 1, ["componentType"] = 5126, ["count"] = 4, ["type"] = "VEC3" }, new JsonObject { ["bufferView"] = 2, ["componentType"] = 5126, ["count"] = 4, ["type"] = "VEC2" }, new JsonObject { ["bufferView"] = 3, ["componentType"] = 5123, ["count"] = 6, ["type"] = "SCALAR" }),
-        ["bufferViews"] = views, ["images"] = All(i => new JsonObject { ["bufferView"] = 4 + i, ["mimeType"] = i < reliefs ? "image/jpeg" : "image/png" }), ["samplers"] = new JsonArray(new JsonObject { ["magFilter"] = 9729, ["minFilter"] = 9987, ["wrapS"] = 10497, ["wrapT"] = 10497 }),
+        ["bufferViews"] = views, ["images"] = All(i => new JsonObject { ["bufferView"] = 4 + i, ["mimeType"] = "image/png" }), ["samplers"] = new JsonArray(new JsonObject { ["magFilter"] = 9729, ["minFilter"] = 9987, ["wrapS"] = 10497, ["wrapT"] = 10497 }),
         ["textures"] = All(i => new JsonObject { ["source"] = i, ["sampler"] = 0 }), ["buffers"] = new JsonArray(new JsonObject { ["byteLength"] = (int)blob.Length }),
     };
     byte[] json = Encoding.UTF8.GetBytes(gltf.ToJsonString()); int padded = (json.Length + 3) & ~3; using var file = new BinaryWriter(File.Create(path));
