@@ -139,6 +139,8 @@ Issues: [`PHYS-01`](https://github.com/TorstenDittmann/mantis/issues/301) · [`P
 
 [Keystone](../samples/Keystone) is the reference for [breakable structures](structures.md). A hall holds without one pillar, falls without the second and is the same ruin after its area streams out and back.
 
+[Overland](../samples/Overland) is the reference for [wheeled vehicles](physics.md#drive-a-vehicle). A pickup carries loose crates over mounds, through a riverbed with stones and over a hill. The recorded controls give the same drive at every frame rate.
+
 #### AI, sound and camera direction
 
 Issues: [`AI-01`](https://github.com/TorstenDittmann/mantis/issues/306) · [`AI-02`](https://github.com/TorstenDittmann/mantis/issues/307) · [`AUDIO-01`](https://github.com/TorstenDittmann/mantis/issues/308) · [`CAM-01`](https://github.com/TorstenDittmann/mantis/issues/309) · [`CAM-02`](https://github.com/TorstenDittmann/mantis/issues/310)

@@ -253,9 +253,34 @@ return await Check.Run(() =>
         foreach (var (tick, ground) in new[] { (1, "dirt"), (150, "grass"), (330, "dirt"), (720, "gravel"), (2153, "dirt") })
             Check.Equal(ground, (string)State(frames, tick)["courier"]!["on"]!);
     }
+    {
+        // The truck delivers its whole load. The mounds twist the suspension from stop to stop, no tire pulls harder than
+        // its load and grip allow, and the riverbed is crossed on gravel.
+        var (_, frames) = Replay("Overland", 2311);
+        Check.Equal("passed passed passed passed passed passed delivered", string.Join(" ",
+            frames.SelectMany(f => f!["events"]!.AsArray().Select(e => (string)e!["kind"]!))));
+        double twist = 0;
+        for (int tick = 0; tick < frames.Count; tick++)
+        {
+            var state = State(frames, tick);
+            Check.That((double)state["truck"]!["upright"]! > .7 && (int)state["load"]!["aboard"]! == 6, (tick, state["truck"]));
+            double[] travel = [.. Enumerable.Range(0, 4).Select(i => (double)state[$"wheel-{i}"]!["travel"]!)];
+            twist = Math.Max(twist, Math.Abs(travel[0] - travel[1] - travel[2] + travel[3]) / 2);
+            for (int i = 0; i < 4; i++)
+            {
+                var wheel = state[$"wheel-{i}"]!;
+                Check.That(travel[i] is > -.2 and < .22, (tick, i, wheel));
+                Check.That((bool)wheel["grounded"]! ? (double)wheel["traction"]! <= 1.4 * (double)wheel["load"]! + 1 : (double)wheel["load"]! == 0, (tick, i, wheel));
+            }
+        }
+        Check.That(twist > .28, twist);
+        Check.That((double)State(frames, 2311)["truck"]!["along"]! > 244 && Math.Abs((double)State(frames, 2311)["truck"]!["speed"]!) < .1, "parked");
+        foreach (var (tick, ground) in new[] { (1, "dirt"), (1100, "gravel"), (1300, "dirt") })
+            Check.Equal(ground, (string)State(frames, tick)["truck"]!["on"]!);
+    }
     // The generators for these films previously collapsed whole rows of triangles.
     foreach (var name in new[] { "Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold",
-        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Cloister", "Courtyard", "Ridgeway" })
+        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Cloister", "Courtyard", "Ridgeway", "Overland" })
     {
         var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", name), "--no-build", "--tick", 60],
             Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
@@ -264,7 +289,7 @@ return await Check.Run(() =>
         Check.That(!Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (name, report["issues"]));
     }
     Console.WriteLine("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, " +
-        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Cloister, Courtyard, Ridgeway and the Drillyard drill.");
+        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Cloister, Courtyard, Ridgeway, Overland and the Drillyard drill.");
     return Task.CompletedTask;
 });
 

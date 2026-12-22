@@ -31,7 +31,7 @@ public readonly record struct RigidStepStats(
 /// <see cref="Step"/> advances one fixed tick in a fixed order with scalar arithmetic, so the same
 /// inputs give bit-identical results on every runtime. Contacts use a soft-step solver with
 /// sub-steps, warm starting and relaxation. Speculative contacts sized to each body's motion
-/// prevent tunneling. Hinges, ball joints, springs and ropes connect bodies and can break. Touching or connected
+/// prevent tunneling. Hinges, ball joints, springs, ropes and wheels connect bodies and can break. Touching or connected
 /// bodies sleep together as an island.
 /// </summary>
 public sealed partial class RigidWorld
@@ -52,6 +52,7 @@ public sealed partial class RigidWorld
     private int[] _parent = [];
     // Scratch that grows with the world, so a large one steps without allocating.
     private float[] _reach = [], _least = [], _minX = [];
+    private Impact[] _impact = [];
     private bool[] _keepAwake = [], _rootAwake = [], _fast = [];
     private SweepBox[] _boxes = [];
     private int[] _dynamic = [], _solving = [];
@@ -661,6 +662,7 @@ public sealed partial class RigidWorld
             b.DeltaPosition = default;
             b.StartRotation = b.Rotation;
             b.DeltaRotation = Quaternion.Identity;
+            b.Rolling = b.Wheeled = false;
             b.WorldInverseInertia = b.Motion == RigidMotion.Dynamic && !b.Sleeping ? WorldInverseInertia(b) : Mat3.Zero;
             b.Solving = b.Motion == RigidMotion.Dynamic ? !b.Sleeping : Moving(b);
             if (b.Solving) solving[_solvingCount++] = i;
@@ -683,6 +685,7 @@ public sealed partial class RigidWorld
             m.RollingMass = InverseOf((a.WorldInverseInertia.Trace + b.WorldInverseInertia.Trace) / 3);
             m.RollingImpulse = default;
             m.Impulse = m.Speed = 0;
+            m.Drag = default;
             for (int k = m.First; k < m.First + m.Count; k++)
             {
                 ref var p = ref _points[k];
@@ -724,7 +727,7 @@ public sealed partial class RigidWorld
                 b.Center += move;
                 b.DeltaPosition += move;
                 b.Rotation = Integrate(b.Rotation, b.AngularVelocity, h);
-                b.DeltaRotation = Multiply(b.Rotation, Conjugate(b.StartRotation));
+                if (!b.Rolling) b.DeltaRotation = Multiply(b.Rotation, Conjugate(b.StartRotation));
             }
             foreach (ref var j in joints)
                 if (j.Active) SolveJoint(ref j, bodies, h, inverseH, false, firm);
@@ -842,6 +845,7 @@ public sealed partial class RigidWorld
             p.TangentImpulse1 = t1;
             p.TangentImpulse2 = t2;
             Apply(ref a, ref b, p.AnchorA, p.AnchorB, impulse);
+            if (!useBias) m.Drag += Scale(m.Tangent1, t1) + Scale(m.Tangent2, t2);
         }
         if (m.Rolling > 0)
         {
@@ -875,48 +879,82 @@ public sealed partial class RigidWorld
             if (travel > .5f * b.MinExtent) (fast[i], count) = (true, count + 1);
         }
         if (count == 0) return;
+        var impact = Scratch(ref _impact, bodies.Length);
+        impact.Fill(new(1, -1));
         foreach (int i in solving)
         {
             if (!fast[i]) continue;
-            ref var f = ref bodies[i];
-            Vector3 c0 = f.Center - f.DeltaPosition, c1 = f.Center;
-            var q0 = f.StartRotation;
-            var q1 = f.Rotation;
-            if (q0.X * q1.X + q0.Y * q1.Y + q0.Z * q1.Z + q0.W * q1.W < 0) q1 = new(-q1.X, -q1.Y, -q1.Z, -q1.W);
-            float travel = Length(f.DeltaPosition) + TurnBound(f.DeltaRotation) * f.MaxExtent;
+            ref readonly var f = ref bodies[i];
+            var end = f.Center;
             var reach = new Vector3(f.MaxExtent + LinearSlop);
-            Vector3 min = Vector3.Min(c0, c1) - reach, max = Vector3.Max(c0, c1) + reach;
-            float toi = 1;
+            var first = new Impact(1, -1);
             for (int p = 0; p < _parts.Count; p++)
             {
                 var other = _parts[p];
+                ref readonly var o = ref bodies[other.Body];
+                bool moves = (f.Wheeled || o.Wheeled) && o.Solving && (o.DeltaPosition != Vector3.Zero || o.DeltaRotation != Quaternion.Identity);
+                var (start, q0, q1) = StartOf(f, moves ? other.Body : -1, bodies);
+                Vector3 min = Vector3.Min(start, end) - reach, max = Vector3.Max(start, end) + reach;
                 if (other.Min.X > max.X || other.Max.X < min.X || other.Min.Y > max.Y || other.Max.Y < min.Y ||
                     other.Min.Z > max.Z || other.Max.Z < min.Z) continue;
-                if (other.Body == i || bodies[other.Body].Disabled || fast[other.Body] && bodies[other.Body].Motion == RigidMotion.Dynamic || Linked(i, other.Body)) continue;
+                if (other.Body == i || o.Disabled || fast[other.Body] && o.Motion == RigidMotion.Dynamic || Linked(i, other.Body)) continue;
+                float travel = Travel(f, moves, start, q0);
                 for (int k = f.FirstPart; k < f.FirstPart + f.PartCount; k++)
                 {
-                    float t = TimeOfImpact(_parts[k].Probe, other, null, c0, q0, c1, q1, travel, toi, false);
+                    float t = f.Rolling ? -1 : TimeOfImpact(_parts[k].Probe, other, null, start, q0, end, q1, travel, first.Time, false);
                     // Already touching: contacts handle the surface, but the centroid must not cross it.
-                    if (t < 0) t = TimeOfImpact(_parts[k].Core, other, null, c0, q0, c1, q1, travel, toi, true);
-                    if (t >= 0) toi = MathF.Min(toi, t);
+                    if (t < 0) t = TimeOfImpact(_parts[k].Core, other, null, start, q0, end, q1, travel, first.Time, true);
+                    if (t >= 0 && t < first.Time) first = new(t, moves ? other.Body : -1);
                 }
             }
             foreach (int ground in _grounds)
             {
                 if (GroundOf(ground) is not { } terrain || Linked(ground, i)) continue;
+                var (start, q0, q1) = StartOf(f, -1, bodies);
+                float travel = Travel(f, false, start, q0);
                 for (int k = f.FirstPart; k < f.FirstPart + f.PartCount; k++)
                 {
-                    float t = TimeOfImpact(_parts[k].Probe, null, terrain, c0, q0, c1, q1, travel, toi, false);
-                    if (t < 0) t = TimeOfImpact(_parts[k].Core, null, terrain, c0, q0, c1, q1, travel, toi, true);
-                    if (t >= 0) toi = MathF.Min(toi, t);
+                    float t = f.Rolling ? -1 : TimeOfImpact(_parts[k].Probe, null, terrain, start, q0, end, q1, travel, first.Time, false);
+                    if (t < 0) t = TimeOfImpact(_parts[k].Core, null, terrain, start, q0, end, q1, travel, first.Time, true);
+                    if (t >= 0 && t < first.Time) first = new(t, -1);
                 }
             }
-            if (toi >= 1) continue;
-            f.Center = c0 + Scale(c1 - c0, toi);
-            f.Rotation = Lerp(q0, q1, toi);
+            impact[i] = first;
+        }
+        ShareImpacts(impact);
+        foreach (int i in solving)
+        {
+            if (impact[i].Time >= 1) continue;
+            ref var f = ref bodies[i];
+            var (start, q0, q1) = StartOf(f, impact[i].Body, bodies);
+            f.Center = start + Scale(f.Center - start, impact[i].Time);
+            f.Rotation = Lerp(q0, q1, impact[i].Time);
             PoseParts(i);
         }
     }
+
+    // When a body is stopped, and the moving body that stopped it, or -1 for scenery.
+    private readonly record struct Impact(float Time, int Body);
+
+    // Where a sweep starts. Between a vehicle and a moving body, the start moves along with that body, so the sweep covers
+    // only their relative motion. Otherwise a crate on a fast truck would be hit by the truck that carries it.
+    private static (Vector3 Center, Quaternion Rotation, Quaternion End) StartOf(in Body f, int carrier, Span<Body> bodies)
+    {
+        var center = f.Center - f.DeltaPosition;
+        Quaternion from = f.StartRotation, to = f.Rotation;
+        if (carrier >= 0)
+        {
+            ref readonly var o = ref bodies[carrier];
+            center = o.Center + Rotate(o.DeltaRotation, center - (o.Center - o.DeltaPosition));
+            from = RigidMath.Normalize(Multiply(o.DeltaRotation, from));
+        }
+        if (from.X * to.X + from.Y * to.Y + from.Z * to.Z + from.W * to.W < 0) to = new(-to.X, -to.Y, -to.Z, -to.W);
+        return (center, from, to);
+    }
+
+    private static float Travel(in Body f, bool carried, Vector3 start, Quaternion from) => carried
+        ? Length(f.Center - start) + (f.Rolling ? 0 : TurnBound(Multiply(f.Rotation, Conjugate(from))) * f.MaxExtent)
+        : Length(f.DeltaPosition) + TurnBound(f.DeltaRotation) * f.MaxExtent;
 
     private static Quaternion Lerp(Quaternion a, Quaternion b, float t) => RigidMath.Normalize(new Quaternion(
         a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t, a.Z + (b.Z - a.Z) * t, a.W + (b.W - a.W) * t));
@@ -950,6 +988,11 @@ public sealed partial class RigidWorld
         // FreeInverseInertia applies when the body is dynamic, whatever it is now.
         public Mat3 InverseInertia, FreeInverseInertia, WorldInverseInertia;
         public bool Sleeping, Solving, Removed, Disabled;
+        // A mounted round wheel this tick. Its spin leaves the shape where it is, so contacts do not turn with it. It
+        // meets bumps in stride: only its center is swept, and contacts lift the rest out within a few ticks.
+        public bool Rolling;
+        // Part of a vehicle this tick: a chassis or a wheel.
+        public bool Wheeled;
         public int FirstPart, PartCount;
         public Vector3 DeltaPosition;
         public Quaternion StartRotation, DeltaRotation;
@@ -967,6 +1010,8 @@ public sealed partial class RigidWorld
         public Vector3 RollingImpulse;
         // The momentum exchanged over the tick and the fastest approach before it.
         public float Impulse, Speed;
+        // Friction on body B over the tick, as momentum.
+        public Vector3 Drag;
         public bool Active, Static;
     }
 
