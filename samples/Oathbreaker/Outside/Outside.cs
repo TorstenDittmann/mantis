@@ -26,6 +26,7 @@ internal sealed partial class Outside : Place
         if (_land == null) Build();
         _keep!.AppendTo(scene); _land!.AppendTo(scene); _stone!.AppendTo(scene); _gate.Draw(scene, sight, sight.Blend); _tower.Draw(scene, sight, sight.Blend);
         foreach (var c in PassThings.Cairns) sight.Fires.Add(new(Flame.Blue, new(c.X, Pass.Road(c.Z) + .50f, c.Z), 1.15f));
+        Sanctuary.Lights(sight);
         foreach (var c in Ward.Candles) sight.Fires.Add(new(Flame.Candle, c + new Vector3(0, .1f, 0)));
     }
 
@@ -40,7 +41,7 @@ internal sealed partial class Outside : Place
         Pass.Rocks(land); PassThings.Firs(land);
         var ground = new Shape(); Pass.Ground(ground); Crossing.Ground(ground); Gatehouse.Ground(ground); Ward.Ground(ground); Curtain.Ground(ground); BellTower.Ground(ground); land.Add(new Batch(ground.Finish(StoneLook.Ground), [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Color });
         Distant(far, land); _keep = new(); _stone = stone; _land = land;
-        Console.Error.WriteLine($"outside: {stone.StoneCount} stones, {stone.Triangles:N0} triangles; laid {laid} ms, finished {finished} ms, all {clock.ElapsedMilliseconds} ms");
+        if (Environment.GetEnvironmentVariable("OATH_COUNT") != null) Console.Error.WriteLine($"outside: {stone.StoneCount} stones, {stone.Triangles:N0} triangles; laid {laid} ms, finished {finished} ms, all {clock.ElapsedMilliseconds} ms");
     }
 
     // The parts that nobody reaches, with painted joints.

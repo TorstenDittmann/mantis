@@ -20,9 +20,13 @@ internal static class Sanctuary
         foreach (int s in (int[])[-1, 1]) { level.Box(s > 0 ? 1.5f : -2.75f, s > 0 ? 2.75f : -1.5f, 0, 5, Front, Front + .55f); level.Box(s * 8.9f - .75f, s * 8.9f + .75f, 0, 12, Front, Front + 1.35f); }
     }
 
+    /// <summary>Two torches still burn beside the door that is barred.</summary>
+    public static void Lights(in Sight sight) { foreach (int s in (int[])[-1, 1]) sight.Fires.Add(new(Flame.Torch, Torch(s) + Kit.TorchFire(Vector3.UnitZ))); }
+    private static Vector3 Torch(int side) => new(side * 3.55f, 2.6f, Front);
+
     public static void Build(Masonry st, Gothic far)
     {
-        BuildFront(st, far); var way = new Masonry.Way(90, p => p.Y < 0 ? .6f : .06f, p => p.Y > 13 ? .03f : .006f, p => Relief.Smooth(1, -2, p.Y) * .6f);
+        BuildFront(st, far); foreach (int s in (int[])[-1, 1]) Kit.Torch(st, Torch(s), Vector3.UnitZ, (uint)(4090 + s)); var way = new Masonry.Way(90, p => p.Y < 0 ? .6f : .06f, p => p.Y > 13 ? .03f : .006f, p => Relief.Smooth(1, -2, p.Y) * .6f);
         // The chapel's long sides.
         foreach (int s in (int[])[-1, 1])
         {
