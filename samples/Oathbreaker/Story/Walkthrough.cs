@@ -84,14 +84,14 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
 
     private PlayerButtons Play(Tale tale, ref Vector2 move, ref double turn, ref double lean)
     {
-        var world = game.World; var hero = world.Hero; var feet = hero.Feet; float yaw = game.CameraYaw;
+        var world = game.World; var hero = world.Hero; var feet = hero.Feet; float yaw = game.StickYaw;
         while (_next < _way.Length - 1 && Passed(feet)) _next++;
         var goal = _way[_next]; PlayerButtons want = 0; bool runs = false;
         if (tale.Choosing) { if (!down) return _tick % 30 < 5 ? PlayerButtons.Interact : 0; if (world.Foes.Find(f => f.Id == "radu") is { } lord) { goal = lord.Feet; if (Vector3.Distance(goal, feet) < 2.4f) return _tick % 30 < 5 ? PlayerButtons.Fire : 0; } }
         else if (world.Foes.Where(Heeds).MinBy(f => Vector3.Distance(f.Feet, feet)) is { } foe)
         {
             // The fight's own bot decides, and its will is pressed on the player's buttons. It may not touch the game itself.
-            var was = hero.Target; var will = _bot.Think(hero, world); hero.Target = was; Face(foe.Feet - feet, yaw, ref turn); move = Stick(new(will.Move.X, 0, will.Move.Y), yaw); if (will.Pace == Pace.Walk) move *= .5f;
+            var was = hero.Target; var will = _bot.Think(hero, world); hero.Target = was; if (tale.Marked == null && Vector3.Distance(foe.Feet, feet) < 7 && _tick % 24 < 3) lean = -1; if (tale.Marked == null) Face(foe.Feet - feet, yaw, ref turn); move = Stick(new(will.Move.X, 0, will.Move.Y), yaw); if (will.Pace == Pace.Walk) move *= .5f;
             if (will.Guard) want |= PlayerButtons.Aim; if (will.Pace == Pace.Sprint && will.Move != default) want |= PlayerButtons.Sprint;
             bool again = _tick - _pressed > 4; if (again && will.Act != Act.None) { _pressed = _tick; switch (will.Act) { case Act.Light: want |= PlayerButtons.Fire; break; case Act.Heavy: lean = 1; break; case Act.Dodge: want |= PlayerButtons.Jump; break; case Act.Bash: want |= PlayerButtons.Vault; break; case Act.Heal: want |= PlayerButtons.Reload; break; } }
             return want;
