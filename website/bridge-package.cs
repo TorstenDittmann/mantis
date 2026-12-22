@@ -53,7 +53,7 @@ void Replace(string search,string value)
 }
 Replace("await counted(dotnet).create()", "await boot(dotnet,fail).create()");
 Replace("parent.postMessage('film-ready', location.origin);","parent.postMessage('film-ready', location.origin);\n    requestAnimationFrame(() => void sharpen(game));");
-Replace("else if (film) cinematic(game, anchor, paused, yaw, stats);","else if (film) { cinematic(game, anchor, paused, yaw, stats); void sharpen(game); }");
+Replace("else if (film) await cinematic(game, anchor, paused, yaw, stats);","else if (film) { await cinematic(game, anchor, paused, yaw, stats); void sharpen(game); }");
 Replace("Math.min(12, last)", "Math.min(3, last)");
 if (!text.Contains("params.get('jump')")) Replace("tick = game.Seek(0);", "tick = game.Seek(params.get('jump') === '1' ? 3294 : 0);");
 File.WriteAllText(entry,"import { boot, sharpen } from './bridge-stream.js';\n"+text);
