@@ -21,11 +21,21 @@ public sealed record ImpostorOptions
     /// </summary>
     public Vector3 Sway { get; init; }
     /// <summary>
+    /// Lets the card follow <see cref="Scene.Season"/> like seasonLeaf does with the mesh. Null keeps the summer. See
+    /// docs/seasons.md.
+    /// </summary>
+    public ImpostorSeason? Season { get; init; }
+    /// <summary>
     /// Changes what a sample shows before it is kept, for meshes whose look comes from a surface function: the CPU cannot
     /// run it. Views bake in parallel, so it must not write shared state. Leave out per-instance tints: cards read them.
     /// </summary>
     public ImpostorShade? Shade { get; init; }
 }
+
+/// <summary>How the leaves of an impostor follow the season.</summary>
+/// <param name="Autumn">Linear RGB that a turned leaf has relative to one in summer, as passed to seasonLeaf.</param>
+/// <param name="Falls">Leaves fall in autumn. The images then also hold every view without them, for twice the memory.</param>
+public sealed record ImpostorSeason(Vector3 Autumn, bool Falls = true);
 
 /// <summary>One sample of a baked mesh. Position, normal, UV and vertex color are the interpolated inputs.</summary>
 public struct ImpostorSample
@@ -42,6 +52,11 @@ public struct ImpostorSample
     public float Metallic, Roughness;
     /// <summary>Share of the material's translucency, 1 at first and 0 for a surface that blocks light.</summary>
     public float Thinness;
+    /// <summary>
+    /// Part of a leaf, which <see cref="ImpostorOptions.Season"/> colors and takes away. At first true for a mesh with a
+    /// translucent material.
+    /// </summary>
+    public bool Leaf;
     /// <summary>Clear to leave the sample out.</summary>
     public bool Covered;
 }
@@ -82,7 +97,7 @@ public sealed partial class Impostor
     public Atlas Color { get; private set; } = null!;
     /// <summary>Normal across the view in RG, depth in B and the share of the translucency in A.</summary>
     public Atlas Surface { get; private set; } = null!;
-    /// <summary>Occlusion, roughness and metallic in RGB, at half the size.</summary>
+    /// <summary>Occlusion, roughness and metallic in RGB, at half the size. With a season, alpha is the share of leaves.</summary>
     public Atlas Material { get; private set; } = null!;
     public int TileWidth { get; }
     public int TileHeight { get; }
@@ -93,10 +108,15 @@ public sealed partial class Impostor
     internal TextureMap ColorMap { get; private set; } = null!;
     internal TextureMap SurfaceMap { get; private set; } = null!;
     internal TextureMap MaterialMap { get; private set; } = null!;
+    // How many leaves lie behind each other on average, at least 1. Where one falls, the next one shows.
+    internal float Layers { get; private set; } = 1;
+    // Rows of the images. The views without leaves follow the others.
+    private int Images => Options.Season is { Falls: true } ? 2 * Options.Rows : Options.Rows;
     // Coarser levels would mix neighboring views.
     internal int Levels => BitOperations.Log2((uint)Math.Min(TileWidth, TileHeight)) - 2;
     internal ImpostorUniforms Uniforms => new(new(Center, Radius), new(Half, Options.Columns, Options.Rows, Options.Elevation),
-        new(TileWidth, TileHeight, Levels, 0), new(Options.Sway, 0));
+        new(TileWidth, TileHeight, Levels, Options.Season is { Falls: true } ? 1 : 0), new(Options.Sway, 0),
+        Options.Season is { } season ? new(season.Autumn, Layers) : default);
 
     /// <summary>
     /// Draw meshes that stand on the origin with Y up, such as a trunk and its crown. The result depends only on the
@@ -114,6 +134,8 @@ public sealed partial class Impostor
         var sway = options.Sway;
         if (!float.IsFinite(sway.X + sway.Y + sway.Z) || sway.X != 0 && !(sway.Y > 0 && sway.Z >= 0))
             throw new ArgumentOutOfRangeException(nameof(options), "Expected a finite sway with a positive height.");
+        if (options.Season is { Autumn: var autumn } && !(float.IsFinite(autumn.X + autumn.Y + autumn.Z) && autumn.X >= 0 && autumn.Y >= 0 && autumn.Z >= 0))
+            throw new ArgumentOutOfRangeException(nameof(options), "Expected a finite autumn color without negative parts.");
         Vector3 min = new(float.PositiveInfinity), max = new(float.NegativeInfinity);
         foreach (var mesh in meshes)
         {
@@ -147,12 +169,17 @@ public sealed partial class Impostor
         }
         var images = meshes.Select(m => (Texels.Of(m.Maps?.BaseColor, true), Texels.Of(m.Maps?.Occlusion, false))).ToArray();
 
-        int columns = options.Columns, rows = options.Rows, tw = impostor.TileWidth, th = impostor.TileHeight, width = columns * tw, height = rows * th;
+        int columns = options.Columns, rows = impostor.Images, tw = impostor.TileWidth, th = impostor.TileHeight, width = columns * tw, height = rows * th;
+        if (height > PreparedTexture.MaxSize)
+            throw new ArgumentOutOfRangeException(nameof(options), "Expected views of at most 8192 texels in height, twice that of the rows if leaves fall.");
         var texels = new Texel[width * height];
-        Parallel.For(0, columns * rows, view => impostor.Draw(meshes, geometry, images, thin, view % columns, view / columns, texels));
+        var leaves = new long[columns * rows];
+        Parallel.For(0, columns * rows, view => leaves[view] = impostor.Draw(meshes, geometry, images, thin, view % columns, view / columns, texels));
+        if (options.Season is { Falls: true } && leaves.AsSpan(0, columns * options.Rows).ToArray().Sum() is > 0 and var shown)
+            impostor.Layers = MathF.Max(1, (float)((double)leaves.AsSpan(columns * options.Rows).ToArray().Sum() / shown));
         if (!texels.Any(static t => t.Alpha > 0)) throw new ArgumentException("No view shows the meshes.", nameof(meshes));
 
-        var (color, surface, rough) = Encode(texels, columns, rows, tw, th);
+        var (color, surface, rough) = Encode(texels, columns, rows, tw, th, options.Season != null);
         impostor.SetImages(Image(width, height, TextureRole.Color, color), Image(width, height, TextureRole.Data, surface),
             Image(width / 2, height / 2, TextureRole.Data, rough));
         impostor.Mesh = impostor.Card(texels, min, max, new PbrMaterial(Vector4.One, 1, 1) { Translucency = thin, TranslucencyDepth = reach });
@@ -186,8 +213,8 @@ public sealed partial class Impostor
         public Vector3 Color;
         // Normal, depth and thinness.
         public Vector4 Shape;
-        // Occlusion, roughness and metallic.
-        public Vector3 Material;
+        // Occlusion, roughness, metallic and leaf.
+        public Vector4 Material;
         public float Alpha;
 
         public static Texel operator +(in Texel a, in Texel b) => new()
@@ -198,9 +225,13 @@ public sealed partial class Impostor
             new() { Color = a.Color * b, Shape = a.Shape * b, Material = a.Material * b, Alpha = a.Alpha * b };
     }
 
-    private void Draw(IReadOnlyList<Mesh> meshes, (Vertex[] Vertices, uint[] Indices)[] geometry, (Texels? Base, Texels? Occlusion)[] images, Vector3 thin,
-        int column, int row, Texel[] texels)
+    // Returns how many samples show a leaf or, in a view without leaves, how many leaves the samples left out.
+    private long Draw(IReadOnlyList<Mesh> meshes, (Vertex[] Vertices, uint[] Indices)[] geometry, (Texels? Base, Texels? Occlusion)[] images, Vector3 thin,
+        int column, int image, Texel[] texels)
     {
+        bool bare = image >= Options.Rows;
+        long leaves = 0;
+        int row = image % Options.Rows;
         int s = Options.Samples, w = TileWidth * s, h = TileHeight * s;
         var (right, up, toward, tall, deep) = View(column, row);
         var depths = new float[w * h];
@@ -260,19 +291,24 @@ public sealed partial class Impostor
                         {
                             Position = wa * va.Position + wb * vb.Position + wc * vc.Position, UV = wa * va.UV + wb * vb.UV + wc * vc.UV,
                             VertexColor = tint, Normal = normal, BaseColor = look.AsVector3(), Covered = true,
-                            Metallic = material.Metallic, Roughness = material.Roughness, Thinness = 1,
+                            Metallic = material.Metallic, Roughness = material.Roughness, Thinness = 1, Leaf = own != Vector3.Zero,
                             Occlusion = occlusionImage == null ? 1 :
                                 1 + material.OcclusionStrength * (occlusionImage.Sample(wa * oa + wb * ob + wc * oc, occlusionLevel).X - 1),
                         };
                         Options.Shade?.Invoke(mesh, ref sample);
                         if (!sample.Covered) continue;
+                        if (bare && sample.Leaf)
+                        {
+                            leaves++;
+                            continue;
+                        }
                         depths[at] = depth;
                         normal = sample.Normal.LengthSquared() > 1e-12f ? Vector3.Normalize(sample.Normal) : toward;
                         samples[at] = new()
                         {
                             Color = Vector3.Clamp(sample.BaseColor, Vector3.Zero, Vector3.One), Alpha = 1,
                             Shape = new(Across(normal, right, up, toward), depth / deep, sample.Thinness * thinness),
-                            Material = new(sample.Occlusion, sample.Roughness, sample.Metallic),
+                            Material = new(sample.Occlusion, sample.Roughness, sample.Metallic, sample.Leaf ? 1 : 0),
                         };
                     }
             }
@@ -285,9 +321,11 @@ public sealed partial class Impostor
             {
                 int at = y * w + x;
                 if (samples[at].Alpha == 0) continue;
-                ref var texel = ref texels[(row * TileHeight + y / s) * Options.Columns * TileWidth + column * TileWidth + x / s];
+                if (!bare && samples[at].Material.W > 0) leaves++;
+                ref var texel = ref texels[(image * TileHeight + y / s) * Options.Columns * TileWidth + column * TileWidth + x / s];
                 texel += samples[at] * (1f / (s * s));
             }
+        return leaves;
     }
 
     // The part of a normal across the view. One that points away turns to the edge, as a smooth normal may do.
@@ -298,7 +336,7 @@ public sealed partial class Impostor
         return flat;
     }
 
-    private static (byte[] Color, byte[] Surface, byte[] Material) Encode(Texel[] texels, int columns, int rows, int tileWidth, int tileHeight)
+    private static (byte[] Color, byte[] Surface, byte[] Material) Encode(Texel[] texels, int columns, int rows, int tileWidth, int tileHeight, bool seasons)
     {
         int width = columns * tileWidth, height = rows * tileHeight, count = PreparedTexture.LevelCount(width, height);
         var levels = new Texel[count][];
@@ -366,7 +404,7 @@ public sealed partial class Impostor
                     if (level == 0) continue;
                     to -= 4 * width * height;
                     (rough[to], rough[to + 1], rough[to + 2], rough[to + 3]) =
-                        (Byte(texel.Material.X), Byte(texel.Material.Y), Byte(texel.Material.Z), 255);
+                        (Byte(texel.Material.X), Byte(texel.Material.Y), Byte(texel.Material.Z), seasons ? Byte(texel.Material.W) : (byte)255);
                 }
             filled = full;
         }
@@ -530,4 +568,4 @@ public sealed partial class Impostor
 }
 
 /// <summary>The end of the draw blocks in impostor.vert, lit.frag and cover.frag.</summary>
-internal readonly record struct ImpostorUniforms(Vector4 Center, Vector4 Shape, Vector4 Tile, Vector4 Sway);
+internal readonly record struct ImpostorUniforms(Vector4 Center, Vector4 Shape, Vector4 Tile, Vector4 Sway, Vector4 Season);

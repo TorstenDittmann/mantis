@@ -69,11 +69,12 @@ public sealed partial class Impostor
                 var sample = new ImpostorSample
                 {
                     Position = v.Position, UV = v.UV, VertexColor = v.Color, Normal = v.Normal, BaseColor = (material.BaseColor * v.Color).AsVector3(),
-                    Occlusion = 1, Metallic = material.Metallic, Roughness = material.Roughness, Thinness = 1, Covered = true
+                    Occlusion = 1, Metallic = material.Metallic, Roughness = material.Roughness, Thinness = 1, Covered = true,
+                    Leaf = material.Translucency != Vector3.Zero
                 };
                 shade(mesh, ref sample);
                 hash.Add(sample.Normal).Add(sample.BaseColor).Add(sample.Occlusion).Add(sample.Metallic).Add(sample.Roughness).Add(sample.Thinness)
-                    .Add(sample.Covered ? 1 : 0);
+                    .Add(sample.Covered ? 1 : 0).Add(sample.Leaf ? 1 : 0);
             }
         }
         return hash.Finish().ToString("x32");
@@ -98,6 +99,12 @@ public sealed partial class Impostor
         using var w = new BinaryWriter(bytes);
         foreach (int n in new[] { options.Columns, options.Rows, options.Size, options.Samples }) w.Write(n);
         foreach (float f in new[] { options.Elevation, options.Sway.X, options.Sway.Y, options.Sway.Z }) w.Write(f);
+        w.Write(options.Season != null);
+        if (options.Season is { } season)
+        {
+            foreach (float f in new[] { season.Autumn.X, season.Autumn.Y, season.Autumn.Z }) w.Write(f);
+            w.Write(season.Falls);
+        }
         return bytes.ToArray();
     }
 
@@ -120,7 +127,7 @@ public sealed partial class Impostor
                 w.Write(mesh.VertexCount);
                 Array(w, BakedLight.Samples(mesh));
             }
-            foreach (float f in new[] { Center.X, Center.Y, Center.Z, Radius, Half }) w.Write(f);
+            foreach (float f in new[] { Center.X, Center.Y, Center.Z, Radius, Half, Layers }) w.Write(f);
             var look = Mesh.Material!.Value;
             foreach (float f in new[] { look.Translucency.X, look.Translucency.Y, look.Translucency.Z, look.TranslucencyDepth }) w.Write(f);
             foreach (var mesh in new[] { Mesh, Shadow })
@@ -168,9 +175,9 @@ public sealed partial class Impostor
                 if (r.ReadInt32() != mesh.IndexCount || r.ReadInt32() != mesh.VertexCount || !BakedLight.Same(Array<Vector3>(r), BakedLight.Samples(mesh)))
                     return null;
             Vector3 center = Vector(r);
-            float radius = r.ReadSingle(), half = r.ReadSingle();
-            if (!(radius > 0 && half > 0 && float.IsFinite(radius + half))) throw new InvalidDataException("Invalid impostor size.");
-            var impostor = new Impostor(bake.Options, center, radius, half);
+            float radius = r.ReadSingle(), half = r.ReadSingle(), layers = r.ReadSingle();
+            if (!(radius > 0 && half > 0 && layers >= 1 && float.IsFinite(radius + half + layers))) throw new InvalidDataException("Invalid impostor size.");
+            var impostor = new Impostor(bake.Options, center, radius, half) { Layers = layers };
             var look = new PbrMaterial(Vector4.One, 1, 1) { Translucency = Vector(r), TranslucencyDepth = r.ReadSingle() };
             impostor.Mesh = new(Array<Vertex>(r), Array<uint>(r)) { Material = look, Impostor = impostor };
             impostor.Shadow = new(Array<Vertex>(r), Array<uint>(r)) { Material = new PbrMaterial(Vector4.One, 0, 1) };

@@ -34,7 +34,7 @@ Set the camera, `Lighting` and `Atmosphere` before `Apply`. It fills in the rest
 
 The result depends only on the hours and the weather. Derive both from the tick, never from a wall clock, and a seek shows the same pixels as playing up to that tick.
 
-Hour 12 is noon, when the sun is highest. Hours past 24 run into the next days, which moves the season and the moon's phase along. North is -Z and east is +X. `North` turns the compass.
+Hour 12 is noon, when the sun is highest. Hours past 24 run into the next days, which moves the season and the moon's phase along. North is -Z and east is +X. `North` turns the compass. `sky.Season(hours)` is the matching [season for plants](seasons.md).
 
 ## Use the light in gameplay
 

@@ -76,6 +76,33 @@ public sealed class ImpostorTests
     }
 
     [Fact]
+    public void ASeasonAddsTheViewsWithoutLeaves()
+    {
+        // A box of leaves around a post.
+        Mesh leaf = Box(Red with { Translucency = new(.4f, .8f, .4f) }), wood = Box(new(new(0, .5f, 0, 1), 0, 1));
+        for (int i = 0; i < wood.Vertices.Length; i++) wood.Vertices[i] = wood.Vertices[i] with { Position = wood.Vertices[i].Position * new Vector3(.5f, 1, .2f) };
+        var plain = Impostor.Bake([leaf, wood], Small);
+        var falls = Impostor.Bake([leaf, wood], Small with { Season = new(new(3, 1, 1)) });
+        var stays = Impostor.Bake([leaf, wood], Small with { Season = new(new(3, 1, 1), Falls: false) });
+        int x = falls.TileWidth / 2, y = falls.TileHeight / 2, bare = y + Small.Rows * falls.TileHeight;
+        Assert.Equal((plain.Color.Width, 2 * plain.Color.Height), (falls.Color.Width, falls.Color.Height));
+        Assert.Equal(plain.Color.Height, stays.Color.Height);
+        Assert.Equal(Texel(plain.Color, x, y), Texel(falls.Color, x, y));
+        Assert.Equal((0, 188, 0, 255), Texel(falls.Color, x, bare));
+        // Beside the post, only leaves cover the view.
+        Assert.Equal((255, 0), (Texel(falls.Color, 2, y).A, Texel(falls.Color, 2, bare).A));
+        Assert.Equal((255, 0), (Texel(falls.Material, x / 2, y / 2).A, Texel(falls.Material, x / 2, bare / 2).A));
+        Assert.Equal((1f, 0f), (falls.Uniforms.Tile.W, stays.Uniforms.Tile.W));
+        // The front and the back of the box, where the post does not hide the back.
+        Assert.InRange(falls.Uniforms.Season.W, 1.2f, 2.5f);
+        Assert.Equal(new Vector4(3, 1, 1, 1), stays.Uniforms.Season);
+        Assert.Equal(Vector4.Zero, plain.Uniforms.Season);
+        Assert.Equal(plain.Shadow.Vertices, falls.Shadow.Vertices);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Impostor.Bake([leaf], Small with { Season = new(new(-1, 0, 0)) }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Impostor.Bake([leaf], Small with { Columns = 4, Rows = 16, Size = 512, Season = new(Vector3.One) }));
+    }
+
+    [Fact]
     public void TheCardAndTheShadowStayInTheMesh()
     {
         var impostor = Impostor.Bake([Box(Red)], Small);
@@ -131,10 +158,16 @@ public sealed class ImpostorTests
         return file;
     }
 
-    [Fact]
-    public void AStoredImpostorIsTheOneThatWasDrawn()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AStoredImpostorIsTheOneThatWasDrawn(bool season)
     {
-        var bake = new ImpostorBake("box", [Box(Red with { Translucency = new(.1f, .2f, .3f), TranslucencyDepth = 2 })], Small with { Sway = new(.5f, 4, 1) });
+        var bake = new ImpostorBake("box", [Box(Red with { Translucency = new(.1f, .2f, .3f), TranslucencyDepth = 2 })], Small with
+        {
+            // Leaves fall from the upper half.
+            Sway = new(.5f, 4, 1), Season = season ? new(new(2, 1, .5f)) : null, Shade = static (Mesh _, ref ImpostorSample s) => s.Leaf = s.Position.Y > 2
+        });
         var drawn = Impostor.Bake(bake);
         var file = Saved(bake);
         Assert.Equal(Impostor.InputHash(bake), Impostor.StoredHash(file));
@@ -165,6 +198,7 @@ public sealed class ImpostorTests
         Assert.NotNull(Load(bake));
         Assert.Null(Load(new("box", bake.Meshes, Small with { Rows = 1 })));
         Assert.Null(Load(new("box", bake.Meshes, Small with { Sway = new(.5f, 4, 1) })));
+        Assert.Null(Load(new("box", bake.Meshes, Small with { Season = new(Vector3.One) })));
         Assert.Null(Load(new("box", [.. bake.Meshes, Box(Red)], Small)));
         // Another machine can round differently, but a taller box is another box.
         Mesh Taller(float by) => new([.. bake.Meshes[0].Vertices.Select(v => v with { Position = v.Position * new Vector3(1, by, 1) })], bake.Meshes[0].Indices) { Material = Red };
@@ -189,6 +223,8 @@ public sealed class ImpostorTests
             Hash(Box(Red)), Hash(Box(Red with { Roughness = .5f })), Hash(Mapped(9)), Hash(Mapped(10)), Hash(Box(Red), Small with { Samples = 1 }),
             Hash(Box(Red), Small with { Shade = static (Mesh _, ref ImpostorSample s) => s.Occlusion = .5f }),
             Hash(Box(Red), Small with { Shade = static (Mesh _, ref ImpostorSample s) => s.Occlusion = .4f }),
+            Hash(Box(Red), Small with { Shade = static (Mesh _, ref ImpostorSample s) => s.Leaf = true }),
+            Hash(Box(Red), Small with { Season = new(Vector3.One) }),
         ];
         Assert.Equal(hashes.Length, hashes.Distinct().Count());
     }

@@ -47,6 +47,7 @@ Three textures hold sRGB color and coverage, the normal, depth and thinness, and
 - the sun, [local lights](local-lights.md), the environment, shadows and [light through leaves](materials.md#let-light-through-leaves-and-cloth)
 - wetness, snow, lightning and haze from the [weather](weather.md)
 - `Scene.Wind`. The card bends like the stem in `windBend`, with the same phase, when `Sway` matches the tree's `amount.x`, height and `rate`. Both grow with the scale of the tree, and the sway slows with its root.
+- `Scene.Season`, when `ImpostorOptions.Season` is set. [Leaves turn, fall and sprout](seasons.md#distant-trees) on the card as on the mesh.
 - the instance color, and motion vectors for temporal anti-aliasing
 
 `far.Shadow` is a closed hull with the average outline of the tree. It stands still, so the sun's maps are drawn once. Use one caster for all levels, as `FoliageLayer.Shadow` does. The shadow then stays the same when the level changes.
@@ -61,6 +62,7 @@ Three textures hold sRGB color and coverage, the normal, depth and thinness, and
 | `Columns` | 16 | Directions around the tree. More blend less. |
 | `Rows`, `Elevation` | 3, 1 | Directions from the horizon up to this angle in radians. For a camera high above a wood, add rows up to 1.4. |
 | `Samples` | 3 | Samples along each side of a texel. They only cost time while baking. |
+| `Season` | none | Lets leaves turn and fall with the [season](seasons.md#distant-trees). Falling leaves double the memory. |
 | `Shade` | none | Changes a sample before it is kept. |
 
 The defaults take 9 MB for a wide tree and half of that for one twice as high as it is wide.

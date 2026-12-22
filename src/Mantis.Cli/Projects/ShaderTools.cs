@@ -102,23 +102,31 @@ internal static class VertexTemplates
     };
 }
 
-/// <summary>The wind functions a vertex function can call. Only functions that name one include them.</summary>
+/// <summary>The wind and season functions a vertex function can call. Only functions that name one include them.</summary>
 internal static partial class WindFunctions
 {
     private static readonly Lazy<string> _source = new(() => ShaderKind.ReadResource("wind.glsl", "wind"));
+    private static readonly Lazy<string> _season = new(() => ShaderKind.ReadResource("season.glsl", "season"));
 
-    internal static string Digest => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(_source.Value)));
+    /// <summary>Digest of what <see cref="For"/> adds. A function that only calls the wind does not depend on the seasons.</summary>
+    internal static string Digest(string source) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(For(source))));
 
     /// <summary>The text to put before a vertex function, or nothing. A project may define functions with these names.</summary>
     internal static string For(string source)
     {
         var names = ShaderTools.Identifiers(source).ToHashSet(StringComparer.Ordinal);
-        return (names.Contains("windAt") || names.Contains("windBend") || names.Contains("windFlag")) && !Defined().IsMatch(ShaderTools.WithoutComments(source))
+        string code = ShaderTools.WithoutComments(source);
+        // The season comes with the wind's block and hash.
+        if ((names.Contains("seasonAt") || names.Contains("seasonTint") || names.Contains("seasonLeaf")) && !DefinedSeason().IsMatch(code))
+            return _source.Value + _season.Value;
+        return (names.Contains("windAt") || names.Contains("windBend") || names.Contains("windFlag")) && !Defined().IsMatch(code)
             ? _source.Value : "";
     }
 
     [GeneratedRegex(@"\b(void|float|vec[234])\s+(windAt|windBend|windFlag)\s*\(")]
     private static partial Regex Defined();
+    [GeneratedRegex(@"\b(void|float|vec[234])\s+(seasonAt|seasonTint|seasonLeaf)\s*\(")]
+    private static partial Regex DefinedSeason();
 }
 
 /// <summary>
