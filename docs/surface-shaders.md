@@ -191,9 +191,32 @@ Add it to the surface in `Art/prepare.json`. The vertex function reads the same 
 
 The engine compiles the function into every program that draws the mesh: the color and transparent passes, sun cascades, local light shadows, the camera depth prepass that ambient occlusion, contact shadows, fog and soft particles read, the motion vector pass and, for `RenderPass.Accumulate` batches, the accumulation layer. Shadows, occlusion and temporal anti-aliasing therefore follow the moved geometry. The motion pass runs the function twice, with this frame's transform, instance color, seconds and eye and with the previous frame's, so a vertex that moves only because time advanced still gets a motion vector. Parameters are this frame's in both calls.
 
-`hash21` and `noise2` are available. The function cannot read textures, the camera's projection or other vertices. A function that reads `i.eye` moves with the camera, so a camera view can see the vertex somewhere other than the main camera does. Keep it a pure function of its inputs and the parameters, so every pass computes the same position. A mesh with `SurfaceMaps` keeps its cutouts: shadows of a moved mesh with maps use the moved positions and the base map's alpha.
+`hash21` and `noise2` are available. The function can also [read 2D textures](#read-textures-in-a-vertex-function). It cannot read the camera's projection or other vertices. A function that reads `i.eye` moves with the camera, so a camera view can see the vertex somewhere other than the main camera does. Keep it a pure function of its inputs and the parameters, so every pass computes the same position. A mesh with `SurfaceMaps` keeps its cutouts: shadows of a moved mesh with maps use the moved positions and the base map's alpha.
 
 Each vertex function is compiled offline with the surface. `prepare` writes seven WGSL vertex programs into the same prepared file and recompiles the surface when either source changes. A compile error names the vertex file and line. Surfaces without a vertex function prepare exactly as before, and their prepared files keep their names. Parameter names `model` and `previousModel` are reserved when a vertex function is present, because the vertex templates define them as macros. Do not declare globals in the vertex file with names the engine vertex templates use, such as `world` or `camera`. The compiler reports such a collision at the line.
+
+### Read textures in a vertex function
+
+A vertex function can read the `"2d"` and `"color"` [textures the surface declares](#bind-textures) and the project's [global textures](#share-global-values) by name. Give the level explicitly with `textureLod`. The picture below holds the height where rain stops, and each splash sits on it:
+
+```glsl
+void vertex(inout Vertex v, VertexInput i) {
+    vec2 at = (i.origin.xz - area.xy) / area.zw;
+    v.position.y += textureLod(ground, at, 0.).r * 20.;
+}
+```
+
+```json
+"splash": { "source": "splash.glsl", "vertex": "settle.glsl", "lighting": "unlit",
+            "parameters": { "area": [-32, -32, 64, 64] }, "textures": { "ground": "2d" } }
+```
+
+- `texture` reads level 0, because a vertex has no screen derivatives. `texelFetch` and `textureSize` work too.
+- The `TextureMap` a material or the globals bind carries the sampler, as in the surface function. An unbound texture reads white.
+- Textures hold 8 bits per channel. Spread a value over two channels when 256 steps are too coarse, and sample those with a nearest filter.
+- `"3d"` textures stay with the surface function.
+- The motion pass reads this frame's textures for both frames, as it does parameters. A vertex that moves only because a texture changed gets no motion vector. If the texture changes, leave [`Batch.ShadowMotion`](sun-shadows.md) at `Dynamic`.
+- The texture is bound in every pass that draws the mesh, shadows and camera depth included. Vertex functions that name no texture keep the programs they had.
 
 ### Culling and picking
 
@@ -300,7 +323,7 @@ A `TextureMap` carries its sampler: wrap modes and filters as in glTF. A [`Volum
 
 ## Share global values
 
-Values the game sets once per frame, such as wind, wetness or a heat map, belong in `"globals"` next to `"surfaces"` in `Art/prepare.json`. Numbers declare a vec4 and its default. `"2d"` or `"color"` declares a texture. Every surface, unlit and vertex function can read the values by name. Vertex functions cannot read the textures.
+Values the game sets once per frame, such as wind, wetness or a heat map, belong in `"globals"` next to `"surfaces"` in `Art/prepare.json`. Numbers declare a vec4 and its default. `"2d"` or `"color"` declares a texture. Every surface, unlit and vertex function can read the values and textures by name.
 
 ```json
 "globals": { "wind": [1, 0.3, 0, 0], "wetness": 0, "heat": "2d" }
@@ -354,7 +377,7 @@ Turn `Fog` off in its `MaterialState` unless the sky should fade into the haze. 
 - The function reads surface maps only at the mesh's own coordinates. Sample anywhere with [its own textures](#bind-textures), at most four, and two global textures.
 - The surface function runs per pixel. It cannot change depth. Move vertices with a [vertex function](#move-vertices).
 - Each distinct `SurfaceShader` is one program per pass type and material state. A host releases a program after 300 frames without use. Load shaders through `Assets` rather than constructing new objects per frame.
-- Scene depth and color reads work only in the main camera's transparent pass. Instance data and global textures do not reach vertex functions.
+- Scene depth and color reads work only in the main camera's transparent pass. Instance data and 3D textures do not reach vertex functions.
 - WGSL output is generated by naga. Metal and Direct3D 12 run it through wgpu; neither has been run on hardware in CI yet.
 
 ## Inspect and verify
@@ -367,4 +390,4 @@ The [pixel regression](../tests/surface-smoke.cs) prepares a test function, chec
 
 [The inputs regression](../tests/inputs-smoke.cs) prepares unlit functions that read the camera depth, the opaque world, a 2D, an sRGB and a 3D texture, project globals, instance data with and without `Batch.Data`, and a shaded sky, plus a lit and a vertex function against the same declarations. It checks that bad texture and global recipes fail, then compares every input with a double-precision reference on WebGPU over software Vulkan and in Chromium's WebGPU, single-sampled and multisampled. Run it with `dotnet run tests/inputs-smoke.cs -- --out artifacts/inputs-review`.
 
-[The vertex function regression](../tests/vertex-smoke.cs) prepares a vertex function, checks its diagnostics and tool-free reuse, then draws a meadow under a low sun with cascaded shadows, ambient occlusion, contact shadows and temporal anti-aliasing. It bends the blades once with the vertex function and once on the CPU with the same formula. The desktop frames and motion vectors and the browser frames must match the CPU bend and differ from the unbent meadow. Run it with `dotnet run tests/vertex-smoke.cs -- --out artifacts/vertex-review`.
+[The vertex function regression](../tests/vertex-smoke.cs) prepares a vertex function, checks its diagnostics and tool-free reuse, then draws a meadow under a low sun with cascaded shadows, ambient occlusion, contact shadows and temporal anti-aliasing. It bends the blades with the vertex function, with one that reads the same numbers from textures, and on the CPU with the same formula. The desktop frames and motion vectors and the browser frames must match the CPU bend and differ from the unbent meadow. Run it with `dotnet run tests/vertex-smoke.cs -- --out artifacts/vertex-review`.
