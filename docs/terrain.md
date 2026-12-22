@@ -96,11 +96,11 @@ var foliage = new TerrainFoliage(terrain,
     new FoliageLayer(pines, new FoliageLevel(0, pine), new FoliageLevel(.05f, lowPine), new FoliageLevel(.14f, farPine))
         { Reach = 260, Dense = .7f, Shadow = cone, ShadowReach = 110 });
 
-// Each frame, after setting the scene's camera and lighting. Places up to 3 new tiles per frame.
-foliage.Append(scene, maxTiles: 3);
+// Each frame, after setting the scene's camera and lighting.
+foliage.Append(scene);
 ```
 
-Tiles within a layer's `Reach` are placed once and stay on the GPU, in a [resident scene](visibility.md). A compute pass picks the visible plants and a level for each, by its error in pixels. Edits place the plants of the changed tiles again. Four things keep a forest cheap:
+Tiles within a layer's `Reach` are placed once and stay on the GPU, in a [resident scene](visibility.md). A compute pass picks the visible plants and a level for each, by its error in pixels. Edits place the plants of the changed tiles again. `Append` places every missing tile at once. Pass `maxTiles` to spread very dense plants over frames, but then plants are missing for some frames after the camera jumps. Four things keep a forest cheap:
 
 - **Levels.** The second number of a level is its error in world units, as in [mesh details](mesh-details.md).
 - **Thinning.** Up to `Dense` × `Reach` all plants are drawn. From there to `Reach` they disappear one by one.
