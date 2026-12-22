@@ -12,7 +12,8 @@ public partial class GpuHost
     // Everything besides the projection that decides the depth one caster leaves in a tile.
     private readonly record struct LocalCaster(Vertex[] Vertices, ulong VertexRevision, uint[] Indices, Instance[] Instances,
         ulong InstanceRevision, GpuSkin? Skin, ulong SkinRevision, SurfaceMaps? Maps, Vector2[]? Uv1, PbrMaterial? Material,
-        bool Shaded, ShaderMaterial? VertexProgram, Vector3? Eye, BatchBounds? Bounds);
+        bool Shaded, ulong ImageRevision, ShaderMaterial? VertexProgram, Vector4[]? Data, ulong DataRevision, Vector3? Eye,
+        BatchBounds? Bounds);
 
     // A resident page also lists the runs of its instances inside the tile, so an edit elsewhere on the page or a
     // switch of detail outside the light's reach leaves the tile alone.
@@ -138,9 +139,11 @@ public partial class GpuHost
             var program = mesh.Shading?.Shader.Vertex == null ? null : mesh.Shading;
             bool mapped = mesh.Maps != null, resident = batch.Resident != null;
             // The page itself stands for a resident batch's instances. See SameCasters.
+            var data = program == null ? null : batch.Data;
             var key = new LocalCaster(mesh.Vertices, mesh.VertexRevision, mesh.Indices, resident ? [] : batch.Instances,
                 resident ? 0 : batch.InstanceRevision, mesh.Skin, mesh.Skin?.Revision ?? 0, mesh.Maps, mapped ? mesh.Uv1 : null,
-                mapped ? mesh.Material : null, mapped && mesh.Shading != null, program,
+                mapped ? mesh.Material : null, mapped && mesh.Shading != null, mesh.Maps?.BaseColor?.Image.Revision ?? 0,
+                program, data, data == null ? 0 : InstanceData.RevisionOf(data),
                 program != null && batch.ShadowMotion == ShadowVertexMotion.Eye ? eye : null, resident ? null : batch.Bounds);
             _localCasters.Add(new(i, key, HoldsStill(batch), CasterBounds(batch)));
         }

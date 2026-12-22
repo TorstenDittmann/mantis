@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -116,6 +117,17 @@ public sealed class Atlas
     public int Height { get; }
     public byte[] Pixels => Prepared is null ? _pixels! : _pixels ??= Prepared.Fallback.Level(0).ToArray();
     public PreparedTexture? Prepared { get; }
+    /// <summary>
+    /// Call after writing into the pixel array of an atlas that a material texture shows. Hosts then copy the pixels
+    /// again into the same GPU image, so a picture that changes every frame needs no new Atlas. Not for prepared
+    /// textures or <see cref="Scene.Texture"/>.
+    /// </summary>
+    public void MarkPixelsChanged()
+    {
+        if (Prepared != null || Feed != null) throw new InvalidOperationException("Only an atlas made from pixels can change.");
+        Revision++;
+    }
+    public ulong Revision { get; private set; }
     /// <summary>The render texture this image stands for. Hosts bind its GPU image instead of these pixels.</summary>
     public RenderTexture? Feed { get; internal init; }
     public static Atlas White { get; } = new(1, 1, [255, 255, 255, 255]);
@@ -158,6 +170,8 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
 {
     public RenderPass Passes { get; init; } = RenderPass.Both;
     internal ResidentPage? Resident { get; init; }
+    // Draw only while a resident placement does. Decals set it, so a mark hides with the level it lies on.
+    internal ResidentVisibility? Shown { get; init; }
     /// <summary>
     /// The instances stay in place even when visibility changes the batch's draw slot. Exclude these
     /// transforms from motion history matching in both directions. Camera and vertex motion still apply.
@@ -348,6 +362,16 @@ public sealed class Scene
     /// terms apply to physical materials. Falling precipitation draws with the Atmosphere. See docs/weather.md.
     /// </summary>
     public Weather? Weather { get; set; }
+    /// <summary>
+    /// The wind that vertex functions read with windAt and windBend, usually <see cref="WeatherTimeline.Wind"/> for the
+    /// drawn tick. Null is still air. Requires Lighting, whose EyeTime.W holds the seconds. See docs/wind.md.
+    /// </summary>
+    public WindField? Wind { get; set; }
+    /// <summary>
+    /// What pushes plants aside in windBend, at most <see cref="Mantis.Core.PlantContacts.Limit"/>. A
+    /// <see cref="Mantis.Core.PlantContacts"/> keeps them over time.
+    /// </summary>
+    public PlantContact[] PlantContacts { get; set; } = [];
     /// <summary>
     /// Optional project resolve function. It runs on every pixel of the main camera after the
     /// transparent pass, reads the layer that RenderPass.Accumulate batches add into, and blends its
