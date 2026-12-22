@@ -31,7 +31,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // Grime gathers where hands, rain and brooms never reach, and runs down in streaks.
     float closed = 1. - open, hollow = clamp((.47 - bend) * 4., 0., 1.);
     float grime = worn.x * smoothstep(.18, .85, closed * 1.05 + .55 * hollow + .5 * (cloud - .5) + .35 * (.5 - g.b));
-    float streak = texture(relief, vec2((i.position.x + i.position.z) * .37, i.position.y * .035), 2.6).b; grime = max(grime, worn.x * .55 * smoothstep(.55, .85, streak + .25 * (cloud - .5)) * (1. - abs(n.y)));
+    float streak = textureLod(relief, vec2((i.position.x + i.position.z) * .15 + i.position.y * .004, i.position.y * .022), 3.4).b; grime = max(grime, worn.x * .42 * smoothstep(.50, .74, streak + .5 * (cloud - .5)) * (1. - abs(n.y)));
     c = mix(c, c * vec3(.20, .17, .15), grime); rough = mix(rough, .92, grime);
     c = mix(c, tone.rgb * 1.42, worn.y * rubbed * (1. - .7 * grime)); rough -= .12 * rubbed * worn.y;
     c *= 1. - .80 * clamp(i.instance.y * (.55 + .9 * cloud), 0., 1.);

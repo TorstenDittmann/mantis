@@ -46,7 +46,7 @@ internal sealed class Ruin
     /// <summary>What one bumps into: pillars with their feet, and room for the rubble.</summary>
     public void Lay(Level level)
     {
-        _level = level;
+        _level = level; _rehearsed ??= Task.Run(Rehearse);
         for (int p = 0; p < 10; p++)
         {
             var foot = HallStones.Foot(p); void Post(float x, float deep, float bottom, float top) => level.Box(foot.X - x, foot.X + x, HallFloor + bottom, HallFloor + top, foot.Z - deep, foot.Z + deep);
@@ -102,13 +102,23 @@ internal sealed class Ruin
         return w;
     }
 
+    // The first fall must not wait for anything: a rehearsal finds every outline ahead of time and lets a few stones drop where nobody sees them.
+    private static Task? _rehearsed;
+    private static void Rehearse()
+    {
+        var w = new RigidWorld { Substeps = 2 }; w.Add(RigidMotion.Static, [RigidShape.Box(new(40, 1, 40))], new(0, -1, 0), Quaternion.Identity, .85f, 0); int n = 0;
+        foreach (string name in HallStones.All.Select(s => s.Name).Concat(["quarter0", "quarter1", "shard0", "shard1", "shard2", "shard3", "shard4", "shard5", "bit_heavy", "bit_broad", "bit_slim"]).Distinct())
+            w.Add(RigidMotion.Dynamic, [RigidShape.Convex(ConvexHull.FromPoints([.. Points(name)]), density: 2.2f)], new(n % 6 * .8f, 1 + n / 6, n++ % 5 * .7f), Quaternion.Identity, .75f, .04f);
+        for (int i = 0; i < 90; i++) w.Step();
+    }
+
     // A few points on the outside of a carving stand for it when it falls.
     private static readonly Dictionary<string, Vector3[]> Hulls = [];
     private static Vector3[] Points(string name)
     {
-        if (Hulls.TryGetValue(name, out var known)) return known; var kit = Fittings.Load("hall").TryGetValue(name, out var c) || Fittings.Load("rubble").TryGetValue(name, out c) ? c : Fittings.Load("fittings")[name]; var from = kit!.Levels[^1].Vertices; var picks = new HashSet<int>();
+        lock (Hulls) if (Hulls.TryGetValue(name, out var known)) return known; var kit = Fittings.Load("hall").TryGetValue(name, out var c) || Fittings.Load("rubble").TryGetValue(name, out c) ? c : Fittings.Load("fittings")[name]; var from = kit!.Levels[^1].Vertices; var picks = new HashSet<int>();
         for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { if (Abs(x) + Abs(y) + Abs(z) is 0 or 2) continue; var way = new Vector3(x, y, z); int best = 0; float far = float.MinValue; for (int i = 0; i < from.Length; i++) { float d = Vector3.Dot(from[i].Position, way); if (d > far) (far, best) = (d, i); } picks.Add(best); }
-        return Hulls[name] = [.. picks.Order().Select(i => from[i].Position)];
+        Vector3[] made = [.. picks.Order().Select(i => from[i].Position)]; lock (Hulls) return Hulls[name] = made;
     }
 
     private Loose Add(string name, Matrix4x4 shape, Vector3 origin, Vector4 tint, Quaternion turn, Vector3 velocity, Vector3 spin, float shrink = .94f)

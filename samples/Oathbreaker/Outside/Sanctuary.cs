@@ -27,17 +27,17 @@ internal static class Sanctuary
     public static void Build(Masonry st, Gothic far)
     {
         BuildFront(st, far); foreach (int s in (int[])[-1, 1]) Kit.Torch(st, Torch(s), Vector3.UnitZ, (uint)(4090 + s)); var way = new Masonry.Way(90, p => p.Y < 0 ? .6f : .06f, p => p.Y > 13 ? .03f : .006f, p => Relief.Smooth(1, -2, p.Y) * .6f);
-        // The chapel's long sides.
+        // The chapel's long sides. The crypt reaches under the eastern one.
         foreach (int s in (int[])[-1, 1])
         {
             var a = new Vector2(s * Side, s < 0 ? Back : Front); var b = new Vector2(s * Side, s < 0 ? Front : Back); float U(float z) => Abs(z - a.Y); var gaps = new List<Gap>(); uint seed = s < 0 ? 4100u : 4200u; var o = new Vector3(s, 0, 0);
             foreach (float z in ChapelWindows) { if (s < 0 && z > -16) continue; Kit.Opening(gaps, U(z), 9.6f, .8f, 2.6f, 1.55f); Kit.Pointed(st, new(s * Side, 9.6f, z), o, .8f, 2.6f, 1.55f, seed + (uint)-z, .36f); }
             if (s < 0) { Kit.Opening(gaps, U(RoofBridgeZ), Gallery, RoofBridgeHalf, 1.9f, 1.3f); Kit.Pointed(st, new(-Side, Gallery, RoofBridgeZ), o, RoofBridgeHalf, 1.9f, 1.3f, seed + 60, .55f, false); }
-            st.Wall(a, b, -2.6f, Eaves, way with { Seed = 90 + s }, [.. gaps]); var track = Kit.Line(a, b); float run = Front - Back; Kit.String(st, track, 0, run, 8.6f, seed + 61); Kit.Row(st, track, 0, run, Eaves - .1f, .42f, .3f, .34f, .95f, seed + 62, chips: .35f, cut: (p, size) => { if (p.Y < 0 && p.Z > 0) p.Z *= .45f + .55f * (p.Y / size.Y + .5f) * 2; return p; });
-            foreach (float z in (float[])[-19, -26, -33, -40.2f]) { Kit.Pier(st, new(s * Side, -2.6f, z), o, 1.1f, 1.7f, 13.8f, seed + 70 + (uint)-z); far.Pinnacle(new(s * (Side + .28f), 13.7f, z), .72f, 1.9f, 3.4f, thorns: .2f); }
+            float foot = s > 0 ? -1 : -2.6f; st.Wall(a, b, foot, Eaves, way with { Seed = 90 + s }, [.. gaps]); var track = Kit.Line(a, b); float run = Front - Back; Kit.String(st, track, 0, run, 8.6f, seed + 61); Kit.Row(st, track, 0, run, Eaves - .1f, .42f, .3f, .34f, .95f, seed + 62, chips: .35f, cut: (p, size) => { if (p.Y < 0 && p.Z > 0) p.Z *= .45f + .55f * (p.Y / size.Y + .5f) * 2; return p; });
+            foreach (float z in (float[])[-19, -26, -33, -40.2f]) { Kit.Pier(st, new(s * Side, foot, z), o, 1.1f, 1.7f, 13.8f, seed + 70 + (uint)-z); far.Pinnacle(new(s * (Side + .28f), 13.7f, z), .72f, 1.9f, 3.4f, thorns: .2f); }
             // Posts of the dark core stand between the windows.
             var stops = new List<float> { Front - .13f }; foreach (float z in ChapelWindows) if (!(s < 0 && z > -16)) { stops.Add(z + 1.05f); stops.Add(z - 1.05f); } else { stops.Add(RoofBridgeZ + 1.35f); stops.Add(RoofBridgeZ - 1.35f); } stops.Add(Back + .13f);
-            float x0 = Min(s * (Side - .13f), s * (Side - .22f)), x1 = Max(s * (Side - .13f), s * (Side - .22f)); for (int k = 0; k + 1 < stops.Count; k += 2) st.Core(new(x0, -2.6f, stops[k + 1]), new(x1, Eaves, stops[k])); for (int k = 1; k + 1 < stops.Count; k += 2) { bool door = s < 0 && k == 1; st.Core(new(x0, -2.6f, stops[k + 1]), new(x1, door ? Gallery - .1f : 9.5f, stops[k])); st.Core(new(x0, door ? Gallery + 3.3f : 13.9f, stops[k + 1]), new(x1, Eaves, stops[k])); }
+            float x0 = Min(s * (Side - .13f), s * (Side - .22f)), x1 = Max(s * (Side - .13f), s * (Side - .22f)); for (int k = 0; k + 1 < stops.Count; k += 2) st.Core(new(x0, foot, stops[k + 1]), new(x1, Eaves, stops[k])); for (int k = 1; k + 1 < stops.Count; k += 2) { bool door = s < 0 && k == 1; st.Core(new(x0, foot, stops[k + 1]), new(x1, door ? Gallery - .1f : 9.5f, stops[k])); st.Core(new(x0, door ? Gallery + 3.3f : 13.9f, stops[k + 1]), new(x1, Eaves, stops[k])); }
             Vector3 low = new(s * (Side + .55f), Eaves + .2f, Front + .1f), end = low with { Z = Back - .2f }, ridge = new(0, Ridge, Front + .1f), last = ridge with { Z = Back - .2f }; bool Lost(float u, float v) => Relief.Cloud(new(u * 7, v * 2.4f, s * 3 + 9), 3, 17) > .52f - .25f * v || s > 0 && Pow((u - .42f) / .13f, 2) + Pow((v - .52f) / .34f, 2) < 1 + .4f * Relief.Noise(new(u * 40, v * 7, 1), 18);
             if (s > 0) Kit.Pitch(st, low, end, ridge, last, 4300, Lost); else Kit.Pitch(st, end, low, last, ridge, 4400, (u, v) => Lost(1 - u, v));
         }
