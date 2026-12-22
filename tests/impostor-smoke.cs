@@ -57,7 +57,7 @@ return await Check.Run(async () =>
             double overlap = (double)both / either, worst = Enumerable.Range(0, 3).Max(c => Math.Abs(sums[c] - sums[c + 3])) / both;
             if (i < 6) Console.WriteLine($"{host} {view}: outlines overlap {overlap:P0}, mean color differs by {worst:0.0} of 255");
             Check.That(overlap > .75, (host, view, "the outlines differ", overlap));
-            Check.That(worst < 14, (host, view, "the colors differ", worst));
+            Check.That(worst < 10, (host, view, "the colors differ", worst));
 
             // Trees and their shadows.
             static bool Differs((byte R, byte G, byte B) p, (byte R, byte G, byte B) q) =>

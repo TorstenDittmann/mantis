@@ -62,6 +62,6 @@ A software renderer pays most for pixels. These numbers compare the three with e
 - The card's depth is flat. Trees that touch cut each other along a straight line, and ambient occlusion and contact shadows see a flat card.
 - The card draws only in `RenderPass.Color`. Another pass stops with an error.
 - Emission and normal maps are left out. So are skinned, blended and glass meshes.
-- Averages of many leaf normals look a little smoother than single leaves. In the test, sunlit trees are 7 of 255 brighter and snowy ones 13 darker than their meshes. Other views differ by less than 4.
+- Averages of many leaf normals look a little smoother than single leaves. In the test, sunlit trees are 7 of 255 brighter than their meshes. Other views differ by less than 4. To make up for it, snow also settles on steeper parts of the card than of a mesh.
 - [Picking](picking.md) finds triangles in the box around the tree, not its outline.
 - The view should be a perspective one.
