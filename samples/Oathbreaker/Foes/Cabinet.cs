@@ -21,7 +21,7 @@ internal sealed class Cabinet
     {
         var words = stage.Split(':'); if (words.Length > 2 && Sheet.Kinds.TryGetValue(words[1], out var kinds) && (kinds().Moves.GetValueOrDefault(words[2]) != null || words[2] == "guard"))
         {
-            var kind = kinds(); var level = new Level([new Ground()]); level.Reset(); _stage = new(level); _stage.Hero = new("hero", default, 0, kind) { Ready = true }; if (Bodies.Cuts.TryGetValue(kind.Name, out var cut)) _cloak = new(cut);
+            var kind = kinds(); var level = new Level([new Ground()]); level.Reset(); _stage = new(level); _stage.Hero = new("hero", new(0, 0, -5), 0, kind) { Ready = true }; if (Bodies.Cuts.TryGetValue(kind.Name, out var cut)) _cloak = new(cut);
             for (int i = 0; i < 60; i++) Play(); if (kind.Moves.GetValueOrDefault(words[2]) is { } move) _stage.Hero.Start(move);
         }
         if (_stage != null) { words[1] = _stage.Hero.Kind.Name; words[2] = "-"; }
@@ -33,7 +33,7 @@ internal sealed class Cabinet
             new(Matrix4x4.CreateScale(.1f, 12, 16) * Matrix4x4.CreateTranslation(-8, 0, 0), Vector4.One), new(Matrix4x4.CreateScale(.1f, 12, 16) * Matrix4x4.CreateTranslation(8, 0, 0), Vector4.One), new(Matrix4x4.CreateScale(16, 12, .1f) * Matrix4x4.CreateTranslation(0, 0, -8), Vector4.One), new(Matrix4x4.CreateScale(16, 12, .1f) * Matrix4x4.CreateTranslation(0, 0, 8), Vector4.One)]); _still = _scene.Batches.Count; if (_stage == null) _pose.AddTo(_scene, Matrix4x4.Identity, Vector4.One);
     }
     private sealed class Ground : Place { public override void Lay(Level level) => level.Box(-500, 500, -1, 0, -500, 500); public override void Draw(Scene scene, World world, in Sight sight) { } }
-    private void Play() { _stage!.Hero.Step(_stage, default); _cloak?.Tick(_stage.Hero, Mantis.Core.WindField.Steady(new(.4f, .3f), .5f, ++_played / 60.0)); }
+    private void Play() { _stage!.Hero.Step(_stage, default); _played++; _cloak?.Tick(_stage.Hero, Mantis.Core.WindField.Steady(new(.4f, .3f), .5f, _played / 60.0)); }
 
     public Scene Draw(float tick, float aspect)
     {

@@ -20,6 +20,8 @@ sealed class Kiln(string name, (string Name, int Parent, Vector3 At)[] joints, M
     /// <summary>Where a bone stands while the body is made.</summary>
     public Matrix4x4 Lifted(int bone)
     {
+        // Tools are made where they hang from the lowered hand.
+        if (joints[bone].Name is "sword" or "shield") return Matrix4x4.Identity;
         for (int b = bone; b >= 0; b = joints[b].Parent) if (joints[b].Name is "arm.L" or "arm.R" or "couter.L" or "couter.R") { var name = joints[b].Name; var at = At(name.EndsWith('L') ? "arm.L" : "arm.R"); return Matrix4x4.CreateTranslation(-at) * Matrix4x4.CreateRotationZ(name.EndsWith('L') ? Spread : -Spread) * Matrix4x4.CreateTranslation(at); }
         return Matrix4x4.Identity;
     }
