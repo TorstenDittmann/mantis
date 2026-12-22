@@ -41,6 +41,8 @@ internal sealed record Kind(string Name)
     public bool CanGuard { get; init; } = true;
     /// <summary>The left hand holds the end of the grip.</summary>
     public bool Paired { get; init; }
+    /// <summary>Where along the weapon a paired left hand holds it, in metres from the right hand. A pole is held farther up.</summary>
+    public float Span { get; init; } = -.155f;
     /// <summary>A blade that cuts with either side never has to turn over.</summary>
     public bool TwoEdged { get; init; } = true;
     public Edge Weapon { get; init; } = new(Rig.Sword, new(0, 0, .12f), new(0, 0, .92f), .03f);
@@ -64,6 +66,8 @@ internal sealed record Kind(string Name)
     public Func<Fighter, World, Intent, bool>? Drive { get; init; }
     /// <summary>Write or change the local transforms of the skeleton after the fighter posed it. It runs once a tick.</summary>
     public Shaper? Shape { get; init; }
+    /// <summary>The bones of the model in their bind pose. Those after <see cref="Rig.Count"/>, such as a jaw or fingers, only <see cref="Shape"/> moves.</summary>
+    public Bone[] Bind { get; init; } = Rig.Bind;
     public delegate void Shaper(Fighter self, World world, Span<Bone> local);
 
     // Kept outside the record, so that a copy with another stance draws its own films.

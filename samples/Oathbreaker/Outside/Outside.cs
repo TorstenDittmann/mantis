@@ -1,39 +1,54 @@
+using System.Numerics;
 using Mantis.Rendering;
 using static MantisProject.Layout;
+using static System.MathF;
 
 namespace MantisProject;
 
-/// <summary>The pass, the bridge, the gatehouse, the ward, the walls and the bell tower. So far only plain solids.</summary>
-internal sealed class Outside : Place
+/// <summary>The pass, the bridge, the gatehouse, the ward, the walls and the bell tower.</summary>
+internal sealed partial class Outside : Place
 {
-    public override void Lay(Level level)
+    private Masonry? _stone;
+    private Keep? _keep;
+    private ResidentScene? _land;
+    private readonly Gatehouse _gate = new();
+    private readonly BellTower _tower = new();
+
+    public override void Lay(Level level) => LaySolids(level);
+    public override void Reset() => _tower.Reset();
+    public override void Tick(World world) { _gate.Tick(world); _tower.Tick(world); }
+    public override string? Offer(World world, Vector3 feet, float yaw) => BellTower.Offer(feet);
+    public override void Use(World world, Vector3 feet, float yaw) => BellTower.Use(world, feet);
+
+    public override void Draw(Scene scene, World world, in Sight sight)
     {
-        // The pass.
-        level.Box(-60, -RoadHalf, -30, 12, 50, 175); level.Box(-60, 20, -30, 2, RoadStart, 180);
-        level.Box(-RoadHalf, RoadHalf + 1, -30, RoadLow, RoadFoot, RoadStart);
-        level.Slope(-RoadHalf, RoadHalf + 1, RoadTop, RoadFoot, RoadHigh, RoadLow);
-        for (int i = 0; i < 38; i++) { float z = RoadTop + 2 * i; level.Box(-RoadHalf, RoadHalf + 1, -40, RoadHigh + (RoadLow - RoadHigh) * (2 * i + 2) / (RoadFoot - RoadTop) - .02f, z, z + 2); }
-        // The bridge, its gap and the beam.
-        level.Box(-BridgeHalf, BridgeHalf, BridgeHeight - 1, BridgeHeight, GapSouth, BridgeSouth);
-        level.Box(-BridgeHalf, BridgeHalf, BridgeHeight - 1, BridgeHeight, BridgeNorth, GapNorth);
-        level.Box(-1.2f - BeamHalf, -1.2f + BeamHalf, BridgeHeight - .5f, BridgeHeight, GapNorth, GapSouth);
-        level.Box(-BridgeHalf - 4, BridgeHalf + 4, BridgeHeight - 6, BridgeHeight, GateSouth, BridgeNorth);
-        level.Slope(-BridgeHalf - 4, BridgeHalf + 4, GateSouth, BridgeNorth, 0, BridgeHeight);
-        // The gatehouse: two flanks and a block over the passage.
-        level.Box(-13.5f, -GateHalf, -8, GateTop, GateNorth, GateSouth); level.Box(GateHalf, 13.5f, -8, GateTop, GateNorth, GateSouth);
-        level.Box(-GateHalf, GateHalf, GateTall, GateTop, GateNorth, GateSouth); level.Box(-GateHalf, GateHalf, -1, 0, GateNorth, GateSouth);
-        // The ward, with a hole for the stairs to the crypt.
-        level.Box(-WardHalf, StairWest, -1, 0, WardNorth, WardSouth); level.Box(StairEast, WardHalf, -1, 0, WardNorth, WardSouth); level.Box(StairWest, StairEast, -1, 0, StairSouth, WardSouth);
-        level.Box(-WardHalf, -GateHalf, 0, Walk, WardSouth, WardSouth + WallThick); level.Box(GateHalf, WardHalf, 0, Walk, WardSouth, WardSouth + WallThick);
-        level.Box(-WardHalf - WallThick, -WardHalf, -8, Walk, TowerSouth, WardSouth + WallThick); level.Box(WardHalf, WardHalf + WallThick, -8, Walk, WardNorth, WardSouth + WallThick);
-        level.Box(-WardHalf - WallThick, -WardHalf - WallThick + .5f, Walk, Parapet, TowerSouth, WardSouth + WallThick);
-        level.Box(-WardHalf, -ChapelHalf - 1, 0, 12, WardNorth - 2, WardNorth); level.Box(ChapelHalf + 1, WardHalf, 0, 12, WardNorth - 2, WardNorth);
-        for (int i = 0; i < Ledges.Length - 1; i++) level.Box(-WardHalf, -WardHalf + .8f, Ledges[i] - .3f, Ledges[i], ClimbNorth, ClimbSouth);
-        level.Box(Well.X - 1, Well.X + 1, 0, .9f, Well.Z - 1, Well.Z + 1);
-        // The bell tower's foot and floor, and the roof bridge.
-        level.Box(TowerWest, TowerEast, -8, Walk, TowerNorth, TowerSouth);
-        level.Box(TowerEast, -ChapelHalf - 1, Walk - .6f, Walk, RoofBridgeZ - RoofBridgeHalf, RoofBridgeZ + RoofBridgeHalf);
+        if (scene.LodPixelError == 0) scene.LodPixelError = 1;
+        if (_land == null) Build();
+        _keep!.AppendTo(scene); _land!.AppendTo(scene); _stone!.AppendTo(scene); _gate.Draw(scene, sight, sight.Blend); _tower.Draw(scene, sight, sight.Blend);
+        foreach (var c in PassThings.Cairns) sight.Fires.Add(new(Flame.Blue, new(c.X, Pass.Road(c.Z) + .50f, c.Z), 1.15f));
+        Sanctuary.Lights(sight);
+        foreach (var c in Ward.Candles) sight.Fires.Add(new(Flame.Candle, c + new Vector3(0, .1f, 0)));
     }
 
-    public override void Draw(Scene scene, World world, in Sight sight) { }
+    private void Build()
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew(); var far = new Gothic(); var land = new ResidentScene();
+        // Only walls and ground keep light away. Things that stand about would darken themselves.
+        var stone = new Masonry(StoneLook.Weathered) { Light = new(_walls) };
+        PassThings.Build(stone); Crossing.Build(stone, far); Gatehouse.Build(stone);
+        Curtain.Build(stone); Ward.Build(stone); BellTower.Build(stone); Sanctuary.Build(stone, far);
+        long laid = clock.ElapsedMilliseconds; stone.Finish(); long finished = clock.ElapsedMilliseconds;
+        Pass.Rocks(land); PassThings.Firs(land);
+        var ground = new Shape(); Pass.Ground(ground); Crossing.Ground(ground); Gatehouse.Ground(ground); Ward.Ground(ground); Curtain.Ground(ground); BellTower.Ground(ground); land.Add(new Batch(ground.Finish(StoneLook.Ground), [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Color });
+        Distant(far, land); _keep = new(); _stone = stone; _land = land;
+        if (Environment.GetEnvironmentVariable("OATH_COUNT") != null) Console.Error.WriteLine($"outside: {stone.StoneCount} stones, {stone.Triangles:N0} triangles; laid {laid} ms, finished {finished} ms, all {clock.ElapsedMilliseconds} ms");
+    }
+
+    // The parts that nobody reaches, with painted joints.
+    private static void Distant(Gothic g, ResidentScene land)
+    {
+        void Add(Shape s, ShaderMaterial look) { if (s.Vertices.Count > 0) land.Add(new Batch(s.Finish(look), [new(Matrix4x4.Identity, Vector4.One)])); }
+        Add(g.Walls, StoneLook.Courses.With("tone", new Vector4(.145f, .145f, .145f, .9f)).With("other", new Vector4(.19f, .175f, .15f, .8f))); Add(g.Dark, StoneLook.Courses.With("tone", new Vector4(.02f, .02f, .02f, 1)).With("other", new Vector4(.02f, .02f, .02f, 0)));
+        Add(g.Roofs, StoneLook.Courses.With("tone", new Vector4(.055f, .06f, .072f, .62f)).With("other", new Vector4(.075f, .07f, .072f, .6f)).With("span", new Vector4(3, .8f, .34f, .7f)));
+    }
 }

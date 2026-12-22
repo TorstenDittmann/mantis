@@ -69,16 +69,19 @@ internal sealed class Armoury
         var (posture, left, right) = Postures[shot is >= 14 and < 32 ? (shot - 14) / 3 : shot >= 40 ? 1 : 0];
         Skeleton.Solve(posture, left, right, false, _bones); _knight.SetLocal(_bones);
         var eye = new Vector3(focus.X + distance * Sin(yaw), height, focus.Z + distance * Cos(yaw));
-        var sun = Vector3.Normalize(new(-.75f, .8f, .72f));
-        _scene.Batches.Clear(); _knight.AddTo(_scene, Identity, Vector4.One);
-        // A dark hall around the bench.
-        _scene.Add(_hall, [new(CreateScale(16, 12, .2f) * CreateTranslation(0, 2, -6), Vector4.One), new(CreateScale(.2f, 12, 16) * CreateTranslation(-6, 2, 0), Vector4.One),
-            new(CreateScale(.2f, 12, 16) * CreateTranslation(6, 2, 0), Vector4.One), new(CreateScale(16, 12, .2f) * CreateTranslation(0, 2, 6), Vector4.One), new(CreateScale(16, .2f, 16) * CreateTranslation(0, -.1f, 0), Vector4.One)]);
-        _scene.ViewProjection = new CameraPose(eye, focus, field * PI / 180).ViewProjection(aspect, .05f, 30);
-        _scene.Lighting = new(Lighting.DirectionalShadow(focus, sun, shot < 6 ? 1.2f : 3), new(eye, tick / 60), new(sun, 1), default, default);
-        _scene.SunLight = new(2.2f, 2.0f, 1.75f);
-        _scene.Environment = new EnvironmentLighting(_room, 0, 1);
+        _scene.Batches.Clear(); _knight.AddTo(_scene, Identity, Vector4.One); Light(_scene, default, eye, focus, field, aspect, tick, shot < 6 ? 1.2f : 3);
         return _scene;
+    }
+
+    /// <summary>Stand the hall around a point of the floor, with its lamps and a camera.</summary>
+    public void Light(Scene scene, Vector3 floor, Vector3 eye, Vector3 focus, float field, float aspect, float tick = 0, float around = 3)
+    {
+        var sun = Vector3.Normalize(new(-.75f, .8f, .72f)); var at = CreateTranslation(floor);
+        scene.Add(_hall, [new(CreateScale(16, 12, .2f) * CreateTranslation(0, 2, -6) * at, Vector4.One), new(CreateScale(.2f, 12, 16) * CreateTranslation(-6, 2, 0) * at, Vector4.One),
+            new(CreateScale(.2f, 12, 16) * CreateTranslation(6, 2, 0) * at, Vector4.One), new(CreateScale(16, 12, .2f) * CreateTranslation(0, 2, 6) * at, Vector4.One), new(CreateScale(16, .2f, 16) * CreateTranslation(0, -.1f, 0) * at, Vector4.One)]);
+        scene.ViewProjection = new CameraPose(eye, focus, field * PI / 180).ViewProjection(aspect, .05f, 30);
+        scene.Lighting = new(Lighting.DirectionalShadow(focus, sun, around), new(eye, tick / 60), new(sun, 1), default, default);
+        scene.SunLight = new(2.2f, 2.0f, 1.75f); scene.HdrExposure = .1f; scene.Environment = new EnvironmentLighting(_room, 0, 1);
     }
 
     /// <summary>The light of a studio, which also shows steel in the contact sheets of a fight.</summary>
@@ -111,6 +114,6 @@ internal sealed class Armoury
                 pixels[y * width + x] = light;
             }
         });
-        return EnvironmentMap.Bake(width, height, pixels, size: 128, samples: 64);
+        return EnvironmentMap.Bake(width, height, pixels, size: 128, samples: 1024);
     }
 }

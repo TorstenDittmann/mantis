@@ -1,0 +1,198 @@
+using System.Numerics;
+using Mantis.Rendering;
+using static System.MathF;
+
+namespace MantisProject;
+
+/// <summary>A line on the ground plan: the place at height zero and the way out of the wall, for metres along it.</summary>
+internal delegate (Vector3 At, Vector3 Out) Course(float along);
+
+/// <summary>Parts that castles are made of, laid with <see cref="Masonry"/>: rows, corners, battlements, slits, slates and floors.</summary>
+internal static class Kit
+{
+    public static Course Line(Vector2 a, Vector2 b)
+    {
+        var d = Vector2.Normalize(b - a); var n = new Vector3(-d.Y, 0, d.X); return u => (new(a.X + d.X * u, 0, a.Y + d.Y * u), n);
+    }
+    public static Course Circle(Vector3 centre, float r, float from = 0) => u => { float a = from + u / r; return (new(centre.X + Sin(a) * r, 0, centre.Z + Cos(a) * r), new(Sin(a), 0, Cos(a))); };
+
+    /// <summary>
+    /// A row of hewn blocks along a wall. They reach from <paramref name="inside"/> metres behind its face to <paramref name="outside"/> before it, and
+    /// bend with it. <paramref name="cut"/> may carve them: it gets a point with X along the block, Y up and Z out, and the block's size.
+    /// </summary>
+    public static void Row(Masonry st, Course path, float from, float to, float low, float tall, float inside, float outside, float length, uint seed, ShaderMaterial? look = null, float sky = 1, float bevel = .022f, float rough = .008f, float chips = .3f, Func<Vector3, Vector3, Vector3>? cut = null, Func<Vector3, bool>? gone = null, float cell = .18f, float gap = 0)
+    {
+        var dice = new Dice((int)seed, 33); int count = Math.Max(1, (int)Round((to - from) / length)); float u = from; var cuts = new float[count + 1]; for (int k = 0; k <= count; k++) cuts[k] = from + (to - from) * (k + (k == 0 || k == count ? 0 : dice.Swing(gap > 0 ? .03f : .22f))) / count;
+        for (int k = 0; k < count; k++)
+        {
+            float a = cuts[k] + gap / 2, b = cuts[k + 1] - gap / 2, m = (a + b) / 2, proud = dice.Swing(.006f), tone = dice.Next(); var (at, o) = path(m); at.Y = low + tall / 2; uint s = seed * 977 + (uint)k; if (gone != null && gone(at)) continue;
+            var size = new Vector3(b - a - .012f, tall - .010f, inside + outside); float mid = (outside - inside) / 2;
+            Vector3 Place(Vector3 p) { if (cut != null) p = cut(p, size); var (q, n) = path(m + p.X); return new Vector3(q.X, at.Y + p.Y, q.Z) + n * (mid + p.Z + proud); }
+            st.Work(at + o * mid, (shape, level) => shape.Hew(size, Place, new(1, .5f, tone, sky), s, level, bevel, rough, chips, cell), look);
+        }
+    }
+
+    /// <summary>A course that stands out of the wall and sheds the rain, with a slope on top and a throat below.</summary>
+    public static void String(Masonry st, Course path, float from, float to, float y, uint seed, float outside = .16f, float tall = .26f, ShaderMaterial? look = null, float sky = 1) =>
+        Row(st, path, from, to, y, tall, .10f, outside, .95f, seed, look, sky, .02f, .006f, .35f, (p, size) => { float t = Relief.Smooth(-.05f, .5f, p.Z / size.Z + .1f); if (p.Y > 0) p.Y -= tall * .42f * t; else p.Z -= .35f * outside * Max(0, -p.Y / size.Y - .1f) * (p.Z > 0 ? 1 : 0); return p; });
+
+    /// <summary>The corner of a building: long and short blocks in the courses of its walls. The two signs say on which sides of the corner the building lies.</summary>
+    public static void Corner(Masonry st, float x, float z, int insideX, int insideZ, float bottom, float top, uint seed, ShaderMaterial? look = null, float sky = 1, Func<Vector3, bool>? gone = null)
+    {
+        for (int k = Masonry.CourseAt(bottom + .001f); Masonry.Joint(k) < top - .001f; k++)
+        {
+            float low = Max(bottom, Masonry.Joint(k)), high = Min(top, Masonry.Joint(k + 1)); if (high - low < .07f) continue; var dice = new Dice((int)seed, k, 3); bool even = (k & 1) == 0;
+            float a = even ? dice.Range(.58f, .74f) : dice.Range(.30f, .38f), b = even ? dice.Range(.30f, .38f) : dice.Range(.58f, .74f); const float proud = .012f; var at = new Vector3(x + insideX * (a / 2 - proud), (low + high) / 2, z + insideZ * (b / 2 - proud)); if (gone != null && gone(at)) continue;
+            st.Block(at, new Vector3(a, high - low - .012f, b), Quaternion.Identity, seed * 71 + (uint)(k + 500), .024f, .010f, .4f, sky, look);
+        }
+    }
+
+    /// <summary>Corbels, a parapet and merlons along a wall. The walkway behind them lies at <paramref name="floor"/>.</summary>
+    /// <param name="over">How far the parapet stands out before the wall. Zero leaves the corbels away.</param>
+    /// <param name="loss">Share of merlons that are broken.</param>
+    public static void Battlement(Masonry st, Course path, float from, float to, float floor, uint seed, float over = .42f, float parapet = 1.05f, float merlon = .95f, float thick = .46f, float loss = .16f, float pitch = 1.95f, Func<Vector3, bool>? gone = null, float sky = 1)
+    {
+        float length = to - from;
+        if (over > .05f)
+        {
+            Row(st, path, from, to, floor - 1.0f, .62f, .22f, over, .98f, seed + 1, null, sky, .03f, .01f, .3f, (p, size) => { float t = p.Y / size.Y + .5f; if (p.Z > -size.Z * .3f) p.Z = -size.Z * .3f + (p.Z + size.Z * .3f) * (.28f + .72f * Pow(Max(0, t), .55f)); return p; }, gone, .12f, .62f);
+            Row(st, path, from, to, floor - .38f, .30f, .30f, over + .05f, .92f, seed + 2, null, sky, .022f, .008f, .35f, gone: gone);
+        }
+        float back = thick - over, half = parapet / 2;
+        Row(st, path, from, to, floor - .08f, half + .08f, back, over, .78f, seed + 3, null, sky, gone: gone); Row(st, path, from, to, floor + half, half, back, over, .86f, seed + 4, null, sky, gone: p => gone != null && gone(p));
+        int teeth = Math.Max(1, (int)Round(length / pitch)); var dice = new Dice((int)seed, 5);
+        for (int k = 0; k < teeth; k++)
+        {
+            float a = from + length * (k + .20f) / teeth, b = from + length * (k + .80f) / teeth; int left = dice.Chance(loss) ? dice.Pick(2) : 3; var spot = path((a + b) / 2).At with { Y = floor + parapet }; if (gone != null && gone(spot)) continue; uint s = seed + 100 + (uint)k * 7;
+            if (left > 0) Row(st, path, a, b, floor + parapet, merlon * .42f, back, over, .62f, s, null, sky, chips: .4f); if (left > 1) Row(st, path, a, b, floor + parapet + merlon * .42f, merlon * .40f, back, over, .75f, s + 1, null, sky, chips: .4f);
+            if (left > 2) Row(st, path, a - .05f, b + .05f, floor + parapet + merlon * .82f, merlon * .26f, back + .06f, over + .06f, 1.4f, s + 2, null, sky, .03f, .01f, .5f, (p, size) => { if (p.Y > 0) p.Y *= 1 - .75f * Abs(p.Z) / (size.Z / 2); return p; });
+        }
+    }
+
+    /// <summary>A slit for archers: a frame of four stones with a dark slot. Give the wall the gap that this returns, measured along the same track.</summary>
+    public static Gap Slit(Masonry st, Course path, float u, float sill, uint seed, float tall = 1.5f, float sky = 1)
+    {
+        const float jamb = .30f, slot = .055f; uint s = seed * 13;
+        foreach (int e in (int[])[-1, 1]) for (int k = 0; k < 2; k++) Row(st, path, u + (e < 0 ? -slot - jamb : slot), u + (e < 0 ? -slot : slot + jamb), sill + k * tall / 2, tall / 2, .25f, .03f, jamb, s++, null, sky, .02f, .005f, .15f, (p, size) => { float into = e < 0 ? p.X / size.X + .5f : .5f - p.X / size.X; if (into > .6f) p.X += e * .10f * (into - .6f) / .4f * Relief.Smooth(-.1f, .5f, p.Z / size.Z) * (k == 1 ^ p.Y > 0 ? .5f : 1.2f); return p; });
+        Row(st, path, u - slot - jamb - .05f, u + slot + jamb + .05f, sill - .26f, .26f, .25f, .07f, 1, s++, null, sky); Row(st, path, u - slot - jamb - .05f, u + slot + jamb + .05f, sill + tall, .30f, .25f, .07f, 1, s, null, sky);
+        return new(u - slot - jamb, u + slot + jamb, sill - .24f, sill + tall + .28f);
+    }
+
+    /// <summary>A sheet of ground over a rectangle of the plan. The color carries what Art/outside/snow.glsl reads.</summary>
+    public static void Floor(Shape shape, float west, float east, float north, float south, float step, Func<float, float, float> height, Func<float, float, Vector4> skin, Func<float, float, bool>? hole = null)
+    {
+        int nx = Math.Max(1, (int)Round((east - west) / step)), nz = Math.Max(1, (int)Round((south - north) / step)), first = shape.Vertices.Count, firstIndex = shape.Indices.Count; var made = new Vertex[(nx + 1) * (nz + 1)];
+        Parallel.For(0, nz + 1, j => { for (int i = 0; i <= nx; i++) { float x = west + (east - west) * i / nx, z = south + (north - south) * j / nz; made[j * (nx + 1) + i] = new(new(x, height(x, z), z), Vector3.UnitY, skin(x, z), default); } });
+        shape.Vertices.AddRange(made); for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) { if (hole != null && hole(west + (east - west) * (i + .5f) / nx, south + (north - south) * (j + .5f) / nz)) continue; uint a = (uint)(first + j * (nx + 1) + i); shape.Quad(a, a + 1, a + 2 + (uint)nx, a + 1 + (uint)nx); }
+        shape.Soften(first, firstIndex);
+    }
+
+    /// <summary>
+    /// A round roof of slates over rafters. <paramref name="lost"/> says where the slates are gone, for an angle and a height from 0 to 1.
+    /// </summary>
+    public static void Cone(Masonry st, Vector3 centre, float r, float tall, uint seed, Func<float, float, bool>? lost = null, float lean = 0)
+    {
+        Vector3 On(float a, float h, float out_ = 0) { float q = h < .12f ? 1 - 1.55f * h : .814f * (1 - (h - .12f) / .88f); return centre + new Vector3(Sin(a) * (r * q + out_) + lean * h * h, h * tall, Cos(a) * (r * q + out_)); }
+        st.Work(centre + new Vector3(0, tall * .4f, 0), (s, level) =>
+        {
+            int rows = level == 0 ? (int)(tall / .27f) : level == 1 ? (int)(tall / .5f) : 7;
+            for (int k = 0; k < rows; k++)
+            {
+                float h0 = k / (float)rows, h1 = (k + 1.12f) / rows; int count = Math.Max(6, (int)(Tau * r * (1 - h0) / (level == 0 ? .30f : level == 1 ? .6f : 1.2f)));
+                for (int j = 0; j < count; j++)
+                {
+                    float a = (j + (k & 1) * .5f) * Tau / count, w = Tau / count * .485f; var dice = new Dice((int)seed, level, k, j); if (lost != null && lost(a % Tau, h0) || dice.Chance(.025f)) continue; float lift = level == 0 ? dice.Range(.018f, .040f) : .03f, drop = level == 0 ? dice.Swing(.02f) : 0;
+                    Vector3 p0 = On(a - w, h0, lift) - new Vector3(0, drop, 0), p1 = On(a + w, h0, lift + (level == 0 ? dice.Swing(.008f) : 0)) - new Vector3(0, drop, 0), p2 = On(a + w, Min(1, h1)), p3 = On(a - w, Min(1, h1)); var c = new Skin(1, .5f, dice.Next()).Color; var edge = new Skin(.5f, .8f, dice.Next()).Color; s.Face(p0, p1, p2, p3, c);
+                    if (level == 0) { var down = On(a, h0, lift - .018f) - On(a, h0, lift) - new Vector3(0, .004f, 0); s.Face(p0 + down, p1 + down, p1, p0, edge); }
+                }
+            }
+        }, StoneLook.Slate);
+        st.Work(centre + new Vector3(0, tall * .4f, 0), (s, level) =>
+        {
+            int count = Math.Max(8, (int)(Tau * r / 1.1f)); var dice = new Dice((int)seed, 8); for (int k = 0; k < count; k++) { float a = k * Tau / count; bool cut = lost != null && lost(a, .35f) && dice.Chance(.6f); float end = cut ? dice.Range(.25f, .7f) : .97f; Timber.Beam(s, level, On(a, 0, -.12f), On(a, .12f, -.12f), .12f, .15f, seed + (uint)k); Timber.Beam(s, level, On(a, .115f, -.12f), On(a, end, -.10f), .12f, .15f, seed + (uint)k + 50, jagB: cut ? .25f : 0); }
+            foreach (float h in (float[])[.12f, .38f, .62f]) { int n = Math.Max(6, (int)(count * (1 - h))); for (int k = 0; k < n; k++) { if (lost != null && lost((k + .5f) * Tau / n, h) && dice.Chance(.35f)) continue; Timber.Beam(s, level, On(k * Tau / n, h, -.24f), On((k + 1) * Tau / n, h, -.24f), .08f, .12f, seed + (uint)k + 90); } }
+        }, StoneLook.Wood);
+        // The finial: a knob and a bent spike.
+        st.Work(centre + new Vector3(0, tall, 0), (s, level) => { var top = On(0, 1); Timber.Round(s, level, [top - new Vector3(0, .5f, 0), top + new Vector3(0, .5f, 0), top + new Vector3(.03f, 1.1f, 0), top + new Vector3(.12f, 1.8f, .04f)], .06f, .008f, seed, cell: .12f); Timber.Ring(s, level, top + new Vector3(0, .42f, 0), Vector3.UnitY, .07f, .10f, .10f, seed, round: 1); }, StoneLook.Iron);
+    }
+
+    /// <summary>
+    /// One side of a steep roof: slates in rows from the eaves up to the ridge, on rafters. <paramref name="lost"/> says where they are gone, for a share of
+    /// the length from <paramref name="a"/> to <paramref name="b"/> and of the height.
+    /// </summary>
+    public static void Pitch(Masonry st, Vector3 a, Vector3 b, Vector3 ridgeA, Vector3 ridgeB, uint seed, Func<float, float, bool> lost, float slate = .30f, float rafter = 1.15f)
+    {
+        float length = Vector3.Distance(a, b), high = Vector3.Distance(a, ridgeA); var n = Vector3.Normalize(Vector3.Cross(b - a, ridgeA - a)); int parts = Math.Max(1, (int)(length / 5)); Vector3 On(float u, float v, float lift) => Vector3.Lerp(Vector3.Lerp(a, b, u), Vector3.Lerp(ridgeA, ridgeB, u), v) + n * lift;
+        for (int part = 0; part < parts; part++)
+        {
+            float from = part / (float)parts, to = (part + 1f) / parts; int number = part; var at = On((from + to) / 2, .5f, 0);
+            st.Work(at, (s, level) =>
+            {
+                float big = slate * (level == 0 ? 1 : level == 1 ? 2 : 5); int rows = Math.Max(2, (int)(high / big / .9f)), count = Math.Max(2, (int)((to - from) * length / big));
+                for (int k = 0; k < rows; k++) for (int j = 0; j < count; j++)
+                {
+                    var dice = new Dice((int)seed, level, number, k, j); float v0 = k / (float)rows, v1 = Min(1, (k + 1.15f) / rows), w = (to - from) / count, u0 = from + (j + (k & 1) * .5f) * w; if (lost(u0 + w / 2, v0) || dice.Chance(.02f)) continue; float lift = level == 0 ? dice.Range(.022f, .045f) : .035f, slip = level == 0 && dice.Chance(.05f) ? dice.Range(.02f, .07f) : 0, g = w * .02f; v0 -= slip / high;
+                    Vector3 p0 = On(u0 + g, v0, lift), p1 = On(u0 + w - g, v0, lift + (level == 0 ? dice.Swing(.008f) : 0)), p2 = On(u0 + w - g, v1, 0), p3 = On(u0 + g, v1, 0); var c = new Skin(1, .5f, dice.Next()).Color; s.Face(p0, p1, p2, p3, c); if (level == 0) s.Face(p0 - n * .02f, p1 - n * .02f, p1, p0, new Skin(.5f, .8f, .5f).Color);
+                    if (level < 2) s.Face(p1 - n * .02f, p0 - n * .02f, p3 - n * .02f, p2 - n * .02f, new Skin(.15f, .5f, .5f, 0).Color);
+                }
+            }, StoneLook.Slate);
+            st.Work(at, (s, level) =>
+            {
+                int count = Math.Max(1, (int)((to - from) * length / rafter)); for (int j = 0; j < count; j++)
+                {
+                    var dice = new Dice((int)seed, number, j, 5); float u = from + (to - from) * (j + .5f) / count; bool open = lost(u, .5f) || lost(u, .8f); if (open && dice.Chance(.18f)) continue; float end = open && dice.Chance(.45f) ? dice.Range(.35f, .85f) : .99f;
+                    Timber.Beam(s, level, On(u, -.01f, -.14f), On(u + (open ? dice.Swing(.004f) : 0), end, -.14f), .13f, .18f, seed + (uint)(number * 20 + j), n, sag: open ? dice.Range(0, .12f) : 0, rough: .014f, jagB: end < .9f ? .3f : 0);
+                }
+                foreach (float v in (float[])[.33f, .67f]) if (!lost((from + to) / 2, v) || new Dice((int)seed, number, 9).Chance(.4f)) Timber.Beam(s, level, On(from, v, -.30f), On(to, v, -.30f), .14f, .15f, seed + (uint)(number * 20 + 500), n);
+            }, StoneLook.Charred);
+        }
+    }
+
+    /// <summary>The gaps for a pointed opening with its frame, for <see cref="Masonry.Face"/>. Metres along the wall; the arch rises <paramref name="rise"/> above the jambs.</summary>
+    public static void Opening(List<Gap> gaps, float middle, float sill, float half, float jamb, float rise, float frame = .27f)
+    {
+        float radius = (half * half + rise * rise) / (2 * half) + frame, wide = half + frame, top = sill + jamb; gaps.Add(new(middle - wide, middle + wide, sill, top)); gaps.Add(new(middle - wide, middle + wide, top, top + Sqrt(Max(0, radius * radius - (radius - wide) * (radius - wide))), top, true, radius));
+    }
+
+    /// <summary>A pointed opening's frame: wedge stones, jambs and a sill, <paramref name="deep"/> metres into the wall.</summary>
+    public static void Pointed(Masonry st, Vector3 sill, Vector3 outward, float half, float jamb, float rise, uint seed, float deep = .55f, bool ledge = true, float proud = .05f, ShaderMaterial? look = null, float sky = 1)
+    {
+        var along = Vector3.Cross(Vector3.UnitY, outward); float radius = (half * half + rise * rise) / (2 * half); var turn = Quaternion.CreateFromRotationMatrix(new(along.X, along.Y, along.Z, 0, 0, 1, 0, 0, outward.X, outward.Y, outward.Z, 0, 0, 0, 0, 1)); var middle = -outward * (deep / 2 - proud); int count = Math.Max(2, (int)(jamb / .42f));
+        st.Arch(sill + new Vector3(0, jamb, 0) + middle, along, outward, half, .30f, deep, 1, seed, radius, Math.Clamp(radius * .16f, .3f, .5f), look: look, sky: sky);
+        foreach (int s in (int[])[-1, 1]) for (int k = 0; k < count; k++) { float h = jamb / count, w = (k & 1) == 0 ? .30f : .27f; st.Block(sill + along * s * (half + w / 2 - .005f) + new Vector3(0, (k + .5f) * h, 0) + middle, new(w, h - .01f, deep), turn, seed * 3 + (uint)(k + (s > 0 ? 40 : 0)), .022f, .008f, .3f, sky, look); }
+        if (ledge) st.Block(sill - new Vector3(0, .13f, 0) - outward * (deep / 2 - proud - .08f), new(half * 2 + .9f, .26f, deep + .14f), turn, seed * 3 + 90, .026f, .01f, .4f, sky, look);
+    }
+
+    /// <summary>A pier against a wall that steps back twice.</summary>
+    public static void Pier(Masonry st, Vector3 foot, Vector3 outward, float wide, float deep, float top, uint seed, float course = .52f)
+    {
+        var along = Vector3.Cross(Vector3.UnitY, outward); var turn = Quaternion.CreateFromRotationMatrix(new(along.X, along.Y, along.Z, 0, 0, 1, 0, 0, outward.X, outward.Y, outward.Z, 0, 0, 0, 0, 1)); float tall = top - foot.Y; int rows = Math.Max(3, (int)(tall / course)); course = tall / rows;
+        for (int k = 0; k < rows; k++)
+        {
+            float t = (k + .5f) / rows, d = deep * (t < .38f ? 1 : t < .74f ? .74f : .5f); bool step = k + 1 < rows && (t < .38f && t + 1f / rows >= .38f || t < .74f && t + 1f / rows >= .74f); var dice = new Dice((int)seed, k); float split = (k & 1) == 0 ? .5f : .36f + .28f * dice.Next();
+            for (int half = 0; half < 2; half++) { float w = wide * (half == 0 ? split : 1 - split), x = half == 0 ? -wide / 2 + w / 2 : wide / 2 - w / 2; var at = foot + along * x + new Vector3(0, (k + .5f) * course, 0) + outward * (d / 2 - .1f); uint s = seed * 41 + (uint)(k * 2 + half); float tone = dice.Next(); var size = new Vector3(w - .012f, course - .012f, d + .2f); st.Work(at, (shape, level) => shape.Hew(size, p => { if (step && p.Y > 0 && p.Z > 0) p.Y -= course * .9f * p.Z / size.Z * 1.6f; return at + Vector3.Transform(p, turn); }, new(1, .5f, tone), s, level, .03f, .01f, .35f, .2f)); }
+        }
+    }
+
+    /// <summary>An iron basket on three legs with coals. Add its flame yourself, <see cref="BrazierFire"/> metres above the foot.</summary>
+    public static void Brazier(Masonry st, Vector3 foot, uint seed, float sky = 1)
+    {
+        st.Work(foot + new Vector3(0, .5f, 0), (s, level) =>
+        {
+            var skin = new Skin(1, .5f, 0, sky); for (int k = 0; k < 3; k++) { float a = k * Tau / 3 + .4f; Vector3 P(float r, float y) => foot + new Vector3(Sin(a) * r, y, Cos(a) * r); Timber.Round(s, level, [P(.34f, 0), P(.27f, .06f), P(.15f, .42f), P(.24f, .74f), P(.33f, 1.02f)], .018f, .014f, seed + (uint)k, skin, .09f, .001f); }
+            Timber.Ring(s, level, foot + new Vector3(0, .40f, 0), Vector3.UnitY, .155f, .012f, .035f, seed, skin); foreach (var (y, r) in (ReadOnlySpan<(float, float)>)[(.66f, .20f), (.80f, .262f), (.95f, .315f)]) Timber.Ring(s, level, foot + new Vector3(0, y, 0), Vector3.UnitY, r, .010f, .032f, seed + 5, skin);
+            for (int k = 0; k < 12; k++) { float a = k * Tau / 12; Vector3 P(float r, float y) => foot + new Vector3(Sin(a) * r, y, Cos(a) * r); Timber.Round(s, Math.Max(1, level), [P(.05f, .60f), P(.17f, .63f), P(.255f, .78f), P(.32f, .98f), P(.335f, 1.05f + (k % 3 == 0 ? .05f : 0))], .008f, .006f, seed + 20 + (uint)k, skin, .12f, 0); }
+        }, StoneLook.Iron);
+        st.Work(foot + new Vector3(0, .5f, 0), (s, level) => { var dice = new Dice((int)seed); for (int k = 0; k < 16; k++) { float a = dice.Range(0, Tau), r = .19f * Sqrt(dice.Next()); Crag.Boulder(s, foot + new Vector3(Sin(a) * r, .70f + .10f * dice.Next() + .04f * (1 - r * 5), Cos(a) * r), new(dice.Range(.08f, .13f), .07f, .09f), (int)seed + k, Math.Max(1, level)); } }, StoneLook.Coal);
+    }
+    public const float BrazierFire = .86f;
+
+    /// <summary>A pitch torch in an iron ring on a wall. Add its flame <see cref="TorchFire"/> from the same point.</summary>
+    public static void Torch(Masonry st, Vector3 at, Vector3 outward, uint seed, float sky = 1)
+    {
+        var skin = new Skin(1, .5f, 0, sky); Vector3 P(float o, float y) => at + outward * o + new Vector3(0, y, 0);
+        st.Work(at + outward * .2f, (s, level) => { Timber.Beam(s, level, P(.012f, -.22f), P(.012f, .12f), .09f, .014f, seed, outward, skin: skin); Timber.Round(s, level, [P(.01f, -.16f), P(.14f, -.20f), P(.22f, -.08f), P(.20f, -.02f)], .014f, .012f, seed + 1, skin, .07f, .001f); foreach (float y in (float[])[-.02f, .17f]) Timber.Ring(s, level, P(.195f + (y + .02f) * .3f, y), Vector3.Normalize(new Vector3(0, 1, 0) + outward * .3f), .062f, .01f, .03f, seed + 2, skin); Timber.Round(s, level, [P(.01f, .06f), P(.10f, .13f), P(.19f, .15f)], .010f, .010f, seed + 3, skin, .07f, .001f); }, StoneLook.Iron);
+        st.Work(at + outward * .2f, (s, level) => { Timber.Round(s, level, [P(.12f, -.28f), P(.255f, .17f)], .024f, .034f, seed + 4, skin, .1f); Timber.Round(s, level, [P(.252f, .15f), P(.27f, .22f), P(.292f, .30f)], .05f, .036f, seed + 5, skin with { Open = .15f }, .05f, .008f); }, StoneLook.Rope);
+    }
+    public static Vector3 TorchFire(Vector3 outward) => outward * .29f + new Vector3(0, .30f, 0);
+}

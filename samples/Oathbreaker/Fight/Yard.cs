@@ -32,7 +32,7 @@ internal sealed class Yard : Place
         scene.Add(Slab, [.. world.Level.Solids.Skip(1).Select(b => new Instance(Matrix4x4.CreateScale(b.HalfSize * 2) * Matrix4x4.CreateTranslation(b.Center), new(.9f, .92f, 1, 1)))]);
         var slabs = new List<Instance>(); for (int x = -13; x < 13; x++) for (int z = -13; z < 13; z++) { float shade = ((x + z) & 1) == 0 ? 1 : .82f; slabs.Add(new(Matrix4x4.CreateScale(.985f, .2f, .985f) * Matrix4x4.CreateTranslation(x + .5f, -.1f, z + .5f), new(shade, shade, shade, 1))); }
         scene.Add(Slab, [.. slabs]);
-        scene.ClearColor = new(.30f, .34f, .40f, 1); scene.HdrExposure = .8f; scene.Environment = new EnvironmentLighting(_sky ??= Armoury.Room(), 0, .8f);
+        scene.ReflectionProbes.Clear(); scene.ClearColor = new(.30f, .34f, .40f, 1); scene.HdrExposure = .8f; scene.Environment = new EnvironmentLighting(_sky ??= Armoury.Room(), 0, .8f);
         scene.Lighting = new(Lighting.DirectionalShadow(hero, sun, 9), new(sight.Eye, sight.Seconds), new(sun, 1), default, default); scene.SunLight = new(1.0f, .94f, .84f);
     }
 }

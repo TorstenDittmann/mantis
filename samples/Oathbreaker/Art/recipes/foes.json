@@ -1,0 +1,15 @@
+{
+  "rigs": { "strigoi": "foes/strigoi.glb", "strigoi_far": "foes/strigoi_far.glb" },
+  "surfaces": {
+    "foes_flesh": {
+      "source": "foes/flesh.glsl",
+      "parameters": { "pale": [0.235, 0.200, 0.182, 0.52], "dead": [0.060, 0.036, 0.040, 0.8], "blood": [0.055, 0.004, 0.003, 0.22], "look": [1, 0.55, 0.35, 0] },
+      "textures": { "hide": "2d" }
+    },
+    "foes_cloth": {
+      "source": "foes/cloth.glsl",
+      "parameters": { "thread": [0.150, 0.130, 0.102, 0.93], "dirt": [0.024, 0.018, 0.013, 0.85], "blood": [0.045, 0.004, 0.003, 0.55], "span": [30, 1, 0.5, 0.35] },
+      "textures": { "weave": "2d" }
+    }
+  }
+}

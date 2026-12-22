@@ -87,7 +87,8 @@ internal sealed class Fall
 
     public void Rise() => _doll.Rise();
 
-    private static void Scale(ReadOnlySpan<Bone> from, Span<Bone> to, float s) { for (int i = 0; i < from.Length; i++) to[i] = from[i] with { Translation = from[i].Translation * s }; }
+    // Only the bones that every body has fall. A jaw or fingers follow them.
+    private static void Scale(ReadOnlySpan<Bone> from, Span<Bone> to, float s) { for (int i = 0; i < Rig.Count; i++) to[i] = from[i] with { Translation = from[i].Translation * s }; }
 
     private static Build Make(Kind kind)
     {
