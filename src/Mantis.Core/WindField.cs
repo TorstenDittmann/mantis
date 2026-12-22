@@ -80,6 +80,34 @@ public sealed record WindField
         return 1.42f * (1.02f * load * trunk + 1.5f * contact) + .95f * load * branch + 1.75f * MathF.Min(load, 1) * leaf;
     }
 
+    /// <summary>
+    /// A point of a flag without any simulation, as windFlag draws it: it streams in a wind, sinks in a lull and waves
+    /// all the time. For flags that are too far away for <see cref="Cloth"/>.
+    /// </summary>
+    /// <param name="root">The top of the flag at its pole.</param>
+    /// <param name="fly">Distance from the pole along the flag.</param>
+    /// <param name="drop">Height below the top, as a negative number.</param>
+    /// <param name="rate">Waves per second.</param>
+    public (Vector3 Position, Vector3 Normal) Flag(Vector3 root, float fly, float drop, float rate, float seconds)
+    {
+        // Matches windFlag in src/Mantis.Graphics/Shaders/wind.glsl.
+        float mean = MathF.Sqrt(Velocity.X * Velocity.X + Velocity.Y * Velocity.Y);
+        var along = mean > 0 ? new Vector3(Velocity.X / mean, 0, Velocity.Y / mean) : Vector3.UnitX;
+        var side = new Vector3(-along.Z, 0, along.X);
+        float speed = mean * (1 + Gusts * (Gust(root) - .5f)), square = speed * speed;
+        float lift = MathF.Max(square / (12 + square), .08f);
+        var stream = RigidMath.Normalize(new Vector3(along.X * lift, lift - 1, along.Z * lift));
+        float phase = .45f * fly - rate * seconds + .15f * drop + .37f * root.X + .61f * root.Z;
+        phase = 2 * (phase - MathF.Floor(phase)) - 1;
+        // A sine from two parabolas, and its slope.
+        float wave = 4 * phase * (1 - MathF.Abs(phase)), slope = 8 * (1 - 2 * MathF.Abs(phase));
+        float wide = .4f * lift * (1.4f - lift), swing = wide * fly / (1 + fly);
+        var position = root + new Vector3(0, drop, 0) + RigidMath.Scale(stream, fly) + RigidMath.Scale(side, swing * wave);
+        var outward = stream + RigidMath.Scale(side, wide / ((1 + fly) * (1 + fly)) * wave + swing * slope * .45f);
+        var up = new Vector3(0, 1, 0) + RigidMath.Scale(side, swing * slope * .15f);
+        return (position, RigidMath.Normalize(RigidMath.Cross(outward, up)));
+    }
+
     /// <summary>Throws when a value is not finite or outside its range.</summary>
     public void Validate()
     {

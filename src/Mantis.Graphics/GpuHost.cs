@@ -694,7 +694,7 @@ public partial class GpuHost : IDisposable
                 {
                     BindGPUGraphicsPipeline(pass, UiPipeline);
                     bound = UiPipeline;
-                    Push(commands, Matrix4x4.Identity);
+                    Push(commands, UiCamera);
                 }
                 if (!ReferenceEquals(boundUi, ui))
                 {
@@ -707,6 +707,7 @@ public partial class GpuHost : IDisposable
                 // Return to the scene atlas for the basic overlay program.
                 ReadOnlySpan<GPUTextureSamplerBinding> atlas = [new() { Texture = _atlas, Sampler = _sampler }];
                 BindGPUFragmentSamplers(pass, 0, atlas, 1);
+                Push(commands, Matrix4x4.Identity);
                 boundUi = null;
             }
             if (casters != Casters.All && _batchCached[index] != (casters == Casters.Static))
