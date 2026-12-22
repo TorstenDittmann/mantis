@@ -67,13 +67,12 @@ internal sealed record Kind(string Name)
     public delegate void Shaper(Fighter self, World world, Span<Bone> local);
 
     // Kept outside the record, so that a copy with another stance draws its own films.
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Kind, Dictionary<Move, Film>> Films = [];
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Kind, System.Collections.Concurrent.ConcurrentDictionary<Move, Film>> Films = [];
     /// <summary>A move as this body performs it.</summary>
     public Film Film(Move move)
     {
         var films = Films.GetValue(this, _ => new(ReferenceEqualityComparer.Instance));
-        if (!films.TryGetValue(move, out var film)) films[move] = film = new(move, Stand, TwoEdged);
-        return film;
+        return films.GetOrAdd(move, static (m, kind) => new(m, kind.Stand, kind.TwoEdged), this);
     }
 
     public Move? Open(Act act, When when)

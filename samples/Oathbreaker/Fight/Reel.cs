@@ -11,6 +11,7 @@ internal struct Reel(Heft heft, Vector3 push, float side, bool open)
 {
     public float At;
     public readonly int Length => heft switch { Heft.Fell => 62, Heft.Heavy => open ? 50 : 42, _ => 23 };
+    public readonly bool Heavy => heft >= Heft.Heavy;
     public readonly bool Done => At >= Length;
     private readonly float Far => heft switch { Heft.Fell => 1.9f, Heft.Heavy => open ? .75f : 1.05f, _ => .42f };
 

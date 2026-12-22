@@ -26,20 +26,22 @@ public sealed class ProjectGame : CommandGame
     private readonly Player _player = new();
     private readonly Bodies _bodies = new();
     private CameraDirector _camera = null!;
+    private Eye _eye = null!;
     private Armoury? _armoury;
     internal World World => _world;
 
     protected override void OnReset()
     {
         _world.Reset(); _player.Reset();
-        _camera = new(CameraRig.Orbit(3.6f, 1.55f) with { FieldOfView = .92f, Radius = .18f }, new(_world.Hero.Feet), yaw: _world.Hero.Yaw + PI, pitch: .16f, obstacles: CameraProbes.Boxes(_world.Level.Solids));
+        _eye = new(_world);
+        _camera = new(CameraRig.Orbit(3.4f), new(_world.Hero.Feet)); _camera.Show(_eye.Pose, cut: true);
     }
 
     protected override void OnCommand(PlayerCommand input)
     {
-        _camera.Turn((float)-input.LookX, (float)-input.LookY);
-        _world.Advance(_player.Read(_world, input, _camera.Yaw + PI));
-        _camera.Tick(new(_world.Hero.Feet));
+        _world.Advance(Spar.Play(_world) ?? _player.Read(_world, input, _eye.Yaw));
+        _eye.Tick(_world, _player.Lock ?? (Spar.Playing ? _world.Hero.Target : null), (float)-input.LookX, (float)-input.LookY);
+        _camera.Tick(new(_world.Hero.Feet)); _camera.Show(_eye.Pose);
         for (int i = 0; i < _world.Cues.Count; i++) Emit(new(_world.Cues[i].Name, i.ToString(), _world.Cues[i].Who));
     }
 

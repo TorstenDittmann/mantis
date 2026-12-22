@@ -32,7 +32,7 @@ internal sealed class World
         (Tick, _) = (0, 0); Cues.Clear(); Facts.Clear(); Foes.Clear(); Level.Reset();
         var stage = Layout.Stages.FirstOrDefault(s => s.Name == Studio.Stage, Layout.Stages[0]);
         Hero = new Fighter("hero", stage.Feet, stage.Yaw);
-        Cast.Place(this);
+        Cast.Place(this); Spar.Place(this);
     }
 
     public void Advance(in Intent hero)

@@ -208,7 +208,10 @@ internal sealed class Fighter
 
     private Move? Choose(World world, in Intent will)
     {
-        if (!Motor.Grounded && Since > 6 || Doing is not (Doing.Free or Doing.Moving)) return null;
+        if (!Motor.Grounded && Since > 6) return null;
+        // A light blow lets go early enough to slip away from the next one.
+        bool slips = Doing == Doing.Reeling && _wanted == Act.Dodge && !_reel.Heavy && _reel.At >= 11;
+        if (Doing is not (Doing.Free or Doing.Moving) && !slips) return null;
         if (_wanted == Act.Heal && Flasks <= 0) return null;
         Move? next;
         if (Doing == Doing.Moving && Motion is { } now)
