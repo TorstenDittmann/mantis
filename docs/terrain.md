@@ -20,7 +20,7 @@ terrain.Stream(new(player.X, player.Z), radius: 70, maxLoads: 1);
 
 A tile covers 32 × 32 quads. The height function takes world X and Z and must always return the same value, so a game can combine noise with its own shapes or read an imported heightmap. `TerrainNoise` gives the same bits on every runtime. `cellSize` must be a multiple of 1/64, which keeps tile edges exact.
 
-`Stream` depends only on its arguments, so a replay loads the same tiles on the same ticks. There is no ground where no tile is resident. Keep the radius larger than anything that moves. `Height` works everywhere and `FindSurface` only on resident tiles.
+`Stream` depends only on its arguments, so a replay loads the same tiles on the same ticks. Characters, rays and paths find no ground where no tile is resident. Keep the radius larger than anything that moves. `Height` works everywhere and `FindSurface` only on resident tiles.
 
 ## Dig, build and save
 
@@ -40,9 +40,13 @@ Edits belong to samples and not to tiles, so they survive eviction and may cross
 motor.Traverse(move, solids, stepHeight: .3f, terrain: terrain);
 ```
 
-The ground supports the center of the feet, uphill and downhill, across tiles and at any speed. Ground steeper than `maxSlope` (1 is 45°) stops the way up and lets the character slide down. Raised ground lifts a character that stands on it. `CharacterMotor.Move`, `Physics3D.FindGround` and `RootMotionPhysics.Follow` take the same argument, and `Terrain.Raycast` traces rays.
+The ground supports the center of the feet, uphill and downhill, across tiles and at any speed. Ground steeper than `maxSlope` (1 is 45°) stops the way up and lets the character slide down. Raised ground lifts a character that stands on it. `CharacterMotor.Move`, `Physics3D.FindGround`, `RootMotionPhysics.Follow` and `Physics3D.FindStanding` take the same argument, and `Terrain.Raycast` traces rays.
 
 Solids and voxels combine with terrain. The feet rest on whichever is higher, so walls can have foundations and digging can uncover them.
+
+## Drop bodies on it
+
+`world.AddTerrain(terrain)` lets [rigid bodies](physics.md#stand-on-terrain) and ragdolls collide with the ground. They wake when it is dug up under them. Unlike characters, they also stand on tiles that are not resident.
 
 ## Find paths
 
@@ -79,7 +83,8 @@ Noise is most of the cost of a tile. WebAssembly has not been measured.
 ## Limits
 
 - A heightmap has one height per position. Use [voxels](voxels.md) or meshes for caves and overhangs.
-- `RigidWorld`, `PhysicsBody` and moving boxes do not collide with terrain yet. A [ragdoll](animation.md#ragdolls) therefore falls through it, and `Physics3D.FindStanding` does not look for it.
+- `PhysicsBody` debris and `Physics3D.MoveWithPlatforms` do not collide with terrain. Use [rigid bodies](physics.md#stand-on-terrain).
+- Rigid bodies need contacts accurate to millimetres, so keep them within about 10,000 units of the origin.
 - Detail levels switch at once. Keep `LodPixelError` near one pixel to hide it.
 - Heights are limited to ±8,192 units and positions to ±131,072 units.
 - Coarse levels also cast the shadows.

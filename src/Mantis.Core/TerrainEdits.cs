@@ -7,6 +7,8 @@ public sealed partial class Terrain
 {
     private readonly record struct Edit(float Source, float Height);
     private Dictionary<(int X, int Z), Edit> _edits = [];
+    /// <summary>Counts edits and restores, also those outside the resident tiles.</summary>
+    internal long Revision { get; private set; }
 
     public int EditCapacity { get; }
     /// <summary>Samples that differ from the height function, including those of evicted tiles.</summary>
@@ -91,6 +93,8 @@ public sealed partial class Terrain
             if (edit.Height == edit.Source) _edits.Remove(key);
             else _edits[key] = edit;
 
+        Revision++;
+
         // Up to four tiles store a sample, because each keeps a border.
         var touched = new HashSet<Data>();
         foreach (var ((x, z), edit) in next)
@@ -148,6 +152,7 @@ public sealed partial class Terrain
         }
         var old = _edits;
         _edits = next;
+        Revision++;
         var tiles = new HashSet<TerrainTile>();
         foreach (var (x, z) in old.Keys.Concat(next.Keys))
         {

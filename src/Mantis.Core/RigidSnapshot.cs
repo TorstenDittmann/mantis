@@ -6,13 +6,13 @@ namespace Mantis.Core;
 public sealed partial class RigidWorld
 {
     // Version 1 had no removed slots and kept each body's motion in the signature. Version 2 had no ball joints,
-    // drives, disabled bodies and ignored pairs.
-    private const uint FirstSaveMagic = 0x3157524D, SecondSaveMagic = 0x3257524D, SaveMagic = 0x3357524D; // "MRW1" to "MRW3"
-    private const int SaveVersion = 3;
+    // drives, disabled bodies and ignored pairs. Version 3 had no terrain.
+    private const uint FirstSaveMagic = 0x3157524D, SecondSaveMagic = 0x3257524D, ThirdSaveMagic = 0x3357524D, SaveMagic = 0x3457524D; // "MRW1" to "MRW4"
+    private const int SaveVersion = 4;
 
     /// <summary>
     /// Save everything that changes over time: poses, velocities, motion types, removed and disabled bodies, ignored
-    /// pairs, sleep, gravity, the tick, contact impulses and every joint with its definition, drive, load and breakage. Shapes are not included. The
+    /// pairs, sleep, gravity, the tick, contact impulses and every joint with its definition, drive, load and breakage. Shapes and terrain are not included. The
     /// bytes are identical on every runtime.
     /// </summary>
     public byte[] Save()
@@ -43,6 +43,7 @@ public sealed partial class RigidWorld
         {
             FirstSaveMagic => 1,
             SecondSaveMagic => 2,
+            ThirdSaveMagic => 3,
             SaveMagic => SaveVersion,
             _ => throw new InvalidDataException("This is not a supported rigid-body save.")
         };
@@ -55,11 +56,13 @@ public sealed partial class RigidWorld
             int parts = _bodies[count].FirstPart;
             _bodies.RemoveRange(count, _bodies.Count - count);
             _parts.RemoveRange(parts, _parts.Count - parts);
+            _grounds.RemoveAll(id => id >= count);
         }
         var codec = new Codec(null, reader, version);
         Transfer(codec, CollectionsMarshal.AsSpan(_bodies), default, this);
         ListParts();
         Relink();
+        _groundSeen = -1;
     }
 
     private static ulong Hash(ReadOnlySpan<byte> data)
@@ -86,6 +89,7 @@ public sealed partial class RigidWorld
             codec.Value(b.Friction);
             codec.Value(b.Restitution);
             codec.Value(b.PartCount);
+            if (b.Terrain is not null) codec.Value(b.Terrain.CellSize);
             for (int p = b.FirstPart; p < b.FirstPart + b.PartCount; p++)
             {
                 var shape = _parts[p].Shape;
@@ -126,6 +130,7 @@ public sealed partial class RigidWorld
             b.Sleeping = codec.Value(b.Sleeping);
             b.SleepTime = codec.Value(b.SleepTime);
             b.Disabled = codec.Version >= 3 && codec.Value(b.Disabled);
+            b.Ground = codec.Version >= 4 ? codec.Value(b.Ground) : 0;
         }
 
         int jointCount = codec.Value(joints.Length);

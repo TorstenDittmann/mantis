@@ -26,12 +26,13 @@ public readonly record struct RigidStressReport(
 /// <summary>
 /// Repeatable rigid-body stress scenes: a tall stack, a pyramid, a pile of random convex hulls,
 /// a pile of compound bodies, projectiles against thin walls, a heavy impact into a resting stack, a
-/// suspended load and swinging doors. The last two overload their joints, break them and repair them.
+/// suspended load, swinging doors and a mixed fall onto terrain that is then dug up. The load and the doors
+/// overload their joints, break them and repair them.
 /// Each tick records penetration, tunneling and sleep, and the final digest shows reproducibility.
 /// </summary>
 public sealed class RigidStress
 {
-    public static IReadOnlyList<string> Names { get; } = ["stack", "pyramid", "hulls", "compound", "bullets", "impact", "load", "door"];
+    public static IReadOnlyList<string> Names { get; } = ["stack", "pyramid", "hulls", "compound", "bullets", "impact", "load", "door", "hills"];
 
     private readonly List<int> _tracked = [];
     private readonly List<Vector3> _start = [];
@@ -39,6 +40,9 @@ public sealed class RigidStress
     private readonly HashSet<int> _tunneled = [];
     private readonly (int Tick, Action<RigidStress> Run)[] _events;
     private readonly HashSet<int> _reseating = [];
+    // Terrain is not part of a save, so its edits are kept apart from the other events.
+    private Terrain? _terrain;
+    private (int Tick, Action<Terrain> Run)[] _digs = [];
     private float _jointDrift, _jointAngle;
     private int _breaks, _recovered;
     private float _penetration;
@@ -77,6 +81,7 @@ public sealed class RigidStress
         "impact" => Impact(),
         "load" => Load(),
         "door" => Door(),
+        "hills" => Hills(),
         _ => throw new ArgumentException($"Unknown scenario '{name}'. Use {string.Join(", ", Names)}.", nameof(name))
     };
 
@@ -88,6 +93,8 @@ public sealed class RigidStress
     {
         var run = Create(name);
         if (tick < 0 || tick > run.Ticks) throw new ArgumentOutOfRangeException(nameof(tick));
+        foreach (var (at, dig) in run._digs)
+            if (at < tick) dig(run._terrain!);
         run.World.Restore(save);
         run.Tick = tick;
         return run;
@@ -98,6 +105,8 @@ public sealed class RigidStress
         if (IsComplete) return;
         foreach (var (tick, action) in _events)
             if (tick == Tick) action(this);
+        foreach (var (tick, dig) in _digs)
+            if (tick == Tick) dig(_terrain!);
         World.Step();
         Tick++;
         var stats = World.Stats;
@@ -405,6 +414,37 @@ public sealed class RigidStress
             balls[i] = run.Track(run.World.Add(RigidMotion.Dynamic, [RigidShape.Sphere(.25f, density: 8)], new(x + .2f, .25f, 5)));
             if (i == 0) (weak, hinge) = (door, joint);
             else strong = door;
+        }
+        return run;
+    }
+
+    // Boxes, balls, hulls and brackets fall into a rough basin, slide together and settle. A pit then opens under them.
+    private static RigidStress Hills()
+    {
+        var noise = new TerrainNoise(4711, 0, new TerrainLayer(24, 4, 3), new TerrainLayer(3, .5f));
+        var terrain = new Terrain((x, z) => noise.Height(x, z) + .02f * (x * x + z * z), .5f);
+        terrain.Stream(Vector2.Zero, 40);
+        var run = new RigidStress("hills", 1200, (r, i) =>
+        {
+            var p = r.World[r._tracked[i]].CenterOfMass;
+            return p.Y < terrain.Height(p.X, p.Z);
+        }) { _terrain = terrain, _digs = [(700, t => t.Deform(Vector2.Zero, 6, -3))] };
+        run.World.AddTerrain(terrain);
+        var random = new Lcg(0x48494C4C);
+        Span<Vector3> cloud = stackalloc Vector3[12];
+        for (int i = 0; i < 60; i++)
+        {
+            for (int k = 0; k < cloud.Length; k++) cloud[k] = new(random.Range(-.6f, .6f), random.Range(-.4f, .4f), random.Range(-.5f, .5f));
+            RigidShape[] shapes = (i % 4) switch
+            {
+                0 => [RigidShape.Box(new(random.Range(.3f, 1), random.Range(.1f, .5f), random.Range(.3f, .6f)))],
+                1 => [RigidShape.Sphere(random.Range(.2f, .6f))],
+                2 => [RigidShape.Convex(ConvexHull.FromPoints(cloud))],
+                _ => [RigidShape.Box(new(.5f, .1f, .15f)), RigidShape.Box(new(.1f, .35f, .15f), new(-.4f, .45f, 0))]
+            };
+            float x = i % 8 * 2.5f - 8.75f, z = i / 8 * 2.5f - 8.75f;
+            int id = run.Track(run.World.Add(RigidMotion.Dynamic, shapes, new(x, terrain.Height(x, z) + 2 + i % 3, z), random.Rotation()));
+            run.World.SetVelocity(id, new(random.Range(-4, 4), random.Range(-10, 0), random.Range(-4, 4)));
         }
         return run;
     }
