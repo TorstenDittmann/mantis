@@ -1,7 +1,7 @@
 #!/usr/bin/env dotnet
 // Let a knight of adjustable skill fight the vampires hundreds of times without drawing anything, and report who wins and how.
 // Usage: dotnet run -c Release samples/Oathbreaker/Art/foes/arena.cs -- [ROUNDS] [FIGHT...]   Fights: ilie matei toma thralls thrall strigoi crypt radu
-// With --trace it tells one fight of each kind blow by blow.
+// With --player the Fight piece's own bot plays the knight, which reads later and is greedier. With --trace it tells one fight of each kind blow by blow.
 #:project ../../../../src/Mantis.Game/Mantis.Game.csproj
 #:property PublishAot=false
 #:property NoWarn=CS0162;CS0649
@@ -14,6 +14,7 @@
 #:include ../../Outside/*.cs
 #:include ../../Night/*.cs
 #:include ../../Sound/*.cs
+#:include ../../Story/*.cs
 using System.Diagnostics;
 using System.Numerics;
 using MantisProject;
@@ -26,10 +27,12 @@ foreach (string name in wanted)
         int won = 0, ticks = 0; float left = 0; var blows = new SortedDictionary<string, (int Begun, int Hit, int Stopped)>(StringComparer.Ordinal); object gate = new(); int stuck = 0; var clock = Stopwatch.StartNew(); long worst = 0;
         Parallel.For(0, rounds, new ParallelOptions { MaxDegreeOfParallelism = trace ? 1 : 3 }, round =>
         {
-            var world = Stage(name, round); var bot = new Bot(skill, round * 7 + 5); var mine = new Dictionary<string, (int, int, int)>(); int t = 0; var last = new Dictionary<Fighter, (Move?, float)>();
+            var world = Stage(name, round); var bot = new Fencer(skill, round * 7 + 5); var player = args.Contains("--player") ? new Bot(skill, (uint)round * 7 + 5) : null; var mine = new Dictionary<string, (int, int, int)>(); int t = 0; var last = new Dictionary<Fighter, (Move?, float)>();
             for (; t < 60 * 180 && world.Hero.Alive && world.Foes.Any(f => f.Alive); t++)
             {
-                world.Advance(bot.Think(world));
+                world.Advance(player?.Think(world.Hero, world) ?? bot.Think(world));
+                // The story breaks the roof open when the lord cannot be hurt any further.
+                if (world.Facts.Contains("radu-smashes") && world.Foes.Any(f => f.Floor > 0 && f.Health <= f.Floor)) world.Facts.Add("radu-burns");
                 foreach (var foe in world.Foes) { var before = last.GetValueOrDefault(foe); if (foe.Motion is { } m && (m != before.Item1 || foe.At < before.Item2)) { Count(m.Name, 1, 0, 0); if (trace) Tell($"{foe.Id} {m.Name} at {Vector3.Distance(foe.Feet, world.Hero.Feet):0.0} m, he does {world.Hero.Doing} {world.Hero.Motion?.Name}"); } last[foe] = (foe.Motion, foe.At); }
                 foreach (var cue in world.Cues)
                 {
@@ -48,16 +51,16 @@ foreach (string name in wanted)
 
 World Stage(string name, int seed)
 {
-    var world = new World(name == "crypt" ? null : new([new Pen()])); world.Reset(); world.Foes.Clear(); Pack.Forget(world);
+    var world = new World(name == "crypt" ? null : new([new Pen()])); world.Reset(new("arena", default, 0)); world.Foes.Clear(); Pack.Forget(world);
     world.Hero = new("hero", name == "crypt" ? new(15.5f, Layout.CryptFloor, -10) : new(0, 0, 5), MathF.PI);
     void Add(string id, Kind kind, Vector3 at, Func<Post, int, Mind> mind, Post? post = null) => world.Foes.Add(new(id, at, 0, kind) { Mind = mind(post ?? new(at, 0) { Sees = 30 }, seed * 31 + world.Foes.Count) });
     switch (name)
     {
-        case "ilie": Add("ilie", Brothers.Gate, new(0, 0, -3), (p, s) => new BrotherMind(p, s)); break; case "matei": Add("matei", Brothers.Tower, new(0, 0, -3), (p, s) => new BrotherMind(p, s)); break; case "toma": Add("toma", Brothers.Office, new(0, 0, -3), (p, s) => new BrotherMind(p, s)); break;
+        case "radu": Add("radu", Radu.Duel, new(0, 0, -3), (p, s) => new RaduMind(p with { Sees = 80, View = 180, Hears = 3 }, s)); world.Foes[0].Kneels = true; break; case "ilie": Add("ilie", Brothers.Gate, new(0, 0, -3), (p, s) => new BrotherMind(p, s)); break; case "matei": Add("matei", Brothers.Tower, new(0, 0, -3), (p, s) => new BrotherMind(p, s)); break; case "toma": Add("toma", Brothers.Office, new(0, 0, -3), (p, s) => new BrotherMind(p, s)); break;
         case "thrall": Add("thrall-1", Thralls.Hook, new(0, 0, -3), (p, s) => new ThrallMind(p, s)); break;
         case "thralls": Add("thrall-1", Thralls.Hook, new(0, 0, -3), (p, s) => new ThrallMind(p, s)); Add("thrall-2", Thralls.Fork, new(2, 0, -4), (p, s) => new ThrallMind(p, s)); Add("thrall-3", Thralls.Torch, new(-2, 0, -4), (p, s) => new ThrallMind(p, s)); break;
         case "strigoi": Add("strigoi-1", Strigoi.Kind, new(0, 0, -4), (p, s) => new StrigoiMind(p, s)); break;
-        case "crypt": { var all = new World(); all.Reset(); foreach (var foe in all.Foes.Where(f => f.Id.StartsWith("strigoi"))) world.Foes.Add(foe); break; }
+        case "crypt": { var all = new World(); all.Reset(new("crypt", default, 0)); foreach (var foe in all.Foes.Where(f => f.Id.StartsWith("strigoi"))) world.Foes.Add(foe); break; }
         default: throw new ArgumentException($"No fight '{name}'.");
     }
     return world;
@@ -71,7 +74,7 @@ sealed class Pen : Place
 }
 
 /// <summary>A knight who sees a blow after a while, answers it as well as he can, and strikes when he thinks he may.</summary>
-sealed class Bot(float skill, int seed)
+sealed class Fencer(float skill, int seed)
 {
     private readonly Random _luck = new(seed); private readonly Dictionary<Fighter, (Move Move, float At, int Answer)> _seen = []; private int _guard, _wait; private readonly int _reaction = (int)(26 - 12 * skill);
     public Intent Think(World world)

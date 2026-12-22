@@ -59,16 +59,16 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
     private static readonly Vector3[] Hall = [new(0, 0, -42), new(0, HallFloor, -50), new(0, HallFloor, -64), new(0, HallFloor, -84)];
 
     private readonly Vector3[] _way = [.. Road, .. down ? Down : Up, .. Hall];
-    private int _next, _stuck, _tick; private Vector3 _was; private PlayerButtons _held;
+    private int _next = -1, _stuck, _tick; private Vector3 _was; private PlayerButtons _held;
     /// <summary>Nothing has moved for a long time.</summary>
     public bool Lost => _stuck > 60 * 40;
-    public Vector3 Goal => _way[_next];
+    public Vector3 Goal => _way[Math.Max(0, _next)];
 
     public PlayerCommand Next()
     {
         _tick++; var tale = game.Tale; PlayerButtons want = 0; Vector2 move = default; double turn = 0, lean = 0;
         if (tale.Page != null) want = Menu(tale, ref move);
-        else if (tale.Phase == Phase.Dead) { want = tale.Age > 100 && _tick % 20 < 6 ? PlayerButtons.Jump : 0; _next = 0; }
+        else if (tale.Phase == Phase.Dead) { want = tale.Age > 100 && _tick % 20 < 6 ? PlayerButtons.Jump : 0; _next = -1; }
         else if (tale.Cutscene != null) want = brisk && tale.Player.Tick > 30 ? PlayerButtons.Jump : 0;
         else if (tale.Phase == Phase.Play) want = Play(tale, ref move, ref turn, ref lean);
         _stuck = Vector3.Distance(_was, game.World.Hero.Feet) > .6f || tale.Cutscene != null || tale.Phase != Phase.Play ? 0 : _stuck + 1; if (_stuck == 0) _was = game.World.Hero.Feet;
@@ -85,6 +85,7 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
     private PlayerButtons Play(Tale tale, ref Vector2 move, ref double turn, ref double lean)
     {
         var world = game.World; var hero = world.Hero; var feet = hero.Feet; float yaw = game.CameraYaw;
+        if (_next < 0) _next = Enumerable.Range(0, _way.Length).MinBy(i => Vector3.Distance(_way[i], feet) + 9 * Abs(_way[i].Y - feet.Y));
         while (_next < _way.Length - 1 && Passed(feet)) _next++;
         var goal = _way[_next]; PlayerButtons want = 0; bool runs = false;
         if (tale.Choosing) { if (!down) return _tick % 30 < 5 ? PlayerButtons.Interact : 0; if (world.Foes.Find(f => f.Id == "radu") is { } lord) { goal = lord.Feet; if (Vector3.Distance(goal, feet) < 2.4f) return _tick % 30 < 5 ? PlayerButtons.Fire : 0; } }

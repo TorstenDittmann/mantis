@@ -91,7 +91,7 @@ internal sealed class Bodies
 {
     private readonly Dictionary<Fighter, SkinPose[]> _poses = [];
     /// <summary>Models by the name of the kind. A kind without one shows the jointed figure.</summary>
-    public static readonly Dictionary<string, Func<SkinnedModel>> Models = new() { ["knight"] = () => Suit.Of("knight").Model, ["strigoi"] = () => Wardrobe.Shared.Body("strigoi", Frame.Strigoi), ["ilie"] = Brothers.Suit, ["toma"] = Brothers.Suit, ["matei"] = Brothers.Suit,
+    public static readonly Dictionary<string, Func<SkinnedModel>> Models = new() { ["knight"] = () => Suit.Of("knight").Model, ["strigoi"] = () => Wardrobe.Shared.Body("strigoi", Frame.Strigoi), ["ilie"] = Brothers.Suit, ["toma"] = Brothers.Suit, ["radu"] = Radu.Suit, ["matei"] = Brothers.Suit,
         ["thrall-hook"] = () => Wardrobe.Shared.Body("thrall-hook", Frame.Plain), ["thrall-fork"] = () => Wardrobe.Shared.Body("thrall-fork", Frame.Plain), ["thrall-torch"] = () => Wardrobe.Shared.Body("thrall-torch", Frame.Plain) };
     /// <summary>The kinds whose model holds no weapon yet. They get a plain sword and shield.</summary>
     public static readonly HashSet<string> Unarmed = [];

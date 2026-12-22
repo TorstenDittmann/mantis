@@ -23,6 +23,9 @@ internal sealed class Feet(Kind kind)
     }
     public enum Why : byte { None, Gait, Settle, Move }
 
+    /// <summary>From now on stand and walk like another kind.</summary>
+    public void Change(Kind next) => kind = next;
+
     private readonly One[] _feet = new One[2];
     private float _phase, _seconds;
     private Vector3 _velocity, _course;

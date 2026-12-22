@@ -54,7 +54,9 @@ internal sealed class Fighter
     }
 
     public string Id { get; }
-    public Kind Kind { get; }
+    public Kind Kind { get; private set; }
+    /// <summary>Fight in another manner from now on, with other moves and stances. The size, the health and the bones must be the same.</summary>
+    public void Change(Kind kind) { Kind = kind; _soles.Change(kind); Bridged(9); }
     public IMind? Mind { get; init; }
     public CharacterMotor Motor { get; private set; }
     public Vector3 Feet => Motor.Feet;
@@ -94,6 +96,8 @@ internal sealed class Fighter
     public bool Untouchable { get; set; }
     /// <summary>It goes to its knees instead of dying and stays there. The story ends it with <see cref="Die"/>.</summary>
     public bool Kneels { get; set; }
+    /// <summary>Blows cannot take more health than this leaves, while the story still needs the body.</summary>
+    public float Floor { get; set; }
     /// <summary>Weapons stay ready even when no foe is near.</summary>
     public bool Ready { get; set; }
     public Acting? Acting { get; set; }
@@ -228,7 +232,7 @@ internal sealed class Fighter
             else
             {
                 string? name = null; foreach (var (act, move) in now.Then) if (act == _wanted) { name = move; break; }
-                next = name != null ? Kind.Moves[name] : Kind.Open(_wanted, now.Safe.To > 0 ? When.Dodge : When.Stand);
+                next = name != null && Kind.Moves.TryGetValue(name, out var follows) ? follows : Kind.Open(_wanted, now.Safe.To > 0 ? When.Dodge : When.Stand);
             }
         }
         else next = Kind.Open(_wanted, Situation(will));
@@ -415,13 +419,13 @@ internal sealed class Fighter
         }
         if (covered && (cut.Traits & Traits.NoBlock) == 0)
         {
-            var at = Meeting(touch); world.Say("clash", at, touch.Way, Math.Clamp(cut.Damage * power / 22, .3f, 2), Id, by.Id); Stop(cut.Stop, 0); Stamina -= cut.Damage * power * .85f; _rest = 40;
+            var at = Meeting(touch); world.Say("clash", at, touch.Way, Math.Clamp(cut.Damage * power / 22, .3f, 2), Id, by.Id); Stop(cut.Stop, 0); Stamina -= cut.Damage * by.Kind.Might * power * .85f; _rest = 40;
             var local = Vector3.Transform(push, Turn.Yaw(-Yaw)); _shield.Kick(local * 2.2f + new Vector3(0, .3f, 0)); _hips.Kick(local * 1.1f); _lean.Kick(new(0, -.9f, 0)); _shove += push * cut.Push * .8f;
             if (Stamina <= 0) { Stance -= stance; _windedFor = 80; if (Stance <= 0) Break(world, by, push); else Throw(world, Heft.Heavy, push, touch.Way, by); }
             return Outcome.Blocked;
         }
         // Struck in the back or while open it hurts more.
-        float damage = cut.Damage * power * (Doing == Doing.Broken ? 1.5f : off > 125 ? 1.25f : 1); Health -= damage; bool steel = Kind.Skin == Stuff.Steel;
+        float damage = cut.Damage * by.Kind.Might * power * (Doing == Doing.Broken ? 1.5f : off > 125 ? 1.25f : 1); Health = Max(Health - damage, Min(Health, Floor)); bool steel = Kind.Skin == Stuff.Steel;
         world.Say("hit", touch.At, touch.Way, Math.Clamp(damage / 20, .3f, 2.5f), Id, by.Id); Stop(cut.Stop, .12f);
         var side = Vector3.Transform(Vector3.Normalize(touch.Way + push * .5f), Turn.Yaw(-Yaw)); float weigh = Math.Clamp(cut.Damage * power / 16, .5f, 2) / Sqrt(Max(.6f, Kind.Weight));
         _hips.Kick(side with { Y = side.Y * .4f } * (1.5f * weigh)); _lean.Kick(new Vector3(side.X * 4.2f, side.Z * 4.0f, -side.X * 2.6f) * weigh); _arm.Kick(side * (steel ? .9f : 1.4f) * weigh); _shield.Kick(side * weigh);

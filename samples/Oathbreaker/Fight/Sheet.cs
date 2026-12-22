@@ -26,7 +26,7 @@ internal sealed class Sheet
     private static readonly Mesh Box = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .8f) };
 
     /// <summary>All kinds that a sheet can show. A piece adds its own.</summary>
-    public static readonly Dictionary<string, Func<Kind>> Kinds = new() { ["knight"] = () => Swordsman.Kind, ["partner"] = Spar.Partner, ["strigoi"] = () => Strigoi.Kind, ["thrall-hook"] = () => Thralls.Hook, ["thrall-fork"] = () => Thralls.Fork, ["thrall-torch"] = () => Thralls.Torch, ["ilie"] = () => Brothers.Gate, ["matei"] = () => Brothers.Tower, ["toma"] = () => Brothers.Office };
+    public static readonly Dictionary<string, Func<Kind>> Kinds = new() { ["knight"] = () => Swordsman.Kind, ["partner"] = Spar.Partner, ["strigoi"] = () => Strigoi.Kind, ["thrall-hook"] = () => Thralls.Hook, ["thrall-fork"] = () => Thralls.Fork, ["thrall-torch"] = () => Thralls.Torch, ["ilie"] = () => Brothers.Gate, ["matei"] = () => Brothers.Tower, ["toma"] = () => Brothers.Office, ["radu"] = () => Radu.Duel, ["fury"] = () => Radu.Fury, ["dawn"] = () => Radu.Burning };
 
     private Sheet(string whole)
     {
