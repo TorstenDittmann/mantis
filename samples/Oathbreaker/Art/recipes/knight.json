@@ -100,12 +100,19 @@
           1,
           1,
           0
+        ],
+        "lining": [
+          0.07,
+          0.0055,
+          0.006,
+          0.9
         ]
       }
     }
   },
   "rigs": {
     "knight": "knight/knight.glb",
+    "knight_mid": "knight/knight_mid.glb",
     "knight_far": "knight/knight_far.glb"
   }
 }

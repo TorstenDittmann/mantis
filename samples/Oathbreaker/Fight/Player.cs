@@ -89,13 +89,13 @@ internal sealed class Player
 /// <summary>Draws the bodies of everyone who fights.</summary>
 internal sealed class Bodies
 {
-    private readonly Dictionary<Fighter, (SkinPose Whole, SkinPose? Far)[]> _poses = [];
+    private readonly Dictionary<Fighter, (SkinPose Whole, SkinPose Mid, SkinPose Far)[]> _poses = [];
     /// <summary>Models by the name of the kind. A kind without one shows the jointed figure.</summary>
-    public static readonly Dictionary<string, Func<SkinnedModel>> Models = new() { ["knight"] = () => Suit.Of("knight").Model, ["strigoi"] = () => Wardrobe.Shared.Body("strigoi", Frame.Strigoi), ["ilie"] = Brothers.Suit, ["toma"] = Brothers.Suit, ["matei"] = Brothers.Suit };
+    public static readonly Dictionary<string, Func<SkinnedModel>> Models = new() { ["knight"] = () => Suit.Of("knight").Model, ["strigoi"] = () => Wardrobe.Shared.Body("strigoi", Frame.Strigoi), ["ilie"] = Brothers.Suit, ["toma"] = Brothers.Suit, ["matei"] = Brothers.Suit, ["radu"] = () => Suit.Of("radu", Suit.Tarnish.Raven).Model };
     /// <summary>The kinds whose model holds no weapon yet. They get a plain sword and shield.</summary>
     public static readonly HashSet<string> Unarmed = [];
     /// <summary>Cloaks by the name of the kind.</summary>
-    public static readonly Dictionary<string, Drape> Cuts = new() { ["knight"] = Drape.Knight };
+    public static readonly Dictionary<string, Drape> Cuts = new() { ["knight"] = Drape.Knight, ["radu"] = Drape.Lord };
     private readonly Dictionary<Fighter, Cloak> _cloaks = [];
 
     /// <summary>Everybody's cloak hangs still again.</summary>
@@ -121,23 +121,29 @@ internal sealed class Bodies
         return Unarmed.Contains(kind.Name) ? [model(), Dummy.Arms(!kind.Paired)] : [model()];
     }
 
-    private const float Near = 8;
+    /// <summary>Metres up to which the full model and the middle one are drawn, up to which bodies cast shadows, and up to which anybody is drawn.</summary>
+    private const float Near = 6, Middle = 14, Shaded = 38, Seen = 75;
 
-    /// <summary>Everybody, seen from a point. The full model is only for those close to it, and its shadow never needs it.</summary>
+    /// <summary>Everybody, seen from a point. The full model is only for those close to it, and shadows never need it.</summary>
     public void Draw(Scene scene, World world, float blend, Vector3? eye = null)
     {
         if (_poses.Count > 0 && !_poses.ContainsKey(world.Hero)) _poses.Clear();
         foreach (var fighter in world.Fighters)
         {
+            var place = fighter.PlacementAt(blend); float far = eye is { } from ? Vector3.Distance(place.Translation, from) : 0; if (far > Seen) continue;
             if (!_poses.TryGetValue(fighter, out var poses))
-                _poses[fighter] = poses = [.. Parts(fighter.Kind).Select(m => (m.CreatePose(SkinningMode.Gpu), Suit.Lesser.TryGetValue(m, out var less) ? less.CreatePose(SkinningMode.Gpu) : null))];
-            var place = fighter.PlacementAt(blend); bool near = eye is not { } from || Vector3.DistanceSquared(place.Translation, from) < Near * Near;
+                _poses[fighter] = poses = [.. Parts(fighter.Kind).Select(m =>
+                {
+                    var whole = m.CreatePose(SkinningMode.Gpu); if (!Suit.Lesser.TryGetValue(m, out var less)) return (whole, whole, whole);
+                    var mid = less.Mid.CreatePose(SkinningMode.Gpu); return (whole, mid, less.Mid == less.Far ? mid : less.Far.CreatePose(SkinningMode.Gpu));
+                })];
             // The lord casts no shadow of his own, see Shade.
-            var pass = Shade.Leads(fighter) ? RenderPass.Color : RenderPass.Both;
-            foreach (var (whole, far) in poses)
+            bool shades = far < Shaded && !Shade.Leads(fighter);
+            foreach (var (whole, mid, last) in poses)
             {
-                void Show(SkinPose pose, RenderPass passes) { if (passes == RenderPass.None) return; pose.Blend(fighter.BonesBefore, fighter.Bones, blend); pose.AddTo(scene, place, Vector4.One, passes); }
-                if (far == null) Show(whole, pass); else { if (near) Show(whole, RenderPass.Color); Show(far, near ? pass & RenderPass.Shadow : pass); }
+                void Show(SkinPose pose, RenderPass passes) { pose.Blend(fighter.BonesBefore, fighter.Bones, blend); pose.AddTo(scene, place, Vector4.One, passes); }
+                var chosen = far < Near ? whole : far < Middle ? mid : last;
+                if (chosen == last) Show(last, shades ? RenderPass.Both : RenderPass.Color); else { Show(chosen, RenderPass.Color); if (shades) Show(last, RenderPass.Shadow); }
             }
             if (_cloaks.TryGetValue(fighter, out var cloak)) cloak.Draw(scene, blend);
         }
