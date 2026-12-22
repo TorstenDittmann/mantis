@@ -317,6 +317,7 @@ public sealed class SurfaceVertex
         SupportsMotionDepth = Motion.Contains("rasterProjection:", StringComparison.Ordinal)
             && MappedMotion.Contains("rasterProjection:", StringComparison.Ordinal);
         Accumulate = Check(accumulate, nameof(accumulate));
+        ReadsTextures = SamplesTextures(Color);
 
         static string Check(string wgsl, string argument)
         {
@@ -336,6 +337,11 @@ public sealed class SurfaceVertex
     // differently from opaque depth. They keep the separate motion pass.
     internal bool SupportsMotionDepth { get; }
     public string Accumulate { get; }
+    /// <summary>True when the function reads the surface's own or the project's global 2D textures.</summary>
+    public bool ReadsTextures { get; }
+
+    // Bind group 0 holds only the vertex stage's textures and samplers.
+    internal static bool SamplesTextures(string wgsl) => wgsl.Contains("@group(0)", StringComparison.Ordinal);
 
     internal IEnumerable<(string Key, string Code)> Programs =>
         Keys.Zip([Color, Mapped, Shadow, Cutout, Motion, MappedMotion, Accumulate]);

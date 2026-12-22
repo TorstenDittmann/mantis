@@ -625,7 +625,7 @@ public partial class GpuHost : IDisposable
         SurfaceMaps? previousMaps = null;
         nint bound = pipeline;
         Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[6];
-        ShaderMaterial? boundTextures = null;
+        ShaderMaterial? boundTextures = null, boundVertexTextures = null;
         // Debug captures name each draw of the main camera's color passes.
         bool debug = _debug != DebugView.None && lit && !shadow && !camera && active == null;
         if (debug) uniforms.Material.W = (float)_debug;
@@ -734,6 +734,11 @@ public partial class GpuHost : IDisposable
                 boundTextures = shading;
             }
             else if (!own) boundTextures = null;
+            if (moved && !ReferenceEquals(boundVertexTextures, shading))
+            {
+                BindVertexTextures(pass, shading!);
+                boundVertexTextures = shading;
+            }
             float soft = softPass ? batch.SoftDistance : 0;
             if (lit && (debug || previous != mesh.Surface || previousMaterial != mesh.Material || previousShading != shading ||
                 previousSoft != soft))
