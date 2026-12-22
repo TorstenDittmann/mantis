@@ -7,7 +7,8 @@
 //   2: constant acceleration (gravity plus drag times wind), age at the first contact
 //   3: velocity after the contact, end color packed as three squared bytes
 // i.instance: start color and size.
-// drift: drag per second, opacity exponent, stretch seconds and lighting (0 glows, 1 is lit).
+// drift: drag per second, opacity exponent, stretch seconds and lighting (0 glows, 1 is lit). Puffs and haze
+// (puff.glsl, haze.glsl) read noise cells across a puff in place of the lighting.
 // ground: unit normal and offset of the collision plane, zero without a collision.
 // grow, wane: size and opacity multipliers at ages 0, 1/3, 2/3 and 1 of the lifetime.
 
@@ -80,6 +81,15 @@ void vertex(inout Vertex v, VertexInput i) {
         right = cross(up, forward);
     }
     float stretch = drift.z > 0. ? min(size * 4., speed * drift.z) : 0.;
+#ifdef MATERIAL_PUFF
+    // A puff is a ball. Draw it where its front is, at the same size on screen, so a wall that passes through the
+    // ball hides only what lies behind the wall. Fade it before the eye enters it.
+    float pull = min(size * .5, range * .5), shrink = range > 1e-6 ? (range - pull) / range : 1.;
+    p -= forward * pull;
+    size *= shrink;
+    stretch *= shrink;
+    opacity *= smoothstep(.3, 1., range / max(size, 1e-6));
+#endif
     v.position = p + right * (i.local.x * size) + up * (i.local.y * (size + stretch));
     // A rounded normal, so lit particles shade like small puffs.
     v.normal = normalize(right * i.local.x + up * i.local.y - forward * .6);

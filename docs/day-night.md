@@ -20,7 +20,7 @@ public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     var scene = new Scene
     {
         ViewProjection = Camera(aspect),
-        Lighting = new(Lighting.DirectionalShadow(Center, sky.LightDirection, 40), new(Eye, Tick / 60f), default, default, default),
+        Lighting = new(Lighting.DirectionalShadow(Center, sky.LightDirection, 40), new(Eye, Tick / 60f), new(0, 1, 0, 1), default, default),
         SunShadows = new SunShadows { Distance = 60 },
         Atmosphere = new Atmosphere { Density = .004f }      // Optional.
     };
