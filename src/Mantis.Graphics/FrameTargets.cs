@@ -72,7 +72,7 @@ public partial class GpuHost
                 + (_refractionColor != 0 ? colorBytes : 0)
                 + (_multisampleColor != 0 ? LitSamples * colorBytes : 0) + (_multisampleDepth != 0 ? LitSamples * 4 : 0);
             return pixels * bytesPerPixel + ViewBytes + SunTargetBytes + BloomBytes + TemporalBytes + EffectBytes + ReflectionBytes
-                + AccumulationBytes + OutputBytes
+                + AccumulationBytes + OutputBytes + AtmosphereBytes
                 + (_localAtlas != 0 ? 4L * TileSize * TileSize * LocalLightBuffer.Columns * LocalLightBuffer.Rows : 0);
         }
     }

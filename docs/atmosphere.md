@@ -34,6 +34,7 @@ Set `Lighting.Haze.W` to zero when you use the atmosphere. Otherwise surfaces re
 | `LocalLights` | 1 | Scale for scattered point and spot lights, times the `Scatter` of [each light](local-lights.md#choose-intensity-range-and-cone). |
 | `Distance` | 80 | Longest marched path. Surfaces and sky beyond it get the fog of this distance. |
 | `Steps` | 0 | Samples per pixel. Zero uses the quality tier: 12 for review, 24 for standard and auto, 48 for cinematic. |
+| `HalfResolution` | false | One ray for each 2 x 2 pixels instead of one for every pixel, for about a quarter of the samples. See [Half resolution](#half-resolution). |
 | `Volumes` | none | Up to eight spheres of smoke. Density fades to zero at the radius. Billows move with `Drift` in units per second. |
 | `Clouds` | null | A cloud slab between `Base` and `Base + Thickness`, moved by `Wind` in units per second. |
 
@@ -45,11 +46,17 @@ All motion follows `Lighting.EyeTime.W`. Pass the tick's game time, not a wall c
 
 The plan adds `Atmosphere`, which runs after transparent draws and before post-processing. It reads the camera depth, which the opaque pass provides, or the `Depth` prepass when contact shadows, occlusion or reflections need one anyway. One full-screen triangle marches each view ray from the eye to that depth or to `Distance`. Each sample adds the fog, the volumes, sunlight from the shadow map, cloud transmittance, sky light and the local lights listed in the pixel's light cluster. Light scattered over a step is integrated against that step's extinction. The pass blends `world × transmittance + scattered light` over the world.
 
-A screen-locked dither offsets the first sample of each pixel. A still camera sees the same offsets every frame, so fog does not flicker. Neighboring pixels cover the gaps between steps, which leaves fine grain at 12 steps instead of bands.
+A screen-locked dither offsets the first sample of each pixel. A still camera sees the same offsets every frame, so fog does not flicker. Neighboring pixels cover the gaps between steps, which leaves fine grain at 12 steps instead of bands. With [temporal anti-aliasing](temporal-antialiasing.md) the offset moves by eighths of a step from frame to frame, so the grain round bright lamps averages away. The sun's shadow and the cloud shadow are only looked up when sunlight reaches the fog, so a scene with `SunIntensity` 0 does not pay for them.
 
 Sky pixels beyond the fog also march the cloud slab with half the steps. Clouds fade out near the horizon.
 
 An HDR world adds linear light before exposure and grading. An 8-bit world holds display colors, so the fog blends as a display color, like the old haze. Its strength is one minus the transmittance.
+
+### Half resolution
+
+`HalfResolution` marches one ray for each 2 x 2 pixels into a half-size RGBA16F image. The pass over the world then blends the four rays around each pixel. A ray counts when little fog lies between its end and the pixel's own surface, so a tree in front of far mountains keeps a sharp edge. A pixel that no ray fits, such as a thin twig, is marched on its own. Clouds in the sky, rain and snow are drawn at full resolution.
+
+Edges of light shafts and of lamp beams get about a pixel softer, and the grain between steps gets finer. Use it for wide, soft fog at 1080p and above. Hosts without RGBA16F targets march every pixel. `AtmosphereHalfResolution` on the host says whether the last frame used it.
 
 ## Limits
 
@@ -62,7 +69,7 @@ An HDR world adds linear light before exposure and grading. An 8-bit world holds
 
 ## Cost
 
-Each sample takes one shadow map tap. Clouds add three noise lookups, a volume adds two and a local light adds one record read. The march runs at full resolution.
+Each sample takes one shadow map tap. Clouds add three noise lookups, a volume adds two and a local light adds one record read. The march runs at full resolution unless `HalfResolution` is set.
 
 Median frame times at 1280 × 720 for the [doorway](../tests/atmosphere-fixture.cs) on llvmpipe 20.1 (software Vulkan, review quality, cascades), measured on the earlier SDL host:
 
@@ -77,7 +84,7 @@ Clouds at 48 steps measured 296 ms. A smoke volume with a lantern doubled the 48
 
 ## Verify
 
-`AtmosphereTests` cover the plan, validation and the uniform layout. The [doorway test](../tests/atmosphere-smoke.cs) renders a wall with a sunlit doorway on the desktop and in the browser. It integrates the same fog for every pixel on the CPU, with 600 samples and analytic occlusion by the wall, and composes it over the host's own fog-free frame. It compares 4 × 4 blocks at 12, 24 and 48 steps, without sunlight and with the single map. It then checks the shafts, cloud shadows and their motion, exact repeats, smoke, a lantern, scenes without a sun direction, HDR and desktop against browser, and prints the median frame time for each tier.
+`AtmosphereTests` cover the plan, validation and the uniform layout. The [doorway test](../tests/atmosphere-smoke.cs) renders a wall with a sunlit doorway on the desktop and in the browser. It integrates the same fog for every pixel on the CPU, with 600 samples and analytic occlusion by the wall, and composes it over the host's own fog-free frame. It compares 4 × 4 blocks at 12, 24 and 48 steps, without sunlight and with the single map. It holds half resolution to the same reference and compares it with full resolution pixel by pixel. It checks that temporal anti-aliasing removes the grid of steps in a lamp's glow. It then checks the shafts, cloud shadows and their motion, exact repeats, smoke, a lantern, scenes without a sun direction, HDR and desktop against browser, and prints the median frame time for each tier.
 
 ```sh
 dotnet run tests/atmosphere-smoke.cs -- --out artifacts/atmosphere

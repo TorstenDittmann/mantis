@@ -13,7 +13,8 @@ using Mantis.Native;
 namespace Mantis.Probe;
 
 // A sunlit doorway in fog. Frame fields: variant, steps (zero picks the host tier), shadow mode
-// (0 single map, 1 cascades), clouds, time in ticks, HDR.
+// (0 single map, 1 cascades), clouds, time in ticks, HDR, half resolution,
+// frames of temporal anti-aliasing before the picture. The last two may be left out.
 internal static partial class Program
 {
     internal const int Clear = 0, Fog = 1, Smoke = 2, Dark = 3, SunlessClear = 4, Sunless = 5, SunlessLamp = 6;
@@ -40,6 +41,7 @@ internal static partial class Program
     {
         int variant = f[0], steps = f[1], cascades = f[2], clouds = f[3], ticks = f[4], hdr = f[5];
         float seconds = ticks / 60f;
+        bool half = f.Length > 6 && f[6] != 0;
         // An indoor scene has a zero sun direction. Its default-material wall also reads the cloud shadow.
         bool sunless = variant >= SunlessClear;
         var result = new Scene
@@ -50,6 +52,7 @@ internal static partial class Program
                 new(Eye, seconds), new(sunless ? default : ToSun, 1), default, default),
             ClearColor = new(.2f, .25f, .3f, 1),
             HdrExposure = hdr != 0 ? 0 : null,
+            Temporal = Warm(f) != 0 ? new TemporalAntialiasing() : null,
         };
         if (cascades != 0)
             result.SunShadows = new SunShadows { Cascades = 3, Distance = 40, Resolution = 1024, ContactLength = 0 };
@@ -58,7 +61,7 @@ internal static partial class Program
             result.Atmosphere = new Atmosphere
             {
                 Density = variant == Smoke ? .01f : .06f, Falloff = 0, Albedo = new(.9f, .9f, .9f), Anisotropy = .5f,
-                SunIntensity = variant == Dark ? 0 : 1, Ambient = sunless ? new(.1f, .2f, .2f) : new(.02f, .02f, .025f), Distance = 40, Steps = steps,
+                SunIntensity = variant == Dark ? 0 : 1, Ambient = sunless ? new(.1f, .2f, .2f) : new(.02f, .02f, .025f), Distance = 40, Steps = steps, HalfResolution = half,
                 LocalLights = variant is Smoke or SunlessLamp or HalfScatter or NoScatter ? 1 : variant == HalfLights ? .5f : 0,
                 Volumes = variant == Smoke
                     ? [new FogVolume(new(-2, 1.2f, 3), 1.4f, 1.5f, new(.6f, .6f, .6f)) { Drift = new(0, .4f, .1f) }]
@@ -83,12 +86,18 @@ internal static partial class Program
         return result;
     }
 
+    private static int Warm(int[] f) => f.Length > 7 ? f[7] : 0;
+
 #if WEB
     private static readonly WebRenderer Renderer = new();
     public static void Main() { }
 
     [JSExport]
-    public static void Render(int width, int height, int[] frame) => Renderer.Render(Build(width, height, frame));
+    public static void Render(int width, int height, int[] frame)
+    {
+        for (int i = 1; i < Warm(frame); i++) Renderer.Render(Build(width, height, frame));
+        Renderer.Render(Build(width, height, frame));
+    }
 #else
     // Usage: width height quality repeats frame... Each frame prints its plan, steps and the median
     // wall time over the repeats, measured to an idle GPU.
@@ -100,6 +109,7 @@ internal static partial class Program
         {
             var frame = args[i + 4].Split(',').Select(int.Parse).ToArray();
             var scene = Build(width, height, frame);
+            for (int w = 1; w < Warm(frame); w++) host.Draw(scene);
             host.Draw(scene, $"{i}.png");
             var times = new double[repeats];
             for (int r = 0; r < repeats; r++)

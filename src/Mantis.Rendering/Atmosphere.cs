@@ -33,6 +33,12 @@ public sealed record Atmosphere
     public float Distance { get; init; } = 80;
     /// <summary>Samples per pixel along the view ray. Zero selects the host's quality tier: 12, 24 or 48.</summary>
     public int Steps { get; init; }
+    /// <summary>
+    /// March one ray for each 2 x 2 pixels and blend the pixels from the four rays around them, about a quarter
+    /// of the samples. Pixels where all four rays end behind or in front of too much fog are marched on their own.
+    /// Edges of light shafts and lamp beams get about a pixel softer. Clouds, rain and snow keep full resolution.
+    /// </summary>
+    public bool HalfResolution { get; init; }
     /// <summary>Spherical smoke volumes, at most <see cref="MaxVolumes"/>.</summary>
     public FogVolume[] Volumes { get; init; } = [];
     /// <summary>Optional moving cloud layer. It shadows lit surfaces and the fog.</summary>
@@ -136,7 +142,7 @@ public sealed record CloudLayer
 /// Shared native and browser uniform data for the atmosphere pass, std140 like fog.frag: the inverse
 /// camera, the single sun map, eye and time, sun and exposure, fog color and density, fog shape,
 /// lighting, ambient with the volume count, the cloud layer and motion, then three vectors per volume and
-/// the color of sunlight.
+/// the color of sunlight with the pass.
 /// The cloud vectors also follow the cascades in the lit block, so surfaces get the same cloud shadows.
 /// </summary>
 public sealed class AtmosphereBuffer
@@ -148,6 +154,12 @@ public sealed class AtmosphereBuffer
     public const int StepsOffset = 50;
     /// <summary>Offset of the output flag: one when the world stores linear HDR color.</summary>
     public const int LinearOffset = 51;
+    /// <summary>
+    /// Offset of the pass: 0 marches and blends every pixel, 1 marches one ray for each 2 x 2 pixels
+    /// and 2 blends those over the world. <see cref="Update"/> writes 0. The fraction moves the first sample of
+    /// every ray, see <see cref="PhaseOf"/>.
+    /// </summary>
+    public const int PassOffset = Floats - 1;
     public float[] Data { get; } = new float[Floats];
     /// <summary>True when the last update found Scene.Atmosphere.</summary>
     public bool Active { get; private set; }
@@ -191,6 +203,12 @@ public sealed class AtmosphereBuffer
         if (Data[StepsOffset] == 0) Data[StepsOffset] = Atmosphere.StepsFor(quality);
         Data[LinearOffset] = linear ? 1 : 0;
     }
+
+    /// <summary>
+    /// Share of a step by which a frame of temporal anti-aliasing moves the first sample. Eight frames, one round
+    /// of the camera's jitter, cover the step evenly, and each frame lands far from the one before.
+    /// </summary>
+    public static float PhaseOf(int frame) => ((frame & 1) << 2 | frame & 2 | (frame & 4) >> 2) / 8f;
 
     private void Write(int offset, Vector4 v) =>
         (Data[offset], Data[offset + 1], Data[offset + 2], Data[offset + 3]) = (v.X, v.Y, v.Z, v.W);

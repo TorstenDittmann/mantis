@@ -11,7 +11,7 @@ using Mantis.TestSupport;
 const int Width = 240, Height = 160;
 const int Clear = 0, Fog = 1, Smoke = 2, Dark = 3, SunlessClear = 4, Sunless = 5, SunlessLamp = 6;
 const int HalfScatter = 7, HalfLights = 8, NoScatter = 9, NoLights = 10;
-// variant, steps (zero for the host tier), cascades, clouds, ticks, HDR
+// variant, steps (zero for the host tier), cascades, clouds, ticks, HDR, half resolution, temporal frames
 int[][] frames =
 [
     [Clear, 48, 1, 0, 0, 0], [Fog, 48, 1, 0, 0, 0], [Fog, 24, 1, 0, 0, 0], [Fog, 12, 1, 0, 0, 0],
@@ -20,6 +20,8 @@ int[][] frames =
     [Smoke, 48, 1, 0, 0, 0], [Clear, 48, 1, 0, 0, 1], [Fog, 48, 1, 0, 0, 1], [Fog, 0, 1, 0, 0, 0],
     [SunlessClear, 48, 0, 0, 0, 0], [Sunless, 48, 0, 0, 0, 0], [Sunless, 48, 0, 1, 0, 0], [SunlessLamp, 48, 0, 0, 0, 0],
     [HalfScatter, 48, 0, 0, 0, 0], [HalfLights, 48, 0, 0, 0, 0], [NoScatter, 48, 0, 0, 0, 0], [NoLights, 48, 0, 0, 0, 0],
+    [Fog, 48, 1, 0, 0, 0, 1], [Fog, 24, 1, 0, 0, 0, 1], [Fog, 12, 1, 0, 0, 0, 1], [Smoke, 48, 1, 0, 0, 0, 1],
+    [Fog, 48, 1, 1, 0, 1, 1], [Fog, 48, 1, 1, 0, 1], [SunlessLamp, 12, 0, 0, 0, 0, 0, 1], [SunlessLamp, 12, 0, 0, 0, 0, 0, 32], [SunlessLamp, 256, 0, 0, 0, 0],
 ];
 (int Steps, int Index)[] tiers = [(12, 3), (24, 2), (48, 1)];
 // Reference blocks may differ from the GPU by this much per channel, in 8-bit steps, by step count.
@@ -304,6 +306,29 @@ List<Rgb> Verify(string nativeDir, JsonNode[] results, string? output, bool nati
     var hdr = Enumerable.Range(0, pixels).Count(p => PixelMax(arrays[13], arrays[12], p) > 20);
     Check.That(hdr > 2000, (name, "hdr", hdr));
     Check.That((string?)results[13]["format"] == "rgba16f", (name, (string?)results[13]["format"]));
+    // Half resolution holds the same reference, and keeps the edges of the wall, smoke, clouds and HDR.
+    foreach (var (steps, index) in new[] { (48, 23), (24, 24), (12, 25) })
+    {
+        var error = BlockErrors(Blocks(arrays[index], 3), expectedSun, mask).Max();
+        // A block holds four rays instead of sixteen, so it averages less of the noise between steps.
+        Check.That(error <= tolerance[steps] + 1, (name, "half resolution", steps, error));
+        reports.Add($"half resolution {steps} steps max {error:0.00}");
+    }
+    foreach (var (half2, full2) in new[] { (23, 1), (26, 11), (27, 28) })
+    {
+        var apart = Enumerable.Range(0, pixels).Select(p => PixelMax(arrays[half2], arrays[full2], p)).ToArray();
+        var over = apart.Count(a => a > 8);
+        Check.That(over <= pixels / 200 && apart.Average() < 1.5, (name, "half resolution", half2, over, apart.Average(), apart.Max()));
+        reports.Add($"half against full {over} px over 8, mean {apart.Average():0.00}");
+    }
+
+    // Twelve steps show as a grid in the lamp's core. Temporal anti-aliasing moves them and averages it away.
+    double Grid(double[] image) => Enumerable.Range(light.Y - 4, 9).SelectMany(y => Enumerable.Range(light.X - 4, 9).Select(x =>
+        PixelMax(image, arrays[31], y * Width + x))).Average();
+    var (grid, smooth) = (Grid(arrays[29]), Grid(arrays[30]));
+    Check.That(grid > 4 && smooth < .65 * grid, (name, "lamp grid", grid, smooth));
+    reports.Add($"lamp grid {grid:0.00}, with temporal anti-aliasing {smooth:0.00}");
+
     Console.WriteLine($"{name}: reference blocks {mask.Count(m => m)}: {string.Join(", ", reports)}");
     Console.WriteLine($"{name}: shafts {shafts.Length} blocks brighter by >= {shafts.Min():0.0} than {shade.Length} shaded; "
         + $"cloud shadow {cloudShadow} px; one tick changed {tickCount} px, two seconds {movedCount} px");
