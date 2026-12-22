@@ -23,6 +23,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 
 - Shared [WebGPU renderer](render-graph.md) for desktop and browser, with 2D sprites, 3D meshes and instancing
 - [Camera rigs](cameras.md) with follow and aim constraints, wall avoidance, blends and cuts
+- [Cinematic timeline](timeline.md) for cutscenes with shots, character clips, sound and effects that can be paused and skipped
 - [Multiple cameras](camera-views.md), render textures, picture-in-picture views and lens effects
 - [Cascaded sun shadows](sun-shadows.md), contact shadows and shadow maps for [point lights and spotlights](local-lights.md)
 - [Image-based lighting](environment-lighting.md), [reflection probes](reflections.md), screen-space reflections and ambient occlusion

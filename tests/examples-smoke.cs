@@ -360,9 +360,16 @@ return await Check.Run(() =>
             Check.That((double)State(frames, frames.Count - 1)[$"crate-{i}"]!["z"]! > 6, i);
         }
     }
+    {
+        // Skips and seeks are measured by tests/portcullis-smoke.cs.
+        var (_, frames) = Replay("Portcullis", 1327);
+        Check.Equal("109:cutscene 259:light 285:light 439:unlatch 669:open 769:watched", string.Join(" ",
+            Timeline(frames).Split(' ').Where(e => !e.EndsWith("clank"))));
+        Check.That(!(bool)State(frames, 768)["traveller"]!["control"]! && (bool)State(frames, 769)["traveller"]!["control"]!, "control");
+    }
     // The generators for these films previously collapsed whole rows of triangles.
     foreach (var name in new[] { "Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold",
-        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Tinderbox", "Cloister", "Courtyard", "Ridgeway", "Overland", "Tidewater", "Tumbledown" })
+        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Tinderbox", "Cloister", "Courtyard", "Ridgeway", "Overland", "Tidewater", "Tumbledown", "Portcullis" })
     {
         var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", name), "--no-build", "--tick", 60],
             Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
@@ -371,7 +378,7 @@ return await Check.Run(() =>
         Check.That(!Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (name, report["issues"]));
     }
     Console.WriteLine("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, " +
-        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Tinderbox, Cloister, Courtyard, Ridgeway, Overland, Tidewater, Tumbledown and the Drillyard drill.");
+        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Tinderbox, Cloister, Courtyard, Ridgeway, Overland, Tidewater, Tumbledown, Portcullis and the Drillyard drill.");
     return Task.CompletedTask;
 });
 

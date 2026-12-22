@@ -221,6 +221,8 @@ public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
 
 Copy `_bones` into `_before` after a reset or a restored checkpoint. A clip that only depends on time needs no copies: sample it at `TickAt(blend) / 60`.
 
+For clips in a cutscene that fade in from the animator and out to it, see the [cinematic timeline](timeline.md#characters).
+
 ## Retarget clips
 
 A `Retargeter` turns the clips of one skeleton into clips of another with different proportions, bone names, bind pose and local axes. It runs once, when the game loads. The result is ordinary clips that work with poses, blend spaces and layers.
