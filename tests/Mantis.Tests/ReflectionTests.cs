@@ -185,6 +185,16 @@ public sealed class ReflectionTests
     }
 
     [Fact]
+    public void HalfResolutionOcclusionTracesEverySecondPixel()
+    {
+        var buffer = new ReflectionBuffer();
+        var scene = Lit();
+        scene.AmbientOcclusion = new AmbientOcclusion(.25f) { HalfResolution = true };
+        buffer.Begin(scene, 8, 8, 0, null);
+        Assert.Equal(2, buffer.Occlusion[39]);
+    }
+
+    [Fact]
     public void HistoryResetsOnStartResizeFormatCutRequestAndSettings()
     {
         var buffer = new ReflectionBuffer();
@@ -267,6 +277,7 @@ public sealed class ReflectionTests
         Assert.Equal([1f, 2f, 3f, .5f, 4f, 5f, 6f, 2f], buffer.Data.AsSpan(80, 8).ToArray());
         Assert.Equal(12, (int)buffer.Occlusion[34]);
         Assert.Equal(.25f, buffer.Occlusion[32]);
+        Assert.Equal(1, buffer.Occlusion[39]);
 
         buffer.SetPass(occlusion: true, reflections: true);
         Assert.Equal([1f, 1f], buffer.Data.AsSpan(ReflectionBuffer.FlagsOffset, 2).ToArray());

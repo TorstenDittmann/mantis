@@ -36,7 +36,7 @@ internal sealed class View
             _scene.ReflectionProbes.Add(new(Night.Look(Street.At(0, z, 1.4f)), Street.At(0, z, 4), new(Street.HalfWidth + 1, 4.4f, 11), 3));
         _scene.HdrExposure = 1;
         _scene.Grading = new(-.04f, 0, 1.08f, 1.02f);
-        _scene.AmbientOcclusion = new(.5f, 1.1f, 6);
+        _scene.AmbientOcclusion = new(.5f, 1.1f, 6) { HalfResolution = true };
         _scene.Reflections = new ScreenReflections(1, 22, 0, MaxRoughness: .5f);
         _scene.Bloom = new(1.4f, .3f, .7f);
         _scene.Temporal = new(.9f);

@@ -13,7 +13,7 @@ using Mantis.Native;
 namespace Mantis.Probe;
 
 internal sealed record Shot(string Name, float[] Eye, float[] Target, bool Occlusion, bool Reflections, bool Probes,
-    float ProbeShift, float[]? Occluder, bool Mirror, bool Hdr, bool Seek, bool Temporal);
+    float ProbeShift, float[]? Occluder, bool Mirror, bool Hdr, bool Seek, bool Temporal, bool Half);
 internal sealed record Study(int Width, int Height, Shot[] Shots);
 internal sealed record Report(string Name, Dictionary<string, float[]> Points, float[] Mirror, float[] Pillar,
     float ProbeWeight);
@@ -90,7 +90,7 @@ internal static partial class Program
         scene.Lighting = new Lighting(Matrix4x4.Identity, new(eye, 0), new(0, 0, 0, 1), default, default);
         scene.Environment = new EnvironmentLighting(_sky);
         scene.HdrExposure = shot.Hdr ? 0 : null;
-        scene.AmbientOcclusion = shot.Occlusion ? new AmbientOcclusion(.6f, 1.5f) : null;
+        scene.AmbientOcclusion = shot.Occlusion ? new AmbientOcclusion(.6f, 1.5f) { HalfResolution = shot.Half } : null;
         scene.Reflections = shot.Reflections ? new ScreenReflections() : null;
         scene.Temporal = shot.Temporal ? new TemporalAntialiasing() : null;
         if (shot.Probes)

@@ -11,6 +11,7 @@ public partial class GpuHost
     // Raw and blurred ambient occlusion, the previous frame's world and the previous camera depth.
     private nint _occlusionRaw, _occlusion, _occlusionPipeline, _reflectionHistory, _previousSceneDepth;
     private (int Width, int Height) _occlusionShape;
+    private int _occlusionStride = 1;
     private (int Width, int Height, GPUTextureFormat Format) _reflectionShape;
     private (int Width, int Height) _previousDepthShape;
     private bool _reflectionsDrawn;
@@ -29,9 +30,12 @@ public partial class GpuHost
     public int ReflectionProbes => _reflections.Probes;
     /// <summary>Depth tests per reflection ray and occlusion samples per pixel in the last frame. Zero when off.</summary>
     public int ReflectionSteps => _reflections.Requested ? (int)_reflections.Data[66] : 0;
+    /// <summary>True when the last frame traced occlusion for one of each 2 x 2 pixels.</summary>
+    public bool OcclusionHalfResolution => _occlusion != 0 && _occlusionStride == 2;
     public int OcclusionSamples => _occlusion != 0 ? (int)_occlusionData[34] : 0;
 
-    private long ReflectionBytes => (_occlusion != 0 ? 8L * _occlusionShape.Width * _occlusionShape.Height : 0)
+    private long ReflectionBytes => (_occlusion != 0 ? 4L * _occlusionShape.Width * _occlusionShape.Height
+            + 4L * ((_occlusionShape.Width + _occlusionStride - 1) / _occlusionStride) * ((_occlusionShape.Height + _occlusionStride - 1) / _occlusionStride) : 0)
         + (_reflectionHistory != 0 ? (long)_reflectionShape.Width * _reflectionShape.Height
             * (_reflectionShape.Format == FloatColor ? 8 : 4) + 4L * _previousDepthShape.Width * _previousDepthShape.Height : 0);
 
@@ -42,12 +46,14 @@ public partial class GpuHost
         _reflections.Begin(scene, RenderWidth, RenderHeight, _worldFormat == FloatColor ? 1 : 0, Quality, _keepHistory);
         if (plan.Has(FrameStage.Occlusion))
         {
-            if (_occlusion == 0 || _occlusionShape != (RenderWidth, RenderHeight))
+            int stride = scene.AmbientOcclusion!.Value.HalfResolution ? 2 : 1;
+            if (_occlusion == 0 || _occlusionShape != (RenderWidth, RenderHeight) || _occlusionStride != stride)
             {
                 ReleaseOcclusionTargets();
                 _occlusionPipeline = _occlusionPipeline != 0 ? _occlusionPipeline
                     : CreatePipeline("ssao", 2, post: true, format: Rgba);
-                _occlusionRaw = Target(RenderWidth, RenderHeight, Rgba, SampledColor);
+                _occlusionRaw = Target((RenderWidth + stride - 1) / stride, (RenderHeight + stride - 1) / stride, Rgba, SampledColor);
+                _occlusionStride = stride;
                 _occlusion = Target(RenderWidth, RenderHeight, Rgba, SampledColor);
                 _occlusionShape = (RenderWidth, RenderHeight);
             }
