@@ -155,7 +155,7 @@ public sealed partial class Assets
     {
         get { lock (_loads) return _loads.Values.Where(l => l.IsCompleted).Select(l => l.Group).ToArray(); }
     }
-    /// <summary>Where the files come from: embedded, directory, packs or callback.</summary>
+    /// <summary>Where the files come from: embedded, directory, packs, files or callback.</summary>
     public string Source => _source.Kind;
 
     /// <summary>

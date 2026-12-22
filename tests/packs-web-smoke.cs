@@ -1,5 +1,7 @@
-// Export one project for the browser with asset packs and with embedded assets. The packed page fetches core.mpak
-// before the game starts and town.mpak only when the game loads that group, and both pages report the same assets.
+// Export one project for the browser with separate asset files, with asset packs and with embedded assets. The
+// separate files and the packs of the town group arrive only when the game loads that group, and all three pages
+// report the same assets. A damaged file is fetched again, and a second visit takes every file from the cache.
+// Then draw one tick of Threshold with streamed textures and with embedded ones, which must match exactly.
 // Usage: dotnet run tests/packs-web-smoke.cs
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
@@ -49,7 +51,9 @@ return await Check.Run(async () =>
     File.WriteAllText(Path.Combine(assets, "manifest.json"), manifest.ToJsonString());
     File.WriteAllText(Path.Combine(assets, "packs.json"), """{ "groups": { "town": ["town/"] } }""");
 
-    var packed = JsonNode.Parse(Invoke("export", "web", "--project", project, "--out", Path.Combine(project, "packed"), "--no-aot"))!;
+    var separate = JsonNode.Parse(Invoke("export", "web", "--project", project, "--out", Path.Combine(project, "separate"), "--no-aot"))!;
+    Check.Equal("files", (string?)separate["assets"]);
+    var packed = JsonNode.Parse(Invoke("export", "web", "--project", project, "--out", Path.Combine(project, "packed"), "--no-aot", "--assets", "packs"))!;
     Check.Equal("packs", (string?)packed["assets"]);
     Check.That(File.Exists(Path.Combine(project, "packed", "assets", "core.mpak")) && File.Exists(Path.Combine(project, "packed", "assets", "town.mpak")), packed);
     var embedded = JsonNode.Parse(Invoke("export", "web", "--project", project, "--out", Path.Combine(project, "embedded"), "--no-aot", "--assets", "embedded"))!;
@@ -63,7 +67,7 @@ return await Check.Run(async () =>
     var (playwright, browser) = await Browser.Launch();
     using var _ = playwright;
     await using var __ = browser;
-    foreach (var (site, expected) in new[] { ("packed", "mantis-packs packs 6 1 1"), ("embedded", "mantis-packs embedded 6 1 1") })
+    foreach (var (site, expected) in new[] { ("separate", "mantis-packs files 6 1 1"), ("packed", "mantis-packs packs 6 1 1"), ("embedded", "mantis-packs embedded 6 1 1") })
     {
         var page = await browser.NewPageAsync();
         page.SetDefaultTimeout(90000);
@@ -84,7 +88,45 @@ return await Check.Run(async () =>
         lock (requests) fetched = requests.Where(r => r.EndsWith(".mpak", StringComparison.Ordinal)).ToArray();
         Check.Equal(site == "packed" ? $"/{site}/assets/core.mpak,/{site}/assets/town.mpak" : "",
             string.Join(',', fetched));
+        if (site == "separate")
+        {
+            // The hut is the last file, because only LoadGroup asks for it.
+            string index = Directory.GetFiles(Path.Combine(project, site, "assets"), "*.json").Single();
+            var files = JsonNode.Parse(File.ReadAllText(index))!["files"]!.AsArray();
+            string hut = (string)files.Single(f => (string?)f!["path"] == "town/hut.obj")!["file"]!;
+            lock (requests) fetched = requests.Where(r => r.EndsWith(".bin", StringComparison.Ordinal)).ToArray();
+            Check.Equal(files.Count, fetched.Length);
+            Check.Equal($"/{site}/assets/{hut}", fetched[^1]);
+            // A second visit asks the server for no asset.
+            await page.ReloadAsync();
+            await page.WaitForFunctionAsync("document.body.dataset.ready === 'true' && window.mantisAssets.files === " + files.Count);
+            Check.Equal(files.Count, await page.EvaluateAsync<int>(
+                "performance.getEntriesByType('resource').filter(e => e.name.endsWith('.bin') && e.transferSize === 0).length"));
+            // The first answer for the hut is damaged. The page asks again.
+            int asked = 0;
+            await page.RouteAsync("**/" + hut, route => asked++ == 0 ? route.FulfillAsync(new() { BodyBytes = [1, 2, 3] }) : route.ContinueAsync());
+            await page.ReloadAsync();
+            await page.WaitForFunctionAsync("document.body.dataset.ready === 'true' && window.mantisAssets.files === " + files.Count);
+            Check.Equal(2, asked);
+        }
         await page.CloseAsync();
     }
-    Console.WriteLine("The packed page fetched core.mpak at start and town.mpak on LoadGroup; the embedded page matched it.");
+
+    string threshold = Path.Combine(Repo.Root, "samples", "Threshold");
+    var frames = new List<byte[]>();
+    foreach (string kind in (string[])["files", "embedded"])
+    {
+        Invoke("export", "web", "--project", threshold, "--out", Path.Combine(project, "threshold-" + kind), "--no-aot", "--assets", kind);
+        var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 640, Height = 360 } });
+        page.SetDefaultTimeout(180000);
+        await page.GotoAsync(Browser.Capture($"{server.Url}threshold-{kind}/index.html?tick=60"));
+        await page.WaitForFunctionAsync("document.body.dataset.ready === 'true'");
+        frames.Add(await Browser.FramePng(page));
+        if (kind == "files")
+            Check.That(await page.EvaluateAsync<bool>("(({ expected, applied, missed }) => expected > 0 && applied === expected && missed === 0)(window.mantisAssets.textures)"),
+                await page.EvaluateAsync<string>("JSON.stringify(window.mantisAssets)"));
+        await page.CloseAsync();
+    }
+    Check.That(frames[0].AsSpan().SequenceEqual(frames[1]), "Threshold with streamed textures differs from the embedded build");
+    Console.WriteLine("Separate files and packs loaded the town on LoadGroup and matched the embedded page. Streamed textures drew the embedded picture.");
 });

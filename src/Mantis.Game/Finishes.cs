@@ -11,6 +11,7 @@ namespace Mantis.Game;
 /// </summary>
 public static class Finishes
 {
+    internal const string Folder = "Finishes/";
     private static readonly ConcurrentDictionary<(Assembly, string), SurfaceMaps?> Cache = new();
 
     /// <summary>
@@ -20,13 +21,15 @@ public static class Finishes
     public static SurfaceMaps? Find(Assembly assembly, string id, int anisotropy = 8) =>
         Cache.GetOrAdd((assembly, id), key =>
         {
+            var source = Assets.SourceOf(key.Item1);
             Atlas? Read(string suffix)
             {
-                string want = $"Assets/Finishes/{key.Item2}.{suffix}.mtex";
-                string? name = key.Item1.GetManifestResourceNames().FirstOrDefault(n => n.Replace('\\', '/') == want);
-                if (name == null) return null;
-                using var stream = key.Item1.GetManifestResourceStream(name)!;
-                return new Atlas(PreparedTexture.Load(stream));
+                string path = $"{Folder}{key.Item2}.{suffix}.mtex";
+                using var stream = source.Open(path);
+                if (stream == null) return null;
+                var image = new Atlas(PreparedTexture.Load(stream));
+                AssetStream.Loaded(stream, image);
+                return image;
             }
             if (Read("color") is not { } color || Read("normal") is not { } normal || Read("orm") is not { } orm) return null;
             return new SurfaceMaps(
