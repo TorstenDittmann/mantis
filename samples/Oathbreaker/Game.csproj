@@ -11,6 +11,8 @@
   <ItemGroup>
     <ProjectReference Include="$(MantisRoot)/src/Mantis.Game/Mantis.Game.csproj" />
     <Compile Remove="Art/**" />
+    <InternalsVisibleTo Include="bout" />
+    <InternalsVisibleTo Include="walk" />
     <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" Condition="'$(MantisAssetPacks)' != 'true'" />
   </ItemGroup>
 </Project>

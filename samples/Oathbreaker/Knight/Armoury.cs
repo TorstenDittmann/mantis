@@ -84,7 +84,8 @@ internal sealed class Armoury
         scene.SunLight = new(2.2f, 2.0f, 1.75f); scene.HdrExposure = .1f; scene.Environment = new EnvironmentLighting(_room, 0, 1);
     }
 
-    internal static EnvironmentMap Room()
+    /// <summary>The light of a studio, which also shows steel in the contact sheets of a fight.</summary>
+    public static EnvironmentMap Room()
     {
         const int width = 512, height = 256;
         // Longitude 0 is +X and a quarter turn is +Z, where the camera stands.

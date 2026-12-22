@@ -1,0 +1,8 @@
+{
+  "fonts": { "story_text": "story/fell.woff2", "story_italic": "story/fell-italic.woff2", "story_capitals": "story/fell-capitals.woff2" },
+  "licenses": {
+    "story/fell.woff2": "OFL-1.1, Copyright 2010 Igino Marini (http://iginomarini.com/fell)",
+    "story/fell-italic.woff2": "OFL-1.1, Copyright 2010 Igino Marini (http://iginomarini.com/fell)",
+    "story/fell-capitals.woff2": "OFL-1.1, Copyright 2010 Igino Marini (http://iginomarini.com/fell)"
+  }
+}

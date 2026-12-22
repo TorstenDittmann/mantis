@@ -10,67 +10,111 @@ namespace MantisProject;
 /// <summary>
 /// Oathbreaker. A knight breaks the oath to a lord who no longer dies, and climbs through the castle to end him.
 /// </summary>
-public sealed class ProjectGame : CommandGame
+public sealed class ProjectGame : CommandGame, IProfileGame
 {
-    public ProjectGame() : base(256) { }
+    public ProjectGame() : base(256) => (_tale, _sound) = (new(_world, Audio), new(Audio));
     public override string Title => "Oathbreaker";
     public override bool SupportsViewSwitch => false;
+    public override bool EscapePauses => true;
     public override CommandBindings Bindings => Player.Bindings;
-    public override bool IsComplete => _world.Facts.Contains("freed");
-    public override Replay<PlayerCommand> CommandReplay { get; } = new([new(Armoury.Shots * Armoury.ShotTicks, new())]);
+    public override bool IsComplete => _tale.Phase == Phase.Over && _tale.Age > 150;
+    public override Replay<PlayerCommand> CommandReplay => Walkthrough.Replay;
+    internal float CameraYaw => _eye.Yaw;
 
     private readonly World _world = new();
+    private readonly Tale _tale;
+    private Overlay? _overlay;
     private readonly Night _night = new();
-    private readonly Soundscape _sound = new();
+    private readonly Soundscape _sound;
     private readonly List<LocalLight> _lights = [];
+    private readonly List<Fire> _fires = [];
+    // One scene for the whole game, so that the hosts keep shadow maps between frames.
+    private readonly Scene _scene = new();
     private readonly Player _player = new();
     private readonly Bodies _bodies = new();
     private CameraDirector _camera = null!;
-    private Armoury? _armoury; private Yard? _yard; private Cabinet? _cabinet;
+    private Eye _eye = null!;
+    private Armoury? _armoury; private Paces? _paces; private Cabinet? _cabinet;
     internal World World => _world;
+    internal Tale Tale => _tale;
+    public GameProfile Profile => _tale.Profile;
 
     protected override void OnReset()
     {
-        _world.Reset(); _player.Reset(); _bodies.Reset();
-        _camera = new(CameraRig.Orbit(3.6f, 1.55f) with { FieldOfView = .92f, Radius = .18f }, new(_world.Hero.Feet), yaw: _world.Hero.Yaw + PI, pitch: .16f, obstacles: CameraProbes.Boxes(_world.Level.Solids));
+        _tale.Reset(); _bodies.Reset(); _night.Reset(); _sound.Reset(_world); LookNorth();
     }
 
-    protected override void OnCommand(PlayerCommand input)
+    // Behind the knight, wherever that is now.
+    private void LookNorth()
     {
-        _camera.Turn((float)-input.LookX, (float)-input.LookY);
-        _world.Advance(_player.Read(_world, input, _camera.Yaw + PI));
-        _bodies.Tick(_world, _night.Wind(_world, (float)Tick / 60));
-        _camera.Tick(new(_world.Hero.Feet));
+        _player.Reset(); _eye = new(_world);
+        if (_camera == null) _camera = new(CameraRig.Orbit(3.4f), new(_world.Hero.Feet)); else _camera.Tick(new(_world.Hero.Feet));
+        _camera.Show(_eye.Pose, cut: true);
+    }
+
+    protected override void OnCommand(PlayerCommand command)
+    {
+        var input = _tale.Read(command);
+        if (_tale.Moved) LookNorth();
+        if (_tale.Still) { Announce(); return; }
+        _tale.Perform();
+        _world.Advance(_tale.Will ?? Spar.Play(_world) ?? _player.Read(_world, input, _eye.Yaw));
+        _bodies.Tick(_world, Night.Air(_world.Hero.Feet, _world.Tick)); _night.Tick(_world);
+        _tale.Marked = _player.Lock; _tale.Follow(input);
+        if (_tale.Moved) LookNorth();
+        else
+        {
+            // Behind a cutscene the view waits at the knight's back.
+            if (_tale.Covered) _eye.Behind(_world.Hero); else _eye.Tick(_world, _player.Lock ?? (Spar.Playing ? _world.Hero.Target : null), (float)-input.LookX, (float)-input.LookY);
+            _camera.Tick(new(_world.Hero.Feet)); _camera.Show(_eye.Pose);
+        }
+        _tale.Direct(_camera); Studio.Prompt(_world);
+        Announce();
+    }
+
+    private void Announce()
+    {
         for (int i = 0; i < _world.Cues.Count; i++) Emit(new(_world.Cues[i].Name, i.ToString(), _world.Cues[i].Who));
+        _sound.Tick(_world, _camera.Pose.Eye);
+        for (int i = 0; i < _sound.Now.Count; i++) Emit(new("sound", i.ToString()));
     }
 
     public override AudioListener Listener => new(_camera.Pose.Eye, Vector3.Normalize(Vector3.Cross(_camera.Pose.Target - _camera.Pose.Eye, Vector3.UnitY)));
-    public override SpatialSound? SpatialSoundFor(GameEvent item) => int.TryParse(item.ObjectId, out int i) && i < _world.Cues.Count ? _sound.For(_world, _world.Cues[i]) : null;
+    public override SpatialSound? SpatialSoundFor(GameEvent item) => item.Kind == "sound" && int.TryParse(item.ObjectId, out int i) && i < _sound.Now.Count ? _sound.Now[i] : null;
     public override void Loops(AudioLoops loops) => _sound.Loops(_world, loops);
 
     public override JsonObject State => new()
     {
         ["hero"] = new JsonObject { ["x"] = _world.Hero.Feet.X, ["y"] = _world.Hero.Feet.Y, ["z"] = _world.Hero.Feet.Z, ["health"] = _world.Hero.Health },
         ["foes"] = _world.Foes.Count(f => f.Alive),
+        ["tale"] = new JsonObject
+        {
+            ["phase"] = _tale.Phase.ToString(), ["stage"] = _tale.Stage, ["cutscene"] = _tale.Cutscene?.Name, ["page"] = _tale.Page?.Name, ["line"] = _tale.Line?.Id, ["deaths"] = _tale.Deaths,
+            ["facts"] = new JsonArray([.. _world.Facts.Order(StringComparer.Ordinal).Select(f => JsonValue.Create(f))]),
+        },
     };
 
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         if (Studio.Stage == "sheet") return Sheet.At((int)Tick, aspect);
-        if (Studio.Stage == "yard") { var yard = new Scene(); (_yard ??= new()).To((int)Tick); _yard.Draw(yard, _armoury ??= new(), blend, aspect); return yard; }
+        if (Studio.Stage == "paces") { var paces = new Scene(); (_paces ??= new()).To((int)Tick); _paces.Draw(paces, _armoury ??= new(), blend, aspect); return paces; }
         if (Studio.Stage == "armoury") return (_armoury ??= new()).Draw((float)TickAt(blend), aspect);
         if (Studio.Stage is { } stage && stage.StartsWith("foes:")) return (_cabinet ??= new(stage)).Draw((float)TickAt(blend), aspect);
-        var scene = new Scene();
+        var scene = _scene; scene.Batches.Clear(); scene.LocalLights = []; float drawn = blend;
+        // Nothing moves between two ticks of a world that stands still.
+        if (_tale.Still) blend = 1;
         var pose = Studio.Eye ?? _camera.PoseAt(blend);
-        _lights.Clear();
-        var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), blend, _lights);
+        _lights.Clear(); _fires.Clear();
+        var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), blend, _lights, _fires);
         _camera.Apply(scene, aspect, blend);
         if (Studio.Eye != null) scene.ViewProjection = pose.ViewProjection(aspect, .05f, 900);
         _night.Light(scene, _world, sight);
+        scene.DepthOfField = Studio.Eye == null ? _tale.Lens(blend) : null;
         foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
         if (Studio.Grey) Studio.DrawSolids(scene, _world.Level);
         _bodies.Draw(scene, _world, blend);
-        scene.LocalLights = [.. _lights];
+        _night.Finish(scene, _world, sight);
+        if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _tale, drawn);
         return scene;
     }
 }

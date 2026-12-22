@@ -8,7 +8,7 @@ const stick = v => clamp(Math.sign(v) * Math.max(0, Math.abs(v) - .18) / .82);
 
 export function bindCommands(canvas, game, host) {
     const keys = new Set(), touches = new Map(), padDown = new Set(), down = new Set();
-    const { buttons, current, render } = settings(game);
+    const { buttons, current, escapePauses, render } = settings(game);
     const hint = document.querySelector('#look-hint');
     const help = document.querySelector('#bindings');
     const editor = document.createElement('input');
@@ -115,7 +115,8 @@ export function bindCommands(canvas, game, host) {
         const code = e.code;
         if (code === 'Escape') {
             clear();
-            canvas.blur();
+            if (escapePauses && host.active()) pressed |= buttons.Pause;
+            else canvas.blur();
             return;
         }
         if (e.ctrlKey && !code.startsWith('Control') && !keys.has('ControlLeft') && !keys.has('ControlRight')) return;
@@ -158,7 +159,11 @@ export function bindCommands(canvas, game, host) {
     document.addEventListener('pointerlockerror', denied);
     document.addEventListener('pointerlockchange', () => {
         requesting = false;
-        if (!locked()) clear();
+        if (!locked()) {
+            clear();
+            // The browser takes Escape for itself while it holds the pointer, so losing the pointer means Escape.
+            if (escapePauses && host.active()) pressed |= buttons.Pause;
+        }
         else if (!host.active()) document.exitPointerLock();
         hint.textContent = locked() ? 'Esc to release' : 'Click to look';
     });
@@ -222,7 +227,7 @@ export function bindCommands(canvas, game, host) {
 }
 
 function settings(game) {
-    const { storage, defaults, choices, buttons } = JSON.parse(game.CommandOptions());
+    const { storage, defaults, choices, buttons, escapePauses } = JSON.parse(game.CommandOptions());
     const get = id => document.getElementById(id);
     const list = get('binding-list'), message = get('binding-message');
     const current = Object.create(null);
@@ -316,5 +321,5 @@ function settings(game) {
         apply(defaults);
         status('Could not read saved controls. Using project defaults.');
     }
-    return { current, buttons, render };
+    return { current, buttons, escapePauses, render };
 }

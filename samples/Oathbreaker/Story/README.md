@@ -1,0 +1,31 @@
+# The tale: facts, cutscenes and words
+
+`Tale` turns the pieces into one game. It reads the player's command before the world advances and looks at the world afterwards.
+
+## Facts
+
+`World.Facts` is the memory of the castle. A brazier saves it, and after death the world is laid out again with the saved facts. So a place that a fact changes must ask `level.Facts` in `Lay` and follow new facts in `Tick`. Someone whose `<id>-fell` is known is not placed again.
+
+| Fact | Set by | Means |
+| --- | --- | --- |
+| `castle`, `gate`, `ilie`, `doors`, `throne` | Story | That cutscene has been seen |
+| `portcullis-fell` | Story, in `gate` | The portcullis drops now and its solid closes the passage |
+| `ilie-met`, `matei-met`, `toma-met` | Story | The brother has spoken and may fight. Before that he waits. |
+| `ilie-fell`, `<id>-fell` | Story, when a foe's health is gone | |
+| `chapel-open` | Inside | The bar of the south door is lifted, which opens the short way back |
+| `hall-open` | Story, in `doors` | The doors to the great hall swing open |
+| `shadow-stands` | Story, in `throne` | Radu's shadow stands up while he sits |
+| `radu-stands`, `radu-risen` | Story, in `throne` | He gets up. After `radu-risen` his mind may fight. |
+| `radu-smashes` | Foes | The second phase begins |
+| `roof-open` | Inside | The last pillar took the roof with it |
+| `dawn`, `radu-burns` | Story, in `dawn` | The sun reaches the floor, and the third phase begins |
+| `radu-kneels` | Story, when Radu's health is gone | He kneels and waits for the choice. He must not fall over. |
+| `radu-freed`, `freed` | Story, in `mercy` and `sun` | He turns to ash. The game is over. |
+
+## Cutscenes
+
+`World.Staged` names the cutscene on screen with its tick and length, or is null. Minds rest, and every fighter gets an ordinary `Intent` from `World.Directions`, with an optional `Acting` pose on top. Set `OATH_STAGE` to a name in `Cutscenes.All`, such as `throne`, to start in one: `look.sh out.png throne@600`.
+
+## Cues of the tale
+
+`voice` (`Who` is the line's id in `Script.Lines` and `Strength` its seconds), `rest`, `page`, `died`, `chisel`, `menu-open`, `menu-close`, `menu-move`, `menu-turn`, `menu-choose`.

@@ -54,7 +54,8 @@ internal sealed class Street
             Lighting = new Lighting(Lighting.DirectionalShadow(Vector3.Zero, Vector3.UnitY, 18, 1024),
                 new(eye, 0), new(Vector3.UnitY, 1), default, default),
             SunLight = Vector3.Zero, HdrExposure = .5f,
-            LocalShadowBudget = step is >= 12 and <= 15 ? 24 : LocalLight.ShadowFaceLimit
+            LocalShadowBudget = step is >= 12 and <= 15 ? 24 : LocalLight.ShadowFaceLimit,
+            LocalShadowSize = step == 17 ? 512 : 0
         };
         scene.Batches.Add(new(Stone, [Box(0, -.5f, -60, 40, 1, 160)]) { Passes = RenderPass.Color });
         Stand(0, step is < 3 or >= 15);
