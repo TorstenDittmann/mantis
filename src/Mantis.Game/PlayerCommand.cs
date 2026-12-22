@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json.Nodes;
 using Mantis.Core;
@@ -139,6 +140,8 @@ public abstract class CommandGame(int eventCapacity = 32) : Game(eventCapacity)
         return StepValidated(command);
     }
 
+    // Unoptimized so that OnCommand keeps its line in crash reports, as in Simulation.Step.
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.NoOptimization)]
     internal bool StepValidated(PlayerCommand command)
     {
         if (!BeginTick()) return false;
@@ -146,6 +149,7 @@ public abstract class CommandGame(int eventCapacity = 32) : Game(eventCapacity)
         return true;
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.NoOptimization)]
     protected sealed override void OnTick(GameInput input)
     {
         if (input != GameInput.None) throw new InvalidOperationException("Use StepCommand with a command game.");
