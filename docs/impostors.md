@@ -16,7 +16,7 @@ var foliage = new TerrainFoliage(terrain,
         { Reach = 260, Shadow = far.Shadow, ShadowReach = 110, Sway = 1.2f });
 ```
 
-Bake once, when the game starts. The meshes stand on the origin with Y up and have [PBR materials](materials.md). The result depends only on the inputs, and nothing is written to disk.
+Bake once, when the game starts. The meshes stand on the origin with Y up and have [PBR materials](materials.md). The result depends only on the inputs, and nothing is written to disk. A build from [`mantis live`](live.md) interprets the game, where a bake can take many seconds. Fewer `Samples` or a smaller `Size` shorten it.
 
 ## What the card shows
 
