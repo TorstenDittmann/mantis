@@ -215,6 +215,14 @@ static void Package(string directory, string variant)
     foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
     {
         var data = File.ReadAllBytes(file);
+        // Web exports compress their asset files.
+        if (file.EndsWith(".bin", StringComparison.Ordinal) && data is [0x1f, 0x8b, ..])
+        {
+            using var source = new System.IO.Compression.GZipStream(new MemoryStream(data), System.IO.Compression.CompressionMode.Decompress);
+            using var plain = new MemoryStream();
+            source.CopyTo(plain);
+            data = plain.ToArray();
+        }
         for (var at = data.AsSpan().IndexOf(prefix); at >= 0;)
         {
             var start = at + prefix.Length;
