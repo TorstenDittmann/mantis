@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Mantis.Rendering;
 using static Mantis.Gpu.Api;
 
@@ -62,7 +63,7 @@ public partial class GpuHost
     {
         _neededViews.Clear();
         foreach (var view in scene.Views) _neededViews.Add(view.Target);
-        foreach (var batch in scene.Batches)
+        foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
         {
             if (batch.Mesh.Maps is not { } maps || batch.Instances.Length == 0 || batch.Mesh.IndexCount == 0)
                 continue;

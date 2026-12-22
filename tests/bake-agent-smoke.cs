@@ -1,4 +1,4 @@
-// Bake a project's light through the CLI and MCP without a display or GPU, edit a wall and rebake.
+// Bake a project's light and an impostor through the CLI and MCP without a display or GPU, edit a wall and rebake.
 // Usage: dotnet run tests/bake-agent-smoke.cs
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
@@ -44,7 +44,15 @@ return await Check.Run(() =>
         var reply = JsonNode.Parse(Cli(0, $"{init}\n{call.ToJsonString()}\n", "mcp").Split('\n', StringSplitOptions.RemoveEmptyEntries)[1])!["result"]!;
         return ((bool)reply["isError"]!, (string)reply["content"]![0]!["text"]!);
     }
-    string State() => (string)JsonNode.Parse(Cli(0, null, "check"))!["bakedLight"]![0]!["status"]!;
+    string State()
+    {
+        var check = JsonNode.Parse(Cli(0, null, "check"))!;
+        string light = (string)check["bakedLight"]![0]!["status"]!;
+        // The wall is both lit and drawn as an impostor, so an edit reaches both.
+        Check.Equal(light, (string)check["impostors"]![0]!["status"]!);
+        return light;
+    }
+    JsonNode Impostor(int code, params object[] args) => JsonNode.Parse(Cli(code, null, "bake", args))!["impostors"]![0]!;
 
     // The game draws and passes check before its first bake.
     Check.Equal("missing", State());
@@ -57,6 +65,9 @@ return await Check.Run(() =>
     var red = File.ReadAllBytes(file);
     Check.Equal((long)first["fileBytes"]!, red.LongLength);
     Check.Equal("current", (string)Bake(0, "--no-build")["status"]!);
+    var card = Path.Combine(game, "Assets", "Baked", "wall.impostor");
+    var drawn = File.ReadAllBytes(card);
+    Check.Equal("current", (string)Impostor(0, "--no-build")["status"]!);
     // The next build embeds the file, and the game's own copy is what check compares.
     Check.Equal("current", State());
 
@@ -74,8 +85,10 @@ return await Check.Run(() =>
     var full = Bake(0, "--force", "--no-build");
     Check.Equal((int)full["blocks"]!, (int)full["blocksTraced"]!);
     Check.That(File.ReadAllBytes(file).AsSpan().SequenceEqual(blue), "the incremental bake differs from a full one");
+    Check.That(!File.ReadAllBytes(card).AsSpan().SequenceEqual(drawn), "the impostor kept its old color");
     Paint("new(.9f, .1f, .1f)");
     Bake(0);
+    Check.That(File.ReadAllBytes(card).AsSpan().SequenceEqual(drawn), "undoing the edit gave a different impostor");
     Check.That(File.ReadAllBytes(file).AsSpan().SequenceEqual(red), "undoing the edit gave different light");
 
     // A cut-off file is replaced instead of blocking the bake that would repair it.
@@ -83,7 +96,7 @@ return await Check.Run(() =>
     Check.Equal("missing", (string)Bake(1, "--check", "--no-build")["status"]!);
     Bake(0, "--no-build");
     Check.That(File.ReadAllBytes(file).AsSpan().SequenceEqual(red), "a damaged file was not repaired");
-    Check.That(Directory.GetFiles(Path.GetDirectoryName(file)!).Length == 1, "temporary files were left behind");
+    Check.That(Directory.GetFiles(Path.GetDirectoryName(file)!).Length == 2, "temporary files were left behind");
 
     foreach (var (arguments, expected) in new[]
     {
@@ -136,6 +149,9 @@ partial class Program
                 ProbeVolume = new(new(.3f, .3f, .3f), new(2.7f, 2.7f, 2.7f))
             }.Add(Room);
         }
+
+        public override IEnumerable<ImpostorBake> ImpostorBakes() =>
+            [new("wall", [Room[1].Mesh], new() { Columns = 4, Rows = 1, Size = 32, Samples = 1 })];
 
         public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
         {

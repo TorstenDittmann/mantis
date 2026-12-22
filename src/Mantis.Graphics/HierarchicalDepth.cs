@@ -29,12 +29,7 @@ public partial class GpuHost
         int bytes = HierarchicalDepthActive ? HierarchySize(RenderWidth, RenderHeight) : 0;
         ResidentScratchBytes += bytes;
         if (HierarchicalDepthBytes == bytes) return;
-        foreach (var target in _residentFrame)
-        {
-            if (!target.Late) continue;
-            ReleaseGPUComputeBindings(target.Bindings);
-            target.Bindings = 0;
-        }
+        foreach (var list in _residentLists) DropBindings(list);
         ReleaseGPUBuffer(_device, _hierarchy);
         _hierarchy = 0;
         HierarchicalDepthBytes = bytes;
@@ -59,7 +54,7 @@ public partial class GpuHost
             _depthKernels[first + i] = Require(CreateGPUComputePipeline(_device, text,
                 i == 0 ? "fine" : "coarse", 0, 1, multi));
         }
-        var pass = Require(BeginGPUComputePass(commands));
+        var pass = Require(BeginGPUComputePass(commands, ComputeTimingSlot));
         try
         {
             for (int i = 0; i < 2; i++)

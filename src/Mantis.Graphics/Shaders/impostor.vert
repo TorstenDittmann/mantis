@@ -1,7 +1,7 @@
 #version 450
 // The card of an impostor: a few quads that turn towards the eye and show a mesh as Impostor.Bake drew it from the
 // nearest directions. impostor.glsl picks the pixels. SHADOW is the camera depth, MOTION the motion vectors, and the
-// plain program the color pass. All place the card alike. wind.glsl follows this file.
+// plain program the color pass. All place the card alike. wind.glsl and season.glsl follow this file.
 #ifdef MOTION
 layout(set=1, binding=0, std140) uniform Motion {
     mat4 viewProjection;
@@ -16,6 +16,7 @@ layout(set=1, binding=0, std140) uniform Motion {
     vec4 impostorShape;
     vec4 impostorTile;
     vec4 impostorSway;
+    vec4 impostorSeason;
 };
 #define EYE eyes[0].xyz
 #define TIME jitterTime.z
@@ -39,10 +40,12 @@ layout(set=1, binding=0, std140) uniform Camera {
     vec4 impostorCenter;
     // Half the height of the box, columns, rows and the highest elevation in radians.
     vec4 impostorShape;
-    // Texels per tile and the coarsest level that keeps tiles apart.
+    // Texels per tile, the coarsest level that keeps tiles apart, and 1 if the views without leaves follow the others.
     vec4 impostorTile;
     // How far the top moves in a wind of 10 units per second, its height, and the sway in radians per second.
     vec4 impostorSway;
+    // The color of turned leaves relative to summer, then how many leaves lie behind each other, or 0 without a season.
+    vec4 impostorSeason;
 };
 #define EYE eyeTime.xyz
 #define TIME eyeTime.w
@@ -79,8 +82,11 @@ layout(location=7) flat out vec3 cardEye;
 layout(location=8) flat out vec4 view0;
 layout(location=9) flat out vec4 view1;
 layout(location=10) flat out vec4 view2;
-layout(location=11) flat out vec3 viewColumns;
-layout(location=12) flat out vec3 viewRows;
+// Behind the columns, how far the leaves have turned, and behind the rows, how young they are.
+layout(location=11) flat out vec4 viewColumns;
+layout(location=12) flat out vec4 viewRows;
+// The color of turned leaves and the share of the crown that leaves still cover. Location 13 is free for Dissolve.cs.
+layout(location=14) flat out vec4 cardAutumn;
 
 struct Vertex {
     vec3 position;
@@ -94,6 +100,7 @@ struct VertexInput {
     float time;
 };
 void windBend(inout Vertex v, vec3 root, vec4 amount, float rate, float time);
+vec4 seasonAt(vec3 root, float time);
 
 vec3 place(mat4 m, vec3 local, float time) {
     float scale = length(m[1].xyz), h = max(local.y, 0.) / impostorSway.y;
@@ -149,8 +156,21 @@ void main() {
     view0 = viewAt(a, weights.x);
     view1 = viewAt(b, weights.y);
     view2 = viewAt(c, weights.z);
-    viewColumns = mod(vec3(a.x, b.x, c.x), impostorShape.y);
-    viewRows = vec3(a.y, b.y, c.y);
+    viewColumns = vec4(mod(vec3(a.x, b.x, c.x), impostorShape.y), 0.);
+    viewRows = vec4(a.y, b.y, c.y, 0.);
+    cardAutumn = vec4(1.);
+    if (impostorSeason.w > 0.) {
+        vec4 season = seasonAt(m[3].xyz, TIME);
+        cardAutumn.rgb = impostorSeason.rgb;
+        viewColumns.w = season.y;
+        viewRows.w = season.z;
+        if (impostorTile.w > 0.) {
+            // A bare tree reads only the views without leaves.
+            if (season.x <= .001) viewRows.xyz += impostorShape.z;
+            // Where a leaf has fallen, one behind it may still hang.
+            else cardAutumn.a = 1. - pow(1. - season.x, impostorSeason.w);
+        }
+    }
     cardPoint = at;
     cardEye = eye;
 

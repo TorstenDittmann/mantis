@@ -4,7 +4,10 @@ using Mantis.Rendering;
 
 namespace Mantis.Headless;
 
-/// <summary>Bakes the light that <see cref="Game.Game.LightBakes"/> describes into the project's Assets/Baked folder.</summary>
+/// <summary>
+/// Bakes the light that <see cref="Game.Game.LightBakes"/> and the impostors that <see cref="Game.Game.ImpostorBakes"/>
+/// describe into the project's Assets/Baked folder.
+/// </summary>
 internal static class BakeCommand
 {
     public static int Run(string[] args, Game.Game game, TextWriter output)
@@ -31,10 +34,12 @@ internal static class BakeCommand
         if (project == null) throw new ArgumentException("Run bake through the mantis CLI.");
 
         var bakes = Describe(game);
-        if (bakes.Length == 0)
-            throw new ArgumentException("This game has no baked light. Override Game.LightBakes, as docs/baked-light.md shows.");
-        if (id != null && !bakes.Any(b => b.Id == id))
-            throw new ArgumentException($"Unknown light bake '{id}'. Expected {string.Join(", ", bakes.Select(b => b.Id))}.");
+        var cards = DescribeImpostors(game);
+        if (bakes.Length + cards.Length == 0)
+            throw new ArgumentException("This game bakes nothing. Override Game.LightBakes, as docs/baked-light.md shows, or Game.ImpostorBakes, as docs/impostors.md shows.");
+        string[] ids = [.. bakes.Select(b => b.Id), .. cards.Select(c => c.Id)];
+        if (id != null && !ids.Contains(id))
+            throw new ArgumentException($"Unknown bake '{id}'. Expected {string.Join(", ", ids)}.");
 
         var results = new JsonArray();
         bool current = true;
@@ -72,13 +77,60 @@ internal static class BakeCommand
             result["milliseconds"] = Math.Round(report.Milliseconds);
             results.Add(result);
         }
-        output.WriteLine(new JsonObject { ["scenario"] = game.Title, ["current"] = current, ["bakes"] = results }.ToJsonString());
+        var impostors = new JsonArray();
+        foreach (var card in cards.Where(c => id == null || c.Id == id))
+        {
+            string path = Path.Combine(project, "Assets", Impostor.PathFor(card.Id));
+            var entry = Compare(card, () => File.Exists(path) ? File.OpenRead(path) : null);
+            bool fresh = (string)entry["status"]! == "current";
+            if (check || fresh && !force)
+            {
+                current &= fresh;
+                impostors.Add(entry);
+                continue;
+            }
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            var impostor = Impostor.Bake(card);
+            Replace(path, stream => impostor.Save(stream, card));
+            impostors.Add(new JsonObject
+            {
+                ["id"] = card.Id, ["status"] = "baked", ["file"] = "Assets/" + Impostor.PathFor(card.Id), ["fileBytes"] = new FileInfo(path).Length,
+                ["gpuBytes"] = new[] { impostor.Color, impostor.Surface, impostor.Material }.Sum(i => i.Prepared!.Fallback.Data.LongLength),
+                ["views"] = card.Options.Columns * card.Options.Rows, ["milliseconds"] = Math.Round(timer.Elapsed.TotalMilliseconds)
+            });
+        }
+        output.WriteLine(new JsonObject { ["scenario"] = game.Title, ["current"] = current, ["bakes"] = results, ["impostors"] = impostors }.ToJsonString());
         return current ? 0 : 1;
     }
 
     /// <summary>The state of every bake against the game's own assets, for the check command.</summary>
     public static JsonArray Status(Game.Game game, Assets assets) =>
         new([.. Describe(game).Select(bake => (JsonNode)Compare(bake, assets.BakedLight(bake.Id)))]);
+
+    /// <summary>The state of every impostor against the files that the game was built with.</summary>
+    public static JsonArray ImpostorStatus(Game.Game game) =>
+        new([.. DescribeImpostors(game).Select(card => (JsonNode)Compare(card, () => Assets.Open(game.GetType().Assembly, Impostor.PathFor(card.Id))))]);
+
+    private static ImpostorBake[] DescribeImpostors(Game.Game game)
+    {
+        var cards = game.ImpostorBakes().ToArray();
+        if (cards.GroupBy(c => c.Id, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } repeated)
+            throw new InvalidDataException($"Repeated impostor '{repeated.Key}'.");
+        return cards;
+    }
+
+    private static JsonObject Compare(ImpostorBake card, Func<Stream?> open)
+    {
+        string? stored = null;
+        try
+        {
+            using var stream = open();
+            if (stream != null) stored = Impostor.StoredHash(stream);
+        }
+        // A damaged file is as good as none. The next bake replaces it.
+        catch (Exception e) when (e is InvalidDataException or EndOfStreamException) { }
+        return new() { ["id"] = card.Id, ["status"] = stored == null ? "missing" : stored == Impostor.InputHash(card) ? "current" : "stale" };
+    }
 
     private static LightBake[] Describe(Game.Game game)
     {

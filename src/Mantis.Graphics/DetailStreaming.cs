@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Mantis.Rendering;
 using static Mantis.Gpu.Api;
 
@@ -81,7 +82,7 @@ public partial class GpuHost
         if (!_preparing) UpdateDetails(scene, stream, fresh);
         for (int i = 0; i < scene.Batches.Count; i++)
         {
-            var batch = scene.Batches[i];
+            ref readonly var batch = ref CollectionsMarshal.AsSpan(scene.Batches)[i];
             if (batch.Mesh.Stored == null || batch.Instances.Length == 0) continue;
             var mesh = batch.Mesh;
             while (mesh is { Stored: { } stored } && !Drawable(stored, fresh)) mesh = mesh.Standby;
@@ -158,7 +159,7 @@ public partial class GpuHost
     {
         var view = new DetailView(scene, RenderWidth, RenderHeight);
         bool lit = scene.Lighting.HasValue;
-        foreach (var batch in scene.Batches)
+        foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
         {
             var mesh = batch.Mesh;
             if (batch.Instances.Length == 0 || mesh.IndexCount == 0 || mesh.Ui != null) continue;

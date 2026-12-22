@@ -112,6 +112,9 @@ internal static class Cutscenes
         Play = (hand, t) => hand.Stand(hand.Hero, new(0, 0, -44)),
     };
 
+    /// <summary>Where he stands before he comes down: on the edge of his dais.</summary>
+    private static readonly Vector3 LordRises = Layout.Throne + new Vector3(0, 0, 2.7f);
+
     /// <summary>He sits. His shadow already stands.</summary>
     public static readonly Cutscene Throne = new("throne", 1240, new(430, "shadow-stands"), new(860, "radu-stands"), new(1236, "radu-risen"))
     {
@@ -121,17 +124,18 @@ internal static class Cutscenes
             // The wall behind the throne. Nobody stands there.
             Rail(560, 760, Lens(new(5.5f, HallFloor + 2, -86), new(-7, HallFloor + 5, -99.5f), 34), Lens(new(5.5f, HallFloor + 2, -86), new(-7, HallFloor + 7.5f, -99.5f), 34)),
             Rail(760, 1000, Lens(Layout.Throne + new Vector3(.9f, .5f, 4.4f), Layout.Throne + new Vector3(0, 1.3f, 0), 34), Lens(Layout.Throne + new Vector3(.9f, .5f, 4.4f), Layout.Throne + new Vector3(0, 2.1f, 0), 34)),
-            Rail(1000, 1240, Lens(new(-10.5f, HallFloor + 1.2f, -75), new(0, HallFloor + 2.4f, -80), 46), Lens(new(-9.8f, HallFloor + 1.2f, -75.4f), new(0, HallFloor + 2.4f, -80), 46)),
+            // From below, where the window stands behind his crown.
+            Rail(1000, 1240, Lens(new(0, HallFloor + .45f, -85.6f), new(0, HallFloor + 4.9f, -96), 52), Lens(new(0, HallFloor + .40f, -86.9f), new(0, HallFloor + 5.3f, -96), 52)),
             TimelineShot.Live(1239)),
         Speech = Say((120, "hall-1"), (340, "hall-2"), (680, "hall-3"), (1010, "hall-4")),
         Focus = t => t is >= 330 and < 560 ? (5.6f, .010f) : t is >= 760 and < 1000 ? (4.4f, .006f) : (40, 0),
         Play = (hand, t) =>
         {
             var radu = hand.Find("radu"); hand.Walk(hand.Hero, new(0, HallFloor, -66), face: Layout.Throne); if (t == 0) hand.Put(radu, Layout.Throne, 0);
-            if (t < 780) hand.Do(radu, Gestures.Throned, t); else hand.Do(radu, Gestures.Ascend, t - 780, 1 - Stagehand.Ease(985, 1030, t));
-            if (t < 1000) hand.Stand(radu); else hand.Walk(radu, new(0, HallFloor, -88)); if (radu != null) radu.Ready = t > 1000;
+            if (t == 999) hand.Put(radu, LordRises, 0); hand.Stand(radu); if (radu != null) radu.Ready = t > 1210;
+            if (t < 780) hand.Do(radu, Gestures.Throned, t); else if (t < 999) hand.Do(radu, Gestures.Ascend, t - 780); else hand.Do(radu, Gestures.Unfold, t - 1000, 1 - Stagehand.Ease(1205, 1238, t));
         },
-        End = hand => { hand.Put(hand.Hero, new(0, HallFloor, -66), MathF.PI); hand.Put(hand.Find("radu"), new(0, HallFloor, -88), 0); },
+        End = hand => { hand.Put(hand.Hero, new(0, HallFloor, -66), MathF.PI); hand.Put(hand.Find("radu"), LordRises, 0); },
     };
 
     // The hall lies in ruins by now, in a heap that nobody can foresee. The end of the story is played in the choir, where it is lowest, and the

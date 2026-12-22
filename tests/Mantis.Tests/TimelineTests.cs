@@ -331,6 +331,56 @@ public sealed class TimelineTests
     }
 
     [Fact]
+    public void ASeekIntoASpokenLineShowsTheMouthOfUninterruptedPlayback()
+    {
+        var rig = new SkinnedModel([SkinPart.Rigid("face", new Mesh([new(default, Vector3.UnitZ, Vector4.One, default)], []), 0,
+            new("jaw", [-Vector3.UnitY]), new("press", [Vector3.UnitX]), new("brow", [Vector3.UnitY]))], [Rest[0]], []);
+        var line = new FaceRig(rig, mouth: new Dictionary<Viseme, FaceShape> { [Viseme.AA] = new(("jaw", .8f)), [Viseme.PP] = new(("press", 1)) })
+            .Speak("line", [new(0, Viseme.PP), new(.3f, Viseme.AA), new(.6f, Viseme.PP), new(.9f, Viseme.AA), new(1.2f, Viseme.Rest)]);
+        var track = new TimelineTrack<MotionClip>(new TimelineClip<MotionClip>(line, 10, 80) { FadeIn = 6, FadeOut = 6 });
+        // The game holds a raised brow and a slightly open mouth underneath.
+        float[] Face(TimelinePlayer player)
+        {
+            Bone[] pose = [Rest[0]];
+            float[] weights = [.1f, 0, .6f];
+            player.Lay(track, pose, weights);
+            Assert.Equal(Rest[0], pose[0]);
+            return weights;
+        }
+
+        var watched = new TimelinePlayer();
+        watched.Play(Story);
+        var frames = new List<float[]>();
+        for (int i = 0; i < 100; i++)
+        {
+            watched.Advance();
+            frames.Add(Face(watched));
+        }
+        Assert.Equal([.1f, 0, .6f], frames[5]);
+        Assert.Equal([.1f, 0, .6f], frames[95]);
+        Assert.All(frames, f => Assert.Equal(.6f, f[2]));
+        Assert.InRange(frames[13][0], .049f, .051f); // Half faded in, with the lips closed.
+        Assert.Equal(.8f, frames[10 + 27][0], 4);
+        Assert.Equal(1, frames[10 + 45][1], 4);
+        foreach (int tick in new[] { 13, 37, 55, 28, 70, 88 })
+        {
+            var player = new TimelinePlayer();
+            player.Play(Story);
+            player.Advance();
+            player.Seek(tick);
+            player.Advance();
+            Assert.Equal(tick, player.Tick);
+            Assert.Equal(frames[tick], Face(player));
+            for (int i = tick + 1; i < 100; i++)
+            {
+                player.Advance();
+                Assert.Equal(frames[i], Face(player));
+            }
+        }
+        Assert.Throws<ArgumentException>(() => { var player = new TimelinePlayer(); player.Play(Story); player.Advance(); player.Seek(50); player.Advance(); player.Lay(track, [Rest[0]], new float[1]); });
+    }
+
+    [Fact]
     public void ASeekShowsTheParticlesOfUninterruptedPlayback()
     {
         TimelineClip<TimelineEffect>[] clips = [new(new(EffectLibrary.Fire(), new(1, 0, 0), 7), 5, 50)];

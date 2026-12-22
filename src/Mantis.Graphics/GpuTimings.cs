@@ -24,9 +24,17 @@ public partial class GpuHost
     /// <summary>The calibrated length of one GPU timestamp tick in nanoseconds, 0 before calibration.</summary>
     public double GpuTickNanoseconds => _gpuTickNs;
 
-    /// <summary>GPU milliseconds of a stage's render passes in a recent frame, or null when not measured.</summary>
+    private int ComputeTimingSlot => _gpuTiming && !_preparing ? (int)FrameStage.Compute : -1;
+
+    /// <summary>The stages with a GPU time of their own: those of <see cref="LastPlan"/>, then <see cref="FrameStage.Compute"/>.</summary>
+    public FrameStage[] TimedStages => [.. LastPlan.Stages, FrameStage.Compute];
+
+    private bool Timed(FrameStage stage) => _gpuStagesReady && (int)stage < GPUTimingSlotCount &&
+        (stage == FrameStage.Compute || LastPlan.Has(stage));
+
+    /// <summary>GPU milliseconds of a stage's passes in a recent frame, or null when not measured.</summary>
     public double? GpuStageMs(FrameStage stage) =>
-        _gpuStagesReady && (int)stage < GPUTimingSlotCount && LastPlan.Has(stage) && !double.IsNaN(_gpuStageMs[(int)stage])
+        Timed(stage) && !double.IsNaN(_gpuStageMs[(int)stage])
             ? _gpuStageMs[(int)stage] : null;
 
     /// <summary>
@@ -35,7 +43,7 @@ public partial class GpuHost
     /// passes before it moves this time into the stage instead of saving it.
     /// </summary>
     public double? GpuOverlapMs(FrameStage stage) =>
-        _gpuStagesReady && (int)stage < GPUTimingSlotCount && LastPlan.Has(stage) && !double.IsNaN(_gpuOverlapMs[(int)stage])
+        Timed(stage) && !double.IsNaN(_gpuOverlapMs[(int)stage])
             ? _gpuOverlapMs[(int)stage] : null;
 
     /// <summary>

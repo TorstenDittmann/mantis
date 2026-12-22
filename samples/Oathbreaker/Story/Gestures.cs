@@ -18,6 +18,8 @@ internal sealed class Gesture(string name, int length, params Key[] keys)
     public string Name { get; } = name;
     public Move Move { get; } = new(name, length) { Keys = [.. keys, .. keys[^1].At < length ? (Key[])[keys[^1] with { At = length, Still = true }] : []] };
     public Stance[] Feet { get; init; } = [];
+    /// <summary>When a cloak like wings begins to open, and when it is wide.</summary>
+    public (float From, float Wide)? Wings { get; init; }
 
     /// <summary>The pose at a tick of the gesture, laid over the body by a weight.</summary>
     public Acting At(Kind kind, float tick, float weight = 1)
@@ -26,7 +28,7 @@ internal sealed class Gesture(string name, int length, params Key[] keys)
         var pose = film.At(tick);
         // Nobody stands like a statue: breath, and the slow unrest of the trunk.
         float s = tick / 60, breath = Sin(s * 1.7f); pose.Chest += new Vector3(.006f * Sin(s * .73f), -.013f * breath, .005f * Sin(s * .61f)); pose.Head += new Vector3(.012f * Sin(s * .47f), .008f * Sin(s * .9f + 1), 0); pose.Fist.Y += .005f * breath;
-        if (Feet.Length == 0) return new(pose, weight);
+        float open = Wings is { } w ? Turn.Smooth(w.From, w.Wide, tick) * (1 + .03f * Sin(s * 2.3f)) : 0; if (Feet.Length == 0) return new(pose, weight) { Wings = open };
         int i = 0; while (i + 1 < Feet.Length && Feet[i + 1].At <= tick) i++;
         var (a, b) = (Feet[i], Feet[Math.Min(i + 1, Feet.Length - 1)]);
         Sole One(Vector4 from, Vector4 to, float lead)
@@ -34,7 +36,7 @@ internal sealed class Gesture(string name, int length, params Key[] keys)
             float span = b.At - a.At, u = span <= 0 ? 1 : Math.Clamp((tick - a.At) / span * 1.6f - lead, 0, 1), t = Turn.Smooth(u), far = new Vector2(to.X - from.X, to.Y - from.Y).Length(); var v = Vector4.Lerp(from, to, t);
             return new(new(v.X, b.Lift * Sin(PI * u) * Min(1, far * 8), v.Y), v.Z * PI / 180, v.W);
         }
-        return new(pose, weight, One(a.Left, b.Left, .6f), One(a.Right, b.Right, 0));
+        return new(pose, weight, One(a.Left, b.Left, .6f), One(a.Right, b.Right, 0)) { Wings = open };
     }
 }
 
@@ -91,6 +93,15 @@ internal static class Gestures
         new(196) { Hips = V(0, .982f, .13f), Pelvis = V(0, -1, 0), Chest = V(0, -3, 0), Head = V(0, 7, 0), Grip = V(-.02f, 1.06f, .45f), Tip = V(0, -1, .02f), Edge = V(-1, 0, 0), ElbowR = .25f, ElbowL = .25f, Still = true })
     { Feet = [new(0, new(.21f, .40f, 14, 0), new(-.21f, .37f, -14, 0)), new(70, new(.21f, .40f, 14, 0), new(-.21f, .37f, -14, 0)), new(100, new(.17f, .18f, 14, 0), new(-.17f, .10f, -14, 0), .03f)] };
 
+    /// <summary>He folds himself up, and then the whole bird of his shield stands there.</summary>
+    public static readonly Gesture Unfold = new("unfold", 300,
+        new Key(0) { Hips = V(0, .96f, 0), Grip = V(-.24f, .90f, .22f), Tip = V(-.10f, -.90f, .40f), Fist = V(.24f, .92f, .20f), Board = V(1, 0, .2f), Head = V(0, 10, 0) },
+        new(36) { Hips = V(0, .90f, -.05f), Pelvis = V(-4, 13, 0), Chest = V(-5, 34, 0), Head = V(0, 30, 0), Grip = V(-.14f, .86f, .34f), Tip = V(.05f, -.95f, .25f), Fist = V(.14f, .88f, .34f) },
+        new(50) { Hips = V(0, .895f, -.05f), Pelvis = V(-4, 14, 0), Chest = V(-5, 36, 0), Head = V(0, 32, 0), Grip = V(-.14f, .86f, .34f), Tip = V(.05f, -.95f, .25f), Fist = V(.14f, .88f, .34f), Still = true },
+        new(76) { Hips = V(0, .985f, .04f), Pelvis = V(0, -5, 0), Chest = V(0, -17, 0), Head = V(0, -7, 0), Grip = V(-.64f, 1.30f, .06f), Tip = V(-.62f, -.74f, .22f), Edge = V(-.7f, .6f, 0), Fist = V(.64f, 1.32f, .06f), ElbowR = .5f, ElbowL = .5f },
+        new(110) { Hips = V(0, .985f, .04f), Pelvis = V(0, -4, 0), Chest = V(0, -13, 0), Head = V(0, 9, 0), Grip = V(-.66f, 1.27f, .08f), Tip = V(-.60f, -.76f, .24f), Edge = V(-.7f, .6f, 0), Fist = V(.66f, 1.29f, .08f), ElbowR = .5f, ElbowL = .5f, Still = true })
+    { Wings = (52, 78), Feet = [new(0, new(.15f, .04f, 14, 0), new(-.15f, .0f, -14, 0)), new(48, new(.15f, .04f, 14, 0), new(-.15f, .0f, -14, 0)), new(72, new(.23f, .10f, 18, 0), new(-.23f, -.04f, -18, 0))] };
+
     /// <summary>The blade before the face, as one greets a lord. Then over the head, and down.</summary>
     public static readonly Gesture Relieve = new("relieve", 330,
         new(0) { }, new(46) { Hips = V(0, .962f, 0), Pelvis = V(-6, 0, 0), Chest = V(-12, 0, 0), Head = V(-2, 9, 0), Grip = V(-.07f, 1.29f, .31f), Tip = V(.02f, 1, .04f), Edge = V(0, .04f, 1), Fist = V(.27f, .97f, .20f), ElbowR = .25f },
@@ -103,7 +114,7 @@ internal static class Gestures
         new(290) { Hips = V(0, .950f, .02f), Pelvis = V(-4, 4, 0), Chest = V(-5, 12, 0), Head = V(0, 26, 0), Grip = V(-.29f, .83f, .16f), Tip = V(-.06f, -.76f, .64f), Edge = V(0, -.6f, -.8f), Fist = V(.27f, .96f, .22f), Still = true })
     { Feet = [Easy, new(104, Easy.Left, Easy.Right), new(136, new(.13f, .12f, 6, 0), new(-.16f, -.20f, -38, 0)), new(176, new(.13f, .12f, 6, 0), new(-.16f, -.20f, -38, 0)), new(188, new(.13f, .34f, 6, 0), new(-.16f, -.20f, -38, .25f)), new(236, new(.13f, .34f, 6, 0), new(-.16f, -.20f, -38, .25f)), new(286, new(.11f, .14f, 9, 0), new(-.12f, .08f, -12, 0))] };
 
-    public static readonly Gesture[] All = [LookUp, Watch, Wake, Kneel, Rise, Throned, Ascend, Relieve];
+    public static readonly Gesture[] All = [LookUp, Watch, Wake, Kneel, Rise, Throned, Ascend, Unfold, Relieve];
 
     /// <summary>The gestures side by side: OATH_STAGE=sheet with OATH_MOVE=story/kneel.</summary>
     public static SheetRow? Row(string name) => All.FirstOrDefault(g => g.Name == name) is { } gesture ? new(gesture.Move.Length, (self, t) => self.Acting = gesture.At(self.Kind, t)) : null;
