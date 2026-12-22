@@ -53,7 +53,7 @@ internal sealed class Night
     // Everything the player sees while walking north is lit from behind. Past the gate the moonlight therefore comes in higher and from
     // the side, and in the great hall straight down the middle through the rose window. The light sinks to nothing where it turns, which
     // happens in the gate's passage and on the dark stairs, so no shadow is seen to jump.
-    private static readonly Vector3 ToSide = Vector3.Normalize(new(.70f, .56f, -.45f)), ToRose = Vector3.Normalize(new(.10f, .36f, -.93f));
+    private static readonly Vector3 ToSide = Vector3.Normalize(new(.70f, .56f, -.45f)); internal static readonly Vector3 ToRose = Vector3.Normalize(new(.10f, .36f, -.93f));
     private static (Vector3 To, float Open) Key(Vector3 eye)
     {
         const float gate = (GateNorth + GateSouth) / 2, stairs = (AnteNorth + ChapelNorth) / 2;
@@ -69,6 +69,9 @@ internal sealed class Night
         foreach (var roof in Roofs) if (at.X > roof.Min.X && at.X < roof.Max.X && at.Z > roof.Min.Z && at.Z < roof.Max.Z && at.Y < roof.Max.Y - .1f) return true;
         return false;
     }
+
+    /// <summary>The air at a moment of the night, where the player stands.</summary>
+    public WindField Wind(World world, double seconds) { var mood = Mood.At(world.Hero.Feet + new Vector3(0, 1.6f, 0)); return WindField.Steady(mood.Wind, mood.Gusts, seconds); }
 
     public void Reset() { _effects.Reset(); _snow.Reset(); _mist.Reset(); }
 

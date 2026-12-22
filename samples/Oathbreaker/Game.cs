@@ -23,22 +23,18 @@ public sealed class ProjectGame : CommandGame
     private readonly Night _night = new();
     private readonly Soundscape _sound = new();
     private readonly List<LocalLight> _lights = [];
-    private readonly Player _player = new();
-    private readonly Bodies _bodies = new();
     private readonly List<Fire> _fires = [];
     // One scene for the whole game, so that the hosts keep shadow maps between frames.
     private readonly Scene _scene = new();
+    private readonly Player _player = new();
+    private readonly Bodies _bodies = new();
     private CameraDirector _camera = null!;
     private Armoury? _armoury; private Yard? _yard;
     internal World World => _world;
 
     protected override void OnReset()
     {
-<<<<<<< HEAD
-        _world.Reset(); _player.Reset(); _night.Reset();
-=======
-        _world.Reset(); _player.Reset(); _bodies.Reset();
->>>>>>> origin/torsten/project-thread-rx315s
+        _world.Reset(); _player.Reset(); _night.Reset(); _bodies.Reset();
         _camera = new(CameraRig.Orbit(3.6f, 1.55f) with { FieldOfView = .92f, Radius = .18f }, new(_world.Hero.Feet), yaw: _world.Hero.Yaw + PI, pitch: .16f, obstacles: CameraProbes.Boxes(_world.Level.Solids));
     }
 
@@ -47,7 +43,7 @@ public sealed class ProjectGame : CommandGame
         _camera.Turn((float)-input.LookX, (float)-input.LookY);
         _world.Advance(_player.Read(_world, input, _camera.Yaw + PI));
         _bodies.Tick(_world, _night.Wind(_world, (float)Tick / 60));
-        _camera.Tick(new(_world.Hero.Feet));
+        _camera.Tick(new(_world.Hero.Feet)); Studio.Prompt(_world);
         _night.Tick(_world);
         for (int i = 0; i < _world.Cues.Count; i++) Emit(new(_world.Cues[i].Name, i.ToString(), _world.Cues[i].Who));
     }
