@@ -1,0 +1,187 @@
+using System.Numerics;
+using static System.MathF;
+
+namespace MantisProject;
+
+/// <summary>
+/// Both feet on the ground of the world. A foot that stands is locked and never slides. It leaves the ground for a step of a
+/// gait, a step that a move asks for, or a small step that brings the stance back in order.
+/// </summary>
+internal sealed class Feet(Kind kind)
+{
+    public struct One
+    {
+        /// <summary>The point under the ankle.</summary>
+        public Vector3 At; public float Yaw, Heel;
+        public bool Up; public Vector3 From; public float FromYaw, FromHeel, T, Long, High, Tuck; public Vector3 To; public float ToYaw;
+        // What set the foot off: a gait, a small step or a move.
+        public Why Why;
+    }
+    public enum Why : byte { None, Gait, Settle, Move }
+
+    private readonly One[] _feet = new One[2];
+    private float _phase, _seconds;
+    private Vector3 _velocity;
+    public ref readonly One Left => ref _feet[0];
+    public ref readonly One Right => ref _feet[1];
+    /// <summary>Where the walk is in its cycle of two steps. The left foot lands at zero, the right one at a half.</summary>
+    public float Phase => _phase;
+    /// <summary>The walk grows into the pose and out of it.</summary>
+    public float Moving { get; private set; }
+    public float Speed { get; private set; }
+    /// <summary>The smoothed walk in the body's frame, for leaning.</summary>
+    public Vector3 Going => _velocity;
+
+    public static float StepLength(float v) => v < 1.7f ? float.Lerp(.42f, .70f, v / 1.7f) : v < 4.2f ? float.Lerp(.70f, 1.22f, (v - 1.7f) / 2.5f) : float.Lerp(1.22f, 1.62f, Min(1, (v - 4.2f) / 2.4f));
+    /// <summary>The share of the cycle that a foot stands. Under a half both feet leave the ground between two steps.</summary>
+    public static float Duty(float v) => v < 1.7f ? .62f : v < 4.2f ? float.Lerp(.62f, .37f, Turn.Smooth((v - 1.7f) / 1.6f)) : float.Lerp(.37f, .29f, Min(1, (v - 4.2f) / 2.2f));
+
+    public void Reset(Vector3 root, float yaw, Level? level, bool calm)
+    {
+        _phase = 0; _velocity = default; Moving = Speed = 0;
+        for (int i = 0; i < 2; i++) { var (at, turn) = Home(i, root, yaw, calm ? 1 : 0); _feet[i] = new() { At = Ground(level, at, root.Y), Yaw = turn }; }
+    }
+
+    private (Vector3 At, float Yaw) Home(int i, Vector3 root, float yaw, float calm)
+    {
+        var place = Vector3.Lerp(i == 0 ? kind.Feet.Left : kind.Feet.Right, i == 0 ? kind.CalmFeet.Left : kind.CalmFeet.Right, calm);
+        return (root + Vector3.Transform(new(place.X * kind.Scale, 0, place.Y * kind.Scale), Turn.Yaw(yaw)), yaw + place.Z * PI / 180);
+    }
+
+    private static Vector3 Ground(Level? level, Vector3 at, float around) =>
+        level != null && level.Ground(at with { Y = around }, .45f, .55f, out var hit) ? at with { Y = hit.Height } : at with { Y = around };
+
+    /// <summary>Tell a foot to step where a move wants it. The place is in the body's frame at the landing.</summary>
+    public void Order(int foot, float ticks, Vector3 to, float yaw, float height)
+    {
+        ref var f = ref _feet[foot]; Lift(ref f, Why.Move, ticks, height, 0); (f.To, f.ToYaw) = (to, yaw);
+    }
+    public void Aim(int foot, Vector3 to, float yaw) { ref var f = ref _feet[foot]; if (f.Up) (f.To, f.ToYaw) = (to, yaw); }
+
+    private static void Lift(ref One f, Why why, float ticks, float height, float tuck)
+    {
+        f.Up = true; f.Why = why; f.From = f.At; f.FromYaw = f.Yaw; f.FromHeel = f.Heel; f.T = 0; f.Long = Max(2, ticks); f.High = height; f.Tuck = tuck;
+    }
+
+    /// <summary>Advance one tick. The root and its velocity are those after the body has moved.</summary>
+    /// <param name="busy">A move owns the body: no gait, only steps on order and the ones needed not to tear a leg.</param>
+    /// <param name="rate">How fast this tick passes, below one while a blow hangs.</param>
+    public void Step(World world, Fighter self, Vector3 root, float yaw, Vector3 velocity, bool busy, bool airborne, float calm, float rate)
+    {
+        float s = kind.Scale; var flat = velocity with { Y = 0 }; float speed = flat.Length() / s; Speed = speed;
+        _seconds += rate / 60; _velocity = Turn.Damp(_velocity, Vector3.Transform(flat, Turn.Yaw(-yaw)) / s, .05f, rate / 60);
+        bool gait = !busy && !airborne && speed > .3f;
+        Moving = Turn.Damp(Moving, gait ? 1 : 0, gait ? .05f : .06f, rate / 60);
+        if (airborne)
+        {
+            // In the air both feet go along with the body and hang under it.
+            for (int i = 0; i < 2; i++)
+            {
+                ref var f = ref _feet[i]; var (home, turn) = Home(i, root, yaw, .6f); home += Vector3.Transform(new(0, i == 0 ? .10f : .02f, i == 0 ? .12f : -.16f), Turn.Yaw(yaw)) * s;
+                f.At = Turn.Damp(f.At + velocity / 60 * rate, home, .06f, rate / 60); f.Yaw += Turn.Wrap(turn - f.Yaw) * .2f; f.Heel = Turn.Damp(f.Heel, .7f, .06f, rate / 60); f.Up = false; f.Why = Why.None;
+            }
+            return;
+        }
+        if (gait) Walk(world, self, root, yaw, flat, speed, calm, rate);
+        else Settle(world, self, root, yaw, busy, calm, rate);
+        for (int i = 0; i < 2; i++) Swing(world, self, ref _feet[i], i, root, rate);
+    }
+
+    private void Walk(World world, Fighter self, Vector3 root, float yaw, Vector3 flat, float speed, float calm, float rate)
+    {
+        float s = kind.Scale, length = StepLength(speed) * kind.Legs, duty = Duty(speed), cycle = 2 * length / speed; // Seconds for two steps.
+        if (Moving < .06f)
+        {
+            // Set off with the foot that is farther behind.
+            var way = Vector3.Normalize(flat); int back = Vector3.Dot(_feet[0].At - _feet[1].At, way) < 0 ? 0 : 1;
+            _phase = back == 0 ? duty : (duty + .5f) % 1;
+        }
+        else _phase = (_phase + rate / 60 / cycle) % 1;
+        var ahead = Vector3.Normalize(flat); var facing = Turn.Heading(yaw);
+        // Going backward the feet still point forward, and sideways they compromise.
+        float course = Atan2(ahead.X, ahead.Z), off = Turn.Wrap(course - yaw), back2 = Abs(off) > PI * .62f ? off - PI * Sign(off) : off;
+        float toe = yaw + Math.Clamp(back2, -.95f, .95f) * .55f;
+        for (int i = 0; i < 2; i++)
+        {
+            ref var f = ref _feet[i]; float p = (_phase + (i == 0 ? 0 : .5f)) % 1, side = i == 0 ? 1 : -1;
+            if (p < duty)
+            {
+                if (f.Up && f.Why == Why.Gait) f.T = f.Long;
+                else if (!f.Up)
+                {
+                    // Roll over the ball of the foot at the end of the stand.
+                    float roll = Turn.Smooth(.52f, 1, p / duty) * float.Lerp(.42f, .85f, Math.Clamp((speed - 1.5f) / 3, 0, 1)) * Max(0, Vector3.Dot(ahead, facing));
+                    f.Heel = Turn.Damp(f.Heel, roll, .012f, rate / 60);
+                }
+                continue;
+            }
+            float left = (1 - p) * cycle, share = (p - duty) / (1 - duty);
+            if (!f.Up) Lift(ref f, Why.Gait, 0, 0, 0);
+            else if (f.Why != Why.Gait) continue;
+            f.Long = (1 - duty) * cycle * 60; f.T = share * f.Long;
+            f.High = float.Lerp(.055f, .13f, Math.Clamp((speed - 1.2f) / 3.5f, 0, 1)); f.Tuck = Turn.Smooth(1.8f, 5, speed) * Max(.25f, Vector3.Dot(ahead, facing));
+            // It lands so that the body passes over it in the middle of the stand.
+            float reach = float.Lerp(duty * .5f, duty * .42f, Math.Clamp((speed - 2) / 3, 0, 1)) * cycle; var right = new Vector3(-Cos(yaw), 0, Sin(yaw));
+            var across = -right * (side * float.Lerp(kind.Track * 1.25f, kind.Track * .75f, Math.Clamp(speed / 6, 0, 1)) * s);
+            // Stepping sideways, the feet must not cross through each other.
+            float sideways = Vector3.Dot(ahead, right); across += Turn.Heading(yaw) * (sideways * side * -.10f * s);
+            f.To = root + flat * (left + reach) + across; f.ToYaw = toe + side * .10f;
+        }
+    }
+
+    private void Settle(World world, Fighter self, Vector3 root, float yaw, bool busy, float calm, float rate)
+    {
+        float s = kind.Scale;
+        for (int i = 0; i < 2; i++) if (_feet[i].Up && _feet[i].Why == Why.Gait)
+        {
+            // The walk ended with this foot in the air. Bring it home at once.
+            ref var f = ref _feet[i]; var (home, turn) = Home(i, root, yaw, calm); float share = f.T / f.Long;
+            f.Why = Why.Settle; f.Long = Max(6, f.Long * .8f); f.T = share * f.Long; (f.To, f.ToYaw) = (home, turn);
+        }
+        Span<float> need = stackalloc float[2];
+        for (int i = 0; i < 2; i++)
+        {
+            ref var f = ref _feet[i]; var (home, turn) = Home(i, root, yaw, calm);
+            if (f.Up) { if (f.Why == Why.Settle) (f.To, f.ToYaw) = (home, turn); need[i] = 0; continue; }
+            f.Heel = Turn.Damp(f.Heel, 0, .04f, rate / 60);
+            float far = Vector3.Distance(f.At with { Y = 0 }, home with { Y = 0 }) / s, twist = Abs(Turn.Wrap(f.Yaw - turn));
+            need[i] = busy ? Max(far / .62f, twist / 1.25f) : Max(far / .11f, twist / .42f);
+        }
+        int worse = need[0] >= need[1] ? 0 : 1;
+        // One foot at a time, unless a leg is about to tear.
+        if (need[worse] > 1 && (!_feet[1 - worse].Up || need[worse] > 2.2f && busy))
+        {
+            var (home, turn) = Home(worse, root, yaw, calm); float far = Vector3.Distance(_feet[worse].At, home) / s;
+            Lift(ref _feet[worse], Why.Settle, busy ? 8 : 9 + 8 * Min(1, far), .035f + .07f * Min(1, far), 0); (_feet[worse].To, _feet[worse].ToYaw) = (home, turn);
+        }
+    }
+
+    private void Swing(World world, Fighter self, ref One f, int i, Vector3 root, float rate)
+    {
+        if (!f.Up) return;
+        float s = kind.Scale; if (f.Why != Why.Gait) f.T += rate;
+        float u = Math.Clamp(f.T / f.Long, 0, 1), e = u * u * (3 - 2 * u); e = float.Lerp(e, u * u * u * (u * (6 * u - 15) + 10), .4f);
+        var to = Ground(world.Level, f.To, root.Y); var at = Vector3.Lerp(f.From, to, e);
+        float lift = Sin(PI * Pow(u, .8f)); float rise = Max(0, to.Y - f.From.Y);
+        // A running foot whips up behind before the knee drives it forward.
+        float whip = f.Tuck * .30f * Turn.Smooth(0, .32f, u) * (1 - Turn.Smooth(.42f, .88f, u));
+        at.Y = float.Lerp(f.From.Y, to.Y, Turn.Smooth(0, .75f, u)) + ((f.High + rise * .35f) * lift + whip) * s;
+        f.At = at; f.Yaw = f.FromYaw + Turn.Wrap(f.ToYaw - f.FromYaw) * e;
+        float heel = f.FromHeel * (1 - Turn.Smooth(.15f, .7f, u)) + .30f * lift * (1 - u) + f.Tuck * 1.15f * Turn.Smooth(0, .30f, u) * (1 - Turn.Smooth(.38f, .80f, u));
+        f.Heel = heel - (.12f + .16f * Math.Clamp(Speed / 5, 0, 1)) * Turn.Smooth(.62f, .92f, u) * (f.Why == Why.Gait ? 1 : .5f);
+        if (u < 1) return;
+        f.Up = false; f.At = to; f.Yaw = f.ToYaw;
+        world.Say("step", f.At, Turn.Heading(f.Yaw), Math.Clamp(.25f + Speed / 7, .25f, 1.1f), self.Id);
+    }
+
+    /// <summary>A foot in the body's own frame, at the size of the skeleton.</summary>
+    public Sole Sole(int foot, Vector3 root, float yaw)
+    {
+        ref readonly var f = ref _feet[foot]; return new(Vector3.Transform(f.At - root, Turn.Yaw(-yaw)) / kind.Scale, Turn.Wrap(f.Yaw - yaw), f.Heel);
+    }
+    /// <summary>The ground under the lower foot against the root, which the hips follow on stairs and slopes.</summary>
+    public float Drop(Vector3 root)
+    {
+        float a = _feet[0].Up ? 0 : _feet[0].At.Y - root.Y, b = _feet[1].Up ? 0 : _feet[1].At.Y - root.Y; return Math.Clamp(Min(a, b), -.4f, 0) / kind.Scale;
+    }
+}

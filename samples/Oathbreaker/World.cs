@@ -5,17 +5,23 @@ using Mantis.Rendering;
 namespace MantisProject;
 
 /// <summary>Something that happened this tick and that can be seen, heard or felt, such as "clash" or "step".</summary>
-internal readonly record struct Cue(string Name, Vector3 At, Vector3 Direction = default, float Strength = 1, string? Who = null);
+/// <param name="Who">The id of the fighter it happened to.</param>
+/// <param name="By">The id of the one who caused it, if that was somebody else.</param>
+internal readonly record struct Cue(string Name, Vector3 At, Vector3 Direction = default, float Strength = 1, string? Who = null, string? By = null);
 
 /// <summary>Everything the rules of the game read and change. It advances 60 times a second and never looks at the picture.</summary>
 internal sealed class World
 {
-    public World() { Level = new([new Outside(), new Inside()]); }
+    public World(Level? level = null) { Level = level ?? new([new Outside(), new Inside()]); }
     public Level Level { get; }
     public int Tick { get; private set; }
     /// <summary>The player, and everyone who fights the player.</summary>
-    public Fighter Hero { get; private set; } = null!;
+    public Fighter Hero { get; set; } = null!;
     public List<Fighter> Foes { get; } = [];
+    /// <summary>The player first, then the foes.</summary>
+    public IEnumerable<Fighter> Fighters { get { yield return Hero; for (int i = 0; i < Foes.Count; i++) yield return Foes[i]; } }
+    /// <summary>The vampires never hurt each other.</summary>
+    public bool Hostile(Fighter a, Fighter b) => (a == Hero) != (b == Hero);
     /// <summary>What happened during this tick. Sound, effects, rumble and the camera follow these.</summary>
     public List<Cue> Cues { get; } = [];
     /// <summary>Story facts, such as "portcullis-fell" or "chapel-open".</summary>
@@ -34,10 +40,11 @@ internal sealed class World
         Tick++; Cues.Clear();
         foreach (var place in Level.Places) place.Tick(this);
         Hero.Step(this, hero);
-        foreach (var foe in Foes) foe.Step(this, foe.Mind?.Think(foe, this) ?? default);
+        foreach (var foe in Foes) foe.Step(this, foe.Alive ? foe.Mind?.Think(foe, this) ?? default : default);
+        Clash.Resolve(this);
     }
 
-    public void Say(string name, Vector3 at, Vector3 direction = default, float strength = 1, string? who = null) => Cues.Add(new(name, at, direction, strength, who));
+    public void Say(string name, Vector3 at, Vector3 direction = default, float strength = 1, string? who = null, string? by = null) => Cues.Add(new(name, at, direction, strength, who, by));
 
     /// <summary>A blow that can break the castle. Returns whether something gave way.</summary>
     public bool Strike(Vector3 at, Vector3 direction, float force)
