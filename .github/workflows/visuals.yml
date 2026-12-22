@@ -176,6 +176,13 @@ jobs:
         run: |
           dotnet run tools/particle-shaders.cs -- --check
           dotnet run tests/particles-smoke.cs
+      - name: Prepare Oathbreaker, verify its replay and check that it moves smoothly between ticks
+        if: matrix.shard == 'motion'
+        run: |
+          dotnet run samples/Oathbreaker/Art/recipes.cs
+          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll prepare --project samples/Oathbreaker
+          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Oathbreaker --verify
+          dotnet run tests/smooth-motion-smoke.cs -- Oathbreaker
       - name: Replay a wall impact with seeks and camera cuts and match every frame with a cold render on Vulkan and WebGPU
         if: matrix.shard == 'motion'
         run: dotnet run tests/impacts-smoke.cs

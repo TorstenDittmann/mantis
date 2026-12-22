@@ -111,7 +111,7 @@ internal static class Palette
             new(new() { Capacity = 220, Rate = 150, Duration = 1.4f, Lifetime = new(2, 5), Shape = ParticleShape.Box, ShapeSize = new(.28f, .85f, .24f), Spread = 1.4f, Speed = new(.2f, .9f), Gravity = new(0, -.42f, 0), Drag = 1.6f, Size = new(.012f, .040f), Opacity = new(0, 1, .9f, 0), StartColor = new(.055f), EndColor = new(.16f), Look = ParticleLook.Lit }, Delay: .25f, Align: false),
             new(new() { Capacity = 26, Rate = 16, Duration = 1.4f, Lifetime = new(1.6f, 3.2f), Shape = ParticleShape.Box, ShapeSize = new(.22f, .6f, .2f), Spread = .6f, Speed = new(.3f, .9f), Gravity = new(0, .5f, 0), Drag = 1.1f, Size = new(.4f, .7f), SizeCurve = new(.5f, 1.3f, 2, 2.6f), Opacity = new(0, .42f, .22f, 0), StartColor = new(.045f), EndColor = new(.10f), Look = ParticleLook.Puff, Erosion = .8f, Translucency = .3f }, Delay: .2f, Align: false),
         ],
-        Light = new(new Vector3(11, 3.6f, .8f), 8, 1.5f, .1f),
+        Light = new(new Vector3(5, 1.7f, .4f), 8, 1.5f, .1f),
     };
 
     /// <summary>Skin in daylight. Say it every few ticks while it burns.</summary>
