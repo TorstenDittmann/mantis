@@ -290,7 +290,7 @@ internal static class RigidCollision
         public Vector3 U, V, VxU;
     }
 
-    private static (Vector3, Vector3) SegmentClosest(Vector3 p1, Vector3 q1, Vector3 p2, Vector3 q2)
+    public static (Vector3, Vector3) SegmentClosest(Vector3 p1, Vector3 q1, Vector3 p2, Vector3 q2)
     {
         Vector3 d1 = q1 - p1, d2 = q2 - p2, r = p1 - p2;
         float a = Dot(d1, d1), e = Dot(d2, d2), f = Dot(d2, r), c = Dot(d1, r), b = Dot(d1, d2);

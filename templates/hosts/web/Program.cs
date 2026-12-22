@@ -50,6 +50,79 @@ internal static partial class Program
 #endif
     }
 
+#if MANTIS_ASSET_FILES
+    // assets.js downloads the files and checks them. It has the core group before the game starts.
+    private sealed partial class Downloads : IAssetDownloads
+    {
+        [JSImport("fetch", "assets")]
+        private static partial Task Fetch(string group, [JSMarshalAs<JSType.Function<JSType.Number>>] Action<double> progress);
+
+        [JSImport("cancel", "assets")]
+        private static partial void Cancel(string group);
+
+        [JSImport("read", "assets")]
+        private static partial byte[]? ReadFile(string file);
+
+        [JSImport("release", "assets")]
+        private static partial void ReleaseGroup(string group);
+
+        [JSImport("added", "assets")]
+        internal static partial void Added();
+
+        public async Task FetchAsync(string group, Action<double> progress, CancellationToken token)
+        {
+            using var stop = token.Register(() => Cancel(group));
+            try { await Fetch(group, progress); }
+            catch (JSException e)
+            {
+                token.ThrowIfCancellationRequested();
+                throw new IOException(e.Message, e);
+            }
+        }
+
+        public byte[]? Read(string file) => ReadFile(file);
+        public void Release(string group) => ReleaseGroup(group);
+    }
+
+    private static readonly List<TextureDetail> Details = [];
+
+    [JSExport]
+    public static void MountAssetFiles(string index)
+    {
+        AssetFiles.DetailsAdded += Downloads.Added;
+        AssetFiles.Mount(index, new Downloads());
+    }
+
+    /// <summary>The files with the sharper levels of textures loaded since the last call, as [id, file] pairs in JSON.</summary>
+    [JSExport]
+    public static string TextureDetails()
+    {
+        var list = new JsonArray();
+        foreach (var detail in AssetFiles.TakeDetails())
+        {
+            list.Add((JsonNode)new JsonArray(Details.Count, detail.File(Encoding(detail))));
+            Details.Add(detail);
+        }
+        return list.ToJsonString();
+    }
+
+    /// <summary>Add the levels from a downloaded file. The next frame that uses the texture draws them.</summary>
+    [JSExport]
+    public static void RefineTexture(int id, byte[] content)
+    {
+        var detail = Details[id];
+        if (detail.Image is not { } image) return;
+        var format = Encoding(detail);
+        Renderer.Host.RefineImage(image, format, detail.Width, detail.Height, detail.Levels(format, content));
+    }
+
+    private static Mantis.Rendering.TextureFormat Encoding(TextureDetail detail) =>
+        Renderer.Host.PreferredEncoding(detail.Formats, detail.Width, detail.Height);
+
+    [JSExport]
+    public static void ResetHistory() => Renderer.ResetHistory();
+#endif
+
     [JSExport]
     public static int ConfigureLive(int seed)
     {
@@ -98,7 +171,7 @@ internal static partial class Program
         if (_session?.Game is { } running)
         {
             if (game is CommandGame != running is CommandGame || game.Cinematic != running.Cinematic || game.Orbits != running.Orbits
-                || game.Interpolates != running.Interpolates || game.SupportsViewSwitch != running.SupportsViewSwitch) return -1;
+                || game.SupportsViewSwitch != running.SupportsViewSwitch) return -1;
             game.ViewerOrbit = running.ViewerOrbit;
             _next = next;
         }

@@ -103,6 +103,9 @@ jobs:
       - name: Compare drawn terrain materials with the shares that gameplay reads on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/ground-smoke.cs
+      - name: Walk through a scattered forest and compare it with plain batches on both backends
+        if: matrix.shard == 'geometry'
+        run: dotnet run tests/foliage-smoke.cs
       - name: Compare resident direct and indirect draws on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/resident-smoke.cs
@@ -192,6 +195,9 @@ jobs:
       - name: Compare wet ground, shelters, puddles, snow, lightning and falling rain on Vulkan and WebGL
         if: matrix.shard == 'lighting'
         run: dotnet run tests/weather-smoke.cs
+      - name: Seek between dawn, noon, dusk and night and compare sky, light, exposure and shadows on Vulkan and WebGL
+        if: matrix.shard == 'lighting'
+        run: dotnet run tests/daynight-smoke.cs
       - name: Check image-based lighting across polished, rough and matte surfaces
         if: matrix.shard == 'lighting'
         run: dotnet run tests/environment-smoke.cs
@@ -249,7 +255,7 @@ jobs:
       - name: Export a project and take over its recorded run
         if: matrix.shard == 'web'
         run: dotnet run tests/project-web-smoke.cs
-      - name: Fetch asset packs in the browser and match the embedded export
+      - name: Load separate asset files and packs in the browser and match the embedded export
         if: matrix.shard == 'web'
         run: dotnet run tests/packs-web-smoke.cs
       - name: Swap edits into a live page at its tick and host a build in parts with an update

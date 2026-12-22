@@ -27,6 +27,7 @@ public sealed partial class RigidWorld
         ref var b = ref Get(id);
         if (!Enum.IsDefined(motion)) throw new ArgumentOutOfRangeException(nameof(motion));
         if (b.Motion == motion) return;
+        if (b.Terrain is not null) throw new InvalidOperationException("Terrain cannot move.");
         SetMass(ref b, motion);
         if (motion == RigidMotion.Static) b.Velocity = b.AngularVelocity = Vector3.Zero;
         Wake(ref b);
@@ -55,6 +56,7 @@ public sealed partial class RigidWorld
         b.Sleeping = false;
         b.Disabled = false;
         b.Removed = true;
+        if (b.Terrain is not null) _groundSeen = -1;
         _removedBodies++;
         int first = b.FirstPart, end = first + b.PartCount;
         _order.RemoveAll(part => part >= first && part < end);
@@ -69,6 +71,7 @@ public sealed partial class RigidWorld
         b.Velocity = b.AngularVelocity = Vector3.Zero;
         b.SleepTime = SleepSeconds;
         b.Sleeping = true;
+        b.Ground = GroundUnder(id);
     }
 
     // Restore a pose bit for bit. SetPose normalizes and adds the offset of the center, which rounds.
@@ -83,7 +86,7 @@ public sealed partial class RigidWorld
     /// <summary>Pairs of shapes that touched or were about to touch in the latest tick.</summary>
     public int ContactCount => _manifoldCount;
 
-    /// <summary>One contact of the latest tick, in a fixed order. Compound bodies report one for each pair of shapes.</summary>
+    /// <summary>One contact of the latest tick, in a fixed order. Compound bodies report one for each pair of shapes, and terrain one for each direction it pushes in.</summary>
     public RigidContact Contact(int index)
     {
         if ((uint)index >= (uint)_manifoldCount) throw new ArgumentOutOfRangeException(nameof(index));

@@ -16,7 +16,9 @@
     <InvariantTimezone>true</InvariantTimezone>
     <DefineConstants Condition="'$(MantisMipPreview)' != ''">$(DefineConstants);MANTIS_MIP_PREVIEW</DefineConstants>
     <!-- Exports with asset packs. The host fetches core.mpak only in those. -->
-    <DefineConstants Condition="'$(MantisAssetPacks)' == 'true'">$(DefineConstants);MANTIS_ASSET_PACKS</DefineConstants>
+    <DefineConstants Condition="'$(MantisAssetPacks)' == 'true' and '$(MantisAssetFiles)' != 'true'">$(DefineConstants);MANTIS_ASSET_PACKS</DefineConstants>
+    <!-- Exports with separate asset files, which the page downloads beside the runtime. -->
+    <DefineConstants Condition="'$(MantisAssetFiles)' == 'true'">$(DefineConstants);MANTIS_ASSET_FILES</DefineConstants>
   </PropertyGroup>
   <!-- mantis export web compiles ahead of time by default. AOT strips IL from the linked assemblies, so keep
        its build apart or a later interpreted export reuses them and fails at startup. Keep the builder's SDK path

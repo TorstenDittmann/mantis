@@ -31,13 +31,16 @@ return await Check.Run(async () =>
     var site = Path.Combine(scratch.Path, "site");
     Cli.Output(TimeSpan.FromSeconds(900), "export", "web", "--project", project, "--out", site);
     var native = new Rgb[shots.Length];
-    Parallel.For(0, shots.Length, new ParallelOptions { MaxDegreeOfParallelism = 2 }, i =>
+    void Capture(int i)
     {
         var path = Path.Combine(scratch.Path, $"native-{i}.png");
-        Cli.Output(TimeSpan.FromSeconds(300), "capture", "--project", project, "--no-build", "--seed", $"{shots[i].Seed}", "--tick", $"{shots[i].Tick}",
-            "--width", $"{Width}", "--height", $"{Height}", "--quality", "review", "--out", path);
+        Cli.Output(TimeSpan.FromSeconds(300), ["capture", "--project", project, .. i > 0 ? ["--no-build"] : Array.Empty<string>(),
+            "--seed", $"{shots[i].Seed}", "--tick", $"{shots[i].Tick}", "--width", $"{Width}", "--height", $"{Height}", "--quality", "review", "--out", path]);
         native[i] = Rgb.Load(path);
-    });
+    }
+    // The first capture builds the desktop host, the others share it.
+    Capture(0);
+    Parallel.For(1, shots.Length, new ParallelOptions { MaxDegreeOfParallelism = 2 }, Capture);
     Save(output, "native", shots, native);
     Weather("desktop", native);
     var web = await Browse(site, shots, runs);

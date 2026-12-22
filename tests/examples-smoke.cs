@@ -283,7 +283,7 @@ return await Check.Run(() =>
     {
         // The courier turns back from its detour once the cut is open, and the cut survives eviction.
         var (_, frames) = Replay("Ridgeway", 2153);
-        Check.Equal("60:dug 120:broken 1099:evicted 1109:delivered 1378:restored 2153:returned", string.Join(" ",
+        Check.Equal("60:dug 120:broken 1097:evicted 1108:delivered 1378:restored 2153:returned", string.Join(" ",
             frames.SelectMany(f => f!["events"]!.AsArray().Select(e => $"{f["tick"]}:{e!["kind"]}"))));
         int crossed = 0;
         for (int tick = 2; tick < frames.Count; tick++)

@@ -49,6 +49,31 @@ public sealed partial class Terrain
             return enter <= exit;
         }
     }
+
+    /// <summary>
+    /// Find where a segment enters the ground from above, as a fraction of its length. Unlike <see cref="Raycast"/>
+    /// it also sees ground that is not resident, and a start below the surface finds nothing.
+    /// </summary>
+    internal bool Cast(Vector3 from, Vector3 along, out float fraction, out Vector3 normal)
+    {
+        (fraction, normal) = (1, default);
+        double u = (double)from.X / CellSize, v = (double)from.Z / CellSize, du = (double)along.X / CellSize, dv = (double)along.Z / CellSize;
+        double enter = 0, exit = 1;
+        if (!Slab(u, du) || !Slab(v, dv)) return false;
+        var walk = new TerrainWalk(this, u + du * enter, v + dv * enter, du, dv, everywhere: true);
+        if (!walk.Sweep(from.Y + along.Y * enter, along.Y, 0, exit - enter, out double at, out var face, out bool below) || below) return false;
+        (fraction, normal) = ((float)(enter + at), face.Normal);
+        return true;
+
+        bool Slab(double p, double d)
+        {
+            if (d == 0) return Math.Abs(p) <= _limit;
+            double a = (-_limit - p) / d, b = (_limit - p) / d;
+            enter = Math.Max(enter, Math.Min(a, b));
+            exit = Math.Min(exit, Math.Max(a, b));
+            return enter <= exit;
+        }
+    }
 }
 
 /// <summary>
@@ -61,17 +86,18 @@ internal struct TerrainWalk
     private const double Instant = 1e-9;
     private readonly Terrain _terrain;
     private readonly double _u, _v, _du, _dv;
+    private readonly bool _everywhere;
     private int _iu, _iv, _iw;
 
     /// <summary>When the line enters and leaves the current triangle.</summary>
     public double Now, Next;
-    /// <summary>The current triangle, unless its tile is not resident.</summary>
+    /// <summary>The current triangle. A walk that is not everywhere finds only resident tiles.</summary>
     public TerrainFace Face;
     public bool Found;
 
-    public TerrainWalk(Terrain terrain, double u, double v, double du, double dv)
+    public TerrainWalk(Terrain terrain, double u, double v, double du, double dv, bool everywhere = false)
     {
-        (_terrain, _u, _v, _du, _dv) = (terrain, u, v, du, dv);
+        (_terrain, _u, _v, _du, _dv, _everywhere) = (terrain, u, v, du, dv, everywhere);
         // On an edge, start on the side the line moves to.
         _iu = Cell(u, du);
         _iv = Cell(v, dv);
@@ -108,7 +134,8 @@ internal struct TerrainWalk
             if (Next - Now > Instant) break;
             Step();
         }
-        Found = _terrain.Face(_iu, _iv, _iw >= _iu - _iv, out Face);
+        bool lower = _iw >= _iu - _iv;
+        Found = _everywhere ? _terrain.Ground(_iu, _iv, lower, out Face) : _terrain.Face(_iu, _iv, lower, out Face);
     }
 
     /// <summary>

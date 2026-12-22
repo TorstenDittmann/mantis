@@ -1,6 +1,6 @@
 // Prepare the engine's embedded surfaces and store them compressed beside their sources, where Mantis.Rendering
-// embeds them: the particle program in src/Mantis.Rendering/Particles and the impact ribbon and distortion programs
-// in src/Mantis.Rendering/Impacts. Needs a Release build of the CLI, glslang and naga.
+// embeds them: the particle program in src/Mantis.Rendering/Particles, the impact ribbon and distortion programs
+// in src/Mantis.Rendering/Impacts and the sky in src/Mantis.Rendering/Skies. Needs a Release build of the CLI, glslang and naga.
 // Usage: dotnet run tools/particle-shaders.cs -- [--check]
 //   --check  compare the prepared surfaces with the stored ones and write nothing.
 using System.Diagnostics;
@@ -39,6 +39,16 @@ var programs = new (string Folder, string Name, JsonObject Surface, string Licen
         "Mantis engine impact ribbon program, MIT"),
     ("Impacts", "distortion", new JsonObject { ["source"] = "distortion.glsl", ["lighting"] = "unlit" },
         "Mantis engine impact distortion program, MIT"),
+    ("Skies", "sky", new JsonObject
+    {
+        ["source"] = "sky.glsl", ["lighting"] = "unlit",
+        ["parameters"] = new JsonObject
+        {
+            ["sunAxis"] = new JsonArray(0, 1, 0, 0), ["moonAxis"] = new JsonArray(0, -1, 0, 0),
+            ["overcast"] = new JsonArray(0, 0, 0, 0), ["discs"] = new JsonArray(1, 0, 1, 0),
+        },
+        ["textures"] = new JsonObject { ["skyHigh"] = "2d", ["skyLow"] = "2d" },
+    }, "Mantis engine sky program, MIT"),
 };
 
 int status = 0;
