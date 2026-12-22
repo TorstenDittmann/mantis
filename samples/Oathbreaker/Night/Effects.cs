@@ -29,7 +29,7 @@ internal sealed class Effects
     private readonly List<Glint> _glints = [];
     private readonly List<Swarm> _swarms = [];
     private readonly List<(ulong Id, float End)> _running = [];
-    private readonly Dictionary<string, (float Next, int Left)> _bloody = [];
+    private readonly Dictionary<string, int> _bloody = [];
     private readonly ParticleSet _air = new(32_768);
     private ImpactEffects _blasts = new(1);
     private ulong _ids; private float _breath, _toil;
@@ -75,8 +75,15 @@ internal sealed class Effects
             case "parry":
                 Flash(0, at, 1.4f, .20f, seed, 8, now); Flash(1, at, 2, .30f, seed, .5f, now); Crescent(at, way, seed, now); Shine = 1;
                 Blast(Palette.Parry(floor), at, Vector3.Normalize(Vector3.UnitY * .8f - way), seed, now); break;
+            case "clang" or "scrape":
+                // A blade on a wall. The direction is the way the wall faces.
+                bool rubs = cue.Name == "scrape"; if (!rubs) Flash(0, at, .5f, .10f, seed, 3.5f, now);
+                Blast(rubs ? Palette.Scrape(floor) : Palette.Clash(floor, .8f), at, Vector3.Normalize(way + Vector3.UnitY * .4f), seed, now); break;
             case "hit":
+                if (Find(world, cue.Who)?.Kind.Skin == Stuff.Steel) { Flash(0, at, .5f + .15f * force, .10f, seed, 4, now); Blast(Palette.Clash(floor, .7f * force), at, Vector3.Normalize(Vector3.UnitY * .6f - way), seed + 9, now); }
                 Bleed(world, at, way, force, seed, floor, now); if (cue.Who == world.Hero.Id) Hurt = Min(1, Hurt + .45f + .25f * force); break;
+            // A guard or a balance that gives way, and masonry that does.
+            case "break" when cue.Who != null: Flash(1, at, 1.6f, .22f, seed, .8f, now); Blast(Palette.Shake(1.7f), at, way, seed, now); break;
             case "break" or "rubble":
                 Blast(Palette.Break(floor, force), at, cue.Direction.LengthSquared() > 1e-6f ? Vector3.Normalize(way + Vector3.UnitY * .5f) : Vector3.UnitY, seed, now);
                 if (floor is { } b && at.Y - b < 1.2f) Lay(new(5, at with { Y = b }, Vector3.UnitY, Turned(seed), 1, .9f * force, .3f, Unit(seed), .8f, now)); break;
@@ -111,14 +118,15 @@ internal sealed class Effects
         }
     }
 
-    // Direction is the way the foot points. Strength is the weight on it. Left and right alternate by place, so a cue need not say.
+    // Direction is the way the foot points. Strength is the weight on it.
     private void Step(World world, in Cue cue, Vector3 way, float force, uint seed, float? floor, bool snow, float now)
     {
         if (floor is not { } g) return; string who = cue.Who ?? "";
         var ahead = way.Y > .9f ? Turned(seed) : Flat(way); var at = cue.At with { Y = g };
-        var side = Vector3.Cross(Vector3.UnitY, ahead); int foot = _bloody.TryGetValue(who, out var state) && state.Next == 1 ? 2 : 1; int left = Math.Max(0, state.Left - 1);
+        var side = Vector3.Cross(Vector3.UnitY, ahead); int left = Math.Max(0, _bloody.GetValueOrDefault(who) - 1); var body = Find(world, cue.Who);
+        int foot = body != null && Vector3.Dot(cue.At - body.Feet, side) < 0 ? 2 : 1;
         foreach (var m in _marks) if (m.Kind == 0 && m.Up.Y > .8f && Vector3.DistanceSquared(m.At, at) < m.Long * m.Long * .12f) { left = 7; break; }
-        _bloody[who] = (foot == 1 ? 1 : 0, left);
+        _bloody[who] = left;
         if (snow)
         {
             Lay(new(foot, at, Vector3.UnitY, ahead, .42f, .36f, .12f, Unit(seed), .95f, now));
@@ -133,8 +141,8 @@ internal sealed class Effects
         var hero = world.Hero; float pace = Vector3.Distance(hero.Feet, hero.Before) * 60; _toil += (Math.Clamp(pace / 6, 0, 1) - _toil) * .008f;
         if (now < _breath || !hero.Alive) return;
         _breath = now + 3.6f - 2.3f * _toil; if (!Cold(hero.Feet)) return;
-        var look = new Vector3(Sin(hero.Yaw), 0, Cos(hero.Yaw)); uint seed = Hash((uint)world.Tick);
-        _air.Start(Palette.Breath with { Direction = Vector3.Normalize(look + new Vector3(0, .12f, 0)), Speed = new(.5f + .5f * _toil, 1 + _toil) }, seed, hero.Feet + new Vector3(0, 1.66f, 0) + look * .17f + (hero.Feet - hero.Before) * 6, now);
+        var head = hero.Joint(Rig.Head); var look = Vector3.Normalize(Vector3.Transform(Vector3.UnitZ, head.Rotation)); uint seed = Hash((uint)world.Tick);
+        _air.Start(Palette.Breath with { Direction = Vector3.Normalize(look + new Vector3(0, .12f, 0)), Speed = new(.5f + .5f * _toil, 1 + _toil) }, seed, head.Position + Vector3.Transform(new(0, .05f, .16f), head.Rotation) + (hero.Feet - hero.Before) * 5, now);
     }
 
     private void Blast(ImpactEffect effect, Vector3 at, Vector3 normal, uint seed, float now)
@@ -202,6 +210,7 @@ internal sealed class Effects
     /// <summary>Whether breath shows here. The crypt is cold too.</summary>
     public static bool Cold(Vector3 at) => at.Z > Layout.ChapelSouth || at.Y < -2 || Abs(at.X) > Layout.HallHalf + 2;
 
+    private static Fighter? Find(World world, string? who) { if (who == null) return null; if (world.Hero.Id == who) return world.Hero; foreach (var foe in world.Foes) if (foe.Id == who) return foe; return null; }
     private static float? Floor(World world, Vector3 at) => world.Level.Ground(at, .3f, 4, out var hit) ? hit.Height : null;
 
     /// <summary>The nearest solid along a ray.</summary>

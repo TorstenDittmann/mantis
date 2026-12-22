@@ -22,6 +22,13 @@ internal static class Palette
         Light = new(new Vector3(2.4f, 1.4f, .62f) * force, 4.5f, .16f, .15f),
     };
 
+    /// <summary>An edge dragged over stone. It is said every few ticks.</summary>
+    public static ImpactEffect Scrape(float? floor) => new()
+    {
+        Particles = [new(new() { Capacity = 9, Bursts = [new(0, 9)], Lifetime = new(.2f, .7f), Spread = .8f, Speed = new(1, 3.6f), Drag = .6f, Size = new(.008f, .016f), Opacity = new(1, 1, .8f, 0), StartColor = new(12, 5.5f, 1.6f), EndColor = new(3, .5f, .05f), Stretch = .035f, Collision = On(floor) })],
+        Light = new(new Vector3(.8f, .42f, .16f), 2.5f, .10f, .1f),
+    };
+
     /// <summary>The perfect answer: twice the sparks, a slow rain of gold, and a ring through the air.</summary>
     public static ImpactEffect Parry(float? floor) => new()
     {
