@@ -4,7 +4,7 @@
 // DynamicInstances, a leaf whose instance array the game replaces each frame and a quad whose vertices
 // move in place. The test compares motion vectors with the fixture's CPU projection, measures edge
 // error against a 4x supersampled frame and frame-to-frame flicker, looks for trails behind the moving
-// box, and requires history resets on a camera cut, a requested reset (as after a replay seek) and a
+// box and for ghosts of a tower against an empty background while the camera turns, and requires history resets on a camera cut, a requested reset (as after a replay seek) and a
 // resize to match a frame drawn without TAA exactly.
 // Usage: dotnet run tests/temporal-smoke.cs -- [--out NEW_DIRECTORY]
 #:project Support/Mantis.TestSupport.csproj
@@ -12,7 +12,7 @@
 using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
-const int Width = 256, Height = 160, Scale = 4;
+const int Width = 256, Height = 160, Scale = 4, TurnFrames = 7;
 // Shots use TAA feedback 0.9 unless they say otherwise.
 
 var shots = Study();
@@ -78,6 +78,15 @@ static Shot[] Study()
     var small = seek with { Size = (200, 120) };
     shots.Add(small with { Name = "resized" });
     shots.Add(small with { Name = "resized-reference", Feedback = null });
+    // Turn and step the camera past a tower against the empty background, slowly and then faster than
+    // the ring search reaches, and stop.
+    foreach (var (name, step, cut) in new[] { ("turn", .02, 2), ("spin", .1, 3) })
+    {
+        Shot At(string shot, int i) => new($"{name}-{shot}", Camera: (.01 * i, 0), Cut: cut, Yaw: -.3 + step * i);
+        shots.AddRange(Enumerable.Range(0, TurnFrames).Select(i => At($"{i}", i) with { Motion = i > 0 }));
+        shots.Add(At("stopped", TurnFrames - 1));
+        shots.AddRange(Enumerable.Range(0, TurnFrames).Select(i => At($"reference-{i}", i) with { Feedback = null }));
+    }
     return [.. shots];
 }
 
@@ -102,7 +111,8 @@ void Verify(JsonNode[] frames, Picture[] images, string label)
     // array, the wall seen through a cutout and vertices updated in place.
     var worst = 0.0;
     var kinds = new SortedSet<string>();
-    foreach (var name in new[] { "moving-10", "moving-11" })
+    var turns = new[] { "turn", "spin" };
+    foreach (var name in turns.SelectMany(t => Enumerable.Range(1, TurnFrames - 1).Select(i => $"{t}-{i}")).Concat(["moving-10", "moving-11"]))
     {
         var frame = Frame(name);
         Check.That((int)frame["Frame"]! > 0, (label, name, (int)frame["Frame"]!));
@@ -123,7 +133,7 @@ void Verify(JsonNode[] frames, Picture[] images, string label)
             kinds.Add((string)probe["Kind"]!);
         }
     }
-    Check.That(kinds.SetEquals(["camera", "dynamic", "replaced", "cutout", "vertices"]), string.Join(",", kinds));
+    Check.That(kinds.SetEquals(["background", "camera", "dynamic", "replaced", "cutout", "vertices"]), string.Join(",", kinds));
 
     // A reset frame is the frame without TAA, pixel for pixel.
     foreach (var (name, reference) in new[] { ("start", "aliased"), ("restart", "moving-reference"), ("cut", "cut-reference"),
@@ -191,17 +201,33 @@ void Verify(JsonNode[] frames, Picture[] images, string label)
         var peak = Image("sweep-10").MaxDifference(sweep, inside);
         Check.That(peak <= 6, (label, peak));
     }
-    Console.WriteLine($"{label}: motion error {worst:0.0e+00}, quality [{string.Join("; ", quality)}], trail max {trail:0}/255");
+
+    // No ghost of the tower in the background it leaves, during the turn and once the camera stops. Pixels
+    // next to the tower's edges in the reference are resolved edges, so leave those out.
+    var ghost = 0.0;
+    foreach (var turn in turns)
+        foreach (var (name, i) in Enumerable.Range(1, TurnFrames - 1).Select(i => ($"{turn}-{i}", i)).Append(($"{turn}-stopped", TurnFrames - 1)))
+        {
+            var reference = Image($"{turn}-reference-{i}");
+            var background = reference.At(0, 0);
+            var clear = Enumerable.Range(0, Width).Where(x => Enumerable.Range(Math.Max(x - 3, 0), 7)
+                .All(n => reference.At(Math.Min(n, Width - 1), Height / 2) == background)).ToArray();
+            Check.That(clear.Length > Width / 2, (label, name, clear.Length));
+            var worstGhost = clear.Max(x => Image(name).Deviation((x, 0, x + 1, Height), background).Max);
+            ghost = Math.Max(ghost, worstGhost);
+            Check.That(worstGhost <= 2, (label, name, "tower ghost", worstGhost));
+        }
+    Console.WriteLine($"{label}: motion error {worst:0.0e+00}, quality [{string.Join("; ", quality)}], trail max {trail:0}/255, background ghost max {ghost:0}/255");
 }
 
 record Shot(string Name, double? Feedback = .9, (double X, double Y) Camera = default, double Box = -2, double Leaf = 0,
-    double Wave = 0, int Cut = 0, bool Reset = false, (int W, int H)? Size = null, bool Motion = false)
+    double Wave = 0, int Cut = 0, bool Reset = false, (int W, int H)? Size = null, bool Motion = false, double? Yaw = null)
 {
     public JsonObject Json() => new()
     {
         ["Name"] = Name, ["Feedback"] = Feedback, ["CameraX"] = Camera.X, ["CameraY"] = Camera.Y, ["BoxX"] = Box,
         ["LeafX"] = Leaf, ["Wave"] = Wave, ["CameraShot"] = Cut, ["Reset"] = Reset,
-        ["Width"] = (Size ?? (256, 160)).W, ["Height"] = (Size ?? (256, 160)).H, ["Motion"] = Motion,
+        ["Width"] = (Size ?? (256, 160)).W, ["Height"] = (Size ?? (256, 160)).H, ["Motion"] = Motion, ["Yaw"] = Yaw,
     };
 }
 
