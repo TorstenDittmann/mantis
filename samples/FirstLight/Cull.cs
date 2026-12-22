@@ -1,30 +1,20 @@
 // Visibility for the forest and the gorge. The standard renderer draws every batch it is given in the depth,
-// colour and each shadow cascade, so the film hands it only what the frame can see: instances are grouped into
-// ground cells, large meshes are cut into tiles, and those outside the view are dropped. The rest draw at the
-// detail their distance needs. Small plants stay out of the shadow maps, as the original Metal viewer did.
+// colour and each shadow cascade. Large meshes are cut into tiles, and the film drops the ones outside the view and
+// picks a level for the rest. Repeated plants and stones stay on the GPU, which does the same for each of them.
+// Small plants stay out of the shadow maps, as the original Metal viewer did.
 partial class Film
 {
-    sealed class Cell
-    {
-        public required int Kind;
-        public required Level[] Levels;
-        public required Instance[] Rest;
-        public required Vector3 Center;
-        public required float Radius;
-        // The largest scale of any instance, to turn model units into metres.
-        public float Scale = 1;
-    }
+    // A piece of ground or cliff. Scale turns model units into metres.
+    sealed record Tile(Level[] Levels, Instance[] Rest, Vector3 Min, Vector3 Max, float Scale);
 
     // Ground cells of the forest, of the plants underfoot that a camera passes closely, and of the gorge beyond.
     static float CellSize(int kind) => kind is 3 or 16 ? 3 : kind is 15 or 18 ? 14 : 8;
     // Tiles of the forest floor and of the cliffs. A mesh below TileMinimum triangles is one tile.
     const float FloorTile = 8, CliffTile = 14;
     const int TileMinimum = 50_000;
-    // Instances of one cell share a level, so sizes further apart than this ratio get cells of their own.
-    const float SizeRatio = 4;
     // The error a camera level may show, in pixels.
     const float DetailPixels = .75f;
-    readonly List<Cell> cells = [], floor = [];
+    readonly List<Tile> cliffs = [], floor = [];
     /// <summary>
     /// Draw the source meshes in every pass, for reference captures.
     /// FIRST_LIGHT_FULL_DETAIL=1 sets it for a capture or benchmark.
@@ -40,14 +30,14 @@ partial class Film
     // Reduce every mesh together at load, so none of them stalls a later shot.
     void PrepareCells()
     {
-        var work = new List<(Batch Batch, int Kind, Mesh Source, float[] Errors, Func<Mesh, Mesh> Dress, List<Cell> Cells)>();
+        var work = new List<(Batch Batch, int Kind, Mesh Source, float[] Errors, Func<Mesh, Mesh> Dress, List<Tile>? Tiles)>();
         foreach (var b in place)
         {
             int kind = kinds[b.Mesh];
             Mesh Look(Mesh m) { kinds[m] = kind; return Dress(m); }
-            if (Scattered(b, kind)) work.Add((b, kind, b.Mesh, PropErrors, Look, cells));
+            if (Scattered(b, kind)) work.Add((b, kind, b.Mesh, PropErrors, Look, null));
             else if (Terrain(b, kind))
-                foreach (var tile in b.Mesh.Indices.Length / 3 < TileMinimum ? [b.Mesh] : Tiles(b.Mesh, CliffTile)) work.Add((b, kind, tile, GroundErrors, Look, cells));
+                foreach (var tile in b.Mesh.Indices.Length / 3 < TileMinimum ? [b.Mesh] : Tiles(b.Mesh, CliffTile)) work.Add((b, kind, tile, GroundErrors, Look, cliffs));
             else if (kind == 1)
                 foreach (var (part, dress) in FloorParts(b.Mesh))
                     foreach (var tile in Tiles(part, FloorTile)) work.Add((b, kind, tile, GroundErrors, dress, floor));
@@ -58,9 +48,14 @@ partial class Film
         {
             var (batch, kind, source, errors, dress, into) = work[i];
             var levels = LevelsOf(source, reduced[i], errors, dress);
-            AddCells(into, levels, batch.Instances, source, kind);
-            if (errors == GroundErrors) terrain.Add(levels);
-            else if (!Undergrowth(kind)) AddStanding(levels, batch.Instances);
+            if (into != null)
+            {
+                AddTile(into, levels, batch.Instances[0]);
+                terrain.Add(levels);
+                continue;
+            }
+            AddPlants(batch.Instances.Length > ManyInstances ? Halving(levels) : levels, batch.Instances, source, kind);
+            if (!Undergrowth(kind)) AddStanding(levels, batch.Instances);
         }
         AddTerrain(terrain);
     }
@@ -68,37 +63,68 @@ partial class Film
     static float ScaleOf(Matrix4x4 m) =>
         Max(V(m.M11, m.M12, m.M13).Length(), Max(V(m.M21, m.M22, m.M23).Length(), V(m.M31, m.M32, m.M33).Length()));
 
-    static void AddCells(List<Cell> into, Level[] levels, Instance[] instances, Mesh source, int kind)
+    // Every level on the GPU holds its own copy of the instances. Thousands of them only get levels that halve the last.
+    const int ManyInstances = 2000;
+    static Level[] Halving(Level[] levels)
+    {
+        List<Level> kept = [levels[0]];
+        foreach (var level in levels)
+            if (level.Color.Indices.Length * 2 <= kept[^1].Color.Indices.Length) kept.Add(level);
+        return kept.ToArray();
+    }
+
+    // Every repeated plant and stone, at every level. The renderer picks a level for each instance and drops the ones
+    // out of view on the GPU, so a frame costs one draw for each mesh and level however many cells it sees.
+    readonly ResidentScene plants = new();
+    readonly List<(Level[] Levels, Instance[] Instances, BatchBounds Box, int Kind)> repeated = [];
+    void AddPlants(Level[] levels, Instance[] instances, Mesh source, int kind)
+    {
+        var (lo, hi) = Bounds(source);
+        var box = new BatchBounds(lo, hi);
+        repeated.Add((levels, instances, box, kind));
+        var middle = (lo + hi) / 2; float reach = (hi - lo).Length() / 2, width = CellSize(kind);
+        foreach (var group in instances.GroupBy(i =>
+        {
+            var at = Vector3.Transform(middle, i.Model) / width;
+            return ((int)Floor(at.X), (int)Floor(at.Y), (int)Floor(at.Z));
+        }))
+        {
+            var cell = group.ToArray();
+            BatchBounds? bounds = null;
+            if (Sways(kind))
+            {
+                // Art/wind.glsl shears the top of a blade by up to a fifth of its height on the GPU.
+                Vector3 min = new(float.MaxValue), max = -min;
+                foreach (var i in cell)
+                {
+                    var at = Vector3.Transform(middle, i.Model); var r = new Vector3(reach * ScaleOf(i.Model) * 1.25f);
+                    min = Vector3.Min(min, at - r); max = Vector3.Max(max, at + r);
+                }
+                bounds = new(min, max);
+            }
+            for (int i = 0; i < levels.Length; i++)
+                plants.Add(new(levels[i].Color, cell) { Passes = RenderPass.Color, Bounds = bounds },
+                    [ResidentRange.Detail(box, levels[i].Error, i + 1 < levels.Length ? levels[i + 1].Error : float.PositiveInfinity, perInstance: true)]);
+        }
+    }
+
+    static void AddTile(List<Tile> into, Level[] levels, Instance instance)
+    {
+        var (lo, hi) = Bounds(levels[0].Color);
+        Vector3 min = new(float.MaxValue), max = -min;
+        for (int i = 0; i < 8; i++)
+        {
+            var at = Vector3.Transform(V((i & 1) == 0 ? lo.X : hi.X, (i & 2) == 0 ? lo.Y : hi.Y, (i & 4) == 0 ? lo.Z : hi.Z), instance.Model);
+            min = Vector3.Min(min, at); max = Vector3.Max(max, at);
+        }
+        into.Add(new(levels, [instance], min, max, ScaleOf(instance.Model)));
+    }
+
+    static (Vector3 Min, Vector3 Max) Bounds(Mesh mesh)
     {
         var lo = new Vector3(float.MaxValue); var hi = -lo;
-        foreach (var v in source.Vertices) { lo = Vector3.Min(lo, v.Position); hi = Vector3.Max(hi, v.Position); }
-        var middle = (lo + hi) / 2; float reach = (hi - lo).Length() / 2;
-        float width = CellSize(kind);
-        var groups = new Dictionary<(int, int, int), List<Instance>>();
-        foreach (var instance in instances)
-        {
-            var at = Vector3.Transform(middle, instance.Model);
-            int size = (int)Floor(Log(ScaleOf(instance.Model)) / Log(SizeRatio));
-            var key = ((int)Floor(at.X / width), (int)Floor(at.Z / width), size);
-            if (!groups.TryGetValue(key, out var list)) groups[key] = list = [];
-            list.Add(instance);
-        }
-        foreach (var list in groups.Values)
-        {
-            lo = new Vector3(float.MaxValue); hi = -lo;
-            float largest = 0;
-            foreach (var instance in list)
-            {
-                float scale = ScaleOf(instance.Model);
-                largest = Max(largest, scale);
-                // Art/wind.glsl shears the top of a blade by up to a fifth of its height on the GPU.
-                float r = reach * scale * (Sways(kind) ? 1.25f : 1);
-                var c = Vector3.Transform(middle, instance.Model);
-                lo = Vector3.Min(lo, c - new Vector3(r)); hi = Vector3.Max(hi, c + new Vector3(r));
-            }
-            into.Add(new() { Kind = kind, Levels = levels, Rest = list.ToArray(), Center = (lo + hi) / 2,
-                Radius = (hi - lo).Length() / 2, Scale = largest });
-        }
+        foreach (var v in mesh.Vertices) { lo = Vector3.Min(lo, v.Position); hi = Vector3.Max(hi, v.Position); }
+        return (lo, hi);
     }
 
     // Side planes of the camera frustum, for row vectors as System.Numerics multiplies them.
@@ -111,10 +137,11 @@ partial class Film
         planes[0] = w + x; planes[1] = w - x; planes[2] = w + y; planes[3] = w - y;
         for (int i = 0; i < 4; i++) planes[i] /= V(planes[i].X, planes[i].Y, planes[i].Z).Length();
     }
-    bool InView(Vector3 c, float r)
+    bool InView(Tile tile)
     {
+        Vector3 c = (tile.Min + tile.Max) / 2, half = tile.Max - c;
         foreach (var p in planes)
-            if (p.X * c.X + p.Y * c.Y + p.Z * c.Z + p.W < -r) return false;
+            if (Vector3.Dot(p.AsVector3(), c) + p.W < -Vector3.Dot(Vector3.Abs(p.AsVector3()), half)) return false;
         return true;
     }
 
@@ -129,14 +156,16 @@ partial class Film
         var worn = new Dictionary<ShaderMaterial, ShaderMaterial>();
         ShaderMaterial Worn(ShaderMaterial look) => worn.TryGetValue(look, out var steps) ? steps
             : worn[look] = look.With("feet", new Vector4(feet.X, feet.Z, 0, 0)).With("left", leftSole).With("right", rightSole);
-        foreach (var cell in floor)
+        foreach (var tile in floor)
         {
-            if (!InView(cell.Center, cell.Radius)) continue;
-            var look = LevelAt(cell, from, allowed).Color;
-            scene.Batches.Add(new(new(look.Vertices, look.Indices) { Shading = Worn(look.Shading!), Maps = look.Maps, Uv1 = look.Uv1 }, cell.Rest) { Passes = RenderPass.Color });
+            if (!InView(tile)) continue;
+            var look = LevelAt(tile, from, allowed).Color;
+            scene.Batches.Add(new(new(look.Vertices, look.Indices) { Shading = Worn(look.Shading!), Maps = look.Maps, Uv1 = look.Uv1 }, tile.Rest) { Passes = RenderPass.Color });
         }
-        foreach (var cell in cells)
-            if (InView(cell.Center, cell.Radius)) scene.Batches.Add(new(LevelAt(cell, from, allowed).Color, cell.Rest) { Passes = RenderPass.Color });
+        foreach (var tile in cliffs)
+            if (InView(tile)) scene.Batches.Add(new(LevelAt(tile, from, allowed).Color, tile.Rest) { Passes = RenderPass.Color });
+        scene.LodPixelError = FullDetail ? 0 : DetailPixels;
+        plants.AppendTo(scene);
         scene.Batches.AddRange(FullDetail ? standingFull : standing);
         AddUpcoming();
     }
@@ -144,17 +173,17 @@ partial class Film
     // Metres that one unit of allowed error covers, per metre of distance.
     float AllowedError() => DetailPixels * 2 * Tan(fov * PI / 360) / (Output.Height > 0 ? Output.Height : 1080);
 
-    // Measure at the near edge of the cell and at its largest instance.
-    Level LevelAt(Cell cell, Vector3 from, float allowed) => FullDetail ? cell.Levels[0]
-        : Within(cell.Levels, allowed * Max(0, Vector3.Distance(from, cell.Center) - cell.Radius) / cell.Scale);
+    // Measure at the nearest point of the tile.
+    Level LevelAt(Tile tile, Vector3 from, float allowed) => FullDetail ? tile.Levels[0]
+        : Within(tile.Levels, allowed * Vector3.Distance(from, Vector3.Clamp(from, tile.Min, tile.Max)) / tile.Scale);
 
     // A cut brings a whole new set of meshes into view. Uploading them all in that frame stalls it, so the shot
     // before the cut submits a few more of them each frame at a place the camera never sees.
     static readonly float[] cuts = [10, 27];
     const float CutLead = 1.5f;
-    // An instance far below the ground, for a cell the current view draws at another level.
+    // An instance far below the ground, for a tile the current view draws at another level.
     static readonly Instance[] unseen = [new(CreateTranslation(0, -10_000, 0), Vector4.One)];
-    readonly List<(Cell Cell, Mesh Mesh)> upcoming = [];
+    readonly List<(Tile Tile, Mesh Mesh)> upcoming = [];
     (float Cut, float Aspect, OutputSize Output, bool Full) prepared;
 
     void PrepareCut(float aspect)
@@ -169,8 +198,8 @@ partial class Film
         Direct(cut);
         ViewPlanes(new CameraPose(eye, aim, fov * PI / 180).ViewProjection(aspect, .06f, 350));
         float allowed = AllowedError();
-        foreach (var cell in floor.Concat(cells))
-            if (InView(cell.Center, cell.Radius)) upcoming.Add((cell, LevelAt(cell, eye, allowed).Color));
+        foreach (var tile in floor.Concat(cliffs))
+            if (InView(tile)) upcoming.Add((tile, LevelAt(tile, eye, allowed).Color));
         Direct(now);
     }
 
@@ -179,8 +208,8 @@ partial class Film
         if (upcoming.Count == 0) return;
         // All of them are in place a few frames before the cut.
         float done = (time - prepared.Cut + CutLead) / (CutLead - .1f);
-        foreach (var (cell, mesh) in upcoming.Take((int)Ceiling(upcoming.Count * done)))
-            scene.Batches.Add(new(mesh, InView(cell.Center, cell.Radius) ? unseen : cell.Rest) { Passes = RenderPass.Color });
+        foreach (var (tile, mesh) in upcoming.Take((int)Ceiling(upcoming.Count * done)))
+            scene.Batches.Add(new(mesh, InView(tile) ? unseen : tile.Rest) { Passes = RenderPass.Color });
     }
 
     // The forest is in view before the crane rises over the gorge and after it returns.
