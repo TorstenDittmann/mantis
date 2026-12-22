@@ -12,11 +12,18 @@ using Vec = System.Numerics.Vector3;
 /// Join the compiled plates and measure what a texture painter would mask by hand. The vertex color carries
 /// how open each point is to the light, how sharp its edge is, how deep it sits in a crevice, and a number for its plate.
 /// </summary>
-static class Baker
+static partial class Baker
 {
-    sealed record Part(string Name, string Model, Vec[] Position, Vec[] Normal, int[] Index, SkinWeight[] Weights);
+    public sealed record Part(string Name, string Model, Vec[] Position, Vec[] Normal, int[] Index, SkinWeight[] Weights)
+    {
+        /// <summary>The share of its triangles that it needs, against a plate that nobody has cut finer.</summary>
+        public float Need { get; init; } = 1;
+    }
 
-    public static void Bake(string folder, string name, string[] models, Smith smith, int rays = 64, Flesh.Build? build = null, float cell = .028f)
+    /// <param name="ruin">What the years and other people's swords did to the finished plates.</param>
+    /// <param name="dense">How many of the triangles stay, against the knight.</param>
+    /// <param name="dark">How much light a triangle needs to stay, from 0 to 255.</param>
+    public static void Bake(string folder, string name, string[] models, Smith smith, int rays = 64, Flesh.Build? build = null, float cell = .028f, Func<List<Part>, List<Part>>? ruin = null, float dense = 1, Func<Part, int, int>? dark = null)
     {
         var clock = Stopwatch.StartNew();
         var parts = new List<Part>();
@@ -42,6 +49,7 @@ static class Baker
                 if (part.Index.Length == 0) continue;
                 parts.Add(part); if (piece.EndsWith(".L")) parts.Add(Mirror(part));
             }
+        if (ruin != null) parts = ruin(parts);
         // Light is measured with the arms and legs a little apart, so that they do not shade each other for good.
         var stand = Stand(); var posed = parts.Select(p => Move(p, stand)).ToArray();
         Tree Around(Func<Part, bool> which) => new([.. posed.Where(which).SelectMany(p => p.Index.Select(i => p.Position[i]))]);
@@ -56,10 +64,10 @@ static class Baker
             if (part.Model == "flesh")
             {
                 // Skin stays near every joint, where plates part when he moves.
-                if (part.Name.EndsWith("_skirt")) continue;
-                var mid = Cut(part, t => !Flesh.Covered(part.Position[part.Index[t]]) || (color[part.Index[t]] & 255) > 8, color, out colors[k]); parts[k] = Thin(mid, ref colors[k], .5f); continue;
+                if (part.Name.EndsWith("_skirt") && dense >= 1) continue;
+                var mid = Cut(part, t => !Flesh.Covered(part.Position[part.Index[t]]) || (color[part.Index[t]] & 255) > 8, color, out colors[k]); parts[k] = Thin(mid, ref colors[k], .5f * dense * part.Need); continue;
             }
-            var kept = Cut(part, t => Math.Max(color[part.Index[t]] & 255, Math.Max(color[part.Index[t + 1]] & 255, color[part.Index[t + 2]] & 255)) > 13, color, out colors[k]); Seep(kept, colors[k]); parts[k] = Thin(kept, ref colors[k], part.Model == "helm" ? .50f : .55f);
+            var kept = Cut(part, t => Math.Max(color[part.Index[t]] & 255, Math.Max(color[part.Index[t + 1]] & 255, color[part.Index[t + 2]] & 255)) > (dark?.Invoke(part, t) ?? 13), color, out colors[k]); Seep(kept, colors[k]); parts[k] = Thin(kept, ref colors[k], (part.Model == "helm" ? .50f : .55f) * dense * part.Need);
         }
         System.Numerics.Vector2[]? Lay(Part p) => smith.Bands.TryGetValue(p.Name, out var shape) ? Strip(p, shape) : p.Name.EndsWith(".R") && smith.Bands.TryGetValue(p.Name[..^1] + "L", out var other) ? Strip(p with { Position = [.. p.Position.Select(v => v with { X = -v.X })] }, other) : null;
         var strips = parts.Select(Lay).ToArray();
@@ -441,7 +449,7 @@ static class Baker
     }
 
     /// <summary>A bounding volume tree over loose triangles, for rays that only need the nearest distance.</summary>
-    sealed class Tree
+    internal sealed class Tree
     {
         readonly Vec[] _corner; readonly int[] _order; readonly List<(Vec Min, Vec Max, int Start, int Count, int Right)> _nodes = [];
         public Tree(Vec[] corners)

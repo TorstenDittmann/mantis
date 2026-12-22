@@ -154,7 +154,7 @@ internal static class Thralls
 
     private static readonly Kind Base = new("thrall")
     {
-        Health = 40, Stance = 24, StanceBack = 8, Weight = .8f, CanGuard = false, ParryFor = 0, BrokenFor = 130, Walk = 1.15f, Run = 2.7f, Sprint = 4.4f, Turning = 6, TwoEdged = false,
+        Health = 50, Stance = 26, StanceBack = 8, Weight = .8f, CanGuard = false, ParryFor = 0, BrokenFor = 130, Walk = 1.15f, Run = 2.7f, Sprint = 4.4f, Turning = 6, TwoEdged = false,
         Stand = Stoop, Calm = Lost, Guard = Stoop, Dash = Stoop with { Chest = V(-.2f, .62f, 0), Hips = V(0, .83f, .02f) }, Feet = (V(.14f, .18f, 8), V(-.16f, -.20f, -38)), CalmFeet = (V(.10f, .04f, 10), V(-.12f, -.05f, -16)),
     };
 

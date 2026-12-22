@@ -31,7 +31,7 @@ internal static class Heraldry
         float bird = float.MaxValue; var m = p with { X = Abs(p.X - .5f) }; foreach (var part in Half) bird = Min(bird, Distance(part, m)); return Min(bird, Distance(Head, p with { X = p.X - .5f }));
     }
 
-    public static (Atlas Paint, Atlas Shape) Bake(int wide)
+    public static (Atlas Paint, Atlas Shape) Bake(int wide, bool whole = false)
     {
         int tall = (int)(wide * Tall / Wide); var random = new Random(1476); float unit = wide / 1024f;
         var broad = Grain.Fractal(1024, 5, 5, random); var fine = Grain.Fractal(1024, 40, 4, random); var fibre = Grain.Fractal(1024, 24, 5, random);
@@ -50,7 +50,7 @@ internal static class Heraldry
             }
         }
         // He took the bird off with a knife: broad short strokes, most of them down and to the left.
-        for (int k = 0; k < 150; k++)
+        if (!whole) for (int k = 0; k < 150; k++)
         {
             var at = new Vector2(.5f + (random.NextSingle() - .5f) * .60f, .11f + random.NextSingle() * .62f) * new Vector2(wide, wide * 1f); float angle = 2.1f + (random.NextSingle() - .5f) * .8f, length = (50 + 120 * random.NextSingle()) * unit; var way = new Vector2(Cos(angle), Sin(angle)) * length;
             Stroke(scrape, at, at + way, (6 + 13 * random.NextSingle()) * unit, .55f + .45f * random.NextSingle(), (random.NextSingle() - .5f) * 14 * unit);

@@ -120,6 +120,10 @@ public static unsafe partial class Api
         try
         {
             var instanceInfo = N.InstanceDescriptor.Init;
+            // Without these, wgpu checks every indirect draw on the graphics card first: a compute pass and a second
+            // copy of the arguments before each render pass. Mantis's own compute shaders write those arguments.
+            var extras = new N.Wgpu.InstanceExtras { Chain = new() { SType = N.Wgpu.InstanceExtras.Kind } };
+            if (Environment.GetEnvironmentVariable("MANTIS_CHECK_INDIRECT") != "1") instanceInfo.NextInChain = &extras.Chain;
             device.Instance = W.CreateInstance(&instanceInfo);
             if (device.Instance == 0) { Fail("wgpuCreateInstance failed."); return 0; }
 
@@ -282,6 +286,7 @@ public static unsafe partial class Api
         var owner = Get<Device>(device);
         // The page cannot block. Work submitted from the frame callback finishes before the next one.
         if (W.IsBrowser) return TakeErrors(owner);
+        Drain(owner);
         var pending = Begin(out var handle);
         try
         {
@@ -352,6 +357,7 @@ public static unsafe partial class Api
         var owner = Get<Device>(device);
         owner.Builder.Close();
         WaitForGPUIdle(device);
+        owner.Submitter?.Dispose();
         ReleaseTiming(owner);
         FlushGPUPipelineCache(device);
         CloseCache(owner);

@@ -13,6 +13,7 @@
     <Compile Remove="Art/**" />
     <InternalsVisibleTo Include="bout" />
     <InternalsVisibleTo Include="walk" />
+    <InternalsVisibleTo Include="arena" />
     <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" Condition="'$(MantisAssetPacks)' != 'true'" />
   </ItemGroup>
 </Project>

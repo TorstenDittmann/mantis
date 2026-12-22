@@ -77,7 +77,7 @@ internal abstract class Mind : IMind
     public Intent Think(Fighter self, World world)
     {
         (Self, World, Will) = (self, world, default); if (_born < 0) { _born = world.Tick; Begin(); }
-        if (Post.After is { } fact && !world.Facts.Contains(fact)) { Wait(); return Will; }
+        if (Post.After is { } fact && !world.Facts.Contains(fact) && (Self.Kneels || Self.Health >= Self.HealthMost)) { Wait(); return Will; }
         Distance = Flat(Hero.Feet - self.Feet).Length() + Max(0, Abs(Hero.Feet.Y - self.Feet.Y) - 1.2f) * 2; if (Distance > 45 && !Knows) return Will;
         Pack = Pack.Of(world); Pack.Tick(); _head = (_head + 1) % _past.Length; _past[_head] = (Hero.Motion, Hero.At, Hero.Doing, Hero.Guarding, Distance);
         Sense(); self.Target = Knows ? Hero : null; if (Self.Motion != _motion || Self.At < _at) Changed(); (_motion, _at) = (Self.Motion, Self.At);
@@ -159,6 +159,8 @@ internal abstract class Mind : IMind
 
     protected bool Striking => _plan != null;
     public Plan? Now => _plan?.What;
+    /// <summary>What it will press next in the attack that it is in, or null after the last one.</summary>
+    protected Act? Coming => _plan is { } p && p.Step < p.What.Acts.Length ? p.What.Acts[p.Step] : null;
 
     /// <summary>Choose an attack that could begin near this distance. The one before is less likely.</summary>
     protected Plan? Pick(float distance, float slack = 0)
