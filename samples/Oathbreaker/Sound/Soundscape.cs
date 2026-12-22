@@ -43,7 +43,7 @@ internal sealed class Soundscape
     private readonly AudioBus _walls;
     // How the knight hears: dull when he is nearly gone, and from under the earth when he is. A menu lies over everything.
     private readonly LowPassFilter _ears = new() { Cutoff = Clear }, _air = new() { Cutoff = Clear }, _score = new() { Cutoff = Clear };
-    private const float Clear = 20000; private float _deaf, _away;
+    private const float Clear = 20000; private float _deaf, _away, _veil;
 
     /// <summary>The sounds that start in this tick.</summary>
     public IReadOnlyList<SpatialSound> Now => _now;
@@ -65,7 +65,7 @@ internal sealed class Soundscape
         for (int i = _later.Count - 1; i >= 0; i--) if (_later[i].Tick <= _clock) { _now.Add(_rooms.Place(_later[i].Sound, ear)); _later.RemoveAt(i); }
         foreach (var cue in world.Cues) Hear(world, cue);
         if (!show.Paused && show.Phase == Phase.Play) { Walk(world); Live(world); }
-        Score(world); Muffle(world.Hero);
+        Unveil(world); Score(world); Muffle(world.Hero);
         _ambience.Tick(_clock, world, ear, _fight, show, (family, at, volume, reach, far, pitch, dull) => { if (at is { } there) Play(family, there, volume, reach, far, pitch, 0, dull: dull, group: AudioGroup.Ambience); });
         if (Audition) Demonstrate(world); if (Logs) Tell(world);
     }
@@ -83,6 +83,12 @@ internal sealed class Soundscape
     }
 
     // ---------------------------------------------------------------- the score
+
+    // He opens his cloak when he stops being polite.
+    private void Unveil(World world)
+    {
+        float was = _veil; _veil = world.Foes.Find(f => f.Id == "radu") is { Motion.Name: "unveil" } radu ? radu.At : 0; if (was < 42 && _veil >= 42) { Play("cloak", world.Foes.Find(f => f.Id == "radu")!.Middle, 1, 10, 140, .9f, priority: 6); _music.Hush(.5f); }
+    }
 
     private void Score(World world)
     {
@@ -205,7 +211,7 @@ internal sealed class Soundscape
             case "shriek": case "wake": Play("shriek", at, Math.Clamp(.8f * s, 0, 1), 6, 90, priority: 4); break;
             case "groan": Play("moan", at, Math.Clamp(.8f * s, 0, 1), 4, 36); break;
             case "veil": Play("veil", at, .9f, 5, 45, priority: 4); break;
-            case "wings": Play("wings", at, 1, 8, 120, priority: 5); break;
+            case "wings": Play("cloak", at, .9f, 8, 120, priority: 5); Play("wings", at, .7f, 8, 120, priority: 4, delay: 8); break;
             case "whoosh": Play("swing_great", at, .6f, 5, 45, .78f, priority: 2); Play("gust", at, .25f, 5, 40, 1.3f); break;
             // The blade before the face: a little plate, and steel that is only touched.
             case "salute": Play("harness", at, .5f, 4, 30, .95f); Play("draw", at, .22f, 4, 35, 1.12f); break;
@@ -264,7 +270,8 @@ internal sealed class Soundscape
     {
         bool hero = who is null or "hero", bare = Of(who, "strigoi"); var kind = Kind(who); float volume = (hero ? .62f : bare ? .35f : .5f) * (.45f + .55f * Min(1.2f, strength));
         Play("step_" + Rooms.Under(at), at, volume, 4, 28, kind == Body.Radu ? .84f : bare ? 1.35f : kind == Body.Flesh ? 1.12f : 1, .06f, dull: 3500);
-        if (kind != Body.Flesh) Play("harness", at, volume * .5f, 4, 24, kind == Body.Radu ? .88f : 1, .08f, dull: 4000);
+        // Radu wears no plates but feathers of black steel, and they whisper.
+        if (kind == Body.Radu) Play("feathers", at + Vector3.UnitY, .4f + .5f * volume, 4, 26, 1, .08f, dull: 4500); else if (kind != Body.Flesh) Play("harness", at, volume * .5f, 4, 24, 1, .08f, dull: 4000);
         if (hero) _stepTick = _clock;
     }
 

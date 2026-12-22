@@ -268,6 +268,24 @@ static class Air
         return y.Low(5000).Drive(1.2).Fade(.01, .3);
     }
 
+    /// <summary>A cloak as long as a man opens all at once: a push of air, one great soft clap, and the hem that runs after it.</summary>
+    public static double[] Cloak(Dice dice)
+    {
+        double push = dice.Between(.13, .17); var y = Dsp.New(1.5);
+        y.Mix(Dsp.Pink(.5, dice).Band(210, .6).Shape(t => Pow(Clamp(t / push, 0, 1), 2) * Exp(-Max(0, t - push) / .09)).Level(1), 0, .8).Mix(Dsp.Pink(.5, dice).Band(900, .5).Shape(t => Pow(Clamp(t / push, 0, 1), 3) * Exp(-Max(0, t - push) / .045)).Level(1), 0, .45);
+        y.Mix(Steel.Weight(dice, 105, 44, .06, .45, .5), push, .9).Mix(Dsp.White(.12, dice).Band(1500, .6).Shape(t => Exp(-t / .014)).Level(1), push, .5).Mix(Dsp.Pink(.2, dice).Band(520, .7).Shape(t => Exp(-t / .04)).Level(1), push, .7);
+        double at = push + .12; for (int k = 0; k < 7; k++) { double p = .34 * Pow(.74, k); y.Mix(Dsp.Pink(.12, dice).Band(dice.Between(380, 760), .8).Shape(t => Dsp.Ease(t / .012) * Exp(-t / .025)).Level(1), at, p); at += dice.Between(.07, .12); }
+        return y.Low(5200).Drive(1.2).Fade(.005, .3);
+    }
+
+    /// <summary>Hundreds of small feathers of black steel that lie on each other and move with a step.</summary>
+    public static double[] Feathers(Dice dice)
+    {
+        double seconds = dice.Between(.30, .42), first = seconds * dice.Between(.25, .4); double Busy(double t) => .15 + Exp(-Pow((t - first) / .05, 2)) + .5 * Exp(-Pow((t - 2.1 * first) / .06, 2));
+        var y = Dsp.New(seconds + .1); y.Mix(Ground.Grains(dice, seconds, 1500, 2600, 9500, .0016, t => Min(1, Busy(t)), 3).Level(1), 0, 1).Mix(Steel.Rings(dice, seconds, 120, t => Min(1, Busy(t))).Level(1), 0, .35);
+        var rub = Dsp.White(seconds, dice).Band(4200, .6); return y.Mix(rub.Shape(t => Min(1, Busy(t)) * Sin(PI * Min(1, t / seconds))).Level(1), 0, .25).High(900).Low(9000).Fade(.004, .08);
+    }
+
     /// <summary>Wings of skin, and the voice of something small.</summary>
     public static double[] Bat(Dice dice)
     {
