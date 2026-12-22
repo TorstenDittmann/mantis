@@ -38,15 +38,17 @@ public static class MeshReducer
             indices[i] = index;
         }
         var depth = new Mesh(vertices.ToArray(), indices);
-        // Depth has no shading to protect, so creases may move and faces may turn up to 60 degrees.
+        // Depth has no shading to protect, so creases may move and faces may turn up to 84 degrees or grow long
+        // and thin. The deviation keeps the silhouette.
         return Simplify(depth, Math.Max(1, (int)MathF.Ceiling(indices.Length / 3 * fraction)),
-            new Limits(-2, .5f, (double)maxDeviation * maxDeviation));
+            new Limits(-2, .1f, (double)maxDeviation * maxDeviation, 1e-4));
     }
 
     // Movable vertices need neighbouring faces within CreaseCosine of each other. A collapse may turn a face
-    // by at most TurnCosine and leave its vertex at most MaxCost, a mean squared distance, from the original planes.
-    private readonly record struct Limits(double CreaseCosine, float TurnCosine, double MaxCost);
-    private static readonly Limits Shaded = new(.5, .96f, double.PositiveInfinity);
+    // by at most TurnCosine, leave its vertex at most MaxCost, a mean squared distance, from the original planes
+    // and leave no face whose doubled area is below MinShape of its summed squared sides.
+    private readonly record struct Limits(double CreaseCosine, float TurnCosine, double MaxCost, double MinShape);
+    private static readonly Limits Shaded = new(.5, .96f, double.PositiveInfinity, .04);
 
     public static Mesh Simplify(Mesh source, int targetTriangles, CancellationToken token = default) =>
         Simplify(source, targetTriangles, Shaded, token);
@@ -295,7 +297,7 @@ public static class MeshReducer
                 if (b == to || d == to) continue;
                 // Compare to the input face, so repeated collapses cannot accumulate winding drift.
                 Vector3 normal = Normal(_vertices[to].Position, _vertices[b].Position,
-                    _vertices[d].Position, replacement: true);
+                    _vertices[d].Position, limits.MinShape);
                 if (Vector3.Dot(normal, _originalNormals[c / 3]) < limits.TurnCosine || !SameUvWinding(to, c, c))
                     return false;
             }
@@ -360,19 +362,19 @@ public static class MeshReducer
 
         // Compute in double precision across the full float coordinate range. Treat
         // a near-collinear result as unusable for a proposed replacement triangle.
-        private static Vector3 Normal(Vector3 a, Vector3 b, Vector3 c, bool replacement = false)
+        private static Vector3 Normal(Vector3 a, Vector3 b, Vector3 c, double minShape = 0)
         {
             double x = (double)b.X - a.X, y = (double)b.Y - a.Y, z = (double)b.Z - a.Z;
             double u = (double)c.X - a.X, v = (double)c.Y - a.Y, w = (double)c.Z - a.Z;
             double nx = y * w - z * v, ny = z * u - x * w, nz = x * v - y * u;
             double length = Math.Sqrt(nx * nx + ny * ny + nz * nz);
             if (length == 0) return default;
-            if (replacement)
+            if (minShape > 0)
             {
                 double sides = x * x + y * y + z * z + u * u + v * v + w * w +
                     (x - u) * (x - u) + (y - v) * (y - v) + (z - w) * (z - w);
                 // Ratio of doubled area to sum of squared sides, independent of model units.
-                if (length < .04 * sides) return default;
+                if (length < minShape * sides) return default;
             }
             return new((float)(nx / length), (float)(ny / length), (float)(nz / length));
         }

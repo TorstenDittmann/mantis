@@ -4,7 +4,6 @@ partial class Film
 {
     readonly Dictionary<Mesh, Mesh> dressed = new();
     List<Batch>? fixedBatches;
-    readonly List<Batch> floor = [];
 
     static PbrMaterial Pbr(float r, float g, float b, float metallic, float roughness, Vector3 emission = default) =>
         new(new(r, g, b, 1), metallic, roughness, emission);
@@ -218,9 +217,8 @@ partial class Film
 
     // The forest floor takes two scans: trampled earth along the trail and leaf litter on the
     // banks. Each triangle goes to one of them by a noisy distance from the trail's middle.
-    void LayFloor(Batch b)
+    IEnumerable<(Mesh Part, Func<Mesh, Mesh> Dress)> FloorParts(Mesh mesh)
     {
-        var mesh = b.Mesh;
         var vertices = mesh.Vertices.Select(v => v with { Color = Vector4.One }).ToArray();
         var trail = new List<uint>(); var banks = new List<uint>();
         for (int i = 0; i < mesh.Indices.Length; i += 3)
@@ -229,15 +227,18 @@ partial class Film
             float edge = Abs(c.X) + .34f * Grain(c.X * 2.6f, c.Z * 2.6f) + .13f * Grain(c.X * 7, c.Z * 7);
             (edge < .45f ? trail : banks).AddRange(mesh.Indices.AsSpan(i, 3));
         }
-        var earth = vertices.Select(v => new Vector2(v.Position.X, v.Position.Z) * .53f).ToArray();
-        var litter = vertices.Select(v => new Vector2(v.Position.Z + v.Position.X * .53f, v.Position.X - v.Position.Z * .53f) * .43f).ToArray();
         var shader = ShadingOf(1)!;
-        foreach (var (indices, pick, set, uv1) in new[] { (trail, 0f, "ground", earth), (banks, 1f, "leaves", litter) })
+        Mesh Lay(Mesh part, float pick, string set, Func<Vector3, Vector2> uv)
         {
-            var part = new Mesh(vertices, indices.ToArray()) { Shading = shader.With("pick", pick), Maps = Set(set), Uv1 = uv1 };
-            kinds[part] = 1;
-            floor.Add(b with { Mesh = part });
+            var look = new Mesh(part.Vertices, part.Indices)
+            {
+                Shading = shader.With("pick", pick), Maps = Set(set), Uv1 = part.Vertices.Select(v => uv(v.Position)).ToArray()
+            };
+            kinds[look] = 1;
+            return look;
         }
+        yield return (new(vertices, trail.ToArray()), m => Lay(m, 0, "ground", p => new Vector2(p.X, p.Z) * .53f));
+        yield return (new(vertices, banks.ToArray()), m => Lay(m, 1, "leaves", p => new Vector2(p.Z + p.X * .53f, p.X - p.Z * .53f) * .43f));
     }
 
     // A dome seen from inside. It follows the camera and draws only in the colour pass.
@@ -300,25 +301,18 @@ partial class Film
             {
                 int kind = kinds[b.Mesh];
                 if (kind is 7 or 8 or 20 or 21) continue;
-                if (kind is 2 or 3 or 4 or 15 or 16 or 17 or 18 or 22 && b.Instances.Length > 1) continue;
-                if (kind == 1) { LayFloor(b); continue; }
-                fixedBatches.Add(b with { Mesh = Dress(b.Mesh) });
+                if (kind == 1 || Scattered(b, kind) || Terrain(b, kind)) continue;
+                // The pool lies flat below everything that receives the sun.
+                fixedBatches.Add(b with { Mesh = Dress(b.Mesh), Passes = kind == 6 ? RenderPass.Color : b.Passes });
             }
-            PrepareProxies(fixedBatches);
+            PrepareCells();
+            PrepareArmour();
         }
-        // The boots darken the earth where they press into it.
         scene.Batches.Clear();
         dome ??= Dome();
         var sky = dome.Shading!.With("tone", new Vector4(dawn, 1, 0, 0));
         scene.Batches.Add(new(new Mesh(dome.Vertices, dome.Indices) { Shading = sky }, [new(CreateScale(320) * CreateTranslation(from), Vector4.One)]) { Passes = RenderPass.Color });
-        foreach (var part in floor)
-        {
-            var trail = part.Mesh.Shading!.With("feet", new Vector4(feet.X, feet.Z, 0, 0)).With("left", leftSole).With("right", rightSole);
-            scene.Batches.Add(part with { Mesh = new(part.Mesh.Vertices, part.Mesh.Indices) { Shading = trail, Maps = part.Mesh.Maps, Uv1 = part.Mesh.Uv1 } });
-        }
-        foreach (var b in fixedBatches)
-            if ((b.Passes & RenderPass.Shadow) != 0) AddCaster(b);
-            else scene.Batches.Add(b);
+        scene.Batches.AddRange(fixedBatches);
         Cull(from);
         Animate(from);
         if (time < 21 || time > 26.5f) scene.Batches.Add(motes!.Bind(moteMesh!, RenderPass.Transparent) with { SoftDistance = .2f });

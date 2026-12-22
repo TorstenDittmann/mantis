@@ -1,67 +1,98 @@
-// Visibility for the forest. The standard renderer draws every batch it is given in the depth,
-// colour and each shadow cascade, so the film hands it only what the frame can see: instances
-// are grouped into ground cells and cells outside the view are dropped. Small plants stay out
-// of the shadow maps, as the original Metal viewer did.
+// Visibility for the forest and the gorge. The standard renderer draws every batch it is given in the depth,
+// colour and each shadow cascade, so the film hands it only what the frame can see: instances are grouped into
+// ground cells, large meshes are cut into tiles, and those outside the view are dropped. The rest draw at the
+// detail their distance needs. Small plants stay out of the shadow maps, as the original Metal viewer did.
 partial class Film
 {
     sealed class Cell
     {
         public required int Kind;
-        public required Mesh Mesh;
+        public required Level[] Levels;
         public required Instance[] Rest;
         public required Vector3 Center;
         public required float Radius;
-        public Mesh? Distant;
-        public float MaxScale;
+        // The largest scale of any instance, to turn model units into metres.
+        public float Scale = 1;
     }
 
-    const float CellSize = 8;
-    // Casters beyond ShadowRange fall outside the shadow cascades.
-    const float ShadowRange = 66;
-    // Below this projected scale the distant index buffer replaces the full conifer.
-    const float DetailPixelsPerUnit = 32;
-    readonly List<Cell> cells = [];
+    // Ground cells of the forest, of the plants underfoot that a camera passes closely, and of the gorge beyond.
+    static float CellSize(int kind) => kind is 3 or 16 ? 3 : kind is 15 or 18 ? 14 : 8;
+    // Tiles of the forest floor and of the cliffs. A mesh below TileMinimum triangles is one tile.
+    const float FloorTile = 8, CliffTile = 14;
+    const int TileMinimum = 50_000;
+    // Instances of one cell share a level, so sizes further apart than this ratio get cells of their own.
+    const float SizeRatio = 4;
+    // The error a camera level may show, in pixels.
+    const float DetailPixels = .75f;
+    readonly List<Cell> cells = [], floor = [];
     /// <summary>
-    /// Force the original fir and frond meshes in all passes, and the original casters in the far shadow cascade,
-    /// for reference captures. FIRST_LIGHT_FULL_DETAIL=1 sets it for a capture or benchmark.
+    /// Draw the source meshes in every pass, for reference captures.
+    /// FIRST_LIGHT_FULL_DETAIL=1 sets it for a capture or benchmark.
     /// </summary>
     public bool FullDetail { get; set; } = Environment.GetEnvironmentVariable("FIRST_LIGHT_FULL_DETAIL") == "1";
 
     // Grass, sorrel, flowers and litter. Their shadows are a few texels wide.
     static bool Undergrowth(int kind) => kind is 3 or 16 or 17 or 22;
     static bool Sways(int kind) => kind is 3 or 16;
+    static bool Scattered(Batch b, int kind) => kind is 2 or 3 or 4 or 15 or 16 or 17 or 18 or 22 && b.Instances.Length > 1;
+    static bool Terrain(Batch b, int kind) => kind == 18 && b.Instances.Length == 1;
 
-    void BuildCells(Batch b, int kind)
+    // Reduce every mesh together at load, so none of them stalls a later shot.
+    void PrepareCells()
     {
-        var mesh = Dress(b.Mesh);
-        var distant = kind == 15 ? DistantConifer(mesh) : null;
+        var work = new List<(Batch Batch, int Kind, Mesh Source, float[] Errors, Func<Mesh, Mesh> Dress, List<Cell> Cells)>();
+        foreach (var b in place)
+        {
+            int kind = kinds[b.Mesh];
+            Mesh Look(Mesh m) { kinds[m] = kind; return Dress(m); }
+            if (Scattered(b, kind)) work.Add((b, kind, b.Mesh, PropErrors, Look, cells));
+            else if (Terrain(b, kind))
+                foreach (var tile in b.Mesh.Indices.Length / 3 < TileMinimum ? [b.Mesh] : Tiles(b.Mesh, CliffTile)) work.Add((b, kind, tile, GroundErrors, Look, cells));
+            else if (kind == 1)
+                foreach (var (part, dress) in FloorParts(b.Mesh))
+                    foreach (var tile in Tiles(part, FloorTile)) work.Add((b, kind, tile, GroundErrors, dress, floor));
+        }
+        var reduced = Reductions(work.Select(w => (w.Source, w.Errors)).ToArray());
+        for (int i = 0; i < reduced.Length; i++)
+        {
+            var (batch, kind, source, errors, dress, into) = work[i];
+            AddCells(into, LevelsOf(source, reduced[i], errors, dress), batch.Instances, source, kind);
+        }
+    }
+
+    static float ScaleOf(Matrix4x4 m) =>
+        Max(V(m.M11, m.M12, m.M13).Length(), Max(V(m.M21, m.M22, m.M23).Length(), V(m.M31, m.M32, m.M33).Length()));
+
+    static void AddCells(List<Cell> into, Level[] levels, Instance[] instances, Mesh source, int kind)
+    {
         var lo = new Vector3(float.MaxValue); var hi = -lo;
-        foreach (var v in b.Mesh.Vertices) { lo = Vector3.Min(lo, v.Position); hi = Vector3.Max(hi, v.Position); }
+        foreach (var v in source.Vertices) { lo = Vector3.Min(lo, v.Position); hi = Vector3.Max(hi, v.Position); }
         var middle = (lo + hi) / 2; float reach = (hi - lo).Length() / 2;
-        var groups = new Dictionary<(int, int), List<Instance>>();
-        foreach (var instance in b.Instances)
+        float width = CellSize(kind);
+        var groups = new Dictionary<(int, int, int), List<Instance>>();
+        foreach (var instance in instances)
         {
             var at = Vector3.Transform(middle, instance.Model);
-            var key = ((int)Floor(at.X / CellSize), (int)Floor(at.Z / CellSize));
+            int size = (int)Floor(Log(ScaleOf(instance.Model)) / Log(SizeRatio));
+            var key = ((int)Floor(at.X / width), (int)Floor(at.Z / width), size);
             if (!groups.TryGetValue(key, out var list)) groups[key] = list = [];
             list.Add(instance);
         }
         foreach (var list in groups.Values)
         {
             lo = new Vector3(float.MaxValue); hi = -lo;
-            float maxScale = 0;
+            float largest = 0;
             foreach (var instance in list)
             {
-                var m = instance.Model;
-                float scale = Max(V(m.M11, m.M12, m.M13).Length(), Max(V(m.M21, m.M22, m.M23).Length(), V(m.M31, m.M32, m.M33).Length()));
-                maxScale = Max(maxScale, scale);
+                float scale = ScaleOf(instance.Model);
+                largest = Max(largest, scale);
                 // Art/wind.glsl shears the top of a blade by up to a fifth of its height on the GPU.
                 float r = reach * scale * (Sways(kind) ? 1.25f : 1);
-                var c = Vector3.Transform(middle, m);
+                var c = Vector3.Transform(middle, instance.Model);
                 lo = Vector3.Min(lo, c - new Vector3(r)); hi = Vector3.Max(hi, c + new Vector3(r));
             }
-            cells.Add(new() { Kind = kind, Mesh = mesh, Rest = list.ToArray(), Center = (lo + hi) / 2,
-                Radius = (hi - lo).Length() / 2, Distant = distant, MaxScale = maxScale });
+            into.Add(new() { Kind = kind, Levels = levels, Rest = list.ToArray(), Center = (lo + hi) / 2,
+                Radius = (hi - lo).Length() / 2, Scale = largest });
         }
     }
 
@@ -82,36 +113,36 @@ partial class Film
         return true;
     }
 
-    // Choose this frame's forest batches. Grass and sorrel sway in their vertex function, so every
+    // Choose this frame's batches. Grass and sorrel sway in their vertex function, so every
     // batch keeps its instances where they were placed and nothing is uploaded again.
     void Cull(Vector3 from)
     {
         ViewPlanes(scene.ViewProjection);
-        float focal = .5f * (Output.Height > 0 ? Output.Height : 1080) / Tan(fov * PI / 360);
+        // Metres that one unit of allowed error covers, per metre of distance.
+        float allowed = DetailPixels * 2 * Tan(fov * PI / 360) / (Output.Height > 0 ? Output.Height : 1080);
+        foreach (var cell in floor)
+        {
+            if (InView(cell.Center, cell.Radius))
+            {
+                // The boots darken the earth where they press into it.
+                var look = LevelAt(cell).Color;
+                var worn = look.Shading!.With("feet", new Vector4(feet.X, feet.Z, 0, 0)).With("left", leftSole).With("right", rightSole);
+                scene.Batches.Add(new(new(look.Vertices, look.Indices) { Shading = worn, Maps = look.Maps, Uv1 = look.Uv1 }, cell.Rest) { Passes = RenderPass.Color });
+            }
+            AddCasters(cell.Levels, cell.Rest, cell.Scale);
+        }
         foreach (var cell in cells)
         {
-            float distance = Vector3.Distance(from, cell.Center);
-            bool seen = InView(cell.Center, cell.Radius);
-            if (Undergrowth(cell.Kind))
-            {
-                if (seen) scene.Batches.Add(new(cell.Mesh, cell.Rest) { Passes = RenderPass.Color });
-                continue;
-            }
-            // Estimate pixels per model unit using the largest instance and the near edge
-            // of the cell. Use one mesh for camera depth, color and off-screen shadows.
-            var mesh = cell.Mesh;
-            if (!FullDetail && cell.Distant != null && focal * cell.MaxScale < DetailPixelsPerUnit * (distance - cell.Radius))
-                mesh = cell.Distant;
-            if (seen) scene.Batches.Add(new(mesh, cell.Rest) { Passes = RenderPass.Color });
-            // Keep off-screen casters in range. The same triangles use fewer distinct vertices
-            // for shadows because split normals do not affect conifer depth.
-            // The far cascade takes a proxy of the distant level, whichever level the camera sees.
-            if (distance - CellSize / 2 < ShadowRange)
-            {
-                if (!FullDetail && cell.Distant != null) mesh = coniferCasters[mesh];
-                AddCaster(new(mesh, cell.Rest) { Passes = RenderPass.Shadow }, cell.Distant ?? cell.Mesh);
-            }
+            if (InView(cell.Center, cell.Radius)) scene.Batches.Add(new(LevelAt(cell).Color, cell.Rest) { Passes = RenderPass.Color });
+            // The low sun throws shadows a long way, so off-screen casters stay at any distance. The renderer skips
+            // those outside a cascade, and a set that never changes lets it keep the depth of a map that holds still.
+            if (!Undergrowth(cell.Kind))
+                AddCasters(cell.Levels, cell.Rest, cell.Scale);
         }
+
+        // Measure at the near edge of the cell and at its largest instance.
+        Level LevelAt(Cell cell) => FullDetail ? cell.Levels[0]
+            : Within(cell.Levels, allowed * Max(0, Vector3.Distance(from, cell.Center) - cell.Radius) / cell.Scale);
     }
 
     // The forest is in view before the crane rises over the gorge and after it returns.
