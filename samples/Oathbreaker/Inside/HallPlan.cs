@@ -47,6 +47,12 @@ internal static class HallPlan
     /// <summary>The last bay, over the throne. It is deeper and rises above the others.</summary>
     public static readonly Vault Choir = new(8, 6, new(10, 10, 0), new(8, 9, 0), new(6, 9, 0));
     public static readonly Vault ChoirAisle = new(3.5f, 6, new(6.9462f, 6.9462f, .55f), new(3.5f, 7, 1.15f), new(6, 9, 0));
+    /// <summary>The shell of a quarter of a bay is cut into pieces around these points, counted from the middle of the bay.</summary>
+    public static readonly Dictionary<string, Vector2[]> Seeds = new()
+    {
+        ["nave"] = [new(1.0f, 2.9f), new(1.2f, .9f), new(3.4f, 3.2f), new(3.3f, 1.1f), new(5.6f, 3.5f), new(5.7f, .9f), new(7.2f, 2.5f)], ["aisle"] = [new(.8f, 2.9f), new(.9f, .9f), new(2.6f, 1.0f), new(2.5f, 2.9f)],
+        ["choir"] = [new(1.0f, 4.4f), new(1.2f, 1.3f), new(3.4f, 4.8f), new(3.3f, 1.6f), new(5.6f, 5.2f), new(5.7f, 1.4f), new(7.1f, 3.7f)], ["choir_aisle"] = [new(.8f, 4.4f), new(.9f, 1.4f), new(2.6f, 1.5f), new(2.5f, 4.4f)],
+    };
     /// <summary>Thickness of the shells.</summary>
     public const float Shell = .24f;
 }

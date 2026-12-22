@@ -1,6 +1,6 @@
 // Cut stone. The vertex color carries the point in the stone's own bed in metres and the stone's number, UV how open the
 // point lies and how sharp the edge is there, both measured by quarry.cs. Each instance adds
-//   i.instance  x seed, y soot, z dust or frost on what faces up, w wet
+//   i.instance  x seed, y soot, z dust or frost on what faces up, w wet up to one, and above one how far it has cracked
 //   tone   rgb of clean stone, roughness
 //   worn    x grime in the hollows, y rubbed edges, z depth of the relief, w how much stones differ
 //   shaft direction to the light that falls through the rose window, w how much of the glass's color it carries
@@ -35,8 +35,14 @@ void surface(inout Surface s, SurfaceInput i) {
     c = mix(c, c * vec3(.20, .17, .15), grime); rough = mix(rough, .92, grime);
     c = mix(c, tone.rgb * 1.42, worn.y * rubbed * (1. - .7 * grime)); rough -= .12 * rubbed * worn.y;
     c *= 1. - .80 * clamp(i.instance.y * (.55 + .9 * cloud), 0., 1.);
+    float burst = clamp(i.instance.w - 1., 0., 1.), wet = i.instance.w > 1. ? 0. : i.instance.w;
+    if (burst > 0.) {
+        // Cracks run where slow noise passes through its middle, wide in the center and as fine as a hair at their ends.
+        float v = dot(texture(relief, p.zy * .31 + .2).rgb * blend.x + texture(relief, p.xz * .31 + .6).rgb * blend.y + texture(relief, p.xy * .31 + .1).rgb * blend.z, vec3(0., 0., 1.)) - .5, w = cloud - .5;
+        float thin = .030 * smoothstep(-.12, .12, w) * burst, line = max(smoothstep(thin, thin * .35, abs(v)), smoothstep(.020, .007, abs(w)) * .8); c *= 1. - .90 * line; rough = mix(rough, .97, line); c = mix(c, tone.rgb * 1.35, .5 * smoothstep(thin * 3., thin, abs(v)) * (1. - line) * burst); slope *= 1. + line;
+    }
     // Water darkens stone and fills its pores.
-    float damp = clamp(i.instance.w + .75 * smoothstep(dust.a, dust.a * .2, i.position.y + 1.4 * (cloud - .5)) * step(.01, dust.a), 0., 1.) * (.6 + .5 * cloud);
+    float damp = clamp(wet + .75 * smoothstep(dust.a, dust.a * .2, i.position.y + 1.4 * (cloud - .5)) * step(.01, dust.a), 0., 1.) * (.6 + .5 * cloud);
     c *= 1. - .52 * damp; rough = mix(rough, .30 + .22 * f.b, damp * .85); slope *= 1. - .45 * damp;
     // Dust lies on ledges, thin at their edges.
     float lying = i.instance.z * smoothstep(.55, .92, n.y + .16 * (f.b - .5)) * smoothstep(.72, .50, bend); c = mix(c, dust.rgb * (.8 + .3 * f.b), lying); rough = mix(rough, .95, lying); slope *= 1. - .6 * lying;

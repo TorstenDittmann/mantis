@@ -89,4 +89,27 @@ static class HallStone
             return Max(d, Max(-p.Y, p.Y - CapitalTall));
         }, p => p.Y > .80f ? 2 : 1);
     }
+
+    // ---- rubble
+    /// <summary>A quarter of a drum, broken along uneven faces.</summary>
+    public static (Field, Func<Vector3, int>) Quarter(int seed)
+    {
+        var (drum, _) = Course(seed + 20, .59f); uint s = (uint)seed * 43 + 8;
+        return (p =>
+        {
+            float d = drum(p), a = -p.X - .02f + .05f * Noise(p * 4.1f, s) + .018f * Noise(p * 15, s + 1), b = -p.Z - .02f + .05f * Noise(p * 3.7f, s + 2) + .018f * Noise(p * 17, s + 3); float corner = .10f - (p.X + p.Z) * .7071f + .04f * Noise(p * 6, s + 5);
+            float ends = Max(-p.Y, p.Y - HallPlan.Drum) + .008f + .010f * Noise(p * 9, s + 6); return Meet(Max(d, ends), Max(Max(a, b), corner), .012f);
+        }, _ => 1 + seed);
+    }
+    /// <summary>A lump with broken faces and one that a chisel has dressed.</summary>
+    public static (Field, Func<Vector3, int>) Shard(int seed)
+    {
+        uint s = (uint)seed * 59 + 21; var random = new Random(seed * 7 + 3); var faces = new List<(Vector3 Way, float Far)>(); float size = .17f + .018f * seed;
+        for (int i = 0; i < 11; i++) { float z = 1 - 2 * (i + .5f) / 11, r = Sqrt(1 - z * z), a = i * 2.39996f + seed; faces.Add((Vector3.Normalize(new Vector3(r * Cos(a), z * .9f, r * Sin(a)) + .35f * new Vector3(random.NextSingle() - .5f, random.NextSingle() - .5f, random.NextSingle() - .5f)), size * (.72f + .62f * random.NextSingle()))); }
+        return (p =>
+        {
+            float d = -9; for (int i = 0; i < faces.Count; i++) { var (way, far) = faces[i]; d = Meet(d, Vector3.Dot(p, way) - far + (i == 4 ? .003f * Noise(p * 40, s) : .030f * Noise(p * 6 + new Vector3(i * 3), s) + .010f * Noise(p * 19, s + 1)), .010f); }
+            return (d + .003f * Noise(p * 60, s + 4)) * .9f;
+        }, _ => 1 + seed);
+    }
 }
