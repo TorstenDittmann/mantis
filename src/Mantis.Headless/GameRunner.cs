@@ -147,6 +147,7 @@ public static class GameRunner
         Expectation? expectation = null;
         Replay<GameInput>? replay = null;
         Replay<PlayerCommand>? commands = null;
+        CrashInputs? crash = null;
         var flags = new HashSet<string>();
         for (int i = 1; i < args.Length; i++)
         {
@@ -161,7 +162,7 @@ public static class GameRunner
                 case "--seed": seed = Number(); break;
                 case "--until": until = Number(); break;
                 case "--replay":
-                    (replay, commands) = ReadInputs(Next(), game is CommandGame);
+                    (replay, commands, crash) = ReadInputs(Next(), game is CommandGame);
                     break;
                 case "--stop": stop = Next(); break;
                 case "--save": save = Next(); break;
@@ -172,8 +173,17 @@ public static class GameRunner
         }
         bool trace = flags.Contains("--trace"), verify = flags.Contains("--verify");
         if (trace && flags.Contains("--json")) throw new ArgumentException("Choose either --json or --trace.");
+        if (crash != null)
+        {
+            if (!flags.Contains("--seed")) seed = crash.Seed;
+            if (crash.Build != null && crash.Build != game.Build)
+                error.WriteLine("The report comes from another build of this game, so the crash may differ or not happen.");
+            if (crash.TextHidden)
+                error.WriteLine("The report hides typed text, so the crash may differ if the text mattered.");
+        }
         var session = new GameSession(game, seed, replay, commands);
-        int end = until ?? session.LastTick;
+        // The report knows how far the game got, even when it was idle at the end.
+        int end = until ?? crash?.Tick ?? session.LastTick;
         if (segments != null && (trace || save != null))
             throw new ArgumentException("Use --segments separately from --save and --trace.");
         int maxTick = trace || save != null ? TraceData.MaxTick : TraceArchive.MaxTick;
@@ -206,7 +216,22 @@ public static class GameRunner
                 recent.Enqueue((game.Tick, item));
                 if (item.Kind == stop) stopped = true;
             }
-            if (stopped || game.Tick >= end || !session.Step()) break;
+            if (stopped || game.Tick >= end) break;
+            try
+            {
+                if (!session.Step()) break;
+            }
+            catch (Exception e) when (crash != null)
+            {
+                output.WriteLine(new JsonObject
+                {
+                    ["reproduced"] = true, ["scenario"] = game.Title, ["build"] = game.Build, ["seed"] = seed, ["tick"] = game.Tick,
+                    ["error"] = e.GetType().FullName, ["message"] = e.Message,
+                    ["stack"] = new JsonArray([.. e.ToString().Split('\n').Select(line => (JsonNode)line.TrimEnd())])
+                }.ToJsonString());
+                error.WriteLine($"The crash happened again at tick {game.Tick}. {e.GetType().Name}: {e.Message}");
+                return 1;
+            }
             second?.Step();
         }
 
@@ -220,6 +245,7 @@ public static class GameRunner
             ["tick"] = game.Tick, ["completed"] = game.IsComplete, ["succeeded"] = game.Succeeded, ["state"] = game.State,
             ["verified"] = verify, ["recentEvents"] = history, ["frames"] = frames
         };
+        if (crash != null) summary["reproduced"] = false;
         string? failure = null;
         if (stop != null && !stopped) failure = $"Event '{stop}' did not occur by tick {game.Tick}.";
         else if (flags.Contains("--expect-complete") && !(game.IsComplete && game.Succeeded))
@@ -353,12 +379,31 @@ public static class GameRunner
         }
     }
 
-    private static (Replay<GameInput>?, Replay<PlayerCommand>?) ReadInputs(string path, bool commandGame)
+    private sealed record CrashInputs(int Seed, int Tick, string? Build, bool TextHidden);
+
+    // A plain array of inputs, or a crash report that holds the array with its seed and last tick.
+    private static (Replay<GameInput>?, Replay<PlayerCommand>?, CrashInputs?) ReadInputs(string path, bool commandGame)
     {
         using var stream = File.OpenRead(path);
         if (stream.Length > 64 * 1024 * 1024) throw new InvalidDataException("Replay exceeds 64 MiB.");
-        using var document = JsonDocument.Parse(stream, new() { AllowDuplicateProperties = false, MaxDepth = 6 });
+        using var document = JsonDocument.Parse(stream, new() { AllowDuplicateProperties = false, MaxDepth = 64 });
         var array = document.RootElement;
+        CrashInputs? crash = null;
+        if (array.ValueKind == JsonValueKind.Object)
+        {
+            var root = JsonObject.Create(array)!;
+            if (root["format"] is not JsonValue format || !format.TryGetValue(out string? name) || name != CrashReport.Format)
+                throw new InvalidDataException("Expected a JSON array of inputs or a crash report.");
+            if (root["replay"] is not JsonObject recorded) throw new InvalidDataException("This crash report holds no inputs.");
+            if (!TraceData.Required<bool>(recorded["complete"], "complete"))
+                throw new InvalidDataException("This crash report holds only the last inputs of a long run, so it cannot be played from the start.");
+            string expected = commandGame ? TraceData.CommandFormat : TraceData.Format;
+            if (TraceData.Required<string>(recorded["format"], "format") != expected)
+                throw new InvalidDataException($"The crash report's inputs are for another kind of game. Expected {expected}.");
+            crash = new(TraceData.Required<int>(recorded["seed"], "seed"), TraceData.Required<int>(recorded["tick"], "tick"),
+                (string?)root["game"]?["build"], TraceData.Required<bool>(recorded["textHidden"], "textHidden"));
+            array = array.GetProperty("replay").GetProperty("inputs");
+        }
         if (array.ValueKind != JsonValueKind.Array || array.GetArrayLength() > TraceArchive.MaxTick)
             throw new InvalidDataException($"Expected a JSON array with at most {TraceArchive.MaxTick} inputs.");
         var inputs = new List<ScheduledInput<GameInput>>();
@@ -372,6 +417,6 @@ public static class GameRunner
             if (commandGame) commands.Add(new(tick, PlayerCommand.Parse(item["input"])));
             else inputs.Add(new(tick, TraceData.Input(item["input"])));
         }
-        return commandGame ? (null, new(commands.ToArray())) : (new(inputs.ToArray()), null);
+        return commandGame ? (null, new(commands.ToArray()), crash) : (new(inputs.ToArray()), null, crash);
     }
 }
