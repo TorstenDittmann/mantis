@@ -75,7 +75,7 @@ The [route test](../../tests/wilderness-smoke.cs) requires that the traveller ne
 
 ## Known limits
 
-- It has not been timed on real hardware yet. A software renderer counts 1.1 to 1.4 million triangles in most frames and 2.2 to 2.3 million when a far shadow map is redrawn. [Ridgeway's timings](../Ridgeway) suggest that 60 FPS is within reach on an Apple M3 Pro, which is a guess until measured.
+- It does not reach 60 FPS on an Apple M3 Pro. In a 1920 × 1080 window at Standard it runs at 21 to 24 FPS among trees, ferns and tall grass, 36 on the climb and 45 on the ridge. [The timings](../../docs/progress/2026-12-22-wilderness-timings.md) say what costs the most. A software renderer counts 1.1 to 1.4 million triangles in most frames and 2.2 to 2.3 million when a far shadow map is redrawn.
 - Bark looks soft when the camera stands right beside a trunk.
 - An interpreted build in the browser takes minutes to start, because it draws the impostors first.
 - The far country is only color, so forest beyond 224 m has no single trees.

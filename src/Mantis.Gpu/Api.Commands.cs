@@ -76,7 +76,6 @@ public static unsafe partial class Api
         if (submit)
         {
             if (commands.Uniforms is { } uniforms) WriteUniforms(device, uniforms, commands.UniformUsed);
-            commands.Timing?.Resolve(commands.Encoder);
             var descriptor = N.CommandBufferDescriptor.Init;
             nint finished = W.CommandEncoderFinish(commands.Encoder, &descriptor);
             if (finished != 0)
@@ -85,7 +84,7 @@ public static unsafe partial class Api
                     device.WindowSubmissions.Enqueue(N.Wgpu.QueueSubmitForIndex(device.Queue, 1, &finished));
                 else W.QueueSubmit(device.Queue, 1, &finished);
                 W.CommandBufferRelease(finished);
-                commands.Timing?.Submitted();
+                commands.Timing?.Submitted(device.Queue);
                 commands.Timing = null;
             }
             else ok = Fail("wgpuCommandEncoderFinish failed.");
