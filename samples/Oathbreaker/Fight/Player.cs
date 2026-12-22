@@ -91,12 +91,12 @@ internal sealed class Bodies
 {
     private readonly Dictionary<Fighter, SkinPose[]> _poses = [];
     /// <summary>Models by the name of the kind. A kind without one shows the jointed figure.</summary>
-    public static readonly Dictionary<string, Func<SkinnedModel>> Models = new() { ["knight"] = () => Suit.Of("knight").Model, ["strigoi"] = () => Wardrobe.Shared.Body("strigoi", Frame.Strigoi), ["ilie"] = Brothers.Suit, ["toma"] = Brothers.Suit, ["radu"] = Radu.Suit, ["matei"] = Brothers.Suit,
+    public static readonly Dictionary<string, Func<SkinnedModel>> Models = new() { ["knight"] = () => Suit.Of("knight").Model, ["strigoi"] = () => Wardrobe.Shared.Body("strigoi", Frame.Strigoi), ["ilie"] = () => Relics.Suit("ilie"), ["toma"] = () => Relics.Suit("toma"), ["radu"] = Radu.Suit, ["matei"] = () => Relics.Suit("matei"),
         ["thrall-hook"] = () => Wardrobe.Shared.Body("thrall-hook", Frame.Plain), ["thrall-fork"] = () => Wardrobe.Shared.Body("thrall-fork", Frame.Plain), ["thrall-torch"] = () => Wardrobe.Shared.Body("thrall-torch", Frame.Plain) };
     /// <summary>The kinds whose model holds no weapon yet. They get a plain sword and shield.</summary>
     public static readonly HashSet<string> Unarmed = [];
     /// <summary>Cloaks by the name of the kind.</summary>
-    public static readonly Dictionary<string, Drape> Cuts = new() { ["knight"] = Drape.Knight };
+    public static readonly Dictionary<string, Drape> Cuts = new() { ["knight"] = Drape.Knight, ["matei"] = Relics.Shroud, ["toma"] = Relics.Vestment };
     private readonly Dictionary<Fighter, Cloak> _cloaks = [];
 
     /// <summary>Everybody's cloak hangs still again.</summary>

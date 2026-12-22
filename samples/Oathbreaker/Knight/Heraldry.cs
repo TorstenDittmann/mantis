@@ -24,7 +24,7 @@ internal static class Heraldry
     // The head looks to one side, so it is drawn whole.
     private static readonly Vector2[] Head = [new(-.030f, .32f), new(-.032f, .25f), new(-.015f, .205f), new(.015f, .190f), new(.045f, .200f), new(.062f, .218f), new(.125f, .240f), new(.120f, .250f), new(.066f, .252f), new(.110f, .275f), new(.060f, .270f), new(.036f, .32f)];
 
-    public static (Atlas Paint, Atlas Shape) Bake(int wide)
+    public static (Atlas Paint, Atlas Shape) Bake(int wide, bool whole = false)
     {
         int tall = (int)(wide * Tall / Wide); var random = new Random(1476); float unit = wide / 1024f;
         var broad = Grain.Fractal(1024, 5, 5, random); var fine = Grain.Fractal(1024, 40, 4, random); var fibre = Grain.Fractal(1024, 24, 5, random);
@@ -43,7 +43,7 @@ internal static class Heraldry
             }
         }
         // He took the bird off with a knife: broad short strokes, most of them down and to the left.
-        for (int k = 0; k < 150; k++)
+        if (!whole) for (int k = 0; k < 150; k++)
         {
             var at = new Vector2(.5f + (random.NextSingle() - .5f) * .60f, .11f + random.NextSingle() * .62f) * new Vector2(wide, wide * 1f); float angle = 2.1f + (random.NextSingle() - .5f) * .8f, length = (50 + 120 * random.NextSingle()) * unit; var way = new Vector2(Cos(angle), Sin(angle)) * length;
             Stroke(scrape, at, at + way, (6 + 13 * random.NextSingle()) * unit, .55f + .45f * random.NextSingle(), (random.NextSingle() - .5f) * 14 * unit);

@@ -13,9 +13,6 @@ namespace MantisProject;
 internal static class Brothers
 {
     private static Vector3 V(float x, float y, float z) => new(x, y, z);
-    /// <summary>The knight's own armour after a hundred winters without a polish.</summary>
-    public static SkinnedModel Suit() => MantisProject.Suit.Of("knight", new(new(.20f, .175f, .155f, .40f), new(.050f, .030f, .020f, .95f), new(1, .25f, .9f, .5f))).Model;
-
     // ------------------------------------------------------------------ Ilie, the greatsword
 
     /// <summary>From the high guard on the right down through the opposite hip.</summary>
@@ -134,7 +131,7 @@ internal static class Brothers
 
     public static readonly Kind Gate = new("ilie")
     {
-        Scale = 1.05f, Health = 440, Might = .72f, Stance = 105, StanceBack = 11, Weight = 2, Skin = Stuff.Steel, ParryFor = 8, GuardArc = 65, Walk = 1.35f, Run = 2.9f, Sprint = 4.6f, Turning = 6, Paired = true, Span = -.19f, Weapon = new(Rig.Sword, V(0, 0, .16f), V(0, 0, 1.18f), .035f),
+        Scale = 1.05f, Health = 440, Might = .60f, Stance = 105, StanceBack = 11, Weight = 2, Skin = Stuff.Steel, ParryFor = 8, GuardArc = 65, Walk = 1.35f, Run = 2.9f, Sprint = 4.6f, Turning = 6, Paired = true, Span = -.19f, Weapon = new(Rig.Sword, V(0, 0, .16f), V(0, 0, 1.18f), .035f),
         Stand = Plow, Calm = Planted, Guard = Hanging, Dash = Stances.Dash, CalmFeet = (V(.14f, .02f, 16), V(-.14f, .00f, -16)), Moves = Kind.Book(Wrath, Rising, Crown, Verdict, Point, Pommel, Away, Salute),
         Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "wrath", [(Act.Heavy, When.Stand)] = "verdict", [(Act.Bash, When.Stand)] = "pommel", [(Act.SpecialA, When.Stand)] = "point", [(Act.SpecialB, When.Stand)] = "crown", [(Act.Dodge, When.Stand)] = "dodge", [(Act.Taunt, When.Stand)] = "salute" },
     };
@@ -214,7 +211,7 @@ internal static class Brothers
     }
     public static readonly Kind Office = Swordsman.Kind with
     {
-        Name = "toma", Scale = 1.02f, Health = 410, Might = .64f, Stamina = 200, Stance = 100, StanceBack = 11, Weight = 2, Flasks = 0, ParryFor = 8, Walk = 1.5f, Run = 3.2f, Sprint = 5, Turning = 7,
+        Name = "toma", Scale = 1.02f, Health = 410, Might = .56f, Stamina = 200, Stance = 100, StanceBack = 11, Weight = 2, Flasks = 0, ParryFor = 8, Walk = 1.5f, Run = 3.2f, Sprint = 5, Turning = 7,
         Moves = Kind.Book(Late(Swordsman.Cut1, 6, 13, 17), Late(Swordsman.Cut2, 5, 8, 17), Late(Swordsman.Cut3, 11, 12, 27), Late(Swordsman.Heavy, 15, 9, 32) with { Charge = (24, 34) }, Late(Swordsman.Bash, 4, 9, 7), Late(Swordsman.Thrust, 8, 12, 21), Away, Salute),
         Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "cut1", [(Act.Heavy, When.Stand)] = "heavy", [(Act.Bash, When.Stand)] = "bash", [(Act.SpecialA, When.Stand)] = "thrust", [(Act.Dodge, When.Stand)] = "dodge", [(Act.Taunt, When.Stand)] = "salute" },
     };
