@@ -109,13 +109,13 @@ internal static class Swordsman
     public static readonly Move Bash = new("bash", 32)
     {
         Cost = 15, Next = 17, Free = 20, Aim = 8, Turn = 12, Reach = .95f, Then = [(Act.Light, "cut1"), (Act.Heavy, "heavy")],
-        Cuts = [new(8, 12, 6, 30) { With = ShieldFace, Stop = 5, Push = 1.1f, Traits = Traits.NoParry }], Way = [new(2, .04f), new(9, .66f), new(16, .74f)],
-        Steps = [new(Foot.Left, 0, 8, .11f, .34f, 4), new(Foot.Right, 13, 22, -.15f, -.22f, -40)],
+        Cuts = [new(8, 12, 6, 30) { With = ShieldFace, Stop = 5, Push = 1.1f, Traits = Traits.NoParry }], Way = [new(2, .05f), new(9, .60f), new(16, .74f)],
+        Steps = [new(Foot.Left, 0, 8, .11f, .34f, 4), new(Foot.Right, 6, 17, -.15f, -.22f, -40)],
         Keys =
         [
             new(4) { Hips = V(-.03f, .850f, -.07f), Pelvis = V(-38, 6, 0), Chest = V(-52, 10, 3), Grip = V(-.42f, 1.02f, .02f), Tip = V(-.05f, .66f, .75f), Fist = V(.12f, 1.26f, .28f), Board = V(.12f, .10f, 1) },
-            new(9) { Hips = V(.01f, .845f, .15f), Pelvis = V(-2, 10, 0), Chest = V(10, 17, -2), Grip = V(-.46f, 1.00f, -.10f), Tip = V(-.22f, .60f, .77f), Fist = V(.00f, 1.35f, .74f), Board = V(-.05f, .06f, 1), ElbowL = .3f },
-            new(13) { Hips = V(.01f, .850f, .15f), Chest = V(12, 16, -2), Fist = V(.00f, 1.34f, .70f), Board = V(-.05f, .06f, 1) },
+            new(9) { Hips = V(.01f, .840f, .11f), Pelvis = V(-2, 10, 0), Chest = V(10, 19, -2), Grip = V(-.46f, 1.00f, -.10f), Tip = V(-.22f, .60f, .77f), Fist = V(.00f, 1.35f, .74f), Board = V(-.05f, .06f, 1), ElbowL = .3f },
+            new(13) { Hips = V(.01f, .850f, .13f), Chest = V(12, 17, -2), Fist = V(.00f, 1.34f, .70f), Board = V(-.05f, .06f, 1) },
             new(20) { Hips = V(0, .870f, .05f), Chest = V(-18, 12, 0), Fist = V(.08f, 1.26f, .50f), Grip = V(-.40f, 1.04f, .08f), Tip = V(.05f, .62f, .78f) },
         ],
     };

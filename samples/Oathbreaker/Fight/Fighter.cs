@@ -305,7 +305,7 @@ internal sealed class Fighter
 
     private Move? Choose(World world, in Intent will)
     {
-        if (Doing == Doing.Falling && !Doomed && _wanted is Act.Light or Act.Heavy && Kind.Moves.TryGetValue("plunge", out var plunge) && !world.Level.Ground(Feet, 0, 1.4f, out _)) { _prey = Below(world); return plunge; }
+        if (Doing == Doing.Falling && !Doomed && _wanted is Act.Light or Act.Heavy && Kind.Moves.TryGetValue("plunge", out var plunge) && !world.Level.Ground(Feet, 0, 1.4f, out _)) { _prey = Below(world); Target = _prey ?? Target; return plunge; }
         if (!Motor.Grounded && Since > 6) return null;
         // A light blow lets go early enough to slip away from the next one.
         bool slips = Doing == Doing.Reeling && _wanted == Act.Dodge && !_reel.Heavy && _reel.At >= 11;
@@ -511,7 +511,9 @@ internal sealed class Fighter
                 if (outcome == Outcome.Hit && (cut.Traits & Traits.Grab) != 0 && move.Pair != null) { Seize(world, other, move.Pair); return; }
                 if (outcome == Outcome.Parried) { Thrown(world, other); return; }
                 if (outcome == Outcome.Blocked) { if (cut.Heft < Heft.Heavy) { Stop(cut.Stop, 0); _backward = 6; } else Stop(cut.Stop, .15f); }
-                else Stop(cut.Stop, .10f);
+                // The last blow hangs a little longer, and longest on one who had a name.
+                else if (other.Alive) Stop(cut.Stop, .10f);
+                else { int hangs = cut.Stop + (other.Kneels || other.Kind.Health > 150 ? 12 : 4); Stop(hangs, .08f); other.Stop(hangs, .08f); }
             }
             if ((cut.Traits & Traits.Ghost) == 0) Walls(world, cut, edge, now);
         }

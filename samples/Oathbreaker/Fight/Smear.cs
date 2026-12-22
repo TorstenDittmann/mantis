@@ -23,7 +23,7 @@ internal sealed class Smear
     {
         foreach (var fighter in world.Fighters)
         {
-            var cut = fighter.Doing == Doing.Moving && fighter.Motion is { } move ? move.Cuts.FirstOrDefault(c => fighter.At >= c.From - 3 && fighter.At <= c.To + 2) : null; var edge = cut?.With ?? fighter.Kind.Weapon;
+            var cut = fighter.Doing == Doing.Moving && fighter.Motion is { } move ? move.Cuts.FirstOrDefault(c => fighter.At >= c.From - 3 && fighter.At > move.Falls && fighter.At <= c.To + 2) : null; var edge = cut?.With ?? fighter.Kind.Weapon;
             if (edge.Bone == Rig.Shield) (cut, edge) = (null, fighter.Kind.Weapon);
             if (!_past.TryGetValue(fighter, out var past)) { if (cut == null) continue; _past[fighter] = past = new(); }
             if (past.Edge != edge) { past.Edge = edge; Array.Fill(past.Ticks, (fighter.JointBefore(edge.Bone), 0)); }
