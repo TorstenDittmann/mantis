@@ -13,6 +13,10 @@ dotnet run tests/bridge-wakes.cs
 
 Both pass on Linux x64. The first drives the recorded race on the CPU and in Chromium, prepares about 1,100 frames without a GPU, and then crashes, scrapes, falls into the river on laps two and three, pauses and restarts. The Release suite passes.
 
-Not tested: frame times on a real GPU, Windows and macOS, a physical gamepad, and how the mix sounds on speakers. Pictures came from Lavapipe and SwiftShader. The browser download is about 160 MB. The [film's website build](../../website/README.md#the-bridge-wakes) streams its textures and the race does not yet.
+On an M3 Pro, the first run stalled for up to 7.3 seconds when something new appeared, because its shaders were built at that moment. `Game.Looks` now names those moments, and the desktop and web hosts [prepare them while loading](../pipeline-cache.md#let-the-standard-hosts-do-it). Holding the lightning just above zero keeps one version of each lit shader instead of two. The race needs 65 shaders instead of about 120.
 
-Next: play it on real hardware, measure the frame time on the first lap, where traffic, rivals and the machine are all in view, and split the download before hosting it.
+[The release page](../../samples/Spanbreaker/Web/release.cs) is about 75 MB and has no engine controls. Before the change, the web build averaged 43 frames per second over the recorded race in Chrome on the M3 Pro at 1920 by 905, with dynamic resolution down to half.
+
+Not tested: Windows, a physical gamepad, phones, and how the mix sounds on speakers.
+
+Next: find what costs the most from lap two on, where the resolution drops, and stream the textures like the [film's website build](../../website/README.md#the-bridge-wakes).

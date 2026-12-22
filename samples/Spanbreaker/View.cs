@@ -62,7 +62,25 @@ public sealed partial class ProjectGame
             Phase.Escape => stage.Draw(At(Min(74.9f, Launch + .02f + frame.Ticks / 60)), aspect),
             _ => stage.DrawRace(frame, race, aspect)
         };
+        // The faintest glow stands in between two flashes. Without it every shader has a second version for the first one.
+        scene.Weather = (scene.Weather ?? new()) with { Lightning = Max(scene.Weather?.Lightning ?? 0, 1e-5f) };
         (_hud ??= new()).Draw(scene, aspect, race, frame);
         return scene;
+    }
+
+    // Ticks of the recorded run that show something for the first time. tests/spanbreaker-smoke.cs finds what is missing.
+    private static readonly int[] Firsts = [40, 280, 700, 1360, 1640, 1960, 2280, 2440, 2800, 3280, 3600];
+
+    /// <summary>Hosts prepare these while loading.</summary>
+    public override IEnumerable<Scene> Looks(bool is3D, float aspect)
+    {
+        // Another game rides ahead on the same set, so that this one stays at its start.
+        var scout = new ProjectGame { _stage = _stage ??= new(), _hud = _hud ??= new(), Output = Output };
+        scout.Reset();
+        foreach (int first in Firsts)
+        {
+            for (; scout.race.Clock < first; scout.Remember()) scout.race.Step(CommandReplay.Inputs[scout.race.Clock].Input);
+            yield return scout.Draw(is3D, aspect, 0, 1);
+        }
     }
 }

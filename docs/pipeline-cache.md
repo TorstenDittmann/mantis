@@ -43,6 +43,19 @@ If a scene draws with a pipeline that is still being built, that frame waits for
 
 Run `dotnet run tests/shader-stalls.cs` to check that a loading screen draws on while pipelines build, and that a menu between lit frames, prepared weather, a turning camera and a change of antialiasing build nothing in play.
 
+### Let the standard hosts do it
+
+A project game overrides `Looks` and returns a scene for each new place, effect or character. `mantis play` and the web page prepare them behind their loading bars and then keep up to 256 MiB of uploads that no frame uses, so a mesh or image that leaves the view does not upload again when it returns. Captures, `mantis live` and headless tools skip it.
+
+```csharp
+public override IEnumerable<Scene> Looks(bool is3D, float aspect)
+{
+    foreach (int tick in new[] { 40, 280, 1960 }) yield return Preview(tick, aspect);
+}
+```
+
+To find the moments that need one, prepare the looks, then prepare the replay's frames in order and print each tick where the count rises. [tests/spanbreaker-smoke.cs](../tests/spanbreaker-smoke.cs) does this for a whole race. Watch for an effect that switches a feature of every lit program on and off. Spanbreaker's lightning did, and holding it at 0.00001 between flashes halved its shaders.
+
 ## Compiling in the browser
 
 Chrome runs `createRenderPipeline` on the main thread of its GPU process. That thread also draws every other tab and the browser's own interface, so a scene that asked for dozens of programs on its first frame froze the whole browser, not only its own tab. The page now compiles with `createRenderPipelineAsync`, two to four pipelines at a time, and creates each shader module just before its pipeline.

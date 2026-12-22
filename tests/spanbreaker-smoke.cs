@@ -1,14 +1,16 @@
 // Race Spanbreaker's recorded run on the CPU and in the web export, and compare every tick. Draw frames all along the
 // course without a GPU, starting in the middle of the race too. Then break things on purpose: ride into traffic, roll
-// off the broken span, pause, restart and change the level.
+// off the broken span, pause, restart and change the level. Check that loading prepares every shader of the race.
 // Usage: dotnet run tests/spanbreaker-smoke.cs [-- --headless] [--out DIR]
-// --headless leaves out the browser.
+// --headless leaves out the shader check and the browser.
 #:project Support/Mantis.TestSupport.csproj
+#:project ../src/Mantis.Native/Mantis.Native.csproj
 #:property PublishAot=false
 using System.Runtime.Loader;
 using System.Text.Json.Nodes;
 using Mantis.Core;
 using Mantis.Game;
+using Mantis.Native;
 using Mantis.Rendering;
 using Mantis.TestSupport;
 
@@ -114,6 +116,27 @@ return await Check.Run(async () =>
     }
     Console.WriteLine("Crashed, scraped, fell on two laps, paused, restarted and finished.");
     if (args.Contains("--headless")) return;
+
+    // Hosts prepare the race's looks while loading. No later moment may need a shader they did not see.
+    int[] late = new int[2];
+    Parallel.For(0, late.Length, part =>
+    {
+        var game = (Mantis.Game.Game)Start();
+        using var host = new NativeHost(160, 90, true, "Spanbreaker", "auto");
+        game.Output = new(160, 90);
+        int known = 0;
+        foreach (var scene in game.Looks(true, 16f / 9)) known = host.Prepare(scene);
+        Check.That(known is > 30 and < 100, known);
+        while (game.Tick < last * (part + 1) / late.Length)
+        {
+            ((CommandGame)game).StepCommand(run[game.Tick]);
+            if (game.Tick < last * part / late.Length || game.Tick % 25 != 0) continue;
+            int needed = host.Prepare(game.Draw(true, 16f / 9, 0, .5f));
+            Check.That(needed == known, $"Tick {game.Tick} needs {needed - known} shaders that Looks leaves out.");
+        }
+        late[part] = known;
+    });
+    Console.WriteLine($"Prepared {late[0]} shaders while loading and needed no other in the whole race.");
 
     Cli("export", "web", "--no-aot", "--out", site);
     await using var server = await StaticSite.Start(site);

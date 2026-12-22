@@ -26,11 +26,13 @@ dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Spanb
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll play --project samples/Spanbreaker
 ```
 
-To play in a browser, export the game and serve the folder. The download is about 160 MB, because it has the whole set of the film in it.
+To play in a browser, build the release page and serve the folder. It shows the game alone, without the engine's replay and debug controls, and downloads about 75 MB.
 
 ```sh
-dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Spanbreaker --out artifacts/spanbreaker
+dotnet run samples/Spanbreaker/Web/release.cs -- artifacts/spanbreaker
 ```
+
+[release.cs](Web/release.cs) leaves out the largest level of nine textures and cuts the game into parts below 40 MB, so that small static hosts accept it. It needs the `wasm-tools` workload. `mantis export web` still builds the engine's own page at about 160 MB.
 
 The race has lightning flashes and one bright flash at the finish.
 
@@ -38,7 +40,7 @@ The race has lightning flashes and one bright flash at the finish.
 
 The recorded race is ridden by [Pilot.cs](Pilot.cs) through the same commands as a player. It wins on Courier. Useful events in the trace are `go`, `near`, `boost`, `grapple`, `roar`, `break`, `launch`, `land`, `lap` and `finish`. A trace keeps the position, speed and lean of every rider at 60 ticks per second.
 
-The [race test](../../tests/spanbreaker-smoke.cs) compares the run in WebAssembly with the desktop, rides into traffic, rolls off the broken span, pauses and restarts.
+The [race test](../../tests/spanbreaker-smoke.cs) compares the run in WebAssembly with the desktop, rides into traffic, rolls off the broken span, pauses and restarts. It also checks that `Looks` in View.cs [prepares every shader](../../docs/pipeline-cache.md#prepare-what-a-game-will-need) of the race while the game loads.
 
 ## How it works
 

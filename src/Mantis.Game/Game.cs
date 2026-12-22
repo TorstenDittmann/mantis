@@ -87,6 +87,14 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     public Scene Draw(bool is3D, float aspect, float yaw) => Draw(is3D, aspect, yaw, 1);
 
     /// <summary>
+    /// The looks play can change to: a scene for each new place, effect or character. Hosts build their shaders and
+    /// upload their meshes and images while the game loads, so the first appearance of something does not stall play.
+    /// They take one scene at a time, so each may reuse the last one's objects. Tools and captures skip this. Leave the
+    /// simulation alone here. See docs/pipeline-cache.md.
+    /// </summary>
+    public virtual IEnumerable<Scene> Looks(bool is3D, float aspect) => [];
+
+    /// <summary>
     /// The fractional tick that a blended Draw shows, from the previous tick at 0 to <see cref="Simulation{TInput,TState,TEvent}.Tick"/>
     /// at 1. It is 0 throughout tick 0, which has no previous tick. Divide by 60 for seconds.
     /// </summary>
