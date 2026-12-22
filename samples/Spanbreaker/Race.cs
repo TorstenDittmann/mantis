@@ -192,7 +192,7 @@ internal sealed class Race
         for (int i = 1; i < Field; i++) Rival(i);
         Touch();
         Advance();
-        Follow(.13f);
+        Follow(.1f);
         // The leap ends the race. The film takes it from there. A bike that only rolls off the edge has to try again.
         if (You.S >= Course.Finish && You.Speed >= Leap && !You.Fell)
         {

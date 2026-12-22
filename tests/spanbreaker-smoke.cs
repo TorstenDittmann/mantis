@@ -27,6 +27,8 @@ return await Check.Run(async () =>
     JsonNode[] states = [.. JsonNode.Parse(File.ReadAllText(trace))!["frames"]!.AsArray().Select(f => f!["state"]!)];
     int last = states.Length - 1;
     Check.Equal("Escape", (string?)states[last]["phase"]);
+    // The recorded rider once followed a row of cars for two minutes instead of going around it.
+    Check.That(last < 60 * 200, last);
     var type = new AssemblyLoadContext("Spanbreaker").LoadFromAssemblyPath(Path.Combine(project, "obj/mantis/headless/bin/Release/net11.0/Game.dll"))
         .GetType("MantisProject.ProjectGame", true)!;
     CommandGame Start()

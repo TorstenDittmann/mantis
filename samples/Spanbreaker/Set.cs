@@ -74,8 +74,9 @@ internal sealed partial class Stage
     /// <summary>A rider's place and lean in the terms of the film's bike.</summary>
     private static Ride Pose(in Rider a, float film, float seconds)
     {
-        // Mostly the way it is going and a little of the force, so that it stands up out of a lane change without rolling past upright.
-        float bank = .94f * Atan((1.35f * a.Drift + .3f * a.Lean) / Gravity * .72f), yaw = a.Speed > 3 ? -Atan(a.Drift / a.Speed) : 0;
+        // The bike tips and turns in first and the line follows. Coming out, it stands up without rolling past upright.
+        float tip = a.Drift + a.Lean / Rider.Answer;
+        float bank = .94f * Atan(.12f * tip), yaw = a.Speed > 3 ? -Atan(1.5f * tip / Max(20, a.Speed)) : 0;
         float pitch = Atan(a.Nose), side = a.Drift >= 0 ? 1 : -1, lift = 0;
         if (a.Slide > .01f)
         {
@@ -244,7 +245,7 @@ internal sealed partial class Stage
         var jolt = V(0, .055f * Sin(61 * t) + .03f * Sin(97 * t), .05f * Sin(53 * t + 1)) * shake
             + V(0, .0035f * Sin(37 * t), .003f * Sin(29 * t)) * fast * fast;
         var ground = V(p.Rear.X, Radius + f.ChaseHeight, 0);
-        float roll = .1f * p.Bank;
+        float roll = .12f * p.Bank;
         if (f.Phase is Phase.Grid)
         {
             // Around the bike and onto its tail as the lights count down.

@@ -6,7 +6,7 @@ internal static class Pilot
     public static float Steer(in Rider a, float aim)
     {
         // Look a little ahead, because the bike answers late.
-        float want = (aim - a.Z - .28f * a.Drift) * 3.4f;
+        float want = (aim - a.Z - .2f * a.Drift) * 3.4f;
         return Math.Clamp(want / Max(3, Min(Rider.Across, .3f * a.Speed)), -1, 1);
     }
 
@@ -79,6 +79,8 @@ internal static class Pilot
     {
         ref var me = ref race.Riders[self];
         float closing = me.Speed - Car.Cruise;
+        // Stuck behind a row at its own speed: drop back far enough to swing around it.
+        if (closing is > -5 and < 3) return Room(race, self) < 7 ? 1 : 0;
         return closing > 0 && Room(race, self) < closing * closing / 60 + 1 ? 1 : 0;
     }
 
