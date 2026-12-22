@@ -1,0 +1,11 @@
+{
+  "surfaces": {
+    "fir": "Prepared/9b0fd7d65aa1923e91a89d86dcd094f8e919f0bf88d65fd98216bb51a6dad81f.surface",
+    "ground": "Prepared/8fff6451e1d2ebe4dfcc847421ebce93a4187a59552ff6500ba60ab41e20e381.surface",
+    "land": "Prepared/27d5ce26d423e399ae5d202e6fef4cae543565dd4fc1ea08a27de04c0af72235.surface",
+    "plant": "Prepared/46c9c8ff829ab18b20f66d5d8be3d21e57615450aa766236883f9aa49a768aab.surface"
+  },
+  "globals": {
+    "gravel": "color"
+  }
+}
