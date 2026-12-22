@@ -58,7 +58,7 @@ public partial class GpuHost : IDisposable
 
     /// <summary>Actual submissions in the last draw. Inactive stages report zero.</summary>
     public StageStats PassStats(FrameStage stage) => stage is >= FrameStage.Shadow and <= RenderGraph.LastStage
-        ? _stats[(int)stage] : throw new ArgumentOutOfRangeException(nameof(stage));
+        ? _stats[(int)stage] : stage == FrameStage.Compute ? default : throw new ArgumentOutOfRangeException(nameof(stage));
     /// <summary>Geometry, instance and atlas payload for the last draw, excluding camera uniforms.</summary>
     public int UploadedBytes { get; private set; }
 
@@ -836,17 +836,17 @@ public partial class GpuHost : IDisposable
                 previousSoft = soft;
             }
             bindings[0] = new() { Buffer = VertexBuffer(mesh) };
-            bindings[1] = new() { Buffer = indirect?.Instances ?? _buffers[instances].Handle };
+            bindings[1] = indirect != null ? VisibleInstances(indirect) : new() { Buffer = _buffers[instances].Handle };
             if (maps != null) bindings[2] = new() { Buffer = _buffers[mesh.Uv1!].Handle };
             uint buffers = maps != null ? 3u : 2u;
             // Shaded color programs read Batch.Data, or zeros, as a second vec4 per instance.
             if (own && !shadow)
-                bindings[(int)buffers++] = new() { Buffer = indirect != null && batch.Data != null
-                    ? indirect.Attributes : _buffers[batch.Data ?? _zeroData].Handle };
+                bindings[(int)buffers++] = indirect != null && batch.Data != null
+                    ? VisibleAttributes(indirect) : new() { Buffer = _buffers[batch.Data ?? _zeroData].Handle };
             if (lightmapped)
             {
                 bindings[(int)buffers++] = new() { Buffer = _buffers[batch.Lightmap!.Coordinates].Handle };
-                bindings[(int)buffers++] = new() { Buffer = indirect != null ? indirect.Attributes : _buffers[batch.Lightmap.Charts].Handle };
+                bindings[(int)buffers++] = indirect != null ? VisibleAttributes(indirect) : new() { Buffer = _buffers[batch.Lightmap.Charts].Handle };
             }
             BindGPUVertexBuffers(pass, 0, bindings, buffers);
             BindGeometry(pass, mesh, shadow && lit ? DepthIndices(mesh) : mesh.IndexStore);
@@ -860,9 +860,9 @@ public partial class GpuHost : IDisposable
                     // The caller's program for plain meshes is already a copy made for this frame.
                     if (lit && !shadow && general == pipeline) general = _litPipeline;
                     BindGPUGraphicsPipeline(pass, bound = Specialized(general, lightmapped, dissolve: true, depth: shadow));
-                    bindings[1].Offset = indirect.FadeOffset * 80;
+                    bindings[1].Offset += indirect.FadeOffset * 80;
                     // The compacted attribute is always in the last buffer.
-                    if (indirect.HasData && buffers > (maps != null ? 3 : 2)) bindings[(int)buffers - 1].Offset = indirect.FadeOffset * 16;
+                    if (indirect.HasData && buffers > (maps != null ? 3 : 2)) bindings[(int)buffers - 1].Offset += indirect.FadeOffset * 16;
                     BindGPUVertexBuffers(pass, 0, bindings, buffers);
                     DrawResident(pass, indirect, stage, dissolving: true);
                 }

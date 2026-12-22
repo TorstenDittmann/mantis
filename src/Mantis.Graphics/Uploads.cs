@@ -110,7 +110,6 @@ public partial class GpuHost
                 for (int i = start; i < _residentFrame.Count; i++)
                 {
                     var target = _residentFrame[i];
-                    Queue(target.Camera, target.Revision);
                     if (page.Reaches is { } reaches) Queue(reaches);
                     if (target.Data is { } attributes)
                         Queue(attributes, attributes == batch.Data ? InstanceData.RevisionOf(attributes) : 0);
@@ -159,7 +158,6 @@ public partial class GpuHost
             {
                 Queue(key.Page.Blocks);
                 if (key.Page.Reaches is { } reaches) Queue(reaches);
-                Queue(target.Camera, target.Revision);
                 ShadowScratchBytes += target.Bytes;
                 ResidentScratchBytes += target.Bytes;
                 continue;
@@ -167,6 +165,9 @@ public partial class GpuHost
             ReleaseResident(target);
             _residentTargets.Remove(key);
         }
+        ListResidents();
+        foreach (var list in _residentLists)
+            if (list.Work.Count > 0) Queue(list.Table, list.Revision);
         // An instance array the game replaced stays resident for one more frame as the previous transforms.
         if (_motionActive)
         {

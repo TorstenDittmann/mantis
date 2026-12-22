@@ -16,6 +16,7 @@ public static unsafe partial class Api
         public uint StagingChunk = SmallStagingChunk;
         public ulong MaxUniformBinding = 65536;
         public uint MaxTextureSize = 8192;
+        public long MaxStorageBinding = 128 << 20;
         public bool Bc, Astc;
         public readonly ConcurrentQueue<string> Errors = new();
         public GCHandle Self;

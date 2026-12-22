@@ -21,6 +21,9 @@ public static unsafe partial class Api
         public ComputePipeline? Pipeline;
     }
 
+    /// <summary>The most bytes one storage binding can reach.</summary>
+    internal static long GPUStorageBinding(nint device) => Get<Device>(device).MaxStorageBinding;
+
     public static nint CreateGPUComputePipeline(nint device, string wgsl, string entrypoint, uint readOnlyBuffers, uint readWriteBuffers) =>
         CreateGPUComputePipeline(device, wgsl, entrypoint, readOnlyBuffers, readWriteBuffers, null);
 
@@ -110,10 +113,18 @@ public static unsafe partial class Api
         Free(pipeline);
     }
 
-    public static nint BeginGPUComputePass(nint commandBuffer)
+    /// <summary>Begin a compute pass and count its GPU time in a slot, or nowhere for -1. See <see cref="SetGPUTimingSlot"/>.</summary>
+    public static nint BeginGPUComputePass(nint commandBuffer, int timingSlot = -1)
     {
         var commands = Get<CommandBuffer>(commandBuffer);
         var descriptor = N.ComputePassDescriptor.Init;
+        var writes = N.PassTimestampWrites.Init;
+        if (commands.Timing?.Next(timingSlot) is { } query)
+        {
+            writes.QuerySet = commands.Timing.QuerySet;
+            (writes.BeginningOfPassWriteIndex, writes.EndOfPassWriteIndex) = (query, query + 1);
+            descriptor.TimestampWrites = &writes;
+        }
         nint handle = W.CommandEncoderBeginComputePass(commands.Encoder, &descriptor);
         return handle == 0 ? 0 : Handle(new ComputePass { Commands = commands, Handle = handle });
     }

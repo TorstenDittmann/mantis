@@ -619,7 +619,7 @@ try
             if (profile.DepthMs is double d) { depth += d; depthFrames++; }
             if (profile.AtmosphereMs is double f) { fog += f; fogFrames++; }
             if (profile.OverlayMs is double o) { overlay += o; overlays++; }
-            foreach (var stage in host.LastPlan.Stages)
+            foreach (var stage in host.TimedStages)
                 if (host.GpuStageMs(stage) is double g)
                 {
                     gpuTotals[(int)stage] += g; gpuFrames[(int)stage]++;
@@ -646,7 +646,7 @@ try
         JsonObject GpuStages(Func<FrameStage, double?> ms)
         {
             var result = new JsonObject();
-            foreach (var stage in host.LastPlan.Stages) result[JsonNamingPolicy.CamelCase.ConvertName(stage.ToString())] = ms(stage);
+            foreach (var stage in host.TimedStages) result[JsonNamingPolicy.CamelCase.ConvertName(stage.ToString())] = ms(stage);
             return result;
         }
         string? gpuReason = host.GpuTimingStatus switch

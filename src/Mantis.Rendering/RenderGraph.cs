@@ -40,7 +40,12 @@ public enum FrameStage
     /// The project resolve function over the world. Reads the accumulation layer and the camera depth.
     /// Runs after the accumulation, before the atmosphere.
     /// </summary>
-    Resolve
+    Resolve,
+    /// <summary>
+    /// What the renderer computes outside its passes: culling, the depth pyramid and skinning. Only GPU times name it.
+    /// No plan contains it.
+    /// </summary>
+    Compute
 }
 
 /// <summary>Logical versions of frame data. Successive color versions can share an attachment.</summary>
