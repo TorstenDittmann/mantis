@@ -52,7 +52,8 @@ internal sealed class Night
     // Everything the player sees while walking north is lit from behind. Past the gate the moonlight therefore comes in higher and from
     // the side, and in the great hall straight down the middle through the rose window. The light sinks to nothing where it turns, which
     // happens in the gate's passage and on the dark stairs, so no shadow is seen to jump.
-    private static readonly Vector3 ToSide = Vector3.Normalize(new(.70f, .56f, -.45f));
+    /// <summary>To the moon as the ward and the chapel see it, high in the north-east. It falls through the chapel's eastern windows.</summary>
+    public static readonly Vector3 ToSide = Vector3.Normalize(new(.70f, .56f, -.45f));
     /// <summary>To the moon as the great hall sees it, through the rose window. The hall's stone takes the color of the panes along this way.</summary>
     public static readonly Vector3 ToRose = Vector3.Normalize(new(.10f, .36f, -.93f));
     private static (Vector3 To, float Open) Key(Vector3 eye)
@@ -167,7 +168,7 @@ internal sealed class Night
         }
         scene.Environment = new EnvironmentLighting(around, 0, mood.Fill);
         scene.ReflectionProbes.Clear(); scene.ReflectionProbes.AddRange([_rooms[0], _rooms[1], hall, _rooms[3]]);
-        (scene.LocalShadowBudget, scene.LocalShadowSize) = plain ? (12, 128) : full ? (36, 512) : (24, 256);
+        (scene.LocalShadowBudget, scene.LocalShadowSize) = plain ? (12, 128) : full ? (24, 512) : (18, 256);
 
         var wind = WindField.Steady(mood.Wind, mood.Gusts, time); scene.Wind = _wind = wind;
         var here = wind.At(sight.Eye);
@@ -179,7 +180,7 @@ internal sealed class Night
         };
         scene.AmbientOcclusion = new AmbientOcclusion(.8f, 1.5f, plain ? 6 : full ? 0 : 10) { HalfResolution = true };
         // Wet stone, polished tiles and black water mirror flames and windows.
-        scene.Reflections = plain ? null : new ScreenReflections(.9f, 20, full ? 32 : 18, .4f, .55f) { VarySteps = true };
+        scene.Reflections = plain ? null : new ScreenReflections(.9f, 20, full ? 32 : 18, .4f, .62f) { VarySteps = true };
         float smear = MathF.Max(.6f * _effects.Jolt, world.Staged != null ? .4f : 0); scene.MotionBlur = plain || Still || smear <= 0 ? null : new MotionBlur(smear);
         scene.Bloom = new Bloom(1.05f, .42f, .74f, .55f);
         scene.Grading = new ColorGrading(mood.Warmth, 0, mood.Contrast, mood.Saturation) { Lift = new(.002f, .004f, .010f) };
