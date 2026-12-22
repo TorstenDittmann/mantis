@@ -11,7 +11,16 @@ public partial class GpuHost
     /// Share vertices split at UV or normal seams for depth, shadows and motion. Opt in to an
     /// extra index buffer for each eligible static mesh with at least 20% repeated positions.
     /// </summary>
-    public bool ReuseDepthVertices { get; set; }
+    public bool ReuseDepthVertices
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value) _depthIndicesUsed = true;
+        }
+    }
+    private static volatile bool _depthIndicesUsed;
 
     /// <summary>Bytes of additional depth indices already included in GeometryBytes.</summary>
     public long DepthIndexBytes { get; private set; }

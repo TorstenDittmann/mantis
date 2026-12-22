@@ -165,11 +165,16 @@ public partial class GpuHost
                 if (replaced[i] is { } old && _buffers.TryGetValue(old, out var kept)) Queue(old, kept.Revision);
         }
         if (ZeroData() is { } zeros) Queue(zeros);
-        foreach (ref readonly var batch in CollectionsMarshal.AsSpan(_preload))
+        foreach (var upcoming in scene.Upcoming.Values)
+            foreach (var batch in upcoming) QueueUpcoming(batch);
+        foreach (var batch in _preload ?? []) QueueUpcoming(batch);
+        _preload = null;
+
+        void QueueUpcoming(in Batch batch)
         {
             var (mesh, instances) = batch;
             if (instances.Length == 0 || mesh.Indices.Length == 0 || mesh.Ui != null ||
-                mesh.Skin != null || mesh.VertexRevision != 0 || batch.InstanceRevision != 0) continue;
+                mesh.Skin != null || mesh.VertexRevision != 0 || batch.InstanceRevision != 0) return;
             QueueGeometry(batch, preload: true);
             if (batch.Resident is { } page) Queue(page.Blocks);
             else if (CullInstances && batch.Bounds == null) InstanceBlocks.Of(batch);
@@ -183,8 +188,12 @@ public partial class GpuHost
                 KeepShaded(batch, shading, preload: true);
                 if (batch.Data is { } data && InstanceData.RevisionOf(data) == 0) Queue(data);
             }
+            if (batch.Lightmap is { } lightmap && lightmap.Source == _bakedLight)
+            {
+                Queue(lightmap.Coordinates);
+                Queue(lightmap.Charts);
+            }
         }
-        _preload = null;
         // Triangle order is part of the upload. A later transparent or unlit draw can
         // share the very same array with an opaque batch from an earlier camera.
         foreach (var indices in _keepOrder) Queue(indices);
@@ -449,8 +458,18 @@ public partial class GpuHost
             _keepOrder.Add(indices);
     }
 
+    static GpuHost() => ResidentGroups.PrepareUpload = static mesh =>
+    {
+        // Workers that prepare a replacement do this work before the upload asks for it.
+        if (mesh.Indices.Length >= ReorderTriangles * 3) CacheOrder(mesh.Indices, mesh.Vertices.Length);
+        if (_depthIndicesUsed) PositionIndices(mesh);
+    };
+
+    private static uint[] CacheOrder(uint[] indices, int vertices) =>
+        CacheOrdered.GetValue(indices, source => VertexCacheOrder.Of(source, vertices));
+
     private uint[] UploadOrder(uint[] indices) =>
         !_keepOrder.Contains(indices) && _reorderable.TryGetValue(indices, out int vertices)
-            ? CacheOrdered.GetValue(indices, source => VertexCacheOrder.Of(source, vertices))
+            ? CacheOrder(indices, vertices)
             : indices;
 }

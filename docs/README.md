@@ -30,7 +30,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [GPU particles](particles.md), [impact and destruction effects](impacts.md), [projected decals](decals.md) and [accumulation layers](accumulation.md) for water and smoke
 - [HDR](hdr.md), tone mapping, bloom, auto exposure, [color grading](post-effects.md), depth of field and motion blur
 - MSAA, [temporal anti-aliasing](temporal-antialiasing.md) and [dynamic resolution](dynamic-resolution.md)
-- [Level of detail and occlusion culling](visibility.md), static shadow caching and [pipeline caching](pipeline-cache.md)
+- [Level of detail and occlusion culling](visibility.md), [breakable parts](visibility.md#breakable-parts), static shadow caching and [pipeline caching](pipeline-cache.md)
 
 ## Assets, materials and animation
 
