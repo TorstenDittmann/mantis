@@ -765,7 +765,8 @@ public partial class GpuHost : IDisposable
             if (mesh.Ui != null) wanted = UiPipeline;
             // A lightmap belongs to one bake. Its batch reads the probes of any other.
             bool lightmapped = lit && !shadow && batch.Lightmap is { } applied && applied.Source == scene.BakedLight;
-            wanted = Specialized(lightmapped && wanted == pipeline ? _litPipeline : wanted, lightmapped);
+            nint general = lightmapped && wanted == pipeline ? _litPipeline : wanted;
+            wanted = Specialized(general, lightmapped, depth: shadow);
             if (wanted != bound)
             {
                 BindGPUGraphicsPipeline(pass, wanted);
@@ -852,7 +853,19 @@ public partial class GpuHost : IDisposable
             if (indirect != null)
             {
                 indirect.StaticDraw = casters == Casters.Static;
-                DrawResident(pass, indirect, camera ? FrameStage.Depth : shadow ? FrameStage.Shadow : FrameStage.Opaque);
+                var stage = camera ? FrameStage.Depth : shadow ? FrameStage.Shadow : FrameStage.Opaque;
+                DrawResident(pass, indirect, stage);
+                if (indirect.Blends)
+                {
+                    // The caller's program for plain meshes is already a copy made for this frame.
+                    if (lit && !shadow && general == pipeline) general = _litPipeline;
+                    BindGPUGraphicsPipeline(pass, bound = Specialized(general, lightmapped, dissolve: true, depth: shadow));
+                    bindings[1].Offset = indirect.FadeOffset * 80;
+                    // The compacted attribute is always in the last buffer.
+                    if (indirect.HasData && buffers > (maps != null ? 3 : 2)) bindings[(int)buffers - 1].Offset = indirect.FadeOffset * 16;
+                    BindGPUVertexBuffers(pass, 0, bindings, buffers);
+                    DrawResident(pass, indirect, stage, dissolving: true);
+                }
                 continue;
             }
             int drawn = 0;

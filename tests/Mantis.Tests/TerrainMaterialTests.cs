@@ -174,6 +174,18 @@ public class TerrainMaterialTests
             var expected = materials.At(terrain, 32, z / 2f);
             Assert.InRange(right.Pixels[z * 65 * 4 + 1] - expected.Y * 255, -.51f, .51f);
         }
+        // So do the smaller images that a distant camera reads. Inside the tile they average the full one.
+        var (chain, next) = (fine.Prepared!.Fallback, right.Prepared!.Fallback);
+        Assert.Equal(7, chain.Levels);
+        for (int level = 1, size = 32; size >= 4; level++, size /= 2)
+            for (int z = 0; z < size; z++)
+                Assert.True(chain.Level(level).Slice((z * size + size - 1) * 4, 4).SequenceEqual(next.Level(level).Slice(z * size * 4, 4)));
+        for (int k = 0; k < 4; k++)
+        {
+            long sum = 0;
+            for (int i = k; i < fine.Pixels.Length; i += 4) sum += fine.Pixels[i];
+            Assert.InRange(chain.Level(6)[k] - sum / (65f * 65), -1.1f, 1.1f);
+        }
         var place = geometry.Get(new(1, 0), default).Instances[0].Color;
         Assert.Equal(.5f / 65, 32 * place.X + place.Z, .0001f);
         Assert.Equal(64.5f / 65, 64 * place.X + place.Z, .0001f);
