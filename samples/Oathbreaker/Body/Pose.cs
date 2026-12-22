@@ -163,7 +163,7 @@ internal static class Skeleton
         }
     }
 
-    private static Vector3 Bend(Vector3 root, TwoBonePose solved, Vector3 pole)
+    internal static Vector3 Bend(Vector3 root, TwoBonePose solved, Vector3 pole)
     {
         var axis = Vector3.Normalize(solved.End - root); var offset = solved.Joint - root; var bend = offset - axis * Vector3.Dot(offset, axis);
         if (bend.LengthSquared() < 1e-7f) bend = pole - axis * Vector3.Dot(pole, axis);

@@ -61,7 +61,7 @@ internal sealed class Armoury
         return _scene;
     }
 
-    private static EnvironmentMap Room()
+    internal static EnvironmentMap Room()
     {
         const int width = 512, height = 256;
         // Longitude 0 is +X and a quarter turn is +Z, where the camera stands.

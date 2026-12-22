@@ -24,6 +24,7 @@ public sealed class ProjectGame : CommandGame
     private readonly List<LocalLight> _lights = [];
     private CameraDirector _camera = null!;
     private Armoury? _armoury;
+    private Cabinet? _cabinet;
     internal World World => _world;
 
     protected override void OnReset()
@@ -55,6 +56,7 @@ public sealed class ProjectGame : CommandGame
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         if (Studio.Stage == "armoury") return (_armoury ??= new()).Draw((float)TickAt(blend), aspect);
+        if (Studio.Stage is { } stage && stage.StartsWith("foes:")) return (_cabinet ??= new(stage)).Draw((float)TickAt(blend), aspect);
         var scene = new Scene();
         var pose = Studio.Eye ?? _camera.PoseAt(blend);
         _lights.Clear();
