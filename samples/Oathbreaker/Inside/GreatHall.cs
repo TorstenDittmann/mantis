@@ -10,7 +10,7 @@ namespace MantisProject;
 /// <summary>The great hall: ten pillars, a vault on ribs, and the throne at its end.</summary>
 internal sealed class GreatHall
 {
-    private readonly Dictionary<string, Carving> _kit = Kit.Load("hall").ToDictionary(k => k.Key, k => k.Value.With(Finish.Limestone));
+    private readonly Dictionary<string, Carving> _kit = Fittings.Load("hall").ToDictionary(k => k.Key, k => k.Value.With(Finish.Limestone));
     private readonly Stonework _stones = new();
     /// <summary>The bays from south to north: where each begins, how deep it is and what vaults it has.</summary>
     public static readonly (float South, float North, Vault Nave, Vault Aisle)[] Bays =
@@ -132,7 +132,7 @@ internal sealed class GreatHall
     private static readonly Mesh Boards = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.02f, .017f, .015f, 1), 0, .95f) };
 
     // ---- furniture and lights
-    private readonly Dictionary<string, Carving> _fittings = Kit.Load("fittings").ToDictionary(k => k.Key, k => k.Value.With(Finish.Fitting));
+    private readonly Dictionary<string, Carving> _fittings = Fittings.Load("fittings").ToDictionary(k => k.Key, k => k.Value.With(Finish.Fitting));
     private readonly List<Fire> _fires = [];
     private void Put(int cell, string name, Matrix4x4 place, float dust = .4f, float lit = 1, float burnt = 0) => _stones.Set(cell, new(_fittings[name], place, new(Any((int)(place.M41 * 9), (int)(place.M43 * 9)), burnt, dust, lit)));
     private void Furnish()
