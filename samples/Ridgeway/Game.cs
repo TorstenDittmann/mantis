@@ -77,6 +77,11 @@ public sealed class ProjectGame : Game
         new TerrainMaterial("gravel", Mask: River.Coverage),
         new TerrainMaterial("dirt", Mask: (x, z) => MathF.Max(Road.Coverage(x, z), _stage > 0 ? Cut.Coverage(x, z) : 0)));
 
+    /// <summary>A gusty day. The gusts cross the hills with the wind and bend the grass before the trees behind it.</summary>
+    public static WeatherTimeline Weather { get; } = new(31, new WeatherKey(0) { Wind = new(8, 3), Gusts = 1 });
+    /// <summary>Grass that the courier and the falling wall press down.</summary>
+    public PlantContacts Pressed { get; } = new();
+
     private Terrain _terrain = null!;
     private VoxelWorld _voxels = null!;
     private NavMesh _mesh = null!;
@@ -109,6 +114,7 @@ public sealed class ProjectGame : Game
     {
         _view?.Dispose();
         _view = null;
+        Pressed.Clear();
         _terrain = new(Height, capacity: 64);
         _terrain.Stream(Village, Radius);
         // The wall stands on the floor of the future cut, deep inside the ridge.
@@ -155,6 +161,8 @@ public sealed class ProjectGame : Game
         Trunks(new(center.X - 1, center.Z - 1), new(center.X + 1, center.Z + 1));
         _courier.Traverse(new(go.X, go.Z), CollectionsMarshal.AsSpan(_solids), stepHeight: StepHeight, acceleration: 60, terrain: _terrain);
         _crowd.Place(_agent, _courier.Feet);
+        Pressed.Touch(_courier.Feet, 1.3f);
+        Pressed.Step();
 
         var goal = Place(_outbound);
         if (Vector2.Distance(new(goal.X, goal.Z), new(_courier.Feet.X, _courier.Feet.Z)) > .5f) return;
@@ -186,6 +194,7 @@ public sealed class ProjectGame : Game
             Trunks(min, max);
             _mesh.Update(hole, CollectionsMarshal.AsSpan(_solids));
             _stage++;
+            Pressed.Blast(new(.5f, CutFloor, 0), 12);
             Emit(new("broken", "wall"));
         }
         else return;
@@ -230,5 +239,5 @@ public sealed class ProjectGame : Game
     };
 
     private View? _view;
-    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_view ??= new(this)).Draw(this, blend, aspect, (float)(TickAt(blend) / 60));
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_view ??= new(this)).Draw(this, blend, aspect, (float)(TickAt(blend) / 60), Weather.Wind(TickAt(blend)));
 }

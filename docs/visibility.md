@@ -105,6 +105,7 @@ A background replacement depends on how fast the workers are. Pass `wait: true` 
 - A preparation that throws leaves the old part in place. The next `Update` throws the error.
 - `Changes` lists the groups that changed at the last `Update` with a box around their old and new parts.
 - Old and new pages are both in memory during a swap.
+- [Decals](decals.md#choose-a-surface) attach to a group and leave, or project again, in the frame that shows its replacement.
 - A scene or hierarchy can hold parts of one `ResidentGroups` only, next to ordinary registrations. Editing those during a swap finishes the swap at once. Edit before `Update`, not between two appends.
 - A hierarchy group cannot span several parts. Use a separate part for a proxy of a whole terrace.
 - Browser builds have one thread. They prepare one group per frame inside `Update`, so the build cost stays on that frame.
