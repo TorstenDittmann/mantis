@@ -63,7 +63,7 @@ internal sealed class LightTracer
         var looks = new Dictionary<(Mesh, Vector3?), Look>();
         var hashes = new Dictionary<object, UInt128>(ReferenceEqualityComparer.Instance);
         int total = 0;
-        foreach (var (batch, _, _) in bake.Entries) total = checked(total + batch.Mesh.Indices.Length / 3 * batch.Instances.Length);
+        foreach (var (batch, _, _) in bake.Entries) total = checked(total + batch.Mesh.IndexCount / 3 * batch.Instances.Length);
         _triangles = new Triangle[total];
         _normals = new Vector3[total];
         int at = 0;
@@ -72,7 +72,7 @@ internal sealed class LightTracer
             token.ThrowIfCancellationRequested();
             var (batch, _, albedo) = bake.Entries[e];
             var mesh = batch.Mesh;
-            if (mesh.Indices.Length == 0) continue;
+            if (mesh.IndexCount == 0) continue;
             if (!looks.TryGetValue((mesh, albedo), out var look))
                 looks.Add((mesh, albedo), look = MakeLook(bake, mesh, albedo, hashes));
             for (int i = 0; i < batch.Instances.Length; i++)
@@ -82,7 +82,7 @@ internal sealed class LightTracer
                 var normal = Matrix4x4.Invert(m, out var inverse) ? Matrix4x4.Transpose(inverse) : m;
                 Vector3 low = new(float.PositiveInfinity), high = new(float.NegativeInfinity);
                 int first = at;
-                for (int t = 0; t < mesh.Indices.Length; t += 3)
+                for (int t = 0; t < mesh.IndexCount; t += 3)
                 {
                     Vertex va = mesh.Vertices[mesh.Indices[t]], vb = mesh.Vertices[mesh.Indices[t + 1]], vc = mesh.Vertices[mesh.Indices[t + 2]];
                     Vector3 a = Vector3.Transform(va.Position, m), b = Vector3.Transform(vb.Position, m), c = Vector3.Transform(vc.Position, m);

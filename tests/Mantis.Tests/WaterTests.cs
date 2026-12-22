@@ -5,6 +5,7 @@ using Xunit;
 namespace Mantis.Tests;
 
 // ENV-03 and WATER-01: waves, tide, rivers, ripples and floating bodies.
+[Collection(nameof(AllocationTests))]
 public class WaterTests
 {
     private const float Dt = Physics3D.TickSeconds;

@@ -36,6 +36,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - MSAA, [temporal anti-aliasing](temporal-antialiasing.md) and [dynamic resolution](dynamic-resolution.md)
 - [Impostors](impostors.md) that show distant trees as lit pictures on a few triangles
 - [Level of detail and occlusion culling](visibility.md), [breakable parts](visibility.md#breakable-parts), static shadow caching and [pipeline caching](pipeline-cache.md)
+- [Compact vertices, meshes without a CPU copy and uploads streamed within a budget](mesh-memory.md)
 
 ## Assets, materials and animation
 

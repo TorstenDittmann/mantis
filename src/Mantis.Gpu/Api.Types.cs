@@ -148,6 +148,8 @@ public static partial class Api
         public GPUMultisampleState MultisampleState;
         public GPUDepthStencilState DepthStencilState;
         public GPUGraphicsPipelineTargetInfo TargetInfo;
+        /// <summary>The vertex layout to compile first. Others compile when a draw uses them.</summary>
+        public GPUVertexLayout FirstLayout;
     }
 
     public struct GPUColorTargetInfo

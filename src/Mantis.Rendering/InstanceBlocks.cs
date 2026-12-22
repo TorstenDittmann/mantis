@@ -26,16 +26,16 @@ public sealed class InstanceBlocks
     private sealed class MeshBounds
     {
         public ulong Revision;
-        public Vector3 Center, Radius;
+        public Vector3 Min, Max, Center, Radius;
         public bool Empty;
     }
 
-    private static readonly ConditionalWeakTable<Vertex[], MeshBounds> Meshes = new();
+    private static readonly ConditionalWeakTable<GeometryStore, MeshBounds> Meshes = new();
     private static readonly ConditionalWeakTable<Instance[], InstanceBlocks> Cache = new();
 
     // Blocks of further meshes that draw the same instances, such as the parts of a model.
-    private ConditionalWeakTable<Vertex[], InstanceBlocks>? _others;
-    private Vertex[] _vertices = [];
+    private ConditionalWeakTable<GeometryStore, InstanceBlocks>? _others;
+    private GeometryStore? _vertices;
     private GpuSkin? _skin;
     private ulong _vertexRevision, _instanceRevision, _skinRevision;
     private bool _sway, _valid;
@@ -82,10 +82,10 @@ public sealed class InstanceBlocks
                     blocks.Refresh(batch.Mesh, instances, batch.InstanceRevision);
                     return blocks;
                 }
-        if (!ReferenceEquals(blocks._vertices, batch.Mesh.Vertices))
+        if (!ReferenceEquals(blocks._vertices, batch.Mesh.VertexStore))
         {
             var others = LazyInitializer.EnsureInitialized(ref blocks._others, static () => new());
-            blocks = others.GetValue(batch.Mesh.Vertices, static _ => new InstanceBlocks());
+            blocks = others.GetValue(batch.Mesh.VertexStore, static _ => new InstanceBlocks());
         }
         if (!blocks.Current(batch.Mesh, instances, batch.InstanceRevision))
             lock (blocks) blocks.Refresh(batch.Mesh, instances, batch.InstanceRevision);
@@ -93,7 +93,7 @@ public sealed class InstanceBlocks
     }
 
     private bool Current(Mesh mesh, Instance[] instances, ulong revision) =>
-        Volatile.Read(ref _valid) && ReferenceEquals(_vertices, mesh.Vertices) && _vertexRevision == mesh.VertexRevision &&
+        Volatile.Read(ref _valid) && ReferenceEquals(_vertices, mesh.VertexStore) && _vertexRevision == mesh.VertexRevision &&
         ReferenceEquals(_skin, mesh.Skin) && _skinRevision == (mesh.Skin?.Revision ?? 0) &&
         _instanceRevision == revision && _sway == (mesh.Surface == Surface.Foliage) && Count == (instances.Length + Size - 1) / Size;
 
@@ -103,7 +103,7 @@ public sealed class InstanceBlocks
         var skin = mesh.Skin;
         ulong skinRevision = skin?.Revision ?? 0;
         if (Current(mesh, instances, revision)) return;
-        _vertices = mesh.Vertices;
+        _vertices = mesh.VertexStore;
         _vertexRevision = mesh.VertexRevision;
         _skin = skin;
         _skinRevision = skinRevision;
@@ -166,12 +166,19 @@ public sealed class InstanceBlocks
         return (center, radius);
     }
 
+    /// <summary>The corners of a mesh without a skin. A mesh keeps them when its CPU copy goes.</summary>
+    internal static (Vector3 Min, Vector3 Max) LocalBox(Mesh mesh)
+    {
+        Bounds(mesh);
+        return Meshes.TryGetValue(mesh.VertexStore, out var bounds) ? (bounds.Min, bounds.Max) : default;
+    }
+
     private static (Vector3 Center, Vector3 Radius, bool Empty) Bounds(Mesh mesh)
     {
         // A GPU pose keeps the bind vertices. Its animated bounds come from the joint palette.
         if (mesh.Skin is { } skin)
             return ((skin.Min + skin.Max) * .5f, (skin.Max - skin.Min) * .5f, false);
-        var bounds = Meshes.GetValue(mesh.Vertices, static _ => new MeshBounds { Revision = ulong.MaxValue });
+        var bounds = Meshes.GetValue(mesh.VertexStore, static _ => new MeshBounds { Revision = ulong.MaxValue });
         if (Volatile.Read(ref bounds.Revision) == mesh.VertexRevision) return (bounds.Center, bounds.Radius, bounds.Empty);
         var min = new Vector3(float.PositiveInfinity);
         var max = new Vector3(float.NegativeInfinity);
@@ -180,7 +187,8 @@ public sealed class InstanceBlocks
             min = Vector3.Min(min, vertex.Position);
             max = Vector3.Max(max, vertex.Position);
         }
-        bounds.Empty = mesh.Vertices.Length == 0;
+        bounds.Empty = mesh.VertexCount == 0;
+        (bounds.Min, bounds.Max) = (min, max);
         bounds.Center = (min + max) * .5f;
         bounds.Radius = (max - min) * .5f;
         // Last, so another thread that sees the revision also sees the box. Racing threads write equal values.

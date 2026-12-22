@@ -49,8 +49,8 @@ public static class GameRunner
                 {
                     var scene = game.Draw(depth, 16f / 9f, 0);
                     if (scene.Texture.Pixels.LongLength != 4L * scene.Texture.Width * scene.Texture.Height
-                        || scene.Batches.Any(b => b.Mesh.Indices.Length % 3 != 0
-                            || b.Mesh.Indices.Any(i => i >= b.Mesh.Vertices.Length)))
+                        || scene.Batches.Any(b => b.Mesh.IndexCount % 3 != 0
+                            || !b.Mesh.CpuCopyDropped && b.Mesh.Indices.Any(i => i >= b.Mesh.VertexCount)))
                         throw new InvalidDataException("Invalid scene texture or mesh indices.");
                     var view = depth ? "3d" : "2d";
                     renderGraph[view] = RenderGraph.ForScene(scene).Nodes.ToArray().Select(node => new

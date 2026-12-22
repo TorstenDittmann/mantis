@@ -349,6 +349,7 @@ public static unsafe partial class Api
         ReleaseTiming(owner);
         FlushGPUPipelineCache(device);
         CloseCache(owner);
+        foreach (var module in owner.CompactModules.Values) W.ShaderModuleRelease(module);
         foreach (var window in owner.Windows.ToArray()) ReleaseSurface(owner, window);
         while (owner.UniformPool.TryPop(out var chunk)) ReleaseUniforms(chunk);
         foreach (var layout in owner.UniformLayouts.Values) W.BindGroupLayoutRelease(layout);

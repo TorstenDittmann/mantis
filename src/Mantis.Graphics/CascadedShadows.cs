@@ -48,7 +48,7 @@ public partial class GpuHost
     }
 
     // A changed cascade count or resolution replaces the atlas, so a removed cascade frees its tile.
-    private void PrepareSunMap(RenderPlan plan)
+    private void PrepareSunMap(RenderPlan plan, Scene scene)
     {
         if (_shadowMap != 0 && (WantedSunMap != (_shadowWidth, _shadowHeight) || LayeredSunDepth != _wantLayers))
         {
@@ -60,7 +60,10 @@ public partial class GpuHost
         }
         // The prepass or the opaque pass provides the sampled camera depth.
         bool sceneDepth = plan.Produces(FrameResource.SceneDepth);
-        if (!sceneDepth || _sceneDepth != 0 && (_sceneWidth, _sceneHeight) != (RenderWidth, RenderHeight))
+        // Reflections compare with last frame's depth at any size. The prepass swaps the two images before it draws,
+        // so keep the old one here and give the other this frame's size. See PrepareReflections.
+        bool keep = _keepHistory && _previousSceneDepth != 0 && scene.Reflections.HasValue && plan.Has(FrameStage.Depth);
+        if (!sceneDepth || !keep && _sceneDepth != 0 && (_sceneWidth, _sceneHeight) != (RenderWidth, RenderHeight))
         {
             ReleaseTarget(_sceneDepth);
             _sceneDepth = 0;
@@ -182,7 +185,7 @@ public partial class GpuHost
 
     // Compare arrays by reference. Colour-only program changes keep the depth, while a vertex
     // function or a changed cutout input can change the silhouette.
-    private readonly record struct StaticCaster(Vertex[] Vertices, uint[] Indices, Instance[] Instances,
+    private readonly record struct StaticCaster(GeometryStore Vertices, GeometryStore Indices, Instance[] Instances,
         SurfaceMaps? Maps, Vector2[]? Uv1, PbrMaterial? Material, bool Shaded, int Cascades,
         ShaderMaterial? VertexProgram, Vector3? Eye, BatchBounds? Bounds, ulong Images)
     {
@@ -257,7 +260,7 @@ public partial class GpuHost
                 bool mapped = mesh.Maps != null;
                 var vertex = mesh.Shading?.Shader.Vertex == null ? null : mesh.Shading;
                 bool ranged = batch.Resident is { UsesDistance: true } || vertex != null && batch.ShadowMotion == ShadowVertexMotion.Eye;
-                var key = new StaticCaster(mesh.Vertices, mesh.Indices, batch.Instances, mesh.Maps, mapped ? mesh.Uv1 : null,
+                var key = new StaticCaster(mesh.VertexStore, mesh.IndexStore, batch.Instances, mesh.Maps, mapped ? mesh.Uv1 : null,
                     mapped ? mesh.Material : null, mapped && mesh.Shading != null, batch.ShadowCascades & Batch.AllCascades,
                     vertex, ranged ? eye : null, tiles ? CasterBounds(batch) : null, CasterImages(mesh, vertex, scene.Globals));
                 _nextCasters.Add(key);
@@ -378,7 +381,7 @@ public partial class GpuHost
     // Mirrors the shadow filter in DrawBatches.
     private bool CastsSunShadow(in Batch batch) => (batch.Passes & RenderPass.Shadow) != 0
         && (batch.ShadowCascades & ((1 << _cascades.Count) - 1)) != 0
-        && batch.Instances.Length != 0 && batch.Mesh.Indices.Length != 0
+        && batch.Instances.Length != 0 && batch.Mesh.IndexCount != 0
         && batch.Mesh.Surface is not (Surface.Water or Surface.Smoke or Surface.Sky);
 
     private void ReleaseStaticCascades(bool forget = true)

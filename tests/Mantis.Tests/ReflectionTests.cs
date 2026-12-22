@@ -217,6 +217,15 @@ public sealed class ReflectionTests
         Assert.Equal("settings", Step(width: 16, format: 1));
         Assert.Equal(16, (int)buffer.Data[66]);
 
+        // A host that can read history of another size keeps tracing when only the size changes.
+        int resets = buffer.Resets;
+        buffer.Begin(scene, 12, 8, 1, "review", rescaled: true);
+        Assert.True(buffer.Tracing);
+        buffer.End(true);
+        Assert.Equal(resets, buffer.Resets);
+        Assert.Null(Step(width: 12, format: 1));
+        Assert.Equal("resize", Step(width: 16, format: 1));
+
         // A failed frame starts over. A host that just created its images discards the frame.
         buffer.Begin(scene, 16, 8, 1, "cinematic");
         Assert.True(buffer.Tracing);

@@ -12,6 +12,7 @@ public partial class GpuHost
     private nint _occlusionRaw, _occlusion, _occlusionPipeline, _reflectionHistory, _previousSceneDepth;
     private (int Width, int Height) _occlusionShape;
     private (int Width, int Height, GPUTextureFormat Format) _reflectionShape;
+    private (int Width, int Height) _previousDepthShape;
     private bool _reflectionsDrawn;
 
     /// <summary>Ambient occlusion state of the last frame: off or active.</summary>
@@ -32,13 +33,13 @@ public partial class GpuHost
 
     private long ReflectionBytes => (_occlusion != 0 ? 8L * _occlusionShape.Width * _occlusionShape.Height : 0)
         + (_reflectionHistory != 0 ? (long)_reflectionShape.Width * _reflectionShape.Height
-            * ((_reflectionShape.Format == FloatColor ? 8 : 4) + 4) : 0);
+            * (_reflectionShape.Format == FloatColor ? 8 : 4) + 4L * _previousDepthShape.Width * _previousDepthShape.Height : 0);
 
     // After the camera, lighting and world format of this frame are known.
     private void PrepareReflections(RenderPlan plan, Scene scene)
     {
         _reflectionsDrawn = true;
-        _reflections.Begin(scene, RenderWidth, RenderHeight, _worldFormat == FloatColor ? 1 : 0, Quality);
+        _reflections.Begin(scene, RenderWidth, RenderHeight, _worldFormat == FloatColor ? 1 : 0, Quality, _keepHistory);
         if (plan.Has(FrameStage.Occlusion))
         {
             if (_occlusion == 0 || _occlusionShape != (RenderWidth, RenderHeight))
@@ -57,17 +58,30 @@ public partial class GpuHost
         // The post stage copies the world into the history. The depth prepass alternates two images.
         bool keep = _reflections.Requested && _postColor != 0 && _sceneDepth != 0;
         var shape = (RenderWidth, RenderHeight, _worldFormat);
-        if (!keep || _reflectionShape != shape) ReleaseReflectionTargets();
+        // After a scale change this frame still reads the world at the old size. KeepReflectionHistory replaces it.
+        bool stretch = _keepHistory && _reflections.Tracing && _reflectionShape.Format == _worldFormat;
+        if (!keep || _reflectionShape != shape && !stretch) ReleaseReflectionTargets();
+        if (keep && _previousSceneDepth != 0 && _previousDepthShape != (RenderWidth, RenderHeight))
+        {
+            // This image is two frames old, and the prepass is about to draw into it.
+            ReleaseTarget(_previousSceneDepth);
+            _previousSceneDepth = PreviousDepthTarget();
+        }
         if (keep && _reflectionHistory == 0)
         {
             _linearSampler = _linearSampler != 0 ? _linearSampler : LinearSampler();
             _reflectionHistory = Target(RenderWidth, RenderHeight, _worldFormat, SampledColor);
-            _previousSceneDepth = Target(RenderWidth, RenderHeight, Depth,
-                GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler);
+            _previousSceneDepth = PreviousDepthTarget();
             _reflectionShape = shape;
             // Fresh images hold no history. Begin has already reset on a start, resize or format change.
             if (_reflections.Tracing) _reflections.Discard();
         }
+    }
+
+    private nint PreviousDepthTarget()
+    {
+        _previousDepthShape = (RenderWidth, RenderHeight);
+        return Target(RenderWidth, RenderHeight, Depth, GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler);
     }
 
     private void EndReflections(bool submitted)
@@ -82,12 +96,19 @@ public partial class GpuHost
     {
         if (_previousSceneDepth == 0 || _sceneDepth == 0) return;
         (_sceneDepth, _previousSceneDepth) = (_previousSceneDepth, _sceneDepth);
+        ((_sceneWidth, _sceneHeight), _previousDepthShape) = (_previousDepthShape, (_sceneWidth, _sceneHeight));
     }
 
     // The world of this frame, before grading and anti-aliasing, for the next frame's reflections.
     private void KeepReflectionHistory(nint commands)
     {
         if (_reflectionHistory == 0 || _postColor == 0) return;
+        if (_reflectionShape != (RenderWidth, RenderHeight, _worldFormat))
+        {
+            ReleaseTarget(_reflectionHistory);
+            _reflectionHistory = Target(RenderWidth, RenderHeight, _worldFormat, SampledColor);
+            _reflectionShape = (RenderWidth, RenderHeight, _worldFormat);
+        }
         var copier = Require(BeginGPUCopyPass(commands));
         CopyGPUTextureToTexture(copier, new GPUTextureLocation { Texture = _postColor },
             new GPUTextureLocation { Texture = _reflectionHistory }, (uint)RenderWidth, (uint)RenderHeight, 1, false);
@@ -152,6 +173,7 @@ public partial class GpuHost
         ReleaseTarget(_previousSceneDepth);
         _reflectionHistory = _previousSceneDepth = 0;
         _reflectionShape = default;
+        _previousDepthShape = default;
     }
 
     private void ReleaseReflections()

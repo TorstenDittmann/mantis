@@ -39,7 +39,7 @@ scene.Temporal = new TemporalAntialiasing();
 
 This example shades 1440 × 810 for a 1920 × 1080 output. Color and motion use the smaller grid. The resolve maps each output pixel to a jittered 3 × 3 input neighborhood and reprojects the unjittered coordinate into full-size history. Velocity disagreement, depth changes and local color bounds limit old samples on moving edges. The output receives grading and the HUD directly. Two HDR history images cost about 32 MiB at 1080p.
 
-Inspect `host.TemporalUpscalingActive` after drawing. Native resolution, disabled temporal AA, automatic exposure, depth of field and motion blur retain their existing paths. A scale change or cut discards old samples, so frequent changes can reduce stability. Thin moving edges and newly uncovered areas can appear softer than native. Keep jitter enabled for subpixel coverage.
+Inspect `host.TemporalUpscalingActive` after drawing. Native resolution, disabled temporal AA, automatic exposure, depth of field and motion blur retain their existing paths. A cut or new resolution settings discard old samples. A scale change by the controller stretches them, which softens the picture for a few frames. Thin moving edges and newly uncovered areas can appear softer than native. Keep jitter enabled for subpixel coverage.
 
 For a repeatable windowed comparison, `host.SetFixedOutput(1920, 1080)` pins the final image even if the OS constrains the window. Only the presentation blit fits the drawable. Use `host.SetFixedOutput(0, 0)` to resume following the window. Offscreen hosts use `Resize`.
 
@@ -47,7 +47,7 @@ Run `dotnet run tests/temporal-upscale.cs` on a hardware device for scale, histo
 
 ## Reset the history
 
-A history reset draws one frame without jitter or blending, exactly as it looks without TAA, and starts again. Hosts reset automatically on the first frame, a resize, a change between HDR and RGBA8 storage, a failed frame and when TAA is turned back on. Two cases need the game or host:
+A history reset draws one frame without jitter or blending, exactly as it looks without TAA, and starts again. Hosts reset automatically on the first frame, a new output size or fixed scale, a change between HDR and RGBA8 storage, a failed frame and when TAA is turned back on. Two cases need the game or host:
 
 - **Camera cuts.** Increase `Scene.CameraShot` when the camera jumps to a new shot. A teleport or a scripted cut otherwise blends the old view into the new one until motion clipping removes it. A [camera director](cameras.md#blend-and-cut) does this on every `Cut`.
 - **Replay seeks.** Call `NativeHost.ResetHistory()` or `WebRenderer.ResetHistory()` after `GameSession.Seek`. The desktop and web host templates already do this.

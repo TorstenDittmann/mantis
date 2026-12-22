@@ -5,6 +5,7 @@ using Xunit;
 
 namespace Mantis.Tests;
 
+[Collection(nameof(AllocationTests))]
 public class VisibilityTests
 {
     private static readonly Mesh Proxy = new([

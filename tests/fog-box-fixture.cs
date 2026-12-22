@@ -12,7 +12,7 @@ using Mantis.Native;
 namespace Mantis.Probe;
 
 // A room full of dust between a street and an open room next door. The sun shines through its window. The whole house
-// is turned, so the box of dust is turned as well. Frame fields: camera, variant, steps. Cameras from 10 walk from the
+// is turned, so the box of dust is turned as well. Frame fields: camera, variant, steps, half resolution. Cameras from 10 walk from the
 // street through the door. fog-box-smoke.cs computes the same pictures and must agree on every number here.
 internal static partial class Program
 {
@@ -68,7 +68,7 @@ internal static partial class Program
             scene.Atmosphere = new Atmosphere
             {
                 Density = f[1] == Outdoors ? .02f : 0, Falloff = 0, Albedo = new(.9f, .9f, .9f), Anisotropy = .5f,
-                SunIntensity = f[1] == Dark ? 0 : 1, Ambient = new(.02f, .02f, .025f), Distance = 40, Steps = f[2],
+                SunIntensity = f[1] == Dark ? 0 : 1, Ambient = new(.02f, .02f, .025f), Distance = 40, Steps = f[2], HalfResolution = f.Length > 3 && f[3] != 0,
                 LocalLights = 0, Volumes = [.. more, dust]
             };
         }

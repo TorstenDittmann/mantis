@@ -161,15 +161,17 @@ public sealed class TemporalHistory
     /// A multisampled world already averages coverage inside each pixel. Hosts then pass a jitter
     /// scale of one half, so the history does not blur edges over two pixels. Motion blur without
     /// temporal anti-aliasing passes zero: the motion vectors follow the camera without jitter.
+    /// A host that stretches its history to a new render size passes <paramref name="rescaled"/>, so a new
+    /// size does not reset it.
     /// </remarks>
-    public Matrix4x4 Begin(Scene scene, int width, int height, int format, float jitterScale = 1)
+    public Matrix4x4 Begin(Scene scene, int width, int height, int format, float jitterScale = 1, bool rescaled = false)
     {
         if (!(jitterScale is >= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(jitterScale));
         ArgumentNullException.ThrowIfNull(scene);
         if (_active) throw new InvalidOperationException("End the previous temporal frame first.");
         (int Width, int Height, int Format, int Shot) key = (width, height, format, scene.CameraShot);
         string? reason = !_valid ? _pending ?? "start"
-            : key.Width != _key.Width || key.Height != _key.Height ? "resize"
+            : !rescaled && (key.Width != _key.Width || key.Height != _key.Height) ? "resize"
             : key.Format != _key.Format ? "format"
             : key.Shot != _key.Shot ? "cut" : null;
         _current = scene.ViewProjection;
@@ -195,7 +197,7 @@ public sealed class TemporalHistory
             var (mesh, instances) = batches[i];
             Instance[]? previous = null;
             if (reason == null && !batches[i].StaticTransforms && i < _last.Count && !ReferenceEquals(_last[i].Instances, instances)
-                && ReferenceEquals(_last[i].Vertices, (object?)mesh.Skin ?? mesh.Vertices) && _last[i].Instances.Length == instances.Length)
+                && ReferenceEquals(_last[i].Vertices, (object?)mesh.Skin ?? mesh.VertexStore) && _last[i].Instances.Length == instances.Length)
                 previous = _last[i].Instances;
             _replaced.Add(previous);
         }
@@ -228,7 +230,7 @@ public sealed class TemporalHistory
             {
                 // Static pages can be repacked and change slots when cells leave the scene. Never use
                 // such a slot as the previous pose of an unrelated draw with the same mesh and count.
-                _last.Add(batch.StaticTransforms ? (null, []) : ((object?)batch.Mesh.Skin ?? batch.Mesh.Vertices, batch.Instances));
+                _last.Add(batch.StaticTransforms ? (null, []) : ((object?)batch.Mesh.Skin ?? batch.Mesh.VertexStore, batch.Instances));
             }
         _batches = null;
     }

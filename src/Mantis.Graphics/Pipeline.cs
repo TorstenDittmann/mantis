@@ -134,7 +134,8 @@ public partial class GpuHost
                     EnableDepthWrite = depthWrite,
                     CompareOp = GPUCompareOp.LessOrEqual
                 },
-                TargetInfo = new() { HasDepthStencilTarget = !post, DepthStencilFormat = post ? default : Depth }
+                TargetInfo = new() { HasDepthStencilTarget = !post, DepthStencilFormat = post ? default : Depth },
+                FirstLayout = post || program == "scene" ? default : WorldLayout
             };
             GPUVertexBufferDescription[] buffers = post ? [] :
             [

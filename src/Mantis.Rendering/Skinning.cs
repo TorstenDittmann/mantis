@@ -58,9 +58,9 @@ public sealed class SkinPart
         ArgumentNullException.ThrowIfNull(inverseBind);
         ArgumentNullException.ThrowIfNull(weights);
         if (mesh.Vertices is not { Length: > 0 } || mesh.Indices == null ||
-            mesh.Indices.Any(i => i >= mesh.Vertices.Length))
+            mesh.Indices.Any(i => i >= mesh.VertexCount))
             throw new ArgumentException("Expected a nonempty vertex buffer with valid indices.", nameof(mesh));
-        if (weights.Length != mesh.Vertices.Length)
+        if (weights.Length != mesh.VertexCount)
             throw new ArgumentException("Expected one set of weights per vertex.", nameof(weights));
         if (joints.Length == 0 || joints.Length != inverseBind.Length)
             throw new ArgumentException("Expected at least one joint and one inverse bind matrix per joint.", nameof(joints));
@@ -244,8 +244,8 @@ public sealed class SkinnedModel
                 throw new ArgumentException("Expected unique bone indices in the joint palette.", "joints");
         _parts = parts.ToArray();
         Parts = Array.AsReadOnly(_parts);
-        VertexCount = _parts.Sum(p => p.Mesh.Vertices.Length);
-        TriangleCount = _parts.Sum(p => p.Mesh.Indices.Length / 3);
+        VertexCount = _parts.Sum(p => p.Mesh.VertexCount);
+        TriangleCount = _parts.Sum(p => p.Mesh.IndexCount / 3);
 
         foreach (var clip in clips)
             if (clip == null || clip.LastBone >= bones.Length || !_byName.TryAdd(clip.Name, clip))
@@ -311,6 +311,7 @@ public sealed class GpuSkin
 
     /// <summary>The bind vertices the host deforms, shared by every pose of the rig.</summary>
     public Vertex[] Bind => _part.Mesh.Vertices;
+    internal GeometryStore<Vertex> BindStore => _part.Mesh.VertexStore;
     /// <summary>Normalized influences, one per bind vertex, shared by every pose of the rig.</summary>
     public SkinWeights[] Weights => _part.Weights;
     /// <summary>Rig-space joint transforms of this pose in row-vector order: inverse bind times joint world.</summary>
@@ -388,7 +389,7 @@ public sealed class SkinPose
     {
         var parts = _model.Parts;
         if (mode == SkinningMode.Cpu)
-            return _cpu ??= [.. parts.Select(p => new Mesh(new Vertex[p.Mesh.Vertices.Length], p.Mesh.Indices)
+            return _cpu ??= [.. parts.Select(p => new Mesh(new Vertex[p.Mesh.VertexCount], p.Mesh.Indices)
                 {
                 Surface = p.Mesh.Surface, Material = p.Mesh.Material, Shading = p.Mesh.Shading,
                 Maps = p.Mesh.Maps, Uv1 = p.Mesh.Uv1

@@ -101,7 +101,7 @@ public sealed class LightBake
         }
         foreach (var (batch, _, albedo) in Entries)
         {
-            if (batch.Mesh.Indices.Length % 3 != 0 || batch.Mesh.Indices.Any(i => i >= batch.Mesh.Vertices.Length))
+            if (batch.Mesh.IndexCount % 3 != 0 || batch.Mesh.Indices.Any(i => i >= batch.Mesh.VertexCount))
                 throw new ArgumentException($"Light bake '{Id}': a mesh has invalid indices.");
             if (albedo is { } c && !(Finite(c) && c.X >= 0 && c.Y >= 0 && c.Z >= 0))
                 throw new ArgumentException($"Light bake '{Id}': expected a nonnegative albedo.");

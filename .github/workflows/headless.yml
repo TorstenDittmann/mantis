@@ -80,6 +80,8 @@ jobs:
         run: dotnet run tests/cloister-smoke.cs -- --headless
       - name: Walk The Courtyard's route in daylight, at sunset and in rain headless
         run: dotnet run tests/courtyard-smoke.cs -- --headless
+      - name: Walk After the Rain's route in four kinds of weather headless
+        run: dotnet run tests/after-rain-smoke.cs -- --headless
       - name: Measure foot sliding and seek into animation fades
         run: dotnet run tests/drillyard-smoke.cs
       - name: Check foot and hand contacts on stairs, rubble and a ladder

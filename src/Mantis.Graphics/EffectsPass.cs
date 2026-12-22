@@ -46,9 +46,10 @@ public partial class GpuHost
         bool auto = active && scene.AutoExposure.HasValue;
         bool focus = active && scene.DepthOfField.HasValue && _sceneDepth != 0;
         bool blur = active && scene.MotionBlur.HasValue && plan.Has(FrameStage.Motion);
-        if (_effectsSize != (RenderWidth, RenderHeight)) ReleaseEffects();
+        if (_effectsSize != (RenderWidth, RenderHeight)) ReleaseEffects(keepExposure: true);
+        if (_outputResized) _exposureHistory.Invalidate();
         _effectsSize = (RenderWidth, RenderHeight);
-        if (!auto && _meterBlocks != 0)
+        if (!auto && _exposure[0] != 0)
         {
             ReleaseTarget(_meterBlocks);
             ReleaseTarget(_exposure[0]);
@@ -75,6 +76,9 @@ public partial class GpuHost
             if (auto && _meterBlocks == 0)
             {
                 _meterBlocks = Target(Blocks(RenderWidth, AutoExposure.Block), Blocks(RenderHeight, AutoExposure.Block), FloatColor, SampledColor);
+            }
+            if (auto && _exposure[0] == 0)
+            {
                 _exposure[0] = Target(1, 1, FloatColor, SampledColor);
                 _exposure[1] = Target(1, 1, FloatColor, SampledColor);
                 // New targets hold no exposure yet.
@@ -94,13 +98,20 @@ public partial class GpuHost
         }
     }
 
-    private void ReleaseEffects(bool pipeline = false)
+    // The adapted exposure is one pixel at any render size, so a new size can keep it.
+    private void ReleaseEffects(bool pipeline = false, bool keepExposure = false)
     {
-        foreach (var target in new[] { _meterBlocks, _exposure[0], _exposure[1], _focusColor, _blurTiles, _blurColor })
+        foreach (var target in new[] { _meterBlocks, _focusColor, _blurTiles, _blurColor })
             ReleaseTarget(target);
-        _meterBlocks = _exposure[0] = _exposure[1] = _focusColor = _blurTiles = _blurColor = 0;
-        _exposureHistory.Stop();
+        _meterBlocks = _focusColor = _blurTiles = _blurColor = 0;
         _autoActive = false;
+        if (!keepExposure)
+        {
+            ReleaseTarget(_exposure[0]);
+            ReleaseTarget(_exposure[1]);
+            _exposure[0] = _exposure[1] = 0;
+            _exposureHistory.Stop();
+        }
         if (!pipeline || _effectsPipeline == 0) return;
         ReleaseGPUGraphicsPipeline(_device, _effectsPipeline);
         _effectsPipeline = 0;
