@@ -1,6 +1,6 @@
 # The Courtyard
 
-[3D plan](../../docs/high-end-3d.md#the-courtyard) · [Route test](../../tests/courtyard-smoke.cs) · [Route check](../../tools/routes/courtyard.json)
+[Play it in the browser](https://calm-bird-f9c8.yeet.page/) · [3D plan](../../docs/high-end-3d.md#the-courtyard) · [Route test](../../tests/courtyard-smoke.cs) · [Route check](../../tools/routes/courtyard.json)
 
 [![The square in daylight, the terrace at sunset, the arch in rain and the hall at sunset](../../docs/courtyard.jpg)](../../docs/courtyard.jpg)
 
