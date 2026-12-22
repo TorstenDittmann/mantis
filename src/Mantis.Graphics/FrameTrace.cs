@@ -252,10 +252,14 @@ public sealed class FrameTrace
         frame.GcPause = pause - _gcPause;
         frame.Jit = jit - _jit;
         frame.Allocated = allocated - _allocated;
-        // A collection of an older generation also counts in the younger ones. Name each once.
-        (frame.Gen0, frame.Gen1, frame.Gen2) = (gen0 - _gen0 - (gen1 - _gen1), gen1 - _gen1 - (gen2 - _gen2), gen2 - _gen2);
+        (frame.Gen0, frame.Gen1, frame.Gen2) = Collections(gen0 - _gen0, gen1 - _gen1, gen2 - _gen2);
         (_gcPause, _jit, _allocated, _gen0, _gen1, _gen2) = (pause, jit, allocated, gen0, gen1, gen2);
     }
+
+    /// <summary>Names each collection once, by its oldest generation. A collection of an older generation usually
+    /// counts in the younger ones too, but the browser's runtime can count it only in the older one.</summary>
+    internal static (int Gen0, int Gen1, int Gen2) Collections(int gen0, int gen1, int gen2) =>
+        (Math.Max(0, gen0 - gen1), Math.Max(0, gen1 - gen2), gen2);
 
     private void Rank(long id, long ticks)
     {

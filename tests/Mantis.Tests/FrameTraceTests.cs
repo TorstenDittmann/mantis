@@ -162,6 +162,13 @@ public sealed class FrameTraceTests
         Assert.Equal(5000, histogram.At(1), 60.0);
     }
 
+    [Theory]
+    [InlineData(3, 2, 1, 1, 1, 1)]
+    [InlineData(0, 1, 0, 0, 1, 0)]
+    [InlineData(1, 0, 0, 1, 0, 0)]
+    public void CollectionsAreNamedOnceAndNeverNegative(int gen0, int gen1, int gen2, int young, int middle, int old) =>
+        Assert.Equal((young, middle, old), FrameTrace.Collections(gen0, gen1, gen2));
+
     [Fact]
     public void RecordingAFrameAllocatesNothing()
     {

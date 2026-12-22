@@ -48,7 +48,7 @@ public partial class GpuHost
     }
 
     // A changed cascade count or resolution replaces the atlas, so a removed cascade frees its tile.
-    private void PrepareSunMap(RenderPlan plan)
+    private void PrepareSunMap(RenderPlan plan, Scene scene)
     {
         if (_shadowMap != 0 && (WantedSunMap != (_shadowWidth, _shadowHeight) || LayeredSunDepth != _wantLayers))
         {
@@ -60,7 +60,10 @@ public partial class GpuHost
         }
         // The prepass or the opaque pass provides the sampled camera depth.
         bool sceneDepth = plan.Produces(FrameResource.SceneDepth);
-        if (!sceneDepth || _sceneDepth != 0 && (_sceneWidth, _sceneHeight) != (RenderWidth, RenderHeight))
+        // Reflections compare with last frame's depth at any size. The prepass swaps the two images before it draws,
+        // so keep the old one here and give the other this frame's size. See PrepareReflections.
+        bool keep = _keepHistory && _previousSceneDepth != 0 && scene.Reflections.HasValue && plan.Has(FrameStage.Depth);
+        if (!sceneDepth || !keep && _sceneDepth != 0 && (_sceneWidth, _sceneHeight) != (RenderWidth, RenderHeight))
         {
             ReleaseTarget(_sceneDepth);
             _sceneDepth = 0;

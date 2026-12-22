@@ -49,6 +49,22 @@ return await Check.Run(async () =>
         Check.That(difference < 6, (key, difference));
     }
 
+    // The controller's own changes keep the history of temporal anti-aliasing, reflections and exposure.
+    var history = RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromSeconds(120), ["history"]));
+    var steps = history[..48];
+    double Change(int frame) => (double)steps[frame]["change"]!;
+    Check.That((double)steps[15]["scale"]! == 1 && (double)steps[16]["scale"]! < 1 && (double)steps[32]["scale"]! > (double)steps[31]["scale"]!,
+        string.Join("\n", steps.Select(s => s.ToJsonString())));
+    foreach (var step in steps[1..])
+        Check.That((int)step["temporalFrame"]! == (int)step["frame"]! && (int)step["temporalResets"]! == 1
+            && (string?)step["reflections"] == "active" && (int)step["reflectionResets"]! == 1, step.ToJsonString());
+    Check.That(steps[1..].Select(s => (int)s["targets"]!).Max() <= (int)steps[1]["targets"]! + 2, "a scale change left targets behind");
+    Console.WriteLine($"history: the frames of the two scale changes differ by {Change(16):0.00} and {Change(32):0.00} from the ones before");
+    // The hard tile edges soften or sharpen. Losing the history, and with it the floor's reflections, changes 14 and 19.
+    Check.That(Change(16) < 9 && Change(32) < 9, (Change(16), Change(32)));
+    foreach (var restart in history[48..])
+        Check.That((int)restart["temporalFrame"]! == 0 && (string?)restart["reflections"] == "reset", restart.ToJsonString());
+
     // Cross the expensive view twice on the desktop. Offscreen frames wait for the device, so the timings are real.
     var crossing = RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromSeconds(300),
         ["cross", .. route.Select(r => $"{r.View}:{r.Frames}")]));
