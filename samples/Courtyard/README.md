@@ -81,7 +81,7 @@ Rain draws its streaks as thin transparent quads instead of the engine's own, wh
 - [Sounds.cs](Sounds.cs) synthesizes the fountain, rain, fire, footsteps and mechanisms.
 - [Route.cs](Route.cs) is the recorded input, written as legs. [Game.cs](Game.cs) holds the rules, cameras and state.
 
-**Provenance.** The code, the layout of the square, the sounds and the two models from [Threshold](../Threshold/README.md), `courtyard.glb` and `lantern.glb`, are made for Mantis and ship under the repository's [MIT license](../../LICENSE). The traveller, plants, furniture and photographed surfaces are CC0. [ASSETS.md](ASSETS.md) names every source and the commands that rebuild the files. The iron and linen finishes are generated from [Art/finishes.json](Art/finishes.json) with pinned seeds. The interface uses Noto Sans under the [SIL Open Font License](Assets/ui-OFL.txt).
+**Provenance.** The code, the layout of the square, the sounds and the two models from [Threshold](../Threshold/README.md), `courtyard.glb` and `lantern.glb`, are made for Mantis and ship under the repository's [MIT license](../../LICENSE). `Art/lantern.sculta` rebuilds the lantern, and the doorway comes from [create_door.py](../Threshold/Art/create_door.py). The traveller, plants, furniture and photographed surfaces are CC0. [ASSETS.md](ASSETS.md) names every source and the commands that rebuild the files. The iron and linen finishes are generated from [Art/finishes.json](Art/finishes.json) with pinned seeds. The interface uses Noto Sans under the [SIL Open Font License](Assets/ui-OFL.txt).
 
 ## Known limits
 
