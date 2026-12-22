@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.InteropServices;
 using Mantis.Rendering;
 using static Mantis.Gpu.Api;
@@ -20,6 +21,8 @@ public partial class GpuHost
         _atmosphere.Update(scene);
         _atmosphere.Configure(Quality, _worldFormat == FloatColor);
         _weather.Update(scene);
+        new Vector4(scene.SunLight, 0).CopyTo(_skyLight);
+        new Vector4(scene.BakedLightTint, 0).CopyTo(_skyLight, 4);
     }
 
     // One full-screen triangle blended over the resolved world: dst * transmittance + scattered light.

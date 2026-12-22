@@ -195,6 +195,9 @@ jobs:
       - name: Compare wet ground, shelters, puddles, snow, lightning and falling rain on Vulkan and WebGL
         if: matrix.shard == 'lighting'
         run: dotnet run tests/weather-smoke.cs
+      - name: Seek between dawn, noon, dusk and night and compare sky, light, exposure and shadows on Vulkan and WebGL
+        if: matrix.shard == 'lighting'
+        run: dotnet run tests/daynight-smoke.cs
       - name: Check image-based lighting across polished, rough and matte surfaces
         if: matrix.shard == 'lighting'
         run: dotnet run tests/environment-smoke.cs

@@ -135,12 +135,13 @@ public sealed record CloudLayer
 /// <summary>
 /// Shared native and browser uniform data for the atmosphere pass, std140 like fog.frag: the inverse
 /// camera, the single sun map, eye and time, sun and exposure, fog color and density, fog shape,
-/// lighting, ambient with the volume count, the cloud layer and motion, then three vectors per volume.
+/// lighting, ambient with the volume count, the cloud layer and motion, then three vectors per volume and
+/// the color of sunlight.
 /// The cloud vectors also follow the cascades in the lit block, so surfaces get the same cloud shadows.
 /// </summary>
 public sealed class AtmosphereBuffer
 {
-    public const int Floats = 64 + 12 * Atmosphere.MaxVolumes;
+    public const int Floats = 64 + 12 * Atmosphere.MaxVolumes + 4;
     /// <summary>Offset of the two cloud vectors.</summary>
     public const int CloudOffset = 56;
     /// <summary>Offset of the step count, filled in by a host when the scene leaves it at zero.</summary>
@@ -173,6 +174,7 @@ public sealed class AtmosphereBuffer
             Write(CloudOffset, new Vector4(c.Base, c.Thickness, c.Coverage, c.Density));
             Write(CloudOffset + 4, new Vector4(c.Wind, c.FeatureSize, c.Shadow));
         }
+        Write(Floats - 4, new Vector4(scene.SunLight, 0));
         for (int i = 0; i < fog.Volumes.Length; i++)
         {
             var v = fog.Volumes[i];

@@ -49,13 +49,14 @@ internal sealed class LightTracer
     private Node[] _nodes = [];
     private int _nodeCount;
     private readonly (LocalLight Light, Vector3 Axis, float Inner, float Outer)[] _lights;
-    private readonly Vector3 _sun;
+    private readonly Vector3 _sun, _sunLight;
     private readonly EnvironmentLighting? _environment;
     private readonly float _sin, _cos;
 
     public LightTracer(LightBake bake, CancellationToken token)
     {
         _sun = bake.Sun == Vector3.Zero ? default : Vector3.Normalize(bake.Sun);
+        _sunLight = bake.SunLight;
         _environment = bake.Environment;
         (_sin, _cos) = MathF.SinCos(bake.Environment?.Rotation ?? 0);
 
@@ -555,7 +556,7 @@ internal sealed class LightTracer
         {
             bool blocked = Trace(p, _sun, float.MaxValue, true, out var hit);
             voxels.Mark(p, _sun, blocked ? hit.T : float.PositiveInfinity);
-            if (!blocked) sum += new Vector3(nl);
+            if (!blocked) sum += _sunLight * nl;
         }
         foreach (ref readonly var entry in _lights.AsSpan())
         {

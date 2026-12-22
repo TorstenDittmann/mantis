@@ -25,6 +25,8 @@ public sealed partial class SurfaceShader
 
     /// <summary>False for code from an SDK that kept only the environment in its texture.</summary>
     internal bool ReadsBakedLight { get; }
+    /// <summary>False for code from an SDK whose sunlight was always white.</summary>
+    internal bool ReadsSunLight { get; }
 
     private readonly Vector4[] _defaults;
     private readonly string[] _names;
@@ -66,6 +68,7 @@ public sealed partial class SurfaceShader
         _defaults = [.. defaults];
         Wgsl = wgsl;
         ReadsBakedLight = wgsl.Contains("bakedLight", StringComparison.Ordinal);
+        ReadsSunLight = wgsl.Contains("skyLight", StringComparison.Ordinal);
         Glsl = glsl;
         MappedWgsl = mappedWgsl;
         Vertex = vertex;

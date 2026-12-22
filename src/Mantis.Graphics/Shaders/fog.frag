@@ -22,7 +22,7 @@ uniform vec4 cascadeTexels;
 uniform vec4 cascadeDepths;
 uniform vec4 cascadeView;
 uniform mat4 fogMatrices[2];
-uniform vec4 fogData[32];
+uniform vec4 fogData[33];
 uniform vec4 weatherData[20];
 #else
 // The same block as lit.frag. Its cloud fields are skipped here.
@@ -44,7 +44,7 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
 // Matches AtmosphereBuffer.
 layout(set=3, binding=1, std140) uniform Fog {
     mat4 fogMatrices[2];
-    vec4 fogData[32];
+    vec4 fogData[33];
 };
 #endif
 layout(location=0) out vec4 pixel;
@@ -52,7 +52,7 @@ layout(location=0) out vec4 pixel;
 // fogMatrices: inverse camera, single sun map. fogData: eye and time, sun and exposure,
 // albedo and density, height, falloff, anisotropy and distance, sun scale, local scale,
 // steps and linear output, ambient and volume count, cloud layer, cloud motion, then
-// center and radius, albedo and density, drift for each volume.
+// center and radius, albedo and density, drift for each volume. Scene.SunLight comes last.
 #define EYE fogData[0]
 #define SUN fogData[1]
 #define FOG_COLOR fogData[2]
@@ -61,6 +61,7 @@ layout(location=0) out vec4 pixel;
 #define AMBIENT fogData[5]
 #define CLOUD_LAYER fogData[6]
 #define CLOUD_MOTION fogData[7]
+#define SUN_LIGHT fogData[32].rgb
 const float pi = 3.141592653589793;
 // The sky pins its depth to w, the far plane. Rasterizers may land that one or two ulps below 1:
 // lavapipe from Mesa 26 divides as z * (1 / w). Anything this deep is sky.
@@ -321,7 +322,7 @@ void main() {
         if (extinction <= 1e-7) continue;
         float sun = sunShadow(p);
         if (clouds && sun > 0.) sun *= cloudShadow(p, l, time, CLOUD_LAYER, CLOUD_MOTION);
-        vec3 light = vec3(sunPhase * sun) + AMBIENT.rgb;
+        vec3 light = sunPhase * sun * SUN_LIGHT + AMBIENT.rgb;
         if (FOG_LIGHT.y > 0.) light += FOG_LIGHT.y * localScatter(p, t, tile, ray, g);
         float fade = exp(-extinction * dt);
         // Integrate constant in-scattering over the step against its own extinction.
@@ -350,7 +351,7 @@ void main() {
                 // stand in for multiple scattering inside thick clouds.
                 float above = cover * CLOUD_LAYER.w * CLOUD_LAYER.y * max(1. - h, 0.) * .6 / max(l.y, .05);
                 float sunlit = max(exp(-above), .3 * exp(-.25 * above)) * step(0., l.y);
-                vec3 light = vec3(cloudPhase * sunlit) + 3. * AMBIENT.rgb;
+                vec3 light = cloudPhase * sunlit * SUN_LIGHT + 3. * AMBIENT.rgb;
                 float s = exp(-density * ct);
                 cloudLight += cloudTransmittance * light * (1. - s);
                 cloudTransmittance *= s;
@@ -364,7 +365,7 @@ void main() {
         float reach = min(dist, 3.);
         vec3 near = eye + ray * reach;
         vec3 sky = pi * AMBIENT.rgb + WEATHER_COVER.z * WEATHER_FLASH.rgb;
-        vec3 sunlit = vec3(.5 * sunShadow(near) * max(l.y, 0.));
+        vec3 sunlit = .5 * sunShadow(near) * max(l.y, 0.) * SUN_LIGHT;
         if (clouds) sunlit *= cloudShadow(near, l, time, CLOUD_LAYER, CLOUD_MOTION);
         if (FOG_LIGHT.y > 0.) sky += FOG_LIGHT.y * 4. * localScatter(near, reach, tile, ray, 0.);
         vec4 drops = precipitation(eye, ray, dist, time, sky, sunlit);

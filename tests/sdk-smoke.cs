@@ -25,6 +25,7 @@ string[] required =
     "Mantis.Gpu/Browser/layout.js", "Mantis.Web/wwwroot/webgpu.js",
     "Mantis.Rendering/Text/Font.cs", "Mantis.Rendering/Text/brotli-tables.gz", "Mantis.Rendering/Text/brotli-LICENSE.txt",
     "Mantis.Rendering/Ui/UiScreen.cs", "Mantis.Graphics/Shaders/ui.frag.wgsl",
+    "Mantis.Rendering/Skies/DaySky.cs", "Mantis.Rendering/Skies/sky.surface.gz",
 ];
 
 return await Check.Run(() =>

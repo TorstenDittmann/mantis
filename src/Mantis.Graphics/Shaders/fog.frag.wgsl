@@ -16,7 +16,7 @@ struct LocalLighting {
 
 struct Fog {
     fogMatrices: array<mat4x4<f32>, 2>,
-    fogData: array<vec4<f32>, 32>,
+    fogData: array<vec4<f32>, 33>,
 }
 
 @group(3) @binding(0)
@@ -39,27 +39,27 @@ var<private> gl_FragCoord_1: vec4<f32>;
 var<private> pixel: vec4<f32>;
 
 fn linearToSrgb_u0028_vf3_u003b(c: ptr<function, vec3<f32>>) -> vec3<f32> {
-    let _e113 = (*c);
-    (*c) = clamp(_e113, vec3(0f), vec3(1f));
-    let _e117 = (*c);
-    let _e122 = (*c);
-    let _e124 = (*c);
-    return select(((pow(_e117, vec3<f32>(0.41666666f, 0.41666666f, 0.41666666f)) * 1.055f) - vec3(0.055f)), (_e122 * 12.92f), (_e124 <= vec3<f32>(0.0031308f, 0.0031308f, 0.0031308f)));
+    let _e114 = (*c);
+    (*c) = clamp(_e114, vec3(0f), vec3(1f));
+    let _e118 = (*c);
+    let _e123 = (*c);
+    let _e125 = (*c);
+    return select(((pow(_e118, vec3<f32>(0.41666666f, 0.41666666f, 0.41666666f)) * 1.055f) - vec3(0.055f)), (_e123 * 12.92f), (_e125 <= vec3<f32>(0.0031308f, 0.0031308f, 0.0031308f)));
 }
 
 fn hash21_u0028_vf2_u003b(p: ptr<function, vec2<f32>>) -> f32 {
     var a: vec3<f32>;
 
-    let _e114 = (*p);
-    a = fract((_e114.xyx * vec3<f32>(0.1031f, 0.103f, 0.0973f)));
-    let _e118 = a;
+    let _e115 = (*p);
+    a = fract((_e115.xyx * vec3<f32>(0.1031f, 0.103f, 0.0973f)));
     let _e119 = a;
-    let _e124 = a;
-    a = (_e124 + vec3(dot(_e118, (_e119.yzx + vec3(33.33f)))));
-    let _e128 = a[0u];
-    let _e130 = a[1u];
-    let _e133 = a[2u];
-    return fract(((_e128 + _e130) * _e133));
+    let _e120 = a;
+    let _e125 = a;
+    a = (_e125 + vec3(dot(_e119, (_e120.yzx + vec3(33.33f)))));
+    let _e129 = a[0u];
+    let _e131 = a[1u];
+    let _e134 = a[2u];
+    return fract(((_e129 + _e131) * _e134));
 }
 
 fn shelterCover_u0028_vf3_u003b(p_1: ptr<function, vec3<f32>>) -> f32 {
@@ -74,65 +74,65 @@ fn shelterCover_u0028_vf3_u003b(p_1: ptr<function, vec3<f32>>) -> f32 {
     var inside: f32;
     var edge: f32;
 
-    let _e126 = unnamed.weatherData[1i][3u];
-    count = i32(_e126);
-    let _e130 = unnamed.weatherData[2i];
-    let _e135 = unnamed.weatherData[3i][3u];
-    slant = (_e130.xy / vec2(max(_e135, 0.001f)));
+    let _e127 = unnamed.weatherData[1i][3u];
+    count = i32(_e127);
+    let _e131 = unnamed.weatherData[2i];
+    let _e136 = unnamed.weatherData[3i][3u];
+    slant = (_e131.xy / vec2(max(_e136, 0.001f)));
     cover = 0f;
     i = 0i;
     loop {
-        let _e139 = i;
-        if (_e139 < 8i) {
-            let _e141 = i;
-            let _e142 = count;
-            if (_e141 >= _e142) {
+        let _e140 = i;
+        if (_e140 < 8i) {
+            let _e142 = i;
+            let _e143 = count;
+            if (_e142 >= _e143) {
                 break;
             }
-            let _e144 = i;
-            let _e149 = unnamed.weatherData[(4i + (2i * _e144))];
-            lo = _e149.xyz;
-            let _e151 = i;
-            let _e156 = unnamed.weatherData[(5i + (2i * _e151))];
-            hi = _e156.xyz;
-            let _e159 = lo[1u];
-            let _e161 = (*p_1)[1u];
-            h = (_e159 - _e161);
-            let _e163 = h;
-            if (_e163 < 0f) {
+            let _e145 = i;
+            let _e150 = unnamed.weatherData[(4i + (2i * _e145))];
+            lo = _e150.xyz;
+            let _e152 = i;
+            let _e157 = unnamed.weatherData[(5i + (2i * _e152))];
+            hi = _e157.xyz;
+            let _e160 = lo[1u];
+            let _e162 = (*p_1)[1u];
+            h = (_e160 - _e162);
+            let _e164 = h;
+            if (_e164 < 0f) {
                 continue;
             }
-            let _e165 = (*p_1);
-            let _e167 = slant;
-            let _e168 = h;
-            q = (_e165.xz - (_e167 * _e168));
-            let _e172 = q[0u];
-            let _e174 = lo[0u];
-            let _e177 = hi[0u];
-            let _e179 = q[0u];
-            let _e183 = q[1u];
-            let _e185 = lo[2u];
-            let _e188 = hi[2u];
-            let _e190 = q[1u];
-            inside = min(min((_e172 - _e174), (_e177 - _e179)), min((_e183 - _e185), (_e188 - _e190)));
-            let _e194 = h;
-            edge = (0.08f + (0.03f * _e194));
-            let _e197 = cover;
-            let _e198 = edge;
-            let _e200 = edge;
-            let _e201 = inside;
-            cover = max(_e197, smoothstep(-(_e198), _e200, _e201));
+            let _e166 = (*p_1);
+            let _e168 = slant;
+            let _e169 = h;
+            q = (_e166.xz - (_e168 * _e169));
+            let _e173 = q[0u];
+            let _e175 = lo[0u];
+            let _e178 = hi[0u];
+            let _e180 = q[0u];
+            let _e184 = q[1u];
+            let _e186 = lo[2u];
+            let _e189 = hi[2u];
+            let _e191 = q[1u];
+            inside = min(min((_e173 - _e175), (_e178 - _e180)), min((_e184 - _e186), (_e189 - _e191)));
+            let _e195 = h;
+            edge = (0.08f + (0.03f * _e195));
+            let _e198 = cover;
+            let _e199 = edge;
+            let _e201 = edge;
+            let _e202 = inside;
+            cover = max(_e198, smoothstep(-(_e199), _e201, _e202));
             continue;
         } else {
             break;
         }
         continuing {
-            let _e204 = i;
-            i = (_e204 + 1i);
+            let _e205 = i;
+            i = (_e205 + 1i);
         }
     }
-    let _e206 = cover;
-    return _e206;
+    let _e207 = cover;
+    return _e207;
 }
 
 fn precipitation_u0028_vf3_u003b_vf3_u003b_f1_u003b_f1_u003b_vf3_u003b_vf3_u003b(eye: ptr<function, vec3<f32>>, ray: ptr<function, vec3<f32>>, dist: ptr<function, f32>, time: ptr<function, f32>, sky: ptr<function, vec3<f32>>, sunlit: ptr<function, vec3<f32>>) -> vec4<f32> {
@@ -176,170 +176,170 @@ fn precipitation_u0028_vf3_u003b_vf3_u003b_f1_u003b_f1_u003b_vf3_u003b_vf3_u003b
     var r: f32;
     var a_2: f32;
 
-    let _e160 = unnamed.weatherData[0i][3u];
-    rain = _e160;
-    let _e164 = unnamed.weatherData[2i][2u];
-    snow = _e164;
-    let _e165 = (*ray);
-    let _e167 = (*ray);
-    flat2_ = dot(_e165.xz, _e167.xz);
-    let _e170 = rain;
-    let _e171 = snow;
-    let _e174 = flat2_;
-    if (((_e170 + _e171) <= 0f) || (_e174 < 0.0001f)) {
+    let _e161 = unnamed.weatherData[0i][3u];
+    rain = _e161;
+    let _e165 = unnamed.weatherData[2i][2u];
+    snow = _e165;
+    let _e166 = (*ray);
+    let _e168 = (*ray);
+    flat2_ = dot(_e166.xz, _e168.xz);
+    let _e171 = rain;
+    let _e172 = snow;
+    let _e175 = flat2_;
+    if (((_e171 + _e172) <= 0f) || (_e175 < 0.0001f)) {
         return vec4<f32>(0f, 0f, 0f, 0f);
     }
-    let _e177 = flat2_;
-    flatLength = sqrt(_e177);
-    let _e180 = (*ray)[2u];
-    let _e182 = (*ray)[0u];
-    angle = atan2(_e180, _e182);
-    let _e185 = (*ray)[2u];
-    let _e188 = (*ray)[0u];
-    let _e190 = flatLength;
-    tangent = (vec2<f32>(-(_e185), _e188) / vec2(_e190));
+    let _e178 = flat2_;
+    flatLength = sqrt(_e178);
+    let _e181 = (*ray)[2u];
+    let _e183 = (*ray)[0u];
+    angle = atan2(_e181, _e183);
+    let _e186 = (*ray)[2u];
+    let _e189 = (*ray)[0u];
+    let _e191 = flatLength;
+    tangent = (vec2<f32>(-(_e186), _e189) / vec2(_e191));
     sum = vec3<f32>(0f, 0f, 0f);
     covered = 0f;
     layer = 0i;
     loop {
-        let _e193 = layer;
-        if (_e193 < 4i) {
-            let _e195 = layer;
-            radius = (1.5f * exp2(f32(_e195)));
-            let _e199 = radius;
-            let _e200 = flatLength;
-            t = (_e199 / _e200);
-            let _e202 = t;
-            let _e203 = (*dist);
-            if (_e202 >= _e203) {
+        let _e194 = layer;
+        if (_e194 < 4i) {
+            let _e196 = layer;
+            radius = (1.5f * exp2(f32(_e196)));
+            let _e200 = radius;
+            let _e201 = flatLength;
+            t = (_e200 / _e201);
+            let _e203 = t;
+            let _e204 = (*dist);
+            if (_e203 >= _e204) {
                 break;
             }
-            let _e205 = (*eye);
-            let _e206 = (*ray);
-            let _e207 = t;
-            p_2 = (_e205 + (_e206 * _e207));
-            let _e210 = p_2;
-            param = _e210;
-            let _e211 = shelterCover_u0028_vf3_u003b((&param));
-            if (_e211 > 0.5f) {
+            let _e206 = (*eye);
+            let _e207 = (*ray);
+            let _e208 = t;
+            p_2 = (_e206 + (_e207 * _e208));
+            let _e211 = p_2;
+            param = _e211;
+            let _e212 = shelterCover_u0028_vf3_u003b((&param));
+            if (_e212 > 0.5f) {
                 continue;
             }
-            let _e213 = angle;
-            let _e214 = radius;
-            u = (_e213 * _e214);
-            let _e216 = layer;
-            seed = (f32(_e216) * 13.7f);
-            let _e219 = rain;
-            if (_e219 > 0f) {
+            let _e214 = angle;
+            let _e215 = radius;
+            u = (_e214 * _e215);
+            let _e217 = layer;
+            seed = (f32(_e217) * 13.7f);
+            let _e220 = rain;
+            if (_e220 > 0f) {
                 fall = 9f;
-                let _e221 = u;
-                let _e223 = p_2[1u];
-                let _e226 = unnamed.weatherData[2i];
-                let _e228 = tangent;
-                let _e231 = fall;
-                x = (_e221 + ((_e223 * dot(_e226.xy, _e228)) / _e231));
-                let _e235 = p_2[1u];
-                let _e236 = fall;
-                let _e237 = (*time);
-                y = (_e235 + (_e236 * _e237));
-                let _e240 = x;
-                let _e242 = y;
-                let _e246 = seed;
-                cell = (floor(vec2<f32>((_e240 / 0.25f), (_e242 / 2.5f))) + vec2(_e246));
-                let _e249 = cell;
-                param_1 = _e249;
-                let _e250 = hash21_u0028_vf2_u003b((&param_1));
-                h_1 = _e250;
-                let _e251 = h_1;
-                let _e252 = rain;
-                if (_e251 < _e252) {
-                    let _e254 = x;
-                    let _e258 = cell;
-                    param_2 = (_e258 + vec2(3.1f));
-                    let _e261 = hash21_u0028_vf2_u003b((&param_2));
-                    cx = (((floor((_e254 / 0.25f)) + 0.2f) + (0.6f * _e261)) * 0.25f);
-                    let _e265 = y;
-                    let _e268 = cell;
-                    param_3 = (_e268 + vec2(7.7f));
-                    let _e271 = hash21_u0028_vf2_u003b((&param_3));
-                    cy = ((floor((_e265 / 2.5f)) + (_e271 * 0.5f)) * 2.5f);
-                    let _e275 = x;
-                    let _e276 = cx;
-                    let _e279 = radius;
-                    across = (abs((_e275 - _e276)) / (0.004f + (0.002f * _e279)));
-                    let _e283 = y;
-                    let _e284 = cy;
-                    along = ((_e283 - _e284) / 0.55f);
-                    let _e287 = across;
-                    let _e290 = along;
-                    let _e293 = along;
-                    a_1 = ((((1f - smoothstep(0.4f, 1f, _e287)) * step(0f, _e290)) * step(_e293, 1f)) * 0.4f);
-                    let _e297 = a_1;
-                    let _e298 = covered;
-                    let _e301 = (*sky);
-                    let _e303 = (*sunlit);
-                    let _e307 = sum;
-                    sum = (_e307 + (((_e301 * 0.8f) + (_e303 * 0.5f)) * (_e297 * (1f - _e298))));
-                    let _e309 = a_1;
-                    let _e310 = covered;
-                    let _e313 = covered;
-                    covered = (_e313 + (_e309 * (1f - _e310)));
+                let _e222 = u;
+                let _e224 = p_2[1u];
+                let _e227 = unnamed.weatherData[2i];
+                let _e229 = tangent;
+                let _e232 = fall;
+                x = (_e222 + ((_e224 * dot(_e227.xy, _e229)) / _e232));
+                let _e236 = p_2[1u];
+                let _e237 = fall;
+                let _e238 = (*time);
+                y = (_e236 + (_e237 * _e238));
+                let _e241 = x;
+                let _e243 = y;
+                let _e247 = seed;
+                cell = (floor(vec2<f32>((_e241 / 0.25f), (_e243 / 2.5f))) + vec2(_e247));
+                let _e250 = cell;
+                param_1 = _e250;
+                let _e251 = hash21_u0028_vf2_u003b((&param_1));
+                h_1 = _e251;
+                let _e252 = h_1;
+                let _e253 = rain;
+                if (_e252 < _e253) {
+                    let _e255 = x;
+                    let _e259 = cell;
+                    param_2 = (_e259 + vec2(3.1f));
+                    let _e262 = hash21_u0028_vf2_u003b((&param_2));
+                    cx = (((floor((_e255 / 0.25f)) + 0.2f) + (0.6f * _e262)) * 0.25f);
+                    let _e266 = y;
+                    let _e269 = cell;
+                    param_3 = (_e269 + vec2(7.7f));
+                    let _e272 = hash21_u0028_vf2_u003b((&param_3));
+                    cy = ((floor((_e266 / 2.5f)) + (_e272 * 0.5f)) * 2.5f);
+                    let _e276 = x;
+                    let _e277 = cx;
+                    let _e280 = radius;
+                    across = (abs((_e276 - _e277)) / (0.004f + (0.002f * _e280)));
+                    let _e284 = y;
+                    let _e285 = cy;
+                    along = ((_e284 - _e285) / 0.55f);
+                    let _e288 = across;
+                    let _e291 = along;
+                    let _e294 = along;
+                    a_1 = ((((1f - smoothstep(0.4f, 1f, _e288)) * step(0f, _e291)) * step(_e294, 1f)) * 0.4f);
+                    let _e298 = a_1;
+                    let _e299 = covered;
+                    let _e302 = (*sky);
+                    let _e304 = (*sunlit);
+                    let _e308 = sum;
+                    sum = (_e308 + (((_e302 * 0.8f) + (_e304 * 0.5f)) * (_e298 * (1f - _e299))));
+                    let _e310 = a_1;
+                    let _e311 = covered;
+                    let _e314 = covered;
+                    covered = (_e314 + (_e310 * (1f - _e311)));
                 }
             }
-            let _e315 = snow;
-            if (_e315 > 0f) {
+            let _e316 = snow;
+            if (_e316 > 0f) {
                 fall_1 = 1.4f;
-                let _e317 = u;
-                let _e319 = p_2[1u];
-                let _e322 = unnamed.weatherData[2i];
-                let _e324 = tangent;
-                let _e327 = fall_1;
-                x_1 = (_e317 + ((_e319 * dot(_e322.xy, _e324)) / _e327));
-                let _e331 = p_2[1u];
-                let _e332 = fall_1;
-                let _e333 = (*time);
-                y_1 = (_e331 + (_e332 * _e333));
-                let _e336 = x_1;
-                let _e337 = y_1;
-                let _e342 = seed;
-                cell_1 = ((floor((vec2<f32>(_e336, _e337) / vec2(0.35f))) + vec2(_e342)) + vec2(41f));
-                let _e347 = cell_1;
-                param_4 = _e347;
-                let _e348 = hash21_u0028_vf2_u003b((&param_4));
-                let _e349 = snow;
-                if (_e348 < _e349) {
-                    let _e351 = x_1;
-                    let _e352 = y_1;
-                    let _e359 = cell_1;
-                    param_5 = (_e359 + vec2(1.3f));
-                    let _e362 = hash21_u0028_vf2_u003b((&param_5));
-                    let _e363 = cell_1;
-                    param_6 = (_e363 + vec2(9.1f));
-                    let _e366 = hash21_u0028_vf2_u003b((&param_6));
-                    center = (((floor((vec2<f32>(_e351, _e352) / vec2(0.35f))) + vec2(0.2f)) + (vec2<f32>(_e362, _e366) * 0.6f)) * 0.35f);
-                    let _e371 = (*time);
-                    let _e373 = cell_1;
-                    param_7 = (_e373 + vec2(4.4f));
-                    let _e376 = hash21_u0028_vf2_u003b((&param_7));
-                    let _e382 = center[0u];
-                    center[0u] = (_e382 + (0.06f * sin(((_e371 * 1.7f) + (6.28f * _e376)))));
-                    let _e385 = x_1;
-                    let _e386 = y_1;
-                    let _e388 = center;
-                    let _e391 = radius;
-                    r = (length((vec2<f32>(_e385, _e386) - _e388)) / (0.012f + (0.004f * _e391)));
-                    let _e395 = r;
-                    a_2 = ((1f - smoothstep(0.5f, 1f, _e395)) * 0.85f);
-                    let _e399 = a_2;
-                    let _e400 = covered;
-                    let _e404 = (*sky);
-                    let _e405 = (*sunlit);
-                    let _e408 = sum;
-                    sum = (_e408 + ((_e404 + _e405) * ((_e399 * (1f - _e400)) * 0.9f)));
-                    let _e410 = a_2;
-                    let _e411 = covered;
-                    let _e414 = covered;
-                    covered = (_e414 + (_e410 * (1f - _e411)));
+                let _e318 = u;
+                let _e320 = p_2[1u];
+                let _e323 = unnamed.weatherData[2i];
+                let _e325 = tangent;
+                let _e328 = fall_1;
+                x_1 = (_e318 + ((_e320 * dot(_e323.xy, _e325)) / _e328));
+                let _e332 = p_2[1u];
+                let _e333 = fall_1;
+                let _e334 = (*time);
+                y_1 = (_e332 + (_e333 * _e334));
+                let _e337 = x_1;
+                let _e338 = y_1;
+                let _e343 = seed;
+                cell_1 = ((floor((vec2<f32>(_e337, _e338) / vec2(0.35f))) + vec2(_e343)) + vec2(41f));
+                let _e348 = cell_1;
+                param_4 = _e348;
+                let _e349 = hash21_u0028_vf2_u003b((&param_4));
+                let _e350 = snow;
+                if (_e349 < _e350) {
+                    let _e352 = x_1;
+                    let _e353 = y_1;
+                    let _e360 = cell_1;
+                    param_5 = (_e360 + vec2(1.3f));
+                    let _e363 = hash21_u0028_vf2_u003b((&param_5));
+                    let _e364 = cell_1;
+                    param_6 = (_e364 + vec2(9.1f));
+                    let _e367 = hash21_u0028_vf2_u003b((&param_6));
+                    center = (((floor((vec2<f32>(_e352, _e353) / vec2(0.35f))) + vec2(0.2f)) + (vec2<f32>(_e363, _e367) * 0.6f)) * 0.35f);
+                    let _e372 = (*time);
+                    let _e374 = cell_1;
+                    param_7 = (_e374 + vec2(4.4f));
+                    let _e377 = hash21_u0028_vf2_u003b((&param_7));
+                    let _e383 = center[0u];
+                    center[0u] = (_e383 + (0.06f * sin(((_e372 * 1.7f) + (6.28f * _e377)))));
+                    let _e386 = x_1;
+                    let _e387 = y_1;
+                    let _e389 = center;
+                    let _e392 = radius;
+                    r = (length((vec2<f32>(_e386, _e387) - _e389)) / (0.012f + (0.004f * _e392)));
+                    let _e396 = r;
+                    a_2 = ((1f - smoothstep(0.5f, 1f, _e396)) * 0.85f);
+                    let _e400 = a_2;
+                    let _e401 = covered;
+                    let _e405 = (*sky);
+                    let _e406 = (*sunlit);
+                    let _e409 = sum;
+                    sum = (_e409 + ((_e405 + _e406) * ((_e400 * (1f - _e401)) * 0.9f)));
+                    let _e411 = a_2;
+                    let _e412 = covered;
+                    let _e415 = covered;
+                    covered = (_e415 + (_e411 * (1f - _e412)));
                 }
             }
             continue;
@@ -347,19 +347,19 @@ fn precipitation_u0028_vf3_u003b_vf3_u003b_f1_u003b_f1_u003b_vf3_u003b_vf3_u003b
             break;
         }
         continuing {
-            let _e416 = layer;
-            layer = (_e416 + 1i);
+            let _e417 = layer;
+            layer = (_e417 + 1i);
         }
     }
-    let _e418 = sum;
-    let _e419 = covered;
-    return vec4<f32>(_e418.x, _e418.y, _e418.z, _e419);
+    let _e419 = sum;
+    let _e420 = covered;
+    return vec4<f32>(_e419.x, _e419.y, _e419.z, _e420);
 }
 
 fn cloudProfile_u0028_f1_u003b(h_2: ptr<function, f32>) -> f32 {
-    let _e113 = (*h_2);
-    let _e115 = (*h_2);
-    return (smoothstep(0f, 0.25f, _e113) * smoothstep(1f, 0.55f, _e115));
+    let _e114 = (*h_2);
+    let _e116 = (*h_2);
+    return (smoothstep(0f, 0.25f, _e114) * smoothstep(1f, 0.55f, _e116));
 }
 
 fn noise2_u0028_vf2_u003b(p_3: ptr<function, vec2<f32>>) -> f32 {
@@ -370,30 +370,30 @@ fn noise2_u0028_vf2_u003b(p_3: ptr<function, vec2<f32>>) -> f32 {
     var param_10: vec2<f32>;
     var param_11: vec2<f32>;
 
-    let _e119 = (*p_3);
-    q_1 = floor(_e119);
-    let _e121 = (*p_3);
-    f = fract(_e121);
-    let _e123 = f;
+    let _e120 = (*p_3);
+    q_1 = floor(_e120);
+    let _e122 = (*p_3);
+    f = fract(_e122);
     let _e124 = f;
-    let _e126 = f;
-    f = ((_e123 * _e124) * (vec2(3f) - (_e126 * 2f)));
-    let _e131 = q_1;
-    param_8 = _e131;
-    let _e132 = hash21_u0028_vf2_u003b((&param_8));
-    let _e133 = q_1;
-    param_9 = (_e133 + vec2<f32>(1f, 0f));
-    let _e135 = hash21_u0028_vf2_u003b((&param_9));
-    let _e137 = f[0u];
-    let _e139 = q_1;
-    param_10 = (_e139 + vec2<f32>(0f, 1f));
-    let _e141 = hash21_u0028_vf2_u003b((&param_10));
-    let _e142 = q_1;
-    param_11 = (_e142 + vec2<f32>(1f, 1f));
-    let _e144 = hash21_u0028_vf2_u003b((&param_11));
-    let _e146 = f[0u];
-    let _e149 = f[1u];
-    return mix(mix(_e132, _e135, _e137), mix(_e141, _e144, _e146), _e149);
+    let _e125 = f;
+    let _e127 = f;
+    f = ((_e124 * _e125) * (vec2(3f) - (_e127 * 2f)));
+    let _e132 = q_1;
+    param_8 = _e132;
+    let _e133 = hash21_u0028_vf2_u003b((&param_8));
+    let _e134 = q_1;
+    param_9 = (_e134 + vec2<f32>(1f, 0f));
+    let _e136 = hash21_u0028_vf2_u003b((&param_9));
+    let _e138 = f[0u];
+    let _e140 = q_1;
+    param_10 = (_e140 + vec2<f32>(0f, 1f));
+    let _e142 = hash21_u0028_vf2_u003b((&param_10));
+    let _e143 = q_1;
+    param_11 = (_e143 + vec2<f32>(1f, 1f));
+    let _e145 = hash21_u0028_vf2_u003b((&param_11));
+    let _e147 = f[0u];
+    let _e150 = f[1u];
+    return mix(mix(_e133, _e136, _e138), mix(_e142, _e145, _e147), _e150);
 }
 
 fn cloudCover_u0028_vf2_u003b_f1_u003b_vf4_u003b_vf4_u003b(xz: ptr<function, vec2<f32>>, time_1: ptr<function, f32>, layer_1: ptr<function, vec4<f32>>, motion: ptr<function, vec4<f32>>) -> f32 {
@@ -403,47 +403,47 @@ fn cloudCover_u0028_vf2_u003b_f1_u003b_vf4_u003b_vf4_u003b(xz: ptr<function, vec
     var param_13: vec2<f32>;
     var param_14: vec2<f32>;
 
-    let _e121 = (*xz);
-    let _e122 = (*motion);
-    let _e124 = (*time_1);
-    let _e128 = (*motion)[2u];
-    p_4 = ((_e121 - (_e122.xy * _e124)) / vec2(_e128));
-    let _e131 = p_4;
-    param_12 = _e131;
-    let _e132 = noise2_u0028_vf2_u003b((&param_12));
-    let _e134 = p_4;
-    param_13 = ((_e134 * 2.03f) + vec2(7.1f));
-    let _e138 = noise2_u0028_vf2_u003b((&param_13));
-    let _e141 = p_4;
-    param_14 = ((_e141 * 4.11f) + vec2(2.3f));
-    let _e145 = noise2_u0028_vf2_u003b((&param_14));
-    n = (((0.5f * _e132) + (0.3f * _e138)) + (0.2f * _e145));
-    let _e149 = (*layer_1)[2u];
-    let _e153 = (*layer_1)[2u];
-    let _e156 = n;
-    return smoothstep(((1f - _e149) - 0.12f), ((1f - _e153) + 0.12f), _e156);
+    let _e122 = (*xz);
+    let _e123 = (*motion);
+    let _e125 = (*time_1);
+    let _e129 = (*motion)[2u];
+    p_4 = ((_e122 - (_e123.xy * _e125)) / vec2(_e129));
+    let _e132 = p_4;
+    param_12 = _e132;
+    let _e133 = noise2_u0028_vf2_u003b((&param_12));
+    let _e135 = p_4;
+    param_13 = ((_e135 * 2.03f) + vec2(7.1f));
+    let _e139 = noise2_u0028_vf2_u003b((&param_13));
+    let _e142 = p_4;
+    param_14 = ((_e142 * 4.11f) + vec2(2.3f));
+    let _e146 = noise2_u0028_vf2_u003b((&param_14));
+    n = (((0.5f * _e133) + (0.3f * _e139)) + (0.2f * _e146));
+    let _e150 = (*layer_1)[2u];
+    let _e154 = (*layer_1)[2u];
+    let _e157 = n;
+    return smoothstep(((1f - _e150) - 0.12f), ((1f - _e154) + 0.12f), _e157);
 }
 
 fn phase_u0028_f1_u003b_f1_u003b(g: ptr<function, f32>, c_1: ptr<function, f32>) -> f32 {
     var d: f32;
 
-    let _e115 = (*g);
     let _e116 = (*g);
-    let _e119 = (*g);
-    let _e121 = (*c_1);
-    d = ((1f + (_e115 * _e116)) - ((2f * _e119) * _e121));
-    let _e124 = (*g);
+    let _e117 = (*g);
+    let _e120 = (*g);
+    let _e122 = (*c_1);
+    d = ((1f + (_e116 * _e117)) - ((2f * _e120) * _e122));
     let _e125 = (*g);
-    let _e128 = d;
-    let _e130 = d;
-    return ((1f - (_e124 * _e125)) / ((12.566371f * _e128) * sqrt(_e130)));
+    let _e126 = (*g);
+    let _e129 = d;
+    let _e131 = d;
+    return ((1f - (_e125 * _e126)) / ((12.566371f * _e129) * sqrt(_e131)));
 }
 
 fn lightTexel_u0028_i1_u003b(index: ptr<function, i32>) -> vec4<f32> {
-    let _e113 = (*index);
-    let _e115 = (*index);
-    let _e119 = textureLoad(localLightDataTexture, vec2<i32>((_e113 & 255i), (_e115 >> u32(8i))), 0i);
-    return _e119;
+    let _e114 = (*index);
+    let _e116 = (*index);
+    let _e120 = textureLoad(localLightDataTexture, vec2<i32>((_e114 & 255i), (_e116 >> u32(8i))), 0i);
+    return _e120;
 }
 
 fn localScatter_u0028_vf3_u003b_f1_u003b_vi2_u003b_vf3_u003b_f1_u003b(p_5: ptr<function, vec3<f32>>, range: ptr<function, f32>, tile: ptr<function, vec2<i32>>, ray_1: ptr<function, vec3<f32>>, g_1: ptr<function, f32>) -> vec3<f32> {
@@ -482,157 +482,157 @@ fn localScatter_u0028_vf3_u003b_f1_u003b_vi2_u003b_vf3_u003b_f1_u003b(p_5: ptr<f
     var param_21: f32;
     var param_22: f32;
 
-    let _e154 = unnamed.localLights[0i][0u];
-    if (_e154 < 0.5f) {
+    let _e155 = unnamed.localLights[0i][0u];
+    if (_e155 < 0.5f) {
         return vec3<f32>(0f, 0f, 0f);
     }
-    let _e158 = unnamed.localLights[1i];
-    grid = _e158;
-    let _e161 = unnamed.localLights[2i];
-    slices = _e161;
-    let _e162 = (*range);
-    let _e164 = slices[0u];
-    if (_e162 <= _e164) {
+    let _e159 = unnamed.localLights[1i];
+    grid = _e159;
+    let _e162 = unnamed.localLights[2i];
+    slices = _e162;
+    let _e163 = (*range);
+    let _e165 = slices[0u];
+    if (_e163 <= _e165) {
         local = 0i;
     } else {
-        let _e166 = (*range);
-        let _e168 = slices[0u];
-        let _e172 = slices[1u];
-        local = i32(floor((log((_e166 / _e168)) * _e172)));
+        let _e167 = (*range);
+        let _e169 = slices[0u];
+        let _e173 = slices[1u];
+        local = i32(floor((log((_e167 / _e169)) * _e173)));
     }
-    let _e176 = local;
-    slice = _e176;
-    let _e177 = slice;
-    let _e179 = grid[2u];
-    if (_e177 >= i32(_e179)) {
+    let _e177 = local;
+    slice = _e177;
+    let _e178 = slice;
+    let _e180 = grid[2u];
+    if (_e178 >= i32(_e180)) {
         return vec3<f32>(0f, 0f, 0f);
     }
-    let _e182 = slice;
-    let _e184 = grid[1u];
-    let _e188 = (*tile)[1u];
-    let _e191 = grid[0u];
-    let _e195 = (*tile)[0u];
-    cluster = ((((_e182 * i32(_e184)) + _e188) * i32(_e191)) + _e195);
-    let _e198 = grid[3u];
-    let _e200 = cluster;
-    param_15 = (i32(_e198) + (_e200 / 2i));
-    let _e203 = lightTexel_u0028_i1_u003b((&param_15));
-    ranges = _e203;
-    let _e204 = cluster;
-    if ((_e204 & 1i) == 0i) {
-        let _e207 = ranges;
-        local_1 = _e207.xy;
+    let _e183 = slice;
+    let _e185 = grid[1u];
+    let _e189 = (*tile)[1u];
+    let _e192 = grid[0u];
+    let _e196 = (*tile)[0u];
+    cluster = ((((_e183 * i32(_e185)) + _e189) * i32(_e192)) + _e196);
+    let _e199 = grid[3u];
+    let _e201 = cluster;
+    param_15 = (i32(_e199) + (_e201 / 2i));
+    let _e204 = lightTexel_u0028_i1_u003b((&param_15));
+    ranges = _e204;
+    let _e205 = cluster;
+    if ((_e205 & 1i) == 0i) {
+        let _e208 = ranges;
+        local_1 = _e208.xy;
     } else {
-        let _e209 = ranges;
-        local_1 = _e209.zw;
+        let _e210 = ranges;
+        local_1 = _e210.zw;
     }
-    let _e211 = local_1;
-    entry = _e211;
-    let _e213 = entry[0u];
-    first = i32(_e213);
-    let _e216 = entry[1u];
-    count_1 = i32(_e216);
+    let _e212 = local_1;
+    entry = _e212;
+    let _e214 = entry[0u];
+    first = i32(_e214);
+    let _e217 = entry[1u];
+    count_1 = i32(_e217);
     sum_1 = vec3<f32>(0f, 0f, 0f);
     k = 0i;
     loop {
-        let _e218 = k;
-        let _e219 = count_1;
-        if (_e218 < _e219) {
-            let _e221 = first;
-            let _e222 = k;
-            item = (_e221 + _e222);
-            let _e225 = slices[2u];
-            let _e227 = item;
-            param_16 = (i32(_e225) + (_e227 / 4i));
-            let _e230 = lightTexel_u0028_i1_u003b((&param_16));
-            let _e231 = item;
-            let _e232 = (_e231 & 3i);
-            i_1 = i32(select(select(select(_e230[0i], _e230[1i], (1i == _e232)), _e230[2i], (2i == _e232)), _e230[3i], (3i == _e232)));
-            let _e248 = i_1;
-            param_17 = (4i * _e248);
-            let _e250 = lightTexel_u0028_i1_u003b((&param_17));
-            source = _e250;
-            let _e251 = i_1;
-            param_18 = ((4i * _e251) + 1i);
-            let _e254 = lightTexel_u0028_i1_u003b((&param_18));
-            intensity = _e254;
-            let _e255 = source;
-            let _e257 = (*p_5);
-            delta = (_e255.xyz - _e257);
-            let _e259 = delta;
+        let _e219 = k;
+        let _e220 = count_1;
+        if (_e219 < _e220) {
+            let _e222 = first;
+            let _e223 = k;
+            item = (_e222 + _e223);
+            let _e226 = slices[2u];
+            let _e228 = item;
+            param_16 = (i32(_e226) + (_e228 / 4i));
+            let _e231 = lightTexel_u0028_i1_u003b((&param_16));
+            let _e232 = item;
+            let _e233 = (_e232 & 3i);
+            i_1 = i32(select(select(select(_e231[0i], _e231[1i], (1i == _e233)), _e231[2i], (2i == _e233)), _e231[3i], (3i == _e233)));
+            let _e249 = i_1;
+            param_17 = (4i * _e249);
+            let _e251 = lightTexel_u0028_i1_u003b((&param_17));
+            source = _e251;
+            let _e252 = i_1;
+            param_18 = ((4i * _e252) + 1i);
+            let _e255 = lightTexel_u0028_i1_u003b((&param_18));
+            intensity = _e255;
+            let _e256 = source;
+            let _e258 = (*p_5);
+            delta = (_e256.xyz - _e258);
             let _e260 = delta;
-            d2_ = dot(_e259, _e260);
-            let _e263 = source[3u];
-            let _e265 = source[3u];
-            r2_ = (_e263 * _e265);
-            let _e267 = d2_;
-            let _e269 = d2_;
-            let _e270 = r2_;
-            if ((_e267 <= 0.00000000000000000001f) || (_e269 >= _e270)) {
+            let _e261 = delta;
+            d2_ = dot(_e260, _e261);
+            let _e264 = source[3u];
+            let _e266 = source[3u];
+            r2_ = (_e264 * _e266);
+            let _e268 = d2_;
+            let _e270 = d2_;
+            let _e271 = r2_;
+            if ((_e268 <= 0.00000000000000000001f) || (_e270 >= _e271)) {
                 continue;
             }
-            let _e273 = delta;
-            let _e274 = d2_;
-            toward = (_e273 * inverseSqrt(_e274));
-            let _e277 = d2_;
-            let _e278 = r2_;
-            ratio = (_e277 / _e278);
-            let _e280 = ratio;
+            let _e274 = delta;
+            let _e275 = d2_;
+            toward = (_e274 * inverseSqrt(_e275));
+            let _e278 = d2_;
+            let _e279 = r2_;
+            ratio = (_e278 / _e279);
             let _e281 = ratio;
-            cutoff = max(0f, (1f - (_e280 * _e281)));
-            let _e285 = cutoff;
+            let _e282 = ratio;
+            cutoff = max(0f, (1f - (_e281 * _e282)));
             let _e286 = cutoff;
-            let _e288 = d2_;
-            attenuation = ((_e285 * _e286) / max(_e288, 0.01f));
-            let _e292 = intensity[3u];
-            if (_e292 > 0.5f) {
-                let _e294 = i_1;
-                param_19 = ((4i * _e294) + 2i);
-                let _e297 = lightTexel_u0028_i1_u003b((&param_19));
-                cone = _e297;
-                let _e298 = i_1;
-                param_20 = ((4i * _e298) + 3i);
-                let _e301 = lightTexel_u0028_i1_u003b((&param_20));
-                outer = _e301.x;
-                let _e303 = cone;
-                let _e305 = toward;
-                angle_1 = dot(_e303.xyz, -(_e305));
-                let _e308 = angle_1;
-                let _e310 = cone[3u];
-                if (_e308 <= _e310) {
+            let _e287 = cutoff;
+            let _e289 = d2_;
+            attenuation = ((_e286 * _e287) / max(_e289, 0.01f));
+            let _e293 = intensity[3u];
+            if (_e293 > 0.5f) {
+                let _e295 = i_1;
+                param_19 = ((4i * _e295) + 2i);
+                let _e298 = lightTexel_u0028_i1_u003b((&param_19));
+                cone = _e298;
+                let _e299 = i_1;
+                param_20 = ((4i * _e299) + 3i);
+                let _e302 = lightTexel_u0028_i1_u003b((&param_20));
+                outer = _e302.x;
+                let _e304 = cone;
+                let _e306 = toward;
+                angle_1 = dot(_e304.xyz, -(_e306));
+                let _e309 = angle_1;
+                let _e311 = cone[3u];
+                if (_e309 <= _e311) {
                     continue;
                 }
-                let _e312 = outer;
-                let _e314 = cone[3u];
-                if (_e312 > _e314) {
-                    let _e317 = cone[3u];
-                    let _e318 = outer;
-                    let _e319 = angle_1;
-                    let _e321 = attenuation;
-                    attenuation = (_e321 * smoothstep(_e317, _e318, _e319));
+                let _e313 = outer;
+                let _e315 = cone[3u];
+                if (_e313 > _e315) {
+                    let _e318 = cone[3u];
+                    let _e319 = outer;
+                    let _e320 = angle_1;
+                    let _e322 = attenuation;
+                    attenuation = (_e322 * smoothstep(_e318, _e319, _e320));
                 }
             }
-            let _e323 = intensity;
-            let _e325 = attenuation;
-            let _e327 = (*ray_1);
-            let _e328 = toward;
-            let _e330 = (*g_1);
-            param_21 = _e330;
-            param_22 = dot(_e327, _e328);
-            let _e331 = phase_u0028_f1_u003b_f1_u003b((&param_21), (&param_22));
-            let _e333 = sum_1;
-            sum_1 = (_e333 + ((_e323.xyz * _e325) * _e331));
+            let _e324 = intensity;
+            let _e326 = attenuation;
+            let _e328 = (*ray_1);
+            let _e329 = toward;
+            let _e331 = (*g_1);
+            param_21 = _e331;
+            param_22 = dot(_e328, _e329);
+            let _e332 = phase_u0028_f1_u003b_f1_u003b((&param_21), (&param_22));
+            let _e334 = sum_1;
+            sum_1 = (_e334 + ((_e324.xyz * _e326) * _e332));
             continue;
         } else {
             break;
         }
         continuing {
-            let _e335 = k;
-            k = (_e335 + 1i);
+            let _e336 = k;
+            k = (_e336 + 1i);
         }
     }
-    let _e337 = sum_1;
-    return _e337;
+    let _e338 = sum_1;
+    return _e338;
 }
 
 fn cloudShadow_u0028_vf3_u003b_vf3_u003b_f1_u003b_vf4_u003b_vf4_u003b(p_6: ptr<function, vec3<f32>>, l: ptr<function, vec3<f32>>, time_2: ptr<function, f32>, layer_2: ptr<function, vec4<f32>>, motion_1: ptr<function, vec4<f32>>) -> f32 {
@@ -645,50 +645,50 @@ fn cloudShadow_u0028_vf3_u003b_vf3_u003b_f1_u003b_vf4_u003b_vf4_u003b(p_6: ptr<f
     var phi_242_: bool;
     var phi_250_: bool;
 
-    let _e124 = (*layer_2)[1u];
-    let _e125 = (_e124 <= 0f);
-    phi_242_ = _e125;
-    if !(_e125) {
-        let _e128 = (*motion_1)[3u];
-        phi_242_ = (_e128 <= 0f);
+    let _e125 = (*layer_2)[1u];
+    let _e126 = (_e125 <= 0f);
+    phi_242_ = _e126;
+    if !(_e126) {
+        let _e129 = (*motion_1)[3u];
+        phi_242_ = (_e129 <= 0f);
     }
-    let _e131 = phi_242_;
-    phi_250_ = _e131;
-    if !(_e131) {
-        let _e134 = (*l)[1u];
-        phi_250_ = (_e134 <= 0.01f);
+    let _e132 = phi_242_;
+    phi_250_ = _e132;
+    if !(_e132) {
+        let _e135 = (*l)[1u];
+        phi_250_ = (_e135 <= 0.01f);
     }
-    let _e137 = phi_250_;
-    if _e137 {
+    let _e138 = phi_250_;
+    if _e138 {
         return 1f;
     }
-    let _e139 = (*layer_2)[0u];
-    let _e141 = (*layer_2)[1u];
-    let _e145 = (*p_6)[1u];
-    let _e148 = (*l)[1u];
-    t_1 = (((_e139 + (0.5f * _e141)) - _e145) / _e148);
-    let _e150 = t_1;
-    if (_e150 <= 0f) {
+    let _e140 = (*layer_2)[0u];
+    let _e142 = (*layer_2)[1u];
+    let _e146 = (*p_6)[1u];
+    let _e149 = (*l)[1u];
+    t_1 = (((_e140 + (0.5f * _e142)) - _e146) / _e149);
+    let _e151 = t_1;
+    if (_e151 <= 0f) {
         return 1f;
     }
-    let _e152 = (*p_6);
-    let _e154 = (*l);
-    let _e156 = t_1;
-    param_23 = (_e152.xz + (_e154.xz * _e156));
-    let _e159 = (*time_2);
-    param_24 = _e159;
-    let _e160 = (*layer_2);
-    param_25 = _e160;
-    let _e161 = (*motion_1);
-    param_26 = _e161;
-    let _e162 = cloudCover_u0028_vf2_u003b_f1_u003b_vf4_u003b_vf4_u003b((&param_23), (&param_24), (&param_25), (&param_26));
-    let _e164 = (*layer_2)[3u];
-    let _e167 = (*layer_2)[1u];
-    let _e171 = (*l)[1u];
-    depth = ((((_e162 * _e164) * _e167) * 0.6f) / _e171);
-    let _e173 = depth;
-    let _e177 = (*motion_1)[3u];
-    return mix(1f, exp(-(_e173)), _e177);
+    let _e153 = (*p_6);
+    let _e155 = (*l);
+    let _e157 = t_1;
+    param_23 = (_e153.xz + (_e155.xz * _e157));
+    let _e160 = (*time_2);
+    param_24 = _e160;
+    let _e161 = (*layer_2);
+    param_25 = _e161;
+    let _e162 = (*motion_1);
+    param_26 = _e162;
+    let _e163 = cloudCover_u0028_vf2_u003b_f1_u003b_vf4_u003b_vf4_u003b((&param_23), (&param_24), (&param_25), (&param_26));
+    let _e165 = (*layer_2)[3u];
+    let _e168 = (*layer_2)[1u];
+    let _e172 = (*l)[1u];
+    depth = ((((_e163 * _e165) * _e168) * 0.6f) / _e172);
+    let _e174 = depth;
+    let _e178 = (*motion_1)[3u];
+    return mix(1f, exp(-(_e174)), _e178);
 }
 
 fn sunShadow_u0028_vf3_u003b(p_7: ptr<function, vec3<f32>>) -> f32 {
@@ -706,133 +706,133 @@ fn sunShadow_u0028_vf3_u003b(p_7: ptr<function, vec3<f32>>) -> f32 {
     var phi_976_: bool;
     var phi_983_: bool;
 
-    let _e124 = unnamed.cascadeView[3u];
-    count_2 = i32(_e124);
-    let _e126 = count_2;
-    if (_e126 == 0i) {
-        let _e130 = unnamed_1.fogMatrices[1i];
-        let _e131 = (*p_7);
-        c_2 = (_e130 * vec4<f32>(_e131.x, _e131.y, _e131.z, 1f));
-        let _e137 = c_2;
-        let _e140 = c_2[3u];
-        q_2 = (_e137.xyz / vec3(_e140));
-        let _e143 = q_2;
-        uv = ((_e143.xy * 0.5f) + vec2(0.5f));
-        let _e149 = uv[1u];
-        uv[1u] = (1f - _e149);
-        let _e152 = uv;
-        let _e154 = any((_e152 < vec2<f32>(0f, 0f)));
-        phi_885_ = _e154;
-        if !(_e154) {
-            let _e156 = uv;
-            phi_885_ = any((_e156 > vec2<f32>(1f, 1f)));
+    let _e125 = unnamed.cascadeView[3u];
+    count_2 = i32(_e125);
+    let _e127 = count_2;
+    if (_e127 == 0i) {
+        let _e131 = unnamed_1.fogMatrices[1i];
+        let _e132 = (*p_7);
+        c_2 = (_e131 * vec4<f32>(_e132.x, _e132.y, _e132.z, 1f));
+        let _e138 = c_2;
+        let _e141 = c_2[3u];
+        q_2 = (_e138.xyz / vec3(_e141));
+        let _e144 = q_2;
+        uv = ((_e144.xy * 0.5f) + vec2(0.5f));
+        let _e150 = uv[1u];
+        uv[1u] = (1f - _e150);
+        let _e153 = uv;
+        let _e155 = any((_e153 < vec2<f32>(0f, 0f)));
+        phi_885_ = _e155;
+        if !(_e155) {
+            let _e157 = uv;
+            phi_885_ = any((_e157 > vec2<f32>(1f, 1f)));
         }
-        let _e160 = phi_885_;
-        phi_892_ = _e160;
-        if !(_e160) {
-            let _e163 = q_2[2u];
-            phi_892_ = (_e163 > 1f);
+        let _e161 = phi_885_;
+        phi_892_ = _e161;
+        if !(_e161) {
+            let _e164 = q_2[2u];
+            phi_892_ = (_e164 > 1f);
         }
-        let _e166 = phi_892_;
-        if _e166 {
+        let _e167 = phi_892_;
+        if _e167 {
             return 1f;
         }
-        let _e168 = q_2[2u];
-        let _e170 = uv;
-        let _e171 = textureSampleLevel(shadowMapTexture, shadowMapSampler, _e170, 0f);
-        return step((_e168 - 0.0015f), _e171.x);
+        let _e169 = q_2[2u];
+        let _e171 = uv;
+        let _e172 = textureSampleLevel(shadowMapTexture, shadowMapSampler, _e171, 0f);
+        return step((_e169 - 0.0015f), _e172.x);
     }
-    let _e174 = (*p_7);
-    let _e177 = unnamed_1.fogData[0i];
-    let _e181 = unnamed.cascadeView;
-    depth_1 = dot((_e174 - _e177.xyz), _e181.xyz);
+    let _e175 = (*p_7);
+    let _e178 = unnamed_1.fogData[0i];
+    let _e182 = unnamed.cascadeView;
+    depth_1 = dot((_e175 - _e178.xyz), _e182.xyz);
     i_2 = 0i;
     loop {
-        let _e184 = i_2;
-        if (_e184 < 4i) {
-            let _e186 = i_2;
-            let _e187 = count_2;
-            if (_e186 >= _e187) {
+        let _e185 = i_2;
+        if (_e185 < 4i) {
+            let _e187 = i_2;
+            let _e188 = count_2;
+            if (_e187 >= _e188) {
                 break;
             }
-            let _e189 = depth_1;
-            let _e190 = i_2;
-            let _e193 = unnamed.cascadeSplits[_e190];
-            if (_e189 > _e193) {
+            let _e190 = depth_1;
+            let _e191 = i_2;
+            let _e194 = unnamed.cascadeSplits[_e191];
+            if (_e190 > _e194) {
                 continue;
             }
-            let _e195 = i_2;
-            let _e198 = unnamed.cascadeMatrices[_e195];
-            let _e199 = (*p_7);
-            c_3 = (_e198 * vec4<f32>(_e199.x, _e199.y, _e199.z, 1f));
-            let _e205 = c_3;
-            uv_1 = ((_e205.xy * 0.5f) + vec2(0.5f));
-            let _e211 = uv_1[1u];
-            uv_1[1u] = (1f - _e211);
-            let _e214 = uv_1;
-            let _e216 = any((_e214 < vec2<f32>(0f, 0f)));
-            phi_976_ = _e216;
-            if !(_e216) {
-                let _e218 = uv_1;
-                phi_976_ = any((_e218 > vec2<f32>(1f, 1f)));
+            let _e196 = i_2;
+            let _e199 = unnamed.cascadeMatrices[_e196];
+            let _e200 = (*p_7);
+            c_3 = (_e199 * vec4<f32>(_e200.x, _e200.y, _e200.z, 1f));
+            let _e206 = c_3;
+            uv_1 = ((_e206.xy * 0.5f) + vec2(0.5f));
+            let _e212 = uv_1[1u];
+            uv_1[1u] = (1f - _e212);
+            let _e215 = uv_1;
+            let _e217 = any((_e215 < vec2<f32>(0f, 0f)));
+            phi_976_ = _e217;
+            if !(_e217) {
+                let _e219 = uv_1;
+                phi_976_ = any((_e219 > vec2<f32>(1f, 1f)));
             }
-            let _e222 = phi_976_;
-            phi_983_ = _e222;
-            if !(_e222) {
-                let _e225 = c_3[2u];
-                phi_983_ = (_e225 > 1f);
+            let _e223 = phi_976_;
+            phi_983_ = _e223;
+            if !(_e223) {
+                let _e226 = c_3[2u];
+                phi_983_ = (_e226 > 1f);
             }
-            let _e228 = phi_983_;
-            if _e228 {
+            let _e229 = phi_983_;
+            if _e229 {
                 return 1f;
             }
-            let _e230 = c_3[2u];
-            let _e231 = i_2;
-            let _e234 = unnamed.cascadeTexels[_e231];
-            let _e236 = i_2;
-            let _e239 = unnamed.cascadeDepths[_e236];
-            z = (_e230 - ((1.5f * _e234) / _e239));
-            let _e242 = z;
-            let _e243 = i_2;
-            let _e246 = uv_1[0u];
-            let _e248 = count_2;
-            let _e252 = uv_1[1u];
-            let _e254 = textureSampleLevel(shadowMapTexture, shadowMapSampler, vec2<f32>(((f32(_e243) + _e246) / f32(_e248)), _e252), 0f);
-            return step(_e242, _e254.x);
+            let _e231 = c_3[2u];
+            let _e232 = i_2;
+            let _e235 = unnamed.cascadeTexels[_e232];
+            let _e237 = i_2;
+            let _e240 = unnamed.cascadeDepths[_e237];
+            z = (_e231 - ((1.5f * _e235) / _e240));
+            let _e243 = z;
+            let _e244 = i_2;
+            let _e247 = uv_1[0u];
+            let _e249 = count_2;
+            let _e253 = uv_1[1u];
+            let _e255 = textureSampleLevel(shadowMapTexture, shadowMapSampler, vec2<f32>(((f32(_e244) + _e247) / f32(_e249)), _e253), 0f);
+            return step(_e243, _e255.x);
         } else {
             break;
         }
         continuing {
-            let _e257 = i_2;
-            i_2 = (_e257 + 1i);
+            let _e258 = i_2;
+            i_2 = (_e258 + 1i);
         }
     }
     return 1f;
 }
 
 fn dither_u0028_vf2_u003b(p_8: ptr<function, vec2<f32>>) -> f32 {
-    let _e113 = (*p_8);
-    return fract((52.982918f * fract(dot(_e113, vec2<f32>(0.06711056f, 0.00583715f)))));
+    let _e114 = (*p_8);
+    return fract((52.982918f * fract(dot(_e114, vec2<f32>(0.06711056f, 0.00583715f)))));
 }
 
 fn unitOr_u0028_vf3_u003b_vf3_u003b(v: ptr<function, vec3<f32>>, fallback: ptr<function, vec3<f32>>) -> vec3<f32> {
     var length2_: f32;
     var local_2: vec3<f32>;
 
-    let _e116 = (*v);
     let _e117 = (*v);
-    length2_ = dot(_e116, _e117);
-    let _e119 = length2_;
-    if (_e119 > 0.00000000000000000001f) {
-        let _e121 = (*v);
-        let _e122 = length2_;
-        local_2 = (_e121 * inverseSqrt(_e122));
+    let _e118 = (*v);
+    length2_ = dot(_e117, _e118);
+    let _e120 = length2_;
+    if (_e120 > 0.00000000000000000001f) {
+        let _e122 = (*v);
+        let _e123 = length2_;
+        local_2 = (_e122 * inverseSqrt(_e123));
     } else {
-        let _e125 = (*fallback);
-        local_2 = _e125;
+        let _e126 = (*fallback);
+        local_2 = _e126;
     }
-    let _e126 = local_2;
-    return _e126;
+    let _e127 = local_2;
+    return _e127;
 }
 
 fn main_1() {
@@ -956,525 +956,528 @@ fn main_1() {
     var phi_1395_: bool;
     var phi_1474_: bool;
     var phi_1610_: bool;
-    var phi_1764_: bool;
+    var phi_1768_: bool;
 
-    let _e229 = textureDimensions(sceneDepthTexture, 0i);
-    size = vec2<i32>(_e229);
-    let _e231 = gl_FragCoord_1;
-    let _e234 = size;
-    texel = min(vec2<i32>(_e231.xy), (_e234 - vec2(1i)));
-    let _e238 = gl_FragCoord_1;
-    let _e240 = size;
-    ndc = (((_e238.xy / vec2<f32>(_e240)) * 2f) - vec2(1f));
-    let _e247 = ndc[1u];
-    ndc[1u] = -(_e247);
-    let _e250 = texel;
-    let _e251 = textureLoad(sceneDepthTexture, _e250, 0i);
-    d_1 = _e251.x;
-    let _e253 = d_1;
-    sky_1 = (_e253 >= 0.9999998f);
-    let _e257 = unnamed_1.fogMatrices[0i];
-    let _e258 = ndc;
-    let _e259 = d_1;
-    hit = (_e257 * vec4<f32>(_e258.x, _e258.y, _e259, 1f));
-    let _e266 = unnamed_1.fogData[0i];
-    eye_1 = _e266.xyz;
-    let _e270 = unnamed_1.fogData[1i];
-    param_27 = _e270.xyz;
+    let _e230 = textureDimensions(sceneDepthTexture, 0i);
+    size = vec2<i32>(_e230);
+    let _e232 = gl_FragCoord_1;
+    let _e235 = size;
+    texel = min(vec2<i32>(_e232.xy), (_e235 - vec2(1i)));
+    let _e239 = gl_FragCoord_1;
+    let _e241 = size;
+    ndc = (((_e239.xy / vec2<f32>(_e241)) * 2f) - vec2(1f));
+    let _e248 = ndc[1u];
+    ndc[1u] = -(_e248);
+    let _e251 = texel;
+    let _e252 = textureLoad(sceneDepthTexture, _e251, 0i);
+    d_1 = _e252.x;
+    let _e254 = d_1;
+    sky_1 = (_e254 >= 0.9999998f);
+    let _e258 = unnamed_1.fogMatrices[0i];
+    let _e259 = ndc;
+    let _e260 = d_1;
+    hit = (_e258 * vec4<f32>(_e259.x, _e259.y, _e260, 1f));
+    let _e267 = unnamed_1.fogData[0i];
+    eye_1 = _e267.xyz;
+    let _e271 = unnamed_1.fogData[1i];
+    param_27 = _e271.xyz;
     param_28 = vec3<f32>(0f, 0f, 0f);
-    let _e272 = unitOr_u0028_vf3_u003b_vf3_u003b((&param_27), (&param_28));
-    l_1 = _e272;
-    let _e273 = l_1;
+    let _e273 = unitOr_u0028_vf3_u003b_vf3_u003b((&param_27), (&param_28));
+    l_1 = _e273;
     let _e274 = l_1;
-    if (dot(_e273, _e274) > 0f) {
-        let _e280 = unnamed_1.fogData[4i][0u];
-        local_3 = _e280;
+    let _e275 = l_1;
+    if (dot(_e274, _e275) > 0f) {
+        let _e281 = unnamed_1.fogData[4i][0u];
+        local_3 = _e281;
     } else {
         local_3 = 0f;
     }
-    let _e281 = local_3;
-    sunScale = _e281;
-    let _e282 = hit;
-    let _e285 = hit[3u];
-    let _e288 = eye_1;
-    path = ((_e282.xyz / vec3(_e285)) - _e288);
-    let _e290 = path;
-    dist_1 = length(_e290);
-    let _e292 = dist_1;
-    let _e294 = !((_e292 > 0.00001f));
-    phi_1395_ = _e294;
-    if !(_e294) {
-        let _e296 = dist_1;
-        phi_1395_ = !((_e296 < 1000000000000000000000000000000f));
+    let _e282 = local_3;
+    sunScale = _e282;
+    let _e283 = hit;
+    let _e286 = hit[3u];
+    let _e289 = eye_1;
+    path = ((_e283.xyz / vec3(_e286)) - _e289);
+    let _e291 = path;
+    dist_1 = length(_e291);
+    let _e293 = dist_1;
+    let _e295 = !((_e293 > 0.00001f));
+    phi_1395_ = _e295;
+    if !(_e295) {
+        let _e297 = dist_1;
+        phi_1395_ = !((_e297 < 1000000000000000000000000000000f));
     }
-    let _e300 = phi_1395_;
-    if _e300 {
+    let _e301 = phi_1395_;
+    if _e301 {
         pixel = vec4<f32>(0f, 0f, 0f, 1f);
         return;
     }
-    let _e301 = path;
-    let _e302 = dist_1;
-    ray_2 = (_e301 / vec3(_e302));
-    let _e308 = unnamed_1.fogData[0i][3u];
-    time_3 = _e308;
-    let _e312 = unnamed_1.fogData[3i][2u];
-    g_2 = _e312;
-    let _e313 = dist_1;
-    let _e317 = unnamed_1.fogData[3i][3u];
-    limit = min(_e313, _e317);
-    let _e322 = unnamed_1.fogData[4i][2u];
-    steps = max(i32(_e322), 1i);
-    let _e325 = gl_FragCoord_1;
-    rows = _e325.xy;
-    let _e328 = size[1u];
-    let _e331 = rows[1u];
-    rows[1u] = (f32(_e328) - _e331);
-    let _e334 = limit;
-    let _e335 = steps;
-    dt = (_e334 / f32(_e335));
-    let _e338 = rows;
-    param_29 = _e338;
-    let _e339 = dither_u0028_vf2_u003b((&param_29));
-    offset = _e339;
-    let _e342 = unnamed.localLights[1i];
-    grid_1 = _e342;
-    let _e343 = ndc;
-    let _e347 = grid_1;
-    let _e351 = grid_1;
-    tile_1 = vec2<i32>(clamp(floor((((_e343 * 0.5f) + vec2(0.5f)) * _e347.xy)), vec2<f32>(0f, 0f), max((_e351.xy - vec2(1f)), vec2<f32>(0f, 0f))));
-    let _e361 = unnamed_1.fogData[5i][3u];
-    volumes = i32(_e361);
-    let _e366 = unnamed_1.fogData[6i][1u];
-    let _e367 = (_e366 > 0f);
-    phi_1474_ = _e367;
-    if _e367 {
-        let _e371 = unnamed_1.fogData[7i][3u];
-        phi_1474_ = (_e371 > 0f);
+    let _e302 = path;
+    let _e303 = dist_1;
+    ray_2 = (_e302 / vec3(_e303));
+    let _e309 = unnamed_1.fogData[0i][3u];
+    time_3 = _e309;
+    let _e313 = unnamed_1.fogData[3i][2u];
+    g_2 = _e313;
+    let _e314 = dist_1;
+    let _e318 = unnamed_1.fogData[3i][3u];
+    limit = min(_e314, _e318);
+    let _e323 = unnamed_1.fogData[4i][2u];
+    steps = max(i32(_e323), 1i);
+    let _e326 = gl_FragCoord_1;
+    rows = _e326.xy;
+    let _e329 = size[1u];
+    let _e332 = rows[1u];
+    rows[1u] = (f32(_e329) - _e332);
+    let _e335 = limit;
+    let _e336 = steps;
+    dt = (_e335 / f32(_e336));
+    let _e339 = rows;
+    param_29 = _e339;
+    let _e340 = dither_u0028_vf2_u003b((&param_29));
+    offset = _e340;
+    let _e343 = unnamed.localLights[1i];
+    grid_1 = _e343;
+    let _e344 = ndc;
+    let _e348 = grid_1;
+    let _e352 = grid_1;
+    tile_1 = vec2<i32>(clamp(floor((((_e344 * 0.5f) + vec2(0.5f)) * _e348.xy)), vec2<f32>(0f, 0f), max((_e352.xy - vec2(1f)), vec2<f32>(0f, 0f))));
+    let _e362 = unnamed_1.fogData[5i][3u];
+    volumes = i32(_e362);
+    let _e367 = unnamed_1.fogData[6i][1u];
+    let _e368 = (_e367 > 0f);
+    phi_1474_ = _e368;
+    if _e368 {
+        let _e372 = unnamed_1.fogData[7i][3u];
+        phi_1474_ = (_e372 > 0f);
     }
-    let _e374 = phi_1474_;
-    clouds = _e374;
-    let _e375 = sunScale;
-    let _e377 = ray_2;
-    let _e378 = l_1;
-    let _e380 = g_2;
-    param_30 = _e380;
-    param_31 = dot(_e377, _e378);
-    let _e381 = phase_u0028_f1_u003b_f1_u003b((&param_30), (&param_31));
-    sunPhase = ((3.1415927f * _e375) * _e381);
-    let _e386 = unnamed.weatherData[0i][3u];
-    let _e391 = unnamed.weatherData[2i][2u];
-    haze = ((0.012f * _e386) + (0.03f * _e391));
+    let _e375 = phi_1474_;
+    clouds = _e375;
+    let _e376 = sunScale;
+    let _e378 = ray_2;
+    let _e379 = l_1;
+    let _e381 = g_2;
+    param_30 = _e381;
+    param_31 = dot(_e378, _e379);
+    let _e382 = phase_u0028_f1_u003b_f1_u003b((&param_30), (&param_31));
+    sunPhase = ((3.1415927f * _e376) * _e382);
+    let _e387 = unnamed.weatherData[0i][3u];
+    let _e392 = unnamed.weatherData[2i][2u];
+    haze = ((0.012f * _e387) + (0.03f * _e392));
     scattered = vec3<f32>(0f, 0f, 0f);
     transmittance = 1f;
     k_1 = 0i;
     loop {
-        let _e394 = k_1;
-        if (_e394 < 256i) {
-            let _e396 = k_1;
-            let _e397 = steps;
-            if (_e396 >= _e397) {
+        let _e395 = k_1;
+        if (_e395 < 256i) {
+            let _e397 = k_1;
+            let _e398 = steps;
+            if (_e397 >= _e398) {
                 break;
             }
-            let _e399 = k_1;
-            let _e401 = offset;
-            let _e403 = dt;
-            t_2 = ((f32(_e399) + _e401) * _e403);
-            let _e405 = eye_1;
-            let _e406 = ray_2;
-            let _e407 = t_2;
-            p_9 = (_e405 + (_e406 * _e407));
-            let _e413 = unnamed_1.fogData[2i][3u];
-            let _e417 = unnamed_1.fogData[3i][1u];
-            let _e420 = p_9[1u];
-            let _e424 = unnamed_1.fogData[3i][0u];
-            fog = (_e413 * exp((-(_e417) * max((_e420 - _e424), 0f))));
-            let _e430 = haze;
-            if (_e430 > 0f) {
-                let _e432 = haze;
-                let _e433 = p_9;
-                param_32 = _e433;
-                let _e434 = shelterCover_u0028_vf3_u003b((&param_32));
-                let _e437 = fog;
-                fog = (_e437 + (_e432 * (1f - _e434)));
+            let _e400 = k_1;
+            let _e402 = offset;
+            let _e404 = dt;
+            t_2 = ((f32(_e400) + _e402) * _e404);
+            let _e406 = eye_1;
+            let _e407 = ray_2;
+            let _e408 = t_2;
+            p_9 = (_e406 + (_e407 * _e408));
+            let _e414 = unnamed_1.fogData[2i][3u];
+            let _e418 = unnamed_1.fogData[3i][1u];
+            let _e421 = p_9[1u];
+            let _e425 = unnamed_1.fogData[3i][0u];
+            fog = (_e414 * exp((-(_e418) * max((_e421 - _e425), 0f))));
+            let _e431 = haze;
+            if (_e431 > 0f) {
+                let _e433 = haze;
+                let _e434 = p_9;
+                param_32 = _e434;
+                let _e435 = shelterCover_u0028_vf3_u003b((&param_32));
+                let _e438 = fog;
+                fog = (_e438 + (_e433 * (1f - _e435)));
             }
-            let _e439 = fog;
-            extinction = _e439;
-            let _e442 = unnamed_1.fogData[2i];
-            let _e444 = fog;
-            albedo = (_e442.xyz * _e444);
+            let _e440 = fog;
+            extinction = _e440;
+            let _e443 = unnamed_1.fogData[2i];
+            let _e445 = fog;
+            albedo = (_e443.xyz * _e445);
             v_1 = 0i;
             loop {
-                let _e446 = v_1;
-                if (_e446 < 8i) {
-                    let _e448 = v_1;
-                    let _e449 = volumes;
-                    if (_e448 >= _e449) {
+                let _e447 = v_1;
+                if (_e447 < 8i) {
+                    let _e449 = v_1;
+                    let _e450 = volumes;
+                    if (_e449 >= _e450) {
                         break;
                     }
-                    let _e451 = v_1;
-                    let _e456 = unnamed_1.fogData[(8i + (3i * _e451))];
-                    sphere = _e456;
-                    let _e457 = v_1;
-                    let _e462 = unnamed_1.fogData[(9i + (3i * _e457))];
-                    material = _e462;
-                    let _e463 = p_9;
-                    let _e464 = sphere;
-                    local_4 = (_e463 - _e464.xyz);
-                    let _e467 = local_4;
+                    let _e452 = v_1;
+                    let _e457 = unnamed_1.fogData[(8i + (3i * _e452))];
+                    sphere = _e457;
+                    let _e458 = v_1;
+                    let _e463 = unnamed_1.fogData[(9i + (3i * _e458))];
+                    material = _e463;
+                    let _e464 = p_9;
+                    let _e465 = sphere;
+                    local_4 = (_e464 - _e465.xyz);
                     let _e468 = local_4;
-                    let _e471 = sphere[3u];
-                    let _e473 = sphere[3u];
-                    r2_1 = (dot(_e467, _e468) / (_e471 * _e473));
-                    let _e476 = r2_1;
-                    let _e477 = (_e476 >= 1f);
-                    phi_1610_ = _e477;
-                    if !(_e477) {
-                        let _e480 = material[3u];
-                        phi_1610_ = (_e480 <= 0f);
+                    let _e469 = local_4;
+                    let _e472 = sphere[3u];
+                    let _e474 = sphere[3u];
+                    r2_1 = (dot(_e468, _e469) / (_e472 * _e474));
+                    let _e477 = r2_1;
+                    let _e478 = (_e477 >= 1f);
+                    phi_1610_ = _e478;
+                    if !(_e478) {
+                        let _e481 = material[3u];
+                        phi_1610_ = (_e481 <= 0f);
                     }
-                    let _e483 = phi_1610_;
-                    if _e483 {
+                    let _e484 = phi_1610_;
+                    if _e484 {
                         continue;
                     }
-                    let _e484 = local_4;
-                    let _e485 = v_1;
-                    let _e490 = unnamed_1.fogData[(10i + (3i * _e485))];
-                    let _e492 = time_3;
-                    let _e496 = sphere[3u];
-                    w = ((_e484 - (_e490.xyz * _e492)) * (3f / _e496));
-                    let _e499 = w;
-                    param_33 = (_e499.xz + vec2(1.7f));
-                    let _e503 = noise2_u0028_vf2_u003b((&param_33));
-                    let _e504 = w;
-                    param_34 = ((_e504.xy * 1.3f) + vec2(4.1f));
-                    let _e509 = noise2_u0028_vf2_u003b((&param_34));
-                    billow = (0.5f * (_e503 + _e509));
-                    let _e513 = material[3u];
-                    let _e514 = r2_1;
-                    let _e517 = r2_1;
-                    let _e520 = billow;
-                    density = (((_e513 * (1f - _e514)) * (1f - _e517)) * (0.3f + (1.4f * _e520)));
-                    let _e524 = density;
-                    let _e525 = extinction;
-                    extinction = (_e525 + _e524);
-                    let _e527 = material;
-                    let _e529 = density;
-                    let _e531 = albedo;
-                    albedo = (_e531 + (_e527.xyz * _e529));
+                    let _e485 = local_4;
+                    let _e486 = v_1;
+                    let _e491 = unnamed_1.fogData[(10i + (3i * _e486))];
+                    let _e493 = time_3;
+                    let _e497 = sphere[3u];
+                    w = ((_e485 - (_e491.xyz * _e493)) * (3f / _e497));
+                    let _e500 = w;
+                    param_33 = (_e500.xz + vec2(1.7f));
+                    let _e504 = noise2_u0028_vf2_u003b((&param_33));
+                    let _e505 = w;
+                    param_34 = ((_e505.xy * 1.3f) + vec2(4.1f));
+                    let _e510 = noise2_u0028_vf2_u003b((&param_34));
+                    billow = (0.5f * (_e504 + _e510));
+                    let _e514 = material[3u];
+                    let _e515 = r2_1;
+                    let _e518 = r2_1;
+                    let _e521 = billow;
+                    density = (((_e514 * (1f - _e515)) * (1f - _e518)) * (0.3f + (1.4f * _e521)));
+                    let _e525 = density;
+                    let _e526 = extinction;
+                    extinction = (_e526 + _e525);
+                    let _e528 = material;
+                    let _e530 = density;
+                    let _e532 = albedo;
+                    albedo = (_e532 + (_e528.xyz * _e530));
                     continue;
                 } else {
                     break;
                 }
                 continuing {
-                    let _e533 = v_1;
-                    v_1 = (_e533 + 1i);
+                    let _e534 = v_1;
+                    v_1 = (_e534 + 1i);
                 }
             }
-            let _e535 = extinction;
-            if (_e535 <= 0.0000001f) {
+            let _e536 = extinction;
+            if (_e536 <= 0.0000001f) {
                 continue;
             }
-            let _e537 = p_9;
-            param_35 = _e537;
-            let _e538 = sunShadow_u0028_vf3_u003b((&param_35));
-            sun = _e538;
-            let _e539 = clouds;
-            let _e540 = sun;
-            if (_e539 && (_e540 > 0f)) {
-                let _e543 = p_9;
-                param_36 = _e543;
-                let _e544 = l_1;
-                param_37 = _e544;
-                let _e545 = time_3;
-                param_38 = _e545;
-                let _e548 = unnamed_1.fogData[6i];
-                param_39 = _e548;
-                let _e551 = unnamed_1.fogData[7i];
-                param_40 = _e551;
-                let _e552 = cloudShadow_u0028_vf3_u003b_vf3_u003b_f1_u003b_vf4_u003b_vf4_u003b((&param_36), (&param_37), (&param_38), (&param_39), (&param_40));
-                let _e553 = sun;
-                sun = (_e553 * _e552);
+            let _e538 = p_9;
+            param_35 = _e538;
+            let _e539 = sunShadow_u0028_vf3_u003b((&param_35));
+            sun = _e539;
+            let _e540 = clouds;
+            let _e541 = sun;
+            if (_e540 && (_e541 > 0f)) {
+                let _e544 = p_9;
+                param_36 = _e544;
+                let _e545 = l_1;
+                param_37 = _e545;
+                let _e546 = time_3;
+                param_38 = _e546;
+                let _e549 = unnamed_1.fogData[6i];
+                param_39 = _e549;
+                let _e552 = unnamed_1.fogData[7i];
+                param_40 = _e552;
+                let _e553 = cloudShadow_u0028_vf3_u003b_vf3_u003b_f1_u003b_vf4_u003b_vf4_u003b((&param_36), (&param_37), (&param_38), (&param_39), (&param_40));
+                let _e554 = sun;
+                sun = (_e554 * _e553);
             }
-            let _e555 = sunPhase;
-            let _e556 = sun;
-            let _e561 = unnamed_1.fogData[5i];
-            light = (vec3((_e555 * _e556)) + _e561.xyz);
-            let _e567 = unnamed_1.fogData[4i][1u];
-            if (_e567 > 0f) {
-                let _e572 = unnamed_1.fogData[4i][1u];
-                let _e573 = p_9;
-                param_41 = _e573;
-                let _e574 = t_2;
-                param_42 = _e574;
-                let _e575 = tile_1;
-                param_43 = _e575;
-                let _e576 = ray_2;
-                param_44 = _e576;
-                let _e577 = g_2;
-                param_45 = _e577;
-                let _e578 = localScatter_u0028_vf3_u003b_f1_u003b_vi2_u003b_vf3_u003b_f1_u003b((&param_41), (&param_42), (&param_43), (&param_44), (&param_45));
-                let _e580 = light;
-                light = (_e580 + (_e578 * _e572));
+            let _e556 = sunPhase;
+            let _e557 = sun;
+            let _e561 = unnamed_1.fogData[32i];
+            let _e566 = unnamed_1.fogData[5i];
+            light = ((_e561.xyz * (_e556 * _e557)) + _e566.xyz);
+            let _e572 = unnamed_1.fogData[4i][1u];
+            if (_e572 > 0f) {
+                let _e577 = unnamed_1.fogData[4i][1u];
+                let _e578 = p_9;
+                param_41 = _e578;
+                let _e579 = t_2;
+                param_42 = _e579;
+                let _e580 = tile_1;
+                param_43 = _e580;
+                let _e581 = ray_2;
+                param_44 = _e581;
+                let _e582 = g_2;
+                param_45 = _e582;
+                let _e583 = localScatter_u0028_vf3_u003b_f1_u003b_vi2_u003b_vf3_u003b_f1_u003b((&param_41), (&param_42), (&param_43), (&param_44), (&param_45));
+                let _e585 = light;
+                light = (_e585 + (_e583 * _e577));
             }
-            let _e582 = extinction;
-            let _e584 = dt;
-            fade = exp((-(_e582) * _e584));
-            let _e587 = transmittance;
-            let _e588 = albedo;
-            let _e590 = light;
-            let _e592 = fade;
-            let _e595 = extinction;
-            let _e598 = scattered;
-            scattered = (_e598 + ((((_e588 * _e587) * _e590) * (1f - _e592)) / vec3(_e595)));
-            let _e600 = fade;
-            let _e601 = transmittance;
-            transmittance = (_e601 * _e600);
+            let _e587 = extinction;
+            let _e589 = dt;
+            fade = exp((-(_e587) * _e589));
+            let _e592 = transmittance;
+            let _e593 = albedo;
+            let _e595 = light;
+            let _e597 = fade;
+            let _e600 = extinction;
+            let _e603 = scattered;
+            scattered = (_e603 + ((((_e593 * _e592) * _e595) * (1f - _e597)) / vec3(_e600)));
+            let _e605 = fade;
+            let _e606 = transmittance;
+            transmittance = (_e606 * _e605);
             continue;
         } else {
             break;
         }
         continuing {
-            let _e603 = k_1;
-            k_1 = (_e603 + 1i);
+            let _e608 = k_1;
+            k_1 = (_e608 + 1i);
         }
     }
-    let _e605 = sky_1;
-    let _e606 = clouds;
-    let _e607 = (_e605 && _e606);
-    phi_1764_ = _e607;
-    if _e607 {
-        let _e609 = ray_2[1u];
-        phi_1764_ = (_e609 > 0.01f);
-    }
-    let _e612 = phi_1764_;
+    let _e610 = sky_1;
+    let _e611 = clouds;
+    let _e612 = (_e610 && _e611);
+    phi_1768_ = _e612;
     if _e612 {
-        let _e616 = unnamed_1.fogData[6i][0u];
-        let _e618 = eye_1[1u];
-        let _e621 = ray_2[1u];
-        lo_1 = ((_e616 - _e618) / _e621);
-        let _e626 = unnamed_1.fogData[6i][0u];
-        let _e630 = unnamed_1.fogData[6i][1u];
-        let _e633 = eye_1[1u];
-        let _e636 = ray_2[1u];
-        hi_1 = (((_e626 + _e630) - _e633) / _e636);
-        let _e638 = lo_1;
-        let _e639 = hi_1;
-        start = max(min(_e638, _e639), 0f);
-        let _e642 = lo_1;
-        let _e643 = hi_1;
-        let _e645 = start;
-        let _e649 = unnamed_1.fogData[6i][1u];
-        let _e652 = ray_2[1u];
-        end = min(max(_e642, _e643), (_e645 + ((4f * _e649) / max(_e652, 0.2f))));
-        let _e658 = ray_2[1u];
-        horizon = smoothstep(0.01f, 0.12f, _e658);
-        let _e660 = end;
-        let _e661 = start;
-        let _e663 = horizon;
-        if ((_e660 > _e661) && (_e663 > 0f)) {
-            let _e666 = steps;
-            cloudSteps = max((_e666 / 2i), 4i);
-            let _e669 = end;
-            let _e670 = start;
-            let _e672 = cloudSteps;
-            ct = ((_e669 - _e670) / f32(_e672));
-            let _e675 = sunScale;
-            let _e677 = ray_2;
-            let _e678 = l_1;
+        let _e614 = ray_2[1u];
+        phi_1768_ = (_e614 > 0.01f);
+    }
+    let _e617 = phi_1768_;
+    if _e617 {
+        let _e621 = unnamed_1.fogData[6i][0u];
+        let _e623 = eye_1[1u];
+        let _e626 = ray_2[1u];
+        lo_1 = ((_e621 - _e623) / _e626);
+        let _e631 = unnamed_1.fogData[6i][0u];
+        let _e635 = unnamed_1.fogData[6i][1u];
+        let _e638 = eye_1[1u];
+        let _e641 = ray_2[1u];
+        hi_1 = (((_e631 + _e635) - _e638) / _e641);
+        let _e643 = lo_1;
+        let _e644 = hi_1;
+        start = max(min(_e643, _e644), 0f);
+        let _e647 = lo_1;
+        let _e648 = hi_1;
+        let _e650 = start;
+        let _e654 = unnamed_1.fogData[6i][1u];
+        let _e657 = ray_2[1u];
+        end = min(max(_e647, _e648), (_e650 + ((4f * _e654) / max(_e657, 0.2f))));
+        let _e663 = ray_2[1u];
+        horizon = smoothstep(0.01f, 0.12f, _e663);
+        let _e665 = end;
+        let _e666 = start;
+        let _e668 = horizon;
+        if ((_e665 > _e666) && (_e668 > 0f)) {
+            let _e671 = steps;
+            cloudSteps = max((_e671 / 2i), 4i);
+            let _e674 = end;
+            let _e675 = start;
+            let _e677 = cloudSteps;
+            ct = ((_e674 - _e675) / f32(_e677));
+            let _e680 = sunScale;
+            let _e682 = ray_2;
+            let _e683 = l_1;
             param_46 = 0.5f;
-            param_47 = dot(_e677, _e678);
-            let _e680 = phase_u0028_f1_u003b_f1_u003b((&param_46), (&param_47));
-            cloudPhase = ((3.1415927f * _e675) * (0.12f + _e680));
+            param_47 = dot(_e682, _e683);
+            let _e685 = phase_u0028_f1_u003b_f1_u003b((&param_46), (&param_47));
+            cloudPhase = ((3.1415927f * _e680) * (0.12f + _e685));
             cloudLight = vec3<f32>(0f, 0f, 0f);
             cloudTransmittance = 1f;
             k_2 = 0i;
             loop {
-                let _e683 = k_2;
-                if (_e683 < 128i) {
-                    let _e685 = k_2;
-                    let _e686 = cloudSteps;
-                    if (_e685 >= _e686) {
+                let _e688 = k_2;
+                if (_e688 < 128i) {
+                    let _e690 = k_2;
+                    let _e691 = cloudSteps;
+                    if (_e690 >= _e691) {
                         break;
                     }
-                    let _e688 = eye_1;
-                    let _e689 = ray_2;
-                    let _e690 = start;
-                    let _e691 = k_2;
-                    let _e693 = offset;
-                    let _e695 = ct;
-                    p_10 = (_e688 + (_e689 * (_e690 + ((f32(_e691) + _e693) * _e695))));
-                    let _e701 = p_10[1u];
-                    let _e705 = unnamed_1.fogData[6i][0u];
-                    let _e710 = unnamed_1.fogData[6i][1u];
-                    h_3 = ((_e701 - _e705) / _e710);
-                    let _e712 = p_10;
-                    param_48 = _e712.xz;
-                    let _e714 = time_3;
-                    param_49 = _e714;
-                    let _e717 = unnamed_1.fogData[6i];
-                    param_50 = _e717;
-                    let _e720 = unnamed_1.fogData[7i];
-                    param_51 = _e720;
-                    let _e721 = cloudCover_u0028_vf2_u003b_f1_u003b_vf4_u003b_vf4_u003b((&param_48), (&param_49), (&param_50), (&param_51));
-                    cover_1 = _e721;
-                    let _e722 = horizon;
-                    let _e723 = cover_1;
-                    let _e725 = h_3;
-                    param_52 = _e725;
-                    let _e726 = cloudProfile_u0028_f1_u003b((&param_52));
-                    let _e731 = unnamed_1.fogData[6i][3u];
-                    density_1 = (((_e722 * _e723) * _e726) * _e731);
-                    let _e733 = density_1;
-                    if (_e733 <= 0.0000001f) {
+                    let _e693 = eye_1;
+                    let _e694 = ray_2;
+                    let _e695 = start;
+                    let _e696 = k_2;
+                    let _e698 = offset;
+                    let _e700 = ct;
+                    p_10 = (_e693 + (_e694 * (_e695 + ((f32(_e696) + _e698) * _e700))));
+                    let _e706 = p_10[1u];
+                    let _e710 = unnamed_1.fogData[6i][0u];
+                    let _e715 = unnamed_1.fogData[6i][1u];
+                    h_3 = ((_e706 - _e710) / _e715);
+                    let _e717 = p_10;
+                    param_48 = _e717.xz;
+                    let _e719 = time_3;
+                    param_49 = _e719;
+                    let _e722 = unnamed_1.fogData[6i];
+                    param_50 = _e722;
+                    let _e725 = unnamed_1.fogData[7i];
+                    param_51 = _e725;
+                    let _e726 = cloudCover_u0028_vf2_u003b_f1_u003b_vf4_u003b_vf4_u003b((&param_48), (&param_49), (&param_50), (&param_51));
+                    cover_1 = _e726;
+                    let _e727 = horizon;
+                    let _e728 = cover_1;
+                    let _e730 = h_3;
+                    param_52 = _e730;
+                    let _e731 = cloudProfile_u0028_f1_u003b((&param_52));
+                    let _e736 = unnamed_1.fogData[6i][3u];
+                    density_1 = (((_e727 * _e728) * _e731) * _e736);
+                    let _e738 = density_1;
+                    if (_e738 <= 0.0000001f) {
                         continue;
                     }
-                    let _e735 = cover_1;
-                    let _e739 = unnamed_1.fogData[6i][3u];
-                    let _e744 = unnamed_1.fogData[6i][1u];
-                    let _e746 = h_3;
-                    let _e752 = l_1[1u];
-                    above = (((((_e735 * _e739) * _e744) * max((1f - _e746), 0f)) * 0.6f) / max(_e752, 0.05f));
-                    let _e755 = above;
-                    let _e758 = above;
-                    let _e764 = l_1[1u];
-                    sunlit_1 = (max(exp(-(_e755)), (0.3f * exp((-0.25f * _e758)))) * step(0f, _e764));
-                    let _e767 = cloudPhase;
-                    let _e768 = sunlit_1;
-                    let _e773 = unnamed_1.fogData[5i];
-                    light_1 = (vec3((_e767 * _e768)) + (_e773.xyz * 3f));
-                    let _e777 = density_1;
-                    let _e779 = ct;
-                    s = exp((-(_e777) * _e779));
-                    let _e782 = cloudTransmittance;
-                    let _e783 = light_1;
-                    let _e785 = s;
-                    let _e788 = cloudLight;
-                    cloudLight = (_e788 + ((_e783 * _e782) * (1f - _e785)));
-                    let _e790 = s;
+                    let _e740 = cover_1;
+                    let _e744 = unnamed_1.fogData[6i][3u];
+                    let _e749 = unnamed_1.fogData[6i][1u];
+                    let _e751 = h_3;
+                    let _e757 = l_1[1u];
+                    above = (((((_e740 * _e744) * _e749) * max((1f - _e751), 0f)) * 0.6f) / max(_e757, 0.05f));
+                    let _e760 = above;
+                    let _e763 = above;
+                    let _e769 = l_1[1u];
+                    sunlit_1 = (max(exp(-(_e760)), (0.3f * exp((-0.25f * _e763)))) * step(0f, _e769));
+                    let _e772 = cloudPhase;
+                    let _e773 = sunlit_1;
+                    let _e777 = unnamed_1.fogData[32i];
+                    let _e782 = unnamed_1.fogData[5i];
+                    light_1 = ((_e777.xyz * (_e772 * _e773)) + (_e782.xyz * 3f));
+                    let _e786 = density_1;
+                    let _e788 = ct;
+                    s = exp((-(_e786) * _e788));
                     let _e791 = cloudTransmittance;
-                    cloudTransmittance = (_e791 * _e790);
+                    let _e792 = light_1;
+                    let _e794 = s;
+                    let _e797 = cloudLight;
+                    cloudLight = (_e797 + ((_e792 * _e791) * (1f - _e794)));
+                    let _e799 = s;
+                    let _e800 = cloudTransmittance;
+                    cloudTransmittance = (_e800 * _e799);
                     continue;
                 } else {
                     break;
                 }
                 continuing {
-                    let _e793 = k_2;
-                    k_2 = (_e793 + 1i);
+                    let _e802 = k_2;
+                    k_2 = (_e802 + 1i);
                 }
             }
-            let _e795 = transmittance;
-            let _e796 = cloudLight;
-            let _e798 = scattered;
-            scattered = (_e798 + (_e796 * _e795));
-            let _e800 = cloudTransmittance;
-            let _e801 = transmittance;
-            transmittance = (_e801 * _e800);
+            let _e804 = transmittance;
+            let _e805 = cloudLight;
+            let _e807 = scattered;
+            scattered = (_e807 + (_e805 * _e804));
+            let _e809 = cloudTransmittance;
+            let _e810 = transmittance;
+            transmittance = (_e810 * _e809);
         }
     }
-    let _e806 = unnamed.weatherData[0i][3u];
-    let _e810 = unnamed.weatherData[2i][2u];
-    if ((_e806 + _e810) > 0f) {
-        let _e813 = dist_1;
-        reach = min(_e813, 3f);
-        let _e815 = eye_1;
-        let _e816 = ray_2;
-        let _e817 = reach;
-        near = (_e815 + (_e816 * _e817));
-        let _e822 = unnamed_1.fogData[5i];
-        let _e828 = unnamed.weatherData[1i][2u];
-        let _e831 = unnamed.weatherData[3i];
-        sky_2 = ((_e822.xyz * 3.1415927f) + (_e831.xyz * _e828));
-        let _e835 = near;
-        param_53 = _e835;
-        let _e836 = sunShadow_u0028_vf3_u003b((&param_53));
-        let _e839 = l_1[1u];
-        sunlit_2 = vec3(((0.5f * _e836) * max(_e839, 0f)));
-        let _e843 = clouds;
-        if _e843 {
-            let _e844 = near;
-            param_54 = _e844;
-            let _e845 = l_1;
-            param_55 = _e845;
-            let _e846 = time_3;
-            param_56 = _e846;
-            let _e849 = unnamed_1.fogData[6i];
-            param_57 = _e849;
-            let _e852 = unnamed_1.fogData[7i];
-            param_58 = _e852;
-            let _e853 = cloudShadow_u0028_vf3_u003b_vf3_u003b_f1_u003b_vf4_u003b_vf4_u003b((&param_54), (&param_55), (&param_56), (&param_57), (&param_58));
-            let _e854 = sunlit_2;
-            sunlit_2 = (_e854 * _e853);
+    let _e815 = unnamed.weatherData[0i][3u];
+    let _e819 = unnamed.weatherData[2i][2u];
+    if ((_e815 + _e819) > 0f) {
+        let _e822 = dist_1;
+        reach = min(_e822, 3f);
+        let _e824 = eye_1;
+        let _e825 = ray_2;
+        let _e826 = reach;
+        near = (_e824 + (_e825 * _e826));
+        let _e831 = unnamed_1.fogData[5i];
+        let _e837 = unnamed.weatherData[1i][2u];
+        let _e840 = unnamed.weatherData[3i];
+        sky_2 = ((_e831.xyz * 3.1415927f) + (_e840.xyz * _e837));
+        let _e844 = near;
+        param_53 = _e844;
+        let _e845 = sunShadow_u0028_vf3_u003b((&param_53));
+        let _e848 = l_1[1u];
+        let _e853 = unnamed_1.fogData[32i];
+        sunlit_2 = (_e853.xyz * ((0.5f * _e845) * max(_e848, 0f)));
+        let _e856 = clouds;
+        if _e856 {
+            let _e857 = near;
+            param_54 = _e857;
+            let _e858 = l_1;
+            param_55 = _e858;
+            let _e859 = time_3;
+            param_56 = _e859;
+            let _e862 = unnamed_1.fogData[6i];
+            param_57 = _e862;
+            let _e865 = unnamed_1.fogData[7i];
+            param_58 = _e865;
+            let _e866 = cloudShadow_u0028_vf3_u003b_vf3_u003b_f1_u003b_vf4_u003b_vf4_u003b((&param_54), (&param_55), (&param_56), (&param_57), (&param_58));
+            let _e867 = sunlit_2;
+            sunlit_2 = (_e867 * _e866);
         }
-        let _e859 = unnamed_1.fogData[4i][1u];
-        if (_e859 > 0f) {
-            let _e864 = unnamed_1.fogData[4i][1u];
-            let _e866 = near;
-            param_59 = _e866;
-            let _e867 = reach;
-            param_60 = _e867;
-            let _e868 = tile_1;
-            param_61 = _e868;
-            let _e869 = ray_2;
-            param_62 = _e869;
+        let _e872 = unnamed_1.fogData[4i][1u];
+        if (_e872 > 0f) {
+            let _e877 = unnamed_1.fogData[4i][1u];
+            let _e879 = near;
+            param_59 = _e879;
+            let _e880 = reach;
+            param_60 = _e880;
+            let _e881 = tile_1;
+            param_61 = _e881;
+            let _e882 = ray_2;
+            param_62 = _e882;
             param_63 = 0f;
-            let _e870 = localScatter_u0028_vf3_u003b_f1_u003b_vi2_u003b_vf3_u003b_f1_u003b((&param_59), (&param_60), (&param_61), (&param_62), (&param_63));
-            let _e872 = sky_2;
-            sky_2 = (_e872 + (_e870 * (_e864 * 4f)));
+            let _e883 = localScatter_u0028_vf3_u003b_f1_u003b_vi2_u003b_vf3_u003b_f1_u003b((&param_59), (&param_60), (&param_61), (&param_62), (&param_63));
+            let _e885 = sky_2;
+            sky_2 = (_e885 + (_e883 * (_e877 * 4f)));
         }
-        let _e874 = eye_1;
-        param_64 = _e874;
-        let _e875 = ray_2;
-        param_65 = _e875;
-        let _e876 = dist_1;
-        param_66 = _e876;
-        let _e877 = time_3;
-        param_67 = _e877;
-        let _e878 = sky_2;
-        param_68 = _e878;
-        let _e879 = sunlit_2;
-        param_69 = _e879;
-        let _e880 = precipitation_u0028_vf3_u003b_vf3_u003b_f1_u003b_f1_u003b_vf3_u003b_vf3_u003b((&param_64), (&param_65), (&param_66), (&param_67), (&param_68), (&param_69));
-        drops = _e880;
-        let _e881 = scattered;
-        let _e883 = drops[3u];
-        let _e886 = drops;
-        scattered = ((_e881 * (1f - _e883)) + _e886.xyz);
-        let _e890 = drops[3u];
-        let _e892 = transmittance;
-        transmittance = (_e892 * (1f - _e890));
+        let _e887 = eye_1;
+        param_64 = _e887;
+        let _e888 = ray_2;
+        param_65 = _e888;
+        let _e889 = dist_1;
+        param_66 = _e889;
+        let _e890 = time_3;
+        param_67 = _e890;
+        let _e891 = sky_2;
+        param_68 = _e891;
+        let _e892 = sunlit_2;
+        param_69 = _e892;
+        let _e893 = precipitation_u0028_vf3_u003b_vf3_u003b_f1_u003b_f1_u003b_vf3_u003b_vf3_u003b((&param_64), (&param_65), (&param_66), (&param_67), (&param_68), (&param_69));
+        drops = _e893;
+        let _e894 = scattered;
+        let _e896 = drops[3u];
+        let _e899 = drops;
+        scattered = ((_e894 * (1f - _e896)) + _e899.xyz);
+        let _e903 = drops[3u];
+        let _e905 = transmittance;
+        transmittance = (_e905 * (1f - _e903));
     }
-    let _e894 = scattered;
-    let _e898 = unnamed_1.fogData[1i][3u];
-    radiance = (_e894 * _e898);
-    let _e903 = unnamed_1.fogData[4i][3u];
-    if (_e903 > 0.5f) {
-        let _e905 = radiance;
-        let _e908 = clamp(_e905, vec3(0f), vec3(65504f));
-        let _e909 = transmittance;
-        pixel = vec4<f32>(_e908.x, _e908.y, _e908.z, _e909);
+    let _e907 = scattered;
+    let _e911 = unnamed_1.fogData[1i][3u];
+    radiance = (_e907 * _e911);
+    let _e916 = unnamed_1.fogData[4i][3u];
+    if (_e916 > 0.5f) {
+        let _e918 = radiance;
+        let _e921 = clamp(_e918, vec3(0f), vec3(65504f));
+        let _e922 = transmittance;
+        pixel = vec4<f32>(_e921.x, _e921.y, _e921.z, _e922);
         return;
     }
-    let _e914 = transmittance;
-    coverage = (1f - _e914);
-    let _e916 = coverage;
-    if (_e916 > 0.00001f) {
-        let _e918 = radiance;
-        let _e919 = coverage;
-        param_70 = (_e918 / vec3(_e919));
-        let _e922 = linearToSrgb_u0028_vf3_u003b((&param_70));
-        let _e923 = coverage;
-        local_5 = (_e922 * _e923);
+    let _e927 = transmittance;
+    coverage = (1f - _e927);
+    let _e929 = coverage;
+    if (_e929 > 0.00001f) {
+        let _e931 = radiance;
+        let _e932 = coverage;
+        param_70 = (_e931 / vec3(_e932));
+        let _e935 = linearToSrgb_u0028_vf3_u003b((&param_70));
+        let _e936 = coverage;
+        local_5 = (_e935 * _e936);
     } else {
         local_5 = vec3<f32>(0f, 0f, 0f);
     }
-    let _e925 = local_5;
-    display = _e925;
-    let _e926 = display;
-    let _e927 = offset;
-    let _e930 = coverage;
-    let _e935 = max((_e926 + vec3((((_e927 - 0.5f) / 255f) * _e930))), vec3(0f));
-    let _e936 = transmittance;
-    pixel = vec4<f32>(_e935.x, _e935.y, _e935.z, _e936);
+    let _e938 = local_5;
+    display = _e938;
+    let _e939 = display;
+    let _e940 = offset;
+    let _e943 = coverage;
+    let _e948 = max((_e939 + vec3((((_e940 - 0.5f) / 255f) * _e943))), vec3(0f));
+    let _e949 = transmittance;
+    pixel = vec4<f32>(_e948.x, _e948.y, _e948.z, _e949);
     return;
 }
 
