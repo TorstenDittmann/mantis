@@ -261,9 +261,10 @@ internal sealed class Soundscape
         if (cue.Who is not { } id || Takes.Get("say_" + id.Replace("-", "")) is not { } clip) return;
         _spokenUntil = _clock + (int)(clip.Frames * 60L / clip.Rate) + 12; string word = id[..id.IndexOf('-')]; bool brother = word is "ilie" or "matei" or "toma" && id != "ilie-5", knight = id is "ilie-5" or "mercy-1";
         if (brother || knight) { _now.Add(_rooms.Place(new(clip, cue.At + Vector3.UnitY * 1.7f, 1, 7, 60, AudioGroup.Dialogue) { Priority = 12 }, _ear)); return; }
-        if (word is "hall" or "duel" or "pillars" or "dawn" or "kneel" or "sun") { _now.Add(_rooms.Place(new(clip, cue.At + Vector3.UnitY * 1.7f, 1, 14, 120, AudioGroup.Dialogue) { Priority = 12 }, _ear)); _now.Add(new(clip, null, .22f, Group: AudioGroup.Dialogue) { Priority = 12, Bus = _walls.Name }); return; }
-        _now.Add(new(clip, null, .62f, Group: AudioGroup.Dialogue) { Priority = 12, Bus = _walls.Name });
-        for (int side = -1; side <= 1; side += 2) _later.Add((_clock + (side < 0 ? 3 : 5), new(clip, _ear + new Vector3(side * 5, 2, side), .5f, 5, 40, AudioGroup.Dialogue, side < 0 ? .985f : 1.01f) { Priority = 11, Bus = _walls.Name }));
+        if (word is "hall" or "duel" or "pillars" or "dawn" or "kneel" or "sun") { _now.Add(_rooms.Place(new(clip, cue.At + Vector3.UnitY * 1.7f, .7f, 14, 120, AudioGroup.Dialogue) { Priority = 12 }, _ear)); _now.Add(new(clip, null, .60f, Group: AudioGroup.Dialogue) { Priority = 12 }); return; }
+        // Close and dry for the words, and from the stone for the rest.
+        _now.Add(new(clip, null, .72f, Group: AudioGroup.Dialogue) { Priority = 12 });
+        for (int side = -1; side <= 1; side += 2) _later.Add((_clock + (side < 0 ? 3 : 5), new(clip, _ear + new Vector3(side * 5, 2, side), .34f, 5, 40, AudioGroup.Dialogue, side < 0 ? .985f : 1.01f) { Priority = 11, Bus = _walls.Name }));
     }
 
     private void Step(Vector3 at, float strength, string? who)
