@@ -55,7 +55,7 @@ mantis export web --project samples/FirstLight --out /tmp/first-light
 dotnet run tests/first-light-smoke.cs -- /tmp/first-light
 ```
 
-SMOKE
+All pass, the last one in Chromium on lavapipe with 14 surface functions.
 
 **Remaining**
 

@@ -96,14 +96,14 @@ partial class Film
             var before = scene.Batches.Where(b => b.Passes == RenderPass.Color).ToArray();
             var submitted = before.Select(b => b.Mesh.Indices).ToHashSet();
             var seen = floor.Concat(cliffs).Where(InView).Select(c => c.Rest).ToHashSet();
-            // Each cell in view draws once, at the level of this shot.
-            if (before.Where(b => seen.Contains(b.Instances)).GroupBy(b => b.Instances).Any(g => g.Count() > 1)) throw new Exception("Doubled cell");
+            // Each tile in view draws once, at the level of this shot.
+            if (before.Where(b => seen.Contains(b.Instances)).GroupBy(b => b.Instances).Any(g => g.Count() > 1)) throw new Exception("Doubled tile");
             int early = before.Count(b => b.Instances == unseen);
             Step();
             View(16f / 9);
             if (upcoming.Count != 0) throw new Exception("Upcoming meshes outlived the cut");
-            var cellInstances = floor.Concat(cliffs).Select(c => c.Rest).ToHashSet();
-            var after = scene.Batches.Where(b => b.Passes == RenderPass.Color && cellInstances.Contains(b.Instances)).ToArray();
+            var tileInstances = floor.Concat(cliffs).Select(c => c.Rest).ToHashSet();
+            var after = scene.Batches.Where(b => b.Passes == RenderPass.Color && tileInstances.Contains(b.Instances)).ToArray();
             int late = after.Count(b => !submitted.Contains(b.Mesh.Indices));
             Console.WriteLine($"cut at tick {cut}: {after.Length} batches in view, {early} loaded out of sight, {late} not loaded before");
             if (late != 0) throw new Exception("A cut uploads meshes");
