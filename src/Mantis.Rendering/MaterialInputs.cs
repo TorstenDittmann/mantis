@@ -71,7 +71,7 @@ public sealed class MaterialGlobals
 {
     /// <summary>Most named vec4 values.</summary>
     public const int ValueLimit = 16;
-    /// <summary>Most named textures. Vertex functions cannot read them.</summary>
+    /// <summary>Most named textures.</summary>
     public const int TextureLimit = 2;
 
     private readonly string[] _names, _textureNames;

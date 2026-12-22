@@ -1,7 +1,7 @@
 // Check rain, snow, wet surfaces, puddles and lightning on SDL and the web in a stone yard with a roof:
 // open ground darkens and gains gloss while sheltered ground stays dry, wind drives rain under the roof's
 // edge, puddles mirror the sky and ripple, snow lies on upward faces, falling rain and snow move with
-// time and stop under cover, and a seeded storm repeats the same frame at the same tick.
+// time and stop under cover, streaks, flakes and rings can be had apart, and a seeded storm repeats the same frame at the same tick.
 // Usage: dotnet run tests/weather-smoke.cs -- [--out NEW_DIRECTORY] [--repeats TIMED_DRAWS_PER_FRAME]
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
@@ -10,7 +10,8 @@ using Mantis.TestSupport;
 
 const int Width = 240, Height = 160, Pixels = Width * Height;
 const int DryV = 0, WetV = 1, PuddlesV = 2, SnowV = 3, FlashV = 4, RainV = 5, ClearV = 6, SnowfallV = 7, DrivenV = 8,
-    TimelineV = 9, PorchV = 10, PorchClearV = 11, RipplesV = 12;
+    TimelineV = 9, PorchV = 10, PorchClearV = 11, RipplesV = 12, OwnDropsV = 13, BlackDropsV = 14, BrightDropsV = 15,
+    RingsOnlyV = 16, OwnFlakesV = 17;
 // variant, tick, wind along X
 int[][] frames =
 [
@@ -19,6 +20,7 @@ int[][] frames =
     [DrivenV, 0, 0], [WetV, 0, 6], [PuddlesV, 20, 0],
     [TimelineV, 0, 0], [TimelineV, 900, 0], [TimelineV, 900, 0], [TimelineV, 3600, 0],
     [PorchV, 0, 0], [PorchClearV, 0, 0], [RipplesV, 0, 0], [RipplesV, 20, 0],
+    [OwnDropsV, 0, 3], [BlackDropsV, 0, 3], [BrightDropsV, 0, 3], [RingsOnlyV, 0, 3], [OwnFlakesV, 0, 0],
 ];
 // The frames that each check reads, by their place in the list above.
 const int Dry = 0, Wet = 1, Puddles = 2, Snow = 3, Flash = 4, Driven = 11;
@@ -185,7 +187,7 @@ List<Rgb> Verify(string nativeDir, JsonNode[] results, string? output, bool nati
         Check.That(image.Width == Width && image.Height == Height, (name, n, image.Width, image.Height));
         a.Add(image);
         var stages = results[n]["stages"]!.AsArray().Select(s => ((string)s!).ToLowerInvariant()).ToArray();
-        var falling = frames[n][0] is RainV or ClearV or SnowfallV or TimelineV or PorchV or PorchClearV;
+        var falling = frames[n][0] is RainV or ClearV or SnowfallV or TimelineV or PorchV or PorchClearV or >= OwnDropsV;
         Check.That(stages.Contains("atmosphere") == falling, (name, n, string.Join(",", stages)));
     }
     var lum = a.Select(Luminance).ToArray();
@@ -252,6 +254,25 @@ List<Rgb> Verify(string nativeDir, JsonNode[] results, string? output, bool nati
     Check.That(flakes > 150 && flakesLater > 100, (name, "snowfall", flakes, flakesLater));
     report.Add($"{streaks} streak px, {moved} moved after 3 ticks, {flakes} flake px");
 
+    // Without streaks the haze and the rings stay. Streaks only add light, so black ones change nothing
+    // even in front of the bright wall, and a brighter drop color shows more of them.
+    var (own, black, bright, ringsOnly) = (a[22], a[23], a[24], a[25]);
+    Check.That(own.SameAs(black), (name, "streaks darken the picture", own.MaxChannelDifference(black)));
+    var added = lum[6].Zip(lum[22], (x, y) => x - y).ToArray();
+    Check.That(added.Min() >= -1.01, (name, "darkest streak", added.Min()));
+    var brighter = lum[24].Zip(lum[22], (x, y) => x - y).Sum() / added.Sum();
+    Check.That(brighter > 1.4, (name, "drop color", brighter));
+    var hazed = Enumerable.Range(0, Pixels).Where(p => r.Sky[p]).Average(p => Math.Abs(lum[22][p] - lum[5][p]));
+    Check.That(hazed > .3, (name, "haze without streaks", hazed));
+    // Rings without rain: puddles move against the clear frame and everything else keeps its color.
+    var ringed = Change(ringsOnly, a[5]);
+    var alone = Enumerable.Range(0, Pixels).Count(p => ringed[p] > 3);
+    var elsewhere = Enumerable.Range(0, Pixels).Where(p => r.Kind[p] != 1).Max(p => ringed[p]);
+    Check.That(alone > 100 && elsewhere <= 1, (name, "rings alone", alone, elsewhere));
+    var flakesOff = Fine([.. lum[26].Zip(lum[3], (x, y) => x - y)]).Count(v => v > 6);
+    Check.That(flakesOff < flakes / 5, (name, "flakes off", flakesOff, flakes));
+    report.Add($"drop color 3 adds {brighter:0.0}x the light, {alone} px of rings without rain");
+
     // Under a canopy over the whole yard nothing falls, nothing hazes and the ground stays dry.
     // Rain still hazes the sky above the canopy.
     var solid = Enumerable.Range(0, Pixels).Select(p => r.Kind[p] > 0 && (r.Points[p] - eye).Length < 20).ToArray();
@@ -289,7 +310,7 @@ void Parity(List<Rgb> sdl, List<Rgb> web)
     {
         var over = sdl[n].CountPixelsDifferingBy(web[n], 6);
         // The rasterizers differ (lavapipe and SwiftShader): thin streaks round to different pixels.
-        var limit = Pixels / (frames[n][0] is RainV or SnowfallV or TimelineV or RipplesV ? 25 : 100);
+        var limit = Pixels / (frames[n][0] is RainV or SnowfallV or TimelineV or RipplesV or BrightDropsV ? 25 : 100);
         Check.That(over <= limit, ("SDL vs web", n, string.Join(",", frames[n]), over, sdl[n].MaxChannelDifference(web[n])));
         worst = Math.Max(worst, over);
     }

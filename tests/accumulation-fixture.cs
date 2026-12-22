@@ -61,7 +61,8 @@ internal static partial class Program
         scene.Resolve = effect;
         var moved = new Mesh(Corners, [0, 1, 2, 0, 2, 3])
         {
-            Shading = _mover!.CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)).With("shift", new Vector4(-Away, 1 / Halved))
+            Shading = _mover!.CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)).With("shift", new Vector4(-Away, 5 / Halved))
+                .With("fifth", new TextureMap(new Atlas(1, 1, [0, 51, 0, 255])))
         };
         for (int i = 0; i < Splats.Length; i++)
         {
