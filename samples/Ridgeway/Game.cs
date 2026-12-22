@@ -30,7 +30,6 @@ public sealed class ProjectGame : Game
         new(-9, 49), new(14, 52), new(34, 36), new(56, 22), new(80, 14), Depot], width: 2.6f, shoulder: 2, smoothing: 14);
     private static readonly TerrainPath Cut = new([new(-14, CutFloor, 0), new(14, CutFloor, 0)], width: 8, shoulder: 4);
 
-    internal static float WideHeight(float x, float z) => Cut.Shape(x, z, Height(x, z));
     private static float Height(float x, float z) => Road.Shape(x, z, River.Shape(x, z, Ridge(x, z)));
 
     // The ridge ends at a pass in the north.
@@ -106,7 +105,7 @@ public sealed class ProjectGame : Game
     public int Stage => _stage;
     public Vector3 Place(bool depot) => On(depot ? Depot : Village);
 
-    public override bool IsComplete => _home || Timing.Has("until") && Tick >= Timing.Value("until", 0);
+    public override bool IsComplete => _home;
     public override Replay<GameInput> Replay { get; } = new([new(60, GameInput.Use), new(120, GameInput.Use), new(3600, GameInput.None)]);
 
     private Vector3 On(Vector2 p) => new(p.X, _terrain.Height(p.X, p.Y), p.Y);

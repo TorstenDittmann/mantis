@@ -159,7 +159,7 @@ try
         ? new LiveControls(LocalBindings.Load(project, bind, swap)) : null;
     using var host = new NativeHost(width, height, mode != "play" && !windowed, game.Title, quality)
     {
-        CaptureResidentCounts = Environment.GetEnvironmentVariable("MANTIS_COUNTS") == "1", ProfileFrames = mode == "benchmark" && !windowed, Debug = debug, KeepPixels = pixelX >= 0
+        ProfileFrames = mode == "benchmark" && !windowed, Debug = debug, KeepPixels = pixelX >= 0
     };
     crashes?.Attach(host);
     host.Trace.Detailed = tracePath != null;
