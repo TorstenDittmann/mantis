@@ -60,12 +60,21 @@ internal static class Letters
             }
             x += (wide + gap) * size; if (n == struck - 1) end = x - gap * size;
         }
+        // Strokes of a chisel, driven in from above by somebody who was not careful: grooves that run out to a point at both ends.
         var random = new Random(23);
-        for (int k = 0; k < 13; k++)
+        void Groove(Vector2 a, Vector2 b, float half, float strong)
         {
-            var a = new Vector2(start + (end - start) * (.01f + .98f * (k + random.NextSingle()) / 13), Tall * (.16f + .16f * random.NextSingle())); var b = a + new Vector2((random.NextSingle() - .72f) * Tall * .55f, Tall * (.40f + .22f * random.NextSingle()));
-            int steps = (int)Vector2.Distance(a, b) * 2; float strong = .85f + .15f * random.NextSingle(), thick = Tall * (.010f + .015f * random.NextSingle());
-            for (int i = 0; i <= steps; i++) { float t = i / (float)steps; Stamp(hack, Vector2.Lerp(a, b, t) + new Vector2(Sin(t * 5 + k) * 1.5f, 0), new Vector2(2, -1), thick * (.3f + 1.2f * Sin(PI * Pow(t, .7f))), strong); }
+            var way = b - a; float square = way.LengthSquared(); int left = Math.Max(0, (int)(Min(a.X, b.X) - half - 1)), right = Math.Min(Wide - 1, (int)(Max(a.X, b.X) + half + 1)), top = Math.Max(0, (int)(Min(a.Y, b.Y) - half - 1)), low = Math.Min(Tall - 1, (int)(Max(a.Y, b.Y) + half + 1));
+            for (int v = top; v <= low; v++) for (int u = left; u <= right; u++)
+            {
+                var p = new Vector2(u + .5f, v + .5f) - a; float t = Vector2.Dot(p, way) / square; if (t is <= 0 or >= 1) continue;
+                float wide = half * Pow(Sin(PI * Pow(t, .62f)), .8f) * (.86f + .28f * Noise(v * .22f, u * .05f + 7)); if (wide < .3f) continue; float w = strong * Math.Clamp(1 - (p - way * t).Length() / wide, 0, 1); int i = v * Wide + u; if (w > hack[i]) hack[i] = w;
+            }
+        }
+        for (int k = 0; k < 17; k++)
+        {
+            var a = new Vector2(start + (end - start) * (.03f + .97f * (k + .8f * random.NextSingle()) / 17), Tall * (.13f + .22f * random.NextSingle())); float long_ = Tall * (.34f + .34f * random.NextSingle()), lean = -.34f + .30f * random.NextSingle() + (k % 5 == 3 ? .75f : 0);
+            Groove(a, a + new Vector2(lean * long_, long_), Tall * (.014f + .013f * random.NextSingle()), .8f + .2f * random.NextSingle());
         }
 
         // How deep each point lies inside its letter gives the slope of the brass.
@@ -75,14 +84,14 @@ internal static class Letters
             for (int u = 0; u < Wide; u++)
             {
                 int at = y * Wide + u, o = at * 4; float cover = ink[at], cut = hack[at];
-                float High(int a, int b) { int i = Math.Clamp(b, 0, Tall - 1) * Wide + Math.Clamp(a, 0, Wide - 1); return Sin(Min(1, deep[i] / edge) * PI / 2) * edge * .9f - 7 * hack[i]; }
+                float High(int a, int b) { int i = Math.Clamp(b, 0, Tall - 1) * Wide + Math.Clamp(a, 0, Wide - 1); return Sin(Min(1, deep[i] / edge) * PI / 2) * edge * .9f - Tall * .036f * hack[i]; }
                 var normal = Vector3.Normalize(new((High(u - 1, y) - High(u + 1, y)) / 2, (High(u, y - 1) - High(u, y + 1)) / 2, 1));
                 float grain = Noise(u * .035f, y * .035f) * .6f + Noise(u * .17f, y * .17f) * .4f, light = Max(0, Vector3.Dot(normal, Vector3.Normalize(new(-.45f, -.75f, .55f)))), shine = Pow(Max(0, Vector3.Dot(normal, Vector3.Normalize(new(-.25f, -.5f, .85f)))), 24);
                 float down = y / (float)Tall; var brass = Vector3.Lerp(new(.80f, .62f, .34f), new(.42f, .27f, .13f), Turn.Smooth(.15f, .85f, down)) * (.72f + .5f * grain);
                 var color = brass * (.22f + 1.05f * light) + new Vector3(1, .88f, .62f) * shine * .55f * grain;
-                // A cut shows raw metal on one side and a shadow on the other.
-                color = Vector3.Lerp(color, new Vector3(.95f, .86f, .72f) * (.10f + .9f * Pow(light, 1.6f)), cut * .95f);
-                float alpha = Max(cover, cut * .8f * (.45f + .55f * light)); if (cover < .05f) color = new Vector3(.80f, .74f, .66f) * (.25f + .75f * light);
+                // A cut shows raw metal on the side that faces the light and a shadow on the other.
+                float bare = Turn.Smooth(.02f, .25f, cut); color = Vector3.Lerp(color, new Vector3(1.0f, .86f, .60f) * (.05f + 1.25f * Pow(light, 1.5f)) + new Vector3(1, .95f, .85f) * shine * .5f, bare * .92f);
+                float alpha = cover;
                 for (int c = 0; c < 3; c++) pixels[o + c] = (byte)Math.Clamp(color[c] * 255, 0, 255);
                 pixels[o + 3] = (byte)Math.Clamp(alpha * 255, 0, 255);
             }
