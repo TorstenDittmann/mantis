@@ -112,6 +112,35 @@ public sealed class DetailStreamTests : IDisposable
         Assert.Equal(2, scale, 3);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BlendedLevelsAreNeededUntilTheyHaveDissolved(bool perInstance)
+    {
+        // One pixel of error at 20 units, so the finer level blends until 24.
+        var scene = Looking(Vector3.Zero, -Vector3.UnitZ);
+        float error = 20 * 2 * MathF.Tan(.5f) / 800;
+        scene.LodPixelError = 1;
+        DetailUrgency At(float z, bool blend, bool distance)
+        {
+            var rocks = new ResidentScene();
+            var batch = new Batch(new Mesh(Cube()), [new(Matrix4x4.CreateTranslation(0, 0, -z), Vector4.One)]);
+            var box = new BatchBounds(new(-.5f, -.5f, -z - .5f), new(.5f, .5f, -z + .5f));
+            rocks.Add(batch, [(distance ? new(box, 0, 20) : ResidentRange.Detail(perInstance ? Box : box, 0, error, perInstance)) with { Blend = blend }]);
+            scene.Batches.Clear();
+            rocks.AppendTo(scene);
+            return new DetailView(scene, 1200, 800).Of(scene.Batches[0], 1).Urgency;
+        }
+        foreach (bool distance in new[] { false, true })
+        {
+            Assert.Equal(DetailUrgency.Visible, At(19, false, distance));
+            Assert.Equal(DetailUrgency.Visible, At(19, true, distance));
+            Assert.NotEqual(DetailUrgency.Visible, At(23, false, distance));
+            Assert.Equal(DetailUrgency.Visible, At(23, true, distance));
+            Assert.NotEqual(DetailUrgency.Visible, At(26, true, distance));
+        }
+    }
+
     [Fact]
     public void TextureLevelsCoverTheClosestSurface()
     {

@@ -160,4 +160,180 @@ public class TerrainFoliageTests
         Assert.Throws<ArgumentException>(() => new TerrainFoliage(terrain, new FoliageLayer(scatter, new FoliageLevel(1, Fine))));
         Assert.Throws<ArgumentException>(() => new TerrainFoliage(terrain, new FoliageLayer(scatter, new FoliageLevel(0, Fine)) { Dense = 2 }));
     }
+
+    [Fact]
+    public void ACopyOfTheSamplesGivesTheSamePlants()
+    {
+        var terrain = new Terrain(Hills.Height, .5f);
+        terrain.Load(new(-2, 1));
+        terrain.Deform(new(-20, 20), 6, -4);
+        var scatter = new TerrainScatter(5, .7f, (p, slope) => slope < .5f ? .7f : 0) { MinScale = .5f, MaxScale = 2 };
+        List<ScatterPoint> copy = [], ground = [];
+        scatter.Collect(terrain.Samples(new(-2, 1)).ToArray(), new(-2, 1), .5f, copy);
+        // This path reads the terrain itself.
+        scatter.Collect(terrain, new Vector2(-32, 16), new Vector2(-16, 32), ground);
+        Assert.True(copy.Count > 100);
+        Assert.Equal(ground, copy);
+        Assert.Throws<ArgumentException>(() => scatter.Collect(new float[32 * 32], default, 1, copy));
+        Assert.Throws<OperationCanceledException>(() => scatter.Collect(new float[35 * 35], default, 1, copy, new(true)));
+    }
+
+    private static Scene View(float x, DetailStream details)
+    {
+        var scene = View(x);
+        scene.Details = details;
+        return scene;
+    }
+
+    private static readonly FoliageLevel[] Levels = [new(0, Fine), new(.1f, Coarse)];
+
+    [Fact]
+    public void WorkersPlaceTheSamePlantsWithoutHoldingUpAFrame()
+    {
+        var terrain = Load(150);
+        using var gate = new ManualResetEventSlim();
+        int calls = 0;
+        // Nothing gets done before the gate opens.
+        var held = new TerrainScatter(3, 4, (_, _) => { Interlocked.Increment(ref calls); gate.Wait(); return 1; });
+        var free = new TerrainScatter(3, 4);
+        using var foliage = new TerrainFoliage(terrain, new FoliageLayer(held, Levels) { Reach = 60 }) { Background = true };
+        using var direct = new TerrainFoliage(terrain, new FoliageLayer(free, Levels) { Reach = 60 });
+        var details = new DetailStream { Loads = 2, Ahead = 10 };
+        var scene = View(0, details);
+        foliage.Append(scene);
+        Assert.Empty(scene.Batches);
+        int all = foliage.Waiting;
+        Assert.True(all > 8);
+        foliage.Append(View(0, details));
+        Assert.Equal(all, foliage.Waiting);
+        Assert.InRange(calls, 0, 2);
+
+        gate.Set();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (foliage.Waiting > 0)
+        {
+            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(30));
+            foliage.Append(View(0, details));
+            Thread.Sleep(1);
+        }
+        Scene expected = View(0);
+        scene = View(0, details);
+        direct.Append(expected);
+        foliage.Append(scene);
+        var near = Places(expected, RenderPass.Color);
+        Assert.Subset(Places(scene, RenderPass.Color), near);
+        // Tiles that are about to come into reach follow without a gap.
+        while (foliage.Plants == direct.Plants && clock.Elapsed < TimeSpan.FromSeconds(30))
+        {
+            foliage.Append(View(0, details));
+            Thread.Sleep(1);
+        }
+        Assert.True(foliage.Plants > direct.Plants);
+    }
+
+    [Fact]
+    public void AFrameThatWaitsHasAllItsPlants()
+    {
+        var terrain = Load(150);
+        var layer = new FoliageLayer(new TerrainScatter(3, 4, (_, slope) => slope < 1 ? 1 : 0), Levels) { Reach = 60, Shadow = Coarse, ShadowReach = 30 };
+        using var foliage = new TerrainFoliage(terrain, layer) { Background = true };
+        using var direct = new TerrainFoliage(terrain, layer);
+        var details = new DetailStream { Ahead = 0 };
+        foreach (float x in new[] { 0f, 25, 80, 5 })
+        {
+            // Some tiles are on their way when the waiting frame comes.
+            details.Wait = false;
+            foliage.Append(View(x, details));
+            details.Wait = true;
+            Scene scene = View(x, details), expected = View(x);
+            foliage.Append(scene, 0);
+            direct.Append(expected);
+            Assert.Equal(0, foliage.Waiting);
+            foreach (var pass in new[] { RenderPass.Color, RenderPass.Shadow })
+                Assert.Equal(Near(expected, pass), Near(scene, pass));
+
+            HashSet<Vector3> Near(Scene s, RenderPass pass) => [.. Places(s, pass).Where(p => Vector3.Distance(p, new(x, 5, 0)) < (pass == RenderPass.Color ? 60 : 30))];
+        }
+    }
+
+    [Fact]
+    public void JobsForOldGroundAreDropped()
+    {
+        var terrain = Load();
+        using var gate = new ManualResetEventSlim();
+        int main = Environment.CurrentManagedThreadId;
+        var scatter = new TerrainScatter(3, 4, (_, _) => { if (Environment.CurrentManagedThreadId != main) gate.Wait(); return 1; });
+        using var foliage = new TerrainFoliage(terrain, new FoliageLayer(scatter, Levels) { Reach = 60 }) { Background = true };
+        var details = new DetailStream { Loads = 16 };
+        foliage.Append(View(0, details));
+        int waiting = foliage.Waiting;
+        // The edited tile does not wait for a worker.
+        terrain.Deform(new(16, 16), 6, -12);
+        var scene = View(0, details);
+        foliage.Append(scene);
+        Assert.Equal(waiting - 1, foliage.Waiting);
+        Assert.Equal(Collect(scatter, terrain, [default]).Select(p => p.Position).ToHashSet(), Places(scene, RenderPass.Color));
+        // Tiles that left take their jobs with them.
+        terrain.Stream(new(900, 0), 40);
+        gate.Set();
+        details.Wait = true;
+        foliage.Append(View(0, details));
+        Assert.Equal((0, 0), (foliage.Plants, foliage.Waiting));
+        terrain.Stream(default, 100);
+        foliage.Append(View(0, details));
+        Assert.All(Places(View2(), RenderPass.Color), p => Assert.Equal(terrain.Height(p.X, p.Z), p.Y));
+
+        Scene View2()
+        {
+            var next = View(0, details);
+            foliage.Append(next);
+            return next;
+        }
+    }
+
+    [Fact]
+    public void AFailingDensityReachesTheCaller()
+    {
+        using var foliage = new TerrainFoliage(Load(), new FoliageLayer(new TerrainScatter(3, 4, (_, _) => throw new InvalidDataException("moss")), Levels)) { Background = true };
+        var details = new DetailStream();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal("moss", Assert.Throws<InvalidDataException>(() =>
+        {
+            while (clock.Elapsed < TimeSpan.FromSeconds(30)) foliage.Append(View(0, details));
+        }).Message);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PlantsStayWithinTheirMemory(bool background)
+    {
+        var terrain = Load(200);
+        var scatter = new TerrainScatter(3, 4);
+        FoliageLayer[] layers = [new(scatter, Levels) { Reach = 60 }, new(new TerrainScatter(4, 8), Levels) { Reach = 150 }];
+        using var foliage = new TerrainFoliage(terrain, layers) { Background = background, MaxInstanceBytes = 200_000 };
+        var details = background ? new DetailStream { Wait = true } : null;
+        HashSet<Vector3> Draw(float x)
+        {
+            var scene = View(x);
+            scene.Details = details;
+            foliage.Append(scene);
+            Assert.InRange(foliage.InstanceBytes, 150_000, 200_000);
+            Assert.Equal(0, foliage.Waiting);
+            return Places(scene, RenderPass.Color);
+        }
+        var first = Draw(0);
+        Assert.Contains(first, p => p.Length() < 10);
+        Assert.DoesNotContain(first, p => p.Length() > 140);
+        // Nothing alternates while the camera holds still, and a waiting frame does not depend on earlier ones.
+        Assert.Equal(first, Draw(0));
+        Draw(90);
+        if (background) Assert.Equal(first, Draw(0));
+        foliage.MaxInstanceBytes = long.MaxValue;
+        foliage.Append(View(0));
+        Assert.True(foliage.InstanceBytes > 200_000);
+        foliage.MaxInstanceBytes = 0;
+        foliage.Append(View(0));
+        Assert.Equal(0, foliage.Plants);
+    }
 }

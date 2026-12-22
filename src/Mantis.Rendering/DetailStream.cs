@@ -249,7 +249,7 @@ internal readonly struct DetailView
     {
         for (int i = block.First; i < block.First + block.Count; i++)
         {
-            if (page.InRange(block, Eye, _lod, i)) return true;
+            if (page.InRange(block, Eye, _lod, i, blend: true)) return true;
             if (!page.PerInstance) return false;
         }
         return false;
@@ -289,6 +289,6 @@ internal readonly struct DetailView
             }
             if (local) (low, high) = (stretch.Y > 0 ? low / stretch.Y : 0, stretch.X > 0 ? high / stretch.X : float.MaxValue);
         }
-        return high >= range.From && (range.Until == float.MaxValue || low < range.Until);
+        return high >= range.From && (range.Until == float.MaxValue || low < range.BlendUntil);
     }
 }

@@ -388,7 +388,10 @@ internal readonly record struct ResidentBlock(Vector3 Min, int First, Vector3 Ma
     internal int Parent => (CountAndParent >>> 8) & 0x3fffff;
     internal RangeMetric Metric => (RangeMetric)(CountAndParent >>> 30);
 
-    internal bool InRange(Vector3 eye, in LodProjection lod, in Matrix4x4 model)
+    // The end of the range while the GPU dissolves it into the next one.
+    internal float BlendUntil => Blend && Until < float.MaxValue ? Until * (1 + ResidentRange.BlendShare) : Until;
+
+    internal bool InRange(Vector3 eye, in LodProjection lod, in Matrix4x4 model, bool blend = false)
     {
         float value = Metric switch
         {
@@ -396,7 +399,7 @@ internal readonly record struct ResidentBlock(Vector3 Min, int First, Vector3 Ma
             RangeMetric.LocalError => lod.LocalLimit((Low + High) * .5f, (High - Low) * .5f, model),
             _ => Vector3.Distance(eye, Vector3.Clamp(eye, Low, High))
         };
-        return value >= From && (Until == float.MaxValue || value < Until);
+        return value >= From && (Until == float.MaxValue || value < (blend ? BlendUntil : Until));
     }
 }
 
@@ -458,13 +461,14 @@ internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBl
             throw new InvalidOperationException("Resident distance ranges require lighting with a camera position.");
     }
 
-    internal bool InRange(in ResidentBlock block, Vector3 eye, in LodProjection lod, int instance)
+    // With blend, whether the GPU draws any part of the instance. Otherwise the ranges switch at once.
+    internal bool InRange(in ResidentBlock block, Vector3 eye, in LodProjection lod, int instance, bool blend = false)
     {
         ref readonly var item = ref packed.Instances[instance];
         if (Reaches != null && Vector3.Distance(eye, item.Model.Translation) >= Reaches[instance >> 2][instance & 3]) return false;
-        if (!block.InRange(eye, lod, item.Model)) return false;
+        if (!block.InRange(eye, lod, item.Model, blend)) return false;
         for (int i = block.Parent; i != 0; i = Blocks[i].Parent)
-            if (!Blocks[i].InRange(eye, lod, item.Model)) return false;
+            if (!Blocks[i].InRange(eye, lod, item.Model, blend)) return false;
         return true;
     }
 
