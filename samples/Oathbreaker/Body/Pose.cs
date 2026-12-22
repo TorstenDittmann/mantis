@@ -30,6 +30,21 @@ internal record struct Pose
         ElbowR = float.Lerp(a.ElbowR, b.ElbowR, t), ElbowL = float.Lerp(a.ElbowL, b.ElbowL, t),
     };
 
+    /// <summary>Move the trunk and carry the head and both hands along, as a push or a bow does.</summary>
+    /// <param name="hips">Metres.</param>
+    /// <param name="lean">What the chest turns by: yaw to the left, pitch forward, roll to the right.</param>
+    /// <param name="follow">How far the hands go along. At zero they stay where they are.</param>
+    public readonly Pose Lean(Vector3 hips, Vector3 lean, float follow = 1)
+    {
+        var pivot = Hips; var turn = Turn.About(lean); var part = Quaternion.Slerp(Quaternion.Identity, turn, follow);
+        return this with
+        {
+            Hips = Hips + hips, Pelvis = Pelvis + lean * .45f, Chest = Chest + lean, Head = Head + lean * .5f,
+            Grip = pivot + Vector3.Transform(Grip - pivot, part) + hips * follow, Blade = Quaternion.Normalize(part * Blade),
+            Fist = pivot + Vector3.Transform(Fist - pivot, part) + hips * follow, Board = Quaternion.Normalize(part * Board),
+        };
+    }
+
     /// <summary>Take the shield arm from another pose.</summary>
     public readonly Pose WithShield(in Pose other, float t) => this with
     {
@@ -41,14 +56,22 @@ internal record struct Pose
 internal static class Skeleton
 {
     /// <param name="paired">The left hand holds the end of the grip instead of a shield.</param>
-    public static void Solve(in Pose pose, Sole left, Sole right, bool paired, Span<Bone> local)
+    /// <param name="arms">The length of the arms against the bind pose.</param>
+    /// <param name="legs">The length of the legs against the bind pose.</param>
+    public static void Solve(in Pose pose, Sole left, Sole right, bool paired, Span<Bone> local, float arms = 1, float legs = 1)
     {
+        float upperArm = Rig.UpperArm * arms, forearm = Rig.Forearm * arms, thighLong = Rig.Thigh * legs, shinLong = Rig.Shin * legs;
         Span<Quaternion> turn = stackalloc Quaternion[Rig.Count]; Span<Vector3> at = stackalloc Vector3[Rig.Count];
         void Set(Span<Quaternion> turn, Span<Vector3> at, Span<Bone> local, int bone, Quaternion world)
         {
             var bind = Rig.Bind[bone]; int parent = bind.Parent; turn[bone] = world;
-            at[bone] = at[parent] + Vector3.Transform(bind.Translation, turn[parent]);
-            local[bone] = bind with { Rotation = Turn.Between(turn[parent], world) };
+            var offset = bind.Translation * (bone switch
+            {
+                Rig.ForeL or Rig.ForeR or Rig.HandL or Rig.HandR or Rig.CouterL or Rig.CouterR or Rig.Shield => arms,
+                Rig.ShinL or Rig.ShinR or Rig.FootL or Rig.FootR or Rig.KneeL or Rig.KneeR => legs, _ => 1
+            });
+            at[bone] = at[parent] + Vector3.Transform(offset, turn[parent]);
+            local[bone] = bind with { Translation = offset, Rotation = Turn.Between(turn[parent], world) };
         }
         turn[0] = Quaternion.Identity; local[0] = Rig.Bind[0];
         Quaternion pelvis = Turn.About(pose.Pelvis), chest = Turn.About(pose.Chest), head = Turn.About(pose.Head);
@@ -64,7 +87,7 @@ internal static class Skeleton
         {
             Set(turn, at, local, thigh, turn[Rig.Hips]);
             var hip = at[thigh]; var facing = Turn.Yaw(sole.Yaw); var ball = sole.At + Vector3.Transform(new(0, .02f, Rig.Ball), facing);
-            const float Longest = (Rig.Thigh + Rig.Shin) * .994f;
+            float Longest = (thighLong + shinLong) * .994f;
             // A leg that cannot reach raises its heel and rolls over the ball of the foot, as a trailing leg does.
             Vector3 AnkleAt(float heel) => ball + Vector3.Transform(new(0, Rig.Ankle - .02f, -Rig.Ball), facing * Quaternion.CreateFromAxisAngle(Vector3.UnitX, heel));
             float heel = sole.Heel;
@@ -75,7 +98,7 @@ internal static class Skeleton
                 heel = high;
             }
             var pole = Vector3.Transform(new Vector3(side * .16f, 0, 1), Quaternion.Slerp(turn[Rig.Hips], facing, .62f));
-            var bent = TwoBonePose.Solve(hip, AnkleAt(heel), pole, Rig.Thigh, Rig.Shin);
+            var bent = TwoBonePose.Solve(hip, AnkleAt(heel), pole, thighLong, shinLong);
             var knee = Bend(hip, bent, pole);
             Set(turn, at, local, thigh, Turn.FrameYZ(hip - bent.Joint, knee)); Set(turn, at, local, thigh + 1, Turn.FrameYZ(bent.Joint - bent.End, knee));
             Set(turn, at, local, thigh + 2, facing * Quaternion.CreateFromAxisAngle(Vector3.UnitX, heel));
@@ -109,9 +132,9 @@ internal static class Skeleton
             {
                 hand = Quaternion.Normalize(blade * Quaternion.CreateFromAxisAngle(Vector3.UnitX, slide));
                 wrist = grip + Vector3.Transform(new(0, Rig.Palm, 0), hand);
-                var behind = wrist + Vector3.Transform(new(0, Rig.Forearm, 0), hand) - (rest + wrist) / 2;
+                var behind = wrist + Vector3.Transform(new(0, forearm, 0), hand) - (rest + wrist) / 2;
                 pole = natural * .55f + Vector3.Normalize(behind) * .75f;
-                bent = TwoBonePose.Solve(rest, wrist, pole, Rig.UpperArm, Rig.Forearm);
+                bent = TwoBonePose.Solve(rest, wrist, pole, upperArm, forearm);
                 var along = Vector3.Transform(Vector3.Normalize(bent.Joint - bent.End), Quaternion.Conjugate(blade));
                 slide = Math.Clamp(Atan2(along.Z, along.Y), -1.0f, .30f);
             }
@@ -130,10 +153,10 @@ internal static class Skeleton
             var rest = Shoulder(turn, at, local, Rig.ClavL, pose.Fist, 1);
             // The forearm lies across the back of the board, so the board decides where the elbow goes.
             var across = Vector3.Transform(Vector3.Normalize(new Vector3(1, -.30f + .6f * pose.ElbowL, -.12f)), board);
-            var wrist = pose.Fist + across * Rig.Palm; var elbow = wrist + across * Rig.Forearm;
+            var wrist = pose.Fist + across * Rig.Palm; var elbow = wrist + across * forearm;
             var natural = Vector3.Transform(new Vector3(.55f, -.75f, -.35f), chest);
             var pole = Vector3.Normalize(elbow - (rest + wrist) / 2) + natural * .25f;
-            var bent = TwoBonePose.Solve(rest, wrist, pole, Rig.UpperArm, Rig.Forearm); var bend = -Bend(rest, bent, pole);
+            var bent = TwoBonePose.Solve(rest, wrist, pole, upperArm, forearm); var bend = -Bend(rest, bent, pole);
             Set(turn, at, local, Rig.ArmL, Turn.FrameYZ(rest - bent.Joint, bend));
             var straight = Turn.FrameYZ(bent.Joint - bent.End, bend);
             var up = Vector3.Normalize(bent.Joint - bent.End); var outward = Vector3.Transform(Vector3.UnitZ, board);
