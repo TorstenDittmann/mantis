@@ -153,7 +153,7 @@ internal static class Skeleton
                 pole = natural * .55f + Vector3.Normalize(behind) * .75f;
                 bent = TwoBonePose.Solve(rest, wrist, pole, upperArm, forearm);
                 var along = Vector3.Transform(Vector3.Normalize(bent.Joint - bent.End), Quaternion.Conjugate(blade));
-                slide = Math.Clamp(Atan2(along.Z, along.Y), -1.0f, .30f);
+                slide = Math.Clamp(Atan2(along.Z, along.Y), -1.22f, .30f);
             }
             bent = Steady(rest, wrist, bent, pole, last); var bend = -Bend(rest, bent, pole);
             Set(turn, at, local, clavicle + 1, Turn.FrameYZ(rest - bent.Joint, bend));

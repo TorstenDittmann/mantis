@@ -14,13 +14,14 @@ namespace MantisProject;
 internal sealed class Sheet
 {
     private static readonly string[] Names = (Environment.GetEnvironmentVariable("OATH_MOVE") ?? "cut1").Split(',');
-    private static readonly Dictionary<string, Sheet> Drawn = [];
+    // OATH_PLAIN=1 shows the jointed figure instead of the model.
+    private static readonly bool Plain = Environment.GetEnvironmentVariable("OATH_PLAIN") == "1"; private static readonly Dictionary<string, Sheet> Drawn = [];
     public static Scene At(int tick, float aspect)
     {
         string name = Names[Math.Clamp(tick - 1, 0, Names.Length - 1)]; if (!Drawn.TryGetValue(name, out var sheet)) Drawn[name] = sheet = new(name);
         return sheet.Draw(aspect);
     }
-    private readonly List<(SkinPose Pose, Matrix4x4 Place)> _bodies = []; private readonly float _wide, _gap = 1.55f;
+    private readonly List<(SkinPose Pose, Matrix4x4 Place, int Column)> _bodies = []; private readonly float _wide, _gap = 1.55f;
     private static readonly Mesh Box = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .8f) };
 
     /// <summary>All kinds that a sheet can show. A piece adds its own.</summary>
@@ -48,14 +49,15 @@ internal sealed class Sheet
             if (t == 0 && name is "reel" or "crush" or "broken") { if (t == 0) self.Knock(world, name == "reel" ? Heft.Light : Heft.Heavy, -Vector3.UnitZ, Vector3.UnitX, name == "broken"); }
             var push = name == "turn" ? new Intent(Face: new Vector3(-20, 0, -20)) : will; self.Step(world, push); if (t < from) continue;
             if (t < from + (to - from) * next / (float)Math.Max(1, count - 1) || next >= count) continue;
-            var pose = Dummy.Model(!kind.Paired).CreatePose(); pose.SetLocal(self.Bones); next++;
-            _bodies.Add((pose, self.PlacementAt(1) * Matrix4x4.CreateTranslation(travels ? -self.Feet : -start)));
+            next++; var place = self.PlacementAt(1) * Matrix4x4.CreateTranslation(travels ? -self.Feet : -start);
+            foreach (var pose in Plain ? [Dummy.Model(!kind.Paired).CreatePose()] : Bodies.Of(kind, SkinningMode.Cpu)) { pose.SetLocal(self.Bones); _bodies.Add((pose, place, next - 1)); }
         }
         _wide = (count - 1) * _gap;
     }
 
     private sealed class Floor : Place { public override void Lay(Level level) => level.Box(-500, 500, -1, 0, -500, 500); public override void Draw(Scene scene, World world, in Sight sight) { } }
 
+    private static EnvironmentMap? _room;
     public Scene Draw(float aspect)
     {
         var scene = new Scene { HdrExposure = .8f, ClearColor = new(.10f, .11f, .13f, 1) }; float width = _wide + 1.9f, height = width / aspect; const float Row = 2.25f;
@@ -63,12 +65,12 @@ internal sealed class Sheet
         {
             // Every body turns on its own spot, because a row seen from the side would hide itself.
             var turn = Matrix4x4.CreateRotationY((row == 0 ? 28 : 90) * PI / 180); float y = row == 0 ? Row : 0;
-            for (int i = 0; i < _bodies.Count; i++) _bodies[i].Pose.AddTo(scene, _bodies[i].Place * turn * Matrix4x4.CreateTranslation(i * _gap, y, 0), Vector4.One);
+            foreach (var (pose, place, column) in _bodies) pose.AddTo(scene, place * turn * Matrix4x4.CreateTranslation(column * _gap, y, 0), Vector4.One);
             scene.Add(Box, Matrix4x4.CreateScale(60, .06f, 1.1f) * Matrix4x4.CreateTranslation(_wide / 2, y - .03f, 0), new(.24f, .24f, .26f, 1));
         }
         var middle = new Vector3(_wide / 2, Row * .98f, 0); var eye = middle + new Vector3(0, 1.6f, 30);
         scene.ViewProjection = Matrix4x4.CreateLookAt(eye, middle, Vector3.UnitY) * Matrix4x4.CreateOrthographic(width, height, 1, 60);
-        var sun = Vector3.Normalize(new(-.45f, .8f, .75f)); scene.Lighting = new(Lighting.DirectionalShadow(middle, sun, 24), new(eye, 0), new(sun, 1), default, default); scene.SunLight = new(1.0f, .97f, .92f);
+        var sun = Vector3.Normalize(new(-.45f, .8f, .75f)); scene.Lighting = new(Lighting.DirectionalShadow(middle, sun, 24), new(eye, 0), new(sun, 1), default, default); scene.SunLight = new(1.5f, 1.42f, 1.3f); scene.Environment = new EnvironmentLighting(_room ??= Armoury.Room(), 0, 1);
         return scene;
     }
 }
