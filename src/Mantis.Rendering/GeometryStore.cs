@@ -13,10 +13,12 @@ internal abstract class GeometryStore
     public ulong Revision;
     /// <summary>Set once the game gave up the CPU copy. Only a renderer that has yet to upload it may read it then.</summary>
     public DroppedGeometry? Dropped;
-    /// <summary>Whether the array is still in memory.</summary>
+    /// <summary>Whether the data is still in memory, as an array or compressed.</summary>
     public abstract bool Resident { get; }
     /// <summary>Let go of a dropped array. Called once it is on the GPU.</summary>
     public abstract void Release();
+    /// <summary>Compress a dropped array that is still waiting for a renderer.</summary>
+    public abstract void Compress();
 
     /// <summary>What a renderer found out about this data. It never changes for unrevised data.</summary>
     public object? Encoding;
@@ -44,6 +46,9 @@ internal sealed class GeometryStore<T> : GeometryStore where T : unmanaged
     // Weak keys: a store lives as long as a mesh or its array does.
     private static readonly ConditionalWeakTable<T[], GeometryStore<T>> Stores = new();
     private T[]? _data;
+    // After a drop, once the array waited for a while. The array in use again, if any, stays shared.
+    private byte[]? _compressed;
+    private readonly WeakReference<T[]> _again = new(null!);
 
     private GeometryStore(T[] data) => (_data, Length) = (data, data.Length);
 
@@ -51,12 +56,44 @@ internal sealed class GeometryStore<T> : GeometryStore where T : unmanaged
 
     public T[]? Data => Volatile.Read(ref _data);
     /// <summary>The array for a renderer, which may still read a dropped copy before it is on the GPU.</summary>
-    public T[] Load() => Data ?? (T[])(object)(typeof(T) == typeof(uint) ? Dropped!.Read(Again).Indices : Dropped!.Read(Again).Vertices);
+    public T[] Load() => TryLoad() ?? (T[])(object)(typeof(T) == typeof(uint) ? Dropped!.Read(Again).Indices : Dropped!.Read(Again).Vertices);
     private const string Again = "The renderer has to upload again";
-    public override bool Resident => Data != null;
+    /// <summary>The array if it is still in memory in some form.</summary>
+    public T[]? TryLoad()
+    {
+        if (Data is { } data) return data;
+        lock (_again)
+        {
+            if (_again.TryGetTarget(out var again)) return again;
+            if (_compressed == null) return null;
+            again = new T[Length];
+            GeometryCompression.Expand(_compressed, again);
+            _again.SetTarget(again);
+            return again;
+        }
+    }
+    public override bool Resident => Data != null || Volatile.Read(ref _compressed) != null;
     public override void Release()
     {
-        if (Dropped != null) Volatile.Write(ref _data, null);
+        if (Dropped == null) return;
+        lock (_again)
+        {
+            _compressed = null;
+            Volatile.Write(ref _data, null);
+        }
+    }
+    public override void Compress()
+    {
+        if (Dropped == null || Data is not { } data) return;
+        var compressed = GeometryCompression.Compress<T>(data);
+        lock (_again)
+        {
+            // A renderer can have uploaded and released it in the meantime.
+            if (compressed == null || _data == null) return;
+            _again.SetTarget(data);
+            Volatile.Write(ref _compressed, compressed);
+            Volatile.Write(ref _data, null);
+        }
     }
 }
 

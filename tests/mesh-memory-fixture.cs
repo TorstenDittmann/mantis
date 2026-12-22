@@ -113,13 +113,14 @@ public static partial class Program
         var checks = Checks(256, 32);
         // West is one of each kind. East is more of them, one with too many vertices for 16-bit indices.
         void Add(List<Batch> to, int column, int row, int cells, float tiling = 1, float glow = 1, float round = .4f,
-            bool mapped = false, bool mirror = false, float alpha = 1, float bend = 0)
+            bool mapped = false, bool mirror = false, float alpha = 1, float bend = 0, bool scalar = false)
         {
             Func<(Vertex[], uint[])> make = () =>
             {
                 var made = Block(cells, tiling, glow, round);
                 // A normal of another length cannot be packed and keeps the full vertex.
                 if (bend != 0) for (int i = 0; i < made.Item1.Length; i++) made.Item1[i] = made.Item1[i] with { Normal = made.Item1[i].Normal * bend };
+                if (scalar) for (int i = 0; i < made.Item1.Length; i++) made.Item1[i] = made.Item1[i] with { UV = new(made.Item1[i].UV.X, 0) };
                 return made;
             };
             var (vertices, indices) = make();
@@ -147,6 +148,8 @@ public static partial class Program
         Add(yard.West, -3, 1, 8, tiling: 6, mapped: true);
         Add(yard.West, -2, 1, 8, tiling: 41.37f, mapped: true); // wide UVs
         Add(yard.West, -1, 1, 8, tiling: 41.37f, glow: 1.3f, mapped: true);
+        Add(yard.West, -4, 0, 8, tiling: 41.37f, mapped: true, scalar: true); // U alone, as a float
+        Add(yard.West, -4, 1, 8, tiling: 41.37f, glow: 1.3f, mapped: true, scalar: true);
         Add(yard.East, 0, 0, 8, mirror: true, mapped: true, tiling: -2);
         Add(yard.East, 1, 0, 6, bend: .5f);                   // the full vertex
         Add(yard.East, 2, 0, 110, round: .8f);                // 73,926 vertices

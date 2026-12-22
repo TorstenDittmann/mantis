@@ -40,7 +40,8 @@ internal static partial class Program
     // A tapered blade, 1 unit tall, facing +Z.
     private static Vertex[] BuildBlade()
     {
-        var color = new Vector4(.55f, .8f, .35f, 1);
+        // Colors above two need fixed point when they are packed for a surface shader. The material scales them back.
+        var color = new Vector4(2.751f, 4.003f, 1.752f, 1);
         Vertex V(float x, float y) => new(new(x, y, 0), Vector3.UnitZ, color, new(x + .5f, y));
         return [V(-.12f, 0), V(.12f, 0), V(.1f, .4f), V(-.1f, .4f), V(.06f, .75f), V(-.06f, .75f), V(0, 1)];
     }
@@ -97,7 +98,7 @@ internal static partial class Program
         ];
         scene.Batches.Add(new(new Mesh(plate, [0, 2, 1, 0, 3, 2]) { Material = new PbrMaterial(new(.42f, .36f, .3f, 1), 0, .8f) },
             [new(Matrix4x4.Identity, Vector4.One)]));
-        var factors = new PbrMaterial(new(1, 1, 1, 1), 0, .55f);
+        var factors = new PbrMaterial(new(.2f, .2f, .2f, 1), 0, .55f);
         // A background with no depth writes belongs in neither depth nor motion.
         var sky = _sky.CreateMaterial(factors, new MaterialState { DepthWrite = false, Fog = false });
         var cube = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Surface = Surface.Sky, Shading = sky };

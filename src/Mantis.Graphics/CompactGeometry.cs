@@ -68,8 +68,9 @@ internal static class CompactVertices
 {
     // An eighth of a texel of a 1024 texture.
     private const float UvError = 1f / 8192;
-    // Data that a surface shader reads from a color, to eleven bits.
+    // Data that a surface shader reads from a color. Fixed point keeps it for values up to 32.
     private const float DataError = 1f / 2048;
+    private const int DataExponent = 5;
     // Shaders normalize normals, but a length other than one changes what interpolation gives.
     private const float NormalError = 1e-3f;
 
@@ -98,7 +99,8 @@ internal static class CompactVertices
     {
         const GPUVertexLayout Full = GPUVertexLayout.Full;
         var layout = GPUVertexLayout.Compact;
-        bool dataColor = false, dataFull = false;
+        // Whether bytes, half floats or fixed point lose data, and whether V is always zero.
+        bool dataByte = false, dataHalf = false, dataFixed = false, scalar = true;
         foreach (ref readonly var v in vertices)
         {
             float length = v.Normal.LengthSquared();
@@ -113,11 +115,19 @@ internal static class CompactVertices
             if (!(a.X <= 65504 && a.Y <= 65504 && a.Z <= 65504 && a.W <= 65504)) return new(Full, Full);
             if (MathF.Min(MathF.Min(c.X, c.Y), MathF.Min(c.Z, c.W)) < 0 || peak > 1) layout |= GPUVertexLayout.WideColor;
             // Only plain white and black survive eight bits as data, and half floats lose more the larger they are.
-            if (!dataColor) dataColor = Lost(c, UnpackColor(PackColor(c)));
-            if (!dataFull && dataColor)
-                dataFull = Lost(c, new((float)(Half)c.X, (float)(Half)c.Y, (float)(Half)c.Z, (float)(Half)c.W));
+            if (!dataByte) dataByte = Lost(c, UnpackColor(PackColor(c)));
+            if (!dataHalf) dataHalf = Lost(c, new((float)(Half)c.X, (float)(Half)c.Y, (float)(Half)c.Z, (float)(Half)c.W));
+            if (!dataFixed) dataFixed = Exponent(c) > DataExponent;
+            scalar &= v.UV.Y == 0;
         }
-        return new(layout, dataFull ? Full : dataColor ? layout | GPUVertexLayout.WideColor : layout);
+        if (scalar && (layout & GPUVertexLayout.WideUv) != 0) layout ^= GPUVertexLayout.WideUv | GPUVertexLayout.ScalarUv;
+        if (!dataByte) return new(layout, layout);
+        if (!dataHalf) return new(layout, layout | GPUVertexLayout.WideColor);
+        if (dataFixed) return new(layout, Full);
+        // The color takes the exponent that a packed UV needs.
+        var data = layout & ~GPUVertexLayout.WideColor | GPUVertexLayout.FixedColor;
+        if ((data & (GPUVertexLayout.WideUv | GPUVertexLayout.ScalarUv)) == 0) data |= scalar ? GPUVertexLayout.ScalarUv : GPUVertexLayout.WideUv;
+        return new(layout, data);
 
         static bool Lost(Vector4 a, Vector4 b)
         {
@@ -135,11 +145,12 @@ internal static class CompactVertices
     }
 
     // The smallest power of two whose signed 16-bit fractions reach both coordinates, or 16.
-    private static int Exponent(Vector2 uv)
+    private static int Exponent(Vector2 uv) => Math.Max(Exponent(uv.X), Exponent(uv.Y));
+    private static int Exponent(Vector4 color) => Math.Max(Exponent(color.AsVector2()), Exponent(new Vector2(color.Z, color.W)));
+    private static int Exponent(float value)
     {
         int exponent = 0;
-        while (exponent < 16 && !(Steps(uv.X, exponent) is >= short.MinValue and <= short.MaxValue
-            && Steps(uv.Y, exponent) is >= short.MinValue and <= short.MaxValue)) exponent++;
+        while (exponent < 16 && Steps(value, exponent) is not (>= short.MinValue and <= short.MaxValue)) exponent++;
         return exponent;
     }
 
@@ -195,8 +206,9 @@ internal static class CompactVertices
             MemoryMarshal.AsBytes(vertices).CopyTo(destination);
             return;
         }
-        bool wideColor = (layout & GPUVertexLayout.WideColor) != 0, wideUv = (layout & GPUVertexLayout.WideUv) != 0;
-        int stride = GPUVertexSize(layout), uvAt = wideColor ? 24 : 20;
+        bool wideColor = (layout & GPUVertexLayout.WideColor) != 0, fixedColor = (layout & GPUVertexLayout.FixedColor) != 0;
+        bool wideUv = (layout & GPUVertexLayout.WideUv) != 0, scalarUv = (layout & GPUVertexLayout.ScalarUv) != 0;
+        int stride = GPUVertexSize(layout), uvAt = wideColor || fixedColor ? 24 : 20;
         for (int i = 0; i < vertices.Length; i++)
         {
             ref readonly var v = ref vertices[i];
@@ -208,8 +220,16 @@ internal static class CompactVertices
                 var half = MemoryMarshal.Cast<byte, Half>(to.Slice(16, 8));
                 (half[0], half[1], half[2], half[3]) = ((Half)v.Color.X, (Half)v.Color.Y, (Half)v.Color.Z, (Half)v.Color.W);
             }
+            else if (fixedColor)
+            {
+                int exponent = Exponent(v.Color);
+                normal |= (uint)exponent << 28;
+                var parts = MemoryMarshal.Cast<byte, short>(to.Slice(16, 8));
+                for (int c = 0; c < 4; c++) parts[c] = (short)Steps(v.Color[c], exponent);
+            }
             else MemoryMarshal.Write(to[16..], PackColor(v.Color));
-            if (wideUv) MemoryMarshal.Write(to[uvAt..], v.UV);
+            if (scalarUv) MemoryMarshal.Write(to[uvAt..], v.UV.X);
+            else if (wideUv) MemoryMarshal.Write(to[uvAt..], v.UV);
             else
             {
                 int exponent = Exponent(v.UV);

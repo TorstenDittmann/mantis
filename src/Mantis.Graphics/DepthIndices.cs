@@ -40,12 +40,13 @@ public partial class GpuHost
         if (!DepthVariants.TryGetValue(vertices, out var variants) || !variants.TryGetValue(indices, out var welded))
         {
             // Without a CPU copy there is nothing to weld any more. The mesh's own indices draw the same depth.
-            if (vertices.Data is not { } from || indices.Data is not { } source) return indices;
+            if (vertices.TryLoad() is not { } from || indices.TryLoad() is not { } source) return indices;
             welded = DepthVariants.GetOrAdd(vertices, static _ => new()).GetOrAdd(indices,
                 static (_, data) => GeometryStore<uint>.Of(WeldPositions(data.source, data.from)), (source, from));
         }
         // The welded copy goes and comes back with the mesh's own.
         if (welded != indices && welded.Dropped == null && vertices.Dropped is { } dropped && indices.Dropped != null)
+        {
             welded.Dropped = new DroppedGeometry(vertices.Length, welded.Length, null)
             {
                 Origin = dropped,
@@ -55,6 +56,8 @@ public partial class GpuHost
                     return (v, WeldPositions(i, v));
                 }
             };
+            GeometryCompression.Later(welded);
+        }
         return welded;
     }
 

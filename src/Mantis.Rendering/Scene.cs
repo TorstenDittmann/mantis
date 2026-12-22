@@ -77,7 +77,7 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
 
     /// <summary>
     /// Give up the vertex and index arrays, which are usually most of a static mesh's memory. The renderer lets go of
-    /// them once they are on the GPU. Drawing, culling and shadows need nothing else. From this call on, on every host,
+    /// them once they are on the GPU. Until then, meshes that nothing draws yet wait compressed. Drawing, culling and shadows need nothing else. From this call on, on every host,
     /// code that reads <see cref="Vertices"/> or <see cref="Indices"/> gets the arrays from <paramref name="reload"/>,
     /// or an exception that names the mesh when there is none. That covers picking, decals, colliders, simplification
     /// and light baking. This applies to every mesh that wraps the same arrays. The memory is only freed when the game
@@ -103,6 +103,8 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
         var dropped = new DroppedGeometry(VertexCount, IndexCount, Source is { } source ? source.Part ?? source.Asset : null) { Reload = reload };
         _vertices.Dropped ??= dropped;
         store.Dropped ??= dropped;
+        GeometryCompression.Later(_vertices);
+        GeometryCompression.Later(store);
     }
 
     // The vertices and indices can have been dropped with different meshes, which reload one of the two arrays.

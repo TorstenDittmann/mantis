@@ -39,7 +39,8 @@ public sealed class MeshMemoryTests
     [Fact]
     public void EachMeshGetsTheSmallestLayoutThatKeepsItsData()
     {
-        const GPUVertexLayout Compact = GPUVertexLayout.Compact, Color = GPUVertexLayout.WideColor, Uv = GPUVertexLayout.WideUv;
+        const GPUVertexLayout Compact = GPUVertexLayout.Compact, Color = GPUVertexLayout.WideColor, Uv = GPUVertexLayout.WideUv,
+            Fixed = GPUVertexLayout.FixedColor, Scalar = GPUVertexLayout.ScalarUv;
         void Is(GPUVertexLayout color, GPUVertexLayout data, params Vertex[] vertices) =>
             Assert.Equal(new CompactVertices.Layouts(color, data), CompactVertices.Choose(vertices));
         Is(Compact, Compact, At());
@@ -53,12 +54,17 @@ public sealed class MeshMemoryTests
         Is(Compact | Uv, Compact | Uv, At(uv: new(41.337f, .1f)));
         Is(Compact | Color | Uv, Compact | Color | Uv, At(color: new(2, 0, 0, 1), uv: new(41.337f, .1f)));
         Is(Compact, Compact, At(uv: new(41, 4096)));
+        // Numbers in vertex colors and U, as a tree's bark may have them.
+        Is(Compact | Color | Scalar, Compact | Fixed | Scalar, At(color: new(1.7f, 15.3f, -2.2f, 1), uv: new(200_001, 0)));
+        Is(Compact | Color, Compact | Fixed | Scalar, At(color: new(1.7f, 15.3f, -2.2f, 1), uv: new(.5f, 0)));
+        Is(Compact | Color, Compact | Fixed | Uv, At(color: new(1.7f, 15.3f, -2.2f, 1), uv: new(.5f, .5f)));
         foreach (var full in new[]
         {
             At(normal: new(0, 2, 0)), At(normal: new(float.NaN, 1, 0)), At(uv: new(float.NaN, 0)),
             At(uv: new(0, float.PositiveInfinity)), At(color: new(1e6f, 0, 0, 1)), At(color: new(0, float.NaN, 0, 1))
         }) Is(GPUVertexLayout.Full, GPUVertexLayout.Full, At(), full);
-        Assert.Equal([48, 24, 28, 28, 32], new[] { GPUVertexLayout.Full, Compact, Compact | Color, Compact | Uv, Compact | Color | Uv }.Select(GPUVertexSize));
+        Assert.Equal([48, 24, 28, 28, 32, 28, 32], new[] { GPUVertexLayout.Full, Compact, Compact | Color, Compact | Uv, Compact | Color | Uv,
+            Compact | Fixed | Scalar, Compact | Fixed | Uv }.Select(GPUVertexSize));
     }
 
     [Fact]
@@ -94,6 +100,54 @@ public sealed class MeshMemoryTests
         }
     }
 
+    [Fact]
+    public void FixedPointColorsAndScalarUvsKeepShaderData()
+    {
+        var random = new Random(5);
+        var vertices = Enumerable.Range(0, 5000).Select(i => At(color: new(random.NextSingle() * 2, random.NextSingle() * 31.9f,
+            random.NextSingle() * 8 - 4, 1), uv: new(random.Next(1 << 24), 0))).ToArray();
+        var layout = CompactVertices.Choose(vertices).Data;
+        Assert.Equal(GPUVertexLayout.Compact | GPUVertexLayout.FixedColor | GPUVertexLayout.ScalarUv, layout);
+        var bytes = new byte[28 * vertices.Length];
+        CompactVertices.Pack(vertices, layout, bytes);
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            var at = bytes.AsSpan(i * 28);
+            float step = (1u << (int)(MemoryMarshal.Read<uint>(at[12..]) >> 28)) / 32768f;
+            for (int c = 0; c < 4; c++)
+                Assert.InRange(MathF.Abs(vertices[i].Color[c] - MemoryMarshal.Read<short>(at[(16 + 2 * c)..]) * step), 0, 1f / 2048);
+            Assert.Equal(1, MemoryMarshal.Read<short>(at[22..]) * step, 1f / 2048);
+            Assert.Equal(vertices[i].UV.X, MemoryMarshal.Read<float>(at[24..]));
+        }
+    }
+
+    [Fact]
+    public void WaitingGeometryCompressesWithoutLoss()
+    {
+        var random = new Random(1);
+        // Every bit pattern has to survive, NaN payloads and negative zero included.
+        var noise = new uint[3000];
+        for (int i = 0; i < noise.Length; i++) noise[i] = (uint)random.NextInt64() & 0xff0000ff;
+        var again = new uint[noise.Length];
+        GeometryCompression.Expand(GeometryCompression.Compress(noise)!, again);
+        Assert.Equal(noise, again);
+        Assert.Null(GeometryCompression.Compress(new uint[10]));
+
+        var vertices = Enumerable.Range(0, 4000).Select(i => new Vertex(new(i % 63 * .1f, MathF.Sin(i), i / 63 * .1f), Vector3.UnitY,
+            new(1, .5f, -0f, 1), new(i % 63, 0))).ToArray();
+        var indices = Enumerable.Range(0, 12000).Select(i => (uint)(i / 3 + i % 3) % 4000).ToArray();
+        var mesh = new Mesh([.. vertices], [.. indices]);
+        mesh.DropCpuCopy();
+        mesh.VertexStore.Compress();
+        mesh.IndexStore.Compress();
+        Assert.True(mesh.VertexStore is { Data: null, Resident: true } && mesh.IndexStore is { Data: null, Resident: true });
+        Assert.Equal(vertices, mesh.VertexStore.Load());
+        Assert.Equal(indices, mesh.IndexStore.Load());
+        Assert.Throws<InvalidOperationException>(() => mesh.Vertices);
+        mesh.VertexStore.Release();
+        Assert.False(mesh.VertexStore.Resident);
+    }
+
     [Theory]
     [InlineData(new uint[] { 0, 1, 65535 }, true, 8)]
     [InlineData(new uint[] { 0, 1, 65536 }, false, 12)]
@@ -121,6 +175,10 @@ public sealed class MeshMemoryTests
         var wide = CompactVertexShader(Code, GPUVertexLayout.Compact | GPUVertexLayout.WideColor | GPUVertexLayout.WideUv);
         Assert.Contains("@location(2) c: vec4<f32>", wide);
         Assert.Contains("@location(3) t: vec2<f32>", wide);
+        var data = CompactVertexShader(Code, GPUVertexLayout.Compact | GPUVertexLayout.FixedColor | GPUVertexLayout.ScalarUv);
+        Assert.Contains("@location(2) mantis_packed_color: vec4<i32>", data);
+        Assert.Contains("let c = vec4<f32>(mantis_packed_color) * mantisStep(mantis_packed_normal);", data);
+        Assert.Contains("let t = vec2<f32>(mantis_packed_uv, 0f);", data);
         // Masked shadows read UVs but no normals. The exponent is still beside the normal.
         var cutout = CompactVertexShader("@vertex\nfn main(@location(0) p: vec3<f32>, @location(3) t: vec2<f32>) -> Out {}", GPUVertexLayout.Compact);
         Assert.Contains("fn main(@location(1) mantis_packed_normal: u32, @location(0) p", cutout);
