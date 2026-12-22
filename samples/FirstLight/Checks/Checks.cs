@@ -91,7 +91,7 @@ class Checks
     }
     static void Main(string[] args)
     {
-        if (args.Contains("detail")) { new Film().CheckDetail(); return; }
+        if (args.Contains("detail")) { var film = new Film(); film.CheckDetail(); film.CheckCuts(); return; }
         if (args.Contains("tally")) { new Film().Tally(args.Contains("meshes")); return; }
         if (args.Contains("water")) { new Film().CheckWater(); return; }
         if (args.Contains("motion")) { new Film().MotionReport(); return; }

@@ -112,6 +112,9 @@ jobs:
       - name: Compare resident direct and indirect draws on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/resident-smoke.cs
+      - name: Break walls in the background and compare every frame with a street built that way on both backends
+        if: matrix.shard == 'geometry'
+        run: dotnet run tests/groups-smoke.cs
       - name: Compare hierarchical visibility with full geometry on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/hierarchy-smoke.cs
@@ -147,6 +150,9 @@ jobs:
       - name: Replay a wall impact with seeks and camera cuts and match every frame with a cold render on Vulkan and WebGPU
         if: matrix.shard == 'geometry'
         run: dotnet run tests/impacts-smoke.cs
+      - name: Draw fire, smoke, explosions, sparks, dust and heat haze before white and black walls on Vulkan and WebGPU
+        if: matrix.shard == 'geometry'
+        run: dotnet run tests/vfx-smoke.cs
       - name: Hot reload a texture, model, material and shader in a running game, then repair a shader error
         if: matrix.shard == 'materials'
         run: dotnet run tests/hot-reload-smoke.cs
@@ -198,6 +204,9 @@ jobs:
       - name: Compare wet ground, shelters, puddles, snow, lightning and falling rain on Vulkan and WebGL
         if: matrix.shard == 'lighting'
         run: dotnet run tests/weather-smoke.cs
+      - name: Compare rain and snow around roofs, a hole and an archway with Weather.Cover on both backends
+        if: matrix.shard == 'lighting'
+        run: dotnet run tests/rain-map-smoke.cs
       - name: Seek between dawn, noon, dusk and night and compare sky, light, exposure and shadows on Vulkan and WebGL
         if: matrix.shard == 'lighting'
         run: dotnet run tests/daynight-smoke.cs

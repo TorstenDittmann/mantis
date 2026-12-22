@@ -285,9 +285,10 @@ public sealed class WeatherTimeline
     {
         var c = Conditions(tick);
         var s = Surfaces(tick);
+        var (a, b, t) = Span(tick);
         return new Weather
         {
-            Rain = c.Rain, Snow = c.Snow, Wind = c.Wind, Lightning = Flash(tick),
+            Rain = c.Rain, Snow = c.Snow, Wind = c.Wind, SteadyWind = Vector2.Lerp(a.Wind, b.Wind, t), Lightning = Flash(tick),
             Wetness = s.Wetness, Puddles = s.Puddles, SnowCover = s.Snow,
             ShelteredWetness = s.ShelteredWetness, ShelteredSnow = s.ShelteredSnow,
             Shelters = shelters ?? []

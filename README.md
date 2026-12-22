@@ -27,7 +27,7 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. You write a gam
 - **Multiplayer:** server authority, client prediction and reconciliation
 - **Rendering:** 2D sprites and 3D meshes, PBR materials, HDR and custom shaders
 - **Lighting:** real-time shadows, reflections, baked indirect light, fog and weather
-- **Effects:** GPU particles, decals, bloom, depth of field and motion blur
+- **Effects:** [fire, smoke and explosions](docs/fire-and-smoke.md), GPU particles, decals, bloom, depth of field and motion blur
 - **Animation:** state machines, blend spaces, full-body IK and retargeting
 - **Audio:** spatial sound, room acoustics, reverb and mixer buses
 - **Input and UI:** keyboard, mouse, gamepad and touch, with menus and HUDs

@@ -1,6 +1,6 @@
 # Breakable structures
 
-[Engine overview](../README.md) · [Keystone sample](../samples/Keystone) · [Tests](../tests/Mantis.Tests/StructureTests.cs) · [Rigid bodies](physics.md#rigid-bodies) · [Navigation meshes](navigation.md)
+[Engine overview](../README.md) · [Keystone sample](../samples/Keystone) · [Tinderbox sample](../samples/Tinderbox) · [Tests](../tests/Mantis.Tests/StructureTests.cs) · [Rigid bodies](physics.md#rigid-bodies) · [Navigation meshes](navigation.md)
 
 A `Structure` is a building made of convex pieces that hold on to each other. While it stands, a solver works out the load on every bond. Take away a support and its load moves to the others. Whatever is overloaded breaks, falls as rigid bodies and becomes debris that agents walk around. Everything runs inside `OnTick` and is deterministic.
 

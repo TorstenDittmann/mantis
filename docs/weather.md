@@ -83,12 +83,48 @@ The weather changes physical materials: PBR materials, surface maps and [surface
 | `Streaks`, `Flakes`, `Ripples` | The drawn drops, the drawn flakes and the rings in puddles, each in [0, 1]. Null, the default, follows `Rain`, `Snow` and `Rain`. |
 | `DropColor` | Linear color multiplied into the light of streaks and flakes, white by default. Values above 1 brighten them. |
 | `Shelters` | Up to eight boxes. Below a box, the sheltered values replace the open ones and nothing falls. |
+| `Map` | [Shelter from the scene](#shelter-from-the-scene) itself. It adds to the boxes. |
+| `SteadyWind` | The wind that tilts the map, without gusts. Null follows `Wind`. |
 
-A point is sheltered when the slanted path rain takes to reach it passes through a box's footprint above it. Rain falls at 9 units per second and snow at 1.4, so the same wind blows snow farther under a roof. The edge is soft and widens with height. `Weather.Cover(point)` returns the same value on the CPU, so gameplay can decide whether a character stays dry.
+A point is sheltered by a box when the slanted path rain takes to reach it passes through a box's footprint above it. Rain falls at 9 units per second and snow at 1.4, so the same wind blows snow farther under a roof. The edge is soft and widens with height. `Weather.Cover(point)` returns the same value on the CPU, so gameplay can decide whether a character stays dry.
 
 Precipitation layers are world-locked cylinders around the eye. Turning the camera does not move the drops, and a still camera at the same tick sees the same frame. A layer stops at the camera depth, so drops do not fall in front of a closer wall. Drops catch sky light, sunlight, the local lights around them and the lightning flash. Fog dims the far layers.
 
 A streak is a few millimeters wide, but never narrower than the pixels can show. It fades by as much as it is widened, so near drops stay thin and the far layers blend into a veil at any resolution. Streaks only add light and never darken what is behind them. Flakes cover it. In a dark scene the drops are as dim as `Atmosphere.Ambient` and the lamps make them. Raise `DropColor` to show more of the rain at night.
+
+### Shelter from the scene
+
+A [`RainMap`](../src/Mantis.Rendering/RainMap.cs) lets the real geometry keep the rain off. It holds the height of the highest surface along the path of falling drops, around the eye. Rain, snow, wetness, puddles, snow cover, the haze and `Weather.Cover` all read it. A room is dry under its roof, a hole wets the floor below it, and an archway or a turned roof shelters exactly what it covers, however many there are.
+
+[![A village in the rain, and a room from inside. Rain falls through the hole in its roof and wets only the floor below.](rain-map.jpg)](../tests/rain-map-fixture.cs)
+
+Create one map and keep it. Update it once per frame, after the last batch is added and `Scene.Weather` and `Scene.Lighting` are set.
+
+```csharp
+private readonly RainMap _rain = new();
+
+// At the end of Draw:
+scene.Weather = _weather.Render(Tick);
+_rain.Update(scene, wait: blend == 1);   // attaches itself to scene.Weather
+```
+
+- **Slant.** Rain and snow fall at different speeds, so each has its own heights. `SteadyWind` tilts them, and `WeatherTimeline.Render` sets it to the mean wind. A new slant redraws the whole map, so gusts move only the drops. The slant snaps to steps of 1/32 and ends at 6 units sideways per unit down.
+- **What shelters.** Every opaque batch that casts sun shadows, at its finest level of detail. Foliage, cutouts, skinned meshes, vertex functions and `DynamicInstances` do not. Set `Casters` to choose other batches, such as a glass roof. Add casters whether or not the camera sees them, as for sun shadows.
+- **What redraws.** Squares of 32 by 32 heights: those that come into range as the eye moves, and those above or below a batch or [resident block](visibility.md) that was added, removed or replaced. A roof in [`ResidentGroups`](visibility.md#breakable-parts) needs nothing else. Append its scenes before the update.
+- **When it shows.** A change draws on a worker and shows a few frames later. The browser spends about 2 ms of each frame on it instead. The first update and a jump of half a map draw at once.
+- **Same tick, same picture.** Pass `wait: true` wherever the picture must depend on the tick alone, which covers captures, seeks and paused frames. The heights depend on the eye's cell, the slant and the casters, and not on how the eye got there.
+- **Size.** The default is 1,024 heights per side, 0.125 units apart, which reaches 64 units from the eye. `new RainMap(2048, .1f)` reaches farther and finer. Everything outside the map is open, except under a box.
+
+`Weather.Cover(point, normal)` gives the answer of the shaders for a surface. `Cover(point)` assumes a floor. For a rule in a tick or on a server, keep a second map that does not follow the camera. `rules.Update(weather, center, casters)` draws it at once from a list of batches. Then read `(weather with { Map = rules }).Cover(point)`.
+
+A game that already knows its heights can answer instead of the scene. The function gets the path of a drop and returns the height of the highest surface on it. Report changes with `Invalidate`.
+
+```csharp
+var rain = new RainMap(256) { Lookup = path => _town.HighestHit(path.At(100), path.At(0)) };
+rain.Invalidate(new BatchBounds(min, max));   // the wall that fell
+```
+
+A surface shader from an older SDK draws as before without a map. With one it stops with an error that asks for `mantis prepare`.
 
 ### Draw your own drops
 
@@ -103,7 +139,10 @@ scene.Weather = new Weather { Wetness = 1, Puddles = .5f, Ripples = .8f };     /
 ## Limits
 
 - Falling rain and snow need `Scene.Atmosphere`. Use `Density = 0` for no fog. Camera views show wet surfaces but no falling drops.
-- Shelters are boxes. They do not use the shadow map or the scene geometry, so an archway needs a box under its vault.
+- `Shelters` are boxes that ignore the scene. Use a [`RainMap`](#shelter-from-the-scene) for holes, arches and turned roofs.
+- The edge of a mapped shelter is as wide as the spacing of the heights, 0.125 units by default. Smaller gaps can leak or close, and ground within that distance of a wall can look dry.
+- A map keeps only the highest surface on each path. Rain does not splash, drip or run off an edge.
+- The map rests in dry weather. `Weather.Cover` then answers from the boxes alone.
 - Puddles follow a noise pattern, not the terrain. They appear on any level physical surface in the open.
 - Snow covers surfaces as a material. It adds no geometry, depth or footprints.
 - Rain ripples need `Rain` above zero and puddles, and run without an atmosphere.
@@ -113,6 +152,18 @@ scene.Weather = new Weather { Wetness = 1, Puddles = .5f, Ripples = .8f };     /
 ## Cost
 
 The surface terms add three noise lookups per lit pixel, two more on puddles while it rains, and a loop over the shelters. The atmosphere pass adds four layers with one hash each for rain and snow, and a shelter test per step for the haze. Median frame times for the [test yard](../tests/weather-fixture.cs) at 240 × 160 on llvmpipe (software Vulkan through the earlier SDL host, review quality) were 3.4 ms dry, 3.1 ms wet, 3.0 ms with puddles, 3.8 ms with a clear atmosphere and 4.4 ms with rain. Chromium's former WebGL renderer on SwiftShader took 8.6, 8.2, 8.7, 10.6 and 11.4 ms. These are software renderer times and do not qualify hardware performance.
+
+A `RainMap` adds four texel reads to each shelter test. It takes 8 MiB of GPU memory for rain and as much for snow at the default size, again for each camera view, and twice that on the CPU. The [village test](../tests/rain-map-fixture.cs) has 59 roofs. These are times on llvmpipe with 4 cores, so compare them and do not take them as targets.
+
+| Case | Thread that draws | Redraw on a worker | Upload |
+| --- | ---: | ---: | ---: |
+| Still eye | 0.002 ms | none | none |
+| Walking 5 units per second | 0.002 ms, 0.3 ms when a redraw starts | 0.9 ms every 4 units | 128 KiB |
+| A roof opens | 0.002 ms, 0.3 ms when a redraw starts | 0.6 ms | 56 KiB |
+| New slant, whole map | 0.002 ms, 0.1 ms when a redraw starts | 8 ms | 4 MiB |
+| The same with 20,000 bricks more: walk, roof, slant | as above | 1.5, 2.0 and 33 ms | as above |
+
+With `wait`, the redraw runs on the thread that draws: 0.6 ms for the roof, and 1.8 ms with the bricks. A whole frame of the rainy village at 320 × 192 took 21.2 ms with the map and 17.0 ms without shelter.
 
 ## Verify
 
@@ -124,4 +175,10 @@ The [yard test](../tests/weather-smoke.cs) renders a stone yard with a roof on t
 dotnet run tests/weather-smoke.cs -- --out artifacts/weather
 ```
 
-It needs the .NET SDK with the WebAssembly packs, and a Vulkan driver; the first run restores Playwright and needs Chromium.
+The [village test](../tests/rain-map-smoke.cs) looks straight down on the ground around a room, an archway and 57 roofs, in rain and snow, with and without wind. Every pixel away from an edge must be dry or wet as `Weather.Cover` says, on the desktop and in the browser. It also checks that no drop falls in the closed room, that rain falls through the open roof, and that a frame repeats exactly after others. `RainMapTests` compare a map that followed the eye with one drawn from nothing. Add `-- --measure` for the times above.
+
+```sh
+dotnet run tests/rain-map-smoke.cs
+```
+
+Both need the .NET SDK with the WebAssembly packs, and a Vulkan driver; the first run restores Playwright and needs Chromium.

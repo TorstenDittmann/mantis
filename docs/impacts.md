@@ -1,8 +1,10 @@
 # Impact and destruction effects
 
-[Particle emitters](particles.md) · [Projected decals](decals.md) · [Surface shaders](surface-shaders.md#read-the-scene-behind) · [The Crossing](../samples/Crossing)
+[Fire, smoke and explosions](fire-and-smoke.md) · [Particle emitters](particles.md) · [Projected decals](decals.md) · [Surface shaders](surface-shaders.md#read-the-scene-behind) · [The Crossing](../samples/Crossing)
 
 A shell that hits a wall is many effects at once: the streak of its approach, sparks thrown off the hit, embers and dust, chips that land in the street, a scorch on the stone, a shock ring that bends the view and a flash. Mantis draws all of them from one recorded **impact event**. Gameplay records the event. `ImpactEffects` rebuilds every layer from the event and the scene seconds, so a frame looks the same whether the host played up to it, seeked to it, rewound to it or cut to a new camera, and an event recorded again never plays twice.
+
+[`EffectLibrary`](fire-and-smoke.md#blow-something-up) has ready-made explosions, sparks and dust.
 
 Gameplay still owns damage, collision and any debris that blocks movement. These effects are presentation.
 
@@ -32,6 +34,7 @@ impacts.Advance(seconds);                                    // the same seconds
 scene.Batches.Add(wall);                                     // the decal target, with batch ID "wall"
 impacts.Draw(scene);
 lighting = lighting with { Flash = impacts.Flash() };
+scene.LocalLights = [.. impacts.Lights()];                   // lights PBR surfaces
 ```
 
 `Record` keys events by `Id`. Recording the same event and effect again returns false, so a game that resets and replays after a seek can record its events every frame. A different event or effect under a known ID throws. `Remove(id)` and `Clear()` forget events, for example after loading a different save.
@@ -56,9 +59,10 @@ Decals appear at the event's tick and follow their material's fades and lifetime
 | `ImpactDecal` | A [projected decal](decals.md) on the batch with ID `Target`, centered on the hit and projected along the normal. `Turn` rotates it by a seeded angle. | `Material`, `Target`, `Size`, `Depth`, `Turn` |
 | `ImpactDebris` | Instances of a mesh thrown into a cone, bouncing once off a horizontal `Floor`, resting on the second contact and shrinking away over `Fade` at the end of their lives | `Mesh`, `Count`, `Size`, `Speed`, `Spread`, `Gravity`, `Lifetime`, `Fade`, `Floor`, `Restitution`, `Friction`, `Spin`, `Colors`, `Passes` |
 | `ImpactDistortion` | A camera-facing shock ring that grows to `Radius` and bends the opaque world behind it outward, by up to `Strength` of its on-screen radius | `Delay`, `Duration`, `Radius`, `Width`, `Strength`, `Lift` |
-| `ImpactFlash` | A point light for `Lighting.Flash` that fades with the square of the remaining time. `Flash()` returns the brightest one. | `Intensity`, `Duration`, `Lift` |
+| `ImpactFlash` | A point light for `Lighting.Flash` that fades with the square of the remaining time. `Flash()` returns the brightest one. It lights only surfaces without a PBR material. | `Intensity`, `Duration`, `Lift` |
+| `ImpactLight` | A [local light](local-lights.md) that fades the same way and lights PBR surfaces and smoke. `Lights()` returns every one that glows. | `Intensity`, `Range`, `Duration`, `Lift`, `Shadows` |
 
-`ImpactLook.Glow` adds light, so colors above 1 bloom in an HDR scene. `ImpactLook.Smoke` covers what lies behind. Trails and ribbons narrow and fade to nothing at their tails. `ImpactEffect.Validate()` names the first invalid setting.
+`ImpactLook.Glow` adds light, so colors above 1 bloom in an HDR scene. `ImpactLook.Smoke` covers what lies behind. Trails and ribbons narrow and fade to nothing at their tails. `ImpactEffect.Validate()` names the first invalid setting. `ImpactEffect.Brighten(scale)` scales everything that glows, to match a scene's exposure.
 
 `new ImpactEffects(detail: .25f)` keeps the same quarter of the ribbons, debris pieces and particles for every seed, like the [particle review path](particles.md#a-cheaper-review-path).
 

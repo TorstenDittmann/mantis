@@ -113,7 +113,7 @@ public static class GameRunner
                         kind = l.IsSpot ? "spot" : "point",
                         position = new[] { l.Position.X, l.Position.Y, l.Position.Z },
                         intensity = new[] { l.Intensity.X, l.Intensity.Y, l.Intensity.Z },
-                        range = l.Range, shadows = l.Shadows,
+                        range = l.Range, shadows = l.Shadows, scatter = l.Scatter, specular = l.Specular,
                         direction = l.IsSpot ? new[] { l.Direction.X, l.Direction.Y, l.Direction.Z } : null,
                         innerAngle = l.IsSpot ? l.InnerAngle : (float?)null,
                         outerAngle = l.IsSpot ? l.OuterAngle : (float?)null
