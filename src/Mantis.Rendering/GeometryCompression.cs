@@ -7,8 +7,8 @@ using System.Runtime.InteropServices;
 namespace Mantis.Rendering;
 
 /// <summary>
-/// Lossless compression for dropped geometry that no renderer has drawn yet, such as nearer detail levels. A large world
-/// builds most of its meshes long before they come into view.
+/// Lossless compression for geometry the game keeps that way, and for dropped geometry that no renderer has drawn yet,
+/// such as nearer detail levels. A large world builds most of its meshes long before they come into view.
 /// </summary>
 internal static class GeometryCompression
 {
@@ -20,7 +20,7 @@ internal static class GeometryCompression
     private static readonly ConcurrentQueue<(WeakReference<GeometryStore> Store, long Since)> Waiting = [];
     private static int _running;
 
-    /// <summary>Compress a dropped store on a background thread if it is still waiting in two seconds.</summary>
+    /// <summary>Compress a store on a background thread, unless a renderer takes and releases it within two seconds.</summary>
     public static void Later(GeometryStore store)
     {
         // Browser builds have one thread, and stalling it would cost more than the memory.

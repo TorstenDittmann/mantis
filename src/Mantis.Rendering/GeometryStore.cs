@@ -17,7 +17,9 @@ internal abstract class GeometryStore
     public abstract bool Resident { get; }
     /// <summary>Let go of a dropped array. Called once it is on the GPU.</summary>
     public abstract void Release();
-    /// <summary>Compress a dropped array that is still waiting for a renderer.</summary>
+    /// <summary>Set once the game asked to keep the CPU copy compressed. It stays readable.</summary>
+    public bool Compact;
+    /// <summary>Compress an array that is kept that way, or a dropped one that is still waiting for a renderer.</summary>
     public abstract void Compress();
 
     /// <summary>What a renderer found out about this data. It never changes for unrevised data.</summary>
@@ -46,7 +48,7 @@ internal sealed class GeometryStore<T> : GeometryStore where T : unmanaged
     // Weak keys: a store lives as long as a mesh or its array does.
     private static readonly ConditionalWeakTable<T[], GeometryStore<T>> Stores = new();
     private T[]? _data;
-    // After a drop, once the array waited for a while. The array in use again, if any, stays shared.
+    // The array in use again, if any, stays shared.
     private byte[]? _compressed;
     private readonly WeakReference<T[]> _again = new(null!);
 
@@ -69,6 +71,8 @@ internal sealed class GeometryStore<T> : GeometryStore where T : unmanaged
             again = new T[Length];
             GeometryCompression.Expand(_compressed, again);
             _again.SetTarget(again);
+            // A mesh over the expanded array is a variant of this one, not new geometry.
+            Stores.Add(again, this);
             return again;
         }
     }
@@ -84,7 +88,7 @@ internal sealed class GeometryStore<T> : GeometryStore where T : unmanaged
     }
     public override void Compress()
     {
-        if (Dropped == null || Data is not { } data) return;
+        if (Dropped == null && !Compact || Data is not { } data) return;
         var compressed = GeometryCompression.Compress<T>(data);
         lock (_again)
         {

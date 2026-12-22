@@ -302,7 +302,7 @@ public partial class GpuHost
                     continue;
                 }
                 work.Held.Add(item.Source!);
-                if (item.Source is GeometryStore { Dropped: not null, Resident: true } store) _dropping.Add(store);
+                if (item.Source is GeometryStore { Resident: true } store && (store.Dropped != null || store.Compact)) _dropping.Add(store);
             }
         }
         StreamedBytes = StreamBytesPerFrame - left;

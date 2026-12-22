@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Visibility and detail levels](visibility.md) · [Render profiling](render-profiling.md)
 
-By default a [`Mesh`](../src/Mantis.Rendering/Scene.cs) keeps its `Vertex[]` and `uint[]` in memory for its whole life, and the GPU holds the same 48 bytes per vertex and four bytes per index. That suits meshes that change, get picked or collide. A large static world needs less. Three settings, each off until a game asks for it, cut the memory and spread the cost of an area over frames. They work the same on the desktop and in the browser.
+By default a [`Mesh`](../src/Mantis.Rendering/Scene.cs) keeps its `Vertex[]` and `uint[]` in memory for its whole life, and the GPU holds the same 48 bytes per vertex and four bytes per index. That suits meshes that change, get picked or collide. A large static world needs less. The settings here, each off until a game asks for it, cut the memory and spread the cost of an area over frames. They work the same on the desktop and in the browser.
 
 ## Compact vertices and 16-bit indices
 
@@ -16,14 +16,24 @@ The renderer then packs static meshes as it uploads them. The arrays in the game
 | --- | --- | --- |
 | Position | 12 bytes | 12 bytes, exact |
 | Normal | 12 bytes | 28 bits, within 0.03° |
-| Color | 16 bytes | 4 bytes, about as precise as an sRGB texture. 8 bytes of half floats for values outside 0 to 1 |
-| UV | 8 bytes | 4 bytes, within 1/8192. 8 bytes, exact, for UVs far outside 0 to 1 |
+| Color | 16 bytes | 4 bytes, about as precise as an sRGB texture. 8 bytes for values outside 0 to 1 and for shader data |
+| UV | 8 bytes | 4 bytes, within 1/8192. 8 bytes, exact, for UVs far outside 0 to 1, or 4 when V is always zero |
 | Vertex | 48 bytes | 24, 28 or 32 bytes |
 | Index | 4 bytes | 2 bytes up to 65,536 vertices, else 4 |
 
-Each mesh gets the smallest form that keeps its data. A mesh keeps the full vertex when a value is not finite, when a normal is neither zero nor one unit long, or when a color exceeds the range of a half float. Skinned meshes, interface meshes and meshes that call `MarkVerticesChanged` always do. Meshes with a [surface shader](surface-shaders.md) can hold data in their vertex colors, so those colors stay within 1/2048 or keep more bytes. Custom vertex functions need no change: they receive the unpacked values.
+Each mesh gets the smallest form that keeps its data. A mesh keeps the full vertex when a value is not finite, when a normal is neither zero nor one unit long, or when a color exceeds the range of a half float. Skinned meshes, interface meshes and meshes that call `MarkVerticesChanged` always do. Meshes with a [surface shader](surface-shaders.md) can hold numbers in their vertex colors. Those stay within 1/2048 up to a value of 32, and a mesh with larger ones keeps the full vertex. Custom vertex functions need no change: they receive the unpacked values.
 
 Positions stay exact, so depth, shadows and motion vectors are the same bit for bit. Colors can differ by one step of 255. Each vertex layout needs its own pipelines, which the [pipeline cache](pipeline-cache.md) stores with the others.
+
+## Keep the CPU copy compressed
+
+```csharp
+house.CompressCpuCopy();
+```
+
+Picking, decals, simplification and the game's own code can still read `Vertices` and `Indices`. A background thread compresses both arrays without loss a few seconds after the call. In a game's town of 41 million vertices, they shrank to under a third. Reading them expands them again and shares the result while something uses it, so read each property once rather than in a loop. Vertices of a compressed mesh cannot change in place. Browser builds have no background thread and keep the arrays.
+
+Use it for meshes that something still reads now and then. For the rest, drop the copy.
 
 ## Drop the CPU copy
 
@@ -32,7 +42,7 @@ var house = new Mesh(vertices, indices);
 house.DropCpuCopy();
 ```
 
-The renderer lets go of both arrays once they are on the GPU. The game must not hold them either. `VertexCount`, `IndexCount`, bounds, culling, shadows and detail levels keep working. From the call on, reading `Vertices` or `Indices` throws an error that names the mesh. That is true on every host, also headless and before the upload, so a replay cannot depend on when a frame was drawn. These need the arrays:
+The renderer lets go of both arrays once they are on the GPU. On the desktop, meshes that no renderer has drawn after two seconds, such as nearer detail levels, wait compressed. The game must not hold the arrays either. `VertexCount`, `IndexCount`, bounds, culling, shadows and detail levels keep working. From the call on, reading `Vertices` or `Indices` throws an error that names the mesh. That is true on every host, also headless and before the upload, so a replay cannot depend on when a frame was drawn. These need the arrays:
 
 - [picking](picking.md) in views that show the mesh, and [decals](decals.md) on it
 - colliders, navigation and voxel conversion built from it
@@ -40,7 +50,7 @@ The renderer lets go of both arrays once they are on the GPU. The game must not 
 - [light baking](baked-light.md)
 - a [rain map](weather.md#shelter-from-the-scene) that the mesh shelters. `RainMap.Casters` can leave it out
 
-Do that work first, use a simpler mesh for it, or give the mesh a way to load its data again:
+Do that work first, use a simpler mesh for it, compress the copy instead, or give the mesh a way to load its data again:
 
 ```csharp
 house.DropCpuCopy(() => LoadHouse("mill"));

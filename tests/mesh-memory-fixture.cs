@@ -17,7 +17,7 @@ namespace Mantis.Probe;
 
 // A yard of static meshes that between them need every vertex layout and index width, drawn by the passes that read
 // vertices: sun cascades, a local shadow, depth, motion, color and glass. "full" keeps today's vertices, "compact" packs
-// them, "dropped" and "reload" also give up the CPU copies, and "stream" sends everything ahead in pieces.
+// them, "compressed" also compresses the CPU copies, "dropped" and "reload" give them up, and "stream" sends everything ahead in pieces.
 public static partial class Program
 {
     private const int Frames = 8, Budget = 64 * 1024;
@@ -134,6 +134,7 @@ public static partial class Program
             };
             if (mode is "dropped" or "stream") mesh.DropCpuCopy();
             else if (mode == "reload") mesh.DropCpuCopy(make);
+            else if (mode == "compressed") mesh.CompressCpuCopy();
             var model = Matrix4x4.CreateScale(mirror ? -1 : 1, 1, 1) * Matrix4x4.CreateRotationY(column * .4f + row)
                 * Matrix4x4.CreateTranslation(column * 1.7f, .7f, row * -1.9f + 2);
             to.Add(new Batch(mesh, [new(model, new(1, 1, 1, alpha))])
@@ -239,6 +240,8 @@ public static partial class Program
         using var host = new NativeHost(384, 256, true, "Mesh memory", "review") { CaptureMotion = true };
         Setup(host, mode);
         _yard = Build(mode);
+        // The background thread waits two seconds before it compresses. The renderer then uploads from its result.
+        if (mode == "compressed") Thread.Sleep(3000);
         while (mode == "stream" && !Warm(host, _yard, scene => host.Draw(scene))) { }
         for (int i = 0; i < Frames; i++)
         {

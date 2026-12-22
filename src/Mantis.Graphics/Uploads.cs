@@ -346,6 +346,8 @@ public partial class GpuHost
             GeometryBytes += bytes;
             if (held && buffer.Revision == revision && buffer.Form == form) return;
             _pending.Add((store, size, bytes, buffer, revision, form));
+            // Its sorted indices must not stay behind at full size.
+            if (store.Compact && store.Dropped == null) _dropping.Add(store);
             size = checked(size + bytes);
         }
 
@@ -528,7 +530,7 @@ public partial class GpuHost
         store is GeometryStore<uint> indices && !_keepOrder.Contains(indices) && _reorderable.TryGetValue(indices, out int vertices)
             ? CacheOrder(indices, vertices) : null;
 
-    // Dropped geometry whose arrays can go once this frame's commands are on their way.
+    // Geometry whose dropped arrays or sorted indices can go once this frame's commands are on their way.
     private readonly List<GeometryStore> _dropping = [];
 
     private void EndUploads()

@@ -1,4 +1,4 @@
-// Draw one yard with full vertices, with compact ones, without CPU copies and streamed in pieces, on both backends.
+// Draw one yard with full vertices, with compact ones, with compressed or without CPU copies and streamed in pieces, on both backends.
 // Compact frames must look like full ones, and every other frame must match the compact one exactly.
 // Usage: dotnet run tests/mesh-memory-smoke.cs -- [--out NEW_DIRECTORY]
 // Add --measure [HOUSES] instead for the memory and the frame times of entering a generated area.
@@ -9,6 +9,8 @@ using Mantis.TestSupport;
 
 const int Frames = 8;
 string[] modes = ["full", "compact", "dropped", "reload", "stream"];
+// Browser builds do not compress CPU copies.
+string[] desktop = [.. modes, "compressed"];
 
 return await Check.Run(async () =>
 {
@@ -23,7 +25,7 @@ return await Check.Run(async () =>
     }
     var output = RenderProbe.OutDirectory(args, "mesh-memory-smoke.cs");
     RenderProbe.Build(native, "mesh-memory", web: false);
-    Compare(false, native, output, modes.ToDictionary(mode => mode,
+    Compare(false, native, output, desktop.ToDictionary(mode => mode,
         mode => RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromMinutes(3), mode))));
     RenderProbe.Build(web, "mesh-memory", web: true);
     var results = await RenderProbe.WebGpu(web, "mesh-memory", modes.Select(mode => (mode, (object?)new { mode, frames = Frames })));
@@ -56,7 +58,8 @@ static void Compare(bool web, string folder, string? output, Dictionary<string, 
     Check.That(full[1].CountPixelsDifferingBy(full[2], 8) > 500, (platform, "the east side did not leave"));
     Check.That(worst <= 2, (platform, "compact frames look different", worst));
     Check.That(changed <= pixels / 400 && sharp <= pixels / 20_000, (platform, "compact frames with a history look different", changed, sharp));
-    foreach (var mode in new[] { "dropped", "reload", "stream" })
+    string[] small = [.. runs.Keys.Except(["full", "compact"])];
+    foreach (var mode in small)
     {
         var images = Images(mode);
         for (int i = 0; i < Frames; i++)
@@ -66,7 +69,7 @@ static void Compare(bool web, string folder, string? output, Dictionary<string, 
     // Half the yard is there to need wide colors, wide UVs, 32-bit indices or the full vertex.
     Check.That(Last("compact", "geometryBytes") * 3 / 2 < Last("full", "geometryBytes"), (Last("compact", "geometryBytes"), Last("full", "geometryBytes")));
     Check.Equal(Last("full", "arrays"), Last("full", "alive"));
-    foreach (var mode in new[] { "dropped", "reload", "stream" })
+    foreach (var mode in small)
         Check.Equal(0, Last(mode, "alive"));
     // Without a way to reload them, the buffers of the east side wait on the GPU for its return.
     Check.That((long)runs["dropped"][5]["pinnedBytes"]! > 0 && (long)runs["dropped"][6]["pinnedBytes"]! == 0, "pinned buffers");

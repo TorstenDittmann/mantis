@@ -58,9 +58,9 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
     /// </summary>
     public GpuSkin? Skin { get; init; }
     /// <summary>The vertices. After <see cref="DropCpuCopy"/> this reloads them or throws.</summary>
-    public Vertex[] Vertices => _vertices.Dropped == null ? _vertices.Data! : Read("Something needs").Vertices;
+    public Vertex[] Vertices => _vertices.Dropped == null ? _vertices.Load() : Read("Something needs").Vertices;
     /// <summary>The indices, three per triangle. After <see cref="DropCpuCopy"/> this reloads them or throws.</summary>
-    public uint[] Indices => _indices == null ? null! : _indices.Dropped == null ? _indices.Data! : ReadIndices("Something needs");
+    public uint[] Indices => _indices == null ? null! : _indices.Dropped == null ? _indices.Load() : ReadIndices("Something needs");
 
     /// <summary>Number of vertices, also without a CPU copy.</summary>
     public int VertexCount => _vertices.Length;
@@ -74,6 +74,25 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
 
     internal GeometryStore<Vertex> VertexStore => _vertices;
     internal GeometryStore<uint> IndexStore => _indices ?? throw new InvalidOperationException("The mesh has no indices.");
+
+    /// <summary>
+    /// Keep the vertex and index arrays compressed, without loss, at about a third of their size. Everything that reads
+    /// them keeps working: <see cref="Vertices"/> and <see cref="Indices"/> expand the arrays when they are read and
+    /// share them for as long as something uses them. That takes a few milliseconds per megabyte, so read them once
+    /// rather than in a loop. The work happens on a background thread a few seconds after the call. The memory is only
+    /// freed when the game holds no reference to the arrays either. Browser builds have no background thread and keep
+    /// the arrays as they are.
+    /// </summary>
+    public void CompressCpuCopy()
+    {
+        if (Skin != null) throw new InvalidOperationException("A skinned mesh needs its CPU copy.");
+        if (VertexRevision != 0) throw new InvalidOperationException("A mesh whose vertices change in place needs its CPU copy.");
+        var store = IndexStore;
+        if (CpuCopyDropped || _vertices.Compact && store.Compact) return;
+        _vertices.Compact = store.Compact = true;
+        GeometryCompression.Later(_vertices);
+        GeometryCompression.Later(store);
+    }
 
     /// <summary>
     /// Give up the vertex and index arrays, which are usually most of a static mesh's memory. The renderer lets go of
@@ -141,6 +160,8 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
     {
         if (_vertices.Dropped != null)
             throw new InvalidOperationException("DropCpuCopy gave up these vertices, so they cannot change. Use a new mesh.");
+        if (_vertices.Compact)
+            throw new InvalidOperationException("CompressCpuCopy packed these vertices, so they cannot change. Use a new mesh.");
         _vertices.Revision++;
     }
 }

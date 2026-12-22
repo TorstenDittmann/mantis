@@ -283,6 +283,29 @@ public sealed class MeshMemoryTests
     }
 
     [Fact]
+    public void ACompressedCopyStillServesEveryReader()
+    {
+        var vertices = Enumerable.Range(0, 4000).Select(i => new Vertex(new(i % 63, 0, i / 63), Vector3.UnitY, Vector4.One, default)).ToArray();
+        var mesh = new Mesh([.. vertices], [.. Enumerable.Range(0, 6000).Select(i => (uint)i % 4000)]);
+        mesh.CompressCpuCopy();
+        mesh.VertexStore.Compress();
+        mesh.IndexStore.Compress();
+        Assert.Null(mesh.VertexStore.Data);
+        Assert.False(mesh.CpuCopyDropped);
+        var read = mesh.Vertices;
+        Assert.Equal(vertices, read);
+        // A variant over the arrays that were read shares the geometry, as it does before.
+        var variant = new Mesh(read, mesh.Indices);
+        Assert.Same(mesh.VertexStore, variant.VertexStore);
+        Assert.Contains("CompressCpuCopy", Assert.Throws<InvalidOperationException>(mesh.MarkVerticesChanged).Message);
+        // Drawing does not take it away, and a later drop does.
+        mesh.VertexStore.Release();
+        Assert.Equal(4000, mesh.Vertices.Length);
+        mesh.DropCpuCopy();
+        Assert.Throws<InvalidOperationException>(() => variant.Vertices);
+    }
+
+    [Fact]
     public void MeshesThatChangeKeepTheirCopy()
     {
         var moved = Cube();
