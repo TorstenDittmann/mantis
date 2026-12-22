@@ -30,7 +30,7 @@ public partial class GpuHost
     }
 
     private List<Batch>? _preload;
-    private readonly record struct GeometryUpload(nint Handle, ulong Revision, int Bytes);
+    private readonly record struct GeometryUpload(nint Handle, ulong Revision, int Bytes, GeometryForm Form = default);
     private readonly record struct UploadKey(object Source, bool Srgb = false);
     private readonly record struct CachedUpload(UploadKey Key, GeometryUpload Buffer, ImageTexture Texture)
     {

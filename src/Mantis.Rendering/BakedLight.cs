@@ -27,7 +27,7 @@ public sealed class BatchLightmap
 
     internal void Validate(in Batch batch)
     {
-        if (Coordinates.Length != batch.Mesh.Vertices.Length || Charts.Length != batch.Instances.Length)
+        if (Coordinates.Length != batch.Mesh.VertexCount || Charts.Length != batch.Instances.Length)
             throw new ArgumentException("A batch's mesh or instances changed after BakedLight.Apply. Apply the changed batch instead.");
     }
 
@@ -232,7 +232,7 @@ public sealed class BakedLight
     internal static UInt128 Signature(Mesh mesh)
     {
         using var hash = new LightTracer.Hasher();
-        return hash.Add(mesh.Vertices.Length).Bytes(MemoryMarshal.AsBytes(mesh.Indices.AsSpan())).Finish();
+        return hash.Add(mesh.VertexCount).Bytes(MemoryMarshal.AsBytes(mesh.Indices.AsSpan())).Finish();
     }
 
     /// <summary>Write one versioned file with a checksum. The caller owns the stream.</summary>

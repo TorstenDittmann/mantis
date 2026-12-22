@@ -20,15 +20,15 @@ internal sealed class TriangleIndex
     }
 
     // Levels of detail can share vertices, and generated meshes can share indices. Weak keys never keep geometry alive.
-    private static readonly ConditionalWeakTable<Vertex[], ConditionalWeakTable<uint[], Entry>> Cache = new();
+    private static readonly ConditionalWeakTable<GeometryStore, ConditionalWeakTable<GeometryStore, Entry>> Cache = new();
 
     private readonly int[] _triangles;
     // Boxes in heap order: the children of node i are 2i + 1 and 2i + 2, and the last _leaves nodes are the runs.
     private readonly BatchBounds[] _nodes;
     private readonly int _leaves;
 
-    private static Entry? Find(Mesh mesh) => mesh.Indices.Length < 3 * MinTriangles || mesh.VertexRevision != 0 ? null
-        : Cache.GetValue(mesh.Vertices, static _ => new()).GetValue(mesh.Indices, static _ => new());
+    private static Entry? Find(Mesh mesh) => mesh.IndexCount < 3 * MinTriangles || mesh.VertexRevision != 0 ? null
+        : Cache.GetValue(mesh.VertexStore, static _ => new()).GetValue(mesh.IndexStore, static _ => new());
 
     public static void Prepare(Mesh mesh)
     {

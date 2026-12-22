@@ -142,7 +142,7 @@ public sealed class TerrainGeometry : IDisposable
             if (passes == RenderPass.None) continue;
             var batch = Build(tile, entry, projection);
             scene.Batches.Add(batch with { Passes = passes });
-            if ((passes & RenderPass.Color) != 0) triangles += batch.Mesh.Indices.Length / 3;
+            if ((passes & RenderPass.Color) != 0) triangles += batch.Mesh.IndexCount / 3;
         }
         return triangles;
     }

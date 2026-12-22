@@ -51,12 +51,12 @@ public partial class GpuHost
 
     /// <summary>The vertex buffer a pass binds for a mesh: the deformed vertices of a GPU pose, otherwise its own.</summary>
     private nint VertexBuffer(Mesh mesh) =>
-        mesh.Skin is { } skin ? _skins[skin].Output : _buffers[mesh.Vertices].Handle;
+        mesh.Skin is { } skin ? _skins[skin].Output : _buffers[mesh.VertexStore].Handle;
 
     /// <summary>The previous frame's vertices of a mesh for the motion pass.</summary>
     private nint PreviousVertexBuffer(Mesh mesh)
     {
-        if (mesh.Skin is not { } skin) return PreviousBuffer(mesh.Vertices, null);
+        if (mesh.Skin is not { } skin) return PreviousBuffer(mesh.VertexStore, null);
         var target = _skins[skin];
         return target.Moved ? target.Previous : target.Output;
     }
@@ -143,7 +143,7 @@ public partial class GpuHost
                 Span<nint> buffers = stackalloc nint[4];
                 foreach (var (skin, target) in _dispatches)
                 {
-                    buffers[0] = _buffers[skin.Bind].Handle;
+                    buffers[0] = _buffers[skin.BindStore].Handle;
                     buffers[1] = _buffers[skin.Weights].Handle;
                     buffers[2] = _buffers[skin.Palette].Handle;
                     buffers[3] = target.Output;
