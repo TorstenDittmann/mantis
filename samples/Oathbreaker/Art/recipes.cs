@@ -16,6 +16,9 @@ foreach (string file in Directory.GetFiles(Path.Combine(here, "recipes"), "*.jso
         foreach (var (name, entry) in entries)
             if (!target.TryAdd(name, entry?.DeepClone())) throw new InvalidDataException($"{Path.GetFileName(file)}: '{section}.{name}' is already taken.");
     }
+// Packed geometry has a reader of its own in the game and needs no preparation.
+string kits = Path.Combine(here, "..", "Assets", "Kits"); Directory.CreateDirectory(kits);
+foreach (string kit in Directory.GetFiles(here, "*.kit", SearchOption.AllDirectories)) File.Copy(kit, Path.Combine(kits, Path.GetFileName(kit)), true);
 whole["license"] = "Original models, sounds and surface functions by the Mantis authors, MIT";
 File.WriteAllText(Path.Combine(here, "prepare.json"), whole.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
 
