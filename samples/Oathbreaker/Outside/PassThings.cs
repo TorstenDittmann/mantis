@@ -133,7 +133,7 @@ internal static class PassThings
             Timber.Ring(s, level, new(-half - .2f, floor + 1.22f, -1.76f), Vector3.UnitY, .06f, .012f, .012f, 96); Timber.Ring(s, level, new(-half - .2f, floor + 1.02f, -1.76f), Vector3.UnitY, .07f, .014f, .014f, 97); for (int k = 0; k < 4; k++) { var o = new Vector3(Sin(k * PI / 2 + .4f), 0, Cos(k * PI / 2 + .4f)); Timber.Beam(s, level, new Vector3(-half - .2f, floor + 1.02f, -1.76f) + o * .068f, new Vector3(-half - .2f, floor + 1.22f, -1.76f) + o * .058f, .009f, .009f, 98, o); }
         }), StoneLook.Iron);
         // The hood: waxed cloth that tore along two hoops and froze.
-        stone.Work(Coach + new Vector3(0, .7f, 0), (all, level) => Piece(level, all, s => Cloth.Sheet(s, level, 34, 44, (u, v) =>
+        stone.Work(Coach + new Vector3(0, .7f, 0), (all, level) => Piece(level, all, s => Tatters.Sheet(s, level, 34, 44, (u, v) =>
         {
             float a = PI * (.035f + .93f * u), w = half + .225f, z = -length / 2 - .16f + (length + .32f) * v, hoop = Abs(Sin((z + length / 2 - .08f) / ((length - .16f) / 4) * PI)); var p = new Vector3(-w * Cos(a), floor + .87f + .945f * Pow(Max(0, Sin(a)), .8f), z);
             p.Y -= (.075f + .05f * Relief.Noise(new(u * 6, v * 7, 1), 3)) * hoop * Sin(a); return p + .012f * new Vector3(Relief.Noise(new(u * 19, v * 17, 3), 4), Relief.Noise(new(u * 21, v * 15, 5), 5), 0);

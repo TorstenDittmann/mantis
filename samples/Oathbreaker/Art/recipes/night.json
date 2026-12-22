@@ -37,6 +37,81 @@
           1
         ]
       }
+    },
+    "night_glint": {
+      "source": "night/glint.glsl",
+      "vertex": "night/glint.vert.glsl",
+      "lighting": "unlit"
+    },
+    "night_mark": {
+      "source": "night/mark.glsl",
+      "vertex": "night/mark.vert.glsl"
+    },
+    "night_bat": {
+      "source": "night/bat.glsl",
+      "vertex": "night/bat.vert.glsl"
+    },
+    "night_snow": {
+      "source": "night/snow.glsl",
+      "vertex": "night/snow.vert.glsl",
+      "parameters": {
+        "carry": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "gust": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "gaze": [
+          0,
+          0,
+          -1
+        ],
+        "plot": [
+          -48,
+          -112,
+          96,
+          288
+        ]
+      },
+      "textures": {
+        "roofs": "2d"
+      }
+    },
+    "night_mist": {
+      "source": "night/mist.glsl",
+      "lighting": "unlit",
+      "parameters": {
+        "bed": [
+          0,
+          1,
+          1,
+          0.4
+        ],
+        "plot": [
+          0,
+          0,
+          10,
+          10
+        ],
+        "tone": [
+          0.01,
+          0.01,
+          0.02,
+          0.4
+        ],
+        "hero": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
     }
   },
   "screens": {

@@ -15,8 +15,14 @@ internal sealed class Night
     private readonly ShaderMaterial _sky;
     private readonly ScreenEffect _film;
     private readonly EnvironmentMap _open = Skies.Bake(Skies.Night);
+    // The morning: its light outside and in the hall, made on the first step of the dawn, and the last step between night and day.
+    private EnvironmentMap? _day, _lit; private (int Step, EnvironmentMap Open, ReflectionProbe Hall) _morning;
     private readonly ReflectionProbe[] _rooms;
     private readonly Fires _fires;
+    private readonly Effects _effects;
+    private readonly Snowfall _snow;
+    private readonly Mist _mist;
+    private readonly Shade _shade = new();
     private WindField _wind = WindField.Steady(default, 0, 0);
 
     public Night()
@@ -24,7 +30,7 @@ internal sealed class Night
         var assets = Assets.Load(typeof(ProjectGame).Assembly);
         _sky = assets.Surface("night_sky").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Opaque, Fog = false, DepthWrite = false })
             .With("vapour", new TextureMap(Skies.Clouds(512), Anisotropy: 8)).With("lunar", new TextureMap(Skies.Moon(512), WrapS: 33071, WrapT: 33071, Anisotropy: 4));
-        _fires = new(assets);
+        _fires = new(assets); _effects = new(assets); _snow = new(assets, Roofs); _mist = new(assets);
         _film = assets.Screen("night_film").CreateEffect();
         Vector3 cold = new(.16f, .20f, .30f), ember = new(.060f, .030f, .012f);
         _rooms =
@@ -60,17 +66,50 @@ internal sealed class Night
         return (to, Skies.Smooth(.05f, 1, dip));
     }
 
-    public void Reset() { }
+    /// <summary>Whether a roof keeps the snow off this point.</summary>
+    public static bool Sheltered(Vector3 at)
+    {
+        foreach (var roof in Roofs) if (at.X > roof.Min.X && at.X < roof.Max.X && at.Z > roof.Min.Z && at.Z < roof.Max.Z && at.Y < roof.Max.Y - .1f) return true;
+        return false;
+    }
+
+    public void Reset() { _effects.Reset(); _snow.Reset(); _mist.Reset(); _shade.Reset(); }
+
+    /// <summary>The wind that somebody who stands here feels in a tick.</summary>
+    public static WindField Air(Vector3 feet, int tick) { var mood = Mood.At(feet + new Vector3(0, 1.6f, 0)); return WindField.Steady(mood.Wind, mood.Gusts, tick / 60.0); }
 
     /// <summary>Called after every tick with what happened in it.</summary>
-    public void Tick(World world) { }
+    public void Tick(World world)
+    {
+        var at = world.Hero.Feet + new Vector3(0, 1.6f, 0); var mood = Mood.At(at); var wind = Air(world.Hero.Feet, world.Tick);
+        _effects.Tick(world); _effects.Drift(world, wind, mood.Snow); _snow.Tick(wind.At(at)); _mist.Tick(world); _shade.Tick(world);
+    }
 
     /// <summary>Called when everything solid is in the picture: flames, effects and the lamps, then the order of what one can see through.</summary>
     public void Finish(Scene scene, World world, in Sight sight)
     {
-        _fires.Draw(scene, sight, _wind);
+        var mood = Mood.At(sight.Eye); var holes = world.Level.Holes;
+        _shade.Draw(scene, sight.Blend); if (world.Hero.Feet.Z < HallSouth) _shade.Beam(sight.Lights, 2.4f * (1 - Skies.Smooth(0, .3f, world.Dawn.Up)));
+        _effects.Bats(scene, sight); _effects.Ground(scene, sight); _mist.Draw(scene, world, sight, 1);
+        _snow.Draw(scene, sight, _wind.At(sight.Eye), holes.Count > 0 && sight.Eye.Z < HallSouth ? .7f : mood.Snow, holes, Roofs);
+        _fires.Draw(scene, sight, _wind); _effects.Air(scene, sight, _wind); Accompany(sight, world, mood.Company);
         scene.LocalLights = [.. sight.Lights];
         scene.SortTransparent(sight.Eye);
+    }
+
+    // The moon stands ahead of him for most of the way, so his back would be black. A weak wide light over the eye's left shoulder shows cloak and
+    // steel. It reaches him and whoever fights him, and hardly the walls. Far from him, as in a cutscene, there is none.
+    private static void Accompany(in Sight sight, World world, Vector3 light)
+    {
+        var to = world.Hero.PlacementAt(sight.Blend).Translation + new Vector3(0, 1.3f, 0); float far = Vector3.Distance(sight.Eye, to), near = 1 - Skies.Smooth(5, 9, far); if (near <= 0 || far < .4f) return;
+        var left = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, sight.Forward) + new Vector3(0, 1e-4f, 0)); var from = sight.Eye + left * .9f + new Vector3(0, 1.0f, 0); var way = to - from; float length = way.Length();
+        sight.Lights.Add(LocalLight.Spot(from, light * (near * length * length), length + 5.5f, way / length, .16f, .62f) with { Scatter = 0, Specular = .45f });
+    }
+
+    private (int, EnvironmentMap, ReflectionProbe) Morning(float day, int step)
+    {
+        _day ??= Skies.Bake(Skies.Dawn); _lit ??= Skies.Bake(Skies.Room(new(.16f, .095f, .060f), new(.12f, .11f, .13f), (new(.1f, .45f, -1), .45f, new(2.2f, 1.15f, .55f)), (new(.1f, 1, -.3f), .5f, new(.55f, .50f, .55f))));
+        return (step, Skies.Between(_open, _day, day), _rooms[2] with { Map = Skies.Between(_rooms[2].Map, _lit, day) });
     }
 
     /// <summary>Called first: the light, the air and the sky at the eye.</summary>
@@ -78,14 +117,31 @@ internal sealed class Night
     {
         var mood = Mood.At(sight.Eye); float time = sight.Seconds; var (toKey, open) = Key(sight.Eye);
         scene.ClearColor = new(.004f, .006f, .012f, 1);
+        // The sun takes over from the moon while its light is still nothing, so no shadow jumps.
+        float up = float.Lerp(world.Dawn.Before, world.Dawn.Up, sight.Blend), day = Skies.Smooth(.06f, .7f, up);
+        if (up > 0)
+        {
+            toKey = up < .06f ? toKey : Daybreak.ToSun(up); open = 1; var sun = Vector3.Lerp(new(3.4f, 1.25f, .38f), new(5.4f, 3.7f, 2.2f), Skies.Smooth(.2f, 1, up));
+            mood = mood with
+            {
+                Moon = up < .06f ? mood.Moon * (1 - up / .06f) : sun * Skies.Smooth(.06f, .34f, up), Exposure = float.Lerp(mood.Exposure, .30f, day), Air = Vector3.Lerp(mood.Air, new(.045f, .028f, .020f), day), Shafts = float.Lerp(mood.Shafts, .30f, day),
+                Fog = float.Lerp(mood.Fog, .026f, day), Red = mood.Red * (1 - day), Warmth = float.Lerp(mood.Warmth, .10f, day), Contrast = float.Lerp(mood.Contrast, 1.05f, day), Vignette = mood.Vignette * (1 - .4f * day),
+            };
+        }
         scene.HdrExposure = mood.Exposure;
         scene.SunLight = mood.Moon * open;
         scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Forward * 14, toKey, 60), new(sight.Eye, time), new(toKey, 1), default, default);
         // The moon stands low and the castle tall, so casters reach far.
         scene.SunShadows = new SunShadows { Cascades = 4, Distance = 90, Resolution = 2048, Softness = .035f, ContactLength = .3f, CasterReach = 130, ReuseTiles = true, SplitBlend = .82f };
-        scene.Environment = new EnvironmentLighting(_open, 0, mood.Fill);
-        scene.ReflectionProbes.Clear(); scene.ReflectionProbes.AddRange(_rooms);
-        scene.LocalShadowBudget = 36;
+        var hall = _rooms[2]; var around = _open;
+        if (up > 0)
+        {
+            int step = (int)MathF.Round(day * 24); if (_morning.Step != step || _morning.Open == null) _morning = Morning(step / 24f, step);
+            (around, hall) = (_morning.Open, _morning.Hall);
+        }
+        scene.Environment = new EnvironmentLighting(around, 0, mood.Fill);
+        scene.ReflectionProbes.Clear(); scene.ReflectionProbes.AddRange([_rooms[0], _rooms[1], hall, _rooms[3]]);
+        scene.LocalShadowBudget = 36; scene.LocalShadowSize = 512;
 
         var wind = WindField.Steady(mood.Wind, mood.Gusts, time); scene.Wind = _wind = wind;
         var here = wind.At(sight.Eye);
@@ -93,15 +149,18 @@ internal sealed class Night
         scene.Atmosphere = new Atmosphere
         {
             Density = mood.Fog, Height = mood.Floor, Falloff = mood.Thin, Distance = mood.Reach, Ambient = mood.Air, SunIntensity = mood.Shafts, LocalLights = mood.Halos,
-            Anisotropy = .62f, Albedo = new(.88f, .92f, .97f), HalfResolution = true,
+            Anisotropy = .62f, Albedo = new(.88f, .92f, .97f), HalfResolution = !Still, Steps = Still ? 64 : 0,
         };
         scene.AmbientOcclusion = new AmbientOcclusion(.8f, 1.5f) { HalfResolution = true };
         scene.Bloom = new Bloom(1.05f, .42f, .74f, .55f);
         scene.Grading = new ColorGrading(mood.Warmth, 0, mood.Contrast, mood.Saturation) { Lift = new(.002f, .004f, .010f) };
         scene.Temporal = Still ? null : new TemporalAntialiasing(.9f) { ShareDepth = true };
-        scene.Lens = new Lens { Screen = _film.With("look", new Vector4(.022f, mood.Vignette, 0, 0)), Time = time };
+        // Wounds close in from the rim, faster than the heart can calm down, and near death the color drains away.
+        float low = 1 - Skies.Smooth(.12f, .42f, world.Hero.Health / world.Hero.HealthMost), beat = MathF.Pow(.5f + .5f * MathF.Sin(time * 7.2f), 3) * low;
+        if (up > 0 && !world.Hero.Alive) low = 0;
+        scene.Lens = new Lens { Screen = _film.With("look", new Vector4(.022f, mood.Vignette, 0, 0)).With("hurt", new Vector4(MathF.Min(1, .85f * _effects.Hurt + .34f * low + .20f * beat), .75f * low, .8f * _effects.Hurt + .5f * _effects.Shine, 0)), Time = time };
 
-        var sky = _sky.With("moon", new Vector4(ToMoon, .0785f)).With("rise", new Vector4(ToDawn, 0)).With("tide", new Vector4(mood.Red, mood.Cover, 1, 1));
+        var sky = _sky.With("moon", new Vector4(ToMoon, .0785f)).With("rise", new Vector4(Daybreak.ToSun(up), Skies.Smooth(0, .5f, up))).With("tide", new Vector4(mood.Red, mood.Cover, 1, 1));
         scene.Batches.Add(new(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Surface = Surface.Sky, Shading = sky }, [new(Matrix4x4.CreateScale(100), Vector4.One)]) { Passes = RenderPass.Color, Id = "sky" });
     }
 }

@@ -175,6 +175,8 @@ public static class RenderGraph
         }
         if (scene.LocalShadowBudget < 0)
             throw new ArgumentOutOfRangeException(nameof(scene.LocalShadowBudget), "Expected a nonnegative shadow budget.");
+        if (scene.LocalShadowSize is not (0 or 128 or 256 or 512))
+            throw new ArgumentOutOfRangeException(nameof(scene.LocalShadowSize), "Expected 128, 256 or 512 pixels, or zero to follow the quality.");
         // Surfaces prepared for the fixed atlas of four rows find one light per row there and no others.
         bool pooled = shadows > LocalLightBuffer.MinRows ||
             shadows > 0 && scene.LocalShadowBudget > LocalLightBuffer.MinRows * LocalLightBuffer.Columns;

@@ -4,7 +4,7 @@ using static System.MathF;
 namespace MantisProject;
 
 /// <summary>Cloth and leather as a sheet with two sides, torn where a test says so.</summary>
-internal static class Cloth
+internal static class Tatters
 {
     /// <summary>
     /// A sheet through points for u and v from 0 to 1. Cells for which <paramref name="torn"/> holds are missing, and the edge of a tear runs in threads.

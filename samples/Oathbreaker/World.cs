@@ -22,6 +22,8 @@ internal sealed class World
     public IEnumerable<Fighter> Fighters { get { yield return Hero; for (int i = 0; i < Foes.Count; i++) yield return Foes[i]; } }
     /// <summary>The vampires never hurt each other.</summary>
     public bool Hostile(Fighter a, Fighter b) => (a == Hero) != (b == Hero);
+    /// <summary>The sun over the last fight.</summary>
+    public Daybreak Dawn { get; } = new();
     /// <summary>What happened during this tick. Sound, effects, rumble and the camera follow these.</summary>
     public List<Cue> Cues { get; } = [];
     /// <summary>Story facts, such as "portcullis-fell" or "chapel-open".</summary>
@@ -32,7 +34,7 @@ internal sealed class World
         (Tick, _) = (0, 0); Cues.Clear(); Facts.Clear(); Foes.Clear(); Level.Reset();
         var stage = Layout.Stages.FirstOrDefault(s => s.Name == Studio.Stage, Layout.Stages[0]);
         Hero = new Fighter("hero", stage.Feet, stage.Yaw);
-        Cast.Place(this);
+        Cast.Place(this); Dawn.Reset();
     }
 
     public void Advance(in Intent hero)
@@ -41,7 +43,7 @@ internal sealed class World
         foreach (var place in Level.Places) place.Tick(this);
         Hero.Step(this, hero);
         foreach (var foe in Foes) foe.Step(this, foe.Alive ? foe.Mind?.Think(foe, this) ?? default : default);
-        Clash.Resolve(this);
+        Clash.Resolve(this); Dawn.Tick(this);
     }
 
     public void Say(string name, Vector3 at, Vector3 direction = default, float strength = 1, string? who = null, string? by = null) => Cues.Add(new(name, at, direction, strength, who, by));
@@ -60,11 +62,13 @@ internal sealed class Level(Place[] places)
     /// <summary>Axis-aligned and always in the same order. A door or a broken pillar replaces its entry instead of removing it.</summary>
     public List<PhysicsBox> Solids { get; } = [];
     public List<WalkRamp> Ramps { get; } = [];
+    /// <summary>Holes in roofs, as boxes in the plane of the roof. Whoever breaks a roof adds one, and snow, moon and sun come in.</summary>
+    public List<(Vector3 Min, Vector3 Max)> Holes { get; } = [];
     public static readonly PhysicsBox Nowhere = new(new(0, -900, 0), new(.01f));
 
     public void Reset()
     {
-        Solids.Clear(); Ramps.Clear();
+        Solids.Clear(); Ramps.Clear(); Holes.Clear();
         foreach (var place in Places) { place.Reset(); place.Lay(this); }
     }
 
