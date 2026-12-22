@@ -207,6 +207,8 @@ public partial class GpuHost : IDisposable
         finally { CancelProbe(); }
     }
 
+    private readonly WindBuffer _wind = new();
+
     private void DrawScene(Scene scene, string? pngPath, long start)
     {
         var plan = RenderGraph.ForScene(scene);
@@ -224,6 +226,7 @@ public partial class GpuHost : IDisposable
         finally
         {
             EndReflections(submittedFrame);
+            if (submittedFrame) _wind.Submitted();
             if (unjittered is { } camera)
             {
                 scene.ViewProjection = camera;
@@ -253,6 +256,7 @@ public partial class GpuHost : IDisposable
         if (_cascades.Count == 0 && (_staticMap != 0 || _seenCasters.Count != 0)) ReleaseStaticCascades();
         PrepareReflections(plan, scene);
         _localLights.Update(scene, _refractionColor != 0);
+        _wind.Update(scene);
         PrepareLocalShadows();
         PrepareViews(scene);
         PrepareEffects(plan, scene);
@@ -283,6 +287,8 @@ public partial class GpuHost : IDisposable
             CullResidents(commands);
             DeformSkins(commands, scene, plan);
             ClearNewViewImages(commands);
+            // Every vertex function that reads the wind shares this slot for the whole frame.
+            PushGPUVertexUniformData(commands, 2, _wind.Bytes, (uint)_wind.Bytes.Length);
             RainMapBytes = 0;
             if (plan.Has(FrameStage.Shadow)) UploadLocalLights(commands);
             else LocalLightBytes = 0;
