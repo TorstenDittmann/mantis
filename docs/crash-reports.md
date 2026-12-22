@@ -23,7 +23,7 @@ When a desktop game crashes, it writes one JSON file on the player's computer. T
 | `error`, `thread` | The exception with inner exceptions, its stack and the thread that threw |
 | `game`, `mantis`, `assets` | Versions. `game.version` is `Version` from the project file. `game.build` identifies the exact assemblies. `assets.version` is a hash over the contents of the [asset packs](assets.md#ship-assets-in-packs). Embedded assets are part of the build. |
 | `system`, `graphics` | Operating system, architecture, processors, memory, graphics device and driver |
-| `tick`, `frames` | The tick and the last 120 frame times in milliseconds, oldest first |
+| `tick`, `frames` | The tick, and the last 60 frames, oldest first, with [where each one's time went](frame-traces.md#read-the-result) |
 | `log` | The last 100 lines the game wrote to the console |
 | `details` | Whatever the game adds, see [below](#games-that-own-their-loop) |
 | `replay` | The seed and every input, for [playing the crash again](#play-a-crash-again) |

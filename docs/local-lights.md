@@ -57,7 +57,7 @@ Each frame reports its clusters. On the desktop read `NativeHost.LocalLightCount
 
 ## Walk a route past hundreds of lamps
 
-[Gaslight](../samples/Gaslight) walks a night market lit by 888 lamps, rises on a crane and ends high above the street, with 337 to 854 lamps in view. Four swinging gate lanterns update 24 shadow faces every frame. Benchmark the whole route on the device you want to measure:
+[Gaslight](../samples/Gaslight) walks a night market lit by 888 lamps, rises on a crane and ends high above the street, with 337 to 854 lamps in view. Four swinging gate lanterns update up to 24 shadow faces every frame. Benchmark the whole route on the device you want to measure:
 
 ```sh
 mantis benchmark --project samples/Gaslight --quality review --tick 0 --frames 1199 --width 1920 --height 1080

@@ -92,7 +92,9 @@ return await Check.Run(async () =>
         else
         {
             Check.That((int)nativeFrame["count"]! == 888 && (int)nativeFrame["overflow"]! == 0, nativeFrame.ToJsonString());
-            Check.That((int)nativeFrame["faces"]! == 24, nativeFrame.ToJsonString());
+            // Each of the four gate lanterns takes six faces while its light reaches the view.
+            int lanterns = LanternsInView(nativeFrame);
+            Check.That(lanterns > 0 && (int)nativeFrame["faces"]! == 6 * lanterns, (tick, lanterns, (int)nativeFrame["faces"]!));
             Check.That(probes > 500, (tick, probes));
             Check.That(misses.Count == 0, (tick, misses.Count, string.Join("; ", misses.Take(5))));
         }
@@ -157,6 +159,16 @@ static IEnumerable<((int X, int Y) Pixel, double[] Point)> FloorPoints(JsonNode 
             if (inside && Math.Sqrt(point.Zip(eye, (p, e) => (p - e) * (p - e)).Sum()) <= 120)
                 yield return ((px, py), point);
         }
+}
+
+static int LanternsInView(JsonNode frame)
+{
+    var m = frame["inverse"]!.AsArray().Select(v => (float)v!).ToArray();
+    Matrix4x4.Invert(new(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], m[12], m[13], m[14], m[15]), out var vp);
+    Vector4 x = new(vp.M11, vp.M21, vp.M31, vp.M41), y = new(vp.M12, vp.M22, vp.M32, vp.M42);
+    Vector4 z = new(vp.M13, vp.M23, vp.M33, vp.M43), w = new(vp.M14, vp.M24, vp.M34, vp.M44);
+    return frame["lights"]!.AsArray().Take(4).Count(l => new[] { w + x, w - x, w + y, w - y, z, w - z }.All(plane =>
+        Vector4.Dot(plane, new((float)l![0]!, (float)l[1]!, (float)l[2]!, 1)) >= -(float)l[3]! * new Vector3(plane.X, plane.Y, plane.Z).Length()));
 }
 
 // Pixels whose footprint on the floor crosses a tile seam, where a sliver of a tile's side can show.

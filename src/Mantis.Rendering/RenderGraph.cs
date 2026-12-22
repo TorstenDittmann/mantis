@@ -344,6 +344,10 @@ public static class RenderGraph
                 && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
                 throw new ArgumentException($"Surface '{fixedAtlas.Name}' was prepared before more than four local " +
                     "lights could ask for shadows. Run mantis prepare with the current SDK.");
+            if (scene.Weather?.Map != null && batch.Mesh.Shading is { Shader: { Unlit: false, ReadsRainMap: false } sheltered }
+                && scene.Lighting.HasValue && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
+                throw new ArgumentException($"Surface '{sheltered.Name}' was prepared before surface shaders could read " +
+                    "Weather.Map. Run mantis prepare with the current SDK.");
             if ((hazed || dulled) && batch.Mesh.Shading is { Shader.ReadsHazeColors: false } fixedLook
                 && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
             {

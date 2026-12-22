@@ -31,6 +31,8 @@ public sealed partial class SurfaceShader
     internal bool ReadsHazeColors { get; }
     /// <summary>False for a program that finds local shadows in the fixed atlas of four rows.</summary>
     internal bool ReadsShadowPool { get; }
+    /// <summary>Whether the prepared code can read the heights of <see cref="Weather.Map"/>.</summary>
+    internal bool ReadsRainMap { get; }
 
     private readonly Vector4[] _defaults;
     private readonly string[] _names;
@@ -75,6 +77,7 @@ public sealed partial class SurfaceShader
         ReadsSunLight = wgsl.Contains("skyLight", StringComparison.Ordinal);
         ReadsHazeColors = wgsl.Contains("hazeColors", StringComparison.Ordinal);
         ReadsShadowPool = wgsl.Contains("localShadowMatrix", StringComparison.Ordinal);
+        ReadsRainMap = wgsl.Contains("rainMap", StringComparison.Ordinal);
         Glsl = glsl;
         MappedWgsl = mappedWgsl;
         Vertex = vertex;
