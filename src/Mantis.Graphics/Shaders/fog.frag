@@ -409,16 +409,25 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, ivec2 tile, float rainHaze, float
     const float share[5] = float[5](.2369269, .4786287, .5688889, .4786287, .2369269);
     vec4 grid = localLights[1], slices = localLights[2];
     float g = FOG_SHAPE.z;
+    // The eye's end of fogDepth is the same for every sample, and the other end uses the density there.
+    float k = FOG_SHAPE.y, low = eye.y - FOG_SHAPE.x;
+    float below = low > 0. ? (1. - exp(-k * low)) / k : low;
     vec3 sum = vec3(0.);
-    for (int slice = 0; slice < int(grid.z); slice++) {
-        if (slice > 0 && slices.x * exp(float(slice) / slices.y) > limit) break;
-        int cluster = (slice * int(grid.y) + tile.y) * int(grid.x) + tile.x;
-        vec4 ranges = lightTexel(int(grid.w) + cluster / 2);
-        vec2 entry = (cluster & 1) == 0 ? ranges.xy : ranges.zw;
-        int first = int(entry.x), count = int(entry.y);
-        for (int k = 0; k < count; k++) {
-            int item = first + k;
-            int i = int(lightTexel(int(slices.z) + item / 4)[item & 3]);
+    // A few lamps are faster to test once each than to look up in the list of every slice along the ray.
+    bool few = localLights[0].x < 64.5;
+    for (int slice = 0; slice < (few ? 1 : int(grid.z)); slice++) {
+        int first = 0, count = int(localLights[0].x);
+        if (!few) {
+            if (slice > 0 && slices.x * exp(float(slice) / slices.y) > limit) break;
+            int cluster = (slice * int(grid.y) + tile.y) * int(grid.x) + tile.x;
+            vec4 ranges = lightTexel(int(grid.w) + cluster / 2);
+            vec2 entry = (cluster & 1) == 0 ? ranges.xy : ranges.zw;
+            first = int(entry.x);
+            count = int(entry.y);
+        }
+        for (int m = 0; m < count; m++) {
+            int item = first + m;
+            int i = few ? item : int(lightTexel(int(slices.z) + item / 4)[item & 3]);
             vec4 source = lightTexel(4 * i);
             vec3 from = eye - source.xyz;
             float middle = -dot(from, ray), r2 = source.w * source.w;
@@ -428,9 +437,11 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, ivec2 tile, float rainHaze, float
             vec2 span = vec2(max(middle - reach, 0.), min(middle + reach, limit));
             if (span.y <= span.x) continue;
             // A lamp is listed in every slice it reaches. Count it where the ray enters its range.
-            float enter = mix(span.x, span.y, .001);
-            int home = enter <= slices.x ? 0 : int(floor(log(enter / slices.x) * slices.y));
-            if (home != slice) continue;
+            if (!few) {
+                float enter = mix(span.x, span.y, .001);
+                int home = enter <= slices.x ? 0 : int(floor(log(enter / slices.x) * slices.y));
+                if (home != slice) continue;
+            }
             vec4 settings = lightTexel(4 * i + 3), intensity = lightTexel(4 * i + 1), cone = vec4(0.);
             if (settings.z <= 0.) continue;
             bool spot = intensity.w > .5;
@@ -442,9 +453,13 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, ivec2 tile, float rainHaze, float
             // Light stops growing within .1 units of a lamp.
             float h = max(sqrt(near2), .1);
             float a = atan((span.x - middle) / h), b = atan((span.y - middle) / h);
+            // The samples lie in pairs around the middle, so the sum rule for tangents needs three of them, not five.
+            float center = tan(.5 * (a + b));
+            vec2 sides = tan(.5 * (b - a) * vec2(at[3], at[4]));
             float total = 0.;
             for (int n = 0; n < 5; n++) {
-                float x = h * tan(.5 * (a + b) + .5 * (b - a) * at[n]), t = middle + x;
+                float side = n == 2 ? 0. : n == 0 ? -sides.y : n == 1 ? -sides.x : n == 3 ? sides.x : sides.y;
+                float x = h * (center + side) / (1. - center * side), t = middle + x;
                 float d2 = max(near2 + x * x, 1e-8), ratio = min(d2 / r2, 1.), cosine = -x * inversesqrt(d2);
                 vec3 p = eye + ray * t;
                 float light = (1. - ratio * ratio) * (1. - ratio * ratio) * (h * h + x * x) / (h * max(d2, .01));
@@ -452,7 +467,9 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, ivec2 tile, float rainHaze, float
                     float angle = dot(cone.xyz, p - source.xyz) * inversesqrt(d2);
                     light *= settings.x > cone.w ? smoothstep(cone.w, settings.x, angle) : step(cone.w, angle);
                 }
-                float fog = FOG_COLOR.w * exp(-FOG_SHAPE.y * max(p.y - FOG_SHAPE.x, 0.));
+                float high = p.y - FOG_SHAPE.x, thin = exp(-k * max(high, 0.)), fog = FOG_COLOR.w * thin;
+                float depth = abs(high - low) * k < .01 ? fogDepth(eye, ray, t)
+                    : FOG_COLOR.w * ((high > 0. ? (1. - thin) / k : high) - below) / ray.y;
                 if (rainHaze > 0.) fog += rainHaze * (1. - airCover(p, 0));
                 if (snowHaze > 0.) fog += snowHaze * (1. - airCover(p, 1));
                 float eighth = clamp(8. * t / limit, 0., 7.999);
@@ -460,7 +477,7 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, ivec2 tile, float rainHaze, float
                 float before = part == 0 ? 0. : part <= 4 ? early[part - 1] : late[part - 5];
                 float after = part < 4 ? early[part] : late[part - 4];
                 float thicker = mix(before, after, fract(eighth));
-                total += share[n] * light * fog * exp(-fogDepth(eye, ray, t) - thicker) * phase(g, cosine);
+                total += share[n] * light * fog * exp(-depth - thicker) * phase(g, cosine);
             }
             sum += intensity.rgb * settings.z * total * .5 * (b - a);
         }
