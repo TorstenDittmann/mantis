@@ -107,7 +107,7 @@ static class Harness
         {
             double top = 1.080 - .0365 * k; int hoop = k;
             smith.Tube($"trunk_fauld{k}", skirt, phi => top - .0540 - .0150 * Pow(Max(0, 1 - Near(phi, 0) / 24), 1.5) * (hoop < 4 ? 1 : .2) - .005 * Bell(Near(phi, 0) - 62, 12), _ => top,
-                (phi, y, v) => .0052 * (1 - v) - .0030 * v + .0040 * Pow(Max(0, 1 - Near(phi, 0) / 9), 1.25), 129, 12, .85, 0);
+                (phi, y, v) => .0088 * (1 - v) - .0058 * v + .0040 * Pow(Max(0, 1 - Near(phi, 0) / 9), 1.25), 129, 12, .85, 0);
             smith.Bind($"trunk_fauld{k}", k < 2 ? "belly" : "spine", k < 2 ? "spine" : "hips", k switch { 0 => .25, 1 => .75, 2 => .35, 3 => .8, _ => 1 });
         }
         // Tassets hang from the last hoop over the thighs.

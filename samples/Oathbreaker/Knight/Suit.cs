@@ -15,7 +15,7 @@ internal sealed class Suit
     /// <summary>How a suit has aged: the clean metal and its roughness, the oxide and how much of it, and edge wear, rust and soot.</summary>
     public readonly record struct Tarnish(Vector4 Bare, Vector4 Patina, Vector4 Wear)
     {
-        public static readonly Tarnish Kept = new(new(.44f, .445f, .46f, .25f), new(.060f, .055f, .052f, .95f), new(1, .8f, 0, 0));
+        public static readonly Tarnish Kept = new(new(.44f, .445f, .46f, .25f), new(.060f, .055f, .052f, .95f), new(1, .5f, 0, 0));
     }
 
     public static Suit Of(string rig, Tarnish? tarnish = null) =>

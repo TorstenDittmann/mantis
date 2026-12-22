@@ -57,7 +57,8 @@ void surface(inout Surface s, SurfaceInput i) {
     float metallic = 1. - .55 * dirt * patina.w;
     // Rust blooms out of the hollows and along rivets and creases.
     float bloom = wear.y * smoothstep(.60, .80, .52 * dirt + .42 * fine + .32 * broad) * (1. - rub);
-    vec3 rust = mix(vec3(.105, .036, .012), vec3(.27, .098, .028), smoothstep(.35, .75, noise3(q * 310.)));
+    // Where plates slide over each other the oil keeps it dark, so that nothing flashes when they part.
+    vec3 rust = mix(vec3(.050, .026, .016), vec3(.125, .056, .026), smoothstep(.35, .75, noise3(q * 310.)));
     color = mix(color, rust, bloom); metallic = mix(metallic, 0., bloom); rough = mix(rough, .88, bloom);
 
     s.baseColor = color; s.alpha = 1.; s.metallic = metallic; s.roughness = clamp(rough, .12, .95);

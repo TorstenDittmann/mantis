@@ -106,7 +106,7 @@ internal static class Skeleton
             bool isLeft = side > 0;
             Set(turn, at, local, isLeft ? Rig.KneeL : Rig.KneeR, Quaternion.Slerp(turn[thigh], turn[thigh + 1], .5f));
             // The thigh plate lifts with the leg and hangs when the leg swings back.
-            var swing = Quaternion.Slerp(turn[Rig.Hips], turn[thigh], Vector3.Dot(Vector3.Transform(-Vector3.UnitY, turn[thigh]), Vector3.Transform(Vector3.UnitZ, turn[Rig.Hips])) > 0 ? .82f : .30f);
+            var swing = Quaternion.Slerp(turn[Rig.Hips], turn[thigh], Vector3.Dot(Vector3.Transform(-Vector3.UnitY, turn[thigh]), Vector3.Transform(Vector3.UnitZ, turn[Rig.Hips])) > 0 ? 1.02f : .30f);
             Set(turn, at, local, isLeft ? Rig.TassetL : Rig.TassetR, swing);
         }
 
