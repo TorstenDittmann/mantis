@@ -93,7 +93,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         _camera.Apply(scene, aspect, blend);
         if (Studio.Eye != null) scene.ViewProjection = pose.ViewProjection(aspect, .05f, 900);
         _night.Light(scene, _world, sight);
-        if (Studio.Eye == null && _tale.Lens(blend) is { } focus) scene.DepthOfField = focus;
+        scene.DepthOfField = Studio.Eye == null ? _tale.Lens(blend) : null;
         foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
         if (Studio.Grey) Studio.DrawSolids(scene, _world.Level);
         _bodies.Draw(scene, _world, blend);
