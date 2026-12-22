@@ -24,7 +24,7 @@ internal sealed class Eye
     public Eye(World world) { _walls = CameraProbes.Boxes(world.Level.Solids); Behind(world.Hero); }
 
     /// <summary>Stand behind a body at once, as after a death or a cut.</summary>
-    public void Behind(Fighter hero) { (Yaw, Pitch) = (hero.Yaw, .17f); _pivot = hero.Feet; _cut = true; _push = new(5.5f, .42f); _turn = new(6.5f, .40f); Place(hero); }
+    public void Behind(Fighter hero) { (Yaw, Pitch) = (hero.Yaw, .17f); _pivot = hero.Feet; _brink = null; _cut = true; _push = new(5.5f, .42f); _turn = new(6.5f, .40f); Place(hero); }
 
     /// <summary>Advance one tick after the world has moved.</summary>
     public void Tick(World world, Fighter? target, float lookX, float lookY)
@@ -49,10 +49,20 @@ internal sealed class Eye
             if (walks && _quiet > .9f) { float off = Turn.Wrap(hero.Yaw - Yaw); if (Abs(off) < 2.4f) Yaw = Turn.Wrap(Yaw + Sin(off) * .75f * dt * Math.Clamp((_quiet - .9f) * 1.5f, 0, 1)); Pitch = Turn.Damp(Pitch, .16f, 1.6f, dt); }
             bool runs = hero.Soles.Speed > hero.Kind.Run + .6f; _distance = Turn.Damp(_distance, runs ? 3.75f : 3.35f, .35f, dt); _tall = Turn.Damp(_tall, 1.54f, .3f, dt); _side = Turn.Damp(_side, runs ? .30f : .42f, .35f, dt);
         }
+        if (hero.Doomed) { Watch(hero); return; }
         _field = Turn.Damp(_field, hero.Soles.Speed > hero.Kind.Run + .6f ? .93f : .85f, .25f, dt);
         foreach (var cue in world.Cues) Feel(cue, hero);
         _push.Tick(dt); _turn.Tick(dt); Place(hero);
     }
+
+    // Nobody falls with him. The camera steps to the brink and looks after him.
+    private void Watch(Fighter hero)
+    {
+        const float dt = 1 / 60f; var eye = Pose.Eye; if (_brink == null) (_brink, _sight) = (hero.Before.Y, Vector3.Normalize(Pose.Target - eye)); var goal = new Vector3(hero.Feet.X, Max(_brink.Value + 2.1f, hero.Feet.Y + 2.1f), hero.Feet.Z) - Turn.Heading(Yaw) * .9f;
+        var step = new Vector3(Turn.Damp(eye.X, goal.X, .30f, dt), Turn.Damp(eye.Y, goal.Y, .30f, dt), Turn.Damp(eye.Z, goal.Z, .30f, dt)) - eye; float far = step.Length(); if (far > 1e-4f) eye += step / far * Clamp(_walls(eye, step / far, far, .20f), far);
+        _sight = Vector3.Normalize(Vector3.Lerp(_sight, Vector3.Normalize(hero.Middle - eye), 1 - Pow(2, -dt / .07f))); Pose = new(eye, eye + _sight * 3, _field) { Roll = Pose.Roll * .95f };
+    }
+    private float? _brink; private Vector3 _sight;
 
     // With a wall behind the knight the camera swings to the side where there is room, instead of creeping into the armour.
     private float Room(float course, float open)

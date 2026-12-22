@@ -1,5 +1,5 @@
 // Play keys in the practice yard without a picture and print how the body moves, to check climbs, falls and landings.
-// Usage: dotnet run samples/Oathbreaker/Art/fight/climb.cs -- --at 2,-6.5 --play "0-200:n,14:j" [--ticks 120] [--quiet]
+// Usage: dotnet run samples/Oathbreaker/Art/fight/climb.cs -- --at 2,-6.5 --play "0-200:n,14:j" [--stage yard] [--ticks 120] [--quiet]
 #:project ../../Game.csproj
 #:property PublishAot=false
 #:property AssemblyName=bout
@@ -7,7 +7,7 @@ using System.Numerics;
 using MantisProject;
 
 string Option(string name, string fallback) => args.SkipWhile(a => a != "--" + name).Skip(1).FirstOrDefault() ?? fallback;
-Environment.SetEnvironmentVariable("OATH_STAGE", "yard"); Environment.SetEnvironmentVariable("OATH_AT", Option("at", "2,-6.5")); Environment.SetEnvironmentVariable("OATH_PLAY", Option("play", "0-200:n,14:j"));
+Environment.SetEnvironmentVariable("OATH_STAGE", Option("stage", "yard")); Environment.SetEnvironmentVariable("OATH_AT", Option("at", "2,-6.5")); Environment.SetEnvironmentVariable("OATH_PLAY", Option("play", "0-200:n,14:j"));
 var world = new World(); world.Reset(); var hero = world.Hero; bool quiet = args.Contains("--quiet"); int ticks = int.Parse(Option("ticks", "120"));
 (int Bone, string Name, float Limit)[] joints = [(Rig.Hips, "hips", .03f), (Rig.Head, "head", .05f), (Rig.HandR, "hand.R", .09f), (Rig.HandL, "hand.L", .09f), (Rig.ForeR, "elbow.R", .10f), (Rig.ForeL, "elbow.L", .10f), (Rig.ShinL, "knee.L", .09f), (Rig.ShinR, "knee.R", .09f), (Rig.FootL, "foot.L", .10f), (Rig.FootR, "foot.R", .10f)];
 var was = new Vector3[Rig.Count]; var speed = new Vector3[Rig.Count];

@@ -47,7 +47,7 @@ internal sealed class Fighter
     private Vector3 _root, _velocity; private float _calm = 1, _dash, _guardWeight, _seconds, _aimHeight;
     private Act _wanted; private int _wantedFor; private float _warp = 1; private Vector3 _travelled; private int _ordered;
     private readonly HashSet<(Fighter, int)> _struck = []; private int _charged, _stopFor, _windedFor, _guardUp, _guardDown = 99, _scrape; private float _stopRate, _backward;
-    private float _course; private Reel _reel; private Fall? _fall; private Vector3 _hitAt; private Fighter? _partner; private Pair? _pair; private int _shaken; private float _firm;
+    private float _course, _bound; private Reel _reel; private Fall? _fall; private Vector3 _hitAt; private Fighter? _partner; private Pair? _pair; private int _shaken; private float _firm;
     private Climb? _climb; private Vector3 _slack; private float _sink, _sinks; private float _packed; private int _packedFor; private Quaternion _palm = Quaternion.Identity;
 
     public Fighter(string id, Vector3 feet, float yaw, Kind? kind = null)
@@ -198,6 +198,8 @@ internal sealed class Fighter
         bool grounded = Motor.Grounded || Since < 6 && Doing != Doing.Falling;
         if (Doing == Doing.Free && !grounded && Motor.Velocity.Y < -1.5f) { Bridged(6); Become(Doing.Falling); _guardUp = 0; }
         _fallSpeed = Motor.Velocity.Y;
+        if (Doing == Doing.Falling && _fallSpeed < -6 && !Doomed && !world.Level.Ground(Feet, 0, 40, out _)) { Doomed = true; world.Say("plunge", Middle, -Vector3.UnitY, 1, Id); }
+        if (Doomed && _fallSpeed < -24) { Die(world); return; }
         if (Doing == Doing.Broken && Since >= Kind.BrokenFor) { Stance = Kind.Stance; Free(6); }
         if (Doing == Doing.Reeling && _reel.Done) Free(4);
         // A guard may rise as soon as the body is its own again.
@@ -215,6 +217,8 @@ internal sealed class Fighter
         else if (Doing == Doing.Moving && Motion != null && At >= Motion.Free && will.Move.LengthSquared() > .04f) Free(5);
     }
     private float _fallSpeed;
+    /// <summary>Falls where no ground is below anymore.</summary>
+    public bool Doomed { get; private set; }
 
     private void Landed(World world, in Intent will)
     {
@@ -290,7 +294,7 @@ internal sealed class Fighter
     private void Steer(Move move, in Intent will)
     {
         _course = 0; if (!move.Steered) return;
-        bool asked = will.Move.LengthSquared() > .04f; _course = asked ? Turn.Wrap(Atan2(will.Move.X, will.Move.Y) - Yaw) : PI;
+        bool asked = will.Move.LengthSquared() > .04f; _course = asked ? Turn.Wrap(Atan2(will.Move.X, will.Move.Y) - Yaw) : PI; _bound = Turn.Wrap(Yaw + _course);
         // Throw the weight that way.
         var way = Turn.Heading(_course); _hips.Kick(way * .9f); _lean.Kick(new(0, way.Z * 2.4f, -way.X * 2.6f));
     }
@@ -346,6 +350,7 @@ internal sealed class Fighter
             var out_ = far > .01f ? apart / far : -Heading; float into = -Vector3.Dot(go, out_); if (into > 0) own = go += out_ * into; away += out_ * Min(2.4f, (least - far) * 9);
         }
         var level = world.Level; _velocity = own; go += away;
+        if (_up == null && (Doing == Doing.Moving || world.Hero == this && Doing is Doing.Reeling or Doing.Broken)) { go = Brink(level, go); if (go == default) _velocity = default; }
         if (_up is { } up)
         {
             // A leap follows its own height and not gravity.
@@ -359,6 +364,17 @@ internal sealed class Fighter
         var kept = Motor.Velocity; if (rate > .9f && new Vector2(kept.X, kept.Z).LengthSquared() < go.LengthSquared() * .8f) _velocity = kept with { Y = 0 };
     }
     private float? _up;
+
+    // A blow, a dodge or a shove of the player ends at the brink of a deep drop. Only a step of one's own leads over it.
+    private Vector3 Brink(Level level, Vector3 go)
+    {
+        if (!Motor.Grounded || go.LengthSquared() < .01f) return go;
+        float deep = Motion is { Steered: true } ? 4.2f : 1.3f; bool Holds(Vector3 way) => level.Ground(Feet + way / 60 + Vector3.Normalize(way) * .16f, .5f, deep, out _);
+        if (Holds(go)) return go;
+        // Along the edge it goes on.
+        Vector3 x = go with { Z = 0 }, z = go with { X = 0 }; bool a = Abs(go.X) > .01f && Holds(x), b = Abs(go.Z) > .01f && Holds(z);
+        return a && (!b || Abs(go.X) > Abs(go.Z)) ? x : b ? z : default;
+    }
 
     // ------------------------------------------------------------------ moves
 
@@ -380,7 +396,11 @@ internal sealed class Fighter
             int swing = cut.From - 2; if (was < swing && At >= swing && (cut.With == null || cut.With.Stuff == Stuff.Claw)) world.Say("swing", _world[Rig.Sword].Position, Heading, cut.Damage / 20, Id);
         }
         if (At < move.Aim && will.Face is { } point) TurnTo(Atan2(point.X - Feet.X, point.Z - Feet.Z), move.Turn);
-        else if (At < move.Aim && will.Move.LengthSquared() > .1f && will.Face == null) TurnTo(Atan2(will.Move.X, will.Move.Y), move.Turn);
+        else if (At < move.Aim && will.Move.LengthSquared() > .1f && will.Face == null)
+        {
+            // A dodge keeps the way it began with, whichever way the body still turns.
+            TurnTo(move.Steered && At < move.Next ? _bound : Atan2(will.Move.X, will.Move.Y), move.Turn); if (move.Steered) _course = Turn.Wrap(_bound - Yaw);
+        }
         if (move.Sip.At > 0 && was < move.Sip.At && At >= move.Sip.At && Flasks > 0) { Flasks--; Health = Min(Kind.Health, Health + Kind.Health * move.Sip.Share); world.Say("heal", Middle, default, 1, Id); }
         var travel = film.Travel(At); int until = move.Cuts.Length > 0 ? move.Cuts[0].From + 1 : 0; var ahead = travel - _travelled; _travelled = travel; if (At <= until) ahead.Z *= _warp;
         if (move.Way.Any(w => w.Up > 0) && travel.Y + Abs(ahead.Y) > .001f) _up = ahead.Y * 60 * Kind.Scale;

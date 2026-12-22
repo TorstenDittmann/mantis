@@ -173,7 +173,9 @@ internal sealed class Climb
                 else if (motor.Grounded || motor.Velocity.Y < -4) Now = Part.Lost;
                 break;
             case Part.Hang:
-                bool up = push > .5f && Abs(side) < push || pressed && push > -.3f, down = will.Guard || push < -.5f && ++_away > 9 || pressed && push <= -.3f; if (push >= -.5f) _away = 0;
+                // A press that comes before the arms are ready is remembered.
+                if (pressed) _asked = 16; else if (_asked > 0) _asked--;
+                bool up = push > .5f && Abs(side) < push || _asked > 0 && push > -.3f, down = will.Guard || push < -.5f && ++_away > 9 || pressed && push <= -.3f; if (push >= -.5f) _away = 0;
                 float along = Abs(side) > .3f && !up ? Sign(side) * Min(1, Abs(side)) : 0; _push = Turn.Damp(_push, along, .07f, 1 / 60f);
                 if (_wait > 0) _wait--; bool ready = _ticks >= (_start > 1.6f ? 9 : 2) && _wait == 0;
                 step = motor.Move(new(up && ready ? Flat(-_back) : Flat(_tangent * _push * .9f), Drop: down && _ticks > 6), solids, default, ramps, Body with { MantleSpeed = Pace(top - motor.Feet.Y, 0) });
@@ -204,7 +206,7 @@ internal sealed class Climb
 
     // 0 for a step up to the knee, 1 for a wall that takes both arms.
     private float Tall => Turn.Smooth(.45f, 1.05f, _start);
-    private bool _on;
+    private bool _on; private int _asked;
     /// <summary>The speed forward at which the body comes over the edge.</summary>
     public float Leaves { get; private set; }
 
