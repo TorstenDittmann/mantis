@@ -200,7 +200,7 @@ A round wheel is a ball in the physics. It has no flat sides, so a stone beside 
 | `load` | A crate on a spring hook and a weight on a chain: swing, overload, repair | 0.0046 | 0 | 1667 | 0.017 / 0.03 | 0.029 / 0.1 |
 | `door` | Two doors slammed and struck by heavy balls at 30 units/s, one torn off and repaired | 0.035 | 0 | 951 | 0.006 / 0.02 | 0.014 / 0.1 |
 | `hills` | 60 boxes, balls, rocks and brackets thrown onto rough terrain, with a pit dug under them later | 0.083 | 0 | 914 | 0.85 / 2.4 | 1.8 / 4.0 |
-| `trail` | A truck in a slalom over rough terrain and through a pile of crates, then braking, reversing and parking | 0.23 | 0 | 1331 | 0.13 / 0.51 | WEB |
+| `trail` | A truck in a slalom over rough terrain and through a pile of crates, then braking, reversing and parking | 0.23 | 0 | 1331 | 0.13 / 0.51 | 0.36 / 1.0 |
 
 Penetration is in world units, measured before each solve. The pile scenes reach it briefly when tumbling bodies land on an edge. The bullet scene reaches it when a plank spinning at over 180 rad/s strikes the wall. The truck reaches it when a wheel rolls over a crate that weighs a seventieth of it. The column and the pyramid never overlap by more than 0.01 units. The column drifts less than 0.01 units and the pyramid less than 0.003. Times are per tick on a shared cloud Linux x64 vCPU and in headless Chromium on the same machine, which rounds `performance.now()` to 0.1 ms. The pyramid's p95 reflects the first second, before it sleeps. The desktop player uses the same .NET runtime as the headless host.
 

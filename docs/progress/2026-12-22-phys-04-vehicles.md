@@ -27,7 +27,7 @@ dotnet run tests/overland-smoke.cs
 dotnet run tests/rigid-stress-web-smoke.cs
 ```
 
-The whole Release suite passes. Overland was looked at through Vulkan on Lavapipe and in Chromium with SwiftShader.
+The whole Release suite passes. All ten stress scenes gave the same digests and saves in Chromium, but only with a copy of the check that ignores a lost WebGPU device. The container's Chromium loses it during the long loop, on main too, so CI has to pass the strict check. Overland was looked at through Vulkan on Lavapipe and in Chromium with SwiftShader.
 
 Not covered: a real GPU, Safari and Firefox, a gamepad, engine sound, and drawn tires that are flatter than the ball in the physics. A very light body under a wheel is pressed into the ground, up to 0.36 units for a 10 kg crate under a 1.5 t truck.
 
