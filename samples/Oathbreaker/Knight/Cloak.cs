@@ -16,7 +16,7 @@ namespace MantisProject;
 /// <param name="Border">rgb of the thread along the edge and how much of it is left.</param>
 internal sealed record Drape(float Top, float Fall, float Pins, float Hem, float Torn, int Seed, Vector4 Cloth, Vector4 Border)
 {
-    public static readonly Drape Knight = new(1.500f, 1.10f, .185f, .60f, .75f, 11, new(.070f, .0062f, .0066f, .94f), new(.30f, .19f, .07f, .55f));
+    public static readonly Drape Knight = new(1.500f, 1.10f, .185f, .60f, .75f, 11, new(.115f, .0085f, .0092f, .92f), new(.30f, .19f, .07f, .55f));
 }
 
 /// <summary>A cloak on a fighter's shoulders. It is simulated with the game, so a replay folds it the same way, and nothing in the rules reads it.</summary>

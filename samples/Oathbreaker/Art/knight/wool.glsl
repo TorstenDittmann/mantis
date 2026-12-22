@@ -19,5 +19,7 @@ void surface(inout Surface s, SurfaceInput i) {
     float h0 = noise2(p * 42.), hx = noise2(p * 42. + vec2(.12, 0.)), hy = noise2(p * 42. + vec2(0., .12)); vec2 slope = vec2(hx - h0, hy - h0) * .55 + vec2(cos((p.x + p.y) * 2600.)) * .16 * fade;
     vec3 wx = dFdx(i.position), wy = dFdy(i.position), r1 = cross(wy, n), r2 = cross(n, wx); float det = dot(wx, r1); vec2 mx = dFdx(p), my = dFdy(p);
     vec3 lift = (r1 * dot(slope, mx) + r2 * dot(slope, my)) * sign(det) / max(abs(det), 1e-14); lift *= min(1., .8 / max(length(lift), 1e-6)); s.normal = normalize(n - lift);
+    // The nap stands off the cloth and catches light along every edge.
+    float down = pow(1. - clamp(abs(dot(n, i.view)), 0., 1.), 3.); wool += (wool * 2.5 + vec3(.012)) * down * (1. - gold);
     s.baseColor = wool; s.alpha = 1.; s.metallic = gold * .7; s.roughness = mix(dye.w, .42, gold); s.occlusion = mix(.75, 1., broad);
 }
