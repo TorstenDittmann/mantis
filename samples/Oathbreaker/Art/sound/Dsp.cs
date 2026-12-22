@@ -42,7 +42,7 @@ sealed class Curve(params (double T, double V)[] points)
 struct Biquad
 {
     private double _b0, _b1, _b2, _a1, _a2, _z1, _z2;
-    public double Run(double x) { double y = _b0 * x + _z1; _z1 = _b1 * x - _a1 * y + _z2; _z2 = _b2 * x - _a2 * y; return y; }
+    public double Run(double x) { double y = _b0 * x + _z1; _z1 = _b1 * x - _a1 * y + _z2; _z2 = _b2 * x - _a2 * y + Dsp.Dust; return y; }
     private static Biquad Of(double b0, double b1, double b2, double a0, double a1, double a2) => new() { _b0 = b0 / a0, _b1 = b1 / a0, _b2 = b2 / a0, _a1 = a1 / a0, _a2 = a2 / a0 };
     private static (double Cos, double Alpha) Prepare(double hz, double q) { double w = Tau * Min(hz, .49 * Dsp.Rate) / Dsp.Rate; return (Cos(w), Sin(w) / (2 * q)); }
     public static Biquad Low(double hz, double q = .7071) { var (c, a) = Prepare(hz, q); return Of((1 - c) / 2, 1 - c, (1 - c) / 2, 1 + a, -2 * c, 1 - a); }
@@ -69,7 +69,7 @@ struct Svf
     {
         double g = Tan(PI * Clamp(hz, 5, .47 * Dsp.Rate) / Dsp.Rate), k = 1 / q, a = 1 / (1 + g * (g + k));
         double v3 = x - _s2, v1 = a * (_s1 + g * v3), v2 = _s2 + g * v1;
-        _s1 = 2 * v1 - _s1; _s2 = 2 * v2 - _s2; Lp = v2; Bp = v1 * k; Hp = x - k * v1 - v2;
+        _s1 = 2 * v1 - _s1 + Dsp.Dust; _s2 = 2 * v2 - _s2; Lp = v2; Bp = v1 * k; Hp = x - k * v1 - v2;
     }
 }
 
@@ -80,6 +80,8 @@ readonly record struct Mode(double Hz, double T60, double Gain);
 static class Dsp
 {
     public const int Rate = 48000;
+    /// <summary>Keeps a filter that rings out from reaching the numbers that a processor is very slow with.</summary>
+    public const double Dust = 1e-30;
     public static double[] New(double seconds) => new double[Max(1, (int)Ceiling(seconds * Rate))];
     public static double Db(double db) => Pow(10, db / 20);
     public static double Ease(double t) { t = Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
@@ -151,6 +153,20 @@ static class Dsp
             double w = Tau * m.Hz / Rate, r = Pow(10, -3 / (m.T60 * Rate)), a1 = 2 * r * Cos(w), a2 = -r * r, g = m.Gain * Sin(w), y1 = 0, y2 = 0;
             int stop = Min(y.Length, last + (int)(1.6 * m.T60 * Rate));
             for (int i = 0; i < stop; i++) { double v = a1 * y1 + a2 * y2 + (i < last ? g * force[i] : 0); y2 = y1; y1 = v; y[i] += v; }
+        }
+        return y;
+    }
+    /// <summary>
+    /// A wooden box around a string: dozens of narrow resonances. A vibrato runs over them, so every overtone shimmers in its
+    /// own time. That, more than the wave itself, is what tells the ear that something is bowed.
+    /// </summary>
+    public static double[] Wood(this double[] x, double low, double high, int count, double depth, int seed)
+    {
+        var dice = new Dice(seed); var y = (double[])x.Clone(); y.Scale(1 - .5 * depth);
+        for (int k = 0; k < count; k++)
+        {
+            double hz = low * Pow(high / low, (k + dice.Between(.1, .9)) / count), q = dice.Between(9, 24), g = depth * dice.Around(2.2) * (dice.Unit() < .5 ? -1.7 : 1.7); var f = Biquad.Band(hz, q);
+            for (int i = 0; i < x.Length; i++) y[i] += g * f.Run(x[i]);
         }
         return y;
     }
@@ -241,7 +257,7 @@ sealed class Hall(double seconds, double size = 1, double dark = 5200, double lo
             {
                 var line = lines[i]; phase[i] += speed[i]; double p = head - length[i] - 9 * (1 + Sin(phase[i])); int whole = (int)Floor(p); double f = p - whole; int m = line.Length;
                 double s = line[((whole % m) + m) % m] * (1 - f) + line[(((whole + 1) % m) + m) % m] * f;
-                damp[i] = s + k * (damp[i] - s); lowState[i] = damp[i] + kl * (lowState[i] - damp[i]); v[i] = damp[i] * gain[i] + lowState[i] * bass[i];
+                damp[i] = s + k * (damp[i] - s) + Dsp.Dust; lowState[i] = damp[i] + kl * (lowState[i] - damp[i]); v[i] = damp[i] * gain[i] + lowState[i] * bass[i];
             }
             double outL = 0, outR = 0; for (int i = 0; i < N; i++) if ((i & 1) == 0) outL += v[i] * ((i & 2) == 0 ? 1 : -1); else outR += v[i] * ((i & 2) == 0 ? 1 : -1);
             for (int step = 1; step < N; step <<= 1) for (int i = 0; i < N; i += 2 * step) for (int j = i; j < i + step; j++) { double a = v[j], b = v[j + step]; v[j] = a + b; v[j + step] = a - b; }
@@ -273,6 +289,24 @@ sealed class Book(string folder, string[] only)
     public void Wide(string name, Func<Dice, Stereo> make, double? loudness = -20, double quality = 4, int rate = 48000)
     {
         if (Wants(name)) _work.Add((name, () => { var s = make(new(Dice.Seed(name))); Save(name, [s.L, s.R], loudness, 3, quality, rate); }));
+    }
+    /// <summary>A mono sound that loops, such as a fire. It is saved from end to end, without fades.</summary>
+    public void Bed(string name, int count, Func<Dice, double[]> make, double loudness = -20, double quality = 2)
+    {
+        if (Wants(name)) for (int k = 0; k < count; k++) { string full = $"{name}_{k}"; _work.Add((full, () => Save(full, [make(new(Dice.Seed(full)))], loudness, 3, quality, 48000))); }
+    }
+    /// <summary>
+    /// A piece of music in layers that fit over each other. All of them get the gain that brings the whole to the loudness,
+    /// so the balance between them stays as it was played.
+    /// </summary>
+    public void Layers(string name, double loudness, double quality, params (string Name, Func<Dice, Stereo> Play)[] layers)
+    {
+        if (Wants(name)) _work.Add((name, () =>
+        {
+            var played = new (string Name, Stereo Sound)[layers.Length]; Parallel.For(0, layers.Length, i => played[i] = (layers[i].Name, layers[i].Play(new(Dice.Seed(name + layers[i].Name))))); var whole = new Stereo(played.Max(p => p.Sound.Seconds)); foreach (var p in played) whole.Add(p.Sound);
+            double power = 0; foreach (var c in new[] { whole.L, whole.R }) power += Pow(((double[])c.Clone()).Through(Biquad.ShelfHigh(1680, 4)).High(38, .5).Loudest(3), 2);
+            double gain = Dsp.Db(loudness - 10 * Log10(power / 2 + 1e-20)); foreach (var p in played) { string full = p.Name.Length > 0 ? $"{name}_{p.Name}" : name; p.Sound.Scale(gain); Save(full, [p.Sound.L, p.Sound.R], null, 3, quality, 48000); if (p.Name != "") lock (Lines) Lines[name] = string.Join("\n", Lines.GetValueOrDefault(name), Lines[full]).Trim(); }
+        }));
     }
     public void Run() => Parallel.ForEach(_work, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, w =>
     {
