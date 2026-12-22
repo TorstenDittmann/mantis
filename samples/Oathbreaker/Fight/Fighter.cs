@@ -325,13 +325,15 @@ internal sealed class Fighter
         }
         else next = Kind.Open(_wanted, Situation(will));
         if (_wanted is Act.Light or Act.Heavy && Answers && Kind.Moves.TryGetValue("answer", out var answer)) { next = answer; _answers = 0; }
-        if (_wanted == Act.Light && Riposte() is { } victim) { Seize(world, victim, Kind.Moves["riposte"].Pair!); return null; }
+        if (_wanted == Act.Light && Riposte() is { } victim) { Seize(world, victim, Finishes(victim)); return null; }
         if (next == null || next.Cost > 0 && Stamina <= 0) return null;
         return next;
     }
 
     private When Situation(in Intent will) => _guardUp > 0 || will.Guard ? When.Guard : will.Pace == Pace.Sprint && _soles.Speed > Kind.Run + .4f ? When.Sprint : When.Stand;
 
+    // Whoever would die of it is cut down. A lord who is to kneel is only run through.
+    private Pair Finishes(Fighter victim) { var pair = Kind.Moves["riposte"].Pair!; return victim.Health <= pair.Damage && !victim.Kneels && Kind.Moves.TryGetValue("finish", out var last) ? last.Pair! : pair; }
     private Fighter? Riposte() => Target is { Open: true } foe && Kind.Moves.TryGetValue("riposte", out var move) && move.Pair != null && Vector3.Distance(foe.Feet, Feet) < 2.3f && Vector3.Dot(Heading, Vector3.Normalize(foe.Feet - Feet)) > .3f ? foe : null;
 
     private void Begin(Move move, float halfLife)
@@ -368,7 +370,7 @@ internal sealed class Fighter
     }
 
     private void Free(float halfLife) { Bridged(halfLife); Motion = null; At = 0; Become(Doing.Free); }
-    private void Become(Doing next) { Doing = next; Since = 0; }
+    private void Become(Doing next) { Doing = next; Since = 0; if (next != Doing.Dead) _dies = null; }
     private void Bridged(float halfLife) { _bridging = true; _bridgeFor = halfLife; }
     private Vector3 Bulk() => new Vector3(.30f, .92f, .30f) * Kind.Scale;
 
@@ -683,9 +685,9 @@ internal sealed class Fighter
         }
         if (was < pair.Wound && At >= pair.Wound)
         {
-            Health -= pair.Damage; Stance = Kind.Stance; world.Say("hit", Middle, by.Heading, 2.5f, Id, by.Id); by.Stop(9, .05f); Stop(9, .05f);
+            Health -= pair.Damage; Stance = Kind.Stance; world.Say("hit", Middle, Vector3.Normalize(Vector3.Transform(pair.Throws, Turn.Yaw(by.Yaw))), 2.5f, Id, by.Id); int hangs = Health > 0 ? 9 : 14; by.Stop(hangs, .05f); Stop(hangs, .05f);
         }
-        if (Health <= 0 && At >= pair.Loose) { _partner = null; by._partner = null; Fell(world, by.Heading * 2.5f, by.Id); return; }
+        if (Health <= 0 && At >= pair.Loose) { _partner = null; by._partner = null; _dies = (Kind.Film(pair.Theirs), At); Fell(world, Vector3.Transform(pair.Throws, Turn.Yaw(by.Yaw)), by.Id); return; }
         if (At >= pair.Theirs.Length) { _partner = null; _pair = null; Free(8); }
     }
 
@@ -703,6 +705,7 @@ internal sealed class Fighter
         {
             Doing.Moving when Motion is { } move => Kind.Film(move).At(At + ahead),
             Doing.Caught when Motion is { } move => Kind.Film(move).At(At + ahead),
+            Doing.Dead when _dies is { } last => last.Of.At(last.From + _reel.At + ahead),
             Doing.Reeling or Doing.Dead or Doing.Down => _reel.On(Kind.Stand, _reel.At + ahead),
             Doing.Broken => _reel.Broken(Kind, Since + ahead, Kind.BrokenFor),
             Doing.Kneeling => Reel.Kneeling(Kind, _seconds),
@@ -731,6 +734,8 @@ internal sealed class Fighter
         else if (_fall != null) { _fall.Step(world, Id, _bones, _root, Yaw); Rig.Resolve(_bones, _root, Yaw, Kind.Scale, _world); }
     }
     private float _drop, _lookYaw, _lookPitch;
+    // What a body that dies in somebody's hands was drawn as, so that it sinks on from there.
+    private (Film Of, float From)? _dies;
 
     // Put the sword to the hip and the shield on the back for a climb, and draw again afterwards.
     private void Pack(ref Pose pose)

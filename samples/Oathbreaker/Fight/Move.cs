@@ -137,6 +137,8 @@ internal sealed record Move(string Name, int Length)
     public const int Alights = 4;
     /// <summary>For a grab: what the attacker and the one in its hands do together, and how far apart they stand.</summary>
     public Pair? Pair { get; init; }
+    /// <summary>The ticks in which the blade of a pair draws a trail. Cuts draw theirs anyway.</summary>
+    public (int From, int To) Trail { get; init; }
     /// <summary>The way follows the direction that is asked for, or leads backward without one, while the body keeps facing its foe.</summary>
     public bool Steered { get; init; }
     /// <summary>The tick at which a flask heals, and the share of the full health that it gives.</summary>
@@ -165,6 +167,8 @@ internal sealed record Pair(Move Mine, Move Theirs, float Distance, int Wound, f
 {
     /// <summary>The tick at which the second body is let go. If the wound killed it, it falls then.</summary>
     public int Loose { get; init; } = Wound;
+    /// <summary>Which way it throws a body that dies of it, in metres a second as the attacker sees it.</summary>
+    public Vector3 Throws { get; init; } = new(0, 0, 2.5f);
 }
 
 /// <summary>A move drawn out for one kind of body: a pose for every tick. The same tick always gives the same pose.</summary>
