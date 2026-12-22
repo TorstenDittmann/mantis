@@ -10,7 +10,7 @@ public enum UiTextureFormat
 
 /// <summary>
 /// A texture the screen interface program samples with linear filtering: a glyph page or an image.
-/// Hosts upload it again whenever <see cref="Revision"/> changes.
+/// Hosts upload the changed parts again whenever <see cref="Revision"/> changes.
 /// </summary>
 public sealed class UiTexture
 {
@@ -19,7 +19,9 @@ public sealed class UiTexture
     public UiTextureFormat Format { get; }
     public byte[] Pixels { get; }
     /// <summary>Changes whenever Pixels change. Hosts keep the uploaded copy until it does.</summary>
-    public ulong Revision { get; private set; }
+    public ulong Revision => Changes.Revision;
+    internal ImageChanges Changes { get; }
+    internal int TexelBytes => Format == UiTextureFormat.Rgba ? 4 : 1;
     /// <summary>The unit quad that every interface batch of this texture draws.</summary>
     internal Mesh Quad { get; }
 
@@ -32,6 +34,7 @@ public sealed class UiTexture
         if (pixels != null && pixels.Length != bytes)
             throw new ArgumentException($"Expected {bytes} bytes for a {width}×{height} {format} texture.", nameof(pixels));
         (Width, Height, Format, Pixels) = (width, height, format, pixels ?? new byte[bytes]);
+        Changes = new(width, height);
         Vertex Corner(float x, float y) => new(new(x, y, 0), Vector3Zero, System.Numerics.Vector4.One, new(x, y));
         Quad = new([Corner(0, 0), Corner(1, 0), Corner(1, 1), Corner(0, 1)], [0, 1, 2, 0, 2, 3]) { Ui = this };
     }
@@ -46,7 +49,17 @@ public sealed class UiTexture
     }
 
     /// <summary>Call after changing Pixels so hosts upload them again.</summary>
-    public void MarkChanged() => Revision++;
+    public void MarkChanged() => Changes.Mark();
+
+    /// <summary>Call after changing Pixels inside one rectangle. Hosts upload about that area.</summary>
+    public void MarkChanged(ImageRegion region) => Changes.Mark(region);
+
+    /// <summary>
+    /// Replace a rectangle of texels. Pixels holds its rows from the top in this texture's format, each
+    /// stride bytes after the one before, or tightly packed when stride is zero.
+    /// </summary>
+    public void Update(ImageRegion region, ReadOnlySpan<byte> pixels, int stride = 0) =>
+        Changes.Write(Pixels, TexelBytes, region, pixels, stride);
 
     /// <summary>A texture for draws that sample nothing, such as panels.</summary>
     public static UiTexture Blank { get; } = new(1, 1, UiTextureFormat.Distance, [255]);
@@ -72,7 +85,8 @@ public sealed class GlyphAtlas
         public readonly UiTexture Texture = texture;
         public int ShelfY, ShelfHeight, CursorX;
         public long LastUsed;
-        public bool Dirty;
+        // The box around the glyphs added since the last upload.
+        public ImageRegion? Dirty;
         public readonly List<(Font, int)> Glyphs = [];
     }
 
@@ -112,14 +126,14 @@ public sealed class GlyphAtlas
     /// </summary>
     public void NextFrame() => _frame++;
 
-    /// <summary>Upload every page whose glyphs changed since the last call. Hud.AppendTo calls it.</summary>
+    /// <summary>Upload the new glyphs of every page that changed since the last call. Hud.AppendTo calls it.</summary>
     internal void Publish()
     {
         foreach (var page in _pages)
-            if (page.Dirty)
+            if (page.Dirty is { } region)
             {
-                page.Texture.MarkChanged();
-                page.Dirty = false;
+                page.Texture.MarkChanged(region);
+                page.Dirty = null;
             }
     }
 
@@ -145,7 +159,8 @@ public sealed class GlyphAtlas
         var (page, x, y) = Place(f.Width + 1, f.Height + 1);
         for (int row = 0; row < f.Height; row++)
             f.Values.AsSpan(row * f.Width, f.Width).CopyTo(page.Texture.Pixels.AsSpan((y + row) * PageSize + x));
-        page.Dirty = true;
+        var added = new ImageRegion(x, y, f.Width, f.Height);
+        page.Dirty = page.Dirty?.Union(added) ?? added;
         page.LastUsed = _frame;
         page.Glyphs.Add((font, glyph));
         float em = EmSize;
@@ -180,7 +195,7 @@ public sealed class GlyphAtlas
         oldest.Glyphs.Clear();
         Array.Clear(oldest.Texture.Pixels);
         (oldest.ShelfY, oldest.ShelfHeight, oldest.CursorX) = (0, 0, 0);
-        oldest.Dirty = true;
+        oldest.Dirty = new(0, 0, PageSize, PageSize);
         Evictions++;
         TryPlace(oldest, width, height, out int ox, out int oy);
         return (oldest, ox, oy);

@@ -23,7 +23,7 @@ public sealed class LocalLightTests
     };
 
     [Fact]
-    public void LocalLightsRequireLightingAndFitFourShadowRowsOfSixFaces()
+    public void LocalLightsRequireLightingAndAnyNumberMayAskForAShadow()
     {
         var scene = new Scene();
         Assert.Empty(scene.LocalLights);
@@ -36,9 +36,9 @@ public sealed class LocalLightTests
         var buffer = new LocalLightBuffer();
         buffer.Update(scene);
         Assert.Equal(24, buffer.ShadowFaces);
-        Assert.Equal(Enumerable.Range(0, 24), buffer.Tiles);
-        scene.LocalLights = [Point, Point, Point, Point, Point];
-        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
+        Assert.Equal(Enumerable.Range(0, 24), buffer.Tiles[..24]);
+        scene.LocalLights = [.. Enumerable.Repeat(Point, LocalLight.Limit)];
+        Assert.Same(sun, RenderGraph.ForScene(scene));
         // Unshadowed sources only need a light record.
         scene.LocalLights = [.. Enumerable.Repeat(Point, 4), .. Enumerable.Repeat(Point with { Shadows = false }, LocalLight.Limit - 4)];
         Assert.Same(sun, RenderGraph.ForScene(scene));
@@ -90,9 +90,11 @@ public sealed class LocalLightTests
         buffer.Update(scene);
         Assert.Equal(12 + 24 * 16, buffer.Data.Length);
         Assert.Equal(new Vector4(4, -1, 0, 0), Header(buffer, 0));
-        Assert.Equal(new Vector4(LocalLightBuffer.TilesX, LocalLightBuffer.TilesY, LocalLightBuffer.Slices, 16),
+        // The matrices of 24 atlas tiles follow the records of four lights.
+        const int ranges = 16 + 4 * 24;
+        Assert.Equal(new Vector4(LocalLightBuffer.TilesX, LocalLightBuffer.TilesY, LocalLightBuffer.Slices, ranges),
             Header(buffer, 1));
-        Assert.Equal(16 + LocalLightBuffer.Clusters / 2, Header(buffer, 2).Z);
+        Assert.Equal(ranges + LocalLightBuffer.Clusters / 2, Header(buffer, 2).Z);
         var fields = MemoryMarshal.Cast<float, Vector4>(buffer.Texels.AsSpan());
         Assert.Equal(new Vector4(3, -2, 5, 14), fields[0]);
         Assert.Equal(new Vector4(9, 8, 7, 0), fields[1]);
@@ -102,12 +104,13 @@ public sealed class LocalLightTests
         Assert.Equal(new Vector4(-4, 5, 6, 18), fields[8]);
         Assert.Equal(new Vector4(1, 2, 3, 1), fields[9]);
         Assert.Equal(new Vector4(0, -1, 0, MathF.Cos(.6f)), fields[10]);
-        // The second shadow request takes slot 1. A dimmed source keeps slot 2 but draws nothing.
+        // The second shadow request takes slot 1. A dimmed source takes none.
         Assert.Equal(new Vector4(MathF.Cos(.2f), 2, 1, 1), fields[11]);
         Assert.Equal(0f, fields[15].Y);
         Assert.Equal(new[] { 0, 1, 2, 3, 4, 5, 6 }, buffer.Tiles[..buffer.ShadowFaces]);
         var matrices = MemoryMarshal.Cast<float, Matrix4x4>(buffer.Data.AsSpan(12));
         Assert.Equal(buffer.Matrix(6), matrices[6]);
+        Assert.Equal(buffer.Matrix(6), MemoryMarshal.Cast<Vector4, Matrix4x4>(fields[16..])[6]);
         AssertCentered(matrices[6], Spot.Position - 3 * Vector3.UnitY);
 
         scene.LocalLights = [];
@@ -118,8 +121,9 @@ public sealed class LocalLightTests
         scene.LocalLights = [Spot];
         buffer.Update(scene);
         Assert.Equal(1f, buffer.Data[0]);
-        Assert.Equal(new[] { 0 }, buffer.Tiles[..buffer.ShadowFaces]);
-        AssertCentered(buffer.Matrix(0), Spot.Position - 3 * Vector3.UnitY);
+        // It has not moved, so it keeps the tile that already holds its depth.
+        Assert.Equal(new[] { 6 }, buffer.Tiles[..buffer.ShadowFaces]);
+        AssertCentered(buffer.Matrix(6), Spot.Position - 3 * Vector3.UnitY);
     }
 
     [Fact]

@@ -91,11 +91,8 @@ public partial class GpuHost
         for (int i = 0; i < _cascades.Count; i++)
             if ((batch.ShadowCascades & (1 << i)) != 0)
                 PrepareResident(scene, batch, page, i, _cascades.Matrix(i));
-        for (int i = 0; i < LocalShadowFaces; i++)
-        {
-            int tile = _localLights.Tiles[i];
+        foreach (int tile in _localRedraws)
             PrepareResident(scene, batch, page, SunShadows.MaxCascades + tile, _localLights.Matrix(tile));
-        }
     }
 
     private void PrepareResident(Scene scene, in Batch batch, ResidentPage page, int view, Matrix4x4 vp)

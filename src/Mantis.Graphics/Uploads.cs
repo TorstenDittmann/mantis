@@ -20,6 +20,7 @@ public partial class GpuHost
     private nint _atlas, _staging;
     private int _capacity;
     private Atlas? _texture;
+    private ulong _textureRevision;
     private EnvironmentAtlas? _environmentMap;
     private nint _environment, _environmentSampler;
     private BakedLight? _bakedLight;
@@ -86,6 +87,7 @@ public partial class GpuHost
         _reorderable.Clear();
         _keepOrder.Clear();
         _uiNeeded.Clear();
+        _patches.Clear();
         EndSkinFrame();
         BeginResidentFrame();
         GeometryBytes = DepthIndexBytes = 0;
@@ -202,6 +204,8 @@ public partial class GpuHost
         foreach (var indices in _reorderable.Keys) QueueStore(indices, 1);
         KeepAreas(scene.Lighting.HasValue, depthGeometry);
         EvictSurfaces();
+        if (!changed && atlas.Revision != _textureRevision)
+            PatchChanges(ref size, _atlas, atlas.Pixels, atlas.Width, atlas.Height, 4, atlas.Changes, _textureRevision);
         PrepareImages(ref size);
         PrepareVolumes(ref size);
         PrepareUi(ref size);
@@ -274,7 +278,7 @@ public partial class GpuHost
                     new GPUBufferRegion { Buffer = handle, Size = (uint)bytes }, true);
             }
             UploadSlices(pass);
-            UploadUi(pass);
+            UploadPatches(pass);
             foreach (var (key, offset) in _newImages)
             {
                 var texture = _images[key];
@@ -300,6 +304,7 @@ public partial class GpuHost
                         D = (uint)volume.Depth }, false);
             _environmentMap = map;
             _texture = atlas;
+            _textureRevision = atlas.Revision;
             UploadedBytes = size;
         }
         finally
@@ -312,6 +317,7 @@ public partial class GpuHost
         foreach (var (key, _) in _newImages)
             if (_images[key] is { Chain: null, Levels: > 1 } generated) GenerateMipmapsForGPUTexture(commands, generated.Handle);
         FinishAreaImages(commands);
+        PatchMips(commands);
 
         void QueueGeometry(in Batch batch, bool preload = false)
         {
@@ -436,7 +442,7 @@ public partial class GpuHost
                 volume.Pixels.AsSpan().CopyTo(destination[offset..]);
             environment.CopyTo(destination);
             pixels.CopyTo(destination[environment.Length..]);
-            StageUi(destination);
+            StagePatches(destination);
             foreach (var (source, offset, length, _, _, form) in _pending)
             {
                 var target = destination.Slice(offset, length);
