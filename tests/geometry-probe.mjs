@@ -56,7 +56,7 @@ export async function run() {
             if (left >= 0) frames.push({ frame, left, right, image: renderer.pixels() });
         },
     });
-    Mantis.Probe.Program.Run();
+    await Mantis.Probe.Program.Run();
     const checked = [];
     for (const { frame, left, right, image } of frames) {
         const { width, pixels } = await image;

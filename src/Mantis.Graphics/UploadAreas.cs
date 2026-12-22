@@ -277,7 +277,7 @@ public partial class GpuHost
                 if (CompactGeometry) foreach (var batch in batches) RequirePrecision(batch.Mesh);
                 var known = new HashSet<object>(_buffers.Keys);
                 foreach (var key in _images.Keys) known.Add(key);
-                foreach (var key in _idle.Keys) known.Add(key.Source);
+                foreach (var key in _idle.Keys) if (key.Source is { } idle) known.Add(idle);
                 foreach (var (store, _) in _pins) if (store.TryGetTarget(out var pinned)) known.Add(pinned);
                 area.Work = new AreaWork(Prepare(batches, lit, depth, _bakedLight, known), 4L * StreamBytesPerFrame);
                 area.Work.Start();

@@ -75,6 +75,7 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
             class_addMethod(cls, Sel("windowDidChangeBackingProperties:"), (nint)(delegate* unmanaged<nint, nint, nint, void>)&DidChangeScale, "v@:@");
             class_addMethod(cls, Sel("windowDidBecomeKey:"), (nint)(delegate* unmanaged<nint, nint, nint, void>)&DidBecomeKey, "v@:@");
             class_addMethod(cls, Sel("windowDidResignKey:"), (nint)(delegate* unmanaged<nint, nint, nint, void>)&DidResignKey, "v@:@");
+            RegisterFullScreenMethods(cls);
             objc_registerClassPair(cls);
         }
         _delegateClass = cls;
