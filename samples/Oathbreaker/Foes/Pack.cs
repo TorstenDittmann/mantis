@@ -18,7 +18,7 @@ internal sealed class Pack
     public static void Forget(World world) => All.Remove(world);
 
     private readonly World _world; private int _tick = -1; private readonly PhysicsBox[] _solids;
-    private NavMesh? _map; private NavCrowd? _crowd; private readonly Dictionary<Fighter, int> _walkers = []; private readonly Dictionary<Fighter, (Vector3 Goal, float Speed)> _goals = [];
+    private NavMesh? _map; private NavCrowd? _crowd; private readonly Dictionary<Fighter, int> _walkers = []; private readonly Dictionary<Fighter, (Vector3 Goal, int Since)> _goals = [];
     private readonly List<(Fighter Who, int Since)> _turns = []; private readonly Dictionary<Fighter, (float Score, int Waits, int Asked)> _asks = []; private int _rest;
     private readonly List<Noise> _noises = [], _told = [];
     private readonly Random _luck = new(1476);
@@ -97,9 +97,13 @@ internal sealed class Pack
         _crowd ??= new(Map) { Horizon = .8f, ArriveDistance = .15f, PlansPerTick = 3 };
         if (!_walkers.TryGetValue(who, out int id)) _walkers[who] = id = _crowd.Add(who.Feet, speed, .42f * who.Kind.Scale);
         // Small changes of the goal are not worth a new plan.
-        if (!_goals.TryGetValue(who, out var old) || Vector3.Distance(old.Goal, goal) > .45f) { _goals[who] = old = (goal, speed); _crowd.SetGoal(id, goal); }
+        if (!_goals.TryGetValue(who, out var old) || Vector3.Distance(old.Goal, goal) > .45f) { _goals[who] = (goal, _tick); _crowd.SetGoal(id, goal); }
+        // A way that ends too early deserves a second look, because rubble moves and doors open.
+        else if (_tick - old.Since > 40 && _crowd[id].Path is { Complete: false }) { _goals[who] = (old.Goal, _tick); _crowd.ClearGoal(id); _crowd.SetGoal(id, old.Goal); }
         _crowd.SetSpeed(id, speed); var v = _crowd[id].Velocity; var way = new Vector2(v.X, v.Z) / speed; return way.LengthSquared() > 1 ? Vector2.Normalize(way) : way;
     }
+    /// <summary>Whether a walk leads there that is not much longer than it looks.</summary>
+    public bool Reaches(Vector3 from, Vector3 to) => Map.Walkable(from, to) || Map.FindPath(from, to) is { Complete: true } way && way.Length < 1.6f * Vector3.Distance(from, to) + 4;
     /// <summary>Whether a straight walk leads there.</summary>
     public bool Straight(Vector3 from, Vector3 to) => Map.Walkable(from, to);
 
