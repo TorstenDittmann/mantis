@@ -9,13 +9,13 @@ Stop local MCP servers and players using the project. Save your edits in version
 ```sh
 unset MANTIS_ROOT
 ./tools/mantis run --project Tidepool --seed 17 --verify --expect-complete --save before.json
-dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.7 --allow-downgrade
+dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.11 --allow-downgrade
 ./tools/mantis check --project Tidepool
 ./tools/mantis run --project Tidepool --seed 17 --verify --expect-complete --save after.json
 ./tools/mantis compare before.json after.json
 ```
 
-NuGet ranks beta.7 below dev.20, so this pinned transition requires `--allow-downgrade`. See [beta compatibility and rollback](beta-compatibility.md) before updating a game with prepared assets or saved data.
+NuGet ranks beta.11 below dev.20, so this pinned transition requires `--allow-downgrade`. See [beta compatibility and rollback](beta-compatibility.md) before updating a game with prepared assets or saved data.
 
 The CLI uses the installed SDK unless `MANTIS_ROOT` selects a source checkout. Leave `--no-build` off on the first run after an update. A fresh host must compile against the selected SDK. Restart any MCP server with the updated executable.
 
