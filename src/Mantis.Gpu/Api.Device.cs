@@ -345,6 +345,7 @@ public static unsafe partial class Api
     public static void DestroyGPUDevice(nint device)
     {
         var owner = Get<Device>(device);
+        owner.Builder.Close();
         WaitForGPUIdle(device);
         ReleaseTiming(owner);
         FlushGPUPipelineCache(device);

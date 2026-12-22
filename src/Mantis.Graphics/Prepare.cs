@@ -49,16 +49,16 @@ public partial class GpuHost
     }
 
     /// <summary>
-    /// Build pipelines that <see cref="Prepare"/> queued, until about <paramref name="budgetMs"/> passed, and return how
-    /// many are left. It builds at least one, and a single one can take longer than the budget. Call it between frames
-    /// of a loading screen until it returns 0, or once with <see cref="double.PositiveInfinity"/> to wait for all. A
-    /// browser page compiles in the background instead, so there the count falls between calls.
+    /// Build the pipelines that <see cref="Prepare"/> queued while the game keeps drawing, and return how many are left.
+    /// Call it once per frame of a loading screen until it returns 0. It only hands them to other threads and takes the
+    /// finished ones, so a pipeline that takes the driver seconds does not hold the frame. A draw that needs one before
+    /// it is ready waits for it. With <paramref name="wait"/> it returns when all are ready, except in a browser page
+    /// that compiles in the background.
     /// </summary>
-    public int BuildPrepared(double budgetMs = 8)
+    public int BuildPrepared(bool wait = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (double.IsNaN(budgetMs) || budgetMs < 0) throw new ArgumentOutOfRangeException(nameof(budgetMs));
-        int left = BuildGPUPlannedPipelines(_device, budgetMs);
+        int left = BuildGPUPlannedPipelines(_device, wait);
         // Record them for the next run, also when the game closes during its loading screen.
         if (left == 0) FlushGPUPipelineCache(_device);
         return left;

@@ -335,7 +335,13 @@ public static unsafe partial class Api
             text = code.ToArray();
             if (owner.Cache != null) hash = Hash(code);
         }
-        else if ((module = Module(owner, code, out hash)) == 0) return 0;
+        else
+        {
+            if (owner.Cache != null) hash = Hash(code);
+            module = Module(owner, code, hash, out double ms);
+            owner.Pipelines.CompileMs += ms;
+            if (module == 0) return 0;
+        }
         return Handle(new Shader
         {
             Module = module,
@@ -347,7 +353,7 @@ public static unsafe partial class Api
             DepthArrays = info.DepthArraySlots,
             Entry = entrypoint,
             Hash = hash,
-            Code = text
+            Source = text == null ? null : new ShaderSource(text, hash)
         });
     }
 
@@ -358,7 +364,7 @@ public static unsafe partial class Api
     {
         if (shader == 0) return;
         // Pipelines keep their own reference to the module.
-        if (Get<Shader>(shader).Module is not 0 and var module) W.ShaderModuleRelease(module);
+        ReleaseModule(Get<Shader>(shader));
         Free(shader);
     }
 
@@ -369,10 +375,8 @@ public static unsafe partial class Api
         var owner = Get<Device>(device);
         var vertex = Get<Shader>(info.VertexShader);
         var fragment = Get<Shader>(info.FragmentShader);
-        if (vertex.Module != 0) W.ShaderModuleAddRef(vertex.Module);
-        else vertex = vertex.Copy();
-        if (fragment.Module != 0) W.ShaderModuleAddRef(fragment.Module);
-        else fragment = fragment.Copy();
+        AddModuleRef(vertex);
+        AddModuleRef(fragment);
         var pipeline = new Pipeline
         {
             Device = owner,
@@ -406,8 +410,8 @@ public static unsafe partial class Api
         foreach (var variant in owned.Variants.Values) W.RenderPipelineRelease(variant.Handle);
         owned.Variants.Clear();
         owned.Released = true;
-        if (owned.Vertex.Module != 0) W.ShaderModuleRelease(owned.Vertex.Module);
-        if (owned.Fragment.Module != 0) W.ShaderModuleRelease(owned.Fragment.Module);
+        ReleaseModule(owned.Vertex);
+        ReleaseModule(owned.Fragment);
         Free(pipeline);
     }
 
@@ -561,6 +565,7 @@ public static unsafe partial class Api
     private static Variant? Build(Pipeline pipeline, ulong fragmentSignature, ulong vertexSignature)
     {
         if (pipeline.Variants.TryGetValue((fragmentSignature, vertexSignature), out var existing)) return existing;
+        if (TakePlanned(pipeline, fragmentSignature, vertexSignature) is { } prepared) return prepared;
         var variant = Obtain(pipeline, fragmentSignature, vertexSignature);
         if (variant != null) pipeline.Variants[(fragmentSignature, vertexSignature)] = variant;
         return variant;
@@ -586,14 +591,11 @@ public static unsafe partial class Api
         return (vertexTextures, fragmentTextures, layout);
     }
 
-    // Compile the render pipeline for these sample types.
-    private static Variant? Compile(Pipeline pipeline, ulong fragmentSignature, ulong vertexSignature)
+    // Compile the render pipeline over this layout. Builder threads call this too, so it only reads the pipeline.
+    private static nint Compile(Pipeline pipeline, nint layout, nint vertexModule, nint fragmentModule)
     {
         var device = pipeline.Device;
         var info = pipeline.Info;
-        var (vertexTextures, fragmentTextures, layout) = Layouts(pipeline, fragmentSignature, vertexSignature);
-        var variant = new Variant { VertexTextures = vertexTextures, FragmentTextures = fragmentTextures };
-
         int attributeCount = pipeline.Attributes.Length, bufferCount = pipeline.Buffers.Length;
         var attributes = stackalloc N.VertexAttribute[Math.Max(attributeCount, 1)];
         var layouts = stackalloc N.VertexBufferLayout[Math.Max(bufferCount, 1)];
@@ -661,7 +663,7 @@ public static unsafe partial class Api
             {
                 var descriptor = N.RenderPipelineDescriptor.Init;
                 descriptor.Layout = layout;
-                descriptor.Vertex.Module = pipeline.Vertex.Module;
+                descriptor.Vertex.Module = vertexModule;
                 descriptor.Vertex.EntryPoint = W.Text(vertexName, vertexEntry.Length);
                 descriptor.Vertex.BufferCount = (nuint)slots;
                 descriptor.Vertex.Buffers = layouts;
@@ -698,7 +700,7 @@ public static unsafe partial class Api
                 }
                 descriptor.Multisample.Count = Samples(info.MultisampleState.SampleCount);
                 var fragment = N.FragmentState.Init;
-                fragment.Module = pipeline.Fragment.Module;
+                fragment.Module = fragmentModule;
                 fragment.EntryPoint = W.Text(fragmentName, fragmentEntry.Length);
                 fragment.TargetCount = (nuint)pipeline.Targets.Length;
                 fragment.Targets = targets;
@@ -706,8 +708,6 @@ public static unsafe partial class Api
                 handle = PopScopes(device, PushScopes(device) ? W.DeviceCreateRenderPipeline(device.Handle, &descriptor, mayWait: true) : 0, W.RenderPipelineRelease);
             }
         }
-        if (handle == 0) return null;
-        variant.Handle = handle;
-        return variant;
+        return handle;
     }
 }

@@ -64,6 +64,22 @@ void Quiet(NativeHost host, string what, Action play)
     Expect(built == 0, $"{what} built {built} pipelines: {string.Join("; ", host.BuiltPipelines.Skip(from).Select(b => b.Name))}");
 }
 
+// Draw the menu until nothing is left. Returns the length of each frame with its call, and the longest call.
+(List<double> Frames, double LongestCall) LoadingFrames(NativeHost host, Func<int> build)
+{
+    var frames = new List<double>();
+    double longest = 0;
+    for (int left = 1; left > 0;)
+    {
+        long begin = Stopwatch.GetTimestamp();
+        left = build();
+        longest = Math.Max(longest, Stopwatch.GetElapsedTime(begin).TotalMilliseconds);
+        host.Draw(menu);
+        frames.Add(Stopwatch.GetElapsedTime(begin).TotalMilliseconds);
+    }
+    return (frames, longest);
+}
+
 // Without Prepare: lit frames, a menu, and the same lit frames again.
 string[] skies = ["clear", "rain", "fog"];
 var reference = new Dictionary<string, byte[]>();
@@ -146,17 +162,19 @@ using (var host = Open())
     double found = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
     Expect(host.Pipelines.Compiled == opened, $"Prepare compiled {host.Pipelines.Compiled - opened} pipelines itself.");
     Expect(host.Prepare(Street("clear")) == total, "Preparing a scene twice adds nothing.");
-    int calls = 0;
     host.Draw(menu);
     int menuPipelines = host.Pipelines.Compiled;
-    while (left > 0)
+    // The loading screen draws on while other threads build.
+    var (loading, longestCall) = LoadingFrames(host, () =>
     {
-        int next = host.BuildPrepared(0);
-        Expect(next == left - 1, $"The count left went from {left} to {next}.");
-        left = next;
-        calls++;
-        host.Draw(menu);
-    }
+        int next = host.BuildPrepared();
+        Expect(next <= left, $"The count left rose from {left} to {next}.");
+        return left = next;
+    });
+    double worstBuild = host.BuiltPipelines.Max(b => b.Ms);
+    Expect(loading.Count > 20 && loading.Max() < worstBuild,
+        $"{loading.Count} loading frames, the longest {loading.Max():0} ms, while one pipeline took up to {worstBuild:0} ms.");
+    Expect(longestCall < worstBuild / 2, $"BuildPrepared held the frame for {longestCall:0} ms.");
     var stats = host.Pipelines;
     Expect(stats.Prepared == total && stats.Compiled == menuPipelines, $"{stats.Prepared} of {total} prepared, {stats.Compiled} compiled in play.");
     Expect(host.BuiltPipelines.Count(b => b.Prepared) == total && host.BuiltPipelines.All(b => b.Name is not ("" or "unnamed")), "Every pipeline has a name.");
@@ -181,6 +199,39 @@ using (var host = Open())
     }
     Console.WriteLine($"Prepare found {total} pipelines for {skies.Length} skies in {found:0} ms and built them in {stats.PreparedMs:0} ms. " +
         $"The first frame without it took {cold:0} ms, the slowest one with it {slowest:0} ms.");
+    Console.WriteLine($"Meanwhile the menu drew {loading.Count} frames, the median {loading.Order().ElementAt(loading.Count / 2):0.0} ms and the longest " +
+        $"{loading.Max():0} ms. The longest BuildPrepared took {longestCall:0.0} ms, the longest pipeline {worstBuild:0} ms.");
     foreach (var build in host.BuiltPipelines.Take(12)) Console.WriteLine($"  {build.Ms,6:0.0} ms  {build.Name}");
 }
+// A deferred warm-up compiles what an earlier run recorded, also without holding a frame, and a scene that asks for some
+// of it early gets the same pixels. Closing in the middle of it is fine.
+string cache = Path.Combine(Path.GetTempPath(), $"mantis-stalls-{Environment.ProcessId}");
+Environment.SetEnvironmentVariable("MANTIS_PIPELINE_CACHE", cache);
+try
+{
+    using (var host = Open())
+    {
+        foreach (string sky in skies) host.Prepare(Street(sky));
+        Expect(host.BuildPrepared(wait: true) == 0, "Waiting leaves nothing to build.");
+    }
+    Environment.SetEnvironmentVariable("MANTIS_PIPELINE_WARMUP", "deferred");
+    using (var host = Open()) host.Draw(menu);
+    using (var host = Open())
+    {
+        Expect(host.Pipelines is { Deferred: true, Pending: > 20 }, $"{host.Pipelines.Pending} pipelines are deferred.");
+        int opened = host.Pipelines.Compiled;
+        var (frames, _) = LoadingFrames(host, () => host.Pipelines.Pending);
+        Expect(host.Pipelines.Compiled == opened && frames.Count > 20, $"{frames.Count} frames during the warm-up, {host.Pipelines.Compiled - opened} compiled.");
+        Expect(host.Prepare(Street("rain")) == 0, $"Prepare finds {host.PendingPipelines} pipelines after a full warm-up.");
+        Quiet(host, "Rain after the warm-up", () => { foreach (float x in new[] { 0, .1f, .2f }) host.Draw(Street("rain", x)); });
+        Console.WriteLine($"A deferred warm-up of {host.Pipelines.Warmed} pipelines let {frames.Count} frames through, the longest {frames.Max():0} ms.");
+    }
+    using (var host = Open())
+    {
+        foreach (float x in new[] { 0, .1f, .2f }) host.Draw(Street("clear", x));
+        var pixels = host.Read(Street("clear", .3f));
+        Expect(pixels.Zip(reference["clear"], (a, b) => Math.Abs(a - b)).Max() <= 1, "Drawing during the warm-up changes no pixel.");
+    }
+}
+finally { if (Directory.Exists(cache)) Directory.Delete(cache, true); }
 Console.WriteLine("Menus, prepared weather, camera turns and antialiasing changes built no shaders in play.");

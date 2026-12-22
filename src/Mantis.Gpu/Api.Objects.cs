@@ -37,6 +37,8 @@ public static unsafe partial class Api
         public readonly PipelineCounters Pipelines = new();
         // Pipelines found but not compiled yet. See Api.Prepare.cs.
         public readonly PipelinePlan Plan = new();
+        // Threads that compile pipelines while frames continue. See Api.Builder.cs.
+        public readonly PipelineBuilder Builder = new();
     }
 
     private sealed class Texture
@@ -118,11 +120,8 @@ public static unsafe partial class Api
         public string Entry = "main";
         // The SHA-256 of the WGSL text, kept only while a pipeline cache is open.
         public string? Hash;
-        // The WGSL text while Module is still 0, for a shader created while planning.
-        public byte[]? Code;
-
-        // A pipeline that loads the module itself needs an object of its own to hold it.
-        public Shader Copy() => (Shader)MemberwiseClone();
+        // Set instead of Module for a shader that loads its module when a pipeline needs it. See Api.Builder.cs.
+        public ShaderSource? Source;
     }
 
     private sealed class Pipeline

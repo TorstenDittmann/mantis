@@ -201,7 +201,7 @@ internal static partial class Program
         if (args.Length > 4)
         {
             for (int step = 0; step < _fixture.Effects.Length; step++) host.Prepare(Build(step, 0));
-            if (host.BuildPrepared(double.PositiveInfinity) != 0) throw new InvalidOperationException("Pipelines are left to build.");
+            if (host.BuildPrepared(wait: true) != 0) throw new InvalidOperationException("Pipelines are left to build.");
         }
         for (int step = 0; step < _fixture.Effects.Length; step++)
         {
