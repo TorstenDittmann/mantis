@@ -1,5 +1,7 @@
 **First Light picks the detail of each plant on the GPU**
 
+Taken out again after [timing it on an M3 Pro](2026-12-22-first-light-plants-timing.md).
+
 Advances [#118](https://github.com/TorstenDittmann/mantis/issues/118) and follows [the detail levels](2026-12-22-first-light-levels.md).
 
 The slowest shots are the opening, the walk through the forest and the final hold. They submit up to 6.5 million camera triangles, most of them in grass, leaves, bark and conifers. The film chose one level for each ground cell, from the nearest edge of the cell and its largest plant, so most plants in a cell had more detail than they needed.

@@ -5,7 +5,7 @@ partial class Film
 {
     // Color carries the material. Depth holds the same triangles as positions alone, for the shadow maps.
     // Error is how far the surface may lie from the source mesh, in model units.
-    internal readonly record struct Level(float Error, Mesh Color, Mesh Depth);
+    readonly record struct Level(float Error, Mesh Color, Mesh Depth);
 
     // The errors to try. Plants and stones are about one unit tall and are scaled by their instances.
     // Ground and cliffs are in metres.

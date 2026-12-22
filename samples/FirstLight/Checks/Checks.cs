@@ -64,24 +64,15 @@ class Checks
     static void Budget()
     {
         var film = new Film();
-        film.Output = new(1920, 1080);
         film.Reset();
         film.Draw(true, 16f / 9, 0);
-        var plantMeshes = film.PlantMeshes();
         foreach (int tick in new[] { 300, 600, 1000, 1500, 1800, 2100 })
         {
             while (film.Tick < tick) film.Step();
             var frame = film.Draw(true, 16f / 9, 0);
             long color = 0, shadow = 0, uploads = 0;
             var rows = new SortedDictionary<int, (int draws, long instances, long color, long shadow)>();
-            foreach (var (levels, counts, kind) in film.PlantLevels(frame))
-            {
-                long tris = counts.Zip(levels, (n, level) => n * level.Color.Indices.Length / 3).Sum();
-                var r = rows.GetValueOrDefault(kind);
-                rows[kind] = (r.draws + levels.Length, r.instances + counts.Sum(), r.color + tris, r.shadow);
-                color += tris;
-            }
-            foreach (var b in frame.Batches.Where(b => !plantMeshes.Contains(b.Mesh)))
+            foreach (var b in frame.Batches)
             {
                 int kind = film.kinds.GetValueOrDefault(b.Mesh);
                 long count = b.Instances.Length;
@@ -101,19 +92,13 @@ class Checks
     static void Main(string[] args)
     {
         if (args.Contains("detail")) { var film = new Film(); film.CheckDetail(); film.CheckCuts(); return; }
-        if (args.Contains("tally"))
-        {
-            var ticks = args.Where(a => int.TryParse(a, out _)).Select(int.Parse).ToArray();
-            if (ticks.Length != 2) ticks = [1500, 1740];
-            new Film().Tally(args.Contains("meshes"), ticks[0], ticks[1]);
-            return;
-        }
+        if (args.Contains("tally")) { new Film().Tally(args.Contains("meshes")); return; }
         if (args.Contains("water")) { new Film().CheckWater(); return; }
         if (args.Contains("motion")) { new Film().MotionReport(); return; }
         if (args.Contains("contacts")) { Environment.ExitCode = new Film().CheckPlates(args.Contains("fast") ? 15 : 1); return; }
         if (args.Contains("verify")) { Verify(); return; }
         if (args.Contains("budget")) { Budget(); return; }
-        Console.Error.WriteLine("Usage: dotnet run --project Checks -c Release -- water|motion|contacts [fast]|verify|budget|detail|tally [meshes] [from to]");
+        Console.Error.WriteLine("Usage: dotnet run --project Checks -c Release -- water|motion|contacts [fast]|verify|budget|detail|tally [meshes]");
         Environment.ExitCode = 2;
     }
 }

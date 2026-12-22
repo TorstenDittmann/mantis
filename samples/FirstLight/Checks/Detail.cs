@@ -6,7 +6,7 @@ partial class Film
         Output = new(1920, 1080);
         Jump(1501);
         View(16f / 9);
-        var sets = cliffs.Concat(floor).Select(c => c.Levels).Concat(repeated.Select(r => r.Levels)).Concat(armourLevels.Values).Distinct().ToArray();
+        var sets = cells.Concat(floor).Select(c => c.Levels).Concat(armourLevels.Values).Distinct().ToArray();
         int reduced = 0;
         foreach (var levels in sets)
         {
@@ -30,28 +30,18 @@ partial class Film
         }
         Console.WriteLine($"{sets.Length} meshes and tiles with {reduced} reduced levels");
 
-        // The renderer picks the levels of plants, so the frame always holds all their meshes. Count them apart, straight
-        // after each frame because they depend on its camera.
-        var plantMeshes = PlantMeshes();
-        long[] Plants() => PlantLevels(scene).SelectMany(p => p.Counts).ToArray();
-        Batch[] Frame(RenderPass pass)
-        {
-            View(16f / 9);
-            return scene.Batches.Where(b => b.Passes == pass && !plantMeshes.Contains(b.Mesh)).ToArray();
-        }
-        long Triangles(Batch[] batches, long[] plants) => batches.Sum(b => (long)b.Mesh.Indices.Length / 3 * b.Instances.Length)
-            + repeated.SelectMany(r => r.Levels).Zip(plants, (level, n) => n * level.Color.Indices.Length / 3).Sum();
+        Batch[] Frame(RenderPass pass) => View(16f / 9).Batches.Where(b => b.Passes == pass).ToArray();
+        long Triangles(Batch[] batches) => batches.Sum(b => (long)b.Mesh.Indices.Length / 3 * b.Instances.Length);
         // The floor wraps its mesh in a new one every frame, so compare the arrays.
         static bool Same(Batch[] a, Batch[] b) => a.Length == b.Length && a.Zip(b).All(p =>
             p.First.Mesh.Indices == p.Second.Mesh.Indices && p.First.ShadowCascades == p.Second.ShadowCascades);
 
         // More pixels ask for more detail. The original size brings back the same levels.
         var start = Frame(RenderPass.Color);
-        var startPlants = Plants();
         Output = new(3840, 2160);
-        if (Triangles(Frame(RenderPass.Color), Plants()) <= Triangles(start, startPlants)) throw new Exception("Missing projected size transition");
+        if (Triangles(Frame(RenderPass.Color)) <= Triangles(start)) throw new Exception("Missing projected size transition");
         Output = new(1920, 1080);
-        if (!Same(start, Frame(RenderPass.Color)) || !startPlants.SequenceEqual(Plants())) throw new Exception("Unstable level selection");
+        if (!Same(start, Frame(RenderPass.Color))) throw new Exception("Unstable level selection");
 
         var casters = Frame(RenderPass.Shadow);
         HashSet<int> printed = [];
@@ -60,26 +50,21 @@ partial class Film
             Jump(tick);
             ViewerOrbit = default;
             var original = Frame(RenderPass.Color);
-            var originalPlants = Plants();
             foreach (var orbit in new ViewOrbit[] { default, new(.75f, 0, 0), new(-1, 0, 0), new(0, 0, 1), default })
             {
                 ViewerOrbit = orbit;
                 if (!Same(casters, Frame(RenderPass.Shadow))) throw new Exception("Casters followed the camera");
                 var candidate = Frame(RenderPass.Color);
-                var candidatePlants = Plants();
-                if (orbit == default && (!Same(original, candidate) || !originalPlants.SequenceEqual(candidatePlants))) throw new Exception("Return trip changed detail");
+                if (orbit == default && !Same(original, candidate)) throw new Exception("Return trip changed detail");
                 FullDetail = true;
                 var reference = Frame(RenderPass.Color);
-                var referencePlants = Plants();
                 FullDetail = false;
                 if (reference.Length != candidate.Length || !reference.Zip(candidate).All(p => p.First.Instances.SequenceEqual(p.Second.Instances)))
                     throw new Exception("Reduced frame lost instances");
-                if (referencePlants.Sum() != candidatePlants.Sum()) throw new Exception("Reduced frame lost plants");
                 if (printed.Add(tick))
                 {
-                    long full = Triangles(reference, referencePlants), fewer = Triangles(candidate, candidatePlants);
-                    Console.WriteLine($"tick {tick}: {full:N0} to {fewer:N0} camera triangles");
-                    if (fewer >= full) throw new Exception("No reduction");
+                    Console.WriteLine($"tick {tick}: {Triangles(reference):N0} to {Triangles(candidate):N0} camera triangles");
+                    if (Triangles(candidate) >= Triangles(reference)) throw new Exception("No reduction");
                 }
             }
         }
@@ -95,15 +80,15 @@ partial class Film
             View(16f / 9);
             var before = scene.Batches.Where(b => b.Passes == RenderPass.Color).ToArray();
             var submitted = before.Select(b => b.Mesh.Indices).ToHashSet();
-            var seen = floor.Concat(cliffs).Where(InView).Select(c => c.Rest).ToHashSet();
-            // Each tile in view draws once, at the level of this shot.
-            if (before.Where(b => seen.Contains(b.Instances)).GroupBy(b => b.Instances).Any(g => g.Count() > 1)) throw new Exception("Doubled tile");
+            var seen = floor.Concat(cells).Where(c => InView(c.Center, c.Radius)).Select(c => c.Rest).ToHashSet();
+            // Each cell in view draws once, at the level of this shot.
+            if (before.Where(b => seen.Contains(b.Instances)).GroupBy(b => b.Instances).Any(g => g.Count() > 1)) throw new Exception("Doubled cell");
             int early = before.Count(b => b.Instances == unseen);
             Step();
             View(16f / 9);
             if (upcoming.Count != 0) throw new Exception("Upcoming meshes outlived the cut");
-            var tileInstances = floor.Concat(cliffs).Select(c => c.Rest).ToHashSet();
-            var after = scene.Batches.Where(b => b.Passes == RenderPass.Color && tileInstances.Contains(b.Instances)).ToArray();
+            var cellInstances = floor.Concat(cells).Select(c => c.Rest).ToHashSet();
+            var after = scene.Batches.Where(b => b.Passes == RenderPass.Color && cellInstances.Contains(b.Instances)).ToArray();
             int late = after.Count(b => !submitted.Contains(b.Mesh.Indices));
             Console.WriteLine($"cut at tick {cut}: {after.Length} batches in view, {early} loaded out of sight, {late} not loaded before");
             if (late != 0) throw new Exception("A cut uploads meshes");
