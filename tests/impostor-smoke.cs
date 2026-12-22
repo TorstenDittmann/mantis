@@ -8,6 +8,7 @@ using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 string[] modes = ["empty", "mesh", "impostor"];
+string[] woods = ["wood-mesh", "wood-simple", "wood-card"];
 string[] views = ["front", "back", "above", "snow", "night", "sway"];
 
 return await Check.Run(async () =>
@@ -17,9 +18,9 @@ return await Check.Run(async () =>
     string native = Path.Combine(scratch.Path, "native"), browser = Path.Combine(scratch.Path, "browser");
     RenderProbe.Build(native, "impostor", web: false);
     RenderProbe.Build(browser, "impostor", web: true);
-    var lines = modes.ToDictionary(m => m, m => RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromMinutes(2), m)));
+    var lines = ByMode(modes, RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromMinutes(3), modes)));
     // A wood of 2,400 trees. Times vary between machines, so only the triangles are checked.
-    var wood = new[] { "wood-mesh", "wood-simple", "wood-card" }.ToDictionary(m => m, m => RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromMinutes(2), m))[0]);
+    var wood = ByMode(woods, RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromMinutes(3), woods))).ToDictionary(m => m.Key, m => m.Value[0]);
     foreach (var (mode, report) in wood)
     {
         Console.WriteLine($"desktop {mode}: {Triangles(report)} triangles, {(double)report["ms"]!:0.0} ms on {report["driver"]}");
@@ -28,8 +29,8 @@ return await Check.Run(async () =>
     Check.That(Triangles(wood["wood-card"]) * 10 < Triangles(wood["wood-simple"]), "expected a tenth of the simplest meshes' triangles");
     Moves(lines["mesh"][10]["motion"]!.AsArray(), lines["impostor"][10]["motion"]!.AsArray());
     Verify(lines, false);
-    var pages = await RenderProbe.WebGpu(browser, "impostor", modes.Select(m => (m, (object?)new { mode = m })));
-    Verify(modes.ToDictionary(m => m, m => pages[m]!.AsArray().Select(r => r!).ToArray()), true);
+    var pages = await RenderProbe.WebGpu(browser, "impostor", [("all", new { modes })]);
+    Verify(modes.ToDictionary(m => m, m => pages["all"]![m]!.AsArray().Select(r => r!).ToArray()), true);
 
     void Verify(Dictionary<string, JsonNode[]> results, bool web)
     {
@@ -77,6 +78,9 @@ return await Check.Run(async () =>
             Check.That(Math.Abs((passed[c] - ambient) / sun - share[c]) < .05, (host, c, "a thin sheet passes the wrong share", (passed[c] - ambient) / sun));
         }
     }
+
+    static Dictionary<string, JsonNode[]> ByMode(string[] modes, JsonNode[] lines) =>
+        modes.Zip(lines.Chunk(lines.Length / modes.Length)).ToDictionary(m => m.First, m => m.Second);
 
     static int Triangles(JsonNode report) => (int)report["passes"]!["color"]!["triangles"]!;
 

@@ -39,6 +39,23 @@ public sealed class CrashReportTests : IDisposable
         }
     }
 
+    // The same mistake in a game with the six simple actions.
+    private sealed class SimpleTrap() : Mantis.Game.Game(4)
+    {
+        private readonly int[] _magazine = new int[3];
+        private int _shots;
+        public override string Title => "Simple trap";
+        public override bool IsComplete => false;
+        public override Replay<GameInput> Replay { get; } = new([]);
+        public override JsonObject State => new();
+        public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => new();
+        protected override void OnReset() => _shots = 0;
+        protected override void OnTick(GameInput input)
+        {
+            if (input == GameInput.Use) _magazine[_shots++] = 1;
+        }
+    }
+
     private static readonly PlayerCommand Fire = new(LookX: .1, Held: PlayerButtons.Fire, Pressed: PlayerButtons.Fire);
 
     private static GameSession Recorded(Trap game, int seed = 0)
@@ -46,6 +63,34 @@ public sealed class CrashReportTests : IDisposable
         var session = new GameSession(game, seed);
         session.KeepRecentInputs();
         return session;
+    }
+
+    [Fact]
+    public void ACrashAfterALongRunStillNamesTheGame()
+    {
+        // .NET optimizes a method in the background after it has run often. Give it time to.
+        var commands = new GameSession(new Trap());
+        var simple = new GameSession(new SimpleTrap());
+        for (int round = 0; round < 4; round++)
+        {
+            for (int i = 0; i < 50_000; i++)
+            {
+                commands.StepCommand(new(MoveX: 1));
+                simple.Step(GameInput.North);
+            }
+            Thread.Sleep(250);
+        }
+
+        var error = Assert.Throws<IndexOutOfRangeException>(() =>
+        {
+            for (int i = 0; i < 4; i++) commands.StepCommand(Fire);
+        });
+        Assert.Contains("Trap.OnCommand", error.StackTrace);
+        error = Assert.Throws<IndexOutOfRangeException>(() =>
+        {
+            for (int i = 0; i < 4; i++) simple.Step(GameInput.Use);
+        });
+        Assert.Contains("SimpleTrap.OnTick", error.StackTrace);
     }
 
     [Fact]
