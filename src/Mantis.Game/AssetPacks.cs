@@ -186,6 +186,20 @@ internal sealed class DiskPacks : AssetSource
         return new MemoryStream(bytes, false);
     }
 
+    // The hash covers a whole entry, so opening one checked it. A part relies on the reader's own checks.
+    public override void ReadPart(string path, long offset, Span<byte> buffer)
+    {
+        if (!_entries.TryGetValue(path, out var found) || offset < 0 || offset > found.Entry.Length - buffer.Length)
+            throw new InvalidDataException($"Packed asset '{path}' has no such part.");
+        using var file = File.OpenHandle(found.File, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+        for (int read = 0; read < buffer.Length;)
+        {
+            int n = RandomAccess.Read(file, buffer[read..], found.Entry.Offset + offset + read);
+            if (n == 0) throw new InvalidDataException($"Packed asset '{path}' is truncated.");
+            read += n;
+        }
+    }
+
     public override double Weight(string path) => _entries.TryGetValue(path, out var found) ? found.Entry.Length : 0;
 }
 
@@ -239,6 +253,19 @@ internal sealed class WebPacks : AssetSource
                 if (table.Find(path) is { } entry)
                     return new MemoryStream(AssetPack.Verify(entry, data.AsSpan((int)entry.Offset, (int)entry.Length)), false);
         return null;
+    }
+
+    // The pack is in memory. Only the part needs a copy.
+    public override void ReadPart(string path, long offset, Span<byte> buffer)
+    {
+        lock (_packs)
+            foreach (var (data, table) in _packs.Values)
+                if (table.Find(path) is { } entry && offset >= 0 && offset <= entry.Length - buffer.Length)
+                {
+                    data.AsSpan((int)(entry.Offset + offset), buffer.Length).CopyTo(buffer);
+                    return;
+                }
+        throw new InvalidDataException($"Packed asset '{path}' is not there any more. Was its group unloaded?");
     }
 
     public override double Weight(string path)

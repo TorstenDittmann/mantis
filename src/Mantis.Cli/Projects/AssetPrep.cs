@@ -122,6 +122,8 @@ internal sealed partial class AssetPrep(string project)
         bool sculta = meshes.Values.Any(IsSculta) || scenes.Values.Any(IsSculta);
         if (sculta) key = Digest(Encode(new { key, ScultaFilter }));
         if (settings.Count != 0) key = Digest(Encode(new { key, MeshFilter, settings }));
+        string[] streamed = [.. settings.Where(s => s.Value.Stream).Select(s => s.Key).Order(StringComparer.Ordinal)];
+        if (streamed.Length != 0) key = Digest(Encode(new { key, streamed }));
         if (prefabs.Count != 0) key = Digest(Encode(new { key, prefabs }));
         if (particles.Count != 0) key = Digest(Encode(new { key, particles }));
         if (fonts.Count != 0) key = Digest(Encode(new { key, fonts }));

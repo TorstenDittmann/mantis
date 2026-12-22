@@ -194,8 +194,16 @@ public partial class GpuHost : IDisposable
             ApplyRenderScale();
             TracePose(scene);
             RenderDebug.Saved? debug = _debug != DebugView.None ? RenderDebug.Apply(scene, _debug) : null;
-            try { DrawScene(scene, pngPath, start); }
-            finally { debug?.Restore(scene); }
+            try
+            {
+                BeginDetails(scene);
+                DrawScene(scene, pngPath, start);
+            }
+            finally
+            {
+                EndDetails(scene);
+                debug?.Restore(scene);
+            }
             // What later frames would reuse from an incomplete one starts again. Its uploads are complete and stay.
             if (HeldFrame)
             {

@@ -226,12 +226,13 @@ public partial class GpuHost
             if (_preparing || _visible.Contains(array)) continue;
             _buffers.Remove(array);
             if (Pin(array, buffer)) continue;
-            if (UploadCacheLimit > 0 && (array is GeometryStore<uint> || buffer.Revision == 0 && array is
+            if (UploadCacheLimit > 0 && !_evicted.Contains(array) && (array is GeometryStore<uint> || buffer.Revision == 0 && array is
                 GeometryStore<Vertex> or Instance[] or System.Numerics.Vector2[] or System.Numerics.Vector3[] or System.Numerics.Vector4[] or ResidentBlock[]) &&
                 Retain(new(new(array), buffer, default))) continue;
             if (_pending.Count != 0 && _retired.Count < 64) _retired.Add((array, buffer));
             else ReleaseGPUBuffer(_device, buffer.Handle);
         }
+        _evicted.Clear();
         TrimUploads(UploadCacheLimit);
         EndPreviousBuffers();
         SweepPinned();
@@ -332,9 +333,11 @@ public partial class GpuHost
         void QueueGeometry(in Batch batch, bool preload = false)
         {
             var (mesh, instances) = batch;
+            Queue(instances, batch.InstanceRevision);
+            // Detail comes when the camera needs it.
+            if (preload && mesh.Stored != null && scene.Details != null) return;
             if (preload && CompactGeometry) RequirePrecision(mesh);
             QueueStore(mesh.VertexStore, mesh.VertexRevision);
-            Queue(instances, batch.InstanceRevision);
             // A hint must never change the order of a visible batch.
             if (!preload || !_reorderable.ContainsKey(mesh.IndexStore) && !_keepOrder.Contains(mesh.IndexStore))
                 NoteIndexOrder(mesh, batch.Passes, scene.Lighting.HasValue);
@@ -456,7 +459,8 @@ public partial class GpuHost
             foreach (var (source, offset, length, _, _, form) in _pending)
             {
                 var target = destination.Slice(offset, length);
-                if (source is GeometryStore store) Encode(store, form, UploadOrder(store), target);
+                if (_packed.TryGetValue(source, out var packed) && packed.Form == form && packed.Bytes == length) packed.Data.CopyTo(target);
+                else if (source is GeometryStore store) Encode(store, form, UploadOrder(store), target);
                 else BytesOf(source).CopyTo(target);
             }
             StageSlices(destination);
@@ -531,6 +535,8 @@ public partial class GpuHost
 
     static GpuHost() => ResidentGroups.PrepareUpload = static mesh =>
     {
+        // Stored detail comes with its own load.
+        if (mesh.Stored != null) return;
         // Workers that prepare a replacement do this work before the upload asks for it.
         if (mesh.IndexCount >= ReorderTriangles * 3) CacheOrder(mesh.IndexStore, mesh.VertexCount);
         if (_depthIndicesUsed) PositionIndices(mesh);
@@ -557,6 +563,7 @@ public partial class GpuHost
             CacheOrdered.Remove(store);
         }
         _dropping.Clear();
+        _packed.Clear();
         foreach (var area in _areas) area.Submitted();
     }
 
