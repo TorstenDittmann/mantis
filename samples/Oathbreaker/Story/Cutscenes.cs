@@ -125,7 +125,7 @@ internal static class Cutscenes
             Rail(560, 760, Lens(new(5.5f, HallFloor + 2, -86), new(-7, HallFloor + 5, -99.5f), 34), Lens(new(5.5f, HallFloor + 2, -86), new(-7, HallFloor + 7.5f, -99.5f), 34)),
             Rail(760, 1000, Lens(Layout.Throne + new Vector3(.9f, .5f, 4.4f), Layout.Throne + new Vector3(0, 1.3f, 0), 34), Lens(Layout.Throne + new Vector3(.9f, .5f, 4.4f), Layout.Throne + new Vector3(0, 2.1f, 0), 34)),
             // From below, where the window stands behind his crown.
-            Rail(1000, 1240, Lens(new(0, HallFloor + .45f, -85.6f), new(0, HallFloor + 4.9f, -96), 52), Lens(new(0, HallFloor + .40f, -86.9f), new(0, HallFloor + 5.3f, -96), 52)),
+            Rail(1000, 1240, Lens(new(0, HallFloor + .45f, -86.4f), new(0, HallFloor + 4.6f, -96), 53), Lens(new(0, HallFloor + .50f, -89.6f), new(0, HallFloor + 4.5f, -96), 60)),
             TimelineShot.Live(1239)),
         Speech = Say((120, "hall-1"), (340, "hall-2"), (680, "hall-3"), (1010, "hall-4")),
         Focus = t => t is >= 330 and < 560 ? (5.6f, .010f) : t is >= 760 and < 1000 ? (4.4f, .006f) : (40, 0),
