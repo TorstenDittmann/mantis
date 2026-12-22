@@ -15,7 +15,8 @@ public partial class GpuHost
     }
     // Chain is the uploaded prepared encoding, or null for runtime pixels with GPU-generated mips.
     // Revision is that of the runtime pixels it holds.
-    private readonly record struct ImageTexture(nint Handle, int Levels, long Bytes, TextureChain? Chain, ulong Revision = 0);
+    // Streamed levels belong to a detail and go with it.
+    private readonly record struct ImageTexture(nint Handle, int Levels, long Bytes, TextureChain? Chain, ulong Revision = 0, bool Streamed = false);
     private readonly Dictionary<ImageKey, ImageTexture> _images = [];
     private System.Runtime.CompilerServices.ConditionalWeakTable<Atlas, PreparedTexture>? _refinements;
 
@@ -99,7 +100,7 @@ public partial class GpuHost
         {
             if (_preparing || _neededImages.ContainsKey(key)) continue;
             _images.Remove(key);
-            if (UploadCacheLimit <= 0 || !Retain(new(new(key.Image, key.Srgb), default, image)))
+            if (UploadCacheLimit <= 0 || image.Streamed || !Retain(new(new(key.Image, key.Srgb), default, image)))
                 ReleaseGPUTexture(_device, image.Handle);
         }
 
@@ -117,7 +118,7 @@ public partial class GpuHost
             {
                 if (_refinements != null && _refinements.TryGetValue(image, out var refined))
                     prepared = refined;
-                if (!_images.TryGetValue(key, out var resident) || resident.Levels != prepared.Levels)
+                if (!_images.TryGetValue(key, out var resident) || (resident.Streamed ? !HoldsImage(key) : resident.Levels != prepared.Levels))
                 {
                     var (chain, format) = ChooseEncoding(prepared, key.Srgb);
                     var handle = Require(CreateGPUTexture(_device, new GPUTextureCreateInfo

@@ -243,6 +243,7 @@ internal sealed record AssetFileEncoding(TextureFormat Format, string File, int 
 internal sealed class AssetStream(byte[] bytes, Action<Atlas>? loaded) : MemoryStream(bytes, false)
 {
     private readonly Action<Atlas>? _loaded = loaded;
+    public bool Preview => _loaded != null;
 
     /// <summary>Ask for the sharper levels of an image that was decoded from a preview.</summary>
     public static void Loaded(Stream stream, Atlas image) => (stream as AssetStream)?._loaded?.Invoke(image);
