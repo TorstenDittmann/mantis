@@ -26,7 +26,8 @@ public partial class GpuHost
 
     /// <summary>GPU milliseconds of a stage's render passes in a recent frame, or null when not measured.</summary>
     public double? GpuStageMs(FrameStage stage) =>
-        _gpuStagesReady && (int)stage < GPUTimingSlotCount && LastPlan.Has(stage) ? _gpuStageMs[(int)stage] : null;
+        _gpuStagesReady && (int)stage < GPUTimingSlotCount && LastPlan.Has(stage) && !double.IsNaN(_gpuStageMs[(int)stage])
+            ? _gpuStageMs[(int)stage] : null;
 
     /// <summary>
     /// GPU milliseconds a stage's render passes ran while earlier passes had not ended, or null when not measured.
@@ -34,5 +35,13 @@ public partial class GpuHost
     /// passes before it moves this time into the stage instead of saving it.
     /// </summary>
     public double? GpuOverlapMs(FrameStage stage) =>
-        _gpuStagesReady && (int)stage < GPUTimingSlotCount && LastPlan.Has(stage) ? _gpuOverlapMs[(int)stage] : null;
+        _gpuStagesReady && (int)stage < GPUTimingSlotCount && LastPlan.Has(stage) && !double.IsNaN(_gpuOverlapMs[(int)stage])
+            ? _gpuOverlapMs[(int)stage] : null;
+
+    /// <summary>
+    /// Share of the timed frames, from 0 to 1, in which the GPU left out a timestamp of a stage's passes, as Metal sometimes
+    /// does. <see cref="GpuStageMs"/> leaves the stage out of those frames. At 1 it is null.
+    /// </summary>
+    public double GpuStageLoss(FrameStage stage) =>
+        _gpuStagesReady && (int)stage < GPUTimingSlotCount ? GetGPUTimingLoss(_device, (int)stage) : 0;
 }
