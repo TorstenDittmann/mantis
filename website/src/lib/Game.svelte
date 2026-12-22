@@ -13,25 +13,25 @@
 
 <div class="game">
   <img
-    src="images/starter.webp"
+    src="images/tumbledown.webp"
     width="1920"
     height="1080"
     loading="lazy"
-    alt="A rescue boat on a small board of sea tiles with three ducks, palm islands and a lighthouse"
+    alt="A stone viaduct collapses beside a small chapel in a forested quarry"
   />
   {#if started}
     <iframe
-      title="The Mantis starter game"
-      src="public/starter/index.html"
+      title="Tumbledown"
+      src="public/game/index.html"
       allow="autoplay; fullscreen; gamepad"
       bind:this={frame}
       onload={() => frame?.focus()}
     ></iframe>
-  {:else if media.starter && ready && supported}
+  {:else if media.game && ready && supported}
     <button class="button" onclick={() => (started = true)}>
       <svg aria-hidden="true"><use href="#play" /></svg>Play
     </button>
-  {:else if media.starter && ready}
+  {:else if media.game && ready}
     <p>This browser has no WebGPU, so the game cannot run here.</p>
   {/if}
 </div>
@@ -42,7 +42,7 @@
     aspect-ratio: 16/9;
     overflow: hidden;
     border-radius: 6px;
-    background: #10408f;
+    background: var(--panel);
   }
   img,
   iframe {

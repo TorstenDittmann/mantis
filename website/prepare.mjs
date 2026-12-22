@@ -52,7 +52,7 @@ const media = {
   bridgeRevision: revision ?? "",
   bridgeStreaming: existsSync(bridgeLayout),
   bridgeRecording: !existsSync(bridgeLayout) && existsSync(assets + "bridge-wakes.mp4"),
-  starter: existsSync(assets + "starter/index.html"),
+  game: existsSync(assets + "game/index.html"),
   players: players.filter((path) => existsSync(assets + path + "/index.html")),
 };
 writeFileSync("src/lib/media.json", JSON.stringify(media));

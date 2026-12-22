@@ -1,10 +1,10 @@
 <script lang="ts">
   import Agents from "$lib/Agents.svelte";
   import Features from "$lib/Features.svelte";
+  import Game from "$lib/Game.svelte";
   import Header from "$lib/Header.svelte";
   import Install from "$lib/Install.svelte";
   import Lights from "$lib/Lights.svelte";
-  import Starter from "$lib/Starter.svelte";
 </script>
 
 <svelte:head>
@@ -42,7 +42,7 @@
         </p>
         <div class="actions">
           <a class="button light" href="#install">Get started</a>
-          <a class="button clear" href="#starter">Play a game</a>
+          <a class="button clear" href="#play">Play a game</a>
         </div>
       </div>
     </div>
@@ -67,13 +67,9 @@
       <div>
         <h2>Work with a coding agent</h2>
         <p>
-          Your agent can run the game without opening a window, take screenshots
-          and look up any object in the scene. After a change, it compares both
-          versions and finds the first moment they differ.
-        </p>
-        <p>
-          Here the agent was asked to let the boat rescue ducks from further
-          away.
+          Say what you want in plain words. Your agent edits the game, plays the
+          same moment again and looks at the result, all without opening a
+          window.
         </p>
         <p>
           <a
@@ -86,13 +82,18 @@
     </div>
   </section>
 
-  <section class="page part" id="starter">
-    <h2>Play the starter game</h2>
+  <section class="page part" id="play">
+    <h2>Play Tumbledown</h2>
     <p class="lead">
-      Every new project starts as this small game. Sail next to a duck with WASD
-      and press Space to rescue it.
+      Knock down everything with a red banner, and leave the blue ones standing.
+      <span class="mouse"
+        >Aim with the mouse, hold the left button for power and let go to fire.</span
+      >
+      <span class="touch"
+        >Drag to aim, hold Fire for power and let go to shoot.</span
+      >
     </p>
-    <div class="game"><Starter /></div>
+    <div class="game"><Game /></div>
   </section>
 
   <section class="film">
@@ -126,6 +127,17 @@
 </main>
 
 <style>
+  .touch {
+    display: none;
+  }
+  @media (pointer: coarse) {
+    .mouse {
+      display: none;
+    }
+    .touch {
+      display: inline;
+    }
+  }
   .hero,
   .film {
     position: relative;

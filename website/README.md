@@ -12,7 +12,7 @@ bun run check
 bun run dev
 ```
 
-A clean checkout has every still and clip on the home page. The starter game and the scene pages show pictures when their players have not been exported. The Bun scripts run `prepare.mjs` to copy the license, credits and fallback poster and detect the exported players. Restart the dev server after exporting one.
+A clean checkout has every still and clip on the home page. The game on the home page and the scene pages show pictures when their players have not been exported. The Bun scripts run `prepare.mjs` to copy the license, credits and fallback poster and detect the exported players. Restart the dev server after exporting one.
 
 ## Generate the full site
 
@@ -26,7 +26,7 @@ python3 -m http.server 4173 --directory build --bind 127.0.0.1
 
 Publish the contents of `build/` at the site root over HTTPS. Serve `.wasm` as `application/wasm` and enable compression for the framework files. No Node server or SPA fallback is needed. The extracted build archive can be served directly with `python3 -m http.server 4173 --bind 127.0.0.1`.
 
-The export script builds the starter game and all five WebGPU scenes, and adds pause and readiness hooks to the generated scene players. The starter game is the project `mantis new` creates, without changes. Use `dotnet run export.cs -- --starter` to build only that. Keep `static/public/` and `build/` out of Git. The gallery uses the definitions in [scenes.ts](src/lib/scenes.ts) to link to the prerendered scene pages. Each scene opens a single same-origin player.
+The export script builds the game on the home page and all five WebGPU scenes, and adds pause and readiness hooks to the generated scene players. The game is [Tumbledown](../samples/Tumbledown), compiled ahead of time, which needs the .NET `wasm-tools` workload. Use `dotnet run export.cs -- --game` to build only that. The script adds [game.css](game.css), which hides the player's debugging controls. Keep `static/public/` and `build/` out of Git. The gallery uses the definitions in [scenes.ts](src/lib/scenes.ts) to link to the prerendered scene pages. Each scene opens a single same-origin player.
 
 ## The Bridge Wakes
 
@@ -84,7 +84,8 @@ The home page uses stills and short clips of the samples, drawn by the native re
 | `fire`, `Fire.mp4` | [Tinderbox](../samples/Tinderbox) | Seed 0, ticks 344 to 500, stride 2 | cinematic, 960 × 600 |
 | `water`, `Water.mp4` | [Tidewater](../samples/Tidewater) | Seed 0, ticks 2260 to 2420, stride 2 | standard, 960 × 600 |
 | `physics`, `Vehicle.mp4` | [Overland](../samples/Overland) | Seed 0, ticks 1010 to 1170, stride 2 | standard, 960 × 600 |
-| `starter`, `range-1`, `range-2` | The starter game | Seed 17, tick 0, then tick 20 with `RescueRange` 1 and 2 | cinematic |
+| `tumbledown` | [Tumbledown](../samples/Tumbledown) | Seed 0, tick 5322 | standard, 1920 × 1080 |
+| `cannonball`, `Cannonball.mp4` | [Tumbledown](../samples/Tumbledown) | Seed 0, ticks 216 to 346, stride 2, with the ball's radius at 0.45 and 0.9 side by side | standard, cropped from 1440 × 900 |
 
 `destruction`, `voxels` and `sprites` are crops of `tumbledown.jpg`, `outpost.jpg` and `starfall.png` in [docs](../docs). `animation`, `cloth` and `materials` are the first frames of their clips. The clips are 800 pixels wide.
 
