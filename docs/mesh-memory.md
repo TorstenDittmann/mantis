@@ -1,6 +1,6 @@
 # Mesh memory and streamed uploads
 
-[Documentation](README.md) · [Visibility and detail levels](visibility.md) · [Render profiling](render-profiling.md)
+[Documentation](README.md) · [Visibility and detail levels](visibility.md) · [Render profiling](render-profiling.md) · [Detail that loads as the camera moves](detail-streaming.md)
 
 By default a [`Mesh`](../src/Mantis.Rendering/Scene.cs) keeps its `Vertex[]` and `uint[]` in memory for its whole life, and the GPU holds the same 48 bytes per vertex and four bytes per index. That suits meshes that change, get picked or collide. A large static world needs less. The settings here, each off until a game asks for it, cut the memory and spread the cost of an area over frames. They work the same on the desktop and in the browser.
 

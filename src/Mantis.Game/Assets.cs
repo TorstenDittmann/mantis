@@ -65,6 +65,7 @@ public sealed partial class Assets
     private static readonly ConditionalWeakTable<Assembly, Assets> Cache = new();
     private readonly Dictionary<string, SkinnedModel> _rigs = new(StringComparer.Ordinal);
     private readonly Dictionary<string, MeshDetailSet> _details = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, StreamedMesh> _streamed = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Mesh> _models = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Mesh> _sprites = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Vector4> _materials = new(StringComparer.Ordinal);
@@ -92,6 +93,8 @@ public sealed partial class Assets
     public IReadOnlyList<AssetInfo> Metadata => _metadata;
     public SkinnedModel Rig(string id) => Lookup(static a => a._rigs, "rig", id);
     public MeshDetailSet Details(string id) => Lookup(static a => a._details, "prepared mesh", id);
+    /// <summary>A prepared mesh with <c>"stream": true</c>, whose finer levels load as the camera needs them. See docs/detail-streaming.md.</summary>
+    public StreamedMesh Streamed(string id) => Lookup(static a => a._streamed, "streamed mesh", id);
     public Mesh Mesh(string id) => Lookup(static a => a._models, "mesh", id);
     public Mesh Sprite(string id) => Lookup(static a => a._sprites, "sprite", id);
     public Vector4 Material(string id) => Lookup(static a => a._materials, "material", id);
@@ -160,6 +163,26 @@ public sealed partial class Assets
     /// has loaded.
     /// </summary>
     public static Stream? Open(Assembly assembly, string path) => SourceOf(assembly).Open(path);
+
+    /// <summary>
+    /// Load a prepared texture (.mtex) whose sharper levels stay in its file until the camera needs them. See
+    /// docs/detail-streaming.md. A web export with separate files loads those levels in its own way instead.
+    /// </summary>
+    /// <param name="path">The file relative to Assets/.</param>
+    /// <param name="span">World units that the whole image covers at an instance scale of one.</param>
+    /// <param name="preview">Longest side in texels of the levels that are always in memory.</param>
+    public static Atlas StreamedImage(Assembly assembly, string path, float span, int preview = 64)
+    {
+        var source = SourceOf(assembly);
+        return Decode(path, path, source.Open, stream =>
+        {
+            var texture = PreparedTexture.Load(stream);
+            if (stream is not AssetStream { Preview: true }) return texture.Stream((at, bytes) => source.ReadPart(path, at, bytes), span, preview, path);
+            var image = new Atlas(texture);
+            AssetStream.Loaded(stream, image);
+            return image;
+        });
+    }
 
     internal static AssetSource SourceOf(Assembly source)
     {
@@ -282,6 +305,7 @@ public sealed partial class Assets
         var rigFiles = new Dictionary<string, SkinnedModel>(StringComparer.Ordinal);
         var detailFiles = new Dictionary<string, MeshDetailSet>(StringComparer.Ordinal);
         int detailBudget = MeshDetailSet.MaxBytes;
+        var streamedFiles = new Dictionary<string, StreamedMesh>(StringComparer.Ordinal);
         var meshFiles = new Dictionary<string, Mesh>(StringComparer.Ordinal);
         var sceneBudget = new SceneBudget();
         var rigBudget = new SceneBudget();
@@ -421,6 +445,11 @@ public sealed partial class Assets
                         _metadata.Add(new("prefab", id, source));
                         break;
                     case "meshes":
+                        if (value.ValueKind == JsonValueKind.Object)
+                        {
+                            AddStreamed(id, value, open, streamedFiles);
+                            break;
+                        }
                         string path = PathFor(value, id, ".obj", ".glb", ".vox", ".mlod");
                         MeshDetailSet? details = null;
                         Mesh? mesh;
@@ -522,6 +551,28 @@ public sealed partial class Assets
             // The project host reports the base exception, including during static initialization.
             throw new InvalidDataException($"Asset '{id}' (Assets/{path}) failed to load. {e.Message}");
         }
+    }
+
+    // { "path": "Prepared/….mlod", "stream": true }. The whole file is read and checked here, and its finer levels are
+    // let go again, so it does not count toward the limit of prepared meshes.
+    private void AddStreamed(string id, JsonElement value, Func<string, Stream?> open, Dictionary<string, StreamedMesh> files)
+    {
+        foreach (var property in value.EnumerateObject())
+            if (property.Name is not ("path" or "stream") || property.Name == "stream" && property.Value.ValueKind != JsonValueKind.True)
+                throw new InvalidDataException($"Mesh '{id}' has an invalid property '{property.Name}'. Expected a path and \"stream\": true.");
+        string path = PathFor(value.TryGetProperty("path", out var file) ? file : default, id, ".mlod");
+        if (!files.TryGetValue(path, out var mesh))
+            files.Add(path, mesh = Decode(id, path, open, s =>
+                new StreamedMesh(MeshDetailSet.Read(s), (at, bytes) => _source.ReadPart(path, at, bytes), path)));
+        _streamed.Add(id, mesh);
+        var levels = mesh.Levels();
+        foreach (var level in levels) level.Describe(new(id));
+        _models.Add(id, levels[0]);
+        _metadata.Add(new("mesh", id, path, Vertices: mesh.Sizes[0].Vertices, Triangles: mesh.Sizes[0].Triangles)
+        {
+            Levels = [.. mesh.Sizes.Select(static s => new MeshLevelInfo(s.Vertices, s.Triangles, s.Vertices))],
+            CollisionTriangles = mesh.Collider?.TriangleCount ?? 0
+        });
     }
 
     // A path, or { "path": "...", "stream": true, "loopStart": 1.5, "loopEnd": 9 } with times in seconds.

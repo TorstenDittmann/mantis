@@ -28,6 +28,7 @@ public partial class GpuHost
         PlanGPUPipelines(_device, true);
         try
         {
+            BeginDetails(scene);
             for (int frame = 0; frame < PlannedFrames; frame++)
             {
                 _planMovers = frame >= 2;
@@ -37,6 +38,7 @@ public partial class GpuHost
         }
         finally
         {
+            EndDetails(scene);
             PlanGPUPipelines(_device, false);
             _preparing = _planMovers = false;
             // The planned frames drew nothing, so no later frame may reuse what they would have left behind.
