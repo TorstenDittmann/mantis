@@ -42,6 +42,7 @@ The native benchmark reports the first frame separately, draws five more warmup 
 | `passes.shadow`, `passes.color`, `passes.transparent`, `passes.postProcess`, `passes.overlay` | `cpuMs` within submission averaged across the pass’s own `frames`. An absent pass is null. |
 | `waitMs` | Time blocked waiting for the offscreen queue to become idle |
 | `gpuStages` | GPU milliseconds of every planned stage's render passes, averaged over the frames that reported them, including stages with no entry under `passes` such as `occlusion`, `motion` and `resolve`. A pass counts only its time after the previous pass ended, so the stages add up to the frame's GPU span |
+| `gpuOverlaps` | GPU milliseconds of each stage's passes that ran before the previous pass ended. `gpuStages` leaves them out. If a stage grows after an earlier one got cheaper and its overlap shrinks by as much, its own work did not change |
 | `passes.*.gpuMs` | The same GPU time for that pass. The accumulation entry adds the resolve. |
 | `gpuStatus`, `gpuReason`, `gpuTickNs` | How GPU times were measured, why they are missing, and the length of one timestamp tick |
 
