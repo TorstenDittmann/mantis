@@ -118,6 +118,15 @@ public sealed partial class Terrain
         Smooth(samples, 0, 0, (float)(u - ix), (float)(v - iz), CellSize, out height, out gradient);
     }
 
+    /// <summary><see cref="Height"/> and the gradient of <see cref="Smooth(float, float, out float, out Vector2)"/> from the samples of its tile.</summary>
+    internal static void Surface(ReadOnlySpan<float> samples, float cell, float x, float z, out float height, out Vector2 gradient)
+    {
+        double u = (double)x / cell, v = (double)z / cell;
+        int ix = (int)Math.Floor(u), iz = (int)Math.Floor(v), i = Offset(ix, iz);
+        Smooth(samples, ix & 31, iz & 31, (float)(u - ix), (float)(v - iz), cell, out _, out gradient);
+        height = new TerrainFace(samples[i], samples[i + 1], samples[i + Stride], samples[i + Stride + 1], u - ix >= v - iz, ix, iz, cell).Height(u, v);
+    }
+
     /// <summary>The same for a position inside a quad of a tile. At a fraction of 0 or 1 only that sample counts.</summary>
     internal static void Smooth(ReadOnlySpan<float> samples, int x, int z, float fx, float fz, float cell, out float height, out Vector2 gradient)
     {

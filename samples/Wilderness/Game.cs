@@ -325,7 +325,7 @@ public sealed class ProjectGame : CommandGame
 
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
-        var scene = (_view ??= new(this)).Draw(this, _camera.PoseAt(blend), _camera.Shot, aspect, TickAt(blend));
+        var scene = (_view ??= new(this)).Draw(this, _camera.PoseAt(blend), _camera.Shot, aspect, TickAt(blend), wait: blend == 1);
         scene.PlantContacts = _pressed.At(_motor.Feet, blend);
         _figure ??= Traveller.Dress(_drawn);
         _drawn.Blend(_bonesBefore, _bones, blend);

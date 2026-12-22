@@ -100,7 +100,7 @@ var foliage = new TerrainFoliage(terrain,
 foliage.Append(scene);
 ```
 
-Tiles within a layer's `Reach` are placed once and stay on the GPU, in a [resident scene](visibility.md). A compute pass picks the visible plants and a level for each, by its error in pixels. Edits place the plants of the changed tiles again. `Append` places every missing tile at once. Pass `maxTiles` to spread very dense plants over frames, but then plants are missing for some frames after the camera jumps. Four things keep a forest cheap:
+Tiles within a layer's `Reach` are placed once and stay on the GPU, in a [resident scene](visibility.md). A compute pass picks the visible plants and a level for each, by its error in pixels. Edits place the plants of the changed tiles again. `Append` places every missing tile at once. Pass `maxTiles` to spread very dense plants over frames, but then plants are missing for some frames after the camera jumps. [Workers](#place-plants-on-workers) can do the placing instead. Four things keep a forest cheap:
 
 - **Levels.** The second number of a level is its error in world units, as in [mesh details](mesh-details.md). The last one can be an [impostor](impostors.md).
 - **Thinning.** Up to `Dense` × `Reach` all plants are drawn. From there to `Reach` they disappear one by one. Each dissolves over the last fifth of its own distance, so a layer looks thinner a little before the end.
@@ -110,6 +110,26 @@ Tiles within a layer's `Reach` are placed once and stay on the GPU, in a [reside
 Plants also dissolve from one level into the next. Both levels draw for a while, each in its part of a fine pattern, so together they fill every pixel once. The finer level stays up to a fifth beyond its error, so the picture never gets coarser than `Scene.LodPixelError` allows. [Temporal anti-aliasing](temporal-antialiasing.md) averages the pattern into a smooth fade. Without it the pattern stands still and can be seen up close. Set `Blend = false` on a layer to switch at once, which halves its GPU lists. Prefer levels that are close in cost when the fine one is expensive, because it draws longer.
 
 With a surface shader, `i.instance.rgb` is the plant's `Tint` and `i.instance.w` the distance at which it disappears. [Ridgeway's vertex function](../samples/Ridgeway/Art/sway.glsl) uses it to shrink plants before they go. [Impostors](impostors.md) shrink only in layers that do not blend. Set `Sway` to the largest distance that the function moves a vertex away from the resting plant.
+
+### Place plants on workers
+
+```csharp
+var foliage = new TerrainFoliage(terrain, layers) { Background = true, MaxInstanceBytes = 32L << 20 };
+
+scene.Details = details;     // The game's DetailStream.
+foliage.Append(scene);
+```
+
+With `Background`, worker threads place new tiles for scenes that have a [`DetailStream`](detail-streaming.md). Its `Loads` says how many at once and its `Ahead` how far before a tile comes into reach. The terrain must be loaded that far too. A tile shows no plants until its own are ready. Placing stops when the camera has moved away or the ground has gone. Edited ground is still placed again at once.
+
+- **Densities and tints run on several threads at once.** They may read noise, paths and other data that never changes, but no game state. An exception in one comes out of a later `Append`.
+- **Replays and captures.** A frame with `DetailStream.Wait` places everything in reach before it draws, whatever `maxTiles` says.
+- **Loading screens.** `Waiting` counts the tiles in reach whose plants are still on their way. Gameplay must not read it. Collect the places it needs from the `TerrainScatter`.
+- **Browser builds** have no worker threads. They place one tile with each call.
+
+`MaxInstanceBytes` limits the plant transforms, `InstanceBytes`, with and without workers. When the plants in reach need more, the farthest tiles of all layers stay empty. `DetailStream.GpuBytes` does not include plants.
+
+To use the plants of a tile on a thread of your own, copy `Terrain.Samples` and give the copy to `TerrainScatter.Collect`.
 
 ### What it saves
 
@@ -173,6 +193,18 @@ Measured in .NET on a shared cloud Linux x64 machine with eight octaves of noise
 | Append 94 visible tiles with cached meshes | 0.1 ms |
 
 Placing 55,938 plants of two layers in one frame took 75 ms. While moving with one new tile per frame, `TerrainFoliage.Append` took 0.2 ms on average and up to 4.4 ms.
+
+`dotnet run tests/foliage-smoke.cs -- --measure` moves 400 m over a dense meadow with pines, about 44,000 plants in reach, at 60 frames per second. It times `Append` without drawing. One run on four processor cores:
+
+| | All at once | `maxTiles: 1` | `Background` |
+| --- | ---: | ---: | ---: |
+| All plants there after a cold start | at once | 777 ms | 383 ms |
+| Longest `Append` during the cold start | 28.6 ms | 4.4 ms | 3.2 ms |
+| At 20 m/s: mean, 99%, longest | 0.17, 3.5, 7.6 ms | 0.16, 2.2, 4.8 ms | 0.13, 1.0, 2.7 ms |
+| At 60 m/s: mean, 99%, longest | 0.37, 7.0, 9.9 ms | 0.34, 3.7, 4.6 ms | 0.22, 2.2, 4.1 ms |
+| Longest time a tile in reach had no plants, at 20 and 60 m/s | none | 21, 21 ms | none, 17 ms |
+
+What workers leave for the frame is copying the finished tiles into the buffers they share with their neighbors.
 
 Noise is most of the cost of a tile. Weights for four materials add 0.3 ms per tile when it is first drawn or changes, and 23 KB. Walking at 5 m/s over 400 m of ground moved the vertices of 1 to 3 tiles per frame, which took 0.2 to 0.4 ms with `AppendVisible` and up to 72 KB of uploads. WebAssembly has not been measured.
 

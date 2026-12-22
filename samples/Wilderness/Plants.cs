@@ -45,7 +45,7 @@ internal static class Plants
             layers.Add(new(Valley.Trees(kind), new FoliageLevel(0, Shaded(forest, name + "-0", shading)), new FoliageLevel(.022f, Shaded(forest, name + "-1", shading)),
                 new FoliageLevel(.055f, Shaded(forest, name + "-2", shading)), new FoliageLevel(Max(far.Error, .08f), far.Mesh))
             {
-                Reach = Valley.Radius, Dense = .85f, Sway = Sway(bend, 1.3f, 3, wind), Tint = Needles,
+                Reach = Valley.Radius - Valley.Ahead, Dense = .85f, Sway = Sway(bend, 1.3f, 3, wind), Tint = Needles,
                 Shadow = Plain(forest, name + "-3"), ShadowReach = 130, SwayingShadow = Shaded(forest, name + "-2", shading), SwayCascades = 1,
             });
         }
@@ -78,7 +78,7 @@ internal static class Plants
             layers.Add(Still(Valley.Stones(kind), forest, "mossy-" + (kind == 0 ? 0 : kind + 1), 150));
         layers.Add(Still(Valley.Logs, forest, "log", 80));
         layers.Add(Still(Valley.Stumps, forest, "stump", 80));
-        return new(terrain, [.. layers]);
+        return new(terrain, [.. layers]) { Background = true };
     }
 
     private static FoliageLayer Still(TerrainScatter places, Mantis.Game.ModelScene forest, string name, float reach) =>

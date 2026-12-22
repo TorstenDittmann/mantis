@@ -10,8 +10,10 @@ namespace MantisProject;
 /// </summary>
 internal static class Valley
 {
-    /// <summary>Ground and plants are resident up to this distance from the traveller.</summary>
+    /// <summary>Ground is resident up to this distance from the traveller.</summary>
     public const float Radius = 224;
+    /// <summary>The plants of a tile are placed this far before they come into reach, on worker threads.</summary>
+    public const float Ahead = 16;
     /// <summary>Usual distance between two trees. The one number to change when the forest costs too much.</summary>
     public const float TreeSpacing = 3.2f;
     public const float Crest = 50;
