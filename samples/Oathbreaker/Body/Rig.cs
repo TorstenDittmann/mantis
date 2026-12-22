@@ -14,14 +14,16 @@ internal static class Rig
         ClavL = 7, ArmL = 8, ForeL = 9, HandL = 10, ClavR = 11, ArmR = 12, ForeR = 13, HandR = 14,
         ThighL = 15, ShinL = 16, FootL = 17, ToeL = 18, ThighR = 19, ShinR = 20, FootR = 21, ToeR = 22,
         // Plates that ride between two limbs, and what the hands carry.
-        CopL = 23, CouterL = 24, CopR = 25, CouterR = 26, KneeL = 27, KneeR = 28, TassetL = 29, TassetR = 30, Sword = 31, Shield = 32, Count = 33;
+        CopL = 23, CouterL = 24, CopR = 25, CouterR = 26, KneeL = 27, KneeR = 28, TassetL = 29, TassetR = 30, Sword = 31, Shield = 32,
+        // The upper arm and the forearm without their twist, for the plates that slide over each other at a joint.
+        LameL = 33, LameR = 34, CubitL = 35, CubitR = 36, Count = 37;
 
     public const float UpperArm = .300f, Forearm = .272f, Palm = .085f, Thigh = .440f, Shin = .425f, Ankle = .090f, Ball = .135f, HipHeight = .99f;
 
     public static readonly (string Name, int Parent, Vector3 At)[] Joints =
     [
         ("root", -1, default), ("hips", Root, new(0, HipHeight, 0)), ("spine", Hips, new(0, 1.08f, .005f)), ("belly", Spine, new(0, 1.20f, 0)),
-        ("chest", Belly, new(0, 1.33f, -.01f)), ("neck", Chest, new(0, 1.56f, -.01f)), ("head", Neck, new(0, 1.665f, .005f)),
+        ("chest", Belly, new(0, 1.33f, -.01f)), ("neck", Chest, new(0, 1.545f, -.01f)), ("head", Neck, new(0, 1.637f, .005f)),
         ("clavicle.L", Chest, new(.03f, 1.50f, .01f)), ("arm.L", ClavL, new(.195f, 1.495f, -.01f)), ("forearm.L", ArmL, new(.195f, 1.195f, -.01f)), ("hand.L", ForeL, new(.195f, .923f, -.01f)),
         ("clavicle.R", Chest, new(-.03f, 1.50f, .01f)), ("arm.R", ClavR, new(-.195f, 1.495f, -.01f)), ("forearm.R", ArmR, new(-.195f, 1.195f, -.01f)), ("hand.R", ForeR, new(-.195f, .923f, -.01f)),
         ("thigh.L", Hips, new(.100f, .955f, 0)), ("shin.L", ThighL, new(.100f, .515f, 0)), ("foot.L", ShinL, new(.100f, Ankle, 0)), ("toe.L", FootL, new(.100f, .03f, Ball)),
@@ -29,6 +31,7 @@ internal static class Rig
         ("cop.L", ClavL, new(.195f, 1.495f, -.01f)), ("couter.L", ArmL, new(.195f, 1.195f, -.01f)), ("cop.R", ClavR, new(-.195f, 1.495f, -.01f)), ("couter.R", ArmR, new(-.195f, 1.195f, -.01f)),
         ("knee.L", ThighL, new(.100f, .515f, 0)), ("knee.R", ThighR, new(-.100f, .515f, 0)), ("tasset.L", Hips, new(.110f, .965f, .02f)), ("tasset.R", Hips, new(-.110f, .965f, .02f)),
         ("sword", HandR, new(-.195f, .923f - Palm, -.01f)), ("shield", ForeL, new(.195f, 1.075f, -.01f)),
+        ("lame.L", ClavL, new(.195f, 1.495f, -.01f)), ("lame.R", ClavR, new(-.195f, 1.495f, -.01f)), ("cubit.L", ArmL, new(.195f, 1.195f, -.01f)), ("cubit.R", ArmR, new(-.195f, 1.195f, -.01f)),
     ];
 
     public static readonly Bone[] Bind = [.. Joints.Select(j => new Bone(j.Name, j.Parent, j.At - (j.Parent < 0 ? default : Joints[j.Parent].At), Quaternion.Identity, Vector3.One))];
