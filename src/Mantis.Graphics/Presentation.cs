@@ -61,7 +61,11 @@ public partial class GpuHost
     {
         // A browser page cannot block. Its animation frames stop while the tab is hidden anyway.
         if (!OperatingSystem.IsBrowser() && _presents.RetryDelay(Stopwatch.GetTimestamp()) is { Ticks: > 0 } delay)
+        {
+            _trace.Enter(FramePhase.Pace);
             Thread.Sleep(delay);
+        }
+        _trace.Enter(FramePhase.Acquire);
         nint commands = Require(AcquireGPUCommandBuffer(_device));
         nint screen;
         uint width, height;
@@ -77,6 +81,7 @@ public partial class GpuHost
             _presents.Miss(Stopwatch.GetTimestamp(), skipped: true);
             return false;
         }
+        _trace.Enter(FramePhase.Prepare);
         (_probeCommands, _probeScreen, _probeWidth, _probeHeight) = (commands, screen, width, height);
         return true;
     }

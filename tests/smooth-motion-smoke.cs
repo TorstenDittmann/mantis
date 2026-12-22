@@ -27,7 +27,9 @@ return await Check.Run(() =>
             var folder = Path.Combine(Repo.Root, "samples", name);
             var build = Command.Run("dotnet", [Repo.Cli, "check", "--project", folder], Repo.Root, timeout: TimeSpan.FromSeconds(180));
             Check.That(build.Code == 0, (name, build.Output, build.Error));
-            lines.Add(Watch(name, Path.Combine(folder, "obj/mantis/headless/bin/Release/net11.0/Game.dll")));
+            var dll = Path.Combine(folder, "obj/mantis/headless/bin/Release/net11.0/Game.dll");
+            lines.Add(Watch(name, dll));
+            if (name == "Outpost") foreach (int rate in new[] { 60, 120, 144 }) lines.Add(Refresh(name, dll, rate));
         }
         catch (CheckFailed e) { failures.Add(e.Message); }
     });
@@ -63,6 +65,33 @@ static string Watch(string name, string dll)
     }
     Check.That(moving > 0, name + " never moved");
     return $"{name}: {moving} moving ticks drawn smoothly";
+}
+
+// Follow ticks 1 to 240 on a display of this rate, as the desktop and browser players do, and count what a viewer sees.
+// The rate may change neither the steps nor the state, and every refresh must show a new picture while the player walks.
+static string Refresh(string name, string dll, int rate)
+{
+    var assembly = new AssemblyLoadContext($"{name} at {rate} Hz").LoadFromAssemblyPath(dll);
+    GameSession Open() => new((Game)Activator.CreateInstance(assembly.GetType("MantisProject.ProjectGame", true)!)!);
+    var session = Open();
+    var clock = new Mantis.Core.FixedClock(60);
+    Picture? last = null;
+    int presented = 0, unique = 0, steps = 0;
+    for (long shown = 0; ; shown = TimeSpan.TicksPerSecond * ++presented / rate)
+    {
+        // Whole refresh times, so rounding does not add up over the run.
+        int due = clock.Advance(TimeSpan.FromTicks(shown - (presented == 0 ? 0 : TimeSpan.TicksPerSecond * (presented - 1L) / rate)));
+        if (steps + due > 240) break;
+        for (; due > 0; due--, steps++) Check.That(session.Step(), $"{name} ended at tick {session.Game.Tick}");
+        var picture = new Picture(session.Game.Draw(true, 16f / 9, 0, clock.Blend));
+        if (last == null || !picture.Same(last)) unique++;
+        last = picture;
+    }
+    var reference = Open();
+    for (int i = 0; i < steps; i++) reference.Step();
+    Check.Equal(reference.Game.State.ToJsonString(), session.Game.State.ToJsonString());
+    Check.That(unique >= presented * .99, $"{name} at {rate} Hz: only {unique} of {presented} frames showed a new picture");
+    return $"{name} at {rate} Hz: {steps} ticks, {presented} frames, {unique} unique poses";
 }
 
 // What a scene shows, copied because a game may reuse its scene for the next draw.
