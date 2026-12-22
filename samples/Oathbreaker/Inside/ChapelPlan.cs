@@ -21,6 +21,11 @@ internal static class ChapelPlan
     /// <summary>The organ stands on a loft above the northern door.</summary>
     public const float Loft = 5.25f, LoftHalf = 3.3f, LoftDeep = 2.2f;
 
+    /// <summary>The wall paintings on the stairs, from the chapel's side to the hall's, counted from the wall's middle. They begin this far above the rail's foot.</summary>
+    public const float PaintFrom = -2.80f, PaintTo = 1.70f, PaintTall = 4.4f, PaintFoot = 1.12f;
+    /// <summary>How far the stairs have climbed at a place along their wall, counted from its middle toward the hall.</summary>
+    public static float Climb(float x) => Math.Clamp((x + 2.5f) / 3, 0, 2);
+
     /// <summary>Height of a pointed arch above its spring, this far from its middle.</summary>
     public static float Rise(float x, float half, float bend) { float inward = MathF.Abs(x) + bend - half; return MathF.Sqrt(MathF.Max(0, bend * bend - inward * inward)); }
 }

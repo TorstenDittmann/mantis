@@ -161,6 +161,27 @@
         "rose": "2d"
       }
     },
+    "inside_mural": {
+      "source": "inside/mural.glsl",
+      "parameters": {
+        "extent": [
+          4.5,
+          4.4,
+          1.12,
+          -2.8
+        ],
+        "tone": [
+          1.6,
+          1.52,
+          1.4,
+          0.93
+        ]
+      },
+      "textures": {
+        "picture": "2d",
+        "relief": "2d"
+      }
+    },
     "inside_water": {
       "source": "inside/water.glsl"
     }

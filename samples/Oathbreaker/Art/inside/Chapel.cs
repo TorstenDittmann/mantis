@@ -242,7 +242,7 @@ static class Chapel
         yard.Cut("ante_door", Wall(28, new(0, 0), new(5, 9), new(0, ChapelPlan.NorthHalf, 0, ChapelPlan.NorthSpring, ChapelPlan.NorthBend, false)), new(0, 0, -.6f), new(5, 9, .12f), .0165f, [14000, 3600, 800], hidden: (p, n) => Back(p, n) && p.X > 1.7f);
         yard.Cut("ante_gate", Wall(29, new(0, 0), new(5, 7), new(0, 2.5f, 0, 3.6f, 3.6f, false)), new(0, 0, -.6f), new(5, 7, .12f), .0165f, [12000, 3200, 700], hidden: (p, n) => Back(p, n) && p.X > 2.7f);
         // The side walls run from the chapel on the left to the hall on the right. A rail of stone climbs with the steps, a third of a metre for each metre.
-        float Stair(float x) => Math.Clamp((x + 2.5f) / 3, 0, 2);
+        float Stair(float x) => ChapelPlan.Climb(x);
         yard.Cut("ante_wall", Wall(30, new(-3.7f, 0), new(3.7f, 8.8f), null, more: (p, d) =>
         {
             float y = p.Y - Stair(p.X); d = Min(d, Max(p.Z - .075f + .05f * Smooth(.26f, .34f, y), y - .34f)); d = Blend(d, Length((y - 1.02f) * .95f, p.Z - .035f) - .046f, .02f);
@@ -250,4 +250,27 @@ static class Chapel
         }), new(-3.7f, 0, -.56f), new(3.7f, 8.8f, .10f), .0165f, [34000, 9000, 1800], hidden: Back);
         yard.Pack("ante"); yard.Show();
     }
+
+    /// <summary>
+    /// What still holds of the painted plaster on the walls of the stairs: a skin two centimetres thick that stands on the rail and bulges where it has come
+    /// loose. The picture comes from Mural.cs.
+    /// </summary>
+    public static void Plaster(Yard yard)
+    {
+        for (int k = 0; k < 2; k++)
+        {
+            uint s = 700 + 31 * (uint)k; var holes = k == 0 ? Bargain : Procession; float Lost(float x, float h)
+            {
+                float y = h + ChapelPlan.Climb(x), d = Max(Max(Max(ChapelPlan.PaintFrom + .01f - x, x - ChapelPlan.PaintTo + .01f), -h + .02f), y - 4.36f); foreach (var (at, r) in holes) { var q = new Vector2(x, y) - at; float l = Length(q.X, q.Y); if (l < r * 2) d = Max(d, .8f * (r + r * .55f * Noise(new(q * (1.1f / r), s), s) + .13f * Noise(new(q * 7, s), s + 1) + .045f * Noise(new(q * 21, s), s + 2) + .018f * Noise(new(q * 60, s), s + 3) - l)); }
+                float edge = Min(Min(Min(x - ChapelPlan.PaintFrom, ChapelPlan.PaintTo - x), h), 4.38f - y); return Max(d, .5f * (.055f + .13f * Noise(new(x * 1.9f, y * 1.9f, s), s + 4) + .05f * Noise(new(x * 9, y * 9, s), s + 5) + .02f * Noise(new(x * 33, y * 33, s), s + 6) - edge));
+            }
+            int own = k; yard.Lay($"mural{k}", () => Cloth.Cut($"mural{own}", new(ChapelPlan.PaintFrom, ChapelPlan.PaintTo, 0, ChapelPlan.PaintTall, (x, h) =>
+            {
+                float y = h + ChapelPlan.Climb(x), lost = Lost(x, h), loose = Smooth(-.02f, -.12f, lost) * Smooth(-.75f, -.10f, lost); return new(x, y + ChapelPlan.PaintFoot, .010f + .024f * Smooth(.004f, -.012f, lost) + .008f * Noise(new(x * .9f, y * .9f, 3), s) + .013f * loose * Smooth(-.1f, .6f, Noise(new(x * 1.6f, y * 1.6f, 9), s)));
+            }, Lost), .014f), [18000, 5000, 1100], .5f);
+        }
+        yard.Pack("mural"); yard.Show();
+    }
+    /// <summary>Where whole pieces have come down: the place on the wall and how far they reached.</summary>
+    static readonly (Vector2 At, float R)[] Bargain = [(new(-2.85f, 1.75f), .28f), (new(-.42f, 4.05f), .50f), (new(1.60f, 4.25f), .30f), (new(-.62f, .62f), .15f), (new(1.75f, 1.55f), .24f)], Procession = [(new(-2.80f, 4.30f), .50f), (new(.62f, 4.10f), .55f), (new(.72f, 1.62f), .17f), (new(-1.95f, .30f), .16f), (new(1.72f, 2.0f), .20f)];
 }
